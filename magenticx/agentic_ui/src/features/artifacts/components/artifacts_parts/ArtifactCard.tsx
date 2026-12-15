@@ -20,6 +20,7 @@
 import { memo } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { LoaderCircle } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 import { THUMBNAIL_CARD_WIDTH } from "@/shared/lib/consts";
 import { cn } from "@/shared/lib/utils";
@@ -60,8 +61,11 @@ function ArtifactCardImpl({
   /** Seconds to wait before rising in, or null to appear at once (scrolled into view later). */
   introDelay: number | null;
 }) {
+  const { t } = useTranslation("artifacts");
   const reduceMotion = useReducedMotion();
-  const view = describeFile(file);
+  const view = describeFile(file, t);
+  // The hover name: the title, and the file name under it when they differ (user content).
+  const fullTitle = view.title === file.fileName ? view.title : [view.title, file.fileName].join("\n");
 
   return (
     <motion.article
@@ -109,7 +113,7 @@ function ArtifactCardImpl({
           </span>
           {previewBusy ? (
             <span className="absolute inset-0 z-[1] grid place-items-center bg-background/40">
-              <LoaderCircle size={20} aria-label="Opening" className="animate-spin text-foreground" />
+              <LoaderCircle size={20} aria-label={t("actions.opening")} className="animate-spin text-foreground" />
             </span>
           ) : null}
           <ArtifactActionMenu
@@ -125,7 +129,7 @@ function ArtifactCardImpl({
           <button
             type="button"
             onClick={() => handlers.onPreview(file)}
-            title={view.title === file.fileName ? view.title : `${view.title}\n${file.fileName}`}
+            title={fullTitle}
             className={cn(
               "block max-w-full truncate rounded-md text-left text-sm font-semibold leading-snug text-foreground focus-visible:outline-none",
               // Stretched over the card: the whole card is this button's target.

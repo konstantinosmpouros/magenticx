@@ -1,0 +1,355 @@
+{
+  "blocks": {
+    "text": "Text",
+    "title": "Title",
+    "heading": "Heading",
+    "subheading": "Subheading",
+    "bulleted": "Bulleted list",
+    "numbered": "Numbered list",
+    "checklist": "Checklist",
+    "quote": "Quote",
+    "code": "Code",
+    "expandSection": "Expand section",
+    "collapseSection": "Collapse section",
+    "turnInto": "Turn into",
+    "duplicate": "Duplicate",
+    "moveUp": "Move up",
+    "moveDown": "Move down",
+    "deleteOne": "Delete block",
+    "deleteMany_one": "Delete {{count}} block",
+    "deleteMany_other": "Delete {{count}} blocks",
+    "handleHint": "Click to open the menu · Shift+click to select more",
+    "actions": "Block actions",
+    "codeBlock": "Code block"
+  },
+  "ask": {
+    "presets": {
+      "shorter": "Shorter",
+      "longer": "Longer",
+      "formal": "Formal",
+      "simpler": "Simpler",
+      "polish": "Polish"
+    },
+    "selectFirst": "Select some text first",
+    "tooLong": "That is too much text for one request. Select less, up to about {{limit}} characters.",
+    "about": {
+      "paragraph": "Ask about this paragraph",
+      "listItem": "Ask about this list item",
+      "heading": "Ask about this heading",
+      "quote": "Ask about this quote",
+      "codeBlock": "Ask about this code block",
+      "table": "Ask about this table"
+    },
+    "waitForReply": "Wait for the current reply",
+    "quickChanges": "Quick changes",
+    "presetHints": {
+      "shorter": "Make it shorter",
+      "longer": "Make it longer",
+      "formal": "Make it more formal",
+      "simpler": "Make it simpler",
+      "polish": "Polish the wording"
+    },
+    "inputLabel": "Ask the agent to change the selected text",
+    "placeholder": "Ask the agent to change this…",
+    "send": "Send to the agent",
+    "askAgent": "Ask agent",
+    "nothing": "Select some text, or put the caret in a paragraph",
+    "changeSelection": "Ask the agent to change the selection",
+    "changeBlock": "Ask the agent to change this block"
+  },
+  "comments": {
+    "quoteTooLong": "That is too much text for one comment. Select less, up to {{limit}} characters.",
+    "savedToast": "Comment saved",
+    "agentCantReply": "The agent can't reply now. {{reason}}",
+    "agentBusy": "The agent is busy with another reply. Ask again with @agent once it ends.",
+    "onSelection": "Comment on the selection",
+    "comment": "Comment",
+    "onSelectedText": "Comment on the selected text",
+    "placeholderMentions": "Comment, or @agent to ask the agent…",
+    "placeholder": "Add a comment…",
+    "mention": "Mention",
+    "mentionHint": "Ask the agent to act on this",
+    "agentWillAct": "The agent will act on this",
+    "markers": {
+      "open_one": "Open comment",
+      "open_other": "Open {{count}} comments",
+      "onLine_one": "{{count}} comment on this line",
+      "onLine_other": "{{count}} comments on this line",
+      "card_one": "Comment",
+      "card_other": "{{count}} comments",
+      "others": "Resolved and detached comments",
+      "othersCount_one": "{{count}} resolved or detached comment",
+      "othersCount_other": "{{count}} resolved or detached comments"
+    },
+    "sending": "Sending…",
+    "moreActions": "More actions",
+    "moreOnThread": "More actions on this thread",
+    "moreOnReply": "More actions on this reply",
+    "editLabel": "Edit the comment",
+    "editPlaceholder": "Edit the comment…",
+    "deleteThreadTitle": "Delete this thread?",
+    "deleteThread": "Delete this thread and its replies?",
+    "deleteReply": "Delete this reply?",
+    "detached": "Detached · the text changed",
+    "threadLabel": "Comment on “{{quote}}”",
+    "resolvedThreadLabel": "Resolved comment on “{{quote}}”",
+    "resolve": "Resolve",
+    "resolveThread": "Resolve thread",
+    "replies": "Replies",
+    "agentWorking": "Agent is working on this…",
+    "replyHere": "Reply here",
+    "replyLabel": "Reply to the thread",
+    "replyPlaceholderMentions": "Reply, or @agent to ask the agent…",
+    "replyPlaceholder": "Reply…",
+    "reply": "Reply",
+    "resolvedByAgent": "Resolved by the agent",
+    "resolvedByYou": "Resolved by you",
+    "replyCount_one": " · {{count}} reply",
+    "replyCount_other": " · {{count}} replies",
+    "reopen": "Reopen",
+    "list": "Comments",
+    "replyingOn": "Replying on «{{quote}}»",
+    "detachedList": "Comments on text that changed",
+    "resolvedHeading": "Resolved ({{count}})",
+    "resolvedList": "Resolved comments",
+    "errors": {
+      "add": "Couldn't add the comment",
+      "reply": "Couldn't send the reply",
+      "resolve": "Couldn't resolve the thread",
+      "reopen": "Couldn't reopen the thread",
+      "edit": "Couldn't edit the comment",
+      "delete": "Couldn't delete the comment",
+      "load": "Failed to load the comments"
+    }
+  },
+  "save": {
+    "failedBody": "The document could not be saved.",
+    "status": {
+      "unsaved": "Unsaved changes",
+      "saving": "Saving…",
+      "failed": "Save failed",
+      "conflict": "Newer version"
+    },
+    "retry": "Retry",
+    "resolve": "Resolve",
+    "buttonLabel": "Save ({{shortcut}})",
+    "tooltip": "Save as a new version"
+  },
+  "suggestions": {
+    "saveFailedBody": "The suggestions could not be saved.",
+    "sr": {
+      "addition": "Suggested addition:",
+      "newLine": "Suggested new line after this block:",
+      "deletion": "Suggested deletion:",
+      "join": "Suggested joining with the next block:"
+    },
+    "yours": "Your suggestions",
+    "count_one": "{{count}} suggestion",
+    "count_other": "{{count}} suggestions",
+    "notYet": "Not in the document until accepted",
+    "rejectAll": "Reject all",
+    "acceptAll": "Accept all",
+    "kinds": {
+      "insert": "addition",
+      "remove": "deletion",
+      "replace": "edit",
+      "format": "formatting"
+    },
+    "named": "{{kind}} “{{summary}}”",
+    "suggested": "Suggested {{name}}",
+    "accept": "Accept",
+    "acceptThe": "Accept the {{name}}",
+    "reject": "Reject",
+    "rejectThe": "Reject the {{name}}"
+  },
+  "dock": {
+    "resize": "Resize the document",
+    "section": "document"
+  },
+  "export": {
+    "copyFailed": "Couldn't copy the document",
+    "title": "Export",
+    "label": "Export the document",
+    "version": "Version",
+    "versionLabel": "Version to export",
+    "meta": " · {{author}}",
+    "metaWithDate": " · {{author}}, {{date}}",
+    "downloadAs": "Download as {{format}}",
+    "preparing": "Preparing the file…",
+    "downloaded": "Downloaded",
+    "hints": {
+      "docx": "Editable .docx document",
+      "pdf": "Document for printing and sharing",
+      "md": "Plain-text .md file"
+    },
+    "copied": "Copied to the clipboard",
+    "copyMarkdown": "Copy as Markdown",
+    "unsavedNote": "Unsaved changes aren't included.",
+    "saveFirst": "Save first",
+    "earlier": "Exporting v{{version}}, an earlier version.",
+    "failed": "Couldn't export the document"
+  },
+  "document": {
+    "label": "Document: {{title}}",
+    "edit": "Edit document"
+  },
+  "compare": {
+    "theirs": "v{{version}} (theirs)",
+    "yourUnsaved": "Your unsaved text",
+    "srAdded": "[added: ",
+    "srRemoved": "[removed: ",
+    "unchanged_one": "{{count}} unchanged line",
+    "unchanged_other": "{{count}} unchanged lines",
+    "label": "Compare {{from}} with {{to}}",
+    "added_one": "{{count}} added",
+    "added_other": "{{count}} added",
+    "removed_one": "{{count}} removed",
+    "removed_other": "{{count}} removed",
+    "close": "Close compare",
+    "loading": "Loading the versions",
+    "same": "The two versions have the same text."
+  },
+  "conflict": {
+    "keepTheirs": "Keep theirs",
+    "keepMine": "Keep mine",
+    "title": "This document changed while you were editing",
+    "bodyAgent": "The agent saved version {{version}}. Your changes are not saved yet. Keep the newer version, or save yours on top of it.",
+    "bodyYou": "You (in another tab) saved version {{version}}. Your changes are not saved yet. Keep the newer version, or save yours on top of it.",
+    "bodySomeone": "Someone saved version {{version}}. Your changes are not saved yet. Keep the newer version, or save yours on top of it.",
+    "compare": "Compare"
+  },
+  "versions": {
+    "short": "v{{version}}",
+    "history": "Version history",
+    "chip": "Version {{version}}. Version history",
+    "chipLatest": "Version {{version}}, the latest. Version history",
+    "latest": "Latest",
+    "latestSuffix": " · Latest",
+    "loading": "Loading versions",
+    "backToLatest": "Back to the latest version",
+    "list": "Versions",
+    "from": " · from v{{version}}",
+    "selectToCompare": "Select v{{version}} to compare",
+    "restoring": "Restoring…",
+    "restore": "Restore this version",
+    "compareTwo": "Compare v{{a}} and v{{b}}",
+    "tickTwo": "Tick two versions to compare",
+    "closeHistory": "Close version history",
+    "historyDescription": "Read, compare or restore an earlier version of the document."
+  },
+  "current": "Current",
+  "author": {
+    "agent": "Agent",
+    "you": "You",
+    "writtenByAgent": "Written by the agent",
+    "writtenByYou": "Written by you"
+  },
+  "selection": {
+    "label": "Selection",
+    "actions": "Selection actions"
+  },
+  "modes": {
+    "editing": {
+      "label": "Editing",
+      "hint": "Change the text directly"
+    },
+    "suggesting": {
+      "label": "Suggesting",
+      "hint": "Your edits become suggestions"
+    },
+    "viewing": {
+      "label": "Viewing",
+      "hint": "Read without changing it"
+    },
+    "change": "Change mode",
+    "trigger": "Mode: {{mode}}. Change mode",
+    "readOnly": "Earlier versions are read-only"
+  },
+  "outline": {
+    "title": "Outline",
+    "hide": "Hide outline",
+    "close": "Close outline",
+    "empty": "This document has no headings.",
+    "untitled": "Untitled"
+  },
+  "find": {
+    "label": "Find in document",
+    "close": "Close find"
+  },
+  "history": {
+    "undo": "Undo",
+    "redo": "Redo"
+  },
+  "agent": {
+    "editing": "Agent is editing…",
+    "writing": "Agent is writing…",
+    "writingHere": "Agent is writing here",
+    "unlocks": "· it unlocks when the reply ends"
+  },
+  "format": {
+    "bold": "Bold",
+    "italic": "Italic",
+    "strikethrough": "Strikethrough",
+    "code": "Code",
+    "list": "List",
+    "listCurrent": "List: {{kind}}",
+    "textStyle": "Text style: {{style}}",
+    "link": "Link",
+    "editLink": "Edit link",
+    "linkAddress": "Link address",
+    "linkInvalid": "Enter a web address (https://…) or an email link (mailto:…).",
+    "updateLink": "Update",
+    "addLink": "Add link"
+  },
+  "header": {
+    "switch": "Switch document",
+    "switchLabel": "Document: {{title}}. Switch document",
+    "documents": "Documents in this conversation",
+    "open": "Open",
+    "fullscreen": "Full screen",
+    "exitFullscreen": "Exit full screen",
+    "close": "Close document"
+  },
+  "states": {
+    "loading": "Loading the document",
+    "errorTitle": "The document didn't load",
+    "goneTitle": "This document is no longer available",
+    "goneBodyPreview": "It has no versions to open in the canvas. The file the agent made can still be previewed.",
+    "goneBody": "It may have been removed from this conversation.",
+    "previewFile": "Preview the file",
+    "readingEarlier": "Reading version {{version}}, an earlier one.",
+    "showLatest": "Show the latest",
+    "incomingAgent": "The agent saved v{{version}}. Your edits are kept.",
+    "incomingYou": "You (in another tab) saved v{{version}}. Your edits are kept.",
+    "review": "Review",
+    "staleSuggestions": "The document changed since your suggestions on v{{version}}. Discard them, or re-apply by hand.",
+    "discard": "Discard",
+    "genericError": "Something went wrong. Try again in a moment."
+  },
+  "table": {
+    "label": "Table",
+    "row": "Row",
+    "column": "Column",
+    "rowAbove": "Insert row above",
+    "rowBelow": "Insert row below",
+    "deleteRow": "Delete row",
+    "colLeft": "Insert column left",
+    "colRight": "Insert column right",
+    "deleteCol": "Delete column",
+    "deleteTable": "Delete table",
+    "size": "Table size",
+    "pickSize": "Pick a table size",
+    "insertSized": "Insert a table, {{rows}} by {{cols}}"
+  },
+  "toolbar": {
+    "more": "More",
+    "formatting": "Formatting"
+  },
+  "unsaved": {
+    "titleSending": "Save before asking the agent?",
+    "title": "Save your changes?",
+    "bodySending": "Your edits to “{{title}}” are not saved yet. The agent works on the saved document, so save them as a new version first.",
+    "body": "Your edits to “{{title}}” are not saved yet. Save them as a new version, or discard them.",
+    "saveAndSend": "Save and send"
+  }
+}

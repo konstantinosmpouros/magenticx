@@ -1,4 +1,5 @@
 import { CopyCheck, Loader2, Replace } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 import { Button } from "@/shared/ui/button";
 import { cn } from "@/shared/lib/utils";
@@ -38,6 +39,7 @@ export function McpDuplicateNotice({
   onCancel: () => void;
   className?: string;
 }) {
+  const { t } = useTranslation(["plugins", "common"]);
   const byUrl = duplicate.existingKind === "remote";
   const canReplace = byUrl && entry !== null;
   return (
@@ -45,7 +47,7 @@ export function McpDuplicateNotice({
       <div className="px-5 pb-4 pt-1">
         <section
           role="alert"
-          aria-label="Server already added"
+          aria-label={t("duplicate.ariaLabel")}
           className="rounded-2xl border border-warning/40 bg-warning/5 px-4 py-3.5"
         >
           <div className="flex items-start gap-3">
@@ -56,16 +58,15 @@ export function McpDuplicateNotice({
             )}
             <div className="min-w-0 flex-1">
               <h3 className="text-sm font-semibold text-foreground">
-                You already have {duplicate.name}
-                {byUrl ? <span className="font-normal text-muted-foreground"> (added by URL)</span> : null}
+                {t("duplicate.youHave", { name: duplicate.name })}
+                {byUrl ? <span className="font-normal text-muted-foreground"> {t("duplicate.addedByUrl")}</span> : null}
               </h3>
               <p className="mt-1 text-[13px] leading-snug text-muted-foreground">
-                It's the same server, so adding it again would give every agent each of its tools twice.
+                {t("duplicate.sameServer")}
               </p>
               {canReplace ? (
                 <p className="mt-2 text-[13px] leading-snug text-muted-foreground">
-                  The catalogue version takes over its key (when it can be moved) and the tools
-                  you switched on. The server added by URL is removed.
+                  {t("duplicate.replaceBody")}
                 </p>
               ) : null}
             </div>
@@ -74,7 +75,7 @@ export function McpDuplicateNotice({
       </div>
       <div className="mt-auto flex flex-wrap items-center justify-end gap-2 border-t border-border/70 px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 sm:pb-4">
         <Button type="button" variant="ghost" onClick={onCancel} className={cn(PILL_BUTTON, TOUCH_HIT, "font-medium")}>
-          Cancel
+          {t("common:actions.cancel")}
         </Button>
         {canReplace ? (
           <Button
@@ -85,7 +86,7 @@ export function McpDuplicateNotice({
             className={cn(PILL_BUTTON, TOUCH_HIT)}
           >
             {busy ? <Loader2 className="animate-spin" aria-hidden /> : <Replace aria-hidden />}
-            Replace with the catalogue version
+            {t("duplicate.replace")}
           </Button>
         ) : null}
       </div>

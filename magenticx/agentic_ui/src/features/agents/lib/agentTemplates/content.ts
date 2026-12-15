@@ -6,6 +6,7 @@ import type { AgentTemplate } from "./shared";
 const draft = (model: string): AgentDraft => ({
   ...named(model, "Content Director"),
   description:
+    // eslint-disable-next-line no-restricted-syntax -- agent content: the new agent's own description, not UI copy
     "Researched articles, newsletters and posts.",
   icon: "pen-line",
   prompt: lines(

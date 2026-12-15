@@ -2,6 +2,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { Download, X } from "lucide-react";
 import { useCallback, useEffect, useState, type MouseEvent } from "react";
 import { createPortal } from "react-dom";
+import { useTranslation } from "react-i18next";
 
 import { usePanelMotion } from "@/shared/lib/motion/panels";
 
@@ -88,9 +89,10 @@ function hitsPicture(event: MouseEvent<HTMLImageElement>): boolean {
 export function ImageLightbox({
   src,
   filename,
-  alt = "Full preview",
+  alt,
   onClose,
 }: ImageLightboxProps) {
+  const { t } = useTranslation("common");
   const [isSaving, setIsSaving] = useState(false);
   const { panel } = usePanelMotion();
   const open = Boolean(src);
@@ -164,14 +166,14 @@ export function ImageLightbox({
               onClick={handleDownload}
               disabled={isSaving}
               className="rounded-full bg-black/50 p-2 text-white transition-colors hover:text-gray-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 disabled:opacity-50"
-              aria-label="Download image"
+              aria-label={t("lightbox.download")}
             >
               <Download size={24} />
             </button>
             <button
               onClick={onClose}
               className="rounded-full bg-black/50 p-2 text-white transition-colors hover:text-gray-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
-              aria-label="Close image preview"
+              aria-label={t("lightbox.close")}
             >
               <X size={24} />
             </button>
@@ -184,7 +186,7 @@ export function ImageLightbox({
       */}
           <motion.img
             src={src}
-            alt={alt}
+            alt={alt ?? t("lightbox.fullPreview")}
             className="relative h-[95vh] w-[95vw] rounded-lg object-contain shadow-2xl"
             // A click on the picture keeps it open; one on the letterbox around
             // it closes, like anywhere else outside the picture.

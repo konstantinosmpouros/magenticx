@@ -15,6 +15,7 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from "@/shared/ui/popover";
 import { INPUT } from "@/features/workflows/lib/builder/consts";
 import { agentGroups, agentKindLabel } from "@/features/workflows/lib/builder/agentStep";
+import { useTranslation } from "react-i18next";
 
 const TILE = "flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary";
 
@@ -50,6 +51,7 @@ export function AgentField({
   invalid?: boolean;
   describedBy?: string;
 }) {
+  const { t } = useTranslation("workflows");
   const agents = useWorkspaceStore((s) => s.agents);
   const [open, setOpen] = React.useState(false);
   const groups = React.useMemo(() => agentGroups(agents), [agents]);
@@ -72,7 +74,7 @@ export function AgentField({
             <AgentTile agent={picked} className={cn(!picked && "bg-muted text-muted-foreground")} />
             <span className="min-w-0 flex-1">
               <span className={cn("block truncate text-[13.5px] font-medium", !value && "text-muted-foreground/80")}>
-                {picked?.name ?? (value || "Pick an agent")}
+                {picked?.name ?? (value || t("agentField.pick"))}
               </span>
               {picked ? (
                 <span className="block truncate text-[12px] text-muted-foreground">
@@ -88,11 +90,11 @@ export function AgentField({
           className="w-[var(--radix-popover-trigger-width)] min-w-72 max-w-[calc(100vw-2rem)] p-0"
         >
           <Command>
-            <CommandInput placeholder="Find an agent…" />
+            <CommandInput placeholder={t("agentField.find")} />
             <CommandList className="max-h-80">
-              <CommandEmpty>{agents.length ? "No agent matches." : "You have no agents yet."}</CommandEmpty>
+              <CommandEmpty>{agents.length ? t("agentField.noMatch") : t("agentField.none")}</CommandEmpty>
               {groups.map((group) => (
-                <CommandGroup key={group.id} heading={group.label}>
+                <CommandGroup key={group.id} heading={t(group.label)}>
                   {group.agents.map((agent) => (
                     <CommandItem
                       key={agent.id}
@@ -121,7 +123,7 @@ export function AgentField({
       </Popover>
       {missing ? (
         <p className="mt-1.5 text-xs leading-relaxed text-[hsl(var(--warning))]">
-          This agent isn&apos;t available any more. Pick one of your agents.
+          {t("agentField.missing")}
         </p>
       ) : null}
     </div>

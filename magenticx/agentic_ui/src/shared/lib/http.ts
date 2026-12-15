@@ -25,6 +25,7 @@
 import { z, type ZodTypeAny } from "zod";
 
 import { emitUnauthorized } from "./consts";
+import { i18n } from "./i18n";
 import { ensureFreshSession } from "./sessionRefresh";
 import { withSessionRequest } from "./utils";
 
@@ -173,7 +174,7 @@ export async function requestRaw(path: string, opts: ApiRequestOptions = {}): Pr
       // logout — fail just this request. useSessionAutoRefreshEffect retries the
       // refresh (immediately on `online`/tab focus, otherwise with backoff) and
       // repairs the session once the bridge is reachable again.
-      throw new ApiError("Can't reach the server right now. Please try again in a moment.", {
+      throw new ApiError(i18n.t("common:errors.unreachable"), {
         status: 0,
       });
     }
@@ -202,7 +203,7 @@ export async function requestRaw(path: string, opts: ApiRequestOptions = {}): Pr
     opts.errorMessages?.[res.status] ??
     detail ??
     opts.fallbackMessage ??
-    `Request failed: ${res.status}`;
+    i18n.t("common:errors.requestFailed", { status: res.status });
 
   throw new ApiError(message, { status: res.status, detail, retryAfterSeconds, detailObject });
 }

@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState, type ComponentType } from "react";
 import { AnimatePresence, motion } from "framer-motion";
+import type { ParseKeys } from "i18next";
 import { ArrowLeft, Bell, HardDrive, Shield, type LucideProps } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 import { PanelHeaderContext, type PanelHeader } from "@/features/settings/panel-header-context";
 import { ScrollArea } from "@/shared/ui/scroll-area";
@@ -35,75 +37,43 @@ import ComingSoon from "@/shared/ui/coming-soon";
 import CustomInstructionsDialog from "./profile_parts/CustomInstructionsDialog";
 import { useUsageSummary } from "@/features/settings/hooks/useUsageSummary";
 
-/** Header copy per section — title + one-line description under it. */
-const SECTION_META: Record<string, { eyebrow?: string; title: string; description: string }> = {
-  general: {
-    title: "General",
-    description: "How the app looks and how chats behave.",
-  },
-  notifications: {
-    title: "Notifications",
-    description: "How and where the workspace notifies you about finished work.",
-  },
-  personalization: {
-    title: "Personalization",
-    description: "How agents talk to you and what they remember.",
-  },
-  voice: {
-    title: "Voice",
-    description: "How agents sound when they speak to you.",
-  },
-  usage: {
-    title: "Usage",
-    description: "Workspace-wide token and run usage.",
-  },
-  "data-controls": {
-    title: "Data controls",
-    description: "Archived chats, shared links, your data and how it's used.",
-  },
-  storage: {
-    title: "Storage",
-    description: "Attachment and artifact storage across the workspace.",
-  },
-  safety: {
-    title: "Safety",
-    description: "Content safety controls and moderation preferences.",
-  },
-  security: {
-    title: "Security",
-    description: "How you stay signed in, and how to sign out.",
-  },
-  providers: {
-    title: "Providers",
-    description: "Your own keys for the model providers, and which of them are on.",
-  },
-  account: {
-    title: "Account",
-    description: "Who you are signed in as, and your account.",
-  },
+type SettingsKey = ParseKeys<"settings">;
+
+/** Header copy per section — title + one-line description under it ("settings" keys). */
+const SECTION_META: Record<string, { eyebrow?: SettingsKey; titleKey: SettingsKey; descriptionKey: SettingsKey }> = {
+  general: { titleKey: "sections.general.title", descriptionKey: "sections.general.description" },
+  notifications: { titleKey: "sections.notifications.title", descriptionKey: "sections.notifications.description" },
+  personalization: { titleKey: "sections.personalization.title", descriptionKey: "sections.personalization.description" },
+  voice: { titleKey: "sections.voice.title", descriptionKey: "sections.voice.description" },
+  usage: { titleKey: "sections.usage.title", descriptionKey: "sections.usage.description" },
+  "data-controls": { titleKey: "sections.dataControls.title", descriptionKey: "sections.dataControls.description" },
+  storage: { titleKey: "sections.storage.title", descriptionKey: "sections.storage.description" },
+  safety: { titleKey: "sections.safety.title", descriptionKey: "sections.safety.description" },
+  security: { titleKey: "sections.security.title", descriptionKey: "sections.security.description" },
+  providers: { titleKey: "sections.providers.title", descriptionKey: "sections.providers.description" },
+  account: { titleKey: "sections.account.title", descriptionKey: "sections.account.description" },
 };
 
 /** Sections mirrored from the ChatGPT taxonomy that are not implemented yet. */
 const STUB_SECTIONS: Record<
   string,
-  { icon: ComponentType<LucideProps>; title: string; description: string; notes?: string[] }
+  { icon: ComponentType<LucideProps>; titleKey: SettingsKey; descriptionKey: SettingsKey; notes?: SettingsKey[] }
 > = {
   notifications: {
     icon: Bell,
-    title: "Notifications",
-    description:
-      "Web push, email, and an in-app inbox for run completions, scheduled-task results, and approval requests.",
-    notes: ["Scheduled-task results currently surface inside the app while it is open."],
+    titleKey: "sections.notifications.title",
+    descriptionKey: "stubs.notifications.description",
+    notes: ["stubs.notifications.note"],
   },
   storage: {
     icon: HardDrive,
-    title: "Storage",
-    description: "Quotas and cleanup for attachments, generated artifacts, and agent files.",
+    titleKey: "sections.storage.title",
+    descriptionKey: "stubs.storage.description",
   },
   safety: {
     icon: Shield,
-    title: "Safety",
-    description: "Content safety controls and moderation preferences for agent responses.",
+    titleKey: "sections.safety.title",
+    descriptionKey: "stubs.safety.description",
   },
 };
 
@@ -187,6 +157,7 @@ export default function ProfilePanel({
   // render as a SIBLING of the settings shell — PremiumModalShell doesn't
   // portal, and nesting one shell inside another traps the overlay in the
   // panel's stacking/animation context.
+  const { t } = useTranslation("settings");
   const [showCustomInstructions, setShowCustomInstructions] = useState(false);
 
   // Closing the whole panel (Esc, backdrop, X) must also drop the editor —
@@ -209,9 +180,14 @@ export default function ProfilePanel({
   // static metadata stands. One header either way — never two stacked.
   const [panelHeader, setPanelHeader] = useState<PanelHeader | null>(null);
   const panelHeaderStore = useMemo(() => ({ setHeader: setPanelHeader }), []);
-  const headerTitle = panelHeader?.title ?? activeSection.title;
-  const headerDescription = panelHeader ? panelHeader.description : activeSection.description;
-  const headerEyebrow = panelHeader ? panelHeader.eyebrow : activeSection.eyebrow;
+  const sectionTitle = t(activeSection.titleKey);
+  const headerTitle = panelHeader?.title ?? sectionTitle;
+  const headerDescription = panelHeader ? panelHeader.description : t(activeSection.descriptionKey);
+  const headerEyebrow = panelHeader
+    ? panelHeader.eyebrow
+    : activeSection.eyebrow
+      ? t(activeSection.eyebrow)
+      : undefined;
   // Bound once so the compiler can narrow it — `Boolean(x) && x.trim()` reads
   // fine but does not tell TypeScript that `x` is defined in the second operand.
   // Suppress an eyebrow that only restates the title — it reads as a stutter.
@@ -228,7 +204,7 @@ export default function ProfilePanel({
       <PremiumModalShell
         open={open}
         onClose={onClose}
-        closeLabel="Close profile panel"
+        closeLabel={t("panel.close")}
         className="max-w-[min(72rem,calc(100vw-2rem))]"
       >
         <div className="flex h-[min(54rem,90dvh)] w-full min-w-0 max-[639px]:flex-col">
@@ -264,7 +240,7 @@ export default function ProfilePanel({
                         className="-ml-1.5 inline-flex items-center gap-1.5 rounded-lg px-1.5 py-1 text-xs font-medium text-white/50 transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
                       >
                         <ArrowLeft size={13} aria-hidden />
-                        {panelHeader.backLabel ?? activeSection.title}
+                        {panelHeader.backLabel ?? sectionTitle}
                       </button>
                     ) : null}
                     <h2 className="text-2xl font-semibold leading-tight tracking-tight text-white md:text-[2rem] max-[639px]:text-xl">
@@ -373,9 +349,9 @@ export default function ProfilePanel({
                     {stub ? (
                       <ComingSoon
                         icon={stub.icon}
-                        title={stub.title}
-                        description={stub.description}
-                        notes={stub.notes}
+                        title={t(stub.titleKey)}
+                        description={t(stub.descriptionKey)}
+                        notes={stub.notes?.map((note) => t(note))}
                       />
                     ) : null}
                   </motion.div>

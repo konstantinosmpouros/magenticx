@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
+import { i18n } from "@/shared/lib/i18n";
 
 import { searchCatalogue } from "@/shared/lib/api";
 import type { CatalogueSkill, SkillSection } from "@/shared/lib/types";
 import { SKILL_SECTIONS } from "@/features/plugins/lib/groups";
 
 /** One Skills-tab section on the main view: its first rows and how many it holds. */
-export type SkillSectionRows = { id: SkillSection; title: string; skills: CatalogueSkill[]; total: number };
+/** A section's rows; its title is the "plugins" key `skillSections.<id>`, resolved at render. */
+export type SkillSectionRows = { id: SkillSection; skills: CatalogueSkill[]; total: number };
 
 export type SkillSectionsState = {
   /** The sections that hold skills, in order; null while the first load runs. */
@@ -51,7 +53,7 @@ export function useSkillSections(enabled: boolean, rows: number): SkillSectionsS
       })
       .catch((err: unknown) => {
         if (controller.signal.aborted) return;
-        setError(err instanceof Error ? err.message : "Could not load the skill catalogue.");
+        setError(err instanceof Error ? err.message : i18n.t("plugins:errors.loadSkillCatalogue"));
       });
     return () => controller.abort();
   }, [enabled, rows, attempt]);

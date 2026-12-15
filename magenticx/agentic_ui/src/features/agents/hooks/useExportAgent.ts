@@ -2,6 +2,7 @@ import { useCallback, useState } from "react";
 
 import { exportMyAgent } from "@/shared/lib/api";
 import { useToast } from "@/shared/hooks/use-toast";
+import { i18n } from "@/shared/lib/i18n";
 import { toastError } from "@/shared/lib/toast";
 import type { Agent } from "@/shared/lib/types";
 import { slugify } from "@/features/agents/lib/agentSpec";
@@ -22,8 +23,8 @@ export function useExportAgent(userId: string | null) {
       try {
         await exportMyAgent(userId, agent.id, slugify(agent.name) || "agent");
       } catch (error) {
-        toastError(toast, "Could not export the agent", error, {
-          description: error instanceof Error ? error.message : "Please try again.",
+        toastError(toast, i18n.t("agents:toast.exportFailed"), error, {
+          description: error instanceof Error ? error.message : i18n.t("agents:toast.tryAgain"),
         });
       } finally {
         setExportingId(null);

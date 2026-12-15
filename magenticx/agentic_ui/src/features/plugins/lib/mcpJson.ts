@@ -1,5 +1,6 @@
 import { Minus, Pencil, Plus, type LucideIcon } from "lucide-react";
 
+import { i18n } from "@/shared/lib/i18n";
 import type { CodeToken, McpConfigChange, McpJsonCheck } from "@/shared/lib/types";
 
 /**
@@ -89,11 +90,11 @@ function findJsonFault(text: string): JsonFault {
       }
       for (;;) {
         space();
-        if (text[i] !== '"') return fault('Expected a name in double quotes, like "mcpServers".');
+        if (text[i] !== '"') return fault(i18n.t("plugins:json.errors.expectedName"));
         const key = string();
         if (key) return key;
         space();
-        if (text[i] !== ":") return fault("Expected a colon after the name.");
+        if (text[i] !== ":") return fault(i18n.t("plugins:json.errors.expectedColon"));
         i += 1;
         const inner = value();
         if (inner) return inner;
@@ -101,14 +102,14 @@ function findJsonFault(text: string): JsonFault {
         if (text[i] === ",") {
           i += 1;
           space();
-          if (text[i] === "}") return fault("Remove the comma before the closing brace.");
+          if (text[i] === "}") return fault(i18n.t("plugins:json.errors.commaBeforeBrace"));
           continue;
         }
         if (text[i] === "}") {
           i += 1;
           return null;
         }
-        return fault("Expected a comma or a closing brace.");
+        return fault(i18n.t("plugins:json.errors.expectedCommaOrBrace"));
       }
     }
     if (ch === "[") {
@@ -125,14 +126,14 @@ function findJsonFault(text: string): JsonFault {
         if (text[i] === ",") {
           i += 1;
           space();
-          if (text[i] === "]") return fault("Remove the comma before the closing bracket.");
+          if (text[i] === "]") return fault(i18n.t("plugins:json.errors.commaBeforeBracket"));
           continue;
         }
         if (text[i] === "]") {
           i += 1;
           return null;
         }
-        return fault("Expected a comma or a closing bracket.");
+        return fault(i18n.t("plugins:json.errors.expectedCommaOrBracket"));
       }
     }
     if (ch === '"') return string();
@@ -141,17 +142,17 @@ function findJsonFault(text: string): JsonFault {
       i += literal[0].length;
       return null;
     }
-    return fault(i >= text.length ? "The file ends too early." : "Expected a value here.");
+    return fault(i >= text.length ? i18n.t("plugins:json.errors.endsEarly") : i18n.t("plugins:json.errors.expectedValue"));
   };
   const first = value();
   if (first) return first;
   space();
-  return i < text.length ? fault("Unexpected text after the end of the JSON.") : fault("This isn't valid JSON.");
+  return i < text.length ? fault(i18n.t("plugins:json.errors.trailingText")) : fault(i18n.t("plugins:json.errors.invalid"));
 }
 
 /** Whether `text` is a JSON object, and if not, the line and column it breaks on. */
 export function checkJson(text: string): McpJsonCheck {
-  if (!text.trim()) return { ok: false, message: "The file is empty.", line: null, column: null };
+  if (!text.trim()) return { ok: false, message: i18n.t("plugins:json.errors.empty"), line: null, column: null };
   let parsed: unknown;
   try {
     parsed = JSON.parse(text);
@@ -162,7 +163,7 @@ export function checkJson(text: string): McpJsonCheck {
   if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
     return {
       ok: false,
-      message: 'The file must be one JSON object, like { "mcpServers": { … } }.',
+      message: i18n.t("plugins:json.errors.notObject"),
       line: 1,
       column: 1,
     };
@@ -174,9 +175,9 @@ export function checkJson(text: string): McpJsonCheck {
 /** How the review shows each kind of change: its word, its icon, its tint (text says it too). */
 export const MCP_CHANGE_ACTION: Record<
   McpConfigChange["action"],
-  { label: string; Icon: LucideIcon; tone: string }
+  { labelKey: `json.changes.${McpConfigChange["action"]}`; Icon: LucideIcon; tone: string }
 > = {
-  add: { label: "Added", Icon: Plus, tone: "bg-success/10 text-success" },
-  change: { label: "Changed", Icon: Pencil, tone: "bg-primary/10 text-primary" },
-  remove: { label: "Removed", Icon: Minus, tone: "bg-destructive/10 text-destructive" },
+  add: { labelKey: "json.changes.add", Icon: Plus, tone: "bg-success/10 text-success" },
+  change: { labelKey: "json.changes.change", Icon: Pencil, tone: "bg-primary/10 text-primary" },
+  remove: { labelKey: "json.changes.remove", Icon: Minus, tone: "bg-destructive/10 text-destructive" },
 };

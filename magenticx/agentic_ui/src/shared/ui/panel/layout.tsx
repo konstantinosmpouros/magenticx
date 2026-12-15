@@ -7,6 +7,7 @@
  */
 import type { ReactNode } from "react";
 import { ArrowLeft, X } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 import { cn } from "@/shared/lib/utils";
 import { PANEL_ICON_BUTTON } from "@/shared/lib/consts/panel";
@@ -17,9 +18,9 @@ export function PanelHeader({
   title,
   subtitle,
   onBack,
-  backLabel = "Back",
+  backLabel: backLabelProp,
   onClose,
-  closeLabel = "Close",
+  closeLabel: closeLabelProp,
   actions,
   children,
 }: {
@@ -35,6 +36,9 @@ export function PanelHeader({
   /** Under the title row: a stepper, a search field. */
   children?: ReactNode;
 }) {
+  const { t } = useTranslation("common");
+  const backLabel = backLabelProp ?? t("actions.back");
+  const closeLabel = closeLabelProp ?? t("actions.close");
   return (
     <header className="flex-shrink-0 border-b border-border/50 bg-card">
       <div className="flex items-start gap-2 px-5 pb-3.5 pt-4">

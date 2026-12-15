@@ -1,10 +1,11 @@
+import { i18n } from "@/shared/lib/i18n";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { listWorkflowRuns, startWorkflowRun, startWorkflowTestRun } from "@/shared/lib/api";
 import { ApiError } from "@/shared/lib/http";
 import type { WorkflowRun } from "@/shared/lib/types";
 import { useWorkflowUserId } from "@/features/workflows/hooks/useWorkflowUserId";
-import { LIVE_RUN_MESSAGE, isLiveRunStatus } from "@/features/workflows/lib/runStatus";
+import { liveRunMessage, isLiveRunStatus } from "@/features/workflows/lib/runStatus";
 import { testRunErrorOf } from "@/features/workflows/lib/testRun";
 
 /** While a listed run is not over, the first page is re-read this often (status chips). */
@@ -116,15 +117,15 @@ export function useWorkflowRuns(workflowId: string): {
 
   const startRun = useCallback(
     async (inputs: Record<string, unknown>): Promise<string> => {
-      if (!userId) throw new Error("Sign in to run workflows.");
+      if (!userId) throw new Error(i18n.t("workflows:errors.signInToRun"));
       let runId: string;
       try {
         runId = await startWorkflowRun(userId, workflowId, inputs);
       } catch (err) {
         if (err instanceof ApiError && err.status === 409)
-          throw new Error(err.detail || LIVE_RUN_MESSAGE);
+          throw new Error(err.detail || liveRunMessage());
         throw new Error(
-          err instanceof Error && err.message ? err.message : "The run could not be started.",
+          err instanceof Error && err.message ? err.message : i18n.t("workflows:errors.runStart"),
         );
       }
       void refreshFirstPage();
@@ -135,7 +136,7 @@ export function useWorkflowRuns(workflowId: string): {
 
   const startTestRun = useCallback(
     async (inputs: Record<string, unknown>): Promise<string> => {
-      if (!userId) throw new Error("Sign in to run workflows.");
+      if (!userId) throw new Error(i18n.t("workflows:errors.signInToRun"));
       let runId: string;
       try {
         runId = await startWorkflowTestRun(userId, workflowId, { inputs });

@@ -1,3 +1,6 @@
+import { useFormatters } from "@/shared/hooks/useFormatters";
+import { i18n } from "@/shared/lib/i18n";
+import { useTranslation } from "react-i18next";
 import { useId, useState, type ReactNode } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { Check, ChevronDown, ChevronRight, CircleAlert, CircleSlash } from "lucide-react";
@@ -117,27 +120,29 @@ export function CompactionMarker({
   summary,
   className,
 }: CompactionMarkerProps) {
+  const { t } = useTranslation("chat");
+  const { number: formatNumber } = useFormatters();
   const [open, setOpen] = useState(false);
   const running = status === "running";
   const headline = [
-    "Compacted chat",
-    trigger,
-    typeof freed === "number" && freed > 0 ? `${formatCompactTokens(freed)} tokens freed` : null,
+    t("markers.compactedChat"),
+    t(`markers.trigger.${trigger}`),
+    typeof freed === "number" && freed > 0 ? t("markers.tokensFreed", { value: formatCompactTokens(freed) }) : null,
   ]
     .filter(Boolean)
     .join(" · ");
   const counts = [
-    typeof summarizedMessages === "number" ? `${summarizedMessages.toLocaleString()} messages summarized` : null,
-    typeof keptMessages === "number" ? `${keptMessages.toLocaleString()} kept as they were` : null,
+    typeof summarizedMessages === "number" ? t("markers.summarized", { count: summarizedMessages, formatted: formatNumber(summarizedMessages) }) : null,
+    typeof keptMessages === "number" ? t("markers.kept", { formatted: formatNumber(keptMessages) }) : null,
     typeof tokensBefore === "number" && typeof tokensAfter === "number"
-      ? `context ${formatCompactTokens(tokensBefore)} → ~${formatCompactTokens(tokensAfter)} tokens`
+      ? t("markers.contextTokens", { before: formatCompactTokens(tokensBefore), after: formatCompactTokens(tokensAfter) })
       : null,
   ].filter(Boolean);
 
   return (
     <div
       role="separator"
-      aria-label={running ? "Compacting the conversation" : headline}
+      aria-label={running ? t("markers.compactingAria") : headline}
       className={cn("flex w-full flex-col gap-1.5 py-2", className)}
     >
       {running ? null : (
@@ -161,12 +166,12 @@ export function CompactionMarker({
                 />
               </div>
             ) : (
-              <p>The agent works from a summary of the earlier messages; the full history stays readable to it.</p>
+              <p>{t("markers.summaryNote")}</p>
             )}
           </CollapsibleContent>
         </Collapsible>
       )}
-      <MarkerRule label={running ? "Compacting…" : "Compacted"} inProgress={running} />
+      <MarkerRule label={running ? t("markers.compacting") : t("markers.compacted")} inProgress={running} />
     </div>
   );
 }
@@ -176,15 +181,15 @@ export function CompactionMarker({
 /** The rule's label for a task's end, with an icon so it never relies on colour alone. */
 function taskOutcome(status: AsyncTaskStatus): { label: string; icon?: ReactNode; tone?: string } {
   if (status === "success") {
-    return { label: "Finished", icon: <Check className="h-3.5 w-3.5" aria-hidden />, tone: "text-success" };
+    return { label: i18n.t("chat:markers.finished"), icon: <Check className="h-3.5 w-3.5" aria-hidden />, tone: "text-success" };
   }
   if (status === "error") {
-    return { label: "Failed", icon: <CircleAlert className="h-3.5 w-3.5" aria-hidden />, tone: "text-destructive" };
+    return { label: i18n.t("chat:markers.failed"), icon: <CircleAlert className="h-3.5 w-3.5" aria-hidden />, tone: "text-destructive" };
   }
   if (status === "cancelled") {
-    return { label: "Stopped", icon: <CircleSlash className="h-3.5 w-3.5" aria-hidden /> };
+    return { label: i18n.t("chat:markers.stopped"), icon: <CircleSlash className="h-3.5 w-3.5" aria-hidden /> };
   }
-  return { label: "Working…" };
+  return { label: i18n.t("chat:markers.working") };
 }
 
 export type TaskMarkerProps = {
@@ -198,6 +203,7 @@ export type TaskMarkerProps = {
 
 /** A background task settled: its name and time above, the outcome on the rule. */
 export function TaskMarker({ status, text, onOpen, className }: TaskMarkerProps) {
+  const { t } = useTranslation("chat");
   const outcome = taskOutcome(status);
   const settled = status === "success" || status === "error" || status === "cancelled";
   return (
@@ -206,7 +212,7 @@ export function TaskMarker({ status, text, onOpen, className }: TaskMarkerProps)
         <button
           type="button"
           onClick={onOpen}
-          aria-label={`${text} — open the task`}
+          aria-label={t("markers.openTask", { text })}
           className={cn(HEADLINE, HEADLINE_ACTIVE)}
         >
           <span className="min-w-0 truncate">{text}</span>

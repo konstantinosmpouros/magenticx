@@ -1,5 +1,6 @@
 import * as React from "react";
 import { AnimatePresence, motion } from "framer-motion";
+import { useTranslation } from "react-i18next";
 import { Bot, FileText, MessageSquare, Search, X } from "lucide-react";
 
 import type { WorkspaceSearchResult, WorkspaceSearchResultKind } from "@/shared/lib/types";
@@ -17,12 +18,13 @@ type SearchPanelProps = {
   onSelectResult: (result: WorkspaceSearchResult) => void;
 };
 
-const RESULT_GROUP_LABELS: Record<WorkspaceSearchResultKind, string> = {
-  conversation: "Conversations",
-  message: "Messages",
-  file: "Files",
-  agent: "Agents",
-};
+/** i18n keys (search namespace) for each result group's heading, resolved at render. */
+const RESULT_GROUP_LABEL_KEYS = {
+  conversation: "panel.groups.conversation",
+  message: "panel.groups.message",
+  file: "panel.groups.file",
+  agent: "panel.groups.agent",
+} as const satisfies Record<WorkspaceSearchResultKind, string>;
 
 const RESULT_KIND_ORDER: WorkspaceSearchResultKind[] = ["conversation", "message", "file", "agent"];
 
@@ -32,19 +34,22 @@ const ResultIcon = ({ kind }: { kind: WorkspaceSearchResultKind }) => {
   return <MessageSquare className="h-4 w-4" />;
 };
 
-const SearchSkeletonRows = () => (
-  <div className="space-y-4 px-2 py-3" aria-label="Searching">
-    {Array.from({ length: 3 }).map((_, index) => (
-      <div key={`search-skeleton-${index}`} className="flex items-center gap-3">
-        <div className="h-9 w-9 flex-shrink-0 rounded-full bg-muted/25" />
-        <div className="min-w-0 flex-1 space-y-2">
-          <div className="h-3.5 w-24 rounded-full bg-muted/25" />
-          <div className="h-3.5 w-full max-w-[150px] rounded-full bg-muted/20" />
+const SearchSkeletonRows = () => {
+  const { t } = useTranslation("search");
+  return (
+    <div className="space-y-4 px-2 py-3" aria-label={t("panel.searching")}>
+      {Array.from({ length: 3 }).map((_, index) => (
+        <div key={`search-skeleton-${index}`} className="flex items-center gap-3">
+          <div className="h-9 w-9 flex-shrink-0 rounded-full bg-muted/25" />
+          <div className="min-w-0 flex-1 space-y-2">
+            <div className="h-3.5 w-24 rounded-full bg-muted/25" />
+            <div className="h-3.5 w-full max-w-[150px] rounded-full bg-muted/20" />
+          </div>
         </div>
-      </div>
-    ))}
-  </div>
-);
+      ))}
+    </div>
+  );
+};
 
 export default function SearchPanel({
   open,
@@ -60,6 +65,7 @@ export default function SearchPanel({
   const panelRef = React.useRef<HTMLDivElement | null>(null);
   const inputRef = React.useRef<HTMLInputElement | null>(null);
   const { panel } = usePanelMotion();
+  const { t } = useTranslation("search");
 
   React.useEffect(() => {
     if (!open) return;
@@ -120,13 +126,13 @@ export default function SearchPanel({
                 ref={inputRef}
                 value={query}
                 onChange={(event) => onQueryChange(event.target.value)}
-                placeholder="Search..."
+                placeholder={t("panel.placeholder")}
                 className="h-8 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
                 spellCheck={false}
               />
               <button
                 type="button"
-                aria-label="Close search"
+                aria-label={t("panel.close")}
                 onClick={onClose}
                 className="grid h-7 w-7 flex-shrink-0 place-items-center rounded-md text-muted-foreground transition hover:bg-muted/60 hover:text-foreground focus-ring"
               >
@@ -147,7 +153,7 @@ export default function SearchPanel({
                     {groupedResults.map((group) => (
                       <section key={group.kind} className="space-y-1">
                         <div className="px-2 py-1 text-xs font-semibold uppercase text-muted-foreground">
-                          Recent chats
+                          {t("panel.recentChats")}
                         </div>
                         <div className="space-y-1">
                           {group.items.map((result) => (
@@ -167,7 +173,7 @@ export default function SearchPanel({
                                 <div className="truncate text-xs text-muted-foreground">
                                   {result.snippet ||
                                     result.subtitle ||
-                                    RESULT_GROUP_LABELS[result.kind]}
+                                    t(RESULT_GROUP_LABEL_KEYS[result.kind])}
                                 </div>
                               </div>
                             </button>
@@ -178,19 +184,19 @@ export default function SearchPanel({
                   </div>
                 ) : (
                   <div className="flex min-h-[10rem] items-center justify-center px-4 text-center text-sm text-muted-foreground">
-                    Search conversations, messages, files, and agents.
+                    {t("panel.hint")}
                   </div>
                 )
               ) : showEmpty ? (
                 <div className="flex min-h-[10rem] items-center justify-center px-4 text-center text-sm text-muted-foreground">
-                  No results
+                  {t("panel.noResults")}
                 </div>
               ) : (
                 <div className="space-y-3">
                   {groupedResults.map((group) => (
                     <section key={group.kind} className="space-y-1">
                       <div className="px-2 py-1 text-xs font-semibold uppercase text-muted-foreground">
-                        {RESULT_GROUP_LABELS[group.kind]}
+                        {t(RESULT_GROUP_LABEL_KEYS[group.kind])}
                       </div>
                       <div className="space-y-1">
                         {group.items.map((result) => (
@@ -210,7 +216,7 @@ export default function SearchPanel({
                               <div className="truncate text-xs text-muted-foreground">
                                 {result.snippet ||
                                   result.subtitle ||
-                                  RESULT_GROUP_LABELS[result.kind]}
+                                  t(RESULT_GROUP_LABEL_KEYS[result.kind])}
                               </div>
                             </div>
                           </button>

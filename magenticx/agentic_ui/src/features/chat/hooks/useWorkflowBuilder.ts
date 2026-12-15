@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Workflow as WorkflowIcon } from "lucide-react";
 
 import {
@@ -18,9 +19,6 @@ import type {
   RunTimeline,
   WorkflowBuildBlock,
 } from "@/shared/lib/types";
-
-/** The chip's name before the builder has answered (its answers carry their own). */
-const BUILDER_NAME = "Workflow builder";
 
 // A stored answer's build card, folded once per message object: a long
 // conversation's answers are not re-read on every streamed token.
@@ -88,6 +86,7 @@ export function useWorkflowBuilder({
   busy: boolean;
   onStop: (() => void) | null;
 }): WorkflowBuilderMode {
+  const { t } = useTranslation("chat");
   const [leftFor, setLeftFor] = useState<string | null>(null);
   const builds = useMemo(
     () =>
@@ -146,28 +145,29 @@ export function useWorkflowBuilder({
             agentId: target.agentId,
             label: target.agentName,
             icon: WorkflowIcon,
-            placeholder: `Ask the ${target.agentName} for changes...`,
+            placeholder: t("workflowBuilder.askAgent", { agent: target.agentName }),
             onExit: leave,
           }
         : armed
           ? {
               command: WORKFLOW_COMMAND,
               agentId: null,
-              label: BUILDER_NAME,
+              // The chip's name before the builder has answered (its answers carry their own).
+              label: t("workflowBuilder.name"),
               icon: WorkflowIcon,
-              placeholder: "Describe the workflow to build...",
+              placeholder: t("workflowBuilder.describe"),
               onExit: leave,
             }
           : null,
-    [target, armed, leave],
+    [target, armed, leave, t],
   );
   const toggle = useMemo<ComposerModeToggle>(
     () => ({
       on,
-      unavailableReason: busy && !on ? "Available when the answer finishes" : null,
+      unavailableReason: busy && !on ? t("workflowBuilder.availableAfter") : null,
       toggle: flip,
     }),
-    [on, busy, flip],
+    [on, busy, flip, t],
   );
   const command = useMemo<CommandRef | null>(() => (armed ? { name: WORKFLOW_COMMAND } : null), [armed]);
   return { target, composerMode, toggle, command, context };

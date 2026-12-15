@@ -1,4 +1,5 @@
 import { useState, type FormEvent, type ReactNode } from "react";
+import { Trans, useTranslation } from "react-i18next";
 import { Loader2 } from "lucide-react";
 
 import { Button } from "@/shared/ui/button";
@@ -51,17 +52,18 @@ export function ConnectKeyModal({
   onAdd: (key: string) => void;
   onSaved: (server: McpServer) => void;
 }) {
+  const { t } = useTranslation("plugins");
   const optional = entry.key?.optional ?? false;
   return (
     <ResponsiveModal
       open={open}
       onOpenChange={onOpenChange}
       compact={compact}
-      title={server ? `${entry.name} key` : `Connect ${entry.name}`}
+      title={server ? t("key.titleNamed", { name: entry.name }) : t("browse.connectName", { name: entry.name })}
       description={
         optional
-          ? "A key is optional: it raises the server's limits."
-          : `Your own API key from ${entry.logoHost ?? entry.name}.`
+          ? t("key.optionalDescription")
+          : t("key.ownKeyFrom", { source: entry.logoHost ?? entry.name })
       }
     >
       {server ? (
@@ -88,6 +90,7 @@ export function ConnectKeyModal({
 
 /** The dialog's body: the server, the key field and its notes. */
 function Body({ entry, children }: { entry: McpCatalogueEntry; children: ReactNode }) {
+  const { t } = useTranslation("plugins");
   const header = entry.key?.header ?? "Authorization: Bearer";
   return (
     <div className="space-y-4 overflow-y-auto px-5 pb-5 pt-1">
@@ -97,13 +100,16 @@ function Body({ entry, children }: { entry: McpCatalogueEntry; children: ReactNo
       </div>
       {children}
       <p className="text-xs text-muted-foreground">
-        Sent as <code className="font-mono text-[11.5px] text-foreground">{header}</code>, only to{" "}
-        {entry.logoHost ?? "this server"}. Stored encrypted; agents never see it.
+        <Trans
+          t={t}
+          i18nKey={entry.logoHost ? "key.sentAsHost" : "key.sentAsServer"}
+          values={{ header, host: entry.logoHost ?? "" }}
+          components={{ code: <code className="font-mono text-[11.5px] text-foreground" /> }}
+        />
       </p>
       <McpKeyLink name={entry.name} url={entry.key?.url ?? null} />
       <p className="text-xs leading-relaxed text-muted-foreground">
-        Next you see its tools. If they change later, they stop until you review them. Calls leave through our
-        egress proxy.
+        {t("key.nextSteps")}
       </p>
     </div>
   );
@@ -130,6 +136,7 @@ function AddWithKey({
   onAdd: (key: string) => void;
   onCancel: () => void;
 }) {
+  const { t } = useTranslation(["plugins", "common"]);
   const [key, setKey] = useState("");
   const optional = entry.key?.optional ?? false;
   const canAdd = (optional || Boolean(key)) && !busy;
@@ -144,23 +151,23 @@ function AddWithKey({
     <form onSubmit={submit} className="flex min-h-0 flex-1 flex-col" noValidate>
       <Body entry={entry}>
         <McpSecretField
-          label="API key"
+          label={t("server.auth.key")}
           savedLine={null}
           action="replace"
           onAction={() => undefined}
           value={key}
           onChange={setKey}
-          placeholder={optional ? "Optional" : "Paste your key"}
+          placeholder={optional ? t("key.optional") : t("key.paste")}
         />
         {stepUp.pending ? <StepUpNotice onCancel={stepUp.cancel} /> : null}
       </Body>
       <Footer>
         <Button type="button" variant="outline" onClick={onCancel} className={cn(PILL_BUTTON, TOUCH_HIT)}>
-          Cancel
+          {t("common:actions.cancel")}
         </Button>
         <Button type="submit" disabled={!canAdd} aria-busy={busy || undefined} className={cn(PILL_BUTTON, TOUCH_HIT)}>
           {busy ? <Loader2 className="animate-spin" aria-hidden /> : null}
-          {busy ? "Checking" : optional && !key ? "Add without a key" : "Connect"}
+          {busy ? t("key.checking") : optional && !key ? t("key.addWithout") : t("key.connect")}
         </Button>
       </Footer>
     </form>
@@ -182,6 +189,7 @@ function ReplaceKey({
   onSaved: (server: McpServer) => void;
   onCancel: () => void;
 }) {
+  const { t } = useTranslation(["plugins", "common"]);
   const form = useMcpServerForm({ userId, server, secretsWindow, onSaved, onConnect: () => undefined });
   const saved = server.secret?.state === "saved" ? secretLine(server.secret) : null;
   const submit = (event: FormEvent) => {
@@ -192,23 +200,23 @@ function ReplaceKey({
     <form onSubmit={submit} className="flex min-h-0 flex-1 flex-col" noValidate>
       <Body entry={entry}>
         <McpSecretField
-          label="API key"
+          label={t("server.auth.key")}
           savedLine={saved}
           action={form.tokenAction}
           onAction={form.setTokenAction}
           value={form.fields.token}
           onChange={form.setToken}
-          placeholder={entry.key?.optional && !saved ? "Optional" : "Paste your key"}
+          placeholder={entry.key?.optional && !saved ? t("key.optional") : t("key.paste")}
         />
         {form.stepUp.pending ? <StepUpNotice onCancel={form.stepUp.cancel} /> : null}
       </Body>
       <Footer>
         <Button type="button" variant="outline" onClick={onCancel} className={cn(PILL_BUTTON, TOUCH_HIT)}>
-          Cancel
+          {t("common:actions.cancel")}
         </Button>
         <Button type="submit" disabled={!form.ready} aria-busy={form.saving || undefined} className={cn(PILL_BUTTON, TOUCH_HIT)}>
           {form.saving ? <Loader2 className="animate-spin" aria-hidden /> : null}
-          Save key
+          {t("key.save")}
         </Button>
       </Footer>
     </form>

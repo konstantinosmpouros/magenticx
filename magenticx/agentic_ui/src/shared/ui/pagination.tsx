@@ -1,5 +1,6 @@
 import * as React from "react";
 import { ChevronLeft, ChevronRight, MoreHorizontal } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 import { cn } from "@/shared/lib/utils";
 import { buttonVariants } from "@/shared/ui/button";
@@ -11,9 +12,16 @@ import { buttonVariants } from "@/shared/ui/button";
  * token. `touch-hit` from the button base keeps a 44px hit area on touch.
  */
 
-const Pagination = ({ className, ...props }: React.ComponentProps<"nav">) => (
-  <nav aria-label="Pages" className={cn("mx-auto flex w-full justify-center", className)} {...props} />
-);
+const Pagination = ({ className, ...props }: React.ComponentProps<"nav">) => {
+  const { t } = useTranslation("common");
+  return (
+    <nav
+      aria-label={t("pagination.pages")}
+      className={cn("mx-auto flex w-full justify-center", className)}
+      {...props}
+    />
+  );
+};
 Pagination.displayName = "Pagination";
 
 const PaginationContent = React.forwardRef<HTMLUListElement, React.ComponentProps<"ul">>(({ className, ...props }, ref) => (
@@ -43,20 +51,26 @@ const PaginationLink = ({ className, isActive, type = "button", ...props }: Pagi
 );
 PaginationLink.displayName = "PaginationLink";
 
-const PaginationPrevious = ({ className, ...props }: React.ComponentProps<typeof PaginationLink>) => (
-  <PaginationLink aria-label="Previous page" className={cn("gap-1 pl-2", className)} {...props}>
-    <ChevronLeft aria-hidden />
-    <span>Previous</span>
-  </PaginationLink>
-);
+const PaginationPrevious = ({ className, ...props }: React.ComponentProps<typeof PaginationLink>) => {
+  const { t } = useTranslation("common");
+  return (
+    <PaginationLink aria-label={t("pagination.previousPage")} className={cn("gap-1 pl-2", className)} {...props}>
+      <ChevronLeft aria-hidden />
+      <span>{t("pagination.previous")}</span>
+    </PaginationLink>
+  );
+};
 PaginationPrevious.displayName = "PaginationPrevious";
 
-const PaginationNext = ({ className, ...props }: React.ComponentProps<typeof PaginationLink>) => (
-  <PaginationLink aria-label="Next page" className={cn("gap-1 pr-2", className)} {...props}>
-    <span>Next</span>
-    <ChevronRight aria-hidden />
-  </PaginationLink>
-);
+const PaginationNext = ({ className, ...props }: React.ComponentProps<typeof PaginationLink>) => {
+  const { t } = useTranslation("common");
+  return (
+    <PaginationLink aria-label={t("pagination.nextPage")} className={cn("gap-1 pr-2", className)} {...props}>
+      <span>{t("pagination.next")}</span>
+      <ChevronRight aria-hidden />
+    </PaginationLink>
+  );
+};
 PaginationNext.displayName = "PaginationNext";
 
 const PaginationEllipsis = ({ className, ...props }: React.ComponentProps<"span">) => (

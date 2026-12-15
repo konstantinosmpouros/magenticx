@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useState } from "react";
 import { BookOpen, ChevronDown, CircleHelp } from "lucide-react";
 
@@ -26,6 +27,7 @@ type AnswerSourcesPanelProps = {
 };
 
 export function AnswerSourcesPanel({ sources, open, onOpenChange }: AnswerSourcesPanelProps) {
+  const { t } = useTranslation("chat");
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
@@ -45,26 +47,26 @@ export function AnswerSourcesPanel({ sources, open, onOpenChange }: AnswerSource
               <span className="flex h-8 w-8 items-center justify-center rounded-xl border border-border bg-secondary/55 text-primary">
                 <BookOpen className="h-4 w-4" aria-hidden="true" />
               </span>
-              Sources
+              {t("sources.title")}
             </SheetTitle>
             <TooltipProvider>
               <Tooltip delayDuration={150}>
                 <TooltipTrigger asChild>
                   <button
                     type="button"
-                    aria-label="About sources"
+                    aria-label={t("sources.about")}
                     className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground focus-ring [@media(hover:none)]:h-11 [@media(hover:none)]:w-11"
                   >
                     <CircleHelp className="h-4 w-4" aria-hidden="true" />
                   </button>
                 </TooltipTrigger>
                 <TooltipContent side="bottom" className="text-xs">
-                  Pages the agent read for this answer
+                  {t("sources.description")}
                 </TooltipContent>
               </Tooltip>
             </TooltipProvider>
           </div>
-          <SheetDescription className="sr-only">Pages the agent read for this answer</SheetDescription>
+          <SheetDescription className="sr-only">{t("sources.description")}</SheetDescription>
         </SheetHeader>
         <div className="scrollbar-muted min-h-0 flex-1 overflow-y-auto px-3 py-3">
           <AnswerSourcesBody sources={sources} />
@@ -75,31 +77,32 @@ export function AnswerSourcesPanel({ sources, open, onOpenChange }: AnswerSource
 }
 
 function AnswerSourcesBody({ sources }: { sources: AnswerSources }) {
+  const { t } = useTranslation("chat");
   const [expanded, setExpanded] = useState(false);
   const { cited, more } = sources;
   const shownMore = expanded ? more : more.slice(0, MORE_VISIBLE);
   const hidden = more.length - shownMore.length;
 
   if (!cited.length && !more.length) {
-    return <p className="px-2 text-sm text-muted-foreground">No sources for this answer.</p>;
+    return <p className="px-2 text-sm text-muted-foreground">{t("sources.none")}</p>;
   }
   return (
     <div className="space-y-6">
-      {cited.length ? <SourceRows sources={cited} label="Sources of this answer" /> : null}
+      {cited.length ? <SourceRows sources={cited} label={t("sources.cited")} /> : null}
       {more.length ? (
         // Its own section, always titled: the other pages the answer's runs read.
         <section aria-labelledby="answer-sources-more" className="space-y-1.5">
           <h3 id="answer-sources-more" className="px-2 text-sm font-semibold text-foreground">
-            More
+            {t("sources.more")}
           </h3>
-          <SourceRows sources={shownMore} label="More sources" />
+          <SourceRows sources={shownMore} label={t("sources.moreSources")} />
           {hidden > 0 ? (
             <button
               type="button"
               onClick={() => setExpanded(true)}
               className="ml-1 inline-flex h-9 items-center gap-1 rounded-md px-2 text-sm font-medium text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground focus-ring [@media(hover:none)]:h-11"
             >
-              {hidden} more
+              {t("sources.hiddenMore", { count: hidden })}
               <ChevronDown className="h-4 w-4" aria-hidden="true" />
             </button>
           ) : null}

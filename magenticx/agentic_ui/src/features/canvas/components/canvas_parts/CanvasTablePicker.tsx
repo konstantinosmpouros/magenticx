@@ -10,6 +10,7 @@
  * cells use the app's tokens.
  */
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { PiTable } from "react-icons/pi";
 import { useEditorRef } from "platejs/react";
 
@@ -23,6 +24,7 @@ import { CanvasHint } from "./CanvasHint";
 const SIZE = 6;
 
 export function CanvasTablePicker({ triggerClassName }: { triggerClassName: string }) {
+  const { t } = useTranslation("canvas");
   const editor = useEditorRef();
   const [open, setOpen] = useState(false);
   const [hover, setHover] = useState({ rows: 3, cols: 3 });
@@ -41,9 +43,9 @@ export function CanvasTablePicker({ triggerClassName }: { triggerClassName: stri
         if (next) setHover({ rows: 3, cols: 3 });
       }}
     >
-      <CanvasHint label="Table" side="top">
+      <CanvasHint label={t("table.label")} side="top">
         <PopoverTrigger
-          aria-label="Table"
+          aria-label={t("table.label")}
           aria-haspopup="dialog"
           onPointerDown={() => rememberSelection(editor)}
           onMouseDown={(event) => event.preventDefault()}
@@ -56,7 +58,7 @@ export function CanvasTablePicker({ triggerClassName }: { triggerClassName: stri
         side="top"
         align="center"
         className="w-auto p-3"
-        aria-label="Table size"
+        aria-label={t("table.size")}
         onOpenAutoFocus={(event) => {
           // Start on the 3 × 3 the preview shows, not on 1 × 1. On a touch
           // screen focus stays in the text, so the keyboard does not close.
@@ -73,7 +75,7 @@ export function CanvasTablePicker({ triggerClassName }: { triggerClassName: stri
       >
         <div
           role="group"
-          aria-label="Pick a table size"
+          aria-label={t("table.pickSize")}
           className="grid grid-cols-6 gap-1"
           onMouseLeave={() => setHover({ rows: 3, cols: 3 })}
         >
@@ -86,7 +88,7 @@ export function CanvasTablePicker({ triggerClassName }: { triggerClassName: stri
                 key={cell}
                 type="button"
                 data-cell={`${row}x${col}`}
-                aria-label={`Insert a table, ${row} by ${col}`}
+                aria-label={t("table.insertSized", { rows: row, cols: col })}
                 onPointerEnter={(event) => {
                   if (event.pointerType === "mouse") setHover({ rows: row, cols: col });
                 }}

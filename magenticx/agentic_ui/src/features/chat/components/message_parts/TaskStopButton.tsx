@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { Loader2, Square } from "lucide-react";
 
 import { cn } from "@/shared/lib/utils";
@@ -23,6 +24,7 @@ type TaskStopButtonProps = {
  * 44px touch target without crowding the card's row.
  */
 export function TaskStopButton({ name, status, onStop, className }: TaskStopButtonProps) {
+  const { t } = useTranslation("chat");
   const stopping = status === "stopping";
   if (!stopping && !canStopTask(status)) return null;
   return (
@@ -34,8 +36,8 @@ export function TaskStopButton({ name, status, onStop, className }: TaskStopButt
         onStop();
       }}
       disabled={stopping}
-      aria-label={stopping ? `Stopping ${name}` : `Stop ${name}`}
-      title={stopping ? "Stopping…" : "Stop this task and its sub-agents"}
+      aria-label={stopping ? t("parts.stoppingName", { name }) : t("parts.stopName", { name })}
+      title={stopping ? t("parts.stopping") : t("parts.stopTitle")}
       className={cn(
         "relative inline-flex h-8 flex-shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-border/70 bg-background/80 px-2.5 text-xs font-medium text-muted-foreground",
         "transition-colors duration-150 after:absolute after:-inset-1.5 after:content-['']",
@@ -50,7 +52,7 @@ export function TaskStopButton({ name, status, onStop, className }: TaskStopButt
       ) : (
         <Square className="h-3 w-3 fill-current" aria-hidden="true" />
       )}
-      <span className="hidden sm:inline">{stopping ? "Stopping…" : "Stop"}</span>
+      <span className="hidden sm:inline">{stopping ? t("parts.stopping") : t("parts.stop")}</span>
     </button>
   );
 }

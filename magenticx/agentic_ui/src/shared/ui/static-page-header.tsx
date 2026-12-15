@@ -2,13 +2,17 @@ import { ArrowLeft } from "lucide-react";
 import { type ReactNode } from "react";
 import { Link } from "react-router-dom";
 
+import { PRODUCT_NAME } from "@/shared/lib/consts";
+
+/** The header of the legal pages, which stay English (plan 54 §1). */
+
 interface StaticPageHeaderProps {
   icon: ReactNode;
   title: string;
   eyebrow?: string;
 }
 
-export function StaticPageHeader({ icon, title, eyebrow = "mAgenticX" }: StaticPageHeaderProps) {
+export function StaticPageHeader({ icon, title, eyebrow = PRODUCT_NAME }: StaticPageHeaderProps) {
   return (
     <header className="sticky top-0 z-10 border-b border-border bg-background/80 backdrop-blur-md">
       <div className="mx-auto flex max-w-5xl items-center justify-between px-6 py-4">
@@ -28,7 +32,8 @@ export function StaticPageHeader({ icon, title, eyebrow = "mAgenticX" }: StaticP
           className="inline-flex items-center gap-2 rounded-xl border border-border bg-muted/50 px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-ring"
         >
           <ArrowLeft className="h-4 w-4" />
-          Back to app
+          {/* eslint-disable-next-line no-restricted-syntax -- legal pages stay English (plan 54 §1) */}
+          {"Back to app"}
         </Link>
       </div>
     </header>

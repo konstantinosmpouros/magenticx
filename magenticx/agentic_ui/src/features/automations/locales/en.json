@@ -1,0 +1,307 @@
+{
+  "page": {
+    "title": "Automations",
+    "toggleSidebar": "Toggle sidebar",
+    "areaTabs": "Automation type",
+    "searchSchedules": "Search schedules",
+    "searchWorkflows": "Search workflows",
+    "loadingSchedules": "Loading schedules",
+    "loadingWorkflows": "Loading workflows",
+    "showingSaved": "{{error}} Showing saved results.",
+    "noSchedulesMatch": "No schedules match.",
+    "showAll": "Show all",
+    "yourSchedules": "Your schedules"
+  },
+  "areas": {
+    "schedules": "Schedules",
+    "workflows": "Workflows"
+  },
+  "kinds": {
+    "schedule": {
+      "label": "Schedule",
+      "create": "New schedule"
+    },
+    "workflow": {
+      "label": "Workflow",
+      "create": "New workflow"
+    }
+  },
+  "errors": {
+    "generic": "Something went wrong. Please try again.",
+    "load": "Could not load your automations.",
+    "notSignedIn": "Not signed in.",
+    "connectionHint": "Check your connection — the list refreshes on its own."
+  },
+  "toasts": {
+    "resumeFailed": "Could not resume the schedule",
+    "pauseFailed": "Could not pause the schedule",
+    "deleteScheduleFailed": "Could not delete the schedule",
+    "startWorkflowFailed": "Could not start the workflow",
+    "deleteWorkflowFailed": "Could not delete the workflow",
+    "deleteDraftFailed": "Could not delete the draft"
+  },
+  "confirm": {
+    "deleteSchedule": {
+      "title": "Delete this schedule?",
+      "body": "<name>{{name}}</name> stops running. Conversations from earlier runs stay in your chats.",
+      "fallbackName": "This schedule",
+      "confirm": "Delete schedule"
+    },
+    "deleteWorkflow": {
+      "title": "Delete this workflow?",
+      "body": "<name>{{name}}</name> and its run history are deleted; a run in progress is cancelled first.",
+      "fallbackName": "This workflow",
+      "confirm": "Delete workflow"
+    },
+    "deleteDraft": {
+      "title": "Delete this draft?",
+      "body": "<name>{{name}}</name> and its test runs are deleted. The chat it came from stays.",
+      "fallbackName": "This draft",
+      "confirm": "Delete draft"
+    }
+  },
+  "filters": {
+    "status": {
+      "all": "All",
+      "running": "Running",
+      "active": "Active",
+      "paused": "Paused",
+      "finished": "Finished"
+    },
+    "byStatus": "Filter by status",
+    "current": "Filter: {{label}}",
+    "heading": "Status",
+    "clear": "Clear the filter"
+  },
+  "sort": {
+    "options": {
+      "next_run": {
+        "label": "Next run",
+        "hint": "Soonest first"
+      },
+      "newest": {
+        "label": "Newest",
+        "hint": "Last created first"
+      },
+      "name": {
+        "label": "Name",
+        "hint": "A to Z"
+      }
+    },
+    "current": "Sort: {{label}}",
+    "heading": "Sort by"
+  },
+  "toolbar": {
+    "closeSearch": "Close the search"
+  },
+  "empty": {
+    "schedulesTitle": "No schedules yet",
+    "schedulesDescription": "Start blank with New schedule, or pick a template below.",
+    "workflowsTitle": "No workflows yet",
+    "workflowsDescription": "Build a flow of agents and tools with New workflow, then run it or put it on a schedule.",
+    "draftsOnlyDescription": "Open a draft to review it, or build one with New workflow."
+  },
+  "row": {
+    "more": "More for {{name}}",
+    "sheetLabel": "{{title}}: actions",
+    "sheetFallback": "Actions",
+    "untitled": "Untitled schedule",
+    "agentFallback": "Agent",
+    "withTimezone": "{{schedule}} ({{timezone}})",
+    "runningNow": "Running now",
+    "next": "Next {{when}}",
+    "lastRun": "Last run {{when}}",
+    "noUpcoming": "No upcoming runs",
+    "notRunYet": "Not run yet",
+    "lastRunFailed": "Last run failed",
+    "schedulePaused": "{{schedule}}, paused",
+    "scheduleFinished": "{{schedule}}, finished",
+    "updated": "Updated {{when}}",
+    "version": "v{{version}}",
+    "madeInChat": "Made in a chat",
+    "madeByBuilder": "Made by the Workflow builder"
+  },
+  "status": {
+    "running": "Running",
+    "paused": "Paused",
+    "failed": "Failed",
+    "finished": "Finished",
+    "active": "Active",
+    "waiting": "Waiting",
+    "succeeded": "Succeeded",
+    "cancelled": "Cancelled",
+    "notRun": "Not run",
+    "notLive": "Not live yet",
+    "draft": "Draft · not live"
+  },
+  "runStrip": {
+    "label": "Last runs: {{runs}}",
+    "status": {
+      "succeeded": "succeeded",
+      "failed": "failed",
+      "waiting": "waiting",
+      "running": "running",
+      "cancelled": "cancelled"
+    }
+  },
+  "target": {
+    "fresh": "New chat each run",
+    "bound": "One ongoing chat"
+  },
+  "actions": {
+    "openLatestResult": "Open latest result",
+    "resume": "Resume",
+    "pause": "Pause",
+    "openChat": "Open the chat",
+    "deleteDraft": "Delete draft",
+    "run": "Run",
+    "testRun": "Test run",
+    "editInBuilder": "Edit in builder",
+    "resumeSchedule": "Resume schedule",
+    "pauseSchedule": "Pause schedule",
+    "runNow": "Run now",
+    "notLiveTooltip": "Not live yet: runs a test of the draft",
+    "openLastRun": "Open the last run: {{status}}",
+    "disabledLabel": "{{label}}: {{reason}}"
+  },
+  "unpublished": {
+    "tooltip": "Edited since v{{version}} went live. Publish in the builder to run the changes.",
+    "label": "Unpublished changes. {{tooltip}}",
+    "long": "Unpublished changes",
+    "short": "Unpublished"
+  },
+  "workflows": {
+    "noMatch": "No workflows match.",
+    "clearSearch": "Clear search",
+    "drafts": "Drafts",
+    "draftsHint": "Made by the Workflow builder. Nothing runs until you save and publish.",
+    "yours": "Your workflows"
+  },
+  "templates": {
+    "heading": "Templates",
+    "showFewer": "Show fewer",
+    "showAll": "Show all {{total}}",
+    "fromTemplate": "From template:",
+    "dismiss": "Dismiss template banner",
+    "items": {
+      "daily-briefing": {
+        "label": "Daily briefing",
+        "description": "A concise morning briefing to start the day.",
+        "schedule": "Daily at 8:00 AM",
+        "instructions": "Give me a concise morning briefing for today.\n\nCover, in short bullets:\n- The most important things to be aware of right now.\n- Anything that changed since the last briefing.\n- Suggested priorities for the day.\n\nKeep it skimmable — no preamble."
+      },
+      "weekday-standup": {
+        "label": "Weekday standup",
+        "description": "Summarize yesterday and tee up today, every weekday.",
+        "schedule": "Weekdays at 9:00 AM",
+        "instructions": "Prepare a short standup update.\n\n- What progressed since yesterday.\n- What's planned for today.\n- Any blockers or risks worth flagging.\n\nThree tight sections, bullets only."
+      },
+      "end-of-day-recap": {
+        "label": "End-of-day recap",
+        "description": "Wrap up what happened and what's still open.",
+        "schedule": "Weekdays at 6:00 PM",
+        "instructions": "Recap the day.\n\n- What got done.\n- What's still open or carried over.\n- One thing to prepare for tomorrow.\n\nKeep it brief and grounded — don't invent activity; if there's nothing notable, say so."
+      },
+      "research-watch": {
+        "label": "Research watch",
+        "description": "Track the latest developments on a topic you care about.",
+        "schedule": "Daily at 9:00 AM",
+        "instructions": "Find and summarize the latest notable developments on: <replace with your topic>.\n\nGrounding rules:\n- Prefer primary and reputable sources; include links when available.\n- Only report concrete, verifiable items; if evidence is weak, skip it and say so.\n- Note what is genuinely new since the last run."
+      },
+      "news-digest": {
+        "label": "News digest",
+        "description": "A curated digest on the subjects you follow.",
+        "schedule": "Daily at 7:00 AM",
+        "instructions": "Compile a short digest of the most important news on: <replace with your subjects>.\n\n- Group by theme.\n- One line per item with a source link when available.\n- Lead with what matters most."
+      },
+      "weekly-report": {
+        "label": "Weekly report",
+        "description": "A status report compiled at the start of the week.",
+        "schedule": "Mondays at 9:00 AM",
+        "instructions": "Compile a weekly status report.\n\n- Highlights and progress from the past week.\n- Open items and their status.\n- Priorities and risks for the coming week.\n\nStructure it as an executive summary followed by sections."
+      },
+      "knowledge-refresh": {
+        "label": "Knowledge refresh",
+        "description": "Periodically review and summarize a knowledge area.",
+        "schedule": "Fridays at 10:00 AM",
+        "instructions": "Review and summarize what's new or worth re-learning in: <replace with your area>.\n\n- A few key takeaways.\n- Anything that supersedes earlier understanding.\n- One suggested next thing to look into."
+      },
+      "periodic-monitor": {
+        "label": "Periodic monitor",
+        "description": "Check on something regularly and flag changes.",
+        "schedule": "Every 6 hours",
+        "instructions": "Check the current state of: <replace with what to monitor>.\n\n- Report only what changed since the last check.\n- If nothing material changed, say so in one line.\n- Flag anything that needs attention."
+      }
+    }
+  },
+  "dialog": {
+    "newSchedule": "New schedule",
+    "editSchedule": "Edit schedule",
+    "createSchedule": "Create schedule"
+  },
+  "form": {
+    "steps": {
+      "task": "Task",
+      "timing": "Timing",
+      "results": "Results",
+      "approvals": "Approvals"
+    },
+    "optional": "(optional)",
+    "agent": "Agent",
+    "chooseAgent": "Choose an agent",
+    "instruction": "Instruction",
+    "instructionPlaceholder": "What should the agent do each run?",
+    "name": "Name",
+    "namePlaceholder": "Daily news digest",
+    "errors": {
+      "agent": "Pick an agent.",
+      "prompt": "Add an instruction to create the schedule.",
+      "approval": "Choose when a run asks first."
+    }
+  },
+  "timing": {
+    "repeat": {
+      "every": "Every…",
+      "daily": "Daily",
+      "weekdays": "Weekdays",
+      "weekly": "Weekly",
+      "monthly": "Monthly",
+      "once": "Once"
+    },
+    "repeats": "Repeats",
+    "at": "At",
+    "cronExpression": "Cron expression",
+    "every": "Every",
+    "intervalAmount": "Interval amount",
+    "decreaseInterval": "Decrease the interval",
+    "increaseInterval": "Increase the interval",
+    "intervalUnit": "Interval unit",
+    "date": "Date",
+    "time": "Time",
+    "on": "On",
+    "daysOfWeek": "Days of the week",
+    "dayOfMonth": "Day of the month",
+    "earlierDay": "Earlier day of the month",
+    "laterDay": "Later day of the month",
+    "next": "Next: {{runs}}",
+    "timesIn": "Times in {{timezone}}",
+    "change": "Change",
+    "backToSimple": "Back to simple",
+    "useCron": "Use a cron expression",
+    "timezone": "Timezone",
+    "chooseTimezone": "Choose a timezone",
+    "runDay": "{{weekday}} {{time}}",
+    "errors": {
+      "interval": "The minimum interval is 5 minutes.",
+      "cron": "Enter a cron expression.",
+      "timezone": "Unknown timezone — pick one from the list.",
+      "runAtMissing": "Pick a date and time.",
+      "runAtPast": "Pick a future date and time."
+    },
+    "units": {
+      "minutes": "Minutes",
+      "hours": "Hours",
+      "days": "Days"
+    }
+  }
+}

@@ -1,5 +1,7 @@
 import { useTheme } from "next-themes";
+import type { ParseKeys } from "i18next";
 import { Check } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 import { cn } from "@/shared/lib/utils";
 import type { UserPreferences } from "@/shared/lib/types";
@@ -26,6 +28,12 @@ type ThemeChoice = {
   background: string;
   swatches: string[];
 };
+
+type SettingsKey = ParseKeys<"settings">;
+
+/** A theme's name and words in the interface language; the registry's English is the fallback. */
+const themeNameKey = (id: string) => `general.themes.${id}.name` as SettingsKey;
+const themeDescriptionKey = (id: string) => `general.themes.${id}.description` as SettingsKey;
 
 const swatch = (id: string, n: number, alpha?: number) =>
   `hsl(var(--${id}-${n})${alpha === undefined ? "" : ` / ${alpha}`})`;
@@ -133,6 +141,7 @@ export default function GeneralTab({
   onToggleMessageTokenUsage,
 }: GeneralTabProps) {
   // A legacy "light"/"dark" marks the theme it maps to.
+  const { t } = useTranslation("settings");
   const { theme, setTheme } = useTheme();
   const selected = themeFor(theme).id;
 
@@ -141,7 +150,7 @@ export default function GeneralTab({
 
   return (
     <div className="space-y-8">
-      <InfoCard title="Theme">
+      <InfoCard title={t("general.theme")}>
         {/* 3 × 2 on a wide screen, two per row on a phone. */}
         <div
           data-tour="settings-theme"
@@ -149,13 +158,15 @@ export default function GeneralTab({
         >
           {THEME_CHOICES.map((choice) => {
             const isActive = selected === choice.id;
+            const name = t(themeNameKey(choice.id), { defaultValue: choice.label });
+            const description = t(themeDescriptionKey(choice.id), { defaultValue: choice.description });
             return (
               <button
                 key={choice.id}
                 type="button"
                 onClick={() => setTheme(choice.id)}
                 aria-pressed={isActive}
-                aria-label={`${choice.label}: ${choice.description}`}
+                aria-label={t("general.themeLabel", { name, description })}
                 className="group flex min-w-0 flex-col gap-2 rounded-xl text-left focus-ring"
               >
                 <span
@@ -176,7 +187,7 @@ export default function GeneralTab({
                       : "text-muted-foreground group-hover:text-foreground",
                   )}
                 >
-                  <span className="truncate">{choice.label}</span>
+                  <span className="truncate">{name}</span>
                   {isActive ? (
                     <span
                       className="grid size-[15px] shrink-0 place-items-center rounded-full bg-primary text-primary-foreground"
@@ -192,18 +203,18 @@ export default function GeneralTab({
         </div>
       </InfoCard>
 
-      <InfoCard title="Chat">
+      <InfoCard title={t("general.chat")}>
         <SoftPanel className="divide-y divide-border/40 overflow-hidden">
           <PrefToggleRow
-            title="Follow-up suggestions"
-            description="Starter prompts under the composer on a new chat"
+            title={t("general.suggestions")}
+            description={t("general.suggestionsHint")}
             checked={suggestionsEnabled}
             disabled={preferencesSaving}
             onToggle={onToggleSuggestionsEnabled}
           />
           <PrefToggleRow
-            title="Token usage per message"
-            description="Input and output tokens in each answer's action bar"
+            title={t("general.tokenUsage")}
+            description={t("general.tokenUsageHint")}
             checked={showMessageTokenUsage}
             disabled={preferencesSaving}
             onToggle={onToggleMessageTokenUsage}

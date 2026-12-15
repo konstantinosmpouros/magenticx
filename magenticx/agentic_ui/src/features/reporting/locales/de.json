@@ -1,0 +1,53 @@
+{
+  "dialog": {
+    "close": "Meldedialog schließen",
+    "titleResponse": "Antwort melden",
+    "titleConversation": "Unterhaltung melden",
+    "contextResponse": "Antwort des Assistenten",
+    "contextConversation": "Gesamte Unterhaltung",
+    "introResponse": "Diese Meldung wird der ausgewählten Antwort des Assistenten zugeordnet.",
+    "introConversation": "Diese Meldung wird der Unterhaltung als Ganzes zugeordnet.",
+    "conversation": "Unterhaltung",
+    "selectedResponse": "Ausgewählte Antwort",
+    "reason": "Grund",
+    "required": "Erforderlich",
+    "reasonGroup": "Grund der Meldung",
+    "details": "Details",
+    "detailsPlaceholder": "Füge Kontext hinzu, der uns hilft, das schneller zu prüfen.",
+    "submitting": "Wird gesendet...",
+    "submit": "Meldung senden",
+    "logo": "{{product}}-Logo"
+  },
+  "reasons": {
+    "unsafe": "Unsicher",
+    "wrong": "Falsch",
+    "policy": "Richtlinie",
+    "bug": "Fehler",
+    "spam": "Spam",
+    "abuse": "Missbrauch",
+    "privacy": "Datenschutz",
+    "other": "Sonstiges"
+  },
+  "toasts": {
+    "noConversation": {
+      "title": "Keine Unterhaltung ausgewählt",
+      "description": "Wähle zuerst eine Unterhaltung aus, die du melden willst."
+    },
+    "notSignedIn": {
+      "title": "Nicht angemeldet",
+      "description": "Du musst angemeldet sein, um Unterhaltungen zu melden."
+    },
+    "responseReported": {
+      "title": "Antwort gemeldet",
+      "description": "Danke. Wir haben diese Meldung zur Prüfung gespeichert."
+    },
+    "conversationReported": {
+      "title": "Unterhaltung gemeldet",
+      "description": "Danke. Wir haben diese Meldung zur Prüfung gespeichert."
+    },
+    "submitFailed": {
+      "title": "Meldung konnte nicht gesendet werden",
+      "description": "Beim Senden der Meldung ist ein Fehler aufgetreten. Bitte versuch es erneut."
+    }
+  }
+}

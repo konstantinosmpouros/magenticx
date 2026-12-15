@@ -74,6 +74,7 @@ export function CodeField({
       aria-describedby={describedBy}
       data-widget="code"
       className={cn(INPUT, "block resize-y overflow-x-auto font-mono text-xs leading-relaxed [tab-size:2]")}
+      // eslint-disable-next-line no-restricted-syntax -- a code sample, not UI copy
       placeholder={"result = inputs.get(\"x\")"}
     />
   );

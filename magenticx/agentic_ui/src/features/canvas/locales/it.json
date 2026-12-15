@@ -1,0 +1,365 @@
+{
+  "blocks": {
+    "text": "Testo",
+    "title": "Titolo",
+    "heading": "Intestazione",
+    "subheading": "Sottotitolo",
+    "bulleted": "Elenco puntato",
+    "numbered": "Elenco numerato",
+    "checklist": "Checklist",
+    "quote": "Citazione",
+    "code": "Codice",
+    "expandSection": "Espandi sezione",
+    "collapseSection": "Comprimi sezione",
+    "turnInto": "Trasforma in",
+    "duplicate": "Duplica",
+    "moveUp": "Sposta su",
+    "moveDown": "Sposta giù",
+    "deleteOne": "Elimina blocco",
+    "deleteMany_one": "Elimina {{count}} blocco",
+    "deleteMany_many": "Elimina {{count}} blocchi",
+    "deleteMany_other": "Elimina {{count}} blocchi",
+    "handleHint": "Fai clic per aprire il menu · Shift+clic per selezionarne altri",
+    "actions": "Azioni del blocco",
+    "codeBlock": "Blocco di codice"
+  },
+  "ask": {
+    "presets": {
+      "shorter": "Più breve",
+      "longer": "Più lungo",
+      "formal": "Formale",
+      "simpler": "Più semplice",
+      "polish": "Rifinisci"
+    },
+    "selectFirst": "Seleziona prima del testo",
+    "tooLong": "Troppo testo per una sola richiesta. Selezionane meno, fino a circa {{limit}} caratteri.",
+    "about": {
+      "paragraph": "Chiedi di questo paragrafo",
+      "listItem": "Chiedi di questa voce di elenco",
+      "heading": "Chiedi di questa intestazione",
+      "quote": "Chiedi di questa citazione",
+      "codeBlock": "Chiedi di questo blocco di codice",
+      "table": "Chiedi di questa tabella"
+    },
+    "waitForReply": "Attendi la risposta in corso",
+    "quickChanges": "Modifiche rapide",
+    "presetHints": {
+      "shorter": "Rendilo più breve",
+      "longer": "Rendilo più lungo",
+      "formal": "Rendilo più formale",
+      "simpler": "Rendilo più semplice",
+      "polish": "Rifinisci la formulazione"
+    },
+    "inputLabel": "Chiedi all'agente di modificare il testo selezionato",
+    "placeholder": "Chiedi all'agente di modificarlo…",
+    "send": "Invia all'agente",
+    "askAgent": "Chiedi all'agente",
+    "nothing": "Seleziona del testo o posiziona il cursore in un paragrafo",
+    "changeSelection": "Chiedi all'agente di modificare la selezione",
+    "changeBlock": "Chiedi all'agente di modificare questo blocco"
+  },
+  "comments": {
+    "quoteTooLong": "Troppo testo per un solo commento. Selezionane meno, fino a {{limit}} caratteri.",
+    "savedToast": "Commento salvato",
+    "agentCantReply": "L'agente non può rispondere ora. {{reason}}",
+    "agentBusy": "L'agente è impegnato in un'altra risposta. Chiedi di nuovo con @agent quando ha finito.",
+    "onSelection": "Commenta la selezione",
+    "comment": "Commenta",
+    "onSelectedText": "Commenta il testo selezionato",
+    "placeholderMentions": "Commenta, o @agent per chiedere all'agente…",
+    "placeholder": "Aggiungi un commento…",
+    "mention": "Menziona",
+    "mentionHint": "Chiedi all'agente di intervenire",
+    "agentWillAct": "L'agente interverrà su questo",
+    "markers": {
+      "open_one": "Apri il commento",
+      "open_many": "Apri {{count}} commenti",
+      "open_other": "Apri {{count}} commenti",
+      "onLine_one": "{{count}} commento su questa riga",
+      "onLine_many": "{{count}} commenti su questa riga",
+      "onLine_other": "{{count}} commenti su questa riga",
+      "card_one": "Commento",
+      "card_many": "{{count}} commenti",
+      "card_other": "{{count}} commenti",
+      "others": "Commenti risolti e scollegati",
+      "othersCount_one": "{{count}} commento risolto o scollegato",
+      "othersCount_many": "{{count}} commenti risolti o scollegati",
+      "othersCount_other": "{{count}} commenti risolti o scollegati"
+    },
+    "sending": "Invio…",
+    "moreActions": "Altre azioni",
+    "moreOnThread": "Altre azioni su questo thread",
+    "moreOnReply": "Altre azioni su questa risposta",
+    "editLabel": "Modifica il commento",
+    "editPlaceholder": "Modifica il commento…",
+    "deleteThreadTitle": "Eliminare questo thread?",
+    "deleteThread": "Eliminare questo thread e le sue risposte?",
+    "deleteReply": "Eliminare questa risposta?",
+    "detached": "Scollegato · il testo è cambiato",
+    "threadLabel": "Commento su “{{quote}}”",
+    "resolvedThreadLabel": "Commento risolto su “{{quote}}”",
+    "resolve": "Risolvi",
+    "resolveThread": "Risolvi thread",
+    "replies": "Risposte",
+    "agentWorking": "L'agente ci sta lavorando…",
+    "replyHere": "Rispondi qui",
+    "replyLabel": "Rispondi al thread",
+    "replyPlaceholderMentions": "Rispondi, o @agent per chiedere all'agente…",
+    "replyPlaceholder": "Rispondi…",
+    "reply": "Rispondi",
+    "resolvedByAgent": "Risolto dall'agente",
+    "resolvedByYou": "Risolto da te",
+    "replyCount_one": " · {{count}} risposta",
+    "replyCount_many": " · {{count}} risposte",
+    "replyCount_other": " · {{count}} risposte",
+    "reopen": "Riapri",
+    "list": "Commenti",
+    "replyingOn": "Risposta su «{{quote}}»",
+    "detachedList": "Commenti su testo cambiato",
+    "resolvedHeading": "Risolti ({{count}})",
+    "resolvedList": "Commenti risolti",
+    "errors": {
+      "add": "Impossibile aggiungere il commento",
+      "reply": "Impossibile inviare la risposta",
+      "resolve": "Impossibile risolvere il thread",
+      "reopen": "Impossibile riaprire il thread",
+      "edit": "Impossibile modificare il commento",
+      "delete": "Impossibile eliminare il commento",
+      "load": "Caricamento dei commenti non riuscito"
+    }
+  },
+  "save": {
+    "failedBody": "Impossibile salvare il documento.",
+    "status": {
+      "unsaved": "Modifiche non salvate",
+      "saving": "Salvataggio…",
+      "failed": "Salvataggio non riuscito",
+      "conflict": "Versione più recente"
+    },
+    "retry": "Riprova",
+    "resolve": "Risolvi",
+    "buttonLabel": "Salva ({{shortcut}})",
+    "tooltip": "Salva come nuova versione"
+  },
+  "suggestions": {
+    "saveFailedBody": "Impossibile salvare i suggerimenti.",
+    "sr": {
+      "addition": "Aggiunta suggerita:",
+      "newLine": "Nuova riga suggerita dopo questo blocco:",
+      "deletion": "Eliminazione suggerita:",
+      "join": "Unione suggerita con il blocco successivo:"
+    },
+    "yours": "I tuoi suggerimenti",
+    "count_one": "{{count}} suggerimento",
+    "count_many": "{{count}} suggerimenti",
+    "count_other": "{{count}} suggerimenti",
+    "notYet": "Non nel documento finché non accettati",
+    "rejectAll": "Rifiuta tutti",
+    "acceptAll": "Accetta tutti",
+    "kinds": {
+      "insert": "aggiunta",
+      "remove": "eliminazione",
+      "replace": "modifica",
+      "format": "formattazione"
+    },
+    "named": "{{kind}} “{{summary}}”",
+    "suggested": "Suggerimento: {{name}}",
+    "accept": "Accetta",
+    "acceptThe": "Accetta: {{name}}",
+    "reject": "Rifiuta",
+    "rejectThe": "Rifiuta: {{name}}"
+  },
+  "dock": {
+    "resize": "Ridimensiona il documento",
+    "section": "documento"
+  },
+  "export": {
+    "copyFailed": "Impossibile copiare il documento",
+    "title": "Esporta",
+    "label": "Esporta il documento",
+    "version": "Versione",
+    "versionLabel": "Versione da esportare",
+    "meta": " · {{author}}",
+    "metaWithDate": " · {{author}}, {{date}}",
+    "downloadAs": "Scarica come {{format}}",
+    "preparing": "Preparazione del file…",
+    "downloaded": "Scaricato",
+    "hints": {
+      "docx": "Documento .docx modificabile",
+      "pdf": "Documento da stampare e condividere",
+      "md": "File .md di testo semplice"
+    },
+    "copied": "Copiato negli appunti",
+    "copyMarkdown": "Copia come Markdown",
+    "unsavedNote": "Le modifiche non salvate non sono incluse.",
+    "saveFirst": "Salva prima",
+    "earlier": "Esporti v{{version}}, una versione precedente.",
+    "failed": "Impossibile esportare il documento"
+  },
+  "document": {
+    "label": "Documento: {{title}}",
+    "edit": "Modifica documento"
+  },
+  "compare": {
+    "theirs": "v{{version}} (loro)",
+    "yourUnsaved": "Il tuo testo non salvato",
+    "srAdded": "[aggiunto: ",
+    "srRemoved": "[rimosso: ",
+    "unchanged_one": "{{count}} riga invariata",
+    "unchanged_many": "{{count}} righe invariate",
+    "unchanged_other": "{{count}} righe invariate",
+    "label": "Confronta {{from}} con {{to}}",
+    "added_one": "{{count}} aggiunta",
+    "added_many": "{{count}} aggiunte",
+    "added_other": "{{count}} aggiunte",
+    "removed_one": "{{count}} rimossa",
+    "removed_many": "{{count}} rimosse",
+    "removed_other": "{{count}} rimosse",
+    "close": "Chiudi il confronto",
+    "loading": "Caricamento delle versioni",
+    "same": "Le due versioni hanno lo stesso testo."
+  },
+  "conflict": {
+    "keepTheirs": "Tieni la loro",
+    "keepMine": "Tieni la mia",
+    "title": "Questo documento è cambiato mentre lo modificavi",
+    "bodyAgent": "L'agente ha salvato la versione {{version}}. Le tue modifiche non sono ancora salvate. Tieni la versione più recente o salva la tua sopra di essa.",
+    "bodyYou": "Tu (in un'altra scheda) hai salvato la versione {{version}}. Le tue modifiche non sono ancora salvate. Tieni la versione più recente o salva la tua sopra di essa.",
+    "bodySomeone": "Qualcuno ha salvato la versione {{version}}. Le tue modifiche non sono ancora salvate. Tieni la versione più recente o salva la tua sopra di essa.",
+    "compare": "Confronta"
+  },
+  "versions": {
+    "short": "v{{version}}",
+    "history": "Cronologia versioni",
+    "chip": "Versione {{version}}. Cronologia versioni",
+    "chipLatest": "Versione {{version}}, la più recente. Cronologia versioni",
+    "latest": "Più recente",
+    "latestSuffix": " · Più recente",
+    "loading": "Caricamento delle versioni",
+    "backToLatest": "Torna alla versione più recente",
+    "list": "Versioni",
+    "from": " · da v{{version}}",
+    "selectToCompare": "Seleziona v{{version}} da confrontare",
+    "restoring": "Ripristino…",
+    "restore": "Ripristina questa versione",
+    "compareTwo": "Confronta v{{a}} e v{{b}}",
+    "tickTwo": "Spunta due versioni da confrontare",
+    "closeHistory": "Chiudi la cronologia versioni",
+    "historyDescription": "Leggi, confronta o ripristina una versione precedente del documento."
+  },
+  "current": "Attuale",
+  "author": {
+    "agent": "Agente",
+    "you": "Tu",
+    "writtenByAgent": "Scritto dall'agente",
+    "writtenByYou": "Scritto da te"
+  },
+  "selection": {
+    "label": "Selezione",
+    "actions": "Azioni sulla selezione"
+  },
+  "modes": {
+    "editing": {
+      "label": "Modifica",
+      "hint": "Modifica direttamente il testo"
+    },
+    "suggesting": {
+      "label": "Suggerimento",
+      "hint": "Le tue modifiche diventano suggerimenti"
+    },
+    "viewing": {
+      "label": "Lettura",
+      "hint": "Leggi senza modificare"
+    },
+    "change": "Cambia modalità",
+    "trigger": "Modalità: {{mode}}. Cambia modalità",
+    "readOnly": "Le versioni precedenti sono di sola lettura"
+  },
+  "outline": {
+    "title": "Struttura",
+    "hide": "Nascondi struttura",
+    "close": "Chiudi struttura",
+    "empty": "Questo documento non ha intestazioni.",
+    "untitled": "Senza titolo"
+  },
+  "find": {
+    "label": "Trova nel documento",
+    "close": "Chiudi la ricerca"
+  },
+  "history": {
+    "undo": "Annulla",
+    "redo": "Ripeti"
+  },
+  "agent": {
+    "editing": "L'agente sta modificando…",
+    "writing": "L'agente sta scrivendo…",
+    "writingHere": "L'agente sta scrivendo qui",
+    "unlocks": "· si sblocca quando la risposta termina"
+  },
+  "format": {
+    "bold": "Grassetto",
+    "italic": "Corsivo",
+    "strikethrough": "Barrato",
+    "code": "Codice",
+    "list": "Elenco",
+    "listCurrent": "Elenco: {{kind}}",
+    "textStyle": "Stile del testo: {{style}}",
+    "link": "Link",
+    "editLink": "Modifica link",
+    "linkAddress": "Indirizzo del link",
+    "linkInvalid": "Inserisci un indirizzo web (https://…) o un link email (mailto:…).",
+    "updateLink": "Aggiorna",
+    "addLink": "Aggiungi link"
+  },
+  "header": {
+    "switch": "Cambia documento",
+    "switchLabel": "Documento: {{title}}. Cambia documento",
+    "documents": "Documenti in questa conversazione",
+    "open": "Apri",
+    "fullscreen": "Schermo intero",
+    "exitFullscreen": "Esci da schermo intero",
+    "close": "Chiudi documento"
+  },
+  "states": {
+    "loading": "Caricamento del documento",
+    "errorTitle": "Il documento non si è caricato",
+    "goneTitle": "Questo documento non è più disponibile",
+    "goneBodyPreview": "Non ha versioni da aprire nel canvas. Puoi comunque vedere l'anteprima del file creato dall'agente.",
+    "goneBody": "Potrebbe essere stato rimosso da questa conversazione.",
+    "previewFile": "Anteprima del file",
+    "readingEarlier": "Stai leggendo la versione {{version}}, una precedente.",
+    "showLatest": "Mostra la più recente",
+    "incomingAgent": "L'agente ha salvato v{{version}}. Le tue modifiche sono conservate.",
+    "incomingYou": "Tu (in un'altra scheda) hai salvato v{{version}}. Le tue modifiche sono conservate.",
+    "review": "Rivedi",
+    "staleSuggestions": "Il documento è cambiato dopo i tuoi suggerimenti su v{{version}}. Scartali o riapplicali a mano.",
+    "discard": "Scarta",
+    "genericError": "Qualcosa è andato storto. Riprova tra un momento."
+  },
+  "table": {
+    "label": "Tabella",
+    "row": "Riga",
+    "column": "Colonna",
+    "rowAbove": "Inserisci riga sopra",
+    "rowBelow": "Inserisci riga sotto",
+    "deleteRow": "Elimina riga",
+    "colLeft": "Inserisci colonna a sinistra",
+    "colRight": "Inserisci colonna a destra",
+    "deleteCol": "Elimina colonna",
+    "deleteTable": "Elimina tabella",
+    "size": "Dimensioni tabella",
+    "pickSize": "Scegli le dimensioni della tabella",
+    "insertSized": "Inserisci una tabella {{rows}} per {{cols}}"
+  },
+  "toolbar": {
+    "more": "Altro",
+    "formatting": "Formattazione"
+  },
+  "unsaved": {
+    "titleSending": "Salvare prima di chiedere all'agente?",
+    "title": "Salvare le modifiche?",
+    "bodySending": "Le tue modifiche a “{{title}}” non sono ancora salvate. L'agente lavora sul documento salvato, quindi salvale prima come nuova versione.",
+    "body": "Le tue modifiche a “{{title}}” non sono ancora salvate. Salvale come nuova versione o scartale.",
+    "saveAndSend": "Salva e invia"
+  }
+}

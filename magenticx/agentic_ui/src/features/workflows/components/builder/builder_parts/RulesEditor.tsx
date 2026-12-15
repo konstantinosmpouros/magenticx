@@ -15,8 +15,8 @@ import { issueIsOn } from "@/features/workflows/lib/builder/validate";
 import { ChoiceSelect, LooseValueField } from "./Controls";
 import { EmptyNote, FieldIssues } from "./FieldShell";
 import { TemplateField } from "./TemplateField";
+import { useTranslation } from "react-i18next";
 
-const OP_OPTIONS = RULE_OPS.map((entry) => ({ value: entry.op, label: entry.label }));
 
 const RULE_ENTER = {
   initial: { opacity: 0, y: -6 },
@@ -62,6 +62,8 @@ export function RulesEditor({
   max?: number;
   min?: number;
 }) {
+  const { t } = useTranslation("workflows");
+  const opOptions = RULE_OPS.map((entry) => ({ value: entry.op, label: t(entry.label) }));
   const reduceMotion = useReducedMotion();
   const update = (index: number, patch: Partial<WorkflowRule>) =>
     onChange(rules.map((rule, at) => (at === index ? { ...rule, ...patch } : rule)));
@@ -82,7 +84,7 @@ export function RulesEditor({
                   key={`rule-${index}`}
                   {...(reduceMotion ? RULE_ENTER_REDUCED : RULE_ENTER)}
                   role="group"
-                  aria-label={`Rule ${index + 1}`}
+                  aria-label={t("rules.rule", { n: index + 1 })}
                 >
                   {index > 0 ? (
                     <div className="flex items-center gap-2 py-2" aria-hidden>
@@ -101,8 +103,8 @@ export function RulesEditor({
                         paths={paths}
                         bare
                         small
-                        placeholder="Value to test"
-                        ariaLabel={`Rule ${index + 1} path`}
+                        placeholder={t("rules.pathPlaceholder")}
+                        ariaLabel={t("rules.path", { n: index + 1 })}
                         invalid={pathIssues.length > 0}
                       />
                       {removable ? (
@@ -110,8 +112,8 @@ export function RulesEditor({
                           type="button"
                           className={cn(ICON_BUTTON, "hover:text-destructive")}
                           onClick={() => onChange(rules.filter((_, other) => other !== index))}
-                          aria-label={`Remove rule ${index + 1}`}
-                          title="Remove rule"
+                          aria-label={t("rules.removeN", { n: index + 1 })}
+                          title={t("rules.remove")}
                         >
                           <X className="h-3.5 w-3.5" aria-hidden />
                         </button>
@@ -122,12 +124,12 @@ export function RulesEditor({
                         <ChoiceSelect
                           id={fieldDomId(nodeId, `${at}.op`)}
                           value={rule.op}
-                          options={OP_OPTIONS}
+                          options={opOptions}
                           onChange={(op) =>
                             update(index, isUnaryOp(op) ? { op: op as WorkflowRuleOp, value: null } : { op: op as WorkflowRuleOp })
                           }
                           small
-                          ariaLabel={`Rule ${index + 1} operator`}
+                          ariaLabel={t("rules.operator", { n: index + 1 })}
                         />
                       </div>
                       {unary ? null : (
@@ -136,8 +138,8 @@ export function RulesEditor({
                           value={rule.value}
                           onChange={(value) => update(index, { value })}
                           paths={paths}
-                          placeholder="200, true, text or {{…}}"
-                          ariaLabel={`Rule ${index + 1} value`}
+                          placeholder={t("rules.valuePlaceholder", { template: "{{…}}" })}
+                          ariaLabel={t("rules.value", { n: index + 1 })}
                         />
                       )}
                     </div>
@@ -149,7 +151,7 @@ export function RulesEditor({
           </AnimatePresence>
         </div>
       ) : (
-        <EmptyNote>No rules: {min ? "add one to decide the branch." : "it keeps going until its cap."}</EmptyNote>
+        <EmptyNote>{min ? t("rules.emptyBranch") : t("rules.emptyLoop")}</EmptyNote>
       )}
       <FieldIssues issues={listIssues} />
       <button
@@ -159,7 +161,7 @@ export function RulesEditor({
         disabled={rules.length >= max}
       >
         <Plus className="h-3.5 w-3.5" aria-hidden />
-        Add rule
+        {t("rules.add")}
       </button>
     </div>
   );

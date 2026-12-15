@@ -1,3 +1,5 @@
+import { i18n } from "@/shared/lib/i18n";
+
 import { toastStartError } from "./inferenceErrors";
 import { convertFileAttachments, escapeRegExp } from "@/shared/lib/utils";
 import { validateAttachmentsForUpload } from "@/shared/lib/uploadGuards";
@@ -295,15 +297,15 @@ export function createInferenceHandlers(ctx: InferenceCtx) {
     if (sendAttachments.length) {
       const sizeErr = validateAttachmentsForUpload(sendAttachments);
       if (sizeErr) {
-        toast({ title: "Attachment too large", description: sizeErr, variant: "destructive" });
+        toast({ title: i18n.t("inference:toasts.attachmentTooLarge"), description: sizeErr, variant: "destructive" });
         return;
       }
     }
 
     if (!userId) {
       toast({
-        title: "Authentication required",
-        description: "Please sign in again to continue.",
+        title: i18n.t("inference:toasts.authRequired.title"),
+        description: i18n.t("inference:toasts.authRequired.description"),
         variant: "destructive",
       });
       return;
@@ -369,8 +371,8 @@ export function createInferenceHandlers(ctx: InferenceCtx) {
           setAttachments(attachments);
         }
         toastStartError(toast, error, {
-          title: "Error",
-          description: "Failed to send message. Please try again.",
+          title: i18n.t("inference:toasts.error"),
+          description: i18n.t("inference:toasts.sendFailed"),
         });
       } finally {
         setIsSendingMessage(false);
@@ -500,8 +502,8 @@ export function createInferenceHandlers(ctx: InferenceCtx) {
       }
       if (setShowAiTransition) setShowAiTransition(false);
       toastStartError(toast, error, {
-        title: "Error",
-        description: "Failed to send message. Please try again.",
+        title: i18n.t("inference:toasts.error"),
+        description: i18n.t("inference:toasts.sendFailed"),
       });
     } finally {
       // Always release the shared streaming state, even if the failure happened
@@ -526,8 +528,8 @@ export function createInferenceHandlers(ctx: InferenceCtx) {
     if (ctx.isSendingMessage) return false;
     if (!userId) {
       toast({
-        title: "Authentication required",
-        description: "Please sign in again to continue.",
+        title: i18n.t("inference:toasts.authRequired.title"),
+        description: i18n.t("inference:toasts.authRequired.description"),
         variant: "destructive",
       });
       return false;
@@ -579,8 +581,8 @@ export function createInferenceHandlers(ctx: InferenceCtx) {
       setMessages((prev) => prev.filter((m) => m.id !== tempId));
       if (setShowAiTransition) setShowAiTransition(false);
       toastStartError(toast, error, {
-        title: "Error",
-        description: "Failed to ask the agent. Please try again.",
+        title: i18n.t("inference:toasts.error"),
+        description: i18n.t("inference:toasts.askFailed"),
       });
       return false;
     } finally {
@@ -630,16 +632,16 @@ export function createMessageEditHandlers(ctx: MessageEditHandlersCtx) {
     // Edits must become real persisted user messages so branch history stays recoverable across refreshes.
     if (!userId) {
       toast({
-        title: "Authentication required",
-        description: "Please sign in again to continue.",
+        title: i18n.t("inference:toasts.authRequired.title"),
+        description: i18n.t("inference:toasts.authRequired.description"),
         variant: "destructive",
       });
       throw new Error("User is not authenticated");
     }
     if (!currentConversation) {
       toast({
-        title: "No conversation selected",
-        description: "Select a conversation before editing messages.",
+        title: i18n.t("inference:toasts.noConversation"),
+        description: i18n.t("inference:toasts.selectBeforeEdit"),
         variant: "destructive",
       });
       throw new Error("No active conversation");
@@ -648,8 +650,8 @@ export function createMessageEditHandlers(ctx: MessageEditHandlersCtx) {
     const trimmed = newContent.trim();
     if (!trimmed) {
       toast({
-        title: "Message cannot be empty",
-        description: "Add some text before submitting your edit.",
+        title: i18n.t("inference:toasts.emptyEdit.title"),
+        description: i18n.t("inference:toasts.emptyEdit.description"),
         variant: "destructive",
       });
       throw new Error("Empty edit content");
@@ -660,8 +662,8 @@ export function createMessageEditHandlers(ctx: MessageEditHandlersCtx) {
     // Only user-authored messages can be edited into a new branch.
     if (!target || target.sender !== "user") {
       toast({
-        title: "Unable to edit message",
-        description: "Only existing user messages can be edited.",
+        title: i18n.t("inference:toasts.invalidEdit.title"),
+        description: i18n.t("inference:toasts.invalidEdit.description"),
         variant: "destructive",
       });
       throw new Error("Invalid target message");
@@ -671,7 +673,7 @@ export function createMessageEditHandlers(ctx: MessageEditHandlersCtx) {
     if (attachments.files.length) {
       const sizeErr = validateAttachmentsForUpload(attachments.files);
       if (sizeErr) {
-        toast({ title: "Attachment too large", description: sizeErr, variant: "destructive" });
+        toast({ title: i18n.t("inference:toasts.attachmentTooLarge"), description: sizeErr, variant: "destructive" });
         throw new Error("Attachment too large");
       }
     }
@@ -758,8 +760,8 @@ export function createMessageEditHandlers(ctx: MessageEditHandlersCtx) {
       if (setShowAiTransition) setShowAiTransition(false);
       undoBranch?.();
       toastStartError(toast, error, {
-        title: "Failed to edit message",
-        description: "Please try again in a moment.",
+        title: i18n.t("inference:toasts.editFailed"),
+        description: i18n.t("inference:toasts.tryAgainSoon"),
       });
       throw error;
     } finally {
@@ -836,16 +838,16 @@ export function createRetryHandlers(ctx: RetryHandlersCtx) {
     if (message.sender !== "ai") return;
     if (!userId) {
       toast({
-        title: "Authentication required",
-        description: "Please sign in again to continue.",
+        title: i18n.t("inference:toasts.authRequired.title"),
+        description: i18n.t("inference:toasts.authRequired.description"),
         variant: "destructive",
       });
       return;
     }
     if (!currentConversation) {
       toast({
-        title: "No conversation selected",
-        description: "Select a conversation before retrying responses.",
+        title: i18n.t("inference:toasts.noConversation"),
+        description: i18n.t("inference:toasts.selectBeforeRetry"),
         variant: "destructive",
       });
       return;
@@ -854,8 +856,8 @@ export function createRetryHandlers(ctx: RetryHandlersCtx) {
     const parentId = message.parentMessageId ?? null;
     if (!parentId) {
       toast({
-        title: "Unable to retry response",
-        description: "This message is missing a parent prompt.",
+        title: i18n.t("inference:toasts.retryMissingParent.title"),
+        description: i18n.t("inference:toasts.retryMissingParent.description"),
         variant: "destructive",
       });
       return;
@@ -914,8 +916,8 @@ export function createRetryHandlers(ctx: RetryHandlersCtx) {
       if (setShowAiTransition) setShowAiTransition(false);
       undoBranch?.();
       toastStartError(toast, error, {
-        title: "Failed to retry message",
-        description: "Please try again in a moment.",
+        title: i18n.t("inference:toasts.retryFailed"),
+        description: i18n.t("inference:toasts.tryAgainSoon"),
       });
     } finally {
       // Retry owns the same send/loading cleanup contract as send and edit-submit;

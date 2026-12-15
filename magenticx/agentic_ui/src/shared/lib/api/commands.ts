@@ -9,10 +9,11 @@ import type { SlashCommand } from "../types";
 import { requestJson } from "../http";
 import { SlashCommandListSchema } from "../schemas";
 import { COMMANDS_BASE_PATH } from "./paths";
+import { i18n } from "../i18n";
 
 export async function getAgentCommands(userId: string, agentId: string): Promise<SlashCommand[]> {
   return requestJson(`${COMMANDS_BASE_PATH}/${encodeURIComponent(userId)}/${encodeURIComponent(agentId)}`, {
     schema: SlashCommandListSchema,
-    fallbackMessage: "Could not load the commands",
+    fallbackMessage: i18n.t("common:errors.api.couldNotLoadCommands"),
   });
 }

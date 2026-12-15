@@ -8,17 +8,16 @@
  * by is `null`, and the UI shows "—" rather than a misleading zero.
  */
 import type { UsageRange } from "@/shared/lib/api";
+import { i18n } from "@/shared/lib/i18n";
+import { formatNumber } from "@/shared/lib/i18n/format";
 import type { UsageDailyPoint, UsageToolBreakdown, UsageWindow } from "@/shared/lib/types";
 
-export const RANGE_OPTIONS: { value: UsageRange; label: string }[] = [
-  { value: "7d", label: "Last 7 days" },
-  { value: "30d", label: "Last 30 days" },
-  { value: "90d", label: "Last 90 days" },
-  { value: "all", label: "All time" },
-];
+/** The ranges a page can show, in menu order. */
+export const RANGE_VALUES: readonly UsageRange[] = ["7d", "30d", "90d", "all"];
 
-export const rangeLabel = (range: UsageRange) =>
-  RANGE_OPTIONS.find((option) => option.value === range)?.label ?? "All time";
+/** A range's name in the interface language ("Last 30 days"). */
+export const rangeLabel = (range: UsageRange): string =>
+  RANGE_VALUES.includes(range) ? i18n.t(`settings:usage.ranges.${range}`) : i18n.t("settings:usage.ranges.all");
 
 /** An agent needs this many answers in range before its per-answer ratios mean anything. */
 export const MIN_ANSWERS_FOR_RATIOS = 5;
@@ -70,11 +69,15 @@ export const toolAvgDuration = (t: ToolTotals) => ratio(t.durationMs, t.calls);
 /** A tool call's average result size, in characters. */
 export const toolAvgOutput = (t: ToolTotals) => ratio(t.outputChars, t.calls);
 
+/** A fraction as a whole percentage in the interface language ("42%", "42 %"), or "—". */
 export const formatPercent = (value: number | null) =>
-  value === null ? "—" : `${Math.round(value * 100)}%`;
+  value === null ? "—" : formatNumber(value, { style: "percent", maximumFractionDigits: 0 });
 
+/** A ratio with fixed decimals in the interface language ("1.5", "1,5"), or "—". */
 export const formatRatio = (value: number | null, digits = 1) =>
-  value === null ? "—" : value.toFixed(digits);
+  value === null
+    ? "—"
+    : formatNumber(value, { minimumFractionDigits: digits, maximumFractionDigits: digits });
 
 /**
  * "vs the week before" for a KPI tile. Relative for amounts, absolute
@@ -88,21 +91,30 @@ export function describeChange(
   if (current === null || previous === null) return null;
   if (kind === "rate") {
     const points = Math.round((current - previous) * 100);
-    if (points === 0) return { label: "No change", direction: "flat" };
-    return { label: `${points > 0 ? "+" : ""}${points} pts`, direction: points > 0 ? "up" : "down" };
+    if (points === 0) return { label: i18n.t("settings:usage.noChange"), direction: "flat" };
+    return {
+      label: i18n.t("settings:usage.points", { value: formatNumber(points, { signDisplay: "exceptZero" }) }),
+      direction: points > 0 ? "up" : "down",
+    };
   }
   if (previous <= 0) return null;
   const change = (current - previous) / previous;
-  if (Math.abs(change) < 0.005) return { label: "No change", direction: "flat" };
+  if (Math.abs(change) < 0.005) return { label: i18n.t("settings:usage.noChange"), direction: "flat" };
   return {
-    label: `${change > 0 ? "+" : ""}${Math.round(change * 100)}%`,
+    label: formatNumber(change, { style: "percent", maximumFractionDigits: 0, signDisplay: "exceptZero" }),
     direction: change > 0 ? "up" : "down",
   };
 }
 
 /** An agent's engine as the UI names it ("Deep agent", "LangGraph"). */
 export const engineLabel = (engine: string | null) =>
-  engine === "deep agent" ? "Deep agent" : engine === "langgraph agent" ? "LangGraph" : engine ? engine : null;
+  engine === "deep agent"
+    ? i18n.t("settings:usage.engine.deep")
+    : engine === "langgraph agent"
+      ? "LangGraph"
+      : engine
+        ? engine
+        : null;
 
 /** How full a context window is, 0–1, or null when unknown. */
 export const contextFill = (tokens: number | null, window: number | null) =>

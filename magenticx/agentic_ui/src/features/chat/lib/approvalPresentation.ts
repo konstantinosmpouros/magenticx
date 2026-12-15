@@ -6,6 +6,8 @@ import {
   type HitlActionRequest,
 } from "@/features/inference/hitl";
 
+import { i18n } from "@/shared/lib/i18n";
+
 import { mcpToolTitle } from "./mcpToolPresentation";
 import {
   asToolArgs,
@@ -55,7 +57,7 @@ export type ApprovalSummary = {
 };
 
 /** The title of a request that names no tool: the agent only wants to go on. */
-const GENERIC_APPROVAL_TITLE = "The agent is asking for your approval";
+const genericApprovalTitle = (): string => i18n.t("chat:approvalSummary.generic");
 
 const str = (args: ToolArgs | null, key: string): string =>
   typeof args?.[key] === "string" ? (args[key] as string) : "";
@@ -90,7 +92,7 @@ export const argField = (key: string, value: unknown): ApprovalField | null => {
       ? { kind: "prose", label, value }
       : { kind: "text", label, value };
   }
-  if (typeof value === "boolean") return { kind: "text", label, value: value ? "Yes" : "No" };
+  if (typeof value === "boolean") return { kind: "text", label, value: value ? i18n.t("chat:approvalSummary.yes") : i18n.t("chat:approvalSummary.no") };
   if (typeof value === "number") return { kind: "text", label, value: String(value) };
   if (Array.isArray(value) && value.every(isPrimitive)) {
     const joined = value.map(String).join(", ");
@@ -119,26 +121,26 @@ export const argFields = (args: unknown): ApprovalField[] => {
     .filter((field): field is ApprovalField => field !== null);
 };
 
-const pathField = (path: string, label = "File"): ApprovalField[] =>
+const pathField = (path: string, label = i18n.t("chat:approvalSummary.file")): ApprovalField[] =>
   path ? [{ kind: "text", label, value: path, mono: true }] : [];
 
 /** The tools whose decision rests on something specific — and what that is. */
 const PRESENTERS: Record<string, (a: ToolArgs) => Omit<ApprovalSummary, "note">> = {
   task: (a) => ({
-    title: titleFromArgs("task", a) ?? "Hand off to a sub-agent",
+    title: titleFromArgs("task", a) ?? i18n.t("chat:approvalSummary.handOff"),
     fields: str(a, "description")
       ? [{ kind: "markdown", value: undoDoubleEscaping(str(a, "description")) }]
       : [],
   }),
   write_file: (a) => ({
-    title: titleFromArgs("write_file", a) ?? "Write a file",
+    title: titleFromArgs("write_file", a) ?? i18n.t("chat:approvalSummary.writeFile"),
     fields: [
       ...pathField(str(a, "file_path")),
       ...(str(a, "content")
         ? [
             {
               kind: "code" as const,
-              label: "Content",
+              label: i18n.t("chat:approvalSummary.content"),
               value: str(a, "content"),
               language: languageForPath(str(a, "file_path")),
             },
@@ -147,15 +149,15 @@ const PRESENTERS: Record<string, (a: ToolArgs) => Omit<ApprovalSummary, "note">>
     ],
   }),
   edit_file: (a) => ({
-    title: titleFromArgs("edit_file", a) ?? "Edit a file",
+    title: titleFromArgs("edit_file", a) ?? i18n.t("chat:approvalSummary.editFile"),
     fields: [
       ...pathField(str(a, "file_path")),
       ...(a.replace_all === true
-        ? [{ kind: "text" as const, label: "Scope", value: "Every occurrence" }]
+        ? [{ kind: "text" as const, label: i18n.t("chat:approvalSummary.scope"), value: i18n.t("chat:approvalSummary.everyOccurrence") }]
         : []),
       {
         kind: "code" as const,
-        label: "Change",
+        label: i18n.t("chat:approvalSummary.change"),
         value: toDiff(str(a, "old_string"), str(a, "new_string")),
         language: "diff",
       },
@@ -164,21 +166,23 @@ const PRESENTERS: Record<string, (a: ToolArgs) => Omit<ApprovalSummary, "note">>
   // Code runs in the sandbox (plan 11): the whole command, never clipped, so
   // the approval is an informed one.
   execute: (a) => ({
-    title: "Run a shell command",
+    title: i18n.t("chat:approvalSummary.runShell"),
     fields: str(a, "command")
-      ? [{ kind: "code", label: "Command", value: str(a, "command"), language: "bash", full: true }]
+      ? [{ kind: "code", label: i18n.t("chat:approvalSummary.command"), value: str(a, "command"), language: "bash", full: true }]
       : [],
   }),
   read_file: (a) => ({
-    title: titleFromArgs("read_file", a) ?? "Read a file",
+    title: titleFromArgs("read_file", a) ?? i18n.t("chat:approvalSummary.readFile"),
     fields: pathField(str(a, "file_path")),
   }),
   view_image: (a) => ({
-    title: titleFromArgs("view_image", a) ?? "View an image",
-    fields: pathField(str(a, "path"), "Image"),
+    title: titleFromArgs("view_image", a) ?? i18n.t("chat:approvalSummary.viewImage"),
+    fields: pathField(str(a, "path"), i18n.t("chat:approvalSummary.image")),
   }),
   remember: (a) => ({
-    title: str(a, "name") ? `Remember ${quote(str(a, "name"))}` : "Save a memory",
+    title: str(a, "name")
+      ? i18n.t("chat:approvalSummary.rememberNamed", { name: quote(str(a, "name")) })
+      : i18n.t("chat:approvalSummary.saveMemory"),
     fields: [
       ...(str(a, "summary") ? [{ kind: "prose" as const, value: undoDoubleEscaping(str(a, "summary")) }] : []),
       ...(str(a, "content")
@@ -187,13 +191,15 @@ const PRESENTERS: Record<string, (a: ToolArgs) => Omit<ApprovalSummary, "note">>
     ],
   }),
   forget: (a) => ({
-    title: str(a, "name") ? `Forget ${quote(str(a, "name"))}` : "Forget a memory",
+    title: str(a, "name")
+      ? i18n.t("chat:approvalSummary.forgetNamed", { name: quote(str(a, "name")) })
+      : i18n.t("chat:approvalSummary.forgetMemory"),
     fields: [],
   }),
   search_past_conversations: (a) => ({
     title: str(a, "query")
-      ? `Search past chats for ${quote(str(a, "query"))}`
-      : "Search past chats",
+      ? i18n.t("chat:approvalSummary.searchPastFor", { query: quote(str(a, "query")) })
+      : i18n.t("chat:approvalSummary.searchPast"),
     fields: [],
   }),
   create_skill: (a) => {
@@ -203,13 +209,15 @@ const PRESENTERS: Record<string, (a: ToolArgs) => Omit<ApprovalSummary, "note">>
           .filter(Boolean)
       : [];
     return {
-      title: str(a, "name") ? `Create the skill ${quote(str(a, "name"))}` : "Create a skill",
+      title: str(a, "name")
+        ? i18n.t("chat:approvalSummary.createNamedSkill", { name: quote(str(a, "name")) })
+        : i18n.t("chat:approvalSummary.createSkill"),
       fields: [
-        ...(str(a, "description") ? [{ kind: "text" as const, label: "Purpose", value: str(a, "description") }] : []),
+        ...(str(a, "description") ? [{ kind: "text" as const, label: i18n.t("chat:approvalSummary.purpose"), value: str(a, "description") }] : []),
         ...(str(a, "instructions")
           ? [{ kind: "markdown" as const, value: undoDoubleEscaping(str(a, "instructions")) }]
           : []),
-        ...(files.length ? [{ kind: "prose" as const, label: "Files", value: files.join("\n") }] : []),
+        ...(files.length ? [{ kind: "prose" as const, label: i18n.t("chat:approvalSummary.files"), value: files.join("\n") }] : []),
       ],
     };
   },
@@ -230,7 +238,7 @@ export const presentApproval = (
 
   let summary: Omit<ApprovalSummary, "note">;
   if (!name) {
-    summary = { title: GENERIC_APPROVAL_TITLE, fields: argFields(action.args) };
+    summary = { title: genericApprovalTitle(), fields: argFields(action.args) };
   } else if (isMcpTool(name, serverId)) {
     summary = { title: mcpToolTitle(name, serverId), fields: argFields(action.args) };
   } else if (args && PRESENTERS[name]) {
@@ -255,7 +263,7 @@ export const presentInterrupt = (content: unknown): ApprovalSummary[] => {
   if (requests.length) {
     return requests.map((request) => presentApproval(request));
   }
-  const fallback = GENERIC_APPROVAL_TITLE;
+  const fallback = genericApprovalTitle();
   if (typeof content === "string") {
     return [{ title: fallback, fields: content.trim() ? [{ kind: "markdown", value: content.trim() }] : [] }];
   }
@@ -277,13 +285,19 @@ export const presentInterrupt = (content: unknown): ApprovalSummary[] => {
  */
 export const presentAskUser = (content: unknown): ApprovalSummary => {
   const questions = askUserQuestions(content);
-  if (!questions.length) return { title: "The agent asked you a question", fields: [] };
-  const more = questions.length > 1 ? ` (+${questions.length - 1} more)` : "";
+  if (!questions.length) return { title: i18n.t("chat:approvalSummary.askedQuestion"), fields: [] };
+  const asked = i18n.t("chat:approvalSummary.asked", { question: clip(questions[0].question, 80) });
   return {
-    title: `Asked: ${clip(questions[0].question, 80)}${more}`,
+    title:
+      questions.length > 1
+        ? i18n.t("chat:approvalSummary.more", { text: asked, n: questions.length - 1 })
+        : asked,
     fields: questions.map((question, index) => ({
       kind: "prose" as const,
-      label: questions.length > 1 ? `Question ${index + 1}` : "Question",
+      label:
+        questions.length > 1
+          ? i18n.t("chat:approvalSummary.questionN", { number: index + 1 })
+          : i18n.t("chat:approvalSummary.question"),
       value: question.options.length
         ? [question.question, ...question.options.map((option) => `• ${option}`)].join("\n")
         : question.question,
@@ -293,9 +307,10 @@ export const presentAskUser = (content: unknown): ApprovalSummary => {
 
 /** "Hand off to the research sub-agent (+2 more)" — the one line under "Approval required". */
 export const approvalHeadline = (summaries: ApprovalSummary[]): string => {
-  if (!summaries.length) return GENERIC_APPROVAL_TITLE;
-  const more = summaries.length > 1 ? ` (+${summaries.length - 1} more)` : "";
-  return `${summaries[0].title}${more}`;
+  if (!summaries.length) return genericApprovalTitle();
+  return summaries.length > 1
+    ? i18n.t("chat:approvalSummary.more", { text: summaries[0].title, n: summaries.length - 1 })
+    : summaries[0].title;
 };
 
 /** Whether a summary has anything to show beyond its title. */

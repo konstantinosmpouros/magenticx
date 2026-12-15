@@ -12,6 +12,7 @@ import type {
   ScheduledTaskCreatePayload,
   ScheduledTaskUpdatePayload,
 } from "@/shared/lib/types";
+import { i18n } from "@/shared/lib/i18n";
 import { isRunningTask } from "@/features/automations/lib/schedule";
 
 // While the Automations page is active we poll fast for snappy live status;
@@ -63,7 +64,7 @@ export function useAutomations({ userId, active }: UseAutomationsArgs) {
       setError(null);
     } catch (err) {
       if (import.meta.env.DEV) console.error("Failed to load automations:", err);
-      setError("Could not load your automations.");
+      setError(i18n.t("automations:errors.load"));
     } finally {
       loadedRef.current = true;
       setLoading(false);
@@ -72,7 +73,7 @@ export function useAutomations({ userId, active }: UseAutomationsArgs) {
 
   const create = useCallback(
     async (payload: ScheduledTaskCreatePayload) => {
-      if (!userId) throw new Error("Not signed in.");
+      if (!userId) throw new Error(i18n.t("automations:errors.notSignedIn"));
       const task = await createScheduledTask(userId, payload);
       setTasks((prev) => [task, ...prev]);
       return task;
@@ -82,7 +83,7 @@ export function useAutomations({ userId, active }: UseAutomationsArgs) {
 
   const update = useCallback(
     async (taskId: string, payload: ScheduledTaskUpdatePayload) => {
-      if (!userId) throw new Error("Not signed in.");
+      if (!userId) throw new Error(i18n.t("automations:errors.notSignedIn"));
       const task = await updateScheduledTask(userId, taskId, payload);
       setTasks((prev) => prev.map((t) => (t.id === taskId ? task : t)));
       return task;
@@ -92,7 +93,7 @@ export function useAutomations({ userId, active }: UseAutomationsArgs) {
 
   const remove = useCallback(
     async (taskId: string) => {
-      if (!userId) throw new Error("Not signed in.");
+      if (!userId) throw new Error(i18n.t("automations:errors.notSignedIn"));
       let rolledBack: ScheduledTask[] = [];
       setTasks((cur) => {
         rolledBack = cur;

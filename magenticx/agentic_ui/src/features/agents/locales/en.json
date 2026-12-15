@@ -1,0 +1,936 @@
+{
+  "kind": {
+    "custom": "Custom",
+    "platform": "Platform"
+  },
+  "notFound": {
+    "title": "Agent not found",
+    "body": "It may have been deleted, or the link is wrong. Your agents and the platform's are all in the gallery.",
+    "back": "Back to Agents"
+  },
+  "model": {
+    "chooseModel": "Choose a model",
+    "loadFailed": "Could not load the agent's model.",
+    "toast": {
+      "changeFailed": "Could not change the model"
+    },
+    "title": "Model",
+    "subtitle": "Runs on your own providers. Your choice applies to you only.",
+    "allBackToDefault": "All back to default",
+    "loading": "Loading the model…",
+    "none": "None",
+    "defaultModel": "Default model",
+    "defaultNamed": "Default: {{name}}",
+    "backToDefault": "Back to default",
+    "pickerLabel": "Model for {{slot}}"
+  },
+  "gallery": {
+    "title": "Agents",
+    "subtitle": "The agents you can chat with — the platform's, and the ones you build.",
+    "newAgent": "New agent",
+    "searchPlaceholder": "Search agents…",
+    "searchLabel": "Search agents",
+    "filter": {
+      "label": "Filter agents",
+      "active": "Filter: {{scope}}",
+      "show": "Show"
+    },
+    "scope": {
+      "all": "All",
+      "mine": "Mine",
+      "platform": "Platform"
+    },
+    "empty": {
+      "firstTitle": "Build your first agent",
+      "firstBody": "Give it its own instructions, model, tools, skills and sub-agents. It appears in your chat's agent picker as soon as it is created.",
+      "noMatchTitle": "No agents match",
+      "noMatchBody": "Try a different search, or switch the filter back to All."
+    },
+    "card": {
+      "customLabel": "{{name}}, custom agent",
+      "platformLabel": "{{name}}, platform agent",
+      "madeOf": "Made of",
+      "actions": "Actions for {{name}}",
+      "duplicate": "Duplicate",
+      "export": "Export"
+    },
+    "facts": {
+      "tools_one": "{{count}} tool",
+      "tools_other": "{{count}} tools",
+      "skills_one": "{{count}} skill",
+      "skills_other": "{{count}} skills",
+      "subagents_one": "{{count}} sub-agent",
+      "subagents_other": "{{count}} sub-agents"
+    },
+    "delete": {
+      "title": "Delete {{name}}?",
+      "titleFallback": "Delete agent?",
+      "description": "Its instructions, skills, sub-agents and files are removed. Conversations that used it are kept, but it will no longer appear in your composer.",
+      "confirm": "Delete agent"
+    }
+  },
+  "page": {
+    "loading": "Loading agent",
+    "openModelChoice": "{{status}}: open the model choice",
+    "chatWith": "Chat with it",
+    "schedule": "Schedule it"
+  },
+  "builderPage": {
+    "agentFallback": "agent",
+    "agentBack": "Agent",
+    "replaceTitle": "Replace {{name}} from YAML",
+    "editTitle": "Edit {{name}}",
+    "duplicateTitle": "Duplicate {{name}}",
+    "importTitle": "Import an agent",
+    "importYamlTitle": "Import a YAML",
+    "createdNotice": "Created. It's ready in your chat's agent picker.",
+    "savedNotice": "Committed as a new version. It applies from your next conversation with it.",
+    "replaceSubtitle": "Its definition becomes the YAML you bring in. It's checked first; nothing changes until you replace it.",
+    "importSubtitle": "Bring in an agent written as YAML. It's checked first; nothing is saved until you create it.",
+    "startSubtitle": "Build it on the canvas, or start from a YAML file."
+  },
+  "toast": {
+    "tryAgain": "Please try again.",
+    "authRequired": "Authentication required",
+    "signInAgain": "Please sign in again.",
+    "openFailed": "Could not open the agent",
+    "validateFailed": "Could not validate the agent",
+    "created": "Agent created",
+    "createdBody": "{{name}} is ready to use.",
+    "createFailed": "Could not create the agent",
+    "saved": "Agent saved",
+    "savedBody": "{{name}} was updated.",
+    "saveFailed": "Could not save the agent",
+    "deleted": "Agent deleted",
+    "deletedBody": "{{name}} was removed. Your conversations with it are kept.",
+    "deletedBodyFallback": "Your conversations with it are kept.",
+    "deleteFailed": "Could not delete the agent",
+    "exportFailed": "Could not export the agent"
+  },
+  "memory": {
+    "toast": {
+      "loadFailed": "Could not load memories",
+      "loadContentFailed": "Could not load memory content",
+      "deleteFailed": "Could not delete the memory"
+    },
+    "loading": "Loading memories…",
+    "emptyTitle": "Nothing remembered yet",
+    "emptyBody": "{{name}} saves lasting facts about you here as you chat, when memory is on.",
+    "noSummary": "No summary.",
+    "deleteNamed": "Delete memory {{name}}",
+    "delete": "Delete memory",
+    "loadingContent": "Loading content…",
+    "savedUpdated": "Saved {{created}} · updated {{updated}}",
+    "saved": "Saved {{date}}",
+    "updated": "Updated {{date}}",
+    "contentFailed": "Could not load content."
+  },
+  "history": {
+    "loadFailed": "Could not load the history.",
+    "invalidVersion": "This version is invalid.",
+    "toast": {
+      "loadVersionFailed": "Could not load version {{version}}",
+      "restored": "Version {{version}} restored",
+      "restoredBody": "{{name}} is back to version {{version}}. Every other version is still in its history.",
+      "restoreFailed": "Could not restore version {{version}}"
+    },
+    "changes": {
+      "details": "Details",
+      "instructions": "Instructions",
+      "model": "Model",
+      "tools": "Tools",
+      "skills": "Skills",
+      "team": "Sub-agents",
+      "files": "Files",
+      "settings": "Settings"
+    },
+    "kind": {
+      "created": "Created",
+      "restoredFrom": "Restored from version {{version}}",
+      "restored": "Restored",
+      "baseline": "Before history began",
+      "savedOnTop": "Saved on top of version {{version}}",
+      "saved": "Saved"
+    },
+    "summary": {
+      "baseline": "The agent as it was before its history began.",
+      "created": "The agent as it was first created.",
+      "none": "No changes to the definition.",
+      "listAnd": "{{list}} and {{last}}",
+      "changed": "Changed {{list}}."
+    },
+    "approvalAsks": "{{tool}}: asks first",
+    "approvalRuns": "{{tool}}: runs without asking",
+    "on": "On",
+    "off": "Off",
+    "fields": {
+      "name": "Name",
+      "description": "Description",
+      "model": "Model",
+      "icon": "Icon",
+      "memory": "Memory",
+      "approvals": "Approval defaults"
+    },
+    "loadFailedTitle": "Could not load the history",
+    "emptyTitle": "No history yet",
+    "emptyBody": "History starts with the next save. From then on every save of {{name}} is kept here, so you can see what changed and go back to an earlier version.",
+    "editAgent": "Edit agent",
+    "restoreFailedTitle": "Version {{version}} could not be restored",
+    "dismiss": "Dismiss",
+    "versions": "Versions",
+    "restoreThis": "Restore this version",
+    "footer": "Every save of {{name}} is kept. Restoring one makes it current again without adding or deleting a version.",
+    "confirm": {
+      "title": "Restore version {{version}}?",
+      "description": "{{name}} goes back to how it was in version {{version}}. No version is added or deleted — version {{current}} stays in the history, so restore it to undo this.",
+      "restore": "Restore"
+    },
+    "compareWith": "Compare with",
+    "chooseVersion": "Choose a version",
+    "version": "Version {{version}}",
+    "current": "Current",
+    "hide": "Hide",
+    "view": "View",
+    "noPrevious": {
+      "baseline": "How {{name}} was before its history began. There is no earlier version to compare it with.",
+      "created": "The first version of {{name}}, as it was created. There is nothing earlier to compare it with.",
+      "oldest": "This is the oldest version still kept, so there is nothing earlier to compare it with."
+    },
+    "changesFailed": "Could not load this version's changes.",
+    "loadingChanges": "Loading changes",
+    "changesSince": "Changes since version {{version}}.",
+    "changesTo": "Changes from this version to version {{version}}.",
+    "noDifference": "Nothing in the definition differs from version {{version}}.",
+    "loading": "Loading history",
+    "diff": {
+      "added": "Added",
+      "removed": "Removed",
+      "changed": "Changed",
+      "none": "none",
+      "detailsChanged": "Details changed",
+      "details": "Details",
+      "before": "Before:",
+      "after": "After:",
+      "listsChanged": "Lists changed",
+      "lists": "Tools, skills and sub-agents",
+      "filesChanged": "Files changed",
+      "files": "Instructions and files",
+      "binary": "A binary file — its contents can't be compared line by line.",
+      "tooLarge": "This file is too large to compare here.",
+      "empty": "(empty)",
+      "unchanged_one": "{{count}} unchanged line — show all",
+      "unchanged_other": "{{count}} unchanged lines — show all",
+      "addedLine": "Added: ",
+      "removedLine": "Removed: "
+    }
+  },
+  "tools": {
+    "errors": {
+      "signIn": "Sign in to manage agent tools.",
+      "load": "Failed to load agent tools.",
+      "updateTool": "Failed to update tool.",
+      "updateTools": "Failed to update tools.",
+      "updateApproval": "Failed to update approval.",
+      "updateApprovals": "Failed to update approvals."
+    },
+    "loading": "Loading tools",
+    "show": {
+      "heading": "Show",
+      "all": "All",
+      "allSummary": "All tools",
+      "on": "On",
+      "onSummary": "Showing tools that are on",
+      "off": "Off",
+      "offSummary": "Showing tools that are off",
+      "asks": "Asks",
+      "asksSummary": "Showing tools that ask",
+      "doesntAsk": "Doesn't ask",
+      "doesntAskSummary": "Showing tools that don't ask"
+    },
+    "source": {
+      "server": "Server",
+      "allServers": "All servers",
+      "findServer": "Find a server",
+      "source": "Source",
+      "allSources": "All sources",
+      "findSource": "Find a source"
+    },
+    "builtIn": "Built-in",
+    "search": "Search tools",
+    "filter": "Filter tools",
+    "filterActive_one": "Filter tools ({{count}} on)",
+    "filterActive_other": "Filter tools ({{count}} on)",
+    "nothingMatches": "Nothing matches.",
+    "clearFilters": "Clear filters",
+    "filterSummary_one": "{{words}} · {{count}} tool",
+    "filterSummary_other": "{{words}} · {{count}} tools",
+    "clear": "Clear",
+    "card": {
+      "countOn": "{{on}} of {{total}} on",
+      "countAsk": "{{on}} of {{total}} ask",
+      "hideBuiltIn": "Hide the built-in tools",
+      "showBuiltIn": "Show the built-in tools",
+      "hideServer": "Hide {{name}}'s tools",
+      "showServer": "Show {{name}}'s tools",
+      "connect": "Connect",
+      "openPlugins": "Open Plugins",
+      "noTools": "This server offers no tools yet.",
+      "showAll_one": "Show all {{count}} tool",
+      "showAll_other": "Show all {{count}} tools"
+    },
+    "builtins": {
+      "title_one": "{{count}} tool every agent has",
+      "title_other": "{{count}} tools every agent has",
+      "titleNoCount": "Tools every agent has",
+      "subtitle": "Files, planning, memory, sub-agents",
+      "foldSubtitle": "Files, planning, memory, sub-agents · ask first in Approvals"
+    },
+    "onCount_one": "{{count}} on",
+    "onCount_other": "{{count}} on",
+    "detailIntro": "Switch on the MCP tools this agent may use. It applies to your next message. Built-in tools are always on.",
+    "mcpServers": "MCP servers",
+    "addedCount_one": "{{count}} added",
+    "addedCount_other": "{{count}} added",
+    "plugins": "Plugins",
+    "noServers": "You haven't added an MCP server yet. Add one in <plugins>Plugins</plugins>, then switch its tools on here.",
+    "noMatch": "No tool matches “{{query}}”.",
+    "noFilterMatch": "No tool fits these filters.",
+    "rowOnForAgent": "{{name}}: on for this agent",
+    "rowOffForAgent": "{{name}}: off for this agent",
+    "switchAllOff": "{{name}}: switch every tool off",
+    "switchAllOn": "{{name}}: switch every tool on",
+    "alwaysOn": "always on",
+    "addRemove": "Add or remove servers in <plugins>Plugins</plugins>.",
+    "offInPlugins": "Off in Plugins",
+    "unavailable": "Unavailable",
+    "declaredNotInstalled": "{{on}} of {{total}} on · not in your Plugins, this agent lists it"
+  },
+  "tryIt": {
+    "errors": {
+      "refused": "The server refused this draft.",
+      "notSent": "The message could not be sent.",
+      "notSignedIn": "Not signed in.",
+      "stillAnswering": "The agent is still answering.",
+      "reset": "The chat was reset.",
+      "nothingToAnswer": "Nothing to answer.",
+      "cantDownload": "This file can't be downloaded.",
+      "cantLoad": "This file can't be loaded."
+    },
+    "placeholder": "Message {{name}}…",
+    "messageLabel": "Message the draft",
+    "stop": "Stop",
+    "send": "Send message",
+    "runsDraft": "Runs the draft as it is now. Nothing is saved.",
+    "runsDraftMemory": "Runs the draft as it is now. Nothing is saved. It uses the agent's real memory.",
+    "title": "Try it",
+    "draft": "Draft",
+    "newTest": "New test",
+    "headline": "Try {{name}}",
+    "draftChanged": "Draft changed"
+  },
+  "approvals": {
+    "emptyDetail": "This agent has no tools on to ask about. Turn some on in Tools.",
+    "rowLabel": "{{name}}: asks you",
+    "builtInTools": "Built-in tools",
+    "stopAskingAll": "{{name}}: stop asking before every tool",
+    "askAll": "{{name}}: ask before every tool",
+    "title": "Ask first",
+    "help": "A tool switched on here pauses the run each time the agent calls it, until you approve. It applies in Ask before changes and Ask for selected tools; switch the chat's mode with Shift+Tab. Scheduled runs use the mode set on their task.",
+    "askingCount_one": "{{count}} ask",
+    "askingCount_other": "{{count}} ask",
+    "intro": "Switch on the tools that wait for your OK before they run. They pause in the chat's Ask before changes and Ask for selected tools modes.",
+    "usedCount_one": "{{count}} used",
+    "usedCount_other": "{{count}} used",
+    "alwaysAsks": "Always asks",
+    "neverAsks": "Never asks"
+  },
+  "skills": {
+    "emptyTitle": "No skills installed yet",
+    "emptyBody": "Skills are playbooks an agent loads when a task calls for one. Add some from the catalogue or write your own in Plugins, then switch them on for {{name}} here.",
+    "browse": "Browse skills in Plugins",
+    "yours": "Your skills",
+    "loading": "Loading skills",
+    "custom": "Custom",
+    "catalogue": "Catalogue",
+    "noDescription": "No description provided.",
+    "disableFor": "Disable {{skill}} for {{name}}",
+    "enableFor": "Enable {{skill}} for {{name}}",
+    "addMore": "Add more skills in Plugins",
+    "fromDefinition_one": "Its definition also gives it {{count}} skill — change those by editing the agent.",
+    "fromDefinition_other": "Its definition also gives it {{count}} skills — change those by editing the agent.",
+    "builtInLabel": "Built-in skills",
+    "builtIn": "Built in",
+    "builtInFailed": "Could not load the built-in skills.",
+    "alwaysOnHint": "Platform skills are part of every deep agent.",
+    "alwaysOn": "Always on"
+  },
+  "detail": {
+    "tabs": {
+      "overview": "Overview",
+      "tools": "Tools",
+      "skills": "Skills",
+      "approvals": "Approvals",
+      "memory": "Memory",
+      "history": "History"
+    },
+    "sections": "Sections",
+    "noToolControls": "No tool controls",
+    "noToolControlsBody": "{{name}} is a {{type}} agent. Its tools are fixed by its graph, so there is nothing to switch on or off per conversation.",
+    "toolsOn": "Tools on",
+    "ofTotal": "of {{total}}",
+    "askSelected": "Ask for selected tools",
+    "rows": {
+      "type": "Type",
+      "model": "Model",
+      "skills": "Skills",
+      "subagents": "Sub-agents",
+      "version": "Version",
+      "source": "Source",
+      "yours": "Yours",
+      "builtIn": "Built in"
+    },
+    "mineNote": "This is your agent — its prompt, default model and sub-agents are changed by editing it. The model it runs on for you, its tools and approvals are set here.",
+    "nothingToApprove": "Nothing to approve",
+    "nothingToApproveBody": "{{name}} is a {{type}} agent, so it has no per-tool approval model. Any pause it asks for comes from its own graph."
+  },
+  "start": {
+    "canvasTitle": "Start on the canvas",
+    "canvasBody": "Lay out the agent and its team as a graph — up to three levels of sub-agents, each with its own instructions, model and tools.",
+    "importBody": "Drop an agent.yaml with its .md files, or a .zip of the folder — or paste the YAML. It's checked straight away.",
+    "resume": "Continue the agent you left unsaved at {{time}}",
+    "templatesTitle": "Or start from a template",
+    "templatesHint": "Opens on the canvas, ready to change before you create it.",
+    "subagents_one": "{{count}} sub-agent",
+    "subagents_other": "{{count}} sub-agents",
+    "guides_one": "{{count}} guide",
+    "guides_other": "{{count}} guides",
+    "teamWithGuides": "{{team}} · {{guides}}"
+  },
+  "templates": {
+    "research": {
+      "name": "Deep research team",
+      "blurb": "Plans, sources, analyses, challenges and fact-checks, then writes a sourced brief."
+    },
+    "reportStudio": {
+      "name": "Report studio",
+      "blurb": "Scopes a brief, audits the numbers, picks the charts, writes, edits and reviews."
+    },
+    "codeReview": {
+      "name": "Code review board",
+      "blurb": "Correctness, security, performance and design reviewers, plus a test writer."
+    },
+    "product": {
+      "name": "Product team",
+      "blurb": "Turns an idea into a decision-ready PRD: users, market, scope, UX, risks, metrics."
+    },
+    "contentStudio": {
+      "name": "Content studio",
+      "blurb": "Plans, researches, writes, edits and repurposes articles, newsletters and posts."
+    },
+    "supportDesk": {
+      "name": "Support desk",
+      "blurb": "Triages a customer message, finds the cause and writes the reply and escalation."
+    },
+    "contractReview": {
+      "name": "Contract review",
+      "blurb": "Summarises a contract, rates clause risks, drafts redlines and counterparty questions."
+    },
+    "experimentLab": {
+      "name": "Experiment lab",
+      "blurb": "Designs, sizes and pre-registers experiments, then analyses results into a decision."
+    },
+    "hiring": {
+      "name": "Hiring team",
+      "blurb": "Defines a role, writes an inclusive JD, builds the interview kit and screens CVs."
+    },
+    "salesOutreach": {
+      "name": "Sales outreach",
+      "blurb": "Researches an account, checks fit and writes an honest sequence and call prep sheet."
+    },
+    "tutor": {
+      "name": "Learning tutor",
+      "blurb": "Finds your level in any subject, explains, practises with you and tracks progress."
+    },
+    "tripPlanner": {
+      "name": "Trip planner",
+      "blurb": "Plans a paced day-by-day itinerary with logistics, a budget and a prep list."
+    }
+  },
+  "issues": {
+    "count_one": "{{count}} issue",
+    "count_other": "{{count}} issues",
+    "notes_one": "{{count}} note",
+    "notes_other": "{{count}} notes",
+    "show": "{{issues}}: show them",
+    "showBoth": "{{issues}} and {{notes}}: show them",
+    "toFix": "To fix before saving",
+    "worthALook": "Worth a look"
+  },
+  "fields": {
+    "general": "Definition",
+    "name": "Name",
+    "description": "Description",
+    "icon": "Icon",
+    "model": "Model",
+    "prompt": "Instructions",
+    "memory": "Memory",
+    "tools": "Tools",
+    "skills": "Skills",
+    "files": "Files",
+    "approvals": "Approvals",
+    "subagents": "Team"
+  },
+  "yaml": {
+    "renderFailed": "The YAML could not be shown.",
+    "helpTitle": "How to write an agent.yaml",
+    "panelDescription": "This agent as YAML, kept up to date as you build. Read-only: to change it, edit on the canvas, or import a YAML.",
+    "helpDescription": "Fields, rules and an example to start from.",
+    "updating": "Updating",
+    "back": "Back to agent.yaml",
+    "savedVersionHint": "The saved version, without your unsaved changes",
+    "downloadSaved": "Download saved .zip",
+    "download": "Download .zip",
+    "replace": "Replace from YAML…",
+    "newAgentNote": "Its prompts are saved beside it as AGENT.md and subagents/*.md. Once the agent is created you can download it all as a .zip that imports back unchanged."
+  },
+  "yamlHelp": {
+    "example": {
+      "title": "A complete example",
+      "body": "A main agent with a three-level team, an MCP tool, a skill and approval settings. Start from it: copy it, or download it and change what you need.",
+      "copy": "Copy example",
+      "download": "Download example",
+      "label": "Example agent.yaml"
+    },
+    "fieldsTitle": "Fields",
+    "fieldsCaption": "The fields of an agent.yaml",
+    "fieldColumn": "Field",
+    "meaningColumn": "What it is · rules",
+    "required": "Required",
+    "optional": "Optional",
+    "teamTitle": "The team",
+    "errorsTitle": "Common errors",
+    "allowedModels": "Allowed models",
+    "allowedHere": "Allowed here",
+    "default": "default",
+    "builtinsAlwaysOn": "Built-in, always on",
+    "asks": {
+      "always": "always asks",
+      "never": "never asks",
+      "asks": "asks",
+      "doesnt": "doesn't ask"
+    },
+    "maxKib": "At most {{kib}} KiB.",
+    "fields": {
+      "name": {
+        "meaning": "The agent's name, as the chat and Agents show it.",
+        "max": "At most {{max}} characters.",
+        "latin": "Needs at least one Latin letter or digit, for the slug."
+      },
+      "slug": {
+        "meaning": "Its identifier. Built from the name when left out.",
+        "shape": "Lowercase words joined by hyphens (market-researcher).",
+        "fixed": "Fixed once the agent is created; can't be a platform agent's."
+      },
+      "description": {
+        "meaning": "One short line on what it is for, shown on its card.",
+        "max": "At most {{max}} characters."
+      },
+      "icon": {
+        "meaning": "A Lucide icon name, as lucide.dev/icons spells it (telescope, scale, brain-circuit...). bot when left out; a name Lucide does not have shows a building."
+      },
+      "prompt": {
+        "meaning": "The main instructions: who it is, what it does, how it answers.",
+        "inline": "Written inline (use | for several lines), or ./AGENT.md sent along with the YAML.",
+        "saved": "Inline text is saved as AGENT.md."
+      },
+      "model": {
+        "meaning": "The model it runs on: model: openai:gpt-5, or model: {main: openai:gpt-5}.",
+        "oneOf": "One of the models below; the default when left out."
+      },
+      "memory": {
+        "meaning": "true or false: whether it remembers lasting facts between conversations. On by default."
+      },
+      "tools": {
+        "meaning": "MCP tools, one per item: - {server_id: web, tool_name: search}.",
+        "gateway": "Each must be offered by your MCP gateway.",
+        "builtins": "The built-in tools below are always on; don't list them."
+      },
+      "skills": {
+        "meaning": "Skills from your skill pool, by name.",
+        "pool": "Each must already be in your pool."
+      },
+      "subagents": {
+        "meaning": "Its team: helpers it can hand work to, each with the fields below, and teams of their own.",
+        "depth": "At most {{max}} levels below the agent."
+      },
+      "subName": {
+        "meaning": "How its agent calls it, and what the chat shows.",
+        "shape": "Lowercase words joined by hyphens (fact-checker), at most {{max}} characters.",
+        "unique": "Unique among its siblings; not repeated further down the same branch."
+      },
+      "subDescription": {
+        "meaning": "When to use it: its agent reads this to decide when to hand it work.",
+        "max": "At most 1,000 characters."
+      },
+      "subPrompt": {
+        "meaning": "Its instructions, inline or a file (./subagents/researcher.md).",
+        "saved": "Inline text is saved as subagents/<name>.md (subagents/<parent>--<name>.md deeper down)."
+      },
+      "subModel": {
+        "meaning": "Its own model. Left out, it uses the model of the agent above it."
+      },
+      "subTools": {
+        "meaning": "Some of the tools of the agent above it. Left out, it gets all of them.",
+        "parent": "Only tools its parent has."
+      },
+      "subTeam": {
+        "meaning": "Its own team, written the same way.",
+        "last": "Level {{max}} is the last."
+      },
+      "hitl": {
+        "meaning": "Whether a tool asks you before it runs: tool name → true or false. Where it's left out, the platform's default holds.",
+        "only": "Only tools the agent has: built-in ones, or its MCP tools by tool name.",
+        "execute": "execute always asks; ask_user can't be gated (it is itself a question).",
+        "defaults": "These are the agent's defaults; you can change them for yourself on its page."
+      },
+      "id": {
+        "meaning": "Filled in for you (id from the slug, version 1.0.0, type deep_agent)."
+      }
+    },
+    "team": {
+      "depth": "At most {{max}} levels below the main agent.",
+      "unique": "Sibling names are unique, and a name can't repeat further down its branch.",
+      "names": "Names are lowercase words joined by hyphens.",
+      "description": "Every sub-agent needs a description: that is how its agent decides to use it.",
+      "tools": "A sub-agent's tools are a subset of its parent's; left out, it inherits them all.",
+      "model": "A sub-agent's model, left out, is its parent's."
+    },
+    "files": {
+      "inline": "Prompts can be written inline, or point at .md files uploaded with the YAML or inside a .zip.",
+      "layout": "The layout: AGENT.md for the agent, subagents/<name>.md for each sub-agent (subagents/<parent>--<name>.md deeper down).",
+      "limits": "At most {{max}} files of your own (the prompts are not counted), 256 KiB each, 1 MiB in all with the prompts; {{extensions}} only; folders at most {{depth}} deep.",
+      "once": "Don't include agent.yaml twice — one manifest per agent (in a .zip, at its top or in one folder)."
+    },
+    "errors": {
+      "parse": "Look at that line: indent with spaces, not tabs, and put quotes around a value that holds a colon.",
+      "model": "Use one of the models listed under model.",
+      "tools": "A sub-agent's tools must be among its parent's. Add the tool to the parent, or remove it here.",
+      "depth": "Move it up a level, or fold its work into its parent.",
+      "description": "Add a description line saying when to use it.",
+      "promptFile": "Upload that file with the YAML (or put it in the .zip), or write the prompt inline.",
+      "subName": "Rename it: Fact Checker → fact-checker.",
+      "skill": "Add the skill to your pool first, or remove it from skills.",
+      "gateway": "Check the server and tool names, or remove the tool."
+    }
+  },
+  "rules": {
+    "nameRequired": "Give the agent a name.",
+    "nameTooLong": "Keep the name under {{max}} characters.",
+    "nameNoLatin": "The agent's identifier is built from its name, so it needs at least one Latin letter (a–z) or digit.",
+    "slugShape": "The identifier may only hold lowercase letters, digits and hyphens.",
+    "nameTaken": "You already have an agent with this name. Pick another.",
+    "descriptionTooLong": "Keep the description under {{max}} characters.",
+    "modelRequired": "Choose a model.",
+    "promptRequired": "Write the agent's instructions: what it does and how.",
+    "tooDeep": "This sub-agent is {{depth}} levels below the agent; at most {{max}} are allowed.",
+    "subNameRequired": "Give this sub-agent a name.",
+    "subNameShape": "Use lowercase words joined by hyphens (e.g. fact-checker), at most {{max}} characters.",
+    "subNameDuplicate": "Two sub-agents of {{parent}} are named “{{name}}”.",
+    "subNameLoop": "“{{name}}” is already used above it in this branch; sub-agents can't loop.",
+    "subDescriptionRequired": "Describe this sub-agent: it is how its agent decides when to use it.",
+    "subDescriptionTooLong": "Keep a sub-agent's description under {{max}} characters.",
+    "subPromptRequired": "Write this sub-agent's instructions.",
+    "subToolsExtra": "Uses tools {{parent}} doesn't have: {{tools}}. A sub-agent can only use some of the tools of the agent above it.",
+    "quoted": "“{{name}}”",
+    "thisSubagent": "this sub-agent",
+    "theAgent": "the agent",
+    "tooManyFiles": "An agent may have at most {{max}} files of its own; this one has {{count}}.",
+    "tooManyStored": "An agent may store at most {{max}} files, its prompts included; this one has {{count}}.",
+    "fileTooLarge": "{{path}} is {{size}}; the limit is {{limit}} per file.",
+    "promptTooLarge": "These instructions are {{size}}; the limit is {{limit}}. Move reference material into a file of its own.",
+    "totalTooLarge": "The agent's files come to {{size}}; the limit is {{limit}} in all.",
+    "skillMissing": "“{{name}}” is no longer in your skill pool. Remove it, or add the skill again."
+  },
+  "importView": {
+    "unreadable": "The file couldn't be read as YAML.",
+    "checkFailed": "The file couldn't be checked. Please try again.",
+    "uploadFiles": "Upload files",
+    "pasteYaml": "Paste YAML",
+    "howToImport": "How to import",
+    "dropTitle": "Drop your agent here",
+    "dropBody": "<code>agent.yaml</code> with its <code>.md</code> files, or a <code>.zip</code> of its folder.",
+    "chooseFiles": "Choose files",
+    "chosenFiles": "Chosen files",
+    "removeFile": "Remove {{name}}",
+    "nothingChanges": "Nothing changes until you replace {{name}}.",
+    "nothingSaved": "Nothing is saved until you create it.",
+    "checking": "Checking…",
+    "check": "Check it",
+    "unparsedTitle": "This YAML couldn't be read",
+    "unparsedHint": "Look at the line it names: indent with spaces, not tabs, and quote a value that holds a colon.",
+    "chooseAnother": "Choose another file",
+    "confirmReplace": {
+      "title": "Replace {{name}}?",
+      "description": "Its definition becomes this YAML: instructions, model, tools, team and files. The current one stays in its History, so you can restore it.",
+      "confirm": "Replace"
+    },
+    "theAgent": "The agent",
+    "preview": "Preview · read-only",
+    "canvasLabel": "The imported agent and its team",
+    "readyReplace": "Ready to replace {{name}}",
+    "readyCreate": "Ready to create",
+    "toFixSave_one": "{{count}} issue to fix before it can be saved",
+    "toFixSave_other": "{{count}} issues to fix before it can be saved",
+    "toFixCreate_one": "{{count}} issue to fix before it can be created",
+    "toFixCreate_other": "{{count}} issues to fix before it can be created",
+    "teamSummary": "{{team}} · {{levels}}",
+    "levels_one": "{{count}} level",
+    "levels_other": "{{count}} levels",
+    "mcpTools": "MCP tools",
+    "issues": "Issues",
+    "issuesOn": "Issues on {{name}}",
+    "showAll": "Show all",
+    "nothingToFix": "Nothing to fix on this one.",
+    "replaceNamed": "Replace {{name}}",
+    "createAgent": "Create agent",
+    "openInBuilder": "Open in the builder",
+    "openToFix": "Open in the builder to fix",
+    "whatsThis": "What's this?"
+  },
+  "builder": {
+    "unnamedSubagent": "Unnamed sub-agent",
+    "untitledAgent": "Untitled agent",
+    "resizeInspector": "Resize the inspector",
+    "toast": {
+      "toolsFailed": "The tool choices weren't saved",
+      "toolsFailedBody": "The agent is saved. Retry from Tools.",
+      "approvalsFailed": "The approval choices weren't saved",
+      "approvalsFailedBody": "The agent is saved. Retry from Approvals."
+    },
+    "fixFirst": "Fix this first: {{message}}",
+    "busy": {
+      "checking": "Checking…",
+      "creating": "Creating…",
+      "committing": "Committing…",
+      "savingChoices": "Saving choices…"
+    },
+    "toggleSidebar": "Toggle sidebar",
+    "agentName": "Agent name",
+    "uncommitted": "Uncommitted changes",
+    "yamlView": "YAML view",
+    "create": "Create",
+    "commit": "Commit",
+    "createHint": "Create the agent; this is its first version",
+    "commitHint": "Save your changes as a new version",
+    "restoreOffer": "Restore unsaved changes from {{time}}?",
+    "discard": "Discard",
+    "editPanel": "Edit panel",
+    "inspectorLabel": "Edit the selected agent",
+    "closeInspector": "Close the inspector",
+    "hideDetails": "Hide details",
+    "editNamed": "Edit {{name}}",
+    "deleteSub": {
+      "title": "Delete “{{name}}”?",
+      "titleFallback": "Delete this sub-agent?",
+      "withTeam_one": "Its team goes with it: {{count}} sub-agent below it, and their instructions.",
+      "withTeam_other": "Its team goes with it: {{count}} sub-agents below it, and their instructions.",
+      "alone": "Its instructions go with it."
+    },
+    "leave": {
+      "title": "Leave without saving?",
+      "description": "Your changes stay on this device as a draft: open the builder again to restore them.",
+      "confirm": "Leave",
+      "cancel": "Keep editing"
+    },
+    "loadingCanvas": "Loading the canvas"
+  },
+  "canvas": {
+    "aria": {
+      "level": "sub-agent, level {{level}} of {{max}}",
+      "main": "main agent",
+      "inherits": "inherits its tools",
+      "tools_one": "{{count}} tool",
+      "tools_other": "{{count}} tools"
+    },
+    "addSubagent": "Add a sub-agent",
+    "addUnder": "Add a sub-agent under {{name}}",
+    "duplicateNamed": "Duplicate {{name}}",
+    "deleteNamed": "Delete {{name}}",
+    "lastLevelLabel": "Level {{max}} of {{max}}: no sub-agents below this one",
+    "lastLevel": "{{max}} of {{max}} levels",
+    "lastLevelHint": "Three levels is the most. A sub-agent this deep does its work itself — it can't have a team of its own.",
+    "builtinTools": "built-in tools",
+    "inheritsTools": "inherits tools",
+    "mainAgent": "Main agent",
+    "label": "Agent and its team",
+    "keys": {
+      "default": "Arrow keys move between agents, Enter edits the one in focus, Delete removes it.",
+      "keyboardDisabled": "Arrow keys move between agents."
+    },
+    "zoom": {
+      "controls": "Zoom controls",
+      "in": "Zoom in",
+      "out": "Zoom out",
+      "fit": "Fit view"
+    }
+  },
+  "inspector": {
+    "editor": {
+      "view": "Instructions view",
+      "write": "Write",
+      "preview": "Preview",
+      "nothingToPreview": "Nothing to preview yet.",
+      "size_one": "{{chars}} character · {{size}} of {{max}}",
+      "size_other": "{{chars}} characters · {{size}} of {{max}}"
+    },
+    "required": "(required)",
+    "pickerAdded": "(added — select to remove)",
+    "sections": {
+      "identity": "Identity"
+    },
+    "hasIssues": "has issues",
+    "unnamed": "Unnamed",
+    "label": "Inspector",
+    "trail": "Where this sub-agent sits",
+    "subagentLevel": "Sub-agent · level {{level}} of {{max}}",
+    "mainSections": "Main agent sections",
+    "retry": "Retry",
+    "tryAgain": "Try again",
+    "removeShort": "Remove",
+    "tools": {
+      "saveFailed": "The agent is saved, but these tool choices aren't yet",
+      "saveFailedBody": "Until they are, its MCP tools stay as they were.",
+      "help": "Tools come from the MCP servers you add in Plugins. What you switch on here is saved for you, for this agent, once it is created or committed. It is not written into the agent's definition, so a shared or exported agent never points at your servers.",
+      "intro": "Your MCP servers' tools start off. Switch on the ones this agent may use. They're saved with the agent and show up in Approvals.",
+      "loadingServers": "Loading your MCP servers",
+      "loadFailed": "Your MCP servers couldn't be loaded.",
+      "mainOnly": "{{description}} · main agent only",
+      "declaredLabel": "Tools in the definition",
+      "declared": "In the definition",
+      "remove": "Remove {{key}}",
+      "removeAlsoBelow_one": "Remove {{key}} (also from {{count}} sub-agent)",
+      "removeAlsoBelow_other": "Remove {{key}} (also from {{count}} sub-agents)",
+      "alsoRemoved_one": "Also removed from {{count}} sub-agent",
+      "alsoRemoved_other": "Also removed from {{count}} sub-agents"
+    },
+    "approvals": {
+      "saveFailed": "The agent is saved, but these choices aren't yet",
+      "saveFailedBody": "Until they are, it asks before the tools the platform asks about by default.",
+      "loadFailed": "The list of tools couldn't be loaded. Every tool starts on the platform's default; you can change them on the agent's page once it is saved.",
+      "loading": "Loading the tools…",
+      "empty": "This agent has no tools yet."
+    },
+    "subagent": {
+      "nameHint": "Lowercase words joined by hyphens: how its agent calls it, and what the chat shows.",
+      "whenToUse": "When to use it",
+      "whenHint": "The agent reads this to decide when to hand it work.",
+      "whenHintNamed": "“{{name}}” reads this to decide when to hand it work.",
+      "descriptionPlaceholder": "Checks one claim against a second, independent source.",
+      "promptPlaceholder": "You check one claim at a time. Find a second, independent source and say whether it agrees…",
+      "toolsSome_one": "Some or all of the {{count}} MCP tool the agent has. Built-in tools come with every agent.",
+      "toolsSome_other": "Some or all of the {{count}} MCP tools the agent has. Built-in tools come with every agent.",
+      "toolsSomeNamed_one": "Some or all of the {{count}} MCP tool “{{name}}” has. Built-in tools come with every agent.",
+      "toolsSomeNamed_other": "Some or all of the {{count}} MCP tools “{{name}}” has. Built-in tools come with every agent.",
+      "toolsNone": "The agent has no MCP tools to share; built-in tools come with every agent.",
+      "toolsNoneNamed": "“{{name}}” has no MCP tools to share; built-in tools come with every agent.",
+      "itsTools": "Its tools",
+      "sameAsAbove": "Same as above",
+      "chooseSome": "Choose some",
+      "team": "Its team",
+      "teamHint": "Sub-agents it can hand work to in turn.",
+      "teamFull": "Level {{level}} of {{max}}: three levels is the most, so this one does its work itself.",
+      "add": "Add sub-agent",
+      "depth": "{{level}} of {{max}}",
+      "noTeam": "No sub-agents of its own. Most don't need any.",
+      "duplicate": "Duplicate",
+      "delete": "Delete"
+    },
+    "identity": {
+      "identifier": "Identifier",
+      "slugFixed": " · fixed once created",
+      "slugFromName": " · built from the name, fixed once created",
+      "namePlaceholder": "Market Researcher",
+      "descriptionHint": "Shown on its card in Agents and in the chat's agent picker.",
+      "descriptionPlaceholder": "Scans filings and news, and writes a short brief.",
+      "modelsFailed": "Couldn't load the models.",
+      "modelHint": "Its sub-agents use it too, unless one picks its own.",
+      "iconHint": "Any Lucide icon. Shown on its card, in the sidebar and in the chat."
+    },
+    "instructions": {
+      "hint": "Its system prompt: who it is, what it does, how it answers. Markdown is fine.",
+      "placeholder": "You are Market Researcher. You scan filings and news on a company and write a short, sourced brief.\n\n## How you work\n- …",
+      "memory": "Long-term memory",
+      "memoryHint": "Lets it remember lasting facts between your conversations.",
+      "memoryOn": "Turn on long-term memory",
+      "memoryOff": "Turn off long-term memory"
+    },
+    "skills": {
+      "custom": "custom",
+      "description": "Know-how from your skill pool, always at hand for this agent. Copied into it when you save.",
+      "add": "Add skills",
+      "search": "Search your skills…",
+      "noMatch": "No skill in your pool matches.",
+      "poolEmpty": "Your skill pool is empty. Skills you add to your pool can then be given to any of your agents.",
+      "none": "None yet. Add skills to give this agent focused know-how.",
+      "remove": "Remove skill {{name}}"
+    },
+    "files": {
+      "onlyTypes": "{{path}}: only {{types}} files can be added.",
+      "overSize": "{{path}} is over {{max}}.",
+      "unreadable": "{{path}} could not be read.",
+      "badPath": "{{path}}: not a valid path inside the agent's folder (at most 3 folders deep).",
+      "taken": "{{path}}: that path is taken.",
+      "tooMany": "An agent holds at most {{max}} files of its own.",
+      "title": "Reference files",
+      "description": "Notes, checklists or examples it can read while it works. Its instructions refer to them by path, e.g. <code>{{path}}</code>.",
+      "upload": "Upload",
+      "count_one": "{{count}} of {{max}} files",
+      "count_other": "{{count}} of {{max}} files",
+      "size": "{{size}} of {{max}}",
+      "usageHint": "Your own files count toward the {{max}}; the prompts — the agent's and each sub-agent's — count only toward the size.",
+      "remove": "Remove {{path}}",
+      "contentsPlaceholder": "File contents…",
+      "contents": "Contents of {{path}}",
+      "none": "No reference files. Drop files here, upload them, or add an empty one by path.",
+      "newPath": "New reference file path",
+      "add": "Add",
+      "textOnly": "Text only ({{types}}), up to {{max}} each."
+    }
+  },
+  "icons": {
+    "groups": {
+      "people": "People",
+      "work": "Work",
+      "education": "Education",
+      "science": "Science",
+      "health": "Health",
+      "commerce": "Commerce",
+      "communication": "Communication",
+      "travel": "Travel",
+      "nature": "Nature",
+      "tech": "Tech",
+      "faith": "Faith & culture",
+      "arts": "Arts"
+    },
+    "default": "Default",
+    "chooseAny": "Choose from every Lucide icon",
+    "allIcons": "All icons",
+    "all": "All",
+    "search": "Search icons",
+    "count_one": "{{formatted}} icon",
+    "count_other": "{{formatted}} icons",
+    "placeholder": "money, school, rocket…",
+    "clearSearch": "Clear the search",
+    "groupsLabel": "Icon groups",
+    "recent": "Recent",
+    "recentLabel": "Recent icons",
+    "matching": "Icons matching “{{query}}”",
+    "noMatch": "No icons match “{{query}}”.",
+    "tryBroader": "Try a broader word, like “people” or “money”.",
+    "showAll": "Show all icons",
+    "loadFailed": "Couldn't load the icons.",
+    "loading": "Loading icons",
+    "earlierGroups": "Earlier groups",
+    "moreGroups": "More groups"
+  }
+}

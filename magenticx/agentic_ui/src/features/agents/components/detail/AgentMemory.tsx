@@ -1,23 +1,20 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Brain, ChevronDown, FileText, Loader2, Trash2 } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 import { Button } from "@/shared/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/shared/ui/tooltip";
 import { cn } from "@/shared/lib/utils";
 import { toast } from "@/shared/hooks/use-toast";
+import { useFormatters } from "@/shared/hooks/useFormatters";
 import { useMemories } from "@/features/agents/hooks/useMemories";
 import { DangerButton, SoftPanel } from "@/shared/ui/surfaces";
 
 const detailKey = (agentId: string, name: string) => `${agentId}::${name}`;
 
-const formatDate = (iso: string | null): string | null => {
-  if (!iso) return null;
-  const d = new Date(iso);
-  return Number.isNaN(d.getTime())
-    ? null
-    : d.toLocaleDateString([], { year: "numeric", month: "short", day: "numeric" });
-};
+const isDate = (iso: string | null): iso is string =>
+  Boolean(iso) && !Number.isNaN(new Date(iso as string).getTime());
 
 const notify = (opts: {
   title: string;
@@ -51,6 +48,10 @@ export function AgentMemory({
   agentId: string;
   agentName: string;
 }) {
+  const { t } = useTranslation(["agents", "common"]);
+  const format = useFormatters();
+  const formatDate = (iso: string | null): string | null =>
+    isDate(iso) ? format.date(iso, { year: "numeric", month: "short", day: "numeric" }) : null;
   const reduceMotion = useReducedMotion();
   const {
     memories,
@@ -96,16 +97,16 @@ export function AgentMemory({
 
   return (
     <div className="space-y-3">
-      {loading ? <p className="px-1 text-sm text-muted-foreground">Loading memories…</p> : null}
+      {loading ? <p className="px-1 text-sm text-muted-foreground">{t("memory.loading")}</p> : null}
 
       {loadedOnce && sorted.length === 0 ? (
         <SoftPanel className="px-6 py-10 text-center">
           <span className="mx-auto mb-2 flex h-10 w-10 items-center justify-center rounded-2xl bg-muted/50 text-muted-foreground">
             <Brain size={18} aria-hidden />
           </span>
-          <p className="text-sm font-semibold text-foreground">Nothing remembered yet</p>
+          <p className="text-sm font-semibold text-foreground">{t("memory.emptyTitle")}</p>
           <p className="mx-auto mt-1 max-w-sm text-sm text-muted-foreground">
-            {agentName} saves lasting facts about you here as you chat, when memory is on.
+            {t("memory.emptyBody", { name: agentName })}
           </p>
         </SoftPanel>
       ) : null}
@@ -148,7 +149,7 @@ export function AgentMemory({
                         {mem.name}
                       </span>
                       <span className="mt-0.5 block truncate text-xs text-muted-foreground">
-                        {mem.summary || "No summary."}
+                        {mem.summary || t("memory.noSummary")}
                       </span>
                     </span>
                     <ChevronDown
@@ -171,7 +172,7 @@ export function AgentMemory({
                         {deleting ? (
                           <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
                         ) : null}
-                        Delete
+                        {t("common:actions.delete")}
                       </DangerButton>
                       <Button
                         type="button"
@@ -180,7 +181,7 @@ export function AgentMemory({
                         onClick={() => setConfirmingDelete(null)}
                         className="h-7 px-2 text-xs"
                       >
-                        Cancel
+                        {t("common:actions.cancel")}
                       </Button>
                     </div>
                   ) : (
@@ -191,7 +192,7 @@ export function AgentMemory({
                           size="icon"
                           variant="ghost"
                           disabled={deleting}
-                          aria-label={`Delete memory ${mem.name}`}
+                          aria-label={t("memory.deleteNamed", { name: mem.name })}
                           onClick={() => setConfirmingDelete(mem.name)}
                           className="h-7 w-7 shrink-0 text-muted-foreground hover:bg-[hsl(var(--hover-surface))] hover:text-destructive"
                         >
@@ -202,7 +203,7 @@ export function AgentMemory({
                           )}
                         </Button>
                       </TooltipTrigger>
-                      <TooltipContent side="left">Delete memory</TooltipContent>
+                      <TooltipContent side="left">{t("memory.delete")}</TooltipContent>
                     </Tooltip>
                   )}
                 </div>
@@ -210,16 +211,21 @@ export function AgentMemory({
                 {isExpanded ? (
                   <div className="mt-3 border-t border-border/40 pt-3">
                     {loadingDetail && !memDetail ? (
-                      <p className="text-xs text-muted-foreground">Loading content…</p>
+                      <p className="text-xs text-muted-foreground">{t("memory.loadingContent")}</p>
                     ) : memDetail ? (
                       <>
                         <pre className="max-h-72 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-background/60 p-3 font-sans text-xs leading-relaxed text-foreground [overflow-wrap:anywhere]">
-                          {memDetail.content || "(empty)"}
+                          {memDetail.content || t("history.diff.empty")}
                         </pre>
                         {created || updated ? (
                           <p className="mt-2 text-[11px] text-muted-foreground">
-                            {created ? `Saved ${created}` : ""}
-                            {updated && updated !== created ? ` · updated ${updated}` : ""}
+                            {created && updated && updated !== created
+                              ? t("memory.savedUpdated", { created, updated })
+                              : created
+                                ? t("memory.saved", { date: created })
+                                : updated
+                                  ? t("memory.updated", { date: updated })
+                                  : null}
                           </p>
                         ) : null}
                       </>
@@ -227,7 +233,7 @@ export function AgentMemory({
                       // The body fetch failed: `loadDetail` only fires on expand,
                       // so without this the open row has no way back.
                       <div className="flex items-center gap-2">
-                        <p className="text-xs text-muted-foreground">Could not load content.</p>
+                        <p className="text-xs text-muted-foreground">{t("memory.contentFailed")}</p>
                         <Button
                           type="button"
                           size="sm"
@@ -235,7 +241,7 @@ export function AgentMemory({
                           onClick={() => void loadDetail(agentId, mem.name)}
                           className="h-6 px-2 text-xs"
                         >
-                          Retry
+                          {t("common:actions.retry")}
                         </Button>
                       </div>
                     )}

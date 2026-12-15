@@ -8,6 +8,7 @@
  * mixes stored uploads (by id) with new files, so the chip markup is repeated
  * instead of shared.
  */
+import { useTranslation } from "react-i18next";
 import { useEffect, useMemo } from "react";
 import { FileText, X } from "lucide-react";
 import type { AttachmentOut, EditAttachments, MessageOut } from "@/shared/lib/types";
@@ -29,6 +30,7 @@ type Chip = {
 const isImageMime = (mime: string | undefined) => Boolean(mime?.startsWith("image/"));
 
 export function EditAttachmentStrip({ message, value, onChange, disabled }: EditAttachmentStripProps) {
+  const { t } = useTranslation("chat");
   // The new files' image previews, released when the files change or the editor closes.
   const newFileUrls = useMemo(
     () => value.files.map((file) => (isImageMime(file.type) ? URL.createObjectURL(file) : null)),
@@ -71,7 +73,7 @@ export function EditAttachmentStrip({ message, value, onChange, disabled }: Edit
   if (chips.length === 0) return null;
 
   return (
-    <div className="scrollbar-none -mx-1 overflow-x-auto px-1 pb-1" aria-label="Attached files">
+    <div className="scrollbar-none -mx-1 overflow-x-auto px-1 pb-1" aria-label={t("parts.attachedFiles")}>
       <div className="flex min-w-max flex-nowrap items-center gap-2">
         {chips.map((chip) => (
           <div
@@ -97,7 +99,7 @@ export function EditAttachmentStrip({ message, value, onChange, disabled }: Edit
               onClick={chip.onRemove}
               disabled={disabled}
               className="absolute right-1.5 top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-background/90 text-destructive shadow-sm ring-1 ring-border/70 backdrop-blur transition-smooth after:absolute after:-inset-1.5 hover:text-destructive/80 max-md:after:-inset-3 focus-ring disabled:opacity-50"
-              aria-label={`Remove ${chip.name}`}
+              aria-label={t("parts.removeFile", { name: chip.name })}
             >
               <X size={12} strokeWidth={2.5} className="pointer-events-none" aria-hidden="true" />
             </button>

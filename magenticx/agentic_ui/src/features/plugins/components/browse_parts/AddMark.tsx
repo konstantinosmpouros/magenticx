@@ -1,4 +1,5 @@
 import { Check, Loader2, Plus } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 import { Button } from "@/shared/ui/button";
 
@@ -23,10 +24,11 @@ export function AddMark({
   addedLabel?: string;
   onAdd: () => void;
 }) {
+  const { t } = useTranslation("plugins");
   if (added) {
     return (
-      <span role="img" aria-label={addedLabel ?? `${name} added`}
-        title={addedLabel ?? "Added"} className="grid h-8 w-8 place-items-center text-muted-foreground">
+      <span role="img" aria-label={addedLabel ?? t("browse.nameAdded", { name })}
+        title={addedLabel ?? t("browse.added")} className="grid h-8 w-8 place-items-center text-muted-foreground">
         <Check className="h-4 w-4" aria-hidden />
       </span>
     );

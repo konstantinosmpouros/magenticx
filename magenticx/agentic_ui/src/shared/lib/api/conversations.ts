@@ -21,6 +21,7 @@ import {
   transformMessage,
 } from "../consts";
 import { CONVERSATIONS_BASE_PATH } from "./paths";
+import { i18n } from "../i18n";
 
 // Fetch conversations for a user. The bridge returns either a bare array or a
 // Page shape ({ items, total, page, size }); both are accepted.
@@ -31,7 +32,7 @@ export async function getConversations(
 ): Promise<ConversationSummary[]> {
   const data = await requestJson(`${CONVERSATIONS_BASE_PATH}/${userId}?page=${page}&size=${size}`, {
     schema: WirePageItemsSchema,
-    fallbackMessage: "Failed to fetch conversations",
+    fallbackMessage: i18n.t("common:errors.api.failedFetchConversations"),
   });
   return data.map(transformConversationSummary);
 }
@@ -46,7 +47,7 @@ export async function getPinnedConversations(userId: string): Promise<Conversati
     `${CONVERSATIONS_BASE_PATH}/${userId}/pinned?page=1&size=${PINNED_PAGE_SIZE}`,
     {
       schema: WirePageItemsSchema,
-      fallbackMessage: "Failed to fetch pinned conversations",
+      fallbackMessage: i18n.t("common:errors.api.failedFetchPinnedConversations"),
     },
   );
   return data.map(transformConversationSummary);
@@ -76,7 +77,7 @@ export async function getArchivedConversations(
     `${CONVERSATIONS_BASE_PATH}/${userId}/archived?page=${page}&size=${size}`,
     {
       schema: WirePageItemsSchema,
-      fallbackMessage: "Failed to fetch archived conversations",
+      fallbackMessage: i18n.t("common:errors.api.failedFetchArchivedConversations"),
     },
   );
   return data.map(transformConversationSummary);
@@ -89,7 +90,7 @@ export async function getConversationDetail(
 ): Promise<ConversationDetail> {
   const data = await requestJson(`${CONVERSATIONS_BASE_PATH}/${userId}/${conversationId}`, {
     schema: WireObjectSchema,
-    fallbackMessage: "Failed to fetch conversation details",
+    fallbackMessage: i18n.t("common:errors.api.failedFetchConversationDetails"),
   });
   return transformConversationDetail(data);
 }
@@ -99,7 +100,7 @@ export async function deleteConversation(userId: string, conversationId: string)
   await requestVoid(`${CONVERSATIONS_BASE_PATH}/${userId}/${conversationId}`, {
     method: "DELETE",
     csrf: true,
-    fallbackMessage: "Failed to delete conversation",
+    fallbackMessage: i18n.t("common:errors.api.failedDeleteConversation"),
   });
 }
 
@@ -112,7 +113,7 @@ export async function archiveConversation(
     method: "PATCH",
     csrf: true,
     schema: WireObjectSchema,
-    fallbackMessage: "Failed to archive conversation",
+    fallbackMessage: i18n.t("common:errors.api.failedArchiveConversation"),
   });
   return transformConversationSummary(data);
 }
@@ -128,7 +129,7 @@ export async function unarchiveConversation(
       method: "PATCH",
       csrf: true,
       schema: WireObjectSchema,
-      fallbackMessage: "Failed to unarchive conversation",
+      fallbackMessage: i18n.t("common:errors.api.failedUnarchiveConversation"),
     },
   );
   return transformConversationSummary(data);
@@ -148,7 +149,7 @@ export async function setConversationPinned(
       method: "PATCH",
       csrf: true,
       schema: WireObjectSchema,
-      fallbackMessage: pinned ? "Failed to pin conversation" : "Failed to unpin conversation",
+      fallbackMessage: pinned ? i18n.t("common:errors.api.failedPinConversation") : i18n.t("common:errors.api.failedUnpinConversation"),
     },
   );
   return transformConversationSummary(data);
@@ -167,7 +168,7 @@ export async function saveConversation(
       csrf: true,
       body: { isPrivate: false },
       schema: WireObjectSchema,
-      fallbackMessage: "Failed to save conversation",
+      fallbackMessage: i18n.t("common:errors.api.failedSaveConversation"),
     },
   );
   return transformConversationSummary(data);
@@ -184,7 +185,7 @@ export async function reportConversation(
     csrf: true,
     body: payload,
     schema: WireObjectSchema,
-    fallbackMessage: "Failed to report conversation",
+    fallbackMessage: i18n.t("common:errors.api.failedReportConversation"),
   });
   return transformConversationSummary(data);
 }
@@ -200,7 +201,7 @@ export async function renameConversation(
     csrf: true,
     body: { title },
     schema: WireObjectSchema,
-    fallbackMessage: "Failed to rename conversation",
+    fallbackMessage: i18n.t("common:errors.api.failedRenameConversation"),
   });
   return transformConversationSummary(data);
 }
@@ -219,7 +220,7 @@ export async function generateConversationTitle(
     csrf: true,
     body: { leafMessageId },
     schema: WireObjectSchema,
-    fallbackMessage: "Failed to retitle conversation",
+    fallbackMessage: i18n.t("common:errors.api.failedRetitleConversation"),
   });
   return transformConversationSummary(data);
 }
@@ -235,7 +236,7 @@ export async function forkConversation(
     csrf: true,
     body: { messageId },
     schema: WireObjectSchema,
-    fallbackMessage: "Failed to fork conversation",
+    fallbackMessage: i18n.t("common:errors.api.failedForkConversation"),
   });
   return transformConversationSummary(data);
 }
@@ -253,7 +254,7 @@ export async function compactConversation(
     csrf: true,
     body: { messageId },
     schema: CompactConversationResponseSchema,
-    fallbackMessage: "Failed to compact the conversation",
+    fallbackMessage: i18n.t("common:errors.api.failedCompactConversation"),
   });
   return data.status === "compacted" && data.message
     ? { status: "compacted", message: transformMessage(data.message) }
@@ -273,7 +274,7 @@ export async function undoCompaction(
       csrf: true,
       body: { messageId },
       schema: WireObjectSchema,
-      fallbackMessage: "Failed to undo the compaction",
+      fallbackMessage: i18n.t("common:errors.api.failedUndoCompaction"),
     },
   );
   return transformMessage(data);

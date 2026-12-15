@@ -14,6 +14,8 @@
  */
 import { RangeApi, TextApi, type Path, type Point, type SlateEditor, type TRange } from "platejs";
 
+import { i18n } from "@/shared/lib/i18n";
+import { formatNumber } from "@/shared/lib/i18n/format";
 import { CANVAS_COMMENT_LIMITS } from "@/shared/lib/schemas";
 import type { CanvasAnchorPlacement, CanvasCommentAnchor } from "@/shared/lib/types";
 
@@ -100,7 +102,7 @@ export function captureAnchor(editor: SlateEditor, range: TRange): CanvasAnchorC
   if (quote.length > CANVAS_COMMENT_LIMITS.quote) {
     return {
       kind: "problem",
-      message: "That is too much text for one comment. Select less, up to 2,000 characters.",
+      message: i18n.t("canvas:comments.quoteTooLong", { limit: formatNumber(CANVAS_COMMENT_LIMITS.quote) }),
     };
   }
   const start = from + lead;

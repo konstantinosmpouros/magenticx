@@ -24,6 +24,7 @@
  */
 import * as React from "react";
 import { CircleAlert, Clock } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 import { TIME_PICKER_HOURS } from "@/shared/lib/consts";
 import type { PickerSurface, TimeParts } from "@/shared/lib/types";
@@ -100,6 +101,7 @@ function TimePanel({
   onPick: (value: string) => void;
   onDone: () => void;
 }) {
+  const { t } = useTranslation("common");
   const hoursRef = React.useRef<HTMLDivElement>(null);
   const minutesRef = React.useRef<HTMLDivElement>(null);
   const minutes = React.useMemo(() => minuteOptions(parts?.minute), [parts?.minute]);
@@ -126,7 +128,7 @@ function TimePanel({
       <div className="grid grid-cols-2 gap-1.5">
         <TimeColumn
           ref={hoursRef}
-          label="Hour"
+          label={t("timePicker.hour")}
           options={TIME_PICKER_HOURS}
           selected={parts?.hour ?? null}
           onPick={pickHour}
@@ -138,7 +140,7 @@ function TimePanel({
         />
         <TimeColumn
           ref={minutesRef}
-          label="Minute"
+          label={t("timePicker.minute")}
           options={minutes}
           selected={parts?.minute ?? null}
           onPick={pickMinute}
@@ -152,6 +154,7 @@ function TimePanel({
 
 /** "Type a time": a typed "HH:MM", checked and applied on Enter. */
 function TypedTime({ parts, onApply }: { parts: TimeParts | null; onApply: (value: string) => void }) {
+  const { t } = useTranslation("common");
   const inputId = React.useId();
   const errorId = React.useId();
   const shown = parts ? timeValue(parts.hour, parts.minute) : "";
@@ -173,7 +176,7 @@ function TypedTime({ parts, onApply }: { parts: TimeParts | null; onApply: (valu
   return (
     <div className="space-y-1">
       <label htmlFor={inputId} className="block px-1 text-[11px] font-semibold uppercase tracking-wide text-picker-muted">
-        Type a time
+        {t("timePicker.typeTime")}
       </label>
       <input
         id={inputId}
@@ -187,7 +190,7 @@ function TypedTime({ parts, onApply }: { parts: TimeParts | null; onApply: (valu
           event.preventDefault();
           apply();
         }}
-        placeholder="HH:MM"
+        placeholder={t("timePicker.format")}
         inputMode="numeric"
         autoComplete="off"
         spellCheck={false}
@@ -199,7 +202,7 @@ function TypedTime({ parts, onApply }: { parts: TimeParts | null; onApply: (valu
       {wrong ? (
         <p id={errorId} role="alert" className="flex items-center gap-1 px-1 text-[11px] text-destructive">
           <CircleAlert className="h-3 w-3 shrink-0" aria-hidden />
-          Use HH:MM, 00:00 to 23:59
+          {t("timePicker.invalid")}
         </p>
       ) : null}
     </div>

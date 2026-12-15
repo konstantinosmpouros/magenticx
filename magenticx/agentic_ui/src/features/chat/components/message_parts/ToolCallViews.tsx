@@ -15,6 +15,7 @@
  * views in `tool_views/`. `execute` is not drawn here: its step is the command
  * panel (`tool_views/ExecutePanel`). This file only decides what to draw.
  */
+import { useTranslation } from "react-i18next";
 import type { ReactNode } from "react";
 import { File } from "lucide-react";
 
@@ -96,9 +97,10 @@ const SkillView = ({ args }: { args: ToolArgs }) => {
 
 /** `search_past_conversations`: each hit's conversation and words; anything else as a quiet note. */
 const PastChatsView = ({ tool }: { tool: TimelineToolExecution }) => {
+  const { t } = useTranslation("chat");
   const hits = parsePastChats(tool.result);
   if (!hits) return tool.result ? <Quiet>{tool.result}</Quiet> : null;
-  if (!hits.length) return <Quiet>No matching past messages.</Quiet>;
+  if (!hits.length) return <Quiet>{t("parts.noPastMessages")}</Quiet>;
   return (
     <ul className={cn(PANE, "space-y-2 text-xs")}>
       {hits.map((hit, index) => (
@@ -112,13 +114,16 @@ const PastChatsView = ({ tool }: { tool: TimelineToolExecution }) => {
 };
 
 /** Placeholder bars while a call's arguments are still arriving. */
-const Preparing = () => (
-  <div className="space-y-1.5" aria-label="Preparing the call">
-    {[46, 30].map((width) => (
-      <div key={width} className="loading-skeleton h-2.5 rounded" style={{ width: `${width}%` }} />
-    ))}
-  </div>
-);
+const Preparing = () => {
+  const { t } = useTranslation("chat");
+  return (
+    <div className="space-y-1.5" aria-label={t("parts.preparingCall")}>
+      {[46, 30].map((width) => (
+        <div key={width} className="loading-skeleton h-2.5 rounded" style={{ width: `${width}%` }} />
+      ))}
+    </div>
+  );
+};
 
 export type ToolStepBodyProps = {
   tool: TimelineToolExecution;

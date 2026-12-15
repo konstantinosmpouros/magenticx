@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { memo, useMemo } from "react";
 import { motion } from "framer-motion";
 import { Response } from "@/shared/ui/ai-elements/response";
@@ -72,6 +73,7 @@ export function MessageContent({
   const commandName = message.sender === "user" ? (message.command?.name ?? null) : null;
   // Sending an edit starts a run: with the agent blocked by its providers
   // (plan 47) Enter keeps the edit open instead; the Send button says why.
+  const { t } = useTranslation("chat");
   const runBlockedReason = useRunBlockedReason();
   const normalizedContent = useMemo(
     () => markCommand(normalizeBulletMarkdown(message.content ?? ""), commandName),
@@ -110,7 +112,7 @@ export function MessageContent({
           }}
           disabled={editingBusy}
           autoFocus
-          aria-label="Edit your message"
+          aria-label={t("editMessage")}
           // field-sizing grows the box with its text, up to half the screen.
           className="w-full min-h-[2.5rem] max-h-[50vh] resize-none overflow-y-auto bg-transparent px-1 py-0.5 text-base leading-relaxed text-inherit [field-sizing:content] border-none shadow-none focus-visible:ring-0 focus-visible:ring-offset-0 focus-visible:border-none focus-visible:outline-none"
         />

@@ -13,16 +13,19 @@ import {
   Waves,
   type LucideProps,
 } from "lucide-react";
+import type { ParseKeys } from "i18next";
+import { useTranslation } from "react-i18next";
 
 import { ScrollArea } from "@/shared/ui/scroll-area";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/shared/ui/tooltip";
 import { cn } from "@/shared/lib/utils";
 import { BrandLogo } from "@/shared/ui/brand-logo";
-import { MOBILE_PROFILE_NAV_BREAKPOINT } from "@/shared/lib/consts";
+import { MOBILE_PROFILE_NAV_BREAKPOINT, PRODUCT_NAME } from "@/shared/lib/consts";
 
 type NavItem = {
   id: string;
-  label: string;
+  /** A "settings" catalogue key, resolved at render. */
+  label: ParseKeys<"settings">;
   icon: ComponentType<LucideProps>;
 };
 
@@ -36,18 +39,18 @@ type NavItem = {
  * from the sidebar profile menu — and logout lives only in that menu.
  */
 export const NAV_ITEMS: readonly NavItem[] = [
-  { id: "general", label: "General", icon: SlidersHorizontal },
-  { id: "notifications", label: "Notifications", icon: Bell },
-  { id: "personalization", label: "Personalization", icon: Palette },
-  { id: "voice", label: "Voice", icon: Waves },
-  { id: "usage", label: "Usage", icon: Gauge },
-  { id: "data-controls", label: "Data controls", icon: Database },
-  { id: "storage", label: "Storage", icon: HardDrive },
-  { id: "safety", label: "Safety", icon: Shield },
-  { id: "security", label: "Security", icon: KeyRound },
+  { id: "general", label: "sections.general.title", icon: SlidersHorizontal },
+  { id: "notifications", label: "sections.notifications.title", icon: Bell },
+  { id: "personalization", label: "sections.personalization.title", icon: Palette },
+  { id: "voice", label: "sections.voice.title", icon: Waves },
+  { id: "usage", label: "sections.usage.title", icon: Gauge },
+  { id: "data-controls", label: "sections.dataControls.title", icon: Database },
+  { id: "storage", label: "sections.storage.title", icon: HardDrive },
+  { id: "safety", label: "sections.safety.title", icon: Shield },
+  { id: "security", label: "sections.security.title", icon: KeyRound },
   // Plan 47: the user's own model keys and which providers are on.
-  { id: "providers", label: "Providers", icon: Cable },
-  { id: "account", label: "Account", icon: User },
+  { id: "providers", label: "sections.providers.title", icon: Cable },
+  { id: "account", label: "sections.account.title", icon: User },
 ] as const;
 
 /**
@@ -76,6 +79,7 @@ type ProfileSidebarProps = {
 };
 
 export default function ProfileSidebar({ normalizedActiveTab, setActiveTab }: ProfileSidebarProps) {
+  const { t } = useTranslation("settings");
   const [openNavTooltipId, setOpenNavTooltipId] = useState<string | null>(null);
   const navTooltipClickSuppressedUntilRef = useRef(0);
   const [navCollapsed, setNavCollapsed] = useState<boolean>(() =>
@@ -109,6 +113,7 @@ export default function ProfileSidebar({ normalizedActiveTab, setActiveTab }: Pr
   const canOpenCollapsedNavTooltip = () => Date.now() > navTooltipClickSuppressedUntilRef.current;
 
   const renderNavItem = (item: NavItem) => {
+    const label = t(item.label);
     const isActive = normalizedActiveTab === item.id;
     const Icon = item.icon;
 
@@ -161,7 +166,7 @@ export default function ProfileSidebar({ normalizedActiveTab, setActiveTab }: Pr
                 ? "bg-white/[0.09] text-white"
                 : "text-white/55 hover:bg-white/[0.05] hover:text-white focus-visible:bg-white/[0.05] focus-visible:text-white",
             )}
-            aria-label={item.label}
+            aria-label={label}
             aria-current={isActive ? "page" : undefined}
           >
             <div className="flex h-7 w-7 items-center justify-center rounded-lg max-[639px]:h-6 max-[639px]:w-6">
@@ -169,11 +174,11 @@ export default function ProfileSidebar({ normalizedActiveTab, setActiveTab }: Pr
             </div>
             {navCollapsed ? (
               <span className="sr-only min-w-0 whitespace-nowrap text-[11px] font-semibold uppercase tracking-[0.12em] max-[639px]:not-sr-only max-[639px]:relative max-[639px]:text-[10px] max-[639px]:tracking-[0.1em]">
-                {item.label}
+                {label}
               </span>
             ) : (
               <span className="min-w-0 whitespace-nowrap text-[11px] font-semibold uppercase tracking-[0.12em]">
-                {item.label}
+                {label}
               </span>
             )}
           </button>
@@ -184,7 +189,7 @@ export default function ProfileSidebar({ normalizedActiveTab, setActiveTab }: Pr
             sideOffset={10}
             className="z-[80] whitespace-nowrap px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.14em]"
           >
-            {item.label}
+            {label}
           </TooltipContent>
         ) : null}
       </Tooltip>
@@ -212,7 +217,7 @@ export default function ProfileSidebar({ normalizedActiveTab, setActiveTab }: Pr
           <BrandLogo
             on="dark"
             animated="gentle"
-            label="mAgenticX mark"
+            label={t("panel.brandMark", { product: PRODUCT_NAME })}
             className="h-7 w-7 drop-shadow-[0_4px_12px_rgba(255,0,123,0.45)]"
           />
         </div>
@@ -222,9 +227,9 @@ export default function ProfileSidebar({ normalizedActiveTab, setActiveTab }: Pr
             navCollapsed ? "w-0 opacity-0" : "opacity-100",
           )}
         >
-          <h2 className="truncate text-sm font-semibold tracking-tight text-white">Settings</h2>
+          <h2 className="truncate text-sm font-semibold tracking-tight text-white">{t("panel.title")}</h2>
           <p className="whitespace-nowrap text-[10px] uppercase tracking-[0.2em] text-white/40">
-            mAgenticX
+            {PRODUCT_NAME}
           </p>
         </div>
       </div>

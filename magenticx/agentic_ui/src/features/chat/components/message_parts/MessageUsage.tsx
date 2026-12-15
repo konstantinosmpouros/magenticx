@@ -1,3 +1,5 @@
+import { useFormatters } from "@/shared/hooks/useFormatters";
+import { useTranslation } from "react-i18next";
 import { TbAlertTriangle, TbGauge } from "react-icons/tb";
 
 import {
@@ -33,8 +35,6 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/shared/ui/tooltip";
 // at its output limit says so in the card and with a mark beside the gauge,
 // because an answer that silently stops mid-sentence reads as a bug.
 
-const TRUNCATED_LABEL = "Cut off at the output limit";
-
 /** Output tokens per second while generating, or null when no call streamed. */
 const replyTokensPerSecond = (message: Pick<MessageOut, "genMs" | "genOutputTokens">) =>
   message.genMs && message.genMs > 0
@@ -46,6 +46,7 @@ const replyTokensPerSecond = (message: Pick<MessageOut, "genMs" | "genOutputToke
  * answer must be flagged whatever the user chose to see about tokens.
  */
 export function TruncatedMark({ message }: { message: MessageOut }) {
+  const { t } = useTranslation("chat");
   if ((message.truncatedCalls ?? 0) <= 0) return null;
   return (
     <Tooltip>
@@ -53,20 +54,22 @@ export function TruncatedMark({ message }: { message: MessageOut }) {
         <span
           tabIndex={0}
           role="note"
-          aria-label={TRUNCATED_LABEL}
+          aria-label={t("usage.truncated")}
           className="flex cursor-help items-center rounded-md outline-none focus-visible:ring-2 focus-visible:ring-primary/70"
         >
           <TbAlertTriangle className="h-4 w-4 text-warning" aria-hidden="true" />
         </span>
       </TooltipTrigger>
       <TooltipContent side="bottom">
-        {TRUNCATED_LABEL}: the model hit its maximum length, so this answer may be incomplete.
+        {t("usage.truncatedTooltip", { label: t("usage.truncated") })}
       </TooltipContent>
     </Tooltip>
   );
 }
 
 export function MessageUsage({ message }: { message: MessageOut }) {
+  const { t } = useTranslation("chat");
+  const { number: formatNumber } = useFormatters();
   const total = (message.inputTokens ?? 0) + (message.outputTokens ?? 0);
   const hasFooter = Boolean(message.modelName || message.modelLatencyMs);
   const truncated = (message.truncatedCalls ?? 0) > 0;
@@ -92,7 +95,11 @@ export function MessageUsage({ message }: { message: MessageOut }) {
         <span
           tabIndex={0}
           className="flex cursor-help items-center gap-1 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-primary/70"
-          aria-label={`Token usage: ${total.toLocaleString()} tokens${truncated ? `. ${TRUNCATED_LABEL}` : ""}`}
+          aria-label={
+            truncated
+              ? t("usage.ariaTruncated", { value: formatNumber(total), label: t("usage.truncated") })
+              : t("usage.aria", { value: formatNumber(total) })
+          }
         >
           <TbGauge className="h-4 w-4" aria-hidden="true" />
           <span className="tabular-nums">{formatCompactTokens(total)}</span>
@@ -109,9 +116,9 @@ export function MessageUsage({ message }: { message: MessageOut }) {
               aria-hidden="true"
             />
             <span>
-              <span className="block font-medium text-foreground">{TRUNCATED_LABEL}</span>
+              <span className="block font-medium text-foreground">{t("usage.truncated")}</span>
               <span className="block text-muted-foreground">
-                The model hit its maximum length — this answer may be incomplete.
+                {t("usage.truncatedBody")}
               </span>
             </span>
           </div>
@@ -125,13 +132,13 @@ export function MessageUsage({ message }: { message: MessageOut }) {
         {hasMetrics ? (
           <ContextContentBody>
             {cost ? (
-              <ContextMetricRow label="Est. cost" value={cost.label} hint={cost.note} />
+              <ContextMetricRow label={t("usage.estCost")} value={cost.label} hint={cost.note} />
             ) : null}
             {firstToken !== null ? (
-              <ContextMetricRow label="First token" value={formatSeconds(firstToken)} />
+              <ContextMetricRow label={t("usage.firstToken")} value={formatSeconds(firstToken)} />
             ) : null}
             {speed !== null ? (
-              <ContextMetricRow label="Output speed" value={formatTokensPerSecond(speed)} />
+              <ContextMetricRow label={t("usage.outputSpeed")} value={formatTokensPerSecond(speed)} />
             ) : null}
           </ContextContentBody>
         ) : null}
@@ -142,7 +149,7 @@ export function MessageUsage({ message }: { message: MessageOut }) {
             </span>
             {message.modelLatencyMs ? (
               <span className="shrink-0 text-muted-foreground">
-                Model time{" "}
+                {t("usage.modelTime")}{" "}
                 <span className="font-medium text-foreground tabular-nums">
                   {formatModelTime(message.modelLatencyMs)}
                 </span>

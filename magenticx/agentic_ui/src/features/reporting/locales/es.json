@@ -1,0 +1,53 @@
+{
+  "dialog": {
+    "close": "Cerrar el diálogo de denuncia",
+    "titleResponse": "Denunciar respuesta",
+    "titleConversation": "Denunciar conversación",
+    "contextResponse": "Respuesta del asistente",
+    "contextConversation": "Conversación completa",
+    "introResponse": "Esta denuncia se adjuntará a la respuesta del asistente seleccionada.",
+    "introConversation": "Esta denuncia se adjuntará a la conversación en su conjunto.",
+    "conversation": "Conversación",
+    "selectedResponse": "Respuesta seleccionada",
+    "reason": "Motivo",
+    "required": "Obligatorio",
+    "reasonGroup": "Motivo de la denuncia",
+    "details": "Detalles",
+    "detailsPlaceholder": "Añade cualquier contexto que nos ayude a revisarlo más rápido.",
+    "submitting": "Enviando...",
+    "submit": "Enviar denuncia",
+    "logo": "Logotipo de {{product}}"
+  },
+  "reasons": {
+    "unsafe": "Peligroso",
+    "wrong": "Incorrecto",
+    "policy": "Políticas",
+    "bug": "Error",
+    "spam": "Spam",
+    "abuse": "Abuso",
+    "privacy": "Privacidad",
+    "other": "Otro"
+  },
+  "toasts": {
+    "noConversation": {
+      "title": "Ninguna conversación seleccionada",
+      "description": "Selecciona primero una conversación para denunciar."
+    },
+    "notSignedIn": {
+      "title": "No has iniciado sesión",
+      "description": "Tienes que iniciar sesión para denunciar conversaciones."
+    },
+    "responseReported": {
+      "title": "Respuesta denunciada",
+      "description": "Gracias. Hemos guardado esta denuncia de la respuesta para revisarla."
+    },
+    "conversationReported": {
+      "title": "Conversación denunciada",
+      "description": "Gracias. Hemos guardado esta denuncia de la conversación para revisarla."
+    },
+    "submitFailed": {
+      "title": "No se pudo enviar la denuncia",
+      "description": "Se ha producido un error al enviar la denuncia. Inténtalo de nuevo."
+    }
+  }
+}

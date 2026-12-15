@@ -13,6 +13,7 @@
 import * as React from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Loader2, MoreHorizontal, type LucideIcon } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 import type { AutomationKind, AutomationMetaPart, AutomationRowAction } from "@/shared/lib/types";
 import { cn } from "@/shared/lib/utils";
@@ -219,10 +220,11 @@ export function RowQuickAction({
   disabled?: boolean;
   onClick: () => void;
 }) {
+  const { t } = useTranslation("automations");
   const button = (
     <button
       type="button"
-      aria-label={disabled ? `${label}: ${tooltip}` : label}
+      aria-label={disabled ? t("actions.disabledLabel", { label, reason: tooltip }) : label}
       onClick={onClick}
       disabled={busy || disabled}
       tabIndex={disabled ? -1 : undefined}
@@ -255,6 +257,7 @@ export function RowQuickAction({
  * action sheet (`RowActionSheetProvider`), with its drag handle.
  */
 export function RowMenu({ name, actions }: { name: string; actions: AutomationRowAction[] }) {
+  const { t } = useTranslation("automations");
   const [open, setOpen] = React.useState(false);
   const touchMenuTrigger = useTouchMenuTrigger();
   const phone = useIsMobile();
@@ -263,7 +266,7 @@ export function RowMenu({ name, actions }: { name: string; actions: AutomationRo
     return (
       <button
         type="button"
-        aria-label={`More for ${name}`}
+        aria-label={t("row.more", { name })}
         aria-haspopup="dialog"
         onClick={() => openSheet({ title: name, actions })}
         className={cn(ROW_ICON_BUTTON, "relative z-10")}
@@ -296,7 +299,7 @@ export function RowMenu({ name, actions }: { name: string; actions: AutomationRo
       <DropdownMenuTrigger asChild {...touchMenuTrigger(() => setOpen((value) => !value))}>
         <button
           type="button"
-          aria-label={`More for ${name}`}
+          aria-label={t("row.more", { name })}
           className={cn(ROW_ICON_BUTTON, "relative z-10")}
         >
           <MoreHorizontal className="h-[18px] w-[18px]" aria-hidden />

@@ -1,6 +1,7 @@
 import type { WorkflowNodeKindInfo } from "@/shared/lib/types";
 import { PALETTE_GROUPS } from "./consts";
 import { humanize } from "./schemaForm";
+import { wt } from "@/features/workflows/lib/i18n";
 
 export type PaletteGroup = { id: string; label: string; items: WorkflowNodeKindInfo[] };
 
@@ -20,7 +21,7 @@ export function paletteGroups(catalog: readonly WorkflowNodeKindInfo[], query = 
   );
   const known = new Set(PALETTE_GROUPS.map((group) => group.id));
   return [
-    ...PALETTE_GROUPS,
+    ...PALETTE_GROUPS.map((group) => ({ ...group, label: wt(group.label) })),
     ...[...new Set(shown.map((entry) => entry.group))]
       .filter((id) => !known.has(id))
       .map((id) => ({ id, label: humanize(id) })),

@@ -10,16 +10,18 @@
  * site's — see `SiteIcon`) and a short label, the page's title or, without
  * one, its host. The full title and host are in the chip's tooltip.
  */
+import { useTranslation } from "react-i18next";
 import { citationHostname } from "@/shared/lib/citations";
 import { isHttpUrl } from "@/shared/lib/schemas";
 import type { CitationSource } from "@/shared/lib/types";
 import { SiteIcon } from "@/shared/ui/site-icon";
 
 export function SourceCards({ sources }: { sources: CitationSource[] }) {
+  const { t } = useTranslation("chat");
   const pages = sources.filter((source) => isHttpUrl(source.url));
   if (!pages.length) return null;
   return (
-    <ul aria-label="Sources" className="flex flex-wrap gap-1.5">
+    <ul aria-label={t("parts.sources")} className="flex flex-wrap gap-1.5">
       {pages.map((source) => {
         const host = citationHostname(source.url);
         const label = source.title || host;

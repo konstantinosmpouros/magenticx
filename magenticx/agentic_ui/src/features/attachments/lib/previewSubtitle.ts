@@ -4,6 +4,7 @@
  * 3 sheets". The MIME type is
  * left out on purpose: it repeats the label in a form people don't read.
  */
+import { i18n } from "@/shared/lib/i18n";
 import {
   formatBytes,
   type AttachmentPreviewDescriptor,
@@ -18,8 +19,9 @@ const SHORT_LABELS: Partial<Record<AttachmentPreviewDescriptor["kind"], string>>
 
 /** The count of a rendered PDF's pages, worded for the file it came from. */
 function pageCountLabel(kind: AttachmentPreviewDescriptor["kind"], pages: number): string {
-  const noun = kind === "pptx" ? "slide" : "page";
-  return `${pages} ${noun}${pages === 1 ? "" : "s"}`;
+  return kind === "pptx"
+    ? i18n.t("attachments:subtitle.slides", { count: pages })
+    : i18n.t("attachments:subtitle.pages", { count: pages });
 }
 
 export function previewSubtitle(
@@ -32,7 +34,7 @@ export function previewSubtitle(
     SHORT_LABELS[descriptor.kind] ?? descriptor.label,
     formatBytes(size),
     sheetCount
-      ? `${sheetCount} sheet${sheetCount === 1 ? "" : "s"}`
+      ? i18n.t("attachments:subtitle.sheets", { count: sheetCount })
       : pageCount
         ? pageCountLabel(descriptor.kind, pageCount)
         : "",

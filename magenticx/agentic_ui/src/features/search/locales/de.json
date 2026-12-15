@@ -1,0 +1,18 @@
+{
+  "panel": {
+    "placeholder": "Suchen...",
+    "close": "Suche schließen",
+    "searching": "Suche läuft",
+    "recentChats": "Letzte Chats",
+    "hint": "Durchsuche Unterhaltungen, Nachrichten, Dateien und Agents.",
+    "noResults": "Keine Ergebnisse",
+    "error": "Suche fehlgeschlagen. Bitte versuch es erneut.",
+    "groups": {
+      "conversation": "Unterhaltungen",
+      "message": "Nachrichten",
+      "file": "Dateien",
+      "agent": "Agents"
+    }
+  },
+  "untitledChat": "Unbenannter Chat"
+}

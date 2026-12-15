@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Download, FileQuestion, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 
 import { CopyButton } from "@/shared/ui/copy-button";
@@ -37,6 +38,7 @@ export function SkillFileContent({
   treeOpen?: boolean;
   onToggleTree?: () => void;
 }) {
+  const { t } = useTranslation(["plugins", "common"]);
   const [mode, setMode] = useState<MarkdownMode>("rendered");
   const view = skillFileView(file);
   const blob = skillFileBlob(file);
@@ -67,7 +69,7 @@ export function SkillFileContent({
             ) : (
               <PanelLeftOpen className="h-3.5 w-3.5" aria-hidden />
             )}
-            <span>{treeOpen ? "Hide files" : "Show files"}</span>
+            <span>{treeOpen ? t("files.hide") : t("files.show")}</span>
           </button>
         ) : null}
         <span className="min-w-0 truncate font-mono text-[12.5px] font-semibold text-foreground" title={file.path}>
@@ -89,7 +91,7 @@ export function SkillFileContent({
             />
           </div>
         ) : null}
-        {textual ? <CopyButton text={file.content} label="Copy" className={FILE_HEADER_BUTTON} /> : null}
+        {textual ? <CopyButton text={file.content} label={t("common:actions.copy")} className={FILE_HEADER_BUTTON} /> : null}
         <button
           type="button"
           disabled={!blob}
@@ -97,7 +99,7 @@ export function SkillFileContent({
           className={FILE_HEADER_BUTTON}
         >
           <Download className="h-3.5 w-3.5" aria-hidden />
-          <span>Download</span>
+          <span>{t("json.view.download")}</span>
         </button>
       </header>
 
@@ -116,7 +118,7 @@ export function SkillFileContent({
           file.content ? (
             <CodeTextPreview content={file.content} lineNumbers />
           ) : (
-            <p className="px-5 py-4 text-xs text-muted-foreground">Empty file.</p>
+            <p className="px-5 py-4 text-xs text-muted-foreground">{t("files.empty")}</p>
           )
         ) : view.kind === "image" ? (
           <div className="flex min-h-full items-center justify-center bg-muted/30 p-4">
@@ -125,9 +127,9 @@ export function SkillFileContent({
         ) : (
           <div className="flex h-full flex-col items-center justify-center gap-2 px-6 text-center">
             <FileQuestion className="h-6 w-6 text-muted-foreground" aria-hidden />
-            <p className="text-sm font-medium text-foreground">Preview not available</p>
+            <p className="text-sm font-medium text-foreground">{t("files.noPreview")}</p>
             <p className="text-xs text-muted-foreground">
-              {blob ? "Download the file to open it." : "This file's bytes are not part of the skill's preview."}
+              {blob ? t("files.downloadToOpen") : t("files.notInPreview")}
             </p>
             {blob ? (
               <button
@@ -136,7 +138,7 @@ export function SkillFileContent({
                 className={cn(TOOLBAR_PILL, TOUCH_HIT_SM, "mt-1")}
               >
                 <Download className="h-3.5 w-3.5" aria-hidden />
-                Download
+                {t("json.view.download")}
               </button>
             ) : null}
           </div>

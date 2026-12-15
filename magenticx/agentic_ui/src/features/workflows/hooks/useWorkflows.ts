@@ -1,3 +1,4 @@
+import { i18n } from "@/shared/lib/i18n";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { listWorkflows } from "@/shared/lib/api";
@@ -78,7 +79,7 @@ export function useWorkflows(): {
         setError(null);
       } catch (err) {
         if (generation !== generationRef.current) return;
-        setError(err instanceof Error ? err.message : "Your workflows could not be loaded.");
+        setError(err instanceof Error ? err.message : i18n.t("workflows:errors.list"));
       } finally {
         if (generation === generationRef.current) setIsLoading(false);
       }

@@ -19,6 +19,7 @@
  * no ready-made component is a build card; the badge is the shared
  * `StatusChip`, the buttons the shared `Button`.
  */
+import { useTranslation } from "react-i18next";
 import { useMemo, type ComponentPropsWithoutRef, type ReactNode } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import {
@@ -113,6 +114,7 @@ export function WorkflowGraphStrip({
   onOpen?: () => void;
   children?: ReactNode;
 }) {
+  const { t } = useTranslation("chat");
   const drawing =
     graph && graph.nodes.length ? (
       <div className="grid h-full w-full place-items-center transition-transform duration-200 ease-out [container-type:size] motion-reduce:transition-none [@media(hover:hover)]:group-hover/strip:scale-[1.02] motion-reduce:[@media(hover:hover)]:group-hover/strip:scale-100">
@@ -133,7 +135,7 @@ export function WorkflowGraphStrip({
           tabIndex={-1}
           aria-hidden
           onClick={onOpen}
-          title="Open in the builder · nothing runs until you save and publish it"
+          title={t("parts.openInBuilder")}
           className={cn(ground, "group/strip cursor-pointer")}
         >
           {drawing}

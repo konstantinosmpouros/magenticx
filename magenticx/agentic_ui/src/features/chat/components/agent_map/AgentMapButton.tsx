@@ -1,3 +1,5 @@
+import { useTranslation } from "react-i18next";
+import { subagentCountLabel } from "@/features/chat/lib/agentMap";
 import * as React from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { cn } from "@/shared/lib/utils";
@@ -20,13 +22,16 @@ type AgentMapButtonProps = {
  * like the plan button waits for a plan.
  */
 export function AgentMapButton({ map, agentName, visible }: AgentMapButtonProps) {
+  const { t } = useTranslation("chat");
   const [open, setOpen] = React.useState(false);
   const buttonRef = React.useRef<HTMLButtonElement>(null);
   const reduceMotion = useReducedMotion();
   const count = map.subagentCount;
   const working = map.runningCount > 0;
   const shown = visible && count > 0;
-  const label = `Agent map, ${count} sub-agent${count === 1 ? "" : "s"}${working ? `, ${map.runningCount} working` : ""}`;
+  const label = working
+    ? t("agentMap.buttonAriaWorking", { subagents: subagentCountLabel(count), working: map.runningCount })
+    : t("agentMap.buttonAria", { subagents: subagentCountLabel(count) });
 
   React.useEffect(() => {
     if (!shown) setOpen(false);
@@ -79,7 +84,7 @@ export function AgentMapButton({ map, agentName, visible }: AgentMapButtonProps)
                 </button>
               </TooltipTrigger>
               <TooltipContent side="top" align="center">
-                <p>Agent map</p>
+                <p>{t("agentMap.title")}</p>
               </TooltipContent>
             </Tooltip>
           </motion.span>

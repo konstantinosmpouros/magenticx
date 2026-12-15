@@ -1,4 +1,5 @@
 import { transcribeDictation } from "@/shared/lib/api";
+import { i18n } from "@/shared/lib/i18n";
 import { toastError } from "@/shared/lib/toast";
 import type { DictationStatus } from "@/shared/lib/types";
 import type { Dispatch, MutableRefObject, SetStateAction } from "react";
@@ -28,8 +29,8 @@ export function createVoiceModeHandlers(ctx: VoiceModeCtx) {
       return;
     }
     ctx.toast({
-      title: "Voice mode unavailable",
-      description: "The voice session controller is not ready.",
+      title: i18n.t("voice:toasts.unavailable.title"),
+      description: i18n.t("voice:toasts.unavailable.description"),
       duration: 3000,
     });
   };
@@ -46,8 +47,8 @@ export function createVoiceDictationHandlers(ctx: VoiceDictationCtx) {
   const handleDictationSubmit = async (audioBlob: Blob) => {
     if (!ctx.userId) {
       ctx.toast({
-        title: "Authentication required",
-        description: "Please sign in again to continue.",
+        title: i18n.t("voice:toasts.authRequired.title"),
+        description: i18n.t("voice:toasts.authRequired.continue"),
         variant: "destructive",
       });
       ctx.setDictationStatus("idle");
@@ -66,8 +67,8 @@ export function createVoiceDictationHandlers(ctx: VoiceDictationCtx) {
 
       if (!trimmedTranscript) {
         ctx.toast({
-          title: "No speech detected",
-          description: "The transcription was empty. Please try recording again.",
+          title: i18n.t("voice:toasts.noSpeech.title"),
+          description: i18n.t("voice:toasts.noSpeech.description"),
           variant: "destructive",
         });
       } else {
@@ -81,8 +82,8 @@ export function createVoiceDictationHandlers(ctx: VoiceDictationCtx) {
       }
     } catch (error) {
       const message =
-        error instanceof Error ? error.message : "Voice transcription failed. Please try again.";
-      toastError(ctx.toast, "Dictation failed", error, { description: message });
+        error instanceof Error ? error.message : i18n.t("voice:toasts.dictationFailed.description");
+      toastError(ctx.toast, i18n.t("voice:toasts.dictationFailed.title"), error, { description: message });
     } finally {
       ctx.setDictationStatus("idle");
     }

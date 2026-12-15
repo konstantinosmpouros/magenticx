@@ -1,4 +1,5 @@
 import type { MotionProps } from "framer-motion";
+import { useTranslation } from "react-i18next";
 import { ChevronRight } from "lucide-react";
 
 import { McpServerTile } from "@/shared/ui/McpServerTile";
@@ -30,6 +31,7 @@ export function InstalledServerRow({
   onSetEnabled: (enabled: boolean) => void;
   motionProps: MotionProps;
 }) {
+  const { t } = useTranslation("plugins");
   const status = serverStatus(server);
   return (
     <PluginRow
@@ -49,7 +51,7 @@ export function InstalledServerRow({
             {status.tone === "ok" ? (
               <>
                 <span className="sr-only">{status.label} · </span>
-                {toolsOn(server)} of {server.tools.length} tools on
+                {t("installed.toolsOn", { on: toolsOn(server), count: server.tools.length })}
               </>
             ) : (
               status.label
@@ -63,7 +65,7 @@ export function InstalledServerRow({
             checked={server.enabled}
             disabled={busy}
             onToggle={() => onSetEnabled(!server.enabled)}
-            label={`${server.name} on for agents`}
+            label={t("installed.onForAgents", { name: server.name })}
           />
           <ChevronRight
             className="pointer-events-none h-4 w-4 text-muted-foreground/70 transition-transform group-hover/row:translate-x-0.5 motion-reduce:transition-none"

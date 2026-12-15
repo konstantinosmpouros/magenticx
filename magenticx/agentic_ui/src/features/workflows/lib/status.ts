@@ -1,6 +1,7 @@
 import { Check, CircleDashed, CircleSlash, Loader2, Pause, Pin, Power, X, type LucideIcon } from "lucide-react";
 
 import type { WorkflowExecutionStatus, WorkflowRunStatus } from "@/shared/lib/types";
+import type { WorkflowsKey } from "@/features/workflows/lib/i18n";
 
 /**
  * How a run or execution status reads in the workflow view — label, icon and
@@ -13,9 +14,12 @@ import type { WorkflowExecutionStatus, WorkflowRunStatus } from "@/shared/lib/ty
  * - `ring`  — the graph node's border + ring while it shows this status.
  * - `dot`   — the timeline lane dot's fill.
  * - `spin`  — the icon turns (only with motion allowed: `motion-safe:`).
+ *
+ * `label` is a key in the "workflows" namespace (plan 54): resolve it with
+ * `t(meta.label)` at render.
  */
 export type WorkflowStatusMeta = {
-  label: string;
+  label: WorkflowsKey;
   icon: LucideIcon;
   chip: string;
   text: string;
@@ -26,7 +30,7 @@ export type WorkflowStatusMeta = {
 
 export const EXECUTION_STATUS_META: Record<WorkflowExecutionStatus, WorkflowStatusMeta> = {
   running: {
-    label: "Running",
+    label: "status.running",
     icon: Loader2,
     chip: "bg-[hsl(var(--subagent-active)/0.12)] text-[hsl(var(--subagent-active))]",
     text: "text-[hsl(var(--subagent-active))]",
@@ -35,7 +39,7 @@ export const EXECUTION_STATUS_META: Record<WorkflowExecutionStatus, WorkflowStat
     spin: true,
   },
   waiting: {
-    label: "Waiting",
+    label: "status.waiting",
     icon: Pause,
     chip: "bg-warning/15 text-warning",
     text: "text-warning",
@@ -43,7 +47,7 @@ export const EXECUTION_STATUS_META: Record<WorkflowExecutionStatus, WorkflowStat
     dot: "bg-warning",
   },
   succeeded: {
-    label: "Succeeded",
+    label: "status.succeeded",
     icon: Check,
     chip: "bg-success/15 text-success",
     text: "text-success",
@@ -51,7 +55,7 @@ export const EXECUTION_STATUS_META: Record<WorkflowExecutionStatus, WorkflowStat
     dot: "bg-success",
   },
   failed: {
-    label: "Failed",
+    label: "status.failed",
     icon: X,
     chip: "bg-destructive/[0.12] text-destructive",
     text: "text-destructive",
@@ -59,7 +63,7 @@ export const EXECUTION_STATUS_META: Record<WorkflowExecutionStatus, WorkflowStat
     dot: "bg-destructive",
   },
   cancelled: {
-    label: "Cancelled",
+    label: "status.cancelled",
     icon: CircleSlash,
     chip: "bg-muted text-muted-foreground",
     text: "text-muted-foreground",
@@ -68,7 +72,7 @@ export const EXECUTION_STATUS_META: Record<WorkflowExecutionStatus, WorkflowStat
   },
   // A turned-off step (plan 50 R6): the run passed straight through it.
   skipped: {
-    label: "Skipped",
+    label: "status.skipped",
     icon: Power,
     chip: "bg-muted text-muted-foreground",
     text: "text-muted-foreground",
@@ -77,7 +81,7 @@ export const EXECUTION_STATUS_META: Record<WorkflowExecutionStatus, WorkflowStat
   },
   // A test run used the step's pinned output instead of running it (plan 50 R7).
   pinned: {
-    label: "Pinned",
+    label: "status.pinned",
     icon: Pin,
     chip: "bg-primary/10 text-primary",
     text: "text-primary",
@@ -88,7 +92,7 @@ export const EXECUTION_STATUS_META: Record<WorkflowExecutionStatus, WorkflowStat
 
 export const RUN_STATUS_META: Record<WorkflowRunStatus, WorkflowStatusMeta> = {
   queued: {
-    label: "Queued",
+    label: "status.queued",
     icon: CircleDashed,
     chip: "bg-muted text-muted-foreground",
     text: "text-muted-foreground",
@@ -96,7 +100,7 @@ export const RUN_STATUS_META: Record<WorkflowRunStatus, WorkflowStatusMeta> = {
     dot: "bg-muted-foreground/60",
   },
   running: EXECUTION_STATUS_META.running,
-  waiting: { ...EXECUTION_STATUS_META.waiting, label: "Waiting for approval" },
+  waiting: { ...EXECUTION_STATUS_META.waiting, label: "status.waitingApproval" },
   succeeded: EXECUTION_STATUS_META.succeeded,
   failed: EXECUTION_STATUS_META.failed,
   cancelled: EXECUTION_STATUS_META.cancelled,

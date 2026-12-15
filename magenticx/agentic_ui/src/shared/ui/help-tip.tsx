@@ -3,6 +3,7 @@
 // so this is the app's Popover, opened by both). Built from the shared Popover
 // rather than a new primitive.
 import * as React from "react";
+import { useTranslation } from "react-i18next";
 
 import { Popover, PopoverContent, PopoverTrigger } from "@/shared/ui/popover";
 import { cn } from "@/shared/lib/utils";
@@ -23,6 +24,7 @@ export function HelpTip({
   /** Classes for the popover, which portals to <body> (`dark` inside Settings). */
   contentClassName?: string;
 }) {
+  const { t } = useTranslation("common");
   const [open, setOpen] = React.useState(false);
   const closeTimer = React.useRef<number | null>(null);
   const cancelClose = () => {
@@ -46,7 +48,7 @@ export function HelpTip({
       <PopoverTrigger asChild>
         <button
           type="button"
-          aria-label={`About ${label}`}
+          aria-label={t("helpTip.about", { label })}
           onPointerEnter={hoverOpen}
           onPointerLeave={hoverClose}
           className={cn(

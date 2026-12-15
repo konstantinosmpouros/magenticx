@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Loader2 } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 import { Dialog, DialogContent, DialogTitle } from "@/shared/ui/dialog";
 import { cn } from "@/shared/lib/utils";
@@ -34,20 +35,19 @@ export default function AccountLimitDialog({
   const [selectedId, setSelectedId] = useState<string | null>(accounts[0]?.id ?? null);
   const selected = accounts.find((account) => account.id === selectedId) ?? accounts[0] ?? null;
 
-  const countWord = accounts.length === 2 ? "two" : String(accounts.length);
+  const { t } = useTranslation(["auth", "common"]);
 
   return (
     <Dialog open={open} onOpenChange={(next) => (!next && !submitting ? onCancel() : undefined)}>
       <DialogContent className="max-w-md border border-border/70 bg-background p-6">
         <DialogTitle className="text-lg font-semibold text-foreground">
-          Choose an account to log out
+          {t("accountLimit.title")}
         </DialogTitle>
         <p className="mt-1 text-sm text-muted-foreground">
-          You&apos;re already logged in to {countWord} accounts. Log out of one to add a new
-          account.
+          {t("accountLimit.body", { count: accounts.length })}
         </p>
 
-        <div role="radiogroup" aria-label="Accounts" className="mt-5 flex flex-col gap-1">
+        <div role="radiogroup" aria-label={t("accounts.label")} className="mt-5 flex flex-col gap-1">
           {accounts.map((account) => {
             const isSelected = account.id === selected?.id;
             return (
@@ -75,7 +75,7 @@ export default function AccountLimitDialog({
                 <span className="min-w-0 flex-1 truncate text-sm text-foreground">
                   {account.email || account.username}
                   {account.current ? (
-                    <span className="ml-2 text-xs text-muted-foreground">(current)</span>
+                    <span className="ml-2 text-xs text-muted-foreground">{t("accountLimit.current")}</span>
                   ) : null}
                 </span>
               </button>
@@ -90,7 +90,7 @@ export default function AccountLimitDialog({
             disabled={submitting}
             className="rounded-full border border-border/60 h-10 px-4 text-sm font-medium text-foreground transition-colors hover:bg-[hsl(var(--hover-surface))] focus-ring disabled:opacity-60"
           >
-            Cancel
+            {t("common:actions.cancel")}
           </button>
           <button
             type="button"
@@ -99,7 +99,7 @@ export default function AccountLimitDialog({
             className="inline-flex items-center gap-2 rounded-full bg-foreground h-10 px-4 text-sm font-semibold text-background transition-opacity hover:opacity-90 focus-ring disabled:opacity-60"
           >
             {submitting ? <Loader2 size={14} className="animate-spin" aria-hidden /> : null}
-            Log out and continue
+            {t("accountLimit.confirm")}
           </button>
         </div>
       </DialogContent>

@@ -1,4 +1,5 @@
 import type { McpCatalogueEntry, McpServer, McpServerTool, PluginsNeed } from "@/shared/lib/types";
+import { i18n } from "@/shared/lib/i18n";
 import { serverHost } from "@/shared/lib/mcpStatus";
 import { entryNeed } from "./browse";
 
@@ -44,7 +45,7 @@ export function serverPageModel(
     entry,
     name: server?.name ?? entry?.name ?? id,
     host,
-    description: entry?.description || "A remote MCP server you added by its URL.",
+    description: entry?.description || i18n.t("plugins:server.remoteDescription"),
     need,
     tools: server ? server.tools : (entry?.toolsPreview ?? []),
     toolNames: !server && entry && !entry.toolsPreview.length ? entry.toolsHint : [],
@@ -53,9 +54,9 @@ export function serverPageModel(
 
 /** The words for how a server signs in, on the Connection card. */
 export const authLabel = (model: ServerPageModel): string => {
-  if (model.need === "sign_in") return "OAuth sign-in";
-  if (model.need === "key") return "API key";
-  return model.entry?.key?.optional ? "None, key optional" : "None";
+  if (model.need === "sign_in") return i18n.t("plugins:server.auth.oauth");
+  if (model.need === "key") return i18n.t("plugins:server.auth.key");
+  return model.entry?.key?.optional ? i18n.t("plugins:server.auth.noneOptional") : i18n.t("plugins:server.auth.none");
 };
 
 /** The header a key is sent in ("Authorization: Bearer" unless the server names its own). */

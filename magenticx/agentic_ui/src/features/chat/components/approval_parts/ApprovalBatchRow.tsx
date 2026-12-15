@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Check, ChevronDown, X } from "lucide-react";
 
@@ -59,6 +60,7 @@ export function ApprovalBatchRow({
   disabled,
   index,
 }: ApprovalBatchRowProps) {
+  const { t } = useTranslation("chat");
   const reduceMotion = useReducedMotion();
   const openable = hasApprovalPanel(action);
   const label = approvalSentence(action);
@@ -134,14 +136,14 @@ export function ApprovalBatchRow({
         </button>
         <div
           role="group"
-          aria-label={`Decision for ${label}`}
+          aria-label={t("approval.decisionFor", { label })}
           className="flex shrink-0 items-center rounded-full bg-muted p-0.5"
         >
           <button
             type="button"
             aria-pressed={decision === "reject"}
-            aria-label="Deny"
-            title="Deny"
+            aria-label={t("approval.deny")}
+            title={t("approval.deny")}
             data-deny={index}
             disabled={disabled}
             onClick={decision === "reject" ? onClear : onReject}
@@ -157,8 +159,8 @@ export function ApprovalBatchRow({
           <button
             type="button"
             aria-pressed={decision === "approve"}
-            aria-label="Allow"
-            title="Allow"
+            aria-label={t("approval.allow")}
+            title={t("approval.allow")}
             disabled={disabled}
             onClick={onApprove}
             className={cn(
@@ -181,7 +183,7 @@ export function ApprovalBatchRow({
                 onChange={onReasonChange}
                 onCancel={onReasonCancel}
                 onSend={onReasonDone}
-                sendLabel="Done"
+                sendLabel={t("approval.done")}
               />
             </div>
           </motion.div>

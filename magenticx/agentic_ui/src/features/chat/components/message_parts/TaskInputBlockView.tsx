@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { CornerDownRight } from "lucide-react";
 
 import { MarkdownRenderer } from "@/shared/ui/markdownRenderer";
@@ -9,11 +10,12 @@ import type { TaskInputBlock } from "@/shared/lib/types";
  * a continued or clarified task shows what it was asked, not only its answer.
  */
 export function TaskInputBlockView({ block }: { block: TaskInputBlock }) {
+  const { t } = useTranslation("chat");
   return (
     <div className="space-y-1.5">
       <p className="flex items-center gap-1.5 px-1 text-xs text-muted-foreground">
         <CornerDownRight className="h-3.5 w-3.5 flex-shrink-0" aria-hidden="true" />
-        <span className="min-w-0 truncate">Follow-up from the parent agent</span>
+        <span className="min-w-0 truncate">{t("parts.followUp")}</span>
       </p>
       <div className="min-w-0 rounded-2xl border border-border/60 bg-muted/40 px-3 py-2 text-sm [overflow-wrap:anywhere]">
         <MarkdownRenderer className="text-sm" content={block.text} />

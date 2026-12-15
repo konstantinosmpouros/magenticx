@@ -29,6 +29,8 @@ import EditProfileDialog from "@/features/settings/components/EditProfileDialog"
 import HelpPanel from "@/features/settings/components/HelpPanel";
 import { PendingDeletionScreen } from "@/features/settings/components/PendingDeletionScreen";
 import ShortcutsPanel from "@/features/settings/components/ShortcutsPanel";
+import LanguageDialog from "@/features/settings/components/LanguageDialog";
+import { useUiLanguageSync } from "@/shared/hooks/useUiLanguageSync";
 import ShareConversationDialog from "@/features/sharing/components/SharePanel";
 
 import { AGENTS_PATH, isAgentsPath } from "@/features/agents/lib/routes";
@@ -246,6 +248,8 @@ export function WorkspaceShell({ children, ...props }: WorkspaceShellProps = {})
   // is idle, so opening Agents or Settings later doesn't wait on the network.
   const signedIn = authResolved && isLoggedIn && Boolean(userId);
   useEffect(() => (signedIn ? prefetchRouteChunks() : undefined), [signedIn]);
+  // The account's interface language follows the user to this device (plan 54).
+  useUiLanguageSync(signedIn ? userId : null);
 
   // "Open Settings on this section" from deep inside a feature (a model
   // picker's empty state, the composer's provider banner): features may not
@@ -293,6 +297,7 @@ export function WorkspaceShell({ children, ...props }: WorkspaceShellProps = {})
     onEditProfile: settingsPanels.openEditProfile,
     onOpenShortcuts: openShortcutsPanel,
     onOpenHelp: settingsPanels.openHelpPanel,
+    onOpenLanguage: settingsPanels.openLanguageDialog,
     onLogout: handleLogout,
     onFloatingUiStateChange: overlayMenus.setIsSidebarFloatingUiOpen,
   });
@@ -422,6 +427,7 @@ export function WorkspaceShell({ children, ...props }: WorkspaceShellProps = {})
           onEditProfile={sidebarHandlers.onEditProfile}
           onOpenShortcuts={sidebarHandlers.onOpenShortcuts}
           onOpenHelp={sidebarHandlers.onOpenHelp}
+          onOpenLanguage={sidebarHandlers.onOpenLanguage}
           onLogout={sidebarHandlers.onLogout}
           userProfile={userProfile}
           contextControl={sidebarContextControl}
@@ -553,6 +559,12 @@ export function WorkspaceShell({ children, ...props }: WorkspaceShellProps = {})
                     <ShortcutsPanel
                       open={settingsPanels.showShortcutsPanel}
                       onClose={settingsPanels.closeShortcutsPanel}
+                    />
+                    {/* The interface language (plan 54), from the profile menu's Language row */}
+                    <LanguageDialog
+                      open={settingsPanels.showLanguageDialog}
+                      onClose={settingsPanels.closeLanguageDialog}
+                      userId={userId}
                     />
                     <HelpPanel
                       open={settingsPanels.showHelpPanel}

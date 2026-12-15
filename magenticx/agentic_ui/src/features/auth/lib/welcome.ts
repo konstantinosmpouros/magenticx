@@ -1,4 +1,5 @@
 import { BarChart3, Code2, Compass, Map as MapIcon, PenLine, Search, Sparkles, Workflow } from "lucide-react";
+import type { ParseKeys, TFunction } from "i18next";
 import { PiWaveformBold } from "react-icons/pi";
 
 import type { Agent, UserProfile, WelcomeArea, WelcomeInterest, WelcomeScene } from "@/shared/lib/types";
@@ -6,10 +7,16 @@ import { AgentsIcon } from "@/shared/ui/agents-icon";
 import { PluginsIcon } from "@/shared/ui/plugins-icon";
 
 /**
- * The welcome story's words and its last chapter's constellation (plan 49, decision
- * 7: English only, in one module). The story itself is
- * features/auth/components/welcome.
+ * The welcome story's words and its last chapter's constellation. The words are
+ * "auth" catalogue keys (plan 54), resolved at render by the caller's `t`. The
+ * story itself is features/auth/components/welcome.
  */
+
+/** A key of the "auth" catalogue: labels below are stored as keys, never as text. */
+export type AuthKey = ParseKeys<"auth">;
+
+/** A theme's name in the interface language (the registry's label is the fallback). */
+export const themeNameKey = (themeId: string) => `welcome.themes.${themeId}` as AuthKey;
 
 /** The four chapters, in order; the dots at the bottom count these. */
 export const WELCOME_CHAPTERS: WelcomeScene[] = ["hello", "interests", "theme", "team"];
@@ -50,47 +57,48 @@ export const CONSTELLATION_DRAWN_S = landAt(AREA_COUNT - 1) + LINE_DRAW_S;
 
 /**
  * The answers to "What brings you here?". Each lights the stars it leads to
- * ("For you", see AREAS); the examples are what Omni is shown asked.
+ * ("For you", see AREAS); the examples are what Omni is shown asked. Label and
+ * examples are catalogue keys (AuthKey).
  */
-export const INTERESTS: WelcomeInterest[] = [
+export const INTERESTS: (WelcomeInterest & { label: AuthKey; examples: AuthKey[] })[] = [
   {
     id: "code",
     icon: Code2,
-    label: "Write and review code",
-    examples: ["Review my last pull request", "Find the bug in this function"],
+    label: "welcome.interests.code.label",
+    examples: ["welcome.interests.code.example1", "welcome.interests.code.example2"],
   },
   {
     id: "research",
     icon: Search,
-    label: "Research a topic",
-    examples: ["What's new in RAG this month?", "Compare three vector databases"],
+    label: "welcome.interests.research.label",
+    examples: ["welcome.interests.research.example1", "welcome.interests.research.example2"],
   },
   {
     id: "writing",
     icon: PenLine,
-    label: "Write and translate",
-    examples: ["Draft a reply to this email", "Translate this page into Greek"],
+    label: "welcome.interests.writing.label",
+    examples: ["welcome.interests.writing.example1", "welcome.interests.writing.example2"],
   },
   {
     id: "plans",
     icon: MapIcon,
-    label: "Plan trips and events",
-    examples: ["Plan three relaxed days in Chania", "Find a quiet beach near Athens"],
+    label: "welcome.interests.plans.label",
+    examples: ["welcome.interests.plans.example1", "welcome.interests.plans.example2"],
   },
   {
     id: "data",
     icon: BarChart3,
-    label: "Work with data",
-    examples: ["Chart last quarter's sales", "Clean up this spreadsheet"],
+    label: "welcome.interests.data.label",
+    examples: ["welcome.interests.data.example1", "welcome.interests.data.example2"],
   },
-  { id: "explore", icon: Compass, label: "Just look around", examples: [] },
+  { id: "explore", icon: Compass, label: "welcome.interests.explore.label", examples: [] },
 ];
 
 /** How the everyday agent is recognised in the catalogue (its name or description). */
 const EVERYDAY_KEYWORDS = ["general", "everyday", "assistant", "omni"];
 
 /** What to ask Omni, when no picked interest gave it examples. */
-const EVERYDAY_EXAMPLES = ["Summarise this PDF for me", "Draft a reply to this email"];
+const EVERYDAY_EXAMPLES: AuthKey[] = ["welcome.interests.everyday1", "welcome.interests.writing.example1"];
 
 const matches = (agent: Agent, keywords: string[]) => {
   const text = `${agent.name} ${agent.description}`.toLowerCase();
@@ -116,38 +124,45 @@ export function everydayAgent(agents: Agent[]): Agent | null {
  * each area: the sidebar's Agents and Plugins marks and Automations'
  * Workflow, and the composer's voice-mode waveform.
  */
-const AREAS: (Omit<WelcomeArea, "forYou"> & { interests: string[] })[] = [
+type AreaSpec = Omit<WelcomeArea, "forYou" | "name" | "line" | "lines"> & {
+  name: AuthKey;
+  line: AuthKey;
+  lines: AuthKey[];
+  interests: string[];
+};
+
+const AREAS: AreaSpec[] = [
   {
     id: "area:agents",
-    name: "Your agents & knowledge",
-    line: "Build agents, give them your knowledge base",
+    name: "welcome.areas.agents.name",
+    line: "welcome.areas.agents.line",
     icon: AgentsIcon,
     interests: ["code", "research"],
-    lines: ["Build an agent with its own job, model and tools", "Give it your documents to answer from"],
+    lines: ["welcome.areas.agents.detail1", "welcome.areas.agents.detail2"],
   },
   {
     id: "area:automations",
-    name: "Automations",
-    line: "Scheduled tasks and workflows that run for you",
+    name: "welcome.areas.automations.name",
+    line: "welcome.areas.automations.line",
     icon: Workflow,
     interests: ["plans", "data"],
-    lines: ["Run a prompt every morning, or on any schedule", "Chain agents into a workflow"],
+    lines: ["welcome.areas.automations.detail1", "welcome.areas.automations.detail2"],
   },
   {
     id: "area:plugins",
-    name: "Plugins",
-    line: "Skills and MCP servers your agents can use",
+    name: "welcome.areas.plugins.name",
+    line: "welcome.areas.plugins.line",
     icon: PluginsIcon,
     interests: ["code", "data"],
-    lines: ["Teach your agents new skills", "Connect MCP servers and use their tools"],
+    lines: ["welcome.areas.plugins.detail1", "welcome.areas.plugins.detail2"],
   },
   {
     id: "area:voice",
-    name: "Voice",
-    line: "Talk to your agents instead of typing",
+    name: "welcome.areas.voice.name",
+    line: "welcome.areas.voice.line",
     icon: PiWaveformBold,
     interests: ["explore"],
-    lines: ["Have a live voice conversation", "Dictate a message instead of typing it"],
+    lines: ["welcome.areas.voice.detail1", "welcome.areas.voice.detail2"],
   },
 ];
 
@@ -160,23 +175,35 @@ const CODE_INTEREST_ID = "code";
  * catalogue's everyday agent's icon (Sparkles while the catalogue loads or has
  * none); it is lit "For you" by every picked interest but code, and shows the
  * first such interest's prompts to try. The others are lit by the interests
- * they list.
+ * they list. Words come from `t` (the "auth" namespace), in the language on screen.
  */
-export function constellationFor(catalogue: Agent[], picked: string[]): WelcomeArea[] {
+export function constellationFor(
+  catalogue: Agent[],
+  picked: string[],
+  t: TFunction<"auth">,
+): WelcomeArea[] {
   const everyday = everydayAgent(platformAgents(catalogue));
   const forOmni = INTERESTS.filter((interest) => interest.id !== CODE_INTEREST_ID && picked.includes(interest.id));
   const omni: WelcomeArea = {
     id: "area:omni",
     name: "Omni",
-    line: "Your everyday assistant",
+    line: t("welcome.areas.omni.line"),
     icon: everyday?.icon ?? Sparkles,
     forYou: forOmni.length > 0,
-    lines: forOmni.find((interest) => interest.examples.length)?.examples ?? EVERYDAY_EXAMPLES,
+    lines: (forOmni.find((interest) => interest.examples.length)?.examples ?? EVERYDAY_EXAMPLES).map(
+      (key) => t(key),
+    ),
     quoted: true,
   };
   return [
     omni,
-    ...AREAS.map(({ interests, ...area }) => ({ ...area, forYou: interests.some((id) => picked.includes(id)) })),
+    ...AREAS.map(({ interests, name, line, lines, ...area }) => ({
+      ...area,
+      name: t(name),
+      line: t(line),
+      lines: lines.map((key) => t(key)),
+      forYou: interests.some((id) => picked.includes(id)),
+    })),
   ];
 }
 

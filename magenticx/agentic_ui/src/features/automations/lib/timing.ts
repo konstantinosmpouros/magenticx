@@ -17,28 +17,19 @@ import type {
   ScheduleKind,
   ScheduleRepeat,
 } from "@/shared/lib/types";
+import { i18n } from "@/shared/lib/i18n";
+import { formatDate } from "@/shared/lib/i18n/format";
 import { builderFromCron, clock, cronFromBuilder, formatRunTime } from "@/shared/lib/schedule";
 
-/** The Repeats pills, in display order. Cron is not one of them (it is behind a link). */
-export const REPEAT_OPTIONS: { id: ScheduleRepeat; label: string }[] = [
-  { id: "every", label: "Every…" },
-  { id: "daily", label: "Daily" },
-  { id: "weekdays", label: "Weekdays" },
-  { id: "weekly", label: "Weekly" },
-  { id: "monthly", label: "Monthly" },
-  { id: "once", label: "Once" },
-];
+/** The Repeats pills, in display order (words: `automations:timing.repeat.<id>`). Cron is not one of them (it is behind a link). */
+export const REPEAT_OPTIONS: readonly ScheduleRepeat[] = ["every", "daily", "weekdays", "weekly", "monthly", "once"];
 
-/** Monday-first, as people read a week; values are cron's (0 = Sunday). */
-export const WEEK_DAYS = [
-  { value: 1, short: "Mon", label: "Monday" },
-  { value: 2, short: "Tue", label: "Tuesday" },
-  { value: 3, short: "Wed", label: "Wednesday" },
-  { value: 4, short: "Thu", label: "Thursday" },
-  { value: 5, short: "Fri", label: "Friday" },
-  { value: 6, short: "Sat", label: "Saturday" },
-  { value: 0, short: "Sun", label: "Sunday" },
-] as const;
+/** A weekday's name in the interface language (cron's numbering, 0 = Sunday). 2023-01-01 was a Sunday. */
+export const weekdayName = (value: number, width: "short" | "long" = "long"): string =>
+  formatDate(new Date(2023, 0, 1 + value, 12), { weekday: width });
+
+/** Monday-first, as people read a week; values are cron's (0 = Sunday). Names via `weekdayName`. */
+export const WEEK_DAYS: readonly number[] = [1, 2, 3, 4, 5, 6, 0];
 
 /** The expression cron mode starts from when nothing better is known. */
 export const DEFAULT_CRON = "0 8 * * 1-5";
@@ -106,8 +97,8 @@ export function cronOf(
 export function formatRunDay(date: Date, now: Date): string {
   const days = (date.getTime() - now.getTime()) / 86400000;
   if (days >= 0 && days < 6.5) {
-    const weekday = date.toLocaleDateString("en-US", { weekday: "short" });
-    return `${weekday} ${clock(date.getHours(), date.getMinutes())}`;
+    const weekday = formatDate(date, { weekday: "short" });
+    return i18n.t("automations:timing.runDay", { weekday, time: clock(date.getHours(), date.getMinutes()) });
   }
   return formatRunTime(date, now);
 }

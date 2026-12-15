@@ -3,6 +3,7 @@ import { Archive, BookmarkPlus, Flag, Trash2, MoreHorizontal, HelpCircle, Loader
 import { AgentPicker } from "@/features/chat/components/AgentPicker";
 import type { Agent } from "@/shared/lib/types";
 import React from "react";
+import { useTranslation } from "react-i18next";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { SidebarTrigger } from "@/shared/ui/sidebar";
 import { HiOutlineUpload } from "react-icons/hi";
@@ -19,7 +20,6 @@ const TAP_PULSE_TRANSITION: Transition = { duration: 0.36, ease: [0.34, 1.56, 0.
 // The private controls (the "Private" pill, the toggle, Save chat) come and go
 // with a short fade-and-scale; reduced motion keeps only the fade.
 const PRIVATE_SWAP: Transition = { duration: 0.24, ease: [0.22, 1, 0.36, 1] };
-const PRIVATE_HINT = "Hidden from your chat list, search and memory";
 type ChatHeaderProps = {
   agents: Agent[];
   inactiveAgent?: Agent | null;
@@ -51,6 +51,8 @@ type ChatHeaderProps = {
   isStreaming?: boolean;
   /** Adds "Browse all agents" at the bottom of the picker, opening the Agents section. */
   onManageAgents?: () => void;
+  /** The selected agent's reasoning effort, shown and chosen in the agent picker. */
+  agentEffort?: React.ComponentProps<typeof AgentPicker>["effort"];
 };
 
 export default function ChatHeader({
@@ -80,8 +82,11 @@ export default function ChatHeader({
   onNewChat,
   isStreaming = false,
   onManageAgents,
+  agentEffort,
 }: ChatHeaderProps) {
 
+  const { t } = useTranslation(["chat", "common"]);
+  const privateHint = t("header.privateHint");
   const moreMenuPulse = useAnimationControls();
   const reduceMotion = useReducedMotion() ?? false;
   const [saving, setSaving] = React.useState(false);
@@ -138,7 +143,7 @@ export default function ChatHeader({
       <div className="flex w-full items-center gap-1.5 md:gap-3">
         <SidebarTrigger
           data-tour="menu"
-          aria-label="Toggle sidebar"
+          aria-label={t("header.toggleSidebar")}
           className="inline-flex h-10 w-10 rounded-xl bg-transparent text-foreground transition-colors hover:bg-[hsl(var(--hover-surface))] hover:text-foreground active:bg-[hsl(var(--hover-surface-strong))] focus-visible:ring-2 focus-visible:ring-ring md:hidden [&_svg]:size-5"
         />
         {/* Takes the header's free width, so the agent's name shows whole
@@ -149,6 +154,7 @@ export default function ChatHeader({
             selectedId={selectedAgent}
             onPick={onAgentChange}
             onBrowseAll={onManageAgents}
+            effort={agentEffort}
             open={agentPickerOpen}
             onOpenChange={onAgentPickerOpenChange}
             triggerRef={agentTriggerRef}
@@ -162,7 +168,7 @@ export default function ChatHeader({
                 </span>
               </TooltipTrigger>
               <TooltipContent side="bottom" align="start">
-                <p>This agent might be inactive.</p>
+                <p>{t("header.inactive")}</p>
               </TooltipContent>
             </Tooltip>
           )}
@@ -188,12 +194,12 @@ export default function ChatHeader({
                     onClick={onTogglePrivate}
                     onMouseDown={(e) => e.preventDefault()}
                     aria-pressed="true"
-                    aria-label={`Private chat is on. ${PRIVATE_HINT}. Turn it off`}
+                    aria-label={t("header.privateOnAria", { hint: privateHint })}
                     data-testid="private-pill"
                     className="group inline-flex h-9 items-center gap-1.5 rounded-full border border-primary/35 bg-primary/15 pl-2.5 pr-2 text-sm font-medium text-primary transition-colors hover:bg-primary/25 focus-ring"
                   >
                     <PrivatePillIcon reduceMotion={reduceMotion} />
-                    <span className="hidden sm:inline">Private</span>
+                    <span className="hidden sm:inline">{t("header.private")}</span>
                     <X
                       className="h-3.5 w-3.5 opacity-60 transition-opacity group-hover:opacity-100"
                       aria-hidden="true"
@@ -202,12 +208,12 @@ export default function ChatHeader({
                 ) : (
                   <span
                     role="status"
-                    aria-label={`Private chat. ${PRIVATE_HINT}`}
+                    aria-label={t("header.privateAria", { hint: privateHint })}
                     data-testid="private-pill"
                     className="inline-flex h-9 items-center gap-1.5 rounded-full border border-primary/35 bg-primary/15 px-2.5 text-sm font-medium text-primary"
                   >
                     <PrivatePillIcon reduceMotion={reduceMotion} />
-                    <span className="hidden sm:inline">Private</span>
+                    <span className="hidden sm:inline">{t("header.private")}</span>
                   </span>
                 )}
               </motion.div>
@@ -229,7 +235,7 @@ export default function ChatHeader({
                       onMouseDown={(e) => e.preventDefault()}
                       disabled={saving}
                       aria-busy={saving || undefined}
-                      aria-label="Save chat"
+                      aria-label={t("header.saveChat")}
                       className="inline-flex h-10 w-10 items-center justify-center gap-2 rounded-xl bg-primary font-medium text-primary-foreground shadow-[0_0_22px_-6px_hsl(var(--primary)/0.75)] transition-[filter,box-shadow,opacity] hover:shadow-[0_0_28px_-4px_hsl(var(--primary)/0.85)] hover:brightness-110 focus-ring disabled:opacity-70 sm:w-auto sm:px-3.5"
                     >
                       {saving ? (
@@ -237,11 +243,11 @@ export default function ChatHeader({
                       ) : (
                         <BookmarkPlus className="h-4 w-4" aria-hidden="true" />
                       )}
-                      <span className="hidden sm:inline">Save chat</span>
+                      <span className="hidden sm:inline">{t("header.saveChat")}</span>
                     </button>
                   </TooltipTrigger>
                   <TooltipContent side="bottom" align="center">
-                    <p>Keep it in your chat list, search and memory</p>
+                    <p>{t("header.saveHint")}</p>
                   </TooltipContent>
                 </Tooltip>
               </motion.div>
@@ -264,14 +270,14 @@ export default function ChatHeader({
                         onMouseDown={(e) => e.preventDefault()}
                         aria-pressed="false"
                         data-tour="private"
-                        aria-label="Private chat"
+                        aria-label={t("header.privateChat")}
                         className={`inline-flex h-10 w-10 items-center justify-center rounded-xl text-muted-foreground hover:text-foreground transition-smooth ${INTERACTIVE_SURFACE} focus-ring`}
                       >
                         <IncognitoIcon />
                       </button>
                     </TooltipTrigger>
                     <TooltipContent side="bottom" align="center">
-                      <p>Private chat</p>
+                      <p>{t("header.privateChat")}</p>
                     </TooltipContent>
                   </Tooltip>
                 </motion.div>
@@ -288,13 +294,13 @@ export default function ChatHeader({
                       onClick={onNewChat}
                       onMouseDown={(e) => e.preventDefault()}
                       className={`md:hidden inline-flex items-center justify-center rounded-xl h-10 w-10 text-foreground transition-smooth ${INTERACTIVE_SURFACE} focus-ring`}
-                      aria-label="New chat"
+                      aria-label={t("header.newChat")}
                     >
                       <NewChatIcon />
                     </button>
                   </TooltipTrigger>
                   <TooltipContent side="bottom" align="center" className="md:hidden">
-                    <p>New chat</p>
+                    <p>{t("header.newChat")}</p>
                   </TooltipContent>
                 </Tooltip>
               )}
@@ -307,14 +313,14 @@ export default function ChatHeader({
                       onMouseDown={(e) => e.preventDefault()}
                       disabled={!canShareConversation || isStreaming}
                       className={`inline-flex items-center justify-center gap-2 rounded-xl h-10 w-10 md:w-auto md:px-3 text-foreground transition-smooth ${INTERACTIVE_SURFACE} focus-ring disabled:pointer-events-none disabled:opacity-40`}
-                      aria-label="Share full conversation"
+                      aria-label={t("header.shareAria")}
                     >
                       <HiOutlineUpload className="h-5 w-5" aria-hidden="true" />
-                      <span className="hidden md:inline">Share</span>
+                      <span className="hidden md:inline">{t("header.share")}</span>
                     </button>
                   </TooltipTrigger>
                   <TooltipContent side="bottom" align="center" className="md:hidden">
-                    <p>Share</p>
+                    <p>{t("header.share")}</p>
                   </TooltipContent>
                 </Tooltip>
               )}
@@ -329,7 +335,7 @@ export default function ChatHeader({
                       onMouseDown={(e) => e.preventDefault()}
                       onClick={() => moreMenuPulse.start(TAP_PULSE, TAP_PULSE_TRANSITION)}
                       className={`inline-flex items-center justify-center rounded-xl h-10 w-10 text-foreground transition-smooth ${INTERACTIVE_SURFACE} focus-ring`}
-                      aria-label="Conversation actions"
+                      aria-label={t("header.actions")}
                     >
                       <motion.span animate={moreMenuPulse} className="inline-flex">
                         <MoreHorizontal size={18} />
@@ -357,7 +363,7 @@ export default function ChatHeader({
                           <div className="flex h-7 w-7 items-center justify-center rounded-md bg-transparent text-muted-foreground">
                             <Archive size={16} />
                           </div>
-                          <span>{isConversationArchived ? "Unarchive" : "Archive"}</span>
+                          <span>{isConversationArchived ? t("header.unarchive") : t("common:actions.archive")}</span>
                         </DropdownMenu.Item>
                       )}
                       {showReportAction && (
@@ -370,7 +376,7 @@ export default function ChatHeader({
                           <div className="flex h-7 w-7 items-center justify-center rounded-md bg-transparent text-muted-foreground">
                             <Flag size={16} />
                           </div>
-                          <span>Report</span>
+                          <span>{t("common:actions.report")}</span>
                         </DropdownMenu.Item>
                       )}
                       {showDeleteAction && (showArchiveAction || showReportAction) && (
@@ -386,7 +392,7 @@ export default function ChatHeader({
                           <div className="flex h-7 w-7 items-center justify-center rounded-md bg-transparent text-destructive">
                             <Trash2 size={16} />
                           </div>
-                          <span>Delete</span>
+                          <span>{t("common:actions.delete")}</span>
                         </DropdownMenu.Item>
                       )}
                     </DropdownMenu.Content>

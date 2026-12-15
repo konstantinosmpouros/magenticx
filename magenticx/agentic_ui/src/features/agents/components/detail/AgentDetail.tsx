@@ -1,6 +1,7 @@
 import { type ReactNode, useMemo } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { AlertCircle, CheckCircle2, ShieldCheck, Wrench } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 import type { Agent, AgentToolRow, CustomAgentSummary, McpServer } from "@/shared/lib/types";
 import { gateRowsFromTools } from "@/features/agents/lib/approvalGates";
@@ -114,10 +115,11 @@ export function AgentDetail({
   /** Plugins, linked from the Tools tab ("Install more servers"). */
   pluginsHref?: string;
 }) {
+  const { t } = useTranslation("agents");
   const reduceMotion = useReducedMotion();
   const models = useModelOptions();
 
-  const enabledCount = useMemo(() => tools.filter((t) => t.enabled).length, [tools]);
+  const enabledCount = useMemo(() => tools.filter((tool) => tool.enabled).length, [tools]);
   const gateRows = useMemo(() => gateRowsFromTools(tools), [tools]);
   // What the Approvals tab lists as asking you: the tools on that you selected,
   // plus the ones that always ask (helpers, which never ask, are not counted).
@@ -127,22 +129,22 @@ export function AgentDetail({
   );
 
   const tabs: UnderlineTab<DetailSection>[] = [
-    { id: "overview", label: "Overview" },
-    { id: "tools", label: "Tools", count: enabledCount || null },
+    { id: "overview", label: t("detail.tabs.overview") },
+    { id: "tools", label: t("detail.tabs.tools"), count: enabledCount || null },
     // Which installed skills it uses — a deep-agent concept, like its tools.
-    ...(configurable ? [{ id: "skills" as const, label: "Skills", count: skillCount || null }] : []),
-    { id: "approvals", label: "Approvals", count: gatedCount || null },
+    ...(configurable ? [{ id: "skills" as const, label: t("detail.tabs.skills"), count: skillCount || null }] : []),
+    { id: "approvals", label: t("detail.tabs.approvals"), count: gatedCount || null },
     // What it remembers about the user — a deep-agent concept, like its tools.
-    ...(configurable ? [{ id: "memory" as const, label: "Memory" }] : []),
+    ...(configurable ? [{ id: "memory" as const, label: t("detail.tabs.memory") }] : []),
     // Saved versions of the definition — only an agent you own has one.
-    ...(mine ? [{ id: "history" as const, label: "History" }] : []),
+    ...(mine ? [{ id: "history" as const, label: t("detail.tabs.history") }] : []),
   ];
 
   const toolByKey = useMemo(() => new Map(tools.map((tool) => [tool.key, tool])), [tools]);
 
   return (
     <section className="space-y-5">
-      <UnderlineTabs tabs={tabs} value={section} onChange={onSectionChange} label="Sections" />
+      <UnderlineTabs tabs={tabs} value={section} onChange={onSectionChange} label={t("detail.sections")} />
 
       {notice ? (
         <SoftPanel className="flex items-start gap-3 px-4 py-3">
@@ -173,10 +175,9 @@ export function AgentDetail({
               <span className="mx-auto mb-2 flex h-10 w-10 items-center justify-center rounded-2xl bg-muted/50 text-muted-foreground">
                 <Wrench size={18} aria-hidden />
               </span>
-              <p className="text-sm font-semibold text-foreground">No tool controls</p>
+              <p className="text-sm font-semibold text-foreground">{t("detail.noToolControls")}</p>
               <p className="mx-auto mt-1 max-w-sm text-sm text-muted-foreground">
-                {agent.name} is a {agent.type ?? "non-deep"} agent. Its tools are fixed by its
-                graph, so there is nothing to switch on or off per conversation.
+                {t("detail.noToolControlsBody", { name: agent.name, type: agent.type ?? "non-deep" })}
               </p>
             </SoftPanel>
           ) : null}
@@ -201,16 +202,16 @@ export function AgentDetail({
               {configurable ? (
                 <div className="grid grid-cols-2 gap-3">
                   <SoftPanel className="px-5 py-4">
-                    <p className="text-xs text-muted-foreground">Tools on</p>
+                    <p className="text-xs text-muted-foreground">{t("detail.toolsOn")}</p>
                     <p className="mt-1 text-2xl font-semibold tabular-nums text-foreground">
                       {enabledCount}
                       <span className="ml-1 text-sm font-normal text-muted-foreground">
-                        of {tools.length}
+                        {t("detail.ofTotal", { total: tools.length })}
                       </span>
                     </p>
                   </SoftPanel>
                   <SoftPanel className="px-5 py-4">
-                    <p className="text-xs text-muted-foreground">Ask for selected tools</p>
+                    <p className="text-xs text-muted-foreground">{t("detail.askSelected")}</p>
                     <p className="mt-1 text-2xl font-semibold tabular-nums text-foreground">
                       {gatedCount}
                     </p>
@@ -220,18 +221,18 @@ export function AgentDetail({
 
               <SoftPanel className="divide-y divide-border/40 overflow-hidden">
                 {[
-                  { label: "Type", value: agentTypeLabel(agent.type) },
+                  { label: t("detail.rows.type"), value: agentTypeLabel(agent.type) },
                   // A custom agent's definition, from the list summary; absent
                   // when the bridge did not send it, rather than shown as "—".
-                  ...(summary?.model ? [{ label: "Model", value: modelLabel(summary.model, models) }] : []),
+                  ...(summary?.model ? [{ label: t("detail.rows.model"), value: modelLabel(summary.model, models) }] : []),
                   ...(typeof summary?.skillCount === "number"
-                    ? [{ label: "Skills", value: String(summary.skillCount) }]
+                    ? [{ label: t("detail.rows.skills"), value: String(summary.skillCount) }]
                     : []),
                   ...(typeof summary?.subagentCount === "number"
-                    ? [{ label: "Sub-agents", value: String(summary.subagentCount) }]
+                    ? [{ label: t("detail.rows.subagents"), value: String(summary.subagentCount) }]
                     : []),
-                  { label: "Version", value: versionLabel ?? agent.version ?? "—" },
-                  { label: "Source", value: mine ? "Yours" : "Built in" },
+                  { label: t("detail.rows.version"), value: versionLabel ?? agent.version ?? "—" },
+                  { label: t("detail.rows.source"), value: mine ? t("detail.rows.yours") : t("detail.rows.builtIn") },
                 ].map((row) => (
                   <div
                     key={row.label}
@@ -247,8 +248,7 @@ export function AgentDetail({
 
               {mine ? (
                 <p className="px-1 text-xs leading-relaxed text-muted-foreground">
-                  This is your agent — its prompt, default model and sub-agents are changed by editing
-                  it. The model it runs on for you, its tools and approvals are set here.
+                  {t("detail.mineNote")}
                 </p>
               ) : null}
               {/* The model comes after what the agent is: the stats and details first. */}
@@ -289,10 +289,9 @@ export function AgentDetail({
                 <span className="mx-auto mb-2 flex h-10 w-10 items-center justify-center rounded-2xl bg-muted/50 text-muted-foreground">
                   <ShieldCheck size={18} aria-hidden />
                 </span>
-                <p className="text-sm font-semibold text-foreground">Nothing to approve</p>
+                <p className="text-sm font-semibold text-foreground">{t("detail.nothingToApprove")}</p>
                 <p className="mx-auto mt-1 max-w-sm text-sm text-muted-foreground">
-                  {agent.name} is a {agent.type ?? "non-deep"} agent, so it has no per-tool approval
-                  model. Any pause it asks for comes from its own graph.
+                  {t("detail.nothingToApproveBody", { name: agent.name, type: agent.type ?? "non-deep" })}
                 </p>
               </SoftPanel>
             )

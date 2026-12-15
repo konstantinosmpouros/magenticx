@@ -20,6 +20,7 @@
  * built from our Popover, tooltip and the shared `Orb`.
  */
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { useTranslation } from "react-i18next";
 import type { TElement } from "platejs";
 import { useEditorRef } from "platejs/react";
 
@@ -30,7 +31,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/shared/ui/popover";
 import { useCaretOrb, type CaretOrbSpot } from "../../hooks/useCaretOrb";
 import { blockPassage } from "../../lib/askAgent";
 import { showAskHighlight } from "../../lib/askHighlight";
-import { blockNoun, orbClearOfMarks } from "../../lib/caretOrb";
+import { blockNoun, orbClearOfMarks, type BlockNoun } from "../../lib/caretOrb";
 import { CanvasAskCard } from "./CanvasAskPanel";
 import { CanvasHint } from "./CanvasHint";
 
@@ -46,12 +47,13 @@ export function CanvasCaretOrb({
 }) {
   const editor = useEditorRef();
   const spot = useCaretOrb(ask.disabledReason === null, columnRef);
+  const { t } = useTranslation("canvas");
   const [open, setOpen] = useState(false);
   // The block the panel was opened for: it stays put while the focus is in the input.
   const [held, setHeld] = useState<{
     spot: CaretOrbSpot;
     passage: CanvasAskPassage;
-    noun: string;
+    noun: BlockNoun;
   } | null>(null);
   const tinted = open ? (held?.passage.range ?? null) : null;
   useEffect(() => (tinted ? showAskHighlight(editor, tinted) : undefined), [editor, tinted]);
@@ -93,9 +95,9 @@ export function CanvasCaretOrb({
         setOpen(next);
       }}
     >
-      <CanvasHint label="Ask agent" side="right">
+      <CanvasHint label={t("ask.askAgent")} side="right">
         <PopoverTrigger
-          aria-label="Ask agent"
+          aria-label={t("ask.askAgent")}
           data-canvas-caret-orb=""
           contentEditable={false}
           onPointerDown={holdFocus}
@@ -122,7 +124,7 @@ export function CanvasCaretOrb({
         }}
       >
         <CanvasAskCard
-          caption={`Ask about this ${held?.noun ?? "paragraph"}`}
+          caption={t(`ask.about.${held?.noun ?? "paragraph"}`)}
           onSend={send}
           onClose={() => setOpen(false)}
         />

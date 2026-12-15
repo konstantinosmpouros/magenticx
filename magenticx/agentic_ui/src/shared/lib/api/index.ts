@@ -104,7 +104,7 @@ export { listAgentMemories, getAgentMemory, deleteAgentMemory } from "./memories
 
 export { searchWorkspace } from "./search";
 
-export { getUserPreferences, updateUserPreferences } from "./preferences";
+export { getUserPreferences, updateUserPreferences, getUiLanguage, setUiLanguage } from "./preferences";
 export { getOnboarding, updateOnboarding } from "./onboarding";
 
 export {

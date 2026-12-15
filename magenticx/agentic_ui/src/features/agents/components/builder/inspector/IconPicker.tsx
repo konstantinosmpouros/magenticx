@@ -17,7 +17,10 @@ import {
 } from "@tanstack/react-virtual";
 import { ChevronDown, ChevronLeft, ChevronRight, Search, X } from "lucide-react";
 
+import { useTranslation } from "react-i18next";
+
 import { cn } from "@/shared/lib/utils";
+import { formatNumber } from "@/shared/lib/i18n/format";
 import { mapIcon } from "@/shared/lib/consts";
 import { toLucideIconName } from "@/shared/lib/lucideIcons";
 import { Popover, PopoverTrigger } from "@/shared/ui/popover";
@@ -68,6 +71,7 @@ export function IconPicker({
   invalid?: boolean;
   describedBy?: string;
 }) {
+  const { t } = useTranslation("agents");
   const [open, setOpen] = useState(false);
   const [coarse] = useState(coarsePointer);
   const layout = coarse ? COARSE : FINE;
@@ -96,10 +100,10 @@ export function IconPicker({
           </span>
           <span className="min-w-0 flex-1">
             <span id={valueId} className="block truncate font-medium">
-              {selected ? iconLabel(selected) : "Default"}
+              {selected ? iconLabel(selected) : t("icons.default")}
             </span>
             <span className="block truncate text-xs text-muted-foreground">
-              Choose from every Lucide icon
+              {t("icons.chooseAny")}
             </span>
           </span>
           <ChevronDown
@@ -140,6 +144,7 @@ function IconPickerPanel({
   selected: string | null;
   onPick: (name: string) => void;
 }) {
+  const { t } = useTranslation("agents");
   const { catalog, failed, retry } = useIconCatalog();
   const { recent, remember } = useRecentIcons();
   const [query, setQuery] = useState("");
@@ -152,7 +157,8 @@ function IconPickerPanel({
     [catalog, query, group],
   );
   const browsing = !query.trim() && !group;
-  const groupLabel = group ? (ICON_GROUPS.find((g) => g.id === group)?.label ?? "") : "All icons";
+  const groupKey = group ? ICON_GROUPS.find((g) => g.id === group)?.labelKey : undefined;
+  const groupLabel = group ? (groupKey ? t(groupKey) : "") : t("icons.allIcons");
 
   const pick = (name: string) => {
     remember(name);
@@ -196,11 +202,11 @@ function IconPickerPanel({
       <div className="space-y-2 border-b border-picker-border/60 p-2">
         <div className="flex items-center justify-between px-1 pt-0.5">
           <label htmlFor={searchId} className="text-xs font-semibold text-picker-foreground">
-            Search icons
+            {t("icons.search")}
           </label>
           {catalog ? (
             <span className="text-[11px] tabular-nums text-picker-muted">
-              {results.length.toLocaleString()} {results.length === 1 ? "icon" : "icons"}
+              {t("icons.count", { count: results.length, formatted: formatNumber(results.length) })}
             </span>
           ) : null}
         </div>
@@ -217,7 +223,7 @@ function IconPickerPanel({
             autoComplete="off"
             spellCheck={false}
             value={query}
-            placeholder="money, school, rocket…"
+            placeholder={t("icons.placeholder")}
             onChange={(event) => setQuery(event.target.value)}
             onKeyDown={(event) => {
               if (event.key === "Enter" && results.length) {
@@ -238,7 +244,7 @@ function IconPickerPanel({
           {query ? (
             <button
               type="button"
-              aria-label="Clear the search"
+              aria-label={t("icons.clearSearch")}
               onClick={() => {
                 setQuery("");
                 searchRef.current?.focus();
@@ -262,12 +268,15 @@ function IconPickerPanel({
         <div
           ref={chipsRef}
           role="group"
-          aria-label="Icon groups"
+          aria-label={t("icons.groupsLabel")}
           onWheel={onChipsWheel}
           onScroll={updateChipsEdge}
           className="scrollbar-none flex gap-1 overflow-x-auto px-2"
         >
-          {[{ id: null as string | null, label: "All" }, ...ICON_GROUPS].map((chip) => {
+          {[
+            { id: null as string | null, label: t("icons.all") },
+            ...ICON_GROUPS.map((g) => ({ id: g.id as string | null, label: t(g.labelKey) })),
+          ].map((chip) => {
             const on = chip.id === group;
             return (
               <button
@@ -298,11 +307,11 @@ function IconPickerPanel({
       {browsing && recent.length ? (
         <div className="border-b border-picker-border/60 px-2 pb-2 pt-1.5">
           <p className="px-1 pb-1 text-[11px] font-semibold uppercase tracking-wide text-picker-muted">
-            Recent
+            {t("icons.recent")}
           </p>
           <div
             role="group"
-            aria-label="Recent icons"
+            aria-label={t("icons.recentLabel")}
             className="grid justify-items-center"
             style={{ gridTemplateColumns: `repeat(${layout.cols}, minmax(0, 1fr))`, rowGap: GAP }}
           >
@@ -324,16 +333,16 @@ function IconPickerPanel({
         <IconGrid
           gridId={searchId}
           names={results}
-          label={query.trim() ? `Icons matching “${query.trim()}”` : groupLabel}
+          label={query.trim() ? t("icons.matching", { query: query.trim() }) : groupLabel}
           layout={layout}
           selected={selected}
           onPick={pick}
           onLeaveTop={() => searchRef.current?.focus()}
           empty={
             <div className="flex flex-col items-center gap-2 px-4 py-10 text-center">
-              <p className="text-sm text-picker-foreground">No icons match “{query.trim()}”.</p>
+              <p className="text-sm text-picker-foreground">{t("icons.noMatch", { query: query.trim() })}</p>
               <p className="text-xs text-picker-muted">
-                Try a broader word, like “people” or “money”.
+                {t("icons.tryBroader")}
               </p>
               <button
                 type="button"
@@ -344,26 +353,26 @@ function IconPickerPanel({
                 }}
                 className="mt-1 rounded-lg px-2.5 py-1.5 text-xs font-medium text-picker-accent focus-ring [@media(hover:hover)]:hover:bg-picker-hover [@media(pointer:coarse)]:min-h-11"
               >
-                Show all icons
+                {t("icons.showAll")}
               </button>
             </div>
           }
         />
       ) : failed ? (
         <div role="alert" className="flex flex-col items-center gap-2 px-4 py-10 text-center">
-          <p className="text-sm text-picker-foreground">Couldn&apos;t load the icons.</p>
+          <p className="text-sm text-picker-foreground">{t("icons.loadFailed")}</p>
           <button
             type="button"
             onClick={retry}
             className="rounded-lg px-2.5 py-1.5 text-xs font-medium text-picker-accent focus-ring [@media(hover:hover)]:hover:bg-picker-hover [@media(pointer:coarse)]:min-h-11"
           >
-            Try again
+            {t("inspector.tryAgain")}
           </button>
         </div>
       ) : (
         <div
           aria-busy="true"
-          aria-label="Loading icons"
+          aria-label={t("icons.loading")}
           className="grid justify-items-center p-2"
           style={{
             gridTemplateColumns: `repeat(${layout.cols}, minmax(0, 1fr))`,
@@ -617,6 +626,7 @@ function IconGrid({
  * by Tab, and focusing one scrolls it into view.
  */
 function ChipScrollButton({ side, onClick }: { side: "left" | "right"; onClick: () => void }) {
+  const { t } = useTranslation("agents");
   const Icon = side === "left" ? ChevronLeft : ChevronRight;
   return (
     <div
@@ -630,7 +640,7 @@ function ChipScrollButton({ side, onClick }: { side: "left" | "right"; onClick: 
       <button
         type="button"
         tabIndex={-1}
-        aria-label={side === "left" ? "Earlier groups" : "More groups"}
+        aria-label={side === "left" ? t("icons.earlierGroups") : t("icons.moreGroups")}
         onClick={onClick}
         className="pointer-events-auto relative grid h-6 w-6 place-items-center rounded-full border border-picker-border/70 bg-picker text-picker-muted shadow-sm transition-colors hover:bg-picker-hover hover:text-picker-foreground [@media(pointer:coarse)]:after:absolute [@media(pointer:coarse)]:after:-inset-2.5 [@media(pointer:coarse)]:after:content-['']"
       >

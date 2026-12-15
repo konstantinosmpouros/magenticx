@@ -1,4 +1,5 @@
 import { ArrowLeft, ChevronRight } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 /**
  * The Plugins page's header on an inner page (a server's page, the skill
@@ -15,14 +16,15 @@ export function PluginsBreadcrumb({
   current: string;
   onBack: () => void;
 }) {
+  const { t } = useTranslation("plugins");
   const crumb =
     "rounded-lg text-muted-foreground transition-colors hover:text-foreground focus-ring";
   return (
-    <nav aria-label="Breadcrumb" className="flex min-w-0 flex-1 items-center gap-1">
+    <nav aria-label={t("breadcrumb.label")} className="flex min-w-0 flex-1 items-center gap-1">
       <button
         type="button"
         onClick={onBack}
-        aria-label="Back to Plugins"
+        aria-label={t("page.backToPlugins")}
         className="-ml-2 mr-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-[hsl(var(--hover-surface))] hover:text-foreground focus-ring [@media(pointer:coarse)]:size-11"
       >
         <ArrowLeft className="h-4 w-4" aria-hidden />
@@ -30,7 +32,7 @@ export function PluginsBreadcrumb({
       <ol className="flex min-w-0 items-center gap-1.5 text-sm font-medium">
         <li className="shrink-0">
           <button type="button" onClick={onBack} className={crumb}>
-            Plugins
+            {t("page.title")}
           </button>
         </li>
         {from ? (

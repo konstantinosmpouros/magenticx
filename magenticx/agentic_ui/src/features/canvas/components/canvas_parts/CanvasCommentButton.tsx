@@ -8,6 +8,7 @@
  * in a popover above.
  */
 import { useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { PiChatCircle } from "react-icons/pi";
 import type { TRange } from "platejs";
 import { useEditorRef } from "platejs/react";
@@ -39,6 +40,7 @@ export function CanvasCommentButton({
   /** The pill's icon button; else a labelled button (the reading bar). */
   iconOnly?: boolean;
 }) {
+  const { t } = useTranslation("canvas");
   const editor = useEditorRef();
   const [open, setOpen] = useState(false);
   const pressed = useRef<CanvasAskPassage | null>(null);
@@ -69,9 +71,9 @@ export function CanvasCommentButton({
         setOpen(next);
       }}
     >
-      <CanvasHint label="Comment on the selection" side="top">
+      <CanvasHint label={t("comments.onSelection")} side="top">
         <PopoverTrigger
-          aria-label="Comment"
+          aria-label={t("comments.comment")}
           onPointerDown={() => {
             onHold(true);
             rememberSelection(editor);
@@ -85,7 +87,7 @@ export function CanvasCommentButton({
           }
         >
           <PiChatCircle aria-hidden="true" />
-          {iconOnly ? null : "Comment"}
+          {iconOnly ? null : t("comments.comment")}
         </PopoverTrigger>
       </CanvasHint>
       <PopoverContent
@@ -106,9 +108,9 @@ export function CanvasCommentButton({
       >
         {target?.capture?.kind === "anchor" ? (
           <CanvasCommentForm
-            label="Comment on the selected text"
+            label={t("comments.onSelectedText")}
             placeholder={
-              comment?.mentions ? "Comment, or @agent to ask the agent…" : "Add a comment…"
+              comment?.mentions ? t("comments.placeholderMentions") : t("comments.placeholder")
             }
             mentions={Boolean(comment?.mentions)}
             onSubmit={(body) => {
@@ -122,7 +124,7 @@ export function CanvasCommentButton({
           <p role="status" className="px-1.5 py-1 text-sm text-muted-foreground">
             {target?.capture?.kind === "problem"
               ? target.capture.message
-              : "Select some text first"}
+              : t("ask.selectFirst")}
           </p>
         )}
       </PopoverContent>
@@ -136,6 +138,7 @@ export function CanvasCommentButton({
  * there while reading.
  */
 export function CanvasReadingCommentBar({ comment }: { comment: CanvasCommentControl }) {
+  const { t } = useTranslation("canvas");
   const coarse = useCoarsePointer();
   const selection = useSelectedPassage();
   const [held, setHeld] = useState(false);
@@ -144,7 +147,7 @@ export function CanvasReadingCommentBar({ comment }: { comment: CanvasCommentCon
     <div className="pointer-events-none absolute inset-x-0 bottom-6 z-20 flex justify-center px-3">
       <div
         role="toolbar"
-        aria-label="Selection"
+        aria-label={t("selection.label")}
         className="pointer-events-auto flex items-center rounded-[22px] border border-border/70 bg-background/95 p-1 shadow-lg shadow-foreground/5 backdrop-blur-md animate-in fade-in-0 slide-in-from-bottom-2 duration-200 motion-reduce:animate-none"
       >
         <CanvasCommentButton comment={comment} onHold={setHeld} />

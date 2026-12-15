@@ -8,6 +8,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/shared/ui
 import { cn } from "@/shared/lib/utils";
 import { ChevronDownIcon, DotIcon } from "lucide-react";
 import type { ComponentProps, ComponentType, ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 import { createContext, memo, useCallback, useContext, useMemo, useRef } from "react";
 
 type ChainOfThoughtContextValue = {
@@ -63,6 +64,7 @@ export type ChainOfThoughtHeaderProps = ComponentProps<typeof CollapsibleTrigger
 export const ChainOfThoughtHeader = memo(
   ({ className, children, ...props }: ChainOfThoughtHeaderProps) => {
     const { isOpen, setIsOpen } = useChainOfThought();
+    const { t } = useTranslation("common");
 
     return (
       <Collapsible onOpenChange={setIsOpen} open={isOpen}>
@@ -74,7 +76,7 @@ export const ChainOfThoughtHeader = memo(
           {...props}
         >
           <span className="flex flex-1 items-center gap-1 text-left">
-            {children ?? "Chain of Thought"}
+            {children ?? t("chainOfThought.title")}
             <ChevronDownIcon
               className={cn(
                 "size-4 shrink-0 transition-transform duration-300 ease-out",

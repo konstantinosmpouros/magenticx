@@ -1,4 +1,5 @@
 import type { WorkflowDetailTab } from "@/shared/lib/types";
+import type { WorkflowsKey } from "@/features/workflows/lib/i18n";
 
 /**
  * The workflow view's constants: the details tabs, the graph's framing, and
@@ -6,11 +7,12 @@ import type { WorkflowDetailTab } from "@/shared/lib/types";
  * not in a `*_parts/` component file).
  */
 
-export const DETAIL_TABS: ReadonlyArray<{ id: WorkflowDetailTab; label: string }> = [
-  { id: "output", label: "Output" },
-  { id: "input", label: "Input" },
-  { id: "state", label: "Saved" },
-  { id: "tools", label: "Tool calls" },
+/** The details tabs; `label` is a "workflows" key, resolved with `t()` at render. */
+export const DETAIL_TABS: ReadonlyArray<{ id: WorkflowDetailTab; label: WorkflowsKey }> = [
+  { id: "output", label: "view.tabs.output" },
+  { id: "input", label: "view.tabs.input" },
+  { id: "state", label: "view.tabs.saved" },
+  { id: "tools", label: "view.tabs.toolCalls" },
 ];
 
 /** Room kept round the graph when it is framed (px): clear of the corner buttons. */
@@ -96,13 +98,13 @@ export const JSON_STRING_LINES = 4;
 /** A value tree shows this many entries of an object or list at a time ("Show 20 more"). */
 export const TREE_PAGE_SIZE = 20;
 
-/** A step's value panel: the folding tree, or the exact payload as JSON. */
+/** A step's value panel: the folding tree, or the exact payload as JSON ("workflows" keys). */
 export const VALUE_MODES = [
-  { id: "tree", label: "Tree" },
-  { id: "raw", label: "Raw JSON" },
+  { id: "tree", label: "view.valueMode.tree" },
+  { id: "raw", label: "view.valueMode.raw" },
 ] as const;
 
-/** The usual reason phrase of the statuses a fetch step meets most. */
+/** The usual reason phrase of the statuses a fetch step meets most (protocol text, kept as HTTP spells it). */
 export const HTTP_STATUS_TEXT: Readonly<Record<number, string>> = {
   200: "OK",
   201: "Created",

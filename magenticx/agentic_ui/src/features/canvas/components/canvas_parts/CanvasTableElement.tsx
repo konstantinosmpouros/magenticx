@@ -13,6 +13,7 @@
  * `shared/ui`, because its commands (`lib/blockCommands.ts`) are the canvas's.
  */
 import type { ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 import type { TTableElement } from "platejs";
 import {
   PiColumns,
@@ -95,37 +96,38 @@ const Group = ({ label, children }: { label: string; children: ReactNode }) => (
 const Divider = () => <span aria-hidden="true" className="mx-1 h-5 w-px shrink-0 bg-border" />;
 
 export function CanvasTableToolbar() {
+  const { t } = useTranslation("canvas");
   return (
     <div
       role="toolbar"
-      aria-label="Table"
+      aria-label={t("table.label")}
       className="flex max-w-[calc(100vw-1.5rem)] items-center overflow-x-auto p-1 [scrollbar-width:none] [touch-action:manipulation] [&::-webkit-scrollbar]:hidden"
     >
-      <Group label="Row">
-        <TableButton action="rowAbove" label="Insert row above">
+      <Group label={t("table.row")}>
+        <TableButton action="rowAbove" label={t("table.rowAbove")}>
           <PiRowsPlusTop />
         </TableButton>
-        <TableButton action="rowBelow" label="Insert row below">
+        <TableButton action="rowBelow" label={t("table.rowBelow")}>
           <PiRowsPlusBottom />
         </TableButton>
-        <TableButton action="deleteRow" label="Delete row" destructive>
+        <TableButton action="deleteRow" label={t("table.deleteRow")} destructive>
           <PiRows />
         </TableButton>
       </Group>
       <Divider />
-      <Group label="Column">
-        <TableButton action="colLeft" label="Insert column left">
+      <Group label={t("table.column")}>
+        <TableButton action="colLeft" label={t("table.colLeft")}>
           <PiColumnsPlusLeft />
         </TableButton>
-        <TableButton action="colRight" label="Insert column right">
+        <TableButton action="colRight" label={t("table.colRight")}>
           <PiColumnsPlusRight />
         </TableButton>
-        <TableButton action="deleteCol" label="Delete column" destructive>
+        <TableButton action="deleteCol" label={t("table.deleteCol")} destructive>
           <PiColumns />
         </TableButton>
       </Group>
       <Divider />
-      <TableButton action="deleteTable" label="Delete table" destructive>
+      <TableButton action="deleteTable" label={t("table.deleteTable")} destructive>
         <PiTrash />
       </TableButton>
     </div>

@@ -61,7 +61,8 @@ export function FileTypeIcon({ kind, className }: { kind: FileTypeKind; classNam
     return (
       <span aria-hidden="true" className={box}>
         <span className="flex size-[22px] items-center justify-center rounded-[5px] bg-file-pdf text-[7.5px] font-extrabold leading-none tracking-[0.02em] text-file-fg">
-          PDF
+          {/* eslint-disable-next-line no-restricted-syntax -- the file format's mark */}
+          {"PDF"}
         </span>
       </span>
     );

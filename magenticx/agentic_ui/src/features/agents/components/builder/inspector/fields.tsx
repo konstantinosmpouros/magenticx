@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 import { AlertCircle, AlertTriangle } from "lucide-react";
 
 import { cn } from "@/shared/lib/utils";
@@ -63,6 +64,7 @@ export function Field({
   /** The coach-mark tour's `data-tour` value for this field. */
   tour?: string;
 }) {
+  const { t } = useTranslation("agents");
   return (
     <div data-tour={tour} className={cn("flex flex-col", className)}>
       <div className="mb-1.5 flex min-h-[1.25rem] items-center justify-between gap-3">
@@ -73,7 +75,7 @@ export function Field({
               <span className="ml-0.5 text-destructive/80" aria-hidden>
                 *
               </span>
-              <span className="sr-only"> (required)</span>
+              <span className="sr-only"> {t("inspector.required")}</span>
             </>
           ) : null}
         </label>

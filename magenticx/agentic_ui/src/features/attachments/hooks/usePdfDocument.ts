@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 
+import { i18n } from "@/shared/lib/i18n";
 import { openPdfDocument } from "@/features/attachments/lib/pdfjs";
 
 export type PdfDocumentState =
@@ -43,8 +44,8 @@ export function usePdfDocument(data: Blob): PdfDocumentState {
         if (cancelled) return;
         const message =
           error instanceof Error && error.name === "PasswordException"
-            ? "This PDF is password-protected."
-            : "This PDF could not be opened.";
+            ? i18n.t("attachments:preview.pdfPassword")
+            : i18n.t("attachments:preview.pdfFailed");
         setState({ status: "error", error: message });
       });
 

@@ -16,6 +16,8 @@ import { RunResult } from "./RunResult";
 import { StepDetail } from "./StepDetail";
 import { SectionBoundary } from "@/shared/ui/SectionBoundary";
 import { UnderlineTabs } from "@/shared/ui/underline-tabs";
+import { useTranslation } from "react-i18next";
+import type { WorkflowsKey } from "@/features/workflows/lib/i18n";
 
 type RunPanelProps = {
   run: WorkflowRun;
@@ -39,9 +41,10 @@ type RunPanelProps = {
   pinnable?: (kind: string) => boolean;
 };
 
-const TABS: ReadonlyArray<{ id: WorkflowRunPanelTab; label: string }> = [
-  { id: "result", label: "Result" },
-  { id: "steps", label: "Steps" },
+/** The panel's tabs (`label`: a "workflows" key). */
+const TABS: ReadonlyArray<{ id: WorkflowRunPanelTab; label: WorkflowsKey }> = [
+  { id: "result", label: "runPanel.tabs.result" },
+  { id: "steps", label: "runPanel.tabs.steps" },
 ];
 
 /**
@@ -78,6 +81,7 @@ export function RunPanel({
   test = null,
   pinnable,
 }: RunPanelProps) {
+  const { t } = useTranslation("workflows");
   const tabsId = React.useId();
   const reduceMotion = useReducedMotion();
   const index = selectedRow
@@ -105,7 +109,7 @@ export function RunPanel({
   if (tab === "result") {
     content = (
       <div className="slim-scrollbar min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-5 pb-8 pt-4">
-        <SectionBoundary label="result">
+        <SectionBoundary label={t("sections.result")}>
           <RunResult
             run={run}
             view={view}
@@ -133,7 +137,7 @@ export function RunPanel({
     );
   } else {
     content = (
-      <SectionBoundary label="timeline">
+      <SectionBoundary label={t("sections.timeline")}>
         <ExecutionTimeline
           rows={[...rows]}
           selectedId={null}
@@ -154,11 +158,12 @@ export function RunPanel({
       <UnderlineTabs
         tabs={TABS.map((entry) => ({
           ...entry,
+          label: t(entry.label),
           count: entry.id === "steps" && rows.length ? rows.length : null,
         }))}
         value={tab}
         onChange={onTab}
-        label="Run"
+        label={t("runPanel.label")}
         panelId={`${tabsId}-panel`}
         tabIdFor={(id) => `${tabsId}-${id}`}
         className="flex-shrink-0 px-5"

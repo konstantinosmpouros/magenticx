@@ -1,5 +1,6 @@
 import { CalendarDays, Repeat, Timer, type LucideIcon } from "lucide-react";
 
+import type { WorkflowsKey } from "@/features/workflows/lib/i18n";
 import { WORKFLOW_KIND_TILE } from "@/shared/lib/workflowKinds";
 import type { ScheduleKind, WorkflowContextConfig, WorkflowContextMode, WorkflowMemoryMode, WorkflowSchemaFieldType, WorkflowSchemaItemType } from "@/shared/lib/types";
 
@@ -58,15 +59,18 @@ export const PALETTE_MOTION = {
   cssEase: "cubic-bezier(0.22, 1, 0.36, 1)",
 };
 
-/** The step picker's groups, in order, with their headings (a group the catalogue grows later goes last). */
-export const PALETTE_GROUPS: ReadonlyArray<{ id: string; label: string }> = [
-  { id: "trigger", label: "Start" },
-  { id: "ai", label: "AI" },
-  { id: "data", label: "Data" },
-  { id: "tools", label: "Tools" },
-  { id: "flow", label: "Flow" },
-  { id: "output", label: "Finish" },
-  { id: "developer", label: "For developers" },
+/**
+ * The step picker's groups, in order, with their headings (a group the
+ * catalogue grows later goes last). `label` is a "workflows" key (plan 54).
+ */
+export const PALETTE_GROUPS: ReadonlyArray<{ id: string; label: WorkflowsKey }> = [
+  { id: "trigger", label: "palette.group.trigger" },
+  { id: "ai", label: "palette.group.ai" },
+  { id: "data", label: "palette.group.data" },
+  { id: "tools", label: "palette.group.tools" },
+  { id: "flow", label: "palette.group.flow" },
+  { id: "output", label: "palette.group.output" },
+  { id: "developer", label: "palette.group.developer" },
 ];
 
 /** The docked step picker's width over the canvas's right edge (px; `DockedPanel`). */
@@ -101,29 +105,29 @@ export const SNAP_PX = 16;
 /** The value types a run input may have. */
 export const VALUE_TYPES = ["string", "number", "boolean", "object", "array"] as const;
 
-/** The schedule trigger's kind tabs, in the order people reach for them. */
-export const SCHEDULE_KIND_TABS: ReadonlyArray<{ id: ScheduleKind; label: string; icon: LucideIcon }> = [
-  { id: "one_off", label: "Once", icon: Timer },
-  { id: "interval", label: "Every…", icon: Repeat },
-  { id: "cron", label: "Cron", icon: CalendarDays },
+/** The schedule trigger's kind tabs, in the order people reach for them (`label`: a "workflows" key). */
+export const SCHEDULE_KIND_TABS: ReadonlyArray<{ id: ScheduleKind; label: WorkflowsKey; icon: LucideIcon }> = [
+  { id: "one_off", label: "schedule.kind.once", icon: Timer },
+  { id: "interval", label: "schedule.kind.interval", icon: Repeat },
+  { id: "cron", label: "schedule.kind.cron", icon: CalendarDays },
 ];
 
-/** One-click cron expressions for the schedule trigger's Custom tab. */
-export const SCHEDULE_CRON_PRESETS: ReadonlyArray<{ label: string; expr: string }> = [
-  { label: "Weekdays at 09:00", expr: "0 9 * * 1-5" },
-  { label: "Daily at 08:00", expr: "0 8 * * *" },
-  { label: "Hourly", expr: "0 * * * *" },
+/** One-click cron expressions for the schedule trigger's Custom tab (`label`: a "workflows" key). */
+export const SCHEDULE_CRON_PRESETS: ReadonlyArray<{ label: WorkflowsKey; expr: string }> = [
+  { label: "schedule.preset.weekdays", expr: "0 9 * * 1-5" },
+  { label: "schedule.preset.daily", expr: "0 8 * * *" },
+  { label: "schedule.preset.hourly", expr: "0 * * * *" },
 ];
 
 /** An llm / code step's `context` when the config has none: the engine's default. */
 export const DEFAULT_CONTEXT: WorkflowContextConfig = { mode: "previous", count: 3, steps: [] };
 
-/** The context widget's choices, in the order people reach for them. */
-export const CONTEXT_MODES: ReadonlyArray<{ value: WorkflowContextMode; label: string }> = [
-  { value: "previous", label: "Previous step" },
-  { value: "last", label: "Last steps" },
-  { value: "steps", label: "Pick steps" },
-  { value: "none", label: "None" },
+/** The context widget's choices, in the order people reach for them (`label`: a "workflows" key). */
+export const CONTEXT_MODES: ReadonlyArray<{ value: WorkflowContextMode; label: WorkflowsKey }> = [
+  { value: "previous", label: "context.mode.previous" },
+  { value: "last", label: "context.mode.last" },
+  { value: "steps", label: "context.mode.steps" },
+  { value: "none", label: "context.mode.none" },
 ];
 
 /** "Last steps": how many (the engine's bounds). */
@@ -135,10 +139,10 @@ export const CONTEXT_STEPS_MAX = 20;
 /** The `inputs` key a code step's context arrives under in input.json (so `inputs` may not use it). */
 export const CODE_CONTEXT_KEY = "steps";
 
-/** The llm step's memory choices, as radio cards. */
-export const MEMORY_CHOICES: ReadonlyArray<{ value: WorkflowMemoryMode; label: string; hint: string }> = [
-  { value: "continue", label: "Remember earlier turns", hint: "In a loop, the model sees its previous iterations." },
-  { value: "fresh", label: "Start fresh every time", hint: "Each run of this step is a new conversation." },
+/** The llm step's memory choices, as radio cards (`label` / `hint`: "workflows" keys). */
+export const MEMORY_CHOICES: ReadonlyArray<{ value: WorkflowMemoryMode; label: WorkflowsKey; hint: WorkflowsKey }> = [
+  { value: "continue", label: "memory.continue.label", hint: "memory.continue.hint" },
+  { value: "fresh", label: "memory.fresh.label", hint: "memory.fresh.hint" },
 ];
 
 /** "Share with: This step only" — a select can't hold an empty value, so the empty thread goes by this. */
@@ -164,20 +168,20 @@ export const SCHEMA_ITEM_TYPES: ReadonlyArray<WorkflowSchemaItemType> = ["string
 /**
  * The reply builder's one "Type" choice, in words: a JSON type, a text field
  * with set values ("Choice"), or a list of one kind of value. `parse` splits
- * it back into the field's `type` / `itemType`.
+ * it back into the field's `type` / `itemType`. `label` is a "workflows" key.
  */
-export const SCHEMA_KIND_OPTIONS: ReadonlyArray<{ value: string; label: string }> = [
-  { value: "string", label: "Text" },
-  { value: "choice", label: "Choice" },
-  { value: "number", label: "Number" },
-  { value: "integer", label: "Whole number" },
-  { value: "boolean", label: "Yes / no" },
-  { value: "array:string", label: "List of text" },
-  { value: "array:number", label: "List of numbers" },
-  { value: "array:integer", label: "List of whole numbers" },
-  { value: "array:boolean", label: "List of yes / no" },
-  { value: "array", label: "List (anything)" },
-  { value: "object", label: "Object (anything)" },
+export const SCHEMA_KIND_OPTIONS: ReadonlyArray<{ value: string; label: WorkflowsKey }> = [
+  { value: "string", label: "schema.kind.string" },
+  { value: "choice", label: "schema.kind.choice" },
+  { value: "number", label: "schema.kind.number" },
+  { value: "integer", label: "schema.kind.integer" },
+  { value: "boolean", label: "schema.kind.boolean" },
+  { value: "array:string", label: "schema.kind.arrayString" },
+  { value: "array:number", label: "schema.kind.arrayNumber" },
+  { value: "array:integer", label: "schema.kind.arrayInteger" },
+  { value: "array:boolean", label: "schema.kind.arrayBoolean" },
+  { value: "array", label: "schema.kind.array" },
+  { value: "object", label: "schema.kind.object" },
 ];
 
 /** A structured-output property name: an identifier. */
@@ -205,8 +209,8 @@ export const WORKFLOW_TOOLS_STALE_MS = 5 * 60 * 1000;
 /** How long the user's workflow list for "After a workflow" and "After <source>" is reused (ms). */
 export const WORKFLOW_LIST_STALE_MS = 60 * 1000;
 
-/** The tool picker's group for the agents' own tools. */
-export const TOOL_GROUP_BUILTIN = "Built-in";
+/** The tool picker's group for the agents' own tools (a "workflows" key). */
+export const TOOL_GROUP_BUILTIN: WorkflowsKey = "tools.groupBuiltin";
 
 /** The tool picker's group for a gateway tool whose server is not known. */
 export const TOOL_GROUP_MCP = "MCP";
@@ -231,5 +235,5 @@ export const MAX_NOTE_CHARS = 2000;
 export const NOTE_WIDTH = { default: 236, min: 160, max: 560 } as const;
 /** React Flow ids of notes: prefixed, so they never meet a step's id (a step id has no ":"). */
 export const NOTE_FLOW_PREFIX = "note:";
-/** What a new note says until it is edited. */
-export const NOTE_PLACEHOLDER = "**Note**: what this part does, for whoever edits it next.";
+/** What a new note says until it is edited (a "workflows" key: the note is written in the language on screen). */
+export const NOTE_PLACEHOLDER: WorkflowsKey = "notes.placeholder";

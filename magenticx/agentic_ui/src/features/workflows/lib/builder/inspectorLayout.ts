@@ -9,6 +9,8 @@
  */
 import type { WorkflowFormField } from "@/shared/lib/types";
 
+import { wt, type WorkflowsKey } from "@/features/workflows/lib/i18n";
+
 type KindLayout = {
   /** A short enum shown as a pill beside the kind's name. */
   header?: string;
@@ -28,15 +30,16 @@ const KIND_LAYOUTS: Readonly<Record<string, KindLayout>> = {
 };
 
 /** What a map's add action says, by field: "Add header" rather than "Add entry". */
-const MAP_ADD_LABELS: Readonly<Record<string, string>> = {
-  headers: "Add header",
-  query: "Add parameter",
-  inputs: "Add input",
-  outputs: "Add output",
-  args: "Add argument",
+const MAP_ADD_LABELS: Readonly<Record<string, WorkflowsKey>> = {
+  headers: "map.add.header",
+  query: "map.add.parameter",
+  inputs: "map.add.input",
+  outputs: "map.add.output",
+  args: "map.add.argument",
 };
 
-export const mapAddLabel = (key: string): string => MAP_ADD_LABELS[key] ?? "Add entry";
+/** The add action's words, in the language on screen. */
+export const mapAddLabel = (key: string): string => wt(MAP_ADD_LABELS[key] ?? "map.add.entry");
 
 /**
  * A field's label as the form shows it: a duration's unit moves into the

@@ -1,0 +1,277 @@
+{
+  "card": {
+    "title": "Erste Schritte",
+    "count": "{{settled}}/{{total}}",
+    "tooltip": "Erste Schritte · {{settled}}/{{total}}",
+    "open": "Erste Schritte: {{settled}} von {{total}} erledigt. Lektionen anzeigen",
+    "progress": "Fortschritt bei den ersten Schritten",
+    "progressValue": "{{settled}} von {{total}}",
+    "lessons": "Lektionen für die ersten Schritte",
+    "saveFailed": "Dein Fortschritt bei den ersten Schritten konnte nicht gespeichert werden"
+  },
+  "lesson": {
+    "state": {
+      "done": "Erledigt",
+      "skipped": "Übersprungen",
+      "todo": "Offen"
+    },
+    "start": "{{title}} ({{state}}). Lektion starten",
+    "replay": "{{title}} ({{state}}). Lektion wiederholen",
+    "skip": "Überspringen",
+    "skipLabel": "Lektion überspringen: {{title}}",
+    "skipLesson": "Lektion überspringen",
+    "goodbyeDone": "Super — das ist erledigt!",
+    "goodbyeYourTurn": "Jetzt du. Ich hake es ab, sobald du es gemacht hast."
+  },
+  "guide": {
+    "skip": "Überspringen",
+    "finish": "Los geht's",
+    "next": "Weiter",
+    "back": "Zurück",
+    "close": "Tour schließen",
+    "companion": "Dein Begleiter",
+    "stepOf": "Schritt {{current}} von {{total}}"
+  },
+  "lessons": {
+    "provider": {
+      "steps": {
+        "provider-profile": {
+          "title": "Hier sind die Einstellungen",
+          "body": "Dein Profilmenü öffnet die Einstellungen, wo deine Modellanbieter sind."
+        },
+        "provider-list": {
+          "title": "Deine Modellanbieter",
+          "body": "OpenAI, Anthropic, Google, xAI — oder dein eigener Server. Jeder Agent läuft über einen Anbieter, den du hier aktivierst."
+        },
+        "provider-setup": {
+          "title": "Klicke auf Verbinden",
+          "body": "Füge deinen Schlüssel ein und drücke Enter: Er wird getestet, verschlüsselt gespeichert und der Anbieter wird für dich aktiviert."
+        }
+      },
+      "title": "Anbieter einrichten",
+      "about": "Agents laufen mit deinen eigenen Modellschlüsseln."
+    },
+    "chat": {
+      "steps": {
+        "chat-composer": {
+          "title": "Frag, was du willst",
+          "body": "Schreib hier oder zieh Dateien und Bilder hinein. Enter sendet; Shift+Enter beginnt eine neue Zeile."
+        },
+        "chat-agent": {
+          "title": "Wähle, wer antwortet",
+          "body": "Jeder Agent hat eigene Tools, Skills und ein eigenes Gedächtnis. Wechsle jederzeit, auch mitten im Chat."
+        },
+        "chat-approval": {
+          "title": "Entscheide, was dein OK braucht",
+          "body": "Was auf deine Freigabe wartet und wie gründlich der Agent nachdenkt — ein Button. Shift+Tab wechselt die Freigaben."
+        },
+        "chat-send": {
+          "title": "Senden",
+          "body": "Mit Text im Feld sendet dieser Button ihn; ist das Feld leer, startet er den Sprachmodus."
+        }
+      },
+      "title": "Mit einem Agent chatten",
+      "about": "Frag, häng Dateien an oder sprich einfach."
+    },
+    "agent": {
+      "steps": {
+        "agent-new": {
+          "title": "Neuer Agent",
+          "body": "Deine Agents sind auf der Seite Agents. Starte hier einen neuen."
+        },
+        "agent-start": {
+          "title": "Leer starten oder mit einer Vorlage",
+          "body": "Bau im Canvas, wähle eine fertige Vorlage oder importiere eine YAML-Datei."
+        },
+        "agent-name": {
+          "title": "Gib ihm einen Namen",
+          "body": "Ein kurzer Name, den du in der Agent-Auswahl wiedererkennst."
+        },
+        "agent-model": {
+          "title": "Wähle sein Modell",
+          "body": "Jedes Modell der Anbieter, die du aktiviert hast."
+        },
+        "agent-instructions": {
+          "title": "Sag ihm, wie es arbeiten soll",
+          "body": "Seine Anweisungen: die Aufgabe, der Ton, was vor der Antwort zu prüfen ist."
+        },
+        "agent-tools": {
+          "title": "Gib ihm Tools",
+          "body": "Websuche, Dateien, deine MCP-Server — und welche davon dich zuerst fragen müssen."
+        },
+        "agent-save": {
+          "title": "Erstellen",
+          "body": "Speichern, und er ist in deiner Agent-Auswahl. Jede Speicherung bleibt erhalten, du kannst also zurück."
+        }
+      },
+      "title": "Eigenen Agent erstellen",
+      "about": "Gib ihm eine Aufgabe, Anweisungen und Tools."
+    },
+    "automation": {
+      "steps": {
+        "automation-kinds": {
+          "title": "Zwei Arten von Automatisierung",
+          "body": "Ein Zeitplan führt einen Agent nach Timer aus. Ein Workflow verkettet Schritte: Agents, Freigaben, Verzweigungen."
+        },
+        "automation-new": {
+          "title": "Neuer Zeitplan",
+          "body": "Fangen wir mit einem Zeitplan an."
+        },
+        "automation-agent": {
+          "title": "Wer die Arbeit macht",
+          "body": "Wähle den Agent, der jedes Mal ausgeführt wird."
+        },
+        "automation-prompt": {
+          "title": "Was zu tun ist",
+          "body": "Schreib die Anweisung wie in einem Chat — \"Fasse die KI-News von gestern zusammen\"."
+        },
+        "automation-timing": {
+          "title": "Wann es läuft",
+          "body": "Einmal, täglich, wöchentlich oder nach eigener Regel. Es läuft in deiner Zeitzone."
+        },
+        "automation-save": {
+          "title": "Erstellen",
+          "body": "Seine Ausführungen landen als Unterhaltungen, die du öffnen kannst — die Ergebnisse warten schon."
+        },
+        "automation-workflow": {
+          "title": "Oder baue einen Workflow",
+          "body": "Starte mit einem Auslöser — einem Zeitplan oder einer manuellen Ausführung — und füge danach Schritte hinzu."
+        },
+        "automation-steps": {
+          "title": "Schritte hinzufügen",
+          "body": "Agents, Freigaben, Bedingungen und mehr: Schritt hinzufügen listet alle auf. Klick auf einen oder zieh ihn in den Canvas."
+        },
+        "automation-workflow-save": {
+          "title": "Veröffentlichen",
+          "body": "Deine Änderungen werden automatisch als Entwurf gespeichert. Veröffentlichen schaltet ihn live: Ausführen und sein Auslöser nutzen die veröffentlichte Version."
+        }
+      },
+      "title": "Automatisierung erstellen",
+      "about": "Führe einen Agent nach Zeitplan aus oder verkette Schritte."
+    },
+    "plugin": {
+      "steps": {
+        "plugin-tabs": {
+          "title": "Entdecken und Installiert",
+          "body": "Entdecken findet Skills und MCP-Server; Installiert enthält, was du hinzugefügt hast."
+        },
+        "plugin-search": {
+          "title": "Eins finden",
+          "body": "Eine Suche für beides. Öffne einen MCP-Server, um seine Tools zu sehen, bevor du ihn hinzufügst."
+        },
+        "plugin-new": {
+          "title": "Eigene hinzufügen",
+          "body": "Neu erstellt einen Skill oder fügt einen MCP-Server per URL hinzu. Schlüssel bleiben bei uns verschlüsselt."
+        }
+      },
+      "title": "Plugin hinzufügen",
+      "about": "Skills und MCP-Server für deine Agents."
+    },
+    "files": {
+      "steps": {
+        "files-list": {
+          "title": "Deine Artefakte",
+          "body": "Jede Datei, die deine Agents geschrieben haben, aus jedem Chat. Öffne eine für die Vorschau."
+        },
+        "files-filter": {
+          "title": "Schnell finden",
+          "body": "Suche nach Namen oder filtere nach Typ und Herkunft."
+        }
+      },
+      "title": "Deine Dateien finden",
+      "about": "Alles, was deine Agents erstellt haben, an einem Ort."
+    },
+    "personalize": {
+      "steps": {
+        "personalize-theme": {
+          "title": "Wähle ein Theme",
+          "body": "Sechs Looks, hell und dunkel. Es ändert die ganze App auf einmal."
+        },
+        "personalize-personality": {
+          "title": "Wähle eine Persönlichkeit",
+          "body": "Wie Agents mit dir sprechen: freundlich, effizient, offen und mehr."
+        },
+        "personalize-instructions": {
+          "title": "Erzähl ihnen von dir",
+          "body": "Eigene Anweisungen, die jeder Agent liest: was du machst und wie du Antworten magst."
+        },
+        "personalize-memory": {
+          "title": "Gedächtnis",
+          "body": "Agents merken sich, was wichtig ist, über Chats hinweg. Schalte es jederzeit aus."
+        }
+      },
+      "title": "Mach es zu deinem",
+      "about": "Themes, Persönlichkeit und Gedächtnis."
+    }
+  },
+  "tour": {
+    "composer": {
+      "title": "Frag mich, was du willst",
+      "body": "Schreib hier oder zieh Dateien und Bilder hinein. Enter sendet; Shift+Enter beginnt eine neue Zeile."
+    },
+    "agent": {
+      "title": "Wähle, wer antwortet",
+      "body": "Jeder Agent hat eigene Tools, Skills und ein eigenes Gedächtnis. Wechsle jederzeit, auch mitten im Chat."
+    },
+    "approval": {
+      "title": "Du behältst die Kontrolle",
+      "body": "Wähle, was ein Agent selbst tun darf. Alles, was etwas verändert, kann auf dein OK warten."
+    },
+    "voice": {
+      "title": "Oder sprich einfach",
+      "body": "Im Sprachmodus kannst du mit mir sprechen — ich höre zu und antworte laut."
+    },
+    "private": {
+      "title": "Private Chats",
+      "body": "Nichts landet in deinem Verlauf oder Gedächtnis. Dafür verkleide ich mich sogar."
+    },
+    "history": {
+      "title": "Deine Chats",
+      "body": "Alles, worüber du gesprochen hast, ist hier. Hefte die an, zu denen du zurückkehrst."
+    },
+    "workspace": {
+      "title": "Dein Arbeitsbereich"
+    },
+    "workspaceRows": {
+      "search": {
+        "name": "Suche",
+        "what": "jeder Chat, den du hattest"
+      },
+      "artifacts": {
+        "name": "Artefakte",
+        "what": "jede Datei deiner Agents"
+      },
+      "plugins": {
+        "name": "Plugins",
+        "what": "Skills und deine eigenen MCP-Server"
+      },
+      "automations": {
+        "name": "Automatisierungen",
+        "what": "geplante Ausführungen und Workflows"
+      }
+    },
+    "agents": {
+      "title": "Bau deine eigenen Agents",
+      "body": "Gib einem Agent eine Aufgabe, Tools und Anweisungen — und bald ein eigenes Haustier, von dir gestaltet."
+    },
+    "menu": {
+      "title": "Alles andere ist hier drin",
+      "body": "Deine Chats, Suche, Dateien, Plugins, Automatisierungen, Agents und Einstellungen."
+    },
+    "profile": {
+      "title": "Mach es zu deinem",
+      "body": "Einstellungen, Gedächtnis, Nutzung und Themes."
+    },
+    "providers": {
+      "title": "Füge deinen Modellanbieter hinzu",
+      "body": "Agents laufen mit deinen eigenen Schlüsseln. Füge deinen OpenAI-Schlüssel hinzu (oder Anthropic, Google, xAI) — er wird getestet und für dich aktiviert."
+    },
+    "goodbyeNamed": "Alles bereit, {{name}}. Sag hallo!",
+    "goodbye": "Alles bereit. Sag hallo!"
+  },
+  "cta": {
+    "gotIt": "Verstanden",
+    "tryIt": "Ausprobieren",
+    "done": "Fertig"
+  }
+}

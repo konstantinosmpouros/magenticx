@@ -15,6 +15,8 @@
  * Pure functions only; rendering is `message_parts/JsonResultView.tsx`.
  */
 
+import { formatDate, formatNumber } from "@/shared/lib/i18n/format";
+import { i18n } from "@/shared/lib/i18n";
 import { plainSnippet } from "@/shared/lib/citations";
 
 export type JsonRecord = Record<string, unknown>;
@@ -191,7 +193,7 @@ const NAMED_KEYS = new Set([
 const MAX_TEXT = 280;
 
 const short = (value: unknown, max = 40): string | null => {
-  if (typeof value === "number" && Number.isFinite(value)) return value.toLocaleString();
+  if (typeof value === "number" && Number.isFinite(value)) return formatNumber(value);
   if (typeof value !== "string") return null;
   const text = value.replace(/\s+/g, " ").trim();
   return text && text.length <= max ? text : null;
@@ -218,7 +220,7 @@ export const formatResultDate = (value: unknown): string | null => {
   if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}/.test(value)) return null;
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return null;
-  return date.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+  return formatDate(date, { day: "numeric", month: "short", year: "numeric" });
 };
 
 /**
@@ -230,7 +232,7 @@ export const recordRow = (record: JsonRecord, index: number): RecordRow => {
   const title =
     firstString(record, TITLE_KEYS) ??
     Object.values(record).map((value) => short(value, 80)).find(Boolean) ??
-    `Item ${index + 1}`;
+    i18n.t("chat:jsonResult.item", { number: index + 1 });
 
   const href = LINK_KEYS.map((key) => record[key]).find(
     (value): value is string => typeof value === "string" && /^https?:\/\//i.test(value),
@@ -250,8 +252,9 @@ export const recordRow = (record: JsonRecord, index: number): RecordRow => {
   add(short(record.state ?? record.status, 24));
   add(short(record.language, 24));
   const stars = record.stargazers_count ?? record.stars ?? record.star_count;
-  if (typeof stars === "number") add(`★ ${stars.toLocaleString()}`);
-  add(short(record.priority, 24) ? `priority ${short(record.priority, 24)}` : null);
+  if (typeof stars === "number") add(`★ ${formatNumber(stars)}`);
+  const priority = short(record.priority, 24);
+  add(priority ? i18n.t("chat:jsonResult.priority", { value: priority }) : null);
   for (const key of PERSON_KEYS) {
     const person = personName(record[key]);
     // An owner already in the title (`octocat/hello`) says nothing new.
@@ -262,7 +265,13 @@ export const recordRow = (record: JsonRecord, index: number): RecordRow => {
   }
   const updated = UPDATED_KEYS.map((key) => formatResultDate(record[key])).find(Boolean);
   const created = CREATED_KEYS.map((key) => formatResultDate(record[key])).find(Boolean);
-  add(updated ? `updated ${updated}` : created ? `created ${created}` : null);
+  add(
+    updated
+      ? i18n.t("chat:jsonResult.updated", { date: updated })
+      : created
+        ? i18n.t("chat:jsonResult.created", { date: created })
+        : null,
+  );
   // A record the named fields say little about (a plan, a product, a row of a
   // table): its other short values, in the order the server gave them.
   if (facts.length < 2) {

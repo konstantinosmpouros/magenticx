@@ -8,6 +8,14 @@
  */
 import type { PersonaAct, PrivatePersona, PrivatePersonaId } from "@/shared/lib/types";
 
+import type chatCatalogue from "@/features/chat/locales/en.json";
+
+/**
+ * A persona line is stored as its "chat" catalogue key (`personaLines.…`) and
+ * worded at render (PersonaWhisper), so it follows the interface language.
+ */
+export type PersonaLineKey = `personaLines.${keyof (typeof chatCatalogue)["personaLines"]}`;
+
 /** The ease of every two-way act (out and back). */
 const IN_OUT = [0.45, 0, 0.55, 1] as const;
 
@@ -21,14 +29,14 @@ export const PRIVATE_PERSONAS: Record<PrivatePersonaId, PrivatePersona> = {
     face: "lidded",
     land: true,
     entrance: { id: "enter", ms: 2600, glance: [["r", 300], [null, 900]] },
-    arrival: "welcome to the back room",
+    arrival: "personaLines.welcomeToTheBackRoom",
     quotes: [
-      "on the house…",
-      "you're on the list",
-      "members only, darling",
-      "what's said here stays here",
-      "no cameras past this door",
-      "the back room's always open",
+      "personaLines.onTheHouse",
+      "personaLines.youreOnTheList",
+      "personaLines.membersOnlyDarling",
+      "personaLines.whatsSaidHereStaysHere",
+      "personaLines.noCamerasPastThisDoor",
+      "personaLines.theBackRoomsAlwaysOpen",
     ],
     acts: [
       { id: "scarf", ms: 1000 },
@@ -37,11 +45,11 @@ export const PRIVATE_PERSONAS: Record<PrivatePersonaId, PrivatePersona> = {
       {
         id: "nod",
         ms: 1100,
-        say: "you're on the list",
+        say: "personaLines.youreOnTheList",
         face: [["wink", 250], [null, 650]],
         pet: { y: [0, 3.5, 0], transition: { duration: 0.8, ease: IN_OUT } },
       },
-      { id: "rope", ms: 2300, say: "members only, darling" },
+      { id: "rope", ms: 2300, say: "personaLines.membersOnlyDarling" },
     ],
   },
   phantom: {
@@ -50,14 +58,14 @@ export const PRIVATE_PERSONAS: Record<PrivatePersonaId, PrivatePersona> = {
     face: "glow",
     land: false,
     entrance: { id: "enter", ms: 2600, glance: [["l", 500], [null, 1000]] },
-    arrival: "lights down. we're alone.",
+    arrival: "personaLines.lightsDownWereAlone",
     quotes: [
-      "you never saw me",
-      "no logs. no trace.",
-      "I was never here",
-      "shadows keep secrets",
-      "this chat leaves no footprints",
-      "even the walls forget",
+      "personaLines.youNeverSawMe",
+      "personaLines.noLogsNoTrace",
+      "personaLines.iWasNeverHere",
+      "personaLines.shadowsKeepSecrets",
+      "personaLines.thisChatLeavesNoFootprints",
+      "personaLines.evenTheWallsForget",
     ],
     acts: [
       { id: "flicker", ms: 1150 },
@@ -72,11 +80,11 @@ export const PRIVATE_PERSONAS: Record<PrivatePersonaId, PrivatePersona> = {
         },
       },
       { id: "dark", ms: 1100, face: [["dark", 0], [null, 750]] },
-      { id: "vanish", ms: 1800, say: "now you don't…", face: [["dark", 300], [null, 1250]] },
+      { id: "vanish", ms: 1800, say: "personaLines.nowYouDont", face: [["dark", 300], [null, 1250]] },
       {
         id: "loom",
         ms: 1500,
-        say: "I'll be watching the door",
+        say: "personaLines.illBeWatchingTheDoor",
         pet: { scale: [1, 1.08, 1.08, 1], transition: { duration: 1.4, times: [0, 0.28, 0.72, 1], ease: IN_OUT } },
       },
     ],
@@ -86,25 +94,25 @@ export const PRIVATE_PERSONAS: Record<PrivatePersonaId, PrivatePersona> = {
     name: "The Lookout",
     land: true,
     entrance: { id: "enter", ms: 2600, glance: [["l", 250], ["r", 650], [null, 1050]] },
-    arrival: "coast is clear…",
+    arrival: "personaLines.coastIsClear",
     quotes: [
-      "coast is clear…",
-      "nobody's peeking. promise.",
-      "just reading. honest.",
-      "I'll keep watch",
-      "nothing in the papers",
-      "no one followed you",
-      "all quiet out here",
+      "personaLines.coastIsClear",
+      "personaLines.nobodysPeekingPromise",
+      "personaLines.justReadingHonest",
+      "personaLines.illKeepWatch",
+      "personaLines.nothingInThePapers",
+      "personaLines.noOneFollowedYou",
+      "personaLines.allQuietOutHere",
     ],
     acts: [
-      { id: "lower", ms: 1950, say: "coast is clear…", glance: [["l", 450], ["r", 900], [null, 1400]] },
+      { id: "lower", ms: 1950, say: "personaLines.coastIsClear", glance: [["l", 450], ["r", 900], [null, 1400]] },
       { id: "rustle", ms: 1000 },
       SHIFTY,
-      { id: "pageturn", ms: 900, say: "nothing in the papers" },
+      { id: "pageturn", ms: 900, say: "personaLines.nothingInThePapers" },
       {
         id: "sidle",
         ms: 1600,
-        say: "just reading. honest.",
+        say: "personaLines.justReadingHonest",
         glance: [["r", 300], [null, 1250]],
         pet: { x: [0, -7, -7, 0], transition: { duration: 1.5, times: [0, 0.25, 0.75, 1], ease: IN_OUT } },
       },
@@ -115,14 +123,14 @@ export const PRIVATE_PERSONAS: Record<PrivatePersonaId, PrivatePersona> = {
     name: "The Consigliere",
     land: true,
     entrance: { id: "enter", ms: 2600, glance: [["l", 250], ["r", 650], [null, 1050]] },
-    arrival: "between us…",
+    arrival: "personaLines.betweenUs",
     quotes: [
-      "between us…",
-      "say no more",
-      "a matter of discretion",
-      "consider it forgotten",
-      "off the record, of course",
-      "my lips are sealed",
+      "personaLines.betweenUs",
+      "personaLines.sayNoMore",
+      "personaLines.aMatterOfDiscretion",
+      "personaLines.considerItForgotten",
+      "personaLines.offTheRecordOfCourse",
+      "personaLines.myLipsAreSealed",
     ],
     acts: [
       { id: "brow", ms: 1100 },
@@ -131,11 +139,11 @@ export const PRIVATE_PERSONAS: Record<PrivatePersonaId, PrivatePersona> = {
       {
         id: "nod",
         ms: 1300,
-        say: "say no more",
+        say: "personaLines.sayNoMore",
         glance: [["down", 0], [null, 1000]],
         pet: { y: [0, 2.5, 0, 2.5, 0], transition: { duration: 1.2, ease: IN_OUT } },
       },
-      { id: "tie", ms: 1100, say: "a matter of discretion", glance: [["down", 0], [null, 900]] },
+      { id: "tie", ms: 1100, say: "personaLines.aMatterOfDiscretion", glance: [["down", 0], [null, 900]] },
     ],
   },
   informant: {
@@ -143,14 +151,14 @@ export const PRIVATE_PERSONAS: Record<PrivatePersonaId, PrivatePersona> = {
     name: "The Informant",
     land: true,
     entrance: { id: "enter", ms: 2600, glance: [["l", 200], ["r", 500], ["l", 800], [null, 1150]] },
-    arrival: "psst… over here",
+    arrival: "personaLines.psstOverHere",
     quotes: [
-      "psst… nobody's listening",
-      "I wasn't here",
-      "you didn't hear it from me",
-      "keep it on the down-low",
-      "no names, no records",
-      "this never happened",
+      "personaLines.psstNobodysListening",
+      "personaLines.iWasntHere",
+      "personaLines.youDidntHearItFromMe",
+      "personaLines.keepItOnTheDownLow",
+      "personaLines.noNamesNoRecords",
+      "personaLines.thisNeverHappened",
     ],
     acts: [
       { id: "shifty", ms: 1300, glance: [["l", 0], ["r", 330], ["l", 660], [null, 1000]] },
@@ -159,14 +167,14 @@ export const PRIVATE_PERSONAS: Record<PrivatePersonaId, PrivatePersona> = {
       {
         id: "lean",
         ms: 1700,
-        say: "psst… nobody's listening",
+        say: "personaLines.psstNobodysListening",
         glance: [["r", 150], [null, 1350]],
         pet: { rotate: [0, 7, 7, 0], x: [0, 3, 3, 0], transition: { duration: 1.6, times: [0, 0.22, 0.78, 1], ease: IN_OUT } },
       },
       {
         id: "duck",
         ms: 1400,
-        say: "I wasn't here",
+        say: "personaLines.iWasntHere",
         glance: [["l", 350], ["r", 700], [null, 1100]],
         pet: { y: [0, 4, 4, 0], transition: { duration: 1.3, times: [0, 0.25, 0.75, 1], ease: IN_OUT } },
       },

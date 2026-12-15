@@ -1,6 +1,7 @@
 import * as React from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ArrowUpDown, Check, ListFilter, Search, X } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 import type { AutomationSort, AutomationStatusFilter } from "@/shared/lib/types";
 import { cn } from "@/shared/lib/utils";
@@ -43,6 +44,7 @@ export function AutomationToolbar({
   sort: AutomationSort;
   onSortChange: (sort: AutomationSort) => void;
 }) {
+  const { t } = useTranslation("automations");
   const reduceMotion = useReducedMotion();
   const [searchOpen, setSearchOpen] = React.useState(query.length > 0);
   const inputRef = React.useRef<HTMLInputElement>(null);
@@ -89,7 +91,7 @@ export function AutomationToolbar({
               type="button"
               onMouseDown={(event) => event.preventDefault()}
               onClick={closeSearch}
-              aria-label="Close the search"
+              aria-label={t("toolbar.closeSearch")}
               className="absolute right-1 top-1/2 inline-flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-[hsl(var(--hover-surface))] hover:text-foreground focus-ring after:absolute after:-inset-2 after:content-['']"
             >
               <X className="h-3.5 w-3.5" aria-hidden />
@@ -108,7 +110,11 @@ export function AutomationToolbar({
         <DropdownMenu modal={false}>
           <DropdownMenuTrigger asChild>
             <ToolbarButton
-              label={filter === "all" ? "Filter by status" : `Filter: ${STATUS_FILTERS.find((f) => f.id === filter)?.label}`}
+              label={
+                filter === "all"
+                  ? t("filters.byStatus")
+                  : t("filters.current", { label: t(`filters.status.${filter}`) })
+              }
               marked={filter !== "all"}
             >
               <ListFilter className="h-[17px] w-[17px]" aria-hidden />
@@ -116,9 +122,10 @@ export function AutomationToolbar({
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-52 rounded-xl p-1" onCloseAutoFocus={(event) => event.preventDefault()}>
             <DropdownMenuLabel className="px-2.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-              Status
+              {t("filters.heading")}
             </DropdownMenuLabel>
-            {STATUS_FILTERS.map(({ id, label, dot }) => {
+            {STATUS_FILTERS.map(({ id, dot }) => {
+              const label = t(`filters.status.${id}`);
               const on = filter === id;
               const live = id === "running" && counts.running > 0;
               return (
@@ -147,7 +154,7 @@ export function AutomationToolbar({
               <>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onSelect={() => onFilterChange("all")} className="rounded-lg px-2.5 py-2 text-[13px] text-muted-foreground">
-                  Clear the filter
+                  {t("filters.clear")}
                 </DropdownMenuItem>
               </>
             ) : null}
@@ -157,16 +164,18 @@ export function AutomationToolbar({
 
       <DropdownMenu modal={false}>
         <DropdownMenuTrigger asChild>
-          <ToolbarButton label={`Sort: ${SORT_OPTIONS.find((o) => o.id === sort)?.label}`} marked={sort !== DEFAULT_SORT}>
+          <ToolbarButton label={t("sort.current", { label: t(`sort.options.${sort}.label`) })} marked={sort !== DEFAULT_SORT}>
             <ArrowUpDown className="h-[17px] w-[17px]" aria-hidden />
           </ToolbarButton>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-52 rounded-xl p-1" onCloseAutoFocus={(event) => event.preventDefault()}>
           <DropdownMenuLabel className="px-2.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-            Sort by
+            {t("sort.heading")}
           </DropdownMenuLabel>
-          {SORT_OPTIONS.map(({ id, label, hint }) => {
+          {SORT_OPTIONS.map((id) => {
             const on = sort === id;
+            const label = t(`sort.options.${id}.label`);
+            const hint = t(`sort.options.${id}.hint`);
             return (
               <DropdownMenuItem
                 key={id}

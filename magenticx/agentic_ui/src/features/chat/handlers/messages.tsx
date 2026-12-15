@@ -11,6 +11,7 @@ import {
   dislikeMessage as apiDislikeMessage,
   generateMessageReadAloudAudio,
 } from "@/shared/lib/api";
+import { i18n } from "@/shared/lib/i18n";
 import { toastError } from "@/shared/lib/toast";
 
 // Message handlers cover chat actions that stay within the current UI shell
@@ -137,8 +138,8 @@ export const createFeedbackHandlers = ({
       setConversationMessages((prev) => prev.map((m) => (m.id === message.id ? updated : m)));
     } catch (error) {
       if (toast) {
-        toastError(toast, "Could not send feedback", error, {
-          description: "Please try again in a moment.",
+        toastError(toast, i18n.t("chat:feedback.failed"), error, {
+          description: i18n.t("chat:feedback.failedBody"),
           duration: 2500,
         });
       }
@@ -153,8 +154,8 @@ export const createFeedbackHandlers = ({
       setConversationMessages((prev) => prev.map((m) => (m.id === message.id ? updated : m)));
     } catch (error) {
       if (toast) {
-        toastError(toast, "Could not send feedback", error, {
-          description: "Please try again in a moment.",
+        toastError(toast, i18n.t("chat:feedback.failed"), error, {
+          description: i18n.t("chat:feedback.failedBody"),
           duration: 2500,
         });
       }
@@ -205,8 +206,8 @@ export function createReadAloudHandlers(ctx: ReadAloudHandlersCtx) {
   const handleReadAloud = async (message: MessageOut) => {
     if (!userId || !conversationId) {
       toast?.({
-        title: "Read aloud is unavailable",
-        description: "Open a saved conversation before reading responses aloud.",
+        title: i18n.t("chat:readAloud.unavailable"),
+        description: i18n.t("chat:readAloud.unavailableBody"),
         variant: "destructive",
       });
       return;
@@ -219,8 +220,8 @@ export function createReadAloudHandlers(ctx: ReadAloudHandlersCtx) {
 
     if (!(message.content ?? "").trim()) {
       toast?.({
-        title: "Nothing to read",
-        description: "This response does not contain readable text.",
+        title: i18n.t("chat:readAloud.nothing"),
+        description: i18n.t("chat:readAloud.nothingBody"),
       });
       return;
     }
@@ -237,12 +238,12 @@ export function createReadAloudHandlers(ctx: ReadAloudHandlersCtx) {
       const description =
         error instanceof Error && error.message
           ? error.message
-          : "Audio could not be generated for this response.";
+          : i18n.t("chat:readAloud.generateFailed");
       if (readAloudRequestId === requestId) {
         clearActiveAudio();
         setActiveSpeechMessage(null);
         if (toast) {
-          toastError(toast, "Read aloud failed", error, { description });
+          toastError(toast, i18n.t("chat:readAloud.failed"), error, { description });
         }
       }
       return;
@@ -267,8 +268,8 @@ export function createReadAloudHandlers(ctx: ReadAloudHandlersCtx) {
           clearActiveAudio();
           setActiveSpeechMessage(null);
           toast?.({
-            title: "Read aloud failed",
-            description: "The generated audio could not be played.",
+            title: i18n.t("chat:readAloud.failed"),
+            description: i18n.t("chat:readAloud.playFailed"),
             variant: "destructive",
           });
         }
@@ -280,8 +281,8 @@ export function createReadAloudHandlers(ctx: ReadAloudHandlersCtx) {
         clearActiveAudio();
         setActiveSpeechMessage(null);
         if (toast) {
-          toastError(toast, "Read aloud failed", error, {
-            description: "The generated audio could not be played.",
+          toastError(toast, i18n.t("chat:readAloud.failed"), error, {
+            description: i18n.t("chat:readAloud.playFailed"),
           });
         }
       }
@@ -412,7 +413,7 @@ export function createUIHandlers(ctx: UIHandlersCtx) {
       setCopiedId(id);
       setTimeout(() => setCopiedId(null), 1200);
     } catch (err) {
-      toastError(toast, "Copy failed", err);
+      toastError(toast, i18n.t("chat:copyFailed"), err);
     }
   };
 

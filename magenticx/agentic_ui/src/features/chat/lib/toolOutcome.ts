@@ -9,6 +9,7 @@
  * the message's own first sentence, never to a raw dump.
  */
 import { parseEvictedToolResult } from "@/shared/lib/evictedToolResult";
+import { i18n } from "@/shared/lib/i18n";
 import { partialToolArgs } from "@/shared/lib/partialToolArgs";
 import type { TimelineToolExecution } from "@/shared/lib/types";
 
@@ -40,7 +41,9 @@ const str = (args: ToolArgs | null | undefined, key: string): string =>
 export function streamingToolTitle(name: string, argsText: string): string | null {
   if (name !== "write_file") return null;
   const { values, closed } = partialToolArgs(argsText);
-  return `Writing ${closed.has("file_path") ? basename(values.file_path) : "a file"}…`;
+  return closed.has("file_path")
+    ? i18n.t("chat:toolOutcome.writingFile", { file: basename(values.file_path) })
+    : i18n.t("chat:toolOutcome.writingAFile");
 }
 
 // ---------------------------------------------------------------------------
@@ -74,7 +77,7 @@ export function failureText(tool: TimelineToolExecution): string | null {
   // The canvas tools word their own refusals (CommentToolViews) and keep their row as it is.
   if (isCommentTool(tool.name) || tool.name === LIST_COMMENTS_TOOL || tool.name === REVIEW_SUGGESTIONS_TOOL) return null;
   const result = tool.result?.trim() ?? "";
-  if (tool.state === "output-error") return result || "it failed";
+  if (tool.state === "output-error") return result || i18n.t("chat:toolOutcome.itFailed");
   if (tool.state !== "output-available") return null;
   switch (tool.name) {
     case "write_file":
@@ -117,16 +120,16 @@ const withoutPrefixes = (raw: string): string =>
 export function humanReason(raw: string): string {
   const text = withoutPrefixes(raw);
   let match: RegExpExecArray | null;
-  if (/^File '.+' not found$/.test(text)) return "file not found";
-  if (/^String not found in file/.test(text)) return "the text to replace isn't in the file any more";
-  if (/permission denied for write on .* deny rule/.test(text)) return "the agent can't write in that folder";
+  if (/^File '.+' not found$/.test(text)) return i18n.t("chat:toolOutcome.reason.fileNotFound");
+  if (/^String not found in file/.test(text)) return i18n.t("chat:toolOutcome.reason.textGone");
+  if (/permission denied for write on .* deny rule/.test(text)) return i18n.t("chat:toolOutcome.reason.cantWrite");
   if ((match = /is not a viewable image \(\.(\w+)\)/.exec(text))) {
-    return `${match[1].toUpperCase()} isn't supported (use PNG, JPG, GIF or WebP)`;
+    return i18n.t("chat:toolOutcome.reason.imageType", { type: match[1].toUpperCase() });
   }
-  if (/both 'summary' and 'content' are required/.test(text)) return "the memory had no text";
-  if (/^Sandbox execution is unavailable/.test(text)) return "the sandbox didn't answer";
+  if (/both 'summary' and 'content' are required/.test(text)) return i18n.t("chat:toolOutcome.reason.emptyMemory");
+  if (/^Sandbox execution is unavailable/.test(text)) return i18n.t("chat:toolOutcome.reason.sandboxDown");
   if (/could not enable it/.test(text)) {
-    return "created, but not switched on for this agent — enable it in Settings → Agents";
+    return i18n.t("chat:toolOutcome.reason.notEnabled");
   }
   const sentence = firstSentence(text);
   return sentence.charAt(0).toLowerCase() + sentence.slice(1);
@@ -141,14 +144,25 @@ export function ownFailureSentence(raw: string): { lead: string; reason: string;
   const text = raw.trim();
   let match: RegExpExecArray | null;
   if ((match = /Unknown async subagent type `(.+?)`\. Available types: (.+?)\.?$/.exec(text))) {
-    return { lead: `No sub-agent called ${match[1]}`, reason: `available: ${match[2]}` };
+    return {
+      lead: i18n.t("chat:toolOutcome.own.noSubagent", { name: match[1] }),
+      reason: i18n.t("chat:toolOutcome.own.available", { types: match[2] }),
+    };
   }
-  if (/^No tracked task found/.test(text)) return { lead: "That task no longer exists", reason: "" };
+  if (/^No tracked task found/.test(text)) return { lead: i18n.t("chat:toolOutcome.own.taskGone"), reason: "" };
   if ((match = /already finished \((\w+)\); nothing to cancel/.exec(text))) {
-    return { lead: "It had already finished", reason: match[1] === "success" ? "nothing to stop" : match[1], warn: true };
+    return {
+      lead: i18n.t("chat:toolOutcome.own.alreadyFinished"),
+      reason: match[1] === "success" ? i18n.t("chat:toolOutcome.own.nothingToStop") : match[1],
+      warn: true,
+    };
   }
   if ((match = /^No memory named '(.+?)'/.exec(text))) {
-    return { lead: `No memory called “${match[1]}”`, reason: "nothing to forget", warn: true };
+    return {
+      lead: i18n.t("chat:toolOutcome.own.noMemory", { name: match[1] }),
+      reason: i18n.t("chat:toolOutcome.own.nothingToForget"),
+      warn: true,
+    };
   }
   return null;
 }
@@ -158,38 +172,42 @@ export function failureLead(tool: TimelineToolExecution, args: ToolArgs | null, 
   const file = basename(str(args, "file_path") || str(args, "path"));
   switch (tool.name) {
     case "read_file":
-      return `Couldn't read ${file}`;
+      return i18n.t("chat:toolOutcome.lead.read", { file });
     case "write_file":
-      return `Couldn't write ${file}`;
+      return i18n.t("chat:toolOutcome.lead.write", { file });
     case "edit_file":
-      return `Couldn't edit ${file}`;
+      return i18n.t("chat:toolOutcome.lead.edit", { file });
     case "ls":
-      return `Couldn't list ${file || "the folder"}`;
+      return file ? i18n.t("chat:toolOutcome.lead.list", { file }) : i18n.t("chat:toolOutcome.lead.listFolder");
     case "glob":
     case "grep":
-      return "Couldn't search";
+      return i18n.t("chat:toolOutcome.lead.search");
     case "execute":
-      return "Couldn't run the command";
+      return i18n.t("chat:toolOutcome.lead.run");
     case "view_image":
-      return `Can't preview ${file}`;
+      return i18n.t("chat:toolOutcome.lead.preview", { file });
     case "remember":
-      return "Couldn't save the memory";
+      return i18n.t("chat:toolOutcome.lead.saveMemory");
     case "forget":
-      return "Nothing to forget";
+      return i18n.t("chat:toolOutcome.lead.nothingToForget");
     case "create_skill":
-      return isPartialSuccess(tool) ? `Skill “${str(args, "name")}”` : "Couldn't create the skill";
+      return isPartialSuccess(tool)
+        ? i18n.t("chat:toolOutcome.lead.skill", { name: str(args, "name") })
+        : i18n.t("chat:toolOutcome.lead.createSkill");
     case "start_async_task":
-      return `Couldn't start the ${subagentName(str(args, "subagent_type") || "sub-agent")} sub-agent`;
+      return i18n.t("chat:toolOutcome.lead.startSubagent", {
+        name: subagentName(str(args, "subagent_type") || "sub-agent"),
+      });
     case "update_async_task":
-      return "Couldn't update the task";
+      return i18n.t("chat:toolOutcome.lead.updateTask");
     case "check_async_task":
-      return "Couldn't check the task";
+      return i18n.t("chat:toolOutcome.lead.checkTask");
     case "cancel_async_task":
-      return "Didn't stop the task";
+      return i18n.t("chat:toolOutcome.lead.stopTask");
     case "search_past_conversations":
-      return "Couldn't search past chats";
+      return i18n.t("chat:toolOutcome.lead.searchPast");
     default:
-      return `${title} failed`;
+      return i18n.t("chat:toolOutcome.lead.failed", { title });
   }
 }
 
@@ -210,7 +228,7 @@ export function mcpFailure(raw: string): { kind: "auth" } | { kind: "timeout"; s
 
 /** A background task's failure in two or three words ("timed out"). */
 export function taskErrorWords(error: string): string {
-  if (/timeout/i.test(error)) return "timed out";
+  if (/timeout/i.test(error)) return i18n.t("chat:toolOutcome.timedOut");
   const match = /\(([A-Za-z]+)\)/.exec(error);
   return match ? humaniseName(match[1].replace(/Error$/, "")).toLowerCase() : firstSentence(error).toLowerCase();
 }
@@ -230,19 +248,22 @@ export function commandPhrase(command: string): string {
     .filter((part) => part && !/^cd\s/.test(part) && part !== "EOF");
   const say = (part: string): string | null => {
     let match: RegExpExecArray | null;
-    if (/(^|\s)(pytest|python -m pytest|npm (run )?test|go test|cargo test)/.test(part)) return "run the tests";
-    if (/^(pip|pip3|npm|pnpm|yarn|apt(-get)?) (install|add|i)\b/.test(part)) return "install packages";
-    if (/^python3? -\s*<</.test(part) || /^python3? -c/.test(part)) return "run a Python snippet";
-    if ((match = /^python3? (\S+\.py)/.exec(part))) return `run ${basename(match[1])}`;
-    if ((match = /^(node|bash|sh) (\S+)/.exec(part))) return `run ${basename(match[2])}`;
-    if ((match = /^(cat|head|tail|less) (\S+)/.exec(part))) return `show ${basename(match[2])}`;
-    if ((match = /^ls\b\s*(-\S+\s*)*(\S+)?/.exec(part))) return `list ${match[2] ? basename(match[2]) : "the files"}`;
+    if (/(^|\s)(pytest|python -m pytest|npm (run )?test|go test|cargo test)/.test(part)) return i18n.t("chat:toolOutcome.phrase.tests");
+    if (/^(pip|pip3|npm|pnpm|yarn|apt(-get)?) (install|add|i)\b/.test(part)) return i18n.t("chat:toolOutcome.phrase.install");
+    if (/^python3? -\s*<</.test(part) || /^python3? -c/.test(part)) return i18n.t("chat:toolOutcome.phrase.pythonSnippet");
+    if ((match = /^python3? (\S+\.py)/.exec(part))) return i18n.t("chat:toolOutcome.phrase.run", { name: basename(match[1]) });
+    if ((match = /^(node|bash|sh) (\S+)/.exec(part))) return i18n.t("chat:toolOutcome.phrase.run", { name: basename(match[2]) });
+    if ((match = /^(cat|head|tail|less) (\S+)/.exec(part))) return i18n.t("chat:toolOutcome.phrase.show", { name: basename(match[2]) });
+    if ((match = /^ls\b\s*(-\S+\s*)*(\S+)?/.exec(part))) return match[2]
+        ? i18n.t("chat:toolOutcome.phrase.list", { name: basename(match[2]) })
+        : i18n.t("chat:toolOutcome.phrase.listFiles");
     return null;
   };
   const phrases = [...new Set(parts.map(say).filter((phrase): phrase is string => phrase !== null))];
-  if (phrases.length) return phrases.slice(0, 2).join(" and ");
+  if (phrases.length === 1) return phrases[0];
+  if (phrases.length) return i18n.t("chat:toolOutcome.phrase.and", { first: phrases[0], second: phrases[1] });
   const first = parts[0]?.split(/\s+/)[0];
-  return first ? `run ${first}` : "run a command";
+  return first ? i18n.t("chat:toolOutcome.phrase.run", { name: first }) : i18n.t("chat:toolOutcome.phrase.runCommand");
 }
 
 /** Shell words that open a clause whose own words are not a program to name. */
@@ -312,12 +333,13 @@ export function executeOutcome(tool: TimelineToolExecution): ExecuteOutcome {
     status: { tone, text },
     evicted: null,
   });
-  if (tool.approval?.status === "rejected") return quiet("muted", "Declined");
+  if (tool.approval?.status === "rejected") return quiet("muted", i18n.t("chat:toolOutcome.status.declined"));
   if (tool.state === "input-streaming" || tool.state === "input-available") {
-    return quiet(tool.approval?.status === "pending" ? "warn" : "busy", tool.approval?.status === "pending" ? "Needs approval" : "Running…");
+    const pending = tool.approval?.status === "pending";
+    return quiet(pending ? "warn" : "busy", pending ? i18n.t("chat:toolOutcome.status.needsApproval") : i18n.t("chat:toolOutcome.status.running"));
   }
   // The runner never ran it: its error is the output.
-  if (tool.state === "output-error") return quiet("fail", "Didn't run", (tool.result ?? "").trim());
+  if (tool.state === "output-error") return quiet("fail", i18n.t("chat:toolOutcome.status.didntRun"), (tool.result ?? "").trim());
   const result = tool.result ?? "";
   const evicted = parseEvictedToolResult(result);
   const source = evicted ? evicted.preview : result;
@@ -339,18 +361,22 @@ export function executeOutcome(tool: TimelineToolExecution): ExecuteOutcome {
       }
       return false;
     })
-    .map((line) => line.replace(/^\.\.\. \[(\d+) lines truncated\] \.\.\.$/, "… $1 lines not shown …"))
+    .map((line) =>
+      line.replace(/^\.\.\. \[(\d+) lines truncated\] \.\.\.$/, (_all, count: string) =>
+        i18n.t("chat:toolOutcome.status.linesHidden", { n: Number(count) }),
+      ),
+    )
     .join("\n");
-  if (parsed?.truncated) notes.push("Output cut at the size limit");
+  if (parsed?.truncated) notes.push(i18n.t("chat:toolOutcome.status.outputCut"));
   const streams = splitCommandStreams(body);
   // Assigned inside the filter callback, which control-flow narrowing cannot see.
   const stopped = killed as string | null;
   const status: ExecuteOutcome["status"] = stopped
-    ? { tone: "warn", text: `Stopped: ${stopped.replace(/^it ran past its /, "")}` }
+    ? { tone: "warn", text: i18n.t("chat:toolOutcome.status.stopped", { reason: stopped.replace(/^it ran past its /, "") }) }
     : exit === undefined
-      ? { tone: "muted", text: "No exit code" }
+      ? { tone: "muted", text: i18n.t("chat:toolOutcome.status.noExit") }
       : exit === 0
-        ? { tone: "ok", text: "Success" }
-        : { tone: "fail", text: `exit ${exit}` };
+        ? { tone: "ok", text: i18n.t("chat:toolOutcome.status.success") }
+        : { tone: "fail", text: i18n.t("chat:toolOutcome.status.exit", { code: exit }) };
   return { stdout: streams.stdout, stderr: streams.stderr, notes, status, evicted: evicted ? { path: evicted.path } : null };
 }

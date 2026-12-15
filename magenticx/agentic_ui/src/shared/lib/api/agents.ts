@@ -33,6 +33,7 @@ import {
 import { transformAgent } from "../consts";
 import { AGENTS_BASE_PATH, CATALOG_BASE_PATH } from "./paths";
 import { toInferenceStartResponse } from "./inference";
+import { i18n } from "../i18n";
 
 // Fetch agents from backend via nginx proxy. The wire shape is validated as an
 // array of objects; each row is coerced into the app `Agent` by the shared
@@ -41,7 +42,7 @@ import { toInferenceStartResponse } from "./inference";
 export async function getAgents(): Promise<Agent[]> {
   const data = await requestJson(`${CATALOG_BASE_PATH}/agents`, {
     schema: WireObjectArraySchema,
-    fallbackMessage: "Failed to fetch agents",
+    fallbackMessage: i18n.t("common:errors.api.failedFetchAgents"),
   });
   return data.map((agent) => transformAgent(agent));
 }
@@ -56,7 +57,7 @@ export async function getAgentTools(userId: string, agentId: string) {
   const url = `${AGENTS_BASE_PATH}/${encodeURIComponent(userId)}/${encodeURIComponent(agentId)}/tools`;
   return requestJson(url, {
     schema: AgentToolsResponseSchema,
-    fallbackMessage: "Failed to fetch agent tools",
+    fallbackMessage: i18n.t("common:errors.api.failedFetchAgentTools"),
   });
 }
 
@@ -72,7 +73,7 @@ export async function setAgentToolEnabled(
     csrf: true,
     body: { toolKey, enabled },
     schema: AgentToolsResponseSchema,
-    fallbackMessage: "Failed to update tool",
+    fallbackMessage: i18n.t("common:errors.api.failedUpdateTool"),
   });
 }
 
@@ -93,7 +94,7 @@ export async function setAgentToolsEnabled(
     csrf: true,
     body: { toolKeys, enabled },
     schema: AgentToolsResponseSchema,
-    fallbackMessage: "Failed to update tools",
+    fallbackMessage: i18n.t("common:errors.api.failedUpdateTools"),
   });
 }
 
@@ -109,7 +110,7 @@ export async function setAgentToolApproval(
     csrf: true,
     body: { toolKey, approval },
     schema: AgentToolsResponseSchema,
-    fallbackMessage: "Failed to update approval",
+    fallbackMessage: i18n.t("common:errors.api.failedUpdateApproval"),
   });
 }
 
@@ -127,7 +128,7 @@ export async function setAgentToolApprovals(
     csrf: true,
     body: { approvals },
     schema: AgentToolsResponseSchema,
-    fallbackMessage: "Failed to save the approval choices",
+    fallbackMessage: i18n.t("common:errors.api.failedSaveApprovalChoices"),
   });
 }
 
@@ -150,7 +151,7 @@ export async function getMyAgents(
   const url = customAgentsUrl(userId) + (summary ? "?include=summary" : "");
   const data = await requestJson(url, {
     schema: WireObjectArraySchema,
-    fallbackMessage: "Failed to load your agents",
+    fallbackMessage: i18n.t("common:errors.api.failedLoadAgents"),
   });
   return data.map((row) => ({
     // Every row here is the user's own, whether or not the bridge says so.
@@ -167,7 +168,7 @@ export async function getMyAgentDetail(
 ): Promise<CustomAgentDetail> {
   return requestJson(customAgentsUrl(userId, agentId), {
     schema: CustomAgentDetailSchema,
-    fallbackMessage: "Failed to load the agent definition",
+    fallbackMessage: i18n.t("common:errors.api.failedLoadAgentDefinition"),
   });
 }
 
@@ -181,7 +182,7 @@ export async function validateMyAgent(
     csrf: true,
     body: payload,
     schema: CustomAgentValidationSchema,
-    fallbackMessage: "Failed to validate the agent",
+    fallbackMessage: i18n.t("common:errors.api.failedValidateAgent"),
   });
 }
 
@@ -195,7 +196,7 @@ export async function renderMyAgentYaml(
     csrf: true,
     body: payload,
     schema: RenderedAgentYamlSchema,
-    fallbackMessage: "Failed to show the agent as YAML",
+    fallbackMessage: i18n.t("common:errors.api.failedShowAgentAsYaml"),
   });
   return data.yaml;
 }
@@ -220,10 +221,10 @@ export async function importMyAgent(
     body: form,
     schema: CustomAgentImportResultSchema,
     errorMessages: {
-      413: `These files are too large to import (limit ${PROXY_LIMIT_MB} MB).`,
-      429: "Too many imports in a short time. Wait a minute and try again.",
+      413: i18n.t("common:errors.api.theseFilesAreTooLarge", { proxyLimitMb: PROXY_LIMIT_MB }),
+      429: i18n.t("common:errors.api.tooManyImportsShortTime"),
     },
-    fallbackMessage: "Failed to check the agent file",
+    fallbackMessage: i18n.t("common:errors.api.failedCheckAgentFile"),
   });
 }
 
@@ -237,9 +238,9 @@ export async function createMyAgent(
     body: payload,
     schema: WireObjectSchema,
     errorMessages: {
-      413: `This agent definition is too large for the server (limit ${PROXY_LIMIT_MB} MB including base64 overhead).`,
+      413: i18n.t("common:errors.api.agentDefinitionTooLargeServer", { proxyLimitMb: PROXY_LIMIT_MB }),
     },
-    fallbackMessage: "Failed to create the agent",
+    fallbackMessage: i18n.t("common:errors.api.failedCreateAgent"),
   });
   return transformAgent(data);
 }
@@ -254,7 +255,7 @@ export async function updateMyAgent(
     csrf: true,
     body: payload,
     schema: WireObjectSchema,
-    fallbackMessage: "Failed to update the agent",
+    fallbackMessage: i18n.t("common:errors.api.failedUpdateAgent"),
   });
   return transformAgent(data);
 }
@@ -279,10 +280,10 @@ export async function startAgentTrial(
     body: wireBody,
     schema: WireObjectSchema,
     errorMessages: {
-      413: `This agent definition is too large for the server (limit ${PROXY_LIMIT_MB} MB including base64 overhead).`,
-      429: "Too many messages in a short time. Wait a minute and try again.",
+      413: i18n.t("common:errors.api.agentDefinitionTooLargeServer", { proxyLimitMb: PROXY_LIMIT_MB }),
+      429: i18n.t("common:errors.api.tooManyMessagesShortTime"),
     },
-    fallbackMessage: "Failed to try the agent",
+    fallbackMessage: i18n.t("common:errors.api.failedTryAgent"),
   });
   return toInferenceStartResponse(data);
 }
@@ -293,7 +294,7 @@ export async function resetAgentTrial(userId: string, conversationId: string): P
   return requestVoid(`${customAgentsUrl(userId)}/try/${encodeURIComponent(conversationId)}`, {
     method: "DELETE",
     csrf: true,
-    fallbackMessage: "Failed to clear the trial chat",
+    fallbackMessage: i18n.t("common:errors.api.failedClearTrialChat"),
   });
 }
 
@@ -312,7 +313,7 @@ export async function listMyAgentVersions(
 ): Promise<AgentVersionSummary[]> {
   return requestJson(versionsUrl(userId, agentId), {
     schema: AgentVersionListSchema,
-    fallbackMessage: "Failed to load the agent's history",
+    fallbackMessage: i18n.t("common:errors.api.failedLoadAgentSHistory"),
   });
 }
 
@@ -324,7 +325,7 @@ export async function getMyAgentVersion(
 ): Promise<AgentVersionDetail> {
   return requestJson(versionsUrl(userId, agentId, versionNo), {
     schema: AgentVersionDetailSchema,
-    fallbackMessage: "Failed to load this version",
+    fallbackMessage: i18n.t("common:errors.api.failedLoadVersion"),
   });
 }
 
@@ -339,7 +340,7 @@ export async function restoreMyAgentVersion(
     method: "POST",
     csrf: true,
     schema: WireObjectSchema,
-    fallbackMessage: "Failed to restore this version",
+    fallbackMessage: i18n.t("common:errors.api.failedRestoreVersion"),
   });
   return transformAgent(data);
 }
@@ -348,7 +349,7 @@ export async function deleteMyAgent(userId: string, agentId: string): Promise<vo
   return requestVoid(customAgentsUrl(userId, agentId), {
     method: "DELETE",
     csrf: true,
-    fallbackMessage: "Failed to delete the agent",
+    fallbackMessage: i18n.t("common:errors.api.failedDeleteAgent"),
   });
 }
 
@@ -362,7 +363,7 @@ export async function exportMyAgent(
 ): Promise<void> {
   const res = await requestRaw(`${customAgentsUrl(userId, agentId)}/export`, {
     accept: "application/zip",
-    fallbackMessage: "Failed to export the agent",
+    fallbackMessage: i18n.t("common:errors.api.failedExportAgent"),
   });
   const blob = await res.blob();
   // deepcode ignore DOMXSS: triggerBrowserDownload links a fresh blob: URL; the server's filename only sets the download attribute, never HTML.

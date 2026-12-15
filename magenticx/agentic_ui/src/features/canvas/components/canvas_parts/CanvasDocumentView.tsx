@@ -44,6 +44,7 @@
  * (every suggestion rejected) and the proposal (every one accepted).
  */
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import type { Value } from "platejs";
 import { Plate, usePlateEditor } from "platejs/react";
 import { Loader2, PencilLine } from "lucide-react";
@@ -245,6 +246,7 @@ export function CanvasDocumentView({
   /** Offers ✓ / ✕ on the suggestions; called after a decision is applied (the canvas saves it). */
   onDecided?: () => void;
 }) {
+  const { t } = useTranslation("canvas");
   // Parsed once per mount: the parent remounts the view for new text.
   const [initial] = useState(() => {
     if (proposed) return suggestionValue(markdown, proposed);
@@ -660,8 +662,8 @@ export function CanvasDocumentView({
                   className="size-4 shrink-0 animate-spin text-primary motion-reduce:animate-none"
                   aria-hidden="true"
                 />
-                {agentEdit ? "Agent is editing…" : "Agent is writing…"}
-                <span className="hidden sm:inline">· it unlocks when the reply ends</span>
+                {agentEdit ? t("agent.editing") : t("agent.writing")}
+                <span className="hidden sm:inline">{t("agent.unlocks")}</span>
               </p>
             </div>
           ) : null}
@@ -670,7 +672,7 @@ export function CanvasDocumentView({
           {compact && canEdit && !editing ? (
             <button
               type="button"
-              aria-label="Edit document"
+              aria-label={t("document.edit")}
               onClick={() => {
                 onModeChange("editing", false);
                 requestAnimationFrame(() => editor.tf.focus({ edge: "end" }));
@@ -699,6 +701,7 @@ interface WritingSpot {
  * above it (or, with no block, the label alone at the top of the document).
  */
 function WritingMarker({ spot }: { spot: WritingSpot }) {
+  const { t } = useTranslation("canvas");
   return (
     <>
       {spot.atTop ? null : (
@@ -718,7 +721,7 @@ function WritingMarker({ spot }: { spot: WritingSpot }) {
         )}
       >
         <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden="true" />
-        {spot.atTop ? "Agent is writing…" : "Agent is writing here"}
+        {spot.atTop ? t("agent.writing") : t("agent.writingHere")}
       </span>
     </>
   );

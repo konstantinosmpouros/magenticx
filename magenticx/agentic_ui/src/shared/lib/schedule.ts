@@ -9,7 +9,8 @@
  * The server stays authoritative for when a schedule fires (`nextRunAt`); the
  * cron evaluator here only previews a draft, so it handles the standard five
  * fields (lists, ranges, steps, names) and gives up quietly on anything else.
- * Pure: no React.
+ * Pure: no React. The words come from the `common` catalogue (`schedule.*`)
+ * in the interface language, read at call time.
  */
 import type {
   CronBuilder,
@@ -20,6 +21,9 @@ import type {
   ScheduleShape,
 } from "@/shared/lib/types";
 import { INTERVAL_UNITS, MIN_SCHEDULE_INTERVAL_SECONDS } from "@/shared/lib/consts";
+import { i18n } from "@/shared/lib/i18n";
+import { formatDate } from "@/shared/lib/i18n/format";
+import { joinWithAnd } from "@/shared/lib/i18nRecord";
 
 /** schedule_spec stores run_at as naive-UTC ISO (no offset); parse it as UTC. */
 export const parseMaybeUtc = (value: string): Date =>
@@ -32,7 +36,7 @@ export const clock = (hour: number, minute: number): string => `${pad(hour)}:${p
 /** "Oct 24, 09:00" (with the year only when it is not this year). */
 export const formatRunTime = (date: Date | null | undefined, now: Date = new Date()): string => {
   if (!date) return "—";
-  return date.toLocaleString(undefined, {
+  return formatDate(date, {
     month: "short",
     day: "numeric",
     ...(date.getFullYear() === now.getFullYear() ? {} : { year: "numeric" }),
@@ -54,32 +58,32 @@ export const formatRelative = (date: Date, now: Date = new Date()): string => {
   const future = diff >= 0;
   const abs = Math.abs(diff);
   const minutes = Math.round(abs / 60000);
-  if (minutes < 1) return future ? "in under a minute" : "just now";
-  let text: string;
-  if (minutes < 60) text = `${minutes} min`;
+  if (minutes < 1) return i18n.t(future ? "common:schedule.relative.underMinute" : "common:schedule.relative.justNow");
+  let span: string;
+  if (minutes < 60) span = i18n.t("common:schedule.relative.minutes", { count: minutes });
   else if (minutes < 60 * 24) {
     const h = Math.floor(minutes / 60);
     const m = minutes % 60;
-    text = m && h < 10 ? `${h} h ${m} min` : `${h} h`;
+    span =
+      m && h < 10
+        ? i18n.t("common:schedule.relative.hoursMinutes", { hours: h, minutes: m })
+        : i18n.t("common:schedule.relative.hours", { hours: h });
   } else {
     const d = Math.round(minutes / (60 * 24));
-    text = d === 1 ? "1 day" : `${d} days`;
+    span = i18n.t("common:schedule.relative.days", { count: d });
   }
-  return future ? `in ${text}` : `${text} ago`;
+  return i18n.t(future ? "common:schedule.relative.in" : "common:schedule.relative.ago", { span });
 };
 
 /** 3600 → "hour", 7200 → "2 hours". */
 export const humanizeSeconds = (seconds: number): string => {
   if (seconds > 0 && seconds % 86400 === 0) {
-    const d = seconds / 86400;
-    return d === 1 ? "day" : `${d} days`;
+    return i18n.t("common:schedule.span.day", { count: seconds / 86400 });
   }
   if (seconds > 0 && seconds % 3600 === 0) {
-    const h = seconds / 3600;
-    return h === 1 ? "hour" : `${h} hours`;
+    return i18n.t("common:schedule.span.hour", { count: seconds / 3600 });
   }
-  const m = Math.max(1, Math.round(seconds / 60));
-  return m === 1 ? "minute" : `${m} minutes`;
+  return i18n.t("common:schedule.span.minute", { count: Math.max(1, Math.round(seconds / 60)) });
 };
 
 // ---------------------------------------------------------------- intervals
@@ -114,8 +118,10 @@ const MONTH_NAMES = [
   "dec",
 ];
 const DAY_NAMES = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
-const DAY_LABELS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-const DAY_SHORT = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+/** A weekday's name in the interface language (cron's numbering; 2023-01-01 was a Sunday). */
+const dayName = (day: number, weekday: "long" | "short"): string =>
+  formatDate(new Date(2023, 0, 1 + day, 12), { weekday });
 
 const MACROS: Record<string, string> = {
   "@yearly": "0 0 1 1 *",
@@ -206,29 +212,24 @@ const isStepFrom = (values: number[], start: number, max: number): number | null
 };
 
 const joinWords = (items: string[]): string =>
-  items.length <= 1
-    ? (items[0] ?? "")
-    : `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
+  joinWithAnd(items, (rest, last) => i18n.t("common:lib.listAnd", { rest, last }));
 
-const ordinal = (n: number): string => {
-  const s = ["th", "st", "nd", "rd"];
-  const v = n % 100;
-  return `${n}${s[(v - 20) % 10] ?? s[v] ?? s[0]}`;
-};
+/** A day of the month as the language counts it: "1st", "22nd" (Greek: "1", "22"). */
+const ordinal = (n: number): string => i18n.t("common:schedule.dayOrdinal", { count: n, ordinal: true });
 
 function describeDays(f: CronFields): string | null {
   if (!f.dayStar && !f.weekdayStar) return null;
   if (f.months.length !== 12) return null;
   if (!f.dayStar) {
     if (f.days.length > 3) return null;
-    return `Monthly on the ${joinWords(f.days.map(ordinal))}`;
+    return i18n.t("common:schedule.monthlyOn", { days: joinWords(f.days.map(ordinal)) });
   }
-  if (f.weekdayStar || f.weekdays.length === 7) return "Every day";
+  if (f.weekdayStar || f.weekdays.length === 7) return i18n.t("common:schedule.everyDay");
   const key = f.weekdays.join(",");
-  if (key === "1,2,3,4,5") return "Every weekday";
-  if (key === "0,6") return "Every weekend";
-  if (f.weekdays.length === 1) return `Every ${DAY_LABELS[f.weekdays[0]!]}`;
-  return `Every ${joinWords(f.weekdays.map((d) => DAY_SHORT[d]!))}`;
+  if (key === "1,2,3,4,5") return i18n.t("common:schedule.everyWeekday");
+  if (key === "0,6") return i18n.t("common:schedule.everyWeekend");
+  if (f.weekdays.length === 1) return i18n.t("common:schedule.everyNamed", { days: dayName(f.weekdays[0]!, "long") });
+  return i18n.t("common:schedule.everyNamed", { days: joinWords(f.weekdays.map((d) => dayName(d, "short"))) });
 }
 
 /**
@@ -243,21 +244,25 @@ export function humanizeCron(expr: string): string | null {
 
   // Sub-daily cadences: "Every 15 minutes", "Every hour at :30", "Every 2 hours".
   if (f.dayStar && f.weekdayStar && f.months.length === 12) {
-    if (allMinutes && allHours) return "Every minute";
+    if (allMinutes && allHours) return i18n.t("common:schedule.everyMinute");
     const minuteStep = isStepFrom(f.minutes, 0, 59);
-    if (allHours && minuteStep) return `Every ${minuteStep} minutes`;
+    if (allHours && minuteStep) return i18n.t("common:schedule.everyMinutes", { count: minuteStep });
     if (allHours && f.minutes.length === 1)
-      return f.minutes[0] === 0 ? "Every hour" : `Every hour at :${pad(f.minutes[0]!)}`;
+      return f.minutes[0] === 0
+        ? i18n.t("common:schedule.everyHour")
+        : i18n.t("common:schedule.everyHourAt", { minute: pad(f.minutes[0]!) });
     const hourStep = isStepFrom(f.hours, 0, 23);
     if (hourStep && f.minutes.length === 1)
-      return `Every ${hourStep} hours${f.minutes[0] ? ` at :${pad(f.minutes[0])}` : ""}`;
+      return f.minutes[0]
+        ? i18n.t("common:schedule.everyHoursAt", { count: hourStep, minute: pad(f.minutes[0]) })
+        : i18n.t("common:schedule.everyHours", { count: hourStep });
   }
 
   if (f.minutes.length !== 1 || f.hours.length > 4) return null;
   const days = describeDays(f);
   if (!days) return null;
   const times = f.hours.map((h) => clock(h, f.minutes[0]!));
-  return `${days} at ${joinWords(times)}`;
+  return i18n.t("common:schedule.daysAt", { days, times: joinWords(times) });
 }
 
 // ------------------------------------------------------------- cron builder
@@ -454,14 +459,16 @@ export const localFromUtcIso = (iso: string): string => toLocalInput(parseMaybeU
 export function describeSchedule(schedule: ScheduleShape): string {
   const spec = schedule.scheduleSpec ?? {};
   if (schedule.scheduleKind === "interval") {
-    return `Every ${humanizeSeconds(Number(spec.interval_seconds) || 0)}`;
+    return i18n.t("common:schedule.every", { span: humanizeSeconds(Number(spec.interval_seconds) || 0) });
   }
   if (schedule.scheduleKind === "cron") {
     const expr = String(spec.cron_expr ?? "");
-    return humanizeCron(expr) ?? `Cron ${expr}`;
+    return humanizeCron(expr) ?? i18n.t("common:schedule.cron", { expr });
   }
   if (schedule.scheduleKind === "one_off") {
-    return spec.run_at ? `Once on ${formatRunTime(parseMaybeUtc(String(spec.run_at)))}` : "Once";
+    return spec.run_at
+      ? i18n.t("common:schedule.onceOn", { when: formatRunTime(parseMaybeUtc(String(spec.run_at))) })
+      : i18n.t("common:schedule.once");
   }
   return "";
 }
@@ -475,11 +482,11 @@ export function describeSchedule(schedule: ScheduleShape): string {
 export function schedulePreview(input: SchedulePreviewInput, now: Date): SchedulePreviewModel {
   if (input.kind === "interval") {
     if (!(input.intervalSeconds >= MIN_SCHEDULE_INTERVAL_SECONDS))
-      return { summary: "Every …", runs: [] };
+      return { summary: i18n.t("common:schedule.everyPending"), runs: [] };
     return {
-      summary: `Every ${humanizeSeconds(input.intervalSeconds)}`,
+      summary: i18n.t("common:schedule.every", { span: humanizeSeconds(input.intervalSeconds) }),
       runs: [1, 2, 3].map((i) => new Date(now.getTime() + i * input.intervalSeconds * 1000)),
-      note: "Counted from when you save.",
+      note: i18n.t("common:schedule.countedFromSave"),
     };
   }
   if (input.kind === "cron") {
@@ -489,19 +496,19 @@ export function schedulePreview(input: SchedulePreviewInput, now: Date): Schedul
     const runs = isValidTimeZone(tz) ? nextCronRuns(input.cronExpr, tz, 3, now) : [];
     return {
       summary: words
-        ? `${words}${tz !== browserTimezone() ? ` (${tz})` : ""}`
+        ? tz !== browserTimezone()
+          ? i18n.t("common:schedule.withTimezone", { summary: words, timezone: tz })
+          : words
         : readable
-          ? `Cron ${input.cronExpr.trim()}`
-          : "Custom cron",
+          ? i18n.t("common:schedule.cron", { expr: input.cronExpr.trim() })
+          : i18n.t("common:schedule.customCron"),
       runs,
-      note: readable
-        ? undefined
-        : "Can't preview this expression here — it's checked when you save.",
+      note: readable ? undefined : i18n.t("common:schedule.cannotPreview"),
     };
   }
   const at = input.runAt;
   if (at && !Number.isNaN(at.getTime())) {
-    return { summary: `Once on ${formatRunTime(at, now)}`, runs: at > now ? [at] : [] };
+    return { summary: i18n.t("common:schedule.onceOn", { when: formatRunTime(at, now) }), runs: at > now ? [at] : [] };
   }
-  return { summary: "Once", runs: [] };
+  return { summary: i18n.t("common:schedule.once"), runs: [] };
 }

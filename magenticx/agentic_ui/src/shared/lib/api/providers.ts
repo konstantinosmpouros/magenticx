@@ -31,6 +31,7 @@ import {
   ProvidersResponseSchema,
 } from "../schemas";
 import { AGENTS_BASE_PATH, PROVIDERS_BASE_PATH } from "./paths";
+import { i18n } from "../i18n";
 
 const providersUrl = (userId: string, ...rest: string[]) =>
   [`${PROVIDERS_BASE_PATH}/${encodeURIComponent(userId)}`, ...rest.map(encodeURIComponent)].join("/");
@@ -38,16 +39,21 @@ const providersUrl = (userId: string, ...rest: string[]) =>
 // Statuses whose own words beat the bridge's generic ones. A 403 that is a
 // step-up is caught by useStepUp before it is ever shown; a 422 rejected key
 // is shown in the form itself (`isProviderKeyRejected`).
+// Getters: read when an error is shown, in the interface language of that moment.
 const KEY_ERRORS: Partial<Record<number, string>> = {
-  429: "Too many tries for now. Please wait a minute and try again.",
-  503: "Saved keys can't be reached right now. Please try again in a moment.",
+  get 429() {
+    return i18n.t("common:errors.api.tooManyTriesPleaseWait");
+  },
+  get 503() {
+    return i18n.t("common:errors.api.savedKeysCanTReached");
+  },
 };
 
 /** Every provider the platform offers, with this user's state for each. */
 export async function getProviders(userId: string): Promise<Provider[]> {
   const wire = await requestJson(providersUrl(userId), {
     schema: ProvidersResponseSchema,
-    fallbackMessage: "Failed to load your providers",
+    fallbackMessage: i18n.t("common:errors.api.failedLoadProviders"),
   });
   return wire.providers;
 }
@@ -70,7 +76,7 @@ export async function saveProviderKey(
     body: workspaceId === undefined ? { apiKey } : { apiKey, workspaceId },
     schema: ProviderSchema,
     errorMessages: KEY_ERRORS,
-    fallbackMessage: "Failed to save the key",
+    fallbackMessage: i18n.t("common:errors.api.failedSaveKey"),
   });
 }
 
@@ -81,7 +87,7 @@ export async function testProvider(userId: string, providerId: string): Promise<
     csrf: true,
     schema: ProviderSchema,
     errorMessages: KEY_ERRORS,
-    fallbackMessage: "The test could not run",
+    fallbackMessage: i18n.t("common:errors.api.testCouldNotRun"),
   });
 }
 
@@ -101,9 +107,9 @@ export async function setProviderEnabled(
     schema: ProviderSchema,
     errorMessages: {
       ...KEY_ERRORS,
-      409: "Test the key first: a provider turns on once a test has passed.",
+      409: i18n.t("common:errors.api.testKeyFirstProviderTurns"),
     },
-    fallbackMessage: enabled ? "Failed to turn the provider on" : "Failed to turn the provider off",
+    fallbackMessage: enabled ? i18n.t("common:errors.api.failedTurnProvider") : i18n.t("common:errors.api.failedTurnProviderOff"),
   });
 }
 
@@ -113,7 +119,7 @@ export async function removeProvider(userId: string, providerId: string): Promis
     method: "DELETE",
     csrf: true,
     errorMessages: KEY_ERRORS,
-    fallbackMessage: "Failed to remove the provider",
+    fallbackMessage: i18n.t("common:errors.api.failedRemoveProvider"),
   });
 }
 
@@ -129,8 +135,15 @@ const customServerUrl = (userId: string, ...rest: string[]) => providersUrl(user
 // the bridge's `detail.message`, shown as they are; these are only for the
 // statuses without one.
 const SERVER_ERRORS: Partial<Record<number, string>> = {
-  ...KEY_ERRORS,
-  409: "You have 10 custom servers already. Remove one to add another.",
+  get 409() {
+    return i18n.t("common:errors.api.youHave10CustomServers");
+  },
+  get 429() {
+    return KEY_ERRORS[429];
+  },
+  get 503() {
+    return KEY_ERRORS[503];
+  },
 };
 
 /**
@@ -148,7 +161,7 @@ export async function createCustomServer(userId: string, server: CustomServerCre
     body,
     schema: ProviderSchema,
     errorMessages: SERVER_ERRORS,
-    fallbackMessage: "Failed to add the server",
+    fallbackMessage: i18n.t("common:errors.api.failedAddServer"),
   });
 }
 
@@ -168,7 +181,7 @@ export async function updateCustomServer(
     body: update,
     schema: ProviderSchema,
     errorMessages: KEY_ERRORS,
-    fallbackMessage: "Failed to save the server",
+    fallbackMessage: i18n.t("common:errors.api.failedSaveServer"),
   });
 }
 
@@ -188,7 +201,7 @@ export async function setCustomServerModelContext(
     body: { model, contextWindow },
     schema: ProviderSchema,
     errorMessages: { 429: KEY_ERRORS[429] },
-    fallbackMessage: "Failed to save the context window",
+    fallbackMessage: i18n.t("common:errors.api.failedSaveContextWindow"),
   });
 }
 
@@ -198,7 +211,7 @@ export async function removeCustomServer(userId: string, serverId: string): Prom
     method: "DELETE",
     csrf: true,
     errorMessages: KEY_ERRORS,
-    fallbackMessage: "Failed to remove the server",
+    fallbackMessage: i18n.t("common:errors.api.failedRemoveServer"),
   });
 }
 
@@ -206,7 +219,7 @@ export async function removeCustomServer(userId: string, serverId: string): Prom
 export async function getProviderModels(userId: string): Promise<ProviderModelGroup[]> {
   const wire = await requestJson(providersUrl(userId, "models"), {
     schema: ProviderModelsResponseSchema,
-    fallbackMessage: "Failed to load the models",
+    fallbackMessage: i18n.t("common:errors.api.failedLoadModels"),
   });
   return wire.providers.filter((group) => group.models.length > 0);
 }
@@ -219,7 +232,7 @@ export async function getProviderModels(userId: string): Promise<ProviderModelGr
 export async function getEmbeddingModel(userId: string): Promise<EmbeddingModelChoice> {
   return requestJson(providersUrl(userId, "embedding-model"), {
     schema: EmbeddingModelChoiceSchema,
-    fallbackMessage: "Failed to load the search model",
+    fallbackMessage: i18n.t("common:errors.api.failedLoadSearchModel"),
   });
 }
 
@@ -237,9 +250,9 @@ export async function setEmbeddingModel(userId: string, spec: string): Promise<E
     schema: EmbeddingModelChoiceSchema,
     errorMessages: {
       429: KEY_ERRORS[429],
-      422: "That model is no longer offered by a provider you have turned on. Pick another one.",
+      422: i18n.t("common:errors.api.modelNoLongerOfferedBy"),
     },
-    fallbackMessage: "Failed to change the search model",
+    fallbackMessage: i18n.t("common:errors.api.failedChangeSearchModel"),
   });
 }
 
@@ -250,7 +263,7 @@ const agentModelUrl = (userId: string, agentId: string) =>
 export async function getAgentModelChoice(userId: string, agentId: string): Promise<AgentModelChoice> {
   return requestJson(agentModelUrl(userId, agentId), {
     schema: AgentModelChoiceSchema,
-    fallbackMessage: "Failed to load the agent's model",
+    fallbackMessage: i18n.t("common:errors.api.failedLoadAgentSModel"),
   });
 }
 
@@ -270,9 +283,9 @@ export async function setAgentModelChoice(
     body: update,
     schema: AgentModelChoiceSchema,
     errorMessages: {
-      422: "That model's provider is not on. Pick a model from an active provider.",
+      422: i18n.t("common:errors.api.modelSProviderNotPick"),
     },
-    fallbackMessage: "Failed to save the model",
+    fallbackMessage: i18n.t("common:errors.api.failedSaveModel"),
   });
 }
 

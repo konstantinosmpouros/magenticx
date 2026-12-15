@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Companion } from "@/shared/ui/companion";
 
@@ -14,6 +15,7 @@ import { Companion } from "@/shared/ui/companion";
  * three dots pulse beside it.
  */
 export function AiTransitionIndicator({ visible }: { visible: boolean }) {
+  const { t } = useTranslation("chat");
   const rm = useReducedMotion() ?? false;
   return (
     <AnimatePresence mode="popLayout">
@@ -21,7 +23,7 @@ export function AiTransitionIndicator({ visible }: { visible: boolean }) {
         <motion.div
           key="ai-transition"
           role="status"
-          aria-label="Waiting for the reply"
+          aria-label={t("body.waitingReply")}
           className="flex justify-start"
           initial={{ opacity: 0, scale: rm ? 1 : 0.8 }}
           animate={{

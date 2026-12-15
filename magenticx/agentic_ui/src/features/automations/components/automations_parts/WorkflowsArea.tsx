@@ -1,5 +1,6 @@
 import * as React from "react";
 import { CircleAlert } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 import type { AutomationSort, WorkflowAutomationItem, WorkflowRunTick } from "@/shared/lib/types";
 import {
@@ -98,6 +99,7 @@ export function WorkflowsArea({
   /** Ask to delete a draft (the page confirms). */
   onDeleteDraft: (workflowId: string) => void;
 }) {
+  const { t } = useTranslation("automations");
   const { drafts, saved } = React.useMemo(() => {
     const ordered = sortWorkflowItems(filterWorkflowItems(items, query), sort);
     return {
@@ -108,13 +110,13 @@ export function WorkflowsArea({
   const hasItems = items.length > 0;
   const hasSaved = items.some((item) => !isUnsavedAgentDraft(item.workflow));
 
-  if (loading && !hasItems) return <AutomationListSkeleton label="Loading workflows" />;
+  if (loading && !hasItems) return <AutomationListSkeleton label={t("page.loadingWorkflows")} />;
   if (error && !hasItems) return <ErrorState message={error} onRetry={onRetry} />;
   if (!hasItems) {
     return (
       <EmptyState
-        title="No workflows yet"
-        description="Build a flow of agents and tools with New workflow, then run it or put it on a schedule."
+        title={t("empty.workflowsTitle")}
+        description={t("empty.workflowsDescription")}
       />
     );
   }
@@ -127,16 +129,16 @@ export function WorkflowsArea({
           role="alert"
         >
           <CircleAlert className="h-3.5 w-3.5 flex-shrink-0" aria-hidden />
-          {error} Showing saved results.
+          {t("page.showingSaved", { error })}
         </p>
       ) : null}
       {drafts.length === 0 && saved.length === 0 ? (
-        <NoMatch label="No workflows match." actionLabel="Clear search" onClear={() => onQueryChange("")} />
+        <NoMatch label={t("workflows.noMatch")} actionLabel={t("workflows.clearSearch")} onClear={() => onQueryChange("")} />
       ) : null}
       {drafts.length > 0 ? (
         <div className="mb-7">
-          <Group title="Drafts" hint="Made by the Workflow builder. Nothing runs until you save and publish.">
-            <AutomationList label="Drafts" reduceMotion={reduceMotion}>
+          <Group title={t("workflows.drafts")} hint={t("workflows.draftsHint")}>
+            <AutomationList label={t("workflows.drafts")} reduceMotion={reduceMotion}>
               {drafts.map((item, index) => (
                 <WorkflowDraftRow
                   key={automationItemId(item)}
@@ -155,13 +157,13 @@ export function WorkflowsArea({
       ) : null}
       {drafts.length > 0 && !hasSaved ? (
         <EmptyState
-          title="No workflows yet"
-          description="Open a draft to review it, or build one with New workflow."
+          title={t("empty.workflowsTitle")}
+          description={t("empty.draftsOnlyDescription")}
         />
       ) : null}
       {saved.length > 0 ? (
         <SavedList titled={drafts.length > 0}>
-        <AutomationList label="Your workflows" reduceMotion={reduceMotion}>
+        <AutomationList label={t("workflows.yours")} reduceMotion={reduceMotion}>
           {saved.map((item, index) => (
             <WorkflowRow
               key={automationItemId(item)}
@@ -187,6 +189,7 @@ export function WorkflowsArea({
 
 /** The user's workflows: under a "Your workflows" heading only when drafts sit above them. */
 function SavedList({ titled, children }: { titled: boolean; children: React.ReactNode }) {
+  const { t } = useTranslation("automations");
   if (!titled) return <>{children}</>;
-  return <Group title="Your workflows">{children}</Group>;
+  return <Group title={t("workflows.yours")}>{children}</Group>;
 }

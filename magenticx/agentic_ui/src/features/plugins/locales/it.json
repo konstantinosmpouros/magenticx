@@ -1,0 +1,677 @@
+{
+  "tools": {
+    "count_one": "{{count}} strumento",
+    "count_many": "{{count}} strumenti",
+    "count_other": "{{count}} strumenti",
+    "changesData": "Modifica dati",
+    "readOnly": "Sola lettura"
+  },
+  "testErrors": {
+    "unreachable": "Impossibile raggiungere il server. Controlla l'URL e che il server sia attivo.",
+    "address_not_allowed": "Quell'indirizzo non è consentito. Usa un indirizzo https:// pubblico (porta 443), non locale o privato.",
+    "sign_in_failed": "Il server ha rifiutato la chiave. Controlla il token di autorizzazione o l'header.",
+    "oauth_required": "Questo server ti fa accedere con il tuo account. Connettiti per continuare.",
+    "not_mcp": "Qualcosa ha risposto, ma non è un server MCP. Controlla il percorso dell'URL (spesso /mcp).",
+    "too_many_tools": "Questo server offre più strumenti di quanti ne consentiamo (100 per server).",
+    "bad_tool_names": "Alcuni nomi degli strumenti di questo server non sono consentiti, quindi non può essere aggiunto.",
+    "timeout": "Il server ha impiegato troppo a rispondere (oltre 10 secondi).",
+    "generic": "Il test non è passato. Controlla il server e riprova."
+  },
+  "secret": {
+    "notSet": "Non impostata",
+    "saved": "Salvata",
+    "endsIn": "termina con {{hint}}",
+    "lastUsed": "ultimo uso {{when}}",
+    "pasteNew": "Incolla la nuova chiave",
+    "keepSaved": "Mantieni salvata",
+    "clearedOnSave": "Cancellata al salvataggio",
+    "undo": "Annulla",
+    "replace": "Sostituisci",
+    "clear": "Cancella"
+  },
+  "server": {
+    "checked": "Verificato {{when}}",
+    "remoteDescription": "Un server MCP remoto che hai aggiunto tramite URL.",
+    "auth": {
+      "oauth": "Accesso OAuth",
+      "key": "Chiave API",
+      "noneOptional": "Nessuna, chiave facoltativa",
+      "none": "Nessuna"
+    },
+    "loading": "Caricamento del server",
+    "missingTitle": "Questo server non è qui",
+    "missingBody": "Non è tra i tuoi server né nel catalogo. Potrebbe essere stato rimosso.",
+    "webSearch": "Cerca sul web: i suoi risultati ricevono citazioni delle fonti nelle risposte.",
+    "overview": {
+      "signIn": "Accedi con {{name}} una volta; poi gli agenti agiscono come te, con l'accesso che concedi lì.",
+      "key": "Richiede una tua chiave API. La chiave è salvata cifrata e inviata solo a questo server.",
+      "free": "Nessun account necessario.",
+      "freeOptionalKey": "Nessun account necessario (una chiave ne aumenta i limiti).",
+      "agents": "Scegli quali agenti possono usarlo nella pagina di ciascun agente."
+    }
+  },
+  "categories": {
+    "docs": "Documenti",
+    "search": "Ricerca web",
+    "dev": "Sviluppo",
+    "data": "Analisi",
+    "observability": "Osservabilità",
+    "productivity": "Produttività",
+    "comms": "Comunicazione",
+    "content": "Contenuti",
+    "image": "Immagini",
+    "video": "Video",
+    "audio": "Audio",
+    "3d": "3D",
+    "finance": "Finanza",
+    "automation": "Automazione",
+    "maps": "Mappe e viaggi"
+  },
+  "key": {
+    "hint": "Inviata come “{{header}}” solo a questo server.",
+    "hintOptional": "Facoltativa: senza chiave funziona con i limiti gratuiti. Inviata come “{{header}}” solo a questo server.",
+    "titleNamed": "Chiave {{name}}",
+    "optionalDescription": "La chiave è facoltativa: aumenta i limiti del server.",
+    "ownKeyFrom": "La tua chiave API di {{source}}.",
+    "sentAsHost": "Inviata come <code>{{header}}</code>, solo a {{host}}. Salvata cifrata; gli agenti non la vedono mai.",
+    "sentAsServer": "Inviata come <code>{{header}}</code>, solo a questo server. Salvata cifrata; gli agenti non la vedono mai.",
+    "nextSteps": "Poi vedrai i suoi strumenti. Se in seguito cambiano, si fermano finché non li rivedi. Le chiamate escono tramite il nostro proxy di uscita.",
+    "optional": "Facoltativa",
+    "paste": "Incolla la tua chiave",
+    "checking": "Verifica",
+    "addWithout": "Aggiungi senza chiave",
+    "connect": "Connetti",
+    "save": "Salva chiave",
+    "getYour": "Ottieni la tua chiave {{name}}",
+    "opensNewTab": "(si apre in una nuova scheda)"
+  },
+  "duplicate": {
+    "fallback": "Hai già questo server.",
+    "byUrl": "Hai già {{name}} (aggiunto tramite URL).",
+    "ariaLabel": "Server già aggiunto",
+    "youHave": "Hai già {{name}}",
+    "addedByUrl": "(aggiunto tramite URL)",
+    "sameServer": "È lo stesso server: aggiungerlo di nuovo darebbe a ogni agente ciascuno dei suoi strumenti due volte.",
+    "replaceBody": "La versione del catalogo ne eredita la chiave (quando può essere spostata) e gli strumenti che hai attivato. Il server aggiunto tramite URL viene rimosso.",
+    "replace": "Sostituisci con la versione del catalogo"
+  },
+  "attention": {
+    "review_one": "{{count}} modifica agli strumenti da rivedere, i suoi strumenti sono in pausa",
+    "review_many": "{{count}} modifiche agli strumenti da rivedere, i suoi strumenti sono in pausa",
+    "review_other": "{{count}} modifiche agli strumenti da rivedere, i suoi strumenti sono in pausa",
+    "reviewUnknown": "I suoi strumenti sono cambiati, restano in pausa finché non li rivedi",
+    "expired": "Accesso scaduto, i suoi strumenti sono in pausa",
+    "notSignedIn": "Accesso non ancora effettuato",
+    "needsKey": "Richiede la sua chiave API",
+    "signInRefused": "Il server ha rifiutato l'accesso",
+    "blocked": "Il suo indirizzo non è consentito",
+    "untested": "Non ancora verificato: testalo perché gli agenti possano usarlo"
+  },
+  "tabs": {
+    "browse": "Sfoglia",
+    "installed": "Installati"
+  },
+  "groups": {
+    "featured": "Novità e in evidenza",
+    "knowledge": "Ricerca e documenti",
+    "dev": "Strumenti di sviluppo",
+    "data": "Dati e analisi",
+    "work": "Lavoro e comunicazione",
+    "creative": "Studio creativo",
+    "business": "Business e viaggi"
+  },
+  "skillSections": {
+    "new": "Novità e in evidenza",
+    "developer": "Strumenti di sviluppo",
+    "ai": "IA e GPU",
+    "business": "Business e marketing",
+    "productivity": "Produttività e ricerca",
+    "documents": "Documenti e contenuti",
+    "security": "Sicurezza"
+  },
+  "kinds": {
+    "mcp": "Server MCP",
+    "skill": "Skill",
+    "connector": "Connettori"
+  },
+  "needs": {
+    "any": {
+      "label": "Qualsiasi",
+      "short": "Tutti"
+    },
+    "free": {
+      "label": "Gratis, senza accesso",
+      "short": "Gratis"
+    },
+    "key": {
+      "label": "Una chiave API",
+      "short": "Chiave"
+    },
+    "sign_in": {
+      "label": "Un accesso",
+      "short": "Accesso"
+    },
+    "title": "Richiede te",
+    "actions": {
+      "review": "Rivedi",
+      "test": "Testa",
+      "open": "Apri",
+      "signIn": "Accedi",
+      "addKey": "Aggiungi chiave"
+    }
+  },
+  "json": {
+    "errors": {
+      "expectedName": "Atteso un nome tra virgolette doppie, come \"mcpServers\".",
+      "expectedColon": "Attesi i due punti dopo il nome.",
+      "commaBeforeBrace": "Rimuovi la virgola prima della parentesi graffa di chiusura.",
+      "expectedCommaOrBrace": "Attesa una virgola o una parentesi graffa di chiusura.",
+      "commaBeforeBracket": "Rimuovi la virgola prima della parentesi quadra di chiusura.",
+      "expectedCommaOrBracket": "Attesa una virgola o una parentesi quadra di chiusura.",
+      "endsEarly": "Il file termina troppo presto.",
+      "expectedValue": "Atteso un valore qui.",
+      "trailingText": "Testo inatteso dopo la fine del JSON.",
+      "invalid": "Questo non è un JSON valido.",
+      "empty": "Il file è vuoto.",
+      "notObject": "Il file deve essere un unico oggetto JSON, come { \"mcpServers\": { … } }."
+    },
+    "changes": {
+      "add": "Aggiunto",
+      "change": "Modificato",
+      "remove": "Rimosso"
+    },
+    "reviewFailed": "Impossibile rivedere le modifiche.",
+    "applied": "mcp.json applicato",
+    "countAdded_one": "{{count}} aggiunto",
+    "countAdded_many": "{{count}} aggiunti",
+    "nothingChanged": "Nessuna modifica.",
+    "applyFailed": "Impossibile applicare mcp.json",
+    "loadFailed": "Impossibile caricare mcp.json.",
+    "countAdded_other": "{{count}} aggiunti",
+    "countChanged_one": "{{count}} modificato",
+    "countChanged_many": "{{count}} modificati",
+    "countChanged_other": "{{count}} modificati",
+    "countRemoved_one": "{{count}} rimosso",
+    "countRemoved_many": "{{count}} rimossi",
+    "countRemoved_other": "{{count}} rimossi",
+    "editHint": "Incolla uno snippet da qualsiasi client (Claude Code, Cursor, VS Code…). Scrivi le chiavi come <code>{{variable}}</code>; una chiave incollata come testo viene spostata nel tuo archivio cifrato quando applichi.",
+    "valid": "JSON valido",
+    "lineColumn": "Riga {{line}}, colonna {{column}}: ",
+    "lineOnly": "Riga {{line}}: ",
+    "reviewChanges": "Rivedi modifiche",
+    "review": {
+      "problemsLabel": "Problemi in mcp.json",
+      "blocked": "Non si può ancora applicare nulla",
+      "line": "Riga {{line}}",
+      "file": "File",
+      "changes": "Modifiche",
+      "noChanges": "Nessuna modifica: il file corrisponde ai tuoi server.",
+      "keysToAdd": "Chiavi da aggiungere",
+      "keysHint": "Il file usa queste variabili ma nessun valore è salvato. Se le lasci vuote, il server viene aggiunto come “Chiave necessaria”.",
+      "pasteValue": "Incolla il valore",
+      "stepUp": "Applicare le modifiche cambia le chiavi salvate, quindi Microsoft ti chiede prima di confermare che sei tu.",
+      "back": "Torna alla modifica",
+      "apply": "Applica"
+    },
+    "view": {
+      "downloadLabel": "Scarica mcp.json",
+      "download": "Scarica",
+      "editLabel": "Modifica JSON",
+      "variables": "Variabili",
+      "noKeys": "Nessuna chiave: ogni server nel file accede con OAuth o non ne ha bisogno."
+    }
+  },
+  "errors": {
+    "searchCatalogue": "Impossibile cercare nel catalogo.",
+    "notSignedIn": "Accesso non effettuato.",
+    "loadServers": "Impossibile caricare i server MCP.",
+    "loadSkill": "Impossibile caricare la skill.",
+    "loadSkillCatalogue": "Impossibile caricare il catalogo delle skill.",
+    "tryAgain": "Riprova.",
+    "authRequired": "Autenticazione richiesta",
+    "signInAgain": "Accedi di nuovo."
+  },
+  "toasts": {
+    "added": "{{name}} aggiunto",
+    "addedBody": "I suoi strumenti sono disattivati su ogni agente: attivali nella scheda Strumenti di un agente.",
+    "addFailed": "Impossibile aggiungere {{name}}",
+    "replaced": "{{name}} sostituito con la versione del catalogo",
+    "replacedKeyRequired": "Non è stato possibile spostare la sua chiave: aggiungila di nuovo dal menu del server (⋯ → Aggiungi chiave).",
+    "replacedBody": "La chiave e le scelte degli strumenti sono state trasferite; il server aggiunto tramite URL è stato rimosso.",
+    "replaceFailed": "Impossibile sostituire {{name}}",
+    "saved": "{{name}} salvato",
+    "saveFailed": "Impossibile salvare {{name}}",
+    "turnOnFailed": "Impossibile attivare {{name}}",
+    "turnOffFailed": "Impossibile disattivare {{name}}",
+    "toolsAccepted": "I nuovi strumenti di {{name}} sono stati accettati",
+    "toolsAcceptedBody": "I nuovi strumenti arrivano disattivati su ogni agente.",
+    "acceptFailed": "Impossibile accettare la modifica agli strumenti di {{name}}",
+    "testFailed": "Impossibile testare {{name}}",
+    "removeFailed": "Impossibile rimuovere {{name}}",
+    "removed": "{{name}} rimosso",
+    "toolsChangeFailed": "Impossibile modificare gli strumenti di {{name}}"
+  },
+  "oauth": {
+    "connected": "Connesso",
+    "connectedBody": "Il server è pronto per i tuoi agenti.",
+    "incomplete": "La connessione non è stata completata",
+    "incompleteBody": "Prova di nuovo Connetti.",
+    "connectedTo": "Connesso a {{name}}",
+    "connectedToBody": "I suoi strumenti sono pronti per i tuoi agenti.",
+    "connectFailed": "Impossibile connettere {{name}}",
+    "errors": {
+      "generic": "L'accesso non è stato completato. Riprova.",
+      "access_denied": "Hai rifiutato l'accesso.",
+      "state_mismatch": "L'accesso è scaduto. Riprova.",
+      "token_exchange_failed": "Il provider non ha completato l'accesso. Riprova."
+    },
+    "connectFailedServer": "Impossibile connettere il server",
+    "finishSigningIn": "Completa l'accesso a {{name}} nella finestra che si è aperta."
+  },
+  "form": {
+    "nameTooLong": "Il nome può avere al massimo {{max}} caratteri.",
+    "urlHint": "Usa l'indirizzo https:// del server, ad es. https://tools.example.com/mcp.",
+    "headerNameMissing": "Indica l'header in cui va la chiave, ad es. X-Api-Key.",
+    "testCouldNotRun": "Impossibile eseguire il test.",
+    "checkCouldNotRun": "Impossibile eseguire la verifica.",
+    "name": "Nome",
+    "namePlaceholder": "I miei strumenti",
+    "nameHint": "Mostrato nel tuo elenco; i suoi strumenti prendono il suo nome.",
+    "url": "URL",
+    "urlDefaultHint": "L'indirizzo https:// di un server remoto. I server locali (stdio) non possono essere eseguiti nel cloud.",
+    "server": "Server",
+    "token": "Token di autorizzazione",
+    "tokenHint": "Facoltativo. Inviato come “Authorization: Bearer …” a ogni chiamata, come fa la Claude API.",
+    "webSearch": "Cerca sul web",
+    "webSearchHint": "I suoi risultati ricevono citazioni delle fonti nelle risposte.",
+    "advanced": "Avanzate",
+    "advancedHint": "Per un server che vuole la chiave in un proprio header invece che nel token.",
+    "headerName": "Nome dell'header personalizzato",
+    "headerValue": "Valore dell'header personalizzato",
+    "test": "Testa connessione",
+    "addServer": "Aggiungi server"
+  },
+  "reauth": {
+    "done": "Hai effettuato di nuovo l'accesso",
+    "doneBody": "Puoi modificare le chiavi salvate per i prossimi 10 minuti.",
+    "failed": "L'accesso non è stato completato",
+    "failedBody": "Le chiavi salvate non sono state modificate."
+  },
+  "test": {
+    "answered": "{{name}} ha risposto",
+    "found": "Trovati: {{tools}}.",
+    "noTools": "Non elenca strumenti.",
+    "failed": "{{name}} non ha superato il test",
+    "running": "Test della connessione…",
+    "foundTools": "Trovati: {{tools}}",
+    "connectedNoTools": "Connesso. Il server non offre ancora strumenti.",
+    "toolsFound": "Strumenti trovati"
+  },
+  "skills": {
+    "errors": {
+      "load": "Impossibile caricare le skill",
+      "disable": "Impossibile disattivare la skill",
+      "enable": "Impossibile attivare la skill",
+      "refresh": "Impossibile aggiornare le tue skill",
+      "add": "Impossibile aggiungere la skill",
+      "create": "Impossibile creare la skill",
+      "remove": "Impossibile rimuovere la skill",
+      "loadContent": "Impossibile caricare il contenuto della skill"
+    }
+  },
+  "browse": {
+    "addedByUrl": "{{name}} aggiunto tramite URL",
+    "connectName": "Connetti {{name}}",
+    "addName": "Aggiungi {{name}}",
+    "backToSections": "Torna a tutte le sezioni",
+    "resultsFor": "Risultati per “{{query}}”",
+    "results": "Risultati",
+    "nothingTitle": "Nessuna corrispondenza",
+    "nothingMcp": "Prova un'altra parola o cancella il filtro. Un server non elencato può comunque essere aggiunto tramite URL.",
+    "nothing": "Prova un'altra parola o cancella il filtro.",
+    "clearAll": "Cancella tutto",
+    "addByUrl": "Aggiungi un server tramite URL",
+    "createSkill": "Crea “{{name}}” come skill",
+    "loadingServers": "Caricamento dei server MCP",
+    "skillsOff": "Il catalogo delle skill è disattivato su questo server. Puoi comunque creare skill tue.",
+    "skillsLoadFailed": "Impossibile caricare il catalogo delle skill.",
+    "loadingSkills": "Caricamento delle skill",
+    "skillsSearchFailed": "Impossibile cercare nel catalogo delle skill.",
+    "nameAdded": "{{name}} aggiunto",
+    "added": "Aggiunto"
+  },
+  "installed": {
+    "custom": "Personalizzati",
+    "catalogue": "Catalogo",
+    "empty": {
+      "mcp": "Ancora nessun server MCP aggiunto",
+      "skill": "Ancora nessuna skill aggiunta",
+      "connector": "Ancora nessun connettore aggiunto"
+    },
+    "emptyBody": "Aggiungili da Sfoglia; i tuoi agenti scelgono tra ciò che è qui.",
+    "browse": {
+      "mcp": "Sfoglia server MCP",
+      "skill": "Sfoglia skill",
+      "connector": "Sfoglia connettori"
+    },
+    "newSkill": "Nuova skill",
+    "loadingSkills": "Caricamento delle tue skill",
+    "yourSkills": "Le tue skill",
+    "builtIn": "Skill integrate",
+    "jsonDescription": "I tuoi server nel file che ogni client MCP legge: Claude Code, Cursor, VS Code…",
+    "toolsOn_one": "{{on}} di {{count}} strumento attivo",
+    "toolsOn_many": "{{on}} di {{count}} strumenti attivi",
+    "toolsOn_other": "{{on}} di {{count}} strumenti attivi",
+    "onForAgents": "{{name}} attivo per gli agenti"
+  },
+  "page": {
+    "backToPlugins": "Torna ai plugin",
+    "overview": "Panoramica",
+    "title": "Plugin",
+    "documentTitle": "Plugin · {{product}}",
+    "documentTitleInner": "{{name}} · Plugin · {{product}}",
+    "toggleSidebar": "Mostra/nascondi barra laterale",
+    "search": "Cerca plugin",
+    "needsYou_one": "{{count}} richiede te",
+    "needsYou_many": "{{count}} richiedono te",
+    "needsYou_other": "{{count}} richiedono te"
+  },
+  "remove": {
+    "titleNamed": "Rimuovere {{name}}?",
+    "title": "Rimuovere il server?",
+    "body": "Rimuove il server, la sua chiave o accesso salvati (revocati presso il provider quando lo consente) e le scelte degli strumenti su ogni agente."
+  },
+  "skill": {
+    "missingTitle": "Questa skill non è qui",
+    "missingBody": "Non è tra le tue skill. Potrebbe essere stata rimossa.",
+    "loading": "Caricamento della skill",
+    "noDescription": "Nessuna descrizione.",
+    "whenUsed": "Quando l'agente la usa",
+    "whenUsedBody": "Un agente su cui è attiva vede questa descrizione e carica l'intera skill solo quando un compito vi corrisponde.",
+    "removeBody": "Viene rimossa da ogni agente che la usa."
+  },
+  "pager": {
+    "label": "Pagine di {{label}}",
+    "previous": "Pagina precedente",
+    "next": "Pagina successiva",
+    "page": "Pagina {{page}}"
+  },
+  "filter": {
+    "label": "Filtro",
+    "labelOn_one": "Filtro, {{count}} attivo",
+    "labelOn_many": "Filtro, {{count}} attivi",
+    "labelOn_other": "Filtro, {{count}} attivi",
+    "needs": "Richiede",
+    "hideAdded": "Nascondi aggiunti",
+    "clear": "Cancella",
+    "tokens": "Filtri attivi",
+    "tokenName": "{{name}}:",
+    "removeToken": "Rimuovi {{name}}"
+  },
+  "newServer": {
+    "auth": {
+      "oauth": "Accesso",
+      "key": "Chiave API",
+      "none": "Nessuna"
+    },
+    "authHint": {
+      "oauth": "Accedi sulla pagina del server subito dopo averlo aggiunto.",
+      "key": "Inviata come “Authorization: Bearer …” a ogni chiamata (Avanzate: un header proprio). Salvata cifrata.",
+      "none": "Per server pubblici che non richiedono un account."
+    },
+    "urlHint": "HTTPS sulla porta 443, senza chiave nell'indirizzo.",
+    "optional": "(facoltativo)",
+    "namePlaceholder": "Dall'indirizzo",
+    "signIn": "Accesso",
+    "checking": "Verifica dell'indirizzo",
+    "detected": "Rilevato",
+    "howSignsIn": "Come accede",
+    "detectHint": "Esci dal campo URL e viene rilevato per te.",
+    "headerHint": "Per un server che vuole la chiave in un proprio header.",
+    "addAndSignIn": "Aggiungi e accedi"
+  },
+  "states": {
+    "loadingServers": "Caricamento dei server MCP",
+    "servers": "Server MCP",
+    "loadingJson": "Caricamento di mcp.json",
+    "loadFailed": "Impossibile caricare i server MCP."
+  },
+  "toolChange": {
+    "added": "Aggiunto",
+    "changed": "Modificato",
+    "removed": "Rimosso",
+    "label": "Strumenti cambiati",
+    "title": "Strumenti cambiati, rivedi",
+    "body": "Gli strumenti di questo server non sono quelli che hai approvato, quindi nessuno viene eseguito finché non rivedi la modifica.",
+    "accept": "Accetta",
+    "keepDisabled": "Lascia disattivati"
+  },
+  "dialog": {
+    "editTitle": "Modifica {{name}}",
+    "duplicateTitle": "Già aggiunto",
+    "newTitle": "Nuovo server MCP",
+    "editDescription": "Le chiavi salvate non vengono mai mostrate. Sostituiscile o cancellale qui.",
+    "duplicateDescription": "Un server, una voce: i suoi strumenti arrivano ai tuoi agenti una sola volta.",
+    "newDescription": "Un server remoto che non è nel catalogo, tramite il suo URL."
+  },
+  "add": {
+    "label": "Aggiungi",
+    "serverByUrl": "Server MCP tramite URL",
+    "newSkill": "Nuova skill"
+  },
+  "connectors": {
+    "soonTitle": "In arrivo: Gmail, Drive, calendari…",
+    "soonBody": "I connettori collegano i tuoi account, così gli agenti possono leggerli e agire con il tuo permesso."
+  },
+  "kindTabs": {
+    "label": "Tipo"
+  },
+  "breadcrumb": {
+    "label": "Percorso"
+  },
+  "search": {
+    "clear": "Cancella ricerca"
+  },
+  "aside": {
+    "transport": {
+      "streamableHttp": "Streamable HTTP",
+      "sse": "Server-sent events"
+    },
+    "status": "Stato",
+    "onForAgents": "Attivo per gli agenti",
+    "offHint": "Se disattivato resta aggiunto ma fuori da ogni esecuzione.",
+    "onForAgentsNamed": "{{name}} attivo per gli agenti",
+    "health": "Stato di salute",
+    "lastChecked": "Ultima verifica",
+    "never": "Mai",
+    "response": "Risposta",
+    "ms": "{{value}} ms",
+    "signIn": "Accesso",
+    "connected": "Connesso",
+    "needed": "Necessario",
+    "key": "Chiave",
+    "connection": "Connessione",
+    "copied": "Copiato",
+    "transportLabel": "Trasporto",
+    "auth": "Autenticazione",
+    "sentAs": "Inviata come",
+    "security": "Sicurezza",
+    "reviewTitle": "Le modifiche agli strumenti richiedono la tua revisione",
+    "reviewText": "Se gli strumenti del server cambiano, si fermano finché non accetti il nuovo insieme.",
+    "egressTitle": "Uscita tramite il nostro proxy",
+    "egressTextHost": "Le chiamate escono solo tramite il nostro proxy di uscita, verso {{host}} e nessuna rete privata.",
+    "egressTextServer": "Le chiamate escono solo tramite il nostro proxy di uscita, verso il server e nessuna rete privata.",
+    "nothingSecretTitle": "Nessun segreto da salvare",
+    "secretsTitle": "I segreti restano nel bridge",
+    "nothingSecretText": "Non richiede chiavi né accesso da parte tua.",
+    "secretsText": "Cifrati a riposo e mai mostrati a un agente o a un modello.",
+    "removeKey": "Rimuove {{name}} da ogni agente ed elimina la sua chiave salvata.",
+    "removeSignIn": "Rimuove {{name}} da ogni agente ed elimina il suo accesso salvato.",
+    "removeSettings": "Rimuove {{name}} da ogni agente ed elimina le sue impostazioni salvate.",
+    "removeNamed": "Rimuovi {{name}}"
+  },
+  "hero": {
+    "mcpServer": "Server MCP",
+    "freeKeyOptional": "Gratis · chiave facoltativa",
+    "free": "Gratis",
+    "webSearch": "Ricerca web",
+    "useCatalogue": "Usa la versione del catalogo",
+    "waitingFor": "In attesa di {{name}}",
+    "signInWith": "Accedi con {{name}}",
+    "addWithKey": "Aggiungi con chiave API",
+    "useKey": "Usa una chiave",
+    "adding": "Aggiunta",
+    "replaceKey": "Sostituisci chiave",
+    "waitingSignIn": "In attesa dell'accesso",
+    "signInAgain": "Accedi di nuovo",
+    "testing": "Test in corso",
+    "moreFor": "Altro per {{name}}",
+    "turnOff": "Disattiva per tutti gli agenti",
+    "turnOn": "Attiva"
+  },
+  "serverTools": {
+    "previewSignIn": "Ciò che il server elenca senza accesso. L'elenco esatto viene letto quando accedi, e lo approvi allora.",
+    "preview": "Ciò che il server elenca oggi. Aggiungerlo approva questo insieme; ogni modifica successiva attende la tua revisione.",
+    "onHoldDescription": "In sospeso finché non rivedi la modifica qui sopra.",
+    "description": "Uno strumento disattivato è escluso da ogni agente. La scheda Strumenti di ciascun agente sceglie tra gli altri.",
+    "onHold": "In sospeso",
+    "onCount": "{{on}} di {{total}} attivi",
+    "count_one": "{{count}} strumento",
+    "count_many": "{{count}} strumenti",
+    "count_other": "{{count}} strumenti",
+    "listLabel": "Strumenti di {{name}}",
+    "changesData": "Modifica dati",
+    "changed": "Modificato",
+    "emptyAdded": "Ancora nessuno strumento: testa la connessione per leggerli.",
+    "emptySignIn": "I suoi strumenti vengono elencati dopo l'accesso.",
+    "emptyAdd": "I suoi strumenti vengono elencati dopo averlo aggiunto.",
+    "title": "Strumenti"
+  },
+  "builtIn": {
+    "summary_one": "Skill integrate · {{count}} · sempre attive",
+    "summary_many": "Skill integrate · {{count}} · sempre attive",
+    "summary_other": "Skill integrate · {{count}} · sempre attive",
+    "loadFailed": "Impossibile caricare le skill integrate.",
+    "alwaysOn": "Sempre attiva",
+    "files_one": "{{count}} file",
+    "files_many": "{{count}} file",
+    "files_other": "{{count}} file",
+    "filesFailed": "Impossibile caricare i file.",
+    "loadingFiles": "Caricamento dei file…"
+  },
+  "agents": {
+    "closeSearch": "Chiudi la ricerca agenti",
+    "search": "Cerca agenti",
+    "pages": "Pagine degli agenti",
+    "previous": "Agenti precedenti",
+    "next": "Agenti successivi",
+    "title": "Agenti",
+    "addFirst": "Aggiungilo prima; poi scegli gli agenti.",
+    "enabledOn_one": "Attivo su {{on}} di {{count}} agente",
+    "enabledOn_many": "Attivo su {{on}} di {{count}} agenti",
+    "enabledOn_other": "Attivo su {{on}} di {{count}} agenti",
+    "none": "Non attivo su nessun agente",
+    "find": "Trova un agente",
+    "clearSearch": "Cancella la ricerca agenti",
+    "noneTakeSkills": "Nessuno dei tuoi agenti accetta ancora skill.",
+    "noMatch": "Nessun agente corrisponde a “{{query}}”.",
+    "toggle": "{{skill}} su {{agent}}"
+  },
+  "skillAside": {
+    "details": "Dettagli",
+    "enabledOn": "Attiva su",
+    "agentsOn_one": "{{on}} di {{count}} agente",
+    "agentsOn_many": "{{on}} di {{count}} agenti",
+    "agentsOn_other": "{{on}} di {{count}} agenti",
+    "source": "Fonte",
+    "pinnedCommit": "Commit fissato",
+    "licence": "Licenza",
+    "size": "Dimensione",
+    "onlyYou": "Solo tu",
+    "onlyYouText": "Visibile a te e caricata solo dai tuoi agenti.",
+    "stored": "Salvata nel tuo account",
+    "storedText": "I suoi file non lasciano mai la tua libreria.",
+    "verified": "Verificata file per file",
+    "verifiedText": "Scaricata da una fonte consentita e controllata prima di essere salvata.",
+    "pinned": "Fissata a un commit",
+    "pinnedText": "Una modifica a monte non raggiunge i tuoi agenti senza che tu la veda.",
+    "sandbox": "Gli script girano nella sandbox",
+    "sandboxText": "Tutto ciò che la skill esegue passa per una sandbox usa e getta, mai per il server.",
+    "remove": "Rimuove {{name}} da ogni agente.",
+    "removeCustom": "Rimuove {{name}} da ogni agente e la elimina."
+  },
+  "files": {
+    "hide": "Nascondi file",
+    "show": "Mostra file",
+    "empty": "File vuoto.",
+    "noPreview": "Anteprima non disponibile",
+    "downloadToOpen": "Scarica il file per aprirlo.",
+    "notInPreview": "I byte di questo file non fanno parte dell'anteprima della skill.",
+    "file": "File",
+    "files": "File"
+  },
+  "skillHero": {
+    "custom": "Personalizzata · creata nello Skill Builder",
+    "skill": "Skill",
+    "verified": "Verificata",
+    "add": "Aggiungi skill",
+    "download": "Scarica SKILL.md"
+  },
+  "inside": {
+    "title": "Cosa contiene",
+    "description_one": "{{count}} file nella cartella della skill.",
+    "description_many": "{{count}} file nella cartella della skill.",
+    "description_other": "{{count}} file nella cartella della skill.",
+    "loading": "Caricamento dei file della skill"
+  },
+  "provenance": {
+    "version": "Versione",
+    "licence": "Licenza:",
+    "viewSource": "Vedi sorgente"
+  },
+  "builder": {
+    "errors": {
+      "typeNotAllowed": "{{name}}: tipo di file non consentito.",
+      "tooBig": "{{name}}: supera {{max}}.",
+      "unreadable": "{{name}}: impossibile leggerlo.",
+      "nameRequired": "Il nome è obbligatorio.",
+      "nameChars": "Niente barre, '..' o punto iniziale.",
+      "nameTaken": "Hai già una skill con questo nome.",
+      "enterPath": "Inserisci un percorso: references/ per una cartella, references/api.md per un file.",
+      "maxDepth": "La profondità massima delle cartelle è {{max}}.",
+      "pathChars": "I segmenti del percorso non possono contenere '..' o iniziare con un punto.",
+      "folderExists": "Quella cartella esiste già.",
+      "addFilename": "Aggiungi un nome di file (ad es. references/api.md) o termina con “/” per creare una cartella.",
+      "useUpload": "Usa il pulsante di caricamento (o trascina) per immagini e altri file binari.",
+      "extNotAllowed": "I file di tipo {{ext}} non sono consentiti.",
+      "fileExists": "Quel file esiste già.",
+      "maxFiles": "Una skill può avere al massimo {{max}} file.",
+      "limitReached": "Raggiunto il limite di {{max}} file; alcuni file sono stati saltati.",
+      "tooDeep": "{{name}}: {{dir}}/ è annidata troppo in profondità.",
+      "emptyEntry": "Aggiungi del contenuto a SKILL.md prima di creare.",
+      "createFailed": "Impossibile creare la skill. Vedi la notifica per i dettagli."
+    },
+    "nameLabel": "Nome della skill",
+    "nameHint": "Minuscolo, senza barre, univoco.",
+    "description": "Descrizione",
+    "descriptionPlaceholder": "Una riga breve, mostrata sulla scheda.",
+    "descriptionLabel": "Descrizione della skill",
+    "upload": "Carica file",
+    "deleteFolder": "Elimina la cartella {{path}} e il suo contenuto",
+    "entry": "principale",
+    "deleteFile": "Elimina {{path}}",
+    "pathPlaceholder": "references/api.md, o references/ per una cartella",
+    "pathLabel": "Percorso del nuovo file o cartella",
+    "addEntry": "Aggiungi file o cartella",
+    "lines_one": "{{count}} riga",
+    "lines_many": "{{count}} righe",
+    "lines_other": "{{count}} righe",
+    "contentOf": "Contenuto di {{path}}",
+    "entryPlaceholder": "# Titolo\n\nDescrivi quando e come l'agente deve usare questa skill.",
+    "contentPlaceholder": "Contenuto del file…",
+    "binary": "Risorsa binaria · {{size}}",
+    "dropHint": "Trascina i file su una cartella (o ovunque per la radice) oppure usa il pulsante di caricamento.",
+    "creating": "Creazione…",
+    "create": "Crea skill"
+  }
+}

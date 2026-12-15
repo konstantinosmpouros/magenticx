@@ -16,6 +16,7 @@ import { requestBlob, requestJson, requestRaw } from "../http";
 import { triggerBrowserDownload } from "../download";
 import { DocxPreviewTokenSchema, SheetGridSchema, UserFilesPageSchema } from "../schemas";
 import { ATTACHMENTS_BASE_PATH } from "./paths";
+import { i18n } from "../i18n";
 
 // Download an attachment blob
 export async function downloadAttachment({
@@ -45,7 +46,7 @@ export async function fetchAttachmentBlob({
   const url = `${ATTACHMENTS_BASE_PATH}/download/${userId}/${conversationId}/${messageId}/${blobId}`;
   return requestBlob(url, {
     accept: null,
-    fallbackMessage: "Failed to download attachment",
+    fallbackMessage: i18n.t("common:errors.api.failedDownloadAttachment"),
   });
 }
 
@@ -70,7 +71,7 @@ export async function fetchAttachmentPreviewBlob({
 }: Omit<DownloadAttachmentParams, "filename">): Promise<Blob> {
   return requestBlob(getAttachmentPreviewUrl({ userId, conversationId, messageId, blobId }), {
     accept: null,
-    fallbackMessage: "Failed to preview attachment",
+    fallbackMessage: i18n.t("common:errors.api.failedPreviewAttachment"),
   });
 }
 
@@ -88,7 +89,7 @@ export async function fetchAttachmentPreviewPdf(
   const segments = [userId, attachmentId].map(encodeURIComponent);
   return requestBlob(`${ATTACHMENTS_BASE_PATH}/${segments.join("/")}/preview.pdf`, {
     accept: "application/pdf",
-    fallbackMessage: "Failed to render the preview",
+    fallbackMessage: i18n.t("common:errors.api.failedRenderPreview"),
     signal,
   });
 }
@@ -116,7 +117,7 @@ export async function fetchAttachmentThumbnail(
 ): Promise<Blob> {
   const blob = await requestBlob(thumbnailPath(userId, attachmentId, { kind: "image", w: String(Math.round(width)) }), {
     accept: "image/webp",
-    fallbackMessage: "Failed to load the thumbnail",
+    fallbackMessage: i18n.t("common:errors.api.failedLoadThumbnail"),
     signal,
   });
   // The contract: a WebP, or nothing — never whatever else answered the URL.
@@ -136,7 +137,7 @@ export async function fetchAttachmentTextHead(
 ): Promise<string> {
   const res = await requestRaw(thumbnailPath(userId, attachmentId, { kind: "text" }), {
     accept: "text/plain",
-    fallbackMessage: "Failed to load the file's first lines",
+    fallbackMessage: i18n.t("common:errors.api.failedLoadFileSFirst"),
     signal,
   });
   const type = res.headers.get("content-type") ?? "";
@@ -156,7 +157,7 @@ export async function fetchAttachmentGrid(
   signal?: AbortSignal,
 ): Promise<SheetGrid> {
   const body = await requestJson(thumbnailPath(userId, attachmentId, { kind: "grid" }), {
-    fallbackMessage: "Failed to load the sheet's first cells",
+    fallbackMessage: i18n.t("common:errors.api.failedLoadSheetSFirst"),
     signal,
   });
   // Fail closed (unlike `requestJson`'s production fail-open): a reply past
@@ -173,7 +174,7 @@ export async function fetchDocxPreviewToken({
   const segments = [userId, conversationId, messageId, blobId].map(encodeURIComponent);
   return requestJson(`${ATTACHMENTS_BASE_PATH}/preview-token/${segments.join("/")}`, {
     schema: DocxPreviewTokenSchema,
-    fallbackMessage: "Failed to obtain preview token",
+    fallbackMessage: i18n.t("common:errors.api.failedObtainPreviewToken"),
   });
 }
 
@@ -208,6 +209,6 @@ export async function listUserFiles(
   return requestJson(text ? `${path}?${text}` : path, {
     schema: UserFilesPageSchema,
     signal,
-    fallbackMessage: "Failed to load your files",
+    fallbackMessage: i18n.t("common:errors.api.failedLoadFiles"),
   });
 }

@@ -8,6 +8,7 @@ import { useLazyRehypePlugins } from "@/shared/hooks/useLazyRehypePlugins";
 import { cn } from "@/shared/lib/utils";
 import { type ComponentProps, memo, useMemo, useState } from "react";
 import { defaultRemarkPlugins, Streamdown, type MermaidConfig } from "streamdown";
+import { useTranslation } from "react-i18next";
 
 import { CitationElement } from "./inline-citation";
 import { MarkdownTable } from "./markdown-table";
@@ -72,6 +73,7 @@ const MarkdownLink = ({
   node: _node,
   ...anchorProps
 }: ComponentProps<"a"> & { node?: unknown }) => {
+  const { t } = useTranslation("common");
   const isFootnoteRef = "data-footnote-ref" in anchorProps;
   const isFootnoteBackref = "data-footnote-backref" in anchorProps;
 
@@ -81,7 +83,7 @@ const MarkdownLink = ({
 
   if (isFootnoteRef) {
     return (
-      <span className="chat-markdown-footnote-ref" aria-label={`Footnote ${String(children)}`}>
+      <span className="chat-markdown-footnote-ref" aria-label={t("markdown.footnote", { number: String(children) })}>
         {children}
       </span>
     );

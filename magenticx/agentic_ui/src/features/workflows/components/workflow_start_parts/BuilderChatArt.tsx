@@ -1,11 +1,14 @@
 import { Workflow } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 /** "Build it with the agent"'s picture: a "/workflow …" message and the builder's reply with a draft. */
 export function BuilderChatArt() {
+  const { t } = useTranslation("workflows");
   return (
     <div className="flex w-60 flex-col gap-2">
       <div className="self-end rounded-2xl rounded-br-md bg-primary/[0.14] px-3 py-1.5 text-[11px] font-medium text-foreground">
-        <span className="text-primary">/workflow</span> every morning…
+        {/* eslint-disable-next-line no-restricted-syntax -- the slash command, typed as is */}
+        <span className="text-primary">/workflow</span> {t("start.artPrompt")}
       </div>
       <div className="flex items-start gap-1.5">
         <span className="mt-0.5 h-4 w-4 shrink-0 rounded-full bg-primary/30" />

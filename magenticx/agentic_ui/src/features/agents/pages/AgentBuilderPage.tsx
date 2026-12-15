@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Navigate, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Loader2 } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 import type { AgentDraft, CustomAgentDetail } from "@/shared/lib/types";
 import { useAgentsPage } from "@/features/agents/context";
@@ -51,6 +52,7 @@ type Opened = Extract<ImportOutcome, { kind: "valid" | "invalid" }>;
  * agent's page with a "Created" or "Saved" notice.
  */
 export default function AgentBuilderPage({ mode }: { mode: "create" | "edit" }) {
+  const { t } = useTranslation("agents");
   const { agentId: routeAgentId = "" } = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
@@ -117,15 +119,16 @@ export default function AgentBuilderPage({ mode }: { mode: "create" | "edit" }) 
   const [opened, setOpened] = useState<{ draft: AgentDraft; issues: PlacedIssue[]; at: number } | null>(null);
   const [creating, setCreating] = useState(false);
 
+  const sourceName = source?.name ?? t("builderPage.agentFallback");
   const title = isEdit
     ? via === "import"
-      ? `Replace ${source?.name ?? "agent"} from YAML`
-      : `Edit ${source?.name ?? "agent"}`
+      ? t("builderPage.replaceTitle", { name: sourceName })
+      : t("builderPage.editTitle", { name: sourceName })
     : fromId
-      ? `Duplicate ${source?.name ?? "agent"}`
+      ? t("builderPage.duplicateTitle", { name: sourceName })
       : via === "import"
-        ? "Import an agent"
-        : "New agent";
+        ? t("builderPage.importTitle")
+        : t("gallery.newAgent");
   usePageTitle(title);
 
   const exit = useCallback(() => {
@@ -135,13 +138,11 @@ export default function AgentBuilderPage({ mode }: { mode: "create" | "edit" }) 
   const onSaved = useCallback(
     ({ agentId, created }: BuilderSaved) => {
       const state: AgentPageState = {
-        notice: created
-          ? "Created. It's ready in your chat's agent picker."
-          : "Committed as a new version. It applies from your next conversation with it.",
+        notice: created ? t("builderPage.createdNotice") : t("builderPage.savedNotice"),
       };
       navigate(agentPath(agentId), { replace: true, state });
     },
-    [navigate],
+    [navigate, t],
   );
 
   const createImported = useCallback(
@@ -230,7 +231,7 @@ export default function AgentBuilderPage({ mode }: { mode: "create" | "edit" }) 
       pluginsHref={pluginsPath("installed")}
       section={section}
       onSection={onSection}
-      backLabel={isEdit ? (source?.name ?? "Agent") : "Agents"}
+      backLabel={isEdit ? (source?.name ?? t("builderPage.agentBack")) : t("gallery.title")}
       onExit={exit}
       onSaved={onSaved}
       onDownloadZip={isEdit && source ? () => void exportAgent(source) : null}
@@ -250,13 +251,13 @@ export default function AgentBuilderPage({ mode }: { mode: "create" | "edit" }) 
     // Replace from YAML: the import, then (optionally) the builder with it,
     // its changes measured against the agent as saved.
     if (isEdit && via === "import") {
-      const name = source?.name ?? "agent";
+      const name = source?.name ?? t("builderPage.agentFallback");
       return (
         <div className="flex h-full min-h-0 flex-col overflow-y-auto">
           <PageHeader
             back={{ label: name, onClick: () => setParam("via", null, false) }}
-            title={`Replace ${name} from YAML`}
-            subtitle="Its definition becomes the YAML you bring in. It's checked first; nothing changes until you replace it."
+            title={t("builderPage.replaceTitle", { name })}
+            subtitle={t("builderPage.replaceSubtitle")}
           />
           <div className="flex min-h-0 flex-1 flex-col">
             <ImportView
@@ -378,16 +379,13 @@ function ImportOrStart({
   onTemplate: (id: string) => void;
   children: React.ReactNode;
 }) {
+  const { t } = useTranslation("agents");
   return (
     <div className="flex h-full min-h-0 flex-col overflow-y-auto">
       <PageHeader
-        back={{ label: via === "import" ? "New agent" : "Agents", onClick: onBack }}
-        title={via === "import" ? "Import a YAML" : "New agent"}
-        subtitle={
-          via === "import"
-            ? "Bring in an agent written as YAML. It's checked first; nothing is saved until you create it."
-            : "Build it on the canvas, or start from a YAML file."
-        }
+        back={{ label: via === "import" ? t("gallery.newAgent") : t("gallery.title"), onClick: onBack }}
+        title={via === "import" ? t("builderPage.importYamlTitle") : t("gallery.newAgent")}
+        subtitle={via === "import" ? t("builderPage.importSubtitle") : t("builderPage.startSubtitle")}
       />
       {via === "import" ? (
         <div className="flex min-h-0 flex-1 flex-col">{children}</div>
@@ -405,8 +403,9 @@ function ImportOrStart({
 }
 
 function PageLoading() {
+  const { t } = useTranslation("agents");
   return (
-    <div className="flex h-full items-center justify-center text-muted-foreground" aria-busy="true" aria-label="Loading agent">
+    <div className="flex h-full items-center justify-center text-muted-foreground" aria-busy="true" aria-label={t("page.loading")}>
       <Loader2 className="h-5 w-5 animate-spin" aria-hidden />
     </div>
   );

@@ -40,6 +40,7 @@ vi.mock("@/features/auth/components/LoginSky", () => ({ LoginSky: () => <div dat
 
 import WelcomeStory from "@/features/auth/components/welcome/WelcomeStory";
 import { constellationFor, INTERESTS } from "@/features/auth/lib/welcome";
+import { i18n } from "@/shared/lib/i18n";
 import { hubLayout, STAR_RADIUS } from "@/features/auth/lib/welcomeHub";
 import TourLayer from "@/features/onboarding/components/TourLayer";
 import { stepsFor } from "@/features/onboarding/lib/tourSteps";
@@ -129,6 +130,7 @@ describe("welcomeStore", () => {
 });
 
 describe("the team", () => {
+  const tw = i18n.getFixedT("en", "auth");
   const omniIcon = (() => null) as unknown as Agent["icon"];
   const catalogue = [
     { ...agent("a1", "Omni", "General-purpose agent for everyday asks"), icon: omniIcon },
@@ -137,7 +139,7 @@ describe("the team", () => {
   ];
 
   it("lands Omni, your agents & knowledge, automations, plugins and voice, in that order", () => {
-    const areas = constellationFor(catalogue, []);
+    const areas = constellationFor(catalogue, [], tw);
     expect(areas.map((a) => a.name)).toEqual(["Omni", "Your agents & knowledge", "Automations", "Plugins", "Voice"]);
     expect(areas.some((a) => a.forYou)).toBe(false);
     expect(areas.every((a) => a.lines.length === 2)).toBe(true);
@@ -146,18 +148,18 @@ describe("the team", () => {
   });
 
   it("lights Omni for every interest but code, with that interest's prompts", () => {
-    const areas = constellationFor(catalogue, ["research", "explore"]);
+    const areas = constellationFor(catalogue, ["research", "explore"], tw);
     expect(areas.filter((a) => a.forYou).map((a) => a.id)).toEqual(["area:omni", "area:agents", "area:voice"]);
-    expect(areas[0].lines).toEqual(INTERESTS.find((i) => i.id === "research")?.examples);
+    expect(areas[0].lines).toEqual(INTERESTS.find((i) => i.id === "research")?.examples.map((key) => tw(key as never)));
     expect(areas[0].quoted).toBe(true);
   });
 
   it("lights building agents and plugins for code, automations for plans and data", () => {
-    expect(constellationFor(catalogue, ["code"]).filter((a) => a.forYou).map((a) => a.id)).toEqual([
+    expect(constellationFor(catalogue, ["code"], tw).filter((a) => a.forYou).map((a) => a.id)).toEqual([
       "area:agents",
       "area:plugins",
     ]);
-    expect(constellationFor([], ["plans"]).filter((a) => a.forYou).map((a) => a.id)).toEqual([
+    expect(constellationFor([], ["plans"], tw).filter((a) => a.forYou).map((a) => a.id)).toEqual([
       "area:omni",
       "area:automations",
     ]);
@@ -165,7 +167,7 @@ describe("the team", () => {
 
   it("keeps the constellation's labels apart from 640px up", () => {
     for (const width of [640, 720, 800, 920, 1280, 1440]) {
-      const { nodes } = hubLayout(width, 136, constellationFor([], []));
+      const { nodes } = hubLayout(width, 136, constellationFor([], [], tw));
       // The bottom row (automations, plugins, voice) sits side by side: no two labels overlap.
       const bottom = nodes.slice(2).sort((a, b) => a.x - b.x);
       for (let i = 1; i < bottom.length; i++) {

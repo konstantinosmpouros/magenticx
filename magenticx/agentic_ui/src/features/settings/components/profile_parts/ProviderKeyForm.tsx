@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { Loader2, Plus, X } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 import { Button } from "@/shared/ui/button";
 import { SECRET_INPUT_PROPS } from "@/shared/lib/consts";
@@ -31,6 +32,7 @@ export function ProviderKeyForm({
   onSave: (apiKey: string, workspaceId?: string | null) => Promise<SaveKeyOutcome>;
   onCancel: () => void;
 }) {
+  const { t } = useTranslation(["settings", "common"]);
   const id = useId();
   const withWorkspace = provider.id === WORKSPACE_PROVIDER_ID;
   const [value, setValue] = useState("");
@@ -43,7 +45,7 @@ export function ProviderKeyForm({
   const workspaceRef = useRef<HTMLInputElement>(null);
   // A custom server saved without a key gets its first one here.
   const replacing = provider.state !== "not_configured" && provider.needsKey;
-  const name = provider.kind === "custom" ? provider.name || "The server" : provider.name;
+  const name = provider.kind === "custom" ? provider.name || t("keyForm.theServer") : provider.name;
 
   useEffect(() => {
     inputRef.current?.focus();
@@ -73,7 +75,7 @@ export function ProviderKeyForm({
     <form
       onSubmit={(event) => void submit(event)}
       className="min-w-0 flex-1 space-y-1.5"
-      aria-label={`${provider.name} API key`}
+      aria-label={t("keyForm.form", { name: provider.name })}
     >
       <div
         className={cn(
@@ -90,8 +92,8 @@ export function ProviderKeyForm({
             setValue(event.target.value);
             if (rejected !== null) setRejected(null);
           }}
-          aria-label={replacing ? "New API key" : "API key"}
-          placeholder={replacing ? "Paste the new key" : "Paste API key"}
+          aria-label={replacing ? t("keyForm.newKey") : t("keyForm.key")}
+          placeholder={replacing ? t("keyForm.pasteNew") : t("keyForm.paste")}
           aria-describedby={`${id}-hint`}
           aria-invalid={rejected !== null || undefined}
           {...SECRET_INPUT_PROPS}
@@ -100,12 +102,12 @@ export function ProviderKeyForm({
         />
         <Button type="submit" size="sm" disabled={busy || !value.trim()} className="h-7 shrink-0 rounded-full px-3.5 text-xs">
           {busy ? <Loader2 className="animate-spin" aria-hidden /> : null}
-          {busy ? "Testing…" : "Save"}
+          {busy ? t("keyForm.testing") : t("common:actions.save")}
         </Button>
         <button
           type="button"
           onClick={onCancel}
-          aria-label="Cancel"
+          aria-label={t("common:actions.cancel")}
           className="relative grid h-7 w-7 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-[hsl(var(--hover-surface-strong))] hover:text-foreground focus-ring after:absolute after:-inset-2 after:content-['']"
         >
           <X className="h-3.5 w-3.5" aria-hidden />
@@ -121,7 +123,7 @@ export function ProviderKeyForm({
           }}
           className={ADD_LINK}
         >
-          <Plus className="h-3 w-3" aria-hidden /> Workspace ID
+          <Plus className="h-3 w-3" aria-hidden /> {t("keyForm.workspaceId")}
         </button>
       ) : null}
       {withWorkspace && workspaceOpen ? (
@@ -135,8 +137,8 @@ export function ProviderKeyForm({
                 setWorkspace(event.target.value);
                 if (workspaceInvalid) setWorkspaceInvalid(false);
               }}
-              aria-label="Workspace ID (optional)"
-              placeholder="Workspace ID (wrkspc_…)"
+              aria-label={t("keyForm.workspaceLabel")}
+              placeholder={t("keyForm.workspacePlaceholder")}
               // Not a secret, but no manager should fill it either.
               {...SECRET_INPUT_PROPS}
               autoComplete="off"
@@ -145,26 +147,26 @@ export function ProviderKeyForm({
               className={cn(PILL_INPUT, "font-mono")}
             />
           </div>
-          <span className="shrink-0 text-[11px] text-muted-foreground">optional</span>
+          <span className="shrink-0 text-[11px] text-muted-foreground">{t("keyForm.optional")}</span>
         </div>
       ) : null}
 
       {rejected !== null ? (
         <div id={`${id}-hint`} role="alert" className="space-y-0.5 px-1 text-xs">
-          <p className="text-destructive">{name} rejected this key. Nothing was saved: check it and paste it again.</p>
+          <p className="text-destructive">{t("keyForm.rejected", { name })}</p>
           {rejected ? (
             <p className="whitespace-pre-line break-words text-destructive/80">
-              {name} says: “{rejected}”
+              {t("keyForm.says", { name, message: rejected })}
             </p>
           ) : null}
         </div>
       ) : workspaceInvalid ? (
         <p id={`${id}-hint`} role="alert" className="px-1 text-xs text-destructive">
-          A workspace ID has only letters, digits, “_” and “-” (up to 100).
+          {t("keyForm.workspaceInvalid")}
         </p>
       ) : (
         <p id={`${id}-hint`} className="px-1 text-[11px] text-muted-foreground">
-          Encrypted · you'll confirm with Microsoft
+          {t("keyForm.hint")}
         </p>
       )}
     </form>

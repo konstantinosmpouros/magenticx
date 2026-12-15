@@ -10,6 +10,7 @@ import { hasContent, toPrettyJson } from "@/features/workflows/lib/format";
 import { CopyJsonButton } from "./JsonView";
 import { Disclosure } from "./Disclosure";
 import { ValueTree } from "./ValueTree";
+import { useTranslation } from "react-i18next";
 
 /** The exact payload, pretty-printed in the chat's code style (shiki, light and dark). */
 export function RawJson({ value }: { value: unknown }) {
@@ -44,7 +45,7 @@ export function ValuePanel({
   title,
   value,
   raw = value,
-  emptyText = "Nothing here.",
+  emptyText: emptyTextProp,
   openDepth = 1,
   className,
 }: {
@@ -57,14 +58,16 @@ export function ValuePanel({
 }) {
   const [mode, setMode] = React.useState<(typeof VALUE_MODES)[number]["id"]>("tree");
   const reduceMotion = useReducedMotion();
-  const copyLabel = `Copy ${title.toLowerCase()} as JSON`;
+  const { t } = useTranslation("workflows");
+  const emptyText = emptyTextProp ?? t("valuePanel.empty");
+  const copyLabel = t("valuePanel.copyAs", { title: title.toLowerCase() });
 
   if (value === undefined) {
     if (!hasContent(raw)) return null;
     return (
       <section aria-label={title} className={cn("min-w-0", className)}>
         <Disclosure
-          title="Raw JSON"
+          title={t("view.valueMode.raw")}
           icon={<Braces className="h-3.5 w-3.5 flex-shrink-0 text-muted-foreground" aria-hidden />}
           action={<CopyJsonButton value={raw} label={copyLabel} />}
         >
@@ -86,9 +89,9 @@ export function ValuePanel({
             <div className="w-[10.5rem] flex-shrink-0">
               <Segmented
                 value={mode}
-                options={[...VALUE_MODES]}
+                options={VALUE_MODES.map((entry) => ({ id: entry.id, label: t(entry.label) }))}
                 onChange={setMode}
-                ariaLabel={`Show ${title.toLowerCase()} as`}
+                ariaLabel={t("valuePanel.showAs", { title: title.toLowerCase() })}
                 size="sm"
               />
             </div>

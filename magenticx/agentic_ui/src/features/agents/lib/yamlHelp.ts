@@ -18,6 +18,7 @@ import {
   MAX_SUBAGENT_DEPTH,
   MAX_SUBAGENT_NAME_CHARS,
 } from "./agentRules";
+import { agentsT, type AgentsT } from "./i18n";
 
 export const EXAMPLE_AGENT_YAML = `# agent.yaml: a market researcher with a three-level team.
 name: Market Researcher          # required, at most ${MAX_NAME_CHARS} characters
@@ -76,216 +77,239 @@ export type HelpField = {
   live?: "models" | "builtins";
 };
 
-export const HELP_FIELDS: HelpField[] = [
-  {
-    id: "name",
-    label: "name",
-    required: true,
-    meaning: "The agent's name, as the chat and Agents show it.",
-    rules: [`At most ${MAX_NAME_CHARS} characters.`, "Needs at least one Latin letter or digit, for the slug."],
-  },
-  {
-    id: "slug",
-    label: "slug",
-    required: false,
-    meaning: "Its identifier. Built from the name when left out.",
-    rules: [
-      "Lowercase words joined by hyphens (market-researcher).",
-      "Fixed once the agent is created; can't be a platform agent's.",
-    ],
-  },
-  {
-    id: "description",
-    label: "description",
-    required: false,
-    meaning: "One short line on what it is for, shown on its card.",
-    rules: [`At most ${MAX_DESCRIPTION_CHARS} characters.`],
-  },
-  {
-    id: "icon",
-    label: "icon",
-    required: false,
-    meaning: "A Lucide icon name, as lucide.dev/icons spells it (telescope, scale, brain-circuit…). bot when left out; a name Lucide does not have shows a building.",
-    rules: [],
-  },
-  {
-    id: "prompt",
-    label: "prompt",
-    required: true,
-    meaning: "The main instructions: who it is, what it does, how it answers.",
-    rules: [
-      "Written inline (use | for several lines), or ./AGENT.md sent along with the YAML.",
-      "Inline text is saved as AGENT.md.",
-      `At most ${MAX_PROMPT_BYTES / 1024} KiB.`,
-    ],
-  },
-  {
-    id: "model",
-    label: "model",
-    required: false,
-    meaning: "The model it runs on: model: openai:gpt-5, or model: {main: openai:gpt-5}.",
-    rules: ["One of the models below; the default when left out."],
-    live: "models",
-  },
-  {
-    id: "memory",
-    label: "memory",
-    required: false,
-    meaning: "true or false: whether it remembers lasting facts between conversations. On by default.",
-    rules: [],
-  },
-  {
-    id: "tools",
-    label: "tools",
-    required: false,
-    meaning: "MCP tools, one per item: - {server_id: web, tool_name: search}.",
-    rules: [
-      "Each must be offered by your MCP gateway.",
-      "The built-in tools below are always on; don't list them.",
-    ],
-    live: "builtins",
-  },
-  {
-    id: "skills",
-    label: "skills",
-    required: false,
-    meaning: "Skills from your skill pool, by name.",
-    rules: ["Each must already be in your pool."],
-  },
-  {
-    id: "subagents",
-    label: "subagents",
-    required: false,
-    meaning: "Its team: helpers it can hand work to, each with the fields below, and teams of their own.",
-    rules: [`At most ${MAX_SUBAGENT_DEPTH} levels below the agent.`],
-  },
-  {
-    id: "subagents.name",
-    label: "subagents[].name",
-    required: true,
-    meaning: "How its agent calls it, and what the chat shows.",
-    rules: [
-      `Lowercase words joined by hyphens (fact-checker), at most ${MAX_SUBAGENT_NAME_CHARS} characters.`,
-      "Unique among its siblings; not repeated further down the same branch.",
-    ],
-  },
-  {
-    id: "subagents.description",
-    label: "subagents[].description",
-    required: true,
-    meaning: "When to use it: its agent reads this to decide when to hand it work.",
-    rules: ["At most 1,000 characters."],
-  },
-  {
-    id: "subagents.prompt",
-    label: "subagents[].prompt",
-    required: true,
-    meaning: "Its instructions, inline or a file (./subagents/researcher.md).",
-    rules: [
-      "Inline text is saved as subagents/<name>.md (subagents/<parent>--<name>.md deeper down).",
-      `At most ${MAX_PROMPT_BYTES / 1024} KiB.`,
-    ],
-  },
-  {
-    id: "subagents.model",
-    label: "subagents[].model",
-    required: false,
-    meaning: "Its own model. Left out, it uses the model of the agent above it.",
-    rules: [],
-  },
-  {
-    id: "subagents.tools",
-    label: "subagents[].tools",
-    required: false,
-    meaning: "Some of the tools of the agent above it. Left out, it gets all of them.",
-    rules: ["Only tools its parent has."],
-  },
-  {
-    id: "subagents.subagents",
-    label: "subagents[].subagents",
-    required: false,
-    meaning: "Its own team, written the same way.",
-    rules: [`The ${MAX_SUBAGENT_DEPTH}rd level is the last.`],
-  },
-  {
-    id: "hitl",
-    label: "hitl",
-    required: false,
-    meaning: "Whether a tool asks you before it runs: tool name → true or false. Where it's left out, the platform's default holds.",
-    rules: [
-      "Only tools the agent has: built-in ones, or its MCP tools by tool name.",
-      "execute always asks; ask_user can't be gated (it is itself a question).",
-      "These are the agent's defaults; you can change them for yourself on its page.",
-    ],
-  },
-  {
-    id: "id",
-    label: "id · version · type",
-    required: false,
-    meaning: "Filled in for you (id from the slug, version 1.0.0, type deep_agent).",
-    rules: [],
-  },
+/** The reference's rows, in the language on screen (`t` is the "agents" translator). */
+export const helpFields = (t: AgentsT = agentsT()): HelpField[] => {
+  const kib = MAX_PROMPT_BYTES / 1024;
+  return [
+    {
+      id: "name",
+      label: "name",
+      required: true,
+      meaning: t("yamlHelp.fields.name.meaning"),
+      rules: [t("yamlHelp.fields.name.max", { max: MAX_NAME_CHARS }), t("yamlHelp.fields.name.latin")],
+    },
+    {
+      id: "slug",
+      label: "slug",
+      required: false,
+      meaning: t("yamlHelp.fields.slug.meaning"),
+      rules: [t("yamlHelp.fields.slug.shape"), t("yamlHelp.fields.slug.fixed")],
+    },
+    {
+      id: "description",
+      label: "description",
+      required: false,
+      meaning: t("yamlHelp.fields.description.meaning"),
+      rules: [t("yamlHelp.fields.description.max", { max: MAX_DESCRIPTION_CHARS })],
+    },
+    {
+      id: "icon",
+      label: "icon",
+      required: false,
+      meaning: t("yamlHelp.fields.icon.meaning"),
+      rules: [],
+    },
+    {
+      id: "prompt",
+      label: "prompt",
+      required: true,
+      meaning: t("yamlHelp.fields.prompt.meaning"),
+      rules: [
+        t("yamlHelp.fields.prompt.inline"),
+        t("yamlHelp.fields.prompt.saved"),
+        t("yamlHelp.maxKib", { kib }),
+      ],
+    },
+    {
+      id: "model",
+      label: "model",
+      required: false,
+      meaning: t("yamlHelp.fields.model.meaning"),
+      rules: [t("yamlHelp.fields.model.oneOf")],
+      live: "models",
+    },
+    {
+      id: "memory",
+      label: "memory",
+      required: false,
+      meaning: t("yamlHelp.fields.memory.meaning"),
+      rules: [],
+    },
+    {
+      id: "tools",
+      label: "tools",
+      required: false,
+      meaning: t("yamlHelp.fields.tools.meaning"),
+      rules: [t("yamlHelp.fields.tools.gateway"), t("yamlHelp.fields.tools.builtins")],
+      live: "builtins",
+    },
+    {
+      id: "skills",
+      label: "skills",
+      required: false,
+      meaning: t("yamlHelp.fields.skills.meaning"),
+      rules: [t("yamlHelp.fields.skills.pool")],
+    },
+    {
+      id: "subagents",
+      label: "subagents",
+      required: false,
+      meaning: t("yamlHelp.fields.subagents.meaning"),
+      rules: [t("yamlHelp.fields.subagents.depth", { max: MAX_SUBAGENT_DEPTH })],
+    },
+    {
+      id: "subagents.name",
+      label: "subagents[].name",
+      required: true,
+      meaning: t("yamlHelp.fields.subName.meaning"),
+      rules: [
+        t("yamlHelp.fields.subName.shape", { max: MAX_SUBAGENT_NAME_CHARS }),
+        t("yamlHelp.fields.subName.unique"),
+      ],
+    },
+    {
+      id: "subagents.description",
+      label: "subagents[].description",
+      required: true,
+      meaning: t("yamlHelp.fields.subDescription.meaning"),
+      rules: [t("yamlHelp.fields.subDescription.max")],
+    },
+    {
+      id: "subagents.prompt",
+      label: "subagents[].prompt",
+      required: true,
+      meaning: t("yamlHelp.fields.subPrompt.meaning"),
+      rules: [t("yamlHelp.fields.subPrompt.saved"), t("yamlHelp.maxKib", { kib })],
+    },
+    {
+      id: "subagents.model",
+      label: "subagents[].model",
+      required: false,
+      meaning: t("yamlHelp.fields.subModel.meaning"),
+      rules: [],
+    },
+    {
+      id: "subagents.tools",
+      label: "subagents[].tools",
+      required: false,
+      meaning: t("yamlHelp.fields.subTools.meaning"),
+      rules: [t("yamlHelp.fields.subTools.parent")],
+    },
+    {
+      id: "subagents.subagents",
+      label: "subagents[].subagents",
+      required: false,
+      meaning: t("yamlHelp.fields.subTeam.meaning"),
+      rules: [t("yamlHelp.fields.subTeam.last", { max: MAX_SUBAGENT_DEPTH })],
+    },
+    {
+      id: "hitl",
+      label: "hitl",
+      required: false,
+      meaning: t("yamlHelp.fields.hitl.meaning"),
+      rules: [t("yamlHelp.fields.hitl.only"), t("yamlHelp.fields.hitl.execute"), t("yamlHelp.fields.hitl.defaults")],
+    },
+    {
+      id: "id",
+      label: "id · version · type",
+      required: false,
+      meaning: t("yamlHelp.fields.id.meaning"),
+      rules: [],
+    },
+  ];
+};
+
+/** The ids `helpFieldFor` can land on: every row of the reference. */
+const HELP_FIELD_IDS: ReadonlySet<string> = new Set([
+  "name",
+  "slug",
+  "description",
+  "icon",
+  "prompt",
+  "model",
+  "memory",
+  "tools",
+  "skills",
+  "subagents",
+  "subagents.name",
+  "subagents.description",
+  "subagents.prompt",
+  "subagents.model",
+  "subagents.tools",
+  "subagents.subagents",
+  "hitl",
+  "id",
+]);
+
+export const teamRules = (t: AgentsT = agentsT()): string[] => [
+  t("yamlHelp.team.depth", { max: MAX_SUBAGENT_DEPTH }),
+  t("yamlHelp.team.unique"),
+  t("yamlHelp.team.names"),
+  t("yamlHelp.team.description"),
+  t("yamlHelp.team.tools"),
+  t("yamlHelp.team.model"),
 ];
 
-export const TEAM_RULES = [
-  `At most ${MAX_SUBAGENT_DEPTH} levels below the main agent.`,
-  "Sibling names are unique, and a name can't repeat further down its branch.",
-  "Names are lowercase words joined by hyphens.",
-  "Every sub-agent needs a description: that is how its agent decides to use it.",
-  "A sub-agent's tools are a subset of its parent's; left out, it inherits them all.",
-  "A sub-agent's model, left out, is its parent's.",
+export const fileRules = (t: AgentsT = agentsT()): string[] => [
+  t("yamlHelp.files.inline"),
+  t("yamlHelp.files.layout"),
+  t("yamlHelp.files.limits", {
+    max: MAX_FILES,
+    extensions: FILE_EXTENSIONS.join(" "),
+    depth: MAX_PATH_DEPTH,
+  }),
+  t("yamlHelp.files.once"),
 ];
 
-export const FILE_RULES = [
-  "Prompts can be written inline, or point at .md files uploaded with the YAML or inside a .zip.",
-  "The layout: AGENT.md for the agent, subagents/<name>.md for each sub-agent (subagents/<parent>--<name>.md deeper down).",
-  `At most ${MAX_FILES} files of your own (the prompts are not counted), 256 KiB each, 1 MiB in all with the prompts; ${FILE_EXTENSIONS.join(" ")} only; folders at most ${MAX_PATH_DEPTH} deep.`,
-  "Don't include agent.yaml twice — one manifest per agent (in a .zip, at its top or in one folder).",
-];
-
-export const COMMON_ERRORS: Array<{ message: string; fix: string; field?: string }> = [
+/**
+ * Errors the server sends, and their fixes. `message` is the server's own
+ * wording, which stays as sent (English); the fix is in the language on screen.
+ */
+export const commonErrors = (
+  t: AgentsT = agentsT(),
+): Array<{ message: string; fix: string; field?: string }> => [
   {
     message: "The YAML doesn't parse (line 12, column 3): …",
-    fix: "Look at that line: indent with spaces, not tabs, and put quotes around a value that holds a colon.",
+    fix: t("yamlHelp.errors.parse"),
   },
   {
     message: "'openai:…' is not a model agents can use here.",
-    fix: "Use one of the models listed under model.",
+    fix: t("yamlHelp.errors.model"),
     field: "model",
   },
   {
     message: "Lists tools the agent does not have: …",
-    fix: "A sub-agent's tools must be among its parent's. Add the tool to the parent, or remove it here.",
+    fix: t("yamlHelp.errors.tools"),
     field: "subagents.tools",
   },
   {
     message: "Sub-agent '… > …' is 4 levels below the agent; at most 3 are allowed.",
-    fix: "Move it up a level, or fold its work into its parent.",
+    fix: t("yamlHelp.errors.depth"),
     field: "subagents",
   },
   {
     message: "A sub-agent needs a description: it is how its agent decides to use it.",
-    fix: "Add a description line saying when to use it.",
+    fix: t("yamlHelp.errors.description"),
     field: "subagents.description",
   },
   {
     message: "The prompt points at '…', which is not among the uploaded files.",
-    fix: "Upload that file with the YAML (or put it in the .zip), or write the prompt inline.",
+    fix: t("yamlHelp.errors.promptFile"),
     field: "prompt",
   },
   {
     message: "Sub-agent name '…' must be lowercase words joined by hyphens.",
-    fix: "Rename it: Fact Checker → fact-checker.",
+    fix: t("yamlHelp.errors.subName"),
     field: "subagents.name",
   },
   {
     message: "Skill '…' is not in your skill pool.",
-    fix: "Add the skill to your pool first, or remove it from skills.",
+    fix: t("yamlHelp.errors.skill"),
     field: "skills",
   },
   {
     message: "…/… isn't offered by the MCP gateway.",
-    fix: "Check the server and tool names, or remove the tool.",
+    fix: t("yamlHelp.errors.gateway"),
     field: "tools",
   },
 ];
@@ -308,7 +332,7 @@ export function helpFieldFor(path: string): string {
   }
   if (parts[0] === "hitl") return "hitl";
   if (parts[0] === "version" || parts[0] === "type") return "id";
-  return HELP_FIELDS.some((f) => f.id === parts[0]) ? parts[0] : "errors";
+  return HELP_FIELD_IDS.has(parts[0]) ? parts[0] : "errors";
 }
 
 /** A help row's element id, for links into it. */

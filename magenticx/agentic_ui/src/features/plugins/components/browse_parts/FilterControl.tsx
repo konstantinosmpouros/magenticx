@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Check, ListFilter } from "lucide-react";
 
 import {
@@ -37,14 +38,15 @@ type Props = {
  * sheet.
  */
 export function FilterControl({ filter, onChange, counts, compact }: Props) {
+  const { t } = useTranslation("plugins");
   const [open, setOpen] = useState(false);
   const count = filterCount(filter);
   const trigger = (
     <button
       type="button"
-      aria-label={count ? `Filter, ${count} on` : "Filter"}
+      aria-label={count ? t("filter.labelOn", { count }) : t("filter.label")}
       onClick={compact ? () => setOpen(true) : undefined}
-      title="Filter"
+      title={t("filter.label")}
       className="relative grid size-9 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-[hsl(var(--hover-surface))] hover:text-foreground focus-ring data-[state=open]:bg-[hsl(var(--hover-surface))] data-[state=open]:text-foreground [@media(pointer:coarse)]:size-11"
     >
       <ListFilter className="h-[18px] w-[18px]" aria-hidden />
@@ -65,13 +67,13 @@ export function FilterControl({ filter, onChange, counts, compact }: Props) {
     <DropdownMenu open={open} onOpenChange={setOpen}>
       <DropdownMenuTrigger asChild>{trigger}</DropdownMenuTrigger>
       <DropdownMenuContent align="end" sideOffset={6} className="w-56 rounded-xl p-1">
-        <DropdownMenuGroup aria-label="Needs">
-          <DropdownMenuLabel className={LABEL}>Needs</DropdownMenuLabel>
+        <DropdownMenuGroup aria-label={t("filter.needs")}>
+          <DropdownMenuLabel className={LABEL}>{t("filter.needs")}</DropdownMenuLabel>
           {NEED_OPTIONS.map((option) => (
             <MenuRow
               key={option.id}
               checked={filter.need === option.id}
-              label={option.label}
+              label={t(`needs.${option.id}.label`)}
               count={counts?.(option.id)}
               onSelect={() => onChange({ ...filter, need: option.id })}
             />
@@ -91,7 +93,7 @@ export function FilterControl({ filter, onChange, counts, compact }: Props) {
           <span className="grid w-4 shrink-0 place-items-center">
             {filter.hideAdded ? <Check className="h-3.5 w-3.5" aria-hidden /> : null}
           </span>
-          <span className="flex-1">Hide added</span>
+          <span className="flex-1">{t("filter.hideAdded")}</span>
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
@@ -164,6 +166,7 @@ function FilterSheet({
   /** The count each Needs row would show; null on a tab where it means nothing (skills are all free). */
   counts: NeedCounts | null;
 }) {
+  const { t } = useTranslation("plugins");
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
@@ -175,35 +178,35 @@ function FilterSheet({
       >
         <div aria-hidden className="mx-auto mb-1.5 h-1 w-9 rounded-full bg-muted-foreground/30" />
         <div className="flex items-center justify-between px-2 pb-1">
-          <SheetTitle className="text-[15px] font-semibold">Filter</SheetTitle>
+          <SheetTitle className="text-[15px] font-semibold">{t("filter.label")}</SheetTitle>
           {filterCount(filter) ? (
             <button
               type="button"
               onClick={() => onChange({ need: "any", hideAdded: false })}
               className="relative rounded-md px-1.5 py-1 text-xs font-medium text-muted-foreground focus-ring after:absolute after:-inset-2 after:content-['']"
             >
-              Clear
+              {t("filter.clear")}
             </button>
           ) : null}
         </div>
-        <div role="menu" aria-label="Needs">
-          <p className={LABEL}>Needs</p>
+        <div role="menu" aria-label={t("filter.needs")}>
+          <p className={LABEL}>{t("filter.needs")}</p>
           {NEED_OPTIONS.map((option) => (
             <SheetRow
               key={option.id}
               role="menuitemradio"
               checked={filter.need === option.id}
-              label={option.label}
+              label={t(`needs.${option.id}.label`)}
               count={counts?.(option.id)}
               onPick={() => onChange({ ...filter, need: option.id })}
             />
           ))}
         </div>
-        <div role="menu" aria-label="Added" className="mt-1 border-t border-border/50 pt-1">
+        <div role="menu" aria-label={t("browse.added")} className="mt-1 border-t border-border/50 pt-1">
           <SheetRow
             role="menuitemcheckbox"
             checked={filter.hideAdded}
-            label="Hide added"
+            label={t("filter.hideAdded")}
             onPick={() => onChange({ ...filter, hideAdded: !filter.hideAdded })}
           />
         </div>

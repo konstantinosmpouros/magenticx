@@ -30,6 +30,7 @@ import {
 } from "@/shared/lib/workflowSchedule";
 import { ICON_BUTTON, PRIMARY_BUTTON, SECONDARY_BUTTON } from "@/features/workflows/lib/consts";
 import { TestRunBadge } from "../workflow_parts/TestBadges";
+import { useTranslation } from "react-i18next";
 
 type WorkflowHeaderProps = {
   name: string;
@@ -83,6 +84,7 @@ function HeaderMenu({
   /** The compact header's schedule toggle, moved into the menu. */
   schedule?: { paused: boolean; onToggle: () => void; busy: boolean } | null;
 }) {
+  const { t } = useTranslation(["workflows", "common"]);
   if (!onEdit && !onHistory && !onDelete && !schedule) return null;
   return (
     <DropdownMenu modal={false}>
@@ -90,7 +92,7 @@ function HeaderMenu({
         <button
           type="button"
           className={cn(ICON_BUTTON, "touch-hit relative h-9 w-9 rounded-xl [@media(pointer:coarse)]:size-9")}
-          aria-label="More actions"
+          aria-label={t("header.moreActions")}
         >
           <MoreHorizontal className="h-4 w-4" aria-hidden />
         </button>
@@ -99,19 +101,19 @@ function HeaderMenu({
         {onEdit ? (
           <DropdownMenuItem onSelect={onEdit} className="gap-2 rounded-lg">
             <Pencil aria-hidden />
-            Edit
+            {t("common:actions.edit")}
           </DropdownMenuItem>
         ) : null}
         {schedule ? (
           <DropdownMenuItem onSelect={schedule.onToggle} disabled={schedule.busy} className="gap-2 rounded-lg">
             {schedule.paused ? <CalendarClock aria-hidden /> : <Pause aria-hidden />}
-            {schedule.paused ? "Resume schedule" : "Pause schedule"}
+            {schedule.paused ? t("header.resumeSchedule") : t("header.pauseSchedule")}
           </DropdownMenuItem>
         ) : null}
         {onHistory ? (
           <DropdownMenuItem onSelect={onHistory} className="gap-2 rounded-lg">
             <History aria-hidden />
-            Version history
+            {t("header.versionHistory")}
           </DropdownMenuItem>
         ) : null}
         {onDelete ? (
@@ -122,7 +124,7 @@ function HeaderMenu({
               className="gap-2 rounded-lg text-destructive focus:bg-destructive/10 focus:text-destructive"
             >
               <Trash2 aria-hidden />
-              Delete workflow
+              {t("header.deleteWorkflow")}
             </DropdownMenuItem>
           </>
         ) : null}
@@ -161,7 +163,7 @@ export function WorkflowHeader({
   onRun,
   runDisabled = false,
   runHint,
-  runLabel = "Run",
+  runLabel: runLabelProp,
   runTip,
   testRun = false,
   onEdit,
@@ -173,6 +175,8 @@ export function WorkflowHeader({
   scheduleBusy = false,
   compact = false,
 }: WorkflowHeaderProps) {
+  const { t } = useTranslation(["workflows", "common"]);
+  const runLabel = runLabelProp ?? t("header.run");
   const at = new Date(now);
   const lastRun = schedule ? scheduleLastRun(schedule, at) : null;
   const paused = schedule?.status === "paused";
@@ -183,7 +187,7 @@ export function WorkflowHeader({
     return (
       <header className="relative z-30 flex h-14 flex-shrink-0 items-center gap-1.5 border-b border-border/60 bg-background/95 px-2 backdrop-blur">
         <SidebarTrigger
-          aria-label="Toggle sidebar"
+          aria-label={t("header.toggleSidebar")}
           className="inline-flex h-10 w-10 flex-shrink-0 rounded-xl bg-transparent text-foreground transition-colors hover:bg-[hsl(var(--hover-surface))] hover:text-foreground active:bg-[hsl(var(--hover-surface-strong))] focus-visible:ring-2 focus-visible:ring-ring md:hidden [&_svg]:size-5"
         />
         <div className="min-w-0 flex-1">
@@ -214,7 +218,7 @@ export function WorkflowHeader({
             type="button"
             onClick={onCancel}
             disabled={cancelling}
-            aria-label="Cancel run"
+            aria-label={t("header.cancelRun")}
             className={cn(
               COMPACT_BUTTON,
               "border border-border/70 text-muted-foreground hover:border-destructive/40 hover:bg-destructive/10 hover:text-destructive",
@@ -256,7 +260,7 @@ export function WorkflowHeader({
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
         <div className="flex min-w-0 flex-1 items-center gap-3">
           <SidebarTrigger
-            aria-label="Toggle sidebar"
+            aria-label={t("header.toggleSidebar")}
             className="inline-flex h-10 w-10 flex-shrink-0 rounded-xl bg-transparent text-foreground transition-colors hover:bg-[hsl(var(--hover-surface))] hover:text-foreground active:bg-[hsl(var(--hover-surface-strong))] focus-visible:ring-2 focus-visible:ring-ring md:hidden [&_svg]:size-5"
           />
           <span className="hidden h-10 w-10 flex-shrink-0 place-items-center rounded-xl bg-primary/10 text-primary sm:grid">
@@ -320,7 +324,7 @@ export function WorkflowHeader({
                     ) : (
                       <Pause className="h-3 w-3" aria-hidden />
                     )}
-                    {paused ? "Resume schedule" : "Pause schedule"}
+                    {paused ? t("header.resumeSchedule") : t("header.pauseSchedule")}
                   </button>
                 ) : null}
               </div>
@@ -347,14 +351,14 @@ export function WorkflowHeader({
               ) : (
                 <Square className="h-3.5 w-3.5" aria-hidden />
               )}
-              Cancel
+              {t("common:actions.cancel")}
             </button>
           ) : null}
           {runDisabled && runHint ? (
             <Tooltip>
               <TooltipTrigger asChild>
                 {/* A disabled button takes no pointer: the span carries the tooltip. */}
-                <span tabIndex={0} className="rounded-xl focus-ring" aria-label={`Run: ${runHint}`}>
+                <span tabIndex={0} className="rounded-xl focus-ring" aria-label={`${runLabel}: ${runHint}`}>
                   <button type="button" disabled className={cn(PRIMARY_BUTTON, "pointer-events-none")} tabIndex={-1} aria-hidden>
                     <Play className="h-4 w-4" aria-hidden />
                     {runLabel}

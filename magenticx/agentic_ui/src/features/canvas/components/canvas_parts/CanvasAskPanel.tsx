@@ -12,6 +12,7 @@
  */
 import { useState } from "react";
 import { ArrowUp } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 import type { CanvasEditPreset } from "@/shared/lib/types";
 import { cn } from "@/shared/lib/utils";
@@ -34,10 +35,11 @@ export function CanvasAskPresets({
   className?: string;
   buttonClassName?: string;
 }) {
+  const { t } = useTranslation("canvas");
   return (
-    <div role="group" aria-label="Quick changes" className={cn("flex items-center", className)}>
+    <div role="group" aria-label={t("ask.quickChanges")} className={cn("flex items-center", className)}>
       {CANVAS_ASK_PRESETS.map((item) => (
-        <CanvasHint key={item.preset} label={disabledReason ?? item.instruction} side="top">
+        <CanvasHint key={item.preset} label={disabledReason ?? t(`ask.presetHints.${item.preset}`)} side="top">
           <button
             type="button"
             aria-disabled={disabledReason ? true : undefined}
@@ -51,7 +53,7 @@ export function CanvasAskPresets({
               buttonClassName,
             )}
           >
-            {item.label}
+            {t(item.labelKey)}
           </button>
         </CanvasHint>
       ))}
@@ -69,6 +71,7 @@ export function CanvasAskForm({
   onClose: () => void;
   className?: string;
 }) {
+  const { t } = useTranslation("canvas");
   const [draft, setDraft] = useState("");
   const ready = draft.trim().length > 0;
 
@@ -81,7 +84,7 @@ export function CanvasAskForm({
       }}
     >
       <label htmlFor="canvas-ask-input" className="sr-only">
-        Ask the agent to change the selected text
+        {t("ask.inputLabel")}
       </label>
       <input
         id="canvas-ask-input"
@@ -96,14 +99,14 @@ export function CanvasAskForm({
           event.stopPropagation();
           onClose();
         }}
-        placeholder="Ask the agent to change this…"
+        placeholder={t("ask.placeholder")}
         // A one-line ask box beside a round send button: a pill like the composer, not a form field.
         className="h-9 min-w-0 flex-1 rounded-full border border-input bg-background px-3.5 text-base text-foreground placeholder:text-muted-foreground focus-ring sm:text-sm [@media(pointer:coarse)]:h-11"
       />
-      <CanvasHint label="Send to the agent" keys="Enter" side="top">
+      <CanvasHint label={t("ask.send")} keys="Enter" side="top">
         <button
           type="submit"
-          aria-label="Send to the agent"
+          aria-label={t("ask.send")}
           aria-disabled={!ready}
           className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground transition-opacity duration-150 hover:bg-primary/90 focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background aria-disabled:opacity-40 [@media(pointer:coarse)]:size-11"
         >

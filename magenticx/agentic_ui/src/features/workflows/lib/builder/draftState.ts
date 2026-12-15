@@ -10,6 +10,8 @@
  */
 import type { WorkflowSaveStatus } from "@/shared/lib/types";
 
+import { wt } from "@/features/workflows/lib/i18n";
+
 /** Quiet time after the last edit before the draft is saved on the server (plan 50 D1). */
 export const DRAFT_AUTOSAVE_MS = 1500;
 
@@ -42,18 +44,19 @@ export function saveStatusText(
   status: WorkflowSaveStatus,
   liveVersionNo: number | null,
 ): { label: string; tip: string } {
-  const live = liveVersionNo !== null ? `live: v${liveVersionNo}` : "never published";
+  const live =
+    liveVersionNo !== null ? wt("draft.live", { version: liveVersionNo }) : wt("draft.neverPublished");
   switch (status) {
     case "conflict":
-      return { label: "Changed elsewhere", tip: "Saved in another tab or window · reload to continue" };
+      return { label: wt("draft.conflict.label"), tip: wt("draft.conflict.tip") };
     case "saving":
-      return { label: "Saving…", tip: `Saving the draft · ${live}` };
+      return { label: wt("draft.saving.label"), tip: wt("draft.saving.tip", { live }) };
     case "error":
-      return { label: "Not saved", tip: "The draft couldn't be saved · click to try again" };
+      return { label: wt("draft.error.label"), tip: wt("draft.error.tip") };
     case "unsaved":
-      return { label: "Unsaved changes", tip: "Save now · Ctrl S" };
+      return { label: wt("draft.unsaved.label"), tip: wt("draft.unsaved.tip") };
     default:
-      return { label: "Saved", tip: `Draft saved · ${live}` };
+      return { label: wt("draft.saved.label"), tip: wt("draft.saved.tip", { live }) };
   }
 }
 
@@ -79,15 +82,19 @@ export function publishState({
   publishing: boolean;
 }): { label: string; enabled: boolean; tip: string } {
   const next = (latestVersionNo ?? 0) + 1;
-  const label = publishing ? "Publishing…" : liveVersionNo === null ? "Publish" : `Publish v${next}`;
-  if (publishing) return { label, enabled: false, tip: "Publishing the draft" };
-  if (errors > 0) return { label, enabled: false, tip: `Fix ${errors} issue${errors === 1 ? "" : "s"} to publish` };
-  if (!exists) return { label, enabled: false, tip: "Add a step first: the draft saves itself, then you can publish it" };
+  const label = publishing
+    ? wt("publish.publishing")
+    : liveVersionNo === null
+      ? wt("publish.label")
+      : wt("publish.labelVersion", { version: next });
+  if (publishing) return { label, enabled: false, tip: wt("publish.tip.publishing") };
+  if (errors > 0) return { label, enabled: false, tip: wt("publish.tip.fixIssues", { count: errors }) };
+  if (!exists) return { label, enabled: false, tip: wt("publish.tip.addStep") };
   if (liveVersionNo !== null && !unpublished)
-    return { label, enabled: false, tip: `Nothing new to publish · live is version ${liveVersionNo}` };
+    return { label, enabled: false, tip: wt("publish.tip.nothingNew", { version: liveVersionNo }) };
   return {
     label,
     enabled: true,
-    tip: liveVersionNo === null ? "Make this draft the live version" : `Make this draft the live version (v${next})`,
+    tip: liveVersionNo === null ? wt("publish.tip.makeLive") : wt("publish.tip.makeLiveVersion", { version: next }),
   };
 }

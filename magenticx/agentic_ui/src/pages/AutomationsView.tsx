@@ -1,6 +1,7 @@
 import { useCallback, useEffect } from "react";
 import { motion, type Variants } from "framer-motion";
 import { useSearchParams } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 
 import AutomationsPage from "@/features/automations/components/AutomationsPage";
 import {
@@ -24,6 +25,7 @@ import type { AutomationsArea } from "@/shared/lib/types";
 import { useChatWorkspaceContext } from "@/app/workspaceContext";
 import { useWorkspaceStore } from "@/shared/stores/workspaceStore";
 import { usePageEntrance } from "@/shared/hooks/usePageEntrance";
+import { PRODUCT_NAME } from "@/shared/lib/consts";
 
 const EASE = [0.22, 1, 0.36, 1] as const;
 
@@ -64,6 +66,7 @@ const PAGE_FADE: Variants = {
  *   - `?template=<id>` — the form opens filled in from that template.
  */
 export default function AutomationsView() {
+  const { t } = useTranslation("app");
   const { reduceMotion, navigate, automations, workflows } = useChatWorkspaceContext();
   const { remove: removeWorkflow, discard: discardWorkflowDraft } = useWorkflowMutations();
   const quickRun = useWorkflowQuickRun();
@@ -155,11 +158,11 @@ export default function AutomationsView() {
   // title comes back on the way out.
   useEffect(() => {
     const previous = document.title;
-    document.title = "Automations · mAgenticX";
+    document.title = t("documentTitle.automations", { product: PRODUCT_NAME });
     return () => {
       document.title = previous;
     };
-  }, []);
+  }, [t]);
 
   const pageInitial = usePageEntrance();
 

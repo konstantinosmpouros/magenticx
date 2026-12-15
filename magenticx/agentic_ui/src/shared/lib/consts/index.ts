@@ -29,6 +29,7 @@ export * from "./effort";
 export * from "./settings-events";
 export * from "./approvalModes";
 export * from "./artifacts";
+export * from "./languages";
 
 export { transformAgent } from "./transforms/agent";
 export { transformMessage } from "./transforms/message";

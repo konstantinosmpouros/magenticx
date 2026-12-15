@@ -9,6 +9,9 @@
  * chat all show the same states in the same words.
  */
 import { ApiError } from "./http";
+import { i18n } from "./i18n";
+import { formatDate } from "./i18n/format";
+import { joinWithAnd } from "./i18nRecord";
 import { ProviderBlockDetailSchema } from "./schemas";
 import type {
   AgentModelChoice,
@@ -25,13 +28,11 @@ import type {
 /** The provider that serves voice, dictation and read-aloud today (plan 47 §3.6). */
 export const SPEECH_PROVIDER_ID = "openai";
 
-const DAY_MONTH = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" });
-
 /** "3 Dec": a short date for a state line, or null when the value is not a date. */
 export function shortDate(iso: string | null): string | null {
   if (!iso) return null;
   const time = Date.parse(iso);
-  return Number.isFinite(time) ? DAY_MONTH.format(time) : null;
+  return Number.isFinite(time) ? formatDate(time, { day: "numeric", month: "short" }) : null;
 }
 
 /**
@@ -41,19 +42,25 @@ export function shortDate(iso: string | null): string | null {
 export function providerStateChip(provider: Pick<Provider, "state" | "validatedAt">): ProviderStateChip {
   switch (provider.state) {
     case "configured":
-      return { state: provider.state, label: "Saved, not tested", tone: "neutral" };
+      return { state: provider.state, label: i18n.t("common:lib.providers.chip.savedNotTested"), tone: "neutral" };
     case "validated": {
       const date = shortDate(provider.validatedAt);
-      return { state: provider.state, label: date ? `Validated ${date}` : "Validated", tone: "neutral" };
+      return {
+        state: provider.state,
+        label: date
+          ? i18n.t("common:lib.providers.chip.validatedOn", { date })
+          : i18n.t("common:lib.providers.chip.validated"),
+        tone: "neutral",
+      };
     }
     case "active":
-      return { state: provider.state, label: "Active", tone: "positive" };
+      return { state: provider.state, label: i18n.t("common:lib.providers.chip.active"), tone: "positive" };
     case "inactive":
-      return { state: provider.state, label: "Off", tone: "muted" };
+      return { state: provider.state, label: i18n.t("common:lib.providers.chip.off"), tone: "muted" };
     case "broken":
-      return { state: provider.state, label: "Key rejected", tone: "destructive" };
+      return { state: provider.state, label: i18n.t("common:lib.providers.chip.keyRejected"), tone: "destructive" };
     default:
-      return { state: "not_configured", label: "Not set up", tone: "muted" };
+      return { state: "not_configured", label: i18n.t("common:lib.providers.chip.notSetUp"), tone: "muted" };
   }
 }
 
@@ -180,8 +187,7 @@ export function providerBlockFrom(error: unknown): ProviderBlock | null {
 
 /** "OpenAI", "OpenAI and Anthropic", "OpenAI, Anthropic and Google". */
 function joinNames(names: readonly string[]): string {
-  if (names.length <= 1) return names[0] ?? "";
-  return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+  return joinWithAnd(names, (rest, last) => i18n.t("common:lib.listAnd", { rest, last }));
 }
 
 /**
@@ -199,26 +205,25 @@ export function describeProviderBlock(
   if (block.code === "provider_key_missing" || names.length === 0) {
     return {
       providers: [],
-      title: "No model provider is on",
-      description: "Set up a provider with your own key in Settings to start chatting.",
-      action: "Turn on a provider in Settings → Providers",
+      title: i18n.t("common:lib.providers.block.noneTitle"),
+      description: i18n.t("common:lib.providers.block.noneDescription"),
+      action: i18n.t("common:lib.providers.block.noneAction"),
     };
   }
   const who = joinNames(names);
-  const plural = names.length > 1;
   if (block.code === "provider_key_invalid") {
     return {
       providers: [...block.providers],
-      title: `${who} rejected your key`,
-      description: `Replace the key in Settings, or pick a model from another provider.`,
-      action: `Replace the ${who} key in Settings → Providers`,
+      title: i18n.t("common:lib.providers.block.keyInvalidTitle", { who }),
+      description: i18n.t("common:lib.providers.block.keyInvalidDescription"),
+      action: i18n.t("common:lib.providers.block.keyInvalidAction", { who }),
     };
   }
   return {
     providers: [...block.providers],
-    title: `${who} ${plural ? "are" : "is"} off. Turn ${plural ? "them" : "it"} on or pick another model.`,
-    description: "This agent's model needs a provider that is not on right now.",
-    action: `Turn on ${who} in Settings → Providers`,
+    title: i18n.t("common:lib.providers.block.offTitle", { who, count: names.length }),
+    description: i18n.t("common:lib.providers.block.offDescription"),
+    action: i18n.t("common:lib.providers.block.offAction", { who }),
   };
 }
 
@@ -285,14 +290,26 @@ export function slotStatus(
 ): ModelSlotStatus | null {
   if (slot.available) return null;
   const providerId = slotProvider(slot);
-  const name = providerId ? providerName(providers, providerId) : "a provider";
+  const name = providerId ? providerName(providers, providerId) : i18n.t("common:lib.providers.slot.aProvider");
   if (slot.reason === "provider_broken") {
-    return { reason: "provider_broken", label: `Needs ${name} · key rejected`, provider: providerId || null };
+    return {
+      reason: "provider_broken",
+      label: i18n.t("common:lib.providers.slot.needsKeyRejected", { name }),
+      provider: providerId || null,
+    };
   }
   if (slot.reason === "model_unavailable") {
-    return { reason: "model_unavailable", label: "Model unavailable", provider: providerId || null };
+    return {
+      reason: "model_unavailable",
+      label: i18n.t("common:lib.providers.slot.modelUnavailable"),
+      provider: providerId || null,
+    };
   }
-  return { reason: "provider_inactive", label: `Needs ${name} · off`, provider: providerId || null };
+  return {
+    reason: "provider_inactive",
+    label: i18n.t("common:lib.providers.slot.needsOff", { name }),
+    provider: providerId || null,
+  };
 }
 
 /**
@@ -337,10 +354,14 @@ export function agentModelStatus(
   if (!blocked && choice.runnable) return null;
   const onDefault = !blocked || blocked.spec === null;
   if (platform && onDefault && blocked?.reason !== "provider_broken") {
-    return { reason: "choose_model", label: "Choose a model to use this agent", provider: blocked?.provider ?? null };
+    return {
+      reason: "choose_model",
+      label: i18n.t("common:lib.providers.slot.chooseModel"),
+      provider: blocked?.provider ?? null,
+    };
   }
   if (blocked) return slotStatus(blocked, providers);
-  return { reason: "choose_model", label: "Choose a model to use this agent", provider: null };
+  return { reason: "choose_model", label: i18n.t("common:lib.providers.slot.chooseModel"), provider: null };
 }
 
 /**

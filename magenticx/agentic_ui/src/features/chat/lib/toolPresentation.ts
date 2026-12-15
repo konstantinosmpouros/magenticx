@@ -1,6 +1,7 @@
 import type { BundledLanguage } from "shiki";
 
 import { canvasDocumentTitle } from "@/shared/lib/canvasDocuments";
+import { i18n } from "@/shared/lib/i18n";
 import { toolLabel } from "@/shared/lib/consts";
 import type { SubagentRunStatus } from "@/shared/lib/types";
 
@@ -60,45 +61,52 @@ export const isMcpTool = (name: string, serverId?: string): boolean =>
 // ---------------------------------------------------------------------------
 
 const TITLES: Record<string, (args: ToolArgs | null) => string | null> = {
-  read_file: (a) => (str(a, "file_path") ? `Read ${basename(str(a, "file_path"))}` : null),
-  ls: (a) => `List ${displayDir(str(a, "path") || "/")}`,
-  glob: (a) => (str(a, "pattern") ? `Find ${str(a, "pattern")}` : null),
+  read_file: (a) =>
+    str(a, "file_path") ? i18n.t("chat:toolTitle.read", { name: basename(str(a, "file_path")) }) : null,
+  ls: (a) => i18n.t("chat:toolTitle.list", { name: displayDir(str(a, "path") || "/") }),
+  glob: (a) => (str(a, "pattern") ? i18n.t("chat:toolTitle.find", { pattern: str(a, "pattern") }) : null),
   grep: (a) => {
     const pattern = str(a, "pattern");
     if (!pattern) return null;
     const path = str(a, "path");
-    return `Search "${clip(pattern, 40)}"${path ? ` in ${displayDir(path)}` : ""}`;
+    return path
+      ? i18n.t("chat:toolTitle.searchIn", { pattern: clip(pattern, 40), path: displayDir(path) })
+      : i18n.t("chat:toolTitle.search", { pattern: clip(pattern, 40) });
   },
-  write_file: (a) => (str(a, "file_path") ? `Write ${basename(str(a, "file_path"))}` : null),
-  edit_file: (a) => (str(a, "file_path") ? `Edit ${basename(str(a, "file_path"))}` : null),
-  execute: (a) => (str(a, "command") ? `Run ${clip(str(a, "command"))}` : null),
-  remember: (a) => (str(a, "name") ? `Remembered "${str(a, "name")}"` : null),
-  forget: (a) => (str(a, "name") ? `Forgot "${str(a, "name")}"` : null),
+  write_file: (a) =>
+    str(a, "file_path") ? i18n.t("chat:toolTitle.write", { name: basename(str(a, "file_path")) }) : null,
+  edit_file: (a) =>
+    str(a, "file_path") ? i18n.t("chat:toolTitle.edit", { name: basename(str(a, "file_path")) }) : null,
+  execute: (a) => (str(a, "command") ? i18n.t("chat:toolTitle.run", { command: clip(str(a, "command")) }) : null),
+  remember: (a) => (str(a, "name") ? i18n.t("chat:toolTitle.remembered", { name: str(a, "name") }) : null),
+  forget: (a) => (str(a, "name") ? i18n.t("chat:toolTitle.forgot", { name: str(a, "name") }) : null),
   search_past_conversations: (a) =>
-    str(a, "query") ? `Searched past chats for "${clip(str(a, "query"), 50)}"` : null,
-  view_image: (a) => (str(a, "path") ? `View ${basename(str(a, "path"))}` : null),
-  create_skill: (a) => (str(a, "name") ? `Created skill "${str(a, "name")}"` : null),
+    str(a, "query") ? i18n.t("chat:toolTitle.searchedPast", { query: clip(str(a, "query"), 50) }) : null,
+  view_image: (a) => (str(a, "path") ? i18n.t("chat:toolTitle.view", { name: basename(str(a, "path")) }) : null),
+  create_skill: (a) => (str(a, "name") ? i18n.t("chat:toolTitle.createdSkill", { name: str(a, "name") }) : null),
   task: (a) =>
     str(a, "subagent_type")
-      ? `Hand off to the ${subagentName(str(a, "subagent_type"))} sub-agent`
+      ? i18n.t("chat:toolTitle.handOff", { name: subagentName(str(a, "subagent_type")) })
       : null,
   start_async_task: (a) =>
     str(a, "subagent_type")
-      ? `Start the ${subagentName(str(a, "subagent_type"))} sub-agent in the background`
-      : "Start a background task",
-  update_async_task: () => "Update a background task",
-  check_async_task: () => "Check a background task",
+      ? i18n.t("chat:toolTitle.startBackground", { name: subagentName(str(a, "subagent_type")) })
+      : i18n.t("chat:toolTitle.startTask"),
+  update_async_task: () => i18n.t("chat:toolTitle.updateTask"),
+  check_async_task: () => i18n.t("chat:toolTitle.checkTask"),
   list_async_tasks: (a) => {
     const filter = str(a, "status_filter");
-    return filter && filter !== "all" ? `List ${filter} background tasks` : "List background tasks";
+    return filter && filter !== "all"
+      ? i18n.t("chat:toolTitle.listTasksFiltered", { filter })
+      : i18n.t("chat:toolTitle.listTasks");
   },
-  cancel_async_task: () => "Stop a background task",
+  cancel_async_task: () => i18n.t("chat:toolTitle.stopTask"),
   // Canvas comments (plan 44 v2): the document by its canvas title. A reply
   // names it only where the thread can be found (`replyToCommentTitle`).
   reply_to_comment: () => replyToCommentTitle(),
   list_comments: (a) => listCommentsTitle(str(a, "path"), str(a, "status")),
   add_comment: (a) =>
-    str(a, "path") ? `Commented on ${canvasDocumentTitle(str(a, "path"))}` : null,
+    str(a, "path") ? i18n.t("chat:toolTitle.commentedOn", { document: canvasDocumentTitle(str(a, "path")) }) : null,
   // The user's suggestions (plan 44, Phase 4.6). Args alone: worded as done;
   // a step with its state and result is titled by `reviewSuggestionsTitle`.
   review_suggestions: (a) => reviewSuggestionsTitle(a),
@@ -355,7 +363,9 @@ export const isCommentTool = (name: string): boolean =>
 
 /** "Replied to a comment", plus the document's title when the thread is known. */
 export const replyToCommentTitle = (path?: string | null): string =>
-  path ? `Replied to a comment on ${canvasDocumentTitle(path)}` : "Replied to a comment";
+  path
+    ? i18n.t("chat:toolTitle.repliedOn", { document: canvasDocumentTitle(path) })
+    : i18n.t("chat:toolTitle.replied");
 
 export type CommentToolOutcome = { ok: true } | { ok: false; reason: string };
 
@@ -410,12 +420,20 @@ export const reviewSuggestionsTitle = (
   const decision = str(a, "decision");
   const path = str(a, "path");
   const settled = !step || step.state === "output-available" || step.state === "output-error";
-  if (!settled || (decision !== "accept" && decision !== "reject")) return "Reviewing your suggestions…";
-  const on = path ? ` on ${canvasDocumentTitle(path)}` : "";
+  if (!settled || (decision !== "accept" && decision !== "reject")) return i18n.t("chat:toolTitle.reviewing");
+  const document = path ? canvasDocumentTitle(path) : "";
   const refused =
     step?.state === "output-error" || parseSuggestionReviewResult(step?.result)?.ok === false;
-  if (refused) return `Could not ${decision === "accept" ? "apply" : "reject"} your suggestions${on}`;
-  return `${decision === "accept" ? "Applied" : "Rejected"} your suggestions${on}`;
+  if (refused) {
+    if (decision === "accept") {
+      return document ? i18n.t("chat:toolTitle.applyFailedOn", { document }) : i18n.t("chat:toolTitle.applyFailed");
+    }
+    return document ? i18n.t("chat:toolTitle.rejectFailedOn", { document }) : i18n.t("chat:toolTitle.rejectFailed");
+  }
+  if (decision === "accept") {
+    return document ? i18n.t("chat:toolTitle.appliedOn", { document }) : i18n.t("chat:toolTitle.applied");
+  }
+  return document ? i18n.t("chat:toolTitle.rejectedOn", { document }) : i18n.t("chat:toolTitle.rejected");
 };
 
 // The one read, list_comments. Its result is the plain-text listing whose
@@ -433,8 +451,12 @@ const listStatus = (value: string): CommentListStatus =>
 /** "Read the comments on brief", plus " · resolved" / " · all" when it was not the open ones. */
 export const listCommentsTitle = (path?: string | null, status?: string | null): string => {
   const which = listStatus(status ?? "");
-  const base = path ? `Read the comments on ${canvasDocumentTitle(path)}` : "Read the comments";
-  return which === "open" ? base : `${base} · ${which}`;
+  const base = path
+    ? i18n.t("chat:toolTitle.readCommentsOn", { document: canvasDocumentTitle(path) })
+    : i18n.t("chat:toolTitle.readComments");
+  return which === "open"
+    ? base
+    : i18n.t("chat:toolTitle.withStatus", { base, status: i18n.t(`chat:toolTitle.commentStatus.${which}`) });
 };
 
 export type ListedCommentThread = {
@@ -490,11 +512,11 @@ export const parseCommentListing = (result: string | undefined): CommentListing 
 
 /** "3 open threads", "1 resolved thread", "5 threads", "4 of 30 threads", "No open threads". */
 export const commentListingSummary = (listing: CommentListing): string => {
-  const kind = listing.status === "all" ? "" : `${listing.status} `;
-  if (listing.total === 0) return `No ${kind}threads`;
-  const noun = listing.total === 1 ? "thread" : "threads";
-  const count = listing.shown < listing.total ? `${listing.shown} of ${listing.total}` : `${listing.total}`;
-  return `${count} ${kind}${noun}`;
+  const status = listing.status;
+  if (listing.total === 0) return i18n.t(`chat:commentListing.none.${status}`);
+  return listing.shown < listing.total
+    ? i18n.t(`chat:commentListing.partial.${status}`, { count: listing.total, shown: listing.shown })
+    : i18n.t(`chat:commentListing.count.${status}`, { count: listing.total });
 };
 
 /** A `list_comments` refusal (`Could not list comments: …`), or null. */
@@ -588,9 +610,6 @@ export const parseTaskList = (result: string | undefined): TaskListEntry[] | nul
 // Meta (the muted note after the title)
 // ---------------------------------------------------------------------------
 
-const plural = (count: number, one: string, many = `${one}s`): string =>
-  `${count} ${count === 1 ? one : many}`;
-
 /** Short facts for the title row: line range, match counts, replacements. */
 export const toolMeta = (
   name: string,
@@ -604,51 +623,58 @@ export const toolMeta = (
     case "read_file": {
       const range = parseReadRange(result);
       if (!range) return undefined;
-      const of = range.total !== undefined && range.total !== range.last ? ` of ${range.total}` : "";
-      return `lines ${range.first}–${range.last}${of}`;
+      return range.total !== undefined && range.total !== range.last
+        ? i18n.t("chat:toolMeta.linesRangeOf", { first: range.first, last: range.last, total: range.total })
+        : i18n.t("chat:toolMeta.linesRange", { first: range.first, last: range.last });
     }
     case "ls": {
       const list = parsePathList(result);
       if (!list) return undefined;
-      return list.paths.length ? plural(list.paths.length, "item") : "empty";
+      return list.paths.length
+        ? i18n.t("chat:toolMeta.items", { count: list.paths.length })
+        : i18n.t("chat:toolMeta.empty");
     }
     case "glob": {
       const list = parsePathList(result);
       if (!list) return undefined;
-      return list.paths.length ? plural(list.paths.length, "file") : "none";
+      return list.paths.length
+        ? i18n.t("chat:toolMeta.files", { count: list.paths.length })
+        : i18n.t("chat:toolMeta.none");
     }
     case "grep": {
       const grep = parseGrep(result, a?.output_mode);
       if (!grep) return undefined;
-      if (grep.mode === "files") return plural(grep.files.length, "file");
-      if (grep.mode === "count") return plural(grep.counts.reduce((n, c) => n + c.count, 0), "match", "matches");
-      return plural(grep.files.reduce((n, f) => n + f.lines.length, 0), "match", "matches");
+      if (grep.mode === "files") return i18n.t("chat:toolMeta.files", { count: grep.files.length });
+      if (grep.mode === "count") {
+        return i18n.t("chat:toolMeta.matches", { count: grep.counts.reduce((n, c) => n + c.count, 0) });
+      }
+      return i18n.t("chat:toolMeta.matches", { count: grep.files.reduce((n, f) => n + f.lines.length, 0) });
     }
     case "edit_file":
-      return a?.replace_all === true ? "all occurrences" : undefined;
+      return a?.replace_all === true ? i18n.t("chat:toolMeta.allOccurrences") : undefined;
     // The command panel's footer says how it ended; the row keeps only its time.
     case "execute":
       return undefined;
     case "search_past_conversations": {
       const hits = parsePastChats(result);
-      return hits ? plural(hits.length, "match", "matches") : undefined;
+      return hits ? i18n.t("chat:toolMeta.matches", { count: hits.length }) : undefined;
     }
     // The task's status shows once, as the icon beside its name.
     case "check_async_task":
       return undefined;
     case "list_async_tasks": {
       const list = parseTaskList(result);
-      return list ? plural(list.length, "task") : undefined;
+      return list ? i18n.t("chat:toolMeta.tasks", { count: list.length }) : undefined;
     }
     case "reply_to_comment":
     case "add_comment":
-      return parseCommentToolResult(result)?.ok === false ? "not posted" : undefined;
+      return parseCommentToolResult(result)?.ok === false ? i18n.t("chat:toolMeta.notPosted") : undefined;
     case LIST_COMMENTS_TOOL:
-      return commentListingRefusal(result) ? "not read" : undefined;
+      return commentListingRefusal(result) ? i18n.t("chat:toolMeta.notRead") : undefined;
     case "view_image": {
       const region = asToolArgs(a?.region);
       return region && typeof region.width === "number" && typeof region.height === "number"
-        ? `region ${region.width}×${region.height}`
+        ? i18n.t("chat:toolMeta.region", { width: region.width, height: region.height })
         : undefined;
     }
     default:

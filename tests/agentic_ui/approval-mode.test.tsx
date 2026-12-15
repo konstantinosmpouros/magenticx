@@ -14,6 +14,7 @@ vi.mock("@/shared/lib/api", async (importOriginal) => ({
   ...api,
 }));
 
+import { EffortScale } from "@/features/chat/components/EffortScale";
 import { RunSettingsPicker } from "@/features/chat/components/RunSettingsPicker";
 import { HitlInputTakeover } from "@/features/chat/components/HitlInputTakeover";
 import { useApprovalMode } from "@/features/chat/hooks/useApprovalMode";
@@ -36,23 +37,16 @@ beforeEach(() => {
   api.setLastApprovalMode.mockReset().mockImplementation(async (_u, mode) => mode);
 });
 
-describe("the run settings button", () => {
-  it("shows the mode and the effort, and switches both from one panel", async () => {
+describe("the approval button", () => {
+  it("shows the mode and switches it from its panel", async () => {
     const onModeChange = vi.fn();
-    const onEffortChange = vi.fn();
     render(
       <TooltipProvider>
-        <RunSettingsPicker
-          mode="ask_changes"
-          onModeChange={onModeChange}
-          efforts={["low", "medium", "high"]}
-          effort="medium"
-          onEffortChange={onEffortChange}
-        />
+        <RunSettingsPicker mode="ask_changes" onModeChange={onModeChange} />
       </TooltipProvider>,
     );
-    const button = screen.getByRole("button", { name: "Run settings: Ask before changes, Medium effort" });
-    expect(button).toHaveTextContent("Edits·Med");
+    const button = screen.getByRole("button", { name: "Run settings: Ask before changes" });
+    expect(button).toHaveTextContent("Edits");
     fireEvent.click(button);
     const dialog = await screen.findByRole("dialog");
     const modes = within(dialog).getByRole("radiogroup");
@@ -64,33 +58,31 @@ describe("the run settings button", () => {
       "Autopilot",
     ]);
     expect(modeTabs[1]).toHaveAttribute("aria-checked", "true");
-    expect(within(dialog).getByText("Built-in edits, code and every MCP tool ask; reading runs")).toBeInTheDocument();
+    expect(within(dialog).getByText("Asks before edits, code and MCP")).toBeInTheDocument();
+    // The effort moved to the agent picker.
+    expect(within(dialog).queryByRole("slider")).toBeNull();
     fireEvent.click(modeTabs[3]);
     expect(onModeChange).toHaveBeenCalledWith("autopilot");
+  });
+});
 
-    // A slider over only the levels the model takes: keys, and a drag along the track.
-    const slider = within(dialog).getByRole("slider", { name: "Effort" });
+describe("the effort scale", () => {
+  it("snaps to the levels the model takes, by keys and by a drag", () => {
+    const onChange = vi.fn();
+    render(<EffortScale efforts={["low", "medium", "high"]} effort="medium" onChange={onChange} />);
+    const slider = screen.getByRole("slider", { name: "Effort" });
     expect(slider).toHaveAttribute("aria-valuetext", "Medium");
     expect(slider).toHaveAttribute("aria-valuemax", "2");
     fireEvent.keyDown(slider, { key: "ArrowRight" });
-    expect(onEffortChange).toHaveBeenLastCalledWith("high");
+    expect(onChange).toHaveBeenLastCalledWith("high");
     fireEvent.keyDown(slider, { key: "Home" });
-    expect(onEffortChange).toHaveBeenLastCalledWith("low");
+    expect(onChange).toHaveBeenLastCalledWith("low");
     slider.getBoundingClientRect = () => ({ left: 0, width: 200, top: 0, height: 24, right: 200, bottom: 24, x: 0, y: 0, toJSON: () => ({}) }) as DOMRect;
     fireEvent.pointerDown(slider, { clientX: 20, pointerId: 1 });
-    expect(onEffortChange).toHaveBeenLastCalledWith("low");
+    expect(onChange).toHaveBeenLastCalledWith("low");
     fireEvent.pointerMove(slider, { clientX: 190, pointerId: 1 });
-    expect(onEffortChange).toHaveBeenLastCalledWith("high");
+    expect(onChange).toHaveBeenLastCalledWith("high");
     fireEvent.pointerUp(slider, { pointerId: 1 });
-  });
-
-  it("hides the effort where the model takes none", () => {
-    render(
-      <TooltipProvider>
-        <RunSettingsPicker mode="autopilot" onModeChange={vi.fn()} efforts={[]} effort={null} onEffortChange={vi.fn()} />
-      </TooltipProvider>,
-    );
-    expect(screen.getByRole("button", { name: "Run settings: Autopilot" })).toHaveTextContent("Auto");
   });
 });
 

@@ -1,5 +1,6 @@
 import type { WorkflowTemplateRefLabel } from "@/shared/lib/types";
 import { TEMPLATE_CHIP, TEMPLATE_CHIP_INVALID, TEMPLATE_CHIP_SEP, TEMPLATE_CHIP_SOURCE } from "./consts";
+import { wt } from "@/features/workflows/lib/i18n";
 import { parseTemplate } from "./templates";
 
 /**
@@ -32,7 +33,7 @@ function paintChip(chip: HTMLElement, describe: DescribeRef) {
   const doc = chip.ownerDocument;
   chip.replaceChildren();
   chip.className = ref.valid ? TEMPLATE_CHIP : TEMPLATE_CHIP_INVALID;
-  chip.title = ref.valid ? path : `This field can't read '${path}'`;
+  chip.title = ref.valid ? path : wt("templates.cantRead", { path });
   chip.dataset.valid = String(ref.valid);
   if (ref.valid) {
     const source = doc.createElement("span");

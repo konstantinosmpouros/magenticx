@@ -247,6 +247,12 @@ class UserPreferencesTable(Base):
     onboarding = Column(
         JSON().with_variant(JSONB(), "postgresql"), nullable=False, default=dict, server_default="{}"
     )
+    # The interface language (plan 54, migration 0083): "en" | "el"; NULL =
+    # follow the browser. Validated against the schema's UI_LANGUAGES (no DB
+    # CHECK, so a new language needs no migration); unknown values read as
+    # NULL. Kept out of the full-replace preferences payload; written by
+    # ``PUT /v1/preferences/{uid}/ui-language`` only.
+    ui_language = Column(String(16), nullable=True)
     updated_at = Column(DateTime, server_default=func.now(), onupdate=func.now(), nullable=False)
 
     user = relationship("UserTable", back_populates="preferences")

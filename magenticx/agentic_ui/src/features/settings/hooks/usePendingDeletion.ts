@@ -1,6 +1,7 @@
 import { useCallback, useState } from "react";
 
 import { cancelAccountDeletion, refreshSession } from "@/shared/lib/api";
+import { i18n } from "@/shared/lib/i18n";
 
 // The pending-deletion screen's one action that changes anything: cancel.
 //
@@ -22,7 +23,7 @@ export function usePendingDeletion(userId: string | null | undefined) {
       await refreshSession(false);
       window.location.assign("/");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not cancel the deletion.");
+      setError(err instanceof Error ? err.message : i18n.t("settings:deletion.cancelFailed"));
       setCancelling(false);
     }
   }, [userId, cancelling]);

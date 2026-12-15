@@ -9,6 +9,7 @@ import type {
 } from "@/shared/lib/types";
 import { DETAIL_TABS, VIEW_MOTION } from "@/features/workflows/lib/consts";
 import { executionStateWrites, formatClock, formatDuration } from "@/features/workflows/lib/format";
+import type { WorkflowsKey } from "@/features/workflows/lib/i18n";
 import { EXECUTION_STATUS_META } from "@/features/workflows/lib/status";
 import { AgentActivity } from "./AgentActivity";
 import { ApprovalCard } from "./ApprovalCard";
@@ -19,6 +20,7 @@ import { StepInput, StepOutput } from "./StepOutput";
 import { ValueTree } from "./ValueTree";
 import { Segmented } from "@/shared/ui/segmented";
 import { PanelSection } from "@/shared/ui/panel";
+import { useTranslation } from "react-i18next";
 
 type ExecutionDetailsProps = {
   execution: WorkflowExecution;
@@ -35,24 +37,26 @@ type ExecutionDetailsProps = {
   extra?: React.ReactNode;
 };
 
-const STATE_EMPTY: Partial<Record<WorkflowExecution["status"], string>> = {
-  running: "Nothing saved yet — the step is still running.",
-  waiting: "Nothing saved yet — the step is waiting.",
-  failed: "The step failed, so it saved nothing.",
-  cancelled: "The step was cancelled, so it saved nothing.",
+/** Why the Saved tab is empty, by status ("workflows" keys). */
+const STATE_EMPTY: Partial<Record<WorkflowExecution["status"], WorkflowsKey>> = {
+  running: "details.stateEmpty.running",
+  waiting: "details.stateEmpty.waiting",
+  failed: "details.stateEmpty.failed",
+  cancelled: "details.stateEmpty.cancelled",
 };
 
 function StateTab({ execution }: { execution: WorkflowExecution }) {
+  const { t } = useTranslation("workflows");
   const writes = React.useMemo(() => executionStateWrites(execution), [execution]);
   if (!writes.length) {
     return (
       <p className="rounded-xl bg-muted/30 px-3 py-2.5 text-xs italic text-muted-foreground">
-        {STATE_EMPTY[execution.status] ?? "This step saved nothing."}
+        {t(STATE_EMPTY[execution.status] ?? "details.stateEmpty.none")}
       </p>
     );
   }
   return (
-    <ul className="space-y-2" aria-label="Saved to state">
+    <ul className="space-y-2" aria-label={t("details.savedToState")}>
       {writes.map((write, index) => (
         <li
           key={`${write.kind}-${write.path}-${index}`}
@@ -102,6 +106,7 @@ export function ExecutionDetails({
   hideTitle = false,
   extra = null,
 }: ExecutionDetailsProps) {
+  const { t } = useTranslation("workflows");
   const [tab, setTab] = React.useState<WorkflowDetailTab>("output");
   const reduceMotion = useReducedMotion();
   const meta = EXECUTION_STATUS_META[execution.status];
@@ -109,14 +114,14 @@ export function ExecutionDetails({
   const calls = execution.toolCalls.length;
   const options = DETAIL_TABS.filter((entry) => entry.id !== "tools" || calls > 0).map((entry) => ({
     id: entry.id,
-    label: entry.id === "tools" ? `${entry.label} (${calls})` : entry.label,
+    label: entry.id === "tools" ? `${t(entry.label)} (${calls})` : t(entry.label),
   }));
   // A view this execution does not have (no tool calls) shows its Output.
   const shown: WorkflowDetailTab = options.some((entry) => entry.id === tab) ? tab : "output";
-  const shownLabel = options.find((entry) => entry.id === shown)?.label ?? "Output";
+  const shownLabel = options.find((entry) => entry.id === shown)?.label ?? t("view.tabs.output");
 
   return (
-    <section aria-label={`${label} details`} className="min-w-0 space-y-6">
+    <section aria-label={t("details.label", { step: label })} className="min-w-0 space-y-6">
       {!hideTitle ? (
         <header className="flex min-w-0 items-start gap-3">
           <KindTile kind={kind} size="md" className="mt-0.5" />
@@ -127,7 +132,7 @@ export function ExecutionDetails({
               </h3>
               {passes > 1 ? (
                 <span className="rounded-md bg-muted px-1.5 py-0.5 text-[11px] font-medium tabular-nums text-muted-foreground">
-                  Run {execution.iteration}
+                  {t("templates.run", { index: execution.iteration })}
                 </span>
               ) : null}
               <StatusChip meta={meta} />
@@ -136,7 +141,7 @@ export function ExecutionDetails({
                   className="rounded-md bg-muted px-1.5 py-0.5 text-[11px] font-medium tabular-nums text-muted-foreground"
                   data-testid="execution-attempt"
                 >
-                  Attempt {execution.attempt}
+                  {t("details.attempt", { attempt: execution.attempt })}
                 </span>
               ) : null}
             </div>
@@ -178,7 +183,7 @@ export function ExecutionDetails({
               {execution.error.code ? (
                 <code className="mr-1.5 font-mono text-xs">{execution.error.code}</code>
               ) : null}
-              Failed
+              {t("status.failed")}
             </p>
             <p className="whitespace-pre-wrap break-words text-[13px] leading-5 text-foreground [overflow-wrap:anywhere]">
               {execution.error.message}
@@ -199,9 +204,9 @@ export function ExecutionDetails({
 
       {extra}
 
-      <PanelSection label="Data">
+      <PanelSection label={t("details.data")}>
         <Segmented
-          ariaLabel="Execution data"
+          ariaLabel={t("details.dataAria")}
           value={shown}
           onChange={setTab}
           options={options}

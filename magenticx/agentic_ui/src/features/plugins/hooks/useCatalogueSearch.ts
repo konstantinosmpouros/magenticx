@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { i18n } from "@/shared/lib/i18n";
 
 import { searchCatalogue } from "@/shared/lib/api";
 import { CATALOG_SEARCH_DEBOUNCE_MS } from "@/shared/lib/consts";
@@ -61,7 +62,7 @@ export function useCatalogueSearch(
         .catch((err: unknown) => {
           // An aborted request was superseded by a newer query — not an error.
           if (controller.signal.aborted) return;
-          setError(err instanceof Error ? err.message : "Could not search the catalogue.");
+          setError(err instanceof Error ? err.message : i18n.t("plugins:errors.searchCatalogue"));
           setLoading(false);
         });
     }, CATALOG_SEARCH_DEBOUNCE_MS);

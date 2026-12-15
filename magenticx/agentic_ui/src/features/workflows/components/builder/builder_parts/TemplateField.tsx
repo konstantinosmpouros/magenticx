@@ -13,6 +13,7 @@ import {
   templatePathMatches,
 } from "@/features/workflows/lib/builder/templates";
 import { TemplateInput, type TemplateInputHandle } from "./TemplateInput";
+import { useTranslation } from "react-i18next";
 
 /** A source's small icon tile: the step's kind glyph in its accent, or the inputs / variables glyph. */
 export function TemplateSourceIcon({ source, className }: { source: Pick<WorkflowTemplateSource, "group" | "kind">; className?: string }) {
@@ -63,6 +64,7 @@ export function TemplateHelper({
   bare?: boolean;
   className?: string;
 }) {
+  const { t } = useTranslation("workflows");
   const [open, setOpen] = React.useState(false);
   const [query, setQuery] = React.useState("");
   /** A pick moves focus into the field: the popover must not pull it back to its button. */
@@ -76,7 +78,7 @@ export function TemplateHelper({
     setQuery("");
     onPick(path);
   };
-  const label = bare ? "Pick a value to check" : "Insert a value from the run";
+  const label = bare ? t("templateField.pickValue") : t("templateField.insertValue");
   return (
     <Popover
       open={open}
@@ -112,8 +114,8 @@ export function TemplateHelper({
             type="search"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Search data"
-            aria-label="Search data"
+            placeholder={t("templateField.search")}
+            aria-label={t("templateField.search")}
             className={cn(INPUT_SM, "pl-8")}
           />
         </div>
@@ -142,8 +144,8 @@ export function TemplateHelper({
                 </div>
               ))}
               {more.length ? (
-                <div role="group" aria-label="More" className="mt-1 border-t border-border/50 py-1">
-                  <p className="px-2 pb-0.5 pt-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">More</p>
+                <div role="group" aria-label={t("templateField.more")} className="mt-1 border-t border-border/50 py-1">
+                  <p className="px-2 pb-0.5 pt-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">{t("templateField.more")}</p>
                   {more.map((entry) => (
                     <button
                       key={entry.path}
@@ -164,8 +166,8 @@ export function TemplateHelper({
           ) : (
             <p className="px-2 py-3 text-xs leading-relaxed text-muted-foreground">
               {paths.length
-                ? "Nothing matches."
-                : "Nothing to read yet: declare inputs in the workflow's settings, add a Set step, or connect a step before this one."}
+                ? t("toolArgs.noMatch")
+                : t("templateField.nothing")}
             </p>
           )}
         </div>

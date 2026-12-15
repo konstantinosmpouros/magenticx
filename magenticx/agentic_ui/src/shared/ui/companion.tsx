@@ -373,8 +373,11 @@ function CompanionEffects() {
 
       {/* Sleeping: "z"s drifting up from the top right. */}
       <g className="companion-fx-sleep">
+        {/* eslint-disable-next-line no-restricted-syntax -- a drawn glyph, not words */}
         <text className="companion-z companion-z-1" x="72" y="24">z</text>
+        {/* eslint-disable-next-line no-restricted-syntax -- a drawn glyph, not words */}
         <text className="companion-z companion-z-2" x="72" y="24">z</text>
+        {/* eslint-disable-next-line no-restricted-syntax -- a drawn glyph, not words */}
         <text className="companion-z companion-z-3" x="72" y="24">z</text>
       </g>
 

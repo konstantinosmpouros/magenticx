@@ -1,3 +1,5 @@
+import type { TFunction } from "i18next";
+import { useTranslation } from "react-i18next";
 import { useMemo, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Clock3, Paperclip, SendHorizontal, ShieldAlert, X } from "lucide-react";
@@ -61,20 +63,21 @@ function QueuedIcon() {
  * ends if the agent finishes first; a slash command first in line always waits
  * for the end, because it is a turn of its own.
  */
-function queuedHint(first: QueuedMessage, count: number): string {
-  if (first.commandName) return "Sent when this answer ends";
-  return count > 1 ? "Read at the next step, or sent together after this answer" : "Read at the next step, or sent after this answer";
+function queuedHint(t: TFunction<"chat">, first: QueuedMessage, count: number): string {
+  if (first.commandName) return t("queue.hintCommand");
+  return count > 1 ? t("queue.hintMany") : t("queue.hintOne");
 }
 
 /** What a queued line shows: its slash command, its text (or its files). */
 function QueuedText({ message }: { message: QueuedMessage }) {
+  const { t } = useTranslation("chat");
   return (
     <QueueItemContent title={message.content}>
       {message.commandName ? <span className="font-medium text-primary">/{message.commandName} </span> : null}
       {message.content ||
         (message.attachmentCount
-          ? `${message.attachmentCount} file${message.attachmentCount === 1 ? "" : "s"}`
-          : "Your message")}
+          ? t("queue.files", { count: message.attachmentCount })
+          : t("queue.yourMessage"))}
       {message.content && message.attachmentCount ? (
         <span className="ml-1.5 inline-flex items-center gap-0.5 align-middle text-muted-foreground">
           <Paperclip className="h-3 w-3" aria-hidden="true" />
@@ -86,13 +89,14 @@ function QueuedText({ message }: { message: QueuedMessage }) {
 }
 
 function CancelButton({ message, onCancel }: { message: QueuedMessage; onCancel: (id: string) => void }) {
+  const { t } = useTranslation("chat");
   if (!message.id) return null;
   const id = message.id;
   return (
     <QueueItemAction
       onClick={() => onCancel(id)}
-      aria-label={`Cancel the queued message: ${message.content || "your message"}`}
-      title="Cancel — it goes back into the composer"
+      aria-label={t("queue.cancelAria", { message: message.content || t("queue.yourMessageLower") })}
+      title={t("queue.cancelTitle")}
     >
       <X className="h-3.5 w-3.5" aria-hidden="true" />
     </QueueItemAction>
@@ -100,17 +104,17 @@ function CancelButton({ message, onCancel }: { message: QueuedMessage; onCancel:
 }
 
 function SendNowButton({ onSendNow, count }: { onSendNow: () => void; count: number }) {
-  const what = count > 1 ? `these ${count} messages` : "this message";
+  const { t } = useTranslation("chat");
   return (
     <button
       type="button"
       onClick={onSendNow}
-      aria-label={`Send now: stop the answer and send ${what}`}
-      title={`Send now — stops the answer and sends ${what}`}
+      aria-label={count > 1 ? t("queue.sendNowManyAria", { count }) : t("queue.sendNowOneAria")}
+      title={count > 1 ? t("queue.sendNowManyTitle", { count }) : t("queue.sendNowOneTitle")}
       className="relative flex h-7 flex-shrink-0 items-center gap-1 rounded-full bg-primary/10 px-2.5 font-medium text-primary transition-colors duration-150 after:absolute after:-inset-1.5 after:content-[''] hover:bg-primary/20 focus-ring"
     >
       <SendHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
-      <span className="hidden sm:inline">Send now</span>
+      <span className="hidden sm:inline">{t("queue.sendNow")}</span>
     </button>
   );
 }
@@ -124,6 +128,7 @@ function SendNowButton({ onSendNow, count }: { onSendNow: () => void; count: num
  * the composer over the way a run's own approval does.
  */
 export function ComposerTaskNotices({ queuedMessages, onCancelQueued, onSendNow }: ComposerTaskNoticesProps) {
+  const { t } = useTranslation("chat");
   const tasks = useBackgroundTasksContext();
   const reduceMotion = useReducedMotion();
   const waiting = useMemo(() => (tasks ? waitingTasks(tasks.tree) : []), [tasks]);
@@ -150,15 +155,15 @@ export function ComposerTaskNotices({ queuedMessages, onCancelQueued, onSendNow 
             <ShieldAlert className="h-3.5 w-3.5 flex-shrink-0 text-warning" aria-hidden="true" />
             <span className="min-w-0 flex-1 truncate text-foreground">
               <span className="font-medium">{toTitleCase(task.name)}</span>
-              <span className="text-muted-foreground"> is waiting for your approval</span>
+              <span className="text-muted-foreground">{t("queue.waitingApproval")}</span>
             </span>
             <button
               type="button"
               onClick={() => tasks?.openTask(task.taskId)}
-              aria-label={`Review ${task.name}'s approval`}
+              aria-label={t("queue.reviewAria", { name: task.name })}
               className="relative min-h-[2rem] flex-shrink-0 rounded-full px-2.5 font-medium text-primary transition-colors duration-150 after:absolute after:-inset-1.5 after:content-[''] hover:bg-primary/10 focus-ring"
             >
-              Review
+              {t("queue.review")}
             </button>
           </motion.div>
         ))}
@@ -170,16 +175,16 @@ export function ComposerTaskNotices({ queuedMessages, onCancelQueued, onSendNow 
             exit={exit}
             className={TRAY}
             role="status"
-            aria-label={count > 1 ? `${count} queued messages` : "Queued message"}
+            aria-label={count > 1 ? t("queue.queuedCount", { count }) : t("queue.queuedOne")}
           >
             <Queue>
               <QueueSection open={open || count === 1} onOpenChange={setOpen}>
                 <div className="flex min-w-0 items-center gap-2 pl-0.5">
                   {count > 1 ? (
-                    <QueueSectionTrigger aria-label={open ? "Hide the queued messages" : "Show the queued messages"}>
+                    <QueueSectionTrigger aria-label={open ? t("queue.hide") : t("queue.show")}>
                       <QueueSectionLabel
                         icon={<QueuedIcon />}
-                        label="Queued"
+                        label={t("queue.queued")}
                         count={count}
                       />
                     </QueueSectionTrigger>
@@ -187,11 +192,11 @@ export function ComposerTaskNotices({ queuedMessages, onCancelQueued, onSendNow 
                     <QueueSectionLabel
                       className="px-1.5 py-1 text-muted-foreground"
                       icon={<QueuedIcon />}
-                      label="Queued"
+                      label={t("queue.queued")}
                     />
                   )}
                   <span className="hidden min-w-0 flex-1 truncate text-[11px] text-muted-foreground md:inline">
-                    {queuedHint(first, count)}
+                    {queuedHint(t, first, count)}
                   </span>
                   <span className="flex-1 md:hidden" />
                   {onSendNow ? <SendNowButton onSendNow={onSendNow} count={count} /> : null}

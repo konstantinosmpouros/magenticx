@@ -8,6 +8,7 @@ import {
 } from "@/shared/lib/consts/approvalModes";
 import { approvalModeRunsUnasked } from "@/features/workflows/lib/builder/agentStep";
 import { ChoiceSelect } from "./Controls";
+import { useTranslation } from "react-i18next";
 
 /**
  * An agent step's approval mode (`approval_mode`, plan 50 R9): the chat's
@@ -32,6 +33,7 @@ export function AgentApprovalField({
   invalid?: boolean;
   describedBy?: string;
 }) {
+  const { t } = useTranslation("workflows");
   const unasked = approvalModeRunsUnasked(value) && !guarded;
   return (
     <div className="min-w-0 space-y-1.5">
@@ -45,12 +47,12 @@ export function AgentApprovalField({
       />
       <p className="flex items-start gap-1.5 text-xs leading-5 text-muted-foreground" data-testid="agent-approval-hint">
         <ShieldCheck className="mt-0.5 h-3.5 w-3.5 flex-shrink-0 text-primary" aria-hidden />
-        <span>{APPROVAL_MODE_HINTS[value]}. A call that asks pauses the run until you answer it.</span>
+        <span>{t("approvalField.hint", { mode: APPROVAL_MODE_HINTS[value] })}</span>
       </p>
       {unasked ? (
         <p className="flex items-start gap-1.5 text-xs leading-5 text-[hsl(var(--warning))]" role="note">
           <ShieldAlert className="mt-0.5 h-3.5 w-3.5 flex-shrink-0" aria-hidden />
-          <span>Nobody checks its other calls: add an Approval step before it, or ask before changes.</span>
+          <span>{t("approvalField.unasked")}</span>
         </p>
       ) : null}
     </div>

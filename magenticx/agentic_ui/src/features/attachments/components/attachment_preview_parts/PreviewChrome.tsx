@@ -1,5 +1,6 @@
 import * as React from "react";
 import { Check, Copy, Download, FileType2, Loader2, X, XCircle } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 import { fileIcon, fileIconTone } from "@/shared/lib/fileKind";
 import type { UserFileType } from "@/shared/lib/types";
@@ -27,6 +28,7 @@ function HeaderButton({ label, className, children, ...props }: HeaderButtonProp
 
 /** Copies the file's text; the icon turns into a check for a moment once it did. */
 function CopyTextButton({ text }: { text: string }) {
+  const { t } = useTranslation(["attachments", "common"]);
   const [copied, setCopied] = React.useState(false);
 
   React.useEffect(() => {
@@ -46,7 +48,7 @@ function CopyTextButton({ text }: { text: string }) {
   };
 
   return (
-    <HeaderButton label={copied ? "Copied" : "Copy"} className="w-9" onClick={() => void handleCopy()}>
+    <HeaderButton label={copied ? t("preview.copied") : t("common:actions.copy")} className="w-9" onClick={() => void handleCopy()}>
       {copied ? <Check className="h-4 w-4" aria-hidden /> : <Copy className="h-4 w-4" aria-hidden />}
     </HeaderButton>
   );
@@ -77,6 +79,7 @@ export function PreviewHeader({
   onDownload,
   onClose,
 }: PreviewHeaderProps) {
+  const { t } = useTranslation("attachments");
   const Icon = fileIcon(fileType, name);
   return (
     <header className="flex h-16 shrink-0 items-center gap-3 border-b border-border/50 pl-4 pr-3 sm:px-5">
@@ -96,12 +99,12 @@ export function PreviewHeader({
       </div>
       <div className="flex shrink-0 items-center gap-1">
         {copyText != null ? <CopyTextButton text={copyText} /> : null}
-        <HeaderButton label="Download" className="w-9 sm:w-auto sm:px-3" onClick={onDownload}>
+        <HeaderButton label={t("preview.download")} className="w-9 sm:w-auto sm:px-3" onClick={onDownload}>
           <Download className="h-4 w-4" aria-hidden />
-          <span className="hidden sm:inline">Download</span>
+          <span className="hidden sm:inline">{t("preview.download")}</span>
         </HeaderButton>
         <span className="mx-1 h-5 w-px bg-border/70" aria-hidden />
-        <HeaderButton label="Close preview" className="w-9" onClick={onClose}>
+        <HeaderButton label={t("preview.close")} className="w-9" onClick={onClose}>
           <X className="h-[18px] w-[18px]" aria-hidden />
         </HeaderButton>
       </div>
@@ -110,7 +113,8 @@ export function PreviewHeader({
 }
 
 /** A quiet "opening" state over the body, on the panel's own surface. */
-export function PreviewLoading({ label = "Opening preview…" }: { label?: string }) {
+export function PreviewLoading({ label }: { label?: string }) {
+  const { t } = useTranslation("attachments");
   return (
     <div
       role="status"
@@ -118,7 +122,7 @@ export function PreviewLoading({ label = "Opening preview…" }: { label?: strin
     >
       <div className="flex items-center gap-2.5 text-sm text-muted-foreground">
         <Loader2 className="h-4 w-4 animate-spin text-primary" aria-hidden />
-        <span>{label}</span>
+        <span>{label ?? t("preview.opening")}</span>
       </div>
     </div>
   );
@@ -138,6 +142,7 @@ export function PreviewMessage({
   onDownload,
   tone = "default",
 }: PreviewMessageProps) {
+  const { t } = useTranslation("attachments");
   const Icon = tone === "error" ? XCircle : FileType2;
   return (
     <div className="flex h-full items-center justify-center p-6">
@@ -155,7 +160,7 @@ export function PreviewMessage({
         {onDownload ? (
           <Button type="button" variant="outline" className="mt-5 gap-2" onClick={onDownload}>
             <Download className="h-4 w-4" aria-hidden />
-            Download original file
+            {t("preview.downloadOriginal")}
           </Button>
         ) : null}
       </div>

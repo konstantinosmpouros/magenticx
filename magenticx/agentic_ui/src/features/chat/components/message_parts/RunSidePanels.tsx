@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { Fragment, useMemo, useState } from "react";
 import { Bot, ChevronRight, ListChecks } from "lucide-react";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/shared/ui/sheet";
@@ -46,6 +47,7 @@ type PlanSidePanelProps = {
 };
 
 export function PlanSidePanel({ plan, timings, open, onOpenChange }: PlanSidePanelProps) {
+  const { t } = useTranslation("chat");
   const answer = useMemo(
     () =>
       buildPlanAnswer({
@@ -74,12 +76,12 @@ export function PlanSidePanel({ plan, timings, open, onOpenChange }: PlanSidePan
             >
               <ListChecks className="relative h-4 w-4" aria-hidden />
             </ProgressRing>
-            Plan
+            {t("runPanels.plan")}
           </SheetTitle>
-          <SheetDescription>{answer ? planProgressLabel(answer) : "No steps"}</SheetDescription>
+          <SheetDescription>{answer ? planProgressLabel(answer) : t("runPanels.noSteps")}</SheetDescription>
         </SheetHeader>
         <div className="scrollbar-muted min-h-0 flex-1 overflow-y-auto px-4 py-3">
-          {answer ? <PlanChecklist steps={answer.steps} label="Plan" /> : null}
+          {answer ? <PlanChecklist steps={answer.steps} label={t("runPanels.plan")} /> : null}
         </div>
       </SheetContent>
     </Sheet>
@@ -102,6 +104,7 @@ export function SubagentsSidePanel({
   open,
   onOpenChange,
 }: SubagentsSidePanelProps) {
+  const { t } = useTranslation("chat");
   // Spawned only. A sub-agent block is opened by TASK_SUBAGENT, which fires when
   // the orchestrator *calls* the `task` tool — before the HITL gate. A call the
   // user rejected leaves an unspawned block behind: it is a refused tool
@@ -128,11 +131,11 @@ export function SubagentsSidePanel({
             <span className="flex h-8 w-8 items-center justify-center rounded-xl border border-border bg-secondary/55 text-primary">
               <Bot className="h-4 w-4" />
             </span>
-            Sub-agents
+            {t("runPanels.subagents")}
           </SheetTitle>
           <SheetDescription>
-            {subagents.length} delegated task{subagents.length === 1 ? "" : "s"} in this run
-            {nestedCount ? ` — ${nestedCount} by other sub-agents` : ""}
+            {t("runPanels.delegated", { count: subagents.length })}
+            {nestedCount ? t("runPanels.nested", { count: nestedCount }) : ""}
           </SheetDescription>
         </SheetHeader>
         {/* Block container, NOT flex-col: SubagentCard's root is overflow-hidden,
@@ -150,7 +153,7 @@ export function SubagentsSidePanel({
             />
           ))}
           {!subagents.length ? (
-            <p className="px-1 text-sm text-muted-foreground">No sub-agent activity in this run.</p>
+            <p className="px-1 text-sm text-muted-foreground">{t("runPanels.noActivity")}</p>
           ) : null}
         </div>
       </SheetContent>
@@ -189,6 +192,7 @@ function TaskSidePanelBody({
   task: AsyncTask;
   tasks: BackgroundTasksContextValue;
 }) {
+  const { t } = useTranslation("chat");
   const { tree, openTask, stopTask } = tasks;
   const status = taskDisplayStatus(tree, task.taskId) ?? task.status;
   const active = !isTaskSettled(task.status);
@@ -216,7 +220,7 @@ function TaskSidePanelBody({
     <>
       <SheetHeader className="space-y-2 border-b border-border/70 px-5 py-4 text-left">
         {ancestry.length > 1 ? (
-          <nav aria-label="Task path" className="min-w-0 pr-8">
+          <nav aria-label={t("runPanels.taskPath")} className="min-w-0 pr-8">
             <ol className="flex min-w-0 flex-wrap items-center gap-x-1 gap-y-0.5 text-xs text-muted-foreground">
               {ancestry.map((step, index) => {
                 const last = index === ancestry.length - 1;
@@ -305,7 +309,7 @@ function TaskSidePanelBody({
             />
           </div>
         ) : active ? (
-          <div className="space-y-2" aria-label="Loading the task's activity">
+          <div className="space-y-2" aria-label={t("runPanels.loadingActivity")}>
             <div className="loading-skeleton h-4 w-3/4 rounded-full" />
             <div className="loading-skeleton h-4 w-1/2 rounded-full" />
           </div>
@@ -320,8 +324,8 @@ function TaskSidePanelBody({
           </p>
         ) : null}
         {children.length ? (
-          <section aria-label="Sub-agents" className="space-y-1.5">
-            <p className="px-1 text-xs text-muted-foreground">Sub-agents</p>
+          <section aria-label={t("runPanels.subagents")} className="space-y-1.5">
+            <p className="px-1 text-xs text-muted-foreground">{t("runPanels.subagents")}</p>
             <TaskTreeCards roots={children} tasks={tasks} defaultCollapsedSections />
           </section>
         ) : null}

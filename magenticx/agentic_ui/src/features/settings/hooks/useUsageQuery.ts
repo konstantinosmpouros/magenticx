@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { i18n } from "@/shared/lib/i18n";
+
 /**
  * useUsageQuery — load one Usage-tab page's data, keyed by what it shows.
  *
@@ -33,7 +35,7 @@ export function useUsageQuery<T>(key: string | null, fetcher: () => Promise<T>) 
       if (request === requestRef.current) setState({ key, data, error: null });
     } catch (err) {
       if (request === requestRef.current) {
-        setState({ key, data: null, error: err instanceof Error ? err.message : "Failed to load usage" });
+        setState({ key, data: null, error: err instanceof Error ? err.message : i18n.t("settings:errors.loadUsage") });
       }
     } finally {
       if (request === requestRef.current) setLoading(false);

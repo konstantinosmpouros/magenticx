@@ -1,0 +1,89 @@
+{
+  "page": {
+    "title": "Artefactos",
+    "documentTitle": "Artefactos · {{product}}",
+    "toggleSidebar": "Mostrar u ocultar barra lateral",
+    "layout": "Vista",
+    "gridView": "Cuadrícula",
+    "listView": "Lista",
+    "loadMore": "Cargar más"
+  },
+  "list": {
+    "files": "Archivos"
+  },
+  "search": {
+    "label": "Buscar archivos",
+    "clear": "Borrar búsqueda"
+  },
+  "filters": {
+    "button": "Filtrar archivos",
+    "active": "Filtro: {{filters}}",
+    "show": "Mostrar",
+    "typeHeading": "Tipo",
+    "clear": "Borrar filtros",
+    "kind": {
+      "all": "Todos",
+      "input": "Adjuntos",
+      "output": "Del agente"
+    },
+    "type": {
+      "all": "Todos los tipos",
+      "image": "Imágenes",
+      "doc": "Documentos",
+      "sheet": "Hojas",
+      "slides": "Diapositivas",
+      "pdf": "PDF",
+      "text": "Texto",
+      "other": "Otros"
+    }
+  },
+  "fileType": {
+    "doc": "Documento",
+    "sheet": "Hoja",
+    "slides": "Diapositivas",
+    "pdf": "PDF",
+    "image": "Imagen",
+    "text": "Texto",
+    "other": "Archivo"
+  },
+  "untitledConversation": "Conversación sin título",
+  "age": {
+    "justNow": "Ahora mismo"
+  },
+  "groups": {
+    "today": "Hoy",
+    "yesterday": "Ayer",
+    "previous7": "Últimos 7 días",
+    "previous30": "Últimos 30 días",
+    "earlier": "Anteriores"
+  },
+  "actions": {
+    "openFile": "Abrir {{name}}",
+    "downloadFile": "Descargar {{name}}",
+    "download": "Descargar",
+    "menuFor": "Acciones de {{name}}",
+    "preview": "Vista previa",
+    "openInCanvas": "Abrir en lienzo",
+    "openInChat": "Abrir en el chat",
+    "openChat": "Abrir el chat {{title}}",
+    "opening": "Abriendo"
+  },
+  "states": {
+    "loading": "Cargando archivos",
+    "noMatch": "Ningún archivo coincide.",
+    "emptyTitle": "Aún no hay archivos",
+    "emptyBody": "Aquí aparecen los archivos que subes o que crean los agentes.",
+    "newChat": "Nuevo chat",
+    "errorTitle": "No se pudieron cargar tus archivos",
+    "loadFailed": "No se pudieron cargar tus archivos",
+    "loadMoreFailed": "No se pudieron cargar más archivos"
+  },
+  "toasts": {
+    "downloadStarting": "Iniciando la descarga",
+    "preparing": "Preparando {{name}}",
+    "downloadFailed": "La descarga ha fallado",
+    "downloadFailedBody": "No se pudo descargar el archivo. Inténtalo de nuevo.",
+    "previewFailed": "La vista previa ha fallado",
+    "previewFailedBody": "No se pudo abrir esta imagen. Prueba a descargarla."
+  }
+}

@@ -1,0 +1,757 @@
+{
+  "actions": {
+    "archive": "Αρχειοθέτηση",
+    "back": "Πίσω",
+    "cancel": "Ακύρωση",
+    "close": "Κλείσιμο",
+    "confirm": "Επιβεβαίωση",
+    "copy": "Αντιγραφή",
+    "delete": "Διαγραφή",
+    "done": "Τέλος",
+    "edit": "Επεξεργασία",
+    "more": "Περισσότερα",
+    "open": "Άνοιγμα",
+    "pin": "Καρφίτσωμα",
+    "remove": "Αφαίρεση",
+    "rename": "Μετονομασία",
+    "report": "Αναφορά",
+    "retry": "Δοκιμάστε ξανά",
+    "save": "Αποθήκευση",
+    "search": "Αναζήτηση",
+    "unpin": "Ξεκαρφίτσωμα"
+  },
+  "status": {
+    "beta": "Beta",
+    "loading": "Φόρτωση...",
+    "loadingShort": "Φόρτωση"
+  },
+  "sectionBoundary": {
+    "failed": "Δεν ήταν δυνατή η εμφάνιση: {{label}}."
+  },
+  "lightbox": {
+    "download": "Λήψη εικόνας",
+    "close": "Κλείσιμο προεπισκόπησης εικόνας",
+    "fullPreview": "Πλήρης προεπισκόπηση"
+  },
+  "chainOfThought": {
+    "title": "Συλλογισμός"
+  },
+  "contextUsage": {
+    "input": "Είσοδος",
+    "output": "Έξοδος",
+    "reasoning": "Συλλογισμός",
+    "cache": "Cache"
+  },
+  "citation": {
+    "source": "πηγή",
+    "open": "Άνοιγμα {{source}}",
+    "openMore_one": "Άνοιγμα {{source}} (και {{count}} ακόμη πηγή)",
+    "openMore_other": "Άνοιγμα {{source}} (και {{count}} ακόμη πηγές)",
+    "slide": "διαφάνεια",
+    "position": "{{index}} από {{count}}",
+    "previous": "Προηγούμενη πηγή",
+    "next": "Επόμενη πηγή"
+  },
+  "diagram": {
+    "download": "Λήψη εικόνας (PNG)",
+    "downloaded": "Η εικόνα αποθηκεύτηκε"
+  },
+  "table": {
+    "copy": "Αντιγραφή πίνακα",
+    "copied": "Ο πίνακας αντιγράφηκε",
+    "download": "Λήψη πίνακα (CSV)"
+  },
+  "markdown": {
+    "footnote": "Υποσημείωση {{number}}"
+  },
+  "tool": {
+    "parameters": "Παράμετροι",
+    "result": "Αποτέλεσμα",
+    "error": "Σφάλμα",
+    "expandImage": "Μεγέθυνση εικόνας αποτελέσματος εργαλείου {{number}}",
+    "imageAlt": "Αποτέλεσμα εργαλείου {{number}}",
+    "imageTooLarge": "Η εικόνα είναι πολύ μεγάλη για προεπισκόπηση ({{size}}). Ο πράκτορας την είδε ολόκληρη.",
+    "imageNoPreview": "Δεν ήταν δυνατή η προεπισκόπηση της εικόνας. Ο πράκτορας την είδε ολόκληρη.",
+    "evicted": "Μεγάλο αποτέλεσμα, αποθηκεύτηκε στο <path>{{path}}</path> ώστε ο πράκτορας να το διαβάσει σε τμήματα.",
+    "truncated": "Το αποτέλεσμα περικόπηκε για την εμφάνιση — ο πράκτορας είδε ολόκληρη την έξοδο."
+  },
+  "voiceSelector": {
+    "title": "Επιλογή φωνής",
+    "playPreview": "Αναπαραγωγή δείγματος",
+    "pausePreview": "Παύση δείγματος"
+  },
+  "cookieBanner": {
+    "title": "Ειδοποίηση απορρήτου",
+    "body": "Το {{product}} χρησιμοποιεί μόνο τα απολύτως απαραίτητα cookies συνεδρίας για τη σύνδεση και την ασφάλεια — χωρίς παρακολούθηση ή διαφημίσεις. Συνεχίζοντας, αποδέχεστε την <privacy>Πολιτική απορρήτου</privacy>, την <cookies>Πολιτική cookies</cookies> και τους <terms>Όρους χρήσης</terms>.",
+    "accept": "Αποδοχή και συνέχεια"
+  },
+  "copy": {
+    "copied": "Αντιγράφηκε"
+  },
+  "dateTime": {
+    "date": "Ημερομηνία",
+    "time": "Ώρα",
+    "labelDate": "{{label}}, ημερομηνία",
+    "labelTime": "{{label}}, ώρα"
+  },
+  "helpTip": {
+    "about": "Σχετικά με: {{label}}"
+  },
+  "image": {
+    "image": "Εικόνα",
+    "openOn": "Άνοιγμα της εικόνας στο {{host}}",
+    "open": "Άνοιγμα της εικόνας",
+    "openLabelled": "Άνοιγμα της εικόνας: {{label}}",
+    "loading": "Φόρτωση της εικόνας",
+    "loadingLabelled": "Φόρτωση της εικόνας: {{label}}"
+  },
+  "modelPicker": {
+    "placeholder": "Επιλέξτε μοντέλο",
+    "sameAsAbove": "Όπως παραπάνω",
+    "sameAsAboveValue": "Όπως παραπάνω · {{model}}",
+    "default": "Προεπιλογή",
+    "defaultValue": "Προεπιλογή · {{model}}",
+    "loading": "Φόρτωση μοντέλων…",
+    "search": "Αναζήτηση μοντέλων ή παρόχου",
+    "filteredBy": "Φίλτρο: {{provider}}",
+    "filterByProvider": "Φιλτράρισμα ανά πάροχο",
+    "provider": "Πάροχος",
+    "allProviders": "Όλοι οι πάροχοι",
+    "emptyTitle": "Ενεργοποιήστε έναν πάροχο για να επιλέξετε μοντέλο",
+    "emptyBody": "Τα μοντέλα προέρχονται από τους παρόχους που έχετε ρυθμίσει και ενεργοποιήσει, με τα δικά σας κλειδιά.",
+    "openProviders": "Άνοιγμα παρόχων",
+    "noMatch": "Κανένα μοντέλο δεν ταιριάζει.",
+    "dimensions_one": "{{value}} διάσταση",
+    "dimensions_other": "{{value}} διαστάσεις",
+    "reasoning": "Συλλογισμός",
+    "status": {
+      "aProvider": "έναν πάροχο",
+      "keyRejected": "Χρειάζεται {{provider}} · το κλειδί απορρίφθηκε",
+      "unavailable": "Το μοντέλο δεν είναι διαθέσιμο",
+      "off": "Χρειάζεται {{provider}} · ανενεργός"
+    }
+  },
+  "sidebar": {
+    "label": "Πλευρική στήλη",
+    "toggle": "Εναλλαγή πλευρικής στήλης"
+  },
+  "pagination": {
+    "pages": "Σελίδες",
+    "previousPage": "Προηγούμενη σελίδα",
+    "nextPage": "Επόμενη σελίδα",
+    "previous": "Προηγούμενη",
+    "next": "Επόμενη"
+  },
+  "wizard": {
+    "steps": "Βήματα",
+    "step": "Βήμα {{number}}: {{label}}",
+    "stepWithIssue": "Βήμα {{number}}: {{label}} (έχει πρόβλημα)",
+    "position": "Βήμα {{number}} από {{count}}",
+    "next": "Επόμενο"
+  },
+  "providerBlock": {
+    "providers": "Πάροχοι",
+    "chooseModel": "Επιλογή άλλου μοντέλου"
+  },
+  "schedule": {
+    "units": {
+      "minutes": "Λεπτά",
+      "hours": "Ώρες",
+      "days": "Ημέρες"
+    },
+    "relative": {
+      "underMinute": "σε λιγότερο από ένα λεπτό",
+      "justNow": "μόλις τώρα",
+      "in": "σε {{span}}",
+      "ago": "πριν από {{span}}",
+      "minutes": "{{count}} λεπ.",
+      "hoursMinutes": "{{hours}} ώ. {{minutes}} λεπ.",
+      "hours": "{{hours}} ώ.",
+      "days_one": "1 ημέρα",
+      "days_other": "{{count}} ημέρες"
+    },
+    "span": {
+      "day_one": "ημέρα",
+      "day_other": "{{count}} ημέρες",
+      "hour_one": "ώρα",
+      "hour_other": "{{count}} ώρες",
+      "minute_one": "λεπτό",
+      "minute_other": "{{count}} λεπτά"
+    },
+    "every": "Κάθε {{span}}",
+    "everyPending": "Κάθε …",
+    "everyMinute": "Κάθε λεπτό",
+    "everyMinutes": "Κάθε {{count}} λεπτά",
+    "everyHour": "Κάθε ώρα",
+    "everyHourAt": "Κάθε ώρα στο :{{minute}}",
+    "everyHours": "Κάθε {{count}} ώρες",
+    "everyHoursAt": "Κάθε {{count}} ώρες στο :{{minute}}",
+    "everyDay": "Καθημερινά",
+    "everyWeekday": "Κάθε καθημερινή",
+    "everyWeekend": "Κάθε Σαββατοκύριακο",
+    "everyNamed": "Κάθε {{days}}",
+    "monthlyOn": "Μηνιαία, στις {{days}}",
+    "dayOrdinal_ordinal_one": "{{count}}",
+    "dayOrdinal_ordinal_other": "{{count}}",
+    "daysAt": "{{days}} στις {{times}}",
+    "cron": "Cron {{expr}}",
+    "customCron": "Προσαρμοσμένο cron",
+    "once": "Μία φορά",
+    "onceOn": "Μία φορά, στις {{when}}",
+    "withTimezone": "{{summary}} ({{timezone}})",
+    "countedFromSave": "Μετράει από τη στιγμή που θα αποθηκεύσετε.",
+    "cannotPreview": "Δεν είναι δυνατή η προεπισκόπηση αυτής της έκφρασης εδώ — ελέγχεται κατά την αποθήκευση.",
+    "onASchedule": "Σε πρόγραμμα",
+    "workflow": {
+      "pausedNoUpcoming": "Σε παύση — καμία προσεχής εκτέλεση",
+      "finishedNoMore": "Ολοκληρώθηκε — καμία άλλη εκτέλεση",
+      "noUpcoming": "Καμία προσεχής εκτέλεση",
+      "next": "Επόμενη {{relative}} · {{time}}",
+      "lastScheduled": "Τελευταία προγραμματισμένη εκτέλεση {{relative}}",
+      "lastWithStatus": "{{when}} · {{status}}",
+      "lastStatus": {
+        "starting": "ξεκινά",
+        "running": "σε εκτέλεση",
+        "waiting": "αναμένει έγκριση",
+        "succeeded": "επιτυχής",
+        "failed": "απέτυχε",
+        "cancelled": "ακυρώθηκε",
+        "skipped": "παραλείφθηκε — μια εκτέλεση ήταν ήδη σε εξέλιξη"
+      },
+      "paused": "Σε παύση",
+      "finished": "Ολοκληρώθηκε",
+      "subtitle": "{{schedule}} · επόμενη {{time}}"
+    },
+    "nextRuns": "Επόμενες εκτελέσεις"
+  },
+  "branch": {
+    "previous": "Προηγούμενη εκδοχή",
+    "next": "Επόμενη εκδοχή"
+  },
+  "stepUp": {
+    "notice": "Επιβεβαιώστε ότι είστε εσείς στο παράθυρο της Microsoft που άνοιξε. Έπειτα μπορείτε να αλλάξετε τα αποθηκευμένα κλειδιά για 10 λεπτά."
+  },
+  "startCard": {
+    "start": "Έναρξη"
+  },
+  "timePicker": {
+    "hour": "Ώρα",
+    "minute": "Λεπτό",
+    "typeTime": "Πληκτρολογήστε ώρα",
+    "format": "ΩΩ:ΛΛ",
+    "invalid": "Χρησιμοποιήστε τη μορφή ΩΩ:ΛΛ, από 00:00 έως 23:59"
+  },
+  "tabs": {
+    "needsAttention": "Χρειάζεται προσοχή"
+  },
+  "toast": {
+    "dismiss": "Απόρριψη ειδοποίησης"
+  },
+  "comingSoon": {
+    "notImplemented": "Δεν έχει υλοποιηθεί ακόμη"
+  },
+  "autocomplete": {
+    "suggestions": "Προτάσεις"
+  },
+  "datePicker": {
+    "placeholder": "Επιλέξτε ημερομηνία"
+  },
+  "numberField": {
+    "decrease": "Μείωση",
+    "increase": "Αύξηση"
+  },
+  "composerMode": {
+    "stopUsing": "Διακοπή χρήσης: {{mode}}"
+  },
+  "platformSkills": {
+    "loadFailed": "Δεν ήταν δυνατή η φόρτωση των δεξιοτήτων της πλατφόρμας.",
+    "detailFailed": "Δεν ήταν δυνατή η φόρτωση της δεξιότητας."
+  },
+  "errors": {
+    "unreachable": "Δεν είναι δυνατή η σύνδεση με τον διακομιστή αυτή τη στιγμή. Δοκιμάστε ξανά σε λίγο.",
+    "requestFailed": "Το αίτημα απέτυχε: {{status}}",
+    "tryAgainSoon": "Δοκιμάστε ξανά σε λίγο.",
+    "api": {
+      "accountAlreadyBeingDeletedCan": "Ο λογαριασμός σας διαγράφεται ήδη· η διαγραφή δεν μπορεί πλέον να ακυρωθεί.",
+      "accountAlreadyScheduledDeletion": "Ο λογαριασμός σας έχει ήδη προγραμματιστεί για διαγραφή.",
+      "accountDeletionTurnedOff": "Η διαγραφή λογαριασμού είναι απενεργοποιημένη αυτή τη στιγμή.",
+      "accountNoLongerSignedPlease": "Αυτός ο λογαριασμός δεν είναι πλέον συνδεδεμένος. Προσθέστε τον ξανά.",
+      "agentDefinitionTooLargeServer": "Ο ορισμός του πράκτορα είναι πολύ μεγάλος για τον διακομιστή (όριο {{proxyLimitMb}} MB μαζί με την επιβάρυνση base64).",
+      "approvalCouldNotSent": "Δεν ήταν δυνατή η αποστολή της έγκρισης.",
+      "changesCouldNotApplied": "Δεν ήταν δυνατή η εφαρμογή των αλλαγών",
+      "changesCouldNotReviewed": "Δεν ήταν δυνατός ο έλεγχος των αλλαγών",
+      "commentCannotSaved": "Αυτό το σχόλιο δεν μπορεί να αποθηκευτεί.",
+      "commentingTooOftenWaitMoment": "Σχολιάζετε πολύ συχνά. Περιμένετε λίγο και δοκιμάστε ξανά.",
+      "couldNotCancelDeletion": "Δεν ήταν δυνατή η ακύρωση της διαγραφής",
+      "couldNotDeleteAccount": "Δεν ήταν δυνατή η διαγραφή του λογαριασμού",
+      "couldNotLoadAccountStatus": "Δεν ήταν δυνατή η φόρτωση της κατάστασης του λογαριασμού",
+      "couldNotLoadApprovalMode": "Δεν ήταν δυνατή η φόρτωση της λειτουργίας έγκρισης",
+      "couldNotLoadCommands": "Δεν ήταν δυνατή η φόρτωση των εντολών",
+      "couldNotLoadExportStatus": "Δεν ήταν δυνατή η φόρτωση της κατάστασης εξαγωγής",
+      "couldNotLoadGetStarted": "Δεν ήταν δυνατή η φόρτωση της προόδου σας στο Ξεκινήστε",
+      "couldNotLoadLanguage": "Δεν ήταν δυνατή η φόρτωση της γλώσσας σας",
+      "couldNotPrepareExport": "Δεν ήταν δυνατή η προετοιμασία της εξαγωγής",
+      "couldNotRemovePhoto": "Δεν ήταν δυνατή η αφαίρεση της φωτογραφίας σας",
+      "couldNotSaveAnswer": "Δεν ήταν δυνατή η αποθήκευση της απάντησής σας",
+      "couldNotSaveGetStarted": "Δεν ήταν δυνατή η αποθήκευση της προόδου σας στο Ξεκινήστε",
+      "couldNotSaveLanguage": "Δεν ήταν δυνατή η αποθήκευση της γλώσσας σας",
+      "couldNotSaveName": "Δεν ήταν δυνατή η αποθήκευση του ονόματός σας",
+      "couldNotSavePhoto": "Δεν ήταν δυνατή η αποθήκευση της φωτογραφίας σας",
+      "couldNotStartSign": "Δεν ήταν δυνατή η έναρξη της σύνδεσης",
+      "couldNotSwitchApprovalMode": "Δεν ήταν δυνατή η αλλαγή της λειτουργίας έγκρισης",
+      "dataExportTurnedOff": "Η εξαγωγή δεδομένων είναι απενεργοποιημένη αυτή τη στιγμή.",
+      "doesnTMatchAccount": "Δεν ταιριάζει με τον λογαριασμό σας.",
+      "draftCouldNotDiscarded": "Δεν ήταν δυνατή η απόρριψη του προσχεδίου.",
+      "draftCouldNotSaved": "Δεν ήταν δυνατή η αποθήκευση του προσχεδίου.",
+      "exportFailed": "Η εξαγωγή απέτυχε",
+      "exportNeedsSandboxWhichIsn": "Η εξαγωγή χρειάζεται το sandbox, το οποίο δεν είναι διαθέσιμο αυτή τη στιγμή",
+      "exportTookTooLongTry": "Η εξαγωγή άργησε πολύ. Δοκιμάστε ξανά σε λίγο.",
+      "exportingTooOftenWaitMoment": "Κάνετε εξαγωγή πολύ συχνά. Περιμένετε λίγο και δοκιμάστε ξανά.",
+      "failedAddServer": "Αποτυχία προσθήκης του διακομιστή",
+      "failedAddSkills": "Αποτυχία προσθήκης του {{skillId}} στις δεξιότητές σας",
+      "failedArchiveConversation": "Αποτυχία αρχειοθέτησης της συνομιλίας",
+      "failedCancelInferenceRun": "Αποτυχία ακύρωσης της εκτέλεσης",
+      "failedChangeSearchModel": "Αποτυχία αλλαγής του μοντέλου αναζήτησης",
+      "failedCheckAgentFile": "Αποτυχία ελέγχου του αρχείου πράκτορα",
+      "failedClearTrialChat": "Αποτυχία εκκαθάρισης της δοκιμαστικής συνομιλίας",
+      "failedCompactConversation": "Αποτυχία συμπύκνωσης της συνομιλίας",
+      "failedCreateAgent": "Αποτυχία δημιουργίας του πράκτορα",
+      "failedCreateCustomSkill": "Αποτυχία δημιουργίας της προσαρμοσμένης δεξιότητας",
+      "failedCreateScheduledTask": "Αποτυχία δημιουργίας της προγραμματισμένης εργασίας",
+      "failedDeleteAgent": "Αποτυχία διαγραφής του πράκτορα",
+      "failedDeleteComment": "Αποτυχία διαγραφής του σχολίου",
+      "failedDeleteConversation": "Αποτυχία διαγραφής της συνομιλίας",
+      "failedDeleteMemory": "Αποτυχία διαγραφής της μνήμης {{name}}",
+      "failedDeleteScheduledTask": "Αποτυχία διαγραφής της προγραμματισμένης εργασίας",
+      "failedDisableSkill": "Αποτυχία απενεργοποίησης της δεξιότητας {{skillName}}",
+      "failedDiscardSuggestions": "Αποτυχία απόρριψης των προτάσεων",
+      "failedDislikeMessage": "Αποτυχία αρνητικής αξιολόγησης του μηνύματος",
+      "failedDownloadAttachment": "Αποτυχία λήψης του συνημμένου",
+      "failedEnableSkill": "Αποτυχία ενεργοποίησης της δεξιότητας {{skillName}}",
+      "failedExportAgent": "Αποτυχία εξαγωγής του πράκτορα",
+      "failedExportPdf": "Αποτυχία εξαγωγής σε PDF",
+      "failedFetchActiveInferenceRuns": "Αποτυχία φόρτωσης των ενεργών εκτελέσεων",
+      "failedFetchAgentMemories": "Αποτυχία φόρτωσης των μνημών του πράκτορα",
+      "failedFetchAgentSUsage": "Αποτυχία φόρτωσης της χρήσης αυτού του πράκτορα",
+      "failedFetchAgentTools": "Αποτυχία φόρτωσης των εργαλείων του πράκτορα",
+      "failedFetchAgentUsage": "Αποτυχία φόρτωσης της χρήσης ανά πράκτορα",
+      "failedFetchAgents": "Αποτυχία φόρτωσης των πρακτόρων",
+      "failedFetchArchivedConversations": "Αποτυχία φόρτωσης των αρχειοθετημένων συνομιλιών",
+      "failedFetchBuiltTools": "Αποτυχία φόρτωσης των ενσωματωμένων εργαλείων",
+      "failedFetchConversationDetails": "Αποτυχία φόρτωσης των στοιχείων της συνομιλίας",
+      "failedFetchConversationSUsage": "Αποτυχία φόρτωσης της χρήσης αυτής της συνομιλίας",
+      "failedFetchConversationSources": "Αποτυχία φόρτωσης των πηγών της συνομιλίας",
+      "failedFetchConversationUsage": "Αποτυχία φόρτωσης της χρήσης ανά συνομιλία",
+      "failedFetchConversations": "Αποτυχία φόρτωσης των συνομιλιών",
+      "failedFetchCurrentSession": "Αποτυχία φόρτωσης της τρέχουσας συνεδρίας",
+      "failedFetchMemory": "Αποτυχία φόρτωσης της μνήμης {{name}}",
+      "failedFetchMySkills": "Αποτυχία φόρτωσης των δεξιοτήτων μου",
+      "failedFetchPinnedConversations": "Αποτυχία φόρτωσης των καρφιτσωμένων συνομιλιών",
+      "failedFetchScheduledTasks": "Αποτυχία φόρτωσης των προγραμματισμένων εργασιών",
+      "failedFetchSharedConversation": "Αποτυχία φόρτωσης της κοινοποιημένης συνομιλίας",
+      "failedFetchSharedConversations": "Αποτυχία φόρτωσης των κοινοποιημένων συνομιλιών",
+      "failedFetchSkillDetail": "Αποτυχία φόρτωσης των στοιχείων της δεξιότητας {{skillName}}",
+      "failedFetchSuggestions": "Αποτυχία φόρτωσης των προτάσεων",
+      "failedFetchUsageSummary": "Αποτυχία φόρτωσης της σύνοψης χρήσης",
+      "failedFetchUserAgentSkills": "Αποτυχία φόρτωσης των δεξιοτήτων του πράκτορα",
+      "failedFetchUserPreferences": "Αποτυχία φόρτωσης των προτιμήσεων χρήστη",
+      "failedForkConversation": "Αποτυχία διακλάδωσης της συνομιλίας",
+      "failedGenerateReadAloudAudio": "Αποτυχία δημιουργίας ήχου ανάγνωσης",
+      "failedGenerateReadAloudPreview": "Αποτυχία δημιουργίας προεπισκόπησης ανάγνωσης",
+      "failedHearVoiceTurn": "Αποτυχία ακρόασης της φωνητικής σειράς",
+      "failedLikeMessage": "Αποτυχία θετικής αξιολόγησης του μηνύματος",
+      "failedLoad": "Αποτυχία φόρτωσης του {{skillId}}",
+      "failedLoadAccounts": "Αποτυχία φόρτωσης των λογαριασμών",
+      "failedLoadAgentDefinition": "Αποτυχία φόρτωσης του ορισμού του πράκτορα",
+      "failedLoadAgentSHistory": "Αποτυχία φόρτωσης του ιστορικού του πράκτορα",
+      "failedLoadAgentSModel": "Αποτυχία φόρτωσης του μοντέλου του πράκτορα",
+      "failedLoadAgents": "Αποτυχία φόρτωσης των πρακτόρων σας",
+      "failedLoadBackgroundTasks": "Αποτυχία φόρτωσης των εργασιών παρασκηνίου",
+      "failedLoadComments": "Αποτυχία φόρτωσης των σχολίων",
+      "failedLoadConversationSDocuments": "Αποτυχία φόρτωσης των εγγράφων της συνομιλίας",
+      "failedLoadConversationsWithBackground": "Αποτυχία φόρτωσης των συνομιλιών με εργασίες παρασκηνίου",
+      "failedLoadDocument": "Αποτυχία φόρτωσης του εγγράφου",
+      "failedLoadDocumentSVersions": "Αποτυχία φόρτωσης των εκδόσεων του εγγράφου",
+      "failedLoadFileSFirst": "Αποτυχία φόρτωσης των πρώτων γραμμών του αρχείου",
+      "failedLoadFiles": "Αποτυχία φόρτωσης των αρχείων σας",
+      "failedLoadMcpJson": "Αποτυχία φόρτωσης του mcp.json",
+      "failedLoadMcpServers": "Αποτυχία φόρτωσης των διακομιστών MCP",
+      "failedLoadModels": "Αποτυχία φόρτωσης των μοντέλων",
+      "failedLoadPlatformSkill": "Αποτυχία φόρτωσης της δεξιότητας πλατφόρμας {{skillName}}",
+      "failedLoadPlatformSkills": "Αποτυχία φόρτωσης των δεξιοτήτων της πλατφόρμας",
+      "failedLoadProviders": "Αποτυχία φόρτωσης των παρόχων σας",
+      "failedLoadSearchModel": "Αποτυχία φόρτωσης του μοντέλου αναζήτησης",
+      "failedLoadSheetSFirst": "Αποτυχία φόρτωσης των πρώτων κελιών του φύλλου",
+      "failedLoadSuggestions": "Αποτυχία φόρτωσης των προτάσεων",
+      "failedLoadThumbnail": "Αποτυχία φόρτωσης της μικρογραφίας",
+      "failedLoadVersion": "Αποτυχία φόρτωσης αυτής της έκδοσης",
+      "failedLoadVersionDocument": "Αποτυχία φόρτωσης αυτής της έκδοσης του εγγράφου",
+      "failedLogout": "Αποτυχία αποσύνδεσης",
+      "failedObtainPreviewToken": "Αποτυχία λήψης διακριτικού προεπισκόπησης",
+      "failedOpenRealtimeVoice": "Αποτυχία ανοίγματος της φωνής σε πραγματικό χρόνο",
+      "failedPinConversation": "Αποτυχία καρφιτσώματος της συνομιλίας",
+      "failedPrepareTools": "Αποτυχία προετοιμασίας των εργαλείων",
+      "failedPreviewAttachment": "Αποτυχία προεπισκόπησης του συνημμένου",
+      "failedRefreshSession": "Αποτυχία ανανέωσης της συνεδρίας",
+      "failedRemoveProvider": "Αποτυχία αφαίρεσης του παρόχου",
+      "failedRemoveServer": "Αποτυχία αφαίρεσης του διακομιστή",
+      "failedRemoveSkillFromPool": "Αποτυχία αφαίρεσης της δεξιότητας {{skillName}} από τη συλλογή",
+      "failedRenameConversation": "Αποτυχία μετονομασίας της συνομιλίας",
+      "failedRenderPreview": "Αποτυχία απόδοσης της προεπισκόπησης",
+      "failedReportConversation": "Αποτυχία αναφοράς της συνομιλίας",
+      "failedRestoreVersion": "Αποτυχία επαναφοράς αυτής της έκδοσης",
+      "failedResumeInferenceRun": "Αποτυχία συνέχισης της εκτέλεσης",
+      "failedRetitleConversation": "Αποτυχία αλλαγής τίτλου της συνομιλίας",
+      "failedRevokeSharedConversation": "Αποτυχία ανάκλησης της κοινοποιημένης συνομιλίας",
+      "failedSaveApprovalChoices": "Αποτυχία αποθήκευσης των επιλογών έγκρισης",
+      "failedSaveContextWindow": "Αποτυχία αποθήκευσης του παραθύρου πλαισίου",
+      "failedSaveConversation": "Αποτυχία αποθήκευσης της συνομιλίας",
+      "failedSaveDocument": "Αποτυχία αποθήκευσης του εγγράφου",
+      "failedSaveImage": "Αποτυχία αποθήκευσης της εικόνας",
+      "failedSaveKey": "Αποτυχία αποθήκευσης του κλειδιού",
+      "failedSaveModel": "Αποτυχία αποθήκευσης του μοντέλου",
+      "failedSaveServer": "Αποτυχία αποθήκευσης του διακομιστή",
+      "failedSaveSuggestions": "Αποτυχία αποθήκευσης των προτάσεων",
+      "failedSearchSkillCatalogue": "Αποτυχία αναζήτησης στον κατάλογο δεξιοτήτων",
+      "failedSearchWorkspace": "Αποτυχία αναζήτησης στον χώρο εργασίας",
+      "failedSendDecision": "Αποτυχία αποστολής της απόφασής σας",
+      "failedSendMessage": "Αποτυχία αποστολής του μηνύματος",
+      "failedShareConversation": "Αποτυχία κοινοποίησης της συνομιλίας",
+      "failedShowAgentAsYaml": "Αποτυχία εμφάνισης του πράκτορα ως YAML",
+      "failedSignOutAccount": "Αποτυχία αποσύνδεσης από αυτόν τον λογαριασμό",
+      "failedSignOutAllAccounts": "Αποτυχία αποσύνδεσης από όλους τους λογαριασμούς",
+      "failedSignOutAllDevices": "Αποτυχία αποσύνδεσης από όλες τις συσκευές",
+      "failedSpeakAnswer": "Αποτυχία εκφώνησης της απάντησης",
+      "failedStartInference": "Αποτυχία έναρξης της εκτέλεσης",
+      "failedSwitchAccounts": "Αποτυχία εναλλαγής λογαριασμών",
+      "failedTranscribeDictation": "Αποτυχία μεταγραφής της υπαγόρευσης",
+      "failedTryAgent": "Αποτυχία δοκιμής του πράκτορα",
+      "failedTurnProvider": "Αποτυχία ενεργοποίησης του παρόχου",
+      "failedTurnProviderOff": "Αποτυχία απενεργοποίησης του παρόχου",
+      "failedUnarchiveConversation": "Αποτυχία επαναφοράς της συνομιλίας από το αρχείο",
+      "failedUndoCompaction": "Αποτυχία αναίρεσης της συμπύκνωσης",
+      "failedUnpinConversation": "Αποτυχία ξεκαρφιτσώματος της συνομιλίας",
+      "failedUpdateAgent": "Αποτυχία ενημέρωσης του πράκτορα",
+      "failedUpdateApproval": "Αποτυχία ενημέρωσης της έγκρισης",
+      "failedUpdateScheduledTask": "Αποτυχία ενημέρωσης της προγραμματισμένης εργασίας",
+      "failedUpdateTool": "Αποτυχία ενημέρωσης του εργαλείου",
+      "failedUpdateTools": "Αποτυχία ενημέρωσης των εργαλείων",
+      "failedUpdateUserPreferences": "Αποτυχία ενημέρωσης των προτιμήσεων χρήστη",
+      "failedValidateAgent": "Αποτυχία επικύρωσης του πράκτορα",
+      "liveUpdatesCouldNotOpened": "Δεν ήταν δυνατό το άνοιγμα των ζωντανών ενημερώσεων.",
+      "modelNoLongerOfferedBy": "Αυτό το μοντέλο δεν προσφέρεται πλέον από κάποιον πάροχο που έχετε ενεργοποιήσει. Επιλέξτε άλλο.",
+      "modelSProviderNotPick": "Ο πάροχος αυτού του μοντέλου δεν είναι ενεργός. Επιλέξτε μοντέλο από ενεργό πάροχο.",
+      "nameCanTUsedUse": "Αυτό το όνομα δεν μπορεί να χρησιμοποιηθεί. Χρησιμοποιήστε έως 64 ορατούς χαρακτήρες.",
+      "notificationSettingCouldNotSaved": "Δεν ήταν δυνατή η αποθήκευση της ρύθμισης ειδοποιήσεων.",
+      "openingSkillsTooQuicklyWait": "Ανοίγετε δεξιότητες πολύ γρήγορα — περιμένετε λίγο και δοκιμάστε ξανά.",
+      "outputCouldNotPinned": "Δεν ήταν δυνατό το καρφίτσωμα της εξόδου.",
+      "photoTooLargeUseOne": "Η φωτογραφία είναι πολύ μεγάλη. Χρησιμοποιήστε μία κάτω από 5 MB.",
+      "pinCouldNotRemoved": "Δεν ήταν δυνατή η αφαίρεση της καρφίτσας.",
+      "pinnedOutputsCouldNotLoaded": "Δεν ήταν δυνατή η φόρτωση των καρφιτσωμένων εξόδων.",
+      "pleaseSignAgainConfirmS": "Συνδεθείτε ξανά για να επιβεβαιώσετε ότι είστε εσείς.",
+      "queuedMessageCouldNotCancelled": "Δεν ήταν δυνατή η ακύρωση του μηνύματος στην ουρά",
+      "runCouldNotCancelled": "Δεν ήταν δυνατή η ακύρωση της εκτέλεσης.",
+      "runCouldNotLoaded": "Δεν ήταν δυνατή η φόρτωση της εκτέλεσης.",
+      "runCouldNotStarted": "Δεν ήταν δυνατή η έναρξη της εκτέλεσης.",
+      "runSLiveUpdatesCould": "Δεν ήταν δυνατό το άνοιγμα των ζωντανών ενημερώσεων της εκτέλεσης.",
+      "savedKeysCanTReached": "Τα αποθηκευμένα κλειδιά δεν είναι προσβάσιμα αυτή τη στιγμή. Δοκιμάστε ξανά σε λίγο.",
+      "savingTooOftenWaitMoment": "Αποθηκεύετε πολύ συχνά. Περιμένετε λίγο και δοκιμάστε ξανά.",
+      "scheduleCouldNotPaused": "Δεν ήταν δυνατή η παύση του προγράμματος.",
+      "scheduleCouldNotResumed": "Δεν ήταν δυνατή η συνέχιση του προγράμματος.",
+      "searchingTooQuicklyWaitMoment": "Αναζητάτε πολύ γρήγορα — περιμένετε λίγο και δοκιμάστε ξανά.",
+      "skillTooLargeServerLimit": "Η δεξιότητα είναι πολύ μεγάλη για τον διακομιστή (όριο {{proxyLimitMb}} MB μαζί με την επιβάρυνση base64). Χρησιμοποιήστε μικρότερα αρχεία.",
+      "taskCouldNotStopped": "Δεν ήταν δυνατή η διακοπή της εργασίας",
+      "testCouldNotRun": "Δεν ήταν δυνατή η εκτέλεση της δοκιμής",
+      "testKeyFirstProviderTurns": "Δοκιμάστε πρώτα το κλειδί: ένας πάροχος ενεργοποιείται μόλις περάσει μια δοκιμή.",
+      "testRunCouldNotStarted": "Δεν ήταν δυνατή η έναρξη της δοκιμαστικής εκτέλεσης.",
+      "testedDraftCouldNotLoaded": "Δεν ήταν δυνατή η φόρτωση του προσχεδίου που δοκιμάστηκε.",
+      "thereNoDeletionCancel": "Δεν υπάρχει διαγραφή για ακύρωση.",
+      "theseFilesAreTooLarge": "Αυτά τα αρχεία είναι πολύ μεγάλα για εισαγωγή (όριο {{proxyLimitMb}} MB).",
+      "tooManyAttemptsPleaseTry": "Πάρα πολλές προσπάθειες. Δοκιμάστε ξανά αργότερα.",
+      "tooManyChangesPleaseTry": "Πάρα πολλές αλλαγές. Δοκιμάστε ξανά αργότερα.",
+      "tooManyImportsShortTime": "Πάρα πολλές εισαγωγές σε λίγο χρόνο. Περιμένετε ένα λεπτό και δοκιμάστε ξανά.",
+      "tooManyMessagesShortTime": "Πάρα πολλά μηνύματα σε λίγο χρόνο. Περιμένετε ένα λεπτό και δοκιμάστε ξανά.",
+      "tooManySkillsAddedAt": "Πάρα πολλές δεξιότητες προστέθηκαν ταυτόχρονα — περιμένετε ένα λεπτό και δοκιμάστε ξανά.",
+      "tooManySwitchesWaitMoment": "Πάρα πολλές εναλλαγές. Περιμένετε λίγο και δοκιμάστε ξανά.",
+      "tooManyTriesPleaseWait": "Πάρα πολλές προσπάθειες προς το παρόν. Περιμένετε ένα λεπτό και δοκιμάστε ξανά.",
+      "toolsCouldNotLoaded": "Δεν ήταν δυνατή η φόρτωση των εργαλείων.",
+      "usePngJpegOrWebp": "Χρησιμοποιήστε εικόνα PNG, JPEG ή WebP.",
+      "valueCouldNotRemoved": "Δεν ήταν δυνατή η αφαίρεση της τιμής.",
+      "valueCouldNotSaved": "Δεν ήταν δυνατή η αποθήκευση της τιμής.",
+      "versionCouldNotLoaded": "Δεν ήταν δυνατή η φόρτωση αυτής της έκδοσης.",
+      "versionCouldNotRestored": "Δεν ήταν δυνατή η επαναφορά αυτής της έκδοσης.",
+      "workflowCatalogCouldNotLoaded": "Δεν ήταν δυνατή η φόρτωση του καταλόγου ροών εργασιών.",
+      "workflowCouldNotChecked": "Δεν ήταν δυνατός ο έλεγχος της ροής εργασιών.",
+      "workflowCouldNotCreated": "Δεν ήταν δυνατή η δημιουργία της ροής εργασιών.",
+      "workflowCouldNotDeleted": "Δεν ήταν δυνατή η διαγραφή της ροής εργασιών.",
+      "workflowCouldNotLoaded": "Δεν ήταν δυνατή η φόρτωση της ροής εργασιών.",
+      "workflowCouldNotPublished": "Δεν ήταν δυνατή η δημοσίευση της ροής εργασιών.",
+      "workflowSHistoryCouldNot": "Δεν ήταν δυνατή η φόρτωση του ιστορικού της ροής εργασιών.",
+      "workflowSRunsCouldNot": "Δεν ήταν δυνατή η φόρτωση των εκτελέσεων της ροής εργασιών.",
+      "workflowsCouldNotLoaded": "Δεν ήταν δυνατή η φόρτωση των ροών εργασιών σας.",
+      "youExportedDataRecentlyPlease": "Εξαγάγατε πρόσφατα τα δεδομένα σας. Δοκιμάστε ξανά αργότερα.",
+      "youHave10CustomServers": "Έχετε ήδη 10 προσαρμοσμένους διακομιστές. Αφαιρέστε έναν για να προσθέσετε άλλον."
+    }
+  },
+  "lib": {
+    "listAnd": "{{rest}} και {{last}}",
+    "approvalModes": {
+      "always_ask": {
+        "label": "Ερώτηση πάντα",
+        "short": "Όλα",
+        "hint": "Ρωτά πριν από κάθε εργαλείο"
+      },
+      "ask_changes": {
+        "label": "Ερώτηση πριν από αλλαγές",
+        "short": "Αλλαγές",
+        "hint": "Ρωτά για αλλαγές, κώδικα και MCP"
+      },
+      "ask_selected": {
+        "label": "Ερώτηση για επιλεγμένα εργαλεία",
+        "short": "Επιλογή",
+        "hint": "Ρωτά για επιλεγμένα εργαλεία και κώδικα"
+      },
+      "autopilot": {
+        "label": "Αυτόματος πιλότος",
+        "short": "Αυτόματα",
+        "hint": "Δεν ρωτά ποτέ, ούτε για κώδικα"
+      }
+    },
+    "effort": {
+      "none": {
+        "label": "Χωρίς συλλογισμό",
+        "short": "Ανενεργό",
+        "hint": "Απαντά αμέσως"
+      },
+      "minimal": {
+        "label": "Ελάχιστη",
+        "short": "Ελάχ.",
+        "hint": "Ταχύτατη"
+      },
+      "low": {
+        "label": "Χαμηλή",
+        "short": "Χαμηλή",
+        "hint": "Ταχύτερες απαντήσεις"
+      },
+      "medium": {
+        "label": "Μέτρια",
+        "short": "Μέτρια",
+        "hint": "Ισορροπημένη"
+      },
+      "high": {
+        "label": "Υψηλή",
+        "short": "Υψηλή",
+        "hint": "Σκέφτεται περισσότερο"
+      },
+      "xhigh": {
+        "label": "Πολύ υψηλή",
+        "short": "Πολύ υψ.",
+        "hint": "Βαθύτερος συλλογισμός"
+      },
+      "max": {
+        "label": "Μέγιστη",
+        "short": "Μέγ.",
+        "hint": "Η πιο διεξοδική, η πιο αργή"
+      }
+    },
+    "personalities": {
+      "default": {
+        "label": "Προεπιλογή",
+        "description": "Η φωνή του ίδιου του πράκτορα"
+      },
+      "professional": {
+        "label": "Επαγγελματική",
+        "description": "Προσεγμένη και ακριβής"
+      },
+      "friendly": {
+        "label": "Φιλική",
+        "description": "Ζεστή και ομιλητική"
+      },
+      "candid": {
+        "label": "Ειλικρινής",
+        "description": "Άμεση και τίμια"
+      },
+      "quirky": {
+        "label": "Ιδιόρρυθμη",
+        "description": "Παιχνιδιάρικη και ευφάνταστη"
+      },
+      "efficient": {
+        "label": "Αποδοτική",
+        "description": "Σύντομη και απλή"
+      },
+      "cynical": {
+        "label": "Κυνική",
+        "description": "Επικριτική και σαρκαστική"
+      },
+      "nerdy": {
+        "label": "Σπασίκλας",
+        "description": "Διερευνητική και ενθουσιώδης"
+      }
+    },
+    "voices": {
+      "alloy": "Ισορροπημένη",
+      "ash": "Καθαρή",
+      "ballad": "Ζεστή",
+      "cedar": "Πλούσια",
+      "coral": "Φωτεινή",
+      "echo": "Βαθιά",
+      "marin": "Φυσική",
+      "sage": "Ήρεμη",
+      "shimmer": "Ανάλαφρη",
+      "verse": "Εκφραστική"
+    },
+    "tools": {
+      "viewImage": "Προβολή εικόνας",
+      "listComments": "Ανάγνωση των σχολίων",
+      "replyToComment": "Απάντηση σε σχόλιο",
+      "addComment": "Προσθήκη σχολίου",
+      "reviewSuggestions": "Έλεγχος των προτάσεών σας"
+    },
+    "mcpStatus": {
+      "off": "Ανενεργός",
+      "toolsChanged": "Τα εργαλεία άλλαξαν",
+      "reconnectNeeded": "Χρειάζεται επανασύνδεση",
+      "connectNeeded": "Χρειάζεται σύνδεση",
+      "keyNeeded": "Χρειάζεται κλειδί",
+      "addressBlocked": "Η διεύθυνση δεν επιτρέπεται",
+      "unreachable": "Μη προσβάσιμος",
+      "signInFailed": "Η σύνδεση απέτυχε",
+      "connected": "Συνδεδεμένος",
+      "ready": "Έτοιμος",
+      "notChecked": "Δεν έχει ελεγχθεί ακόμη"
+    },
+    "providers": {
+      "chip": {
+        "savedNotTested": "Αποθηκεύτηκε, χωρίς δοκιμή",
+        "validated": "Επικυρώθηκε",
+        "validatedOn": "Επικυρώθηκε {{date}}",
+        "active": "Ενεργός",
+        "off": "Ανενεργός",
+        "keyRejected": "Το κλειδί απορρίφθηκε",
+        "notSetUp": "Δεν έχει ρυθμιστεί"
+      },
+      "block": {
+        "noneTitle": "Κανένας πάροχος μοντέλων δεν είναι ενεργός",
+        "noneDescription": "Ρυθμίστε έναν πάροχο με το δικό σας κλειδί στις Ρυθμίσεις για να ξεκινήσετε συνομιλία.",
+        "noneAction": "Ενεργοποιήστε έναν πάροχο στις Ρυθμίσεις → Πάροχοι",
+        "keyInvalidTitle": "Ο πάροχος {{who}} απέρριψε το κλειδί σας",
+        "keyInvalidDescription": "Αντικαταστήστε το κλειδί στις Ρυθμίσεις ή επιλέξτε μοντέλο από άλλον πάροχο.",
+        "keyInvalidAction": "Αντικαταστήστε το κλειδί του {{who}} στις Ρυθμίσεις → Πάροχοι",
+        "offTitle_one": "Ο πάροχος {{who}} είναι ανενεργός. Ενεργοποιήστε τον ή επιλέξτε άλλο μοντέλο.",
+        "offTitle_other": "Οι πάροχοι {{who}} είναι ανενεργοί. Ενεργοποιήστε τους ή επιλέξτε άλλο μοντέλο.",
+        "offDescription": "Το μοντέλο αυτού του πράκτορα χρειάζεται έναν πάροχο που δεν είναι ενεργός αυτή τη στιγμή.",
+        "offAction": "Ενεργοποιήστε τον {{who}} στις Ρυθμίσεις → Πάροχοι"
+      },
+      "slot": {
+        "aProvider": "έναν πάροχο",
+        "needsKeyRejected": "Χρειάζεται {{name}} · το κλειδί απορρίφθηκε",
+        "modelUnavailable": "Το μοντέλο δεν είναι διαθέσιμο",
+        "needsOff": "Χρειάζεται {{name}} · ανενεργός",
+        "chooseModel": "Επιλέξτε μοντέλο για να χρησιμοποιήσετε αυτόν τον πράκτορα"
+      }
+    },
+    "shortcuts": {
+      "or": " ή ",
+      "categories": {
+        "Workspace": "Χώρος εργασίας",
+        "Chat": "Συνομιλία",
+        "Composer": "Πεδίο μηνύματος",
+        "Dismiss": "Κλείσιμο"
+      },
+      "scopes": {
+        "Global": "Παντού",
+        "Contextual": "Ανάλογα με το πλαίσιο",
+        "Composer": "Πεδίο μηνύματος"
+      },
+      "items": {
+        "sidebar": {
+          "toggle": {
+            "title": "Εναλλαγή πλαϊνής στήλης",
+            "description": "Άνοιγμα ή σύμπτυξη της κύριας πλαϊνής στήλης συνομιλιών.",
+            "note": "Στον Firefox, το Alt+B ανοίγει επίσης το μενού Σελιδοδείκτες."
+          }
+        },
+        "chat": {
+          "new": {
+            "title": "Νέα συνομιλία",
+            "description": "Καθαρισμός του τρέχοντος νήματος και επιστροφή στο κενό πεδίο μηνύματος."
+          }
+        },
+        "search": {
+          "open": {
+            "title": "Άνοιγμα αναζήτησης",
+            "description": "Άνοιγμα της αναζήτησης συνομιλιών ή της τρέχουσας προσωρινής της μορφής."
+          }
+        },
+        "profile": {
+          "open": {
+            "title": "Άνοιγμα πίνακα προφίλ",
+            "description": "Άνοιγμα του πίνακα προφίλ και προτιμήσεων."
+          }
+        },
+        "shortcuts": {
+          "open": {
+            "title": "Άνοιγμα βοήθειας συντομεύσεων",
+            "description": "Άνοιγμα του πίνακα προφίλ απευθείας στην καρτέλα Συντομεύσεις."
+          }
+        },
+        "composer": {
+          "focus": {
+            "title": "Εστίαση στο πεδίο μηνύματος",
+            "description": "Μετακίνηση της εστίασης στο κύριο πεδίο μηνύματος."
+          },
+          "send": {
+            "title": "Αποστολή μηνύματος",
+            "description": "Αποστολή από το κύριο πεδίο μηνύματος ή από το πεδίο επεξεργασίας μηνύματος."
+          },
+          "newline": {
+            "title": "Νέα γραμμή",
+            "description": "Εισαγωγή νέας γραμμής αντί για αποστολή από το κύριο πεδίο μηνύματος ή από το πεδίο επεξεργασίας μηνύματος."
+          },
+          "approvalMode": {
+            "title": "Αλλαγή λειτουργίας έγκρισης",
+            "description": "Εναλλαγή του ποιες κλήσεις εργαλείων ρωτούν πρώτα: Ερώτηση πάντα, Ερώτηση πριν από αλλαγές, Ερώτηση για επιλεγμένα εργαλεία, Αυτόματος πιλότος. Λειτουργεί ενώ ο πράκτορας εργάζεται."
+          }
+        },
+        "attachments": {
+          "open": {
+            "title": "Άνοιγμα επιλογέα αρχείων",
+            "description": "Άνοιγμα της περιήγησης αρχείων για επισύναψη αρχείων και φωτογραφιών.",
+            "note": "Μόνο όταν το πεδίο μηνύματος της συνομιλίας είναι στην οθόνη· αλλού το Ctrl+U ανήκει στο πρόγραμμα περιήγησης."
+          }
+        },
+        "dictation": {
+          "start": {
+            "title": "Έναρξη υπαγόρευσης",
+            "description": "Έναρξη φωνητικής υπαγόρευσης από το κύριο πεδίο μηνύματος."
+          }
+        },
+        "agentPicker": {
+          "open": {
+            "title": "Άνοιγμα επιλογέα πράκτορα",
+            "description": "Εστίαση και άνοιγμα του επιλογέα ενεργού πράκτορα στην κεφαλίδα."
+          }
+        },
+        "private": {
+          "toggle": {
+            "title": "Εναλλαγή ιδιωτικής λειτουργίας",
+            "description": "Ενεργοποίηση ή απενεργοποίηση της ιδιωτικής συνομιλίας όταν το επιτρέπει το τρέχον νήμα.",
+            "note": "Διαθέσιμο μόνο όταν φαίνεται ο διακόπτης ιδιωτικής συνομιλίας."
+          }
+        },
+        "ui": {
+          "escape": {
+            "title": "Κλείσιμο ενεργού στοιχείου",
+            "description": "Κλείσιμο του ανώτερου διαλόγου, μενού, πίνακα ή προεπισκόπησης, ή αποεστίαση του ενεργού στοιχείου. Οι σελίδες μένουν ανοιχτές και η εκτέλεση συνεχίζεται."
+          }
+        },
+        "voice": {
+          "mode": {
+            "title": "Φωνητική λειτουργία",
+            "description": "Ενεργοποίηση του κουμπιού φωνητικής λειτουργίας στο πεδίο μηνύματος."
+          }
+        }
+      }
+    }
+  }
+}

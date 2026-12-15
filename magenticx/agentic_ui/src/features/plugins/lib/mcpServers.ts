@@ -10,7 +10,8 @@ import type {
   McpTestErrorCode,
 } from "@/shared/lib/types";
 import { ApiError } from "@/shared/lib/http";
-import { formatRelative } from "@/shared/lib/schedule";
+import { i18n } from "@/shared/lib/i18n";
+import { formatRelativeTime } from "@/shared/lib/i18n/format";
 
 /**
  * Pure helpers for Plugins → MCP servers (plan 46): a server's one-line tool
@@ -21,7 +22,7 @@ import { formatRelative } from "@/shared/lib/schedule";
 
 /** A server's tools in one line, e.g. "4 tools". */
 export const toolSummary = (tools: McpServerTool[]): string =>
-  `${tools.length} tool${tools.length === 1 ? "" : "s"}`;
+  i18n.t("plugins:tools.count", { count: tools.length });
 
 /**
  * Whether a tool changes data, as its server claims (`readOnlyHint` /
@@ -30,7 +31,8 @@ export const toolSummary = (tools: McpServerTool[]): string =>
 export const changesData = (tool: McpServerTool): boolean => !tool.readOnly || tool.destructive;
 
 /** A tool's access as the server declares it, in words. */
-export const toolAccess = (tool: McpServerTool): string => (changesData(tool) ? "Changes data" : "Read-only");
+export const toolAccess = (tool: McpServerTool): string => 
+  changesData(tool) ? i18n.t("plugins:tools.changesData") : i18n.t("plugins:tools.readOnly");
 
 /** Connect or Reconnect for an OAuth server that needs it; null otherwise. */
 export const connectAction = (server: McpServer): "connect" | "reconnect" | null => {
@@ -44,22 +46,22 @@ export const holdsSecret = (server: McpServer): boolean =>
   server.secret?.state === "saved" || server.oauth?.state === "connected";
 
 /** The friendly line for each reason a connection test can fail. */
-export const TEST_ERROR_TEXT: Record<McpTestErrorCode, string> = {
-  unreachable: "Couldn't reach the server. Check the URL and that the server is up.",
-  address_not_allowed:
-    "That address isn't allowed. Use a public https:// address (port 443), not a local or private one.",
-  sign_in_failed: "The server turned the key down. Check the authorization token or header.",
-  oauth_required: "This server signs you in with your account. Connect to continue.",
-  not_mcp: "Something answered, but it isn't an MCP server. Check the URL's path (often /mcp).",
-  too_many_tools: "This server offers more tools than we allow (100 per server).",
-  bad_tool_names: "Some of this server's tool names aren't allowed, so it can't be added.",
-  timeout: "The server took too long to answer (over 10 seconds).",
-};
+export const TEST_ERROR_TEXT = {
+  unreachable: "testErrors.unreachable",
+  address_not_allowed: "testErrors.address_not_allowed",
+  sign_in_failed: "testErrors.sign_in_failed",
+  oauth_required: "testErrors.oauth_required",
+  not_mcp: "testErrors.not_mcp",
+  too_many_tools: "testErrors.too_many_tools",
+  bad_tool_names: "testErrors.bad_tool_names",
+  timeout: "testErrors.timeout",
+} as const satisfies Record<McpTestErrorCode, string>;
 
 /** A test failure in words, for a code the page may not know yet too. */
-export const testErrorText = (code: string | null): string =>
-  (code && (TEST_ERROR_TEXT as Record<string, string>)[code]) ||
-  "The test didn't pass. Please check the server and try again.";
+export const testErrorText = (code: string | null): string => {
+  const key = code ? (TEST_ERROR_TEXT as Record<string, (typeof TEST_ERROR_TEXT)[McpTestErrorCode]>)[code] : undefined;
+  return key ? i18n.t(`plugins:${key}`) : i18n.t("plugins:testErrors.generic");
+};
 
 /**
  * The saved-key line: "Saved · ends in abcd · last used 2 h ago" inside the
@@ -67,21 +69,28 @@ export const testErrorText = (code: string | null): string =>
  * "Saved" outside it, "Not set" when there is none.
  */
 export function secretLine(secret: McpSecretInfo | null, now: Date = new Date()): string {
-  if (!secret || secret.state === "missing") return "Not set";
-  const parts = ["Saved"];
-  if (secret.hint) parts.push(`ends in ${secret.hint}`);
+  if (!secret || secret.state === "missing") return i18n.t("plugins:secret.notSet");
+  const parts = [i18n.t("plugins:secret.saved")];
+  if (secret.hint) parts.push(i18n.t("plugins:secret.endsIn", { hint: secret.hint }));
   if (secret.lastUsedAt) {
     const used = new Date(secret.lastUsedAt);
-    if (!Number.isNaN(used.getTime())) parts.push(`last used ${formatRelative(used, now)}`);
+    if (!Number.isNaN(used.getTime()))
+      parts.push(i18n.t("plugins:secret.lastUsed", { when: formatRelativeTime(used, now) }));
   }
   return parts.join(" · ");
 }
 
 /** "Checked 5 min ago", or null when the server was never checked. */
 export function lastCheckedLine(iso: string | null, now: Date = new Date()): string | null {
+  const when = lastCheckedWhen(iso, now);
+  return when === null ? null : i18n.t("plugins:server.checked", { when });
+}
+
+/** When the server was last checked ("5 minutes ago"), or null when never. */
+export function lastCheckedWhen(iso: string | null, now: Date = new Date()): string | null {
   if (!iso) return null;
   const date = new Date(iso);
-  return Number.isNaN(date.getTime()) ? null : `Checked ${formatRelative(date, now)}`;
+  return Number.isNaN(date.getTime()) ? null : formatRelativeTime(date, now);
 }
 
 /** A URL the form accepts as worth testing (the bridge has the real rules). */
@@ -125,33 +134,34 @@ export const withoutServer = (response: McpServersResponse, server: McpServer): 
 });
 
 /** Each category's words (migration 0076): a card's line under its name, and the server page's chip. */
-export const CATALOGUE_CATEGORIES: { kind: McpCatalogueCategory; label: string }[] = [
-  { kind: "docs", label: "Docs" },
-  { kind: "search", label: "Web search" },
-  { kind: "dev", label: "Developer" },
-  { kind: "data", label: "Analytics" },
-  { kind: "observability", label: "Observability" },
-  { kind: "productivity", label: "Productivity" },
-  { kind: "comms", label: "Comms" },
-  { kind: "content", label: "Content" },
-  { kind: "image", label: "Image" },
-  { kind: "video", label: "Video" },
-  { kind: "audio", label: "Audio" },
-  { kind: "3d", label: "3D" },
-  { kind: "finance", label: "Finance" },
-  { kind: "automation", label: "Automation" },
-  { kind: "maps", label: "Maps & travel" },
+/** The categories; each one's label is the "plugins" key `categories.<kind>`. */
+export const CATALOGUE_CATEGORIES: { kind: McpCatalogueCategory }[] = [
+  { kind: "docs" },
+  { kind: "search" },
+  { kind: "dev" },
+  { kind: "data" },
+  { kind: "observability" },
+  { kind: "productivity" },
+  { kind: "comms" },
+  { kind: "content" },
+  { kind: "image" },
+  { kind: "video" },
+  { kind: "audio" },
+  { kind: "3d" },
+  { kind: "finance" },
+  { kind: "automation" },
+  { kind: "maps" },
 ];
 
 export const categoryLabel = (kind: McpCatalogueCategory): string =>
-  CATALOGUE_CATEGORIES.find((c) => c.kind === kind)?.label ?? "";
+  CATALOGUE_CATEGORIES.some((c) => c.kind === kind) ? i18n.t(`plugins:categories.${kind}`) : "";
 
 /** The key field's hint: where a catalogue server's key goes, and whether it can be left out. */
 export const keyHint = (key: McpKeyInfo | null): string => {
-  const where = key?.header ? `“${key.header}: …”` : "“Authorization: Bearer …”";
+  const header = key?.header ? `${key.header}: …` : "Authorization: Bearer …";
   return key?.optional
-    ? `Optional: without a key it runs at its free limits. Sent as ${where} to this server only.`
-    : `Sent as ${where} to this server only.`;
+    ? i18n.t("plugins:key.hintOptional", { header })
+    : i18n.t("plugins:key.hint", { header });
 };
 
 /**
@@ -166,7 +176,7 @@ export function mcpDuplicateOf(error: unknown): McpDuplicate | null {
   const existingServerId = text(detail.existingServerId);
   if (!existingServerId) return null;
   return {
-    message: text(detail.message) ?? "You already have this server.",
+    message: text(detail.message) ?? i18n.t("plugins:duplicate.fallback"),
     existingServerId,
     existingKind: detail.existingKind === "catalogue" ? "catalogue" : "remote",
     name: text(detail.name) ?? existingServerId,
@@ -204,15 +214,15 @@ export function attentionLine(server: McpServer, attention: McpAttention): strin
     const change = server.pendingToolChange;
     const count = change ? change.added.length + change.changed.length + change.removed.length : 0;
     return count
-      ? `${count} tool change${count === 1 ? "" : "s"} to review, its tools are paused`
-      : "Its tools changed, they are paused until you review them";
+      ? i18n.t("plugins:attention.review", { count })
+      : i18n.t("plugins:attention.reviewUnknown");
   }
   if (attention === "sign_in") {
-    if (server.oauth?.state === "reconnect_needed") return "Sign-in expired, its tools are paused";
-    if (server.oauth?.state === "connect_needed") return "Not signed in yet";
-    if (server.secret?.state === "missing") return "Needs its API key";
-    return "The server turned the sign-in down";
+    if (server.oauth?.state === "reconnect_needed") return i18n.t("plugins:attention.expired");
+    if (server.oauth?.state === "connect_needed") return i18n.t("plugins:attention.notSignedIn");
+    if (server.secret?.state === "missing") return i18n.t("plugins:attention.needsKey");
+    return i18n.t("plugins:attention.signInRefused");
   }
-  if (attention === "blocked") return "Its address is not allowed";
-  return "Not checked yet: test it so agents can use it";
+  if (attention === "blocked") return i18n.t("plugins:attention.blocked");
+  return i18n.t("plugins:attention.untested");
 }

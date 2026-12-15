@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import * as React from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { PlanIcon } from "@/shared/ui/plan-icon";
@@ -19,6 +20,7 @@ type PlanButtonProps = {
  * Shown once the conversation has a plan on the branch the user sees.
  */
 export function PlanButton({ plans, agentName, visible }: PlanButtonProps) {
+  const { t } = useTranslation("chat");
   const [open, setOpen] = React.useState(false);
   const buttonRef = React.useRef<HTMLButtonElement>(null);
   const panelId = React.useId();
@@ -26,7 +28,7 @@ export function PlanButton({ plans, agentName, visible }: PlanButtonProps) {
   const current = plans.current;
   const shown = visible && current !== null;
   const working = Boolean(current && current.activeIndex >= 0);
-  const label = current ? `Plan · ${planProgressLabel(current)}` : "Plan";
+  const label = current ? t("planUi.planWith", { progress: planProgressLabel(current) }) : t("planUi.plan");
 
   React.useEffect(() => {
     if (!shown) setOpen(false);

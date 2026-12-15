@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import * as React from "react";
 import { ListTree, Workflow } from "lucide-react";
 
@@ -9,9 +10,9 @@ import type { AgentMapViewMode } from "@/features/chat/hooks/useAgentMapView";
 // with a thumb that slides under it. On a phone the labels give way to the
 // icons (the names stay for screen readers).
 
-const OPTIONS: Array<{ value: AgentMapViewMode; label: string; icon: React.ReactNode }> = [
-  { value: "tree", label: "Tree", icon: <ListTree className="h-3.5 w-3.5" aria-hidden /> },
-  { value: "flow", label: "Flow", icon: <Workflow className="h-3.5 w-3.5" aria-hidden /> },
+const OPTIONS: Array<{ value: AgentMapViewMode; labelKey: `agentMap.view.${AgentMapViewMode}`; icon: React.ReactNode }> = [
+  { value: "tree", labelKey: "agentMap.view.tree", icon: <ListTree className="h-3.5 w-3.5" aria-hidden /> },
+  { value: "flow", labelKey: "agentMap.view.flow", icon: <Workflow className="h-3.5 w-3.5" aria-hidden /> },
 ];
 
 type AgentMapViewSwitchProps = {
@@ -28,6 +29,7 @@ export function AgentMapViewSwitch({
   onPreload,
   className,
 }: AgentMapViewSwitchProps) {
+  const { t } = useTranslation("chat");
   const refs = React.useRef(new Map<AgentMapViewMode, HTMLButtonElement>());
   const index = OPTIONS.findIndex((option) => option.value === value);
 
@@ -51,7 +53,7 @@ export function AgentMapViewSwitch({
   return (
     <div
       role="radiogroup"
-      aria-label="Agent map view"
+      aria-label={t("agentMap.viewSwitch")}
       data-agent-map-switch
       onKeyDown={handleKeyDown}
       onPointerEnter={onPreload}
@@ -81,7 +83,7 @@ export function AgentMapViewSwitch({
             type="button"
             role="radio"
             aria-checked={checked}
-            aria-label={option.label}
+            aria-label={t(option.labelKey)}
             tabIndex={checked ? 0 : -1}
             onClick={() => choose(option.value)}
             className={cn(
@@ -93,7 +95,7 @@ export function AgentMapViewSwitch({
             <span className={cn("transition-colors", checked && "text-primary")}>
               {option.icon}
             </span>
-            <span className="hidden sm:inline">{option.label}</span>
+            <span className="hidden sm:inline">{t(option.labelKey)}</span>
           </button>
         );
       })}

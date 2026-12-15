@@ -1,3 +1,4 @@
+import { i18n } from "@/shared/lib/i18n";
 import { useCallback, useEffect, useState } from "react";
 
 import { getWorkflowRunDetail, listWorkflowRuns } from "@/shared/lib/api";
@@ -92,7 +93,7 @@ export function useStepSample({
   const execution = run ? latestExecution(followed.view, nodeId) : null;
   const running = Boolean(runId) && (!run || isLiveRunStatus(run.status));
   const runError =
-    run && !running && !execution ? (followed.view.runError?.message ?? run.error ?? "The test run ended before this step.") : null;
+    run && !running && !execution ? (followed.view.runError?.message ?? run.error ?? i18n.t("workflows:errors.testEndedBefore")) : null;
   return {
     sample: run && execution ? { run, execution } : runId ? null : latest,
     loading: runId ? !run : loading,

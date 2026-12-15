@@ -15,6 +15,7 @@ import {
   switchAccount,
 } from "@/shared/lib/api";
 import { sortByUpdatedAtDesc } from "@/shared/lib/utils";
+import { i18n } from "@/shared/lib/i18n";
 import { saveSession, clearSession, loadSession } from "@/shared/lib/authStorage";
 import { setUnauthorizedSuppressed } from "@/shared/lib/consts";
 import { CONV_INITIAL_PAGE_SIZE } from "@/shared/lib/consts";
@@ -204,7 +205,7 @@ export function createAuthHandlers(ctx: AuthCtx) {
   const handleSwitchAccount = async (accountId: string, label?: string) => {
     onSwitchStateChange?.({
       active: true,
-      detail: label ? `Signing in as ${label}` : undefined,
+      detail: label ? i18n.t("auth:switching.signingInAs", { name: label }) : undefined,
       error: null,
     });
     const startedAt = Date.now();
@@ -220,7 +221,7 @@ export function createAuthHandlers(ctx: AuthCtx) {
 
       const response = await switchAccount(accountId);
       if (!response.authenticated || !response.user?.id) {
-        throw new Error("The switch did not return a session.");
+        throw new Error(i18n.t("auth:switching.noSession"));
       }
       if (response.pendingDeletion) {
         // That account awaits deletion and its session is frozen: a full load
@@ -247,7 +248,7 @@ export function createAuthHandlers(ctx: AuthCtx) {
       console.error("Account switch failed:", error);
       onSwitchStateChange?.({
         active: true,
-        error: error instanceof Error ? error.message : "Please sign in again.",
+        error: error instanceof Error ? error.message : i18n.t("auth:switching.signInAgain"),
       });
       return false;
     }

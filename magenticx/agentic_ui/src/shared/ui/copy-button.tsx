@@ -5,12 +5,13 @@
  */
 import { useEffect, useState } from "react";
 import { Check, Copy } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 import { cn } from "@/shared/lib/utils";
 
 export function CopyButton({
   text,
-  label = "Copy",
+  label,
   disabled,
   className,
 }: {
@@ -19,6 +20,7 @@ export function CopyButton({
   disabled?: boolean;
   className?: string;
 }) {
+  const { t } = useTranslation("common");
   const [copied, setCopied] = useState(false);
   useEffect(() => {
     if (!copied) return;
@@ -42,7 +44,7 @@ export function CopyButton({
       ) : (
         <Copy className="h-3.5 w-3.5" aria-hidden />
       )}
-      <span aria-live="polite">{copied ? "Copied" : label}</span>
+      <span aria-live="polite">{copied ? t("copy.copied") : (label ?? t("actions.copy"))}</span>
     </button>
   );
 }

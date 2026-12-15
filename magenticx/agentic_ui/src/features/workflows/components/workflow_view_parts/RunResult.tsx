@@ -20,6 +20,7 @@ import { ApprovalCard } from "./ApprovalCard";
 import { CopyJsonButton } from "./JsonView";
 import { StatusChip } from "./StatusChip";
 import { Readable } from "./ValueView";
+import { useTranslation } from "react-i18next";
 
 /** A short value that reads best as a tile: a number, yes / no, or a few words. */
 const TILE_TEXT_MAX = 40;
@@ -48,8 +49,13 @@ function Appear({ order = 0, className, children }: { order?: number; className?
 }
 
 function Tile({ label, value }: { label: string; value: unknown }) {
+  const { t } = useTranslation("workflows");
   const text =
-    typeof value === "number" ? formatNumber(value) : typeof value === "boolean" ? (value ? "Yes" : "No") : String(value);
+    typeof value === "number"
+      ? formatNumber(value)
+      : typeof value === "boolean"
+        ? t(value ? "values.yes" : "values.no")
+        : String(value);
   return (
     <div className="min-w-0 rounded-xl bg-muted/35 px-3.5 py-3 ring-1 ring-inset ring-border/40">
       <p className="truncate text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground" title={label}>
@@ -121,6 +127,7 @@ function StepBanner({
     live: "border-primary/20 bg-primary/[0.05]",
     muted: "border-border/60 bg-muted/30",
   } as const;
+  const { t } = useTranslation("workflows");
   return (
     <div className={cn("min-w-0 rounded-2xl border px-4 py-3.5", tones[tone])}>
       <div className="flex min-w-0 items-start gap-3">
@@ -135,7 +142,7 @@ function StepBanner({
             onClick={onOpen}
             className="inline-flex flex-shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium text-primary transition-colors focus-ring [@media(hover:hover)]:hover:bg-primary/10 [@media(pointer:coarse)]:min-h-11"
           >
-            Open step
+            {t("result.openStep")}
             <ArrowRight className="h-3.5 w-3.5" aria-hidden />
           </button>
         ) : null}
@@ -171,6 +178,7 @@ export function RunResult({
   /** The "How it ran" link into the steps (the mobile feed lists them right below instead). */
   showStepsLink?: boolean;
 }) {
+  const { t } = useTranslation("workflows");
   const meta = RUN_STATUS_META[run.status];
   const duration = formatDuration(runDurationMs(run, now));
   // Started by another workflow (plan 50 R9): its name, from the start step's source.
@@ -193,18 +201,18 @@ export function RunResult({
       <StepBanner
         tone="error"
         icon={<CircleAlert className="mt-0.5 h-5 w-5 flex-shrink-0 text-destructive" aria-hidden />}
-        title={failedRow ? "The run failed at this step" : rows.length ? "The run failed" : "The run couldn't start"}
+        title={failedRow ? t("result.failedAtStep") : rows.length ? t("result.failed") : t("result.couldntStart")}
         row={failedRow}
         onOpen={failedRow ? () => onOpenStep(failedRow.execution.executionId) : undefined}
       >
         {failedRow || rows.length ? (
           <p className="whitespace-pre-wrap break-words text-[13px] leading-5 text-foreground [overflow-wrap:anywhere]">
-            {failedRow?.execution.error?.message ?? runError?.message ?? "No reason was given."}
+            {failedRow?.execution.error?.message ?? runError?.message ?? t("result.noReason")}
           </p>
         ) : (
           <div className="space-y-1.5">
             <p className="text-[13px] leading-5 text-foreground">
-              The workflow engine stopped it before the first step, so nothing ran. Try running it again.
+              {t("result.stoppedBeforeFirst")}
             </p>
             {runError?.message ? (
               <p className="break-words text-xs leading-5 text-muted-foreground [overflow-wrap:anywhere]">
@@ -219,7 +227,7 @@ export function RunResult({
     body = (
       <StepBanner
         tone="warning"
-        title="Waiting for your approval"
+        title={t("sheet.waiting")}
         row={waitingRow}
         onOpen={() => onOpenStep(waitingRow.execution.executionId)}
       >
@@ -231,12 +239,12 @@ export function RunResult({
       <StepBanner
         tone="live"
         icon={<meta.icon className="mt-0.5 h-5 w-5 flex-shrink-0 text-primary motion-safe:animate-spin" aria-hidden />}
-        title={runningRow ? "Running" : run.status === "queued" ? "Starting…" : "Running…"}
+        title={runningRow ? t("status.running") : run.status === "queued" ? t("sheet.starting") : t("test.sample.running")}
         row={runningRow}
         onOpen={runningRow ? () => onOpenStep(runningRow.execution.executionId) : undefined}
       >
         <p className="text-[13px] text-muted-foreground">
-          {done} step{done === 1 ? "" : "s"} done so far. The result shows here when the run finishes.
+          {t("result.doneSoFar", { count: done })}
         </p>
       </StepBanner>
     );
@@ -245,9 +253,9 @@ export function RunResult({
       <StepBanner
         tone="muted"
         icon={<Ban className="mt-0.5 h-5 w-5 flex-shrink-0 text-muted-foreground" aria-hidden />}
-        title="The run was cancelled"
+        title={t("result.cancelled")}
       >
-        <p className="text-[13px] text-muted-foreground">It stopped before it finished, so there is no result.</p>
+        <p className="text-[13px] text-muted-foreground">{t("result.cancelledBody")}</p>
       </StepBanner>
     );
   } else {
@@ -255,7 +263,7 @@ export function RunResult({
       <Output output={output} />
     ) : (
       <p className="rounded-xl bg-muted/30 px-3.5 py-3 text-[13px] leading-5 text-muted-foreground">
-        The run finished without a result. Give the End step outputs to see them here.
+        {t("result.noResult")}
       </p>
     );
   }
@@ -264,13 +272,13 @@ export function RunResult({
     rows.length === 0
       ? null
       : failedSteps
-        ? `${rows.length} steps · ${failedSteps} failed`
+        ? t("result.stepsFailed", { steps: t("history.count.steps", { count: rows.length }), count: failedSteps })
         : run.status === "succeeded"
-          ? `${rows.length} steps · all succeeded`
-          : `${rows.length} steps so far`;
+          ? t("result.stepsAllSucceeded", { steps: t("history.count.steps", { count: rows.length }) })
+          : t("result.stepsSoFar", { count: rows.length });
 
   return (
-    <section aria-label="Run result" className="min-w-0 space-y-5">
+    <section aria-label={t("result.label")} className="min-w-0 space-y-5">
       <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1.5 text-xs tabular-nums text-muted-foreground">
         <StatusChip meta={meta} />
         <span>{formatTrigger(run.triggerKind, sourceName)}</span>
@@ -283,12 +291,12 @@ export function RunResult({
         {run.versionNo !== null ? (
           <>
             <span aria-hidden className="text-muted-foreground/40">·</span>
-            <span>v{run.versionNo}</span>
+            <span>{t("result.versionShort", { n: run.versionNo })}</span>
           </>
         ) : null}
         {run.status === "succeeded" && hasContent(output) ? (
           <span className="ml-auto">
-            <CopyJsonButton value={output} label="Copy the result" />
+            <CopyJsonButton value={output} label={t("result.copy")} />
           </span>
         ) : null}
       </div>
@@ -303,7 +311,7 @@ export function RunResult({
         >
           <ListTree className="h-4 w-4 flex-shrink-0 text-muted-foreground" aria-hidden />
           <span className="min-w-0 flex-1">
-            <span className="block text-[13px] font-medium text-foreground">How it ran</span>
+            <span className="block text-[13px] font-medium text-foreground">{t("result.howItRan")}</span>
             <span className="block truncate text-xs text-muted-foreground">{stepsSummary}</span>
           </span>
           <ArrowRight className="h-4 w-4 flex-shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" aria-hidden />

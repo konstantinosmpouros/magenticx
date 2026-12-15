@@ -1,10 +1,13 @@
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
+
 import { Card } from "@/shared/ui/card";
 import { Button } from "@/shared/ui/button";
 import { Textarea } from "@/shared/ui/textarea";
 import { DARK_SCRIM } from "@/shared/lib/motion/panels";
 import { ModalLayer } from "@/shared/ui/modal-layer";
 import { BrandLogo } from "@/shared/ui/brand-logo";
+import { PRODUCT_NAME } from "@/shared/lib/consts";
 import {
   AlertTriangle,
   Check,
@@ -15,15 +18,16 @@ import {
   X,
 } from "lucide-react";
 
+/** The reasons a report can give: the value is what the API stores, the key its label (reporting namespace). */
 export const REPORT_REASONS = [
-  "Unsafe",
-  "Wrong",
-  "Policy",
-  "Bug",
-  "Spam",
-  "Abuse",
-  "Privacy",
-  "Other",
+  { value: "Unsafe", labelKey: "reasons.unsafe" },
+  { value: "Wrong", labelKey: "reasons.wrong" },
+  { value: "Policy", labelKey: "reasons.policy" },
+  { value: "Bug", labelKey: "reasons.bug" },
+  { value: "Spam", labelKey: "reasons.spam" },
+  { value: "Abuse", labelKey: "reasons.abuse" },
+  { value: "Privacy", labelKey: "reasons.privacy" },
+  { value: "Other", labelKey: "reasons.other" },
 ] as const;
 
 type ReportConversationDialogProps = {
@@ -49,6 +53,7 @@ export default function ReportConversationDialog({
   messagePreview = null,
   conversationTitle = null,
 }: ReportConversationDialogProps) {
+  const { t } = useTranslation(["reporting", "common"]);
   const [reason, setReason] = useState<string>("");
   const [details, setDetails] = useState("");
   const isMessageReport = Boolean(messageId);
@@ -69,8 +74,10 @@ export default function ReportConversationDialog({
     });
   };
 
-  const dialogTitle = isMessageReport ? "Report response" : "Report conversation";
-  const contextLabel = isMessageReport ? "Assistant response" : "Full conversation";
+  const dialogTitle = isMessageReport ? t("dialog.titleResponse") : t("dialog.titleConversation");
+  const contextLabel = isMessageReport
+    ? t("dialog.contextResponse")
+    : t("dialog.contextConversation");
   const previewText = messagePreview?.trim();
 
   // The panel is capped to the viewport and only its *body* scrolls, so on a short
@@ -90,7 +97,7 @@ export default function ReportConversationDialog({
         <Button
           size="icon"
           variant="ghost"
-          aria-label="Close report dialog"
+          aria-label={t("dialog.close")}
           onClick={onClose}
           disabled={submitting}
           className="absolute right-5 top-5 z-20 h-9 w-9 rounded-full text-white/65 shadow-sm transition hover:bg-white/10 hover:text-white focus-visible:ring-2 focus-visible:ring-white/35 focus-visible:ring-offset-0 focus-visible:outline-none"
@@ -112,9 +119,7 @@ export default function ReportConversationDialog({
                 {dialogTitle}
               </h3>
               <p className="mt-2 text-sm leading-6 text-white/55">
-                {isMessageReport
-                  ? "This report will be attached to the selected assistant response."
-                  : "This report will be attached to the conversation as a whole."}
+                {isMessageReport ? t("dialog.introResponse") : t("dialog.introConversation")}
               </p>
             </div>
           </div>
@@ -126,7 +131,7 @@ export default function ReportConversationDialog({
           {conversationTitle ? (
             <div className="mb-4 rounded-2xl border border-white/[0.12] bg-white/[0.045] p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]">
               <div className="mb-1 text-[11px] font-semibold uppercase tracking-[0.2em] text-white/45">
-                Conversation
+                {t("dialog.conversation")}
               </div>
               <p className="truncate font-medium text-white/90">{conversationTitle}</p>
             </div>
@@ -137,7 +142,7 @@ export default function ReportConversationDialog({
               <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-white/15" />
               <div className="mb-2 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.2em] text-white/48">
                 <MessageSquareQuote className="h-3.5 w-3.5" />
-                <span>Selected response</span>
+                <span>{t("dialog.selectedResponse")}</span>
               </div>
               <p className="line-clamp-4 text-sm leading-6 text-white/85">{previewText}</p>
             </div>
@@ -145,35 +150,35 @@ export default function ReportConversationDialog({
 
           <div className="mb-2 flex items-center justify-between gap-3">
             <span className="text-[11px] font-semibold uppercase tracking-[0.2em] text-white/45">
-              Reason
+              {t("dialog.reason")}
             </span>
             {!reason ? (
               <span className="inline-flex items-center gap-1.5 text-[11px] text-white/45">
                 <AlertTriangle className="h-3.5 w-3.5" />
-                Required
+                {t("dialog.required")}
               </span>
             ) : null}
           </div>
           <div
             role="radiogroup"
-            aria-label="Report reason"
+            aria-label={t("dialog.reasonGroup")}
             className="mb-4 grid grid-cols-2 gap-1 rounded-2xl border border-white/[0.12] bg-white/[0.045] p-1.5 text-xs font-semibold text-white/62 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] sm:grid-cols-4"
           >
             {REPORT_REASONS.map((option) => (
               <button
-                key={option}
+                key={option.value}
                 type="button"
                 role="radio"
-                aria-checked={reason === option}
+                aria-checked={reason === option.value}
                 disabled={submitting}
-                onClick={() => setReason(option)}
+                onClick={() => setReason(option.value)}
                 className={`h-10 max-md:h-11 rounded-xl px-2 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/35 disabled:pointer-events-none disabled:opacity-50 ${
-                  reason === option
+                  reason === option.value
                     ? "bg-white text-black shadow-[0_8px_24px_rgba(0,0,0,0.28)]"
                     : "hover:bg-white/[0.08] hover:text-white"
                 }`}
               >
-                {option}
+                {t(option.labelKey)}
               </button>
             ))}
           </div>
@@ -183,13 +188,13 @@ export default function ReportConversationDialog({
               htmlFor="report-details"
               className="mb-2 block text-[11px] font-semibold uppercase tracking-[0.2em] text-white/48"
             >
-              Details
+              {t("dialog.details")}
             </label>
             <Textarea
               id="report-details"
               value={details}
               onChange={(event) => setDetails(event.target.value)}
-              placeholder="Add any context that would help us review this faster."
+              placeholder={t("dialog.detailsPlaceholder")}
               disabled={submitting}
               maxLength={2000}
               className="min-h-[8.5rem] resize-none rounded-xl border-white/[0.13] bg-black/24 leading-6 text-white shadow-none transition placeholder:text-white/40 hover:border-white/25 focus-visible:border-white/40 focus-visible:ring-1 focus-visible:ring-white/25 focus-visible:ring-offset-0 disabled:opacity-50"
@@ -223,7 +228,7 @@ export default function ReportConversationDialog({
               ) : (
                 <Flag className="h-4 w-4" />
               )}
-              {submitting ? "Submitting..." : "Submit report"}
+              {submitting ? t("dialog.submitting") : t("dialog.submit")}
             </Button>
             <Button
               type="button"
@@ -232,7 +237,7 @@ export default function ReportConversationDialog({
               disabled={submitting}
               className="h-11 rounded-full border-white/[0.14] bg-white/[0.06] px-5 text-sm font-semibold text-white shadow-lg transition hover:scale-[1.03] hover:bg-white/[0.1] hover:text-white active:scale-95"
             >
-              Cancel
+              {t("common:actions.cancel")}
             </Button>
           </div>
 
@@ -240,7 +245,7 @@ export default function ReportConversationDialog({
           <BrandLogo
             on="dark"
             animated="gentle"
-            label="mAgenticX logo"
+            label={t("dialog.logo", { product: PRODUCT_NAME })}
             className="h-9 w-9 opacity-95 md:h-10 md:w-10"
           />
         </div>

@@ -1,0 +1,79 @@
+{
+  "status": {
+    "muted": "Micro coupé",
+    "connecting": "Connexion de la session vocale",
+    "listening": "Écoute",
+    "thinking": "Réflexion",
+    "speaking": "Parle",
+    "error": "Session vocale interrompue",
+    "idle": "Mode vocal",
+    "withVoice": "{{status}} · {{voice}}"
+  },
+  "body": {
+    "title": "Conversation vocale",
+    "unavailable": "La voix en temps réel est indisponible pour le moment.",
+    "hint": "Parlez naturellement. L’assistant écoute, réfléchit et répond à voix haute."
+  },
+  "toasts": {
+    "unavailable": {
+      "title": "Mode vocal indisponible",
+      "description": "Le contrôleur de session vocale n’est pas prêt."
+    },
+    "authRequired": {
+      "title": "Authentification requise",
+      "continue": "Veuillez vous reconnecter pour continuer.",
+      "voiceMode": "Veuillez vous reconnecter pour utiliser le mode vocal."
+    },
+    "noSpeech": {
+      "title": "Aucune parole détectée",
+      "description": "La transcription est vide. Veuillez enregistrer à nouveau."
+    },
+    "dictationFailed": {
+      "title": "Échec de la dictée",
+      "description": "La transcription vocale a échoué. Veuillez réessayer."
+    },
+    "noAgent": {
+      "title": "Aucun agent sélectionné",
+      "description": "Choisissez un agent avant de lancer le mode vocal."
+    },
+    "ended": {
+      "title": "Mode vocal terminé",
+      "idle_one": "Personne n’a parlé pendant {{count}} minute, il s’est donc fermé pour libérer le micro.",
+      "idle_many": "Personne n’a parlé pendant {{count}} minutes, il s’est donc fermé pour libérer le micro.",
+      "idle_other": "Personne n’a parlé pendant {{count}} minutes, il s’est donc fermé pour libérer le micro.",
+      "maxLength_one": "Une session vocale dure au plus {{count}} minute. Relancez-la pour continuer à parler.",
+      "maxLength_many": "Une session vocale dure au plus {{count}} minutes. Relancez-la pour continuer à parler.",
+      "maxLength_other": "Une session vocale dure au plus {{count}} minutes. Relancez-la pour continuer à parler."
+    },
+    "endsSoon": {
+      "title": "Le mode vocal se termine dans une minute",
+      "description": "Relancez-le pour continuer à parler."
+    },
+    "couldNotSpeak": {
+      "title": "Le mode vocal n’a pas pu parler",
+      "description": "La réponse est dans le chat."
+    },
+    "didNotCatch": {
+      "title": "Le mode vocal n’a pas compris",
+      "description": "Veuillez répéter."
+    },
+    "realtimeStopped": {
+      "title": "La voix en temps réel s’est arrêtée",
+      "description": "La voix standard prend le relais."
+    },
+    "realtimeUnavailable": {
+      "title": "La voix en temps réel est indisponible",
+      "description": "La voix standard parle à la place."
+    },
+    "startFailed": {
+      "title": "Échec du mode vocal",
+      "description": "Impossible de lancer le mode vocal."
+    }
+  },
+  "errors": {
+    "realtimeFailed": "La voix en temps réel a échoué.",
+    "realtimeLostConnection": "La voix en temps réel a perdu la connexion.",
+    "noOffer": "Le navigateur n’a pas créé d’offre WebRTC.",
+    "realtimeDidNotConnect": "La voix en temps réel ne s’est pas connectée."
+  }
+}

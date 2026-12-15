@@ -1,0 +1,167 @@
+{
+  "accounts": {
+    "label": "Cuentas",
+    "signedOut": "Sesión cerrada: selecciónala para volver a iniciar sesión",
+    "cap_one": "Puedes tener la sesión iniciada en {{count}} cuenta como máximo; se te pedirá que cierres la sesión de una.",
+    "cap_many": "Puedes tener la sesión iniciada en {{count}} cuentas como máximo; se te pedirá que cierres la sesión de una.",
+    "cap_other": "Puedes tener la sesión iniciada en {{count}} cuentas como máximo; se te pedirá que cierres la sesión de una.",
+    "add": "Añadir otra cuenta"
+  },
+  "login": {
+    "documentTitle": "Iniciar sesión · mAgenticX",
+    "tagline": "El espacio de trabajo donde los agentes de IA planifican, delegan y cumplen.",
+    "highlights": {
+      "plansTitle": "Planes que puedes seguir",
+      "plansBody": "Indica un objetivo y mira cómo se marca cada paso a medida que se ejecuta.",
+      "agentsTitle": "Agentes y subagentes",
+      "agentsBody": "Los especialistas se reparten las partes en paralelo, en un mapa en directo mientras trabajan.",
+      "filesTitle": "Tus archivos, en contexto",
+      "filesBody": "Comparte documentos y los agentes los leen, buscan en ellos y trabajan a partir de ellos."
+    },
+    "eyebrowWelcome": "Bienvenida",
+    "eyebrowAccounts": "Cuentas",
+    "title": "Iniciar sesión",
+    "titleAdd": "Añadir otra cuenta",
+    "subtitle": "Usa la cuenta Microsoft de tu organización para continuar.",
+    "subtitleAdd": "Elige la cuenta Microsoft que quieres añadir. Seguirás con la sesión iniciada en esta.",
+    "ssoTitle": "Inicio de sesión de Microsoft",
+    "sso": {
+      "failed": "El inicio de sesión de Microsoft no se completó. Inténtalo de nuevo.",
+      "denied": "Esta cuenta Microsoft no tiene autorización para acceder a mAgenticX. Pide acceso a un administrador.",
+      "conflict": "Esta cuenta Microsoft coincide con una cuenta existente que aún no se ha vinculado. Ponte en contacto con un administrador.",
+      "disabled": "Tu cuenta está desactivada. Ponte en contacto con un administrador.",
+      "unknown": "No se pudo completar el inicio de sesión."
+    },
+    "deletion": {
+      "title": "Tu cuenta tiene programada su eliminación",
+      "onDate": "Se eliminará de forma permanente el {{date}}. Inicia sesión antes de esa fecha para cancelarlo.",
+      "noDate": "Inicia sesión antes de la fecha de eliminación para cancelarla."
+    },
+    "signIn": "Iniciar sesión con Microsoft",
+    "redirecting": "Redirigiendo a Microsoft…",
+    "secure": "Inicio de sesión único seguro con Microsoft Entra ID",
+    "cancelAdd": "Cancelar y volver a mi espacio de trabajo",
+    "noAccess": "¿Aún no tienes acceso? Pide a tu administrador que te añada.",
+    "legal": "Legal",
+    "terms": "Términos y condiciones",
+    "privacy": "Política de privacidad",
+    "language": "Idioma"
+  },
+  "accountLimit": {
+    "title": "Elige una cuenta para cerrar sesión",
+    "body_one": "Ya tienes la sesión iniciada en {{count}} cuenta. Cierra la sesión de una para añadir otra cuenta.",
+    "body_many": "Ya tienes la sesión iniciada en {{count}} cuentas. Cierra la sesión de una para añadir otra cuenta.",
+    "body_other": "Ya tienes la sesión iniciada en {{count}} cuentas. Cierra la sesión de una para añadir otra cuenta.",
+    "current": "(actual)",
+    "confirm": "Cerrar sesión y continuar",
+    "signOutFailed": "No se pudo cerrar la sesión de esa cuenta",
+    "tryAgain": "Inténtalo de nuevo."
+  },
+  "switching": {
+    "title": "Cambiando de cuenta",
+    "wait": "Espera un momento",
+    "failedTitle": "No se pudo cambiar de cuenta",
+    "goToSignIn": "Ir a iniciar sesión",
+    "noSession": "El cambio no devolvió ninguna sesión.",
+    "signInAgain": "Vuelve a iniciar sesión.",
+    "signingInAs": "Iniciando sesión como {{name}}"
+  },
+  "session": {
+    "unreachableTitle": "No se puede conectar con el servidor",
+    "unreachableBody": "Volverás a iniciar sesión en cuanto vuelva la conexión.",
+    "expiredTitle": "Sesión caducada",
+    "expiredBody": "Vuelve a iniciar sesión."
+  },
+  "welcome": {
+    "dialog": "Te damos la bienvenida a {{product}}",
+    "skip": "Saltar introducción",
+    "progress": "Parte {{current}} de {{total}}",
+    "companion": "Tu compañero",
+    "helloName": "Hola, {{name}}.",
+    "hello": "Hola.",
+    "helloBody": "Soy tu compañero. Vivo aquí con tus agentes y me encantaría enseñarte todo esto.",
+    "helloNext": "Encantado",
+    "interestsTitle": "¿Qué te trae por aquí?",
+    "interestsBody": "Elige unos cuantos. Te prepararé los agentes adecuados.",
+    "continue": "Continuar",
+    "skipForNow": "Saltar por ahora",
+    "themeTitle": "Elige tu luz.",
+    "themeBody": "Todo el espacio de trabajo la sigue, y yo también.",
+    "themeNext": "Me gusta",
+    "teamTitle": "Tu equipo está listo.",
+    "teamBody": "Omni y todo lo que lo rodea: tus agentes, conocimiento, automatizaciones, complementos y voz.",
+    "teamHint": "Toca una estrella para ver lo que puede hacer.",
+    "enter": "Entrar",
+    "starDetail": "{{name}}: lo que puede hacer",
+    "forYou": "Para ti",
+    "interests": {
+      "code": {
+        "label": "Escribir y revisar código",
+        "example1": "Revisa mi última pull request",
+        "example2": "Encuentra el error de esta función"
+      },
+      "research": {
+        "label": "Investigar un tema",
+        "example1": "¿Qué hay de nuevo en RAG este mes?",
+        "example2": "Compara tres bases de datos vectoriales"
+      },
+      "writing": {
+        "label": "Escribir y traducir",
+        "example1": "Redacta una respuesta a este correo",
+        "example2": "Traduce esta página al inglés"
+      },
+      "plans": {
+        "label": "Planificar viajes y eventos",
+        "example1": "Planifica tres días tranquilos en Chania",
+        "example2": "Busca una playa tranquila cerca de Atenas"
+      },
+      "data": {
+        "label": "Trabajar con datos",
+        "example1": "Haz un gráfico de las ventas del último trimestre",
+        "example2": "Limpia esta hoja de cálculo"
+      },
+      "explore": {
+        "label": "Solo echar un vistazo"
+      },
+      "everyday1": "Resúmeme este PDF"
+    },
+    "areas": {
+      "omni": {
+        "line": "Tu asistente de cada día"
+      },
+      "agents": {
+        "name": "Tus agentes y conocimiento",
+        "line": "Crea agentes y dales tu base de conocimiento",
+        "detail1": "Crea un agente con su propia tarea, modelo y herramientas",
+        "detail2": "Dale tus documentos para que responda a partir de ellos"
+      },
+      "automations": {
+        "name": "Automatizaciones",
+        "line": "Tareas programadas y flujos de trabajo que se ejecutan por ti",
+        "detail1": "Ejecuta una instrucción cada mañana o con cualquier programación",
+        "detail2": "Encadena agentes en un flujo de trabajo"
+      },
+      "plugins": {
+        "name": "Complementos",
+        "line": "Habilidades y servidores MCP que pueden usar tus agentes",
+        "detail1": "Enseña nuevas habilidades a tus agentes",
+        "detail2": "Conecta servidores MCP y usa sus herramientas"
+      },
+      "voice": {
+        "name": "Voz",
+        "line": "Habla con tus agentes en lugar de escribir",
+        "detail1": "Mantén una conversación de voz en directo",
+        "detail2": "Dicta un mensaje en lugar de escribirlo"
+      }
+    },
+    "themes": {
+      "daylight": "Luz de día",
+      "obsidian": "Obsidiana",
+      "carbon": "Carbón",
+      "aurora": "Aurora",
+      "sunset": "Atardecer",
+      "sage": "Salvia",
+      "citrus": "Cítrico"
+    }
+  }
+}

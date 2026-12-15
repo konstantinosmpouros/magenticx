@@ -18,6 +18,8 @@ import { toolNodeSubtitle } from "./builder/toolArgs";
 import { isTurnedOff } from "./builder/stepSettings";
 import { ERROR_BRANCH } from "@/shared/lib/workflowStepSettings";
 import { kindView, nodeLabel } from "@/shared/lib/workflowKinds";
+import { wt } from "@/features/workflows/lib/i18n";
+import { EXECUTION_STATUS_META } from "@/features/workflows/lib/status";
 import {
   backEdgeFloor,
   backEdgeSide,
@@ -222,9 +224,9 @@ export function buildWorkflowFlow({
       ariaLabel: [
         label,
         kind.label,
-        status ? `last ${status}` : "not run",
-        executions.length > 1 ? `ran ${executions.length} times` : null,
-        (last?.attempt ?? 1) > 1 ? `attempt ${last?.attempt}` : null,
+        status ? wt("graph.aria.last", { status: wt(EXECUTION_STATUS_META[status].label) }) : wt("graph.aria.notRun"),
+        executions.length > 1 ? wt("graph.aria.ranTimes", { count: executions.length }) : null,
+        (last?.attempt ?? 1) > 1 ? wt("graph.aria.attempt", { attempt: last?.attempt }) : null,
       ]
         .filter(Boolean)
         .join(", "),

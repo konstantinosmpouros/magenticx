@@ -115,7 +115,7 @@ describe("the state of each provider", () => {
     expect(providerStateChip({ state: "not_configured", validatedAt: null }).label).toBe("Not set up");
     expect(providerStateChip({ state: "configured", validatedAt: null }).label).toBe("Saved, not tested");
     expect(providerStateChip({ state: "validated", validatedAt: "2026-12-03T10:00:00Z" }).label).toBe(
-      "Validated 3 Dec",
+      "Validated Dec 3",
     );
     expect(providerStateChip({ state: "active", validatedAt: null }).label).toBe("Active");
     expect(providerStateChip({ state: "inactive", validatedAt: null }).label).toBe("Off");
@@ -133,12 +133,12 @@ describe("the state of each provider", () => {
   });
 
   it("shows the key's hint and dates only when the bridge sends them (the fresh-sign-in window)", () => {
-    expect(providerFactsLine(provider("openai", "OpenAI", "active"))).toBe("42 models · tested 3 Dec");
+    expect(providerFactsLine(provider("openai", "OpenAI", "active"))).toBe("42 models · tested Dec 3");
     expect(
       providerFactsLine(
         provider("openai", "OpenAI", "active", { keyHint: "abcd", createdAt: "2026-12-01T09:00:00Z" }),
       ),
-    ).toBe("42 models · tested 3 Dec · key ends in abcd · added 1 Dec");
+    ).toBe("42 models · tested Dec 3 · key ends in abcd · added Dec 1");
   });
 
   it("renders a row per provider with its chip, switch or buttons", async () => {
@@ -146,7 +146,7 @@ describe("the state of each provider", () => {
     await screen.findByText("OpenAI");
     expect(within(row("openai")).getByText("Active")).toBeInTheDocument();
     expect(within(row("openai")).getByRole("switch", { name: "Use OpenAI" })).toHaveAttribute("aria-checked", "true");
-    expect(within(row("anthropic")).getByText("Validated 3 Dec")).toBeInTheDocument();
+    expect(within(row("anthropic")).getByText("Validated Dec 3")).toBeInTheDocument();
     expect(within(row("anthropic")).getByRole("switch")).toHaveAttribute("aria-checked", "false");
     expect(within(row("google")).getAllByRole("button", { name: "Connect" }).length).toBeGreaterThan(0);
     expect(within(row("google")).queryByRole("switch")).toBeNull();
@@ -290,7 +290,7 @@ describe("saving a key", () => {
   it("shows a set workspace id in the facts line", () => {
     expect(
       providerFactsLine(provider("anthropic", "Anthropic", "active", { workspaceId: "wrkspc_01ab" })),
-    ).toBe("42 models · tested 3 Dec · workspace wrkspc_01ab");
+    ).toBe("42 models · tested Dec 3 · workspace wrkspc_01ab");
   });
 
   it("asks for the fresh Microsoft sign-in when the bridge wants it, then saves once more", async () => {
@@ -337,7 +337,7 @@ describe("on, off, test and remove", () => {
     await waitFor(() =>
       expect(toast).toHaveBeenCalledWith(expect.objectContaining({ title: "Could not turn Anthropic on" })),
     );
-    expect(within(row("anthropic")).getByText("Validated 3 Dec")).toBeInTheDocument();
+    expect(within(row("anthropic")).getByText("Validated Dec 3")).toBeInTheDocument();
   });
 
   it("tests a saved key again and shows its new state", async () => {
@@ -346,7 +346,7 @@ describe("on, off, test and remove", () => {
     const menu = await openMenu("xAI");
     api.getProviders.mockResolvedValue([provider("xai", "xAI", "validated")]);
     fireEvent.click(within(menu).getByRole("menuitem", { name: "Test connection" }));
-    await waitFor(() => expect(within(row("xai")).getByText("Validated 3 Dec")).toBeInTheDocument());
+    await waitFor(() => expect(within(row("xai")).getByText("Validated Dec 3")).toBeInTheDocument());
   });
 
   it("removes only after the confirmation", async () => {

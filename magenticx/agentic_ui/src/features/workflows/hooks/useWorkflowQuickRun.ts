@@ -1,3 +1,4 @@
+import { i18n } from "@/shared/lib/i18n";
 import { useCallback } from "react";
 
 import { getWorkflow, startWorkflowRun, startWorkflowTestRun } from "@/shared/lib/api";
@@ -5,7 +6,7 @@ import { ApiError } from "@/shared/lib/http";
 import type { WorkflowQuickRunResult } from "@/shared/lib/types";
 import { useWorkflowUserId } from "@/features/workflows/hooks/useWorkflowUserId";
 import { needsRunInputs } from "@/features/workflows/lib/inputs";
-import { LIVE_RUN_MESSAGE } from "@/features/workflows/lib/runStatus";
+import { liveRunMessage } from "@/features/workflows/lib/runStatus";
 import { testRunErrorOf } from "@/features/workflows/lib/testRun";
 
 /**
@@ -26,7 +27,7 @@ export function useWorkflowQuickRun(): (workflowId: string) => Promise<WorkflowQ
   const userId = useWorkflowUserId();
   return useCallback(
     async (workflowId: string): Promise<WorkflowQuickRunResult> => {
-      if (!userId) throw new Error("Sign in to run workflows.");
+      if (!userId) throw new Error(i18n.t("workflows:errors.signInToRun"));
       const workflow = await getWorkflow(userId, workflowId);
       // Never published: the draft runs as a test (D2).
       if (workflow.liveVersionNo === null) {
@@ -44,9 +45,9 @@ export function useWorkflowQuickRun(): (workflowId: string) => Promise<WorkflowQ
         return { started: true, runId };
       } catch (err) {
         if (err instanceof ApiError && err.status === 409)
-          throw new Error(err.detail || LIVE_RUN_MESSAGE);
+          throw new Error(err.detail || liveRunMessage());
         throw new Error(
-          err instanceof Error && err.message ? err.message : "The run could not be started.",
+          err instanceof Error && err.message ? err.message : i18n.t("workflows:errors.runStart"),
         );
       }
     },

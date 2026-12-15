@@ -83,6 +83,9 @@ export const DEFAULT_ORB = "/brand/logos/fluid-orb/daylight-mark.webp";
 /** The brand mark a theme without its own `mark` gets (the Daylight artwork). */
 export const DEFAULT_MARK = "/brand/logos/soft-node/daylight-mark.webp";
 
+// The labels and descriptions below are the English defaults only: every
+// screen shows them through `settings:general.themes.<id>` / `auth:` keys.
+/* eslint-disable no-restricted-syntax -- English fallback copy, translated where shown */
 export const THEMES: readonly ThemeDefinition[] = [
   {
     id: "daylight",
@@ -157,6 +160,7 @@ export const THEMES: readonly ThemeDefinition[] = [
     mark: "/brand/logos/soft-node/citrus-mark.webp",
   },
 ];
+/* eslint-enable no-restricted-syntax */
 
 export const DEFAULT_LIGHT_THEME = "daylight";
 export const DEFAULT_DARK_THEME = "obsidian";

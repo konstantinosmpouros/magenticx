@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { Bot } from "lucide-react";
 
 import type { ApprovalAction, ApprovalTone } from "@/features/chat/lib/approvalActions";
@@ -89,11 +90,12 @@ export function ApprovalSentence({ action, className }: { action: ApprovalAction
  * the work it was given. One line; the task's text is cut, whole in its title.
  */
 export function ApprovalAsker({ name, task }: { name: string; task?: string }) {
+  const { t } = useTranslation("chat");
   return (
     <p className="mb-0.5 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
       <Bot className="h-3.5 w-3.5 shrink-0" strokeWidth={1.9} aria-hidden />
       <span className="shrink-0">
-        <span className="sr-only">Asked by </span>
+        <span className="sr-only">{t("approval.askedBy")}</span>
         <span className="font-medium text-foreground/80">{name}</span>
       </span>
       {task ? (

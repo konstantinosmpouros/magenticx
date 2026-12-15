@@ -27,16 +27,17 @@ import { BlockSelectionPlugin } from "@platejs/selection/react";
 import { TablePlugin } from "@platejs/table/react";
 
 /** What a block can be turned into, in the menus' order. */
+/** Labels are "canvas" keys, resolved at render. */
 export const CANVAS_BLOCK_KINDS = [
-  { kind: KEYS.p, label: "Text" },
-  { kind: KEYS.h1, label: "Title" },
-  { kind: KEYS.h2, label: "Heading" },
-  { kind: KEYS.h3, label: "Subheading" },
-  { kind: KEYS.ul, label: "Bulleted list" },
-  { kind: KEYS.ol, label: "Numbered list" },
-  { kind: KEYS.listTodo, label: "Checklist" },
-  { kind: KEYS.blockquote, label: "Quote" },
-  { kind: KEYS.codeBlock, label: "Code" },
+  { kind: KEYS.p, labelKey: "blocks.text" },
+  { kind: KEYS.h1, labelKey: "blocks.title" },
+  { kind: KEYS.h2, labelKey: "blocks.heading" },
+  { kind: KEYS.h3, labelKey: "blocks.subheading" },
+  { kind: KEYS.ul, labelKey: "blocks.bulleted" },
+  { kind: KEYS.ol, labelKey: "blocks.numbered" },
+  { kind: KEYS.listTodo, labelKey: "blocks.checklist" },
+  { kind: KEYS.blockquote, labelKey: "blocks.quote" },
+  { kind: KEYS.codeBlock, labelKey: "blocks.code" },
 ] as const;
 
 export type CanvasBlockKind = (typeof CANVAS_BLOCK_KINDS)[number]["kind"];

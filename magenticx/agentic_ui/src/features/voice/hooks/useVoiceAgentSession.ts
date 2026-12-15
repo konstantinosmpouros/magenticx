@@ -9,6 +9,7 @@ import {
   VOICE_TEXT_MAX_CHARS,
   type RealtimeVoice,
 } from "@/shared/lib/consts";
+import { i18n } from "@/shared/lib/i18n";
 import { toastError } from "@/shared/lib/toast";
 import type { InferenceRun, MessageOut, VoiceModeStatus } from "@/shared/lib/types";
 import { isActiveRun } from "@/features/inference/runState";
@@ -150,8 +151,8 @@ export function useVoiceAgentSession({ toast, run, messages, sendTurn, stopRun }
     idleTimerRef.current = window.setTimeout(
       () =>
         endRef.current(
-          "Voice mode ended",
-          `Nobody spoke for ${VOICE_IDLE_MS / 60_000} minutes, so it closed to free the microphone.`,
+          i18n.t("voice:toasts.ended.title"),
+          i18n.t("voice:toasts.ended.idle", { count: VOICE_IDLE_MS / 60_000 }),
         ),
       VOICE_IDLE_MS,
     );
@@ -223,7 +224,9 @@ export function useVoiceAgentSession({ toast, run, messages, sendTurn, stopRun }
       }
       queueRef.current.push(
         speakVoiceText(session.userId, text, session.voice).catch((error: unknown) => {
-          toastError(toast, "Voice mode could not speak", error, { description: "The answer is in the chat." });
+          toastError(toast, i18n.t("voice:toasts.couldNotSpeak.title"), error, {
+            description: i18n.t("voice:toasts.couldNotSpeak.description"),
+          });
           return null;
         }),
       );
@@ -326,7 +329,9 @@ export function useVoiceAgentSession({ toast, run, messages, sendTurn, stopRun }
         awaitingRunRef.current = false;
         if (!sessionRef.current) return;
         setStatus(mutedRef.current ? "muted" : "listening");
-        toastError(toast, "Voice mode did not catch that", error, { description: "Please say it again." });
+        toastError(toast, i18n.t("voice:toasts.didNotCatch.title"), error, {
+          description: i18n.t("voice:toasts.didNotCatch.description"),
+        });
       }
     },
     [awaitRun, toast],
@@ -479,7 +484,9 @@ export function useVoiceAgentSession({ toast, run, messages, sendTurn, stopRun }
               speakerRef.current = null;
               playingRef.current = false;
               setReplyStream(reply.stream);
-              toastError(toast, "The realtime voice stopped", error, { description: "The standard voice speaks now." });
+              toastError(toast, i18n.t("voice:toasts.realtimeStopped.title"), error, {
+                description: i18n.t("voice:toasts.realtimeStopped.description"),
+              });
             },
           });
           if (!sessionRef.current) {
@@ -489,7 +496,9 @@ export function useVoiceAgentSession({ toast, run, messages, sendTurn, stopRun }
           speakerRef.current = speaker;
           replyOut = speaker.stream;
         } catch (error) {
-          toastError(toast, "The realtime voice is unavailable", error, { description: "The standard voice speaks instead." });
+          toastError(toast, i18n.t("voice:toasts.realtimeUnavailable.title"), error, {
+            description: i18n.t("voice:toasts.realtimeUnavailable.description"),
+          });
         }
         setMicStream(stream);
         setReplyStream(replyOut);
@@ -497,14 +506,18 @@ export function useVoiceAgentSession({ toast, run, messages, sendTurn, stopRun }
 
         sessionTimersRef.current = [
           window.setTimeout(
-            () => toast({ title: "Voice mode ends in a minute", description: "Start it again to keep talking." }),
+            () =>
+              toast({
+                title: i18n.t("voice:toasts.endsSoon.title"),
+                description: i18n.t("voice:toasts.endsSoon.description"),
+              }),
             VOICE_SESSION_MAX_MS - VOICE_SESSION_WARNING_MS,
           ),
           window.setTimeout(
             () =>
               endRef.current(
-                "Voice mode ended",
-                `A voice session lasts at most ${VOICE_SESSION_MAX_MS / 60_000} minutes. Start it again to keep talking.`,
+                i18n.t("voice:toasts.ended.title"),
+                i18n.t("voice:toasts.ended.maxLength", { count: VOICE_SESSION_MAX_MS / 60_000 }),
               ),
             VOICE_SESSION_MAX_MS,
           ),
@@ -512,10 +525,11 @@ export function useVoiceAgentSession({ toast, run, messages, sendTurn, stopRun }
         markActivity();
       } catch (error) {
         teardown();
-        const message = error instanceof Error ? error.message : "Unable to start voice mode.";
+        const message =
+          error instanceof Error ? error.message : i18n.t("voice:toasts.startFailed.description");
         setErrorMessage(message);
         setStatus("error");
-        toastError(toast, "Voice mode failed", error, { description: message });
+        toastError(toast, i18n.t("voice:toasts.startFailed.title"), error, { description: message });
       }
     },
     [afterSpeech, markActivity, onFrame, playNext, teardown, toast],

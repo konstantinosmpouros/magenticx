@@ -1,5 +1,6 @@
 import * as React from "react";
 import { ChevronDown } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 import type { AutomationTemplate } from "@/shared/lib/types";
 import { cn } from "@/shared/lib/utils";
@@ -25,6 +26,7 @@ export function TemplateSection({
   onUse: (template: AutomationTemplate) => void;
   reduceMotion: boolean;
 }) {
+  const { t } = useTranslation("automations");
   const [expanded, setExpanded] = React.useState(false);
   const collapsible = compact && AUTOMATION_TEMPLATES.length > COMPACT_COUNT;
   const shown =
@@ -35,7 +37,7 @@ export function TemplateSection({
     <section aria-labelledby={headingId}>
       <div className="mb-2.5 flex items-center justify-between gap-3">
         <h2 id={headingId} className="text-sm font-semibold text-foreground">
-          Templates
+          {t("templates.heading")}
         </h2>
         {collapsible ? (
           <button
@@ -44,7 +46,7 @@ export function TemplateSection({
             aria-expanded={expanded}
             className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium text-muted-foreground transition-colors focus-ring [@media(hover:hover)]:hover:bg-[hsl(var(--hover-surface))] [@media(hover:hover)]:hover:text-foreground [@media(pointer:coarse)]:min-h-11"
           >
-            {expanded ? "Show fewer" : `Show all ${AUTOMATION_TEMPLATES.length}`}
+            {expanded ? t("templates.showFewer") : t("templates.showAll", { total: AUTOMATION_TEMPLATES.length })}
             <ChevronDown
               className={cn("h-3.5 w-3.5 transition-transform duration-200", expanded && "rotate-180")}
               aria-hidden

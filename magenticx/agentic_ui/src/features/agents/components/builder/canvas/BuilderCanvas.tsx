@@ -21,6 +21,7 @@ import {
 } from "@xyflow/react";
 import { useReducedMotion } from "framer-motion";
 import { AlertTriangle, Bot, Copy, Layers, Plus, Trash2 } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 import { cn } from "@/shared/lib/utils";
 import { mapIcon } from "@/shared/lib/consts";
@@ -95,9 +96,8 @@ function Handles() {
   );
 }
 
-const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
-
 function IssueBadge({ count, error }: { count: number; error: boolean }) {
+  const { t } = useTranslation("agents");
   if (!count) return null;
   return (
     <span
@@ -107,7 +107,7 @@ function IssueBadge({ count, error }: { count: number; error: boolean }) {
           ? "bg-destructive/12 text-destructive"
           : "bg-[hsl(var(--warning)/0.14)] text-[hsl(var(--warning))]",
       )}
-      title={plural(count, "issue")}
+      title={t("issues.count", { count })}
     >
       <AlertTriangle className="h-3 w-3" aria-hidden />
       {count}
@@ -123,15 +123,16 @@ const ACTION_BUTTON =
 
 /** Duplicate and delete, floating above a sub-agent's card. */
 function NodeToolbar({ data }: { data: BuilderNodeData }) {
+  const { t } = useTranslation(["agents", "common"]);
   const { onDuplicate, onDelete } = React.useContext(ActionsContext);
-  const name = data.name.trim() || "this sub-agent";
+  const name = data.name.trim() || t("rules.thisSubagent");
   return (
     <div className="agent-builder-reveal absolute -top-3.5 right-3 z-10 flex items-center gap-0.5 rounded-full border border-border/70 bg-card px-0.5 py-0.5 shadow-[0_6px_16px_-10px_hsl(var(--foreground)/0.4)]">
       <button
         type="button"
         className={ACTION_BUTTON}
-        aria-label={`Duplicate ${name}`}
-        title="Duplicate"
+        aria-label={t("canvas.duplicateNamed", { name })}
+        title={t("gallery.card.duplicate")}
         onClick={(event) => {
           own(event);
           onDuplicate?.(data.uid);
@@ -142,8 +143,8 @@ function NodeToolbar({ data }: { data: BuilderNodeData }) {
       <button
         type="button"
         className={cn(ACTION_BUTTON, "hover:text-destructive")}
-        aria-label={`Delete ${name}`}
-        title="Delete"
+        aria-label={t("canvas.deleteNamed", { name })}
+        title={t("common:actions.delete")}
         onClick={(event) => {
           own(event);
           onDelete?.(data.uid, { keyboard: false });
@@ -157,15 +158,16 @@ function NodeToolbar({ data }: { data: BuilderNodeData }) {
 
 /** The + under a node — or, at the third level, why there is none. */
 function AddUnder({ data }: { data: BuilderNodeData }) {
+  const { t } = useTranslation("agents");
   const { onAddChild } = React.useContext(ActionsContext);
   if (data.canAdd) {
-    const name = data.name.trim() || (data.depth ? "this sub-agent" : "the agent");
+    const name = data.name.trim() || (data.depth ? t("rules.thisSubagent") : t("rules.theAgent"));
     return (
       <button
         type="button"
         className="agent-builder-reveal nodrag nopan absolute -bottom-3 left-1/2 z-10 flex h-6 w-6 -translate-x-1/2 items-center justify-center rounded-full border border-primary/40 bg-card text-primary shadow-[0_4px_12px_-6px_hsl(var(--primary)/0.6)] transition-colors after:absolute after:-inset-2.5 after:content-[''] hover:bg-primary hover:text-primary-foreground focus-ring"
-        aria-label={`Add a sub-agent under ${name}`}
-        title="Add a sub-agent"
+        aria-label={t("canvas.addUnder", { name })}
+        title={t("canvas.addSubagent")}
         onClick={(event) => {
           own(event);
           onAddChild?.(data.uid);
@@ -181,26 +183,27 @@ function AddUnder({ data }: { data: BuilderNodeData }) {
         <span
           tabIndex={0}
           className="agent-builder-reveal nodrag nopan absolute -bottom-2.5 left-1/2 z-10 flex -translate-x-1/2 items-center gap-1 whitespace-nowrap rounded-full border border-border/70 bg-card px-2 py-0.5 text-[10px] font-medium text-muted-foreground focus-ring"
-          aria-label="Level 3 of 3: no sub-agents below this one"
+          aria-label={t("canvas.lastLevelLabel", { max: 3 })}
           onClick={own}
         >
-          <Layers className="h-2.5 w-2.5" aria-hidden />3 of 3 levels
+          <Layers className="h-2.5 w-2.5" aria-hidden />
+          {t("canvas.lastLevel", { max: 3 })}
         </span>
       </TooltipTrigger>
       <TooltipContent side="bottom" className="max-w-[16rem] text-xs leading-relaxed">
-        Three levels is the most. A sub-agent this deep does its work itself — it can&apos;t have a
-        team of its own.
+        {t("canvas.lastLevelHint")}
       </TooltipContent>
     </Tooltip>
   );
 }
 
 function RootNode({ data }: NodeProps<BuilderRootNode>) {
+  const { t } = useTranslation("agents");
   const Glyph = mapIcon(data.icon || "bot");
   const meta = [
     data.model,
-    data.tools ? plural(data.tools as number, "tool") : "built-in tools",
-    data.childCount ? plural(data.childCount, "sub-agent") : null,
+    data.tools ? t("canvas.aria.tools", { count: data.tools as number }) : t("canvas.builtinTools"),
+    data.childCount ? t("start.subagents", { count: data.childCount }) : null,
   ].filter(Boolean);
   return (
     <>
@@ -216,7 +219,7 @@ function RootNode({ data }: NodeProps<BuilderRootNode>) {
           </span>
           <span className="relative min-w-0 flex-1">
             <span className="block text-[10px] font-semibold uppercase tracking-[0.16em] text-primary/80">
-              Main agent
+              {t("canvas.mainAgent")}
             </span>
             <span
               className={cn(
@@ -224,7 +227,7 @@ function RootNode({ data }: NodeProps<BuilderRootNode>) {
                 data.name.trim() ? "text-foreground" : "italic text-muted-foreground",
               )}
             >
-              {data.name.trim() || "Untitled agent"}
+              {data.name.trim() || t("builder.untitledAgent")}
             </span>
             <span className="block truncate text-[11px] tabular-nums text-muted-foreground">
               {meta.join(" · ")}
@@ -242,10 +245,11 @@ function RootNode({ data }: NodeProps<BuilderRootNode>) {
 }
 
 function SubagentNode({ data }: NodeProps<BuilderSubagentNode>) {
+  const { t } = useTranslation("agents");
   const meta = [
     data.model,
-    data.tools === "inherit" ? "inherits tools" : plural(data.tools, "tool"),
-    data.childCount ? plural(data.childCount, "sub-agent") : null,
+    data.tools === "inherit" ? t("canvas.inheritsTools") : t("canvas.aria.tools", { count: data.tools }),
+    data.childCount ? t("start.subagents", { count: data.childCount }) : null,
   ].filter(Boolean);
   return (
     <>
@@ -271,7 +275,7 @@ function SubagentNode({ data }: NodeProps<BuilderSubagentNode>) {
                 data.name.trim() ? "text-foreground" : "font-medium italic text-muted-foreground",
               )}
             >
-              {data.name.trim() || "Unnamed sub-agent"}
+              {data.name.trim() || t("builder.unnamedSubagent")}
             </span>
             <IssueBadge count={data.issueCount} error={data.hasErrors} />
           </span>
@@ -293,6 +297,7 @@ function SubagentNode({ data }: NodeProps<BuilderSubagentNode>) {
 
 /** "Add a sub-agent", under an agent with no team yet. */
 function GhostNode({ data }: NodeProps<BuilderGhostNode>) {
+  const { t } = useTranslation("agents");
   const { onAddChild } = React.useContext(ActionsContext);
   return (
     <>
@@ -306,7 +311,7 @@ function GhostNode({ data }: NodeProps<BuilderGhostNode>) {
         }}
       >
         <Plus className="h-4 w-4" aria-hidden />
-        Add a sub-agent
+        {t("canvas.addSubagent")}
       </button>
       <Handles />
     </>
@@ -338,13 +343,6 @@ function BuilderEdge({ data, style }: EdgeProps<BuilderFlowEdge>) {
 
 const EDGE_TYPES: EdgeTypes = { builderEdge: BuilderEdge };
 
-const ARIA_LABELS = {
-  "node.a11yDescription.default":
-    "Arrow keys move between agents, Enter edits the one in focus, Delete removes it.",
-  "node.a11yDescription.keyboardDisabled": "Arrow keys move between agents.",
-  "controls.ariaLabel": "Zoom controls",
-};
-
 const ARROWS = new Set(["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"]);
 
 function Canvas({
@@ -361,8 +359,20 @@ function Canvas({
   onActivate,
   reveal,
   refit = null,
-  label = "Agent and its team",
+  label,
 }: BuilderCanvasProps) {
+  const { t } = useTranslation("agents");
+  const ariaLabels = React.useMemo(
+    () => ({
+      "node.a11yDescription.default": t("canvas.keys.default"),
+      "node.a11yDescription.keyboardDisabled": t("canvas.keys.keyboardDisabled"),
+      "controls.ariaLabel": t("canvas.zoom.controls"),
+      "controls.zoomIn.ariaLabel": t("canvas.zoom.in"),
+      "controls.zoomOut.ariaLabel": t("canvas.zoom.out"),
+      "controls.fitView.ariaLabel": t("canvas.zoom.fit"),
+    }),
+    [t],
+  );
   const reduceMotion = useReducedMotion() ?? false;
   const { fitView, getViewport, setCenter } = useReactFlow();
   const duration = reduceMotion ? 0 : FIT_DURATION;
@@ -376,8 +386,9 @@ function Canvas({
         errorNodes,
         selectedUid,
         readOnly,
+        t,
       }),
-    [draft, modelLabel, issueCounts, errorNodes, selectedUid, readOnly],
+    [draft, modelLabel, issueCounts, errorNodes, selectedUid, readOnly, t],
   );
   const actions = React.useMemo<CanvasActions>(
     () => ({ onSelect, onAddChild, onDuplicate, onDelete }),
@@ -495,7 +506,7 @@ function Canvas({
       >
         <ReactFlow<BuilderFlowNode, BuilderFlowEdge>
           className="agent-map-flow agent-builder-flow"
-          aria-label={label}
+          aria-label={label ?? t("canvas.label")}
           nodes={flow.nodes}
           edges={flow.edges}
           nodeTypes={NODE_TYPES}
@@ -517,7 +528,7 @@ function Canvas({
           selectionKeyCode={null}
           multiSelectionKeyCode={null}
           autoPanOnNodeFocus
-          ariaLabelConfig={ARIA_LABELS}
+          ariaLabelConfig={ariaLabels}
           // MIT licensed; the attribution stays (React Flow asks that only
           // Pro subscribers remove it), restyled to sit quietly in a corner.
           proOptions={{ hideAttribution: false }}

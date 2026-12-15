@@ -12,6 +12,7 @@
  */
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
+import { useTranslation } from "react-i18next";
 
 import { cn } from "@/shared/lib/utils";
 import type { ArtifactHandlers, ArtifactsView, UserFile } from "@/shared/lib/types";
@@ -59,6 +60,8 @@ export function ArtifactList({
   loadingImageId: string | null;
   thumbnails: ThumbnailStore;
 }) {
+  const { t, i18n } = useTranslation("artifacts");
+  const language = i18n.language;
   const reduceMotion = useReducedMotion();
   const widthRef = useRef<HTMLDivElement | null>(null);
   const [columns, setColumns] = useState(1);
@@ -112,7 +115,9 @@ export function ArtifactList({
     });
     flush();
     return out;
-  }, [items, perRow]);
+    // The date headings are words in the interface language: rebuilt on a switch.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [items, perRow, language]);
 
   const keys = useMemo(() => entries.map((entry) => entry.key), [entries]);
   const { listRef, virtualItems, totalSize, scrollMargin, measureElement, onFocus } =
@@ -130,7 +135,7 @@ export function ArtifactList({
       <motion.div
         ref={listRef}
         role="region"
-        aria-label="Files"
+        aria-label={t("list.files")}
         aria-busy={refreshing || undefined}
         className="relative"
         style={{ height: totalSize }}

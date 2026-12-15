@@ -1,0 +1,165 @@
+{
+  "accounts": {
+    "label": "Konten",
+    "signedOut": "Abgemeldet — auswählen, um dich erneut anzumelden",
+    "cap_one": "Du kannst bei höchstens {{count}} Konto angemeldet sein — du wirst gebeten, dich von einem abzumelden.",
+    "cap_other": "Du kannst bei höchstens {{count}} Konten angemeldet sein — du wirst gebeten, dich von einem abzumelden.",
+    "add": "Weiteres Konto hinzufügen"
+  },
+  "login": {
+    "documentTitle": "Anmelden · mAgenticX",
+    "tagline": "Der Arbeitsbereich, in dem KI-Agents planen, delegieren und liefern.",
+    "highlights": {
+      "plansTitle": "Pläne, denen du folgen kannst",
+      "plansBody": "Gib ein Ziel ab und sieh zu, wie jeder Schritt während der Ausführung abgehakt wird.",
+      "agentsTitle": "Agents und Subagents",
+      "agentsBody": "Spezialisten übernehmen die Teile parallel, live dargestellt, während sie laufen.",
+      "filesTitle": "Deine Dateien im Kontext",
+      "filesBody": "Teile Dokumente, und die Agents lesen, durchsuchen und nutzen sie."
+    },
+    "eyebrowWelcome": "Willkommen",
+    "eyebrowAccounts": "Konten",
+    "title": "Anmelden",
+    "titleAdd": "Weiteres Konto hinzufügen",
+    "subtitle": "Nutze das Microsoft-Konto deiner Organisation, um fortzufahren.",
+    "subtitleAdd": "Wähle das Microsoft-Konto, das du hinzufügen willst. Bei diesem bleibst du angemeldet.",
+    "ssoTitle": "Microsoft-Anmeldung",
+    "sso": {
+      "failed": "Die Microsoft-Anmeldung wurde nicht abgeschlossen. Bitte versuch es erneut.",
+      "denied": "Dieses Microsoft-Konto hat keinen Zugriff auf mAgenticX. Wende dich an einen Administrator, um Zugriff anzufragen.",
+      "conflict": "Dieses Microsoft-Konto passt zu einem bestehenden Konto, das noch nicht verknüpft ist. Wende dich an einen Administrator.",
+      "disabled": "Dein Konto ist deaktiviert. Wende dich an einen Administrator.",
+      "unknown": "Die Anmeldung konnte nicht abgeschlossen werden."
+    },
+    "deletion": {
+      "title": "Dein Konto ist zur Löschung vorgemerkt",
+      "onDate": "Es wird am {{date}} endgültig gelöscht. Melde dich vorher an, um das abzubrechen.",
+      "noDate": "Melde dich vor dem Löschdatum an, um das abzubrechen."
+    },
+    "signIn": "Mit Microsoft anmelden",
+    "redirecting": "Weiterleitung zu Microsoft…",
+    "secure": "Sicheres Single Sign-on mit Microsoft Entra ID",
+    "cancelAdd": "Abbrechen — zurück zu meinem Arbeitsbereich",
+    "noAccess": "Noch keinen Zugriff? Bitte deinen Administrator, dich hinzuzufügen.",
+    "legal": "Rechtliches",
+    "terms": "Nutzungsbedingungen",
+    "privacy": "Datenschutzerklärung",
+    "language": "Sprache"
+  },
+  "accountLimit": {
+    "title": "Konto zum Abmelden wählen",
+    "body_one": "Du bist bereits bei {{count}} Konto angemeldet. Melde dich von einem ab, um ein neues Konto hinzuzufügen.",
+    "body_other": "Du bist bereits bei {{count}} Konten angemeldet. Melde dich von einem ab, um ein neues Konto hinzuzufügen.",
+    "current": "(aktuell)",
+    "confirm": "Abmelden und fortfahren",
+    "signOutFailed": "Abmelden von diesem Konto fehlgeschlagen",
+    "tryAgain": "Bitte versuch es erneut."
+  },
+  "switching": {
+    "title": "Konto wird gewechselt",
+    "wait": "Bitte warten",
+    "failedTitle": "Kontowechsel fehlgeschlagen",
+    "goToSignIn": "Zur Anmeldung",
+    "noSession": "Der Wechsel hat keine Sitzung zurückgegeben.",
+    "signInAgain": "Bitte melde dich erneut an.",
+    "signingInAs": "Anmeldung als {{name}}"
+  },
+  "session": {
+    "unreachableTitle": "Server nicht erreichbar",
+    "unreachableBody": "Du wirst wieder angemeldet, sobald die Verbindung zurück ist.",
+    "expiredTitle": "Sitzung abgelaufen",
+    "expiredBody": "Bitte melde dich erneut an."
+  },
+  "welcome": {
+    "dialog": "Willkommen bei {{product}}",
+    "skip": "Intro überspringen",
+    "progress": "Teil {{current}} von {{total}}",
+    "companion": "Dein Begleiter",
+    "helloName": "Hallo, {{name}}.",
+    "hello": "Hallo.",
+    "helloBody": "Ich bin dein Begleiter. Ich wohne hier bei deinen Agents und würde dir gern alles zeigen.",
+    "helloNext": "Freut mich",
+    "interestsTitle": "Was führt dich her?",
+    "interestsBody": "Wähle ein paar aus. Ich stelle dir die passenden Agents zusammen.",
+    "continue": "Weiter",
+    "skipForNow": "Vorerst überspringen",
+    "themeTitle": "Wähle dein Licht.",
+    "themeBody": "Der ganze Arbeitsbereich folgt ihm, und ich auch.",
+    "themeNext": "Sieht gut aus",
+    "teamTitle": "Dein Team ist bereit.",
+    "teamBody": "Omni und alles drumherum: deine Agents, dein Wissen, Automatisierungen, Plugins und Sprache.",
+    "teamHint": "Tippe auf einen Stern, um zu sehen, was er kann.",
+    "enter": "Los geht's",
+    "starDetail": "{{name}}: was es kann",
+    "forYou": "Für dich",
+    "interests": {
+      "code": {
+        "label": "Code schreiben und prüfen",
+        "example1": "Prüf meinen letzten Pull Request",
+        "example2": "Finde den Fehler in dieser Funktion"
+      },
+      "research": {
+        "label": "Ein Thema recherchieren",
+        "example1": "Was gibt es diesen Monat Neues bei RAG?",
+        "example2": "Vergleiche drei Vektordatenbanken"
+      },
+      "writing": {
+        "label": "Schreiben und übersetzen",
+        "example1": "Entwirf eine Antwort auf diese E-Mail",
+        "example2": "Übersetze diese Seite ins Griechische"
+      },
+      "plans": {
+        "label": "Reisen und Events planen",
+        "example1": "Plane drei entspannte Tage in Chania",
+        "example2": "Finde einen ruhigen Strand bei Athen"
+      },
+      "data": {
+        "label": "Mit Daten arbeiten",
+        "example1": "Erstelle ein Diagramm der Umsätze im letzten Quartal",
+        "example2": "Räum diese Tabelle auf"
+      },
+      "explore": {
+        "label": "Einfach umsehen"
+      },
+      "everyday1": "Fasse dieses PDF für mich zusammen"
+    },
+    "areas": {
+      "omni": {
+        "line": "Dein Assistent für jeden Tag"
+      },
+      "agents": {
+        "name": "Deine Agents & dein Wissen",
+        "line": "Agents bauen und ihnen deine Wissensbasis geben",
+        "detail1": "Bau einen Agent mit eigener Aufgabe, eigenem Modell und eigenen Tools",
+        "detail2": "Gib ihm deine Dokumente als Grundlage für Antworten"
+      },
+      "automations": {
+        "name": "Automatisierungen",
+        "line": "Geplante Aufgaben und Workflows, die für dich laufen",
+        "detail1": "Führe jeden Morgen oder nach beliebigem Zeitplan einen Prompt aus",
+        "detail2": "Verkette Agents zu einem Workflow"
+      },
+      "plugins": {
+        "name": "Plugins",
+        "line": "Skills und MCP-Server, die deine Agents nutzen können",
+        "detail1": "Bring deinen Agents neue Skills bei",
+        "detail2": "Verbinde MCP-Server und nutze ihre Tools"
+      },
+      "voice": {
+        "name": "Sprache",
+        "line": "Sprich mit deinen Agents, statt zu tippen",
+        "detail1": "Führe eine Live-Unterhaltung per Sprache",
+        "detail2": "Diktiere eine Nachricht, statt sie zu tippen"
+      }
+    },
+    "themes": {
+      "daylight": "Tageslicht",
+      "obsidian": "Obsidian",
+      "carbon": "Carbon",
+      "aurora": "Aurora",
+      "sunset": "Sonnenuntergang",
+      "sage": "Salbei",
+      "citrus": "Zitrus"
+    }
+  }
+}

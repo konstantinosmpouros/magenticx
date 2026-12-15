@@ -1,6 +1,7 @@
 import * as React from "react";
 import { useReducedMotion } from "framer-motion";
 import { CircleAlert, Plus } from "lucide-react";
+import { Trans, useTranslation } from "react-i18next";
 
 import type {
   Agent,
@@ -18,6 +19,7 @@ import type {
   WorkflowRunTick,
 } from "@/shared/lib/types";
 import { useToast } from "@/shared/hooks/use-toast";
+import { i18n } from "@/shared/lib/i18n";
 import { toastError } from "@/shared/lib/toast";
 import { cn } from "@/shared/lib/utils";
 import { ConfirmDialog } from "@/shared/ui/confirm-dialog";
@@ -134,7 +136,7 @@ type FormState =
 const HIGHLIGHT_MS = 1600;
 
 const errorMessage = (err: unknown): string =>
-  err instanceof Error && err.message ? err.message : "Something went wrong. Please try again.";
+  err instanceof Error && err.message ? err.message : i18n.t("automations:errors.generic");
 
 function templateInitial(template: AutomationTemplate): ScheduleFormInitial {
   // No agentId — the form defaults the agent; tools are agent-declared, not per-task.
@@ -224,6 +226,7 @@ export default function AutomationsPage({
   onOpenDraftChat,
   onDeleteWorkflowDraft,
 }: AutomationsPageProps) {
+  const { t } = useTranslation("automations");
   const reduceMotion = useReducedMotion() ?? false;
   const { toast } = useToast();
   const now = useNow(30000);
@@ -344,7 +347,7 @@ export default function AutomationsPage({
     } catch (err) {
       toastError(
         toast,
-        resume ? "Could not resume the schedule" : "Could not pause the schedule",
+        t(resume ? "toasts.resumeFailed" : "toasts.pauseFailed"),
         err,
       );
     }
@@ -356,7 +359,7 @@ export default function AutomationsPage({
     try {
       await onDelete(deleteTarget.id);
     } catch (err) {
-      toastError(toast, "Could not delete the schedule", err);
+      toastError(toast, t("toasts.deleteScheduleFailed"), err);
     }
   };
 
@@ -373,7 +376,7 @@ export default function AutomationsPage({
     try {
       await onRunWorkflow(workflowId);
     } catch (err) {
-      toastError(toast, "Could not start the workflow", err);
+      toastError(toast, t("toasts.startWorkflowFailed"), err);
     }
   };
 
@@ -385,7 +388,7 @@ export default function AutomationsPage({
     } catch (err) {
       toastError(
         toast,
-        paused ? "Could not pause the schedule" : "Could not resume the schedule",
+        t(paused ? "toasts.pauseFailed" : "toasts.resumeFailed"),
         err,
       );
     }
@@ -397,7 +400,7 @@ export default function AutomationsPage({
     try {
       await onDeleteWorkflow(workflowDeleteTarget.id);
     } catch (err) {
-      toastError(toast, "Could not delete the workflow", err);
+      toastError(toast, t("toasts.deleteWorkflowFailed"), err);
     }
   };
 
@@ -407,7 +410,7 @@ export default function AutomationsPage({
     try {
       await onDeleteWorkflowDraft(draftDeleteTarget.id);
     } catch (err) {
-      toastError(toast, "Could not delete the draft", err);
+      toastError(toast, t("toasts.deleteDraftFailed"), err);
     }
   };
 
@@ -451,7 +454,7 @@ export default function AutomationsPage({
       />
     );
   } else if (loading && !hasItems) {
-    body = <AutomationListSkeleton label="Loading schedules" />;
+    body = <AutomationListSkeleton label={t("page.loadingSchedules")} />;
   } else if (error && !hasItems) {
     body = <ErrorState message={error} onRetry={onRetry} />;
   } else if (!hasItems) {
@@ -470,20 +473,20 @@ export default function AutomationsPage({
             role="alert"
           >
             <CircleAlert className="h-3.5 w-3.5 flex-shrink-0" aria-hidden />
-            {error} Showing saved results.
+            {t("page.showingSaved", { error })}
           </p>
         ) : null}
         {visible.length === 0 ? (
           <NoMatch
-            label="No schedules match."
-            actionLabel="Show all"
+            label={t("page.noSchedulesMatch")}
+            actionLabel={t("page.showAll")}
             onClear={() => {
               setFilter("all");
               setQuery("");
             }}
           />
         ) : (
-          <AutomationList label="Your schedules" reduceMotion={reduceMotion}>
+          <AutomationList label={t("page.yourSchedules")} reduceMotion={reduceMotion}>
             {visible.map((item, index) => {
               const id = automationItemId(item);
               return (
@@ -523,11 +526,11 @@ export default function AutomationsPage({
                 Mirror that md:hidden toggle here so there's always a way
                 back to the sidebar from the Automations page. */}
               <SidebarTrigger
-                aria-label="Toggle sidebar"
+                aria-label={t("page.toggleSidebar")}
                 className="-ml-2 inline-flex h-10 w-10 flex-shrink-0 rounded-xl bg-transparent text-foreground transition-colors hover:bg-[hsl(var(--hover-surface))] hover:text-foreground active:bg-[hsl(var(--hover-surface-strong))] focus-visible:ring-2 focus-visible:ring-ring md:hidden [&_svg]:size-5"
               />
               <h1 className="min-w-0 flex-1 text-xl font-semibold tracking-tight text-foreground sm:text-[1.625rem] sm:leading-tight">
-                Automations
+                {t("page.title")}
               </h1>
               <button
                 type="button"
@@ -542,15 +545,15 @@ export default function AutomationsPage({
             {/* The tabs left, the tools (search, filter, sort) right, over a hairline. */}
             <div className="mx-auto mt-4 flex w-full max-w-[60rem] flex-wrap-reverse items-center justify-between gap-x-2 gap-y-2 border-b border-border/60 sm:mt-5">
               <UnderlineTabs
-                tabs={AUTOMATION_AREAS}
+                tabs={AUTOMATION_AREAS.map((entry) => ({ ...entry, label: t(`areas.${entry.id}`) }))}
                 value={area}
                 onChange={onAreaChange}
-                label="Automation type"
+                label={t("page.areaTabs")}
                 bordered={false}
                 data-tour="automations-area"
               />
               <AutomationToolbar
-                searchLabel={area === "workflows" ? "Search workflows" : "Search schedules"}
+                searchLabel={t(area === "workflows" ? "page.searchWorkflows" : "page.searchSchedules")}
                 query={query}
                 onQueryChange={setQuery}
                 {...(area === "schedules" ? { filter, onFilterChange: setFilter, counts } : {})}
@@ -586,16 +589,18 @@ export default function AutomationsPage({
           onOpenChange={(open) => {
             if (!open) setDeleteTarget(null);
           }}
-          title="Delete this schedule?"
+          title={t("confirm.deleteSchedule.title")}
           description={
-            <>
-              <span className="font-medium text-foreground">
-                {deleteTarget ? scheduleName(deleteTarget) : "This schedule"}
-              </span>{" "}
-              stops running. Conversations from earlier runs stay in your chats.
-            </>
+            <Trans
+              t={t}
+              i18nKey="confirm.deleteSchedule.body"
+              values={{
+                name: deleteTarget ? scheduleName(deleteTarget) : t("confirm.deleteSchedule.fallbackName"),
+              }}
+              components={{ name: <span className="font-medium text-foreground" /> }}
+            />
           }
-          confirmLabel="Delete schedule"
+          confirmLabel={t("confirm.deleteSchedule.confirm")}
           onConfirm={confirmDelete}
         />
 
@@ -604,16 +609,16 @@ export default function AutomationsPage({
           onOpenChange={(open) => {
             if (!open) setWorkflowDeleteTarget(null);
           }}
-          title="Delete this workflow?"
+          title={t("confirm.deleteWorkflow.title")}
           description={
-            <>
-              <span className="font-medium text-foreground">
-                {workflowDeleteTarget?.name || "This workflow"}
-              </span>{" "}
-              and its run history are deleted; a run in progress is cancelled first.
-            </>
+            <Trans
+              t={t}
+              i18nKey="confirm.deleteWorkflow.body"
+              values={{ name: workflowDeleteTarget?.name || t("confirm.deleteWorkflow.fallbackName") }}
+              components={{ name: <span className="font-medium text-foreground" /> }}
+            />
           }
-          confirmLabel="Delete workflow"
+          confirmLabel={t("confirm.deleteWorkflow.confirm")}
           onConfirm={confirmWorkflowDelete}
         />
 
@@ -622,16 +627,16 @@ export default function AutomationsPage({
           onOpenChange={(open) => {
             if (!open) setDraftDeleteTarget(null);
           }}
-          title="Delete this draft?"
+          title={t("confirm.deleteDraft.title")}
           description={
-            <>
-              <span className="font-medium text-foreground">
-                {draftDeleteTarget?.name || "This draft"}
-              </span>{" "}
-              and its test runs are deleted. The chat it came from stays.
-            </>
+            <Trans
+              t={t}
+              i18nKey="confirm.deleteDraft.body"
+              values={{ name: draftDeleteTarget?.name || t("confirm.deleteDraft.fallbackName") }}
+              components={{ name: <span className="font-medium text-foreground" /> }}
+            />
           }
-          confirmLabel="Delete draft"
+          confirmLabel={t("confirm.deleteDraft.confirm")}
           onConfirm={confirmDraftDelete}
         />
       </RowActionSheetProvider>

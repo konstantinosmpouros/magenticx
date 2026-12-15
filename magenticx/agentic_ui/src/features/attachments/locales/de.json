@@ -1,0 +1,98 @@
+{
+  "kinds": {
+    "image": "Bild",
+    "word": "Word-Dokument",
+    "excel": "Excel-Arbeitsmappe",
+    "powerpoint": "PowerPoint-Präsentation",
+    "legacyOffice": "Älteres Office-Format",
+    "code": "Code",
+    "text": "Text",
+    "file": "Datei"
+  },
+  "reasons": {
+    "tooLarge": "Für Dateien über {{size}} MB ist die Vorschau deaktiviert.",
+    "imageViewer": "Bilder werden im Bildbetrachter des Chats angezeigt.",
+    "legacyOffice": "Dieses ältere Office-Format lässt sich im Browser nicht zuverlässig anzeigen.",
+    "unsupported": "Für diesen Dateityp ist keine Vorschau verfügbar."
+  },
+  "subtitle": {
+    "pages_one": "{{count}} Seite",
+    "pages_other": "{{count}} Seiten",
+    "slides_one": "{{count}} Folie",
+    "slides_other": "{{count}} Folien",
+    "sheets_one": "{{count}} Tabellenblatt",
+    "sheets_other": "{{count}} Tabellenblätter"
+  },
+  "preview": {
+    "unknownFile": "Unbekannte Datei",
+    "copied": "Kopiert",
+    "download": "Herunterladen",
+    "close": "Vorschau schließen",
+    "opening": "Vorschau wird geöffnet…",
+    "openingPdf": "PDF wird geöffnet…",
+    "downloadOriginal": "Originaldatei herunterladen",
+    "unavailable": "Vorschau nicht verfügbar",
+    "unavailableForAttachment": "Für diesen Anhang ist keine Vorschau verfügbar.",
+    "unavailableLocal": "Die Vorschau für {{kind}} ist bei lokalen Dateien erst nach dem Hochladen verfügbar.",
+    "failed": "Vorschau fehlgeschlagen.",
+    "openNatively": "Lade diese Datei herunter, um sie in ihrer eigenen App zu öffnen.",
+    "notRendered": "Diese Datei konnte im Browser nicht dargestellt werden.",
+    "csvCapped": "Die ersten {{count}} Zeilen werden angezeigt. Lade die Datei herunter, um alles zu sehen.",
+    "pdfPassword": "Dieses PDF ist passwortgeschützt.",
+    "pdfFailed": "Dieses PDF konnte nicht geöffnet werden.",
+    "pdfControls": "PDF-Steuerung",
+    "previousPage": "Vorherige Seite",
+    "nextPage": "Nächste Seite",
+    "zoom": "Zoom",
+    "zoomOut": "Verkleinern",
+    "zoomIn": "Vergrößern",
+    "page": "Seite {{page}}",
+    "sheet": "Tabellenblatt {{name}}",
+    "sheets": "Tabellenblätter",
+    "noSheets": {
+      "title": "Nichts anzuzeigen",
+      "description": "Diese Arbeitsmappe hat keine sichtbaren Tabellenblätter."
+    },
+    "capNote": {
+      "rows": "Die ersten {{rows}} Zeilen werden angezeigt – lade die Datei für den Rest herunter.",
+      "cols": "Die ersten {{cols}} Spalten werden angezeigt – lade die Datei für den Rest herunter.",
+      "both": "Die ersten {{rows}} Zeilen und {{cols}} Spalten werden angezeigt – lade die Datei für den Rest herunter."
+    }
+  },
+  "toasts": {
+    "attachmentTooLarge": "Anhang zu groß",
+    "someNotAdded": {
+      "title": "Einige Dateien nicht hinzugefügt",
+      "description": "Nur {{added}} Dateien hinzugefügt. Maximal {{max}} Dateien pro Nachricht erlaubt ({{excluded}} ausgelassen)."
+    },
+    "maxReached": {
+      "title": "Maximale Anzahl an Dateien erreicht",
+      "description": "Du kannst höchstens {{max}} Dateien pro Nachricht anhängen"
+    },
+    "filesTooLarge": "Dateien zu groß",
+    "attached": {
+      "title": "Dateien angehängt",
+      "description_one": "{{count}} eingefügte Datei hinzugefügt",
+      "description_other": "{{count}} eingefügte Dateien hinzugefügt"
+    },
+    "someAttached": {
+      "title": "Einige Dateien angehängt",
+      "description": "{{added}} Datei(en) hinzugefügt, {{excluded}} ausgelassen (Dateilimit erreicht)"
+    },
+    "notAttached": {
+      "title": "Dateien nicht angehängt",
+      "description": "{{excluded}} Datei(en) konnten nicht hinzugefügt werden (Dateilimit erreicht)"
+    },
+    "downloadUnavailable": "Download nicht verfügbar",
+    "signInToDownload": "Du musst angemeldet sein, um Anhänge herunterzuladen",
+    "cannotDownload": "Dieser Anhang kann nicht heruntergeladen werden",
+    "downloadStarting": {
+      "title": "Download startet",
+      "description": "{{name}} wird vorbereitet"
+    },
+    "downloadFailed": {
+      "title": "Download fehlgeschlagen",
+      "description": "Die Datei konnte nicht heruntergeladen werden. Bitte versuch es erneut."
+    }
+  }
+}

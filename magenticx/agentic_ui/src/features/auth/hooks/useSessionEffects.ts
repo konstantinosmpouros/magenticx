@@ -22,6 +22,7 @@ import {
 } from "@/shared/lib/api";
 import { ensureFreshSession, sessionRetryDelay } from "@/shared/lib/sessionRefresh";
 import { sortByUpdatedAtDesc } from "@/shared/lib/utils";
+import { i18n } from "@/shared/lib/i18n";
 import { CONV_INITIAL_PAGE_SIZE } from "@/shared/lib/consts";
 
 // ---------------------------------------------------------------------------
@@ -128,8 +129,8 @@ export function useAuthRehydrateEffect(params: {
         const restored = await restoreSessionWhenReachable({
           onUnreachable: () =>
             toast?.({
-              title: "Can't reach the server",
-              description: "You'll be signed back in as soon as the connection returns.",
+              title: i18n.t("auth:session.unreachableTitle"),
+              description: i18n.t("auth:session.unreachableBody"),
               variant: "warning",
               duration: 5000,
             }),
@@ -498,8 +499,8 @@ export function useSessionAutoRefreshEffect(params: {
       setUserId(null);
       setUserProfile(null);
       toast?.({
-        title: "Session expired",
-        description: "Please sign in again.",
+        title: i18n.t("auth:session.expiredTitle"),
+        description: i18n.t("auth:session.expiredBody"),
         variant: "warning",
         duration: 4000,
       });

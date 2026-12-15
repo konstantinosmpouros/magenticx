@@ -1,4 +1,5 @@
 ﻿import { Button } from "@/shared/ui/button";
+import { useTranslation } from "react-i18next";
 import { PlanIcon } from "@/shared/ui/plan-icon";
 import { ThumbDownIcon, ThumbUpIcon, ThumbsUpDownIcon } from "@/shared/ui/thumbs-up-down-icon";
 import { Tooltip, TooltipTrigger, TooltipContent } from "@/shared/ui/tooltip";
@@ -92,6 +93,7 @@ const CopyButton = ({
   onClick: () => void;
   onAfterCopy?: () => void;
 }) => {
+  const { t } = useTranslation("chat");
   const pulse = useAnimationControls();
   const handleClick = () => {
     onClick();
@@ -114,7 +116,7 @@ const CopyButton = ({
           "
           onMouseDown={(event) => event.preventDefault()}
           onClick={handleClick}
-          aria-label={copiedId === messageId ? "Copied" : "Copy"}
+          aria-label={copiedId === messageId ? t("actions.copied") : t("actions.copy")}
         >
           <motion.span animate={pulse} className="relative inline-block h-4 w-4">
             <Copy
@@ -135,7 +137,7 @@ const CopyButton = ({
         align="center"
         className="!opacity-100 bg-background text-foreground border border-border shadow-card px-2 py-1 rounded-md"
       >
-        <p>Copy</p>
+        <p>{t("actions.copy")}</p>
       </TooltipContent>
     </Tooltip>
   );
@@ -146,8 +148,8 @@ const moreMenuItemClass =
 const CLOSE_AI_ACTION_MENUS_EVENT = "magenticx:close-ai-action-menus";
 
 const FEEDBACK_OPTIONS = [
-  { value: true, label: "Good response", Icon: ThumbUpIcon },
-  { value: false, label: "Bad response", Icon: ThumbDownIcon },
+  { value: true, labelKey: "actions.goodResponse", Icon: ThumbUpIcon },
+  { value: false, labelKey: "actions.badResponse", Icon: ThumbDownIcon },
 ] as const;
 
 /**
@@ -165,6 +167,7 @@ const FeedbackButton = ({
   onLike: (message: MessageOut) => void;
   onDislike: (message: MessageOut) => void;
 }) => {
+  const { t } = useTranslation("chat");
   const [open, setOpen] = useState(false);
   const pulse = useAnimationControls();
   const rating = message.liked;
@@ -184,7 +187,11 @@ const FeedbackButton = ({
   };
 
   const label =
-    rating === true ? "Feedback: good response" : rating === false ? "Feedback: bad response" : "Feedback";
+    rating === true
+      ? t("actions.feedbackGood")
+      : rating === false
+        ? t("actions.feedbackBad")
+        : t("actions.feedback");
 
   return (
     <DropdownMenu.Root modal={false} open={open} onOpenChange={setOpen}>
@@ -218,7 +225,7 @@ const FeedbackButton = ({
           align="center"
           className="!opacity-100 bg-background text-foreground border border-border shadow-card px-2 py-1 rounded-md"
         >
-          <p>Feedback</p>
+          <p>{t("actions.feedback")}</p>
         </TooltipContent>
       </Tooltip>
 
@@ -231,11 +238,12 @@ const FeedbackButton = ({
           collisionPadding={10}
           className={`z-[70] min-w-[11rem] rounded-xl border border-border bg-popover p-1 text-popover-foreground shadow-lg origin-[--radix-dropdown-menu-content-transform-origin] ${RADIX_MOTION.popover}`}
         >
-          {FEEDBACK_OPTIONS.map(({ value, label: optionLabel, Icon }) => {
+          {FEEDBACK_OPTIONS.map(({ value, labelKey, Icon }) => {
+            const optionLabel = t(labelKey);
             const active = rating === value;
             return (
               <DropdownMenu.CheckboxItem
-                key={optionLabel}
+                key={labelKey}
                 checked={active}
                 className={moreMenuItemClass}
                 onSelect={() => choose(value)}
@@ -279,6 +287,7 @@ export const AIActionBar = ({
   onOpenSources,
   showMessageTokenUsage = false,
 }: AIActionBarProps) => {
+  const { t } = useTranslation("chat");
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
   const isSpeaking = speakingMessageId === message.id;
   // Read-aloud needs OpenAI turned on (plan 47 §3.6); stopping one that plays always works.
@@ -293,8 +302,8 @@ export const AIActionBar = ({
   const retryLabel = runBlockedReason
     ? runBlockedReason
     : retryAgent
-      ? `Try again with ${retryAgent.name}`
-      : "Try again";
+      ? t("actions.retryWith", { name: retryAgent.name })
+      : t("actions.retry");
   const usageVisible =
     showMessageTokenUsage &&
     (typeof message.inputTokens === "number" || typeof message.outputTokens === "number");
@@ -371,10 +380,10 @@ export const AIActionBar = ({
                   aria-disabled={readAloudOff || undefined}
                   aria-label={
                     isSpeaking
-                      ? "Stop reading"
+                      ? t("actions.stopReading")
                       : readAloudOff
-                        ? `Read aloud: ${speech.reason}`
-                        : "Read aloud"
+                        ? t("actions.readAloudOff", { reason: speech.reason })
+                        : t("actions.readAloud")
                   }
                 >
                   {isSpeaking ? (
@@ -391,7 +400,7 @@ export const AIActionBar = ({
                 align="center"
                 className="!opacity-100 bg-background text-foreground border border-border shadow-card px-2 py-1 rounded-md"
               >
-                <p>{isSpeaking ? "Stop reading" : readAloudOff ? speech.reason : "Read aloud"}</p>
+                <p>{isSpeaking ? t("actions.stopReading") : readAloudOff ? speech.reason : t("actions.readAloud")}</p>
               </TooltipContent>
             </Tooltip>
           </div>
@@ -420,7 +429,7 @@ export const AIActionBar = ({
                   disabled={!onRetryMessage || isStreaming}
                   aria-disabled={runBlockedReason ? true : undefined}
                   data-unavailable={runBlockedReason ? "true" : undefined}
-                  aria-label={runBlockedReason ? `Try again: ${runBlockedReason}` : retryLabel}
+                  aria-label={runBlockedReason ? t("actions.retryBlocked", { reason: runBlockedReason }) : retryLabel}
                 >
                   <RefreshCw className="h-4 w-4" />
                 </Button>
@@ -457,7 +466,7 @@ export const AIActionBar = ({
                       data-[state=open]:bg-[hsl(var(--hover-surface-strong))]
                     "
                       onMouseDown={(event) => event.preventDefault()}
-                      aria-label="More message actions"
+                      aria-label={t("actions.more")}
                     >
                       <MoreHorizontal className="h-4 w-4" />
                     </Button>
@@ -468,7 +477,7 @@ export const AIActionBar = ({
                   align="center"
                   className="!opacity-100 bg-background text-foreground border border-border shadow-card px-2 py-1 rounded-md"
                 >
-                  <p>More</p>
+                  <p>{t("actions.moreShort")}</p>
                 </TooltipContent>
               </Tooltip>
 
@@ -487,7 +496,7 @@ export const AIActionBar = ({
                     onSelect={() => onShareMessage?.(message)}
                   >
                     <HiOutlineUpload className="h-4 w-4" />
-                    <span>Share conversation</span>
+                    <span>{t("actions.share")}</span>
                   </DropdownMenu.Item>
 
                   <DropdownMenu.Item
@@ -498,13 +507,13 @@ export const AIActionBar = ({
                     onSelect={() => onForkMessage?.(message)}
                   >
                     <BiGitRepoForked className="h-4 w-4" />
-                    <span>Fork conversation</span>
+                    <span>{t("actions.fork")}</span>
                   </DropdownMenu.Item>
 
                   {onOpenSources ? (
                     <DropdownMenu.Item className={moreMenuItemClass} onSelect={onOpenSources}>
                       <BookOpen className="h-4 w-4" aria-hidden="true" />
-                      <span>Sources</span>
+                      <span>{t("actions.sources")}</span>
                     </DropdownMenu.Item>
                   ) : null}
 
@@ -516,7 +525,7 @@ export const AIActionBar = ({
                         onSelect={() => onReportMessage(message)}
                       >
                         <LuFlag className="h-4 w-4" />
-                        <span>Report</span>
+                        <span>{t("actions.report")}</span>
                       </DropdownMenu.Item>
                     </>
                   )}
@@ -542,7 +551,7 @@ export const AIActionBar = ({
                 "
                   onMouseDown={(event) => event.preventDefault()}
                   onClick={onOpenPlan}
-                  aria-label="Open agent plan"
+                  aria-label={t("actions.openPlan")}
                 >
                   <PlanIcon className="h-4 w-4" />
                 </Button>
@@ -552,7 +561,7 @@ export const AIActionBar = ({
                 align="center"
                 className="!opacity-100 bg-background text-foreground border border-border shadow-card px-2 py-1 rounded-md"
               >
-                <p>Plan</p>
+                <p>{t("actions.plan")}</p>
               </TooltipContent>
             </Tooltip>
           </div>
@@ -574,7 +583,7 @@ export const AIActionBar = ({
                 "
                   onMouseDown={(event) => event.preventDefault()}
                   onClick={onOpenSubagents}
-                  aria-label={`Open sub-agent activity (${subagentCount} delegated)`}
+                  aria-label={t("actions.openSubagents", { count: subagentCount })}
                 >
                   <Bot className="h-4 w-4" />
                   {subagentCount > 0 && (
@@ -589,7 +598,7 @@ export const AIActionBar = ({
                 align="center"
                 className="!opacity-100 bg-background text-foreground border border-border shadow-card px-2 py-1 rounded-md"
               >
-                <p>Sub-agents</p>
+                <p>{t("actions.subagents")}</p>
               </TooltipContent>
             </Tooltip>
           </div>
@@ -616,6 +625,7 @@ export const UserActionBar = ({
   branchControls,
   className,
 }: UserActionBarProps) => {
+  const { t } = useTranslation("chat");
   const editPulse = useAnimationControls();
   return (
     <div className={`flex w-full justify-end ${className ?? ""}`}>
@@ -653,7 +663,7 @@ export const UserActionBar = ({
                     onRequestEdit(message);
                     editPulse.start(TAP_PULSE, TAP_PULSE_TRANSITION);
                   }}
-                  aria-label="Edit message"
+                  aria-label={t("actions.edit")}
                 >
                   <motion.span animate={editPulse} className="inline-flex">
                     <Pencil className="h-4 w-4" />
@@ -665,7 +675,7 @@ export const UserActionBar = ({
                 align="center"
                 className="!opacity-100 bg-background text-foreground border border-border shadow-card px-2 py-1 rounded-md"
               >
-                <p>Edit</p>
+                <p>{t("actions.editShort")}</p>
               </TooltipContent>
             </Tooltip>
           )}

@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useRef, useState, type ChangeEvent, type DragEvent } from "react";
+import { useTranslation } from "react-i18next";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   File as FileIcon,
@@ -19,6 +20,8 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/shared/ui/tooltip";
 import { buildSkillFileTree, cn } from "@/shared/lib/utils";
 import type { CustomSkillCreatePayload, SkillTreeNode, UserSkill } from "@/shared/lib/types";
 import { useFillAvailableHeight } from "@/features/plugins/hooks/useFillAvailableHeight";
+import { i18n } from "@/shared/lib/i18n";
+import { formatBytes as formatByteSize } from "@/shared/lib/i18n/format";
 
 // The "create a custom skill" builder. A custom skill is a folder of files —
 // this lets the user author SKILL.md plus extra scripts/reference files and
@@ -94,12 +97,10 @@ const extOf = (path: string): string => {
 const isTextExt = (ext: string): boolean => TEXT_EXT.has(ext);
 const isAllowedExt = (ext: string): boolean => TEXT_EXT.has(ext) || BINARY_EXT.has(ext);
 
-const formatBytes = (n?: number): string => {
-  if (!n || n <= 0) return "0 B";
-  if (n < 1024) return `${n} B`;
-  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
-  return `${(n / (1024 * 1024)).toFixed(1)} MB`;
-};
+const formatBytes = (n?: number): string => formatByteSize(n && n > 0 ? n : 0);
+
+/** An example skill name, shown as it is in every language. */
+const NAME_EXAMPLE = "my-blog-writer";
 
 const arrayBufferToBase64 = (buffer: ArrayBuffer): string => {
   const bytes = new Uint8Array(buffer);
@@ -124,15 +125,15 @@ const readFile = (file: File): Promise<DraftFile | { error: string }> =>
   new Promise((resolve) => {
     const ext = extOf(file.name);
     if (!isAllowedExt(ext)) {
-      resolve({ error: `${file.name}: file type not allowed.` });
+      resolve({ error: i18n.t("plugins:builder.errors.typeNotAllowed", { name: file.name }) });
       return;
     }
     if (file.size > MAX_FILE_BYTES) {
-      resolve({ error: `${file.name}: exceeds ${formatBytes(MAX_FILE_BYTES)}.` });
+      resolve({ error: i18n.t("plugins:builder.errors.tooBig", { name: file.name, max: formatBytes(MAX_FILE_BYTES) }) });
       return;
     }
     const reader = new FileReader();
-    reader.onerror = () => resolve({ error: `${file.name}: could not be read.` });
+    reader.onerror = () => resolve({ error: i18n.t("plugins:builder.errors.unreadable", { name: file.name }) });
     if (isTextExt(ext)) {
       reader.onload = () =>
         resolve({ path: file.name, content: String(reader.result ?? ""), encoding: "utf-8" });
@@ -156,6 +157,7 @@ export default function SkillBuilder({
   onClose,
   prefersReducedMotion,
 }: SkillBuilderProps) {
+  const { t } = useTranslation(["plugins", "common"]);
   const [name, setName] = useState(initialName ?? "");
   const [description, setDescription] = useState("");
   const [files, setFiles] = useState<DraftFile[]>([
@@ -204,12 +206,12 @@ export default function SkillBuilder({
 
   const nameError = useMemo(() => {
     const trimmed = name.trim();
-    if (!trimmed) return "Name is required.";
+    if (!trimmed) return t("builder.errors.nameRequired");
     if (/[\\/]/.test(trimmed) || trimmed.includes("..") || trimmed.startsWith("."))
-      return "No slashes, '..', or a leading dot.";
-    if (mySkills.some((s) => s.name === trimmed)) return "You already have a skill with that name.";
+      return t("builder.errors.nameChars");
+    if (mySkills.some((s) => s.name === trimmed)) return t("builder.errors.nameTaken");
     return "";
-  }, [name, mySkills]);
+  }, [name, mySkills, t]);
 
   const entryFile = files.find((f) => f.path === ENTRY_FILE);
   const skillMdEmpty = !entryFile || !entryFile.content.trim();
@@ -240,15 +242,15 @@ export default function SkillBuilder({
     const isFolder = raw.endsWith("/");
     const parts = raw.split("/").filter((seg) => seg && seg !== ".");
     if (parts.length === 0) {
-      setError("Enter a path — references/ for a folder, references/api.md for a file.");
+      setError(i18n.t("plugins:builder.errors.enterPath"));
       return;
     }
     if (parts.length > MAX_DEPTH) {
-      setError(`Max folder depth is ${MAX_DEPTH}.`);
+      setError(i18n.t("plugins:builder.errors.maxDepth", { max: MAX_DEPTH }));
       return;
     }
     if (parts.some((seg) => seg.includes("..") || seg.startsWith("."))) {
-      setError("Path segments can't contain '..' or start with a dot.");
+      setError(i18n.t("plugins:builder.errors.pathChars"));
       return;
     }
     const path = parts.join("/");
@@ -258,7 +260,7 @@ export default function SkillBuilder({
         folders.includes(path) ||
         files.some((f) => f.path === path || f.path.startsWith(`${path}/`))
       ) {
-        setError("That folder already exists.");
+        setError(i18n.t("plugins:builder.errors.folderExists"));
         return;
       }
       setFolders((prev) => [...prev, path]);
@@ -269,23 +271,23 @@ export default function SkillBuilder({
     }
     const ext = extOf(path);
     if (!ext) {
-      setError("Add a filename (e.g. references/api.md), or end with “/” to make a folder.");
+      setError(i18n.t("plugins:builder.errors.addFilename"));
       return;
     }
     if (BINARY_EXT.has(ext)) {
-      setError("Use the upload button (or drag-drop) for images and other binary files.");
+      setError(i18n.t("plugins:builder.errors.useUpload"));
       return;
     }
     if (!isTextExt(ext)) {
-      setError(`Files of type ${ext} aren't allowed.`);
+      setError(i18n.t("plugins:builder.errors.extNotAllowed", { ext }));
       return;
     }
     if (files.some((f) => f.path === path)) {
-      setError("That file already exists.");
+      setError(i18n.t("plugins:builder.errors.fileExists"));
       return;
     }
     if (files.length >= MAX_FILES) {
-      setError(`A skill can have at most ${MAX_FILES} files.`);
+      setError(i18n.t("plugins:builder.errors.maxFiles", { max: MAX_FILES }));
       return;
     }
     setFiles((prev) => [...prev, { path, content: "", encoding: "utf-8" }]);
@@ -309,12 +311,12 @@ export default function SkillBuilder({
           continue;
         }
         if (next.length >= MAX_FILES) {
-          errors.push(`Reached the ${MAX_FILES}-file limit; some files were skipped.`);
+          errors.push(i18n.t("plugins:builder.errors.limitReached", { max: MAX_FILES }));
           break;
         }
         const base = baseName(result.path);
         if (dirDepth + 1 > MAX_DEPTH) {
-          errors.push(`${base}: ${targetDir}/ is too deeply nested.`);
+          errors.push(i18n.t("plugins:builder.errors.tooDeep", { name: base, dir: targetDir }));
           continue;
         }
         let path = targetDir ? `${targetDir}/${base}` : base;
@@ -356,7 +358,7 @@ export default function SkillBuilder({
     setNameTouched(true);
     if (nameError) return;
     if (skillMdEmpty) {
-      setError("Add some content to SKILL.md before creating.");
+      setError(i18n.t("plugins:builder.errors.emptyEntry"));
       return;
     }
     setSubmitting(true);
@@ -370,7 +372,7 @@ export default function SkillBuilder({
       if (created) {
         onClose();
       } else {
-        setError("The skill could not be created. See the notification for details.");
+        setError(i18n.t("plugins:builder.errors.createFailed"));
       }
     } finally {
       setSubmitting(false);
@@ -426,16 +428,16 @@ export default function SkillBuilder({
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="flex flex-col gap-1.5">
             <span className="text-xs font-medium text-foreground">
-              Name <span className="text-destructive">*</span>
+              {t("form.name")} <span className="text-destructive">*</span>
             </span>
             <input
               type="text"
               value={name}
               onChange={(e) => setName(e.target.value)}
               onBlur={() => setNameTouched(true)}
-              placeholder="my-blog-writer"
+              placeholder={NAME_EXAMPLE}
               disabled={submitting}
-              aria-label="Skill name"
+              aria-label={t("builder.nameLabel")}
               aria-invalid={nameTouched && Boolean(nameError)}
               className={cn(
                 inputClass,
@@ -448,19 +450,19 @@ export default function SkillBuilder({
               </span>
             ) : (
               <span className="text-[11px] text-muted-foreground">
-                Lowercase, no slashes, unique.
+                {t("builder.nameHint")}
               </span>
             )}
           </label>
           <label className="flex flex-col gap-1.5">
-            <span className="text-xs font-medium text-foreground">Description</span>
+            <span className="text-xs font-medium text-foreground">{t("builder.description")}</span>
             <input
               type="text"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="Short one-liner — shown on the card."
+              placeholder={t("builder.descriptionPlaceholder")}
               disabled={submitting}
-              aria-label="Skill description"
+              aria-label={t("builder.descriptionLabel")}
               className={inputClass}
             />
           </label>
@@ -488,10 +490,10 @@ export default function SkillBuilder({
           <div className="flex max-h-[22rem] flex-col gap-2 rounded-[1.2rem] bg-muted/30 p-2">
             <div className="flex items-center justify-between px-1.5 pt-0.5">
               <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-                Files
+                {t("files.files")}
               </span>
               <TreeHeaderUploadButton
-                label="Upload files"
+                label={t("builder.upload")}
                 onClick={() => uploadInputRef.current?.click()}
               />
               <input
@@ -550,7 +552,7 @@ export default function SkillBuilder({
                           <button
                             type="button"
                             onClick={() => deleteFolder(node.path)}
-                            aria-label={`Delete folder ${node.path} and its contents`}
+                            aria-label={t("builder.deleteFolder", { path: node.path })}
                             className={TREE_DELETE_BUTTON_CLASS}
                           >
                             <Trash2 className="h-3.5 w-3.5" />
@@ -582,7 +584,7 @@ export default function SkillBuilder({
                           <span className="truncate">{node.name}</span>
                           {isEntry ? (
                             <span className="ml-1 shrink-0 rounded-sm bg-muted px-1 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
-                              entry
+                              {t("builder.entry")}
                             </span>
                           ) : null}
                         </button>
@@ -590,7 +592,7 @@ export default function SkillBuilder({
                           <button
                             type="button"
                             onClick={() => deleteFile(node.path)}
-                            aria-label={`Delete ${node.path}`}
+                            aria-label={t("builder.deleteFile", { path: node.path })}
                             className={TREE_DELETE_BUTTON_CLASS}
                           >
                             <Trash2 className="h-3.5 w-3.5" />
@@ -633,8 +635,8 @@ export default function SkillBuilder({
                     addEntry();
                   }
                 }}
-                placeholder="references/api.md, or references/ for a folder"
-                aria-label="New file or folder path"
+                placeholder={t("builder.pathPlaceholder")}
+                aria-label={t("builder.pathLabel")}
                 className="min-w-0 flex-1 rounded-md border border-border/60 bg-background/60 px-2 py-1 text-[11px] text-foreground placeholder:text-muted-foreground focus-ring"
               />
               <Tooltip delayDuration={0}>
@@ -645,14 +647,14 @@ export default function SkillBuilder({
                     variant="ghost"
                     onClick={addEntry}
                     disabled={!newPath.trim()}
-                    aria-label="Add file or folder"
+                    aria-label={t("builder.addEntry")}
                     className="h-7 w-7 shrink-0 text-muted-foreground hover:text-foreground"
                   >
                     <Plus className="h-4 w-4" />
                   </Button>
                 </TooltipTrigger>
                 <TooltipContent side="bottom" align="center">
-                  <p>Add file or folder</p>
+                  <p>{t("builder.addEntry")}</p>
                 </TooltipContent>
               </Tooltip>
             </div>
@@ -666,7 +668,7 @@ export default function SkillBuilder({
               </p>
               {activeFile?.encoding === "utf-8" ? (
                 <span className="shrink-0 text-[10px] tabular-nums text-muted-foreground">
-                  {activeFile.content.split("\n").length} lines
+                  {t("builder.lines", { count: activeFile.content.split("\n").length })}
                 </span>
               ) : (
                 <span className="shrink-0 text-[10px] tabular-nums text-muted-foreground">
@@ -686,11 +688,11 @@ export default function SkillBuilder({
                       value={activeFile.content}
                       onChange={(e) => updateContent(activeFile.path, e.target.value)}
                       disabled={submitting}
-                      aria-label={`Content of ${activeFile.path}`}
+                      aria-label={t("builder.contentOf", { path: activeFile.path })}
                       placeholder={
                         activeFile.path === ENTRY_FILE
-                          ? "# Title\n\nDescribe when and how the agent should use this skill."
-                          : "File content…"
+                          ? t("builder.entryPlaceholder")
+                          : t("builder.contentPlaceholder")
                       }
                       className="scrollbar-muted h-full w-full resize-none rounded-md border border-border/60 bg-background/60 p-3 font-mono text-xs leading-relaxed text-foreground placeholder:text-muted-foreground focus-ring"
                     />
@@ -706,7 +708,7 @@ export default function SkillBuilder({
                         <ActiveGlyph className="h-8 w-8 text-muted-foreground" aria-hidden />
                       )}
                       <p className="text-xs text-muted-foreground">
-                        Binary asset · {formatBytes(activeFile.size)}
+                        {t("builder.binary", { size: formatBytes(activeFile.size) })}
                       </p>
                     </div>
                   )}
@@ -718,7 +720,7 @@ export default function SkillBuilder({
 
         <p className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
           <Upload className="h-3.5 w-3.5" aria-hidden />
-          Drop files onto a folder (or anywhere for root), or use the upload button.
+          {t("builder.dropHint")}
         </p>
       </div>
 
@@ -736,7 +738,7 @@ export default function SkillBuilder({
             disabled={submitting}
             className="inline-flex h-10 items-center justify-center rounded-xl px-3 text-sm text-foreground transition-smooth hover:bg-[hsl(var(--hover-surface))] hover:text-foreground active:bg-[hsl(var(--hover-surface-strong))] focus-visible:bg-[hsl(var(--hover-surface-strong))] focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50"
           >
-            Cancel
+            {t("common:actions.cancel")}
           </Button>
           <Button
             type="button"
@@ -745,7 +747,7 @@ export default function SkillBuilder({
             className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl px-4 text-sm font-medium transition-smooth disabled:pointer-events-none disabled:opacity-50"
           >
             {submitting ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : null}
-            {submitting ? "Creating…" : "Create skill"}
+            {submitting ? t("builder.creating") : t("builder.create")}
           </Button>
         </div>
       </div>

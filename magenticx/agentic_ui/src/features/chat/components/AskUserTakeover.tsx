@@ -1,3 +1,5 @@
+import { i18n } from "@/shared/lib/i18n";
+import { useTranslation } from "react-i18next";
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion, type Variants } from "framer-motion";
 import { ArrowLeft, ArrowRight, Check, Loader2, PencilLine, SendHorizontal } from "lucide-react";
@@ -30,12 +32,13 @@ const AUTO_ADVANCE_MS = 300;
 /** Options this short sit two to a row on wide screens. */
 const SHORT_OPTION_CHARS = 28;
 
-const FALLBACK_QUESTION: AskUserQuestion = {
+/** The one question shown when the interrupt carried none, worded at render. */
+const fallbackQuestion = (question: string): AskUserQuestion => ({
   id: "q1",
-  question: "The agent needs a little more from you to continue.",
+  question,
   options: [],
   multiple: false,
-};
+});
 
 const emptyAnswers = (questions: AskUserQuestion[]): AskUserAnswer[] =>
   questions.map((question) => ({ id: question.id, selected: [], text: "" }));
@@ -44,7 +47,7 @@ const emptyAnswers = (questions: AskUserQuestion[]): AskUserAnswer[] =>
 const askUserAnswerText = (answer: AskUserAnswer | undefined): string => {
   if (!answer) return "";
   const text = answer.text.trim();
-  return [answer.selected.join(", "), text ? `“${text}”` : ""].filter(Boolean).join(" · ");
+  return [answer.selected.join(", "), text ? i18n.t("chat:approval.quoted", { text }) : ""].filter(Boolean).join(" · ");
 };
 
 const isTypingTarget = (target: EventTarget | null): boolean => {
@@ -86,9 +89,10 @@ function StepDots({
   disabled: boolean;
   onJump: (index: number) => void;
 }) {
+  const { t } = useTranslation("chat");
   const reduce = useReducedMotion();
   return (
-    <ol className="flex shrink-0 items-center" aria-label="Questions">
+    <ol className="flex shrink-0 items-center" aria-label={t("askUser.questions")}>
       {questions.map((question, index) => {
         const answered = isAskUserAnswered(answers[index]);
         const current = index === step;
@@ -112,7 +116,11 @@ function StepDots({
               onClick={() => onJump(index)}
               disabled={disabled}
               aria-current={current ? "step" : undefined}
-              aria-label={`Question ${index + 1}${answered ? ", answered" : ""}`}
+              aria-label={
+                answered
+                  ? t("askUser.questionNAnswered", { number: index + 1 })
+                  : t("askUser.questionN", { number: index + 1 })
+              }
               className={cn(
                 "relative flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-semibold tabular-nums",
                 "transition-[background-color,color,box-shadow] duration-300 ease-out motion-reduce:transition-none",
@@ -242,9 +250,10 @@ function OptionCard({
  * its height; reduced motion keeps only fades.
  */
 export function AskUserTakeover({ interrupt, agentName, onResolve }: AskUserTakeoverProps) {
+  const { t } = useTranslation("chat");
   const reduce = useReducedMotion() ?? false;
   const parsed = useMemo(() => askUserQuestions(interrupt.content), [interrupt.content]);
-  const questions = parsed.length ? parsed : [FALLBACK_QUESTION];
+  const questions = parsed.length ? parsed : [fallbackQuestion(t("askUser.fallback"))];
   const total = questions.length;
 
   const [answers, setAnswers] = useState<AskUserAnswer[]>(() => emptyAnswers(questions));
@@ -363,7 +372,7 @@ export function AskUserTakeover({ interrupt, agentName, onResolve }: AskUserTake
       await onResolve({ decision: "approve", value: { answers: payload } });
     } catch {
       setBusy(null);
-      setError("Your answers weren't sent — they're still here, try again.");
+      setError(t("askUser.sendFailed"));
     }
   };
 
@@ -376,7 +385,7 @@ export function AskUserTakeover({ interrupt, agentName, onResolve }: AskUserTake
       await onResolve({ decision: "reject" });
     } catch {
       setBusy(null);
-      setError("Couldn't skip — try again.");
+      setError(t("askUser.skipFailed"));
     }
   };
 
@@ -427,18 +436,18 @@ export function AskUserTakeover({ interrupt, agentName, onResolve }: AskUserTake
     else if (delta === 1) currentStep()?.querySelector("textarea")?.focus();
   };
 
-  const name = agentName?.trim() || "The agent";
-  const title = total > 1 ? "A few quick questions" : `${name} has a question`;
+  const name = agentName?.trim() || t("askUser.theAgent");
+  const title = total > 1 ? t("askUser.fewQuestions") : t("askUser.hasQuestion", { name });
   const subtitle =
     total > 1
-      ? `${name} · question ${step + 1} of ${total}`
-      : "It's paused until you answer — or let it decide.";
+      ? t("askUser.progress", { name, number: step + 1, total })
+      : t("askUser.paused");
   const hint = !hasOptions
-    ? "Answer in your own words"
+    ? t("askUser.hintFree")
     : question.multiple
-      ? "Choose all that apply, or write your own"
-      : "Choose one, or write your own";
-  const sendLabel = total > 1 ? "Send answers" : "Send answer";
+      ? t("askUser.hintMultiple")
+      : t("askUser.hintSingle");
+  const sendLabel = total > 1 ? t("askUser.sendAnswers") : t("askUser.sendAnswer");
 
   const slide: Variants = {
     enter: (dir: 1 | -1) => (reduce ? { opacity: 0 } : { opacity: 0, x: dir * 36 }),
@@ -529,7 +538,7 @@ export function AskUserTakeover({ interrupt, agentName, onResolve }: AskUserTake
                   <span>{hint}</span>
                   {hasOptions ? (
                     <span aria-hidden className="hidden items-center gap-1 sm:inline-flex">
-                      Press
+                      {t("askUser.press")}
                       <kbd className="rounded-md border border-border bg-secondary/60 px-1.5 py-px font-sans text-[10px] font-medium text-foreground/80">
                         1
                       </kbd>
@@ -606,9 +615,9 @@ export function AskUserTakeover({ interrupt, agentName, onResolve }: AskUserTake
                         next();
                       }
                     }}
-                    placeholder={hasOptions ? "Write your own answer…" : "Write your answer…"}
+                    placeholder={hasOptions ? t("askUser.ownPlaceholder") : t("askUser.answerPlaceholder")}
                     aria-label={
-                      hasOptions ? `Your own answer to: ${question.question}` : question.question
+                      hasOptions ? t("askUser.ownAria", { question: question.question }) : question.question
                     }
                     className={cn(
                       "max-h-32 min-w-0 flex-1 resize-none bg-transparent leading-relaxed text-foreground placeholder:text-muted-foreground focus:outline-none disabled:opacity-60",
@@ -639,7 +648,7 @@ export function AskUserTakeover({ interrupt, agentName, onResolve }: AskUserTake
               }
               className="overflow-hidden"
             >
-              <div className="px-4 pt-3 sm:px-5" role="group" aria-label="Your answers">
+              <div className="px-4 pt-3 sm:px-5" role="group" aria-label={t("askUser.yourAnswers")}>
                 <div className="flex flex-wrap gap-1.5 border-t border-border/70 pt-3">
                   {questions.map((item, index) => {
                     const text = askUserAnswerText(answers[index]);
@@ -650,7 +659,7 @@ export function AskUserTakeover({ interrupt, agentName, onResolve }: AskUserTake
                         onClick={() => goTo(index)}
                         disabled={busy !== null}
                         title={item.question}
-                        aria-label={`Question ${index + 1}: ${text || "no answer"} — edit`}
+                        aria-label={t("askUser.editAnswer", { number: index + 1, answer: text || t("askUser.noAnswer") })}
                         className={cn(
                           "inline-flex max-w-full items-center gap-1.5 rounded-full border py-1 pl-1 pr-2.5 text-xs transition-colors duration-200",
                           "focus-ring",
@@ -670,7 +679,7 @@ export function AskUserTakeover({ interrupt, agentName, onResolve }: AskUserTake
                         >
                           {index + 1}
                         </span>
-                        <span className="truncate sm:max-w-[16rem]">{text || "No preference"}</span>
+                        <span className="truncate sm:max-w-[16rem]">{text || t("askUser.noPreference")}</span>
                       </button>
                     );
                   })}
@@ -696,7 +705,8 @@ export function AskUserTakeover({ interrupt, agentName, onResolve }: AskUserTake
           >
             {busy === "skip" ? <Loader2 className="animate-spin" aria-hidden /> : null}
             <span>
-              Skip<span className="hidden sm:inline"> — let the agent decide</span>
+              {t("askUser.skip")}
+              <span className="hidden sm:inline">{t("askUser.skipHint")}</span>
             </span>
           </Button>
           <div className="ml-auto flex items-center gap-1.5">
@@ -714,11 +724,11 @@ export function AskUserTakeover({ interrupt, agentName, onResolve }: AskUserTake
                     variant="ghost"
                     onClick={() => goTo(step - 1)}
                     disabled={busy !== null}
-                    aria-label="Previous question"
+                    aria-label={t("askUser.previous")}
                     className="h-10 gap-1.5 rounded-full px-3 text-muted-foreground hover:bg-[hsl(var(--hover-surface))] hover:text-foreground focus-visible:ring-primary/70 focus-visible:ring-offset-card"
                   >
                     <ArrowLeft aria-hidden />
-                    <span className="hidden sm:inline">Back</span>
+                    <span className="hidden sm:inline">{t("askUser.back")}</span>
                   </Button>
                 </motion.span>
               ) : null}
@@ -733,7 +743,7 @@ export function AskUserTakeover({ interrupt, agentName, onResolve }: AskUserTake
                 {busy === "send" ? (
                   <>
                     <Loader2 className="animate-spin" aria-hidden />
-                    Sending…
+                    {t("askUser.sending")}
                   </>
                 ) : (
                   <>
@@ -750,7 +760,7 @@ export function AskUserTakeover({ interrupt, agentName, onResolve }: AskUserTake
                 disabled={busy !== null}
                 className="h-10 gap-1.5 rounded-full px-4 transition-[background-color,transform] duration-200 active:scale-[0.97] focus-visible:ring-primary/70 focus-visible:ring-offset-card motion-reduce:active:scale-100"
               >
-                Next
+                {t("askUser.next")}
                 <ArrowRight aria-hidden />
               </Button>
             )}

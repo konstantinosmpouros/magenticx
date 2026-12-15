@@ -1,0 +1,277 @@
+{
+  "card": {
+    "title": "Get started",
+    "count": "{{settled}}/{{total}}",
+    "tooltip": "Get started · {{settled}}/{{total}}",
+    "open": "Get started: {{settled}} of {{total}} done. Show the lessons",
+    "progress": "Get started progress",
+    "progressValue": "{{settled}} of {{total}}",
+    "lessons": "Get started lessons",
+    "saveFailed": "Couldn't save your Get started progress"
+  },
+  "lesson": {
+    "state": {
+      "done": "Done",
+      "skipped": "Skipped",
+      "todo": "To do"
+    },
+    "start": "{{title}} ({{state}}). Start the lesson",
+    "replay": "{{title}} ({{state}}). Replay the lesson",
+    "skip": "Skip",
+    "skipLabel": "Skip lesson: {{title}}",
+    "skipLesson": "Skip lesson",
+    "goodbyeDone": "Nice — that one's done!",
+    "goodbyeYourTurn": "Your turn. I'll tick it off once you've done it."
+  },
+  "guide": {
+    "skip": "Skip",
+    "finish": "Let's go",
+    "next": "Next",
+    "back": "Back",
+    "close": "Close tour",
+    "companion": "Your companion",
+    "stepOf": "Step {{current}} of {{total}}"
+  },
+  "lessons": {
+    "provider": {
+      "steps": {
+        "provider-profile": {
+          "title": "Settings live here",
+          "body": "Your profile menu opens Settings, where your model providers are."
+        },
+        "provider-list": {
+          "title": "Your model providers",
+          "body": "OpenAI, Anthropic, Google, xAI — or your own server. Every agent runs on a provider you turn on here."
+        },
+        "provider-setup": {
+          "title": "Press Connect",
+          "body": "Paste your key and press Enter: it's tested, stored encrypted, and the provider is turned on for you."
+        }
+      },
+      "title": "Set up a provider",
+      "about": "Agents run on your own model keys."
+    },
+    "chat": {
+      "steps": {
+        "chat-composer": {
+          "title": "Ask anything",
+          "body": "Type here, or drop in files and images. Enter sends; Shift+Enter starts a new line."
+        },
+        "chat-agent": {
+          "title": "Pick who answers",
+          "body": "Each agent has its own tools, skills and memory. Switch any time, even mid-chat."
+        },
+        "chat-approval": {
+          "title": "Decide what needs your OK",
+          "body": "What waits for your approval, and how hard the agent thinks — one button. Shift+Tab switches approvals."
+        },
+        "chat-send": {
+          "title": "Send",
+          "body": "With something typed this button sends it; with the box empty it starts voice mode."
+        }
+      },
+      "title": "Chat with an agent",
+      "about": "Ask, attach files, or just talk."
+    },
+    "agent": {
+      "steps": {
+        "agent-new": {
+          "title": "New agent",
+          "body": "Your agents live on the Agents page. Start one from here."
+        },
+        "agent-start": {
+          "title": "Start blank, or from a template",
+          "body": "Build on the canvas, pick a ready-made template, or import a YAML file."
+        },
+        "agent-name": {
+          "title": "Name it",
+          "body": "A short name you'll recognise in the agent picker."
+        },
+        "agent-model": {
+          "title": "Choose its model",
+          "body": "Any model from the providers you've turned on."
+        },
+        "agent-instructions": {
+          "title": "Tell it how to work",
+          "body": "Its instructions: the job, the tone, what to check before answering."
+        },
+        "agent-tools": {
+          "title": "Give it tools",
+          "body": "Web search, files, your MCP servers — and which of them must ask you first."
+        },
+        "agent-save": {
+          "title": "Create it",
+          "body": "Save, and it's in your agent picker. Every save is kept, so you can go back."
+        }
+      },
+      "title": "Create your own agent",
+      "about": "Give it a job, instructions and tools."
+    },
+    "automation": {
+      "steps": {
+        "automation-kinds": {
+          "title": "Two kinds of automation",
+          "body": "A schedule runs one agent on a timer. A workflow chains steps: agents, approvals, branches."
+        },
+        "automation-new": {
+          "title": "New schedule",
+          "body": "Let's start with a schedule."
+        },
+        "automation-agent": {
+          "title": "Who does the work",
+          "body": "Pick the agent that runs each time."
+        },
+        "automation-prompt": {
+          "title": "What to do",
+          "body": "Write the instruction as you would in a chat — \"Sum up yesterday's AI news\"."
+        },
+        "automation-timing": {
+          "title": "When to run",
+          "body": "Once, every day or week, or a custom rule. It runs in your time zone."
+        },
+        "automation-save": {
+          "title": "Create it",
+          "body": "Its runs land as conversations you can open, with the results waiting."
+        },
+        "automation-workflow": {
+          "title": "Or build a workflow",
+          "body": "Start with a trigger — a schedule or a manual run — then add steps after it."
+        },
+        "automation-steps": {
+          "title": "Add steps",
+          "body": "Agents, approvals, conditions and more: Add step lists them all. Click one, or drag it onto the canvas."
+        },
+        "automation-workflow-save": {
+          "title": "Publish it",
+          "body": "Your edits save themselves as a draft. Publish makes it live: Run and its trigger use the published version."
+        }
+      },
+      "title": "Build an automation",
+      "about": "Run an agent on a schedule, or chain steps."
+    },
+    "plugin": {
+      "steps": {
+        "plugin-tabs": {
+          "title": "Browse and Installed",
+          "body": "Browse finds skills and MCP servers; Installed holds what you added."
+        },
+        "plugin-search": {
+          "title": "Find one",
+          "body": "One search for both. Open an MCP server to see its tools before you add it."
+        },
+        "plugin-new": {
+          "title": "Add your own",
+          "body": "New makes a skill, or adds an MCP server by its URL. Keys stay encrypted on our side."
+        }
+      },
+      "title": "Add a plugin",
+      "about": "Skills and MCP servers for your agents."
+    },
+    "files": {
+      "steps": {
+        "files-list": {
+          "title": "Your artifacts",
+          "body": "Every file your agents wrote, from every chat. Open one to preview it."
+        },
+        "files-filter": {
+          "title": "Find one fast",
+          "body": "Search by name, or filter by type and where it came from."
+        }
+      },
+      "title": "Find your files",
+      "about": "Everything your agents made, in one place."
+    },
+    "personalize": {
+      "steps": {
+        "personalize-theme": {
+          "title": "Pick a theme",
+          "body": "Six looks, light and dark. It changes the whole app at once."
+        },
+        "personalize-personality": {
+          "title": "Choose a personality",
+          "body": "How agents talk to you: friendly, efficient, candid, and more."
+        },
+        "personalize-instructions": {
+          "title": "Tell them about you",
+          "body": "Custom instructions every agent reads: what you do and how you like answers."
+        },
+        "personalize-memory": {
+          "title": "Memory",
+          "body": "Agents remember what matters across chats. Turn it off any time."
+        }
+      },
+      "title": "Make it yours",
+      "about": "Themes, personality and memory."
+    }
+  },
+  "tour": {
+    "composer": {
+      "title": "Ask me anything",
+      "body": "Type here, or drop in files and images. Enter sends; Shift+Enter starts a new line."
+    },
+    "agent": {
+      "title": "Pick who answers",
+      "body": "Each agent has its own tools, skills and memory. Switch any time, even mid-chat."
+    },
+    "approval": {
+      "title": "You stay in charge",
+      "body": "Choose what an agent may do on its own. Anything that changes things can wait for your OK."
+    },
+    "voice": {
+      "title": "Or just talk",
+      "body": "Voice mode lets you speak with me — I listen and answer out loud."
+    },
+    "private": {
+      "title": "Private chats",
+      "body": "Nothing goes to your history or memory. I even put on a disguise for these."
+    },
+    "history": {
+      "title": "Your chats",
+      "body": "Everything you've talked about lives here. Pin the ones you come back to."
+    },
+    "workspace": {
+      "title": "Your workspace"
+    },
+    "workspaceRows": {
+      "search": {
+        "name": "Search",
+        "what": "every chat you've had"
+      },
+      "artifacts": {
+        "name": "Artifacts",
+        "what": "every file your agents made"
+      },
+      "plugins": {
+        "name": "Plugins",
+        "what": "skills and your own MCP servers"
+      },
+      "automations": {
+        "name": "Automations",
+        "what": "scheduled runs and workflows"
+      }
+    },
+    "agents": {
+      "title": "Build your own agents",
+      "body": "Give an agent a job, tools and instructions — and soon a pet of its own, designed by you."
+    },
+    "menu": {
+      "title": "Everything else is in here",
+      "body": "Your chats, search, files, plugins, automations, agents and settings."
+    },
+    "profile": {
+      "title": "Make it yours",
+      "body": "Settings, memory, usage and themes."
+    },
+    "providers": {
+      "title": "Add your model provider",
+      "body": "Agents run on your own keys. Add your OpenAI key (or Anthropic, Google, xAI) — it's tested and turned on for you."
+    },
+    "goodbyeNamed": "You're all set, {{name}}. Say hi!",
+    "goodbye": "You're all set. Say hi!"
+  },
+  "cta": {
+    "gotIt": "Got it",
+    "tryIt": "Try it",
+    "done": "Done"
+  }
+}

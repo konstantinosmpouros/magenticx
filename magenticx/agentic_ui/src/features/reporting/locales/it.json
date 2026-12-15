@@ -1,0 +1,53 @@
+{
+  "dialog": {
+    "close": "Chiudi la finestra di segnalazione",
+    "titleResponse": "Segnala risposta",
+    "titleConversation": "Segnala conversazione",
+    "contextResponse": "Risposta dell'assistente",
+    "contextConversation": "Intera conversazione",
+    "introResponse": "Questa segnalazione verrà collegata alla risposta dell'assistente selezionata.",
+    "introConversation": "Questa segnalazione verrà collegata alla conversazione nel suo insieme.",
+    "conversation": "Conversazione",
+    "selectedResponse": "Risposta selezionata",
+    "reason": "Motivo",
+    "required": "Obbligatorio",
+    "reasonGroup": "Motivo della segnalazione",
+    "details": "Dettagli",
+    "detailsPlaceholder": "Aggiungi qualsiasi contesto che ci aiuti a esaminarla più rapidamente.",
+    "submitting": "Invio...",
+    "submit": "Invia segnalazione",
+    "logo": "Logo di {{product}}"
+  },
+  "reasons": {
+    "unsafe": "Non sicuro",
+    "wrong": "Errato",
+    "policy": "Policy",
+    "bug": "Bug",
+    "spam": "Spam",
+    "abuse": "Abuso",
+    "privacy": "Privacy",
+    "other": "Altro"
+  },
+  "toasts": {
+    "noConversation": {
+      "title": "Nessuna conversazione selezionata",
+      "description": "Seleziona prima una conversazione da segnalare."
+    },
+    "notSignedIn": {
+      "title": "Accesso non effettuato",
+      "description": "Devi accedere per segnalare le conversazioni."
+    },
+    "responseReported": {
+      "title": "Risposta segnalata",
+      "description": "Grazie. Abbiamo salvato questa segnalazione per la revisione."
+    },
+    "conversationReported": {
+      "title": "Conversazione segnalata",
+      "description": "Grazie. Abbiamo salvato questa segnalazione per la revisione."
+    },
+    "submitFailed": {
+      "title": "Invio della segnalazione non riuscito",
+      "description": "Si è verificato un errore durante l'invio della segnalazione. Riprova."
+    }
+  }
+}

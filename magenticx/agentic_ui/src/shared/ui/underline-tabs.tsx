@@ -1,5 +1,6 @@
 import * as React from "react";
 import { motion, useReducedMotion } from "framer-motion";
+import { useTranslation } from "react-i18next";
 
 import { cn } from "@/shared/lib/utils";
 
@@ -62,6 +63,7 @@ export function UnderlineTabs<T extends string>({
   className,
   ...rest
 }: UnderlineTabsProps<T>) {
+  const { t } = useTranslation("common");
   const reduceMotion = useReducedMotion();
   const underlineId = `underline-${React.useId()}`;
   const refs = React.useRef(new Map<T, HTMLButtonElement>());
@@ -133,7 +135,7 @@ export function UnderlineTabs<T extends string>({
               {tab.dot ? (
                 <span
                   role="img"
-                  aria-label={tab.dotLabel ?? "Needs attention"}
+                  aria-label={tab.dotLabel ?? t("tabs.needsAttention")}
                   className={cn("h-1.5 w-1.5 rounded-full", DOT_TONE[tab.dot])}
                 />
               ) : null}

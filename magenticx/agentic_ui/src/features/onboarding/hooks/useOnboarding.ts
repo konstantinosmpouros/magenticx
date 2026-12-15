@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { mergeOnboarding, settledCount } from "@/features/onboarding/lib/progress";
 import { toast } from "@/shared/hooks/use-toast";
+import { i18n } from "@/shared/lib/i18n";
 import { getOnboarding, updateOnboarding } from "@/shared/lib/api";
 import { toastError } from "@/shared/lib/toast";
 import type {
@@ -49,7 +50,7 @@ export function useOnboarding() {
     },
     onError: (error, _patch, context) => {
       if (context?.previous) queryClient.setQueryData(key, context.previous);
-      toastError(toast, "Couldn't save your Get started progress", error);
+      toastError(toast, i18n.t("onboarding:card.saveFailed"), error);
     },
     onSettled: () => {
       if (queryClient.isMutating({ mutationKey: WRITE_KEY }) <= 1) {

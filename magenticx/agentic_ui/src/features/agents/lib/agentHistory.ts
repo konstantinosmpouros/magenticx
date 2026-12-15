@@ -4,6 +4,7 @@ import type {
   AgentVersionDetail,
   AgentVersionSummary,
 } from "@/shared/lib/types";
+import { i18n } from "@/shared/lib/i18n";
 import { modelLabel, PROMPT_FILE, SUBAGENT_DIR } from "@/features/agents/lib/agentSpec";
 
 /**
@@ -18,49 +19,56 @@ import { modelLabel, PROMPT_FILE, SUBAGENT_DIR } from "@/features/agents/lib/age
  * of it.
  */
 
-/** Friendly names for a version's `changes` values; an unknown one shows as is. */
-export const CHANGE_LABELS: Record<string, string> = {
-  details: "Details",
-  instructions: "Instructions",
-  model: "Model",
-  tools: "Tools",
-  skills: "Skills",
-  team: "Sub-agents",
-  files: "Files",
-  settings: "Settings",
-};
+/** Label keys ("agents" namespace) for a version's `changes` values; an unknown one shows as is. */
+export const CHANGE_LABEL_KEYS = {
+  details: "history.changes.details",
+  instructions: "history.changes.instructions",
+  model: "history.changes.model",
+  tools: "history.changes.tools",
+  skills: "history.changes.skills",
+  team: "history.changes.team",
+  files: "history.changes.files",
+  settings: "history.changes.settings",
+} as const;
 
 export const changeLabel = (change: string): string =>
-  CHANGE_LABELS[change] ?? change.charAt(0).toUpperCase() + change.slice(1);
+  change in CHANGE_LABEL_KEYS
+    ? i18n.t(`agents:${CHANGE_LABEL_KEYS[change as keyof typeof CHANGE_LABEL_KEYS]}`)
+    : change.charAt(0).toUpperCase() + change.slice(1);
 
 /** How a version came to be, in a sentence fragment ("Restored from version 3"). */
 export const versionKindLabel = (version: AgentVersionSummary): string => {
   switch (version.kind) {
     case "created":
-      return "Created";
+      return i18n.t("agents:history.kind.created");
     case "restored":
       return version.restoredFrom !== null
-        ? `Restored from version ${version.restoredFrom}`
-        : "Restored";
+        ? i18n.t("agents:history.kind.restoredFrom", { version: version.restoredFrom })
+        : i18n.t("agents:history.kind.restored");
     case "baseline":
-      return "Before history began";
+      return i18n.t("agents:history.kind.baseline");
     default:
       // A save made after restoring an older version builds on that one.
       return version.basedOn !== null && version.basedOn !== version.versionNo - 1
-        ? `Saved on top of version ${version.basedOn}`
-        : "Saved";
+        ? i18n.t("agents:history.kind.savedOnTop", { version: version.basedOn })
+        : i18n.t("agents:history.kind.saved");
   }
 };
 
 /** What a version did, as one plain sentence for the collapsed History row. */
 export const versionSummary = (version: AgentVersionSummary): string => {
-  if (version.kind === "baseline") return "The agent as it was before its history began.";
-  if (version.kind === "created") return "The agent as it was first created.";
-  const parts = version.changes.map((c) => changeLabel(c).toLowerCase());
-  if (!parts.length) return "No changes to the definition.";
+  if (version.kind === "baseline") return i18n.t("agents:history.summary.baseline");
+  if (version.kind === "created") return i18n.t("agents:history.summary.created");
+  const parts = version.changes.map((c) => changeLabel(c).toLocaleLowerCase(i18n.language));
+  if (!parts.length) return i18n.t("agents:history.summary.none");
   const list =
-    parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`;
-  return `Changed ${list}.`;
+    parts.length === 1
+      ? parts[0]
+      : i18n.t("agents:history.summary.listAnd", {
+          list: parts.slice(0, -1).join(", "),
+          last: parts[parts.length - 1],
+        });
+  return i18n.t("agents:history.summary.changed", { list });
 };
 
 /** The version the agent is now: the flagged one, else the newest. */
@@ -124,7 +132,9 @@ const subagentItems = (specs: AgentSubAgentSpec[] = [], above: string[] = []): L
 const approvalDefaults = (hitl: Record<string, boolean> = {}): string =>
   Object.entries(hitl)
     .sort(([a], [b]) => a.localeCompare(b))
-    .map(([tool, ask]) => `${tool}: ${ask ? "asks first" : "runs without asking"}`)
+    .map(([tool, ask]) =>
+      i18n.t(ask ? "agents:history.approvalAsks" : "agents:history.approvalRuns", { tool }),
+    )
     .join(", ");
 
 const facts = (version: AgentVersionDetail): VersionFacts => {
@@ -135,7 +145,10 @@ const facts = (version: AgentVersionDetail): VersionFacts => {
     description: text(spec.description),
     model: main ? modelLabel(main) : "",
     icon: text(spec.icon),
-    memory: typeof spec.memory === "boolean" ? (spec.memory ? "On" : "Off") : "",
+    memory:
+      typeof spec.memory === "boolean"
+        ? i18n.t(spec.memory ? "agents:history.on" : "agents:history.off")
+        : "",
     approvals: approvalDefaults(spec.hitl),
     tools: (spec.tools ?? []).map(toolItem).filter((t): t is ListItem => t !== null),
     skills: (spec.skills ?? []).filter(Boolean).map((s) => ({ key: s, label: s })),
@@ -173,21 +186,21 @@ export function compareVersions(
 
   const fields: FieldChange[] = (
     [
-      ["Name", was.name, now.name],
-      ["Description", was.description, now.description],
-      ["Model", was.model, now.model],
-      ["Icon", was.icon, now.icon],
-      ["Memory", was.memory, now.memory],
-      ["Approval defaults", was.approvals, now.approvals],
+      [i18n.t("agents:history.fields.name"), was.name, now.name],
+      [i18n.t("agents:history.fields.description"), was.description, now.description],
+      [i18n.t("agents:history.fields.model"), was.model, now.model],
+      [i18n.t("agents:history.fields.icon"), was.icon, now.icon],
+      [i18n.t("agents:history.fields.memory"), was.memory, now.memory],
+      [i18n.t("agents:history.fields.approvals"), was.approvals, now.approvals],
     ] as const
   )
     .filter(([, b, a]) => b !== a)
     .map(([label, b, a]) => ({ label, before: b, after: a }));
 
   const lists = [
-    listChange("Tools", was.tools, now.tools),
-    listChange("Skills", was.skills, now.skills),
-    listChange("Sub-agents", was.subagents, now.subagents),
+    listChange(i18n.t("agents:history.changes.tools"), was.tools, now.tools),
+    listChange(i18n.t("agents:history.changes.skills"), was.skills, now.skills),
+    listChange(i18n.t("agents:history.changes.team"), was.subagents, now.subagents),
   ].filter((l) => l.added.length || l.removed.length);
 
   const paths = [...new Set([...was.files.keys(), ...now.files.keys()])].sort(compareFilePaths);

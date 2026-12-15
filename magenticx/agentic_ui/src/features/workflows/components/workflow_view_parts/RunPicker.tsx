@@ -16,6 +16,7 @@ import { testRunWhat } from "@/features/workflows/lib/testRun";
 import { RUN_STATUS_META } from "@/features/workflows/lib/status";
 import { StatusIcon } from "./StatusChip";
 import { TestRunBadge } from "../workflow_parts/TestBadges";
+import { useTranslation } from "react-i18next";
 
 type RunPickerProps = {
   runs: WorkflowRun[];
@@ -49,6 +50,7 @@ export function RunPicker({
   compact = false,
   sourceName = null,
 }: RunPickerProps) {
+  const { t } = useTranslation("workflows");
   const selected = runs.find((run) => run.id === selectedRunId) ?? null;
   const selectedMeta = selected ? RUN_STATUS_META[selected.status] : null;
   return (
@@ -63,8 +65,10 @@ export function RunPicker({
         }
         aria-label={
           selected
-            ? `${selected.mode === "test" ? "Test run" : "Run"} from ${formatRelativeTime(selected.startedAt, now)}, change run`
-            : "Choose a run"
+            ? t(selected.mode === "test" ? "runPicker.changeTest" : "runPicker.changeRun", {
+                when: formatRelativeTime(selected.startedAt, now),
+              })
+            : t("runPicker.choose")
         }
       >
         {selectedMeta ? (
@@ -73,7 +77,7 @@ export function RunPicker({
           <History className="h-4 w-4 text-muted-foreground" aria-hidden />
         )}
         <span className="min-w-0 truncate">
-          {selected ? formatRelativeTime(selected.startedAt, now) : "Runs"}
+          {selected ? formatRelativeTime(selected.startedAt, now) : t("runPicker.runs")}
         </span>
         {selected?.mode === "test" ? (
           compact ? (
@@ -89,7 +93,7 @@ export function RunPicker({
         className="z-[80] max-h-[min(24rem,60dvh)] w-72 overflow-y-auto"
       >
         <DropdownMenuLabel className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-          Runs
+          {t("runPicker.runs")}
         </DropdownMenuLabel>
         {runs.map((run) => {
           const meta = RUN_STATUS_META[run.status];
@@ -107,7 +111,7 @@ export function RunPicker({
                   {formatRelativeTime(run.startedAt, now)}
                 </span>
                 <span className="block truncate text-[11px] text-muted-foreground">
-                  {meta.label} · {run.mode === "test" ? testRunWhat(run) : formatTrigger(run.triggerKind, sourceName)}
+                  {t(meta.label)} · {run.mode === "test" ? testRunWhat(run) : formatTrigger(run.triggerKind, sourceName)}
                   {run.versionNo !== null ? ` · v${run.versionNo}` : ""}
                 </span>
               </span>
@@ -129,7 +133,7 @@ export function RunPicker({
               {loadingMore ? (
                 <Loader2 className="motion-safe:animate-spin" aria-hidden />
               ) : null}
-              Load more
+              {t("runPicker.loadMore")}
             </DropdownMenuItem>
           </>
         ) : null}

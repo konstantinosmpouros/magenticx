@@ -15,6 +15,7 @@ import { ApiError, requestJson } from "../http";
 import { WireObjectSchema } from "../schemas";
 import { transformAttachment } from "../consts/transforms/message";
 import { REMOTE_IMAGES_BASE_PATH } from "./paths";
+import { i18n } from "../i18n";
 
 export function remoteImageUrl(userId: string, url: string): string {
   return `${REMOTE_IMAGES_BASE_PATH}/${encodeURIComponent(userId)}?url=${encodeURIComponent(url)}`;
@@ -50,7 +51,7 @@ export async function saveRemoteImage(
         csrf: true,
         body: { url },
         schema: WireObjectSchema,
-        fallbackMessage: "Failed to save the image",
+        fallbackMessage: i18n.t("common:errors.api.failedSaveImage"),
       },
     );
     const attachment = transformAttachment(data);

@@ -1,3 +1,4 @@
+import { i18n } from "@/shared/lib/i18n";
 import {
   createTimeline,
   foldTimeline,
@@ -101,7 +102,21 @@ function countTools(block: SubagentBlock): number {
 }
 
 function titleOf(block: SubagentBlock, index: number): string {
-  return block.label || block.type || `Sub-agent ${index + 1}`;
+  return block.label || block.type || i18n.t("chat:agentMap.subagentN", { number: index + 1 });
+}
+
+/** "3 sub-agents", in the interface language. */
+export const subagentCountLabel = (count: number): string => i18n.t("chat:agentMap.subagents", { count });
+
+/** A sub-agent node's accessible name: its title, status and task. */
+export function agentNodeAriaLabel(node: Pick<AgentMapNode, "title" | "status" | "task">): string {
+  const label = node.status
+    ? i18n.t("chat:agentMap.nodeAriaStatus", {
+        title: node.title,
+        status: i18n.t(`chat:subagentStatus.${node.status}`).toLowerCase(),
+      })
+    : node.title;
+  return node.task ? i18n.t("chat:agentMap.withTask", { label, task: node.task }) : label;
 }
 
 /** One answer's sub-agents as a forest, in the order they started. */
@@ -215,7 +230,7 @@ export function taskAgentNodes(messageId: string, cards: TaskCardTree): AgentMap
       id: `${messageId}/${block.taskId}`,
       taskId: block.taskId,
       messageId,
-      title: block.label || block.type || "Sub-agent",
+      title: block.label || block.type || i18n.t("chat:agentMap.subagent"),
       type: block.type,
       task: oneLine(block.description || block.prompt),
       status,
@@ -337,11 +352,11 @@ export function collectAgentMapAnswers(
 export function formatAgentDuration(ms: number | null | undefined): string | null {
   if (typeof ms !== "number" || !Number.isFinite(ms) || ms < 0) return null;
   const seconds = Math.round(ms / 1000);
-  if (seconds < 1) return "<1s";
-  if (seconds < 60) return `${seconds}s`;
+  if (seconds < 1) return i18n.t("chat:agentDuration.lessThanSecond");
+  if (seconds < 60) return i18n.t("chat:agentDuration.s", { s: seconds });
   const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) return `${minutes}m ${String(seconds % 60).padStart(2, "0")}s`;
-  return `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, "0")}m`;
+  if (minutes < 60) return i18n.t("chat:agentDuration.ms", { m: minutes, s: String(seconds % 60).padStart(2, "0") });
+  return i18n.t("chat:agentDuration.hm", { h: Math.floor(minutes / 60), m: String(minutes % 60).padStart(2, "0") });
 }
 
 /** How long a node has worked: its settled time, or the clock while it runs. */

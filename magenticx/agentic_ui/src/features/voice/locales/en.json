@@ -1,0 +1,77 @@
+{
+  "status": {
+    "muted": "Microphone muted",
+    "connecting": "Connecting voice session",
+    "listening": "Listening",
+    "thinking": "Thinking",
+    "speaking": "Speaking",
+    "error": "Voice session interrupted",
+    "idle": "Voice mode",
+    "withVoice": "{{status}} · {{voice}}"
+  },
+  "body": {
+    "title": "Voice conversation",
+    "unavailable": "Realtime voice is unavailable right now.",
+    "hint": "Speak naturally. The assistant will listen, think, and answer aloud."
+  },
+  "toasts": {
+    "unavailable": {
+      "title": "Voice mode unavailable",
+      "description": "The voice session controller is not ready."
+    },
+    "authRequired": {
+      "title": "Authentication required",
+      "continue": "Please sign in again to continue.",
+      "voiceMode": "Please sign in again to use voice mode."
+    },
+    "noSpeech": {
+      "title": "No speech detected",
+      "description": "The transcription was empty. Please try recording again."
+    },
+    "dictationFailed": {
+      "title": "Dictation failed",
+      "description": "Voice transcription failed. Please try again."
+    },
+    "noAgent": {
+      "title": "No agent selected",
+      "description": "Choose an agent before starting voice mode."
+    },
+    "ended": {
+      "title": "Voice mode ended",
+      "idle_one": "Nobody spoke for {{count}} minute, so it closed to free the microphone.",
+      "idle_other": "Nobody spoke for {{count}} minutes, so it closed to free the microphone.",
+      "maxLength_one": "A voice session lasts at most {{count}} minute. Start it again to keep talking.",
+      "maxLength_other": "A voice session lasts at most {{count}} minutes. Start it again to keep talking."
+    },
+    "endsSoon": {
+      "title": "Voice mode ends in a minute",
+      "description": "Start it again to keep talking."
+    },
+    "couldNotSpeak": {
+      "title": "Voice mode could not speak",
+      "description": "The answer is in the chat."
+    },
+    "didNotCatch": {
+      "title": "Voice mode did not catch that",
+      "description": "Please say it again."
+    },
+    "realtimeStopped": {
+      "title": "The realtime voice stopped",
+      "description": "The standard voice speaks now."
+    },
+    "realtimeUnavailable": {
+      "title": "The realtime voice is unavailable",
+      "description": "The standard voice speaks instead."
+    },
+    "startFailed": {
+      "title": "Voice mode failed",
+      "description": "Unable to start voice mode."
+    }
+  },
+  "errors": {
+    "realtimeFailed": "The realtime voice failed.",
+    "realtimeLostConnection": "The realtime voice lost its connection.",
+    "noOffer": "The browser did not create a WebRTC offer.",
+    "realtimeDidNotConnect": "The realtime voice did not connect."
+  }
+}

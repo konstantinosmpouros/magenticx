@@ -1,0 +1,167 @@
+{
+  "accounts": {
+    "label": "Account",
+    "signedOut": "Disconnesso: selezionalo per accedere di nuovo",
+    "cap_one": "Puoi avere al massimo {{count}} account connesso: ti verrà chiesto di disconnetterne uno.",
+    "cap_many": "Puoi avere al massimo {{count}} account connessi: ti verrà chiesto di disconnetterne uno.",
+    "cap_other": "Puoi avere al massimo {{count}} account connessi: ti verrà chiesto di disconnetterne uno.",
+    "add": "Aggiungi un altro account"
+  },
+  "login": {
+    "documentTitle": "Accedi · mAgenticX",
+    "tagline": "Lo spazio di lavoro dove gli agenti IA pianificano, delegano e consegnano.",
+    "highlights": {
+      "plansTitle": "Piani che puoi seguire",
+      "plansBody": "Affida un obiettivo e guarda ogni passaggio spuntarsi mentre viene eseguito.",
+      "agentsTitle": "Agenti e sotto-agenti",
+      "agentsBody": "Gli specialisti affrontano le varie parti in parallelo, mappati in tempo reale mentre lavorano.",
+      "filesTitle": "I tuoi file, nel contesto",
+      "filesBody": "Condividi documenti e gli agenti li leggono, li cercano e ci lavorano sopra."
+    },
+    "eyebrowWelcome": "Benvenuto",
+    "eyebrowAccounts": "Account",
+    "title": "Accedi",
+    "titleAdd": "Aggiungi un altro account",
+    "subtitle": "Usa l'account Microsoft della tua organizzazione per continuare.",
+    "subtitleAdd": "Scegli l'account Microsoft da aggiungere. Resterai connesso a questo.",
+    "ssoTitle": "Accesso Microsoft",
+    "sso": {
+      "failed": "L'accesso Microsoft non è stato completato. Riprova.",
+      "denied": "Questo account Microsoft non è autorizzato ad accedere a mAgenticX. Contatta un amministratore per richiedere l'accesso.",
+      "conflict": "Questo account Microsoft corrisponde a un account esistente non ancora collegato. Contatta un amministratore.",
+      "disabled": "Il tuo account è disattivato. Contatta un amministratore.",
+      "unknown": "Impossibile completare l'accesso."
+    },
+    "deletion": {
+      "title": "Il tuo account è programmato per l'eliminazione",
+      "onDate": "Verrà eliminato definitivamente il {{date}}. Accedi prima di allora per annullare.",
+      "noDate": "Accedi prima della data di eliminazione per annullare."
+    },
+    "signIn": "Accedi con Microsoft",
+    "redirecting": "Reindirizzamento a Microsoft…",
+    "secure": "Single sign-on sicuro con Microsoft Entra ID",
+    "cancelAdd": "Annulla e torna al mio spazio di lavoro",
+    "noAccess": "Non hai ancora accesso? Chiedi al tuo amministratore di aggiungerti.",
+    "legal": "Note legali",
+    "terms": "Termini e condizioni",
+    "privacy": "Informativa sulla privacy",
+    "language": "Lingua"
+  },
+  "accountLimit": {
+    "title": "Scegli un account da disconnettere",
+    "body_one": "Hai già effettuato l'accesso a {{count}} account. Disconnettine uno per aggiungerne un altro.",
+    "body_many": "Hai già effettuato l'accesso a {{count}} account. Disconnettine uno per aggiungerne un altro.",
+    "body_other": "Hai già effettuato l'accesso a {{count}} account. Disconnettine uno per aggiungerne un altro.",
+    "current": "(attuale)",
+    "confirm": "Disconnetti e continua",
+    "signOutFailed": "Impossibile disconnettere quell'account",
+    "tryAgain": "Riprova."
+  },
+  "switching": {
+    "title": "Cambio account",
+    "wait": "Attendi",
+    "failedTitle": "Impossibile cambiare account",
+    "goToSignIn": "Vai all'accesso",
+    "noSession": "Il cambio non ha restituito una sessione.",
+    "signInAgain": "Accedi di nuovo.",
+    "signingInAs": "Accesso come {{name}}"
+  },
+  "session": {
+    "unreachableTitle": "Impossibile raggiungere il server",
+    "unreachableBody": "Verrai riconnesso appena torna la connessione.",
+    "expiredTitle": "Sessione scaduta",
+    "expiredBody": "Accedi di nuovo."
+  },
+  "welcome": {
+    "dialog": "Benvenuto in {{product}}",
+    "skip": "Salta l'introduzione",
+    "progress": "Parte {{current}} di {{total}}",
+    "companion": "Il tuo compagno",
+    "helloName": "Ciao, {{name}}.",
+    "hello": "Ciao.",
+    "helloBody": "Sono il tuo compagno. Vivo qui con i tuoi agenti e mi piacerebbe mostrarti come funziona.",
+    "helloNext": "Piacere di conoscerti",
+    "interestsTitle": "Cosa ti porta qui?",
+    "interestsBody": "Scegline alcuni. Preparerò gli agenti giusti per te.",
+    "continue": "Continua",
+    "skipForNow": "Salta per ora",
+    "themeTitle": "Scegli la tua luce.",
+    "themeBody": "Tutto lo spazio di lavoro la segue, e anch'io.",
+    "themeNext": "Mi piace",
+    "teamTitle": "La tua squadra è pronta.",
+    "teamBody": "Omni e tutto ciò che lo circonda: i tuoi agenti, conoscenze, automazioni, plugin e voce.",
+    "teamHint": "Tocca una stella per vedere cosa sa fare.",
+    "enter": "Entriamo",
+    "starDetail": "{{name}}: cosa sa fare",
+    "forYou": "Per te",
+    "interests": {
+      "code": {
+        "label": "Scrivere e revisionare codice",
+        "example1": "Revisiona la mia ultima pull request",
+        "example2": "Trova il bug in questa funzione"
+      },
+      "research": {
+        "label": "Fare ricerche su un argomento",
+        "example1": "Novità sul RAG di questo mese?",
+        "example2": "Confronta tre database vettoriali"
+      },
+      "writing": {
+        "label": "Scrivere e tradurre",
+        "example1": "Scrivi una bozza di risposta a questa email",
+        "example2": "Traduci questa pagina in inglese"
+      },
+      "plans": {
+        "label": "Pianificare viaggi ed eventi",
+        "example1": "Pianifica tre giorni rilassanti a Chania",
+        "example2": "Trova una spiaggia tranquilla vicino ad Atene"
+      },
+      "data": {
+        "label": "Lavorare con i dati",
+        "example1": "Crea un grafico delle vendite dell'ultimo trimestre",
+        "example2": "Sistema questo foglio di calcolo"
+      },
+      "explore": {
+        "label": "Solo dare un'occhiata"
+      },
+      "everyday1": "Riassumimi questo PDF"
+    },
+    "areas": {
+      "omni": {
+        "line": "Il tuo assistente di tutti i giorni"
+      },
+      "agents": {
+        "name": "Agenti e conoscenze",
+        "line": "Crea agenti e dai loro la tua base di conoscenza",
+        "detail1": "Crea un agente con il suo compito, modello e strumenti",
+        "detail2": "Dagli i tuoi documenti da cui rispondere"
+      },
+      "automations": {
+        "name": "Automazioni",
+        "line": "Attività pianificate e workflow che lavorano per te",
+        "detail1": "Esegui un prompt ogni mattina o con qualsiasi pianificazione",
+        "detail2": "Concatena agenti in un workflow"
+      },
+      "plugins": {
+        "name": "Plugin",
+        "line": "Skill e server MCP che i tuoi agenti possono usare",
+        "detail1": "Insegna nuove skill ai tuoi agenti",
+        "detail2": "Collega server MCP e usa i loro strumenti"
+      },
+      "voice": {
+        "name": "Voce",
+        "line": "Parla con i tuoi agenti invece di scrivere",
+        "detail1": "Fai una conversazione vocale dal vivo",
+        "detail2": "Detta un messaggio invece di scriverlo"
+      }
+    },
+    "themes": {
+      "daylight": "Luce del giorno",
+      "obsidian": "Ossidiana",
+      "carbon": "Carbonio",
+      "aurora": "Aurora",
+      "sunset": "Tramonto",
+      "sage": "Salvia",
+      "citrus": "Agrumi"
+    }
+  }
+}

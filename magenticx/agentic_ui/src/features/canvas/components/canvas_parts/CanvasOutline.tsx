@@ -4,6 +4,7 @@
  * unfolds it if it was folded away.
  */
 import { X } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 import type { CanvasOutlineItem } from "@/shared/lib/types";
 import { cn } from "@/shared/lib/utils";
@@ -17,18 +18,19 @@ export function CanvasOutline({
   onPick: (index: number) => void;
   onClose: () => void;
 }) {
+  const { t } = useTranslation("canvas");
   return (
     <nav
-      aria-label="Outline"
+      aria-label={t("outline.title")}
       className="absolute left-3 top-12 z-30 flex max-h-[min(70vh,520px)] w-[min(18rem,calc(100%-24px))] flex-col overflow-hidden rounded-xl border border-border bg-popover text-popover-foreground shadow-elegant animate-in fade-in-0 slide-in-from-left-2 duration-200 sm:left-4"
     >
       <div className="flex items-center justify-between px-3.5 pb-1 pt-3">
         <span className="text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground">
-          Outline
+          {t("outline.title")}
         </span>
         <button
           type="button"
-          aria-label="Close outline"
+          aria-label={t("outline.close")}
           onClick={onClose}
           className="flex size-7 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-ring [@media(pointer:coarse)]:size-11"
         >
@@ -37,7 +39,7 @@ export function CanvasOutline({
       </div>
       {items.length === 0 ? (
         <p className="px-3.5 pb-3 pt-1 text-[13px] text-muted-foreground">
-          This document has no headings.
+          {t("outline.empty")}
         </p>
       ) : null}
       <ol className="overflow-y-auto px-1.5 pb-2">
@@ -53,7 +55,7 @@ export function CanvasOutline({
                 item.level === 3 && "pl-7 text-muted-foreground",
               )}
             >
-              {item.text || "Untitled"}
+              {item.text || t("outline.untitled")}
             </button>
           </li>
         ))}

@@ -1,3 +1,5 @@
+import { useTranslation } from "react-i18next";
+
 import { Button } from "@/shared/ui/button";
 import { Card } from "@/shared/ui/card";
 import { DARK_SCRIM } from "@/shared/lib/motion/panels";
@@ -7,6 +9,7 @@ import { DatePicker } from "@/shared/ui/date-picker";
 import { CalendarDays, Check, Copy, Download, Link2, Loader2, LockKeyhole, X } from "lucide-react";
 import type { ConversationShareMode, MessageOut } from "@/shared/lib/types";
 import { toDateValue } from "@/shared/lib/utils";
+import { PRODUCT_NAME } from "@/shared/lib/consts";
 import { MessageContent } from "@/features/chat/components/message_parts/Content";
 import { SHARE_PICKER_SURFACE } from "@/features/sharing/lib/consts";
 
@@ -63,17 +66,18 @@ function ShareConversationCard({
   onCreateLink,
   onDownloadPdf,
 }: Omit<ShareConversationDialogProps, "open" | "message"> & { message: MessageOut }) {
+  const { t } = useTranslation("sharing");
   const buttonText = creating
-    ? "Creating..."
+    ? t("dialog.creating")
     : copied
-      ? "Copied"
+      ? t("dialog.copied")
       : linkCreated
-        ? "Copy link"
-        : "Create link";
+        ? t("dialog.copyLink")
+        : t("dialog.createLink");
   const modeOptions: Array<{ value: ConversationShareMode; label: string }> = [
-    { value: "full", label: "Full conversation" },
-    { value: "branch", label: "Up to response" },
-    { value: "message", label: "This response only" },
+    { value: "full", label: t("dialog.modes.full") },
+    { value: "branch", label: t("dialog.modes.branch") },
+    { value: "message", label: t("dialog.modes.message") },
   ];
 
   const expiryValue = expiresAt && !Number.isNaN(expiresAt.getTime()) ? toDateValue(expiresAt) : "";
@@ -89,7 +93,7 @@ function ShareConversationCard({
       <Button
         size="icon"
         variant="ghost"
-        aria-label="Close share dialog"
+        aria-label={t("dialog.close")}
         onClick={onClose}
         className="absolute right-5 top-5 z-20 h-9 w-9 rounded-full text-white/65 shadow-sm transition hover:bg-white/10 hover:text-white focus-visible:ring-2 focus-visible:ring-white/35 focus-visible:ring-offset-0 focus-visible:outline-none"
       >
@@ -104,10 +108,10 @@ function ShareConversationCard({
           <div className="min-w-0">
             <div className="mb-2 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.2em] text-white/45">
               <LockKeyhole className="h-3.5 w-3.5" />
-              <span>Share link</span>
+              <span>{t("dialog.eyebrow")}</span>
             </div>
             <h3 className="line-clamp-2 text-2xl font-semibold leading-tight tracking-tight md:text-[2rem]">
-              {title || "Shared conversation"}
+              {title || t("dialog.untitled")}
             </h3>
           </div>
         </div>
@@ -139,7 +143,7 @@ function ShareConversationCard({
             <div className="min-w-0 flex-1">
               <div className="mb-2 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.2em] text-white/48">
                 <CalendarDays className="h-3.5 w-3.5" />
-                <span>Expiration</span>
+                <span>{t("dialog.expiration")}</span>
               </div>
               <div className="grid grid-cols-2 gap-1 rounded-xl bg-black/20 p-1 text-xs font-semibold text-white/62">
                 <button
@@ -148,7 +152,7 @@ function ShareConversationCard({
                   onClick={() => setExpiryInDays(30)}
                   className="relative touch-hit h-9 rounded-lg px-3 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/35 hover:bg-white/[0.08] hover:text-white disabled:pointer-events-none disabled:opacity-50"
                 >
-                  1 month
+                  {t("dialog.oneMonth")}
                 </button>
                 <button
                   type="button"
@@ -156,7 +160,7 @@ function ShareConversationCard({
                   onClick={() => setExpiryInDays(7)}
                   className="relative touch-hit h-9 rounded-lg px-3 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/35 hover:bg-white/[0.08] hover:text-white disabled:pointer-events-none disabled:opacity-50"
                 >
-                  7 days
+                  {t("dialog.sevenDays")}
                 </button>
               </div>
             </div>
@@ -165,7 +169,7 @@ function ShareConversationCard({
                 htmlFor="share-expiry-date"
                 className="mb-2 block text-[11px] font-semibold uppercase tracking-[0.18em] text-white/40"
               >
-                Date
+                {t("dialog.date")}
               </label>
               {/* The card is charcoal in every theme: the trigger takes its colours, the popover its palette. */}
               <DatePicker
@@ -174,7 +178,7 @@ function ShareConversationCard({
                 min={toDateValue(new Date())}
                 disabled={creating}
                 onChange={(value) => onExpiresAtChange(new Date(`${value}T23:59:59`))}
-                aria-label="Share expiration date"
+                aria-label={t("dialog.dateLabel")}
                 className="h-11 border-white/[0.13] bg-black/25 font-medium text-white ring-offset-0 focus-visible:ring-white/35 focus-visible:ring-offset-0 [@media(hover:hover)]:hover:border-white/25 data-[state=open]:border-white/40"
                 surface={SHARE_PICKER_SURFACE}
               />
@@ -225,7 +229,7 @@ function ShareConversationCard({
             ) : (
               <Download className="h-4 w-4" />
             )}
-            {exportingPdf ? "Exporting..." : "Download PDF"}
+            {exportingPdf ? t("dialog.exporting") : t("dialog.downloadPdf")}
           </Button>
         </div>
 
@@ -233,7 +237,7 @@ function ShareConversationCard({
         <BrandLogo
           on="dark"
           animated="gentle"
-          label="mAgenticX logo"
+          label={t("dialog.logo", { product: PRODUCT_NAME })}
           className="h-9 w-9 opacity-95 md:h-10 md:w-10"
         />
       </div>

@@ -1,3 +1,5 @@
+import { useFormatters } from "@/shared/hooks/useFormatters";
+import { Trans, useTranslation } from "react-i18next";
 import { useState, type ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 import {
@@ -49,9 +51,6 @@ const LEVEL_TEXT = {
   high: "text-warning",
   critical: "text-destructive",
 } as const;
-
-const plural = (count: number, one: string, many: string) =>
-  `${count.toLocaleString()} ${count === 1 ? one : many}`;
 
 /** One figure of the panel: a small card with its label over its value. */
 function StatTile({
@@ -131,11 +130,12 @@ function ContextRing({
  * beside the one button that compacts.
  */
 function CompactRow({ compaction }: { compaction: ContextCompactionControl }) {
+  const { t } = useTranslation("chat");
   if (compaction.status === "compacting") {
     return (
       <p className="flex items-center gap-2 text-sm text-muted-foreground" aria-live="polite">
         <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden />
-        Compacting the conversation…
+        {t("context.compacting")}
       </p>
     );
   }
@@ -143,10 +143,14 @@ function CompactRow({ compaction }: { compaction: ContextCompactionControl }) {
   return (
     <div className="flex items-center justify-between gap-4">
       <div className="min-w-0 space-y-0.5">
-        <p className="text-sm font-medium text-foreground">Compact the conversation</p>
+        <p className="text-sm font-medium text-foreground">{t("context.compactTitle")}</p>
         <p className="text-xs text-muted-foreground">
-          {reason ?? "Summarise the older turns to free room."} Or type{" "}
-          <code className="rounded bg-muted px-1 py-0.5 font-mono text-[11px]">/compact</code>.
+          {reason ?? t("context.compactHint")}{" "}
+          <Trans
+            t={t}
+            i18nKey="context.orType"
+            components={{ code: <code className="rounded bg-muted px-1 py-0.5 font-mono text-[11px]" /> }}
+          />
         </p>
       </div>
       <Button
@@ -158,7 +162,7 @@ function CompactRow({ compaction }: { compaction: ContextCompactionControl }) {
         onClick={compaction.compact}
       >
         <Shrink className="h-3.5 w-3.5" aria-hidden />
-        Compact
+        {t("context.compact")}
       </Button>
     </div>
   );
@@ -211,6 +215,8 @@ export function ContextMeter({
   /** Draws the row that opens the panel; the sidebar passes its own. */
   renderTrigger?: RenderContextTrigger;
 }) {
+  const { t } = useTranslation("chat");
+  const format = useFormatters();
   const [open, setOpen] = useState(false);
   if (!context) return null;
   const percent = context.percent;
@@ -222,13 +228,13 @@ export function ContextMeter({
     window && context.compactionPercent ? (window * context.compactionPercent) / 100 : null;
   const avgLatencyMs = stats && stats.timedCalls > 0 ? stats.modelMs / stats.timedCalls : null;
   const usage = known
-    ? `Context window: ${percent}% used`
-    : `Context: ${context.tokens.toLocaleString()} tokens used`;
+    ? t("context.usagePercent", { percent })
+    : t("context.usageTokens", { tokens: format.number(context.tokens) });
   const compacting = compaction?.status === "compacting";
-  const label = compacting ? `${usage}. Compacting the conversation` : usage;
+  const label = compacting ? t("context.usageCompacting", { usage }) : usage;
   const tokensLine = window
-    ? `${formatCompactTokens(context.tokens)} / ${formatCompactTokens(window)} tokens`
-    : `${formatCompactTokens(context.tokens)} tokens`;
+    ? t("context.tokensOf", { used: formatCompactTokens(context.tokens), window: formatCompactTokens(window) })
+    : t("context.tokens", { value: formatCompactTokens(context.tokens) });
 
   return (
     <>
@@ -252,7 +258,7 @@ export function ContextMeter({
             </span>
           </span>
         ),
-        title: compacting ? "Compacting…" : "Context",
+        title: compacting ? t("context.titleCompacting") : t("context.title"),
         detail: tokensLine,
         ariaLabel: label,
         busy: compacting,
@@ -263,7 +269,7 @@ export function ContextMeter({
         <DialogContent className="max-w-md gap-0 overflow-hidden p-0">
           <div className="px-5 pb-5 pt-5">
             <div className="flex items-center gap-2 pr-8">
-              <DialogTitle className="text-base">Context window</DialogTitle>
+              <DialogTitle className="text-base">{t("context.dialogTitle")}</DialogTitle>
               {context.model ? (
                 <span className="truncate rounded-md bg-muted px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground">
                   {context.model}
@@ -271,7 +277,7 @@ export function ContextMeter({
               ) : null}
             </div>
             <DialogDescription className="sr-only">
-              How full the model's context window is, and what this conversation has spent.
+              {t("context.dialogDescription")}
             </DialogDescription>
 
             <div className="mt-5 flex items-end justify-between gap-4">
@@ -286,13 +292,16 @@ export function ContextMeter({
                 </p>
                 <p className="mt-1.5 text-xs tabular-nums text-muted-foreground">
                   {window
-                    ? `${formatCompactTokens(context.tokens)} of ${formatCompactTokens(window)} tokens used`
-                    : "tokens used · this model's window size is unknown"}
+                    ? t("context.usedOf", {
+                        used: formatCompactTokens(context.tokens),
+                        window: formatCompactTokens(window),
+                      })
+                    : t("context.usedUnknown")}
                 </p>
               </div>
               {context.compactionPercent ? (
                 <p className="shrink-0 text-right text-xs leading-snug text-muted-foreground">
-                  Compacts itself at
+                  {t("context.compactsAt")}
                   <span className="block text-sm font-semibold tabular-nums text-foreground">
                     {context.compactionPercent}%
                   </span>
@@ -327,17 +336,17 @@ export function ContextMeter({
               <dl className="mt-4 grid grid-cols-2 gap-2">
                 <StatTile
                   icon={CircleDashed}
-                  label="Free"
-                  value={`${formatCompactTokens(Math.max(window - context.tokens, 0))} tokens`}
+                  label={t("context.free")}
+                  value={t("context.tokens", { value: formatCompactTokens(Math.max(window - context.tokens, 0)) })}
                 />
                 {compactAt ? (
                   <StatTile
                     icon={Shrink}
-                    label="Until it compacts"
+                    label={t("context.untilCompacts")}
                     value={
                       compactAt > context.tokens
-                        ? `${formatCompactTokens(compactAt - context.tokens)} tokens`
-                        : "Next call"
+                        ? t("context.tokens", { value: formatCompactTokens(compactAt - context.tokens) })
+                        : t("context.nextCall")
                     }
                   />
                 ) : null}
@@ -348,32 +357,30 @@ export function ContextMeter({
           {stats ? (
             <div className="border-t border-border/50 px-5 py-4">
               <div className="flex items-baseline justify-between gap-3">
-                <p className="shrink-0 text-sm font-semibold text-foreground">This conversation</p>
+                <p className="shrink-0 text-sm font-semibold text-foreground">{t("context.thisConversation")}</p>
                 <p className="truncate text-xs tabular-nums text-muted-foreground">
-                  {plural(stats.answers, "answer", "answers")}
-                  {stats.replaced ? ` (${stats.replaced.toLocaleString()} replaced)` : ""}
-                  {stats.modelCalls
-                    ? ` · ${plural(stats.modelCalls, "model call", "model calls")}`
-                    : ""}
+                  {t("context.answers", { count: stats.answers })}
+                  {stats.replaced ? t("context.replaced", { count: stats.replaced }) : ""}
+                  {stats.modelCalls ? t("context.modelCalls", { count: stats.modelCalls }) : ""}
                 </p>
               </div>
               <dl className="mt-3 grid grid-cols-2 gap-2">
                 <StatTile
                   icon={ArrowDownToLine}
-                  label="Input"
+                  label={t("context.input")}
                   value={formatCompactTokens(stats.inputTokens)}
                   note={
                     stats.cachedInputTokens
-                      ? `${formatCompactTokens(stats.cachedInputTokens)} cached`
+                      ? t("context.cached", { value: formatCompactTokens(stats.cachedInputTokens) })
                       : undefined
                   }
                 />
-                <StatTile icon={ArrowUpFromLine} label="Output" value={formatCompactTokens(stats.outputTokens)} />
-                <StatTile icon={Wrench} label="Tool calls" value={stats.toolCalls.toLocaleString()} />
+                <StatTile icon={ArrowUpFromLine} label={t("context.output")} value={formatCompactTokens(stats.outputTokens)} />
+                <StatTile icon={Wrench} label={t("context.toolCalls")} value={format.number(stats.toolCalls)} />
                 <StatTile
                   icon={Sigma}
-                  label="Total"
-                  value={`${formatCompactTokens(stats.inputTokens + stats.outputTokens)} tokens`}
+                  label={t("context.total")}
+                  value={t("context.tokens", { value: formatCompactTokens(stats.inputTokens + stats.outputTokens) })}
                 />
               </dl>
             </div>
@@ -389,7 +396,7 @@ export function ContextMeter({
             <div className="flex items-center justify-between gap-3 border-t border-border/50 bg-muted/30 px-5 py-2.5 text-xs text-muted-foreground">
               <span className="flex items-center gap-1.5">
                 <Timer className="h-3.5 w-3.5" aria-hidden />
-                Average time per model call
+                {t("context.avgLatency")}
               </span>
               <span className="font-medium tabular-nums text-foreground">{formatModelTime(avgLatencyMs)}</span>
             </div>

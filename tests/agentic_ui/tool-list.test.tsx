@@ -102,7 +102,7 @@ describe("ToolList", () => {
 
   it("folds the built-ins into one card, without switches", () => {
     renderList(<ToolList tools={rows} onToggle={vi.fn()} onSetAll={vi.fn()} />);
-    expect(screen.getByText("1 tools every agent has")).toBeTruthy();
+    expect(screen.getByText("1 tool every agent has")).toBeTruthy();
     expect(screen.queryByRole("switch", { name: /read_file/ })).toBeNull();
   });
 

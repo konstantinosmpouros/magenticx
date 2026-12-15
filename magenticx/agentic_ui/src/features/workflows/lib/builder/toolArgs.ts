@@ -9,6 +9,7 @@ import type {
 } from "@/shared/lib/types";
 import { TOOL_GROUP_BUILTIN, TOOL_GROUP_MCP } from "./consts";
 import { humanize, resolveRef } from "./schemaForm";
+import { wt, type WorkflowsKey } from "@/features/workflows/lib/i18n";
 
 /**
  * The tool step's picker and arguments, read from the tool list
@@ -54,28 +55,28 @@ export const mcpServerLabel = (server: string): string => server.replace(/^r-(?=
 
 /** The picker's group label for a tool: "Built-in" for a native one, else its server. */
 export const toolGroupLabel = (tool: Pick<WorkflowToolInfo, "source" | "server">): string =>
-  tool.source === "native" ? TOOL_GROUP_BUILTIN : tool.server ? mcpServerLabel(tool.server) : TOOL_GROUP_MCP;
+  tool.source === "native" ? wt(TOOL_GROUP_BUILTIN) : tool.server ? mcpServerLabel(tool.server) : TOOL_GROUP_MCP;
 
-/** A tool that does more than read, as its picker row says it. */
-export const TOOL_CATEGORY_LABEL: Record<WorkflowToolCategory, string> = {
-  read: "Reads",
-  change: "Changes",
-  destructive: "Can delete",
+/** A tool that does more than read, as its picker row says it (a "workflows" key). */
+export const TOOL_CATEGORY_LABEL: Record<WorkflowToolCategory, WorkflowsKey> = {
+  read: "tools.category.read",
+  change: "tools.category.change",
+  destructive: "tools.category.destructive",
 };
 
 /** Why a server listed no tools, in words (null: it answered). */
-const SERVER_STATUS_WORDS: Record<string, string> = {
-  failed: "Not answering",
-  timeout: "Timed out",
-  refused: "Refused the connection",
-  changed: "Its tools changed: review them in Plugins",
-  too_many_tools: "Has too many tools",
-  over_run_cap: "Over the server limit",
+const SERVER_STATUS_WORDS: Record<string, WorkflowsKey> = {
+  failed: "tools.server.failed",
+  timeout: "tools.server.timeout",
+  refused: "tools.server.refused",
+  changed: "tools.server.changed",
+  too_many_tools: "tools.server.tooManyTools",
+  over_run_cap: "tools.server.overRunCap",
 };
 
-/** A server's outcome as the picker says it: null when it answered (`ok`). */
+/** A server's outcome as the picker says it, in the language on screen: null when it answered (`ok`). */
 export const serverStatusText = (status: string | null): string | null =>
-  !status || status === "ok" ? null : (SERVER_STATUS_WORDS[status] ?? "Not available right now");
+  !status || status === "ok" ? null : wt(SERVER_STATUS_WORDS[status] ?? "tools.server.unavailable");
 
 /** Whether a tool matches a search: every word in its name, server or description. */
 export function toolMatches(tool: WorkflowToolInfo, query: string): boolean {

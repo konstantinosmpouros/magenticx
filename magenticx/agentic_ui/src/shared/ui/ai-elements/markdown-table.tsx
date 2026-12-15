@@ -1,14 +1,9 @@
 import { CheckIcon, CopyIcon, DownloadIcon } from "lucide-react";
 import { useEffect, useRef, useState, type ComponentProps } from "react";
+import { useTranslation } from "react-i18next";
 
 import { copyTableRows, downloadTableCsv, tableRows } from "@/shared/lib/table-export";
 import { cn } from "@/shared/lib/utils";
-
-const TABLE_TEXT = {
-  copy: "Copy table",
-  copied: "Table copied",
-  download: "Download table (CSV)",
-};
 
 const COPIED_RESET_MS = 2000;
 
@@ -29,6 +24,7 @@ type TableProps = ComponentProps<"table"> & { node?: unknown };
  * still streaming in is copied as far as it has arrived.
  */
 export function MarkdownTable({ children, className, node: _node, ...props }: TableProps) {
+  const { t } = useTranslation("common");
   const tableRef = useRef<HTMLTableElement>(null);
   const [copied, setCopied] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -55,7 +51,7 @@ export function MarkdownTable({ children, className, node: _node, ...props }: Ta
     if (current.length > 0) downloadTableCsv(current);
   };
 
-  const copyLabel = copied ? TABLE_TEXT.copied : TABLE_TEXT.copy;
+  const copyLabel = copied ? t("table.copied") : t("table.copy");
   return (
     <div className="my-4 flex flex-col gap-1" data-streamdown="table-wrapper">
       <div className="flex items-center justify-end gap-1">
@@ -72,8 +68,8 @@ export function MarkdownTable({ children, className, node: _node, ...props }: Ta
           type="button"
           className={ACTION_CLASS}
           onClick={handleDownload}
-          title={TABLE_TEXT.download}
-          aria-label={TABLE_TEXT.download}
+          title={t("table.download")}
+          aria-label={t("table.download")}
         >
           <DownloadIcon size={14} />
         </button>

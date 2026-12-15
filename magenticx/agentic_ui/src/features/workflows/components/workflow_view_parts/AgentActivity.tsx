@@ -3,6 +3,7 @@ import { Bot, Loader2 } from "lucide-react";
 import type { WorkflowExecution } from "@/shared/lib/types";
 import { PanelSection } from "@/shared/ui/panel";
 import { ToolCallList } from "./ToolCallList";
+import { useTranslation } from "react-i18next";
 
 /** How much of a running agent's text is shown live (its tail). */
 const LIVE_TEXT_CHARS = 600;
@@ -15,15 +16,16 @@ const LIVE_TEXT_CHARS = 600;
  * Output tab's.
  */
 export function AgentActivity({ execution }: { execution: WorkflowExecution }) {
+  const { t } = useTranslation("workflows");
   const agent = execution.agent ?? null;
   const calls = agent?.toolCalls ?? [];
   const running = execution.status === "running";
   const live = running && agent?.text ? agent.text.slice(-LIVE_TEXT_CHARS) : "";
-  const name = agent?.name ?? "The agent";
+  const name = agent?.name ?? t("agentStep.theAgent");
   return (
     <PanelSection
-      label="Agent"
-      description={calls.length ? `${name} used ${calls.length === 1 ? "1 tool" : `${calls.length} tools`}.` : undefined}
+      label={t("agentStep.label")}
+      description={calls.length ? t("agentStep.usedTools", { name, count: calls.length }) : undefined}
     >
       <div className="space-y-3" data-testid="agent-activity">
         <div className="flex min-w-0 items-center gap-2.5">
@@ -33,7 +35,11 @@ export function AgentActivity({ execution }: { execution: WorkflowExecution }) {
           <span className="min-w-0 flex-1">
             <span className="block truncate text-[13.5px] font-medium text-foreground">{name}</span>
             <span className="block truncate text-[12px] text-muted-foreground">
-              {running ? "Working on it…" : execution.status === "waiting" ? "Waiting for your answer" : "Its own tools and model"}
+              {running
+                ? t("agentStep.working")
+                : execution.status === "waiting"
+                  ? t("agentStep.waiting")
+                  : t("agentStep.ownTools")}
             </span>
           </span>
           {running ? <Loader2 className="h-4 w-4 flex-shrink-0 text-muted-foreground motion-safe:animate-spin" aria-hidden /> : null}

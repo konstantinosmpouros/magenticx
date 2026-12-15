@@ -1,4 +1,5 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 import {
   Pagination,
@@ -30,16 +31,17 @@ export function BrowsePager({
   /** What is paged, for the nav's accessible name ("Skills pages"). */
   label: string;
 }) {
+  const { t } = useTranslation("plugins");
   if (pageCount <= 1) return null;
   const first = page <= 1;
   const last = page >= pageCount;
 
   if (compact) {
     return (
-      <Pagination aria-label={`${label} pages`} className="pt-4">
+      <Pagination aria-label={t("pager.label", { label })} className="pt-4">
         <PaginationContent className="gap-3">
           <PaginationItem>
-            <PaginationLink aria-label="Previous page" disabled={first} onClick={() => onPage(page - 1)} className="w-8 px-0">
+            <PaginationLink aria-label={t("pager.previous")} disabled={first} onClick={() => onPage(page - 1)} className="w-8 px-0">
               <ChevronLeft aria-hidden />
             </PaginationLink>
           </PaginationItem>
@@ -49,7 +51,7 @@ export function BrowsePager({
             </span>
           </PaginationItem>
           <PaginationItem>
-            <PaginationLink aria-label="Next page" disabled={last} onClick={() => onPage(page + 1)} className="w-8 px-0">
+            <PaginationLink aria-label={t("pager.next")} disabled={last} onClick={() => onPage(page + 1)} className="w-8 px-0">
               <ChevronRight aria-hidden />
             </PaginationLink>
           </PaginationItem>
@@ -59,7 +61,7 @@ export function BrowsePager({
   }
 
   return (
-    <Pagination aria-label={`${label} pages`} className="pt-5">
+    <Pagination aria-label={t("pager.label", { label })} className="pt-5">
       <PaginationContent>
         <PaginationItem>
           <PaginationPrevious disabled={first} onClick={() => onPage(page - 1)} />
@@ -73,7 +75,7 @@ export function BrowsePager({
             <PaginationItem key={item}>
               <PaginationLink
                 isActive={item === page}
-                aria-label={`Page ${item}`}
+                aria-label={t("pager.page", { page: item })}
                 onClick={() => (item === page ? undefined : onPage(item))}
               >
                 {item}

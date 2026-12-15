@@ -1,0 +1,70 @@
+{
+  "dialog": {
+    "close": "Fermer la fenêtre de partage",
+    "eyebrow": "Lien de partage",
+    "untitled": "Conversation partagée",
+    "modes": {
+      "full": "Conversation complète",
+      "branch": "Jusqu’à la réponse",
+      "message": "Cette réponse seule"
+    },
+    "expiration": "Expiration",
+    "oneMonth": "1 mois",
+    "sevenDays": "7 jours",
+    "date": "Date",
+    "dateLabel": "Date d’expiration du partage",
+    "creating": "Création...",
+    "copied": "Copié",
+    "copyLink": "Copier le lien",
+    "createLink": "Créer le lien",
+    "exporting": "Exportation...",
+    "downloadPdf": "Télécharger le PDF",
+    "logo": "Logo {{product}}"
+  },
+  "toasts": {
+    "noConversation": {
+      "title": "Aucune conversation sélectionnée",
+      "description": "Ouvrez une conversation avant de la partager."
+    },
+    "unableToShare": "Partage impossible",
+    "unableToExport": "Exportation impossible",
+    "onlyAiMessages": "Seuls les messages de l’IA peuvent créer un lien de partage.",
+    "linkReady": {
+      "title": "Lien de partage prêt",
+      "message": "Le lien de la réponse sélectionnée a été copié dans le presse-papiers.",
+      "branch": "Le lien du fil jusqu’à la réponse a été copié dans le presse-papiers.",
+      "full": "Le lien de la conversation complète a été copié dans le presse-papiers."
+    },
+    "shareFailed": "Échec du partage de la conversation",
+    "linkCopied": "Lien de partage copié",
+    "openOwnBeforeShare": "Ouvrez l’une de vos conversations avant de partager.",
+    "openOwnBeforeExport": "Ouvrez l’une de vos conversations avant d’exporter.",
+    "unableToShareYet": "Partage pas encore possible",
+    "unableToExportYet": "Exportation pas encore possible",
+    "waitBeforeShare": "Attendez une réponse de l’IA avant de partager la conversation complète.",
+    "waitBeforeExport": "Attendez une réponse de l’IA avant d’exporter la conversation complète.",
+    "pdfReady": {
+      "title": "Export PDF prêt",
+      "full": "Le PDF de la conversation complète a été téléchargé.",
+      "branch": "La conversation jusqu’à cette réponse a été téléchargée.",
+      "message": "Le PDF de la réponse sélectionnée a été téléchargé."
+    },
+    "pdfFailed": "Échec de l’export PDF",
+    "loadLinksFailed": {
+      "title": "Échec du chargement des liens partagés",
+      "description": "Une erreur est survenue lors du chargement des conversations partagées. Veuillez réessayer."
+    },
+    "openFailed": {
+      "title": "Impossible d’ouvrir la conversation",
+      "description": "La conversation d’origine n’a pas pu être chargée."
+    },
+    "revoked": {
+      "title": "Lien de partage révoqué",
+      "description": "Ce lien n’est plus accessible."
+    },
+    "revokeFailed": {
+      "title": "Échec de la révocation du lien",
+      "description": "Veuillez réessayer."
+    }
+  }
+}

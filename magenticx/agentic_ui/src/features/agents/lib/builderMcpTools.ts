@@ -23,6 +23,7 @@
  */
 import type { AgentToolRow, McpServer, McpServerTool } from "@/shared/lib/types";
 import { serverStatus, type McpServerStatus } from "@/shared/lib/mcpStatus";
+import { agentsT, type AgentsT } from "./i18n";
 
 /** What the user switched in the builder's Tools tab, by tool key. */
 export type McpPicks = Readonly<Record<string, boolean>>;
@@ -82,9 +83,9 @@ export function changedPicks(changes: { on: string[]; off: string[] }): Record<s
  */
 export type McpServerBlock = { status: McpServerStatus; label: string; action: "connect" | "plugins" };
 
-export function serverBlock(server: McpServer): McpServerBlock | null {
+export function serverBlock(server: McpServer, t: AgentsT = agentsT()): McpServerBlock | null {
   const status = serverStatus(server);
-  if (!server.enabled) return { status, label: "Off in Plugins", action: "plugins" };
+  if (!server.enabled) return { status, label: t("tools.offInPlugins"), action: "plugins" };
   if (server.oauth?.state === "connect_needed" || server.oauth?.state === "reconnect_needed") {
     return { status, label: status.label, action: "connect" };
   }

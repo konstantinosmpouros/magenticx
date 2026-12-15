@@ -1,3 +1,4 @@
+import { i18n } from "@/shared/lib/i18n";
 import { useCallback, useEffect, useSyncExternalStore } from "react";
 
 import { getWorkflowTools } from "@/shared/lib/api";
@@ -52,7 +53,7 @@ function load(force = false): Promise<void> {
   inflight = getWorkflowTools()
     .then((data) => update({ data, loading: false, error: null, fetchedAt: Date.now() }))
     .catch((err: unknown) =>
-      update({ loading: false, error: err instanceof Error ? err.message : "The tools could not be loaded." }),
+      update({ loading: false, error: err instanceof Error ? err.message : i18n.t("workflows:errors.tools") }),
     )
     .finally(() => {
       inflight = null;

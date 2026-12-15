@@ -6,6 +6,7 @@ import { Group, PanelSection, Row } from "@/shared/ui/panel";
 import { ToggleSwitch } from "@/shared/ui/surfaces";
 import type { StepWizardTest, WorkflowStepSample } from "@/shared/lib/types";
 import { sampleLine } from "@/features/workflows/lib/testRun";
+import { useTranslation } from "react-i18next";
 
 /**
  * The step editor's Test step (plan 50 R7; the preview's `TestSection`):
@@ -33,6 +34,7 @@ export function StepTestSection({
   runError: string | null;
   children?: React.ReactNode;
 }) {
+  const { t } = useTranslation("workflows");
   const [pinError, setPinError] = React.useState<string | null>(null);
   const { execute, pin, pinnable } = test;
   const busy = execute.starting || running;
@@ -54,23 +56,23 @@ export function StepTestSection({
   };
 
   const pinDescription = !pinnable
-    ? "This kind of step chooses a path, so it can't be pinned"
+    ? t("testSection.cantPin")
     : pin
       ? pin.sourceRunId
-        ? "Test runs use this output; live runs never do"
-        : "Test runs use the output you typed; live runs never do"
+        ? t("testSection.pinFromRun")
+        : t("testSection.pinTyped")
       : output === undefined
-        ? "Execute the step first, or type an output on Output & input"
-        : "Test runs reuse it; live runs never do";
+        ? t("testSection.pinNeedsOutput")
+        : t("stepDetail.pinHint");
 
   const error = execute.error;
   const firstNode = error?.nodeIds[0] ?? null;
   return (
     <>
-      <PanelSection label="Test" description="Try this step alone, with the earlier steps' last outputs.">
+      <PanelSection label={t("stepDetail.test")} description={t("testSection.hint")}>
         <Group>
           <Row
-            title="Execute this step"
+            title={t("stepDetail.execute")}
             description={<span data-testid="step-test-line">{line}</span>}
             control={
               <button type="button" onClick={test.onExecute} disabled={busy} className={SMALL_BUTTON}>
@@ -79,12 +81,12 @@ export function StepTestSection({
                 ) : (
                   <Play className="h-3.5 w-3.5" aria-hidden />
                 )}
-                Execute
+                {t("stepDetail.executeButton")}
               </button>
             }
           />
           <Row
-            title="Pin its output"
+            title={t("stepDetail.pin")}
             description={pinDescription}
             control={
               <ToggleSwitch
@@ -92,7 +94,7 @@ export function StepTestSection({
                 disabled={!canPin}
                 focusableWhenDisabled
                 onToggle={() => void togglePin()}
-                label="Pin its output"
+                label={t("stepDetail.pin")}
               />
             }
           />
@@ -120,13 +122,13 @@ export function StepTestSection({
               {error.code === "missing_upstream" && firstNode ? (
                 <button type="button" onClick={() => test.onOpenStep(firstNode)} className={SMALL_BUTTON}>
                   <SquareArrowOutUpRight className="h-3.5 w-3.5" aria-hidden />
-                  Open {test.stepName(firstNode)}
+                  {t("ws.openNamed", { name: test.stepName(firstNode) })}
                 </button>
               ) : null}
               {error.code === "upstream_changed" || error.code === "start_in_parallel_path" ? (
                 <button type="button" onClick={test.onExecute} className={SMALL_BUTTON}>
                   <Play className="h-3.5 w-3.5" aria-hidden />
-                  Execute step
+                  {t("canvasMenu.executeStep")}
                 </button>
               ) : null}
             </div>

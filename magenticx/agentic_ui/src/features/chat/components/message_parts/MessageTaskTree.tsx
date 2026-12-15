@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useMemo } from "react";
 
 import { rootTasksForMessage, useBackgroundTasksContext } from "@/features/inference";
@@ -18,6 +19,7 @@ type MessageTaskTreeProps = {
  * so no root task of the message goes undrawn.
  */
 export function MessageTaskTree({ message, timeline }: MessageTaskTreeProps) {
+  const { t } = useTranslation("chat");
   const tasks = useBackgroundTasksContext();
   const referenced = useMemo(() => {
     const ids = new Set<string>();
@@ -35,8 +37,8 @@ export function MessageTaskTree({ message, timeline }: MessageTaskTreeProps) {
   );
   if (!tasks || !roots.length) return null;
   return (
-    <section aria-label="Background tasks" className="space-y-1.5">
-      <p className="px-1 text-xs text-muted-foreground">Background tasks</p>
+    <section aria-label={t("parts.backgroundTasks")} className="space-y-1.5">
+      <p className="px-1 text-xs text-muted-foreground">{t("parts.backgroundTasks")}</p>
       <TaskTreeCards roots={roots} tasks={tasks} />
     </section>
   );

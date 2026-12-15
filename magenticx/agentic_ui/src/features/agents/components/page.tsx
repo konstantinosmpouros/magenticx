@@ -1,4 +1,5 @@
 import { ArrowLeft, SearchX } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 import { cn } from "@/shared/lib/utils";
 import { SoftPanel } from "@/shared/ui/surfaces";
@@ -12,6 +13,7 @@ import { PRIMARY_BUTTON } from "@/features/agents/lib/styles";
 
 /** Custom or Platform, the same pill on a card and on an agent's page. */
 export function KindBadge({ custom, className }: { custom: boolean; className?: string }) {
+  const { t } = useTranslation("agents");
   return (
     <span
       className={cn(
@@ -20,7 +22,7 @@ export function KindBadge({ custom, className }: { custom: boolean; className?: 
         className,
       )}
     >
-      {custom ? "Custom" : "Platform"}
+      {custom ? t("kind.custom") : t("kind.platform")}
     </span>
   );
 }
@@ -31,19 +33,19 @@ export function KindBadge({ custom, className }: { custom: boolean; className?: 
  * another user's agent exists.
  */
 export function AgentNotFound({ onBack }: { onBack: () => void }) {
+  const { t } = useTranslation("agents");
   return (
     <div className="mx-auto w-full max-w-5xl px-4 pt-10 sm:px-6">
       <SoftPanel className="px-6 py-12 text-center">
         <span className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-muted/50 text-muted-foreground">
           <SearchX size={20} aria-hidden />
         </span>
-        <h1 className="text-base font-semibold text-foreground">Agent not found</h1>
+        <h1 className="text-base font-semibold text-foreground">{t("notFound.title")}</h1>
         <p className="mx-auto mt-1 max-w-sm text-sm text-muted-foreground">
-          It may have been deleted, or the link is wrong. Your agents and the platform&apos;s are
-          all in the gallery.
+          {t("notFound.body")}
         </p>
         <button type="button" onClick={onBack} className={cn(PRIMARY_BUTTON, "mt-5")}>
-          <ArrowLeft className="h-4 w-4" aria-hidden /> Back to Agents
+          <ArrowLeft className="h-4 w-4" aria-hidden /> {t("notFound.back")}
         </button>
       </SoftPanel>
     </div>

@@ -1,5 +1,6 @@
 import { cn } from "@/shared/lib/utils";
 import type { WorkflowStatusMeta } from "@/features/workflows/lib/status";
+import { useTranslation } from "react-i18next";
 
 /** A status's icon alone, coloured; it turns while running (motion allowed). */
 export function StatusIcon({ meta, className }: { meta: WorkflowStatusMeta; className?: string }) {
@@ -30,6 +31,7 @@ export function StatusChip({
   iconOnly?: boolean;
   className?: string;
 }) {
+  const { t } = useTranslation("workflows");
   const Icon = meta.icon;
   return (
     <span
@@ -38,10 +40,10 @@ export function StatusChip({
         meta.chip,
         className,
       )}
-      title={iconOnly ? meta.label : undefined}
+      title={iconOnly ? t(meta.label) : undefined}
     >
       <Icon aria-hidden className={cn("h-3 w-3", meta.spin && "motion-safe:animate-spin")} />
-      <span className={iconOnly ? "sr-only" : undefined}>{meta.label}</span>
+      <span className={iconOnly ? "sr-only" : undefined}>{t(meta.label)}</span>
     </span>
   );
 }

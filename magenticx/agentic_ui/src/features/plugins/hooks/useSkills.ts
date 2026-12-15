@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { i18n } from "@/shared/lib/i18n";
 import {
   addRemoteSkillToPool,
   createCustomSkill,
@@ -159,8 +160,8 @@ export function useSkills(ctx: SkillsCtx): SkillsHandlers {
         }
         loadedRef.current.add(agentId);
       } catch (error) {
-        toastError(toast, "Could not load skills", error, {
-          description: error instanceof Error ? error.message : "Please try again.",
+        toastError(toast, i18n.t("plugins:skills.errors.load"), error, {
+          description: error instanceof Error ? error.message : i18n.t("plugins:errors.tryAgain"),
         });
       } finally {
         inFlightRef.current.delete(agentId);
@@ -185,8 +186,8 @@ export function useSkills(ctx: SkillsCtx): SkillsHandlers {
     async (agentId: string, skillName: string) => {
       if (!userId) {
         toast({
-          title: "Authentication required",
-          description: "Please sign in again.",
+          title: i18n.t("plugins:errors.authRequired"),
+          description: i18n.t("plugins:errors.signInAgain"),
           variant: "destructive",
         });
         return;
@@ -222,10 +223,10 @@ export function useSkills(ctx: SkillsCtx): SkillsHandlers {
         );
         toastError(
           toast,
-          wasEnabled ? "Could not disable skill" : "Could not enable skill",
+          wasEnabled ? i18n.t("plugins:skills.errors.disable") : i18n.t("plugins:skills.errors.enable"),
           error,
           {
-            description: error instanceof Error ? error.message : "Please try again.",
+            description: error instanceof Error ? error.message : i18n.t("plugins:errors.tryAgain"),
           },
         );
       } finally {
@@ -260,8 +261,8 @@ export function useSkills(ctx: SkillsCtx): SkillsHandlers {
       // refresh was in flight) — already handled by the global unauthorized
       // redirect, so don't surface a "try again" toast on the way out.
       if ((error as { status?: number })?.status === 401) return;
-      toastError(toast, "Could not refresh your skills", error, {
-        description: error instanceof Error ? error.message : "Please try again.",
+      toastError(toast, i18n.t("plugins:skills.errors.refresh"), error, {
+        description: error instanceof Error ? error.message : i18n.t("plugins:errors.tryAgain"),
       });
     } finally {
       setLoadingMySkills(false);
@@ -289,8 +290,8 @@ export function useSkills(ctx: SkillsCtx): SkillsHandlers {
     async (sourceId: string, skillId: string): Promise<boolean> => {
       if (!userId) {
         toast({
-          title: "Authentication required",
-          description: "Please sign in again.",
+          title: i18n.t("plugins:errors.authRequired"),
+          description: i18n.t("plugins:errors.signInAgain"),
           variant: "destructive",
         });
         return false;
@@ -303,8 +304,8 @@ export function useSkills(ctx: SkillsCtx): SkillsHandlers {
         await refreshMySkills();
         return true;
       } catch (error) {
-        toastError(toast, "Could not add the skill", error, {
-          description: error instanceof Error ? error.message : "Please try again.",
+        toastError(toast, i18n.t("plugins:skills.errors.add"), error, {
+          description: error instanceof Error ? error.message : i18n.t("plugins:errors.tryAgain"),
         });
         return false;
       }
@@ -316,8 +317,8 @@ export function useSkills(ctx: SkillsCtx): SkillsHandlers {
     async (payload: CustomSkillCreatePayload): Promise<UserSkill | null> => {
       if (!userId) {
         toast({
-          title: "Authentication required",
-          description: "Please sign in again.",
+          title: i18n.t("plugins:errors.authRequired"),
+          description: i18n.t("plugins:errors.signInAgain"),
           variant: "destructive",
         });
         return null;
@@ -327,8 +328,8 @@ export function useSkills(ctx: SkillsCtx): SkillsHandlers {
         setMySkills((prev) => [...prev, created]);
         return created;
       } catch (error) {
-        toastError(toast, "Could not create the skill", error, {
-          description: error instanceof Error ? error.message : "Please try again.",
+        toastError(toast, i18n.t("plugins:skills.errors.create"), error, {
+          description: error instanceof Error ? error.message : i18n.t("plugins:errors.tryAgain"),
         });
         return null;
       }
@@ -340,8 +341,8 @@ export function useSkills(ctx: SkillsCtx): SkillsHandlers {
     async (skillName: string) => {
       if (!userId) {
         toast({
-          title: "Authentication required",
-          description: "Please sign in again.",
+          title: i18n.t("plugins:errors.authRequired"),
+          description: i18n.t("plugins:errors.signInAgain"),
           variant: "destructive",
         });
         return;
@@ -361,8 +362,8 @@ export function useSkills(ctx: SkillsCtx): SkillsHandlers {
         loadedRef.current = new Set();
       } catch (error) {
         setMySkills(prev);
-        toastError(toast, "Could not remove the skill", error, {
-          description: error instanceof Error ? error.message : "Please try again.",
+        toastError(toast, i18n.t("plugins:skills.errors.remove"), error, {
+          description: error instanceof Error ? error.message : i18n.t("plugins:errors.tryAgain"),
         });
       }
     },
@@ -394,8 +395,8 @@ export function useSkills(ctx: SkillsCtx): SkillsHandlers {
         const detail = await getMySkillDetail(userId, skillName);
         setSkillDetail((prev) => ({ ...prev, [skillName]: detail }));
       } catch (error) {
-        toastError(toast, "Could not load skill content", error, {
-          description: error instanceof Error ? error.message : "Please try again.",
+        toastError(toast, i18n.t("plugins:skills.errors.loadContent"), error, {
+          description: error instanceof Error ? error.message : i18n.t("plugins:errors.tryAgain"),
         });
       } finally {
         setLoadingDetailKeys((prev) => {

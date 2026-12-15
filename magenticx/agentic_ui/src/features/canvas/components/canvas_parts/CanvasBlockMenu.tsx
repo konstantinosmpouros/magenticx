@@ -12,6 +12,7 @@
  * second Radix layer stack comes in.
  */
 import { useState, type ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 import {
   PiArrowDown,
   PiArrowUp,
@@ -74,6 +75,7 @@ function refocus(editor: SlateEditor) {
  * above a separator, in the main view only.
  */
 export function CanvasBlockMenuItems({ leading }: { leading?: ReactNode }) {
+  const { t } = useTranslation("canvas");
   const editor = useEditorRef();
   const [{ ids, asBlocks }] = useState(() => {
     // A tap may have collapsed the text selection: put it back first.
@@ -86,7 +88,6 @@ export function CanvasBlockMenuItems({ leading }: { leading?: ReactNode }) {
   const kind = blockKind(current[0]?.[0]);
   const canUp = canMoveBlocks(editor, "up", current);
   const canDown = canMoveBlocks(editor, "down", current);
-  const plural = count > 1 ? `${count} blocks` : "block";
 
   const run = (action: (targets: ReturnType<typeof entries>) => void) => () => action(entries());
   // A phone has no room for a submenu beside the menu: "Turn into" opens its
@@ -100,9 +101,9 @@ export function CanvasBlockMenuItems({ leading }: { leading?: ReactNode }) {
       className={row}
       onSelect={run((targets) => turnInto(editor, item.kind, targets, asBlocks))}
     >
-      <span className="flex-1">{item.label}</span>
+      <span className="flex-1">{t(item.labelKey)}</span>
       {count === 1 && item.kind === kind ? (
-        <PiCheck className="text-primary" aria-label="Current" />
+        <PiCheck className="text-primary" aria-label={t("current")} />
       ) : null}
     </DropdownMenuItem>
   ));
@@ -118,7 +119,7 @@ export function CanvasBlockMenuItems({ leading }: { leading?: ReactNode }) {
           }}
         >
           <PiCaretLeft aria-hidden="true" />
-          Turn into
+          {t("blocks.turnInto")}
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         {kinds}
@@ -140,7 +141,7 @@ export function CanvasBlockMenuItems({ leading }: { leading?: ReactNode }) {
       >
         {/* The same copy mark as the messages' action bar. */}
         <Copy aria-hidden="true" />
-        Duplicate
+        {t("blocks.duplicate")}
       </DropdownMenuItem>
       <DropdownMenuItem
         className={row}
@@ -148,7 +149,7 @@ export function CanvasBlockMenuItems({ leading }: { leading?: ReactNode }) {
         onSelect={run((targets) => moveBlocks(editor, "up", targets, asBlocks))}
       >
         <PiArrowUp aria-hidden="true" />
-        Move up
+        {t("blocks.moveUp")}
       </DropdownMenuItem>
       <DropdownMenuItem
         className={row}
@@ -156,7 +157,7 @@ export function CanvasBlockMenuItems({ leading }: { leading?: ReactNode }) {
         onSelect={run((targets) => moveBlocks(editor, "down", targets, asBlocks))}
       >
         <PiArrowDown aria-hidden="true" />
-        Move down
+        {t("blocks.moveDown")}
       </DropdownMenuItem>
       {touch ? (
         <DropdownMenuItem
@@ -167,14 +168,14 @@ export function CanvasBlockMenuItems({ leading }: { leading?: ReactNode }) {
           }}
         >
           <PiArrowsClockwise aria-hidden="true" />
-          <span className="flex-1">Turn into</span>
+          <span className="flex-1">{t("blocks.turnInto")}</span>
           <PiCaretRight className="text-muted-foreground" aria-hidden="true" />
         </DropdownMenuItem>
       ) : (
         <DropdownMenuSub>
           <DropdownMenuSubTrigger className={row}>
             <PiArrowsClockwise className="size-4" aria-hidden="true" />
-            Turn into
+            {t("blocks.turnInto")}
           </DropdownMenuSubTrigger>
           <DropdownMenuSubContent className="w-48">{kinds}</DropdownMenuSubContent>
         </DropdownMenuSub>
@@ -187,7 +188,7 @@ export function CanvasBlockMenuItems({ leading }: { leading?: ReactNode }) {
         onSelect={run((targets) => deleteBlocks(editor, targets))}
       >
         <PiTrash aria-hidden="true" />
-        Delete {plural}
+        {count > 1 ? t("blocks.deleteMany", { count }) : t("blocks.deleteOne")}
       </DropdownMenuItem>
     </>
   );
@@ -232,6 +233,7 @@ export function CanvasBlockHandle({ id }: { id: string }) {
   const editor = useEditorRef();
   const blockSelection = editor.getApi(BlockSelectionPlugin).blockSelection;
   const blockMenu = editor.getApi(BlockMenuPlugin).blockMenu;
+  const { t } = useTranslation("canvas");
 
   return (
     <DropdownMenu
@@ -242,9 +244,9 @@ export function CanvasBlockHandle({ id }: { id: string }) {
         else blockMenu.hide();
       }}
     >
-      <CanvasHint label="Click to open the menu · Shift+click to select more" side="left">
+      <CanvasHint label={t("blocks.handleHint")} side="left">
         <DropdownMenuTrigger
-          aria-label="Block actions"
+          aria-label={t("blocks.actions")}
           // The editor's own mousedown would drop the block selection.
           data-plate-prevent-deselect="true"
           onPointerDown={(event) => {

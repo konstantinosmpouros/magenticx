@@ -18,6 +18,7 @@ import { ChoiceSelect, LooseValueField } from "./Controls";
 import { EmptyNote, Field } from "./FieldShell";
 import { JsonField } from "./JsonField";
 import { TemplateField, TemplateHelper } from "./TemplateField";
+import { useTranslation } from "react-i18next";
 
 /** A number argument as text: kept as typed while typing; a plain number stored as a number, a placeholder as text. */
 function NumberArg({
@@ -80,7 +81,8 @@ function ArgControl({
   invalid: boolean;
   describedBy?: string;
 }) {
-  const hint = arg.hasDefault ? `${argText(arg.default)} (default)` : undefined;
+  const { t } = useTranslation(["workflows", "common"]);
+  const hint = arg.hasDefault ? t("toolArgs.default", { value: argText(arg.default) }) : undefined;
   const text = (next: string) => onChange(next ? next : undefined);
   if (isTemplated(value) || (arg.type === "string" && !arg.options)) {
     return (
@@ -104,7 +106,7 @@ function ArgControl({
         value={value === undefined ? "" : argText(value)}
         options={options.map((option) => ({
           value: String(option),
-          label: arg.hasDefault && option === arg.default ? `${String(option)} (default)` : String(option),
+          label: arg.hasDefault && option === arg.default ? t("toolArgs.default", { value: String(option) }) : String(option),
         }))}
         onChange={(next) => onChange(options.find((option) => String(option) === next) ?? next)}
         invalid={invalid}
@@ -167,6 +169,7 @@ const needsHelper = (arg: WorkflowToolArg, value: unknown): boolean =>
 
 /** "+ Add optional argument": the tool's optional arguments not shown yet, each with its description. */
 function AddOptionalArg({ options, onAdd }: { options: readonly WorkflowToolArg[]; onAdd: (name: string) => void }) {
+  const { t } = useTranslation(["workflows", "common"]);
   const [open, setOpen] = React.useState(false);
   const [query, setQuery] = React.useState("");
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
@@ -184,7 +187,7 @@ function AddOptionalArg({ options, onAdd }: { options: readonly WorkflowToolArg[
       <PopoverTrigger asChild>
         <button type="button" className={SMALL_BUTTON}>
           <Plus className="h-3.5 w-3.5" aria-hidden />
-          Add optional argument
+          {t("toolArgs.addOptional")}
         </button>
       </PopoverTrigger>
       <PopoverContent align="start" className="w-[min(20rem,calc(100vw-2rem))] p-1.5">
@@ -199,13 +202,13 @@ function AddOptionalArg({ options, onAdd }: { options: readonly WorkflowToolArg[
               value={query}
               autoFocus
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search arguments"
-              aria-label="Search arguments"
+              placeholder={t("toolArgs.search")}
+              aria-label={t("toolArgs.search")}
               className={cn(INPUT_SM, "pl-8")}
             />
           </div>
         ) : null}
-        <div className="scrollbar-muted max-h-64 overflow-y-auto overscroll-contain" role="menu" aria-label="Optional arguments">
+        <div className="scrollbar-muted max-h-64 overflow-y-auto overscroll-contain" role="menu" aria-label={t("toolArgs.optional")}>
           {shown.length ? (
             shown.map((arg) => (
               <button
@@ -229,7 +232,7 @@ function AddOptionalArg({ options, onAdd }: { options: readonly WorkflowToolArg[
               </button>
             ))
           ) : (
-            <p className="px-2 py-3 text-xs text-muted-foreground">Nothing matches.</p>
+            <p className="px-2 py-3 text-xs text-muted-foreground">{t("toolArgs.noMatch")}</p>
           )}
         </div>
       </PopoverContent>
@@ -237,11 +240,14 @@ function AddOptionalArg({ options, onAdd }: { options: readonly WorkflowToolArg[
   );
 }
 
-const RemoveButton = ({ label, onClick }: { label: string; onClick: () => void }) => (
-  <button type="button" className={cn(ICON_BUTTON, "h-6 w-6")} onClick={onClick} aria-label={`Remove ${label}`} title="Remove">
-    <X className="h-3.5 w-3.5" aria-hidden />
-  </button>
-);
+function RemoveButton({ label, onClick }: { label: string; onClick: () => void }) {
+  const { t } = useTranslation(["workflows", "common"]);
+  return (
+    <button type="button" className={cn(ICON_BUTTON, "h-6 w-6")} onClick={onClick} aria-label={t("toolArgs.removeNamed", { name: label })} title={t("common:actions.remove")}>
+      <X className="h-3.5 w-3.5" aria-hidden />
+    </button>
+  );
+}
 
 /**
  * A tool step's arguments, from the picked tool's input schema: every
@@ -270,6 +276,7 @@ export function ToolArgsField({
   paths: readonly WorkflowTemplatePath[];
   issues: readonly WorkflowBuilderIssue[];
 }) {
+  const { t } = useTranslation(["workflows", "common"]);
   const args = asArgs(value);
   const specs = React.useMemo(() => toolArgs(tool.inputSchema), [tool]);
   // Optional arguments on screen: the ones stored, and the ones added but not filled yet.
@@ -303,7 +310,7 @@ export function ToolArgsField({
   return (
     <div className="space-y-4">
       {!shown.length && !unknown.length ? (
-        <EmptyNote>{specs.length ? "No arguments needed. Add optional ones below." : "This tool takes no arguments."}</EmptyNote>
+        <EmptyNote>{specs.length ? t("toolArgs.noneNeeded") : t("toolArgs.noArgs")}</EmptyNote>
       ) : null}
       {shown.map((arg) => {
         const at = `${where}.${arg.name}`;
@@ -354,12 +361,12 @@ export function ToolArgsField({
               <span className="flex min-w-0 items-center gap-1.5">
                 <span className="max-w-[14rem] truncate">{name}</span>
                 <span className="flex-shrink-0 rounded-md bg-muted px-1.5 py-px text-[11px] font-medium text-muted-foreground">
-                  unknown
+                  {t("toolArgs.unknown")}
                 </span>
               </span>
             }
             htmlFor={id}
-            hint="This tool doesn't take this argument."
+            hint={t("toolArgs.unknownHint")}
             aside={<RemoveButton label={name} onClick={() => remove(name)} />}
             issues={issues.filter((issue) => issueIsOn(issue, at))}
             className="min-w-0"

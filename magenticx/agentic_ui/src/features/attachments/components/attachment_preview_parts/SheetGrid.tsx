@@ -1,4 +1,5 @@
 import * as React from "react";
+import { useTranslation } from "react-i18next";
 
 import { useSheetGrid } from "@/features/attachments/hooks/useSheetGrid";
 import { useSurfaceRgb } from "@/features/attachments/hooks/useSurfaceRgb";
@@ -296,6 +297,7 @@ type SheetGridProps = {
  * view in the DOM.
  */
 export function SheetGrid({ sheet, styles, zoom, note }: SheetGridProps) {
+  const { t } = useTranslation("attachments");
   const grid = useSheetGrid(sheet, zoom);
   const surface = useSurfaceRgb(grid.scrollRef);
   const fr = sheet.frozenRows;
@@ -319,7 +321,7 @@ export function SheetGrid({ sheet, styles, zoom, note }: SheetGridProps) {
     <div
       ref={grid.scrollRef}
       role="region"
-      aria-label={`Sheet ${sheet.name}`}
+      aria-label={t("preview.sheet", { name: sheet.name })}
       tabIndex={0}
       className="h-full overflow-auto overscroll-contain bg-background text-foreground [-webkit-overflow-scrolling:touch] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
     >

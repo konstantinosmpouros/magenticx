@@ -4,6 +4,9 @@ import { cn } from "@/shared/lib/utils";
 import { parseToolResultImages, type ToolResultImage } from "@/shared/lib/schemas";
 import type { ComponentProps, ReactNode } from "react";
 import { isValidElement, useState } from "react";
+import { Trans, useTranslation } from "react-i18next";
+
+import { useFormatters } from "@/shared/hooks/useFormatters";
 
 import { ImageLightbox } from "@/shared/ui/ImageLightbox";
 
@@ -25,20 +28,23 @@ export type ToolInputProps = ComponentProps<"div"> & {
   input: unknown;
 };
 
-export const ToolInput = ({ className, input, ...props }: ToolInputProps) => (
-  <div className={cn("space-y-2 overflow-hidden", className)} {...props}>
-    <h4 className="font-medium text-muted-foreground text-xs uppercase tracking-wide">
-      Parameters
-    </h4>
-    <div className={cn("min-w-0 rounded-md bg-muted/50", PAYLOAD_PANE)}>
-      <CodeBlock
-        className="[&_pre]:whitespace-pre-wrap [&_pre]:break-words"
-        code={typeof input === "string" ? input : JSON.stringify(input, null, 2)}
-        language="json"
-      />
+export const ToolInput = ({ className, input, ...props }: ToolInputProps) => {
+  const { t } = useTranslation("common");
+  return (
+    <div className={cn("space-y-2 overflow-hidden", className)} {...props}>
+      <h4 className="font-medium text-muted-foreground text-xs uppercase tracking-wide">
+        {t("tool.parameters")}
+      </h4>
+      <div className={cn("min-w-0 rounded-md bg-muted/50", PAYLOAD_PANE)}>
+        <CodeBlock
+          className="[&_pre]:whitespace-pre-wrap [&_pre]:break-words"
+          code={typeof input === "string" ? input : JSON.stringify(input, null, 2)}
+          language="json"
+        />
+      </div>
     </div>
-  </div>
-);
+  );
+};
 
 export type ToolOutputProps = ComponentProps<"div"> & {
   output: unknown;
@@ -47,12 +53,6 @@ export type ToolOutputProps = ComponentProps<"div"> & {
   /** Drop the "Result" heading — the payload is the whole point (view_image). */
   bare?: boolean;
 };
-
-/** Human-readable size, used only to explain an image that could not be shown. */
-const formatBytes = (bytes: number): string =>
-  bytes >= 1024 * 1024
-    ? `${(bytes / (1024 * 1024)).toFixed(1)} MB`
-    : `${Math.max(1, Math.round(bytes / 1024))} KB`;
 
 /**
  * A fixed-height plate the image is fitted into, never cropped and never
@@ -71,6 +71,8 @@ const ToolImages = ({ images }: { images: ToolResultImage[] }) => {
   // result renders inside the shared design system, which cannot reach feature
   // state. ImageLightbox handles its own Escape, so nothing else is needed.
   const [expanded, setExpanded] = useState<{ src: string; name: string } | null>(null);
+  const { t } = useTranslation("common");
+  const format = useFormatters();
 
   return (
     <div className="space-y-2">
@@ -84,10 +86,10 @@ const ToolImages = ({ images }: { images: ToolResultImage[] }) => {
                 type="button"
                 className="flex h-full w-full items-center justify-center rounded-[inherit] focus-ring"
                 onClick={() => setExpanded({ src, name: `tool-result-${index + 1}-preview` })}
-                aria-label={`Expand tool result image ${index + 1}`}
+                aria-label={t("tool.expandImage", { number: index + 1 })}
               >
                 <img
-                  alt={`Tool result ${index + 1}`}
+                  alt={t("tool.imageAlt", { number: index + 1 })}
                   className="max-h-full max-w-full cursor-zoom-in rounded-md object-contain transition-transform hover:scale-[1.02]"
                   src={src}
                 />
@@ -95,8 +97,8 @@ const ToolImages = ({ images }: { images: ToolResultImage[] }) => {
             ) : (
               <p className="px-2 text-center text-muted-foreground text-xs">
                 {image.bytes
-                  ? `Image too large to preview (${formatBytes(image.bytes)}). The agent saw it in full.`
-                  : "Image could not be previewed. The agent saw it in full."}
+                  ? t("tool.imageTooLarge", { size: format.bytes(image.bytes) })
+                  : t("tool.imageNoPreview")}
               </p>
             )}
           </div>
@@ -119,6 +121,7 @@ export const ToolOutput = ({
   bare = false,
   ...props
 }: ToolOutputProps) => {
+  const { t } = useTranslation("common");
   if (!(output || errorText)) {
     return null;
   }
@@ -148,9 +151,14 @@ export const ToolOutput = ({
         <p className="flex items-center gap-1.5 px-3 pt-2.5 text-muted-foreground">
           <HardDriveDownload className="h-3.5 w-3.5 shrink-0" aria-hidden />
           <span className="min-w-0">
-            Large result, saved to{" "}
-            <code className="break-all rounded bg-muted px-1 py-0.5 text-foreground/85">{evicted.path}</code>{" "}
-            for the agent to read in parts.
+            <Trans
+              t={t}
+              i18nKey="tool.evicted"
+              values={{ path: evicted.path }}
+              components={{
+                path: <code className="break-all rounded bg-muted px-1 py-0.5 text-foreground/85" />,
+              }}
+            />
           </span>
         </p>
         {evicted.preview ? (
@@ -176,7 +184,7 @@ export const ToolOutput = ({
     <div className={cn("space-y-2", className)} {...props}>
       {bare && !errorText ? null : (
         <h4 className="font-medium text-muted-foreground text-xs uppercase tracking-wide">
-          {errorText ? "Error" : "Result"}
+          {errorText ? t("tool.error") : t("tool.result")}
         </h4>
       )}
       {images.length > 0 && !errorText ? (
@@ -195,7 +203,7 @@ export const ToolOutput = ({
       )}
       {truncated && images.length === 0 ? (
         <p className="text-muted-foreground text-xs italic">
-          Result truncated for display — the agent saw the full output.
+          {t("tool.truncated")}
         </p>
       ) : null}
     </div>

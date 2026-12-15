@@ -6,6 +6,9 @@ import type {
   WorkflowStateWrite,
   WorkflowToolCall,
 } from "@/shared/lib/types";
+import { formatDateTime, formatNumber, formatTime } from "@/shared/lib/i18n/format";
+
+import { wt } from "@/features/workflows/lib/i18n";
 import { afterWorkflowLabel } from "./builder/workflowTrigger";
 
 /**
@@ -17,12 +20,15 @@ import { afterWorkflowLabel } from "./builder/workflowTrigger";
 /** 850 → "850 ms", 4200 → "4.2 s", 95000 → "1m 35s", 4000000 → "1h 6m". */
 export function formatDuration(ms: number | null | undefined): string {
   if (ms === null || ms === undefined || !Number.isFinite(ms) || ms < 0) return "";
-  if (ms < 1000) return `${Math.round(ms)} ms`;
+  if (ms < 1000) return wt("duration.ms", { value: formatNumber(Math.round(ms)) });
   const seconds = ms / 1000;
-  if (seconds < 60) return `${seconds < 10 ? seconds.toFixed(1) : Math.round(seconds)} s`;
+  if (seconds < 60) {
+    const value = seconds < 10 ? formatNumber(seconds, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) : formatNumber(Math.round(seconds));
+    return wt("duration.s", { value });
+  }
   const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) return `${minutes}m ${Math.round(seconds % 60)}s`;
-  return `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
+  if (minutes < 60) return wt("duration.minSec", { minutes, seconds: Math.round(seconds % 60) });
+  return wt("duration.hourMin", { hours: Math.floor(minutes / 60), minutes: minutes % 60 });
 }
 
 const parseTime = (iso: string | null | undefined): number | null => {
@@ -36,12 +42,12 @@ export function formatRelativeTime(iso: string | null | undefined, now: number):
   const time = parseTime(iso);
   if (time === null) return "";
   const diff = Math.max(0, now - time);
-  if (diff < 45_000) return "just now";
+  if (diff < 45_000) return wt("time.justNow");
   const minutes = Math.round(diff / 60_000);
-  if (minutes < 60) return `${minutes} min ago`;
+  if (minutes < 60) return wt("time.minutesAgo", { count: minutes });
   const hours = Math.round(minutes / 60);
-  if (hours < 24) return `${hours} h ago`;
-  return new Date(time).toLocaleString(undefined, {
+  if (hours < 24) return wt("time.hoursAgo", { count: hours });
+  return formatDateTime(time, {
     day: "numeric",
     month: "short",
     hour: "2-digit",
@@ -53,7 +59,7 @@ export function formatRelativeTime(iso: string | null | undefined, now: number):
 export function formatClock(iso: string | null | undefined): string {
   const time = parseTime(iso);
   if (time === null) return "";
-  return new Date(time).toLocaleTimeString(undefined, {
+  return formatTime(time, {
     hour: "2-digit",
     minute: "2-digit",
     second: "2-digit",
@@ -79,13 +85,14 @@ export function formatTrigger(kind: string, sourceName?: string | null): string 
     .replace(/^trigger\./, "")
     .replace(/[._-]+/g, " ")
     .trim();
-  if (!value) return "Manual";
+  if (!value || value.toLowerCase() === "manual") return wt("trigger.manual");
+  if (value.toLowerCase() === "schedule") return wt("trigger.schedule");
   if (value.toLowerCase() === "api") return "API";
   return value.charAt(0).toUpperCase() + value.slice(1);
 }
 
 /** A thrown value or a hook's `error` as one readable line. */
-export function errorText(error: unknown, fallback = "Something went wrong."): string {
+export function errorText(error: unknown, fallback = wt("errors.generic")): string {
   if (!error) return fallback;
   if (typeof error === "string") return error;
   if (error instanceof Error && error.message) return error.message;
@@ -166,7 +173,7 @@ function variableWrite(op: WorkflowStatePatchOp): WorkflowStateWrite {
     .map((part) => part.replace(/~1/g, "/").replace(/~0/g, "~"));
   return {
     kind: "field",
-    action: "Set",
+    action: wt("stateWrite.set"),
     path: ["state", ...parts].join("."),
     note: "",
     value: op.value,
@@ -198,12 +205,12 @@ export function executionStateWrites(execution: WorkflowExecution): WorkflowStat
 
   writes.push({
     kind: "output",
-    action: "Saved",
+    action: wt("stateWrite.saved"),
     path: `nodes.${nodeId}.output`,
     note:
       iteration > 1
-        ? `Its result. Also kept as Run ${iteration} (nodes.${nodeId}.outputs.${iteration - 1}), so later steps can read every run.`
-        : "Its result. Later steps read it from here.",
+        ? wt("stateWrite.resultLooped", { iteration, path: `nodes.${nodeId}.outputs.${iteration - 1}` })
+        : wt("stateWrite.result"),
     value: result,
     hasValue: true,
   });
@@ -213,9 +220,9 @@ export function executionStateWrites(execution: WorkflowExecution): WorkflowStat
     const thread = typeof input.thread === "string" && input.thread ? input.thread : nodeId;
     writes.push({
       kind: "conversation",
-      action: "Added",
+      action: wt("stateWrite.added"),
       path: `conversations.${thread}`,
-      note: `${turn.length} messages added to the conversation.`,
+      note: wt("stateWrite.messages", { count: turn.length }),
       value: turn,
       hasValue: true,
     });

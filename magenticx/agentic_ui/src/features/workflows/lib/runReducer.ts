@@ -51,6 +51,7 @@ import type {
   WorkflowRunView,
   WorkflowToolCall,
 } from "@/shared/lib/types";
+import { wt } from "@/features/workflows/lib/i18n";
 
 /** Custom event names the reducer reads (engine + bridge). */
 export const NODE_INPUT_EVENT = "workflow.node_input";
@@ -317,7 +318,7 @@ export function applyEvents(
     }
     if (event.type === "RUN_ERROR") {
       runError = {
-        message: asString(payload.message) ?? "The workflow failed.",
+        message: asString(payload.message) ?? wt("run.failed"),
         code: asString(payload.code),
       };
       for (let i = 0; i < executions.length; i += 1) {
@@ -408,7 +409,7 @@ export function applyEvents(
           if (value.error && typeof value.error === "object") {
             execution.error = {
               code: asString(error.code) ?? "internal",
-              message: asString(error.message) ?? "The node failed.",
+              message: asString(error.message) ?? wt("run.nodeFailed"),
             };
             execution.status = "failed";
           } else {

@@ -6,13 +6,14 @@ import type { MemoryDetail, MemorySummary } from "../types";
 import { requestJson, requestVoid } from "../http";
 import { MemoryDetailSchema, MemorySummaryListSchema } from "../schemas";
 import { MEMORIES_BASE_PATH } from "./paths";
+import { i18n } from "../i18n";
 
 // List the memories this agent has saved about the user (metadata only).
 export async function listAgentMemories(userId: string, agentId: string): Promise<MemorySummary[]> {
   const url = `${MEMORIES_BASE_PATH}/users/${encodeURIComponent(userId)}/agents/${encodeURIComponent(agentId)}`;
   return requestJson(url, {
     schema: MemorySummaryListSchema,
-    fallbackMessage: "Failed to fetch agent memories",
+    fallbackMessage: i18n.t("common:errors.api.failedFetchAgentMemories"),
   });
 }
 
@@ -25,7 +26,7 @@ export async function getAgentMemory(
   const url = `${MEMORIES_BASE_PATH}/users/${encodeURIComponent(userId)}/agents/${encodeURIComponent(agentId)}/${encodeURIComponent(name)}`;
   return requestJson(url, {
     schema: MemoryDetailSchema,
-    fallbackMessage: `Failed to fetch memory ${name}`,
+    fallbackMessage: i18n.t("common:errors.api.failedFetchMemory", { name }),
   });
 }
 
@@ -39,6 +40,6 @@ export async function deleteAgentMemory(
   await requestVoid(url, {
     method: "DELETE",
     csrf: true,
-    fallbackMessage: `Failed to delete memory ${name}`,
+    fallbackMessage: i18n.t("common:errors.api.failedDeleteMemory", { name }),
   });
 }

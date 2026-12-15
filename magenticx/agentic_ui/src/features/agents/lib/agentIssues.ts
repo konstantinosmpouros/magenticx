@@ -47,6 +47,7 @@ export type PlacedIssue = DraftIssue & { target: IssueTarget; id: string };
 const SECTION_OF: Record<IssueField, BuilderSection> = {
   general: "identity",
   name: "identity",
+  // eslint-disable-next-line no-restricted-syntax -- a section id, not UI copy
   description: "identity",
   icon: "identity",
   model: "identity",
@@ -193,18 +194,19 @@ export function countByNode(issues: PlacedIssue[]): Map<string, number> {
 /** A field's DOM id, so an issue can move the focus to it. */
 export const fieldId = (uid: string, field: IssueField) => `agent-field-${uid}-${field}`;
 
-/** How a field is named in the issues list. */
-export const FIELD_LABELS: Record<IssueField, string> = {
-  general: "Definition",
-  name: "Name",
-  description: "Description",
-  icon: "Icon",
-  model: "Model",
-  prompt: "Instructions",
-  memory: "Memory",
-  tools: "Tools",
-  skills: "Skills",
-  files: "Files",
-  approvals: "Approvals",
-  subagents: "Team",
-};
+/** How a field is named in the issues list: label keys in the "agents" namespace, resolved at render. */
+export const FIELD_LABEL_KEYS = {
+  general: "fields.general",
+  name: "fields.name",
+  // eslint-disable-next-line no-restricted-syntax -- a catalogue key, not UI copy
+  description: "fields.description",
+  icon: "fields.icon",
+  model: "fields.model",
+  prompt: "fields.prompt",
+  memory: "fields.memory",
+  tools: "fields.tools",
+  skills: "fields.skills",
+  files: "fields.files",
+  approvals: "fields.approvals",
+  subagents: "fields.subagents",
+} as const satisfies Record<IssueField, string>;

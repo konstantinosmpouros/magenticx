@@ -20,6 +20,7 @@ const FINDING_FORMAT = lines(
 const draft = (model: string): AgentDraft => ({
   ...named(model, "Code Review Board"),
   description:
+    // eslint-disable-next-line no-restricted-syntax -- agent content: the new agent's own description, not UI copy
     "Senior-team code review with verified fixes.",
   icon: "wrench",
   prompt: lines(

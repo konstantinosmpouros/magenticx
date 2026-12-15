@@ -14,6 +14,7 @@
  * (`| - |`, `\_`), and that is not a change the reader made.
  */
 import { useMemo, useState, type ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 import { ChevronsUpDown, GitCompareArrows, Minus, Plus, X } from "lucide-react";
 
 import type { CanvasDiffRow as DiffRow } from "@/shared/lib/types";
@@ -24,6 +25,7 @@ import { diffDocuments } from "../../lib/documentDiff";
 import { normalizeMarkdown } from "../../lib/markdown";
 
 function Row({ row }: { row: DiffRow }) {
+  const { t } = useTranslation("canvas");
   const only =
     row.pieces.length > 0 && row.pieces.every((piece) => piece.kind === row.pieces[0].kind)
       ? row.pieces[0].kind
@@ -56,7 +58,7 @@ function Row({ row }: { row: DiffRow }) {
             key={index}
             className="rounded-[3px] bg-success/20 text-foreground underline decoration-success/70 decoration-2 underline-offset-[3px] [text-decoration-skip-ink:none]"
           >
-            <span className="sr-only">[added: </span>
+            <span className="sr-only">{t("compare.srAdded")}</span>
             {piece.text}
             <span className="sr-only">]</span>
           </ins>
@@ -65,7 +67,7 @@ function Row({ row }: { row: DiffRow }) {
             key={index}
             className="rounded-[3px] bg-destructive/15 text-foreground/70 line-through decoration-destructive/70"
           >
-            <span className="sr-only">[removed: </span>
+            <span className="sr-only">{t("compare.srRemoved")}</span>
             {piece.text}
             <span className="sr-only">]</span>
           </del>
@@ -76,6 +78,7 @@ function Row({ row }: { row: DiffRow }) {
 }
 
 function Fold({ rows }: { rows: DiffRow[] }) {
+  const { t } = useTranslation("canvas");
   const [open, setOpen] = useState(false);
   if (open)
     return (
@@ -92,7 +95,7 @@ function Fold({ rows }: { rows: DiffRow[] }) {
       className="my-1 flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-xs text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground focus-ring [@media(pointer:coarse)]:min-h-11"
     >
       <ChevronsUpDown className="size-3.5" aria-hidden="true" />
-      {rows.length} unchanged lines
+      {t("compare.unchanged", { count: rows.length })}
     </button>
   );
 }
@@ -114,6 +117,7 @@ export function CanvasCompareView({
   actions?: ReactNode;
   onClose: () => void;
 }) {
+  const { t } = useTranslation("canvas");
   const diff = useMemo(
     () =>
       before !== null && after !== null
@@ -124,7 +128,7 @@ export function CanvasCompareView({
 
   return (
     <section
-      aria-label={`Compare ${fromLabel} with ${toLabel}`}
+      aria-label={t("compare.label", { from: fromLabel, to: toLabel })}
       className="flex min-h-0 flex-1 flex-col"
     >
       <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b border-border/70 bg-muted/40 px-4 py-2.5">
@@ -136,17 +140,17 @@ export function CanvasCompareView({
           <span className="flex items-center gap-3 text-xs text-muted-foreground">
             <span className="flex items-center gap-1">
               <Plus className="size-3 text-success" aria-hidden="true" />
-              {diff.added} added
+              {t("compare.added", { count: diff.added })}
             </span>
             <span className="flex items-center gap-1">
               <Minus className="size-3 text-destructive" aria-hidden="true" />
-              {diff.removed} removed
+              {t("compare.removed", { count: diff.removed })}
             </span>
           </span>
         ) : null}
         <button
           type="button"
-          aria-label="Close compare"
+          aria-label={t("compare.close")}
           onClick={onClose}
           className="flex size-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground focus-ring [@media(pointer:coarse)]:size-11"
         >
@@ -158,14 +162,14 @@ export function CanvasCompareView({
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
         <div className="mx-auto w-full max-w-[720px] px-3 py-6 font-mono text-[13px] leading-relaxed text-foreground/90 sm:px-6">
           {diff === null ? (
-            <div className="space-y-2" aria-busy="true" aria-label="Loading the versions">
+            <div className="space-y-2" aria-busy="true" aria-label={t("compare.loading")}>
               <Skeleton className="h-4 w-3/4" />
               <Skeleton className="h-4 w-full" />
               <Skeleton className="h-4 w-5/6" />
             </div>
           ) : diff.added === 0 && diff.removed === 0 ? (
             <p className="py-8 text-center font-sans text-sm text-muted-foreground">
-              The two versions have the same text.
+              {t("compare.same")}
             </p>
           ) : (
             diff.items.map((item, index) =>

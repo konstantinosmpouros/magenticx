@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, Download, FileUp, Loader2, RotateCw } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 import { renderMyAgentYaml } from "@/shared/lib/api";
 import type { AgentModelOption, BuiltinToolInfo, CustomAgentWritePayload } from "@/shared/lib/types";
@@ -44,6 +45,7 @@ export function YamlPanel({
   /** Unsaved changes: the .zip is the saved version, not this one. */
   dirty: boolean;
 }) {
+  const { t } = useTranslation(["agents", "common"]);
   const [view, setView] = useState<"yaml" | "help">("yaml");
   const [yaml, setYaml] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -64,7 +66,7 @@ export function YamlPanel({
         })
         .catch((err: unknown) => {
           if (mine !== sequence.current) return;
-          setError(err instanceof Error ? err.message : "The YAML could not be shown.");
+          setError(err instanceof Error ? err.message : t("yaml.renderFailed"));
         })
         .finally(() => {
           if (mine === sequence.current) setLoading(false);
@@ -84,17 +86,14 @@ export function YamlPanel({
       open={open}
       onOpenChange={onOpenChange}
       wide={view === "help"}
-      title={view === "yaml" ? "agent.yaml" : "How to write an agent.yaml"}
-      description={
-        view === "yaml"
-          ? "This agent as YAML, kept up to date as you build. Read-only: to change it, edit on the canvas, or import a YAML."
-          : "Fields, rules and an example to start from."
-      }
+      // eslint-disable-next-line no-restricted-syntax -- a file name, not UI copy
+      title={view === "yaml" ? "agent.yaml" : t("yaml.helpTitle")}
+      description={view === "yaml" ? t("yaml.panelDescription") : t("yaml.helpDescription")}
       actions={
         view === "yaml" ? (
           <>
             {loading && yaml !== null ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin text-muted-foreground" aria-label="Updating" />
+              <Loader2 className="h-3.5 w-3.5 animate-spin text-muted-foreground" aria-label={t("yaml.updating")} />
             ) : null}
           </>
         ) : null
@@ -103,7 +102,7 @@ export function YamlPanel({
       {view === "help" ? (
         <div className="flex flex-col gap-4">
           <button type="button" className={`${SMALL_BUTTON} w-fit`} onClick={() => setView("yaml")}>
-            <ArrowLeft className="h-3.5 w-3.5" aria-hidden /> Back to agent.yaml
+            <ArrowLeft className="h-3.5 w-3.5" aria-hidden /> {t("yaml.back")}
           </button>
           <YamlHelp models={models} builtins={builtins} />
         </div>
@@ -117,20 +116,20 @@ export function YamlPanel({
                 className={SMALL_BUTTON}
                 onClick={onDownloadZip}
                 disabled={downloading}
-                title={dirty ? "The saved version, without your unsaved changes" : undefined}
+                title={dirty ? t("yaml.savedVersionHint") : undefined}
               >
                 {downloading ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
                 ) : (
                   <Download className="h-3.5 w-3.5" aria-hidden />
                 )}
-                {dirty ? "Download saved .zip" : "Download .zip"}
+                {dirty ? t("yaml.downloadSaved") : t("yaml.download")}
               </button>
             ) : null}
             {onReplace ? (
               <button type="button" className={SMALL_BUTTON} onClick={onReplace}>
                 <FileUp className="h-3.5 w-3.5" aria-hidden />
-                Replace from YAML…
+                {t("yaml.replace")}
               </button>
             ) : null}
             <YamlHelpButton onClick={() => setView("help")} className="ml-auto" />
@@ -139,7 +138,7 @@ export function YamlPanel({
             <div className="flex flex-col items-start gap-2 rounded-2xl border border-border/60 bg-muted/20 px-4 py-3">
               <p className="text-xs text-muted-foreground">{error}</p>
               <button type="button" className={SMALL_BUTTON} onClick={() => setAttempt((n) => n + 1)}>
-                <RotateCw className="h-3.5 w-3.5" aria-hidden /> Try again
+                <RotateCw className="h-3.5 w-3.5" aria-hidden /> {t("common:actions.retry")}
               </button>
             </div>
           ) : yaml === null ? (
@@ -151,8 +150,7 @@ export function YamlPanel({
           )}
           {onDownloadZip ? null : (
             <p className="text-xs leading-relaxed text-muted-foreground">
-              Its prompts are saved beside it as AGENT.md and subagents/*.md. Once the agent is
-              created you can download it all as a .zip that imports back unchanged.
+              {t("yaml.newAgentNote")}
             </p>
           )}
         </div>

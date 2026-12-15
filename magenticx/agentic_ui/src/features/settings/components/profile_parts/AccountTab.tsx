@@ -1,5 +1,8 @@
+import { useTranslation } from "react-i18next";
+
 import { NA } from "@/shared/lib/consts";
-import { fmtDate, fmtDateTime, safeText } from "@/shared/lib/utils";
+import { useFormatters } from "@/shared/hooks/useFormatters";
+import { safeText } from "@/shared/lib/utils";
 import type { UserPreferences, UserProfile } from "@/shared/lib/types";
 import { SoftPanel } from "@/shared/ui/surfaces";
 import { DeleteAccountCard } from "./DeleteAccountCard";
@@ -16,19 +19,21 @@ type AccountTabProps = {
  * (Delete account) at the end, where account actions belong.
  */
 export default function AccountTab({ user }: AccountTabProps) {
+  const { t } = useTranslation("settings");
+  const format = useFormatters();
   const known = (value: string | null | undefined) => {
     const text = safeText(value);
     return text === NA ? null : text;
   };
-  const name = known(user?.displayName) ?? known(user?.fullName) ?? known(user?.username) ?? "Your account";
+  const name = known(user?.displayName) ?? known(user?.fullName) ?? known(user?.username) ?? t("account.fallbackName");
   const email = known(user?.email);
   const initial = name.charAt(0).toUpperCase();
 
   const rows = [
-    { label: "Name", value: known(user?.fullName) ?? known(user?.displayName) },
-    { label: "Email", value: email },
-    { label: "Member since", value: user?.createdAt ? fmtDate(user.createdAt) : null },
-    { label: "Last sign-in", value: user?.lastLoginAt ? fmtDateTime(user.lastLoginAt) : null },
+    { label: t("account.name"), value: known(user?.fullName) ?? known(user?.displayName) },
+    { label: t("account.email"), value: email },
+    { label: t("account.memberSince"), value: user?.createdAt ? format.date(user.createdAt) : null },
+    { label: t("account.lastSignIn"), value: user?.lastLoginAt ? format.dateTime(user.lastLoginAt) : null },
   ].filter((row): row is { label: string; value: string } => Boolean(row.value));
 
   return (
@@ -40,13 +45,13 @@ export default function AccountTab({ user }: AccountTabProps) {
         <span className="min-w-0">
           <span className="block truncate text-base font-semibold text-foreground">{name}</span>
           <span className="block truncate text-xs text-muted-foreground">
-            {email ? `${email} · ` : ""}signed in with Microsoft
+            {email ? t("account.emailAndProvider", { email }) : t("account.signedInWithMicrosoft")}
           </span>
         </span>
       </div>
 
       <section className="space-y-4">
-        <h3 className="text-base font-semibold text-foreground">Profile</h3>
+        <h3 className="text-base font-semibold text-foreground">{t("account.profile")}</h3>
         <SoftPanel className="divide-y divide-border/40 overflow-hidden">
           {rows.map((row) => (
             <div key={row.label} className="flex items-center justify-between gap-4 px-4 py-3">

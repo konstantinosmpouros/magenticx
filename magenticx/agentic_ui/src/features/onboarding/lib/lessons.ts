@@ -7,6 +7,7 @@ import { PluginsIcon } from "@/shared/ui/plugins-icon";
 
 import { PROVIDERS_TAB } from "@/shared/lib/consts";
 import type { OnboardingLessonId, TourStep } from "@/shared/lib/types";
+import { i18n } from "@/shared/lib/i18n";
 
 /**
  * The Get started lessons: one short pet-led tour per part of the app, run on
@@ -38,16 +39,24 @@ export type Lesson = {
 export const LESSONS: Lesson[] = [
   {
     id: "provider",
-    title: "Set up a provider",
-    about: "Agents run on your own model keys.",
+    get title() {
+      return i18n.t("onboarding:lessons.provider.title");
+    },
+    get about() {
+      return i18n.t("onboarding:lessons.provider.about");
+    },
     icon: Cable,
     doneBy: "data",
     steps: [
       {
         id: "provider-profile",
         target: "profile",
-        title: "Settings live here",
-        body: "Your profile menu opens Settings, where your model providers are.",
+        get title() {
+          return i18n.t("onboarding:lessons.provider.steps.provider-profile.title");
+        },
+        get body() {
+          return i18n.t("onboarding:lessons.provider.steps.provider-profile.body");
+        },
         side: "right",
         pet: "speaking",
         radius: 12,
@@ -57,8 +66,12 @@ export const LESSONS: Lesson[] = [
       {
         id: "provider-list",
         target: "providers",
-        title: "Your model providers",
-        body: "OpenAI, Anthropic, Google, xAI — or your own server. Every agent runs on a provider you turn on here.",
+        get title() {
+          return i18n.t("onboarding:lessons.provider.steps.provider-list.title");
+        },
+        get body() {
+          return i18n.t("onboarding:lessons.provider.steps.provider-list.body");
+        },
         side: "bottom",
         pet: "listening",
         radius: 22,
@@ -68,21 +81,31 @@ export const LESSONS: Lesson[] = [
         id: "provider-setup",
         target: "provider-setup",
         first: true,
-        title: "Press Connect",
-        body: "Paste your key and press Enter: it's tested, stored encrypted, and the provider is turned on for you.",
+        get title() {
+          return i18n.t("onboarding:lessons.provider.steps.provider-setup.title");
+        },
+        get body() {
+          return i18n.t("onboarding:lessons.provider.steps.provider-setup.body");
+        },
         side: "left",
         pet: "happy",
         radius: 999,
         padding: 6,
         settings: PROVIDERS_TAB,
-        cta: "Got it",
+        get cta() {
+          return i18n.t("onboarding:cta.gotIt");
+        },
       },
     ],
   },
   {
     id: "chat",
-    title: "Chat with an agent",
-    about: "Ask, attach files, or just talk.",
+    get title() {
+      return i18n.t("onboarding:lessons.chat.title");
+    },
+    get about() {
+      return i18n.t("onboarding:lessons.chat.about");
+    },
     icon: NewChatIcon,
     doneBy: "data",
     steps: [
@@ -90,8 +113,12 @@ export const LESSONS: Lesson[] = [
         id: "chat-composer",
         target: "composer",
         route: "/",
-        title: "Ask anything",
-        body: "Type here, or drop in files and images. Enter sends; Shift+Enter starts a new line.",
+        get title() {
+          return i18n.t("onboarding:lessons.chat.steps.chat-composer.title");
+        },
+        get body() {
+          return i18n.t("onboarding:lessons.chat.steps.chat-composer.body");
+        },
         side: "top",
         pet: "speaking",
         radius: 28,
@@ -100,8 +127,12 @@ export const LESSONS: Lesson[] = [
         id: "chat-agent",
         route: "/",
         target: "agent",
-        title: "Pick who answers",
-        body: "Each agent has its own tools, skills and memory. Switch any time, even mid-chat.",
+        get title() {
+          return i18n.t("onboarding:lessons.chat.steps.chat-agent.title");
+        },
+        get body() {
+          return i18n.t("onboarding:lessons.chat.steps.chat-agent.body");
+        },
         side: "bottom",
         pet: "listening",
         radius: 14,
@@ -110,8 +141,12 @@ export const LESSONS: Lesson[] = [
         id: "chat-approval",
         route: "/",
         target: "approval",
-        title: "Decide what needs your OK",
-        body: "What waits for your approval, and how hard the agent thinks — one button. Shift+Tab switches approvals.",
+        get title() {
+          return i18n.t("onboarding:lessons.chat.steps.chat-approval.title");
+        },
+        get body() {
+          return i18n.t("onboarding:lessons.chat.steps.chat-approval.body");
+        },
         side: "bottom",
         pet: "thinking",
         radius: 12,
@@ -120,19 +155,29 @@ export const LESSONS: Lesson[] = [
         id: "chat-send",
         route: "/",
         target: "voice",
-        title: "Send",
-        body: "With something typed this button sends it; with the box empty it starts voice mode.",
+        get title() {
+          return i18n.t("onboarding:lessons.chat.steps.chat-send.title");
+        },
+        get body() {
+          return i18n.t("onboarding:lessons.chat.steps.chat-send.body");
+        },
         side: "top",
         pet: "happy",
         radius: 999,
-        cta: "Try it",
+        get cta() {
+          return i18n.t("onboarding:cta.tryIt");
+        },
       },
     ],
   },
   {
     id: "agent",
-    title: "Create your own agent",
-    about: "Give it a job, instructions and tools.",
+    get title() {
+      return i18n.t("onboarding:lessons.agent.title");
+    },
+    get about() {
+      return i18n.t("onboarding:lessons.agent.about");
+    },
     icon: AgentsIcon,
     doneBy: "data",
     steps: [
@@ -141,8 +186,12 @@ export const LESSONS: Lesson[] = [
         target: "agents-new",
         first: true,
         route: "/agents",
-        title: "New agent",
-        body: "Your agents live on the Agents page. Start one from here.",
+        get title() {
+          return i18n.t("onboarding:lessons.agent.steps.agent-new.title");
+        },
+        get body() {
+          return i18n.t("onboarding:lessons.agent.steps.agent-new.body");
+        },
         side: "bottom",
         pet: "speaking",
         radius: 12,
@@ -151,8 +200,12 @@ export const LESSONS: Lesson[] = [
         id: "agent-start",
         target: "agent-start-blank",
         route: "/agents/new",
-        title: "Start blank, or from a template",
-        body: "Build on the canvas, pick a ready-made template, or import a YAML file.",
+        get title() {
+          return i18n.t("onboarding:lessons.agent.steps.agent-start.title");
+        },
+        get body() {
+          return i18n.t("onboarding:lessons.agent.steps.agent-start.body");
+        },
         side: "bottom",
         pet: "thinking",
         radius: 18,
@@ -161,8 +214,12 @@ export const LESSONS: Lesson[] = [
         id: "agent-name",
         target: "agent-name",
         route: "/agents/new?via=canvas",
-        title: "Name it",
-        body: "A short name you'll recognise in the agent picker.",
+        get title() {
+          return i18n.t("onboarding:lessons.agent.steps.agent-name.title");
+        },
+        get body() {
+          return i18n.t("onboarding:lessons.agent.steps.agent-name.body");
+        },
         side: "bottom",
         pet: "listening",
         radius: 10,
@@ -171,8 +228,12 @@ export const LESSONS: Lesson[] = [
         id: "agent-model",
         target: "agent-model",
         route: "/agents/new?via=canvas&section=identity",
-        title: "Choose its model",
-        body: "Any model from the providers you've turned on.",
+        get title() {
+          return i18n.t("onboarding:lessons.agent.steps.agent-model.title");
+        },
+        get body() {
+          return i18n.t("onboarding:lessons.agent.steps.agent-model.body");
+        },
         side: "left",
         pet: "thinking",
         radius: 12,
@@ -181,8 +242,12 @@ export const LESSONS: Lesson[] = [
         id: "agent-instructions",
         target: "agent-instructions",
         route: "/agents/new?via=canvas&section=instructions",
-        title: "Tell it how to work",
-        body: "Its instructions: the job, the tone, what to check before answering.",
+        get title() {
+          return i18n.t("onboarding:lessons.agent.steps.agent-instructions.title");
+        },
+        get body() {
+          return i18n.t("onboarding:lessons.agent.steps.agent-instructions.body");
+        },
         side: "left",
         pet: "speaking",
         radius: 12,
@@ -191,8 +256,12 @@ export const LESSONS: Lesson[] = [
         id: "agent-tools",
         target: "agent-tools",
         route: "/agents/new?via=canvas&section=tools",
-        title: "Give it tools",
-        body: "Web search, files, your MCP servers — and which of them must ask you first.",
+        get title() {
+          return i18n.t("onboarding:lessons.agent.steps.agent-tools.title");
+        },
+        get body() {
+          return i18n.t("onboarding:lessons.agent.steps.agent-tools.body");
+        },
         side: "left",
         pet: "happy",
         radius: 12,
@@ -201,19 +270,29 @@ export const LESSONS: Lesson[] = [
         id: "agent-save",
         route: "/agents/new?via=canvas&section=tools",
         target: "agent-save",
-        title: "Create it",
-        body: "Save, and it's in your agent picker. Every save is kept, so you can go back.",
+        get title() {
+          return i18n.t("onboarding:lessons.agent.steps.agent-save.title");
+        },
+        get body() {
+          return i18n.t("onboarding:lessons.agent.steps.agent-save.body");
+        },
         side: "bottom",
         pet: "happy",
         radius: 12,
-        cta: "Got it",
+        get cta() {
+          return i18n.t("onboarding:cta.gotIt");
+        },
       },
     ],
   },
   {
     id: "automation",
-    title: "Build an automation",
-    about: "Run an agent on a schedule, or chain steps.",
+    get title() {
+      return i18n.t("onboarding:lessons.automation.title");
+    },
+    get about() {
+      return i18n.t("onboarding:lessons.automation.about");
+    },
     icon: Workflow,
     doneBy: "data",
     steps: [
@@ -221,8 +300,12 @@ export const LESSONS: Lesson[] = [
         id: "automation-kinds",
         target: "automations-area",
         route: "/automations",
-        title: "Two kinds of automation",
-        body: "A schedule runs one agent on a timer. A workflow chains steps: agents, approvals, branches.",
+        get title() {
+          return i18n.t("onboarding:lessons.automation.steps.automation-kinds.title");
+        },
+        get body() {
+          return i18n.t("onboarding:lessons.automation.steps.automation-kinds.body");
+        },
         side: "bottom",
         pet: "speaking",
         radius: 14,
@@ -232,8 +315,12 @@ export const LESSONS: Lesson[] = [
         route: "/automations",
         target: "automations-new",
         first: true,
-        title: "New schedule",
-        body: "Let's start with a schedule.",
+        get title() {
+          return i18n.t("onboarding:lessons.automation.steps.automation-new.title");
+        },
+        get body() {
+          return i18n.t("onboarding:lessons.automation.steps.automation-new.body");
+        },
         side: "bottom",
         pet: "listening",
         radius: 12,
@@ -243,8 +330,12 @@ export const LESSONS: Lesson[] = [
         route: "/automations",
         target: "schedule-agent",
         click: "automations-new",
-        title: "Who does the work",
-        body: "Pick the agent that runs each time.",
+        get title() {
+          return i18n.t("onboarding:lessons.automation.steps.automation-agent.title");
+        },
+        get body() {
+          return i18n.t("onboarding:lessons.automation.steps.automation-agent.body");
+        },
         side: "right",
         pet: "thinking",
         radius: 10,
@@ -253,8 +344,12 @@ export const LESSONS: Lesson[] = [
         id: "automation-prompt",
         route: "/automations",
         target: "schedule-prompt",
-        title: "What to do",
-        body: "Write the instruction as you would in a chat — \"Sum up yesterday's AI news\".",
+        get title() {
+          return i18n.t("onboarding:lessons.automation.steps.automation-prompt.title");
+        },
+        get body() {
+          return i18n.t("onboarding:lessons.automation.steps.automation-prompt.body");
+        },
         side: "right",
         pet: "speaking",
         radius: 10,
@@ -263,8 +358,12 @@ export const LESSONS: Lesson[] = [
         id: "automation-timing",
         route: "/automations",
         target: "schedule-timing",
-        title: "When to run",
-        body: "Once, every day or week, or a custom rule. It runs in your time zone.",
+        get title() {
+          return i18n.t("onboarding:lessons.automation.steps.automation-timing.title");
+        },
+        get body() {
+          return i18n.t("onboarding:lessons.automation.steps.automation-timing.body");
+        },
         side: "right",
         pet: "listening",
         radius: 12,
@@ -273,8 +372,12 @@ export const LESSONS: Lesson[] = [
         id: "automation-save",
         route: "/automations",
         target: "schedule-save",
-        title: "Create it",
-        body: "Its runs land as conversations you can open, with the results waiting.",
+        get title() {
+          return i18n.t("onboarding:lessons.automation.steps.automation-save.title");
+        },
+        get body() {
+          return i18n.t("onboarding:lessons.automation.steps.automation-save.body");
+        },
         side: "top",
         pet: "happy",
         radius: 12,
@@ -283,8 +386,12 @@ export const LESSONS: Lesson[] = [
         id: "automation-workflow",
         target: "workflow-trigger",
         route: "/workflows/new?blank=1",
-        title: "Or build a workflow",
-        body: "Start with a trigger — a schedule or a manual run — then add steps after it.",
+        get title() {
+          return i18n.t("onboarding:lessons.automation.steps.automation-workflow.title");
+        },
+        get body() {
+          return i18n.t("onboarding:lessons.automation.steps.automation-workflow.body");
+        },
         side: "bottom",
         pet: "thinking",
         radius: 16,
@@ -294,8 +401,12 @@ export const LESSONS: Lesson[] = [
         route: "/workflows/new?blank=1",
         target: "workflow-palette",
         first: true,
-        title: "Add steps",
-        body: "Agents, approvals, conditions and more: Add step lists them all. Click one, or drag it onto the canvas.",
+        get title() {
+          return i18n.t("onboarding:lessons.automation.steps.automation-steps.title");
+        },
+        get body() {
+          return i18n.t("onboarding:lessons.automation.steps.automation-steps.body");
+        },
         side: "bottom",
         pet: "speaking",
         radius: 12,
@@ -304,19 +415,29 @@ export const LESSONS: Lesson[] = [
         id: "automation-workflow-save",
         route: "/workflows/new?blank=1",
         target: "workflow-save",
-        title: "Publish it",
-        body: "Your edits save themselves as a draft. Publish makes it live: Run and its trigger use the published version.",
+        get title() {
+          return i18n.t("onboarding:lessons.automation.steps.automation-workflow-save.title");
+        },
+        get body() {
+          return i18n.t("onboarding:lessons.automation.steps.automation-workflow-save.body");
+        },
         side: "bottom",
         pet: "happy",
         radius: 12,
-        cta: "Got it",
+        get cta() {
+          return i18n.t("onboarding:cta.gotIt");
+        },
       },
     ],
   },
   {
     id: "plugin",
-    title: "Add a plugin",
-    about: "Skills and MCP servers for your agents.",
+    get title() {
+      return i18n.t("onboarding:lessons.plugin.title");
+    },
+    get about() {
+      return i18n.t("onboarding:lessons.plugin.about");
+    },
     icon: PluginsIcon,
     doneBy: "data",
     steps: [
@@ -324,8 +445,12 @@ export const LESSONS: Lesson[] = [
         id: "plugin-tabs",
         target: "plugins-tabs",
         route: "/plugins",
-        title: "Browse and Installed",
-        body: "Browse finds skills and MCP servers; Installed holds what you added.",
+        get title() {
+          return i18n.t("onboarding:lessons.plugin.steps.plugin-tabs.title");
+        },
+        get body() {
+          return i18n.t("onboarding:lessons.plugin.steps.plugin-tabs.body");
+        },
         side: "bottom",
         pet: "speaking",
         radius: 14,
@@ -334,8 +459,12 @@ export const LESSONS: Lesson[] = [
         id: "plugin-search",
         route: "/plugins",
         target: "plugins-search",
-        title: "Find one",
-        body: "One search for both. Open an MCP server to see its tools before you add it.",
+        get title() {
+          return i18n.t("onboarding:lessons.plugin.steps.plugin-search.title");
+        },
+        get body() {
+          return i18n.t("onboarding:lessons.plugin.steps.plugin-search.body");
+        },
         side: "bottom",
         pet: "listening",
         radius: 12,
@@ -344,19 +473,29 @@ export const LESSONS: Lesson[] = [
         id: "plugin-new",
         target: "plugins-new",
         route: "/plugins",
-        title: "Add your own",
-        body: "New makes a skill, or adds an MCP server by its URL. Keys stay encrypted on our side.",
+        get title() {
+          return i18n.t("onboarding:lessons.plugin.steps.plugin-new.title");
+        },
+        get body() {
+          return i18n.t("onboarding:lessons.plugin.steps.plugin-new.body");
+        },
         side: "bottom",
         pet: "happy",
         radius: 12,
-        cta: "Got it",
+        get cta() {
+          return i18n.t("onboarding:cta.gotIt");
+        },
       },
     ],
   },
   {
     id: "files",
-    title: "Find your files",
-    about: "Everything your agents made, in one place.",
+    get title() {
+      return i18n.t("onboarding:lessons.files.title");
+    },
+    get about() {
+      return i18n.t("onboarding:lessons.files.about");
+    },
     icon: Shapes,
     doneBy: "data",
     steps: [
@@ -364,8 +503,12 @@ export const LESSONS: Lesson[] = [
         id: "files-list",
         target: "artifacts-list",
         route: "/artifacts",
-        title: "Your artifacts",
-        body: "Every file your agents wrote, from every chat. Open one to preview it.",
+        get title() {
+          return i18n.t("onboarding:lessons.files.steps.files-list.title");
+        },
+        get body() {
+          return i18n.t("onboarding:lessons.files.steps.files-list.body");
+        },
         side: "top",
         pet: "speaking",
         radius: 16,
@@ -374,27 +517,41 @@ export const LESSONS: Lesson[] = [
         id: "files-filter",
         route: "/artifacts",
         target: "artifacts-filter",
-        title: "Find one fast",
-        body: "Search by name, or filter by type and where it came from.",
+        get title() {
+          return i18n.t("onboarding:lessons.files.steps.files-filter.title");
+        },
+        get body() {
+          return i18n.t("onboarding:lessons.files.steps.files-filter.body");
+        },
         side: "bottom",
         pet: "happy",
         radius: 14,
-        cta: "Got it",
+        get cta() {
+          return i18n.t("onboarding:cta.gotIt");
+        },
       },
     ],
   },
   {
     id: "personalize",
-    title: "Make it yours",
-    about: "Themes, personality and memory.",
+    get title() {
+      return i18n.t("onboarding:lessons.personalize.title");
+    },
+    get about() {
+      return i18n.t("onboarding:lessons.personalize.about");
+    },
     icon: Palette,
     doneBy: "tour",
     steps: [
       {
         id: "personalize-theme",
         target: "settings-theme",
-        title: "Pick a theme",
-        body: "Six looks, light and dark. It changes the whole app at once.",
+        get title() {
+          return i18n.t("onboarding:lessons.personalize.steps.personalize-theme.title");
+        },
+        get body() {
+          return i18n.t("onboarding:lessons.personalize.steps.personalize-theme.body");
+        },
         side: "bottom",
         pet: "happy",
         radius: 16,
@@ -403,8 +560,12 @@ export const LESSONS: Lesson[] = [
       {
         id: "personalize-personality",
         target: "settings-personality",
-        title: "Choose a personality",
-        body: "How agents talk to you: friendly, efficient, candid, and more.",
+        get title() {
+          return i18n.t("onboarding:lessons.personalize.steps.personalize-personality.title");
+        },
+        get body() {
+          return i18n.t("onboarding:lessons.personalize.steps.personalize-personality.body");
+        },
         side: "bottom",
         pet: "speaking",
         radius: 12,
@@ -413,8 +574,12 @@ export const LESSONS: Lesson[] = [
       {
         id: "personalize-instructions",
         target: "settings-instructions",
-        title: "Tell them about you",
-        body: "Custom instructions every agent reads: what you do and how you like answers.",
+        get title() {
+          return i18n.t("onboarding:lessons.personalize.steps.personalize-instructions.title");
+        },
+        get body() {
+          return i18n.t("onboarding:lessons.personalize.steps.personalize-instructions.body");
+        },
         side: "bottom",
         pet: "listening",
         radius: 12,
@@ -423,13 +588,19 @@ export const LESSONS: Lesson[] = [
       {
         id: "personalize-memory",
         target: "settings-memory",
-        title: "Memory",
-        body: "Agents remember what matters across chats. Turn it off any time.",
+        get title() {
+          return i18n.t("onboarding:lessons.personalize.steps.personalize-memory.title");
+        },
+        get body() {
+          return i18n.t("onboarding:lessons.personalize.steps.personalize-memory.body");
+        },
         side: "top",
         pet: "thinking",
         radius: 12,
         settings: "personalization",
-        cta: "Done",
+        get cta() {
+          return i18n.t("onboarding:cta.done");
+        },
       },
     ],
   },

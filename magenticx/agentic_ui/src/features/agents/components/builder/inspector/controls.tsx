@@ -1,11 +1,13 @@
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Eye, PenLine } from "lucide-react";
 
 import { cn } from "@/shared/lib/utils";
 import { MarkdownRenderer } from "@/shared/ui/markdownRenderer";
 import { ModelPicker } from "@/shared/ui/model-picker";
 import type { Provider, ProviderModelGroup } from "@/shared/lib/types";
-import { byteLength, formatBytes, MAX_FILE_BYTES } from "@/features/agents/lib/agentRules";
+import { byteLength, MAX_FILE_BYTES } from "@/features/agents/lib/agentRules";
+import { formatBytes, formatNumber } from "@/shared/lib/i18n/format";
 
 /**
  * The inspector's two richer controls, shared by the main agent and its team:
@@ -84,6 +86,7 @@ export function InstructionsEditor({
   /** Where it is saved, for the counter line (`AGENT.md`). */
   fileName: string;
 }) {
+  const { t } = useTranslation("agents");
   const [preview, setPreview] = useState(false);
   const bytes = byteLength(value);
   const near = bytes > MAX_FILE_BYTES * 0.9;
@@ -93,11 +96,11 @@ export function InstructionsEditor({
         aria-invalid={invalid || undefined}
       >
         <div className="flex items-center justify-between gap-2 border-b border-border/50 bg-muted/25 px-1.5 py-1">
-          <div role="tablist" aria-label="Instructions view" className="flex items-center gap-0.5">
+          <div role="tablist" aria-label={t("inspector.editor.view")} className="flex items-center gap-0.5">
             {(
               [
-                { key: false, label: "Write", Icon: PenLine },
-                { key: true, label: "Preview", Icon: Eye },
+                { key: false, label: t("inspector.editor.write"), Icon: PenLine },
+                { key: true, label: t("inspector.editor.preview"), Icon: Eye },
               ] as const
             ).map(({ key, label, Icon }) => (
               <button
@@ -128,7 +131,7 @@ export function InstructionsEditor({
             {value.trim() ? (
               <MarkdownRenderer content={value} className="prose-p:my-1.5 text-[13px]" />
             ) : (
-              <p className="text-xs text-muted-foreground">Nothing to preview yet.</p>
+              <p className="text-xs text-muted-foreground">{t("inspector.editor.nothingToPreview")}</p>
             )}
           </div>
         ) : (
@@ -153,8 +156,12 @@ export function InstructionsEditor({
         )}
         aria-live="polite"
       >
-        {value.length.toLocaleString()} characters · {formatBytes(bytes)} of{" "}
-        {formatBytes(MAX_FILE_BYTES)}
+        {t("inspector.editor.size", {
+          count: value.length,
+          chars: formatNumber(value.length),
+          size: formatBytes(bytes),
+          max: formatBytes(MAX_FILE_BYTES),
+        })}
       </p>
     </div>
   );

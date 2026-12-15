@@ -10,6 +10,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { toast as sonnerToast } from "sonner";
+import { useTranslation } from "react-i18next";
 
 import { cn } from "@/shared/lib/utils";
 
@@ -60,6 +61,7 @@ const VARIANTS: Record<ToastVariant, { Icon: LucideIcon; chip: string; bar: stri
 };
 
 export function ToastCard({ id, variant, title, description, duration, action }: ToastCardProps) {
+  const { t } = useTranslation("common");
   const { Icon, chip, bar } = VARIANTS[variant];
   const isLoading = variant === "loading";
   // A finite, non-loading toast gets the depleting countdown; loading toasts
@@ -102,7 +104,7 @@ export function ToastCard({ id, variant, title, description, duration, action }:
                 overlay so touch targets stay accessible without visual bulk. */}
       <button
         type="button"
-        aria-label="Dismiss notification"
+        aria-label={t("toast.dismiss")}
         onClick={() => sonnerToast.dismiss(id)}
         className="absolute right-2 top-2 grid size-7 place-items-center rounded-md text-muted-foreground/70 transition-colors after:absolute after:-inset-1.5 after:content-[''] hover:bg-[hsl(var(--hover-surface))] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground/30"
       >

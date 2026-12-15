@@ -1,0 +1,70 @@
+{
+  "dialog": {
+    "close": "Close share dialog",
+    "eyebrow": "Share link",
+    "untitled": "Shared conversation",
+    "modes": {
+      "full": "Full conversation",
+      "branch": "Up to response",
+      "message": "This response only"
+    },
+    "expiration": "Expiration",
+    "oneMonth": "1 month",
+    "sevenDays": "7 days",
+    "date": "Date",
+    "dateLabel": "Share expiration date",
+    "creating": "Creating...",
+    "copied": "Copied",
+    "copyLink": "Copy link",
+    "createLink": "Create link",
+    "exporting": "Exporting...",
+    "downloadPdf": "Download PDF",
+    "logo": "{{product}} logo"
+  },
+  "toasts": {
+    "noConversation": {
+      "title": "No conversation selected",
+      "description": "Open a conversation before sharing."
+    },
+    "unableToShare": "Unable to share",
+    "unableToExport": "Unable to export",
+    "onlyAiMessages": "Only AI messages can create a share link.",
+    "linkReady": {
+      "title": "Share link ready",
+      "message": "The selected response link was copied to your clipboard.",
+      "branch": "The thread-up-to-response link was copied to your clipboard.",
+      "full": "The full conversation link was copied to your clipboard."
+    },
+    "shareFailed": "Failed to share conversation",
+    "linkCopied": "Share link copied",
+    "openOwnBeforeShare": "Open one of your conversations before sharing.",
+    "openOwnBeforeExport": "Open one of your conversations before exporting.",
+    "unableToShareYet": "Unable to share yet",
+    "unableToExportYet": "Unable to export yet",
+    "waitBeforeShare": "Wait for an AI response before sharing the full conversation.",
+    "waitBeforeExport": "Wait for an AI response before exporting the full conversation.",
+    "pdfReady": {
+      "title": "PDF export ready",
+      "full": "The full conversation PDF has been downloaded.",
+      "branch": "The conversation up to this response has been downloaded.",
+      "message": "The selected response PDF has been downloaded."
+    },
+    "pdfFailed": "PDF export failed",
+    "loadLinksFailed": {
+      "title": "Failed to load shared links",
+      "description": "There was an error loading shared conversations. Please try again."
+    },
+    "openFailed": {
+      "title": "Failed to open conversation",
+      "description": "The original conversation could not be loaded."
+    },
+    "revoked": {
+      "title": "Share link revoked",
+      "description": "That link can no longer be accessed."
+    },
+    "revokeFailed": {
+      "title": "Failed to revoke link",
+      "description": "Please try again."
+    }
+  }
+}

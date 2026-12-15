@@ -1,15 +1,29 @@
 """User preferences routes (``/v1/preferences``): the settings document, the
-last approval mode, and the "Get started" checklist (onboarding)."""
+last approval mode, the "Get started" checklist (onboarding) and the interface
+language (plan 54)."""
 from fastapi import APIRouter, Depends, status
 from core.logging import get_logger, set_context
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.auth.session import AuthUser, require_csrf_protection
 from core.database import get_db
-from core.security.rate_limit import onboarding_read_rate_limit, onboarding_write_rate_limit
-from schema import ApprovalModeIn, ApprovalModeOut, OnboardingPatch, OnboardingState, UserPreferences
+from core.security.rate_limit import (
+    onboarding_read_rate_limit,
+    onboarding_write_rate_limit,
+    ui_language_read_rate_limit,
+    ui_language_write_rate_limit,
+)
+from schema import (
+    ApprovalModeIn,
+    ApprovalModeOut,
+    OnboardingPatch,
+    OnboardingState,
+    UiLanguageIn,
+    UiLanguageOut,
+    UserPreferences,
+)
 from engine.account.onboarding import apply_onboarding_patch, load_onboarding
-from engine.account.preferences import load_preferences, save_preferences
+from engine.account.preferences import load_preferences, load_ui_language, save_preferences, set_ui_language
 from engine.agents.approval_modes import last_mode, set_last_mode
 from utils.validators import validate_userId
 
@@ -85,6 +99,43 @@ async def patch_onboarding(
         hidden=payload.hidden,
     )
     return state
+
+
+@router.get("/{user_id}/ui-language", response_model=UiLanguageOut, status_code=status.HTTP_200_OK)
+async def get_ui_language(
+    user_id: str,
+    _: AuthUser = Depends(validate_userId),
+    _rl0: None = Depends(ui_language_read_rate_limit),
+    db: AsyncSession = Depends(get_db),
+) -> UiLanguageOut:
+    """The interface language (null = follow the browser): read on every app load to sync devices."""
+    set_context(user_id=user_id)
+    return UiLanguageOut(uiLanguage=await load_ui_language(db, user_id))
+
+
+@router.put(
+    "/{user_id}/ui-language",
+    response_model=UiLanguageOut,
+    status_code=status.HTTP_200_OK,
+    dependencies=[Depends(require_csrf_protection)],
+)
+async def put_ui_language(
+    user_id: str,
+    payload: UiLanguageIn,
+    _: AuthUser = Depends(validate_userId),
+    _rl0: None = Depends(ui_language_write_rate_limit),
+    db: AsyncSession = Depends(get_db),
+) -> UiLanguageOut:
+    """Set the interface language (the account menu's Language dialog), or null to follow the browser.
+
+    Its own route rather than a field of the full-replace PUT, so a client that
+    omits the field (an older cached UI) can never reset it.
+    """
+    set_context(user_id=user_id)
+    stored = await set_ui_language(db, user_id, payload.uiLanguage)
+    await db.commit()
+    logger.info("ui_language_set", "Set the interface language", ui_language=stored or "auto")
+    return UiLanguageOut(uiLanguage=stored)
 
 
 @router.get("/{user_id}", response_model=UserPreferences, status_code=status.HTTP_200_OK)

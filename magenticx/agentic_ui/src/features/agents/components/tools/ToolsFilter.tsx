@@ -1,5 +1,6 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { Check, Command, ListFilter, Search } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 import { cn } from "@/shared/lib/utils";
 import { Popover, PopoverContent, PopoverTrigger } from "@/shared/ui/popover";
@@ -20,8 +21,9 @@ import { BUILT_IN_GROUP, type ToolGroup, type ToolShow } from "@/features/agents
  * popover holds an input, which a Radix menu's typeahead would swallow.
  */
 
-/** A card's name in the source list: a server's own, or "Built-in". */
-const sourceLabel = (group: ToolGroup): string => (group.id === BUILT_IN_GROUP ? "Built-in" : group.name);
+/** A card's name in the source list: a server's own, or "Built-in" (`builtIn`, in the language on screen). */
+const sourceLabel = (group: ToolGroup, builtIn: string): string =>
+  group.id === BUILT_IN_GROUP ? builtIn : group.name;
 
 /** One Show option: its button, and the words the filter line uses for it. */
 export type ShowOption = { id: ToolShow; label: string; summary: string };
@@ -52,12 +54,14 @@ export function ToolsSearchBar({
   picked: ReadonlySet<string>;
   onPicked: (next: ReadonlySet<string>) => void;
 }) {
+  const { t } = useTranslation("agents");
+  const builtIn = t("tools.builtIn");
   const [find, setFind] = useState("");
   const active = (show !== "all" ? 1 : 0) + (picked.size ? 1 : 0);
   const found = useMemo(() => {
     const q = find.trim().toLowerCase();
-    return q ? sources.filter((group) => sourceLabel(group).toLowerCase().includes(q)) : sources;
-  }, [sources, find]);
+    return q ? sources.filter((group) => sourceLabel(group, builtIn).toLowerCase().includes(q)) : sources;
+  }, [sources, find, builtIn]);
 
   const toggleServer = (id: string) => {
     const next = new Set(picked);
@@ -75,8 +79,8 @@ export function ToolsSearchBar({
       <input
         value={query}
         onChange={(event) => onQuery(event.target.value)}
-        placeholder="Search tools"
-        aria-label="Search tools"
+        placeholder={t("tools.search")}
+        aria-label={t("tools.search")}
         spellCheck={false}
         className="h-10 w-full rounded-xl border border-border/70 bg-background/70 pl-9 pr-12 text-sm text-foreground outline-none transition-[border-color,box-shadow] placeholder:text-muted-foreground/80 hover:border-border focus-visible:border-primary/50 focus-visible:ring-2 focus-visible:ring-primary/25"
       />
@@ -84,7 +88,7 @@ export function ToolsSearchBar({
         <PopoverTrigger asChild>
           <button
             type="button"
-            aria-label={active ? `Filter tools (${active} on)` : "Filter tools"}
+            aria-label={active ? t("tools.filterActive", { count: active }) : t("tools.filter")}
             className={cn(
               "absolute right-1.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-[hsl(var(--hover-surface))] hover:text-foreground focus-ring data-[state=open]:bg-[hsl(var(--hover-surface-strong))] data-[state=open]:text-foreground after:absolute after:-inset-2 after:content-['']",
               active && "bg-[hsl(var(--hover-surface))] text-foreground",
@@ -108,13 +112,13 @@ export function ToolsSearchBar({
           onOpenAutoFocus={(event) => event.preventDefault()}
         >
           <p className="px-1.5 pb-1.5 pt-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-            Show
+            {t("tools.show.heading")}
           </p>
           <Segmented
             value={show}
             options={showOptions.map(({ id, label }) => ({ id, label }))}
             onChange={onShow}
-            ariaLabel="Show"
+            ariaLabel={t("tools.show.heading")}
             size="sm"
           />
 
@@ -144,7 +148,7 @@ export function ToolsSearchBar({
             {found.map((group) => (
               <li key={group.id}>
                 <ServerOption
-                  label={sourceLabel(group)}
+                  label={sourceLabel(group, builtIn)}
                   count={group.rows.length}
                   checked={picked.has(group.id)}
                   onSelect={() => toggleServer(group.id)}
@@ -161,7 +165,7 @@ export function ToolsSearchBar({
               </li>
             ))}
             {!found.length ? (
-              <li className="px-2 py-2 text-xs text-muted-foreground">Nothing matches.</li>
+              <li className="px-2 py-2 text-xs text-muted-foreground">{t("tools.nothingMatches")}</li>
             ) : null}
           </ul>
 
@@ -176,7 +180,7 @@ export function ToolsSearchBar({
             }}
             className="w-full rounded-lg px-2 py-1.5 text-left text-[13px] font-medium text-primary transition-colors hover:bg-[hsl(var(--hover-surface))] focus-ring disabled:cursor-default disabled:text-muted-foreground disabled:hover:bg-transparent [@media(pointer:coarse)]:min-h-11"
           >
-            Clear filters
+            {t("tools.clearFilters")}
           </button>
         </PopoverContent>
       </Popover>

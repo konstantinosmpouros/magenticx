@@ -1,6 +1,7 @@
 import { Fragment, useId, useState, type ReactNode } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ChevronDown, KeyRound, Loader2, MoreHorizontal, Pencil, Plug, Trash2, type LucideIcon } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 import {
   DropdownMenu,
@@ -103,6 +104,7 @@ export function ProviderRow({
   onSetContext?: (model: string, contextWindow: number | null) => Promise<boolean>;
   isContextBusy?: (model: string) => boolean;
 }) {
+  const { t } = useTranslation("settings");
   const metaId = useId();
   const [menuOpen, setMenuOpen] = useState(false);
   const touchMenuTrigger = useTouchMenuTrigger();
@@ -126,12 +128,12 @@ export function ProviderRow({
   // The one action a state cannot do without sits on the row; the rest are in ⋯.
   const primary =
     state === "not_configured"
-      ? { label: "Connect", onClick: keyed ? onOpenForm : onTest }
+      ? { label: t("providers.connect"), onClick: keyed ? onOpenForm : onTest }
       : state === "broken"
         ? keyed
-          ? { label: "Replace key", onClick: onOpenForm }
+          ? { label: t("providers.actions.replaceKey"), onClick: onOpenForm }
           : custom
-            ? { label: "Add key", onClick: onOpenForm }
+            ? { label: t("providers.actions.addKey"), onClick: onOpenForm }
             : null
         : null;
 
@@ -196,12 +198,12 @@ export function ProviderRow({
               >
                 <span className="max-[480px]:hidden">
                   {missing
-                    ? `${missing} model${missing === 1 ? " needs" : "s need"} a context window`
-                    : `Context windows of ${listed} model${listed === 1 ? "" : "s"}`}
+                    ? t("providers.contextMissing", { count: missing })
+                    : t("providers.contextOf", { count: listed })}
                 </span>
                 {/* A phone's line is short: the same, in fewer words. */}
                 <span className="min-[481px]:hidden">
-                  {missing ? `${missing} need${missing === 1 ? "s" : ""} a context window` : "Context windows"}
+                  {missing ? t("providers.contextMissingShort", { count: missing }) : t("providers.contextWindows")}
                 </span>
                 <ChevronDown
                   className={cn("h-3.5 w-3.5 transition-transform duration-200", modelsOpen && "rotate-180")}
@@ -209,7 +211,7 @@ export function ProviderRow({
                 />
               </button>
             ) : null}
-            {busy ? <Loader2 className="h-4 w-4 shrink-0 animate-spin text-muted-foreground" aria-label="Working" /> : null}
+            {busy ? <Loader2 className="h-4 w-4 shrink-0 animate-spin text-muted-foreground" aria-label={t("providers.working")} /> : null}
             {primary ? (
               <button
                 type="button"
@@ -235,7 +237,7 @@ export function ProviderRow({
               checked={state === "active"}
               disabled={busy}
               onToggle={() => onToggle(state !== "active")}
-              label={`Use ${provider.name}`}
+              label={t("providers.use", { name: provider.name })}
               describedBy={metaId}
             />
           </span>
@@ -246,7 +248,7 @@ export function ProviderRow({
             <DropdownMenuTrigger asChild {...touchMenuTrigger(() => setMenuOpen((open) => !open))}>
               <button
                 type="button"
-                aria-label={`More for ${provider.name}`}
+                aria-label={t("providers.more", { name: provider.name })}
                 className={cn(
                   "grid h-9 w-9 flex-shrink-0 place-items-center rounded-[10px] text-muted-foreground transition-[background-color,color,opacity,transform] duration-150 ease-out focus-ring active:scale-[0.94] [@media(pointer:coarse)]:size-11",
                   "hover:bg-[hsl(var(--hover-surface-strong))] hover:text-foreground data-[state=open]:bg-[hsl(var(--hover-surface-strong))] data-[state=open]:text-foreground",

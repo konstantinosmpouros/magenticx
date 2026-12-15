@@ -18,6 +18,7 @@
  * shadcn / AI Elements part covers; it borrows the attachment cards' shape
  * (a bordered, rounded tile with an icon) and the app's tokens.
  */
+import { useTranslation } from "react-i18next";
 import { MessageSquareText, PencilLine } from "lucide-react";
 
 import { canvasDocumentTitle } from "@/shared/lib/canvasDocuments";
@@ -29,6 +30,7 @@ import { useCanvasOpener } from "@/features/chat/lib/canvasOpener";
 const oneLine = (text: string): string => text.replace(/\s+/g, " ").trim().slice(0, 200);
 
 export function CanvasEditChip({ edit }: { edit: CanvasEditRef }) {
+  const { t } = useTranslation("chat");
   const openCanvas = useCanvasOpener();
   const title = canvasDocumentTitle(edit.path);
   const passage = oneLine(edit.selection);
@@ -48,7 +50,7 @@ export function CanvasEditChip({ edit }: { edit: CanvasEditRef }) {
           {title}
         </span>
         <span className="truncate text-xs leading-tight text-muted-foreground">
-          {fromComment ? `Comment · ${passage}` : passage}
+          {fromComment ? t("canvasEdit.comment", { passage }) : passage}
         </span>
       </span>
     </>
@@ -71,10 +73,10 @@ export function CanvasEditChip({ edit }: { edit: CanvasEditRef }) {
       }
       aria-label={
         fromComment
-          ? `Open ${title} in the canvas, on the comment. The passage: ${passage}`
-          : `Open ${title} in the canvas. The passage: ${passage}`
+          ? t("canvasEdit.openOnComment", { title, passage })
+          : t("canvasEdit.open", { title, passage })
       }
-      title={`Open ${title} · v${edit.version}`}
+      title={t("canvasEdit.openVersion", { title, version: edit.version })}
       className={cn(
         card,
         "transition-colors duration-150 hover:border-border hover:bg-muted/60 focus-ring",

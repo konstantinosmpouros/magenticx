@@ -9,6 +9,8 @@
  * `role="radio"` buttons, so each mode is one Tab stop, Space/Enter picks it,
  * and the group can take focus when a submit finds no mode chosen.
  */
+import { useTranslation } from "react-i18next";
+
 import type { ApprovalMode } from "@/shared/lib/types";
 import { APPROVAL_MODES, APPROVAL_MODE_LABELS } from "@/shared/lib/consts";
 import { cn } from "@/shared/lib/utils";
@@ -24,10 +26,11 @@ export function ApprovalRadioList({
   /** Submitted with no mode: the group reads invalid and takes focus. */
   invalid: boolean;
 }) {
+  const { t } = useTranslation("automations");
   return (
     <div
       role="radiogroup"
-      aria-label="Approvals"
+      aria-label={t("form.steps.approvals")}
       aria-invalid={invalid}
       tabIndex={-1}
       className="space-y-1.5 rounded-xl focus-visible:outline-none"

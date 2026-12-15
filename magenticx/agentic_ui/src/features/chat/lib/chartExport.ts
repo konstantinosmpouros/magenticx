@@ -1,3 +1,4 @@
+import { i18n } from "@/shared/lib/i18n";
 import type { ChartBlock } from "@/shared/lib/types";
 
 /**
@@ -129,7 +130,7 @@ const loadImage = (src: string): Promise<HTMLImageElement> =>
   new Promise((resolve, reject) => {
     const img = new Image();
     img.onload = () => resolve(img);
-    img.onerror = () => reject(new Error("The chart image could not be rasterized."));
+    img.onerror = () => reject(new Error(i18n.t("chat:chartExport.rasterize")));
     img.src = src;
   });
 
@@ -145,7 +146,7 @@ export async function downloadChartPng(figure: HTMLElement, block: ChartBlock): 
   // an 11px icon instead of the chart.
   const svg = figure.querySelector(".recharts-surface");
   if (!(svg instanceof SVGSVGElement)) {
-    throw new Error("The chart is not ready to export yet.");
+    throw new Error(i18n.t("chat:chartExport.notReady"));
   }
 
   const rect = svg.getBoundingClientRect();
@@ -174,7 +175,7 @@ export async function downloadChartPng(figure: HTMLElement, block: ChartBlock): 
   canvas.width = width * SCALE;
   canvas.height = height * SCALE;
   const ctx = canvas.getContext("2d");
-  if (!ctx) throw new Error("This browser cannot render the chart to an image.");
+  if (!ctx) throw new Error(i18n.t("chat:chartExport.noCanvas"));
   ctx.scale(SCALE, SCALE);
 
   // Paint the theme background first — a transparent PNG looks broken the
@@ -220,7 +221,7 @@ export async function downloadChartPng(figure: HTMLElement, block: ChartBlock): 
   }
 
   const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
-  if (!blob) throw new Error("The chart image could not be encoded.");
+  if (!blob) throw new Error(i18n.t("chat:chartExport.encode"));
 
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");

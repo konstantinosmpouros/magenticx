@@ -11,12 +11,13 @@ import type { ExportStatus, ExportToken } from "../types";
 import { requestJson } from "../http";
 import { ExportStatusSchema, ExportTokenSchema } from "../schemas";
 import { EXPORT_BASE_PATH } from "./paths";
+import { i18n } from "../i18n";
 
 // Whether exports are on, and when this user may start the next one.
 export async function getExportStatus(userId: string): Promise<ExportStatus> {
   return requestJson(`${EXPORT_BASE_PATH}/${encodeURIComponent(userId)}/status`, {
     schema: ExportStatusSchema,
-    fallbackMessage: "Could not load export status",
+    fallbackMessage: i18n.t("common:errors.api.couldNotLoadExportStatus"),
   });
 }
 
@@ -32,10 +33,10 @@ export async function requestExportToken(
     body: { includeAttachments },
     schema: ExportTokenSchema,
     errorMessages: {
-      429: "You exported your data recently. Please try again later.",
-      503: "Data export is turned off right now.",
+      429: i18n.t("common:errors.api.youExportedDataRecentlyPlease"),
+      503: i18n.t("common:errors.api.dataExportTurnedOff"),
     },
-    fallbackMessage: "Could not prepare the export",
+    fallbackMessage: i18n.t("common:errors.api.couldNotPrepareExport"),
   });
 }
 

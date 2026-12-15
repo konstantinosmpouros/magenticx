@@ -1,5 +1,7 @@
 import { useEffect } from "react";
 
+import { PRODUCT_NAME } from "@/shared/lib/consts";
+
 /*
  * No "Esc leaves the page" here: a routed page is never closed by Esc (the
  * app-wide rule, `shared/lib/shortcuts.ts` "ui.escape"). Esc closes only the
@@ -14,6 +16,6 @@ import { useEffect } from "react";
  */
 export function usePageTitle(title: string) {
   useEffect(() => {
-    document.title = `${title} · mAgenticX`;
+    document.title = `${title} · ${PRODUCT_NAME}`;
   }, [title]);
 }

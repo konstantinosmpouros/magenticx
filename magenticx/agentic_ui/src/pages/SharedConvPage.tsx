@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { Building2, CalendarDays, Home, Send, ShieldCheck, X } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 import { ImageLightbox } from "@/shared/ui/ImageLightbox";
 import { Button } from "@/shared/ui/button";
@@ -18,6 +19,8 @@ import { triggerBrowserDownload } from "@/shared/lib/download";
 import { toastError } from "@/shared/lib/toast";
 import { isSessionValid, loadSession, updateSession } from "@/shared/lib/authStorage";
 import { StandaloneWorkspace } from "@/app/WorkspaceShell";
+import { useFormatters } from "@/shared/hooks/useFormatters";
+import { PRODUCT_NAME } from "@/shared/lib/consts";
 
 const b64ToBlob = (data: string, mime: string) => {
   const bytes = atob(data);
@@ -34,6 +37,8 @@ const b64ToBlob = (data: string, mime: string) => {
 };
 
 export default function SharedConversationPage() {
+  const { t } = useTranslation("app");
+  const format = useFormatters();
   const { token = "" } = useParams();
   const navigate = useNavigate();
   const { toast } = useToast();
@@ -72,7 +77,8 @@ export default function SharedConversationPage() {
           navigate("/404", { replace: true });
           return;
         }
-        setError("This shared conversation is unavailable.");
+        // A flag only: the text is resolved at render, in the current language.
+        setError("unavailable");
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -100,8 +106,8 @@ export default function SharedConversationPage() {
   const downloadAttachment = (attachment: AttachmentLike) => {
     if (typeof attachment !== "object" || attachment === null || !(attachment as any).data) {
       toast({
-        title: "Download unavailable",
-        description: "This shared attachment has no downloadable data.",
+        title: t("sharedConv.downloadUnavailable"),
+        description: t("sharedConv.downloadUnavailableBody"),
         variant: "destructive",
       });
       return;
@@ -135,8 +141,8 @@ export default function SharedConversationPage() {
     const session = loadSession();
     if (!isSessionValid(session)) {
       toast({
-        title: "Sign in to continue",
-        description: "Create your own copy of this shared conversation after signing in.",
+        title: t("sharedConv.signInToContinue"),
+        description: t("sharedConv.signInToContinueBody"),
         variant: "info",
         duration: 2600,
       });
@@ -158,16 +164,16 @@ export default function SharedConversationPage() {
       });
       updateSession({ lastConversationId: response.detail.id });
       toast({
-        title: "Conversation added",
-        description: "The agent response is now running in your workspace.",
+        title: t("sharedConv.added"),
+        description: t("sharedConv.addedBody"),
         variant: "success",
         duration: 2200,
       });
       navigate("/");
     } catch (err) {
       const copy = getInferenceStartErrorCopy(err, {
-        title: "Could not continue conversation",
-        description: err instanceof Error ? err.message : "Please try again.",
+        title: t("sharedConv.continueFailed"),
+        description: err instanceof Error ? err.message : t("sharedConv.pleaseTryAgain"),
       });
       toastError(toast, copy.title, err, { description: copy.description, duration: 3000 });
     } finally {
@@ -176,15 +182,15 @@ export default function SharedConversationPage() {
   };
 
   const AgentIcon = detail?.agent.icon ?? Building2;
-  const pageTitle = detail?.title || "Shared conversation";
+  const pageTitle = detail?.title || t("sharedConv.sharedConversation");
   const shareLabel =
     detail?.shareMode === "message"
-      ? "Shared response"
+      ? t("sharedConv.sharedResponse")
       : detail?.shareMode === "branch"
-        ? "Shared thread"
-        : "Shared conversation";
+        ? t("sharedConv.sharedThread")
+        : t("sharedConv.sharedConversation");
   const sharedDate = detail?.createdAt
-    ? detail.createdAt.toLocaleDateString([], {
+    ? format.date(detail.createdAt, {
         month: "short",
         day: "numeric",
         year: "numeric",
@@ -204,7 +210,7 @@ export default function SharedConversationPage() {
           <div className="flex min-w-0 items-center gap-3">
             <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-white/[0.04]">
               {/* The header is the theme's background: the logo takes its ink. */}
-              <BrandLogo label="mAgenticX" animated="gentle" className="h-6 w-6" />
+              <BrandLogo label={PRODUCT_NAME} animated="gentle" className="h-6 w-6" />
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
@@ -221,7 +227,7 @@ export default function SharedConversationPage() {
           >
             <Link to="/">
               <Home className="h-4 w-4" />
-              <span className="hidden sm:inline">Home</span>
+              <span className="hidden sm:inline">{t("sharedConv.home")}</span>
             </Link>
           </Button>
         </div>
@@ -273,7 +279,7 @@ export default function SharedConversationPage() {
       <main className="flex min-h-0 flex-1 flex-col overflow-hidden px-0 py-0 md:px-6 md:py-5">
         {loading ? (
           <div className="mx-auto flex h-full w-full max-w-6xl items-center justify-center rounded-none border-white/10 bg-card/20 text-sm text-muted-foreground md:rounded-2xl md:border">
-            Loading shared conversation...
+            {t("sharedConv.loading")}
           </div>
         ) : error || !detail ? (
           <div className="flex h-full items-center justify-center px-6 text-center">
@@ -281,12 +287,14 @@ export default function SharedConversationPage() {
               <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-destructive/10 text-destructive">
                 <X className="h-5 w-5" />
               </div>
-              <h2 className="text-lg font-semibold">Share unavailable</h2>
-              <p className="mt-2 text-sm text-muted-foreground">{error}</p>
+              <h2 className="text-lg font-semibold">{t("sharedConv.shareUnavailable")}</h2>
+              <p className="mt-2 text-sm text-muted-foreground">
+                {error ? t("sharedConv.unavailableBody") : null}
+              </p>
               <Button asChild className="mt-5">
                 <Link to="/">
                   <Home className="h-4 w-4" />
-                  Return home
+                  {t("notFound.returnHome")}
                 </Link>
               </Button>
             </div>
@@ -334,7 +342,7 @@ export default function SharedConversationPage() {
                 }
               }}
               disabled={continuing}
-              placeholder="Continue this conversation in your workspace..."
+              placeholder={t("sharedConv.replyPlaceholder")}
               className="min-h-11 max-h-32 resize-none rounded-xl border-white/10 bg-card/70 px-4 py-3 text-sm shadow-sm"
             />
             <Button
@@ -342,10 +350,10 @@ export default function SharedConversationPage() {
               onClick={() => void handleContinueSharedConversation()}
               disabled={!replyDraft.trim() || continuing}
               className="h-11 shrink-0 rounded-xl px-4"
-              aria-label="Continue shared conversation"
+              aria-label={t("sharedConv.continueAria")}
             >
               <Send className="h-4 w-4" />
-              <span className="hidden sm:inline">{continuing ? "Creating..." : "Continue"}</span>
+              <span className="hidden sm:inline">{continuing ? t("sharedConv.creating") : t("sharedConv.continue")}</span>
             </Button>
           </div>
         </section>

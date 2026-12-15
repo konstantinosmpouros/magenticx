@@ -1,9 +1,12 @@
 import type { PluginsTab, PluginsTabItem } from "@/shared/lib/types";
 
-/** The Plugins page's tab row, in order (the ids are `PLUGINS_TABS`). */
+/**
+ * The Plugins page's tab row, in order (the ids are `PLUGINS_TABS`). A label
+ * is a "plugins" key (`tabs.<id>`), resolved at render.
+ */
 export const PLUGINS_TAB_ITEMS: readonly PluginsTabItem[] = [
-  { id: "browse", label: "Browse" },
-  { id: "installed", label: "Installed" },
+  { id: "browse", label: "tabs.browse" },
+  { id: "installed", label: "tabs.installed" },
 ];
 
 /** The DOM id of a tab, so the tab panel can name the tab that labels it. */

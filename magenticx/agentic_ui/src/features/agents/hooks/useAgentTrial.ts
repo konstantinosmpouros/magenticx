@@ -25,6 +25,7 @@ import {
   settleDecisionsForRun,
   type DecisionsInFlight,
 } from "@/features/inference";
+import { i18n } from "@/shared/lib/i18n";
 import { trialDraftKey } from "@/features/agents/lib/agentTrial";
 import type {
   AgentTrialStartRequest,
@@ -177,9 +178,9 @@ export function useAgentTrial({ userId }: { userId: string | null }): AgentTrial
   const send = useCallback(
     async (input: TrialSendInput): Promise<TrialSendResult> => {
       const owner = userIdRef.current;
-      if (!owner) return { ok: false, error: new Error("Not signed in.") };
+      if (!owner) return { ok: false, error: new Error(i18n.t("agents:tryIt.errors.notSignedIn")) };
       if (sendingRef.current || isActiveRun(runRef.current)) {
-        return { ok: false, error: new Error("The agent is still answering.") };
+        return { ok: false, error: new Error(i18n.t("agents:tryIt.errors.stillAnswering")) };
       }
       const generation = generationRef.current;
       const key = trialDraftKey(input);
@@ -221,7 +222,7 @@ export function useAgentTrial({ userId }: { userId: string | null }): AgentTrial
           // Reset (or leaving) while the message was on its way: the chat it
           // started is not wanted any more.
           void resetAgentTrial(owner, startedId).catch(() => undefined);
-          return { ok: false, error: new Error("The chat was reset.") };
+          return { ok: false, error: new Error(i18n.t("agents:tryIt.errors.reset")) };
         }
         conversationIdRef.current = startedId;
         setConversationId(startedId);
@@ -269,7 +270,7 @@ export function useAgentTrial({ userId }: { userId: string | null }): AgentTrial
     async (body: ResumeInferenceRunBody) => {
       const owner = userIdRef.current;
       const current = runRef.current;
-      if (!owner || !current) throw new Error("Nothing to answer.");
+      if (!owner || !current) throw new Error(i18n.t("agents:tryIt.errors.nothingToAnswer"));
       const generation = generationRef.current;
       let resumed: InferenceRun;
       try {
@@ -313,7 +314,7 @@ export function useAgentTrial({ userId }: { userId: string | null }): AgentTrial
     async (attachment: { blobId?: string | null; name?: string | null }, message: MessageOut) => {
       const owner = userIdRef.current;
       const id = conversationIdRef.current;
-      if (!owner || !id || !attachment.blobId) throw new Error("This file can't be downloaded.");
+      if (!owner || !id || !attachment.blobId) throw new Error(i18n.t("agents:tryIt.errors.cantDownload"));
       // deepcode ignore DOMXSS: triggerBrowserDownload links a fresh blob: URL; the server's filename only sets the download attribute, never HTML.
       await downloadAttachment({
         userId: owner,
@@ -330,7 +331,7 @@ export function useAgentTrial({ userId }: { userId: string | null }): AgentTrial
     async (attachment: { blobId?: string | null }, message: MessageOut): Promise<Blob> => {
       const owner = userIdRef.current;
       const id = conversationIdRef.current;
-      if (!owner || !id || !attachment.blobId) throw new Error("This file can't be loaded.");
+      if (!owner || !id || !attachment.blobId) throw new Error(i18n.t("agents:tryIt.errors.cantLoad"));
       // deepcode ignore DOMXSS: returns the attachment's blob; downloads go through triggerBrowserDownload (blob: URL + download attribute only).
       return fetchAttachmentBlob({ userId: owner, conversationId: id, messageId: message.id, blobId: attachment.blobId });
     },

@@ -3,6 +3,7 @@
 // down from the pet through the stars, each star a row with its name and
 // line. A tapped star unfolds what it can do right under its own line.
 import { motion, useReducedMotion } from "framer-motion";
+import { useTranslation } from "react-i18next";
 
 import { CONSTELLATION_DRAWN_S, detailIdOf, launchAt } from "@/features/auth/lib/welcome";
 import type { WelcomeArea } from "@/shared/lib/types";
@@ -22,6 +23,7 @@ type ListProps = {
  * all fades in.
  */
 export function TeamList({ areas, open, onToggle }: ListProps) {
+  const { t } = useTranslation("auth");
   const reduce = useReducedMotion();
   return (
     <div className="relative mx-auto w-full max-w-md text-left">
@@ -43,7 +45,7 @@ export function TeamList({ areas, open, onToggle }: ListProps) {
                 data-team-star=""
                 aria-expanded={isOpen}
                 aria-controls={detailIdOf(area)}
-                aria-label={`${area.name}: what it can do`}
+                aria-label={t("welcome.starDetail", { name: area.name })}
                 onClick={() => onToggle(area.id)}
                 className="group flex w-full items-center gap-3.5 rounded-2xl p-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
               >

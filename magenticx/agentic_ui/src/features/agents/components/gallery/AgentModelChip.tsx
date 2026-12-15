@@ -1,3 +1,5 @@
+import { useTranslation } from "react-i18next";
+
 import { useAgentModelChoice, useProviderList } from "@/shared/hooks/useProviderData";
 import { agentModelStatus } from "@/shared/lib/providers";
 import { useWorkspaceStore } from "@/shared/stores/workspaceStore";
@@ -12,6 +14,7 @@ import { StatusChip } from "@/shared/ui/status-chip";
  * when the agent can run.
  */
 export function AgentModelChip({ agentId, platform }: { agentId: string; platform: boolean }) {
+  const { t } = useTranslation("agents");
   const userId = useWorkspaceStore((s) => s.userId);
   const choice = useAgentModelChoice(userId, agentId);
   const providers = useProviderList(userId);
@@ -20,7 +23,7 @@ export function AgentModelChip({ agentId, platform }: { agentId: string; platfor
   return (
     <StatusChip
       tone="destructive"
-      label={status.reason === "choose_model" ? "Choose a model" : status.label}
+      label={status.reason === "choose_model" ? t("model.chooseModel") : status.label}
       providerId={status.provider}
       className="mt-1"
     />

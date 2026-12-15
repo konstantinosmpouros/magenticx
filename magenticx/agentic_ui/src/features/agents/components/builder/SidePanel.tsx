@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { X } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 import { cn } from "@/shared/lib/utils";
 import { RADIX_MOTION, SCRIM } from "@/shared/lib/motion/panels";
@@ -48,6 +49,7 @@ export function SidePanel({
   footerClassName?: string;
   wide?: boolean;
 }) {
+  const { t } = useTranslation("common");
   const mobile = useIsMobile();
   return (
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange} modal={mobile}>
@@ -86,7 +88,7 @@ export function SidePanel({
               {actions ? <div className="flex flex-shrink-0 items-center gap-1">{actions}</div> : null}
               <DialogPrimitive.Close
                 className="relative flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg text-foreground transition-colors after:absolute after:-inset-1 hover:bg-[hsl(var(--hover-surface))] focus-ring"
-                aria-label="Close"
+                aria-label={t("actions.close")}
               >
                 <X className="h-[18px] w-[18px]" aria-hidden />
               </DialogPrimitive.Close>
@@ -108,7 +110,7 @@ export function SidePanel({
               {actions ? <div className="flex flex-shrink-0 items-center gap-1.5">{actions}</div> : null}
               <DialogPrimitive.Close
                 className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-[hsl(var(--hover-surface))] hover:text-foreground focus-ring"
-                aria-label="Close"
+                aria-label={t("actions.close")}
               >
                 <X className="h-4 w-4" aria-hidden />
               </DialogPrimitive.Close>

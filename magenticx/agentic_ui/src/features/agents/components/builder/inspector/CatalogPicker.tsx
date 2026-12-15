@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 import { Check, Plus } from "lucide-react";
 
 import { cn } from "@/shared/lib/utils";
@@ -55,6 +56,7 @@ export function CatalogPicker({
   disabled?: boolean;
   icon: ReactNode;
 }) {
+  const { t } = useTranslation("agents");
   const [open, setOpen] = useState(false);
   return (
     <VoiceSelector open={open} onOpenChange={setOpen}>
@@ -101,7 +103,7 @@ export function CatalogPicker({
                       ) : null}
                     </span>
                     {item.badge}
-                    <span className="sr-only">{on ? "(added — select to remove)" : ""}</span>
+                    <span className="sr-only">{on ? t("inspector.pickerAdded") : ""}</span>
                   </VoiceSelectorItem>
                 );
               })}

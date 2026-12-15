@@ -6,6 +6,8 @@
  * shared shadcn `Sheet` (one Radix dialog: focus trap, Escape, the scrim
  * closes it).
  */
+import { formatTime } from "@/shared/lib/i18n/format";
+import { useTranslation } from "react-i18next";
 import type { CSSProperties } from "react";
 import { X } from "lucide-react";
 
@@ -17,8 +19,7 @@ import { stageLabel } from "@/features/chat/lib/workflowBuildView";
 
 const SECTION_TITLE = "mb-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground";
 
-const timeOf = (ts: number): string =>
-  new Date(ts).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+const timeOf = (ts: number): string => formatTime(ts, { hour: "2-digit", minute: "2-digit", second: "2-digit" });
 
 export function WorkflowBuildDetails({
   open,
@@ -35,6 +36,7 @@ export function WorkflowBuildDetails({
   title: string;
   running: boolean;
 }) {
+  const { t } = useTranslation("chat");
   const draft = block.draft;
   const nodes = block.graph?.nodes ?? [];
   return (
@@ -51,7 +53,7 @@ export function WorkflowBuildDetails({
         <header className="flex items-start gap-3 px-4 pb-3 pt-4">
           <div className="min-w-0 flex-1">
             <SheetDescription className="text-[10px] font-semibold uppercase tracking-[0.16em] text-primary/80">
-              {running ? "Building workflow" : "Workflow build"}
+              {running ? t("wfCard.buildingWorkflow") : t("wfCard.workflowBuild")}
             </SheetDescription>
             <SheetTitle className="truncate text-[16px] font-semibold">{title}</SheetTitle>
           </div>
@@ -59,16 +61,16 @@ export function WorkflowBuildDetails({
             type="button"
             onClick={() => onOpenChange(false)}
             className="flex h-9 w-9 items-center justify-center rounded-xl text-muted-foreground transition-colors hover:bg-[hsl(var(--hover-surface))] hover:text-foreground focus-ring"
-            aria-label="Close details"
+            aria-label={t("wfCard.closeDetails")}
           >
             <X className="h-4 w-4" aria-hidden />
           </button>
         </header>
         <div className="min-h-0 flex-1 space-y-6 overflow-y-auto px-4 pb-8">
           <section>
-            <p className={SECTION_TITLE}>Activity</p>
+            <p className={SECTION_TITLE}>{t("wfCard.activity")}</p>
             {block.log.length ? (
-              <ol className="relative space-y-3 border-l border-border pl-4" aria-label="Build activity">
+              <ol className="relative space-y-3 border-l border-border pl-4" aria-label={t("wfCard.buildActivity")}>
                 {block.log.map((line, index) => {
                   const now = running && index === block.log.length - 1;
                   return (
@@ -82,7 +84,7 @@ export function WorkflowBuildDetails({
                       />
                       <p className="text-[13px] font-medium text-foreground">
                         {stageLabel(line.stage)}
-                        {now ? <span className="ml-1 shimmer-text motion-safe:animate-shimmer-text">· now</span> : null}
+                        {now ? <span className="ml-1 shimmer-text motion-safe:animate-shimmer-text">{t("wfCard.now")}</span> : null}
                         <span className="ml-2 text-[11px] font-normal tabular-nums text-muted-foreground">{timeOf(line.ts)}</span>
                       </p>
                       <p className="text-[12.5px] leading-5 text-muted-foreground">{line.text}</p>
@@ -91,12 +93,12 @@ export function WorkflowBuildDetails({
                 })}
               </ol>
             ) : (
-              <p className="text-[12.5px] text-muted-foreground">Nothing yet.</p>
+              <p className="text-[12.5px] text-muted-foreground">{t("wfCard.nothingYet")}</p>
             )}
           </section>
           {nodes.length ? (
             <section>
-              <p className={SECTION_TITLE}>{draft ? "Steps" : "Steps so far"}</p>
+              <p className={SECTION_TITLE}>{draft ? t("wfCard.steps") : t("wfCard.stepsSoFar")}</p>
               <ul className="flex flex-wrap gap-1.5">
                 {nodes.map((node) => {
                   const meta = kindMeta(node.kind);
@@ -118,7 +120,7 @@ export function WorkflowBuildDetails({
           ) : null}
           {draft?.issues.length ? (
             <section>
-              <p className={SECTION_TITLE}>Left to fix</p>
+              <p className={SECTION_TITLE}>{t("wfCard.leftToFix")}</p>
               <ul className="space-y-1.5">
                 {draft.issues.map((issue, index) => (
                   <li key={index} className="flex gap-2 text-[12.5px] leading-5">
@@ -134,7 +136,7 @@ export function WorkflowBuildDetails({
           ) : null}
           {draft?.assumptions.length ? (
             <section>
-              <p className={SECTION_TITLE}>Assumptions</p>
+              <p className={SECTION_TITLE}>{t("wfCard.assumptions")}</p>
               <ul className="space-y-1.5 text-[12.5px] leading-5 text-muted-foreground">
                 {draft.assumptions.map((assumption, index) => (
                   <li key={index}>· {assumption}</li>
@@ -144,7 +146,7 @@ export function WorkflowBuildDetails({
           ) : null}
           {draft?.summary ? (
             <section>
-              <p className={SECTION_TITLE}>Summary</p>
+              <p className={SECTION_TITLE}>{t("wfCard.summary")}</p>
               <p className="whitespace-pre-line text-[13px] leading-6 text-foreground">{draft.summary}</p>
             </section>
           ) : null}

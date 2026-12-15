@@ -21,6 +21,7 @@
  */
 import * as React from "react";
 import { Minus, Plus } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 import { cn, stepNumber } from "@/shared/lib/utils";
 
@@ -56,13 +57,16 @@ export function NumberField({
   step,
   size = "md",
   suffix,
-  decrementLabel = "Decrease",
-  incrementLabel = "Increase",
+  decrementLabel: decrementLabelProp,
+  incrementLabel: incrementLabelProp,
   className,
   inputClassName,
   disabled,
   ...inputProps
 }: NumberFieldProps) {
+  const { t } = useTranslation("common");
+  const decrementLabel = decrementLabelProp ?? t("numberField.decrease");
+  const incrementLabel = incrementLabelProp ?? t("numberField.increase");
   const current = value.trim() ? Number(value) : NaN;
   const atMin = Number.isFinite(current) && min !== undefined && current <= min;
   const atMax = Number.isFinite(current) && max !== undefined && current >= max;

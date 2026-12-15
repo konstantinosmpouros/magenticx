@@ -6,6 +6,7 @@
  */
 import type { ReactNode } from "react";
 import { CalendarClock } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 import type { SchedulePreviewModel } from "@/shared/lib/types";
 import { formatRelative, formatRunTime } from "@/shared/lib/schedule";
@@ -23,6 +24,7 @@ export function SchedulePreview({
   /** Extra lines under the runs (a paused note). */
   children?: ReactNode;
 }) {
+  const { t } = useTranslation("common");
   return (
     <div
       className={cn(
@@ -39,7 +41,7 @@ export function SchedulePreview({
         <div className="min-w-0 flex-1">
           <p className="text-sm font-semibold text-foreground">{preview.summary}</p>
           {preview.runs.length ? (
-            <ol className="mt-2 space-y-1" aria-label="Next runs">
+            <ol className="mt-2 space-y-1" aria-label={t("schedule.nextRuns")}>
               {preview.runs.map((run, i) => (
                 <li key={run.getTime()} className="flex items-center gap-2 text-xs">
                   <span

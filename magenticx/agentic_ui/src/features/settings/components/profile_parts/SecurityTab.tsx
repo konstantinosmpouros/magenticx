@@ -1,10 +1,11 @@
 import { useState, type ReactNode } from "react";
 import { LogOut } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 import { ConfirmDialog } from "@/shared/ui/confirm-dialog";
 import { revokeAllSessions } from "@/shared/lib/api";
 import { toastError } from "@/shared/lib/toast";
-import { fmtDateTime } from "@/shared/lib/utils";
+import { useFormatters } from "@/shared/hooks/useFormatters";
 import { useToast } from "@/shared/hooks/use-toast";
 
 import { DangerButton, InfoCard, SoftPanel } from "@/shared/ui/surfaces";
@@ -23,6 +24,8 @@ type SecurityTabProps = {
 };
 
 export default function SecurityTab({ onLogout, signedInAt = null }: SecurityTabProps) {
+  const { t } = useTranslation("settings");
+  const format = useFormatters();
   const { toast } = useToast();
   const [confirmOpen, setConfirmOpen] = useState(false);
 
@@ -34,8 +37,8 @@ export default function SecurityTab({ onLogout, signedInAt = null }: SecurityTab
     try {
       await revokeAllSessions();
     } catch (error) {
-      toastError(toast, "Could not sign out everywhere", error, {
-        description: "Your sessions were not changed. Please try again.",
+      toastError(toast, t("security.failedTitle"), error, {
+        description: t("security.failedBody"),
       });
       throw error;
     }
@@ -54,33 +57,35 @@ export default function SecurityTab({ onLogout, signedInAt = null }: SecurityTab
 
   return (
     <div className="space-y-8">
-      <InfoCard title="Session">
+      <InfoCard title={t("security.session")}>
         <SoftPanel className="divide-y divide-border/40 overflow-hidden">
           {row(
-            "Signed in with Microsoft",
-            "Stays signed in for up to 20 days · signs you out after 12 days without use",
+            t("security.signedIn"),
+            t("security.signedInHint"),
             signedInAt ? (
-              <span className="shrink-0 text-[12.5px] text-foreground/70">Since {fmtDateTime(signedInAt)}</span>
+              <span className="shrink-0 text-[12.5px] text-foreground/70">
+                {t("security.since", { date: format.dateTime(signedInAt) })}
+              </span>
             ) : null,
           )}
           {row(
-            "Log out of this device",
-            "Ends this session and returns you to the sign-in screen",
+            t("security.logOutHere"),
+            t("security.logOutHereHint"),
             <button
               type="button"
               onClick={onLogout}
               className="relative inline-flex shrink-0 items-center gap-1.5 self-start rounded-full bg-muted px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-[hsl(var(--hover-surface-strong))] focus-ring sm:self-auto after:absolute after:-inset-1.5 after:content-['']"
             >
               <LogOut className="size-3.5" aria-hidden />
-              Log out
+              {t("security.logOut")}
             </button>,
           )}
           {row(
-            "Log out of all devices",
-            "Every browser and device, this one too. Use it if someone else may have access",
+            t("security.logOutAll"),
+            t("security.logOutAllHint"),
             <DangerButton size="sm" onClick={() => setConfirmOpen(true)} className="shrink-0 self-start sm:self-auto">
               <LogOut className="size-3.5" aria-hidden />
-              Log out everywhere
+              {t("security.logOutEverywhere")}
             </DangerButton>,
           )}
         </SoftPanel>
@@ -89,9 +94,9 @@ export default function SecurityTab({ onLogout, signedInAt = null }: SecurityTab
       <ConfirmDialog
         open={confirmOpen}
         onOpenChange={setConfirmOpen}
-        title="Log out of all devices?"
-        description="Every browser and device signed in to this account will be signed out, including this one. You will need to sign in again."
-        confirmLabel="Log out everywhere"
+        title={t("security.confirmTitle")}
+        description={t("security.confirmBody")}
+        confirmLabel={t("security.logOutEverywhere")}
         onConfirm={handleRevokeAll}
       />
     </div>

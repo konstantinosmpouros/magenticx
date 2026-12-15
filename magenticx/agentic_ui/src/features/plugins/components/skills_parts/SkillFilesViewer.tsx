@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   File as FileIcon,
@@ -57,6 +58,7 @@ export default function SkillFilesViewer({
   prefersReducedMotion,
   fill = false,
 }: SkillFilesViewerProps) {
+  const { t } = useTranslation("plugins");
   const [treeOpen, setTreeOpen] = useState(true);
   const filled = useFillAvailableHeight<HTMLDivElement>(FILL_GAP);
   // The tree always shows, even for a skill that is only SKILL.md: with no
@@ -117,7 +119,7 @@ export default function SkillFilesViewer({
     >
       <div className="shrink-0 md:hidden">
         <Select value={activeFile?.path} onValueChange={setActivePath}>
-          <SelectTrigger aria-label="File" className="h-10 rounded-xl font-mono text-xs">
+          <SelectTrigger aria-label={t("files.file")} className="h-10 rounded-xl font-mono text-xs">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -130,7 +132,7 @@ export default function SkillFilesViewer({
         </Select>
       </div>
       <nav
-        aria-label="Files"
+        aria-label={t("files.files")}
         className={cn(
           "scrollbar-muted hidden min-h-0 overflow-y-auto rounded-[1.1rem] bg-muted/40 p-2",
           treeOpen && "md:block",

@@ -1,4 +1,5 @@
 import { useCallback } from "react";
+import { useTranslation } from "react-i18next";
 import type { RealtimeVoice } from "@/shared/lib/consts";
 import type { InferenceRun, MessageOut } from "@/shared/lib/types";
 import { createVoiceModeHandlers } from "@/features/voice/handlers/voice";
@@ -42,20 +43,21 @@ export function useChatVoiceMode({
   // Voice mode runs the real agent: every spoken turn is a message of the
   // conversation, its answer read out as it streams (useVoiceAgentSession).
   const voiceSession = useVoiceAgentSession({ toast, run, messages, sendTurn, stopRun });
+  const { t } = useTranslation("voice");
 
   const handleStartVoiceMode = useCallback(async () => {
     if (!userId) {
       toast({
-        title: "Authentication required",
-        description: "Please sign in again to use voice mode.",
+        title: t("toasts.authRequired.title"),
+        description: t("toasts.authRequired.voiceMode"),
         variant: "destructive",
       });
       return;
     }
     if (!selectedAgent) {
       toast({
-        title: "No agent selected",
-        description: "Choose an agent before starting voice mode.",
+        title: t("toasts.noAgent.title"),
+        description: t("toasts.noAgent.description"),
         variant: "destructive",
       });
       return;
@@ -67,7 +69,7 @@ export function useChatVoiceMode({
       voice: voiceModeVoice,
       conversationId,
     });
-  }, [conversationId, selectedAgent, toast, userId, voiceModeVoice, voiceSession]);
+  }, [conversationId, selectedAgent, t, toast, userId, voiceModeVoice, voiceSession]);
 
   const { handleVoiceMode } = createVoiceModeHandlers({
     toast,

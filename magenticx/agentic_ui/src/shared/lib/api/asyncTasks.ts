@@ -23,6 +23,7 @@ import { transformInferenceRun } from "../consts";
 import { toResumeWireBody, type ResumeInferenceRunBody } from "./inference";
 import { CONVERSATIONS_BASE_PATH, TASKS_BASE_PATH } from "./paths";
 import { runReconnectingStream } from "./reconnecting-stream";
+import { i18n } from "../i18n";
 
 const segment = encodeURIComponent;
 
@@ -37,7 +38,7 @@ export async function listConversationTasks(
     {
       schema: AsyncTaskListSchema,
       signal,
-      fallbackMessage: "Failed to load the background tasks",
+      fallbackMessage: i18n.t("common:errors.api.failedLoadBackgroundTasks"),
     },
   );
 }
@@ -51,7 +52,7 @@ export async function listTaskBusyConversations(userId: string, signal?: AbortSi
   return requestJson(`${TASKS_BASE_PATH}/${segment(userId)}/active-conversations`, {
     schema: TaskBusyConversationsSchema,
     signal,
-    fallbackMessage: "Failed to load the conversations with background tasks",
+    fallbackMessage: i18n.t("common:errors.api.failedLoadConversationsWithBackground"),
   });
 }
 
@@ -61,7 +62,7 @@ export async function cancelAsyncTask(userId: string, taskId: string): Promise<A
     method: "POST",
     csrf: true,
     schema: AsyncTaskSchema,
-    fallbackMessage: "The task could not be stopped",
+    fallbackMessage: i18n.t("common:errors.api.taskCouldNotStopped"),
   });
 }
 
@@ -76,7 +77,7 @@ export async function resumeAsyncTask(
     csrf: true,
     body: toResumeWireBody(body),
     schema: AsyncTaskSchema,
-    fallbackMessage: "Failed to send your decision",
+    fallbackMessage: i18n.t("common:errors.api.failedSendDecision"),
   });
 }
 
@@ -91,7 +92,7 @@ export async function deleteQueuedMessage(
     {
       method: "DELETE",
       csrf: true,
-      fallbackMessage: "The queued message could not be cancelled",
+      fallbackMessage: i18n.t("common:errors.api.queuedMessageCouldNotCancelled"),
     },
   );
 }

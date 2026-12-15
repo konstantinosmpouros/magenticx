@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 
 import { compactConversation, undoCompaction } from "@/shared/lib/api";
 import type { ContextCompactionControl, MessageOut, RunContextUsage } from "@/shared/lib/types";
@@ -45,6 +46,7 @@ export function useConversationCompaction({
 }): ContextCompactionControl | null {
   // Keyed by conversation so switching chats mid-compaction never shows the
   // divider (or holds the composer) in the wrong one.
+  const { t } = useTranslation("chat");
   const [running, setRunning] = useState<{ conversationId: string; messageId: string } | null>(null);
 
   const leaf = activeMessages.length ? activeMessages[activeMessages.length - 1] : null;
@@ -52,18 +54,18 @@ export function useConversationCompaction({
     running && running.conversationId === conversationId ? running.messageId : null;
 
   const disabledReason = useMemo(() => {
-    if (busy) return "Wait for the answer to finish to compact.";
-    if (!context?.compactionPercent) return "This agent doesn't compact its context.";
-    if (!leaf || leaf.sender !== "ai" || leaf.error) return "You can compact after the agent's answer.";
-    if (leaf.streamingStatus && leaf.streamingStatus !== "completed") return "You can compact after a finished answer.";
+    if (busy) return t("compaction.waitForAnswer");
+    if (!context?.compactionPercent) return t("compaction.notSupported");
+    if (!leaf || leaf.sender !== "ai" || leaf.error) return t("compaction.afterAnswer");
+    if (leaf.streamingStatus && leaf.streamingStatus !== "completed") return t("compaction.afterFinished");
     // A manual compaction keeps the latest exchange; with only that one on the
     // branch on screen there is nothing older to summarize.
-    if (activeMessages.length <= 2) return "There is nothing older than the latest exchange to compact yet.";
+    if (activeMessages.length <= 2) return t("compaction.nothingOlder");
     if ((context.percent ?? 0) <= MANUAL_COMPACTION_MIN_PERCENT) {
-      return `Compacting is available once the context passes ${MANUAL_COMPACTION_MIN_PERCENT}%.`;
+      return t("compaction.belowThreshold", { percent: MANUAL_COMPACTION_MIN_PERCENT });
     }
     return null;
-  }, [activeMessages.length, busy, context?.compactionPercent, context?.percent, leaf]);
+  }, [activeMessages.length, busy, context?.compactionPercent, context?.percent, leaf, t]);
 
   const replaceMessage = useCallback(
     (updated: MessageOut) =>
@@ -76,12 +78,12 @@ export function useConversationCompaction({
       if (!userId) return;
       try {
         replaceMessage(await undoCompaction(userId, targetConversationId, messageId));
-        toast({ title: "Compaction undone", variant: "default", duration: 3000 });
+        toast({ title: t("compaction.undone"), variant: "default", duration: 3000 });
       } catch (error) {
-        toastError(toast, "Could not undo the compaction", error);
+        toastError(toast, t("compaction.undoFailed"), error);
       }
     },
-    [replaceMessage, userId],
+    [replaceMessage, t, userId],
   );
 
   const compact = useCallback(() => {
@@ -93,8 +95,8 @@ export function useConversationCompaction({
         const outcome = await compactConversation(userId, target.conversationId, target.messageId);
         if (outcome.status === "nothing_to_compact") {
           toast({
-            title: "Nothing to compact yet",
-            description: "The whole conversation fits in the part that is always kept.",
+            title: t("compaction.nothingToCompact"),
+            description: t("compaction.allKept"),
             variant: "info",
           });
           return;
@@ -102,23 +104,26 @@ export function useConversationCompaction({
         replaceMessage(outcome.message);
         const freed = outcome.message.compaction?.freed ?? 0;
         toast({
-          title: freed > 0 ? `Compacted · ${formatCompactTokens(freed)} tokens freed` : "Compacted",
+          title:
+            freed > 0
+              ? t("compaction.compactedFreed", { tokens: formatCompactTokens(freed) })
+              : t("compaction.compacted"),
           variant: "default",
           duration: UNDO_TOAST_MS,
-          action: { label: "Undo", onClick: () => void undo(target.conversationId, target.messageId) },
+          action: { label: t("compaction.undo"), onClick: () => void undo(target.conversationId, target.messageId) },
         });
       } catch (error) {
-        toastError(toast, "Could not compact the conversation", error);
+        toastError(toast, t("compaction.failed"), error);
       } finally {
         setRunning((current) => (current === target ? null : current));
       }
     })();
-  }, [compactingMessageId, conversationId, disabledReason, leaf, replaceMessage, undo, userId]);
+  }, [compactingMessageId, conversationId, disabledReason, leaf, replaceMessage, t, undo, userId]);
 
   if (!userId || !conversationId) return null;
   return {
     status: compactingMessageId ? "compacting" : "idle",
-    disabledReason: compactingMessageId ? "Compacting…" : disabledReason,
+    disabledReason: compactingMessageId ? t("compaction.compacting") : disabledReason,
     compactingMessageId,
     compact,
   };

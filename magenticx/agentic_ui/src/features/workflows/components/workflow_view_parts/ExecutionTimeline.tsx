@@ -6,6 +6,7 @@ import type { WorkflowTimelineRow } from "@/shared/lib/types";
 import { formatDuration } from "@/features/workflows/lib/format";
 import { EXECUTION_STATUS_META } from "@/features/workflows/lib/status";
 import { StepTile } from "../workflow_parts/KindTile";
+import { useTranslation } from "react-i18next";
 
 /** A row's element by execution id (ids come from the server: no selector strings). */
 const rowElement = (list: HTMLElement | null, executionId: string): HTMLElement | null =>
@@ -47,6 +48,7 @@ export function ExecutionTimeline({
   isLive,
   showTitle = true,
 }: ExecutionTimelineProps) {
+  const { t } = useTranslation("workflows");
   const listRef = React.useRef<HTMLDivElement>(null);
 
   // Keep the selected row in view (auto-follow moves it while live).
@@ -64,7 +66,7 @@ export function ExecutionTimeline({
   };
 
   return (
-    <section aria-label="Execution timeline" className="flex h-full min-h-0 flex-col">
+    <section aria-label={t("timeline.label")} className="flex h-full min-h-0 flex-col">
       <div
         className={cn(
           "flex flex-shrink-0 items-center justify-between gap-2 px-4",
@@ -72,7 +74,7 @@ export function ExecutionTimeline({
         )}
       >
         <h3 className={cn("flex items-center gap-2 text-[13px] font-semibold text-foreground", !showTitle && "sr-only")}>
-          Steps
+          {t("timeline.steps")}
           {rows.length ? (
             <span className="rounded-full bg-muted px-1.5 py-px text-[11px] font-medium tabular-nums text-muted-foreground">
               {rows.length}
@@ -86,20 +88,20 @@ export function ExecutionTimeline({
             className="inline-flex min-h-[2rem] items-center gap-1 rounded-full px-2.5 text-xs font-medium text-primary transition-colors focus-ring [@media(hover:hover)]:hover:bg-primary/10"
           >
             <ArrowDownToLine className="h-3.5 w-3.5" aria-hidden />
-            Follow live
+            {t("timeline.followLive")}
           </button>
         ) : null}
       </div>
 
       {rows.length === 0 ? (
         <p className="px-4 py-6 text-sm text-muted-foreground">
-          {isLive ? "Waiting for the first node to start…" : "This run has no executions."}
+          {isLive ? t("timeline.waitingFirst") : t("timeline.noExecutions")}
         </p>
       ) : (
         <div
           ref={listRef}
           role="listbox"
-          aria-label="Executions"
+          aria-label={t("timeline.executions")}
           className="slim-scrollbar min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-2 pb-3"
           onKeyDown={(event) => {
             if (event.key === "ArrowDown" || event.key === "ArrowUp") {
@@ -187,7 +189,7 @@ export function ExecutionTimeline({
                     </span>
                     {row.passes > 1 ? (
                       <span className="flex-shrink-0 rounded bg-muted/70 px-1.5 py-px text-[11px] tabular-nums text-muted-foreground">
-                        Run {execution.iteration}
+                        {t("templates.run", { index: execution.iteration })}
                       </span>
                     ) : null}
                   </span>
@@ -204,9 +206,9 @@ export function ExecutionTimeline({
                   </span>
                 </span>
 
-                <span className="flex flex-shrink-0 items-center pl-2 text-xs tabular-nums text-muted-foreground" title={meta.label}>
+                <span className="flex flex-shrink-0 items-center pl-2 text-xs tabular-nums text-muted-foreground" title={t(meta.label)}>
                   {duration ?? null}
-                  <span className="sr-only">{meta.label}</span>
+                  <span className="sr-only">{t(meta.label)}</span>
                 </span>
               </div>
             );

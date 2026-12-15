@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
+import type { ParseKeys } from "i18next";
 import type { LucideIcon } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import {
   AlertCircle,
   AlertTriangle,
@@ -16,11 +18,13 @@ import {
 
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shared/ui/select";
 import { Skeleton } from "@/shared/ui/skeleton";
+import { useFormatters } from "@/shared/hooks/useFormatters";
 import { cn, formatCompactTokens, formatModelTime, formatSeconds } from "@/shared/lib/utils";
 import type { UsageRange } from "@/shared/lib/api";
 import type { UsageAgentGroup, UsageAgentKind, UsageToolBreakdown } from "@/shared/lib/types";
 import {
-  RANGE_OPTIONS,
+  RANGE_VALUES,
+  rangeLabel,
   contextFill,
   formatPercent,
   ratio,
@@ -42,15 +46,16 @@ import { PREMIUM_MENU_CLASS } from "@/shared/ui/premium-modal-shell";
 
 const EYEBROW = "text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground";
 
-/** "vs last week", said once for every number that shows it. */
-const VS_LAST_WEEK = "vs last week: the last 7 days against the 7 days before, (this − before) ÷ before. Shown on 7 days only.";
+type SettingsKey = ParseKeys<"settings">;
 
 /** The ? beside a number or heading, in the Settings shell's dark menu style. */
 export function Help({ label, text, withChange = false }: { label: string; text: string; withChange?: boolean }) {
+  const { t } = useTranslation("settings");
   return (
     <HelpTip label={label} contentClassName={PREMIUM_MENU_CLASS}>
       <p>{text}</p>
-      {withChange ? <p className="mt-1.5">{VS_LAST_WEEK}</p> : null}
+      {/* "vs last week", said once for every number that shows it. */}
+      {withChange ? <p className="mt-1.5">{t("usage.vsLastWeekHelp")}</p> : null}
     </HelpTip>
   );
 }
@@ -87,6 +92,7 @@ export function Stat({
   hint?: string;
   slowerIsWorse?: boolean;
 }) {
+  const { t } = useTranslation("settings");
   const Icon = change?.direction === "up" ? ArrowUpRight : change?.direction === "down" ? ArrowDownRight : Minus;
   const warn = slowerIsWorse && change?.direction === "up";
   return (
@@ -107,7 +113,7 @@ export function Stat({
               <Icon className="size-3" aria-hidden />
               {change.label}
             </span>
-            vs last week
+            {t("usage.vsLastWeek")}
           </>
         ) : hint ? (
           <span className="truncate">{hint}</span>
@@ -126,8 +132,22 @@ export function Share({ fraction }: { fraction: number }) {
   );
 }
 
+/** What a ShowAll row counts: its "Show all N …" sentence is one key per noun. */
+export type ShowAllNoun = "agents" | "tools" | "models" | "conversations" | "answers";
+
 /** The row at the foot of a short list that opens it in full (and closes it again). */
-export function ShowAll({ open, total, noun, onToggle }: { open: boolean; total: number; noun: string; onToggle: () => void }) {
+export function ShowAll({
+  open,
+  total,
+  noun,
+  onToggle,
+}: {
+  open: boolean;
+  total: number;
+  noun: ShowAllNoun;
+  onToggle: () => void;
+}) {
+  const { t } = useTranslation("settings");
   return (
     <button
       type="button"
@@ -135,13 +155,15 @@ export function ShowAll({ open, total, noun, onToggle }: { open: boolean; total:
       onClick={onToggle}
       className="w-full px-4 py-2.5 text-left text-[12.5px] font-medium text-primary transition-colors hover:bg-[hsl(var(--hover-surface))] focus-ring"
     >
-      {open ? "Show fewer" : `Show all ${total} ${noun}`}
+      {open ? t("usage.showFewer") : t(`usage.showAll.${noun}`, { n: total })}
     </button>
   );
 }
 
 /** The short tools list: name, share bar, calls and how often they failed. */
 export function ToolRows({ tools }: { tools: UsageToolBreakdown[] }) {
+  const { t } = useTranslation("settings");
+  const format = useFormatters();
   const largest = Math.max(1, ...tools.map((tool) => tool.calls));
   return (
     <>
@@ -154,9 +176,11 @@ export function ToolRows({ tools }: { tools: UsageToolBreakdown[] }) {
               <Share fraction={tool.calls / largest} />
             </span>
             <span className="shrink-0 text-right tabular-nums">
-              <span className="block text-[13px] font-semibold text-foreground">{tool.calls.toLocaleString()} calls</span>
+              <span className="block text-[13px] font-semibold text-foreground">
+                {t("usage.calls", { count: tool.calls, formatted: format.number(tool.calls) })}
+              </span>
               <span className={cn("block text-[11.5px]", tool.errors > 0 ? "text-warning" : "text-muted-foreground")}>
-                {tool.errors > 0 ? `${formatPercent(failRate)} fail` : "no errors"}
+                {tool.errors > 0 ? t("usage.failRate", { rate: formatPercent(failRate) }) : t("usage.noErrors")}
               </span>
             </span>
           </div>
@@ -233,18 +257,19 @@ export function Segmented<T extends string>({
 }
 
 export function RangeSelect({ value, onChange }: { value: UsageRange; onChange: (range: UsageRange) => void }) {
+  const { t } = useTranslation("settings");
   return (
     <Select value={value} onValueChange={(next) => onChange(next as UsageRange)}>
       <SelectTrigger
-        aria-label="Time range"
+        aria-label={t("usage.timeRange")}
         className="h-9 w-auto min-w-[9.5rem] gap-2 rounded-xl border-border/60 bg-background/60 px-3 text-xs font-medium"
       >
         <SelectValue />
       </SelectTrigger>
       <SelectContent className={`${PREMIUM_MENU_CLASS} z-[90] rounded-xl border border-border/60 bg-popover text-foreground shadow-lg`}>
-        {RANGE_OPTIONS.map((option) => (
-          <SelectItem key={option.value} value={option.value} className="rounded-lg text-xs">
-            {option.label}
+        {RANGE_VALUES.map((range) => (
+          <SelectItem key={range} value={range} className="rounded-lg text-xs">
+            {rangeLabel(range)}
           </SelectItem>
         ))}
       </SelectContent>
@@ -267,31 +292,33 @@ export function ShareBar({ fraction, className }: { fraction: number; className?
 
 /** How full a conversation's context window was on its last answer. */
 export function FillBar({ tokens, window }: { tokens: number | null; window: number | null }) {
+  const { t } = useTranslation("settings");
   const fill = contextFill(tokens, window);
   if (fill === null) return <span className="text-xs text-muted-foreground">—</span>;
   const tone = fill >= 0.87 ? "bg-destructive" : fill >= 0.7 ? "bg-warning" : "bg-primary";
   return (
-    <span className="flex items-center gap-2" title={`${formatCompactTokens(tokens ?? 0)} of ${formatCompactTokens(window ?? 0)}`}>
+    <span className="flex items-center gap-2" title={t("usage.fillOf", { used: formatCompactTokens(tokens ?? 0), total: formatCompactTokens(window ?? 0) })}>
       <span className="h-1.5 w-14 overflow-hidden rounded-full bg-background/70" aria-hidden>
         <span className={cn("block h-full w-full origin-left rounded-full", tone)} style={{ transform: `scaleX(${fill})` }} />
       </span>
-      <span className="w-9 text-right text-xs tabular-nums text-muted-foreground">{Math.round(fill * 100)}%</span>
+      <span className="w-9 text-right text-xs tabular-nums text-muted-foreground">{formatPercent(fill)}</span>
     </span>
   );
 }
 
-const KIND_META: Record<UsageAgentKind, { label: string; icon: LucideIcon; tone: string }> = {
-  platform: { label: "Platform", icon: Layers, tone: "bg-primary/10 text-primary" },
-  custom: { label: "Custom", icon: Wand2, tone: "bg-accent text-accent-foreground" },
-  deleted: { label: "Deleted", icon: Archive, tone: "bg-muted text-muted-foreground" },
+const KIND_META: Record<UsageAgentKind, { label: SettingsKey; icon: LucideIcon; tone: string }> = {
+  platform: { label: "usage.kind.platform", icon: Layers, tone: "bg-primary/10 text-primary" },
+  custom: { label: "usage.kind.custom", icon: Wand2, tone: "bg-accent text-accent-foreground" },
+  deleted: { label: "usage.kind.deleted", icon: Archive, tone: "bg-muted text-muted-foreground" },
 };
 
 export function AgentKindBadge({ kind }: { kind: UsageAgentKind }) {
+  const { t } = useTranslation("settings");
   const meta = KIND_META[kind];
   return (
     <span className={cn("inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium", meta.tone)}>
       <meta.icon className="h-3 w-3" aria-hidden />
-      {meta.label}
+      {t(meta.label)}
     </span>
   );
 }
@@ -307,13 +334,14 @@ export function AgentGroupTable({
   groups: UsageAgentGroup[];
   onOpenAgent?: (group: UsageAgentGroup) => void;
 }) {
+  const { t } = useTranslation("settings");
   const largest = Math.max(1, ...groups.map((g) => g.inputTokens + g.outputTokens));
   return (
     <SoftPanel className="divide-y divide-border/40 overflow-hidden">
       <div className="hidden grid-cols-[minmax(0,1fr)_4rem_5rem_4.5rem_4.5rem] gap-3 px-5 py-2.5 sm:grid">
-        {["Agent · model", "Calls", "Tokens", "Cached", "Time"].map((heading, index) => (
+        {(["agentModel", "calls", "tokens", "cached", "time"] as const).map((heading, index) => (
           <span key={heading} className={cn(EYEBROW, index > 0 && "text-right")}>
-            {heading}
+            {t(`usage.table.${heading}`)}
           </span>
         ))}
       </div>
@@ -328,7 +356,7 @@ export function AgentGroupTable({
             ) : null}
             <span className="truncate text-sm font-medium text-foreground">
               {group.agentName}
-              {group.scope === "main" ? <span className="text-muted-foreground"> (main)</span> : null}
+              {group.scope === "main" ? <span className="text-muted-foreground"> {t("usage.main")}</span> : null}
             </span>
             {group.model ? (
               <span className="shrink-0 rounded-md bg-background/70 px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground">
@@ -347,7 +375,7 @@ export function AgentGroupTable({
                   type="button"
                   onClick={() => onOpenAgent?.(group)}
                   className="min-w-0 rounded-md text-left hover:underline focus-ring"
-                  aria-label={`Open ${group.agentName}`}
+                  aria-label={t("usage.openAgent", { name: group.agentName })}
                 >
                   {name}
                 </button>
@@ -355,7 +383,7 @@ export function AgentGroupTable({
                 name
               )}
               <span className="text-right text-muted-foreground sm:text-foreground">
-                <span className="sm:hidden">{group.calls} calls · </span>
+                <span className="sm:hidden">{t("usage.callsShort", { n: group.calls })}</span>
                 <span className="hidden sm:inline">{group.calls}</span>
                 <span className="sm:hidden">{formatCompactTokens(tokens)}</span>
               </span>
@@ -384,7 +412,9 @@ export function TokensCell({ tokens }: { tokens: number }) {
 
 /** A quiet mark that some of a row's calls ended at the model's output limit. */
 export function TruncatedMark({ count }: { count: number }) {
-  const label = `${count.toLocaleString()} ${count === 1 ? "call" : "calls"} cut off at the output limit`;
+  const { t } = useTranslation("settings");
+  const format = useFormatters();
+  const label = t("usage.truncatedMark", { count, formatted: format.number(count) });
   return (
     <span className="inline-flex shrink-0 items-center text-warning" title={label}>
       <AlertTriangle className="h-3.5 w-3.5" aria-hidden />
@@ -405,17 +435,27 @@ export function TruncationNote({
 }: {
   truncatedCalls: number;
   modelCalls: number;
-  scope: string;
+  /** Where the calls were: this conversation, or the last 30 days. */
+  scope: "conversation" | "last30";
 }) {
+  const { t } = useTranslation("settings");
+  const format = useFormatters();
   if (truncatedCalls <= 0) return null;
   const rate = truncationRate({ truncatedCalls, modelCalls });
-  const one = truncatedCalls === 1;
+  const sentence = t(`usage.truncation.${scope}`, {
+    count: truncatedCalls,
+    formatted: format.number(truncatedCalls),
+  });
   return (
     <p className="flex items-start gap-2 text-xs text-muted-foreground">
       <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-warning" aria-hidden />
       <span>
-        {truncatedCalls.toLocaleString()} model {one ? "call" : "calls"} {scope} hit the output limit and{" "}
-        {one ? "was" : "were"} cut off{rate !== null ? ` (${formatPercent(rate)} of calls)` : ""}.
+        {rate !== null
+          ? t("usage.truncation.withRate", {
+              sentence,
+              rate: t("usage.truncation.rate", { rate: formatPercent(rate) }),
+            })
+          : t("usage.truncation.plain", { sentence })}
       </span>
     </p>
   );
@@ -427,14 +467,16 @@ export function TruncationNote({
  * the two read together; on a phone the figures wrap under the name.
  */
 export function ToolTable({ tools }: { tools: UsageToolBreakdown[] }) {
+  const { t } = useTranslation("settings");
+  const format = useFormatters();
   const largest = Math.max(1, ...tools.map((tool) => tool.calls));
   const columns = "sm:grid-cols-[minmax(0,1fr)_4rem_4.5rem_4.5rem_5.5rem]";
   return (
     <SoftPanel className="divide-y divide-border/40 overflow-hidden">
       <div className={cn("hidden gap-3 px-5 py-2.5 sm:grid", columns)}>
-        {["Tool", "Calls", "Errors", "Avg time", "Avg output"].map((heading, index) => (
+        {(["tool", "calls", "errors", "avgTime", "avgOutput"] as const).map((heading, index) => (
           <span key={heading} className={cn(EYEBROW, index > 0 && "text-right")}>
-            {heading}
+            {t(`usage.table.${heading}`)}
           </span>
         ))}
       </div>
@@ -453,13 +495,13 @@ export function ToolTable({ tools }: { tools: UsageToolBreakdown[] }) {
               <span className="truncate font-mono text-sm text-foreground">{tool.toolName}</span>
               <span className="text-right text-muted-foreground sm:text-foreground">
                 <span className="sm:hidden">
-                  {tool.calls.toLocaleString()} calls · {errors} errors
+                  {t("usage.toolRowShort", { calls: format.number(tool.calls), errors })}
                 </span>
-                <span className="hidden sm:inline">{tool.calls.toLocaleString()}</span>
+                <span className="hidden sm:inline">{format.number(tool.calls)}</span>
               </span>
               <span
                 className={cn("hidden text-right sm:block", tool.errors > 0 ? "text-warning" : "text-muted-foreground")}
-                title={`${tool.errors.toLocaleString()} of ${tool.calls.toLocaleString()} calls failed`}
+                title={t("usage.toolFailed", { errors: format.number(tool.errors), calls: format.number(tool.calls) })}
               >
                 {errors}
               </span>
@@ -467,7 +509,7 @@ export function ToolTable({ tools }: { tools: UsageToolBreakdown[] }) {
                 {duration === null ? "—" : formatSeconds(duration)}
               </span>
               <span className="hidden text-right text-muted-foreground sm:block">
-                {output === null ? "—" : `${formatCompactTokens(output)} chars`}
+                {output === null ? "—" : t("usage.chars", { n: formatCompactTokens(output) })}
               </span>
             </div>
             <ShareBar fraction={tool.calls / largest} />
@@ -480,12 +522,13 @@ export function ToolTable({ tools }: { tools: UsageToolBreakdown[] }) {
 
 /** A page's Tools section: the table, or a plain word on why it is empty. */
 export function ToolsSection({ tools, detail }: { tools: UsageToolBreakdown[]; detail: string }) {
+  const { t } = useTranslation("settings");
   return (
     <section className="space-y-4">
-      <SectionTitle title="Tools" detail={detail} />
+      <SectionTitle title={t("usage.tools")} detail={detail} />
       {tools.length === 0 ? (
-        <UsageEmpty icon={Wrench} title="No tool calls recorded">
-          Tool calls are timed from this update onward; answers that use a tool will fill this in.
+        <UsageEmpty icon={Wrench} title={t("usage.noTools")}>
+          {t("usage.noToolsBody")}
         </UsageEmpty>
       ) : (
         <ToolTable tools={tools} />
@@ -496,13 +539,14 @@ export function ToolsSection({ tools, detail }: { tools: UsageToolBreakdown[]; d
 
 /** Coverage, said plainly: the split, calls and time exist only for newer answers. */
 export function CoverageNote({ detailed, total }: { detailed: number; total: number }) {
+  const { t } = useTranslation("settings");
+  const format = useFormatters();
   if (total === 0 || detailed >= total) return null;
   return (
     <p className="flex items-start gap-2 text-xs text-muted-foreground">
       <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
       <span>
-        Model calls, time and the agent split are recorded from Oct 8 onward — {detailed.toLocaleString()} of{" "}
-        {total.toLocaleString()} answers here have them. Token totals include every answer.
+        {t("usage.coverage", { detailed: format.number(detailed), total: format.number(total) })}
       </span>
     </p>
   );
@@ -521,6 +565,7 @@ export function UsageEmpty({ icon: Icon, title, children }: { icon: LucideIcon; 
 }
 
 export function UsageError({ message, onRetry }: { message: string; onRetry: () => void }) {
+  const { t } = useTranslation("settings");
   return (
     <SoftPanel className="flex items-center justify-between gap-4 px-5 py-4">
       <div className="flex min-w-0 items-center gap-3" role="alert">
@@ -532,7 +577,7 @@ export function UsageError({ message, onRetry }: { message: string; onRetry: () 
         onClick={onRetry}
         className="shrink-0 rounded-full bg-background/70 px-3 py-1.5 text-xs font-semibold text-foreground transition-colors hover:bg-background focus-ring"
       >
-        Retry
+        {t("usage.retry")}
       </button>
     </SoftPanel>
   );

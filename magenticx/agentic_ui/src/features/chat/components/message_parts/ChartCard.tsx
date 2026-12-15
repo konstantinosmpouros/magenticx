@@ -1,3 +1,5 @@
+import { useTranslation } from "react-i18next";
+import { formatCompactNumber } from "@/shared/lib/i18n/format";
 import { useCallback, useMemo, useRef, useState } from "react";
 import {
   Area,
@@ -59,9 +61,8 @@ const PALETTE_SIZE = 5;
 const seriesColor = (index: number) => `hsl(var(--chart-${(index % PALETTE_SIZE) + 1}))`;
 
 // The donut centre has room for a number, not a sentence — 1.2M reads where
-// 1204893 does not. Locale-aware so a Greek viewer sees Greek grouping.
-const formatCompact = (value: number) =>
-  new Intl.NumberFormat(undefined, { notation: "compact", maximumFractionDigits: 1 }).format(value);
+// 1204893 does not. In the interface language, so a Greek viewer sees Greek grouping.
+const formatCompact = (value: number) => formatCompactNumber(value);
 
 const StackedBarValueLabel = ({ viewBox, value }: LabelProps) => {
   const layout = getStackedBarLabelLayout(viewBox, value);
@@ -102,6 +103,7 @@ const StackedBarValueLabel = ({ viewBox, value }: LabelProps) => {
 export function ChartCard({ block }: ChartCardProps) {
   const figureRef = useRef<HTMLElement>(null);
   const [exporting, setExporting] = useState(false);
+  const { t } = useTranslation("chat");
   const isMobile = useIsMobile();
   const { toast } = useToast();
 
@@ -114,11 +116,11 @@ export function ChartCard({ block }: ChartCardProps) {
     try {
       await downloadChartPng(figure, block);
     } catch (error) {
-      toastError(toast, "Could not save the chart", error);
+      toastError(toast, t("chart.saveFailed"), error);
     } finally {
       setExporting(false);
     }
-  }, [block, exporting, toast]);
+  }, [block, exporting, t, toast]);
 
   // Pie and radial colour per ROW, and their legend/tooltip look entries up by
   // CATEGORY name (`nameKey`), not by series key. Keying the config by series
@@ -418,7 +420,7 @@ export function ChartCard({ block }: ChartCardProps) {
             type="button"
             onClick={exportPng}
             disabled={exporting}
-            aria-label={`Download ${block.title} as an image`}
+            aria-label={t("chart.download", { title: block.title })}
             className="flex h-7 w-7 items-center justify-center rounded-full border border-border/50 bg-background/90 text-foreground shadow-sm backdrop-blur-sm transition hover:scale-105 hover:text-primary focus-ring disabled:cursor-not-allowed disabled:opacity-60 relative touch-hit"
           >
             {exporting ? (
@@ -432,7 +434,7 @@ export function ChartCard({ block }: ChartCardProps) {
         <figcaption className="mb-2 pr-9">
           <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-primary/70">
             <BarChart3 size={11} aria-hidden="true" />
-            <span>Chart</span>
+            <span>{t("chart.label")}</span>
           </div>
           <div className="mt-1.5 truncate text-sm font-semibold text-foreground">{block.title}</div>
           {block.subtitle ? (
@@ -448,7 +450,7 @@ export function ChartCard({ block }: ChartCardProps) {
           // assistant text describes the finding, and the tool prompts the
           // agent to do exactly that. The title still names it.
           role="img"
-          aria-label={block.subtitle ? `${block.title}. ${block.subtitle}` : block.title}
+          aria-label={block.subtitle ? t("chart.aria", { title: block.title, subtitle: block.subtitle }) : block.title}
         >
           {body()}
         </ChartContainer>

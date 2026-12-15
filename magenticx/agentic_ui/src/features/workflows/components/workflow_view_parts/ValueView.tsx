@@ -10,6 +10,7 @@ import {
   recordColumns,
   valueShape,
 } from "@/features/workflows/lib/valueView";
+import { useTranslation } from "react-i18next";
 
 /** Markdown at a panel's scale: the chat's Response with its headings brought down to body size. */
 const MARKDOWN_CLASS =
@@ -19,6 +20,7 @@ const MARKDOWN_CLASS =
 const FOLDED_HEIGHT = 288;
 
 export function MarkdownBlock({ text }: { text: string }) {
+  const { t } = useTranslation("workflows");
   const ref = React.useRef<HTMLDivElement>(null);
   const [full, setFull] = React.useState(0);
   const [open, setOpen] = React.useState(false);
@@ -63,7 +65,7 @@ export function MarkdownBlock({ text }: { text: string }) {
             className={cn("h-3.5 w-3.5 transition-transform duration-300", open && "rotate-180")}
             aria-hidden
           />
-          {open ? "Show less" : "Show more"}
+          {open ? t("tree.showLess") : t("tree.showMore")}
         </button>
       ) : null}
     </div>
@@ -75,6 +77,7 @@ function EmptyValue() {
 }
 
 function BooleanValue({ value }: { value: boolean }) {
+  const { t } = useTranslation("workflows");
   const Icon = value ? Check : X;
   return (
     <span
@@ -84,7 +87,7 @@ function BooleanValue({ value }: { value: boolean }) {
       )}
     >
       <Icon className="h-3 w-3" aria-hidden />
-      {value ? "Yes" : "No"}
+      {value ? t("values.yes") : t("values.no")}
     </span>
   );
 }
@@ -229,13 +232,14 @@ const ITEMS_SHOWN = 10;
 
 /** A list of nested values: one quiet card per item, numbered. */
 function Items({ items, depth }: { items: readonly unknown[]; depth: number }) {
+  const { t } = useTranslation("workflows");
   const [all, setAll] = React.useState(false);
   const shown = all ? items : items.slice(0, ITEMS_SHOWN);
   return (
     <div className="min-w-0 space-y-2">
       {shown.map((item, index) => (
         <div key={index} className="min-w-0 rounded-xl border border-border/50 bg-muted/[0.15] px-3 py-2">
-          <p className="mb-1 text-[11px] font-medium text-muted-foreground">Item {index + 1}</p>
+          <p className="mb-1 text-[11px] font-medium text-muted-foreground">{t("tree.item", { index: index + 1 })}</p>
           <Readable value={item} depth={Math.max(depth, 1) + 1} />
         </div>
       ))}
@@ -245,7 +249,7 @@ function Items({ items, depth }: { items: readonly unknown[]; depth: number }) {
           onClick={() => setAll((current) => !current)}
           className="rounded-full px-2 py-1 text-xs font-medium text-primary transition-colors focus-ring [@media(hover:hover)]:hover:bg-primary/10 [@media(pointer:coarse)]:min-h-11"
         >
-          {all ? "Show less" : `Show all ${items.length}`}
+          {all ? t("tree.showLess") : t("tree.showAll", { count: items.length })}
         </button>
       ) : null}
     </div>

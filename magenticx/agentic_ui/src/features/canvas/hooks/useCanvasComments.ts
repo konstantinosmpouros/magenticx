@@ -8,6 +8,7 @@ import {
   updateDocumentComment,
 } from "@/shared/lib/api";
 import { useToast } from "@/shared/hooks/use-toast";
+import { i18n } from "@/shared/lib/i18n";
 import { toastError } from "@/shared/lib/toast";
 import type {
   CanvasComment,
@@ -134,13 +135,13 @@ export function useCanvasComments(userId: string, conversationId: string, path: 
   /** Starts a thread on a passage of `version`; resolves to the saved thread, or null when refused. */
   const createThread = useCallback(
     (version: number, anchor: CanvasCommentAnchor, body: string) =>
-      add({ version, anchor, body }, "Couldn't add the comment"),
+      add({ version, anchor, body }, i18n.t("canvas:comments.errors.add")),
     [add],
   );
 
   const reply = useCallback(
     (thread: CanvasComment, body: string) =>
-      add({ version: thread.version, parentId: thread.id, body }, "Couldn't send the reply"),
+      add({ version: thread.version, parentId: thread.id, body }, i18n.t("canvas:comments.errors.reply")),
     [add],
   );
 
@@ -179,13 +180,15 @@ export function useCanvasComments(userId: string, conversationId: string, path: 
       patch(
         thread,
         { status },
-        status === "resolved" ? "Couldn't resolve the thread" : "Couldn't reopen the thread",
+        status === "resolved"
+          ? i18n.t("canvas:comments.errors.resolve")
+          : i18n.t("canvas:comments.errors.reopen"),
       ),
     [patch],
   );
 
   const editBody = useCallback(
-    (comment: CanvasComment, body: string) => patch(comment, { body }, "Couldn't edit the comment"),
+    (comment: CanvasComment, body: string) => patch(comment, { body }, i18n.t("canvas:comments.errors.edit")),
     [patch],
   );
 
@@ -204,7 +207,7 @@ export function useCanvasComments(userId: string, conversationId: string, path: 
             a.createdAt.localeCompare(b.createdAt),
           ),
         );
-        toastError(toast, "Couldn't delete the comment", error);
+        toastError(toast, i18n.t("canvas:comments.errors.delete"), error);
       }
     },
     [edit, queryClient, key, toast, userId, conversationId, messageId],
@@ -223,7 +226,7 @@ export function useCanvasComments(userId: string, conversationId: string, path: 
     open: threads.open,
     resolved: threads.resolved,
     loading: query.isPending,
-    errorMessage: query.isError ? (query.error?.message ?? "Failed to load the comments") : null,
+    errorMessage: query.isError ? (query.error?.message ?? i18n.t("canvas:comments.errors.load")) : null,
     retry: query.refetch,
     refresh,
     createThread,

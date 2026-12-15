@@ -27,6 +27,7 @@ import { StepRunSettings } from "./StepRunSettings";
 import { StepSamples } from "./StepSamples";
 import { StepTestSection } from "./StepTestSection";
 import { TriggerStarts } from "./TriggerStarts";
+import { useTranslation } from "react-i18next";
 
 /** The header's ‹ ›: small, with a 36px hit area on touch screens. */
 const NAV_BUTTON =
@@ -90,6 +91,7 @@ export function StepWizard({
   /** Execute, pins (plan 50 R7). */
   test: StepWizardTest;
 }) {
+  const { t } = useTranslation("workflows");
   const kindLabel = info?.label ?? kindInfoOf(catalog, node.kind)?.label ?? humanizeKind(node.kind);
   const taken = React.useMemo(
     () => new Set(spec.nodes.map((other) => other.id).filter((id) => id !== node.id)),
@@ -185,23 +187,23 @@ export function StepWizard({
                           type="button"
                           onClick={nav.prev}
                           className={NAV_BUTTON}
-                          aria-label="Previous step in the workflow"
+                          aria-label={t("stepWizard.prev")}
                         >
                           <ChevronLeft className="h-3.5 w-3.5" aria-hidden />
                         </button>
                       </TooltipTrigger>
                       <TooltipContent>
-                        Previous step in the workflow · {((nav.index - 1 + nav.total) % nav.total) + 1} of {nav.total}
+                        {t("stepWizard.prevTip", { n: ((nav.index - 1 + nav.total) % nav.total) + 1, total: nav.total })}
                       </TooltipContent>
                     </Tooltip>
                     <Tooltip>
                       <TooltipTrigger asChild>
-                        <button type="button" onClick={nav.next} className={NAV_BUTTON} aria-label="Next step in the workflow">
+                        <button type="button" onClick={nav.next} className={NAV_BUTTON} aria-label={t("stepWizard.next")}>
                           <ChevronRight className="h-3.5 w-3.5" aria-hidden />
                         </button>
                       </TooltipTrigger>
                       <TooltipContent>
-                        Next step in the workflow · {((nav.index + 1) % nav.total) + 1} of {nav.total}
+                        {t("stepWizard.nextTip", { n: ((nav.index + 1) % nav.total) + 1, total: nav.total })}
                       </TooltipContent>
                     </Tooltip>
                   </span>
@@ -210,7 +212,7 @@ export function StepWizard({
             }
             subtitle={kindLabel}
             onClose={onClose}
-            closeLabel="Close the step editor"
+            closeLabel={t("stepWizard.close")}
           >
             {labelIssues.length ? <FieldIssues issues={labelIssues} /> : null}
             {stepper}

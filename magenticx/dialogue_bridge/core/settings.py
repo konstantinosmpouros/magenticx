@@ -1615,6 +1615,12 @@ class RateLimitSettings(BaseSettings):
     onboarding_read_window_seconds: int = Field(60, validation_alias="ONBOARDING_READ_RATE_LIMIT_WINDOW_SECONDS")
     onboarding_write_max_attempts: int = Field(60, validation_alias="ONBOARDING_WRITE_RATE_LIMIT_MAX_ATTEMPTS")
     onboarding_write_window_seconds: int = Field(60, validation_alias="ONBOARDING_WRITE_RATE_LIMIT_WINDOW_SECONDS")
+    # The interface language (GET/PUT /v1/preferences/{uid}/ui-language,
+    # plan 54): read once per app load, one write per pick in the Language dialog.
+    ui_language_read_max_attempts: int = Field(120, validation_alias="UI_LANGUAGE_READ_RATE_LIMIT_MAX_ATTEMPTS")
+    ui_language_read_window_seconds: int = Field(60, validation_alias="UI_LANGUAGE_READ_RATE_LIMIT_WINDOW_SECONDS")
+    ui_language_write_max_attempts: int = Field(30, validation_alias="UI_LANGUAGE_WRITE_RATE_LIMIT_MAX_ATTEMPTS")
+    ui_language_write_window_seconds: int = Field(60, validation_alias="UI_LANGUAGE_WRITE_RATE_LIMIT_WINDOW_SECONDS")
     thumbnail_max_attempts: int = Field(600, validation_alias="THUMBNAIL_RATE_LIMIT_MAX_ATTEMPTS")
     thumbnail_window_seconds: int = Field(60, validation_alias="THUMBNAIL_RATE_LIMIT_WINDOW_SECONDS")
 

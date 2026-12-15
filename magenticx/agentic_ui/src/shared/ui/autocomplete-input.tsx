@@ -20,6 +20,7 @@
  *   list (`aria-controls`, `aria-activedescendant`).
  */
 import * as React from "react";
+import { useTranslation } from "react-i18next";
 
 import type { PickerSurface } from "@/shared/lib/types";
 import { cn } from "@/shared/lib/utils";
@@ -48,7 +49,7 @@ export function AutocompleteInput({
   value,
   onChange,
   suggestions,
-  listLabel = "Suggestions",
+  listLabel: listLabelProp,
   itemClassName,
   surface,
   onKeyDown,
@@ -56,6 +57,8 @@ export function AutocompleteInput({
   className,
   ...inputProps
 }: AutocompleteInputProps) {
+  const { t } = useTranslation("common");
+  const listLabel = listLabelProp ?? t("autocomplete.suggestions");
   const inputRef = React.useRef<HTMLInputElement>(null);
   const listRef = React.useRef<HTMLDivElement>(null);
   const [open, setOpen] = React.useState(false);

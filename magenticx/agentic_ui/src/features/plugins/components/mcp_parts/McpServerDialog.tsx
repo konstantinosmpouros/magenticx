@@ -1,4 +1,5 @@
 import type { McpCatalogueEntry, McpConnectRequest, McpDuplicate, McpServer } from "@/shared/lib/types";
+import { useTranslation } from "react-i18next";
 import { ResponsiveModal } from "@/shared/ui/responsive-modal";
 import { StepUpNotice } from "@/shared/ui/step-up-notice";
 import { useMcpServerForm } from "@/features/plugins/hooks/useMcpServerForm";
@@ -54,15 +55,20 @@ export function McpServerDialog({
   /** A new server was refused as a duplicate. */
   onDuplicate: (duplicate: McpDuplicate) => void;
 }) {
+  const { t } = useTranslation("plugins");
   const close = () => onOpenChange(false);
   const title =
-    mode.kind === "edit" ? `Edit ${mode.server.name}` : mode.kind === "duplicate" ? "Already added" : "New MCP server";
+    mode.kind === "edit"
+      ? t("dialog.editTitle", { name: mode.server.name })
+      : mode.kind === "duplicate"
+        ? t("dialog.duplicateTitle")
+        : t("dialog.newTitle");
   const description =
     mode.kind === "edit"
-      ? "Saved keys are never shown. Replace or clear them here."
+      ? t("dialog.editDescription")
       : mode.kind === "duplicate"
-        ? "One server, one entry: its tools reach your agents once."
-        : "A remote server that is not in the catalogue, by its URL.";
+        ? t("dialog.duplicateDescription")
+        : t("dialog.newDescription");
 
   return (
     <ResponsiveModal open={open} onOpenChange={onOpenChange} compact={compact} title={title} description={description}>

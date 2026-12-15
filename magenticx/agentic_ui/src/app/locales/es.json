@@ -1,0 +1,64 @@
+{
+  "status": {
+    "live": "En directo"
+  },
+  "notFound": {
+    "eyebrow": "Fuera del mapa",
+    "badge": "{{product}} no encuentra esta ruta",
+    "title": "Página no encontrada",
+    "body": "Buscamos <path>{{path}}</path>, pero no forma parte de este espacio de trabajo. Sigue desde la pantalla de inicio o ve a la documentación.",
+    "alwaysOn": "Sesión siempre activa, a un toque.",
+    "returnHome": "Volver al inicio",
+    "quickRedirects": "Accesos rápidos",
+    "backToChat": "Volver al chat",
+    "backToChatHint": "Vuelve con tus agentes y mensajes.",
+    "switchAccount": "Cambiar de cuenta",
+    "switchAccountHint": "Vuelve a iniciar sesión para renovar tu sesión."
+  },
+  "errorPage": {
+    "eyebrow": "Algo ha salido mal",
+    "badge": "{{product}} ha encontrado un error inesperado",
+    "titleLead": "Fallo detectado",
+    "titleRest": "pero tu sesión está a salvo",
+    "body": "La interfaz ha tenido un problema. Puedes reintentar para recargar la sesión o volver al inicio mientras mantenemos listos los agentes.",
+    "details": "Detalles",
+    "goHome": "Ir al inicio",
+    "recoveryOptions": "Opciones de recuperación",
+    "restart": "Reiniciar la interfaz",
+    "restartHint": "Recarga la sesión y vuelve a conectar tus agentes.",
+    "retry": "Reintentar"
+  },
+  "sharedConv": {
+    "downloadUnavailable": "Descarga no disponible",
+    "downloadUnavailableBody": "Este adjunto compartido no tiene datos descargables.",
+    "signInToContinue": "Inicia sesión para continuar",
+    "signInToContinueBody": "Crea tu propia copia de esta conversación compartida después de iniciar sesión.",
+    "added": "Conversación añadida",
+    "addedBody": "La respuesta del agente ya se está ejecutando en tu espacio de trabajo.",
+    "continueFailed": "No se pudo continuar la conversación",
+    "pleaseTryAgain": "Inténtalo de nuevo.",
+    "sharedConversation": "Conversación compartida",
+    "sharedResponse": "Respuesta compartida",
+    "sharedThread": "Hilo compartido",
+    "home": "Inicio",
+    "loading": "Cargando la conversación compartida...",
+    "shareUnavailable": "Enlace no disponible",
+    "unavailableBody": "Esta conversación compartida no está disponible.",
+    "replyPlaceholder": "Continúa esta conversación en tu espacio de trabajo...",
+    "continueAria": "Continuar la conversación compartida",
+    "creating": "Creando...",
+    "continue": "Continuar"
+  },
+  "documentTitle": {
+    "automations": "Automatizaciones · {{product}}"
+  },
+  "workspace": {
+    "untitledChat": "Chat sin título",
+    "voiceUnavailable": "El modo de voz no está disponible",
+    "approvalModeFailed": "No se pudo cambiar el modo de aprobación",
+    "sessionExpired": "Sesión caducada",
+    "sessionExpiredBody": "Vuelve a iniciar sesión para continuar.",
+    "unknownAgent": "Agente desconocido",
+    "mainAgent": "Agente principal"
+  }
+}

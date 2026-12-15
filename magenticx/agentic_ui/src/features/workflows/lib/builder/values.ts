@@ -6,6 +6,7 @@
  * `formatLoose` is its inverse, so a value survives a round trip through the
  * field unchanged (a string that would read as a number is shown quoted).
  */
+import { wt } from "@/features/workflows/lib/i18n";
 
 const looksJson = (text: string) =>
   /^(-?\d|true$|false$|null$|\{|\[|")/.test(text);
@@ -41,11 +42,15 @@ export function formatLoose(value: unknown): string {
 
 /** A short note on what `parseLoose` made of the text, for the field's hint. */
 export function describeLoose(value: unknown): string {
-  if (value === null) return "empty";
-  if (Array.isArray(value)) return "a list";
-  if (typeof value === "object") return "an object";
-  if (typeof value === "string") return /\{\{/.test(value) ? "text with placeholders" : "text";
-  return typeof value === "number" ? "a number" : typeof value === "boolean" ? "true/false" : typeof value;
+  if (value === null) return wt("values.loose.empty");
+  if (Array.isArray(value)) return wt("values.loose.list");
+  if (typeof value === "object") return wt("values.loose.object");
+  if (typeof value === "string") return wt(/\{\{/.test(value) ? "values.loose.template" : "values.loose.text");
+  return typeof value === "number"
+    ? wt("values.loose.number")
+    : typeof value === "boolean"
+      ? wt("values.loose.boolean")
+      : typeof value;
 }
 
 /**
@@ -63,14 +68,14 @@ export function parseTyped(
   try {
     value = JSON.parse(text);
   } catch {
-    return { ok: false, message: type === "boolean" ? "Write true or false." : `Write valid JSON for a ${type}.` };
+    return { ok: false, message: type === "boolean" ? wt("values.writeBoolean") : wt("values.writeJson", { type }) };
   }
   const fits =
     (type === "number" && typeof value === "number") ||
     (type === "boolean" && typeof value === "boolean") ||
     (type === "array" && Array.isArray(value)) ||
     (type === "object" && Boolean(value) && typeof value === "object" && !Array.isArray(value));
-  return fits ? { ok: true, value } : { ok: false, message: `That isn't a ${type}.` };
+  return fits ? { ok: true, value } : { ok: false, message: wt("values.notType", { type }) };
 }
 
 /** A typed default back to text. */

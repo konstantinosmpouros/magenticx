@@ -40,6 +40,40 @@ class CustomInstructions(BaseModel):
         return "".join(ch for ch in value if ch in "\n\t" or ord(ch) >= 32).strip()
 
 
+# Interface languages the UI ships (plan 54). Kept in lockstep with the UI's
+# registry (`agentic_ui/src/shared/lib/consts/languages.ts`); a vitest reads
+# this tuple and fails when the two drift.
+UiLanguage = Literal["en", "el", "de", "es", "fr", "it", "pt"]
+UI_LANGUAGES: tuple[str, ...] = get_args(UiLanguage)
+
+
+def normalize_ui_language(value: Any) -> str | None:
+    """A stored or sent interface language, or None ("follow the browser").
+
+    Fail-closed like the voice and personality: an unknown code (a language
+    removed in a newer deploy, a hand-edited row) reads as None, never an error.
+    """
+    candidate = value.strip().lower() if isinstance(value, str) else ""
+    return candidate if candidate in UI_LANGUAGES else None
+
+
+class UiLanguageIn(BaseModel):
+    """``PUT /v1/preferences/{user_id}/ui-language``: the interface language, or null for "Auto".
+
+    The key is required (null is a choice, "follow the browser"); an unknown
+    code is a 422.
+    """
+    model_config = ConfigDict(extra="forbid")
+
+    uiLanguage: UiLanguage | None
+
+
+class UiLanguageOut(BaseModel):
+    """The stored interface language; null = follow the browser."""
+
+    uiLanguage: UiLanguage | None = None
+
+
 class UserPreferences(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
@@ -81,6 +115,21 @@ class UserPreferences(BaseModel):
         validation_alias=AliasChoices("voice_mode_voice", "voiceModeVoice"),
         serialization_alias="voiceModeVoice",
     )
+    # The interface language (plan 54); null = follow the browser. Read-only in
+    # this document: the full-replace PUT ignores it, and only
+    # ``PUT …/ui-language`` writes it, so an older cached UI that omits the
+    # field can never reset it.
+    uiLanguage: str | None = Field(
+        default=None,
+        validation_alias=AliasChoices("ui_language", "uiLanguage"),
+        serialization_alias="uiLanguage",
+    )
+
+    @field_validator("uiLanguage", mode="before")
+    @classmethod
+    def _normalize_ui_language(cls, value: Any) -> str | None:
+        """Unknown codes read as None (fail-closed, see ``normalize_ui_language``)."""
+        return normalize_ui_language(value)
 
     @field_validator("personality", mode="before")
     @classmethod

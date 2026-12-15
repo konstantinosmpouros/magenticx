@@ -10,6 +10,8 @@
  * format) disables the days before it; a time earlier on that first day is
  * left to the form's own check, exactly as the native input left it.
  */
+import { useTranslation } from "react-i18next";
+
 import { DEFAULT_PICKER_TIME } from "@/shared/lib/consts";
 import type { PickerSurface } from "@/shared/lib/types";
 import { cn, joinDateTimeValue, splitDateTimeValue, toDateValue } from "@/shared/lib/utils";
@@ -47,6 +49,7 @@ export function DateTimePicker({
   className,
   surface,
 }: DateTimePickerProps) {
+  const { t } = useTranslation("common");
   const { date, time } = splitDateTimeValue(value);
   const firstDay = min ? splitDateTimeValue(min).date : "";
 
@@ -59,7 +62,7 @@ export function DateTimePicker({
         onChange={(nextDate) => onChange(joinDateTimeValue(nextDate, time || DEFAULT_PICKER_TIME))}
         disabled={disabled}
         invalid={invalid}
-        aria-label={label ? `${label}, date` : "Date"}
+        aria-label={label ? t("dateTime.labelDate", { label }) : t("dateTime.date")}
         surface={surface}
         aria-describedby={describedBy}
         className="w-auto min-w-[11.5rem] flex-1"
@@ -70,7 +73,7 @@ export function DateTimePicker({
         onChange={(nextTime) => onChange(joinDateTimeValue(date || firstDay || toDateValue(new Date()), nextTime))}
         disabled={disabled}
         invalid={invalid}
-        aria-label={label ? `${label}, time` : "Time"}
+        aria-label={label ? t("dateTime.labelTime", { label }) : t("dateTime.time")}
         surface={surface}
         aria-describedby={describedBy}
         className="w-[7.5rem] shrink-0"

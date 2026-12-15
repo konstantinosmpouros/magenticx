@@ -101,7 +101,8 @@ export function LegalPage({
             <div className="relative flex flex-wrap items-end justify-between gap-4">
               <div>
                 <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-primary">
-                  Legal
+                  {/* eslint-disable-next-line no-restricted-syntax -- legal pages stay English (plan 54 §1) */}
+                  {"Legal"}
                 </p>
                 <h2 className="mt-2 text-3xl font-semibold tracking-tight text-foreground">
                   {heading}
@@ -111,6 +112,7 @@ export function LegalPage({
                 </p>
               </div>
               <div className="flex flex-col items-end gap-1 text-right">
+                {/* eslint-disable-next-line no-restricted-syntax -- legal pages stay English (plan 54 §1) */}
                 <span className="text-xs text-muted-foreground">Last updated</span>
                 <span className="text-sm font-semibold text-foreground">{lastUpdated}</span>
                 <span className="mt-1 rounded-full border border-border bg-muted px-2.5 py-0.5 text-[11px] font-semibold text-muted-foreground">
@@ -132,7 +134,8 @@ export function LegalPage({
           <aside className="mb-8 lg:mb-0">
             <div className="sticky top-24">
               <p className="mb-3 text-[10px] font-bold uppercase tracking-[0.2em] text-muted-foreground">
-                Contents
+                {/* eslint-disable-next-line no-restricted-syntax -- legal pages stay English (plan 54 §1) */}
+                {"Contents"}
               </p>
               <nav className="space-y-0.5">
                 {sections.map((s, i) => (

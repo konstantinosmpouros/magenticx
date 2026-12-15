@@ -1,6 +1,7 @@
 import * as React from "react";
 import * as RechartsPrimitive from "recharts";
 
+import { useFormatters } from "@/shared/hooks/useFormatters";
 import { cn } from "@/shared/lib/utils";
 
 // Format: { THEME_NAME: CSS_SELECTOR }
@@ -122,6 +123,7 @@ const ChartTooltipContent = React.forwardRef<
     ref,
   ) => {
     const { config } = useChart();
+    const format = useFormatters();
 
     const tooltipLabel = React.useMemo(() => {
       if (hideLabel || !payload?.length) {
@@ -220,7 +222,7 @@ const ChartTooltipContent = React.forwardRef<
                       </div>
                       {item.value && (
                         <span className="font-mono font-medium tabular-nums text-foreground">
-                          {item.value.toLocaleString()}
+                          {typeof item.value === "number" ? format.number(item.value) : item.value}
                         </span>
                       )}
                     </div>

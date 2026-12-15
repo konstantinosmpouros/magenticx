@@ -2,6 +2,7 @@
 // flashes and is the pet — the welcome's own moment, around the shared Companion.
 import { useEffect, useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
+import { useTranslation } from "react-i18next";
 
 import type { CompanionState } from "@/shared/lib/types";
 import { Companion } from "@/shared/ui/companion";
@@ -16,6 +17,7 @@ const FALL_MS = 900;
  * story dresses it at once.
  */
 export function Arrival({ size, state }: { size: number; state: CompanionState }) {
+  const { t } = useTranslation("auth");
   const reduce = useReducedMotion();
   const [landed, setLanded] = useState(Boolean(reduce));
   useEffect(() => {
@@ -51,7 +53,7 @@ export function Arrival({ size, state }: { size: number; state: CompanionState }
         animate={landed ? { scale: 1, opacity: 1 } : { scale: 0.15, opacity: 0 }}
         transition={{ type: "spring", stiffness: 220, damping: 14 }}
       >
-        <Companion state={landed ? state : "waking"} size={size} glow reactive label="Your companion" />
+        <Companion state={landed ? state : "waking"} size={size} glow reactive label={t("welcome.companion")} />
       </motion.div>
     </div>
   );

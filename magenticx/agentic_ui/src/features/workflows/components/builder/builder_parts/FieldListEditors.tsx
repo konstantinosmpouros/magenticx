@@ -13,6 +13,7 @@ import { issueIsOn } from "@/features/workflows/lib/builder/validate";
 import { formatTyped, parseTyped } from "@/features/workflows/lib/builder/values";
 import { ChoiceSelect } from "./Controls";
 import { EmptyNote, FieldIssues, Toggle } from "./FieldShell";
+import { useTranslation } from "react-i18next";
 
 const TYPE_OPTIONS = VALUE_TYPES.map((type) => ({ value: type, label: type }));
 
@@ -30,6 +31,7 @@ function DefaultField({
   onChange: (value: unknown) => void;
   label: string;
 }) {
+  const { t } = useTranslation("workflows");
   const [text, setText] = React.useState(() => formatTyped(type, value));
   const [error, setError] = React.useState<string | null>(null);
   const written = React.useRef(value);
@@ -57,7 +59,7 @@ function DefaultField({
             setError(parsed.message);
           }
         }}
-        placeholder={type === "string" ? "Default (optional)" : `Default ${type} (JSON)`}
+        placeholder={type === "string" ? t("inputsEditor.defaultOptional") : t("inputsEditor.defaultJson", { type })}
         aria-label={label}
         aria-invalid={Boolean(error) || undefined}
         spellCheck={false}
@@ -81,13 +83,14 @@ function NameField({
   label: string;
   invalid: boolean;
 }) {
+  const { t } = useTranslation("workflows");
   return (
     <input
       id={id}
       value={value}
       onChange={(event) => onChange(event.target.value.replace(/\s+/g, "_"))}
       maxLength={64}
-      placeholder="name"
+      placeholder={t("schema.namePlaceholder")}
       aria-label={label}
       aria-invalid={invalid || undefined}
       spellCheck={false}
@@ -112,6 +115,7 @@ export function InputsEditor({
   issues: readonly WorkflowBuilderIssue[];
   max?: number;
 }) {
+  const { t } = useTranslation("workflows");
   const update = (index: number, patch: Partial<WorkflowInputDef>) =>
     onChange(inputs.map((input, at) => (at === index ? { ...input, ...patch } : input)));
   return (
@@ -121,14 +125,14 @@ export function InputsEditor({
           const at = `inputs[${index}]`;
           const own = issues.filter((issue) => issueIsOn(issue, at));
           return (
-            <div key={`input-${index}`} className="rounded-xl border border-border/60 bg-muted/20 p-2.5" role="group" aria-label={`Input ${index + 1}`}>
+            <div key={`input-${index}`} className="rounded-xl border border-border/60 bg-muted/20 p-2.5" role="group" aria-label={t("inputsEditor.input", { n: index + 1 })}>
               <div className="flex items-center gap-1.5">
                 <div className="min-w-0 flex-1">
                   <NameField
                     id={fieldDomId(null, `${at}.name`)}
                     value={input.name}
                     onChange={(name) => update(index, { name })}
-                    label={`Input ${index + 1} name`}
+                    label={t("inputsEditor.name", { n: index + 1 })}
                     invalid={own.some((issue) => issue.field === `${at}.name`)}
                   />
                 </div>
@@ -139,15 +143,15 @@ export function InputsEditor({
                     options={TYPE_OPTIONS}
                     onChange={(type) => update(index, { type: type as WorkflowValueType, default: null })}
                     small
-                    ariaLabel={`Input ${index + 1} type`}
+                    ariaLabel={t("inputsEditor.type", { n: index + 1 })}
                   />
                 </div>
                 <button
                   type="button"
                   className={cn(ICON_BUTTON, "hover:text-destructive")}
                   onClick={() => onChange(inputs.filter((_, other) => other !== index))}
-                  aria-label={`Remove input ${index + 1}`}
-                  title="Remove input"
+                  aria-label={t("inputsEditor.removeN", { n: index + 1 })}
+                  title={t("inputsEditor.remove")}
                 >
                   <Trash2 className="h-3.5 w-3.5" aria-hidden />
                 </button>
@@ -158,19 +162,19 @@ export function InputsEditor({
                   type={input.type}
                   value={input.default ?? null}
                   onChange={(value) => update(index, { default: value })}
-                  label={`Input ${index + 1} default`}
+                  label={t("inputsEditor.default", { n: index + 1 })}
                 />
                 <label className="flex flex-shrink-0 items-center gap-1.5 text-xs text-muted-foreground">
-                  <Toggle checked={Boolean(input.required)} onChange={(required) => update(index, { required })} label={`Input ${index + 1} required`} />
-                  Required
+                  <Toggle checked={Boolean(input.required)} onChange={(required) => update(index, { required })} label={t("inputsEditor.required", { n: index + 1 })} />
+                  {t("schema.required")}
                 </label>
               </div>
               <input
                 value={input.description ?? ""}
                 onChange={(event) => update(index, { description: event.target.value })}
                 maxLength={500}
-                placeholder="What to enter (shown when running)"
-                aria-label={`Input ${index + 1} description`}
+                placeholder={t("inputsEditor.descriptionPlaceholder")}
+                aria-label={t("inputsEditor.description", { n: index + 1 })}
                 className={cn(INPUT_SM, "mt-1.5")}
               />
               <FieldIssues issues={own} />
@@ -178,7 +182,7 @@ export function InputsEditor({
           );
         })
       ) : (
-        <EmptyNote>No inputs: a run starts with nothing to fill in.</EmptyNote>
+        <EmptyNote>{t("inputsEditor.empty")}</EmptyNote>
       )}
       <button
         type="button"
@@ -187,7 +191,7 @@ export function InputsEditor({
         onClick={() => onChange([...inputs, { name: "", type: "string", required: false, default: null, description: "" }])}
       >
         <Plus className="h-3.5 w-3.5" aria-hidden />
-        Add input
+        {t("inputsEditor.add")}
       </button>
     </div>
   );

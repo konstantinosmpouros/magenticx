@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { useTranslation } from "react-i18next";
 import { Braces, Download, KeyRound, PencilLine } from "lucide-react";
 
 import { CodeView } from "@/shared/ui/code-view";
@@ -10,6 +11,9 @@ import { secretLine } from "@/features/plugins/lib/mcpServers";
 import { TOUCH_HIT_SM } from "@/features/plugins/lib/styles";
 
 /** A quiet action in the file window's title bar. */
+/** The file name, shown as it is in every language. */
+const MCP_JSON = "mcp.json";
+
 const BAR_BUTTON =
   "inline-flex h-7 items-center gap-1.5 rounded-lg px-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-[hsl(var(--hover-surface-strong))] hover:text-foreground focus-ring [&_svg]:size-3.5";
 
@@ -34,6 +38,7 @@ export function McpJsonView({
   onDownload: () => void;
   onEdit: () => void;
 }) {
+  const { t } = useTranslation(["plugins", "common"]);
   const lines = useMemo(() => tokenizeJson(config.json), [config.json]);
   return (
     <div className="space-y-5">
@@ -41,32 +46,32 @@ export function McpJsonView({
         <div className="flex items-center gap-1 border-b border-border/60 bg-background/60 py-1.5 pl-3.5 pr-1.5">
           <Braces className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden />
           <span className="ml-1 min-w-0 flex-1 truncate font-mono text-xs font-semibold text-foreground">
-            mcp.json
+            {MCP_JSON}
           </span>
           <CopyButton text={config.json} className={cn(BAR_BUTTON, TOUCH_HIT_SM)} />
           <button
             type="button"
             onClick={onDownload}
-            aria-label="Download mcp.json"
+            aria-label={t("json.view.downloadLabel")}
             className={cn(BAR_BUTTON, TOUCH_HIT_SM)}
           >
             <Download aria-hidden />
-            Download
+            {t("json.view.download")}
           </button>
           <span aria-hidden className="mx-1 h-4 w-px bg-border" />
           <button
             type="button"
             onClick={onEdit}
-            aria-label="Edit JSON"
+            aria-label={t("json.view.editLabel")}
             className={cn(BAR_BUTTON, TOUCH_HIT_SM, "text-foreground")}
           >
             <PencilLine aria-hidden />
-            Edit
+            {t("common:actions.edit")}
           </button>
         </div>
         <CodeView
           lines={lines}
-          label="mcp.json"
+          label={MCP_JSON}
           className="max-h-[22rem] rounded-none border-0 bg-transparent"
         />
       </div>
@@ -74,7 +79,7 @@ export function McpJsonView({
       <section aria-labelledby="mcp-variables-heading" className="space-y-2.5">
         <div className="flex items-baseline gap-2">
           <h3 id="mcp-variables-heading" className="text-sm font-semibold text-foreground">
-            Variables
+            {t("json.view.variables")}
           </h3>
           <span className="text-[13px] tabular-nums text-muted-foreground">{config.variables.length}</span>
         </div>
@@ -116,7 +121,7 @@ export function McpJsonView({
           </ul>
         ) : (
           <p className="text-[13px] text-muted-foreground">
-            No keys: every server in the file signs in with OAuth or needs none.
+            {t("json.view.noKeys")}
           </p>
         )}
       </section>

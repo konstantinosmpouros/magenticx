@@ -3,6 +3,8 @@
 // area, its name and one line, unfolding what it can do when tapped — on the
 // night sky. The app's cards are panels on the page's surface; these have to
 // glow on the sky.
+import { useTranslation } from "react-i18next";
+
 import { detailIdOf, launchAt } from "@/features/auth/lib/welcome";
 import type { WelcomeArea } from "@/shared/lib/types";
 import { cn } from "@/shared/lib/utils";
@@ -33,9 +35,10 @@ export function StarOrb({ area, open, size = "md" }: { area: WelcomeArea; open: 
 
 /** The "For you" mark beside a name, in the welcome's cyan. */
 export function ForYouMark() {
+  const { t } = useTranslation("auth");
   return (
     <span className="whitespace-nowrap rounded-full bg-[hsl(var(--welcome-for-you)/0.18)] px-[7px] py-px text-[9.5px] font-bold uppercase leading-4 tracking-[0.06em] text-[hsl(var(--welcome-for-you-ink))]">
-      For you
+      {t("welcome.forYou")}
     </span>
   );
 }
@@ -120,6 +123,7 @@ type StarProps = {
  * the label, and tapping again folds it.
  */
 export function TeamStar({ area, index, from, open, onToggle, className }: StarProps) {
+  const { t } = useTranslation("auth");
   const detailId = detailIdOf(area);
   return (
     <div className={cn("flex flex-col items-center", className)}>
@@ -128,7 +132,7 @@ export function TeamStar({ area, index, from, open, onToggle, className }: StarP
         data-team-star=""
         aria-expanded={open}
         aria-controls={detailId}
-        aria-label={`${area.name}: what it can do`}
+        aria-label={t("welcome.starDetail", { name: area.name })}
         onClick={onToggle}
         className="group flex w-full flex-col items-center rounded-2xl text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
       >

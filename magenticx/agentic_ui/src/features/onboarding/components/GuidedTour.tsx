@@ -11,6 +11,7 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ArrowLeft, ArrowRight, X } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 import { useTourTarget } from "@/features/onboarding/hooks/useTourTarget";
 import { holeAround, placeCard, SCREEN_EDGE } from "@/features/onboarding/lib/tourGeometry";
@@ -64,14 +65,15 @@ export type GuidedTourProps = {
 export function GuidedTour({
   steps,
   readyTarget,
-  skipLabel = "Skip",
+  skipLabel,
   onSkip,
-  finishLabel = "Let's go",
+  finishLabel,
   goodbye,
   eyebrow,
   onComplete,
   onExit,
 }: GuidedTourProps) {
+  const { t } = useTranslation("onboarding");
   const reduce = Boolean(useReducedMotion());
   const phone = useViewportWidth() < PHONE_WIDTH;
   const [index, setIndex] = useState(-1);
@@ -249,7 +251,7 @@ export function GuidedTour({
             >
               <div className="flex items-start gap-3">
                 <div className="-ml-1 -mt-0.5 shrink-0">
-                  <Companion state={shown.pet ?? "idle"} size={phone ? 52 : 60} glow={false} reactive label="Your companion" />
+                  <Companion state={shown.pet ?? "idle"} size={phone ? 52 : 60} glow={false} reactive label={t("guide.companion")} />
                 </div>
                 <div className="min-w-0 flex-1 pt-1">
                   {eyebrow ? (
@@ -272,7 +274,7 @@ export function GuidedTour({
                     <button
                       type="button"
                       onClick={close}
-                      aria-label="Close tour"
+                      aria-label={t("guide.close")}
                       className="relative -mr-1.5 -mt-1 grid size-7 place-items-center rounded-full text-muted-foreground after:absolute after:-inset-2 hover:bg-muted hover:text-foreground focus-ring"
                     >
                       <X className="size-4" />
@@ -312,7 +314,7 @@ export function GuidedTour({
                 <div
                   className="flex flex-1 items-center gap-1"
                   role="img"
-                  aria-label={`Step ${shownIndex + 1} of ${steps.length}`}
+                  aria-label={t("guide.stepOf", { current: shownIndex + 1, total: steps.length })}
                 >
                   {steps.map((s, i) => (
                     <motion.span
@@ -328,16 +330,16 @@ export function GuidedTour({
                   ))}
                 </div>
                 {canGoBack ? (
-                  <Button variant="ghost" size="sm" onClick={back} className="h-8 px-2.5 text-muted-foreground" aria-label="Back">
+                  <Button variant="ghost" size="sm" onClick={back} className="h-8 px-2.5 text-muted-foreground" aria-label={t("guide.back")}>
                     <ArrowLeft className="size-4" />
                   </Button>
                 ) : index === 0 ? (
                   <Button variant="ghost" size="sm" onClick={skip} className="h-8 px-2.5 text-xs text-muted-foreground">
-                    {skipLabel}
+                    {skipLabel ?? t("guide.skip")}
                   </Button>
                 ) : null}
                 <Button size="sm" onClick={next} className="h-8 gap-1.5 rounded-full px-3.5">
-                  {step?.cta ?? (last ? finishLabel : "Next")}
+                  {step?.cta ?? (last ? (finishLabel ?? t("guide.finish")) : t("guide.next"))}
                   {last ? null : <ArrowRight className="size-3.5" />}
                 </Button>
               </div>
@@ -359,7 +361,7 @@ export function GuidedTour({
             transition={glide}
           >
             <div className="flex items-center gap-3 rounded-full border border-border bg-card py-2 pl-2 pr-5 text-card-foreground shadow-xl">
-              <Companion state="happy" size={44} glow={false} label="Your companion" />
+              <Companion state="happy" size={44} glow={false} label={t("guide.companion")} />
               <span className="text-sm font-medium">{goodbye}</span>
             </div>
           </motion.div>

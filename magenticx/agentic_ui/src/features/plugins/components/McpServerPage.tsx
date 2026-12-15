@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { useTranslation } from "react-i18next";
 import { Globe, Search } from "lucide-react";
 
 import { Button } from "@/shared/ui/button";
@@ -28,6 +29,7 @@ export default function McpServerPage({
   pmcp: PluginsMcp;
   onBack: () => void;
 }) {
+  const { t } = useTranslation("plugins");
   const { mcp } = pmcp;
   const model = useMemo(
     () => (mcp.data ? serverPageModel(serverId, mcp.data.servers, mcp.data.catalogue) : null),
@@ -36,7 +38,7 @@ export default function McpServerPage({
 
   if (!mcp.data) {
     return mcp.loading ? (
-      <div aria-busy="true" aria-label="Loading the server" className="space-y-4">
+      <div aria-busy="true" aria-label={t("server.loading")} className="space-y-4">
         <div className="h-14 w-14 animate-pulse rounded-2xl bg-muted" />
         <div className="h-4 w-48 animate-pulse rounded bg-muted" />
         <div className="h-3 w-72 animate-pulse rounded bg-muted/70" />
@@ -49,13 +51,13 @@ export default function McpServerPage({
   if (!model) {
     return (
       <div className="rounded-[1.4rem] border border-dashed border-border/70 px-6 py-14 text-center">
-        <p className="text-sm font-semibold text-foreground">This server isn&apos;t here</p>
+        <p className="text-sm font-semibold text-foreground">{t("server.missingTitle")}</p>
         <p className="mx-auto mt-1 max-w-sm text-[13px] text-muted-foreground">
-          It isn&apos;t one of your servers or in the catalogue. It may have been removed.
+          {t("server.missingBody")}
         </p>
         <Button type="button" onClick={onBack} className="mt-4 h-9 gap-1.5 rounded-full px-4 text-[13px] font-semibold">
           <Search aria-hidden />
-          Back to Plugins
+          {t("page.backToPlugins")}
         </Button>
       </div>
     );
@@ -107,22 +109,24 @@ export default function McpServerPage({
 
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="min-w-0 space-y-8">
-          <InfoCard title="Overview" className="[&>div:last-child]:mt-3">
+          <InfoCard title={t("page.overview")} className="[&>div:last-child]:mt-3">
             <div className="space-y-3 text-[14px] leading-relaxed text-foreground/90">
               <p>{model.description}</p>
               {(server?.webSearch ?? entry?.webSearch) ? (
                 <p className="flex items-center gap-1.5 text-muted-foreground">
                   <Globe className="h-3.5 w-3.5 shrink-0" aria-hidden />
-                  It searches the web: its results get source citations in answers.
+                  {t("server.webSearch")}
                 </p>
               ) : null}
               <p className="text-muted-foreground">
                 {model.need === "sign_in"
-                  ? `You sign in with ${model.name} once; agents then act as you, with the access you grant there.`
+                  ? t("server.overview.signIn", { name: model.name })
                   : model.need === "key"
-                    ? `It needs your own API key. The key is stored encrypted and sent only to this server.`
-                    : `No account needed${entry?.key?.optional ? " (a key raises its limits)" : ""}.`}{" "}
-                You choose which agents may use it on each agent&apos;s page.
+                    ? t("server.overview.key")
+                    : entry?.key?.optional
+                      ? t("server.overview.freeOptionalKey")
+                      : t("server.overview.free")}{" "}
+                {t("server.overview.agents")}
               </p>
             </div>
           </InfoCard>

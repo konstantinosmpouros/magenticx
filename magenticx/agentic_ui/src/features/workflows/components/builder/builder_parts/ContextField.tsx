@@ -15,6 +15,7 @@ import {
 import { CODE_KIND } from "@/features/workflows/lib/builder/graph";
 import { asContext, contextPreview, contextStepOptions } from "@/features/workflows/lib/builder/stepData";
 import { EmptyNote } from "./FieldShell";
+import { Trans, useTranslation } from "react-i18next";
 
 /** One step in the "Pick steps" list: its kind's glyph, its label, its id; its place in the order when picked. */
 function StepRow({
@@ -32,6 +33,7 @@ function StepRow({
   note?: string;
   onToggle: () => void;
 }) {
+  const { t } = useTranslation("workflows");
   const meta = kindMeta(option.kind);
   const Glyph = meta.icon;
   const picked = order > 0;
@@ -61,7 +63,7 @@ function StepRow({
         </span>
         {picked ? (
           <span className="flex h-5 min-w-[1.25rem] flex-shrink-0 items-center justify-center rounded-full bg-primary/15 px-1 text-[11px] font-semibold tabular-nums text-primary">
-            <span className="sr-only">order </span>
+            <span className="sr-only">{t("contextField.order")} </span>
             {order}
           </span>
         ) : null}
@@ -93,6 +95,7 @@ export function ContextField({
   nodeId: string;
   describedBy?: string;
 }) {
+  const { t } = useTranslation("workflows");
   const context = asContext(value);
   const set = (patch: Partial<WorkflowContextConfig>) => onChange({ ...context, ...patch });
   const options = spec ? contextStepOptions(spec, nodeId) : [];
@@ -116,7 +119,7 @@ export function ContextField({
   return (
     // `${id}_steps` is where an issue on `context.steps` (the engine's path) moves focus.
     <div id={`${id}_steps`} tabIndex={-1} className="space-y-2.5 outline-none" aria-describedby={describedBy}>
-      <div id={id} role="radiogroup" aria-label="Data from earlier steps" className="grid grid-cols-2 gap-1 rounded-xl border border-border/60 bg-muted/30 p-1">
+      <div id={id} role="radiogroup" aria-label={t("form.context")} className="grid grid-cols-2 gap-1 rounded-xl border border-border/60 bg-muted/30 p-1">
         {CONTEXT_MODES.map((mode) => {
           const active = context.mode === mode.value;
           return (
@@ -133,7 +136,7 @@ export function ContextField({
                   : "text-muted-foreground hover:bg-background/60 hover:text-foreground",
               )}
             >
-              {mode.label}
+              {t(mode.label)}
             </button>
           );
         })}
@@ -141,18 +144,18 @@ export function ContextField({
 
       {context.mode === "last" ? (
         <div className="flex items-center justify-between gap-3 rounded-xl border border-border/60 bg-background/50 px-3 py-1.5">
-          <span className="text-xs text-muted-foreground">How many steps</span>
+          <span className="text-xs text-muted-foreground">{t("contextField.howMany")}</span>
           <div className="flex items-center gap-1">
             <button
               type="button"
               className={ICON_BUTTON}
               onClick={() => set({ count: context.count - 1 })}
               disabled={context.count <= CONTEXT_COUNT_MIN}
-              aria-label="Fewer steps"
+              aria-label={t("contextField.fewer")}
             >
               <Minus className="h-3.5 w-3.5" aria-hidden />
             </button>
-            <output aria-live="polite" aria-label="Steps to send" className="w-6 text-center text-sm font-semibold tabular-nums text-foreground">
+            <output aria-live="polite" aria-label={t("contextField.toSend")} className="w-6 text-center text-sm font-semibold tabular-nums text-foreground">
               {context.count}
             </output>
             <button
@@ -160,7 +163,7 @@ export function ContextField({
               className={ICON_BUTTON}
               onClick={() => set({ count: context.count + 1 })}
               disabled={context.count >= CONTEXT_COUNT_MAX}
-              aria-label="More steps"
+              aria-label={t("contextField.more")}
             >
               <Plus className="h-3.5 w-3.5" aria-hidden />
             </button>
@@ -170,7 +173,7 @@ export function ContextField({
 
       {context.mode === "steps" ? (
         options.length || strays.length ? (
-          <ul className="max-h-60 space-y-0.5 overflow-y-auto rounded-xl border border-border/60 bg-background/50 p-1" aria-label="Steps to send">
+          <ul className="max-h-60 space-y-0.5 overflow-y-auto rounded-xl border border-border/60 bg-background/50 p-1" aria-label={t("contextField.toSend")}>
             {options.map((option) => {
               const order = context.steps.indexOf(option.id) + 1;
               return (
@@ -195,7 +198,7 @@ export function ContextField({
             ))}
           </ul>
         ) : (
-          <EmptyNote>No steps come before this one yet. Connect one into it to pick it here.</EmptyNote>
+          <EmptyNote>{t("contextField.empty")}</EmptyNote>
         )
       ) : null}
 
@@ -205,7 +208,12 @@ export function ContextField({
       </p>
       {kind === CODE_KIND && context.mode !== "none" ? (
         <p className="text-xs leading-relaxed text-muted-foreground">
-          Your code reads it as <span className="font-mono text-foreground/80">{CODE_CONTEXT_KEY}</span> in input.json.
+          <Trans
+            t={t}
+            i18nKey="contextField.codeReads"
+            values={{ key: CODE_CONTEXT_KEY }}
+            components={{ code: <span className="font-mono text-foreground/80" /> }}
+          />
         </p>
       ) : null}
     </div>

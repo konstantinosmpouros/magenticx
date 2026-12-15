@@ -3,6 +3,7 @@ import { Variable } from "lucide-react";
 import { cn } from "@/shared/lib/utils";
 import { Checkbox } from "@/shared/ui/checkbox";
 import { EmptyNote } from "./FieldShell";
+import { useTranslation } from "react-i18next";
 
 /** One variable in the "Keep for the next run" list: a checkbox, the variable's glyph and name. */
 function VariableRow({
@@ -61,6 +62,7 @@ export function KeepField({
   variables: readonly string[];
   describedBy?: string;
 }) {
+  const { t } = useTranslation("workflows");
   const kept = Array.isArray(value) ? value.filter((name): name is string => typeof name === "string") : [];
   const offered = new Set(variables);
   const strays = [...new Set(kept.filter((name) => !offered.has(name)))];
@@ -70,7 +72,7 @@ export function KeepField({
   if (!variables.length && !strays.length) {
     return (
       <div id={id} tabIndex={-1} className="outline-none" aria-describedby={describedBy}>
-        <EmptyNote>Add a Set step to create variables.</EmptyNote>
+        <EmptyNote>{t("keepField.empty")}</EmptyNote>
       </div>
     );
   }
@@ -78,7 +80,7 @@ export function KeepField({
     <ul
       id={id}
       tabIndex={-1}
-      aria-label="Variables to keep"
+      aria-label={t("keepField.label")}
       aria-describedby={describedBy}
       className="max-h-60 space-y-0.5 overflow-y-auto rounded-xl border border-border/60 bg-background/50 p-1 outline-none"
     >
@@ -90,7 +92,7 @@ export function KeepField({
           key={`stray-${name}`}
           name={name}
           kept
-          note="No Set step writes it."
+          note={t("keepField.stray")}
           onToggle={() => toggle(name)}
         />
       ))}

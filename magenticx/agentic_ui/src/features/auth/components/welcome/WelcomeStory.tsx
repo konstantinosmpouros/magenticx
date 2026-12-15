@@ -4,6 +4,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ArrowRight, Check } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 
 import { LoginSky } from "@/features/auth/components/LoginSky";
@@ -21,6 +22,7 @@ import { hubLayout, storyStage } from "@/features/auth/lib/welcomeHub";
 import { useViewportHeight } from "@/shared/hooks/useViewportHeight";
 import { useViewportWidth } from "@/shared/hooks/useViewportWidth";
 import { saveWelcomeInterests } from "@/shared/lib/api";
+import { PRODUCT_NAME } from "@/shared/lib/consts";
 import { loadSession } from "@/shared/lib/authStorage";
 import type { CompanionState, WelcomeScene } from "@/shared/lib/types";
 import { cn } from "@/shared/lib/utils";
@@ -69,6 +71,7 @@ const PET_GAP = 28;
  * Under reduced motion there are no stars and no dust: plain fades.
  */
 export default function WelcomeStory() {
+  const { t } = useTranslation("auth");
   const navigate = useNavigate();
   const reduce = Boolean(useReducedMotion());
   const vw = useViewportWidth();
@@ -94,8 +97,8 @@ export default function WelcomeStory() {
   // The card turns to stars, then the story begins.
   useEffect(() => {
     if (scene !== "signing") return;
-    const t = window.setTimeout(() => setScene("hello"), reduce ? REDUCED_DUST_MS : DUST_MS);
-    return () => window.clearTimeout(t);
+    const timer = window.setTimeout(() => setScene("hello"), reduce ? REDUCED_DUST_MS : DUST_MS);
+    return () => window.clearTimeout(timer);
   }, [scene, reduce]);
 
   // Into the app: the chat opens under the sky (client-side, so this page and
@@ -198,21 +201,21 @@ export default function WelcomeStory() {
   const teamTitle = (
     <>
       <h1 className="text-3xl font-bold tracking-[-0.03em] text-white sm:text-[46px] sm:leading-[1.1]">
-        <Words text="Your team is ready." />
+        <Words text={t("welcome.teamTitle")} />
       </h1>
       <p className="mt-2 max-w-2xl text-balance text-[15px] text-white/70">
         <Words
-          text="Omni and everything around it: your agents, knowledge, automations, plugins and voice."
+          text={t("welcome.teamBody")}
           delay={0.3}
         />
       </p>
     </>
   );
-  const hint = <p className="text-[13px] text-white/60">Tap a star to see what it can do.</p>;
+  const hint = <p className="text-[13px] text-white/60">{t("welcome.teamHint")}</p>;
   const takeMeIn = (
     <Later delay={reduce ? 0.3 : allLit + 0.2}>
       <Button onClick={next} disabled={leaving} className="h-11 gap-2 rounded-full px-6">
-        Take me in <ArrowRight className="size-4" />
+        {t("welcome.enter")} <ArrowRight className="size-4" />
       </Button>
     </Later>
   );
@@ -221,26 +224,26 @@ export default function WelcomeStory() {
   const above: Partial<Record<WelcomeScene, ReactNode>> = {
     hello: (
       <h1 className="text-4xl font-semibold tracking-[-0.03em] text-white sm:text-6xl">
-        <Words text={firstName ? `Hi, ${firstName}.` : "Hi there."} delay={1.1} />
+        <Words text={firstName ? t("welcome.helloName", { name: firstName }) : t("welcome.hello")} delay={1.1} />
       </h1>
     ),
     interests: (
       <>
         <h1 className="text-3xl font-semibold tracking-[-0.03em] text-white sm:text-5xl">
-          <Words text="What brings you here?" />
+          <Words text={t("welcome.interestsTitle")} />
         </h1>
         <p className="mt-3 max-w-md text-balance text-base text-white/70">
-          <Words text="Pick a few. I'll line up the right agents for you." delay={0.35} />
+          <Words text={t("welcome.interestsBody")} delay={0.35} />
         </p>
       </>
     ),
     theme: (
       <>
         <h1 className="text-3xl font-semibold tracking-[-0.03em] text-white sm:text-5xl">
-          <Words text="Choose your light." />
+          <Words text={t("welcome.themeTitle")} />
         </h1>
         <p className="mt-3 max-w-md text-balance text-base text-white/70">
-          <Words text="The whole workspace follows it, and so do I." delay={0.3} />
+          <Words text={t("welcome.themeBody")} delay={0.3} />
         </p>
       </>
     ),
@@ -250,13 +253,13 @@ export default function WelcomeStory() {
       <>
         <p className="max-w-md text-balance text-base leading-relaxed text-white/70 sm:text-lg">
           <Words
-            text="I'm your companion. I live here with your agents, and I'd love to show you around."
+            text={t("welcome.helloBody")}
             delay={1.5}
           />
         </p>
         <Later delay={2.6} className="mt-8">
           <Button onClick={next} className="h-11 gap-2 rounded-full px-6">
-            Nice to meet you <ArrowRight className="size-4" />
+            {t("welcome.helloNext")} <ArrowRight className="size-4" />
           </Button>
         </Later>
       </>
@@ -300,7 +303,7 @@ export default function WelcomeStory() {
                       <Icon className="size-4" aria-hidden="true" />
                     )}
                   </span>
-                  {label}
+                  {t(label)}
                 </button>
               </motion.div>
             );
@@ -308,7 +311,7 @@ export default function WelcomeStory() {
         </div>
         <Later delay={1.1} className="mt-8">
           <Button onClick={next} className="h-11 gap-2 rounded-full px-6">
-            {picked.length ? "Continue" : "Skip for now"} <ArrowRight className="size-4" />
+            {picked.length ? t("welcome.continue") : t("welcome.skipForNow")} <ArrowRight className="size-4" />
           </Button>
         </Later>
       </>
@@ -318,7 +321,7 @@ export default function WelcomeStory() {
         <ThemeChoice onPicked={react} delay={0.6} />
         <Later delay={1} className="mt-8">
           <Button onClick={next} className="h-11 gap-2 rounded-full px-6">
-            Looks good <ArrowRight className="size-4" />
+            {t("welcome.themeNext")} <ArrowRight className="size-4" />
           </Button>
         </Later>
       </>
@@ -330,7 +333,7 @@ export default function WelcomeStory() {
       className="fixed inset-0 z-[130]"
       role="dialog"
       aria-modal="true"
-      aria-label="Welcome to mAgenticX"
+      aria-label={t("welcome.dialog", { product: PRODUCT_NAME })}
     >
       <motion.div
         className="absolute inset-0 isolate overflow-y-auto"
@@ -358,7 +361,7 @@ export default function WelcomeStory() {
             onClick={() => setScene("enter")}
             className="absolute right-4 top-4 z-10 rounded-full px-3 py-1.5 text-sm text-white/60 transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
           >
-            Skip intro
+            {t("welcome.skip")}
           </button>
         ) : null}
 
@@ -496,7 +499,7 @@ export default function WelcomeStory() {
                 phone ? "mt-auto pb-5 pt-8" : "absolute inset-x-0 bottom-5",
               )}
               role="img"
-              aria-label={`Part ${chapter + 1} of ${WELCOME_CHAPTERS.length}`}
+              aria-label={t("welcome.progress", { current: chapter + 1, total: WELCOME_CHAPTERS.length })}
             >
               {WELCOME_CHAPTERS.map((c, i) => (
                 <motion.span
@@ -526,7 +529,7 @@ export default function WelcomeStory() {
             height: flyFrom.height,
           }}
         >
-          <Companion state="happy" size={flyFrom.width} glow={false} label="Your companion" />
+          <Companion state="happy" size={flyFrom.width} glow={false} label={t("welcome.companion")} />
         </div>
       ) : null}
     </div>

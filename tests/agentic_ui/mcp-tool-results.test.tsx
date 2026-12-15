@@ -62,7 +62,7 @@ describe("recordRow", () => {
       title: "octo/repo-7",
       href: "https://github.com/octo/repo-7",
       text: "Repo 7",
-      facts: ["Go", "★ 1,207", "updated 3 Dec 2026"],
+      facts: ["Go", "★ 1,207", "updated Dec 3, 2026"],
     });
   });
 

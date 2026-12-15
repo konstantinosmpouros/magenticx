@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import * as React from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { ChevronRight, X } from "lucide-react";
@@ -32,6 +33,7 @@ type PlanPanelProps = {
 };
 
 export function PlanPanel({ open, onOpenChange, plans, agentName, anchorRef, id }: PlanPanelProps) {
+  const { t } = useTranslation("chat");
   const contentRef = React.useRef<HTMLDivElement>(null);
   // Earlier plans start folded; the latest starts open. Toggled ids flip that.
   const [toggled, setToggled] = React.useState<Set<string>>(() => new Set());
@@ -84,7 +86,7 @@ export function PlanPanel({ open, onOpenChange, plans, agentName, anchorRef, id 
             {earlier.length ? (
               <div className="mt-5">
                 <p className="mb-1 px-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground/80">
-                  Earlier plans
+                  {t("planUi.earlierPlans")}
                 </p>
                 {earlier.map((answer) => (
                   <PlanSection
@@ -114,6 +116,7 @@ function PanelHeader({
   agentName: string;
   onClose: () => void;
 }) {
+  const { t } = useTranslation("chat");
   const working = Boolean(current && current.activeIndex >= 0);
   return (
     <div className="relative flex h-16 flex-shrink-0 items-center gap-3 px-4 sm:px-5">
@@ -121,7 +124,7 @@ function PanelHeader({
       <Companion compact size={38} state={working ? "thinking" : "idle"} />
       <div className="min-w-0 flex-1">
         <DialogPrimitive.Title className="text-base font-semibold leading-tight tracking-tight text-foreground">
-          Plan
+          {t("planUi.plan")}
         </DialogPrimitive.Title>
         <p className="truncate text-xs text-muted-foreground tabular-nums">
           {agentName}
@@ -138,7 +141,7 @@ function PanelHeader({
       <button
         type="button"
         onClick={onClose}
-        aria-label="Close plan"
+        aria-label={t("planUi.closePlan")}
         className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full text-muted-foreground transition-[background-color,color,transform] hover:bg-[hsl(var(--hover-surface))] hover:text-foreground active:scale-95 focus-ring"
       >
         <X className="h-4 w-4" aria-hidden />
@@ -157,6 +160,7 @@ function PlanSection({
   open: boolean;
   onToggle: () => void;
 }) {
+  const { t } = useTranslation("chat");
   const headingId = React.useId();
   const listId = React.useId();
   const done = answer.completed >= answer.total;
@@ -179,10 +183,10 @@ function PlanSection({
             )}
           />
           <span className="flex-shrink-0 rounded-md bg-primary/[0.1] px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-primary">
-            Q{answer.number}
+            {t("planUi.questionShort", { n: answer.number })}
           </span>
           <span className="min-w-0 flex-1 truncate text-sm text-foreground/90">
-            {answer.question || "Untitled question"}
+            {answer.question || t("planUi.untitledQuestion")}
           </span>
           {answer.live ? (
             <span className="flex flex-shrink-0 items-center gap-1.5 rounded-full bg-[hsl(var(--subagent-active)/0.12)] px-2 py-0.5 text-[11px] font-medium text-[hsl(var(--subagent-active))]">
@@ -190,7 +194,7 @@ function PlanSection({
                 <span className="absolute inline-flex h-full w-full rounded-full bg-current opacity-70 motion-safe:animate-ping" />
                 <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-current" />
               </span>
-              Live
+              {t("planUi.live")}
             </span>
           ) : null}
           <span
@@ -206,7 +210,7 @@ function PlanSection({
               strokeWidth={2}
             />
             <span className="sr-only">
-              {answer.completed} of {answer.total} steps done
+              {t("planUi.stepsDone", { completed: answer.completed, total: answer.total })}
             </span>
             <span aria-hidden>
               {answer.completed}/{answer.total}
@@ -217,7 +221,7 @@ function PlanSection({
       <Collapse open={open} id={listId}>
         <PlanChecklist
           steps={answer.steps}
-          label={`Plan for question ${answer.number}`}
+          label={t("planUi.planForQuestion", { n: answer.number })}
           className="pb-2 pl-1 pr-1 pt-1"
         />
       </Collapse>
@@ -226,14 +230,14 @@ function PlanSection({
 }
 
 function EmptyState({ agentName }: { agentName: string }) {
+  const { t } = useTranslation("chat");
   return (
     <div className="flex h-full min-h-[14rem] flex-col items-center justify-center gap-4 px-6 text-center">
       <Companion size={84} state="idle" />
       <div className="max-w-sm space-y-1.5">
-        <p className="text-sm font-semibold text-foreground">No plan yet</p>
+        <p className="text-sm font-semibold text-foreground">{t("planUi.noPlanYet")}</p>
         <p className="text-sm leading-6 text-muted-foreground">
-          When {agentName} breaks a task into steps, its plan appears here and fills in as each step
-          is done.
+          {t("planUi.emptyBody", { agentName })}
         </p>
       </div>
     </div>

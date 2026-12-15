@@ -629,7 +629,7 @@ describe("the Draft from chat banner", () => {
     render(
       <BuilderBanners
         chatDraft={chatDraft}
-        draftNotice="from a template"
+        draftNotice="banners.fromTemplate"
         onDismissDraftNotice={vi.fn()}
         preview={null}
         mobile={false}

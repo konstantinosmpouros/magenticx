@@ -23,6 +23,7 @@ import { Slot } from "@radix-ui/react-slot";
 import { VariantProps, cva } from "class-variance-authority";
 import { PanelLeft } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
+import { useTranslation } from "react-i18next";
 
 import { useIsMobile } from "@/shared/hooks/use-mobile";
 import type { ChatKeyboardShortcutOptions, ChatKeyboardShortcutsHook } from "@/shared/lib/types";
@@ -212,6 +213,7 @@ function SidebarMobileDrawer({
 }) {
   // Slides in from the left with the shared sheet motion (shared/lib/motion/panels).
   const drawerMotion = usePanelMotion().sheet("left");
+  const { t } = useTranslation("common");
   const panelRef = React.useRef<HTMLDivElement | null>(null);
 
   React.useEffect(() => {
@@ -290,7 +292,7 @@ function SidebarMobileDrawer({
             ref={panelRef}
             role="dialog"
             aria-modal="true"
-            aria-label="Sidebar"
+            aria-label={t("sidebar.label")}
             tabIndex={-1}
             data-state="expanded"
             data-side="left"
@@ -389,6 +391,7 @@ const SidebarTrigger = React.forwardRef<
   React.ComponentProps<typeof Button>
 >(({ className, onClick, ...props }, ref) => {
   const { toggleSidebar } = useSidebar();
+  const { t } = useTranslation("common");
 
   return (
     <Button
@@ -404,7 +407,7 @@ const SidebarTrigger = React.forwardRef<
       {...props}
     >
       <PanelLeft />
-      <span className="sr-only">Toggle Sidebar</span>
+      <span className="sr-only">{t("sidebar.toggle")}</span>
     </Button>
   );
 });

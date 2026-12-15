@@ -13,6 +13,7 @@ import {
   serverStatusText,
   toolGroupLabel,
 } from "@/features/workflows/lib/builder/toolArgs";
+import { useTranslation } from "react-i18next";
 
 const ROW =
   "flex w-full min-w-0 items-center gap-2 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-[hsl(var(--hover-surface))] focus-visible:bg-[hsl(var(--hover-surface))] focus-visible:outline-none";
@@ -56,6 +57,7 @@ export function ToolField({
   invalid?: boolean;
   describedBy?: string;
 }) {
+  const { t } = useTranslation(["workflows", "common"]);
   const [open, setOpen] = React.useState(false);
   const [query, setQuery] = React.useState("");
   const list = React.useRef<HTMLDivElement>(null);
@@ -70,7 +72,7 @@ export function ToolField({
           aria-busy="true"
         >
           <Loader2 className="h-3.5 w-3.5 flex-shrink-0 animate-spin motion-reduce:animate-none" aria-hidden />
-          Loading tools…
+          {t("toolField.loading")}
         </div>
       );
     }
@@ -79,14 +81,14 @@ export function ToolField({
       <div>
         <div id={id} className={cn(INPUT, "flex min-w-0 items-center gap-2 bg-muted/30")} aria-describedby={describedBy}>
           <span className={cn("min-w-0 flex-1 truncate", !current && "text-muted-foreground")}>
-            {current?.name ?? "No tool picked"}
+            {current?.name ?? t("toolField.none")}
           </span>
         </div>
         <div className="mt-1.5 flex items-center justify-between gap-2">
-          <p className="min-w-0 text-xs leading-relaxed text-muted-foreground">The tool list couldn't be loaded.</p>
+          <p className="min-w-0 text-xs leading-relaxed text-muted-foreground">{t("toolField.loadFailed")}</p>
           <button type="button" className={SMALL_BUTTON} onClick={tools.retry}>
             <RotateCw className="h-3.5 w-3.5" aria-hidden />
-            Retry
+            {t("toolField.retry")}
           </button>
         </div>
       </div>
@@ -103,8 +105,8 @@ export function ToolField({
   };
   const missingNote = current && !picked
     ? current.source === "mcp" && !catalog.mcpAvailable
-      ? "Server tools can't be listed right now; this tool is kept."
-      : "This tool isn't available any more. Pick another."
+      ? t("toolField.keptNote")
+      : t("toolField.goneNote")
     : null;
   const listId = `${id}-list`;
 
@@ -129,7 +131,7 @@ export function ToolField({
             className={cn(INPUT, "flex min-w-0 items-center gap-2 text-left")}
           >
             <span className={cn("min-w-0 flex-1 truncate", !current && "text-muted-foreground/80")}>
-              {current?.name ?? "Choose a tool"}
+              {current?.name ?? t("toolField.choose")}
             </span>
             {picked ? (
               <span className="max-w-[40%] flex-shrink-0 truncate text-[11px] text-muted-foreground">
@@ -163,21 +165,21 @@ export function ToolField({
                   if (first) pick(first);
                 }
               }}
-              placeholder="Search tools"
-              aria-label="Search tools"
+              placeholder={t("toolField.search")}
+              aria-label={t("toolField.search")}
               className={cn(INPUT_SM, "pl-8")}
             />
           </div>
           {!catalog.mcpAvailable ? (
             <p className="px-2 pb-1 text-xs leading-snug text-muted-foreground">
-              Server tools can't be listed right now.
+              {t("toolField.serversUnavailable")}
             </p>
           ) : null}
           <div
             ref={list}
             id={listId}
             role="listbox"
-            aria-label="Tools"
+            aria-label={t("toolField.tools")}
             className="scrollbar-muted max-h-72 overflow-y-auto overscroll-contain"
             onKeyDown={(event) => {
               if (event.key === "ArrowDown" || event.key === "ArrowUp") {
@@ -201,7 +203,7 @@ export function ToolField({
                     ) : null}
                   </p>
                   {!group.tools.length ? (
-                    <p className="px-2 pb-1 text-xs text-muted-foreground">Its tools can&apos;t be listed right now.</p>
+                    <p className="px-2 pb-1 text-xs text-muted-foreground">{t("toolField.serverUnavailable")}</p>
                   ) : null}
                   {group.tools.map((tool) => {
                     const selected = tool === picked;
@@ -230,7 +232,7 @@ export function ToolField({
                         </span>
                         {tool.category && tool.category !== "read" ? (
                           <span className="flex-shrink-0 text-[11px] font-medium text-[hsl(var(--warning))]">
-                            {TOOL_CATEGORY_LABEL[tool.category]}
+                            {t(TOOL_CATEGORY_LABEL[tool.category])}
                           </span>
                         ) : null}
                         {selected ? <Check className="h-3.5 w-3.5 flex-shrink-0 text-primary" aria-hidden /> : null}
@@ -242,7 +244,7 @@ export function ToolField({
               })
             ) : (
               <p className="px-2 py-3 text-xs text-muted-foreground">
-                {catalog.tools.length ? "No tools match." : "No tools are available."}
+                {catalog.tools.length ? t("toolField.noMatch") : t("toolField.noTools")}
               </p>
             )}
           </div>

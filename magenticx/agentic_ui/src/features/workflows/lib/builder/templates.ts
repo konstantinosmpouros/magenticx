@@ -6,6 +6,7 @@ import type {
   WorkflowTemplateSegment,
   WorkflowTemplateSource,
 } from "@/shared/lib/types";
+import { wt, type WorkflowsKey } from "@/features/workflows/lib/i18n";
 import { JOIN_KIND, LLM_KIND, loopBodyNodes, upstreamDistances } from "./graph";
 import { variableNames } from "./variables";
 
@@ -23,52 +24,51 @@ import { variableNames } from "./variables";
 
 type OutputField = { key: string; label: string; hint: string; more?: boolean };
 
-/** The fields a kind's output is known to have (`docs/flows/workflows.md`, node catalogue). */
-const OUTPUT_FIELDS: Record<string, OutputField[]> = {
-  tool: [{ key: "result", label: "Result", hint: "any" }],
+/** The fields a kind's output is known to have (`docs/flows/workflows.md`, node catalogue); "workflows" keys. */
+const OUTPUT_FIELDS: Record<string, Array<{ key: string; label: WorkflowsKey; hint: WorkflowsKey }>> = {
+  tool: [{ key: "result", label: "templates.field.result", hint: "templates.hint.any" }],
   fetch: [
-    { key: "body", label: "Body", hint: "text / object" },
-    { key: "status", label: "Status code", hint: "number" },
-    { key: "ok", label: "Succeeded", hint: "yes / no" },
-    { key: "url", label: "URL", hint: "text" },
-    { key: "contentType", label: "Content type", hint: "text" },
+    { key: "body", label: "templates.field.body", hint: "templates.hint.textOrObject" },
+    { key: "status", label: "templates.field.status", hint: "templates.hint.number" },
+    { key: "ok", label: "templates.field.ok", hint: "templates.hint.yesNo" },
+    { key: "url", label: "templates.field.url", hint: "templates.hint.text" },
+    { key: "contentType", label: "templates.field.contentType", hint: "templates.hint.text" },
   ],
-  condition: [{ key: "result", label: "Result", hint: "yes / no" }],
-  router: [{ key: "case", label: "Chosen case", hint: "text" }],
+  condition: [{ key: "result", label: "templates.field.result", hint: "templates.hint.yesNo" }],
+  router: [{ key: "case", label: "templates.field.case", hint: "templates.hint.text" }],
   loop: [
-    { key: "iteration", label: "Iteration", hint: "number" },
-    { key: "continue", label: "Continues", hint: "yes / no" },
+    { key: "iteration", label: "templates.field.iteration", hint: "templates.hint.number" },
+    { key: "continue", label: "templates.field.continue", hint: "templates.hint.yesNo" },
   ],
   approval: [
-    { key: "decision", label: "Decision", hint: "text" },
-    { key: "comment", label: "Comment", hint: "text" },
+    { key: "decision", label: "templates.field.decision", hint: "templates.hint.text" },
+    { key: "comment", label: "templates.field.comment", hint: "templates.hint.text" },
   ],
-  wait: [{ key: "waitedSeconds", label: "Seconds waited", hint: "number" }],
+  wait: [{ key: "waitedSeconds", label: "templates.field.waitedSeconds", hint: "templates.hint.number" }],
   code: [
-    { key: "result", label: "Result", hint: "any" },
-    { key: "stdout", label: "Printed output", hint: "text" },
-    { key: "stderr", label: "Errors", hint: "text" },
-    { key: "exitCode", label: "Exit code", hint: "number" },
-    { key: "durationMs", label: "Duration (ms)", hint: "number" },
+    { key: "result", label: "templates.field.result", hint: "templates.hint.any" },
+    { key: "stdout", label: "templates.field.stdout", hint: "templates.hint.text" },
+    { key: "stderr", label: "templates.field.stderr", hint: "templates.hint.text" },
+    { key: "exitCode", label: "templates.field.exitCode", hint: "templates.hint.number" },
+    { key: "durationMs", label: "templates.field.durationMs", hint: "templates.hint.number" },
   ],
 };
 
-const SOURCE_INPUT = "Run input";
-const SOURCE_STATE = "Variable";
-
-/** A looped step's sub-headings in the picker: its latest execution, then its runs one by one. */
-const SECTION_LAST = "Last run";
-const SECTION_RUNS = "Runs";
+/** The picker's source names and a looped step's sub-headings (its latest execution, then its runs), in the language on screen. */
+const sourceInput = (): string => wt("templates.sourceInput");
+const sourceState = (): string => wt("templates.sourceState");
+const sectionLast = (): string => wt("templates.sectionLast");
+const sectionRuns = (): string => wt("templates.sectionRuns");
 
 /** How many single runs (`Run 1`…) a looped step offers up front; search reaches any other (`run 7`). */
 const OFFERED_RUNS = 5;
 
 /** The friendly name of `nodes.<id>.outputs.<index>` (0-based): `Run <index + 1>`. */
-const runLabel = (index: number): string => `Run ${index + 1}`;
+const runLabel = (index: number): string => wt("templates.run", { index: index + 1 });
 
 /** One run of a looped step, as a picker entry (`nodes.fetch.outputs.1` → `Run 2`). */
 function runEntry(every: WorkflowTemplatePath, index: number): WorkflowTemplatePath {
-  return { ...every, path: `${every.path}.${index}`, label: runLabel(index), hint: "object", section: SECTION_RUNS };
+  return { ...every, path: `${every.path}.${index}`, label: runLabel(index), hint: wt("templates.hint.object"), section: sectionRuns() };
 }
 
 /** A JSON schema's top-level properties; the schema may be stored as text. */
@@ -103,20 +103,20 @@ function schemaProperties(schema: unknown): Array<{ name: string; title?: string
 function llmFields(node: WorkflowNodeDef): OutputField[] {
   const json = node.config.output === "json";
   const answer: OutputField = json
-    ? { key: "data", label: "Answer", hint: "object" }
-    : { key: "text", label: "Answer", hint: "text" };
+    ? { key: "data", label: wt("templates.field.answer"), hint: wt("templates.hint.object") }
+    : { key: "text", label: wt("templates.field.answer"), hint: wt("templates.hint.text") };
   const props = json
     ? schemaProperties(node.config.json_schema).map((prop) => ({
         key: `data.${prop.name}`,
         label: prop.title ?? prop.name,
-        hint: prop.type ?? "any",
+        hint: prop.type ?? wt("templates.hint.any"),
       }))
     : [];
   return [
     answer,
     ...props,
-    { key: "model", label: "Model", hint: "text", more: true },
-    { key: "messages", label: "Conversation", hint: "list", more: true },
+    { key: "model", label: wt("templates.field.model"), hint: wt("templates.hint.text"), more: true },
+    { key: "messages", label: wt("templates.field.messages"), hint: wt("templates.hint.list"), more: true },
   ];
 }
 
@@ -129,7 +129,7 @@ function joinFields(node: WorkflowNodeDef, spec: WorkflowSpec): OutputField[] {
     .filter((edge) => edge.target === node.id)
     .map((edge) => {
       const source = spec.nodes.find((other) => other.id === edge.source);
-      return { key: edge.source, label: source?.label?.trim() || edge.source, hint: "any" };
+      return { key: edge.source, label: source?.label?.trim() || edge.source, hint: wt("templates.hint.any") };
     });
 }
 
@@ -149,7 +149,7 @@ function outputEntries(
       ? llmFields(node)
       : node.kind === JOIN_KIND
         ? joinFields(node, spec)
-        : (OUTPUT_FIELDS[node.kind] ?? []);
+        : (OUTPUT_FIELDS[node.kind] ?? []).map((field) => ({ ...field, label: wt(field.label), hint: wt(field.hint) }));
   const entries: WorkflowTemplatePath[] = fields.map((field) => ({
     ...base,
     path: `${prefix}.${field.key}`,
@@ -160,8 +160,8 @@ function outputEntries(
   entries.push({
     ...base,
     path: prefix,
-    label: "Whole result",
-    hint: "object",
+    label: wt("templates.wholeResult"),
+    hint: wt("templates.hint.object"),
     // Offered up front only when nothing finer is known about the kind.
     ...(fields.length || trigger ? { more: true } : {}),
   });
@@ -200,12 +200,12 @@ export function templatePaths(spec: WorkflowSpec, nodeId: string | null): Workfl
       const every: WorkflowTemplatePath = {
         ...base,
         path: `nodes.${node.id}.outputs`,
-        label: "Every run",
-        hint: "list",
-        section: SECTION_RUNS,
+        label: wt("templates.everyRun"),
+        hint: wt("templates.hint.list"),
+        section: sectionRuns(),
       };
       paths.push(
-        ...entries.map((entry) => (entry.more ? entry : { ...entry, section: SECTION_LAST })),
+        ...entries.map((entry) => (entry.more ? entry : { ...entry, section: sectionLast() })),
         every,
         ...Array.from({ length: OFFERED_RUNS }, (_, index) => runEntry(every, index)),
       );
@@ -213,11 +213,11 @@ export function templatePaths(spec: WorkflowSpec, nodeId: string | null): Workfl
   }
   for (const input of spec.inputs) {
     if (input.name) {
-      paths.push({ path: `input.${input.name}`, group: "input", hint: input.type, source: SOURCE_INPUT, label: input.name });
+      paths.push({ path: `input.${input.name}`, group: "input", hint: input.type, source: sourceInput(), label: input.name });
     }
   }
   for (const name of variableNames(spec)) {
-    paths.push({ path: `state.${name}`, group: "state", hint: "any", source: SOURCE_STATE, label: name });
+    paths.push({ path: `state.${name}`, group: "state", hint: wt("templates.hint.any"), source: sourceState(), label: name });
   }
   return paths;
 }
@@ -241,10 +241,10 @@ export function runSearchEntries(paths: readonly WorkflowTemplatePath[], query: 
     .filter((entry) => !listed.has(entry.path));
 }
 
-const GROUP_TITLES: Record<WorkflowTemplatePath["group"], string> = {
-  node: "",
-  input: "Run inputs",
-  state: "Variables",
+/** The picker's group headings ("workflows" keys; a step's group is titled by the step). */
+const GROUP_TITLES: Record<Exclude<WorkflowTemplatePath["group"], "node">, WorkflowsKey> = {
+  input: "templates.groupInputs",
+  state: "templates.groupVariables",
 };
 
 /** `paths` by source, in the order offered: each earlier step, run inputs, variables. */
@@ -257,7 +257,7 @@ export function groupTemplatePaths(paths: readonly WorkflowTemplatePath[]): Work
       source = {
         key,
         group: entry.group,
-        title: entry.group === "node" ? entry.source : GROUP_TITLES[entry.group],
+        title: entry.group === "node" ? entry.source : wt(GROUP_TITLES[entry.group]),
         nodeId: entry.nodeId,
         kind: entry.kind,
         entries: [],

@@ -16,22 +16,19 @@ import { isRunningTask } from "@/features/automations/lib/schedule";
 
 /**
  * The status filters, in display order, each with its dot's colour (a theme
- * token, so it follows light and dark). "All" has no dot.
+ * token, so it follows light and dark). "All" has no dot. Their words are
+ * `automations:filters.status.<id>`.
  */
-export const STATUS_FILTERS: { id: AutomationStatusFilter; label: string; dot: string | null }[] = [
-  { id: "all", label: "All", dot: null },
-  { id: "running", label: "Running", dot: "bg-[hsl(var(--success))]" },
-  { id: "active", label: "Active", dot: "bg-primary" },
-  { id: "paused", label: "Paused", dot: "bg-[hsl(var(--warning))]" },
-  { id: "finished", label: "Finished", dot: "bg-muted-foreground/60" },
+export const STATUS_FILTERS: { id: AutomationStatusFilter; dot: string | null }[] = [
+  { id: "all", dot: null },
+  { id: "running", dot: "bg-[hsl(var(--success))]" },
+  { id: "active", dot: "bg-primary" },
+  { id: "paused", dot: "bg-[hsl(var(--warning))]" },
+  { id: "finished", dot: "bg-muted-foreground/60" },
 ];
 
-/** The sort menu's options, in display order; the first is the default. */
-export const SORT_OPTIONS: { id: AutomationSort; label: string; hint: string }[] = [
-  { id: "next_run", label: "Next run", hint: "Soonest first" },
-  { id: "newest", label: "Newest", hint: "Last created first" },
-  { id: "name", label: "Name", hint: "A to Z" },
-];
+/** The sort menu's options, in display order; the first is the default (words: `automations:sort.options.<id>`). */
+export const SORT_OPTIONS: readonly AutomationSort[] = ["next_run", "newest", "name"];
 
 export const DEFAULT_SORT: AutomationSort = "next_run";
 

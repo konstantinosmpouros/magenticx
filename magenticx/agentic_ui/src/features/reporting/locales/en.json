@@ -1,0 +1,53 @@
+{
+  "dialog": {
+    "close": "Close report dialog",
+    "titleResponse": "Report response",
+    "titleConversation": "Report conversation",
+    "contextResponse": "Assistant response",
+    "contextConversation": "Full conversation",
+    "introResponse": "This report will be attached to the selected assistant response.",
+    "introConversation": "This report will be attached to the conversation as a whole.",
+    "conversation": "Conversation",
+    "selectedResponse": "Selected response",
+    "reason": "Reason",
+    "required": "Required",
+    "reasonGroup": "Report reason",
+    "details": "Details",
+    "detailsPlaceholder": "Add any context that would help us review this faster.",
+    "submitting": "Submitting...",
+    "submit": "Submit report",
+    "logo": "{{product}} logo"
+  },
+  "reasons": {
+    "unsafe": "Unsafe",
+    "wrong": "Wrong",
+    "policy": "Policy",
+    "bug": "Bug",
+    "spam": "Spam",
+    "abuse": "Abuse",
+    "privacy": "Privacy",
+    "other": "Other"
+  },
+  "toasts": {
+    "noConversation": {
+      "title": "No conversation selected",
+      "description": "Select a conversation to report first."
+    },
+    "notSignedIn": {
+      "title": "Not signed in",
+      "description": "You need to be signed in to report conversations."
+    },
+    "responseReported": {
+      "title": "Response reported",
+      "description": "Thanks. We saved this response report for review."
+    },
+    "conversationReported": {
+      "title": "Conversation reported",
+      "description": "Thanks. We saved this conversation report for review."
+    },
+    "submitFailed": {
+      "title": "Failed to submit report",
+      "description": "There was an error submitting the report. Please try again."
+    }
+  }
+}

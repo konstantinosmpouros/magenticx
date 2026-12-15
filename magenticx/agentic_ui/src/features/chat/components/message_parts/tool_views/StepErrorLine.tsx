@@ -5,6 +5,7 @@
  * part states a tool's outcome in a sentence; it uses the destructive and
  * warning tokens the rest of the chat uses for the same meanings.
  */
+import { useTranslation } from "react-i18next";
 import type { ReactNode } from "react";
 import { Link, useInRouterContext } from "react-router-dom";
 import { CircleAlert, TriangleAlert } from "lucide-react";
@@ -55,15 +56,16 @@ const RECONNECT_CLASS = "rounded font-medium underline underline-offset-2 hover:
 
 /** Plugins, where a server is signed in again; a plain link outside the router. */
 function ReconnectLink() {
+  const { t } = useTranslation("chat");
   const routed = useInRouterContext();
   const to = pluginsPath("installed");
   return routed ? (
     <Link to={to} className={RECONNECT_CLASS}>
-      Reconnect
+      {t("toolViews.reconnect")}
     </Link>
   ) : (
     <a href={to} className={RECONNECT_CLASS}>
-      Reconnect
+      {t("toolViews.reconnect")}
     </a>
   );
 }
@@ -87,16 +89,21 @@ export function StepErrorLine({
   isMcp: boolean;
   serverName?: string | null;
 }) {
+  const { t } = useTranslation("chat");
   const raw = failureText(tool);
   if (!raw) return null;
   if (isMcp && tool.state === "output-error") {
     const server = serverName || title.split(" · ")[0];
     const failure = mcpFailure(raw);
-    if (failure.kind === "auth") return <ErrorLine lead={`${server} needs reconnecting`} reason="" action={<ReconnectLink />} />;
+    if (failure.kind === "auth") return <ErrorLine lead={t("toolViews.needsReconnecting", { server })} reason="" action={<ReconnectLink />} />;
     if (failure.kind === "timeout") {
-      return <ErrorLine lead={`${server} didn't answer${failure.seconds ? ` (${failure.seconds} s)` : ""}`} reason="" />;
+      return <ErrorLine lead={
+            failure.seconds
+              ? t("toolViews.didntAnswerSeconds", { server, seconds: failure.seconds })
+              : t("toolViews.didntAnswer", { server })
+          } reason="" />;
     }
-    return <ErrorLine lead={`${title} failed`} reason={failure.message} />;
+    return <ErrorLine lead={t("toolViews.failed", { title })} reason={failure.message} />;
   }
   const own = ownFailureSentence(raw);
   if (own) return <ErrorLine lead={own.lead} reason={own.reason} tone={own.warn ? "warn" : "error"} />;

@@ -5,6 +5,8 @@
  * arguments stream) and an `edit_file` diff. Written for this app, from the
  * pieces in `FileParts`; see that file for why none is a shadcn part.
  */
+import { i18n } from "@/shared/lib/i18n";
+import { useTranslation } from "react-i18next";
 import { useRef, useState } from "react";
 
 import { Reveal } from "@/shared/ui/reveal";
@@ -25,7 +27,7 @@ import { EvictedView, Expandable, FileChip, FileContent, FilePane, Quiet } from 
 const text = (args: ToolArgs, key: string): string => (typeof args[key] === "string" ? (args[key] as string) : "");
 
 const lineCount = (content: string): number => (content ? content.replace(/\n$/, "").split("\n").length : 0);
-const lines = (count: number): string => `${count} ${count === 1 ? "line" : "lines"}`;
+const lines = (count: number): string => i18n.t("chat:toolViews.lines", { count });
 
 /** Lines of a file still being written that the live pane shows: its newest ones. */
 const LIVE_TAIL_LINES = 14;
@@ -66,9 +68,10 @@ const chipFor = (path: string, base: string, count?: number) => {
 
 /** `ls` / `glob`: the entries as chips, folders first; a quiet note when there are none. */
 export function ListView({ tool, args }: { tool: TimelineToolExecution; args: ToolArgs }) {
+  const { t } = useTranslation("chat");
   const list = parsePathList(tool.result);
   if (!list) return tool.result ? <Quiet>{tool.result}</Quiet> : null;
-  if (!list.paths.length) return <Quiet>{tool.name === "ls" ? "Empty folder" : "No files match"}</Quiet>;
+  if (!list.paths.length) return <Quiet>{tool.name === "ls" ? t("toolViews.emptyFolder") : t("toolViews.noFilesMatch")}</Quiet>;
   const base = text(args, "path") || "/";
   const entries = list.paths
     .map((path) => ({ path, folder: path.endsWith("/"), rel: relativePath(path.replace(/\/$/, ""), base) }))
@@ -125,6 +128,7 @@ type GrepFile = { path: string; lines: { line: string; text: string }[] };
  * time, height-animated) and a second click folds them.
  */
 function GrepContent({ files, base, pattern }: { files: GrepFile[]; base: string; pattern: string }) {
+  const { t } = useTranslation("chat");
   const [openPath, setOpenPath] = useState<string | null>(null);
   const open = files.find((file) => file.path === openPath) ?? null;
   // Keeps the folding file's lines in place while they animate closed.
@@ -142,7 +146,7 @@ function GrepContent({ files, base, pattern }: { files: GrepFile[]; base: string
               key={file.path}
               type="button"
               aria-expanded={active}
-              aria-label={`${active ? "Hide" : "Show"} the matching lines in ${name}`}
+              aria-label={t(active ? "toolViews.hideMatches" : "toolViews.showMatches", { name })}
               onClick={() => setOpenPath(active ? null : file.path)}
               className={cn(
                 "max-w-full rounded-md transition-[box-shadow,opacity] duration-150 hover:opacity-90 focus-ring",
@@ -174,6 +178,7 @@ function GrepContent({ files, base, pattern }: { files: GrepFile[]; base: string
 
 /** `grep` in its three modes, every one as file chips (count mode with counts). */
 export function GrepView({ tool, args }: { tool: TimelineToolExecution; args: ToolArgs }) {
+  const { t } = useTranslation("chat");
   const result = tool.result?.trim() ?? "";
   const evicted = parseEvictedToolResult(result);
   if (evicted) return <EvictedView path={evicted.path} preview={evicted.preview} />;
@@ -184,21 +189,22 @@ export function GrepView({ tool, args }: { tool: TimelineToolExecution; args: To
     return <div className="flex flex-wrap gap-1.5">{grep.counts.map(({ path, count }) => chipFor(path, base, count))}</div>;
   }
   if (grep.mode === "content") {
-    if (!grep.files.length) return <Quiet>No matches</Quiet>;
+    if (!grep.files.length) return <Quiet>{t("toolViews.noMatches")}</Quiet>;
     return <GrepContent files={grep.files} base={base} pattern={text(args, "pattern")} />;
   }
-  if (!grep.files.length) return <Quiet>No matches</Quiet>;
+  if (!grep.files.length) return <Quiet>{t("toolViews.noMatches")}</Quiet>;
   return <div className="flex flex-wrap gap-1.5">{grep.files.map((path) => chipFor(path, base))}</div>;
 }
 
 /** `write_file`: the file it wrote, by type, behind a clipped preview. */
 export function WriteView({ args }: { args: ToolArgs }) {
+  const { t } = useTranslation("chat");
   const path = text(args, "file_path");
   const content = text(args, "content");
   const language = languageForPath(path) as string;
   const count = lines(lineCount(content));
   return (
-    <FilePane path={path} kind={`${KIND_NAMES[language] ?? language} · ${count}`}>
+    <FilePane path={path} kind={`${language === "text" ? t("toolViews.plainText") : (KIND_NAMES[language] ?? language)} · ${count}`}>
       <Expandable unit={count}>
         <FileContent path={path} content={content} />
       </Expandable>
@@ -208,13 +214,14 @@ export function WriteView({ args }: { args: ToolArgs }) {
 
 /** `write_file` while its arguments stream: the file it is writing and its newest lines so far, never JSON. */
 export function StreamingWrite({ argsText }: { argsText: string }) {
+  const { t } = useTranslation("chat");
   const { values, closed } = partialToolArgs(argsText);
   const path = closed.has("file_path") ? values.file_path : "";
   const content = values.content ?? "";
   return (
     <FilePane
-      path={path || "file"}
-      live={`Writing ${path ? basename(path) : "a file"}…`}
+      path={path || t("toolViews.fileFallback")}
+      live={path ? t("toolViews.writing", { name: basename(path) }) : t("toolViews.writingAFile")}
       kind={content ? lines(lineCount(content)) : undefined}
     >
       {content ? (
@@ -223,7 +230,7 @@ export function StreamingWrite({ argsText }: { argsText: string }) {
           <span aria-hidden className="ml-px inline-block h-3.5 w-[2px] translate-y-0.5 animate-pulse bg-primary" />
         </pre>
       ) : (
-        <div className="space-y-1.5 px-3 py-3" aria-label="Waiting for the content">
+        <div className="space-y-1.5 px-3 py-3" aria-label={t("toolViews.waitingContent")}>
           {[72, 54, 63].map((width) => (
             <div key={width} className="loading-skeleton h-2.5 rounded" style={{ width: `${width}%` }} />
           ))}
@@ -238,6 +245,7 @@ export function StreamingWrite({ argsText }: { argsText: string }) {
  * or not, and building line by line while its arguments stream (`live`).
  */
 export function DiffView({ args, live = false }: { args: ToolArgs; live?: boolean }) {
+  const { t } = useTranslation("chat");
   const path = text(args, "file_path");
   const removed = text(args, "old_string").split("\n");
   // While streaming, an edit whose new text has not begun shows its removals alone.
@@ -259,10 +267,10 @@ export function DiffView({ args, live = false }: { args: ToolArgs; live?: boolea
   return (
     <FilePane
       path={path}
-      live={live ? `Editing ${basename(path)}…` : undefined}
-      kind={`−${removed.length} +${added.length}${args.replace_all === true ? " · every occurrence" : ""}`}
+      live={live ? t("toolViews.editing", { name: basename(path) }) : undefined}
+      kind={`−${removed.length} +${added.length}${args.replace_all === true ? t("toolViews.everyOccurrence") : ""}`}
     >
-      <div className="py-1 font-mono text-[11.5px] leading-5" aria-label={`Changes to ${basename(path)}`}>
+      <div className="py-1 font-mono text-[11.5px] leading-5" aria-label={t("toolViews.changesTo", { name: basename(path) })}>
         {removed.map((line, index) => row("-", line, index))}
         {added.map((line, index) => row("+", line, index))}
       </div>

@@ -11,6 +11,7 @@ import { requestJson, requestVoid } from "../http";
 import { normalizeUserProfile } from "../utils";
 import { AccountDeletionStatusSchema } from "../schemas";
 import { ACCOUNT_BASE_PATH, AUTH_BASE_PATH } from "./paths";
+import { i18n } from "../i18n";
 
 const deletionUrl = (userId: string) => `${ACCOUNT_BASE_PATH}/${encodeURIComponent(userId)}/deletion`;
 
@@ -21,10 +22,10 @@ export async function updateProfileName(userId: string, displayName: string | nu
     csrf: true,
     body: { displayName },
     errorMessages: {
-      422: "That name can't be used. Use up to 64 visible characters.",
-      429: "Too many changes. Please try again later.",
+      422: i18n.t("common:errors.api.nameCanTUsedUse"),
+      429: i18n.t("common:errors.api.tooManyChangesPleaseTry"),
     },
-    fallbackMessage: "Could not save your name",
+    fallbackMessage: i18n.t("common:errors.api.couldNotSaveName"),
   });
   return normalizeUserProfile(asRecord(data));
 }
@@ -36,7 +37,7 @@ export async function saveWelcomeInterests(userId: string, interests: string[]):
     method: "PUT",
     csrf: true,
     body: { interests },
-    fallbackMessage: "Could not save your answer",
+    fallbackMessage: i18n.t("common:errors.api.couldNotSaveAnswer"),
   });
 }
 
@@ -52,11 +53,11 @@ export async function uploadAvatar(userId: string, photo: File): Promise<UserPro
     csrf: true,
     body: form,
     errorMessages: {
-      413: "That photo is too large. Use one under 5 MB.",
-      422: "Use a PNG, JPEG or WebP image.",
-      429: "Too many changes. Please try again later.",
+      413: i18n.t("common:errors.api.photoTooLargeUseOne"),
+      422: i18n.t("common:errors.api.usePngJpegOrWebp"),
+      429: i18n.t("common:errors.api.tooManyChangesPleaseTry"),
     },
-    fallbackMessage: "Could not save your photo",
+    fallbackMessage: i18n.t("common:errors.api.couldNotSavePhoto"),
   });
   return normalizeUserProfile(asRecord(data));
 }
@@ -66,8 +67,8 @@ export async function removeAvatar(userId: string): Promise<UserProfile> {
   const data = await requestJson(avatarUrl(userId), {
     method: "DELETE",
     csrf: true,
-    errorMessages: { 429: "Too many changes. Please try again later." },
-    fallbackMessage: "Could not remove your photo",
+    errorMessages: { 429: i18n.t("common:errors.api.tooManyChangesPleaseTry") },
+    fallbackMessage: i18n.t("common:errors.api.couldNotRemovePhoto"),
   });
   return normalizeUserProfile(asRecord(data));
 }
@@ -80,7 +81,7 @@ function asRecord(data: unknown): Record<string, unknown> {
 export async function getAccountDeletionStatus(userId: string): Promise<AccountDeletionStatus> {
   return requestJson(deletionUrl(userId), {
     schema: AccountDeletionStatusSchema,
-    fallbackMessage: "Could not load the account status",
+    fallbackMessage: i18n.t("common:errors.api.couldNotLoadAccountStatus"),
   });
 }
 
@@ -92,13 +93,13 @@ export async function requestAccountDeletion(userId: string, confirmEmail: strin
     body: { confirmEmail },
     schema: AccountDeletionStatusSchema,
     errorMessages: {
-      400: "That doesn't match your account.",
-      403: "Please sign in again to confirm it's you.",
-      409: "Your account is already scheduled for deletion.",
-      429: "Too many attempts. Please try again later.",
-      503: "Account deletion is turned off right now.",
+      400: i18n.t("common:errors.api.doesnTMatchAccount"),
+      403: i18n.t("common:errors.api.pleaseSignAgainConfirmS"),
+      409: i18n.t("common:errors.api.accountAlreadyScheduledDeletion"),
+      429: i18n.t("common:errors.api.tooManyAttemptsPleaseTry"),
+      503: i18n.t("common:errors.api.accountDeletionTurnedOff"),
     },
-    fallbackMessage: "Could not delete the account",
+    fallbackMessage: i18n.t("common:errors.api.couldNotDeleteAccount"),
   });
 }
 
@@ -109,11 +110,11 @@ export async function cancelAccountDeletion(userId: string): Promise<AccountDele
     csrf: true,
     schema: AccountDeletionStatusSchema,
     errorMessages: {
-      404: "There is no deletion to cancel.",
-      409: "Your account is already being deleted; it can no longer be cancelled.",
-      429: "Too many attempts. Please try again later.",
+      404: i18n.t("common:errors.api.thereNoDeletionCancel"),
+      409: i18n.t("common:errors.api.accountAlreadyBeingDeletedCan"),
+      429: i18n.t("common:errors.api.tooManyAttemptsPleaseTry"),
     },
-    fallbackMessage: "Could not cancel the deletion",
+    fallbackMessage: i18n.t("common:errors.api.couldNotCancelDeletion"),
   });
 }
 

@@ -6,6 +6,7 @@ import { requestBlob, requestJson } from "../http";
 import { normalizeRealtimeVoice } from "../utils";
 import { type RealtimeVoice } from "../consts";
 import { SPEECH_BASE_PATH, VOICE_BASE_PATH } from "./paths";
+import { i18n } from "../i18n";
 
 // Generate read-aloud audio for an AI message
 export async function generateMessageReadAloudAudio(
@@ -17,7 +18,7 @@ export async function generateMessageReadAloudAudio(
     method: "POST",
     csrf: true,
     accept: "audio/mpeg,audio/*",
-    fallbackMessage: "Failed to generate read-aloud audio",
+    fallbackMessage: i18n.t("common:errors.api.failedGenerateReadAloudAudio"),
   });
 }
 
@@ -32,7 +33,7 @@ export async function generateReadAloudPreviewAudio(
     csrf: true,
     accept: "audio/mpeg,audio/*",
     body: { voice: normalizeRealtimeVoice(voice), text },
-    fallbackMessage: "Failed to generate read-aloud preview",
+    fallbackMessage: i18n.t("common:errors.api.failedGenerateReadAloudPreview"),
   });
 }
 
@@ -50,7 +51,7 @@ export async function transcribeDictation(
     method: "POST",
     csrf: true,
     body: formData,
-    fallbackMessage: "Failed to transcribe dictation",
+    fallbackMessage: i18n.t("common:errors.api.failedTranscribeDictation"),
   });
 
   if (!data || typeof (data as { text?: unknown }).text !== "string") {
@@ -79,7 +80,7 @@ export async function transcribeVoiceTurn(
     method: "POST",
     csrf: true,
     body: formData,
-    fallbackMessage: "Failed to hear the voice turn",
+    fallbackMessage: i18n.t("common:errors.api.failedHearVoiceTurn"),
   });
   if (!data || typeof (data as { text?: unknown }).text !== "string") {
     throw new Error("Invalid voice turn response.");
@@ -97,7 +98,7 @@ export async function openVoiceSpeaker(userId: string, sdp: string, voice?: Real
     method: "POST",
     csrf: true,
     body: voice ? { sdp, voice: normalizeRealtimeVoice(voice) } : { sdp },
-    fallbackMessage: "Failed to open the realtime voice",
+    fallbackMessage: i18n.t("common:errors.api.failedOpenRealtimeVoice"),
   });
   if (!data || typeof (data as { sdp?: unknown }).sdp !== "string") {
     throw new Error("Invalid realtime voice response.");
@@ -112,6 +113,6 @@ export async function speakVoiceText(userId: string, text: string, voice?: Realt
     csrf: true,
     accept: "audio/mpeg,audio/*",
     body: voice ? { text, voice: normalizeRealtimeVoice(voice) } : { text },
-    fallbackMessage: "Failed to speak the answer",
+    fallbackMessage: i18n.t("common:errors.api.failedSpeakAnswer"),
   });
 }

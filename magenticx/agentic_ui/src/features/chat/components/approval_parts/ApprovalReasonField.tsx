@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useEffect, useRef, type KeyboardEvent } from "react";
 import { Loader2 } from "lucide-react";
 
@@ -38,8 +39,9 @@ export function ApprovalReasonField({
   onCancel,
   onSend,
   busy = false,
-  sendLabel = "Deny",
+  sendLabel,
 }: ApprovalReasonFieldProps) {
+  const { t } = useTranslation("chat");
   const ref = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
     const field = ref.current;
@@ -64,8 +66,8 @@ export function ApprovalReasonField({
           if (action === "send") onSend();
           else onCancel();
         }}
-        placeholder="Tell the agent why (optional)"
-        aria-label="Tell the agent why (optional)"
+        placeholder={t("approval.reasonPlaceholder")}
+        aria-label={t("approval.reasonPlaceholder")}
         aria-keyshortcuts="Control+Enter Meta+Enter Escape"
         className="max-h-32 min-h-9 min-w-0 basis-full resize-none rounded-[1.1rem] border-border bg-background px-3.5 py-[7px] text-[13px] leading-[1.45] [field-sizing:content] placeholder:text-muted-foreground/70 focus-visible:border-destructive/50 focus-visible:ring-2 focus-visible:ring-destructive/15 focus-visible:ring-offset-0 [@container(min-width:30rem)]:basis-auto [@container(min-width:30rem)]:flex-1"
       />
@@ -76,7 +78,7 @@ export function ApprovalReasonField({
         disabled={busy}
         className="h-9 shrink-0 rounded-full px-3 text-[13px] text-muted-foreground"
       >
-        Back
+        {t("approval.back")}
       </Button>
       <Button
         type="button"
@@ -85,7 +87,7 @@ export function ApprovalReasonField({
         className="h-9 shrink-0 gap-1.5 rounded-full bg-destructive px-4 text-[13px] font-semibold text-destructive-foreground hover:bg-destructive/90"
       >
         {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden /> : null}
-        {sendLabel}
+        {sendLabel ?? t("approval.deny")}
       </Button>
     </div>
   );

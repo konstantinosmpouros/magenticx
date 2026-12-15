@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState, type ChangeEvent, type DragEvent } from "react";
+import { Trans, useTranslation } from "react-i18next";
 import { FileText, Lock, Plus, Sparkles, Trash2, Upload } from "lucide-react";
 
 import { cn } from "@/shared/lib/utils";
@@ -12,12 +13,13 @@ import {
   MAX_TOTAL_BYTES,
   byteLength,
   draftUsage,
-  formatBytes,
   isAllowedFile,
   normaliseFilePath,
 } from "@/features/agents/lib/agentRules";
 import { MANIFEST_FILE, PROMPT_FILE, slugify } from "@/features/agents/lib/agentSpec";
 import { ROOT_UID, fieldId } from "@/features/agents/lib/agentIssues";
+import { type AgentsT } from "@/features/agents/lib/i18n";
+import { formatBytes } from "@/shared/lib/i18n/format";
 import { useBuilder } from "../builderContext";
 import { CatalogPicker } from "./CatalogPicker";
 import { IconPicker } from "./IconPicker";
@@ -33,6 +35,7 @@ import { invalidProps } from "./fieldProps";
  */
 
 export function IdentitySection() {
+  const { t } = useTranslation("agents");
   const { draft, dispatch, mode, catalogs, issuesFor, touch } = useBuilder();
   const nameIssues = issuesFor(ROOT_UID, "name");
   const descriptionIssues = issuesFor(ROOT_UID, "description");
@@ -44,7 +47,7 @@ export function IdentitySection() {
     <div className="flex flex-col gap-5">
       {generalIssues.length ? <FieldIssues issues={generalIssues} /> : null}
       <Field
-        label="Name"
+        label={t("fields.name")}
         htmlFor={nameId}
         required
         issues={nameIssues}
@@ -52,8 +55,9 @@ export function IdentitySection() {
         hint={
           draft.slug ? (
             <>
-              Identifier <code className="rounded bg-muted/60 px-1 py-px font-mono text-[11px]">{draft.slug}</code>
-              {mode === "edit" ? " · fixed once created" : " · built from the name, fixed once created"}
+              {t("inspector.identity.identifier")}{" "}
+              <code className="rounded bg-muted/60 px-1 py-px font-mono text-[11px]">{draft.slug}</code>
+              {mode === "edit" ? t("inspector.identity.slugFixed") : t("inspector.identity.slugFromName")}
             </>
           ) : null
         }
@@ -63,7 +67,7 @@ export function IdentitySection() {
           className={INPUT}
           value={draft.name}
           maxLength={120}
-          placeholder="Market Researcher"
+          placeholder={t("inspector.identity.namePlaceholder")}
           autoComplete="off"
           onChange={(event) =>
             dispatch({
@@ -80,7 +84,7 @@ export function IdentitySection() {
       </Field>
 
       <Field
-        label="Description"
+        label={t("fields.description")}
         htmlFor={fieldId(ROOT_UID, "description")}
         issues={descriptionIssues}
         issuesId={`${fieldId(ROOT_UID, "description")}-issues`}
@@ -89,21 +93,21 @@ export function IdentitySection() {
             {draft.description.length}/{MAX_DESCRIPTION_CHARS}
           </span>
         }
-        hint="Shown on its card in Agents and in the chat's agent picker."
+        hint={t("inspector.identity.descriptionHint")}
       >
         <textarea
           id={fieldId(ROOT_UID, "description")}
           className={cn(INPUT, "min-h-[3rem] resize-y")}
           value={draft.description}
           rows={2}
-          placeholder="Scans filings and news, and writes a short brief."
+          placeholder={t("inspector.identity.descriptionPlaceholder")}
           onChange={(event) => dispatch({ type: "set", field: "description", value: event.target.value })}
           {...invalidProps(descriptionIssues, `${fieldId(ROOT_UID, "description")}-issues`)}
         />
       </Field>
 
       <Field
-        label="Model"
+        label={t("fields.model")}
         tour="agent-model"
         htmlFor={fieldId(ROOT_UID, "model")}
         issues={modelIssues}
@@ -111,17 +115,17 @@ export function IdentitySection() {
         hint={
           catalogs.modelsFailed ? (
             <span role="alert">
-              Couldn&apos;t load the models.{" "}
+              {t("inspector.identity.modelsFailed")}{" "}
               <button
                 type="button"
                 onClick={catalogs.retryModels}
                 className="font-medium text-primary hover:underline focus-ring"
               >
-                Try again
+                {t("inspector.tryAgain")}
               </button>
             </span>
           ) : (
-            "Its sub-agents use it too, unless one picks its own."
+            t("inspector.identity.modelHint")
           )
         }
       >
@@ -138,11 +142,11 @@ export function IdentitySection() {
       </Field>
 
       <Field
-        label="Icon"
+        label={t("fields.icon")}
         htmlFor={fieldId(ROOT_UID, "icon")}
         issues={iconIssues}
         issuesId={`${fieldId(ROOT_UID, "icon")}-issues`}
-        hint="Any Lucide icon. Shown on its card, in the sidebar and in the chat."
+        hint={t("inspector.identity.iconHint")}
       >
         <IconPicker
           id={fieldId(ROOT_UID, "icon")}
@@ -157,6 +161,7 @@ export function IdentitySection() {
 }
 
 export function InstructionsSection() {
+  const { t } = useTranslation("agents");
   const { draft, dispatch, issuesFor, touch } = useBuilder();
   const issues = issuesFor(ROOT_UID, "prompt");
   const memoryIssues = issuesFor(ROOT_UID, "memory");
@@ -164,20 +169,20 @@ export function InstructionsSection() {
   return (
     <div className="flex flex-col gap-5">
       <Field
-        label="Instructions"
+        label={t("fields.prompt")}
         tour="agent-instructions"
         htmlFor={id}
         required
         issues={issues}
         issuesId={`${id}-issues`}
-        hint="Its system prompt: who it is, what it does, how it answers. Markdown is fine."
+        hint={t("inspector.instructions.hint")}
       >
         <InstructionsEditor
           id={id}
           value={draft.prompt}
           fileName={PROMPT_FILE}
           minRows={16}
-          placeholder={"You are Market Researcher. You scan filings and news on a company and write a short, sourced brief.\n\n## How you work\n- …"}
+          placeholder={t("inspector.instructions.placeholder")}
           onChange={(value) => dispatch({ type: "set", field: "prompt", value })}
           onBlur={() => touch(ROOT_UID, "prompt")}
           invalid={issues.some((i) => i.severity === "error")}
@@ -187,9 +192,9 @@ export function InstructionsSection() {
 
       <div className="flex items-start justify-between gap-4 rounded-2xl border border-border/60 bg-muted/20 px-4 py-3">
         <div className="min-w-0">
-          <p className="text-[13px] font-semibold text-foreground">Long-term memory</p>
+          <p className="text-[13px] font-semibold text-foreground">{t("inspector.instructions.memory")}</p>
           <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
-            Lets it remember lasting facts between your conversations.
+            {t("inspector.instructions.memoryHint")}
           </p>
           <FieldIssues issues={memoryIssues} />
         </div>
@@ -197,7 +202,7 @@ export function InstructionsSection() {
           <ToggleSwitch
             checked={draft.memory}
             onToggle={() => dispatch({ type: "set", field: "memory", value: !draft.memory })}
-            label={`${draft.memory ? "Turn off" : "Turn on"} long-term memory`}
+            label={draft.memory ? t("inspector.instructions.memoryOff") : t("inspector.instructions.memoryOn")}
           />
         </span>
       </div>
@@ -206,13 +211,14 @@ export function InstructionsSection() {
 }
 
 export function SkillsSection() {
+  const { t } = useTranslation("agents");
   const { draft, dispatch, mySkills, issuesFor } = useBuilder();
   const issues = issuesFor(ROOT_UID, "skills");
   const selected = useMemo(() => new Set(draft.skills), [draft.skills]);
   const groups = useMemo(
     () => [
       {
-        heading: "Your skills",
+        heading: t("skills.yours"),
         items: mySkills.map((skill) => ({
           key: skill.name,
           title: skill.name,
@@ -221,25 +227,25 @@ export function SkillsSection() {
           badge:
             skill.type === "custom" ? (
               <span className="shrink-0 rounded-md bg-muted px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
-                custom
+                {t("inspector.skills.custom")}
               </span>
             ) : undefined,
         })),
       },
     ],
-    [mySkills],
+    [mySkills, t],
   );
   return (
     <div className="flex flex-col gap-3">
       <SectionHeading
-        title="Skills"
-        description="Know-how from your skill pool, always at hand for this agent. Copied into it when you save."
+        title={t("fields.skills")}
+        description={t("inspector.skills.description")}
         aside={
           <CatalogPicker
-            label="Add skills"
-            title="Add skills"
-            placeholder="Search your skills…"
-            empty="No skill in your pool matches."
+            label={t("inspector.skills.add")}
+            title={t("inspector.skills.add")}
+            placeholder={t("inspector.skills.search")}
+            empty={t("inspector.skills.noMatch")}
             groups={groups}
             selected={selected}
             disabled={!mySkills.length}
@@ -255,11 +261,10 @@ export function SkillsSection() {
       </div>
       {!mySkills.length && !draft.skills.length ? (
         <EmptyNote>
-          Your skill pool is empty. Skills you add to your pool can then be given to any of your
-          agents.
+          {t("inspector.skills.poolEmpty")}
         </EmptyNote>
       ) : !draft.skills.length ? (
-        <EmptyNote>None yet. Add skills to give this agent focused know-how.</EmptyNote>
+        <EmptyNote>{t("inspector.skills.none")}</EmptyNote>
       ) : (
         <ul className="flex flex-col gap-1.5">
           {draft.skills.map((name) => {
@@ -283,7 +288,7 @@ export function SkillsSection() {
                 <button
                   type="button"
                   className={cn(ICON_BUTTON, "hover:text-destructive")}
-                  aria-label={`Remove skill ${name}`}
+                  aria-label={t("inspector.skills.remove", { name })}
                   onClick={() => dispatch({ type: "remove-skill", name })}
                 >
                   <Trash2 className="h-3.5 w-3.5" aria-hidden />
@@ -301,23 +306,24 @@ export function SkillsSection() {
 const REFERENCE_MOUNT = "/reference/";
 
 /** Read one dropped or picked file as text. Agent folders are text-only. */
-const readTextFile = (file: File): Promise<AgentDraftFile | { error: string }> =>
+const readTextFile = (file: File, t: AgentsT): Promise<AgentDraftFile | { error: string }> =>
   new Promise((resolve) => {
     if (!isAllowedFile(file.name)) {
-      resolve({ error: `${file.name}: only ${FILE_EXTENSIONS.join(", ")} files can be added.` });
+      resolve({ error: t("inspector.files.onlyTypes", { path: file.name, types: FILE_EXTENSIONS.join(", ") }) });
       return;
     }
     if (file.size > MAX_FILE_BYTES) {
-      resolve({ error: `${file.name} is over ${formatBytes(MAX_FILE_BYTES)}.` });
+      resolve({ error: t("inspector.files.overSize", { path: file.name, max: formatBytes(MAX_FILE_BYTES) }) });
       return;
     }
     const reader = new FileReader();
-    reader.onerror = () => resolve({ error: `${file.name} could not be read.` });
+    reader.onerror = () => resolve({ error: t("inspector.files.unreadable", { path: file.name }) });
     reader.onload = () => resolve({ path: file.name, content: String(reader.result ?? "") });
     reader.readAsText(file);
   });
 
 export function FilesSection() {
+  const { t } = useTranslation("agents");
   const { draft, dispatch, issuesFor, openFile, setOpenFile } = useBuilder();
   const issues = issuesFor(ROOT_UID, "files");
   const usage = useMemo(() => draftUsage(draft), [draft]);
@@ -337,13 +343,13 @@ export function FilesSection() {
     for (const file of incoming) {
       const path = normaliseFilePath(file.path);
       if (!path) {
-        errors.push(`${file.path}: not a valid path inside the agent's folder (at most 3 folders deep).`);
+        errors.push(t("inspector.files.badPath", { path: file.path }));
       } else if (!isAllowedFile(path)) {
-        errors.push(`${path}: only ${FILE_EXTENSIONS.join(", ")} files can be added.`);
+        errors.push(t("inspector.files.onlyTypes", { path, types: FILE_EXTENSIONS.join(", ") }));
       } else if (taken.has(path) || path.startsWith("subagents/")) {
-        errors.push(`${path}: that path is taken.`);
+        errors.push(t("inspector.files.taken", { path }));
       } else if (usage.fileCount + accepted.length >= MAX_FILES) {
-        errors.push(`An agent holds at most ${MAX_FILES} files of its own.`);
+        errors.push(t("inspector.files.tooMany", { max: MAX_FILES }));
         break;
       } else {
         accepted.push({ path, content: file.content });
@@ -358,7 +364,7 @@ export function FilesSection() {
 
   const ingest = async (list: FileList | null) => {
     if (!list?.length) return;
-    const results = await Promise.all(Array.from(list).map(readTextFile));
+    const results = await Promise.all(Array.from(list).map((file) => readTextFile(file, t)));
     const errors: string[] = [];
     const ok: AgentDraftFile[] = [];
     for (const result of results) {
@@ -391,17 +397,19 @@ export function FilesSection() {
       }}
     >
       <SectionHeading
-        title="Reference files"
+        title={t("inspector.files.title")}
         description={
-          <>
-            Notes, checklists or examples it can read while it works. Its instructions refer to
-            them by path, e.g. <code className="font-mono">{REFERENCE_MOUNT}notes/style.md</code>.
-          </>
+          <Trans
+            t={t}
+            i18nKey="inspector.files.description"
+            values={{ path: `${REFERENCE_MOUNT}notes/style.md` }}
+            components={{ code: <code className="font-mono" /> }}
+          />
         }
         aside={
           <>
             <button type="button" className={SMALL_BUTTON} onClick={() => inputRef.current?.click()}>
-              <Upload className="h-3.5 w-3.5" aria-hidden /> Upload
+              <Upload className="h-3.5 w-3.5" aria-hidden /> {t("inspector.files.upload")}
             </button>
             <input
               ref={inputRef}
@@ -425,10 +433,10 @@ export function FilesSection() {
       <div id={fieldId(ROOT_UID, "files")} tabIndex={-1} className="rounded-xl border border-border/60 bg-muted/20 px-3.5 py-3 focus-ring">
         <div className="flex items-baseline justify-between gap-3 text-xs">
           <span className="font-medium text-foreground tabular-nums">
-            {usage.fileCount} of {MAX_FILES} files
+            {t("inspector.files.count", { count: usage.fileCount, max: MAX_FILES })}
           </span>
           <span className="tabular-nums text-muted-foreground">
-            {formatBytes(usage.totalBytes)} of {formatBytes(MAX_TOTAL_BYTES)}
+            {t("inspector.files.size", { size: formatBytes(usage.totalBytes), max: formatBytes(MAX_TOTAL_BYTES) })}
           </span>
         </div>
         {/* The fill is a full-width pill slid left by what is not used yet, its
@@ -448,7 +456,7 @@ export function FilesSection() {
           ))}
         </div>
         <p className="mt-2 text-[11px] text-muted-foreground">
-          Your own files count toward the 20; the prompts — the agent&apos;s and each sub-agent&apos;s — count only toward the size.
+          {t("inspector.files.usageHint", { max: MAX_FILES })}
         </p>
         <FieldIssues issues={issues} />
       </div>
@@ -485,7 +493,7 @@ export function FilesSection() {
                   <button
                     type="button"
                     className={cn(ICON_BUTTON, "h-6 w-6 hover:text-destructive")}
-                    aria-label={`Remove ${file.path}`}
+                    aria-label={t("inspector.files.remove", { path: file.path })}
                     onClick={() => {
                       dispatch({ type: "remove-file", path: file.path });
                       if (open) setOpenFile(null);
@@ -501,8 +509,8 @@ export function FilesSection() {
                     onChange={(event) =>
                       dispatch({ type: "update-file", path: file.path, content: event.target.value })
                     }
-                    placeholder="File contents…"
-                    aria-label={`Contents of ${file.path}`}
+                    placeholder={t("inspector.files.contentsPlaceholder")}
+                    aria-label={t("inspector.files.contents", { path: file.path })}
                   />
                 ) : null}
               </li>
@@ -510,7 +518,7 @@ export function FilesSection() {
           })}
         </ul>
       ) : (
-        <EmptyNote>No reference files. Drop files here, upload them, or add an empty one by path.</EmptyNote>
+        <EmptyNote>{t("inspector.files.none")}</EmptyNote>
       )}
 
       <div className="flex items-center gap-2">
@@ -525,8 +533,9 @@ export function FilesSection() {
               setNewPath("");
             }
           }}
+          // eslint-disable-next-line no-restricted-syntax -- a sample path, not copy
           placeholder="notes/style-guide.md"
-          aria-label="New reference file path"
+          aria-label={t("inspector.files.newPath")}
         />
         <button
           type="button"
@@ -537,7 +546,7 @@ export function FilesSection() {
             setNewPath("");
           }}
         >
-          <Plus className="h-3.5 w-3.5" aria-hidden /> Add
+          <Plus className="h-3.5 w-3.5" aria-hidden /> {t("inspector.files.add")}
         </button>
       </div>
       {error ? (
@@ -547,7 +556,7 @@ export function FilesSection() {
       ) : null}
       <p className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
         <Lock className="h-3 w-3" aria-hidden />
-        Text only ({FILE_EXTENSIONS.join(", ")}), up to {formatBytes(MAX_FILE_BYTES)} each.
+        {t("inspector.files.textOnly", { types: FILE_EXTENSIONS.join(", "), max: formatBytes(MAX_FILE_BYTES) })}
       </p>
     </div>
   );

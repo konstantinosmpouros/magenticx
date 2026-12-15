@@ -1,0 +1,1572 @@
+{
+  "afterTrigger": {
+    "after": "Após {{name}}",
+    "afterAny": "Após um fluxo de trabalho",
+    "off": "Desligado",
+    "on": {
+      "either": "Qualquer um",
+      "failed": "Falha",
+      "succeeded": "Tem sucesso"
+    },
+    "requiredInput": "Uma execução iniciada após outro fluxo de trabalho não pode preencher a entrada obrigatória '{{name}}': dê a ela um padrão em Configurações › Entradas ou desligue este início.",
+    "subtitle": {
+      "either": "Quando terminar",
+      "failed": "Quando falhar",
+      "succeeded": "Quando tiver sucesso"
+    }
+  },
+  "afterTriggerEditor": {
+    "hint": "Suas execuções usam o padrão de cada entrada.",
+    "off": "Desligado: mantido, mas nunca inicia este fluxo de trabalho.",
+    "on": "Ligado: inicia após cada execução correspondente.",
+    "title": "Após um fluxo de trabalho",
+    "when": "Quando ele",
+    "workflowHint": "Um dos seus fluxos de trabalho. Cada execução ativa dele que terminar como você escolher inicia este uma vez."
+  },
+  "agentField": {
+    "find": "Encontrar um agente…",
+    "missing": "Este agente não está mais disponível. Escolha um dos seus agentes.",
+    "noMatch": "Nenhum agente corresponde.",
+    "none": "Você ainda não tem agentes.",
+    "pick": "Escolher um agente"
+  },
+  "agentStep": {
+    "label": "Agente",
+    "ownTools": "Suas próprias ferramentas e modelo",
+    "theAgent": "O agente",
+    "usedTools_one": "{{name}} usou {{count}} ferramenta.",
+    "usedTools_many": "{{name}} usou {{count}} ferramentas.",
+    "usedTools_other": "{{name}} usou {{count}} ferramentas.",
+    "waiting": "Aguardando sua resposta",
+    "working": "Trabalhando nisso…"
+  },
+  "agents": {
+    "groupCustom": "Seus agentes",
+    "groupPlatform": "Agentes da plataforma",
+    "kindCustom": "Seu agente",
+    "kindPlatform": "Agente da plataforma"
+  },
+  "approval": {
+    "agentAsks": "{{agent}} pergunta antes",
+    "approve": "Aprovar",
+    "arguments": "Argumentos",
+    "comment": "Comentário (opcional)",
+    "details": "Detalhes",
+    "paused": "A execução fica pausada até você decidir.",
+    "pausedAll": "A execução fica pausada até você decidir. Uma resposta vale para todas as chamadas.",
+    "reject": "Rejeitar",
+    "required": "Aprovação necessária",
+    "sendFailed": "Não foi possível enviar a decisão.",
+    "toolCalls": "Chamadas de ferramenta que ele quer fazer"
+  },
+  "approvalField": {
+    "hint": "{{mode}}. Uma chamada que pergunta pausa a execução até você responder.",
+    "unasked": "Ninguém verifica suas outras chamadas: adicione uma etapa de aprovação antes dela ou peça aprovação antes de alterações."
+  },
+  "badges": {
+    "test": "Teste",
+    "testTip": "Uma execução de teste do rascunho: não a versão ativa"
+  },
+  "banners": {
+    "backToChat": "Voltar à conversa",
+    "backToEditing": "Voltar à edição",
+    "chat": "Conversa",
+    "chatDraft": "Rascunho da conversa",
+    "chatDraftHint": "· revise-o; nada é executado até você salvá-lo e publicá-lo.",
+    "draftHint": "· revise-o; nada é executado até você publicar.",
+    "fromTemplate": "Rascunho de um modelo",
+    "history": "Histórico",
+    "previewHint": "· somente leitura. Seu rascunho é mantido por baixo.",
+    "previewing": "Visualizando a versão {{n}}"
+  },
+  "builderHeader": {
+    "name": "Nome do fluxo de trabalho",
+    "testTip": "Executar o rascunho como teste (nada é publicado)"
+  },
+  "builderPage": {
+    "draftGone": "Este rascunho não existe mais. Foi descartado ou excluído após {{days}} dias sem salvar.",
+    "loading": "Carregando fluxo de trabalho"
+  },
+  "canvas": {
+    "a11yNode": "Enter edita esta etapa. As setas a movem. Backspace ou Delete a remove.",
+    "a11yNodeLocked": "Enter edita esta etapa.",
+    "emptyBody": "Adicione <b>Gatilho manual</b> ou <b>Agendamento</b> a partir das etapas. Um fluxo de trabalho tem exatamente um.",
+    "emptyTitle": "Comece com um gatilho",
+    "label": "Tela do fluxo de trabalho"
+  },
+  "canvasMenu": {
+    "addNote": "Adicionar nota",
+    "addStep": "Adicionar etapa…",
+    "align": "Alinhar",
+    "alignSelection": "Alinhar seleção",
+    "canvas": "Tela",
+    "clearCanvas": "Limpar tela",
+    "collapseNotes": "Recolher notas",
+    "compactSpacing": "Espaçamento compacto",
+    "connection": "Conexão",
+    "copy": "Copiar",
+    "copyRunId": "Copiar ID da execução",
+    "copyStepOutput": "Copiar saída da etapa",
+    "delete": "Excluir",
+    "deleteConnection": "Excluir conexão",
+    "deleteNote": "Excluir nota",
+    "distribute": "Distribuir",
+    "distributeSelection": "Distribuir seleção",
+    "duplicate": "Duplicar",
+    "editNote": "Editar nota",
+    "executeStep": "Executar etapa",
+    "expandNotes": "Expandir notas",
+    "fitToView": "Ajustar à tela",
+    "insertStepHere": "Inserir etapa aqui",
+    "layout": "Layout",
+    "leftRight": "Esquerda → direita",
+    "note": "Nota",
+    "open": "Abrir",
+    "openInEditor": "Abrir no editor",
+    "openStepDetails": "Abrir detalhes da etapa",
+    "orientation": "Orientação",
+    "paste": "Colar",
+    "pinOutput": "Fixar saída",
+    "redo": "Refazer",
+    "rename": "Renomear",
+    "restructure": "Reestruturar",
+    "runAgain": "Executar de novo",
+    "runFromHereTest": "Executar daqui (teste)",
+    "selectAll": "Selecionar tudo",
+    "steps_one": "{{count}} etapa",
+    "steps_many": "{{count}} etapas",
+    "steps_other": "{{count}} etapas",
+    "straightenBranches": "Endireitar ramos",
+    "testRun": "Execução de teste",
+    "tidyUpAutoArrange": "Organizar (automático)",
+    "topBottom": "Cima → baixo",
+    "turnOff": "Desligar",
+    "turnOn": "Ligar",
+    "undo": "Desfazer",
+    "unpin": "Desafixar",
+    "zoom100": "Zoom em 100%",
+    "zoomIn": "Aumentar zoom",
+    "zoomOut": "Diminuir zoom",
+    "zoomToSelection": "Zoom na seleção"
+  },
+  "cases": {
+    "add": "Adicionar caso",
+    "all": "Todas",
+    "any": "Qualquer",
+    "combine": "Caso {{n}}: como suas regras se combinam",
+    "down": "Mover caso {{n}} para baixo",
+    "earlier": "Testar antes",
+    "later": "Testar depois",
+    "matchesWhen": "Corresponde quando",
+    "name": "Nome do caso {{n}}",
+    "namePlaceholder": "nome do caso",
+    "needsName": "Um caso precisa de um nome.",
+    "otherwise": "Caso contrário, o ramo <code>default</code>.",
+    "remove": "Remover caso (e sua conexão)",
+    "removeN": "Remover caso {{n}}",
+    "rulesHold": "regras valem",
+    "up": "Mover caso {{n}} para cima"
+  },
+  "changes": {
+    "added": "Adicionado",
+    "addedRemoved": "Adicionado e removido",
+    "after": "Depois:",
+    "before": "Antes:",
+    "changed": "Alterado",
+    "connections": "Conexões",
+    "details": "Detalhes",
+    "moved": "Movido na tela: {{names}}.",
+    "none": "nenhum",
+    "removed": "Removido",
+    "renamed": "Renomeado",
+    "sectionChanged": "{{title}} alterado",
+    "settingsChanged": "{{kind}} · configurações alteradas"
+  },
+  "commands": {
+    "build": "Criar",
+    "empty": "Nenhum comando corresponde.",
+    "fit": "Ajustar à tela",
+    "goTo": "Ir para a etapa",
+    "openToRun": "Abrir para executar",
+    "placeholder": "Digite um comando ou uma etapa…",
+    "publish": "Publicar",
+    "redo": "Refazer",
+    "save": "Salvar o rascunho",
+    "tidy": "Organizar"
+  },
+  "connect": {
+    "already": "Estas etapas já estão conectadas.",
+    "branchTaken": "'{{branch}}' já leva a algum lugar: um ramo leva a uma etapa.",
+    "cycle": "Isso cria um ciclo. Laços voltam pelo 'continue' de uma etapa Loop.",
+    "dragFromBranch": "Arraste a partir de um dos seus ramos: {{branches}}.",
+    "gone": "Essa conexão não existe mais.",
+    "noBranch": "Esta etapa não se ramifica.",
+    "self": "Uma etapa não pode levar a si mesma.",
+    "twoSteps": "Conecte duas etapas na tela.",
+    "unknownBranch": "Ramo desconhecido '{{branch}}'."
+  },
+  "context": {
+    "mode": {
+      "last": "Últimas etapas",
+      "none": "Nenhum",
+      "previous": "Etapa anterior",
+      "steps": "Escolher etapas"
+    },
+    "preview": {
+      "last_one": "Envia: a última etapa executada (em um laço, cada execução dela).",
+      "last_many": "Envia: as últimas {{count}} etapas executadas (em um laço, cada execução de uma etapa).",
+      "last_other": "Envia: as últimas {{count}} etapas executadas (em um laço, cada execução de uma etapa).",
+      "none": "Não envia nada de etapas anteriores.",
+      "nothingBefore": "Nada leva a esta etapa ainda.",
+      "pickSteps": "Escolha as etapas a enviar.",
+      "previous": "Envia: a etapa executada logo antes.",
+      "previousOneOf": "Envia: a etapa executada logo antes ({{steps}}).",
+      "steps": "Envia: {{steps}}."
+    }
+  },
+  "contextField": {
+    "codeReads": "Seu código o lê como <code>{{key}}</code> em input.json.",
+    "empty": "Nenhuma etapa vem antes desta ainda. Conecte uma a ela para escolhê-la aqui.",
+    "fewer": "Menos etapas",
+    "howMany": "Quantas etapas",
+    "more": "Mais etapas",
+    "order": "ordem",
+    "toSend": "Etapas a enviar"
+  },
+  "controls": {
+    "choose": "Escolher",
+    "readsAs": "Lido como {{kind}}."
+  },
+  "conversation": {
+    "hint": "Escolha outra etapa LLM para continuar a conversa dela em vez de iniciar a desta etapa.",
+    "memory": "Memória",
+    "notLlm": "{{id}} (não é uma etapa LLM)",
+    "own": "Só esta etapa",
+    "shareWith": "Compartilhar com",
+    "sharedWith": "Compartilhada com: <b>{{names}}</b>"
+  },
+  "details": {
+    "attempt": "Tentativa {{attempt}}",
+    "data": "Dados",
+    "dataAria": "Dados da execução",
+    "label": "Detalhes de {{step}}",
+    "savedToState": "Salvo no estado",
+    "stateEmpty": {
+      "cancelled": "A etapa foi cancelada, então não salvou nada.",
+      "failed": "A etapa falhou, então não salvou nada.",
+      "none": "Esta etapa não salvou nada.",
+      "running": "Nada salvo ainda — a etapa ainda está em execução.",
+      "waiting": "Nada salvo ainda — a etapa está aguardando."
+    }
+  },
+  "draft": {
+    "conflict": {
+      "label": "Alterado em outro lugar",
+      "tip": "Salvo em outra aba ou janela · recarregue para continuar"
+    },
+    "error": {
+      "label": "Não salvo",
+      "tip": "Não foi possível salvar o rascunho · clique para tentar de novo"
+    },
+    "live": "ativa: v{{version}}",
+    "neverPublished": "nunca publicado",
+    "saved": {
+      "label": "Salvo",
+      "tip": "Rascunho salvo · {{live}}"
+    },
+    "saving": {
+      "label": "Salvando…",
+      "tip": "Salvando o rascunho · {{live}}"
+    },
+    "unsaved": {
+      "label": "Alterações não salvas",
+      "tip": "Salvar agora · Ctrl S"
+    }
+  },
+  "duration": {
+    "hourMin": "{{hours}} h {{minutes}} min",
+    "minSec": "{{minutes}} min {{seconds}} s",
+    "ms": "{{value}} ms",
+    "s": "{{value}} s"
+  },
+  "edge": {
+    "delete": "Excluir conexão",
+    "deleteBranch": "Excluir a conexão {{branch}}",
+    "insert": "Inserir uma etapa",
+    "insertHere": "Inserir uma etapa aqui"
+  },
+  "errors": {
+    "approvalSend": "Não foi possível enviar a aprovação.",
+    "catalogue": "Não foi possível carregar o catálogo de etapas.",
+    "changedElsewhere": "Este fluxo de trabalho foi alterado em outra aba ou janela.",
+    "generic": "Algo deu errado.",
+    "history": "Não foi possível carregar o histórico.",
+    "list": "Não foi possível carregar seus fluxos de trabalho.",
+    "load": "Não foi possível carregar o fluxo de trabalho.",
+    "loadVersion": "Não foi possível carregar a versão {{version}}",
+    "noRunToAnswer": "Nenhuma execução para responder.",
+    "noRunToCancel": "Nenhuma execução para cancelar.",
+    "notSavedYet": "O fluxo de trabalho ainda não foi salvo: tente de novo em instantes.",
+    "olderVersions": "Não foi possível carregar versões anteriores",
+    "pin": "Não foi possível fixar a saída.",
+    "publish": "Não foi possível publicar o fluxo de trabalho.",
+    "publishDraftUnsaved": "Não foi possível salvar o rascunho, então nada foi publicado.",
+    "restoreVersion": "Não foi possível restaurar a versão {{version}}",
+    "runCancel": "Não foi possível cancelar a execução.",
+    "runLoad": "Não foi possível carregar a execução.",
+    "runStart": "Não foi possível iniciar a execução.",
+    "secretRemove": "Não foi possível remover o valor.",
+    "secretSave": "Não foi possível salvar o valor.",
+    "signInToRun": "Entre para executar fluxos de trabalho.",
+    "signedOut": "Você saiu da sua conta.",
+    "testEndedBefore": "A execução de teste terminou antes desta etapa.",
+    "tools": "Não foi possível carregar as ferramentas.",
+    "unpin": "Não foi possível remover a fixação.",
+    "versionInvalid": "Esta versão é inválida."
+  },
+  "fieldShell": {
+    "about": "Sobre {{label}}",
+    "aboutSetting": "Sobre esta configuração",
+    "issuesInside_one": "problema dentro",
+    "issuesInside_many": "problemas dentro",
+    "issuesInside_other": "problemas dentro",
+    "required": "(obrigatório)",
+    "setCount_one": "{{count}} definido",
+    "setCount_many": "{{count}} definidos",
+    "setCount_other": "{{count}} definidos"
+  },
+  "form": {
+    "addVariable": "Adicionar variável",
+    "agent": "Agente",
+    "agentHint": "Ele trabalha com suas próprias ferramentas, modelo e habilidades, como em uma conversa. Etapas seguintes leem a resposta dele como {{path}}.",
+    "approvals": "Aprovações",
+    "arguments": "Argumentos",
+    "atLeast": "No mínimo {{low}}.",
+    "atMost": "No máximo {{high}}.",
+    "badChars": "{{label}} tem caracteres que não pode conter.",
+    "between": "Entre {{low}} e {{high}}.",
+    "caseDefault": "'default' é o nome do ramo alternativo.",
+    "caseName": "Um caso precisa de um nome.",
+    "casePattern": "Letras minúsculas, dígitos e _ ; começando com uma letra.",
+    "caseRule": "Um caso precisa de pelo menos uma regra.",
+    "caseTwice": "O nome de caso '{{name}}' é usado duas vezes.",
+    "cases": "Casos",
+    "casesHint": "Testados de cima para baixo: o primeiro caso cujas regras valem escolhe seu ramo. Quando nenhum vale, a etapa segue o ramo padrão.",
+    "codeHint": "Tab indenta; Esc e depois Tab sai do editor.",
+    "context": "Dados de etapas anteriores",
+    "contextCount": "Envie entre {{min}} e {{max}} etapas.",
+    "contextIds": "As etapas escolhidas devem ser ids de etapa.",
+    "contextMax_one": "Escolha no máximo {{count}} etapa.",
+    "contextMax_many": "Escolha no máximo {{count}} etapas.",
+    "contextMax_other": "Escolha no máximo {{count}} etapas.",
+    "contextMode": "Escolha o que enviar de etapas anteriores.",
+    "conversation": "Conversa",
+    "decrease": "Diminuir {{label}}",
+    "exclusiveMaximum": "{{label}} deve ser menor que {{max}}.",
+    "exclusiveMinimum": "{{label}} deve ser maior que {{min}}.",
+    "increase": "Aumentar {{label}}",
+    "keep": "Manter para a próxima execução",
+    "keepHint": "Estas variáveis iniciam a próxima execução com os valores desta.",
+    "mapValuesText": "Todo valor de {{label}} é texto.",
+    "maxCases_one": "No máximo {{count}} caso.",
+    "maxCases_many": "No máximo {{count}} casos.",
+    "maxCases_other": "No máximo {{count}} casos.",
+    "maxEntries_one": "No máximo {{count}} entrada.",
+    "maxEntries_many": "No máximo {{count}} entradas.",
+    "maxEntries_other": "No máximo {{count}} entradas.",
+    "maxKeep_one": "Mantenha no máximo {{count}} variável.",
+    "maxKeep_many": "Mantenha no máximo {{count}} variáveis.",
+    "maxKeep_other": "Mantenha no máximo {{count}} variáveis.",
+    "maxLength": "{{label}} tem no máximo {{max}} caracteres.",
+    "maxRules_one": "No máximo {{count}} regra.",
+    "maxRules_many": "No máximo {{count}} regras.",
+    "maxRules_other": "No máximo {{count}} regras.",
+    "maximum": "{{label}} é no máximo {{max}}.",
+    "minEntries_one": "Adicione pelo menos {{count}} entrada.",
+    "minEntries_many": "Adicione pelo menos {{count}} entradas.",
+    "minEntries_other": "Adicione pelo menos {{count}} entradas.",
+    "minRules_one": "Adicione pelo menos {{count}} regra.",
+    "minRules_many": "Adicione pelo menos {{count}} regras.",
+    "minRules_other": "Adicione pelo menos {{count}} regras.",
+    "minimum": "{{label}} é no mínimo {{min}}.",
+    "mustBeBoolean": "{{label}} deve estar ligado ou desligado.",
+    "mustBeInteger": "{{label}} deve ser um número inteiro.",
+    "mustBeMap": "{{label}} deve ser um conjunto de pares nome → valor.",
+    "mustBeNumber": "{{label}} deve ser um número.",
+    "mustBeSteps": "{{label}} deve ser uma seleção de etapas.",
+    "mustBeText": "{{label}} deve ser texto.",
+    "mustBeVariables": "{{label}} deve ser uma lista de nomes de variáveis.",
+    "noArguments": "Sem argumentos.",
+    "noVariables": "Nenhuma variável definida.",
+    "noneOf": "Sem {{label}}.",
+    "notYourAgent": "Esse não é um agente seu. Escolha outro.",
+    "notYourWorkflow": "Esse não é um fluxo de trabalho seu. Escolha outro.",
+    "pickAgent": "Escolha um agente.",
+    "pickOneOf": "Escolha um de: {{options}}.",
+    "pickTool": "Escolha uma ferramenta.",
+    "pickWorkflow": "Escolha um fluxo de trabalho.",
+    "replyFormat": "Formato da resposta",
+    "required": "{{label}} é obrigatório.",
+    "ruleNoBraces": "Escreva o caminho sem chaves, por exemplo nodes.fetch.output.status.",
+    "ruleOp": "Escolha um operador.",
+    "rulePath": "Uma regra precisa de um caminho para testar.",
+    "rulePattern": "Um caminho são nomes separados por pontos: letras, dígitos, _ . -",
+    "toolHint": "Ferramentas integradas e as ferramentas dos seus próprios servidores MCP (Plugins › Servidores MCP).",
+    "variablePlaceholder": "variável"
+  },
+  "graph": {
+    "a11yNode": "Pressione Enter para mostrar a execução mais recente deste nó.",
+    "aria": {
+      "attempt": "tentativa {{attempt}}",
+      "last": "último: {{status}}",
+      "notRun": "não executado",
+      "ranTimes_one": "executado {{count}} vez",
+      "ranTimes_many": "executado {{count}} vezes",
+      "ranTimes_other": "executado {{count}} vezes"
+    },
+    "follow": "Acompanhar",
+    "zoomControls": "Controles de zoom"
+  },
+  "header": {
+    "cancelRun": "Cancelar execução",
+    "deleteWorkflow": "Excluir fluxo de trabalho",
+    "moreActions": "Mais ações",
+    "pauseSchedule": "Pausar agendamento",
+    "resumeSchedule": "Retomar agendamento",
+    "run": "Executar",
+    "toggleSidebar": "Alternar barra lateral",
+    "versionHistory": "Histórico de versões"
+  },
+  "history": {
+    "changesFailed": "Não foi possível carregar as alterações desta versão.",
+    "changesSince": "Alterações desde a versão {{n}}.",
+    "changesTo": "Alterações desta versão para a versão {{n}}.",
+    "chooseVersion": "Escolher uma versão",
+    "compareWith": "Comparar com",
+    "count": {
+      "connections_one": "{{count}} conexão",
+      "connections_many": "{{count}} conexões",
+      "connections_other": "{{count}} conexões",
+      "steps_one": "{{count}} etapa",
+      "steps_many": "{{count}} etapas",
+      "steps_other": "{{count}} etapas"
+    },
+    "current": "Atual",
+    "dismiss": "Dispensar",
+    "empty": "Nenhum histórico ainda",
+    "emptyBody": "Cada salvamento de {{name}} fica guardado aqui, para você ver o que mudou e voltar a uma versão anterior.",
+    "field": {
+      "description": "Descrição",
+      "name": "Nome"
+    },
+    "firstVersion": "A primeira versão de {{name}}, como foi criada. Não há nada anterior para comparar.",
+    "footer": "Cada salvamento de {{name}} é guardado. Restaurar um o salva de novo como uma nova versão; nada é excluído.",
+    "input": {
+      "default": "padrão {{value}}",
+      "required": "obrigatório"
+    },
+    "kind": {
+      "created": "Criado",
+      "restored": "Restaurado da versão {{version}}",
+      "saved": "Salvo"
+    },
+    "layoutOnly": "Só o layout mudou — o fluxo de trabalho executa igual à versão {{n}}.",
+    "loadFailed": "Não foi possível carregar o histórico",
+    "loading": "Carregando histórico",
+    "loadingChanges": "Carregando alterações",
+    "noDiff": "Nada no fluxo de trabalho difere da versão {{n}}.",
+    "preview": "Visualizar",
+    "previewing": "Visualizando",
+    "renamedTo": "renomeado para “{{name}}”",
+    "restoreFailed": "Não foi possível restaurar a versão {{n}}",
+    "restoreThis": "Restaurar esta versão",
+    "showOlder": "Mostrar versões anteriores",
+    "showOlderToCompare": "Mostre versões anteriores para comparar esta com a versão antes dela.",
+    "stopPreview": "Parar visualização",
+    "version": "Versão {{n}}",
+    "versions": "Versões"
+  },
+  "ids": {
+    "empty": "O id não pode ficar vazio.",
+    "pattern": "Comece com uma letra; depois letras, dígitos, _ ou - (até 64).",
+    "reserved": "'{{id}}' é reservado.",
+    "taken": "Outro nó já se chama '{{id}}'."
+  },
+  "inputs": {
+    "array": "Digite um array JSON.",
+    "json": "JSON inválido.",
+    "number": "Digite um número.",
+    "object": "Digite um objeto JSON.",
+    "required": "Obrigatório."
+  },
+  "inputsEditor": {
+    "add": "Adicionar entrada",
+    "default": "Padrão da entrada {{n}}",
+    "defaultJson": "{{type}} padrão (JSON)",
+    "defaultOptional": "Padrão (opcional)",
+    "description": "Descrição da entrada {{n}}",
+    "descriptionPlaceholder": "O que digitar (mostrado ao executar)",
+    "empty": "Sem entradas: uma execução começa sem nada a preencher.",
+    "input": "Entrada {{n}}",
+    "name": "Nome da entrada {{n}}",
+    "remove": "Remover entrada",
+    "removeN": "Remover entrada {{n}}",
+    "required": "Entrada {{n}} obrigatória",
+    "type": "Tipo da entrada {{n}}"
+  },
+  "inspector": {
+    "input": "Configurações de entrada",
+    "inputHint": "Ela lê etapas anteriores pelos valores na sua configuração (o auxiliar {{helper}} em um campo).",
+    "more": "Mais opções",
+    "nothing": "Esta etapa não tem nada a configurar.",
+    "output": "Configurações de saída",
+    "readAs": "Etapas seguintes a leem como",
+    "readAsHint": "Este nome segue o nome da etapa.",
+    "unknownKind": "Este tipo não está no catálogo; suas configurações não podem ser editadas aqui."
+  },
+  "issuesPill": {
+    "aria": "{{shown}} {{word}}: mostrar",
+    "ariaWithWarnings_one": "{{shown}} {{word}}: mostrar (e {{count}} aviso)",
+    "ariaWithWarnings_many": "{{shown}} {{word}}: mostrar (e {{count}} avisos)",
+    "ariaWithWarnings_other": "{{shown}} {{word}}: mostrar (e {{count}} avisos)",
+    "checking": "Verificando…",
+    "fixToPublish_one": "Corrija isto para publicar",
+    "fixToPublish_many": "Corrija estes para publicar",
+    "fixToPublish_other": "Corrija estes para publicar",
+    "issueWord_one": "problema",
+    "issueWord_many": "problemas",
+    "issueWord_other": "problemas",
+    "warningWord_one": "aviso",
+    "warningWord_many": "avisos",
+    "warningWord_other": "avisos",
+    "warnings": "Avisos · não impedem a publicação",
+    "worthALook": "Vale conferir · não impedem a publicação"
+  },
+  "json": {
+    "copied": "Copiado",
+    "copy": "Copiar JSON",
+    "copyTitle": "Copiar {{title}}",
+    "empty": "Nada aqui."
+  },
+  "jsonField": {
+    "invalid": "Ainda não é um JSON válido.",
+    "mustBe": "Isto deve ser um {{type}} JSON.",
+    "mustBeList": "Isto deve ser uma lista.",
+    "required": "Digite em JSON (null serve)."
+  },
+  "keepField": {
+    "empty": "Adicione uma etapa Set para criar variáveis.",
+    "label": "Variáveis a manter",
+    "stray": "Nenhuma etapa Set a escreve."
+  },
+  "map": {
+    "add": {
+      "argument": "Adicionar argumento",
+      "entry": "Adicionar entrada",
+      "header": "Adicionar cabeçalho",
+      "input": "Adicionar entrada",
+      "output": "Adicionar saída",
+      "parameter": "Adicionar parâmetro"
+    }
+  },
+  "mapEditor": {
+    "add": "Adicionar entrada",
+    "name": "Nome da entrada {{n}}",
+    "names": "Nomes da entrada {{n}}",
+    "removeN": "Remover entrada {{n}}",
+    "repeated": "Usado acima: não salvo.",
+    "secretRename": "Remova o valor salvo para renomear este cabeçalho.",
+    "value": "Valor da entrada {{n}}"
+  },
+  "memory": {
+    "continue": {
+      "hint": "Em um laço, o modelo vê suas iterações anteriores.",
+      "label": "Lembrar turnos anteriores"
+    },
+    "fresh": {
+      "hint": "Cada execução desta etapa é uma nova conversa.",
+      "label": "Começar do zero sempre"
+    }
+  },
+  "node": {
+    "addNext": "Adicionar a próxima etapa",
+    "addOnBranch": "Adicionar uma etapa em {{branch}}",
+    "attempt_one": "Tentativa {{attempt}}: repetida {{count}} vez",
+    "attempt_many": "Tentativa {{attempt}}: repetida {{count}} vezes",
+    "attempt_other": "Tentativa {{attempt}}: repetida {{count}} vezes",
+    "branches": "Ramos",
+    "deleteNamed": "Excluir {{name}}",
+    "issueWord_one": "problema",
+    "issueWord_many": "problemas",
+    "issueWord_other": "problemas",
+    "issues_one": "{{count}} problema",
+    "issues_many": "{{count}} problemas",
+    "issues_other": "{{count}} problemas",
+    "offTip": "Desligada: as execuções passam direto por ela",
+    "pinnedTip": "Fixada: execuções de teste usam a saída fixada (execuções ativas nunca usam)",
+    "ranTimes_one": "Executada {{count}} vez",
+    "ranTimes_many": "Executada {{count}} vezes",
+    "ranTimes_other": "Executada {{count}} vezes",
+    "retried": "Repetida",
+    "untitled": "Etapa sem título"
+  },
+  "note": {
+    "delete": "Excluir nota",
+    "empty": "Nota vazia",
+    "prompt": "Clique duas vezes para escrever uma nota.",
+    "text": "Texto da nota (Markdown)"
+  },
+  "notes": {
+    "placeholder": "**Nota**: o que esta parte faz, para quem a editar depois."
+  },
+  "onError": {
+    "continue": "Continuar",
+    "errorPath": "Caminho de erro",
+    "stop": "Parar a execução"
+  },
+  "output": {
+    "copyScript": "Copiar o script",
+    "empty": "Vazio.",
+    "noBody": "A resposta não tinha corpo.",
+    "noInput": "Esta etapa foi executada sem entrada.",
+    "none": "Sem saída.",
+    "script": "Script",
+    "settings": "Configurações",
+    "stillRunning": "Ainda em execução…"
+  },
+  "palette": {
+    "group": {
+      "ai": "IA",
+      "data": "Dados",
+      "developer": "Para desenvolvedores",
+      "flow": "Fluxo",
+      "output": "Fim",
+      "tools": "Ferramentas",
+      "trigger": "Início"
+    }
+  },
+  "picker": {
+    "add": "Adicionar {{name}}",
+    "addUnavailable": "Adicionar {{name}} (indisponível)",
+    "after": "Após {{name}}",
+    "clearSearch": "Limpar a busca",
+    "close": "Fechar as etapas",
+    "keyAdd": "adicionar",
+    "keyClose": "fechar",
+    "keyDrag": "arraste para a tela ou uma conexão",
+    "keyMove": "mover",
+    "loading": "Carregando etapas…",
+    "newStep": "Nova etapa",
+    "noMatch": "Nenhuma etapa corresponde a “{{query}}”.",
+    "none": "Nenhuma etapa disponível.",
+    "search": "Buscar etapas",
+    "searchPlaceholder": "Buscar etapas: http, if, modelo…",
+    "steps": "Etapas",
+    "suggested": "Sugeridas",
+    "unavailable": "Indisponível"
+  },
+  "pinEditor": {
+    "hint": "Execuções de teste a usam em vez de executar esta etapa. Execuções ativas nunca usam.",
+    "jsonLabel": "Saída fixada (JSON)",
+    "outputHint": "Qualquer JSON, até {{max}} KiB.",
+    "outputToUse": "Saída a usar",
+    "pin": "Fixar esta saída",
+    "save": "Salvar fixação"
+  },
+  "publish": {
+    "label": "Publicar",
+    "labelVersion": "Publicar v{{version}}",
+    "publishing": "Publicando…",
+    "tip": {
+      "addStep": "Adicione uma etapa primeiro: o rascunho se salva sozinho e depois você pode publicá-lo",
+      "fixIssues_one": "Corrija {{count}} problema para publicar",
+      "fixIssues_many": "Corrija {{count}} problemas para publicar",
+      "fixIssues_other": "Corrija {{count}} problemas para publicar",
+      "makeLive": "Tornar este rascunho a versão ativa",
+      "makeLiveVersion": "Tornar este rascunho a versão ativa (v{{version}})",
+      "nothingNew": "Nada novo para publicar · a ativa é a versão {{version}}",
+      "publishing": "Publicando o rascunho"
+    }
+  },
+  "result": {
+    "cancelled": "A execução foi cancelada",
+    "cancelledBody": "Ela parou antes de terminar, então não há resultado.",
+    "copy": "Copiar o resultado",
+    "couldntStart": "Não foi possível iniciar a execução",
+    "doneSoFar_one": "{{count}} etapa concluída até agora. O resultado aparece aqui quando a execução terminar.",
+    "doneSoFar_many": "{{count}} etapas concluídas até agora. O resultado aparece aqui quando a execução terminar.",
+    "doneSoFar_other": "{{count}} etapas concluídas até agora. O resultado aparece aqui quando a execução terminar.",
+    "failed": "A execução falhou",
+    "failedAtStep": "A execução falhou nesta etapa",
+    "howItRan": "Como foi executado",
+    "label": "Resultado da execução",
+    "noReason": "Nenhum motivo foi informado.",
+    "noResult": "A execução terminou sem resultado. Dê saídas à etapa End para vê-las aqui.",
+    "openStep": "Abrir etapa",
+    "stepsAllSucceeded": "{{steps}} · todas com sucesso",
+    "stepsFailed_one": "{{steps}} · {{count}} falhou",
+    "stepsFailed_many": "{{steps}} · {{count}} falharam",
+    "stepsFailed_other": "{{steps}} · {{count}} falharam",
+    "stepsSoFar_one": "{{count}} etapa até agora",
+    "stepsSoFar_many": "{{count}} etapas até agora",
+    "stepsSoFar_other": "{{count}} etapas até agora",
+    "stoppedBeforeFirst": "O mecanismo de fluxos de trabalho a parou antes da primeira etapa, então nada foi executado. Tente executar de novo.",
+    "versionShort": "v{{n}}"
+  },
+  "rules": {
+    "add": "Adicionar regra",
+    "emptyBranch": "Sem regras: adicione uma para decidir o ramo.",
+    "emptyLoop": "Sem regras: continua até o limite.",
+    "op": {
+      "contains": "contém",
+      "empty": "está vazio",
+      "eq": "é igual a",
+      "exists": "existe",
+      "gt": ">",
+      "gte": "≥",
+      "lt": "<",
+      "lte": "≤",
+      "ne": "é diferente de"
+    },
+    "operator": "Operador da regra {{n}}",
+    "path": "Caminho da regra {{n}}",
+    "pathPlaceholder": "Valor a testar",
+    "remove": "Remover regra",
+    "removeN": "Remover regra {{n}}",
+    "rule": "Regra {{n}}",
+    "value": "Valor da regra {{n}}",
+    "valuePlaceholder": "200, true, texto ou {{template}}"
+  },
+  "run": {
+    "alreadyLive": "Este fluxo de trabalho já tem uma execução em andamento. Aguarde terminar ou cancele-a.",
+    "failed": "O fluxo de trabalho falhou.",
+    "nodeFailed": "O nó falhou."
+  },
+  "runDialog": {
+    "fillInputs": "Preencha as entradas que este fluxo de trabalho recebe.",
+    "noInputs": "Este fluxo de trabalho não recebe entradas.",
+    "optional": "opcional",
+    "start": "Iniciar execução",
+    "startFailed": "Não foi possível iniciar a execução.",
+    "startTest": "Iniciar teste",
+    "titleRun": "Executar {{name}}",
+    "titleTest": "Testar {{name}}",
+    "type": {
+      "array": "Array JSON",
+      "boolean": "Sim / não",
+      "number": "Número",
+      "object": "Objeto JSON",
+      "string": "Texto"
+    }
+  },
+  "runPanel": {
+    "label": "Execução",
+    "tabs": {
+      "result": "Resultado",
+      "steps": "Etapas"
+    }
+  },
+  "runPicker": {
+    "changeRun": "Execução de {{when}}, trocar execução",
+    "changeTest": "Teste de {{when}}, trocar execução",
+    "choose": "Escolher uma execução",
+    "loadMore": "Carregar mais",
+    "runs": "Execuções"
+  },
+  "runSettings": {
+    "fewerTries": "Menos tentativas",
+    "longer": "Tempo limite maior",
+    "moreTries": "Mais tentativas",
+    "none": "Esta etapa sempre é executada como desenhada: não há nada a configurar aqui.",
+    "noneNamed": "Etapas {{kind}} sempre são executadas como desenhadas: não há nada a configurar aqui.",
+    "off": "Desligar esta etapa",
+    "offHint": "As execuções passam direto por ela · D",
+    "onError": {
+      "continue": "Continuar",
+      "errorPath": "Caminho de erro",
+      "stop": "Parar a execução"
+    },
+    "onErrorHint": {
+      "continue": "Etapas seguintes recebem um resultado vazio; o erro fica guardado com a etapa.",
+      "errorPath": "A execução segue o caminho vermelho “error”; essa etapa pode ler o erro.",
+      "stop": "A execução falha aqui."
+    },
+    "retry": "Repetir se falhar",
+    "retryHint": "Para sites instáveis e modelos ocupados",
+    "shorter": "Tempo limite menor",
+    "stillFails": "Se ainda falhar",
+    "timeout": "Tempo limite",
+    "timeoutAria": "Tempo limite, em segundos",
+    "timeoutHint": "Padrão {{def}} s · no máximo {{max}} s",
+    "tries": "Tentativas",
+    "triesHint": "Incluindo a primeira ({{min}}–{{max}})",
+    "wait": "Espera entre tentativas",
+    "waitAria": "Espera entre tentativas, em segundos",
+    "waitHint": "{{min}} a {{max}} segundos",
+    "waitLess": "Esperar menos",
+    "waitLonger": "Esperar mais"
+  },
+  "samples": {
+    "input": "Entrada",
+    "looking": "Procurando sua última saída…",
+    "noInput": "Nada ainda. Execute a etapa para ver o que ela recebe.",
+    "noOutput": "Sem saída ainda. Execute a etapa para ver uma.",
+    "output": "Saída",
+    "pinnedOutput": "Saída fixada",
+    "usedPin": "Ela usou a saída fixada, então não recebeu nada."
+  },
+  "schedule": {
+    "kind": {
+      "cron": "Cron",
+      "interval": "A cada…",
+      "once": "Uma vez"
+    },
+    "missed": {
+      "once": "Executar uma vez",
+      "skip": "Pular"
+    },
+    "paused": "Pausado",
+    "preset": {
+      "daily": "Diariamente às 08:00",
+      "hourly": "A cada hora",
+      "weekdays": "Dias úteis às 09:00"
+    },
+    "problem": {
+      "cron": "Digite uma expressão cron.",
+      "cronMax": "Uma expressão cron tem no máximo {{max}} caracteres.",
+      "enabled": "Ativado deve estar ligado ou desligado.",
+      "interval": "Defina com que frequência é executado.",
+      "intervalMax": "O intervalo mais longo é de 366 dias.",
+      "intervalMin": "O intervalo mais curto é de 5 minutos.",
+      "intervalWhole": "O intervalo é um número inteiro de segundos.",
+      "invalidDateTime": "Essa não é uma data e hora válidas.",
+      "kind": "Escolha quando é executado: uma vez, a cada… ou em um agendamento cron.",
+      "kindWord": {
+        "cron": "cron",
+        "interval": "recorrente",
+        "oneOff": "único"
+      },
+      "missed": "Escolha o que acontece com uma execução perdida: pular ou executar uma vez.",
+      "onlyField": "Um agendamento {{kind}} aceita apenas {{field}}; remova {{others}}.",
+      "pickDateTime": "Escolha uma data e hora.",
+      "requiredInput": "Uma execução agendada não pode preencher a entrada obrigatória '{{name}}': dê a ela um padrão em Configurações › Entradas ou desligue o agendamento.",
+      "spec": "Defina quando é executado.",
+      "timezone": "Escolha um fuso horário.",
+      "timezoneUnknown": "Fuso horário desconhecido — use um nome IANA como America/Sao_Paulo.",
+      "unknownField": "Campo de agendamento desconhecido: {{fields}}."
+    },
+    "withNext": "{{cadence}} · próxima {{next}}"
+  },
+  "scheduleEditor": {
+    "amount": "Valor do intervalo",
+    "cron": "Expressão cron",
+    "cronHint": "Cinco campos: minuto hora dia mês dia-da-semana.",
+    "decrease": "Diminuir o intervalo",
+    "enabled": "Ativado",
+    "increase": "Aumentar o intervalo",
+    "intervalHint_one": "Pelo menos {{count}} minuto. Contado a partir de quando o fluxo de trabalho é salvo.",
+    "intervalHint_many": "Pelo menos {{count}} minutos. Contado a partir de quando o fluxo de trabalho é salvo.",
+    "intervalHint_other": "Pelo menos {{count}} minutos. Contado a partir de quando o fluxo de trabalho é salvo.",
+    "missed": "Se uma execução foi perdida",
+    "missedOnce": "Quando a plataforma estava fora do ar no horário: uma execução quando ela voltar, não importa quantas foram perdidas, depois os horários de sempre.",
+    "missedSkip": "Quando a plataforma estava fora do ar no horário: nada é executado; o agendamento espera o próximo horário.",
+    "offHint": "Desligado: o agendamento é mantido, mas nunca dispara — o fluxo de trabalho só executa quando iniciado.",
+    "offNote": "Desligado — não dispara até você ligá-lo.",
+    "onHint": "Ligado: dispara neste agendamento assim que o fluxo de trabalho for salvo.",
+    "presets": "Agendamentos comuns",
+    "repeatEvery": "Repetir a cada",
+    "runAt": "Executar em",
+    "runAtHint": "Seu horário local. Um momento que já passou não agenda nada; o fluxo de trabalho ainda pode ser executado manualmente.",
+    "timezone": "Fuso horário",
+    "timezoneHint": "A expressão é lida neste fuso.",
+    "type": "Tipo de agendamento",
+    "unit": "Unidade do intervalo"
+  },
+  "schema": {
+    "add": "Adicionar campo",
+    "allowedPlaceholder": "Valores permitidos, por exemplo baixo, médio, alto",
+    "descriptionPlaceholder": "O que ele contém (ajuda o modelo)",
+    "editJson": "Editar como JSON",
+    "empty": "Nenhum campo ainda. Adicione os campos que o modelo deve preencher.",
+    "field": "Campo da resposta {{n}}",
+    "fieldDescription": "Descrição do campo da resposta {{n}}",
+    "fieldName": "Nome do campo da resposta {{n}}",
+    "fieldRequired": "Campo da resposta {{n}} obrigatório",
+    "fieldType": "Tipo do campo da resposta {{n}}",
+    "fieldValues": "Valores permitidos do campo da resposta {{n}}",
+    "fields": "Campos da resposta",
+    "fieldsHint": "Os campos que a resposta deve ter.",
+    "jsonHint": "O formato da resposta, como JSON Schema.",
+    "kind": {
+      "array": "Lista (qualquer coisa)",
+      "arrayBoolean": "Lista de sim / não",
+      "arrayInteger": "Lista de números inteiros",
+      "arrayNumber": "Lista de números",
+      "arrayString": "Lista de textos",
+      "boolean": "Sim / não",
+      "choice": "Escolha",
+      "integer": "Número inteiro",
+      "number": "Número",
+      "object": "Objeto (qualquer coisa)",
+      "string": "Texto"
+    },
+    "namePlaceholder": "nome",
+    "nestedHint": "Campos aninhados: editados como JSON Schema.",
+    "problem": {
+      "name": "Dê um nome a este campo.",
+      "pattern": "Apenas letras, dígitos e _, sem começar com dígito.",
+      "twice": "'{{name}}' é usado duas vezes."
+    },
+    "remove": "Remover campo",
+    "removeField": "Remover campo da resposta {{n}}",
+    "required": "Obrigatório",
+    "tooComplex": "Este formato tem mais do que o construtor consegue mostrar.",
+    "useBuilder": "Usar o construtor"
+  },
+  "secretHeader": {
+    "keep": "Manter salvo",
+    "nameFirst": "Dê um nome ao cabeçalho primeiro.",
+    "paste": "Cole o valor · salvo somente para escrita",
+    "pasteNew": "Cole o novo valor",
+    "replace": "Substituir",
+    "saved": "Salvo",
+    "savedAria": "{{label}}: salvo",
+    "valuePlaceholder": "valor ou {{template}}"
+  },
+  "sections": {
+    "canvas": "tela",
+    "details": "detalhes",
+    "graph": "grafo",
+    "inspector": "inspetor",
+    "result": "resultado",
+    "run": "execução",
+    "runPanel": "Execução",
+    "timeline": "linha do tempo"
+  },
+  "settings": {
+    "close": "Fechar as configurações",
+    "descriptionPlaceholder": "O que ele faz, para quem o executar",
+    "email": "Também por e-mail",
+    "emailHint": "Para o seu endereço de login",
+    "inputsHint": "Solicitadas quando uma execução começa; as etapas as leem como {{example}}.",
+    "inputsHintScheduled": "Solicitadas quando uma execução começa; as etapas as leem como {{example}}. Uma execução agendada usa o padrão de cada entrada.",
+    "keepVar": "Manter {{name}} para a próxima execução",
+    "namePlaceholder": "Dê um nome a este fluxo de trabalho",
+    "notify": {
+      "everyRun": "Toda execução",
+      "needsMe": "Quando algo precisar de mim",
+      "never": "Nunca"
+    },
+    "notifyMe": "Notificar-me",
+    "notifyMeHint": "Para execuções que começam sozinhas",
+    "notifySaved": "Salvo com o fluxo de trabalho. Até as notificações serem enviadas, uma execução que precisa de você aparece na barra lateral e na página dela.",
+    "notifyUnsaved": "Disponível quando o fluxo de trabalho for salvo: faça uma primeira alteração e ele se salva sozinho.",
+    "problem": {
+      "attempts": "Tentativas: {{min}} a {{max}}.",
+      "backoff": "A espera entre tentativas: {{min}} a {{max}} segundos.",
+      "connectErrorPath": "Conecte o caminho '{{branch}}' à etapa que trata a falha.",
+      "noDisable": "Etapas {{label}} não podem ser desligadas.",
+      "noRetry": "Etapas {{label}} não podem repetir.",
+      "noTimeout": "Etapas {{label}} não têm tempo limite a definir.",
+      "onErrorMode": "Etapas {{label}} não podem usar \"{{mode}}\".",
+      "timeout": "O tempo limite é maior que 0 e no máximo {{max}} segundos."
+    },
+    "setBy": "Definida por {{names}}",
+    "subtitle": "As edições valem enquanto você digita; Salvar as mantém.",
+    "varsHint": "Uma etapa Set cria uma. As mantidas passam para a próxima execução.",
+    "varsNeedEnd": "Adicione uma etapa End para manter variáveis para a próxima execução.",
+    "varsNone": "Nenhuma ainda. Uma etapa Set cria uma."
+  },
+  "sheet": {
+    "cancelledAt": "Cancelada em {{step}}",
+    "close": "Fechar o painel da execução",
+    "executions_one": "{{count}} execução",
+    "executions_many": "{{count}} execuções",
+    "executions_other": "{{count}} execuções",
+    "failedAt": "Falhou em {{step}}",
+    "notReached_one": "{{count}} etapa não alcançada",
+    "notReached_many": "{{count}} etapas não alcançadas",
+    "notReached_other": "{{count}} etapas não alcançadas",
+    "open": "Abrir o painel da execução",
+    "runningAt": "Executando · {{step}}",
+    "starting": "Iniciando…",
+    "tapStep": "toque em uma etapa",
+    "waiting": "Aguardando sua aprovação"
+  },
+  "start": {
+    "agent": "Criar com o agente",
+    "agentBody": "Diga ao Workflow builder o que deve acontecer. Ele pergunta o que precisa e entrega um rascunho para você revisar.",
+    "artPrompt": "toda manhã…",
+    "back": "Automações",
+    "blank": "Fluxo de trabalho em branco",
+    "blankBody": "Uma tela vazia. Escolha como começa e depois adicione etapas.",
+    "subtitle": "Desenhe na tela ou deixe o agente criar. Nada é executado até você salvar.",
+    "templates": "Ou comece a partir de um modelo",
+    "title": "Novo fluxo de trabalho"
+  },
+  "starter": {
+    "category": {
+      "Engineering": "Engenharia",
+      "Personal": "Pessoal",
+      "Research": "Pesquisa",
+      "Support": "Suporte"
+    },
+    "digest": {
+      "blurb": "Pesquise os temas que você acompanha e receba um resumo curto e com fontes.",
+      "description": "Pesquisa os temas que você acompanha e escreve um resumo curto e com fontes.",
+      "inputs": {
+        "topics": "O que pesquisar."
+      },
+      "name": "Resumo diário de notícias",
+      "steps": {
+        "brief": "Escrever o resumo",
+        "done": "Concluído",
+        "search": "Pesquisar na web",
+        "start": "Todo dia às 08:00"
+      },
+      "uses": "Uma ferramenta de busca na web"
+    },
+    "post": {
+      "blurb": "Um modelo redige a publicação; nada sai até você aprovar.",
+      "description": "Redige uma publicação e só a envia depois que você aprovar.",
+      "inputs": {
+        "topic": "Sobre o que é a publicação."
+      },
+      "messages": {
+        "approve": "Publicar isto?"
+      },
+      "name": "Aprovar antes de publicar",
+      "steps": {
+        "approve": "Aprovar a publicação",
+        "draft": "Redigir a publicação",
+        "dropped": "Não publicado",
+        "post": "Publicar",
+        "posted": "Publicado",
+        "start": "Executar manualmente"
+      },
+      "uses": "Uma ferramenta de publicação (Slack, Linear…)"
+    },
+    "report": {
+      "blurb": "Python processa os números, um modelo escreve a história.",
+      "description": "Lê uma planilha, processa os números em Python e escreve o relatório da semana.",
+      "inputs": {
+        "csv_url": "Uma exportação CSV da planilha."
+      },
+      "name": "Relatório semanal de uma planilha",
+      "steps": {
+        "crunch": "Processar os números",
+        "done": "Concluído",
+        "sheet": "Ler a planilha",
+        "start": "Segundas às 09:00",
+        "write": "Escrever o relatório"
+      },
+      "uses": "Um link CSV · o sandbox"
+    },
+    "triage": {
+      "blurb": "Um modelo classifica novos chamados; os urgentes abrem uma issue depois que você aprovar.",
+      "description": "Classifica novos chamados; os urgentes abrem uma issue depois que você aprovar.",
+      "inputs": {
+        "tickets_url": "Onde os novos chamados estão listados (JSON)."
+      },
+      "messages": {
+        "approve": "Abrir uma issue para os chamados urgentes?"
+      },
+      "name": "Triagem de chamados de suporte",
+      "steps": {
+        "approve": "Aprovar a issue",
+        "done": "Concluído",
+        "is_urgent": "Algo urgente?",
+        "open_issue": "Abrir uma issue",
+        "sort": "Classificar os chamados",
+        "start": "A cada 15 minutos",
+        "tickets": "Ler novos chamados"
+      },
+      "uses": "A API do seu helpdesk · uma ferramenta de rastreamento de issues"
+    },
+    "watch": {
+      "blurb": "Busca uma página a cada hora e avisa só quando ela realmente mudou.",
+      "description": "Busca uma página a cada hora e diz o que mudou, só quando mudou.",
+      "inputs": {
+        "url": "A página a monitorar."
+      },
+      "name": "Monitorar mudanças em uma página",
+      "steps": {
+        "changed": "Mudou?",
+        "page": "Ler a página",
+        "remember": "Lembrar a página",
+        "report": "Relatar a mudança",
+        "start": "A cada hora",
+        "summary": "Dizer o que mudou",
+        "unchanged": "Sem mudança"
+      },
+      "uses": "Qualquer URL pública"
+    }
+  },
+  "starts": {
+    "manualHint": "Começa quando você pressiona Executar. Adicione entradas nas configurações do fluxo de trabalho para que sejam solicitadas antes.",
+    "webhook": "Webhook",
+    "webhookBlurb": "Quando outro app chama o endereço deste fluxo de trabalho. Ainda não disponível.",
+    "workflowBlurb": "Quando outro dos seus fluxos de trabalho termina. Chega em uma atualização futura."
+  },
+  "stateWrite": {
+    "added": "Adicionado",
+    "messages_one": "{{count}} mensagem adicionada à conversa.",
+    "messages_many": "{{count}} mensagens adicionadas à conversa.",
+    "messages_other": "{{count}} mensagens adicionadas à conversa.",
+    "result": "Seu resultado. Etapas seguintes o leem daqui.",
+    "resultLooped": "Seu resultado. Também guardado como Execução {{iteration}} ({{path}}), para que etapas seguintes leiam todas as execuções.",
+    "saved": "Salvo",
+    "set": "Definido"
+  },
+  "status": {
+    "cancelled": "Cancelado",
+    "failed": "Falhou",
+    "pinned": "Fixado",
+    "queued": "Na fila",
+    "running": "Em execução",
+    "skipped": "Ignorado",
+    "succeeded": "Sucesso",
+    "waiting": "Aguardando",
+    "waitingApproval": "Aguardando aprovação"
+  },
+  "stepDetail": {
+    "afterRetries_one": "após {{count}} nova tentativa",
+    "afterRetries_many": "após {{count}} novas tentativas",
+    "afterRetries_other": "após {{count}} novas tentativas",
+    "allSteps": "Todas as etapas",
+    "execute": "Executar esta etapa",
+    "executeButton": "Executar",
+    "executeHint": "Só esta etapa, com as últimas saídas das etapas anteriores",
+    "next": "Próxima etapa",
+    "openStep": "Abrir {{step}}",
+    "pin": "Fixar sua saída",
+    "pinHint": "Execuções de teste reutilizam esta saída; execuções ativas nunca",
+    "previous": "Etapa anterior",
+    "ranTimes": "Executada {{count}}×",
+    "rerun": "Reexecutar daqui",
+    "rerunBody": "Uma nova execução de teste começa aqui no rascunho e reutiliza o que as etapas anteriores produziram. Esta execução fica como estava.",
+    "rerunButton": "Reexecutar",
+    "rerunConfirm": "Reexecutar a partir de “{{step}}”?",
+    "rerunHint": "Uma execução de teste que reutiliza esta execução até aqui",
+    "runsOfStep": "Execuções desta etapa",
+    "test": "Teste",
+    "testHint": "Execuções de teste usam o rascunho e suas saídas fixadas.",
+    "took": "seguiu {{branch}}"
+  },
+  "stepWizard": {
+    "close": "Fechar o editor de etapa",
+    "name": "Nome da etapa",
+    "next": "Próxima etapa do fluxo de trabalho",
+    "nextTip": "Próxima etapa do fluxo de trabalho · {{n}} de {{total}}",
+    "prev": "Etapa anterior do fluxo de trabalho",
+    "prevTip": "Etapa anterior do fluxo de trabalho · {{n}} de {{total}}"
+  },
+  "summary": {
+    "approved": "Aprovado",
+    "branchTaken": "Ramo seguido",
+    "copyUrl": "Copiar URL",
+    "exit": "Saída {{code}}",
+    "headers": "Cabeçalhos da resposta",
+    "httpError": "Erro",
+    "jsonAnswer": "Resposta JSON",
+    "lines_one": "{{count}} linha",
+    "lines_many": "{{count}} linhas",
+    "lines_other": "{{count}} linhas",
+    "noConsole": "sem saída no console",
+    "noDecision": "Sem decisão",
+    "none": "nenhum",
+    "pass": "passagem {{iteration}}",
+    "plainText": "Texto",
+    "ranInSandbox": "executou {{duration}} no sandbox",
+    "rejected": "Rejeitado",
+    "response": "Resposta",
+    "size": "Tamanho",
+    "stderr": "stderr",
+    "stdout": "stdout",
+    "textAnswer": "Resposta em texto",
+    "toolCalls_one": "{{count}} chamada de ferramenta",
+    "toolCalls_many": "{{count}} chamadas de ferramenta",
+    "toolCalls_other": "{{count}} chamadas de ferramenta",
+    "tree": {
+      "answer": "Resposta",
+      "output": "Saída",
+      "responseBody": "Corpo da resposta",
+      "result": "Resultado",
+      "runInputs": "Entradas da execução",
+      "startedBy": "Iniciado por"
+    },
+    "type": "Tipo",
+    "variablesWritten": "Variáveis escritas",
+    "waited": "Aguardou"
+  },
+  "templateField": {
+    "insertValue": "Inserir um valor da execução",
+    "more": "Mais",
+    "nothing": "Nada para ler ainda: declare entradas nas configurações do fluxo de trabalho, adicione uma etapa Set ou conecte uma etapa antes desta.",
+    "pickValue": "Escolher um valor a verificar",
+    "search": "Buscar dados"
+  },
+  "templates": {
+    "cantRead": "Este campo não pode ler '{{path}}'",
+    "everyRun": "Toda execução",
+    "field": {
+      "answer": "Resposta",
+      "body": "Corpo",
+      "case": "Caso escolhido",
+      "comment": "Comentário",
+      "contentType": "Tipo de conteúdo",
+      "continue": "Continua",
+      "decision": "Decisão",
+      "durationMs": "Duração (ms)",
+      "exitCode": "Código de saída",
+      "iteration": "Iteração",
+      "messages": "Conversa",
+      "model": "Modelo",
+      "ok": "Sucesso",
+      "result": "Resultado",
+      "status": "Código de status",
+      "stderr": "Erros",
+      "stdout": "Saída impressa",
+      "url": "URL",
+      "waitedSeconds": "Segundos aguardados"
+    },
+    "groupInputs": "Entradas da execução",
+    "groupVariables": "Variáveis",
+    "hint": {
+      "any": "qualquer",
+      "list": "lista",
+      "number": "número",
+      "object": "objeto",
+      "text": "texto",
+      "textOrObject": "texto / objeto",
+      "yesNo": "sim / não"
+    },
+    "run": "Execução {{index}}",
+    "sectionLast": "Última execução",
+    "sectionRuns": "Execuções",
+    "sourceInput": "Entrada da execução",
+    "sourceState": "Variável",
+    "wholeResult": "Resultado inteiro"
+  },
+  "test": {
+    "noFinishedRun": "Executar daqui continua uma execução concluída, e este fluxo de trabalho ainda não tem nenhuma. Faça um teste primeiro.",
+    "pinInvalid": "Ainda não é um JSON válido.",
+    "pinTooLarge": "Grande demais para fixar: {{size}} KiB de JSON, no máximo {{max}} KiB.",
+    "pinType": "Digite a saída em JSON (null serve).",
+    "sample": {
+      "fromRun": "Da execução {{when}}",
+      "fromTestRun": "Da execução de teste {{when}}",
+      "justNow": "Executada agora mesmo",
+      "looking": "Procurando sua última saída…",
+      "notRun": "Ainda não executada",
+      "running": "Executando…",
+      "starting": "Iniciando uma execução de teste…"
+    },
+    "startFailed": "Não foi possível iniciar a execução de teste.",
+    "unsavedDraft": "Não foi possível salvar o rascunho, então o teste não começou.",
+    "what": {
+      "continued": "De {{step}} (continuação)",
+      "draft": "Rascunho",
+      "from": "De {{step}}",
+      "step": "Etapa {{step}}"
+    }
+  },
+  "testSection": {
+    "cantPin": "Este tipo de etapa escolhe um caminho, então não pode ser fixado",
+    "hint": "Teste esta etapa sozinha, com as últimas saídas das etapas anteriores.",
+    "pinFromRun": "Execuções de teste usam esta saída; execuções ativas nunca",
+    "pinNeedsOutput": "Execute a etapa primeiro ou digite uma saída em Saída e entrada",
+    "pinTyped": "Execuções de teste usam a saída que você digitou; execuções ativas nunca"
+  },
+  "time": {
+    "hoursAgo_one": "há {{count}} h",
+    "hoursAgo_many": "há {{count}} h",
+    "hoursAgo_other": "há {{count}} h",
+    "justNow": "agora mesmo",
+    "minutesAgo_one": "há {{count}} min",
+    "minutesAgo_many": "há {{count}} min",
+    "minutesAgo_other": "há {{count}} min"
+  },
+  "timeline": {
+    "executions": "Execuções",
+    "followLive": "Acompanhar ao vivo",
+    "label": "Linha do tempo da execução",
+    "noExecutions": "Esta execução não tem execuções de etapas.",
+    "steps": "Etapas",
+    "waitingFirst": "Aguardando o primeiro nó começar…"
+  },
+  "toolArgs": {
+    "addOptional": "Adicionar argumento opcional",
+    "default": "{{value}} (padrão)",
+    "noArgs": "Esta ferramenta não recebe argumentos.",
+    "noMatch": "Nada corresponde.",
+    "noneNeeded": "Nenhum argumento necessário. Adicione opcionais abaixo.",
+    "optional": "Argumentos opcionais",
+    "removeNamed": "Remover {{name}}",
+    "search": "Buscar argumentos",
+    "unknown": "desconhecido",
+    "unknownHint": "Esta ferramenta não recebe este argumento."
+  },
+  "toolCalls": {
+    "none": "Nenhuma chamada de ferramenta."
+  },
+  "toolField": {
+    "choose": "Escolher uma ferramenta",
+    "goneNote": "Esta ferramenta não está mais disponível. Escolha outra.",
+    "keptNote": "As ferramentas do servidor não podem ser listadas agora; esta ferramenta é mantida.",
+    "loadFailed": "Não foi possível carregar a lista de ferramentas.",
+    "loading": "Carregando ferramentas…",
+    "noMatch": "Nenhuma ferramenta corresponde.",
+    "noTools": "Nenhuma ferramenta disponível.",
+    "none": "Nenhuma ferramenta escolhida",
+    "retry": "Tentar de novo",
+    "search": "Buscar ferramentas",
+    "serverUnavailable": "Suas ferramentas não podem ser listadas agora.",
+    "serversUnavailable": "As ferramentas do servidor não podem ser listadas agora.",
+    "tools": "Ferramentas"
+  },
+  "tools": {
+    "category": {
+      "change": "Altera",
+      "destructive": "Pode excluir",
+      "read": "Lê"
+    },
+    "groupBuiltin": "Integradas",
+    "server": {
+      "changed": "Suas ferramentas mudaram: revise-as em Plugins",
+      "failed": "Não responde",
+      "overRunCap": "Acima do limite do servidor",
+      "refused": "Recusou a conexão",
+      "timeout": "Tempo esgotado",
+      "tooManyTools": "Tem ferramentas demais",
+      "unavailable": "Indisponível no momento"
+    }
+  },
+  "tree": {
+    "item": "Item {{index}}",
+    "showAll_one": "Mostrar todos os {{count}}",
+    "showAll_many": "Mostrar todos os {{count}}",
+    "showAll_other": "Mostrar todos os {{count}}",
+    "showLess": "Mostrar menos",
+    "showMore": "Mostrar mais",
+    "showMoreChars_one": "Mostrar mais · {{chars}} caractere",
+    "showMoreChars_many": "Mostrar mais · {{chars}} caracteres",
+    "showMoreChars_other": "Mostrar mais · {{chars}} caracteres",
+    "showNextMore_one": "Mostrar mais {{count}}",
+    "showNextMore_many": "Mostrar mais {{count}}",
+    "showNextMore_other": "Mostrar mais {{count}}",
+    "shownOf": "{{shown}} de {{total}}"
+  },
+  "trigger": {
+    "manual": "Manual",
+    "schedule": "Agendamento"
+  },
+  "validate": {
+    "addEnd": "Adicione uma etapa End: ela diz o que a execução retorna.",
+    "addTrigger": "Adicione um gatilho: é onde uma execução começa.",
+    "branchGone": "O ramo '{{branch}}' não existe mais.",
+    "branchTwice": "O ramo '{{branch}}' leva a duas etapas.",
+    "connectedTwice": "Estas etapas estão conectadas duas vezes.",
+    "cycle": "O ciclo {{cycle}} não passa pelo 'continue' de um laço.",
+    "defaultType": "O padrão deve ser do tipo {{type}}.",
+    "descriptionMax": "A descrição tem no máximo {{max}} caracteres.",
+    "edgeMissingStep": "A conexão {{index}} liga uma etapa que não existe.",
+    "endNoOut": "Uma etapa final não tem saída.",
+    "idPattern": "Comece o id com uma letra; depois letras, dígitos, _ ou -.",
+    "idTaken": "O id '{{id}}' é usado por outra etapa.",
+    "identifier": "'{{name}}': apenas letras, dígitos e _, sem começar com dígito.",
+    "inputName": "Uma entrada precisa de um nome.",
+    "inputTwice": "A entrada '{{name}}' foi declarada duas vezes.",
+    "intoTrigger": "Nada pode levar ao gatilho.",
+    "jsonSchema": "Dê um schema à saída JSON.",
+    "keptTwice": "'{{name}}' é mantida mais de uma vez.",
+    "kindUnavailable": "Etapas {{label}} não podem ser executadas neste servidor.",
+    "labelMax": "O rótulo tem no máximo {{max}} caracteres.",
+    "loopContinue": "Um laço precisa de uma conexão 'continue' de volta ao seu corpo.",
+    "maxEdges": "Um fluxo de trabalho tem no máximo {{max}} conexões.",
+    "maxInputs": "No máximo {{max}} entradas.",
+    "maxSteps": "Um fluxo de trabalho tem no máximo {{max}} etapas.",
+    "name": "Dê um nome ao fluxo de trabalho.",
+    "nameMax": "O nome tem no máximo {{max}} caracteres.",
+    "needBranch": "Suas conexões precisam de um ramo: {{branches}}.",
+    "noBranch": "'{{id}}' não se ramifica.",
+    "notAStep": "'{{step}}' não é uma etapa deste fluxo de trabalho.",
+    "notLlmStep": "'{{thread}}' não é uma etapa LLM deste fluxo de trabalho.",
+    "notVariable": "'{{name}}' não é uma variável: nenhuma etapa Set a escreve.",
+    "oneTrigger": "Um fluxo de trabalho tem exatamente um gatilho.",
+    "ownContext": "Uma etapa não pode usar a própria saída como contexto.",
+    "pickType": "Escolha um tipo.",
+    "reservedKey": "'{{key}}' é reservada para os dados de etapas anteriores.",
+    "undeclaredInput": "'{{path}}' lê uma entrada não declarada '{{name}}'.",
+    "unknownKind": "Tipo de etapa desconhecido '{{kind}}'.",
+    "unknownStep": "'{{path}}' lê uma etapa desconhecida '{{name}}'.",
+    "unreachable": "Inalcançável a partir do gatilho: conecte algo a ela."
+  },
+  "valuePanel": {
+    "copyAs": "Copiar {{title}} como JSON",
+    "empty": "Nada aqui.",
+    "showAs": "Mostrar {{title}} como"
+  },
+  "values": {
+    "items_one": "{{count}} item",
+    "items_many": "{{count}} itens",
+    "items_other": "{{count}} itens",
+    "keys_one": "{{count}} chave",
+    "keys_many": "{{count}} chaves",
+    "keys_other": "{{count}} chaves",
+    "loose": {
+      "boolean": "true/false",
+      "empty": "vazio",
+      "list": "uma lista",
+      "number": "um número",
+      "object": "um objeto",
+      "template": "texto com marcadores",
+      "text": "texto"
+    },
+    "no": "Não",
+    "notType": "Isso não é um {{type}}.",
+    "writeBoolean": "Escreva true ou false.",
+    "writeJson": "Escreva um JSON válido para um {{type}}.",
+    "yes": "Sim"
+  },
+  "view": {
+    "resizePanel": "Redimensionar o painel da execução",
+    "tabs": {
+      "input": "Entrada",
+      "output": "Saída",
+      "saved": "Salvo",
+      "toolCalls": "Chamadas"
+    },
+    "valueMode": {
+      "raw": "JSON bruto",
+      "tree": "Árvore"
+    }
+  },
+  "viewPage": {
+    "cancelFailed": "Não foi possível cancelar a execução",
+    "copyFailed": "Não foi possível copiar",
+    "deleteBody": "Suas versões e todo o histórico de execuções vão junto. Execuções ativas são canceladas. Isso não pode ser desfeito.",
+    "deleteFailed": "O fluxo de trabalho não foi excluído",
+    "deleteTitle": "Excluir “{{name}}”?",
+    "deleteTitleUnnamed": "Excluir este fluxo de trabalho?",
+    "deleted": "Fluxo de trabalho excluído",
+    "loadingGraph": "Carregando grafo",
+    "loadingRun": "Carregando a execução",
+    "noDefinition": "Este fluxo de trabalho ainda não tem definição.",
+    "outputCopied": "Saída da etapa copiada",
+    "pauseFailed": "Não foi possível pausar o agendamento",
+    "resumeFailed": "Não foi possível retomar o agendamento",
+    "runIdCopied": "ID da execução copiado",
+    "testRunTip": "Ainda não está ativo: isto executa um teste do rascunho"
+  },
+  "viewStates": {
+    "loadError": "Não foi possível abrir este fluxo de trabalho",
+    "loading": "Carregando fluxo de trabalho",
+    "noRuns": "Nenhuma execução ainda",
+    "noRunsLong": "Execute o fluxo de trabalho para ver cada nó acender enquanto trabalha. Cada execução é guardada, com a entrada, a saída e as chamadas de ferramenta de cada etapa, para você voltar a ela depois.",
+    "noRunsShort": "Execute para ver cada etapa acender.",
+    "runNow": "Executar agora"
+  },
+  "wizard": {
+    "settings": {
+      "general": "Geral",
+      "inputs": "Entradas",
+      "notify": "Notificações",
+      "vars": "Variáveis"
+    },
+    "step": {
+      "data": "Saída e entrada",
+      "runs": "Quando executa",
+      "schedule": "Agendamento",
+      "setup": "Configuração",
+      "starts": "Início",
+      "test": "Teste",
+      "workflow": "Fluxo"
+    }
+  },
+  "workflowPicker": {
+    "find": "Encontrar um fluxo de trabalho…",
+    "gone": "Esse fluxo de trabalho não existe mais. Escolha um dos seus fluxos de trabalho.",
+    "live": "Ativo · v{{n}}",
+    "loadFailed": "Não foi possível carregar seus fluxos de trabalho.",
+    "loading": "Carregando seus fluxos de trabalho…",
+    "noMatch": "Nenhum fluxo de trabalho corresponde.",
+    "none": "Você ainda não tem outros fluxos de trabalho.",
+    "notLive": "Ainda não ativo",
+    "notLiveNote": "Ainda não está ativo: só suas execuções ativas iniciam este.",
+    "pick": "Escolher um fluxo de trabalho",
+    "self": "Um fluxo de trabalho não pode iniciar após si mesmo. Escolha outro.",
+    "yours": "Seus fluxos de trabalho"
+  },
+  "ws": {
+    "addNoteTip": "Adicionar uma nota",
+    "addNoteTipBody": "Markdown para quem editar isto depois. Nunca executada, nunca conectada.",
+    "addStep": "Adicionar etapa",
+    "addStepTip": "Adicionar uma etapa",
+    "addStepTipBody": "Após a etapa escolhida. Ou arraste uma da lista para a tela ou para uma conexão.",
+    "cantConnect": "Não é possível conectar estas",
+    "cantPlace": "Não é possível adicionar aí",
+    "clearBody": "Todas as etapas e conexões são removidas. Desfazer (Ctrl+Z) as traz de volta até você sair.",
+    "clearTitle": "Limpar a tela?",
+    "closeHistory": "Fechar o histórico",
+    "commands": "Comandos",
+    "conflictBody": "Ele foi salvo em outra aba ou janela depois que você o abriu, então suas edições aqui pararam de ser salvas. Recarregue para continuar a partir do rascunho mais recente; as edições feitas aqui desde o último salvamento são descartadas.",
+    "conflictTitle": "Este fluxo de trabalho mudou em outro lugar",
+    "discard": "Descartar",
+    "discardBody": "O rascunho da conversa, suas execuções de teste e seu gatilho são excluídos. Isso não pode ser desfeito.",
+    "discardFailed": "O rascunho não foi descartado",
+    "discardTitle": "Descartar este rascunho?",
+    "discarded": "Rascunho descartado",
+    "draftSaveFailed": "O rascunho não foi salvo",
+    "draftSaved": "Rascunho salvo",
+    "draftSavedBody": "Agora ele está com seus fluxos de trabalho. Publique-o para executá-lo.",
+    "editStep": "Editar etapa",
+    "editTheStep": "Editar a etapa",
+    "everythingElse": "Todo o resto",
+    "historySubtitle": "Cada publicação é uma versão. As execuções usam a ativa.",
+    "keepEditing": "Continuar editando",
+    "leave": "Sair",
+    "leaveBody": "Suas últimas edições ainda não chegaram ao servidor. Se você sair agora, o construtor ainda tenta salvá-las na saída.",
+    "leaveTitle": "Sair antes de salvar suas alterações?",
+    "loadingCanvas": "Carregando a tela",
+    "notNow": "Agora não",
+    "notPinned": "Não fixado",
+    "notPublished": "Não publicado",
+    "notUnpinned": "Não desafixado",
+    "nothingToPin": "Nada para fixar ainda",
+    "nothingToPinBody": "Execute a etapa primeiro ou digite uma saída em Saída e entrada.",
+    "nothingToPublish": "Nada novo para publicar",
+    "notifyFailed": "A configuração de notificação não foi salva",
+    "openNamed": "Abrir {{name}}",
+    "pinned": "Saída de {{name}} fixada",
+    "pinnedBody": "Execuções de teste a usam; execuções ativas nunca.",
+    "previewFailed": "Não foi possível carregar a versão {{n}}.",
+    "previewLabel": "Versão {{n}}, somente leitura",
+    "publishFailed": "O fluxo de trabalho não foi publicado",
+    "published": "Versão {{n}} publicada",
+    "publishedBody": "Executar ▸ e o agendamento a usam agora. Continue editando: o rascunho fica separado.",
+    "reload": "Recarregar",
+    "reloadFailed": "Não foi possível recarregar",
+    "reloadFailedBody": "Não foi possível ler o fluxo de trabalho. Tente de novo em instantes.",
+    "replaceDraft": "Substituir o rascunho",
+    "restore": "Restaurar",
+    "restoreBody": "A versão {{n}} substitui o rascunho que você está editando. Nada muda para execuções ou o agendamento até você publicar, e todas as versões ficam no histórico.",
+    "restoreBodyLive": "A versão {{n}} substitui o rascunho que você está editando. Nada muda para execuções ou o agendamento até você publicar (a versão {{live}} continua ativa), e todas as versões ficam no histórico.",
+    "restoreTitle": "Restaurar a versão {{n}} no rascunho?",
+    "restoreUnpublished": "As alterações não publicadas do rascunho serão substituídas.",
+    "restored": "A versão {{n}} está no rascunho",
+    "restoredBody": "Não fica ativa até você publicar. Todas as versões continuam no histórico.",
+    "settings": "Configurações do fluxo de trabalho",
+    "testNotStarted": "O teste não começou",
+    "thisWorkflow": "este fluxo de trabalho",
+    "unavailable": "{{name}} está indisponível",
+    "unavailableBody": "Esta etapa não pode ser executada neste servidor.",
+    "unpinned": "{{name}} desafixado",
+    "versionLive": "A versão {{n}} está ativa."
+  },
+  "zoom": {
+    "in": "Aumentar zoom",
+    "label": "Zoom",
+    "out": "Diminuir zoom"
+  }
+}

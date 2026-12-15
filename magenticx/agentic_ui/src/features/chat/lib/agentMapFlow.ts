@@ -1,12 +1,17 @@
+import { i18n } from "@/shared/lib/i18n";
 import type { Edge, Node } from "@xyflow/react";
 
 import {
   AGENT_MAP_ROOT_ID,
+  agentNodeAriaLabel,
   answerItemId,
   type AgentMap,
   type AgentMapAnswer,
   type AgentMapNode,
+  subagentCountLabel,
 } from "@/features/chat/lib/agentMap";
+
+export { subagentCountLabel };
 
 // The agent map's flow view (components/agent_map/AgentMapFlow): the same tree
 // as the tree view, drawn as a top-down graph — the main agent on top, its
@@ -164,8 +169,6 @@ export type AgentMapFlow = { nodes: AgentFlowNode[]; edges: AgentFlowEdge[] };
 /** The flow view's pan and zoom, and how many nodes it showed then. */
 export type AgentFlowSavedView = { x: number; y: number; zoom: number; count: number };
 
-export const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
-
 /** How much of a question an answer's hover tip shows. */
 export const QUESTION_PREVIEW_LENGTH = 120;
 /** How much of a sub-agent's instructions its card's hover tip shows. */
@@ -181,7 +184,7 @@ export function previewText(value: string, max: number): string {
 
 /** A question's start for the answer's tip. */
 export function questionPreview(question: string, max = QUESTION_PREVIEW_LENGTH): string {
-  return previewText(question, max) || "Untitled question";
+  return previewText(question, max) || i18n.t("chat:agentMap.untitledQuestion");
 }
 
 function toneOf(node: AgentMapNode): AgentFlowEdgeTone {
@@ -237,7 +240,10 @@ export function buildAgentMapFlow(
       type: "agentRoot",
       ...at(AGENT_MAP_ROOT_ID),
       ...STATIC,
-      ariaLabel: `${options.agentName}, main agent, ${plural(map.subagentCount, "sub-agent")}`,
+      ariaLabel: i18n.t("chat:agentMap.rootAria", {
+        agent: options.agentName,
+        subagents: subagentCountLabel(map.subagentCount),
+      }),
       data: {
         agentName: options.agentName,
         subagentCount: map.subagentCount,
@@ -281,7 +287,7 @@ export function buildAgentMapFlow(
         type: "agentSubagent",
         ...at(node.id),
         ...STATIC,
-        ariaLabel: `${node.title}${node.status ? `, ${node.status.replace("_", " ")}` : ""}${node.task ? `: ${node.task}` : ""}`,
+        ariaLabel: agentNodeAriaLabel(node),
         data: { node },
       });
       edges.push(edge(parent, node.id, toneOf(node)));
@@ -295,7 +301,11 @@ export function buildAgentMapFlow(
       type: "agentAnswer",
       ...at(id),
       ...STATIC,
-      ariaLabel: `Question ${answer.number}: ${answer.question || "untitled"}, ${plural(answer.subagentCount, "sub-agent")}`,
+      ariaLabel: i18n.t("chat:agentMap.answerAria", {
+        number: answer.number,
+        question: answer.question || i18n.t("chat:agentMap.untitled"),
+        subagents: subagentCountLabel(answer.subagentCount),
+      }),
       data: { answer },
     });
     edges.push(edge(AGENT_MAP_ROOT_ID, id, answer.runningCount > 0 ? "running" : "idle"));

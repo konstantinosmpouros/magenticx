@@ -1,0 +1,70 @@
+{
+  "dialog": {
+    "close": "Fechar caixa de compartilhamento",
+    "eyebrow": "Link de compartilhamento",
+    "untitled": "Conversa compartilhada",
+    "modes": {
+      "full": "Conversa completa",
+      "branch": "Até a resposta",
+      "message": "Só esta resposta"
+    },
+    "expiration": "Validade",
+    "oneMonth": "1 mês",
+    "sevenDays": "7 dias",
+    "date": "Data",
+    "dateLabel": "Data de expiração do compartilhamento",
+    "creating": "Criando...",
+    "copied": "Copiado",
+    "copyLink": "Copiar link",
+    "createLink": "Criar link",
+    "exporting": "Exportando...",
+    "downloadPdf": "Baixar PDF",
+    "logo": "Logo do {{product}}"
+  },
+  "toasts": {
+    "noConversation": {
+      "title": "Nenhuma conversa selecionada",
+      "description": "Abra uma conversa antes de compartilhar."
+    },
+    "unableToShare": "Não foi possível compartilhar",
+    "unableToExport": "Não foi possível exportar",
+    "onlyAiMessages": "Somente mensagens da IA podem criar um link de compartilhamento.",
+    "linkReady": {
+      "title": "Link de compartilhamento pronto",
+      "message": "O link da resposta selecionada foi copiado para a área de transferência.",
+      "branch": "O link da conversa até a resposta foi copiado para a área de transferência.",
+      "full": "O link da conversa completa foi copiado para a área de transferência."
+    },
+    "shareFailed": "Falha ao compartilhar a conversa",
+    "linkCopied": "Link de compartilhamento copiado",
+    "openOwnBeforeShare": "Abra uma das suas conversas antes de compartilhar.",
+    "openOwnBeforeExport": "Abra uma das suas conversas antes de exportar.",
+    "unableToShareYet": "Ainda não é possível compartilhar",
+    "unableToExportYet": "Ainda não é possível exportar",
+    "waitBeforeShare": "Aguarde uma resposta da IA antes de compartilhar a conversa completa.",
+    "waitBeforeExport": "Aguarde uma resposta da IA antes de exportar a conversa completa.",
+    "pdfReady": {
+      "title": "Exportação em PDF pronta",
+      "full": "O PDF da conversa completa foi baixado.",
+      "branch": "A conversa até esta resposta foi baixada.",
+      "message": "O PDF da resposta selecionada foi baixado."
+    },
+    "pdfFailed": "Falha na exportação em PDF",
+    "loadLinksFailed": {
+      "title": "Falha ao carregar os links compartilhados",
+      "description": "Ocorreu um erro ao carregar as conversas compartilhadas. Tente novamente."
+    },
+    "openFailed": {
+      "title": "Falha ao abrir a conversa",
+      "description": "Não foi possível carregar a conversa original."
+    },
+    "revoked": {
+      "title": "Link de compartilhamento revogado",
+      "description": "Esse link não pode mais ser acessado."
+    },
+    "revokeFailed": {
+      "title": "Falha ao revogar o link",
+      "description": "Tente novamente."
+    }
+  }
+}

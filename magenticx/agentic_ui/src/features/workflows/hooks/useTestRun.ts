@@ -8,8 +8,8 @@ import type {
   WorkflowTestRunRequest,
 } from "@/shared/lib/types";
 import {
-  NO_FINISHED_RUN,
-  UNSAVED_DRAFT,
+  noFinishedRun,
+  unsavedDraft,
   latestFinishedRun,
   testRunErrorOf,
 } from "@/features/workflows/lib/testRun";
@@ -46,7 +46,7 @@ export function useTestRun({
       try {
         const saved = await flush();
         const id = workflowId();
-        if (!saved || !userId || !id) return { ok: false, error: UNSAVED_DRAFT };
+        if (!saved || !userId || !id) return { ok: false, error: unsavedDraft() };
         const request = await build(userId, id);
         if (!("inputs" in request)) return { ok: false, error: request };
         const runId = await startWorkflowTestRun(userId, id, request);
@@ -70,7 +70,7 @@ export function useTestRun({
       launch(async (user, id) => {
         const page = await listWorkflowRuns(user, id);
         const source = latestFinishedRun(page.items);
-        if (!source) return NO_FINISHED_RUN;
+        if (!source) return noFinishedRun();
         return { inputs: {}, startAt: nodeId, forkFromRunId: source.id };
       }),
     [launch],

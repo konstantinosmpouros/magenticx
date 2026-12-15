@@ -27,6 +27,7 @@
  * formatting, and this bar offers Ask agent and Comment only.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { createPortal } from "react-dom";
 import { PiChatCircle } from "react-icons/pi";
 import { RangeApi } from "platejs";
@@ -149,6 +150,7 @@ export function CanvasSelectionMenu({
     middleware: [offset(10), flip({ padding: 12 }), shift({ padding: 8 }), hide()],
   });
   const { update } = floating;
+  const { t } = useTranslation("canvas");
   useEffect(() => {
     if (open) update();
   }, [open, update, value]);
@@ -182,9 +184,9 @@ export function CanvasSelectionMenu({
       capture?.kind === "anchor" ? (
         <CanvasCommentForm
           className="w-[min(22rem,calc(100vw-2rem))] p-1"
-          label="Comment on the selected text"
+          label={t("comments.onSelectedText")}
           placeholder={
-            comment?.mentions ? "Comment, or @agent to ask the agent…" : "Add a comment…"
+            comment?.mentions ? t("comments.placeholderMentions") : t("comments.placeholder")
           }
           mentions={Boolean(comment?.mentions)}
           onSubmit={(body) => {
@@ -196,7 +198,7 @@ export function CanvasSelectionMenu({
         />
       ) : (
         <p role="status" className="px-3 py-1.5 text-[13px] text-muted-foreground">
-          {capture?.kind === "problem" ? capture.message : "Select some text first"}
+          {capture?.kind === "problem" ? capture.message : t("ask.selectFirst")}
         </p>
       );
   } else if (held?.kind === "ask") {
@@ -211,10 +213,10 @@ export function CanvasSelectionMenu({
     content = (
       <>
         {comment ? (
-          <CanvasHint label="Comment" side="top">
+          <CanvasHint label={t("comments.comment")} side="top">
             <button
               type="button"
-              aria-label="Comment"
+              aria-label={t("comments.comment")}
               onPointerDown={holdFocus}
               onMouseDown={holdFocus}
               onClick={() =>
@@ -231,10 +233,10 @@ export function CanvasSelectionMenu({
           </CanvasHint>
         ) : null}
         {askHere && ask ? (
-          <CanvasHint label={askBlocked ?? "Ask agent"} side="top">
+          <CanvasHint label={askBlocked ?? t("ask.askAgent")} side="top">
             <button
               type="button"
-              aria-label="Ask agent"
+              aria-label={t("ask.askAgent")}
               aria-disabled={askBlocked ? true : undefined}
               onPointerDown={holdFocus}
               onMouseDown={holdFocus}
@@ -270,7 +272,7 @@ export function CanvasSelectionMenu({
     <div
       ref={setMenu}
       role="toolbar"
-      aria-label="Selection actions"
+      aria-label={t("selection.actions")}
       data-canvas-selection-menu=""
       style={floating.style}
       onKeyDown={(event) => {

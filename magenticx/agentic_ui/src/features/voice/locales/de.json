@@ -1,0 +1,77 @@
+{
+  "status": {
+    "muted": "Mikrofon stummgeschaltet",
+    "connecting": "Sprachsitzung wird verbunden",
+    "listening": "Hört zu",
+    "thinking": "Denkt nach",
+    "speaking": "Spricht",
+    "error": "Sprachsitzung unterbrochen",
+    "idle": "Sprachmodus",
+    "withVoice": "{{status}} · {{voice}}"
+  },
+  "body": {
+    "title": "Sprachunterhaltung",
+    "unavailable": "Echtzeit-Sprache ist gerade nicht verfügbar.",
+    "hint": "Sprich ganz natürlich. Der Assistent hört zu, denkt nach und antwortet laut."
+  },
+  "toasts": {
+    "unavailable": {
+      "title": "Sprachmodus nicht verfügbar",
+      "description": "Die Steuerung der Sprachsitzung ist nicht bereit."
+    },
+    "authRequired": {
+      "title": "Anmeldung erforderlich",
+      "continue": "Bitte melde dich erneut an, um fortzufahren.",
+      "voiceMode": "Bitte melde dich erneut an, um den Sprachmodus zu nutzen."
+    },
+    "noSpeech": {
+      "title": "Keine Sprache erkannt",
+      "description": "Die Transkription war leer. Bitte nimm erneut auf."
+    },
+    "dictationFailed": {
+      "title": "Diktat fehlgeschlagen",
+      "description": "Die Transkription ist fehlgeschlagen. Bitte versuch es erneut."
+    },
+    "noAgent": {
+      "title": "Kein Agent ausgewählt",
+      "description": "Wähle einen Agent aus, bevor du den Sprachmodus startest."
+    },
+    "ended": {
+      "title": "Sprachmodus beendet",
+      "idle_one": "{{count}} Minute lang hat niemand gesprochen, daher wurde er beendet, um das Mikrofon freizugeben.",
+      "idle_other": "{{count}} Minuten lang hat niemand gesprochen, daher wurde er beendet, um das Mikrofon freizugeben.",
+      "maxLength_one": "Eine Sprachsitzung dauert höchstens {{count}} Minute. Starte sie neu, um weiterzusprechen.",
+      "maxLength_other": "Eine Sprachsitzung dauert höchstens {{count}} Minuten. Starte sie neu, um weiterzusprechen."
+    },
+    "endsSoon": {
+      "title": "Sprachmodus endet in einer Minute",
+      "description": "Starte ihn neu, um weiterzusprechen."
+    },
+    "couldNotSpeak": {
+      "title": "Sprachmodus konnte nicht sprechen",
+      "description": "Die Antwort steht im Chat."
+    },
+    "didNotCatch": {
+      "title": "Sprachmodus hat das nicht verstanden",
+      "description": "Bitte sag es noch einmal."
+    },
+    "realtimeStopped": {
+      "title": "Die Echtzeit-Stimme wurde beendet",
+      "description": "Jetzt spricht die Standardstimme."
+    },
+    "realtimeUnavailable": {
+      "title": "Die Echtzeit-Stimme ist nicht verfügbar",
+      "description": "Stattdessen spricht die Standardstimme."
+    },
+    "startFailed": {
+      "title": "Sprachmodus fehlgeschlagen",
+      "description": "Der Sprachmodus konnte nicht gestartet werden."
+    }
+  },
+  "errors": {
+    "realtimeFailed": "Die Echtzeit-Stimme ist fehlgeschlagen.",
+    "realtimeLostConnection": "Die Echtzeit-Stimme hat die Verbindung verloren.",
+    "noOffer": "Der Browser hat kein WebRTC-Angebot erstellt.",
+    "realtimeDidNotConnect": "Die Echtzeit-Stimme konnte keine Verbindung herstellen."
+  }
+}

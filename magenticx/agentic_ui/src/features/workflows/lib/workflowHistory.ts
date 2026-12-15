@@ -8,6 +8,8 @@ import type {
 import type { GraphVersion } from "@/shared/lib/versionHistory";
 import { humanizeKind, nodeLabel } from "@/shared/lib/workflowKinds";
 
+import { wt } from "@/features/workflows/lib/i18n";
+
 /**
  * A workflow's History panel, as data: how each kept version came to be, its
  * one-line summary, the version graph's view of it, and what one version
@@ -144,8 +146,10 @@ function connectionItem(
 const describeInput = (input: WorkflowInputDef): string =>
   [
     input.type,
-    input.required ? "required" : null,
-    input.default !== undefined && input.default !== "" ? `default ${previewValue(input.default)}` : null,
+    input.required ? wt("history.input.required") : null,
+    input.default !== undefined && input.default !== ""
+      ? wt("history.input.default", { value: previewValue(input.default) })
+      : null,
   ]
     .filter(Boolean)
     .join(", ");
@@ -176,8 +180,8 @@ function namedListDiff<T extends { name: string }>(
 export function compareWorkflowSpecs(before: WorkflowSpec, after: WorkflowSpec): WorkflowComparison {
   const fields: WorkflowFieldChange[] = (
     [
-      ["Name", before.name.trim(), after.name.trim()],
-      ["Description", (before.description ?? "").trim(), (after.description ?? "").trim()],
+      [wt("history.field.name"), before.name.trim(), after.name.trim()],
+      [wt("history.field.description"), (before.description ?? "").trim(), (after.description ?? "").trim()],
     ] as const
   )
     .filter(([, b, a]) => b !== a)
@@ -272,14 +276,15 @@ export const isLayoutOnlyComparison = (c: WorkflowComparison): boolean =>
 
 /** How a version came to be, as a sentence fragment ("Restored from version 3"). */
 export const workflowVersionKindLabel = (version: WorkflowVersionSummary): string => {
-  if (version.restoredFrom !== null) return `Restored from version ${version.restoredFrom}`;
-  return version.versionNo === 1 ? "Created" : "Saved";
+  if (version.restoredFrom !== null) return wt("history.kind.restored", { version: version.restoredFrom });
+  return wt(version.versionNo === 1 ? "history.kind.created" : "history.kind.saved");
 };
 
-const plural = (count: number, one: string, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
+/** A count in words ("3 steps", "1 connection"), in the language on screen. */
+const counted = (count: number, what: "history.count.steps" | "history.count.connections") => wt(what, { count });
 
-const signed = (delta: number, one: string) =>
-  delta === 0 ? null : `${delta > 0 ? "+" : "−"}${plural(Math.abs(delta), one)}`;
+const signed = (delta: number, what: "history.count.steps" | "history.count.connections") =>
+  delta === 0 ? null : `${delta > 0 ? "+" : "−"}${counted(Math.abs(delta), what)}`;
 
 /**
  * A version's one-line summary: its step and connection counts and, against
@@ -290,13 +295,16 @@ export function workflowVersionSummary(
   version: WorkflowVersionSummary,
   older: WorkflowVersionSummary | null,
 ): string {
-  const counts = `${plural(version.nodeCount, "step")}, ${plural(version.edgeCount, "connection")}`;
+  const counts = `${counted(version.nodeCount, "history.count.steps")}, ${counted(version.edgeCount, "history.count.connections")}`;
   if (!older) return counts;
   const deltas = [
-    signed(version.nodeCount - older.nodeCount, "step"),
-    signed(version.edgeCount - older.edgeCount, "connection"),
+    signed(version.nodeCount - older.nodeCount, "history.count.steps"),
+    signed(version.edgeCount - older.edgeCount, "history.count.connections"),
   ].filter(Boolean);
-  const renamedTo = version.name.trim() !== older.name.trim() && version.name.trim() ? `renamed “${version.name.trim()}”` : null;
+  const renamedTo =
+    version.name.trim() !== older.name.trim() && version.name.trim()
+      ? wt("history.renamedTo", { name: version.name.trim() })
+      : null;
   const notes = [...deltas, renamedTo].filter(Boolean);
   return notes.length ? `${counts} (${notes.join(", ")})` : counts;
 }

@@ -1,3 +1,4 @@
+/* eslint-disable no-restricted-syntax -- English source text of the templates; starterText() serves the localized copy */
 /**
  * The new-workflow start page's starter templates (plan 50 R1): ready-made
  * specs the builder opens from `/workflows/new?template=<id>`, built only from
@@ -16,6 +17,7 @@ import type {
   WorkflowSpec,
   WorkflowStarterTemplate,
 } from "@/shared/lib/types";
+import { i18n } from "@/shared/lib/i18n";
 import { snap } from "@/features/workflows/lib/builder/draft";
 import { SCHEDULE_TRIGGER_KIND } from "@/features/workflows/lib/builder/schedule";
 import { cardHandleTop, layoutWorkflow } from "@/features/workflows/lib/layout";
@@ -349,8 +351,59 @@ export const WORKFLOW_TEMPLATES: readonly WorkflowStarterTemplate[] = [
   },
 ];
 
-export const findWorkflowTemplate = (id: string): WorkflowStarterTemplate | null =>
-  WORKFLOW_TEMPLATES.find((template) => template.id === id) ?? null;
+/**
+ * A "workflows" string for a template's text, by its path under
+ * `starter.<template id>` — or `fallback` (the English source above) when the
+ * catalogue has none, so a new template still reads before it is translated.
+ */
+function starterText(path: string, fallback: string): string {
+  const key = `workflows:starter.${path}`;
+  return i18n.exists(key) ? (i18n.t(key as never) as string) : fallback;
+}
+
+/**
+ * A template in the language on screen (plan 54): its card (name, blurb,
+ * what it uses; the category is a fixed id, named at render) and the words its spec opens with (the workflow's
+ * name and description, step names, input descriptions, approval questions).
+ * Prompts and tool arguments stay as written: they are the model's
+ * instructions, which the user edits. Called at render, never at load.
+ */
+export function localizeWorkflowTemplate(template: WorkflowStarterTemplate): WorkflowStarterTemplate {
+  const id = template.id;
+  const spec = structuredClone(template.spec);
+  return {
+    ...template,
+    name: starterText(`${id}.name`, template.name),
+    blurb: starterText(`${id}.blurb`, template.blurb),
+    uses: starterText(`${id}.uses`, template.uses),
+    spec: {
+      ...spec,
+      name: starterText(`${id}.name`, spec.name),
+      description: starterText(`${id}.description`, spec.description ?? ""),
+      inputs: spec.inputs.map((input) => ({
+        ...input,
+        description: starterText(`${id}.inputs.${input.name}`, input.description ?? ""),
+      })),
+      nodes: spec.nodes.map((node) => ({
+        ...node,
+        label: starterText(`${id}.steps.${node.id}`, node.label ?? ""),
+        config:
+          typeof node.config.message === "string"
+            ? { ...node.config, message: starterText(`${id}.messages.${node.id}`, node.config.message) }
+            : node.config,
+      })),
+    },
+  };
+}
+
+/** The start page's templates, in the language on screen. */
+export const localizedWorkflowTemplates = (): WorkflowStarterTemplate[] =>
+  WORKFLOW_TEMPLATES.map(localizeWorkflowTemplate);
+
+export const findWorkflowTemplate = (id: string): WorkflowStarterTemplate | null => {
+  const template = WORKFLOW_TEMPLATES.find((entry) => entry.id === id);
+  return template ? localizeWorkflowTemplate(template) : null;
+};
 
 /**
  * A template's spec to open in the builder: a fresh copy (the draft is the

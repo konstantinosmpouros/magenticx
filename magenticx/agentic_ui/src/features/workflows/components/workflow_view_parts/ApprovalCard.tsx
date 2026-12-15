@@ -8,6 +8,7 @@ import { toolTitle } from "@/features/chat/lib/toolPresentation";
 import { errorText, hasContent } from "@/features/workflows/lib/format";
 import { AGENT_APPROVAL_TYPE } from "@/features/workflows/lib/runReducer";
 import { JsonView } from "./JsonView";
+import { useTranslation } from "react-i18next";
 
 /*
  * The approval a waiting workflow execution is paused on: its message, the
@@ -27,6 +28,7 @@ type ApprovalCardProps = {
 };
 
 export function ApprovalCard({ approval, onResolve, className }: ApprovalCardProps) {
+  const { t } = useTranslation("workflows");
   const [busy, setBusy] = React.useState<WorkflowApprovalDecision | null>(null);
   const [comment, setComment] = React.useState("");
   const [error, setError] = React.useState<string | null>(null);
@@ -44,7 +46,7 @@ export function ApprovalCard({ approval, onResolve, className }: ApprovalCardPro
     try {
       await onResolve(decision, comment.trim() || undefined);
     } catch (err) {
-      setError(errorText(err, "Could not send the decision."));
+      setError(errorText(err, t("approval.sendFailed")));
     } finally {
       setBusy(null);
     }
@@ -52,7 +54,7 @@ export function ApprovalCard({ approval, onResolve, className }: ApprovalCardPro
 
   return (
     <section
-      aria-label="Approval required"
+      aria-label={t("approval.required")}
       className={cn(
         "relative overflow-hidden rounded-[24px] border border-warning/45 bg-card px-4 py-3.5 shadow-card",
         className,
@@ -65,12 +67,14 @@ export function ApprovalCard({ approval, onResolve, className }: ApprovalCardPro
         </span>
         <div className="min-w-0 flex-1">
           <h4 className="truncate text-[13px] font-semibold text-foreground">
-            {agentAsks ? `${approval.agent ?? "The agent"} asks first` : "Approval required"}
+            {agentAsks
+              ? t("approval.agentAsks", { agent: approval.agent ?? t("agentStep.theAgent") })
+              : t("approval.required")}
           </h4>
           <p className="text-xs text-muted-foreground">
             {agentAsks && actions.length > 1
-              ? "The run is paused until you decide. One answer covers every call."
-              : "The run is paused until you decide."}
+              ? t("approval.pausedAll")
+              : t("approval.paused")}
           </p>
         </div>
       </div>
@@ -82,7 +86,7 @@ export function ApprovalCard({ approval, onResolve, className }: ApprovalCardPro
       ) : null}
 
       {agentAsks ? (
-        <ul className="relative mb-3 space-y-2" aria-label="Tool calls it wants to make" data-testid="agent-approval-actions">
+        <ul className="relative mb-3 space-y-2" aria-label={t("approval.toolCalls")} data-testid="agent-approval-actions">
           {actions.map((action, index) => (
             <li key={`${action.name}-${index}`} className="min-w-0">
               <div className="flex min-w-0 items-center gap-2">
@@ -97,20 +101,20 @@ export function ApprovalCard({ approval, onResolve, className }: ApprovalCardPro
                 <p className="ml-8 mt-0.5 text-xs leading-5 text-muted-foreground">{action.description}</p>
               ) : null}
               {hasContent(action.args) ? (
-                <JsonView value={action.args} title="Arguments" className="ml-8 mt-1.5" />
+                <JsonView value={action.args} title={t("approval.arguments")} className="ml-8 mt-1.5" />
               ) : null}
             </li>
           ))}
         </ul>
       ) : hasContent(approval.payload) ? (
-        <JsonView value={approval.payload} title="Details" className="relative mb-3" />
+        <JsonView value={approval.payload} title={t("approval.details")} className="relative mb-3" />
       ) : null}
 
       <label
         htmlFor={commentId}
         className="relative mb-1 block text-xs font-medium text-muted-foreground"
       >
-        Comment (optional)
+        {t("approval.comment")}
       </label>
       <textarea
         id={commentId}
@@ -142,7 +146,7 @@ export function ApprovalCard({ approval, onResolve, className }: ApprovalCardPro
             ) : (
               <X className="h-3.5 w-3.5" aria-hidden />
             )}
-            Reject
+            {t("approval.reject")}
           </Button>
         ) : null}
         {allowed.includes("approve") ? (
@@ -158,7 +162,7 @@ export function ApprovalCard({ approval, onResolve, className }: ApprovalCardPro
             ) : (
               <Check className="h-3.5 w-3.5" aria-hidden />
             )}
-            Approve
+            {t("approval.approve")}
           </Button>
         ) : null}
       </div>

@@ -1,5 +1,6 @@
 import * as React from "react";
 import type { PDFDocumentProxy } from "pdfjs-dist";
+import { useTranslation } from "react-i18next";
 
 import { usePdfPageCanvas } from "@/features/attachments/hooks/usePdfPageCanvas";
 
@@ -27,6 +28,7 @@ export const PdfPage = React.memo(function PdfPage({
   register,
   scrollRoot,
 }: PdfPageProps) {
+  const { t } = useTranslation("attachments");
   const { hostRef, size } = usePdfPageCanvas(doc, pageNumber, scale, scrollRoot);
   const { width, height } = size ?? fallbackSize;
   const index = pageNumber - 1;
@@ -43,7 +45,7 @@ export const PdfPage = React.memo(function PdfPage({
     <div
       ref={setRef}
       role="img"
-      aria-label={`Page ${pageNumber}`}
+      aria-label={t("preview.page", { page: pageNumber })}
       data-page={pageNumber}
       // PDF pages are paper: white in both themes, like any document viewer.
       className="shrink-0 overflow-hidden rounded-[3px] bg-white shadow-[0_1px_2px_hsl(var(--foreground)/0.08),0_8px_28px_-10px_hsl(var(--foreground)/0.28)] ring-1 ring-border/40"

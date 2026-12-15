@@ -14,6 +14,7 @@
  * it cleanly.
  */
 import type { IconType } from "react-icons";
+import { useTranslation } from "react-i18next";
 import {
   PiArrowClockwise,
   PiArrowCounterClockwise,
@@ -43,20 +44,11 @@ import { CanvasHint } from "./CanvasHint";
 const pill =
   "flex h-8 items-center gap-1.5 rounded-lg px-2 text-[13px] font-medium text-muted-foreground [@media(pointer:coarse)]:h-11";
 
-const MODES: { mode: CanvasMode; label: string; hint: string; Icon: IconType }[] = [
-  {
-    mode: "editing",
-    label: "Editing",
-    hint: "Change the text directly",
-    Icon: PiPencilSimpleLine,
-  },
-  {
-    mode: "suggesting",
-    label: "Suggesting",
-    hint: "Your edits become suggestions",
-    Icon: PiNotePencil,
-  },
-  { mode: "viewing", label: "Viewing", hint: "Read without changing it", Icon: PiEye },
+/** The modes; each one's label and hint are the "canvas" keys `modes.<mode>.*`. */
+const MODES: { mode: CanvasMode; Icon: IconType }[] = [
+  { mode: "editing", Icon: PiPencilSimpleLine },
+  { mode: "suggesting", Icon: PiNotePencil },
+  { mode: "viewing", Icon: PiEye },
 ];
 
 export function CanvasDocBar({
@@ -85,15 +77,17 @@ export function CanvasDocBar({
   /** The comments with no line (resolved, detached); null or none: no button. */
   others?: CanvasOtherCommentsMark | null;
 }) {
+  const { t } = useTranslation("canvas");
   const current = MODES.find((item) => item.mode === mode) ?? MODES[2];
+  const currentLabel = t(`modes.${current.mode}.label`);
 
   return (
     <div className="sticky top-0 z-20 flex h-12 items-center gap-1 bg-background px-3 sm:px-4">
       {showOutlineButton ? (
-        <CanvasHint label={outlineOpen ? "Hide outline" : "Outline"}>
+        <CanvasHint label={outlineOpen ? t("outline.hide") : t("outline.title")}>
           <button
             type="button"
-            aria-label="Outline"
+            aria-label={t("outline.title")}
             aria-pressed={outlineOpen}
             onClick={onToggleOutline}
             className={cn(
@@ -106,10 +100,10 @@ export function CanvasDocBar({
           </button>
         </CanvasHint>
       ) : null}
-      <CanvasHint label={findOpen ? "Close find" : "Find in document"} keys={`${modKeyLabel()}F`}>
+      <CanvasHint label={findOpen ? t("find.close") : t("find.label")} keys={`${modKeyLabel()}F`}>
         <button
           type="button"
-          aria-label="Find in document"
+          aria-label={t("find.label")}
           aria-pressed={findOpen}
           onClick={onToggleFind}
           className={cn(
@@ -128,9 +122,9 @@ export function CanvasDocBar({
 
       {canEdit ? (
         <DropdownMenu>
-          <CanvasHint label="Change mode">
+          <CanvasHint label={t("modes.change")}>
             <DropdownMenuTrigger
-              aria-label={`Mode: ${current.label}. Change mode`}
+              aria-label={t("modes.trigger", { mode: currentLabel })}
               className={cn(
                 pill,
                 "transition-colors duration-150 hover:bg-muted hover:text-foreground focus-ring data-[state=open]:bg-muted data-[state=open]:text-foreground",
@@ -138,12 +132,12 @@ export function CanvasDocBar({
               )}
             >
               <current.Icon className="size-4" aria-hidden="true" />
-              {current.label}
+              {currentLabel}
               <PiCaretDown className="size-3" aria-hidden="true" />
             </DropdownMenuTrigger>
           </CanvasHint>
           <DropdownMenuContent align="end" className="w-60">
-            {MODES.map(({ mode: value, label, hint, Icon }) => (
+            {MODES.map(({ mode: value, Icon }) => (
               <DropdownMenuItem
                 key={value}
                 onSelect={() => onModeChange(value)}
@@ -151,20 +145,20 @@ export function CanvasDocBar({
               >
                 <Icon className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                 <span className="flex min-w-0 flex-1 flex-col">
-                  <span className="font-medium text-foreground">{label}</span>
-                  <span className="text-xs text-muted-foreground">{hint}</span>
+                  <span className="font-medium text-foreground">{t(`modes.${value}.label`)}</span>
+                  <span className="text-xs text-muted-foreground">{t(`modes.${value}.hint`)}</span>
                 </span>
                 {value === mode ? (
-                  <PiCheck className="mt-0.5 size-4 shrink-0 text-primary" aria-label="Current" />
+                  <PiCheck className="mt-0.5 size-4 shrink-0 text-primary" aria-label={t("current")} />
                 ) : null}
               </DropdownMenuItem>
             ))}
           </DropdownMenuContent>
         </DropdownMenu>
       ) : (
-        <span className={pill} title="Earlier versions are read-only">
+        <span className={pill} title={t("modes.readOnly")}>
           <PiEye className="size-4" aria-hidden="true" />
-          Viewing
+          {t("modes.viewing.label")}
         </span>
       )}
     </div>
@@ -178,20 +172,21 @@ const historyButton = cn(
 
 /** Undo / redo of the editor's history (Ctrl/Cmd+Z and redo also work from the keyboard). */
 function UndoRedo() {
+  const { t } = useTranslation("canvas");
   const editor = useEditorRef();
   const canUndo = useEditorSelector((ed) => ed.history.undos.length > 0, []);
   const canRedo = useEditorSelector((ed) => ed.history.redos.length > 0, []);
   const mod = modKeyLabel();
   const items = [
     {
-      label: "Undo",
+      label: t("history.undo"),
       keys: `${mod}Z`,
       Icon: PiArrowCounterClockwise,
       enabled: canUndo,
       run: () => editor.undo(),
     },
     {
-      label: "Redo",
+      label: t("history.redo"),
       keys: isApplePlatform() ? "⇧⌘Z" : "Ctrl+Y",
       Icon: PiArrowClockwise,
       enabled: canRedo,

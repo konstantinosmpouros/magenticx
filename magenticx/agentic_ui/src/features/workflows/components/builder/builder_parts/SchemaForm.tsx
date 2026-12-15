@@ -45,6 +45,8 @@ import { TemplateField } from "./TemplateField";
 import { ToolArgsField } from "./ToolArgsField";
 import { ToolField } from "./ToolField";
 import { WorkflowPickerField } from "./WorkflowPickerField";
+import { wt } from "@/features/workflows/lib/i18n";
+import { useTranslation } from "react-i18next";
 
 /** A number typed as text: committed when it parses, removed when emptied (the default applies). */
 function NumberInput({
@@ -62,6 +64,7 @@ function NumberInput({
   invalid: boolean;
   describedBy?: string;
 }) {
+  const { t } = useTranslation("workflows");
   const [text, setText] = React.useState(typeof value === "number" ? String(value) : "");
   React.useEffect(() => {
     if (Number(text) !== value || (value === undefined && text !== "")) {
@@ -89,8 +92,8 @@ function NumberInput({
       aria-invalid={invalid || undefined}
       aria-describedby={describedBy}
       suffix={unit}
-      decrementLabel={`Decrease ${field.label}`}
-      incrementLabel={`Increase ${field.label}`}
+      decrementLabel={t("form.decrease", { label: field.label })}
+      incrementLabel={t("form.increase", { label: field.label })}
       className={NUMBER_FIELD}
     />
   );
@@ -100,8 +103,8 @@ const rangeHint = (field: WorkflowFormField): string | null => {
   const low = field.minimum ?? field.exclusiveMinimum;
   const high = field.maximum ?? field.exclusiveMaximum;
   if (low === undefined && high === undefined) return null;
-  if (low !== undefined && high !== undefined) return `Between ${low} and ${high}.`;
-  return low !== undefined ? `At least ${low}.` : `At most ${high}.`;
+  if (low !== undefined && high !== undefined) return wt("form.between", { low, high });
+  return low !== undefined ? wt("form.atLeast", { low }) : wt("form.atMost", { high });
 };
 
 /**
@@ -148,6 +151,7 @@ export function SchemaForm({
   /** A row before the fields, in the same group (the wizard's model or method). */
   lead?: React.ReactNode;
 }) {
+  const { t } = useTranslation("workflows");
   const set = (key: string, value: unknown, cases?: WorkflowCasesChange) => {
     const next = { ...config };
     if (value === undefined) delete next[key];
@@ -265,7 +269,7 @@ export function SchemaForm({
                 label={field.label}
                 htmlFor={id}
                 required={field.required}
-                hint={[hint, "Tab indents; Esc, then Tab, leaves the editor."]
+                hint={[hint, t("form.codeHint")]
                   .filter(Boolean)
                   .join(" ")}
                 issues={direct}
@@ -320,7 +324,7 @@ export function SchemaForm({
               return (
                 <Field
                   key={field.key}
-                  label="Approvals"
+                  label={t("form.approvals")}
                   htmlFor={id}
                   issues={direct}
                   issuesId={issuesId}
@@ -446,9 +450,9 @@ export function SchemaForm({
             return (
               <Field
                 key={field.key}
-                label="Cases"
+                label={t("form.cases")}
                 required={field.required}
-                hint="Tried top to bottom: the first case whose rules hold picks its branch. When none does, the step takes the default branch."
+                hint={t("form.casesHint")}
               >
                 <CasesEditor
                   nodeId={nodeId}
@@ -480,9 +484,9 @@ export function SchemaForm({
                   }
                   paths={paths}
                   keySuggestions={spec ? variableNames(spec, nodeId) : []}
-                  keyPlaceholder="variable"
-                  addLabel="Add variable"
-                  emptyText="No variables set."
+                  keyPlaceholder={t("form.variablePlaceholder")}
+                  addLabel={t("form.addVariable")}
+                  emptyText={t("form.noVariables")}
                   max={field.maxProperties}
                 />
               </Field>
@@ -491,8 +495,8 @@ export function SchemaForm({
             return (
               <Field
                 key={field.key}
-                label="Keep for the next run"
-                hint="These variables start the next run with this run's values."
+                label={t("form.keep")}
+                hint={t("form.keepHint")}
                 issues={own}
                 issuesId={issuesId}
               >
@@ -509,7 +513,7 @@ export function SchemaForm({
             return (
               <Field
                 key={field.key}
-                label="Data from earlier steps"
+                label={t("form.context")}
                 issues={own}
                 issuesId={issuesId}
               >
@@ -530,7 +534,7 @@ export function SchemaForm({
               : [];
             const storedMemory = memoryField ? config[memoryField.key] : undefined;
             return (
-              <Field key={field.key} label="Conversation" issues={[...memoryIssues, ...own]}>
+              <Field key={field.key} label={t("form.conversation")} issues={[...memoryIssues, ...own]}>
                 <ConversationField
                   id={id}
                   nodeId={nodeId}
@@ -558,10 +562,10 @@ export function SchemaForm({
             return (
               <Field
                 key={field.key}
-                label="Agent"
+                label={t("form.agent")}
                 htmlFor={id}
                 required={field.required}
-                hint="It works with its own tools, model and skills, as in a chat. Later steps read its answer as output.text."
+                hint={t("form.agentHint", { path: "output.text" })}
                 issues={own}
                 issuesId={issuesId}
               >
@@ -578,7 +582,7 @@ export function SchemaForm({
             return (
               <Field
                 key={field.key}
-                label="Workflow"
+                label={t("wizard.step.workflow")}
                 htmlFor={id}
                 required={field.required}
                 issues={own}
@@ -601,7 +605,7 @@ export function SchemaForm({
                 label={field.label}
                 htmlFor={id}
                 required={field.required}
-                hint="Built-in tools and the tools of your own MCP servers (Plugins › MCP servers)."
+                hint={t("form.toolHint")}
                 issues={own}
                 issuesId={issuesId}
               >
@@ -624,7 +628,7 @@ export function SchemaForm({
                   className="min-w-0 space-y-3 rounded-2xl border border-border/60 bg-muted/15 p-3.5"
                 >
                   <legend className="px-1 text-xs font-semibold text-foreground/85">
-                    Arguments
+                    {t("form.arguments")}
                   </legend>
                   <ToolArgsField
                     key={`${pickedTool.source}:${pickedTool.name}`}
@@ -644,13 +648,13 @@ export function SchemaForm({
             // read or no longer has the tool: the stored arguments as a plain map.
             if (!toolRef || (tools.isLoading && !tools.data)) return null;
             return (
-              <Field key={field.key} label="Arguments" hint={hint} issues={own}>
+              <Field key={field.key} label={t("form.arguments")} hint={hint} issues={own}>
                 <MapEditor
                   id={id}
                   value={value}
                   onChange={(next) => set(field.key, Object.keys(next).length ? next : undefined)}
                   paths={paths}
-                  emptyText="No arguments."
+                  emptyText={t("form.noArguments")}
                 />
               </Field>
             );
@@ -672,7 +676,7 @@ export function SchemaForm({
                   paths={paths}
                   valueKind={field.valueKind}
                   addLabel={mapAddLabel(field.key)}
-                  emptyText={`No ${field.label.toLowerCase()}.`}
+                  emptyText={t("form.noneOf", { label: field.label.toLowerCase() })}
                   max={field.maxProperties}
                   secretNodeId={field.key === "headers" && nodeKind === "fetch" ? nodeId : undefined}
                 />
@@ -685,7 +689,7 @@ export function SchemaForm({
               return (
                 <Field
                   key={field.key}
-                  label="Reply format"
+                  label={t("form.replyFormat")}
                   htmlFor={id}
                   required
                   hint={hint}
@@ -733,6 +737,7 @@ export function SchemaForm({
                     small={false}
                     multiline
                     showKind
+                    // eslint-disable-next-line no-restricted-syntax -- a JSON sample, not UI copy
                     placeholder='{"key": "{{input.x}}"}'
                     invalid={invalid}
                   />

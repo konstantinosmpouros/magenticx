@@ -1,4 +1,5 @@
 import type { WorkflowInputDef, WorkflowInputDraft, WorkflowInputErrors } from "@/shared/lib/types";
+import { wt } from "@/features/workflows/lib/i18n";
 
 /**
  * The Run dialog's form, generated from the spec's `inputs`: each field's
@@ -50,7 +51,7 @@ export function buildRunInputs(
     }
     const text = typeof raw === "string" ? raw.trim() : "";
     if (!text) {
-      if (def.required) errors[def.name] = "Required.";
+      if (def.required) errors[def.name] = wt("inputs.required");
       continue;
     }
     if (def.type === "string") {
@@ -60,7 +61,7 @@ export function buildRunInputs(
     if (def.type === "number") {
       const value = Number(text);
       if (Number.isFinite(value)) inputs[def.name] = value;
-      else errors[def.name] = "Enter a number.";
+      else errors[def.name] = wt("inputs.number");
       continue;
     }
     // object / array: JSON of that shape.
@@ -69,9 +70,9 @@ export function buildRunInputs(
       const isArray = Array.isArray(value);
       const isObject = typeof value === "object" && value !== null && !isArray;
       if (def.type === "array" ? isArray : isObject) inputs[def.name] = value;
-      else errors[def.name] = def.type === "array" ? "Enter a JSON array." : "Enter a JSON object.";
+      else errors[def.name] = wt(def.type === "array" ? "inputs.array" : "inputs.object");
     } catch {
-      errors[def.name] = "Not valid JSON.";
+      errors[def.name] = wt("inputs.json");
     }
   }
   return { inputs, errors };

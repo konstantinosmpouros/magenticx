@@ -1,0 +1,1572 @@
+{
+  "afterTrigger": {
+    "after": "Après {{name}}",
+    "afterAny": "Après un workflow",
+    "off": "Désactivé",
+    "on": {
+      "either": "Dans tous les cas",
+      "failed": "Échoue",
+      "succeeded": "Réussit"
+    },
+    "requiredInput": "Une exécution lancée après un autre workflow ne peut pas remplir l’entrée obligatoire « {{name}} » : donnez-lui une valeur par défaut dans Paramètres › Entrées, ou désactivez ce démarrage.",
+    "subtitle": {
+      "either": "Quand il se termine",
+      "failed": "Quand il échoue",
+      "succeeded": "Quand il réussit"
+    }
+  },
+  "afterTriggerEditor": {
+    "hint": "Ses exécutions utilisent la valeur par défaut de chaque entrée.",
+    "off": "Désactivé : conservé, mais il ne lance jamais ce workflow.",
+    "on": "Activé : il se lance après chaque exécution correspondante.",
+    "title": "Après un workflow",
+    "when": "Quand il",
+    "workflowHint": "L’un de vos workflows. Chacune de ses exécutions en ligne qui se termine comme vous l’avez choisi lance celui-ci une fois."
+  },
+  "agentField": {
+    "find": "Trouver un agent…",
+    "missing": "Cet agent n’est plus disponible. Choisissez l’un de vos agents.",
+    "noMatch": "Aucun agent ne correspond.",
+    "none": "Vous n’avez encore aucun agent.",
+    "pick": "Choisir un agent"
+  },
+  "agentStep": {
+    "label": "Agent",
+    "ownTools": "Ses propres outils et son modèle",
+    "theAgent": "L’agent",
+    "usedTools_one": "{{name}} a utilisé {{count}} outil.",
+    "usedTools_many": "{{name}} a utilisé {{count}} outils.",
+    "usedTools_other": "{{name}} a utilisé {{count}} outils.",
+    "waiting": "En attente de votre réponse",
+    "working": "Travail en cours…"
+  },
+  "agents": {
+    "groupCustom": "Vos agents",
+    "groupPlatform": "Agents de la plateforme",
+    "kindCustom": "Votre agent",
+    "kindPlatform": "Agent de la plateforme"
+  },
+  "approval": {
+    "agentAsks": "{{agent}} demande d’abord",
+    "approve": "Approuver",
+    "arguments": "Arguments",
+    "comment": "Commentaire (facultatif)",
+    "details": "Détails",
+    "paused": "L’exécution est en pause jusqu’à votre décision.",
+    "pausedAll": "L’exécution est en pause jusqu’à votre décision. Une seule réponse couvre tous les appels.",
+    "reject": "Refuser",
+    "required": "Approbation requise",
+    "sendFailed": "Impossible d’envoyer la décision.",
+    "toolCalls": "Appels d’outils qu’il veut effectuer"
+  },
+  "approvalField": {
+    "hint": "{{mode}}. Un appel qui demande met l’exécution en pause jusqu’à votre réponse.",
+    "unasked": "Personne ne vérifie ses autres appels : ajoutez une étape Approbation avant lui, ou demandez avant les modifications."
+  },
+  "badges": {
+    "test": "Test",
+    "testTip": "Une exécution de test du brouillon : pas la version en ligne"
+  },
+  "banners": {
+    "backToChat": "Retour au chat",
+    "backToEditing": "Retour à l’édition",
+    "chat": "Chat",
+    "chatDraft": "Brouillon issu du chat",
+    "chatDraftHint": "· relisez-le ; rien ne s’exécute tant que vous ne l’avez pas enregistré et publié.",
+    "draftHint": "· relisez-le ; rien ne s’exécute tant que vous ne l’avez pas publié.",
+    "fromTemplate": "Brouillon issu d’un modèle",
+    "history": "Historique",
+    "previewHint": "· lecture seule. Votre brouillon est conservé en dessous.",
+    "previewing": "Aperçu de la version {{n}}"
+  },
+  "builderHeader": {
+    "name": "Nom du workflow",
+    "testTip": "Exécuter le brouillon en test (rien n’est publié)"
+  },
+  "builderPage": {
+    "draftGone": "Ce brouillon n’existe plus. Il a été abandonné, ou supprimé après {{days}} jours sans enregistrement.",
+    "loading": "Chargement du workflow"
+  },
+  "canvas": {
+    "a11yNode": "Enter modifie cette étape. Les flèches la déplacent. Retour arrière ou Suppr la supprime.",
+    "a11yNodeLocked": "Enter modifie cette étape.",
+    "emptyBody": "Ajoutez <b>Déclencheur manuel</b> ou <b>Planning</b> depuis les étapes. Un workflow en a exactement un.",
+    "emptyTitle": "Commencez par un déclencheur",
+    "label": "Canevas du workflow"
+  },
+  "canvasMenu": {
+    "addNote": "Ajouter une note",
+    "addStep": "Ajouter une étape…",
+    "align": "Aligner",
+    "alignSelection": "Aligner la sélection",
+    "canvas": "Canevas",
+    "clearCanvas": "Vider le canevas",
+    "collapseNotes": "Replier les notes",
+    "compactSpacing": "Espacement compact",
+    "connection": "Connexion",
+    "copy": "Copier",
+    "copyRunId": "Copier l’ID d’exécution",
+    "copyStepOutput": "Copier la sortie de l’étape",
+    "delete": "Supprimer",
+    "deleteConnection": "Supprimer la connexion",
+    "deleteNote": "Supprimer la note",
+    "distribute": "Répartir",
+    "distributeSelection": "Répartir la sélection",
+    "duplicate": "Dupliquer",
+    "editNote": "Modifier la note",
+    "executeStep": "Exécuter l’étape",
+    "expandNotes": "Déplier les notes",
+    "fitToView": "Ajuster à la vue",
+    "insertStepHere": "Insérer une étape ici",
+    "layout": "Disposition",
+    "leftRight": "Gauche → droite",
+    "note": "Note",
+    "open": "Ouvrir",
+    "openInEditor": "Ouvrir dans l’éditeur",
+    "openStepDetails": "Ouvrir les détails de l’étape",
+    "orientation": "Orientation",
+    "paste": "Coller",
+    "pinOutput": "Épingler la sortie",
+    "redo": "Rétablir",
+    "rename": "Renommer",
+    "restructure": "Restructurer",
+    "runAgain": "Relancer",
+    "runFromHereTest": "Exécuter à partir d’ici (test)",
+    "selectAll": "Tout sélectionner",
+    "steps_one": "{{count}} étape",
+    "steps_many": "{{count}} étapes",
+    "steps_other": "{{count}} étapes",
+    "straightenBranches": "Redresser les branches",
+    "testRun": "Tester",
+    "tidyUpAutoArrange": "Ranger (disposition auto)",
+    "topBottom": "Haut → bas",
+    "turnOff": "Désactiver",
+    "turnOn": "Activer",
+    "undo": "Annuler",
+    "unpin": "Désépingler",
+    "zoom100": "Zoom à 100 %",
+    "zoomIn": "Zoom avant",
+    "zoomOut": "Zoom arrière",
+    "zoomToSelection": "Zoomer sur la sélection"
+  },
+  "cases": {
+    "add": "Ajouter un cas",
+    "all": "Toutes",
+    "any": "Au moins une",
+    "combine": "Cas {{n}} : combinaison de ses règles",
+    "down": "Descendre le cas {{n}}",
+    "earlier": "Tester plus tôt",
+    "later": "Tester plus tard",
+    "matchesWhen": "Correspond quand",
+    "name": "Nom du cas {{n}}",
+    "namePlaceholder": "nom du cas",
+    "needsName": "Un cas doit avoir un nom.",
+    "otherwise": "Sinon, la branche <code>default</code>.",
+    "remove": "Supprimer le cas (et sa connexion)",
+    "removeN": "Supprimer le cas {{n}}",
+    "rulesHold": "règles sont vraies",
+    "up": "Monter le cas {{n}}"
+  },
+  "changes": {
+    "added": "Ajouté",
+    "addedRemoved": "Ajouté et supprimé",
+    "after": "Après :",
+    "before": "Avant :",
+    "changed": "Modifié",
+    "connections": "Connexions",
+    "details": "Détails",
+    "moved": "Déplacé sur le canevas : {{names}}.",
+    "none": "aucun",
+    "removed": "Supprimé",
+    "renamed": "Renommé",
+    "sectionChanged": "{{title}} modifié",
+    "settingsChanged": "{{kind}} · paramètres modifiés"
+  },
+  "commands": {
+    "build": "Créer",
+    "empty": "Aucune commande ne correspond.",
+    "fit": "Ajuster à la vue",
+    "goTo": "Aller à l’étape",
+    "openToRun": "Ouvrir pour exécuter",
+    "placeholder": "Tapez une commande ou une étape…",
+    "publish": "Publier",
+    "redo": "Rétablir",
+    "save": "Enregistrer le brouillon",
+    "tidy": "Ranger"
+  },
+  "connect": {
+    "already": "Ces étapes sont déjà connectées.",
+    "branchTaken": "« {{branch}} » mène déjà ailleurs : une branche mène à une seule étape.",
+    "cycle": "Cela crée un cycle. Les boucles reviennent par le « continue » d’une étape Boucle.",
+    "dragFromBranch": "Faites glisser depuis l’une de ses branches : {{branches}}.",
+    "gone": "Cette connexion n’existe plus.",
+    "noBranch": "Cette étape n’a pas de branches.",
+    "self": "Une étape ne peut pas mener à elle-même.",
+    "twoSteps": "Connectez deux étapes sur le canevas.",
+    "unknownBranch": "Branche inconnue « {{branch}} »."
+  },
+  "context": {
+    "mode": {
+      "last": "Dernières étapes",
+      "none": "Aucune",
+      "previous": "Étape précédente",
+      "steps": "Choisir des étapes"
+    },
+    "preview": {
+      "last_one": "Envoie : la dernière étape exécutée (dans une boucle, chacune de ses exécutions).",
+      "last_many": "Envoie : les {{count}} dernières étapes exécutées (dans une boucle, chaque exécution d’une étape).",
+      "last_other": "Envoie : les {{count}} dernières étapes exécutées (dans une boucle, chaque exécution d’une étape).",
+      "none": "N’envoie rien des étapes précédentes.",
+      "nothingBefore": "Rien ne mène encore à cette étape.",
+      "pickSteps": "Choisissez les étapes à envoyer.",
+      "previous": "Envoie : l’étape exécutée juste avant.",
+      "previousOneOf": "Envoie : l’étape exécutée juste avant ({{steps}}).",
+      "steps": "Envoie : {{steps}}."
+    }
+  },
+  "contextField": {
+    "codeReads": "Votre code le lit sous la forme <code>{{key}}</code> dans input.json.",
+    "empty": "Aucune étape ne précède encore celle-ci. Connectez-en une pour pouvoir la choisir ici.",
+    "fewer": "Moins d’étapes",
+    "howMany": "Nombre d’étapes",
+    "more": "Plus d’étapes",
+    "order": "ordre",
+    "toSend": "Étapes à envoyer"
+  },
+  "controls": {
+    "choose": "Choisir",
+    "readsAs": "Lu comme {{kind}}."
+  },
+  "conversation": {
+    "hint": "Choisissez une autre étape LLM pour poursuivre sa conversation au lieu de démarrer celle de cette étape.",
+    "memory": "Mémoire",
+    "notLlm": "{{id}} (pas une étape LLM)",
+    "own": "Cette étape uniquement",
+    "shareWith": "Partager avec",
+    "sharedWith": "Partagée avec : <b>{{names}}</b>"
+  },
+  "details": {
+    "attempt": "Tentative {{attempt}}",
+    "data": "Données",
+    "dataAria": "Données d’exécution",
+    "label": "Détails de {{step}}",
+    "savedToState": "Enregistré dans l’état",
+    "stateEmpty": {
+      "cancelled": "L’étape a été annulée : elle n’a rien enregistré.",
+      "failed": "L’étape a échoué : elle n’a rien enregistré.",
+      "none": "Cette étape n’a rien enregistré.",
+      "running": "Rien d’enregistré pour l’instant — l’étape est en cours.",
+      "waiting": "Rien d’enregistré pour l’instant — l’étape est en attente."
+    }
+  },
+  "draft": {
+    "conflict": {
+      "label": "Modifié ailleurs",
+      "tip": "Enregistré dans un autre onglet ou une autre fenêtre · rechargez pour continuer"
+    },
+    "error": {
+      "label": "Non enregistré",
+      "tip": "Le brouillon n’a pas pu être enregistré · cliquez pour réessayer"
+    },
+    "live": "en ligne : v{{version}}",
+    "neverPublished": "jamais publié",
+    "saved": {
+      "label": "Enregistré",
+      "tip": "Brouillon enregistré · {{live}}"
+    },
+    "saving": {
+      "label": "Enregistrement…",
+      "tip": "Enregistrement du brouillon · {{live}}"
+    },
+    "unsaved": {
+      "label": "Modifications non enregistrées",
+      "tip": "Enregistrer maintenant · Ctrl S"
+    }
+  },
+  "duration": {
+    "hourMin": "{{hours}} h {{minutes}} min",
+    "minSec": "{{minutes}} min {{seconds}} s",
+    "ms": "{{value}} ms",
+    "s": "{{value}} s"
+  },
+  "edge": {
+    "delete": "Supprimer la connexion",
+    "deleteBranch": "Supprimer la connexion {{branch}}",
+    "insert": "Insérer une étape",
+    "insertHere": "Insérer une étape ici"
+  },
+  "errors": {
+    "approvalSend": "L’approbation n’a pas pu être envoyée.",
+    "catalogue": "Le catalogue d’étapes n’a pas pu être chargé.",
+    "changedElsewhere": "Ce workflow a été modifié dans un autre onglet ou une autre fenêtre.",
+    "generic": "Un problème est survenu.",
+    "history": "Impossible de charger l’historique.",
+    "list": "Vos workflows n’ont pas pu être chargés.",
+    "load": "Le workflow n’a pas pu être chargé.",
+    "loadVersion": "Impossible de charger la version {{version}}",
+    "noRunToAnswer": "Aucune exécution à laquelle répondre.",
+    "noRunToCancel": "Aucune exécution à annuler.",
+    "notSavedYet": "Le workflow n’est pas encore enregistré : réessayez dans un instant.",
+    "olderVersions": "Impossible de charger les versions antérieures",
+    "pin": "La sortie n’a pas pu être épinglée.",
+    "publish": "Le workflow n’a pas pu être publié.",
+    "publishDraftUnsaved": "Le brouillon n’a pas pu être enregistré : rien n’a été publié.",
+    "restoreVersion": "Impossible de restaurer la version {{version}}",
+    "runCancel": "L’exécution n’a pas pu être annulée.",
+    "runLoad": "L’exécution n’a pas pu être chargée.",
+    "runStart": "L’exécution n’a pas pu être lancée.",
+    "secretRemove": "La valeur n’a pas pu être supprimée.",
+    "secretSave": "La valeur n’a pas pu être enregistrée.",
+    "signInToRun": "Connectez-vous pour exécuter des workflows.",
+    "signedOut": "Vous êtes déconnecté.",
+    "testEndedBefore": "L’exécution de test s’est terminée avant cette étape.",
+    "tools": "Les outils n’ont pas pu être chargés.",
+    "unpin": "L’épingle n’a pas pu être retirée.",
+    "versionInvalid": "Cette version n’est pas valide."
+  },
+  "fieldShell": {
+    "about": "À propos de {{label}}",
+    "aboutSetting": "À propos de ce paramètre",
+    "issuesInside_one": "problème à l’intérieur",
+    "issuesInside_many": "problèmes à l’intérieur",
+    "issuesInside_other": "problèmes à l’intérieur",
+    "required": "(obligatoire)",
+    "setCount_one": "{{count}} défini",
+    "setCount_many": "{{count}} définis",
+    "setCount_other": "{{count}} définis"
+  },
+  "form": {
+    "addVariable": "Ajouter une variable",
+    "agent": "Agent",
+    "agentHint": "Il travaille avec ses propres outils, son modèle et ses compétences, comme dans un chat. Les étapes suivantes lisent sa réponse sous la forme {{path}}.",
+    "approvals": "Approbations",
+    "arguments": "Arguments",
+    "atLeast": "Au moins {{low}}.",
+    "atMost": "Au plus {{high}}.",
+    "badChars": "{{label}} contient des caractères non autorisés.",
+    "between": "Entre {{low}} et {{high}}.",
+    "caseDefault": "« default » est le nom de la branche de repli.",
+    "caseName": "Un cas doit avoir un nom.",
+    "casePattern": "Lettres minuscules, chiffres et _ ; une lettre en premier.",
+    "caseRule": "Un cas nécessite au moins une règle.",
+    "caseTwice": "Le nom de cas « {{name}} » est utilisé deux fois.",
+    "cases": "Cas",
+    "casesHint": "Testés de haut en bas : le premier cas dont les règles sont vraies choisit sa branche. Si aucun ne l’est, l’étape prend la branche par défaut.",
+    "codeHint": "Tab indente ; Échap, puis Tab, quitte l’éditeur.",
+    "context": "Données des étapes précédentes",
+    "contextCount": "Envoyez entre {{min}} et {{max}} étapes.",
+    "contextIds": "Les étapes choisies doivent être des identifiants d’étape.",
+    "contextMax_one": "Choisissez au plus {{count}} étape.",
+    "contextMax_many": "Choisissez au plus {{count}} étapes.",
+    "contextMax_other": "Choisissez au plus {{count}} étapes.",
+    "contextMode": "Choisissez ce qu’il faut envoyer des étapes précédentes.",
+    "conversation": "Conversation",
+    "decrease": "Diminuer {{label}}",
+    "exclusiveMaximum": "{{label}} doit être inférieur à {{max}}.",
+    "exclusiveMinimum": "{{label}} doit être supérieur à {{min}}.",
+    "increase": "Augmenter {{label}}",
+    "keep": "Conserver pour la prochaine exécution",
+    "keepHint": "Ces variables démarrent la prochaine exécution avec les valeurs de celle-ci.",
+    "mapValuesText": "Chaque valeur de {{label}} est du texte.",
+    "maxCases_one": "Au plus {{count}} cas.",
+    "maxCases_many": "Au plus {{count}} cas.",
+    "maxCases_other": "Au plus {{count}} cas.",
+    "maxEntries_one": "Au plus {{count}} entrée.",
+    "maxEntries_many": "Au plus {{count}} entrées.",
+    "maxEntries_other": "Au plus {{count}} entrées.",
+    "maxKeep_one": "Conservez au plus {{count}} variable.",
+    "maxKeep_many": "Conservez au plus {{count}} variables.",
+    "maxKeep_other": "Conservez au plus {{count}} variables.",
+    "maxLength": "{{label}} fait au plus {{max}} caractères.",
+    "maxRules_one": "Au plus {{count}} règle.",
+    "maxRules_many": "Au plus {{count}} règles.",
+    "maxRules_other": "Au plus {{count}} règles.",
+    "maximum": "{{label}} vaut au plus {{max}}.",
+    "minEntries_one": "Ajoutez au moins {{count}} entrée.",
+    "minEntries_many": "Ajoutez au moins {{count}} entrées.",
+    "minEntries_other": "Ajoutez au moins {{count}} entrées.",
+    "minRules_one": "Ajoutez au moins {{count}} règle.",
+    "minRules_many": "Ajoutez au moins {{count}} règles.",
+    "minRules_other": "Ajoutez au moins {{count}} règles.",
+    "minimum": "{{label}} vaut au moins {{min}}.",
+    "mustBeBoolean": "{{label}} doit être activé ou désactivé.",
+    "mustBeInteger": "{{label}} doit être un nombre entier.",
+    "mustBeMap": "{{label}} doit être un ensemble de paires nom → valeur.",
+    "mustBeNumber": "{{label}} doit être un nombre.",
+    "mustBeSteps": "{{label}} doit être une sélection d’étapes.",
+    "mustBeText": "{{label}} doit être du texte.",
+    "mustBeVariables": "{{label}} doit être une liste de noms de variables.",
+    "noArguments": "Aucun argument.",
+    "noVariables": "Aucune variable définie.",
+    "noneOf": "Aucun élément : {{label}}.",
+    "notYourAgent": "Ce n’est pas l’un de vos agents. Choisissez-en un autre.",
+    "notYourWorkflow": "Ce n’est pas l’un de vos workflows. Choisissez-en un autre.",
+    "pickAgent": "Choisissez un agent.",
+    "pickOneOf": "Choisissez parmi : {{options}}.",
+    "pickTool": "Choisissez un outil.",
+    "pickWorkflow": "Choisissez un workflow.",
+    "replyFormat": "Format de réponse",
+    "required": "{{label}} est obligatoire.",
+    "ruleNoBraces": "Écrivez le chemin sans accolades, par ex. nodes.fetch.output.status.",
+    "ruleOp": "Choisissez un opérateur.",
+    "rulePath": "Une règle nécessite un chemin à tester.",
+    "rulePattern": "Un chemin est une suite de noms séparés par des points : lettres, chiffres, _ . -",
+    "toolHint": "Outils intégrés et outils de vos propres serveurs MCP (Plugins › Serveurs MCP).",
+    "variablePlaceholder": "variable"
+  },
+  "graph": {
+    "a11yNode": "Appuyez sur Enter pour afficher la dernière exécution de ce nœud.",
+    "aria": {
+      "attempt": "tentative {{attempt}}",
+      "last": "dernier statut : {{status}}",
+      "notRun": "non exécuté",
+      "ranTimes_one": "exécuté {{count}} fois",
+      "ranTimes_many": "exécuté {{count}} fois",
+      "ranTimes_other": "exécuté {{count}} fois"
+    },
+    "follow": "Suivre",
+    "zoomControls": "Commandes de zoom"
+  },
+  "header": {
+    "cancelRun": "Annuler l’exécution",
+    "deleteWorkflow": "Supprimer le workflow",
+    "moreActions": "Plus d’actions",
+    "pauseSchedule": "Suspendre le planning",
+    "resumeSchedule": "Reprendre le planning",
+    "run": "Exécuter",
+    "toggleSidebar": "Afficher/masquer la barre latérale",
+    "versionHistory": "Historique des versions"
+  },
+  "history": {
+    "changesFailed": "Impossible de charger les modifications de cette version.",
+    "changesSince": "Modifications depuis la version {{n}}.",
+    "changesTo": "Modifications de cette version à la version {{n}}.",
+    "chooseVersion": "Choisir une version",
+    "compareWith": "Comparer avec",
+    "count": {
+      "connections_one": "{{count}} connexion",
+      "connections_many": "{{count}} connexions",
+      "connections_other": "{{count}} connexions",
+      "steps_one": "{{count}} étape",
+      "steps_many": "{{count}} étapes",
+      "steps_other": "{{count}} étapes"
+    },
+    "current": "Actuelle",
+    "dismiss": "Ignorer",
+    "empty": "Pas encore d’historique",
+    "emptyBody": "Chaque enregistrement de {{name}} est conservé ici : vous pouvez voir ce qui a changé et revenir à une version antérieure.",
+    "field": {
+      "description": "Description",
+      "name": "Nom"
+    },
+    "firstVersion": "La première version de {{name}}, telle qu’elle a été créée. Il n’y a rien d’antérieur à comparer.",
+    "footer": "Chaque enregistrement de {{name}} est conservé. En restaurer un l’enregistre à nouveau comme nouvelle version ; rien n’est supprimé.",
+    "input": {
+      "default": "par défaut {{value}}",
+      "required": "obligatoire"
+    },
+    "kind": {
+      "created": "Créé",
+      "restored": "Restauré depuis la version {{version}}",
+      "saved": "Enregistré"
+    },
+    "layoutOnly": "Seule la disposition a changé — le workflow s’exécute comme la version {{n}}.",
+    "loadFailed": "Impossible de charger l’historique",
+    "loading": "Chargement de l’historique",
+    "loadingChanges": "Chargement des modifications",
+    "noDiff": "Rien dans le workflow ne diffère de la version {{n}}.",
+    "preview": "Aperçu",
+    "previewing": "Aperçu en cours",
+    "renamedTo": "renommé « {{name}} »",
+    "restoreFailed": "La version {{n}} n’a pas pu être restaurée",
+    "restoreThis": "Restaurer cette version",
+    "showOlder": "Afficher les versions antérieures",
+    "showOlderToCompare": "Affichez les versions antérieures pour comparer celle-ci à la précédente.",
+    "stopPreview": "Arrêter l’aperçu",
+    "version": "Version {{n}}",
+    "versions": "Versions"
+  },
+  "ids": {
+    "empty": "L’identifiant ne peut pas être vide.",
+    "pattern": "Commencez par une lettre ; puis lettres, chiffres, _ ou - (64 au maximum).",
+    "reserved": "« {{id}} » est réservé.",
+    "taken": "Un autre nœud s’appelle déjà « {{id}} »."
+  },
+  "inputs": {
+    "array": "Saisissez un tableau JSON.",
+    "json": "JSON non valide.",
+    "number": "Saisissez un nombre.",
+    "object": "Saisissez un objet JSON.",
+    "required": "Obligatoire."
+  },
+  "inputsEditor": {
+    "add": "Ajouter une entrée",
+    "default": "Valeur par défaut de l’entrée {{n}}",
+    "defaultJson": "{{type}} par défaut (JSON)",
+    "defaultOptional": "Valeur par défaut (facultative)",
+    "description": "Description de l’entrée {{n}}",
+    "descriptionPlaceholder": "Quoi saisir (affiché à l’exécution)",
+    "empty": "Aucune entrée : une exécution démarre sans rien à remplir.",
+    "input": "Entrée {{n}}",
+    "name": "Nom de l’entrée {{n}}",
+    "remove": "Supprimer l’entrée",
+    "removeN": "Supprimer l’entrée {{n}}",
+    "required": "Entrée {{n}} obligatoire",
+    "type": "Type de l’entrée {{n}}"
+  },
+  "inspector": {
+    "input": "Paramètres d’entrée",
+    "inputHint": "Elle lit les étapes précédentes via les valeurs de sa configuration (l’assistant {{helper}} dans un champ).",
+    "more": "Plus d’options",
+    "nothing": "Cette étape n’a rien à configurer.",
+    "output": "Paramètres de sortie",
+    "readAs": "Les étapes suivantes la lisent sous le nom",
+    "readAsHint": "Ce nom suit le nom de l’étape.",
+    "unknownKind": "Ce type n’est pas dans le catalogue ; ses paramètres ne peuvent pas être modifiés ici."
+  },
+  "issuesPill": {
+    "aria": "{{shown}} {{word}} : les afficher",
+    "ariaWithWarnings_one": "{{shown}} {{word}} : les afficher (et {{count}} avertissement)",
+    "ariaWithWarnings_many": "{{shown}} {{word}} : les afficher (et {{count}} avertissements)",
+    "ariaWithWarnings_other": "{{shown}} {{word}} : les afficher (et {{count}} avertissements)",
+    "checking": "Vérification…",
+    "fixToPublish_one": "Corrigez ceci pour publier",
+    "fixToPublish_many": "Corrigez ces points pour publier",
+    "fixToPublish_other": "Corrigez ces points pour publier",
+    "issueWord_one": "problème",
+    "issueWord_many": "problèmes",
+    "issueWord_other": "problèmes",
+    "warningWord_one": "avertissement",
+    "warningWord_many": "avertissements",
+    "warningWord_other": "avertissements",
+    "warnings": "Avertissements · ils ne bloquent pas la publication",
+    "worthALook": "À examiner · ils ne bloquent pas la publication"
+  },
+  "json": {
+    "copied": "Copié",
+    "copy": "Copier le JSON",
+    "copyTitle": "Copier {{title}}",
+    "empty": "Rien ici."
+  },
+  "jsonField": {
+    "invalid": "JSON pas encore valide.",
+    "mustBe": "Ceci doit être un {{type}} JSON.",
+    "mustBeList": "Ceci doit être une liste.",
+    "required": "Saisissez-le en JSON (null est accepté)."
+  },
+  "keepField": {
+    "empty": "Ajoutez une étape Définir pour créer des variables.",
+    "label": "Variables à conserver",
+    "stray": "Aucune étape Définir ne l’écrit."
+  },
+  "map": {
+    "add": {
+      "argument": "Ajouter un argument",
+      "entry": "Ajouter une entrée",
+      "header": "Ajouter un en-tête",
+      "input": "Ajouter une entrée",
+      "output": "Ajouter une sortie",
+      "parameter": "Ajouter un paramètre"
+    }
+  },
+  "mapEditor": {
+    "add": "Ajouter une entrée",
+    "name": "Nom de l’entrée {{n}}",
+    "names": "Noms pour l’entrée {{n}}",
+    "removeN": "Supprimer l’entrée {{n}}",
+    "repeated": "Déjà utilisé plus haut : non enregistré.",
+    "secretRename": "Supprimez la valeur enregistrée pour renommer cet en-tête.",
+    "value": "Valeur de l’entrée {{n}}"
+  },
+  "memory": {
+    "continue": {
+      "hint": "Dans une boucle, le modèle voit ses itérations précédentes.",
+      "label": "Se souvenir des tours précédents"
+    },
+    "fresh": {
+      "hint": "Chaque exécution de cette étape est une nouvelle conversation.",
+      "label": "Repartir de zéro à chaque fois"
+    }
+  },
+  "node": {
+    "addNext": "Ajouter l’étape suivante",
+    "addOnBranch": "Ajouter une étape sur {{branch}}",
+    "attempt_one": "Tentative {{attempt}} : relancée {{count}} fois",
+    "attempt_many": "Tentative {{attempt}} : relancée {{count}} fois",
+    "attempt_other": "Tentative {{attempt}} : relancée {{count}} fois",
+    "branches": "Branches",
+    "deleteNamed": "Supprimer {{name}}",
+    "issueWord_one": "problème",
+    "issueWord_many": "problèmes",
+    "issueWord_other": "problèmes",
+    "issues_one": "{{count}} problème",
+    "issues_many": "{{count}} problèmes",
+    "issues_other": "{{count}} problèmes",
+    "offTip": "Désactivée : les exécutions la traversent directement",
+    "pinnedTip": "Épinglée : les exécutions de test utilisent sa sortie épinglée (jamais les exécutions en ligne)",
+    "ranTimes_one": "Exécutée {{count}} fois",
+    "ranTimes_many": "Exécutée {{count}} fois",
+    "ranTimes_other": "Exécutée {{count}} fois",
+    "retried": "Relancée",
+    "untitled": "Étape sans titre"
+  },
+  "note": {
+    "delete": "Supprimer la note",
+    "empty": "Note vide",
+    "prompt": "Double-cliquez pour écrire une note.",
+    "text": "Texte de la note (markdown)"
+  },
+  "notes": {
+    "placeholder": "**Note** : ce que fait cette partie, pour la prochaine personne qui la modifiera."
+  },
+  "onError": {
+    "continue": "Continuer",
+    "errorPath": "Chemin d’erreur",
+    "stop": "Arrêter l’exécution"
+  },
+  "output": {
+    "copyScript": "Copier le script",
+    "empty": "Vide.",
+    "noBody": "La réponse n’avait pas de corps.",
+    "noInput": "Cette étape s’est exécutée sans entrée.",
+    "none": "Aucune sortie.",
+    "script": "Script",
+    "settings": "Paramètres",
+    "stillRunning": "Toujours en cours…"
+  },
+  "palette": {
+    "group": {
+      "ai": "IA",
+      "data": "Données",
+      "developer": "Pour les développeurs",
+      "flow": "Flux",
+      "output": "Fin",
+      "tools": "Outils",
+      "trigger": "Départ"
+    }
+  },
+  "picker": {
+    "add": "Ajouter {{name}}",
+    "addUnavailable": "Ajouter {{name}} (indisponible)",
+    "after": "Après {{name}}",
+    "clearSearch": "Effacer la recherche",
+    "close": "Fermer les étapes",
+    "keyAdd": "ajouter",
+    "keyClose": "fermer",
+    "keyDrag": "glisser sur le canevas ou une connexion",
+    "keyMove": "se déplacer",
+    "loading": "Chargement des étapes…",
+    "newStep": "Nouvelle étape",
+    "noMatch": "Aucune étape ne correspond à « {{query}} ».",
+    "none": "Aucune étape disponible.",
+    "search": "Rechercher des étapes",
+    "searchPlaceholder": "Rechercher des étapes : http, if, modèle…",
+    "steps": "Étapes",
+    "suggested": "Suggérées",
+    "unavailable": "Indisponibles"
+  },
+  "pinEditor": {
+    "hint": "Les exécutions de test l’utilisent au lieu d’exécuter cette étape. Jamais les exécutions en ligne.",
+    "jsonLabel": "Sortie épinglée (JSON)",
+    "outputHint": "N’importe quel JSON, jusqu’à {{max}} Kio.",
+    "outputToUse": "Sortie à utiliser",
+    "pin": "Épingler cette sortie",
+    "save": "Enregistrer l’épingle"
+  },
+  "publish": {
+    "label": "Publier",
+    "labelVersion": "Publier la v{{version}}",
+    "publishing": "Publication…",
+    "tip": {
+      "addStep": "Ajoutez d’abord une étape : le brouillon s’enregistre de lui-même, puis vous pourrez le publier",
+      "fixIssues_one": "Corrigez {{count}} problème pour publier",
+      "fixIssues_many": "Corrigez {{count}} problèmes pour publier",
+      "fixIssues_other": "Corrigez {{count}} problèmes pour publier",
+      "makeLive": "Mettre ce brouillon en ligne",
+      "makeLiveVersion": "Mettre ce brouillon en ligne (v{{version}})",
+      "nothingNew": "Rien de nouveau à publier · la version en ligne est la {{version}}",
+      "publishing": "Publication du brouillon"
+    }
+  },
+  "result": {
+    "cancelled": "L’exécution a été annulée",
+    "cancelledBody": "Elle s’est arrêtée avant la fin : il n’y a pas de résultat.",
+    "copy": "Copier le résultat",
+    "couldntStart": "L’exécution n’a pas pu démarrer",
+    "doneSoFar_one": "{{count}} étape terminée jusqu’ici. Le résultat s’affiche ici à la fin de l’exécution.",
+    "doneSoFar_many": "{{count}} étapes terminées jusqu’ici. Le résultat s’affiche ici à la fin de l’exécution.",
+    "doneSoFar_other": "{{count}} étapes terminées jusqu’ici. Le résultat s’affiche ici à la fin de l’exécution.",
+    "failed": "L’exécution a échoué",
+    "failedAtStep": "L’exécution a échoué à cette étape",
+    "howItRan": "Déroulement",
+    "label": "Résultat de l’exécution",
+    "noReason": "Aucune raison n’a été donnée.",
+    "noResult": "L’exécution s’est terminée sans résultat. Donnez des sorties à l’étape Fin pour les voir ici.",
+    "openStep": "Ouvrir l’étape",
+    "stepsAllSucceeded": "{{steps}} · toutes réussies",
+    "stepsFailed_one": "{{steps}} · {{count}} en échec",
+    "stepsFailed_many": "{{steps}} · {{count}} en échec",
+    "stepsFailed_other": "{{steps}} · {{count}} en échec",
+    "stepsSoFar_one": "{{count}} étape jusqu’ici",
+    "stepsSoFar_many": "{{count}} étapes jusqu’ici",
+    "stepsSoFar_other": "{{count}} étapes jusqu’ici",
+    "stoppedBeforeFirst": "Le moteur de workflows l’a arrêtée avant la première étape : rien ne s’est exécuté. Essayez de la relancer.",
+    "versionShort": "v{{n}}"
+  },
+  "rules": {
+    "add": "Ajouter une règle",
+    "emptyBranch": "Aucune règle : ajoutez-en une pour décider de la branche.",
+    "emptyLoop": "Aucune règle : elle continue jusqu’à sa limite.",
+    "op": {
+      "contains": "contient",
+      "empty": "est vide",
+      "eq": "est égal à",
+      "exists": "existe",
+      "gt": ">",
+      "gte": "≥",
+      "lt": "<",
+      "lte": "≤",
+      "ne": "est différent de"
+    },
+    "operator": "Opérateur de la règle {{n}}",
+    "path": "Chemin de la règle {{n}}",
+    "pathPlaceholder": "Valeur à tester",
+    "remove": "Supprimer la règle",
+    "removeN": "Supprimer la règle {{n}}",
+    "rule": "Règle {{n}}",
+    "value": "Valeur de la règle {{n}}",
+    "valuePlaceholder": "200, true, du texte ou {{template}}"
+  },
+  "run": {
+    "alreadyLive": "Ce workflow a déjà une exécution en cours. Attendez qu’elle se termine, ou annulez-la.",
+    "failed": "Le workflow a échoué.",
+    "nodeFailed": "Le nœud a échoué."
+  },
+  "runDialog": {
+    "fillInputs": "Remplissez les entrées de ce workflow.",
+    "noInputs": "Ce workflow ne prend aucune entrée.",
+    "optional": "facultatif",
+    "start": "Lancer l’exécution",
+    "startFailed": "Impossible de lancer l’exécution.",
+    "startTest": "Lancer le test",
+    "titleRun": "Exécuter {{name}}",
+    "titleTest": "Tester {{name}}",
+    "type": {
+      "array": "Tableau JSON",
+      "boolean": "Oui / non",
+      "number": "Nombre",
+      "object": "Objet JSON",
+      "string": "Texte"
+    }
+  },
+  "runPanel": {
+    "label": "Exécution",
+    "tabs": {
+      "result": "Résultat",
+      "steps": "Étapes"
+    }
+  },
+  "runPicker": {
+    "changeRun": "Exécution du {{when}}, changer d’exécution",
+    "changeTest": "Exécution de test du {{when}}, changer d’exécution",
+    "choose": "Choisir une exécution",
+    "loadMore": "Charger plus",
+    "runs": "Exécutions"
+  },
+  "runSettings": {
+    "fewerTries": "Moins de tentatives",
+    "longer": "Délai plus long",
+    "moreTries": "Plus de tentatives",
+    "none": "Cette étape s’exécute toujours telle que dessinée : il n’y a rien à régler ici.",
+    "noneNamed": "Les étapes {{kind}} s’exécutent toujours telles que dessinées : il n’y a rien à régler ici.",
+    "off": "Désactiver cette étape",
+    "offHint": "Les exécutions la traversent directement · D",
+    "onError": {
+      "continue": "Continuer",
+      "errorPath": "Chemin d’erreur",
+      "stop": "Arrêter l’exécution"
+    },
+    "onErrorHint": {
+      "continue": "Les étapes suivantes reçoivent un résultat vide ; l’erreur est conservée avec l’étape.",
+      "errorPath": "L’exécution suit le chemin rouge « error » ; cette étape peut lire l’erreur.",
+      "stop": "L’exécution échoue ici."
+    },
+    "retry": "Réessayer en cas d’échec",
+    "retryHint": "Pour les sites instables et les modèles surchargés",
+    "shorter": "Délai plus court",
+    "stillFails": "Si l’échec persiste",
+    "timeout": "Délai d’expiration",
+    "timeoutAria": "Délai d’expiration, en secondes",
+    "timeoutHint": "Par défaut {{def}} s · au plus {{max}} s",
+    "tries": "Tentatives",
+    "triesHint": "La première comprise ({{min}}–{{max}})",
+    "wait": "Attente entre les tentatives",
+    "waitAria": "Attente entre les tentatives, en secondes",
+    "waitHint": "De {{min}} à {{max}} secondes",
+    "waitLess": "Attendre moins",
+    "waitLonger": "Attendre plus"
+  },
+  "samples": {
+    "input": "Entrée",
+    "looking": "Recherche de sa dernière sortie…",
+    "noInput": "Rien pour l’instant. Exécutez l’étape pour voir ce qu’elle reçoit.",
+    "noOutput": "Aucune sortie pour l’instant. Exécutez l’étape pour en voir une.",
+    "output": "Sortie",
+    "pinnedOutput": "Sortie épinglée",
+    "usedPin": "Elle a utilisé sa sortie épinglée : elle n’a donc rien reçu."
+  },
+  "schedule": {
+    "kind": {
+      "cron": "Cron",
+      "interval": "Toutes les…",
+      "once": "Une fois"
+    },
+    "missed": {
+      "once": "Exécuter une fois",
+      "skip": "Ignorer"
+    },
+    "paused": "En pause",
+    "preset": {
+      "daily": "Tous les jours à 08:00",
+      "hourly": "Toutes les heures",
+      "weekdays": "En semaine à 09:00"
+    },
+    "problem": {
+      "cron": "Saisissez une expression cron.",
+      "cronMax": "Une expression cron fait au plus {{max}} caractères.",
+      "enabled": "Activé doit être activé ou désactivé.",
+      "interval": "Définissez la fréquence d’exécution.",
+      "intervalMax": "L’intervalle le plus long est de 366 jours.",
+      "intervalMin": "L’intervalle le plus court est de 5 minutes.",
+      "intervalWhole": "L’intervalle est un nombre entier de secondes.",
+      "invalidDateTime": "Ce n’est pas une date et une heure valides.",
+      "kind": "Choisissez quand il s’exécute : une fois, toutes les…, ou selon un planning cron.",
+      "kindWord": {
+        "cron": "cron",
+        "interval": "récurrent",
+        "oneOff": "ponctuel"
+      },
+      "missed": "Choisissez ce qui arrive à une exécution manquée : l’ignorer, ou l’exécuter une fois.",
+      "onlyField": "Un planning {{kind}} ne prend que {{field}} ; supprimez {{others}}.",
+      "pickDateTime": "Choisissez une date et une heure.",
+      "requiredInput": "Une exécution planifiée ne peut pas remplir l’entrée obligatoire « {{name}} » : donnez-lui une valeur par défaut dans Paramètres › Entrées, ou désactivez le planning.",
+      "spec": "Définissez quand il s’exécute.",
+      "timezone": "Choisissez un fuseau horaire.",
+      "timezoneUnknown": "Fuseau horaire inconnu — utilisez un nom IANA comme Europe/Athens.",
+      "unknownField": "Champ de planning inconnu : {{fields}}."
+    },
+    "withNext": "{{cadence}} · prochaine {{next}}"
+  },
+  "scheduleEditor": {
+    "amount": "Valeur de l’intervalle",
+    "cron": "Expression cron",
+    "cronHint": "Cinq champs : minute heure jour mois jour-de-semaine.",
+    "decrease": "Réduire l’intervalle",
+    "enabled": "Activé",
+    "increase": "Augmenter l’intervalle",
+    "intervalHint_one": "Au moins {{count}} minute. Compté à partir de l’enregistrement du workflow.",
+    "intervalHint_many": "Au moins {{count}} minutes. Compté à partir de l’enregistrement du workflow.",
+    "intervalHint_other": "Au moins {{count}} minutes. Compté à partir de l’enregistrement du workflow.",
+    "missed": "Si une exécution a été manquée",
+    "missedOnce": "Si la plateforme était indisponible à l’heure prévue : une exécution à son retour, quel que soit le nombre manqué, puis les horaires habituels.",
+    "missedSkip": "Si la plateforme était indisponible à l’heure prévue : rien ne s’exécute ; le planning attend son prochain horaire.",
+    "offHint": "Désactivé : le planning est conservé mais ne se déclenche jamais — le workflow ne s’exécute que lorsqu’on le lance.",
+    "offNote": "Désactivé — il ne se déclenchera pas tant que vous ne l’aurez pas activé.",
+    "onHint": "Activé : il se déclenche selon ce planning une fois le workflow enregistré.",
+    "presets": "Plannings courants",
+    "repeatEvery": "Répéter toutes les",
+    "runAt": "Exécuter le",
+    "runAtHint": "Votre heure locale. Un moment déjà passé ne planifie rien ; le workflow peut toujours être lancé à la main.",
+    "timezone": "Fuseau horaire",
+    "timezoneHint": "L’expression est lue dans ce fuseau.",
+    "type": "Type de planning",
+    "unit": "Unité de l’intervalle"
+  },
+  "schema": {
+    "add": "Ajouter un champ",
+    "allowedPlaceholder": "Valeurs autorisées, par ex. low, medium, high",
+    "descriptionPlaceholder": "Ce qu’il contient (aide le modèle)",
+    "editJson": "Modifier en JSON",
+    "empty": "Aucun champ pour l’instant. Ajoutez les champs que le modèle doit remplir.",
+    "field": "Champ de réponse {{n}}",
+    "fieldDescription": "Description du champ de réponse {{n}}",
+    "fieldName": "Nom du champ de réponse {{n}}",
+    "fieldRequired": "Champ de réponse {{n}} obligatoire",
+    "fieldType": "Type du champ de réponse {{n}}",
+    "fieldValues": "Valeurs autorisées du champ de réponse {{n}}",
+    "fields": "Champs de réponse",
+    "fieldsHint": "Les champs que la réponse doit contenir.",
+    "jsonHint": "La forme de la réponse, en JSON Schema.",
+    "kind": {
+      "array": "Liste (quelconque)",
+      "arrayBoolean": "Liste de oui / non",
+      "arrayInteger": "Liste de nombres entiers",
+      "arrayNumber": "Liste de nombres",
+      "arrayString": "Liste de textes",
+      "boolean": "Oui / non",
+      "choice": "Choix",
+      "integer": "Nombre entier",
+      "number": "Nombre",
+      "object": "Objet (quelconque)",
+      "string": "Texte"
+    },
+    "namePlaceholder": "nom",
+    "nestedHint": "Champs imbriqués : modifiés en JSON Schema.",
+    "problem": {
+      "name": "Nommez ce champ.",
+      "pattern": "Lettres, chiffres et _ uniquement, sans commencer par un chiffre.",
+      "twice": "« {{name}} » est utilisé deux fois."
+    },
+    "remove": "Supprimer le champ",
+    "removeField": "Supprimer le champ de réponse {{n}}",
+    "required": "Obligatoire",
+    "tooComplex": "Cette forme dépasse ce que le créateur peut afficher.",
+    "useBuilder": "Utiliser le créateur"
+  },
+  "secretHeader": {
+    "keep": "Conserver",
+    "nameFirst": "Nommez d’abord l’en-tête.",
+    "paste": "Collez la valeur · enregistrée en écriture seule",
+    "pasteNew": "Collez la nouvelle valeur",
+    "replace": "Remplacer",
+    "saved": "Enregistrée",
+    "savedAria": "{{label}} : enregistrée",
+    "valuePlaceholder": "valeur ou {{template}}"
+  },
+  "sections": {
+    "canvas": "canevas",
+    "details": "détails",
+    "graph": "graphe",
+    "inspector": "inspecteur",
+    "result": "résultat",
+    "run": "exécution",
+    "runPanel": "Exécution",
+    "timeline": "chronologie"
+  },
+  "settings": {
+    "close": "Fermer les paramètres",
+    "descriptionPlaceholder": "Ce qu’il fait, pour la personne qui l’exécute",
+    "email": "Aussi par e-mail",
+    "emailHint": "À votre adresse de connexion",
+    "inputsHint": "Demandées au lancement d’une exécution ; les étapes les lisent sous la forme {{example}}.",
+    "inputsHintScheduled": "Demandées au lancement d’une exécution ; les étapes les lisent sous la forme {{example}}. Une exécution planifiée utilise la valeur par défaut de chaque entrée.",
+    "keepVar": "Conserver {{name}} pour la prochaine exécution",
+    "namePlaceholder": "Nommez ce workflow",
+    "notify": {
+      "everyRun": "Chaque exécution",
+      "needsMe": "Quand j’ai à intervenir",
+      "never": "Jamais"
+    },
+    "notifyMe": "Me notifier",
+    "notifyMeHint": "Pour les exécutions qui démarrent d’elles-mêmes",
+    "notifySaved": "Enregistré avec le workflow. Tant que les notifications ne sont pas envoyées, une exécution qui a besoin de vous s’affiche dans la barre latérale et sur sa page d’exécution.",
+    "notifyUnsaved": "Disponible une fois le workflow enregistré : faites une première modification et il s’enregistre de lui-même.",
+    "problem": {
+      "attempts": "Tentatives : de {{min}} à {{max}}.",
+      "backoff": "L’attente entre les tentatives : de {{min}} à {{max}} secondes.",
+      "connectErrorPath": "Connectez le chemin « {{branch}} » à l’étape qui gère l’échec.",
+      "noDisable": "Les étapes {{label}} ne peuvent pas être désactivées.",
+      "noRetry": "Les étapes {{label}} ne peuvent pas être relancées.",
+      "noTimeout": "Les étapes {{label}} n’ont pas de limite de temps à définir.",
+      "onErrorMode": "Les étapes {{label}} ne peuvent pas utiliser « {{mode}} ».",
+      "timeout": "La limite de temps est supérieure à 0 et d’au plus {{max}} secondes."
+    },
+    "setBy": "Défini par {{names}}",
+    "subtitle": "Les modifications s’appliquent à la saisie ; Enregistrer les conserve.",
+    "varsHint": "Une étape Définir en crée une. Celles conservées passent à la prochaine exécution.",
+    "varsNeedEnd": "Ajoutez une étape Fin pour conserver des variables pour la prochaine exécution.",
+    "varsNone": "Aucune pour l’instant. Une étape Définir en crée une."
+  },
+  "sheet": {
+    "cancelledAt": "Annulée à {{step}}",
+    "close": "Fermer la fiche d’exécution",
+    "executions_one": "{{count}} exécution",
+    "executions_many": "{{count}} exécutions",
+    "executions_other": "{{count}} exécutions",
+    "failedAt": "Échec à {{step}}",
+    "notReached_one": "{{count}} étape non atteinte",
+    "notReached_many": "{{count}} étapes non atteintes",
+    "notReached_other": "{{count}} étapes non atteintes",
+    "open": "Ouvrir la fiche d’exécution",
+    "runningAt": "En cours · {{step}}",
+    "starting": "Démarrage…",
+    "tapStep": "touchez une étape",
+    "waiting": "En attente de votre approbation"
+  },
+  "start": {
+    "agent": "Le créer avec l’agent",
+    "agentBody": "Dites au créateur de workflows ce qui doit se passer. Il demande ce dont il a besoin et vous remet un brouillon à relire.",
+    "artPrompt": "chaque matin…",
+    "back": "Automatisations",
+    "blank": "Workflow vierge",
+    "blankBody": "Un canevas vide. Choisissez comment il démarre, puis ajoutez des étapes.",
+    "subtitle": "Dessinez-le sur le canevas, ou laissez l’agent le créer. Rien ne s’exécute tant que vous ne l’avez pas enregistré.",
+    "templates": "Ou partir d’un modèle",
+    "title": "Nouveau workflow"
+  },
+  "starter": {
+    "category": {
+      "Engineering": "Ingénierie",
+      "Personal": "Personnel",
+      "Research": "Recherche",
+      "Support": "Support"
+    },
+    "digest": {
+      "blurb": "Recherchez les sujets que vous suivez et recevez une synthèse courte et sourcée.",
+      "description": "Recherche les sujets que vous suivez et rédige une synthèse courte et sourcée.",
+      "inputs": {
+        "topics": "Ce qu’il faut rechercher."
+      },
+      "name": "Revue de presse quotidienne",
+      "steps": {
+        "brief": "Rédiger la synthèse",
+        "done": "Terminé",
+        "search": "Rechercher sur le web",
+        "start": "Tous les jours à 08:00"
+      },
+      "uses": "Un outil de recherche web"
+    },
+    "post": {
+      "blurb": "Un modèle rédige la publication ; rien ne part tant que vous ne l’avez pas approuvée.",
+      "description": "Rédige une publication et ne l’envoie qu’après votre approbation.",
+      "inputs": {
+        "topic": "Le sujet de la publication."
+      },
+      "messages": {
+        "approve": "Publier ceci ?"
+      },
+      "name": "Approuver avant de publier",
+      "steps": {
+        "approve": "Approuver la publication",
+        "draft": "Rédiger la publication",
+        "dropped": "Non publiée",
+        "post": "Publier",
+        "posted": "Publiée",
+        "start": "Lancement manuel"
+      },
+      "uses": "Un outil de publication (Slack, Linear…)"
+    },
+    "report": {
+      "blurb": "Python calcule les chiffres, un modèle raconte l’histoire.",
+      "description": "Lit une feuille, calcule les chiffres en Python et rédige le rapport de la semaine.",
+      "inputs": {
+        "csv_url": "Un export CSV de la feuille."
+      },
+      "name": "Rapport hebdomadaire à partir d’une feuille",
+      "steps": {
+        "crunch": "Calculer les chiffres",
+        "done": "Terminé",
+        "sheet": "Lire la feuille",
+        "start": "Le lundi à 09:00",
+        "write": "Rédiger le rapport"
+      },
+      "uses": "Un lien CSV · la sandbox"
+    },
+    "triage": {
+      "blurb": "Un modèle trie les nouveaux tickets ; les urgents ouvrent un ticket d’incident après votre approbation.",
+      "description": "Trie les nouveaux tickets ; les urgents ouvrent un ticket d’incident après votre approbation.",
+      "inputs": {
+        "tickets_url": "L’endroit où les nouveaux tickets sont listés (JSON)."
+      },
+      "messages": {
+        "approve": "Ouvrir un ticket d’incident pour les tickets urgents ?"
+      },
+      "name": "Trier les tickets de support",
+      "steps": {
+        "approve": "Approuver le ticket d’incident",
+        "done": "Terminé",
+        "is_urgent": "Quelque chose d’urgent ?",
+        "open_issue": "Ouvrir un ticket d’incident",
+        "sort": "Trier les tickets",
+        "start": "Toutes les 15 minutes",
+        "tickets": "Lire les nouveaux tickets"
+      },
+      "uses": "L’API de votre helpdesk · un outil de suivi des incidents"
+    },
+    "watch": {
+      "blurb": "Récupère une page toutes les heures et ne vous prévient que si elle a vraiment changé.",
+      "description": "Récupère une page toutes les heures et indique ce qui a changé, seulement en cas de changement.",
+      "inputs": {
+        "url": "La page à surveiller."
+      },
+      "name": "Surveiller les changements d’une page",
+      "steps": {
+        "changed": "Modifiée ?",
+        "page": "Lire la page",
+        "remember": "Mémoriser la page",
+        "report": "Signaler le changement",
+        "start": "Toutes les heures",
+        "summary": "Dire ce qui a changé",
+        "unchanged": "Aucun changement"
+      },
+      "uses": "N’importe quelle URL publique"
+    }
+  },
+  "starts": {
+    "manualHint": "Démarre lorsque vous appuyez sur Exécuter. Ajoutez des entrées dans les paramètres du workflow pour qu’elles vous soient d’abord demandées.",
+    "webhook": "Webhook",
+    "webhookBlurb": "Quand une autre application appelle l’adresse de ce workflow. Pas encore disponible.",
+    "workflowBlurb": "Quand un autre de vos workflows se termine. Arrive dans une prochaine mise à jour."
+  },
+  "stateWrite": {
+    "added": "Ajouté",
+    "messages_one": "{{count}} message ajouté à la conversation.",
+    "messages_many": "{{count}} messages ajoutés à la conversation.",
+    "messages_other": "{{count}} messages ajoutés à la conversation.",
+    "result": "Son résultat. Les étapes suivantes le lisent ici.",
+    "resultLooped": "Son résultat. Aussi conservé comme Exécution {{iteration}} ({{path}}), pour que les étapes suivantes puissent lire chaque exécution.",
+    "saved": "Enregistré",
+    "set": "Défini"
+  },
+  "status": {
+    "cancelled": "Annulée",
+    "failed": "Échec",
+    "pinned": "Épinglée",
+    "queued": "En file d’attente",
+    "running": "En cours",
+    "skipped": "Ignorée",
+    "succeeded": "Réussie",
+    "waiting": "En attente",
+    "waitingApproval": "En attente d’approbation"
+  },
+  "stepDetail": {
+    "afterRetries_one": "après {{count}} nouvelle tentative",
+    "afterRetries_many": "après {{count}} nouvelles tentatives",
+    "afterRetries_other": "après {{count}} nouvelles tentatives",
+    "allSteps": "Toutes les étapes",
+    "execute": "Exécuter cette étape",
+    "executeButton": "Exécuter",
+    "executeHint": "Cette étape seule, avec les dernières sorties des étapes précédentes",
+    "next": "Étape suivante",
+    "openStep": "Ouvrir {{step}}",
+    "pin": "Épingler sa sortie",
+    "pinHint": "Les exécutions de test réutilisent cette sortie ; jamais les exécutions en ligne",
+    "previous": "Étape précédente",
+    "ranTimes": "Exécutée {{count}}×",
+    "rerun": "Relancer à partir d’ici",
+    "rerunBody": "Une nouvelle exécution de test démarre ici sur le brouillon et réutilise ce qu’ont produit les étapes précédentes. Cette exécution reste telle quelle.",
+    "rerunButton": "Relancer",
+    "rerunConfirm": "Relancer à partir de « {{step}} » ?",
+    "rerunHint": "Une exécution de test qui réutilise cette exécution jusqu’ici",
+    "runsOfStep": "Exécutions de cette étape",
+    "test": "Test",
+    "testHint": "Les exécutions de test utilisent le brouillon et vos sorties épinglées.",
+    "took": "a pris {{branch}}"
+  },
+  "stepWizard": {
+    "close": "Fermer l’éditeur d’étape",
+    "name": "Nom de l’étape",
+    "next": "Étape suivante du workflow",
+    "nextTip": "Étape suivante du workflow · {{n}} sur {{total}}",
+    "prev": "Étape précédente du workflow",
+    "prevTip": "Étape précédente du workflow · {{n}} sur {{total}}"
+  },
+  "summary": {
+    "approved": "Approuvé",
+    "branchTaken": "Branche prise",
+    "copyUrl": "Copier l’URL",
+    "exit": "Code {{code}}",
+    "headers": "En-têtes de réponse",
+    "httpError": "Erreur",
+    "jsonAnswer": "Réponse JSON",
+    "lines_one": "{{count}} ligne",
+    "lines_many": "{{count}} lignes",
+    "lines_other": "{{count}} lignes",
+    "noConsole": "aucune sortie console",
+    "noDecision": "Aucune décision",
+    "none": "aucun",
+    "pass": "passage {{iteration}}",
+    "plainText": "Texte",
+    "ranInSandbox": "exécuté {{duration}} dans la sandbox",
+    "rejected": "Refusé",
+    "response": "Réponse",
+    "size": "Taille",
+    "stderr": "stderr",
+    "stdout": "stdout",
+    "textAnswer": "Réponse texte",
+    "toolCalls_one": "{{count}} appel d’outil",
+    "toolCalls_many": "{{count}} appels d’outils",
+    "toolCalls_other": "{{count}} appels d’outils",
+    "tree": {
+      "answer": "Réponse",
+      "output": "Sortie",
+      "responseBody": "Corps de la réponse",
+      "result": "Résultat",
+      "runInputs": "Entrées de l’exécution",
+      "startedBy": "Lancée par"
+    },
+    "type": "Type",
+    "variablesWritten": "Variables écrites",
+    "waited": "Attente"
+  },
+  "templateField": {
+    "insertValue": "Insérer une valeur de l’exécution",
+    "more": "Plus",
+    "nothing": "Rien à lire pour l’instant : déclarez des entrées dans les paramètres du workflow, ajoutez une étape Définir, ou connectez une étape avant celle-ci.",
+    "pickValue": "Choisir une valeur à vérifier",
+    "search": "Rechercher des données"
+  },
+  "templates": {
+    "cantRead": "Ce champ ne peut pas lire « {{path}} »",
+    "everyRun": "Chaque exécution",
+    "field": {
+      "answer": "Réponse",
+      "body": "Corps",
+      "case": "Cas choisi",
+      "comment": "Commentaire",
+      "contentType": "Type de contenu",
+      "continue": "Continue",
+      "decision": "Décision",
+      "durationMs": "Durée (ms)",
+      "exitCode": "Code de sortie",
+      "iteration": "Itération",
+      "messages": "Conversation",
+      "model": "Modèle",
+      "ok": "Réussi",
+      "result": "Résultat",
+      "status": "Code de statut",
+      "stderr": "Erreurs",
+      "stdout": "Sortie affichée",
+      "url": "URL",
+      "waitedSeconds": "Secondes d’attente"
+    },
+    "groupInputs": "Entrées de l’exécution",
+    "groupVariables": "Variables",
+    "hint": {
+      "any": "quelconque",
+      "list": "liste",
+      "number": "nombre",
+      "object": "objet",
+      "text": "texte",
+      "textOrObject": "texte / objet",
+      "yesNo": "oui / non"
+    },
+    "run": "Exécution {{index}}",
+    "sectionLast": "Dernière exécution",
+    "sectionRuns": "Exécutions",
+    "sourceInput": "Entrée d’exécution",
+    "sourceState": "Variable",
+    "wholeResult": "Résultat complet"
+  },
+  "test": {
+    "noFinishedRun": "Exécuter à partir d’ici poursuit une exécution terminée, et ce workflow n’en a pas encore. Lancez d’abord un test.",
+    "pinInvalid": "JSON pas encore valide.",
+    "pinTooLarge": "Trop volumineux pour être épinglé : {{size}} Kio de JSON, {{max}} Kio au maximum.",
+    "pinType": "Saisissez la sortie en JSON (null est accepté).",
+    "sample": {
+      "fromRun": "De l’exécution {{when}}",
+      "fromTestRun": "De l’exécution de test {{when}}",
+      "justNow": "Exécutée à l’instant",
+      "looking": "Recherche de sa dernière sortie…",
+      "notRun": "Pas encore exécutée",
+      "running": "Exécution…",
+      "starting": "Lancement d’une exécution de test…"
+    },
+    "startFailed": "L’exécution de test n’a pas pu être lancée.",
+    "unsavedDraft": "Le brouillon n’a pas pu être enregistré : le test n’a pas démarré.",
+    "what": {
+      "continued": "Depuis {{step}} (suite)",
+      "draft": "Brouillon",
+      "from": "Depuis {{step}}",
+      "step": "Étape {{step}}"
+    }
+  },
+  "testSection": {
+    "cantPin": "Ce type d’étape choisit un chemin : il ne peut pas être épinglé",
+    "hint": "Essayez cette étape seule, avec les dernières sorties des étapes précédentes.",
+    "pinFromRun": "Les exécutions de test utilisent cette sortie ; jamais les exécutions en ligne",
+    "pinNeedsOutput": "Exécutez d’abord l’étape, ou saisissez une sortie dans Sortie et entrée",
+    "pinTyped": "Les exécutions de test utilisent la sortie que vous avez saisie ; jamais les exécutions en ligne"
+  },
+  "time": {
+    "hoursAgo_one": "il y a {{count}} h",
+    "hoursAgo_many": "il y a {{count}} h",
+    "hoursAgo_other": "il y a {{count}} h",
+    "justNow": "à l’instant",
+    "minutesAgo_one": "il y a {{count}} min",
+    "minutesAgo_many": "il y a {{count}} min",
+    "minutesAgo_other": "il y a {{count}} min"
+  },
+  "timeline": {
+    "executions": "Exécutions",
+    "followLive": "Suivre en direct",
+    "label": "Chronologie d’exécution",
+    "noExecutions": "Cette exécution n’a aucune étape exécutée.",
+    "steps": "Étapes",
+    "waitingFirst": "En attente du démarrage du premier nœud…"
+  },
+  "toolArgs": {
+    "addOptional": "Ajouter un argument facultatif",
+    "default": "{{value}} (par défaut)",
+    "noArgs": "Cet outil ne prend aucun argument.",
+    "noMatch": "Aucun résultat.",
+    "noneNeeded": "Aucun argument requis. Ajoutez-en de facultatifs ci-dessous.",
+    "optional": "Arguments facultatifs",
+    "removeNamed": "Retirer {{name}}",
+    "search": "Rechercher des arguments",
+    "unknown": "inconnu",
+    "unknownHint": "Cet outil n’accepte pas cet argument."
+  },
+  "toolCalls": {
+    "none": "Aucun appel d’outil."
+  },
+  "toolField": {
+    "choose": "Choisir un outil",
+    "goneNote": "Cet outil n’est plus disponible. Choisissez-en un autre.",
+    "keptNote": "Les outils des serveurs ne peuvent pas être listés pour le moment ; cet outil est conservé.",
+    "loadFailed": "La liste des outils n’a pas pu être chargée.",
+    "loading": "Chargement des outils…",
+    "noMatch": "Aucun outil ne correspond.",
+    "noTools": "Aucun outil disponible.",
+    "none": "Aucun outil choisi",
+    "retry": "Réessayer",
+    "search": "Rechercher des outils",
+    "serverUnavailable": "Ses outils ne peuvent pas être listés pour le moment.",
+    "serversUnavailable": "Les outils des serveurs ne peuvent pas être listés pour le moment.",
+    "tools": "Outils"
+  },
+  "tools": {
+    "category": {
+      "change": "Modifie",
+      "destructive": "Peut supprimer",
+      "read": "Lit"
+    },
+    "groupBuiltin": "Intégrés",
+    "server": {
+      "changed": "Ses outils ont changé : examinez-les dans Plugins",
+      "failed": "Ne répond pas",
+      "overRunCap": "Au-delà de la limite du serveur",
+      "refused": "A refusé la connexion",
+      "timeout": "Délai dépassé",
+      "tooManyTools": "A trop d’outils",
+      "unavailable": "Indisponible pour le moment"
+    }
+  },
+  "tree": {
+    "item": "Élément {{index}}",
+    "showAll_one": "Afficher les {{count}}",
+    "showAll_many": "Afficher les {{count}}",
+    "showAll_other": "Afficher les {{count}}",
+    "showLess": "Afficher moins",
+    "showMore": "Afficher plus",
+    "showMoreChars_one": "Afficher plus · {{chars}} caractère",
+    "showMoreChars_many": "Afficher plus · {{chars}} caractères",
+    "showMoreChars_other": "Afficher plus · {{chars}} caractères",
+    "showNextMore_one": "Afficher {{count}} de plus",
+    "showNextMore_many": "Afficher {{count}} de plus",
+    "showNextMore_other": "Afficher {{count}} de plus",
+    "shownOf": "{{shown}} sur {{total}}"
+  },
+  "trigger": {
+    "manual": "Manuel",
+    "schedule": "Planning"
+  },
+  "validate": {
+    "addEnd": "Ajoutez une étape Fin : elle indique ce que renvoie l’exécution.",
+    "addTrigger": "Ajoutez un déclencheur : c’est là qu’une exécution démarre.",
+    "branchGone": "La branche « {{branch}} » n’existe plus.",
+    "branchTwice": "La branche « {{branch}} » mène à deux étapes.",
+    "connectedTwice": "Ces étapes sont connectées deux fois.",
+    "cycle": "Le cycle {{cycle}} ne passe pas par le « continue » d’une boucle.",
+    "defaultType": "La valeur par défaut doit être de type {{type}}.",
+    "descriptionMax": "La description fait au plus {{max}} caractères.",
+    "edgeMissingStep": "La connexion {{index}} relie une étape qui n’existe pas.",
+    "endNoOut": "Une étape de fin n’a pas de sortie.",
+    "idPattern": "Commencez l’identifiant par une lettre ; puis lettres, chiffres, _ ou -.",
+    "idTaken": "L’identifiant « {{id}} » est utilisé par une autre étape.",
+    "identifier": "« {{name}} » : lettres, chiffres et _ uniquement, sans commencer par un chiffre.",
+    "inputName": "Une entrée doit avoir un nom.",
+    "inputTwice": "L’entrée « {{name}} » est déclarée deux fois.",
+    "intoTrigger": "Rien ne peut mener au déclencheur.",
+    "jsonSchema": "Donnez un schéma à la sortie JSON.",
+    "keptTwice": "« {{name}} » est conservé plus d’une fois.",
+    "kindUnavailable": "Les étapes {{label}} ne peuvent pas s’exécuter sur ce serveur.",
+    "labelMax": "Le libellé fait au plus {{max}} caractères.",
+    "loopContinue": "Une boucle nécessite une connexion « continue » qui revient dans son corps.",
+    "maxEdges": "Un workflow a au plus {{max}} connexions.",
+    "maxInputs": "Au plus {{max}} entrées.",
+    "maxSteps": "Un workflow a au plus {{max}} étapes.",
+    "name": "Donnez un nom au workflow.",
+    "nameMax": "Le nom fait au plus {{max}} caractères.",
+    "needBranch": "Ses connexions nécessitent une branche : {{branches}}.",
+    "noBranch": "« {{id}} » n’a pas de branches.",
+    "notAStep": "« {{step}} » n’est pas une étape de ce workflow.",
+    "notLlmStep": "« {{thread}} » n’est pas une étape LLM de ce workflow.",
+    "notVariable": "« {{name}} » n’est pas une variable : aucune étape Définir ne l’écrit.",
+    "oneTrigger": "Un workflow a exactement un déclencheur.",
+    "ownContext": "Une étape ne peut pas utiliser sa propre sortie comme contexte.",
+    "pickType": "Choisissez un type.",
+    "reservedKey": "« {{key}} » est réservé aux données des étapes précédentes.",
+    "undeclaredInput": "« {{path}} » lit une entrée non déclarée « {{name}} ».",
+    "unknownKind": "Type d’étape inconnu « {{kind}} ».",
+    "unknownStep": "« {{path}} » lit une étape inconnue « {{name}} ».",
+    "unreachable": "Inaccessible depuis le déclencheur : connectez-y quelque chose."
+  },
+  "valuePanel": {
+    "copyAs": "Copier {{title}} en JSON",
+    "empty": "Rien ici.",
+    "showAs": "Afficher {{title}} en"
+  },
+  "values": {
+    "items_one": "{{count}} élément",
+    "items_many": "{{count}} éléments",
+    "items_other": "{{count}} éléments",
+    "keys_one": "{{count}} clé",
+    "keys_many": "{{count}} clés",
+    "keys_other": "{{count}} clés",
+    "loose": {
+      "boolean": "true/false",
+      "empty": "vide",
+      "list": "une liste",
+      "number": "un nombre",
+      "object": "un objet",
+      "template": "du texte avec des variables",
+      "text": "du texte"
+    },
+    "no": "Non",
+    "notType": "Ce n’est pas un {{type}}.",
+    "writeBoolean": "Écrivez true ou false.",
+    "writeJson": "Écrivez un JSON valide pour un {{type}}.",
+    "yes": "Oui"
+  },
+  "view": {
+    "resizePanel": "Redimensionner le panneau d’exécution",
+    "tabs": {
+      "input": "Entrée",
+      "output": "Sortie",
+      "saved": "Enregistré",
+      "toolCalls": "Appels d’outils"
+    },
+    "valueMode": {
+      "raw": "JSON brut",
+      "tree": "Arbre"
+    }
+  },
+  "viewPage": {
+    "cancelFailed": "Impossible d’annuler l’exécution",
+    "copyFailed": "Impossible de copier",
+    "deleteBody": "Ses versions et tout son historique d’exécutions sont supprimés avec lui. Les exécutions en cours sont annulées. Cette action est irréversible.",
+    "deleteFailed": "Le workflow n’a pas été supprimé",
+    "deleteTitle": "Supprimer « {{name}} » ?",
+    "deleteTitleUnnamed": "Supprimer ce workflow ?",
+    "deleted": "Workflow supprimé",
+    "loadingGraph": "Chargement du graphe",
+    "loadingRun": "Chargement de l’exécution",
+    "noDefinition": "Ce workflow n’a pas encore de définition.",
+    "outputCopied": "Sortie de l’étape copiée",
+    "pauseFailed": "Impossible de suspendre le planning",
+    "resumeFailed": "Impossible de reprendre le planning",
+    "runIdCopied": "ID d’exécution copié",
+    "testRunTip": "Pas encore en ligne : ceci exécute un test du brouillon"
+  },
+  "viewStates": {
+    "loadError": "Ce workflow n’a pas pu être ouvert",
+    "loading": "Chargement du workflow",
+    "noRuns": "Aucune exécution pour l’instant",
+    "noRunsLong": "Exécutez le workflow pour voir chaque nœud s’allumer pendant qu’il travaille. Chaque exécution est conservée, avec l’entrée, la sortie et les appels d’outils de chaque étape : vous pourrez y revenir plus tard.",
+    "noRunsShort": "Exécutez-le pour voir chaque étape s’allumer.",
+    "runNow": "L’exécuter maintenant"
+  },
+  "wizard": {
+    "settings": {
+      "general": "Général",
+      "inputs": "Entrées",
+      "notify": "Notifications",
+      "vars": "Variables"
+    },
+    "step": {
+      "data": "Sortie et entrée",
+      "runs": "Exécution",
+      "schedule": "Planning",
+      "setup": "Configuration",
+      "starts": "Démarrages",
+      "test": "Test",
+      "workflow": "Workflow"
+    }
+  },
+  "workflowPicker": {
+    "find": "Trouver un workflow…",
+    "gone": "Ce workflow n’existe plus. Choisissez l’un de vos workflows.",
+    "live": "En ligne · v{{n}}",
+    "loadFailed": "Vos workflows n’ont pas pu être chargés.",
+    "loading": "Chargement de vos workflows…",
+    "noMatch": "Aucun workflow ne correspond.",
+    "none": "Vous n’avez pas encore d’autre workflow.",
+    "notLive": "Pas encore en ligne",
+    "notLiveNote": "Il n’est pas encore en ligne : seules ses exécutions en ligne lancent celui-ci.",
+    "pick": "Choisir un workflow",
+    "self": "Un workflow ne peut pas démarrer après lui-même. Choisissez-en un autre.",
+    "yours": "Vos workflows"
+  },
+  "ws": {
+    "addNoteTip": "Ajouter une note",
+    "addNoteTipBody": "Du Markdown pour la prochaine personne qui modifiera. Jamais exécutée, jamais connectée.",
+    "addStep": "Ajouter une étape",
+    "addStepTip": "Ajouter une étape",
+    "addStepTipBody": "Après l’étape choisie. Ou faites-en glisser une de la liste sur le canevas ou sur une connexion.",
+    "cantConnect": "Impossible de les connecter",
+    "cantPlace": "Impossible de l’ajouter ici",
+    "clearBody": "Toutes les étapes et connexions sont supprimées. Annuler (Ctrl+Z) les rétablit tant que vous ne quittez pas.",
+    "clearTitle": "Vider le canevas ?",
+    "closeHistory": "Fermer l’historique",
+    "commands": "Commandes",
+    "conflictBody": "Il a été enregistré dans un autre onglet ou une autre fenêtre après votre ouverture : vos modifications ici ne sont plus enregistrées. Rechargez pour repartir du brouillon le plus récent ; les modifications faites ici depuis le dernier enregistrement sont perdues.",
+    "conflictTitle": "Ce workflow a été modifié ailleurs",
+    "discard": "Abandonner",
+    "discardBody": "Le brouillon issu du chat, ses exécutions de test et son déclencheur sont supprimés. Cette action est irréversible.",
+    "discardFailed": "Le brouillon n’a pas été abandonné",
+    "discardTitle": "Abandonner ce brouillon ?",
+    "discarded": "Brouillon abandonné",
+    "draftSaveFailed": "Le brouillon n’a pas été enregistré",
+    "draftSaved": "Brouillon enregistré",
+    "draftSavedBody": "Il figure maintenant dans vos workflows. Publiez-le pour qu’il s’exécute.",
+    "editStep": "Modifier l’étape",
+    "editTheStep": "Modifier l’étape",
+    "everythingElse": "Tout le reste",
+    "historySubtitle": "Chaque publication est une version. Les exécutions utilisent celle en ligne.",
+    "keepEditing": "Continuer l’édition",
+    "leave": "Quitter",
+    "leaveBody": "Vos dernières modifications n’ont pas encore atteint le serveur. Si vous quittez maintenant, le créateur tentera quand même de les enregistrer en partant.",
+    "leaveTitle": "Quitter avant l’enregistrement de vos modifications ?",
+    "loadingCanvas": "Chargement du canevas",
+    "notNow": "Pas maintenant",
+    "notPinned": "Non épinglée",
+    "notPublished": "Non publié",
+    "notUnpinned": "Non désépinglée",
+    "nothingToPin": "Rien à épingler pour l’instant",
+    "nothingToPinBody": "Exécutez d’abord l’étape, ou saisissez une sortie dans son onglet Sortie et entrée.",
+    "nothingToPublish": "Rien de nouveau à publier",
+    "notifyFailed": "Le paramètre de notification n’a pas été enregistré",
+    "openNamed": "Ouvrir {{name}}",
+    "pinned": "Sortie de {{name}} épinglée",
+    "pinnedBody": "Les exécutions de test l’utilisent ; jamais les exécutions en ligne.",
+    "previewFailed": "La version {{n}} n’a pas pu être chargée.",
+    "previewLabel": "Version {{n}}, lecture seule",
+    "publishFailed": "Le workflow n’a pas été publié",
+    "published": "Version {{n}} publiée",
+    "publishedBody": "Exécuter ▸ et le planning l’utilisent désormais. Continuez à modifier : le brouillon reste séparé.",
+    "reload": "Recharger",
+    "reloadFailed": "Impossible de recharger",
+    "reloadFailedBody": "Le workflow n’a pas pu être lu. Réessayez dans un instant.",
+    "replaceDraft": "Remplacer le brouillon",
+    "restore": "Restaurer",
+    "restoreBody": "La version {{n}} remplace le brouillon en cours d’édition. Rien ne change pour les exécutions ni le planning tant que vous ne publiez pas, et chaque version reste dans l’historique.",
+    "restoreBodyLive": "La version {{n}} remplace le brouillon en cours d’édition. Rien ne change pour les exécutions ni le planning tant que vous ne publiez pas (la version {{live}} reste en ligne), et chaque version reste dans l’historique.",
+    "restoreTitle": "Restaurer la version {{n}} dans le brouillon ?",
+    "restoreUnpublished": "Les modifications non publiées du brouillon seront remplacées.",
+    "restored": "La version {{n}} est dans le brouillon",
+    "restoredBody": "Elle n’est pas en ligne tant que vous ne publiez pas. Toutes les versions restent dans l’historique.",
+    "settings": "Paramètres du workflow",
+    "testNotStarted": "Le test n’a pas démarré",
+    "thisWorkflow": "ce workflow",
+    "unavailable": "{{name}} est indisponible",
+    "unavailableBody": "Cette étape ne peut pas s’exécuter sur ce serveur.",
+    "unpinned": "{{name}} désépinglée",
+    "versionLive": "La version {{n}} est en ligne."
+  },
+  "zoom": {
+    "in": "Zoom avant",
+    "label": "Zoom",
+    "out": "Zoom arrière"
+  }
+}

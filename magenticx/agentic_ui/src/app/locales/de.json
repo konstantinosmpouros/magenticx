@@ -1,0 +1,64 @@
+{
+  "status": {
+    "live": "Live"
+  },
+  "notFound": {
+    "eyebrow": "Abseits der Karte",
+    "badge": "{{product}} findet diese Route nicht",
+    "title": "Seite nicht gefunden",
+    "body": "Wir haben nach <path>{{path}}</path> gesucht, aber es gehört nicht zu diesem Arbeitsbereich. Mach auf der Startseite weiter oder spring in die Doku.",
+    "alwaysOn": "Immer aktive Sitzung, nur einen Tipp entfernt.",
+    "returnHome": "Zur Startseite",
+    "quickRedirects": "Schnellzugriffe",
+    "backToChat": "Zurück zum Chat",
+    "backToChatHint": "Zurück zu deinen Agents und Nachrichten.",
+    "switchAccount": "Konto wechseln",
+    "switchAccountHint": "Melde dich erneut an, um deine Sitzung zu erneuern."
+  },
+  "errorPage": {
+    "eyebrow": "Etwas ist schiefgelaufen",
+    "badge": "{{product}} ist auf einen unerwarteten Fehler gestoßen",
+    "titleLead": "Absturz erkannt",
+    "titleRest": "aber deine Sitzung ist sicher",
+    "body": "In der Oberfläche ist ein Problem aufgetreten. Du kannst es erneut versuchen, um die Sitzung neu zu laden, oder zur Startseite zurückkehren, während wir die Agents bereithalten.",
+    "details": "Details",
+    "goHome": "Zur Startseite",
+    "recoveryOptions": "Wiederherstellungsoptionen",
+    "restart": "Oberfläche neu starten",
+    "restartHint": "Lade die Sitzung neu und verbinde deine Agents erneut.",
+    "retry": "Erneut versuchen"
+  },
+  "sharedConv": {
+    "downloadUnavailable": "Download nicht verfügbar",
+    "downloadUnavailableBody": "Dieser geteilte Anhang enthält keine herunterladbaren Daten.",
+    "signInToContinue": "Melde dich an, um fortzufahren",
+    "signInToContinueBody": "Erstelle nach der Anmeldung deine eigene Kopie dieser geteilten Unterhaltung.",
+    "added": "Unterhaltung hinzugefügt",
+    "addedBody": "Die Antwort des Agents läuft jetzt in deinem Arbeitsbereich.",
+    "continueFailed": "Unterhaltung konnte nicht fortgesetzt werden",
+    "pleaseTryAgain": "Bitte versuch es erneut.",
+    "sharedConversation": "Geteilte Unterhaltung",
+    "sharedResponse": "Geteilte Antwort",
+    "sharedThread": "Geteilter Thread",
+    "home": "Start",
+    "loading": "Geteilte Unterhaltung wird geladen...",
+    "shareUnavailable": "Freigabe nicht verfügbar",
+    "unavailableBody": "Diese geteilte Unterhaltung ist nicht verfügbar.",
+    "replyPlaceholder": "Setze diese Unterhaltung in deinem Arbeitsbereich fort...",
+    "continueAria": "Geteilte Unterhaltung fortsetzen",
+    "creating": "Wird erstellt...",
+    "continue": "Fortsetzen"
+  },
+  "documentTitle": {
+    "automations": "Automatisierungen · {{product}}"
+  },
+  "workspace": {
+    "untitledChat": "Unbenannter Chat",
+    "voiceUnavailable": "Sprachmodus ist nicht verfügbar",
+    "approvalModeFailed": "Freigabemodus konnte nicht gewechselt werden",
+    "sessionExpired": "Sitzung abgelaufen",
+    "sessionExpiredBody": "Bitte melde dich erneut an, um fortzufahren.",
+    "unknownAgent": "Unbekannter Agent",
+    "mainAgent": "Hauptagent"
+  }
+}

@@ -9,6 +9,7 @@
  * flush panel. The highlighting is the same shared highlighter
  * (`shared/lib/highlighter.ts`) and the same `--shiki-dark` colours.
  */
+import { useTranslation } from "react-i18next";
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { ChevronDown } from "lucide-react";
 import type { ThemedToken } from "shiki";
@@ -32,6 +33,7 @@ const FADE = "linear-gradient(to bottom, black 55%, transparent)";
 const WRAP = "min-w-0 whitespace-pre-wrap [overflow-wrap:anywhere]";
 
 function Clipped({ long, label, children }: { long: boolean; label: string; children: ReactNode }) {
+  const { t } = useTranslation("chat");
   const [open, setOpen] = useState(false);
   if (!long) return <>{children}</>;
   return (
@@ -49,7 +51,7 @@ function Clipped({ long, label, children }: { long: boolean; label: string; chil
         className="focus-ring flex h-8 w-full items-center justify-center gap-1 border-t border-border/50 text-[11.5px] font-medium text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground"
       >
         <ChevronDown className={cn("h-3.5 w-3.5 transition-transform", open && "rotate-180")} aria-hidden />
-        {open ? "Show less" : label}
+        {open ? t("approval.showLess") : label}
       </button>
     </>
   );
@@ -99,6 +101,7 @@ function CodeLines({ code, language }: { code: string; language: string }) {
 }
 
 function DiffLines({ before, after }: { before: string; after: string }) {
+  const { t } = useTranslation("chat");
   const rows = [
     ...(before ? before.split("\n").map((text) => ({ text, added: false })) : []),
     ...(after ? after.split("\n").map((text) => ({ text, added: true })) : []),
@@ -117,7 +120,7 @@ function DiffLines({ before, after }: { before: string; after: string }) {
             {row.added ? "+" : "−"}
           </span>
           <span className={WRAP}>
-            <span className="sr-only">{row.added ? "Added: " : "Removed: "}</span>
+            <span className="sr-only">{row.added ? t("approval.added") : t("approval.removed")}</span>
             {row.text || " "}
           </span>
         </div>
@@ -143,12 +146,13 @@ function TerminalLines({ command }: { command: string }) {
 }
 
 function DetailBody({ detail }: { detail: ApprovalDetail }) {
+  const { t } = useTranslation("chat");
   const long = isLongApprovalDetail(detail);
   switch (detail.kind) {
     case "code": {
       const lines = detail.code.split("\n").length;
       return (
-        <Clipped long={long} label={`Show all ${lines} lines`}>
+        <Clipped long={long} label={t("approval.showAllLines", { count: lines })}>
           <CodeLines code={detail.code} language={detail.language} />
         </Clipped>
       );
@@ -159,7 +163,7 @@ function DetailBody({ detail }: { detail: ApprovalDetail }) {
       return <TerminalLines command={detail.command} />;
     case "markdown":
       return (
-        <Clipped long={long} label="Read all">
+        <Clipped long={long} label={t("approval.readAll")}>
           <div className="px-4 py-3 text-[13px] leading-relaxed [&_p]:my-1">
             <MarkdownRenderer content={detail.text} />
           </div>
@@ -190,7 +194,7 @@ function DetailBody({ detail }: { detail: ApprovalDetail }) {
       );
     case "fields":
       return (
-        <Clipped long={long} label="Show all">
+        <Clipped long={long} label={t("approval.showAll")}>
           <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 px-4 py-3 text-[12.5px]">
             {detail.fields.map((field) => (
               <div key={field.label} className="contents">

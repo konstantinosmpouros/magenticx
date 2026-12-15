@@ -1,0 +1,759 @@
+{
+  "actions": {
+    "archive": "Archive",
+    "back": "Back",
+    "cancel": "Cancel",
+    "close": "Close",
+    "confirm": "Confirm",
+    "copy": "Copy",
+    "delete": "Delete",
+    "done": "Done",
+    "edit": "Edit",
+    "more": "More",
+    "open": "Open",
+    "pin": "Pin",
+    "remove": "Remove",
+    "rename": "Rename",
+    "report": "Report",
+    "retry": "Try again",
+    "save": "Save",
+    "search": "Search",
+    "unpin": "Unpin"
+  },
+  "status": {
+    "beta": "Beta",
+    "loading": "Loading...",
+    "loadingShort": "Loading"
+  },
+  "sectionBoundary": {
+    "failed": "The {{label}} could not be shown."
+  },
+  "lightbox": {
+    "download": "Download image",
+    "close": "Close image preview",
+    "fullPreview": "Full preview"
+  },
+  "chainOfThought": {
+    "title": "Chain of Thought"
+  },
+  "contextUsage": {
+    "input": "Input",
+    "output": "Output",
+    "reasoning": "Reasoning",
+    "cache": "Cache"
+  },
+  "citation": {
+    "source": "source",
+    "open": "Open {{source}}",
+    "openMore_one": "Open {{source}} (and {{count}} more source)",
+    "openMore_other": "Open {{source}} (and {{count}} more sources)",
+    "slide": "slide",
+    "position": "{{index}} of {{count}}",
+    "previous": "Previous source",
+    "next": "Next source"
+  },
+  "diagram": {
+    "download": "Download image (PNG)",
+    "downloaded": "Image downloaded"
+  },
+  "table": {
+    "copy": "Copy table",
+    "copied": "Table copied",
+    "download": "Download table (CSV)"
+  },
+  "markdown": {
+    "footnote": "Footnote {{number}}"
+  },
+  "tool": {
+    "parameters": "Parameters",
+    "result": "Result",
+    "error": "Error",
+    "expandImage": "Expand tool result image {{number}}",
+    "imageAlt": "Tool result {{number}}",
+    "imageTooLarge": "Image too large to preview ({{size}}). The agent saw it in full.",
+    "imageNoPreview": "Image could not be previewed. The agent saw it in full.",
+    "evicted": "Large result, saved to <path>{{path}}</path> for the agent to read in parts.",
+    "truncated": "Result truncated for display — the agent saw the full output."
+  },
+  "voiceSelector": {
+    "title": "Voice Selector",
+    "playPreview": "Play preview",
+    "pausePreview": "Pause preview"
+  },
+  "cookieBanner": {
+    "title": "Privacy Notice",
+    "body": "{{product}} uses strictly necessary session cookies for authentication and security — no tracking or ads. By continuing you agree to our <privacy>Privacy Policy</privacy>, <cookies>Cookie Policy</cookies> and <terms>Terms & Conditions</terms>.",
+    "accept": "Accept & Continue"
+  },
+  "copy": {
+    "copied": "Copied"
+  },
+  "dateTime": {
+    "date": "Date",
+    "time": "Time",
+    "labelDate": "{{label}}, date",
+    "labelTime": "{{label}}, time"
+  },
+  "helpTip": {
+    "about": "About {{label}}"
+  },
+  "image": {
+    "image": "Image",
+    "openOn": "Open the image on {{host}}",
+    "open": "Open the image",
+    "openLabelled": "Open the image: {{label}}",
+    "loading": "Loading the image",
+    "loadingLabelled": "Loading the image: {{label}}"
+  },
+  "modelPicker": {
+    "placeholder": "Choose a model",
+    "sameAsAbove": "Same as above",
+    "sameAsAboveValue": "Same as above · {{model}}",
+    "default": "Default",
+    "defaultValue": "Default · {{model}}",
+    "loading": "Loading models…",
+    "search": "Search models or a provider",
+    "filteredBy": "Filter: {{provider}}",
+    "filterByProvider": "Filter by provider",
+    "provider": "Provider",
+    "allProviders": "All providers",
+    "emptyTitle": "Turn on a provider to choose a model",
+    "emptyBody": "Models come from the providers you have set up and turned on, with your own keys.",
+    "openProviders": "Open Providers",
+    "noMatch": "No model matches.",
+    "dimensions_one": "{{value}} dimension",
+    "dimensions_other": "{{value}} dimensions",
+    "reasoning": "Reasoning",
+    "status": {
+      "aProvider": "a provider",
+      "keyRejected": "Needs {{provider}} · key rejected",
+      "unavailable": "Model unavailable",
+      "off": "Needs {{provider}} · off"
+    }
+  },
+  "sidebar": {
+    "label": "Sidebar",
+    "toggle": "Toggle sidebar"
+  },
+  "pagination": {
+    "pages": "Pages",
+    "previousPage": "Previous page",
+    "nextPage": "Next page",
+    "previous": "Previous",
+    "next": "Next"
+  },
+  "wizard": {
+    "steps": "Steps",
+    "step": "Step {{number}}: {{label}}",
+    "stepWithIssue": "Step {{number}}: {{label}} (has an issue)",
+    "position": "Step {{number}} of {{count}}",
+    "next": "Next"
+  },
+  "providerBlock": {
+    "providers": "Providers",
+    "chooseModel": "Choose another model"
+  },
+  "schedule": {
+    "units": {
+      "minutes": "Minutes",
+      "hours": "Hours",
+      "days": "Days"
+    },
+    "relative": {
+      "underMinute": "in under a minute",
+      "justNow": "just now",
+      "in": "in {{span}}",
+      "ago": "{{span}} ago",
+      "minutes": "{{count}} min",
+      "hoursMinutes": "{{hours}} h {{minutes}} min",
+      "hours": "{{hours}} h",
+      "days_one": "1 day",
+      "days_other": "{{count}} days"
+    },
+    "span": {
+      "day_one": "day",
+      "day_other": "{{count}} days",
+      "hour_one": "hour",
+      "hour_other": "{{count}} hours",
+      "minute_one": "minute",
+      "minute_other": "{{count}} minutes"
+    },
+    "every": "Every {{span}}",
+    "everyPending": "Every …",
+    "everyMinute": "Every minute",
+    "everyMinutes": "Every {{count}} minutes",
+    "everyHour": "Every hour",
+    "everyHourAt": "Every hour at :{{minute}}",
+    "everyHours": "Every {{count}} hours",
+    "everyHoursAt": "Every {{count}} hours at :{{minute}}",
+    "everyDay": "Every day",
+    "everyWeekday": "Every weekday",
+    "everyWeekend": "Every weekend",
+    "everyNamed": "Every {{days}}",
+    "monthlyOn": "Monthly on the {{days}}",
+    "dayOrdinal_ordinal_one": "{{count}}st",
+    "dayOrdinal_ordinal_two": "{{count}}nd",
+    "dayOrdinal_ordinal_few": "{{count}}rd",
+    "dayOrdinal_ordinal_other": "{{count}}th",
+    "daysAt": "{{days}} at {{times}}",
+    "cron": "Cron {{expr}}",
+    "customCron": "Custom cron",
+    "once": "Once",
+    "onceOn": "Once on {{when}}",
+    "withTimezone": "{{summary}} ({{timezone}})",
+    "countedFromSave": "Counted from when you save.",
+    "cannotPreview": "Can't preview this expression here — it's checked when you save.",
+    "onASchedule": "On a schedule",
+    "workflow": {
+      "pausedNoUpcoming": "Paused — no upcoming runs",
+      "finishedNoMore": "Finished — no more runs",
+      "noUpcoming": "No upcoming runs",
+      "next": "Next {{relative}} · {{time}}",
+      "lastScheduled": "Last scheduled run {{relative}}",
+      "lastWithStatus": "{{when}} · {{status}}",
+      "lastStatus": {
+        "starting": "starting",
+        "running": "running",
+        "waiting": "waiting for approval",
+        "succeeded": "succeeded",
+        "failed": "failed",
+        "cancelled": "cancelled",
+        "skipped": "skipped — a run was already live"
+      },
+      "paused": "Paused",
+      "finished": "Finished",
+      "subtitle": "{{schedule}} · next {{time}}"
+    },
+    "nextRuns": "Next runs"
+  },
+  "branch": {
+    "previous": "Previous branch",
+    "next": "Next branch"
+  },
+  "stepUp": {
+    "notice": "Confirm it's you in the Microsoft window that opened. Then you can change saved keys for 10 minutes."
+  },
+  "startCard": {
+    "start": "Start"
+  },
+  "timePicker": {
+    "hour": "Hour",
+    "minute": "Minute",
+    "typeTime": "Type a time",
+    "format": "HH:MM",
+    "invalid": "Use HH:MM, 00:00 to 23:59"
+  },
+  "tabs": {
+    "needsAttention": "Needs attention"
+  },
+  "toast": {
+    "dismiss": "Dismiss notification"
+  },
+  "comingSoon": {
+    "notImplemented": "Not implemented yet"
+  },
+  "autocomplete": {
+    "suggestions": "Suggestions"
+  },
+  "datePicker": {
+    "placeholder": "Pick a date"
+  },
+  "numberField": {
+    "decrease": "Decrease",
+    "increase": "Increase"
+  },
+  "composerMode": {
+    "stopUsing": "Stop using {{mode}}"
+  },
+  "platformSkills": {
+    "loadFailed": "Could not load the platform skills.",
+    "detailFailed": "Could not load the skill."
+  },
+  "errors": {
+    "unreachable": "Can't reach the server right now. Please try again in a moment.",
+    "requestFailed": "Request failed: {{status}}",
+    "tryAgainSoon": "Please try again in a moment.",
+    "api": {
+      "accountAlreadyBeingDeletedCan": "Your account is already being deleted; it can no longer be cancelled.",
+      "accountAlreadyScheduledDeletion": "Your account is already scheduled for deletion.",
+      "accountDeletionTurnedOff": "Account deletion is turned off right now.",
+      "accountNoLongerSignedPlease": "That account is no longer signed in. Please add it again.",
+      "agentDefinitionTooLargeServer": "This agent definition is too large for the server (limit {{proxyLimitMb}} MB including base64 overhead).",
+      "approvalCouldNotSent": "The approval could not be sent.",
+      "changesCouldNotApplied": "The changes could not be applied",
+      "changesCouldNotReviewed": "The changes could not be reviewed",
+      "commentCannotSaved": "That comment cannot be saved.",
+      "commentingTooOftenWaitMoment": "Commenting too often. Wait a moment, then try again.",
+      "couldNotCancelDeletion": "Could not cancel the deletion",
+      "couldNotDeleteAccount": "Could not delete the account",
+      "couldNotLoadAccountStatus": "Could not load the account status",
+      "couldNotLoadApprovalMode": "Could not load the approval mode",
+      "couldNotLoadCommands": "Could not load the commands",
+      "couldNotLoadExportStatus": "Could not load export status",
+      "couldNotLoadGetStarted": "Could not load your Get started progress",
+      "couldNotLoadLanguage": "Could not load your language",
+      "couldNotPrepareExport": "Could not prepare the export",
+      "couldNotRemovePhoto": "Could not remove your photo",
+      "couldNotSaveAnswer": "Could not save your answer",
+      "couldNotSaveGetStarted": "Could not save your Get started progress",
+      "couldNotSaveLanguage": "Could not save your language",
+      "couldNotSaveName": "Could not save your name",
+      "couldNotSavePhoto": "Could not save your photo",
+      "couldNotStartSign": "Could not start the sign-in",
+      "couldNotSwitchApprovalMode": "Could not switch the approval mode",
+      "dataExportTurnedOff": "Data export is turned off right now.",
+      "doesnTMatchAccount": "That doesn't match your account.",
+      "draftCouldNotDiscarded": "The draft could not be discarded.",
+      "draftCouldNotSaved": "The draft could not be saved.",
+      "exportFailed": "The export failed",
+      "exportNeedsSandboxWhichIsn": "Export needs the sandbox, which isn't available right now",
+      "exportTookTooLongTry": "The export took too long. Try again in a moment.",
+      "exportingTooOftenWaitMoment": "Exporting too often. Wait a moment, then try again.",
+      "failedAddServer": "Failed to add the server",
+      "failedAddSkills": "Failed to add {{skillId}} to your skills",
+      "failedArchiveConversation": "Failed to archive conversation",
+      "failedCancelInferenceRun": "Failed to cancel inference run",
+      "failedChangeSearchModel": "Failed to change the search model",
+      "failedCheckAgentFile": "Failed to check the agent file",
+      "failedClearTrialChat": "Failed to clear the trial chat",
+      "failedCompactConversation": "Failed to compact the conversation",
+      "failedCreateAgent": "Failed to create the agent",
+      "failedCreateCustomSkill": "Failed to create custom skill",
+      "failedCreateScheduledTask": "Failed to create scheduled task",
+      "failedDeleteAgent": "Failed to delete the agent",
+      "failedDeleteComment": "Failed to delete the comment",
+      "failedDeleteConversation": "Failed to delete conversation",
+      "failedDeleteMemory": "Failed to delete memory {{name}}",
+      "failedDeleteScheduledTask": "Failed to delete scheduled task",
+      "failedDisableSkill": "Failed to disable skill {{skillName}}",
+      "failedDiscardSuggestions": "Failed to discard the suggestions",
+      "failedDislikeMessage": "Failed to dislike message",
+      "failedDownloadAttachment": "Failed to download attachment",
+      "failedEnableSkill": "Failed to enable skill {{skillName}}",
+      "failedExportAgent": "Failed to export the agent",
+      "failedExportPdf": "Failed to export PDF",
+      "failedFetchActiveInferenceRuns": "Failed to fetch active inference runs",
+      "failedFetchAgentMemories": "Failed to fetch agent memories",
+      "failedFetchAgentSUsage": "Failed to fetch this agent's usage",
+      "failedFetchAgentTools": "Failed to fetch agent tools",
+      "failedFetchAgentUsage": "Failed to fetch agent usage",
+      "failedFetchAgents": "Failed to fetch agents",
+      "failedFetchArchivedConversations": "Failed to fetch archived conversations",
+      "failedFetchBuiltTools": "Failed to fetch the built-in tools",
+      "failedFetchConversationDetails": "Failed to fetch conversation details",
+      "failedFetchConversationSUsage": "Failed to fetch this conversation's usage",
+      "failedFetchConversationSources": "Failed to fetch conversation sources",
+      "failedFetchConversationUsage": "Failed to fetch conversation usage",
+      "failedFetchConversations": "Failed to fetch conversations",
+      "failedFetchCurrentSession": "Failed to fetch current session",
+      "failedFetchMemory": "Failed to fetch memory {{name}}",
+      "failedFetchMySkills": "Failed to fetch my skills",
+      "failedFetchPinnedConversations": "Failed to fetch pinned conversations",
+      "failedFetchScheduledTasks": "Failed to fetch scheduled tasks",
+      "failedFetchSharedConversation": "Failed to fetch shared conversation",
+      "failedFetchSharedConversations": "Failed to fetch shared conversations",
+      "failedFetchSkillDetail": "Failed to fetch skill detail {{skillName}}",
+      "failedFetchSuggestions": "Failed to fetch suggestions",
+      "failedFetchUsageSummary": "Failed to fetch usage summary",
+      "failedFetchUserAgentSkills": "Failed to fetch user-agent skills",
+      "failedFetchUserPreferences": "Failed to fetch user preferences",
+      "failedForkConversation": "Failed to fork conversation",
+      "failedGenerateReadAloudAudio": "Failed to generate read-aloud audio",
+      "failedGenerateReadAloudPreview": "Failed to generate read-aloud preview",
+      "failedHearVoiceTurn": "Failed to hear the voice turn",
+      "failedLikeMessage": "Failed to like message",
+      "failedLoad": "Failed to load {{skillId}}",
+      "failedLoadAccounts": "Failed to load accounts",
+      "failedLoadAgentDefinition": "Failed to load the agent definition",
+      "failedLoadAgentSHistory": "Failed to load the agent's history",
+      "failedLoadAgentSModel": "Failed to load the agent's model",
+      "failedLoadAgents": "Failed to load your agents",
+      "failedLoadBackgroundTasks": "Failed to load the background tasks",
+      "failedLoadComments": "Failed to load the comments",
+      "failedLoadConversationSDocuments": "Failed to load the conversation's documents",
+      "failedLoadConversationsWithBackground": "Failed to load the conversations with background tasks",
+      "failedLoadDocument": "Failed to load the document",
+      "failedLoadDocumentSVersions": "Failed to load the document's versions",
+      "failedLoadFileSFirst": "Failed to load the file's first lines",
+      "failedLoadFiles": "Failed to load your files",
+      "failedLoadMcpJson": "Failed to load mcp.json",
+      "failedLoadMcpServers": "Failed to load MCP servers",
+      "failedLoadModels": "Failed to load the models",
+      "failedLoadPlatformSkill": "Failed to load the platform skill {{skillName}}",
+      "failedLoadPlatformSkills": "Failed to load the platform skills",
+      "failedLoadProviders": "Failed to load your providers",
+      "failedLoadSearchModel": "Failed to load the search model",
+      "failedLoadSheetSFirst": "Failed to load the sheet's first cells",
+      "failedLoadSuggestions": "Failed to load the suggestions",
+      "failedLoadThumbnail": "Failed to load the thumbnail",
+      "failedLoadVersion": "Failed to load this version",
+      "failedLoadVersionDocument": "Failed to load this version of the document",
+      "failedLogout": "Failed to logout",
+      "failedObtainPreviewToken": "Failed to obtain preview token",
+      "failedOpenRealtimeVoice": "Failed to open the realtime voice",
+      "failedPinConversation": "Failed to pin conversation",
+      "failedPrepareTools": "Failed to prepare the tools",
+      "failedPreviewAttachment": "Failed to preview attachment",
+      "failedRefreshSession": "Failed to refresh session",
+      "failedRemoveProvider": "Failed to remove the provider",
+      "failedRemoveServer": "Failed to remove the server",
+      "failedRemoveSkillFromPool": "Failed to remove skill {{skillName}} from pool",
+      "failedRenameConversation": "Failed to rename conversation",
+      "failedRenderPreview": "Failed to render the preview",
+      "failedReportConversation": "Failed to report conversation",
+      "failedRestoreVersion": "Failed to restore this version",
+      "failedResumeInferenceRun": "Failed to resume inference run",
+      "failedRetitleConversation": "Failed to retitle conversation",
+      "failedRevokeSharedConversation": "Failed to revoke shared conversation",
+      "failedSaveApprovalChoices": "Failed to save the approval choices",
+      "failedSaveContextWindow": "Failed to save the context window",
+      "failedSaveConversation": "Failed to save conversation",
+      "failedSaveDocument": "Failed to save the document",
+      "failedSaveImage": "Failed to save the image",
+      "failedSaveKey": "Failed to save the key",
+      "failedSaveModel": "Failed to save the model",
+      "failedSaveServer": "Failed to save the server",
+      "failedSaveSuggestions": "Failed to save the suggestions",
+      "failedSearchSkillCatalogue": "Failed to search the skill catalogue",
+      "failedSearchWorkspace": "Failed to search workspace",
+      "failedSendDecision": "Failed to send your decision",
+      "failedSendMessage": "Failed to send the message",
+      "failedShareConversation": "Failed to share conversation",
+      "failedShowAgentAsYaml": "Failed to show the agent as YAML",
+      "failedSignOutAccount": "Failed to sign out of that account",
+      "failedSignOutAllAccounts": "Failed to sign out of all accounts",
+      "failedSignOutAllDevices": "Failed to sign out of all devices",
+      "failedSpeakAnswer": "Failed to speak the answer",
+      "failedStartInference": "Failed to start inference",
+      "failedSwitchAccounts": "Failed to switch accounts",
+      "failedTranscribeDictation": "Failed to transcribe dictation",
+      "failedTryAgent": "Failed to try the agent",
+      "failedTurnProvider": "Failed to turn the provider on",
+      "failedTurnProviderOff": "Failed to turn the provider off",
+      "failedUnarchiveConversation": "Failed to unarchive conversation",
+      "failedUndoCompaction": "Failed to undo the compaction",
+      "failedUnpinConversation": "Failed to unpin conversation",
+      "failedUpdateAgent": "Failed to update the agent",
+      "failedUpdateApproval": "Failed to update approval",
+      "failedUpdateScheduledTask": "Failed to update scheduled task",
+      "failedUpdateTool": "Failed to update tool",
+      "failedUpdateTools": "Failed to update tools",
+      "failedUpdateUserPreferences": "Failed to update user preferences",
+      "failedValidateAgent": "Failed to validate the agent",
+      "liveUpdatesCouldNotOpened": "Live updates could not be opened.",
+      "modelNoLongerOfferedBy": "That model is no longer offered by a provider you have turned on. Pick another one.",
+      "modelSProviderNotPick": "That model's provider is not on. Pick a model from an active provider.",
+      "nameCanTUsedUse": "That name can't be used. Use up to 64 visible characters.",
+      "notificationSettingCouldNotSaved": "The notification setting could not be saved.",
+      "openingSkillsTooQuicklyWait": "Opening skills too quickly — wait a moment and try again.",
+      "outputCouldNotPinned": "The output could not be pinned.",
+      "photoTooLargeUseOne": "That photo is too large. Use one under 5 MB.",
+      "pinCouldNotRemoved": "The pin could not be removed.",
+      "pinnedOutputsCouldNotLoaded": "The pinned outputs could not be loaded.",
+      "pleaseSignAgainConfirmS": "Please sign in again to confirm it's you.",
+      "queuedMessageCouldNotCancelled": "The queued message could not be cancelled",
+      "runCouldNotCancelled": "The run could not be cancelled.",
+      "runCouldNotLoaded": "The run could not be loaded.",
+      "runCouldNotStarted": "The run could not be started.",
+      "runSLiveUpdatesCould": "The run's live updates could not be opened.",
+      "savedKeysCanTReached": "Saved keys can't be reached right now. Please try again in a moment.",
+      "savingTooOftenWaitMoment": "Saving too often. Wait a moment, then try again.",
+      "scheduleCouldNotPaused": "The schedule could not be paused.",
+      "scheduleCouldNotResumed": "The schedule could not be resumed.",
+      "searchingTooQuicklyWaitMoment": "Searching too quickly — wait a moment and try again.",
+      "skillTooLargeServerLimit": "This skill is too large for the server (limit {{proxyLimitMb}} MB including base64 overhead). Use smaller files.",
+      "taskCouldNotStopped": "The task could not be stopped",
+      "testCouldNotRun": "The test could not run",
+      "testKeyFirstProviderTurns": "Test the key first: a provider turns on once a test has passed.",
+      "testRunCouldNotStarted": "The test run could not be started.",
+      "testedDraftCouldNotLoaded": "The tested draft could not be loaded.",
+      "thereNoDeletionCancel": "There is no deletion to cancel.",
+      "theseFilesAreTooLarge": "These files are too large to import (limit {{proxyLimitMb}} MB).",
+      "tooManyAttemptsPleaseTry": "Too many attempts. Please try again later.",
+      "tooManyChangesPleaseTry": "Too many changes. Please try again later.",
+      "tooManyImportsShortTime": "Too many imports in a short time. Wait a minute and try again.",
+      "tooManyMessagesShortTime": "Too many messages in a short time. Wait a minute and try again.",
+      "tooManySkillsAddedAt": "Too many skills added at once — wait a minute and try again.",
+      "tooManySwitchesWaitMoment": "Too many switches. Wait a moment and try again.",
+      "tooManyTriesPleaseWait": "Too many tries for now. Please wait a minute and try again.",
+      "toolsCouldNotLoaded": "The tools could not be loaded.",
+      "usePngJpegOrWebp": "Use a PNG, JPEG or WebP image.",
+      "valueCouldNotRemoved": "The value could not be removed.",
+      "valueCouldNotSaved": "The value could not be saved.",
+      "versionCouldNotLoaded": "That version could not be loaded.",
+      "versionCouldNotRestored": "That version could not be restored.",
+      "workflowCatalogCouldNotLoaded": "The workflow catalog could not be loaded.",
+      "workflowCouldNotChecked": "The workflow could not be checked.",
+      "workflowCouldNotCreated": "The workflow could not be created.",
+      "workflowCouldNotDeleted": "The workflow could not be deleted.",
+      "workflowCouldNotLoaded": "The workflow could not be loaded.",
+      "workflowCouldNotPublished": "The workflow could not be published.",
+      "workflowSHistoryCouldNot": "The workflow's history could not be loaded.",
+      "workflowSRunsCouldNot": "The workflow's runs could not be loaded.",
+      "workflowsCouldNotLoaded": "Your workflows could not be loaded.",
+      "youExportedDataRecentlyPlease": "You exported your data recently. Please try again later.",
+      "youHave10CustomServers": "You have 10 custom servers already. Remove one to add another."
+    }
+  },
+  "lib": {
+    "listAnd": "{{rest}} and {{last}}",
+    "approvalModes": {
+      "always_ask": {
+        "label": "Always ask",
+        "short": "All",
+        "hint": "Asks before every tool"
+      },
+      "ask_changes": {
+        "label": "Ask before changes",
+        "short": "Edits",
+        "hint": "Asks before edits, code and MCP"
+      },
+      "ask_selected": {
+        "label": "Ask for selected tools",
+        "short": "Selected",
+        "hint": "Asks for chosen tools and code"
+      },
+      "autopilot": {
+        "label": "Autopilot",
+        "short": "Auto",
+        "hint": "Never asks, not even for code"
+      }
+    },
+    "effort": {
+      "none": {
+        "label": "No reasoning",
+        "short": "Off",
+        "hint": "Answers straight away"
+      },
+      "minimal": {
+        "label": "Minimal",
+        "short": "Min",
+        "hint": "Fastest"
+      },
+      "low": {
+        "label": "Low",
+        "short": "Low",
+        "hint": "Faster answers"
+      },
+      "medium": {
+        "label": "Medium",
+        "short": "Med",
+        "hint": "Balanced"
+      },
+      "high": {
+        "label": "High",
+        "short": "High",
+        "hint": "Thinks longer"
+      },
+      "xhigh": {
+        "label": "Extra high",
+        "short": "XHigh",
+        "hint": "Deepest reasoning"
+      },
+      "max": {
+        "label": "Max",
+        "short": "Max",
+        "hint": "Most thorough, slowest"
+      }
+    },
+    "personalities": {
+      "default": {
+        "label": "Default",
+        "description": "The agent's own voice"
+      },
+      "professional": {
+        "label": "Professional",
+        "description": "Polished and precise"
+      },
+      "friendly": {
+        "label": "Friendly",
+        "description": "Warm and chatty"
+      },
+      "candid": {
+        "label": "Candid",
+        "description": "Direct and honest"
+      },
+      "quirky": {
+        "label": "Quirky",
+        "description": "Playful and imaginative"
+      },
+      "efficient": {
+        "label": "Efficient",
+        "description": "Concise and plain"
+      },
+      "cynical": {
+        "label": "Cynical",
+        "description": "Critical and sarcastic"
+      },
+      "nerdy": {
+        "label": "Nerdy",
+        "description": "Exploratory and enthusiastic"
+      }
+    },
+    "voices": {
+      "alloy": "Balanced",
+      "ash": "Clear",
+      "ballad": "Warm",
+      "cedar": "Rich",
+      "coral": "Bright",
+      "echo": "Deep",
+      "marin": "Natural",
+      "sage": "Calm",
+      "shimmer": "Light",
+      "verse": "Expressive"
+    },
+    "tools": {
+      "viewImage": "View image",
+      "listComments": "Read the comments",
+      "replyToComment": "Replied to a comment",
+      "addComment": "Added a comment",
+      "reviewSuggestions": "Reviewed your suggestions"
+    },
+    "mcpStatus": {
+      "off": "Off",
+      "toolsChanged": "Tools changed",
+      "reconnectNeeded": "Reconnect needed",
+      "connectNeeded": "Connect needed",
+      "keyNeeded": "Key needed",
+      "addressBlocked": "Address not allowed",
+      "unreachable": "Unreachable",
+      "signInFailed": "Sign-in failed",
+      "connected": "Connected",
+      "ready": "Ready",
+      "notChecked": "Not checked yet"
+    },
+    "providers": {
+      "chip": {
+        "savedNotTested": "Saved, not tested",
+        "validated": "Validated",
+        "validatedOn": "Validated {{date}}",
+        "active": "Active",
+        "off": "Off",
+        "keyRejected": "Key rejected",
+        "notSetUp": "Not set up"
+      },
+      "block": {
+        "noneTitle": "No model provider is on",
+        "noneDescription": "Set up a provider with your own key in Settings to start chatting.",
+        "noneAction": "Turn on a provider in Settings → Providers",
+        "keyInvalidTitle": "{{who}} rejected your key",
+        "keyInvalidDescription": "Replace the key in Settings, or pick a model from another provider.",
+        "keyInvalidAction": "Replace the {{who}} key in Settings → Providers",
+        "offTitle_one": "{{who}} is off. Turn it on or pick another model.",
+        "offTitle_other": "{{who}} are off. Turn them on or pick another model.",
+        "offDescription": "This agent's model needs a provider that is not on right now.",
+        "offAction": "Turn on {{who}} in Settings → Providers"
+      },
+      "slot": {
+        "aProvider": "a provider",
+        "needsKeyRejected": "Needs {{name}} · key rejected",
+        "modelUnavailable": "Model unavailable",
+        "needsOff": "Needs {{name}} · off",
+        "chooseModel": "Choose a model to use this agent"
+      }
+    },
+    "shortcuts": {
+      "or": " or ",
+      "categories": {
+        "Workspace": "Workspace",
+        "Chat": "Chat",
+        "Composer": "Composer",
+        "Dismiss": "Dismiss"
+      },
+      "scopes": {
+        "Global": "Global",
+        "Contextual": "Contextual",
+        "Composer": "Composer"
+      },
+      "items": {
+        "sidebar": {
+          "toggle": {
+            "title": "Toggle sidebar",
+            "description": "Open or collapse the main conversation sidebar.",
+            "note": "In Firefox, Alt+B also opens the Bookmarks menu."
+          }
+        },
+        "chat": {
+          "new": {
+            "title": "Start new chat",
+            "description": "Clear the current thread and return to the empty composer."
+          }
+        },
+        "search": {
+          "open": {
+            "title": "Open search",
+            "description": "Open the conversation search surface or its current placeholder."
+          }
+        },
+        "profile": {
+          "open": {
+            "title": "Open profile panel",
+            "description": "Open the profile and preferences panel."
+          }
+        },
+        "shortcuts": {
+          "open": {
+            "title": "Open shortcuts help",
+            "description": "Open the profile panel directly on the Shortcuts tab."
+          }
+        },
+        "composer": {
+          "focus": {
+            "title": "Focus composer",
+            "description": "Move focus to the main message composer."
+          },
+          "send": {
+            "title": "Send message",
+            "description": "Send from the main composer or the inline edit textarea."
+          },
+          "newline": {
+            "title": "Insert newline",
+            "description": "Insert a newline instead of sending from the main composer or the inline edit textarea."
+          },
+          "approvalMode": {
+            "title": "Switch approval mode",
+            "description": "Cycle which tool calls ask first: Always ask, Ask before changes, Ask for selected tools, Autopilot. Works while the agent is working."
+          }
+        },
+        "attachments": {
+          "open": {
+            "title": "Open file picker",
+            "description": "Open the file browser for attaching files and photos.",
+            "note": "Only while the chat's message box is on screen; elsewhere Ctrl+U is the browser's."
+          }
+        },
+        "dictation": {
+          "start": {
+            "title": "Start dictation",
+            "description": "Start voice dictation from the main composer."
+          }
+        },
+        "agentPicker": {
+          "open": {
+            "title": "Open agent picker",
+            "description": "Focus and open the active agent selector in the header."
+          }
+        },
+        "private": {
+          "toggle": {
+            "title": "Toggle private mode",
+            "description": "Enable or disable private chat mode when the current thread allows it.",
+            "note": "Available only when the private toggle is visible."
+          }
+        },
+        "ui": {
+          "escape": {
+            "title": "Dismiss active UI",
+            "description": "Close the top-most dialog, menu, panel or preview, or blur the active control. Pages stay open, and inference keeps running."
+          }
+        },
+        "voice": {
+          "mode": {
+            "title": "Voice mode",
+            "description": "Activate the voice mode button in the composer."
+          }
+        }
+      }
+    }
+  }
+}

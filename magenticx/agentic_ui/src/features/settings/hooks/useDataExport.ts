@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 
 import { exportDownloadUrl, getExportStatus, requestExportToken } from "@/shared/lib/api";
+import { i18n } from "@/shared/lib/i18n";
 import type { ExportStatus } from "@/shared/lib/types";
 
 // Data controls → "Export data" (plan 27).
@@ -42,7 +43,7 @@ export function useDataExport(userId: string | null | undefined): DataExportStat
     try {
       setStatus(await getExportStatus(userId));
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not load export status.");
+      setError(err instanceof Error ? err.message : i18n.t("settings:export.loadFailed"));
     } finally {
       setLoading(false);
     }
@@ -74,11 +75,11 @@ export function useDataExport(userId: string | null | undefined): DataExportStat
       setError(null);
       try {
         const { token } = await requestExportToken(userId, includeAttachments);
-        if (!token) throw new Error("The export could not be prepared. Please try again.");
+        if (!token) throw new Error(i18n.t("settings:export.notPrepared"));
         window.location.assign(exportDownloadUrl(userId, token));
         window.setTimeout(() => void refresh(), STATUS_REFRESH_MS);
       } catch (err) {
-        setError(err instanceof Error ? err.message : "Could not prepare the export.");
+        setError(err instanceof Error ? err.message : i18n.t("settings:export.prepareFailed"));
         void refresh();
       } finally {
         setPreparing(null);

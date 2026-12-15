@@ -27,6 +27,7 @@
  * (`lib/commentAnchors.ts`).
  */
 import { useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 import {
   Check,
   Loader2,
@@ -74,6 +75,7 @@ const smallIconButton =
   "flex size-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground focus-ring data-[state=open]:bg-muted [@media(pointer:coarse)]:size-11 [&_svg]:size-4";
 
 function Author({ comment }: { comment: CanvasComment }) {
+  const { t } = useTranslation(["canvas", "common"]);
   return (
     <span className="flex min-w-0 items-center gap-1.5 text-[13px]">
       {comment.author === "agent" ? (
@@ -87,10 +89,10 @@ function Author({ comment }: { comment: CanvasComment }) {
         </span>
       )}
       <span className="font-semibold text-foreground">
-        {comment.author === "agent" ? "Agent" : "You"}
+        {comment.author === "agent" ? t("author.agent") : t("author.you")}
       </span>
       <span className="truncate text-xs text-muted-foreground">
-        {isLocalComment(comment.id) ? "Sending…" : formatVersionMoment(comment.createdAt)}
+        {isLocalComment(comment.id) ? t("comments.sending") : formatVersionMoment(comment.createdAt)}
       </span>
     </span>
   );
@@ -110,6 +112,7 @@ function CommentItem({
   /** Buttons before the ⋯ menu (Resolve, on a thread). */
   trailing?: ReactNode;
 }) {
+  const { t } = useTranslation(["canvas", "common"]);
   const [editing, setEditing] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const own = comment.author === "user";
@@ -123,11 +126,11 @@ function CommentItem({
           {trailing}
           {own && !local ? (
             <DropdownMenu>
-              <CanvasHint label="More actions">
+              <CanvasHint label={t("comments.moreActions")}>
                 <DropdownMenuTrigger
                   className={smallIconButton}
                   aria-label={
-                    isThread ? "More actions on this thread" : "More actions on this reply"
+                    isThread ? t("comments.moreOnThread") : t("comments.moreOnReply")
                   }
                 >
                   <MoreHorizontal />
@@ -136,14 +139,14 @@ function CommentItem({
               <DropdownMenuContent align="end" className="w-44">
                 <DropdownMenuItem className="gap-2" onSelect={() => setEditing(true)}>
                   <Pencil className="size-4 text-muted-foreground" aria-hidden="true" />
-                  Edit
+                  {t("common:actions.edit")}
                 </DropdownMenuItem>
                 <DropdownMenuItem
                   className="gap-2 text-destructive focus:text-destructive"
                   onSelect={() => setConfirming(true)}
                 >
                   <Trash2 className="size-4" aria-hidden="true" />
-                  Delete
+                  {t("common:actions.delete")}
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
@@ -153,9 +156,9 @@ function CommentItem({
 
       {editing ? (
         <CanvasCommentForm
-          label="Edit the comment"
-          placeholder="Edit the comment…"
-          submitLabel="Save"
+          label={t("comments.editLabel")}
+          placeholder={t("comments.editPlaceholder")}
+          submitLabel={t("common:actions.save")}
           initial={comment.body}
           onSubmit={(body) => {
             setEditing(false);
@@ -172,11 +175,11 @@ function CommentItem({
       {confirming ? (
         <div
           role="alertdialog"
-          aria-label={isThread ? "Delete this thread?" : "Delete this reply?"}
+          aria-label={isThread ? t("comments.deleteThreadTitle") : t("comments.deleteReply")}
           className="ml-[1.875rem] flex flex-wrap items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/5 px-2.5 py-2 animate-in fade-in-0 duration-150 motion-reduce:animate-none"
         >
           <span className="mr-auto text-[13px] text-foreground">
-            {isThread ? "Delete this thread and its replies?" : "Delete this reply?"}
+            {isThread ? t("comments.deleteThread") : t("comments.deleteReply")}
           </span>
           <Button
             size="sm"
@@ -184,7 +187,7 @@ function CommentItem({
             className="h-8"
             onClick={() => setConfirming(false)}
           >
-            Cancel
+            {t("common:actions.cancel")}
           </Button>
           <Button
             size="sm"
@@ -196,7 +199,7 @@ function CommentItem({
               void comments.remove(comment);
             }}
           >
-            Delete
+            {t("common:actions.delete")}
           </Button>
         </div>
       ) : null}
@@ -206,12 +209,13 @@ function CommentItem({
 
 /** The thread's passage: its quote, or "Detached" when the quote is no longer in the text. */
 function Quote({ quote, detached }: { quote: string; detached: boolean }) {
+  const { t } = useTranslation(["canvas", "common"]);
   return (
     <span className="block space-y-1">
       {detached ? (
         <span className="flex items-center gap-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
           <Unlink className="size-3" aria-hidden="true" />
-          Detached · the text changed
+          {t("comments.detached")}
         </span>
       ) : null}
       <span
@@ -256,12 +260,13 @@ function ThreadItem({
   const local = isLocalComment(comment.id);
   const agent = useContext(CanvasCommentAgentContext);
   const working = agent?.workingThreadId === comment.id;
+  const { t } = useTranslation(["canvas", "common"]);
 
   return (
     <li
       ref={ref}
       id={`canvas-thread-${comment.id}`}
-      aria-label={`Comment on “${comment.anchor?.quote.slice(0, 60) ?? ""}”`}
+      aria-label={t("comments.threadLabel", { quote: comment.anchor?.quote.slice(0, 60) ?? "" })}
       className={cn("px-3.5 py-3", (focused || targeted) && "bg-primary/5")}
     >
       {detached ? (
@@ -276,10 +281,10 @@ function ThreadItem({
         comments={comments}
         trailing={
           local ? null : (
-            <CanvasHint label="Resolve">
+            <CanvasHint label={t("comments.resolve")}>
               <button
                 type="button"
-                aria-label="Resolve thread"
+                aria-label={t("comments.resolveThread")}
                 onClick={() => void comments.setStatus(comment, "resolved")}
                 className={cn(smallIconButton, "hover:text-primary")}
               >
@@ -291,7 +296,7 @@ function ThreadItem({
       />
 
       {replies.length > 0 ? (
-        <ul className="mt-3 space-y-3" aria-label="Replies">
+        <ul className="mt-3 space-y-3" aria-label={t("comments.replies")}>
           {replies.map((item) => (
             <li key={item.id}>
               <CommentItem comment={item} isThread={false} comments={comments} />
@@ -309,7 +314,7 @@ function ThreadItem({
             className="size-3.5 shrink-0 animate-spin text-primary motion-reduce:animate-none"
             aria-hidden="true"
           />
-          Agent is working on this…
+          {t("comments.agentWorking")}
         </p>
       ) : null}
 
@@ -321,7 +326,7 @@ function ThreadItem({
           onClick={onReplyHere}
           className="mt-2 ml-[1.875rem] rounded-md px-1 text-[13px] font-medium text-muted-foreground transition-colors duration-150 hover:text-foreground focus-ring [@media(pointer:coarse)]:min-h-11"
         >
-          Reply here
+          {t("comments.replyHere")}
         </button>
       ) : null}
     </li>
@@ -345,13 +350,14 @@ function ThreadComposer({
   const [replying, setReplying] = useState(false);
   const agent = useContext(CanvasCommentAgentContext);
   const mentions = Boolean(agent?.mentions);
+  const { t } = useTranslation(["canvas", "common"]);
   if (isLocalComment(comment.id)) return null;
   return replying ? (
     <CanvasCommentForm
       className={className}
-      label="Reply to the thread"
-      placeholder={mentions ? "Reply, or @agent to ask the agent…" : "Reply…"}
-      submitLabel="Reply"
+      label={t("comments.replyLabel")}
+      placeholder={mentions ? t("comments.replyPlaceholderMentions") : t("comments.replyPlaceholder")}
+      submitLabel={t("comments.reply")}
       mentions={mentions}
       onSubmit={(body) => {
         setReplying(false);
@@ -371,7 +377,7 @@ function ThreadComposer({
         className,
       )}
     >
-      {mentions ? "Reply, or @agent to ask the agent…" : "Reply…"}
+      {mentions ? t("comments.replyPlaceholderMentions") : t("comments.replyPlaceholder")}
     </button>
   );
 }
@@ -391,11 +397,12 @@ function ResolvedCard({
   const byAgent = comment.resolvedBy === "agent";
   const ref = useFocusedItem<HTMLLIElement>(focused);
   const lastReply = replies.length > 0 ? replies[replies.length - 1] : null;
+  const { t } = useTranslation(["canvas", "common"]);
   return (
     <li
       ref={ref}
       id={`canvas-thread-${comment.id}`}
-      aria-label={`Resolved comment on “${comment.anchor?.quote.slice(0, 60) ?? ""}”`}
+      aria-label={t("comments.resolvedThreadLabel", { quote: comment.anchor?.quote.slice(0, 60) ?? "" })}
       className={cn(
         "rounded-xl border border-border/60 bg-muted/30 p-3",
         focused && "ring-2 ring-primary/40",
@@ -419,10 +426,8 @@ function ResolvedCard({
       <div className="mt-2 flex items-center gap-2">
         <span className="mr-auto flex items-center gap-1 text-xs text-muted-foreground">
           <Check className={cn("size-3.5", byAgent && "text-primary")} aria-hidden="true" />
-          {byAgent ? "Resolved by the agent" : "Resolved by you"}
-          {replies.length > 0
-            ? ` · ${replies.length} ${replies.length === 1 ? "reply" : "replies"}`
-            : ""}
+          {byAgent ? t("comments.resolvedByAgent") : t("comments.resolvedByYou")}
+          {replies.length > 0 ? t("comments.replyCount", { count: replies.length }) : null}
         </span>
         <Button
           size="sm"
@@ -431,7 +436,7 @@ function ResolvedCard({
           onClick={() => void comments.setStatus(comment, "open")}
         >
           <RotateCcw className="size-3.5" aria-hidden="true" />
-          Reopen
+          {t("comments.reopen")}
         </Button>
       </div>
     </li>
@@ -452,6 +457,7 @@ export function CanvasCommentThreads({
   const target =
     threads.find((thread) => thread.comment.id === targetId) ?? threads[threads.length - 1];
   const several = threads.length > 1;
+  const { t } = useTranslation(["canvas", "common"]);
 
   // Open on the newest message, like a chat, and follow new ones as they come.
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -478,7 +484,7 @@ export function CanvasCommentThreads({
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
-        <ul className="divide-y divide-border/60" aria-label="Comments">
+        <ul className="divide-y divide-border/60" aria-label={t("comments.list")}>
           {threads.map((thread) => (
             <ThreadItem
               key={thread.comment.id}
@@ -497,7 +503,7 @@ export function CanvasCommentThreads({
         <div className="shrink-0 border-t border-border/60 bg-popover px-3.5 py-3">
           {several ? (
             <p className="mb-2 truncate text-xs text-muted-foreground">
-              Replying on «{target.comment.anchor?.quote ?? ""}»
+              {t("comments.replyingOn", { quote: target.comment.anchor?.quote ?? "" })}
             </p>
           ) : null}
           <ThreadComposer key={target.comment.id} thread={target} comments={comments} />
@@ -523,10 +529,11 @@ export function CanvasOtherComments({
   focusId?: string | null;
 }) {
   const { resolved } = comments;
+  const { t } = useTranslation(["canvas", "common"]);
   return (
     <div className="min-h-0 flex-1 divide-y divide-border/60 overflow-y-auto overscroll-contain">
       {detached.length > 0 ? (
-        <ul aria-label="Comments on text that changed" className="divide-y divide-border/60">
+        <ul aria-label={t("comments.detachedList")} className="divide-y divide-border/60">
           {detached.map((thread) => (
             <ThreadItem
               key={thread.comment.id}
@@ -544,9 +551,9 @@ export function CanvasOtherComments({
             id="canvas-resolved-heading"
             className="flex h-9 items-center px-2 text-[13px] font-medium text-muted-foreground"
           >
-            Resolved ({resolved.length})
+            {t("comments.resolvedHeading", { count: resolved.length })}
           </h3>
-          <ul className="space-y-2 px-1 pb-1" aria-label="Resolved comments">
+          <ul className="space-y-2 px-1 pb-1" aria-label={t("comments.resolvedList")}>
             {resolved.map((thread) => (
               <ResolvedCard
                 key={thread.comment.id}

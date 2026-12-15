@@ -22,6 +22,7 @@ import { Disclosure, FieldIssues } from "./FieldShell";
 import { LlmModelPicker } from "./LlmModelPicker";
 import { ScheduleTriggerEditor } from "./ScheduleTriggerEditor";
 import { SchemaForm } from "./SchemaForm";
+import { useTranslation } from "react-i18next";
 
 /** Config keys shown under Output (the rest of Output & input's are its Input). */
 const OUTPUT_KEYS: ReadonlySet<string> = new Set(["output", "json_schema", "max_output_tokens"]);
@@ -89,6 +90,7 @@ export function NodeInspector({
   section: "setup" | "data" | "schedule";
   onConfig: (config: Record<string, unknown>, cases?: WorkflowCasesChange) => void;
 }) {
+  const { t } = useTranslation("workflows");
   const fields = React.useMemo(() => (info ? kindFields(info) : []), [info]);
   const paths = React.useMemo(() => templatePaths(spec, node.id), [spec, node.id]);
   const isSchedule = node.kind === SCHEDULE_TRIGGER_KIND;
@@ -118,7 +120,7 @@ export function NodeInspector({
 
   if (section === "schedule") {
     return (
-      <PanelSection label="Schedule">
+      <PanelSection label={t("wizard.step.schedule")}>
         <Group>
           <Row>
             <ScheduleTriggerEditor
@@ -138,9 +140,10 @@ export function NodeInspector({
     const input = all.filter((field) => !OUTPUT_KEYS.has(field.key));
     const reference = (
       <Row
-        title="Later steps read it as"
-        description="This name follows the step's name."
+        title={t("inspector.readAs")}
+        description={t("inspector.readAsHint")}
         control={
+          // eslint-disable-next-line no-restricted-syntax -- a template path, not UI copy
           <code className="break-all rounded bg-muted/70 px-1.5 py-0.5 font-mono text-[12px] text-foreground/85">
             nodes.{node.id}
           </code>
@@ -150,11 +153,11 @@ export function NodeInspector({
     return (
       <>
         {/* Above them the step's last output and input (plan 50 R7, `StepSamples`). */}
-        <PanelSection label="Output settings">{form(output, reference)}</PanelSection>
-        <PanelSection label="Input settings">
+        <PanelSection label={t("inspector.output")}>{form(output, reference)}</PanelSection>
+        <PanelSection label={t("inspector.input")}>
           {form(input) ?? (
             <p className="text-xs leading-5 text-muted-foreground">
-              It reads earlier steps through the values in its setup (the {"{ }"} helper in a field).
+              {t("inspector.inputHint", { helper: "{ }" })}
             </p>
           )}
         </PanelSection>
@@ -213,7 +216,7 @@ export function NodeInspector({
   const moreSet = layout.more.filter((field) => isCustomised(field, node.config)).length;
 
   return (
-    <PanelSection label="Setup" description={info?.description}>
+    <PanelSection label={t("wizard.step.setup")} description={info?.description}>
       <div className="space-y-4">
         {general.length ? (
           <div
@@ -226,17 +229,17 @@ export function NodeInspector({
         ) : null}
         {info ? (
           (form(layout.main, lead) ?? (
-            <p className="text-xs leading-5 text-muted-foreground">This step has nothing to set up.</p>
+            <p className="text-xs leading-5 text-muted-foreground">{t("inspector.nothing")}</p>
           ))
         ) : (
           <p className="text-xs text-muted-foreground">
-            This kind isn&apos;t in the catalogue; its settings can&apos;t be edited here.
+            {t("inspector.unknownKind")}
           </p>
         )}
         {info && layout.more.length ? (
           <Disclosure
             id={fieldDomId(node.id, "advanced")}
-            title="More options"
+            title={t("inspector.more")}
             defaultOpen={moreIssues.length > 0}
             issueCount={moreIssues.length}
             setCount={moreSet}

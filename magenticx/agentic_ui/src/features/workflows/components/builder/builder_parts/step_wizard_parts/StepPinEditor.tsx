@@ -8,6 +8,7 @@ import { pinSizeError } from "@/features/workflows/lib/testRun";
 import { fieldDomId } from "@/features/workflows/lib/builder/ids";
 import { PinnedChip } from "../../../workflow_parts/TestBadges";
 import { JsonField } from "../JsonField";
+import { useTranslation } from "react-i18next";
 
 /**
  * A pinned output typed by hand (plan 50 D7): any JSON, at most 64 KiB
@@ -16,6 +17,7 @@ import { JsonField } from "../JsonField";
  * **Unpin** removes the pin. Shown only for a kind that can be pinned.
  */
 export function StepPinEditor({ nodeId, test }: { nodeId: string; test: StepWizardTest }) {
+  const { t } = useTranslation(["workflows", "common"]);
   const { pin } = test;
   const [value, setValue] = React.useState<unknown>(() => (pin ? pin.output : {}));
   const [valid, setValid] = React.useState(true);
@@ -39,12 +41,12 @@ export function StepPinEditor({ nodeId, test }: { nodeId: string; test: StepWiza
 
   return (
     <PanelSection
-      label="Pinned output"
-      description="Test runs use it instead of running this step. Live runs never do."
+      label={t("samples.pinnedOutput")}
+      description={t("pinEditor.hint")}
       action={pin ? <PinnedChip /> : undefined}
     >
       <Group>
-        <Row stack title="Output to use" description="Any JSON, up to 64 KiB.">
+        <Row stack title={t("pinEditor.outputToUse")} description={t("pinEditor.outputHint", { max: 64 })}>
           <JsonField
             key={shown ?? "new"}
             id={id}
@@ -57,14 +59,15 @@ export function StepPinEditor({ nodeId, test }: { nodeId: string; test: StepWiza
             check={pinSizeError}
             onValidity={setValid}
             rows={6}
+            // eslint-disable-next-line no-restricted-syntax -- a JSON sample, not UI copy
             placeholder='{ "text": "…" }'
-            label="Pinned output (JSON)"
+            label={t("pinEditor.jsonLabel")}
           />
           <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
             {pin ? (
               <button type="button" onClick={() => void remove()} disabled={test.pinBusy} className={SMALL_BUTTON}>
                 <PinOff className="h-3.5 w-3.5" aria-hidden />
-                Unpin
+                {t("common:actions.unpin")}
               </button>
             ) : null}
             <button
@@ -78,7 +81,7 @@ export function StepPinEditor({ nodeId, test }: { nodeId: string; test: StepWiza
               ) : (
                 <Pin className="h-3.5 w-3.5" aria-hidden />
               )}
-              {pin ? "Save pin" : "Pin this output"}
+              {pin ? t("pinEditor.save") : t("pinEditor.pin")}
             </button>
           </div>
           {message ? (

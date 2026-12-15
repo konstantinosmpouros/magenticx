@@ -12,6 +12,8 @@
  * The content is untrusted: no HTML, no images, and links are http(s) only,
  * opened in a new tab with `noopener noreferrer nofollow`.
  */
+import { formatNumber } from "@/shared/lib/i18n/format";
+import { useTranslation } from "react-i18next";
 import { useState, type ReactNode } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -81,12 +83,13 @@ export const UntrustedMarkdown = ({ content }: { content: string }) => (
 
 /** Any JSON as a readable tree: labels and values, nested lists numbered. */
 export const JsonTree = ({ value, depth = 0 }: { value: unknown; depth?: number }) => {
+  const { t } = useTranslation("chat");
   if (value === null || typeof value !== "object") {
     return <span className="whitespace-pre-wrap break-words [overflow-wrap:anywhere]">{String(value)}</span>;
   }
   if (depth >= 3) return <span className="break-words font-mono [overflow-wrap:anywhere]">{JSON.stringify(value)}</span>;
   if (Array.isArray(value)) {
-    if (!value.length) return <span className="text-muted-foreground">none</span>;
+    if (!value.length) return <span className="text-muted-foreground">{t("parts.none")}</span>;
     if (value.every((item) => item === null || typeof item !== "object")) {
       return <span className="break-words">{value.map(String).join(", ")}</span>;
     }
@@ -115,6 +118,7 @@ export const JsonTree = ({ value, depth = 0 }: { value: unknown; depth?: number 
 };
 
 function RecordItem({ record, index }: { record: JsonRecord; index: number }) {
+  const { t } = useTranslation("chat");
   const [open, setOpen] = useState(false);
   const row = recordRow(record, index);
   return (
@@ -143,7 +147,7 @@ function RecordItem({ record, index }: { record: JsonRecord; index: number }) {
         <button
           type="button"
           aria-expanded={open}
-          aria-label={`${open ? "Hide" : "Show"} all fields of ${row.title}`}
+          aria-label={t(open ? "parts.hideFields" : "parts.showFields", { title: row.title })}
           onClick={() => setOpen((value) => !value)}
           className="relative flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors after:absolute after:-inset-2.5 hover:bg-muted hover:text-foreground focus-ring"
         >
@@ -160,11 +164,12 @@ function RecordItem({ record, index }: { record: JsonRecord; index: number }) {
 }
 
 const RecordListView = ({ list }: { list: RecordList }) => {
+  const { t } = useTranslation("chat");
   const shown = list.items.length;
   const label =
     list.total !== null && list.total > shown
-      ? `${list.total.toLocaleString()} results · showing ${shown}`
-      : `${shown} ${shown === 1 ? "result" : "results"}`;
+      ? t("parts.resultsShowing", { count: list.total, formatted: formatNumber(list.total), shown })
+      : t("parts.results", { count: shown });
   return (
     <div className="space-y-1.5">
       {list.details ? (
@@ -187,6 +192,7 @@ const RecordListView = ({ list }: { list: RecordList }) => {
  * `cut` says the text was cut for display (by the bridge, or repaired here).
  */
 export function JsonResultView({ value, cut }: { value: unknown; cut?: boolean }) {
+  const { t } = useTranslation("chat");
   const list = findRecordList(value, cut);
   return (
     <div className="space-y-1.5">
@@ -199,7 +205,7 @@ export function JsonResultView({ value, cut }: { value: unknown; cut?: boolean }
       )}
       {cut ? (
         <p className="text-xs italic text-muted-foreground">
-          Result cut for display{list ? ` after ${list.items.length} items` : ""} — the agent saw the full output.
+          {list ? t("parts.resultCutAfter", { count: list.items.length }) : t("parts.resultCut")}
         </p>
       ) : null}
     </div>
@@ -213,6 +219,7 @@ export function JsonResultView({ value, cut }: { value: unknown; cut?: boolean }
  * large — goes to `fallback`.
  */
 export function UnknownToolResult({ tool, fallback }: { tool: TimelineToolExecution; fallback: ReactNode }) {
+  const { t } = useTranslation("chat");
   const result = tool.result;
   if (!result || parseToolResultImages(result).length || parseEvictedToolResult(result)) return <>{fallback}</>;
   const json = parseJsonResult(result);
@@ -223,7 +230,7 @@ export function UnknownToolResult({ tool, fallback }: { tool: TimelineToolExecut
         <UntrustedMarkdown content={result} />
       </div>
       {tool.resultTruncated ? (
-        <p className="text-xs italic text-muted-foreground">Result cut for display — the agent saw the full output.</p>
+        <p className="text-xs italic text-muted-foreground">{t("parts.resultCut")}</p>
       ) : null}
     </div>
   );

@@ -1,6 +1,8 @@
 import { useCallback, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import type { TFunction } from "i18next";
 import { RefreshCw } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 import type { UsageRange } from "@/shared/lib/api";
 import type { Agent, UsageAgentEntity, UsageAgentGroup, UsageSummary } from "@/shared/lib/types";
@@ -33,30 +35,21 @@ type UsagePage =
   | { page: "compare"; agents: UsageAgentEntity[] }
   | { page: "agent"; key: string; name: string };
 
-const pageTitle = (page: UsagePage): string => {
+const pageTitle = (page: UsagePage, t: TFunction<"settings">): string => {
   switch (page.page) {
     case "overview":
-      return "Usage";
+      return t("usage.pages.overview");
     case "conversations":
-      return "Conversations";
+      return t("usage.pages.conversations");
     case "conversation":
-      return page.title || "Untitled conversation";
+      return page.title || t("usage.pages.untitled");
     case "agents":
-      return "Agents";
+      return t("usage.pages.agents");
     case "compare":
-      return "Compare agents";
+      return t("usage.pages.compare");
     case "agent":
       return page.name;
   }
-};
-
-const PAGE_DESCRIPTIONS: Record<UsagePage["page"], string> = {
-  overview: "How much your agents work and how fast they answer.",
-  conversations: "Every conversation, ranked by how much it used.",
-  conversation: "What it used, how full its context got, who did the work, and its answers.",
-  agents: "Every agent you talked to, and how much each used.",
-  compare: "The same measures, agent by agent.",
-  agent: "One agent across all your conversations.",
 };
 
 type UsageTabProps = {
@@ -84,6 +77,7 @@ export default function UsageTab({
   onClosePanel,
   onManageAgents,
 }: UsageTabProps) {
+  const { t } = useTranslation("settings");
   const navigate = useNavigate();
   const [stack, setStack] = useState<UsagePage[]>([{ page: "overview" }]);
   const [range, setRange] = useState<UsageRange>("30d");
@@ -102,17 +96,17 @@ export default function UsageTab({
   }, [current.page, onRefresh]);
 
   usePanelHeader({
-    eyebrow: current.page === "overview" ? undefined : "Usage",
-    title: pageTitle(current),
-    description: PAGE_DESCRIPTIONS[current.page],
-    backLabel: previous ? pageTitle(previous) : undefined,
+    eyebrow: current.page === "overview" ? undefined : t("usage.pages.overview"),
+    title: pageTitle(current, t),
+    description: t(`usage.pages.descriptions.${current.page}`),
+    backLabel: previous ? pageTitle(previous, t) : undefined,
     onBack: previous ? back : undefined,
     action:
       current.page === "compare"
         ? undefined
         : {
             icon: RefreshCw,
-            label: "Refresh usage",
+            label: t("usage.pages.refresh"),
             onClick: refresh,
             busy: current.page === "overview" ? loading : pageBusy,
           },

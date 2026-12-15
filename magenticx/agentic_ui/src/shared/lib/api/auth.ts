@@ -10,6 +10,7 @@ import { AccountListSchema } from "../schemas";
 import { isSessionEndedStatus, sessionRetryDelay, waitForSessionRetry } from "../sessionRefresh";
 import { normalizeAuthResponse } from "../utils";
 import { AUTH_BASE_PATH } from "./paths";
+import { i18n } from "../i18n";
 
 // Get current session info (used for session restoration and auth checks). A 401
 // here is an expected "not signed in" answer, not an event-worthy expiry.
@@ -18,7 +19,7 @@ export async function getSessionMe(): Promise<AuthResponse> {
     emitOn401: false,
     // restoreSession() owns the 401→refresh fallback here; don't double-refresh.
     skipAuthRetry: true,
-    fallbackMessage: "Failed to fetch current session",
+    fallbackMessage: i18n.t("common:errors.api.failedFetchCurrentSession"),
   });
   return normalizeAuthResponse(data);
 }
@@ -85,7 +86,7 @@ export async function refreshSession(emitOnUnauthorized: boolean = true): Promis
     emitOn401: emitOnUnauthorized,
     // This IS the refresh — a 401 means the refresh token is dead; never recurse.
     skipAuthRetry: true,
-    fallbackMessage: "Failed to refresh session",
+    fallbackMessage: i18n.t("common:errors.api.failedRefreshSession"),
   });
   return normalizeAuthResponse(data);
 }
@@ -97,7 +98,7 @@ export async function logoutSession(): Promise<void> {
     method: "POST",
     csrf: true,
     ignoreStatuses: [401],
-    fallbackMessage: "Failed to logout",
+    fallbackMessage: i18n.t("common:errors.api.failedLogout"),
   });
 }
 
@@ -110,7 +111,7 @@ export async function getAccounts(): Promise<AccountList> {
     schema: AccountListSchema,
     emitOn401: false,
     skipAuthRetry: true,
-    fallbackMessage: "Failed to load accounts",
+    fallbackMessage: i18n.t("common:errors.api.failedLoadAccounts"),
   });
   return data;
 }
@@ -128,10 +129,10 @@ export async function switchAccount(userId: string): Promise<AuthResponse> {
     emitOn401: false,
     skipAuthRetry: true,
     errorMessages: {
-      409: "That account is no longer signed in. Please add it again.",
-      429: "Too many switches. Wait a moment and try again.",
+      409: i18n.t("common:errors.api.accountNoLongerSignedPlease"),
+      429: i18n.t("common:errors.api.tooManySwitchesWaitMoment"),
     },
-    fallbackMessage: "Failed to switch accounts",
+    fallbackMessage: i18n.t("common:errors.api.failedSwitchAccounts"),
   });
   return normalizeAuthResponse(data);
 }
@@ -144,7 +145,7 @@ export async function logoutAccount(userId: string): Promise<void> {
     method: "POST",
     csrf: true,
     ignoreStatuses: [401, 404],
-    fallbackMessage: "Failed to sign out of that account",
+    fallbackMessage: i18n.t("common:errors.api.failedSignOutAccount"),
   });
 }
 
@@ -160,7 +161,7 @@ export async function revokeAllSessions(): Promise<void> {
     method: "POST",
     csrf: true,
     ignoreStatuses: [401],
-    fallbackMessage: "Failed to sign out of all devices",
+    fallbackMessage: i18n.t("common:errors.api.failedSignOutAllDevices"),
   });
 }
 
@@ -170,7 +171,7 @@ export async function logoutAllAccounts(): Promise<void> {
     method: "POST",
     csrf: true,
     ignoreStatuses: [401, 404],
-    fallbackMessage: "Failed to sign out of all accounts",
+    fallbackMessage: i18n.t("common:errors.api.failedSignOutAllAccounts"),
   });
 }
 

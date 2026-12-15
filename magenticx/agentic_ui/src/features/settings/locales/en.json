@@ -1,0 +1,894 @@
+{
+  "languageDialog": {
+    "title": "Language",
+    "description": "Menus and buttons. Chat replies follow what you write.",
+    "list": "Languages",
+    "auto": "Auto (browser)",
+    "savedLocallyTitle": "Saved on this device only",
+    "savedLocallyBody": "We couldn't save it to your account, so other devices keep their language.",
+    "failedTitle": "Couldn't switch the language",
+    "failedBody": "Check your connection and try again.",
+    "searchPlaceholder": "Search languages…",
+    "searchAria": "Search languages",
+    "noMatch": "No language matches “{{query}}”.",
+    "current": "Current"
+  },
+  "editProfile": {
+    "title": "Edit profile",
+    "close": "Close edit profile",
+    "changePhoto": "Change photo",
+    "removePhoto": "Remove photo",
+    "displayName": "Display name",
+    "namePlaceholder": "Your name",
+    "username": "Username",
+    "email": "Email",
+    "department": "Department",
+    "role": "Role",
+    "note": "Your name and photo are yours to change. The other details come from your Microsoft account.",
+    "useMicrosoftName": "Use my Microsoft name",
+    "photoType": "Use a PNG, JPEG or WebP image.",
+    "photoTooLarge": "That photo is too large. Use one under 5 MB.",
+    "photoSaved": "Photo saved",
+    "photoSaveFailed": "Could not save your photo",
+    "nameReset": "Your Microsoft name is back",
+    "nameSaved": "Name saved",
+    "nameSaveFailed": "Could not save your name",
+    "photoRemoved": "Photo removed",
+    "photoRemoveFailed": "Could not remove your photo"
+  },
+  "providers": {
+    "actions": {
+      "test": "Test connection",
+      "addKey": "Add key",
+      "replaceKey": "Replace key"
+    },
+    "modelCount_one": "{{count}} model",
+    "modelCount_other": "{{count}} models",
+    "removedBody": "Its key is deleted and its models stop working.",
+    "facts": {
+      "needsKey": "Add your API key to use its models.",
+      "noKey": "No key needed: set it up to test it.",
+      "notTested": "Not tested yet",
+      "rejectedOn": "Rejected {{date}}",
+      "rejected": "Rejected by the provider",
+      "testedOn": "tested {{date}}",
+      "workspace": "workspace {{id}}",
+      "keyEnds": "key ends in {{hint}}",
+      "addedOn": "added {{date}}"
+    },
+    "contextSource": {
+      "server": "from the server",
+      "modelsDev": "from models.dev",
+      "user": "set by you"
+    },
+    "toast": {
+      "keySaved": "{{name}} key saved",
+      "keySavedUnreachable": "{{name}} could not be reached to test it. Try Test in a moment.",
+      "keySavedActive": "Tested and turned on: its models are ready to pick.",
+      "keySavedTested": "Tested. Turn it on to use its models.",
+      "keySaveFailed": "Could not save the {{name}} key",
+      "testRejected": "{{name}} rejected the key",
+      "testUnreachable": "{{name}} could not be reached",
+      "testWorks": "{{name}} works",
+      "testRejectedBody": "Replace the key to use its models again.",
+      "testUnreachableBody": "The key is kept. Try again in a moment.",
+      "testWorksBody_one": "{{count}} model to pick from.",
+      "testWorksBody_other": "{{count}} models to pick from.",
+      "testFailed": "Could not test {{name}}",
+      "turnOnFailed": "Could not turn {{name}} on",
+      "turnOffFailed": "Could not turn {{name}} off",
+      "removeFailed": "Could not remove {{name}}",
+      "removed": "{{name}} removed",
+      "loadFailed": "Could not load your providers.",
+      "serverAdded": "{{name}} added",
+      "serverAddedUnreachable": "It could not be reached to test it. Try Test in a moment.",
+      "serverAddedActive_one": "Tested and turned on: {{count}} model ready to pick.",
+      "serverAddedActive_other": "Tested and turned on: {{count}} models ready to pick.",
+      "serverAddedOff_one": "{{count}} model. Turn it on to use it.",
+      "serverAddedOff_other": "{{count}} models. Turn it on to use them.",
+      "serverAddFailed": "Could not add the server",
+      "serverSaved": "{{name}} saved",
+      "serverMovedUnreachable": "The new address could not be reached to test it.",
+      "serverMovedTested": "Tested at its new address. Turn it on to use its models.",
+      "saveFailed": "Could not save {{name}}",
+      "contextSaveFailed": "Could not save the context window of {{model}}"
+    },
+    "serverErrors": {
+      "baseUrl": "This address can't be used. Use the server's public http:// or https:// address.",
+      "name": "You already have a server with this name.",
+      "apiKey": "The server rejected this key. Nothing was saved: check it and try again.",
+      "urlEmpty": "Enter the server's address.",
+      "urlScheme": "Use an http:// or https:// address.",
+      "urlCredentials": "Leave the user name and password out of the address: put a key below.",
+      "urlInvalid": "This is not a valid address.",
+      "urlTooLong": "Keep the address under {{max}} characters.",
+      "defaultName": "Custom server"
+    },
+    "connect": "Connect",
+    "contextMissing_one": "{{count}} model needs a context window",
+    "contextMissing_other": "{{count}} models need a context window",
+    "contextOf_one": "Context windows of {{count}} model",
+    "contextOf_other": "Context windows of {{count}} models",
+    "contextMissingShort_one": "{{count}} needs a context window",
+    "contextMissingShort_other": "{{count}} need a context window",
+    "contextWindows": "Context windows",
+    "working": "Working",
+    "use": "Use {{name}}",
+    "more": "More for {{name}}",
+    "rejectedTitle": "{{name}} rejected your key",
+    "rejectedBody": "Agents and workflows on {{name}} models are paused until you replace it.",
+    "modelProviders": "Model providers",
+    "loading": "Loading your providers",
+    "customServers": "Custom servers",
+    "removeTitle": "Remove {{name}}?",
+    "removeTitleFallback": "Remove provider?",
+    "removeServerBody": "The server and its key are deleted. Agents and workflows that use its models stop until you pick other models.",
+    "removeProviderBody": "Your {{name}} key is deleted. Agents and workflows that use its models stop until you set it up again or pick other models."
+  },
+  "searchModel": {
+    "providersLink": "Settings → Providers",
+    "none": "Turn on OpenAI or Google in <link>Settings → Providers</link> to choose one.",
+    "choose": "Choose a model to turn on conversation search.",
+    "providerOff": "{{name}} is off — turn it on in <link>Settings → Providers</link>.",
+    "providerBroken": "{{name}} rejected your key — replace it in <link>Settings → Providers</link>.",
+    "modelGone": "{{name}} no longer offers this model — choose another one.",
+    "indexing_one": "Indexing {{formatted}} message…",
+    "indexing_other": "Indexing {{formatted}} messages…",
+    "blockNone": "Needs a search model: turn on OpenAI or Google in <link>Settings → Providers</link>.",
+    "blockChoose": "Needs a search model: choose one below.",
+    "paused": "Paused. {{why}}",
+    "row": {
+      "title": "Search model",
+      "description": "Used to search your past chats",
+      "noneAvailable": "None available",
+      "choose": "Choose a model",
+      "confirmTitle": "Re-index your messages with {{model}}?",
+      "confirmBody": "Every message is embedded again with the new model on your {{provider}} key, in the background. Search covers only the re-indexed messages until it finishes.",
+      "confirm": "Re-index",
+      "changeFailed": "Couldn't change the search model"
+    }
+  },
+  "export": {
+    "title": "Export data",
+    "everything": "Everything",
+    "everythingDetail": "Chats, files, agents, skills and settings",
+    "textOnly": "Without attachments",
+    "textOnlyDetail": "Smaller and faster: skips attached files",
+    "button": "Export",
+    "buttonLabel": "Export: {{what}}",
+    "checking": "Checking export availability…",
+    "off": "Data export is turned off right now.",
+    "againToday": "You can export again today at {{time}}",
+    "againOn": "You can export again on {{day}} at {{time}}",
+    "hint": "One click downloads a .zip. {{cooldown}}",
+    "cooldown": {
+      "week_one": "One export per week.",
+      "week_other": "One export every {{count}} weeks.",
+      "day_one": "One export per day.",
+      "day_other": "One export every {{count}} days.",
+      "hour_one": "One export per hour.",
+      "hour_other": "One export every {{count}} hours.",
+      "minute_one": "One export per minute.",
+      "minute_other": "One export every {{count}} minutes."
+    },
+    "loadFailed": "Could not load export status.",
+    "notPrepared": "The export could not be prepared. Please try again.",
+    "prepareFailed": "Could not prepare the export."
+  },
+  "deletion": {
+    "dangerZone": "Danger zone",
+    "title": "Delete account",
+    "checking": "Checking…",
+    "detail_one": "Removes your account and everything in it after {{count}} day — sign in to cancel. You'll confirm with Microsoft.",
+    "detail_other": "Removes your account and everything in it after {{count}} days — sign in to cancel. You'll confirm with Microsoft.",
+    "off": "Account deletion is turned off right now.",
+    "dialogTitle": "Delete your account?",
+    "dialogBody": "Every device is signed out now, and the account is deleted for good on <date>{{date}}</date>. Until then, signing in lets you cancel.",
+    "whatGoes": {
+      "chats": "Every conversation, message and attached file",
+      "agents": "Your custom agents, skills and memories",
+      "rest": "Scheduled tasks, shared links and settings"
+    },
+    "copyFirst": "Want a copy? Use <strong>Export data</strong> on this page first.",
+    "reauthPrompt": "For your security, sign in with Microsoft again to confirm it's you.",
+    "reauthFailed": "That sign-in didn't confirm it was you — it was cancelled or used another account.",
+    "signInAgain": "Sign in again",
+    "reauthDone": "Signed in recently — confirmed it's you.",
+    "typeToConfirm": "Type <strong>{{expected}}</strong> to confirm",
+    "typeHint": "This is the email of the account being deleted.",
+    "confirm": "Delete my account",
+    "loadFailed": "Could not load the account status.",
+    "requestFailed": "Could not delete the account.",
+    "cancelFailed": "Could not cancel the deletion."
+  },
+  "pending": {
+    "title": "Your account is scheduled for deletion",
+    "inProgress": "Deletion has started and can no longer be cancelled.",
+    "body": "It will be permanently deleted on <date>{{date}}</date>. Until then it is paused: nothing runs, and your shared links are hidden.",
+    "cancel": "Cancel deletion",
+    "signOut": "Sign out"
+  },
+  "help": {
+    "title": "Help",
+    "description": "Get help, and read how {{product}} handles your data.",
+    "close": "Close help"
+  },
+  "shortcuts": {
+    "title": "Keyboard shortcuts",
+    "close": "Close keyboard shortcuts",
+    "openHint": "Press {{keys}} anywhere to open this.",
+    "platform": "Key labels for",
+    "search": "Search shortcuts",
+    "noMatch": "No shortcut matches “{{query}}”.",
+    "or": "or",
+    "plus": "plus",
+    "sections": {
+      "workspace": "Workspace",
+      "composer": "Composer"
+    },
+    "keys": {
+      "comma": "comma",
+      "period": "period",
+      "slash": "slash",
+      "escape": "Escape"
+    },
+    "rows": {
+      "sidebarToggle": "Toggle sidebar",
+      "chatNew": "New chat",
+      "searchOpen": "Search",
+      "profileOpen": "Settings",
+      "shortcutsOpen": "This list",
+      "escape": "Close what's on top",
+      "composerFocus": "Focus the message box",
+      "attach": "Attach files",
+      "dictate": "Dictate",
+      "voice": "Voice mode",
+      "agentPicker": "Pick an agent",
+      "private": "Private chat",
+      "send": "Send",
+      "newline": "New line",
+      "approvals": "Switch approvals"
+    },
+    "notes": {
+      "sidebarToggle": "In Firefox, Alt+B also opens the bookmarks menu.",
+      "private": "Private chat works only while its toggle is showing.",
+      "attach": "Ctrl+U (Cmd+U on a Mac) attaches files only while the message box is showing; elsewhere it is the browser's."
+    },
+    "escapeHelp": "Closes the top thing first: image preview, a panel, the agent picker, a menu, then message editing. It never stops an answer or dictation."
+  },
+  "panel": {
+    "close": "Close profile panel",
+    "title": "Settings",
+    "brandMark": "{{product}} mark"
+  },
+  "sections": {
+    "general": {
+      "title": "General",
+      "description": "How the app looks and how chats behave."
+    },
+    "notifications": {
+      "title": "Notifications",
+      "description": "How and where the workspace notifies you about finished work."
+    },
+    "personalization": {
+      "title": "Personalization",
+      "description": "How agents talk to you and what they remember."
+    },
+    "voice": {
+      "title": "Voice",
+      "description": "How agents sound when they speak to you."
+    },
+    "usage": {
+      "title": "Usage",
+      "description": "Workspace-wide token and run usage."
+    },
+    "dataControls": {
+      "title": "Data controls",
+      "description": "Archived chats, shared links, your data and how it's used."
+    },
+    "storage": {
+      "title": "Storage",
+      "description": "Attachment and artifact storage across the workspace."
+    },
+    "safety": {
+      "title": "Safety",
+      "description": "Content safety controls and moderation preferences."
+    },
+    "security": {
+      "title": "Security",
+      "description": "How you stay signed in, and how to sign out."
+    },
+    "providers": {
+      "title": "Providers",
+      "description": "Your own keys for the model providers, and which of them are on."
+    },
+    "account": {
+      "title": "Account",
+      "description": "Who you are signed in as, and your account."
+    }
+  },
+  "stubs": {
+    "notifications": {
+      "description": "Web push, email, and an in-app inbox for run completions, scheduled-task results, and approval requests.",
+      "note": "Scheduled-task results currently surface inside the app while it is open."
+    },
+    "storage": {
+      "description": "Quotas and cleanup for attachments, generated artifacts, and agent files."
+    },
+    "safety": {
+      "description": "Content safety controls and moderation preferences for agent responses."
+    }
+  },
+  "account": {
+    "fallbackName": "Your account",
+    "signedInWithMicrosoft": "signed in with Microsoft",
+    "emailAndProvider": "{{email}} · signed in with Microsoft",
+    "profile": "Profile",
+    "name": "Name",
+    "email": "Email",
+    "memberSince": "Member since",
+    "lastSignIn": "Last sign-in"
+  },
+  "helpTab": {
+    "shortcuts": "Keyboard shortcuts",
+    "shortcutsHint": "Alt+/ · every shortcut in one list",
+    "legal": "Legal",
+    "terms": "Terms & Conditions",
+    "termsHint": "The terms for using {{product}}",
+    "privacy": "Privacy Policy",
+    "privacyHint": "What we collect, and how we protect it",
+    "newTab": "{{title}} (opens in a new tab)"
+  },
+  "security": {
+    "session": "Session",
+    "signedIn": "Signed in with Microsoft",
+    "signedInHint": "Stays signed in for up to 20 days · signs you out after 12 days without use",
+    "since": "Since {{date}}",
+    "logOutHere": "Log out of this device",
+    "logOutHereHint": "Ends this session and returns you to the sign-in screen",
+    "logOut": "Log out",
+    "logOutAll": "Log out of all devices",
+    "logOutAllHint": "Every browser and device, this one too. Use it if someone else may have access",
+    "logOutEverywhere": "Log out everywhere",
+    "confirmTitle": "Log out of all devices?",
+    "confirmBody": "Every browser and device signed in to this account will be signed out, including this one. You will need to sign in again.",
+    "failedTitle": "Could not sign out everywhere",
+    "failedBody": "Your sessions were not changed. Please try again."
+  },
+  "general": {
+    "theme": "Theme",
+    "themeLabel": "{{name}}: {{description}}",
+    "themes": {
+      "daylight": {
+        "name": "Daylight",
+        "description": "Clear. Modern. Open."
+      },
+      "obsidian": {
+        "name": "Obsidian",
+        "description": "Calm. Focused. Precise."
+      },
+      "carbon": {
+        "name": "Carbon",
+        "description": "Soft. Quiet. Easy on the eyes."
+      },
+      "aurora": {
+        "name": "Aurora",
+        "description": "Bold. Dynamic. Inspiring."
+      },
+      "sunset": {
+        "name": "Sunset",
+        "description": "Warm. Creative. Optimistic."
+      },
+      "sage": {
+        "name": "Sage",
+        "description": "Balanced. Natural. Sustainable."
+      },
+      "citrus": {
+        "name": "Citrus",
+        "description": "Vibrant. Creative. Positive."
+      }
+    },
+    "chat": "Chat",
+    "suggestions": "Follow-up suggestions",
+    "suggestionsHint": "Starter prompts under the composer on a new chat",
+    "tokenUsage": "Token usage per message",
+    "tokenUsageHint": "Input and output tokens in each answer's action bar"
+  },
+  "personalization": {
+    "style": "Style",
+    "customInstructions": "Custom instructions",
+    "customInstructionsHint": "What agents should know about you and how to answer",
+    "on": "On",
+    "off": "Off",
+    "personality": "Personality",
+    "personalityHint": "The tone agents answer in",
+    "personalityLabel": "Personality: {{name}}",
+    "presets": {
+      "default": {
+        "label": "Default",
+        "description": "The agent's own voice"
+      },
+      "professional": {
+        "label": "Professional",
+        "description": "Polished and precise"
+      },
+      "friendly": {
+        "label": "Friendly",
+        "description": "Warm and chatty"
+      },
+      "candid": {
+        "label": "Candid",
+        "description": "Direct and honest"
+      },
+      "quirky": {
+        "label": "Quirky",
+        "description": "Playful and imaginative"
+      },
+      "efficient": {
+        "label": "Efficient",
+        "description": "Concise and plain"
+      },
+      "cynical": {
+        "label": "Cynical",
+        "description": "Critical and sarcastic"
+      },
+      "nerdy": {
+        "label": "Nerdy",
+        "description": "Exploratory and enthusiastic"
+      }
+    },
+    "memory": "Memory",
+    "agentMemory": "Agent memory",
+    "agentMemoryHint": "Agents remember what matters about you across chats",
+    "history": "Reference chat history",
+    "historyHint": "Agents can search your earlier chats",
+    "searchModelLoadFailed": "The search model could not be loaded."
+  },
+  "voice": {
+    "title": "Voice mode",
+    "description": "Speak in your own language: it answers in the language you speak and follows you if you switch.",
+    "voice": "Voice",
+    "voiceHint": "Used in voice mode and read aloud",
+    "search": "Search voices",
+    "empty": "No voice found.",
+    "female": "Female voice",
+    "male": "Male voice",
+    "pickerLabel": "{{label}}: {{value}}",
+    "previewText": "Hey! I am your AI speaker.",
+    "styles": {
+      "alloy": "Balanced",
+      "ash": "Clear",
+      "ballad": "Warm",
+      "cedar": "Rich",
+      "coral": "Bright",
+      "echo": "Deep",
+      "marin": "Natural",
+      "sage": "Calm",
+      "shimmer": "Light",
+      "verse": "Expressive"
+    }
+  },
+  "dataControls": {
+    "archived": "Archived chats",
+    "archivedEmpty": "No archived chats. Archive one from its ⋯ menu to hide it from the sidebar.",
+    "untitled": "Untitled conversation",
+    "archivedOn": "Archived {{date}} · {{agent}}",
+    "unarchive": "Unarchive",
+    "archivedLoading": "Loading archived chats…",
+    "shared": "Shared links",
+    "sharedEmpty": "No shared links. Share a chat from its header to get a link.",
+    "modeMessage": "One answer",
+    "modeBranch": "Thread",
+    "modeFull": "Full chat",
+    "expires": "expires {{date}}",
+    "expired": "expired",
+    "revoked": "revoked",
+    "sharedOn": "Shared {{date}} · {{what}} · {{state}}",
+    "copied": "Copied",
+    "copyShareLink": "Copy share link",
+    "copyLink": "Copy link",
+    "openShareLink": "Open share link",
+    "openLink": "Open link",
+    "revokeShareLink": "Revoke share link",
+    "revoke": "Revoke",
+    "sharedLoading": "Loading shared links…",
+    "privacy": "Privacy",
+    "improveModel": "Improve the model for everyone",
+    "improveModelHint": "Let your chats be used to train future models"
+  },
+  "customInstructions": {
+    "close": "Close custom instructions",
+    "title": "Custom instructions",
+    "subtitle": "Applied to every conversation with your agents.",
+    "nickname": "What should the agents call you?",
+    "nicknamePlaceholder": "Nickname",
+    "occupation": "What do you do?",
+    "occupationPlaceholder": "Occupation or role",
+    "traits": "What traits should the agents have?",
+    "traitsPlaceholder": "Describe or select traits — e.g. direct, skeptical, detail-oriented…",
+    "about": "Anything else the agents should know about you?",
+    "aboutPlaceholder": "Interests, ongoing projects, values, context worth remembering…",
+    "enable": "Enable for new messages",
+    "enableHint": "Turn off to keep the text saved without applying it.",
+    "enableLabel": "Enable custom instructions",
+    "saving": "Saving…"
+  },
+  "keyForm": {
+    "form": "{{name}} API key",
+    "newKey": "New API key",
+    "key": "API key",
+    "pasteNew": "Paste the new key",
+    "paste": "Paste API key",
+    "testing": "Testing…",
+    "workspaceId": "Workspace ID",
+    "workspaceLabel": "Workspace ID (optional)",
+    "workspacePlaceholder": "Workspace ID (wrkspc_…)",
+    "optional": "optional",
+    "theServer": "The server",
+    "rejected": "{{name}} rejected this key. Nothing was saved: check it and paste it again.",
+    "says": "{{name}} says: “{{message}}”",
+    "workspaceInvalid": "A workspace ID has only letters, digits, “_” and “-” (up to 100).",
+    "hint": "Encrypted · you'll confirm with Microsoft"
+  },
+  "serverForm": {
+    "add": "Add a custom server",
+    "customServer": "Custom server",
+    "baseUrl": "Base URL",
+    "apiKeyOptional": "API key (optional)",
+    "nameOptional": "Name (optional)",
+    "nameDefault": "Name ({{name}})",
+    "apiKey": "API key",
+    "name": "Name",
+    "plainHttp": "Plain http: the key travels unencrypted · use https if the server has it",
+    "hint": "Any OpenAI-compatible server, http or https · a key asks you to confirm with Microsoft",
+    "nameRequired": "Give the server a name.",
+    "namePlaceholder": "Team vLLM",
+    "urlHint": "The address its OpenAI-style <mono>/models</mono> answers under. http or https; over http a key travels unencrypted.",
+    "urlHintKey": "A new address is tested again and switched off; it asks you to confirm it's you.",
+    "editTitle": "Edit {{name}}",
+    "editFallback": "Edit server",
+    "editDescription": "Rename it, or point it at another address."
+  },
+  "serverModels": {
+    "form": "Context window of {{model}}",
+    "placeholder": "e.g. 128k",
+    "invalid": "A whole number of tokens from {{min}} to {{max}} (or 128k, 1m).",
+    "none": "The server listed no models at its last test.",
+    "enterEach": "Enter each model's context window to use it. Its model card or the server's start-up flags (<mono>--max-model-len</mono>) say what it is.",
+    "known": "Models with a known context window",
+    "clear": "Clear the context window of {{model}}",
+    "showFewer": "Show fewer",
+    "showAll": "Show all {{n}}"
+  },
+  "usage": {
+    "vsLastWeekHelp": "vs last week: the last 7 days against the 7 days before, (this − before) ÷ before. Shown on 7 days only.",
+    "vsLastWeek": "vs last week",
+    "showFewer": "Show fewer",
+    "showAll": {
+      "agents": "Show all {{n}} agents",
+      "tools": "Show all {{n}} tools",
+      "models": "Show all {{n}} models",
+      "conversations": "Show all {{n}} conversations",
+      "answers": "Show all {{n}} answers"
+    },
+    "calls_one": "{{formatted}} call",
+    "calls_other": "{{formatted}} calls",
+    "failRate": "{{rate}} fail",
+    "noErrors": "no errors",
+    "timeRange": "Time range",
+    "fillOf": "{{used}} of {{total}}",
+    "kind": {
+      "platform": "Platform",
+      "custom": "Custom",
+      "deleted": "Deleted"
+    },
+    "table": {
+      "agentModel": "Agent · model",
+      "calls": "Calls",
+      "tokens": "Tokens",
+      "cached": "Cached",
+      "time": "Time",
+      "tool": "Tool",
+      "errors": "Errors",
+      "avgTime": "Avg time",
+      "avgOutput": "Avg output"
+    },
+    "main": "(main)",
+    "openAgent": "Open {{name}}",
+    "callsShort": "{{n}} calls · ",
+    "truncatedMark_one": "{{formatted}} call cut off at the output limit",
+    "truncatedMark_other": "{{formatted}} calls cut off at the output limit",
+    "truncation": {
+      "conversation_one": "{{formatted}} model call in this conversation hit the output limit and was cut off",
+      "conversation_other": "{{formatted}} model calls in this conversation hit the output limit and were cut off",
+      "rate": "{{rate}} of calls",
+      "withRate": "{{sentence}} ({{rate}}).",
+      "last30_one": "{{formatted}} model call in the last 30 days hit the output limit and was cut off",
+      "last30_other": "{{formatted}} model calls in the last 30 days hit the output limit and were cut off",
+      "plain": "{{sentence}}."
+    },
+    "toolRowShort": "{{calls}} calls · {{errors}} errors",
+    "toolFailed": "{{errors}} of {{calls}} calls failed",
+    "chars": "{{n}} chars",
+    "tools": "Tools",
+    "noTools": "No tool calls recorded",
+    "noToolsBody": "Tool calls are timed from this update onward; answers that use a tool will fill this in.",
+    "coverage": "Model calls, time and the agent split are recorded from Oct 8 onward — {{detailed}} of {{total}} answers here have them. Token totals include every answer.",
+    "retry": "Retry",
+    "noChange": "No change",
+    "points": "{{value}} pts",
+    "ranges": {
+      "7d": "Last 7 days",
+      "30d": "Last 30 days",
+      "90d": "Last 90 days",
+      "all": "All time"
+    },
+    "engine": {
+      "deep": "Deep agent"
+    },
+    "pages": {
+      "overview": "Usage",
+      "conversations": "Conversations",
+      "untitled": "Untitled conversation",
+      "agents": "Agents",
+      "compare": "Compare agents",
+      "refresh": "Refresh usage",
+      "descriptions": {
+        "overview": "How much your agents work and how fast they answer.",
+        "conversations": "Every conversation, ranked by how much it used.",
+        "conversation": "What it used, how full its context got, who did the work, and its answers.",
+        "agents": "Every agent you talked to, and how much each used.",
+        "compare": "The same measures, agent by agent.",
+        "agent": "One agent across all your conversations."
+      }
+    },
+    "overview": {
+      "periods": {
+        "7d": "7 days",
+        "30d": "30 days",
+        "all": "All time"
+      },
+      "help": {
+        "tokens": "Every token your agents used in the period: input (what they read, cached or not) plus output (what they wrote), sub-agents included.",
+        "answers": "How many answers your agents gave in the period, one per reply in a chat (a retry or an edit counts again).",
+        "time": "Average time the models worked on one answer: all its model calls, sub-agents included, over the chosen period.",
+        "firstToken": "Average wait from sending to the first words of the answer appearing.",
+        "perDay": "Tokens: all tokens that day, split into cached input, new input and output. Time: the total time the models worked that day, summed, not an average.",
+        "models": "Each model's tokens and calls, all time, with its average time per call. \"Model not recorded\" is a few old calls saved without their model.",
+        "tools": "The tools your agents called most, all time, and how often each one failed. Show all opens time per call and output size too."
+      },
+      "chart": {
+        "cached": "Cached input",
+        "fresh": "Fresh input",
+        "output": "Output",
+        "seconds": "Model time (s)"
+      },
+      "emptyTitle": "No usage yet",
+      "emptyBody": "Start a conversation with an agent — how much it works, how fast it answers and how well it caches will show up here.",
+      "totals": "Totals",
+      "period": "Period",
+      "tokens": "Tokens",
+      "answers": "Answers",
+      "timePerAnswer": "Time per answer",
+      "firstToken": "First token",
+      "cacheHit": "Cache hit {{rate}} of input reused",
+      "last30Tokens": "{{tokens}} tokens in the last 30 days",
+      "allTimeTokens": "{{tokens}} all time",
+      "perDay": "Per day",
+      "last30": "last 30 days",
+      "chartMetric": "Chart metric",
+      "time": "Time",
+      "models": "Models",
+      "modelTokens": "{{tokens}} tokens",
+      "perCall": "{{time}}/call",
+      "tools": "Tools",
+      "breakDown": "Break it down",
+      "thisConversation": "This conversation",
+      "thisConversationDetail": "{{title}} — context, agents and every answer",
+      "conversations": "Conversations",
+      "conversationCount_one": "{{formatted}} conversation",
+      "conversationCount_other": "{{formatted}} conversations",
+      "nearCompaction": "{{n}} near compaction",
+      "agents": "Agents",
+      "agentCount_one": "{{formatted}} agent",
+      "agentCount_other": "{{formatted}} agents",
+      "leads": "{{name}} leads ({{share}})"
+    },
+    "rangeIn": {
+      "7d": "in the last 7 days",
+      "30d": "in the last 30 days",
+      "90d": "in the last 90 days",
+      "all": "so far"
+    },
+    "answers_one": "{{formatted}} answer",
+    "answers_other": "{{formatted}} answers",
+    "toolCalls": "{{n}} tool calls",
+    "untitled": "Untitled conversation",
+    "loadMore": "Load more",
+    "conversations": {
+      "sorts": {
+        "tokens": "Most tokens",
+        "recent": "Most recent",
+        "context": "Fullest context"
+      },
+      "search": "Search conversation titles",
+      "searchPlaceholder": "Search titles",
+      "agent": "Agent",
+      "allAgents": "All agents",
+      "sortBy": "Sort by",
+      "noMatch": "No matching conversations",
+      "nothingInRange": "Nothing in this range",
+      "tryAnother": "Try another title or agent.",
+      "noContext": "No conversation has recorded its context yet — it appears after the next answer.",
+      "noAnswers": "No conversation had answers {{when}}.",
+      "archived": "Archived",
+      "private": "Private chats, not listed",
+      "privateTitle": "Private chats",
+      "privateChats_one": "{{formatted}} chat",
+      "privateChats_other": "{{formatted}} chats",
+      "notListed": "not listed"
+    },
+    "tokensValue": "{{tokens}} tokens",
+    "modelCalls_one": "{{formatted}} model call",
+    "modelCalls_other": "{{formatted}} model calls",
+    "conversation": {
+      "help": {
+        "tokens": "Every token this conversation used: input (what the agents read, cached or not) plus output (what they wrote), sub-agents and replaced answers included.",
+        "reused": "The share of the input the provider took from its cache instead of reading it again. Higher is cheaper and faster.",
+        "time": "Average time the models worked on one answer: all its model calls, sub-agents included.",
+        "firstToken": "Average wait from sending to the first words of the answer appearing, over the answers listed below.",
+        "context": "How full the main agent's memory was after each answer. Near the dashed line the oldest messages get summarised; a dot marks where it was summarised.",
+        "work": "Who did the work: the main agent, the sub-agents it handed tasks to, and compaction (the summaries that shrink its memory), each by model.",
+        "tools": "Every tool this conversation called, replaced answers included, and how often each one failed. Show all opens time per call and output size too.",
+        "answers": "The answers on the branch the chat opens on, newest first. Context is how full the main agent's memory was after that answer.",
+        "answersTruncated": "Only the latest 500 are listed."
+      },
+      "chartContext": "Context",
+      "firstTokenFigure": "first token {{time}}",
+      "context": "context",
+      "window": "Window {{tokens}}",
+      "summarisedAt": "summarised at {{percent}}",
+      "totals": "Totals",
+      "replaced": "{{n}} replaced by a retry or an edit",
+      "openChat": "Open chat",
+      "tokens": "Tokens",
+      "inOut": "{{input}} in · {{output}} out",
+      "inputReused": "Input reused",
+      "fromCache": "of the input, from cache",
+      "timePerAnswer": "Time per answer",
+      "partial": "partial",
+      "firstToken": "First token",
+      "averageWait": "average wait",
+      "notEnough": "Not enough answers yet",
+      "notEnoughBody": "Context is recorded from Oct 8 onward; the chart appears once two answers on this branch have it.",
+      "work": "Who did the work",
+      "noSplit": "No agent split yet",
+      "noSplitBody": "The split between the main agent and its sub-agents is recorded from Oct 8 onward.",
+      "tools": "Tools",
+      "answers": "Answers"
+    },
+    "agents": {
+      "sorts": {
+        "tokens": "Most tokens",
+        "perAnswer": "Tokens per answer",
+        "time": "Slowest per answer",
+        "cache": "Most input reused"
+      },
+      "periods": {
+        "7d": "7 days",
+        "30d": "30 days",
+        "all": "All time"
+      },
+      "period": "Period",
+      "help": {
+        "tokensTerm": "Tokens / answer",
+        "tokens": "what one answer used on average, its sub-agents included.",
+        "timeTerm": "Time / answer",
+        "time": "how long one answer took on average.",
+        "reusedTerm": "Input reused",
+        "reused": "the share of the input the provider took from its cache instead of reading it again. Higher is cheaper and faster.",
+        "rows": "Each row shows the agent's tokens and their share of all your tokens; under its name, its averages per answer."
+      },
+      "groups": {
+        "platform": {
+          "title": "Platform",
+          "about": "Agents built into the app."
+        },
+        "custom": {
+          "title": "Your agents",
+          "about": "Agents you built."
+        },
+        "deleted": {
+          "title": "Deleted",
+          "about": "Agents you have deleted; their past usage stays."
+        }
+      },
+      "shareTiny": "<1% of all",
+      "share": "{{percent}} of all",
+      "chats_one": "{{formatted}} chat",
+      "chats_other": "{{formatted}} chats",
+      "subagents_one": "{{formatted}} sub-agent",
+      "subagents_other": "{{formatted}} sub-agents",
+      "tokensPerAnswer": "tokens / answer",
+      "perAnswer": "/ answer",
+      "inputReused": "input reused",
+      "afterAnswers": "Per-answer numbers after {{n}} answers",
+      "tokens": "tokens",
+      "sortLabel": "Sort agents: {{sort}}",
+      "sortBy": "Sort agents by",
+      "compare": "Compare",
+      "compareCount": "Compare ({{n}})",
+      "stopComparing": "Stop comparing",
+      "pick": "Pick two or three agents to compare ({{n}}/{{max}}).",
+      "empty": "No agents in this range",
+      "emptyBody": "No agent answered {{when}}."
+    },
+    "agentDetail": {
+      "inactive": "Inactive",
+      "summary": "{{answers}} · {{conversations}} · {{tokens}} tokens {{when}}",
+      "conversations_one": "{{formatted}} conversation",
+      "conversations_other": "{{formatted}} conversations",
+      "created": "created {{date}}",
+      "manage": "Manage in Agents",
+      "noAnswers": "No answers in this range",
+      "noAnswersBody": "{{name}} didn't answer {{when}}. Try a longer range.",
+      "tokensPerAnswer": "Tokens per answer",
+      "inTotal": "{{tokens}} in total",
+      "callsPerAnswer": "Calls per answer",
+      "toolCalls": "{{n}} tool calls",
+      "timePerAnswer": "Time per answer",
+      "modelTime": "model time",
+      "cacheHit": "Cache hit",
+      "ofInputReused": "of input reused",
+      "cutOff": "Cut off",
+      "cutOffRate": "{{rate}} of calls hit the output limit",
+      "cutOffHint": "calls that hit the output limit",
+      "notEnough": "Per-answer numbers appear once {{name}} has {{n}} answers with full details in this range.",
+      "trend": "Trend",
+      "trendDetail": "Tokens per day {{when}}.",
+      "split": "Where its tokens go",
+      "splitDetail": "The agent itself and each sub-agent it delegated to, by model.",
+      "noSplit": "No split yet",
+      "noSplitBody": "The split between {{name}} and its sub-agents is recorded from Oct 8 onward.",
+      "modelsUsed": "Models used",
+      "toolsDetail": "The tools {{name}} and its sub-agents called {{when}}.",
+      "heaviest": "Heaviest conversations",
+      "heaviestDetail": "Where {{name}} spent the most. Private chats are never listed.",
+      "onlyPrivate": "Only private chats",
+      "onlyPrivateBody": "Every conversation with {{name}} in this range was private.",
+      "answersBy_one": "{{formatted}} answer by {{name}}",
+      "answersBy_other": "{{formatted}} answers by {{name}}"
+    },
+    "compare": {
+      "measures": {
+        "answers": "Answers",
+        "conversations": "Conversations",
+        "tokens": "Tokens",
+        "tokensPerAnswer": "Tokens per answer",
+        "callsPerAnswer": "Calls per answer",
+        "toolsPerAnswer": "Tools per answer",
+        "timePerAnswer": "Time per answer",
+        "timePerCall": "Time per call",
+        "cacheHit": "Cache hit",
+        "cutOff": "Cut off at the limit"
+      },
+      "highest": "(highest)",
+      "lowest": "(lowest)",
+      "subagents": "Sub-agents used",
+      "models": "Models used",
+      "note": "▲ highest and ▼ lowest in each row. Per-answer measures need at least {{n}} answers in the range; sub-agents, models, calls and time are recorded from Oct 8 onward."
+    }
+  },
+  "errors": {
+    "authRequired": "Authentication required",
+    "signInAgain": "Please sign in again.",
+    "tryAgain": "Please try again.",
+    "preferences": "Could not update preferences",
+    "personality": "Could not update personality",
+    "customInstructions": "Could not save custom instructions",
+    "voice": "Could not update voice mode voice",
+    "loadUsage": "Failed to load usage",
+    "loadConversations": "Failed to load conversations",
+    "loadMore": "Failed to load more"
+  }
+}

@@ -12,6 +12,7 @@ import {
 import { SidebarTrigger } from "@/shared/ui/sidebar";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/shared/ui/tooltip";
 import { HEADER_HIT } from "@/features/workflows/lib/builder/consts";
+import { useTranslation } from "react-i18next";
 
 /** The header's small pill buttons (28px high; 44px touch targets by hit areas). */
 const PILL =
@@ -70,10 +71,11 @@ export function BuilderHeader({
   onHistory: () => void;
   onDelete: () => void;
 }) {
+  const { t } = useTranslation("workflows");
   return (
     <header className="relative z-30 flex flex-shrink-0 items-center gap-2 border-b border-border/50 bg-background/80 px-3 py-2.5 backdrop-blur sm:gap-3 sm:px-4">
       <SidebarTrigger
-        aria-label="Toggle sidebar"
+        aria-label={t("header.toggleSidebar")}
         className="inline-flex h-9 w-9 flex-shrink-0 rounded-xl bg-transparent text-foreground hover:bg-[hsl(var(--hover-surface))] md:hidden [&_svg]:size-5"
       />
       <button
@@ -92,8 +94,8 @@ export function BuilderHeader({
         <input
           value={name}
           onChange={(event) => onName(event.target.value)}
-          placeholder="Name this workflow"
-          aria-label="Workflow name"
+          placeholder={t("settings.namePlaceholder")}
+          aria-label={t("builderHeader.name")}
           aria-invalid={nameMissing || undefined}
           maxLength={120}
           size={Math.max(12, name.length + 1)}
@@ -118,14 +120,14 @@ export function BuilderHeader({
               "border border-border/70 text-foreground hover:bg-[hsl(var(--hover-surface))]",
               compact ? "w-7 justify-center px-0" : "px-2.5",
             )}
-            aria-label="Test run"
+            aria-label={t("canvasMenu.testRun")}
           >
             {testing ? <Loader2 className="h-3 w-3 animate-spin" aria-hidden /> : <Play className="h-3 w-3" aria-hidden />}
-            {compact ? null : <span aria-hidden>Test run</span>}
+            {compact ? null : <span aria-hidden>{t("canvasMenu.testRun")}</span>}
           </button>
         </TooltipTrigger>
         <TooltipContent side="bottom" className="text-xs">
-          Run the draft as a test (nothing is published)
+          {t("builderHeader.testTip")}
         </TooltipContent>
       </Tooltip>
       <Tooltip>
@@ -163,7 +165,7 @@ export function BuilderHeader({
               "flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-[hsl(var(--hover-surface))] hover:text-foreground focus-ring data-[state=open]:bg-[hsl(var(--hover-surface))]",
               settingsOpen && "text-primary",
             )}
-            aria-label="More actions"
+            aria-label={t("header.moreActions")}
           >
             <MoreHorizontal className="h-3.5 w-3.5" aria-hidden />
           </button>
@@ -171,18 +173,18 @@ export function BuilderHeader({
         <DropdownMenuContent align="end" className="wf-dense-menu w-48 p-1">
           <DropdownMenuItem onSelect={onSettings}>
             <Settings2 aria-hidden />
-            Settings
+            {t("output.settings")}
           </DropdownMenuItem>
           {saved ? (
             <>
               <DropdownMenuItem onSelect={onHistory}>
                 <History aria-hidden />
-                Version history
+                {t("header.versionHistory")}
               </DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem onSelect={onDelete} className="text-destructive focus:text-destructive">
                 <Trash2 aria-hidden />
-                Delete workflow
+                {t("header.deleteWorkflow")}
               </DropdownMenuItem>
             </>
           ) : null}

@@ -32,6 +32,7 @@ import {
   workflowVersionSummary,
 } from "@/features/workflows/lib/workflowHistory";
 import { WorkflowVersionChanges } from "./WorkflowVersionChanges";
+import { useTranslation } from "react-i18next";
 
 /**
  * The workflow builder's History panel (the custom agent's History tab, for
@@ -63,6 +64,7 @@ export function WorkflowHistory({
   onPreview: (versionNo: number | null) => void;
   onRequestRestore: (versionNo: number) => void;
 }) {
+  const { t } = useTranslation(["workflows", "common"]);
   const reduceMotion = useReducedMotion();
   const { versions, error, reload, loading } = history;
   // One row open at a time, and none until the user asks — except the one
@@ -100,7 +102,7 @@ export function WorkflowHistory({
           <span className="mb-2 flex h-10 w-10 items-center justify-center rounded-2xl bg-destructive/10 text-destructive">
             <AlertCircle size={18} aria-hidden />
           </span>
-          <p className="text-sm font-semibold text-foreground">Could not load the history</p>
+          <p className="text-sm font-semibold text-foreground">{t("history.loadFailed")}</p>
           <p className="mx-auto mt-1 max-w-sm text-sm text-muted-foreground">{error}</p>
           <button
             type="button"
@@ -109,7 +111,7 @@ export function WorkflowHistory({
             className={cn(ROW_BUTTON, "mt-4")}
           >
             {loading ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : null}
-            Try again
+            {t("common:actions.retry")}
           </button>
         </div>
       );
@@ -123,10 +125,9 @@ export function WorkflowHistory({
         <span className="mb-2 flex h-10 w-10 items-center justify-center rounded-2xl bg-muted/50 text-muted-foreground">
           <History size={18} aria-hidden />
         </span>
-        <p className="text-sm font-semibold text-foreground">No history yet</p>
+        <p className="text-sm font-semibold text-foreground">{t("history.empty")}</p>
         <p className="mx-auto mt-1 max-w-sm text-sm text-muted-foreground">
-          Every save of {workflowName} is kept here, so you can see what changed and go back to an
-          earlier version.
+          {t("history.emptyBody", { name: workflowName })}
         </p>
       </div>
     );
@@ -141,7 +142,7 @@ export function WorkflowHistory({
           <AlertCircle size={16} className="mt-0.5 shrink-0 text-destructive" aria-hidden />
           <div className="min-w-0 flex-1" role="alert">
             <p className="text-sm font-medium text-foreground">
-              Version {failure.versionNo} could not be restored
+              {t("history.restoreFailed", { n: failure.versionNo })}
             </p>
             <p className="mt-0.5 text-sm text-muted-foreground">{failure.message}</p>
             {failure.issues.length ? (
@@ -157,7 +158,7 @@ export function WorkflowHistory({
           <button
             type="button"
             onClick={history.clearRestoreFailure}
-            aria-label="Dismiss"
+            aria-label={t("history.dismiss")}
             className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-[hsl(var(--hover-surface))] hover:text-foreground focus-ring [@media(pointer:coarse)]:size-11"
           >
             <X className="h-4 w-4" aria-hidden />
@@ -165,9 +166,9 @@ export function WorkflowHistory({
         </div>
       ) : null}
 
-      <PanelSection label="Versions">
+      <PanelSection label={t("history.versions")}>
         <div className={cn(PANEL, "p-1.5")}>
-          <ol aria-label="Versions">
+          <ol aria-label={t("history.versions")}>
             {versions.map((version, index) => {
               const isOpen = version === selected;
               const isCurrent = version === current;
@@ -241,7 +242,7 @@ export function WorkflowHistory({
                               ) : (
                                 <Eye className="h-4 w-4" aria-hidden />
                               )}
-                              {isPreviewed ? "Stop preview" : "Preview"}
+                              {isPreviewed ? t("history.stopPreview") : t("history.preview")}
                             </button>
                             {!isCurrent ? (
                               <button
@@ -256,7 +257,7 @@ export function WorkflowHistory({
                                 ) : (
                                   <RotateCcw className="h-4 w-4" aria-hidden />
                                 )}
-                                Restore this version
+                                {t("history.restoreThis")}
                               </button>
                             ) : null}
                           </div>
@@ -279,7 +280,7 @@ export function WorkflowHistory({
                 {history.loadingMore ? (
                   <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
                 ) : null}
-                Show older versions
+                {t("history.showOlder")}
               </button>
             </div>
           ) : null}
@@ -288,8 +289,7 @@ export function WorkflowHistory({
 
       <p className="flex items-start gap-2 px-1 text-xs text-muted-foreground">
         <History className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary/70" aria-hidden />
-        Every save of {workflowName} is kept. Restoring one saves it again as a new version; nothing
-        is deleted.
+        {t("history.footer", { name: workflowName })}
       </p>
     </div>
   );
@@ -309,11 +309,12 @@ function CompareWith({
   value: number | null;
   onChange: (versionNo: number) => void;
 }) {
+  const { t } = useTranslation(["workflows", "common"]);
   const id = `workflow-version-${versionNo}-compare`;
   return (
     <div className="flex flex-wrap items-center gap-2">
       <label htmlFor={id} className="text-xs font-medium text-muted-foreground">
-        Compare with
+        {t("history.compareWith")}
       </label>
       <Select
         value={value === null ? "" : String(value)}
@@ -324,7 +325,7 @@ function CompareWith({
           // A compact filter in the header row: a chip (pill), not a form field.
           className="h-8 w-auto min-w-[10rem] gap-2 rounded-full border-border/60 bg-background/80 px-3 text-xs"
         >
-          <SelectValue placeholder="Choose a version" />
+          <SelectValue placeholder={t("history.chooseVersion")} />
         </SelectTrigger>
         <SelectContent className="rounded-xl border border-border/60 bg-popover text-popover-foreground shadow-lg">
           {versions
@@ -332,9 +333,9 @@ function CompareWith({
             .map((v) => (
               <SelectItem key={v.versionNo} value={String(v.versionNo)} className="rounded-lg">
                 <span className="flex items-baseline gap-2">
-                  <span className="font-medium">Version {v.versionNo}</span>
+                  <span className="font-medium">{t("history.version", { n: v.versionNo })}</span>
                   <span className="text-xs text-muted-foreground">
-                    {v.versionNo === currentVersionNo ? "Current" : workflowVersionKindLabel(v)}
+                    {v.versionNo === currentVersionNo ? t("history.current") : workflowVersionKindLabel(v)}
                   </span>
                 </span>
               </SelectItem>
@@ -363,6 +364,7 @@ function VersionRow({
   open: boolean;
   onToggle: () => void;
 }) {
+  const { t } = useTranslation(["workflows", "common"]);
   const when = formatVersionTime(version.createdAt);
   return (
     <button
@@ -380,16 +382,16 @@ function VersionRow({
     >
       <span className="min-w-0 flex-1">
         <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-          <span className="text-sm font-semibold text-foreground">Version {version.versionNo}</span>
+          <span className="text-sm font-semibold text-foreground">{t("history.version", { n: version.versionNo })}</span>
           {isCurrent ? (
             <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-semibold text-primary">
-              Current
+              {t("history.current")}
             </span>
           ) : null}
           {isPreviewed ? (
             <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold text-foreground">
               <Eye className="h-3 w-3" aria-hidden />
-              Previewing
+              {t("history.previewing")}
             </span>
           ) : null}
         </span>
@@ -424,6 +426,7 @@ function VersionBody({
   selected: WorkflowVersionSummary;
   previous: WorkflowVersionSummary | null;
 }) {
+  const { t } = useTranslation(["workflows", "common"]);
   const mine = history.details[selected.versionNo];
   const other = previous ? history.details[previous.versionNo] : undefined;
   // Older on the left, newer on the right, whichever of the two was opened.
@@ -439,8 +442,8 @@ function VersionBody({
     return (
       <p className="text-sm text-muted-foreground">
         {selected.versionNo === 1
-          ? `The first version of ${workflowName}, as it was created. There is nothing earlier to compare it with.`
-          : "Show older versions to compare this one with the version before it."}
+          ? t("history.firstVersion", { name: workflowName })
+          : t("history.showOlderToCompare")}
       </p>
     );
   }
@@ -450,13 +453,13 @@ function VersionBody({
   if (failed.length) {
     return (
       <div className="flex flex-wrap items-center gap-2">
-        <p className="text-sm text-muted-foreground">Could not load this version&apos;s changes.</p>
+        <p className="text-sm text-muted-foreground">{t("history.changesFailed")}</p>
         <button
           type="button"
           onClick={() => failed.forEach((no) => void history.loadVersion(no))}
           className={ROW_BUTTON}
         >
-          Try again
+          {t("common:actions.retry")}
         </button>
       </div>
     );
@@ -464,7 +467,7 @@ function VersionBody({
 
   if (!comparison) {
     return (
-      <div className="space-y-2.5" aria-busy="true" aria-label="Loading changes">
+      <div className="space-y-2.5" aria-busy="true" aria-label={t("history.loadingChanges")}>
         <Skeleton className="h-4 w-1/3 bg-muted/70" />
         <Skeleton className="h-16 w-full rounded-2xl bg-muted/60" />
       </div>
@@ -475,18 +478,18 @@ function VersionBody({
     <div className="space-y-3">
       <p className="text-xs text-muted-foreground">
         {otherIsOlder
-          ? `Changes since version ${previous.versionNo}.`
-          : `Changes from this version to version ${previous.versionNo}.`}
+          ? t("history.changesSince", { n: previous.versionNo })
+          : t("history.changesTo", { n: previous.versionNo })}
       </p>
       {isEmptyWorkflowComparison(comparison) ? (
         <p className="text-sm text-muted-foreground">
-          Nothing in the workflow differs from version {previous.versionNo}.
+          {t("history.noDiff", { n: previous.versionNo })}
         </p>
       ) : (
         <>
           {isLayoutOnlyComparison(comparison) ? (
             <p className="text-sm text-muted-foreground">
-              Only the layout changed — the workflow runs the same as version {previous.versionNo}.
+              {t("history.layoutOnly", { n: previous.versionNo })}
             </p>
           ) : null}
           <WorkflowVersionChanges comparison={comparison} />
@@ -497,8 +500,9 @@ function VersionBody({
 }
 
 function HistorySkeleton() {
+  const { t } = useTranslation(["workflows", "common"]);
   return (
-    <div aria-busy="true" aria-label="Loading history">
+    <div aria-busy="true" aria-label={t("history.loading")}>
       <div className={cn(PANEL, "space-y-1 p-1.5")}>
         {[0, 1, 2].map((i) => (
           <div key={i} className="flex gap-3 px-3 py-2.5">

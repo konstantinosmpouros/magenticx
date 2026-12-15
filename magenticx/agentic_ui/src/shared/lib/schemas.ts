@@ -2646,6 +2646,15 @@ export const OnboardingLessonStateSchema = z.enum(["done", "skipped"]);
 // `{"lessons": {...}, "hidden": bool}` from GET/PATCH /preferences/{user}/onboarding.
 // Lenient on the lessons: an id or state this build does not know (a newer
 // bridge) is dropped rather than failing the whole card.
+/**
+ * `GET`/`PUT /preferences/{user}/ui-language` (plan 54): the interface
+ * language, or null for "Auto" (follow the browser). A code this build does
+ * not ship reads as null, never an error.
+ */
+export const UiLanguageStateSchema = z.object({
+  uiLanguage: z.enum(["en", "el", "de", "es", "fr", "it", "pt"]).nullable().catch(null),
+});
+
 export const OnboardingStateSchema = z.object({
   lessons: z
     .record(z.string(), z.unknown())

@@ -20,6 +20,7 @@ import {
   VIEW_MOTION,
 } from "@/features/workflows/lib/consts";
 import { branchPreview, formatNumber, isHttpUrl } from "@/features/workflows/lib/valueView";
+import { useTranslation } from "react-i18next";
 
 const isBranch = (value: unknown): value is Record<string, unknown> | unknown[] =>
   typeof value === "object" && value !== null;
@@ -34,6 +35,7 @@ const TEXT_BUTTON =
   "inline-flex items-center rounded-md px-1.5 text-xs font-medium text-primary transition-colors focus-ring [@media(hover:hover)]:hover:bg-primary/10";
 
 function LongText({ text }: { text: string }) {
+  const { t } = useTranslation("workflows");
   const [open, setOpen] = React.useState(false);
   const long = text.length > JSON_STRING_PREVIEW || text.split("\n").length > JSON_STRING_LINES;
   return (
@@ -53,7 +55,7 @@ function LongText({ text }: { text: string }) {
           onClick={() => setOpen((current) => !current)}
           className={cn(TEXT_BUTTON, "-ml-1.5 mt-0.5", ROW)}
         >
-          {open ? "Show less" : `Show more · ${formatNumber(text.length)} chars`}
+          {open ? t("tree.showLess") : t("tree.showMoreChars", { count: text.length, chars: formatNumber(text.length) })}
         </button>
       ) : null}
     </span>
@@ -63,6 +65,7 @@ function LongText({ text }: { text: string }) {
 /** One plain value, by its type. */
 export function TreeLeaf({ value }: { value: unknown }) {
   if (value === null || value === undefined) {
+    // eslint-disable-next-line no-restricted-syntax -- the JSON literal, not UI copy
     return <span className="font-mono text-xs italic leading-5 text-muted-foreground/80">null</span>;
   }
   if (typeof value === "boolean") {
@@ -121,6 +124,7 @@ type LevelProps = { value: Record<string, unknown> | unknown[]; depth: number; o
 
 /** One level's entries, paged. */
 function Level({ value, depth, openDepth }: LevelProps) {
+  const { t } = useTranslation("workflows");
   const entries = React.useMemo(() => entriesOf(value), [value]);
   const [shown, setShown] = React.useState(TREE_PAGE_SIZE);
   const index = Array.isArray(value);
@@ -149,10 +153,10 @@ function Level({ value, depth, openDepth }: LevelProps) {
             onClick={() => setShown((current) => current + TREE_PAGE_SIZE)}
             className={cn(TEXT_BUTTON, "-ml-1.5", ROW)}
           >
-            Show {Math.min(rest, TREE_PAGE_SIZE)} more
+            {t("tree.showNextMore", { count: Math.min(rest, TREE_PAGE_SIZE) })}
           </button>
           <span className="text-[11px] tabular-nums text-muted-foreground/70">
-            {shown} of {entries.length}
+            {t("tree.shownOf", { shown, total: entries.length })}
           </span>
         </li>
       ) : null}

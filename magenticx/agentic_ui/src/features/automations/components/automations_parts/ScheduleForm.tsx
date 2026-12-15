@@ -1,5 +1,6 @@
 import * as React from "react";
 import { Building2, CircleAlert, Loader2 } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 import type {
   Agent,
@@ -30,10 +31,7 @@ type ScheduleFormProps = {
 };
 
 // Where each run's answer lands. The labels say it; no hint line under them.
-const TARGET_MODES: { id: TaskTargetMode; label: string }[] = [
-  { id: "fresh", label: "New chat each run" },
-  { id: "bound", label: "One ongoing chat" },
-];
+const TARGET_MODES: readonly TaskTargetMode[] = ["fresh", "bound"];
 
 const fieldClass =
   "w-full rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground outline-none transition-[border-color,box-shadow] placeholder:text-muted-foreground/80 focus-visible:border-primary/60 focus-visible:ring-4 focus-visible:ring-primary/15 aria-[invalid=true]:border-destructive aria-[invalid=true]:focus-visible:ring-destructive/15";
@@ -96,11 +94,12 @@ function Field({
   hint?: React.ReactNode;
   children: React.ReactNode;
 }) {
+  const { t } = useTranslation(["automations", "common"]);
   return (
     <div className="space-y-1.5">
       <label htmlFor={htmlFor} className="block text-[12.5px] text-muted-foreground">
         {label}
-        {optional ? <span className="font-normal text-muted-foreground"> (optional)</span> : null}
+        {optional ? <span className="font-normal text-muted-foreground"> {t("form.optional")}</span> : null}
       </label>
       {children}
       {error ? (
@@ -134,6 +133,7 @@ export default function ScheduleForm({
   onSubmit,
   onCancel,
 }: ScheduleFormProps) {
+  const { t } = useTranslation(["automations", "common"]);
   const init = initial;
   const activeAgents = React.useMemo(() => agents.filter((a) => a.isActive), [agents]);
   const agentOptions = activeAgents.length ? activeAgents : agents;
@@ -158,9 +158,9 @@ export default function ScheduleForm({
   const timing = useScheduleTiming(init, now);
 
   const errors: Errors = {};
-  if (!agentId) errors.agent = "Pick an agent.";
-  if (!prompt.trim()) errors.prompt = "Add an instruction to create the schedule.";
-  if (!approvalMode) errors.approval = "Choose when a run asks first.";
+  if (!agentId) errors.agent = t("form.errors.agent");
+  if (!prompt.trim()) errors.prompt = t("form.errors.prompt");
+  if (!approvalMode) errors.approval = t("form.errors.approval");
   const shown = attempted ? errors : {};
   const shownTiming = attempted ? timing.errors : {};
   const stepState = (problems: (string | undefined)[], complete: boolean): StepState =>
@@ -197,8 +197,8 @@ export default function ScheduleForm({
       className="flex min-h-0 flex-1 flex-col"
     >
       <div className="scrollbar-muted min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-6">
-        <Step step={1} title="Task" state={taskState}>
-          <Field label="Agent" htmlFor="task-agent" error={shown.agent}>
+        <Step step={1} title={t("form.steps.task")} state={taskState}>
+          <Field label={t("form.agent")} htmlFor="task-agent" error={shown.agent}>
             <Select value={agentId} onValueChange={setAgentId}>
               <SelectTrigger
                 id="task-agent"
@@ -206,7 +206,7 @@ export default function ScheduleForm({
                 aria-invalid={Boolean(shown.agent)}
                 className="h-10 rounded-xl border-border bg-background px-3 focus:ring-0 focus-visible:ring-4 focus-visible:ring-primary/15 focus-visible:ring-offset-0 aria-[invalid=true]:border-destructive"
               >
-                <SelectValue placeholder="Choose an agent" />
+                <SelectValue placeholder={t("form.chooseAgent")} />
               </SelectTrigger>
               <SelectContent className="z-[93] rounded-xl border border-border/60 bg-popover shadow-lg">
                 {agentOptions.map((agent) => {
@@ -224,44 +224,44 @@ export default function ScheduleForm({
             </Select>
           </Field>
 
-          <Field label="Instruction" htmlFor="task-prompt" error={shown.prompt}>
+          <Field label={t("form.instruction")} htmlFor="task-prompt" error={shown.prompt}>
             <textarea
               id="task-prompt"
               data-tour="schedule-prompt"
               value={prompt}
               onChange={(e) => setPrompt(e.target.value)}
-              placeholder="What should the agent do each run?"
+              placeholder={t("form.instructionPlaceholder")}
               rows={3}
               aria-invalid={Boolean(shown.prompt)}
               className={cn(fieldClass, "min-h-[5rem] resize-y leading-relaxed")}
             />
           </Field>
 
-          <Field label="Name" htmlFor="task-title" optional>
+          <Field label={t("form.name")} htmlFor="task-title" optional>
             <input
               id="task-title"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="Daily news digest"
+              placeholder={t("form.namePlaceholder")}
               className={fieldClass}
             />
           </Field>
         </Step>
 
-        <Step step={2} title="Timing" state={timingState}>
+        <Step step={2} title={t("form.steps.timing")} state={timingState}>
           <ScheduleTimingStep timing={timing} shown={shownTiming} now={now} />
         </Step>
 
-        <Step step={3} title="Results" state="done">
+        <Step step={3} title={t("form.steps.results")} state="done">
           <Segmented
-            ariaLabel="Results"
+            ariaLabel={t("form.steps.results")}
             value={targetMode}
-            options={TARGET_MODES}
+            options={TARGET_MODES.map((id) => ({ id, label: t(`target.${id}`) }))}
             onChange={setTargetMode}
           />
         </Step>
 
-        <Step step={4} title="Approvals" state={approvalState}>
+        <Step step={4} title={t("form.steps.approvals")} state={approvalState}>
           <ApprovalRadioList
             value={approvalMode}
             onChange={setApprovalMode}
@@ -297,7 +297,7 @@ export default function ScheduleForm({
               "h-10 px-4 text-sm max-sm:flex-1 max-sm:border max-sm:border-border",
             )}
           >
-            Cancel
+            {t("common:actions.cancel")}
           </button>
           <button
             type="submit"
@@ -306,7 +306,7 @@ export default function ScheduleForm({
             className={cn(PRIMARY_BUTTON, "h-10 max-sm:flex-[2]")}
           >
             {submitting ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : null}
-            {submitLabel ?? "Create schedule"}
+            {submitLabel ?? t("dialog.createSchedule")}
           </button>
         </div>
       </div>

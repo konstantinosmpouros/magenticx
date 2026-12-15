@@ -1,3 +1,4 @@
+import { i18n } from "@/shared/lib/i18n";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { deleteWorkflowPin, listWorkflowPins, setWorkflowPin } from "@/shared/lib/api";
@@ -44,14 +45,14 @@ export function usePins(workflowId: string | null) {
     async (nodeId: string, output: unknown, sourceRunId?: string | null): Promise<string | null> => {
       const tooLarge = pinSizeError(output);
       if (tooLarge) return tooLarge;
-      if (!userId || !workflowId) return "The workflow isn't saved yet: try again in a moment.";
+      if (!userId || !workflowId) return i18n.t("workflows:errors.notSavedYet");
       setBusy(nodeId);
       try {
         const saved = await setWorkflowPin(userId, workflowId, nodeId, output, sourceRunId);
         setPins((current) => ({ ...current, [nodeId]: { ...saved, nodeId: saved.nodeId || nodeId } }));
         return null;
       } catch (error) {
-        return error instanceof Error && error.message ? error.message : "The output could not be pinned.";
+        return error instanceof Error && error.message ? error.message : i18n.t("workflows:errors.pin");
       } finally {
         setBusy(null);
       }
@@ -71,7 +72,7 @@ export function usePins(workflowId: string | null) {
         });
         return null;
       } catch (error) {
-        return error instanceof Error && error.message ? error.message : "The pin could not be removed.";
+        return error instanceof Error && error.message ? error.message : i18n.t("workflows:errors.unpin");
       } finally {
         setBusy(null);
       }

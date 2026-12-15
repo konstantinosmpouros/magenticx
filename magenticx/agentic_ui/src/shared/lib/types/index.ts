@@ -22,6 +22,7 @@ export type * from "./skills";
 export type * from "./plugins";
 export type * from "./memories";
 export type * from "./preferences";
+export type * from "./i18n";
 export type * from "./voice";
 export type * from "./conversations";
 export type * from "./sharing";

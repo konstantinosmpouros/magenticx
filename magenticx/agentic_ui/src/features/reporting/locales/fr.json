@@ -1,0 +1,53 @@
+{
+  "dialog": {
+    "close": "Fermer la fenêtre de signalement",
+    "titleResponse": "Signaler la réponse",
+    "titleConversation": "Signaler la conversation",
+    "contextResponse": "Réponse de l’assistant",
+    "contextConversation": "Conversation complète",
+    "introResponse": "Ce signalement sera joint à la réponse de l’assistant sélectionnée.",
+    "introConversation": "Ce signalement sera joint à l’ensemble de la conversation.",
+    "conversation": "Conversation",
+    "selectedResponse": "Réponse sélectionnée",
+    "reason": "Motif",
+    "required": "Obligatoire",
+    "reasonGroup": "Motif du signalement",
+    "details": "Détails",
+    "detailsPlaceholder": "Ajoutez tout contexte qui nous aiderait à l’examiner plus vite.",
+    "submitting": "Envoi...",
+    "submit": "Envoyer le signalement",
+    "logo": "Logo {{product}}"
+  },
+  "reasons": {
+    "unsafe": "Dangereux",
+    "wrong": "Erroné",
+    "policy": "Règles",
+    "bug": "Bug",
+    "spam": "Spam",
+    "abuse": "Abus",
+    "privacy": "Confidentialité",
+    "other": "Autre"
+  },
+  "toasts": {
+    "noConversation": {
+      "title": "Aucune conversation sélectionnée",
+      "description": "Sélectionnez d’abord une conversation à signaler."
+    },
+    "notSignedIn": {
+      "title": "Non connecté",
+      "description": "Vous devez être connecté pour signaler des conversations."
+    },
+    "responseReported": {
+      "title": "Réponse signalée",
+      "description": "Merci. Nous avons enregistré ce signalement de réponse pour examen."
+    },
+    "conversationReported": {
+      "title": "Conversation signalée",
+      "description": "Merci. Nous avons enregistré ce signalement de conversation pour examen."
+    },
+    "submitFailed": {
+      "title": "Échec de l’envoi du signalement",
+      "description": "Une erreur est survenue lors de l’envoi du signalement. Veuillez réessayer."
+    }
+  }
+}

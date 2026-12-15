@@ -4,6 +4,7 @@
  * (no files yet, or none matching the filters) and a failed load.
  */
 import { MessageSquarePlus, RotateCw } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 import { cn } from "@/shared/lib/utils";
 import type { ArtifactsView } from "@/shared/lib/types";
@@ -21,8 +22,9 @@ const PANEL = "rounded-[1.4rem] bg-muted/50 px-6 py-10 text-center";
 const SKELETON_SECTIONS = [2, 4];
 
 export function ArtifactsSkeleton({ view }: { view: ArtifactsView }) {
+  const { t } = useTranslation(["artifacts", "common"]);
   return (
-    <div aria-busy="true" aria-label="Loading files" className={view === "list" ? "pt-6" : "pt-4"}>
+    <div aria-busy="true" aria-label={t("states.loading")} className={view === "list" ? "pt-6" : "pt-4"}>
       {SKELETON_SECTIONS.map((count, section) => (
         <div key={section} className={cn(section > 0 && (view === "list" ? "pt-6" : "pt-4"))}>
           <Skeleton className="mb-3.5 h-3 w-28 rounded" />
@@ -73,22 +75,23 @@ export function ArtifactsEmpty({
   onClearFilters: () => void;
   onStartChat: () => void;
 }) {
+  const { t } = useTranslation(["artifacts", "common"]);
   return (
     <div className={PANEL} data-testid="artifacts-empty" data-tour="artifacts-list">
       {filtered ? (
         <>
-          <p className="text-sm text-muted-foreground">No files match.</p>
+          <p className="text-sm text-muted-foreground">{t("states.noMatch")}</p>
           <Button type="button" variant="outline" onClick={onClearFilters} className="mt-3.5 rounded-full border-border">
-            Clear filters
+            {t("filters.clear")}
           </Button>
         </>
       ) : (
         <>
-          <p className="text-base font-semibold text-foreground">No files yet</p>
-          <p className="mt-1 text-sm text-muted-foreground">Files you upload or agents create appear here.</p>
+          <p className="text-base font-semibold text-foreground">{t("states.emptyTitle")}</p>
+          <p className="mt-1 text-sm text-muted-foreground">{t("states.emptyBody")}</p>
           <Button type="button" onClick={onStartChat} className="mt-4 rounded-full">
             <MessageSquarePlus aria-hidden />
-            New chat
+            {t("states.newChat")}
           </Button>
         </>
       )}
@@ -98,13 +101,14 @@ export function ArtifactsEmpty({
 
 /** The list could not load. */
 export function ArtifactsError({ message, onRetry }: { message: string; onRetry: () => void }) {
+  const { t } = useTranslation(["artifacts", "common"]);
   return (
     <div className={PANEL} role="alert">
-      <p className="text-base font-semibold text-foreground">Couldn't load your files</p>
+      <p className="text-base font-semibold text-foreground">{t("states.errorTitle")}</p>
       <p className="mt-1 text-sm text-muted-foreground">{message}</p>
       <Button type="button" variant="outline" onClick={onRetry} className="mt-4 rounded-full border-border">
         <RotateCw aria-hidden />
-        Try again
+        {t("common:actions.retry")}
       </Button>
     </div>
   );

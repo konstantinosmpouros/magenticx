@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { i18n } from "@/shared/lib/i18n";
+
 import { getUsageConversations } from "@/shared/lib/api";
 import type { UsageConversationSort, UsageRange } from "@/shared/lib/api";
 import type { UsageConversationPage, UsageConversationRow } from "@/shared/lib/types";
@@ -62,7 +64,7 @@ export function useUsageConversationList(userId: string | null, filters: UsageCo
       setCursor(page.nextCursor);
       setLoaded(true);
     } catch (err) {
-      if (request === requestRef.current) setError(err instanceof Error ? err.message : "Failed to load conversations");
+      if (request === requestRef.current) setError(err instanceof Error ? err.message : i18n.t("settings:errors.loadConversations"));
     } finally {
       if (request === requestRef.current) setLoading(false);
     }
@@ -78,7 +80,7 @@ export function useUsageConversationList(userId: string | null, filters: UsageCo
       setItems((previous) => [...previous, ...page.items]);
       setCursor(page.nextCursor);
     } catch (err) {
-      if (request === requestRef.current) setError(err instanceof Error ? err.message : "Failed to load more");
+      if (request === requestRef.current) setError(err instanceof Error ? err.message : i18n.t("settings:errors.loadMore"));
     } finally {
       setLoadingMore(false);
     }

@@ -1,6 +1,7 @@
 import * as React from "react";
 
 import { fieldDomId, slugFromLabel } from "@/features/workflows/lib/builder/ids";
+import { useTranslation } from "react-i18next";
 
 /**
  * The step's name in the wizard's header, edited in place and sized to its
@@ -29,6 +30,7 @@ export function StepNameInput({
   onLabel: (label: string) => void;
   onRename: (to: string) => void;
 }) {
+  const { t } = useTranslation("workflows");
   // The name as it was when the field took focus: the id follows only a name that changed.
   const atFocus = React.useRef<string | null>(null);
   const commit = () => {
@@ -41,7 +43,7 @@ export function StepNameInput({
   return (
     <input
       id={fieldDomId(nodeId, "label")}
-      aria-label="Step name"
+      aria-label={t("stepWizard.name")}
       value={label}
       placeholder={placeholder}
       maxLength={120}

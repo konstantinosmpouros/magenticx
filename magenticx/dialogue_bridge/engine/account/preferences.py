@@ -5,13 +5,16 @@ the default), so a stale stored value never reaches the client. Voice mode has
 no language preference: its languages are inferred per session
 (``engine.inference.voice_languages``). The caller owns the transaction: ``save_preferences`` stages the row and
 the route commits.
+
+The interface language (plan 54) rides along on the read but is written only by
+``set_ui_language``: the full-replace save leaves it as stored.
 """
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.database import UserPreferencesTable
 from engine.inference.voice import normalize_realtime_voice
-from schema import UserPreferences
+from schema import UserPreferences, normalize_ui_language
 
 
 async def load_preferences(db: AsyncSession, user_id: str) -> UserPreferences | None:
@@ -32,6 +35,7 @@ async def load_preferences(db: AsyncSession, user_id: str) -> UserPreferences | 
         "personality": row.personality,
         "custom_instructions": row.custom_instructions if isinstance(row.custom_instructions, dict) else {},
         "voice_mode_voice": normalize_realtime_voice(row.voice_mode_voice),
+        "ui_language": row.ui_language,
     }
     return UserPreferences.model_validate(payload)
 
@@ -80,4 +84,31 @@ async def save_preferences(db: AsyncSession, user_id: str, payload: UserPreferen
         personality=payload.personality,
         customInstructions=payload.customInstructions,
         voiceModeVoice=voice_mode_voice,
+        # Not part of this write: echo what is stored, so the client never
+        # reads "Auto" back after saving an unrelated setting.
+        uiLanguage=existing.ui_language if existing else None,
     )
+
+
+async def load_ui_language(db: AsyncSession, user_id: str) -> str | None:
+    """The stored interface language, or None (no row, NULL, or a code this build does not ship)."""
+    result = await db.execute(
+        select(UserPreferencesTable.ui_language).where(UserPreferencesTable.user_id == user_id)
+    )
+    return normalize_ui_language(result.scalar_one_or_none())
+
+
+async def set_ui_language(db: AsyncSession, user_id: str, code: str | None) -> str | None:
+    """Stage the user's interface language (None = follow the browser); return it as stored.
+
+    Creates the row with every other column at its default when the user never
+    saved a preference. Not committed — the route commits.
+    """
+    stored = normalize_ui_language(code)
+    result = await db.execute(select(UserPreferencesTable).where(UserPreferencesTable.user_id == user_id))
+    existing: UserPreferencesTable | None = result.scalar_one_or_none()
+    if existing:
+        existing.ui_language = stored
+    else:
+        db.add(UserPreferencesTable(user_id=user_id, ui_language=stored))
+    return stored

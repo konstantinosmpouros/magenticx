@@ -5,6 +5,7 @@ import {
   revokeSharedConversationLink,
   shareConversation,
 } from "@/shared/lib/api";
+import { i18n } from "@/shared/lib/i18n";
 import { toastError } from "@/shared/lib/toast";
 import type {
   ConversationDetail,
@@ -83,16 +84,16 @@ export function createShareConversationHandlers(ctx: ShareConversationHandlersCt
   ) => {
     if (!userId || !currentConversation?.id) {
       toast({
-        title: "No conversation selected",
-        description: "Open a conversation before sharing.",
+        title: i18n.t("sharing:toasts.noConversation.title"),
+        description: i18n.t("sharing:toasts.noConversation.description"),
         duration: 2000,
       });
       return;
     }
     if (message.sender !== "ai") {
       toast({
-        title: "Unable to share",
-        description: "Only AI messages can create a share link.",
+        title: i18n.t("sharing:toasts.unableToShare"),
+        description: i18n.t("sharing:toasts.onlyAiMessages"),
         variant: "destructive",
         duration: 2500,
       });
@@ -117,17 +118,17 @@ export function createShareConversationHandlers(ctx: ShareConversationHandlersCt
         await navigator.clipboard.writeText(absoluteUrl);
       }
       toast({
-        title: "Share link ready",
+        title: i18n.t("sharing:toasts.linkReady.title"),
         description:
           mode === "message"
-            ? "The selected response link was copied to your clipboard."
+            ? i18n.t("sharing:toasts.linkReady.message")
             : mode === "branch"
-              ? "The thread-up-to-response link was copied to your clipboard."
-              : "The full conversation link was copied to your clipboard.",
+              ? i18n.t("sharing:toasts.linkReady.branch")
+              : i18n.t("sharing:toasts.linkReady.full"),
         duration: 2600,
       });
     } catch (error) {
-      toastError(toast, "Failed to share conversation", error, { duration: 3000 });
+      toastError(toast, i18n.t("sharing:toasts.shareFailed"), error, { duration: 3000 });
     }
   };
 
@@ -146,7 +147,7 @@ export function createShareConversationHandlers(ctx: ShareConversationHandlersCt
     if (!shareDialogUrl) return;
     void navigator.clipboard?.writeText(shareDialogUrl);
     setIsShareCopyPulse(true);
-    toast({ title: "Share link copied", duration: 1800 });
+    toast({ title: i18n.t("sharing:toasts.linkCopied"), duration: 1800 });
   };
 
   const openShareDialog = (message: MessageOut) => {
@@ -171,8 +172,14 @@ export function createShareConversationHandlers(ctx: ShareConversationHandlersCt
   const latestShareableAnswer = (action: "share" | "export"): MessageOut | null => {
     if (!currentConversation?.id || currentConversation.id.startsWith("shared:")) {
       toast({
-        title: action === "share" ? "Unable to share" : "Unable to export",
-        description: `Open one of your conversations before ${action === "share" ? "sharing" : "exporting"}.`,
+        title:
+          action === "share"
+            ? i18n.t("sharing:toasts.unableToShare")
+            : i18n.t("sharing:toasts.unableToExport"),
+        description:
+          action === "share"
+            ? i18n.t("sharing:toasts.openOwnBeforeShare")
+            : i18n.t("sharing:toasts.openOwnBeforeExport"),
         variant: "destructive",
         duration: 2500,
       });
@@ -190,8 +197,14 @@ export function createShareConversationHandlers(ctx: ShareConversationHandlersCt
 
     if (!answer) {
       toast({
-        title: action === "share" ? "Unable to share yet" : "Unable to export yet",
-        description: `Wait for an AI response before ${action === "share" ? "sharing" : "exporting"} the full conversation.`,
+        title:
+          action === "share"
+            ? i18n.t("sharing:toasts.unableToShareYet")
+            : i18n.t("sharing:toasts.unableToExportYet"),
+        description:
+          action === "share"
+            ? i18n.t("sharing:toasts.waitBeforeShare")
+            : i18n.t("sharing:toasts.waitBeforeExport"),
         variant: "destructive",
         duration: 2500,
       });
@@ -252,17 +265,17 @@ export function createShareConversationHandlers(ctx: ShareConversationHandlersCt
         activeBranchPath,
       );
       toast({
-        title: "PDF export ready",
+        title: i18n.t("sharing:toasts.pdfReady.title"),
         description:
           shareForceFullConversation || shareMode === "full"
-            ? "The full conversation PDF has been downloaded."
+            ? i18n.t("sharing:toasts.pdfReady.full")
             : shareMode === "branch"
-              ? "The conversation up to this response has been downloaded."
-              : "The selected response PDF has been downloaded.",
+              ? i18n.t("sharing:toasts.pdfReady.branch")
+              : i18n.t("sharing:toasts.pdfReady.message"),
         duration: 2400,
       });
     } catch (error) {
-      toastError(toast, "PDF export failed", error, { duration: 3000 });
+      toastError(toast, i18n.t("sharing:toasts.pdfFailed"), error, { duration: 3000 });
     } finally {
       setIsExportingSharePdf(false);
     }
@@ -275,9 +288,13 @@ export function createShareConversationHandlers(ctx: ShareConversationHandlersCt
     setIsExportingSharePdf(true);
     try {
       await downloadConversationPdfExport(userId, currentConversation.id, answer.id, "full", activeBranchPath);
-      toast({ title: "PDF export ready", description: "The full conversation PDF has been downloaded.", duration: 2400 });
+      toast({
+        title: i18n.t("sharing:toasts.pdfReady.title"),
+        description: i18n.t("sharing:toasts.pdfReady.full"),
+        duration: 2400,
+      });
     } catch (error) {
-      toastError(toast, "PDF export failed", error, { duration: 3000 });
+      toastError(toast, i18n.t("sharing:toasts.pdfFailed"), error, { duration: 3000 });
     } finally {
       setIsExportingSharePdf(false);
     }
@@ -356,8 +373,8 @@ export function createSharedConversationHandlers(ctx: SharedConversationHandlers
       setSharedConversationsPage(page);
       setSharedConversationsHasMore(items.length >= pageSize);
     } catch (error) {
-      toastError(toast, "Failed to load shared links", error, {
-        description: "There was an error loading shared conversations. Please try again.",
+      toastError(toast, i18n.t("sharing:toasts.loadLinksFailed.title"), error, {
+        description: i18n.t("sharing:toasts.loadLinksFailed.description"),
         duration: 3000,
       });
       if (options?.reset) setSharedConversations([]);
@@ -393,8 +410,8 @@ export function createSharedConversationHandlers(ctx: SharedConversationHandlers
       setCurrentMessage("");
       persistUIState();
     } catch (error) {
-      toastError(toast, "Failed to open conversation", error, {
-        description: "The original conversation could not be loaded.",
+      toastError(toast, i18n.t("sharing:toasts.openFailed.title"), error, {
+        description: i18n.t("sharing:toasts.openFailed.description"),
         duration: 3000,
       });
     } finally {
@@ -413,13 +430,14 @@ export function createSharedConversationHandlers(ctx: SharedConversationHandlers
         ),
       );
       toast({
-        title: "Share link revoked",
-        description: "That link can no longer be accessed.",
+        title: i18n.t("sharing:toasts.revoked.title"),
+        description: i18n.t("sharing:toasts.revoked.description"),
         duration: 2200,
       });
     } catch (error) {
-      toastError(toast, "Failed to revoke link", error, {
-        description: error instanceof Error ? error.message : "Please try again.",
+      toastError(toast, i18n.t("sharing:toasts.revokeFailed.title"), error, {
+        description:
+          error instanceof Error ? error.message : i18n.t("sharing:toasts.revokeFailed.description"),
         duration: 3000,
       });
     }

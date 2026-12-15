@@ -1,3 +1,4 @@
+import { i18n } from "@/shared/lib/i18n";
 import type {
   AsyncTask,
   RunTiming,
@@ -181,19 +182,18 @@ export function groupHasRunningTask(
 
 /** A settled run's time, worded like the thinking blocks': "12s", "1m 12s", "1h 5m". */
 export function formatWorkedDuration(ms: number): string {
-  if (ms < 1000) return "<1s";
+  if (ms < 1000) return i18n.t("chat:duration.lessThanSecond");
   const total = Math.round(ms / 1000);
   const hours = Math.floor(total / 3600);
   const minutes = Math.floor((total % 3600) / 60);
   const seconds = total % 60;
-  if (hours > 0) return `${hours}h ${minutes}m`;
-  return minutes > 0 ? `${minutes}m ${seconds}s` : `${seconds}s`;
+  if (hours > 0) return i18n.t("chat:duration.hm", { h: hours, m: minutes });
+  return minutes > 0 ? i18n.t("chat:duration.ms", { m: minutes, s: seconds }) : i18n.t("chat:duration.s", { s: seconds });
 }
 
-const ENDED_LABEL: Partial<Record<TimelineTerminalStatus, string>> = {
-  cancelled: "Cancelled",
-  failed: "Failed",
-};
+const ENDED_LABEL = { cancelled: "chat:worked.cancelled", failed: "chat:worked.failed" } as const satisfies Partial<
+  Record<TimelineTerminalStatus, string>
+>;
 
 export type WorkedTitle = {
   /** The words: "Worked for", or "Worked" when no times are known. */
@@ -213,8 +213,8 @@ export function workedTitle({
   status?: TimelineTerminalStatus | null;
 }): WorkedTitle {
   return {
-    label: durationMs === null ? "Worked" : "Worked for",
+    label: durationMs === null ? i18n.t("chat:worked.worked") : i18n.t("chat:worked.workedFor"),
     time: durationMs === null ? null : formatWorkedDuration(durationMs),
-    ended: (status && ENDED_LABEL[status]) ?? null,
+    ended: status === "cancelled" || status === "failed" ? i18n.t(ENDED_LABEL[status]) : null,
   };
 }

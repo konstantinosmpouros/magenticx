@@ -5,6 +5,8 @@ import type { WorkflowMemoryMode, WorkflowSpec } from "@/shared/lib/types";
 import { MEMORY_CHOICES, OWN_THREAD } from "@/features/workflows/lib/builder/consts";
 import { sharedWith, threadOptions } from "@/features/workflows/lib/builder/stepData";
 import { ChoiceSelect } from "./Controls";
+import { Trans, useTranslation } from "react-i18next";
+import { formatList } from "@/shared/lib/i18n/format";
 
 /**
  * An llm step's conversation, as one block: whether it remembers its earlier
@@ -37,14 +39,15 @@ export function ConversationField({
   memoryInvalid?: boolean;
   threadInvalid?: boolean;
 }) {
+  const { t } = useTranslation("workflows");
   const choices = MEMORY_CHOICES.filter((choice) => memoryOptions.includes(choice.value));
   const others = spec ? threadOptions(spec, nodeId) : [];
   const own = !thread || thread === nodeId;
   const options = [
-    { value: OWN_THREAD, label: "This step only" },
+    { value: OWN_THREAD, label: t("conversation.own") },
     ...others.map((step) => ({ value: step.id, label: step.label })),
     // A thread naming no llm step (deleted, or typed in JSON): shown so the select says what is stored.
-    ...(!own && !others.some((step) => step.id === thread) ? [{ value: thread, label: `${thread} (not an LLM step)` }] : []),
+    ...(!own && !others.some((step) => step.id === thread) ? [{ value: thread, label: t("conversation.notLlm", { id: thread }) }] : []),
   ];
   const shared = spec ? sharedWith(spec, nodeId) : [];
   const shareId = `${id}-share`;
@@ -52,7 +55,7 @@ export function ConversationField({
   return (
     <div className="space-y-3">
       {memory !== null && choices.length ? (
-        <div role="radiogroup" aria-label="Memory" aria-invalid={memoryInvalid || undefined} className="space-y-1.5">
+        <div role="radiogroup" aria-label={t("conversation.memory")} aria-invalid={memoryInvalid || undefined} className="space-y-1.5">
           {choices.map((choice) => {
             const active = memory === choice.value;
             return (
@@ -79,8 +82,8 @@ export function ConversationField({
                   {active ? <Check className="h-2.5 w-2.5" strokeWidth={3} /> : null}
                 </span>
                 <span className="min-w-0">
-                  <span className="block text-[13px] font-medium text-foreground">{choice.label}</span>
-                  <span className="mt-0.5 block text-xs leading-relaxed text-muted-foreground">{choice.hint}</span>
+                  <span className="block text-[13px] font-medium text-foreground">{t(choice.label)}</span>
+                  <span className="mt-0.5 block text-xs leading-relaxed text-muted-foreground">{t(choice.hint)}</span>
                 </span>
               </button>
             );
@@ -90,7 +93,7 @@ export function ConversationField({
 
       <div>
         <label htmlFor={shareId} className="mb-1.5 block text-xs font-medium text-foreground/80">
-          Share with
+          {t("conversation.shareWith")}
         </label>
         <ChoiceSelect
           id={shareId}
@@ -103,12 +106,17 @@ export function ConversationField({
           <p className="mt-1.5 flex items-start gap-1.5 text-xs leading-relaxed text-muted-foreground">
             <MessagesSquare className="mt-0.5 h-3.5 w-3.5 flex-shrink-0 text-primary/70" aria-hidden />
             <span className="min-w-0 break-words">
-              Shared with: <span className="text-foreground/85">{shared.map((step) => step.label).join(", ")}</span>
+              <Trans
+                t={t}
+                i18nKey="conversation.sharedWith"
+                values={{ names: formatList(shared.map((step) => step.label), "unit") }}
+                components={{ b: <span className="text-foreground/85" /> }}
+              />
             </span>
           </p>
         ) : (
           <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
-            Pick another LLM step to continue its conversation instead of starting this step&apos;s own.
+            {t("conversation.hint")}
           </p>
         )}
       </div>

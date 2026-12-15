@@ -37,6 +37,7 @@ import {
 } from "@/features/workflows/lib/builder/schedule";
 import { ChoiceSelect } from "./Controls";
 import { Field, FieldIssues, SectionHeading, Toggle } from "./FieldShell";
+import { useTranslation } from "react-i18next";
 
 type Issues = readonly WorkflowBuilderIssue[];
 
@@ -63,6 +64,7 @@ function IntervalField({
   onChange: (seconds: number) => void;
   issues: Issues;
 }) {
+  const { t } = useTranslation(["workflows", "common"]);
   const start = intervalFromSeconds(seconds ?? DEFAULT_INTERVAL_SECONDS);
   const [text, setText] = React.useState(String(start.value));
   const [unit, setUnit] = React.useState<ScheduleIntervalUnit>(start.unit);
@@ -83,10 +85,10 @@ function IntervalField({
   const fieldIssues = on(issues, "config.schedule_spec.interval_seconds");
   return (
     <Field
-      label="Repeat every"
+      label={t("scheduleEditor.repeatEvery")}
       htmlFor={id}
       issues={fieldIssues}
-      hint={`At least ${MIN_SCHEDULE_INTERVAL_SECONDS / 60} minutes. Counted from when the workflow is saved.`}
+      hint={t("scheduleEditor.intervalHint", { count: MIN_SCHEDULE_INTERVAL_SECONDS / 60 })}
     >
       <div className="flex flex-wrap items-center gap-2">
         <NumberField
@@ -94,23 +96,23 @@ function IntervalField({
           min={1}
           step="any"
           inputMode="decimal"
-          aria-label="Interval amount"
+          aria-label={t("scheduleEditor.amount")}
           aria-invalid={fieldIssues.length > 0 || undefined}
           value={text}
           onChange={(next) => {
             setText(next);
             onChange(typed(next, unit));
           }}
-          decrementLabel="Decrease the interval"
-          incrementLabel="Increase the interval"
+          decrementLabel={t("scheduleEditor.decrease")}
+          incrementLabel={t("scheduleEditor.increase")}
           className={cn(NUMBER_FIELD, "w-32")}
         />
         <div className="min-w-[12rem] flex-1">
           <Segmented
             size="sm"
-            ariaLabel="Interval unit"
+            ariaLabel={t("scheduleEditor.unit")}
             value={unit}
-            options={INTERVAL_UNITS.map((u) => ({ id: u.id, label: u.label }))}
+            options={INTERVAL_UNITS.map((u) => ({ id: u.id, label: t(`common:schedule.units.${u.id}`) }))}
             onChange={(next) => {
               setUnit(next);
               onChange(typed(text, next));
@@ -146,6 +148,7 @@ export function ScheduleTriggerEditor({
   issues: Issues;
   onChange: (config: Record<string, unknown>) => void;
 }) {
+  const { t } = useTranslation(["workflows", "common"]);
   const read = React.useMemo(() => readScheduleConfig(config), [config]);
   const kind = read.schedule_kind;
   const spec = read.schedule_spec;
@@ -181,24 +184,24 @@ export function ScheduleTriggerEditor({
     <div className="space-y-6" data-testid="schedule-trigger-editor">
       <section className="space-y-3.5">
         <SectionHeading
-          title="When it runs"
+          title={t("wizard.step.runs")}
           aside={
             <span className="flex items-center gap-2">
               <span className="text-xs font-semibold text-foreground/85" aria-hidden>
-                Enabled
+                {t("scheduleEditor.enabled")}
               </span>
               <Toggle
                 id={enabledId}
                 checked={read.enabled}
                 onChange={(enabled) => set({ enabled })}
-                label="Enabled"
+                label={t("scheduleEditor.enabled")}
               />
             </span>
           }
           description={
             read.enabled
-              ? "On: it fires on this schedule once the workflow is saved."
-              : "Off: the schedule is kept but never fires — the workflow runs only when started."
+              ? t("scheduleEditor.onHint")
+              : t("scheduleEditor.offHint")
           }
         />
         <FieldIssues issues={on(issues, "config.enabled")} />
@@ -206,13 +209,13 @@ export function ScheduleTriggerEditor({
         <div className="space-y-1.5">
           <Segmented
             idPrefix={fieldDomId(nodeId, "config.schedule_kind")}
-            ariaLabel="Schedule type"
+            ariaLabel={t("scheduleEditor.type")}
             value={kind}
             options={SCHEDULE_KIND_TABS.map((tab) => {
               const Icon = tab.icon;
               return {
                 id: tab.id,
-                label: tab.label,
+                label: t(tab.label),
                 icon: <Icon className="h-3.5 w-3.5" aria-hidden />,
               };
             })}
@@ -223,14 +226,14 @@ export function ScheduleTriggerEditor({
 
         {kind === "one_off" ? (
           <Field
-            label="Run at"
+            label={t("scheduleEditor.runAt")}
             htmlFor={runAtId}
             issues={runAtIssues}
-            hint="Your local time. A moment that has passed schedules nothing; the workflow can still be run by hand."
+            hint={t("scheduleEditor.runAtHint")}
           >
             <DateTimePicker
               id={runAtId}
-              label="Run at"
+              label={t("scheduleEditor.runAt")}
               invalid={runAtIssues.length > 0}
               min={toLocalInput(new Date(now.getTime() + 60000))}
               value={spec.run_at ? localFromUtcIso(spec.run_at) : ""}
@@ -250,7 +253,7 @@ export function ScheduleTriggerEditor({
           />
         ) : (
           <div className="space-y-3.5">
-            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Common schedules">
+            <div className="flex flex-wrap gap-1.5" role="group" aria-label={t("scheduleEditor.presets")}>
               {SCHEDULE_CRON_PRESETS.map((preset) => (
                 <button
                   key={preset.expr}
@@ -259,16 +262,16 @@ export function ScheduleTriggerEditor({
                   onClick={() => setSpec({ cron_expr: preset.expr })}
                   className={chipClass(cron.trim() === preset.expr)}
                 >
-                  {preset.label}
+                  {t(preset.label)}
                 </button>
               ))}
             </div>
             <Field
-              label="Cron expression"
+              label={t("scheduleEditor.cron")}
               htmlFor={cronId}
               required
               issues={cronIssues}
-              hint="Five fields: minute hour day month weekday."
+              hint={t("scheduleEditor.cronHint")}
             >
               <input
                 id={cronId}
@@ -282,14 +285,14 @@ export function ScheduleTriggerEditor({
               />
             </Field>
             <Field
-              label="Timezone"
+              label={t("scheduleEditor.timezone")}
               htmlFor={tzId}
               issues={on(issues, "config.timezone")}
-              hint="The expression is read in this zone."
+              hint={t("scheduleEditor.timezoneHint")}
             >
               <ChoiceSelect
                 id={tzId}
-                ariaLabel="Timezone"
+                ariaLabel={t("scheduleEditor.timezone")}
                 value={read.timezone ?? "UTC"}
                 options={zones.map((zone) => ({ value: zone, label: zone }))}
                 onChange={(timezone) => set({ timezone })}
@@ -302,26 +305,26 @@ export function ScheduleTriggerEditor({
         <SchedulePreview preview={preview} now={now}>
           {read.enabled ? null : (
             <p className="mt-1.5 text-[11px] font-medium text-muted-foreground">
-              Off — it won&apos;t fire until you turn it on.
+              {t("scheduleEditor.offNote")}
             </p>
           )}
         </SchedulePreview>
 
         <Field
-          label="If a run was missed"
+          label={t("scheduleEditor.missed")}
           issues={on(issues, "config.missed")}
           hint={
             read.missed === "once"
-              ? "When the platform was down at run time: one run when it is back, however many were missed, then the usual times."
-              : "When the platform was down at run time: nothing runs for it; the schedule waits for its next time."
+              ? t("scheduleEditor.missedOnce")
+              : t("scheduleEditor.missedSkip")
           }
         >
           <Segmented
             idPrefix={fieldDomId(nodeId, "config.missed")}
             size="sm"
-            ariaLabel="If a run was missed"
+            ariaLabel={t("scheduleEditor.missed")}
             value={read.missed}
-            options={[...SCHEDULE_MISSED_OPTIONS]}
+            options={SCHEDULE_MISSED_OPTIONS.map((option) => ({ ...option, label: t(option.label) }))}
             onChange={(missed) => set({ missed })}
           />
         </Field>

@@ -1,0 +1,57 @@
+{
+  "toasts": {
+    "error": "Error",
+    "attachmentTooLarge": "Adjunto demasiado grande",
+    "authRequired": {
+      "title": "Autenticación necesaria",
+      "description": "Vuelve a iniciar sesión para continuar."
+    },
+    "sendFailed": "No se pudo enviar el mensaje. Inténtalo de nuevo.",
+    "askFailed": "No se pudo preguntar al agente. Inténtalo de nuevo.",
+    "noConversation": "Ninguna conversación seleccionada",
+    "selectBeforeEdit": "Selecciona una conversación antes de editar mensajes.",
+    "selectBeforeRetry": "Selecciona una conversación antes de reintentar respuestas.",
+    "emptyEdit": {
+      "title": "El mensaje no puede estar vacío",
+      "description": "Añade algo de texto antes de enviar tu edición."
+    },
+    "invalidEdit": {
+      "title": "No se puede editar el mensaje",
+      "description": "Solo se pueden editar mensajes de usuario existentes."
+    },
+    "editFailed": "No se pudo editar el mensaje",
+    "tryAgainSoon": "Inténtalo de nuevo en un momento.",
+    "retryMissingParent": {
+      "title": "No se puede reintentar la respuesta",
+      "description": "A este mensaje le falta el mensaje original."
+    },
+    "retryFailed": "No se pudo reintentar el mensaje",
+    "stopTaskFailed": "No se pudo detener la tarea",
+    "decisionFailed": "No se pudo enviar tu decisión",
+    "decisionStale": "Puede que la ejecución ya haya superado esta aprobación. Recarga la conversación para ver su estado actual.",
+    "cancelQueuedFailed": "No se pudo cancelar el mensaje en cola"
+  },
+  "startErrors": {
+    "rateLimit": {
+      "title": "Límite de ejecuciones alcanzado",
+      "description": "Has alcanzado el número máximo de ejecuciones de agentes por minuto. Espera unos segundos e inténtalo de nuevo."
+    },
+    "buildLimit": {
+      "title": "Límite de creaciones de flujos alcanzado",
+      "description": "Puedes iniciar hasta 10 creaciones de flujos de trabajo por hora. Inténtalo de nuevo {{when}}."
+    },
+    "builderWrongPlace": {
+      "title": "Workflow builder no puede responder aquí",
+      "description": "Solo cambia el borrador de su última respuesta. Envía /workflow para iniciar una nueva creación."
+    },
+    "builderUnavailable": "Workflow builder no disponible"
+  },
+  "retryAfter": {
+    "moment": "en un momento",
+    "minute": "en un minuto",
+    "hour": "en una hora",
+    "minutes_one": "en {{count}} minuto",
+    "minutes_many": "en {{count}} minutos",
+    "minutes_other": "en {{count}} minutos"
+  }
+}

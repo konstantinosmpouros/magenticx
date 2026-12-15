@@ -37,6 +37,7 @@ import {
   CanvasStaleBaseSchema,
 } from "../schemas";
 import { CONVERSATIONS_BASE_PATH } from "./paths";
+import { i18n } from "../i18n";
 
 const documentsUrl = (
   userId: string,
@@ -59,7 +60,7 @@ export async function listConversationDocuments(
 ): Promise<CanvasDocumentSummary[]> {
   return requestJson(documentsUrl(userId, conversationId, messageId, ""), {
     schema: CanvasDocumentListSchema,
-    fallbackMessage: "Failed to load the conversation's documents",
+    fallbackMessage: i18n.t("common:errors.api.failedLoadConversationSDocuments"),
     signal,
   });
 }
@@ -79,7 +80,7 @@ export async function getLatestDocument(
 ): Promise<CanvasDocumentVersion> {
   const data = await requestJson(documentsUrl(userId, conversationId, messageId, "/latest", path), {
     schema: CanvasDocumentVersionSchema,
-    fallbackMessage: "Failed to load the document",
+    fallbackMessage: i18n.t("common:errors.api.failedLoadDocument"),
     signal,
   });
   return CanvasDocumentVersionSchema.parse(data);
@@ -95,7 +96,7 @@ export async function listDocumentVersions(
 ): Promise<CanvasDocumentVersionMeta[]> {
   const data = await requestJson(documentsUrl(userId, conversationId, messageId, "/versions", path), {
     schema: CanvasDocumentVersionsSchema,
-    fallbackMessage: "Failed to load the document's versions",
+    fallbackMessage: i18n.t("common:errors.api.failedLoadDocumentSVersions"),
     signal,
   });
   return data.versions;
@@ -123,8 +124,8 @@ export async function saveDocumentVersion(
       csrf: true,
       body: { path: save.path, base_version: save.baseVersion, content: save.content },
       schema: CanvasDocumentSavedSchema,
-      fallbackMessage: "Failed to save the document",
-      errorMessages: { 429: "Saving too often. Wait a moment, then try again." },
+      fallbackMessage: i18n.t("common:errors.api.failedSaveDocument"),
+      errorMessages: { 429: i18n.t("common:errors.api.savingTooOftenWaitMoment") },
       signal,
     });
     // Re-parsed like the reads: a fail-open body without a version number
@@ -139,7 +140,12 @@ export async function saveDocumentVersion(
   }
 }
 
-const SUGGESTION_ERRORS = { 429: "Saving too often. Wait a moment, then try again." };
+// Getters: read when an error is shown, in the interface language of that moment.
+const SUGGESTION_ERRORS = {
+  get 429() {
+    return i18n.t("common:errors.api.savingTooOftenWaitMoment");
+  },
+};
 
 /**
  * The document's pending suggestion set (plan 44, Phase 4.6), or null when
@@ -154,7 +160,7 @@ export async function getDocumentSuggestion(
   signal?: AbortSignal,
 ): Promise<CanvasDocumentSuggestion | null> {
   const res = await requestRaw(documentsUrl(userId, conversationId, messageId, "/suggestion", path), {
-    fallbackMessage: "Failed to load the suggestions",
+    fallbackMessage: i18n.t("common:errors.api.failedLoadSuggestions"),
     ignoreStatuses: [404],
     signal,
   });
@@ -178,7 +184,7 @@ export async function putDocumentSuggestion(
     method: "PUT",
     csrf: true,
     body: { path: set.path, baseVersion: set.baseVersion, content: set.content },
-    fallbackMessage: "Failed to save the suggestions",
+    fallbackMessage: i18n.t("common:errors.api.failedSaveSuggestions"),
     errorMessages: SUGGESTION_ERRORS,
   });
   if (res.status === 204) return null;
@@ -195,7 +201,7 @@ export async function deleteDocumentSuggestion(
   await requestVoid(documentsUrl(userId, conversationId, messageId, "/suggestion", path), {
     method: "DELETE",
     csrf: true,
-    fallbackMessage: "Failed to discard the suggestions",
+    fallbackMessage: i18n.t("common:errors.api.failedDiscardSuggestions"),
     errorMessages: SUGGESTION_ERRORS,
   });
 }
@@ -213,7 +219,7 @@ export async function getDocumentVersion(
     documentsUrl(userId, conversationId, messageId, `/versions/${encodeURIComponent(String(version))}`, path),
     {
       schema: CanvasDocumentVersionSchema,
-      fallbackMessage: "Failed to load this version of the document",
+      fallbackMessage: i18n.t("common:errors.api.failedLoadVersionDocument"),
       signal,
     },
   );
@@ -232,7 +238,11 @@ export async function getDocumentVersion(
  * `message` becomes the error's (`requestJson` reads it); a 422 without one
  * (FastAPI's shape list) falls back to each call's own words.
  */
-const COMMENT_ERRORS = { 429: "Commenting too often. Wait a moment, then try again." };
+const COMMENT_ERRORS = {
+  get 429() {
+    return i18n.t("common:errors.api.commentingTooOftenWaitMoment");
+  },
+};
 
 /** A document's threads and replies, oldest first; resolved ones included (the canvas filters). */
 export async function listDocumentComments(
@@ -244,7 +254,7 @@ export async function listDocumentComments(
 ): Promise<CanvasComment[]> {
   return requestJson(documentsUrl(userId, conversationId, messageId, "/comments", path), {
     schema: CanvasCommentListSchema,
-    fallbackMessage: "Failed to load the comments",
+    fallbackMessage: i18n.t("common:errors.api.failedLoadComments"),
     signal,
   });
 }
@@ -271,7 +281,7 @@ export async function createDocumentComment(
       ...(draft.parentId ? { parentId: draft.parentId } : {}),
     },
     schema: CanvasCommentSchema,
-    fallbackMessage: "That comment cannot be saved.",
+    fallbackMessage: i18n.t("common:errors.api.commentCannotSaved"),
     errorMessages: COMMENT_ERRORS,
   });
   return CanvasCommentSchema.parse(data);
@@ -292,7 +302,7 @@ export async function updateDocumentComment(
       csrf: true,
       body: patch,
       schema: CanvasCommentSchema,
-      fallbackMessage: "That comment cannot be saved.",
+      fallbackMessage: i18n.t("common:errors.api.commentCannotSaved"),
       errorMessages: COMMENT_ERRORS,
     },
   );
@@ -311,7 +321,7 @@ export async function deleteDocumentComment(
     {
       method: "DELETE",
       csrf: true,
-      fallbackMessage: "Failed to delete the comment",
+      fallbackMessage: i18n.t("common:errors.api.failedDeleteComment"),
       errorMessages: COMMENT_ERRORS,
     },
   );
@@ -351,14 +361,14 @@ export async function exportDocument(
       format: request.format,
       ...(request.version === undefined ? {} : { version: request.version }),
     },
-    fallbackMessage: "The export failed",
+    fallbackMessage: i18n.t("common:errors.api.exportFailed"),
     errorMessages: {
-      429: "Exporting too often. Wait a moment, then try again.",
+      429: i18n.t("common:errors.api.exportingTooOftenWaitMoment"),
       // The box ran the conversion but it made no file.
-      502: "The export failed",
+      502: i18n.t("common:errors.api.exportFailed"),
       // The box can't run (or is busy), or the agents service is unreachable.
-      503: "Export needs the sandbox, which isn't available right now",
-      504: "The export took too long. Try again in a moment.",
+      503: i18n.t("common:errors.api.exportNeedsSandboxWhichIsn"),
+      504: i18n.t("common:errors.api.exportTookTooLongTry"),
     },
   });
   const blob = await res.blob();

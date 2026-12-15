@@ -1,9 +1,13 @@
 import { useEffect } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { ArrowLeft, Home, Sparkles } from "lucide-react";
+import { Trans, useTranslation } from "react-i18next";
+
+import { PRODUCT_NAME } from "@/shared/lib/consts";
 import { Button } from "@/shared/ui/button";
 
 const NotFound = () => {
+  const { t } = useTranslation("app");
   const location = useLocation();
   const attemptedPath = location.pathname || "/";
 
@@ -24,31 +28,35 @@ const NotFound = () => {
           <div className="grid items-center gap-10 px-8 py-12 md:grid-cols-[1.05fr_0.95fr] md:px-12 md:py-14">
             <div className="space-y-6">
               <p className="text-xs uppercase tracking-[0.28em] text-slate-500 dark:text-slate-400">
-                Off the map
+                {t("notFound.eyebrow")}
               </p>
 
               <div className="space-y-4">
                 <div className="inline-flex items-center gap-3 rounded-full border border-white/60 bg-white/70 px-3 py-2 text-sm font-semibold text-slate-700 shadow-sm backdrop-blur dark:border-white/10 dark:bg-white/10 dark:text-slate-100">
                   <Sparkles className="h-4 w-4 text-fuchsia-500" />
-                  mAgenticX can't find this route
+                  {t("notFound.badge", { product: PRODUCT_NAME })}
                 </div>
                 <h1 className="text-4xl font-semibold leading-tight tracking-tight sm:text-5xl">
                   <span className="bg-gradient-to-r from-indigo-500 via-fuchsia-500 to-amber-400 bg-clip-text text-transparent">
                     404
                   </span>{" "}
-                  Page not found
+                  {t("notFound.title")}
                 </h1>
                 <p className="text-base text-slate-600 dark:text-slate-300">
-                  We looked for{" "}
-                  <span className="rounded-full border border-white/60 bg-white/80 px-2 py-1 text-sm font-semibold text-slate-800 shadow-sm dark:border-white/15 dark:bg-white/10 dark:text-slate-100">
-                    {attemptedPath}
-                  </span>{" "}
-                  but it isn't part of this workspace. Continue from the home screen or jump into
-                  the docs.
+                  <Trans
+                    t={t}
+                    i18nKey="notFound.body"
+                    values={{ path: attemptedPath }}
+                    components={{
+                      path: (
+                        <span className="rounded-full border border-white/60 bg-white/80 px-2 py-1 text-sm font-semibold text-slate-800 shadow-sm dark:border-white/15 dark:bg-white/10 dark:text-slate-100" />
+                      ),
+                    }}
+                  />
                 </p>
                 <div className="inline-flex items-center gap-2 rounded-xl border border-white/70 bg-white/80 px-4 py-3 text-xs font-semibold text-slate-600 shadow-sm dark:border-white/10 dark:bg-white/10 dark:text-slate-200">
                   <span className="h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_0_6px_rgba(52,211,153,0.18)]" />
-                  <span>Always-on session, just one tap away.</span>
+                  <span>{t("notFound.alwaysOn")}</span>
                 </div>
               </div>
 
@@ -56,7 +64,7 @@ const NotFound = () => {
                 <Button asChild className="shadow-[0_16px_40px_-24px_rgba(79,70,229,0.75)]">
                   <Link to="/">
                     <Home className="h-4 w-4" />
-                    Return home
+                    {t("notFound.returnHome")}
                   </Link>
                 </Button>
               </div>
@@ -69,10 +77,10 @@ const NotFound = () => {
               />
               <div className="relative overflow-hidden rounded-[24px] border border-white/50 bg-gradient-to-br from-white/80 via-white/70 to-white/55 p-6 shadow-[inset_0_1px_0_rgba(255,255,255,0.5)] backdrop-blur-2xl dark:border-white/10 dark:from-white/5 dark:via-white/5 dark:to-white/0">
                 <div className="mb-5 flex items-center justify-between text-sm font-semibold text-slate-700 dark:text-slate-200">
-                  <span>Quick redirects</span>
+                  <span>{t("notFound.quickRedirects")}</span>
                   <div className="flex items-center gap-1 rounded-full bg-gradient-to-r from-indigo-500/15 via-fuchsia-500/15 to-orange-400/20 px-3 py-1 text-[11px] uppercase tracking-[0.18em] text-indigo-600 dark:text-fuchsia-100">
                     <span className="mr-1 h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_0_6px_rgba(52,211,153,0.15)]" />
-                    Live
+                    {t("status.live")}
                   </div>
                 </div>
 
@@ -86,9 +94,9 @@ const NotFound = () => {
                         <Home className="h-5 w-5" />
                       </div>
                       <div className="text-left">
-                        <p className="text-sm font-semibold">Back to chat</p>
+                        <p className="text-sm font-semibold">{t("notFound.backToChat")}</p>
                         <p className="text-xs text-slate-500 dark:text-slate-400">
-                          Rejoin your agents and messages.
+                          {t("notFound.backToChatHint")}
                         </p>
                       </div>
                     </div>
@@ -104,9 +112,9 @@ const NotFound = () => {
                         <Sparkles className="h-5 w-5" />
                       </div>
                       <div className="text-left">
-                        <p className="text-sm font-semibold">Switch account</p>
+                        <p className="text-sm font-semibold">{t("notFound.switchAccount")}</p>
                         <p className="text-xs text-slate-500 dark:text-slate-400">
-                          Sign in again to refresh your session.
+                          {t("notFound.switchAccountHint")}
                         </p>
                       </div>
                     </div>

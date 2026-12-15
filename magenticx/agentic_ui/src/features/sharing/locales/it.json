@@ -1,0 +1,70 @@
+{
+  "dialog": {
+    "close": "Chiudi la finestra di condivisione",
+    "eyebrow": "Link di condivisione",
+    "untitled": "Conversazione condivisa",
+    "modes": {
+      "full": "Intera conversazione",
+      "branch": "Fino alla risposta",
+      "message": "Solo questa risposta"
+    },
+    "expiration": "Scadenza",
+    "oneMonth": "1 mese",
+    "sevenDays": "7 giorni",
+    "date": "Data",
+    "dateLabel": "Data di scadenza della condivisione",
+    "creating": "Creazione...",
+    "copied": "Copiato",
+    "copyLink": "Copia link",
+    "createLink": "Crea link",
+    "exporting": "Esportazione...",
+    "downloadPdf": "Scarica PDF",
+    "logo": "Logo di {{product}}"
+  },
+  "toasts": {
+    "noConversation": {
+      "title": "Nessuna conversazione selezionata",
+      "description": "Apri una conversazione prima di condividerla."
+    },
+    "unableToShare": "Impossibile condividere",
+    "unableToExport": "Impossibile esportare",
+    "onlyAiMessages": "Solo i messaggi dell'IA possono creare un link di condivisione.",
+    "linkReady": {
+      "title": "Link di condivisione pronto",
+      "message": "Il link alla risposta selezionata è stato copiato negli appunti.",
+      "branch": "Il link al thread fino alla risposta è stato copiato negli appunti.",
+      "full": "Il link all'intera conversazione è stato copiato negli appunti."
+    },
+    "shareFailed": "Condivisione della conversazione non riuscita",
+    "linkCopied": "Link di condivisione copiato",
+    "openOwnBeforeShare": "Apri una delle tue conversazioni prima di condividere.",
+    "openOwnBeforeExport": "Apri una delle tue conversazioni prima di esportare.",
+    "unableToShareYet": "Non puoi ancora condividere",
+    "unableToExportYet": "Non puoi ancora esportare",
+    "waitBeforeShare": "Attendi una risposta dell'IA prima di condividere l'intera conversazione.",
+    "waitBeforeExport": "Attendi una risposta dell'IA prima di esportare l'intera conversazione.",
+    "pdfReady": {
+      "title": "Esportazione PDF pronta",
+      "full": "Il PDF dell'intera conversazione è stato scaricato.",
+      "branch": "La conversazione fino a questa risposta è stata scaricata.",
+      "message": "Il PDF della risposta selezionata è stato scaricato."
+    },
+    "pdfFailed": "Esportazione PDF non riuscita",
+    "loadLinksFailed": {
+      "title": "Caricamento dei link condivisi non riuscito",
+      "description": "Si è verificato un errore durante il caricamento delle conversazioni condivise. Riprova."
+    },
+    "openFailed": {
+      "title": "Apertura della conversazione non riuscita",
+      "description": "Impossibile caricare la conversazione originale."
+    },
+    "revoked": {
+      "title": "Link di condivisione revocato",
+      "description": "Quel link non è più accessibile."
+    },
+    "revokeFailed": {
+      "title": "Revoca del link non riuscita",
+      "description": "Riprova."
+    }
+  }
+}

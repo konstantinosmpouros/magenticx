@@ -2,6 +2,7 @@ import { requestJson } from "../http";
 import { ApprovalModeResponseSchema } from "../schemas";
 import type { ApprovalMode } from "../types/conversations";
 import { CONVERSATIONS_BASE_PATH, PREFERENCES_BASE_PATH } from "./paths";
+import { i18n } from "../i18n";
 
 /** Switch a conversation's approval mode (plan 39). A running agent applies it
  *  from its next step; it also becomes your last mode. */
@@ -15,7 +16,7 @@ export async function setConversationApprovalMode(
     csrf: true,
     body: { mode },
     schema: ApprovalModeResponseSchema,
-    fallbackMessage: "Could not switch the approval mode",
+    fallbackMessage: i18n.t("common:errors.api.couldNotSwitchApprovalMode"),
   });
   return data.mode;
 }
@@ -24,7 +25,7 @@ export async function setConversationApprovalMode(
 export async function getLastApprovalMode(userId: string): Promise<ApprovalMode> {
   const data = await requestJson(`${PREFERENCES_BASE_PATH}/${userId}/approval-mode`, {
     schema: ApprovalModeResponseSchema,
-    fallbackMessage: "Could not load the approval mode",
+    fallbackMessage: i18n.t("common:errors.api.couldNotLoadApprovalMode"),
   });
   return data.mode;
 }
@@ -36,7 +37,7 @@ export async function setLastApprovalMode(userId: string, mode: ApprovalMode): P
     csrf: true,
     body: { mode },
     schema: ApprovalModeResponseSchema,
-    fallbackMessage: "Could not switch the approval mode",
+    fallbackMessage: i18n.t("common:errors.api.couldNotSwitchApprovalMode"),
   });
   return data.mode;
 }

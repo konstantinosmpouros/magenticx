@@ -1,3 +1,4 @@
+import { i18n } from "@/shared/lib/i18n";
 import type { ThinkingBlockItem } from "@/shared/lib/types";
 
 import type { McpToolOriginOf } from "./mcpToolDirectory";
@@ -99,15 +100,19 @@ function stepTitle(
       if (known) return clipTitle(known);
       // An MCP server's tool, named as its step is: "Used Charts · Render team charts".
       const origin = originOf?.(item.name);
-      if (origin) return clipTitle(`${done ? "Used" : "Using"} ${mcpToolTitle(origin.tool, origin.serverName)}`);
+      if (origin) {
+        const name = mcpToolTitle(origin.tool, origin.serverName);
+        return clipTitle(done ? i18n.t("chat:cotTitle.used", { name }) : i18n.t("chat:cotTitle.using", { name }));
+      }
       const label = toolTitle(item.name, args);
       // A tool with no label of its own reads as words, not `fetch_weather`.
       const name = label === item.name ? humaniseName(item.name) : label;
-      return clipTitle(`${done ? "Used" : "Using"} ${name}`);
+      return clipTitle(done ? i18n.t("chat:cotTitle.used", { name }) : i18n.t("chat:cotTitle.using", { name }));
     }
     if (item.kind === "delegation") {
-      const to = item.type ? `the ${subagentName(item.type)} sub-agent` : "a sub-agent";
-      return `${done ? "Delegated" : "Delegating"} to ${to}`;
+      if (!item.type) return done ? i18n.t("chat:cotTitle.delegatedAny") : i18n.t("chat:cotTitle.delegatingAny");
+      const name = subagentName(item.type);
+      return done ? i18n.t("chat:cotTitle.delegatedTo", { name }) : i18n.t("chat:cotTitle.delegatingTo", { name });
     }
     return null; // an approval or a question: the caller has its own words for those
   }

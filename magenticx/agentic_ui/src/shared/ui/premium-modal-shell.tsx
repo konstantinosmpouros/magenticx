@@ -1,5 +1,6 @@
 import * as React from "react";
 import { X } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 import { Button } from "@/shared/ui/button";
 import { ModalLayer } from "@/shared/ui/modal-layer";
@@ -50,11 +51,13 @@ export const PREMIUM_MENU_CLASS = "dark premium-surface";
 export function PremiumModalShell({
   open,
   onClose,
-  closeLabel = "Close",
+  closeLabel: closeLabelProp,
   className,
   showClose = true,
   children,
 }: PremiumModalShellProps) {
+  const { t } = useTranslation("common");
+  const closeLabel = closeLabelProp ?? t("actions.close");
   const onCloseRef = React.useRef(onClose);
   const cardRef = React.useRef<HTMLDivElement>(null);
 

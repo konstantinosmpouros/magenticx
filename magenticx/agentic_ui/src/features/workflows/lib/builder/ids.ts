@@ -2,6 +2,7 @@
  * The builder's names and ids, checked the way the engine checks them
  * (`agents/harness/workflows/spec.py`), so a bad one is caught as it is typed.
  */
+import { wt } from "@/features/workflows/lib/i18n";
 
 /** A node id: a letter first, then letters, digits, `_` or `-` (≤ 64). No dots: templates split on them. */
 export const NODE_ID_PATTERN = /^[A-Za-z][A-Za-z0-9_-]{0,63}$/;
@@ -28,12 +29,12 @@ export const isValidNodeId = (id: string): boolean => NODE_ID_PATTERN.test(id);
 
 /** Why a node id cannot be used, or null when it can. `taken` excludes the node's own id. */
 export function nodeIdProblem(id: string, taken: ReadonlySet<string>): string | null {
-  if (!id) return "The id can't be empty.";
+  if (!id) return wt("ids.empty");
   if (!NODE_ID_PATTERN.test(id)) {
-    return "Start with a letter; then letters, digits, _ or - (up to 64).";
+    return wt("ids.pattern");
   }
-  if (RESERVED_NAMES.has(id)) return `'${id}' is reserved.`;
-  if (taken.has(id)) return `Another node is already called '${id}'.`;
+  if (RESERVED_NAMES.has(id)) return wt("ids.reserved", { id });
+  if (taken.has(id)) return wt("ids.taken", { id });
   return null;
 }
 

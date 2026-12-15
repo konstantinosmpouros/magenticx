@@ -15,6 +15,7 @@ import * as React from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { X } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 import type { Agent, ScheduleFormInitial, ScheduledTaskCreatePayload } from "@/shared/lib/types";
 import { useIsMobile } from "@/shared/hooks/use-mobile";
@@ -75,6 +76,7 @@ function SchedulePanelBody({
   /** In the phone sheet, which names the dialog itself: the title is a plain heading. */
   inSheet?: boolean;
 }) {
+  const { t } = useTranslation(["automations", "common"]);
   const editing = mode === "edit";
   const Title = inSheet ? "h2" : DialogTitle;
   // The template line is dismissed per form: a new form (another template) shows it again.
@@ -84,9 +86,9 @@ function SchedulePanelBody({
     <>
       <div className="flex flex-shrink-0 items-center gap-2 border-b border-border py-3 pl-4 pr-2.5 sm:py-3.5 sm:pl-6 sm:pr-4">
         <Title className="min-w-0 flex-1 text-base font-semibold leading-tight">
-          {editing ? "Edit schedule" : "New schedule"}
+          {t(editing ? "dialog.editSchedule" : "dialog.newSchedule")}
         </Title>
-        <DialogClose aria-label="Close" disabled={submitting} className={ICON_BUTTON}>
+        <DialogClose aria-label={t("common:actions.close")} disabled={submitting} className={ICON_BUTTON}>
           <X className="h-[17px] w-[17px]" aria-hidden />
         </DialogClose>
       </div>
@@ -96,12 +98,12 @@ function SchedulePanelBody({
           role="status"
         >
           <span className="min-w-0 flex-1 truncate">
-            <span className="text-muted-foreground">From template: </span>
+            <span className="text-muted-foreground">{t("templates.fromTemplate")} </span>
             <span className="font-medium">{templateLabel}</span>
           </span>
           <button
             type="button"
-            aria-label="Dismiss template banner"
+            aria-label={t("templates.dismiss")}
             onClick={() => setDismissedFor(formKey)}
             className={cn(ICON_BUTTON, "h-8 w-8")}
           >
@@ -113,7 +115,7 @@ function SchedulePanelBody({
         key={formKey}
         agents={agents}
         initial={initial}
-        submitLabel={editing ? "Save" : "Create schedule"}
+        submitLabel={editing ? t("common:actions.save") : t("dialog.createSchedule")}
         submitting={submitting}
         submitError={submitError}
         onSubmit={onSubmit}
@@ -124,6 +126,7 @@ function SchedulePanelBody({
 }
 
 export function ScheduleDialog({ open, ...body }: ScheduleDialogProps) {
+  const { t } = useTranslation(["automations", "common"]);
   const phone = useIsMobile();
   const reduceMotion = useReducedMotion() ?? false;
   const onOpenChange = (next: boolean) => {
@@ -137,7 +140,7 @@ export function ScheduleDialog({ open, ...body }: ScheduleDialogProps) {
       <BottomSheet
         open={open}
         onClose={() => onOpenChange(false)}
-        label={body.mode === "edit" ? "Edit schedule" : "New schedule"}
+        label={t(body.mode === "edit" ? "dialog.editSchedule" : "dialog.newSchedule")}
         className="h-[calc(100%-1.75rem)] max-h-none"
       >
         <div data-schedule-panel="sheet" className="flex min-h-0 flex-1 flex-col">

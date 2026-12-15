@@ -6,6 +6,7 @@ import type {
   WorkflowSpec,
   WorkflowTriggerOn,
 } from "@/shared/lib/types";
+import { wt, type WorkflowsKey } from "@/features/workflows/lib/i18n";
 import type { ConfigProblem } from "./schemaForm";
 
 /**
@@ -23,17 +24,17 @@ export const WORKFLOW_TRIGGER_KIND = "trigger.workflow";
 const ON_VALUES: readonly WorkflowTriggerOn[] = ["succeeded", "failed", "either"];
 
 /** "When it …": the Workflow step's choice, in the engine's order. */
-export const WORKFLOW_TRIGGER_ON_OPTIONS: ReadonlyArray<{ id: WorkflowTriggerOn; label: string }> = [
-  { id: "succeeded", label: "Succeeds" },
-  { id: "failed", label: "Fails" },
-  { id: "either", label: "Either" },
+export const WORKFLOW_TRIGGER_ON_OPTIONS: ReadonlyArray<{ id: WorkflowTriggerOn; label: WorkflowsKey }> = [
+  { id: "succeeded", label: "afterTrigger.on.succeeded" },
+  { id: "failed", label: "afterTrigger.on.failed" },
+  { id: "either", label: "afterTrigger.on.either" },
 ];
 
-/** The card's line per outcome. */
-const ON_SUBTITLE: Record<WorkflowTriggerOn, string> = {
-  succeeded: "When it succeeds",
-  failed: "When it fails",
-  either: "When it finishes",
+/** The card's line per outcome ("workflows" keys). */
+const ON_SUBTITLE: Record<WorkflowTriggerOn, WorkflowsKey> = {
+  succeeded: "afterTrigger.subtitle.succeeded",
+  failed: "afterTrigger.subtitle.failed",
+  either: "afterTrigger.subtitle.either",
 };
 
 /** A `trigger.workflow` config, read leniently (anything malformed as the editor's starting value). */
@@ -59,7 +60,7 @@ export function workflowTriggerProblems(
     .filter((input) => input.required && (input.default === undefined || input.default === null))
     .map((input) => ({
       field: "config.enabled",
-      message: `A run started after another workflow can't fill the required input '${input.name}': give it a default in Settings › Inputs, or turn this start off.`,
+      message: wt("afterTrigger.requiredInput", { name: input.name }),
     }));
 }
 
@@ -73,13 +74,13 @@ export function pickableWorkflows(workflows: readonly Workflow[], selfId: string
 /** The canvas card's line: on which outcome it starts, or "Off". */
 export function workflowTriggerSubtitle(config: Record<string, unknown>): { text: string; paused: boolean } {
   const read = readWorkflowTriggerConfig(config);
-  if (!read.enabled) return { text: "Off", paused: true };
-  return { text: ON_SUBTITLE[read.on], paused: false };
+  if (!read.enabled) return { text: wt("afterTrigger.off"), paused: true };
+  return { text: wt(ON_SUBTITLE[read.on]), paused: false };
 }
 
 /** "After <source>": a run started by another workflow, named when the source is known. */
 export const afterWorkflowLabel = (sourceName: string | null | undefined): string =>
-  sourceName ? `After ${sourceName}` : "After a workflow";
+  sourceName ? wt("afterTrigger.after", { name: sourceName }) : wt("afterTrigger.afterAny");
 
 /** The source workflow a spec's "After a workflow" start names, or null. */
 export function afterSourceIdOfSpec(spec: Pick<WorkflowSpec, "nodes"> | null | undefined): string | null {

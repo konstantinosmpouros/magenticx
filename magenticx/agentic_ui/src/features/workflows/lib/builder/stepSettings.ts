@@ -4,6 +4,7 @@
  * that changes the settings, and the builder's own checks of them (a mirror of
  * the engine's validator). Pure: no React.
  */
+import { wt, type WorkflowsKey } from "@/features/workflows/lib/i18n";
 import type {
   WorkflowDraftAction,
   WorkflowKindSettingsSupport,
@@ -107,7 +108,8 @@ function togglable(
   );
 }
 
-const MODE_LABEL = { stop: "Stop the run", continue: "Carry on", error_path: "Error path" } as const;
+/** Each "On error" choice's name ("workflows" keys). */
+const MODE_LABEL = { stop: "onError.stop", continue: "onError.continue", error_path: "onError.errorPath" } as const satisfies Record<string, WorkflowsKey>;
 
 /**
  * The builder's checks of one step's settings, as `{field, message}` on the
@@ -126,27 +128,27 @@ export function settingsProblems(
   const problems: Array<{ field: string; message: string }> = [];
   const add = (field: string, message: string) => problems.push({ field: `settings.${field}`, message });
   const { retry } = settings;
-  if (retry.enabled && !support.retry) add("retry", `${info.label} steps can't retry.`);
+  if (retry.enabled && !support.retry) add("retry", wt("settings.problem.noRetry", { label: info.label }));
   if (retry.enabled && (retry.max_attempts < RETRY_ATTEMPTS.min || retry.max_attempts > RETRY_ATTEMPTS.max)) {
-    add("retry.max_attempts", `Tries: ${RETRY_ATTEMPTS.min} to ${RETRY_ATTEMPTS.max}.`);
+    add("retry.max_attempts", wt("settings.problem.attempts", { min: RETRY_ATTEMPTS.min, max: RETRY_ATTEMPTS.max }));
   }
   if (retry.enabled && (retry.backoff_seconds < RETRY_BACKOFF.min || retry.backoff_seconds > RETRY_BACKOFF.max)) {
-    add("retry.backoff_seconds", `The wait between tries: ${RETRY_BACKOFF.min} to ${RETRY_BACKOFF.max} seconds.`);
+    add("retry.backoff_seconds", wt("settings.problem.backoff", { min: RETRY_BACKOFF.min, max: RETRY_BACKOFF.max }));
   }
   if (!support.onError.includes(settings.on_error)) {
-    add("on_error", `${info.label} steps can't use "${MODE_LABEL[settings.on_error]}".`);
+    add("on_error", wt("settings.problem.onErrorMode", { label: info.label, mode: wt(MODE_LABEL[settings.on_error]) }));
   } else if (settings.on_error === "error_path") {
     const branch = info.errorBranch || ERROR_BRANCH;
     if (!edges.some((edge) => edge.source === node.id && edge.branch === branch)) {
-      add("on_error", `Connect the '${branch}' path to the step that handles the failure.`);
+      add("on_error", wt("settings.problem.connectErrorPath", { branch }));
     }
   }
   if (settings.timeout_seconds !== null) {
-    if (!support.timeout) add("timeout_seconds", `${info.label} steps have no time limit to set.`);
+    if (!support.timeout) add("timeout_seconds", wt("settings.problem.noTimeout", { label: info.label }));
     else if (!(settings.timeout_seconds > 0) || settings.timeout_seconds > support.timeout.max) {
-      add("timeout_seconds", `The time limit is more than 0 and at most ${support.timeout.max} seconds.`);
+      add("timeout_seconds", wt("settings.problem.timeout", { max: support.timeout.max }));
     }
   }
-  if (settings.disabled && !support.disabled) add("disabled", `${info.label} steps can't be turned off.`);
+  if (settings.disabled && !support.disabled) add("disabled", wt("settings.problem.noDisable", { label: info.label }));
   return problems;
 }

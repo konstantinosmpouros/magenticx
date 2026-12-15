@@ -18,6 +18,7 @@ import { ApiError, requestRaw } from "../http";
 import { transformInferenceRunEvent } from "./inference";
 import { INFERENCE_BASE_PATH } from "./paths";
 import { readSseStream } from "./sse";
+import { i18n } from "../i18n";
 
 // Reconnect backoff, capped rather than exhausted.
 //
@@ -121,7 +122,7 @@ async function runOneInferenceSseConnection(
     res = await requestRaw(`${inferenceRunPath(userId, runId)}/events${query}`, {
       accept: "text/event-stream",
       signal,
-      fallbackMessage: "The run's live updates could not be opened.",
+      fallbackMessage: i18n.t("common:errors.api.runSLiveUpdatesCould"),
     });
   } catch (err) {
     // requestRaw already tried a silent refresh on a 401 (and announced the

@@ -63,6 +63,7 @@ vi.mock("@/features/canvas/lib/askAgent", async (importOriginal) => {
 });
 
 import DocumentCanvas from "@/features/canvas/components/DocumentCanvas";
+import { i18n } from "@/shared/lib/i18n";
 import * as askAgent from "@/features/canvas/lib/askAgent";
 import { selectBlocks } from "@/features/canvas/lib/blockCommands";
 import { createCanvasEditor } from "@/features/canvas/lib/editorKit";
@@ -179,7 +180,7 @@ describe("the passage and the request", () => {
   });
 
   it("offers the five presets, each with its instruction", () => {
-    expect(CANVAS_ASK_PRESETS.map((item) => [item.preset, item.label, item.instruction])).toEqual([
+    expect(CANVAS_ASK_PRESETS.map((item) => [item.preset, i18n.t(`canvas:${item.labelKey}`), item.instruction])).toEqual([
       ["shorter", "Shorter", "Make it shorter"],
       ["longer", "Longer", "Make it longer"],
       ["formal", "Formal", "Make it more formal"],

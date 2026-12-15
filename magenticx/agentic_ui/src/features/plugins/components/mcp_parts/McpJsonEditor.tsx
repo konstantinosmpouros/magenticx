@@ -1,4 +1,5 @@
 import { useId } from "react";
+import { Trans, useTranslation } from "react-i18next";
 import { CheckCircle2, Loader2, XCircle } from "lucide-react";
 
 import { Button } from "@/shared/ui/button";
@@ -6,6 +7,11 @@ import { Textarea } from "@/shared/ui/textarea";
 import { cn } from "@/shared/lib/utils";
 import type { McpJsonCheck } from "@/shared/lib/types";
 import { PILL_BUTTON, TOUCH_HIT } from "@/features/plugins/lib/styles";
+
+/** The file name, shown as it is in every language. */
+const MCP_JSON = "mcp.json";
+/** The variable syntax, shown as it is in every language. */
+const VARIABLE_SYNTAX = "${VARIABLE}";
 
 /**
  * Edit JSON (plan 46 §4.5): the file as plain text, with a JSON check as you
@@ -34,6 +40,7 @@ export function McpJsonEditor({
   onReview: () => void;
   onCancel: () => void;
 }) {
+  const { t } = useTranslation(["plugins", "common"]);
   const id = useId();
   const statusId = useId();
   const hintId = useId();
@@ -43,12 +50,15 @@ export function McpJsonEditor({
     <div className="space-y-3">
       <div className="space-y-1.5">
         <label htmlFor={id} className="block text-sm font-semibold text-foreground">
-          mcp.json
+          {MCP_JSON}
         </label>
         <p id={hintId} className="text-[12.5px] leading-snug text-muted-foreground">
-          Paste a snippet from any client (Claude Code, Cursor, VS Code…). Write keys as{" "}
-          <code className="font-mono text-foreground">{"${VARIABLE}"}</code>; a key pasted as text is
-          moved into your encrypted store when you apply.
+          <Trans
+            t={t}
+            i18nKey="json.editHint"
+            values={{ variable: VARIABLE_SYNTAX }}
+            components={{ code: <code className="font-mono text-foreground" /> }}
+          />
         </p>
       </div>
       <Textarea
@@ -76,14 +86,16 @@ export function McpJsonEditor({
         {check === null ? null : check.ok ? (
           <>
             <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-success" aria-hidden />
-            Valid JSON
+            {t("json.valid")}
           </>
         ) : (
           <>
             <XCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
             <span>
               {check.line !== null
-                ? `Line ${check.line}${check.column !== null ? `, column ${check.column}` : ""}: `
+                ? check.column !== null
+                  ? t("json.lineColumn", { line: check.line, column: check.column })
+                  : t("json.lineOnly", { line: check.line })
                 : ""}
               {check.message}
             </span>
@@ -97,7 +109,7 @@ export function McpJsonEditor({
       ) : null}
       <div className="flex items-center justify-end gap-2">
         <Button type="button" variant="ghost" onClick={onCancel} className={cn(PILL_BUTTON, TOUCH_HIT, "font-medium")}>
-          Cancel
+          {t("common:actions.cancel")}
         </Button>
         <Button
           type="button"
@@ -107,7 +119,7 @@ export function McpJsonEditor({
           className={cn(PILL_BUTTON, TOUCH_HIT)}
         >
           {reviewing ? <Loader2 className="animate-spin" aria-hidden /> : null}
-          Review changes
+          {t("json.reviewChanges")}
         </Button>
       </div>
     </div>

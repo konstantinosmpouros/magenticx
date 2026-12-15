@@ -17,9 +17,10 @@ import type {
   WorkflowTestRunError,
 } from "@/shared/lib/types";
 import { formatDuration, formatRelativeTime } from "./format";
+import { wt, type WorkflowsKey } from "@/features/workflows/lib/i18n";
 
 /** The label a test run carries everywhere (run picker, header, rows). */
-export const TEST_RUN_LABEL = "Test";
+export const TEST_RUN_LABEL: WorkflowsKey = "badges.test";
 
 /** Kinds that pick a path: a pin could not say which, so they cannot be pinned. */
 const UNPINNABLE_KINDS: ReadonlySet<string> = new Set(["condition", "router", "loop", "approval"]);
@@ -43,17 +44,17 @@ export function pinBytes(value: unknown): number {
 export function pinSizeError(value: unknown): string | null {
   const bytes = pinBytes(value);
   if (bytes <= MAX_PIN_BYTES) return null;
-  return `Too large to pin: ${Math.ceil(bytes / 1024)} KiB of JSON, at most 64 KiB.`;
+  return wt("test.pinTooLarge", { size: Math.ceil(bytes / 1024), max: 64 });
 }
 
 /** A typed pin (D7): the text as JSON, at most 64 KiB, or why not. */
 export function parsePinText(text: string): { ok: true; value: unknown } | { ok: false; message: string } {
-  if (!text.trim()) return { ok: false, message: "Type the output as JSON (null is fine)." };
+  if (!text.trim()) return { ok: false, message: wt("test.pinType") };
   let value: unknown;
   try {
     value = JSON.parse(text);
   } catch {
-    return { ok: false, message: "Not valid JSON yet." };
+    return { ok: false, message: wt("test.pinInvalid") };
   }
   const tooLarge = pinSizeError(value);
   return tooLarge ? { ok: false, message: tooLarge } : { ok: true, value };
@@ -71,21 +72,21 @@ export const pinText = (value: unknown): string => {
 const stringList = (value: unknown): string[] =>
   Array.isArray(value) ? value.filter((item): item is string => typeof item === "string" && Boolean(item)) : [];
 
-/** Run from here with no finished run to continue. */
-export const NO_FINISHED_RUN: WorkflowTestRunError = {
+/** Run from here with no finished run to continue (worded in the language on screen). */
+export const noFinishedRun = (): WorkflowTestRunError => ({
   code: "no_finished_run",
-  message: "Run from here continues a finished run, and this workflow has none yet. Run a test first.",
+  message: wt("test.noFinishedRun"),
   nodeIds: [],
   issues: [],
-};
+});
 
 /** The draft could not be saved first, so no test started. */
-export const UNSAVED_DRAFT: WorkflowTestRunError = {
+export const unsavedDraft = (): WorkflowTestRunError => ({
   code: "unsaved",
-  message: "The draft couldn't be saved, so the test didn't start.",
+  message: wt("test.unsavedDraft"),
   nodeIds: [],
   issues: [],
-};
+});
 
 /**
  * A test run's refusal as one shape: the bridge's `detail.code` (with its
@@ -98,12 +99,12 @@ export function testRunErrorOf(error: unknown): WorkflowTestRunError {
     const code = typeof detail.code === "string" && detail.code ? detail.code : "error";
     return {
       code,
-      message: error.message || "The test run could not be started.",
+      message: error.message || wt("test.startFailed"),
       nodeIds: stringList(detail.nodeIds),
       issues: code === "draft_invalid" ? toWorkflowValidationIssues(detail.errors) : [],
     };
   }
-  const message = error instanceof Error && error.message ? error.message : "The test run could not be started.";
+  const message = error instanceof Error && error.message ? error.message : wt("test.startFailed");
   return { code: "error", message, nodeIds: [], issues: [] };
 }
 
@@ -132,22 +133,23 @@ export function sampleLine({
   loading: boolean;
   now: number;
 }): string {
-  if (starting) return "Starting a test run…";
-  if (running) return "Running…";
+  if (starting) return wt("test.sample.starting");
+  if (running) return wt("test.sample.running");
   if (sample) {
     const took = sample.execution.durationMs !== null ? ` · ${formatDuration(sample.execution.durationMs)}` : "";
-    if (sample.run.id === executeRunId) return `Ran just now${took}`;
-    const which = isTestRun(sample.run) ? "test run" : "run";
-    return `From the ${which} ${formatRelativeTime(sample.run.startedAt, now)}${took}`;
+    if (sample.run.id === executeRunId) return `${wt("test.sample.justNow")}${took}`;
+    const when = formatRelativeTime(sample.run.startedAt, now);
+    const from = isTestRun(sample.run) ? wt("test.sample.fromTestRun", { when }) : wt("test.sample.fromRun", { when });
+    return `${from}${took}`;
   }
-  if (loading) return "Looking for its last output…";
-  return "Not run yet";
+  if (loading) return wt("test.sample.looking");
+  return wt("test.sample.notRun");
 }
 
 /** What a test run ran, for its line in the run picker: the draft, one step, from a step, or a continued run. */
 export function testRunWhat(run: Pick<WorkflowRun, "startAt" | "stopAt" | "forkedFromRunId">): string {
-  if (run.forkedFromRunId && run.startAt) return `From ${run.startAt} (continued)`;
-  if (run.startAt && run.startAt === run.stopAt) return `Step ${run.startAt}`;
-  if (run.startAt) return `From ${run.startAt}`;
-  return "Draft";
+  if (run.forkedFromRunId && run.startAt) return wt("test.what.continued", { step: run.startAt });
+  if (run.startAt && run.startAt === run.stopAt) return wt("test.what.step", { step: run.startAt });
+  if (run.startAt) return wt("test.what.from", { step: run.startAt });
+  return wt("test.what.draft");
 }

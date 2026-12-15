@@ -1,3 +1,4 @@
+import type { TFunction } from "i18next";
 import { motion } from "framer-motion";
 import { ChevronDown, ChevronUp, CircleAlert, Loader2, Play, RotateCcw } from "lucide-react";
 
@@ -14,6 +15,7 @@ import { SectionBoundary } from "@/shared/ui/SectionBoundary";
 import { ExecutionDetails } from "./ExecutionDetails";
 import { StatusChip } from "./StatusChip";
 import { PinnedChip } from "../workflow_parts/TestBadges";
+import { useTranslation } from "react-i18next";
 
 /** Statuses after which the step has something to test again (it ended). */
 const ENDED = new Set(["succeeded", "failed", "pinned", "skipped", "cancelled"]);
@@ -35,9 +37,9 @@ type StepDetailProps = {
   runEnded?: boolean;
 };
 
-const retries = (attempt: number | null | undefined) => {
+const retries = (t: TFunction<"workflows">, attempt: number | null | undefined) => {
   const n = (attempt ?? 1) - 1;
-  return n > 0 ? `after ${n} ${n === 1 ? "retry" : "retries"}` : null;
+  return n > 0 ? t("stepDetail.afterRetries", { count: n }) : null;
 };
 
 /**
@@ -59,6 +61,7 @@ export function StepDetail({
   pinnable = false,
   runEnded = false,
 }: StepDetailProps) {
+  const { t } = useTranslation("workflows");
   const { execution } = row;
   const nodeId = execution.nodeId;
   const meta = EXECUTION_STATUS_META[execution.status];
@@ -72,8 +75,8 @@ export function StepDetail({
   const subtitle = [
     row.kindLabel,
     formatDuration(execution.durationMs),
-    retries(execution.attempt),
-    execution.branch ? `took ${execution.branch}` : null,
+    retries(t, execution.attempt),
+    execution.branch ? t("stepDetail.took", { branch: execution.branch }) : null,
   ]
     .filter(Boolean)
     .join(" · ");
@@ -90,11 +93,11 @@ export function StepDetail({
 
   const testSection =
     test && ended ? (
-      <PanelSection label="Test" description="Test runs use the draft and your pinned outputs.">
+      <PanelSection label={t("stepDetail.test")} description={t("stepDetail.testHint")}>
         <Group>
           <Row
-            title="Execute this step"
-            description="This step alone, with the earlier steps' last outputs"
+            title={t("stepDetail.execute")}
+            description={t("stepDetail.executeHint")}
             control={
               <button
                 type="button"
@@ -107,43 +110,42 @@ export function StepDetail({
                 ) : (
                   <Play className="h-3.5 w-3.5" aria-hidden />
                 )}
-                Execute
+                {t("stepDetail.executeButton")}
               </button>
             }
           />
           {canPin ? (
             <Row
-              title="Pin its output"
-              description={pinError ?? "Test runs reuse this output; live runs never do"}
+              title={t("stepDetail.pin")}
+              description={pinError ?? t("stepDetail.pinHint")}
               control={
                 <ToggleSwitch
                   checked={pinned}
                   disabled={test.pinBusy(nodeId)}
                   onToggle={() => void test.togglePin(nodeId, execution.output)}
-                  label="Pin its output"
+                  label={t("stepDetail.pin")}
                 />
               }
             />
           ) : null}
           {runEnded ? (
             <Row
-              title="Re-run from here"
-              description="A test run that reuses this run up to here"
+              title={t("stepDetail.rerun")}
+              description={t("stepDetail.rerunHint")}
               control={
                 <Popover>
                   <PopoverTrigger asChild>
                     <button type="button" className={SMALL_BUTTON} disabled={test.starting}>
                       <RotateCcw className="h-3.5 w-3.5" aria-hidden />
-                      Re-run
+                      {t("stepDetail.rerunButton")}
                     </button>
                   </PopoverTrigger>
                   <PopoverContent className="w-72 p-3.5" align="end">
                     <p className="text-[13px] font-semibold text-foreground">
-                      Re-run from “{row.label}”?
+                      {t("stepDetail.rerunConfirm", { step: row.label })}
                     </p>
                     <p className="mt-1 text-[12.5px] leading-5 text-muted-foreground">
-                      A new test run starts here on the draft and reuses what the steps before it
-                      produced. This run stays as it was.
+                      {t("stepDetail.rerunBody")}
                     </p>
                     <div className="mt-3 flex justify-end">
                       <button
@@ -152,7 +154,7 @@ export function StepDetail({
                         className="inline-flex h-8 items-center gap-1.5 rounded-xl bg-primary px-3.5 text-[12.5px] font-semibold text-primary-foreground transition-colors hover:bg-primary/90 focus-ring"
                       >
                         <RotateCcw className="h-3.5 w-3.5" aria-hidden />
-                        Start test run
+                        {t("runDialog.startTest")}
                       </button>
                     </div>
                   </PopoverContent>
@@ -177,7 +179,7 @@ export function StepDetail({
                   onClick={() => onOpenStep(upstreamRow.execution.executionId)}
                   className="ml-1.5 font-medium text-foreground underline underline-offset-2 focus-ring rounded"
                 >
-                  Open {upstreamRow.label}
+                  {t("stepDetail.openStep", { step: upstreamRow.label })}
                 </button>
               ) : null}
             </span>
@@ -192,7 +194,7 @@ export function StepDetail({
         title={row.label}
         subtitle={subtitle}
         onBack={onBack}
-        backLabel="All steps"
+        backLabel={t("stepDetail.allSteps")}
         actions={
           <span className="flex flex-shrink-0 items-center gap-0.5">
             {execution.status === "pinned" || (pinned && HAS_OUTPUT.has(execution.status)) ? (
@@ -202,7 +204,7 @@ export function StepDetail({
             <button
               type="button"
               className={PANEL_ICON_BUTTON}
-              aria-label="Previous step"
+              aria-label={t("stepDetail.previous")}
               disabled={index <= 0}
               onClick={() => go(-1)}
             >
@@ -211,7 +213,7 @@ export function StepDetail({
             <button
               type="button"
               className={cn(PANEL_ICON_BUTTON, "-mr-1.5")}
-              aria-label="Next step"
+              aria-label={t("stepDetail.next")}
               disabled={index < 0 || index >= rows.length - 1}
               onClick={() => go(1)}
             >
@@ -222,8 +224,8 @@ export function StepDetail({
       />
       <PanelBody>
         {ownRuns.length > 1 ? (
-          <div className="flex flex-wrap items-center gap-1" role="tablist" aria-label="Runs of this step">
-            <span className="mr-1 text-xs text-muted-foreground">Ran {ownRuns.length}×</span>
+          <div className="flex flex-wrap items-center gap-1" role="tablist" aria-label={t("stepDetail.runsOfStep")}>
+            <span className="mr-1 text-xs text-muted-foreground">{t("stepDetail.ranTimes", { count: ownRuns.length })}</span>
             {ownRuns.map((entry) => {
               const active = entry.execution.executionId === execution.executionId;
               return (
@@ -245,13 +247,13 @@ export function StepDetail({
                       transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
                     />
                   ) : null}
-                  <span className="relative">Run {entry.execution.iteration}</span>
+                  <span className="relative">{t("templates.run", { index: entry.execution.iteration })}</span>
                 </button>
               );
             })}
           </div>
         ) : null}
-        <SectionBoundary label="details">
+        <SectionBoundary label={t("sections.details")}>
           <ExecutionDetails
             execution={execution}
             label={row.label}

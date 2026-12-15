@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { Trans, useTranslation } from "react-i18next";
 
 import type { AgentToolRow, McpServer } from "@/shared/lib/types";
 import { Skeleton } from "@/shared/ui/skeleton";
@@ -12,7 +13,7 @@ import {
   FilterSummary,
   ToolGroupCard,
 } from "@/features/agents/components/tools/ToolGroupList";
-import { ToolsSearchBar, type ShowOption, type SourceWords } from "@/features/agents/components/tools/ToolsFilter";
+import { ToolsSearchBar } from "@/features/agents/components/tools/ToolsFilter";
 
 /**
  * The agent page's Tools tab: whether the agent may use each tool, drawn with
@@ -26,14 +27,6 @@ import { ToolsSearchBar, type ShowOption, type SourceWords } from "@/features/ag
  * built-ins are always on, so they are one folded card for reference. Every
  * switch applies at once (`useAgentTools`); the one being saved goes busy.
  */
-
-const SHOW: ShowOption[] = [
-  { id: "all", label: "All", summary: "All tools" },
-  { id: "on", label: "On", summary: "Showing tools that are on" },
-  { id: "off", label: "Off", summary: "Showing tools that are off" },
-];
-const SUMMARIES = { on: SHOW[1].summary, off: SHOW[2].summary };
-const SERVER_WORDS: SourceWords = { heading: "Server", all: "All servers", find: "Find a server" };
 
 export function ToolList({
   tools,
@@ -56,16 +49,17 @@ export function ToolList({
   /** Plugins: where servers are added, connected or switched on. */
   pluginsHref?: string;
 }) {
+  const { t } = useTranslation("agents");
   const navigate = useNavigate();
-  const groups = useMemo(() => agentToolGroups(tools, servers), [tools, servers]);
+  const groups = useMemo(() => agentToolGroups(tools, servers, t), [tools, servers, t]);
   const builtins = useMemo(() => tools.filter((row) => row.kind === "builtin"), [tools]);
   const byKey = useMemo(() => new Map(tools.map((row) => [row.key, row])), [tools]);
-  const filter = useToolGroupFilter(groups, { summaries: SUMMARIES });
+  const filter = useToolGroupFilter(groups, { kind: "use" });
   const onCount = groups.reduce((sum, group) => sum + group.rows.filter((row) => row.on).length, 0);
 
   if (loading) {
     return (
-      <div className="mx-auto max-w-3xl space-y-2" aria-busy="true" aria-label="Loading tools">
+      <div className="mx-auto max-w-3xl space-y-2" aria-busy="true" aria-label={t("tools.loading")}>
         {Array.from({ length: 4 }).map((_, i) => (
           <Skeleton key={i} className="h-[4.25rem] rounded-2xl" />
         ))}
@@ -83,27 +77,24 @@ export function ToolList({
     const rows = rowsFor(keys).filter((row) => row.enabled !== on);
     if (rows.length) onSetAll?.(sourceBusyKey(groupId), rows, on);
   };
-  const pluginsLink = (label: string) =>
-    pluginsHref ? (
-      <Link to={pluginsHref} className="font-medium text-primary hover:underline focus-ring">
-        {label}
-      </Link>
-    ) : (
-      label
-    );
+  // The "Plugins" link inside a translated sentence (`<plugins>…</plugins>`); plain text without a link.
+  const pluginsTag = pluginsHref ? (
+    <Link to={pluginsHref} className="font-medium text-primary hover:underline focus-ring" />
+  ) : (
+    <span />
+  );
 
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-4">
       <div>
         <div className="flex items-center justify-between gap-3">
-          <h3 className="text-[15px] font-semibold text-foreground">Tools</h3>
+          <h3 className="text-[15px] font-semibold text-foreground">{t("detail.tabs.tools")}</h3>
           <span className="flex-shrink-0 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-medium tabular-nums text-primary">
-            {onCount} on
+            {t("tools.onCount", { count: onCount })}
           </span>
         </div>
         <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-          Switch on the MCP tools this agent may use. It applies to your next message. Built-in tools are
-          always on.
+          {t("tools.detailIntro")}
         </p>
       </div>
 
@@ -113,22 +104,33 @@ export function ToolList({
           onQuery={filter.setQuery}
           show={filter.show}
           onShow={filter.setShow}
-          showOptions={SHOW}
+          showOptions={filter.showOptions}
           sources={groups}
-          sourceWords={SERVER_WORDS}
+          sourceWords={filter.sourceWords}
           picked={filter.picked}
           onPicked={filter.setPicked}
         />
       ) : null}
       <FilterSummary words={filter.words} count={filter.shownCount} onClear={filter.clearFilters} />
 
-      <section aria-label="MCP servers" className="flex flex-col gap-2">
-        <Eyebrow title="MCP servers" aside={groups.length ? `${groups.length} added` : null} />
+      <section aria-label={t("tools.mcpServers")} className="flex flex-col gap-2">
+        <Eyebrow
+          title={t("tools.mcpServers")}
+          aside={groups.length ? t("tools.addedCount", { count: groups.length }) : null}
+        />
         {!groups.length ? (
-          <EmptyNote>You haven&apos;t added an MCP server yet. Add one in {pluginsLink("Plugins")}, then switch its tools on here.</EmptyNote>
+          <EmptyNote>
+            <Trans
+              t={t}
+              i18nKey="tools.noServers"
+              components={{ plugins: pluginsTag }}
+            />
+          </EmptyNote>
         ) : !filter.shown.length ? (
           <EmptyNote>
-            {filter.query.trim() ? `No tool matches “${filter.query.trim()}”.` : "No tool fits these filters."}
+            {filter.query.trim()
+              ? t("tools.noMatch", { query: filter.query.trim() })
+              : t("tools.noFilterMatch")}
           </EmptyNote>
         ) : (
           <ul className="flex flex-col gap-2">
@@ -140,9 +142,15 @@ export function ToolList({
                 open={filter.isOpen(group)}
                 onToggleOpen={() => filter.toggleOpen(group.id)}
                 word="on"
-                rowLabel={(row) => `${row.name}: ${row.on ? "on" : "off"} for this agent`}
+                rowLabel={(row) =>
+                  row.on
+                    ? t("tools.rowOnForAgent", { name: row.name })
+                    : t("tools.rowOffForAgent", { name: row.name })
+                }
                 groupLabel={(state) =>
-                  `${group.name}: ${state === "on" ? "switch every tool off" : "switch every tool on"}`
+                  state === "on"
+                    ? t("tools.switchAllOff", { name: group.name })
+                    : t("tools.switchAllOn", { name: group.name })
                 }
                 onSetRows={setRow}
                 onSetGroup={setGroup(group.id)}
@@ -161,8 +169,8 @@ export function ToolList({
       </section>
 
       {builtins.length ? (
-        <section aria-label="Built-in tools" className="flex flex-col gap-2">
-          <Eyebrow title="Built-in" aside="always on" />
+        <section aria-label={t("approvals.builtInTools")} className="flex flex-col gap-2">
+          <Eyebrow title={t("tools.builtIn")} aside={t("tools.alwaysOn")} />
           <BuiltinsFoldCard
             tools={builtins.map((row) => ({ name: row.name, description: row.description || row.group }))}
           />
@@ -170,7 +178,7 @@ export function ToolList({
       ) : null}
 
       <p className="px-1 text-xs leading-relaxed text-muted-foreground">
-        Add or remove servers in {pluginsLink("Plugins")}.
+        <Trans t={t} i18nKey="tools.addRemove" components={{ plugins: pluginsTag }} />
       </p>
     </div>
   );

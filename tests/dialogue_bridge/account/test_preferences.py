@@ -20,6 +20,7 @@ async def test_get_user_preferences_defaults_when_no_row_exists(client, seeded_u
             "about": "",
         },
         "voiceModeVoice": "alloy",
+        "uiLanguage": None,
     }
 
 
@@ -55,6 +56,7 @@ async def test_put_user_preferences_normalizes_an_unsupported_voice(client, seed
             "about": "",
         },
         "voiceModeVoice": "alloy",
+        "uiLanguage": None,
     }
 
     follow_up = await client.get(f"/v1/preferences/{seeded_user.id}")

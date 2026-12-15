@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useReducedMotion } from "framer-motion";
 
@@ -34,6 +35,7 @@ const MIN_ENTRIES = 3;
  * crowd the right-aligned message column, so it never overlaps a message.
  */
 export function ConversationRail({ messages, viewportRef, columnRef }: ConversationRailProps) {
+  const { t } = useTranslation("chat");
   const entries = groupIntoRailEntries(messages);
   const messageIds = messages.map((message) => message.id);
   const { activeId, hidden, scrollToMessage } = useConversationRail({
@@ -121,7 +123,7 @@ export function ConversationRail({ messages, viewportRef, columnRef }: Conversat
 
   return (
     <nav
-      aria-label="Conversation turns"
+      aria-label={t("rail.label")}
       onPointerMove={handlePointerMove}
       onPointerLeave={handlePointerLeave}
       className={cn(
@@ -141,7 +143,7 @@ export function ConversationRail({ messages, viewportRef, columnRef }: Conversat
           <button
             key={entry.anchorId}
             type="button"
-            aria-label={`Jump to turn ${index + 1} of ${entries.length}`}
+            aria-label={t("rail.jump", { n: index + 1, total: entries.length })}
             aria-current={isActive ? "true" : undefined}
             onClick={() => scrollToMessage(entry.anchorId)}
             onPointerEnter={() => setHoveredIndex(index)}
@@ -217,7 +219,7 @@ export function ConversationRail({ messages, viewportRef, columnRef }: Conversat
             </p>
           ))}
           {preview.prompts.length === 0 && preview.replies.length === 0 ? (
-            <p className="truncate text-xs italic text-muted-foreground">No text in this turn</p>
+            <p className="truncate text-xs italic text-muted-foreground">{t("parts.noTurnText")}</p>
           ) : null}
         </div>
       ) : null}

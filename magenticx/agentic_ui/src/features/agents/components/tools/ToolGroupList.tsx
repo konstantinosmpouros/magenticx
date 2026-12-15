@@ -1,6 +1,7 @@
 import { useState, type MouseEvent, type ReactNode } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ArrowUpRight, ChevronDown, Command } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 import { cn } from "@/shared/lib/utils";
 import { serverStatus } from "@/shared/lib/mcpStatus";
@@ -46,18 +47,19 @@ export function Eyebrow({ title, aside }: { title: string; aside?: ReactNode }) 
 
 /** The line above the cards naming the active filters, with Clear. */
 export function FilterSummary({ words, count, onClear }: { words: string[]; count: number; onClear: () => void }) {
+  const { t } = useTranslation("agents");
   if (!words.length) return null;
   return (
     <div className="-mt-1 flex items-baseline justify-between gap-3 px-1 text-xs">
       <p className="min-w-0 text-muted-foreground">
-        {words.join(" · ")} · {count} tool{count === 1 ? "" : "s"}
+        {t("tools.filterSummary", { words: words.join(" · "), count })}
       </p>
       <button
         type="button"
         onClick={onClear}
         className="flex-shrink-0 font-medium text-primary hover:underline focus-ring"
       >
-        Clear
+        {t("tools.clear")}
       </button>
     </div>
   );
@@ -85,8 +87,8 @@ export function ToolGroupCard({
   query: string;
   open: boolean;
   onToggleOpen: () => void;
-  /** The count's word: "3 of 46 on", "2 of 3 ask". */
-  word: string;
+  /** The count's kind: "3 of 46 on" (`on`), "2 of 3 ask" (`ask`). */
+  word: "on" | "ask";
   /** A row switch's accessible name, from the row and its state. */
   rowLabel: (row: ToolGroupRow) => string;
   /** The card switch's accessible name, from its state. */
@@ -102,6 +104,7 @@ export function ToolGroupCard({
   pluginsHref?: string;
   onOpenPlugins?: (event: MouseEvent) => void;
 }) {
+  const { t } = useTranslation("agents");
   const reduceMotion = useReducedMotion();
   const [showAll, setShowAll] = useState(false);
   const { server, block, rows } = group;
@@ -119,7 +122,9 @@ export function ToolGroupCard({
   const builtin = group.id === BUILT_IN_GROUP;
   const line =
     group.subtitle ??
-    [group.host, `${on} of ${total} ${word}`].filter(Boolean).join(" · ");
+    [group.host, word === "on" ? t("tools.card.countOn", { on, total }) : t("tools.card.countAsk", { on, total })]
+      .filter(Boolean)
+      .join(" · ");
 
   return (
     <li className="overflow-hidden rounded-2xl border border-border/60 bg-background/50">
@@ -164,7 +169,15 @@ export function ToolGroupCard({
           onClick={onToggleOpen}
           aria-expanded={open}
           aria-controls={panelId}
-          aria-label={`${open ? "Hide" : "Show"} ${builtin ? "the built-in" : `${group.name}'s`} tools`}
+          aria-label={
+            builtin
+              ? open
+                ? t("tools.card.hideBuiltIn")
+                : t("tools.card.showBuiltIn")
+              : open
+                ? t("tools.card.hideServer", { name: group.name })
+                : t("tools.card.showServer", { name: group.name })
+          }
           className={ICON_BUTTON}
         >
           <ChevronDown className={cn("h-4 w-4 transition-transform", open && "rotate-180")} aria-hidden />
@@ -194,7 +207,7 @@ export function ToolGroupCard({
                 onClick={onOpenPlugins}
                 className="inline-flex items-center gap-0.5 font-medium text-primary hover:underline focus-ring"
               >
-                {block.action === "connect" ? "Connect" : "Open Plugins"}
+                {block.action === "connect" ? t("tools.card.connect") : t("tools.card.openPlugins")}
                 <ArrowUpRight className="h-3 w-3" aria-hidden />
               </a>
             </>
@@ -213,7 +226,7 @@ export function ToolGroupCard({
           >
             {total === 0 ? (
               <p className="border-t border-border/40 px-4 py-3 text-xs text-muted-foreground">
-                This server offers no tools yet.
+                {t("tools.card.noTools")}
               </p>
             ) : (
               <ul className="divide-y divide-border/40 border-t border-border/40">
@@ -246,7 +259,7 @@ export function ToolGroupCard({
                       onClick={() => setShowAll(true)}
                       className="w-full px-4 py-2.5 text-left text-xs font-medium text-primary transition-colors hover:bg-[hsl(var(--hover-surface))] focus-ring [@media(pointer:coarse)]:min-h-11"
                     >
-                      Show all {group.visible.length} tools
+                      {t("tools.card.showAll", { count: group.visible.length })}
                     </button>
                   </li>
                 ) : null}
@@ -330,6 +343,7 @@ export type BuiltinToolLine = { name: string; description: string };
  * reference only. Their "ask first" switches live in Approvals.
  */
 export function BuiltinsFoldCard({ tools }: { tools: BuiltinToolLine[] }) {
+  const { t } = useTranslation("agents");
   const reduceMotion = useReducedMotion();
   const [open, setOpen] = useState(false);
   return (
@@ -345,10 +359,10 @@ export function BuiltinsFoldCard({ tools }: { tools: BuiltinToolLine[] }) {
         </span>
         <span className="min-w-0 flex-1">
           <span className="block text-sm font-semibold text-foreground">
-            {tools.length ? `${tools.length} tools every agent has` : "Tools every agent has"}
+            {tools.length ? t("tools.builtins.title", { count: tools.length }) : t("tools.builtins.titleNoCount")}
           </span>
           <span className="block text-xs leading-snug text-muted-foreground">
-            Files, planning, memory, sub-agents · ask first in Approvals
+            {t("tools.builtins.foldSubtitle")}
           </span>
         </span>
         <ChevronDown

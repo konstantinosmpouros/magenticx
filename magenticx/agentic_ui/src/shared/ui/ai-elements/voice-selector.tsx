@@ -20,6 +20,7 @@ import { CircleIcon, PauseIcon } from "lucide-react";
 import { BsPlay } from "react-icons/bs";
 import type { ComponentProps, ReactNode } from "react";
 import { createContext, useCallback, useContext, useMemo } from "react";
+import { useTranslation } from "react-i18next";
 
 interface VoiceSelectorContextValue {
   value: string | undefined;
@@ -93,21 +94,24 @@ export type VoiceSelectorContentProps = ComponentProps<typeof DialogContent> & {
 export const VoiceSelectorContent = ({
   className,
   children,
-  title = "Voice Selector",
+  title,
   ...props
-}: VoiceSelectorContentProps) => (
-  <DialogContent
-    // Opened from inside the settings panel: keep the scrim *behind* that
-    // panel so choosing a skill does not black out the screen around it.
-    overlayClassName="z-50"
-    aria-describedby={undefined}
-    className={cn("p-0", className)}
-    {...props}
-  >
-    <DialogTitle className="sr-only">{title}</DialogTitle>
-    <Command className="**:data-[slot=command-input-wrapper]:h-auto">{children}</Command>
-  </DialogContent>
-);
+}: VoiceSelectorContentProps) => {
+  const { t } = useTranslation("common");
+  return (
+    <DialogContent
+      // Opened from inside the settings panel: keep the scrim *behind* that
+      // panel so choosing a skill does not black out the screen around it.
+      overlayClassName="z-50"
+      aria-describedby={undefined}
+      className={cn("p-0", className)}
+      {...props}
+    >
+      <DialogTitle className="sr-only">{title ?? t("voiceSelector.title")}</DialogTitle>
+      <Command className="**:data-[slot=command-input-wrapper]:h-auto">{children}</Command>
+    </DialogContent>
+  );
+};
 
 export type VoiceSelectorDialogProps = ComponentProps<typeof CommandDialog>;
 
@@ -431,6 +435,7 @@ export const VoiceSelectorPreview = ({
   onClick,
   ...props
 }: VoiceSelectorPreviewProps) => {
+  const { t } = useTranslation("common");
   const handleClick = useCallback(
     (event: React.MouseEvent<HTMLButtonElement>) => {
       event.stopPropagation();
@@ -450,7 +455,7 @@ export const VoiceSelectorPreview = ({
 
   return (
     <Button
-      aria-label={playing ? "Pause preview" : "Play preview"}
+      aria-label={playing ? t("voiceSelector.pausePreview") : t("voiceSelector.playPreview")}
       className={cn("size-6 rounded-full", className)}
       disabled={loading}
       onClick={handleClick}

@@ -1,10 +1,12 @@
+import { i18n } from "@/shared/lib/i18n";
 import { providerStateChip, shortDate } from "@/shared/lib/providers";
 import type { CustomServerModel, Provider } from "@/shared/lib/types";
 
 /**
  * What a provider's row in Settings → Providers says and offers, per
  * state (plan 47 §3.2). Kept apart from the row so the rule "only the actions
- * a state allows" is one table, readable and testable without rendering.
+ * a state allows" is one table, readable and testable without rendering. The
+ * words come from the "settings" catalogue at call time (the row's render).
  */
 
 /** The states a provider can be switched on or off from. */
@@ -33,51 +35,59 @@ export function providerRowActions(
   if (provider.kind === "custom") {
     // The user's own server: also Edit (name, address), and a key can be
     // added to a server that was saved without one.
-    if (live) actions.push({ id: "test", label: "Test connection" });
-    actions.push({ id: "edit", label: "Edit" });
-    if (!provider.needsKey) actions.push({ id: "replace", label: "Add key" });
-    else if (live) actions.push({ id: "replace", label: "Replace key" });
-    actions.push({ id: "remove", label: "Remove" });
+    if (live) actions.push({ id: "test", label: i18n.t("settings:providers.actions.test") });
+    actions.push({ id: "edit", label: i18n.t("common:actions.edit") });
+    if (!provider.needsKey) actions.push({ id: "replace", label: i18n.t("settings:providers.actions.addKey") });
+    else if (live) actions.push({ id: "replace", label: i18n.t("settings:providers.actions.replaceKey") });
+    actions.push({ id: "remove", label: i18n.t("common:actions.remove") });
     return actions;
   }
-  if (live) actions.push({ id: "test", label: "Test connection" });
-  if (live && provider.needsKey) actions.push({ id: "replace", label: "Replace key" });
-  if (state !== "not_configured") actions.push({ id: "remove", label: "Remove" });
+  if (live) actions.push({ id: "test", label: i18n.t("settings:providers.actions.test") });
+  if (live && provider.needsKey) actions.push({ id: "replace", label: i18n.t("settings:providers.actions.replaceKey") });
+  if (state !== "not_configured") actions.push({ id: "remove", label: i18n.t("common:actions.remove") });
   return actions;
 }
 
 /** "1 model", "42 models". */
 export function modelCountLabel(count: number): string {
-  return `${count} model${count === 1 ? "" : "s"}`;
+  return i18n.t("settings:providers.modelCount", { count });
 }
 
 /** What a removal toast says, for a provider and a custom server alike. */
-export const PROVIDER_REMOVED_DESCRIPTION = "Its key is deleted and its models stop working.";
+export const providerRemovedDescription = (): string => i18n.t("settings:providers.removedBody");
 
 /** "42 models · tested 3 Dec · key ends in abcd · added 1 Dec": the row's facts line. */
 export function providerFactsLine(provider: Provider): string {
   if (provider.state === "not_configured") {
-    return provider.needsKey ? "Add your API key to use its models." : "No key needed: set it up to test it.";
+    return provider.needsKey
+      ? i18n.t("settings:providers.facts.needsKey")
+      : i18n.t("settings:providers.facts.noKey");
   }
   const facts: string[] = [];
   // A custom server is told apart by its address (its name is the user's own).
   if (provider.kind === "custom" && provider.baseUrlHost) facts.push(provider.baseUrlHost);
-  if (provider.state === "configured") facts.push("Not tested yet");
+  if (provider.state === "configured") facts.push(i18n.t("settings:providers.facts.notTested"));
   else if (provider.state === "broken") {
     const checked = shortDate(provider.lastCheckedAt);
-    facts.push(checked ? `Rejected ${checked}` : "Rejected by the provider");
+    facts.push(
+      checked
+        ? i18n.t("settings:providers.facts.rejectedOn", { date: checked })
+        : i18n.t("settings:providers.facts.rejected"),
+    );
   } else {
     facts.push(modelCountLabel(provider.modelCount));
     // "Validated 3 Dec" is already the chip's word for a validated provider.
     const validated = shortDate(provider.validatedAt);
-    if (validated && provider.state !== "validated") facts.push(`tested ${validated}`);
+    if (validated && provider.state !== "validated") {
+      facts.push(i18n.t("settings:providers.facts.testedOn", { date: validated }));
+    }
   }
   // An Anthropic key's workspace (not a secret: always shown when set).
-  if (provider.workspaceId) facts.push(`workspace ${provider.workspaceId}`);
+  if (provider.workspaceId) facts.push(i18n.t("settings:providers.facts.workspace", { id: provider.workspaceId }));
   // The hint and date arrive only inside the fresh-sign-in window.
-  if (provider.keyHint) facts.push(`key ends in ${provider.keyHint}`);
+  if (provider.keyHint) facts.push(i18n.t("settings:providers.facts.keyEnds", { hint: provider.keyHint }));
   const added = shortDate(provider.createdAt);
-  if (added) facts.push(`added ${added}`);
+  if (added) facts.push(i18n.t("settings:providers.facts.addedOn", { date: added }));
   return facts.join(" · ");
 }
 
@@ -136,9 +146,9 @@ export function parseContextWindow(text: string): number | null {
 
 /** Where a model's window came from, in the row's words. */
 export function contextSourceLabel(source: CustomServerModel["contextSource"]): string {
-  if (source === "server") return "from the server";
-  if (source === "models.dev") return "from models.dev";
-  if (source === "user") return "set by you";
+  if (source === "server") return i18n.t("settings:providers.contextSource.server");
+  if (source === "models.dev") return i18n.t("settings:providers.contextSource.modelsDev");
+  if (source === "user") return i18n.t("settings:providers.contextSource.user");
   return "";
 }
 

@@ -4,6 +4,7 @@ import { ChevronUp } from "lucide-react";
 
 import { cn } from "@/shared/lib/utils";
 import { RUN_SHEET } from "@/features/workflows/lib/consts";
+import { useTranslation } from "react-i18next";
 
 /** How far (px) or how fast (px/s) a drag on the handle must go to open or close the sheet. */
 const DRAG_DISTANCE = 48;
@@ -44,6 +45,7 @@ export function RunSheet({
   onCoveredChange,
   children,
 }: RunSheetProps) {
+  const { t } = useTranslation("workflows");
   const reduce = useReducedMotion() ?? false;
   const sheetRef = React.useRef<HTMLDivElement>(null);
   const contentRef = React.useRef<HTMLDivElement>(null);
@@ -148,7 +150,7 @@ export function RunSheet({
           settle(open);
         }}
         aria-expanded={open}
-        aria-label={open ? "Close the run sheet" : "Open the run sheet"}
+        aria-label={open ? t("sheet.close") : t("sheet.open")}
         className="flex flex-shrink-0 touch-none select-none flex-col px-4 pb-3 pt-2.5 text-left focus-ring"
         data-testid="workflow-run-sheet-handle"
       >

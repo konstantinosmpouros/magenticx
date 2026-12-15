@@ -11,6 +11,7 @@ import { motion, useReducedMotion } from "framer-motion";
 import type { WorkflowStarterTemplate } from "@/shared/lib/types";
 import { EASE_ENTER } from "@/shared/lib/motion/panels";
 import { WorkflowMiniGraph } from "@/shared/ui/workflow-mini-graph";
+import { useTranslation } from "react-i18next";
 
 export function WorkflowTemplateCard({
   template,
@@ -21,6 +22,7 @@ export function WorkflowTemplateCard({
   index: number;
   onOpen: () => void;
 }) {
+  const { t } = useTranslation("workflows");
   const reduce = useReducedMotion() ?? false;
   const [lit, setLit] = React.useState(false);
   return (
@@ -42,7 +44,7 @@ export function WorkflowTemplateCard({
       </div>
       <div className="flex flex-1 flex-col gap-1 px-4 py-3">
         <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-          {template.category}
+          {t(`starter.category.${template.category}`)}
         </span>
         <span className="text-sm font-semibold text-foreground">{template.name}</span>
         <span className="line-clamp-2 text-[12.5px] leading-5 text-muted-foreground">

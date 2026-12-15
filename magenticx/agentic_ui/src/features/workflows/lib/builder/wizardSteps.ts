@@ -18,17 +18,24 @@ import type {
   WorkflowFormField,
   WorkflowSpec,
 } from "@/shared/lib/types";
+import { wt, type WorkflowsKey } from "@/features/workflows/lib/i18n";
 import { END_KIND } from "./graph";
 import { SCHEDULE_TRIGGER_KIND } from "./schedule";
 import { WORKFLOW_TRIGGER_KIND } from "./workflowTrigger";
 
-const SETUP: WizardStepDef<StepWizardStepId> = { id: "setup", label: "Setup" };
-const RUNS: WizardStepDef<StepWizardStepId> = { id: "runs", label: "When it runs" };
-const TEST: WizardStepDef<StepWizardStepId> = { id: "test", label: "Test" };
-const DATA: WizardStepDef<StepWizardStepId> = { id: "data", label: "Output & input" };
-const STARTS: WizardStepDef<StepWizardStepId> = { id: "starts", label: "Starts" };
-const SCHEDULE: WizardStepDef<StepWizardStepId> = { id: "schedule", label: "Schedule" };
-const WORKFLOW: WizardStepDef<StepWizardStepId> = { id: "workflow", label: "Workflow" };
+/** A wizard step whose name is a "workflows" key, resolved when the steps are asked for. */
+type StepKeyDef<Id extends string> = { id: Id; label: WorkflowsKey };
+
+const SETUP: StepKeyDef<StepWizardStepId> = { id: "setup", label: "wizard.step.setup" };
+const RUNS: StepKeyDef<StepWizardStepId> = { id: "runs", label: "wizard.step.runs" };
+const TEST: StepKeyDef<StepWizardStepId> = { id: "test", label: "wizard.step.test" };
+const DATA: StepKeyDef<StepWizardStepId> = { id: "data", label: "wizard.step.data" };
+const STARTS: StepKeyDef<StepWizardStepId> = { id: "starts", label: "wizard.step.starts" };
+const SCHEDULE: StepKeyDef<StepWizardStepId> = { id: "schedule", label: "wizard.step.schedule" };
+const WORKFLOW: StepKeyDef<StepWizardStepId> = { id: "workflow", label: "wizard.step.workflow" };
+
+const resolved = <Id extends string>(steps: ReadonlyArray<StepKeyDef<Id>>): WizardStepDef<Id>[] =>
+  steps.map((step) => ({ id: step.id, label: wt(step.label) }));
 
 /**
  * Config keys on "Output & input": what the step answers with (text or JSON,
@@ -47,20 +54,20 @@ const DATA_KEYS: ReadonlySet<string> = new Set([
 const isTrigger = (kind: string) => kind.startsWith("trigger.");
 
 /** A trigger's own step after Starts (its config), if it has one: a schedule's Schedule, an after-a-workflow's Workflow. */
-function triggerDetail(kind: string): WizardStepDef<StepWizardStepId> | null {
+function triggerDetail(kind: string): StepKeyDef<StepWizardStepId> | null {
   if (kind === SCHEDULE_TRIGGER_KIND) return SCHEDULE;
   if (kind === WORKFLOW_TRIGGER_KIND) return WORKFLOW;
   return null;
 }
 
-/** The editor's steps for a node of `kind`, in order. */
+/** The editor's steps for a node of `kind`, in order, named in the language on screen. */
 export function stepWizardSteps(kind: string): WizardStepDef<StepWizardStepId>[] {
   if (isTrigger(kind)) {
     const detail = triggerDetail(kind);
-    return detail ? [STARTS, detail, TEST] : [STARTS, TEST];
+    return resolved(detail ? [STARTS, detail, TEST] : [STARTS, TEST]);
   }
-  if (kind === END_KIND) return [SETUP, TEST];
-  return [SETUP, RUNS, TEST, DATA];
+  if (kind === END_KIND) return resolved([SETUP, TEST]);
+  return resolved([SETUP, RUNS, TEST, DATA]);
 }
 
 /** The step that holds config field `key` of a `kind` node (`""`: the node itself — its name, its edges). */
@@ -115,12 +122,12 @@ export function stepIndexOf(kind: string, start: StepWizardStepId | null): numbe
 
 // ---------- Workflow settings ----------
 
-/** The settings wizard: General → Notifications → Inputs → Variables. */
-export const SETTINGS_WIZARD_STEPS: ReadonlyArray<WizardStepDef<SettingsWizardStepId>> = [
-  { id: "general", label: "General" },
-  { id: "notify", label: "Notifications" },
-  { id: "inputs", label: "Inputs" },
-  { id: "vars", label: "Variables" },
+/** The settings wizard: General → Notifications → Inputs → Variables (`label`: a "workflows" key). */
+export const SETTINGS_WIZARD_STEPS: ReadonlyArray<StepKeyDef<SettingsWizardStepId>> = [
+  { id: "general", label: "wizard.settings.general" },
+  { id: "notify", label: "wizard.settings.notify" },
+  { id: "inputs", label: "wizard.settings.inputs" },
+  { id: "vars", label: "wizard.settings.vars" },
 ];
 
 /** The settings step a workflow-level issue belongs to: an input's on Inputs, the rest on General. */

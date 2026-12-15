@@ -1,0 +1,56 @@
+{
+  "toasts": {
+    "error": "Error",
+    "attachmentTooLarge": "Attachment too large",
+    "authRequired": {
+      "title": "Authentication required",
+      "description": "Please sign in again to continue."
+    },
+    "sendFailed": "Failed to send message. Please try again.",
+    "askFailed": "Failed to ask the agent. Please try again.",
+    "noConversation": "No conversation selected",
+    "selectBeforeEdit": "Select a conversation before editing messages.",
+    "selectBeforeRetry": "Select a conversation before retrying responses.",
+    "emptyEdit": {
+      "title": "Message cannot be empty",
+      "description": "Add some text before submitting your edit."
+    },
+    "invalidEdit": {
+      "title": "Unable to edit message",
+      "description": "Only existing user messages can be edited."
+    },
+    "editFailed": "Failed to edit message",
+    "tryAgainSoon": "Please try again in a moment.",
+    "retryMissingParent": {
+      "title": "Unable to retry response",
+      "description": "This message is missing a parent prompt."
+    },
+    "retryFailed": "Failed to retry message",
+    "stopTaskFailed": "Could not stop the task",
+    "decisionFailed": "Could not send your decision",
+    "decisionStale": "The run may have already moved past this approval. Reload the conversation to see its current state.",
+    "cancelQueuedFailed": "Could not cancel the queued message"
+  },
+  "startErrors": {
+    "rateLimit": {
+      "title": "Agent run limit reached",
+      "description": "You have reached the maximum number of agent runs per minute. Please wait a few seconds and try again."
+    },
+    "buildLimit": {
+      "title": "Workflow build limit reached",
+      "description": "You can start up to 10 workflow builds an hour. Try again {{when}}."
+    },
+    "builderWrongPlace": {
+      "title": "The Workflow builder can't answer here",
+      "description": "It only changes the draft of its last answer. Send /workflow to start a new build."
+    },
+    "builderUnavailable": "Workflow builder unavailable"
+  },
+  "retryAfter": {
+    "moment": "in a moment",
+    "minute": "in a minute",
+    "hour": "in an hour",
+    "minutes_one": "in {{count}} minute",
+    "minutes_other": "in {{count}} minutes"
+  }
+}

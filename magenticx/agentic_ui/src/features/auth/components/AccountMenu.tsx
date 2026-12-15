@@ -1,5 +1,6 @@
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { Check, Loader2, Plus, UserRound } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 import { cn } from "@/shared/lib/utils";
 import type { AccountSummary } from "@/shared/lib/types";
@@ -64,10 +65,11 @@ export default function AccountMenu({
   onSelectAccount,
   onAddAccount,
 }: AccountMenuProps) {
+  const { t } = useTranslation("auth");
   const busy = Boolean(busyAccountId);
 
   return (
-    <div className="flex w-[17rem] flex-col gap-0.5 p-1.5" role="menu" aria-label="Accounts">
+    <div className="flex w-[17rem] flex-col gap-0.5 p-1.5" role="menu" aria-label={t("accounts.label")}>
       {accounts.map((account) => {
         const isCurrent = account.current;
         const isBusy = busyAccountId === account.id;
@@ -93,7 +95,7 @@ export default function AccountMenu({
               </span>
               <span className="block truncate text-xs text-muted-foreground">
                 {account.expired
-                  ? "Signed out — select to sign in again"
+                  ? t("accounts.signedOut")
                   : account.email || account.username}
               </span>
             </span>
@@ -123,7 +125,7 @@ export default function AccountMenu({
         title={
           canAddAccount
             ? undefined
-            : `You can be signed in to at most ${maxAccounts} accounts — you'll be asked to sign out of one.`
+            : t("accounts.cap", { count: maxAccounts })
         }
         className={cn(rowBase, "hover:bg-[hsl(var(--hover-surface))]")}
       >
@@ -133,7 +135,7 @@ export default function AccountMenu({
         >
           <Plus size={16} />
         </span>
-        <span className="text-sm font-medium text-foreground">Add another account</span>
+        <span className="text-sm font-medium text-foreground">{t("accounts.add")}</span>
       </button>
     </div>
   );
@@ -164,11 +166,12 @@ export function AccountMenuItems({
   onSelectAccount,
   onAddAccount,
 }: AccountMenuProps) {
+  const { t } = useTranslation("auth");
   const busy = Boolean(busyAccountId);
   const others = accounts.filter((account) => !account.current);
 
   return (
-    <DropdownMenu.Group aria-label="Accounts">
+    <DropdownMenu.Group aria-label={t("accounts.label")}>
       {others.map((account) => (
         <DropdownMenu.Item
           key={account.id}
@@ -183,7 +186,7 @@ export function AccountMenuItems({
             </span>
             <span className="block truncate text-xs text-muted-foreground">
               {account.expired
-                ? "Signed out — select to sign in again"
+                ? t("accounts.signedOut")
                 : account.email || account.username}
             </span>
           </span>
@@ -198,7 +201,7 @@ export function AccountMenuItems({
         title={
           canAddAccount
             ? undefined
-            : `You can be signed in to at most ${maxAccounts} accounts — you'll be asked to sign out of one.`
+            : t("accounts.cap", { count: maxAccounts })
         }
         className={itemBase}
       >
@@ -208,7 +211,7 @@ export function AccountMenuItems({
         >
           <Plus size={16} />
         </span>
-        <span className="text-sm font-medium text-foreground">Add another account</span>
+        <span className="text-sm font-medium text-foreground">{t("accounts.add")}</span>
       </DropdownMenu.Item>
     </DropdownMenu.Group>
   );

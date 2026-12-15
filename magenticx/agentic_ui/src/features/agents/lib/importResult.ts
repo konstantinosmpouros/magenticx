@@ -11,6 +11,7 @@ import type { AgentDraft, CustomAgentImportResult, CustomAgentWritePayload } fro
 import { draftFromImport } from "./agentSpec";
 import { placeIssues, type PlacedIssue } from "./agentIssues";
 import { walkSubagents } from "./agentRules";
+import { agentsT } from "./i18n";
 
 export type ImportOutcome =
   | { kind: "unparsed"; messages: string[] }
@@ -42,7 +43,7 @@ export function importOutcome(result: CustomAgentImportResult): ImportOutcome {
     const messages = result.issues.map((item) => item.message).filter(Boolean);
     return {
       kind: "unparsed",
-      messages: messages.length ? messages : result.errors.length ? result.errors : ["The file couldn't be read as YAML."],
+      messages: messages.length ? messages : result.errors.length ? result.errors : [agentsT()("importView.unreadable")],
     };
   }
   const issues = placeIssues(

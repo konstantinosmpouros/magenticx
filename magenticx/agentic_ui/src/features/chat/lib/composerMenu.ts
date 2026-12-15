@@ -2,8 +2,10 @@
  * The rows of the composer's "+" menu (Claude-style: icon, label, a shortcut
  * or check on the right) — the pure config, no React. The menu
  * (`ComposerPlusMenu`) renders whatever this returns, so a new row (Research,
- * files, artifacts, a submenu) is one more entry here.
+ * files, artifacts, a submenu) is one more entry here. Labels come from the
+ * caller's `t` (the "chat" namespace), so they follow the interface language.
  */
+import type { TFunction } from "i18next";
 import { Paperclip, SquareSlash, Workflow } from "lucide-react";
 
 import {
@@ -16,6 +18,8 @@ import type { ComposerMenuItem, ComposerModeToggle, SlashCommand } from "@/share
 import { WORKFLOW_COMMAND } from "@/features/chat/lib/workflowBuilds";
 
 export type ComposerMenuOptions = {
+  /** The composer's translator: the rows are built at render, in the language on screen. */
+  t: TFunction<"chat">;
   platform: ShortcutPlatform;
   /** Opens the file picker. */
   onUpload: () => void;
@@ -32,16 +36,21 @@ export type ComposerMenuOptions = {
 };
 
 /** Why the Workflow row cannot be switched on, or null. */
-function workflowUnavailable(workflow: ComposerModeToggle, commands: SlashCommand[] | null): string | null {
+function workflowUnavailable(
+  t: TFunction<"chat">,
+  workflow: ComposerModeToggle,
+  commands: SlashCommand[] | null,
+): string | null {
   // Off is always allowed: the chip's ✕ does the same.
   if (workflow.on) return null;
   if (workflow.unavailableReason) return workflow.unavailableReason;
   const command = commands?.find((entry) => entry.name === WORKFLOW_COMMAND);
-  if (!command) return "Not offered for this agent";
-  return command.available ? null : (command.unavailableReason ?? "Not available right now");
+  if (!command) return t("composer.plus.notOffered");
+  return command.available ? null : (command.unavailableReason ?? t("composer.plus.notAvailable"));
 }
 
 export function composerMenuItems({
+  t,
   platform,
   onUpload,
   workflow,
@@ -54,8 +63,8 @@ export function composerMenuItems({
     {
       id: "upload",
       icon: Paperclip,
-      label: "Upload files",
-      ariaLabel: "Upload files",
+      label: t("composer.plus.upload"),
+      ariaLabel: t("composer.plus.upload"),
       kind: "action",
       hint: uploadHint,
       keyShortcuts: platform === "mac" ? "Meta+U" : "Control+U",
@@ -66,11 +75,11 @@ export function composerMenuItems({
     items.push({
       id: "workflow",
       icon: Workflow,
-      label: "Workflow",
-      ariaLabel: "Workflow builder",
+      label: t("composer.plus.workflow"),
+      ariaLabel: t("composer.plus.workflowAria"),
       kind: "toggle",
       checked: workflow.on,
-      disabledReason: workflowUnavailable(workflow, commands),
+      disabledReason: workflowUnavailable(t, workflow, commands),
       focusComposer: true,
       onSelect: workflow.toggle,
     });
@@ -78,11 +87,11 @@ export function composerMenuItems({
   items.push({
     id: "commands",
     icon: SquareSlash,
-    label: "Commands",
-    ariaLabel: "Slash commands",
+    label: t("composer.plus.commands"),
+    ariaLabel: t("composer.plus.commandsAria"),
     kind: "action",
     hint: "/",
-    disabledReason: commands?.length ? null : "No commands for this agent",
+    disabledReason: commands?.length ? null : t("composer.plus.noCommands"),
     focusComposer: true,
     onSelect: onCommands,
   });

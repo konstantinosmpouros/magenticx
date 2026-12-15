@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
+import { useTranslation } from "react-i18next";
 
 import { cn } from "@/shared/lib/utils";
 
@@ -22,6 +23,7 @@ type SwitchingAccountsProps = {
 };
 
 export default function SwitchingAccounts({ detail, error, onRetry }: SwitchingAccountsProps) {
+  const { t } = useTranslation("auth");
   const reduceMotion = useReducedMotion();
   // The shimmer only starts after a beat: a switch that completes quickly should
   // read as an instant transition, not a flash of loading chrome.
@@ -45,7 +47,7 @@ export default function SwitchingAccounts({ detail, error, onRetry }: SwitchingA
     >
       {error ? (
         <>
-          <p className="text-lg font-semibold text-foreground">Could not switch accounts</p>
+          <p className="text-lg font-semibold text-foreground">{t("switching.failedTitle")}</p>
           <p className="max-w-sm text-sm text-muted-foreground">{error}</p>
           {onRetry ? (
             <button
@@ -53,7 +55,7 @@ export default function SwitchingAccounts({ detail, error, onRetry }: SwitchingA
               onClick={onRetry}
               className="mt-3 rounded-xl border border-border/60 bg-background/60 px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-[hsl(var(--hover-surface))] focus-ring"
             >
-              Go to sign in
+              {t("switching.goToSignIn")}
             </button>
           ) : null}
         </>
@@ -65,9 +67,9 @@ export default function SwitchingAccounts({ detail, error, onRetry }: SwitchingA
               showShimmer && !reduceMotion && "shimmer-text animate-shimmer-text",
             )}
           >
-            Switching accounts
+            {t("switching.title")}
           </p>
-          <p className="text-sm text-muted-foreground">{detail || "Please wait"}</p>
+          <p className="text-sm text-muted-foreground">{detail || t("switching.wait")}</p>
         </>
       )}
     </motion.div>

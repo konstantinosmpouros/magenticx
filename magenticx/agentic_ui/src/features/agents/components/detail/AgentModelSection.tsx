@@ -1,4 +1,5 @@
 import { Loader2, RotateCw } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 import { ModelPicker } from "@/shared/ui/model-picker";
 import { StatusChip } from "@/shared/ui/status-chip";
@@ -32,6 +33,7 @@ function TextAction({ label, onClick, disabled }: { label: string; onClick: () =
  * separate banner above the list.
  */
 export function AgentModelSection({ slots }: { slots: ModelSlots }) {
+  const { t } = useTranslation(["agents", "common"]);
   const { choice, groups, providers } = slots;
   const anyOverride = choice?.slots.some((slot) => slot.spec !== null) ?? false;
   const busy = slots.saving !== null;
@@ -41,16 +43,16 @@ export function AgentModelSection({ slots }: { slots: ModelSlots }) {
       <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2 px-1">
         <div className="min-w-0">
           <h3 id="agent-model-heading" className="text-sm font-semibold text-foreground">
-            Model
+            {t("model.title")}
           </h3>
           <p className="mt-0.5 text-xs text-muted-foreground">
-            Runs on your own providers. Your choice applies to you only.
+            {t("model.subtitle")}
           </p>
         </div>
         {choice && choice.slots.length > 1 ? (
           <div className="flex items-center gap-2">
             {anyOverride ? (
-              <TextAction label="All back to default" onClick={() => void slots.setAll(null)} disabled={busy} />
+              <TextAction label={t("model.allBackToDefault")} onClick={() => void slots.setAll(null)} disabled={busy} />
             ) : null}
           </div>
         ) : null}
@@ -59,7 +61,7 @@ export function AgentModelSection({ slots }: { slots: ModelSlots }) {
 
       {slots.loading ? (
         <SoftPanel className="flex items-center gap-2 px-5 py-4 text-sm text-muted-foreground">
-          <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> Loading the model…
+          <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> {t("model.loading")}
         </SoftPanel>
       ) : slots.error ? (
         <SoftPanel className="flex flex-wrap items-center gap-3 px-5 py-4">
@@ -69,14 +71,14 @@ export function AgentModelSection({ slots }: { slots: ModelSlots }) {
             onClick={slots.retry}
             className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium text-primary hover:bg-primary/10 focus-ring"
           >
-            <RotateCw className="h-3.5 w-3.5" aria-hidden /> Try again
+            <RotateCw className="h-3.5 w-3.5" aria-hidden /> {t("common:actions.retry")}
           </button>
         </SoftPanel>
       ) : choice ? (
         <SoftPanel className="divide-y divide-border/40 overflow-hidden">
           {choice.slots.map((slot) => {
             const chip = slotStatus(slot, providers);
-            const defaultName = slot.defaultSpec ? modelName(groups, slot.defaultSpec) : "None";
+            const defaultName = slot.defaultSpec ? modelName(groups, slot.defaultSpec) : t("model.none");
             const saving = slots.saving === slot.slot || slots.saving === "*";
             return (
               <div
@@ -90,12 +92,12 @@ export function AgentModelSection({ slots }: { slots: ModelSlots }) {
                   </div>
                   <div className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-1 text-xs text-muted-foreground">
                     <span className="truncate">
-                      {slot.spec === null ? "Default model" : `Default: ${defaultName}`}
+                      {slot.spec === null ? t("model.defaultModel") : t("model.defaultNamed", { name: defaultName })}
                     </span>
                     {slot.spec !== null ? (
                       // In the label's column, so every row's picker keeps one width.
                       <TextAction
-                        label="Back to default"
+                        label={t("model.backToDefault")}
                         onClick={() => void slots.setSlot(slot.slot, null)}
                         disabled={busy}
                       />
@@ -103,7 +105,7 @@ export function AgentModelSection({ slots }: { slots: ModelSlots }) {
                   </div>
                 </div>
                 <ModelPicker
-                  aria-label={`Model for ${slot.label || slot.slot}`}
+                  aria-label={t("model.pickerLabel", { slot: slot.label || slot.slot })}
                   value={slot.spec ?? ""}
                   defaultLabel={defaultName}
                   defaultSpec={slot.defaultSpec}

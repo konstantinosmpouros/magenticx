@@ -1,0 +1,79 @@
+{
+  "status": {
+    "muted": "Microfone desativado",
+    "connecting": "Conectando sessão de voz",
+    "listening": "Ouvindo",
+    "thinking": "Pensando",
+    "speaking": "Falando",
+    "error": "Sessão de voz interrompida",
+    "idle": "Modo de voz",
+    "withVoice": "{{status}} · {{voice}}"
+  },
+  "body": {
+    "title": "Conversa por voz",
+    "unavailable": "A voz em tempo real não está disponível agora.",
+    "hint": "Fale naturalmente. O assistente vai ouvir, pensar e responder em voz alta."
+  },
+  "toasts": {
+    "unavailable": {
+      "title": "Modo de voz indisponível",
+      "description": "O controlador da sessão de voz não está pronto."
+    },
+    "authRequired": {
+      "title": "Autenticação necessária",
+      "continue": "Entre novamente para continuar.",
+      "voiceMode": "Entre novamente para usar o modo de voz."
+    },
+    "noSpeech": {
+      "title": "Nenhuma fala detectada",
+      "description": "A transcrição ficou vazia. Tente gravar novamente."
+    },
+    "dictationFailed": {
+      "title": "Falha no ditado",
+      "description": "A transcrição de voz falhou. Tente novamente."
+    },
+    "noAgent": {
+      "title": "Nenhum agente selecionado",
+      "description": "Escolha um agente antes de iniciar o modo de voz."
+    },
+    "ended": {
+      "title": "Modo de voz encerrado",
+      "idle_one": "Ninguém falou por {{count}} minuto, então ele foi fechado para liberar o microfone.",
+      "idle_many": "Ninguém falou por {{count}} minutos, então ele foi fechado para liberar o microfone.",
+      "idle_other": "Ninguém falou por {{count}} minutos, então ele foi fechado para liberar o microfone.",
+      "maxLength_one": "Uma sessão de voz dura no máximo {{count}} minuto. Inicie-a novamente para continuar conversando.",
+      "maxLength_many": "Uma sessão de voz dura no máximo {{count}} minutos. Inicie-a novamente para continuar conversando.",
+      "maxLength_other": "Uma sessão de voz dura no máximo {{count}} minutos. Inicie-a novamente para continuar conversando."
+    },
+    "endsSoon": {
+      "title": "O modo de voz termina em um minuto",
+      "description": "Inicie-o novamente para continuar conversando."
+    },
+    "couldNotSpeak": {
+      "title": "O modo de voz não conseguiu falar",
+      "description": "A resposta está no chat."
+    },
+    "didNotCatch": {
+      "title": "O modo de voz não entendeu",
+      "description": "Diga novamente, por favor."
+    },
+    "realtimeStopped": {
+      "title": "A voz em tempo real parou",
+      "description": "Agora fala a voz padrão."
+    },
+    "realtimeUnavailable": {
+      "title": "A voz em tempo real não está disponível",
+      "description": "A voz padrão fala no lugar dela."
+    },
+    "startFailed": {
+      "title": "Falha no modo de voz",
+      "description": "Não foi possível iniciar o modo de voz."
+    }
+  },
+  "errors": {
+    "realtimeFailed": "A voz em tempo real falhou.",
+    "realtimeLostConnection": "A voz em tempo real perdeu a conexão.",
+    "noOffer": "O navegador não criou uma oferta WebRTC.",
+    "realtimeDidNotConnect": "A voz em tempo real não se conectou."
+  }
+}

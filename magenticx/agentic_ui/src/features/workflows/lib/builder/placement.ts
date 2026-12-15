@@ -6,6 +6,7 @@ import type {
   WorkflowPlacement,
   WorkflowSpec,
 } from "@/shared/lib/types";
+import { wt } from "@/features/workflows/lib/i18n";
 import { LAYOUT_GAP, LAYOUT_GAP_TB } from "@/features/workflows/lib/layout";
 import { NODE_CARD, NODE_CARD_TB, nodeBranches, nodeHasPlainOut } from "@/features/workflows/lib/nodeCard";
 import { draftReducer, snap } from "./draft";
@@ -90,10 +91,10 @@ export function placeStep(
   }
 
   const edge = spec.edges.find((entry) => entry.id === placement.edgeId);
-  if (!edge) return { ok: false, reason: "That connection is gone." };
+  if (!edge) return { ok: false, reason: wt("connect.gone") };
   const source = spec.nodes.find((entry) => entry.id === edge.source);
   const target = spec.nodes.find((entry) => entry.id === edge.target);
-  if (!source || !target) return { ok: false, reason: "That connection is gone." };
+  if (!source || !target) return { ok: false, reason: wt("connect.gone") };
 
   // Between the two cards; when they are too close, everything from the target
   // on moves on (right; down when the graph reads top to bottom).

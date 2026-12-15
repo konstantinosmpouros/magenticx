@@ -1,0 +1,89 @@
+{
+  "page": {
+    "title": "Artefacts",
+    "documentTitle": "Artefacts · {{product}}",
+    "toggleSidebar": "Afficher/masquer la barre latérale",
+    "layout": "Disposition",
+    "gridView": "Vue grille",
+    "listView": "Vue liste",
+    "loadMore": "Charger plus"
+  },
+  "list": {
+    "files": "Fichiers"
+  },
+  "search": {
+    "label": "Rechercher des fichiers",
+    "clear": "Effacer la recherche"
+  },
+  "filters": {
+    "button": "Filtrer les fichiers",
+    "active": "Filtre : {{filters}}",
+    "show": "Afficher",
+    "typeHeading": "Type",
+    "clear": "Effacer les filtres",
+    "kind": {
+      "all": "Tous",
+      "input": "Joints",
+      "output": "Créés par l’agent"
+    },
+    "type": {
+      "all": "Tous les types",
+      "image": "Images",
+      "doc": "Documents",
+      "sheet": "Feuilles",
+      "slides": "Diapositives",
+      "pdf": "PDF",
+      "text": "Texte",
+      "other": "Autre"
+    }
+  },
+  "fileType": {
+    "doc": "Document",
+    "sheet": "Feuille",
+    "slides": "Diapositives",
+    "pdf": "PDF",
+    "image": "Image",
+    "text": "Texte",
+    "other": "Fichier"
+  },
+  "untitledConversation": "Conversation sans titre",
+  "age": {
+    "justNow": "À l’instant"
+  },
+  "groups": {
+    "today": "Aujourd’hui",
+    "yesterday": "Hier",
+    "previous7": "7 derniers jours",
+    "previous30": "30 derniers jours",
+    "earlier": "Plus ancien"
+  },
+  "actions": {
+    "openFile": "Ouvrir {{name}}",
+    "downloadFile": "Télécharger {{name}}",
+    "download": "Télécharger",
+    "menuFor": "Actions pour {{name}}",
+    "preview": "Aperçu",
+    "openInCanvas": "Ouvrir dans le canevas",
+    "openInChat": "Ouvrir dans le chat",
+    "openChat": "Ouvrir le chat {{title}}",
+    "opening": "Ouverture"
+  },
+  "states": {
+    "loading": "Chargement des fichiers",
+    "noMatch": "Aucun fichier ne correspond.",
+    "emptyTitle": "Aucun fichier pour l’instant",
+    "emptyBody": "Les fichiers que vous importez ou que les agents créent apparaissent ici.",
+    "newChat": "Nouveau chat",
+    "errorTitle": "Impossible de charger vos fichiers",
+    "loadFailed": "Échec du chargement de vos fichiers",
+    "loadMoreFailed": "Échec du chargement de fichiers supplémentaires"
+  },
+  "toasts": {
+    "downloadStarting": "Début du téléchargement",
+    "preparing": "Préparation de {{name}}",
+    "downloadFailed": "Échec du téléchargement",
+    "downloadFailedBody": "Impossible de télécharger le fichier. Veuillez réessayer.",
+    "previewFailed": "Échec de l’aperçu",
+    "previewFailedBody": "Impossible d’ouvrir cette image. Essayez plutôt de la télécharger."
+  }
+}

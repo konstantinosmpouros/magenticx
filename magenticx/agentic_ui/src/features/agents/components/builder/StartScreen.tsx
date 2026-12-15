@@ -1,5 +1,6 @@
 import { motion, useReducedMotion } from "framer-motion";
 import { ArrowRight, FileUp, History, Workflow } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 import { cn } from "@/shared/lib/utils";
 import { StartCard } from "@/shared/ui/start-card";
@@ -27,6 +28,7 @@ export function StartScreen({
   /** When an unsaved new agent is stored on this device: when it was saved. */
   leftover: string | null;
 }) {
+  const { t } = useTranslation("agents");
   const reduceMotion = useReducedMotion();
   const rise = (index: number) =>
     reduceMotion
@@ -42,8 +44,8 @@ export function StartScreen({
         <motion.div {...rise(0)}>
           <StartCard
             icon={<Workflow className="h-5 w-5" aria-hidden />}
-            title="Start on the canvas"
-            body="Lay out the agent and its team as a graph — up to three levels of sub-agents, each with its own instructions, model and tools."
+            title={t("start.canvasTitle")}
+            body={t("start.canvasBody")}
             art={<CanvasArt />}
             onClick={onCanvas}
             tour="agent-start-blank"
@@ -52,8 +54,8 @@ export function StartScreen({
         <motion.div {...rise(1)}>
           <StartCard
             icon={<FileUp className="h-5 w-5" aria-hidden />}
-            title="Import a YAML"
-            body="Drop an agent.yaml with its .md files, or a .zip of the folder — or paste the YAML. It's checked straight away."
+            title={t("builderPage.importYamlTitle")}
+            body={t("start.importBody")}
             art={<YamlArt />}
             onClick={onImport}
           />
@@ -67,17 +69,17 @@ export function StartScreen({
           className="mx-auto inline-flex items-center gap-2 rounded-full border border-border/60 bg-muted/30 px-4 py-2 text-[13px] text-muted-foreground transition-colors hover:bg-[hsl(var(--hover-surface))] hover:text-foreground focus-ring"
         >
           <History className="h-3.5 w-3.5 text-primary" aria-hidden />
-          Continue the agent you left unsaved at {leftover}
+          {t("start.resume", { time: leftover })}
           <ArrowRight className="h-3.5 w-3.5" aria-hidden />
         </motion.button>
       ) : null}
       <motion.section {...rise(3)} aria-labelledby="start-templates" className="flex flex-col gap-2.5">
         <div className="flex items-baseline justify-between gap-3 px-1">
           <h2 id="start-templates" className="text-sm font-semibold text-foreground">
-            Or start from a template
+            {t("start.templatesTitle")}
           </h2>
           <p className="hidden text-xs text-muted-foreground sm:block">
-            Opens on the canvas, ready to change before you create it.
+            {t("start.templatesHint")}
           </p>
         </div>
         <ul className="grid gap-2.5 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
@@ -93,7 +95,29 @@ export function StartScreen({
 }
 
 /** A starter agent, compact: icon and name, one line on what it does, its team. */
+/** Each starter template's card text ("agents" namespace); the template's own name is the fallback. */
+const TEMPLATE_TEXT = {
+  research: { name: "templates.research.name", blurb: "templates.research.blurb" },
+  "report-studio": { name: "templates.reportStudio.name", blurb: "templates.reportStudio.blurb" },
+  "code-review": { name: "templates.codeReview.name", blurb: "templates.codeReview.blurb" },
+  product: { name: "templates.product.name", blurb: "templates.product.blurb" },
+  "content-studio": { name: "templates.contentStudio.name", blurb: "templates.contentStudio.blurb" },
+  "support-desk": { name: "templates.supportDesk.name", blurb: "templates.supportDesk.blurb" },
+  "contract-review": { name: "templates.contractReview.name", blurb: "templates.contractReview.blurb" },
+  "experiment-lab": { name: "templates.experimentLab.name", blurb: "templates.experimentLab.blurb" },
+  hiring: { name: "templates.hiring.name", blurb: "templates.hiring.blurb" },
+  "sales-outreach": { name: "templates.salesOutreach.name", blurb: "templates.salesOutreach.blurb" },
+  tutor: { name: "templates.tutor.name", blurb: "templates.tutor.blurb" },
+  "trip-planner": { name: "templates.tripPlanner.name", blurb: "templates.tripPlanner.blurb" },
+} as const;
+
 function TemplateCard({ template, onClick }: { template: AgentTemplate; onClick: () => void }) {
+  const { t } = useTranslation("agents");
+  const text = TEMPLATE_TEXT[template.id as keyof typeof TEMPLATE_TEXT] as
+    | (typeof TEMPLATE_TEXT)[keyof typeof TEMPLATE_TEXT]
+    | undefined;
+  const name = text ? t(text.name) : template.name;
+  const blurb = text ? t(text.blurb) : template.blurb;
   const Icon = mapIcon(template.icon);
   const draft = template.draft("");
   const guides = draft.files.length;
@@ -101,7 +125,7 @@ function TemplateCard({ template, onClick }: { template: AgentTemplate; onClick:
     <button
       type="button"
       onClick={onClick}
-      title={template.blurb}
+      title={blurb}
       className={cn(
         "group flex h-full w-full items-start gap-3 rounded-2xl border border-border/70 bg-card px-3.5 py-3 text-left",
         "transition-[border-color,box-shadow] duration-200 ease-out hover:border-primary/40 hover:shadow-[0_12px_28px_-22px_hsl(var(--primary)/0.5)]",
@@ -113,15 +137,20 @@ function TemplateCard({ template, onClick }: { template: AgentTemplate; onClick:
       </span>
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="flex items-center gap-1.5">
-          <span className="truncate text-sm font-semibold text-foreground">{template.name}</span>
+          <span className="truncate text-sm font-semibold text-foreground">{name}</span>
           <ArrowRight
             className="h-3.5 w-3.5 shrink-0 text-muted-foreground opacity-0 transition-[opacity,transform] duration-200 group-hover:translate-x-0.5 group-hover:opacity-100 group-focus-visible:opacity-100"
             aria-hidden
           />
         </span>
-        <span className="line-clamp-1 text-xs text-muted-foreground">{template.blurb}</span>
+        <span className="line-clamp-1 text-xs text-muted-foreground">{blurb}</span>
         <span className="truncate pt-0.5 text-[11px] font-medium text-muted-foreground/80">
-          {teamSize(draft)} sub-agents{guides ? ` · ${guides} guides` : ""}
+          {guides
+            ? t("start.teamWithGuides", {
+                team: t("start.subagents", { count: teamSize(draft) }),
+                guides: t("start.guides", { count: guides }),
+              })
+            : t("start.subagents", { count: teamSize(draft) })}
         </span>
       </span>
     </button>

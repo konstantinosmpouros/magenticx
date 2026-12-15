@@ -17,6 +17,7 @@ import {
   kindInfoOf,
   reachableFrom,
 } from "./graph";
+import { wt } from "@/features/workflows/lib/i18n";
 import { nodeBranches, nodeHasPlainOut } from "@/features/workflows/lib/nodeCard";
 import { settingsProblems } from "./stepSettings";
 import { FIELD_NAME_PATTERN, NODE_ID_PATTERN, RESERVED_NAMES } from "./ids";
@@ -105,49 +106,49 @@ export function checkSpec(
   const catalogKnown = catalog.length > 0;
 
   // ---- the workflow ----
-  if (!spec.name.trim()) add(null, "name", "Give the workflow a name.");
-  else if (spec.name.trim().length > 120) add(null, "name", "The name is at most 120 characters.");
-  if ((spec.description ?? "").length > 2000) add(null, "description", "The description is at most 2000 characters.");
-  if (spec.nodes.length > MAX_NODES) add(null, "nodes", `A workflow has at most ${MAX_NODES} steps.`);
-  if (spec.edges.length > MAX_EDGES) add(null, "edges", `A workflow has at most ${MAX_EDGES} connections.`);
-  if (spec.inputs.length > MAX_FIELDS) add(null, "inputs", `At most ${MAX_FIELDS} inputs.`);
+  if (!spec.name.trim()) add(null, "name", wt("validate.name"));
+  else if (spec.name.trim().length > 120) add(null, "name", wt("validate.nameMax", { max: 120 }));
+  if ((spec.description ?? "").length > 2000) add(null, "description", wt("validate.descriptionMax", { max: 2000 }));
+  if (spec.nodes.length > MAX_NODES) add(null, "nodes", wt("validate.maxSteps", { max: MAX_NODES }));
+  if (spec.edges.length > MAX_EDGES) add(null, "edges", wt("validate.maxEdges", { max: MAX_EDGES }));
+  if (spec.inputs.length > MAX_FIELDS) add(null, "inputs", wt("validate.maxInputs", { max: MAX_FIELDS }));
 
   const inputNames = new Set<string>();
   spec.inputs.forEach((input, index) => {
     const name = input.name.trim();
     const at = `inputs[${index}]`;
-    if (!name) add(null, `${at}.name`, "An input needs a name.");
-    else if (!FIELD_NAME_PATTERN.test(name)) add(null, `${at}.name`, `'${name}': letters, digits and _ only, not starting with a digit.`);
+    if (!name) add(null, `${at}.name`, wt("validate.inputName"));
+    else if (!FIELD_NAME_PATTERN.test(name)) add(null, `${at}.name`, wt("validate.identifier", { name }));
     else if (RESERVED_NAMES.has(name)) add(null, `${at}.name`, `'${name}' is reserved.`);
-    else if (inputNames.has(name)) add(null, `${at}.name`, `Input '${name}' is declared twice.`);
+    else if (inputNames.has(name)) add(null, `${at}.name`, wt("validate.inputTwice", { name }));
     inputNames.add(name);
-    if (!VALUE_TYPES.has(input.type)) add(null, `${at}.type`, "Pick a type.");
+    if (!VALUE_TYPES.has(input.type)) add(null, `${at}.type`, wt("validate.pickType"));
     if (input.default !== undefined && input.default !== null && !matchesType(input.type, input.default)) {
-      add(null, `${at}.default`, `The default must be of type ${input.type}.`);
+      add(null, `${at}.default`, wt("validate.defaultType", { type: input.type }));
     }
   });
 
   // The variables: every name a Set step writes (nothing is declared).
   const variables = new Set(variableNames(spec));
-  const notVariable = (name: string) => `'${name}' is not a variable: no Set step writes it.`;
+  const notVariable = (name: string) => wt("validate.notVariable", { name });
 
   // ---- nodes ----
   const ids = new Set<string>();
   const triggers: string[] = [];
   for (const node of spec.nodes) {
-    if (!NODE_ID_PATTERN.test(node.id)) add(node.id, "id", "Start the id with a letter; then letters, digits, _ or -.");
-    else if (ids.has(node.id)) add(node.id, "id", `Id '${node.id}' is used by another step.`);
+    if (!NODE_ID_PATTERN.test(node.id)) add(node.id, "id", wt("validate.idPattern"));
+    else if (ids.has(node.id)) add(node.id, "id", wt("validate.idTaken", { id: node.id }));
     else if (RESERVED_NAMES.has(node.id)) add(node.id, "id", `Id '${node.id}' is reserved.`);
     ids.add(node.id);
-    if ((node.label ?? "").length > 120) add(node.id, "label", "The label is at most 120 characters.");
+    if ((node.label ?? "").length > 120) add(node.id, "label", wt("validate.labelMax", { max: 120 }));
     const info = kindInfoOf(catalog, node.kind);
     if (!info) {
-      if (catalogKnown) add(node.id, "kind", `Unknown step kind '${node.kind}'.`);
+      if (catalogKnown) add(node.id, "kind", wt("validate.unknownKind", { kind: node.kind }));
     } else {
       // A kind the server can't run now (e.g. `code` with no sandbox): the
       // run would fail at this step, so say so up front, with the reason.
       if (info.available === false) {
-        add(node.id, "kind", info.unavailableReason ?? `${info.label} steps can't run on this server.`);
+        add(node.id, "kind", info.unavailableReason ?? wt("validate.kindUnavailable", { label: info.label }));
       }
       // The schedule trigger's config is checked as the engine checks it (its
       // schema alone can't say "exactly the kind's one spec field" or read
@@ -168,7 +169,7 @@ export function checkSpec(
         if (!writes || typeof writes !== "object" || Array.isArray(writes)) continue;
         for (const name of Object.keys(writes)) {
           if (!FIELD_NAME_PATTERN.test(name)) {
-            add(node.id, `config.${field.key}`, `'${name}': letters, digits and _ only, not starting with a digit.`);
+            add(node.id, `config.${field.key}`, wt("validate.identifier", { name }));
           }
         }
       }
@@ -180,7 +181,7 @@ export function checkSpec(
         for (const name of keep) {
           if (typeof name !== "string") continue;
           if (!variables.has(name)) add(node.id, `config.${field.key}`, notVariable(name));
-          else if (seen.has(name)) add(node.id, `config.${field.key}`, `'${name}' is kept more than once.`);
+          else if (seen.has(name)) add(node.id, `config.${field.key}`, wt("validate.keptTwice", { name }));
           seen.add(name);
         }
       }
@@ -188,7 +189,7 @@ export function checkSpec(
       if (node.kind === LLM_KIND && node.config.output === "json") {
         const schema = node.config.json_schema;
         if (!schema || typeof schema !== "object" || Array.isArray(schema)) {
-          add(node.id, "config.json_schema", "Give the JSON output a schema.");
+          add(node.id, "config.json_schema", wt("validate.jsonSchema"));
         }
       }
       // Data from earlier steps: picked steps exist and aren't this one; a
@@ -201,8 +202,8 @@ export function checkSpec(
         const where = `config.${contextField.key}.steps`;
         if (context.mode === "steps") {
           for (const step of context.steps) {
-            if (step === node.id) add(node.id, where, "A step can't use its own output as context.");
-            else if (!spec.nodes.some((other) => other.id === step)) add(node.id, where, `'${step}' is not a step in this workflow.`);
+            if (step === node.id) add(node.id, where, wt("validate.ownContext"));
+            else if (!spec.nodes.some((other) => other.id === step)) add(node.id, where, wt("validate.notAStep", { step }));
           }
         }
         const inputs = node.config.inputs;
@@ -213,7 +214,7 @@ export function checkSpec(
           typeof inputs === "object" &&
           CODE_CONTEXT_KEY in inputs
         ) {
-          add(node.id, `config.inputs.${CODE_CONTEXT_KEY}`, `'${CODE_CONTEXT_KEY}' is reserved for the data from earlier steps.`);
+          add(node.id, `config.inputs.${CODE_CONTEXT_KEY}`, wt("validate.reservedKey", { key: CODE_CONTEXT_KEY }));
         }
       }
       // A tool step's arguments (`"x-widget": "tool_args"`), against the picked
@@ -233,7 +234,7 @@ export function checkSpec(
         const thread = node.config[field.key];
         if (typeof thread !== "string" || !thread || thread === node.id) continue;
         if (!spec.nodes.some((other) => other.id === thread && other.kind === LLM_KIND)) {
-          add(node.id, `config.${field.key}`, `'${thread}' is not an LLM step in this workflow.`);
+          add(node.id, `config.${field.key}`, wt("validate.notLlmStep", { thread }));
         }
       }
     }
@@ -249,11 +250,11 @@ export function checkSpec(
     for (const { path, field } of references) {
       const [root, name] = path.split(".");
       if (root === "input" && name && !inputNames.has(name)) {
-        add(node.id, field, `'${path}' reads an undeclared input '${name}'.`);
+        add(node.id, field, wt("validate.undeclaredInput", { path, name }));
       } else if (root === "state" && name && !variables.has(name)) {
         add(node.id, field, notVariable(name));
       } else if (root === "nodes" && name && !spec.nodes.some((other) => other.id === name)) {
-        add(node.id, field, `'${path}' reads an unknown step '${name}'.`);
+        add(node.id, field, wt("validate.unknownStep", { path, name }));
       }
     }
   }
@@ -261,7 +262,7 @@ export function checkSpec(
     add(
       null,
       "nodes",
-      triggers.length ? "A workflow has exactly one trigger." : "Add a trigger: it is where a run starts.",
+      triggers.length ? wt("validate.oneTrigger") : wt("validate.addTrigger"),
     );
   }
 
@@ -271,26 +272,26 @@ export function checkSpec(
     const from = spec.nodes.find((node) => node.id === edge.source);
     const to = spec.nodes.find((node) => node.id === edge.target);
     if (!from || !to) {
-      add(from ? from.id : null, "edges", `Connection ${index + 1} joins a step that doesn't exist.`);
+      add(from ? from.id : null, "edges", wt("validate.edgeMissingStep", { index: index + 1 }));
       return;
     }
-    if (isTriggerKind(catalog, to.kind)) add(to.id, "edges", "Nothing may lead into the trigger.");
-    if (from.kind === END_KIND) add(from.id, "edges", "An end step has no way out.");
+    if (isTriggerKind(catalog, to.kind)) add(to.id, "edges", wt("validate.intoTrigger"));
+    if (from.kind === END_KIND) add(from.id, "edges", wt("validate.endNoOut"));
     const info = kindInfoOf(catalog, from.kind);
     const branches = nodeBranches(from, info);
     const branch = edge.branch ?? null;
     if (info && !nodeHasPlainOut(from, info) && !branch) {
-      add(from.id, "edges", `Its connections need a branch: ${branches.join(", ")}.`);
+      add(from.id, "edges", wt("validate.needBranch", { branches: branches.join(", ") }));
     } else if (info && !branches.length && branch) {
-      add(from.id, "edges", `'${from.id}' does not branch.`);
+      add(from.id, "edges", wt("validate.noBranch", { id: from.id }));
     } else if (info && branch && !branches.includes(branch)) {
-      add(from.id, "edges", `Branch '${branch}' no longer exists.`);
+      add(from.id, "edges", wt("validate.branchGone", { branch }));
     }
     // A branch leads to one step; plain connections may be several (parallel
     // paths — their structure is the server's check), never the same twice.
     const key = branch ? `${edge.source}\u0000${branch}` : `${edge.source}\u0000\u0000${edge.target}`;
     if (used.has(key)) {
-      add(from.id, "edges", branch ? `Branch '${branch}' leads to two steps.` : "These steps are connected twice.");
+      add(from.id, "edges", branch ? wt("validate.branchTwice", { branch }) : wt("validate.connectedTwice"));
     }
     used.add(key);
   });
@@ -298,24 +299,24 @@ export function checkSpec(
   for (const node of spec.nodes) {
     if (node.kind !== LOOP_KIND) continue;
     if (!spec.edges.some((edge) => edge.source === node.id && edge.branch === LOOP_CONTINUE)) {
-      add(node.id, "edges", "A loop needs a 'continue' connection back into its body.");
+      add(node.id, "edges", wt("validate.loopContinue"));
     }
   }
 
   if (triggers.length === 1) {
     const reachable = reachableFrom(triggers[0], spec.edges);
     for (const node of spec.nodes) {
-      if (!reachable.has(node.id)) add(node.id, "edges", "Not reachable from the trigger: connect something into it.");
+      if (!reachable.has(node.id)) add(node.id, "edges", wt("validate.unreachable"));
     }
   }
 
   const cycle = findCycle(spec);
   if (cycle) {
-    add(cycle[0], "edges", `Cycle ${cycle.join(" → ")} doesn't go through a loop's 'continue'.`);
+    add(cycle[0], "edges", wt("validate.cycle", { cycle: cycle.join(" → ") }));
   }
 
   if (spec.nodes.length > 1 && !spec.nodes.some((node) => node.kind === END_KIND)) {
-    add(null, "nodes", "Add an End step: it says what the run returns.", "warning");
+    add(null, "nodes", wt("validate.addEnd"), "warning");
   }
   return issues;
 }

@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import * as React from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Check } from "lucide-react";
@@ -69,6 +70,7 @@ function Marker({ state }: { state: PlanStepState }) {
 }
 
 function StepTime({ step }: { step: PlanStep }) {
+  const { t } = useTranslation("chat");
   if (step.state === "active") {
     return (
       <span className="flex flex-shrink-0 items-center gap-1.5 rounded-full bg-[hsl(var(--subagent-active)/0.12)] px-2 py-0.5 text-[11px] font-medium text-[hsl(var(--subagent-active))]">
@@ -76,14 +78,14 @@ function StepTime({ step }: { step: PlanStep }) {
           <span className="absolute inline-flex h-full w-full rounded-full bg-current opacity-70 motion-safe:animate-ping" />
           <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-current" />
         </span>
-        now
+        {t("planUi.now")}
       </span>
     );
   }
   if (step.state === "stopped") {
     return (
       <span className="flex-shrink-0 text-[11px] leading-5 text-muted-foreground">
-        Not finished
+        {t("planUi.notFinished")}
       </span>
     );
   }

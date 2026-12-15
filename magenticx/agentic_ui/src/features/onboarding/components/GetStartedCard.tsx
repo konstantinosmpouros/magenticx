@@ -7,6 +7,7 @@
 // Tooltip and SidebarMenu pieces.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { useTranslation } from "react-i18next";
 
 import { GetStartedProgress } from "@/features/onboarding/components/getstarted_parts/GetStartedProgress";
 import { LessonList } from "@/features/onboarding/components/getstarted_parts/LessonList";
@@ -27,14 +28,15 @@ const TOTAL = LESSONS.length;
 /** The card's header: the pet in its progress ring, the title and "N of 7 done". */
 function CardTitle({ settled, ringSize = 26 }: { settled: number; ringSize?: number }) {
   // One line: the pet in its ring, the title, and the count at the end.
+  const { t } = useTranslation("onboarding");
   return (
     <>
       <PetProgress settled={settled} total={TOTAL} size={ringSize} />
       <span className="min-w-0 flex-1 truncate text-[13px] font-semibold text-foreground">
-        Get started
+        {t("card.title")}
       </span>
       <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">
-        {settled}/{TOTAL}
+        {t("card.count", { settled, total: TOTAL })}
       </span>
     </>
   );
@@ -54,6 +56,7 @@ function CardTitle({ settled, ringSize = 26 }: { settled: number; ringSize?: num
  * no way to bring it back.
  */
 export function GetStartedCard({ signals }: { signals: LessonSignalInputs }) {
+  const { t } = useTranslation("onboarding");
   const reduce = Boolean(useReducedMotion());
   const { loaded, state, settled, settle } = useOnboarding();
   const welcoming = useWelcomeStore((s) => s.phase !== "idle");
@@ -125,7 +128,7 @@ export function GetStartedCard({ signals }: { signals: LessonSignalInputs }) {
                   <PopoverTrigger asChild>
                     <SidebarMenuButton
                       size="lg"
-                      aria-label={`Get started: ${settled} of ${TOTAL} done. Show the lessons`}
+                      aria-label={t("card.open", { settled, total: TOTAL })}
                       className={cn(
                         "!flex !h-10 items-center gap-2.5 rounded-xl bg-transparent py-0",
                         collapsed ? "px-1.5" : "px-1.5 data-[state=open]:bg-[hsl(var(--hover-surface))]",
@@ -145,10 +148,10 @@ export function GetStartedCard({ signals }: { signals: LessonSignalInputs }) {
                       {collapsed ? null : (
                         <span key="label" className="gs-card-fade-in flex min-w-0 flex-1 items-center gap-2">
                           <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-foreground">
-                            Get started
+                            {t("card.title")}
                           </span>
                           <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">
-                            {settled}/{TOTAL}
+                            {t("card.count", { settled, total: TOTAL })}
                           </span>
                         </span>
                       )}
@@ -156,7 +159,7 @@ export function GetStartedCard({ signals }: { signals: LessonSignalInputs }) {
                   </PopoverTrigger>
                 </TooltipTrigger>
                 <TooltipContent side="right" hidden={popoverOpen || !collapsed}>
-                  Get started · {settled}/{TOTAL}
+                  {t("card.tooltip", { settled, total: TOTAL })}
                 </TooltipContent>
               </Tooltip>
               <PopoverContent

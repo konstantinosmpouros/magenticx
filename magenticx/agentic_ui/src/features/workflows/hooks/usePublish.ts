@@ -1,3 +1,4 @@
+import { i18n } from "@/shared/lib/i18n";
 import { useCallback, useState } from "react";
 
 import { publishWorkflow } from "@/shared/lib/api";
@@ -41,17 +42,17 @@ export function usePublish({
       const saved = await flush();
       const id = workflowId();
       if (!saved || !userId || !id)
-        return { ok: false, kind: "error", message: "The draft couldn't be saved, so nothing was published.", error: null };
+        return { ok: false, kind: "error", message: i18n.t("workflows:errors.publishDraftUnsaved"), error: null };
       const workflow = await publishWorkflow(userId, id, draftRev());
       return { ok: true, workflow };
     } catch (error) {
       if (isStaleDraft(error))
-        return { ok: false, kind: "conflict", message: "This workflow was changed in another tab or window." };
+        return { ok: false, kind: "conflict", message: i18n.t("workflows:errors.changedElsewhere") };
       if (error instanceof ApiError && error.status === 422 && error.detailObject?.code === "publish_invalid") {
         const issues = toWorkflowValidationIssues(error.detailObject.errors);
         return { ok: false, kind: "invalid", issues, message: error.message };
       }
-      const message = error instanceof Error && error.message ? error.message : "The workflow could not be published.";
+      const message = error instanceof Error && error.message ? error.message : i18n.t("workflows:errors.publish");
       return { ok: false, kind: "error", message, error };
     } finally {
       setPublishing(false);

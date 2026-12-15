@@ -90,6 +90,8 @@ import { StepPicker } from "./builder_parts/StepPicker";
 import { WorkflowHistory } from "./builder_parts/WorkflowHistory";
 import { StepWizard } from "./builder_parts/step_wizard_parts/StepWizard";
 import { WorkflowSettingsWizard } from "./builder_parts/step_wizard_parts/WorkflowSettingsWizard";
+import { wt, type WorkflowsKey } from "@/features/workflows/lib/i18n";
+import { useTranslation } from "react-i18next";
 
 // The canvas brings React Flow along: its own chunk, fetched when the builder opens.
 const BuilderCanvas = React.lazy(() => import("./builder_parts/BuilderCanvas"));
@@ -220,6 +222,7 @@ export function WorkflowBuilderWorkspace({
   /** Back to the chat the draft came from (Back to chat, and after Discard). */
   onBackToChat?: (conversationId: string | null) => void;
 }) {
+  const { t } = useTranslation(["workflows", "common"]);
   const { toast } = useToast();
   const mobile = useIsMobile();
   const reduceMotion = useReducedMotion();
@@ -232,8 +235,8 @@ export function WorkflowBuilderWorkspace({
   const [live, setLive] = React.useState({ versionNo: liveVersionNo, latest: latestVersionNo, spec: liveSpec });
   const [notifyState, setNotifyState] = React.useState<WorkflowNotify | null>(notify);
   // A template's draft not yet reviewed: "nothing runs until you publish".
-  const [draftNotice, setDraftNotice] = React.useState<string | null>(
-    origin === "template" && liveVersionNo === null ? "from a template" : null,
+  const [draftNotice, setDraftNotice] = React.useState<WorkflowsKey | null>(
+    origin === "template" && liveVersionNo === null ? "banners.fromTemplate" : null,
   );
   // A Workflow builder draft not saved yet: Save / Discard (plan 50 R10).
   const [chatDraftState, setChatDraftState] = React.useState(chatDraft);
@@ -512,8 +515,8 @@ export function WorkflowBuilderWorkspace({
       const info = kindInfoOf(catalog, kind);
       if (info && info.available === false) {
         toast({
-          title: `${info.label} is unavailable`,
-          description: info.unavailableReason ?? "This step can't run on this server.",
+          title: t("ws.unavailable", { name: info.label }),
+          description: info.unavailableReason ?? t("ws.unavailableBody"),
         });
         return;
       }
@@ -533,7 +536,7 @@ export function WorkflowBuilderWorkspace({
       }
       const placed = placeStep(spec, catalog, node, where);
       if (!placed.ok) {
-        toast({ title: "Can't add it there", description: placed.reason });
+        toast({ title: t("ws.cantPlace"), description: placed.reason });
         return;
       }
       dispatch(placed.action);
@@ -550,14 +553,14 @@ export function WorkflowBuilderWorkspace({
         openEditor({ target: "node", start: null });
       }
     },
-    [catalog, spec, mobile, dispatch, changeSelection, openEditor, toast],
+    [catalog, spec, mobile, dispatch, changeSelection, openEditor, toast, t],
   );
 
   const connect = React.useCallback(
     (connection: { source: string; target: string; branch: string | null }) => {
       const check = canConnect(spec, catalog, connection);
       if (!check.ok) {
-        toast({ title: "Can't connect these", description: check.reason });
+        toast({ title: t("ws.cantConnect"), description: check.reason });
         return;
       }
       dispatch({
@@ -565,7 +568,7 @@ export function WorkflowBuilderWorkspace({
         edge: { id: newEdgeId(new Set(spec.edges.map((edge) => edge.id))), ...connection },
       });
     },
-    [spec, catalog, dispatch, toast],
+    [spec, catalog, dispatch, toast, t],
   );
 
   const removeElements = React.useCallback(
@@ -596,7 +599,7 @@ export function WorkflowBuilderWorkspace({
         const ys = spec.nodes.map((node) => node.position.y);
         position = xs.length ? { x: Math.min(...xs), y: Math.min(...ys) - 160 } : { x: 0, y: -160 };
       }
-      dispatch({ type: "add-note", note: { id, text: NOTE_PLACEHOLDER, position: snap(position), width: null } });
+      dispatch({ type: "add-note", note: { id, text: wt(NOTE_PLACEHOLDER), position: snap(position), width: null } });
       setEditingNoteId(id);
     },
     [mobile, spec, dispatch],
@@ -643,8 +646,8 @@ export function WorkflowBuilderWorkspace({
   );
 
   const refuse = React.useCallback(
-    (reason: string) => toast({ title: "Can't connect these", description: reason }),
-    [toast],
+    (reason: string) => toast({ title: t("ws.cantConnect"), description: reason }),
+    [toast, t],
   );
 
   /** Copies of steps (config and label too), unconnected, beside each; one undo step; picked. */
@@ -823,11 +826,11 @@ export function WorkflowBuilderWorkspace({
     const named = error.nodeIds[0];
     const action =
       error.code === "missing_upstream" && named
-        ? { label: `Open ${nodeName(named)}`, onClick: () => openTestStep(named) }
+        ? { label: t("ws.openNamed", { name: nodeName(named) }), onClick: () => openTestStep(named) }
         : (error.code === "upstream_changed" || error.code === "start_in_parallel_path") && nodeId
-          ? { label: "Execute step", onClick: () => void executeStep(nodeId) }
+          ? { label: t("canvasMenu.executeStep"), onClick: () => void executeStep(nodeId) }
           : undefined;
-    toast({ title: "The test didn't start", description: error.message, variant: "warning", ...(action ? { action } : {}) });
+    toast({ title: t("ws.testNotStarted"), description: error.message, variant: "warning", ...(action ? { action } : {}) });
   };
 
   /** Test run: the draft as it is now (saved first); the run opens. */
@@ -863,21 +866,21 @@ export function WorkflowBuilderWorkspace({
     const name = nodeName(nodeId);
     if (pins.pins[nodeId]) {
       const message = await pins.unpin(nodeId);
-      toast(message ? { title: "Not unpinned", description: message } : { title: `Unpinned ${name}` });
+      toast(message ? { title: t("ws.notUnpinned"), description: message } : { title: t("ws.unpinned", { name }) });
       return;
     }
     if (!pinnableNode(nodeId)) return;
     const found = savedId ? await findStepSample(savedId, nodeId).catch(() => null) : null;
     if (!found || found.execution.error) {
-      toast({ title: "Nothing to pin yet", description: "Execute the step first, or type an output on its Output & input." });
+      toast({ title: t("ws.nothingToPin"), description: t("ws.nothingToPinBody") });
       openTestStep(nodeId);
       return;
     }
     const message = await pins.pin(nodeId, found.execution.output, found.run.id);
     toast(
       message
-        ? { title: "Not pinned", description: message }
-        : { title: `Pinned ${name}'s output`, description: "Test runs use it; live runs never do." },
+        ? { title: t("ws.notPinned"), description: message }
+        : { title: t("ws.pinned", { name }), description: t("ws.pinnedBody") },
     );
   };
 
@@ -983,11 +986,11 @@ export function WorkflowBuilderWorkspace({
         const placed = server.adopt(result.issues, normalizeSpec(spec));
         const first = placed.find((issue) => issue.severity === "error") ?? placed[0];
         if (first) goToIssue(first);
-        toast({ title: "Not published", description: result.message });
+        toast({ title: t("ws.notPublished"), description: result.message });
       } else if (result.kind === "conflict") {
         setConflictOpen(true);
       } else {
-        toastError(toast, "The workflow wasn't published", result.error, { description: result.message });
+        toastError(toast, t("ws.publishFailed"), result.error, { description: result.message });
       }
       return;
     }
@@ -999,11 +1002,11 @@ export function WorkflowBuilderWorkspace({
     if (historyOpen) void history.reload();
     if (workflow.liveVersionNo !== null && workflow.liveVersionNo !== before) {
       toast({
-        title: `Published version ${workflow.liveVersionNo}`,
-        description: "Run ▸ and the schedule use it now. Keep editing: the draft stays separate.",
+        title: t("ws.published", { n: workflow.liveVersionNo }),
+        description: t("ws.publishedBody"),
       });
     } else {
-      toast({ title: "Nothing new to publish", description: `Version ${workflow.liveVersionNo ?? before ?? 1} is live.` });
+      toast({ title: t("ws.nothingToPublish"), description: t("ws.versionLive", { n: workflow.liveVersionNo ?? before ?? 1 }) });
     }
   };
   const publishRef = React.useRef(publish);
@@ -1020,7 +1023,7 @@ export function WorkflowBuilderWorkspace({
   const reloadDraft = async () => {
     const workflow = await autosave.reload();
     if (!workflow) {
-      toast({ title: "Couldn't reload", description: "The workflow couldn't be read. Try again in a moment." });
+      toast({ title: t("ws.reloadFailed"), description: t("ws.reloadFailedBody") });
       return;
     }
     reset(workflow.draft ?? workflow.spec ?? spec);
@@ -1047,8 +1050,8 @@ export function WorkflowBuilderWorkspace({
     setFitSignal((n) => n + 1);
     onSaved(workflow);
     toast({
-      title: `Version ${versionNo} is in the draft`,
-      description: "It isn't live until you publish. Every version is still in the history.",
+      title: t("ws.restored", { n: versionNo }),
+      description: t("ws.restoredBody"),
     });
   };
 
@@ -1058,7 +1061,7 @@ export function WorkflowBuilderWorkspace({
     setNotifyState(next);
     saveNotify(savedId, next).then(setNotifyState, (error) => {
       setNotifyState(before);
-      toastError(toast, "The notification setting wasn't saved", error);
+      toastError(toast, t("ws.notifyFailed"), error);
     });
   };
 
@@ -1097,12 +1100,12 @@ export function WorkflowBuilderWorkspace({
     try {
       await remove(savedId);
     } catch (error) {
-      toastError(toast, "The workflow wasn't deleted", error);
+      toastError(toast, t("viewPage.deleteFailed"), error);
       throw error;
     }
     markSaved(spec);
     onSaved(null);
-    toast({ title: "Workflow deleted" });
+    toast({ title: t("viewPage.deleted") });
     onDeleted();
   };
 
@@ -1116,9 +1119,9 @@ export function WorkflowBuilderWorkspace({
       const saved = await saveAgentWorkflow(userId, savedId);
       setChatDraftState(null);
       onSaved(saved);
-      toast({ title: "Draft saved", description: "It's with your workflows now. Publish it to make it run." });
+      toast({ title: t("ws.draftSaved"), description: t("ws.draftSavedBody") });
     } catch (error) {
-      toastError(toast, "The draft wasn't saved", error);
+      toastError(toast, t("ws.draftSaveFailed"), error);
     } finally {
       setSavingChatDraft(false);
     }
@@ -1130,11 +1133,11 @@ export function WorkflowBuilderWorkspace({
     try {
       await discardAgentWorkflow(userId, savedId);
     } catch (error) {
-      toastError(toast, "The draft wasn't discarded", error);
+      toastError(toast, t("ws.discardFailed"), error);
       throw error;
     }
     markSaved(spec);
-    toast({ title: "Draft discarded" });
+    toast({ title: t("ws.discarded") });
     if (onBackToChat) onBackToChat(chatDraftState?.conversationId ?? null);
     else onDeleted();
   };
@@ -1243,7 +1246,7 @@ export function WorkflowBuilderWorkspace({
   const historyBody = savedId ? (
     <WorkflowHistory
       history={history}
-      workflowName={spec.name.trim() || "this workflow"}
+      workflowName={spec.name.trim() || t("ws.thisWorkflow")}
       currentVersionNo={live.versionNo}
       previewing={preview}
       onPreview={showPreview}
@@ -1389,7 +1392,7 @@ export function WorkflowBuilderWorkspace({
             <div
               className="absolute inset-0 z-[15] bg-background"
               data-testid="workflow-preview-canvas"
-              aria-label={`Version ${preview}, read-only`}
+              aria-label={t("ws.previewLabel", { n: preview })}
               role="region"
             >
               {previewDetail ? (
@@ -1406,9 +1409,9 @@ export function WorkflowBuilderWorkspace({
                 </React.Suspense>
               ) : previewFailed ? (
                 <div className="flex h-full flex-col items-center justify-center gap-3 px-6 text-center text-sm text-muted-foreground">
-                  <p>Version {preview} could not be loaded.</p>
+                  <p>{t("ws.previewFailed", { n: preview })}</p>
                   <button type="button" className={BAR_SECONDARY} onClick={() => void loadVersion(preview)}>
-                    Try again
+                    {t("common:actions.retry")}
                   </button>
                 </div>
               ) : (
@@ -1432,16 +1435,17 @@ export function WorkflowBuilderWorkspace({
                       aria-expanded={Boolean(picker)}
                     >
                       <Plus className="h-4 w-4" aria-hidden />
-                      Add step
+                      {t("ws.addStep")}
+                      {/* eslint-disable-next-line no-restricted-syntax -- a shortcut key */}
                       <kbd className="ml-1 rounded border border-border/70 bg-muted/50 px-1 font-sans text-[10px] text-muted-foreground">
                         N
                       </kbd>
                     </button>
                   </TooltipTrigger>
                   <TooltipContent side="bottom" sideOffset={8} className="max-w-[15rem] text-xs">
-                    <span className="block font-medium">Add a step</span>
+                    <span className="block font-medium">{t("ws.addStepTip")}</span>
                     <span className="mt-0.5 block text-muted-foreground">
-                      After the picked step. Or drag one from the list onto the canvas or a connection.
+                      {t("ws.addStepTipBody")}
                     </span>
                   </TooltipContent>
                 </Tooltip>
@@ -1455,16 +1459,17 @@ export function WorkflowBuilderWorkspace({
                       data-testid="workflow-add-note"
                     >
                       <StickyNote className="h-4 w-4" aria-hidden />
-                      Note
+                      {t("canvasMenu.note")}
+                      {/* eslint-disable-next-line no-restricted-syntax -- a shortcut key */}
                       <kbd className="ml-1 rounded border border-border/70 bg-muted/50 px-1 font-sans text-[10px] text-muted-foreground">
                         ⇧S
                       </kbd>
                     </button>
                   </TooltipTrigger>
                   <TooltipContent side="bottom" sideOffset={8} className="max-w-[15rem] text-xs">
-                    <span className="block font-medium">Add a note</span>
+                    <span className="block font-medium">{t("ws.addNoteTip")}</span>
                     <span className="mt-0.5 block text-muted-foreground">
-                      Markdown for whoever edits this next. Never run, never connected.
+                      {t("ws.addNoteTipBody")}
                     </span>
                   </TooltipContent>
                 </Tooltip>
@@ -1475,9 +1480,11 @@ export function WorkflowBuilderWorkspace({
                 className="absolute bottom-4 left-1/2 z-20 hidden -translate-x-1/2 items-center gap-2 rounded-full border border-border/70 bg-card/90 px-3 py-1.5 text-[12px] text-muted-foreground shadow-[0_8px_24px_-16px_hsl(var(--foreground)/0.5)] backdrop-blur transition-colors hover:text-foreground focus-ring lg:inline-flex"
                 style={rightInset ? { marginLeft: -rightInset / 2 } : undefined}
               >
+                {/* eslint-disable-next-line no-restricted-syntax -- a key name */}
                 <kbd className="rounded border border-border/70 bg-muted/50 px-1 font-sans text-[10px]">Ctrl</kbd>
+                {/* eslint-disable-next-line no-restricted-syntax -- a key name */}
                 <kbd className="rounded border border-border/70 bg-muted/50 px-1 font-sans text-[10px]">K</kbd>
-                Everything else
+                {t("ws.everythingElse")}
               </button>
             </>
           ) : null}
@@ -1492,20 +1499,20 @@ export function WorkflowBuilderWorkspace({
                   className="inline-flex h-11 items-center gap-1.5 rounded-full bg-primary px-4 text-[14px] font-semibold text-primary-foreground active:scale-[0.97] focus-ring"
                 >
                   <Plus className="h-4 w-4" aria-hidden />
-                  Add step
+                  {t("ws.addStep")}
                 </button>
                 <button
                   type="button"
                   className={BAR_ICON}
                   onClick={() => (selectedNode ? openNode(selectedNode.id) : openSettings())}
-                  aria-label={selectedNode ? "Edit step" : "Settings"}
+                  aria-label={selectedNode ? t("ws.editStep") : t("output.settings")}
                 >
                   {selectedNode ? <Pencil aria-hidden /> : <Settings2 aria-hidden />}
                 </button>
-                <button type="button" className={BAR_ICON} onClick={undo} disabled={!canUndo} aria-label="Undo">
+                <button type="button" className={BAR_ICON} onClick={undo} disabled={!canUndo} aria-label={t("canvasMenu.undo")}>
                   <Undo2 aria-hidden />
                 </button>
-                <button type="button" className={BAR_ICON} onClick={() => setCommandOpen(true)} aria-label="Commands">
+                <button type="button" className={BAR_ICON} onClick={() => setCommandOpen(true)} aria-label={t("ws.commands")}>
                   <CommandIcon aria-hidden />
                 </button>
               </div>
@@ -1540,13 +1547,13 @@ export function WorkflowBuilderWorkspace({
             open={historyOpen && Boolean(savedId)}
             compact={panelsAsSheets}
             onClose={() => setHistoryOpen(false)}
-            label="Version history"
+            label={t("header.versionHistory")}
           >
             <PanelHeader
-              title="Version history"
-              subtitle="Every publish is a version. Runs use the live one."
+              title={t("header.versionHistory")}
+              subtitle={t("ws.historySubtitle")}
               onClose={() => setHistoryOpen(false)}
-              closeLabel="Close the history"
+              closeLabel={t("ws.closeHistory")}
             />
             <PanelBody>{historyBody}</PanelBody>
           </DockedPanel>
@@ -1556,7 +1563,7 @@ export function WorkflowBuilderWorkspace({
             open={editorOpen}
             compact={mobile}
             onClose={closeEditor}
-            label={editor?.target === "settings" ? "Workflow settings" : "Edit the step"}
+            label={editor?.target === "settings" ? t("ws.settings") : t("ws.editTheStep")}
           >
             {editorBody}
           </CenterPanel>
@@ -1615,20 +1622,20 @@ export function WorkflowBuilderWorkspace({
         onOpenChange={(open) => {
           if (!open) setConfirmRestore(null);
         }}
-        title={`Restore version ${confirmRestore ?? ""} into the draft?`}
+        title={t("ws.restoreTitle", { n: confirmRestore ?? "" })}
         description={
           <>
-            Version {confirmRestore} replaces the draft you are editing. Nothing changes for runs or the schedule
-            until you publish{live.versionNo !== null ? ` (version ${live.versionNo} stays live)` : ""}, and every
-            version stays in the history.
+            {live.versionNo !== null
+              ? t("ws.restoreBodyLive", { n: confirmRestore, live: live.versionNo })
+              : t("ws.restoreBody", { n: confirmRestore })}
             {unpublished ? (
               <span className="mt-2 block font-medium text-destructive">
-                The draft's unpublished changes will be replaced.
+                {t("ws.restoreUnpublished")}
               </span>
             ) : null}
           </>
         }
-        confirmLabel={unpublished ? "Replace the draft" : "Restore"}
+        confirmLabel={unpublished ? t("ws.replaceDraft") : t("ws.restore")}
         destructive={unpublished}
         onConfirm={async () => {
           if (confirmRestore === null) return;
@@ -1639,7 +1646,7 @@ export function WorkflowBuilderWorkspace({
       <RunInputDialog
         open={testInputsOpen}
         onOpenChange={setTestInputsOpen}
-        workflowName={spec.name.trim() || "this workflow"}
+        workflowName={spec.name.trim() || t("ws.thisWorkflow")}
         inputs={spec.inputs}
         test
         onStart={async (inputs) => {
@@ -1654,37 +1661,37 @@ export function WorkflowBuilderWorkspace({
       <ConfirmDialog
         open={confirmDelete}
         onOpenChange={setConfirmDelete}
-        title={`Delete “${spec.name.trim() || "this workflow"}”?`}
-        description="Its versions and its whole run history go with it. Live runs are cancelled. This can't be undone."
-        confirmLabel="Delete workflow"
+        title={spec.name.trim() ? t("viewPage.deleteTitle", { name: spec.name.trim() }) : t("viewPage.deleteTitleUnnamed")}
+        description={t("viewPage.deleteBody")}
+        confirmLabel={t("header.deleteWorkflow")}
         onConfirm={deleteWorkflow}
       />
 
       <ConfirmDialog
         open={confirmDiscardChat}
         onOpenChange={setConfirmDiscardChat}
-        title="Discard this draft?"
-        description="The draft from the chat, its test runs and its trigger are deleted. This can't be undone."
-        confirmLabel="Discard"
+        title={t("ws.discardTitle")}
+        description={t("ws.discardBody")}
+        confirmLabel={t("ws.discard")}
         onConfirm={discardChatDraft}
       />
 
       <ConfirmDialog
         open={confirmClear}
         onOpenChange={setConfirmClear}
-        title="Clear the canvas?"
-        description="Every step and connection is removed. Undo (Ctrl+Z) brings them back until you leave."
-        confirmLabel="Clear canvas"
+        title={t("ws.clearTitle")}
+        description={t("ws.clearBody")}
+        confirmLabel={t("canvasMenu.clearCanvas")}
         onConfirm={clearCanvas}
       />
 
       <ConfirmDialog
         open={conflictOpen}
         onOpenChange={setConflictOpen}
-        title="This workflow changed elsewhere"
-        description="It was saved in another tab or window after you opened it, so your edits here stopped saving. Reload to continue from the newest draft; edits made here since the last save are dropped."
-        confirmLabel="Reload"
-        cancelLabel="Not now"
+        title={t("ws.conflictTitle")}
+        description={t("ws.conflictBody")}
+        confirmLabel={t("ws.reload")}
+        cancelLabel={t("ws.notNow")}
         destructive={false}
         onConfirm={reloadDraft}
       />
@@ -1694,10 +1701,10 @@ export function WorkflowBuilderWorkspace({
         onOpenChange={(open) => {
           if (!open) guard.stay();
         }}
-        title="Leave before your changes are saved?"
-        description="Your latest edits haven't reached the server yet. If you leave now, the builder still tries to save them on the way out."
-        confirmLabel="Leave"
-        cancelLabel="Keep editing"
+        title={t("ws.leaveTitle")}
+        description={t("ws.leaveBody")}
+        confirmLabel={t("ws.leave")}
+        cancelLabel={t("ws.keepEditing")}
         destructive={false}
         onConfirm={guard.leave}
       />
@@ -1707,8 +1714,9 @@ export function WorkflowBuilderWorkspace({
 }
 
 function CanvasLoading() {
+  const { t } = useTranslation(["workflows", "common"]);
   return (
-    <div className="flex h-full items-center justify-center text-muted-foreground" aria-busy="true" aria-label="Loading the canvas">
+    <div className="flex h-full items-center justify-center text-muted-foreground" aria-busy="true" aria-label={t("ws.loadingCanvas")}>
       <Loader2 className="h-5 w-5 animate-spin" aria-hidden />
     </div>
   );

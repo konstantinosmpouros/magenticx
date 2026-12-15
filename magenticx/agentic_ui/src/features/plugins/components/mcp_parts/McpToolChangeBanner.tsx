@@ -1,4 +1,5 @@
 import { AlertTriangle, Loader2 } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 import { Button } from "@/shared/ui/button";
 import { cn } from "@/shared/lib/utils";
@@ -26,25 +27,25 @@ export function McpToolChangeBanner({
   onKeepDisabled: () => void;
   className?: string;
 }) {
+  const { t } = useTranslation("plugins");
   const groups: { label: string; names: string[] }[] = change
     ? [
-        { label: "Added", names: change.added },
-        { label: "Changed", names: change.changed },
-        { label: "Removed", names: change.removed },
+        { label: t("toolChange.added"), names: change.added },
+        { label: t("toolChange.changed"), names: change.changed },
+        { label: t("toolChange.removed"), names: change.removed },
       ].filter((group) => group.names.length > 0)
     : [];
   return (
     <section
-      aria-label="Tools changed"
+      aria-label={t("toolChange.label")}
       className={cn("rounded-2xl border border-warning/40 bg-warning/5 px-4 py-3.5", className)}
     >
       <div className="flex items-start gap-2.5">
         <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" aria-hidden />
         <div className="min-w-0 flex-1">
-          <h3 className="text-sm font-semibold text-foreground">Tools changed, review</h3>
+          <h3 className="text-sm font-semibold text-foreground">{t("toolChange.title")}</h3>
           <p className="mt-0.5 text-[13px] leading-snug text-muted-foreground">
-            This server's tools are not the ones you approved, so none of them run until you review
-            the change.
+            {t("toolChange.body")}
           </p>
           {groups.length ? (
             <dl className="mt-2.5 space-y-1.5 text-[12.5px]">
@@ -67,7 +68,7 @@ export function McpToolChangeBanner({
               className={cn(PILL_BUTTON, TOUCH_HIT)}
             >
               {busy ? <Loader2 className="animate-spin" aria-hidden /> : null}
-              Accept
+              {t("toolChange.accept")}
             </Button>
             <Button
               type="button"
@@ -76,7 +77,7 @@ export function McpToolChangeBanner({
               disabled={busy}
               className={cn(PILL_BUTTON, TOUCH_HIT)}
             >
-              Keep disabled
+              {t("toolChange.keepDisabled")}
             </Button>
           </div>
         </div>

@@ -8,7 +8,8 @@
  * Kept apart from the form so the mapping (simple mode → interval / cron /
  * runAt, unchanged from before) lives in one place with the state it reads.
  */
-import { useMemo, useState } from "react";
+import { useState } from "react";
+import { useTranslation } from "react-i18next";
 
 import type {
   CronBuilder,
@@ -34,6 +35,7 @@ import { cronOf, isCalendarRepeat, scheduleKindOf, timingFromInitial } from "@/f
 export type TimingErrors = Partial<Record<"interval" | "cron" | "timezone" | "runAt", string>>;
 
 export function useScheduleTiming(init: ScheduleFormInitial | undefined, now: Date) {
+  const { t } = useTranslation("automations");
   const [start] = useState(() => timingFromInitial(init));
   const [initInterval] = useState(() =>
     init?.scheduleKind === "interval"
@@ -61,31 +63,29 @@ export function useScheduleTiming(init: ScheduleFormInitial | undefined, now: Da
 
   const errors: TimingErrors = {};
   if (scheduleKind === "interval" && intervalSeconds < MIN_SCHEDULE_INTERVAL_SECONDS)
-    errors.interval = "The minimum interval is 5 minutes.";
+    errors.interval = t("timing.errors.interval");
   if (scheduleKind === "cron") {
-    if (!cronExpr.trim()) errors.cron = "Enter a cron expression.";
-    if (!tzValid) errors.timezone = "Unknown timezone — pick one from the list.";
+    if (!cronExpr.trim()) errors.cron = t("timing.errors.cron");
+    if (!tzValid) errors.timezone = t("timing.errors.timezone");
   }
   if (scheduleKind === "one_off") {
-    if (!runAtLocal) errors.runAt = "Pick a date and time.";
+    if (!runAtLocal) errors.runAt = t("timing.errors.runAtMissing");
     else if (!runAtDate || Number.isNaN(runAtDate.getTime()) || runAtDate.getTime() <= Date.now())
-      errors.runAt = "Pick a future date and time.";
+      errors.runAt = t("timing.errors.runAtPast");
   }
 
   const runAtTime = runAtDate?.getTime() ?? null;
-  const preview = useMemo(
-    () =>
-      schedulePreview(
-        {
-          kind: scheduleKind,
-          intervalSeconds,
-          cronExpr,
-          timezone,
-          runAt: runAtTime === null ? null : new Date(runAtTime),
-        },
-        now,
-      ),
-    [scheduleKind, intervalSeconds, cronExpr, timezone, runAtTime, now],
+  // Not memoised: the summary is worded in the interface language, so it must
+  // follow a language switch, and a cron preview is cheap next to a render.
+  const preview = schedulePreview(
+    {
+      kind: scheduleKind,
+      intervalSeconds,
+      cronExpr,
+      timezone,
+      runAt: runAtTime === null ? null : new Date(runAtTime),
+    },
+    now,
   );
 
   /** Show the raw cron field, starting from what the simple controls say. */

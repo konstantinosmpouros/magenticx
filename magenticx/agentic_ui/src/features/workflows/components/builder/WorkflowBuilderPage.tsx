@@ -9,6 +9,7 @@ import { useWorkflowCatalog } from "@/features/workflows/hooks/useWorkflowCatalo
 import { newWorkflowSpec } from "@/features/workflows/lib/builder/draft";
 import { WorkflowLoadError } from "../workflow_view_parts/ViewStates";
 import { WorkflowBuilderWorkspace } from "./WorkflowBuilderWorkspace";
+import { useTranslation } from "react-i18next";
 
 /**
  * `/workflows/new` and `/workflows/:workflowId/edit` (plan 38, step 3).
@@ -41,6 +42,7 @@ export function WorkflowBuilderPage({
   fromChat = false,
   onBackToChat,
 }: WorkflowBuilderPageProps) {
+  const { t } = useTranslation("workflows");
   useSidebarFocusMode();
   const catalog = useWorkflowCatalog();
   // The workflow this page created: the edit route that follows is already open.
@@ -61,7 +63,7 @@ export function WorkflowBuilderPage({
   if (workflowId && !continuing) {
     // A chat tile's draft that was discarded, or swept after 30 days unsaved.
     if (error && !workflow)
-      return <WorkflowLoadError message={fromChat ? "This draft is gone. It was discarded, or deleted after 30 days unsaved." : error} />;
+      return <WorkflowLoadError message={fromChat ? t("builderPage.draftGone", { days: 30 }) : error} />;
     if (isLoading || !workflow) return <PageLoading />;
   }
 
@@ -110,8 +112,9 @@ export function WorkflowBuilderPage({
 }
 
 function PageLoading() {
+  const { t } = useTranslation("workflows");
   return (
-    <div className="flex h-full items-center justify-center text-muted-foreground" aria-busy="true" aria-label="Loading workflow">
+    <div className="flex h-full items-center justify-center text-muted-foreground" aria-busy="true" aria-label={t("builderPage.loading")}>
       <Loader2 className="h-5 w-5 animate-spin" aria-hidden />
     </div>
   );

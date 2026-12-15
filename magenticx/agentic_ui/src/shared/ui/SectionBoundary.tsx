@@ -1,5 +1,6 @@
 import { Component, type ErrorInfo, type ReactNode } from "react";
 import { CircleAlert, RotateCcw } from "lucide-react";
+import { Translation } from "react-i18next";
 
 /**
  * An error boundary around one section of a page — the workflow view's
@@ -32,15 +33,22 @@ export class SectionBoundary extends Component<Props, State> {
         }
       >
         <CircleAlert className="h-5 w-5 text-destructive" aria-hidden />
-        <p>The {this.props.label} could not be shown.</p>
-        <button
-          type="button"
-          onClick={() => this.setState({ error: null })}
-          className="inline-flex min-h-[2.25rem] items-center gap-1.5 rounded-full px-3 text-xs font-medium text-primary transition-colors focus-ring [@media(hover:hover)]:hover:bg-primary/10"
-        >
-          <RotateCcw className="h-3.5 w-3.5" aria-hidden />
-          Try again
-        </button>
+        {/* A class component has no hook: <Translation> re-renders on a language switch. */}
+        <Translation ns="common">
+          {(t) => (
+            <>
+              <p>{t("sectionBoundary.failed", { label: this.props.label })}</p>
+              <button
+                type="button"
+                onClick={() => this.setState({ error: null })}
+                className="inline-flex min-h-[2.25rem] items-center gap-1.5 rounded-full px-3 text-xs font-medium text-primary transition-colors focus-ring [@media(hover:hover)]:hover:bg-primary/10"
+              >
+                <RotateCcw className="h-3.5 w-3.5" aria-hidden />
+                {t("actions.retry")}
+              </button>
+            </>
+          )}
+        </Translation>
       </div>
     );
   }

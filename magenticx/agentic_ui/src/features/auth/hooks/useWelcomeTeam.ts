@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
 
 import { constellationFor } from "@/features/auth/lib/welcome";
 import { getAgents } from "@/shared/lib/api";
@@ -21,6 +22,7 @@ const NO_AGENTS: Agent[] = [];
  * one's answer).
  */
 export function useWelcomeTeam(picked: string[]) {
+  const { t } = useTranslation("auth");
   const loaded = useWorkspaceStore((s) => s.agents);
   const userId = loadSession()?.userId ?? null;
   const { data } = useQuery({
@@ -30,5 +32,5 @@ export function useWelcomeTeam(picked: string[]) {
     staleTime: CATALOGUE_STALE_MS,
   });
   const catalogue = loaded.length ? loaded : (data ?? NO_AGENTS);
-  return useMemo(() => constellationFor(catalogue, picked), [catalogue, picked]);
+  return useMemo(() => constellationFor(catalogue, picked, t), [catalogue, picked, t]);
 }

@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import { updateUserPreferences } from "@/shared/lib/api";
+import { i18n } from "@/shared/lib/i18n";
 import { toastError } from "@/shared/lib/toast";
 import type { CustomInstructions, UserPreferences } from "@/shared/lib/types";
 import {
@@ -97,8 +98,8 @@ export function usePreferencesHandlers(ctx: PreferencesCtx): PreferencesHandlers
   const persistPrefs = async (nextPrefs: UserPreferences, errorTitle: string): Promise<boolean> => {
     if (!userId) {
       toast({
-        title: "Authentication required",
-        description: "Please sign in again.",
+        title: i18n.t("settings:errors.authRequired"),
+        description: i18n.t("settings:errors.signInAgain"),
         variant: "destructive",
       });
       return false;
@@ -115,7 +116,7 @@ export function usePreferencesHandlers(ctx: PreferencesCtx): PreferencesHandlers
     } catch (error) {
       setUserPreferences(prevPrefs);
       toastError(toast, errorTitle, error, {
-        description: error instanceof Error ? error.message : "Please try again.",
+        description: error instanceof Error ? error.message : i18n.t("settings:errors.tryAgain"),
       });
       return false;
     } finally {
@@ -126,7 +127,7 @@ export function usePreferencesHandlers(ctx: PreferencesCtx): PreferencesHandlers
   const handleToggleSuggestionsEnabled = async () => {
     await persistPrefs(
       snapshotPrefs({ suggestionsEnabled: !(resolvedPreferences.suggestionsEnabled !== false) }),
-      "Could not update preferences",
+      i18n.t("settings:errors.preferences"),
     );
   };
 
@@ -135,28 +136,28 @@ export function usePreferencesHandlers(ctx: PreferencesCtx): PreferencesHandlers
       snapshotPrefs({
         showMessageTokenUsage: !(resolvedPreferences.showMessageTokenUsage === true),
       }),
-      "Could not update preferences",
+      i18n.t("settings:errors.preferences"),
     );
   };
 
   const handleToggleSearchPastConvs = async () => {
     await persistPrefs(
       snapshotPrefs({ searchPastConvs: !(resolvedPreferences.searchPastConvs === true) }),
-      "Could not update preferences",
+      i18n.t("settings:errors.preferences"),
     );
   };
 
   const handleToggleUseMemory = async () => {
     await persistPrefs(
       snapshotPrefs({ useMemory: !(resolvedPreferences.useMemory !== false) }),
-      "Could not update preferences",
+      i18n.t("settings:errors.preferences"),
     );
   };
 
   const handleToggleImproveModel = async () => {
     await persistPrefs(
       snapshotPrefs({ improveModel: !(resolvedPreferences.improveModel === true) }),
-      "Could not update preferences",
+      i18n.t("settings:errors.preferences"),
     );
   };
 
@@ -165,7 +166,7 @@ export function usePreferencesHandlers(ctx: PreferencesCtx): PreferencesHandlers
     if (nextPersonality === resolvedPreferences.personality) return;
     await persistPrefs(
       snapshotPrefs({ personality: nextPersonality }),
-      "Could not update personality",
+      i18n.t("settings:errors.personality"),
     );
   };
 
@@ -174,7 +175,7 @@ export function usePreferencesHandlers(ctx: PreferencesCtx): PreferencesHandlers
   ): Promise<boolean> => {
     return persistPrefs(
       snapshotPrefs({ customInstructions: normalizeCustomInstructions(customInstructions) }),
-      "Could not save custom instructions",
+      i18n.t("settings:errors.customInstructions"),
     );
   };
 
@@ -183,7 +184,7 @@ export function usePreferencesHandlers(ctx: PreferencesCtx): PreferencesHandlers
     if (nextVoice === normalizeRealtimeVoice(resolvedPreferences.voiceModeVoice)) return;
     await persistPrefs(
       snapshotPrefs({ voiceModeVoice: nextVoice }),
-      "Could not update voice mode voice",
+      i18n.t("settings:errors.voice"),
     );
   };
 

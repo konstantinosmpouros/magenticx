@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { AlertTriangle, KeyRound, RotateCw } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 import { Button } from "@/shared/ui/button";
 import { ConfirmDialog } from "@/shared/ui/confirm-dialog";
@@ -33,6 +34,7 @@ const LIST_CARD = "divide-y divide-border/40 overflow-hidden rounded-2xl bg-mute
  * and Edit, plus the context window of a model the server does not describe.
  */
 export default function ProvidersTab({ userId }: { userId: string | null }) {
+  const { t } = useTranslation(["settings", "common"]);
   const providers = useProviders(userId);
   const all = providers.providers ?? [];
   const servers = useCustomServers(userId, all);
@@ -88,9 +90,11 @@ export default function ProvidersTab({ userId }: { userId: string | null }) {
             </span>
           </span>
           <div className="min-w-0 flex-1">
-            <p className="text-sm font-semibold text-foreground">{provider.name} rejected your key</p>
+            <p className="text-sm font-semibold text-foreground">
+              {t("providers.rejectedTitle", { name: provider.name })}
+            </p>
             <p className="mt-0.5 text-xs text-muted-foreground">
-              Agents and workflows on {provider.name} models are paused until you replace it.
+              {t("providers.rejectedBody", { name: provider.name })}
             </p>
             <Button
               type="button"
@@ -99,7 +103,7 @@ export default function ProvidersTab({ userId }: { userId: string | null }) {
               onClick={() => setFormFor(provider.id)}
               className="mt-2 h-8 rounded-full px-3 text-xs min-[481px]:hidden"
             >
-              <KeyRound aria-hidden /> Replace key
+              <KeyRound aria-hidden /> {t("providers.actions.replaceKey")}
             </Button>
           </div>
           <Button
@@ -109,7 +113,7 @@ export default function ProvidersTab({ userId }: { userId: string | null }) {
             onClick={() => setFormFor(provider.id)}
             className="h-8 shrink-0 rounded-full px-3 text-xs max-[480px]:hidden"
           >
-            <KeyRound aria-hidden /> Replace key
+            <KeyRound aria-hidden /> {t("providers.actions.replaceKey")}
           </Button>
         </div>
       ))}
@@ -117,9 +121,9 @@ export default function ProvidersTab({ userId }: { userId: string | null }) {
       {providers.stepUp.pending ? <StepUpNotice onCancel={providers.stepUp.cancel} /> : null}
       {servers.stepUp.pending && !editing ? <StepUpNotice onCancel={servers.stepUp.cancel} /> : null}
 
-      <InfoCard title="Model providers">
+      <InfoCard title={t("providers.modelProviders")}>
         {providers.loading ? (
-          <div aria-busy="true" aria-label="Loading your providers">
+          <div aria-busy="true" aria-label={t("providers.loading")}>
             <SoftPanel className="divide-y divide-border/40 overflow-hidden">
               {[0, 1, 2].map((row) => (
                 <div key={row} className="flex items-center gap-3 px-5 py-4">
@@ -136,20 +140,20 @@ export default function ProvidersTab({ userId }: { userId: string | null }) {
           <SoftPanel className="flex flex-col items-start gap-3 px-5 py-4 sm:flex-row sm:items-center">
             <p className="flex-1 text-sm text-muted-foreground">{providers.error}</p>
             <Button type="button" size="sm" variant="outline" onClick={providers.retry} className="rounded-full">
-              <RotateCw aria-hidden /> Try again
+              <RotateCw aria-hidden /> {t("common:actions.retry")}
             </Button>
           </SoftPanel>
         ) : (
           // data-tour: the Get started provider lesson lights this list (onboarding/lessons).
-          <ul aria-label="Model providers" data-tour="providers" className={LIST_CARD}>
+          <ul aria-label={t("providers.modelProviders")} data-tour="providers" className={LIST_CARD}>
             {list.map(row)}
           </ul>
         )}
       </InfoCard>
 
       {providers.loading || providers.error ? null : (
-        <InfoCard title="Custom servers">
-          <ul aria-label="Custom servers" className={LIST_CARD}>
+        <InfoCard title={t("providers.customServers")}>
+          <ul aria-label={t("providers.customServers")} className={LIST_CARD}>
             {custom.map(row)}
             <CustomServerAddRow busy={servers.isBusy("new")} onCreate={servers.create} />
           </ul>
@@ -161,15 +165,15 @@ export default function ProvidersTab({ userId }: { userId: string | null }) {
         onOpenChange={(open) => {
           if (!open) setRemoving(null);
         }}
-        title={removing ? `Remove ${removing.name}?` : "Remove provider?"}
+        title={removing ? t("providers.removeTitle", { name: removing.name }) : t("providers.removeTitleFallback")}
         description={
           removing
             ? removing.kind === "custom"
-              ? `The server and its key are deleted. Agents and workflows that use its models stop until you pick other models.`
-              : `Your ${removing.name} key is deleted. Agents and workflows that use its models stop until you set it up again or pick other models.`
+              ? t("providers.removeServerBody")
+              : t("providers.removeProviderBody", { name: removing.name })
             : ""
         }
-        confirmLabel="Remove"
+        confirmLabel={t("common:actions.remove")}
         // Closes once removed (or the sign-in was cancelled); a failure throws
         // and keeps it open for another try.
         onConfirm={async () => {

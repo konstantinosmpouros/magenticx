@@ -2,6 +2,7 @@ import type { WorkflowRun, WorkflowRunView, WorkflowSpec } from "@/shared/lib/ty
 import type { RunCameraFocus } from "./runCamera";
 import { nodeLabel } from "@/shared/lib/workflowKinds";
 import { isLiveRunStatus } from "./runStatus";
+import { wt } from "@/features/workflows/lib/i18n";
 
 /**
  * The run view's derived state (plan 50 R8), pure: what the live camera
@@ -43,7 +44,6 @@ export function runCameraFocus({
   return stopped ? { nodeId: stopped.nodeId, auto: true } : null;
 }
 
-const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 /**
  * The run sheet's peek (the phone): a title — "Running · <step>", "Waiting for
@@ -72,29 +72,29 @@ export function runSheetSummary({
   let title: string;
   switch (run.status) {
     case "queued":
-      title = "Starting…";
+      title = wt("sheet.starting");
       break;
     case "running":
-      title = last ? `Running · ${labelOf(last.nodeId)}` : "Starting…";
+      title = last ? wt("sheet.runningAt", { step: labelOf(last.nodeId) }) : wt("sheet.starting");
       break;
     case "waiting":
-      title = "Waiting for your approval";
+      title = wt("sheet.waiting");
       break;
     case "failed":
-      title = stopped ? `Failed at ${labelOf(stopped.nodeId)}` : "Failed";
+      title = stopped ? wt("sheet.failedAt", { step: labelOf(stopped.nodeId) }) : wt("status.failed");
       break;
     case "cancelled":
-      title = stopped ? `Cancelled at ${labelOf(stopped.nodeId)}` : "Cancelled";
+      title = stopped ? wt("sheet.cancelledAt", { step: labelOf(stopped.nodeId) }) : wt("status.cancelled");
       break;
     default:
-      title = "Succeeded";
+      title = wt("status.succeeded");
   }
-  const parts = [plural(executions.length, "execution")];
+  const parts = [wt("sheet.executions", { count: executions.length })];
   if (!isLiveRunStatus(run.status) && spec) {
     const reached = new Set(executions.map((execution) => execution.nodeId));
     const notReached = spec.nodes.filter((node) => !reached.has(node.id)).length;
-    if (notReached) parts.push(`${plural(notReached, "step")} not reached`);
+    if (notReached) parts.push(wt("sheet.notReached", { count: notReached }));
   }
-  parts.push("tap a step");
+  parts.push(wt("sheet.tapStep"));
   return { title, line: parts.join(" · ") };
 }

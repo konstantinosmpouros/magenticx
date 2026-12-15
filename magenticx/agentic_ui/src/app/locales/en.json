@@ -1,0 +1,64 @@
+{
+  "status": {
+    "live": "Live"
+  },
+  "notFound": {
+    "eyebrow": "Off the map",
+    "badge": "{{product}} can't find this route",
+    "title": "Page not found",
+    "body": "We looked for <path>{{path}}</path> but it isn't part of this workspace. Continue from the home screen or jump into the docs.",
+    "alwaysOn": "Always-on session, just one tap away.",
+    "returnHome": "Return home",
+    "quickRedirects": "Quick redirects",
+    "backToChat": "Back to chat",
+    "backToChatHint": "Rejoin your agents and messages.",
+    "switchAccount": "Switch account",
+    "switchAccountHint": "Sign in again to refresh your session."
+  },
+  "errorPage": {
+    "eyebrow": "Something went wrong",
+    "badge": "{{product}} hit an unexpected error",
+    "titleLead": "Crash detected",
+    "titleRest": "but your session is safe",
+    "body": "The UI encountered a problem. You can retry to reload the session, or head back home while we keep the agents ready.",
+    "details": "Details",
+    "goHome": "Go home",
+    "recoveryOptions": "Recovery options",
+    "restart": "Restart the UI",
+    "restartHint": "Reload the session and reconnect your agents.",
+    "retry": "Retry"
+  },
+  "sharedConv": {
+    "downloadUnavailable": "Download unavailable",
+    "downloadUnavailableBody": "This shared attachment has no downloadable data.",
+    "signInToContinue": "Sign in to continue",
+    "signInToContinueBody": "Create your own copy of this shared conversation after signing in.",
+    "added": "Conversation added",
+    "addedBody": "The agent response is now running in your workspace.",
+    "continueFailed": "Could not continue conversation",
+    "pleaseTryAgain": "Please try again.",
+    "sharedConversation": "Shared conversation",
+    "sharedResponse": "Shared response",
+    "sharedThread": "Shared thread",
+    "home": "Home",
+    "loading": "Loading shared conversation...",
+    "shareUnavailable": "Share unavailable",
+    "unavailableBody": "This shared conversation is unavailable.",
+    "replyPlaceholder": "Continue this conversation in your workspace...",
+    "continueAria": "Continue shared conversation",
+    "creating": "Creating...",
+    "continue": "Continue"
+  },
+  "documentTitle": {
+    "automations": "Automations · {{product}}"
+  },
+  "workspace": {
+    "untitledChat": "Untitled chat",
+    "voiceUnavailable": "Voice mode is unavailable",
+    "approvalModeFailed": "Could not switch the approval mode",
+    "sessionExpired": "Session expired",
+    "sessionExpiredBody": "Please sign in again to continue.",
+    "unknownAgent": "Unknown agent",
+    "mainAgent": "Main agent"
+  }
+}

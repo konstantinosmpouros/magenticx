@@ -11,6 +11,7 @@ import {
 import { FieldLayoutContext } from "@/features/workflows/lib/builder/fieldLayout";
 import { Field, FieldIssues, Toggle } from "./FieldShell";
 import { WorkflowPickerField } from "./WorkflowPickerField";
+import { useTranslation } from "react-i18next";
 
 const on = (issues: readonly WorkflowBuilderIssue[], field: string) => issues.filter((issue) => issue.field === field);
 
@@ -38,6 +39,7 @@ export function WorkflowTriggerEditor({
   issues: readonly WorkflowBuilderIssue[];
   onChange: (config: Record<string, unknown>) => void;
 }) {
+  const { t } = useTranslation("workflows");
   const read = React.useMemo(() => readWorkflowTriggerConfig(config), [config]);
   const set = (patch: Record<string, unknown>) => onChange({ ...config, ...patch });
   const pickerId = fieldDomId(nodeId, "config.workflow_id");
@@ -49,14 +51,14 @@ export function WorkflowTriggerEditor({
   );
 
   return (
-    <PanelSection label="After a workflow" description="Its runs use each input's default.">
+    <PanelSection label={t("afterTriggerEditor.title")} description={t("afterTriggerEditor.hint")}>
       <Group>
         <FieldLayoutContext.Provider value="row">
           <Field
-            label="Workflow"
+            label={t("wizard.step.workflow")}
             htmlFor={pickerId}
             required
-            hint="One of your workflows. Each of its live runs that ends the way you pick starts this one once."
+            hint={t("afterTriggerEditor.workflowHint")}
             issues={pickerIssues}
             issuesId={`${pickerId}-issues`}
           >
@@ -71,26 +73,26 @@ export function WorkflowTriggerEditor({
           </Field>
         </FieldLayoutContext.Provider>
         <Row
-          title="When it"
+          title={t("afterTriggerEditor.when")}
           control={
             // Equal segments: wide enough for "Succeeds" whole.
             <div className="w-[15rem] max-w-[58vw]">
               <Segmented
                 idPrefix={onId}
-                ariaLabel="When it"
+                ariaLabel={t("afterTriggerEditor.when")}
                 size="sm"
                 value={read.on}
-                options={[...WORKFLOW_TRIGGER_ON_OPTIONS]}
+                options={WORKFLOW_TRIGGER_ON_OPTIONS.map((option) => ({ ...option, label: t(option.label) }))}
                 onChange={(next: WorkflowTriggerOn) => set({ on: next })}
               />
             </div>
           }
         />
         <Row
-          title="Enabled"
-          description={read.enabled ? "On: it starts after each matching run." : "Off: kept, but it never starts this workflow."}
+          title={t("scheduleEditor.enabled")}
+          description={read.enabled ? t("afterTriggerEditor.on") : t("afterTriggerEditor.off")}
           control={
-            <Toggle id={enabledId} checked={read.enabled} onChange={(enabled) => set({ enabled })} label="Enabled" />
+            <Toggle id={enabledId} checked={read.enabled} onChange={(enabled) => set({ enabled })} label={t("scheduleEditor.enabled")} />
           }
         />
       </Group>

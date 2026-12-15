@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useMemo } from "react";
 
 import {
@@ -25,6 +26,7 @@ type TaskApprovalsProps = {
  * holds its place.
  */
 export function TaskApprovals({ task, tasks }: TaskApprovalsProps) {
+  const { t } = useTranslation("chat");
   const { tree, resumeTask, isDecisionSent } = tasks;
   // The chat page provides the MCP server lookup; elsewhere tiles stay generic.
   const originOf = useMcpToolOriginOf();
@@ -37,10 +39,10 @@ export function TaskApprovals({ task, tasks }: TaskApprovalsProps) {
   if (task.status !== "waiting") return null;
   if (!approvals.length) {
     return (
-      <div className="loading-skeleton h-24 rounded-[1.4rem]" aria-label="Loading the approval" />
+      <div className="loading-skeleton h-24 rounded-[1.4rem]" aria-label={t("parts.loadingApproval")} />
     );
   }
-  const asker = { name: toTitleCase(task.name) ?? "Sub-agent", task: task.description.split("\n")[0] || undefined };
+  const asker = { name: toTitleCase(task.name) ?? t("parts.subagent"), task: task.description.split("\n")[0] || undefined };
   return (
     <>
       {approvals.map((approval) => (

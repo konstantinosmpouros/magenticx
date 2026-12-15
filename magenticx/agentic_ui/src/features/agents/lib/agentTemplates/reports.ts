@@ -8,6 +8,7 @@ const LEAD = "Report Studio";
 const draft = (model: string): AgentDraft => ({
   ...named(model, LEAD),
   description:
+    // eslint-disable-next-line no-restricted-syntax -- agent content: the new agent's own description, not UI copy
     "Turns data into decision-ready reports.",
   icon: "chart-column",
   prompt: lines(

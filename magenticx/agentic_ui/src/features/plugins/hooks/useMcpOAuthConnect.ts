@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { i18n } from "@/shared/lib/i18n";
 import { useSearchParams } from "react-router-dom";
 
 import { startMcpOAuth } from "@/shared/lib/api";
@@ -17,10 +18,10 @@ import type { McpServer } from "@/shared/lib/types";
 const OAUTH_WINDOW = "magenticx-mcp-oauth";
 
 /** The friendly line for an OAuth failure the callback reported. */
-const OAUTH_ERROR_TEXT: Record<string, string> = {
-  access_denied: "You declined the sign-in.",
-  state_mismatch: "The sign-in expired. Please try again.",
-  token_exchange_failed: "The provider didn't finish the sign-in. Please try again.",
+const OAUTH_ERROR_TEXT: Record<string, "oauth.errors.access_denied" | "oauth.errors.state_mismatch" | "oauth.errors.token_exchange_failed"> = {
+  access_denied: "oauth.errors.access_denied",
+  state_mismatch: "oauth.errors.state_mismatch",
+  token_exchange_failed: "oauth.errors.token_exchange_failed",
 };
 
 type Pending = { serverId: string | null; serverName: string };
@@ -75,8 +76,12 @@ export function useMcpOAuthConnect({
     );
     toast(
       outcome === "done"
-        ? { title: "Connected", description: "The server is ready for your agents." }
-        : { title: "The connection didn't complete", description: "Please try Connect again.", variant: "destructive" },
+        ? { title: i18n.t("plugins:oauth.connected"), description: i18n.t("plugins:oauth.connectedBody") }
+        : {
+            title: i18n.t("plugins:oauth.incomplete"),
+            description: i18n.t("plugins:oauth.incompleteBody"),
+            variant: "destructive",
+          },
     );
     onSettledRef.current();
   }, [outcome, setParams]);
@@ -84,7 +89,7 @@ export function useMcpOAuthConnect({
   /** Ask for the authorize URL, passing through the fresh sign-in if the bridge wants it. */
   const authorizeUrl = useCallback(
     async (serverId: string, popup: boolean): Promise<string> => {
-      if (!userId) throw new Error("Not signed in.");
+      if (!userId) throw new Error(i18n.t("plugins:errors.notSignedIn"));
       return stepUp.run(() => startMcpOAuth(userId, serverId, { popup }));
     },
     [userId, stepUp],
@@ -147,18 +152,29 @@ export function useMcpOAuthConnect({
           signal: controller.signal,
         });
         if (answer.ok) {
-          toast({ title: `Connected to ${target.name}`, description: "Its tools are ready for your agents." });
+          toast({
+            title: i18n.t("plugins:oauth.connectedTo", { name: target.name }),
+            description: i18n.t("plugins:oauth.connectedToBody"),
+          });
         } else {
           toast({
-            title: `Couldn't connect ${target.name}`,
+            title: i18n.t("plugins:oauth.connectFailed", { name: target.name }),
             description:
-              (answer.errorCode && OAUTH_ERROR_TEXT[answer.errorCode]) || "The sign-in didn't complete. Please try again.",
+              (answer.errorCode && OAUTH_ERROR_TEXT[answer.errorCode]
+                ? i18n.t(`plugins:${OAUTH_ERROR_TEXT[answer.errorCode]}`)
+                : null) || i18n.t("plugins:oauth.errors.generic"),
             variant: "destructive",
           });
         }
       } catch (error) {
         if (!isQuietPopupOutcome(error)) {
-          toastError(toast, `Couldn't connect ${target?.name ?? "the server"}`, error);
+          toastError(
+            toast,
+            target?.name
+              ? i18n.t("plugins:oauth.connectFailed", { name: target.name })
+              : i18n.t("plugins:oauth.connectFailedServer"),
+            error,
+          );
         }
         try {
           popup?.close();

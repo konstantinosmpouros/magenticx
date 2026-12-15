@@ -1,0 +1,102 @@
+{
+  "kinds": {
+    "image": "Image",
+    "word": "Document Word",
+    "excel": "Classeur Excel",
+    "powerpoint": "Présentation PowerPoint",
+    "legacyOffice": "Ancien fichier Office",
+    "code": "Code",
+    "text": "Texte",
+    "file": "Fichier"
+  },
+  "reasons": {
+    "tooLarge": "L’aperçu est désactivé pour les fichiers de plus de {{size}} Mo.",
+    "imageViewer": "Les images s’ouvrent dans la visionneuse d’images du chat.",
+    "legacyOffice": "Cet ancien format Office ne peut pas être prévisualisé de façon fiable dans le navigateur.",
+    "unsupported": "L’aperçu n’est pas disponible pour ce type de fichier."
+  },
+  "subtitle": {
+    "pages_one": "{{count}} page",
+    "pages_many": "{{count}} pages",
+    "pages_other": "{{count}} pages",
+    "slides_one": "{{count}} diapositive",
+    "slides_many": "{{count}} diapositives",
+    "slides_other": "{{count}} diapositives",
+    "sheets_one": "{{count}} feuille",
+    "sheets_many": "{{count}} feuilles",
+    "sheets_other": "{{count}} feuilles"
+  },
+  "preview": {
+    "unknownFile": "Fichier inconnu",
+    "copied": "Copié",
+    "download": "Télécharger",
+    "close": "Fermer l’aperçu",
+    "opening": "Ouverture de l’aperçu…",
+    "openingPdf": "Ouverture du PDF…",
+    "downloadOriginal": "Télécharger le fichier d’origine",
+    "unavailable": "Aperçu indisponible",
+    "unavailableForAttachment": "L’aperçu est indisponible pour cette pièce jointe.",
+    "unavailableLocal": "L’aperçu {{kind}} est indisponible pour les fichiers locaux tant qu’ils ne sont pas importés.",
+    "failed": "Échec de l’aperçu.",
+    "openNatively": "Téléchargez ce fichier pour l’ouvrir dans son application native.",
+    "notRendered": "Ce fichier n’a pas pu être affiché dans le navigateur.",
+    "csvCapped": "Affichage des {{count}} premières lignes. Téléchargez le fichier pour tout voir.",
+    "pdfPassword": "Ce PDF est protégé par un mot de passe.",
+    "pdfFailed": "Ce PDF n’a pas pu être ouvert.",
+    "pdfControls": "Commandes du PDF",
+    "previousPage": "Page précédente",
+    "nextPage": "Page suivante",
+    "zoom": "Zoom",
+    "zoomOut": "Zoom arrière",
+    "zoomIn": "Zoom avant",
+    "page": "Page {{page}}",
+    "sheet": "Feuille {{name}}",
+    "sheets": "Feuilles",
+    "noSheets": {
+      "title": "Rien à afficher",
+      "description": "Ce classeur ne contient aucune feuille visible."
+    },
+    "capNote": {
+      "rows": "Affichage des {{rows}} premières lignes — téléchargez le fichier pour le reste.",
+      "cols": "Affichage des {{cols}} premières colonnes — téléchargez le fichier pour le reste.",
+      "both": "Affichage des {{rows}} premières lignes et des {{cols}} premières colonnes — téléchargez le fichier pour le reste."
+    }
+  },
+  "toasts": {
+    "attachmentTooLarge": "Pièce jointe trop volumineuse",
+    "someNotAdded": {
+      "title": "Certains fichiers n’ont pas été ajoutés",
+      "description": "Seuls {{added}} fichiers ont été ajoutés. {{max}} fichiers maximum par message ({{excluded}} exclus)."
+    },
+    "maxReached": {
+      "title": "Nombre maximal de fichiers atteint",
+      "description": "Vous ne pouvez joindre que {{max}} fichiers au maximum par message"
+    },
+    "filesTooLarge": "Fichiers trop volumineux",
+    "attached": {
+      "title": "Fichiers joints",
+      "description_one": "{{count}} fichier collé ajouté",
+      "description_many": "{{count}} fichiers collés ajoutés",
+      "description_other": "{{count}} fichiers collés ajoutés"
+    },
+    "someAttached": {
+      "title": "Certains fichiers joints",
+      "description": "{{added}} fichier(s) ajouté(s), {{excluded}} exclu(s) (limite de fichiers atteinte)"
+    },
+    "notAttached": {
+      "title": "Fichiers non joints",
+      "description": "{{excluded}} fichier(s) n’ont pas pu être ajoutés (limite de fichiers atteinte)"
+    },
+    "downloadUnavailable": "Téléchargement indisponible",
+    "signInToDownload": "Vous devez être connecté pour télécharger des pièces jointes",
+    "cannotDownload": "Cette pièce jointe ne peut pas être téléchargée",
+    "downloadStarting": {
+      "title": "Début du téléchargement",
+      "description": "Préparation de {{name}}"
+    },
+    "downloadFailed": {
+      "title": "Échec du téléchargement",
+      "description": "Impossible de télécharger le fichier. Veuillez réessayer."
+    }
+  }
+}

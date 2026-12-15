@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { deleteAgentMemory, getAgentMemory, listAgentMemories } from "@/shared/lib/api";
+import { i18n } from "@/shared/lib/i18n";
 import { toastError } from "@/shared/lib/toast";
 import type { MemoryDetail, MemorySummary } from "@/shared/lib/types";
 
@@ -69,8 +70,8 @@ export function useMemories(ctx: MemoriesCtx): MemoriesHandlers {
         const fetched = await listAgentMemories(userId, agentId);
         setMemories((prev) => ({ ...prev, [agentId]: fetched }));
       } catch (error) {
-        toastError(toast, "Could not load memories", error, {
-          description: error instanceof Error ? error.message : "Please try again.",
+        toastError(toast, i18n.t("agents:memory.toast.loadFailed"), error, {
+          description: error instanceof Error ? error.message : i18n.t("agents:toast.tryAgain"),
         });
       } finally {
         setLoadingAgents((prev) => {
@@ -104,8 +105,8 @@ export function useMemories(ctx: MemoriesCtx): MemoriesHandlers {
         const fetched = await getAgentMemory(userId, agentId, name);
         setDetail((prev) => ({ ...prev, [key]: fetched }));
       } catch (error) {
-        toastError(toast, "Could not load memory content", error, {
-          description: error instanceof Error ? error.message : "Please try again.",
+        toastError(toast, i18n.t("agents:memory.toast.loadContentFailed"), error, {
+          description: error instanceof Error ? error.message : i18n.t("agents:toast.tryAgain"),
         });
       } finally {
         inFlightRef.current.delete(key);
@@ -128,8 +129,8 @@ export function useMemories(ctx: MemoriesCtx): MemoriesHandlers {
     async (agentId: string, name: string) => {
       if (!userId) {
         toast({
-          title: "Authentication required",
-          description: "Please sign in again.",
+          title: i18n.t("agents:toast.authRequired"),
+          description: i18n.t("agents:toast.signInAgain"),
           variant: "destructive",
         });
         return;
@@ -149,8 +150,8 @@ export function useMemories(ctx: MemoriesCtx): MemoriesHandlers {
         await deleteAgentMemory(userId, agentId, name);
       } catch (error) {
         setMemories((prev) => ({ ...prev, [agentId]: prevList }));
-        toastError(toast, "Could not delete the memory", error, {
-          description: error instanceof Error ? error.message : "Please try again.",
+        toastError(toast, i18n.t("agents:memory.toast.deleteFailed"), error, {
+          description: error instanceof Error ? error.message : i18n.t("agents:toast.tryAgain"),
         });
       } finally {
         setDeletingKeys((prev) => {

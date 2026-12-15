@@ -16,6 +16,7 @@ import type { WorkflowEdgeData } from "@/shared/lib/types";
 import { edgeTone } from "@/features/workflows/lib/nodeCard";
 import { arrowHeadPath, backEdgePath, backEdgePathTB } from "@/features/workflows/lib/layout";
 import { CANVAS_TOOL_BUTTON } from "@/features/workflows/lib/consts";
+import { useTranslation } from "react-i18next";
 
 type WorkflowEdgeProps = EdgeProps<Edge<WorkflowEdgeData>>;
 
@@ -51,6 +52,7 @@ export function WorkflowEdge({
   selected,
   style,
 }: WorkflowEdgeProps) {
+  const { t } = useTranslation("workflows");
   const { deleteElements } = useReactFlow();
   const [hovered, setHovered] = React.useState(false);
   const sourceNode = useInternalNode(source);
@@ -138,8 +140,8 @@ export function WorkflowEdge({
                     CANVAS_TOOL_BUTTON,
                     "workflow-edge-btn workflow-edge-insert border border-border/70 bg-card text-muted-foreground shadow-[0_4px_12px_-6px_hsl(var(--foreground)/0.4)] transition-[opacity,transform,color,background-color] [--touch-hit-w:32px] hover:border-primary/60 hover:bg-primary hover:text-primary-foreground",
                   )}
-                  aria-label="Insert a step here"
-                  title="Insert a step"
+                  aria-label={t("edge.insertHere")}
+                  title={t("edge.insert")}
                   onClick={(event) => {
                     event.stopPropagation();
                     data?.onInsert?.(id, event.currentTarget.getBoundingClientRect());
@@ -154,8 +156,8 @@ export function WorkflowEdge({
                   CANVAS_TOOL_BUTTON,
                   "workflow-edge-btn workflow-edge-delete border border-border/70 bg-card text-muted-foreground shadow-[0_4px_12px_-6px_hsl(var(--foreground)/0.4)] transition-[opacity,transform,color,background-color] [--touch-hit-w:32px] hover:bg-destructive hover:text-destructive-foreground",
                 )}
-                aria-label={data?.branch ? `Delete the ${data.branch} connection` : "Delete connection"}
-                title="Delete connection"
+                aria-label={data?.branch ? t("edge.deleteBranch", { branch: data.branch }) : t("edge.delete")}
+                title={t("edge.delete")}
                 onClick={remove}
               >
                 <X className="h-3.5 w-3.5" aria-hidden />

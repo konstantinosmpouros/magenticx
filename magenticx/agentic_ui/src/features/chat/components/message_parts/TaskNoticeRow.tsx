@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useBackgroundTasksContext } from "@/features/inference";
 import { taskNoticeText } from "@/features/chat/lib/taskTreeAdapter";
 import type { MessageOut } from "@/shared/lib/types";
@@ -12,10 +13,11 @@ import { TaskMarker } from "./ConversationMarkers";
  * Click opens that task's drill-down.
  */
 export function TaskNoticeRow({ message }: { message: MessageOut }) {
+  const { t } = useTranslation("chat");
   const tasks = useBackgroundTasksContext();
   const notice = message.taskNotice;
   if (!notice) {
-    return <TaskMarker status="success" text="A background task finished" />;
+    return <TaskMarker status="success" text={t("parts.backgroundTaskFinished")} />;
   }
   const known = Boolean(tasks?.tree.tasks[notice.taskId]);
   return (

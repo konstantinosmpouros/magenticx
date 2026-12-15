@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { LayoutGrid, List, LoaderCircle } from "lucide-react";
+import { useTranslation } from "react-i18next";
+
+import { PRODUCT_NAME } from "@/shared/lib/consts/languages";
 
 import { cn } from "@/shared/lib/utils";
 import { ImageLightbox } from "@/shared/ui/ImageLightbox";
@@ -29,8 +32,8 @@ import {
 const EASE = [0.22, 1, 0.36, 1] as const;
 
 const VIEW_OPTIONS = [
-  { id: "grid", label: "Grid view", icon: LayoutGrid },
-  { id: "list", label: "List view", icon: List },
+  { id: "grid", labelKey: "page.gridView", icon: LayoutGrid },
+  { id: "list", labelKey: "page.listView", icon: List },
 ] as const;
 
 /**
@@ -96,6 +99,7 @@ export default function ArtifactsPage({
   onOpenCanvas: (conversationId: string, path: string) => void;
   onStartChat: () => void;
 }) {
+  const { t } = useTranslation(["artifacts", "common"]);
   const reduceMotion = useReducedMotion();
   const [kind, setKind] = useState<KindFilter>("all");
   const [type, setType] = useState<TypeFilter>("all");
@@ -116,11 +120,11 @@ export default function ArtifactsPage({
   // title comes back on the way out.
   useEffect(() => {
     const previous = document.title;
-    document.title = "Artifacts · mAgenticX";
+    document.title = t("page.documentTitle", { product: PRODUCT_NAME });
     return () => {
       document.title = previous;
     };
-  }, []);
+  }, [t]);
 
   const filtered = kind !== "all" || type !== "all" || debouncedQuery.trim() !== "";
   const resetFilters = () => {
@@ -153,13 +157,18 @@ export default function ArtifactsPage({
               chat header's own trigger — the same md:hidden toggle Automations
               and Agents carry, so there is always a way back to the sidebar. */}
           <SidebarTrigger
-            aria-label="Toggle sidebar"
+            aria-label={t("page.toggleSidebar")}
             className="-ml-2.5 inline-flex h-11 w-11 flex-shrink-0 rounded-xl bg-transparent text-foreground transition-colors hover:bg-[hsl(var(--hover-surface))] hover:text-foreground active:bg-[hsl(var(--hover-surface-strong))] focus-ring md:hidden [&_svg]:size-5"
           />
           <h1 className="min-w-0 flex-1 truncate text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
-            Artifacts
+            {t("page.title")}
           </h1>
-          <SegmentedToggle ariaLabel="Layout" options={VIEW_OPTIONS} value={view} onChange={setView} />
+          <SegmentedToggle
+            ariaLabel={t("page.layout")}
+            options={VIEW_OPTIONS.map((option) => ({ ...option, label: t(option.labelKey) }))}
+            value={view}
+            onChange={setView}
+          />
         </motion.header>
 
         <StickyBar>
@@ -217,7 +226,7 @@ export default function ArtifactsPage({
                     {files.loadingMore ? (
                       <LoaderCircle size={15} aria-hidden className="animate-spin" />
                     ) : null}
-                    {files.loadingMore ? "Loading…" : "Load more"}
+                    {files.loadingMore ? t("common:status.loading") : t("page.loadMore")}
                   </button>
                 </div>
               ) : null}

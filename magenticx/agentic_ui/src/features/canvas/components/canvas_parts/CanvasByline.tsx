@@ -7,6 +7,7 @@
  */
 import { useContext } from "react";
 import { CalendarDays, History, Sparkles, UserRound } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 import type { CanvasDocumentAuthor } from "@/shared/lib/types";
 import { cn } from "@/shared/lib/utils";
@@ -18,16 +19,18 @@ import { CanvasHint } from "./CanvasHint";
 const chip = "inline-flex h-7 items-center gap-1.5 rounded-md bg-muted px-2 text-[13px]";
 
 function AuthorLabel({ author }: { author: CanvasDocumentAuthor }) {
+  const { t } = useTranslation("canvas");
   const Icon = author === "agent" ? Sparkles : UserRound;
   return (
     <>
       <Icon className="size-3.5 shrink-0" aria-hidden="true" />
-      {author === "agent" ? "Agent" : "You"}
+      {author === "agent" ? t("author.agent") : t("author.you")}
     </>
   );
 }
 
 export function CanvasByline({ className }: { className?: string }) {
+  const { t } = useTranslation("canvas");
   const byline = useContext(CanvasBylineContext);
   if (!byline) return null;
   const date = formatVersionDay(byline.createdAt);
@@ -45,22 +48,27 @@ export function CanvasByline({ className }: { className?: string }) {
       ) : null}
       <span
         className={cn(chip, "font-medium text-foreground/80")}
-        aria-label={byline.author === "agent" ? "Written by the agent" : "Written by you"}
+        aria-label={byline.author === "agent" ? t("author.writtenByAgent") : t("author.writtenByYou")}
       >
         <AuthorLabel author={byline.author} />
       </span>
-      <CanvasHint label="Version history">
+      <CanvasHint label={t("versions.history")}>
         <button
           type="button"
           onClick={byline.onToggleHistory}
           aria-pressed={byline.historyOpen}
-          aria-label={`Version ${byline.version}${byline.isLatest ? ", the latest" : ""}. Version history`}
+          aria-label={
+            byline.isLatest
+              ? t("versions.chipLatest", { version: byline.version })
+              : t("versions.chip", { version: byline.version })
+          }
           className={cn(
             chip,
             "text-muted-foreground transition-colors duration-150 hover:bg-muted/70 hover:text-foreground focus-ring aria-pressed:bg-primary/12 aria-pressed:text-primary [@media(pointer:coarse)]:h-9",
           )}
         >
-          <History className="size-3.5" aria-hidden="true" />v{byline.version}
+          <History className="size-3.5" aria-hidden="true" />
+          {t("versions.short", { version: byline.version })}
         </button>
       </CanvasHint>
     </div>

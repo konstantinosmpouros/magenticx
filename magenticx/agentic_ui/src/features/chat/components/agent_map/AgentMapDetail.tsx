@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import {
   useCallback,
   useEffect,
@@ -73,6 +74,7 @@ const CLAMP_PX = 168;
  * behind "Show more", as the approval card does.
  */
 function InstructionBubble({ from, to, text }: { from: string; to: string; text: string }) {
+  const { t } = useTranslation("chat");
   const bodyRef = useRef<HTMLDivElement>(null);
   const [long, setLong] = useState(false);
   const [open, setOpen] = useState(false);
@@ -94,7 +96,7 @@ function InstructionBubble({ from, to, text }: { from: string; to: string; text:
         <CornerDownRight className="h-3 w-3 flex-shrink-0" aria-hidden />
         <span className="truncate">
           {from} <span aria-hidden>→</span>
-          <span className="sr-only">to</span> {to}
+          <span className="sr-only">{t("agentMap.to")}</span> {to}
         </span>
       </p>
       <Card className="agent-map-instruction ml-auto max-w-[88%] border-border bg-chat-user p-4 text-chat-user-foreground shadow-card">
@@ -106,7 +108,7 @@ function InstructionBubble({ from, to, text }: { from: string; to: string; text:
             {markdown.trim() ? (
               <Response>{markdown}</Response>
             ) : (
-              <p className="text-sm opacity-70">No instruction was recorded.</p>
+              <p className="text-sm opacity-70">{t("agentMap.noInstruction")}</p>
             )}
           </div>
           {long && !open ? (
@@ -123,7 +125,7 @@ function InstructionBubble({ from, to, text }: { from: string; to: string; text:
             aria-expanded={open}
             className="mt-1.5 rounded text-xs font-medium underline-offset-2 opacity-80 hover:underline hover:opacity-100 focus-ring"
           >
-            {open ? "Show less" : "Show more"}
+            {open ? t("agentMap.showLess") : t("agentMap.showMore")}
           </button>
         ) : null}
       </Card>
@@ -139,6 +141,7 @@ export function AgentMapDetail({
   onOpenNode,
   now,
 }: AgentMapDetailProps) {
+  const { t } = useTranslation("chat");
   const reduceMotion = useReducedMotion();
   const meta = node.status ? STATUS_META[node.status] : null;
   const active = node.status === "running";
@@ -249,13 +252,13 @@ export function AgentMapDetail({
 
       <motion.div {...reveal(1)} className="flex flex-wrap gap-2">
         <Fact icon={MessageSquare}>
-          Q{answer.number} · {answer.question || "Untitled question"}
+          {t("agentMap.questionFact", { number: answer.number, question: answer.question || t("agentMap.untitledQuestion") })}
         </Fact>
-        {parent ? <Fact icon={CornerDownRight}>Delegated by {parent.title}</Fact> : null}
+        {parent ? <Fact icon={CornerDownRight}>{t("agentMap.delegatedBy", { name: parent.title })}</Fact> : null}
         {duration ? <Fact icon={Timer}>{duration}</Fact> : null}
         {node.toolCount ? (
           <Fact icon={Wrench}>
-            {node.toolCount} tool call{node.toolCount === 1 ? "" : "s"}
+            {t("agentMap.toolCalls", { count: node.toolCount })}
           </Fact>
         ) : null}
       </motion.div>
@@ -265,7 +268,7 @@ export function AgentMapDetail({
       <motion.section
         key={node.id}
         {...reveal(2)}
-        aria-label={`${node.title}: instruction and reply`}
+        aria-label={t("agentMap.conversationAria", { name: node.title })}
         className="space-y-5 border-t border-border/50 pt-5"
       >
         <InstructionBubble
@@ -288,13 +291,13 @@ export function AgentMapDetail({
                 subagentLinks={subagentLinks}
               />
             ) : transcript.live ? null : (
-              <p className="text-sm text-muted-foreground">No reply was recorded.</p>
+              <p className="text-sm text-muted-foreground">{t("agentMap.noReply")}</p>
             )}
             {/* Before its first step, the thinking orb the chat shows. */}
             <AiTransitionIndicator visible={transcript.live && !hasReply} />
             {unreferencedChildren.length && mapTasks ? (
-              <section aria-label="Sub-agents" className="space-y-1.5">
-                <p className="px-1 text-xs text-muted-foreground">Sub-agents</p>
+              <section aria-label={t("agentMap.subagents")} className="space-y-1.5">
+                <p className="px-1 text-xs text-muted-foreground">{t("agentMap.subagents")}</p>
                 <TaskTreeCards
                   roots={unreferencedChildren}
                   tasks={mapTasks}

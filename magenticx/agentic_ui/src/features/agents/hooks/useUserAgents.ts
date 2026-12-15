@@ -8,6 +8,7 @@ import {
   updateMyAgent,
   validateMyAgent,
 } from "@/shared/lib/api";
+import { i18n } from "@/shared/lib/i18n";
 import { toastError } from "@/shared/lib/toast";
 import type {
   Agent,
@@ -125,8 +126,8 @@ export function useUserAgents({
   const requireUser = useCallback((): boolean => {
     if (userId) return true;
     toast({
-      title: "Authentication required",
-      description: "Please sign in again.",
+      title: i18n.t("agents:toast.authRequired"),
+      description: i18n.t("agents:toast.signInAgain"),
       variant: "destructive",
     });
     return false;
@@ -138,8 +139,8 @@ export function useUserAgents({
       try {
         return await getMyAgentDetail(userId, agentId);
       } catch (error) {
-        toastError(toast, "Could not open the agent", error, {
-          description: error instanceof Error ? error.message : "Please try again.",
+        toastError(toast, i18n.t("agents:toast.openFailed"), error, {
+          description: error instanceof Error ? error.message : i18n.t("agents:toast.tryAgain"),
         });
         return null;
       }
@@ -156,8 +157,8 @@ export function useUserAgents({
       try {
         return await validateMyAgent(userId, payload);
       } catch (error) {
-        toastError(toast, "Could not validate the agent", error, {
-          description: error instanceof Error ? error.message : "Please try again.",
+        toastError(toast, i18n.t("agents:toast.validateFailed"), error, {
+          description: error instanceof Error ? error.message : i18n.t("agents:toast.tryAgain"),
         });
         return null;
       }
@@ -173,7 +174,10 @@ export function useUserAgents({
         const created = await createMyAgent(userId, payload);
         setMyAgents((prev) => [...prev, { ...created, kind: "custom", ...NO_SUMMARY }]);
         if (!options?.quiet) {
-          toast({ title: "Agent created", description: `${created.name} is ready to use.` });
+          toast({
+            title: i18n.t("agents:toast.created"),
+            description: i18n.t("agents:toast.createdBody", { name: created.name }),
+          });
         }
         // The catalog first (the new agent's page resolves it from there), then
         // this list again for the new card's counts.
@@ -181,8 +185,8 @@ export function useUserAgents({
         void refreshMyAgents();
         return created;
       } catch (error) {
-        toastError(toast, "Could not create the agent", error, {
-          description: error instanceof Error ? error.message : "Please try again.",
+        toastError(toast, i18n.t("agents:toast.createFailed"), error, {
+          description: error instanceof Error ? error.message : i18n.t("agents:toast.tryAgain"),
         });
         return null;
       } finally {
@@ -205,14 +209,17 @@ export function useUserAgents({
         // Keep the old counts until the re-pull below replaces them.
         setMyAgents((prev) => prev.map((a) => (a.id === saved.id ? { ...a, ...saved, kind: "custom" } : a)));
         if (!options?.quiet) {
-          toast({ title: "Agent saved", description: `${saved.name} was updated.` });
+          toast({
+            title: i18n.t("agents:toast.saved"),
+            description: i18n.t("agents:toast.savedBody", { name: saved.name }),
+          });
         }
         await refreshAgentCatalog();
         void refreshMyAgents();
         return saved;
       } catch (error) {
-        toastError(toast, "Could not save the agent", error, {
-          description: error instanceof Error ? error.message : "Please try again.",
+        toastError(toast, i18n.t("agents:toast.saveFailed"), error, {
+          description: error instanceof Error ? error.message : i18n.t("agents:toast.tryAgain"),
         });
         return null;
       } finally {
@@ -233,10 +240,10 @@ export function useUserAgents({
       try {
         await deleteMyAgent(userId, agentId);
         toast({
-          title: "Agent deleted",
+          title: i18n.t("agents:toast.deleted"),
           description: removed
-            ? `${removed.name} was removed. Your conversations with it are kept.`
-            : "Your conversations with it are kept.",
+            ? i18n.t("agents:toast.deletedBody", { name: removed.name })
+            : i18n.t("agents:toast.deletedBodyFallback"),
         });
         // The id re-points a picker selection that named the deleted agent,
         // instead of leaving it on a dead id.
@@ -244,8 +251,8 @@ export function useUserAgents({
         return true;
       } catch (error) {
         setMyAgents(previous);
-        toastError(toast, "Could not delete the agent", error, {
-          description: error instanceof Error ? error.message : "Please try again.",
+        toastError(toast, i18n.t("agents:toast.deleteFailed"), error, {
+          description: error instanceof Error ? error.message : i18n.t("agents:toast.tryAgain"),
         });
         return false;
       } finally {

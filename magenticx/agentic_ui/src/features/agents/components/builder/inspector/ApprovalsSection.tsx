@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { useTranslation } from "react-i18next";
 import { AlertTriangle, Loader2, RotateCw } from "lucide-react";
 
 import { ROOT_UID, fieldId } from "@/features/agents/lib/agentIssues";
@@ -30,6 +31,7 @@ export function ApprovalsSection({
   retrying: boolean;
   onRetry: () => void;
 }) {
+  const { t } = useTranslation("agents");
   const { approvalRows, dispatch, issuesFor, catalogs, mcp } = useBuilder();
   const issues = issuesFor(ROOT_UID, "approvals");
   const groups = useMemo(
@@ -37,8 +39,9 @@ export function ApprovalsSection({
       approvalsTabGroups(
         approvalRows,
         mcp.servers.map((entry) => entry.server),
+        t,
       ),
-    [approvalRows, mcp.servers],
+    [approvalRows, mcp.servers, t],
   );
   const setAsks = (_groupId: string, keys: string[], on: boolean) => {
     for (const key of keys) dispatch({ type: "set-approval", key, value: on });
@@ -54,10 +57,10 @@ export function ApprovalsSection({
           <AlertTriangle className="mt-0.5 h-4 w-4 flex-shrink-0 text-destructive" aria-hidden />
           <div className="min-w-0 flex-1">
             <p className="text-[13px] font-semibold text-foreground">
-              The agent is saved, but these choices aren&apos;t yet
+              {t("inspector.approvals.saveFailed")}
             </p>
             <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
-              Until they are, it asks before the tools the platform asks about by default.
+              {t("inspector.approvals.saveFailedBody")}
             </p>
           </div>
           <button
@@ -71,7 +74,7 @@ export function ApprovalsSection({
             ) : (
               <RotateCw className="h-3.5 w-3.5" aria-hidden />
             )}
-            Retry
+            {t("inspector.retry")}
           </button>
         </div>
       ) : null}
@@ -79,15 +82,15 @@ export function ApprovalsSection({
       {!approvalRows.length ? (
         <EmptyNote>
           {catalogs.loaded
-            ? "The list of tools couldn't be loaded. Every tool starts on the platform's default; you can change them on the agent's page once it is saved."
-            : "Loading the tools…"}
+            ? t("inspector.approvals.loadFailed")
+            : t("inspector.approvals.loading")}
         </EmptyNote>
       ) : (
         <AskFirstList
           servers={groups.servers}
           builtin={groups.builtin}
           onSetRows={setAsks}
-          empty="This agent has no tools yet."
+          empty={t("inspector.approvals.empty")}
         >
           <div id={fieldId(ROOT_UID, "approvals")} tabIndex={-1} className="focus-visible:outline-none">
             <FieldIssues issues={issues} />

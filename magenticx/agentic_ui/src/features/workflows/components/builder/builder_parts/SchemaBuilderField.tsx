@@ -16,6 +16,7 @@ import { fieldsToSchema, schemaFieldNameProblem, schemaToFields } from "@/featur
 import { ChoiceSelect } from "./Controls";
 import { EmptyNote, Toggle } from "./FieldShell";
 import { JsonField } from "./JsonField";
+import { useTranslation } from "react-i18next";
 
 /** The most fields the builder offers before JSON is the better tool. */
 const MAX_FIELDS = 32;
@@ -50,6 +51,7 @@ function ChoiceValues({
   values: readonly string[];
   onChange: (values: string[]) => void;
 }) {
+  const { t } = useTranslation("workflows");
   const [text, setText] = React.useState(values.join(", "));
   const written = React.useRef(values);
   React.useEffect(() => {
@@ -67,7 +69,7 @@ function ChoiceValues({
         written.current = next;
         onChange(next);
       }}
-      placeholder="Allowed values, e.g. low, medium, high"
+      placeholder={t("schema.allowedPlaceholder")}
       aria-label={label}
       spellCheck={false}
       className={cn(INPUT_SM, "font-mono")}
@@ -97,6 +99,7 @@ export function SchemaBuilderField({
   invalid?: boolean;
   describedBy?: string;
 }) {
+  const { t } = useTranslation("workflows");
   const reduceMotion = useReducedMotion();
   const parsed = schemaToFields(value);
   const [json, setJson] = React.useState(parsed === null);
@@ -130,11 +133,11 @@ export function SchemaBuilderField({
         setJson(!json);
       }}
       disabled={json && !representable}
-      title={json && !representable ? "This shape has more than the builder can show." : undefined}
+      title={json && !representable ? t("schema.tooComplex") : undefined}
       aria-pressed={json}
     >
       {json ? <ListTree className="h-3.5 w-3.5" aria-hidden /> : <Braces className="h-3.5 w-3.5" aria-hidden />}
-      {json ? "Use the builder" : "Edit as JSON"}
+      {json ? t("schema.useBuilder") : t("schema.editJson")}
     </button>
   );
 
@@ -143,7 +146,7 @@ export function SchemaBuilderField({
       <div className="space-y-2">
         <div className="flex items-center justify-between gap-2">
           <p className="min-w-0 text-xs text-muted-foreground">
-            {representable ? "The reply's shape, as JSON Schema." : "Nested fields: edited as JSON Schema."}
+            {representable ? t("schema.jsonHint") : t("schema.nestedHint")}
           </p>
           {toggle}
         </div>
@@ -153,9 +156,9 @@ export function SchemaBuilderField({
   }
 
   return (
-    <div className="space-y-2" id={id} role="group" aria-label="Reply fields" aria-describedby={describedBy}>
+    <div className="space-y-2" id={id} role="group" aria-label={t("schema.fields")} aria-describedby={describedBy}>
       <div className="flex items-center justify-between gap-2">
-        <p className="min-w-0 text-xs text-muted-foreground">The fields the reply must have.</p>
+        <p className="min-w-0 text-xs text-muted-foreground">{t("schema.fieldsHint")}</p>
         {toggle}
       </div>
       {rows.length ? (
@@ -171,15 +174,15 @@ export function SchemaBuilderField({
                   {...(reduceMotion ? REVEAL_REDUCED : REVEAL)}
                   className="space-y-1.5 py-3"
                   role="group"
-                  aria-label={`Reply field ${n}`}
+                  aria-label={t("schema.field", { n })}
                 >
                   <div className="flex items-center gap-1.5">
                     <input
                       value={row.name}
                       onChange={(event) => update(index, { name: event.target.value.replace(/\s+/g, "_") })}
                       maxLength={64}
-                      placeholder="name"
-                      aria-label={`Reply field ${n} name`}
+                      placeholder={t("schema.namePlaceholder")}
+                      aria-label={t("schema.fieldName", { n })}
                       aria-invalid={Boolean(problem && row.name) || undefined}
                       spellCheck={false}
                       className={cn(INPUT_SM, "min-w-0 flex-1 font-mono font-medium")}
@@ -187,18 +190,18 @@ export function SchemaBuilderField({
                     <div className="w-[9.5rem] flex-shrink-0">
                       <ChoiceSelect
                         value={kind}
-                        options={SCHEMA_KIND_OPTIONS}
+                        options={SCHEMA_KIND_OPTIONS.map((option) => ({ ...option, label: t(option.label) }))}
                         onChange={(next) => update(index, patchForKind(next, row))}
                         small
-                        ariaLabel={`Reply field ${n} type`}
+                        ariaLabel={t("schema.fieldType", { n })}
                       />
                     </div>
                     <button
                       type="button"
                       className={cn(ICON_BUTTON, "hover:text-destructive")}
                       onClick={() => commit(rows.filter((_, other) => other !== index))}
-                      aria-label={`Remove reply field ${n}`}
-                      title="Remove field"
+                      aria-label={t("schema.removeField", { n })}
+                      title={t("schema.remove")}
                     >
                       <X className="h-3.5 w-3.5" aria-hidden />
                     </button>
@@ -206,7 +209,7 @@ export function SchemaBuilderField({
                   {kind === "choice" ? (
                     <div className="pr-8">
                       <ChoiceValues
-                        label={`Reply field ${n} allowed values`}
+                        label={t("schema.fieldValues", { n })}
                         values={row.options ?? []}
                         onChange={(options) => update(index, { options })}
                       />
@@ -217,13 +220,13 @@ export function SchemaBuilderField({
                       value={row.description}
                       onChange={(event) => update(index, { description: event.target.value })}
                       maxLength={500}
-                      placeholder="What it holds (helps the model)"
-                      aria-label={`Reply field ${n} description`}
+                      placeholder={t("schema.descriptionPlaceholder")}
+                      aria-label={t("schema.fieldDescription", { n })}
                       className={cn(INPUT_SM, "min-w-0 flex-1")}
                     />
                     <label className="flex flex-shrink-0 items-center gap-1.5 text-xs text-muted-foreground">
-                      <Toggle checked={row.required} onChange={(required) => update(index, { required })} label={`Reply field ${n} required`} />
-                      Required
+                      <Toggle checked={row.required} onChange={(required) => update(index, { required })} label={t("schema.fieldRequired", { n })} />
+                      {t("schema.required")}
                     </label>
                   </div>
                   {problem && row.name ? <p className="text-xs text-destructive">{problem}</p> : null}
@@ -233,7 +236,7 @@ export function SchemaBuilderField({
           </AnimatePresence>
         </ol>
       ) : (
-        <EmptyNote>No fields yet. Add the fields the model must fill in.</EmptyNote>
+        <EmptyNote>{t("schema.empty")}</EmptyNote>
       )}
       <button
         type="button"
@@ -242,7 +245,7 @@ export function SchemaBuilderField({
         onClick={() => commit([...rows, { name: "", type: "string", description: "", required: true }])}
       >
         <Plus className="h-3.5 w-3.5" aria-hidden />
-        Add field
+        {t("schema.add")}
       </button>
     </div>
   );

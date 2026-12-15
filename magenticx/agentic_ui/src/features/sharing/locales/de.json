@@ -1,0 +1,70 @@
+{
+  "dialog": {
+    "close": "Teilen-Dialog schließen",
+    "eyebrow": "Link teilen",
+    "untitled": "Geteilte Unterhaltung",
+    "modes": {
+      "full": "Gesamte Unterhaltung",
+      "branch": "Bis zur Antwort",
+      "message": "Nur diese Antwort"
+    },
+    "expiration": "Ablauf",
+    "oneMonth": "1 Monat",
+    "sevenDays": "7 Tage",
+    "date": "Datum",
+    "dateLabel": "Ablaufdatum der Freigabe",
+    "creating": "Wird erstellt...",
+    "copied": "Kopiert",
+    "copyLink": "Link kopieren",
+    "createLink": "Link erstellen",
+    "exporting": "Wird exportiert...",
+    "downloadPdf": "PDF herunterladen",
+    "logo": "{{product}}-Logo"
+  },
+  "toasts": {
+    "noConversation": {
+      "title": "Keine Unterhaltung ausgewählt",
+      "description": "Öffne eine Unterhaltung, bevor du sie teilst."
+    },
+    "unableToShare": "Teilen nicht möglich",
+    "unableToExport": "Export nicht möglich",
+    "onlyAiMessages": "Nur KI-Nachrichten können einen Freigabelink erstellen.",
+    "linkReady": {
+      "title": "Freigabelink bereit",
+      "message": "Der Link zur ausgewählten Antwort wurde in deine Zwischenablage kopiert.",
+      "branch": "Der Link zum Thread bis zu dieser Antwort wurde in deine Zwischenablage kopiert.",
+      "full": "Der Link zur gesamten Unterhaltung wurde in deine Zwischenablage kopiert."
+    },
+    "shareFailed": "Teilen der Unterhaltung fehlgeschlagen",
+    "linkCopied": "Freigabelink kopiert",
+    "openOwnBeforeShare": "Öffne eine deiner Unterhaltungen, bevor du teilst.",
+    "openOwnBeforeExport": "Öffne eine deiner Unterhaltungen, bevor du exportierst.",
+    "unableToShareYet": "Teilen noch nicht möglich",
+    "unableToExportYet": "Export noch nicht möglich",
+    "waitBeforeShare": "Warte auf eine KI-Antwort, bevor du die gesamte Unterhaltung teilst.",
+    "waitBeforeExport": "Warte auf eine KI-Antwort, bevor du die gesamte Unterhaltung exportierst.",
+    "pdfReady": {
+      "title": "PDF-Export bereit",
+      "full": "Das PDF der gesamten Unterhaltung wurde heruntergeladen.",
+      "branch": "Die Unterhaltung bis zu dieser Antwort wurde heruntergeladen.",
+      "message": "Das PDF der ausgewählten Antwort wurde heruntergeladen."
+    },
+    "pdfFailed": "PDF-Export fehlgeschlagen",
+    "loadLinksFailed": {
+      "title": "Geteilte Links konnten nicht geladen werden",
+      "description": "Beim Laden der geteilten Unterhaltungen ist ein Fehler aufgetreten. Bitte versuch es erneut."
+    },
+    "openFailed": {
+      "title": "Unterhaltung konnte nicht geöffnet werden",
+      "description": "Die ursprüngliche Unterhaltung konnte nicht geladen werden."
+    },
+    "revoked": {
+      "title": "Freigabelink widerrufen",
+      "description": "Dieser Link ist nicht mehr aufrufbar."
+    },
+    "revokeFailed": {
+      "title": "Link konnte nicht widerrufen werden",
+      "description": "Bitte versuch es erneut."
+    }
+  }
+}

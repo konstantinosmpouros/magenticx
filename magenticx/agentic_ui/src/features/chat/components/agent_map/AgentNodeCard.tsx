@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { Bot, ChevronDown, ChevronRight, GitBranch, Wrench } from "lucide-react";
 
 import { cn } from "@/shared/lib/utils";
@@ -24,6 +25,7 @@ type AgentNodeCardProps = {
  * owns the click and the keyboard.
  */
 export function AgentNodeCard({ node, now, expanded, onToggle, className }: AgentNodeCardProps) {
+  const { t } = useTranslation("chat");
   const meta = node.status ? STATUS_META[node.status] : null;
   const active = node.status === "running";
   const duration = agentNodeDuration(node, now);
@@ -82,7 +84,11 @@ export function AgentNodeCard({ node, now, expanded, onToggle, className }: Agen
                 event.stopPropagation();
                 onToggle();
               }}
-              aria-label={`${expanded ? "Hide" : "Show"} the ${childCount} sub-agent${childCount === 1 ? "" : "s"} it delegated to`}
+              aria-label={
+                expanded
+                  ? t("agentMap.hideChildren", { count: childCount })
+                  : t("agentMap.showChildren", { count: childCount })
+              }
               className="relative flex h-7 flex-shrink-0 items-center gap-1 rounded-full border border-border/70 bg-background/70 px-2 text-xs font-medium tabular-nums text-muted-foreground transition-colors [@media(hover:hover)]:hover:border-primary/40 [@media(hover:hover)]:hover:text-foreground"
             >
               <GitBranch className="h-3 w-3" aria-hidden />
@@ -98,7 +104,7 @@ export function AgentNodeCard({ node, now, expanded, onToggle, className }: Agen
           ) : (
             <span
               className="relative flex flex-shrink-0 items-center gap-1 text-xs tabular-nums text-muted-foreground"
-              title={`${childCount} nested sub-agent${childCount === 1 ? "" : "s"}`}
+              title={t("agentMap.nested", { count: childCount })}
             >
               <GitBranch className="h-3 w-3" aria-hidden />
               {childCount}
@@ -108,7 +114,7 @@ export function AgentNodeCard({ node, now, expanded, onToggle, className }: Agen
         {node.toolCount ? (
           <span
             className="relative hidden flex-shrink-0 items-center gap-1 text-xs tabular-nums text-muted-foreground sm:flex"
-            title={`${node.toolCount} tool call${node.toolCount === 1 ? "" : "s"}`}
+            title={t("agentMap.toolCalls", { count: node.toolCount })}
           >
             <Wrench className="h-3 w-3" aria-hidden />
             {node.toolCount}

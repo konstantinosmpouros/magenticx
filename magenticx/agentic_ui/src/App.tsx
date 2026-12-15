@@ -4,6 +4,7 @@ import { TooltipProvider } from "@/shared/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Routes, Route } from "react-router-dom";
 import { ThemeProvider } from "next-themes";
+import { UiDirectionProvider } from "@/shared/ui/ui-direction-provider";
 import { THEME_ATTRIBUTE_VALUES, THEME_IDS, migrateStoredTheme } from "@/styles/theme/themes";
 import { ThemeModeSync } from "@/shared/ui/theme-mode-sync";
 import { WorkspaceShell } from "./app/WorkspaceShell";
@@ -91,6 +92,8 @@ const App = () => {
         storageKey="theme"
       >
         <ThemeModeSync />
+        {/* Radix menus, sliders and tabs follow the interface language's direction (plan 54). */}
+        <UiDirectionProvider>
         <TooltipProvider>
           <Toaster />
           {/* Login, Share, Terms, Privacy and Not found wait here for their
@@ -170,6 +173,7 @@ const App = () => {
               the move from the sign-in page into the chat (WelcomeOverlay). */}
           {consented ? <WelcomeOverlay /> : null}
         </TooltipProvider>
+        </UiDirectionProvider>
       </ThemeProvider>
     </QueryClientProvider>
   );

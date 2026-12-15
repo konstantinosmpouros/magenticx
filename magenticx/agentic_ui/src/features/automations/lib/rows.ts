@@ -14,6 +14,7 @@ import type {
   ScheduledTask,
   Workflow,
 } from "@/shared/lib/types";
+import { i18n } from "@/shared/lib/i18n";
 import { describeSchedule, formatRelative, parseMaybeUtc } from "@/shared/lib/schedule";
 import { describeWorkflowSchedule } from "@/shared/lib/workflowSchedule";
 import { foreignTimezone, taskStatusKind } from "@/features/automations/lib/schedule";
@@ -22,21 +23,21 @@ import { foreignTimezone, taskStatusKind } from "@/features/automations/lib/sche
 export function scheduleRowStatus(task: Pick<ScheduledTask, "liveStatus" | "status">): AutomationRowStatus {
   switch (taskStatusKind(task)) {
     case "running":
-      return { label: "Running", tone: "running", pulse: true };
+      return { label: i18n.t("automations:status.running"), tone: "running", pulse: true };
     case "paused":
-      return { label: "Paused", tone: "warning" };
+      return { label: i18n.t("automations:status.paused"), tone: "warning" };
     case "failed":
-      return { label: "Failed", tone: "danger" };
+      return { label: i18n.t("automations:status.failed"), tone: "danger" };
     case "completed":
-      return { label: "Finished", tone: "neutral" };
+      return { label: i18n.t("automations:status.finished"), tone: "neutral" };
     default:
-      return { label: "Active", tone: "success" };
+      return { label: i18n.t("automations:status.active"), tone: "success" };
   }
 }
 
 /** The name a schedule goes by everywhere (row, menu, delete confirm). */
 export const scheduleName = (task: Pick<ScheduledTask, "title" | "prompt">): string =>
-  task.title?.trim() || task.prompt || "Untitled schedule";
+  task.title?.trim() || task.prompt || i18n.t("automations:row.untitled");
 
 /**
  * A schedule's meta line: its agent, its cadence, then what happens next —
@@ -48,19 +49,26 @@ export function scheduleRowMeta(task: ScheduledTask, now: Date): AutomationMetaP
   const kind = taskStatusKind(task);
   const tz = foreignTimezone(task);
   const parts: AutomationMetaPart[] = [
-    { text: task.agentName || "Agent" },
-    { text: `${describeSchedule(task)}${tz ? ` (${tz})` : ""}` },
+    { text: task.agentName || i18n.t("automations:row.agentFallback") },
+    {
+      text: tz
+        ? i18n.t("automations:row.withTimezone", { schedule: describeSchedule(task), timezone: tz })
+        : describeSchedule(task),
+    },
   ];
   const failed =
     kind === "lastFailed" || String(task.lastRunStatus ?? task.liveStatus ?? "") === "failed";
-  if (kind === "running") parts.push({ text: "Running now" });
+  if (kind === "running") parts.push({ text: i18n.t("automations:row.runningNow") });
   else if (task.status === "active" && task.nextRunAt)
-    parts.push({ text: `Next ${formatRelative(task.nextRunAt, now)}` });
+    parts.push({ text: i18n.t("automations:row.next", { when: formatRelative(task.nextRunAt, now) }) });
   else if (task.lastRunAt && !failed)
-    parts.push({ text: `Last run ${formatRelative(task.lastRunAt, now)}` });
-  else if (!task.lastRunAt) parts.push({ text: task.status === "active" ? "No upcoming runs" : "Not run yet" });
+    parts.push({ text: i18n.t("automations:row.lastRun", { when: formatRelative(task.lastRunAt, now) }) });
+  else if (!task.lastRunAt)
+    parts.push({
+      text: i18n.t(task.status === "active" ? "automations:row.noUpcoming" : "automations:row.notRunYet"),
+    });
   if (failed && kind !== "running")
-    parts.push({ text: "Last run failed", danger: true, title: task.lastError ?? undefined });
+    parts.push({ text: i18n.t("automations:row.lastRunFailed"), danger: true, title: task.lastError ?? undefined });
   return parts;
 }
 
@@ -69,19 +77,33 @@ export function scheduleRowMeta(task: ScheduledTask, now: Date): AutomationMetaP
  * the workflow row's chip. `waiting` (paused on an approval) and `cancelled`
  * keep their own words: neither is a failure.
  */
-const WORKFLOW_RUN_STATUS: Record<string, AutomationRowStatus> = {
-  queued: { label: "Running", tone: "running", pulse: true },
-  started: { label: "Running", tone: "running", pulse: true },
-  running: { label: "Running", tone: "running", pulse: true },
-  waiting: { label: "Waiting", tone: "warning", pulse: true },
-  succeeded: { label: "Succeeded", tone: "success" },
-  failed: { label: "Failed", tone: "danger" },
-  cancelled: { label: "Cancelled", tone: "neutral" },
+const WORKFLOW_RUN_STATUS: Record<
+  string,
+  { word: "running" | "waiting" | "succeeded" | "failed" | "cancelled"; tone: AutomationRowStatus["tone"]; pulse?: boolean }
+> = {
+  queued: { word: "running", tone: "running", pulse: true },
+  started: { word: "running", tone: "running", pulse: true },
+  running: { word: "running", tone: "running", pulse: true },
+  waiting: { word: "waiting", tone: "warning", pulse: true },
+  succeeded: { word: "succeeded", tone: "success" },
+  failed: { word: "failed", tone: "danger" },
+  cancelled: { word: "cancelled", tone: "neutral" },
 };
 
-const NOT_RUN: AutomationRowStatus = { label: "Not run", tone: "neutral" };
+/** A run status's chip in the interface language, or null for one it does not know. */
+function runStatusChip(status: string | null | undefined): AutomationRowStatus | null {
+  const entry = status ? WORKFLOW_RUN_STATUS[status] : undefined;
+  if (!entry) return null;
+  return {
+    label: i18n.t(`automations:status.${entry.word}`),
+    tone: entry.tone,
+    ...(entry.pulse ? { pulse: true } : {}),
+  };
+}
+
+const notRun = (): AutomationRowStatus => ({ label: i18n.t("automations:status.notRun"), tone: "neutral" });
 /** Never published (plan 50 R5): nothing runs it yet, by hand or on a schedule. */
-const NOT_LIVE: AutomationRowStatus = { label: "Not live yet", tone: "neutral" };
+const notLive = (): AutomationRowStatus => ({ label: i18n.t("automations:status.notLive"), tone: "neutral" });
 
 /**
  * A workflow's chip: its newest run's status (`lastRun`, any trigger — "Run
@@ -93,11 +115,11 @@ const NOT_LIVE: AutomationRowStatus = { label: "Not live yet", tone: "neutral" }
  */
 export function workflowRunStatus(workflow: Workflow): AutomationRowStatus | null {
   const schedule = workflow.schedule ?? null;
-  if (workflow.lastRun) return WORKFLOW_RUN_STATUS[workflow.lastRun.status] ?? null;
-  if (workflow.liveVersionNo === null) return NOT_LIVE;
+  if (workflow.lastRun) return runStatusChip(workflow.lastRun.status);
+  if (workflow.liveVersionNo === null) return notLive();
   if (workflow.lastRun === undefined && !schedule) return null;
-  if (!schedule?.lastRunAt) return NOT_RUN;
-  return (schedule.lastRunStatus && WORKFLOW_RUN_STATUS[schedule.lastRunStatus]) || null;
+  if (!schedule?.lastRunAt) return notRun();
+  return runStatusChip(schedule.lastRunStatus);
 }
 
 /** When the workflow last ran: its newest run, else (an older bridge) its schedule's last fire. */
@@ -115,16 +137,29 @@ export function workflowRowMeta(workflow: Workflow, now: Date): AutomationMetaPa
   const schedule = workflow.schedule ?? null;
   const parts: AutomationMetaPart[] = [];
   if (schedule) {
-    const state = schedule.status === "paused" ? ", paused" : schedule.status === "finished" ? ", finished" : "";
-    parts.push({ text: `${describeWorkflowSchedule(schedule)}${state}` });
+    const words = describeWorkflowSchedule(schedule);
+    parts.push({
+      text:
+        schedule.status === "paused"
+          ? i18n.t("automations:row.schedulePaused", { schedule: words })
+          : schedule.status === "finished"
+            ? i18n.t("automations:row.scheduleFinished", { schedule: words })
+            : words,
+    });
     if (schedule.status === "active" && schedule.nextRunAt)
-      parts.push({ text: `Next ${formatRelative(parseMaybeUtc(schedule.nextRunAt), now)}` });
+      parts.push({
+        text: i18n.t("automations:row.next", { when: formatRelative(parseMaybeUtc(schedule.nextRunAt), now) }),
+      });
   }
   const lastRun = lastRunAt(workflow);
-  if (lastRun) parts.push({ text: `Last run ${formatRelative(parseMaybeUtc(lastRun), now)}` });
+  if (lastRun)
+    parts.push({ text: i18n.t("automations:row.lastRun", { when: formatRelative(parseMaybeUtc(lastRun), now) }) });
   else if (!schedule && workflow.updatedAt)
-    parts.push({ text: `Updated ${formatRelative(parseMaybeUtc(workflow.updatedAt), now)}` });
-  if (workflow.liveVersionNo !== null) parts.push({ text: `v${workflow.liveVersionNo}` });
+    parts.push({
+      text: i18n.t("automations:row.updated", { when: formatRelative(parseMaybeUtc(workflow.updatedAt), now) }),
+    });
+  if (workflow.liveVersionNo !== null)
+    parts.push({ text: i18n.t("automations:row.version", { version: workflow.liveVersionNo }) });
   return parts;
 }
 
@@ -132,13 +167,21 @@ export function workflowRowMeta(workflow: Workflow, now: Date): AutomationMetaPa
  * A draft row's chip (plan 50): an unsaved Workflow builder draft runs on no
  * schedule and by no hand, so it says so in place of a run status.
  */
-export const DRAFT_STATUS: AutomationRowStatus = { label: "Draft · not live", tone: "neutral" };
+export const draftStatus = (): AutomationRowStatus => ({
+  label: i18n.t("automations:status.draft"),
+  tone: "neutral",
+});
 
 /** A draft row's meta line: where it came from, then its last edit. */
 export function workflowDraftMeta(workflow: Workflow, now: Date): AutomationMetaPart[] {
   const parts: AutomationMetaPart[] = [
-    { text: workflow.sourceConversationId ? "Made in a chat" : "Made by the Workflow builder" },
+    {
+      text: i18n.t(workflow.sourceConversationId ? "automations:row.madeInChat" : "automations:row.madeByBuilder"),
+    },
   ];
-  if (workflow.updatedAt) parts.push({ text: `Updated ${formatRelative(parseMaybeUtc(workflow.updatedAt), now)}` });
+  if (workflow.updatedAt)
+    parts.push({
+      text: i18n.t("automations:row.updated", { when: formatRelative(parseMaybeUtc(workflow.updatedAt), now) }),
+    });
   return parts;
 }

@@ -5,6 +5,9 @@
  * chips; anything deeper keeps the JSON tree. Pure helpers — the component is
  * `workflow_view_parts/ValueView.tsx`.
  */
+import { formatNumber as formatLocaleNumber } from "@/shared/lib/i18n/format";
+
+import { wt } from "@/features/workflows/lib/i18n";
 
 export type ValueShape =
   | "empty"
@@ -83,7 +86,7 @@ export function valueShape(value: unknown): ValueShape {
 /** A number as people read it: thousands grouped, long decimals trimmed. */
 export function formatNumber(value: number): string {
   if (!Number.isFinite(value)) return String(value);
-  return value.toLocaleString(undefined, { maximumFractionDigits: 4 });
+  return formatLocaleNumber(value, { maximumFractionDigits: 4 });
 }
 
 /** The columns of a list of flat records: every key, in first-seen order. */
@@ -106,7 +109,7 @@ const clip = (text: string): string => {
 
 const plainText = (value: unknown): string | null => {
   if (typeof value === "number") return formatNumber(value);
-  if (typeof value === "boolean") return value ? "Yes" : "No";
+  if (typeof value === "boolean") return wt(value ? "values.yes" : "values.no");
   if (typeof value === "string" && value.trim()) return value;
   return null;
 };
@@ -120,7 +123,7 @@ export function outputSummary(output: unknown, text?: string | null): string {
   if (text?.trim()) return clip(text);
   const direct = plainText(output);
   if (direct) return clip(direct);
-  if (Array.isArray(output)) return output.length ? `${output.length} item${output.length === 1 ? "" : "s"}` : "";
+  if (Array.isArray(output)) return output.length ? wt("values.items", { count: output.length }) : "";
   if (typeof output !== "object" || output === null) return "";
   const record = output as Record<string, unknown>;
   // A wrapper with one meaningful key (`result`, `data`, `body`, `text`): look inside it.
@@ -145,9 +148,9 @@ const hasValue = (value: unknown): boolean =>
 
 /** A folded branch's preview: `{12 keys}`, `[30 items]`. */
 export function branchPreview(value: object): string {
-  if (Array.isArray(value)) return `[${value.length} item${value.length === 1 ? "" : "s"}]`;
+  if (Array.isArray(value)) return `[${wt("values.items", { count: value.length })}]`;
   const keys = Object.keys(value).length;
-  return `{${keys} key${keys === 1 ? "" : "s"}}`;
+  return `{${wt("values.keys", { count: keys })}}`;
 }
 
 /** Whether a string is an http(s) URL (shown truncated, whole on hover). */

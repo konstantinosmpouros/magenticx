@@ -10,6 +10,7 @@
  * artifact cards use, the app's MarkdownRenderer and CodeBlock, and the
  * semantic tokens only.
  */
+import { Trans, useTranslation } from "react-i18next";
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { ChevronDown, Folder } from "lucide-react";
@@ -94,6 +95,7 @@ export function FilePane({
  * its full height (animated, measured) behind "Show all".
  */
 export function Expandable({ children, collapsed = 168, unit }: { children: ReactNode; collapsed?: number; unit?: string }) {
+  const { t } = useTranslation("chat");
   const ref = useRef<HTMLDivElement>(null);
   const [full, setFull] = useState(0);
   const [open, setOpen] = useState(false);
@@ -126,7 +128,7 @@ export function Expandable({ children, collapsed = 168, unit }: { children: Reac
           aria-expanded={open}
           className="flex w-full items-center justify-center gap-1 border-t border-border/50 py-1 text-[11px] font-medium text-muted-foreground transition-colors hover:text-foreground focus-ring"
         >
-          {open ? "Show less" : `Show all${unit ? ` · ${unit}` : ""}`}
+          {open ? t("toolViews.showLess") : unit ? t("toolViews.showAllUnit", { unit }) : t("toolViews.showAll")}
           <ChevronDown aria-hidden className={cn("size-3 transition-transform duration-200", open && "rotate-180")} />
         </button>
       ) : null}
@@ -136,6 +138,7 @@ export function Expandable({ children, collapsed = 168, unit }: { children: Reac
 
 /** A small table for CSV / TSV text (the first rows; the rest counted). */
 function CsvTable({ text }: { text: string }) {
+  const { t } = useTranslation("chat");
   const separator = text.includes("\t") ? "\t" : ",";
   const [head = [], ...body] = text
     .replace(/\n$/, "")
@@ -166,7 +169,7 @@ function CsvTable({ text }: { text: string }) {
           ))}
         </tbody>
       </table>
-      {body.length > shown.length ? <Quiet>+{body.length - shown.length} more rows</Quiet> : null}
+      {body.length > shown.length ? <Quiet>{t("toolViews.moreRows", { count: body.length - shown.length })}</Quiet> : null}
     </div>
   );
 }
@@ -197,18 +200,24 @@ export function FileContent({ path, content }: { path: string; content: string }
  * instructions about reading it in parts.
  */
 export function EvictedView({ path, preview }: { path: string; preview: string }) {
+  const { t } = useTranslation("chat");
   const lines = preview.split("\n").filter((line) => !/^\[Command (succeeded|failed) with exit code -?\d+\]$/.test(line.trim()));
   return (
     <div className="space-y-1.5">
       <p className="text-xs text-muted-foreground">
-        Output too large — saved to <span className="font-medium text-foreground">{path}</span>. Start and end:
+        <Trans
+          t={t}
+          i18nKey="toolViews.evictedLead"
+          values={{ path }}
+          components={{ path: <span className="font-medium text-foreground" /> }}
+        />
       </p>
       <pre className="whitespace-pre-wrap break-words rounded-md bg-muted/30 px-3 py-2 font-mono text-[11.5px] leading-5">
         {lines.map((line, index) => {
           const gap = /^\.\.\. \[(\d+) lines truncated\] \.\.\.$/.exec(line.trim());
           return (
             <span key={index} className={cn("block", gap && "italic text-muted-foreground")}>
-              {gap ? `… ${gap[1]} lines not shown …` : line}
+              {gap ? t("toolViews.linesNotShown", { count: Number(gap[1]) }) : line}
             </span>
           );
         })}

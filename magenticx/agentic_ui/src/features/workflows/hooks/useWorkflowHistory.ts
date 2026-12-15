@@ -1,3 +1,4 @@
+import { i18n } from "@/shared/lib/i18n";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { getWorkflowVersion, listWorkflowVersions, restoreWorkflowVersion } from "@/shared/lib/api";
@@ -90,7 +91,7 @@ export function useWorkflowHistory({
       setError(null);
     } catch (err) {
       if (scope.current !== mine) return;
-      setError(err instanceof Error && err.message ? err.message : "Could not load the history.");
+      setError(err instanceof Error && err.message ? err.message : i18n.t("workflows:errors.history"));
     } finally {
       if (scope.current === mine) setLoading(false);
     }
@@ -129,7 +130,7 @@ export function useWorkflowHistory({
       });
       setNextBefore(page.nextBefore);
     } catch (err) {
-      if (scope.current === mine) toastError(toast, "Could not load older versions", err);
+      if (scope.current === mine) toastError(toast, i18n.t("workflows:errors.olderVersions"), err);
     } finally {
       if (scope.current === mine) setLoadingMore(false);
     }
@@ -154,7 +155,7 @@ export function useWorkflowHistory({
       } catch (err) {
         if (scope.current !== mine) return;
         setFailedVersions((prev) => new Set(prev).add(versionNo));
-        toastError(toast, `Could not load version ${versionNo}`, err);
+        toastError(toast, i18n.t("workflows:errors.loadVersion", { version: versionNo }), err);
       } finally {
         detailsInFlight.current.delete(versionNo);
       }
@@ -179,11 +180,11 @@ export function useWorkflowHistory({
           // panel, issue by issue — a toast would cut the list short.
           setRestoreFailure({
             versionNo,
-            message: err instanceof Error && err.message ? err.message : "This version is invalid.",
+            message: err instanceof Error && err.message ? err.message : i18n.t("workflows:errors.versionInvalid"),
             issues,
           });
         } else {
-          toastError(toast, `Could not restore version ${versionNo}`, err);
+          toastError(toast, i18n.t("workflows:errors.restoreVersion", { version: versionNo }), err);
         }
         return null;
       } finally {

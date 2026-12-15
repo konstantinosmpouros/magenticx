@@ -63,6 +63,7 @@
  * opens.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 
 import type {
   CanvasAgentEdit,
@@ -196,6 +197,7 @@ function DocumentSession({
   // for editing and a phone for reading (✎ switches). Held as "not chosen
   // yet" until the user picks, because the phone check settles after the
   // first render.
+  const { t } = useTranslation("canvas");
   const layout = compact ? "phone" : "desktop";
   const [chosenMode, setMode] = useState<CanvasMode | null>(null);
   const [rememberedMode] = useState(() => ({
@@ -341,7 +343,7 @@ function DocumentSession({
   };
   const ask: CanvasAskControl | null = onAskAgent
     ? {
-        disabledReason: runBlockedReason ?? (busy ? "Wait for the current reply" : null),
+        disabledReason: runBlockedReason ?? (busy ? t("ask.waitForReply") : null),
         onAsk: (draft) => {
           if (!busy && !runBlockedReason) askNow(draft);
         },
@@ -364,13 +366,16 @@ function DocumentSession({
   const askFromThreadNow = (thread: CanvasComment, body: string) => {
     if (!onAskAgent || !thread.anchor) return;
     if (runBlockedReason) {
-      toast({ title: "Comment saved", description: `The agent can't reply now. ${runBlockedReason}` });
+      toast({
+        title: t("comments.savedToast"),
+        description: t("comments.agentCantReply", { reason: runBlockedReason }),
+      });
       return;
     }
     if (busy || editing.headVersion() === null) {
       toast({
-        title: "Comment saved",
-        description: "The agent is busy with another reply. Ask again with @agent once it ends.",
+        title: t("comments.savedToast"),
+        description: t("comments.agentBusy"),
       });
       return;
     }
@@ -634,7 +639,7 @@ function DocumentSession({
       await navigator.clipboard.writeText(text);
       return true;
     } catch (error) {
-      toastError(toast, "Couldn't copy the document", error);
+      toastError(toast, t("export.copyFailed"), error);
       return false;
     }
   };
@@ -755,7 +760,7 @@ function DocumentSession({
     <CanvasCommentAgentContext.Provider value={commentAgent}>
       <section
         ref={sectionRef}
-        aria-label={`Document: ${title}`}
+        aria-label={t("document.label", { title })}
         className="relative flex h-full min-h-0 w-full flex-col bg-background"
       >
         <CanvasHeader
@@ -874,6 +879,7 @@ function CompareBody({
   onKeepTheirs: () => void;
   onKeepMine: () => void;
 }) {
+  const { t } = useTranslation("canvas");
   const versions = compare.kind === "versions";
   const before = useCanvasVersionText(userId, conversationId, path, versions ? compare.from : null);
   const after = useCanvasVersionText(userId, conversationId, path, versions ? compare.to : null);
@@ -881,18 +887,18 @@ function CompareBody({
   if (compare.kind === "conflict") {
     return (
       <CanvasCompareView
-        fromLabel={`v${compare.version} (theirs)`}
-        toLabel="Your unsaved text"
+        fromLabel={t("compare.theirs", { version: compare.version })}
+        toLabel={t("compare.yourUnsaved")}
         before={compare.theirs}
         after={compare.mine}
         onClose={onClose}
         actions={
           <>
             <Button size="sm" variant="outline" onClick={onKeepTheirs}>
-              Keep theirs
+              {t("conflict.keepTheirs")}
             </Button>
             <Button size="sm" onClick={onKeepMine}>
-              Keep mine
+              {t("conflict.keepMine")}
             </Button>
           </>
         }
@@ -901,8 +907,8 @@ function CompareBody({
   }
   return (
     <CanvasCompareView
-      fromLabel={`v${compare.from}`}
-      toLabel={`v${compare.to}`}
+      fromLabel={t("versions.short", { version: compare.from })}
+      toLabel={t("versions.short", { version: compare.to })}
       before={before}
       after={after}
       onClose={onClose}

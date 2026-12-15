@@ -23,6 +23,7 @@ import { StatusChip } from "../workflow_view_parts/StatusChip";
 import { useCardTextFit } from "@/features/workflows/hooks/useCardTextFit";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/shared/ui/tooltip";
 import { NodeModelStatus } from "./NodeModelStatus";
+import { useTranslation } from "react-i18next";
 
 /** A hidden full-width copy of a text line, drawn from its `data-label`. */
 const MEASURE_CLASS =
@@ -30,7 +31,6 @@ const MEASURE_CLASS =
 
 type WorkflowNodeCardProps = NodeProps<Node<WorkflowNodeCardData>>;
 
-const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
 
 /** Stop a click on the card's own control from also picking (or panning) the node. */
 const own = (event: React.SyntheticEvent) => event.stopPropagation();
@@ -109,6 +109,7 @@ function AddAfterButton({
  * then its aria-label and the tile's tooltip (hooks/useCardTextFit).
  */
 export function WorkflowNodeCard({ data, selected: flowSelected }: WorkflowNodeCardProps) {
+  const { t } = useTranslation(["workflows", "common"]);
   const meta = kindMeta(data.kind);
   const Glyph = meta.icon;
   const status = data.mode === "view" ? (data.status ?? null) : null;
@@ -149,7 +150,7 @@ export function WorkflowNodeCard({ data, selected: flowSelected }: WorkflowNodeC
   const outs = data.branches.length ? (plainOut ? ["", ...data.branches] : data.branches) : [""];
   const dangling =
     editable && data.onAdd && data.kind !== "end" ? outs.filter((branch) => !(data.wired ?? []).includes(branch)) : [];
-  const shownLabel = label || data.nodeId || "Untitled step";
+  const shownLabel = label || data.nodeId || t("node.untitled");
   const fullName = sameAsKind || !label ? shownLabel : `${kindLabel}: ${shownLabel}`;
   const headerRef = React.useRef<HTMLDivElement>(null);
   const fit = useCardTextFit(headerRef, [kindLabel, shownLabel, sameAsKind, direction]);
@@ -274,21 +275,21 @@ export function WorkflowNodeCard({ data, selected: flowSelected }: WorkflowNodeC
           {off ? (
             <span
               className="relative flex flex-shrink-0 items-center gap-1 rounded-full bg-muted px-1.5 py-0.5 text-[11px] font-semibold text-muted-foreground"
-              title="Turned off: runs pass straight through it"
+              title={t("node.offTip")}
               data-testid={`workflow-node-off-${data.nodeId}`}
             >
               <Power className="h-3 w-3" aria-hidden />
-              Off
+              {t("afterTrigger.off")}
             </span>
           ) : null}
           {data.pinned ? (
             <span
               className="relative flex flex-shrink-0 items-center gap-1 rounded-full bg-primary/10 px-1.5 py-0.5 text-[11px] font-semibold text-primary"
-              title="Pinned: test runs use its pinned output (live runs never do)"
+              title={t("node.pinnedTip")}
               data-testid={`workflow-node-pinned-${data.nodeId}`}
             >
               <Pin className="h-3 w-3" aria-hidden />
-              Pinned
+              {t("status.pinned")}
             </span>
           ) : null}
           {statusMeta ? <StatusChip meta={statusMeta} iconOnly className="relative" /> : null}
@@ -300,12 +301,12 @@ export function WorkflowNodeCard({ data, selected: flowSelected }: WorkflowNodeC
                   ? "bg-destructive/12 text-destructive"
                   : "bg-[hsl(var(--warning)/0.14)] text-[hsl(var(--warning))]",
               )}
-              title={plural(issues, "issue")}
+              title={t("node.issues", { count: issues })}
               data-testid={`workflow-node-issues-${data.nodeId}`}
             >
               <AlertTriangle className="h-3 w-3" aria-hidden />
               {issues}
-              <span className="sr-only"> {issues === 1 ? "issue" : "issues"}</span>
+              <span className="sr-only"> {t("node.issueWord", { count: issues })}</span>
             </span>
           ) : null}
         </div>
@@ -314,7 +315,7 @@ export function WorkflowNodeCard({ data, selected: flowSelected }: WorkflowNodeC
           <ul
             className="relative flex items-center border-t border-dashed border-border/70"
             style={{ height: NODE_CARD_TB.branchRowHeight }}
-            aria-label="Branches"
+            aria-label={t("node.branches")}
           >
             {/* The plain output's slot: each name sits over its own handle. */}
             {plainOut ? <li aria-hidden className="flex-1" /> : null}
@@ -345,7 +346,7 @@ export function WorkflowNodeCard({ data, selected: flowSelected }: WorkflowNodeC
           <ul
             className="relative border-t border-dashed border-border/70"
             style={{ paddingBlock: NODE_CARD.branchPadding }}
-            aria-label="Branches"
+            aria-label={t("node.branches")}
           >
             {data.branches.map((branch) => {
               const taken = data.mode === "view" && data.takenBranch === branch;
@@ -380,17 +381,17 @@ export function WorkflowNodeCard({ data, selected: flowSelected }: WorkflowNodeC
           {retried ? (
             <span
               className="flex items-center gap-1 rounded-full border border-[hsl(var(--warning)/0.4)] bg-card px-1.5 py-0.5 text-[11px] font-semibold text-[hsl(var(--warning))]"
-              title={`Attempt ${data.attempt}: retried ${(data.attempt ?? 1) - 1} ${(data.attempt ?? 1) === 2 ? "time" : "times"}`}
+              title={t("node.attempt", { attempt: data.attempt, count: (data.attempt ?? 1) - 1 })}
               data-testid={`workflow-node-attempt-${data.nodeId}`}
             >
               <RotateCcw className="h-3 w-3" aria-hidden />
-              Retried
+              {t("node.retried")}
             </span>
           ) : null}
           {count > 1 ? (
             <span
               className="workflow-node-count rounded-full border border-border/70 bg-card px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-foreground"
-              title={`Ran ${count} times`}
+              title={t("node.ranTimes", { count })}
               data-testid={`workflow-node-count-${data.nodeId}`}
             >
               ×{count}
@@ -407,8 +408,8 @@ export function WorkflowNodeCard({ data, selected: flowSelected }: WorkflowNodeC
               CANVAS_TOOL_BUTTON,
               "nodrag nopan text-muted-foreground transition-colors hover:bg-[hsl(var(--hover-surface))] hover:text-destructive",
             )}
-            aria-label={`Delete ${label || data.nodeId}`}
-            title="Delete"
+            aria-label={t("node.deleteNamed", { name: label || data.nodeId })}
+            title={t("common:actions.delete")}
             onClick={(event) => {
               own(event);
               data.onDelete?.(data.nodeId);
@@ -465,7 +466,7 @@ export function WorkflowNodeCard({ data, selected: flowSelected }: WorkflowNodeC
           <AddAfterButton
             key={branch || "out"}
             direction={direction}
-            label={branch ? `Add a step on ${branch}` : "Add the next step"}
+            label={branch ? t("node.addOnBranch", { branch }) : t("node.addNext")}
             style={spot}
             onClick={(event) => data.onAdd?.(data.nodeId, branch || null, event.currentTarget.getBoundingClientRect())}
           />

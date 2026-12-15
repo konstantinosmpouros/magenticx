@@ -17,6 +17,7 @@ import { mapIcon } from "@/shared/lib/consts";
 import { setAgentToolApprovals, setAgentToolsEnabled } from "@/shared/lib/api";
 import { toastError } from "@/shared/lib/toast";
 import { useToast } from "@/shared/hooks/use-toast";
+import { useTranslation } from "react-i18next";
 import { useIsMobile } from "@/shared/hooks/use-mobile";
 import { ConfirmDialog } from "@/shared/ui/confirm-dialog";
 import { SidebarTrigger } from "@/shared/ui/sidebar";
@@ -84,7 +85,6 @@ const INSPECTOR_PANEL = {
   defaultWidth: 420,
   siblingMin: 420,
   dockMinArea: 880,
-  label: "Resize the inspector",
 } as const;
 
 // The canvas brings React Flow along: its own chunk, fetched when the builder opens.
@@ -170,6 +170,7 @@ export function BuilderWorkspace({
   onReplaceFromYaml?: (() => void) | null;
   downloading?: boolean;
 }) {
+  const { t } = useTranslation(["agents", "common"]);
   const { toast } = useToast();
   const navigate = useNavigate();
   const mobile = useIsMobile();
@@ -200,7 +201,7 @@ export function BuilderWorkspace({
   // What a save already switched, so a Retry (or a later Commit) sends only the rest.
   const [appliedTools, setAppliedTools] = React.useState<McpPicks>({});
   const [sheetOpen, setSheetOpen] = React.useState(false);
-  const panel = useResizablePanel(INSPECTOR_PANEL);
+  const panel = useResizablePanel({ ...INSPECTOR_PANEL, label: t("builder.resizeInspector") });
   // Too narrow to share the row: the inspector slides over the canvas on a pick.
   const drawer = !mobile && panel.layout === "drawer";
   // Once created, every later save (a Retry, a further edit) is an update.
@@ -230,14 +231,18 @@ export function BuilderWorkspace({
   const clientIssues = React.useMemo(
     () =>
       placeIssues(
-        checkDraft(draft, {
-          mode: savedRef.current?.created ? "edit" : mode,
-          takenSlugs,
-          skillPool,
-        }),
+        checkDraft(
+          draft,
+          {
+            mode: savedRef.current?.created ? "edit" : mode,
+            takenSlugs,
+            skillPool,
+          },
+          t,
+        ),
         draft,
       ),
-    [draft, mode, takenSlugs, skillPool],
+    [draft, mode, takenSlugs, skillPool, t],
   );
   // The server checks on Create / Save only; between saves the builder's own rules run live.
   const server = useServerValidation({ userId, draft, payload });
@@ -414,9 +419,9 @@ export function BuilderWorkspace({
   const nodeName = React.useCallback(
     (uid: string) =>
       uid === ROOT_UID
-        ? draft.name.trim() || "Untitled agent"
-        : locate(draft, uid)?.node.name.trim() || "Unnamed sub-agent",
-    [draft],
+        ? draft.name.trim() || t("builder.untitledAgent")
+        : locate(draft, uid)?.node.name.trim() || t("builder.unnamedSubagent"),
+    [draft, t],
   );
 
   // ---- save ----------------------------------------------------------------
@@ -436,13 +441,13 @@ export function BuilderWorkspace({
         setAppliedTools((prev) => ({ ...prev, ...applied }));
         return true;
       } catch (error) {
-        toastError(toast, "The tool choices weren't saved", error, {
-          description: "The agent is saved. Retry from Tools.",
+        toastError(toast, t("builder.toast.toolsFailed"), error, {
+          description: t("builder.toast.toolsFailedBody"),
         });
         return false;
       }
     },
-    [toolChanges, toolsDirty, userId, toast],
+    [toolChanges, toolsDirty, userId, toast, t],
   );
 
   const applyApprovals = React.useCallback(
@@ -453,13 +458,13 @@ export function BuilderWorkspace({
         await setAgentToolApprovals(userId, id, changes);
         return true;
       } catch (error) {
-        toastError(toast, "The approval choices weren't saved", error, {
-          description: "The agent is saved. Retry from Approvals.",
+        toastError(toast, t("builder.toast.approvalsFailed"), error, {
+          description: t("builder.toast.approvalsFailedBody"),
         });
         return false;
       }
     },
-    [approvalRows, userId, toast],
+    [approvalRows, userId, toast, t],
   );
 
   const finish = React.useCallback(
@@ -574,7 +579,7 @@ export function BuilderWorkspace({
     );
     if (blocking) {
       goToIssue(blocking);
-      setTrialNote(`Fix this first: ${blocking.message}`);
+      setTrialNote(t("builder.fixFirst", { message: blocking.message }));
       return false;
     }
     setTrialNote(null);
@@ -661,13 +666,13 @@ export function BuilderWorkspace({
   const isNew = mode === "create" && !savedRef.current;
   const busyLabel =
     saving === "checking"
-      ? "Checking…"
+      ? t("builder.busy.checking")
       : saving === "saving"
         ? isNew
-          ? "Creating…"
-          : "Committing…"
+          ? t("builder.busy.creating")
+          : t("builder.busy.committing")
         : saving === "approvals" || saving === "tools"
-          ? "Saving choices…"
+          ? t("builder.busy.savingChoices")
           : null;
 
   return (
@@ -676,7 +681,7 @@ export function BuilderWorkspace({
         {/* ---- top bar ---- */}
         <header className="relative z-10 flex flex-shrink-0 items-center gap-2 border-b border-border/50 bg-background/80 px-3 py-2.5 backdrop-blur sm:gap-3 sm:px-4">
           <SidebarTrigger
-            aria-label="Toggle sidebar"
+            aria-label={t("builder.toggleSidebar")}
             className="inline-flex h-9 w-9 flex-shrink-0 rounded-xl bg-transparent text-foreground hover:bg-[hsl(var(--hover-surface))] md:hidden [&_svg]:size-5"
           />
           <button
@@ -702,8 +707,8 @@ export function BuilderWorkspace({
                 })
               }
               onBlur={() => touch(ROOT_UID, "name")}
-              placeholder="Untitled agent"
-              aria-label="Agent name"
+              placeholder={t("builder.untitledAgent")}
+              aria-label={t("builder.agentName")}
               data-tour="agent-name"
               maxLength={120}
               className="min-w-0 flex-1 truncate rounded-lg border border-transparent bg-transparent px-1.5 py-1 text-[15px] font-semibold tracking-tight text-foreground transition-colors placeholder:font-medium placeholder:text-muted-foreground/70 hover:border-border/60 focus-visible:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20 sm:max-w-[22rem]"
@@ -719,7 +724,7 @@ export function BuilderWorkspace({
                   aria-live="polite"
                 >
                   <span className="h-1.5 w-1.5 rounded-full bg-[hsl(var(--warning))]" aria-hidden />
-                  Uncommitted changes
+                  {t("builder.uncommitted")}
                 </motion.span>
               ) : null}
             </AnimatePresence>
@@ -733,7 +738,7 @@ export function BuilderWorkspace({
               setYamlOpen(false);
             }}
             aria-pressed={tryOpen}
-            aria-label="Try it"
+            aria-label={t("tryIt.title")}
             className={cn(
               SECONDARY_BUTTON,
               "px-3 py-1.5 text-xs",
@@ -742,7 +747,7 @@ export function BuilderWorkspace({
           >
             <FlaskConical className="h-3.5 w-3.5" aria-hidden />
             <span className="hidden sm:inline" aria-hidden>
-              Try it
+              {t("tryIt.title")}
             </span>
           </button>
           <button
@@ -759,8 +764,9 @@ export function BuilderWorkspace({
             )}
           >
             <Code2 className="h-3.5 w-3.5" aria-hidden />
+            {/* eslint-disable-next-line no-restricted-syntax -- a format name, the same in every language */}
             <span className="hidden sm:inline">YAML</span>
-            <span className="sr-only sm:hidden">YAML view</span>
+            <span className="sr-only sm:hidden">{t("builder.yamlView")}</span>
           </button>
           <Tooltip>
             <TooltipTrigger asChild>
@@ -772,13 +778,11 @@ export function BuilderWorkspace({
                 className={cn(PRIMARY_BUTTON, "px-3.5 py-1.5 text-[13px]")}
               >
                 {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden /> : null}
-                {busyLabel ?? (isNew ? "Create" : "Commit")}
+                {busyLabel ?? (isNew ? t("builder.create") : t("builder.commit"))}
               </button>
             </TooltipTrigger>
             <TooltipContent side="bottom" className="text-xs">
-              {isNew
-                ? "Create the agent; this is its first version"
-                : "Save your changes as a new version"}
+              {isNew ? t("builder.createHint") : t("builder.commitHint")}
             </TooltipContent>
           </Tooltip>
         </header>
@@ -797,7 +801,7 @@ export function BuilderWorkspace({
               <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2.5">
                 <History className="h-4 w-4 flex-shrink-0 text-primary" aria-hidden />
                 <p className="min-w-0 flex-1 text-[13px] text-foreground">
-                  Restore unsaved changes from {formatSavedAt(autosave.offer.savedAt)}?
+                  {t("builder.restoreOffer", { time: formatSavedAt(autosave.offer.savedAt) })}
                 </p>
                 <button
                   type="button"
@@ -811,14 +815,14 @@ export function BuilderWorkspace({
                     autosave.dismiss({ discard: false });
                   }}
                 >
-                  Restore
+                  {t("history.confirm.restore")}
                 </button>
                 <button
                   type="button"
                   className={cn(SECONDARY_BUTTON, "px-3 py-1 text-xs")}
                   onClick={() => autosave.dismiss({ discard: true })}
                 >
-                  Discard
+                  {t("builder.discard")}
                 </button>
               </div>
             </motion.div>
@@ -861,7 +865,7 @@ export function BuilderWorkspace({
                 )}
               >
                 <PanelRightOpen className="h-3.5 w-3.5" aria-hidden />
-                Edit panel
+                {t("builder.editPanel")}
               </button>
             ) : null}
           </div>
@@ -893,7 +897,7 @@ export function BuilderWorkspace({
                   }
                 : undefined
             }
-            aria-label="Edit the selected agent"
+            aria-label={t("builder.inspectorLabel")}
           >
             {!mobile && !drawer ? (
               <div
@@ -913,7 +917,7 @@ export function BuilderWorkspace({
               <button
                 type="button"
                 onClick={() => setSheetOpen(false)}
-                aria-label="Close the inspector"
+                aria-label={t("builder.closeInspector")}
                 className="absolute right-3 top-3.5 z-10 flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-[hsl(var(--hover-surface))] hover:text-foreground focus-ring [@media(pointer:coarse)]:size-11"
               >
                 <X className="h-4 w-4" aria-hidden />
@@ -933,7 +937,7 @@ export function BuilderWorkspace({
                   ) : (
                     <ChevronUp className="h-3 w-3" aria-hidden />
                   )}
-                  {sheetOpen ? "Hide details" : `Edit ${nodeName(selectedUid)}`}
+                  {sheetOpen ? t("builder.hideDetails") : t("builder.editNamed", { name: nodeName(selectedUid) })}
                 </span>
               </button>
             ) : null}
@@ -973,7 +977,7 @@ export function BuilderWorkspace({
             onOpenChange={setTryOpen}
             trial={trial}
             existing={Boolean(savedRef.current)}
-            agentName={draft.name.trim() || "Untitled agent"}
+            agentName={draft.name.trim() || t("builder.untitledAgent")}
             description={draft.description.trim() || undefined}
             AgentIcon={Glyph}
             note={trialNote}
@@ -992,13 +996,17 @@ export function BuilderWorkspace({
         onOpenChange={(open) => {
           if (!open) setPendingDelete(null);
         }}
-        title={`Delete ${confirmDelete?.node.name ? `“${confirmDelete.node.name}”` : "this sub-agent"}?`}
+        title={
+          confirmDelete?.node.name
+            ? t("builder.deleteSub.title", { name: confirmDelete.node.name })
+            : t("builder.deleteSub.titleFallback")
+        }
         description={
           pendingDelete && countBelow(pendingDelete)
-            ? `Its team goes with it: ${countBelow(pendingDelete)} sub-agent${countBelow(pendingDelete) === 1 ? "" : "s"} below it, and their instructions.`
-            : "Its instructions go with it."
+            ? t("builder.deleteSub.withTeam", { count: countBelow(pendingDelete) })
+            : t("builder.deleteSub.alone")
         }
-        confirmLabel="Delete"
+        confirmLabel={t("common:actions.delete")}
         onConfirm={() => {
           if (pendingDelete) removeNode(pendingDelete);
           setPendingDelete(null);
@@ -1010,10 +1018,10 @@ export function BuilderWorkspace({
         onOpenChange={(open) => {
           if (!open) guard.stay();
         }}
-        title="Leave without saving?"
-        description="Your changes stay on this device as a draft: open the builder again to restore them."
-        confirmLabel="Leave"
-        cancelLabel="Keep editing"
+        title={t("builder.leave.title")}
+        description={t("builder.leave.description")}
+        confirmLabel={t("builder.leave.confirm")}
+        cancelLabel={t("builder.leave.cancel")}
         destructive={false}
         onConfirm={guard.leave}
       />
@@ -1022,11 +1030,12 @@ export function BuilderWorkspace({
 }
 
 function CanvasLoading() {
+  const { t } = useTranslation("agents");
   return (
     <div
       className="flex h-full items-center justify-center text-muted-foreground"
       aria-busy="true"
-      aria-label="Loading the canvas"
+      aria-label={t("builder.loadingCanvas")}
     >
       <Loader2 className="h-5 w-5 animate-spin" aria-hidden />
     </div>

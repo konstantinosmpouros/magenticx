@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { ArrowUpRight, Download, Loader2, MoreHorizontal, Plus, ShieldCheck, Sparkles, Trash2, User } from "lucide-react";
 
 import { Button } from "@/shared/ui/button";
@@ -40,6 +41,7 @@ export function SkillHero({
   onDownload: () => void;
   onRemove?: () => void;
 }) {
+  const { t } = useTranslation(["plugins", "common"]);
   const [menuOpen, setMenuOpen] = useState(false);
   const touchMenuTrigger = useTouchMenuTrigger();
   return (
@@ -49,7 +51,7 @@ export function SkillHero({
         <div className="min-w-0 flex-1">
           <h2 className="truncate text-2xl font-semibold tracking-tight text-foreground">{model.name}</h2>
           {model.custom ? (
-            <p className="mt-0.5 text-[13px] text-muted-foreground">Custom · made in the Skill Builder</p>
+            <p className="mt-0.5 text-[13px] text-muted-foreground">{t("skillHero.custom")}</p>
           ) : model.upstreamUrl ? (
             <a
               href={model.upstreamUrl}
@@ -58,20 +60,20 @@ export function SkillHero({
               referrerPolicy="no-referrer"
               className="mt-0.5 inline-flex items-center gap-0.5 rounded text-[13px] text-muted-foreground transition-colors hover:text-foreground focus-ring"
             >
-              {model.sourceLabel ?? "Source"}
+              {model.sourceLabel ?? t("skillAside.source")}
               <ArrowUpRight className="h-3.5 w-3.5" aria-hidden />
             </a>
           ) : model.sourceLabel ? (
             <p className="mt-0.5 text-[13px] text-muted-foreground">{model.sourceLabel}</p>
           ) : null}
           <div className="mt-3 flex flex-wrap gap-1.5">
-            <PageChip icon={Sparkles}>Skill</PageChip>
+            <PageChip icon={Sparkles}>{t("skillHero.skill")}</PageChip>
             {model.category ? <PageChip>{model.category}</PageChip> : null}
             {model.custom ? (
-              <PageChip icon={User}>Only you</PageChip>
+              <PageChip icon={User}>{t("skillAside.onlyYou")}</PageChip>
             ) : (
               <PageChip icon={ShieldCheck} className="bg-success/10 text-success ring-0">
-                Verified
+                {t("skillHero.verified")}
               </PageChip>
             )}
           </div>
@@ -87,7 +89,7 @@ export function SkillHero({
             className={cn(PILL_BUTTON, TOUCH_HIT, "px-5 max-sm:flex-1")}
           >
             {adding ? <Loader2 className="animate-spin" aria-hidden /> : <Plus aria-hidden />}
-            {adding ? "Adding" : "Add skill"}
+            {adding ? t("hero.adding") : t("skillHero.add")}
           </Button>
         ) : null}
         <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
@@ -96,7 +98,7 @@ export function SkillHero({
               type="button"
               variant="outline"
               size="icon"
-              aria-label={`More for ${model.name}`}
+              aria-label={t("hero.moreFor", { name: model.name })}
               className={cn("h-9 w-9 flex-none rounded-full", TOUCH_HIT)}
             >
               <MoreHorizontal aria-hidden />
@@ -105,14 +107,14 @@ export function SkillHero({
           <DropdownMenuContent align="end" className="min-w-[13rem]">
             <DropdownMenuItem className={MENU_ITEM} disabled={!canDownload} onSelect={onDownload}>
               <Download aria-hidden />
-              Download SKILL.md
+              {t("skillHero.download")}
             </DropdownMenuItem>
             {model.added && onRemove ? (
               <>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem className={cn(MENU_ITEM, "text-destructive focus:text-destructive")} onSelect={onRemove}>
                   <Trash2 aria-hidden />
-                  Remove
+                  {t("common:actions.remove")}
                 </DropdownMenuItem>
               </>
             ) : null}

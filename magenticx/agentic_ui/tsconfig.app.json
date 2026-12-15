@@ -2,7 +2,7 @@
   "compilerOptions": {
     "target": "ES2020",
     "useDefineForClassFields": true,
-    "lib": ["ES2020", "DOM", "DOM.Iterable"],
+    "lib": ["ES2020", "ES2021.Intl", "DOM", "DOM.Iterable"],
     "module": "ESNext",
     "skipLibCheck": true,
 
@@ -11,6 +11,8 @@
     "allowImportingTsExtensions": true,
     "isolatedModules": true,
     "moduleDetection": "force",
+    /* Translation catalogues (plan 54) are typed from their en.json. */
+    "resolveJsonModule": true,
     "noEmit": true,
     "jsx": "react-jsx",
 
@@ -35,6 +37,8 @@
       "@testing-library/*": ["./node_modules/@testing-library/*"],
       "react-router-dom": ["./node_modules/react-router-dom"],
       "@tanstack/react-query": ["./node_modules/@tanstack/react-query"],
+      // The vitest setup types its bundled catalogues with i18next's `Resource`.
+      "i18next": ["./node_modules/i18next"],
       // The canvas's selection bar / caret orb tests run on a real Plate editor.
       "platejs": ["./node_modules/platejs"],
       "platejs/react": ["./node_modules/platejs/dist/react/index.d.ts"],

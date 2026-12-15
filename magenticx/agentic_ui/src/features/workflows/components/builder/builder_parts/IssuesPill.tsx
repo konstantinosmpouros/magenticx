@@ -13,6 +13,7 @@ import {
 import type { WorkflowBuilderIssue } from "@/shared/lib/types";
 import { KindTile } from "../../workflow_parts/KindTile";
 import { HEADER_HIT } from "@/features/workflows/lib/builder/consts";
+import { useTranslation } from "react-i18next";
 
 /**
  * The header's red outlined "⚠ N issues ▾" (plan 50 §3.2), hidden at 0:
@@ -39,19 +40,14 @@ export function IssuesPill({
   nodeKind: (nodeId: string) => string | null;
   onPick: (issue: WorkflowBuilderIssue) => void;
 }) {
+  const { t } = useTranslation("workflows");
   const reduce = useReducedMotion() ?? false;
   const errors = issues.filter((issue) => issue.severity === "error");
   const warnings = issues.filter((issue) => issue.severity !== "error");
   const count = issues.length;
   const warningsOnly = errors.length === 0;
   const shown = warningsOnly ? warnings.length : errors.length;
-  const word = warningsOnly
-    ? shown === 1
-      ? "warning"
-      : "warnings"
-    : shown === 1
-      ? "issue"
-      : "issues";
+  const word = warningsOnly ? t("issuesPill.warningWord", { count: shown }) : t("issuesPill.issueWord", { count: shown });
   const ordered = [...errors, ...warnings];
   return (
     <AnimatePresence initial={false} mode="wait">
@@ -75,7 +71,11 @@ export function IssuesPill({
                     ? "border-[hsl(var(--warning)/0.5)] bg-[hsl(var(--warning)/0.08)] text-[hsl(var(--warning))] hover:bg-[hsl(var(--warning)/0.14)] data-[state=open]:bg-[hsl(var(--warning)/0.14)]"
                     : "border-destructive/45 bg-destructive/[0.07] text-destructive hover:bg-destructive/[0.12] data-[state=open]:bg-destructive/[0.12]",
                 )}
-                aria-label={`${shown} ${word}: show them${!warningsOnly && warnings.length ? ` (and ${warnings.length} ${warnings.length === 1 ? "warning" : "warnings"})` : ""}`}
+                aria-label={
+                  !warningsOnly && warnings.length
+                    ? t("issuesPill.ariaWithWarnings", { shown, word, count: warnings.length })
+                    : t("issuesPill.aria", { shown, word })
+                }
                 data-testid="workflow-issues-pill"
                 data-severity={warningsOnly ? "warning" : "error"}
               >
@@ -93,8 +93,8 @@ export function IssuesPill({
             >
               <DropdownMenuLabel className="px-2 pb-1 pt-1.5 text-[11px] font-medium text-muted-foreground">
                 {warningsOnly
-                  ? "Worth a look · these don't block publishing"
-                  : `Fix ${errors.length === 1 ? "this" : "these"} to publish`}
+                  ? t("issuesPill.worthALook")
+                  : t("issuesPill.fixToPublish", { count: errors.length })}
               </DropdownMenuLabel>
               {ordered.map((issue, index) => {
                 const kind = issue.nodeId ? nodeKind(issue.nodeId) : null;
@@ -102,7 +102,7 @@ export function IssuesPill({
                   <React.Fragment key={issue.id}>
                     {!warningsOnly && index === errors.length ? (
                       <DropdownMenuLabel className="mt-1 border-t border-border/50 px-2 pb-1 pt-2 text-[11px] font-medium text-muted-foreground">
-                        Warnings · these don't block publishing
+                        {t("issuesPill.warnings")}
                       </DropdownMenuLabel>
                     ) : null}
                     <DropdownMenuItem
@@ -118,7 +118,7 @@ export function IssuesPill({
                       )}
                       <span className="min-w-0">
                         <span className="block truncate text-[12.5px] font-medium text-foreground">
-                          {issue.nodeId ? nodeName(issue.nodeId) : "Workflow"}
+                          {issue.nodeId ? nodeName(issue.nodeId) : t("wizard.step.workflow")}
                         </span>
                         <span
                           className={cn(
@@ -148,7 +148,7 @@ export function IssuesPill({
           aria-live="polite"
         >
           <Loader2 className="h-3 w-3 animate-spin" aria-hidden />
-          Checking…
+          {t("issuesPill.checking")}
         </motion.span>
       ) : null}
     </AnimatePresence>

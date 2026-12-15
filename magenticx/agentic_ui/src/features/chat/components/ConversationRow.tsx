@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { useReducedMotion } from "framer-motion";
+import { useTranslation } from "react-i18next";
 
 import type { ConversationSummary } from "@/shared/lib/types";
 import { cn } from "@/shared/lib/utils";
@@ -92,32 +93,33 @@ function ConversationActionItems({
   onReport: () => void;
   onDelete: () => void;
 }) {
+  const { t } = useTranslation();
   return (
     <>
       <Item onSelect={onRename} className={ROW_MENU_ITEM}>
         <div className={cn(ROW_MENU_ICON, "text-muted-foreground")}>
           <Pencil size={16} />
         </div>
-        <span>Rename</span>
+        <span>{t("actions.rename")}</span>
       </Item>
       <Item onSelect={onTogglePin} className={ROW_MENU_ITEM}>
         <div className={cn(ROW_MENU_ICON, "text-muted-foreground")}>
           {isPinned ? <PinOff size={16} /> : <Pin size={16} />}
         </div>
-        <span>{isPinned ? "Unpin" : "Pin"}</span>
+        <span>{isPinned ? t("actions.unpin") : t("actions.pin")}</span>
       </Item>
       <Item onSelect={onArchive} className={ROW_MENU_ITEM}>
         <div className={cn(ROW_MENU_ICON, "text-muted-foreground")}>
           <Archive size={16} />
         </div>
-        <span>Archive</span>
+        <span>{t("actions.archive")}</span>
       </Item>
       {!isReported && (
         <Item onSelect={onReport} className={ROW_MENU_ITEM}>
           <div className={cn(ROW_MENU_ICON, "text-muted-foreground")}>
             <Flag size={16} />
           </div>
-          <span>Report</span>
+          <span>{t("actions.report")}</span>
         </Item>
       )}
       <Separator className={ROW_MENU_SEPARATOR} />
@@ -125,7 +127,7 @@ function ConversationActionItems({
         <div className={cn(ROW_MENU_ICON, "text-destructive")}>
           <Trash2 size={16} />
         </div>
-        <span>Delete</span>
+        <span>{t("actions.delete")}</span>
       </Item>
     </>
   );
@@ -202,6 +204,7 @@ function ConversationRowImpl({
   onPrefetch,
 }: ConversationRowProps) {
   const reduceMotion = useReducedMotion();
+  const { t } = useTranslation("chat");
   // A finger opens the "⋯" menu on the tap's click (see the hook).
   const touchMenuTrigger = useTouchMenuTrigger();
   // Set when Rename is picked from the right-click menu: its close must not
@@ -251,7 +254,7 @@ function ConversationRowImpl({
   const agent = conversation.agent;
   const rawTitle = typeof conversation.title === "string" ? conversation.title.trim() : "";
   const lastMessage = (conversation.lastMessage ?? "").trim();
-  const fallbackTitle = lastMessage || agent?.name || "Untitled chat";
+  const fallbackTitle = lastMessage || agent?.name || t("conversationRow.untitled");
   const resolvedTitle = rawTitle || fallbackTitle;
   const canSubmitRename = renameDraft.trim().length > 0;
   // A busy row shows a spinner instead of its "⋯" menu; the right-click menu
@@ -331,12 +334,12 @@ function ConversationRowImpl({
                     }
                   }}
                   className="h-5 min-h-[1.25rem] w-full resize-none overflow-hidden border-none bg-transparent px-1 py-0 text-sm font-medium leading-5 text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-0"
-                  placeholder="Rename conversation"
+                  placeholder={t("conversationRow.renamePlaceholder")}
                   spellCheck={false}
                 />
                 <button
                   type="button"
-                  aria-label="Confirm rename"
+                  aria-label={t("conversationRow.confirmRename")}
                   onClick={(event) => {
                     event.preventDefault();
                     event.stopPropagation();
@@ -367,8 +370,8 @@ function ConversationRowImpl({
               <SidebarMenuAction
                 aria-label={
                   conversation.isStreaming
-                    ? "Conversation is streaming"
-                    : "Background sub-agents are working"
+                    ? t("conversationRow.streaming")
+                    : t("conversationRow.background")
                 }
                 onClick={(event) => event.stopPropagation()}
                 onMouseDown={(event) => event.stopPropagation()}
@@ -387,7 +390,7 @@ function ConversationRowImpl({
                   {...touchMenuTrigger(() => onActionMenuToggle(conversation.id))}
                 >
                   <SidebarMenuAction
-                    aria-label="Conversation actions"
+                    aria-label={t("conversationRow.actions")}
                     onClick={(event) => event.stopPropagation()}
                     onMouseDown={(event) => event.stopPropagation()}
                     onPointerDown={(event) => event.stopPropagation()}
@@ -419,7 +422,7 @@ function ConversationRowImpl({
       {/* The same actions on right-click, opened at the pointer. */}
       <ContextMenuContent
         className={ROW_MENU_CONTENT}
-        aria-label={`Actions for ${resolvedTitle}`}
+        aria-label={t("conversationRow.actionsFor", { title: resolvedTitle })}
         onCloseAutoFocus={(event) => {
           // After Rename the field takes focus; otherwise focus goes back
           // where it was, which keeps the menu usable from the keyboard.

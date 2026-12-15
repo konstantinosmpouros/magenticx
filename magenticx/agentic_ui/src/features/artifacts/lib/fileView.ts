@@ -4,12 +4,13 @@
  * badge, whether it gets a picture, a page snippet or a sheet grid, or whether it opens
  * in the canvas.
  */
+import type { TFunction } from "i18next";
 import type { LucideIcon } from "lucide-react";
 
 import { canvasDocumentPath } from "@/shared/lib/canvasDocuments";
 import { fileExtension, fileIcon, fileIconTone, filePreviewKind, type FilePicture } from "@/shared/lib/fileKind";
 import type { ThumbnailFile, UserFile } from "@/shared/lib/types";
-import { formatBytes } from "@/features/attachments/components/attachment_preview_parts/registry";
+import { formatBytes } from "@/shared/lib/i18n/format";
 import { FILE_TYPE_META, formatFileAge, formatFileDate } from "@/features/artifacts/lib/fileFilters";
 
 export type FileView = {
@@ -24,7 +25,7 @@ export type FileView = {
   Icon: LucideIcon;
   /** The icon's colour class (a `--file-*` token). */
   iconTone: string;
-  /** "18.0 KB", or "" when the bridge sent no size. */
+  /** "18 kB" in the interface language, or "" when the bridge sent no size. */
   size: string;
   /** "3 hours ago" / "18 Nov 2026". */
   age: string;
@@ -51,20 +52,21 @@ export type FileView = {
   preview: ThumbnailFile;
 };
 
-export function describeFile(file: UserFile, now: number = Date.now()): FileView {
+/** `t` is the caller's "artifacts" translator, so the words follow the interface language. */
+export function describeFile(file: UserFile, t: TFunction<"artifacts">, now: number = Date.now()): FileView {
   const output = file.kind === "output";
   const extension = fileExtension(file.fileName);
   const image = file.type === "image";
   const { thumbnail, snippet, grid } = filePreviewKind(file.type, file.mime, file.fileName);
   return {
-    origin: output ? "Made by agent" : "Attached",
+    origin: output ? t("filters.kind.output") : t("filters.kind.input"),
     title: file.title?.trim() || file.fileName,
-    conversation: file.conversationTitle || "Untitled conversation",
+    conversation: file.conversationTitle || t("untitledConversation"),
     extension,
-    badge: image && extension ? extension : FILE_TYPE_META[file.type].label,
+    badge: image && extension ? extension : t(FILE_TYPE_META[file.type].labelKey),
     Icon: fileIcon(file.type, file.fileName),
     iconTone: fileIconTone(file.type, file.fileName),
-    size: formatBytes(file.size ?? undefined),
+    size: typeof file.size === "number" && !Number.isNaN(file.size) ? formatBytes(file.size) : "",
     age: formatFileAge(file.createdAt, now),
     date: formatFileDate(file.createdAt),
     canvasPath: output ? canvasDocumentPath(file) : null,

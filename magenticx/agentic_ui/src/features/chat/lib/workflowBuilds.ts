@@ -10,6 +10,7 @@
  * answer that mode follows up, and for each builder answer whether a later
  * follow-up is changing (`updating`) or has changed (`updated`) its draft.
  */
+import { i18n } from "@/shared/lib/i18n";
 import { createTimeline, reduceTimelineEvents } from "@/features/inference/timeline";
 import {
   WORKFLOW_BUILD_EVENT_TYPE,
@@ -154,7 +155,7 @@ export function workflowBuildTurns(
 const targetOf = (message: MessageOut, build: Build): WorkflowFollowUpTarget => ({
   messageId: message.id,
   agentId: message.agentId!,
-  agentName: message.agentName?.trim() || "Workflow builder",
+  agentName: message.agentName?.trim() || i18n.t("chat:workflowBuilder.name"),
   draftName: build?.draft?.name ?? null,
 });
 

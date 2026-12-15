@@ -1,5 +1,6 @@
 import { useRef, useState, type RefObject } from "react";
 import { Check, Plus } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 import { useTouchMenuTrigger } from "@/shared/hooks/useTouchMenuTrigger";
 import { returnFocusOnlyForKeyboard } from "@/shared/lib/focus-return";
@@ -34,6 +35,7 @@ export function ComposerPlusMenu({
   /** Where focus goes after a row that hands over to the text (Workflow, Commands). */
   composerRef: RefObject<HTMLTextAreaElement>;
 }) {
+  const { t } = useTranslation("chat");
   const [open, setOpen] = useState(false);
   const touchMenuTrigger = useTouchMenuTrigger();
   // Set by a row that hands focus to the composer, read when the menu closes.
@@ -51,7 +53,7 @@ export function ComposerPlusMenu({
           <DropdownMenuTrigger asChild {...touchMenuTrigger(() => setOpen((value) => !value))}>
             <button
               type="button"
-              aria-label="Add files and more"
+              aria-label={t("composer.plus.trigger")}
               className="w-10 h-10 shrink-0 rounded-full hover:bg-[hsl(var(--hover-surface))] transition-smooth cursor-pointer flex items-center justify-center active:bg-[hsl(var(--hover-surface-strong))] active:scale-110 focus-visible:bg-[hsl(var(--hover-surface-strong))] data-[state=open]:bg-[hsl(var(--hover-surface))] focus-ring"
             >
               <Plus
@@ -64,14 +66,14 @@ export function ComposerPlusMenu({
           </DropdownMenuTrigger>
         </TooltipTrigger>
         <TooltipContent side="top" align="center" hidden={open}>
-          <p>Add files and more</p>
+          <p>{t("composer.plus.trigger")}</p>
         </TooltipContent>
       </Tooltip>
       <DropdownMenuContent
         side="top"
         align="start"
         sideOffset={8}
-        aria-label="Add to your message"
+        aria-label={t("composer.plus.menu")}
         className="w-60 max-w-[calc(100vw-1.5rem)]"
         onCloseAutoFocus={(event) => {
           if (focusComposerRef.current) {
@@ -121,8 +123,11 @@ function MenuRow({
   item: ComposerMenuItem;
   onChoose: (item: ComposerMenuItem) => void;
 }) {
+  const { t } = useTranslation("chat");
   const disabled = Boolean(item.disabledReason);
-  const ariaLabel = item.disabledReason ? `${item.ariaLabel}: ${item.disabledReason}` : item.ariaLabel;
+  const ariaLabel = item.disabledReason
+    ? t("composer.plus.unavailable", { label: item.ariaLabel, reason: item.disabledReason })
+    : item.ariaLabel;
 
   if (item.kind === "submenu") {
     return (

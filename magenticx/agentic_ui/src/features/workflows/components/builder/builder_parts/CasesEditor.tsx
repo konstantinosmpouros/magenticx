@@ -17,10 +17,12 @@ import { emptyCase } from "@/features/workflows/lib/builder/schemaForm";
 import { issueIsOn } from "@/features/workflows/lib/builder/validate";
 import { FieldIssues } from "./FieldShell";
 import { RulesEditor } from "./RulesEditor";
+import { Trans, useTranslation } from "react-i18next";
+import type { WorkflowsKey } from "@/features/workflows/lib/i18n";
 
-const MODE_OPTIONS: { id: WorkflowMatchMode; label: string }[] = [
-  { id: "all", label: "All" },
-  { id: "any", label: "Any" },
+const MODE_OPTIONS: { id: WorkflowMatchMode; label: WorkflowsKey }[] = [
+  { id: "all", label: "cases.all" },
+  { id: "any", label: "cases.any" },
 ];
 
 const CASE_ENTER = {
@@ -52,6 +54,7 @@ function CaseName({
   invalid: boolean;
   index: number;
 }) {
+  const { t } = useTranslation("workflows");
   const [text, setText] = React.useState(name);
   React.useEffect(() => {
     if (text.trim() && text.trim() !== name) setText(name);
@@ -73,12 +76,12 @@ function CaseName({
         }}
         maxLength={32}
         spellCheck={false}
-        aria-label={`Case ${index + 1} name`}
+        aria-label={t("cases.name", { n: index + 1 })}
         aria-invalid={invalid || !text.trim() || undefined}
         className="w-full min-w-0 rounded-lg border border-transparent bg-transparent px-1.5 py-1 font-mono text-sm font-semibold text-foreground transition-[border-color,background-color,box-shadow] placeholder:font-normal placeholder:text-muted-foreground/70 hover:border-border/60 focus-visible:border-primary/50 focus-visible:bg-background/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20 aria-[invalid=true]:border-destructive/60"
-        placeholder="case name"
+        placeholder={t("cases.namePlaceholder")}
       />
-      {!text.trim() ? <p className="mt-1 px-1.5 text-xs text-destructive">A case needs a name.</p> : null}
+      {!text.trim() ? <p className="mt-1 px-1.5 text-xs text-destructive">{t("cases.needsName")}</p> : null}
     </div>
   );
 }
@@ -123,6 +126,7 @@ export function CasesEditor({
   issues: readonly WorkflowBuilderIssue[];
   max?: number;
 }) {
+  const { t } = useTranslation("workflows");
   const reduceMotion = useReducedMotion();
   const update = (index: number, patch: Partial<WorkflowRouterCase>, change?: WorkflowCasesChange) =>
     onChange(
@@ -168,8 +172,8 @@ export function CasesEditor({
                     className={ICON_BUTTON}
                     onClick={() => move(index, -1)}
                     disabled={index === 0}
-                    aria-label={`Move case ${index + 1} up`}
-                    title="Try earlier"
+                    aria-label={t("cases.up", { n: index + 1 })}
+                    title={t("cases.earlier")}
                   >
                     <ArrowUp className="h-3.5 w-3.5" aria-hidden />
                   </button>
@@ -178,8 +182,8 @@ export function CasesEditor({
                     className={ICON_BUTTON}
                     onClick={() => move(index, 1)}
                     disabled={index === cases.length - 1}
-                    aria-label={`Move case ${index + 1} down`}
-                    title="Try later"
+                    aria-label={t("cases.down", { n: index + 1 })}
+                    title={t("cases.later")}
                   >
                     <ArrowDown className="h-3.5 w-3.5" aria-hidden />
                   </button>
@@ -193,25 +197,25 @@ export function CasesEditor({
                       )
                     }
                     disabled={cases.length <= 1}
-                    aria-label={`Remove case ${index + 1}`}
-                    title="Remove case (and its connection)"
+                    aria-label={t("cases.removeN", { n: index + 1 })}
+                    title={t("cases.remove")}
                   >
                     <X className="h-3.5 w-3.5" aria-hidden />
                   </button>
                 </div>
                 <FieldIssues issues={nameIssues} />
                 <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                  <span>Matches when</span>
+                  <span>{t("cases.matchesWhen")}</span>
                   <div className="w-[6.5rem] flex-shrink-0">
                     <Segmented
                       size="sm"
-                      ariaLabel={`Case ${index + 1}: how its rules combine`}
+                      ariaLabel={t("cases.combine", { n: index + 1 })}
                       value={item.mode === "any" ? "any" : "all"}
-                      options={MODE_OPTIONS}
+                      options={MODE_OPTIONS.map((option) => ({ ...option, label: t(option.label) }))}
                       onChange={(mode) => update(index, { mode })}
                     />
                   </div>
-                  <span>rules hold</span>
+                  <span>{t("cases.rulesHold")}</span>
                 </div>
                 <RulesEditor
                   nodeId={nodeId}
@@ -233,7 +237,11 @@ export function CasesEditor({
             <CornerDownRight className="h-3 w-3" />
           </BranchBadge>
           <span>
-            Otherwise, the <span className="font-mono font-medium text-foreground">default</span> branch.
+            <Trans
+              t={t}
+              i18nKey="cases.otherwise"
+              components={{ code: <span className="font-mono font-medium text-foreground" /> }}
+            />
           </span>
         </li>
       </ol>
@@ -245,7 +253,7 @@ export function CasesEditor({
         onClick={() => onChange([...cases, emptyCase(newCaseName(new Set(cases.map((c) => c.name))))])}
       >
         <Plus className="h-3.5 w-3.5" aria-hidden />
-        Add case
+        {t("cases.add")}
       </button>
     </div>
   );

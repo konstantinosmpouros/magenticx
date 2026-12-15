@@ -1,5 +1,8 @@
 import * as React from "react";
 import { Brain, Check, ChevronsUpDown, KeySquare, ListFilter, Loader2, RotateCw } from "lucide-react";
+import { useTranslation } from "react-i18next";
+
+import { useFormatters } from "@/shared/hooks/useFormatters";
 
 import {
   Command,
@@ -25,6 +28,7 @@ import {
   formatContextWindow,
   modelName,
   modelProviderName,
+  providerName,
   providerOfSpec,
   specStatus,
 } from "@/shared/lib/providers";
@@ -93,7 +97,7 @@ export function ModelPicker({
   loading = false,
   error = null,
   onRetry,
-  placeholder = "Choose a model",
+  placeholder: placeholderProp,
   invalid,
   disabled,
   "aria-label": ariaLabel,
@@ -102,18 +106,32 @@ export function ModelPicker({
   className,
   menuClassName,
 }: ModelPickerProps) {
+  const { t } = useTranslation("common");
+  const format = useFormatters();
+  const placeholder = placeholderProp ?? t("modelPicker.placeholder");
   const [open, setOpen] = React.useState(false);
   // The provider filter in the search bar: "" = every provider.
   const [onlyProvider, setOnlyProvider] = React.useState("");
   const shownGroups = onlyProvider ? groups.filter((group) => group.id === onlyProvider) : groups;
   const status = value && !loading ? specStatus(value, groups, providers) : null;
+  // The chip's text from the reason, in the language on screen (the lib's label is English).
+  const statusProvider = status?.provider
+    ? providerName(providers.length ? providers : groups, status.provider)
+    : t("modelPicker.status.aProvider");
+  const statusLabel = !status
+    ? ""
+    : status.reason === "provider_broken"
+      ? t("modelPicker.status.keyRejected", { provider: statusProvider })
+      : status.reason === "model_unavailable"
+        ? t("modelPicker.status.unavailable")
+        : t("modelPicker.status.off", { provider: statusProvider });
   const inherits = !value && (inheritLabel !== undefined || defaultLabel !== undefined);
   const shown = value
     ? modelName(groups, value)
     : inheritLabel !== undefined
-      ? `Same as above · ${inheritLabel}`
+      ? t("modelPicker.sameAsAboveValue", { model: inheritLabel })
       : defaultLabel !== undefined
-        ? `Default · ${defaultLabel}`
+        ? t("modelPicker.defaultValue", { model: defaultLabel })
         : "";
   const providerLabel = value ? modelProviderName(groups, providers, value) : "";
   // The mark of what the trigger shows: the picked model's provider, or the default's.
@@ -161,7 +179,7 @@ export function ModelPicker({
           ) : (
             <span className="flex min-w-0 flex-1 items-baseline gap-1.5">
               <span className={cn("truncate font-medium", !shown && "font-normal text-muted-foreground")}>
-                {shown || (loading ? "Loading models…" : placeholder)}
+                {shown || (loading ? t("modelPicker.loading") : placeholder)}
               </span>
               {providerLabel && !inherits && !status ? (
                 <span className="shrink-0 text-xs text-muted-foreground">{providerLabel}</span>
@@ -169,7 +187,7 @@ export function ModelPicker({
             </span>
           )}
           {status && !compact ? (
-            <StatusChip tone="destructive" label={status.label} className="max-[480px]:hidden" />
+            <StatusChip tone="destructive" label={statusLabel} className="max-[480px]:hidden" />
           ) : null}
           {loading ? (
             <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin opacity-60" aria-hidden />
@@ -189,7 +207,7 @@ export function ModelPicker({
         <Command className="bg-popover">
           {groups.length > 0 ? (
             <CommandInput
-              placeholder="Search models or a provider"
+              placeholder={t("modelPicker.search")}
               trailing={
                 // Narrow to one provider from a small panel, the same filter icon as the
                 // app's other lists; it scales to any number of providers (typing a
@@ -201,8 +219,10 @@ export function ModelPicker({
                         type="button"
                         aria-label={
                           onlyProvider
-                            ? `Filter: ${groups.find((group) => group.id === onlyProvider)?.name ?? onlyProvider}`
-                            : "Filter by provider"
+                            ? t("modelPicker.filteredBy", {
+                                provider: groups.find((group) => group.id === onlyProvider)?.name ?? onlyProvider,
+                              })
+                            : t("modelPicker.filterByProvider")
                         }
                         className={cn(
                           "relative -mr-1 ml-1 inline-flex size-7 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors after:absolute after:-inset-2 after:content-[''] hover:bg-muted hover:text-foreground focus-ring data-[state=open]:bg-muted data-[state=open]:text-foreground",
@@ -221,9 +241,9 @@ export function ModelPicker({
                       onCloseAutoFocus={(event) => event.preventDefault()}
                     >
                       <DropdownMenuLabel className="px-2.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-                        Provider
+                        {t("modelPicker.provider")}
                       </DropdownMenuLabel>
-                      {[{ id: "", name: "All providers", models: [] as readonly unknown[] }, ...groups].map((group) => {
+                      {[{ id: "", name: t("modelPicker.allProviders"), models: [] as readonly unknown[] }, ...groups].map((group) => {
                         const on = onlyProvider === group.id;
                         return (
                           <DropdownMenuItem
@@ -258,7 +278,7 @@ export function ModelPicker({
                     onClick={onRetry}
                     className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium text-primary hover:bg-primary/10 focus-ring"
                   >
-                    <RotateCw className="h-3.5 w-3.5" aria-hidden /> Try again
+                    <RotateCw className="h-3.5 w-3.5" aria-hidden /> {t("actions.retry")}
                   </button>
                 ) : null}
               </div>
@@ -267,10 +287,8 @@ export function ModelPicker({
                 <span className="mx-auto flex h-9 w-9 items-center justify-center rounded-xl bg-primary/10 text-primary">
                   <KeySquare className="h-4 w-4" aria-hidden />
                 </span>
-                <p className="text-sm font-medium text-foreground">Turn on a provider to choose a model</p>
-                <p className="text-xs text-muted-foreground">
-                  Models come from the providers you have set up and turned on, with your own keys.
-                </p>
+                <p className="text-sm font-medium text-foreground">{t("modelPicker.emptyTitle")}</p>
+                <p className="text-xs text-muted-foreground">{t("modelPicker.emptyBody")}</p>
                 <button
                   type="button"
                   onClick={() => {
@@ -279,12 +297,12 @@ export function ModelPicker({
                   }}
                   className="inline-flex items-center gap-1.5 rounded-full bg-primary px-3.5 py-1.5 text-xs font-medium text-primary-foreground transition-colors hover:bg-primary/90 focus-ring"
                 >
-                  Open Providers
+                  {t("modelPicker.openProviders")}
                 </button>
               </div>
             ) : (
               <>
-                <CommandEmpty>No model matches.</CommandEmpty>
+                <CommandEmpty>{t("modelPicker.noMatch")}</CommandEmpty>
                 {inheritLabel !== undefined || defaultLabel !== undefined ? (
                   <>
                     <CommandGroup>
@@ -301,7 +319,7 @@ export function ModelPicker({
                           />
                         ) : null}
                         <span className="shrink-0 font-medium">
-                          {inheritLabel !== undefined ? "Same as above" : "Default"}
+                          {inheritLabel !== undefined ? t("modelPicker.sameAsAbove") : t("modelPicker.default")}
                         </span>
                         <span className="ml-auto min-w-0 truncate pl-2 text-right text-xs text-muted-foreground">
                           {inheritLabel ?? defaultLabel}
@@ -337,9 +355,11 @@ export function ModelPicker({
                           <span className="min-w-0 flex-1 break-words text-[13px] font-medium leading-tight">{model.name}</span>
                           <span className="flex shrink-0 items-center gap-1 text-[11px] tabular-nums text-muted-foreground">
                             {context?.replace(/ context$/, "")}
-                            {model.dimensions ? `${model.dimensions.toLocaleString("en-US")} dimensions` : null}
+                            {model.dimensions
+                              ? t("modelPicker.dimensions", { count: model.dimensions, value: format.number(model.dimensions) })
+                              : null}
                             {model.reasoning ? (
-                              <Brain className="!size-3" aria-label="Reasoning" />
+                              <Brain className="!size-3" aria-label={t("modelPicker.reasoning")} />
                             ) : null}
                           </span>
                           <Check

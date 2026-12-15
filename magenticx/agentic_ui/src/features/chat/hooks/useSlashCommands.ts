@@ -1,3 +1,4 @@
+import { i18n } from "@/shared/lib/i18n";
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type RefObject } from "react";
 
 import {
@@ -137,7 +138,7 @@ export function useSlashCommands({
   const select = useCallback(
     (command: SlashCommand) => {
       if (!command.available) {
-        notify(`/${command.name} isn't available`, command.unavailableReason ?? undefined);
+        notify(i18n.t("chat:slash.unavailable", { name: command.name }), command.unavailableReason ?? undefined);
         return;
       }
       if (!token) return;

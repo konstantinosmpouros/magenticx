@@ -7,6 +7,7 @@ import {
   updateCustomServer,
 } from "@/shared/lib/api";
 import { ApiError } from "@/shared/lib/http";
+import { i18n } from "@/shared/lib/i18n";
 import { isQuietPopupOutcome } from "@/shared/lib/popupAuth";
 import { customServerId, providerRejectionMessage } from "@/shared/lib/providers";
 import { toastError } from "@/shared/lib/toast";
@@ -17,8 +18,7 @@ import { useStepUp } from "@/shared/hooks/useStepUp";
 import { useBusyIds } from "@/features/settings/hooks/useBusyIds";
 import { useProviderListCache } from "@/features/settings/hooks/useProviderListCache";
 import {
-  modelCountLabel,
-  PROVIDER_REMOVED_DESCRIPTION,
+  providerRemovedDescription,
   windowKnownClosed,
 } from "@/features/settings/lib/providerRows";
 
@@ -38,11 +38,13 @@ const FIELD_OF_CODE: Record<string, CustomServerField> = {
   provider_key_rejected: "apiKey",
 };
 
-const DEFAULT_MESSAGES: Record<CustomServerField, string> = {
-  baseUrl: "This address can't be used. Use the server's public http:// or https:// address.",
-  name: "You already have a server with this name.",
-  apiKey: "The server rejected this key. Nothing was saved: check it and try again.",
-};
+/** The form's message per field when the bridge sends none, in the language on screen. */
+const defaultMessage = (field: CustomServerField): string =>
+  field === "baseUrl"
+    ? i18n.t("settings:providers.serverErrors.baseUrl")
+    : field === "name"
+      ? i18n.t("settings:providers.serverErrors.name")
+      : i18n.t("settings:providers.serverErrors.apiKey");
 
 /** A refusal the form shows in place (a bad URL, a taken name, a rejected key, the limit), or null. */
 function invalidOutcome(error: unknown): CustomServerOutcome | null {
@@ -52,10 +54,10 @@ function invalidOutcome(error: unknown): CustomServerOutcome | null {
   if (error.status === 422 && field) {
     if (field === "apiKey") {
       // Our sentence, and under it the server's own words when it gave any.
-      return { kind: "invalid", field, message: DEFAULT_MESSAGES.apiKey, providerMessage: providerRejectionMessage(error) };
+      return { kind: "invalid", field, message: defaultMessage("apiKey"), providerMessage: providerRejectionMessage(error) };
     }
     const message = typeof error.detailObject?.message === "string" ? error.detailObject.message : "";
-    return { kind: "invalid", field, message: message || DEFAULT_MESSAGES[field] };
+    return { kind: "invalid", field, message: message || defaultMessage(field) };
   }
   if (error.status === 409 && code === "custom_server_limit") {
     return { kind: "invalid", field: null, message: error.message };
@@ -93,20 +95,20 @@ export function useCustomServers(userId: string | null, providers: readonly Prov
             : await createCustomServer(userId, server);
           put(saved);
           toast({
-            title: `${saved.name} added`,
+            title: i18n.t("settings:providers.toast.serverAdded", { name: saved.name }),
             description:
               saved.state === "configured"
-                ? "It could not be reached to test it. Try Test in a moment."
+                ? i18n.t("settings:providers.toast.serverAddedUnreachable")
                 : saved.state === "active"
-                  ? `Tested and turned on: ${modelCountLabel(saved.modelCount)} ready to pick.`
-                  : `${modelCountLabel(saved.modelCount)}. Turn it on to use them.`,
+                  ? i18n.t("settings:providers.toast.serverAddedActive", { count: saved.modelCount })
+                  : i18n.t("settings:providers.toast.serverAddedOff", { count: saved.modelCount }),
           });
           return { kind: "saved", provider: saved };
         } catch (error) {
           if (isQuietPopupOutcome(error)) return { kind: "cancelled" };
           const invalid = invalidOutcome(error);
           if (invalid) return invalid;
-          toastError(toast, "Could not add the server", error);
+          toastError(toast, i18n.t("settings:providers.toast.serverAddFailed"), error);
           return { kind: "invalid", field: null, message: "" };
         }
       });
@@ -129,11 +131,11 @@ export function useCustomServers(userId: string | null, providers: readonly Prov
           });
           put(saved);
           toast({
-            title: `${saved.name} saved`,
+            title: i18n.t("settings:providers.toast.serverSaved", { name: saved.name }),
             description: moving
               ? saved.state === "configured"
-                ? "The new address could not be reached to test it."
-                : "Tested at its new address. Turn it on to use its models."
+                ? i18n.t("settings:providers.toast.serverMovedUnreachable")
+                : i18n.t("settings:providers.toast.serverMovedTested")
               : undefined,
           });
           return { kind: "saved", provider: saved };
@@ -141,7 +143,7 @@ export function useCustomServers(userId: string | null, providers: readonly Prov
           if (isQuietPopupOutcome(error)) return { kind: "cancelled" };
           const invalid = invalidOutcome(error);
           if (invalid) return invalid;
-          toastError(toast, `Could not save ${provider.name}`, error);
+          toastError(toast, i18n.t("settings:providers.toast.saveFailed", { name: provider.name }), error);
           return { kind: "invalid", field: null, message: "" };
         }
       });
@@ -160,7 +162,7 @@ export function useCustomServers(userId: string | null, providers: readonly Prov
           put(await setCustomServerModelContext(userId, customServerId(provider.id), model, contextWindow));
           return true;
         } catch (error) {
-          toastError(toast, `Could not save the context window of ${model}`, error);
+          toastError(toast, i18n.t("settings:providers.toast.contextSaveFailed", { model }), error);
           return false;
         }
       });
@@ -182,11 +184,14 @@ export function useCustomServers(userId: string | null, providers: readonly Prov
         await stepUp.run(() => removeCustomServer(userId, customServerId(provider.id)), { required });
       } catch (error) {
         if (isQuietPopupOutcome(error)) return false;
-        toastError(toast, `Could not remove ${provider.name}`, error);
+        toastError(toast, i18n.t("settings:providers.toast.removeFailed", { name: provider.name }), error);
         throw error;
       }
       setList((prev) => prev.filter((item) => item.id !== provider.id));
-      toast({ title: `${provider.name} removed`, description: PROVIDER_REMOVED_DESCRIPTION });
+      toast({
+        title: i18n.t("settings:providers.toast.removed", { name: provider.name }),
+        description: providerRemovedDescription(),
+      });
       void invalidate();
       return true;
     },

@@ -9,6 +9,7 @@
  */
 import { useState, type ReactNode } from "react";
 import { ArrowLeft, ArrowRight, Check } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 import { cn } from "@/shared/lib/utils";
 import { BTN_GHOST, BTN_PRIMARY } from "@/shared/lib/consts/panel";
@@ -23,7 +24,7 @@ export function Wizard({
   initial = 0,
   step,
   onStepChange,
-  doneLabel = "Done",
+  doneLabel,
 }: {
   /** Renders the header; put the given stepper under the title (`PanelHeader` children). */
   header: (stepper: ReactNode) => ReactNode;
@@ -35,6 +36,7 @@ export function Wizard({
   onStepChange?: (index: number) => void;
   doneLabel?: string;
 }) {
+  const { t } = useTranslation("common");
   const clamp = (i: number) => Math.max(0, Math.min(i, steps.length - 1));
   const [own, setOwn] = useState(() => clamp(initial));
   const [dirn, setDirn] = useState(1);
@@ -73,13 +75,13 @@ export function Wizard({
           disabled={at === 0}
           className={cn(BTN_GHOST, "-ml-2.5 disabled:pointer-events-none disabled:opacity-0")}
         >
-          <ArrowLeft className="h-3.5 w-3.5" aria-hidden /> Back
+          <ArrowLeft className="h-3.5 w-3.5" aria-hidden /> {t("actions.back")}
         </button>
         <span
           className="flex-1 text-center text-xs tabular-nums text-muted-foreground"
           aria-live="polite"
         >
-          Step {at + 1} of {steps.length}
+          {t("wizard.position", { number: at + 1, count: steps.length })}
         </span>
         <button
           type="button"
@@ -88,11 +90,11 @@ export function Wizard({
         >
           {last ? (
             <>
-              <Check className="h-3.5 w-3.5" aria-hidden /> {doneLabel}
+              <Check className="h-3.5 w-3.5" aria-hidden /> {doneLabel ?? t("actions.done")}
             </>
           ) : (
             <>
-              Next <ArrowRight className="h-3.5 w-3.5" aria-hidden />
+              {t("wizard.next")} <ArrowRight className="h-3.5 w-3.5" aria-hidden />
             </>
           )}
         </button>

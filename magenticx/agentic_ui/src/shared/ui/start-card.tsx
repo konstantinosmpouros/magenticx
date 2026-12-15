@@ -1,5 +1,6 @@
 import { ArrowRight } from "lucide-react";
 import type { ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 
 import { cn } from "@/shared/lib/utils";
 
@@ -24,6 +25,7 @@ export function StartCard({
   /** The coach-mark tour's `data-tour` value for this card. */
   tour?: string;
 }) {
+  const { t } = useTranslation("common");
   return (
     <button
       type="button"
@@ -52,7 +54,7 @@ export function StartCard({
         <span className="mt-1 text-lg font-semibold tracking-tight text-foreground">{title}</span>
         <span className="text-sm leading-relaxed text-muted-foreground">{body}</span>
         <span className="mt-auto inline-flex items-center gap-1.5 pt-3 text-[13px] font-semibold text-primary">
-          Start
+          {t("startCard.start")}
           <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5" aria-hidden />
         </span>
       </div>

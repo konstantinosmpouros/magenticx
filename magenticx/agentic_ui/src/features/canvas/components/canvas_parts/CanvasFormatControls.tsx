@@ -17,6 +17,7 @@
  * these), each with a tooltip naming it and its shortcut.
  */
 import { useRef, useState, type ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 import type { IconType } from "react-icons";
 import {
   PiCaretDown,
@@ -144,19 +145,20 @@ function MarkButton({
 
 /** The four marks markdown keeps: bold, italic, strikethrough, inline code. */
 export function MarkButtons() {
+  const { t } = useTranslation(["canvas", "common"]);
   const mod = modKeyLabel();
   return (
     <>
-      <MarkButton nodeType={KEYS.bold} label="Bold" keys={`${mod}B`}>
+      <MarkButton nodeType={KEYS.bold} label={t("format.bold")} keys={`${mod}B`}>
         <PiTextB />
       </MarkButton>
-      <MarkButton nodeType={KEYS.italic} label="Italic" keys={`${mod}I`}>
+      <MarkButton nodeType={KEYS.italic} label={t("format.italic")} keys={`${mod}I`}>
         <PiTextItalic />
       </MarkButton>
-      <MarkButton nodeType={KEYS.strikethrough} label="Strikethrough" keys={`${mod}Shift+X`}>
+      <MarkButton nodeType={KEYS.strikethrough} label={t("format.strikethrough")} keys={`${mod}Shift+X`}>
         <PiTextStrikethrough />
       </MarkButton>
-      <MarkButton nodeType={KEYS.code} label="Code" keys={`${mod}E`}>
+      <MarkButton nodeType={KEYS.code} label={t("format.code")} keys={`${mod}E`}>
         <PiCode />
       </MarkButton>
     </>
@@ -165,12 +167,13 @@ export function MarkButtons() {
 
 /** Checklist: Plate's to-do toggle (the pill has it as its own button). */
 export function TodoButton() {
+  const { t } = useTranslation(["canvas", "common"]);
   const editor = useEditorRef();
   const state = useIndentTodoToolBarButtonState({ nodeType: KEYS.listTodo });
   const { props } = useIndentTodoToolBarButton(state);
   return (
     <ToolButton
-      label="Checklist"
+      label={t("blocks.checklist")}
       pressed={props.pressed}
       onClick={() =>
         isSelectingBlocks(editor) ? turnInto(editor, KEYS.listTodo) : props.onClick()
@@ -184,11 +187,11 @@ export function TodoButton() {
 type ListKind = typeof KEYS.ul | typeof KEYS.ol | typeof KEYS.listTodo;
 type ListToggle = { pressed: boolean; toggle: () => void };
 
-const LIST_KINDS: { kind: ListKind; label: string; icon: IconType }[] = [
-  { kind: KEYS.ul, label: "Bulleted list", icon: PiListBullets },
-  { kind: KEYS.ol, label: "Numbered list", icon: PiListNumbers },
-  { kind: KEYS.listTodo, label: "Checklist", icon: PiListChecks },
-];
+const LIST_KINDS = [
+  { kind: KEYS.ul as ListKind, labelKey: "blocks.bulleted", icon: PiListBullets },
+  { kind: KEYS.ol as ListKind, labelKey: "blocks.numbered", icon: PiListNumbers },
+  { kind: KEYS.listTodo as ListKind, labelKey: "blocks.checklist", icon: PiListChecks },
+] as const satisfies readonly { kind: ListKind; labelKey: string; icon: IconType }[];
 
 /** Which list the selection is in, and each kind's toggle (Plate's list hooks). */
 function useListToggles(): Record<ListKind, ListToggle> {
@@ -212,6 +215,7 @@ function useListToggles(): Record<ListKind, ListToggle> {
  * does. Shared by the selection bar's list menu and the pill's ⋯ menu.
  */
 export function ListMenuItems({ kinds }: { kinds?: ListKind[] }) {
+  const { t } = useTranslation(["canvas", "common"]);
   const editor = useEditorRef();
   const toggles = useListToggles();
   const [targets] = useState(() => {
@@ -241,9 +245,9 @@ export function ListMenuItems({ kinds }: { kinds?: ListKind[] }) {
           className="gap-2 [@media(pointer:coarse)]:min-h-11"
         >
           <item.icon className="size-4 text-muted-foreground" aria-hidden="true" />
-          <span className="flex-1">{item.label}</span>
+          <span className="flex-1">{t(item.labelKey)}</span>
           {toggles[item.kind].pressed ? (
-            <PiCheck className="size-4 text-primary" aria-label="Current" />
+            <PiCheck className="size-4 text-primary" aria-label={t("current")} />
           ) : null}
         </DropdownMenuItem>
       ))}
@@ -257,6 +261,7 @@ export function ListMenuItems({ kinds }: { kinds?: ListKind[] }) {
  * list; the kinds as menu items (`ListMenuItems`).
  */
 export function ListMenu({ side = "top" }: { side?: Side }) {
+  const { t } = useTranslation(["canvas", "common"]);
   const editor = useEditorRef();
   const toggles = useListToggles();
   const current = LIST_KINDS.find((item) => toggles[item.kind].pressed) ?? null;
@@ -264,12 +269,12 @@ export function ListMenu({ side = "top" }: { side?: Side }) {
 
   return (
     <DropdownMenu modal={false}>
-      <CanvasHint label={current ? current.label : "List"} side="top">
+      <CanvasHint label={current ? t(current.labelKey) : t("format.list")} side="top">
         <DropdownMenuTrigger
           // No preventDefault on pointerdown: Radix opens the menu on it.
           onPointerDown={() => rememberSelection(editor)}
           onMouseDown={keepSelection}
-          aria-label={current ? `List: ${current.label}` : "List"}
+          aria-label={current ? t("format.listCurrent", { kind: t(current.labelKey) }) : t("format.list")}
           data-active={current ? "" : undefined}
           className={CANVAS_TOOL_MENU_BUTTON}
         >
@@ -302,9 +307,10 @@ const TEXT_STYLES = CANVAS_BLOCK_KINDS.slice(0, 4);
  * its name and tooltip, and checked in the menu.
  */
 export function TextStyleMenu({ side = "top" }: { side?: Side }) {
+  const { t } = useTranslation(["canvas", "common"]);
   const editor = useEditorRef();
   const style = useEditorSelector((ed) => currentBlockKind(ed), []);
-  const label = CANVAS_BLOCK_KINDS.find((item) => item.kind === style)?.label ?? "Text";
+  const label = t(CANVAS_BLOCK_KINDS.find((item) => item.kind === style)?.labelKey ?? "blocks.text");
   const heading = style === KEYS.h1 || style === KEYS.h2 || style === KEYS.h3;
   // The targets are taken as the menu opens (see CanvasBlockMenuItems).
   const targets = useRef<{ ids: string[]; asBlocks: boolean } | null>(null);
@@ -322,12 +328,12 @@ export function TextStyleMenu({ side = "top" }: { side?: Side }) {
         targets.current = { ids: idsOf(targetBlocks(editor)), asBlocks: isSelectingBlocks(editor) };
       }}
     >
-      <CanvasHint label={`Text style: ${label}`} side="top">
+      <CanvasHint label={t("format.textStyle", { style: label })} side="top">
         <DropdownMenuTrigger
           // No preventDefault here: Radix opens the menu on this pointerdown.
           onPointerDown={() => rememberSelection(editor)}
           onMouseDown={keepSelection}
-          aria-label={`Text style: ${label}`}
+          aria-label={t("format.textStyle", { style: label })}
           data-active={heading ? "" : undefined}
           className={CANVAS_TOOL_MENU_BUTTON}
         >
@@ -359,10 +365,10 @@ export function TextStyleMenu({ side = "top" }: { side?: Side }) {
                 item.kind === KEYS.h3 && "font-semibold",
               )}
             >
-              {item.label}
+              {t(item.labelKey)}
             </span>
             {item.kind === style ? (
-              <PiCheck className="size-4 text-primary" aria-label="Current" />
+              <PiCheck className="size-4 text-primary" aria-label={t("current")} />
             ) : null}
           </DropdownMenuItem>
         ))}
@@ -373,6 +379,7 @@ export function TextStyleMenu({ side = "top" }: { side?: Side }) {
 
 /** Add, edit or remove the link on the selection: web and mail addresses only. */
 export function LinkButton({ side = "top" }: { side?: Side }) {
+  const { t } = useTranslation(["canvas", "common"]);
   const editor = useEditorRef();
   const current = useEditorSelector((ed) => selectedLinkUrl(ed), []);
   const [open, setOpen] = useState(false);
@@ -402,9 +409,9 @@ export function LinkButton({ side = "top" }: { side?: Side }) {
         }
       }}
     >
-      <CanvasHint label={current ? "Edit link" : "Link"} side="top">
+      <CanvasHint label={current ? t("format.editLink") : t("format.link")} side="top">
         <PopoverTrigger
-          aria-label={current ? "Edit link" : "Link"}
+          aria-label={current ? t("format.editLink") : t("format.link")}
           aria-pressed={Boolean(current)}
           onPointerDown={() => rememberSelection(editor)}
           onMouseDown={keepSelection}
@@ -426,7 +433,7 @@ export function LinkButton({ side = "top" }: { side?: Side }) {
       >
         <form onSubmit={submit} className="space-y-2">
           <label htmlFor="canvas-link-url" className="text-xs font-medium text-muted-foreground">
-            Link address
+            {t("format.linkAddress")}
           </label>
           <Input
             id="canvas-link-url"
@@ -437,6 +444,7 @@ export function LinkButton({ side = "top" }: { side?: Side }) {
               setDraft(event.target.value);
               setInvalid(false);
             }}
+            // eslint-disable-next-line no-restricted-syntax -- a URL scheme, not words
             placeholder="https://"
             aria-invalid={invalid}
             aria-describedby={invalid ? "canvas-link-error" : undefined}
@@ -444,7 +452,7 @@ export function LinkButton({ side = "top" }: { side?: Side }) {
           />
           {invalid ? (
             <p id="canvas-link-error" className="text-xs text-destructive">
-              Enter a web address (https://…) or an email link (mailto:…).
+              {t("format.linkInvalid")}
             </p>
           ) : null}
           <div className="flex justify-end gap-2 pt-1">
@@ -461,11 +469,11 @@ export function LinkButton({ side = "top" }: { side?: Side }) {
                 }}
               >
                 <PiLinkBreak className="size-4" aria-hidden="true" />
-                Remove
+                {t("common:actions.remove")}
               </Button>
             ) : null}
             <Button type="submit" size="sm">
-              {current ? "Update" : "Add link"}
+              {current ? t("format.updateLink") : t("format.addLink")}
             </Button>
           </div>
         </form>

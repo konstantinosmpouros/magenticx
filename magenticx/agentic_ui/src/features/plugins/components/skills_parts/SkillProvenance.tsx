@@ -1,4 +1,5 @@
 import { ExternalLink, GitCommitHorizontal, Scale } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 import { cn } from "@/shared/lib/utils";
 import { shortVersion } from "@/features/plugins/lib/skillPage";
@@ -30,6 +31,7 @@ export default function SkillProvenance({
   upstreamUrl,
   className,
 }: SkillProvenanceProps) {
+  const { t } = useTranslation("plugins");
   return (
     <div
       className={cn(
@@ -41,7 +43,7 @@ export default function SkillProvenance({
       {commit ? (
         <span className="inline-flex items-center gap-1 font-mono tabular-nums" title={commit}>
           <GitCommitHorizontal className="h-3 w-3 shrink-0" aria-hidden />
-          <span className="sr-only">Version </span>
+          <span className="sr-only">{t("provenance.version")} </span>
           {shortVersion(commit)}
         </span>
       ) : null}
@@ -50,7 +52,7 @@ export default function SkillProvenance({
       {licence ? (
         <span className="inline-flex items-center gap-1">
           <Scale className="h-3 w-3 shrink-0" aria-hidden />
-          <span className="sr-only">Licence: </span>
+          <span className="sr-only">{t("provenance.licence")} </span>
           {licence}
         </span>
       ) : null}
@@ -61,9 +63,9 @@ export default function SkillProvenance({
           rel="noopener noreferrer"
           className="inline-flex items-center gap-1 rounded-sm underline-offset-2 transition-colors hover:text-foreground hover:underline focus-ring"
         >
-          View source
+          {t("provenance.viewSource")}
           <ExternalLink className="h-3 w-3 shrink-0" aria-hidden />
-          <span className="sr-only">(opens in a new tab)</span>
+          <span className="sr-only">{t("key.opensNewTab")}</span>
         </a>
       ) : null}
     </div>

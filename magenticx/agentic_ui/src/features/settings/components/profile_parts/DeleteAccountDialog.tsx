@@ -1,5 +1,6 @@
 import { useEffect, useId, useState } from "react";
 import { AlertTriangle, Check, Loader2, ShieldCheck } from "lucide-react";
+import { Trans, useTranslation } from "react-i18next";
 
 import {
   Dialog,
@@ -22,12 +23,10 @@ import { confirmationMatches, formatDeletionDate } from "@/features/settings/lib
 // is passed. Built from the same dialog primitive and visual language.
 
 const WHAT_GOES = [
-  "Every conversation, message and attached file",
-  "Your custom agents, skills and memories",
-  "Scheduled tasks, shared links and settings",
-];
-
-const REAUTH_FAILED = "That sign-in didn't confirm it was you — it was cancelled or used another account.";
+  "deletion.whatGoes.chats",
+  "deletion.whatGoes.agents",
+  "deletion.whatGoes.rest",
+] as const;
 
 export function DeleteAccountDialog({
   open,
@@ -49,6 +48,7 @@ export function DeleteAccountDialog({
   onReauthenticate: () => void;
   onConfirm: (typed: string) => void;
 }) {
+  const { t } = useTranslation(["settings", "common"]);
   const [typed, setTyped] = useState("");
   const inputId = useId();
   const hintId = useId();
@@ -73,11 +73,14 @@ export function DeleteAccountDialog({
               <AlertTriangle size={17} aria-hidden />
             </span>
             <div className="min-w-0 space-y-1.5 text-left">
-              <DialogTitle className="text-base">Delete your account?</DialogTitle>
+              <DialogTitle className="text-base">{t("deletion.dialogTitle")}</DialogTitle>
               <DialogDescription className="text-sm leading-relaxed">
-                Every device is signed out now, and the account is deleted for good on{" "}
-                <span className="font-medium text-foreground">{deleteOn}</span>. Until then, signing in
-                lets you cancel.
+                <Trans
+                  t={t}
+                  i18nKey="deletion.dialogBody"
+                  values={{ date: deleteOn }}
+                  components={{ date: <span className="font-medium text-foreground" /> }}
+                />
               </DialogDescription>
             </div>
           </div>
@@ -87,12 +90,16 @@ export function DeleteAccountDialog({
           {WHAT_GOES.map((item) => (
             <li key={item} className="flex items-start gap-2">
               <span className="mt-[0.45rem] h-1 w-1 shrink-0 rounded-full bg-muted-foreground/70" aria-hidden />
-              {item}
+              {t(item)}
             </li>
           ))}
         </ul>
         <p className="text-xs text-muted-foreground">
-          Want a copy? Use <span className="font-medium text-foreground">Export data</span> on this page first.
+          <Trans
+            t={t}
+            i18nKey="deletion.copyFirst"
+            components={{ strong: <span className="font-medium text-foreground" /> }}
+          />
         </p>
 
         {needsReauth ? (
@@ -100,12 +107,12 @@ export function DeleteAccountDialog({
             <div className="flex items-start gap-2.5">
               <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
               <p className="text-sm text-foreground">
-                For your security, sign in with Microsoft again to confirm it's you.
+                {t("deletion.reauthPrompt")}
               </p>
             </div>
             {reauthFailed ? (
               <p role="alert" className="text-sm text-destructive">
-                {REAUTH_FAILED}
+                {t("deletion.reauthFailed")}
               </p>
             ) : null}
             <button
@@ -113,16 +120,21 @@ export function DeleteAccountDialog({
               onClick={onReauthenticate}
               className="inline-flex h-10 items-center gap-2 rounded-xl border border-border/60 bg-background/60 px-3.5 text-sm font-medium text-foreground transition-colors hover:bg-[hsl(var(--hover-surface))] focus-ring"
             >
-              Sign in again
+              {t("deletion.signInAgain")}
             </button>
           </div>
         ) : (
           <div className="space-y-2">
             <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-              <Check className="h-3.5 w-3.5" aria-hidden /> Signed in recently — confirmed it's you.
+              <Check className="h-3.5 w-3.5" aria-hidden /> {t("deletion.reauthDone")}
             </p>
             <label htmlFor={inputId} className="block text-sm font-medium text-foreground">
-              Type <span className="font-semibold">{expected}</span> to confirm
+              <Trans
+                t={t}
+                i18nKey="deletion.typeToConfirm"
+                values={{ expected }}
+                components={{ strong: <span className="font-semibold" /> }}
+              />
             </label>
             <Input
               id={inputId}
@@ -135,7 +147,7 @@ export function DeleteAccountDialog({
               className="h-10 rounded-xl"
             />
             <p id={hintId} className="text-xs text-muted-foreground">
-              This is the email of the account being deleted.
+              {t("deletion.typeHint")}
             </p>
           </div>
         )}
@@ -153,7 +165,7 @@ export function DeleteAccountDialog({
             disabled={submitting}
             className="h-10 rounded-full border border-border/60 bg-background/60 px-4 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground focus-ring disabled:opacity-60"
           >
-            Cancel
+            {t("common:actions.cancel")}
           </button>
           <button
             type="button"
@@ -167,7 +179,7 @@ export function DeleteAccountDialog({
             )}
           >
             {submitting ? <Loader2 size={14} className="animate-spin" aria-hidden /> : null}
-            Delete my account
+            {t("deletion.confirm")}
           </button>
         </DialogFooter>
       </DialogContent>

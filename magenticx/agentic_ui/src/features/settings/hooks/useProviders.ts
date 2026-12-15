@@ -2,6 +2,7 @@ import { useCallback } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 
 import { removeProvider, saveProviderKey, setProviderEnabled, testProvider } from "@/shared/lib/api";
+import { i18n } from "@/shared/lib/i18n";
 import { isQuietPopupOutcome } from "@/shared/lib/popupAuth";
 import { isProviderKeyRejected, providerRejectionMessage } from "@/shared/lib/providers";
 import { toastError } from "@/shared/lib/toast";
@@ -12,8 +13,7 @@ import { useStepUp } from "@/shared/hooks/useStepUp";
 import { useBusyIds } from "@/features/settings/hooks/useBusyIds";
 import { useProviderListCache } from "@/features/settings/hooks/useProviderListCache";
 import {
-  modelCountLabel,
-  PROVIDER_REMOVED_DESCRIPTION,
+  providerRemovedDescription,
   windowKnownClosed,
 } from "@/features/settings/lib/providerRows";
 
@@ -61,19 +61,19 @@ export function useProviders(userId: string | null) {
           );
           put(saved);
           toast({
-            title: `${provider.name} key saved`,
+            title: i18n.t("settings:providers.toast.keySaved", { name: provider.name }),
             description:
               saved.state === "configured"
-                ? `${provider.name} could not be reached to test it. Try Test in a moment.`
+                ? i18n.t("settings:providers.toast.keySavedUnreachable", { name: provider.name })
                 : saved.state === "active"
-                  ? "Tested and turned on: its models are ready to pick."
-                  : "Tested. Turn it on to use its models.",
+                  ? i18n.t("settings:providers.toast.keySavedActive")
+                  : i18n.t("settings:providers.toast.keySavedTested"),
           });
           return { kind: "saved" };
         } catch (error) {
           if (isQuietPopupOutcome(error)) return { kind: "cancelled" };
           if (isProviderKeyRejected(error)) return { kind: "rejected", providerMessage: providerRejectionMessage(error) };
-          toastError(toast, `Could not save the ${provider.name} key`, error);
+          toastError(toast, i18n.t("settings:providers.toast.keySaveFailed", { name: provider.name }), error);
           return { kind: "failed" };
         }
       });
@@ -95,20 +95,20 @@ export function useProviders(userId: string | null) {
           toast({
             title:
               saved.state === "broken"
-                ? `${provider.name} rejected the key`
+                ? i18n.t("settings:providers.toast.testRejected", { name: provider.name })
                 : saved.state === "configured"
-                  ? `${provider.name} could not be reached`
-                  : `${provider.name} works`,
+                  ? i18n.t("settings:providers.toast.testUnreachable", { name: provider.name })
+                  : i18n.t("settings:providers.toast.testWorks", { name: provider.name }),
             description:
               saved.state === "broken"
-                ? "Replace the key to use its models again."
+                ? i18n.t("settings:providers.toast.testRejectedBody")
                 : saved.state === "configured"
-                  ? "The key is kept. Try again in a moment."
-                  : `${modelCountLabel(saved.modelCount)} to pick from.`,
+                  ? i18n.t("settings:providers.toast.testUnreachableBody")
+                  : i18n.t("settings:providers.toast.testWorksBody", { count: saved.modelCount }),
             ...(saved.state === "broken" ? { variant: "destructive" as const } : {}),
           });
         } catch (error) {
-          toastError(toast, `Could not test ${provider.name}`, error);
+          toastError(toast, i18n.t("settings:providers.toast.testFailed", { name: provider.name }), error);
         }
       });
       void invalidate();
@@ -132,7 +132,13 @@ export function useProviders(userId: string | null) {
           put(await setProviderEnabled(userId, provider.id, enabled));
         } catch (error) {
           setList((prev) => prev.map((item) => (item.id === provider.id ? { ...item, state: before } : item)));
-          toastError(toast, `Could not turn ${provider.name} ${enabled ? "on" : "off"}`, error);
+          toastError(
+            toast,
+            enabled
+              ? i18n.t("settings:providers.toast.turnOnFailed", { name: provider.name })
+              : i18n.t("settings:providers.toast.turnOffFailed", { name: provider.name }),
+            error,
+          );
         }
       });
       void invalidate();
@@ -152,7 +158,7 @@ export function useProviders(userId: string | null) {
         await stepUp.run(() => removeProvider(userId, provider.id), { required });
       } catch (error) {
         if (isQuietPopupOutcome(error)) return false;
-        toastError(toast, `Could not remove ${provider.name}`, error);
+        toastError(toast, i18n.t("settings:providers.toast.removeFailed", { name: provider.name }), error);
         throw error;
       }
       setList((prev) =>
@@ -171,7 +177,10 @@ export function useProviders(userId: string | null) {
             : item,
         ),
       );
-      toast({ title: `${provider.name} removed`, description: PROVIDER_REMOVED_DESCRIPTION });
+      toast({
+        title: i18n.t("settings:providers.toast.removed", { name: provider.name }),
+        description: providerRemovedDescription(),
+      });
       void invalidate();
       return true;
     },
@@ -185,7 +194,7 @@ export function useProviders(userId: string | null) {
     providers: query.data ?? null,
     /** True only for the first load; a refetch keeps the list on screen. */
     loading: Boolean(userId) && query.isPending,
-    error: query.error ? query.error.message || "Could not load your providers." : null,
+    error: query.error ? query.error.message || i18n.t("settings:providers.toast.loadFailed") : null,
     retry,
     saveKey,
     test,

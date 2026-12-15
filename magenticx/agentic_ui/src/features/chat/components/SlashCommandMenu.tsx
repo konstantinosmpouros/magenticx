@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useEffect, useRef } from "react";
 import { motion } from "framer-motion";
 import { Lock, Workflow, Zap } from "lucide-react";
@@ -22,6 +23,7 @@ import { usePanelMotion } from "@/shared/lib/motion/panels";
  * ("Workflow builder") beside its description.
  */
 export function SlashCommandMenu({ slash }: { slash: SlashComposer }) {
+  const { t } = useTranslation("chat");
   // Opens and closes with the shared popover motion, from the composer below it.
   const { popover } = usePanelMotion();
   const active = slash.items[Math.min(slash.activeIndex, slash.items.length - 1)];
@@ -57,11 +59,11 @@ export function SlashCommandMenu({ slash }: { slash: SlashComposer }) {
         <CommandList
           ref={listRef}
           id="slash-command-menu"
-          aria-label="Slash commands"
+          aria-label={t("slash.aria")}
           className="scrollbar-muted p-1"
           style={{ maxHeight: listMaxHeight }}
         >
-          <CommandGroup heading="Commands" className="[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:text-muted-foreground">
+          <CommandGroup heading={t("slash.heading")} className="[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:text-muted-foreground">
             {slash.items.map((command, index) => (
               <CommandItem
                 key={command.name}
@@ -88,17 +90,17 @@ export function SlashCommandMenu({ slash }: { slash: SlashComposer }) {
                 {command.kind === "agent" && command.available ? (
                   <span
                     className="mt-0.5 inline-flex shrink-0 items-center gap-1 rounded-full bg-primary/10 px-1.5 py-0.5 text-[11px] font-medium text-primary"
-                    title={`Runs on ${command.agentName ?? "another agent"}`}
+                    title={t("slash.runsOn", { name: command.agentName ?? t("slash.anotherAgent") })}
                   >
                     <Workflow className="h-3 w-3" aria-hidden />
-                    {command.agentName ?? "Agent"}
+                    {command.agentName ?? t("slash.agent")}
                   </span>
                 ) : null}
                 {command.kind === "action" ? (
-                  <Zap className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-label="Runs in the app" />
+                  <Zap className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-label={t("slash.runsInApp")} />
                 ) : null}
                 {command.readOnly ? (
-                  <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-label="Read-only" />
+                  <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-label={t("slash.readOnly")} />
                 ) : null}
               </CommandItem>
             ))}

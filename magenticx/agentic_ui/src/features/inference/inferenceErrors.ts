@@ -1,3 +1,4 @@
+import { i18n } from "@/shared/lib/i18n";
 import { providerBlockFrom } from "@/shared/lib/providers";
 import { toastError } from "@/shared/lib/toast";
 import { useProviderBlockStore } from "@/shared/stores/providerBlockStore";
@@ -9,20 +10,18 @@ type ApiErrorLike = Error & {
   detailObject?: Record<string, unknown>;
 };
 
-const INFERENCE_RATE_LIMIT_TITLE = "Agent run limit reached";
-const INFERENCE_RATE_LIMIT_DESCRIPTION =
-  "You have reached the maximum number of agent runs per minute. Please wait a few seconds and try again.";
-
 export function isInferenceRateLimitError(error: unknown): boolean {
   return typeof error === "object" && error !== null && (error as ApiErrorLike).status === 429;
 }
 
 /** "in 12 minutes" / "in a minute" / "in a moment": when a refused build may try again. */
 export function retryAfterPhrase(seconds: number | undefined): string {
-  if (!seconds || !Number.isFinite(seconds) || seconds <= 0) return "in a moment";
-  if (seconds < 60) return "in a minute";
+  if (!seconds || !Number.isFinite(seconds) || seconds <= 0) return i18n.t("inference:retryAfter.moment");
+  if (seconds < 60) return i18n.t("inference:retryAfter.minute");
   const minutes = Math.ceil(seconds / 60);
-  return minutes >= 60 ? "in an hour" : `in ${minutes} minutes`;
+  return minutes >= 60
+    ? i18n.t("inference:retryAfter.hour")
+    : i18n.t("inference:retryAfter.minutes", { count: minutes });
 }
 
 /**
@@ -37,19 +36,21 @@ function workflowBuildErrorCopy(error: ApiErrorLike): { title: string; descripti
     const retryAfter =
       typeof error.detailObject?.retryAfter === "number" ? error.detailObject.retryAfter : error.retryAfterSeconds;
     return {
-      title: "Workflow build limit reached",
-      description: `You can start up to 10 workflow builds an hour. Try again ${retryAfterPhrase(retryAfter)}.`,
+      title: i18n.t("inference:startErrors.buildLimit.title"),
+      description: i18n.t("inference:startErrors.buildLimit.description", {
+        when: retryAfterPhrase(retryAfter),
+      }),
     };
   }
   const detail = (error.detail ?? error.message ?? "").trim();
   if (error.status === 400 && detail === "Unknown or inactive agent.") {
     return {
-      title: "The Workflow builder can't answer here",
-      description: "It only changes the draft of its last answer. Send /workflow to start a new build.",
+      title: i18n.t("inference:startErrors.builderWrongPlace.title"),
+      description: i18n.t("inference:startErrors.builderWrongPlace.description"),
     };
   }
   if (error.status === 503 && /command is unavailable|Builds can't be started/i.test(detail)) {
-    return { title: "Workflow builder unavailable", description: detail };
+    return { title: i18n.t("inference:startErrors.builderUnavailable"), description: detail };
   }
   return null;
 }
@@ -63,8 +64,8 @@ export function getInferenceStartErrorCopy(
   if (build) return build;
   if (isInferenceRateLimitError(error)) {
     return {
-      title: INFERENCE_RATE_LIMIT_TITLE,
-      description: INFERENCE_RATE_LIMIT_DESCRIPTION,
+      title: i18n.t("inference:startErrors.rateLimit.title"),
+      description: i18n.t("inference:startErrors.rateLimit.description"),
     };
   }
 

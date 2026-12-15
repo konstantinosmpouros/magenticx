@@ -10,6 +10,7 @@
  * the version chip in the document's byline, the one way in.
  */
 import type { ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 import {
   ArrowUpToLine,
   GitCompareArrows,
@@ -61,9 +62,10 @@ function Rows({
   onToggleCompare,
   onRestore,
 }: Omit<CanvasHistoryProps, "open" | "compact" | "onClose" | "onCompare">) {
+  const { t } = useTranslation("canvas");
   if (versions === null || (loading && versions.length === 0)) {
     return (
-      <div className="space-y-3 px-4 py-3" aria-busy="true" aria-label="Loading versions">
+      <div className="space-y-3 px-4 py-3" aria-busy="true" aria-label={t("versions.loading")}>
         <Skeleton className="h-12 w-full" />
         <Skeleton className="h-12 w-full" />
         <Skeleton className="h-12 w-5/6" />
@@ -83,11 +85,11 @@ function Rows({
             onClick={() => onView(latest)}
           >
             <ArrowUpToLine className="size-3.5" aria-hidden="true" />
-            Back to the latest version
+            {t("versions.backToLatest")}
           </Button>
         </div>
       ) : null}
-      <ul className="space-y-1 px-2 py-2" aria-label="Versions">
+      <ul className="space-y-1 px-2 py-2" aria-label={t("versions.list")}>
         {versions.map((meta) => {
           const shown = meta.version === shownVersion;
           const ticked = compareSelection.includes(meta.version);
@@ -108,7 +110,7 @@ function Rows({
                   className="flex min-w-0 flex-1 items-start gap-3 rounded-lg px-2.5 py-2 text-left focus-ring [@media(pointer:coarse)]:py-3"
                 >
                   <span className="mt-px w-9 shrink-0 text-sm font-semibold tabular-nums text-foreground">
-                    v{meta.version}
+                    {t("versions.short", { version: meta.version })}
                   </span>
                   <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                     <span className="flex items-center gap-1.5 text-sm text-foreground">
@@ -116,16 +118,18 @@ function Rows({
                         className="size-3.5 shrink-0 text-muted-foreground"
                         aria-hidden="true"
                       />
-                      {meta.author === "agent" ? "Agent" : "You"}
+                      {meta.author === "agent" ? t("author.agent") : t("author.you")}
                       {meta.version === latest ? (
                         <span className="rounded bg-primary/12 px-1.5 text-[11px] font-medium text-primary">
-                          Latest
+                          {t("versions.latest")}
                         </span>
                       ) : null}
                     </span>
                     <span className="truncate text-xs text-muted-foreground">
                       {formatVersionMoment(meta.createdAt)}
-                      {meta.baseVersion !== null ? ` · from v${meta.baseVersion}` : ""}
+                      {meta.baseVersion !== null
+                        ? t("versions.from", { version: meta.baseVersion })
+                        : null}
                     </span>
                   </span>
                 </button>
@@ -133,7 +137,7 @@ function Rows({
                   <Checkbox
                     checked={ticked}
                     onCheckedChange={() => onToggleCompare(meta.version)}
-                    aria-label={`Select v${meta.version} to compare`}
+                    aria-label={t("versions.selectToCompare", { version: meta.version })}
                   />
                 </label>
               </div>
@@ -147,7 +151,7 @@ function Rows({
                     onClick={() => onRestore(meta.version)}
                   >
                     <RotateCcw className="size-3.5" aria-hidden="true" />
-                    {restoring ? "Restoring…" : "Restore this version"}
+                    {restoring ? t("versions.restoring") : t("versions.restore")}
                   </Button>
                 </div>
               ) : null}
@@ -160,6 +164,7 @@ function Rows({
 }
 
 function Footer({ selection, onCompare }: { selection: number[]; onCompare: () => void }) {
+  const { t } = useTranslation("canvas");
   const [a, b] = [...selection].sort((x, y) => x - y);
   return (
     <div className="border-t border-border/70 px-3 py-3">
@@ -170,7 +175,9 @@ function Footer({ selection, onCompare }: { selection: number[]; onCompare: () =
         onClick={onCompare}
       >
         <GitCompareArrows className="size-4" aria-hidden="true" />
-        {selection.length === 2 ? `Compare v${a} and v${b}` : "Tick two versions to compare"}
+        {selection.length === 2
+          ? t("versions.compareTwo", { a, b })
+          : t("versions.tickTwo")}
       </Button>
     </div>
   );
@@ -187,6 +194,7 @@ function Heading({ children }: { children: ReactNode }) {
 
 export function CanvasHistory(props: CanvasHistoryProps) {
   const { open, compact, compareSelection, onCompare, onClose } = props;
+  const { t } = useTranslation("canvas");
 
   if (compact) {
     return (
@@ -199,12 +207,12 @@ export function CanvasHistory(props: CanvasHistoryProps) {
           <div className="flex items-center justify-between px-4 pb-1 pt-4">
             <SheetTitle asChild>
               <span>
-                <Heading>Version history</Heading>
+                <Heading>{t("versions.history")}</Heading>
               </span>
             </SheetTitle>
             <button
               type="button"
-              aria-label="Close version history"
+              aria-label={t("versions.closeHistory")}
               onClick={onClose}
               className="flex size-11 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground focus-ring"
             >
@@ -212,7 +220,7 @@ export function CanvasHistory(props: CanvasHistoryProps) {
             </button>
           </div>
           <SheetDescription className="sr-only">
-            Read, compare or restore an earlier version of the document.
+            {t("versions.historyDescription")}
           </SheetDescription>
           <div className="min-h-0 flex-1 overflow-y-auto">
             <Rows {...props} />
@@ -226,14 +234,14 @@ export function CanvasHistory(props: CanvasHistoryProps) {
   if (!open) return null;
   return (
     <aside
-      aria-label="Version history"
+      aria-label={t("versions.history")}
       className="flex w-[min(20rem,45%)] shrink-0 flex-col border-l border-border/70 bg-background animate-in fade-in-0 slide-in-from-right-2 duration-200 motion-reduce:animate-none"
     >
       <div className="flex h-12 shrink-0 items-center justify-between pl-4 pr-2">
-        <Heading>Version history</Heading>
+        <Heading>{t("versions.history")}</Heading>
         <button
           type="button"
-          aria-label="Close version history"
+          aria-label={t("versions.closeHistory")}
           onClick={onClose}
           className="flex size-9 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground focus-ring [@media(pointer:coarse)]:size-11"
         >

@@ -2,6 +2,7 @@ import { useCallback, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 
 import { setAgentModelChoice } from "@/shared/lib/api";
+import { i18n } from "@/shared/lib/i18n";
 import { toastError } from "@/shared/lib/toast";
 import type { AgentModelChoice, AgentModelChoiceUpdate } from "@/shared/lib/types";
 import { toast } from "@/shared/hooks/use-toast";
@@ -35,7 +36,7 @@ export function useAgentModelSlots(userId: string | null, agentId: string | null
         const saved = await setAgentModelChoice(userId, agentId, update);
         queryClient.setQueryData<AgentModelChoice>(agentModelChoiceKey(userId, agentId), saved);
       } catch (error) {
-        toastError(toast, "Could not change the model", error);
+        toastError(toast, i18n.t("agents:model.toast.changeFailed"), error);
       } finally {
         setSaving(null);
       }
@@ -54,7 +55,7 @@ export function useAgentModelSlots(userId: string | null, agentId: string | null
   return {
     choice: choice.data ?? null,
     loading: Boolean(userId && agentId) && choice.isPending,
-    error: choice.error ? choice.error.message || "Could not load the agent's model." : null,
+    error: choice.error ? choice.error.message || i18n.t("agents:model.loadFailed") : null,
     retry,
     groups: models.data ?? [],
     modelsLoading: Boolean(userId) && models.isPending,

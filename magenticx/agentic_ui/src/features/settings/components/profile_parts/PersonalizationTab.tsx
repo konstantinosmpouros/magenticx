@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Check, ChevronDown, ChevronRight } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 import {
   DropdownMenu,
@@ -55,6 +56,7 @@ export default function PersonalizationTab({
   onOpenCustomInstructions,
   onSelectPersonality,
 }: PersonalizationTabProps) {
+  const { t } = useTranslation("settings");
   const searchPastConvs = userPreferences?.searchPastConvs === true;
   const useMemory = userPreferences?.useMemory !== false;
   const personality = normalizePersonality(userPreferences?.personality);
@@ -73,7 +75,7 @@ export default function PersonalizationTab({
 
   return (
     <div className="space-y-8">
-      <InfoCard title="Style">
+      <InfoCard title={t("personalization.style")}>
         <SoftPanel className="divide-y divide-border/40 overflow-hidden">
           <button
             type="button"
@@ -82,9 +84,9 @@ export default function PersonalizationTab({
             className="group flex w-full items-center justify-between gap-4 px-4 py-3 text-left transition-colors hover:bg-[hsl(var(--hover-surface))] focus-visible:outline-none focus-visible:bg-[hsl(var(--hover-surface))] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/60"
           >
             <span className="min-w-0">
-              <span className="block text-[13.5px] font-medium text-foreground">Custom instructions</span>
+              <span className="block text-[13.5px] font-medium text-foreground">{t("personalization.customInstructions")}</span>
               <span className="mt-0.5 block text-xs text-muted-foreground">
-                What agents should know about you and how to answer
+                {t("personalization.customInstructionsHint")}
               </span>
             </span>
             <span className="flex shrink-0 items-center gap-2">
@@ -94,7 +96,7 @@ export default function PersonalizationTab({
                   customInstructionsOn ? "bg-primary/15 text-primary" : "bg-muted text-muted-foreground",
                 )}
               >
-                {customInstructionsOn ? "On" : "Off"}
+                {customInstructionsOn ? t("personalization.on") : t("personalization.off")}
               </span>
               <ChevronRight
                 size={16}
@@ -108,8 +110,8 @@ export default function PersonalizationTab({
             className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
           >
             <span className="min-w-0">
-              <span className="block text-[13.5px] font-medium text-foreground">Personality</span>
-              <span className="mt-0.5 block text-xs text-muted-foreground">The tone agents answer in</span>
+              <span className="block text-[13.5px] font-medium text-foreground">{t("personalization.personality")}</span>
+              <span className="mt-0.5 block text-xs text-muted-foreground">{t("personalization.personalityHint")}</span>
             </span>
             {/* One button with the preset in use; its list opens under it, each preset
                 with its line and a tick on the one in use. */}
@@ -117,12 +119,18 @@ export default function PersonalizationTab({
               <DropdownMenuTrigger asChild>
                 <button
                   type="button"
-                  aria-label={`Personality: ${selectedPreset.label}`}
+                  aria-label={t("personalization.personalityLabel", {
+                    name: t(`personalization.presets.${selectedPreset.id}.label`),
+                  })}
                   disabled={preferencesSaving}
                   className="group flex h-9 shrink-0 items-center gap-2 rounded-xl border border-border/60 bg-background/40 px-3 text-left text-[13px] transition-colors hover:bg-[hsl(var(--hover-surface))] focus-ring disabled:cursor-not-allowed disabled:opacity-60 data-[state=open]:border-primary/70"
                 >
-                  <span className="font-medium text-foreground">{selectedPreset.label}</span>
-                  <span className="truncate text-xs text-muted-foreground">· {selectedPreset.description}</span>
+                  <span className="font-medium text-foreground">
+                    {t(`personalization.presets.${selectedPreset.id}.label`)}
+                  </span>
+                  <span className="truncate text-xs text-muted-foreground">·{" "}
+                    {t(`personalization.presets.${selectedPreset.id}.description`)}
+                  </span>
                   <ChevronDown
                     aria-hidden
                     className="ml-1 size-3.5 shrink-0 text-muted-foreground transition-transform duration-200 group-data-[state=open]:rotate-180"
@@ -143,8 +151,12 @@ export default function PersonalizationTab({
                       className="items-center justify-between gap-3 rounded-lg px-2.5 py-2"
                     >
                       <span className="min-w-0">
-                        <span className="block text-[13px] font-medium text-foreground">{preset.label}</span>
-                        <span className="block truncate text-xs text-muted-foreground">{preset.description}</span>
+                        <span className="block text-[13px] font-medium text-foreground">
+                          {t(`personalization.presets.${preset.id}.label`)}
+                        </span>
+                        <span className="block truncate text-xs text-muted-foreground">
+                          {t(`personalization.presets.${preset.id}.description`)}
+                        </span>
                       </span>
                       <Check
                         aria-hidden
@@ -159,19 +171,19 @@ export default function PersonalizationTab({
         </SoftPanel>
       </InfoCard>
 
-      <InfoCard title="Memory">
+      <InfoCard title={t("personalization.memory")}>
         <SoftPanel className="divide-y divide-border/40 overflow-hidden">
           <PrefToggleRow
-            title="Agent memory"
+            title={t("personalization.agentMemory")}
             tour="settings-memory"
-            description="Agents remember what matters about you across chats"
+            description={t("personalization.agentMemoryHint")}
             checked={useMemory}
             disabled={preferencesSaving}
             onToggle={onToggleUseMemory}
           />
           <PrefToggleRow
-            title="Reference chat history"
-            description="Agents can search your earlier chats"
+            title={t("personalization.history")}
+            description={t("personalization.historyHint")}
             checked={searchPastConvs}
             disabled={preferencesSaving}
             disabledReason={historyBlock ? searchModelLineText(historyBlock) : undefined}
@@ -185,7 +197,7 @@ export default function PersonalizationTab({
           <SearchModelRow
             choice={embedding.choice}
             loading={embedding.query.isPending}
-            error={embedding.query.isError && !embedding.choice ? "The search model could not be loaded." : null}
+            error={embedding.query.isError && !embedding.choice ? t("personalization.searchModelLoadFailed") : null}
             onRetry={() => void embedding.query.refetch()}
             providers={providers}
             onChoose={embedding.choose}

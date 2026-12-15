@@ -1,3 +1,4 @@
+import { i18n } from "@/shared/lib/i18n";
 import {
   foldPlanEvents,
   planStepDurationMs,
@@ -243,22 +244,23 @@ export function collectPlanAnswers(
 /** "2 of 5 done", or "Done · 5 steps" once every step is. */
 export function planProgressLabel(answer: Pick<PlanAnswer, "completed" | "total">): string {
   if (answer.total > 0 && answer.completed >= answer.total) {
-    return `Done · ${answer.total} step${answer.total === 1 ? "" : "s"}`;
+    return i18n.t("chat:plan.progressDone", { count: answer.total });
   }
-  return `${answer.completed} of ${answer.total} done`;
+  return i18n.t("chat:plan.progress", { completed: answer.completed, total: answer.total });
 }
 
-const STATE_WORDS: Record<PlanStepState, string> = {
-  done: "done",
-  active: "in progress",
-  stopped: "not finished",
-  pending: "not started",
-};
+const STATE_WORD_KEYS = {
+  done: "chat:plan.state.done",
+  active: "chat:plan.state.active",
+  stopped: "chat:plan.state.stopped",
+  pending: "chat:plan.state.pending",
+} as const satisfies Record<PlanStepState, string>;
 
 /** "Step 2 of 5, done in 0:12: Collect the prices" — a step's accessible name. */
 export function planStepLabel(step: PlanStep, index: number, total: number): string {
   const took = step.state === "done" ? formatStepDuration(step.durationMs) : null;
-  return `Step ${index + 1} of ${total}, ${STATE_WORDS[step.state]}${took ? ` in ${took}` : ""}: ${step.content}`;
+  const parts = { number: index + 1, total, state: i18n.t(STATE_WORD_KEYS[step.state]), content: step.content };
+  return took ? i18n.t("chat:plan.stepLabelTook", { ...parts, took }) : i18n.t("chat:plan.stepLabel", parts);
 }
 
 /** "0:12", "3:05", "1:02:05" — how long a step took. */

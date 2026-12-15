@@ -1,4 +1,5 @@
 import { AlertTriangle, Loader2, LogOut, RotateCcw } from "lucide-react";
+import { Trans, useTranslation } from "react-i18next";
 
 import type { PendingDeletion } from "@/shared/lib/types";
 import { formatDeletionDate } from "@/features/settings/lib/accountDeletion";
@@ -19,6 +20,7 @@ export function PendingDeletionScreen({
   pending: PendingDeletion;
   onLogout: () => void;
 }) {
+  const { t } = useTranslation("settings");
   const { cancel, cancelling, error } = usePendingDeletion(userId);
   const deleteOn = formatDeletionDate(pending.scheduledFor);
 
@@ -35,17 +37,18 @@ export function PendingDeletionScreen({
             </span>
             <div className="min-w-0 space-y-1.5">
               <h1 id="pending-deletion-title" className="text-lg font-semibold text-foreground">
-                Your account is scheduled for deletion
+                {t("pending.title")}
               </h1>
               <p className="text-sm leading-relaxed text-muted-foreground">
                 {pending.inProgress ? (
-                  "Deletion has started and can no longer be cancelled."
+                  t("pending.inProgress")
                 ) : (
-                  <>
-                    It will be permanently deleted on{" "}
-                    <span className="font-medium text-foreground">{deleteOn}</span>. Until then it is
-                    paused: nothing runs, and your shared links are hidden.
-                  </>
+                  <Trans
+                    t={t}
+                    i18nKey="pending.body"
+                    values={{ date: deleteOn }}
+                    components={{ date: <span className="font-medium text-foreground" /> }}
+                  />
                 )}
               </p>
             </div>
@@ -71,7 +74,7 @@ export function PendingDeletionScreen({
                 ) : (
                   <RotateCcw className="h-4 w-4" aria-hidden />
                 )}
-                Cancel deletion
+                {t("pending.cancel")}
               </button>
             ) : null}
             <button
@@ -81,7 +84,7 @@ export function PendingDeletionScreen({
               className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-border/60 bg-background/60 px-4 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground focus-ring disabled:opacity-60"
             >
               <LogOut className="h-4 w-4" aria-hidden />
-              Sign out
+              {t("pending.signOut")}
             </button>
           </div>
         </section>

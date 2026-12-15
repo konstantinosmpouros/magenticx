@@ -1,3 +1,6 @@
+import { i18n } from "@/shared/lib/i18n";
+import { formatNumber } from "@/shared/lib/i18n/format";
+
 export type AttachmentPreviewKind =
   "pdf" | "docx" | "xlsx" | "pptx" | "markdown" | "json" | "csv" | "code" | "text" | "unsupported";
 
@@ -73,7 +76,7 @@ function tooLarge(
     kind: "unsupported",
     previewable: false,
     label,
-    reason: `Preview is disabled for files larger than ${Math.round(limit / 1024 / 1024)} MB.`,
+    reason: i18n.t("attachments:reasons.tooLarge", { size: Math.round(limit / 1024 / 1024) }),
     requiresBlob: false,
   };
 }
@@ -88,8 +91,8 @@ export function classifyAttachmentPreview(
     return {
       kind: "unsupported",
       previewable: false,
-      label: "Image",
-      reason: "Images use the chat image viewer.",
+      label: i18n.t("attachments:kinds.image"),
+      reason: i18n.t("attachments:reasons.imageViewer"),
       requiresBlob: false,
     };
   }
@@ -103,10 +106,10 @@ export function classifyAttachmentPreview(
     ext === "docx"
   ) {
     return (
-      tooLarge(meta, OFFICE_PREVIEW_LIMIT_BYTES, "Word document") ?? {
+      tooLarge(meta, OFFICE_PREVIEW_LIMIT_BYTES, i18n.t("attachments:kinds.word")) ?? {
         kind: "docx",
         previewable: true,
-        label: "Word document",
+        label: i18n.t("attachments:kinds.word"),
         requiresBlob: false,
       }
     );
@@ -119,10 +122,10 @@ export function classifyAttachmentPreview(
     ext === "xlsm"
   ) {
     return (
-      tooLarge(meta, OFFICE_PREVIEW_LIMIT_BYTES, "Excel workbook") ?? {
+      tooLarge(meta, OFFICE_PREVIEW_LIMIT_BYTES, i18n.t("attachments:kinds.excel")) ?? {
         kind: "xlsx",
         previewable: true,
-        label: "Excel workbook",
+        label: i18n.t("attachments:kinds.excel"),
         requiresBlob: false,
       }
     );
@@ -135,10 +138,10 @@ export function classifyAttachmentPreview(
     ext === "pptx"
   ) {
     return (
-      tooLarge(meta, OFFICE_PREVIEW_LIMIT_BYTES, "PowerPoint deck") ?? {
+      tooLarge(meta, OFFICE_PREVIEW_LIMIT_BYTES, i18n.t("attachments:kinds.powerpoint")) ?? {
         kind: "pptx",
         previewable: true,
-        label: "PowerPoint deck",
+        label: i18n.t("attachments:kinds.powerpoint"),
         requiresBlob: false,
       }
     );
@@ -148,8 +151,8 @@ export function classifyAttachmentPreview(
     return {
       kind: "unsupported",
       previewable: false,
-      label: "Legacy Office file",
-      reason: "This legacy Office format cannot be previewed reliably in the browser.",
+      label: i18n.t("attachments:kinds.legacyOffice"),
+      reason: i18n.t("attachments:reasons.legacyOffice"),
       requiresBlob: false,
     };
   }
@@ -191,10 +194,10 @@ export function classifyAttachmentPreview(
 
   if (codeLanguages[ext]) {
     return (
-      tooLarge(meta, TEXT_PREVIEW_LIMIT_BYTES, "Code") ?? {
+      tooLarge(meta, TEXT_PREVIEW_LIMIT_BYTES, i18n.t("attachments:kinds.code")) ?? {
         kind: "code",
         previewable: true,
-        label: "Code",
+        label: i18n.t("attachments:kinds.code"),
         language: codeLanguages[ext],
         requiresBlob: true,
       }
@@ -203,10 +206,10 @@ export function classifyAttachmentPreview(
 
   if (mime.startsWith("text/") || textExtensions.has(ext)) {
     return (
-      tooLarge(meta, TEXT_PREVIEW_LIMIT_BYTES, "Text") ?? {
+      tooLarge(meta, TEXT_PREVIEW_LIMIT_BYTES, i18n.t("attachments:kinds.text")) ?? {
         kind: "text",
         previewable: true,
-        label: "Text",
+        label: i18n.t("attachments:kinds.text"),
         requiresBlob: true,
       }
     );
@@ -215,8 +218,8 @@ export function classifyAttachmentPreview(
   return {
     kind: "unsupported",
     previewable: false,
-    label: "File",
-    reason: "Preview is not available for this file type.",
+    label: i18n.t("attachments:kinds.file"),
+    reason: i18n.t("attachments:reasons.unsupported"),
     requiresBlob: false,
   };
 }
@@ -225,9 +228,14 @@ export function isAttachmentPreviewable(meta: AttachmentPreviewMeta): boolean {
   return classifyAttachmentPreview(meta).previewable;
 }
 
+/** One decimal in the interface language's separators: "2.0" / "2,0". */
+const oneDecimal = (value: number) =>
+  formatNumber(value, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+
+/** A size as "19 B" / "2.0 KB" / "1.5 MB", the number in the interface language's format. */
 export function formatBytes(size?: number) {
   if (typeof size !== "number" || Number.isNaN(size)) return "";
-  if (size < 1024) return `${size} B`;
-  if (size < 1024 * 1024) return `${(size / 1024).toFixed(1)} KB`;
-  return `${(size / 1024 / 1024).toFixed(1)} MB`;
+  if (size < 1024) return `${formatNumber(size)} B`;
+  if (size < 1024 * 1024) return `${oneDecimal(size / 1024)} KB`;
+  return `${oneDecimal(size / 1024 / 1024)} MB`;
 }

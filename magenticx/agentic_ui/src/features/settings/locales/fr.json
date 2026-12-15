@@ -1,0 +1,920 @@
+{
+  "languageDialog": {
+    "title": "Langue",
+    "description": "Menus et boutons. Les réponses du chat suivent la langue dans laquelle vous écrivez.",
+    "list": "Langues",
+    "auto": "Auto (navigateur)",
+    "savedLocallyTitle": "Enregistrée sur cet appareil uniquement",
+    "savedLocallyBody": "Nous n’avons pas pu l’enregistrer dans votre compte : vos autres appareils gardent leur langue.",
+    "failedTitle": "Impossible de changer la langue",
+    "failedBody": "Vérifiez votre connexion et réessayez.",
+    "searchPlaceholder": "Rechercher une langue…",
+    "searchAria": "Rechercher une langue",
+    "noMatch": "Aucune langue ne correspond à « {{query}} ».",
+    "current": "Actuelle"
+  },
+  "editProfile": {
+    "title": "Modifier le profil",
+    "close": "Fermer la modification du profil",
+    "changePhoto": "Changer la photo",
+    "removePhoto": "Supprimer la photo",
+    "displayName": "Nom affiché",
+    "namePlaceholder": "Votre nom",
+    "username": "Nom d’utilisateur",
+    "email": "E-mail",
+    "department": "Service",
+    "role": "Rôle",
+    "note": "Vous pouvez modifier votre nom et votre photo. Les autres informations proviennent de votre compte Microsoft.",
+    "useMicrosoftName": "Utiliser mon nom Microsoft",
+    "photoType": "Utilisez une image PNG, JPEG ou WebP.",
+    "photoTooLarge": "Cette photo est trop volumineuse. Utilisez-en une de moins de 5 Mo.",
+    "photoSaved": "Photo enregistrée",
+    "photoSaveFailed": "Impossible d’enregistrer votre photo",
+    "nameReset": "Votre nom Microsoft est rétabli",
+    "nameSaved": "Nom enregistré",
+    "nameSaveFailed": "Impossible d’enregistrer votre nom",
+    "photoRemoved": "Photo supprimée",
+    "photoRemoveFailed": "Impossible de supprimer votre photo"
+  },
+  "providers": {
+    "actions": {
+      "test": "Tester la connexion",
+      "addKey": "Ajouter la clé",
+      "replaceKey": "Remplacer la clé"
+    },
+    "modelCount_one": "{{count}} modèle",
+    "modelCount_many": "{{count}} modèles",
+    "modelCount_other": "{{count}} modèles",
+    "removedBody": "Sa clé est supprimée et ses modèles cessent de fonctionner.",
+    "facts": {
+      "needsKey": "Ajoutez votre clé API pour utiliser ses modèles.",
+      "noKey": "Aucune clé requise : configurez-le pour le tester.",
+      "notTested": "Pas encore testé",
+      "rejectedOn": "Refusée le {{date}}",
+      "rejected": "Refusée par le fournisseur",
+      "testedOn": "testée le {{date}}",
+      "workspace": "espace de travail {{id}}",
+      "keyEnds": "la clé se termine par {{hint}}",
+      "addedOn": "ajoutée le {{date}}"
+    },
+    "contextSource": {
+      "server": "depuis le serveur",
+      "modelsDev": "depuis models.dev",
+      "user": "défini par vous"
+    },
+    "toast": {
+      "keySaved": "Clé {{name}} enregistrée",
+      "keySavedUnreachable": "{{name}} est injoignable pour le test. Réessayez Tester dans un instant.",
+      "keySavedActive": "Testé et activé : ses modèles sont prêts à être choisis.",
+      "keySavedTested": "Testé. Activez-le pour utiliser ses modèles.",
+      "keySaveFailed": "Impossible d’enregistrer la clé {{name}}",
+      "testRejected": "{{name}} a refusé la clé",
+      "testUnreachable": "{{name}} est injoignable",
+      "testWorks": "{{name}} fonctionne",
+      "testRejectedBody": "Remplacez la clé pour utiliser à nouveau ses modèles.",
+      "testUnreachableBody": "La clé est conservée. Réessayez dans un instant.",
+      "testWorksBody_one": "{{count}} modèle disponible.",
+      "testWorksBody_many": "{{count}} modèles disponibles.",
+      "testWorksBody_other": "{{count}} modèles disponibles.",
+      "testFailed": "Impossible de tester {{name}}",
+      "turnOnFailed": "Impossible d’activer {{name}}",
+      "turnOffFailed": "Impossible de désactiver {{name}}",
+      "removeFailed": "Impossible de supprimer {{name}}",
+      "removed": "{{name}} supprimé",
+      "loadFailed": "Impossible de charger vos fournisseurs.",
+      "serverAdded": "{{name}} ajouté",
+      "serverAddedUnreachable": "Il est injoignable pour le test. Réessayez Tester dans un instant.",
+      "serverAddedActive_one": "Testé et activé : {{count}} modèle prêt à être choisi.",
+      "serverAddedActive_many": "Testé et activé : {{count}} modèles prêts à être choisis.",
+      "serverAddedActive_other": "Testé et activé : {{count}} modèles prêts à être choisis.",
+      "serverAddedOff_one": "{{count}} modèle. Activez-le pour l’utiliser.",
+      "serverAddedOff_many": "{{count}} modèles. Activez-le pour les utiliser.",
+      "serverAddedOff_other": "{{count}} modèles. Activez-le pour les utiliser.",
+      "serverAddFailed": "Impossible d’ajouter le serveur",
+      "serverSaved": "{{name}} enregistré",
+      "serverMovedUnreachable": "La nouvelle adresse est injoignable pour le test.",
+      "serverMovedTested": "Testé à sa nouvelle adresse. Activez-le pour utiliser ses modèles.",
+      "saveFailed": "Impossible d’enregistrer {{name}}",
+      "contextSaveFailed": "Impossible d’enregistrer la fenêtre de contexte de {{model}}"
+    },
+    "serverErrors": {
+      "baseUrl": "Cette adresse ne peut pas être utilisée. Utilisez l’adresse publique http:// ou https:// du serveur.",
+      "name": "Vous avez déjà un serveur portant ce nom.",
+      "apiKey": "Le serveur a refusé cette clé. Rien n’a été enregistré : vérifiez-la et réessayez.",
+      "urlEmpty": "Saisissez l’adresse du serveur.",
+      "urlScheme": "Utilisez une adresse http:// ou https://.",
+      "urlCredentials": "Retirez le nom d’utilisateur et le mot de passe de l’adresse : indiquez une clé ci-dessous.",
+      "urlInvalid": "Cette adresse n’est pas valide.",
+      "urlTooLong": "L’adresse doit faire moins de {{max}} caractères.",
+      "defaultName": "Serveur personnalisé"
+    },
+    "connect": "Connecter",
+    "contextMissing_one": "{{count}} modèle nécessite une fenêtre de contexte",
+    "contextMissing_many": "{{count}} modèles nécessitent une fenêtre de contexte",
+    "contextMissing_other": "{{count}} modèles nécessitent une fenêtre de contexte",
+    "contextOf_one": "Fenêtres de contexte de {{count}} modèle",
+    "contextOf_many": "Fenêtres de contexte de {{count}} modèles",
+    "contextOf_other": "Fenêtres de contexte de {{count}} modèles",
+    "contextMissingShort_one": "{{count}} nécessite une fenêtre de contexte",
+    "contextMissingShort_many": "{{count}} nécessitent une fenêtre de contexte",
+    "contextMissingShort_other": "{{count}} nécessitent une fenêtre de contexte",
+    "contextWindows": "Fenêtres de contexte",
+    "working": "En cours",
+    "use": "Utiliser {{name}}",
+    "more": "Plus d’options pour {{name}}",
+    "rejectedTitle": "{{name}} a refusé votre clé",
+    "rejectedBody": "Les agents et workflows qui utilisent des modèles {{name}} sont en pause jusqu’à ce que vous la remplaciez.",
+    "modelProviders": "Fournisseurs de modèles",
+    "loading": "Chargement de vos fournisseurs",
+    "customServers": "Serveurs personnalisés",
+    "removeTitle": "Supprimer {{name}} ?",
+    "removeTitleFallback": "Supprimer le fournisseur ?",
+    "removeServerBody": "Le serveur et sa clé sont supprimés. Les agents et workflows qui utilisent ses modèles s’arrêtent jusqu’à ce que vous choisissiez d’autres modèles.",
+    "removeProviderBody": "Votre clé {{name}} est supprimée. Les agents et workflows qui utilisent ses modèles s’arrêtent jusqu’à ce que vous le reconfiguriez ou choisissiez d’autres modèles."
+  },
+  "searchModel": {
+    "providersLink": "Paramètres → Fournisseurs",
+    "none": "Activez OpenAI ou Google dans <link>Paramètres → Fournisseurs</link> pour en choisir un.",
+    "choose": "Choisissez un modèle pour activer la recherche dans les conversations.",
+    "providerOff": "{{name}} est désactivé — activez-le dans <link>Paramètres → Fournisseurs</link>.",
+    "providerBroken": "{{name}} a refusé votre clé — remplacez-la dans <link>Paramètres → Fournisseurs</link>.",
+    "modelGone": "{{name}} ne propose plus ce modèle — choisissez-en un autre.",
+    "indexing_one": "Indexation de {{formatted}} message…",
+    "indexing_many": "Indexation de {{formatted}} messages…",
+    "indexing_other": "Indexation de {{formatted}} messages…",
+    "blockNone": "Un modèle de recherche est requis : activez OpenAI ou Google dans <link>Paramètres → Fournisseurs</link>.",
+    "blockChoose": "Un modèle de recherche est requis : choisissez-en un ci-dessous.",
+    "paused": "En pause. {{why}}",
+    "row": {
+      "title": "Modèle de recherche",
+      "description": "Utilisé pour rechercher dans vos anciens chats",
+      "noneAvailable": "Aucun disponible",
+      "choose": "Choisir un modèle",
+      "confirmTitle": "Réindexer vos messages avec {{model}} ?",
+      "confirmBody": "Chaque message est à nouveau vectorisé avec le nouveau modèle sur votre clé {{provider}}, en arrière-plan. La recherche ne couvre que les messages réindexés jusqu’à la fin de l’opération.",
+      "confirm": "Réindexer",
+      "changeFailed": "Impossible de changer le modèle de recherche"
+    }
+  },
+  "export": {
+    "title": "Exporter les données",
+    "everything": "Tout",
+    "everythingDetail": "Chats, fichiers, agents, compétences et paramètres",
+    "textOnly": "Sans pièces jointes",
+    "textOnlyDetail": "Plus léger et plus rapide : ignore les fichiers joints",
+    "button": "Exporter",
+    "buttonLabel": "Exporter : {{what}}",
+    "checking": "Vérification de la disponibilité de l’export…",
+    "off": "L’exportation des données est désactivée pour le moment.",
+    "againToday": "Vous pourrez exporter à nouveau aujourd’hui à {{time}}",
+    "againOn": "Vous pourrez exporter à nouveau le {{day}} à {{time}}",
+    "hint": "Un clic télécharge un .zip. {{cooldown}}",
+    "cooldown": {
+      "week_one": "Un export par semaine.",
+      "week_many": "Un export toutes les {{count}} semaines.",
+      "week_other": "Un export toutes les {{count}} semaines.",
+      "day_one": "Un export par jour.",
+      "day_many": "Un export tous les {{count}} jours.",
+      "day_other": "Un export tous les {{count}} jours.",
+      "hour_one": "Un export par heure.",
+      "hour_many": "Un export toutes les {{count}} heures.",
+      "hour_other": "Un export toutes les {{count}} heures.",
+      "minute_one": "Un export par minute.",
+      "minute_many": "Un export toutes les {{count}} minutes.",
+      "minute_other": "Un export toutes les {{count}} minutes."
+    },
+    "loadFailed": "Impossible de charger l’état de l’exportation.",
+    "notPrepared": "L’export n’a pas pu être préparé. Veuillez réessayer.",
+    "prepareFailed": "Impossible de préparer l’export."
+  },
+  "deletion": {
+    "dangerZone": "Zone de danger",
+    "title": "Supprimer le compte",
+    "checking": "Vérification…",
+    "detail_one": "Supprime votre compte et tout son contenu au bout de {{count}} jour — connectez-vous pour annuler. Vous confirmerez avec Microsoft.",
+    "detail_many": "Supprime votre compte et tout son contenu au bout de {{count}} jours — connectez-vous pour annuler. Vous confirmerez avec Microsoft.",
+    "detail_other": "Supprime votre compte et tout son contenu au bout de {{count}} jours — connectez-vous pour annuler. Vous confirmerez avec Microsoft.",
+    "off": "La suppression de compte est désactivée pour le moment.",
+    "dialogTitle": "Supprimer votre compte ?",
+    "dialogBody": "Tous les appareils sont déconnectés maintenant, et le compte est définitivement supprimé le <date>{{date}}</date>. D’ici là, vous connecter vous permet d’annuler.",
+    "whatGoes": {
+      "chats": "Toutes les conversations, tous les messages et fichiers joints",
+      "agents": "Vos agents personnalisés, compétences et souvenirs",
+      "rest": "Tâches planifiées, liens partagés et paramètres"
+    },
+    "copyFirst": "Vous voulez une copie ? Utilisez d’abord <strong>Exporter les données</strong> sur cette page.",
+    "reauthPrompt": "Pour votre sécurité, reconnectez-vous avec Microsoft pour confirmer votre identité.",
+    "reauthFailed": "Cette connexion n’a pas confirmé votre identité — elle a été annulée ou a utilisé un autre compte.",
+    "signInAgain": "Se reconnecter",
+    "reauthDone": "Connecté récemment — identité confirmée.",
+    "typeToConfirm": "Saisissez <strong>{{expected}}</strong> pour confirmer",
+    "typeHint": "Il s’agit de l’e-mail du compte en cours de suppression.",
+    "confirm": "Supprimer mon compte",
+    "loadFailed": "Impossible de charger l’état du compte.",
+    "requestFailed": "Impossible de supprimer le compte.",
+    "cancelFailed": "Impossible d’annuler la suppression."
+  },
+  "pending": {
+    "title": "La suppression de votre compte est programmée",
+    "inProgress": "La suppression a commencé et ne peut plus être annulée.",
+    "body": "Il sera définitivement supprimé le <date>{{date}}</date>. D’ici là, il est en pause : rien ne s’exécute et vos liens partagés sont masqués.",
+    "cancel": "Annuler la suppression",
+    "signOut": "Se déconnecter"
+  },
+  "help": {
+    "title": "Aide",
+    "description": "Obtenez de l’aide et découvrez comment {{product}} traite vos données.",
+    "close": "Fermer l’aide"
+  },
+  "shortcuts": {
+    "title": "Raccourcis clavier",
+    "close": "Fermer les raccourcis clavier",
+    "openHint": "Appuyez sur {{keys}} n’importe où pour ouvrir cette liste.",
+    "platform": "Libellés des touches pour",
+    "search": "Rechercher un raccourci",
+    "noMatch": "Aucun raccourci ne correspond à « {{query}} ».",
+    "or": "ou",
+    "plus": "plus",
+    "sections": {
+      "workspace": "Espace de travail",
+      "composer": "Zone de saisie"
+    },
+    "keys": {
+      "comma": "virgule",
+      "period": "point",
+      "slash": "barre oblique",
+      "escape": "Échap"
+    },
+    "rows": {
+      "sidebarToggle": "Afficher/masquer la barre latérale",
+      "chatNew": "Nouveau chat",
+      "searchOpen": "Rechercher",
+      "profileOpen": "Paramètres",
+      "shortcutsOpen": "Cette liste",
+      "escape": "Fermer l’élément au premier plan",
+      "composerFocus": "Aller à la zone de message",
+      "attach": "Joindre des fichiers",
+      "dictate": "Dicter",
+      "voice": "Mode vocal",
+      "agentPicker": "Choisir un agent",
+      "private": "Chat privé",
+      "send": "Envoyer",
+      "newline": "Nouvelle ligne",
+      "approvals": "Changer d’approbation"
+    },
+    "notes": {
+      "sidebarToggle": "Dans Firefox, Alt+B ouvre aussi le menu des marque-pages.",
+      "private": "Le chat privé ne fonctionne que lorsque son interrupteur est affiché.",
+      "attach": "Ctrl+U (Cmd+U sur Mac) joint des fichiers uniquement lorsque la zone de message est affichée ; ailleurs, il appartient au navigateur."
+    },
+    "escapeHelp": "Ferme d’abord l’élément au premier plan : aperçu d’image, panneau, sélecteur d’agent, menu, puis modification de message. N’interrompt jamais une réponse ni une dictée."
+  },
+  "panel": {
+    "close": "Fermer le panneau de profil",
+    "title": "Paramètres",
+    "brandMark": "Logo {{product}}"
+  },
+  "sections": {
+    "general": {
+      "title": "Général",
+      "description": "L’apparence de l’application et le comportement des chats."
+    },
+    "notifications": {
+      "title": "Notifications",
+      "description": "Comment et où l’espace de travail vous informe du travail terminé."
+    },
+    "personalization": {
+      "title": "Personnalisation",
+      "description": "Comment les agents vous parlent et ce qu’ils retiennent."
+    },
+    "voice": {
+      "title": "Voix",
+      "description": "La voix des agents lorsqu’ils vous parlent."
+    },
+    "usage": {
+      "title": "Utilisation",
+      "description": "Utilisation des tokens et des exécutions dans tout l’espace de travail."
+    },
+    "dataControls": {
+      "title": "Contrôle des données",
+      "description": "Chats archivés, liens partagés, vos données et leur utilisation."
+    },
+    "storage": {
+      "title": "Stockage",
+      "description": "Stockage des pièces jointes et des artefacts dans l’espace de travail."
+    },
+    "safety": {
+      "title": "Sûreté",
+      "description": "Contrôles de sûreté du contenu et préférences de modération."
+    },
+    "security": {
+      "title": "Sécurité",
+      "description": "Comment vous restez connecté, et comment vous déconnecter."
+    },
+    "providers": {
+      "title": "Fournisseurs",
+      "description": "Vos propres clés pour les fournisseurs de modèles, et ceux qui sont activés."
+    },
+    "account": {
+      "title": "Compte",
+      "description": "L’identité sous laquelle vous êtes connecté, et votre compte."
+    }
+  },
+  "stubs": {
+    "notifications": {
+      "description": "Push web, e-mail et boîte de réception intégrée pour les fins d’exécution, les résultats des tâches planifiées et les demandes d’approbation.",
+      "note": "Les résultats des tâches planifiées s’affichent actuellement dans l’application lorsqu’elle est ouverte."
+    },
+    "storage": {
+      "description": "Quotas et nettoyage des pièces jointes, des artefacts générés et des fichiers des agents."
+    },
+    "safety": {
+      "description": "Contrôles de sûreté du contenu et préférences de modération des réponses des agents."
+    }
+  },
+  "account": {
+    "fallbackName": "Votre compte",
+    "signedInWithMicrosoft": "connecté avec Microsoft",
+    "emailAndProvider": "{{email}} · connecté avec Microsoft",
+    "profile": "Profil",
+    "name": "Nom",
+    "email": "E-mail",
+    "memberSince": "Membre depuis",
+    "lastSignIn": "Dernière connexion"
+  },
+  "helpTab": {
+    "shortcuts": "Raccourcis clavier",
+    "shortcutsHint": "Alt+/ · tous les raccourcis dans une liste",
+    "legal": "Mentions légales",
+    "terms": "Conditions générales",
+    "termsHint": "Les conditions d’utilisation de {{product}}",
+    "privacy": "Politique de confidentialité",
+    "privacyHint": "Ce que nous collectons, et comment nous le protégeons",
+    "newTab": "{{title}} (s’ouvre dans un nouvel onglet)"
+  },
+  "security": {
+    "session": "Session",
+    "signedIn": "Connecté avec Microsoft",
+    "signedInHint": "Reste connecté jusqu’à 20 jours · vous déconnecte après 12 jours d’inactivité",
+    "since": "Depuis le {{date}}",
+    "logOutHere": "Se déconnecter de cet appareil",
+    "logOutHereHint": "Met fin à cette session et vous ramène à l’écran de connexion",
+    "logOut": "Se déconnecter",
+    "logOutAll": "Se déconnecter de tous les appareils",
+    "logOutAllHint": "Tous les navigateurs et appareils, celui-ci compris. À utiliser si quelqu’un d’autre a pu y avoir accès",
+    "logOutEverywhere": "Se déconnecter partout",
+    "confirmTitle": "Se déconnecter de tous les appareils ?",
+    "confirmBody": "Tous les navigateurs et appareils connectés à ce compte seront déconnectés, y compris celui-ci. Vous devrez vous reconnecter.",
+    "failedTitle": "Impossible de se déconnecter partout",
+    "failedBody": "Vos sessions n’ont pas été modifiées. Veuillez réessayer."
+  },
+  "general": {
+    "theme": "Thème",
+    "themeLabel": "{{name}} : {{description}}",
+    "themes": {
+      "daylight": {
+        "name": "Plein jour",
+        "description": "Clair. Moderne. Ouvert."
+      },
+      "obsidian": {
+        "name": "Obsidienne",
+        "description": "Calme. Concentré. Précis."
+      },
+      "carbon": {
+        "name": "Carbone",
+        "description": "Doux. Discret. Reposant pour les yeux."
+      },
+      "aurora": {
+        "name": "Aurore",
+        "description": "Audacieux. Dynamique. Inspirant."
+      },
+      "sunset": {
+        "name": "Crépuscule",
+        "description": "Chaleureux. Créatif. Optimiste."
+      },
+      "sage": {
+        "name": "Sauge",
+        "description": "Équilibré. Naturel. Durable."
+      },
+      "citrus": {
+        "name": "Agrumes",
+        "description": "Vibrant. Créatif. Positif."
+      }
+    },
+    "chat": "Chat",
+    "suggestions": "Suggestions de suivi",
+    "suggestionsHint": "Requêtes de départ sous la zone de saisie dans un nouveau chat",
+    "tokenUsage": "Utilisation des tokens par message",
+    "tokenUsageHint": "Tokens d’entrée et de sortie dans la barre d’actions de chaque réponse"
+  },
+  "personalization": {
+    "style": "Style",
+    "customInstructions": "Instructions personnalisées",
+    "customInstructionsHint": "Ce que les agents doivent savoir sur vous et comment répondre",
+    "on": "Activé",
+    "off": "Désactivé",
+    "personality": "Personnalité",
+    "personalityHint": "Le ton des réponses des agents",
+    "personalityLabel": "Personnalité : {{name}}",
+    "presets": {
+      "default": {
+        "label": "Par défaut",
+        "description": "La voix propre de l’agent"
+      },
+      "professional": {
+        "label": "Professionnel",
+        "description": "Soigné et précis"
+      },
+      "friendly": {
+        "label": "Amical",
+        "description": "Chaleureux et bavard"
+      },
+      "candid": {
+        "label": "Franc",
+        "description": "Direct et honnête"
+      },
+      "quirky": {
+        "label": "Original",
+        "description": "Joueur et imaginatif"
+      },
+      "efficient": {
+        "label": "Efficace",
+        "description": "Concis et simple"
+      },
+      "cynical": {
+        "label": "Cynique",
+        "description": "Critique et sarcastique"
+      },
+      "nerdy": {
+        "label": "Geek",
+        "description": "Curieux et enthousiaste"
+      }
+    },
+    "memory": "Mémoire",
+    "agentMemory": "Mémoire des agents",
+    "agentMemoryHint": "Les agents retiennent ce qui compte pour vous d’un chat à l’autre",
+    "history": "Consulter l’historique des chats",
+    "historyHint": "Les agents peuvent rechercher dans vos anciens chats",
+    "searchModelLoadFailed": "Le modèle de recherche n’a pas pu être chargé."
+  },
+  "voice": {
+    "title": "Mode vocal",
+    "description": "Parlez dans votre propre langue : il répond dans la langue que vous parlez et vous suit si vous en changez.",
+    "voice": "Voix",
+    "voiceHint": "Utilisée en mode vocal et pour la lecture à voix haute",
+    "search": "Rechercher une voix",
+    "empty": "Aucune voix trouvée.",
+    "female": "Voix féminine",
+    "male": "Voix masculine",
+    "pickerLabel": "{{label}} : {{value}}",
+    "previewText": "Bonjour ! Je suis votre voix IA.",
+    "styles": {
+      "alloy": "Équilibrée",
+      "ash": "Claire",
+      "ballad": "Chaleureuse",
+      "cedar": "Riche",
+      "coral": "Lumineuse",
+      "echo": "Grave",
+      "marin": "Naturelle",
+      "sage": "Calme",
+      "shimmer": "Légère",
+      "verse": "Expressive"
+    }
+  },
+  "dataControls": {
+    "archived": "Chats archivés",
+    "archivedEmpty": "Aucun chat archivé. Archivez-en un depuis son menu ⋯ pour le masquer de la barre latérale.",
+    "untitled": "Conversation sans titre",
+    "archivedOn": "Archivé le {{date}} · {{agent}}",
+    "unarchive": "Désarchiver",
+    "archivedLoading": "Chargement des chats archivés…",
+    "shared": "Liens partagés",
+    "sharedEmpty": "Aucun lien partagé. Partagez un chat depuis son en-tête pour obtenir un lien.",
+    "modeMessage": "Une réponse",
+    "modeBranch": "Fil",
+    "modeFull": "Chat complet",
+    "expires": "expire le {{date}}",
+    "expired": "expiré",
+    "revoked": "révoqué",
+    "sharedOn": "Partagé le {{date}} · {{what}} · {{state}}",
+    "copied": "Copié",
+    "copyShareLink": "Copier le lien de partage",
+    "copyLink": "Copier le lien",
+    "openShareLink": "Ouvrir le lien de partage",
+    "openLink": "Ouvrir le lien",
+    "revokeShareLink": "Révoquer le lien de partage",
+    "revoke": "Révoquer",
+    "sharedLoading": "Chargement des liens partagés…",
+    "privacy": "Confidentialité",
+    "improveModel": "Améliorer le modèle pour tous",
+    "improveModelHint": "Autoriser l’utilisation de vos chats pour entraîner de futurs modèles"
+  },
+  "customInstructions": {
+    "close": "Fermer les instructions personnalisées",
+    "title": "Instructions personnalisées",
+    "subtitle": "Appliquées à chaque conversation avec vos agents.",
+    "nickname": "Comment les agents doivent-ils vous appeler ?",
+    "nicknamePlaceholder": "Surnom",
+    "occupation": "Que faites-vous ?",
+    "occupationPlaceholder": "Métier ou rôle",
+    "traits": "Quels traits les agents doivent-ils avoir ?",
+    "traitsPlaceholder": "Décrivez ou sélectionnez des traits — par ex. direct, sceptique, minutieux…",
+    "about": "Autre chose que les agents devraient savoir sur vous ?",
+    "aboutPlaceholder": "Centres d’intérêt, projets en cours, valeurs, contexte à retenir…",
+    "enable": "Activer pour les nouveaux messages",
+    "enableHint": "Désactivez pour garder le texte enregistré sans l’appliquer.",
+    "enableLabel": "Activer les instructions personnalisées",
+    "saving": "Enregistrement…"
+  },
+  "keyForm": {
+    "form": "Clé API {{name}}",
+    "newKey": "Nouvelle clé API",
+    "key": "Clé API",
+    "pasteNew": "Collez la nouvelle clé",
+    "paste": "Collez la clé API",
+    "testing": "Test…",
+    "workspaceId": "ID de l’espace de travail",
+    "workspaceLabel": "ID de l’espace de travail (facultatif)",
+    "workspacePlaceholder": "ID de l’espace de travail (wrkspc_…)",
+    "optional": "facultatif",
+    "theServer": "Le serveur",
+    "rejected": "{{name}} a refusé cette clé. Rien n’a été enregistré : vérifiez-la et collez-la à nouveau.",
+    "says": "{{name}} indique : « {{message}} »",
+    "workspaceInvalid": "Un ID d’espace de travail ne contient que des lettres, des chiffres, « _ » et « - » (100 au maximum).",
+    "hint": "Chiffrée · vous confirmerez avec Microsoft"
+  },
+  "serverForm": {
+    "add": "Ajouter un serveur personnalisé",
+    "customServer": "Serveur personnalisé",
+    "baseUrl": "URL de base",
+    "apiKeyOptional": "Clé API (facultative)",
+    "nameOptional": "Nom (facultatif)",
+    "nameDefault": "Nom ({{name}})",
+    "apiKey": "Clé API",
+    "name": "Nom",
+    "plainHttp": "http simple : la clé circule sans chiffrement · utilisez https si le serveur le permet",
+    "hint": "Tout serveur compatible OpenAI, en http ou https · une clé vous demande de confirmer avec Microsoft",
+    "nameRequired": "Donnez un nom au serveur.",
+    "namePlaceholder": "vLLM de l’équipe",
+    "urlHint": "L’adresse sous laquelle répond son <mono>/models</mono> de style OpenAI. http ou https ; en http, une clé circule sans chiffrement.",
+    "urlHintKey": "Une nouvelle adresse est retestée et désactivée ; il vous est demandé de confirmer votre identité.",
+    "editTitle": "Modifier {{name}}",
+    "editFallback": "Modifier le serveur",
+    "editDescription": "Renommez-le, ou pointez-le vers une autre adresse."
+  },
+  "serverModels": {
+    "form": "Fenêtre de contexte de {{model}}",
+    "placeholder": "par ex. 128k",
+    "invalid": "Un nombre entier de tokens de {{min}} à {{max}} (ou 128k, 1m).",
+    "none": "Le serveur n’a listé aucun modèle lors de son dernier test.",
+    "enterEach": "Saisissez la fenêtre de contexte de chaque modèle pour l’utiliser. Sa fiche de modèle ou les options de démarrage du serveur (<mono>--max-model-len</mono>) l’indiquent.",
+    "known": "Modèles dont la fenêtre de contexte est connue",
+    "clear": "Effacer la fenêtre de contexte de {{model}}",
+    "showFewer": "Afficher moins",
+    "showAll": "Afficher les {{n}}"
+  },
+  "usage": {
+    "vsLastWeekHelp": "vs semaine dernière : les 7 derniers jours comparés aux 7 jours précédents, (actuel − précédent) ÷ précédent. Affiché uniquement sur 7 jours.",
+    "vsLastWeek": "vs semaine dernière",
+    "showFewer": "Afficher moins",
+    "showAll": {
+      "agents": "Afficher les {{n}} agents",
+      "tools": "Afficher les {{n}} outils",
+      "models": "Afficher les {{n}} modèles",
+      "conversations": "Afficher les {{n}} conversations",
+      "answers": "Afficher les {{n}} réponses"
+    },
+    "calls_one": "{{formatted}} appel",
+    "calls_many": "{{formatted}} appels",
+    "calls_other": "{{formatted}} appels",
+    "failRate": "{{rate}} d’échecs",
+    "noErrors": "aucune erreur",
+    "timeRange": "Période",
+    "fillOf": "{{used}} sur {{total}}",
+    "kind": {
+      "platform": "Plateforme",
+      "custom": "Personnalisé",
+      "deleted": "Supprimé"
+    },
+    "table": {
+      "agentModel": "Agent · modèle",
+      "calls": "Appels",
+      "tokens": "Tokens",
+      "cached": "En cache",
+      "time": "Temps",
+      "tool": "Outil",
+      "errors": "Erreurs",
+      "avgTime": "Temps moy.",
+      "avgOutput": "Sortie moy."
+    },
+    "main": "(principal)",
+    "openAgent": "Ouvrir {{name}}",
+    "callsShort": "{{n}} appels · ",
+    "truncatedMark_one": "{{formatted}} appel coupé à la limite de sortie",
+    "truncatedMark_many": "{{formatted}} appels coupés à la limite de sortie",
+    "truncatedMark_other": "{{formatted}} appels coupés à la limite de sortie",
+    "truncation": {
+      "conversation_one": "{{formatted}} appel de modèle dans cette conversation a atteint la limite de sortie et a été coupé",
+      "conversation_many": "{{formatted}} appels de modèle dans cette conversation ont atteint la limite de sortie et ont été coupés",
+      "conversation_other": "{{formatted}} appels de modèle dans cette conversation ont atteint la limite de sortie et ont été coupés",
+      "rate": "{{rate}} des appels",
+      "withRate": "{{sentence}} ({{rate}}).",
+      "last30_one": "{{formatted}} appel de modèle au cours des 30 derniers jours a atteint la limite de sortie et a été coupé",
+      "last30_many": "{{formatted}} appels de modèle au cours des 30 derniers jours ont atteint la limite de sortie et ont été coupés",
+      "last30_other": "{{formatted}} appels de modèle au cours des 30 derniers jours ont atteint la limite de sortie et ont été coupés",
+      "plain": "{{sentence}}."
+    },
+    "toolRowShort": "{{calls}} appels · {{errors}} erreurs",
+    "toolFailed": "{{errors}} appels sur {{calls}} ont échoué",
+    "chars": "{{n}} caractères",
+    "tools": "Outils",
+    "noTools": "Aucun appel d’outil enregistré",
+    "noToolsBody": "Les appels d’outils sont chronométrés à partir de cette mise à jour ; les réponses qui utilisent un outil rempliront cette section.",
+    "coverage": "Les appels de modèle, le temps et la répartition par agent sont enregistrés depuis le 8 oct. — {{detailed}} réponses sur {{total}} ici les ont. Les totaux de tokens incluent toutes les réponses.",
+    "retry": "Réessayer",
+    "noChange": "Aucun changement",
+    "points": "{{value}} pts",
+    "ranges": {
+      "7d": "7 derniers jours",
+      "30d": "30 derniers jours",
+      "90d": "90 derniers jours",
+      "all": "Depuis le début"
+    },
+    "engine": {
+      "deep": "Agent deep"
+    },
+    "pages": {
+      "overview": "Utilisation",
+      "conversations": "Conversations",
+      "untitled": "Conversation sans titre",
+      "agents": "Agents",
+      "compare": "Comparer les agents",
+      "refresh": "Actualiser l’utilisation",
+      "descriptions": {
+        "overview": "Combien vos agents travaillent et à quelle vitesse ils répondent.",
+        "conversations": "Toutes les conversations, classées selon leur consommation.",
+        "conversation": "Ce qu’elle a consommé, le remplissage de son contexte, qui a fait le travail, et ses réponses.",
+        "agents": "Tous les agents avec lesquels vous avez discuté, et la consommation de chacun.",
+        "compare": "Les mêmes mesures, agent par agent.",
+        "agent": "Un agent sur l’ensemble de vos conversations."
+      }
+    },
+    "overview": {
+      "periods": {
+        "7d": "7 jours",
+        "30d": "30 jours",
+        "all": "Depuis le début"
+      },
+      "help": {
+        "tokens": "Tous les tokens utilisés par vos agents sur la période : entrée (ce qu’ils ont lu, en cache ou non) plus sortie (ce qu’ils ont écrit), sous-agents compris.",
+        "answers": "Le nombre de réponses données par vos agents sur la période, une par réponse dans un chat (une relance ou une modification compte à nouveau).",
+        "time": "Temps moyen de travail des modèles sur une réponse : tous ses appels de modèle, sous-agents compris, sur la période choisie.",
+        "firstToken": "Attente moyenne entre l’envoi et l’apparition des premiers mots de la réponse.",
+        "perDay": "Tokens : tous les tokens du jour, répartis entre entrée en cache, nouvelle entrée et sortie. Temps : le temps total de travail des modèles ce jour-là, additionné, pas une moyenne.",
+        "models": "Les tokens et appels de chaque modèle, depuis le début, avec son temps moyen par appel. « Modèle non enregistré » désigne quelques anciens appels sauvegardés sans leur modèle.",
+        "tools": "Les outils les plus appelés par vos agents, depuis le début, et la fréquence d’échec de chacun. Tout afficher montre aussi le temps par appel et la taille de sortie."
+      },
+      "chart": {
+        "cached": "Entrée en cache",
+        "fresh": "Nouvelle entrée",
+        "output": "Sortie",
+        "seconds": "Temps modèle (s)"
+      },
+      "emptyTitle": "Aucune utilisation pour l’instant",
+      "emptyBody": "Lancez une conversation avec un agent — la quantité de travail, la vitesse de réponse et l’efficacité du cache apparaîtront ici.",
+      "totals": "Totaux",
+      "period": "Période",
+      "tokens": "Tokens",
+      "answers": "Réponses",
+      "timePerAnswer": "Temps par réponse",
+      "firstToken": "Premier token",
+      "cacheHit": "Cache : {{rate}} de l’entrée réutilisée",
+      "last30Tokens": "{{tokens}} tokens sur les 30 derniers jours",
+      "allTimeTokens": "{{tokens}} depuis le début",
+      "perDay": "Par jour",
+      "last30": "30 derniers jours",
+      "chartMetric": "Mesure du graphique",
+      "time": "Temps",
+      "models": "Modèles",
+      "modelTokens": "{{tokens}} tokens",
+      "perCall": "{{time}}/appel",
+      "tools": "Outils",
+      "breakDown": "Détailler",
+      "thisConversation": "Cette conversation",
+      "thisConversationDetail": "{{title}} — contexte, agents et chaque réponse",
+      "conversations": "Conversations",
+      "conversationCount_one": "{{formatted}} conversation",
+      "conversationCount_many": "{{formatted}} conversations",
+      "conversationCount_other": "{{formatted}} conversations",
+      "nearCompaction": "{{n}} proches du compactage",
+      "agents": "Agents",
+      "agentCount_one": "{{formatted}} agent",
+      "agentCount_many": "{{formatted}} agents",
+      "agentCount_other": "{{formatted}} agents",
+      "leads": "{{name}} en tête ({{share}})"
+    },
+    "rangeIn": {
+      "7d": "au cours des 7 derniers jours",
+      "30d": "au cours des 30 derniers jours",
+      "90d": "au cours des 90 derniers jours",
+      "all": "jusqu’à présent"
+    },
+    "answers_one": "{{formatted}} réponse",
+    "answers_many": "{{formatted}} réponses",
+    "answers_other": "{{formatted}} réponses",
+    "toolCalls": "{{n}} appels d’outils",
+    "untitled": "Conversation sans titre",
+    "loadMore": "Charger plus",
+    "conversations": {
+      "sorts": {
+        "tokens": "Plus de tokens",
+        "recent": "Plus récentes",
+        "context": "Contexte le plus rempli"
+      },
+      "search": "Rechercher dans les titres des conversations",
+      "searchPlaceholder": "Rechercher des titres",
+      "agent": "Agent",
+      "allAgents": "Tous les agents",
+      "sortBy": "Trier par",
+      "noMatch": "Aucune conversation correspondante",
+      "nothingInRange": "Rien sur cette période",
+      "tryAnother": "Essayez un autre titre ou un autre agent.",
+      "noContext": "Aucune conversation n’a encore enregistré son contexte — il apparaît après la prochaine réponse.",
+      "noAnswers": "Aucune conversation n’a eu de réponses {{when}}.",
+      "archived": "Archivée",
+      "private": "Chats privés, non listés",
+      "privateTitle": "Chats privés",
+      "privateChats_one": "{{formatted}} chat",
+      "privateChats_many": "{{formatted}} chats",
+      "privateChats_other": "{{formatted}} chats",
+      "notListed": "non listés"
+    },
+    "tokensValue": "{{tokens}} tokens",
+    "modelCalls_one": "{{formatted}} appel de modèle",
+    "modelCalls_many": "{{formatted}} appels de modèle",
+    "modelCalls_other": "{{formatted}} appels de modèle",
+    "conversation": {
+      "help": {
+        "tokens": "Tous les tokens utilisés par cette conversation : entrée (ce que les agents ont lu, en cache ou non) plus sortie (ce qu’ils ont écrit), sous-agents et réponses remplacées compris.",
+        "reused": "La part de l’entrée que le fournisseur a reprise de son cache au lieu de la relire. Plus elle est élevée, moins c’est cher et plus c’est rapide.",
+        "time": "Temps moyen de travail des modèles sur une réponse : tous ses appels de modèle, sous-agents compris.",
+        "firstToken": "Attente moyenne entre l’envoi et l’apparition des premiers mots de la réponse, sur les réponses listées ci-dessous.",
+        "context": "Le remplissage de la mémoire de l’agent principal après chaque réponse. Près de la ligne pointillée, les messages les plus anciens sont résumés ; un point marque l’endroit où ils l’ont été.",
+        "work": "Qui a fait le travail : l’agent principal, les sous-agents auxquels il a confié des tâches, et le compactage (les résumés qui réduisent sa mémoire), chacun par modèle.",
+        "tools": "Tous les outils appelés par cette conversation, réponses remplacées comprises, et la fréquence d’échec de chacun. Tout afficher montre aussi le temps par appel et la taille de sortie.",
+        "answers": "Les réponses de la branche sur laquelle le chat s’ouvre, les plus récentes d’abord. Le contexte indique le remplissage de la mémoire de l’agent principal après cette réponse.",
+        "answersTruncated": "Seules les 500 dernières sont listées."
+      },
+      "chartContext": "Contexte",
+      "firstTokenFigure": "premier token {{time}}",
+      "context": "contexte",
+      "window": "Fenêtre {{tokens}}",
+      "summarisedAt": "résumé à {{percent}}",
+      "totals": "Totaux",
+      "replaced": "{{n}} remplacées par une relance ou une modification",
+      "openChat": "Ouvrir le chat",
+      "tokens": "Tokens",
+      "inOut": "{{input}} entrée · {{output}} sortie",
+      "inputReused": "Entrée réutilisée",
+      "fromCache": "de l’entrée, depuis le cache",
+      "timePerAnswer": "Temps par réponse",
+      "partial": "partiel",
+      "firstToken": "Premier token",
+      "averageWait": "attente moyenne",
+      "notEnough": "Pas encore assez de réponses",
+      "notEnoughBody": "Le contexte est enregistré depuis le 8 oct. ; le graphique apparaît dès que deux réponses de cette branche l’ont.",
+      "work": "Qui a fait le travail",
+      "noSplit": "Pas encore de répartition par agent",
+      "noSplitBody": "La répartition entre l’agent principal et ses sous-agents est enregistrée depuis le 8 oct.",
+      "tools": "Outils",
+      "answers": "Réponses"
+    },
+    "agents": {
+      "sorts": {
+        "tokens": "Plus de tokens",
+        "perAnswer": "Tokens par réponse",
+        "time": "Plus lent par réponse",
+        "cache": "Plus d’entrée réutilisée"
+      },
+      "periods": {
+        "7d": "7 jours",
+        "30d": "30 jours",
+        "all": "Depuis le début"
+      },
+      "period": "Période",
+      "help": {
+        "tokensTerm": "Tokens / réponse",
+        "tokens": "ce qu’une réponse a consommé en moyenne, sous-agents compris.",
+        "timeTerm": "Temps / réponse",
+        "time": "la durée moyenne d’une réponse.",
+        "reusedTerm": "Entrée réutilisée",
+        "reused": "la part de l’entrée que le fournisseur a reprise de son cache au lieu de la relire. Plus elle est élevée, moins c’est cher et plus c’est rapide.",
+        "rows": "Chaque ligne indique les tokens de l’agent et leur part dans l’ensemble de vos tokens ; sous son nom, ses moyennes par réponse."
+      },
+      "groups": {
+        "platform": {
+          "title": "Plateforme",
+          "about": "Agents intégrés à l’application."
+        },
+        "custom": {
+          "title": "Vos agents",
+          "about": "Agents que vous avez créés."
+        },
+        "deleted": {
+          "title": "Supprimés",
+          "about": "Agents que vous avez supprimés ; leur utilisation passée est conservée."
+        }
+      },
+      "shareTiny": "<1 % du total",
+      "share": "{{percent}} du total",
+      "chats_one": "{{formatted}} chat",
+      "chats_many": "{{formatted}} chats",
+      "chats_other": "{{formatted}} chats",
+      "subagents_one": "{{formatted}} sous-agent",
+      "subagents_many": "{{formatted}} sous-agents",
+      "subagents_other": "{{formatted}} sous-agents",
+      "tokensPerAnswer": "tokens / réponse",
+      "perAnswer": "/ réponse",
+      "inputReused": "entrée réutilisée",
+      "afterAnswers": "Chiffres par réponse après {{n}} réponses",
+      "tokens": "tokens",
+      "sortLabel": "Trier les agents : {{sort}}",
+      "sortBy": "Trier les agents par",
+      "compare": "Comparer",
+      "compareCount": "Comparer ({{n}})",
+      "stopComparing": "Arrêter la comparaison",
+      "pick": "Choisissez deux ou trois agents à comparer ({{n}}/{{max}}).",
+      "empty": "Aucun agent sur cette période",
+      "emptyBody": "Aucun agent n’a répondu {{when}}."
+    },
+    "agentDetail": {
+      "inactive": "Inactif",
+      "summary": "{{answers}} · {{conversations}} · {{tokens}} tokens {{when}}",
+      "conversations_one": "{{formatted}} conversation",
+      "conversations_many": "{{formatted}} conversations",
+      "conversations_other": "{{formatted}} conversations",
+      "created": "créé le {{date}}",
+      "manage": "Gérer dans Agents",
+      "noAnswers": "Aucune réponse sur cette période",
+      "noAnswersBody": "{{name}} n’a pas répondu {{when}}. Essayez une période plus longue.",
+      "tokensPerAnswer": "Tokens par réponse",
+      "inTotal": "{{tokens}} au total",
+      "callsPerAnswer": "Appels par réponse",
+      "toolCalls": "{{n}} appels d’outils",
+      "timePerAnswer": "Temps par réponse",
+      "modelTime": "temps modèle",
+      "cacheHit": "Cache",
+      "ofInputReused": "de l’entrée réutilisée",
+      "cutOff": "Coupés",
+      "cutOffRate": "{{rate}} des appels ont atteint la limite de sortie",
+      "cutOffHint": "appels ayant atteint la limite de sortie",
+      "notEnough": "Les chiffres par réponse apparaissent dès que {{name}} a {{n}} réponses avec tous les détails sur cette période.",
+      "trend": "Tendance",
+      "trendDetail": "Tokens par jour {{when}}.",
+      "split": "Où vont ses tokens",
+      "splitDetail": "L’agent lui-même et chaque sous-agent auquel il a délégué, par modèle.",
+      "noSplit": "Pas encore de répartition",
+      "noSplitBody": "La répartition entre {{name}} et ses sous-agents est enregistrée depuis le 8 oct.",
+      "modelsUsed": "Modèles utilisés",
+      "toolsDetail": "Les outils appelés par {{name}} et ses sous-agents {{when}}.",
+      "heaviest": "Conversations les plus lourdes",
+      "heaviestDetail": "Là où {{name}} a le plus consommé. Les chats privés ne sont jamais listés.",
+      "onlyPrivate": "Uniquement des chats privés",
+      "onlyPrivateBody": "Toutes les conversations avec {{name}} sur cette période étaient privées.",
+      "answersBy_one": "{{formatted}} réponse de {{name}}",
+      "answersBy_many": "{{formatted}} réponses de {{name}}",
+      "answersBy_other": "{{formatted}} réponses de {{name}}"
+    },
+    "compare": {
+      "measures": {
+        "answers": "Réponses",
+        "conversations": "Conversations",
+        "tokens": "Tokens",
+        "tokensPerAnswer": "Tokens par réponse",
+        "callsPerAnswer": "Appels par réponse",
+        "toolsPerAnswer": "Outils par réponse",
+        "timePerAnswer": "Temps par réponse",
+        "timePerCall": "Temps par appel",
+        "cacheHit": "Cache",
+        "cutOff": "Coupés à la limite"
+      },
+      "highest": "(le plus élevé)",
+      "lowest": "(le plus bas)",
+      "subagents": "Sous-agents utilisés",
+      "models": "Modèles utilisés",
+      "note": "▲ le plus élevé et ▼ le plus bas de chaque ligne. Les mesures par réponse nécessitent au moins {{n}} réponses sur la période ; les sous-agents, modèles, appels et temps sont enregistrés depuis le 8 oct."
+    }
+  },
+  "errors": {
+    "authRequired": "Authentification requise",
+    "signInAgain": "Veuillez vous reconnecter.",
+    "tryAgain": "Veuillez réessayer.",
+    "preferences": "Impossible de mettre à jour les préférences",
+    "personality": "Impossible de mettre à jour la personnalité",
+    "customInstructions": "Impossible d’enregistrer les instructions personnalisées",
+    "voice": "Impossible de mettre à jour la voix du mode vocal",
+    "loadUsage": "Échec du chargement de l’utilisation",
+    "loadConversations": "Échec du chargement des conversations",
+    "loadMore": "Échec du chargement de la suite"
+  }
+}

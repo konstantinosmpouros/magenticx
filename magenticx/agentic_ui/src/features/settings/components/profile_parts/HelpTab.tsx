@@ -1,5 +1,9 @@
 import type { ReactNode } from "react";
+import type { ParseKeys } from "i18next";
 import { ArrowUpRight, ChevronRight, Keyboard } from "lucide-react";
+import { useTranslation } from "react-i18next";
+
+import { PRODUCT_NAME } from "@/shared/lib/consts";
 
 import { SoftPanel } from "@/shared/ui/surfaces";
 
@@ -8,9 +12,10 @@ import { SoftPanel } from "@/shared/ui/surfaces";
 // comes back once there is an address to write to), then the legal pages,
 // which open in a new tab.
 
-const LEGAL: { title: string; hint: string; href: string }[] = [
-  { title: "Terms & Conditions", hint: "The terms for using mAgenticX", href: "/terms" },
-  { title: "Privacy Policy", hint: "What we collect, and how we protect it", href: "/privacy" },
+// The rows' words are "settings" keys; the legal pages themselves stay English.
+const LEGAL: { titleKey: ParseKeys<"settings">; hint: ParseKeys<"settings">; href: string }[] = [
+  { titleKey: "helpTab.terms", hint: "helpTab.termsHint", href: "/terms" },
+  { titleKey: "helpTab.privacy", hint: "helpTab.privacyHint", href: "/privacy" },
 ];
 
 const ROW =
@@ -27,6 +32,7 @@ function RowText({ title, hint }: { title: string; hint: ReactNode }) {
 }
 
 export default function HelpTab({ onOpenShortcuts }: { onOpenShortcuts: () => void }) {
+  const { t } = useTranslation("settings");
   return (
     <div className="space-y-6">
       <SoftPanel className="divide-y divide-border/40 overflow-hidden">
@@ -34,13 +40,13 @@ export default function HelpTab({ onOpenShortcuts }: { onOpenShortcuts: () => vo
           <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-background/70 text-foreground">
             <Keyboard className="size-4" aria-hidden />
           </span>
-          <RowText title="Keyboard shortcuts" hint="Alt+/ · every shortcut in one list" />
+          <RowText title={t("helpTab.shortcuts")} hint={t("helpTab.shortcutsHint")} />
           <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
         </button>
       </SoftPanel>
 
       <section className="space-y-2">
-        <p className="px-0.5 text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">Legal</p>
+        <p className="px-0.5 text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">{t("helpTab.legal")}</p>
         <SoftPanel className="divide-y divide-border/40 overflow-hidden">
           {LEGAL.map((page) => (
             <a
@@ -48,10 +54,10 @@ export default function HelpTab({ onOpenShortcuts }: { onOpenShortcuts: () => vo
               href={page.href}
               target="_blank"
               rel="noopener noreferrer"
-              aria-label={`${page.title} (opens in a new tab)`}
+              aria-label={t("helpTab.newTab", { title: t(page.titleKey) })}
               className={ROW}
             >
-              <RowText title={page.title} hint={page.hint} />
+              <RowText title={t(page.titleKey)} hint={t(page.hint, { product: PRODUCT_NAME })} />
               <ArrowUpRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
             </a>
           ))}

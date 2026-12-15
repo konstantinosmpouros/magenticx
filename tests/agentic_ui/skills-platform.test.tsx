@@ -295,7 +295,7 @@ describe("BuiltInSkills", () => {
       </ul>,
     );
     expect(screen.getByText("Couldn't load the files.")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: /retry/i }));
+    fireEvent.click(screen.getByRole("button", { name: /try again/i }));
     expect(loadDetail).toHaveBeenLastCalledWith("pdf");
   });
 

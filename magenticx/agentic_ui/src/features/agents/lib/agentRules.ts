@@ -15,7 +15,9 @@
  * through something it refuses.
  */
 import type { AgentDraft, AgentDraftSubAgent, AgentIssue } from "@/shared/lib/types";
+import { formatBytes } from "@/shared/lib/i18n/format";
 import { PROMPT_FILE, nestedSubagentPromptPath } from "./agentSpec";
+import { agentsT, type AgentsT } from "./i18n";
 
 export const MAX_SUBAGENT_DEPTH = 3;
 export const MAX_NAME_CHARS = 80;
@@ -54,12 +56,8 @@ export type RuleContext = {
 
 export const byteLength = (text: string): number => new TextEncoder().encode(text).length;
 
-export const formatBytes = (n: number): string =>
-  n < 1024
-    ? `${n} B`
-    : n < 1024 * 1024
-      ? `${(n / 1024).toFixed(n < 10 * 1024 ? 1 : 0)} KB`
-      : `${(n / (1024 * 1024)).toFixed(1)} MB`;
+/** A size in the language on screen ("256 kB", "1,5 MB"). */
+export { formatBytes };
 
 /** Whether a node at this depth (the main agent is 0) may have sub-agents of its own. */
 export const canAddChild = (depth: number): boolean => depth < MAX_SUBAGENT_DEPTH;
@@ -115,38 +113,29 @@ const issue = (
 ): DraftIssue => ({ path, message, severity: "error", source: "client", ...extra });
 
 /** The checks on the agent itself: name (and the slug built from it), description, model, instructions. */
-function topLevelIssues(draft: AgentDraft, ctx: RuleContext): DraftIssue[] {
+function topLevelIssues(draft: AgentDraft, ctx: RuleContext, t: AgentsT): DraftIssue[] {
   const issues: DraftIssue[] = [];
   const name = draft.name.trim();
   if (!name) {
-    issues.push(issue("name", "Give the agent a name.", { required: true }));
+    issues.push(issue("name", t("rules.nameRequired"), { required: true }));
   } else if (name.length > MAX_NAME_CHARS) {
-    issues.push(issue("name", `Keep the name under ${MAX_NAME_CHARS} characters.`));
+    issues.push(issue("name", t("rules.nameTooLong", { max: MAX_NAME_CHARS })));
   } else if (!draft.slug) {
     // A name in a non-Latin script leaves nothing to build an identifier from.
-    issues.push(
-      issue(
-        "name",
-        "The agent's identifier is built from its name, so it needs at least one Latin letter (a–z) or digit.",
-      ),
-    );
+    issues.push(issue("name", t("rules.nameNoLatin")));
   } else if (!SLUG_RE.test(draft.slug)) {
-    issues.push(issue("name", "The identifier may only hold lowercase letters, digits and hyphens."));
+    issues.push(issue("name", t("rules.slugShape")));
   } else if (ctx.mode === "create" && ctx.takenSlugs?.has(draft.slug)) {
-    issues.push(issue("name", "You already have an agent with this name. Pick another."));
+    issues.push(issue("name", t("rules.nameTaken")));
   }
   if (draft.description.length > MAX_DESCRIPTION_CHARS) {
-    issues.push(
-      issue("description", `Keep the description under ${MAX_DESCRIPTION_CHARS} characters.`),
-    );
+    issues.push(issue("description", t("rules.descriptionTooLong", { max: MAX_DESCRIPTION_CHARS })));
   }
   if (!draft.model) {
-    issues.push(issue("model", "Choose a model.", { required: true }));
+    issues.push(issue("model", t("rules.modelRequired"), { required: true }));
   }
   if (!draft.prompt.trim()) {
-    issues.push(
-      issue("prompt", "Write the agent's instructions: what it does and how.", { required: true }),
-    );
+    issues.push(issue("prompt", t("rules.promptRequired"), { required: true }));
   }
   return issues;
 }
@@ -157,7 +146,7 @@ function topLevelIssues(draft: AgentDraft, ctx: RuleContext): DraftIssue[] {
  * (how the agent above decides to use it), instructions, and tools only
  * narrowing what the agent above it has.
  */
-function treeIssues(draft: AgentDraft): DraftIssue[] {
+function treeIssues(draft: AgentDraft, t: AgentsT): DraftIssue[] {
   const issues: DraftIssue[] = [];
   const check = (
     nodes: AgentDraftSubAgent[],
@@ -172,74 +161,43 @@ function treeIssues(draft: AgentDraft): DraftIssue[] {
       const here = `${prefix}.${index}`;
       const name = names[index];
       if (depth > MAX_SUBAGENT_DEPTH) {
-        issues.push(
-          issue(
-            here,
-            `This sub-agent is ${depth} levels below the agent; at most ${MAX_SUBAGENT_DEPTH} are allowed.`,
-          ),
-        );
+        issues.push(issue(here, t("rules.tooDeep", { depth, max: MAX_SUBAGENT_DEPTH })));
         return;
       }
       if (!name) {
-        issues.push(issue(`${here}.name`, "Give this sub-agent a name.", { required: true }));
+        issues.push(issue(`${here}.name`, t("rules.subNameRequired"), { required: true }));
       } else if (name.length > MAX_SUBAGENT_NAME_CHARS || !SLUG_RE.test(name)) {
-        issues.push(
-          issue(
-            `${here}.name`,
-            `Use lowercase words joined by hyphens (e.g. fact-checker), at most ${MAX_SUBAGENT_NAME_CHARS} characters.`,
-          ),
-        );
+        issues.push(issue(`${here}.name`, t("rules.subNameShape", { max: MAX_SUBAGENT_NAME_CHARS })));
       } else if (names.filter((other) => other === name).length > 1) {
-        issues.push(issue(`${here}.name`, `Two sub-agents of ${parentLabel} are named “${name}”.`));
+        issues.push(issue(`${here}.name`, t("rules.subNameDuplicate", { parent: parentLabel, name })));
       } else if (above.includes(name)) {
-        issues.push(
-          issue(
-            `${here}.name`,
-            `“${name}” is already used above it in this branch; sub-agents can't loop.`,
-          ),
-        );
+        issues.push(issue(`${here}.name`, t("rules.subNameLoop", { name })));
       }
       const description = node.description.trim();
       if (!description) {
-        issues.push(
-          issue(
-            `${here}.description`,
-            "Describe this sub-agent: it is how its agent decides when to use it.",
-            { required: true },
-          ),
-        );
+        issues.push(issue(`${here}.description`, t("rules.subDescriptionRequired"), { required: true }));
       } else if (description.length > MAX_SUBAGENT_DESCRIPTION_CHARS) {
         issues.push(
-          issue(
-            `${here}.description`,
-            `Keep a sub-agent's description under ${MAX_SUBAGENT_DESCRIPTION_CHARS} characters.`,
-          ),
+          issue(`${here}.description`, t("rules.subDescriptionTooLong", { max: MAX_SUBAGENT_DESCRIPTION_CHARS })),
         );
       }
       if (!node.prompt.trim()) {
-        issues.push(
-          issue(`${here}.prompt`, "Write this sub-agent's instructions.", { required: true }),
-        );
+        issues.push(issue(`${here}.prompt`, t("rules.subPromptRequired"), { required: true }));
       }
       const extra = node.tools.filter((key) => !allowed.includes(key));
       if (extra.length) {
-        issues.push(
-          issue(
-            `${here}.tools`,
-            `Uses tools ${parentLabel} doesn't have: ${extra.join(", ")}. A sub-agent can only use some of the tools of the agent above it.`,
-          ),
-        );
+        issues.push(issue(`${here}.tools`, t("rules.subToolsExtra", { parent: parentLabel, tools: extra.join(", ") })));
       }
       check(
         node.subagents ?? [],
         `${here}.subagents`,
         node.tools.length ? node.tools : allowed,
         [...above, name],
-        name ? `“${name}”` : "this sub-agent",
+        name ? t("rules.quoted", { name }) : t("rules.thisSubagent"),
       );
     });
   };
-  check(draft.subagents, "subagents", draft.tools, [], "the agent");
+  check(draft.subagents, "subagents", draft.tools, [], t("rules.theAgent"));
   return issues;
 }
 
@@ -248,22 +206,15 @@ function treeIssues(draft: AgentDraft): DraftIssue[] {
  * user's own files (the prompts are not counted), at most MAX_STORED_FILES in
  * all, and the byte limits over everything a save writes.
  */
-function fileIssues(draft: AgentDraft): DraftIssue[] {
+function fileIssues(draft: AgentDraft, t: AgentsT): DraftIssue[] {
   const issues: DraftIssue[] = [];
   const files = draftFiles(draft);
   const own = files.filter((file) => !isPrompt(file.owner)).length;
   if (own > MAX_FILES) {
-    issues.push(
-      issue("files", `An agent may have at most ${MAX_FILES} files of its own; this one has ${own}.`),
-    );
+    issues.push(issue("files", t("rules.tooManyFiles", { max: MAX_FILES, count: own })));
   }
   if (files.length > MAX_STORED_FILES) {
-    issues.push(
-      issue(
-        "files",
-        `An agent may store at most ${MAX_STORED_FILES} files, its prompts included; this one has ${files.length}.`,
-      ),
-    );
+    issues.push(issue("files", t("rules.tooManyStored", { max: MAX_STORED_FILES, count: files.length })));
   }
   let total = 0;
   for (const file of files) {
@@ -271,45 +222,45 @@ function fileIssues(draft: AgentDraft): DraftIssue[] {
     total += size;
     if (size > MAX_FILE_BYTES) {
       issues.push(
-        issue(file.owner, `${file.path} is ${formatBytes(size)}; the limit is ${formatBytes(MAX_FILE_BYTES)} per file.`),
+        issue(
+          file.owner,
+          t("rules.fileTooLarge", { path: file.path, size: formatBytes(size), limit: formatBytes(MAX_FILE_BYTES) }),
+        ),
       );
     } else if (isPrompt(file.owner) && size > MAX_PROMPT_BYTES) {
       issues.push(
-        issue(
-          file.owner,
-          `These instructions are ${formatBytes(size)}; the limit is ${formatBytes(MAX_PROMPT_BYTES)}. Move reference material into a file of its own.`,
-        ),
+        issue(file.owner, t("rules.promptTooLarge", { size: formatBytes(size), limit: formatBytes(MAX_PROMPT_BYTES) })),
       );
     }
   }
   if (total > MAX_TOTAL_BYTES) {
     issues.push(
-      issue(
-        "files",
-        `The agent's files come to ${formatBytes(total)}; the limit is ${formatBytes(MAX_TOTAL_BYTES)} in all.`,
-      ),
+      issue("files", t("rules.totalTooLarge", { size: formatBytes(total), limit: formatBytes(MAX_TOTAL_BYTES) })),
     );
   }
   return issues;
 }
 
-function skillIssues(draft: AgentDraft, ctx: RuleContext): DraftIssue[] {
+function skillIssues(draft: AgentDraft, ctx: RuleContext, t: AgentsT): DraftIssue[] {
   const pool = ctx.skillPool;
   if (!pool) return [];
   return draft.skills.flatMap((name, index) =>
     pool.has(name)
       ? []
-      : [issue(`skills.${index}`, `“${name}” is no longer in your skill pool. Remove it, or add the skill again.`)],
+      : [issue(`skills.${index}`, t("rules.skillMissing", { name }))],
   );
 }
 
-/** Every problem the builder can see on its own, in the order the page reads. */
-export function checkDraft(draft: AgentDraft, ctx: RuleContext): DraftIssue[] {
+/**
+ * Every problem the builder can see on its own, in the order the page reads,
+ * worded in the language of `t` (the "agents" translator; the one on screen by default).
+ */
+export function checkDraft(draft: AgentDraft, ctx: RuleContext, t: AgentsT = agentsT()): DraftIssue[] {
   return [
-    ...topLevelIssues(draft, ctx),
-    ...skillIssues(draft, ctx),
-    ...fileIssues(draft),
-    ...treeIssues(draft),
+    ...topLevelIssues(draft, ctx, t),
+    ...skillIssues(draft, ctx, t),
+    ...fileIssues(draft, t),
+    ...treeIssues(draft, t),
   ];
 }
 

@@ -15,6 +15,7 @@
  * lives in the discussion popover, wired to its comments and user model).
  */
 import { PiCheck, PiNotePencil, PiX } from "react-icons/pi";
+import { useTranslation } from "react-i18next";
 
 import type { CanvasSuggestion } from "@/shared/lib/types";
 import { cn } from "@/shared/lib/utils";
@@ -31,10 +32,11 @@ export function CanvasSuggestionBar({
   onAcceptAll: () => void;
   onRejectAll: () => void;
 }) {
+  const { t } = useTranslation("canvas");
   return (
     <div className="sticky top-12 z-20 bg-background px-3 pb-2 sm:px-4">
       <section
-        aria-label="Your suggestions"
+        aria-label={t("suggestions.yours")}
         className="mx-auto flex max-w-[760px] flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-border/80 bg-muted/40 px-3 py-2 animate-in fade-in-0 duration-200 motion-reduce:animate-none"
       >
         <span
@@ -45,10 +47,10 @@ export function CanvasSuggestionBar({
         </span>
         <div className="min-w-[11rem] flex-1">
           <p role="status" className="text-[13px] font-medium leading-5 text-foreground">
-            {count} {count === 1 ? "suggestion" : "suggestions"}
+            {t("suggestions.count", { count })}
           </p>
           <p className="text-xs leading-4 text-muted-foreground">
-            Not in the document until accepted
+            {t("suggestions.notYet")}
           </p>
         </div>
         <div className="ml-auto flex shrink-0 items-center gap-2">
@@ -59,7 +61,7 @@ export function CanvasSuggestionBar({
             className="h-8 gap-1.5 px-3"
           >
             <PiX className="size-4" aria-hidden="true" />
-            Reject all
+            {t("suggestions.rejectAll")}
           </Button>
           <Button
             size="sm"
@@ -67,7 +69,7 @@ export function CanvasSuggestionBar({
             className="h-8 gap-1.5 px-3"
           >
             <PiCheck className="size-4" aria-hidden="true" />
-            Accept all
+            {t("suggestions.acceptAll")}
           </Button>
         </div>
       </section>
@@ -82,12 +84,13 @@ export interface CanvasSuggestionSpot {
   left: number;
 }
 
-const KIND_NAME: Record<CanvasSuggestion["kind"], string> = {
-  insert: "addition",
-  remove: "deletion",
-  replace: "edit",
-  format: "formatting",
-};
+/** Each kind's name: the "canvas" key `suggestions.kinds.<kind>`. */
+const KIND_NAME = {
+  insert: "suggestions.kinds.insert",
+  remove: "suggestions.kinds.remove",
+  replace: "suggestions.kinds.replace",
+  format: "suggestions.kinds.format",
+} as const satisfies Record<CanvasSuggestion["kind"], string>;
 
 const pillButton =
   "flex size-8 items-center justify-center rounded-full transition-colors duration-150 focus-ring [@media(pointer:coarse)]:size-11";
@@ -104,15 +107,19 @@ export function CanvasSuggestionControls({
   onAccept: (id: string) => void;
   onReject: (id: string) => void;
 }) {
+  const { t } = useTranslation("canvas");
   return (
     <>
       {spots.map(({ suggestion, top, left }) => {
-        const name = `${KIND_NAME[suggestion.kind]}${suggestion.summary ? ` “${suggestion.summary}”` : ""}`;
+        const kind = t(KIND_NAME[suggestion.kind]);
+        const name = suggestion.summary
+          ? t("suggestions.named", { kind, summary: suggestion.summary })
+          : kind;
         return (
           <div
             key={suggestion.id}
             role="group"
-            aria-label={`Suggested ${name}`}
+            aria-label={t("suggestions.suggested", { name })}
             data-canvas-suggestion-id={suggestion.id}
             data-canvas-suggestion-pill=""
             style={{ top, left }}
@@ -123,10 +130,10 @@ export function CanvasSuggestionControls({
                 : "pointer-events-none opacity-0 focus-within:pointer-events-auto focus-within:opacity-100",
             )}
           >
-            <CanvasHint label="Accept" side="top">
+            <CanvasHint label={t("suggestions.accept")} side="top">
               <button
                 type="button"
-                aria-label={`Accept the ${name}`}
+                aria-label={t("suggestions.acceptThe", { name })}
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={() => onAccept(suggestion.id)}
                 className={cn(pillButton, "text-success hover:bg-success/15")}
@@ -134,10 +141,10 @@ export function CanvasSuggestionControls({
                 <PiCheck className="size-4" />
               </button>
             </CanvasHint>
-            <CanvasHint label="Reject" side="top">
+            <CanvasHint label={t("suggestions.reject")} side="top">
               <button
                 type="button"
-                aria-label={`Reject the ${name}`}
+                aria-label={t("suggestions.rejectThe", { name })}
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={() => onReject(suggestion.id)}
                 className={cn(pillButton, "text-destructive hover:bg-destructive/10")}

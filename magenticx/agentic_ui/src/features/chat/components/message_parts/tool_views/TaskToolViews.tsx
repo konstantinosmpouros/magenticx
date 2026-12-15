@@ -5,6 +5,7 @@
  * icon's label). No filled pills, no panel. Written for this app; the icons and
  * their meanings are the sub-agent cards' (`STATUS_META`).
  */
+import { useTranslation } from "react-i18next";
 import { MarkdownRenderer } from "@/shared/ui/markdownRenderer";
 import { COMPACT_MARKDOWN } from "@/shared/lib/consts";
 import { cn } from "@/shared/lib/utils";
@@ -47,7 +48,8 @@ function TaskChip({ name, status, detail }: { name: string; status: SubagentRunS
 
 /** `check_async_task`: the task by name, its status once, then its answer. */
 export function CheckView({ tool, args }: { tool: TimelineToolExecution; args: ToolArgs }) {
-  const name = useTaskName(typeof args.task_id === "string" ? args.task_id : "") ?? "The task";
+  const { t } = useTranslation("chat");
+  const name = useTaskName(typeof args.task_id === "string" ? args.task_id : "") ?? t("toolViews.theTask");
   const check = parseTaskCheck(tool.result);
   if (!check) return tool.result ? <Quiet>{tool.result}</Quiet> : null;
   return (
@@ -68,9 +70,10 @@ export function CheckView({ tool, args }: { tool: TimelineToolExecution; args: T
 
 /** `list_async_tasks`: one tight row per task, sized to its content. */
 export function TaskListView({ tool }: { tool: TimelineToolExecution }) {
+  const { t } = useTranslation("chat");
   const list = parseTaskList(tool.result);
   if (!list) return tool.result ? <Quiet>{tool.result}</Quiet> : null;
-  if (!list.length) return <Quiet>No background tasks</Quiet>;
+  if (!list.length) return <Quiet>{t("toolViews.noBackgroundTasks")}</Quiet>;
   return (
     <ul className="border-l border-border pl-3">
       {list.map((entry) => {

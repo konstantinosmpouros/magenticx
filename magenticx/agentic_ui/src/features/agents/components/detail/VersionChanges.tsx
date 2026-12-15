@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { ArrowRight, ChevronDown, ChevronsUpDown, FileText, Minus, Plus } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 import { cn } from "@/shared/lib/utils";
 import type { FileChange, VersionComparison } from "@/features/agents/lib/agentHistory";
@@ -15,11 +16,11 @@ import { collapseUnchanged, diffLines, type DiffLine } from "@/features/agents/l
  * colour alone.
  */
 
-const STATUS_LABEL: Record<FileChange["status"], string> = {
-  added: "Added",
-  removed: "Removed",
-  changed: "Changed",
-};
+const STATUS_LABEL_KEYS = {
+  added: "history.diff.added",
+  removed: "history.diff.removed",
+  changed: "history.diff.changed",
+} as const satisfies Record<FileChange["status"], string>;
 
 function Heading({ children }: { children: string }) {
   return (
@@ -29,29 +30,32 @@ function Heading({ children }: { children: string }) {
   );
 }
 
-const shown = (value: string) =>
-  value ? value : <span className="italic text-muted-foreground">none</span>;
+function Shown({ value }: { value: string }) {
+  const { t } = useTranslation("agents");
+  return value ? value : <span className="italic text-muted-foreground">{t("history.diff.none")}</span>;
+}
 
 export function VersionChanges({ comparison }: { comparison: VersionComparison }) {
+  const { t } = useTranslation("agents");
   const { fields, lists, files } = comparison;
   return (
     <div className="space-y-5">
       {fields.length ? (
-        <section className="space-y-2" aria-label="Details changed">
-          <Heading>Details</Heading>
+        <section className="space-y-2" aria-label={t("history.diff.detailsChanged")}>
+          <Heading>{t("history.diff.details")}</Heading>
           <dl className="divide-y divide-border/40 overflow-hidden rounded-2xl bg-background/50">
             {fields.map((f) => (
               <div key={f.label} className="grid gap-1.5 px-4 py-3 sm:grid-cols-[9rem_1fr]">
                 <dt className="text-sm text-muted-foreground">{f.label}</dt>
                 <dd className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1 text-sm">
-                  <span className="sr-only">Before:</span>
+                  <span className="sr-only">{t("history.diff.before")}</span>
                   <span className="min-w-0 break-words text-muted-foreground line-through decoration-muted-foreground/50 [overflow-wrap:anywhere]">
-                    {shown(f.before)}
+                    <Shown value={f.before} />
                   </span>
                   <ArrowRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden />
-                  <span className="sr-only">After:</span>
+                  <span className="sr-only">{t("history.diff.after")}</span>
                   <span className="min-w-0 break-words font-medium text-foreground [overflow-wrap:anywhere]">
-                    {shown(f.after)}
+                    <Shown value={f.after} />
                   </span>
                 </dd>
               </div>
@@ -61,8 +65,8 @@ export function VersionChanges({ comparison }: { comparison: VersionComparison }
       ) : null}
 
       {lists.length ? (
-        <section className="space-y-2" aria-label="Lists changed">
-          <Heading>Tools, skills and sub-agents</Heading>
+        <section className="space-y-2" aria-label={t("history.diff.listsChanged")}>
+          <Heading>{t("history.diff.lists")}</Heading>
           <dl className="divide-y divide-border/40 overflow-hidden rounded-2xl bg-background/50">
             {lists.map((l) => (
               <div key={l.label} className="grid gap-1.5 px-4 py-3 sm:grid-cols-[9rem_1fr]">
@@ -75,7 +79,7 @@ export function VersionChanges({ comparison }: { comparison: VersionComparison }
                       className="inline-flex max-w-full items-center gap-1 rounded-full bg-success/10 px-2 py-0.5 text-xs font-medium text-foreground"
                     >
                       <Plus className="h-3 w-3 shrink-0 text-success" aria-hidden />
-                      <span className="sr-only">Added</span>
+                      <span className="sr-only">{t("history.diff.added")}</span>
                       <span className="truncate">{item.label}</span>
                     </span>
                   ))}
@@ -86,7 +90,7 @@ export function VersionChanges({ comparison }: { comparison: VersionComparison }
                       className="inline-flex max-w-full items-center gap-1 rounded-full bg-destructive/10 px-2 py-0.5 text-xs font-medium text-muted-foreground"
                     >
                       <Minus className="h-3 w-3 shrink-0 text-destructive" aria-hidden />
-                      <span className="sr-only">Removed</span>
+                      <span className="sr-only">{t("history.diff.removed")}</span>
                       <span className="truncate line-through">{item.label}</span>
                     </span>
                   ))}
@@ -98,8 +102,8 @@ export function VersionChanges({ comparison }: { comparison: VersionComparison }
       ) : null}
 
       {files.length ? (
-        <section className="space-y-2" aria-label="Files changed">
-          <Heading>Instructions and files</Heading>
+        <section className="space-y-2" aria-label={t("history.diff.filesChanged")}>
+          <Heading>{t("history.diff.files")}</Heading>
           <div className="space-y-2">
             {files.map((file) => (
               <FileDiff key={file.path} file={file} />
@@ -112,6 +116,7 @@ export function VersionChanges({ comparison }: { comparison: VersionComparison }
 }
 
 function FileDiff({ file }: { file: FileChange }) {
+  const { t } = useTranslation("agents");
   const [open, setOpen] = useState(true);
   const [showAll, setShowAll] = useState(false);
   const diff = useMemo(
@@ -150,7 +155,7 @@ function FileDiff({ file }: { file: FileChange }) {
             file.status === "changed" && "bg-muted/70 text-muted-foreground",
           )}
         >
-          {STATUS_LABEL[file.status]}
+          {t(STATUS_LABEL_KEYS[file.status])}
         </span>
         {diff && !diff.tooLarge ? (
           <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
@@ -171,14 +176,14 @@ function FileDiff({ file }: { file: FileChange }) {
         <div id={bodyId} className="border-t border-border/40">
           {file.binary ? (
             <p className="px-4 py-3 text-xs text-muted-foreground">
-              A binary file — its contents can't be compared line by line.
+              {t("history.diff.binary")}
             </p>
           ) : !diff || diff.tooLarge ? (
             <p className="px-4 py-3 text-xs text-muted-foreground">
-              This file is too large to compare here.
+              {t("history.diff.tooLarge")}
             </p>
           ) : diff.lines.length === 0 ? (
-            <p className="px-4 py-3 text-xs text-muted-foreground">(empty)</p>
+            <p className="px-4 py-3 text-xs text-muted-foreground">{t("history.diff.empty")}</p>
           ) : (
             <div className="scrollbar-muted max-h-[28rem] overflow-auto py-1 font-mono text-xs leading-relaxed">
               {segments.map((seg, i) =>
@@ -190,7 +195,7 @@ function FileDiff({ file }: { file: FileChange }) {
                     className="flex w-full items-center gap-2 bg-muted/40 px-4 py-1 text-left font-sans text-[11px] text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/60 [@media(pointer:coarse)]:min-h-11"
                   >
                     <ChevronsUpDown className="h-3 w-3 shrink-0" aria-hidden />
-                    {seg.count} unchanged lines — show all
+                    {t("history.diff.unchanged", { count: seg.count })}
                   </button>
                 ) : (
                   <DiffRow
@@ -208,6 +213,7 @@ function FileDiff({ file }: { file: FileChange }) {
 }
 
 function DiffRow({ line }: { line: DiffLine }) {
+  const { t } = useTranslation("agents");
   return (
     <div
       className={cn(
@@ -233,8 +239,8 @@ function DiffRow({ line }: { line: DiffLine }) {
         {line.kind === "added" ? "+" : line.kind === "removed" ? "−" : " "}
       </span>
       <span className="min-w-0 whitespace-pre-wrap break-words pr-4 text-foreground [overflow-wrap:anywhere]">
-        {line.kind === "added" ? <span className="sr-only">Added: </span> : null}
-        {line.kind === "removed" ? <span className="sr-only">Removed: </span> : null}
+        {line.kind === "added" ? <span className="sr-only">{t("history.diff.addedLine")}</span> : null}
+        {line.kind === "removed" ? <span className="sr-only">{t("history.diff.removedLine")}</span> : null}
         <span>{line.text || " "}</span>
       </span>
     </div>

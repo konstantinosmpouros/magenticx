@@ -2,13 +2,15 @@
  * User preferences API. (The Usage tab's calls live in `./usage`.)
  */
 import { requestJson } from "../http";
-import { WireObjectSchema } from "../schemas";
+import { UiLanguageStateSchema, WireObjectSchema } from "../schemas";
+import type { UiLanguage } from "../types/i18n";
 import {
   normalizeCustomInstructions,
   normalizePersonality,
   normalizeRealtimeVoice,
 } from "../utils";
 import { PREFERENCES_BASE_PATH } from "./paths";
+import { i18n } from "../i18n";
 
 // Map the raw preferences payload (mixed camelCase) into the app shape, applying
 // the same per-field defaults on both read and write so the two paths cannot
@@ -44,7 +46,7 @@ function mapUserPreferences(data: unknown) {
 export async function getUserPreferences(userId: string) {
   const data = await requestJson(`${PREFERENCES_BASE_PATH}/${userId}`, {
     schema: WireObjectSchema,
-    fallbackMessage: "Failed to fetch user preferences",
+    fallbackMessage: i18n.t("common:errors.api.failedFetchUserPreferences"),
   });
   return mapUserPreferences(data);
 }
@@ -56,7 +58,31 @@ export async function updateUserPreferences(userId: string, prefs: unknown) {
     csrf: true,
     body: prefs,
     schema: WireObjectSchema,
-    fallbackMessage: "Failed to update user preferences",
+    fallbackMessage: i18n.t("common:errors.api.failedUpdateUserPreferences"),
   });
   return mapUserPreferences(data);
+}
+
+// The interface language (plan 54): its own route, outside the full-replace
+// PUT above, so a save of other settings can never reset it.
+
+/** The account's interface language, or null for "Auto" (follow the browser). */
+export async function getUiLanguage(userId: string): Promise<UiLanguage | null> {
+  const data = await requestJson(`${PREFERENCES_BASE_PATH}/${userId}/ui-language`, {
+    schema: UiLanguageStateSchema,
+    fallbackMessage: i18n.t("common:errors.api.couldNotLoadLanguage"),
+  });
+  return data.uiLanguage ?? null;
+}
+
+/** Save the account's interface language (null = "Auto"); returns what was stored. */
+export async function setUiLanguage(userId: string, uiLanguage: UiLanguage | null): Promise<UiLanguage | null> {
+  const data = await requestJson(`${PREFERENCES_BASE_PATH}/${userId}/ui-language`, {
+    method: "PUT",
+    csrf: true,
+    body: { uiLanguage },
+    schema: UiLanguageStateSchema,
+    fallbackMessage: i18n.t("common:errors.api.couldNotSaveLanguage"),
+  });
+  return data.uiLanguage ?? null;
 }

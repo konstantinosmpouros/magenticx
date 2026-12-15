@@ -11,6 +11,7 @@
  * that dialog's focus.
  */
 import * as React from "react";
+import { useTranslation } from "react-i18next";
 
 import type { AutomationRowAction, AutomationRowActionSheet } from "@/shared/lib/types";
 import { cn } from "@/shared/lib/utils";
@@ -18,6 +19,7 @@ import { BottomSheet } from "@/shared/ui/panel";
 import { RowActionSheetContext } from "@/features/automations/hooks/useRowActionSheet";
 
 export function RowActionSheetProvider({ children }: { children: React.ReactNode }) {
+  const { t } = useTranslation("automations");
   const [sheet, setSheet] = React.useState<AutomationRowActionSheet | null>(null);
   const [open, setOpen] = React.useState(false);
   const openSheet = React.useCallback((next: AutomationRowActionSheet) => {
@@ -56,7 +58,7 @@ export function RowActionSheetProvider({ children }: { children: React.ReactNode
       <BottomSheet
         open={open}
         onClose={() => setOpen(false)}
-        label={sheet ? `${sheet.title}: actions` : "Actions"}
+        label={sheet ? t("row.sheetLabel", { title: sheet.title }) : t("row.sheetFallback")}
       >
         {sheet ? (
           <div

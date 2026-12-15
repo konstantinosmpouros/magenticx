@@ -17,6 +17,7 @@ import {
   SquareTerminal,
   type LucideIcon,
 } from "lucide-react";
+import { i18n } from "../i18n";
 
 /**
  * How a tool call is presented in the chain of thought.
@@ -67,7 +68,12 @@ export const TOOL_PRESENTATION: Record<string, ToolPresentation> = {
   forget: { icon: Brain },
   search_past_conversations: { icon: Brain },
   // A human label and its own glyph: the step shows the image alone.
-  view_image: { label: "View image", icon: Image },
+  view_image: {
+    get label() {
+      return i18n.t("common:lib.tools.viewImage");
+    },
+    icon: Image,
+  },
   // Background sub-agent tasks (plan 41). A launch and an update are normally
   // the task's own card; they show as a step only when the call failed.
   start_async_task: { icon: Bot },
@@ -76,13 +82,30 @@ export const TOOL_PRESENTATION: Record<string, ToolPresentation> = {
   list_async_tasks: { icon: ListChecks },
   cancel_async_task: { icon: CircleStop },
   // Canvas comments (plan 44 v2): the one read, a reply under a thread, a new thread.
-  list_comments: { label: "Read the comments", icon: MessagesSquare },
-  reply_to_comment: { label: "Replied to a comment", icon: MessageSquareReply },
-  add_comment: { label: "Added a comment", icon: MessageSquarePlus },
+  list_comments: {
+    get label() {
+      return i18n.t("common:lib.tools.listComments");
+    },
+    icon: MessagesSquare,
+  },
+  reply_to_comment: {
+    get label() {
+      return i18n.t("common:lib.tools.replyToComment");
+    },
+    icon: MessageSquareReply,
+  },
+  add_comment: {
+    get label() {
+      return i18n.t("common:lib.tools.addComment");
+    },
+    icon: MessageSquarePlus,
+  },
   // The user's pending suggestions (plan 44, Phase 4.6), accepted or rejected
   // on their request: a document with a tick, or with a cross.
   review_suggestions: {
-    label: "Reviewed your suggestions",
+    get label() {
+      return i18n.t("common:lib.tools.reviewSuggestions");
+    },
     icon: FileCheck2,
     iconFor: (args) => (args?.decision === "reject" ? FileX2 : FileCheck2),
   },

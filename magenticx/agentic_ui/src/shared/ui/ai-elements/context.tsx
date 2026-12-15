@@ -4,6 +4,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/shared/ui/tooltip";
 import { cn, formatCompactTokens } from "@/shared/lib/utils";
 import type { ComponentProps, ReactNode } from "react";
 import { createContext, useContext } from "react";
+import { useTranslation } from "react-i18next";
 
 /**
  * AI Elements `Context` (elements.ai-sdk.dev/components/context), adapted.
@@ -80,19 +81,29 @@ const UsageRow = ({ label, tokens }: { label: ReactNode; tokens?: number | null 
   );
 };
 
-export const ContextInputUsage = () => <UsageRow label="Input" tokens={useContextValue().usage?.inputTokens} />;
+export const ContextInputUsage = () => {
+  const { t } = useTranslation("common");
+  return <UsageRow label={t("contextUsage.input")} tokens={useContextValue().usage?.inputTokens} />;
+};
 
-export const ContextOutputUsage = () => (
-  <UsageRow label="Output" tokens={useContextValue().usage?.outputTokens} />
-);
+export const ContextOutputUsage = () => {
+  const { t } = useTranslation("common");
+  return <UsageRow label={t("contextUsage.output")} tokens={useContextValue().usage?.outputTokens} />;
+};
 
-export const ContextReasoningUsage = () => (
-  <UsageRow label="Reasoning" tokens={useContextValue().usage?.reasoningTokens} />
-);
+export const ContextReasoningUsage = () => {
+  const { t } = useTranslation("common");
+  return (
+    <UsageRow label={t("contextUsage.reasoning")} tokens={useContextValue().usage?.reasoningTokens} />
+  );
+};
 
-export const ContextCacheUsage = () => (
-  <UsageRow label="Cache" tokens={useContextValue().usage?.cachedInputTokens} />
-);
+export const ContextCacheUsage = () => {
+  const { t } = useTranslation("common");
+  return (
+    <UsageRow label={t("contextUsage.cache")} tokens={useContextValue().usage?.cachedInputTokens} />
+  );
+};
 
 /**
  * A label → value row that is not a token count (cost, time to first token,

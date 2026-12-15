@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { getMyAgentVersion, listMyAgentVersions, restoreMyAgentVersion } from "@/shared/lib/api";
 import { ApiError } from "@/shared/lib/http";
+import { i18n } from "@/shared/lib/i18n";
 import { toastError } from "@/shared/lib/toast";
 import { toast } from "@/shared/hooks/use-toast";
 import type { AgentVersionDetail, AgentVersionSummary } from "@/shared/lib/types";
@@ -100,7 +101,7 @@ export function useAgentHistory({
       setError(null);
     } catch (err) {
       if (scope.current !== mine) return;
-      setError(err instanceof Error && err.message ? err.message : "Could not load the history.");
+      setError(err instanceof Error && err.message ? err.message : i18n.t("agents:history.loadFailed"));
     } finally {
       if (scope.current === mine) setLoading(false);
     }
@@ -146,7 +147,7 @@ export function useAgentHistory({
       } catch (err) {
         if (scope.current !== mine) return;
         setFailedVersions((prev) => new Set(prev).add(versionNo));
-        toastError(toast, `Could not load version ${versionNo}`, err);
+        toastError(toast, i18n.t("agents:history.toast.loadVersionFailed", { version: versionNo }), err);
       } finally {
         detailsInFlight.current.delete(versionNo);
         if (scope.current === mine) {
@@ -170,8 +171,8 @@ export function useAgentHistory({
       try {
         const agent = await restoreMyAgentVersion(userId, agentId, versionNo);
         toast({
-          title: `Version ${versionNo} restored`,
-          description: `${agent.name} is back to version ${versionNo}. Every other version is still in its history.`,
+          title: i18n.t("agents:history.toast.restored", { version: versionNo }),
+          description: i18n.t("agents:history.toast.restoredBody", { name: agent.name, version: versionNo }),
         });
         await Promise.all([reload(), onRestoredRef.current?.()]);
         return true;
@@ -182,11 +183,11 @@ export function useAgentHistory({
           // tab, issue by issue — a toast would cut the list short.
           setRestoreFailure({
             versionNo,
-            message: err instanceof Error && err.message ? err.message : "This version is invalid.",
+            message: err instanceof Error && err.message ? err.message : i18n.t("agents:history.invalidVersion"),
             issues,
           });
         } else {
-          toastError(toast, `Could not restore version ${versionNo}`, err);
+          toastError(toast, i18n.t("agents:history.toast.restoreFailed", { version: versionNo }), err);
         }
         return false;
       } finally {

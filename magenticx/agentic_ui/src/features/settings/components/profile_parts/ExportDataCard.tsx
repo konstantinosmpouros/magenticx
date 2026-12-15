@@ -1,4 +1,5 @@
 import { ArrowDownToLine, Clock, Loader2 } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 import { cn } from "@/shared/lib/utils";
 import { useDataExport } from "@/features/settings/hooks/useDataExport";
@@ -20,6 +21,7 @@ type ExportRowProps = {
 };
 
 function ExportRow({ title, detail, primary = false, busy, disabled, onExport }: ExportRowProps) {
+  const { t } = useTranslation("settings");
   return (
     <div className="flex items-center gap-4 px-4 py-3">
       <span className="min-w-0 flex-1">
@@ -31,7 +33,7 @@ function ExportRow({ title, detail, primary = false, busy, disabled, onExport }:
         onClick={onExport}
         disabled={disabled}
         aria-busy={busy || undefined}
-        aria-label={`Export ${title.toLowerCase()}`}
+        aria-label={t("export.buttonLabel", { what: title })}
         className={cn(
           "relative inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition-colors focus-ring after:absolute after:-inset-1.5 after:content-['']",
           "disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground disabled:opacity-50",
@@ -45,32 +47,33 @@ function ExportRow({ title, detail, primary = false, busy, disabled, onExport }:
         ) : (
           <ArrowDownToLine className="size-3.5" aria-hidden />
         )}
-        Export
+        {t("export.button")}
       </button>
     </div>
   );
 }
 
 export function ExportDataCard({ userId }: { userId: string | null }) {
+  const { t } = useTranslation("settings");
   const dataExport = useDataExport(userId);
   const readyAt = dataExport.status?.availableAt ? new Date(dataExport.status.availableAt) : null;
   const blocked = !dataExport.status?.enabled || readyAt !== null || dataExport.preparing !== null;
 
   return (
     <section className="space-y-4">
-      <h3 className="text-base font-semibold text-foreground">Export data</h3>
+      <h3 className="text-base font-semibold text-foreground">{t("export.title")}</h3>
       <SoftPanel className="divide-y divide-border/40 overflow-hidden">
         <ExportRow
-          title="Everything"
-          detail="Chats, files, agents, skills and settings"
+          title={t("export.everything")}
+          detail={t("export.everythingDetail")}
           primary
           busy={dataExport.preparing === "full"}
           disabled={blocked}
           onExport={() => void dataExport.start(true)}
         />
         <ExportRow
-          title="Without attachments"
-          detail="Smaller and faster: skips attached files"
+          title={t("export.textOnly")}
+          detail={t("export.textOnlyDetail")}
           busy={dataExport.preparing === "text"}
           disabled={blocked}
           onExport={() => void dataExport.start(false)}
@@ -78,16 +81,16 @@ export function ExportDataCard({ userId }: { userId: string | null }) {
       </SoftPanel>
       <p className="-mt-1 px-1 text-xs text-muted-foreground">
         {dataExport.loading ? (
-          "Checking export availability…"
+          t("export.checking")
         ) : !dataExport.status?.enabled ? (
-          "Data export is turned off right now."
+          t("export.off")
         ) : readyAt ? (
           <span className="inline-flex items-center gap-1.5 text-warning">
             <Clock className="size-3.5" aria-hidden />
-            <span className="tabular-nums">You can export again on {formatAvailableAt(readyAt)}</span>
+            <span className="tabular-nums">{formatAvailableAt(readyAt, t)}</span>
           </span>
         ) : (
-          `One click downloads a .zip. One export per ${describeCooldownWindow(dataExport.status.cooldownMinutes)}.`
+          t("export.hint", { cooldown: describeCooldownWindow(dataExport.status.cooldownMinutes, t) })
         )}
       </p>
       {dataExport.error ? (

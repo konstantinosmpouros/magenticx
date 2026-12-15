@@ -7,6 +7,7 @@ import {
   FileText,
   HelpCircle,
   Keyboard,
+  Languages,
   LifeBuoy,
   LogOut,
   MessageSquare,
@@ -21,6 +22,7 @@ import {
 } from "lucide-react";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { useTranslation } from "react-i18next";
 
 import type {
   AccountSummary,
@@ -51,7 +53,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/shared/ui/tooltip";
 import { NewChatIcon } from "@/shared/ui/new-chat-icon";
 import { AgentsIcon } from "@/shared/ui/agents-icon";
 import { BrandLogo } from "@/shared/ui/brand-logo";
-import { INTERACTIVE_SURFACE } from "@/shared/lib/consts";
+import { INTERACTIVE_SURFACE, PRODUCT_NAME, uiLanguageInfo } from "@/shared/lib/consts";
 import type { RenderContextTrigger } from "@/features/chat/components/ContextMeter";
 import { useTouchMenuTrigger } from "@/shared/hooks/useTouchMenuTrigger";
 import { useStableHandlers } from "@/shared/hooks/useStableHandlers";
@@ -115,6 +117,8 @@ type ChatSidebarProps = {
   onOpenShortcuts: () => void;
   /** Open the dedicated Help panel. */
   onOpenHelp: () => void;
+  /** Open the small Language dialog (plan 54). */
+  onOpenLanguage?: () => void;
   onLogout: () => void;
   userProfile: UserProfile | null;
   /** The open conversation's context gauge, above Get started, given
@@ -426,6 +430,7 @@ function ChatSidebar({
   onEditProfile,
   onOpenShortcuts,
   onOpenHelp,
+  onOpenLanguage,
   onLogout,
   userProfile,
   contextControl = null,
@@ -442,6 +447,7 @@ function ChatSidebar({
   onFloatingUiStateChange,
   sidebarInteractionHook,
 }: ChatSidebarProps) {
+  const { t, i18n } = useTranslation("chat");
   const { isMobile, setOpenMobile, state, toggleSidebar } = useSidebar();
   const isCollapsed = !isMobile && state === "collapsed";
   const contentRef = React.useRef<HTMLDivElement | null>(null);
@@ -466,7 +472,7 @@ function ChatSidebar({
   const chatsListId = React.useId();
   const rawProfileName =
     userProfile?.displayName ?? userProfile?.fullName ?? userProfile?.username ?? "";
-  const profileName = rawProfileName.trim() || "Profile";
+  const profileName = rawProfileName.trim() || t("accountMenu.profileFallback");
   // Two-letter avatar initials (e.g. "kostas mpouros" -> "KM"): first letters of
   // the first two name parts, or the first two characters of a single-token
   // name. Always upper-cased so the avatar reads the same however the name was
@@ -477,7 +483,9 @@ function ChatSidebar({
       ? nameParts[0].charAt(0) + nameParts[1].charAt(0)
       : profileName.slice(0, 2)) || "P"
   ).toUpperCase();
-  const profileEmail = (userProfile?.email ?? "Open profile").trim();
+  const profileEmail = (userProfile?.email ?? t("accountMenu.openProfile")).trim();
+  // The Language row shows the language on screen, in its own name.
+  const currentLanguage = uiLanguageInfo(i18n.resolvedLanguage ?? i18n.language);
   const avatarUrl = userProfile?.avatarUrl || null;
   // Only worth a submenu when there is somewhere to switch to, or room to add
   // one. With the feature off the backend sends nothing and this stays false.
@@ -915,7 +923,7 @@ function ChatSidebar({
               .join("")}
           </span>
           <span className="min-w-0 flex-1 truncate">
-            Log out of {account.email || account.username}
+            {t("accountMenu.logOutOf", { account: account.email || account.username })}
           </span>
         </DropdownMenu.Item>
       ))}
@@ -927,7 +935,7 @@ function ChatSidebar({
         <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-destructive">
           <LogOut size={16} />
         </span>
-        <span>Log out of all accounts</span>
+        <span>{t("accountMenu.logOutAll")}</span>
       </DropdownMenu.Item>
     </>
   );
@@ -941,7 +949,7 @@ function ChatSidebar({
         <div className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground">
           <Keyboard size={16} />
         </div>
-        <span>Keyboard shortcuts</span>
+        <span>{t("accountMenu.shortcuts")}</span>
       </DropdownMenu.Item>
   );
 
@@ -954,7 +962,7 @@ function ChatSidebar({
         <div className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground">
           <HelpCircle size={16} />
         </div>
-        <span>Help center</span>
+        <span>{t("accountMenu.helpCenter")}</span>
       </DropdownMenu.Item>
       <DropdownMenu.Separator className="my-1 h-px bg-border/60" />
       <DropdownMenu.Item asChild>
@@ -967,10 +975,10 @@ function ChatSidebar({
           <div className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground">
             <FileText size={16} />
           </div>
-          <span>Terms of Service</span>
+          <span>{t("accountMenu.terms")}</span>
           {/* Opens in a new tab: say so, to the eye and to a screen reader. */}
           <ArrowUpRight size={14} aria-hidden className="ml-auto text-muted-foreground" />
-          <span className="sr-only">(opens in a new tab)</span>
+          <span className="sr-only">{t("accountMenu.opensInNewTab")}</span>
         </a>
       </DropdownMenu.Item>
       <DropdownMenu.Item asChild>
@@ -983,10 +991,10 @@ function ChatSidebar({
           <div className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground">
             <ShieldCheck size={16} />
           </div>
-          <span>Privacy Policy</span>
+          <span>{t("accountMenu.privacy")}</span>
           {/* Opens in a new tab: say so, to the eye and to a screen reader. */}
           <ArrowUpRight size={14} aria-hidden className="ml-auto text-muted-foreground" />
-          <span className="sr-only">(opens in a new tab)</span>
+          <span className="sr-only">{t("accountMenu.opensInNewTab")}</span>
         </a>
       </DropdownMenu.Item>
       <DropdownMenu.Item asChild>
@@ -999,9 +1007,9 @@ function ChatSidebar({
           <div className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground">
             <Cookie size={16} />
           </div>
-          <span>Cookie Policy</span>
+          <span>{t("accountMenu.cookies")}</span>
           <ArrowUpRight size={14} aria-hidden className="ml-auto text-muted-foreground" />
-          <span className="sr-only">(opens in a new tab)</span>
+          <span className="sr-only">{t("accountMenu.opensInNewTab")}</span>
         </a>
       </DropdownMenu.Item>
     </>
@@ -1021,7 +1029,7 @@ function ChatSidebar({
           <SidebarMenuItem>
             <SidebarMenuButton
               size="lg"
-              tooltip="Go to workspace"
+              tooltip={t("sidebar.home")}
               onClick={handleTitleClickInternal}
               className={cn(
                 // The same px-1.5 lead in both states (and h-12): the logo sits at
@@ -1032,7 +1040,7 @@ function ChatSidebar({
             >
               <div className="relative flex h-9 w-9 flex-shrink-0 items-center justify-center overflow-hidden rounded-lg transition bg-transparent">
                 <BrandLogo
-                  label="mAgenticX logo"
+                  label={t("sidebar.logo")}
                   animated="gentle"
                   className={cn(
                     "h-full w-full transition-opacity",
@@ -1047,8 +1055,8 @@ function ChatSidebar({
                 />
               </div>
               <div className={cn("flex min-w-0 flex-col text-left", RAIL_LABEL)}>
-                <span className="truncate text-sm font-semibold text-foreground">mAgenticX</span>
-                <span className="truncate text-xs text-muted-foreground">Workspace</span>
+                <span className="truncate text-sm font-semibold text-foreground">{PRODUCT_NAME}</span>
+                <span className="truncate text-xs text-muted-foreground">{t("sidebar.workspace")}</span>
               </div>
             </SidebarMenuButton>
             <SidebarMenuAction
@@ -1075,7 +1083,7 @@ function ChatSidebar({
                 "group/nav !flex !h-10 items-center gap-1 rounded-xl border border-border/70 bg-background px-[5px] py-0 text-sm font-medium text-foreground shadow-sm transition-colors [@media(hover:hover)]:hover:bg-[hsl(var(--hover-surface))]",
                 "group-data-[collapsible=icon]:border-transparent group-data-[collapsible=icon]:bg-transparent group-data-[collapsible=icon]:shadow-none",
               )}
-              tooltip="New chat"
+              tooltip={t("sidebar.newChat")}
             >
               <div className="grid size-9 flex-shrink-0 place-items-center">
                 {/* 20px, not the 18px of the rows below: an outlined square reads
@@ -1084,7 +1092,7 @@ function ChatSidebar({
                   className={`!h-5 !w-5 ${NAV_ICON_MOTION} motion-safe:[@media(hover:hover)]:group-hover/nav:-rotate-12`}
                 />
               </div>
-              <span className={RAIL_LABEL}>New chat</span>
+              <span className={RAIL_LABEL}>{t("sidebar.newChat")}</span>
             </SidebarMenuButton>
           </SidebarMenuItem>
         </SidebarMenu>
@@ -1103,12 +1111,12 @@ function ChatSidebar({
                 // see SIDEBAR_WIDTH_ICON), so only the rail width animates around it.
                 `group/nav !flex !h-9 gap-1 items-center rounded-xl bg-transparent px-1.5 py-0 text-sm text-foreground/90 transition-colors [@media(hover:hover)]:${INTERACTIVE_SURFACE}`,
               )}
-              tooltip="Search"
+              tooltip={t("sidebar.search")}
             >
               <div className="grid size-9 flex-shrink-0 place-items-center">
                 <Search className={`!h-[18px] !w-[18px] ${NAV_ICON_MOTION}`} />
               </div>
-              <span className={RAIL_LABEL}>Search</span>
+              <span className={RAIL_LABEL}>{t("sidebar.search")}</span>
             </SidebarMenuButton>
           </SidebarMenuItem>
           <SidebarMenuItem>
@@ -1122,7 +1130,7 @@ function ChatSidebar({
                 `group/nav relative !flex !h-9 gap-1 items-center !overflow-visible rounded-xl bg-transparent px-1.5 py-0 text-sm text-foreground/90 transition-colors [@media(hover:hover)]:${INTERACTIVE_SURFACE}`,
                 PAGE_ENTRY_ACTIVE,
               )}
-              tooltip="Artifacts"
+              tooltip={t("sidebar.artifacts")}
             >
               {pageHighlight("artifacts")}
               <div
@@ -1133,7 +1141,7 @@ function ChatSidebar({
               >
                 <Shapes className={`!h-[18px] !w-[18px] ${NAV_ICON_MOTION}`} />
               </div>
-              <span className={cn("relative z-[1]", RAIL_LABEL)}>Artifacts</span>
+              <span className={cn("relative z-[1]", RAIL_LABEL)}>{t("sidebar.artifacts")}</span>
             </SidebarMenuButton>
           </SidebarMenuItem>
           {/* Plugins (plan 39): below Artifacts, above Automations (Q7). */}
@@ -1148,7 +1156,7 @@ function ChatSidebar({
                 `group/nav relative !flex !h-9 gap-1 items-center !overflow-visible rounded-xl bg-transparent px-1.5 py-0 text-sm text-foreground/90 transition-colors [@media(hover:hover)]:${INTERACTIVE_SURFACE}`,
                 PAGE_ENTRY_ACTIVE,
               )}
-              tooltip="Plugins"
+              tooltip={t("sidebar.plugins")}
             >
               {pageHighlight("plugins")}
               <div
@@ -1159,7 +1167,7 @@ function ChatSidebar({
               >
                 <PluginsIcon className={`!h-[18px] !w-[18px] ${NAV_ICON_MOTION}`} />
               </div>
-              <span className={cn("relative z-[1]", RAIL_LABEL)}>Plugins</span>
+              <span className={cn("relative z-[1]", RAIL_LABEL)}>{t("sidebar.plugins")}</span>
             </SidebarMenuButton>
           </SidebarMenuItem>
           <SidebarMenuItem>
@@ -1173,7 +1181,7 @@ function ChatSidebar({
                 `group/nav relative !flex !h-9 gap-1 items-center !overflow-visible rounded-xl bg-transparent px-1.5 py-0 text-sm text-foreground/90 transition-colors [@media(hover:hover)]:${INTERACTIVE_SURFACE}`,
                 PAGE_ENTRY_ACTIVE,
               )}
-              tooltip="Automations"
+              tooltip={t("sidebar.automations")}
             >
               {pageHighlight("automations")}
               <div
@@ -1186,13 +1194,13 @@ function ChatSidebar({
                 {automationsRunningCount > 0 ? (
                   <span
                     className="absolute -right-0.5 -top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-primary px-1 text-[10px] font-semibold leading-none text-primary-foreground"
-                    aria-label={`${automationsRunningCount} running`}
+                    aria-label={t("sidebar.automationsRunning", { count: automationsRunningCount })}
                   >
                     {automationsRunningCount}
                   </span>
                 ) : null}
               </div>
-              <span className={cn("relative z-[1]", RAIL_LABEL)}>Automations</span>
+              <span className={cn("relative z-[1]", RAIL_LABEL)}>{t("sidebar.automations")}</span>
             </SidebarMenuButton>
           </SidebarMenuItem>
           <SidebarMenuItem>
@@ -1206,7 +1214,7 @@ function ChatSidebar({
                 `group/nav relative !flex !h-9 gap-1 items-center !overflow-visible rounded-xl bg-transparent px-1.5 py-0 text-sm text-foreground/90 transition-colors [@media(hover:hover)]:${INTERACTIVE_SURFACE}`,
                 PAGE_ENTRY_ACTIVE,
               )}
-              tooltip="Agents"
+              tooltip={t("sidebar.agents")}
             >
               {pageHighlight("agents")}
               <div
@@ -1217,7 +1225,7 @@ function ChatSidebar({
               >
                 <AgentsIcon className={`!h-[18px] !w-[18px] ${NAV_ICON_MOTION}`} />
               </div>
-              <span className={cn("relative z-[1]", RAIL_LABEL)}>Agents</span>
+              <span className={cn("relative z-[1]", RAIL_LABEL)}>{t("sidebar.agents")}</span>
             </SidebarMenuButton>
           </SidebarMenuItem>
         </SidebarMenu>
@@ -1243,7 +1251,7 @@ function ChatSidebar({
                   {...sectionListMotion(reduceMotion)}
                 >
                   <SidebarSection
-                    label="Workflows"
+                    label={t("sidebar.sections.workflows")}
                     open={workflowsOpen}
                     onToggle={() => setWorkflowsOpen((open) => !open)}
                     listId={workflowsListId}
@@ -1265,7 +1273,7 @@ function ChatSidebar({
                   {...sectionListMotion(reduceMotion)}
                 >
                   <SidebarSection
-                    label="Pinned"
+                    label={t("sidebar.sections.pinned")}
                     open={pinnedOpen}
                     onToggle={() => setPinnedOpen((open) => !open)}
                     listId={pinnedListId}
@@ -1283,7 +1291,7 @@ function ChatSidebar({
               )}
             </AnimatePresence>
             <SidebarSection
-              label="Chats"
+              label={t("sidebar.sections.chats")}
               open={chatsOpen}
               onToggle={() => setChatsOpen((open) => !open)}
               listId={chatsListId}
@@ -1302,7 +1310,7 @@ function ChatSidebar({
               ) : showEmptyState ? (
                 <div className="flex flex-1 flex-col items-center justify-center gap-1.5 rounded-lg bg-muted/10 py-10 text-center text-muted-foreground">
                   <MessageSquare size={28} className="mb-3 text-muted-foreground/60" />
-                  <p className="text-sm">No conversations yet</p>
+                  <p className="text-sm">{t("sidebar.empty")}</p>
                 </div>
               ) : virtualizeChats ? (
                 <VirtualChatRows
@@ -1319,7 +1327,7 @@ function ChatSidebar({
               )}
               {showAllPinnedHint && (
                 <p className="px-2 py-2 text-xs text-muted-foreground">
-                  Chats you haven&apos;t pinned show up here.
+                  {t("sidebar.allPinned")}
                 </p>
               )}
               {!showInitialSkeleton && isLoadingMore && <ConversationLoadingSkeleton />}
@@ -1545,7 +1553,7 @@ function ChatSidebar({
                     <div className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground">
                       <Palette size={16} />
                     </div>
-                    <span>Personalization</span>
+                    <span>{t("accountMenu.personalization")}</span>
                   </DropdownMenu.Item>
                   <DropdownMenu.Item
                     onSelect={() => handleProfileMenuAction(onEditProfile)}
@@ -1554,7 +1562,7 @@ function ChatSidebar({
                     <div className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground">
                       <UserRound size={16} />
                     </div>
-                    <span>Profile</span>
+                    <span>{t("accountMenu.profile")}</span>
                   </DropdownMenu.Item>
                   <DropdownMenu.Item
                     onSelect={() => handleProfileMenuAction(() => onOpenSettings("general"))}
@@ -1563,11 +1571,25 @@ function ChatSidebar({
                     <div className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground">
                       <Settings size={16} />
                     </div>
-                    <span>Settings</span>
+                    <span>{t("accountMenu.settings")}</span>
                   </DropdownMenu.Item>
 
                   <DropdownMenu.Separator className="my-1 h-px bg-border/60" />
 
+                  {onOpenLanguage ? (
+                    <DropdownMenu.Item
+                      onSelect={() => handleProfileMenuAction(onOpenLanguage)}
+                      className="flex cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1 transition-colors data-[highlighted]:bg-[hsl(var(--hover-surface))] focus-visible:outline-none data-[highlighted]:outline-none"
+                    >
+                      <div className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground">
+                        <Languages size={16} />
+                      </div>
+                      <span>{t("accountMenu.language")}</span>
+                      <span lang={currentLanguage.code} className="ms-auto truncate text-xs text-muted-foreground">
+                        {currentLanguage.nativeName}
+                      </span>
+                    </DropdownMenu.Item>
+                  ) : null}
                   {shortcutsMenuItem}
                   {isMobile ? (
                     helpMenuItems
@@ -1577,7 +1599,7 @@ function ChatSidebar({
                         <div className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground">
                           <LifeBuoy size={16} />
                         </div>
-                        <span>Help</span>
+                        <span>{t("accountMenu.help")}</span>
                         <ChevronRight size={16} className="ml-auto text-muted-foreground" />
                       </DropdownMenu.SubTrigger>
                       <DropdownMenu.Portal>
@@ -1610,7 +1632,7 @@ function ChatSidebar({
                         <div className="flex h-7 w-7 items-center justify-center rounded-md text-destructive">
                           <LogOut size={16} />
                         </div>
-                        <span>Log out</span>
+                        <span>{t("accountMenu.logOut")}</span>
                         <ChevronRight
                           size={16}
                           aria-hidden
@@ -1640,7 +1662,7 @@ function ChatSidebar({
                         <div className="flex h-7 w-7 items-center justify-center rounded-md text-destructive">
                           <LogOut size={16} />
                         </div>
-                        <span>Log out</span>
+                        <span>{t("accountMenu.logOut")}</span>
                         <ChevronRight size={16} className="ml-auto text-destructive/70" />
                       </DropdownMenu.SubTrigger>
                       <DropdownMenu.Portal>
@@ -1660,7 +1682,7 @@ function ChatSidebar({
                       <div className="flex h-7 w-7 items-center justify-center rounded-md text-destructive">
                         <LogOut size={16} />
                       </div>
-                      <span>Log out</span>
+                      <span>{t("accountMenu.logOut")}</span>
                     </DropdownMenu.Item>
                   )}
                 </DropdownMenu.Content>

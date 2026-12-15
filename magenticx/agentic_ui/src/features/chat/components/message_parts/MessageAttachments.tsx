@@ -1,3 +1,5 @@
+import { i18n } from "@/shared/lib/i18n";
+import { useTranslation } from "react-i18next";
 import { useEffect, useMemo } from "react";
 import { Download, Eye, FileText } from "lucide-react";
 import type { AttachmentIn, FileAttachment, MessageOut } from "@/shared/lib/types";
@@ -58,10 +60,10 @@ const normalizeAttachment = (
     fileName = attachment.name;
   } else if (record.data) {
     imageUrl = `data:${record.mime};base64,${record.data}`;
-    fileName = record.name ?? record.file_name ?? "Unknown file";
+    fileName = record.name ?? record.file_name ?? i18n.t("chat:parts.unknownFile");
   } else if (record.url) {
     imageUrl = record.url;
-    fileName = record.name ?? record.file_name ?? "Unknown file";
+    fileName = record.name ?? record.file_name ?? i18n.t("chat:parts.unknownFile");
   } else if (record.file) {
     // Only images consume `imageUrl`; the files branch of the JSX ignores it.
     // Minting one for a non-image attachment created an object URL that was
@@ -71,7 +73,7 @@ const normalizeAttachment = (
   } else {
     imageUrl = "";
     fileName =
-      isStructuredAttachment && record.name ? record.name : (record.file_name ?? "Unknown file");
+      isStructuredAttachment && record.name ? record.name : (record.file_name ?? i18n.t("chat:parts.unknownFile"));
   }
 
   const mimeValue: string =
@@ -79,7 +81,7 @@ const normalizeAttachment = (
       ? attachment.type
       : (isStructuredAttachment && (record.mime || record.mime_type)) || "";
 
-  const typeLabel = mimeValue || (isImage ? "Image" : "File");
+  const typeLabel = mimeValue || (isImage ? i18n.t("chat:parts.image") : i18n.t("chat:parts.file"));
 
   const sizeValue =
     attachment instanceof File
@@ -116,6 +118,7 @@ export function MessageAttachments({
   onPreviewAttachment,
   onImageClick,
 }: MessageAttachmentsProps) {
+  const { t } = useTranslation("chat");
   const isMobile = useIsMobile();
 
   // Generated deliverables and saved remote images render inline in the
@@ -201,7 +204,7 @@ export function MessageAttachments({
                         {fileItem.isPreviewable ? (
                           <button
                             type="button"
-                            aria-label={`Preview ${fileItem.fileName}`}
+                            aria-label={t("parts.previewFile", { name: fileItem.fileName })}
                             className="rounded-full border border-border/50 bg-background/95 p-2 text-primary shadow-md transition-all hover:scale-105 hover:bg-background focus-ring"
                             onClick={(event) => {
                               event.stopPropagation();
@@ -213,7 +216,7 @@ export function MessageAttachments({
                         ) : null}
                         <button
                           type="button"
-                          aria-label={`Download ${fileItem.fileName}`}
+                          aria-label={t("parts.downloadFile", { name: fileItem.fileName })}
                           className="rounded-full border border-border/50 bg-background/95 p-2 text-foreground shadow-md transition-all hover:scale-105 hover:bg-background focus-ring"
                           onClick={(event) => {
                             event.stopPropagation();
@@ -243,7 +246,7 @@ export function MessageAttachments({
                   >
                     <img
                       src={img.imageUrl}
-                      alt="Image"
+                      alt={t("parts.image")}
                       className="w-full h-28 md:h-32 object-cover rounded-xl border border-0 transition-all hover:scale-[1.02] hover:shadow-lg"
                     />
                     <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity rounded-xl flex items-center justify-center">

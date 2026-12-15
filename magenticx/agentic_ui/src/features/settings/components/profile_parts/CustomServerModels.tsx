@@ -1,8 +1,10 @@
 import { useId, useState, type FormEvent } from "react";
 import { Loader2, X } from "lucide-react";
+import { Trans, useTranslation } from "react-i18next";
 
 import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
+import { useFormatters } from "@/shared/hooks/useFormatters";
 import { formatContextWindow } from "@/shared/lib/providers";
 import type { CustomServerModel, Provider } from "@/shared/lib/types";
 import {
@@ -30,6 +32,8 @@ function ContextWindowField({
   busy: boolean;
   onSave: (tokens: number) => Promise<boolean>;
 }) {
+  const { t } = useTranslation(["settings", "common"]);
+  const format = useFormatters();
   const id = useId();
   const [value, setValue] = useState("");
   const [invalid, setInvalid] = useState(false);
@@ -46,7 +50,7 @@ function ContextWindowField({
     <form
       onSubmit={(event) => void submit(event)}
       className="flex flex-wrap items-center gap-x-2 gap-y-1 py-1.5"
-      aria-label={`Context window of ${model.id}`}
+      aria-label={t("serverModels.form", { model: model.id })}
     >
       <label htmlFor={id} className="min-w-0 flex-1 basis-40 truncate font-mono text-xs text-foreground">
         {model.id}
@@ -57,7 +61,7 @@ function ContextWindowField({
           value={value}
           inputMode="numeric"
           autoComplete="off"
-          placeholder="e.g. 128k"
+          placeholder={t("serverModels.placeholder")}
           onChange={(event) => {
             setValue(event.target.value);
             if (invalid) setInvalid(false);
@@ -75,13 +79,15 @@ function ContextWindowField({
           className="relative h-8 rounded-full px-3 text-xs after:absolute after:-inset-1.5 after:content-['']"
         >
           {busy ? <Loader2 className="animate-spin" aria-hidden /> : null}
-          Save
+          {t("common:actions.save")}
         </Button>
       </div>
       {invalid ? (
         <p id={`${id}-error`} role="alert" className="w-full text-[11px] text-destructive">
-          A whole number of tokens from {CONTEXT_WINDOW_MIN.toLocaleString("en-US")} to{" "}
-          {CONTEXT_WINDOW_MAX.toLocaleString("en-US")} (or 128k, 1m).
+          {t("serverModels.invalid", {
+            min: format.number(CONTEXT_WINDOW_MIN),
+            max: format.number(CONTEXT_WINDOW_MAX),
+          })}
         </p>
       ) : null}
     </form>
@@ -104,6 +110,7 @@ export function CustomServerModels({
   isBusy: (model: string) => boolean;
   onSetContext: (model: string, contextWindow: number | null) => Promise<boolean>;
 }) {
+  const { t } = useTranslation(["settings", "common"]);
   const models = provider.serverModels ?? [];
   const missing = modelsNeedingContext(provider);
   const known = models.filter((model) => model.contextWindow !== null);
@@ -111,15 +118,14 @@ export function CustomServerModels({
   const shown = showAll ? known : known.slice(0, KNOWN_SHOWN);
 
   if (models.length === 0) {
-    return <p className="text-xs text-muted-foreground">The server listed no models at its last test.</p>;
+    return <p className="text-xs text-muted-foreground">{t("serverModels.none")}</p>;
   }
   return (
     <div className="space-y-3">
       {missing.length ? (
         <div>
           <p className="text-xs text-muted-foreground">
-            Enter each model's context window to use it. Its model card or the server's start-up flags
-            (<span className="font-mono">--max-model-len</span>) say what it is.
+            <Trans t={t} i18nKey="serverModels.enterEach" components={{ mono: <span className="font-mono" /> }} />
           </p>
           <div className="mt-1 divide-y divide-border/40">
             {missing.map((model) => (
@@ -134,7 +140,7 @@ export function CustomServerModels({
         </div>
       ) : null}
       {known.length ? (
-        <ul aria-label="Models with a known context window" className="space-y-0.5">
+        <ul aria-label={t("serverModels.known")} className="space-y-0.5">
           {shown.map((model) => (
             <li key={model.id} className="flex min-h-7 items-center gap-2 text-xs">
               <span className="min-w-0 flex-1 truncate font-mono text-foreground/85">{model.id}</span>
@@ -147,7 +153,7 @@ export function CustomServerModels({
                   type="button"
                   onClick={() => void onSetContext(model.id, null)}
                   disabled={isBusy(model.id)}
-                  aria-label={`Clear the context window of ${model.id}`}
+                  aria-label={t("serverModels.clear", { model: model.id })}
                   className="relative grid h-6 w-6 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-[hsl(var(--hover-surface-strong))] hover:text-foreground focus-ring after:absolute after:-inset-2.5 after:content-[''] disabled:opacity-50"
                 >
                   <X className="h-3 w-3" aria-hidden />
@@ -162,7 +168,7 @@ export function CustomServerModels({
                 onClick={() => setShowAll((all) => !all)}
                 className="relative -ml-1 rounded-full px-1 py-0.5 text-xs font-medium text-primary hover:underline focus-ring after:absolute after:-inset-y-3 after:inset-x-0 after:content-['']"
               >
-                {showAll ? "Show fewer" : `Show all ${known.length}`}
+                {showAll ? t("serverModels.showFewer") : t("serverModels.showAll", { n: known.length })}
               </button>
             </li>
           ) : null}

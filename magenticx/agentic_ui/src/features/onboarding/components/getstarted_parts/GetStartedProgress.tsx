@@ -1,3 +1,5 @@
+import { useTranslation } from "react-i18next";
+
 import { cn } from "@/shared/lib/utils";
 
 /**
@@ -6,15 +8,16 @@ import { cn } from "@/shared/lib/utils";
  * own faint track. Its numbers are said by the `aria-*` values.
  */
 export function GetStartedProgress({ settled, total, className }: { settled: number; total: number; className?: string }) {
+  const { t } = useTranslation("onboarding");
   const fraction = total > 0 ? Math.min(Math.max(settled / total, 0), 1) : 0;
   return (
     <div
       role="progressbar"
-      aria-label="Get started progress"
+      aria-label={t("card.progress")}
       aria-valuemin={0}
       aria-valuemax={total}
       aria-valuenow={settled}
-      aria-valuetext={`${settled} of ${total}`}
+      aria-valuetext={t("card.progressValue", { settled, total })}
       className={cn("h-1 overflow-hidden rounded-full bg-primary/15", className)}
     >
       <div

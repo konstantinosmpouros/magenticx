@@ -23,6 +23,7 @@
  * Button, tokens and lucide icons; the file marks are `FileTypeIcon`.
  */
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Check, CircleDot, Copy, Download, Loader2, X } from "lucide-react";
 
 import type { CanvasDocumentVersionMeta, CanvasExportFormat } from "@/shared/lib/types";
@@ -35,26 +36,14 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { formatVersionMoment } from "../../lib/dates";
 import { CanvasHint } from "./CanvasHint";
 
+/** The formats: a brand name each, and a hint (the "canvas" key `export.hints.<format>`). */
 const FORMATS: {
   format: CanvasExportFormat;
   label: string;
-  hint: string;
 }[] = [
-  {
-    format: "docx",
-    label: "Word",
-    hint: "Editable .docx document",
-  },
-  {
-    format: "pdf",
-    label: "PDF",
-    hint: "Document for printing and sharing",
-  },
-  {
-    format: "md",
-    label: "Markdown",
-    hint: "Plain-text .md file",
-  },
+  { format: "docx", label: "Word" },
+  { format: "pdf", label: "PDF" },
+  { format: "md", label: "Markdown" },
 ];
 
 /** How long a finished row keeps its check. */
@@ -95,6 +84,7 @@ export function CanvasExportPanel({
   onExport,
   onCopyMarkdown,
 }: CanvasExportPanelProps) {
+  const { t } = useTranslation(["canvas", "common"]);
   const [open, setOpen] = useState(false);
   const [version, setVersion] = useState<number | null>(defaultVersion);
   const [done, setDone] = useState<CanvasExportFormat | "copy" | null>(null);
@@ -142,9 +132,9 @@ export function CanvasExportPanel({
         setOpen(next);
       }}
     >
-      <CanvasHint label="Export">
+      <CanvasHint label={t("export.title")}>
         <PopoverTrigger
-          aria-label="Export"
+          aria-label={t("export.title")}
           disabled={disabled}
           className="flex size-9 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground focus-ring disabled:pointer-events-none disabled:opacity-40 data-[state=open]:bg-muted data-[state=open]:text-foreground [@media(pointer:coarse)]:size-11"
         >
@@ -165,20 +155,20 @@ export function CanvasExportPanel({
         collisionPadding={12}
         // A panel with its own header, not a menu: rounded-2xl, softer than the menus' xl.
         className="w-[min(23rem,calc(100vw-1.5rem))] overflow-hidden rounded-2xl p-0"
-        aria-label="Export the document"
+        aria-label={t("export.label")}
       >
         {/* Head: what is exported, and from which version. */}
         <div className="space-y-3 px-4 pb-3 pt-3.5">
           <div className="flex items-start gap-2">
             <div className="min-w-0 flex-1">
-              <p className="text-[13px] font-semibold text-foreground">Export</p>
+              <p className="text-[13px] font-semibold text-foreground">{t("export.title")}</p>
               <p className="truncate text-xs text-muted-foreground" title={title}>
                 {title}
               </p>
             </div>
             <button
               type="button"
-              aria-label="Close"
+              aria-label={t("common:actions.close")}
               onClick={() => setOpen(false)}
               className="-mr-1.5 -mt-0.5 flex size-8 items-center justify-center rounded-lg text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground focus-ring [@media(pointer:coarse)]:size-11"
             >
@@ -186,30 +176,35 @@ export function CanvasExportPanel({
             </button>
           </div>
           <div className="flex items-center gap-3">
-            <span className="text-xs font-medium text-muted-foreground">Version</span>
+            <span className="text-xs font-medium text-muted-foreground">{t("export.version")}</span>
             <Select
               value={version === null ? undefined : String(version)}
               onValueChange={(value) => setVersion(Number(value))}
               disabled={choices.length === 0}
             >
               <SelectTrigger
-                aria-label="Version to export"
+                aria-label={t("export.versionLabel")}
                 className="h-8 flex-1 rounded-lg text-[13px] [@media(pointer:coarse)]:h-11"
               >
-                <SelectValue placeholder={versionsLoading ? "Loading…" : "Latest"} />
+                <SelectValue placeholder={versionsLoading ? t("common:status.loading") : t("versions.latest")} />
               </SelectTrigger>
               <SelectContent className="max-h-72">
                 {choices.map((meta) => (
                   <SelectItem key={meta.version} value={String(meta.version)}>
-                    <span className="font-medium">v{meta.version}</span>
+                    <span className="font-medium">{t("versions.short", { version: meta.version })}</span>
                     {meta.version === latestVersion ? (
-                      <span className="text-muted-foreground"> · Latest</span>
+                      <span className="text-muted-foreground">{t("versions.latestSuffix")}</span>
                     ) : null}
                     {meta.author ? (
                       <span className="text-muted-foreground">
-                        {" "}
-                        · {meta.author === "agent" ? "Agent" : "You"}
-                        {meta.createdAt ? `, ${formatVersionMoment(meta.createdAt)}` : ""}
+                        {meta.createdAt
+                          ? t("export.metaWithDate", {
+                              author: meta.author === "agent" ? t("author.agent") : t("author.you"),
+                              date: formatVersionMoment(meta.createdAt),
+                            })
+                          : t("export.meta", {
+                              author: meta.author === "agent" ? t("author.agent") : t("author.you"),
+                            })}
                       </span>
                     ) : null}
                   </SelectItem>
@@ -221,7 +216,7 @@ export function CanvasExportPanel({
 
         {/* The formats. */}
         <ul className="border-t border-border/60 p-1">
-          {FORMATS.map(({ format, label, hint }) => {
+          {FORMATS.map(({ format, label }) => {
             const running = pending === format;
             const finished = done === format;
             return (
@@ -231,7 +226,7 @@ export function CanvasExportPanel({
                   onClick={() => void run(format)}
                   disabled={pending !== null && !running}
                   aria-busy={running || undefined}
-                  aria-label={`Download as ${label}`}
+                  aria-label={t("export.downloadAs", { format: label })}
                   className="group flex w-full items-center gap-3 rounded-lg px-3 py-1.5 text-left transition-colors duration-150 hover:bg-muted/70 focus-ring disabled:opacity-50 [@media(pointer:coarse)]:min-h-12"
                 >
                   <FileTypeIcon kind={format} />
@@ -240,7 +235,11 @@ export function CanvasExportPanel({
                       {label}
                     </span>
                     <span className="truncate text-xs leading-4 text-muted-foreground">
-                      {running ? "Preparing the file…" : finished ? "Downloaded" : hint}
+                      {running
+                        ? t("export.preparing")
+                        : finished
+                          ? t("export.downloaded")
+                          : t(`export.hints.${format}`)}
                     </span>
                   </span>
                   <span
@@ -279,7 +278,7 @@ export function CanvasExportPanel({
               )}
             </span>
             <span className="flex-1 font-medium">
-              {done === "copy" ? "Copied to the clipboard" : "Copy as Markdown"}
+              {done === "copy" ? t("export.copied") : t("export.copyMarkdown")}
             </span>
           </button>
         </div>
@@ -289,7 +288,7 @@ export function CanvasExportPanel({
           <div className="flex items-center gap-2.5 border-t border-border/60 bg-warning/[0.07] px-4 py-2.5">
             <CircleDot className="size-4 shrink-0 text-warning" aria-hidden="true" />
             <p className="min-w-0 flex-1 text-xs text-foreground/80">
-              Unsaved changes aren&apos;t included.
+              {t("export.unsavedNote")}
             </p>
             <Button
               size="sm"
@@ -304,12 +303,12 @@ export function CanvasExportPanel({
                   aria-hidden="true"
                 />
               ) : null}
-              Save first
+              {t("export.saveFirst")}
             </Button>
           </div>
         ) : !isLatest && version !== null ? (
           <div className="border-t border-border/60 bg-muted/40 px-4 py-2.5 text-xs text-muted-foreground">
-            Exporting v{version}, an earlier version.
+            {t("export.earlier", { version })}
           </div>
         ) : null}
       </PopoverContent>

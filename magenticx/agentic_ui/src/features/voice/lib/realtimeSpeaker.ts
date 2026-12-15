@@ -20,6 +20,8 @@
  * while its audio still plays, so the voice runs on without gaps. Stopping
  * cancels the response and clears the audio already sent.
  */
+import { i18n } from "@/shared/lib/i18n";
+
 import { speakableText } from "./voiceTurns";
 
 export type RealtimeSpeakerOptions = {
@@ -132,7 +134,7 @@ export async function createRealtimeSpeaker(options: RealtimeSpeakerOptions): Pr
       case "error":
         // A cancel with nothing to cancel is harmless; anything else ends the session.
         if (!/no active response|cancel/i.test(event.error?.message ?? "")) {
-          fail(new Error(event.error?.message || "The realtime voice failed."));
+          fail(new Error(event.error?.message || i18n.t("voice:errors.realtimeFailed")));
         }
         break;
       default:
@@ -140,7 +142,7 @@ export async function createRealtimeSpeaker(options: RealtimeSpeakerOptions): Pr
     }
   };
   pc.onconnectionstatechange = () => {
-    if (pc.connectionState === "failed") fail(new Error("The realtime voice lost its connection."));
+    if (pc.connectionState === "failed") fail(new Error(i18n.t("voice:errors.realtimeLostConnection")));
   };
 
   const close = () => {
@@ -159,7 +161,7 @@ export async function createRealtimeSpeaker(options: RealtimeSpeakerOptions): Pr
   try {
     const offer = await pc.createOffer();
     await pc.setLocalDescription(offer);
-    if (!offer.sdp) throw new Error("The browser did not create a WebRTC offer.");
+    if (!offer.sdp) throw new Error(i18n.t("voice:errors.noOffer"));
     const answer = await connect(offer.sdp);
     await pc.setRemoteDescription({ type: "answer", sdp: answer });
     await new Promise<void>((resolve, reject) => {
@@ -167,7 +169,7 @@ export async function createRealtimeSpeaker(options: RealtimeSpeakerOptions): Pr
         resolve();
         return;
       }
-      const timer = window.setTimeout(() => reject(new Error("The realtime voice did not connect.")), OPEN_TIMEOUT_MS);
+      const timer = window.setTimeout(() => reject(new Error(i18n.t("voice:errors.realtimeDidNotConnect"))), OPEN_TIMEOUT_MS);
       channel.addEventListener("open", () => {
         window.clearTimeout(timer);
         resolve();

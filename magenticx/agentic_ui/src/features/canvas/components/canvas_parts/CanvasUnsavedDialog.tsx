@@ -20,6 +20,7 @@
  * offers Save first (`CanvasExportPanel`).
  */
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { CircleDot, Loader2 } from "lucide-react";
 
 import { Button } from "@/shared/ui/button";
@@ -54,6 +55,7 @@ export function CanvasUnsavedDialog({
   onDiscard?: () => void;
 }) {
   const sending = purpose === "send";
+  const { t } = useTranslation(["canvas", "common"]);
   const [saving, setSaving] = useState(false);
 
   const save = async () => {
@@ -74,22 +76,20 @@ export function CanvasUnsavedDialog({
             <CircleDot className="size-[18px]" aria-hidden="true" />
           </span>
           <DialogTitle className="text-base">
-            {sending ? "Save before asking the agent?" : "Save your changes?"}
+            {sending ? t("unsaved.titleSending") : t("unsaved.title")}
           </DialogTitle>
           <DialogDescription className="text-sm leading-relaxed">
-            {sending
-              ? `Your edits to “${title}” are not saved yet. The agent works on the saved document, so save them as a new version first.`
-              : `Your edits to “${title}” are not saved yet. Save them as a new version, or discard them.`}
+            {sending ? t("unsaved.bodySending", { title }) : t("unsaved.body", { title })}
           </DialogDescription>
         </DialogHeader>
         <DialogFooter className="gap-2 sm:justify-between sm:space-x-0">
           <Button variant="ghost" className="rounded-full sm:mr-auto" onClick={onCancel} disabled={saving}>
-            Cancel
+            {t("common:actions.cancel")}
           </Button>
           <div className="flex flex-col-reverse gap-2 sm:flex-row">
             {sending || !onDiscard ? null : (
               <Button variant="outline" className="rounded-full" onClick={onDiscard} disabled={saving}>
-                Discard
+                {t("states.discard")}
               </Button>
             )}
             <Button onClick={() => void save()} disabled={saving} className="gap-1.5 rounded-full">
@@ -99,7 +99,7 @@ export function CanvasUnsavedDialog({
                   aria-hidden="true"
                 />
               ) : null}
-              {sending ? "Save and send" : "Save"}
+              {sending ? t("unsaved.saveAndSend") : t("common:actions.save")}
             </Button>
           </div>
         </DialogFooter>

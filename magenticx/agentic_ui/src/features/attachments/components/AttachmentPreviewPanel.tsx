@@ -1,4 +1,5 @@
 import * as React from "react";
+import { useTranslation } from "react-i18next";
 import {
   fetchAttachmentPreviewBlob,
   fetchAttachmentPreviewPdf,
@@ -6,6 +7,7 @@ import {
 } from "@/shared/lib/api";
 import type { AttachmentOut, MessageOut } from "@/shared/lib/types";
 import { fileTypeOf } from "@/shared/lib/fileKind";
+import { i18n } from "@/shared/lib/i18n";
 import { SCRIM } from "@/shared/lib/motion/panels";
 import { cn } from "@/shared/lib/utils";
 import { ModalLayer } from "@/shared/ui/modal-layer";
@@ -99,7 +101,7 @@ function extractAttachmentMeta(attachment: AttachmentLike): AttachmentPreviewMet
   };
 
   return {
-    name: candidate.name ?? candidate.file_name ?? candidate.file?.name ?? "Unknown file",
+    name: candidate.name ?? candidate.file_name ?? candidate.file?.name ?? i18n.t("attachments:preview.unknownFile"),
     mime: candidate.mime ?? candidate.mime_type ?? candidate.file?.type ?? "",
     blobId: candidate.blobId ?? candidate.blob_id,
     attachmentId: candidate.attachmentId ?? candidate.id,
@@ -163,6 +165,7 @@ export default function AttachmentPreviewPanel({
   onClose,
   onDownload,
 }: AttachmentPreviewPanelProps) {
+  const { t } = useTranslation("attachments");
   const open = Boolean(preview);
   const meta = React.useMemo(
     () => (preview ? extractAttachmentMeta(preview.attachment) : null),
@@ -233,7 +236,7 @@ export default function AttachmentPreviewPanel({
             status: "error",
             meta,
             descriptor,
-            error: "Preview is unavailable for this attachment.",
+            error: i18n.t("attachments:preview.unavailableForAttachment"),
           });
           return;
         }
@@ -263,7 +266,7 @@ export default function AttachmentPreviewPanel({
               status: "error",
               meta,
               descriptor,
-              error: error instanceof Error ? error.message : "Preview failed.",
+              error: error instanceof Error ? error.message : i18n.t("attachments:preview.failed"),
             });
           }
         }
@@ -304,7 +307,7 @@ export default function AttachmentPreviewPanel({
             status: "error",
             meta,
             descriptor,
-            error: `${descriptor.label} preview is unavailable for local files until they are uploaded.`,
+            error: i18n.t("attachments:preview.unavailableLocal", { kind: descriptor.label }),
           });
           return;
         }
@@ -314,7 +317,7 @@ export default function AttachmentPreviewPanel({
             status: "error",
             meta,
             descriptor,
-            error: "Preview is unavailable for this attachment.",
+            error: i18n.t("attachments:preview.unavailableForAttachment"),
           });
           return;
         }
@@ -361,7 +364,7 @@ export default function AttachmentPreviewPanel({
               status: "error",
               meta,
               descriptor,
-              error: error instanceof Error ? error.message : "Preview failed.",
+              error: error instanceof Error ? error.message : i18n.t("attachments:preview.failed"),
             });
           }
         }
@@ -372,7 +375,7 @@ export default function AttachmentPreviewPanel({
 
       try {
         if (!meta.file && (!userId || !conversationId || !meta.blobId)) {
-          throw new Error("Preview is unavailable for this attachment.");
+          throw new Error(i18n.t("attachments:preview.unavailableForAttachment"));
         }
         const blob =
           meta.file ??
@@ -392,7 +395,7 @@ export default function AttachmentPreviewPanel({
             status: "error",
             meta,
             descriptor,
-            error: error instanceof Error ? error.message : "Preview failed.",
+            error: error instanceof Error ? error.message : i18n.t("attachments:preview.failed"),
           });
         }
       }
@@ -446,7 +449,7 @@ export default function AttachmentPreviewPanel({
 
             {state.status === "error" ? (
               <PreviewMessage
-                title="Preview unavailable"
+                title={t("preview.unavailable")}
                 description={state.error}
                 tone="error"
                 onDownload={handleDownload}
@@ -455,18 +458,16 @@ export default function AttachmentPreviewPanel({
 
             {state.status === "ready" && !descriptor.previewable ? (
               <PreviewMessage
-                title="Preview unavailable"
-                description={
-                  descriptor.reason ?? "Download this file to open it in its native application."
-                }
+                title={t("preview.unavailable")}
+                description={descriptor.reason ?? t("preview.openNatively")}
                 onDownload={handleDownload}
               />
             ) : null}
 
             {state.status === "ready" && descriptor.previewable && !readyContent ? (
               <PreviewMessage
-                title="Preview unavailable"
-                description="This file could not be rendered in the browser."
+                title={t("preview.unavailable")}
+                description={t("preview.notRendered")}
                 tone="error"
                 onDownload={handleDownload}
               />

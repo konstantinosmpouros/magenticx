@@ -48,6 +48,7 @@ import { WorkflowNodeCard } from "../../workflow_parts/WorkflowNodeCard";
 import { CanvasContextMenu } from "./CanvasContextMenu";
 import { NoteNode } from "./NoteNode";
 import { ZoomPill } from "./ZoomPill";
+import { Trans, useTranslation } from "react-i18next";
 
 // The builder's canvas (lazy: this module, React Flow and its stylesheets load
 // when the builder opens): the draft drawn with the shared node card and edge
@@ -80,11 +81,6 @@ const LIFT_STILL_PX = 8;
 /** Top → bottom framing: room left and right of the graph, and above it (px). */
 const TB_FRAME = { side: 24, top: 28 } as const;
 
-const ARIA_LABELS = {
-  "node.a11yDescription.default":
-    "Enter edits this step. Arrow keys move it. Backspace or Delete removes it.",
-  "node.a11yDescription.keyboardDisabled": "Enter edits this step.",
-};
 
 /** What the builder may ask of the canvas's camera (set by the canvas, inside React Flow's provider). */
 /** A node on the canvas: a step or a note. */
@@ -230,6 +226,16 @@ function Canvas({
   notesCollapsed = false,
   notePositions,
 }: BuilderCanvasProps) {
+  const { t } = useTranslation("workflows");
+  // React Flow's own screen-reader strings, in the language on screen.
+  const ariaLabels = React.useMemo(
+    () => ({
+      "node.a11yDescription.default": t("canvas.a11yNode"),
+      "node.a11yDescription.keyboardDisabled": t("canvas.a11yNodeLocked"),
+      "controls.ariaLabel": t("graph.zoomControls"),
+    }),
+    [t],
+  );
   const reduceMotion = useReducedMotion() ?? false;
   // A phone frames its top → bottom graph by width from the top; a desktop frames
   // either orientation whole (React Flow's fitView).
@@ -780,7 +786,7 @@ function Canvas({
         <ReactFlow<CanvasNode, WorkflowFlowEdge>
           key={touchKey}
           className="agent-map-flow workflow-flow workflow-builder-flow"
-          aria-label="Workflow canvas"
+          aria-label={t("canvas.label")}
           nodes={nodes}
           edges={edges}
           nodeTypes={NODE_TYPES}
@@ -833,7 +839,7 @@ function Canvas({
           zoomOnDoubleClick={false}
           panOnScroll={phoneFrame}
           elevateEdgesOnSelect
-          ariaLabelConfig={ARIA_LABELS}
+          ariaLabelConfig={ariaLabels}
           // MIT licensed; the attribution stays (React Flow asks that only Pro
           // subscribers remove it), restyled to sit quietly in a corner.
           proOptions={{ hideAttribution: false }}
@@ -860,14 +866,17 @@ function Canvas({
               data-tour="workflow-trigger"
               className="pointer-events-auto max-w-[19rem] rounded-2xl border border-dashed border-border/80 bg-card/80 px-5 py-4 text-center shadow-sm backdrop-blur"
             >
-              <p className="text-sm font-semibold text-foreground">Start with a trigger</p>
+              <p className="text-sm font-semibold text-foreground">{t("canvas.emptyTitle")}</p>
               <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                Add <span className="font-medium text-foreground">Manual trigger</span> or{" "}
-                <span className="font-medium text-foreground">Schedule</span> from the steps. A workflow has exactly one.
+                <Trans
+                  t={t}
+                  i18nKey="canvas.emptyBody"
+                  components={{ b: <span className="font-medium text-foreground" /> }}
+                />
               </p>
               <button type="button" onClick={onOpenPicker} className={cn(BAR_SECONDARY, "mt-3 bg-card")}>
                 <Plus className="h-3.5 w-3.5" aria-hidden />
-                Add a step
+                {t("ws.addStepTip")}
               </button>
             </div>
           </div>

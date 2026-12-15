@@ -10,11 +10,12 @@ import { requestJson, requestVoid } from "../http";
 import { WireObjectArraySchema, WireObjectSchema } from "../schemas";
 import { transformScheduledTask } from "../consts";
 import { SCHEDULED_TASKS_BASE_PATH } from "./paths";
+import { i18n } from "../i18n";
 
 export async function listScheduledTasks(userId: string): Promise<ScheduledTask[]> {
   const data = await requestJson(`${SCHEDULED_TASKS_BASE_PATH}/${userId}`, {
     schema: WireObjectArraySchema,
-    fallbackMessage: "Failed to fetch scheduled tasks",
+    fallbackMessage: i18n.t("common:errors.api.failedFetchScheduledTasks"),
   });
   return data.map(transformScheduledTask);
 }
@@ -43,7 +44,7 @@ export async function createScheduledTask(
     csrf: true,
     body,
     schema: WireObjectSchema,
-    fallbackMessage: "Failed to create scheduled task",
+    fallbackMessage: i18n.t("common:errors.api.failedCreateScheduledTask"),
   });
   return transformScheduledTask(data);
 }
@@ -73,7 +74,7 @@ export async function updateScheduledTask(
     csrf: true,
     body,
     schema: WireObjectSchema,
-    fallbackMessage: "Failed to update scheduled task",
+    fallbackMessage: i18n.t("common:errors.api.failedUpdateScheduledTask"),
   });
   return transformScheduledTask(data);
 }
@@ -82,6 +83,6 @@ export async function deleteScheduledTask(userId: string, taskId: string): Promi
   await requestVoid(`${SCHEDULED_TASKS_BASE_PATH}/${userId}/${taskId}`, {
     method: "DELETE",
     csrf: true,
-    fallbackMessage: "Failed to delete scheduled task",
+    fallbackMessage: i18n.t("common:errors.api.failedDeleteScheduledTask"),
   });
 }

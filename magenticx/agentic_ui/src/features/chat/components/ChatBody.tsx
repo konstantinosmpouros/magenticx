@@ -1,4 +1,5 @@
 import React from "react";
+import { useTranslation } from "react-i18next";
 import { useReducedMotion } from "framer-motion";
 import { ScrollArea } from "@/shared/ui/scroll-area";
 import { ArrowDown } from "lucide-react";
@@ -218,6 +219,7 @@ export default function ChatBody({
   scrollResetKey,
   compactingMessageId = null,
 }: ChatBody) {
+  const { t } = useTranslation("chat");
   const viewportRef = React.useRef<HTMLDivElement | null>(null);
   // One thumbnail store for the conversation's artifact tiles (none on a
   // read-only share: the files are not the viewer's to fetch).
@@ -1222,8 +1224,8 @@ export default function ChatBody({
       <TaskSidePanel />
       <button
         type="button"
-        aria-label="Jump to latest message"
-        title="Jump to latest message"
+        aria-label={t("body.jumpToLatest")}
+        title={t("body.jumpToLatest")}
         onClick={handleJumpToBottom}
         className={cn(
           "absolute bottom-4 left-1/2 z-20 flex h-10 w-10 -translate-x-1/2 items-center justify-center rounded-full",

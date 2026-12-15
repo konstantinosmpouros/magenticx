@@ -11,6 +11,8 @@
  * Centralising it fixes both problems at once — the duplication and the 401
  * behaviour — and gives us one place to change error presentation later.
  */
+import { i18n } from "./i18n";
+
 /**
  * Structural shape of the `toast` function. Deliberately minimal (rather than
  * importing `ToastOptions`) so every differently-typed `toast` slot threaded
@@ -38,7 +40,7 @@ export const isUnauthorizedError = (error: unknown): boolean =>
 /** Prefer the server's message; fall back to something actionable. */
 const describeError = (error: unknown): string => {
   if (error instanceof Error && error.message) return error.message;
-  return "Please try again in a moment.";
+  return i18n.t("common:errors.tryAgainSoon");
 };
 
 export interface ToastErrorOptions {

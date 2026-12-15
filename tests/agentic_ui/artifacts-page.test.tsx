@@ -203,7 +203,7 @@ describe("the Artifacts page", () => {
     // The agent's title heads the card; the badge says the type.
     expect(within(cards[0]).getByRole("button", { name: "Q3 report" })).toBeInTheDocument();
     expect(within(cards[0]).getByText("PDF")).toBeInTheDocument();
-    expect(cards[0].querySelector("p")?.textContent).toMatch(/^Made by agent · .+ · 2\.0 KB$/);
+    expect(cards[0].querySelector("p")?.textContent).toMatch(/^Made by agent · .+ · 2 kB$/);
     expect(cards[0].querySelector("time")).toHaveAttribute("dateTime", "2026-11-17T10:00:00Z");
     expect(within(cards[1]).getByRole("button", { name: "notes.md" })).toBeInTheDocument();
     expect(cards[1].querySelector("p")?.textContent).toMatch(/^Attached · /);
@@ -349,7 +349,7 @@ describe("the Artifacts page", () => {
     const row = (await screen.findAllByTestId("artifact-item"))[0];
 
     // One meta line: origin · chat · age · size.
-    expect(row.querySelector("p")?.textContent).toMatch(/^Made by agent·Quarterly numbers·.+·2\.0 KB$/);
+    expect(row.querySelector("p")?.textContent).toMatch(/^Made by agent·Quarterly numbers·.+·2 kB$/);
 
     fireEvent.click(within(row).getByRole("button", { name: "Download report.pdf" }));
     await waitFor(() =>

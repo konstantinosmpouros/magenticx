@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Search } from "lucide-react";
 
@@ -9,6 +10,7 @@ import { SidebarTrigger } from "@/shared/ui/sidebar";
 import { StepUpNotice } from "@/shared/ui/step-up-notice";
 import { UnderlineTabs } from "@/shared/ui/underline-tabs";
 import { useIsMobile } from "@/shared/hooks/use-mobile";
+import { PRODUCT_NAME } from "@/shared/lib/consts/languages";
 import { cn } from "@/shared/lib/utils";
 import type {
   Agent,
@@ -103,6 +105,7 @@ export default function PluginsPage({
   agents: readonly Agent[];
   assignments: AgentSkillAssignments;
 }) {
+  const { t } = useTranslation(["plugins", "common"]);
   const reduceMotion = useReducedMotion();
   const compact = useIsMobile();
   const pmcp = usePluginsMcp(userId);
@@ -134,10 +137,10 @@ export default function PluginsPage({
   // Opened from a link, an added item reads as part of Installed, one not added as part of the catalogue.
   const innerCrumb =
     from === "installed" || (from === null && (serverId ? serverModel?.server : skillPage.model?.added))
-      ? "Installed"
+      ? t("tabs.installed")
       : serverId
-        ? "MCP servers"
-        : "Skills";
+        ? t("kinds.mcp")
+        : t("kinds.skill");
   const needCount = useMemo(
     () =>
       kind === "mcp"
@@ -149,11 +152,13 @@ export default function PluginsPage({
 
   useEffect(() => {
     const previous = document.title;
-    document.title = innerName ? `${innerName} · Plugins · mAgenticX` : "Plugins · mAgenticX";
+    document.title = innerName
+      ? t("page.documentTitleInner", { name: innerName, product: PRODUCT_NAME })
+      : t("page.documentTitle", { product: PRODUCT_NAME });
     return () => {
       document.title = previous;
     };
-  }, [innerName]);
+  }, [innerName, t]);
 
   // The dialogs keep their last content while they close.
   const [lastDialog, setLastDialog] = useState<McpDialog | null>(null);
@@ -197,23 +202,25 @@ export default function PluginsPage({
           {/* On mobile the sidebar is an overlay sheet and this page covers
               ChatHeader's own trigger, so the page carries its own. */}
           <SidebarTrigger
-            aria-label="Toggle sidebar"
+            aria-label={t("page.toggleSidebar")}
             className="-ml-1.5 inline-flex h-10 w-10 flex-shrink-0 rounded-xl bg-transparent text-foreground transition-colors hover:bg-[hsl(var(--hover-surface))] hover:text-foreground active:bg-[hsl(var(--hover-surface-strong))] focus-visible:ring-2 focus-visible:ring-ring md:hidden [&_svg]:size-5"
           />
           {inner ? (
             <PluginsBreadcrumb
               from={inner === "builder" ? null : innerCrumb}
-              current={inner === "builder" ? "New skill" : innerName}
+              current={inner === "builder" ? t("installed.newSkill") : innerName}
               onBack={onBack}
             />
           ) : (
             <>
-              <h1 className="min-w-0 flex-1 text-xl font-semibold tracking-tight text-foreground sm:text-2xl">Plugins</h1>
+              <h1 className="min-w-0 flex-1 text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
+                {t("page.title")}
+              </h1>
               {compact ? (
                 <button
                   type="button"
                   onClick={() => setSearchOpen((open) => !open)}
-                  aria-label="Search plugins"
+                  aria-label={t("page.search")}
                   aria-expanded={searchOpen}
                   className={cn(
                     "grid size-11 shrink-0 place-items-center rounded-full transition-colors hover:bg-[hsl(var(--hover-surface))] focus-ring",
@@ -240,13 +247,14 @@ export default function PluginsPage({
             <UnderlineTabs
               tabs={PLUGINS_TAB_ITEMS.map((item) => ({
                 ...item,
+                label: t(item.label as "tabs.browse" | "tabs.installed"),
                 count: item.id === "installed" ? installed : null,
                 dot: item.id === "installed" && attention ? "warning" : undefined,
-                dotLabel: `${attention} need${attention === 1 ? "s" : ""} you`,
+                dotLabel: t("page.needsYou", { count: attention }),
               }))}
               value={tab}
               onChange={onTabChange}
-              label="Plugins"
+              label={t("page.title")}
               panelId={PLUGINS_PANEL_ID}
               tabIdFor={pluginsTabId}
               data-tour="plugins-tabs"
@@ -268,7 +276,7 @@ export default function PluginsPage({
           >
             {oauth.pending && !oauth.stepUpPending ? (
               <StepUpNotice onCancel={oauth.cancel} className="mb-5">
-                {`Finish signing in to ${oauth.pending.serverName} in the window that opened.`}
+                {t("oauth.finishSigningIn", { name: oauth.pending.serverName })}
               </StepUpNotice>
             ) : null}
             {oauth.stepUpPending ? <StepUpNotice onCancel={oauth.cancel} className="mb-5" /> : null}
@@ -363,12 +371,11 @@ export default function PluginsPage({
       <ConfirmDialog
         open={removing !== null}
         onOpenChange={(open) => (open ? undefined : pmcp.setRemoving(null))}
-        title={removing ? `Remove ${removing.name}?` : "Remove server?"}
-        confirmLabel="Remove"
+        title={removing ? t("remove.titleNamed", { name: removing.name }) : t("remove.title")}
+        confirmLabel={t("common:actions.remove")}
         description={
           <>
-            This removes the server, its saved key or sign-in (revoked at the provider when it allows) and its
-            tool choices on every agent.
+            {t("remove.body")}
             {mcp.stepUp.pending ? <StepUpNotice onCancel={mcp.stepUp.cancel} className="mt-3" /> : null}
           </>
         }

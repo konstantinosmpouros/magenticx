@@ -293,6 +293,11 @@ export default function ChatView() {
           agentTriggerRef={agentTriggerRef}
           agentPickerOpen={overlayMenus.isAgentPickerOpen}
           onAgentPickerOpenChange={overlayMenus.setIsAgentPickerOpen}
+          agentEffort={{
+            efforts: agentEffort.efforts,
+            effort: agentEffort.effort,
+            onChange: agentEffort.setEffort,
+          }}
           // Private mode is chosen before the first message; a stored private
           // chat offers "Save chat" instead (one-way: it becomes a normal chat).
           showPrivateToggle={(currentConversation?.messages?.length ?? 0) === 0}
@@ -377,9 +382,6 @@ export default function ChatView() {
               <RunSettingsPicker
                 mode={approvalMode.mode}
                 onModeChange={approvalMode.setMode}
-                efforts={agentEffort.efforts}
-                effort={agentEffort.effort}
-                onEffortChange={agentEffort.setEffort}
               />
             }
             agentMapControl={

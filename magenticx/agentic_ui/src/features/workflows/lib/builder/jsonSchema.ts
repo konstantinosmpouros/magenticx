@@ -1,4 +1,5 @@
 import type { WorkflowSchemaField, WorkflowSchemaFieldType, WorkflowSchemaItemType } from "@/shared/lib/types";
+import { wt } from "@/features/workflows/lib/i18n";
 import { SCHEMA_FIELD_NAME_PATTERN, SCHEMA_FIELD_TYPES, SCHEMA_ITEM_TYPES } from "./consts";
 
 /**
@@ -96,8 +97,8 @@ export function fieldsToSchema(fields: readonly WorkflowSchemaField[]): Record<s
 /** Why a builder row's name can't be used (or null): empty, not an identifier, or a repeat. */
 export function schemaFieldNameProblem(fields: readonly WorkflowSchemaField[], index: number): string | null {
   const name = fields[index]?.name.trim() ?? "";
-  if (!name) return "Name this field.";
-  if (!SCHEMA_FIELD_NAME_PATTERN.test(name)) return "Letters, digits and _ only, not starting with a digit.";
-  if (fields.findIndex((field) => field.name.trim() === name) !== index) return `'${name}' is used twice.`;
+  if (!name) return wt("schema.problem.name");
+  if (!SCHEMA_FIELD_NAME_PATTERN.test(name)) return wt("schema.problem.pattern");
+  if (fields.findIndex((field) => field.name.trim() === name) !== index) return wt("schema.problem.twice", { name });
   return null;
 }

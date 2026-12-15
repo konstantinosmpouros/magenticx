@@ -7,6 +7,7 @@ import {
   setAgentToolEnabled,
   setAgentToolsEnabled,
 } from "@/shared/lib/api";
+import { i18n } from "@/shared/lib/i18n";
 import type { AgentToolRow, AgentToolsResponse } from "@/shared/lib/types";
 
 /**
@@ -41,7 +42,7 @@ export function useAgentTools({
     setError(null);
     if (!agentId || !enabled) return;
     if (!userId) {
-      setError("Sign in to manage agent tools.");
+      setError(i18n.t("agents:tools.errors.signIn"));
       return;
     }
     let cancelled = false;
@@ -52,7 +53,7 @@ export function useAgentTools({
       })
       .catch((err) => {
         if (cancelled) return;
-        setError(err instanceof Error ? err.message : "Failed to load agent tools.");
+        setError(err instanceof Error ? err.message : i18n.t("agents:tools.errors.load"));
         setResp(null);
       })
       .finally(() => {
@@ -84,7 +85,7 @@ export function useAgentTools({
         setResp(await setAgentToolEnabled(userId, agentId, row.key, !row.enabled));
       } catch (err) {
         patchRow(row.key, { enabled: row.enabled });
-        setError(err instanceof Error ? err.message : "Failed to update tool.");
+        setError(err instanceof Error ? err.message : i18n.t("agents:tools.errors.updateTool"));
       } finally {
         setTogglingKey(null);
       }
@@ -116,7 +117,7 @@ export function useAgentTools({
         setResp(await setAgentToolsEnabled(userId, agentId, [...keys], on));
       } catch (err) {
         flip(!on);
-        setError(err instanceof Error ? err.message : "Failed to update tools.");
+        setError(err instanceof Error ? err.message : i18n.t("agents:tools.errors.updateTools"));
       } finally {
         setTogglingKey(null);
       }
@@ -137,7 +138,7 @@ export function useAgentTools({
         setResp(await setAgentToolApproval(userId, agentId, row.key, !row.approval));
       } catch (err) {
         patchRow(row.key, { approval: row.approval });
-        setError(err instanceof Error ? err.message : "Failed to update approval.");
+        setError(err instanceof Error ? err.message : i18n.t("agents:tools.errors.updateApproval"));
       } finally {
         setTogglingKey(null);
       }
@@ -169,7 +170,7 @@ export function useAgentTools({
         setResp(await setAgentToolApprovals(userId, agentId, Object.fromEntries([...keys].map((key) => [key, on]))));
       } catch (err) {
         flip(!on);
-        setError(err instanceof Error ? err.message : "Failed to update approvals.");
+        setError(err instanceof Error ? err.message : i18n.t("agents:tools.errors.updateApprovals"));
       } finally {
         setTogglingKey(null);
       }

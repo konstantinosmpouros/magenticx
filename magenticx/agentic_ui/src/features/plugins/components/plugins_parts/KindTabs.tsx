@@ -1,4 +1,5 @@
 import type { PluginsKind } from "@/shared/lib/types";
+import { useTranslation } from "react-i18next";
 import { UnderlineTabs } from "@/shared/ui/underline-tabs";
 import { KIND_TABS } from "@/features/plugins/lib/browse";
 
@@ -19,14 +20,15 @@ export function KindTabs({
   attention?: Partial<Record<PluginsKind, number>>;
   onChange: (kind: PluginsKind) => void;
 }) {
+  const { t } = useTranslation("plugins");
   const tabs = KIND_TABS.map((tab) => {
     const warn = attention?.[tab.id] ?? 0;
     return {
       id: tab.id,
-      label: tab.label,
+      label: t(`kinds.${tab.id}`),
       count: counts?.[tab.id],
       dot: warn ? ("warning" as const) : undefined,
-      dotLabel: warn ? `${warn} need you` : undefined,
+      dotLabel: warn ? t("page.needsYou", { count: warn }) : undefined,
     };
   });
   return (
@@ -34,7 +36,7 @@ export function KindTabs({
       tabs={tabs}
       value={value}
       onChange={onChange}
-      label="Kind"
+      label={t("kindTabs.label")}
       className="-mx-4 px-4 sm:mx-0 sm:px-0"
     />
   );

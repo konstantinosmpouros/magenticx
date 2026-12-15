@@ -11,6 +11,7 @@
  * editor never takes the chat down with it.
  */
 import { lazy, Suspense, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 
 import { useIsMobile } from "@/shared/hooks/use-mobile";
 import { useResizablePanel } from "@/shared/hooks/useResizablePanel";
@@ -35,7 +36,6 @@ const CANVAS_PANEL = {
   siblingMin: 360,
   // Narrower than this, chat and document can't both be read: cover the chat.
   dockMinArea: 760,
-  label: "Resize the document",
 } as const;
 
 /** What the dock needs to show a document; everything else is the canvas's own. */
@@ -53,8 +53,9 @@ export function CanvasDock({
   /** The chat column. */
   children: ReactNode;
 }) {
+  const { t } = useTranslation("canvas");
   const isPhone = useIsMobile();
-  const panel = useResizablePanel(CANVAS_PANEL);
+  const panel = useResizablePanel({ ...CANVAS_PANEL, label: t("dock.resize") });
   const [fullscreen, setFullscreen] = useState(false);
   const covers = isPhone || panel.layout === "drawer";
   const docked = Boolean(document) && !covers && !fullscreen;
@@ -108,7 +109,7 @@ export function CanvasDock({
               />
             </div>
           )}
-          <SectionBoundary label="document">
+          <SectionBoundary label={t("dock.section")}>
             <Suspense fallback={<CanvasSkeleton />}>
               <DocumentCanvas
                 {...document}

@@ -1,4 +1,5 @@
 import { useCallback, useRef, useState } from "react";
+import { i18n } from "@/shared/lib/i18n";
 import { useQueryClient } from "@tanstack/react-query";
 
 import { deleteMcpServer, testMcpServer, updateMcpServer } from "@/shared/lib/api";
@@ -88,7 +89,13 @@ export function useMcpServers(userId: string | null) {
         else pendingRef.current.delete(server.id);
         // Undo only this flag, against whatever the list holds now.
         setList((prev) => withServerPatch(prev, server.id, { [flag]: !value }));
-        toastError(toast, `Could not turn ${server.name} ${value ? "on" : "off"}`, error);
+        toastError(
+          toast,
+          value
+            ? i18n.t("plugins:toasts.turnOnFailed", { name: server.name })
+            : i18n.t("plugins:toasts.turnOffFailed", { name: server.name }),
+          error,
+        );
       } finally {
         syncBusy();
       }
@@ -119,9 +126,12 @@ export function useMcpServers(userId: string | null) {
         try {
           const saved = await updateMcpServer(userId, server.id, { acceptToolChange: true });
           setList((prev) => withServer(prev, saved));
-          toast({ title: `${server.name}'s new tools are accepted`, description: "New tools arrive off on every agent." });
+          toast({
+            title: i18n.t("plugins:toasts.toolsAccepted", { name: server.name }),
+            description: i18n.t("plugins:toasts.toolsAcceptedBody"),
+          });
         } catch (error) {
-          toastError(toast, `Could not accept ${server.name}'s tool change`, error);
+          toastError(toast, i18n.t("plugins:toasts.acceptFailed", { name: server.name }), error);
         }
       });
     },
@@ -136,7 +146,7 @@ export function useMcpServers(userId: string | null) {
         try {
           return await testMcpServer(userId, server.id);
         } catch (error) {
-          toastError(toast, `Could not test ${server.name}`, error);
+          toastError(toast, i18n.t("plugins:toasts.testFailed", { name: server.name }), error);
           return null;
         }
       });
@@ -161,11 +171,11 @@ export function useMcpServers(userId: string | null) {
         });
       } catch (error) {
         if (isQuietPopupOutcome(error)) return false;
-        toastError(toast, `Could not remove ${server.name}`, error);
+        toastError(toast, i18n.t("plugins:toasts.removeFailed", { name: server.name }), error);
         throw error;
       }
       setList((prev) => withoutServer(prev, server));
-      toast({ title: `${server.name} removed` });
+      toast({ title: i18n.t("plugins:toasts.removed", { name: server.name }) });
       void refresh();
       return true;
     },
@@ -201,7 +211,7 @@ export function useMcpServers(userId: string | null) {
           if (entry.queued === 1) setList((prev) => withServer(prev, saved));
         } catch (error) {
           setList((prev) => withServerPatch(prev, server.id, { disabledTools: entry.before }));
-          toastError(toast, `Could not change ${server.name}'s tools`, error);
+          toastError(toast, i18n.t("plugins:toasts.toolsChangeFailed", { name: server.name }), error);
         } finally {
           entry.queued -= 1;
           if (entry.queued === 0) toolWrites.current.delete(server.id);
@@ -228,7 +238,7 @@ export function useMcpServers(userId: string | null) {
     data: query.data ?? null,
     /** True only for the first load — later refetches keep the list on screen. */
     loading: Boolean(userId) && query.isPending,
-    error: query.error ? query.error.message || "Could not load the MCP servers." : null,
+    error: query.error ? query.error.message || i18n.t("plugins:errors.loadServers") : null,
     retry,
     refresh,
     setEnabled,

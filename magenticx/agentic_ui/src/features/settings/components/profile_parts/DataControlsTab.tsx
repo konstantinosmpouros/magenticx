@@ -1,8 +1,10 @@
 import { useMemo, useState, type UIEvent } from "react";
 import { Check, Copy, ExternalLink, X } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/shared/ui/tooltip";
-import { cn, fmtDate } from "@/shared/lib/utils";
+import { useFormatters } from "@/shared/hooks/useFormatters";
+import { cn } from "@/shared/lib/utils";
 import type { ConversationShareListItem, ConversationSummary } from "@/shared/lib/types";
 import { PrefToggleRow } from "./shared";
 import { InfoCard, SoftPanel } from "@/shared/ui/surfaces";
@@ -68,6 +70,8 @@ export default function DataControlsTab({
   preferencesSaving = false,
   userId = null,
 }: DataControlsTabProps) {
+  const { t } = useTranslation("settings");
+  const format = useFormatters();
   const [copiedShareId, setCopiedShareId] = useState<string | null>(null);
 
   const activeSharedCount = useMemo(
@@ -110,11 +114,11 @@ export default function DataControlsTab({
   return (
     <div className="space-y-8 animate-fade-in">
       <section className="space-y-4">
-        <CountedTitle title="Archived chats" count={archivedConversations.length} />
+        <CountedTitle title={t("dataControls.archived")} count={archivedConversations.length} />
         <div className={dataControlListClass} onScroll={handleArchivedScroll}>
           {archivedConversations.length === 0 && !archivedConversationsLoading ? (
             <p className="px-4 py-4 text-[12.5px] text-muted-foreground">
-              No archived chats. Archive one from its ⋯ menu to hide it from the sidebar.
+              {t("dataControls.archivedEmpty")}
             </p>
           ) : (
             archivedConversations.map((conversation) => (
@@ -125,10 +129,13 @@ export default function DataControlsTab({
                   className="min-w-0 flex-1 rounded-lg text-left focus-ring"
                 >
                   <span className="block truncate text-[13.5px] font-medium text-foreground">
-                    {conversation.title?.trim() || "Untitled conversation"}
+                    {conversation.title?.trim() || t("dataControls.untitled")}
                   </span>
                   <span className="mt-0.5 block truncate text-xs text-muted-foreground">
-                    Archived {fmtDate(conversation.archivedAt ?? conversation.updated_at)} · {conversation.agent.name}
+                    {t("dataControls.archivedOn", {
+                      date: format.date(conversation.archivedAt ?? conversation.updated_at),
+                      agent: conversation.agent.name,
+                    })}
                   </span>
                 </button>
                 <button
@@ -136,34 +143,38 @@ export default function DataControlsTab({
                   onClick={() => onUnarchiveConversation?.(conversation)}
                   className="relative shrink-0 rounded-full bg-muted px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-[hsl(var(--hover-surface-strong))] focus-ring after:absolute after:-inset-1.5 after:content-['']"
                 >
-                  Unarchive
+                  {t("dataControls.unarchive")}
                 </button>
               </div>
             ))
           )}
           {archivedConversationsLoading ? (
-            <p className="px-4 py-3 text-xs text-muted-foreground">Loading archived chats…</p>
+            <p className="px-4 py-3 text-xs text-muted-foreground">{t("dataControls.archivedLoading")}</p>
           ) : null}
         </div>
       </section>
 
       <section className="space-y-4">
-        <CountedTitle title="Shared links" count={activeSharedCount} />
+        <CountedTitle title={t("dataControls.shared")} count={activeSharedCount} />
         <div className={dataControlListClass} onScroll={handleSharedScroll}>
           {sharedConversations.length === 0 && !sharedConversationsLoading ? (
             <p className="px-4 py-4 text-[12.5px] text-muted-foreground">
-              No shared links. Share a chat from its header to get a link.
+              {t("dataControls.sharedEmpty")}
             </p>
           ) : (
             sharedConversations.map((share) => {
               const what =
-                share.shareMode === "message" ? "One answer" : share.shareMode === "branch" ? "Thread" : "Full chat";
+                share.shareMode === "message"
+                  ? t("dataControls.modeMessage")
+                  : share.shareMode === "branch"
+                    ? t("dataControls.modeBranch")
+                    : t("dataControls.modeFull");
               const state =
                 share.status === "active"
-                  ? `expires ${fmtDate(share.expiresAt)}`
+                  ? t("dataControls.expires", { date: share.expiresAt ? format.date(share.expiresAt) : "" })
                   : share.status === "expired"
-                    ? "expired"
-                    : "revoked";
+                    ? t("dataControls.expired")
+                    : t("dataControls.revoked");
               return (
                 <div key={share.id} className="flex items-center gap-1 px-4 py-2.5">
                   <button
@@ -177,10 +188,10 @@ export default function DataControlsTab({
                         share.status === "active" ? "text-foreground" : "text-muted-foreground",
                       )}
                     >
-                      {share.title?.trim() || "Untitled conversation"}
+                      {share.title?.trim() || t("dataControls.untitled")}
                     </span>
                     <span className="mt-0.5 block truncate text-xs text-muted-foreground">
-                      Shared {fmtDate(share.createdAt)} · {what} · {state}
+                      {t("dataControls.sharedOn", { date: format.date(share.createdAt), what, state })}
                     </span>
                   </button>
                   <Tooltip delayDuration={0}>
@@ -193,7 +204,7 @@ export default function DataControlsTab({
                           handleCopyShareLink(share);
                         }}
                         className={ICON_BUTTON}
-                        aria-label={copiedShareId === share.id ? "Copied" : "Copy share link"}
+                        aria-label={copiedShareId === share.id ? t("dataControls.copied") : t("dataControls.copyShareLink")}
                       >
                         <span className="relative inline-block size-4">
                           <Copy
@@ -212,7 +223,7 @@ export default function DataControlsTab({
                       </button>
                     </TooltipTrigger>
                     <TooltipContent side="bottom" className={sharedTooltipClass}>
-                      <p>{copiedShareId === share.id ? "Copied" : "Copy link"}</p>
+                      <p>{copiedShareId === share.id ? t("dataControls.copied") : t("dataControls.copyLink")}</p>
                     </TooltipContent>
                   </Tooltip>
                   <Tooltip delayDuration={0}>
@@ -229,13 +240,13 @@ export default function DataControlsTab({
                           );
                         }}
                         className={ICON_BUTTON}
-                        aria-label="Open share link"
+                        aria-label={t("dataControls.openShareLink")}
                       >
                         <ExternalLink className="size-4" />
                       </button>
                     </TooltipTrigger>
                     <TooltipContent side="bottom" className={sharedTooltipClass}>
-                      <p>Open link</p>
+                      <p>{t("dataControls.openLink")}</p>
                     </TooltipContent>
                   </Tooltip>
                   <Tooltip delayDuration={0}>
@@ -249,13 +260,13 @@ export default function DataControlsTab({
                           onRevokeSharedConversation?.(share);
                         }}
                         className={cn(ICON_BUTTON, "text-destructive/80 hover:text-destructive")}
-                        aria-label="Revoke share link"
+                        aria-label={t("dataControls.revokeShareLink")}
                       >
                         <X className="size-4" />
                       </button>
                     </TooltipTrigger>
                     <TooltipContent side="bottom" className={sharedTooltipClass}>
-                      <p>Revoke</p>
+                      <p>{t("dataControls.revoke")}</p>
                     </TooltipContent>
                   </Tooltip>
                 </div>
@@ -263,16 +274,16 @@ export default function DataControlsTab({
             })
           )}
           {sharedConversationsLoading ? (
-            <p className="px-4 py-3 text-xs text-muted-foreground">Loading shared links…</p>
+            <p className="px-4 py-3 text-xs text-muted-foreground">{t("dataControls.sharedLoading")}</p>
           ) : null}
         </div>
       </section>
 
-      <InfoCard title="Privacy">
+      <InfoCard title={t("dataControls.privacy")}>
         <SoftPanel className="divide-y divide-border/40 overflow-hidden">
           <PrefToggleRow
-            title="Improve the model for everyone"
-            description="Let your chats be used to train future models"
+            title={t("dataControls.improveModel")}
+            description={t("dataControls.improveModelHint")}
             checked={improveModel}
             disabled={preferencesSaving}
             onToggle={onToggleImproveModel}

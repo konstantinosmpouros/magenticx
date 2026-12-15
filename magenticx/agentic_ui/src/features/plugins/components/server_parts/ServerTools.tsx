@@ -1,4 +1,5 @@
 import { InfoCard, ToggleSwitch } from "@/shared/ui/surfaces";
+import { useTranslation } from "react-i18next";
 import { cn } from "@/shared/lib/utils";
 import { changesData } from "@/features/plugins/lib/mcpServers";
 import type { ServerPageModel } from "@/features/plugins/lib/serverPage";
@@ -20,6 +21,7 @@ export function ServerTools({
   model: ServerPageModel;
   onSetToolEnabled: (toolName: string, on: boolean) => void;
 }) {
+  const { t } = useTranslation("plugins");
   const { server, tools, toolNames } = model;
   const change = server?.pendingToolChange ?? null;
   const reviewing = Boolean(change) || server?.health === "changed";
@@ -28,18 +30,24 @@ export function ServerTools({
 
   const description = !server
     ? model.need === "sign_in"
-      ? "What the server lists without a sign-in. The exact list is read when you sign in, and you approve it then."
-      : "What the server lists today. Adding it approves this set; any later change waits for your review."
+      ? t("serverTools.previewSignIn")
+      : t("serverTools.preview")
     : reviewing
-      ? "On hold until you review the change above."
-      : "A tool switched off is out of every agent. Each agent's Tools tab picks among the rest.";
-  const count = reviewing ? "On hold" : server ? `${on} of ${tools.length} on` : tools.length ? `${tools.length} tools` : null;
+      ? t("serverTools.onHoldDescription")
+      : t("serverTools.description");
+  const count = reviewing
+    ? t("serverTools.onHold")
+    : server
+      ? t("serverTools.onCount", { on, total: tools.length })
+      : tools.length
+        ? t("serverTools.count", { count: tools.length })
+        : null;
 
   let body;
   if (tools.length) {
     body = (
       <ul
-        aria-label={`${model.name} tools`}
+        aria-label={t("serverTools.listLabel", { name: model.name })}
         className={cn(
           "divide-y divide-border/50 overflow-hidden rounded-[1.4rem] border border-border/70 bg-card",
           reviewing && "opacity-60",
@@ -55,10 +63,10 @@ export function ServerTools({
                     {tool.name}
                   </span>
                   {changesData(tool) ? (
-                    <span className={cn(BADGE, "bg-muted text-muted-foreground ring-1 ring-inset ring-border/60")}>Changes data</span>
+                    <span className={cn(BADGE, "bg-muted text-muted-foreground ring-1 ring-inset ring-border/60")}>{t("serverTools.changesData")}</span>
                   ) : null}
                   {change?.changed.includes(tool.name) ? (
-                    <span className={cn(BADGE, "bg-warning/10 font-semibold text-warning")}>Changed</span>
+                    <span className={cn(BADGE, "bg-warning/10 font-semibold text-warning")}>{t("serverTools.changed")}</span>
                   ) : null}
                 </div>
                 {tool.description ? (
@@ -71,7 +79,7 @@ export function ServerTools({
                   checked={enabled && !reviewing}
                   disabled={reviewing}
                   onToggle={() => onSetToolEnabled(tool.name, !enabled)}
-                  label={`${tool.name} on for agents`}
+                  label={t("aside.onForAgentsNamed", { name: tool.name })}
                 />
               ) : null}
             </li>
@@ -81,7 +89,7 @@ export function ServerTools({
     );
   } else if (toolNames.length) {
     body = (
-      <ul aria-label={`${model.name} tools`} className="flex flex-wrap gap-1.5">
+      <ul aria-label={t("serverTools.listLabel", { name: model.name })} className="flex flex-wrap gap-1.5">
         {toolNames.map((name) => (
           <li key={name} className="rounded-lg bg-muted px-2 py-1 font-mono text-[12px] text-foreground ring-1 ring-inset ring-border/60">
             {name}
@@ -93,17 +101,17 @@ export function ServerTools({
     body = (
       <p className="rounded-[1.4rem] border border-dashed border-border/70 px-5 py-6 text-center text-[13px] text-muted-foreground">
         {server
-          ? "No tools yet: test the connection to read them."
+          ? t("serverTools.emptyAdded")
           : model.need === "sign_in"
-            ? "Its tools are listed once you sign in."
-            : "Its tools are listed once you add it."}
+            ? t("serverTools.emptySignIn")
+            : t("serverTools.emptyAdd")}
       </p>
     );
   }
 
   return (
     <InfoCard
-      title="Tools"
+      title={t("serverTools.title")}
       description={description}
       headerAction={count ? <span className="pt-0.5 text-[13px] tabular-nums text-muted-foreground">{count}</span> : undefined}
       className="[&>div:last-child]:mt-3"

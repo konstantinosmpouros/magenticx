@@ -1,0 +1,662 @@
+{
+  "tools": {
+    "count_one": "{{count}} Tool",
+    "count_other": "{{count}} Tools",
+    "changesData": "Ändert Daten",
+    "readOnly": "Nur lesen"
+  },
+  "testErrors": {
+    "unreachable": "Server nicht erreichbar. Prüfe die URL und ob der Server läuft.",
+    "address_not_allowed": "Diese Adresse ist nicht erlaubt. Nutze eine öffentliche https://-Adresse (Port 443), keine lokale oder private.",
+    "sign_in_failed": "Der Server hat den Schlüssel abgelehnt. Prüfe das Autorisierungstoken oder den Header.",
+    "oauth_required": "Bei diesem Server meldest du dich mit deinem Konto an. Verbinde dich, um fortzufahren.",
+    "not_mcp": "Etwas hat geantwortet, aber es ist kein MCP-Server. Prüfe den Pfad der URL (oft /mcp).",
+    "too_many_tools": "Dieser Server bietet mehr Tools an, als wir erlauben (100 pro Server).",
+    "bad_tool_names": "Einige Tool-Namen dieses Servers sind nicht erlaubt, daher kann er nicht hinzugefügt werden.",
+    "timeout": "Der Server hat zu lange gebraucht (über 10 Sekunden).",
+    "generic": "Der Test ist fehlgeschlagen. Prüfe den Server und versuche es erneut."
+  },
+  "secret": {
+    "notSet": "Nicht gesetzt",
+    "saved": "Gespeichert",
+    "endsIn": "endet auf {{hint}}",
+    "lastUsed": "zuletzt verwendet {{when}}",
+    "pasteNew": "Neuen Schlüssel einfügen",
+    "keepSaved": "Gespeicherten behalten",
+    "clearedOnSave": "Wird beim Speichern gelöscht",
+    "undo": "Rückgängig",
+    "replace": "Ersetzen",
+    "clear": "Leeren"
+  },
+  "server": {
+    "checked": "Geprüft {{when}}",
+    "remoteDescription": "Ein Remote-MCP-Server, den du per URL hinzugefügt hast.",
+    "auth": {
+      "oauth": "OAuth-Anmeldung",
+      "key": "API-Schlüssel",
+      "noneOptional": "Keine, Schlüssel optional",
+      "none": "Keine"
+    },
+    "loading": "Server wird geladen",
+    "missingTitle": "Dieser Server ist nicht hier",
+    "missingBody": "Er gehört weder zu deinen Servern noch zum Katalog. Vielleicht wurde er entfernt.",
+    "webSearch": "Er durchsucht das Web: Seine Ergebnisse erhalten Quellenangaben in Antworten.",
+    "overview": {
+      "signIn": "Du meldest dich einmal bei {{name}} an; Agents handeln dann als du, mit dem Zugriff, den du dort gewährst.",
+      "key": "Er braucht deinen eigenen API-Schlüssel. Der Schlüssel wird verschlüsselt gespeichert und nur an diesen Server gesendet.",
+      "free": "Kein Konto nötig.",
+      "freeOptionalKey": "Kein Konto nötig (ein Schlüssel erhöht die Limits).",
+      "agents": "Auf der Seite jedes Agents wählst du, welche Agents ihn nutzen dürfen."
+    }
+  },
+  "categories": {
+    "docs": "Dokumente",
+    "search": "Websuche",
+    "dev": "Entwicklung",
+    "data": "Analytics",
+    "observability": "Observability",
+    "productivity": "Produktivität",
+    "comms": "Kommunikation",
+    "content": "Inhalte",
+    "image": "Bild",
+    "video": "Video",
+    "audio": "Audio",
+    "3d": "3D",
+    "finance": "Finanzen",
+    "automation": "Automatisierung",
+    "maps": "Karten & Reisen"
+  },
+  "key": {
+    "hint": "Wird als “{{header}}” nur an diesen Server gesendet.",
+    "hintOptional": "Optional: Ohne Schlüssel läuft er mit seinen kostenlosen Limits. Wird als “{{header}}” nur an diesen Server gesendet.",
+    "titleNamed": "{{name}}-Schlüssel",
+    "optionalDescription": "Ein Schlüssel ist optional: Er erhöht die Limits des Servers.",
+    "ownKeyFrom": "Dein eigener API-Schlüssel von {{source}}.",
+    "sentAsHost": "Wird als <code>{{header}}</code> nur an {{host}} gesendet. Verschlüsselt gespeichert; Agents sehen ihn nie.",
+    "sentAsServer": "Wird als <code>{{header}}</code> nur an diesen Server gesendet. Verschlüsselt gespeichert; Agents sehen ihn nie.",
+    "nextSteps": "Als Nächstes siehst du seine Tools. Ändern sie sich später, werden sie gestoppt, bis du sie prüfst. Aufrufe laufen über unseren Egress-Proxy.",
+    "optional": "Optional",
+    "paste": "Schlüssel einfügen",
+    "checking": "Wird geprüft",
+    "addWithout": "Ohne Schlüssel hinzufügen",
+    "connect": "Verbinden",
+    "save": "Schlüssel speichern",
+    "getYour": "Deinen {{name}}-Schlüssel holen",
+    "opensNewTab": "(öffnet in neuem Tab)"
+  },
+  "duplicate": {
+    "fallback": "Du hast diesen Server bereits.",
+    "byUrl": "Du hast {{name}} bereits (per URL hinzugefügt).",
+    "ariaLabel": "Server bereits hinzugefügt",
+    "youHave": "Du hast {{name}} bereits",
+    "addedByUrl": "(per URL hinzugefügt)",
+    "sameServer": "Es ist derselbe Server; ihn erneut hinzuzufügen gäbe jedem Agent jedes seiner Tools doppelt.",
+    "replaceBody": "Die Katalogversion übernimmt seinen Schlüssel (wenn er übertragbar ist) und die Tools, die du aktiviert hast. Der per URL hinzugefügte Server wird entfernt.",
+    "replace": "Durch Katalogversion ersetzen"
+  },
+  "attention": {
+    "review_one": "{{count}} Tool-Änderung zu prüfen, seine Tools sind pausiert",
+    "review_other": "{{count}} Tool-Änderungen zu prüfen, seine Tools sind pausiert",
+    "reviewUnknown": "Seine Tools haben sich geändert und sind pausiert, bis du sie prüfst",
+    "expired": "Anmeldung abgelaufen, seine Tools sind pausiert",
+    "notSignedIn": "Noch nicht angemeldet",
+    "needsKey": "Braucht seinen API-Schlüssel",
+    "signInRefused": "Der Server hat die Anmeldung abgelehnt",
+    "blocked": "Seine Adresse ist nicht erlaubt",
+    "untested": "Noch nicht geprüft: Teste ihn, damit Agents ihn nutzen können"
+  },
+  "tabs": {
+    "browse": "Entdecken",
+    "installed": "Installiert"
+  },
+  "groups": {
+    "featured": "Neu & bemerkenswert",
+    "knowledge": "Suche & Dokumente",
+    "dev": "Entwicklertools",
+    "data": "Daten & Analytics",
+    "work": "Arbeit & Kommunikation",
+    "creative": "Kreativstudio",
+    "business": "Business & Reisen"
+  },
+  "skillSections": {
+    "new": "Neu & bemerkenswert",
+    "developer": "Entwicklertools",
+    "ai": "KI und GPU",
+    "business": "Business & Marketing",
+    "productivity": "Produktivität & Recherche",
+    "documents": "Dokumente & Inhalte",
+    "security": "Sicherheit"
+  },
+  "kinds": {
+    "mcp": "MCP-Server",
+    "skill": "Skills",
+    "connector": "Konnektoren"
+  },
+  "needs": {
+    "any": {
+      "label": "Beliebig",
+      "short": "Alle"
+    },
+    "free": {
+      "label": "Kostenlos, ohne Anmeldung",
+      "short": "Kostenlos"
+    },
+    "key": {
+      "label": "Einen API-Schlüssel",
+      "short": "Schlüssel"
+    },
+    "sign_in": {
+      "label": "Eine Anmeldung",
+      "short": "Anmeldung"
+    },
+    "title": "Braucht dich",
+    "actions": {
+      "review": "Prüfen",
+      "test": "Testen",
+      "open": "Öffnen",
+      "signIn": "Anmelden",
+      "addKey": "Schlüssel hinzufügen"
+    }
+  },
+  "json": {
+    "errors": {
+      "expectedName": "Erwartet wird ein Name in doppelten Anführungszeichen, z. B. \"mcpServers\".",
+      "expectedColon": "Nach dem Namen wird ein Doppelpunkt erwartet.",
+      "commaBeforeBrace": "Entferne das Komma vor der schließenden geschweiften Klammer.",
+      "expectedCommaOrBrace": "Erwartet wird ein Komma oder eine schließende geschweifte Klammer.",
+      "commaBeforeBracket": "Entferne das Komma vor der schließenden eckigen Klammer.",
+      "expectedCommaOrBracket": "Erwartet wird ein Komma oder eine schließende eckige Klammer.",
+      "endsEarly": "Die Datei endet zu früh.",
+      "expectedValue": "Hier wird ein Wert erwartet.",
+      "trailingText": "Unerwarteter Text nach dem Ende des JSON.",
+      "invalid": "Das ist kein gültiges JSON.",
+      "empty": "Die Datei ist leer.",
+      "notObject": "Die Datei muss ein einzelnes JSON-Objekt sein, z. B. { \"mcpServers\": { … } }."
+    },
+    "changes": {
+      "add": "Hinzugefügt",
+      "change": "Geändert",
+      "remove": "Entfernt"
+    },
+    "reviewFailed": "Die Änderungen konnten nicht geprüft werden.",
+    "applied": "mcp.json angewendet",
+    "countAdded_one": "{{count}} hinzugefügt",
+    "nothingChanged": "Nichts geändert.",
+    "applyFailed": "mcp.json konnte nicht angewendet werden",
+    "loadFailed": "mcp.json konnte nicht geladen werden.",
+    "countAdded_other": "{{count}} hinzugefügt",
+    "countChanged_one": "{{count}} geändert",
+    "countChanged_other": "{{count}} geändert",
+    "countRemoved_one": "{{count}} entfernt",
+    "countRemoved_other": "{{count}} entfernt",
+    "editHint": "Füge einen Ausschnitt aus einem beliebigen Client ein (Claude Code, Cursor, VS Code…). Schreibe Schlüssel als <code>{{variable}}</code>; ein als Text eingefügter Schlüssel wird beim Anwenden in deinen verschlüsselten Speicher verschoben.",
+    "valid": "Gültiges JSON",
+    "lineColumn": "Zeile {{line}}, Spalte {{column}}: ",
+    "lineOnly": "Zeile {{line}}: ",
+    "reviewChanges": "Änderungen prüfen",
+    "review": {
+      "problemsLabel": "Probleme in mcp.json",
+      "blocked": "Noch kann nichts angewendet werden",
+      "line": "Zeile {{line}}",
+      "file": "Datei",
+      "changes": "Änderungen",
+      "noChanges": "Keine Änderungen: Die Datei entspricht deinen Servern.",
+      "keysToAdd": "Hinzuzufügende Schlüssel",
+      "keysHint": "Die Datei nutzt diese Variablen, aber es ist kein Wert gespeichert. Bleibt das Feld leer, wird der Server als „Schlüssel nötig“ hinzugefügt.",
+      "pasteValue": "Wert einfügen",
+      "stepUp": "Beim Anwenden werden Schlüssel gespeichert, daher bittet Microsoft dich zuerst, deine Identität zu bestätigen.",
+      "back": "Zurück zum Bearbeiten",
+      "apply": "Anwenden"
+    },
+    "view": {
+      "downloadLabel": "mcp.json herunterladen",
+      "download": "Herunterladen",
+      "editLabel": "JSON bearbeiten",
+      "variables": "Variablen",
+      "noKeys": "Keine Schlüssel: Jeder Server in der Datei meldet sich per OAuth an oder braucht keine Anmeldung."
+    }
+  },
+  "errors": {
+    "searchCatalogue": "Katalogsuche fehlgeschlagen.",
+    "notSignedIn": "Nicht angemeldet.",
+    "loadServers": "MCP-Server konnten nicht geladen werden.",
+    "loadSkill": "Skill konnte nicht geladen werden.",
+    "loadSkillCatalogue": "Skill-Katalog konnte nicht geladen werden.",
+    "tryAgain": "Bitte versuche es erneut.",
+    "authRequired": "Authentifizierung erforderlich",
+    "signInAgain": "Bitte melde dich erneut an."
+  },
+  "toasts": {
+    "added": "{{name}} hinzugefügt",
+    "addedBody": "Seine Tools sind bei jedem Agent aus: Aktiviere sie im Tab Tools eines Agents.",
+    "addFailed": "{{name}} konnte nicht hinzugefügt werden",
+    "replaced": "{{name}} durch die Katalogversion ersetzt",
+    "replacedKeyRequired": "Sein Schlüssel konnte nicht übertragen werden: Füge ihn über das Servermenü erneut hinzu (⋯ → Schlüssel hinzufügen).",
+    "replacedBody": "Schlüssel und Tool-Auswahl wurden übernommen; der per URL hinzugefügte Server ist entfernt.",
+    "replaceFailed": "{{name}} konnte nicht ersetzt werden",
+    "saved": "{{name}} gespeichert",
+    "saveFailed": "{{name}} konnte nicht gespeichert werden",
+    "turnOnFailed": "{{name}} konnte nicht aktiviert werden",
+    "turnOffFailed": "{{name}} konnte nicht deaktiviert werden",
+    "toolsAccepted": "Neue Tools von {{name}} akzeptiert",
+    "toolsAcceptedBody": "Neue Tools sind bei jedem Agent zunächst aus.",
+    "acceptFailed": "Tool-Änderung von {{name}} konnte nicht akzeptiert werden",
+    "testFailed": "{{name}} konnte nicht getestet werden",
+    "removeFailed": "{{name}} konnte nicht entfernt werden",
+    "removed": "{{name}} entfernt",
+    "toolsChangeFailed": "Tools von {{name}} konnten nicht geändert werden"
+  },
+  "oauth": {
+    "connected": "Verbunden",
+    "connectedBody": "Der Server ist bereit für deine Agents.",
+    "incomplete": "Die Verbindung wurde nicht abgeschlossen",
+    "incompleteBody": "Bitte versuche Verbinden erneut.",
+    "connectedTo": "Mit {{name}} verbunden",
+    "connectedToBody": "Seine Tools sind bereit für deine Agents.",
+    "connectFailed": "Verbindung mit {{name}} fehlgeschlagen",
+    "errors": {
+      "generic": "Die Anmeldung wurde nicht abgeschlossen. Bitte versuche es erneut.",
+      "access_denied": "Du hast die Anmeldung abgelehnt.",
+      "state_mismatch": "Die Anmeldung ist abgelaufen. Bitte versuche es erneut.",
+      "token_exchange_failed": "Der Anbieter hat die Anmeldung nicht abgeschlossen. Bitte versuche es erneut."
+    },
+    "connectFailedServer": "Verbindung mit dem Server fehlgeschlagen",
+    "finishSigningIn": "Schließe die Anmeldung bei {{name}} im geöffneten Fenster ab."
+  },
+  "form": {
+    "nameTooLong": "Der Name darf höchstens {{max}} Zeichen haben.",
+    "urlHint": "Nutze die https://-Adresse des Servers, z. B. https://tools.example.com/mcp.",
+    "headerNameMissing": "Gib den Header an, in dem der Schlüssel steht, z. B. X-Api-Key.",
+    "testCouldNotRun": "Der Test konnte nicht ausgeführt werden.",
+    "checkCouldNotRun": "Die Prüfung konnte nicht ausgeführt werden.",
+    "name": "Name",
+    "namePlaceholder": "Meine Tools",
+    "nameHint": "Wird in deiner Liste angezeigt; seine Tools werden danach benannt.",
+    "url": "URL",
+    "urlDefaultHint": "Die https://-Adresse eines Remote-Servers. Lokale (stdio-)Server können nicht in der Cloud laufen.",
+    "server": "Server",
+    "token": "Autorisierungstoken",
+    "tokenHint": "Optional. Wird bei jedem Aufruf als “Authorization: Bearer …” gesendet, wie bei der Claude API.",
+    "webSearch": "Durchsucht das Web",
+    "webSearchHint": "Seine Ergebnisse erhalten Quellenangaben in Antworten.",
+    "advanced": "Erweitert",
+    "advancedHint": "Für einen Server, der seinen Schlüssel in einem eigenen Header statt im Token erwartet.",
+    "headerName": "Name des eigenen Headers",
+    "headerValue": "Wert des eigenen Headers",
+    "test": "Verbindung testen",
+    "addServer": "Server hinzufügen"
+  },
+  "reauth": {
+    "done": "Du bist wieder angemeldet",
+    "doneBody": "Du kannst gespeicherte Schlüssel in den nächsten 10 Minuten ändern.",
+    "failed": "Die Anmeldung wurde nicht abgeschlossen",
+    "failedBody": "Gespeicherte Schlüssel wurden nicht geändert."
+  },
+  "test": {
+    "answered": "{{name}} hat geantwortet",
+    "found": "{{tools}} gefunden.",
+    "noTools": "Er listet keine Tools.",
+    "failed": "{{name}} hat den Test nicht bestanden",
+    "running": "Verbindung wird getestet…",
+    "foundTools": "{{tools}} gefunden",
+    "connectedNoTools": "Verbunden. Der Server bietet noch keine Tools an.",
+    "toolsFound": "Gefundene Tools"
+  },
+  "skills": {
+    "errors": {
+      "load": "Skills konnten nicht geladen werden",
+      "disable": "Skill konnte nicht deaktiviert werden",
+      "enable": "Skill konnte nicht aktiviert werden",
+      "refresh": "Deine Skills konnten nicht aktualisiert werden",
+      "add": "Skill konnte nicht hinzugefügt werden",
+      "create": "Skill konnte nicht erstellt werden",
+      "remove": "Skill konnte nicht entfernt werden",
+      "loadContent": "Skill-Inhalt konnte nicht geladen werden"
+    }
+  },
+  "browse": {
+    "addedByUrl": "{{name}} per URL hinzugefügt",
+    "connectName": "{{name}} verbinden",
+    "addName": "{{name}} hinzufügen",
+    "backToSections": "Zurück zu allen Bereichen",
+    "resultsFor": "Ergebnisse für “{{query}}”",
+    "results": "Ergebnisse",
+    "nothingTitle": "Keine Treffer",
+    "nothingMcp": "Versuch ein anderes Wort oder setze den Filter zurück. Ein nicht gelisteter Server kann trotzdem per URL hinzugefügt werden.",
+    "nothing": "Versuch ein anderes Wort oder setze den Filter zurück.",
+    "clearAll": "Alle zurücksetzen",
+    "addByUrl": "Server per URL hinzufügen",
+    "createSkill": "“{{name}}” als Skill erstellen",
+    "loadingServers": "MCP-Server werden geladen",
+    "skillsOff": "Der Skill-Katalog ist auf diesem Server deaktiviert. Eigene Skills kannst du trotzdem erstellen.",
+    "skillsLoadFailed": "Skill-Katalog konnte nicht geladen werden.",
+    "loadingSkills": "Skills werden geladen",
+    "skillsSearchFailed": "Suche im Skill-Katalog fehlgeschlagen.",
+    "nameAdded": "{{name}} hinzugefügt",
+    "added": "Hinzugefügt"
+  },
+  "installed": {
+    "custom": "Eigene",
+    "catalogue": "Katalog",
+    "empty": {
+      "mcp": "Noch keine MCP-Server hinzugefügt",
+      "skill": "Noch keine Skills hinzugefügt",
+      "connector": "Noch keine Konnektoren hinzugefügt"
+    },
+    "emptyBody": "Füge sie unter Entdecken hinzu; deine Agents wählen aus dem, was hier ist.",
+    "browse": {
+      "mcp": "MCP-Server entdecken",
+      "skill": "Skills entdecken",
+      "connector": "Konnektoren entdecken"
+    },
+    "newSkill": "Neuer Skill",
+    "loadingSkills": "Deine Skills werden geladen",
+    "yourSkills": "Deine Skills",
+    "builtIn": "Integrierte Skills",
+    "jsonDescription": "Deine Server in der Datei, die jeder MCP-Client liest: Claude Code, Cursor, VS Code…",
+    "toolsOn_one": "{{on}} von {{count}} Tool an",
+    "toolsOn_other": "{{on}} von {{count}} Tools an",
+    "onForAgents": "{{name}} für Agents an"
+  },
+  "page": {
+    "backToPlugins": "Zurück zu Plugins",
+    "overview": "Übersicht",
+    "title": "Plugins",
+    "documentTitle": "Plugins · {{product}}",
+    "documentTitleInner": "{{name}} · Plugins · {{product}}",
+    "toggleSidebar": "Seitenleiste umschalten",
+    "search": "Plugins suchen",
+    "needsYou_one": "{{count}} braucht dich",
+    "needsYou_other": "{{count}} brauchen dich"
+  },
+  "remove": {
+    "titleNamed": "{{name}} entfernen?",
+    "title": "Server entfernen?",
+    "body": "Das entfernt den Server, seinen gespeicherten Schlüssel oder seine Anmeldung (beim Anbieter widerrufen, wenn möglich) und seine Tool-Auswahl bei jedem Agent."
+  },
+  "skill": {
+    "missingTitle": "Dieser Skill ist nicht hier",
+    "missingBody": "Er gehört nicht zu deinen Skills. Vielleicht wurde er entfernt.",
+    "loading": "Skill wird geladen",
+    "noDescription": "Keine Beschreibung.",
+    "whenUsed": "Wann der Agent ihn nutzt",
+    "whenUsedBody": "Ein Agent, bei dem er an ist, sieht diese Beschreibung und lädt den ganzen Skill nur, wenn eine Aufgabe dazu passt.",
+    "removeBody": "Er wird von jedem Agent entfernt, der ihn nutzt."
+  },
+  "pager": {
+    "label": "{{label}}-Seiten",
+    "previous": "Vorherige Seite",
+    "next": "Nächste Seite",
+    "page": "Seite {{page}}"
+  },
+  "filter": {
+    "label": "Filter",
+    "labelOn_one": "Filter, {{count}} aktiv",
+    "labelOn_other": "Filter, {{count}} aktiv",
+    "needs": "Braucht",
+    "hideAdded": "Hinzugefügte ausblenden",
+    "clear": "Zurücksetzen",
+    "tokens": "Aktive Filter",
+    "tokenName": "{{name}}:",
+    "removeToken": "{{name}} entfernen"
+  },
+  "newServer": {
+    "auth": {
+      "oauth": "Anmelden",
+      "key": "API-Schlüssel",
+      "none": "Keine"
+    },
+    "authHint": {
+      "oauth": "Du meldest dich direkt nach dem Hinzufügen auf der Seite des Servers an.",
+      "key": "Wird bei jedem Aufruf als “Authorization: Bearer …” gesendet (Erweitert: ein eigener Header). Verschlüsselt gespeichert.",
+      "none": "Für öffentliche Server, die kein Konto brauchen."
+    },
+    "urlHint": "HTTPS auf Port 443, ohne Schlüssel in der Adresse.",
+    "optional": "(optional)",
+    "namePlaceholder": "Aus der Adresse",
+    "signIn": "Anmeldung",
+    "checking": "Adresse wird geprüft",
+    "detected": "Erkannt",
+    "howSignsIn": "Wie er sich anmeldet",
+    "detectHint": "Verlasse das URL-Feld, dann wird es für dich erkannt.",
+    "headerHint": "Für einen Server, der seinen Schlüssel in einem eigenen Header erwartet.",
+    "addAndSignIn": "Hinzufügen und anmelden"
+  },
+  "states": {
+    "loadingServers": "MCP-Server werden geladen",
+    "servers": "MCP-Server",
+    "loadingJson": "mcp.json wird geladen",
+    "loadFailed": "MCP-Server konnten nicht geladen werden."
+  },
+  "toolChange": {
+    "added": "Hinzugefügt",
+    "changed": "Geändert",
+    "removed": "Entfernt",
+    "label": "Tools geändert",
+    "title": "Tools geändert, bitte prüfen",
+    "body": "Die Tools dieses Servers entsprechen nicht denen, die du freigegeben hast. Keines läuft, bis du die Änderung prüfst.",
+    "accept": "Akzeptieren",
+    "keepDisabled": "Deaktiviert lassen"
+  },
+  "dialog": {
+    "editTitle": "{{name}} bearbeiten",
+    "duplicateTitle": "Bereits hinzugefügt",
+    "newTitle": "Neuer MCP-Server",
+    "editDescription": "Gespeicherte Schlüssel werden nie angezeigt. Ersetze oder lösche sie hier.",
+    "duplicateDescription": "Ein Server, ein Eintrag: Seine Tools erreichen deine Agents nur einmal.",
+    "newDescription": "Ein Remote-Server, der nicht im Katalog ist, per URL."
+  },
+  "add": {
+    "label": "Hinzufügen",
+    "serverByUrl": "MCP-Server per URL",
+    "newSkill": "Neuer Skill"
+  },
+  "connectors": {
+    "soonTitle": "Demnächst: Gmail, Drive, Kalender…",
+    "soonBody": "Konnektoren verknüpfen deine eigenen Konten, sodass Agents mit deiner Erlaubnis darin lesen und handeln können."
+  },
+  "kindTabs": {
+    "label": "Art"
+  },
+  "breadcrumb": {
+    "label": "Breadcrumb"
+  },
+  "search": {
+    "clear": "Suche leeren"
+  },
+  "aside": {
+    "transport": {
+      "streamableHttp": "Streamable HTTP",
+      "sse": "Server-sent events"
+    },
+    "status": "Status",
+    "onForAgents": "Für Agents an",
+    "offHint": "Aus lässt ihn hinzugefügt, aber aus jeder Ausführung heraus.",
+    "onForAgentsNamed": "{{name}} für Agents an",
+    "health": "Zustand",
+    "lastChecked": "Zuletzt geprüft",
+    "never": "Nie",
+    "response": "Antwortzeit",
+    "ms": "{{value}} ms",
+    "signIn": "Anmeldung",
+    "connected": "Verbunden",
+    "needed": "Erforderlich",
+    "key": "Schlüssel",
+    "connection": "Verbindung",
+    "copied": "Kopiert",
+    "transportLabel": "Transport",
+    "auth": "Authentifizierung",
+    "sentAs": "Gesendet als",
+    "security": "Sicherheit",
+    "reviewTitle": "Tool-Änderungen brauchen deine Prüfung",
+    "reviewText": "Ändern sich die Tools des Servers, werden sie gestoppt, bis du die neue Auswahl akzeptierst.",
+    "egressTitle": "Egress über unseren Proxy",
+    "egressTextHost": "Aufrufe gehen nur über unseren Egress-Proxy hinaus, an {{host}} und nirgendwohin privat.",
+    "egressTextServer": "Aufrufe gehen nur über unseren Egress-Proxy hinaus, an den Server und nirgendwohin privat.",
+    "nothingSecretTitle": "Nichts Geheimes zu speichern",
+    "secretsTitle": "Secrets bleiben in der Bridge",
+    "nothingSecretText": "Er braucht keinen Schlüssel und keine Anmeldung von dir.",
+    "secretsText": "Verschlüsselt gespeichert und nie einem Agent oder Modell gezeigt.",
+    "removeKey": "Entfernt {{name}} von jedem Agent und löscht seinen gespeicherten Schlüssel.",
+    "removeSignIn": "Entfernt {{name}} von jedem Agent und löscht seine gespeicherte Anmeldung.",
+    "removeSettings": "Entfernt {{name}} von jedem Agent und löscht seine gespeicherten Einstellungen.",
+    "removeNamed": "{{name}} entfernen"
+  },
+  "hero": {
+    "mcpServer": "MCP-Server",
+    "freeKeyOptional": "Kostenlos · Schlüssel optional",
+    "free": "Kostenlos",
+    "webSearch": "Websuche",
+    "useCatalogue": "Katalogversion verwenden",
+    "waitingFor": "Warte auf {{name}}",
+    "signInWith": "Mit {{name}} anmelden",
+    "addWithKey": "Mit API-Schlüssel hinzufügen",
+    "useKey": "Schlüssel verwenden",
+    "adding": "Wird hinzugefügt",
+    "replaceKey": "Schlüssel ersetzen",
+    "waitingSignIn": "Warte auf Anmeldung",
+    "signInAgain": "Erneut anmelden",
+    "testing": "Wird getestet",
+    "moreFor": "Mehr für {{name}}",
+    "turnOff": "Für alle Agents ausschalten",
+    "turnOn": "Einschalten"
+  },
+  "serverTools": {
+    "previewSignIn": "Was der Server ohne Anmeldung auflistet. Die genaue Liste wird bei der Anmeldung gelesen, und du gibst sie dann frei.",
+    "preview": "Was der Server heute auflistet. Mit dem Hinzufügen gibst du diese Auswahl frei; jede spätere Änderung wartet auf deine Prüfung.",
+    "onHoldDescription": "Angehalten, bis du die Änderung oben prüfst.",
+    "description": "Ein ausgeschaltetes Tool ist bei keinem Agent verfügbar. Im Tab Tools jedes Agents wählst du aus dem Rest.",
+    "onHold": "Angehalten",
+    "onCount": "{{on}} von {{total}} an",
+    "count_one": "{{count}} Tool",
+    "count_other": "{{count}} Tools",
+    "listLabel": "Tools von {{name}}",
+    "changesData": "Ändert Daten",
+    "changed": "Geändert",
+    "emptyAdded": "Noch keine Tools: Teste die Verbindung, um sie zu lesen.",
+    "emptySignIn": "Seine Tools werden nach deiner Anmeldung aufgelistet.",
+    "emptyAdd": "Seine Tools werden nach dem Hinzufügen aufgelistet.",
+    "title": "Tools"
+  },
+  "builtIn": {
+    "summary_one": "Integrierte Skills · {{count}} · immer an",
+    "summary_other": "Integrierte Skills · {{count}} · immer an",
+    "loadFailed": "Integrierte Skills konnten nicht geladen werden.",
+    "alwaysOn": "Immer an",
+    "files_one": "{{count}} Datei",
+    "files_other": "{{count}} Dateien",
+    "filesFailed": "Dateien konnten nicht geladen werden.",
+    "loadingFiles": "Dateien werden geladen…"
+  },
+  "agents": {
+    "closeSearch": "Agent-Suche schließen",
+    "search": "Agents suchen",
+    "pages": "Agent-Seiten",
+    "previous": "Vorherige Agents",
+    "next": "Nächste Agents",
+    "title": "Agents",
+    "addFirst": "Füge ihn zuerst hinzu; dann wähle die Agents.",
+    "enabledOn_one": "Aktiv bei {{on}} von {{count}} Agent",
+    "enabledOn_other": "Aktiv bei {{on}} von {{count}} Agents",
+    "none": "Bei keinem Agent",
+    "find": "Agent finden",
+    "clearSearch": "Agent-Suche leeren",
+    "noneTakeSkills": "Noch keiner deiner Agents nutzt Skills.",
+    "noMatch": "Kein Agent passt zu “{{query}}”.",
+    "toggle": "{{skill}} bei {{agent}}"
+  },
+  "skillAside": {
+    "details": "Details",
+    "enabledOn": "Aktiv bei",
+    "agentsOn_one": "{{on}} von {{count}} Agent",
+    "agentsOn_other": "{{on}} von {{count}} Agents",
+    "source": "Quelle",
+    "pinnedCommit": "Fixierter Commit",
+    "licence": "Lizenz",
+    "size": "Größe",
+    "onlyYou": "Nur du",
+    "onlyYouText": "Sichtbar für dich und nur von deinen Agents geladen.",
+    "stored": "In deinem Konto gespeichert",
+    "storedText": "Seine Dateien verlassen nie deine Bibliothek.",
+    "verified": "Datei für Datei geprüft",
+    "verifiedText": "Von einer freigegebenen Quelle heruntergeladen und vor dem Speichern geprüft.",
+    "pinned": "Auf einen Commit fixiert",
+    "pinnedText": "Eine Änderung upstream erreicht deine Agents nicht unbemerkt.",
+    "sandbox": "Skripte laufen in der Sandbox",
+    "sandboxText": "Alles, was der Skill ausführt, läuft in einer Wegwerf-Sandbox, nie auf dem Server.",
+    "remove": "Entfernt {{name}} von jedem Agent.",
+    "removeCustom": "Entfernt {{name}} von jedem Agent und löscht ihn."
+  },
+  "files": {
+    "hide": "Dateien ausblenden",
+    "show": "Dateien anzeigen",
+    "empty": "Leere Datei.",
+    "noPreview": "Keine Vorschau verfügbar",
+    "downloadToOpen": "Lade die Datei herunter, um sie zu öffnen.",
+    "notInPreview": "Der Inhalt dieser Datei ist nicht Teil der Skill-Vorschau.",
+    "file": "Datei",
+    "files": "Dateien"
+  },
+  "skillHero": {
+    "custom": "Eigener Skill · im Skill Builder erstellt",
+    "skill": "Skill",
+    "verified": "Geprüft",
+    "add": "Skill hinzufügen",
+    "download": "SKILL.md herunterladen"
+  },
+  "inside": {
+    "title": "Inhalt",
+    "description_one": "{{count}} Datei im Ordner des Skills.",
+    "description_other": "{{count}} Dateien im Ordner des Skills.",
+    "loading": "Dateien des Skills werden geladen"
+  },
+  "provenance": {
+    "version": "Version",
+    "licence": "Lizenz:",
+    "viewSource": "Quelle ansehen"
+  },
+  "builder": {
+    "errors": {
+      "typeNotAllowed": "{{name}}: Dateityp nicht erlaubt.",
+      "tooBig": "{{name}}: größer als {{max}}.",
+      "unreadable": "{{name}}: konnte nicht gelesen werden.",
+      "nameRequired": "Name ist erforderlich.",
+      "nameChars": "Keine Schrägstriche, kein '..' und kein Punkt am Anfang.",
+      "nameTaken": "Du hast bereits einen Skill mit diesem Namen.",
+      "enterPath": "Gib einen Pfad ein — references/ für einen Ordner, references/api.md für eine Datei.",
+      "maxDepth": "Die maximale Ordnertiefe ist {{max}}.",
+      "pathChars": "Pfadteile dürfen kein '..' enthalten und nicht mit einem Punkt beginnen.",
+      "folderExists": "Dieser Ordner existiert bereits.",
+      "addFilename": "Gib einen Dateinamen an (z. B. references/api.md) oder ende mit “/”, um einen Ordner zu erstellen.",
+      "useUpload": "Nutze den Upload-Button (oder Drag & Drop) für Bilder und andere Binärdateien.",
+      "extNotAllowed": "Dateien vom Typ {{ext}} sind nicht erlaubt.",
+      "fileExists": "Diese Datei existiert bereits.",
+      "maxFiles": "Ein Skill kann höchstens {{max}} Dateien haben.",
+      "limitReached": "Limit von {{max}} Dateien erreicht; einige Dateien wurden übersprungen.",
+      "tooDeep": "{{name}}: {{dir}}/ ist zu tief verschachtelt.",
+      "emptyEntry": "Füge Inhalt zu SKILL.md hinzu, bevor du ihn erstellst.",
+      "createFailed": "Der Skill konnte nicht erstellt werden. Details stehen in der Benachrichtigung."
+    },
+    "nameLabel": "Skill-Name",
+    "nameHint": "Kleinbuchstaben, keine Schrägstriche, eindeutig.",
+    "description": "Beschreibung",
+    "descriptionPlaceholder": "Kurzer Einzeiler — wird auf der Karte angezeigt.",
+    "descriptionLabel": "Skill-Beschreibung",
+    "upload": "Dateien hochladen",
+    "deleteFolder": "Ordner {{path}} und seinen Inhalt löschen",
+    "entry": "Einstieg",
+    "deleteFile": "{{path}} löschen",
+    "pathPlaceholder": "references/api.md oder references/ für einen Ordner",
+    "pathLabel": "Pfad für neue Datei oder neuen Ordner",
+    "addEntry": "Datei oder Ordner hinzufügen",
+    "lines_one": "{{count}} Zeile",
+    "lines_other": "{{count}} Zeilen",
+    "contentOf": "Inhalt von {{path}}",
+    "entryPlaceholder": "# Titel\n\nBeschreibe, wann und wie der Agent diesen Skill nutzen soll.",
+    "contentPlaceholder": "Dateiinhalt…",
+    "binary": "Binärdatei · {{size}}",
+    "dropHint": "Zieh Dateien auf einen Ordner (oder irgendwohin für die Wurzel) oder nutze den Upload-Button.",
+    "creating": "Wird erstellt…",
+    "create": "Skill erstellen"
+  }
+}

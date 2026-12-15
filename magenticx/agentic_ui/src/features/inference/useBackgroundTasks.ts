@@ -27,6 +27,7 @@ import {
   resumeAsyncTask,
   type ResumeInferenceRunBody,
 } from "@/shared/lib/api";
+import { i18n } from "@/shared/lib/i18n";
 import { toastError } from "@/shared/lib/toast";
 import type {
   AsyncTaskTreeState,
@@ -288,7 +289,7 @@ export function useBackgroundTasks({
         window.setTimeout(() => hydrateRef.current?.(true), STOP_GRACE_MS + 500);
       } catch (error) {
         update((state) => failTaskStop(state, taskId));
-        toastError(toast, "Could not stop the task", error);
+        toastError(toast, i18n.t("inference:toasts.stopTaskFailed"), error);
       }
     },
     [toast, update, userId],
@@ -302,7 +303,7 @@ export function useBackgroundTasks({
         update((state) => applyTaskFrame(state, answer, "TASK_STATUS", Date.now()));
         setSentDecisions((prev) => new Set(prev).add(body.interruptId));
       } catch (error) {
-        toastError(toast, "Could not send your decision", error);
+        toastError(toast, i18n.t("inference:toasts.decisionFailed"), error);
         throw error;
       }
     },
@@ -333,7 +334,7 @@ export function useBackgroundTasks({
         // 404: it already went out (or was read, or cancelled elsewhere) — nothing to undo.
         if ((error as { status?: number })?.status === 404) return null;
         setQueued(queuedRef.current.some((m) => m.id === messageId) ? queuedRef.current : before);
-        toastError(toast, "Could not cancel the queued message", error);
+        toastError(toast, i18n.t("inference:toasts.cancelQueuedFailed"), error);
         return null;
       }
     },

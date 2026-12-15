@@ -1,6 +1,8 @@
 import type { Agent, ApprovalMode, WorkflowSpec } from "@/shared/lib/types";
 import { APPROVAL_MODES, DEFAULT_APPROVAL_MODE } from "@/shared/lib/consts/approvalModes";
 
+import { wt, type WorkflowsKey } from "@/features/workflows/lib/i18n";
+
 /**
  * The agent step (`agent`, plan 50 R9) in the builder: the agents its picker
  * offers and how they are grouped, and its approval mode read with the
@@ -10,21 +12,22 @@ import { APPROVAL_MODES, DEFAULT_APPROVAL_MODE } from "@/shared/lib/consts/appro
 export const AGENT_KIND = "agent";
 const APPROVAL_KIND = "approval";
 
-export type AgentGroup = { id: "custom" | "platform"; label: string; agents: Agent[] };
+/** A picker group; `label` is a "workflows" key, resolved with `t()` at render. */
+export type AgentGroup = { id: "custom" | "platform"; label: WorkflowsKey; agents: Agent[] };
 
 /** The picker's groups: the user's own agents first, then the platform's; inactive agents are left out. */
 export function agentGroups(agents: readonly Agent[]): AgentGroup[] {
   const active = agents.filter((agent) => agent.isActive !== false && agent.id);
   const byName = (a: Agent, b: Agent) => a.name.localeCompare(b.name);
   return [
-    { id: "custom" as const, label: "Your agents", agents: active.filter((agent) => agent.kind === "custom").sort(byName) },
-    { id: "platform" as const, label: "Platform agents", agents: active.filter((agent) => agent.kind !== "custom").sort(byName) },
+    { id: "custom" as const, label: "agents.groupCustom" as const, agents: active.filter((agent) => agent.kind === "custom").sort(byName) },
+    { id: "platform" as const, label: "agents.groupPlatform" as const, agents: active.filter((agent) => agent.kind !== "custom").sort(byName) },
   ].filter((group) => group.agents.length > 0);
 }
 
-/** Whose agent it is, in words. */
+/** Whose agent it is, in words (in the language on screen). */
 export const agentKindLabel = (agent: Pick<Agent, "kind">): string =>
-  agent.kind === "custom" ? "Your agent" : "Platform agent";
+  wt(agent.kind === "custom" ? "agents.kindCustom" : "agents.kindPlatform");
 
 /** The step's approval mode as stored, or the engine's default (`ask_changes`). */
 export const readApprovalMode = (value: unknown): ApprovalMode =>

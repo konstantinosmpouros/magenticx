@@ -15,6 +15,7 @@
  * Always the terminal tokens, whatever the theme, as terminals are dark.
  * Written for this app: no shadcn / AI Elements part is a command transcript.
  */
+import { Trans, useTranslation } from "react-i18next";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { ChevronDown, Loader2, Terminal } from "lucide-react";
@@ -83,6 +84,7 @@ export function ExecutePanel({
   /** "2.4s", or null while it runs. */
   duration: string | null;
 }) {
+  const { t } = useTranslation("chat");
   const reduce = useReducedMotion();
   const command = typeof args?.command === "string" ? args.command : "";
   const title = executeTitle(args);
@@ -101,7 +103,7 @@ export function ExecutePanel({
 
   const status =
     face === "decision-sent"
-      ? { tone: "muted" as const, text: "Decision sent" }
+      ? { tone: "muted" as const, text: t("toolViews.decisionSent") }
       : outcome.status.tone === "ok"
         ? null
         : outcome.status;
@@ -181,7 +183,7 @@ export function ExecutePanel({
           {duration ? (
             <span className="shrink-0 text-[11px] tabular-nums text-terminal-foreground/45">{duration}</span>
           ) : null}
-          <span className="sr-only">{open ? "Hide the output" : "Show the output"}</span>
+          <span className="sr-only">{open ? t("toolViews.hideOutput") : t("toolViews.showOutput")}</span>
           <ChevronDown
             aria-hidden
             className={cn(
@@ -243,7 +245,7 @@ export function ExecutePanel({
               aria-expanded={whole}
               className={cn(CONTROL, "mt-0.5 px-1 font-sans text-[11px]")}
             >
-              {whole ? "Show less" : `Show all · ${lineTotal} lines`}
+              {whole ? t("toolViews.showLess") : t("toolViews.showAllLines", { lines: t("toolViews.lines", { count: lineTotal }) })}
             </button>
           ) : null}
         </div>
@@ -251,7 +253,7 @@ export function ExecutePanel({
 
       {face === "rejected" && tool.approval?.reason ? (
         <p className="px-3 pb-2 text-[11px] text-terminal-foreground/50">
-          You declined: {tool.approval.reason.replace(/[.\s]+$/, "")}. It never ran.
+          {t("toolViews.youDeclined", { reason: tool.approval.reason.replace(/[.\s]+$/, "") })}
         </p>
       ) : null}
       <Reveal open={open && hasOutput}>
@@ -272,8 +274,12 @@ export function ExecutePanel({
           ) : null}
           {outcome.evicted ? (
             <p className="mb-1 font-sans">
-              Output too large — saved to <span className="text-terminal-foreground">{outcome.evicted.path}</span>. Start
-              and end:
+              <Trans
+                t={t}
+                i18nKey="toolViews.evictedLead"
+                values={{ path: outcome.evicted.path }}
+                components={{ path: <span className="text-terminal-foreground" /> }}
+              />
             </p>
           ) : null}
           {!live && (stdout || stderr) ? (
@@ -294,13 +300,13 @@ export function ExecutePanel({
             onClick={() => setFollowing(true)}
             className="absolute right-3 bottom-2 rounded-full border border-terminal-foreground/15 bg-terminal px-2 py-0.5 font-sans text-[11px] text-terminal-foreground/80 shadow-sm transition-colors hover:text-terminal-foreground focus-ring touch-hit"
           >
-            Jump to latest
+            {t("toolViews.jumpToLatest")}
           </button>
         ) : null}
         </div>
       </Reveal>
       {open && !hasOutput && tool.state === "output-available" ? (
-        <p className="px-3 pb-2 font-mono text-xs italic text-terminal-foreground/45">(no output)</p>
+        <p className="px-3 pb-2 font-mono text-xs italic text-terminal-foreground/45">{t("toolViews.noOutput")}</p>
       ) : null}
     </div>
   );

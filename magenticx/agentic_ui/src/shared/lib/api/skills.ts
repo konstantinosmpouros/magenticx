@@ -26,6 +26,7 @@ import {
   UserSkillSchema,
 } from "../schemas";
 import { SKILLS_BASE_PATH } from "./paths";
+import { i18n } from "../i18n";
 
 // Search the remote skill catalogue (plan 30). The catalogue is a server-side
 // full-text index of the allowlisted sources — there is no list to download —
@@ -45,8 +46,8 @@ export async function searchCatalogue(
   return requestJson(`${SKILLS_BASE_PATH}/catalogue?${params.toString()}`, {
     schema: CatalogueSearchPageSchema,
     signal: options.signal,
-    errorMessages: { 429: "Searching too quickly — wait a moment and try again." },
-    fallbackMessage: "Failed to search the skill catalogue",
+    errorMessages: { 429: i18n.t("common:errors.api.searchingTooQuicklyWaitMoment") },
+    fallbackMessage: i18n.t("common:errors.api.failedSearchSkillCatalogue"),
   });
 }
 
@@ -61,8 +62,8 @@ export async function getCatalogueSkillDetail(
   const url = `${SKILLS_BASE_PATH}/catalogue/${encodeURIComponent(sourceId)}/${encodeURIComponent(skillId)}`;
   return requestJson(url, {
     schema: CatalogueSkillDetailSchema,
-    errorMessages: { 429: "Opening skills too quickly — wait a moment and try again." },
-    fallbackMessage: `Failed to load ${skillId}`,
+    errorMessages: { 429: i18n.t("common:errors.api.openingSkillsTooQuicklyWait") },
+    fallbackMessage: i18n.t("common:errors.api.failedLoad", { skillId }),
   });
 }
 
@@ -72,7 +73,7 @@ export async function getCatalogueSkillDetail(
 export async function getPlatformSkills(): Promise<PlatformSkill[]> {
   return requestJson(`${SKILLS_BASE_PATH}/platform`, {
     schema: PlatformSkillListSchema,
-    fallbackMessage: "Failed to load the platform skills",
+    fallbackMessage: i18n.t("common:errors.api.failedLoadPlatformSkills"),
   });
 }
 
@@ -80,7 +81,7 @@ export async function getPlatformSkills(): Promise<PlatformSkill[]> {
 export async function getPlatformSkillDetail(skillName: string): Promise<PlatformSkillDetail> {
   return requestJson(`${SKILLS_BASE_PATH}/platform/${encodeURIComponent(skillName)}`, {
     schema: PlatformSkillDetailSchema,
-    fallbackMessage: `Failed to load the platform skill ${skillName}`,
+    fallbackMessage: i18n.t("common:errors.api.failedLoadPlatformSkill", { skillName }),
   });
 }
 
@@ -92,7 +93,7 @@ export async function getUserAgentSkills(userId: string, agentId: string): Promi
   const url = `${SKILLS_BASE_PATH}/users/${encodeURIComponent(userId)}/agents/${encodeURIComponent(agentId)}`;
   return requestJson(url, {
     schema: StringListSchema,
-    fallbackMessage: "Failed to fetch user-agent skills",
+    fallbackMessage: i18n.t("common:errors.api.failedFetchUserAgentSkills"),
   });
 }
 
@@ -106,7 +107,7 @@ export async function enableUserAgentSkill(
   await requestVoid(url, {
     method: "PUT",
     csrf: true,
-    fallbackMessage: `Failed to enable skill ${skillName}`,
+    fallbackMessage: i18n.t("common:errors.api.failedEnableSkill", { skillName }),
   });
 }
 
@@ -120,7 +121,7 @@ export async function disableUserAgentSkill(
   await requestVoid(url, {
     method: "DELETE",
     csrf: true,
-    fallbackMessage: `Failed to disable skill ${skillName}`,
+    fallbackMessage: i18n.t("common:errors.api.failedDisableSkill", { skillName }),
   });
 }
 
@@ -137,7 +138,7 @@ export async function getMySkills(userId: string): Promise<UserSkill[]> {
   const url = `${SKILLS_BASE_PATH}/users/${encodeURIComponent(userId)}`;
   return requestJson(url, {
     schema: UserSkillListSchema,
-    fallbackMessage: "Failed to fetch my skills",
+    fallbackMessage: i18n.t("common:errors.api.failedFetchMySkills"),
   });
 }
 
@@ -150,7 +151,7 @@ export async function getMySkillDetail(
   const url = `${SKILLS_BASE_PATH}/users/${encodeURIComponent(userId)}/${encodeURIComponent(skillName)}`;
   return requestJson(url, {
     schema: UserSkillDetailSchema,
-    fallbackMessage: `Failed to fetch skill detail ${skillName}`,
+    fallbackMessage: i18n.t("common:errors.api.failedFetchSkillDetail", { skillName }),
   });
 }
 
@@ -168,8 +169,8 @@ export async function addRemoteSkillToPool(
     method: "POST",
     csrf: true,
     schema: UserSkillSchema,
-    errorMessages: { 429: "Too many skills added at once — wait a minute and try again." },
-    fallbackMessage: `Failed to add ${skillId} to your skills`,
+    errorMessages: { 429: i18n.t("common:errors.api.tooManySkillsAddedAt") },
+    fallbackMessage: i18n.t("common:errors.api.failedAddSkills", { skillId }),
   });
 }
 
@@ -186,9 +187,9 @@ export async function createCustomSkill(
     body: payload,
     schema: UserSkillSchema,
     errorMessages: {
-      413: `This skill is too large for the server (limit ${PROXY_LIMIT_MB} MB including base64 overhead). Use smaller files.`,
+      413: i18n.t("common:errors.api.skillTooLargeServerLimit", { proxyLimitMb: PROXY_LIMIT_MB }),
     },
-    fallbackMessage: "Failed to create custom skill",
+    fallbackMessage: i18n.t("common:errors.api.failedCreateCustomSkill"),
   });
 }
 
@@ -199,6 +200,6 @@ export async function removeSkillFromPool(userId: string, skillName: string): Pr
   await requestVoid(url, {
     method: "DELETE",
     csrf: true,
-    fallbackMessage: `Failed to remove skill ${skillName} from pool`,
+    fallbackMessage: i18n.t("common:errors.api.failedRemoveSkillFromPool", { skillName }),
   });
 }

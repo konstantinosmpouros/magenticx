@@ -33,6 +33,8 @@ import {
   ZoomOut,
 } from "lucide-react";
 
+import { wt } from "@/features/workflows/lib/i18n";
+
 import type {
   WorkflowCanvasMenuSection,
   WorkflowCanvasMenuTarget,
@@ -167,12 +169,12 @@ type MenuItem = WorkflowCanvasMenuSection["items"][number];
 
 /** Fit to view: shared by the builder's and the run view's menu. */
 const fitItem = (isEmpty: boolean, fit: () => void): MenuItem => ({
-  id: "fit", label: "Fit to view", icon: Scan, kbd: "1", disabled: isEmpty, onSelect: fit,
+  id: "fit", label: wt("canvasMenu.fitToView"), icon: Scan, kbd: "1", disabled: isEmpty, onSelect: fit,
 });
 
 /** Zoom to 100%: shared by both menus. */
 const zoom100Item = (zoom100: () => void): MenuItem => ({
-  id: "zoom-100", label: "Zoom to 100%", icon: ZoomIn, kbd: "0", onSelect: zoom100,
+  id: "zoom-100", label: wt("canvasMenu.zoom100"), icon: ZoomIn, kbd: "0", onSelect: zoom100,
 });
 
 /** Orientation (a radio submenu): shared by both menus; a phone is always top to bottom. */
@@ -182,15 +184,15 @@ const orientationItem = (
   setDirection: (direction: WorkflowLayoutDirection) => void,
 ): MenuItem => ({
   id: "orientation",
-  label: "Orientation",
+  label: wt("canvasMenu.orientation"),
   icon: ArrowRightLeft,
   disabled: mobile,
   sub: {
     value: direction,
     onChange: (value) => setDirection(value === "TB" ? "TB" : "LR"),
     options: [
-      { id: "LR", label: "Left → right" },
-      { id: "TB", label: "Top → bottom" },
+      { id: "LR", label: wt("canvasMenu.leftRight") },
+      { id: "TB", label: wt("canvasMenu.topBottom") },
     ],
   },
 });
@@ -204,8 +206,8 @@ function viewSections(ctx: CanvasViewMenuContext): WorkflowCanvasMenuSection[] {
     return [
       {
         items: [
-          { id: "open-step", label: "Open step details", icon: SquareArrowOutUpRight, kbd: "↵", disabled: !step.ran, onSelect: () => actions.openStep(id) },
-          { id: "copy-output", label: "Copy step output", icon: ClipboardCopy, disabled: !step.hasOutput, onSelect: () => actions.copyOutput(id) },
+          { id: "open-step", label: wt("canvasMenu.openStepDetails"), icon: SquareArrowOutUpRight, kbd: "↵", disabled: !step.ran, onSelect: () => actions.openStep(id) },
+          { id: "copy-output", label: wt("canvasMenu.copyStepOutput"), icon: ClipboardCopy, disabled: !step.hasOutput, onSelect: () => actions.copyOutput(id) },
         ],
       },
     ];
@@ -214,17 +216,17 @@ function viewSections(ctx: CanvasViewMenuContext): WorkflowCanvasMenuSection[] {
     {
       items: [
         fitItem(ctx.isEmpty, actions.fit),
-        { id: "zoom-in", label: "Zoom in", icon: ZoomIn, kbd: "+", onSelect: actions.zoomIn },
-        { id: "zoom-out", label: "Zoom out", icon: ZoomOut, kbd: "−", onSelect: actions.zoomOut },
+        { id: "zoom-in", label: wt("canvasMenu.zoomIn"), icon: ZoomIn, kbd: "+", onSelect: actions.zoomIn },
+        { id: "zoom-out", label: wt("canvasMenu.zoomOut"), icon: ZoomOut, kbd: "−", onSelect: actions.zoomOut },
         zoom100Item(actions.zoom100),
       ],
     },
-    { label: "Layout", items: [orientationItem(ctx.direction, ctx.mobile, actions.setDirection)] },
+    { label: wt("canvasMenu.layout"), items: [orientationItem(ctx.direction, ctx.mobile, actions.setDirection)] },
     {
       items: [
-        { id: "open-editor", label: "Open in editor", icon: PencilLine, disabled: !ctx.canEdit, onSelect: actions.openEditor },
-        { id: "copy-run-id", label: "Copy run ID", icon: Copy, disabled: !ctx.hasRun, onSelect: actions.copyRunId },
-        { id: "run-again", label: ctx.notLive ? "Test run" : "Run again", icon: Play, disabled: !ctx.canRun, onSelect: actions.runAgain },
+        { id: "open-editor", label: wt("canvasMenu.openInEditor"), icon: PencilLine, disabled: !ctx.canEdit, onSelect: actions.openEditor },
+        { id: "copy-run-id", label: wt("canvasMenu.copyRunId"), icon: Copy, disabled: !ctx.hasRun, onSelect: actions.copyRunId },
+        { id: "run-again", label: ctx.notLive ? wt("canvasMenu.testRun") : wt("canvasMenu.runAgain"), icon: Play, disabled: !ctx.canRun, onSelect: actions.runAgain },
       ],
     },
   ];
@@ -235,7 +237,7 @@ function turnOffItem(ctx: CanvasMenuContext, ids: string[]): WorkflowCanvasMenuS
   const state = ctx.offStateOf(ids);
   return {
     id: "turn-off",
-    label: state === "off" ? "Turn on" : "Turn off",
+    label: state === "off" ? wt("canvasMenu.turnOn") : wt("canvasMenu.turnOff"),
     icon: Power,
     kbd: "D",
     disabled: state === null,
@@ -248,7 +250,7 @@ function pinItem(ctx: CanvasMenuContext, id: string): WorkflowCanvasMenuSection[
   const state = ctx.pinStateOf(id);
   return {
     id: "pin",
-    label: state === "pinned" ? "Unpin" : "Pin output",
+    label: state === "pinned" ? wt("canvasMenu.unpin") : wt("canvasMenu.pinOutput"),
     icon: state === "pinned" ? PinOff : Pin,
     kbd: "P",
     disabled: state === null,
@@ -259,10 +261,10 @@ function pinItem(ctx: CanvasMenuContext, id: string): WorkflowCanvasMenuSection[
 /** The menu's title (the phone sheet's heading). */
 export function canvasMenuTitle(target: WorkflowCanvasMenuTarget): string {
   if (target.type === "node") return target.label;
-  if (target.type === "edge") return "Connection";
-  if (target.type === "note") return "Note";
-  if (target.type === "selection") return `${target.nodeIds.length} steps`;
-  return "Canvas";
+  if (target.type === "edge") return wt("canvasMenu.connection");
+  if (target.type === "note") return wt("canvasMenu.note");
+  if (target.type === "selection") return wt("canvasMenu.steps", { count: target.nodeIds.length });
+  return wt("canvasMenu.canvas");
 }
 
 export function canvasMenuSections(ctx: CanvasMenuContext | CanvasViewMenuContext): WorkflowCanvasMenuSection[] {
@@ -273,24 +275,24 @@ export function canvasMenuSections(ctx: CanvasMenuContext | CanvasViewMenuContex
     return [
       {
         items: [
-          { id: "open", label: "Open", icon: SquareArrowOutUpRight, kbd: "↵", onSelect: () => actions.open(id) },
-          { id: "rename", label: "Rename", icon: PencilLine, kbd: "F2", onSelect: () => actions.rename(id) },
+          { id: "open", label: wt("canvasMenu.open"), icon: SquareArrowOutUpRight, kbd: "↵", onSelect: () => actions.open(id) },
+          { id: "rename", label: wt("canvasMenu.rename"), icon: PencilLine, kbd: "F2", onSelect: () => actions.rename(id) },
         ],
       },
       {
         items: [
-          { id: "duplicate", label: "Duplicate", icon: CopyPlus, kbd: "Ctrl D", onSelect: () => actions.duplicate([id]) },
-          { id: "copy", label: "Copy", icon: Copy, kbd: "Ctrl C", onSelect: () => actions.copy(id) },
+          { id: "duplicate", label: wt("canvasMenu.duplicate"), icon: CopyPlus, kbd: "Ctrl D", onSelect: () => actions.duplicate([id]) },
+          { id: "copy", label: wt("canvasMenu.copy"), icon: Copy, kbd: "Ctrl C", onSelect: () => actions.copy(id) },
         ],
       },
       {
         items: [
           pinItem(ctx, id),
           turnOffItem(ctx, [id]),
-          { id: "execute", label: "Execute step", icon: Play, disabled: ctx.testing, onSelect: () => actions.execute(id) },
+          { id: "execute", label: wt("canvasMenu.executeStep"), icon: Play, disabled: ctx.testing, onSelect: () => actions.execute(id) },
           {
             id: "run-from-here",
-            label: "Run from here (test)",
+            label: wt("canvasMenu.runFromHereTest"),
             icon: CirclePlay,
             disabled: ctx.testing,
             onSelect: () => actions.runFromHere(id),
@@ -299,7 +301,7 @@ export function canvasMenuSections(ctx: CanvasMenuContext | CanvasViewMenuContex
       },
       {
         items: [
-          { id: "delete", label: "Delete", icon: Trash2, kbd: "Del", destructive: true, onSelect: () => actions.remove([id], []) },
+          { id: "delete", label: wt("canvasMenu.delete"), icon: Trash2, kbd: "Del", destructive: true, onSelect: () => actions.remove([id], []) },
         ],
       },
     ];
@@ -307,10 +309,10 @@ export function canvasMenuSections(ctx: CanvasMenuContext | CanvasViewMenuContex
   if (target.type === "note") {
     const id = target.id;
     return [
-      { items: [{ id: "edit-note", label: "Edit note", icon: PencilLine, kbd: "↵", disabled: ctx.mobile, onSelect: () => actions.editNote(id) }] },
+      { items: [{ id: "edit-note", label: wt("canvasMenu.editNote"), icon: PencilLine, kbd: "↵", disabled: ctx.mobile, onSelect: () => actions.editNote(id) }] },
       {
         items: [
-          { id: "delete-note", label: "Delete note", icon: Trash2, kbd: "Del", destructive: true, disabled: ctx.mobile, onSelect: () => actions.removeNote(id) },
+          { id: "delete-note", label: wt("canvasMenu.deleteNote"), icon: Trash2, kbd: "Del", destructive: true, disabled: ctx.mobile, onSelect: () => actions.removeNote(id) },
         ],
       },
     ];
@@ -318,10 +320,10 @@ export function canvasMenuSections(ctx: CanvasMenuContext | CanvasViewMenuContex
   if (target.type === "edge") {
     const id = target.id;
     return [
-      { items: [{ id: "insert", label: "Insert step here", icon: SquarePlus, onSelect: () => actions.insertOnEdge(id) }] },
+      { items: [{ id: "insert", label: wt("canvasMenu.insertStepHere"), icon: SquarePlus, onSelect: () => actions.insertOnEdge(id) }] },
       {
         items: [
-          { id: "delete-edge", label: "Delete connection", icon: Unlink, destructive: true, onSelect: () => actions.remove([], [id]) },
+          { id: "delete-edge", label: wt("canvasMenu.deleteConnection"), icon: Unlink, destructive: true, onSelect: () => actions.remove([], [id]) },
         ],
       },
     ];
@@ -331,19 +333,19 @@ export function canvasMenuSections(ctx: CanvasMenuContext | CanvasViewMenuContex
     return [
       {
         items: [
-          { id: "align", label: "Align", icon: AlignHorizontalJustifyStart, disabled: nodeIds.length < 2, onSelect: () => actions.align(nodeIds) },
-          { id: "distribute", label: "Distribute", icon: StretchHorizontal, disabled: nodeIds.length < 3, onSelect: () => actions.distribute(nodeIds) },
+          { id: "align", label: wt("canvasMenu.align"), icon: AlignHorizontalJustifyStart, disabled: nodeIds.length < 2, onSelect: () => actions.align(nodeIds) },
+          { id: "distribute", label: wt("canvasMenu.distribute"), icon: StretchHorizontal, disabled: nodeIds.length < 3, onSelect: () => actions.distribute(nodeIds) },
         ],
       },
       {
         items: [
-          { id: "duplicate", label: "Duplicate", icon: CopyPlus, kbd: "Ctrl D", disabled: !nodeIds.length, onSelect: () => actions.duplicate(nodeIds) },
+          { id: "duplicate", label: wt("canvasMenu.duplicate"), icon: CopyPlus, kbd: "Ctrl D", disabled: !nodeIds.length, onSelect: () => actions.duplicate(nodeIds) },
           turnOffItem(ctx, nodeIds),
         ],
       },
       {
         items: [
-          { id: "delete", label: "Delete", icon: Trash2, kbd: "Del", destructive: true, onSelect: () => actions.remove(nodeIds, edgeIds) },
+          { id: "delete", label: wt("canvasMenu.delete"), icon: Trash2, kbd: "Del", destructive: true, onSelect: () => actions.remove(nodeIds, edgeIds) },
         ],
       },
     ];
@@ -353,39 +355,39 @@ export function canvasMenuSections(ctx: CanvasMenuContext | CanvasViewMenuContex
   return [
     {
       items: [
-        { id: "add-step", label: "Add step…", icon: Plus, kbd: "N", onSelect: actions.addStep },
-        { id: "add-note", label: "Add note", icon: StickyNote, kbd: "⇧S", disabled: ctx.mobile || ctx.noteCount >= MAX_NOTES, onSelect: actions.addNote },
-        { id: "paste", label: "Paste", icon: ClipboardPaste, kbd: "Ctrl V", disabled: !ctx.hasClip, onSelect: actions.paste },
+        { id: "add-step", label: wt("canvasMenu.addStep"), icon: Plus, kbd: "N", onSelect: actions.addStep },
+        { id: "add-note", label: wt("canvasMenu.addNote"), icon: StickyNote, kbd: "⇧S", disabled: ctx.mobile || ctx.noteCount >= MAX_NOTES, onSelect: actions.addNote },
+        { id: "paste", label: wt("canvasMenu.paste"), icon: ClipboardPaste, kbd: "Ctrl V", disabled: !ctx.hasClip, onSelect: actions.paste },
       ],
     },
     {
       items: [
-        { id: "undo", label: "Undo", icon: Undo2, kbd: "Ctrl Z", disabled: !ctx.canUndo, onSelect: actions.undo },
-        { id: "redo", label: "Redo", icon: Redo2, kbd: "Ctrl ⇧ Z", disabled: !ctx.canRedo, onSelect: actions.redo },
+        { id: "undo", label: wt("canvasMenu.undo"), icon: Undo2, kbd: "Ctrl Z", disabled: !ctx.canUndo, onSelect: actions.undo },
+        { id: "redo", label: wt("canvasMenu.redo"), icon: Redo2, kbd: "Ctrl ⇧ Z", disabled: !ctx.canRedo, onSelect: actions.redo },
       ],
     },
     {
-      label: "Layout",
+      label: wt("canvasMenu.layout"),
       items: [
-        { id: "tidy", label: "Tidy up (auto-arrange)", icon: LayoutGrid, disabled: ctx.isEmpty, onSelect: actions.tidy },
+        { id: "tidy", label: wt("canvasMenu.tidyUpAutoArrange"), icon: LayoutGrid, disabled: ctx.isEmpty, onSelect: actions.tidy },
         orientationItem(ctx.direction, ctx.mobile, actions.setDirection),
         {
           id: "restructure",
-          label: "Restructure",
+          label: wt("canvasMenu.restructure"),
           icon: Wand2,
           disabled: ctx.isEmpty,
           items: [
-            { id: "straighten", label: "Straighten branches", icon: Spline, disabled: tb, onSelect: actions.straighten },
-            { id: "compact", label: "Compact spacing", icon: StretchHorizontal, disabled: tb, onSelect: actions.compact },
-            { id: "align", label: "Align selection", icon: AlignHorizontalJustifyStart, disabled: picked.length < 2, onSelect: () => actions.align(picked) },
-            { id: "distribute", label: "Distribute selection", icon: StretchHorizontal, disabled: picked.length < 3, onSelect: () => actions.distribute(picked) },
+            { id: "straighten", label: wt("canvasMenu.straightenBranches"), icon: Spline, disabled: tb, onSelect: actions.straighten },
+            { id: "compact", label: wt("canvasMenu.compactSpacing"), icon: StretchHorizontal, disabled: tb, onSelect: actions.compact },
+            { id: "align", label: wt("canvasMenu.alignSelection"), icon: AlignHorizontalJustifyStart, disabled: picked.length < 2, onSelect: () => actions.align(picked) },
+            { id: "distribute", label: wt("canvasMenu.distributeSelection"), icon: StretchHorizontal, disabled: picked.length < 3, onSelect: () => actions.distribute(picked) },
           ],
         },
         ...(ctx.noteCount
           ? [
               {
                 id: "toggle-notes",
-                label: ctx.notesCollapsed ? "Expand notes" : "Collapse notes",
+                label: ctx.notesCollapsed ? wt("canvasMenu.expandNotes") : wt("canvasMenu.collapseNotes"),
                 icon: ctx.notesCollapsed ? ChevronsUpDown : ChevronsDownUp,
                 onSelect: actions.toggleNotes,
               },
@@ -397,13 +399,13 @@ export function canvasMenuSections(ctx: CanvasMenuContext | CanvasViewMenuContex
       items: [
         fitItem(ctx.isEmpty, actions.fit),
         zoom100Item(actions.zoom100),
-        { id: "zoom-selection", label: "Zoom to selection", icon: Focus, disabled: !picked.length, onSelect: actions.zoomToSelection },
+        { id: "zoom-selection", label: wt("canvasMenu.zoomToSelection"), icon: Focus, disabled: !picked.length, onSelect: actions.zoomToSelection },
       ],
     },
     {
       items: [
-        { id: "select-all", label: "Select all", icon: SquareDashedMousePointer, kbd: "Ctrl A", disabled: ctx.isEmpty, onSelect: actions.selectAll },
-        { id: "clear", label: "Clear canvas", icon: Eraser, destructive: true, disabled: ctx.isEmpty, onSelect: actions.clear },
+        { id: "select-all", label: wt("canvasMenu.selectAll"), icon: SquareDashedMousePointer, kbd: "Ctrl A", disabled: ctx.isEmpty, onSelect: actions.selectAll },
+        { id: "clear", label: wt("canvasMenu.clearCanvas"), icon: Eraser, destructive: true, disabled: ctx.isEmpty, onSelect: actions.clear },
       ],
     },
   ];

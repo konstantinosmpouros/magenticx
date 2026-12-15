@@ -14,9 +14,14 @@
 import * as React from "react";
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp } from "lucide-react";
 import { DayButton, DayPicker, getDefaultClassNames, type ChevronProps, type RootProps } from "react-day-picker";
+import { de, el, es, fr, it, ptBR, type DayPickerLocale } from "react-day-picker/locale";
+import { useTranslation } from "react-i18next";
 
 import { cn } from "@/shared/lib/utils";
 import { buttonVariants } from "@/shared/ui/button";
+
+/** DayPicker's month and weekday names for each shipped UI language; English is its own default. */
+const DAY_PICKER_LOCALES: Partial<Record<string, DayPickerLocale>> = { de, el, es, fr, it, pt: ptBR };
 
 // The app's focus ring (`.focus-ring`), in the host's ring colour.
 const FOCUS = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-picker-ring/60";
@@ -34,9 +39,14 @@ function Calendar({
   ...props
 }: React.ComponentProps<typeof DayPicker>) {
   const defaults = getDefaultClassNames();
+  // Month and weekday names, and the grid's labels, in the language on screen
+  // (English is DayPicker's own default).
+  const { i18n } = useTranslation();
+  const locale = DAY_PICKER_LOCALES[i18n.language];
 
   return (
     <DayPicker
+      locale={locale}
       showOutsideDays={showOutsideDays}
       className={cn(
         "group/calendar p-3 text-picker-foreground [--cell-size:2.25rem] [@media(pointer:coarse)]:[--cell-size:2.75rem]",

@@ -1,0 +1,965 @@
+{
+  "kind": {
+    "custom": "Personalizado",
+    "platform": "Plataforma"
+  },
+  "notFound": {
+    "title": "Agente no encontrado",
+    "body": "Puede que se haya eliminado o que el enlace sea incorrecto. Tus agentes y los de la plataforma están todos en la galería.",
+    "back": "Volver a Agentes"
+  },
+  "model": {
+    "chooseModel": "Elegir un modelo",
+    "loadFailed": "No se ha podido cargar el modelo del agente.",
+    "toast": {
+      "changeFailed": "No se ha podido cambiar el modelo"
+    },
+    "title": "Modelo",
+    "subtitle": "Se ejecuta con tus propios proveedores. Tu elección solo se aplica a ti.",
+    "allBackToDefault": "Restablecer todo",
+    "loading": "Cargando el modelo…",
+    "none": "Ninguno",
+    "defaultModel": "Modelo predeterminado",
+    "defaultNamed": "Predeterminado: {{name}}",
+    "backToDefault": "Restablecer",
+    "pickerLabel": "Modelo para {{slot}}"
+  },
+  "gallery": {
+    "title": "Agentes",
+    "subtitle": "Los agentes con los que puedes chatear: los de la plataforma y los que creas tú.",
+    "newAgent": "Nuevo agente",
+    "searchPlaceholder": "Buscar agentes…",
+    "searchLabel": "Buscar agentes",
+    "filter": {
+      "label": "Filtrar agentes",
+      "active": "Filtro: {{scope}}",
+      "show": "Mostrar"
+    },
+    "scope": {
+      "all": "Todos",
+      "mine": "Míos",
+      "platform": "Plataforma"
+    },
+    "empty": {
+      "firstTitle": "Crea tu primer agente",
+      "firstBody": "Dale sus propias instrucciones, modelo, herramientas, habilidades y subagentes. Aparece en el selector de agentes del chat en cuanto lo creas.",
+      "noMatchTitle": "Ningún agente coincide",
+      "noMatchBody": "Prueba otra búsqueda o vuelve a poner el filtro en Todos."
+    },
+    "card": {
+      "customLabel": "{{name}}, agente personalizado",
+      "platformLabel": "{{name}}, agente de la plataforma",
+      "madeOf": "Compuesto por",
+      "actions": "Acciones para {{name}}",
+      "duplicate": "Duplicar",
+      "export": "Exportar"
+    },
+    "facts": {
+      "tools_one": "{{count}} herramienta",
+      "tools_many": "{{count}} herramientas",
+      "tools_other": "{{count}} herramientas",
+      "skills_one": "{{count}} habilidad",
+      "skills_many": "{{count}} habilidades",
+      "skills_other": "{{count}} habilidades",
+      "subagents_one": "{{count}} subagente",
+      "subagents_many": "{{count}} subagentes",
+      "subagents_other": "{{count}} subagentes"
+    },
+    "delete": {
+      "title": "¿Eliminar {{name}}?",
+      "titleFallback": "¿Eliminar el agente?",
+      "description": "Se eliminan sus instrucciones, habilidades, subagentes y archivos. Las conversaciones que lo usaron se conservan, pero ya no aparecerá en tu editor de mensajes.",
+      "confirm": "Eliminar agente"
+    }
+  },
+  "page": {
+    "loading": "Cargando agente",
+    "openModelChoice": "{{status}}: abrir la elección de modelo",
+    "chatWith": "Chatear con él",
+    "schedule": "Programarlo"
+  },
+  "builderPage": {
+    "agentFallback": "agente",
+    "agentBack": "Agente",
+    "replaceTitle": "Reemplazar {{name}} desde YAML",
+    "editTitle": "Editar {{name}}",
+    "duplicateTitle": "Duplicar {{name}}",
+    "importTitle": "Importar un agente",
+    "importYamlTitle": "Importar un YAML",
+    "createdNotice": "Creado. Ya está disponible en el selector de agentes del chat.",
+    "savedNotice": "Confirmado como nueva versión. Se aplica a partir de tu próxima conversación con él.",
+    "replaceSubtitle": "Su definición pasa a ser el YAML que importas. Primero se comprueba; nada cambia hasta que lo reemplazas.",
+    "importSubtitle": "Importa un agente escrito en YAML. Primero se comprueba; no se guarda nada hasta que lo creas.",
+    "startSubtitle": "Créalo en el lienzo o empieza desde un archivo YAML."
+  },
+  "toast": {
+    "tryAgain": "Inténtalo de nuevo.",
+    "authRequired": "Autenticación necesaria",
+    "signInAgain": "Vuelve a iniciar sesión.",
+    "openFailed": "No se ha podido abrir el agente",
+    "validateFailed": "No se ha podido validar el agente",
+    "created": "Agente creado",
+    "createdBody": "{{name}} está listo para usarse.",
+    "createFailed": "No se ha podido crear el agente",
+    "saved": "Agente guardado",
+    "savedBody": "{{name}} se ha actualizado.",
+    "saveFailed": "No se ha podido guardar el agente",
+    "deleted": "Agente eliminado",
+    "deletedBody": "{{name}} se ha eliminado. Tus conversaciones con él se conservan.",
+    "deletedBodyFallback": "Tus conversaciones con él se conservan.",
+    "deleteFailed": "No se ha podido eliminar el agente",
+    "exportFailed": "No se ha podido exportar el agente"
+  },
+  "memory": {
+    "toast": {
+      "loadFailed": "No se han podido cargar los recuerdos",
+      "loadContentFailed": "No se ha podido cargar el contenido del recuerdo",
+      "deleteFailed": "No se ha podido eliminar el recuerdo"
+    },
+    "loading": "Cargando recuerdos…",
+    "emptyTitle": "Aún no recuerda nada",
+    "emptyBody": "{{name}} guarda aquí datos duraderos sobre ti mientras chateas, cuando la memoria está activada.",
+    "noSummary": "Sin resumen.",
+    "deleteNamed": "Eliminar el recuerdo {{name}}",
+    "delete": "Eliminar recuerdo",
+    "loadingContent": "Cargando contenido…",
+    "savedUpdated": "Guardado {{created}} · actualizado {{updated}}",
+    "saved": "Guardado {{date}}",
+    "updated": "Actualizado {{date}}",
+    "contentFailed": "No se ha podido cargar el contenido."
+  },
+  "history": {
+    "loadFailed": "No se ha podido cargar el historial.",
+    "invalidVersion": "Esta versión no es válida.",
+    "toast": {
+      "loadVersionFailed": "No se ha podido cargar la versión {{version}}",
+      "restored": "Versión {{version}} restaurada",
+      "restoredBody": "{{name}} ha vuelto a la versión {{version}}. Las demás versiones siguen en su historial.",
+      "restoreFailed": "No se ha podido restaurar la versión {{version}}"
+    },
+    "changes": {
+      "details": "Detalles",
+      "instructions": "Instrucciones",
+      "model": "Modelo",
+      "tools": "Herramientas",
+      "skills": "Habilidades",
+      "team": "Subagentes",
+      "files": "Archivos",
+      "settings": "Ajustes"
+    },
+    "kind": {
+      "created": "Creado",
+      "restoredFrom": "Restaurado desde la versión {{version}}",
+      "restored": "Restaurado",
+      "baseline": "Antes de empezar el historial",
+      "savedOnTop": "Guardado sobre la versión {{version}}",
+      "saved": "Guardado"
+    },
+    "summary": {
+      "baseline": "El agente tal como era antes de empezar su historial.",
+      "created": "El agente tal como se creó.",
+      "none": "Sin cambios en la definición.",
+      "listAnd": "{{list}} y {{last}}",
+      "changed": "Cambios en {{list}}."
+    },
+    "approvalAsks": "{{tool}}: pregunta antes",
+    "approvalRuns": "{{tool}}: se ejecuta sin preguntar",
+    "on": "Activado",
+    "off": "Desactivado",
+    "fields": {
+      "name": "Nombre",
+      "description": "Descripción",
+      "model": "Modelo",
+      "icon": "Icono",
+      "memory": "Memoria",
+      "approvals": "Aprobaciones predeterminadas"
+    },
+    "loadFailedTitle": "No se ha podido cargar el historial",
+    "emptyTitle": "Aún no hay historial",
+    "emptyBody": "El historial empieza con el próximo guardado. A partir de entonces, cada guardado de {{name}} se conserva aquí, para que veas qué cambió y puedas volver a una versión anterior.",
+    "editAgent": "Editar agente",
+    "restoreFailedTitle": "No se ha podido restaurar la versión {{version}}",
+    "dismiss": "Descartar",
+    "versions": "Versiones",
+    "restoreThis": "Restaurar esta versión",
+    "footer": "Cada guardado de {{name}} se conserva. Restaurar uno lo vuelve a hacer actual sin añadir ni eliminar ninguna versión.",
+    "confirm": {
+      "title": "¿Restaurar la versión {{version}}?",
+      "description": "{{name}} vuelve a estar como en la versión {{version}}. No se añade ni se elimina ninguna versión: la versión {{current}} sigue en el historial, así que restáurala para deshacerlo.",
+      "restore": "Restaurar"
+    },
+    "compareWith": "Comparar con",
+    "chooseVersion": "Elegir una versión",
+    "version": "Versión {{version}}",
+    "current": "Actual",
+    "hide": "Ocultar",
+    "view": "Ver",
+    "noPrevious": {
+      "baseline": "Cómo era {{name}} antes de empezar su historial. No hay ninguna versión anterior con la que compararlo.",
+      "created": "La primera versión de {{name}}, tal como se creó. No hay nada anterior con lo que compararla.",
+      "oldest": "Es la versión más antigua que se conserva, así que no hay nada anterior con lo que compararla."
+    },
+    "changesFailed": "No se han podido cargar los cambios de esta versión.",
+    "loadingChanges": "Cargando cambios",
+    "changesSince": "Cambios desde la versión {{version}}.",
+    "changesTo": "Cambios de esta versión a la versión {{version}}.",
+    "noDifference": "Nada de la definición difiere de la versión {{version}}.",
+    "loading": "Cargando historial",
+    "diff": {
+      "added": "Añadido",
+      "removed": "Eliminado",
+      "changed": "Cambiado",
+      "none": "ninguno",
+      "detailsChanged": "Detalles cambiados",
+      "details": "Detalles",
+      "before": "Antes:",
+      "after": "Después:",
+      "listsChanged": "Listas cambiadas",
+      "lists": "Herramientas, habilidades y subagentes",
+      "filesChanged": "Archivos cambiados",
+      "files": "Instrucciones y archivos",
+      "binary": "Un archivo binario: su contenido no se puede comparar línea a línea.",
+      "tooLarge": "Este archivo es demasiado grande para compararlo aquí.",
+      "empty": "(vacío)",
+      "unchanged_one": "{{count}} línea sin cambios: mostrar todo",
+      "unchanged_many": "{{count}} líneas sin cambios: mostrar todo",
+      "unchanged_other": "{{count}} líneas sin cambios: mostrar todo",
+      "addedLine": "Añadido: ",
+      "removedLine": "Eliminado: "
+    }
+  },
+  "tools": {
+    "errors": {
+      "signIn": "Inicia sesión para gestionar las herramientas del agente.",
+      "load": "No se han podido cargar las herramientas del agente.",
+      "updateTool": "No se ha podido actualizar la herramienta.",
+      "updateTools": "No se han podido actualizar las herramientas.",
+      "updateApproval": "No se ha podido actualizar la aprobación.",
+      "updateApprovals": "No se han podido actualizar las aprobaciones."
+    },
+    "loading": "Cargando herramientas",
+    "show": {
+      "heading": "Mostrar",
+      "all": "Todas",
+      "allSummary": "Todas las herramientas",
+      "on": "Activadas",
+      "onSummary": "Mostrando las herramientas activadas",
+      "off": "Desactivadas",
+      "offSummary": "Mostrando las herramientas desactivadas",
+      "asks": "Preguntan",
+      "asksSummary": "Mostrando las herramientas que preguntan",
+      "doesntAsk": "No preguntan",
+      "doesntAskSummary": "Mostrando las herramientas que no preguntan"
+    },
+    "source": {
+      "server": "Servidor",
+      "allServers": "Todos los servidores",
+      "findServer": "Buscar un servidor",
+      "source": "Origen",
+      "allSources": "Todos los orígenes",
+      "findSource": "Buscar un origen"
+    },
+    "builtIn": "Integradas",
+    "search": "Buscar herramientas",
+    "filter": "Filtrar herramientas",
+    "filterActive_one": "Filtrar herramientas ({{count}} activo)",
+    "filterActive_many": "Filtrar herramientas ({{count}} activos)",
+    "filterActive_other": "Filtrar herramientas ({{count}} activos)",
+    "nothingMatches": "No hay coincidencias.",
+    "clearFilters": "Borrar filtros",
+    "filterSummary_one": "{{words}} · {{count}} herramienta",
+    "filterSummary_many": "{{words}} · {{count}} herramientas",
+    "filterSummary_other": "{{words}} · {{count}} herramientas",
+    "clear": "Borrar",
+    "card": {
+      "countOn": "{{on}} de {{total}} activadas",
+      "countAsk": "{{on}} de {{total}} preguntan",
+      "hideBuiltIn": "Ocultar las herramientas integradas",
+      "showBuiltIn": "Mostrar las herramientas integradas",
+      "hideServer": "Ocultar las herramientas de {{name}}",
+      "showServer": "Mostrar las herramientas de {{name}}",
+      "connect": "Conectar",
+      "openPlugins": "Abrir Complementos",
+      "noTools": "Este servidor aún no ofrece herramientas.",
+      "showAll_one": "Mostrar {{count}} herramienta",
+      "showAll_many": "Mostrar las {{count}} herramientas",
+      "showAll_other": "Mostrar las {{count}} herramientas"
+    },
+    "builtins": {
+      "title_one": "{{count}} herramienta que tienen todos los agentes",
+      "title_many": "{{count}} herramientas que tienen todos los agentes",
+      "title_other": "{{count}} herramientas que tienen todos los agentes",
+      "titleNoCount": "Herramientas que tienen todos los agentes",
+      "subtitle": "Archivos, planificación, memoria, subagentes",
+      "foldSubtitle": "Archivos, planificación, memoria, subagentes · pregunta antes en Aprobaciones"
+    },
+    "onCount_one": "{{count}} activada",
+    "onCount_many": "{{count}} activadas",
+    "onCount_other": "{{count}} activadas",
+    "detailIntro": "Activa las herramientas MCP que puede usar este agente. Se aplica a tu próximo mensaje. Las herramientas integradas siempre están activadas.",
+    "mcpServers": "Servidores MCP",
+    "addedCount_one": "{{count}} añadido",
+    "addedCount_many": "{{count}} añadidos",
+    "addedCount_other": "{{count}} añadidos",
+    "plugins": "Complementos",
+    "noServers": "Aún no has añadido ningún servidor MCP. Añade uno en <plugins>Complementos</plugins> y luego activa aquí sus herramientas.",
+    "noMatch": "Ninguna herramienta coincide con «{{query}}».",
+    "noFilterMatch": "Ninguna herramienta cumple estos filtros.",
+    "rowOnForAgent": "{{name}}: activada para este agente",
+    "rowOffForAgent": "{{name}}: desactivada para este agente",
+    "switchAllOff": "{{name}}: desactivar todas las herramientas",
+    "switchAllOn": "{{name}}: activar todas las herramientas",
+    "alwaysOn": "siempre activada",
+    "addRemove": "Añade o quita servidores en <plugins>Complementos</plugins>.",
+    "offInPlugins": "Desactivado en Complementos",
+    "unavailable": "No disponible",
+    "declaredNotInstalled": "{{on}} de {{total}} activadas · no está en tus Complementos, este agente lo incluye"
+  },
+  "tryIt": {
+    "errors": {
+      "refused": "El servidor ha rechazado este borrador.",
+      "notSent": "No se ha podido enviar el mensaje.",
+      "notSignedIn": "No has iniciado sesión.",
+      "stillAnswering": "El agente aún está respondiendo.",
+      "reset": "Se ha restablecido el chat.",
+      "nothingToAnswer": "No hay nada que responder.",
+      "cantDownload": "Este archivo no se puede descargar.",
+      "cantLoad": "Este archivo no se puede cargar."
+    },
+    "placeholder": "Escribe a {{name}}…",
+    "messageLabel": "Escribir al borrador",
+    "stop": "Detener",
+    "send": "Enviar mensaje",
+    "runsDraft": "Ejecuta el borrador tal como está ahora. No se guarda nada.",
+    "runsDraftMemory": "Ejecuta el borrador tal como está ahora. No se guarda nada. Usa la memoria real del agente.",
+    "title": "Probar",
+    "draft": "Borrador",
+    "newTest": "Nueva prueba",
+    "headline": "Probar {{name}}",
+    "draftChanged": "Borrador cambiado"
+  },
+  "approvals": {
+    "emptyDetail": "Este agente no tiene herramientas activadas sobre las que preguntar. Activa algunas en Herramientas.",
+    "rowLabel": "{{name}}: te pregunta",
+    "builtInTools": "Herramientas integradas",
+    "stopAskingAll": "{{name}}: dejar de preguntar antes de cada herramienta",
+    "askAll": "{{name}}: preguntar antes de cada herramienta",
+    "title": "Preguntar antes",
+    "help": "Una herramienta activada aquí pausa la ejecución cada vez que el agente la llama, hasta que la apruebas. Se aplica en los modos Preguntar antes de cambios y Preguntar por herramientas seleccionadas; cambia el modo del chat con Shift+Tab. Las ejecuciones programadas usan el modo definido en su tarea.",
+    "askingCount_one": "{{count}} pregunta",
+    "askingCount_many": "{{count}} preguntan",
+    "askingCount_other": "{{count}} preguntan",
+    "intro": "Activa las herramientas que esperan tu aprobación antes de ejecutarse. Se pausan en los modos del chat Preguntar antes de cambios y Preguntar por herramientas seleccionadas.",
+    "usedCount_one": "{{count}} usada",
+    "usedCount_many": "{{count}} usadas",
+    "usedCount_other": "{{count}} usadas",
+    "alwaysAsks": "Siempre pregunta",
+    "neverAsks": "Nunca pregunta"
+  },
+  "skills": {
+    "emptyTitle": "Aún no hay habilidades instaladas",
+    "emptyBody": "Las habilidades son guías que un agente carga cuando una tarea lo requiere. Añade algunas del catálogo o escribe las tuyas en Complementos y luego actívalas aquí para {{name}}.",
+    "browse": "Explorar habilidades en Complementos",
+    "yours": "Tus habilidades",
+    "loading": "Cargando habilidades",
+    "custom": "Personalizadas",
+    "catalogue": "Catálogo",
+    "noDescription": "Sin descripción.",
+    "disableFor": "Desactivar {{skill}} para {{name}}",
+    "enableFor": "Activar {{skill}} para {{name}}",
+    "addMore": "Añadir más habilidades en Complementos",
+    "fromDefinition_one": "Su definición también le da {{count}} habilidad; cámbiala editando el agente.",
+    "fromDefinition_many": "Su definición también le da {{count}} habilidades; cámbialas editando el agente.",
+    "fromDefinition_other": "Su definición también le da {{count}} habilidades; cámbialas editando el agente.",
+    "builtInLabel": "Habilidades integradas",
+    "builtIn": "Integrada",
+    "builtInFailed": "No se han podido cargar las habilidades integradas.",
+    "alwaysOnHint": "Las habilidades de la plataforma forman parte de todos los agentes profundos.",
+    "alwaysOn": "Siempre activada"
+  },
+  "detail": {
+    "tabs": {
+      "overview": "Resumen",
+      "tools": "Herramientas",
+      "skills": "Habilidades",
+      "approvals": "Aprobaciones",
+      "memory": "Memoria",
+      "history": "Historial"
+    },
+    "sections": "Secciones",
+    "noToolControls": "Sin controles de herramientas",
+    "noToolControlsBody": "{{name}} es un agente de tipo {{type}}. Sus herramientas las fija su grafo, así que no hay nada que activar o desactivar por conversación.",
+    "toolsOn": "Herramientas activadas",
+    "ofTotal": "de {{total}}",
+    "askSelected": "Preguntar por herramientas seleccionadas",
+    "rows": {
+      "type": "Tipo",
+      "model": "Modelo",
+      "skills": "Habilidades",
+      "subagents": "Subagentes",
+      "version": "Versión",
+      "source": "Origen",
+      "yours": "Tuyo",
+      "builtIn": "Integrado"
+    },
+    "mineNote": "Este es tu agente: su prompt, su modelo predeterminado y sus subagentes se cambian editándolo. El modelo con el que se ejecuta para ti, sus herramientas y sus aprobaciones se definen aquí.",
+    "nothingToApprove": "Nada que aprobar",
+    "nothingToApproveBody": "{{name}} es un agente de tipo {{type}}, así que no tiene aprobaciones por herramienta. Cualquier pausa que pida viene de su propio grafo."
+  },
+  "start": {
+    "canvasTitle": "Empezar en el lienzo",
+    "canvasBody": "Diseña el agente y su equipo como un grafo: hasta tres niveles de subagentes, cada uno con sus propias instrucciones, modelo y herramientas.",
+    "importBody": "Suelta un agent.yaml con sus archivos .md, o un .zip de la carpeta, o pega el YAML. Se comprueba al momento.",
+    "resume": "Continuar el agente que dejaste sin guardar a las {{time}}",
+    "templatesTitle": "O empieza desde una plantilla",
+    "templatesHint": "Se abre en el lienzo, listo para cambiarlo antes de crearlo.",
+    "subagents_one": "{{count}} subagente",
+    "subagents_many": "{{count}} subagentes",
+    "subagents_other": "{{count}} subagentes",
+    "guides_one": "{{count}} guía",
+    "guides_many": "{{count}} guías",
+    "guides_other": "{{count}} guías",
+    "teamWithGuides": "{{team}} · {{guides}}"
+  },
+  "templates": {
+    "research": {
+      "name": "Equipo de investigación a fondo",
+      "blurb": "Planifica, busca fuentes, analiza, cuestiona y verifica datos, y luego redacta un informe con fuentes."
+    },
+    "reportStudio": {
+      "name": "Estudio de informes",
+      "blurb": "Define el encargo, revisa las cifras, elige los gráficos, redacta, edita y revisa."
+    },
+    "codeReview": {
+      "name": "Comité de revisión de código",
+      "blurb": "Revisores de corrección, seguridad, rendimiento y diseño, más un redactor de pruebas."
+    },
+    "product": {
+      "name": "Equipo de producto",
+      "blurb": "Convierte una idea en un PRD listo para decidir: usuarios, mercado, alcance, UX, riesgos y métricas."
+    },
+    "contentStudio": {
+      "name": "Estudio de contenido",
+      "blurb": "Planifica, investiga, redacta, edita y reaprovecha artículos, boletines y publicaciones."
+    },
+    "supportDesk": {
+      "name": "Servicio de soporte",
+      "blurb": "Clasifica el mensaje de un cliente, encuentra la causa y redacta la respuesta y la escalada."
+    },
+    "contractReview": {
+      "name": "Revisión de contratos",
+      "blurb": "Resume un contrato, valora los riesgos de las cláusulas y redacta cambios y preguntas para la otra parte."
+    },
+    "experimentLab": {
+      "name": "Laboratorio de experimentos",
+      "blurb": "Diseña, dimensiona y prerregistra experimentos, y luego analiza los resultados para llegar a una decisión."
+    },
+    "hiring": {
+      "name": "Equipo de selección",
+      "blurb": "Define un puesto, redacta una oferta inclusiva, prepara el kit de entrevistas y criba CV."
+    },
+    "salesOutreach": {
+      "name": "Prospección comercial",
+      "blurb": "Investiga una cuenta, comprueba el encaje y redacta una secuencia honesta y una ficha para la llamada."
+    },
+    "tutor": {
+      "name": "Tutor de aprendizaje",
+      "blurb": "Detecta tu nivel en cualquier materia, explica, practica contigo y sigue tu progreso."
+    },
+    "tripPlanner": {
+      "name": "Planificador de viajes",
+      "blurb": "Planifica un itinerario día a día a buen ritmo, con logística, presupuesto y lista de preparativos."
+    }
+  },
+  "issues": {
+    "count_one": "{{count}} problema",
+    "count_many": "{{count}} problemas",
+    "count_other": "{{count}} problemas",
+    "notes_one": "{{count}} nota",
+    "notes_many": "{{count}} notas",
+    "notes_other": "{{count}} notas",
+    "show": "{{issues}}: mostrarlos",
+    "showBoth": "{{issues}} y {{notes}}: mostrarlos",
+    "toFix": "Corregir antes de guardar",
+    "worthALook": "Vale la pena revisar"
+  },
+  "fields": {
+    "general": "Definición",
+    "name": "Nombre",
+    "description": "Descripción",
+    "icon": "Icono",
+    "model": "Modelo",
+    "prompt": "Instrucciones",
+    "memory": "Memoria",
+    "tools": "Herramientas",
+    "skills": "Habilidades",
+    "files": "Archivos",
+    "approvals": "Aprobaciones",
+    "subagents": "Equipo"
+  },
+  "yaml": {
+    "renderFailed": "No se ha podido mostrar el YAML.",
+    "helpTitle": "Cómo escribir un agent.yaml",
+    "panelDescription": "Este agente en YAML, actualizado mientras lo creas. Solo lectura: para cambiarlo, edítalo en el lienzo o importa un YAML.",
+    "helpDescription": "Campos, reglas y un ejemplo del que partir.",
+    "updating": "Actualizando",
+    "back": "Volver a agent.yaml",
+    "savedVersionHint": "La versión guardada, sin tus cambios no guardados",
+    "downloadSaved": "Descargar .zip guardado",
+    "download": "Descargar .zip",
+    "replace": "Reemplazar desde YAML…",
+    "newAgentNote": "Sus prompts se guardan junto a él como AGENT.md y subagents/*.md. Una vez creado el agente, puedes descargarlo todo como un .zip que se vuelve a importar sin cambios."
+  },
+  "yamlHelp": {
+    "example": {
+      "title": "Un ejemplo completo",
+      "body": "Un agente principal con un equipo de tres niveles, una herramienta MCP, una habilidad y ajustes de aprobación. Parte de él: cópialo, o descárgalo y cambia lo que necesites.",
+      "copy": "Copiar ejemplo",
+      "download": "Descargar ejemplo",
+      "label": "agent.yaml de ejemplo"
+    },
+    "fieldsTitle": "Campos",
+    "fieldsCaption": "Los campos de un agent.yaml",
+    "fieldColumn": "Campo",
+    "meaningColumn": "Qué es · reglas",
+    "required": "Obligatorio",
+    "optional": "Opcional",
+    "teamTitle": "El equipo",
+    "errorsTitle": "Errores frecuentes",
+    "allowedModels": "Modelos permitidos",
+    "allowedHere": "Permitidos aquí",
+    "default": "predeterminado",
+    "builtinsAlwaysOn": "Integradas, siempre activadas",
+    "asks": {
+      "always": "siempre pregunta",
+      "never": "nunca pregunta",
+      "asks": "pregunta",
+      "doesnt": "no pregunta"
+    },
+    "maxKib": "Como máximo {{kib}} KiB.",
+    "fields": {
+      "name": {
+        "meaning": "El nombre del agente, tal como lo muestran el chat y Agentes.",
+        "max": "Como máximo {{max}} caracteres.",
+        "latin": "Necesita al menos una letra latina o un dígito, para el slug."
+      },
+      "slug": {
+        "meaning": "Su identificador. Si se omite, se genera a partir del nombre.",
+        "shape": "Palabras en minúsculas unidas con guiones (market-researcher).",
+        "fixed": "Fijo una vez creado el agente; no puede ser el de un agente de la plataforma."
+      },
+      "description": {
+        "meaning": "Una línea breve sobre para qué sirve, que se muestra en su tarjeta.",
+        "max": "Como máximo {{max}} caracteres."
+      },
+      "icon": {
+        "meaning": "Un nombre de icono de Lucide, escrito como en lucide.dev/icons (telescope, scale, brain-circuit...). Si se omite, bot; un nombre que Lucide no tiene muestra un edificio."
+      },
+      "prompt": {
+        "meaning": "Las instrucciones principales: quién es, qué hace y cómo responde.",
+        "inline": "Escritas en línea (usa | para varias líneas), o ./AGENT.md enviado junto con el YAML.",
+        "saved": "El texto en línea se guarda como AGENT.md."
+      },
+      "model": {
+        "meaning": "El modelo con el que se ejecuta: model: openai:gpt-5, o model: {main: openai:gpt-5}.",
+        "oneOf": "Uno de los modelos de abajo; si se omite, el predeterminado."
+      },
+      "memory": {
+        "meaning": "true o false: si recuerda datos duraderos entre conversaciones. Activada por defecto."
+      },
+      "tools": {
+        "meaning": "Herramientas MCP, una por elemento: - {server_id: web, tool_name: search}.",
+        "gateway": "Cada una debe ofrecerla tu pasarela MCP.",
+        "builtins": "Las herramientas integradas de abajo siempre están activadas; no las incluyas."
+      },
+      "skills": {
+        "meaning": "Habilidades de tu repertorio, por nombre.",
+        "pool": "Cada una debe estar ya en tu repertorio."
+      },
+      "subagents": {
+        "meaning": "Su equipo: ayudantes a los que puede pasar trabajo, cada uno con los campos de abajo y con sus propios equipos.",
+        "depth": "Como máximo {{max}} niveles por debajo del agente."
+      },
+      "subName": {
+        "meaning": "Cómo lo llama su agente y qué muestra el chat.",
+        "shape": "Palabras en minúsculas unidas con guiones (fact-checker), como máximo {{max}} caracteres.",
+        "unique": "Único entre sus hermanos; no se repite más abajo en la misma rama."
+      },
+      "subDescription": {
+        "meaning": "Cuándo usarlo: su agente lo lee para decidir cuándo pasarle trabajo.",
+        "max": "Como máximo 1000 caracteres."
+      },
+      "subPrompt": {
+        "meaning": "Sus instrucciones, en línea o en un archivo (./subagents/researcher.md).",
+        "saved": "El texto en línea se guarda como subagents/<name>.md (subagents/<parent>--<name>.md en niveles inferiores)."
+      },
+      "subModel": {
+        "meaning": "Su propio modelo. Si se omite, usa el modelo del agente superior."
+      },
+      "subTools": {
+        "meaning": "Algunas de las herramientas del agente superior. Si se omite, las recibe todas.",
+        "parent": "Solo herramientas que tiene su padre."
+      },
+      "subTeam": {
+        "meaning": "Su propio equipo, escrito de la misma forma.",
+        "last": "El nivel {{max}} es el último."
+      },
+      "hitl": {
+        "meaning": "Si una herramienta te pregunta antes de ejecutarse: nombre de la herramienta → true o false. Donde se omite, se aplica el valor predeterminado de la plataforma.",
+        "only": "Solo herramientas que tiene el agente: las integradas o sus herramientas MCP por nombre de herramienta.",
+        "execute": "execute siempre pregunta; ask_user no se puede condicionar (ya es en sí una pregunta).",
+        "defaults": "Estos son los valores predeterminados del agente; puedes cambiarlos para ti en su página."
+      },
+      "id": {
+        "meaning": "Se rellena por ti (id a partir del slug, versión 1.0.0, tipo deep_agent)."
+      }
+    },
+    "team": {
+      "depth": "Como máximo {{max}} niveles por debajo del agente principal.",
+      "unique": "Los nombres de los hermanos son únicos, y un nombre no puede repetirse más abajo en su rama.",
+      "names": "Los nombres son palabras en minúsculas unidas con guiones.",
+      "description": "Cada subagente necesita una descripción: así decide su agente cuándo usarlo.",
+      "tools": "Las herramientas de un subagente son un subconjunto de las de su padre; si se omiten, las hereda todas.",
+      "model": "Si se omite el modelo de un subagente, usa el de su padre."
+    },
+    "files": {
+      "inline": "Los prompts pueden escribirse en línea o apuntar a archivos .md subidos con el YAML o dentro de un .zip.",
+      "layout": "La estructura: AGENT.md para el agente, subagents/<name>.md para cada subagente (subagents/<parent>--<name>.md en niveles inferiores).",
+      "limits": "Como máximo {{max}} archivos propios (los prompts no cuentan), 256 KiB cada uno, 1 MiB en total con los prompts; solo {{extensions}}; carpetas con un máximo de {{depth}} niveles.",
+      "once": "No incluyas agent.yaml dos veces: un manifiesto por agente (en un .zip, en la raíz o en una carpeta)."
+    },
+    "errors": {
+      "parse": "Revisa esa línea: sangra con espacios, no con tabulaciones, y pon entre comillas los valores que contengan dos puntos.",
+      "model": "Usa uno de los modelos indicados en model.",
+      "tools": "Las herramientas de un subagente deben estar entre las de su padre. Añade la herramienta al padre o quítala de aquí.",
+      "depth": "Súbelo un nivel o integra su trabajo en su padre.",
+      "description": "Añade una línea de descripción que diga cuándo usarlo.",
+      "promptFile": "Sube ese archivo con el YAML (o inclúyelo en el .zip), o escribe el prompt en línea.",
+      "subName": "Cámbiale el nombre: Fact Checker → fact-checker.",
+      "skill": "Añade primero la habilidad a tu repertorio o quítala de skills.",
+      "gateway": "Comprueba los nombres del servidor y de la herramienta, o quita la herramienta."
+    }
+  },
+  "rules": {
+    "nameRequired": "Ponle un nombre al agente.",
+    "nameTooLong": "El nombre debe tener menos de {{max}} caracteres.",
+    "nameNoLatin": "El identificador del agente se genera a partir de su nombre, así que necesita al menos una letra latina (a–z) o un dígito.",
+    "slugShape": "El identificador solo puede contener letras minúsculas, dígitos y guiones.",
+    "nameTaken": "Ya tienes un agente con este nombre. Elige otro.",
+    "descriptionTooLong": "La descripción debe tener menos de {{max}} caracteres.",
+    "modelRequired": "Elige un modelo.",
+    "promptRequired": "Escribe las instrucciones del agente: qué hace y cómo.",
+    "tooDeep": "Este subagente está {{depth}} niveles por debajo del agente; se permiten como máximo {{max}}.",
+    "subNameRequired": "Ponle un nombre a este subagente.",
+    "subNameShape": "Usa palabras en minúsculas unidas con guiones (p. ej., fact-checker), como máximo {{max}} caracteres.",
+    "subNameDuplicate": "Dos subagentes de {{parent}} se llaman «{{name}}».",
+    "subNameLoop": "«{{name}}» ya se usa más arriba en esta rama; los subagentes no pueden formar bucles.",
+    "subDescriptionRequired": "Describe este subagente: así decide su agente cuándo usarlo.",
+    "subDescriptionTooLong": "La descripción de un subagente debe tener menos de {{max}} caracteres.",
+    "subPromptRequired": "Escribe las instrucciones de este subagente.",
+    "subToolsExtra": "Usa herramientas que {{parent}} no tiene: {{tools}}. Un subagente solo puede usar algunas de las herramientas del agente superior.",
+    "quoted": "«{{name}}»",
+    "thisSubagent": "este subagente",
+    "theAgent": "el agente",
+    "tooManyFiles": "Un agente puede tener como máximo {{max}} archivos propios; este tiene {{count}}.",
+    "tooManyStored": "Un agente puede almacenar como máximo {{max}} archivos, incluidos sus prompts; este tiene {{count}}.",
+    "fileTooLarge": "{{path}} ocupa {{size}}; el límite es {{limit}} por archivo.",
+    "promptTooLarge": "Estas instrucciones ocupan {{size}}; el límite es {{limit}}. Pasa el material de referencia a un archivo propio.",
+    "totalTooLarge": "Los archivos del agente suman {{size}}; el límite total es {{limit}}.",
+    "skillMissing": "«{{name}}» ya no está en tu repertorio de habilidades. Quítala o vuelve a añadir la habilidad."
+  },
+  "importView": {
+    "unreadable": "No se ha podido leer el archivo como YAML.",
+    "checkFailed": "No se ha podido comprobar el archivo. Inténtalo de nuevo.",
+    "uploadFiles": "Subir archivos",
+    "pasteYaml": "Pegar YAML",
+    "howToImport": "Cómo importar",
+    "dropTitle": "Suelta tu agente aquí",
+    "dropBody": "<code>agent.yaml</code> con sus archivos <code>.md</code>, o un <code>.zip</code> de su carpeta.",
+    "chooseFiles": "Elegir archivos",
+    "chosenFiles": "Archivos elegidos",
+    "removeFile": "Quitar {{name}}",
+    "nothingChanges": "Nada cambia hasta que reemplazas {{name}}.",
+    "nothingSaved": "No se guarda nada hasta que lo creas.",
+    "checking": "Comprobando…",
+    "check": "Comprobar",
+    "unparsedTitle": "No se ha podido leer este YAML",
+    "unparsedHint": "Revisa la línea que indica: sangra con espacios, no con tabulaciones, y pon entre comillas los valores que contengan dos puntos.",
+    "chooseAnother": "Elegir otro archivo",
+    "confirmReplace": {
+      "title": "¿Reemplazar {{name}}?",
+      "description": "Su definición pasa a ser este YAML: instrucciones, modelo, herramientas, equipo y archivos. La actual queda en su Historial, así que puedes restaurarla.",
+      "confirm": "Reemplazar"
+    },
+    "theAgent": "El agente",
+    "preview": "Vista previa · solo lectura",
+    "canvasLabel": "El agente importado y su equipo",
+    "readyReplace": "Listo para reemplazar {{name}}",
+    "readyCreate": "Listo para crear",
+    "toFixSave_one": "{{count}} problema que corregir antes de poder guardarlo",
+    "toFixSave_many": "{{count}} problemas que corregir antes de poder guardarlo",
+    "toFixSave_other": "{{count}} problemas que corregir antes de poder guardarlo",
+    "toFixCreate_one": "{{count}} problema que corregir antes de poder crearlo",
+    "toFixCreate_many": "{{count}} problemas que corregir antes de poder crearlo",
+    "toFixCreate_other": "{{count}} problemas que corregir antes de poder crearlo",
+    "teamSummary": "{{team}} · {{levels}}",
+    "levels_one": "{{count}} nivel",
+    "levels_many": "{{count}} niveles",
+    "levels_other": "{{count}} niveles",
+    "mcpTools": "Herramientas MCP",
+    "issues": "Problemas",
+    "issuesOn": "Problemas en {{name}}",
+    "showAll": "Mostrar todo",
+    "nothingToFix": "No hay nada que corregir aquí.",
+    "replaceNamed": "Reemplazar {{name}}",
+    "createAgent": "Crear agente",
+    "openInBuilder": "Abrir en el editor",
+    "openToFix": "Abrir en el editor para corregir",
+    "whatsThis": "¿Qué es esto?"
+  },
+  "builder": {
+    "unnamedSubagent": "Subagente sin nombre",
+    "untitledAgent": "Agente sin título",
+    "resizeInspector": "Cambiar el tamaño del inspector",
+    "toast": {
+      "toolsFailed": "No se han guardado las herramientas elegidas",
+      "toolsFailedBody": "El agente se ha guardado. Vuelve a intentarlo desde Herramientas.",
+      "approvalsFailed": "No se han guardado las aprobaciones elegidas",
+      "approvalsFailedBody": "El agente se ha guardado. Vuelve a intentarlo desde Aprobaciones."
+    },
+    "fixFirst": "Corrige esto primero: {{message}}",
+    "busy": {
+      "checking": "Comprobando…",
+      "creating": "Creando…",
+      "committing": "Confirmando…",
+      "savingChoices": "Guardando opciones…"
+    },
+    "toggleSidebar": "Mostrar u ocultar la barra lateral",
+    "agentName": "Nombre del agente",
+    "uncommitted": "Cambios sin confirmar",
+    "yamlView": "Vista YAML",
+    "create": "Crear",
+    "commit": "Confirmar",
+    "createHint": "Crea el agente; esta es su primera versión",
+    "commitHint": "Guarda tus cambios como una nueva versión",
+    "restoreOffer": "¿Restaurar los cambios sin guardar de las {{time}}?",
+    "discard": "Descartar",
+    "editPanel": "Panel de edición",
+    "inspectorLabel": "Editar el agente seleccionado",
+    "closeInspector": "Cerrar el inspector",
+    "hideDetails": "Ocultar detalles",
+    "editNamed": "Editar {{name}}",
+    "deleteSub": {
+      "title": "¿Eliminar «{{name}}»?",
+      "titleFallback": "¿Eliminar este subagente?",
+      "withTeam_one": "Su equipo se elimina con él: {{count}} subagente por debajo y sus instrucciones.",
+      "withTeam_many": "Su equipo se elimina con él: {{count}} subagentes por debajo y sus instrucciones.",
+      "withTeam_other": "Su equipo se elimina con él: {{count}} subagentes por debajo y sus instrucciones.",
+      "alone": "Sus instrucciones se eliminan con él."
+    },
+    "leave": {
+      "title": "¿Salir sin guardar?",
+      "description": "Tus cambios se quedan en este dispositivo como borrador: vuelve a abrir el editor para restaurarlos.",
+      "confirm": "Salir",
+      "cancel": "Seguir editando"
+    },
+    "loadingCanvas": "Cargando el lienzo"
+  },
+  "canvas": {
+    "aria": {
+      "level": "subagente, nivel {{level}} de {{max}}",
+      "main": "agente principal",
+      "inherits": "hereda sus herramientas",
+      "tools_one": "{{count}} herramienta",
+      "tools_many": "{{count}} herramientas",
+      "tools_other": "{{count}} herramientas"
+    },
+    "addSubagent": "Añadir un subagente",
+    "addUnder": "Añadir un subagente bajo {{name}}",
+    "duplicateNamed": "Duplicar {{name}}",
+    "deleteNamed": "Eliminar {{name}}",
+    "lastLevelLabel": "Nivel {{max}} de {{max}}: no hay subagentes por debajo de este",
+    "lastLevel": "{{max}} de {{max}} niveles",
+    "lastLevelHint": "Tres niveles es el máximo. Un subagente a esta profundidad hace el trabajo él mismo: no puede tener su propio equipo.",
+    "builtinTools": "herramientas integradas",
+    "inheritsTools": "hereda herramientas",
+    "mainAgent": "Agente principal",
+    "label": "El agente y su equipo",
+    "keys": {
+      "default": "Las flechas mueven entre agentes, Enter edita el que tiene el foco y Delete lo elimina.",
+      "keyboardDisabled": "Las flechas mueven entre agentes."
+    },
+    "zoom": {
+      "controls": "Controles de zoom",
+      "in": "Acercar",
+      "out": "Alejar",
+      "fit": "Ajustar vista"
+    }
+  },
+  "inspector": {
+    "editor": {
+      "view": "Vista de instrucciones",
+      "write": "Escribir",
+      "preview": "Vista previa",
+      "nothingToPreview": "Aún no hay nada que previsualizar.",
+      "size_one": "{{chars}} carácter · {{size}} de {{max}}",
+      "size_many": "{{chars}} caracteres · {{size}} de {{max}}",
+      "size_other": "{{chars}} caracteres · {{size}} de {{max}}"
+    },
+    "required": "(obligatorio)",
+    "pickerAdded": "(añadido: selecciona para quitar)",
+    "sections": {
+      "identity": "Identidad"
+    },
+    "hasIssues": "tiene problemas",
+    "unnamed": "Sin nombre",
+    "label": "Inspector",
+    "trail": "Dónde está este subagente",
+    "subagentLevel": "Subagente · nivel {{level}} de {{max}}",
+    "mainSections": "Secciones del agente principal",
+    "retry": "Reintentar",
+    "tryAgain": "Volver a intentar",
+    "removeShort": "Quitar",
+    "tools": {
+      "saveFailed": "El agente se ha guardado, pero estas herramientas elegidas aún no",
+      "saveFailedBody": "Hasta que se guarden, sus herramientas MCP siguen como estaban.",
+      "help": "Las herramientas vienen de los servidores MCP que añades en Complementos. Lo que actives aquí se guarda para ti, para este agente, una vez creado o confirmado. No se escribe en la definición del agente, así que un agente compartido o exportado nunca apunta a tus servidores.",
+      "intro": "Las herramientas de tus servidores MCP empiezan desactivadas. Activa las que puede usar este agente. Se guardan con el agente y aparecen en Aprobaciones.",
+      "loadingServers": "Cargando tus servidores MCP",
+      "loadFailed": "No se han podido cargar tus servidores MCP.",
+      "mainOnly": "{{description}} · solo el agente principal",
+      "declaredLabel": "Herramientas de la definición",
+      "declared": "En la definición",
+      "remove": "Quitar {{key}}",
+      "removeAlsoBelow_one": "Quitar {{key}} (también de {{count}} subagente)",
+      "removeAlsoBelow_many": "Quitar {{key}} (también de {{count}} subagentes)",
+      "removeAlsoBelow_other": "Quitar {{key}} (también de {{count}} subagentes)",
+      "alsoRemoved_one": "También se ha quitado de {{count}} subagente",
+      "alsoRemoved_many": "También se ha quitado de {{count}} subagentes",
+      "alsoRemoved_other": "También se ha quitado de {{count}} subagentes"
+    },
+    "approvals": {
+      "saveFailed": "El agente se ha guardado, pero estas opciones aún no",
+      "saveFailedBody": "Hasta que se guarden, pregunta antes de las herramientas por las que la plataforma pregunta de forma predeterminada.",
+      "loadFailed": "No se ha podido cargar la lista de herramientas. Todas empiezan con el valor predeterminado de la plataforma; puedes cambiarlas en la página del agente una vez guardado.",
+      "loading": "Cargando las herramientas…",
+      "empty": "Este agente aún no tiene herramientas."
+    },
+    "subagent": {
+      "nameHint": "Palabras en minúsculas unidas con guiones: cómo lo llama su agente y qué muestra el chat.",
+      "whenToUse": "Cuándo usarlo",
+      "whenHint": "El agente lo lee para decidir cuándo pasarle trabajo.",
+      "whenHintNamed": "«{{name}}» lo lee para decidir cuándo pasarle trabajo.",
+      "descriptionPlaceholder": "Contrasta una afirmación con una segunda fuente independiente.",
+      "promptPlaceholder": "Compruebas una afirmación cada vez. Busca una segunda fuente independiente e indica si coincide…",
+      "toolsSome_one": "Parte o la totalidad de la {{count}} herramienta MCP que tiene el agente. Las herramientas integradas vienen con todos los agentes.",
+      "toolsSome_many": "Algunas o todas las {{count}} herramientas MCP que tiene el agente. Las herramientas integradas vienen con todos los agentes.",
+      "toolsSome_other": "Algunas o todas las {{count}} herramientas MCP que tiene el agente. Las herramientas integradas vienen con todos los agentes.",
+      "toolsSomeNamed_one": "Parte o la totalidad de la {{count}} herramienta MCP que tiene «{{name}}». Las herramientas integradas vienen con todos los agentes.",
+      "toolsSomeNamed_many": "Algunas o todas las {{count}} herramientas MCP que tiene «{{name}}». Las herramientas integradas vienen con todos los agentes.",
+      "toolsSomeNamed_other": "Algunas o todas las {{count}} herramientas MCP que tiene «{{name}}». Las herramientas integradas vienen con todos los agentes.",
+      "toolsNone": "El agente no tiene herramientas MCP que compartir; las herramientas integradas vienen con todos los agentes.",
+      "toolsNoneNamed": "«{{name}}» no tiene herramientas MCP que compartir; las herramientas integradas vienen con todos los agentes.",
+      "itsTools": "Sus herramientas",
+      "sameAsAbove": "Igual que arriba",
+      "chooseSome": "Elegir algunas",
+      "team": "Su equipo",
+      "teamHint": "Subagentes a los que puede pasar trabajo a su vez.",
+      "teamFull": "Nivel {{level}} de {{max}}: tres niveles es el máximo, así que este hace el trabajo él mismo.",
+      "add": "Añadir subagente",
+      "depth": "{{level}} de {{max}}",
+      "noTeam": "Sin subagentes propios. La mayoría no los necesita.",
+      "duplicate": "Duplicar",
+      "delete": "Eliminar"
+    },
+    "identity": {
+      "identifier": "Identificador",
+      "slugFixed": " · fijo una vez creado",
+      "slugFromName": " · generado a partir del nombre, fijo una vez creado",
+      "namePlaceholder": "Investigador de mercado",
+      "descriptionHint": "Se muestra en su tarjeta de Agentes y en el selector de agentes del chat.",
+      "descriptionPlaceholder": "Analiza informes financieros y noticias, y redacta un breve resumen.",
+      "modelsFailed": "No se han podido cargar los modelos.",
+      "modelHint": "Sus subagentes también lo usan, salvo que alguno elija el suyo.",
+      "iconHint": "Cualquier icono de Lucide. Se muestra en su tarjeta, en la barra lateral y en el chat."
+    },
+    "instructions": {
+      "hint": "Su prompt de sistema: quién es, qué hace y cómo responde. Puedes usar Markdown.",
+      "placeholder": "Eres Investigador de mercado. Analizas informes financieros y noticias sobre una empresa y redactas un breve resumen con fuentes.\n\n## Cómo trabajas\n- …",
+      "memory": "Memoria a largo plazo",
+      "memoryHint": "Le permite recordar datos duraderos entre tus conversaciones.",
+      "memoryOn": "Activar la memoria a largo plazo",
+      "memoryOff": "Desactivar la memoria a largo plazo"
+    },
+    "skills": {
+      "custom": "personalizada",
+      "description": "Conocimientos de tu repertorio de habilidades, siempre a mano para este agente. Se copian en él al guardar.",
+      "add": "Añadir habilidades",
+      "search": "Buscar en tus habilidades…",
+      "noMatch": "Ninguna habilidad de tu repertorio coincide.",
+      "poolEmpty": "Tu repertorio de habilidades está vacío. Las habilidades que añadas a tu repertorio podrás dárselas a cualquiera de tus agentes.",
+      "none": "Aún no hay ninguna. Añade habilidades para dar a este agente conocimientos específicos.",
+      "remove": "Quitar la habilidad {{name}}"
+    },
+    "files": {
+      "onlyTypes": "{{path}}: solo se pueden añadir archivos {{types}}.",
+      "overSize": "{{path}} supera {{max}}.",
+      "unreadable": "No se ha podido leer {{path}}.",
+      "badPath": "{{path}}: no es una ruta válida dentro de la carpeta del agente (como máximo 3 carpetas de profundidad).",
+      "taken": "{{path}}: esa ruta ya está ocupada.",
+      "tooMany": "Un agente puede tener como máximo {{max}} archivos propios.",
+      "title": "Archivos de referencia",
+      "description": "Notas, listas de comprobación o ejemplos que puede leer mientras trabaja. Sus instrucciones los citan por ruta, p. ej., <code>{{path}}</code>.",
+      "upload": "Subir",
+      "count_one": "{{count}} de {{max}} archivos",
+      "count_many": "{{count}} de {{max}} archivos",
+      "count_other": "{{count}} de {{max}} archivos",
+      "size": "{{size}} de {{max}}",
+      "usageHint": "Tus archivos cuentan para el límite de {{max}}; los prompts (el del agente y el de cada subagente) solo cuentan para el tamaño.",
+      "remove": "Quitar {{path}}",
+      "contentsPlaceholder": "Contenido del archivo…",
+      "contents": "Contenido de {{path}}",
+      "none": "No hay archivos de referencia. Suelta archivos aquí, súbelos o añade uno vacío indicando su ruta.",
+      "newPath": "Ruta del nuevo archivo de referencia",
+      "add": "Añadir",
+      "textOnly": "Solo texto ({{types}}), hasta {{max}} cada uno."
+    }
+  },
+  "icons": {
+    "groups": {
+      "people": "Personas",
+      "work": "Trabajo",
+      "education": "Educación",
+      "science": "Ciencia",
+      "health": "Salud",
+      "commerce": "Comercio",
+      "communication": "Comunicación",
+      "travel": "Viajes",
+      "nature": "Naturaleza",
+      "tech": "Tecnología",
+      "faith": "Fe y cultura",
+      "arts": "Arte"
+    },
+    "default": "Predeterminado",
+    "chooseAny": "Elegir entre todos los iconos de Lucide",
+    "allIcons": "Todos los iconos",
+    "all": "Todos",
+    "search": "Buscar iconos",
+    "count_one": "{{formatted}} icono",
+    "count_many": "{{formatted}} iconos",
+    "count_other": "{{formatted}} iconos",
+    "placeholder": "dinero, escuela, cohete…",
+    "clearSearch": "Borrar la búsqueda",
+    "groupsLabel": "Grupos de iconos",
+    "recent": "Recientes",
+    "recentLabel": "Iconos recientes",
+    "matching": "Iconos que coinciden con «{{query}}»",
+    "noMatch": "Ningún icono coincide con «{{query}}».",
+    "tryBroader": "Prueba una palabra más general, como «personas» o «dinero».",
+    "showAll": "Mostrar todos los iconos",
+    "loadFailed": "No se han podido cargar los iconos.",
+    "loading": "Cargando iconos",
+    "earlierGroups": "Grupos anteriores",
+    "moreGroups": "Más grupos"
+  }
+}

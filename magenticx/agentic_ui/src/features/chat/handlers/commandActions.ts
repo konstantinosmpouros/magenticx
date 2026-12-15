@@ -1,3 +1,4 @@
+import { i18n } from "@/shared/lib/i18n";
 import type { ClientAction } from "@/features/chat/lib/slashCommands";
 import type { ContextCompactionControl } from "@/shared/lib/types";
 
@@ -33,9 +34,9 @@ export function createCommandActions(ctx: CommandActionsCtx) {
     compact: () => {
       const compaction = ctx.compaction;
       if (!compaction) {
-        ctx.notify("Nothing to compact yet", "Start a conversation first.");
+        ctx.notify(i18n.t("chat:commands.nothingToCompact"), i18n.t("chat:commands.startFirst"));
       } else if (compaction.disabledReason) {
-        ctx.notify("Can't compact right now", compaction.disabledReason);
+        ctx.notify(i18n.t("chat:commands.cantCompact"), compaction.disabledReason);
       } else {
         compaction.compact();
       }
@@ -49,12 +50,12 @@ export function createCommandActions(ctx: CommandActionsCtx) {
     rename: (text) => {
       const id = ctx.conversationId;
       if (!id || id.startsWith("shared:")) {
-        ctx.notify("Nothing to rename yet", "Open one of your conversations first.");
+        ctx.notify(i18n.t("chat:commands.nothingToRename"), i18n.t("chat:commands.openFirst"));
       } else if (!text) {
         if (ctx.branchLeafMessageId) {
           void ctx.handleRetitleConversation(id, ctx.branchLeafMessageId);
         } else {
-          ctx.notify("Nothing to title yet", "Send a message first.");
+          ctx.notify(i18n.t("chat:commands.nothingToTitle"), i18n.t("chat:commands.sendFirst"));
         }
       } else {
         void ctx.handleRenameConversation(id, text);

@@ -10,6 +10,7 @@ import type { TListElement } from "platejs";
 import { isOrderedList } from "@platejs/list";
 import { useTodoListElement, useTodoListElementState } from "@platejs/list/react";
 import { useReadOnly, type PlateElementProps, type RenderNodeWrapper } from "platejs/react";
+import { useTranslation } from "react-i18next";
 
 import { cn } from "@/shared/lib/utils";
 
@@ -54,6 +55,7 @@ function TodoMarker(props: PlateElementProps) {
   const state = useTodoListElementState({ element: props.element });
   const { checkboxProps } = useTodoListElement(state);
   const readOnly = useReadOnly();
+  const { t } = useTranslation("common");
 
   return (
     // On a touch screen the box keeps its place but its hit area grows to
@@ -64,7 +66,7 @@ function TodoMarker(props: PlateElementProps) {
     >
       <input
         type="checkbox"
-        aria-label="Done"
+        aria-label={t("actions.done")}
         checked={Boolean(checkboxProps.checked)}
         onChange={(event) => checkboxProps.onCheckedChange(event.target.checked)}
         onMouseDown={checkboxProps.onMouseDown}

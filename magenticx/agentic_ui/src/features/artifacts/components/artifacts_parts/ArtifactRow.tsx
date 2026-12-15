@@ -14,6 +14,7 @@
  */
 import { memo } from "react";
 import { motion, useReducedMotion } from "framer-motion";
+import { useTranslation } from "react-i18next";
 
 import { THUMBNAIL_ROW_WIDTH } from "@/shared/lib/consts";
 import { cn } from "@/shared/lib/utils";
@@ -55,8 +56,11 @@ function ArtifactRowImpl({
   first: boolean;
   last: boolean;
 }) {
+  const { t } = useTranslation("artifacts");
   const reduceMotion = useReducedMotion();
-  const view = describeFile(file);
+  const view = describeFile(file, t);
+  // The hover name: the title, and the file name under it when they differ (user content).
+  const fullTitle = view.title === file.fileName ? view.title : [view.title, file.fileName].join("\n");
   const { onOpenConversation } = handlers;
 
   return (
@@ -90,7 +94,7 @@ function ArtifactRowImpl({
         <button
           type="button"
           onClick={() => handlers.onPreview(file)}
-          title={view.title === file.fileName ? view.title : `${view.title}\n${file.fileName}`}
+          title={fullTitle}
           className="block max-w-full rounded text-left text-sm font-semibold leading-snug text-foreground focus-visible:outline-none after:absolute after:inset-0 after:z-[1] after:rounded-[inherit] after:content-[''] focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-primary/60"
         >
           <span className="line-clamp-2 break-words sm:line-clamp-1">{view.title}</span>
@@ -102,7 +106,7 @@ function ArtifactRowImpl({
           <button
             type="button"
             onClick={() => onOpenConversation(file.conversationId, file.messageId)}
-            aria-label={`Open chat ${view.conversation}`}
+            aria-label={t("actions.openChat", { title: view.conversation })}
             title={view.conversation}
             className="relative z-10 min-w-0 truncate rounded transition-colors hover:text-foreground hover:underline focus-ring max-sm:hidden"
           >

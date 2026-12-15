@@ -15,6 +15,7 @@ import {
   startInferenceOrQueue,
   type ResumeInferenceRunBody,
 } from "@/shared/lib/api";
+import { i18n } from "@/shared/lib/i18n";
 import { toastError } from "@/shared/lib/toast";
 import { sortByUpdatedAtDesc } from "@/shared/lib/utils";
 import {
@@ -638,12 +639,11 @@ export function useInferenceRuns({
         // reason — not pending any more, or a different decision already
         // received — which is what the user needs to read.
         const conflict = (error as { status?: number } | null)?.status === 409;
-        toastError(toast, "Could not send your decision", error, {
+        toastError(toast, i18n.t("inference:toasts.decisionFailed"), error, {
           ...(conflict
             ? {}
             : {
-                description:
-                  "The run may have already moved past this approval. Reload the conversation to see its current state.",
+                description: i18n.t("inference:toasts.decisionStale"),
               }),
         });
         throw error;

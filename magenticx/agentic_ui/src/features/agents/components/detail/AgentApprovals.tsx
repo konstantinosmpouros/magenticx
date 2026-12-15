@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { useTranslation } from "react-i18next";
 
 import type { McpServer } from "@/shared/lib/types";
 import { Skeleton } from "@/shared/ui/skeleton";
@@ -31,12 +32,13 @@ export function AgentApprovals({
   /** A card's switch: these rows' "ask first" in one request; `busyKey` is `source:<id>`. */
   onSetGroup?: (busyKey: string, rows: GateRow[], on: boolean) => void;
 }) {
-  const groups = useMemo(() => gateTabGroups(rows, servers), [rows, servers]);
+  const { t } = useTranslation("agents");
+  const groups = useMemo(() => gateTabGroups(rows, servers, t), [rows, servers, t]);
   const byKey = useMemo(() => new Map(rows.map((row) => [row.key, row])), [rows]);
 
   if (loading) {
     return (
-      <div className="mx-auto max-w-3xl space-y-2" aria-busy="true" aria-label="Loading tools">
+      <div className="mx-auto max-w-3xl space-y-2" aria-busy="true" aria-label={t("tools.loading")}>
         {Array.from({ length: 4 }).map((_, i) => (
           <Skeleton key={i} className="h-[4.25rem] rounded-2xl" />
         ))}
@@ -67,7 +69,7 @@ export function AgentApprovals({
         onSetGroup={onSetGroup ? setGroup : undefined}
         busyRowKey={togglingKey}
         busyGroupKey={(id) => togglingKey === sourceBusyKey(id)}
-        empty="This agent has no tools on to ask about. Turn some on in Tools."
+        empty={t("approvals.emptyDetail")}
       />
     </div>
   );

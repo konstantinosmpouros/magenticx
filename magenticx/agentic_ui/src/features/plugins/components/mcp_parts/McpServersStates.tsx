@@ -1,4 +1,5 @@
 import { RotateCw } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 import { Button } from "@/shared/ui/button";
 import { Skeleton } from "@/shared/ui/skeleton";
@@ -14,9 +15,10 @@ import { PluginsList } from "../plugins_parts/PluginsList";
  */
 
 export function McpServersSkeleton() {
+  const { t } = useTranslation("plugins");
   return (
-    <div aria-busy="true" aria-label="Loading MCP servers">
-      <PluginsList label="MCP servers">
+    <div aria-busy="true" aria-label={t("states.loadingServers")}>
+      <PluginsList label={t("states.servers")}>
         {[0, 1].map((row) => (
           <li key={row} className="flex items-center gap-3 px-5 py-4">
             <Skeleton className="h-9 w-9 shrink-0 rounded-[10px]" />
@@ -34,10 +36,11 @@ export function McpServersSkeleton() {
 
 /** The JSON view's first load: a code block's shape. */
 export function McpJsonSkeleton() {
+  const { t } = useTranslation("plugins");
   return (
     <div
       aria-busy="true"
-      aria-label="Loading mcp.json"
+      aria-label={t("states.loadingJson")}
       className="space-y-2.5 rounded-2xl border border-border/60 bg-muted/25 px-4 py-4"
     >
       {["w-10", "w-40", "w-28", "w-64", "w-56", "w-24", "w-10"].map((width, index) => (
@@ -49,17 +52,18 @@ export function McpJsonSkeleton() {
 
 export function McpServersError({
   onRetry,
-  message = "Couldn't load the MCP servers.",
+  message,
 }: {
   onRetry: () => void;
   message?: string;
 }) {
+  const { t } = useTranslation(["plugins", "common"]);
   return (
     <div
       role="alert"
       className="flex flex-wrap items-center gap-3 rounded-[1.4rem] border border-border/70 px-5 py-5 text-sm text-foreground"
     >
-      {message}
+      {message ?? t("states.loadFailed")}
       <Button
         type="button"
         size="sm"
@@ -68,7 +72,7 @@ export function McpServersError({
         className={cn("h-8 gap-1.5 rounded-full px-3 text-xs", TOUCH_HIT)}
       >
         <RotateCw aria-hidden />
-        Try again
+        {t("common:actions.retry")}
       </Button>
     </div>
   );

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 
 import { useToast } from "@/shared/hooks/use-toast";
 import { transcribeDictation } from "@/shared/lib/api";
@@ -18,6 +19,7 @@ export type EditDictationStatus = "idle" | "recording" | "transcribing";
 export function useEditDictation(active: boolean, onTranscript: (text: string) => void) {
   const userId = useWorkspaceStore((s) => s.userId);
   const { toast } = useToast();
+  const { t } = useTranslation("chat");
   const [status, setStatus] = useState<EditDictationStatus>("idle");
   const recorderRef = useRef<MediaRecorder | null>(null);
   const discardRef = useRef(false);
@@ -35,14 +37,14 @@ export function useEditDictation(active: boolean, onTranscript: (text: string) =
         const [, rawExt = "webm"] = (audio.type || "audio/webm").split("/");
         const text = (await transcribeDictation(userId, audio, `dictation-${Date.now()}.${rawExt.split(";")[0]}`)).trim();
         if (text) onTranscriptRef.current(text);
-        else toast({ title: "No speech detected", description: "Please try recording again." });
+        else toast({ title: t("editDictation.noSpeech"), description: t("editDictation.noSpeechBody") });
       } catch (error) {
-        toastError(toast, "Dictation failed", error);
+        toastError(toast, t("editDictation.failed"), error);
       } finally {
         setStatus("idle");
       }
     },
-    [toast, userId],
+    [t, toast, userId],
   );
 
   const start = useCallback(async () => {
@@ -50,7 +52,7 @@ export function useEditDictation(active: boolean, onTranscript: (text: string) =
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: true });
     } catch (error) {
-      toastError(toast, "Microphone unavailable", error);
+      toastError(toast, t("editDictation.micUnavailable"), error);
       return;
     }
     const chunks: Blob[] = [];
@@ -71,7 +73,7 @@ export function useEditDictation(active: boolean, onTranscript: (text: string) =
     recorderRef.current = recorder;
     recorder.start();
     setStatus("recording");
-  }, [toast, transcribe]);
+  }, [t, toast, transcribe]);
 
   const stop = useCallback((discard: boolean) => {
     const recorder = recorderRef.current;

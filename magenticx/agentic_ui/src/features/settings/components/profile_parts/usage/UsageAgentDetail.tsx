@@ -1,5 +1,6 @@
 import { useEffect, useMemo } from "react";
 import { useReducedMotion } from "framer-motion";
+import { useTranslation } from "react-i18next";
 import { ArrowUpRight, Bot, ChevronRight, MessagesSquare } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts";
 
@@ -9,6 +10,7 @@ import { cn, formatCompactTokens, formatModelTime } from "@/shared/lib/utils";
 import { mapIcon } from "@/shared/lib/consts";
 import { getUsageAgent } from "@/shared/lib/api";
 import type { UsageRange } from "@/shared/lib/api";
+import { useFormatters } from "@/shared/hooks/useFormatters";
 import { useUsageQuery } from "@/features/settings/hooks/useUsageQuery";
 import {
   MIN_ANSWERS_FOR_RATIOS,
@@ -17,7 +19,6 @@ import {
   fillDailySeries,
   formatPercent,
   formatRatio,
-  rangeLabel,
   ratio,
   timePerAnswer,
   toolsPerAnswer,
@@ -47,12 +48,6 @@ import {
 const MAX_TREND_DAYS = 90;
 const RANGE_DAYS: Record<UsageRange, number> = { "7d": 7, "30d": 30, "90d": 90, all: MAX_TREND_DAYS };
 
-const trendChart = {
-  cached: { label: "Cached input", color: "hsl(var(--primary) / 0.28)" },
-  fresh: { label: "Fresh input", color: "hsl(var(--primary) / 0.55)" },
-  output: { label: "Output", color: "hsl(var(--primary))" },
-} satisfies ChartConfig;
-
 export function UsageAgentDetail({
   userId,
   agentKey,
@@ -72,7 +67,18 @@ export function UsageAgentDetail({
   onOpenConversation: (id: string, title: string | null) => void;
   onManageAgents: () => void;
 }) {
+  const { t } = useTranslation("settings");
+  const format = useFormatters();
   const reduceMotion = useReducedMotion();
+  const trendChart = useMemo(
+    () =>
+      ({
+        cached: { label: t("usage.overview.chart.cached"), color: "hsl(var(--primary) / 0.28)" },
+        fresh: { label: t("usage.overview.chart.fresh"), color: "hsl(var(--primary) / 0.55)" },
+        output: { label: t("usage.overview.chart.output"), color: "hsl(var(--primary))" },
+      }) satisfies ChartConfig,
+    [t],
+  );
   const query = useUsageQuery(userId ? `agent:${agentKey}:${range}:${refreshToken}` : null, () =>
     getUsageAgent(userId ?? "", agentKey, { range }),
   );
@@ -109,6 +115,7 @@ export function UsageAgentDetail({
   const models = [...modelTotals.entries()].sort((a, b) => b[1] - a[1]);
   const created = agent.createdAt ? new Date(agent.createdAt) : null;
   const cutOffRate = truncationRate(agent);
+  const when = t(`usage.rangeIn.${range}`);
 
   return (
     <div className="space-y-8">
@@ -128,13 +135,22 @@ export function UsageAgentDetail({
               <span className="rounded-md bg-background/70 px-1.5 py-0.5 text-[11px] text-muted-foreground">{agent.version}</span>
             ) : null}
             {agent.kind !== "deleted" && !agent.isActive ? (
-              <span className="rounded-md bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground">Inactive</span>
+              <span className="rounded-md bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground">{t("usage.agentDetail.inactive")}</span>
             ) : null}
           </div>
           <p className="text-xs text-muted-foreground tabular-nums">
-            {agent.answers.toLocaleString()} answers · {agent.conversations.toLocaleString()} conversations ·{" "}
-            {formatCompactTokens(agent.totalTokens)} tokens in the {rangeLabel(range).toLowerCase()}
-            {created && agent.kind === "custom" ? ` · created ${created.toLocaleDateString(undefined, { dateStyle: "medium" })}` : ""}
+            {t("usage.agentDetail.summary", {
+              answers: t("usage.answers", { count: agent.answers, formatted: format.number(agent.answers) }),
+              conversations: t("usage.agentDetail.conversations", {
+                count: agent.conversations,
+                formatted: format.number(agent.conversations),
+              }),
+              tokens: formatCompactTokens(agent.totalTokens),
+              when,
+            })}
+            {created && agent.kind === "custom"
+              ? ` · ${t("usage.agentDetail.created", { date: format.date(created, { dateStyle: "medium" }) })}`
+              : ""}
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -145,7 +161,7 @@ export function UsageAgentDetail({
               onClick={onManageAgents}
               className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-background/70 px-3 text-xs font-semibold text-foreground transition-colors hover:bg-background focus-ring"
             >
-              Manage in Agents
+              {t("usage.agentDetail.manage")}
               <ArrowUpRight className="h-3.5 w-3.5" aria-hidden />
             </button>
           ) : null}
@@ -153,49 +169,55 @@ export function UsageAgentDetail({
       </SoftPanel>
 
       {agent.answers === 0 ? (
-        <UsageEmpty icon={Bot} title="No answers in this range">
-          {agent.name} didn't answer in the {rangeLabel(range).toLowerCase()} — try a longer range.
+        <UsageEmpty icon={Bot} title={t("usage.agentDetail.noAnswers")}>
+          {t("usage.agentDetail.noAnswersBody", { name: agent.name, when })}
         </UsageEmpty>
       ) : (
         <>
           <section className="space-y-3">
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               <KpiTile
-                label="Tokens per answer"
+                label={t("usage.agentDetail.tokensPerAnswer")}
                 value={ratios ? formatCompactTokens(ratio(agent.totalTokens, agent.answers) ?? 0) : "—"}
-                hint={`${formatCompactTokens(agent.totalTokens)} in total`}
+                hint={t("usage.agentDetail.inTotal", { tokens: formatCompactTokens(agent.totalTokens) })}
               />
               <KpiTile
-                label="Calls per answer"
+                label={t("usage.agentDetail.callsPerAnswer")}
                 value={ratios ? formatRatio(callsPerAnswer(agent)) : "—"}
-                hint={ratios ? `${formatRatio(toolsPerAnswer(agent))} tool calls` : undefined}
+                hint={ratios ? t("usage.agentDetail.toolCalls", { n: formatRatio(toolsPerAnswer(agent)) }) : undefined}
               />
               <KpiTile
-                label="Time per answer"
+                label={t("usage.agentDetail.timePerAnswer")}
                 value={ratios && perAnswerTime !== null ? formatModelTime(perAnswerTime) : "—"}
-                hint="model time"
+                hint={t("usage.agentDetail.modelTime")}
               />
-              <KpiTile label="Cache hit" value={ratios ? formatPercent(cacheHitRate(agent)) : "—"} hint="of input reused" />
               <KpiTile
-                label="Cut off"
-                value={agent.truncatedCalls.toLocaleString()}
+                label={t("usage.agentDetail.cacheHit")}
+                value={ratios ? formatPercent(cacheHitRate(agent)) : "—"}
+                hint={t("usage.agentDetail.ofInputReused")}
+              />
+              <KpiTile
+                label={t("usage.agentDetail.cutOff")}
+                value={format.number(agent.truncatedCalls)}
                 hint={
                   agent.truncatedCalls > 0 && cutOffRate !== null
-                    ? `${formatPercent(cutOffRate)} of calls hit the output limit`
-                    : "calls that hit the output limit"
+                    ? t("usage.agentDetail.cutOffRate", { rate: formatPercent(cutOffRate) })
+                    : t("usage.agentDetail.cutOffHint")
                 }
               />
             </div>
             {!ratios ? (
               <p className="text-xs text-muted-foreground">
-                Per-answer numbers appear once {agent.name} has {MIN_ANSWERS_FOR_RATIOS} answers with full details in
-                this range.
+                {t("usage.agentDetail.notEnough", { name: agent.name, n: MIN_ANSWERS_FOR_RATIOS })}
               </p>
             ) : null}
           </section>
 
           <section className="space-y-4">
-            <SectionTitle title="Trend" detail={`Tokens per day over the ${rangeLabel(range === "all" ? "90d" : range).toLowerCase()}.`} />
+            <SectionTitle
+              title={t("usage.agentDetail.trend")}
+              detail={t("usage.agentDetail.trendDetail", { when: t(`usage.rangeIn.${range === "all" ? "90d" : range}`) })}
+            />
             <SoftPanel className="px-5 py-4">
               <ChartContainer config={trendChart} className="aspect-auto h-48 w-full">
                 <BarChart data={series} margin={{ top: 4, right: 4, bottom: 0, left: 4 }}>
@@ -212,16 +234,16 @@ export function UsageAgentDetail({
           </section>
 
           <section className="space-y-4">
-            <SectionTitle title="Where its tokens go" detail="The agent itself and each sub-agent it delegated to, by model." />
+            <SectionTitle title={t("usage.agentDetail.split")} detail={t("usage.agentDetail.splitDetail")} />
             {detail.groups.length === 0 ? (
-              <UsageEmpty icon={Bot} title="No split yet">
-                The split between {agent.name} and its sub-agents is recorded from Oct 8 onward.
+              <UsageEmpty icon={Bot} title={t("usage.agentDetail.noSplit")}>
+                {t("usage.agentDetail.noSplitBody", { name: agent.name })}
               </UsageEmpty>
             ) : (
               <AgentGroupTable groups={detail.groups} />
             )}
             {models.length > 0 ? (
-              <div className="flex flex-wrap gap-2" aria-label="Models used">
+              <div className="flex flex-wrap gap-2" aria-label={t("usage.agentDetail.modelsUsed")}>
                 {models.map(([model, tokens]) => (
                   <span key={model} className="inline-flex items-center gap-1.5 rounded-lg bg-muted/40 px-2.5 py-1 text-xs">
                     <span className="font-mono text-foreground">{model}</span>
@@ -235,14 +257,17 @@ export function UsageAgentDetail({
 
           <ToolsSection
             tools={detail.tools}
-            detail={`The tools ${agent.name} and its sub-agents called in the ${rangeLabel(range).toLowerCase()}.`}
+            detail={t("usage.agentDetail.toolsDetail", { name: agent.name, when })}
           />
 
           <section className="space-y-4">
-            <SectionTitle title="Heaviest conversations" detail={`Where ${agent.name} spent the most. Private chats are never listed.`} />
+            <SectionTitle
+              title={t("usage.agentDetail.heaviest")}
+              detail={t("usage.agentDetail.heaviestDetail", { name: agent.name })}
+            />
             {detail.topConversations.length === 0 ? (
-              <UsageEmpty icon={MessagesSquare} title="Only private chats">
-                Every conversation with {agent.name} in this range was private.
+              <UsageEmpty icon={MessagesSquare} title={t("usage.agentDetail.onlyPrivate")}>
+                {t("usage.agentDetail.onlyPrivateBody", { name: agent.name })}
               </UsageEmpty>
             ) : (
               <SoftPanel className="divide-y divide-border/40 overflow-hidden">
@@ -258,10 +283,14 @@ export function UsageAgentDetail({
                   >
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm font-medium text-foreground">
-                        {conversation.title || "Untitled conversation"}
+                        {conversation.title || t("usage.untitled")}
                       </span>
                       <span className="block text-xs text-muted-foreground tabular-nums">
-                        {conversation.answers} {conversation.answers === 1 ? "answer" : "answers"} by {agent.name}
+                        {t("usage.agentDetail.answersBy", {
+                          count: conversation.answers,
+                          formatted: format.number(conversation.answers),
+                          name: agent.name,
+                        })}
                       </span>
                     </span>
                     <span className="shrink-0 text-sm font-semibold tabular-nums text-foreground">

@@ -1,3 +1,5 @@
+import { i18n } from "@/shared/lib/i18n";
+import { useTranslation } from "react-i18next";
 import * as React from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { Bot, Check, ChevronRight, Copy, Hand, MessageSquareText, Wrench } from "lucide-react";
@@ -35,7 +37,7 @@ function SectionLabel({ icon, title }: { icon: React.ReactNode; title: string })
 
 function getSubagentTitle(subagent: SubagentItem, index: number): string {
   return (
-    subagent.label || subagent.type || subagent.namespace || subagent.id || `Subagent ${index + 1}`
+    subagent.label || subagent.type || subagent.namespace || subagent.id || i18n.t("chat:subagentCard.fallbackTitle", { n: index + 1 })
   );
 }
 
@@ -44,6 +46,7 @@ function getSubagentTranscript(subagent: SubagentItem): string {
 }
 
 function InterruptList({ interrupts }: { interrupts: SubagentInterrupt[] }) {
+  const { t } = useTranslation("chat");
   if (!interrupts.length) {
     return null;
   }
@@ -57,7 +60,7 @@ function InterruptList({ interrupts }: { interrupts: SubagentInterrupt[] }) {
 
           <div className="mb-1.5 flex items-center gap-2">
             <span className="rounded-full bg-warning/[0.12] px-2 py-0.5 text-[10px] font-medium uppercase tracking-[0.16em] text-warning">
-              {isAskUserInterrupt(interrupt.content) ? "Question asked" : "Approval requested"}
+              {isAskUserInterrupt(interrupt.content) ? t("subagentCard.questionAsked") : t("subagentCard.approvalRequested")}
             </span>
           </div>
           {/* The same summary the approval card shows — what was asked, never the
@@ -79,6 +82,7 @@ function CopyableContentBox({
   tone?: "body" | "code";
   size?: "sm" | "md" | "lg" | "xl";
 }) {
+  const { t } = useTranslation("chat");
   const [copied, setCopied] = React.useState(false);
   // Citation markers copy as [1], [2] with a source list, like an answer's Copy.
   const sources = useCitationSources();
@@ -114,7 +118,7 @@ function CopyableContentBox({
               "
               onMouseDown={(event) => event.preventDefault()}
               onClick={handleCopy}
-              aria-label={copied ? "Copied" : "Copy"}
+              aria-label={copied ? t("subagentCard.copied") : t("subagentCard.copy")}
             >
               <span className="relative inline-block h-4 w-4">
                 <Copy
@@ -135,7 +139,7 @@ function CopyableContentBox({
             align="center"
             className="!opacity-100 rounded-md border border-border bg-background px-2 py-1 text-foreground shadow-card"
           >
-            <p>Copy</p>
+            <p>{t("subagentCard.copy")}</p>
           </TooltipContent>
         </Tooltip>
       </div>
@@ -189,6 +193,7 @@ function ToolCallItem({
   toolCall: SubagentTool;
   defaultExpanded?: boolean;
 }) {
+  const { t } = useTranslation("chat");
   const [toolExpanded, setToolExpanded] = React.useState(defaultExpanded);
   const [argsExpanded, setArgsExpanded] = React.useState(true);
   const [resultExpanded, setResultExpanded] = React.useState(false);
@@ -212,7 +217,7 @@ function ToolCallItem({
       <span className="absolute left-0 top-1 h-2.5 w-2.5 rounded-full bg-primary" />
 
       <DisclosureButton
-        title={`Toggle ${toolCall.name}`}
+        title={t("subagentCard.toggleTool", { name: toolCall.name })}
         expanded={toolExpanded}
         onClick={() => setToolExpanded((current) => !current)}
         className="mb-1.5"
@@ -230,10 +235,10 @@ function ToolCallItem({
             )}
           >
             {toolCall.status === "error"
-              ? "failed"
+              ? t("subagentCard.failed")
               : toolCall.status === "completed"
-                ? "completed"
-                : "running"}
+                ? t("subagentCard.completed")
+                : t("subagentCard.running")}
           </span>
         </span>
       </DisclosureButton>
@@ -243,13 +248,13 @@ function ToolCallItem({
           {toolCall.args ? (
             <div>
               <DisclosureButton
-                title="Toggle args"
+                title={t("subagentCard.toggleArgs")}
                 expanded={argsExpanded}
                 onClick={() => setArgsExpanded((current) => !current)}
                 className="mb-1"
               >
                 <span className="text-[11px] uppercase tracking-[0.14em] text-muted-foreground">
-                  Args
+                  {t("subagentCard.args")}
                 </span>
               </DisclosureButton>
               <Reveal open={argsExpanded}>
@@ -265,13 +270,13 @@ function ToolCallItem({
           {toolCall.result ? (
             <div>
               <DisclosureButton
-                title="Toggle result"
+                title={t("subagentCard.toggleResult")}
                 expanded={resultExpanded}
                 onClick={() => setResultExpanded((current) => !current)}
                 className="mb-1"
               >
                 <span className="text-[11px] uppercase tracking-[0.14em] text-muted-foreground">
-                  Result
+                  {t("subagentCard.result")}
                 </span>
               </DisclosureButton>
               <Reveal open={resultExpanded}>
@@ -295,10 +300,10 @@ function formatSubagentDuration(startedAt?: number, endedAt?: number): string | 
     return null;
   }
   const seconds = Math.round((endedAt - startedAt) / 1000);
-  if (seconds < 1) return "<1s";
-  if (seconds < 60) return `${seconds}s`;
+  if (seconds < 1) return i18n.t("chat:duration.lessThanSecond");
+  if (seconds < 60) return i18n.t("chat:duration.s", { s: seconds });
   const minutes = Math.floor(seconds / 60);
-  return `${minutes}m ${String(seconds % 60).padStart(2, "0")}s`;
+  return i18n.t("chat:duration.ms", { m: minutes, s: String(seconds % 60).padStart(2, "0") });
 }
 
 const normalizeName = (value: string) => value.toLowerCase().replace(/[-_\s]+/g, "");
@@ -345,6 +350,7 @@ export function SubagentCard({
   nested,
   trailing,
 }: SubagentCardProps) {
+  const { t } = useTranslation("chat");
   const transcript = getSubagentTranscript(subagent);
   const title = getSubagentTitle(subagent, index);
   const tools = subagent.tools ?? [];
@@ -373,7 +379,7 @@ export function SubagentCard({
   const promptRef = React.useRef<HTMLParagraphElement>(null);
   const reduceMotion = useReducedMotion();
   const promptText =
-    subagent.prompt || subagent.description || "Delegated subagent task in progress.";
+    subagent.prompt || subagent.description || t("subagentCard.inProgress");
 
   // Measure the paragraph's true full height and the height of its first three
   // lines from real line metrics (line-height rounds per browser, so a hard 72px
@@ -416,7 +422,10 @@ export function SubagentCard({
             type="button"
             onClick={onOpen ?? (() => setCardExpanded((current) => !current))}
             aria-expanded={onOpen ? undefined : cardExpanded}
-            aria-label={`${onOpen ? "Open " : ""}${title}${meta ? `, ${meta.label}` : ""}`}
+            aria-label={(() => {
+              const named = onOpen ? t("subagentCard.openTitle", { title }) : title;
+              return meta ? t("subagentCard.withStatus", { title: named, status: meta.label }) : named;
+            })()}
             className={cn(
               "relative flex min-w-0 flex-1 items-center gap-2.5 py-2.5 pl-3.5 text-left focus-ring",
               trailing ? "pr-1.5" : "pr-3.5",
@@ -460,7 +469,7 @@ export function SubagentCard({
             {hasTools ? (
               <span
                 className="hidden flex-shrink-0 items-center gap-1 text-xs text-muted-foreground sm:flex"
-                title={`${tools.length} tool call${tools.length === 1 ? "" : "s"}`}
+                title={t("subagentCard.toolCalls", { count: tools.length })}
               >
                 <Wrench className="h-3 w-3" aria-hidden="true" />
                 {tools.length}
@@ -519,7 +528,7 @@ export function SubagentCard({
                   onClick={() => setPromptExpanded((current) => !current)}
                   className="mt-1 rounded text-xs font-medium text-primary transition-colors hover:text-primary/80 focus-ring"
                 >
-                  {promptExpanded ? "Show less" : "Show more"}
+                  {promptExpanded ? t("subagentCard.showLess") : t("subagentCard.showMore")}
                 </button>
               ) : null}
             </div>
@@ -527,14 +536,14 @@ export function SubagentCard({
             {hasTranscript ? (
               <section>
                 <DisclosureButton
-                  title="Toggle streamed text"
+                  title={t("subagentCard.toggleStreamed")}
                   expanded={textExpanded}
                   onClick={() => setTextExpanded((current) => !current)}
                   className="mb-3"
                 >
                   <SectionLabel
                     icon={<MessageSquareText className="h-3.5 w-3.5" />}
-                    title="Response"
+                    title={t("subagentCard.response")}
                   />
                 </DisclosureButton>
                 <Reveal open={textExpanded}>
@@ -550,12 +559,12 @@ export function SubagentCard({
             {hasTools ? (
               <section>
                 <DisclosureButton
-                  title="Toggle tool activity"
+                  title={t("subagentCard.toggleTools")}
                   expanded={toolsExpanded}
                   onClick={() => setToolsExpanded((current) => !current)}
                   className="mb-3"
                 >
-                  <SectionLabel icon={<Wrench className="h-3.5 w-3.5" />} title="Tool Activity" />
+                  <SectionLabel icon={<Wrench className="h-3.5 w-3.5" />} title={t("subagentCard.toolActivity")} />
                 </DisclosureButton>
                 <Reveal open={toolsExpanded}>
                   <div className="space-y-4 pl-5">
@@ -578,12 +587,12 @@ export function SubagentCard({
             {hasInterrupts ? (
               <section>
                 <DisclosureButton
-                  title="Toggle HITL interrupts"
+                  title={t("subagentCard.toggleHitl")}
                   expanded={interruptsExpanded}
                   onClick={() => setInterruptsExpanded((current) => !current)}
                   className="mb-3"
                 >
-                  <SectionLabel icon={<Hand className="h-3.5 w-3.5" />} title="HITL Interrupts" />
+                  <SectionLabel icon={<Hand className="h-3.5 w-3.5" />} title={t("subagentCard.hitlInterrupts")} />
                 </DisclosureButton>
                 <Reveal open={interruptsExpanded}>
                   <InterruptList interrupts={interrupts} />
@@ -596,7 +605,7 @@ export function SubagentCard({
         {nested?.length ? (
           <div className="relative border-t border-border/60 px-3 pb-3 pt-1.5 sm:px-3.5">
             <ul
-              aria-label={`${title}'s sub-agents`}
+              aria-label={t("subagentCard.childSubagents", { title })}
               className="agent-map-group [--am-indent:0.875rem] [--am-gap:0.75rem]"
             >
               {nested.map((child) => (

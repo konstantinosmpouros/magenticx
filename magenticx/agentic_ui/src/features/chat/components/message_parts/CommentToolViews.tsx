@@ -19,6 +19,7 @@
  * on a passage inside a chain-of-thought step; it reuses the step panes'
  * tokens and the artifact card's "Open in canvas" affordance.
  */
+import { useTranslation } from "react-i18next";
 import { useState } from "react";
 import { ChevronDown, CircleAlert, PanelRight } from "lucide-react";
 
@@ -75,6 +76,7 @@ const PassageLine = ({ quote }: { quote: string }) => {
 
 /** The agent's comment, as a quoted card: wraps, clamps when long. */
 const CommentCard = ({ body }: { body: string }) => {
+  const { t } = useTranslation("chat");
   const [expanded, setExpanded] = useState(false);
   const long = isLongBody(body);
   return (
@@ -94,7 +96,7 @@ const CommentCard = ({ body }: { body: string }) => {
           aria-expanded={expanded}
           className="mt-1 rounded-sm font-medium text-muted-foreground text-xs transition-colors hover:text-foreground focus-ring"
         >
-          {expanded ? "Show less" : "Show more"}
+          {expanded ? t("commentTool.showLess") : t("commentTool.showMore")}
         </button>
       ) : null}
     </div>
@@ -126,12 +128,13 @@ const RefusalLine = ({ children }: { children: string }) => (
 
 /** What came back: a way to the comment on success, the reason on a refusal. */
 export const CommentToolResultView = ({ tool, args: rawArgs }: { tool: TimelineToolExecution; args: unknown }) => {
+  const { t } = useTranslation("chat");
   const args = asToolArgs(rawArgs);
   const target = useCommentTarget(tool.name, args);
   const result = tool.result;
   if (result === undefined) return null;
   if (tool.state === "output-error") {
-    return <RefusalLine>{result.trim() || "The comment could not be saved."}</RefusalLine>;
+    return <RefusalLine>{result.trim() || t("commentTool.commentNotSaved")}</RefusalLine>;
   }
   const outcome = parseCommentToolResult(result);
   if (outcome?.ok === false) return <RefusalLine>{outcome.reason}</RefusalLine>;
@@ -143,6 +146,7 @@ export const CommentToolResultView = ({ tool, args: rawArgs }: { tool: TimelineT
 
 /** "Open in canvas" for a step that touched a document; nothing where no canvas sits beside the chat. */
 const OpenInCanvas = ({ path, commentId }: { path: string | null; commentId?: string | null }) => {
+  const { t } = useTranslation("chat");
   const openCanvas = useCanvasOpener();
   if (!openCanvas || !path) return null;
   return (
@@ -154,7 +158,7 @@ const OpenInCanvas = ({ path, commentId }: { path: string | null; commentId?: st
       className="flex items-center gap-1.5 rounded-sm font-medium text-[11px] text-primary/80 transition-colors hover:text-primary focus-ring"
     >
       <PanelRight aria-hidden className="size-3" />
-      Open in canvas
+      {t("commentTool.openInCanvas")}
     </button>
   );
 };
@@ -171,11 +175,12 @@ export const SuggestionReviewResultView = ({
   tool: TimelineToolExecution;
   args: unknown;
 }) => {
+  const { t } = useTranslation("chat");
   const path = text(asToolArgs(rawArgs), "path").trim() || null;
   const result = tool.result;
   if (result === undefined) return null;
   if (tool.state === "output-error") {
-    return <RefusalLine>{result.trim() || "The suggestions could not be reviewed."}</RefusalLine>;
+    return <RefusalLine>{result.trim() || t("commentTool.suggestionsNotReviewed")}</RefusalLine>;
   }
   const outcome = parseSuggestionReviewResult(result);
   if (outcome?.ok === false) return <RefusalLine>{outcome.reason}</RefusalLine>;
@@ -186,20 +191,23 @@ export const SuggestionReviewResultView = ({
 };
 
 /** One listed thread: its passage, then its first comment, clamped to two lines. */
-const ListedThreadItem = ({ thread, showState }: { thread: ListedCommentThread; showState: boolean }) => (
-  <li className="min-w-0 space-y-0.5">
-    <PassageLine quote={thread.quote} />
-    <p className="line-clamp-2 break-words text-foreground text-xs leading-relaxed">
-      {showState && thread.resolved ? (
-        <span className="mr-1.5 rounded-sm bg-muted px-1 py-px font-medium text-[10px] text-muted-foreground uppercase tracking-wide">
-          Resolved
-        </span>
-      ) : null}
-      {thread.author === "agent" ? <span className="text-muted-foreground">Agent: </span> : null}
-      {thread.body}
-    </p>
-  </li>
-);
+const ListedThreadItem = ({ thread, showState }: { thread: ListedCommentThread; showState: boolean }) => {
+  const { t } = useTranslation("chat");
+  return (
+    <li className="min-w-0 space-y-0.5">
+      <PassageLine quote={thread.quote} />
+      <p className="line-clamp-2 break-words text-foreground text-xs leading-relaxed">
+        {showState && thread.resolved ? (
+          <span className="mr-1.5 rounded-sm bg-muted px-1 py-px font-medium text-[10px] text-muted-foreground uppercase tracking-wide">
+            {t("commentTool.resolved")}
+          </span>
+        ) : null}
+        {thread.author === "agent" ? <span className="text-muted-foreground">{t("commentTool.agentPrefix")}</span> : null}
+        {thread.body}
+      </p>
+    </li>
+  );
+};
 
 /**
  * What `list_comments` read: a summary line that opens to the threads, each as
@@ -207,10 +215,11 @@ const ListedThreadItem = ({ thread, showState }: { thread: ListedCommentThread; 
  * A refusal is the same destructive line as the write tools'.
  */
 export const CommentListingView = ({ tool }: { tool: TimelineToolExecution }) => {
+  const { t } = useTranslation("chat");
   const [open, setOpen] = useState(false);
   const result = tool.result;
   if (result === undefined) return null;
-  const refusal = tool.state === "output-error" ? result.trim() || "The comments could not be read." : null;
+  const refusal = tool.state === "output-error" ? result.trim() || t("commentTool.commentsNotRead") : null;
   if (refusal ?? commentListingRefusal(result)) {
     return <RefusalLine>{refusal ?? (commentListingRefusal(result) as string)}</RefusalLine>;
   }

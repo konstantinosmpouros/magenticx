@@ -1,0 +1,1531 @@
+{
+  "afterTrigger": {
+    "after": "Nach {{name}}",
+    "afterAny": "Nach einem Workflow",
+    "off": "Aus",
+    "on": {
+      "either": "Beides",
+      "failed": "Fehlschlägt",
+      "succeeded": "Erfolgreich ist"
+    },
+    "requiredInput": "Eine Ausführung, die nach einem anderen Workflow startet, kann die Pflichteingabe '{{name}}' nicht füllen: gib ihr einen Standardwert unter Einstellungen › Eingaben oder schalte diesen Start aus.",
+    "subtitle": {
+      "either": "Wenn er endet",
+      "failed": "Wenn er fehlschlägt",
+      "succeeded": "Wenn er erfolgreich ist"
+    }
+  },
+  "afterTriggerEditor": {
+    "hint": "Seine Ausführungen nutzen den Standardwert jeder Eingabe.",
+    "off": "Aus: bleibt erhalten, startet diesen Workflow aber nie.",
+    "on": "An: startet nach jeder passenden Ausführung.",
+    "title": "Nach einem Workflow",
+    "when": "Wenn er",
+    "workflowHint": "Einer deiner Workflows. Jede seiner Live-Ausführungen, die so endet wie gewählt, startet diesen einmal."
+  },
+  "agentField": {
+    "find": "Agent suchen…",
+    "missing": "Dieser Agent ist nicht mehr verfügbar. Wähle einen deiner Agents.",
+    "noMatch": "Kein Agent passt.",
+    "none": "Du hast noch keine Agents.",
+    "pick": "Agent wählen"
+  },
+  "agentStep": {
+    "label": "Agent",
+    "ownTools": "Eigene Tools und eigenes Modell",
+    "theAgent": "Der Agent",
+    "usedTools_one": "{{name}} hat {{count}} Tool genutzt.",
+    "usedTools_other": "{{name}} hat {{count}} Tools genutzt.",
+    "waiting": "Wartet auf deine Antwort",
+    "working": "Arbeitet daran…"
+  },
+  "agents": {
+    "groupCustom": "Deine Agents",
+    "groupPlatform": "Plattform-Agents",
+    "kindCustom": "Dein Agent",
+    "kindPlatform": "Plattform-Agent"
+  },
+  "approval": {
+    "agentAsks": "{{agent}} fragt zuerst",
+    "approve": "Freigeben",
+    "arguments": "Argumente",
+    "comment": "Kommentar (optional)",
+    "details": "Details",
+    "paused": "Die Ausführung pausiert, bis du entscheidest.",
+    "pausedAll": "Die Ausführung pausiert, bis du entscheidest. Eine Antwort gilt für alle Aufrufe.",
+    "reject": "Ablehnen",
+    "required": "Freigabe erforderlich",
+    "sendFailed": "Entscheidung konnte nicht gesendet werden.",
+    "toolCalls": "Tool-Aufrufe, die er machen will"
+  },
+  "approvalField": {
+    "hint": "{{mode}}. Ein Aufruf, der fragt, pausiert die Ausführung, bis du antwortest.",
+    "unasked": "Niemand prüft seine anderen Aufrufe: füge davor einen Freigabe-Schritt hinzu oder frag vor Änderungen."
+  },
+  "badges": {
+    "test": "Test",
+    "testTip": "Eine Testausführung des Entwurfs: nicht die Live-Version"
+  },
+  "banners": {
+    "backToChat": "Zurück zum Chat",
+    "backToEditing": "Zurück zum Bearbeiten",
+    "chat": "Chat",
+    "chatDraft": "Entwurf aus dem Chat",
+    "chatDraftHint": "· prüf ihn; nichts läuft, bis du ihn speicherst und veröffentlichst.",
+    "draftHint": "· prüf ihn; nichts läuft, bis du veröffentlichst.",
+    "fromTemplate": "Entwurf aus einer Vorlage",
+    "history": "Verlauf",
+    "previewHint": "· schreibgeschützt. Dein Entwurf bleibt darunter erhalten.",
+    "previewing": "Vorschau von Version {{n}}"
+  },
+  "builderHeader": {
+    "name": "Name des Workflows",
+    "testTip": "Entwurf als Test ausführen (nichts wird veröffentlicht)"
+  },
+  "builderPage": {
+    "draftGone": "Dieser Entwurf existiert nicht mehr. Er wurde verworfen oder nach {{days}} Tagen ungespeichert gelöscht.",
+    "loading": "Workflow wird geladen"
+  },
+  "canvas": {
+    "a11yNode": "Enter bearbeitet diesen Schritt. Pfeiltasten verschieben ihn. Backspace oder Delete entfernt ihn.",
+    "a11yNodeLocked": "Enter bearbeitet diesen Schritt.",
+    "emptyBody": "Füge <b>Manueller Auslöser</b> oder <b>Zeitplan</b> aus den Schritten hinzu. Ein Workflow hat genau einen.",
+    "emptyTitle": "Mit einem Auslöser beginnen",
+    "label": "Workflow-Canvas"
+  },
+  "canvasMenu": {
+    "addNote": "Notiz hinzufügen",
+    "addStep": "Schritt hinzufügen…",
+    "align": "Ausrichten",
+    "alignSelection": "Auswahl ausrichten",
+    "canvas": "Canvas",
+    "clearCanvas": "Canvas leeren",
+    "collapseNotes": "Notizen einklappen",
+    "compactSpacing": "Kompakte Abstände",
+    "connection": "Verbindung",
+    "copy": "Kopieren",
+    "copyRunId": "Ausführungs-ID kopieren",
+    "copyStepOutput": "Schrittausgabe kopieren",
+    "delete": "Löschen",
+    "deleteConnection": "Verbindung löschen",
+    "deleteNote": "Notiz löschen",
+    "distribute": "Verteilen",
+    "distributeSelection": "Auswahl verteilen",
+    "duplicate": "Duplizieren",
+    "editNote": "Notiz bearbeiten",
+    "executeStep": "Schritt ausführen",
+    "expandNotes": "Notizen ausklappen",
+    "fitToView": "An Ansicht anpassen",
+    "insertStepHere": "Schritt hier einfügen",
+    "layout": "Layout",
+    "leftRight": "Links → rechts",
+    "note": "Notiz",
+    "open": "Öffnen",
+    "openInEditor": "Im Editor öffnen",
+    "openStepDetails": "Schrittdetails öffnen",
+    "orientation": "Ausrichtung",
+    "paste": "Einfügen",
+    "pinOutput": "Ausgabe anheften",
+    "redo": "Wiederholen",
+    "rename": "Umbenennen",
+    "restructure": "Neu anordnen",
+    "runAgain": "Erneut ausführen",
+    "runFromHereTest": "Ab hier ausführen (Test)",
+    "selectAll": "Alles auswählen",
+    "steps_one": "{{count}} Schritt",
+    "steps_other": "{{count}} Schritte",
+    "straightenBranches": "Zweige begradigen",
+    "testRun": "Testausführung",
+    "tidyUpAutoArrange": "Aufräumen (automatisch anordnen)",
+    "topBottom": "Oben → unten",
+    "turnOff": "Ausschalten",
+    "turnOn": "Einschalten",
+    "undo": "Rückgängig",
+    "unpin": "Lösen",
+    "zoom100": "Auf 100 % zoomen",
+    "zoomIn": "Vergrößern",
+    "zoomOut": "Verkleinern",
+    "zoomToSelection": "Auf Auswahl zoomen"
+  },
+  "cases": {
+    "add": "Fall hinzufügen",
+    "all": "Alle",
+    "any": "Eine",
+    "combine": "Fall {{n}}: wie seine Regeln kombiniert werden",
+    "down": "Fall {{n}} nach unten",
+    "earlier": "Früher prüfen",
+    "later": "Später prüfen",
+    "matchesWhen": "Trifft zu, wenn",
+    "name": "Name von Fall {{n}}",
+    "namePlaceholder": "Name des Falls",
+    "needsName": "Ein Fall braucht einen Namen.",
+    "otherwise": "Sonst der Zweig <code>default</code>.",
+    "remove": "Fall entfernen (und seine Verbindung)",
+    "removeN": "Fall {{n}} entfernen",
+    "rulesHold": "Regeln zutreffen",
+    "up": "Fall {{n}} nach oben"
+  },
+  "changes": {
+    "added": "Hinzugefügt",
+    "addedRemoved": "Hinzugefügt und entfernt",
+    "after": "Nachher:",
+    "before": "Vorher:",
+    "changed": "Geändert",
+    "connections": "Verbindungen",
+    "details": "Details",
+    "moved": "Auf dem Canvas verschoben: {{names}}.",
+    "none": "keine",
+    "removed": "Entfernt",
+    "renamed": "Umbenannt",
+    "sectionChanged": "{{title}} geändert",
+    "settingsChanged": "{{kind}} · Einstellungen geändert"
+  },
+  "commands": {
+    "build": "Erstellen",
+    "empty": "Kein Befehl passt.",
+    "fit": "An Ansicht anpassen",
+    "goTo": "Zu Schritt springen",
+    "openToRun": "Zum Ausführen öffnen",
+    "placeholder": "Befehl oder Schritt eingeben…",
+    "publish": "Veröffentlichen",
+    "redo": "Wiederholen",
+    "save": "Entwurf speichern",
+    "tidy": "Aufräumen"
+  },
+  "connect": {
+    "already": "Diese Schritte sind bereits verbunden.",
+    "branchTaken": "'{{branch}}' führt schon woanders hin: ein Zweig führt zu einem Schritt.",
+    "cycle": "Das ergibt einen Zyklus. Schleifen laufen über 'continue' eines Schleifen-Schritts zurück.",
+    "dragFromBranch": "Zieh von einem seiner Zweige: {{branches}}.",
+    "gone": "Diese Verbindung existiert nicht mehr.",
+    "noBranch": "Dieser Schritt verzweigt nicht.",
+    "self": "Ein Schritt kann nicht zu sich selbst führen.",
+    "twoSteps": "Verbinde zwei Schritte auf dem Canvas.",
+    "unknownBranch": "Unbekannter Zweig '{{branch}}'."
+  },
+  "context": {
+    "mode": {
+      "last": "Letzte Schritte",
+      "none": "Keine",
+      "previous": "Vorheriger Schritt",
+      "steps": "Schritte wählen"
+    },
+    "preview": {
+      "last_one": "Sendet: den zuletzt gelaufenen Schritt (in einer Schleife jede seiner Ausführungen).",
+      "last_other": "Sendet: die letzten {{count}} gelaufenen Schritte (in einer Schleife jede Ausführung eines Schritts).",
+      "none": "Sendet nichts aus früheren Schritten.",
+      "nothingBefore": "Noch führt nichts in diesen Schritt.",
+      "pickSteps": "Wähle die zu sendenden Schritte.",
+      "previous": "Sendet: den direkt davor gelaufenen Schritt.",
+      "previousOneOf": "Sendet: den direkt davor gelaufenen Schritt ({{steps}}).",
+      "steps": "Sendet: {{steps}}."
+    }
+  },
+  "contextField": {
+    "codeReads": "Dein Code liest es als <code>{{key}}</code> in input.json.",
+    "empty": "Noch kommen keine Schritte vor diesem. Verbinde einen damit, um ihn hier zu wählen.",
+    "fewer": "Weniger Schritte",
+    "howMany": "Wie viele Schritte",
+    "more": "Mehr Schritte",
+    "order": "Reihenfolge",
+    "toSend": "Zu sendende Schritte"
+  },
+  "controls": {
+    "choose": "Wählen",
+    "readsAs": "Wird als {{kind}} gelesen."
+  },
+  "conversation": {
+    "hint": "Wähle einen anderen LLM-Schritt, um dessen Unterhaltung fortzusetzen, statt eine eigene zu beginnen.",
+    "memory": "Gedächtnis",
+    "notLlm": "{{id}} (kein LLM-Schritt)",
+    "own": "Nur dieser Schritt",
+    "shareWith": "Teilen mit",
+    "sharedWith": "Geteilt mit: <b>{{names}}</b>"
+  },
+  "details": {
+    "attempt": "Versuch {{attempt}}",
+    "data": "Daten",
+    "dataAria": "Ausführungsdaten",
+    "label": "Details zu {{step}}",
+    "savedToState": "Im Zustand gespeichert",
+    "stateEmpty": {
+      "cancelled": "Der Schritt wurde abgebrochen und hat nichts gespeichert.",
+      "failed": "Der Schritt ist fehlgeschlagen und hat nichts gespeichert.",
+      "none": "Dieser Schritt hat nichts gespeichert.",
+      "running": "Noch nichts gespeichert — der Schritt läuft noch.",
+      "waiting": "Noch nichts gespeichert — der Schritt wartet."
+    }
+  },
+  "draft": {
+    "conflict": {
+      "label": "Anderswo geändert",
+      "tip": "In einem anderen Tab oder Fenster gespeichert · neu laden, um fortzufahren"
+    },
+    "error": {
+      "label": "Nicht gespeichert",
+      "tip": "Der Entwurf konnte nicht gespeichert werden · klicken, um es erneut zu versuchen"
+    },
+    "live": "live: v{{version}}",
+    "neverPublished": "nie veröffentlicht",
+    "saved": {
+      "label": "Gespeichert",
+      "tip": "Entwurf gespeichert · {{live}}"
+    },
+    "saving": {
+      "label": "Speichert…",
+      "tip": "Entwurf wird gespeichert · {{live}}"
+    },
+    "unsaved": {
+      "label": "Ungespeicherte Änderungen",
+      "tip": "Jetzt speichern · Ctrl S"
+    }
+  },
+  "duration": {
+    "hourMin": "{{hours}} h {{minutes}} min",
+    "minSec": "{{minutes}} min {{seconds}} s",
+    "ms": "{{value}} ms",
+    "s": "{{value}} s"
+  },
+  "edge": {
+    "delete": "Verbindung löschen",
+    "deleteBranch": "Verbindung {{branch}} löschen",
+    "insert": "Schritt einfügen",
+    "insertHere": "Hier einen Schritt einfügen"
+  },
+  "errors": {
+    "approvalSend": "Die Freigabe konnte nicht gesendet werden.",
+    "catalogue": "Der Schrittkatalog konnte nicht geladen werden.",
+    "changedElsewhere": "Dieser Workflow wurde in einem anderen Tab oder Fenster geändert.",
+    "generic": "Etwas ist schiefgelaufen.",
+    "history": "Verlauf konnte nicht geladen werden.",
+    "list": "Deine Workflows konnten nicht geladen werden.",
+    "load": "Der Workflow konnte nicht geladen werden.",
+    "loadVersion": "Version {{version}} konnte nicht geladen werden",
+    "noRunToAnswer": "Keine Ausführung zum Beantworten.",
+    "noRunToCancel": "Keine Ausführung zum Abbrechen.",
+    "notSavedYet": "Der Workflow ist noch nicht gespeichert: versuch es gleich noch einmal.",
+    "olderVersions": "Ältere Versionen konnten nicht geladen werden",
+    "pin": "Die Ausgabe konnte nicht angeheftet werden.",
+    "publish": "Der Workflow konnte nicht veröffentlicht werden.",
+    "publishDraftUnsaved": "Der Entwurf konnte nicht gespeichert werden, daher wurde nichts veröffentlicht.",
+    "restoreVersion": "Version {{version}} konnte nicht wiederhergestellt werden",
+    "runCancel": "Die Ausführung konnte nicht abgebrochen werden.",
+    "runLoad": "Die Ausführung konnte nicht geladen werden.",
+    "runStart": "Die Ausführung konnte nicht gestartet werden.",
+    "secretRemove": "Der Wert konnte nicht entfernt werden.",
+    "secretSave": "Der Wert konnte nicht gespeichert werden.",
+    "signInToRun": "Melde dich an, um Workflows auszuführen.",
+    "signedOut": "Du bist abgemeldet.",
+    "testEndedBefore": "Die Testausführung endete vor diesem Schritt.",
+    "tools": "Die Tools konnten nicht geladen werden.",
+    "unpin": "Die Anheftung konnte nicht entfernt werden.",
+    "versionInvalid": "Diese Version ist ungültig."
+  },
+  "fieldShell": {
+    "about": "Über {{label}}",
+    "aboutSetting": "Über diese Einstellung",
+    "issuesInside_one": "Problem darin",
+    "issuesInside_other": "Probleme darin",
+    "required": "(erforderlich)",
+    "setCount_one": "{{count}} gesetzt",
+    "setCount_other": "{{count}} gesetzt"
+  },
+  "form": {
+    "addVariable": "Variable hinzufügen",
+    "agent": "Agent",
+    "agentHint": "Er arbeitet mit seinen eigenen Tools, seinem Modell und seinen Skills, wie im Chat. Spätere Schritte lesen seine Antwort als {{path}}.",
+    "approvals": "Freigaben",
+    "arguments": "Argumente",
+    "atLeast": "Mindestens {{low}}.",
+    "atMost": "Höchstens {{high}}.",
+    "badChars": "{{label}} enthält unzulässige Zeichen.",
+    "between": "Zwischen {{low}} und {{high}}.",
+    "caseDefault": "'default' ist der Name des Ersatzzweigs.",
+    "caseName": "Ein Fall braucht einen Namen.",
+    "casePattern": "Kleinbuchstaben, Ziffern und _ ; zuerst ein Buchstabe.",
+    "caseRule": "Ein Fall braucht mindestens eine Regel.",
+    "caseTwice": "Der Fallname '{{name}}' wird zweimal verwendet.",
+    "cases": "Fälle",
+    "casesHint": "Von oben nach unten geprüft: der erste Fall, dessen Regeln zutreffen, wählt seinen Zweig. Trifft keiner zu, nimmt der Schritt den Standardzweig.",
+    "codeHint": "Tab rückt ein; Esc, dann Tab verlässt den Editor.",
+    "context": "Daten aus früheren Schritten",
+    "contextCount": "Sende zwischen {{min}} und {{max}} Schritte.",
+    "contextIds": "Die gewählten Schritte müssen Schritt-IDs sein.",
+    "contextMax_one": "Wähle höchstens {{count}} Schritt.",
+    "contextMax_other": "Wähle höchstens {{count}} Schritte.",
+    "contextMode": "Wähle, was aus früheren Schritten gesendet wird.",
+    "conversation": "Unterhaltung",
+    "decrease": "{{label}} verringern",
+    "exclusiveMaximum": "{{label}} muss kleiner als {{max}} sein.",
+    "exclusiveMinimum": "{{label}} muss größer als {{min}} sein.",
+    "increase": "{{label}} erhöhen",
+    "keep": "Für die nächste Ausführung behalten",
+    "keepHint": "Diese Variablen starten die nächste Ausführung mit den Werten dieser Ausführung.",
+    "mapValuesText": "Jeder Wert von {{label}} ist Text.",
+    "maxCases_one": "Höchstens {{count}} Fall.",
+    "maxCases_other": "Höchstens {{count}} Fälle.",
+    "maxEntries_one": "Höchstens {{count}} Eintrag.",
+    "maxEntries_other": "Höchstens {{count}} Einträge.",
+    "maxKeep_one": "Behalte höchstens {{count}} Variable.",
+    "maxKeep_other": "Behalte höchstens {{count}} Variablen.",
+    "maxLength": "{{label}} hat höchstens {{max}} Zeichen.",
+    "maxRules_one": "Höchstens {{count}} Regel.",
+    "maxRules_other": "Höchstens {{count}} Regeln.",
+    "maximum": "{{label}} ist höchstens {{max}}.",
+    "minEntries_one": "Füge mindestens {{count}} Eintrag hinzu.",
+    "minEntries_other": "Füge mindestens {{count}} Einträge hinzu.",
+    "minRules_one": "Füge mindestens {{count}} Regel hinzu.",
+    "minRules_other": "Füge mindestens {{count}} Regeln hinzu.",
+    "minimum": "{{label}} ist mindestens {{min}}.",
+    "mustBeBoolean": "{{label}} muss an oder aus sein.",
+    "mustBeInteger": "{{label}} muss eine ganze Zahl sein.",
+    "mustBeMap": "{{label}} muss eine Menge von Name → Wert-Paaren sein.",
+    "mustBeNumber": "{{label}} muss eine Zahl sein.",
+    "mustBeSteps": "{{label}} muss eine Auswahl von Schritten sein.",
+    "mustBeText": "{{label}} muss Text sein.",
+    "mustBeVariables": "{{label}} muss eine Liste von Variablennamen sein.",
+    "noArguments": "Keine Argumente.",
+    "noVariables": "Keine Variablen gesetzt.",
+    "noneOf": "Kein(e) {{label}}.",
+    "notYourAgent": "Das ist keiner deiner Agents. Wähle einen anderen.",
+    "notYourWorkflow": "Das ist keiner deiner Workflows. Wähle einen anderen.",
+    "pickAgent": "Wähle einen Agent.",
+    "pickOneOf": "Wähle eines von: {{options}}.",
+    "pickTool": "Wähle ein Tool.",
+    "pickWorkflow": "Wähle einen Workflow.",
+    "replyFormat": "Antwortformat",
+    "required": "{{label}} ist erforderlich.",
+    "ruleNoBraces": "Schreib den Pfad ohne Klammern, z. B. nodes.fetch.output.status.",
+    "ruleOp": "Wähle einen Operator.",
+    "rulePath": "Eine Regel braucht einen Pfad zum Prüfen.",
+    "rulePattern": "Ein Pfad besteht aus Namen mit Punkten: Buchstaben, Ziffern, _ . -",
+    "toolHint": "Integrierte Tools und die Tools deiner eigenen MCP-Server (Plugins › MCP-Server).",
+    "variablePlaceholder": "Variable"
+  },
+  "graph": {
+    "a11yNode": "Drück Enter, um die letzte Ausführung dieses Knotens anzuzeigen.",
+    "aria": {
+      "attempt": "Versuch {{attempt}}",
+      "last": "zuletzt {{status}}",
+      "notRun": "nicht ausgeführt",
+      "ranTimes_one": "{{count}}-mal ausgeführt",
+      "ranTimes_other": "{{count}}-mal ausgeführt"
+    },
+    "follow": "Folgen",
+    "zoomControls": "Zoom-Steuerung"
+  },
+  "header": {
+    "cancelRun": "Ausführung abbrechen",
+    "deleteWorkflow": "Workflow löschen",
+    "moreActions": "Weitere Aktionen",
+    "pauseSchedule": "Zeitplan pausieren",
+    "resumeSchedule": "Zeitplan fortsetzen",
+    "run": "Ausführen",
+    "toggleSidebar": "Seitenleiste umschalten",
+    "versionHistory": "Versionsverlauf"
+  },
+  "history": {
+    "changesFailed": "Die Änderungen dieser Version konnten nicht geladen werden.",
+    "changesSince": "Änderungen seit Version {{n}}.",
+    "changesTo": "Änderungen von dieser Version zu Version {{n}}.",
+    "chooseVersion": "Version wählen",
+    "compareWith": "Vergleichen mit",
+    "count": {
+      "connections_one": "{{count}} Verbindung",
+      "connections_other": "{{count}} Verbindungen",
+      "steps_one": "{{count}} Schritt",
+      "steps_other": "{{count}} Schritte"
+    },
+    "current": "Aktuell",
+    "dismiss": "Ausblenden",
+    "empty": "Noch kein Verlauf",
+    "emptyBody": "Jedes Speichern von {{name}} wird hier aufbewahrt, damit du siehst, was sich geändert hat, und zu einer früheren Version zurückkehren kannst.",
+    "field": {
+      "description": "Beschreibung",
+      "name": "Name"
+    },
+    "firstVersion": "Die erste Version von {{name}}, wie sie erstellt wurde. Es gibt nichts Früheres zum Vergleichen.",
+    "footer": "Jedes Speichern von {{name}} wird aufbewahrt. Wiederherstellen speichert sie erneut als neue Version; nichts wird gelöscht.",
+    "input": {
+      "default": "Standard {{value}}",
+      "required": "erforderlich"
+    },
+    "kind": {
+      "created": "Erstellt",
+      "restored": "Aus Version {{version}} wiederhergestellt",
+      "saved": "Gespeichert"
+    },
+    "layoutOnly": "Nur das Layout hat sich geändert — der Workflow läuft wie Version {{n}}.",
+    "loadFailed": "Verlauf konnte nicht geladen werden",
+    "loading": "Verlauf wird geladen",
+    "loadingChanges": "Änderungen werden geladen",
+    "noDiff": "Nichts im Workflow unterscheidet sich von Version {{n}}.",
+    "preview": "Vorschau",
+    "previewing": "Vorschau",
+    "renamedTo": "umbenannt in „{{name}}“",
+    "restoreFailed": "Version {{n}} konnte nicht wiederhergestellt werden",
+    "restoreThis": "Diese Version wiederherstellen",
+    "showOlder": "Ältere Versionen anzeigen",
+    "showOlderToCompare": "Ältere Versionen anzeigen, um diese mit der vorherigen Version zu vergleichen.",
+    "stopPreview": "Vorschau beenden",
+    "version": "Version {{n}}",
+    "versions": "Versionen"
+  },
+  "ids": {
+    "empty": "Die ID darf nicht leer sein.",
+    "pattern": "Beginne mit einem Buchstaben; dann Buchstaben, Ziffern, _ oder - (bis zu 64).",
+    "reserved": "'{{id}}' ist reserviert.",
+    "taken": "Ein anderer Knoten heißt bereits '{{id}}'."
+  },
+  "inputs": {
+    "array": "Gib ein JSON-Array ein.",
+    "json": "Kein gültiges JSON.",
+    "number": "Gib eine Zahl ein.",
+    "object": "Gib ein JSON-Objekt ein.",
+    "required": "Erforderlich."
+  },
+  "inputsEditor": {
+    "add": "Eingabe hinzufügen",
+    "default": "Standardwert von Eingabe {{n}}",
+    "defaultJson": "Standard-{{type}} (JSON)",
+    "defaultOptional": "Standard (optional)",
+    "description": "Beschreibung von Eingabe {{n}}",
+    "descriptionPlaceholder": "Was einzugeben ist (beim Ausführen angezeigt)",
+    "empty": "Keine Eingaben: eine Ausführung startet ohne etwas auszufüllen.",
+    "input": "Eingabe {{n}}",
+    "name": "Name von Eingabe {{n}}",
+    "remove": "Eingabe entfernen",
+    "removeN": "Eingabe {{n}} entfernen",
+    "required": "Eingabe {{n}} erforderlich",
+    "type": "Typ von Eingabe {{n}}"
+  },
+  "inspector": {
+    "input": "Eingabe-Einstellungen",
+    "inputHint": "Er liest frühere Schritte über die Werte in seiner Einrichtung (der Helfer {{helper}} in einem Feld).",
+    "more": "Weitere Optionen",
+    "nothing": "Bei diesem Schritt gibt es nichts einzurichten.",
+    "output": "Ausgabe-Einstellungen",
+    "readAs": "Spätere Schritte lesen ihn als",
+    "readAsHint": "Dieser Name folgt dem Namen des Schritts.",
+    "unknownKind": "Diese Art ist nicht im Katalog; ihre Einstellungen können hier nicht bearbeitet werden."
+  },
+  "issuesPill": {
+    "aria": "{{shown}} {{word}}: anzeigen",
+    "ariaWithWarnings_one": "{{shown}} {{word}}: anzeigen (und {{count}} Warnung)",
+    "ariaWithWarnings_other": "{{shown}} {{word}}: anzeigen (und {{count}} Warnungen)",
+    "checking": "Wird geprüft…",
+    "fixToPublish_one": "Beheb das, um zu veröffentlichen",
+    "fixToPublish_other": "Beheb diese, um zu veröffentlichen",
+    "issueWord_one": "Problem",
+    "issueWord_other": "Probleme",
+    "warningWord_one": "Warnung",
+    "warningWord_other": "Warnungen",
+    "warnings": "Warnungen · blockieren das Veröffentlichen nicht",
+    "worthALook": "Einen Blick wert · blockieren das Veröffentlichen nicht"
+  },
+  "json": {
+    "copied": "Kopiert",
+    "copy": "JSON kopieren",
+    "copyTitle": "{{title}} kopieren",
+    "empty": "Hier ist nichts."
+  },
+  "jsonField": {
+    "invalid": "Noch kein gültiges JSON.",
+    "mustBe": "Das muss ein JSON-{{type}} sein.",
+    "mustBeList": "Das muss eine Liste sein.",
+    "required": "Gib es als JSON ein (null ist in Ordnung)."
+  },
+  "keepField": {
+    "empty": "Füge einen Setzen-Schritt hinzu, um Variablen zu erstellen.",
+    "label": "Zu behaltende Variablen",
+    "stray": "Kein Setzen-Schritt schreibt sie."
+  },
+  "map": {
+    "add": {
+      "argument": "Argument hinzufügen",
+      "entry": "Eintrag hinzufügen",
+      "header": "Header hinzufügen",
+      "input": "Eingabe hinzufügen",
+      "output": "Ausgabe hinzufügen",
+      "parameter": "Parameter hinzufügen"
+    }
+  },
+  "mapEditor": {
+    "add": "Eintrag hinzufügen",
+    "name": "Name von Eintrag {{n}}",
+    "names": "Namen für Eintrag {{n}}",
+    "removeN": "Eintrag {{n}} entfernen",
+    "repeated": "Schon oben verwendet: nicht gespeichert.",
+    "secretRename": "Entferne den gespeicherten Wert, um diesen Header umzubenennen.",
+    "value": "Wert von Eintrag {{n}}"
+  },
+  "memory": {
+    "continue": {
+      "hint": "In einer Schleife sieht das Modell seine vorherigen Durchläufe.",
+      "label": "Frühere Runden merken"
+    },
+    "fresh": {
+      "hint": "Jede Ausführung dieses Schritts ist eine neue Unterhaltung.",
+      "label": "Jedes Mal neu beginnen"
+    }
+  },
+  "node": {
+    "addNext": "Nächsten Schritt hinzufügen",
+    "addOnBranch": "Schritt auf {{branch}} hinzufügen",
+    "attempt_one": "Versuch {{attempt}}: {{count}}-mal wiederholt",
+    "attempt_other": "Versuch {{attempt}}: {{count}}-mal wiederholt",
+    "branches": "Zweige",
+    "deleteNamed": "{{name}} löschen",
+    "issueWord_one": "Problem",
+    "issueWord_other": "Probleme",
+    "issues_one": "{{count}} Problem",
+    "issues_other": "{{count}} Probleme",
+    "offTip": "Ausgeschaltet: Ausführungen laufen direkt hindurch",
+    "pinnedTip": "Angeheftet: Testausführungen nutzen die angeheftete Ausgabe (Live-Ausführungen nie)",
+    "ranTimes_one": "{{count}}-mal ausgeführt",
+    "ranTimes_other": "{{count}}-mal ausgeführt",
+    "retried": "Wiederholt",
+    "untitled": "Unbenannter Schritt"
+  },
+  "note": {
+    "delete": "Notiz löschen",
+    "empty": "Leere Notiz",
+    "prompt": "Doppelklicken, um eine Notiz zu schreiben.",
+    "text": "Notiztext (Markdown)"
+  },
+  "notes": {
+    "placeholder": "**Notiz**: was dieser Teil macht, für alle, die ihn als Nächstes bearbeiten."
+  },
+  "onError": {
+    "continue": "Weitermachen",
+    "errorPath": "Fehlerpfad",
+    "stop": "Ausführung stoppen"
+  },
+  "output": {
+    "copyScript": "Skript kopieren",
+    "empty": "Leer.",
+    "noBody": "Die Antwort hatte keinen Body.",
+    "noInput": "Dieser Schritt lief ohne Eingabe.",
+    "none": "Keine Ausgabe.",
+    "script": "Skript",
+    "settings": "Einstellungen",
+    "stillRunning": "Läuft noch…"
+  },
+  "palette": {
+    "group": {
+      "ai": "KI",
+      "data": "Daten",
+      "developer": "Für Entwickler",
+      "flow": "Ablauf",
+      "output": "Abschluss",
+      "tools": "Tools",
+      "trigger": "Start"
+    }
+  },
+  "picker": {
+    "add": "{{name}} hinzufügen",
+    "addUnavailable": "{{name}} hinzufügen (nicht verfügbar)",
+    "after": "Nach {{name}}",
+    "clearSearch": "Suche leeren",
+    "close": "Schritte schließen",
+    "keyAdd": "hinzufügen",
+    "keyClose": "schließen",
+    "keyDrag": "auf den Canvas oder eine Verbindung ziehen",
+    "keyMove": "bewegen",
+    "loading": "Schritte werden geladen…",
+    "newStep": "Neuer Schritt",
+    "noMatch": "Kein Schritt passt zu „{{query}}“.",
+    "none": "Keine Schritte verfügbar.",
+    "search": "Schritte suchen",
+    "searchPlaceholder": "Schritte suchen: http, if, Modell…",
+    "steps": "Schritte",
+    "suggested": "Vorgeschlagen",
+    "unavailable": "Nicht verfügbar"
+  },
+  "pinEditor": {
+    "hint": "Testausführungen nutzen sie, statt diesen Schritt auszuführen. Live-Ausführungen nie.",
+    "jsonLabel": "Angeheftete Ausgabe (JSON)",
+    "outputHint": "Beliebiges JSON, bis zu {{max}} KiB.",
+    "outputToUse": "Zu nutzende Ausgabe",
+    "pin": "Diese Ausgabe anheften",
+    "save": "Anheftung speichern"
+  },
+  "publish": {
+    "label": "Veröffentlichen",
+    "labelVersion": "v{{version}} veröffentlichen",
+    "publishing": "Wird veröffentlicht…",
+    "tip": {
+      "addStep": "Füge zuerst einen Schritt hinzu: der Entwurf speichert sich selbst, dann kannst du ihn veröffentlichen",
+      "fixIssues_one": "Beheb {{count}} Problem, um zu veröffentlichen",
+      "fixIssues_other": "Beheb {{count}} Probleme, um zu veröffentlichen",
+      "makeLive": "Diesen Entwurf zur Live-Version machen",
+      "makeLiveVersion": "Diesen Entwurf zur Live-Version machen (v{{version}})",
+      "nothingNew": "Nichts Neues zu veröffentlichen · live ist Version {{version}}",
+      "publishing": "Entwurf wird veröffentlicht"
+    }
+  },
+  "result": {
+    "cancelled": "Die Ausführung wurde abgebrochen",
+    "cancelledBody": "Sie wurde vor dem Ende gestoppt, daher gibt es kein Ergebnis.",
+    "copy": "Ergebnis kopieren",
+    "couldntStart": "Die Ausführung konnte nicht starten",
+    "doneSoFar_one": "Bisher {{count}} Schritt erledigt. Das Ergebnis erscheint hier, wenn die Ausführung endet.",
+    "doneSoFar_other": "Bisher {{count}} Schritte erledigt. Das Ergebnis erscheint hier, wenn die Ausführung endet.",
+    "failed": "Die Ausführung ist fehlgeschlagen",
+    "failedAtStep": "Die Ausführung ist bei diesem Schritt fehlgeschlagen",
+    "howItRan": "Wie sie lief",
+    "label": "Ergebnis der Ausführung",
+    "noReason": "Es wurde kein Grund angegeben.",
+    "noResult": "Die Ausführung endete ohne Ergebnis. Gib dem Ende-Schritt Ausgaben, um sie hier zu sehen.",
+    "openStep": "Schritt öffnen",
+    "stepsAllSucceeded": "{{steps}} · alle erfolgreich",
+    "stepsFailed_one": "{{steps}} · {{count}} fehlgeschlagen",
+    "stepsFailed_other": "{{steps}} · {{count}} fehlgeschlagen",
+    "stepsSoFar_one": "Bisher {{count}} Schritt",
+    "stepsSoFar_other": "Bisher {{count}} Schritte",
+    "stoppedBeforeFirst": "Die Workflow-Engine hat sie vor dem ersten Schritt gestoppt, also lief nichts. Versuch, sie erneut auszuführen.",
+    "versionShort": "v{{n}}"
+  },
+  "rules": {
+    "add": "Regel hinzufügen",
+    "emptyBranch": "Keine Regeln: füge eine hinzu, um den Zweig zu bestimmen.",
+    "emptyLoop": "Keine Regeln: läuft weiter bis zu ihrer Obergrenze.",
+    "op": {
+      "contains": "enthält",
+      "empty": "ist leer",
+      "eq": "ist gleich",
+      "exists": "existiert",
+      "gt": ">",
+      "gte": "≥",
+      "lt": "<",
+      "lte": "≤",
+      "ne": "ist ungleich"
+    },
+    "operator": "Operator von Regel {{n}}",
+    "path": "Pfad von Regel {{n}}",
+    "pathPlaceholder": "Zu prüfender Wert",
+    "remove": "Regel entfernen",
+    "removeN": "Regel {{n}} entfernen",
+    "rule": "Regel {{n}}",
+    "value": "Wert von Regel {{n}}",
+    "valuePlaceholder": "200, true, Text oder {{template}}"
+  },
+  "run": {
+    "alreadyLive": "Dieser Workflow hat bereits eine laufende Ausführung. Warte, bis sie endet, oder brich sie ab.",
+    "failed": "Der Workflow ist fehlgeschlagen.",
+    "nodeFailed": "Der Knoten ist fehlgeschlagen."
+  },
+  "runDialog": {
+    "fillInputs": "Fülle die Eingaben aus, die dieser Workflow erwartet.",
+    "noInputs": "Dieser Workflow erwartet keine Eingaben.",
+    "optional": "optional",
+    "start": "Ausführung starten",
+    "startFailed": "Ausführung konnte nicht gestartet werden.",
+    "startTest": "Testausführung starten",
+    "titleRun": "{{name}} ausführen",
+    "titleTest": "{{name}} testen",
+    "type": {
+      "array": "JSON-Array",
+      "boolean": "Ja / nein",
+      "number": "Zahl",
+      "object": "JSON-Objekt",
+      "string": "Text"
+    }
+  },
+  "runPanel": {
+    "label": "Ausführung",
+    "tabs": {
+      "result": "Ergebnis",
+      "steps": "Schritte"
+    }
+  },
+  "runPicker": {
+    "changeRun": "Ausführung von {{when}}, Ausführung wechseln",
+    "changeTest": "Testausführung von {{when}}, Ausführung wechseln",
+    "choose": "Ausführung wählen",
+    "loadMore": "Mehr laden",
+    "runs": "Ausführungen"
+  },
+  "runSettings": {
+    "fewerTries": "Weniger Versuche",
+    "longer": "Längeres Timeout",
+    "moreTries": "Mehr Versuche",
+    "none": "Dieser Schritt läuft immer wie gezeichnet: hier gibt es nichts einzustellen.",
+    "noneNamed": "{{kind}}-Schritte laufen immer wie gezeichnet: hier gibt es nichts einzustellen.",
+    "off": "Diesen Schritt ausschalten",
+    "offHint": "Ausführungen laufen direkt hindurch · D",
+    "onError": {
+      "continue": "Weitermachen",
+      "errorPath": "Fehlerpfad",
+      "stop": "Ausführung stoppen"
+    },
+    "onErrorHint": {
+      "continue": "Spätere Schritte erhalten ein leeres Ergebnis; der Fehler bleibt beim Schritt.",
+      "errorPath": "Die Ausführung folgt dem roten „error“-Pfad; dieser Schritt kann den Fehler lesen.",
+      "stop": "Die Ausführung schlägt hier fehl."
+    },
+    "retry": "Bei Fehler wiederholen",
+    "retryHint": "Für unzuverlässige Websites und ausgelastete Modelle",
+    "shorter": "Kürzeres Timeout",
+    "stillFails": "Wenn es weiter fehlschlägt",
+    "timeout": "Timeout",
+    "timeoutAria": "Timeout in Sekunden",
+    "timeoutHint": "Standard {{def}} s · höchstens {{max}} s",
+    "tries": "Versuche",
+    "triesHint": "Der erste eingeschlossen ({{min}}–{{max}})",
+    "wait": "Wartezeit zwischen Versuchen",
+    "waitAria": "Wartezeit zwischen Versuchen in Sekunden",
+    "waitHint": "{{min}} bis {{max}} Sekunden",
+    "waitLess": "Kürzer warten",
+    "waitLonger": "Länger warten"
+  },
+  "samples": {
+    "input": "Eingabe",
+    "looking": "Suche nach der letzten Ausgabe…",
+    "noInput": "Noch nichts. Führe den Schritt aus, um zu sehen, was er erhält.",
+    "noOutput": "Noch keine Ausgabe. Führe den Schritt aus, um eine zu sehen.",
+    "output": "Ausgabe",
+    "pinnedOutput": "Angeheftete Ausgabe",
+    "usedPin": "Er hat seine angeheftete Ausgabe genutzt und daher nichts erhalten."
+  },
+  "schedule": {
+    "kind": {
+      "cron": "Cron",
+      "interval": "Alle…",
+      "once": "Einmal"
+    },
+    "missed": {
+      "once": "Einmal ausführen",
+      "skip": "Überspringen"
+    },
+    "paused": "Pausiert",
+    "preset": {
+      "daily": "Täglich um 08:00",
+      "hourly": "Stündlich",
+      "weekdays": "Werktags um 09:00"
+    },
+    "problem": {
+      "cron": "Gib einen Cron-Ausdruck ein.",
+      "cronMax": "Ein Cron-Ausdruck hat höchstens {{max}} Zeichen.",
+      "enabled": "Aktiviert muss an oder aus sein.",
+      "interval": "Leg fest, wie oft er läuft.",
+      "intervalMax": "Das längste Intervall ist 366 Tage.",
+      "intervalMin": "Das kürzeste Intervall ist 5 Minuten.",
+      "intervalWhole": "Das Intervall ist eine ganze Zahl von Sekunden.",
+      "invalidDateTime": "Das ist kein gültiges Datum mit Uhrzeit.",
+      "kind": "Wähle, wann er läuft: einmal, alle… oder nach einem Cron-Zeitplan.",
+      "kindWord": {
+        "cron": "Cron",
+        "interval": "wiederkehrender",
+        "oneOff": "einmaliger"
+      },
+      "missed": "Wähle, was mit einer verpassten Ausführung passiert: überspringen oder einmal ausführen.",
+      "onlyField": "Ein {{kind}} Zeitplan nimmt nur {{field}}; entferne {{others}}.",
+      "pickDateTime": "Wähle Datum und Uhrzeit.",
+      "requiredInput": "Eine geplante Ausführung kann die Pflichteingabe '{{name}}' nicht füllen: gib ihr einen Standardwert unter Einstellungen › Eingaben oder schalte den Zeitplan aus.",
+      "spec": "Leg fest, wann er läuft.",
+      "timezone": "Wähle eine Zeitzone.",
+      "timezoneUnknown": "Unbekannte Zeitzone — nutze einen IANA-Namen wie Europe/Athens.",
+      "unknownField": "Unbekanntes Zeitplanfeld: {{fields}}."
+    },
+    "withNext": "{{cadence}} · nächste {{next}}"
+  },
+  "scheduleEditor": {
+    "amount": "Intervallwert",
+    "cron": "Cron-Ausdruck",
+    "cronHint": "Fünf Felder: Minute Stunde Tag Monat Wochentag.",
+    "decrease": "Intervall verringern",
+    "enabled": "Aktiviert",
+    "increase": "Intervall erhöhen",
+    "intervalHint_one": "Mindestens {{count}} Minute. Gezählt ab dem Speichern des Workflows.",
+    "intervalHint_other": "Mindestens {{count}} Minuten. Gezählt ab dem Speichern des Workflows.",
+    "missed": "Wenn eine Ausführung verpasst wurde",
+    "missedOnce": "Wenn die Plattform zur Ausführungszeit nicht lief: eine Ausführung, sobald sie wieder da ist, egal wie viele verpasst wurden, dann die üblichen Zeiten.",
+    "missedSkip": "Wenn die Plattform zur Ausführungszeit nicht lief: nichts wird nachgeholt; der Zeitplan wartet auf seinen nächsten Termin.",
+    "offHint": "Aus: der Zeitplan bleibt erhalten, löst aber nie aus — der Workflow läuft nur, wenn er gestartet wird.",
+    "offNote": "Aus — löst erst aus, wenn du ihn einschaltest.",
+    "onHint": "An: löst nach diesem Zeitplan aus, sobald der Workflow gespeichert ist.",
+    "presets": "Gängige Zeitpläne",
+    "repeatEvery": "Wiederholen alle",
+    "runAt": "Ausführen am",
+    "runAtHint": "Deine Ortszeit. Ein vergangener Zeitpunkt plant nichts; der Workflow kann trotzdem von Hand ausgeführt werden.",
+    "timezone": "Zeitzone",
+    "timezoneHint": "Der Ausdruck wird in dieser Zone gelesen.",
+    "type": "Art des Zeitplans",
+    "unit": "Intervalleinheit"
+  },
+  "schema": {
+    "add": "Feld hinzufügen",
+    "allowedPlaceholder": "Erlaubte Werte, z. B. niedrig, mittel, hoch",
+    "descriptionPlaceholder": "Was es enthält (hilft dem Modell)",
+    "editJson": "Als JSON bearbeiten",
+    "empty": "Noch keine Felder. Füge die Felder hinzu, die das Modell ausfüllen muss.",
+    "field": "Antwortfeld {{n}}",
+    "fieldDescription": "Beschreibung von Antwortfeld {{n}}",
+    "fieldName": "Name von Antwortfeld {{n}}",
+    "fieldRequired": "Antwortfeld {{n}} erforderlich",
+    "fieldType": "Typ von Antwortfeld {{n}}",
+    "fieldValues": "Erlaubte Werte von Antwortfeld {{n}}",
+    "fields": "Antwortfelder",
+    "fieldsHint": "Die Felder, die die Antwort haben muss.",
+    "jsonHint": "Die Form der Antwort als JSON Schema.",
+    "kind": {
+      "array": "Liste (beliebig)",
+      "arrayBoolean": "Liste aus Ja / nein",
+      "arrayInteger": "Liste ganzer Zahlen",
+      "arrayNumber": "Liste von Zahlen",
+      "arrayString": "Liste von Texten",
+      "boolean": "Ja / nein",
+      "choice": "Auswahl",
+      "integer": "Ganze Zahl",
+      "number": "Zahl",
+      "object": "Objekt (beliebig)",
+      "string": "Text"
+    },
+    "namePlaceholder": "Name",
+    "nestedHint": "Verschachtelte Felder: als JSON Schema bearbeitet.",
+    "problem": {
+      "name": "Benenne dieses Feld.",
+      "pattern": "Nur Buchstaben, Ziffern und _, nicht mit einer Ziffer beginnend.",
+      "twice": "'{{name}}' wird zweimal verwendet."
+    },
+    "remove": "Feld entfernen",
+    "removeField": "Antwortfeld {{n}} entfernen",
+    "required": "Erforderlich",
+    "tooComplex": "Diese Form ist komplexer, als der Builder anzeigen kann.",
+    "useBuilder": "Builder verwenden"
+  },
+  "secretHeader": {
+    "keep": "Gespeichert lassen",
+    "nameFirst": "Benenne zuerst den Header.",
+    "paste": "Wert einfügen · nur schreibend gespeichert",
+    "pasteNew": "Neuen Wert einfügen",
+    "replace": "Ersetzen",
+    "saved": "Gespeichert",
+    "savedAria": "{{label}}: gespeichert",
+    "valuePlaceholder": "Wert oder {{template}}"
+  },
+  "sections": {
+    "canvas": "Canvas",
+    "details": "Details",
+    "graph": "Graph",
+    "inspector": "Inspektor",
+    "result": "Ergebnis",
+    "run": "Ausführung",
+    "runPanel": "Ausführung",
+    "timeline": "Zeitleiste"
+  },
+  "settings": {
+    "close": "Einstellungen schließen",
+    "descriptionPlaceholder": "Was er macht, für alle, die ihn ausführen",
+    "email": "Auch per E-Mail",
+    "emailHint": "An deine Anmeldeadresse",
+    "inputsHint": "Werden beim Start einer Ausführung abgefragt; Schritte lesen sie als {{example}}.",
+    "inputsHintScheduled": "Werden beim Start einer Ausführung abgefragt; Schritte lesen sie als {{example}}. Eine geplante Ausführung nutzt den Standardwert jeder Eingabe.",
+    "keepVar": "{{name}} für die nächste Ausführung behalten",
+    "namePlaceholder": "Benenne diesen Workflow",
+    "notify": {
+      "everyRun": "Bei jeder Ausführung",
+      "needsMe": "Wenn etwas mich braucht",
+      "never": "Nie"
+    },
+    "notifyMe": "Benachrichtige mich",
+    "notifyMeHint": "Für Ausführungen, die von selbst starten",
+    "notifySaved": "Mit dem Workflow gespeichert. Bis Benachrichtigungen verschickt werden, erscheint eine Ausführung, die dich braucht, in der Seitenleiste und auf ihrer Ausführungsseite.",
+    "notifyUnsaved": "Verfügbar, sobald der Workflow gespeichert ist: mach eine erste Änderung, dann speichert er sich selbst.",
+    "problem": {
+      "attempts": "Versuche: {{min}} bis {{max}}.",
+      "backoff": "Die Wartezeit zwischen Versuchen: {{min}} bis {{max}} Sekunden.",
+      "connectErrorPath": "Verbinde den Pfad '{{branch}}' mit dem Schritt, der den Fehler behandelt.",
+      "noDisable": "{{label}}-Schritte können nicht ausgeschaltet werden.",
+      "noRetry": "{{label}}-Schritte können nicht wiederholen.",
+      "noTimeout": "{{label}}-Schritte haben kein Zeitlimit zum Einstellen.",
+      "onErrorMode": "{{label}}-Schritte können \"{{mode}}\" nicht nutzen.",
+      "timeout": "Das Zeitlimit ist größer als 0 und höchstens {{max}} Sekunden."
+    },
+    "setBy": "Gesetzt von {{names}}",
+    "subtitle": "Änderungen gelten beim Tippen; Speichern behält sie.",
+    "varsHint": "Ein Setzen-Schritt erstellt eine. Behaltene werden in die nächste Ausführung übernommen.",
+    "varsNeedEnd": "Füge einen Ende-Schritt hinzu, um Variablen für die nächste Ausführung zu behalten.",
+    "varsNone": "Noch keine. Ein Setzen-Schritt erstellt eine."
+  },
+  "sheet": {
+    "cancelledAt": "Abgebrochen bei {{step}}",
+    "close": "Ausführungsblatt schließen",
+    "executions_one": "{{count}} Ausführung",
+    "executions_other": "{{count}} Ausführungen",
+    "failedAt": "Fehlgeschlagen bei {{step}}",
+    "notReached_one": "{{count}} Schritt nicht erreicht",
+    "notReached_other": "{{count}} Schritte nicht erreicht",
+    "open": "Ausführungsblatt öffnen",
+    "runningAt": "Läuft · {{step}}",
+    "starting": "Startet…",
+    "tapStep": "tippe auf einen Schritt",
+    "waiting": "Wartet auf deine Freigabe"
+  },
+  "start": {
+    "agent": "Mit dem Agent erstellen",
+    "agentBody": "Sag dem Workflow-Builder, was passieren soll. Er fragt, was er braucht, und gibt dir einen Entwurf zum Prüfen.",
+    "artPrompt": "jeden Morgen…",
+    "back": "Automatisierungen",
+    "blank": "Leerer Workflow",
+    "blankBody": "Ein leerer Canvas. Wähle, wie er startet, dann füge Schritte hinzu.",
+    "subtitle": "Zeichne ihn auf dem Canvas oder lass den Agent ihn erstellen. Nichts läuft, bis du ihn speicherst.",
+    "templates": "Oder mit einer Vorlage beginnen",
+    "title": "Neuer Workflow"
+  },
+  "starter": {
+    "category": {
+      "Engineering": "Entwicklung",
+      "Personal": "Persönlich",
+      "Research": "Recherche",
+      "Support": "Support"
+    },
+    "digest": {
+      "blurb": "Durchsuche die Themen, denen du folgst, und erhalte ein kurzes Briefing mit Quellen.",
+      "description": "Durchsucht die Themen, denen du folgst, und schreibt ein kurzes Briefing mit Quellen.",
+      "inputs": {
+        "topics": "Wonach gesucht werden soll."
+      },
+      "name": "Täglicher Nachrichtenüberblick",
+      "steps": {
+        "brief": "Briefing schreiben",
+        "done": "Fertig",
+        "search": "Im Web suchen",
+        "start": "Täglich um 08:00"
+      },
+      "uses": "Ein Websuche-Tool"
+    },
+    "post": {
+      "blurb": "Ein Modell entwirft den Beitrag; nichts geht raus, bis du ihn freigibst.",
+      "description": "Entwirft einen Beitrag und sendet ihn erst nach deiner Freigabe.",
+      "inputs": {
+        "topic": "Worum es im Beitrag geht."
+      },
+      "messages": {
+        "approve": "Diesen Beitrag posten?"
+      },
+      "name": "Vor dem Posten freigeben",
+      "steps": {
+        "approve": "Beitrag freigeben",
+        "draft": "Beitrag entwerfen",
+        "dropped": "Nicht gepostet",
+        "post": "Posten",
+        "posted": "Gepostet",
+        "start": "Von Hand ausführen"
+      },
+      "uses": "Ein Posting-Tool (Slack, Linear…)"
+    },
+    "report": {
+      "blurb": "Python rechnet die Zahlen durch, ein Modell schreibt die Geschichte.",
+      "description": "Liest eine Tabelle, rechnet die Zahlen in Python durch und schreibt den Wochenbericht.",
+      "inputs": {
+        "csv_url": "Ein CSV-Export der Tabelle."
+      },
+      "name": "Wochenbericht aus einer Tabelle",
+      "steps": {
+        "crunch": "Zahlen durchrechnen",
+        "done": "Fertig",
+        "sheet": "Tabelle lesen",
+        "start": "Montags um 09:00",
+        "write": "Bericht schreiben"
+      },
+      "uses": "Ein CSV-Link · die Sandbox"
+    },
+    "triage": {
+      "blurb": "Ein Modell sortiert neue Tickets; dringende eröffnen nach deiner Freigabe ein Issue.",
+      "description": "Sortiert neue Tickets; dringende eröffnen nach deiner Freigabe ein Issue.",
+      "inputs": {
+        "tickets_url": "Wo die neuen Tickets aufgelistet sind (JSON)."
+      },
+      "messages": {
+        "approve": "Ein Issue für die dringenden Tickets eröffnen?"
+      },
+      "name": "Support-Tickets sortieren",
+      "steps": {
+        "approve": "Issue freigeben",
+        "done": "Fertig",
+        "is_urgent": "Etwas Dringendes?",
+        "open_issue": "Issue eröffnen",
+        "sort": "Tickets sortieren",
+        "start": "Alle 15 Minuten",
+        "tickets": "Neue Tickets lesen"
+      },
+      "uses": "Deine Helpdesk-API · ein Issue-Tracker-Tool"
+    },
+    "watch": {
+      "blurb": "Ruft stündlich eine Seite ab und meldet sich nur, wenn sie sich wirklich geändert hat.",
+      "description": "Ruft stündlich eine Seite ab und sagt, was sich geändert hat, nur wenn es so ist.",
+      "inputs": {
+        "url": "Die zu beobachtende Seite."
+      },
+      "name": "Seite auf Änderungen beobachten",
+      "steps": {
+        "changed": "Geändert?",
+        "page": "Seite lesen",
+        "remember": "Seite merken",
+        "report": "Änderung melden",
+        "start": "Stündlich",
+        "summary": "Sagen, was sich geändert hat",
+        "unchanged": "Keine Änderung"
+      },
+      "uses": "Beliebige öffentliche URL"
+    }
+  },
+  "starts": {
+    "manualHint": "Startet, wenn du auf Ausführen drückst. Füge in den Workflow-Einstellungen Eingaben hinzu, um zuerst danach gefragt zu werden.",
+    "webhook": "Webhook",
+    "webhookBlurb": "Wenn eine andere App die Adresse dieses Workflows aufruft. Noch nicht verfügbar.",
+    "workflowBlurb": "Wenn ein anderer deiner Workflows endet. Kommt in einem späteren Update."
+  },
+  "stateWrite": {
+    "added": "Hinzugefügt",
+    "messages_one": "{{count}} Nachricht zur Unterhaltung hinzugefügt.",
+    "messages_other": "{{count}} Nachrichten zur Unterhaltung hinzugefügt.",
+    "result": "Sein Ergebnis. Spätere Schritte lesen es von hier.",
+    "resultLooped": "Sein Ergebnis. Auch als Ausführung {{iteration}} ({{path}}) aufbewahrt, damit spätere Schritte jede Ausführung lesen können.",
+    "saved": "Gespeichert",
+    "set": "Gesetzt"
+  },
+  "status": {
+    "cancelled": "Abgebrochen",
+    "failed": "Fehlgeschlagen",
+    "pinned": "Angeheftet",
+    "queued": "In Warteschlange",
+    "running": "Läuft",
+    "skipped": "Übersprungen",
+    "succeeded": "Erfolgreich",
+    "waiting": "Wartet",
+    "waitingApproval": "Wartet auf Freigabe"
+  },
+  "stepDetail": {
+    "afterRetries_one": "nach {{count}} Wiederholung",
+    "afterRetries_other": "nach {{count}} Wiederholungen",
+    "allSteps": "Alle Schritte",
+    "execute": "Diesen Schritt ausführen",
+    "executeButton": "Ausführen",
+    "executeHint": "Nur dieser Schritt, mit den letzten Ausgaben der früheren Schritte",
+    "next": "Nächster Schritt",
+    "openStep": "{{step}} öffnen",
+    "pin": "Ausgabe anheften",
+    "pinHint": "Testausführungen nutzen diese Ausgabe wieder; Live-Ausführungen nie",
+    "previous": "Vorheriger Schritt",
+    "ranTimes": "{{count}}× ausgeführt",
+    "rerun": "Ab hier erneut ausführen",
+    "rerunBody": "Eine neue Testausführung startet hier mit dem Entwurf und nutzt, was die Schritte davor erzeugt haben. Diese Ausführung bleibt, wie sie war.",
+    "rerunButton": "Erneut ausführen",
+    "rerunConfirm": "Ab „{{step}}“ erneut ausführen?",
+    "rerunHint": "Eine Testausführung, die diese Ausführung bis hierhin wiederverwendet",
+    "runsOfStep": "Ausführungen dieses Schritts",
+    "test": "Test",
+    "testHint": "Testausführungen nutzen den Entwurf und deine angehefteten Ausgaben.",
+    "took": "nahm {{branch}}"
+  },
+  "stepWizard": {
+    "close": "Schritt-Editor schließen",
+    "name": "Name des Schritts",
+    "next": "Nächster Schritt im Workflow",
+    "nextTip": "Nächster Schritt im Workflow · {{n}} von {{total}}",
+    "prev": "Vorheriger Schritt im Workflow",
+    "prevTip": "Vorheriger Schritt im Workflow · {{n}} von {{total}}"
+  },
+  "summary": {
+    "approved": "Freigegeben",
+    "branchTaken": "Gewählter Zweig",
+    "copyUrl": "URL kopieren",
+    "exit": "Exit {{code}}",
+    "headers": "Antwort-Header",
+    "httpError": "Fehler",
+    "jsonAnswer": "JSON-Antwort",
+    "lines_one": "{{count}} Zeile",
+    "lines_other": "{{count}} Zeilen",
+    "noConsole": "keine Konsolenausgabe",
+    "noDecision": "Keine Entscheidung",
+    "none": "keine",
+    "pass": "Durchlauf {{iteration}}",
+    "plainText": "Text",
+    "ranInSandbox": "lief {{duration}} in der Sandbox",
+    "rejected": "Abgelehnt",
+    "response": "Antwort",
+    "size": "Größe",
+    "stderr": "stderr",
+    "stdout": "stdout",
+    "textAnswer": "Textantwort",
+    "toolCalls_one": "{{count}} Tool-Aufruf",
+    "toolCalls_other": "{{count}} Tool-Aufrufe",
+    "tree": {
+      "answer": "Antwort",
+      "output": "Ausgabe",
+      "responseBody": "Antwort-Body",
+      "result": "Ergebnis",
+      "runInputs": "Eingaben der Ausführung",
+      "startedBy": "Gestartet von"
+    },
+    "type": "Typ",
+    "variablesWritten": "Geschriebene Variablen",
+    "waited": "Gewartet"
+  },
+  "templateField": {
+    "insertValue": "Wert aus der Ausführung einfügen",
+    "more": "Mehr",
+    "nothing": "Noch nichts zu lesen: lege Eingaben in den Workflow-Einstellungen an, füge einen Setzen-Schritt hinzu oder verbinde einen Schritt davor.",
+    "pickValue": "Wähle einen zu prüfenden Wert",
+    "search": "Daten durchsuchen"
+  },
+  "templates": {
+    "cantRead": "Dieses Feld kann '{{path}}' nicht lesen",
+    "everyRun": "Jede Ausführung",
+    "field": {
+      "answer": "Antwort",
+      "body": "Body",
+      "case": "Gewählter Fall",
+      "comment": "Kommentar",
+      "contentType": "Content-Type",
+      "continue": "Läuft weiter",
+      "decision": "Entscheidung",
+      "durationMs": "Dauer (ms)",
+      "exitCode": "Exit-Code",
+      "iteration": "Durchlauf",
+      "messages": "Unterhaltung",
+      "model": "Modell",
+      "ok": "Erfolgreich",
+      "result": "Ergebnis",
+      "status": "Statuscode",
+      "stderr": "Fehler",
+      "stdout": "Ausgegebener Text",
+      "url": "URL",
+      "waitedSeconds": "Gewartete Sekunden"
+    },
+    "groupInputs": "Eingaben der Ausführung",
+    "groupVariables": "Variablen",
+    "hint": {
+      "any": "beliebig",
+      "list": "Liste",
+      "number": "Zahl",
+      "object": "Objekt",
+      "text": "Text",
+      "textOrObject": "Text / Objekt",
+      "yesNo": "ja / nein"
+    },
+    "run": "Ausführung {{index}}",
+    "sectionLast": "Letzte Ausführung",
+    "sectionRuns": "Ausführungen",
+    "sourceInput": "Eingabe der Ausführung",
+    "sourceState": "Variable",
+    "wholeResult": "Gesamtes Ergebnis"
+  },
+  "test": {
+    "noFinishedRun": "„Ab hier ausführen“ setzt eine beendete Ausführung fort, und dieser Workflow hat noch keine. Führe zuerst einen Test aus.",
+    "pinInvalid": "Noch kein gültiges JSON.",
+    "pinTooLarge": "Zu groß zum Anheften: {{size}} KiB JSON, höchstens {{max}} KiB.",
+    "pinType": "Gib die Ausgabe als JSON ein (null ist in Ordnung).",
+    "sample": {
+      "fromRun": "Aus der Ausführung {{when}}",
+      "fromTestRun": "Aus der Testausführung {{when}}",
+      "justNow": "Gerade ausgeführt",
+      "looking": "Suche nach der letzten Ausgabe…",
+      "notRun": "Noch nicht ausgeführt",
+      "running": "Läuft…",
+      "starting": "Testausführung startet…"
+    },
+    "startFailed": "Die Testausführung konnte nicht gestartet werden.",
+    "unsavedDraft": "Der Entwurf konnte nicht gespeichert werden, daher startete der Test nicht.",
+    "what": {
+      "continued": "Ab {{step}} (fortgesetzt)",
+      "draft": "Entwurf",
+      "from": "Ab {{step}}",
+      "step": "Schritt {{step}}"
+    }
+  },
+  "testSection": {
+    "cantPin": "Diese Art Schritt wählt einen Pfad und kann daher nicht angeheftet werden",
+    "hint": "Probier diesen Schritt allein aus, mit den letzten Ausgaben der früheren Schritte.",
+    "pinFromRun": "Testausführungen nutzen diese Ausgabe; Live-Ausführungen nie",
+    "pinNeedsOutput": "Führe den Schritt zuerst aus oder gib unter Ausgabe & Eingabe eine Ausgabe ein",
+    "pinTyped": "Testausführungen nutzen die eingegebene Ausgabe; Live-Ausführungen nie"
+  },
+  "time": {
+    "hoursAgo_one": "vor {{count}} h",
+    "hoursAgo_other": "vor {{count}} h",
+    "justNow": "gerade eben",
+    "minutesAgo_one": "vor {{count}} min",
+    "minutesAgo_other": "vor {{count}} min"
+  },
+  "timeline": {
+    "executions": "Ausführungen",
+    "followLive": "Live folgen",
+    "label": "Ausführungszeitleiste",
+    "noExecutions": "Diese Ausführung hat keine Einzelausführungen.",
+    "steps": "Schritte",
+    "waitingFirst": "Warte auf den Start des ersten Knotens…"
+  },
+  "toolArgs": {
+    "addOptional": "Optionales Argument hinzufügen",
+    "default": "{{value}} (Standard)",
+    "noArgs": "Dieses Tool nimmt keine Argumente.",
+    "noMatch": "Nichts passt.",
+    "noneNeeded": "Keine Argumente nötig. Füge unten optionale hinzu.",
+    "optional": "Optionale Argumente",
+    "removeNamed": "{{name}} entfernen",
+    "search": "Argumente suchen",
+    "unknown": "unbekannt",
+    "unknownHint": "Dieses Tool nimmt dieses Argument nicht."
+  },
+  "toolCalls": {
+    "none": "Keine Tool-Aufrufe."
+  },
+  "toolField": {
+    "choose": "Tool wählen",
+    "goneNote": "Dieses Tool ist nicht mehr verfügbar. Wähle ein anderes.",
+    "keptNote": "Server-Tools können gerade nicht aufgelistet werden; dieses Tool bleibt erhalten.",
+    "loadFailed": "Die Tool-Liste konnte nicht geladen werden.",
+    "loading": "Tools werden geladen…",
+    "noMatch": "Keine Tools passen.",
+    "noTools": "Keine Tools verfügbar.",
+    "none": "Kein Tool gewählt",
+    "retry": "Erneut versuchen",
+    "search": "Tools suchen",
+    "serverUnavailable": "Seine Tools können gerade nicht aufgelistet werden.",
+    "serversUnavailable": "Server-Tools können gerade nicht aufgelistet werden.",
+    "tools": "Tools"
+  },
+  "tools": {
+    "category": {
+      "change": "Ändert",
+      "destructive": "Kann löschen",
+      "read": "Liest"
+    },
+    "groupBuiltin": "Integriert",
+    "server": {
+      "changed": "Seine Tools haben sich geändert: prüf sie unter Plugins",
+      "failed": "Antwortet nicht",
+      "overRunCap": "Über dem Server-Limit",
+      "refused": "Verbindung abgelehnt",
+      "timeout": "Zeitüberschreitung",
+      "tooManyTools": "Hat zu viele Tools",
+      "unavailable": "Gerade nicht verfügbar"
+    }
+  },
+  "tree": {
+    "item": "Element {{index}}",
+    "showAll_one": "Alle {{count}} anzeigen",
+    "showAll_other": "Alle {{count}} anzeigen",
+    "showLess": "Weniger anzeigen",
+    "showMore": "Mehr anzeigen",
+    "showMoreChars_one": "Mehr anzeigen · {{chars}} Zeichen",
+    "showMoreChars_other": "Mehr anzeigen · {{chars}} Zeichen",
+    "showNextMore_one": "{{count}} weiteres anzeigen",
+    "showNextMore_other": "{{count}} weitere anzeigen",
+    "shownOf": "{{shown}} von {{total}}"
+  },
+  "trigger": {
+    "manual": "Manuell",
+    "schedule": "Zeitplan"
+  },
+  "validate": {
+    "addEnd": "Füge einen Ende-Schritt hinzu: er legt fest, was die Ausführung zurückgibt.",
+    "addTrigger": "Füge einen Auslöser hinzu: dort startet eine Ausführung.",
+    "branchGone": "Zweig '{{branch}}' existiert nicht mehr.",
+    "branchTwice": "Zweig '{{branch}}' führt zu zwei Schritten.",
+    "connectedTwice": "Diese Schritte sind doppelt verbunden.",
+    "cycle": "Zyklus {{cycle}} läuft nicht über 'continue' einer Schleife.",
+    "defaultType": "Der Standardwert muss vom Typ {{type}} sein.",
+    "descriptionMax": "Die Beschreibung hat höchstens {{max}} Zeichen.",
+    "edgeMissingStep": "Verbindung {{index}} verbindet einen Schritt, der nicht existiert.",
+    "endNoOut": "Ein Ende-Schritt hat keinen Ausgang.",
+    "idPattern": "Beginne die ID mit einem Buchstaben; dann Buchstaben, Ziffern, _ oder -.",
+    "idTaken": "ID '{{id}}' wird von einem anderen Schritt verwendet.",
+    "identifier": "'{{name}}': nur Buchstaben, Ziffern und _, nicht mit einer Ziffer beginnend.",
+    "inputName": "Eine Eingabe braucht einen Namen.",
+    "inputTwice": "Eingabe '{{name}}' ist doppelt deklariert.",
+    "intoTrigger": "Nichts darf in den Auslöser führen.",
+    "jsonSchema": "Gib der JSON-Ausgabe ein Schema.",
+    "keptTwice": "'{{name}}' wird mehr als einmal behalten.",
+    "kindUnavailable": "{{label}}-Schritte können auf diesem Server nicht laufen.",
+    "labelMax": "Die Bezeichnung hat höchstens {{max}} Zeichen.",
+    "loopContinue": "Eine Schleife braucht eine 'continue'-Verbindung zurück in ihren Rumpf.",
+    "maxEdges": "Ein Workflow hat höchstens {{max}} Verbindungen.",
+    "maxInputs": "Höchstens {{max}} Eingaben.",
+    "maxSteps": "Ein Workflow hat höchstens {{max}} Schritte.",
+    "name": "Gib dem Workflow einen Namen.",
+    "nameMax": "Der Name hat höchstens {{max}} Zeichen.",
+    "needBranch": "Seine Verbindungen brauchen einen Zweig: {{branches}}.",
+    "noBranch": "'{{id}}' verzweigt nicht.",
+    "notAStep": "'{{step}}' ist kein Schritt in diesem Workflow.",
+    "notLlmStep": "'{{thread}}' ist kein LLM-Schritt in diesem Workflow.",
+    "notVariable": "'{{name}}' ist keine Variable: kein Setzen-Schritt schreibt sie.",
+    "oneTrigger": "Ein Workflow hat genau einen Auslöser.",
+    "ownContext": "Ein Schritt kann seine eigene Ausgabe nicht als Kontext nutzen.",
+    "pickType": "Wähle einen Typ.",
+    "reservedKey": "'{{key}}' ist für die Daten aus früheren Schritten reserviert.",
+    "undeclaredInput": "'{{path}}' liest eine nicht deklarierte Eingabe '{{name}}'.",
+    "unknownKind": "Unbekannte Schrittart '{{kind}}'.",
+    "unknownStep": "'{{path}}' liest einen unbekannten Schritt '{{name}}'.",
+    "unreachable": "Vom Auslöser aus nicht erreichbar: verbinde etwas damit."
+  },
+  "valuePanel": {
+    "copyAs": "{{title}} als JSON kopieren",
+    "empty": "Hier ist nichts.",
+    "showAs": "{{title}} anzeigen als"
+  },
+  "values": {
+    "items_one": "{{count}} Element",
+    "items_other": "{{count}} Elemente",
+    "keys_one": "{{count}} Schlüssel",
+    "keys_other": "{{count}} Schlüssel",
+    "loose": {
+      "boolean": "true/false",
+      "empty": "leer",
+      "list": "eine Liste",
+      "number": "eine Zahl",
+      "object": "ein Objekt",
+      "template": "Text mit Platzhaltern",
+      "text": "Text"
+    },
+    "no": "Nein",
+    "notType": "Das ist kein(e) {{type}}.",
+    "writeBoolean": "Schreib true oder false.",
+    "writeJson": "Schreib gültiges JSON für ein(e) {{type}}.",
+    "yes": "Ja"
+  },
+  "view": {
+    "resizePanel": "Ausführungsbereich anpassen",
+    "tabs": {
+      "input": "Eingabe",
+      "output": "Ausgabe",
+      "saved": "Gespeichert",
+      "toolCalls": "Tool-Aufrufe"
+    },
+    "valueMode": {
+      "raw": "Rohes JSON",
+      "tree": "Baum"
+    }
+  },
+  "viewPage": {
+    "cancelFailed": "Ausführung konnte nicht abgebrochen werden",
+    "copyFailed": "Kopieren fehlgeschlagen",
+    "deleteBody": "Seine Versionen und sein gesamter Ausführungsverlauf werden mitgelöscht. Laufende Ausführungen werden abgebrochen. Das kann nicht rückgängig gemacht werden.",
+    "deleteFailed": "Der Workflow wurde nicht gelöscht",
+    "deleteTitle": "„{{name}}“ löschen?",
+    "deleteTitleUnnamed": "Diesen Workflow löschen?",
+    "deleted": "Workflow gelöscht",
+    "loadingGraph": "Graph wird geladen",
+    "loadingRun": "Ausführung wird geladen",
+    "noDefinition": "Dieser Workflow hat noch keine Definition.",
+    "outputCopied": "Schrittausgabe kopiert",
+    "pauseFailed": "Zeitplan konnte nicht pausiert werden",
+    "resumeFailed": "Zeitplan konnte nicht fortgesetzt werden",
+    "runIdCopied": "Ausführungs-ID kopiert",
+    "testRunTip": "Noch nicht live: das führt einen Test des Entwurfs aus"
+  },
+  "viewStates": {
+    "loadError": "Dieser Workflow konnte nicht geöffnet werden",
+    "loading": "Workflow wird geladen",
+    "noRuns": "Noch keine Ausführungen",
+    "noRunsLong": "Führe den Workflow aus, um zu sehen, wie jeder Knoten bei der Arbeit aufleuchtet. Jede Ausführung wird aufbewahrt, mit Eingabe, Ausgabe und Tool-Aufrufen jedes Schritts, damit du später darauf zurückkommen kannst.",
+    "noRunsShort": "Führe ihn aus, um jeden Schritt aufleuchten zu sehen.",
+    "runNow": "Jetzt ausführen"
+  },
+  "wizard": {
+    "settings": {
+      "general": "Allgemein",
+      "inputs": "Eingaben",
+      "notify": "Benachrichtigungen",
+      "vars": "Variablen"
+    },
+    "step": {
+      "data": "Ausgabe & Eingabe",
+      "runs": "Wann er läuft",
+      "schedule": "Zeitplan",
+      "setup": "Einrichtung",
+      "starts": "Start",
+      "test": "Test",
+      "workflow": "Workflow"
+    }
+  },
+  "workflowPicker": {
+    "find": "Workflow suchen…",
+    "gone": "Dieser Workflow existiert nicht mehr. Wähle einen deiner Workflows.",
+    "live": "Live · v{{n}}",
+    "loadFailed": "Deine Workflows konnten nicht geladen werden.",
+    "loading": "Deine Workflows werden geladen…",
+    "noMatch": "Kein Workflow passt.",
+    "none": "Du hast noch keine anderen Workflows.",
+    "notLive": "Noch nicht live",
+    "notLiveNote": "Er ist noch nicht live: nur seine Live-Ausführungen starten diesen.",
+    "pick": "Workflow wählen",
+    "self": "Ein Workflow kann nicht nach sich selbst starten. Wähle einen anderen.",
+    "yours": "Deine Workflows"
+  },
+  "ws": {
+    "addNoteTip": "Notiz hinzufügen",
+    "addNoteTipBody": "Markdown für alle, die das als Nächstes bearbeiten. Wird nie ausgeführt, nie verbunden.",
+    "addStep": "Schritt hinzufügen",
+    "addStepTip": "Schritt hinzufügen",
+    "addStepTipBody": "Nach dem gewählten Schritt. Oder zieh einen aus der Liste auf den Canvas oder eine Verbindung.",
+    "cantConnect": "Verbinden nicht möglich",
+    "cantPlace": "Kann dort nicht hinzugefügt werden",
+    "clearBody": "Alle Schritte und Verbindungen werden entfernt. Rückgängig (Ctrl+Z) holt sie zurück, bis du die Seite verlässt.",
+    "clearTitle": "Canvas leeren?",
+    "closeHistory": "Verlauf schließen",
+    "commands": "Befehle",
+    "conflictBody": "Er wurde nach dem Öffnen in einem anderen Tab oder Fenster gespeichert, daher werden deine Änderungen hier nicht mehr gespeichert. Lade neu, um mit dem neuesten Entwurf weiterzumachen; Änderungen seit dem letzten Speichern gehen verloren.",
+    "conflictTitle": "Dieser Workflow wurde anderswo geändert",
+    "discard": "Verwerfen",
+    "discardBody": "Der Entwurf aus dem Chat, seine Testausführungen und sein Auslöser werden gelöscht. Das kann nicht rückgängig gemacht werden.",
+    "discardFailed": "Der Entwurf wurde nicht verworfen",
+    "discardTitle": "Diesen Entwurf verwerfen?",
+    "discarded": "Entwurf verworfen",
+    "draftSaveFailed": "Der Entwurf wurde nicht gespeichert",
+    "draftSaved": "Entwurf gespeichert",
+    "draftSavedBody": "Er ist jetzt bei deinen Workflows. Veröffentliche ihn, damit er läuft.",
+    "editStep": "Schritt bearbeiten",
+    "editTheStep": "Den Schritt bearbeiten",
+    "everythingElse": "Alles andere",
+    "historySubtitle": "Jede Veröffentlichung ist eine Version. Ausführungen nutzen die Live-Version.",
+    "keepEditing": "Weiter bearbeiten",
+    "leave": "Verlassen",
+    "leaveBody": "Deine letzten Änderungen sind noch nicht beim Server angekommen. Wenn du jetzt gehst, versucht der Builder sie beim Verlassen noch zu speichern.",
+    "leaveTitle": "Verlassen, bevor deine Änderungen gespeichert sind?",
+    "loadingCanvas": "Canvas wird geladen",
+    "notNow": "Nicht jetzt",
+    "notPinned": "Nicht angeheftet",
+    "notPublished": "Nicht veröffentlicht",
+    "notUnpinned": "Nicht gelöst",
+    "nothingToPin": "Noch nichts zum Anheften",
+    "nothingToPinBody": "Führe den Schritt zuerst aus oder gib unter Ausgabe & Eingabe eine Ausgabe ein.",
+    "nothingToPublish": "Nichts Neues zu veröffentlichen",
+    "notifyFailed": "Die Benachrichtigungseinstellung wurde nicht gespeichert",
+    "openNamed": "{{name}} öffnen",
+    "pinned": "Ausgabe von {{name}} angeheftet",
+    "pinnedBody": "Testausführungen nutzen sie; Live-Ausführungen nie.",
+    "previewFailed": "Version {{n}} konnte nicht geladen werden.",
+    "previewLabel": "Version {{n}}, schreibgeschützt",
+    "publishFailed": "Der Workflow wurde nicht veröffentlicht",
+    "published": "Version {{n}} veröffentlicht",
+    "publishedBody": "Ausführen ▸ und der Zeitplan nutzen sie jetzt. Bearbeite ruhig weiter: der Entwurf bleibt getrennt.",
+    "reload": "Neu laden",
+    "reloadFailed": "Neu laden fehlgeschlagen",
+    "reloadFailedBody": "Der Workflow konnte nicht gelesen werden. Versuch es gleich noch einmal.",
+    "replaceDraft": "Entwurf ersetzen",
+    "restore": "Wiederherstellen",
+    "restoreBody": "Version {{n}} ersetzt den Entwurf, den du bearbeitest. Für Ausführungen und den Zeitplan ändert sich nichts, bis du veröffentlichst, und jede Version bleibt im Verlauf.",
+    "restoreBodyLive": "Version {{n}} ersetzt den Entwurf, den du bearbeitest. Für Ausführungen und den Zeitplan ändert sich nichts, bis du veröffentlichst (Version {{live}} bleibt live), und jede Version bleibt im Verlauf.",
+    "restoreTitle": "Version {{n}} in den Entwurf übernehmen?",
+    "restoreUnpublished": "Die unveröffentlichten Änderungen des Entwurfs werden ersetzt.",
+    "restored": "Version {{n}} ist im Entwurf",
+    "restoredBody": "Sie ist erst live, wenn du veröffentlichst. Jede Version ist weiterhin im Verlauf.",
+    "settings": "Workflow-Einstellungen",
+    "testNotStarted": "Der Test wurde nicht gestartet",
+    "thisWorkflow": "dieser Workflow",
+    "unavailable": "{{name}} ist nicht verfügbar",
+    "unavailableBody": "Dieser Schritt kann auf diesem Server nicht laufen.",
+    "unpinned": "{{name}} gelöst",
+    "versionLive": "Version {{n}} ist live."
+  },
+  "zoom": {
+    "in": "Vergrößern",
+    "label": "Zoom",
+    "out": "Verkleinern"
+  }
+}

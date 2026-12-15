@@ -12,6 +12,7 @@ import {
   Search,
   Trash2,
 } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 import { cn } from "@/shared/lib/utils";
 import type { Agent } from "@/shared/lib/types";
@@ -26,6 +27,7 @@ import {
 import { SoftPanel } from "@/shared/ui/surfaces";
 import { ToolbarButton } from "@/shared/ui/toolbar-button";
 import {
+  GALLERY_SCOPE_KEYS,
   GALLERY_SCOPES,
   cardFacts,
   filterAgentCards,
@@ -68,6 +70,7 @@ export function AgentsIndex({
   onExport: (agent: Agent) => void;
   onDelete: (agent: Agent) => void;
 }) {
+  const { t } = useTranslation(["agents", "common"]);
   const reduceMotion = useReducedMotion();
   const models = useModelOptions();
   const [query, setQuery] = useState("");
@@ -88,7 +91,7 @@ export function AgentsIndex({
   const firstAgent = scope === "mine" && counts.mine === 0 && !query.trim();
 
   return (
-    <section className="space-y-5" aria-label="Agents">
+    <section className="space-y-5" aria-label={t("gallery.title")}>
       <div className="flex items-center gap-1.5">
         <div className="relative min-w-0 flex-1">
           <Search
@@ -100,8 +103,8 @@ export function AgentsIndex({
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search agents…"
-            aria-label="Search agents"
+            placeholder={t("gallery.searchPlaceholder")}
+            aria-label={t("gallery.searchLabel")}
             className="h-9 w-full rounded-xl border border-border/60 bg-background/60 pl-9 pr-3 text-sm text-foreground placeholder:text-muted-foreground focus-ring"
           />
         </div>
@@ -109,7 +112,11 @@ export function AgentsIndex({
         <DropdownMenu modal={false}>
           <DropdownMenuTrigger asChild>
             <ToolbarButton
-              label={scope === "all" ? "Filter agents" : `Filter: ${GALLERY_SCOPES.find((s) => s.id === scope)?.label}`}
+              label={
+                scope === "all"
+                  ? t("gallery.filter.label")
+                  : t("gallery.filter.active", { scope: t(GALLERY_SCOPE_KEYS[scope]) })
+              }
               marked={scope !== "all"}
             >
               <ListFilter className="h-[17px] w-[17px]" aria-hidden />
@@ -117,20 +124,20 @@ export function AgentsIndex({
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-48 rounded-xl p-1" onCloseAutoFocus={(event) => event.preventDefault()}>
             <DropdownMenuLabel className="px-2.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-              Show
+              {t("gallery.filter.show")}
             </DropdownMenuLabel>
             {GALLERY_SCOPES.map((s) => {
-              const on = scope === s.id;
+              const on = scope === s;
               return (
                 <DropdownMenuItem
-                  key={s.id}
+                  key={s}
                   role="menuitemradio"
                   aria-checked={on}
-                  onSelect={() => setScope(s.id)}
+                  onSelect={() => setScope(s)}
                   className={cn("gap-2.5 rounded-lg px-2.5 py-2 text-[13px]", on && "font-medium text-foreground")}
                 >
-                  <span className="flex-1">{s.label}</span>
-                  <span className="text-xs tabular-nums text-muted-foreground">{counts[s.id]}</span>
+                  <span className="flex-1">{t(GALLERY_SCOPE_KEYS[s])}</span>
+                  <span className="text-xs tabular-nums text-muted-foreground">{counts[s]}</span>
                   <Check className={cn("text-primary", on ? "opacity-100" : "opacity-0")} aria-hidden />
                 </DropdownMenuItem>
               );
@@ -145,18 +152,16 @@ export function AgentsIndex({
             <Bot size={18} aria-hidden />
           </span>
           <p className="text-sm font-semibold text-foreground">
-            {firstAgent ? "Build your first agent" : "No agents match"}
+            {firstAgent ? t("gallery.empty.firstTitle") : t("gallery.empty.noMatchTitle")}
           </p>
           <p className="mx-auto mt-1 max-w-sm text-sm text-muted-foreground">
-            {firstAgent
-              ? "Give it its own instructions, model, tools, skills and sub-agents. It appears in your chat's agent picker as soon as it is created."
-              : "Try a different search, or switch the filter back to All."}
+            {firstAgent ? t("gallery.empty.firstBody") : t("gallery.empty.noMatchBody")}
           </p>
           {/* The empty state carries its own action rather than pointing at a
               button somewhere else on the page. */}
           {firstAgent && canAuthor ? (
             <button type="button" data-tour="agents-new" onClick={onCreate} className={cn(PRIMARY_BUTTON, "mt-5")}>
-              <Plus className="h-4 w-4" aria-hidden /> New agent
+              <Plus className="h-4 w-4" aria-hidden /> {t("gallery.newAgent")}
             </button>
           ) : null}
         </SoftPanel>
@@ -179,7 +184,11 @@ export function AgentsIndex({
                 <button
                   type="button"
                   onClick={() => onOpen(agent)}
-                  aria-label={`${agent.name}, ${card.custom ? "custom" : "platform"} agent`}
+                  aria-label={
+                    card.custom
+                      ? t("gallery.card.customLabel", { name: agent.name })
+                      : t("gallery.card.platformLabel", { name: agent.name })
+                  }
                   aria-describedby={agent.description ? `agent-card-desc-${agent.id}` : undefined}
                   className={cn(
                     // A card of its own on the page: a surface, a hairline
@@ -218,7 +227,7 @@ export function AgentsIndex({
                   ) : null}
                   {facts.length ? (
                     <ul
-                      aria-label="Made of"
+                      aria-label={t("gallery.card.madeOf")}
                       className="mt-auto flex flex-wrap gap-1.5 border-t border-border/50 pt-3 text-[11px] tabular-nums text-muted-foreground"
                     >
                       {facts.map((fact) => (
@@ -238,7 +247,7 @@ export function AgentsIndex({
                     <DropdownMenuTrigger asChild>
                       <button
                         type="button"
-                        aria-label={`Actions for ${agent.name}`}
+                        aria-label={t("gallery.card.actions", { name: agent.name })}
                         className="absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground transition-[color,background-color,transform] duration-200 ease-out group-hover/card:-translate-y-0.5 motion-reduce:transform-none hover:bg-muted hover:text-foreground focus-ring data-[state=open]:bg-muted data-[state=open]:text-foreground [@media(pointer:coarse)]:size-11"
                       >
                         <MoreHorizontal size={16} aria-hidden />
@@ -246,17 +255,17 @@ export function AgentsIndex({
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end">
                       <DropdownMenuItem onSelect={() => onEdit(agent)}>
-                        <Pencil aria-hidden /> Edit
+                        <Pencil aria-hidden /> {t("common:actions.edit")}
                       </DropdownMenuItem>
                       <DropdownMenuItem onSelect={() => onDuplicate(agent)}>
-                        <Copy aria-hidden /> Duplicate
+                        <Copy aria-hidden /> {t("gallery.card.duplicate")}
                       </DropdownMenuItem>
                       <DropdownMenuItem onSelect={() => onExport(agent)}>
-                        <Download aria-hidden /> Export
+                        <Download aria-hidden /> {t("gallery.card.export")}
                       </DropdownMenuItem>
                       <DropdownMenuSeparator />
                       <DropdownMenuItem variant="destructive" onSelect={() => onDelete(agent)}>
-                        <Trash2 aria-hidden /> Delete
+                        <Trash2 aria-hidden /> {t("common:actions.delete")}
                       </DropdownMenuItem>
                     </DropdownMenuContent>
                   </DropdownMenu>

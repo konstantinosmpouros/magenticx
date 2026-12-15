@@ -1,0 +1,102 @@
+{
+  "kinds": {
+    "image": "Immagine",
+    "word": "Documento Word",
+    "excel": "Cartella di lavoro Excel",
+    "powerpoint": "Presentazione PowerPoint",
+    "legacyOffice": "File Office legacy",
+    "code": "Codice",
+    "text": "Testo",
+    "file": "File"
+  },
+  "reasons": {
+    "tooLarge": "L'anteprima è disattivata per i file più grandi di {{size}} MB.",
+    "imageViewer": "Le immagini usano il visualizzatore della chat.",
+    "legacyOffice": "Questo formato Office legacy non può essere visualizzato in modo affidabile nel browser.",
+    "unsupported": "L'anteprima non è disponibile per questo tipo di file."
+  },
+  "subtitle": {
+    "pages_one": "{{count}} pagina",
+    "pages_many": "{{count}} pagine",
+    "pages_other": "{{count}} pagine",
+    "slides_one": "{{count}} slide",
+    "slides_many": "{{count}} slide",
+    "slides_other": "{{count}} slide",
+    "sheets_one": "{{count}} foglio",
+    "sheets_many": "{{count}} fogli",
+    "sheets_other": "{{count}} fogli"
+  },
+  "preview": {
+    "unknownFile": "File sconosciuto",
+    "copied": "Copiato",
+    "download": "Scarica",
+    "close": "Chiudi anteprima",
+    "opening": "Apertura dell'anteprima…",
+    "openingPdf": "Apertura del PDF…",
+    "downloadOriginal": "Scarica il file originale",
+    "unavailable": "Anteprima non disponibile",
+    "unavailableForAttachment": "L'anteprima non è disponibile per questo allegato.",
+    "unavailableLocal": "L'anteprima {{kind}} non è disponibile per i file locali finché non vengono caricati.",
+    "failed": "Anteprima non riuscita.",
+    "openNatively": "Scarica questo file per aprirlo nella sua applicazione.",
+    "notRendered": "Impossibile visualizzare questo file nel browser.",
+    "csvCapped": "Mostro le prime {{count}} righe. Scarica il file per vederlo tutto.",
+    "pdfPassword": "Questo PDF è protetto da password.",
+    "pdfFailed": "Impossibile aprire questo PDF.",
+    "pdfControls": "Controlli PDF",
+    "previousPage": "Pagina precedente",
+    "nextPage": "Pagina successiva",
+    "zoom": "Zoom",
+    "zoomOut": "Riduci",
+    "zoomIn": "Ingrandisci",
+    "page": "Pagina {{page}}",
+    "sheet": "Foglio {{name}}",
+    "sheets": "Fogli",
+    "noSheets": {
+      "title": "Niente da mostrare",
+      "description": "Questa cartella di lavoro non ha fogli visibili."
+    },
+    "capNote": {
+      "rows": "Mostro le prime {{rows}} righe: scarica il file per il resto.",
+      "cols": "Mostro le prime {{cols}} colonne: scarica il file per il resto.",
+      "both": "Mostro le prime {{rows}} righe e le prime {{cols}} colonne: scarica il file per il resto."
+    }
+  },
+  "toasts": {
+    "attachmentTooLarge": "Allegato troppo grande",
+    "someNotAdded": {
+      "title": "Alcuni file non aggiunti",
+      "description": "Aggiunti solo {{added}} file. Massimo {{max}} file per messaggio ({{excluded}} esclusi)."
+    },
+    "maxReached": {
+      "title": "Numero massimo di file raggiunto",
+      "description": "Puoi allegare al massimo {{max}} file per messaggio"
+    },
+    "filesTooLarge": "File troppo grandi",
+    "attached": {
+      "title": "File allegati",
+      "description_one": "{{count}} file incollato aggiunto",
+      "description_many": "{{count}} file incollati aggiunti",
+      "description_other": "{{count}} file incollati aggiunti"
+    },
+    "someAttached": {
+      "title": "Alcuni file allegati",
+      "description": "{{added}} file aggiunti, {{excluded}} esclusi (limite di file raggiunto)"
+    },
+    "notAttached": {
+      "title": "File non allegati",
+      "description": "Impossibile aggiungere {{excluded}} file (limite di file raggiunto)"
+    },
+    "downloadUnavailable": "Download non disponibile",
+    "signInToDownload": "Devi accedere per scaricare gli allegati",
+    "cannotDownload": "Questo allegato non può essere scaricato",
+    "downloadStarting": {
+      "title": "Download in avvio",
+      "description": "Preparazione di {{name}}"
+    },
+    "downloadFailed": {
+      "title": "Download non riuscito",
+      "description": "Impossibile scaricare il file. Riprova."
+    }
+  }
+}

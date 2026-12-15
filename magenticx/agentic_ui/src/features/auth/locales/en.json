@@ -1,0 +1,165 @@
+{
+  "accounts": {
+    "label": "Accounts",
+    "signedOut": "Signed out — select to sign in again",
+    "cap_one": "You can be signed in to at most {{count}} account — you'll be asked to sign out of one.",
+    "cap_other": "You can be signed in to at most {{count}} accounts — you'll be asked to sign out of one.",
+    "add": "Add another account"
+  },
+  "login": {
+    "documentTitle": "Sign in · mAgenticX",
+    "tagline": "The workspace where AI agents plan, delegate and deliver.",
+    "highlights": {
+      "plansTitle": "Plans you can follow",
+      "plansBody": "Hand over a goal and watch each step get ticked off as it runs.",
+      "agentsTitle": "Agents and sub-agents",
+      "agentsBody": "Specialists take on the parts side by side, mapped live as they run.",
+      "filesTitle": "Your files, in context",
+      "filesBody": "Share documents and the agents read, search and build on them."
+    },
+    "eyebrowWelcome": "Welcome",
+    "eyebrowAccounts": "Accounts",
+    "title": "Sign in",
+    "titleAdd": "Add another account",
+    "subtitle": "Use your organization's Microsoft account to continue.",
+    "subtitleAdd": "Choose the Microsoft account to add. You'll stay signed in to this one.",
+    "ssoTitle": "Microsoft sign-in",
+    "sso": {
+      "failed": "Microsoft sign-in did not complete. Please try again.",
+      "denied": "This Microsoft account isn't authorized to access mAgenticX. Contact an administrator to request access.",
+      "conflict": "This Microsoft account matches an existing account that hasn't been linked yet. Contact an administrator.",
+      "disabled": "Your account is disabled. Contact an administrator.",
+      "unknown": "Sign-in could not be completed."
+    },
+    "deletion": {
+      "title": "Your account is scheduled for deletion",
+      "onDate": "It will be permanently deleted on {{date}}. Sign in before then to cancel.",
+      "noDate": "Sign in before the deletion date to cancel."
+    },
+    "signIn": "Sign in with Microsoft",
+    "redirecting": "Redirecting to Microsoft…",
+    "secure": "Secure single sign-on with Microsoft Entra ID",
+    "cancelAdd": "Cancel — back to my workspace",
+    "noAccess": "Don't have access yet? Ask your administrator to add you.",
+    "legal": "Legal",
+    "terms": "Terms & Conditions",
+    "privacy": "Privacy Policy",
+    "language": "Language"
+  },
+  "accountLimit": {
+    "title": "Choose an account to log out",
+    "body_one": "You're already logged in to {{count}} account. Log out of one to add a new account.",
+    "body_other": "You're already logged in to {{count}} accounts. Log out of one to add a new account.",
+    "current": "(current)",
+    "confirm": "Log out and continue",
+    "signOutFailed": "Could not sign out of that account",
+    "tryAgain": "Please try again."
+  },
+  "switching": {
+    "title": "Switching accounts",
+    "wait": "Please wait",
+    "failedTitle": "Could not switch accounts",
+    "goToSignIn": "Go to sign in",
+    "noSession": "The switch did not return a session.",
+    "signInAgain": "Please sign in again.",
+    "signingInAs": "Signing in as {{name}}"
+  },
+  "session": {
+    "unreachableTitle": "Can't reach the server",
+    "unreachableBody": "You'll be signed back in as soon as the connection returns.",
+    "expiredTitle": "Session expired",
+    "expiredBody": "Please sign in again."
+  },
+  "welcome": {
+    "dialog": "Welcome to {{product}}",
+    "skip": "Skip intro",
+    "progress": "Part {{current}} of {{total}}",
+    "companion": "Your companion",
+    "helloName": "Hi, {{name}}.",
+    "hello": "Hi there.",
+    "helloBody": "I'm your companion. I live here with your agents, and I'd love to show you around.",
+    "helloNext": "Nice to meet you",
+    "interestsTitle": "What brings you here?",
+    "interestsBody": "Pick a few. I'll line up the right agents for you.",
+    "continue": "Continue",
+    "skipForNow": "Skip for now",
+    "themeTitle": "Choose your light.",
+    "themeBody": "The whole workspace follows it, and so do I.",
+    "themeNext": "Looks good",
+    "teamTitle": "Your team is ready.",
+    "teamBody": "Omni and everything around it: your agents, knowledge, automations, plugins and voice.",
+    "teamHint": "Tap a star to see what it can do.",
+    "enter": "Take me in",
+    "starDetail": "{{name}}: what it can do",
+    "forYou": "For you",
+    "interests": {
+      "code": {
+        "label": "Write and review code",
+        "example1": "Review my last pull request",
+        "example2": "Find the bug in this function"
+      },
+      "research": {
+        "label": "Research a topic",
+        "example1": "What's new in RAG this month?",
+        "example2": "Compare three vector databases"
+      },
+      "writing": {
+        "label": "Write and translate",
+        "example1": "Draft a reply to this email",
+        "example2": "Translate this page into Greek"
+      },
+      "plans": {
+        "label": "Plan trips and events",
+        "example1": "Plan three relaxed days in Chania",
+        "example2": "Find a quiet beach near Athens"
+      },
+      "data": {
+        "label": "Work with data",
+        "example1": "Chart last quarter's sales",
+        "example2": "Clean up this spreadsheet"
+      },
+      "explore": {
+        "label": "Just look around"
+      },
+      "everyday1": "Summarise this PDF for me"
+    },
+    "areas": {
+      "omni": {
+        "line": "Your everyday assistant"
+      },
+      "agents": {
+        "name": "Your agents & knowledge",
+        "line": "Build agents, give them your knowledge base",
+        "detail1": "Build an agent with its own job, model and tools",
+        "detail2": "Give it your documents to answer from"
+      },
+      "automations": {
+        "name": "Automations",
+        "line": "Scheduled tasks and workflows that run for you",
+        "detail1": "Run a prompt every morning, or on any schedule",
+        "detail2": "Chain agents into a workflow"
+      },
+      "plugins": {
+        "name": "Plugins",
+        "line": "Skills and MCP servers your agents can use",
+        "detail1": "Teach your agents new skills",
+        "detail2": "Connect MCP servers and use their tools"
+      },
+      "voice": {
+        "name": "Voice",
+        "line": "Talk to your agents instead of typing",
+        "detail1": "Have a live voice conversation",
+        "detail2": "Dictate a message instead of typing it"
+      }
+    },
+    "themes": {
+      "daylight": "Daylight",
+      "obsidian": "Obsidian",
+      "carbon": "Carbon",
+      "aurora": "Aurora",
+      "sunset": "Sunset",
+      "sage": "Sage",
+      "citrus": "Citrus"
+    }
+  }
+}

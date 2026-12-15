@@ -16,9 +16,11 @@
 import * as React from "react";
 import { CalendarDays } from "lucide-react";
 import type { Matcher } from "react-day-picker";
+import { useTranslation } from "react-i18next";
 
 import type { PickerSurface } from "@/shared/lib/types";
-import { formatDateLabel, parseDateValue, toDateValue } from "@/shared/lib/utils";
+import { useFormatters } from "@/shared/hooks/useFormatters";
+import { parseDateValue, toDateValue } from "@/shared/lib/utils";
 import { Calendar } from "@/shared/ui/calendar";
 import { Popover, PopoverTrigger } from "@/shared/ui/popover";
 import { PickerContent, PickerTrigger } from "@/shared/ui/picker-trigger";
@@ -52,12 +54,15 @@ export function DatePicker({
   max,
   disabled,
   invalid,
-  placeholder = "Pick a date",
+  placeholder: placeholderProp,
   "aria-label": ariaLabel,
   "aria-describedby": describedBy,
   className,
   surface,
 }: DatePickerProps) {
+  const { t } = useTranslation("common");
+  const placeholder = placeholderProp ?? t("datePicker.placeholder");
+  const format = useFormatters();
   const [open, setOpen] = React.useState(false);
   const selected = parseDateValue(value);
   const first = parseDateValue(min);
@@ -72,7 +77,11 @@ export function DatePicker({
         <PickerTrigger
           id={id}
           icon={CalendarDays}
-          display={selected ? formatDateLabel(selected) : ""}
+          display={
+            selected
+              ? format.date(selected, { weekday: "short", month: "short", day: "numeric", year: "numeric" })
+              : ""
+          }
           placeholder={placeholder}
           disabled={disabled}
           invalid={invalid}

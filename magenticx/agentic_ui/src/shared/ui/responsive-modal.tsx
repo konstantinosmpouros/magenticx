@@ -1,5 +1,6 @@
 import type { ElementType, ReactNode } from "react";
 import { ArrowLeft } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/shared/ui/dialog";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/shared/ui/sheet";
@@ -38,13 +39,14 @@ export function ResponsiveModal({
   wide?: boolean;
   children: ReactNode;
 }) {
+  const { t } = useTranslation("common");
   const header = (Title: ElementType, Description: ElementType) => (
     <div className={cn("flex items-start gap-2", compact ? "px-4 pb-2 pt-2" : "px-5 pb-3 pt-5 pr-12")}>
       {onBack ? (
         <button
           type="button"
           onClick={onBack}
-          aria-label="Back"
+          aria-label={t("actions.back")}
           className="relative -ml-1.5 mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-[hsl(var(--hover-surface))] hover:text-foreground focus-ring after:absolute after:-inset-1.5 after:content-['']"
         >
           <ArrowLeft className="h-4 w-4" aria-hidden />

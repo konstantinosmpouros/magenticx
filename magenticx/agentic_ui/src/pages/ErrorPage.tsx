@@ -1,5 +1,8 @@
 import { Link } from "react-router-dom";
 import { AlertTriangle, Home, RefreshCw } from "lucide-react";
+import { useTranslation } from "react-i18next";
+
+import { PRODUCT_NAME } from "@/shared/lib/consts";
 import { Button } from "@/shared/ui/button";
 
 type ErrorPageProps = {
@@ -8,6 +11,7 @@ type ErrorPageProps = {
 };
 
 const ErrorPage = ({ error, onRetry }: ErrorPageProps) => {
+  const { t } = useTranslation(["app", "common"]);
   const handleRetry = () => {
     if (onRetry) {
       onRetry();
@@ -29,27 +33,26 @@ const ErrorPage = ({ error, onRetry }: ErrorPageProps) => {
           <div className="grid items-center gap-10 px-8 py-12 md:grid-cols-[1.05fr_0.95fr] md:px-12 md:py-14">
             <div className="space-y-6">
               <p className="text-xs uppercase tracking-[0.28em] text-slate-500 dark:text-slate-400">
-                Something went wrong
+                {t("errorPage.eyebrow")}
               </p>
 
               <div className="space-y-4">
                 <div className="inline-flex items-center gap-3 rounded-full border border-white/60 bg-white/70 px-3 py-2 text-sm font-semibold text-slate-700 shadow-sm backdrop-blur dark:border-white/10 dark:bg-white/10 dark:text-slate-100">
                   <AlertTriangle className="h-4 w-4 text-amber-500" />
-                  mAgenticX hit an unexpected error
+                  {t("errorPage.badge", { product: PRODUCT_NAME })}
                 </div>
                 <h1 className="text-4xl font-semibold leading-tight tracking-tight sm:text-5xl">
                   <span className="bg-gradient-to-r from-amber-500 via-indigo-500 to-fuchsia-500 bg-clip-text text-transparent">
-                    Crash detected
+                    {t("errorPage.titleLead")}
                   </span>{" "}
-                  but your session is safe
+                  {t("errorPage.titleRest")}
                 </h1>
                 <p className="text-base text-slate-600 dark:text-slate-300">
-                  The UI encountered a problem. You can retry to reload the session, or head back
-                  home while we keep the agents ready.
+                  {t("errorPage.body")}
                 </p>
                 {error?.message && (
                   <div className="rounded-2xl border border-amber-200/70 bg-amber-50/70 px-4 py-3 text-sm text-amber-800 shadow-sm dark:border-amber-400/30 dark:bg-amber-500/10 dark:text-amber-100">
-                    <p className="font-semibold">Details</p>
+                    <p className="font-semibold">{t("errorPage.details")}</p>
                     <p className="mt-1 text-amber-900/90 dark:text-amber-100/90">{error.message}</p>
                   </div>
                 )}
@@ -61,7 +64,7 @@ const ErrorPage = ({ error, onRetry }: ErrorPageProps) => {
                   className="shadow-[0_16px_40px_-24px_rgba(59,130,246,0.75)]"
                 >
                   <RefreshCw className="h-4 w-4" />
-                  Try again
+                  {t("common:actions.retry")}
                 </Button>
                 <Button
                   variant="secondary"
@@ -70,7 +73,7 @@ const ErrorPage = ({ error, onRetry }: ErrorPageProps) => {
                 >
                   <Link to="/">
                     <Home className="h-4 w-4" />
-                    Go home
+                    {t("errorPage.goHome")}
                   </Link>
                 </Button>
               </div>
@@ -83,10 +86,10 @@ const ErrorPage = ({ error, onRetry }: ErrorPageProps) => {
               />
               <div className="relative overflow-hidden rounded-[24px] border border-white/50 bg-gradient-to-br from-white/80 via-white/70 to-white/55 p-6 shadow-[inset_0_1px_0_rgba(255,255,255,0.5)] backdrop-blur-2xl dark:border-white/10 dark:from-white/5 dark:via-white/5 dark:to-white/0">
                 <div className="mb-5 flex items-center justify-between text-sm font-semibold text-slate-700 dark:text-slate-200">
-                  <span>Recovery options</span>
+                  <span>{t("errorPage.recoveryOptions")}</span>
                   <div className="flex items-center gap-1 rounded-full bg-gradient-to-r from-amber-500/15 via-indigo-500/15 to-fuchsia-400/20 px-3 py-1 text-[11px] uppercase tracking-[0.18em] text-amber-600 dark:text-amber-100">
                     <span className="mr-1 h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_0_6px_rgba(52,211,153,0.15)]" />
-                    Live
+                    {t("status.live")}
                   </div>
                 </div>
 
@@ -97,9 +100,9 @@ const ErrorPage = ({ error, onRetry }: ErrorPageProps) => {
                         <RefreshCw className="h-5 w-5" />
                       </div>
                       <div className="text-left">
-                        <p className="text-sm font-semibold">Restart the UI</p>
+                        <p className="text-sm font-semibold">{t("errorPage.restart")}</p>
                         <p className="text-xs text-slate-500 dark:text-slate-400">
-                          Reload the session and reconnect your agents.
+                          {t("errorPage.restartHint")}
                         </p>
                       </div>
                     </div>
@@ -109,7 +112,7 @@ const ErrorPage = ({ error, onRetry }: ErrorPageProps) => {
                       onClick={handleRetry}
                       className="text-amber-600 hover:text-amber-700 dark:text-amber-200 dark:hover:text-amber-100"
                     >
-                      Retry
+                      {t("errorPage.retry")}
                     </Button>
                   </div>
                 </div>

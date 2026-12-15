@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Check, ChevronsUpDown } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 import { VoiceSelectorPreview } from "@/shared/ui/ai-elements/voice-selector";
 import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from "@/shared/ui/command";
@@ -33,6 +34,7 @@ export default function VoiceTab({
   preferencesSaving = false,
   onSelectVoiceModeVoice,
 }: VoiceTabProps) {
+  const { t } = useTranslation("settings");
   const [voiceSelectorOpen, setVoiceSelectorOpen] = useState(false);
   const [previewLoadingVoice, setPreviewLoadingVoice] = useState<RealtimeVoice | null>(null);
   const [previewPlayingVoice, setPreviewPlayingVoice] = useState<RealtimeVoice | null>(null);
@@ -69,7 +71,7 @@ export default function VoiceTab({
       const audioBlob = await generateReadAloudPreviewAudio(
         user.id,
         voice,
-        "Hey! I am your AI speaker.",
+        t("voice.previewText"),
       );
       const audioUrl = URL.createObjectURL(audioBlob);
       const audio = new Audio(audioUrl);
@@ -92,13 +94,13 @@ export default function VoiceTab({
   return (
     <div className="space-y-6">
       <InfoCard
-        title="Voice mode"
-        description="Speak in your own language: it answers in the language you speak and follows you if you switch."
+        title={t("voice.title")}
+        description={t("voice.description")}
       >
         <SoftPanel className="divide-y divide-border/40 overflow-hidden">
-          <SettingRow title="Voice" hint="Used in voice mode and read aloud">
+          <SettingRow title={t("voice.voice")} hint={t("voice.voiceHint")}>
             <SearchPicker
-              label="Voice"
+              label={t("voice.voice")}
               open={voiceSelectorOpen}
               onOpenChange={(open) => {
                 setVoiceSelectorOpen(open);
@@ -106,16 +108,16 @@ export default function VoiceTab({
               }}
               disabled={preferencesSaving}
               shown={selectedVoiceModeVoice.label}
-              shownMeta={selectedVoiceModeVoice.description}
-              placeholder="Search voices"
-              empty="No voice found."
+              shownMeta={t(`voice.styles.${selectedVoiceModeVoice.id}`)}
+              placeholder={t("voice.search")}
+              empty={t("voice.empty")}
             >
               {REALTIME_VOICES.map((voice) => {
                 const isSelected = voice.id === voiceModeVoice;
                 return (
                   <CommandItem
                     key={voice.id}
-                    value={`${voice.label} ${voice.description}`}
+                    value={`${voice.label} ${t(`voice.styles.${voice.id}`)}`}
                     onSelect={() => {
                       setVoiceSelectorOpen(false);
                       clearVoicePreview();
@@ -131,8 +133,8 @@ export default function VoiceTab({
                       className="size-6 shrink-0 rounded-md border border-border/60 bg-muted/40 text-muted-foreground hover:bg-muted/60"
                     />
                     <span className="min-w-0 flex-1 truncate text-[13px] font-medium">{voice.label}</span>
-                    <span className="shrink-0 text-xs text-muted-foreground">{voice.description}</span>
-                    <span title={voice.gender === "female" ? "Female voice" : "Male voice"} className="text-muted-foreground">
+                    <span className="shrink-0 text-xs text-muted-foreground">{t(`voice.styles.${voice.id}`)}</span>
+                    <span title={voice.gender === "female" ? t("voice.female") : t("voice.male")} className="text-muted-foreground">
                       <VoiceGenderIcon gender={voice.gender} className="h-3.5 w-3.5" />
                     </span>
                     <Check aria-hidden className={cn("size-4 shrink-0 text-primary", isSelected ? "opacity-100" : "opacity-0")} />
@@ -186,6 +188,7 @@ function SearchPicker({
   empty: string;
   children: ReactNode;
 }) {
+  const { t } = useTranslation("settings");
   return (
     <Popover open={open} onOpenChange={onOpenChange}>
       <PopoverTrigger asChild>
@@ -193,7 +196,7 @@ function SearchPicker({
           type="button"
           role="combobox"
           aria-expanded={open}
-          aria-label={`${label}: ${shown}`}
+          aria-label={t("voice.pickerLabel", { label, value: shown })}
           disabled={disabled}
           className="flex min-h-10 w-full min-w-0 items-center gap-2.5 rounded-xl border border-border/70 bg-background/70 px-3 py-1.5 text-left text-sm text-foreground transition-[border-color,box-shadow] hover:border-foreground/25 focus-ring data-[state=open]:border-primary/50 disabled:cursor-not-allowed disabled:opacity-60 sm:w-64 sm:shrink-0 [@media(pointer:coarse)]:min-h-11"
         >

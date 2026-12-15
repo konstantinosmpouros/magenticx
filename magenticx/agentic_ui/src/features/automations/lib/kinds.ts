@@ -1,6 +1,7 @@
 /**
  * The automation kind registry: how each kind of automation reads on the
- * Automations page (its name, its rows' icon tile and its create action), and the page's
+ * Automations page (its name, its rows' icon tile and its create action — read
+ * at render in the interface language), and the page's
  * areas — one per kind.
  *
  * Why a registry: the page and its rows look a kind up here instead of
@@ -9,6 +10,8 @@
  * no "coming soon" placeholders.
  */
 import { CalendarClock, Workflow } from "lucide-react";
+
+import { i18n } from "@/shared/lib/i18n";
 
 import type {
   AutomationItem,
@@ -20,15 +23,23 @@ import type {
 export const AUTOMATION_KINDS: Record<AutomationKind, AutomationKindMeta> = {
   schedule: {
     id: "schedule",
-    label: "Schedule",
+    get label() {
+      return i18n.t("automations:kinds.schedule.label");
+    },
     icon: CalendarClock,
-    createLabel: "New schedule",
+    get createLabel() {
+      return i18n.t("automations:kinds.schedule.create");
+    },
   },
   workflow: {
     id: "workflow",
-    label: "Workflow",
+    get label() {
+      return i18n.t("automations:kinds.workflow.label");
+    },
     icon: Workflow,
-    createLabel: "New workflow",
+    get createLabel() {
+      return i18n.t("automations:kinds.workflow.create");
+    },
   },
 };
 
@@ -45,10 +56,10 @@ export const automationItemId = (item: AutomationItem): string => {
   }
 };
 
-/** The page's areas, in switch order, each with the kind it holds. */
-export const AUTOMATION_AREAS: { id: AutomationsArea; label: string; kind: AutomationKind }[] = [
-  { id: "schedules", label: "Schedules", kind: "schedule" },
-  { id: "workflows", label: "Workflows", kind: "workflow" },
+/** The page's areas, in switch order, each with the kind it holds (words: `automations:areas.<id>`). */
+export const AUTOMATION_AREAS: { id: AutomationsArea; kind: AutomationKind }[] = [
+  { id: "schedules", kind: "schedule" },
+  { id: "workflows", kind: "workflow" },
 ];
 
 /** The area shown when the URL names none (or one that does not exist). */

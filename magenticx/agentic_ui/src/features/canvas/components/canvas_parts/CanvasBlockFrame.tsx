@@ -16,6 +16,7 @@
  */
 import type { ReactNode } from "react";
 import { ChevronDown } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { useBlockSelected } from "@platejs/selection/react";
 import { SuggestionPlugin } from "@platejs/suggestion/react";
 import { useEditorRef, usePluginOption, useReadOnly } from "platejs/react";
@@ -70,6 +71,8 @@ export function CanvasBlockFrame({
 
   const level = headingLevel(type);
   const isFolded = folded.includes(index);
+  const { t } = useTranslation("canvas");
+  const foldLabel = isFolded ? t("blocks.expandSection") : t("blocks.collapseSection");
   const isTitle = index === 0 && level === 1;
 
   const toggleFold = () => {
@@ -123,10 +126,10 @@ export function CanvasBlockFrame({
           contentEditable={false}
           className={cn("absolute right-0 select-none", CHEVRON_TOP[level])}
         >
-          <CanvasHint label={isFolded ? "Expand section" : "Collapse section"} side="left">
+          <CanvasHint label={foldLabel} side="left">
             <button
               type="button"
-              aria-label={isFolded ? "Expand section" : "Collapse section"}
+              aria-label={foldLabel}
               aria-expanded={!isFolded}
               onMouseDown={(event) => event.preventDefault()}
               onClick={toggleFold}
@@ -152,18 +155,20 @@ export function CanvasBlockFrame({
   );
 }
 
-const SUGGESTION_LABEL: Record<CanvasBlockSuggestion["kind"], [string, string]> = {
-  insert: ["Suggested addition:", "Suggested new line after this block:"],
-  remove: ["Suggested deletion:", "Suggested joining with the next block:"],
-};
+/** Each suggestion's name for screen readers: "canvas" keys, [a passage, a line break]. */
+const SUGGESTION_LABEL = {
+  insert: ["suggestions.sr.addition", "suggestions.sr.newLine"],
+  remove: ["suggestions.sr.deletion", "suggestions.sr.join"],
+} as const;
 
 /** The tint and the bar beside a block with a suggestion, and its name for screen readers. */
 function SuggestionFrame({ suggestion }: { suggestion: CanvasBlockSuggestion }) {
   const { kind, lineBreak } = suggestion;
+  const { t } = useTranslation("canvas");
   return (
     <>
       <span contentEditable={false} className="sr-only select-none">
-        {SUGGESTION_LABEL[kind][lineBreak ? 1 : 0]}
+        {t(SUGGESTION_LABEL[kind][lineBreak ? 1 : 0])}
       </span>
       {lineBreak ? null : (
         <span

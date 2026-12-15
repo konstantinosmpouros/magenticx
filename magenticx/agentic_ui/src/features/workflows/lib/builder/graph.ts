@@ -4,6 +4,7 @@ import type {
   WorkflowNodeKindInfo,
   WorkflowSpec,
 } from "@/shared/lib/types";
+import { wt } from "@/features/workflows/lib/i18n";
 import { nodeBranches, nodeHasPlainOut } from "@/features/workflows/lib/nodeCard";
 
 /**
@@ -167,25 +168,25 @@ export function canConnect(
   const branch = connection.branch || null;
   const from = spec.nodes.find((node) => node.id === source);
   const to = spec.nodes.find((node) => node.id === target);
-  if (!from || !to) return { ok: false, reason: "Connect two steps on the canvas." };
-  if (source === target) return { ok: false, reason: "A step can't lead to itself." };
-  if (isTriggerKind(catalog, to.kind)) return { ok: false, reason: "Nothing may lead into the trigger." };
-  if (from.kind === END_KIND) return { ok: false, reason: "An end step has no way out." };
+  if (!from || !to) return { ok: false, reason: wt("connect.twoSteps") };
+  if (source === target) return { ok: false, reason: wt("connect.self") };
+  if (isTriggerKind(catalog, to.kind)) return { ok: false, reason: wt("validate.intoTrigger") };
+  if (from.kind === END_KIND) return { ok: false, reason: wt("validate.endNoOut") };
   const info = kindInfoOf(catalog, from.kind);
   const branches = nodeBranches(from, info);
   // A kind that does not branch leaves by plain connections, also beside its `error` path.
   const plain = nodeHasPlainOut(from, info);
   if (!plain && !branch) {
-    return { ok: false, reason: `Drag from one of its branches: ${branches.join(", ")}.` };
+    return { ok: false, reason: wt("connect.dragFromBranch", { branches: branches.join(", ") }) };
   }
-  if (!branches.length && branch) return { ok: false, reason: "This step does not branch." };
-  if (branch && !branches.includes(branch)) return { ok: false, reason: `Unknown branch '${branch}'.` };
+  if (!branches.length && branch) return { ok: false, reason: wt("connect.noBranch") };
+  if (branch && !branches.includes(branch)) return { ok: false, reason: wt("connect.unknownBranch", { branch }) };
   const fromHere = spec.edges.filter((edge) => edge.source === source && (edge.branch ?? null) === branch);
   if (fromHere.some((edge) => edge.target === target)) {
-    return { ok: false, reason: "These steps are already connected." };
+    return { ok: false, reason: wt("connect.already") };
   }
   if (branch && fromHere.length) {
-    return { ok: false, reason: `'${branch}' already leads somewhere: a branch leads to one step.` };
+    return { ok: false, reason: wt("connect.branchTaken", { branch }) };
   }
   const cycle = findCycle({
     nodes: spec.nodes,
@@ -194,7 +195,7 @@ export function canConnect(
   // A graph that already has a bad cycle (an import) is the validator's to
   // report; only a cycle this edge would create is refused here.
   if (cycle && !findCycle(spec)) {
-    return { ok: false, reason: "That makes a cycle. Loops go back through a Loop step's 'continue'." };
+    return { ok: false, reason: wt("connect.cycle") };
   }
   return { ok: true };
 }

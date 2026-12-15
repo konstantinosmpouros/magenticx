@@ -52,6 +52,7 @@ import {
 import { WorkflowHeader } from "./workflow_view_parts/WorkflowHeader";
 import { useAfterSourceName } from "@/features/workflows/hooks/useAfterSourceName";
 import { afterSourceIdOfSpec } from "@/features/workflows/lib/builder/workflowTrigger";
+import { useTranslation } from "react-i18next";
 
 // The graph brings React Flow along: its own chunk, fetched when a workflow first opens.
 const loadWorkflowGraph = () => import("./workflow_view_parts/WorkflowGraph");
@@ -61,11 +62,12 @@ const WorkflowGraph = React.lazy(loadWorkflowGraph);
 const NO_INPUTS: WorkflowInputDef[] = [];
 
 function GraphFallback() {
+  const { t } = useTranslation("workflows");
   return (
     <div
       className="absolute inset-0 grid place-items-center"
       aria-busy="true"
-      aria-label="Loading graph"
+      aria-label={t("viewPage.loadingGraph")}
     >
       <div className="flex flex-col items-center gap-6">
         <Skeleton className="h-16 w-56 rounded-[1.15rem]" />
@@ -116,6 +118,7 @@ export function WorkflowViewPage({
   onHistory,
   onDeleted,
 }: WorkflowViewPageProps) {
+  const { t } = useTranslation("workflows");
   const { toast } = useToast();
   const isMobile = useIsMobile();
   const { workflow, catalog, isLoading, error, setSchedule } = useWorkflow(workflowId);
@@ -219,7 +222,7 @@ export function WorkflowViewPage({
       await navigator.clipboard.writeText(text);
       toast({ title: done });
     } catch (err) {
-      toastError(toast, "Could not copy", err);
+      toastError(toast, t("viewPage.copyFailed"), err);
     }
   };
 
@@ -237,14 +240,14 @@ export function WorkflowViewPage({
     onDirection: chooseOrientation,
     onOpenEditor: () => onEdit?.(),
     onCopyRunId: () => {
-      if (shownRunId) void copyText(shownRunId, "Run ID copied");
+      if (shownRunId) void copyText(shownRunId, t("viewPage.runIdCopied"));
     },
     onRunAgain: () => setRunDialogOpen(true),
     onOpenStep: chooseNode,
     onCopyOutput: (nodeId) => {
       const output = latestExecution(view, nodeId)?.output;
       if (output === undefined || output === null) return;
-      void copyText(typeof output === "string" ? output : JSON.stringify(output, null, 2), "Step output copied");
+      void copyText(typeof output === "string" ? output : JSON.stringify(output, null, 2), t("viewPage.outputCopied"));
     },
   };
 
@@ -261,7 +264,7 @@ export function WorkflowViewPage({
     try {
       await cancel();
     } catch (err) {
-      toastError(toast, "Could not cancel the run", err);
+      toastError(toast, t("viewPage.cancelFailed"), err);
     } finally {
       setCancelling(false);
     }
@@ -273,10 +276,10 @@ export function WorkflowViewPage({
     try {
       await removeWorkflow(workflowId);
     } catch (err) {
-      toastError(toast, "The workflow wasn't deleted", err);
+      toastError(toast, t("viewPage.deleteFailed"), err);
       throw err;
     }
-    toast({ title: "Workflow deleted" });
+    toast({ title: t("viewPage.deleted") });
     onDeleted?.();
   };
 
@@ -290,7 +293,7 @@ export function WorkflowViewPage({
     } catch (err) {
       toastError(
         toast,
-        paused ? "Could not pause the schedule" : "Could not resume the schedule",
+        paused ? t("viewPage.pauseFailed") : t("viewPage.resumeFailed"),
         err,
       );
     } finally {
@@ -310,7 +313,7 @@ export function WorkflowViewPage({
     panel = <NoRunsState onRun={() => setRunDialogOpen(true)} />;
   } else if (!run) {
     panel = (
-      <div className="space-y-3 p-5" aria-busy="true" aria-label="Loading the run">
+      <div className="space-y-3 p-5" aria-busy="true" aria-label={t("viewPage.loadingRun")}>
         <Skeleton className="h-8 w-40 rounded-xl" />
         <div className="grid grid-cols-2 gap-2">
           <Skeleton className="h-16 rounded-xl" />
@@ -370,8 +373,8 @@ export function WorkflowViewPage({
           cancelling={cancelling}
           onRun={() => setRunDialogOpen(true)}
           runDisabled={!runnable}
-          runLabel={notLive ? "Test run" : undefined}
-          runTip={notLive ? "Not live yet: this runs a test of the draft" : undefined}
+          runLabel={notLive ? t("canvasMenu.testRun") : undefined}
+          runTip={notLive ? t("viewPage.testRunTip") : undefined}
           testRun={isTestRun(run)}
           onEdit={onEdit}
           onHistory={onHistory}
@@ -396,7 +399,7 @@ export function WorkflowViewPage({
         <div className="flex min-h-0 flex-1 overflow-hidden">
           <div className="relative min-w-0 flex-1 bg-muted/[0.18]" data-testid="workflow-graph-pane">
             {spec ? (
-              <SectionBoundary label="graph">
+              <SectionBoundary label={t("sections.graph")}>
                 <React.Suspense fallback={<GraphFallback />}>
                   <WorkflowGraph
                     spec={spec}
@@ -417,7 +420,7 @@ export function WorkflowViewPage({
               </SectionBoundary>
             ) : (
               <p className="absolute inset-0 grid place-items-center px-6 text-center text-sm text-muted-foreground">
-                This workflow has no definition yet.
+                {t("viewPage.noDefinition")}
               </p>
             )}
             {stacked && run ? (
@@ -428,7 +431,7 @@ export function WorkflowViewPage({
                 icon={<StatusIcon meta={RUN_STATUS_META[run.status]} className="h-4 w-4" />}
                 {...runSheetSummary({ run, view, spec })}
               >
-                <SectionBoundary label="run">{panel}</SectionBoundary>
+                <SectionBoundary label={t("sections.run")}>{panel}</SectionBoundary>
               </RunSheet>
             ) : null}
             {stacked && noRuns && spec ? (
@@ -440,7 +443,7 @@ export function WorkflowViewPage({
           {!stacked ? (
             <aside
               ref={panelWidth.panelRef}
-              aria-label="Run"
+              aria-label={t("sections.runPanel")}
               className={cn(
                 "relative flex min-w-0 flex-shrink-0 flex-col border-l border-border/60 bg-card",
                 !panelWidth.dragging &&
@@ -485,9 +488,9 @@ export function WorkflowViewPage({
       <ConfirmDialog
         open={confirmDelete}
         onOpenChange={setConfirmDelete}
-        title={`Delete “${name.trim() || "this workflow"}”?`}
-        description="Its versions and its whole run history go with it. Live runs are cancelled. This can't be undone."
-        confirmLabel="Delete workflow"
+        title={name.trim() ? t("viewPage.deleteTitle", { name: name.trim() }) : t("viewPage.deleteTitleUnnamed")}
+        description={t("viewPage.deleteBody")}
+        confirmLabel={t("header.deleteWorkflow")}
         onConfirm={handleDelete}
       />
 

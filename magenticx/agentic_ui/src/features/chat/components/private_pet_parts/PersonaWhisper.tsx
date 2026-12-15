@@ -5,11 +5,13 @@
  * whisper: one short line beside the pet.
  */
 import { AnimatePresence, motion } from "framer-motion";
+import { useTranslation } from "react-i18next";
 
 import { EASE_BOUNCE } from "@/features/chat/lib/privatePetArt";
+import type { PersonaLineKey } from "@/features/chat/lib/privatePersonas";
 
 type PersonaWhisperProps = {
-  /** The line to show (null: none). A new line replaces the old one. */
+  /** The line to show, as its catalogue key (null: none). A new line replaces the old one. */
   line: string | null;
   reduce: boolean;
 };
@@ -20,6 +22,7 @@ type PersonaWhisperProps = {
  * lines are flavour, so screen readers skip them.
  */
 export function PersonaWhisper({ line, reduce }: PersonaWhisperProps) {
+  const { t } = useTranslation("chat");
   return (
     <div aria-hidden="true" className="pointer-events-none absolute left-[78%] top-0 w-[9.5rem] text-left md:left-[84%] md:w-max">
       <AnimatePresence>
@@ -33,7 +36,7 @@ export function PersonaWhisper({ line, reduce }: PersonaWhisperProps) {
             style={{ transformOrigin: "0% 100%" }}
             className="absolute left-0 top-0 inline-block rounded-2xl rounded-bl-sm border border-primary/30 bg-card px-2.5 py-1 text-xs font-medium italic text-primary shadow-soft md:whitespace-nowrap"
           >
-            {line}
+            {t(line as PersonaLineKey)}
           </motion.span>
         ) : null}
       </AnimatePresence>

@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useCallback, useMemo, type ReactNode } from "react";
 import { TimelineSequence } from "@/features/chat/components/message_parts/TimelineSequence";
 import { TaskNoticeRow } from "@/features/chat/components/message_parts/TaskNoticeRow";
@@ -77,6 +78,7 @@ export function AgentRunTimeline({
   foldedInto,
   flat,
 }: AgentRunTimelineProps) {
+  const { t } = useTranslation("chat");
   const ownLive = isStreaming && !timeline.terminal;
   const groupMembers = workedGroup?.segments.filter((segment) => segment.kind === "member");
   const legs: WorkedLeg[] = groupMembers
@@ -179,7 +181,7 @@ export function AgentRunTimeline({
     return (
       <div className={cn("flex w-full", className)}>
         <ShimmeringText
-          text="Reasoning..."
+          text={t("misc.reasoning")}
           duration={1.1}
           pause={1.4}
           color="hsl(var(--muted-foreground))"

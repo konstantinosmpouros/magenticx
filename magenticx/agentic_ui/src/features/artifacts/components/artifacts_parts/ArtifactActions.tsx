@@ -13,6 +13,7 @@
  */
 import { memo, useState } from "react";
 import { Download, Eye, LoaderCircle, MessageSquareText, MoreHorizontal, PanelRight } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 import { cn } from "@/shared/lib/utils";
 import type { ArtifactHandlers, UserFile } from "@/shared/lib/types";
@@ -35,6 +36,7 @@ export const ArtifactRowActions = memo(function ArtifactRowActions({
   file: UserFile;
   previewBusy: boolean;
 }) {
+  const { t } = useTranslation(["artifacts", "common"]);
   return (
     <div className="relative z-10 flex flex-shrink-0 items-center gap-0.5 opacity-60 transition-opacity duration-150 group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:hidden">
       <button
@@ -42,24 +44,24 @@ export const ArtifactRowActions = memo(function ArtifactRowActions({
         onClick={() => onPreview(file)}
         disabled={previewBusy}
         aria-busy={previewBusy || undefined}
-        aria-label={`Open ${file.fileName}`}
+        aria-label={t("actions.openFile", { name: file.fileName })}
         className="inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-[13px] font-medium text-foreground transition-[background-color,transform] duration-150 hover:bg-[hsl(var(--hover-surface-strong))] active:scale-[0.97] focus-ring disabled:opacity-60"
       >
         {previewBusy ? <LoaderCircle size={14} aria-hidden className="animate-spin" /> : null}
-        Open
+        {t("common:actions.open")}
       </button>
       <Tooltip>
         <TooltipTrigger asChild>
           <button
             type="button"
             onClick={() => onDownload(file)}
-            aria-label={`Download ${file.fileName}`}
+            aria-label={t("actions.downloadFile", { name: file.fileName })}
             className="grid h-9 w-9 place-items-center rounded-[10px] text-muted-foreground transition-[background-color,color,transform] duration-150 hover:bg-[hsl(var(--hover-surface-strong))] hover:text-foreground active:scale-[0.94] focus-ring"
           >
             <Download size={17} aria-hidden />
           </button>
         </TooltipTrigger>
-        <TooltipContent>Download</TooltipContent>
+        <TooltipContent>{t("actions.download")}</TooltipContent>
       </Tooltip>
     </div>
   );
@@ -82,6 +84,7 @@ export const ArtifactActionMenu = memo(function ArtifactActionMenu({
   /** `row`: touch screens only. `card`: on a card's preview, every device. */
   placement: "row" | "card";
 }) {
+  const { t } = useTranslation(["artifacts", "common"]);
   const [open, setOpen] = useState(false);
   const touchMenuTrigger = useTouchMenuTrigger();
 
@@ -90,7 +93,7 @@ export const ArtifactActionMenu = memo(function ArtifactActionMenu({
       <DropdownMenuTrigger asChild {...touchMenuTrigger(() => setOpen((v) => !v))}>
         <button
           type="button"
-          aria-label={`Actions for ${file.fileName}`}
+          aria-label={t("actions.menuFor", { name: file.fileName })}
           className={cn(
             "relative z-10 grid flex-shrink-0 place-items-center text-muted-foreground transition-[background-color,color,opacity] duration-150 hover:text-foreground focus-ring",
             placement === "row" &&
@@ -108,21 +111,21 @@ export const ArtifactActionMenu = memo(function ArtifactActionMenu({
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="min-w-[13rem]">
         <DropdownMenuItem className="min-h-11 gap-2.5" disabled={previewBusy} onSelect={() => onPreview(file)}>
-          <Eye size={16} aria-hidden /> Preview
+          <Eye size={16} aria-hidden /> {t("actions.preview")}
         </DropdownMenuItem>
         {canvasPath ? (
           <DropdownMenuItem className="min-h-11 gap-2.5" onSelect={() => onOpenCanvas(file.conversationId, canvasPath)}>
-            <PanelRight size={16} aria-hidden /> Open in canvas
+            <PanelRight size={16} aria-hidden /> {t("actions.openInCanvas")}
           </DropdownMenuItem>
         ) : null}
         <DropdownMenuItem className="min-h-11 gap-2.5" onSelect={() => onDownload(file)}>
-          <Download size={16} aria-hidden /> Download
+          <Download size={16} aria-hidden /> {t("actions.download")}
         </DropdownMenuItem>
         <DropdownMenuItem
           className="min-h-11 gap-2.5"
           onSelect={() => onOpenConversation(file.conversationId, file.messageId)}
         >
-          <MessageSquareText size={16} aria-hidden /> Open in chat
+          <MessageSquareText size={16} aria-hidden /> {t("actions.openInChat")}
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

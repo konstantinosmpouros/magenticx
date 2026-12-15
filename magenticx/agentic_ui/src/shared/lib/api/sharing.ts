@@ -13,6 +13,7 @@ import { WireObjectArraySchema, WireObjectSchema } from "../schemas";
 import { transformSharedConversationDetail } from "../consts";
 import { getFilenameFromDisposition, triggerBrowserDownload } from "../download";
 import { CONVERSATIONS_BASE_PATH, SHARED_CONVERSATIONS_BASE_PATH } from "./paths";
+import { i18n } from "../i18n";
 
 // Create a public read-only share snapshot ending at the selected AI message.
 export async function shareConversation(
@@ -33,7 +34,7 @@ export async function shareConversation(
       ...(expiresAt ? { expiresAt: expiresAt.toISOString() } : {}),
     },
     schema: WireObjectSchema,
-    fallbackMessage: "Failed to share conversation",
+    fallbackMessage: i18n.t("common:errors.api.failedShareConversation"),
   })) as Record<string, any>;
 
   return {
@@ -72,7 +73,7 @@ export async function downloadConversationPdfExport(
         mode,
         ...(branchPath?.length ? { branchPath } : {}),
       },
-      fallbackMessage: "Failed to export PDF",
+      fallbackMessage: i18n.t("common:errors.api.failedExportPdf"),
     },
   );
 
@@ -93,7 +94,7 @@ export async function getSharedConversationLinks(
     `${CONVERSATIONS_BASE_PATH}/${userId}/shares?page=${page}&size=${size}`,
     {
       schema: WireObjectArraySchema,
-      fallbackMessage: "Failed to fetch shared conversations",
+      fallbackMessage: i18n.t("common:errors.api.failedFetchSharedConversations"),
     },
   );
   return (data as Record<string, any>[]).map((item) => {
@@ -128,7 +129,7 @@ export async function revokeSharedConversationLink(
   await requestVoid(`${CONVERSATIONS_BASE_PATH}/${userId}/${conversationId}/share/${shareId}`, {
     method: "DELETE",
     csrf: true,
-    fallbackMessage: "Failed to revoke shared conversation",
+    fallbackMessage: i18n.t("common:errors.api.failedRevokeSharedConversation"),
   });
 }
 
@@ -138,7 +139,7 @@ export async function getSharedConversation(token: string): Promise<SharedConver
   const data = await requestJson(`${SHARED_CONVERSATIONS_BASE_PATH}/${encodeURIComponent(token)}`, {
     emitOn401: false,
     schema: WireObjectSchema,
-    fallbackMessage: "Failed to fetch shared conversation",
+    fallbackMessage: i18n.t("common:errors.api.failedFetchSharedConversation"),
   });
   return transformSharedConversationDetail(data);
 }

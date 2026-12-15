@@ -33,6 +33,7 @@ import {
   type RefObject,
 } from "react";
 import { ArrowLeft, ArrowRight, ArrowUpRight } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 import { citationHostname, plainSnippet } from "@/shared/lib/citations";
 import { useCitationSources } from "@/shared/lib/citations-context";
@@ -149,9 +150,10 @@ export const InlineCitationCardTrigger = ({
   onClick,
   ...props
 }: InlineCitationCardTriggerProps) => {
+  const { t } = useTranslation("common");
   const card = useContext(CardContext);
   const hosts = sources.map(citationHostname).filter(Boolean);
-  const first = hosts[0] ?? "source";
+  const first = hosts[0] ?? t("citation.source");
   const more = sources.length - 1;
   const href = sources.find(isHttpUrl);
   // The page opens in a new tab: close the card and let go of focus, or the
@@ -169,7 +171,9 @@ export const InlineCitationCardTrigger = ({
         href={href}
         target="_blank"
         rel="noopener noreferrer nofollow"
-        aria-label={`Open ${first}${more > 0 ? ` (and ${more} more source${more > 1 ? "s" : ""})` : ""}`}
+        aria-label={
+          more > 0 ? t("citation.openMore", { source: first, count: more }) : t("citation.open", { source: first })
+        }
         className={cn(
           badgeVariants({ variant: "secondary" }),
           TOUCH_HIT_AREA,
@@ -258,12 +262,13 @@ export const InlineCitationCarouselContent = ({ children }: { children: ReactNod
 };
 
 export const InlineCitationCarouselItem = ({ className, ...props }: ComponentProps<"div">) => {
+  const { t } = useTranslation("common");
   const { index, count } = useContext(CarouselContext);
   return (
     <div
       role="group"
-      aria-roledescription="slide"
-      aria-label={count > 1 ? `${index + 1} of ${count}` : undefined}
+      aria-roledescription={t("citation.slide")}
+      aria-label={count > 1 ? t("citation.position", { index: index + 1, count }) : undefined}
       className={cn("w-full space-y-2 p-4", className)}
       {...props}
     />
@@ -308,11 +313,12 @@ const CAROUSEL_BUTTON = cn(
 );
 
 export const InlineCitationCarouselPrev = ({ className, ...props }: ComponentProps<"button">) => {
+  const { t } = useTranslation("common");
   const { index, setIndex } = useContext(CarouselContext);
   return (
     <button
       type="button"
-      aria-label="Previous source"
+      aria-label={t("citation.previous")}
       disabled={index <= 0}
       className={cn(CAROUSEL_BUTTON, className)}
       onClick={() => setIndex(index - 1)}
@@ -324,11 +330,12 @@ export const InlineCitationCarouselPrev = ({ className, ...props }: ComponentPro
 };
 
 export const InlineCitationCarouselNext = ({ className, ...props }: ComponentProps<"button">) => {
+  const { t } = useTranslation("common");
   const { index, count, setIndex } = useContext(CarouselContext);
   return (
     <button
       type="button"
-      aria-label="Next source"
+      aria-label={t("citation.next")}
       disabled={index >= count - 1}
       className={cn(CAROUSEL_BUTTON, className)}
       onClick={() => setIndex(index + 1)}

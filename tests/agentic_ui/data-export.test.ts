@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { useDataExport } from "@/features/settings/hooks/useDataExport";
 import { describeCooldownWindow, formatAvailableAt } from "@/features/settings/lib/exportCooldown";
+import { i18n } from "@/shared/lib/i18n";
 
 /**
  * Data controls → "Export data" (plan 27).
@@ -102,19 +103,21 @@ describe("useDataExport", () => {
 });
 
 describe("export cooldown wording", () => {
+  const t = i18n.getFixedT("en", "settings");
+
   it("names the window in its largest whole unit", () => {
-    expect(describeCooldownWindow(7 * 24 * 60)).toBe("week");
-    expect(describeCooldownWindow(14 * 24 * 60)).toBe("2 weeks");
-    expect(describeCooldownWindow(3 * 24 * 60)).toBe("3 days");
-    expect(describeCooldownWindow(60)).toBe("hour");
-    expect(describeCooldownWindow(90)).toBe("90 minutes");
+    expect(describeCooldownWindow(7 * 24 * 60, t)).toBe("One export per week.");
+    expect(describeCooldownWindow(14 * 24 * 60, t)).toBe("One export every 2 weeks.");
+    expect(describeCooldownWindow(3 * 24 * 60, t)).toBe("One export every 3 days.");
+    expect(describeCooldownWindow(60, t)).toBe("One export per hour.");
+    expect(describeCooldownWindow(90, t)).toBe("One export every 90 minutes.");
   });
 
   it("adds the day when the next export is not today", () => {
     const now = new Date(2026, 9, 4, 10, 0);
-    expect(formatAvailableAt(new Date(2026, 9, 4, 16, 1), now)).toMatch(/^today at /);
-    const later = formatAvailableAt(new Date(2026, 9, 11, 16, 1), now);
-    expect(later).not.toMatch(/^today/);
+    expect(formatAvailableAt(new Date(2026, 9, 4, 16, 1), t, now)).toMatch(/^You can export again today at /);
+    const later = formatAvailableAt(new Date(2026, 9, 11, 16, 1), t, now);
+    expect(later).not.toMatch(/today/);
     expect(later).toMatch(/11/);
   });
 });

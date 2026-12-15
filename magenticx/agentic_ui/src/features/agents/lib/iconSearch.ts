@@ -7,7 +7,22 @@
 /** One catalog row: `[kebab name, search words, group mask]`. */
 export type IconCatalogEntry = readonly [name: string, words: string, groups: number];
 
-export type IconGroup = { id: string; label: string };
+type IconGroupId =
+  | "people"
+  | "work"
+  | "education"
+  | "science"
+  | "health"
+  | "commerce"
+  | "communication"
+  | "travel"
+  | "nature"
+  | "tech"
+  | "faith"
+  | "arts";
+
+/** `labelKey` is the chip's `agents` catalogue key, resolved where it is drawn. */
+export type IconGroup = { id: IconGroupId; labelKey: `icons.groups.${IconGroupId}` };
 
 /**
  * The chips, in order; bit `i` of an entry's mask is `ICON_GROUPS[i]`. The ids
@@ -15,18 +30,18 @@ export type IconGroup = { id: string; label: string };
  * which icons fall in each.
  */
 export const ICON_GROUPS: readonly IconGroup[] = [
-  { id: "people", label: "People" },
-  { id: "work", label: "Work" },
-  { id: "education", label: "Education" },
-  { id: "science", label: "Science" },
-  { id: "health", label: "Health" },
-  { id: "commerce", label: "Commerce" },
-  { id: "communication", label: "Communication" },
-  { id: "travel", label: "Travel" },
-  { id: "nature", label: "Nature" },
-  { id: "tech", label: "Tech" },
-  { id: "faith", label: "Faith & culture" },
-  { id: "arts", label: "Arts" },
+  { id: "people", labelKey: "icons.groups.people" },
+  { id: "work", labelKey: "icons.groups.work" },
+  { id: "education", labelKey: "icons.groups.education" },
+  { id: "science", labelKey: "icons.groups.science" },
+  { id: "health", labelKey: "icons.groups.health" },
+  { id: "commerce", labelKey: "icons.groups.commerce" },
+  { id: "communication", labelKey: "icons.groups.communication" },
+  { id: "travel", labelKey: "icons.groups.travel" },
+  { id: "nature", labelKey: "icons.groups.nature" },
+  { id: "tech", labelKey: "icons.groups.tech" },
+  { id: "faith", labelKey: "icons.groups.faith" },
+  { id: "arts", labelKey: "icons.groups.arts" },
 ];
 
 const groupBit = (id: string): number => {

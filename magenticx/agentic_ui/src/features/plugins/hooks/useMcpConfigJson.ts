@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useRef, useState } from "react";
+import { i18n } from "@/shared/lib/i18n";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { applyMcpConfig, getMcpConfig, previewMcpConfig } from "@/shared/lib/api";
@@ -94,7 +95,7 @@ export function useMcpConfigJson({
       setMode("review");
     } catch (error) {
       if (run === reviewRun.current) {
-        setReviewError(error instanceof Error ? error.message : "The changes could not be reviewed.");
+        setReviewError(error instanceof Error ? error.message : i18n.t("plugins:json.reviewFailed"));
       }
     } finally {
       if (run === reviewRun.current) setReviewing(false);
@@ -123,20 +124,20 @@ export function useMcpConfigJson({
           { add: 0, change: 0, remove: 0 },
         );
         toast({
-          title: "mcp.json applied",
+          title: i18n.t("plugins:json.applied"),
           description:
             [
-              counts.add ? `${counts.add} added` : null,
-              counts.change ? `${counts.change} changed` : null,
-              counts.remove ? `${counts.remove} removed` : null,
+              counts.add ? i18n.t("plugins:json.countAdded_one", { count: counts.add }) : null,
+              counts.change ? i18n.t("plugins:json.countChanged", { count: counts.change }) : null,
+              counts.remove ? i18n.t("plugins:json.countRemoved", { count: counts.remove }) : null,
             ]
               .filter(Boolean)
-              .join(" · ") || "Nothing changed.",
+              .join(" · ") || i18n.t("plugins:json.nothingChanged"),
         });
         reset();
       })
       .catch((error: unknown) => {
-        if (!isQuietPopupOutcome(error)) toastError(toast, "Could not apply mcp.json", error);
+        if (!isQuietPopupOutcome(error)) toastError(toast, i18n.t("plugins:json.applyFailed"), error);
       })
       .finally(() => setApplying(false));
   }, [userId, preview, applying, draft, values, stepUp, secretsWindow, queryClient, reset]);
@@ -152,7 +153,7 @@ export function useMcpConfigJson({
   return {
     config: query.data ?? null,
     loading: Boolean(userId) && query.isPending,
-    error: query.error ? query.error.message || "Could not load mcp.json." : null,
+    error: query.error ? query.error.message || i18n.t("plugins:json.loadFailed") : null,
     retry,
     download,
     mode,

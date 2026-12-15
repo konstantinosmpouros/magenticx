@@ -1,6 +1,7 @@
 import { useRef, useEffect, useCallback, useMemo } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useParams, useLocation } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 import { useReducedMotion } from "framer-motion";
 import { Building2 } from "lucide-react";
 import { useToast } from "@/shared/hooks/use-toast";
@@ -115,7 +116,7 @@ import { useWorkflows } from "@/features/workflows/hooks/useWorkflows";
 import { isWorkflowsPath } from "@/features/workflows/lib/routes";
 import { useAccountDeletionReauthReturn } from "@/features/settings/hooks/useAccountDeletionReauthReturn";
 import { clearUISnapshot } from "@/shared/lib/uiStateStorage";
-import { CONV_PAGE_SIZE } from "@/shared/lib/consts";
+import { CONV_PAGE_SIZE, PRODUCT_NAME } from "@/shared/lib/consts";
 import { dismissTopModalShell } from "@/shared/lib/modalStack";
 
 const pickVisibleSuggestions = (suggestions: string[]) => {
@@ -130,7 +131,7 @@ const previewText = (value?: string | null, maxLength: number = 72) => {
   return cleaned.length > maxLength ? `${cleaned.slice(0, maxLength - 3)}...` : cleaned;
 };
 
-const resolveConversationTitle = (conversation: ConversationDetail | null) => {
+const resolveConversationTitle = (conversation: ConversationDetail | null, untitled: string) => {
   if (!conversation) return "";
   const title = previewText(conversation.title, 90);
   if (title) return title;
@@ -139,7 +140,7 @@ const resolveConversationTitle = (conversation: ConversationDetail | null) => {
     90,
   );
   if (messagePreview) return messagePreview;
-  return previewText(conversation.agent?.name, 90) || "Untitled chat";
+  return previewText(conversation.agent?.name, 90) || untitled;
 };
 
 /**
@@ -159,6 +160,7 @@ export function useChatWorkspace({
   sharedConversationToken,
   initialSharedConversation,
 }: ChatWorkspaceOptions = {}) {
+  const { t } = useTranslation("app");
   // ── Shared workspace state (Zustand store) ──────────────────────────────
   // The shell (sidebar/header) and the route views both read these; selectors
   // keep re-renders scoped to readers of each slice. Setters are
@@ -664,9 +666,9 @@ export function useChatWorkspace({
   }, [isLoggedIn, userId, queryClient]);
 
   useEffect(() => {
-    const title = resolveConversationTitle(currentConversation);
-    document.title = title ? `${title}` : "mAgenticX";
-  }, [currentConversation]);
+    const title = resolveConversationTitle(currentConversation, t("workspace.untitledChat"));
+    document.title = title ? `${title}` : PRODUCT_NAME;
+  }, [currentConversation, t]);
 
   // Active profile tab handler
   const handleSetActiveProfileTab = useCallback(
@@ -907,12 +909,12 @@ export function useChatWorkspace({
   const voiceBlockedReason = runBlockedReason ?? speechOffReason;
   const triggerVoiceMode = useCallback(() => {
     if (voiceBlockedReason) {
-      toastWrapper({ title: "Voice mode is unavailable", description: voiceBlockedReason });
+      toastWrapper({ title: t("workspace.voiceUnavailable"), description: voiceBlockedReason });
       return;
     }
     if (isPageRoute) navigate("/");
     handleVoiceMode();
-  }, [voiceBlockedReason, toastWrapper, isPageRoute, navigate, handleVoiceMode]);
+  }, [voiceBlockedReason, toastWrapper, isPageRoute, navigate, handleVoiceMode, t]);
 
   // Staged voice-mode transition (empty conversation only):
   //   forward (chat -> voice): chat-bar erases at center -> persona orb enters
@@ -1002,7 +1004,7 @@ export function useChatWorkspace({
     userId,
     conversationId: currentConversation?.id ?? null,
     conversationMode: currentConversation?.approvalMode,
-    onError: (error) => toastError(toastWrapper, "Could not switch the approval mode", error),
+    onError: (error) => toastError(toastWrapper, t("workspace.approvalModeFailed"), error),
   });
 
   // Message edit handlers
@@ -1509,8 +1511,8 @@ export function useChatWorkspace({
     const handleUnauthorized = () => {
       handleLogout();
       toast({
-        title: "Session expired",
-        description: "Please sign in again to continue.",
+        title: t("workspace.sessionExpired"),
+        description: t("workspace.sessionExpiredBody"),
         variant: "destructive",
         duration: 3000,
       });
@@ -1519,7 +1521,7 @@ export function useChatWorkspace({
     return () => {
       window.removeEventListener("mx:unauthorized", handleUnauthorized);
     };
-  }, [handleLogout, toast]);
+  }, [handleLogout, toast, t]);
 
   // Redirect to login when session is missing/cleared
   useEffect(() => {
@@ -1548,9 +1550,9 @@ export function useChatWorkspace({
         if (found) return { name: found.name, Icon: found.icon };
         if (message.agentName) return { name: message.agentName, Icon: Building2 };
       }
-      return { name: currentAgent?.name ?? "Unknown agent", Icon: AgentIcon };
+      return { name: currentAgent?.name ?? t("workspace.unknownAgent"), Icon: AgentIcon };
     },
-    [agents, currentAgent, AgentIcon],
+    [agents, currentAgent, AgentIcon, t],
   );
   // The composer's agent map: the sub-agents of every answer on the visible
   // branch; the streaming answer reads the live run's timeline.
@@ -1560,7 +1562,7 @@ export function useChatWorkspace({
     isCurrentConversationBusy ? (activeConversationRun?.timeline ?? null) : null,
     taskTree,
   );
-  const agentMapAgentName = currentAgent?.name ?? "Main agent";
+  const agentMapAgentName = currentAgent?.name ?? t("workspace.mainAgent");
   // The composer's plan: the deep agent's checklist per answer on the visible
   // branch, the streaming answer's from the live run's timeline.
   const conversationPlans = useConversationPlans(

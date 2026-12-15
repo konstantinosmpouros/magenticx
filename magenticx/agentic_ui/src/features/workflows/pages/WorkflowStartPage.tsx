@@ -4,11 +4,12 @@ import { MessageSquareText, SquareDashedMousePointer } from "lucide-react";
 import { PageHeader } from "@/shared/ui/page-header";
 import { StartCard } from "@/shared/ui/start-card";
 
-import { WORKFLOW_TEMPLATES } from "@/features/workflows/lib/starterTemplates";
+import { localizedWorkflowTemplates } from "@/features/workflows/lib/starterTemplates";
 import { DESCRIBE_IT_ENABLED } from "@/features/workflows/lib/consts";
 import { BlankWorkflowArt } from "@/features/workflows/components/workflow_start_parts/BlankWorkflowArt";
 import { BuilderChatArt } from "@/features/workflows/components/workflow_start_parts/BuilderChatArt";
 import { WorkflowTemplateCard } from "@/features/workflows/components/workflow_start_parts/WorkflowTemplateCard";
+import { useTranslation } from "react-i18next";
 
 /**
  * `/workflows/new` (plan 50 R1, the preview's `StartScreen`): how to start a
@@ -33,6 +34,7 @@ export function WorkflowStartPage({
   onDescribe?: () => void;
   showDescribe?: boolean;
 }) {
+  const { t } = useTranslation("workflows");
   const describe = showDescribe && onDescribe ? onDescribe : null;
   const reduceMotion = useReducedMotion();
   const rise = (index: number) =>
@@ -46,9 +48,9 @@ export function WorkflowStartPage({
   return (
     <div className="flex h-full min-h-0 flex-col overflow-y-auto bg-background">
       <PageHeader
-        back={{ label: "Automations", onClick: onBack }}
-        title="New workflow"
-        subtitle="Draw it on the canvas, or let the agent build it. Nothing runs until you save it."
+        back={{ label: t("start.back"), onClick: onBack }}
+        title={t("start.title")}
+        subtitle={t("start.subtitle")}
       />
       <div className="px-4 sm:px-6">
         <div className="mx-auto w-full max-w-5xl pb-16">
@@ -56,8 +58,8 @@ export function WorkflowStartPage({
             <motion.div {...rise(0)}>
               <StartCard
                 icon={<SquareDashedMousePointer className="h-5 w-5" aria-hidden />}
-                title="Blank workflow"
-                body="An empty canvas. Pick how it starts, then add steps."
+                title={t("start.blank")}
+                body={t("start.blankBody")}
                 art={<BlankWorkflowArt />}
                 onClick={onBlank}
               />
@@ -66,8 +68,8 @@ export function WorkflowStartPage({
               <motion.div {...rise(1)}>
                 <StartCard
                   icon={<MessageSquareText className="h-5 w-5" aria-hidden />}
-                  title="Build it with the agent"
-                  body="Tell the Workflow builder what should happen. It asks what it needs and hands you a draft to review."
+                  title={t("start.agent")}
+                  body={t("start.agentBody")}
                   art={<BuilderChatArt />}
                   onClick={describe}
                 />
@@ -80,10 +82,10 @@ export function WorkflowStartPage({
               id="workflow-templates-heading"
               className="mb-3 text-[15px] font-semibold text-foreground"
             >
-              Or start from a template
+              {t("start.templates")}
             </h2>
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {WORKFLOW_TEMPLATES.map((template, index) => (
+              {localizedWorkflowTemplates().map((template, index) => (
                 <WorkflowTemplateCard
                   key={template.id}
                   template={template}

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { AlertCircle, ChevronDown, History, Loader2, Pencil, RotateCcw, X } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 import { cn } from "@/shared/lib/utils";
 import { Skeleton } from "@/shared/ui/skeleton";
@@ -44,6 +45,7 @@ export function AgentHistory({
   agentName: string;
   onEdit: () => void;
 }) {
+  const { t } = useTranslation(["agents", "common"]);
   const reduceMotion = useReducedMotion();
   const { versions, error, reload, loading } = history;
   // One row open at a time, and none until the user asks.
@@ -88,7 +90,7 @@ export function AgentHistory({
           <span className="mb-2 flex h-10 w-10 items-center justify-center rounded-2xl bg-destructive/10 text-destructive">
             <AlertCircle size={18} aria-hidden />
           </span>
-          <p className="text-sm font-semibold text-foreground">Could not load the history</p>
+          <p className="text-sm font-semibold text-foreground">{t("history.loadFailedTitle")}</p>
           <p className="mx-auto mt-1 max-w-sm text-sm text-muted-foreground">{error}</p>
           <button
             type="button"
@@ -97,7 +99,7 @@ export function AgentHistory({
             className={cn(SECONDARY_BUTTON, "mt-4")}
           >
             {loading ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : null}
-            Try again
+            {t("common:actions.retry")}
           </button>
         </SoftPanel>
       );
@@ -111,13 +113,12 @@ export function AgentHistory({
         <span className="mb-2 flex h-10 w-10 items-center justify-center rounded-2xl bg-muted/50 text-muted-foreground">
           <History size={18} aria-hidden />
         </span>
-        <p className="text-sm font-semibold text-foreground">No history yet</p>
+        <p className="text-sm font-semibold text-foreground">{t("history.emptyTitle")}</p>
         <p className="mx-auto mt-1 max-w-sm text-sm text-muted-foreground">
-          History starts with the next save. From then on every save of {agentName} is kept here, so
-          you can see what changed and go back to an earlier version.
+          {t("history.emptyBody", { name: agentName })}
         </p>
         <button type="button" onClick={onEdit} className={cn(PRIMARY_BUTTON, "mt-4")}>
-          <Pencil className="h-4 w-4" aria-hidden /> Edit agent
+          <Pencil className="h-4 w-4" aria-hidden /> {t("history.editAgent")}
         </button>
       </SoftPanel>
     );
@@ -133,7 +134,7 @@ export function AgentHistory({
           <AlertCircle size={16} className="mt-0.5 shrink-0 text-destructive" aria-hidden />
           <div className="min-w-0 flex-1" role="alert">
             <p className="text-sm font-medium text-foreground">
-              Version {failure.versionNo} could not be restored
+              {t("history.restoreFailedTitle", { version: failure.versionNo })}
             </p>
             <p className="mt-0.5 text-sm text-muted-foreground">{failure.message}</p>
             {failure.issues.length ? (
@@ -147,7 +148,7 @@ export function AgentHistory({
           <button
             type="button"
             onClick={history.clearRestoreFailure}
-            aria-label="Dismiss"
+            aria-label={t("history.dismiss")}
             className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-[hsl(var(--hover-surface))] hover:text-foreground focus-ring [@media(pointer:coarse)]:size-11"
           >
             <X className="h-4 w-4" aria-hidden />
@@ -156,7 +157,7 @@ export function AgentHistory({
       ) : null}
 
       <SoftPanel className="p-1.5">
-        <ol aria-label="Versions">
+        <ol aria-label={t("history.versions")}>
           {versions.map((version, index) => {
             const isOpen = version === selected;
             const restoring = history.restoringVersion === version.versionNo;
@@ -224,7 +225,7 @@ export function AgentHistory({
                               ) : (
                                 <RotateCcw className="h-4 w-4" aria-hidden />
                               )}
-                              Restore this version
+                              {t("history.restoreThis")}
                             </button>
                           </div>
                         ) : null}
@@ -240,8 +241,7 @@ export function AgentHistory({
 
       <p className="flex items-center gap-2 px-1 pt-1 text-xs text-muted-foreground">
         <History className="h-3.5 w-3.5 shrink-0 text-primary/70" aria-hidden />
-        Every save of {agentName} is kept. Restoring one makes it current again without adding
-        or deleting a version.
+        {t("history.footer", { name: agentName })}
       </p>
 
       <ConfirmDialog
@@ -249,15 +249,13 @@ export function AgentHistory({
         onOpenChange={(open) => {
           if (!open) setConfirming(null);
         }}
-        title={`Restore version ${confirming ?? ""}?`}
-        description={
-          <>
-            {agentName} goes back to how it was in version {confirming}. No version is added or
-            deleted — version {confirmingCurrent} stays in the history, so restore it to undo
-            this.
-          </>
-        }
-        confirmLabel="Restore"
+        title={t("history.confirm.title", { version: confirming ?? "" })}
+        description={t("history.confirm.description", {
+          name: agentName,
+          version: confirming ?? "",
+          current: confirmingCurrent,
+        })}
+        confirmLabel={t("history.confirm.restore")}
         destructive={false}
         onConfirm={async () => {
           if (confirming === null) return;
@@ -281,11 +279,12 @@ function CompareWith({
   value: number | null;
   onChange: (versionNo: number) => void;
 }) {
+  const { t } = useTranslation(["agents", "common"]);
   const id = `version-${versionNo}-compare`;
   return (
     <div className="flex flex-wrap items-center gap-2">
       <label htmlFor={id} className="text-xs font-medium text-muted-foreground">
-        Compare with
+        {t("history.compareWith")}
       </label>
       <Select
         value={value === null ? "" : String(value)}
@@ -296,7 +295,7 @@ function CompareWith({
           // A compact filter in the header row: a chip (pill), not a form field.
           className="h-8 w-auto min-w-[11rem] gap-2 rounded-full border-border/60 bg-background/80 px-3 text-xs"
         >
-          <SelectValue placeholder="Choose a version" />
+          <SelectValue placeholder={t("history.chooseVersion")} />
         </SelectTrigger>
         <SelectContent className="rounded-xl border border-border/60 bg-popover text-popover-foreground shadow-lg">
           {versions
@@ -304,9 +303,9 @@ function CompareWith({
             .map((v) => (
               <SelectItem key={v.versionNo} value={String(v.versionNo)} className="rounded-lg">
                 <span className="flex items-baseline gap-2">
-                  <span className="font-medium">Version {v.versionNo}</span>
+                  <span className="font-medium">{t("history.version", { version: v.versionNo })}</span>
                   <span className="text-xs text-muted-foreground">
-                    {v === currentVersion(versions) ? "Current" : versionKindLabel(v)}
+                    {v === currentVersion(versions) ? t("history.current") : versionKindLabel(v)}
                   </span>
                 </span>
               </SelectItem>
@@ -318,9 +317,10 @@ function CompareWith({
 }
 
 function CurrentBadge() {
+  const { t } = useTranslation(["agents", "common"]);
   return (
     <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-semibold text-primary">
-      Current
+      {t("history.current")}
     </span>
   );
 }
@@ -339,6 +339,7 @@ function VersionRow({
   open: boolean;
   onToggle: () => void;
 }) {
+  const { t } = useTranslation(["agents", "common"]);
   const when = formatVersionTime(version.createdAt);
   return (
     <button
@@ -356,7 +357,9 @@ function VersionRow({
     >
       <span className="min-w-0 flex-1">
         <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-          <span className="text-sm font-semibold text-foreground">Version {version.versionNo}</span>
+          <span className="text-sm font-semibold text-foreground">
+            {t("history.version", { version: version.versionNo })}
+          </span>
           {isCurrent ? <CurrentBadge /> : null}
           <span className="text-xs text-muted-foreground">
             {versionKindLabel(version)}
@@ -366,7 +369,7 @@ function VersionRow({
         <span className="mt-0.5 block text-sm text-muted-foreground">{versionSummary(version)}</span>
       </span>
       <span className="mt-0.5 flex shrink-0 items-center gap-1 text-xs font-medium text-muted-foreground transition-colors group-hover:text-foreground">
-        <span className="hidden sm:inline">{open ? "Hide" : "View"}</span>
+        <span className="hidden sm:inline">{open ? t("history.hide") : t("history.view")}</span>
         <ChevronDown
           className={cn("h-4 w-4 transition-transform duration-150", open && "rotate-180")}
           aria-hidden
@@ -388,23 +391,24 @@ function VersionBody({
   selected: AgentVersionSummary;
   previous: AgentVersionSummary | null;
 }) {
+  const { t } = useTranslation(["agents", "common"]);
   const mine = history.details[selected.versionNo];
   const other = previous ? history.details[previous.versionNo] : undefined;
   // Older on the left, newer on the right, whichever of the two was opened.
   const otherIsOlder = !previous || previous.versionNo < selected.versionNo;
-  const comparison = useMemo(() => {
-    if (!mine || !other) return null;
-    return otherIsOlder ? compareVersions(other, mine) : compareVersions(mine, other);
-  }, [mine, other, otherIsOlder]);
+  // Not memoised: the labels are in the language on screen, and the diffs
+  // themselves are memoised per file further down.
+  const comparison =
+    !mine || !other ? null : otherIsOlder ? compareVersions(other, mine) : compareVersions(mine, other);
 
   if (!previous) {
     return (
       <p className="text-sm text-muted-foreground">
         {selected.kind === "baseline"
-          ? `How ${agentName} was before its history began. There is no earlier version to compare it with.`
+          ? t("history.noPrevious.baseline", { name: agentName })
           : selected.kind === "created"
-            ? `The first version of ${agentName}, as it was created. There is nothing earlier to compare it with.`
-            : "This is the oldest version still kept, so there is nothing earlier to compare it with."}
+            ? t("history.noPrevious.created", { name: agentName })
+            : t("history.noPrevious.oldest")}
       </p>
     );
   }
@@ -414,13 +418,13 @@ function VersionBody({
   if (failed.length) {
     return (
       <div className="flex flex-wrap items-center gap-2">
-        <p className="text-sm text-muted-foreground">Could not load this version's changes.</p>
+        <p className="text-sm text-muted-foreground">{t("history.changesFailed")}</p>
         <button
           type="button"
           onClick={() => failed.forEach((no) => void history.loadVersion(no))}
           className={SECONDARY_BUTTON}
         >
-          Try again
+          {t("common:actions.retry")}
         </button>
       </div>
     );
@@ -428,7 +432,7 @@ function VersionBody({
 
   if (!comparison) {
     return (
-      <div className="space-y-2.5" aria-busy="true" aria-label="Loading changes">
+      <div className="space-y-2.5" aria-busy="true" aria-label={t("history.loadingChanges")}>
         <Skeleton className="h-4 w-1/3 bg-muted/70" />
         <Skeleton className="h-16 w-full rounded-2xl bg-muted/60" />
         <Skeleton className="h-28 w-full rounded-2xl bg-muted/60" />
@@ -440,12 +444,12 @@ function VersionBody({
     <div className="space-y-3">
       <p className="text-xs text-muted-foreground">
         {otherIsOlder
-          ? `Changes since version ${previous.versionNo}.`
-          : `Changes from this version to version ${previous.versionNo}.`}
+          ? t("history.changesSince", { version: previous.versionNo })
+          : t("history.changesTo", { version: previous.versionNo })}
       </p>
       {isEmptyComparison(comparison) ? (
         <p className="text-sm text-muted-foreground">
-          Nothing in the definition differs from version {previous.versionNo}.
+          {t("history.noDifference", { version: previous.versionNo })}
         </p>
       ) : (
         <VersionChanges comparison={comparison} />
@@ -455,8 +459,9 @@ function VersionBody({
 }
 
 function HistorySkeleton() {
+  const { t } = useTranslation(["agents", "common"]);
   return (
-    <div aria-busy="true" aria-label="Loading history">
+    <div aria-busy="true" aria-label={t("history.loading")}>
       <SoftPanel className="space-y-1 p-1.5">
         {[0, 1, 2].map((i) => (
           <div key={i} className="flex gap-3 px-3 py-2.5">

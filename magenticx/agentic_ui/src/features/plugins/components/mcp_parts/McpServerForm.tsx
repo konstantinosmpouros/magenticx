@@ -1,4 +1,5 @@
 import { useId, type FormEvent } from "react";
+import { useTranslation } from "react-i18next";
 import { ChevronRight, Loader2, Plug } from "lucide-react";
 
 import { Button } from "@/shared/ui/button";
@@ -14,6 +15,10 @@ import { McpKeyLink } from "./McpKeyLink";
 import { McpSecretField } from "./McpSecretField";
 import { StepUpNotice } from "@/shared/ui/step-up-notice";
 import { McpTestResult } from "./McpTestResult";
+
+/** Example values, shown as they are in every language. */
+const URL_EXAMPLE = "https://tools.example.com/mcp";
+const HEADER_EXAMPLE = "X-Api-Key";
 
 /**
  * The server form (plan 46 §4.4.1): the same fields as a server in the Claude
@@ -41,6 +46,7 @@ export function McpServerForm({
   server: McpServer | null;
   onCancel: () => void;
 }) {
+  const { t } = useTranslation(["plugins", "common"]);
   const nameId = useId();
   const nameHintId = useId();
   const urlId = useId();
@@ -69,13 +75,13 @@ export function McpServerForm({
           <>
             <div className="space-y-1.5">
               <label htmlFor={nameId} className="block text-[13px] font-medium text-foreground">
-                Name
+                {t("form.name")}
               </label>
               <Input
                 id={nameId}
                 value={form.fields.name}
                 onChange={(event) => form.setName(event.target.value)}
-                placeholder="My tools"
+                placeholder={t("form.namePlaceholder")}
                 maxLength={120}
                 autoComplete="off"
                 aria-invalid={form.errors.name ? true : undefined}
@@ -86,13 +92,13 @@ export function McpServerForm({
                 id={nameHintId}
                 className={cn("text-xs", form.errors.name ? "text-destructive" : "text-muted-foreground")}
               >
-                {form.errors.name ?? "Shown in your list; its tools are named after it."}
+                {form.errors.name ?? t("form.nameHint")}
               </p>
             </div>
 
             <div className="space-y-1.5">
               <label htmlFor={urlId} className="block text-[13px] font-medium text-foreground">
-                URL
+                {t("form.url")}
               </label>
               <Input
                 id={urlId}
@@ -100,7 +106,7 @@ export function McpServerForm({
                 inputMode="url"
                 value={form.fields.url}
                 onChange={(event) => form.setUrl(event.target.value)}
-                placeholder="https://tools.example.com/mcp"
+                placeholder={URL_EXAMPLE}
                 autoComplete="off"
                 autoCapitalize="off"
                 spellCheck={false}
@@ -112,25 +118,25 @@ export function McpServerForm({
                 id={urlHintId}
                 className={cn("text-xs", form.urlHint ? "text-warning" : "text-muted-foreground")}
               >
-                {form.urlHint ?? "A remote server's https:// address. Local (stdio) servers can't run in the cloud."}
+                {form.urlHint ?? t("form.urlDefaultHint")}
               </p>
             </div>
           </>
         )}
 
         <McpSecretField
-          label={keyOnly ? `${server?.name ?? "Server"} key` : "Authorization token"}
+          label={keyOnly ? t("key.titleNamed", { name: server?.name ?? t("form.server") }) : t("form.token")}
           hint={
             keyOnly
               ? keyHint(server?.key ?? null)
-              : "Optional. Sent as “Authorization: Bearer …” on every call, like the Claude API does."
+              : t("form.tokenHint")
           }
           savedLine={tokenSaved}
           action={form.tokenAction}
           onAction={form.setTokenAction}
           value={form.fields.token}
           onChange={form.setToken}
-          placeholder={keyOnly && !tokenSaved ? (server?.key?.optional ? "Optional" : "Paste your key") : undefined}
+          placeholder={keyOnly && !tokenSaved ? (server?.key?.optional ? t("key.optional") : t("key.paste")) : undefined}
         />
         {keyOnly && server ? <McpKeyLink name={server.name} url={server.key?.url ?? null} /> : null}
 
@@ -138,10 +144,10 @@ export function McpServerForm({
           <div className="flex items-start justify-between gap-4">
             <div className="min-w-0 space-y-1">
               <label htmlFor={webSearchId} className="block text-[13px] font-medium text-foreground">
-                Searches the web
+                {t("form.webSearch")}
               </label>
               <p id={webSearchHintId} className="text-xs text-muted-foreground">
-                Its results get source citations in answers.
+                {t("form.webSearchHint")}
               </p>
             </div>
             <ToggleSwitch
@@ -149,7 +155,7 @@ export function McpServerForm({
               checked={form.webSearch}
               disabled={form.saving}
               onToggle={() => form.setWebSearch(!form.webSearch)}
-              label="Searches the web"
+              label={t("form.webSearch")}
               describedBy={webSearchHintId}
             />
           </div>
@@ -162,21 +168,21 @@ export function McpServerForm({
                 className="h-3.5 w-3.5 transition-transform duration-150 group-data-[state=open]:rotate-90 motion-reduce:transition-none"
                 aria-hidden
               />
-              Advanced
+              {t("form.advanced")}
             </CollapsibleTrigger>
             <CollapsibleContent className="space-y-3 pt-3">
               <p className="text-xs text-muted-foreground">
-                For a server that wants its key in a header of its own instead of the token.
+                {t("form.advancedHint")}
               </p>
               <div className="space-y-1.5">
                 <label htmlFor={headerNameId} className="block text-[13px] font-medium text-foreground">
-                  Custom header name
+                  {t("form.headerName")}
                 </label>
                 <Input
                   id={headerNameId}
                   value={form.fields.headerName}
                   onChange={(event) => form.setHeaderName(event.target.value)}
-                  placeholder="X-Api-Key"
+                  placeholder={HEADER_EXAMPLE}
                   autoComplete="off"
                   autoCapitalize="off"
                   spellCheck={false}
@@ -188,7 +194,7 @@ export function McpServerForm({
                 ) : null}
               </div>
               <McpSecretField
-                label="Custom header value"
+                label={t("form.headerValue")}
                 savedLine={headerSaved}
                 action={form.headerAction}
                 onAction={form.setHeaderAction}
@@ -217,7 +223,7 @@ export function McpServerForm({
             ) : (
               <Plug aria-hidden />
             )}
-            Test connection
+            {t("form.test")}
           </Button>
         )}
         <div className="ml-auto flex items-center gap-2">
@@ -227,7 +233,7 @@ export function McpServerForm({
             onClick={onCancel}
             className={cn(PILL_BUTTON, TOUCH_HIT, "font-medium")}
           >
-            Cancel
+            {t("common:actions.cancel")}
           </Button>
           <Button
             type="submit"
@@ -236,7 +242,7 @@ export function McpServerForm({
             className={cn(PILL_BUTTON, TOUCH_HIT, "min-w-[5.5rem]")}
           >
             {form.saving ? <Loader2 className="animate-spin" aria-hidden /> : null}
-            {form.connectMode ? "Connect" : form.editing ? "Save" : "Add server"}
+            {form.connectMode ? t("key.connect") : form.editing ? t("common:actions.save") : t("form.addServer")}
           </Button>
         </div>
       </div>

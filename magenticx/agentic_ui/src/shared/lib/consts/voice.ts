@@ -9,23 +9,33 @@
  * mode and read-aloud alike (see VoiceTab, whose per-voice preview button calls
  * the read-aloud endpoint).
  *
- * Deliberately a LEAF (no imports): `types/preferences.ts` and `types/voice.ts`
- * import `RealtimeVoice` from here directly rather than
- * through the consts barrel, which would otherwise close a module cycle.
+ * Deliberately a LEAF except for the i18n engine: `types/preferences.ts` and
+ * `types/voice.ts` import `RealtimeVoice` from here directly rather than
+ * through the consts barrel, which would otherwise close a module cycle. A
+ * voice's name is a name; its description is read from the `common`
+ * catalogue when used (plan 54).
  */
+import { i18n } from "../i18n";
 
-export const REALTIME_VOICES = [
-  { id: "alloy", label: "Alloy", description: "Balanced", gender: "male", genderSymbol: "♂" },
-  { id: "ash", label: "Ash", description: "Clear", gender: "male", genderSymbol: "♂" },
-  { id: "ballad", label: "Ballad", description: "Warm", gender: "male", genderSymbol: "♂" },
-  { id: "cedar", label: "Cedar", description: "Rich", gender: "male", genderSymbol: "♂" },
-  { id: "coral", label: "Coral", description: "Bright", gender: "female", genderSymbol: "♀" },
-  { id: "echo", label: "Echo", description: "Deep", gender: "male", genderSymbol: "♂" },
-  { id: "marin", label: "Marin", description: "Natural", gender: "female", genderSymbol: "♀" },
-  { id: "sage", label: "Sage", description: "Calm", gender: "female", genderSymbol: "♀" },
-  { id: "shimmer", label: "Shimmer", description: "Light", gender: "female", genderSymbol: "♀" },
-  { id: "verse", label: "Verse", description: "Expressive", gender: "female", genderSymbol: "♀" },
+const VOICES = [
+  { id: "alloy", label: "Alloy", gender: "male", genderSymbol: "♂" },
+  { id: "ash", label: "Ash", gender: "male", genderSymbol: "♂" },
+  { id: "ballad", label: "Ballad", gender: "male", genderSymbol: "♂" },
+  { id: "cedar", label: "Cedar", gender: "male", genderSymbol: "♂" },
+  { id: "coral", label: "Coral", gender: "female", genderSymbol: "♀" },
+  { id: "echo", label: "Echo", gender: "male", genderSymbol: "♂" },
+  { id: "marin", label: "Marin", gender: "female", genderSymbol: "♀" },
+  { id: "sage", label: "Sage", gender: "female", genderSymbol: "♀" },
+  { id: "shimmer", label: "Shimmer", gender: "female", genderSymbol: "♀" },
+  { id: "verse", label: "Verse", gender: "female", genderSymbol: "♀" },
 ] as const;
+
+export const REALTIME_VOICES = VOICES.map((voice) => ({
+  ...voice,
+  get description(): string {
+    return i18n.t(`common:lib.voices.${voice.id}`);
+  },
+}));
 
 export type RealtimeVoice = (typeof REALTIME_VOICES)[number]["id"];
 

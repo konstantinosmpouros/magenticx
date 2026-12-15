@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { i18n } from "@/shared/lib/i18n";
 
 import { addMcpServer, testNewMcpServer, updateMcpServer } from "@/shared/lib/api";
 import { toast } from "@/shared/hooks/use-toast";
@@ -163,14 +164,14 @@ export function useMcpServerForm({
   const trimmedName =
     name.trim() || (editing ? "" : (serverHost(trimmedUrl)?.replace(/^(mcp|www)\./, "") ?? ""));
   const nameError =
-    trimmedName.length > NAME_MAX ? `Keep the name to ${NAME_MAX} characters.` : null;
+    trimmedName.length > NAME_MAX ? i18n.t("plugins:form.nameTooLong", { max: NAME_MAX }) : null;
   const urlHint =
     trimmedUrl && !looksLikeHttpsUrl(trimmedUrl)
-      ? "Use the server's https:// address, e.g. https://tools.example.com/mcp."
+      ? i18n.t("plugins:form.urlHint")
       : null;
   const headerError =
     headerAction === "replace" && headerValue && !headerName.trim()
-      ? "Name the header the key goes in, e.g. X-Api-Key."
+      ? i18n.t("plugins:form.headerNameMissing")
       : null;
 
   // The URL is the server's identity for a custom server; a catalogue
@@ -216,7 +217,7 @@ export function useMcpServerForm({
         }
         setTest({
           status: "failed",
-          message: error instanceof Error ? error.message : "The test could not run.",
+          message: error instanceof Error ? error.message : i18n.t("plugins:form.testCouldNotRun"),
         });
       });
   }, [userId, trimmedName, trimmedUrl, token, tokenAction, headerName, headerValue, headerAction, stepUp]);
@@ -246,7 +247,7 @@ export function useMcpServerForm({
         detectedUrl.current = "";
         setTest({
           status: "failed",
-          message: error instanceof Error ? error.message : "The check could not run.",
+          message: error instanceof Error ? error.message : i18n.t("plugins:form.checkCouldNotRun"),
         });
       });
   }, [userId, editing, trimmedUrl, trimmedName, auth]);
@@ -281,15 +282,15 @@ export function useMcpServerForm({
         .run(() => addMcpServer(userId, body), { required: carriesSecret && !secretsWindow })
         .then((saved) => {
           toast({
-            title: `${saved.name} added`,
-            description: "Its tools are off on every agent: switch them on in an agent's Tools tab.",
+            title: i18n.t("plugins:toasts.added", { name: saved.name }),
+            description: i18n.t("plugins:toasts.addedBody"),
           });
           onSaved(saved);
         })
         .catch((error: unknown) => {
           const duplicate = mcpDuplicateOf(error);
           if (duplicate && onDuplicate) onDuplicate(duplicate);
-          else if (!isQuietPopupOutcome(error)) toastError(toast, `Could not add ${trimmedName}`, error);
+          else if (!isQuietPopupOutcome(error)) toastError(toast, i18n.t("plugins:toasts.addFailed", { name: trimmedName }), error);
         })
         .finally(() => setSaving(false));
       return;
@@ -314,11 +315,11 @@ export function useMcpServerForm({
         required: changesSecret && !secretsWindow,
       })
       .then((saved) => {
-        toast({ title: `${saved.name} saved` });
+        toast({ title: i18n.t("plugins:toasts.saved", { name: saved.name }) });
         onSaved(saved);
       })
       .catch((error: unknown) => {
-        if (!isQuietPopupOutcome(error)) toastError(toast, `Could not save ${server.name}`, error);
+        if (!isQuietPopupOutcome(error)) toastError(toast, i18n.t("plugins:toasts.saveFailed", { name: server.name }), error);
       })
       .finally(() => setSaving(false));
   }, [

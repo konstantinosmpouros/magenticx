@@ -1,8 +1,10 @@
 import type { ReactNode } from "react";
 import { ArrowDown, ArrowUp } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 import { cn, formatCompactTokens, formatModelTime } from "@/shared/lib/utils";
 import { mapIcon } from "@/shared/lib/consts";
+import { formatNumber } from "@/shared/lib/i18n/format";
 import type { UsageAgentEntity } from "@/shared/lib/types";
 import {
   MIN_ANSWERS_FOR_RATIOS,
@@ -25,38 +27,39 @@ import { AgentKindBadge } from "./UsageParts";
 // tokens per answer" can be a deeper agent as easily as a wasteful one.
 
 type Measure = {
-  label: string;
+  label: "answers" | "conversations" | "tokens" | "tokensPerAnswer" | "callsPerAnswer" | "toolsPerAnswer" | "timePerAnswer" | "timePerCall" | "cacheHit" | "cutOff";
   value: (agent: UsageAgentEntity) => number | null;
   format: (value: number) => string;
   perAnswer?: boolean;
 };
 
 const MEASURES: Measure[] = [
-  { label: "Answers", value: (a) => a.answers, format: (v) => v.toLocaleString() },
-  { label: "Conversations", value: (a) => a.conversations, format: (v) => v.toLocaleString() },
-  { label: "Tokens", value: (a) => a.totalTokens, format: formatCompactTokens },
-  { label: "Tokens per answer", value: (a) => ratio(a.totalTokens, a.answers), format: formatCompactTokens, perAnswer: true },
-  { label: "Calls per answer", value: callsPerAnswer, format: (v) => formatRatio(v), perAnswer: true },
-  { label: "Tools per answer", value: toolsPerAnswer, format: (v) => formatRatio(v), perAnswer: true },
-  { label: "Time per answer", value: timePerAnswer, format: formatModelTime, perAnswer: true },
-  { label: "Time per call", value: timePerCall, format: formatModelTime, perAnswer: true },
-  { label: "Cache hit", value: cacheHitRate, format: (v) => formatPercent(v), perAnswer: true },
-  { label: "Cut off at the limit", value: (a) => a.truncatedCalls, format: (v) => v.toLocaleString() },
+  { label: "answers", value: (a) => a.answers, format: (v) => formatNumber(v) },
+  { label: "conversations", value: (a) => a.conversations, format: (v) => formatNumber(v) },
+  { label: "tokens", value: (a) => a.totalTokens, format: formatCompactTokens },
+  { label: "tokensPerAnswer", value: (a) => ratio(a.totalTokens, a.answers), format: formatCompactTokens, perAnswer: true },
+  { label: "callsPerAnswer", value: callsPerAnswer, format: (v) => formatRatio(v), perAnswer: true },
+  { label: "toolsPerAnswer", value: toolsPerAnswer, format: (v) => formatRatio(v), perAnswer: true },
+  { label: "timePerAnswer", value: timePerAnswer, format: formatModelTime, perAnswer: true },
+  { label: "timePerCall", value: timePerCall, format: formatModelTime, perAnswer: true },
+  { label: "cacheHit", value: cacheHitRate, format: (v) => formatPercent(v), perAnswer: true },
+  { label: "cutOff", value: (a) => a.truncatedCalls, format: (v) => formatNumber(v) },
 ];
 
 function Cell({ children, mark }: { children: ReactNode; mark: "high" | "low" | null }) {
+  const { t } = useTranslation("settings");
   return (
     <span className="flex items-center justify-end gap-1 tabular-nums">
       {children}
       {mark === "high" ? (
         <>
           <ArrowUp className="h-3 w-3 text-foreground" aria-hidden />
-          <span className="sr-only">(highest)</span>
+          <span className="sr-only">{t("usage.compare.highest")}</span>
         </>
       ) : mark === "low" ? (
         <>
           <ArrowDown className="h-3 w-3 text-muted-foreground" aria-hidden />
-          <span className="sr-only">(lowest)</span>
+          <span className="sr-only">{t("usage.compare.lowest")}</span>
         </>
       ) : null}
     </span>
@@ -70,6 +73,7 @@ export function UsageAgentCompare({
   agents: UsageAgentEntity[];
   onOpenAgent: (agent: UsageAgentEntity) => void;
 }) {
+  const { t } = useTranslation("settings");
   const columns = `minmax(9rem,1.2fr) repeat(${agents.length}, minmax(7rem,1fr))`;
 
   const rows = MEASURES.map((measure) => {
@@ -118,7 +122,7 @@ export function UsageAgentCompare({
               className="grid items-center gap-3 border-b border-border/30 px-5 py-2.5 text-sm last:border-b-0"
               style={{ gridTemplateColumns: columns }}
             >
-              <span className="text-muted-foreground">{measure.label}</span>
+              <span className="text-muted-foreground">{t(`usage.compare.measures.${measure.label}`)}</span>
               {values.map((value, index) => (
                 <Cell key={agents[index].key} mark={value === null ? null : value === high ? "high" : value === low ? "low" : null}>
                   <span className={cn(value === null ? "text-muted-foreground" : "text-foreground")}>
@@ -134,7 +138,7 @@ export function UsageAgentCompare({
               className="grid items-start gap-3 border-t border-border/30 px-5 py-2.5 text-sm"
               style={{ gridTemplateColumns: columns }}
             >
-              <span className="text-muted-foreground">{field === "subagents" ? "Sub-agents used" : "Models used"}</span>
+              <span className="text-muted-foreground">{t(`usage.compare.${field}`)}</span>
               {agents.map((agent) => (
                 <span key={agent.key} className="text-right text-xs text-foreground [overflow-wrap:anywhere]">
                   {agent[field].length ? agent[field].join(", ") : "—"}
@@ -145,8 +149,7 @@ export function UsageAgentCompare({
         </div>
       </SoftPanel>
       <p className="text-xs text-muted-foreground">
-        ▲ highest and ▼ lowest in each row. Per-answer measures need at least {MIN_ANSWERS_FOR_RATIOS} answers in the
-        range; sub-agents, models, calls and time are recorded from Oct 8 onward.
+        {t("usage.compare.note", { n: MIN_ANSWERS_FOR_RATIOS })}
       </p>
     </div>
   );

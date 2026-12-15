@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { Camera, Loader2 } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 import { PremiumModalShell } from "@/shared/ui/premium-modal-shell";
 import { safeText } from "@/shared/lib/utils";
@@ -41,6 +42,7 @@ const Field = ({ label, value }: { label: string; value: string }) => (
 const normalizeName = (value: string) => value.split(/\s+/).filter(Boolean).join(" ");
 
 export default function EditProfileDialog({ open, onClose, user }: EditProfileDialogProps) {
+  const { t } = useTranslation(["settings", "common"]);
   const reduceMotion = useReducedMotion();
   const nameInputId = useId();
   const { saving, saveName, savePhoto, removePhoto } = useEditProfile(user);
@@ -92,7 +94,7 @@ export default function EditProfileDialog({ open, onClose, user }: EditProfileDi
     <PremiumModalShell
       open={open}
       onClose={onClose}
-      closeLabel="Close edit profile"
+      closeLabel={t("editProfile.close")}
       className="max-w-md"
     >
       {/* A column that shrinks to the card on a short window: the title and the
@@ -100,7 +102,7 @@ export default function EditProfileDialog({ open, onClose, user }: EditProfileDi
           height the avatar and the gaps tighten so most windows need no scroll. */}
       <form onSubmit={handleSubmit} className="flex min-h-0 flex-col">
         <h3 className="shrink-0 px-6 pr-16 pt-6 text-xl font-semibold leading-tight tracking-tight text-white md:px-7 md:pr-16 [@media(max-height:720px)]:pt-5">
-          Edit profile
+          {t("editProfile.title")}
         </h3>
 
         <div className="min-h-0 overflow-y-auto overscroll-contain px-6 pb-1 md:px-7">
@@ -131,8 +133,8 @@ export default function EditProfileDialog({ open, onClose, user }: EditProfileDi
                 type="button"
                 onClick={() => photoInputRef.current?.click()}
                 disabled={saving}
-                aria-label="Change photo"
-                title="Change photo"
+                aria-label={t("editProfile.changePhoto")}
+                title={t("editProfile.changePhoto")}
                 className="absolute -bottom-0.5 -right-0.5 flex h-8 w-8 items-center justify-center rounded-full border border-white/[0.14] bg-[#252525] text-white/70 shadow-lg transition hover:scale-105 hover:text-white active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/35 disabled:opacity-60"
               >
                 <Camera size={14} aria-hidden />
@@ -157,7 +159,7 @@ export default function EditProfileDialog({ open, onClose, user }: EditProfileDi
                 disabled={saving}
                 className="rounded text-xs font-medium text-white/55 underline-offset-2 transition hover:text-white hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/35 disabled:opacity-60"
               >
-                Remove photo
+                {t("editProfile.removePhoto")}
               </button>
             </div>
           ) : null}
@@ -168,7 +170,7 @@ export default function EditProfileDialog({ open, onClose, user }: EditProfileDi
                 htmlFor={nameInputId}
                 className="text-[10px] font-semibold uppercase tracking-[0.18em] text-white/40"
               >
-                Display name
+                {t("editProfile.displayName")}
               </label>
               <input
                 id={nameInputId}
@@ -178,20 +180,19 @@ export default function EditProfileDialog({ open, onClose, user }: EditProfileDi
                 autoComplete="name"
                 disabled={saving}
                 className="mt-1 w-full bg-transparent text-sm font-medium text-white/90 placeholder:text-white/30 focus:outline-none disabled:opacity-60"
-                placeholder="Your name"
+                placeholder={t("editProfile.namePlaceholder")}
               />
             </div>
-            <Field label="Username" value={safeText(user?.username)} />
-            <Field label="Email" value={safeText(user?.email)} />
+            <Field label={t("editProfile.username")} value={safeText(user?.username)} />
+            <Field label={t("editProfile.email")} value={safeText(user?.email)} />
             <div className="grid grid-cols-2 gap-3">
-              <Field label="Department" value={safeText(user?.department)} />
-              <Field label="Role" value={safeText(user?.roleTitle)} />
+              <Field label={t("editProfile.department")} value={safeText(user?.department)} />
+              <Field label={t("editProfile.role")} value={safeText(user?.roleTitle)} />
             </div>
           </div>
 
           <p className="mt-4 text-center text-xs leading-5 text-white/45 [@media(max-height:720px)]:mt-3">
-            Your name and photo are yours to change. The other details come from your Microsoft
-            account.
+            {t("editProfile.note")}
             {user?.preferredName ? (
               <>
                 {" "}
@@ -201,7 +202,7 @@ export default function EditProfileDialog({ open, onClose, user }: EditProfileDi
                   disabled={saving}
                   className="rounded font-medium text-white/70 underline-offset-2 transition hover:text-white hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/35 disabled:opacity-60"
                 >
-                  Use my Microsoft name
+                  {t("editProfile.useMicrosoftName")}
                 </button>
               </>
             ) : null}
@@ -215,7 +216,7 @@ export default function EditProfileDialog({ open, onClose, user }: EditProfileDi
             onClick={onClose}
             className="h-11 rounded-full border border-white/[0.14] bg-white/[0.06] px-5 text-sm font-semibold text-white shadow-lg transition hover:scale-[1.03] hover:bg-white/[0.1] active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/35"
           >
-            Close
+            {t("common:actions.close")}
           </button>
           <button
             type="submit"
@@ -223,7 +224,7 @@ export default function EditProfileDialog({ open, onClose, user }: EditProfileDi
             className="inline-flex h-11 items-center gap-2 rounded-full bg-white px-6 text-sm font-semibold text-black shadow-lg transition hover:scale-[1.03] active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/35 disabled:cursor-not-allowed disabled:bg-white/40 disabled:text-black/70 disabled:hover:scale-100"
           >
             {saving ? <Loader2 size={16} className="animate-spin" aria-hidden /> : null}
-            Save
+            {t("common:actions.save")}
           </button>
         </div>
       </form>

@@ -1,4 +1,5 @@
 import { CheckCircle2, KeyRound, Loader2, XCircle } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 import { cn } from "@/shared/lib/utils";
 import type { McpFormTest } from "@/shared/lib/types";
@@ -11,12 +12,13 @@ import { testErrorText, toolAccess, toolSummary } from "@/features/plugins/lib/m
  * losing its place in the form.
  */
 export function McpTestResult({ test, className }: { test: McpFormTest; className?: string }) {
+  const { t } = useTranslation("plugins");
   return (
     <div aria-live="polite" className={cn(test.status === "idle" && "sr-only", className)}>
       {test.status === "running" ? (
         <p className="flex items-center gap-2 text-[13px] text-muted-foreground">
           <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
-          Testing the connection…
+          {t("test.running")}
         </p>
       ) : test.status === "failed" ? (
         <Outcome tone="error" text={test.message} />
@@ -27,13 +29,13 @@ export function McpTestResult({ test, className }: { test: McpFormTest; classNam
               tone="ok"
               text={
                 test.result.tools.length
-                  ? `Found ${toolSummary(test.result.tools)}`
-                  : "Connected. The server offers no tools yet."
+                  ? t("test.foundTools", { tools: toolSummary(test.result.tools) })
+                  : t("test.connectedNoTools")
               }
             />
             {test.result.tools.length ? (
               <ul
-                aria-label="Tools found"
+                aria-label={t("test.toolsFound")}
                 className="max-h-48 divide-y divide-border/50 overflow-y-auto rounded-xl border border-border/70 scrollbar-muted"
               >
                 {test.result.tools.map((tool) => (

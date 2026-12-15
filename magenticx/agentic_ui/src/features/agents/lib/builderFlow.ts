@@ -4,6 +4,7 @@ import type { AgentDraft, AgentDraftSubAgent } from "@/shared/lib/types";
 import { layoutTree, type LayoutOptions, type LayoutTree } from "@/features/chat/lib/agentMapFlow";
 import { ROOT_UID } from "./agentIssues";
 import { canAddChild } from "./agentRules";
+import { agentsT, type AgentsT } from "./i18n";
 
 // The builder's canvas (components/builder/canvas/BuilderCanvas): the agent and
 // its team as a top-down graph — the main agent on top, its sub-agents in a row
@@ -82,6 +83,8 @@ export type BuilderFlow = { nodes: BuilderFlowNode[]; edges: BuilderFlowEdge[] }
 export type BuilderFlowOptions = {
   /** A model id as a label. */
   modelLabel: (id: string) => string;
+  /** The "agents" translator for the nodes' accessible names (the language on screen by default). */
+  t?: AgentsT;
   /** Issues per node uid, and which of those nodes have an error among them. */
   issueCounts?: ReadonlyMap<string, number>;
   errorNodes?: ReadonlySet<string>;
@@ -89,17 +92,16 @@ export type BuilderFlowOptions = {
   readOnly?: boolean;
 };
 
-const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
-
 /** What a screen reader hears for a node: its name, place and state. */
-export function nodeAriaLabel(data: BuilderNodeData): string {
-  const name = data.name.trim() || (data.depth ? "Unnamed sub-agent" : "Untitled agent");
-  const where = data.depth ? `sub-agent, level ${data.depth} of 3` : "main agent";
+export function nodeAriaLabel(data: BuilderNodeData, t: AgentsT = agentsT()): string {
+  const name =
+    data.name.trim() || (data.depth ? t("builder.unnamedSubagent") : t("builder.untitledAgent"));
+  const where = data.depth ? t("canvas.aria.level", { level: data.depth, max: 3 }) : t("canvas.aria.main");
   const parts = [`${name}, ${where}`];
   if (data.model) parts.push(data.model);
-  parts.push(data.tools === "inherit" ? "inherits its tools" : plural(data.tools, "tool"));
-  if (data.childCount) parts.push(plural(data.childCount, "sub-agent"));
-  if (data.issueCount) parts.push(plural(data.issueCount, "issue"));
+  parts.push(data.tools === "inherit" ? t("canvas.aria.inherits") : t("canvas.aria.tools", { count: data.tools }));
+  if (data.childCount) parts.push(t("start.subagents", { count: data.childCount }));
+  if (data.issueCount) parts.push(t("issues.count", { count: data.issueCount }));
   return parts.join(", ");
 }
 
@@ -109,6 +111,7 @@ export function nodeAriaLabel(data: BuilderNodeData): string {
  * a ghost "Add a sub-agent" node when the agent has no team (not when read-only).
  */
 export function buildBuilderFlow(draft: AgentDraft, options: BuilderFlowOptions): BuilderFlow {
+  const t = options.t ?? agentsT();
   const readOnly = options.readOnly ?? false;
   const counts = options.issueCounts ?? new Map<string, number>();
   const errors = options.errorNodes ?? new Set<string>();
@@ -164,7 +167,7 @@ export function buildBuilderFlow(draft: AgentDraft, options: BuilderFlowOptions)
       type: "builderRoot",
       ...at(ROOT_UID),
       ...STATIC,
-      ariaLabel: nodeAriaLabel(rootData),
+      ariaLabel: nodeAriaLabel(rootData, t),
       data: rootData,
     },
   ];
@@ -209,7 +212,7 @@ export function buildBuilderFlow(draft: AgentDraft, options: BuilderFlowOptions)
         type: "builderSubagent",
         ...at(node.uid),
         ...STATIC,
-        ariaLabel: nodeAriaLabel(data),
+        ariaLabel: nodeAriaLabel(data, t),
         data,
       });
       edges.push(edge(parent, node.uid));
@@ -224,7 +227,7 @@ export function buildBuilderFlow(draft: AgentDraft, options: BuilderFlowOptions)
       type: "builderGhost",
       ...at(GHOST_ID),
       ...STATIC,
-      ariaLabel: "Add a sub-agent",
+      ariaLabel: t("canvas.addSubagent"),
       data: { parentUid: ROOT_UID },
     });
     edges.push(edge(ROOT_UID, GHOST_ID, true));

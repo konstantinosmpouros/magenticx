@@ -3,14 +3,16 @@ import { CircleAlert, Play, Workflow as WorkflowIcon } from "lucide-react";
 import { Skeleton } from "@/shared/ui/skeleton";
 import { cn } from "@/shared/lib/utils";
 import { PRIMARY_BUTTON } from "@/features/workflows/lib/consts";
+import { useTranslation } from "react-i18next";
 
 /** The whole view while the workflow loads: header, graph, timeline rows, details. */
 export function WorkflowViewSkeleton() {
+  const { t } = useTranslation("workflows");
   return (
     <div
       className="flex h-full flex-col bg-background"
       aria-busy="true"
-      aria-label="Loading workflow"
+      aria-label={t("viewStates.loading")}
     >
       <div className="flex flex-shrink-0 items-center justify-between gap-4 border-b border-border/60 px-4 pb-3 pt-4 sm:px-6">
         <div className="flex items-center gap-3">
@@ -51,6 +53,7 @@ export function WorkflowViewSkeleton() {
 
 /** The workflow could not be loaded (missing, no access, network). */
 export function WorkflowLoadError({ message }: { message: string }) {
+  const { t } = useTranslation("workflows");
   return (
     <div
       role="alert"
@@ -59,7 +62,7 @@ export function WorkflowLoadError({ message }: { message: string }) {
       <span className="grid h-12 w-12 place-items-center rounded-2xl bg-destructive/[0.1] text-destructive">
         <CircleAlert className="h-5 w-5" aria-hidden />
       </span>
-      <h2 className="text-base font-semibold text-foreground">This workflow could not be opened</h2>
+      <h2 className="text-base font-semibold text-foreground">{t("viewStates.loadError")}</h2>
       <p className="max-w-sm text-sm text-muted-foreground">{message}</p>
     </div>
   );
@@ -67,6 +70,7 @@ export function WorkflowLoadError({ message }: { message: string }) {
 
 /** No run yet: what a run is, and the Run button to start the first. */
 export function NoRunsState({ onRun, compact = false }: { onRun: () => void; compact?: boolean }) {
+  const { t } = useTranslation("workflows");
   // The phone: one short row docked at the bottom of the graph, like the run sheet's peek.
   if (compact) {
     return (
@@ -75,8 +79,8 @@ export function NoRunsState({ onRun, compact = false }: { onRun: () => void; com
           <WorkflowIcon className="h-4 w-4" aria-hidden />
         </span>
         <div className="min-w-0 flex-1">
-          <h2 className="text-[14px] font-semibold text-foreground">No runs yet</h2>
-          <p className="truncate text-[12px] text-muted-foreground">Run it to watch each step light up.</p>
+          <h2 className="text-[14px] font-semibold text-foreground">{t("viewStates.noRuns")}</h2>
+          <p className="truncate text-[12px] text-muted-foreground">{t("viewStates.noRunsShort")}</p>
         </div>
         <button
           type="button"
@@ -84,7 +88,7 @@ export function NoRunsState({ onRun, compact = false }: { onRun: () => void; com
           className="touch-hit relative inline-flex h-9 flex-shrink-0 items-center gap-1.5 rounded-full bg-primary px-3.5 text-[13px] font-semibold text-primary-foreground transition-[background-color,transform] hover:bg-primary/90 active:scale-[0.97] focus-ring"
         >
           <Play className="h-3.5 w-3.5" aria-hidden />
-          Run it now
+          {t("viewStates.runNow")}
         </button>
       </div>
     );
@@ -94,14 +98,13 @@ export function NoRunsState({ onRun, compact = false }: { onRun: () => void; com
       <span className="grid h-12 w-12 place-items-center rounded-2xl bg-primary/10 text-primary">
         <WorkflowIcon className="h-5 w-5" aria-hidden />
       </span>
-      <h2 className="text-base font-semibold text-foreground">No runs yet</h2>
+      <h2 className="text-base font-semibold text-foreground">{t("viewStates.noRuns")}</h2>
       <p className="max-w-md text-sm text-muted-foreground">
-        Run the workflow to watch each node light up as it works. Every run is kept, with each
-        step&apos;s input, output and tool calls, so you can come back to it later.
+        {t("viewStates.noRunsLong")}
       </p>
       <button type="button" onClick={onRun} className={cn(PRIMARY_BUTTON, "mt-1")}>
         <Play className="h-4 w-4" aria-hidden />
-        Run it now
+        {t("viewStates.runNow")}
       </button>
     </div>
   );

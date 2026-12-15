@@ -8,12 +8,13 @@ import type { BuiltinToolInfo } from "../types";
 import { requestJson } from "../http";
 import { BuiltinToolInfoListSchema, SuggestionsSchema } from "../schemas";
 import { CATALOG_BASE_PATH } from "./paths";
+import { i18n } from "../i18n";
 
 // The built-in tools every agent has, with how each one's approval behaves.
 export async function getBuiltinTools(): Promise<BuiltinToolInfo[]> {
   return requestJson(`${CATALOG_BASE_PATH}/builtin-tools`, {
     schema: BuiltinToolInfoListSchema,
-    fallbackMessage: "Failed to fetch the built-in tools",
+    fallbackMessage: i18n.t("common:errors.api.failedFetchBuiltTools"),
   });
 }
 
@@ -22,6 +23,6 @@ export async function getSuggestions(userId: string, agentId?: string | null): P
   const query = agentId ? `?agentId=${encodeURIComponent(agentId)}` : "";
   return requestJson(`${CATALOG_BASE_PATH}/${userId}/suggestions${query}`, {
     schema: SuggestionsSchema,
-    fallbackMessage: "Failed to fetch suggestions",
+    fallbackMessage: i18n.t("common:errors.api.failedFetchSuggestions"),
   });
 }

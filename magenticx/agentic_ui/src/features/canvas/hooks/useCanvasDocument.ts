@@ -8,6 +8,7 @@ import {
   listDocumentVersions,
 } from "@/shared/lib/api";
 import { ApiError } from "@/shared/lib/http";
+import { i18n } from "@/shared/lib/i18n";
 
 import { canvasContentKey, canvasKey, canvasListKey, canvasVersionsKey } from "../lib/queryKeys";
 import { useCanvasBranchMessage } from "../lib/branch";
@@ -145,7 +146,7 @@ export function useCanvasDocument(
       content.error && !isNotFound(content.error)
         ? content.error instanceof Error && content.error.message
           ? content.error.message
-          : "Something went wrong. Try again in a moment."
+          : i18n.t("canvas:states.genericError")
         : null,
     retry: () => void content.refetch(),
     isLatest,

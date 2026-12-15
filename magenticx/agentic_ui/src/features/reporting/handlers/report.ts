@@ -1,4 +1,5 @@
 import { reportConversation } from "@/shared/lib/api";
+import { i18n } from "@/shared/lib/i18n";
 import { toastError } from "@/shared/lib/toast";
 import type {
   ConversationDetail,
@@ -86,16 +87,16 @@ export function createReportHandlers(ctx: ReportHandlersCtx) {
   ) => {
     if (!conversationId) {
       toast({
-        title: "No conversation selected",
-        description: "Select a conversation to report first.",
+        title: i18n.t("reporting:toasts.noConversation.title"),
+        description: i18n.t("reporting:toasts.noConversation.description"),
         duration: 2000,
       });
       return false;
     }
     if (!userId) {
       toast({
-        title: "Not signed in",
-        description: "You need to be signed in to report conversations.",
+        title: i18n.t("reporting:toasts.notSignedIn.title"),
+        description: i18n.t("reporting:toasts.notSignedIn.description"),
         duration: 2000,
       });
       return false;
@@ -116,17 +117,19 @@ export function createReportHandlers(ctx: ReportHandlersCtx) {
         };
       });
       toast({
-        title: payload.messageId ? "Response reported" : "Conversation reported",
+        title: payload.messageId
+          ? i18n.t("reporting:toasts.responseReported.title")
+          : i18n.t("reporting:toasts.conversationReported.title"),
         description: payload.messageId
-          ? "Thanks. We saved this response report for review."
-          : "Thanks. We saved this conversation report for review.",
+          ? i18n.t("reporting:toasts.responseReported.description")
+          : i18n.t("reporting:toasts.conversationReported.description"),
         duration: 2400,
       });
       persistUIState();
       return true;
     } catch (error) {
-      toastError(toast, "Failed to submit report", error, {
-        description: "There was an error submitting the report. Please try again.",
+      toastError(toast, i18n.t("reporting:toasts.submitFailed.title"), error, {
+        description: i18n.t("reporting:toasts.submitFailed.description"),
         duration: 3000,
       });
       return false;

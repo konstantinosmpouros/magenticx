@@ -1,0 +1,18 @@
+{
+  "panel": {
+    "placeholder": "Cerca...",
+    "close": "Chiudi ricerca",
+    "searching": "Ricerca in corso",
+    "recentChats": "Chat recenti",
+    "hint": "Cerca conversazioni, messaggi, file e agenti.",
+    "noResults": "Nessun risultato",
+    "error": "Ricerca non riuscita. Riprova.",
+    "groups": {
+      "conversation": "Conversazioni",
+      "message": "Messaggi",
+      "file": "File",
+      "agent": "Agenti"
+    }
+  },
+  "untitledChat": "Chat senza titolo"
+}

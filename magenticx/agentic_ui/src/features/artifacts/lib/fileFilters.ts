@@ -8,6 +8,8 @@
  * which derives a file's type from its MIME type or extension; the page only
  * labels it.
  */
+import { currentIntlLocale, i18n } from "@/shared/lib/i18n";
+import { formatDate } from "@/shared/lib/i18n/format";
 import type { UserFileKind, UserFileType } from "@/shared/lib/types";
 
 /** "All" is no filter; the others are the bridge's `kind` values. */
@@ -15,34 +17,37 @@ export type KindFilter = "all" | UserFileKind;
 /** "all" is no filter; the others are the bridge's `type` values. */
 export type TypeFilter = "all" | UserFileType;
 
-/** Where a file came from, in the words the page uses: the user attached it, or an agent made it. */
-export const KIND_FILTERS: { id: KindFilter; label: string }[] = [
-  { id: "all", label: "All" },
-  { id: "input", label: "Attached" },
-  { id: "output", label: "Made by agent" },
+/**
+ * Where a file came from, in the words the page uses: the user attached it, or
+ * an agent made it. Labels are "artifacts" keys, resolved at render.
+ */
+export const KIND_FILTERS: { id: KindFilter; labelKey: `filters.kind.${KindFilter}` }[] = [
+  { id: "all", labelKey: "filters.kind.all" },
+  { id: "input", labelKey: "filters.kind.input" },
+  { id: "output", labelKey: "filters.kind.output" },
 ];
 
 /** The Type menu and the phone sheet's type pills; images first, the most visual. */
-export const TYPE_FILTERS: { id: TypeFilter; label: string }[] = [
-  { id: "all", label: "All types" },
-  { id: "image", label: "Images" },
-  { id: "doc", label: "Documents" },
-  { id: "sheet", label: "Sheets" },
-  { id: "slides", label: "Slides" },
-  { id: "pdf", label: "PDFs" },
-  { id: "text", label: "Text" },
-  { id: "other", label: "Other" },
+export const TYPE_FILTERS: { id: TypeFilter; labelKey: `filters.type.${TypeFilter}` }[] = [
+  { id: "all", labelKey: "filters.type.all" },
+  { id: "image", labelKey: "filters.type.image" },
+  { id: "doc", labelKey: "filters.type.doc" },
+  { id: "sheet", labelKey: "filters.type.sheet" },
+  { id: "slides", labelKey: "filters.type.slides" },
+  { id: "pdf", labelKey: "filters.type.pdf" },
+  { id: "text", labelKey: "filters.type.text" },
+  { id: "other", labelKey: "filters.type.other" },
 ];
 
-/** Each type's short label, for a card's badge. */
-export const FILE_TYPE_META: Record<UserFileType, { label: string }> = {
-  doc: { label: "Document" },
-  sheet: { label: "Sheet" },
-  slides: { label: "Slides" },
-  pdf: { label: "PDF" },
-  image: { label: "Image" },
-  text: { label: "Text" },
-  other: { label: "File" },
+/** Each type's short label (an "artifacts" key), for a card's badge. */
+export const FILE_TYPE_META: Record<UserFileType, { labelKey: `fileType.${UserFileType}` }> = {
+  doc: { labelKey: "fileType.doc" },
+  sheet: { labelKey: "fileType.sheet" },
+  slides: { labelKey: "fileType.slides" },
+  pdf: { labelKey: "fileType.pdf" },
+  image: { labelKey: "fileType.image" },
+  text: { labelKey: "fileType.text" },
+  other: { labelKey: "fileType.other" },
 };
 
 /** How long the search box waits after the last keystroke before it asks the bridge. */
@@ -51,20 +56,20 @@ export const SEARCH_DEBOUNCE_MS = 250;
 /** Rows per bridge page ("Load more" fetches the next one). */
 export const FILES_PAGE_SIZE = 30;
 
-const DATE_FORMAT = new Intl.DateTimeFormat(undefined, {
-  day: "numeric",
-  month: "short",
-  year: "numeric",
-});
-const MONTH_FORMAT = new Intl.DateTimeFormat(undefined, { month: "long", year: "numeric" });
-const RELATIVE_FORMAT = new Intl.RelativeTimeFormat(undefined, { numeric: "auto" });
+const DATE_OPTIONS: Intl.DateTimeFormatOptions = { day: "numeric", month: "short", year: "numeric" };
+const MONTH_OPTIONS: Intl.DateTimeFormatOptions = { month: "long", year: "numeric" };
+
+/** A relative time in the interface language ("5 minutes ago" / "πριν από 5 λεπτά"). */
+function formatRelative(value: number, unit: Intl.RelativeTimeFormatUnit): string {
+  return new Intl.RelativeTimeFormat(currentIntlLocale(), { numeric: "auto" }).format(value, unit);
+}
 
 const DAY_MS = 86_400_000;
 
 /** A row's date: "18 Nov 2026"; an unparseable stamp shows nothing rather than "Invalid Date". */
 export function formatFileDate(iso: string): string {
   const date = new Date(iso);
-  return Number.isNaN(date.getTime()) ? "" : DATE_FORMAT.format(date);
+  return Number.isNaN(date.getTime()) ? "" : formatDate(date, DATE_OPTIONS);
 }
 
 /**
@@ -77,10 +82,10 @@ export function formatFileAge(iso: string, now: number = Date.now()): string {
   if (Number.isNaN(time)) return "";
   const seconds = Math.round((time - now) / 1000);
   const elapsed = Math.abs(seconds);
-  if (elapsed < 60) return "Just now";
-  if (elapsed < 3600) return RELATIVE_FORMAT.format(Math.round(seconds / 60), "minute");
-  if (elapsed < 86_400) return RELATIVE_FORMAT.format(Math.round(seconds / 3600), "hour");
-  if (elapsed < 7 * 86_400) return RELATIVE_FORMAT.format(Math.round(seconds / 86_400), "day");
+  if (elapsed < 60) return i18n.t("artifacts:age.justNow");
+  if (elapsed < 3600) return formatRelative(Math.round(seconds / 60), "minute");
+  if (elapsed < 86_400) return formatRelative(Math.round(seconds / 3600), "hour");
+  if (elapsed < 7 * 86_400) return formatRelative(Math.round(seconds / 86_400), "day");
   return formatFileDate(iso);
 }
 
@@ -95,11 +100,11 @@ const startOfDay = (date: Date) =>
  */
 export function dateGroupLabel(iso: string, now: Date = new Date()): string {
   const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return "Earlier";
+  if (Number.isNaN(date.getTime())) return i18n.t("artifacts:groups.earlier");
   const days = Math.round((startOfDay(now) - startOfDay(date)) / DAY_MS);
-  if (days <= 0) return "Today";
-  if (days === 1) return "Yesterday";
-  if (days < 7) return "Previous 7 days";
-  if (days < 30) return "Previous 30 days";
-  return MONTH_FORMAT.format(date);
+  if (days <= 0) return i18n.t("artifacts:groups.today");
+  if (days === 1) return i18n.t("artifacts:groups.yesterday");
+  if (days < 7) return i18n.t("artifacts:groups.previous7");
+  if (days < 30) return i18n.t("artifacts:groups.previous30");
+  return formatDate(date, MONTH_OPTIONS);
 }

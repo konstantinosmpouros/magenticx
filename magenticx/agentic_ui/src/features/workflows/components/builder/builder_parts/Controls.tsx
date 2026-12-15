@@ -6,6 +6,7 @@ import type { WorkflowTemplatePath } from "@/shared/lib/types";
 import { INPUT, INPUT_SM } from "@/features/workflows/lib/builder/consts";
 import { describeLoose, formatLoose, parseLoose } from "@/features/workflows/lib/builder/values";
 import { TemplateField } from "./TemplateField";
+import { useTranslation } from "react-i18next";
 
 /**
  * The inspector's small shared controls: a select in the agent builder's
@@ -22,7 +23,7 @@ export function ChoiceSelect({
   ariaLabel,
   invalid,
   describedBy,
-  placeholder = "Choose",
+  placeholder: placeholderProp,
   disabled = false,
 }: {
   id?: string;
@@ -36,6 +37,8 @@ export function ChoiceSelect({
   placeholder?: string;
   disabled?: boolean;
 }) {
+  const { t } = useTranslation("workflows");
+  const placeholder = placeholderProp ?? t("controls.choose");
   return (
     <Select value={value || undefined} onValueChange={onChange} disabled={disabled}>
       <SelectTrigger
@@ -97,6 +100,7 @@ export function LooseValueField({
   /** Say under the field what the text reads as (a number, text, an object). */
   showKind?: boolean;
 }) {
+  const { t } = useTranslation("workflows");
   const [text, setText] = React.useState(() => formatLoose(value));
   React.useEffect(() => {
     if (!sameValue(parseLoose(text), value)) setText(formatLoose(value));
@@ -122,7 +126,7 @@ export function LooseValueField({
       />
       {showKind && text.trim() && typeof parseLoose(text) !== "string" ? (
         // Only when the text is taken as something else (a number, a list, an object): plain text needs no note.
-        <p className="mt-1 text-[11px] text-muted-foreground">Reads as {describeLoose(parseLoose(text))}.</p>
+        <p className="mt-1 text-[11px] text-muted-foreground">{t("controls.readsAs", { kind: describeLoose(parseLoose(text)) })}</p>
       ) : null}
     </div>
   );

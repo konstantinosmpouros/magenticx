@@ -1,4 +1,5 @@
 import { forwardRef, useMemo } from "react";
+import { useTranslation } from "react-i18next";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Bot, ChevronRight } from "lucide-react";
 
@@ -20,14 +21,14 @@ import { ApprovalsSection } from "./ApprovalsSection";
 import { SubagentForm } from "./SubagentForm";
 import { UnderlineTabs, type UnderlineTab } from "@/shared/ui/underline-tabs";
 
-const SECTION_LABELS: Record<BuilderSection, string> = {
-  identity: "Identity",
-  instructions: "Instructions",
-  tools: "Tools",
-  skills: "Skills",
-  files: "Files",
-  approvals: "Approvals",
-};
+const SECTION_LABEL_KEYS = {
+  identity: "inspector.sections.identity",
+  instructions: "fields.prompt",
+  tools: "fields.tools",
+  skills: "fields.skills",
+  files: "fields.files",
+  approvals: "fields.approvals",
+} as const satisfies Record<BuilderSection, string>;
 
 /**
  * The right-hand panel: whatever node is picked on the canvas. The main agent
@@ -51,6 +52,7 @@ export const Inspector = forwardRef<
   ref,
 ) {
   const { draft, select, mcp, draft: { name } } = useBuilder();
+  const { t } = useTranslation("agents");
   const reduceMotion = useReducedMotion();
   const at = useMemo(
     () => (selectedUid === ROOT_UID ? null : locate(draft, selectedUid)),
@@ -73,9 +75,9 @@ export const Inspector = forwardRef<
     );
     return BUILDER_SECTIONS.map((id) => ({
       id,
-      label: SECTION_LABELS[id],
+      label: t(SECTION_LABEL_KEYS[id]),
       dot: flagged.has(id) ? ("destructive" as const) : undefined,
-      dotLabel: "has issues",
+      dotLabel: t("inspector.hasIssues"),
       count:
         id === "tools"
           ? toolCount || null
@@ -85,20 +87,20 @@ export const Inspector = forwardRef<
               ? draft.files.length || null
               : null,
     }));
-  }, [issues, toolCount, draft.skills.length, draft.files.length]);
+  }, [issues, toolCount, draft.skills.length, draft.files.length, t]);
 
   const Glyph = mapIcon(draft.icon || "bot");
   const trail = at
     ? at.ancestors.map((uid) => {
-        if (uid === ROOT_UID) return { uid, label: name.trim() || "Untitled agent" };
+        if (uid === ROOT_UID) return { uid, label: name.trim() || t("builder.untitledAgent") };
         const node = locate(draft, uid)?.node;
-        return { uid, label: node?.name.trim() || "Unnamed" };
+        return { uid, label: node?.name.trim() || t("inspector.unnamed") };
       })
     : [];
   const motionKey = isRoot ? `root:${section}` : `node:${selectedUid}`;
 
   return (
-    <div ref={ref} className="flex h-full min-h-0 flex-col" aria-label="Inspector" role="region">
+    <div ref={ref} className="flex h-full min-h-0 flex-col" aria-label={t("inspector.label")} role="region">
       <div className="flex-shrink-0 border-b border-border/50 px-5 pt-4">
         {isRoot ? (
           <div className="flex items-center gap-3 pb-3">
@@ -106,15 +108,15 @@ export const Inspector = forwardRef<
               <Glyph className="h-[17px] w-[17px]" aria-hidden />
             </span>
             <div className="min-w-0">
-              <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-primary/80">Main agent</p>
+              <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-primary/80">{t("canvas.mainAgent")}</p>
               <h2 className="truncate text-[15px] font-semibold tracking-tight text-foreground">
-                {name.trim() || "Untitled agent"}
+                {name.trim() || t("builder.untitledAgent")}
               </h2>
             </div>
           </div>
         ) : (
           <div className="pb-4">
-            <nav aria-label="Where this sub-agent sits" className="mb-2 flex min-w-0 flex-wrap items-center gap-1 text-xs text-muted-foreground">
+            <nav aria-label={t("inspector.trail")} className="mb-2 flex min-w-0 flex-wrap items-center gap-1 text-xs text-muted-foreground">
               {trail.map((step) => (
                 <span key={step.uid} className="flex min-w-0 items-center gap-1">
                   <button
@@ -134,7 +136,7 @@ export const Inspector = forwardRef<
               </span>
               <div className="min-w-0">
                 <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
-                  Sub-agent · level {at?.depth} of {MAX_SUBAGENT_DEPTH}
+                  {t("inspector.subagentLevel", { level: at?.depth, max: MAX_SUBAGENT_DEPTH })}
                 </p>
                 <h2
                   className={cn(
@@ -142,7 +144,7 @@ export const Inspector = forwardRef<
                     !at?.node.name && "font-sans italic text-muted-foreground",
                   )}
                 >
-                  {at?.node.name || "Unnamed sub-agent"}
+                  {at?.node.name || t("builder.unnamedSubagent")}
                 </h2>
               </div>
             </div>
@@ -153,7 +155,7 @@ export const Inspector = forwardRef<
             tabs={tabs}
             value={section}
             onChange={onSection}
-            label="Main agent sections"
+            label={t("inspector.mainSections")}
             size="sm"
             bordered={false}
           />

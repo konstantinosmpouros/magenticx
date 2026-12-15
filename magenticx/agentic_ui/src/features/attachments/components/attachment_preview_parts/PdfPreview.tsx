@@ -1,4 +1,5 @@
 import * as React from "react";
+import { useTranslation } from "react-i18next";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 
 import { usePdfDocument } from "@/features/attachments/hooks/usePdfDocument";
@@ -28,6 +29,7 @@ type PdfPreviewProps = {
  * page / zoom pill.
  */
 export function PdfPreview({ name, data, onPageCount }: PdfPreviewProps) {
+  const { t } = useTranslation("attachments");
   const state = usePdfDocument(data);
   const pageCount = state.status === "ready" ? state.doc.numPages : null;
 
@@ -37,9 +39,9 @@ export function PdfPreview({ name, data, onPageCount }: PdfPreviewProps) {
 
   return (
     <div className="relative h-full bg-muted/30" aria-label={name} role="document">
-      {state.status === "loading" ? <PreviewLoading label="Opening PDF…" /> : null}
+      {state.status === "loading" ? <PreviewLoading label={t("preview.openingPdf")} /> : null}
       {state.status === "error" ? (
-        <PreviewMessage title="Preview unavailable" description={state.error} tone="error" />
+        <PreviewMessage title={t("preview.unavailable")} description={state.error} tone="error" />
       ) : null}
       {state.status === "ready" ? (
         <PdfPages doc={state.doc} firstPageSize={state.firstPageSize} />

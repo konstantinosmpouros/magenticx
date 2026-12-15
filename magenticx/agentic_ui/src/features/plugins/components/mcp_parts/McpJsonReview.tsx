@@ -1,4 +1,5 @@
 import { AlertTriangle, Loader2, ShieldCheck } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 import { Button } from "@/shared/ui/button";
 import { cn } from "@/shared/lib/utils";
@@ -38,24 +39,25 @@ export function McpJsonReview({
   onApply: () => void;
   onBack: () => void;
 }) {
+  const { t } = useTranslation("plugins");
   const blocked = preview.errors.length > 0;
   return (
     <div className="space-y-5">
       {blocked ? (
         <section
           role="alert"
-          aria-label="Problems in mcp.json"
+          aria-label={t("json.review.problemsLabel")}
           className="rounded-2xl border border-destructive/40 bg-destructive/5 px-4 py-3.5"
         >
           <p className="flex items-center gap-2 text-sm font-semibold text-foreground">
             <AlertTriangle className="h-4 w-4 text-destructive" aria-hidden />
-            Nothing can be applied yet
+            {t("json.review.blocked")}
           </p>
           <ul className="mt-2 space-y-1 text-[13px] leading-snug">
             {preview.errors.map((error, index) => (
               <li key={index} className="flex gap-2">
                 <span className="w-14 shrink-0 font-mono text-[12px] tabular-nums text-muted-foreground">
-                  {error.line !== null ? `Line ${error.line}` : "File"}
+                  {error.line !== null ? t("json.review.line", { line: error.line }) : t("json.review.file")}
                 </span>
                 <span className="min-w-0 flex-1 text-foreground [overflow-wrap:anywhere]">{error.message}</span>
               </li>
@@ -66,12 +68,12 @@ export function McpJsonReview({
 
       <section aria-labelledby="mcp-review-heading" className="space-y-2">
         <h3 id="mcp-review-heading" className="text-sm font-semibold text-foreground">
-          Changes
+          {t("json.review.changes")}
         </h3>
         {preview.changes.length ? (
           <ul className="divide-y divide-border/50 overflow-hidden rounded-2xl border border-border/70 bg-card">
             {preview.changes.map((change) => {
-              const { label, Icon, tone } = MCP_CHANGE_ACTION[change.action];
+              const { labelKey, Icon, tone } = MCP_CHANGE_ACTION[change.action];
               return (
                 <li key={`${change.action}:${change.server}`} className="px-3.5 py-3">
                   <div className="flex items-center gap-2.5">
@@ -81,7 +83,7 @@ export function McpJsonReview({
                     <span className="min-w-0 flex-1 truncate font-mono text-[12.5px] font-semibold text-foreground">
                       {change.server}
                     </span>
-                    <span className="shrink-0 text-xs font-medium text-muted-foreground">{label}</span>
+                    <span className="shrink-0 text-xs font-medium text-muted-foreground">{t(labelKey)}</span>
                   </div>
                   {change.notes.length ? (
                     <ul className="ml-[2.125rem] mt-1.5 list-disc space-y-0.5 pl-4 text-[12.5px] leading-snug text-muted-foreground marker:text-border">
@@ -95,7 +97,7 @@ export function McpJsonReview({
             })}
           </ul>
         ) : (
-          <p className="text-[13px] text-muted-foreground">No changes: the file matches your servers.</p>
+          <p className="text-[13px] text-muted-foreground">{t("json.review.noChanges")}</p>
         )}
       </section>
 
@@ -103,11 +105,10 @@ export function McpJsonReview({
         <section aria-labelledby="mcp-vars-heading" className="space-y-3">
           <div>
             <h3 id="mcp-vars-heading" className="text-sm font-semibold text-foreground">
-              Keys to add
+              {t("json.review.keysToAdd")}
             </h3>
             <p className="mt-0.5 text-[12.5px] leading-snug text-muted-foreground">
-              The file uses these variables but no value is saved. Left empty, the server is added as
-              “Key needed”.
+              {t("json.review.keysHint")}
             </p>
           </div>
           {preview.needsVariables.map((name) => (
@@ -119,7 +120,7 @@ export function McpJsonReview({
               onAction={() => undefined}
               value={values[name] ?? ""}
               onChange={(value) => onValue(name, value)}
-              placeholder="Paste the value"
+              placeholder={t("json.review.pasteValue")}
               disabled={applying}
             />
           ))}
@@ -129,14 +130,14 @@ export function McpJsonReview({
       {preview.needsStepUp && !secretsWindow && !blocked && !stepUp.pending ? (
         <p className="flex items-start gap-2 text-[12.5px] leading-snug text-muted-foreground">
           <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" aria-hidden />
-          Applying changes saved keys, so Microsoft asks you to confirm it's you first.
+          {t("json.review.stepUp")}
         </p>
       ) : null}
       {stepUp.pending ? <StepUpNotice onCancel={stepUp.cancel} /> : null}
 
       <div className="flex items-center justify-end gap-2">
         <Button type="button" variant="ghost" onClick={onBack} className={cn(PILL_BUTTON, TOUCH_HIT, "font-medium")}>
-          Back to editing
+          {t("json.review.back")}
         </Button>
         <Button
           type="button"
@@ -146,7 +147,7 @@ export function McpJsonReview({
           className={cn(PILL_BUTTON, TOUCH_HIT)}
         >
           {applying ? <Loader2 className="animate-spin" aria-hidden /> : null}
-          Apply
+          {t("json.review.apply")}
         </Button>
       </div>
     </div>

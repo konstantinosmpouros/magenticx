@@ -1,4 +1,5 @@
 import { Check, Circle, CircleDot, Redo2 } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 import type { Lesson } from "@/features/onboarding/lib/lessons";
 import type { OnboardingLessonId, OnboardingLessonState } from "@/shared/lib/types";
@@ -36,18 +37,19 @@ function LessonMark({ state, next }: { state: OnboardingLessonState | undefined;
  * the 44px touch target is the invisible `touch-hit` area.
  */
 export function LessonList({ lessons, stateOf, onStart, onSkip, showAbout = false, nextId }: LessonListProps) {
+  const { t } = useTranslation("onboarding");
   return (
-    <ul className="space-y-px" aria-label="Get started lessons">
+    <ul className="space-y-px" aria-label={t("card.lessons")}>
       {lessons.map((lesson) => {
         const state = stateOf(lesson.id);
-        const label = state === "done" ? "Done" : state === "skipped" ? "Skipped" : "To do";
+        const label = t(state === "done" ? "lesson.state.done" : state === "skipped" ? "lesson.state.skipped" : "lesson.state.todo");
         const next = lesson.id === nextId;
         return (
           <li key={lesson.id} className="group/lesson relative flex items-center">
             <button
               type="button"
               onClick={() => onStart(lesson.id)}
-              aria-label={`${lesson.title} (${label}). ${state ? "Replay" : "Start"} the lesson`}
+              aria-label={t(state ? "lesson.replay" : "lesson.start", { title: lesson.title, state: label })}
               className={cn(
                 "touch-hit relative flex min-w-0 flex-1 items-center gap-2.5 rounded-lg px-2 text-left text-[13px] transition-colors focus-ring hover:bg-[hsl(var(--hover-surface))]",
                 showAbout ? "py-1.5" : "h-8",
@@ -69,7 +71,7 @@ export function LessonList({ lessons, stateOf, onStart, onSkip, showAbout = fals
                 </span>
                 {showAbout ? (
                   <span className="block truncate text-xs text-muted-foreground">
-                    {state === "skipped" ? "Skipped" : lesson.about}
+                    {state === "skipped" ? t("lesson.state.skipped") : lesson.about}
                   </span>
                 ) : null}
               </span>
@@ -78,10 +80,10 @@ export function LessonList({ lessons, stateOf, onStart, onSkip, showAbout = fals
               <button
                 type="button"
                 onClick={() => onSkip(lesson.id)}
-                aria-label={`Skip lesson: ${lesson.title}`}
+                aria-label={t("lesson.skipLabel", { title: lesson.title })}
                 className="touch-hit absolute right-1 rounded-md px-1.5 py-0.5 text-[11px] text-muted-foreground transition-opacity focus-ring hover:bg-muted hover:text-foreground [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover/lesson:opacity-100 [@media(hover:hover)]:group-focus-within/lesson:opacity-100 [--touch-hit-w:2.5rem]"
               >
-                Skip
+                {t("lesson.skip")}
               </button>
             )}
           </li>

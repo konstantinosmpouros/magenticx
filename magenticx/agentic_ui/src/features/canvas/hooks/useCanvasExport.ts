@@ -3,6 +3,7 @@ import { useCallback, useRef, useState } from "react";
 import { exportDocument } from "@/shared/lib/api";
 import { triggerBrowserDownload } from "@/shared/lib/download";
 import { useToast } from "@/shared/hooks/use-toast";
+import { i18n } from "@/shared/lib/i18n";
 import { toastError } from "@/shared/lib/toast";
 import type { CanvasExportFormat } from "@/shared/lib/types";
 import { useCanvasBranchMessage } from "../lib/branch";
@@ -49,7 +50,7 @@ export function useCanvasExport({
         triggerBrowserDownload(file.blob, file.filename);
         return true;
       } catch (error) {
-        toastError(toast, "Couldn't export the document", error);
+        toastError(toast, i18n.t("canvas:export.failed"), error);
         return false;
       } finally {
         running.current = false;

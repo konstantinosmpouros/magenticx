@@ -1,0 +1,79 @@
+{
+  "status": {
+    "muted": "Microfono disattivato",
+    "connecting": "Connessione della sessione vocale",
+    "listening": "In ascolto",
+    "thinking": "Sto pensando",
+    "speaking": "Sto parlando",
+    "error": "Sessione vocale interrotta",
+    "idle": "Modalità vocale",
+    "withVoice": "{{status}} · {{voice}}"
+  },
+  "body": {
+    "title": "Conversazione vocale",
+    "unavailable": "La voce in tempo reale non è disponibile al momento.",
+    "hint": "Parla con naturalezza. L'assistente ascolterà, ragionerà e risponderà a voce."
+  },
+  "toasts": {
+    "unavailable": {
+      "title": "Modalità vocale non disponibile",
+      "description": "Il controller della sessione vocale non è pronto."
+    },
+    "authRequired": {
+      "title": "Autenticazione richiesta",
+      "continue": "Accedi di nuovo per continuare.",
+      "voiceMode": "Accedi di nuovo per usare la modalità vocale."
+    },
+    "noSpeech": {
+      "title": "Nessun parlato rilevato",
+      "description": "La trascrizione è vuota. Prova a registrare di nuovo."
+    },
+    "dictationFailed": {
+      "title": "Dettatura non riuscita",
+      "description": "Trascrizione vocale non riuscita. Riprova."
+    },
+    "noAgent": {
+      "title": "Nessun agente selezionato",
+      "description": "Scegli un agente prima di avviare la modalità vocale."
+    },
+    "ended": {
+      "title": "Modalità vocale terminata",
+      "idle_one": "Nessuno ha parlato per {{count}} minuto, quindi si è chiusa per liberare il microfono.",
+      "idle_many": "Nessuno ha parlato per {{count}} minuti, quindi si è chiusa per liberare il microfono.",
+      "idle_other": "Nessuno ha parlato per {{count}} minuti, quindi si è chiusa per liberare il microfono.",
+      "maxLength_one": "Una sessione vocale dura al massimo {{count}} minuto. Riavviala per continuare a parlare.",
+      "maxLength_many": "Una sessione vocale dura al massimo {{count}} minuti. Riavviala per continuare a parlare.",
+      "maxLength_other": "Una sessione vocale dura al massimo {{count}} minuti. Riavviala per continuare a parlare."
+    },
+    "endsSoon": {
+      "title": "La modalità vocale termina tra un minuto",
+      "description": "Riavviala per continuare a parlare."
+    },
+    "couldNotSpeak": {
+      "title": "La modalità vocale non è riuscita a parlare",
+      "description": "La risposta è nella chat."
+    },
+    "didNotCatch": {
+      "title": "La modalità vocale non ha capito",
+      "description": "Ripeti, per favore."
+    },
+    "realtimeStopped": {
+      "title": "La voce in tempo reale si è fermata",
+      "description": "Ora parla la voce standard."
+    },
+    "realtimeUnavailable": {
+      "title": "La voce in tempo reale non è disponibile",
+      "description": "Parla invece la voce standard."
+    },
+    "startFailed": {
+      "title": "Modalità vocale non riuscita",
+      "description": "Impossibile avviare la modalità vocale."
+    }
+  },
+  "errors": {
+    "realtimeFailed": "La voce in tempo reale non è riuscita.",
+    "realtimeLostConnection": "La voce in tempo reale ha perso la connessione.",
+    "noOffer": "Il browser non ha creato un'offerta WebRTC.",
+    "realtimeDidNotConnect": "La voce in tempo reale non si è connessa."
+  }
+}

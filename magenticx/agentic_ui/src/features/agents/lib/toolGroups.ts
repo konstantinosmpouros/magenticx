@@ -13,6 +13,7 @@ import type { ApprovalRow } from "./agentApprovals";
 import type { GateRow } from "./approvalGates";
 import { serverIdOf, serverLabelOf } from "./agentTools";
 import { serverBlock, type McpServerBlock, type McpServerPicks } from "./builderMcpTools";
+import { agentsT, type AgentsT } from "./i18n";
 
 /** One tool in a card: its switch's state, and whether the user may move it. */
 export type ToolGroupRow = {
@@ -85,13 +86,13 @@ export function visibleGroups(
 }
 
 /** The Tools tab's cards: each of the user's servers, its tools switched on or off for this agent. */
-export const toolsTabGroups = (entries: McpServerPicks[]): ToolGroup[] =>
+export const toolsTabGroups = (entries: McpServerPicks[], t: AgentsT = agentsT()): ToolGroup[] =>
   entries.map(({ server, tools }) => ({
     id: server.id,
     name: server.name,
     server,
     host: serverHost(server.url),
-    block: serverBlock(server),
+    block: serverBlock(server, t),
     rows: tools.map((item) => ({
       key: item.key,
       name: item.tool.name,
@@ -109,10 +110,15 @@ const askRow = (
   base: { key: string; name: string; description: string; on: boolean; builtin: boolean; sourceId: string; sourceName: string },
   locked: boolean,
   gateable: boolean,
+  t: AgentsT,
 ): AskRow => ({
   ...base,
   locked: locked || !gateable,
-  ...(locked ? { lockLabel: "Always asks" } : !gateable ? { lockLabel: "Never asks" } : {}),
+  ...(locked
+    ? { lockLabel: t("approvals.alwaysAsks") }
+    : !gateable
+      ? { lockLabel: t("approvals.neverAsks") }
+      : {}),
 });
 
 /**
@@ -120,7 +126,11 @@ const askRow = (
  * the built-ins as their own card. Every MCP tool has an ordinary switch:
  * whether its server is marked Trusted plays no part.
  */
-function askGroups(rows: AskRow[], servers: McpServer[]): { servers: ToolGroup[]; builtin: ToolGroup | null } {
+function askGroups(
+  rows: AskRow[],
+  servers: McpServer[],
+  t: AgentsT,
+): { servers: ToolGroup[]; builtin: ToolGroup | null } {
   const byId = new Map(servers.map((server) => [server.id, server]));
   const mcp = new Map<string, ToolGroup>();
   const builtinRows: ToolGroupRow[] = [];
@@ -149,10 +159,10 @@ function askGroups(rows: AskRow[], servers: McpServer[]): { servers: ToolGroup[]
     builtin: builtinRows.length
       ? {
           id: BUILT_IN_GROUP,
-          name: `${builtinRows.length} tools every agent has`,
+          name: t("tools.builtins.title", { count: builtinRows.length }),
           server: null,
           host: null,
-          subtitle: "Files, planning, memory, sub-agents",
+          subtitle: t("tools.builtins.subtitle"),
           block: null,
           rows: builtinRows,
         }
@@ -161,7 +171,7 @@ function askGroups(rows: AskRow[], servers: McpServer[]): { servers: ToolGroup[]
 }
 
 /** The builder's Approvals cards: the MCP servers the agent uses (picked in Tools, or declared), then the built-ins. */
-export const approvalsTabGroups = (rows: ApprovalRow[], servers: McpServer[]) =>
+export const approvalsTabGroups = (rows: ApprovalRow[], servers: McpServer[], t: AgentsT = agentsT()) =>
   askGroups(
     rows.map((row) =>
       askRow(
@@ -176,13 +186,15 @@ export const approvalsTabGroups = (rows: ApprovalRow[], servers: McpServer[]) =>
         },
         row.locked,
         row.gateable,
+        t,
       ),
     ),
     servers,
+    t,
   );
 
 /** The agent page's Approvals cards, from its gate rows (the tools it has on). */
-export const gateTabGroups = (rows: GateRow[], servers: McpServer[]) =>
+export const gateTabGroups = (rows: GateRow[], servers: McpServer[], t: AgentsT = agentsT()) =>
   askGroups(
     rows.map((row) =>
       askRow(
@@ -197,9 +209,11 @@ export const gateTabGroups = (rows: GateRow[], servers: McpServer[]) =>
         },
         row.locked,
         row.gateable,
+        t,
       ),
     ),
     servers,
+    t,
   );
 
 /**
@@ -208,7 +222,11 @@ export const gateTabGroups = (rows: GateRow[], servers: McpServer[]) =>
  * cover yet — one that is off, say — lists its own tools, off); then any server
  * only the agent's definition names. A row the agent can't use now says why.
  */
-export function agentToolGroups(rows: AgentToolRow[], servers: McpServer[]): ToolGroup[] {
+export function agentToolGroups(
+  rows: AgentToolRow[],
+  servers: McpServer[],
+  t: AgentsT = agentsT(),
+): ToolGroup[] {
   const bySource = new Map<string, AgentToolRow[]>();
   for (const row of rows) {
     if (row.kind === "builtin") continue;
@@ -221,7 +239,7 @@ export function agentToolGroups(rows: AgentToolRow[], servers: McpServer[]): Too
     description: row.description,
     on: row.enabled,
     locked: !row.available,
-    ...(row.available ? {} : { lockLabel: row.unavailableReason || "Unavailable" }),
+    ...(row.available ? {} : { lockLabel: row.unavailableReason || t("tools.unavailable") }),
   });
   const byName = (a: ToolGroupRow, b: ToolGroupRow) => a.name.localeCompare(b.name);
   const own = servers.map((server): ToolGroup => {
@@ -232,7 +250,7 @@ export function agentToolGroups(rows: AgentToolRow[], servers: McpServer[]): Too
       name: server.name,
       server,
       host: serverHost(server.url),
-      block: serverBlock(server),
+      block: serverBlock(server, t),
       rows: live
         ? live.map(toRow).sort(byName)
         : server.tools
@@ -249,7 +267,9 @@ export function agentToolGroups(rows: AgentToolRow[], servers: McpServer[]): Too
       name: serverLabelOf(list[0]),
       server: null,
       host: null,
-      subtitle: `${on} of ${list.length} on${notInstalled ? " · not in your Plugins, this agent lists it" : ""}`,
+      subtitle: notInstalled
+        ? t("tools.declaredNotInstalled", { on, total: list.length })
+        : t("tools.card.countOn", { on, total: list.length }),
       block: null,
       rows: list.map(toRow).sort(byName),
     };

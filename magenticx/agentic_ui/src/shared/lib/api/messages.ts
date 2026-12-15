@@ -9,6 +9,7 @@ import { requestJson } from "../http";
 import { WireObjectSchema } from "../schemas";
 import { transformMessage } from "../consts";
 import { MESSAGES_BASE_PATH } from "./paths";
+import { i18n } from "../i18n";
 
 // Like a message
 export async function likeMessage(
@@ -22,7 +23,7 @@ export async function likeMessage(
       method: "POST",
       csrf: true,
       schema: WireObjectSchema,
-      fallbackMessage: "Failed to like message",
+      fallbackMessage: i18n.t("common:errors.api.failedLikeMessage"),
     },
   );
   return transformMessage(data);
@@ -40,7 +41,7 @@ export async function dislikeMessage(
       method: "POST",
       csrf: true,
       schema: WireObjectSchema,
-      fallbackMessage: "Failed to dislike message",
+      fallbackMessage: i18n.t("common:errors.api.failedDislikeMessage"),
     },
   );
   return transformMessage(data);

@@ -1,3 +1,4 @@
+import { i18n } from "@/shared/lib/i18n";
 import { useCallback } from "react";
 
 import { deleteWorkflow, discardAgentWorkflow, setWorkflowNotify } from "@/shared/lib/api";
@@ -14,7 +15,7 @@ export function useWorkflowMutations() {
 
   const remove = useCallback(
     async (workflowId: string): Promise<void> => {
-      if (!userId) throw new Error("You're signed out.");
+      if (!userId) throw new Error(i18n.t("workflows:errors.signedOut"));
       await deleteWorkflow(userId, workflowId);
     },
     [userId],
@@ -23,7 +24,7 @@ export function useWorkflowMutations() {
   /** Delete an unsaved, never-published draft with its test runs (`POST …/discard`). */
   const discard = useCallback(
     async (workflowId: string): Promise<void> => {
-      if (!userId) throw new Error("You're signed out.");
+      if (!userId) throw new Error(i18n.t("workflows:errors.signedOut"));
       await discardAgentWorkflow(userId, workflowId);
     },
     [userId],
@@ -31,7 +32,7 @@ export function useWorkflowMutations() {
 
   const saveNotify = useCallback(
     async (workflowId: string, notify: WorkflowNotify): Promise<WorkflowNotify> => {
-      if (!userId) throw new Error("You're signed out.");
+      if (!userId) throw new Error(i18n.t("workflows:errors.signedOut"));
       return setWorkflowNotify(userId, workflowId, notify);
     },
     [userId],

@@ -1,4 +1,5 @@
 import { HTTP_STATUS_TEXT } from "./consts";
+import { wt } from "@/features/workflows/lib/i18n";
 import { formatNumber } from "./valueView";
 
 /**
@@ -25,7 +26,7 @@ export function httpStatus(status: number | null, ok: unknown) {
   const code = status ?? 0;
   const tone: "success" | "info" | "warning" | "error" | "muted" =
     code >= 500 ? "error" : code >= 400 ? "warning" : code >= 300 ? "info" : code >= 200 ? "success" : "muted";
-  const text = HTTP_STATUS_TEXT[code] ?? (ok === true ? "OK" : ok === false ? "Error" : "");
+  const text = HTTP_STATUS_TEXT[code] ?? (ok === true ? "OK" : ok === false ? wt("summary.httpError") : "");
   return { code, tone, text };
 }
 
@@ -46,7 +47,7 @@ export function shortContentType(contentType: string): string {
   if (!base) return "";
   if (base.endsWith("json") || base.endsWith("+json")) return "JSON";
   const sub = base.split("/")[1] ?? base;
-  if (["html", "xml", "csv", "plain", "javascript"].includes(sub)) return sub === "plain" ? "Text" : sub.toUpperCase();
+  if (["html", "xml", "csv", "plain", "javascript"].includes(sub)) return sub === "plain" ? wt("summary.plainText") : sub.toUpperCase();
   return base;
 }
 
@@ -61,8 +62,9 @@ export function payloadSize(value: unknown): string {
   }
   const bytes = new TextEncoder().encode(text).length;
   if (bytes < 1024) return `${formatNumber(bytes)} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  const oneDecimal = (value: number) => formatNumber(Math.round(value * 10) / 10);
+  if (bytes < 1024 * 1024) return `${oneDecimal(bytes / 1024)} KB`;
+  return `${oneDecimal(bytes / (1024 * 1024))} MB`;
 }
 
 /** `openai:gpt-4o-mini` → provider "openai", name "gpt-4o-mini". */
@@ -93,30 +95,32 @@ export function withoutReply(value: unknown): unknown {
  */
 export function outputTree(kind: string, output: unknown): { title: string; value: unknown } {
   const record = asRecord(output);
-  if (SUMMARY_ONLY.has(kind)) return { title: "Output", value: undefined };
+  if (SUMMARY_ONLY.has(kind)) return { title: wt("summary.tree.output"), value: undefined };
   switch (kind) {
     case "fetch":
-      return { title: "Response body", value: record.body };
+      return { title: wt("summary.tree.responseBody"), value: record.body };
     case "llm":
       // Text mode: the reply is rendered above. JSON mode: its answer object.
-      return "data" in record ? { title: "Answer", value: record.data } : { title: "Answer", value: undefined };
+      return { title: wt("summary.tree.answer"), value: "data" in record ? record.data : undefined };
     case "code":
     case "tool":
-      return { title: "Result", value: record.result };
+      return { title: wt("summary.tree.result"), value: record.result };
     case "trigger.manual":
-      return { title: "Run inputs", value: output };
+      return { title: wt("summary.tree.runInputs"), value: output };
     case "trigger.schedule":
-      return { title: "Run inputs", value: record.inputs };
+      return { title: wt("summary.tree.runInputs"), value: record.inputs };
     case "trigger.workflow":
       // Plan 50 R9: the run that started it (null on a run by hand), then the inputs.
-      return record.source ? { title: "Started by", value: record.source } : { title: "Run inputs", value: record.inputs };
+      return record.source
+        ? { title: wt("summary.tree.startedBy"), value: record.source }
+        : { title: wt("summary.tree.runInputs"), value: record.inputs };
     case "agent":
       // The answer is rendered above; the agent's id and name are in the raw JSON.
-      return { title: "Answer", value: undefined };
+      return { title: wt("summary.tree.answer"), value: undefined };
     case "end":
-      return { title: "Result", value: output };
+      return { title: wt("summary.tree.result"), value: output };
     default:
-      return { title: "Output", value: output };
+      return { title: wt("summary.tree.output"), value: output };
   }
 }
 

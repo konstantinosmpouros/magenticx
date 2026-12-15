@@ -177,6 +177,31 @@ and keeps the model to them — see [voice-mode § Voice Instructions](voice-mod
 
 The language controls the text injected by the voice instruction builder, not any transcription model. The Realtime session pins no transcription locale, and Whisper-based dictation uses its own language detection independently.
 
+### Interface language
+
+The language of the interface itself (plan 54; menus, buttons, toasts), picked
+in the account menu's **Language** dialog or on the login page. It is **not**
+the reply language or voice mode's language: those stay inferred per
+conversation (above). Stored as `user_preferences.ui_language` (`String(16)`,
+nullable; `NULL` = "Auto (browser)", migration `0083_user_ui_language`).
+
+| Route | What |
+| --- | --- |
+| `GET /v1/preferences/{uid}/ui-language` | `{"uiLanguage": "el" \| "en" \| null}`; owner only; `ui_language_read_rate_limit` |
+| `PUT /v1/preferences/{uid}/ui-language` | Body `{"uiLanguage": "el" \| "en" \| null}` (required key, extra keys refused, unknown code 422); CSRF; owner only; `ui_language_write_rate_limit`; logs `ui_language=<code\|auto>` |
+
+The allowed codes are `UI_LANGUAGES` in `schema/account/preferences.py`, kept
+equal to the UI's registry by `tests/agentic_ui/i18n-registry.test.ts`. A
+stored code that is no longer shipped reads back as `null` (Auto), never an
+error. The full `GET /v1/preferences/{uid}` also returns `uiLanguage`, but the
+full `PUT` ignores it and echoes the stored value, so a settings save can never
+reset the language. The field is in the data export.
+
+The browser keeps its own copy (`localStorage` `mx_ui_language`) so the first
+frame is already in the right language, before sign-in too. After sign-in the
+UI reconciles the two: the account wins; an account with no value takes a pick
+made on the login page. Frontend side: [i18n](../development/i18n.md).
+
 ### Time Zone and Locale (not a preference)
 
 Not set in Settings and not on `user_preferences`: the browser sends its IANA
@@ -347,6 +372,8 @@ On the agents side the main logic lives in [`harness/personalization/personaliza
 
 - **No cross-tab sync.** Preference changes in one browser tab are not propagated to other open tabs. The IndexedDB snapshot is written by whichever tab last saved, and each tab reads its own in-memory copy. A user with multiple tabs open may see stale preferences in inactive tabs until they reload.
 
+- **The interface language has its own route.** `ui_language` is written only by `PUT /v1/preferences/{uid}/ui-language`; the full-replacement `PUT` keeps whatever is stored. A client that wants to change it must call the dedicated route. See [§ Interface language](#interface-language).
+
 - **IndexedDB is a cache, not a source of truth.** On logout, IndexedDB is cleared (`clearUISnapshot()`). If IndexedDB is corrupted or unavailable, the app falls back to the API — preferences are never lost.
 
 ---
@@ -358,6 +385,7 @@ On the agents side the main logic lives in [`harness/personalization/personaliza
 | DB table definition | [magenticx/dialogue_bridge/core/database/models.py](../../magenticx/dialogue_bridge/core/database/models.py) | `UserPreferencesTable` class, column defaults |
 | Pydantic schemas | [magenticx/dialogue_bridge/schema/account/preferences.py](../../magenticx/dialogue_bridge/schema/account/preferences.py) | `UserPreferences`, `CustomInstructions` (the `ToolsPreferences`/`ToolPreference` schemas were deleted) |
 | Preferences router | [magenticx/dialogue_bridge/router/account/preferences.py](../../magenticx/dialogue_bridge/router/account/preferences.py) | GET and PUT handlers, upsert logic; the onboarding GET/PATCH |
+| Interface language | [magenticx/dialogue_bridge/engine/account/preferences.py](../../magenticx/dialogue_bridge/engine/account/preferences.py), [router](../../magenticx/dialogue_bridge/router/account/preferences.py) | `load_ui_language()`, `set_ui_language()`; `UiLanguageIn`/`UiLanguageOut`, `UI_LANGUAGES`, `normalize_ui_language()` in the schema; UI: `shared/lib/i18n/`, `shared/hooks/useUiLanguage*.ts`, `features/settings/components/LanguageDialog.tsx` |
 | Get started checklist | [magenticx/dialogue_bridge/engine/account/onboarding.py](../../magenticx/dialogue_bridge/engine/account/onboarding.py) | `load_onboarding()`, `apply_onboarding_patch()`, `read_stored()` (lenient read), `merge_patch()` (done never downgraded) |
 | Voice normalization | [magenticx/dialogue_bridge/engine/inference/voice.py](../../magenticx/dialogue_bridge/engine/inference/voice.py) | `preferred_realtime_voice()`, `normalize_realtime_voice()` |
 | Voice router (preference lookup) | [magenticx/dialogue_bridge/router/inference/voice.py](../../magenticx/dialogue_bridge/router/inference/voice.py) | Session config construction, preference resolution |

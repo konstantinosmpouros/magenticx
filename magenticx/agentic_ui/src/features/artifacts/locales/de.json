@@ -1,0 +1,89 @@
+{
+  "page": {
+    "title": "Artefakte",
+    "documentTitle": "Artefakte · {{product}}",
+    "toggleSidebar": "Seitenleiste umschalten",
+    "layout": "Layout",
+    "gridView": "Rasteransicht",
+    "listView": "Listenansicht",
+    "loadMore": "Mehr laden"
+  },
+  "list": {
+    "files": "Dateien"
+  },
+  "search": {
+    "label": "Dateien durchsuchen",
+    "clear": "Suche löschen"
+  },
+  "filters": {
+    "button": "Dateien filtern",
+    "active": "Filter: {{filters}}",
+    "show": "Anzeigen",
+    "typeHeading": "Typ",
+    "clear": "Filter löschen",
+    "kind": {
+      "all": "Alle",
+      "input": "Angehängt",
+      "output": "Vom Agent erstellt"
+    },
+    "type": {
+      "all": "Alle Typen",
+      "image": "Bilder",
+      "doc": "Dokumente",
+      "sheet": "Tabellen",
+      "slides": "Folien",
+      "pdf": "PDFs",
+      "text": "Text",
+      "other": "Sonstige"
+    }
+  },
+  "fileType": {
+    "doc": "Dokument",
+    "sheet": "Tabelle",
+    "slides": "Folien",
+    "pdf": "PDF",
+    "image": "Bild",
+    "text": "Text",
+    "other": "Datei"
+  },
+  "untitledConversation": "Unbenannte Unterhaltung",
+  "age": {
+    "justNow": "Gerade eben"
+  },
+  "groups": {
+    "today": "Heute",
+    "yesterday": "Gestern",
+    "previous7": "Letzte 7 Tage",
+    "previous30": "Letzte 30 Tage",
+    "earlier": "Früher"
+  },
+  "actions": {
+    "openFile": "{{name}} öffnen",
+    "downloadFile": "{{name}} herunterladen",
+    "download": "Herunterladen",
+    "menuFor": "Aktionen für {{name}}",
+    "preview": "Vorschau",
+    "openInCanvas": "Im Canvas öffnen",
+    "openInChat": "Im Chat öffnen",
+    "openChat": "Chat {{title}} öffnen",
+    "opening": "Wird geöffnet"
+  },
+  "states": {
+    "loading": "Dateien werden geladen",
+    "noMatch": "Keine passenden Dateien.",
+    "emptyTitle": "Noch keine Dateien",
+    "emptyBody": "Dateien, die du hochlädst oder die Agents erstellen, erscheinen hier.",
+    "newChat": "Neuer Chat",
+    "errorTitle": "Deine Dateien konnten nicht geladen werden",
+    "loadFailed": "Laden deiner Dateien fehlgeschlagen",
+    "loadMoreFailed": "Laden weiterer Dateien fehlgeschlagen"
+  },
+  "toasts": {
+    "downloadStarting": "Download startet",
+    "preparing": "{{name}} wird vorbereitet",
+    "downloadFailed": "Download fehlgeschlagen",
+    "downloadFailedBody": "Die Datei konnte nicht heruntergeladen werden. Bitte versuch es erneut.",
+    "previewFailed": "Vorschau fehlgeschlagen",
+    "previewFailedBody": "Dieses Bild lässt sich nicht öffnen. Lade es stattdessen herunter."
+  }
+}

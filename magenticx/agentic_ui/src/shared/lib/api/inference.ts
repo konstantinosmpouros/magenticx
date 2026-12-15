@@ -25,6 +25,7 @@ import {
   transformMessage,
 } from "../consts";
 import { INFERENCE_BASE_PATH } from "./paths";
+import { i18n } from "../i18n";
 
 // Folder-internal: exported for `inference-stream.ts`, deliberately NOT
 // re-exported from the barrel — it is not part of the app-facing surface.
@@ -71,7 +72,7 @@ export async function startInference(
     csrf: true,
     body: toStartBody(payload),
     schema: WireObjectSchema,
-    fallbackMessage: "Failed to start inference",
+    fallbackMessage: i18n.t("common:errors.api.failedStartInference"),
   });
   return toInferenceStartResponse(data);
 }
@@ -93,7 +94,7 @@ export async function startInferenceOrQueue(
     // The key as §14.4 names it; the rest of the body keeps its camelCase.
     body: { ...toStartBody(payload), queue_if_busy: true },
     schema: InferenceStartOrQueueSchema,
-    fallbackMessage: "Failed to send the message",
+    fallbackMessage: i18n.t("common:errors.api.failedSendMessage"),
   });
   return data.queued
     ? { queued: true, queuedMessages: data.queuedMessages }
@@ -115,7 +116,7 @@ export const toInferenceStartResponse = (
 export async function getActiveInferenceRuns(userId: string): Promise<InferenceRun[]> {
   const data = await requestJson(`${INFERENCE_BASE_PATH}/runs/${userId}?status=active`, {
     schema: WireObjectArraySchema,
-    fallbackMessage: "Failed to fetch active inference runs",
+    fallbackMessage: i18n.t("common:errors.api.failedFetchActiveInferenceRuns"),
   });
   return data.map(transformInferenceRun);
 }
@@ -125,7 +126,7 @@ export async function cancelInferenceRun(userId: string, runId: string): Promise
     method: "POST",
     csrf: true,
     schema: WireObjectSchema,
-    fallbackMessage: "Failed to cancel inference run",
+    fallbackMessage: i18n.t("common:errors.api.failedCancelInferenceRun"),
   });
   return transformInferenceRun(data);
 }
@@ -172,7 +173,7 @@ export async function resumeInferenceRun(
     csrf: true,
     body: toResumeWireBody(body),
     schema: WireObjectSchema,
-    fallbackMessage: "Failed to resume inference run",
+    fallbackMessage: i18n.t("common:errors.api.failedResumeInferenceRun"),
   });
   return transformInferenceRun(data);
 }
@@ -195,7 +196,7 @@ export async function warmMcpSessions(userId: string): Promise<void> {
     await requestJson(`${INFERENCE_BASE_PATH}/runs/${userId}/warm`, {
       method: "POST",
       csrf: true,
-      fallbackMessage: "Failed to prepare the tools",
+      fallbackMessage: i18n.t("common:errors.api.failedPrepareTools"),
     });
   } catch {
     // Best effort: the next run opens the sessions itself.

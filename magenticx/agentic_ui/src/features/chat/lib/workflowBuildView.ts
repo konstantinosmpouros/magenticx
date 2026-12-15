@@ -13,6 +13,7 @@
  * A tile a later follow-up is changing shows "Updating…", then steps back for
  * the new tile below.
  */
+import { i18n } from "@/shared/lib/i18n";
 import type {
   TimelineTerminalStatus,
   WorkflowBuildBlock,
@@ -50,12 +51,6 @@ export function buildCardPhase(block: WorkflowBuildBlock, run: BuildRunStatus): 
   return "stopped";
 }
 
-/** The answered line's text (the agents service's own, `ANSWERED_TEXT`). */
-export const ANSWERED_LABEL = "No workflow built yet · answered in chat";
-
-/** The waiting card's status: the questions are in the chat. */
-export const WAITING_LABEL = "Waiting for your answers";
-
 /**
  * The small badge beside "Workflow draft · N steps" on every card shape: the
  * build card (building, updating, waiting), the draft tile (ready, issues,
@@ -71,34 +66,35 @@ export type WorkflowCardStatus =
   | "failed"
   | "stopped";
 
-const CARD_STATUS_LABELS: Record<Exclude<WorkflowCardStatus, "issues">, string> = {
-  building: "Building…",
-  updating: "Updating…",
-  waiting: WAITING_LABEL,
-  ready: "Ready to review",
-  saved: "Saved",
-  failed: "Failed",
-  stopped: "Stopped",
-};
+const CARD_STATUS_LABEL_KEYS = {
+  building: "chat:workflowBuild.status.building",
+  updating: "chat:workflowBuild.status.updating",
+  // The waiting card's status: the questions are in the chat.
+  waiting: "chat:workflowBuild.waiting",
+  ready: "chat:workflowBuild.status.ready",
+  saved: "chat:workflowBuild.status.saved",
+  failed: "chat:workflowBuild.status.failed",
+  stopped: "chat:workflowBuild.status.stopped",
+} as const satisfies Record<Exclude<WorkflowCardStatus, "issues">, string>;
 
 /** The badge's words; "issues" says its count ("2 issues to fix"). */
 export function cardStatusLabel(status: WorkflowCardStatus, errors = 0): string {
-  if (status === "issues") return issuesLabel(errors) ?? CARD_STATUS_LABELS.ready;
-  return CARD_STATUS_LABELS[status];
+  if (status === "issues") return issuesLabel(errors) ?? i18n.t(CARD_STATUS_LABEL_KEYS.ready);
+  return i18n.t(CARD_STATUS_LABEL_KEYS[status]);
 }
 
-const STAGE_LABELS: Record<WorkflowBuildStage, string> = {
-  asking: "Asking what it needs",
-  planning: "Choosing steps",
-  building: "Adding steps",
-  checking: "Checking it",
-  done: "Done",
-  failed: "Failed",
-};
+const STAGE_LABEL_KEYS = {
+  asking: "chat:workflowBuild.stage.asking",
+  planning: "chat:workflowBuild.stage.planning",
+  building: "chat:workflowBuild.stage.building",
+  checking: "chat:workflowBuild.stage.checking",
+  done: "chat:workflowBuild.stage.done",
+  failed: "chat:workflowBuild.stage.failed",
+} as const satisfies Record<WorkflowBuildStage, string>;
 
 /** The card's status line: "Building workflow · Adding steps" / "Updating · Checking it". */
 export function stageLabel(stage: WorkflowBuildStage): string {
-  return STAGE_LABELS[stage];
+  return i18n.t(STAGE_LABEL_KEYS[stage]);
 }
 
 /** How many log lines the card shows; "Open details" shows them all. */
@@ -128,12 +124,12 @@ export function issueCounts(block: WorkflowBuildBlock): { errors: number; warnin
 /** "1 issue to fix" / "3 issues to fix"; null when there are none. */
 export function issuesLabel(count: number): string | null {
   if (count <= 0) return null;
-  return `${count} ${count === 1 ? "issue" : "issues"} to fix`;
+  return i18n.t("chat:workflowBuild.issues", { count });
 }
 
 /** "Workflow draft · 4 steps" / "1 step". */
 export function stepsLabel(steps: number): string {
-  return `${steps} ${steps === 1 ? "step" : "steps"}`;
+  return i18n.t("chat:workflowBuild.steps", { count: steps });
 }
 
 /**

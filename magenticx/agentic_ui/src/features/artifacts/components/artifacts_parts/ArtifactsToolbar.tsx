@@ -11,6 +11,7 @@
  */
 import { useEffect, useRef } from "react";
 import { Check, ListFilter, Search, X } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 import { cn } from "@/shared/lib/utils";
 import {
@@ -56,16 +57,16 @@ export function ArtifactsToolbar({
   /** Origin and type back to All (the search stays). */
   onResetFilters: () => void;
 }) {
+  const { t } = useTranslation("artifacts");
   const searchRef = useRef<HTMLInputElement | null>(null);
   const filtered = kind !== "all" || type !== "all";
-  const filterLabel = filtered
-    ? `Filter: ${[
-        kind !== "all" ? KIND_FILTERS.find((option) => option.id === kind)?.label : null,
-        type !== "all" ? TYPE_FILTERS.find((option) => option.id === type)?.label : null,
-      ]
-        .filter(Boolean)
-        .join(", ")}`
-    : "Filter files";
+  const kindOptions = KIND_FILTERS.map((option) => ({ id: option.id, label: t(option.labelKey) }));
+  const typeOptions = TYPE_FILTERS.map((option) => ({ id: option.id, label: t(option.labelKey) }));
+  const active = [
+    kind !== "all" ? kindOptions.find((option) => option.id === kind)?.label : null,
+    type !== "all" ? typeOptions.find((option) => option.id === type)?.label : null,
+  ].filter((label): label is string => Boolean(label));
+  const filterLabel = filtered ? t("filters.active", { filters: active.join(", ") }) : t("filters.button");
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -87,7 +88,7 @@ export function ArtifactsToolbar({
           className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground transition-colors group-focus-within/search:text-primary"
         />
         <label htmlFor="artifacts-search" className="sr-only">
-          Search files
+          {t("search.label")}
         </label>
         <input
           ref={searchRef}
@@ -103,7 +104,7 @@ export function ArtifactsToolbar({
             if (query) onQueryChange("");
             else e.currentTarget.blur();
           }}
-          placeholder="Search files"
+          placeholder={t("search.label")}
           maxLength={200}
           className={cn(
             CONTROL,
@@ -117,7 +118,7 @@ export function ArtifactsToolbar({
               onQueryChange("");
               searchRef.current?.focus();
             }}
-            aria-label="Clear search"
+            aria-label={t("search.clear")}
             className="absolute right-1 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-[hsl(var(--hover-surface))] hover:text-foreground focus-ring after:absolute after:-inset-1.5 after:content-['']"
           >
             <X size={14} aria-hidden />
@@ -139,14 +140,14 @@ export function ArtifactsToolbar({
           </ToolbarButton>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-52 rounded-xl p-1" onCloseAutoFocus={(event) => event.preventDefault()}>
-          <FilterGroup label="Show" options={KIND_FILTERS} value={kind} onChange={onKindChange} />
+          <FilterGroup label={t("filters.show")} options={kindOptions} value={kind} onChange={onKindChange} />
           <DropdownMenuSeparator />
-          <FilterGroup label="Type" options={TYPE_FILTERS} value={type} onChange={onTypeChange} />
+          <FilterGroup label={t("filters.typeHeading")} options={typeOptions} value={type} onChange={onTypeChange} />
           {filtered ? (
             <>
               <DropdownMenuSeparator />
               <DropdownMenuItem onSelect={onResetFilters} className="rounded-lg px-2.5 py-2 text-[13px] text-muted-foreground">
-                Clear filters
+                {t("filters.clear")}
               </DropdownMenuItem>
             </>
           ) : null}

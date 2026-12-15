@@ -5,6 +5,7 @@ import type {
   WorkflowRule,
   WorkflowRuleOp,
 } from "@/shared/lib/types";
+import { wt, type WorkflowsKey } from "@/features/workflows/lib/i18n";
 import { CONTEXT_COUNT_MAX, CONTEXT_COUNT_MIN, CONTEXT_MODES, CONTEXT_STEPS_MAX } from "./consts";
 import { asContext } from "./stepData";
 
@@ -28,16 +29,17 @@ import { asContext } from "./stepData";
 
 type Schema = Record<string, unknown>;
 
-export const RULE_OPS: ReadonlyArray<{ op: WorkflowRuleOp; label: string; unary: boolean }> = [
-  { op: "eq", label: "equals", unary: false },
-  { op: "ne", label: "does not equal", unary: false },
-  { op: "gt", label: ">", unary: false },
-  { op: "gte", label: "≥", unary: false },
-  { op: "lt", label: "<", unary: false },
-  { op: "lte", label: "≤", unary: false },
-  { op: "contains", label: "contains", unary: false },
-  { op: "exists", label: "exists", unary: true },
-  { op: "empty", label: "is empty", unary: true },
+/** A rule's operators; `label` is a "workflows" key, resolved with `t()` at render. */
+export const RULE_OPS: ReadonlyArray<{ op: WorkflowRuleOp; label: WorkflowsKey; unary: boolean }> = [
+  { op: "eq", label: "rules.op.eq", unary: false },
+  { op: "ne", label: "rules.op.ne", unary: false },
+  { op: "gt", label: "rules.op.gt", unary: false },
+  { op: "gte", label: "rules.op.gte", unary: false },
+  { op: "lt", label: "rules.op.lt", unary: false },
+  { op: "lte", label: "rules.op.lte", unary: false },
+  { op: "contains", label: "rules.op.contains", unary: false },
+  { op: "exists", label: "rules.op.exists", unary: true },
+  { op: "empty", label: "rules.op.empty", unary: true },
 ];
 
 export const isUnaryOp = (op: string): boolean =>
@@ -401,14 +403,14 @@ function ruleProblems(rules: unknown, where: string): ConfigProblem[] {
     const at = `${where}[${index}]`;
     const record = isRecord(rule) ? rule : {};
     const path = str(record.path);
-    if (!path) problems.push({ field: `${at}.path`, message: "A rule needs a path to test." });
+    if (!path) problems.push({ field: `${at}.path`, message: wt("form.rulePath") });
     else if (path.includes("{")) {
-      problems.push({ field: `${at}.path`, message: "Write the path without braces, e.g. nodes.fetch.output.status." });
+      problems.push({ field: `${at}.path`, message: wt("form.ruleNoBraces") });
     } else if (!RULE_PATH_PATTERN.test(path)) {
-      problems.push({ field: `${at}.path`, message: "A path is dotted names: letters, digits, _ . -" });
+      problems.push({ field: `${at}.path`, message: wt("form.rulePattern") });
     }
     if (!RULE_OPS.some((entry) => entry.op === record.op)) {
-      problems.push({ field: `${at}.op`, message: "Pick an operator." });
+      problems.push({ field: `${at}.op`, message: wt("form.ruleOp") });
     }
   });
   return problems;
@@ -421,23 +423,25 @@ function fieldProblems(field: WorkflowFormField, value: unknown, where: string):
     // A tool is a picked {source, name}; its arguments are checked against the tool's schema (`validate`).
     const name = isRecord(value) ? str(value.name).trim() : "";
     if (!name) {
-      if (field.required || !isEmptyValue(value)) problems.push({ field: where, message: "Pick a tool." });
+      if (field.required || !isEmptyValue(value)) problems.push({ field: where, message: wt("form.pickTool") });
     }
     return problems;
   }
   if (field.widget === "agent" || field.widget === "workflow") {
     const id = typeof value === "string" ? value.trim() : "";
-    const what = field.widget === "agent" ? "an agent" : "a workflow";
+    const agent = field.widget === "agent";
     if (!id) {
-      if (field.required || !isEmptyValue(value)) problems.push({ field: where, message: `Pick ${what}.` });
+      if (field.required || !isEmptyValue(value)) {
+        problems.push({ field: where, message: wt(agent ? "form.pickAgent" : "form.pickWorkflow") });
+      }
     } else if (field.pattern && !new RegExp(field.pattern).test(id)) {
-      problems.push({ field: where, message: `That isn't ${what} of yours. Pick another.` });
+      problems.push({ field: where, message: wt(agent ? "form.notYourAgent" : "form.notYourWorkflow") });
     }
     return problems;
   }
   if (isEmptyValue(value)) {
     if (field.required && !(field.widget === "rules" && (field.minItems ?? 0) === 0)) {
-      problems.push({ field: where, message: `${label} is required.` });
+      problems.push({ field: where, message: wt("form.required", { label }) });
     }
     return problems;
   }
@@ -447,57 +451,57 @@ function fieldProblems(field: WorkflowFormField, value: unknown, where: string):
     case "code":
     case "thread": {
       if (typeof value !== "string") {
-        problems.push({ field: where, message: `${label} must be text.` });
+        problems.push({ field: where, message: wt("form.mustBeText", { label }) });
         break;
       }
       if (field.minLength !== undefined && value.length < field.minLength) {
-        problems.push({ field: where, message: `${label} is required.` });
+        problems.push({ field: where, message: wt("form.required", { label }) });
       }
       if (field.maxLength !== undefined && value.length > field.maxLength) {
-        problems.push({ field: where, message: `${label} is at most ${field.maxLength} characters.` });
+        problems.push({ field: where, message: wt("form.maxLength", { label, max: field.maxLength }) });
       }
       if (field.pattern && !new RegExp(field.pattern).test(value)) {
-        problems.push({ field: where, message: `${label} has characters it can't contain.` });
+        problems.push({ field: where, message: wt("form.badChars", { label }) });
       }
       break;
     }
     case "number": {
       if (typeof value !== "number" || !Number.isFinite(value)) {
-        problems.push({ field: where, message: `${label} must be a number.` });
+        problems.push({ field: where, message: wt("form.mustBeNumber", { label }) });
         break;
       }
       if (field.integer && !Number.isInteger(value)) {
-        problems.push({ field: where, message: `${label} must be a whole number.` });
+        problems.push({ field: where, message: wt("form.mustBeInteger", { label }) });
       }
       if (field.minimum !== undefined && value < field.minimum) {
-        problems.push({ field: where, message: `${label} is at least ${field.minimum}.` });
+        problems.push({ field: where, message: wt("form.minimum", { label, min: field.minimum }) });
       }
       if (field.exclusiveMinimum !== undefined && value <= field.exclusiveMinimum) {
-        problems.push({ field: where, message: `${label} must be more than ${field.exclusiveMinimum}.` });
+        problems.push({ field: where, message: wt("form.exclusiveMinimum", { label, min: field.exclusiveMinimum }) });
       }
       if (field.maximum !== undefined && value > field.maximum) {
-        problems.push({ field: where, message: `${label} is at most ${field.maximum}.` });
+        problems.push({ field: where, message: wt("form.maximum", { label, max: field.maximum }) });
       }
       if (field.exclusiveMaximum !== undefined && value >= field.exclusiveMaximum) {
-        problems.push({ field: where, message: `${label} must be less than ${field.exclusiveMaximum}.` });
+        problems.push({ field: where, message: wt("form.exclusiveMaximum", { label, max: field.exclusiveMaximum }) });
       }
       break;
     }
     case "enum":
       if (!field.options?.includes(String(value))) {
-        problems.push({ field: where, message: `Pick one of: ${field.options?.join(", ")}.` });
+        problems.push({ field: where, message: wt("form.pickOneOf", { options: field.options?.join(", ") ?? "" }) });
       }
       break;
     case "boolean":
-      if (typeof value !== "boolean") problems.push({ field: where, message: `${label} must be on or off.` });
+      if (typeof value !== "boolean") problems.push({ field: where, message: wt("form.mustBeBoolean", { label }) });
       break;
     case "rules": {
       const list = Array.isArray(value) ? value : [];
       if (field.minItems !== undefined && list.length < field.minItems) {
-        problems.push({ field: where, message: `Add at least ${field.minItems} rule${field.minItems === 1 ? "" : "s"}.` });
+        problems.push({ field: where, message: wt("form.minRules", { count: field.minItems }) });
       }
       if (field.maxItems !== undefined && list.length > field.maxItems) {
-        problems.push({ field: where, message: `At most ${field.maxItems} rules.` });
+        problems.push({ field: where, message: wt("form.maxRules", { count: field.maxItems }) });
       }
       problems.push(...ruleProblems(list, where));
       break;
@@ -505,24 +509,24 @@ function fieldProblems(field: WorkflowFormField, value: unknown, where: string):
     case "cases": {
       const list = Array.isArray(value) ? value : [];
       if (field.maxItems !== undefined && list.length > field.maxItems) {
-        problems.push({ field: where, message: `At most ${field.maxItems} cases.` });
+        problems.push({ field: where, message: wt("form.maxCases", { count: field.maxItems }) });
       }
       const seen = new Set<string>();
       list.forEach((item, index) => {
         const record = isRecord(item) ? item : {};
         const name = str(record.name);
         const at = `${where}[${index}]`;
-        if (!name) problems.push({ field: `${at}.name`, message: "A case needs a name." });
+        if (!name) problems.push({ field: `${at}.name`, message: wt("form.caseName") });
         else if (!/^[a-z][a-z0-9_]{0,31}$/.test(name)) {
-          problems.push({ field: `${at}.name`, message: "Lower-case letters, digits and _ ; a letter first." });
+          problems.push({ field: `${at}.name`, message: wt("form.casePattern") });
         } else if (name === "default") {
-          problems.push({ field: `${at}.name`, message: "'default' is the fallback branch's name." });
+          problems.push({ field: `${at}.name`, message: wt("form.caseDefault") });
         } else if (seen.has(name)) {
-          problems.push({ field: `${at}.name`, message: `Case name '${name}' is used twice.` });
+          problems.push({ field: `${at}.name`, message: wt("form.caseTwice", { name }) });
         }
         seen.add(name);
         const rules = Array.isArray(record.rules) ? record.rules : [];
-        if (!rules.length) problems.push({ field: `${at}.rules`, message: "A case needs at least one rule." });
+        if (!rules.length) problems.push({ field: `${at}.rules`, message: wt("form.caseRule") });
         problems.push(...ruleProblems(rules, `${at}.rules`));
       });
       break;
@@ -530,53 +534,53 @@ function fieldProblems(field: WorkflowFormField, value: unknown, where: string):
     case "map":
     case "assign": {
       if (!isRecord(value)) {
-        problems.push({ field: where, message: `${label} must be a set of name → value pairs.` });
+        problems.push({ field: where, message: wt("form.mustBeMap", { label }) });
         break;
       }
       const count = Object.keys(value).length;
       if (field.minProperties !== undefined && count < field.minProperties) {
         problems.push({
           field: where,
-          message: `Add at least ${field.minProperties} ${field.minProperties === 1 ? "entry" : "entries"}.`,
+          message: wt("form.minEntries", { count: field.minProperties }),
         });
       }
       if (field.maxProperties !== undefined && count > field.maxProperties) {
-        problems.push({ field: where, message: `At most ${field.maxProperties} entries.` });
+        problems.push({ field: where, message: wt("form.maxEntries", { count: field.maxProperties }) });
       }
       if (field.valueKind === "string" && Object.values(value).some((entry) => typeof entry !== "string")) {
-        problems.push({ field: where, message: `Every ${label.toLowerCase()} value is text.` });
+        problems.push({ field: where, message: wt("form.mapValuesText", { label }) });
       }
       break;
     }
     case "keep": {
       // Which names may be kept (and twice) is the spec's check (`checkSpec`); here, the shape.
       if (!Array.isArray(value) || value.some((name) => typeof name !== "string")) {
-        problems.push({ field: where, message: `${label} must be a list of variable names.` });
+        problems.push({ field: where, message: wt("form.mustBeVariables", { label }) });
       } else if (field.maxItems !== undefined && value.length > field.maxItems) {
-        problems.push({ field: where, message: `Keep at most ${field.maxItems} variables.` });
+        problems.push({ field: where, message: wt("form.maxKeep", { count: field.maxItems }) });
       }
       break;
     }
     case "context": {
       if (!isRecord(value)) {
-        problems.push({ field: where, message: `${label} must be a choice of steps.` });
+        problems.push({ field: where, message: wt("form.mustBeSteps", { label }) });
         break;
       }
       if (value.mode !== undefined && !CONTEXT_MODES.some((mode) => mode.value === value.mode)) {
-        problems.push({ field: where, message: "Pick what to send from earlier steps." });
+        problems.push({ field: where, message: wt("form.contextMode") });
       }
       const count = value.count;
       if (
         count !== undefined &&
         (typeof count !== "number" || !Number.isInteger(count) || count < CONTEXT_COUNT_MIN || count > CONTEXT_COUNT_MAX)
       ) {
-        problems.push({ field: where, message: `Send between ${CONTEXT_COUNT_MIN} and ${CONTEXT_COUNT_MAX} steps.` });
+        problems.push({ field: where, message: wt("form.contextCount", { min: CONTEXT_COUNT_MIN, max: CONTEXT_COUNT_MAX }) });
       }
       const steps = value.steps;
       if (steps !== undefined && (!Array.isArray(steps) || steps.some((step) => typeof step !== "string"))) {
-        problems.push({ field: where, message: "The picked steps must be step ids." });
+        problems.push({ field: where, message: wt("form.contextIds") });
       } else if (Array.isArray(steps) && steps.length > CONTEXT_STEPS_MAX) {
-        problems.push({ field: where, message: `Pick at most ${CONTEXT_STEPS_MAX} steps.` });
+        problems.push({ field: where, message: wt("form.contextMax", { count: CONTEXT_STEPS_MAX }) });
       }
       break;
     }

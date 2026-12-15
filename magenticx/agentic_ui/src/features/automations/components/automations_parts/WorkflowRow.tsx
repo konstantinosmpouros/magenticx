@@ -11,6 +11,7 @@
  */
 import * as React from "react";
 import { ArrowUpRight, CalendarClock, Pause, Pencil, Play, Trash2 } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 import type {
   AutomationRowAction,
@@ -70,6 +71,7 @@ export const WorkflowRow = React.forwardRef<HTMLLIElement, WorkflowRowProps>(fun
   },
   ref,
 ) {
+  const { t } = useTranslation(["automations", "common"]);
   const { workflow } = item;
   const [starting, setStarting] = React.useState(false);
   const schedule = workflow.schedule ?? null;
@@ -92,18 +94,18 @@ export const WorkflowRow = React.forwardRef<HTMLLIElement, WorkflowRowProps>(fun
   const actions: AutomationRowAction[] = [
     {
       id: "run",
-      label: live ? "Run" : "Test run",
+      label: t(live ? "actions.run" : "actions.testRun"),
       icon: Play,
       disabled: starting,
       onSelect: () => void runNow(),
     },
-    { id: "open", label: "Open", icon: ArrowUpRight, onSelect: () => onOpen(workflow.id) },
-    { id: "edit", label: "Edit in builder", icon: Pencil, onSelect: () => onEdit(workflow.id) },
+    { id: "open", label: t("common:actions.open"), icon: ArrowUpRight, onSelect: () => onOpen(workflow.id) },
+    { id: "edit", label: t("actions.editInBuilder"), icon: Pencil, onSelect: () => onEdit(workflow.id) },
     ...(canToggle && onSetSchedulePaused
       ? [
           {
             id: "schedule",
-            label: paused ? "Resume schedule" : "Pause schedule",
+            label: t(paused ? "actions.resumeSchedule" : "actions.pauseSchedule"),
             icon: paused ? CalendarClock : Pause,
             onSelect: () => void onSetSchedulePaused(workflow.id, !paused),
           },
@@ -111,7 +113,7 @@ export const WorkflowRow = React.forwardRef<HTMLLIElement, WorkflowRowProps>(fun
       : []),
     {
       id: "delete",
-      label: "Delete",
+      label: t("common:actions.delete"),
       icon: Trash2,
       danger: true,
       disabled: starting,
@@ -138,7 +140,7 @@ export const WorkflowRow = React.forwardRef<HTMLLIElement, WorkflowRowProps>(fun
           <button
             type="button"
             onClick={() => onOpenRun(workflow.id, lastRun.id)}
-            aria-label={`Open the last run: ${status.label}`}
+            aria-label={t("actions.openLastRun", { status: status.label })}
             className="touch-hit relative z-10 flex-shrink-0 rounded-full focus-ring"
           >
             <RowStatusChip status={status} compact />
@@ -148,8 +150,8 @@ export const WorkflowRow = React.forwardRef<HTMLLIElement, WorkflowRowProps>(fun
         )
       ) : null}
       <RowQuickAction
-        label={live ? "Run" : "Test run"}
-        tooltip={live ? "Run now" : "Not live yet: runs a test of the draft"}
+        label={t(live ? "actions.run" : "actions.testRun")}
+        tooltip={t(live ? "actions.runNow" : "actions.notLiveTooltip")}
         icon={Play}
         busy={starting}
         onClick={() => void runNow()}

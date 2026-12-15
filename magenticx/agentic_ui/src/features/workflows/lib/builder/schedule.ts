@@ -22,6 +22,7 @@ import {
   schedulePreview,
 } from "@/shared/lib/schedule";
 import { workflowScheduleSubtitle } from "@/shared/lib/workflowSchedule";
+import { wt, type WorkflowsKey } from "@/features/workflows/lib/i18n";
 import type { ConfigProblem } from "./schemaForm";
 
 /**
@@ -46,10 +47,11 @@ export const SCHEDULE_SPEC_FIELD: Record<ScheduleKind, keyof WorkflowScheduleSpe
   cron: "cron_expr",
 };
 const SPEC_FIELDS = Object.values(SCHEDULE_SPEC_FIELD) as string[];
-const KIND_WORDS: Record<ScheduleKind, string> = {
-  one_off: "one-off",
-  interval: "repeating",
-  cron: "cron",
+/** How each kind reads in a problem sentence ("workflows" keys). */
+const KIND_WORDS: Record<ScheduleKind, WorkflowsKey> = {
+  one_off: "schedule.problem.kindWord.oneOff",
+  interval: "schedule.problem.kindWord.interval",
+  cron: "schedule.problem.kindWord.cron",
 };
 
 /** A new schedule trigger's cadence: once a day. */
@@ -80,10 +82,10 @@ export function readScheduleConfig(config: Record<string, unknown>): WorkflowSch
   };
 }
 
-/** "If a run was missed": skip it, or run once when back (the default). */
-export const SCHEDULE_MISSED_OPTIONS: ReadonlyArray<{ id: WorkflowScheduleMissed; label: string }> = [
-  { id: "skip", label: "Skip it" },
-  { id: "once", label: "Run once" },
+/** "If a run was missed": skip it, or run once when back (the default). `label`: a "workflows" key. */
+export const SCHEDULE_MISSED_OPTIONS: ReadonlyArray<{ id: WorkflowScheduleMissed; label: WorkflowsKey }> = [
+  { id: "skip", label: "schedule.missed.skip" },
+  { id: "once", label: "schedule.missed.once" },
 ];
 
 /** A kind's starting spec: a one-off an hour from now (to the minute), a daily repeat, 08:00 daily. */
@@ -162,14 +164,14 @@ export function scheduleConfigProblems(
     problems.push({ field: `config.${field}`, message });
   const kind = config.schedule_kind;
   if (!isScheduleKind(kind))
-    add("schedule_kind", "Pick when it runs: once, every…, or on a cron schedule.");
+    add("schedule_kind", wt("schedule.problem.kind"));
 
   const spec = config.schedule_spec;
   if (!isRecord(spec)) {
-    add("schedule_spec", "Set when it runs.");
+    add("schedule_spec", wt("schedule.problem.spec"));
   } else {
     const unknown = Object.keys(spec).filter((key) => !SPEC_FIELDS.includes(key));
-    if (unknown.length) add("schedule_spec", `Unknown schedule field: ${unknown.join(", ")}.`);
+    if (unknown.length) add("schedule_spec", wt("schedule.problem.unknownField", { fields: unknown.join(", ") }));
     if (isScheduleKind(kind)) {
       const wanted = SCHEDULE_SPEC_FIELD[kind];
       const others = SPEC_FIELDS.filter(
@@ -178,28 +180,32 @@ export function scheduleConfigProblems(
       if (others.length) {
         add(
           "schedule_spec",
-          `A ${KIND_WORDS[kind]} schedule takes only ${wanted}; remove ${others.join(", ")}.`,
+          wt("schedule.problem.onlyField", {
+            kind: wt(KIND_WORDS[kind]),
+            field: wanted,
+            others: others.join(", "),
+          }),
         );
       }
       const value = spec[wanted];
       const at = `schedule_spec.${wanted}`;
       if (kind === "one_off") {
-        if (value === undefined || value === null || value === "") add(at, "Pick a date and time.");
+        if (value === undefined || value === null || value === "") add(at, wt("schedule.problem.pickDateTime"));
         else if (typeof value !== "string" || Number.isNaN(parseMaybeUtc(value).getTime())) {
-          add(at, "That isn't a valid date and time.");
+          add(at, wt("schedule.problem.invalidDateTime"));
         }
       } else if (kind === "interval") {
-        if (value === undefined || value === null) add(at, "Set how often it runs.");
+        if (value === undefined || value === null) add(at, wt("schedule.problem.interval"));
         else if (typeof value !== "number" || !Number.isInteger(value))
-          add(at, "The interval is a whole number of seconds.");
+          add(at, wt("schedule.problem.intervalWhole"));
         else if (value < MIN_SCHEDULE_INTERVAL_SECONDS)
-          add(at, "The shortest interval is 5 minutes.");
+          add(at, wt("schedule.problem.intervalMin"));
         else if (value > MAX_SCHEDULE_INTERVAL_SECONDS)
-          add(at, "The longest interval is 366 days.");
+          add(at, wt("schedule.problem.intervalMax"));
       } else if (typeof value !== "string" || !value.trim()) {
-        add(at, "Enter a cron expression.");
+        add(at, wt("schedule.problem.cron"));
       } else if (value.length > MAX_CRON_CHARS) {
-        add(at, `A cron expression is at most ${MAX_CRON_CHARS} characters.`);
+        add(at, wt("schedule.problem.cronMax", { max: MAX_CRON_CHARS }));
       }
     }
   }
@@ -207,17 +213,17 @@ export function scheduleConfigProblems(
   const timezone = config.timezone;
   if (timezone !== undefined && timezone !== null) {
     if (typeof timezone !== "string" || !timezone.trim() || timezone.length > MAX_TIMEZONE_CHARS) {
-      add("timezone", "Pick a timezone.");
+      add("timezone", wt("schedule.problem.timezone"));
     } else if (!isValidTimeZone(timezone.trim())) {
-      add("timezone", "Unknown timezone — use an IANA name like Europe/Athens.");
+      add("timezone", wt("schedule.problem.timezoneUnknown"));
     }
   }
 
   const enabled = config.enabled ?? true;
-  if (typeof enabled !== "boolean") add("enabled", "Enabled must be on or off.");
+  if (typeof enabled !== "boolean") add("enabled", wt("schedule.problem.enabled"));
 
   if (config.missed !== undefined && config.missed !== "skip" && config.missed !== "once") {
-    add("missed", "Pick what happens to a missed run: skip it, or run once.");
+    add("missed", wt("schedule.problem.missed"));
   }
 
   if (enabled !== false) {
@@ -225,7 +231,7 @@ export function scheduleConfigProblems(
       if (input.required && (input.default === undefined || input.default === null)) {
         add(
           "enabled",
-          `A scheduled run can't fill the required input '${input.name}': give it a default in Settings › Inputs, or turn the schedule off.`,
+          wt("schedule.problem.requiredInput", { name: input.name }),
         );
       }
     }
@@ -295,10 +301,13 @@ export function scheduleNodeSubtitle(
   saved?: WorkflowSchedule | null,
 ): { text: string; paused: boolean } {
   const read = readScheduleConfig(config);
-  if (!read.enabled) return { text: "Paused", paused: true };
+  if (!read.enabled) return { text: wt("schedule.paused"), paused: true };
   if (saved && savedScheduleMatches(saved, read)) return workflowScheduleSubtitle(saved, now);
   const words = describeSchedule(toShape(read));
   if (read.schedule_kind !== "cron") return { text: words, paused: false };
   const next = scheduleConfigPreview(read, now).runs[0];
-  return { text: next ? `${words} · next ${formatNextRunShort(next, now)}` : words, paused: false };
+  return {
+    text: next ? wt("schedule.withNext", { cadence: words, next: formatNextRunShort(next, now) }) : words,
+    paused: false,
+  };
 }

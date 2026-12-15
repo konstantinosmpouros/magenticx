@@ -1,5 +1,6 @@
 import { useId, useState } from "react";
 import { Info, Loader2, PauseCircle } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 import { ModelPicker } from "@/shared/ui/model-picker";
 import { ConfirmDialog } from "@/shared/ui/confirm-dialog";
@@ -7,7 +8,7 @@ import { Skeleton } from "@/shared/ui/skeleton";
 import { modelName, modelProviderName } from "@/shared/lib/providers";
 import { cn } from "@/shared/lib/utils";
 import type { EmbeddingModelChoice, Provider } from "@/shared/lib/types";
-import { PROVIDERS_LINK, searchModelLine, type SearchModelLine } from "@/features/settings/lib/searchModel";
+import { searchModelLine, type SearchModelLine } from "@/features/settings/lib/searchModel";
 import { PREMIUM_MENU_CLASS } from "@/shared/ui/premium-modal-shell";
 
 const LINE_ICONS = {
@@ -57,10 +58,10 @@ export function SearchModelStatusLine({
               onClick={onOpenProviders}
               className="relative rounded font-medium text-primary underline-offset-2 after:absolute after:-inset-y-3 after:inset-x-0 after:content-[''] hover:underline focus-ring"
             >
-              {PROVIDERS_LINK}
+              {line.linkText}
             </button>
           ) : (
-            PROVIDERS_LINK
+            line.linkText
           )
         ) : null}
         {line.tail}
@@ -99,6 +100,7 @@ export function SearchModelRow({
   onChoose: (spec: string) => Promise<void>;
   onOpenProviders?: () => void;
 }) {
+  const { t } = useTranslation("settings");
   const statusId = useId();
   const [pending, setPending] = useState<string | null>(null);
   const groups = choice?.providers ?? [];
@@ -111,9 +113,9 @@ export function SearchModelRow({
     <div className="px-4 py-3">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
         <div className="min-w-0">
-          <p className="text-[13.5px] font-medium text-foreground">Search model</p>
+          <p className="text-[13.5px] font-medium text-foreground">{t("searchModel.row.title")}</p>
           <p className="mt-0.5 text-xs text-muted-foreground">
-            Used to search your past chats
+            {t("searchModel.row.description")}
           </p>
         </div>
         <ModelPicker
@@ -128,8 +130,8 @@ export function SearchModelRow({
           onRetry={onRetry}
           // Nothing to pick: the status line says how to get a model.
           disabled={Boolean(choice) && groups.length === 0 && !spec}
-          placeholder={choice && groups.length === 0 ? "None available" : "Choose a model"}
-          aria-label="Search model"
+          placeholder={choice && groups.length === 0 ? t("searchModel.row.noneAvailable") : t("searchModel.row.choose")}
+          aria-label={t("searchModel.row.title")}
           aria-describedby={line ? statusId : undefined}
           menuClassName={PREMIUM_MENU_CLASS}
           className="sm:w-[21rem] sm:shrink-0"
@@ -147,9 +149,9 @@ export function SearchModelRow({
           if (!open) setPending(null);
         }}
         destructive={false}
-        title={`Re-index your messages with ${pendingName}?`}
-        description={`Every message is embedded again with the new model on your ${pendingProvider} key, in the background. Search covers only the re-indexed messages until it finishes.`}
-        confirmLabel="Re-index"
+        title={t("searchModel.row.confirmTitle", { model: pendingName })}
+        description={t("searchModel.row.confirmBody", { provider: pendingProvider })}
+        confirmLabel={t("searchModel.row.confirm")}
         onConfirm={async () => {
           if (pending) await onChoose(pending);
         }}

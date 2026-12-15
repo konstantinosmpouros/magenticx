@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 
 import { useToast } from "@/shared/hooks/use-toast";
 import { downloadAttachment, fetchAttachmentBlob } from "@/shared/lib/api";
@@ -23,6 +24,7 @@ import { imageMimeType } from "@/features/artifacts/lib/fileView";
  * bridge's small WebP, which would look soft at the lightbox's size.
  */
 export function useArtifactActions(userId: string | null) {
+  const { t } = useTranslation("artifacts");
   const { toast } = useToast();
   const preview = useAttachmentPreview();
   const { setSelectedImage, openFilePreview, closeFilePreview } = preview;
@@ -44,7 +46,11 @@ export function useArtifactActions(userId: string | null) {
     async (file: UserFile) => {
       if (!userId) return;
       try {
-        toast({ title: "Download starting", description: `Preparing ${file.fileName}`, duration: 2000 });
+        toast({
+          title: t("toasts.downloadStarting"),
+          description: t("toasts.preparing", { name: file.fileName }),
+          duration: 2000,
+        });
         await downloadAttachment({
           userId,
           conversationId: file.conversationId,
@@ -53,13 +59,13 @@ export function useArtifactActions(userId: string | null) {
           filename: file.fileName,
         });
       } catch (error) {
-        toastError(toast, "Download failed", error, {
-          description: "Unable to download the file. Please try again.",
+        toastError(toast, t("toasts.downloadFailed"), error, {
+          description: t("toasts.downloadFailedBody"),
           duration: 3000,
         });
       }
     },
-    [toast, userId],
+    [t, toast, userId],
   );
 
   const openPreview = useCallback(
@@ -92,15 +98,15 @@ export function useArtifactActions(userId: string | null) {
         setImageName(file.fileName);
         setSelectedImage(imageUrlRef.current);
       } catch (error) {
-        toastError(toast, "Preview failed", error, {
-          description: "Unable to open this image. Try downloading it instead.",
+        toastError(toast, t("toasts.previewFailed"), error, {
+          description: t("toasts.previewFailedBody"),
           duration: 3000,
         });
       } finally {
         setLoadingImageId(null);
       }
     },
-    [openFilePreview, releaseImageUrl, setSelectedImage, toast, userId],
+    [openFilePreview, releaseImageUrl, setSelectedImage, t, toast, userId],
   );
 
   // Stable, so the memoized cards and rows are not all re-rendered with the page.

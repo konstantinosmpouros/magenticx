@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { i18n } from "@/shared/lib/i18n";
+
 import { getUsageSummary } from "@/shared/lib/api";
 import type { UsageSummary } from "@/shared/lib/types";
 
@@ -36,7 +38,7 @@ export function useUsageSummary(userId: string | null | undefined, active: boole
         setSummary(next);
         lastFetchedAtRef.current = Date.now();
       } catch (err) {
-        setError(err instanceof Error ? err.message : "Failed to load usage");
+        setError(err instanceof Error ? err.message : i18n.t("settings:errors.loadUsage"));
       } finally {
         inFlightRef.current = false;
         setLoading(false);

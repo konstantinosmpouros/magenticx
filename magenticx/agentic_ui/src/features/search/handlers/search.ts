@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 
 import { searchWorkspace } from "@/shared/lib/api";
+import { i18n } from "@/shared/lib/i18n";
 import type { Agent, ConversationSummary, WorkspaceSearchResult } from "@/shared/lib/types";
 
 const resolveConversationSummaryTitle = (conversation: ConversationSummary) => {
@@ -8,7 +9,7 @@ const resolveConversationSummaryTitle = (conversation: ConversationSummary) => {
   if (rawTitle) return rawTitle;
   const lastMessage = (conversation.lastMessage ?? "").trim();
   if (lastMessage) return lastMessage;
-  return conversation.agent?.name || "Untitled chat";
+  return conversation.agent?.name || i18n.t("search:untitledChat");
 };
 
 type WorkspaceSearchCtx = {
@@ -59,7 +60,7 @@ export function useWorkspaceSearch({ userId, onOpen }: WorkspaceSearchCtx) {
           if (controller.signal.aborted) return;
           console.error("Failed to search workspace:", error);
           setSearchResults([]);
-          setSearchError("Search failed. Please try again.");
+          setSearchError(i18n.t("search:panel.error"));
         })
         .finally(() => {
           if (!controller.signal.aborted) setSearchLoading(false);

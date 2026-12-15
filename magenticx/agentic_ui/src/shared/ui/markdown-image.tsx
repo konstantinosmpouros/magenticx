@@ -31,6 +31,7 @@
  */
 import { useEffect, useState, type ComponentProps } from "react";
 import { ExternalLink } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 import { remoteImageUrl } from "@/shared/lib/api";
 import type { AttachmentOut, MessageImages } from "@/shared/lib/types";
@@ -58,13 +59,14 @@ const remoteUrl = (src: string): URL | null => {
 
 /** A link to the image's own page; the chip when the picture cannot be shown. */
 function ImageLink({ url, label, compact }: { url: URL; label: string; compact?: boolean }) {
+  const { t } = useTranslation("common");
   const host = url.hostname.replace(/^www\./, "");
   return (
     <a
       href={url.href}
       target="_blank"
       rel="noopener noreferrer nofollow"
-      title={`Open the image on ${host}`}
+      title={t("image.openOn", { host })}
       // `!`: the answer's own link style (colour, underline) must not reach the chip.
       className={cn(
         "not-prose inline-flex max-w-full items-center gap-1.5 rounded-md align-middle text-xs !no-underline transition-colors focus-ring [&_*]:!no-underline",
@@ -74,7 +76,7 @@ function ImageLink({ url, label, compact }: { url: URL; label: string; compact?:
       )}
     >
       <SiteIcon site={host} size={14} />
-      {compact ? null : <span className="min-w-0 truncate">{label || "Image"}</span>}
+      {compact ? null : <span className="min-w-0 truncate">{label || t("image.image")}</span>}
       <span className="shrink-0 text-muted-foreground">{host}</span>
       <ExternalLink className="size-3 shrink-0 text-muted-foreground" aria-hidden />
     </a>
@@ -122,6 +124,7 @@ function RemoteImage({
   userId: string;
   images: MessageImages | null;
 }) {
+  const { t } = useTranslation("common");
   const key = url.href;
   const [open, setOpen] = useState(false);
   // What this image's save answered: the attachment, until the message on
@@ -176,7 +179,7 @@ function RemoteImage({
         <button
           type="button"
           onClick={() => setOpen(true)}
-          aria-label={`Open the image${label ? `: ${label}` : ""}`}
+          aria-label={label ? t("image.openLabelled", { label }) : t("image.open")}
           className="block max-w-full overflow-hidden rounded-lg border border-border bg-muted/40 focus-ring"
         >
           <img
@@ -195,7 +198,7 @@ function RemoteImage({
         // resized), its shimmer a transform that stops for reduced motion.
         <span
           role="img"
-          aria-label={`Loading the image${label ? `: ${label}` : ""}`}
+          aria-label={label ? t("image.loadingLabelled", { label }) : t("image.loading")}
           aria-busy="true"
           data-testid="markdown-remote-image-skeleton"
           className="loading-skeleton block h-48 w-80 max-w-full rounded-lg border border-border bg-muted"

@@ -7,6 +7,7 @@ import { MarkdownRenderer } from "@/shared/ui/markdownRenderer";
 import type { WorkflowNoteCardData } from "@/shared/lib/types";
 import { MAX_NOTE_CHARS, NOTE_WIDTH } from "@/features/workflows/lib/builder/consts";
 import type { NOTE_NODE_TYPE } from "@/features/workflows/lib/nodeCard";
+import { useTranslation } from "react-i18next";
 
 /**
  * A sticky note on the builder's canvas (plan 50 R3), the preview's
@@ -17,6 +18,7 @@ import type { NOTE_NODE_TYPE } from "@/features/workflows/lib/nodeCard";
  * (Collapse notes) it is one line. On a phone it is read only.
  */
 export function NoteNode({ data, selected }: NodeProps<Node<WorkflowNoteCardData, typeof NOTE_NODE_TYPE>>) {
+  const { t } = useTranslation("workflows");
   const { noteId, text, collapsed, readOnly, editing, onText, onWidth, onDelete, onEditingChange } = data;
   const [draft, setDraft] = React.useState(text);
   const area = React.useRef<HTMLTextAreaElement>(null);
@@ -70,12 +72,12 @@ export function NoteNode({ data, selected }: NodeProps<Node<WorkflowNoteCardData
       )}
       <div className="mb-1 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.16em] opacity-70">
         <StickyNote className="h-3 w-3" aria-hidden />
-        Note
+        {t("canvasMenu.note")}
         {readOnly ? null : (
           <button
             type="button"
             className="nodrag nopan ml-auto flex h-5 w-5 items-center justify-center rounded-md opacity-0 transition-opacity hover:bg-[hsl(var(--warning)/0.18)] focus-visible:opacity-100 group-hover/note:opacity-100 [@media(pointer:coarse)]:opacity-100 relative after:absolute after:-inset-2 after:content-['']"
-            aria-label="Delete note"
+            aria-label={t("note.delete")}
             onClick={(event) => {
               event.stopPropagation();
               onDelete(noteId);
@@ -99,18 +101,18 @@ export function NoteNode({ data, selected }: NodeProps<Node<WorkflowNoteCardData
               finish();
             }
           }}
-          aria-label="Note text (markdown)"
+          aria-label={t("note.text")}
           rows={Math.min(12, Math.max(3, draft.split("\n").length + 1))}
           className="nodrag nopan nowheel block w-full resize-none rounded-lg border border-[hsl(var(--warning)/0.35)] bg-background/70 px-2 py-1.5 font-sans text-[12.5px] leading-5 text-foreground outline-none focus:border-[hsl(var(--warning)/0.7)]"
         />
       ) : collapsed ? (
-        <p className="truncate">{firstLine.replace(/[#*_`>]/g, "").trim() || "Empty note"}</p>
+        <p className="truncate">{firstLine.replace(/[#*_`>]/g, "").trim() || t("note.empty")}</p>
       ) : text.trim() ? (
         <div className="[&_.prose]:text-[12.5px] [&_.prose]:leading-5 [&_.prose]:text-foreground [&_p]:my-0">
           <MarkdownRenderer content={text} />
         </div>
       ) : (
-        <p className="italic opacity-60">{readOnly ? "Empty note" : "Double-click to write a note."}</p>
+        <p className="italic opacity-60">{readOnly ? t("note.empty") : t("note.prompt")}</p>
       )}
     </div>
   );

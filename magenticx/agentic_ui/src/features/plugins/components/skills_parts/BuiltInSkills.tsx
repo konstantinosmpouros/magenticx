@@ -1,4 +1,5 @@
 import { useId, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { useReducedMotion } from "framer-motion";
 import { FileStack, RotateCw } from "lucide-react";
 
@@ -10,8 +11,7 @@ import { RowChevron } from "../plugins_parts/RowChevron";
 import { UnfoldText } from "../plugins_parts/UnfoldText";
 import SkillFilesViewer from "./SkillFilesViewer";
 import SkillProvenance from "./SkillProvenance";
-
-const fileCountLabel = (n: number) => `${n} file${n === 1 ? "" : "s"}`;
+import { PRODUCT_NAME } from "@/shared/lib/consts/languages";
 
 /**
  * The built-in skills (plan 44), folded at the foot of your skills list: the
@@ -27,6 +27,7 @@ const fileCountLabel = (n: number) => `${n} file${n === 1 ? "" : "s"}`;
  * server ships none the fold is left out; a failed read keeps it, with a retry.
  */
 export default function BuiltInSkills({ platform }: { platform: PlatformSkillsState }) {
+  const { t } = useTranslation(["plugins", "common"]);
   const reduceMotion = useReducedMotion();
   const foldId = useId();
   const [open, setOpen] = useState(false);
@@ -42,8 +43,8 @@ export default function BuiltInSkills({ platform }: { platform: PlatformSkillsSt
 
   const label =
     platform.skills.length > 0
-      ? `Built-in skills · ${platform.skills.length} · always on`
-      : "Built-in skills";
+      ? t("builtIn.summary", { count: platform.skills.length })
+      : t("installed.builtIn");
 
   return (
     <li>
@@ -60,7 +61,7 @@ export default function BuiltInSkills({ platform }: { platform: PlatformSkillsSt
       <ExpandPanel open={open} id={foldId}>
         {platform.error ? (
           <div className="flex flex-wrap items-center gap-3 px-5 pb-4 pl-11 text-sm text-muted-foreground">
-            Couldn't load the built-in skills.
+            {t("builtIn.loadFailed")}
             <Button
               type="button"
               size="sm"
@@ -69,7 +70,7 @@ export default function BuiltInSkills({ platform }: { platform: PlatformSkillsSt
               className="h-8 gap-1.5 rounded-full px-3 text-xs"
             >
               <RotateCw aria-hidden />
-              Try again
+              {t("common:actions.retry")}
             </Button>
           </div>
         ) : platform.loading && platform.skills.length === 0 ? (
@@ -79,7 +80,7 @@ export default function BuiltInSkills({ platform }: { platform: PlatformSkillsSt
           </div>
         ) : (
           <ul
-            aria-label="Built-in skills"
+            aria-label={t("installed.builtIn")}
             className="divide-y divide-border/50 border-t border-border/50"
           >
             {platform.skills.map((skill) => {
@@ -105,7 +106,7 @@ export default function BuiltInSkills({ platform }: { platform: PlatformSkillsSt
                       ) : null}
                     </span>
                     {/* Level with the name line, however far the description unfolds. */}
-                    <PluginsChip>Always on</PluginsChip>
+                    <PluginsChip>{t("builtIn.alwaysOn")}</PluginsChip>
                     <RowChevron open={isOpen} className="mt-0.5" />
                   </button>
                   <ExpandPanel open={isOpen} className="space-y-3 pb-4 pl-11 pr-5">
@@ -113,7 +114,7 @@ export default function BuiltInSkills({ platform }: { platform: PlatformSkillsSt
                           and a link inside a button is unreachable by Tab. */}
                     <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
                       <SkillProvenance
-                        sourceLabel={skill.sourceLabel || "mAgenticX"}
+                        sourceLabel={skill.sourceLabel || PRODUCT_NAME}
                         commit={skill.sourceCommit}
                         licence={skill.licence}
                         upstreamUrl={skill.upstreamUrl}
@@ -121,7 +122,7 @@ export default function BuiltInSkills({ platform }: { platform: PlatformSkillsSt
                       {skill.fileCount > 0 ? (
                         <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground">
                           <FileStack className="h-3 w-3 shrink-0" aria-hidden />
-                          {fileCountLabel(skill.fileCount)}
+                          {t("builtIn.files", { count: skill.fileCount })}
                         </span>
                       ) : null}
                     </div>
@@ -133,7 +134,7 @@ export default function BuiltInSkills({ platform }: { platform: PlatformSkillsSt
                       />
                     ) : detailError ? (
                       <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                        <span>Couldn't load the files.</span>
+                        <span>{t("builtIn.filesFailed")}</span>
                         <Button
                           type="button"
                           size="sm"
@@ -142,11 +143,11 @@ export default function BuiltInSkills({ platform }: { platform: PlatformSkillsSt
                           className="h-7 gap-1 px-2 text-xs"
                         >
                           <RotateCw aria-hidden />
-                          Retry
+                          {t("common:actions.retry")}
                         </Button>
                       </div>
                     ) : (
-                      <p className="text-xs text-muted-foreground">Loading files…</p>
+                      <p className="text-xs text-muted-foreground">{t("builtIn.loadingFiles")}</p>
                     )}
                   </ExpandPanel>
                 </li>

@@ -10,6 +10,7 @@ import { StepErrorLine } from "@/features/chat/components/message_parts/tool_vie
 import { toTimelineTool } from "@/features/workflows/lib/format";
 import { EXECUTION_STATUS_META } from "@/features/workflows/lib/status";
 import { StatusChip } from "./StatusChip";
+import { useTranslation } from "react-i18next";
 
 /**
  * An execution's tool calls, one folding row each — the chat's tool title
@@ -76,15 +77,16 @@ function ToolCallRow({ call, defaultOpen }: { call: WorkflowToolCall; defaultOpe
 }
 
 export function ToolCallList({ calls }: { calls: WorkflowToolCall[] }) {
+  const { t } = useTranslation("workflows");
   if (!calls.length) {
     return (
       <p className="rounded-xl bg-muted/30 px-3 py-2.5 text-xs italic text-muted-foreground">
-        No tool calls.
+        {t("toolCalls.none")}
       </p>
     );
   }
   return (
-    <ul className="space-y-2" aria-label="Tool calls">
+    <ul className="space-y-2" aria-label={t("view.tabs.toolCalls")}>
       {calls.map((call) => (
         <ToolCallRow key={call.toolCallId} call={call} defaultOpen={calls.length === 1} />
       ))}

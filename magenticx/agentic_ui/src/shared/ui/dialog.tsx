@@ -1,6 +1,7 @@
 import * as React from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { X } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 import { cn } from "@/shared/lib/utils";
 import { RADIX_MOTION, SCRIM } from "@/shared/lib/motion/panels";
@@ -41,28 +42,31 @@ const DialogContent = React.forwardRef<
      */
     overlayClassName?: string;
   }
->(({ className, children, overlayClassName, ...props }, ref) => (
-  <DialogPortal>
-    <DialogOverlay className={overlayClassName} />
-    <DialogPrimitive.Content
-      ref={ref}
-      className={cn(
-        "fixed left-[50%] top-[50%] z-[92] grid w-[calc(100%-2rem)] max-w-lg translate-x-[-50%] translate-y-[-50%] gap-4 rounded-[1.4rem] border bg-background p-6 shadow-lg",
-        RADIX_MOTION.panel,
-        className,
-      )}
-      {...props}
-    >
-      {children}
-      {/* The X stays 16px in from the corner; the padding around it is the hit
-          area (28px, 44px on touch-sized screens). */}
-      <DialogPrimitive.Close className="absolute right-2.5 top-2.5 rounded-full p-1.5 opacity-70 max-md:right-0.5 max-md:top-0.5 max-md:p-3.5 ring-offset-background transition-opacity hover:opacity-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none data-[state=open]:bg-accent data-[state=open]:text-muted-foreground">
-        <X className="h-4 w-4" />
-        <span className="sr-only">Close</span>
-      </DialogPrimitive.Close>
-    </DialogPrimitive.Content>
-  </DialogPortal>
-));
+>(({ className, children, overlayClassName, ...props }, ref) => {
+  const { t } = useTranslation("common");
+  return (
+    <DialogPortal>
+      <DialogOverlay className={overlayClassName} />
+      <DialogPrimitive.Content
+        ref={ref}
+        className={cn(
+          "fixed left-[50%] top-[50%] z-[92] grid w-[calc(100%-2rem)] max-w-lg translate-x-[-50%] translate-y-[-50%] gap-4 rounded-[1.4rem] border bg-background p-6 shadow-lg",
+          RADIX_MOTION.panel,
+          className,
+        )}
+        {...props}
+      >
+        {children}
+        {/* The X stays 16px in from the corner; the padding around it is the hit
+            area (28px, 44px on touch-sized screens). */}
+        <DialogPrimitive.Close className="absolute right-2.5 top-2.5 rounded-full p-1.5 opacity-70 max-md:right-0.5 max-md:top-0.5 max-md:p-3.5 ring-offset-background transition-opacity hover:opacity-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none data-[state=open]:bg-accent data-[state=open]:text-muted-foreground">
+          <X className="h-4 w-4" />
+          <span className="sr-only">{t("actions.close")}</span>
+        </DialogPrimitive.Close>
+      </DialogPrimitive.Content>
+    </DialogPortal>
+  );
+});
 DialogContent.displayName = DialogPrimitive.Content.displayName;
 
 const DialogHeader = ({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) => (

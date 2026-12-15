@@ -1,4 +1,5 @@
 import { AlertCircle, AlertTriangle, ChevronDown } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 import { cn } from "@/shared/lib/utils";
 import {
@@ -8,7 +9,7 @@ import {
   DropdownMenuLabel,
   DropdownMenuTrigger,
 } from "@/shared/ui/dropdown-menu";
-import { FIELD_LABELS, ROOT_UID, type PlacedIssue } from "@/features/agents/lib/agentIssues";
+import { FIELD_LABEL_KEYS, ROOT_UID, type PlacedIssue } from "@/features/agents/lib/agentIssues";
 
 /**
  * The top bar's issue count, and the list behind it — shown only when there is
@@ -26,12 +27,11 @@ export function IssuesMenu({
   nodeName: (uid: string) => string;
   onPick: (issue: PlacedIssue) => void;
 }) {
+  const { t } = useTranslation("agents");
   const errors = issues.filter((item) => item.severity === "error").length;
   const warnings = issues.length - errors;
   if (!issues.length) return null;
-  const label = errors
-    ? `${errors} issue${errors === 1 ? "" : "s"}`
-    : `${warnings} note${warnings === 1 ? "" : "s"}`;
+  const label = errors ? t("issues.count", { count: errors }) : t("issues.notes", { count: warnings });
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -43,7 +43,11 @@ export function IssuesMenu({
               ? "border-destructive/35 bg-destructive/[0.08] text-destructive hover:bg-destructive/[0.13]"
               : "border-[hsl(var(--warning)/0.35)] bg-[hsl(var(--warning)/0.08)] text-[hsl(var(--warning))] hover:bg-[hsl(var(--warning)/0.13)]",
           )}
-          aria-label={`${label}${warnings && errors ? ` and ${warnings} note${warnings === 1 ? "" : "s"}` : ""}: show them`}
+          aria-label={
+            warnings && errors
+              ? t("issues.showBoth", { issues: label, notes: t("issues.notes", { count: warnings }) })
+              : t("issues.show", { issues: label })
+          }
         >
           <AlertTriangle className="h-3.5 w-3.5" aria-hidden />
           <span className="tabular-nums">{label}</span>
@@ -55,15 +59,15 @@ export function IssuesMenu({
         className="scrollbar-muted max-h-[min(26rem,70vh)] w-[min(24rem,calc(100vw-2rem))] overflow-y-auto p-1.5"
       >
         <DropdownMenuLabel className="px-2.5 pb-1 pt-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-          {errors ? "To fix before saving" : "Worth a look"}
+          {errors ? t("issues.toFix") : t("issues.worthALook")}
         </DropdownMenuLabel>
         {issues.map((item) => {
           const error = item.severity === "error";
           const Icon = error ? AlertCircle : AlertTriangle;
           const where =
             item.target.uid === ROOT_UID
-              ? FIELD_LABELS[item.target.field]
-              : `${nodeName(item.target.uid)} · ${FIELD_LABELS[item.target.field]}`;
+              ? t(FIELD_LABEL_KEYS[item.target.field])
+              : `${nodeName(item.target.uid)} · ${t(FIELD_LABEL_KEYS[item.target.field])}`;
           return (
             <DropdownMenuItem
               key={item.id}

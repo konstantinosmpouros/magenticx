@@ -1,6 +1,7 @@
 // A Get started lesson, running: its steps on the one tour engine
 // (GuidedTour) that the first-visit welcome uses too.
 import { useCallback, useMemo } from "react";
+import { useTranslation } from "react-i18next";
 
 import { GuidedTour } from "@/features/onboarding/components/GuidedTour";
 import { useLessonRun } from "@/features/onboarding/hooks/useLessonRun";
@@ -9,8 +10,8 @@ import { lessonById, lessonStepsFor, type Lesson } from "@/features/onboarding/l
 import { useIsMobile } from "@/shared/hooks/use-mobile";
 
 /** The pet's goodbye: a lesson ticked by doing the thing says so. */
-const goodbyeFor = (lesson: Lesson) =>
-  lesson.doneBy === "tour" ? "Nice — that one's done!" : "Your turn. I'll tick it off once you've done it.";
+const goodbyeKey = (lesson: Lesson) =>
+  lesson.doneBy === "tour" ? "lesson.goodbyeDone" : "lesson.goodbyeYourTurn";
 
 /**
  * Draws the lesson `useLessonRun` holds, and records how it ended: "Skip
@@ -23,6 +24,7 @@ const goodbyeFor = (lesson: Lesson) =>
  * replay starts from its first step.
  */
 export default function LessonTour() {
+  const { t } = useTranslation("onboarding");
   const run = useLessonRun((s) => s.run);
   const stop = useLessonRun((s) => s.stop);
   const { settle } = useOnboarding();
@@ -43,10 +45,10 @@ export default function LessonTour() {
       key={run.n}
       steps={steps}
       eyebrow={lesson.title}
-      skipLabel="Skip lesson"
+      skipLabel={t("lesson.skipLesson")}
       onSkip={skip}
-      finishLabel="Done"
-      goodbye={goodbyeFor(lesson)}
+      finishLabel={t("cta.done")}
+      goodbye={t(goodbyeKey(lesson))}
       onComplete={complete}
       onExit={stop}
     />

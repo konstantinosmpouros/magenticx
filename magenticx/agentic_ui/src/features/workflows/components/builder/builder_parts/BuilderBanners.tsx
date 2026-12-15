@@ -3,6 +3,8 @@ import { ArrowLeft, Eye, History, Loader2, MessageSquareText, RotateCcw, Save, T
 
 import { cn } from "@/shared/lib/utils";
 import { BAR_PRIMARY, BAR_SECONDARY } from "@/features/workflows/lib/builder/consts";
+import { useTranslation } from "react-i18next";
+import type { WorkflowsKey } from "@/features/workflows/lib/i18n";
 
 /**
  * The builder's banners under its header: a draft the Workflow builder made
@@ -33,7 +35,8 @@ export function BuilderBanners({
     onBackToChat: (() => void) | null;
   } | null;
   /** Where the unreviewed draft came from ("from a template"), or null for no banner. */
-  draftNotice: string | null;
+  /** What the draft came from, as a `workflows` key. */
+  draftNotice: WorkflowsKey | null;
   onDismissDraftNotice: () => void;
   preview: number | null;
   mobile: boolean;
@@ -42,6 +45,7 @@ export function BuilderBanners({
   onOpenHistory: () => void;
   onClosePreview: () => void;
 }) {
+  const { t } = useTranslation(["workflows", "common"]);
   const reduceMotion = useReducedMotion();
   return (
     <>
@@ -61,10 +65,10 @@ export function BuilderBanners({
               <div className={cn("flex min-w-0 flex-1 items-center gap-3", mobile && "basis-full")}>
                 <MessageSquareText className="h-4 w-4 flex-shrink-0 text-primary" aria-hidden />
                 <p className="min-w-0 flex-1 text-[13px] text-foreground">
-                  <span className="font-semibold">Draft from chat</span>
+                  <span className="font-semibold">{t("banners.chatDraft")}</span>
                   <span className="text-muted-foreground">
                     {" "}
-                    · review it; nothing runs until you save and publish it.
+                    {t("banners.chatDraftHint")}
                   </span>
                 </p>
               </div>
@@ -76,7 +80,7 @@ export function BuilderBanners({
                     onClick={chatDraft.onBackToChat}
                   >
                     <ArrowLeft className="h-3.5 w-3.5" aria-hidden />
-                    {mobile ? "Chat" : "Back to chat"}
+                    {mobile ? t("banners.chat") : t("banners.backToChat")}
                   </button>
                 ) : null}
                 <button
@@ -86,7 +90,7 @@ export function BuilderBanners({
                   disabled={chatDraft.saving}
                 >
                   <Trash2 className="h-3.5 w-3.5" aria-hidden />
-                  Discard
+                  {t("ws.discard")}
                 </button>
                 <button
                   type="button"
@@ -99,7 +103,7 @@ export function BuilderBanners({
                   ) : (
                     <Save className="h-3.5 w-3.5" aria-hidden />
                   )}
-                  Save
+                  {t("common:actions.save")}
                 </button>
               </div>
             </div>
@@ -120,14 +124,14 @@ export function BuilderBanners({
           >
             <div className="flex items-center gap-3 px-4 py-2">
               <p className="min-w-0 flex-1 text-[13px] text-foreground">
-                <span className="font-semibold">Draft {draftNotice}</span>
-                <span className="text-muted-foreground"> · review it; nothing runs until you publish.</span>
+                <span className="font-semibold">{t(draftNotice)}</span>
+                <span className="text-muted-foreground"> {t("banners.draftHint")}</span>
               </p>
               <button
                 type="button"
                 onClick={onDismissDraftNotice}
                 className="relative flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors after:absolute after:left-1/2 after:top-1/2 after:h-11 after:w-11 after:-translate-x-1/2 after:-translate-y-1/2 after:content-[''] hover:bg-[hsl(var(--hover-surface))] hover:text-foreground focus-ring [@media(pointer:fine)]:after:hidden"
-                aria-label="Dismiss"
+                aria-label={t("history.dismiss")}
               >
                 <X className="h-3.5 w-3.5" aria-hidden />
               </button>
@@ -150,10 +154,10 @@ export function BuilderBanners({
             <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2.5">
               <Eye className="h-4 w-4 flex-shrink-0 text-primary" aria-hidden />
               <p className="min-w-0 flex-1 text-[13px] text-foreground">
-                <span className="font-semibold">Previewing version {preview}</span>
+                <span className="font-semibold">{t("banners.previewing", { n: preview })}</span>
                 <span className="text-muted-foreground">
                   {" "}
-                  · read-only. Your draft is kept underneath.
+                  {t("banners.previewHint")}
                 </span>
               </p>
               <button
@@ -167,16 +171,16 @@ export function BuilderBanners({
                 ) : (
                   <RotateCcw className="h-3.5 w-3.5" aria-hidden />
                 )}
-                Restore this version
+                {t("history.restoreThis")}
               </button>
               {mobile ? (
                 <button type="button" className={cn(BAR_SECONDARY, "px-3 py-1 text-xs")} onClick={onOpenHistory}>
                   <History className="h-3.5 w-3.5" aria-hidden />
-                  History
+                  {t("banners.history")}
                 </button>
               ) : null}
               <button type="button" className={cn(BAR_SECONDARY, "px-3 py-1 text-xs")} onClick={onClosePreview}>
-                Back to editing
+                {t("banners.backToEditing")}
               </button>
             </div>
           </motion.div>

@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { Check, Info, Loader2, RotateCcw } from "lucide-react";
@@ -106,6 +107,7 @@ export function ApprovalCard({
   sent = false,
   takeover = false,
 }: ApprovalCardProps) {
+  const { t } = useTranslation(["chat", "common"]);
   const reduceMotion = useReducedMotion();
   const sectionRef = useRef<HTMLElement>(null);
   const lastSent = useRef<Sent | null>(null);
@@ -143,7 +145,7 @@ export function ApprovalCard({
       await onResolve(next.resolved);
       setReceipt(next.receipt);
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Couldn't send your decision.");
+      setError(err instanceof Error ? err.message : t("approval.sendDecisionFailed"));
       setBusy(null);
     }
   };
@@ -173,7 +175,7 @@ export function ApprovalCard({
     void send({
       resolved: [{ decision: "reject", reason: reason || undefined }],
       busy: "reject",
-      receipt: { kind: "rejected", text: approvalSentence(single), detail: reason ? `“${reason}”` : undefined },
+      receipt: { kind: "rejected", text: approvalSentence(single), detail: reason ? t("approval.quoted", { text: reason }) : undefined },
     });
   };
 
@@ -197,26 +199,26 @@ export function ApprovalCard({
       busy: "send",
       receipt:
         denied === total
-          ? { kind: "rejected", text: `all ${total} actions` }
+          ? { kind: "rejected", text: t("approval.receiptAll", { count: total }) }
           : {
               kind: "approved",
-              text: `${total - denied} of ${total} actions`,
-              detail: denied ? `${denied} denied` : undefined,
+              text: t("approval.receiptSome", { approved: total - denied, count: total }),
+              detail: denied ? t("approval.receiptDenied", { count: denied }) : undefined,
             },
     });
   const allowAll = () =>
     void send({
       resolved: actions.map(() => ({ decision: "approve" as const })),
       busy: "send",
-      receipt: { kind: "approved", text: `all ${total} actions` },
+      receipt: { kind: "approved", text: t("approval.receiptAll", { count: total }) },
     });
 
   // What this card shows once decided: its own receipt, else — sent from an
   // earlier mount of it — a neutral one.
-  const shown = receipt ?? (sent ? { kind: "sent" as const, text: batch ? `${total} actions` : approvalSentence(single) } : null);
+  const shown = receipt ?? (sent ? { kind: "sent" as const, text: batch ? t("approval.receiptCount", { count: total }) : approvalSentence(single) } : null);
   const disabled = busy !== null;
   const titleId = `hitl-${interrupt.interruptId}-title`;
-  const queued = !batch && pendingCount > 1 ? `1 of ${pendingCount} waiting` : undefined;
+  const queued = !batch && pendingCount > 1 ? t("approval.queued", { count: pendingCount }) : undefined;
   const askerLine = asker ? <ApprovalAsker name={asker.name} task={asker.task} /> : null;
 
   // One call's Deny / Allow: beside the ask when the card is wide enough, two
@@ -233,7 +235,7 @@ export function ApprovalCard({
         disabled={disabled}
         className="h-9 shrink-0 rounded-full px-3.5 text-[13px] font-medium text-muted-foreground hover:text-destructive [@container(max-width:30rem)]:bg-muted/60"
       >
-        Deny
+        {t("approval.deny")}
       </Button>
       <Button
         type="button"
@@ -246,7 +248,7 @@ export function ApprovalCard({
         ) : (
           <Check className="h-3.5 w-3.5" strokeWidth={2.5} aria-hidden />
         )}
-        Allow
+        {t("approval.allow")}
       </Button>
     </>
   );
@@ -259,7 +261,7 @@ export function ApprovalCard({
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.24, ease: APPROVAL_EASE }}
       aria-labelledby={shown ? undefined : titleId}
-      aria-label={shown ? "Approval" : undefined}
+      aria-label={shown ? t("approval.aria") : undefined}
       data-busy={busy !== null}
       className={cn(
         "overflow-hidden rounded-[1.4rem] border bg-card [container-type:inline-size] outline-none shadow-[0_1px_2px_hsl(var(--foreground)/0.04),0_8px_24px_-12px_hsl(var(--foreground)/0.12)] transition-colors duration-200",
@@ -295,7 +297,7 @@ export function ApprovalCard({
           <div className="px-4 pb-2.5 pt-4">
             {askerLine}
             <h3 id={titleId} className="text-[15px] font-semibold text-foreground">
-              {total} actions need your OK
+              {t("approval.batchTitle", { count: total })}
             </h3>
           </div>
           <ol className="divide-y divide-border/60 border-t border-border/60">
@@ -341,7 +343,7 @@ export function ApprovalCard({
           className="flex items-center gap-2 border-t border-destructive/20 bg-destructive/[0.04] px-4 py-2 text-xs text-destructive"
         >
           <Info className="h-3.5 w-3.5 shrink-0" aria-hidden />
-          <span className="min-w-0 flex-1 break-words">Couldn't send: {error}</span>
+          <span className="min-w-0 flex-1 break-words">{t("approval.sendFailed", { error })}</span>
           <button
             type="button"
             onClick={retry}
@@ -349,10 +351,10 @@ export function ApprovalCard({
             aria-disabled={runBlockedReason ? true : undefined}
             data-unavailable={runBlockedReason ? "true" : undefined}
             title={runBlockedReason ?? undefined}
-            aria-label={runBlockedReason ? `Try again: ${runBlockedReason}` : undefined}
+            aria-label={runBlockedReason ? t("approval.retryBlocked", { reason: runBlockedReason }) : undefined}
             className="focus-ring inline-flex h-7 shrink-0 items-center gap-1 rounded-full px-2 font-medium hover:bg-destructive/10 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 aria-disabled:hover:bg-transparent"
           >
-            <RotateCcw className="h-3 w-3" aria-hidden /> Try again
+            <RotateCcw className="h-3 w-3" aria-hidden /> {t("common:actions.retry")}
           </button>
         </div>
       ) : null}
@@ -395,16 +397,16 @@ export function ApprovalCard({
                 <>
                   {/* A narrow card (a phone) has Deny all and Decide N more beside it, so the
                       count is "0/3" there; the dots already show which rows are decided. */}
-                  <span className="sr-only">{`${decided} of ${total} decided`}</span>
-                  <span aria-hidden className="[@container(min-width:30rem)]:hidden">{`${decided}/${total}`}</span>
+                  <span className="sr-only">{t("approval.decidedOf", { decided, total })}</span>
+                  <span aria-hidden className="[@container(min-width:30rem)]:hidden">{t("approval.decidedShort", { decided, total })}</span>
                   <span aria-hidden className="hidden [@container(min-width:30rem)]:inline">
-                    {`${decided} of ${total} decided`}
+                    {t("approval.decidedOf", { decided, total })}
                   </span>
                 </>
               ) : denied ? (
-                `${total - denied} allowed · ${denied} denied`
+                t("approval.allowedDenied", { allowed: total - denied, denied })
               ) : (
-                "All allowed"
+                t("approval.allAllowed")
               )}
             </span>
           </div>
@@ -420,7 +422,7 @@ export function ApprovalCard({
               ) : (
                 <Check className="h-3.5 w-3.5" strokeWidth={2.5} aria-hidden />
               )}
-              Allow all {total}
+              {t("approval.allowAll", { count: total })}
             </Button>
           ) : (
             <>
@@ -432,7 +434,7 @@ export function ApprovalCard({
                   disabled={disabled}
                   className="h-9 shrink-0 rounded-full px-3.5 text-[13px] font-medium text-muted-foreground hover:text-destructive"
                 >
-                  Deny all
+                  {t("approval.denyAll")}
                 </Button>
               ) : null}
               <Button
@@ -443,7 +445,7 @@ export function ApprovalCard({
                 className="h-9 shrink-0 gap-1.5 rounded-full px-4 text-[13px] font-semibold"
               >
                 {busy === "send" ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden /> : null}
-                {left > 0 ? `Decide ${left} more` : "Send"}
+                {left > 0 ? t("approval.decideMore", { count: left }) : t("approval.send")}
               </Button>
             </>
           )}

@@ -1,3 +1,4 @@
+import { i18n } from "@/shared/lib/i18n";
 import { useCallback, useEffect, useSyncExternalStore } from "react";
 
 import { listWorkflows } from "@/shared/lib/api";
@@ -64,7 +65,7 @@ function load(userId: string, force = false): Promise<void> {
     })
     .catch((err: unknown) => {
       if (state.userId === userId) {
-        update({ loading: false, error: err instanceof Error ? err.message : "Your workflows could not be loaded." });
+        update({ loading: false, error: err instanceof Error ? err.message : i18n.t("workflows:errors.list") });
       }
     })
     .finally(() => {

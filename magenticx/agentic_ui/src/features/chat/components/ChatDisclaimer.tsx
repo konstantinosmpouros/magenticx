@@ -1,10 +1,9 @@
+import { useTranslation } from "react-i18next";
 import type { ReactNode } from "react";
 
 import { cn } from "@/shared/lib/utils";
 
-// At the foot of every chat screen. One constant, so the wording is changed in
-// one place.
-export const CHAT_DISCLAIMER = "mAgenticX is an AI and can make mistakes.";
+// At the foot of every chat screen; the wording is the `misc.disclaimer` key.
 
 /**
  * The disclaimer, pinned to the bottom edge of the chat card: the last row of
@@ -16,12 +15,13 @@ export const CHAT_DISCLAIMER = "mAgenticX is an AI and can make mistakes.";
  */
 export function ChatDisclaimer({
   className,
-  children = CHAT_DISCLAIMER,
+  children,
 }: {
   className?: string;
   /** Another line in the same place (the agent builder's Try it says what it runs). */
   children?: ReactNode;
 }) {
+  const { t } = useTranslation("chat");
   return (
     <p
       className={cn(
@@ -29,7 +29,7 @@ export function ChatDisclaimer({
         className,
       )}
     >
-      {children}
+      {children ?? t("misc.disclaimer")}
     </p>
   );
 }

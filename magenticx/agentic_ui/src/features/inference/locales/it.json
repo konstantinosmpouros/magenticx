@@ -1,0 +1,57 @@
+{
+  "toasts": {
+    "error": "Errore",
+    "attachmentTooLarge": "Allegato troppo grande",
+    "authRequired": {
+      "title": "Autenticazione richiesta",
+      "description": "Accedi di nuovo per continuare."
+    },
+    "sendFailed": "Invio del messaggio non riuscito. Riprova.",
+    "askFailed": "Richiesta all'agente non riuscita. Riprova.",
+    "noConversation": "Nessuna conversazione selezionata",
+    "selectBeforeEdit": "Seleziona una conversazione prima di modificare i messaggi.",
+    "selectBeforeRetry": "Seleziona una conversazione prima di rigenerare le risposte.",
+    "emptyEdit": {
+      "title": "Il messaggio non può essere vuoto",
+      "description": "Aggiungi del testo prima di inviare la modifica."
+    },
+    "invalidEdit": {
+      "title": "Impossibile modificare il messaggio",
+      "description": "Si possono modificare solo messaggi utente esistenti."
+    },
+    "editFailed": "Modifica del messaggio non riuscita",
+    "tryAgainSoon": "Riprova tra un momento.",
+    "retryMissingParent": {
+      "title": "Impossibile rigenerare la risposta",
+      "description": "A questo messaggio manca il prompt di origine."
+    },
+    "retryFailed": "Nuovo tentativo non riuscito",
+    "stopTaskFailed": "Impossibile fermare l'attività",
+    "decisionFailed": "Impossibile inviare la tua decisione",
+    "decisionStale": "L'esecuzione potrebbe aver già superato questa approvazione. Ricarica la conversazione per vederne lo stato attuale.",
+    "cancelQueuedFailed": "Impossibile annullare il messaggio in coda"
+  },
+  "startErrors": {
+    "rateLimit": {
+      "title": "Limite di esecuzioni raggiunto",
+      "description": "Hai raggiunto il numero massimo di esecuzioni dell'agente al minuto. Attendi qualche secondo e riprova."
+    },
+    "buildLimit": {
+      "title": "Limite di creazioni workflow raggiunto",
+      "description": "Puoi avviare fino a 10 creazioni di workflow all'ora. Riprova {{when}}."
+    },
+    "builderWrongPlace": {
+      "title": "Il builder di workflow non può rispondere qui",
+      "description": "Modifica solo la bozza della sua ultima risposta. Invia /workflow per avviare una nuova creazione."
+    },
+    "builderUnavailable": "Builder di workflow non disponibile"
+  },
+  "retryAfter": {
+    "moment": "tra un momento",
+    "minute": "tra un minuto",
+    "hour": "tra un'ora",
+    "minutes_one": "tra {{count}} minuto",
+    "minutes_many": "tra {{count}} minuti",
+    "minutes_other": "tra {{count}} minuti"
+  }
+}

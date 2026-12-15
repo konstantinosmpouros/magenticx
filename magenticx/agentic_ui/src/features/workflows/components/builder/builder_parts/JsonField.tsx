@@ -2,6 +2,7 @@ import * as React from "react";
 
 import { cn } from "@/shared/lib/utils";
 import { INPUT } from "@/features/workflows/lib/builder/consts";
+import { useTranslation } from "react-i18next";
 
 const pretty = (value: unknown): string => {
   if (value === undefined) return "";
@@ -47,6 +48,7 @@ export function JsonField({
   placeholder?: string;
   label?: string;
 }) {
+  const { t } = useTranslation("workflows");
   const [text, setText] = React.useState(() => pretty(value));
   const [error, setError] = React.useState<string | null>(null);
   const written = React.useRef(value);
@@ -67,7 +69,7 @@ export function JsonField({
     setText(next);
     if (!next.trim()) {
       if (required) {
-        fail("Type it as JSON (null is fine).");
+        fail(t("jsonField.required"));
         return;
       }
       setError(null);
@@ -80,7 +82,7 @@ export function JsonField({
     try {
       parsed = JSON.parse(next);
     } catch {
-      fail("Not valid JSON yet.");
+      fail(t("jsonField.invalid"));
       return;
     }
     const fits =
@@ -91,7 +93,7 @@ export function JsonField({
       ((jsonType === "number" || jsonType === "integer") && typeof parsed === "number") ||
       (jsonType === "boolean" && typeof parsed === "boolean");
     if (!fits) {
-      fail(`This must be ${jsonType === "array" ? "a list" : `a JSON ${jsonType}`}.`);
+      fail(jsonType === "array" ? t("jsonField.mustBeList") : t("jsonField.mustBe", { type: jsonType }));
       return;
     }
     const refused = check?.(parsed) ?? null;

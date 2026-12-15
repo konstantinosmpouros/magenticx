@@ -529,3 +529,8 @@ model_slots_write_rate_limit = _per_user("model_slots_write", "model-slots-write
 # per finished lesson.
 onboarding_read_rate_limit = _per_user("onboarding_read", "onboarding-read")
 onboarding_write_rate_limit = _per_user("onboarding_write", "onboarding-write")
+
+# The interface language (plan 54): read once per app load, written when the
+# user picks one.
+ui_language_read_rate_limit = _per_user("ui_language_read", "ui-language-read")
+ui_language_write_rate_limit = _per_user("ui_language_write", "ui-language-write")

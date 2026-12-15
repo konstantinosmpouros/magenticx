@@ -5,7 +5,9 @@ import type {
   PluginsKind,
   PluginsNeed,
   PluginsSection,
+  SkillSection,
 } from "@/shared/lib/types";
+import { i18n } from "@/shared/lib/i18n";
 import { FEATURED_SERVERS, PLUGINS_GROUPS, SKILL_SECTIONS, groupOf } from "./groups";
 import { categoryLabel } from "./mcpServers";
 
@@ -30,11 +32,8 @@ export const BROWSE_PARAMS = {
 } as const;
 
 /** The kind tabs, in order; the first is the default and keeps the bare URL. */
-export const KIND_TABS: readonly { id: PluginsKind; label: string }[] = [
-  { id: "mcp", label: "MCP servers" },
-  { id: "skill", label: "Skills" },
-  { id: "connector", label: "Connectors" },
-];
+/** Each tab's label is the "plugins" key `kinds.<id>`. */
+export const KIND_TABS: readonly { id: PluginsKind }[] = [{ id: "mcp" }, { id: "skill" }, { id: "connector" }];
 
 /** Rows a section shows before its › (three per column on a wide screen). */
 export const SECTION_ROWS = 6;
@@ -76,11 +75,12 @@ export const pageItems = (page: number, count: number): (number | "gap")[] => {
 };
 
 /** The Filter menu's Needs rows. */
-export const NEED_OPTIONS: readonly { id: PluginsNeed | "any"; label: string; short: string }[] = [
-  { id: "any", label: "Anything", short: "Any" },
-  { id: "free", label: "Free, no sign-in", short: "Free" },
-  { id: "key", label: "An API key", short: "Key" },
-  { id: "sign_in", label: "A sign-in", short: "Sign-in" },
+/** Each row's words are the "plugins" keys `needs.<id>.label` and `needs.<id>.short`. */
+export const NEED_OPTIONS: readonly { id: PluginsNeed | "any" }[] = [
+  { id: "any" },
+  { id: "free" },
+  { id: "key" },
+  { id: "sign_in" },
 ];
 
 const KINDS = new Set<string>(KIND_TABS.map((tab) => tab.id));
@@ -153,24 +153,27 @@ export type McpSection = { id: PluginsSection; title: string; entries: McpCatalo
 export const mcpSections = (entries: readonly McpCatalogueEntry[]): McpSection[] => {
   const featured = FEATURED_SERVERS.flatMap((id) => entries.filter((entry) => entry.id === id));
   return [
-    { id: "featured" as const, title: "New & noteworthy", entries: featured },
+    { id: "featured" as const, title: i18n.t("plugins:groups.featured"), entries: featured },
     ...PLUGINS_GROUPS.map((group) => ({
       id: group.id,
-      title: group.label,
+      title: i18n.t(`plugins:groups.${group.id}`),
       entries: entries.filter((entry) => groupOf(entry.category) === group.id),
     })),
   ].filter((section) => section.entries.length > 0);
 };
 
 /** A section's title (for the heading and the page row's label). */
-export const sectionTitle = (section: PluginsSection): string =>
-  section === "featured"
-    ? "New & noteworthy"
-    : (PLUGINS_GROUPS.find((group) => group.id === section)?.label ?? section);
+export const sectionTitle = (section: PluginsSection): string => {
+  if (section === "featured") return i18n.t("plugins:groups.featured");
+  const group = PLUGINS_GROUPS.find((item) => item.id === section);
+  return group ? i18n.t(`plugins:groups.${group.id}`) : section;
+};
 
 /** A Skills-tab section's title, or null for an id that is not one. */
 export const skillSectionTitle = (section: string | null): string | null =>
-  SKILL_SECTIONS.find((item) => item.id === section)?.title ?? null;
+  SKILL_SECTIONS.some((item) => item.id === section)
+    ? i18n.t(`plugins:skillSections.${section as SkillSection}`)
+    : null;
 
 /** Whether skills meet a filter's need at all: they are free. */
 export const skillsMeetNeed = (filter: PluginsFilter): boolean => filter.need === "any" || filter.need === "free";

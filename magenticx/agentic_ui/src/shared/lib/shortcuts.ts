@@ -1,3 +1,5 @@
+import { i18n } from "./i18n";
+
 export type ShortcutId =
   | "sidebar.toggle"
   | "chat.new"
@@ -69,11 +71,14 @@ export type ShortcutRuntimeContext = {
 
 export type ShortcutActionMap = Partial<Record<ShortcutId, () => void>>;
 
-export const SHORTCUTS: ShortcutDefinition[] = [
+/**
+ * The shortcuts as data. Their words (title, description, note) live in the
+ * `common` catalogue (`lib.shortcuts.items.<id>`); `SHORTCUTS` below serves
+ * them in the interface language.
+ */
+const SHORTCUT_DATA: Omit<ShortcutDefinition, "title" | "description" | "availabilityNote">[] = [
   {
     id: "sidebar.toggle",
-    title: "Toggle sidebar",
-    description: "Open or collapse the main conversation sidebar.",
     category: "Workspace",
     scope: "Global",
     implementation: "global",
@@ -89,12 +94,9 @@ export const SHORTCUTS: ShortcutDefinition[] = [
       mac: "Option+B",
       win: "Alt+B",
     },
-    availabilityNote: "In Firefox, Alt+B also opens the Bookmarks menu.",
   },
   {
     id: "chat.new",
-    title: "Start new chat",
-    description: "Clear the current thread and return to the empty composer.",
     category: "Workspace",
     scope: "Global",
     implementation: "global",
@@ -110,8 +112,6 @@ export const SHORTCUTS: ShortcutDefinition[] = [
   },
   {
     id: "search.open",
-    title: "Open search",
-    description: "Open the conversation search surface or its current placeholder.",
     category: "Workspace",
     scope: "Global",
     implementation: "global",
@@ -127,8 +127,6 @@ export const SHORTCUTS: ShortcutDefinition[] = [
   },
   {
     id: "profile.open",
-    title: "Open profile panel",
-    description: "Open the profile and preferences panel.",
     category: "Workspace",
     scope: "Global",
     implementation: "global",
@@ -150,8 +148,6 @@ export const SHORTCUTS: ShortcutDefinition[] = [
   },
   {
     id: "shortcuts.open",
-    title: "Open shortcuts help",
-    description: "Open the profile panel directly on the Shortcuts tab.",
     category: "Workspace",
     scope: "Global",
     implementation: "global",
@@ -167,8 +163,6 @@ export const SHORTCUTS: ShortcutDefinition[] = [
   },
   {
     id: "composer.focus",
-    title: "Focus composer",
-    description: "Move focus to the main message composer.",
     category: "Chat",
     scope: "Global",
     implementation: "global",
@@ -184,8 +178,6 @@ export const SHORTCUTS: ShortcutDefinition[] = [
   },
   {
     id: "attachments.open",
-    title: "Open file picker",
-    description: "Open the file browser for attaching files and photos.",
     category: "Chat",
     scope: "Global",
     implementation: "global",
@@ -210,12 +202,9 @@ export const SHORTCUTS: ShortcutDefinition[] = [
       mac: "Cmd+U or Option+A",
       win: "Ctrl+U or Alt+A",
     },
-    availabilityNote: "Only while the chat's message box is on screen; elsewhere Ctrl+U is the browser's.",
   },
   {
     id: "dictation.start",
-    title: "Start dictation",
-    description: "Start voice dictation from the main composer.",
     category: "Chat",
     scope: "Global",
     implementation: "global",
@@ -231,8 +220,6 @@ export const SHORTCUTS: ShortcutDefinition[] = [
   },
   {
     id: "agentPicker.open",
-    title: "Open agent picker",
-    description: "Focus and open the active agent selector in the header.",
     category: "Chat",
     scope: "Global",
     implementation: "global",
@@ -248,8 +235,6 @@ export const SHORTCUTS: ShortcutDefinition[] = [
   },
   {
     id: "private.toggle",
-    title: "Toggle private mode",
-    description: "Enable or disable private chat mode when the current thread allows it.",
     category: "Chat",
     scope: "Contextual",
     implementation: "global",
@@ -262,7 +247,6 @@ export const SHORTCUTS: ShortcutDefinition[] = [
       mac: "Option+P",
       win: "Alt+P",
     },
-    availabilityNote: "Available only when the private toggle is visible.",
   },
   // The one Esc rule: Esc closes only the top-most overlay — an image or file
   // preview, Settings and the other modal panels, a side panel, a dialog,
@@ -274,9 +258,6 @@ export const SHORTCUTS: ShortcutDefinition[] = [
   // sidebar or Back.
   {
     id: "ui.escape",
-    title: "Dismiss active UI",
-    description:
-      "Close the top-most dialog, menu, panel or preview, or blur the active control. Pages stay open, and inference keeps running.",
     category: "Dismiss",
     scope: "Contextual",
     implementation: "global",
@@ -293,8 +274,6 @@ export const SHORTCUTS: ShortcutDefinition[] = [
   },
   {
     id: "voice.mode",
-    title: "Voice mode",
-    description: "Activate the voice mode button in the composer.",
     category: "Chat",
     scope: "Global",
     implementation: "global",
@@ -310,8 +289,6 @@ export const SHORTCUTS: ShortcutDefinition[] = [
   },
   {
     id: "composer.send",
-    title: "Send message",
-    description: "Send from the main composer or the inline edit textarea.",
     category: "Composer",
     scope: "Composer",
     implementation: "local",
@@ -326,9 +303,6 @@ export const SHORTCUTS: ShortcutDefinition[] = [
   },
   {
     id: "composer.newline",
-    title: "Insert newline",
-    description:
-      "Insert a newline instead of sending from the main composer or the inline edit textarea.",
     category: "Composer",
     scope: "Composer",
     implementation: "local",
@@ -343,9 +317,6 @@ export const SHORTCUTS: ShortcutDefinition[] = [
   },
   {
     id: "composer.approvalMode",
-    title: "Switch approval mode",
-    description:
-      "Cycle which tool calls ask first: Always ask, Ask before changes, Ask for selected tools, Autopilot. Works while the agent is working.",
     category: "Composer",
     scope: "Composer",
     implementation: "local",
@@ -360,6 +331,30 @@ export const SHORTCUTS: ShortcutDefinition[] = [
   },
 ];
 
+/** The notes some shortcuts carry, by id: their catalogue keys. */
+const SHORTCUT_NOTES: Partial<Record<ShortcutId, () => string>> = {
+  "sidebar.toggle": () => i18n.t("common:lib.shortcuts.items.sidebar.toggle.note"),
+  "attachments.open": () => i18n.t("common:lib.shortcuts.items.attachments.open.note"),
+  "private.toggle": () => i18n.t("common:lib.shortcuts.items.private.toggle.note"),
+};
+
+export const SHORTCUTS: ShortcutDefinition[] = SHORTCUT_DATA.map((definition) => {
+  const note = SHORTCUT_NOTES[definition.id];
+  const translated: ShortcutDefinition = {
+    ...definition,
+    get title() {
+      return i18n.t(`common:lib.shortcuts.items.${definition.id}.title`);
+    },
+    get description() {
+      return i18n.t(`common:lib.shortcuts.items.${definition.id}.description`);
+    },
+  };
+  if (note) {
+    Object.defineProperty(translated, "availabilityNote", { enumerable: true, get: note });
+  }
+  return translated;
+});
+
 export function detectShortcutPlatform(): ShortcutPlatform {
   if (typeof navigator === "undefined") {
     return "win";
@@ -373,7 +368,8 @@ export function getShortcutLabel(
   definition: ShortcutDefinition,
   platform: ShortcutPlatform,
 ): string {
-  return definition.labels[platform];
+  // The keys are glyphs; only the word between alternatives is translated.
+  return definition.labels[platform].split(" or ").join(i18n.t("common:lib.shortcuts.or"));
 }
 
 /** The first of a shortcut's keys ("Ctrl+U" of "Ctrl+U or Alt+A"), for a menu row's hint. */

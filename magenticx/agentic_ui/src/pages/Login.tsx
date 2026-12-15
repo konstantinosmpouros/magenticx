@@ -1,10 +1,12 @@
 import { useEffect, useId, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { motion, useReducedMotion, type Variants } from "framer-motion";
+import { useTranslation } from "react-i18next";
 import {
   CalendarClock,
   CircleAlert,
   FileText,
+  Languages,
   Loader2,
   ShieldCheck,
   type LucideIcon,
@@ -17,7 +19,10 @@ import { cn } from "@/shared/lib/utils";
 import { EASE_ENTER } from "@/shared/lib/motion/panels";
 import { beginEntraLogin, restoreSessionWhenReachable } from "@/shared/lib/api";
 import { loadSession, saveSession, updateSession } from "@/shared/lib/authStorage";
-import { formatDeletionDate, readDeletionNotice } from "@/features/settings/lib/accountDeletion";
+import { useFormatters } from "@/shared/hooks/useFormatters";
+import { PRODUCT_NAME } from "@/shared/lib/consts";
+import { readDeletionNotice } from "@/features/settings/lib/accountDeletion";
+import LanguageDialog from "@/features/settings/components/LanguageDialog";
 import { LoginSky } from "@/features/auth/components/LoginSky";
 import { BACK_PAUSE_MS } from "@/features/auth/lib/welcome";
 import { useWelcomeStore } from "@/shared/stores/welcomeStore";
@@ -34,37 +39,25 @@ const MicrosoftLogo = ({ className }: { className?: string }) => (
   </svg>
 );
 
-// Human-readable reasons for a bounced SSO callback (?sso=<reason>).
-const SSO_ERROR_MESSAGES: Record<string, string> = {
-  failed: "Microsoft sign-in did not complete. Please try again.",
-  denied:
-    "This Microsoft account isn't authorized to access mAgenticX. Contact an administrator to request access.",
-  // A first sign-in whose username or email already belongs to another account.
-  // Accounts are matched by Microsoft's account id only, never by email, so this
-  // needs an administrator rather than a retry.
-  conflict:
-    "This Microsoft account matches an existing account that hasn't been linked yet. Contact an administrator.",
-  disabled: "Your account is disabled. Contact an administrator.",
-};
+// The reasons a bounced SSO callback (?sso=<reason>) can carry; each is a key
+// under `login.sso` in the auth catalogue. `conflict`: a first sign-in whose
+// username or email already belongs to another account. Accounts are matched
+// by Microsoft's account id only, never by email, so it needs an administrator
+// rather than a retry. Anything else reads as `unknown`.
+const SSO_REASONS = ["failed", "denied", "conflict", "disabled"] as const;
+type SsoReason = (typeof SSO_REASONS)[number] | "unknown";
+
+function ssoReason(raw: string): SsoReason {
+  return (SSO_REASONS as readonly string[]).includes(raw) ? (raw as SsoReason) : "unknown";
+}
 
 // What the product does, beside the card on wide screens. The plan and the
 // agent map wear the same marks as their buttons in the app.
-const HIGHLIGHTS: { icon: ComponentType<{ className?: string }>; title: string; body: string }[] = [
-  {
-    icon: PlanIcon,
-    title: "Plans you can follow",
-    body: "Hand over a goal and watch each step get ticked off as it runs.",
-  },
-  {
-    icon: AgentMapIcon,
-    title: "Agents and sub-agents",
-    body: "Specialists take on the parts side by side, mapped live as they run.",
-  },
-  {
-    icon: FileText,
-    title: "Your files, in context",
-    body: "Share documents and the agents read, search and build on them.",
-  },
+// `id` names the pair of keys under `login.highlights` in the auth catalogue.
+const HIGHLIGHTS: { icon: ComponentType<{ className?: string }>; id: "plans" | "agents" | "files" }[] = [
+  { icon: PlanIcon, id: "plans" },
+  { icon: AgentMapIcon, id: "agents" },
+  { icon: FileText, id: "files" },
 ];
 
 /** An inline notice in the card: a sign-in that bounced, or what happens next. */
@@ -138,6 +131,9 @@ export default function Login({ decorative = false }: LoginProps = {}) {
   const reduceMotion = useReducedMotion();
   const navigate = useNavigate();
   const headingId = useId();
+  const { t } = useTranslation("auth");
+  const format = useFormatters();
+  const [languageOpen, setLanguageOpen] = useState(false);
   // "Add another account": the caller is already signed in and wants a second
   // session parked alongside the first, so the restore-and-redirect below must
   // be skipped and the sign-in must be started with park=true.
@@ -162,10 +158,12 @@ export default function Login({ decorative = false }: LoginProps = {}) {
   // Why the OIDC callback bounced back (?sso=<reason>), read once on arrival and
   // shown in the card until the page is left. The effect below drops it from
   // the URL.
-  const [ssoError] = useState<string | null>(() => {
+  // Kept as a reason code, translated at render, so switching the language
+  // on this page also switches the notice.
+  const [ssoError] = useState<SsoReason | null>(() => {
     if (decorative) return null;
     const reason = new URLSearchParams(window.location.search).get("sso");
-    return reason ? (SSO_ERROR_MESSAGES[reason] ?? "Sign-in could not be completed.") : null;
+    return reason ? ssoReason(reason) : null;
   });
   // Arriving straight after "Delete account" (plan 32): what happens next.
   const [deletionNotice] = useState(() =>
@@ -211,11 +209,11 @@ export default function Login({ decorative = false }: LoginProps = {}) {
   useEffect(() => {
     if (decorative) return;
     const previous = document.title;
-    document.title = "Sign in · mAgenticX";
+    document.title = t("login.documentTitle");
     return () => {
       document.title = previous;
     };
-  }, [decorative]);
+  }, [decorative, t]);
 
   // Coming back from Microsoft with the browser's Back button restores this page
   // from the back-forward cache, frozen mid-redirect. Re-arm the button then,
@@ -318,7 +316,9 @@ export default function Login({ decorative = false }: LoginProps = {}) {
     beginEntraLogin({ park: addAccountMode });
   };
 
-  const deletionDate = deletionNotice ? formatDeletionDate(deletionNotice.scheduledFor) : "";
+  const deletionDate = deletionNotice?.scheduledFor
+    ? format.date(deletionNotice.scheduledFor, { weekday: "long", year: "numeric", month: "long", day: "numeric" })
+    : "";
 
   // Staggered entrance: the container reveals children one after another;
   // each child fades up. Reduced motion collapses offsets to a plain fade.
@@ -368,18 +368,18 @@ export default function Login({ decorative = false }: LoginProps = {}) {
               variants={itemVariants}
               className="mt-5 text-[2rem] font-semibold leading-none tracking-[-0.03em] text-white lg:mt-8 lg:text-[3.25rem]"
             >
-              mAgenticX
+              {PRODUCT_NAME}
             </motion.p>
             <motion.p
               variants={itemVariants}
               className="mt-3 max-w-[22rem] text-balance text-sm leading-relaxed text-white/70 lg:mt-4 lg:max-w-md lg:text-lg"
             >
-              The workspace where AI agents plan, delegate and deliver.
+              {t("login.tagline")}
             </motion.p>
 
             <ul className="mt-12 hidden max-w-[30rem] space-y-6 lg:block">
-              {HIGHLIGHTS.map(({ icon: Icon, title, body }) => (
-                <motion.li key={title} variants={itemVariants} className="flex gap-4">
+              {HIGHLIGHTS.map(({ icon: Icon, id }) => (
+                <motion.li key={id} variants={itemVariants} className="flex gap-4">
                   <span
                     aria-hidden="true"
                     className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.06] text-[hsl(var(--primary-glow))] backdrop-blur-sm"
@@ -387,8 +387,10 @@ export default function Login({ decorative = false }: LoginProps = {}) {
                     <Icon className="h-[18px] w-[18px]" />
                   </span>
                   <div className="min-w-0 pt-0.5">
-                    <p className="text-sm font-semibold text-white">{title}</p>
-                    <p className="mt-0.5 text-sm leading-relaxed text-white/65">{body}</p>
+                    <p className="text-sm font-semibold text-white">{t(`login.highlights.${id}Title`)}</p>
+                    <p className="mt-0.5 text-sm leading-relaxed text-white/65">
+                      {t(`login.highlights.${id}Body`)}
+                    </p>
                   </div>
                 </motion.li>
               ))}
@@ -416,7 +418,7 @@ export default function Login({ decorative = false }: LoginProps = {}) {
                       aria-hidden="true"
                       className="h-px w-6 bg-gradient-to-r from-transparent to-current opacity-60"
                     />
-                    {addAccountMode ? "Accounts" : "Welcome"}
+                    {addAccountMode ? t("login.eyebrowAccounts") : t("login.eyebrowWelcome")}
                     <span
                       aria-hidden="true"
                       className="h-px w-6 bg-gradient-to-l from-transparent to-current opacity-60"
@@ -426,18 +428,16 @@ export default function Login({ decorative = false }: LoginProps = {}) {
                     id={headingId}
                     className="text-balance text-[1.625rem] font-semibold leading-tight tracking-[-0.02em] text-foreground"
                   >
-                    {addAccountMode ? "Add another account" : "Sign in"}
+                    {addAccountMode ? t("login.titleAdd") : t("login.title")}
                   </h1>
                   <p className="text-balance text-sm leading-relaxed text-muted-foreground">
-                    {addAccountMode
-                      ? "Choose the Microsoft account to add. You'll stay signed in to this one."
-                      : "Use your organization's Microsoft account to continue."}
+                    {addAccountMode ? t("login.subtitleAdd") : t("login.subtitle")}
                   </p>
                 </div>
 
                 {ssoError ? (
-                  <LoginNotice tone="error" icon={CircleAlert} title="Microsoft sign-in">
-                    {ssoError}
+                  <LoginNotice tone="error" icon={CircleAlert} title={t("login.ssoTitle")}>
+                    {t(`login.sso.${ssoError}`)}
                   </LoginNotice>
                 ) : null}
 
@@ -445,11 +445,11 @@ export default function Login({ decorative = false }: LoginProps = {}) {
                   <LoginNotice
                     tone="info"
                     icon={CalendarClock}
-                    title="Your account is scheduled for deletion"
+                    title={t("login.deletion.title")}
                   >
                     {deletionDate
-                      ? `It will be permanently deleted on ${deletionDate}. Sign in before then to cancel.`
-                      : "Sign in before the deletion date to cancel."}
+                      ? t("login.deletion.onDate", { date: deletionDate })
+                      : t("login.deletion.noDate")}
                   </LoginNotice>
                 ) : null}
 
@@ -480,12 +480,12 @@ export default function Login({ decorative = false }: LoginProps = {}) {
                       <MicrosoftLogo className="!h-[18px] !w-[18px]" />
                     )}
                     <span>
-                      {redirecting ? "Redirecting to Microsoft…" : "Sign in with Microsoft"}
+                      {redirecting ? t("login.redirecting") : t("login.signIn")}
                     </span>
                   </Button>
                   <p className="flex items-center justify-center gap-1.5 text-xs text-muted-foreground">
                     <ShieldCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                    Secure single sign-on with Microsoft Entra ID
+                    {t("login.secure")}
                   </p>
                 </div>
 
@@ -498,7 +498,7 @@ export default function Login({ decorative = false }: LoginProps = {}) {
                       onClick={() => window.location.assign("/")}
                       className="rounded-md px-2 py-1 text-sm font-medium text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline focus-ring"
                     >
-                      Cancel — back to my workspace
+                      {t("login.cancelAdd")}
                     </button>
                   </div>
                 ) : null}
@@ -508,7 +508,7 @@ export default function Login({ decorative = false }: LoginProps = {}) {
                   className="h-px bg-gradient-to-r from-transparent via-border to-transparent"
                 />
                 <p className="-mt-1 text-balance text-center text-xs leading-relaxed text-muted-foreground">
-                  Don't have access yet? Ask your administrator to add you.
+                  {t("login.noAccess")}
                 </p>
               </div>
             </div>
@@ -517,22 +517,40 @@ export default function Login({ decorative = false }: LoginProps = {}) {
       </main>
 
       <footer data-welcome-fade={dissolving} className="px-4 pb-6 text-center text-xs text-white/60">
-        <nav aria-label="Legal" className="inline-flex items-center gap-2">
+        <nav aria-label={t("login.legal")} className="inline-flex items-center gap-2">
           <Link
             to="/terms"
             className="rounded-sm underline-offset-4 transition-colors hover:text-white hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
           >
-            Terms &amp; Conditions
+            {t("login.terms")}
           </Link>
           <span aria-hidden="true">·</span>
           <Link
             to="/privacy"
             className="rounded-sm underline-offset-4 transition-colors hover:text-white hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
           >
-            Privacy Policy
+            {t("login.privacy")}
           </Link>
+          {decorative ? null : (
+            <>
+              <span aria-hidden="true">·</span>
+              {/* Before sign-in the choice is kept on this device only; the
+                  account picks it up after sign-in (useUiLanguageSync). */}
+              <button
+                type="button"
+                onClick={() => setLanguageOpen(true)}
+                className="inline-flex items-center gap-1 rounded-sm underline-offset-4 transition-colors hover:text-white hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
+              >
+                <Languages className="h-3.5 w-3.5" aria-hidden="true" />
+                {t("login.language")}
+              </button>
+            </>
+          )}
         </nav>
       </footer>
+      {decorative ? null : (
+        <LanguageDialog open={languageOpen} onClose={() => setLanguageOpen(false)} userId={null} />
+      )}
     </div>
   );
 }

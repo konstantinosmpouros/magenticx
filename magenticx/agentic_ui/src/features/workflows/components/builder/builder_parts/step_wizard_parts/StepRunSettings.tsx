@@ -18,17 +18,19 @@ import { NUMBER_FIELD } from "@/features/workflows/lib/builder/consts";
 import { fieldDomId } from "@/features/workflows/lib/builder/ids";
 import { hasAnySetting, settingsOf, settingsSupport } from "@/features/workflows/lib/builder/stepSettings";
 import { issueIsOn } from "@/features/workflows/lib/builder/validate";
+import type { WorkflowsKey } from "@/features/workflows/lib/i18n";
 import { FieldIssues } from "../FieldShell";
+import { useTranslation } from "react-i18next";
 
-const ON_ERROR_LABEL: Record<WorkflowOnError, string> = {
-  stop: "Stop the run",
-  continue: "Carry on",
-  error_path: "Error path",
+const ON_ERROR_LABEL: Record<WorkflowOnError, WorkflowsKey> = {
+  stop: "runSettings.onError.stop",
+  continue: "runSettings.onError.continue",
+  error_path: "runSettings.onError.errorPath",
 };
-const ON_ERROR_HINT: Record<WorkflowOnError, string> = {
-  stop: "The run fails here.",
-  continue: "Later steps get an empty result; the error is kept with the step.",
-  error_path: "The run follows the red “error” path; that step can read the error.",
+const ON_ERROR_HINT: Record<WorkflowOnError, WorkflowsKey> = {
+  stop: "runSettings.onErrorHint.stop",
+  continue: "runSettings.onErrorHint.continue",
+  error_path: "runSettings.onErrorHint.errorPath",
 };
 
 const REVEAL = {
@@ -66,6 +68,7 @@ export function StepRunSettings({
   issues: readonly WorkflowBuilderIssue[];
   onSettings: (settings: WorkflowStepSettings) => void;
 }) {
+  const { t } = useTranslation("workflows");
   const reduceMotion = useReducedMotion();
   const support = settingsSupport(info);
   const settings = settingsOf(node);
@@ -98,9 +101,9 @@ export function StepRunSettings({
 
   if (!hasAnySetting(support)) {
     return (
-      <PanelSection label="When it runs">
+      <PanelSection label={t("wizard.step.runs")}>
         <p className="text-xs leading-5 text-muted-foreground" data-testid="step-run-settings-none">
-          {info?.label ?? "This"} steps always run as drawn: there is nothing to set here.
+          {info?.label ? t("runSettings.noneNamed", { kind: info.label }) : t("runSettings.none")}
         </p>
       </PanelSection>
     );
@@ -113,19 +116,19 @@ export function StepRunSettings({
   const modes = support.onError;
 
   return (
-    <PanelSection label="When it runs">
+    <PanelSection label={t("wizard.step.runs")}>
       <Group>
         {support.retry ? (
           <div data-testid="step-run-settings-retry">
             <Row
-              title="Retry if it fails"
-              description="For flaky sites and busy models"
+              title={t("runSettings.retry")}
+              description={t("runSettings.retryHint")}
               control={
                 <ToggleSwitch
                   id={fieldDomId(node.id, "settings.retry")}
                   checked={settings.retry.enabled}
                   onToggle={() => setRetry({ enabled: !settings.retry.enabled })}
-                  label="Retry if it fails"
+                  label={t("runSettings.retry")}
                 />
               }
             />
@@ -134,8 +137,8 @@ export function StepRunSettings({
                 <motion.div key="retry-rows" {...(reduceMotion ? REVEAL_REDUCED : REVEAL)}>
                   <Row
                     className="border-t border-border/40"
-                    title="Tries"
-                    description={`The first one included (${RETRY_ATTEMPTS.min}–${RETRY_ATTEMPTS.max})`}
+                    title={t("runSettings.tries")}
+                    description={t("runSettings.triesHint", { min: RETRY_ATTEMPTS.min, max: RETRY_ATTEMPTS.max })}
                     control={
                       <NumberField
                         id={fieldDomId(node.id, "settings.retry.max_attempts")}
@@ -144,7 +147,7 @@ export function StepRunSettings({
                         max={RETRY_ATTEMPTS.max}
                         step={1}
                         inputMode="numeric"
-                        aria-label="Tries"
+                        aria-label={t("runSettings.tries")}
                         aria-invalid={on("retry.max_attempts").length > 0 || undefined}
                         value={attemptsText}
                         onChange={(text) => {
@@ -152,16 +155,16 @@ export function StepRunSettings({
                           const value = wholeNumber(text);
                           if (value !== null) setRetry({ max_attempts: value });
                         }}
-                        decrementLabel="Fewer tries"
-                        incrementLabel="More tries"
+                        decrementLabel={t("runSettings.fewerTries")}
+                        incrementLabel={t("runSettings.moreTries")}
                         className={cn(NUMBER_FIELD, "w-32")}
                       />
                     }
                   />
                   <Row
                     className="border-t border-border/40"
-                    title="Wait between tries"
-                    description={`${RETRY_BACKOFF.min} to ${RETRY_BACKOFF.max} seconds`}
+                    title={t("runSettings.wait")}
+                    description={t("runSettings.waitHint", { min: RETRY_BACKOFF.min, max: RETRY_BACKOFF.max })}
                     control={
                       <NumberField
                         id={fieldDomId(node.id, "settings.retry.backoff_seconds")}
@@ -171,7 +174,7 @@ export function StepRunSettings({
                         step={1}
                         inputMode="numeric"
                         suffix="s"
-                        aria-label="Wait between tries, in seconds"
+                        aria-label={t("runSettings.waitAria")}
                         aria-invalid={on("retry.backoff_seconds").length > 0 || undefined}
                         value={backoffText}
                         onChange={(text) => {
@@ -179,8 +182,8 @@ export function StepRunSettings({
                           const value = wholeNumber(text);
                           if (value !== null) setRetry({ backoff_seconds: value });
                         }}
-                        decrementLabel="Wait less"
-                        incrementLabel="Wait longer"
+                        decrementLabel={t("runSettings.waitLess")}
+                        incrementLabel={t("runSettings.waitLonger")}
                         className={cn(NUMBER_FIELD, "w-32")}
                       />
                     }
@@ -197,15 +200,15 @@ export function StepRunSettings({
         ) : null}
 
         {modes.length > 1 ? (
-          <Row stack title="If it still fails" description={ON_ERROR_HINT[settings.on_error]}>
+          <Row stack title={t("runSettings.stillFails")} description={t(ON_ERROR_HINT[settings.on_error])}>
             <div data-testid="step-run-settings-on-error">
               <Segmented<WorkflowOnError>
                 idPrefix={fieldDomId(node.id, "settings.on_error")}
-                ariaLabel="If it still fails"
+                ariaLabel={t("runSettings.stillFails")}
                 size="sm"
                 value={settings.on_error}
                 onChange={(mode) => set({ on_error: mode })}
-                options={modes.map((mode) => ({ id: mode, label: ON_ERROR_LABEL[mode] }))}
+                options={modes.map((mode) => ({ id: mode, label: t(ON_ERROR_LABEL[mode]) }))}
               />
               <FieldIssues issues={onErrorIssues} />
             </div>
@@ -215,8 +218,8 @@ export function StepRunSettings({
         {support.timeout ? (
           <div data-testid="step-run-settings-timeout">
             <Row
-              title="Timeout"
-              description={`Default ${support.timeout.default} s · at most ${support.timeout.max} s`}
+              title={t("runSettings.timeout")}
+              description={t("runSettings.timeoutHint", { def: support.timeout.default, max: support.timeout.max })}
               control={
                 <NumberField
                   id={fieldDomId(node.id, "settings.timeout_seconds")}
@@ -227,7 +230,7 @@ export function StepRunSettings({
                   inputMode="decimal"
                   suffix="s"
                   placeholder={String(support.timeout.default)}
-                  aria-label="Timeout, in seconds"
+                  aria-label={t("runSettings.timeoutAria")}
                   aria-invalid={timeoutIssues.length > 0 || undefined}
                   value={timeoutText}
                   onChange={(text) => {
@@ -235,8 +238,8 @@ export function StepRunSettings({
                     if (!text.trim()) set({ timeout_seconds: null });
                     else if (Number.isFinite(Number(text))) set({ timeout_seconds: Number(text) });
                   }}
-                  decrementLabel="Shorter timeout"
-                  incrementLabel="Longer timeout"
+                  decrementLabel={t("runSettings.shorter")}
+                  incrementLabel={t("runSettings.longer")}
                   className={cn(NUMBER_FIELD, "w-32")}
                 />
               }
@@ -252,14 +255,14 @@ export function StepRunSettings({
         {support.disabled ? (
           <div data-testid="step-run-settings-off">
             <Row
-              title="Turn this step off"
-              description="Runs pass straight through it · D"
+              title={t("runSettings.off")}
+              description={t("runSettings.offHint")}
               control={
                 <ToggleSwitch
                   id={fieldDomId(node.id, "settings.disabled")}
                   checked={settings.disabled}
                   onToggle={() => set({ disabled: !settings.disabled })}
-                  label="Turn this step off"
+                  label={t("runSettings.off")}
                 />
               }
             />

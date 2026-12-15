@@ -5,7 +5,10 @@ import type {
   WorkflowSpec,
   WorkflowStepOption,
 } from "@/shared/lib/types";
+import { formatList } from "@/shared/lib/i18n/format";
 import { nodeLabel } from "@/shared/lib/workflowKinds";
+
+import { wt } from "@/features/workflows/lib/i18n";
 import { CONTEXT_COUNT_MAX, CONTEXT_COUNT_MIN, CONTEXT_MODES, DEFAULT_CONTEXT } from "./consts";
 import { LLM_KIND, upstreamOf } from "./graph";
 
@@ -67,21 +70,24 @@ export function contextPreview(
 ): string {
   switch (context.mode) {
     case "none":
-      return "Sends nothing from earlier steps.";
+      return wt("context.preview.none");
     case "last":
-      return context.count === 1
-        ? "Sends: the last step that ran (in a loop, every run of it)."
-        : `Sends: the last ${context.count} steps that ran (in a loop, every run of a step).`;
+      return wt("context.preview.last", { count: context.count });
     case "steps":
       return context.steps.length
-        ? `Sends: ${context.steps.map((id) => labelOf(spec, id)).join(", ")}.`
-        : "Pick the steps to send.";
+        ? wt("context.preview.steps", { steps: formatList(context.steps.map((id) => labelOf(spec, id)), "unit") })
+        : wt("context.preview.pickSteps");
     default: {
-      if (!spec) return "Sends: the step that ran just before.";
+      if (!spec) return wt("context.preview.previous");
       const before = previousSteps(spec, nodeId);
-      if (!before.length) return "Nothing leads into this step yet.";
-      if (before.length === 1) return `Sends: ${before[0].label}.`;
-      return `Sends: the step that ran just before (${before.map((step) => step.label).join(" or ")}).`;
+      if (!before.length) return wt("context.preview.nothingBefore");
+      if (before.length === 1) return wt("context.preview.steps", { steps: before[0].label });
+      return wt("context.preview.previousOneOf", {
+        steps: formatList(
+          before.map((step) => step.label),
+          "disjunction",
+        ),
+      });
     }
   }
 }

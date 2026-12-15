@@ -1,8 +1,10 @@
 import * as React from "react";
 import { Minus, Plus } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 import { SHEET_ZOOM_STEPS } from "@/features/attachments/lib/sheetZoom";
 import { PREVIEW_GHOST_BUTTON } from "@/features/attachments/lib/previewStyles";
+import { useFormatters } from "@/shared/hooks/useFormatters";
 import { cn } from "@/shared/lib/utils";
 
 type SheetTabsBarProps = {
@@ -21,6 +23,8 @@ const ZOOM_BUTTON = cn(PREVIEW_GHOST_BUTTON, "h-8 w-8 rounded-full");
  * the PDF toolbar's look. Arrow keys move between tabs.
  */
 export function SheetTabsBar({ sheets, active, onSelect, zoom, onZoom }: SheetTabsBarProps) {
+  const { t } = useTranslation("attachments");
+  const { percent } = useFormatters();
   const tabRefs = React.useRef<(HTMLButtonElement | null)[]>([]);
 
   // The active tab scrolls into the strip when it changes.
@@ -42,7 +46,7 @@ export function SheetTabsBar({ sheets, active, onSelect, zoom, onZoom }: SheetTa
     <div className="flex h-12 shrink-0 items-center gap-2 border-t border-border/50 bg-background pl-2 pr-2 sm:pl-3">
       <div
         role="tablist"
-        aria-label="Sheets"
+        aria-label={t("preview.sheets")}
         onKeyDown={handleKeyDown}
         className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto overscroll-x-contain py-1.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
@@ -73,22 +77,22 @@ export function SheetTabsBar({ sheets, active, onSelect, zoom, onZoom }: SheetTa
       </div>
       <div
         role="toolbar"
-        aria-label="Zoom"
+        aria-label={t("preview.zoom")}
         className="flex shrink-0 items-center gap-0.5 whitespace-nowrap rounded-full border border-border/60 bg-background/90 px-1 py-0.5 text-[13px] text-foreground shadow-elegant"
       >
         <button
           type="button"
-          aria-label="Zoom out"
+          aria-label={t("preview.zoomOut")}
           className={ZOOM_BUTTON}
           disabled={zoom <= SHEET_ZOOM_STEPS[0]}
           onClick={() => onZoom(-1)}
         >
           <Minus className="h-4 w-4" aria-hidden />
         </button>
-        <span className="min-w-[3rem] text-center tabular-nums text-muted-foreground">{Math.round(zoom * 100)}%</span>
+        <span className="min-w-[3rem] text-center tabular-nums text-muted-foreground">{percent(Math.round(zoom * 100) / 100)}</span>
         <button
           type="button"
-          aria-label="Zoom in"
+          aria-label={t("preview.zoomIn")}
           className={ZOOM_BUTTON}
           disabled={zoom >= SHEET_ZOOM_STEPS[SHEET_ZOOM_STEPS.length - 1]}
           onClick={() => onZoom(1)}

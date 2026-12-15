@@ -10,6 +10,7 @@
  * Closing the dialog decides nothing: the header keeps a "Resolve" button.
  */
 import { GitCompareArrows } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 import { Button } from "@/shared/ui/button";
 import {
@@ -40,8 +41,13 @@ export function CanvasConflictDialog({
   onKeepTheirs: () => void;
   onKeepMine: () => void;
 }) {
-  const who =
-    byAgent === true ? "The agent" : byAgent === false ? "You (in another tab)" : "Someone";
+  const { t } = useTranslation("canvas");
+  const body =
+    byAgent === true
+      ? t("conflict.bodyAgent", { version })
+      : byAgent === false
+        ? t("conflict.bodyYou", { version })
+        : t("conflict.bodySomeone", { version });
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-md">
@@ -50,23 +56,24 @@ export function CanvasConflictDialog({
             <GitCompareArrows className="size-[18px]" aria-hidden="true" />
           </span>
           <DialogTitle className="text-base">
-            This document changed while you were editing
+            {t("conflict.title")}
           </DialogTitle>
           <DialogDescription className="text-sm leading-relaxed">
-            {who} saved version {version}. Your changes are not saved yet. Keep the newer version,
-            or save yours on top of it.
+            {body}
           </DialogDescription>
         </DialogHeader>
         <DialogFooter className="gap-2 sm:justify-between sm:space-x-0">
           <Button variant="ghost" className="gap-1.5 rounded-full sm:mr-auto" onClick={onCompare}>
             <GitCompareArrows className="size-4" aria-hidden="true" />
-            Compare
+            {t("conflict.compare")}
           </Button>
           <div className="flex flex-col-reverse gap-2 sm:flex-row">
             <Button variant="outline" className="rounded-full" onClick={onKeepTheirs}>
-              Keep theirs
+              {t("conflict.keepTheirs")}
             </Button>
-            <Button className="rounded-full" onClick={onKeepMine}>Keep mine</Button>
+            <Button className="rounded-full" onClick={onKeepMine}>
+              {t("conflict.keepMine")}
+            </Button>
           </div>
         </DialogFooter>
       </DialogContent>

@@ -1,3 +1,5 @@
+import { i18n } from "@/shared/lib/i18n";
+import { useTranslation } from "react-i18next";
 import "@xyflow/react/dist/style.css";
 import "@/styles/agent-map-flow.css";
 
@@ -36,7 +38,7 @@ import {
   answerFlowNodeIds,
   buildAgentMapFlow,
   flowFrameNodeIds,
-  plural,
+  subagentCountLabel,
   previewText,
   questionPreview,
   TASK_PREVIEW_LENGTH,
@@ -90,6 +92,7 @@ function Handles() {
 }
 
 function RootFlowNode({ data }: NodeProps<AgentFlowRootNode>) {
+  const { t } = useTranslation("chat");
   return (
     <>
       <div className="agent-map-flow-card flex h-full w-full items-center gap-3 rounded-2xl border border-border/70 bg-card px-3">
@@ -99,11 +102,10 @@ function RootFlowNode({ data }: NodeProps<AgentFlowRootNode>) {
             {data.agentName}
           </p>
           <p className="truncate text-[11px] text-muted-foreground tabular-nums">
-            Main agent · {data.subagentCount} sub-agent{data.subagentCount === 1 ? "" : "s"}
+            {t("agentMap.mainAgent", { subagents: subagentCountLabel(data.subagentCount) })}
             {data.runningCount ? (
               <span className="text-[hsl(var(--subagent-active))]">
-                {" "}
-                · {data.runningCount} working
+                {t("agentMap.working", { count: data.runningCount })}
               </span>
             ) : null}
           </p>
@@ -120,6 +122,7 @@ function RootFlowNode({ data }: NodeProps<AgentFlowRootNode>) {
  * carries the whole question.
  */
 function AnswerFlowNode({ data }: NodeProps<AgentFlowAnswerNode>) {
+  const { t } = useTranslation("chat");
   const { answer } = data;
   return (
     <>
@@ -130,7 +133,7 @@ function AnswerFlowNode({ data }: NodeProps<AgentFlowAnswerNode>) {
             answer.live ? "text-[hsl(var(--subagent-active))]" : "text-primary",
           )}
         >
-          Q{answer.number}
+          {t("agentMap.q", { number: answer.number })}
         </span>
       </div>
       <Handles />
@@ -140,6 +143,7 @@ function AnswerFlowNode({ data }: NodeProps<AgentFlowAnswerNode>) {
 
 /** The tree's sub-agent card (AgentNodeCard), compact: two lines in a box. */
 function SubagentFlowNode({ data }: NodeProps<AgentFlowSubagentNode>) {
+  const { t } = useTranslation("chat");
   const { now } = React.useContext(FlowContext);
   const { node } = data;
   const meta = node.status ? STATUS_META[node.status] : null;
@@ -186,7 +190,7 @@ function SubagentFlowNode({ data }: NodeProps<AgentFlowSubagentNode>) {
             {node.toolCount ? (
               <span
                 className="flex flex-shrink-0 items-center gap-1"
-                title={`${node.toolCount} tool call${node.toolCount === 1 ? "" : "s"}`}
+                title={t("agentMap.toolCalls", { count: node.toolCount })}
               >
                 <Wrench className="h-2.5 w-2.5" aria-hidden />
                 {node.toolCount}
@@ -256,11 +260,11 @@ function tipFor(node: AgentFlowNode): FlowTipContent | null {
     const { answer } = node.data;
     return {
       text: questionPreview(answer.question),
-      detail: plural(answer.subagentCount, "sub-agent"),
+      detail: subagentCountLabel(answer.subagentCount),
     };
   }
   if (node.type === "agentSubagent" && node.data.node.task) {
-    return { caption: "Instructions", text: previewText(node.data.node.task, TASK_PREVIEW_LENGTH) };
+    return { caption: i18n.t("chat:agentMap.instructions"), text: previewText(node.data.node.task, TASK_PREVIEW_LENGTH) };
   }
   return null;
 }
@@ -305,12 +309,6 @@ function FlowTip({ anchor, content }: { anchor: DOMRect; content: FlowTipContent
   );
 }
 
-const ARIA_LABELS = {
-  "node.a11yDescription.default":
-    "Press Enter to open a sub-agent, or to frame an answer's branch.",
-  "node.a11yDescription.keyboardDisabled": "Press Enter to open a sub-agent.",
-  "controls.ariaLabel": "Zoom controls",
-};
 
 export type AgentMapFlowProps = {
   map: AgentMap;
@@ -339,8 +337,17 @@ function FlowCanvas({
   savedView,
   onViewChange,
 }: AgentMapFlowProps) {
+  const { t } = useTranslation("chat");
   const reduceMotion = useReducedMotion() ?? false;
   const { fitView } = useReactFlow();
+  const ariaLabels = React.useMemo(
+    () => ({
+      "node.a11yDescription.default": t("misc.flowA11yDefault"),
+      "node.a11yDescription.keyboardDisabled": t("misc.flowA11yKeyboardDisabled"),
+      "controls.ariaLabel": t("misc.zoomControls"),
+    }),
+    [t],
+  );
   const { nodes, edges } = React.useMemo(
     () => buildAgentMapFlow(map, { agentName, answers, animate: !reduceMotion }),
     [map, agentName, answers, reduceMotion],
@@ -480,7 +487,7 @@ function FlowCanvas({
             deleteKeyCode={null}
             selectionKeyCode={null}
             multiSelectionKeyCode={null}
-            ariaLabelConfig={ARIA_LABELS}
+            ariaLabelConfig={ariaLabels}
             // MIT licensed; the attribution stays (React Flow asks that only
             // Pro subscribers remove it), restyled to sit quietly in a corner.
             proOptions={{ hideAttribution: false }}
@@ -505,7 +512,7 @@ function FlowCanvas({
                   className="flex h-8 items-center gap-1.5 rounded-full border border-border/70 bg-card/90 px-3 text-xs font-medium text-muted-foreground backdrop-blur transition-colors hover:bg-[hsl(var(--hover-surface))] hover:text-foreground focus-ring"
                 >
                   <History className="h-3.5 w-3.5" aria-hidden />
-                  Show {hiddenAnswers} earlier answer{hiddenAnswers === 1 ? "" : "s"}
+                  {t("agentMap.showEarlier", { count: hiddenAnswers })}
                 </button>
               </Panel>
             ) : null}

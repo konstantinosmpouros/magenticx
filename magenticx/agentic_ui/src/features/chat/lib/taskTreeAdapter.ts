@@ -6,6 +6,7 @@
  * flagged `asyncTask` (so no run status can end it), and a `SubagentItem` that
  * also carries the task's model, usage and elapsed time.
  */
+import { i18n } from "@/shared/lib/i18n";
 import {
   isTaskSettled,
   subagentBlockToItem,
@@ -58,12 +59,12 @@ export function canStopTask(status: AsyncTaskDisplayStatus | null): boolean {
 /** "<1s", "42s", "2m 14s", "1h 05m". */
 export function formatTaskDuration(ms: number): string {
   const seconds = Math.max(0, Math.round(ms / 1000));
-  if (seconds < 1) return "<1s";
-  if (seconds < 60) return `${seconds}s`;
+  if (seconds < 1) return i18n.t("chat:agentDuration.lessThanSecond");
+  if (seconds < 60) return i18n.t("chat:agentDuration.s", { s: seconds });
   const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) return `${minutes}m ${String(seconds % 60).padStart(2, "0")}s`;
+  if (minutes < 60) return i18n.t("chat:agentDuration.ms", { m: minutes, s: String(seconds % 60).padStart(2, "0") });
   const hours = Math.floor(minutes / 60);
-  return `${hours}h ${String(minutes % 60).padStart(2, "0")}m`;
+  return i18n.t("chat:agentDuration.hm", { h: hours, m: String(minutes % 60).padStart(2, "0") });
 }
 
 /**
@@ -80,7 +81,10 @@ export function taskElapsedLabel(task: AsyncTask, now: number): string | null {
 /** "1.2K in · 340 out", or null before the task used any tokens. */
 export function taskUsageLabel(usage: AsyncTask["usage"]): string | null {
   if (!usage.inputTokens && !usage.outputTokens) return null;
-  return `${formatCompactTokens(usage.inputTokens)} in · ${formatCompactTokens(usage.outputTokens)} out`;
+  return i18n.t("chat:taskTree.usage", {
+    input: formatCompactTokens(usage.inputTokens),
+    output: formatCompactTokens(usage.outputTokens),
+  });
 }
 
 // The node's own steps and answer, in the two block kinds the card draws. Its
@@ -188,18 +192,20 @@ export function buildTaskCardTree(
   };
 }
 
+const outcomeKey = (status: AsyncTaskStatus): "failed" | "stopped" | "finished" | "working" =>
+  status === "error" ? "failed" : status === "cancelled" ? "stopped" : status === "success" ? "finished" : "working";
+
 /** How a settled task's end reads in a sentence ("researcher finished"). */
 export function taskOutcomeVerb(status: AsyncTaskStatus): string {
-  if (status === "error") return "failed";
-  if (status === "cancelled") return "was stopped";
-  if (status === "success") return "finished";
-  return "is still working";
+  return i18n.t(`chat:taskTree.outcome.${outcomeKey(status)}`);
 }
 
 /** The notice row's line: "researcher finished · 2m 14s". */
 export function taskNoticeText(notice: TaskNotice): string {
   const head = taskSettledText(notice.name, notice.status);
-  return notice.durationMs !== null ? `${head} · ${formatTaskDuration(notice.durationMs)}` : head;
+  return notice.durationMs !== null
+    ? i18n.t("chat:taskTree.notice", { head, duration: formatTaskDuration(notice.durationMs) })
+    : head;
 }
 
 /**
@@ -208,5 +214,5 @@ export function taskNoticeText(notice: TaskNotice): string {
  * label it, so the line and the card name the sub-agent identically.
  */
 export function taskSettledText(name: string, status: Parameters<typeof taskOutcomeVerb>[0]): string {
-  return `${toTitleCase(name) ?? name} ${taskOutcomeVerb(status)}`;
+  return i18n.t(`chat:taskTree.settled.${outcomeKey(status)}`, { name: toTitleCase(name) ?? name });
 }

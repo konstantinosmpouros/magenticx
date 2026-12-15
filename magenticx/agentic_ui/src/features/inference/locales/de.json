@@ -1,0 +1,56 @@
+{
+  "toasts": {
+    "error": "Fehler",
+    "attachmentTooLarge": "Anhang zu groß",
+    "authRequired": {
+      "title": "Anmeldung erforderlich",
+      "description": "Bitte melde dich erneut an, um fortzufahren."
+    },
+    "sendFailed": "Nachricht konnte nicht gesendet werden. Bitte versuch es erneut.",
+    "askFailed": "Anfrage an den Agent fehlgeschlagen. Bitte versuch es erneut.",
+    "noConversation": "Keine Unterhaltung ausgewählt",
+    "selectBeforeEdit": "Wähle eine Unterhaltung aus, bevor du Nachrichten bearbeitest.",
+    "selectBeforeRetry": "Wähle eine Unterhaltung aus, bevor du Antworten neu generierst.",
+    "emptyEdit": {
+      "title": "Nachricht darf nicht leer sein",
+      "description": "Füge Text hinzu, bevor du deine Änderung sendest."
+    },
+    "invalidEdit": {
+      "title": "Nachricht kann nicht bearbeitet werden",
+      "description": "Nur vorhandene Nachrichten von Nutzern können bearbeitet werden."
+    },
+    "editFailed": "Bearbeiten der Nachricht fehlgeschlagen",
+    "tryAgainSoon": "Bitte versuch es gleich noch einmal.",
+    "retryMissingParent": {
+      "title": "Antwort kann nicht neu generiert werden",
+      "description": "Dieser Nachricht fehlt der zugehörige Prompt."
+    },
+    "retryFailed": "Neuer Versuch fehlgeschlagen",
+    "stopTaskFailed": "Aufgabe konnte nicht gestoppt werden",
+    "decisionFailed": "Deine Entscheidung konnte nicht gesendet werden",
+    "decisionStale": "Die Ausführung ist möglicherweise schon über diese Freigabe hinaus. Lade die Unterhaltung neu, um den aktuellen Stand zu sehen.",
+    "cancelQueuedFailed": "Die wartende Nachricht konnte nicht abgebrochen werden"
+  },
+  "startErrors": {
+    "rateLimit": {
+      "title": "Limit für Agent-Ausführungen erreicht",
+      "description": "Du hast die maximale Anzahl an Agent-Ausführungen pro Minute erreicht. Warte ein paar Sekunden und versuch es erneut."
+    },
+    "buildLimit": {
+      "title": "Limit für Workflow-Builds erreicht",
+      "description": "Du kannst bis zu 10 Workflow-Builds pro Stunde starten. Versuch es {{when}} erneut."
+    },
+    "builderWrongPlace": {
+      "title": "Der Workflow-Builder kann hier nicht antworten",
+      "description": "Er ändert nur den Entwurf seiner letzten Antwort. Sende /workflow, um einen neuen Build zu starten."
+    },
+    "builderUnavailable": "Workflow-Builder nicht verfügbar"
+  },
+  "retryAfter": {
+    "moment": "gleich",
+    "minute": "in einer Minute",
+    "hour": "in einer Stunde",
+    "minutes_one": "in {{count}} Minute",
+    "minutes_other": "in {{count}} Minuten"
+  }
+}

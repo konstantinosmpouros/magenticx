@@ -1,4 +1,6 @@
 import { useMemo, useState } from "react";
+import type { TFunction } from "i18next";
+import { useTranslation } from "react-i18next";
 import { Braces, ChevronRight, Plus, Search } from "lucide-react";
 
 import { Button } from "@/shared/ui/button";
@@ -9,7 +11,6 @@ import type { PluginsKind, UserSkill } from "@/shared/lib/types";
 import { useBrowseState } from "@/features/plugins/hooks/useBrowseState";
 import type { PluginsMcp } from "@/features/plugins/hooks/usePluginsMcp";
 import { useRowMotion } from "@/features/plugins/hooks/useRowMotion";
-import { KIND_TABS } from "@/features/plugins/lib/browse";
 import { serverAttention } from "@/features/plugins/lib/mcpServers";
 import { TOOLBAR_PILL, TOUCH_HIT_SM } from "@/features/plugins/lib/styles";
 import { RowSkeletons } from "./browse_parts/RowSkeletons";
@@ -30,9 +31,15 @@ export type InstalledSkills = {
   loading: boolean;
 };
 
+/** The file's name: a file name, not words. */
+const MCP_JSON = "mcp.json";
+
 /** A skill's line on Installed: where it came from, and its folder. */
-const skillLine = (skill: UserSkill): string =>
-  [skill.type === "custom" ? "Custom" : (skill.provenance?.sourceLabel ?? "Catalogue"), skill.category]
+const skillLine = (skill: UserSkill, t: TFunction<"plugins">): string =>
+  [
+    skill.type === "custom" ? t("installed.custom") : (skill.provenance?.sourceLabel ?? t("installed.catalogue")),
+    skill.category,
+  ]
     .filter(Boolean)
     .join(" · ");
 
@@ -64,6 +71,7 @@ export default function InstalledView({
   onBrowse: () => void;
   onNewSkill: () => void;
 }) {
+  const { t } = useTranslation("plugins");
   const { kind, setKind } = useBrowseState();
   const rowMotion = useRowMotion(0.025);
   const [jsonOpen, setJsonOpen] = useState(false);
@@ -102,21 +110,17 @@ export default function InstalledView({
     ...(skills.loading && !skills.mySkills.length ? {} : { skill: skills.mySkills.length }),
     connector: 0,
   };
-  // In a sentence: "MCP" keeps its capitals.
-  const label = (KIND_TABS.find((tab) => tab.id === kind)?.label ?? "").replace(/^(Skills|Connectors)$/, (word) =>
-    word.toLowerCase(),
-  );
 
   const empty = (
     <div className="rounded-[1.4rem] border border-dashed border-border/70 px-6 py-14 text-center">
-      <p className="text-sm font-semibold text-foreground">No {label} added yet</p>
+      <p className="text-sm font-semibold text-foreground">{t(`installed.empty.${kind}`)}</p>
       <p className="mx-auto mt-1 max-w-sm text-[13px] text-muted-foreground">
-        Add them from Browse; your agents pick from what is here.
+        {t("installed.emptyBody")}
       </p>
       <div className="mt-4 flex flex-wrap justify-center gap-2">
         <Button type="button" onClick={onBrowse} className="h-9 gap-1.5 rounded-full px-4 text-[13px] font-semibold">
           <Search aria-hidden />
-          Browse {label}
+          {t(`installed.browse.${kind}`)}
         </Button>
         {kind === "skill" ? (
           <Button
@@ -126,7 +130,7 @@ export default function InstalledView({
             className="h-9 gap-1.5 rounded-full px-4 text-[13px] font-semibold"
           >
             <Plus aria-hidden />
-            New skill
+            {t("installed.newSkill")}
           </Button>
         ) : null}
       </div>
@@ -136,7 +140,7 @@ export default function InstalledView({
   const mcpBody = () => {
     if (!mcp.data) {
       return mcp.loading ? (
-        <RowGrid label="Loading MCP servers">
+        <RowGrid label={t("browse.loadingServers")}>
           <RowSkeletons count={2} />
         </RowGrid>
       ) : (
@@ -161,10 +165,10 @@ export default function InstalledView({
             className={cn(TOOLBAR_PILL, TOUCH_HIT_SM, "shrink-0 gap-2 pl-2.5 [&_svg]:text-primary")}
           >
             <Braces aria-hidden />
-            <span className="font-mono">mcp.json</span>
+            <span className="font-mono">{MCP_JSON}</span>
           </button>
         </div>
-        <RowGrid label="MCP servers">
+        <RowGrid label={t("kinds.mcp")}>
           {servers.map((server, index) => (
             <InstalledServerRow
               key={server.id}
@@ -183,7 +187,7 @@ export default function InstalledView({
   const skillBody = () => {
     if (skills.loading && !skills.mySkills.length) {
       return (
-        <RowGrid label="Loading your skills">
+        <RowGrid label={t("installed.loadingSkills")}>
           <RowSkeletons count={2} />
         </RowGrid>
       );
@@ -191,13 +195,13 @@ export default function InstalledView({
     return (
       <div className="space-y-6">
         {skills.mySkills.length ? (
-          <RowGrid label="Your skills">
+          <RowGrid label={t("installed.yourSkills")}>
             {skills.mySkills.map((skill, index) => (
               <PluginRow
                 key={skill.name}
                 tile={<SkillTile />}
                 name={skill.name}
-                line={skillLine(skill)}
+                line={skillLine(skill, t)}
                 onOpen={() => onOpenSkill(skill.name)}
                 motionProps={rowMotion(index)}
                 end={
@@ -213,7 +217,7 @@ export default function InstalledView({
           empty
         )}
         {platform.loading || platform.error || platform.skills.length ? (
-          <PluginsList label="Built-in skills">
+          <PluginsList label={t("installed.builtIn")}>
             <BuiltInSkills platform={platform} />
           </PluginsList>
         ) : null}
@@ -233,8 +237,8 @@ export default function InstalledView({
         onOpenChange={setJsonOpen}
         compact={compact}
         wide
-        title="mcp.json"
-        description="Your servers in the file every MCP client reads: Claude Code, Cursor, VS Code…"
+        title={MCP_JSON}
+        description={t("installed.jsonDescription")}
       >
         <div
           className={cn(

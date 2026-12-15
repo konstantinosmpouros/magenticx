@@ -6,6 +6,7 @@ import type { WorkspaceSearchResult } from "../types";
 import { requestJson } from "../http";
 import { WorkspaceSearchResultListSchema } from "../schemas";
 import { SEARCH_BASE_PATH } from "./paths";
+import { i18n } from "../i18n";
 
 /**
  * Search the signed-in user's active workspace data. `signal` lets the search
@@ -24,7 +25,7 @@ export async function searchWorkspace(
   });
   return requestJson(`${SEARCH_BASE_PATH}/${encodeURIComponent(userId)}?${params.toString()}`, {
     schema: WorkspaceSearchResultListSchema,
-    fallbackMessage: "Failed to search workspace",
+    fallbackMessage: i18n.t("common:errors.api.failedSearchWorkspace"),
     signal,
   });
 }

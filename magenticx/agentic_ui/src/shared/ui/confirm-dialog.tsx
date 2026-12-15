@@ -1,5 +1,6 @@
 import { type ReactNode, useState } from "react";
 import { AlertTriangle, Loader2 } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 import {
   Dialog,
@@ -32,8 +33,8 @@ export function ConfirmDialog({
   onOpenChange,
   title,
   description,
-  confirmLabel = "Delete",
-  cancelLabel = "Cancel",
+  confirmLabel: confirmLabelProp,
+  cancelLabel: cancelLabelProp,
   destructive = true,
   onConfirm,
 }: {
@@ -47,6 +48,9 @@ export function ConfirmDialog({
   /** Resolves when the action is done; the dialog closes on success only. */
   onConfirm: () => Promise<void> | void;
 }) {
+  const { t } = useTranslation("common");
+  const confirmLabel = confirmLabelProp ?? t("actions.delete");
+  const cancelLabel = cancelLabelProp ?? t("actions.cancel");
   const [busy, setBusy] = useState(false);
 
   const confirm = async () => {

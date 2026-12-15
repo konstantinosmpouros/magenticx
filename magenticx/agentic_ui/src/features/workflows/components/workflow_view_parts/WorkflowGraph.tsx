@@ -42,6 +42,7 @@ import { WorkflowNodeCard } from "../workflow_parts/WorkflowNodeCard";
 import { ZoomPill } from "../builder/builder_parts/ZoomPill";
 import { CanvasContextMenu } from "../builder/builder_parts/CanvasContextMenu";
 import { CanvasMenuSheet } from "../builder/builder_parts/CanvasMenuSheet";
+import { useTranslation } from "react-i18next";
 
 // The workflow view's graph: the spec drawn read-only with React Flow (lazy:
 // this module, the library and its stylesheets load the first time a workflow
@@ -75,11 +76,6 @@ const EDGE_TYPES: EdgeTypes = { [WORKFLOW_EDGE_TYPE]: WorkflowEdge };
 /** The run view picks nothing: the menu's target is a step or the canvas. */
 const NO_SELECTION: WorkflowBuilderSelection = { nodes: [], edges: [] };
 
-const ARIA_LABELS = {
-  "node.a11yDescription.default": "Press Enter to show this node's latest execution.",
-  "node.a11yDescription.keyboardDisabled": "Press Enter to show this node's latest execution.",
-  "controls.ariaLabel": "Zoom controls",
-};
 
 export type WorkflowGraphProps = {
   spec: WorkflowSpec;
@@ -137,6 +133,16 @@ function GraphCanvas({
   onFollow,
   menu,
 }: WorkflowGraphProps) {
+  const { t } = useTranslation("workflows");
+  // React Flow's own screen-reader strings, in the language on screen.
+  const ariaLabels = React.useMemo(
+    () => ({
+      "node.a11yDescription.default": t("graph.a11yNode"),
+      "node.a11yDescription.keyboardDisabled": t("graph.a11yNode"),
+      "controls.ariaLabel": t("graph.zoomControls"),
+    }),
+    [t],
+  );
   const reduceMotion = useReducedMotion() ?? false;
   const flow = useReactFlow();
   const { fitView, setViewport } = flow;
@@ -370,7 +376,7 @@ function GraphCanvas({
         deleteKeyCode={null}
         selectionKeyCode={null}
         multiSelectionKeyCode={null}
-        ariaLabelConfig={ARIA_LABELS}
+        ariaLabelConfig={ariaLabels}
         // MIT licensed; the attribution stays (React Flow asks that only Pro
         // subscribers remove it), restyled to sit quietly in a corner.
         proOptions={{ hideAttribution: false }}
@@ -409,7 +415,7 @@ function GraphCanvas({
             data-testid="workflow-camera-follow"
           >
             <LocateFixed className="h-3.5 w-3.5 text-primary" aria-hidden />
-            Follow
+            {t("graph.follow")}
           </motion.button>
         ) : null}
       </AnimatePresence>

@@ -40,13 +40,19 @@ export function caretLineCenter(column: HTMLElement, index: number): number | nu
   return rect.top - box.top + margin + padding + line / 2;
 }
 
-/** What the Ask panel's caption calls a block ("Ask about this heading"). */
-export function blockNoun(node: TElement | undefined): string {
+/** The kinds of block the Ask panel's caption names. */
+export type BlockNoun = "paragraph" | "listItem" | "heading" | "quote" | "codeBlock" | "table";
+
+/**
+ * What the Ask panel's caption calls a block: a kind, whose whole caption
+ * ("Ask about this heading") is the "canvas" key `ask.about.<kind>`.
+ */
+export function blockNoun(node: TElement | undefined): BlockNoun {
   if (!node) return "paragraph";
-  if (node.listStyleType) return "list item";
+  if (node.listStyleType) return "listItem";
   if (headingLevel(node.type) !== null) return "heading";
   if (node.type === KEYS.blockquote) return "quote";
-  if (node.type === KEYS.codeBlock) return "code block";
+  if (node.type === KEYS.codeBlock) return "codeBlock";
   if (node.type === KEYS.table) return "table";
   return "paragraph";
 }

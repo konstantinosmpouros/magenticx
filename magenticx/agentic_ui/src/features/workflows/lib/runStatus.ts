@@ -5,6 +5,7 @@
  * - **live** — not over yet: active, or paused on an approval (`waiting`);
  * - **terminal** — over for good.
  */
+import { i18n } from "@/shared/lib/i18n";
 import type { WorkflowRunStatus } from "@/shared/lib/types";
 
 export const ACTIVE_RUN_STATUSES: ReadonlySet<WorkflowRunStatus> = new Set(["queued", "running"]);
@@ -25,6 +26,5 @@ export const isActiveRunStatus = (status: WorkflowRunStatus | null | undefined):
 export const isLiveRunStatus = (status: WorkflowRunStatus | null | undefined): boolean =>
   !!status && LIVE_RUN_STATUSES.has(status);
 
-/** What a start answered with 409 (the workflow already has a live run) reads as. */
-export const LIVE_RUN_MESSAGE =
-  "This workflow already has a run in progress. Wait for it to finish, or cancel it.";
+/** What a start answered with 409 (the workflow already has a live run) reads as, in the interface language. */
+export const liveRunMessage = (): string => i18n.t("workflows:run.alreadyLive");

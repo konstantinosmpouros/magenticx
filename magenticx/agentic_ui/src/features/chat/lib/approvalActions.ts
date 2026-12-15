@@ -26,6 +26,7 @@ import {
   isGenericHitlDescription,
   type HitlActionRequest,
 } from "@/features/inference/hitl";
+import { i18n } from "@/shared/lib/i18n";
 import type { HitlActionDecision } from "@/shared/lib/types";
 
 import type { McpToolOrigin, McpToolOriginOf } from "./mcpToolDirectory";
@@ -101,10 +102,7 @@ const num = (args: ToolArgs, key: string): number | null =>
 /** Lines in a text; a file's final newline ends its last line, it does not start one. */
 const lineCount = (text: string): number => (text ? text.replace(/\n$/, "").split("\n").length : 0);
 
-const plural = (count: number, one: string, many = `${one}s`): string =>
-  `${count} ${count === 1 ? one : many}`;
-
-const shortId = (id: string): string => (id ? `task ${id.slice(0, 8)}` : "");
+const shortId = (id: string): string => (id ? i18n.t("chat:approvalAction.taskId", { id: id.slice(0, 8) }) : "");
 
 /** `https://www.docs.tavily.com/x` → `docs.tavily.com`; anything unparsable as written. */
 const hostOf = (url: string): string => {
@@ -136,7 +134,7 @@ const LANGUAGE_NAMES: Record<string, string> = {
   dockerfile: "Dockerfile",
 };
 const languageName = (language: string): string =>
-  LANGUAGE_NAMES[language] ?? (language === "text" ? "Text file" : humaniseName(language));
+  LANGUAGE_NAMES[language] ?? (language === "text" ? i18n.t("chat:approvalAction.textFile") : humaniseName(language));
 
 /**
  * One argument as a short line of text: strings as written, a list of plain
@@ -188,9 +186,9 @@ const BUILT_IN: Record<string, (a: ToolArgs) => Presented> = {
       icon: Pencil,
       tone: "neutral",
       // Worded as its step is ("Write rotation.md"); the full path is the step's hover.
-      verb: path ? "Write" : "Write a file",
+      verb: path ? i18n.t("chat:approvalAction.write") : i18n.t("chat:approvalAction.writeFile"),
       subject: path ? { text: basename(path), style: "plain" } : undefined,
-      meta: [languageName(language), plural(lines, "line")],
+      meta: [languageName(language), i18n.t("chat:approvalAction.lines", { count: lines })],
       stats: { add: lines, del: 0 },
       detail: content ? { kind: "code", code: content, language } : undefined,
     };
@@ -202,9 +200,9 @@ const BUILT_IN: Record<string, (a: ToolArgs) => Presented> = {
     return {
       icon: Pencil,
       tone: "neutral",
-      verb: path ? "Edit" : "Edit a file",
+      verb: path ? i18n.t("chat:approvalAction.edit") : i18n.t("chat:approvalAction.editFile"),
       subject: path ? { text: path, style: "mono" } : undefined,
-      meta: [a.replace_all === true ? "every occurrence" : "one change"],
+      meta: [a.replace_all === true ? i18n.t("chat:approvalAction.everyOccurrence") : i18n.t("chat:approvalAction.oneChange")],
       stats: { add: lineCount(after), del: lineCount(before) },
       detail: before || after ? { kind: "diff", before, after } : undefined,
     };
@@ -215,36 +213,39 @@ const BUILT_IN: Record<string, (a: ToolArgs) => Presented> = {
     return {
       icon: BookOpen,
       tone: "neutral",
-      verb: "Read",
-      subject: { text: str(a, "file_path") || "a file", style: str(a, "file_path") ? "mono" : "plain" },
-      meta: [offset ? `from line ${offset}` : "", limit ? plural(limit, "line") : ""].filter(Boolean),
+      verb: i18n.t("chat:approvalAction.read"),
+      subject: { text: str(a, "file_path") || i18n.t("chat:approvalAction.aFile"), style: str(a, "file_path") ? "mono" : "plain" },
+      meta: [
+        offset ? i18n.t("chat:approvalAction.fromLine", { line: offset }) : "",
+        limit ? i18n.t("chat:approvalAction.lines", { count: limit }) : "",
+      ].filter(Boolean),
     };
   },
   ls: (a) => ({
     icon: FolderOpen,
     tone: "neutral",
-    verb: "List the folder",
+    verb: i18n.t("chat:approvalAction.listFolder"),
     subject: { text: str(a, "path") || "/", style: "mono" },
     meta: [],
   }),
   glob: (a) => ({
     icon: Search,
     tone: "neutral",
-    verb: "Find files matching",
+    verb: i18n.t("chat:approvalAction.findFiles"),
     subject: { text: str(a, "pattern"), style: "mono" },
-    meta: [str(a, "path") ? `in ${str(a, "path")}` : ""].filter(Boolean),
+    meta: [str(a, "path") ? i18n.t("chat:approvalAction.inPath", { path: str(a, "path") }) : ""].filter(Boolean),
   }),
   grep: (a) => ({
     icon: Search,
     tone: "neutral",
-    verb: "Search the files for",
+    verb: i18n.t("chat:approvalAction.searchFiles"),
     subject: { text: str(a, "pattern"), style: "mono" },
-    meta: [str(a, "path") ? `in ${str(a, "path")}` : "", str(a, "glob")].filter(Boolean),
+    meta: [str(a, "path") ? i18n.t("chat:approvalAction.inPath", { path: str(a, "path") }) : "", str(a, "glob")].filter(Boolean),
   }),
   view_image: (a) => ({
     icon: Image,
     tone: "neutral",
-    verb: "Look at the image",
+    verb: i18n.t("chat:approvalAction.lookImage"),
     subject: str(a, "path") ? { text: str(a, "path"), style: "mono" } : undefined,
     meta: [],
   }),
@@ -253,69 +254,73 @@ const BUILT_IN: Record<string, (a: ToolArgs) => Presented> = {
   execute: (a) => ({
     icon: SquareTerminal,
     tone: "warning",
-    verb: "Run a command",
+    verb: i18n.t("chat:approvalAction.runCommand"),
     // The box has no network (`--network none`, docs/flows/sandboxed-execution.md).
-    meta: ["in the sandbox", "no network"],
+    meta: [i18n.t("chat:approvalAction.inSandbox"), i18n.t("chat:approvalAction.noNetwork")],
     detail: str(a, "command") ? { kind: "terminal", command: str(a, "command") } : undefined,
   }),
   task: (a) => ({
     icon: Bot,
     tone: "info",
-    verb: `Hand off to the ${subagentName(str(a, "subagent_type") || "general-purpose")} sub-agent`,
+    verb: i18n.t("chat:approvalAction.handOff", {
+      name: subagentName(str(a, "subagent_type") || "general-purpose"),
+    }),
     meta: [],
     detail: markdown(str(a, "description")),
   }),
   start_async_task: (a) => ({
     icon: Bot,
     tone: "info",
-    verb: `Start the ${subagentName(str(a, "subagent_type") || "general-purpose")} sub-agent`,
-    meta: ["runs in the background"],
+    verb: i18n.t("chat:approvalAction.startSubagent", {
+      name: subagentName(str(a, "subagent_type") || "general-purpose"),
+    }),
+    meta: [i18n.t("chat:approvalAction.inBackground")],
     detail: markdown(str(a, "description")),
   }),
   update_async_task: (a) => ({
     icon: Bot,
     tone: "info",
-    verb: "Send new instructions to a sub-agent",
+    verb: i18n.t("chat:approvalAction.sendInstructions"),
     meta: [shortId(str(a, "task_id"))].filter(Boolean),
     detail: markdown(str(a, "message")),
   }),
   check_async_task: (a) => ({
     icon: Activity,
     tone: "neutral",
-    verb: "Check on a sub-agent",
+    verb: i18n.t("chat:approvalAction.checkSubagent"),
     meta: [shortId(str(a, "task_id"))].filter(Boolean),
   }),
   list_async_tasks: () => ({
     icon: ListChecks,
     tone: "neutral",
-    verb: "List the background sub-agents",
+    verb: i18n.t("chat:approvalAction.listSubagents"),
     meta: [],
   }),
   cancel_async_task: (a) => ({
     icon: CircleStop,
     tone: "danger",
-    verb: "Stop a sub-agent",
-    meta: [shortId(str(a, "task_id")), "its work so far is kept"].filter(Boolean),
+    verb: i18n.t("chat:approvalAction.stopSubagent"),
+    meta: [shortId(str(a, "task_id")), i18n.t("chat:approvalAction.workKept")].filter(Boolean),
   }),
   remember: (a) => ({
     icon: Brain,
     tone: "neutral",
-    verb: str(a, "name") ? "Remember" : "Save a memory",
+    verb: str(a, "name") ? i18n.t("chat:approvalAction.remember") : i18n.t("chat:approvalAction.saveMemory"),
     subject: str(a, "name") ? { text: str(a, "name"), style: "quote" } : undefined,
-    meta: ["for future chats"],
+    meta: [i18n.t("chat:approvalAction.futureChats")],
     detail: markdown(str(a, "content")),
   }),
   forget: (a) => ({
     icon: Trash2,
     tone: "danger",
-    verb: str(a, "name") ? "Forget" : "Forget a memory",
+    verb: str(a, "name") ? i18n.t("chat:approvalAction.forget") : i18n.t("chat:approvalAction.forgetMemory"),
     subject: str(a, "name") ? { text: str(a, "name"), style: "quote" } : undefined,
-    meta: ["removed from memory for good"],
+    meta: [i18n.t("chat:approvalAction.removedForGood")],
   }),
   search_past_conversations: (a) => ({
     icon: MessageSquareText,
     tone: "neutral",
-    verb: str(a, "query") ? "Search your past chats for" : "Search your past chats",
+    verb: str(a, "query") ? i18n.t("chat:approvalAction.searchPastFor") : i18n.t("chat:approvalAction.searchPast"),
     subject: str(a, "query") ? { text: str(a, "query"), style: "quote" } : undefined,
     meta: [],
   }),
@@ -326,9 +331,9 @@ const BUILT_IN: Record<string, (a: ToolArgs) => Presented> = {
     return {
       icon: Sparkles,
       tone: "neutral",
-      verb: str(a, "name") ? "Create the skill" : "Create a skill",
+      verb: str(a, "name") ? i18n.t("chat:approvalAction.createNamedSkill") : i18n.t("chat:approvalAction.createSkill"),
       subject: str(a, "name") ? { text: str(a, "name"), style: "quote" } : undefined,
-      meta: [str(a, "description"), files.length ? plural(files.length + 1, "file") : ""].filter(Boolean),
+      meta: [str(a, "description"), files.length ? i18n.t("chat:approvalAction.files", { count: files.length + 1 }) : ""].filter(Boolean),
       detail: markdown(str(a, "instructions")),
     };
   },
@@ -358,14 +363,14 @@ const TAVILY: Record<string, (a: ToolArgs, via: string) => Presented> = {
     return {
       icon: Globe,
       tone: "info",
-      verb: "Search the web for",
+      verb: i18n.t("chat:approvalAction.searchWeb"),
       subject: { text: str(a, "query"), style: "quote" },
       meta: [
         via,
-        results ? plural(results, "result") : "",
-        a.search_depth === "advanced" ? "deep search" : "",
+        results ? i18n.t("chat:approvalAction.results", { count: results }) : "",
+        a.search_depth === "advanced" ? i18n.t("chat:approvalAction.deepSearch") : "",
         str(a, "topic") && str(a, "topic") !== "general" ? str(a, "topic") : "",
-        str(a, "time_range") ? `past ${str(a, "time_range")}` : "",
+        str(a, "time_range") ? i18n.t("chat:approvalAction.pastRange", { range: str(a, "time_range") }) : "",
       ].filter(Boolean),
     };
   },
@@ -374,9 +379,12 @@ const TAVILY: Record<string, (a: ToolArgs, via: string) => Presented> = {
     return {
       icon: FileSearch,
       tone: "info",
-      verb: urls.length === 1 ? "Read the page" : `Read ${plural(urls.length, "web page")}`,
+      verb:
+        urls.length === 1
+          ? i18n.t("chat:approvalAction.readPage")
+          : i18n.t("chat:approvalAction.readPages", { count: urls.length }),
       subject: urls.length === 1 ? { text: hostOf(urls[0]), style: "plain" } : undefined,
-      meta: [via, a.extract_depth === "advanced" ? "full text" : ""].filter(Boolean),
+      meta: [via, a.extract_depth === "advanced" ? i18n.t("chat:approvalAction.fullText") : ""].filter(Boolean),
       detail: urls.length > 1 ? { kind: "urls", urls } : undefined,
     };
   },
@@ -386,11 +394,13 @@ const TAVILY: Record<string, (a: ToolArgs, via: string) => Presented> = {
     return {
       icon: Globe,
       tone: "info",
-      verb: "Crawl",
+      verb: i18n.t("chat:approvalAction.crawl"),
       subject: { text: hostOf(str(a, "url")), style: "plain" },
-      meta: [via, depth ? `${plural(depth, "level")} deep` : "", limit ? `up to ${plural(limit, "page")}` : ""].filter(
-        Boolean,
-      ),
+      meta: [
+        via,
+        depth ? i18n.t("chat:approvalAction.levelsDeep", { count: depth }) : "",
+        limit ? i18n.t("chat:approvalAction.upToPages", { count: limit }) : "",
+      ].filter(Boolean),
       detail: markdown(str(a, "instructions")),
     };
   },
@@ -399,9 +409,9 @@ const TAVILY: Record<string, (a: ToolArgs, via: string) => Presented> = {
     return {
       icon: MapIcon,
       tone: "info",
-      verb: "Map the pages of",
+      verb: i18n.t("chat:approvalAction.mapPages"),
       subject: { text: hostOf(str(a, "url")), style: "plain" },
-      meta: [via, limit ? `up to ${plural(limit, "link")}` : ""].filter(Boolean),
+      meta: [via, limit ? i18n.t("chat:approvalAction.upToLinks", { count: limit }) : ""].filter(Boolean),
     };
   },
 };
@@ -422,13 +432,13 @@ const presentMcp = (name: string, args: unknown, origin: McpToolOrigin | null): 
   // The server's own mark fills the tile, whichever sentence the call reads as.
   const mark = origin ? { server: { name: origin.serverName, logo: origin.logo, site: origin.site } } : {};
   const tavily = TAVILY[key];
-  if (tavily && a) return { ...tavily(a, `via ${server ?? "Tavily"}`), ...mark };
+  if (tavily && a) return { ...tavily(a, i18n.t("chat:approvalAction.via", { server: server ?? "Tavily" })), ...mark };
   if (!server) return null;
   return {
     icon: Plug,
     tone: origin?.destructive ? "danger" : origin?.readOnly ? "neutral" : "warning",
     verb: humaniseName(tool),
-    meta: [`via ${server}`],
+    meta: [i18n.t("chat:approvalAction.via", { server })],
     detail: argsDetail(args),
     ...mark,
   };
@@ -451,7 +461,7 @@ export const presentApprovalAction = (request: HitlActionRequest, originOf?: Mcp
 
   let presented: Presented;
   if (!tool) {
-    presented = { icon: Wrench, tone: "neutral", verb: "Let the agent continue", meta: [], detail: argsDetail(request.args) };
+    presented = { icon: Wrench, tone: "neutral", verb: i18n.t("chat:approvalAction.letContinue"), meta: [], detail: argsDetail(request.args) };
   } else if (args && BUILT_IN[tool]) {
     presented = BUILT_IN[tool](args);
   } else {
@@ -491,7 +501,7 @@ export const presentApprovalActions = (content: unknown, originOf?: McpToolOrigi
       tool: "",
       icon: Wrench,
       tone: "neutral",
-      verb: "Let the agent continue",
+      verb: i18n.t("chat:approvalAction.letContinue"),
       meta: [],
       detail: question?.trim() ? markdown(question) : argsDetail(value),
     },

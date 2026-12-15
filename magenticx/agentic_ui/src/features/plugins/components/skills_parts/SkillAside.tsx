@@ -1,4 +1,5 @@
 import { FileLock2, GitCommitHorizontal, Lock, ShieldCheck, SquareTerminal } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 import { DangerButton, InfoCard } from "@/shared/ui/surfaces";
 import { cn } from "@/shared/lib/utils";
@@ -28,31 +29,32 @@ export function SkillAside({
   assignments: AgentSkillAssignments;
   onRemove?: () => void;
 }) {
+  const { t } = useTranslation(["plugins", "common"]);
   const { selections, isLoading, isToggling, toggleSkill } = assignments;
   const onAgent = (agentId: string) => Boolean(selections[agentId]?.includes(model.name));
   const enabledOn = model.added ? agents.filter((agent) => onAgent(agent.id)).length : 0;
 
   return (
     <aside className="min-w-0 space-y-6">
-      <InfoCard title="Details" className="[&>div:last-child]:mt-3">
+      <InfoCard title={t("skillAside.details")} className="[&>div:last-child]:mt-3">
         <AsideRows>
-          <AsideLine label="Enabled on">
+          <AsideLine label={t("skillAside.enabledOn")}>
             <span className="inline-flex items-center gap-1.5">
               <span
                 aria-hidden
                 className={cn("h-1.5 w-1.5 rounded-full", enabledOn ? "bg-success" : "bg-muted-foreground/40")}
               />
-              {enabledOn ? `${enabledOn} of ${agents.length} ${agents.length === 1 ? "agent" : "agents"}` : "Not on any agent"}
+              {enabledOn ? t("skillAside.agentsOn", { on: enabledOn, count: agents.length }) : t("agents.none")}
             </span>
           </AsideLine>
-          <AsideLine label="Source">{model.custom ? "Custom" : (model.sourceLabel ?? "Catalogue")}</AsideLine>
+          <AsideLine label={t("skillAside.source")}>{model.custom ? t("installed.custom") : (model.sourceLabel ?? t("installed.catalogue"))}</AsideLine>
           {model.commit ? (
-            <AsideLine label="Pinned commit" mono>
+            <AsideLine label={t("skillAside.pinnedCommit")} mono>
               {shortVersion(model.commit)}
             </AsideLine>
           ) : null}
-          {model.licence ? <AsideLine label="Licence">{model.licence}</AsideLine> : null}
-          {files ? <AsideLine label="Size">{folderSize(files)}</AsideLine> : null}
+          {model.licence ? <AsideLine label={t("skillAside.licence")}>{model.licence}</AsideLine> : null}
+          {files ? <AsideLine label={t("skillAside.size")}>{folderSize(files)}</AsideLine> : null}
         </AsideRows>
       </InfoCard>
 
@@ -68,42 +70,42 @@ export function SkillAside({
         onToggle={(agentId) => void toggleSkill(agentId, model.name)}
       />
 
-      <InfoCard title="Security" className="[&>div:last-child]:mt-3">
+      <InfoCard title={t("aside.security")} className="[&>div:last-child]:mt-3">
         <AsideRows>
           {model.custom ? (
             <>
-              <SecurityRow icon={Lock} title="Only you" text="Visible to you and loaded only by your agents." />
-              <SecurityRow icon={FileLock2} title="Stored in your account" text="Its files never leave your library." />
+              <SecurityRow icon={Lock} title={t("skillAside.onlyYou")} text={t("skillAside.onlyYouText")} />
+              <SecurityRow icon={FileLock2} title={t("skillAside.stored")} text={t("skillAside.storedText")} />
             </>
           ) : (
             <>
               <SecurityRow
                 icon={ShieldCheck}
-                title="Verified file by file"
-                text="Downloaded from an allowlisted source and checked before it is stored."
+                title={t("skillAside.verified")}
+                text={t("skillAside.verifiedText")}
               />
               <SecurityRow
                 icon={GitCommitHorizontal}
-                title="Pinned to one commit"
-                text="An upstream change does not reach your agents unseen."
+                title={t("skillAside.pinned")}
+                text={t("skillAside.pinnedText")}
               />
             </>
           )}
           <SecurityRow
             icon={SquareTerminal}
-            title="Scripts run in the sandbox"
-            text="Anything the skill runs goes through a throwaway sandbox, never the server."
+            title={t("skillAside.sandbox")}
+            text={t("skillAside.sandboxText")}
           />
         </AsideRows>
       </InfoCard>
 
       {model.added && onRemove ? (
         <InfoCard
-          title="Remove"
-          description={`Takes ${model.name} off every agent${model.custom ? " and deletes it" : ""}.`}
+          title={t("common:actions.remove")}
+          description={t(model.custom ? "skillAside.removeCustom" : "skillAside.remove", { name: model.name })}
           className="[&>div:last-child]:mt-3"
         >
-          <DangerButton onClick={onRemove}>Remove {model.name}</DangerButton>
+          <DangerButton onClick={onRemove}>{t("aside.removeNamed", { name: model.name })}</DangerButton>
         </InfoCard>
       ) : null}
     </aside>

@@ -2,10 +2,11 @@ import { FolderOpen, Puzzle, Search, Workflow } from "lucide-react";
 
 import { PROVIDERS_TAB } from "@/shared/lib/consts";
 import type { TourStep } from "@/shared/lib/types";
+import { i18n } from "@/shared/lib/i18n";
 
 /**
- * The pet-led tour's steps, in order (plan 49, Phase D; English only,
- * decision 7). Each lights the element(s) carrying its `data-tour` value; a
+ * The pet-led tour's steps, in order (plan 49, Phase D). Their words come
+ * from the `onboarding` catalogue at render (plan 54). Each lights the element(s) carrying its `data-tour` value; a
  * step whose target is not on screen is skipped (TourLayer), so a missing
  * button never strands the tour.
  */
@@ -13,8 +14,12 @@ export const TOUR_STEPS: TourStep[] = [
   {
     id: "composer",
     target: "composer",
-    title: "Ask me anything",
-    body: "Type here, or drop in files and images. Enter sends; Shift+Enter starts a new line.",
+    get title() {
+      return i18n.t("onboarding:tour.composer.title");
+    },
+    get body() {
+      return i18n.t("onboarding:tour.composer.body");
+    },
     side: "top",
     pet: "speaking",
     radius: 28,
@@ -23,8 +28,12 @@ export const TOUR_STEPS: TourStep[] = [
   {
     id: "agent",
     target: "agent",
-    title: "Pick who answers",
-    body: "Each agent has its own tools, skills and memory. Switch any time, even mid-chat.",
+    get title() {
+      return i18n.t("onboarding:tour.agent.title");
+    },
+    get body() {
+      return i18n.t("onboarding:tour.agent.body");
+    },
     side: "bottom",
     pet: "listening",
     radius: 14,
@@ -33,8 +42,12 @@ export const TOUR_STEPS: TourStep[] = [
   {
     id: "approval",
     target: "approval",
-    title: "You stay in charge",
-    body: "Choose what an agent may do on its own. Anything that changes things can wait for your OK.",
+    get title() {
+      return i18n.t("onboarding:tour.approval.title");
+    },
+    get body() {
+      return i18n.t("onboarding:tour.approval.body");
+    },
     side: "bottom",
     pet: "thinking",
     radius: 12,
@@ -42,8 +55,12 @@ export const TOUR_STEPS: TourStep[] = [
   {
     id: "voice",
     target: "voice",
-    title: "Or just talk",
-    body: "Voice mode lets you speak with me — I listen and answer out loud.",
+    get title() {
+      return i18n.t("onboarding:tour.voice.title");
+    },
+    get body() {
+      return i18n.t("onboarding:tour.voice.body");
+    },
     side: "bottom",
     pet: "speaking",
     radius: 16,
@@ -51,8 +68,12 @@ export const TOUR_STEPS: TourStep[] = [
   {
     id: "private",
     target: "private",
-    title: "Private chats",
-    body: "Nothing goes to your history or memory. I even put on a disguise for these.",
+    get title() {
+      return i18n.t("onboarding:tour.private.title");
+    },
+    get body() {
+      return i18n.t("onboarding:tour.private.body");
+    },
     side: "left",
     pet: "surprised",
     radius: 999,
@@ -63,8 +84,12 @@ export const TOUR_STEPS: TourStep[] = [
     target: "history",
     // The chat list as drawn: its section labels and rows, not the empty space below them.
     within: "[data-sidebar=group-label], [data-sidebar=menu-button]",
-    title: "Your chats",
-    body: "Everything you've talked about lives here. Pin the ones you come back to.",
+    get title() {
+      return i18n.t("onboarding:tour.history.title");
+    },
+    get body() {
+      return i18n.t("onboarding:tour.history.body");
+    },
     side: "right",
     pet: "happy",
     padding: 6,
@@ -75,12 +100,46 @@ export const TOUR_STEPS: TourStep[] = [
   {
     id: "workspace",
     target: "workspace",
-    title: "Your workspace",
+    get title() {
+      return i18n.t("onboarding:tour.workspace.title");
+    },
     body: [
-      { icon: Search, name: "Search", what: "every chat you've had" },
-      { icon: FolderOpen, name: "Artifacts", what: "every file your agents made" },
-      { icon: Puzzle, name: "Plugins", what: "skills and your own MCP servers" },
-      { icon: Workflow, name: "Automations", what: "scheduled runs and workflows" },
+      {
+        icon: Search,
+        get name() {
+          return i18n.t("onboarding:tour.workspaceRows.search.name");
+        },
+        get what() {
+          return i18n.t("onboarding:tour.workspaceRows.search.what");
+        },
+      },
+      {
+        icon: FolderOpen,
+        get name() {
+          return i18n.t("onboarding:tour.workspaceRows.artifacts.name");
+        },
+        get what() {
+          return i18n.t("onboarding:tour.workspaceRows.artifacts.what");
+        },
+      },
+      {
+        icon: Puzzle,
+        get name() {
+          return i18n.t("onboarding:tour.workspaceRows.plugins.name");
+        },
+        get what() {
+          return i18n.t("onboarding:tour.workspaceRows.plugins.what");
+        },
+      },
+      {
+        icon: Workflow,
+        get name() {
+          return i18n.t("onboarding:tour.workspaceRows.automations.name");
+        },
+        get what() {
+          return i18n.t("onboarding:tour.workspaceRows.automations.what");
+        },
+      },
     ],
     side: "right",
     pet: "thinking",
@@ -91,8 +150,12 @@ export const TOUR_STEPS: TourStep[] = [
   {
     id: "agents",
     target: "agents",
-    title: "Build your own agents",
-    body: "Give an agent a job, tools and instructions — and soon a pet of its own, designed by you.",
+    get title() {
+      return i18n.t("onboarding:tour.agents.title");
+    },
+    get body() {
+      return i18n.t("onboarding:tour.agents.body");
+    },
     side: "right",
     pet: "happy",
     radius: 10,
@@ -102,8 +165,12 @@ export const TOUR_STEPS: TourStep[] = [
   {
     id: "menu",
     target: "menu",
-    title: "Everything else is in here",
-    body: "Your chats, search, files, plugins, automations, agents and settings.",
+    get title() {
+      return i18n.t("onboarding:tour.menu.title");
+    },
+    get body() {
+      return i18n.t("onboarding:tour.menu.body");
+    },
     side: "bottom",
     pet: "happy",
     radius: 999,
@@ -112,8 +179,12 @@ export const TOUR_STEPS: TourStep[] = [
   {
     id: "profile",
     target: "profile",
-    title: "Make it yours",
-    body: "Settings, memory, usage and themes.",
+    get title() {
+      return i18n.t("onboarding:tour.profile.title");
+    },
+    get body() {
+      return i18n.t("onboarding:tour.profile.body");
+    },
     side: "right",
     pet: "happy",
     radius: 12,
@@ -126,15 +197,21 @@ export const TOUR_STEPS: TourStep[] = [
     // out never moves the steps before it.
     id: "providers",
     target: "providers",
-    title: "Add your model provider",
-    body: "Agents run on your own keys. Add your OpenAI key (or Anthropic, Google, xAI) — it's tested and turned on for you.",
+    get title() {
+      return i18n.t("onboarding:tour.providers.title");
+    },
+    get body() {
+      return i18n.t("onboarding:tour.providers.body");
+    },
     side: "bottom",
     pet: "listening",
     radius: 22,
     sidebar: false,
     settings: PROVIDERS_TAB,
     needsProvider: true,
-    cta: "Got it",
+    get cta() {
+      return i18n.t("onboarding:cta.gotIt");
+    },
   },
 ];
 
@@ -150,4 +227,4 @@ export function stepsFor(phone: boolean, hasProvider = false): TourStep[] {
 
 /** The line the pet leaves with, once the last step is done. */
 export const goodbyeLine = (firstName: string) =>
-  firstName ? `You're all set, ${firstName}. Say hi!` : "You're all set. Say hi!";
+  firstName ? i18n.t("onboarding:tour.goodbyeNamed", { name: firstName }) : i18n.t("onboarding:tour.goodbye");

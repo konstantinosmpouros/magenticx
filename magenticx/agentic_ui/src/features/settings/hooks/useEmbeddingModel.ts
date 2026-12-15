@@ -2,6 +2,7 @@ import { useCallback } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { getEmbeddingModel, setEmbeddingModel } from "@/shared/lib/api";
+import { i18n } from "@/shared/lib/i18n";
 import { toastError } from "@/shared/lib/toast";
 import type { EmbeddingModelChoice } from "@/shared/lib/types";
 import { toast } from "@/shared/hooks/use-toast";
@@ -41,7 +42,7 @@ export function useEmbeddingModel(userId: string | null) {
         const next = await setEmbeddingModel(userId, spec);
         queryClient.setQueryData<EmbeddingModelChoice>(embeddingModelKey(userId), next);
       } catch (error) {
-        toastError(toast, "Couldn't change the search model", error);
+        toastError(toast, i18n.t("settings:searchModel.row.changeFailed"), error);
         throw error;
       }
     },

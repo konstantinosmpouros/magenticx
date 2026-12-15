@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { NotebookPen } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 import { PremiumModalShell } from "@/shared/ui/premium-modal-shell";
 import { CUSTOM_INSTRUCTIONS_LIMITS } from "@/shared/lib/consts";
@@ -50,6 +51,7 @@ export default function CustomInstructionsDialog({
   saving = false,
   onSave,
 }: CustomInstructionsDialogProps) {
+  const { t } = useTranslation(["settings", "common"]);
   const reduceMotion = useReducedMotion();
   const [draft, setDraft] = useState<CustomInstructions>(value);
 
@@ -79,7 +81,7 @@ export default function CustomInstructionsDialog({
     <PremiumModalShell
       open={open}
       onClose={onClose}
-      closeLabel="Close custom instructions"
+      closeLabel={t("customInstructions.close")}
       className="max-w-xl"
     >
       <div className="flex max-h-[min(46rem,88vh)] flex-col">
@@ -90,10 +92,10 @@ export default function CustomInstructionsDialog({
             </span>
             <div>
               <h3 className="text-xl font-semibold leading-tight tracking-tight text-white">
-                Custom instructions
+                {t("customInstructions.title")}
               </h3>
               <p className="mt-0.5 text-sm text-white/50">
-                Applied to every conversation with your agents.
+                {t("customInstructions.subtitle")}
               </p>
             </div>
           </div>
@@ -102,7 +104,7 @@ export default function CustomInstructionsDialog({
         <div className="mt-5 min-h-0 flex-1 space-y-5 overflow-y-auto px-6 pb-2 md:px-7">
           <motion.div {...fieldMotion(0)}>
             <FieldLabel
-              label="What should the agents call you?"
+              label={t("customInstructions.nickname")}
               count={draft.nickname.length}
               max={CUSTOM_INSTRUCTIONS_LIMITS.nickname}
             />
@@ -111,15 +113,15 @@ export default function CustomInstructionsDialog({
               value={draft.nickname}
               maxLength={CUSTOM_INSTRUCTIONS_LIMITS.nickname}
               onChange={(event) => setField("nickname", event.target.value)}
-              placeholder="Nickname"
-              aria-label="What should the agents call you?"
+              placeholder={t("customInstructions.nicknamePlaceholder")}
+              aria-label={t("customInstructions.nickname")}
               className={inputClass}
             />
           </motion.div>
 
           <motion.div {...fieldMotion(1)}>
             <FieldLabel
-              label="What do you do?"
+              label={t("customInstructions.occupation")}
               count={draft.occupation.length}
               max={CUSTOM_INSTRUCTIONS_LIMITS.occupation}
             />
@@ -128,15 +130,15 @@ export default function CustomInstructionsDialog({
               value={draft.occupation}
               maxLength={CUSTOM_INSTRUCTIONS_LIMITS.occupation}
               onChange={(event) => setField("occupation", event.target.value)}
-              placeholder="Occupation or role"
-              aria-label="What do you do?"
+              placeholder={t("customInstructions.occupationPlaceholder")}
+              aria-label={t("customInstructions.occupation")}
               className={inputClass}
             />
           </motion.div>
 
           <motion.div {...fieldMotion(2)}>
             <FieldLabel
-              label="What traits should the agents have?"
+              label={t("customInstructions.traits")}
               count={draft.traits.length}
               max={CUSTOM_INSTRUCTIONS_LIMITS.traits}
             />
@@ -144,8 +146,8 @@ export default function CustomInstructionsDialog({
               value={draft.traits}
               maxLength={CUSTOM_INSTRUCTIONS_LIMITS.traits}
               onChange={(event) => setField("traits", event.target.value)}
-              placeholder="Describe or select traits — e.g. direct, skeptical, detail-oriented…"
-              aria-label="What traits should the agents have?"
+              placeholder={t("customInstructions.traitsPlaceholder")}
+              aria-label={t("customInstructions.traits")}
               rows={4}
               className={cn(inputClass, "resize-none leading-6")}
             />
@@ -153,7 +155,7 @@ export default function CustomInstructionsDialog({
 
           <motion.div {...fieldMotion(3)}>
             <FieldLabel
-              label="Anything else the agents should know about you?"
+              label={t("customInstructions.about")}
               count={draft.about.length}
               max={CUSTOM_INSTRUCTIONS_LIMITS.about}
             />
@@ -161,8 +163,8 @@ export default function CustomInstructionsDialog({
               value={draft.about}
               maxLength={CUSTOM_INSTRUCTIONS_LIMITS.about}
               onChange={(event) => setField("about", event.target.value)}
-              placeholder="Interests, ongoing projects, values, context worth remembering…"
-              aria-label="Anything else the agents should know about you?"
+              placeholder={t("customInstructions.aboutPlaceholder")}
+              aria-label={t("customInstructions.about")}
               rows={4}
               className={cn(inputClass, "resize-none leading-6")}
             />
@@ -172,16 +174,16 @@ export default function CustomInstructionsDialog({
         <div className="border-t border-white/[0.08] px-6 py-4 md:px-7">
           <div className="flex items-center justify-between gap-4">
             <div className="min-w-0">
-              <p className="text-sm font-semibold text-white/85">Enable for new messages</p>
+              <p className="text-sm font-semibold text-white/85">{t("customInstructions.enable")}</p>
               <p className="mt-0.5 text-xs text-white/45">
-                Turn off to keep the text saved without applying it.
+                {t("customInstructions.enableHint")}
               </p>
             </div>
             <ToggleSwitch
               checked={draft.enabled}
               disabled={saving}
               onToggle={() => setField("enabled", !draft.enabled)}
-              label="Enable custom instructions"
+              label={t("customInstructions.enableLabel")}
             />
           </div>
 
@@ -192,7 +194,7 @@ export default function CustomInstructionsDialog({
               disabled={saving}
               className="h-11 rounded-full border border-white/[0.14] bg-white/[0.06] px-5 text-sm font-semibold text-white shadow-lg transition hover:scale-[1.03] hover:bg-white/[0.1] active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/35 disabled:cursor-not-allowed disabled:opacity-60"
             >
-              Cancel
+              {t("common:actions.cancel")}
             </button>
             <button
               type="button"
@@ -200,7 +202,7 @@ export default function CustomInstructionsDialog({
               disabled={saving}
               className="h-11 rounded-full bg-white px-6 text-sm font-semibold text-black shadow-lg transition hover:scale-[1.03] hover:bg-white/90 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/50 disabled:cursor-not-allowed disabled:opacity-60"
             >
-              {saving ? "Saving…" : "Save"}
+              {saving ? t("customInstructions.saving") : t("common:actions.save")}
             </button>
           </div>
         </div>

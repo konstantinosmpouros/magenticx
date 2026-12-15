@@ -20,6 +20,7 @@
  * `clean` is the proposed text the server holds, as the editor writes it —
  * what "unchanged" compares against (null: the server holds none).
  */
+import { i18n } from "@/shared/lib/i18n";
 import type { CanvasDocumentSuggestion, CanvasSuggestionSaveState } from "@/shared/lib/types";
 
 import { DIRTY_CHECK_DELAY_MS } from "./saveController";
@@ -33,7 +34,7 @@ export interface SuggestionSaverOptions {
 }
 
 const errorText = (error: unknown): string =>
-  error instanceof Error && error.message ? error.message : "The suggestions could not be saved.";
+  error instanceof Error && error.message ? error.message : i18n.t("canvas:suggestions.saveFailedBody");
 
 export class SuggestionSaver {
   private readonly opts: SuggestionSaverOptions;

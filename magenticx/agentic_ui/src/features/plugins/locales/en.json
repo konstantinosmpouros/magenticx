@@ -1,0 +1,662 @@
+{
+  "tools": {
+    "count_one": "{{count}} tool",
+    "count_other": "{{count}} tools",
+    "changesData": "Changes data",
+    "readOnly": "Read-only"
+  },
+  "testErrors": {
+    "unreachable": "Couldn't reach the server. Check the URL and that the server is up.",
+    "address_not_allowed": "That address isn't allowed. Use a public https:// address (port 443), not a local or private one.",
+    "sign_in_failed": "The server turned the key down. Check the authorization token or header.",
+    "oauth_required": "This server signs you in with your account. Connect to continue.",
+    "not_mcp": "Something answered, but it isn't an MCP server. Check the URL's path (often /mcp).",
+    "too_many_tools": "This server offers more tools than we allow (100 per server).",
+    "bad_tool_names": "Some of this server's tool names aren't allowed, so it can't be added.",
+    "timeout": "The server took too long to answer (over 10 seconds).",
+    "generic": "The test didn't pass. Please check the server and try again."
+  },
+  "secret": {
+    "notSet": "Not set",
+    "saved": "Saved",
+    "endsIn": "ends in {{hint}}",
+    "lastUsed": "last used {{when}}",
+    "pasteNew": "Paste the new key",
+    "keepSaved": "Keep saved",
+    "clearedOnSave": "Cleared on save",
+    "undo": "Undo",
+    "replace": "Replace",
+    "clear": "Clear"
+  },
+  "server": {
+    "checked": "Checked {{when}}",
+    "remoteDescription": "A remote MCP server you added by its URL.",
+    "auth": {
+      "oauth": "OAuth sign-in",
+      "key": "API key",
+      "noneOptional": "None, key optional",
+      "none": "None"
+    },
+    "loading": "Loading the server",
+    "missingTitle": "This server isn't here",
+    "missingBody": "It isn't one of your servers or in the catalogue. It may have been removed.",
+    "webSearch": "It searches the web: its results get source citations in answers.",
+    "overview": {
+      "signIn": "You sign in with {{name}} once; agents then act as you, with the access you grant there.",
+      "key": "It needs your own API key. The key is stored encrypted and sent only to this server.",
+      "free": "No account needed.",
+      "freeOptionalKey": "No account needed (a key raises its limits).",
+      "agents": "You choose which agents may use it on each agent's page."
+    }
+  },
+  "categories": {
+    "docs": "Docs",
+    "search": "Web search",
+    "dev": "Developer",
+    "data": "Analytics",
+    "observability": "Observability",
+    "productivity": "Productivity",
+    "comms": "Comms",
+    "content": "Content",
+    "image": "Image",
+    "video": "Video",
+    "audio": "Audio",
+    "3d": "3D",
+    "finance": "Finance",
+    "automation": "Automation",
+    "maps": "Maps & travel"
+  },
+  "key": {
+    "hint": "Sent as “{{header}}” to this server only.",
+    "hintOptional": "Optional: without a key it runs at its free limits. Sent as “{{header}}” to this server only.",
+    "titleNamed": "{{name}} key",
+    "optionalDescription": "A key is optional: it raises the server's limits.",
+    "ownKeyFrom": "Your own API key from {{source}}.",
+    "sentAsHost": "Sent as <code>{{header}}</code>, only to {{host}}. Stored encrypted; agents never see it.",
+    "sentAsServer": "Sent as <code>{{header}}</code>, only to this server. Stored encrypted; agents never see it.",
+    "nextSteps": "Next you see its tools. If they change later, they stop until you review them. Calls leave through our egress proxy.",
+    "optional": "Optional",
+    "paste": "Paste your key",
+    "checking": "Checking",
+    "addWithout": "Add without a key",
+    "connect": "Connect",
+    "save": "Save key",
+    "getYour": "Get your {{name}} key",
+    "opensNewTab": "(opens in a new tab)"
+  },
+  "duplicate": {
+    "fallback": "You already have this server.",
+    "byUrl": "You already have {{name}} (added by URL).",
+    "ariaLabel": "Server already added",
+    "youHave": "You already have {{name}}",
+    "addedByUrl": "(added by URL)",
+    "sameServer": "It's the same server, so adding it again would give every agent each of its tools twice.",
+    "replaceBody": "The catalogue version takes over its key (when it can be moved) and the tools you switched on. The server added by URL is removed.",
+    "replace": "Replace with the catalogue version"
+  },
+  "attention": {
+    "review_one": "{{count}} tool change to review, its tools are paused",
+    "review_other": "{{count}} tool changes to review, its tools are paused",
+    "reviewUnknown": "Its tools changed, they are paused until you review them",
+    "expired": "Sign-in expired, its tools are paused",
+    "notSignedIn": "Not signed in yet",
+    "needsKey": "Needs its API key",
+    "signInRefused": "The server turned the sign-in down",
+    "blocked": "Its address is not allowed",
+    "untested": "Not checked yet: test it so agents can use it"
+  },
+  "tabs": {
+    "browse": "Browse",
+    "installed": "Installed"
+  },
+  "groups": {
+    "featured": "New & noteworthy",
+    "knowledge": "Search & docs",
+    "dev": "Developer tools",
+    "data": "Data & analytics",
+    "work": "Work & communication",
+    "creative": "Creative studio",
+    "business": "Business & travel"
+  },
+  "skillSections": {
+    "new": "New & noteworthy",
+    "developer": "Developer tools",
+    "ai": "AI & GPU",
+    "business": "Business & marketing",
+    "productivity": "Productivity & research",
+    "documents": "Documents & content",
+    "security": "Security"
+  },
+  "kinds": {
+    "mcp": "MCP servers",
+    "skill": "Skills",
+    "connector": "Connectors"
+  },
+  "needs": {
+    "any": {
+      "label": "Anything",
+      "short": "Any"
+    },
+    "free": {
+      "label": "Free, no sign-in",
+      "short": "Free"
+    },
+    "key": {
+      "label": "An API key",
+      "short": "Key"
+    },
+    "sign_in": {
+      "label": "A sign-in",
+      "short": "Sign-in"
+    },
+    "title": "Needs you",
+    "actions": {
+      "review": "Review",
+      "test": "Test",
+      "open": "Open",
+      "signIn": "Sign in",
+      "addKey": "Add key"
+    }
+  },
+  "json": {
+    "errors": {
+      "expectedName": "Expected a name in double quotes, like \"mcpServers\".",
+      "expectedColon": "Expected a colon after the name.",
+      "commaBeforeBrace": "Remove the comma before the closing brace.",
+      "expectedCommaOrBrace": "Expected a comma or a closing brace.",
+      "commaBeforeBracket": "Remove the comma before the closing bracket.",
+      "expectedCommaOrBracket": "Expected a comma or a closing bracket.",
+      "endsEarly": "The file ends too early.",
+      "expectedValue": "Expected a value here.",
+      "trailingText": "Unexpected text after the end of the JSON.",
+      "invalid": "This isn't valid JSON.",
+      "empty": "The file is empty.",
+      "notObject": "The file must be one JSON object, like { \"mcpServers\": { … } }."
+    },
+    "changes": {
+      "add": "Added",
+      "change": "Changed",
+      "remove": "Removed"
+    },
+    "reviewFailed": "The changes could not be reviewed.",
+    "applied": "mcp.json applied",
+    "countAdded_one": "{{count}} added",
+    "nothingChanged": "Nothing changed.",
+    "applyFailed": "Could not apply mcp.json",
+    "loadFailed": "Could not load mcp.json.",
+    "countAdded_other": "{{count}} added",
+    "countChanged_one": "{{count}} changed",
+    "countChanged_other": "{{count}} changed",
+    "countRemoved_one": "{{count}} removed",
+    "countRemoved_other": "{{count}} removed",
+    "editHint": "Paste a snippet from any client (Claude Code, Cursor, VS Code…). Write keys as <code>{{variable}}</code>; a key pasted as text is moved into your encrypted store when you apply.",
+    "valid": "Valid JSON",
+    "lineColumn": "Line {{line}}, column {{column}}: ",
+    "lineOnly": "Line {{line}}: ",
+    "reviewChanges": "Review changes",
+    "review": {
+      "problemsLabel": "Problems in mcp.json",
+      "blocked": "Nothing can be applied yet",
+      "line": "Line {{line}}",
+      "file": "File",
+      "changes": "Changes",
+      "noChanges": "No changes: the file matches your servers.",
+      "keysToAdd": "Keys to add",
+      "keysHint": "The file uses these variables but no value is saved. Left empty, the server is added as “Key needed”.",
+      "pasteValue": "Paste the value",
+      "stepUp": "Applying changes saved keys, so Microsoft asks you to confirm it's you first.",
+      "back": "Back to editing",
+      "apply": "Apply"
+    },
+    "view": {
+      "downloadLabel": "Download mcp.json",
+      "download": "Download",
+      "editLabel": "Edit JSON",
+      "variables": "Variables",
+      "noKeys": "No keys: every server in the file signs in with OAuth or needs none."
+    }
+  },
+  "errors": {
+    "searchCatalogue": "Could not search the catalogue.",
+    "notSignedIn": "Not signed in.",
+    "loadServers": "Could not load the MCP servers.",
+    "loadSkill": "Could not load the skill.",
+    "loadSkillCatalogue": "Could not load the skill catalogue.",
+    "tryAgain": "Please try again.",
+    "authRequired": "Authentication required",
+    "signInAgain": "Please sign in again."
+  },
+  "toasts": {
+    "added": "{{name}} added",
+    "addedBody": "Its tools are off on every agent: switch them on in an agent's Tools tab.",
+    "addFailed": "Could not add {{name}}",
+    "replaced": "{{name}} replaced with the catalogue version",
+    "replacedKeyRequired": "Its key couldn't be moved: add it again from the server's menu (⋯ → Add key).",
+    "replacedBody": "Its key and tool choices moved over; the server added by URL is gone.",
+    "replaceFailed": "Could not replace {{name}}",
+    "saved": "{{name}} saved",
+    "saveFailed": "Could not save {{name}}",
+    "turnOnFailed": "Could not turn {{name}} on",
+    "turnOffFailed": "Could not turn {{name}} off",
+    "toolsAccepted": "{{name}}'s new tools are accepted",
+    "toolsAcceptedBody": "New tools arrive off on every agent.",
+    "acceptFailed": "Could not accept {{name}}'s tool change",
+    "testFailed": "Could not test {{name}}",
+    "removeFailed": "Could not remove {{name}}",
+    "removed": "{{name}} removed",
+    "toolsChangeFailed": "Could not change {{name}}'s tools"
+  },
+  "oauth": {
+    "connected": "Connected",
+    "connectedBody": "The server is ready for your agents.",
+    "incomplete": "The connection didn't complete",
+    "incompleteBody": "Please try Connect again.",
+    "connectedTo": "Connected to {{name}}",
+    "connectedToBody": "Its tools are ready for your agents.",
+    "connectFailed": "Couldn't connect {{name}}",
+    "errors": {
+      "generic": "The sign-in didn't complete. Please try again.",
+      "access_denied": "You declined the sign-in.",
+      "state_mismatch": "The sign-in expired. Please try again.",
+      "token_exchange_failed": "The provider didn't finish the sign-in. Please try again."
+    },
+    "connectFailedServer": "Couldn't connect the server",
+    "finishSigningIn": "Finish signing in to {{name}} in the window that opened."
+  },
+  "form": {
+    "nameTooLong": "Keep the name to {{max}} characters.",
+    "urlHint": "Use the server's https:// address, e.g. https://tools.example.com/mcp.",
+    "headerNameMissing": "Name the header the key goes in, e.g. X-Api-Key.",
+    "testCouldNotRun": "The test could not run.",
+    "checkCouldNotRun": "The check could not run.",
+    "name": "Name",
+    "namePlaceholder": "My tools",
+    "nameHint": "Shown in your list; its tools are named after it.",
+    "url": "URL",
+    "urlDefaultHint": "A remote server's https:// address. Local (stdio) servers can't run in the cloud.",
+    "server": "Server",
+    "token": "Authorization token",
+    "tokenHint": "Optional. Sent as “Authorization: Bearer …” on every call, like the Claude API does.",
+    "webSearch": "Searches the web",
+    "webSearchHint": "Its results get source citations in answers.",
+    "advanced": "Advanced",
+    "advancedHint": "For a server that wants its key in a header of its own instead of the token.",
+    "headerName": "Custom header name",
+    "headerValue": "Custom header value",
+    "test": "Test connection",
+    "addServer": "Add server"
+  },
+  "reauth": {
+    "done": "You're signed in again",
+    "doneBody": "You can change saved keys for the next 10 minutes.",
+    "failed": "The sign-in didn't complete",
+    "failedBody": "Saved keys were not changed."
+  },
+  "test": {
+    "answered": "{{name}} answered",
+    "found": "Found {{tools}}.",
+    "noTools": "It lists no tools.",
+    "failed": "{{name}} didn't pass",
+    "running": "Testing the connection…",
+    "foundTools": "Found {{tools}}",
+    "connectedNoTools": "Connected. The server offers no tools yet.",
+    "toolsFound": "Tools found"
+  },
+  "skills": {
+    "errors": {
+      "load": "Could not load skills",
+      "disable": "Could not disable skill",
+      "enable": "Could not enable skill",
+      "refresh": "Could not refresh your skills",
+      "add": "Could not add the skill",
+      "create": "Could not create the skill",
+      "remove": "Could not remove the skill",
+      "loadContent": "Could not load skill content"
+    }
+  },
+  "browse": {
+    "addedByUrl": "{{name}} added by URL",
+    "connectName": "Connect {{name}}",
+    "addName": "Add {{name}}",
+    "backToSections": "Back to all sections",
+    "resultsFor": "Results for “{{query}}”",
+    "results": "Results",
+    "nothingTitle": "Nothing matches",
+    "nothingMcp": "Try another word or clear the filter. A server that is not listed can still be added by its URL.",
+    "nothing": "Try another word or clear the filter.",
+    "clearAll": "Clear all",
+    "addByUrl": "Add a server by URL",
+    "createSkill": "Create “{{name}}” as a skill",
+    "loadingServers": "Loading MCP servers",
+    "skillsOff": "The skill catalogue is switched off on this server. You can still make skills of your own.",
+    "skillsLoadFailed": "Couldn't load the skill catalogue.",
+    "loadingSkills": "Loading skills",
+    "skillsSearchFailed": "Couldn't search the skill catalogue.",
+    "nameAdded": "{{name}} added",
+    "added": "Added"
+  },
+  "installed": {
+    "custom": "Custom",
+    "catalogue": "Catalogue",
+    "empty": {
+      "mcp": "No MCP servers added yet",
+      "skill": "No skills added yet",
+      "connector": "No connectors added yet"
+    },
+    "emptyBody": "Add them from Browse; your agents pick from what is here.",
+    "browse": {
+      "mcp": "Browse MCP servers",
+      "skill": "Browse skills",
+      "connector": "Browse connectors"
+    },
+    "newSkill": "New skill",
+    "loadingSkills": "Loading your skills",
+    "yourSkills": "Your skills",
+    "builtIn": "Built-in skills",
+    "jsonDescription": "Your servers in the file every MCP client reads: Claude Code, Cursor, VS Code…",
+    "toolsOn_one": "{{on}} of {{count}} tool on",
+    "toolsOn_other": "{{on}} of {{count}} tools on",
+    "onForAgents": "{{name}} on for agents"
+  },
+  "page": {
+    "backToPlugins": "Back to Plugins",
+    "overview": "Overview",
+    "title": "Plugins",
+    "documentTitle": "Plugins · {{product}}",
+    "documentTitleInner": "{{name}} · Plugins · {{product}}",
+    "toggleSidebar": "Toggle sidebar",
+    "search": "Search plugins",
+    "needsYou_one": "{{count}} needs you",
+    "needsYou_other": "{{count}} need you"
+  },
+  "remove": {
+    "titleNamed": "Remove {{name}}?",
+    "title": "Remove server?",
+    "body": "This removes the server, its saved key or sign-in (revoked at the provider when it allows) and its tool choices on every agent."
+  },
+  "skill": {
+    "missingTitle": "This skill isn't here",
+    "missingBody": "It isn't one of your skills. It may have been removed.",
+    "loading": "Loading the skill",
+    "noDescription": "No description.",
+    "whenUsed": "When the agent uses it",
+    "whenUsedBody": "An agent it is on sees this description and loads the whole skill only when a task matches it.",
+    "removeBody": "It comes off every agent that uses it."
+  },
+  "pager": {
+    "label": "{{label}} pages",
+    "previous": "Previous page",
+    "next": "Next page",
+    "page": "Page {{page}}"
+  },
+  "filter": {
+    "label": "Filter",
+    "labelOn_one": "Filter, {{count}} on",
+    "labelOn_other": "Filter, {{count}} on",
+    "needs": "Needs",
+    "hideAdded": "Hide added",
+    "clear": "Clear",
+    "tokens": "Filters on",
+    "tokenName": "{{name}}:",
+    "removeToken": "Remove {{name}}"
+  },
+  "newServer": {
+    "auth": {
+      "oauth": "Sign in",
+      "key": "API key",
+      "none": "None"
+    },
+    "authHint": {
+      "oauth": "You sign in on the server's own page right after you add it.",
+      "key": "Sent as “Authorization: Bearer …” on every call (Advanced: a header of its own). Stored encrypted.",
+      "none": "For public servers that need no account."
+    },
+    "urlHint": "HTTPS on port 443, with no key in the address.",
+    "optional": "(optional)",
+    "namePlaceholder": "From the address",
+    "signIn": "Sign-in",
+    "checking": "Checking the address",
+    "detected": "Detected",
+    "howSignsIn": "How it signs in",
+    "detectHint": "Leave the URL field and it is detected for you.",
+    "headerHint": "For a server that wants its key in a header of its own.",
+    "addAndSignIn": "Add and sign in"
+  },
+  "states": {
+    "loadingServers": "Loading MCP servers",
+    "servers": "MCP servers",
+    "loadingJson": "Loading mcp.json",
+    "loadFailed": "Couldn't load the MCP servers."
+  },
+  "toolChange": {
+    "added": "Added",
+    "changed": "Changed",
+    "removed": "Removed",
+    "label": "Tools changed",
+    "title": "Tools changed, review",
+    "body": "This server's tools are not the ones you approved, so none of them run until you review the change.",
+    "accept": "Accept",
+    "keepDisabled": "Keep disabled"
+  },
+  "dialog": {
+    "editTitle": "Edit {{name}}",
+    "duplicateTitle": "Already added",
+    "newTitle": "New MCP server",
+    "editDescription": "Saved keys are never shown. Replace or clear them here.",
+    "duplicateDescription": "One server, one entry: its tools reach your agents once.",
+    "newDescription": "A remote server that is not in the catalogue, by its URL."
+  },
+  "add": {
+    "label": "Add",
+    "serverByUrl": "MCP server by URL",
+    "newSkill": "New skill"
+  },
+  "connectors": {
+    "soonTitle": "Coming soon: Gmail, Drive, calendars…",
+    "soonBody": "Connectors link your own accounts, so agents can read and act in them with your permission."
+  },
+  "kindTabs": {
+    "label": "Kind"
+  },
+  "breadcrumb": {
+    "label": "Breadcrumb"
+  },
+  "search": {
+    "clear": "Clear search"
+  },
+  "aside": {
+    "transport": {
+      "streamableHttp": "Streamable HTTP",
+      "sse": "Server-sent events"
+    },
+    "status": "Status",
+    "onForAgents": "On for agents",
+    "offHint": "Off keeps it added but out of every run.",
+    "onForAgentsNamed": "{{name}} on for agents",
+    "health": "Health",
+    "lastChecked": "Last checked",
+    "never": "Never",
+    "response": "Response",
+    "ms": "{{value}} ms",
+    "signIn": "Sign-in",
+    "connected": "Connected",
+    "needed": "Needed",
+    "key": "Key",
+    "connection": "Connection",
+    "copied": "Copied",
+    "transportLabel": "Transport",
+    "auth": "Auth",
+    "sentAs": "Sent as",
+    "security": "Security",
+    "reviewTitle": "Tool changes need your review",
+    "reviewText": "If the server's tools change, they stop until you accept the new set.",
+    "egressTitle": "Egress through our proxy",
+    "egressTextHost": "Calls leave only through our egress proxy, to {{host}} and nowhere private.",
+    "egressTextServer": "Calls leave only through our egress proxy, to the server and nowhere private.",
+    "nothingSecretTitle": "Nothing secret to store",
+    "secretsTitle": "Secrets stay in the bridge",
+    "nothingSecretText": "It needs no key or sign-in from you.",
+    "secretsText": "Encrypted at rest and never shown to an agent or a model.",
+    "removeKey": "Takes {{name}} off every agent and deletes its saved key.",
+    "removeSignIn": "Takes {{name}} off every agent and deletes its saved sign-in.",
+    "removeSettings": "Takes {{name}} off every agent and deletes its saved settings.",
+    "removeNamed": "Remove {{name}}"
+  },
+  "hero": {
+    "mcpServer": "MCP server",
+    "freeKeyOptional": "Free · key optional",
+    "free": "Free",
+    "webSearch": "Web search",
+    "useCatalogue": "Use the catalogue version",
+    "waitingFor": "Waiting for {{name}}",
+    "signInWith": "Sign in with {{name}}",
+    "addWithKey": "Add with API key",
+    "useKey": "Use a key",
+    "adding": "Adding",
+    "replaceKey": "Replace key",
+    "waitingSignIn": "Waiting for sign-in",
+    "signInAgain": "Sign in again",
+    "testing": "Testing",
+    "moreFor": "More for {{name}}",
+    "turnOff": "Turn off for all agents",
+    "turnOn": "Turn on"
+  },
+  "serverTools": {
+    "previewSignIn": "What the server lists without a sign-in. The exact list is read when you sign in, and you approve it then.",
+    "preview": "What the server lists today. Adding it approves this set; any later change waits for your review.",
+    "onHoldDescription": "On hold until you review the change above.",
+    "description": "A tool switched off is out of every agent. Each agent's Tools tab picks among the rest.",
+    "onHold": "On hold",
+    "onCount": "{{on}} of {{total}} on",
+    "count_one": "{{count}} tool",
+    "count_other": "{{count}} tools",
+    "listLabel": "{{name}} tools",
+    "changesData": "Changes data",
+    "changed": "Changed",
+    "emptyAdded": "No tools yet: test the connection to read them.",
+    "emptySignIn": "Its tools are listed once you sign in.",
+    "emptyAdd": "Its tools are listed once you add it.",
+    "title": "Tools"
+  },
+  "builtIn": {
+    "summary_one": "Built-in skills · {{count}} · always on",
+    "summary_other": "Built-in skills · {{count}} · always on",
+    "loadFailed": "Couldn't load the built-in skills.",
+    "alwaysOn": "Always on",
+    "files_one": "{{count}} file",
+    "files_other": "{{count}} files",
+    "filesFailed": "Couldn't load the files.",
+    "loadingFiles": "Loading files…"
+  },
+  "agents": {
+    "closeSearch": "Close the agent search",
+    "search": "Search agents",
+    "pages": "Agent pages",
+    "previous": "Previous agents",
+    "next": "Next agents",
+    "title": "Agents",
+    "addFirst": "Add it first; then pick the agents.",
+    "enabledOn_one": "Enabled on {{on}} of {{count}} agent",
+    "enabledOn_other": "Enabled on {{on}} of {{count}} agents",
+    "none": "Not on any agent",
+    "find": "Find an agent",
+    "clearSearch": "Clear the agent search",
+    "noneTakeSkills": "None of your agents takes skills yet.",
+    "noMatch": "No agent matches “{{query}}”.",
+    "toggle": "{{skill}} on {{agent}}"
+  },
+  "skillAside": {
+    "details": "Details",
+    "enabledOn": "Enabled on",
+    "agentsOn_one": "{{on}} of {{count}} agent",
+    "agentsOn_other": "{{on}} of {{count}} agents",
+    "source": "Source",
+    "pinnedCommit": "Pinned commit",
+    "licence": "Licence",
+    "size": "Size",
+    "onlyYou": "Only you",
+    "onlyYouText": "Visible to you and loaded only by your agents.",
+    "stored": "Stored in your account",
+    "storedText": "Its files never leave your library.",
+    "verified": "Verified file by file",
+    "verifiedText": "Downloaded from an allowlisted source and checked before it is stored.",
+    "pinned": "Pinned to one commit",
+    "pinnedText": "An upstream change does not reach your agents unseen.",
+    "sandbox": "Scripts run in the sandbox",
+    "sandboxText": "Anything the skill runs goes through a throwaway sandbox, never the server.",
+    "remove": "Takes {{name}} off every agent.",
+    "removeCustom": "Takes {{name}} off every agent and deletes it."
+  },
+  "files": {
+    "hide": "Hide files",
+    "show": "Show files",
+    "empty": "Empty file.",
+    "noPreview": "Preview not available",
+    "downloadToOpen": "Download the file to open it.",
+    "notInPreview": "This file's bytes are not part of the skill's preview.",
+    "file": "File",
+    "files": "Files"
+  },
+  "skillHero": {
+    "custom": "Custom · made in the Skill Builder",
+    "skill": "Skill",
+    "verified": "Verified",
+    "add": "Add skill",
+    "download": "Download SKILL.md"
+  },
+  "inside": {
+    "title": "What's inside",
+    "description_one": "{{count}} file in the skill's folder.",
+    "description_other": "{{count}} files in the skill's folder.",
+    "loading": "Loading the skill's files"
+  },
+  "provenance": {
+    "version": "Version",
+    "licence": "Licence:",
+    "viewSource": "View source"
+  },
+  "builder": {
+    "errors": {
+      "typeNotAllowed": "{{name}}: file type not allowed.",
+      "tooBig": "{{name}}: exceeds {{max}}.",
+      "unreadable": "{{name}}: could not be read.",
+      "nameRequired": "Name is required.",
+      "nameChars": "No slashes, '..', or a leading dot.",
+      "nameTaken": "You already have a skill with that name.",
+      "enterPath": "Enter a path — references/ for a folder, references/api.md for a file.",
+      "maxDepth": "Max folder depth is {{max}}.",
+      "pathChars": "Path segments can't contain '..' or start with a dot.",
+      "folderExists": "That folder already exists.",
+      "addFilename": "Add a filename (e.g. references/api.md), or end with “/” to make a folder.",
+      "useUpload": "Use the upload button (or drag-drop) for images and other binary files.",
+      "extNotAllowed": "Files of type {{ext}} aren't allowed.",
+      "fileExists": "That file already exists.",
+      "maxFiles": "A skill can have at most {{max}} files.",
+      "limitReached": "Reached the {{max}}-file limit; some files were skipped.",
+      "tooDeep": "{{name}}: {{dir}}/ is too deeply nested.",
+      "emptyEntry": "Add some content to SKILL.md before creating.",
+      "createFailed": "The skill could not be created. See the notification for details."
+    },
+    "nameLabel": "Skill name",
+    "nameHint": "Lowercase, no slashes, unique.",
+    "description": "Description",
+    "descriptionPlaceholder": "Short one-liner — shown on the card.",
+    "descriptionLabel": "Skill description",
+    "upload": "Upload files",
+    "deleteFolder": "Delete folder {{path}} and its contents",
+    "entry": "entry",
+    "deleteFile": "Delete {{path}}",
+    "pathPlaceholder": "references/api.md, or references/ for a folder",
+    "pathLabel": "New file or folder path",
+    "addEntry": "Add file or folder",
+    "lines_one": "{{count}} line",
+    "lines_other": "{{count}} lines",
+    "contentOf": "Content of {{path}}",
+    "entryPlaceholder": "# Title\n\nDescribe when and how the agent should use this skill.",
+    "contentPlaceholder": "File content…",
+    "binary": "Binary asset · {{size}}",
+    "dropHint": "Drop files onto a folder (or anywhere for root), or use the upload button.",
+    "creating": "Creating…",
+    "create": "Create skill"
+  }
+}

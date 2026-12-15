@@ -1,4 +1,5 @@
 import { useId } from "react";
+import { useTranslation } from "react-i18next";
 import { KeyRound } from "lucide-react";
 
 import { Input } from "@/shared/ui/input";
@@ -40,6 +41,7 @@ export function McpSecretField({
   placeholder?: string;
   disabled?: boolean;
 }) {
+  const { t } = useTranslation("plugins");
   const id = useId();
   const hintId = useId();
   const saved = savedLine !== null;
@@ -62,7 +64,7 @@ export function McpSecretField({
             type="password"
             value={value}
             onChange={(event) => onChange(event.target.value)}
-            placeholder={placeholder ?? (saved ? "Paste the new key" : "Optional")}
+            placeholder={placeholder ?? (saved ? t("secret.pasteNew") : t("key.optional"))}
             aria-describedby={hint ? hintId : undefined}
             {...SECRET_INPUT_PROPS}
             disabled={disabled}
@@ -74,7 +76,7 @@ export function McpSecretField({
               onClick={() => onAction("keep")}
               className="relative shrink-0 rounded-full px-2.5 py-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground focus-ring after:absolute after:-inset-2 after:content-['']"
             >
-              Keep saved
+              {t("secret.keepSaved")}
             </button>
           ) : null}
         </div>
@@ -95,13 +97,13 @@ export function McpSecretField({
           </span>
           {action === "clear" ? (
             <>
-              <span className="text-xs text-destructive">Cleared on save</span>
-              <SmallAction onClick={() => onAction("keep")} label="Undo" />
+              <span className="text-xs text-destructive">{t("secret.clearedOnSave")}</span>
+              <SmallAction onClick={() => onAction("keep")} label={t("secret.undo")} />
             </>
           ) : (
             <>
-              <SmallAction onClick={() => onAction("replace")} label="Replace" />
-              <SmallAction onClick={() => onAction("clear")} label="Clear" />
+              <SmallAction onClick={() => onAction("replace")} label={t("secret.replace")} />
+              <SmallAction onClick={() => onAction("clear")} label={t("secret.clear")} />
             </>
           )}
         </div>

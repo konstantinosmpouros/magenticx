@@ -6,6 +6,7 @@
  * schedule trigger and lives in `shared/lib/schedule.ts`.
  */
 import type { ScheduledTask } from "@/shared/lib/types";
+import { i18n } from "@/shared/lib/i18n";
 
 // A scheduled run is "live" while its latest fire message is still streaming.
 // The one copy: the poll hook, the filters and the cards all go through here.
@@ -42,4 +43,4 @@ export function taskStatusKind(task: Pick<ScheduledTask, "liveStatus" | "status"
 }
 
 export const targetModeLabel = (mode: string): string =>
-  mode === "bound" ? "One ongoing chat" : "New chat each run";
+  i18n.t(mode === "bound" ? "automations:target.bound" : "automations:target.fresh");

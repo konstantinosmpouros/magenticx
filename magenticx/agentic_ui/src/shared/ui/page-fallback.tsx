@@ -1,3 +1,5 @@
+import { useTranslation } from "react-i18next";
+
 import { Loader } from "@/shared/ui/shadcn-io/loader";
 import { cn } from "@/shared/lib/utils";
 
@@ -11,10 +13,11 @@ import { cn } from "@/shared/lib/utils";
  * it; without it the fallback fills the viewport (Login, Share, Terms).
  */
 export function PageFallback({ overlay = false }: { overlay?: boolean }) {
+  const { t } = useTranslation("common");
   return (
     <div
       role="status"
-      aria-label="Loading"
+      aria-label={t("status.loadingShort")}
       className={cn(
         "flex items-center justify-center bg-background text-muted-foreground",
         overlay ? "absolute inset-0 z-30" : "min-h-svh",

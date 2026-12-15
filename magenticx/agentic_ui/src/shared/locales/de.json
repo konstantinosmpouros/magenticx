@@ -1,0 +1,757 @@
+{
+  "actions": {
+    "archive": "Archivieren",
+    "back": "Zurück",
+    "cancel": "Abbrechen",
+    "close": "Schließen",
+    "confirm": "Bestätigen",
+    "copy": "Kopieren",
+    "delete": "Löschen",
+    "done": "Fertig",
+    "edit": "Bearbeiten",
+    "more": "Mehr",
+    "open": "Öffnen",
+    "pin": "Anheften",
+    "remove": "Entfernen",
+    "rename": "Umbenennen",
+    "report": "Melden",
+    "retry": "Erneut versuchen",
+    "save": "Speichern",
+    "search": "Suchen",
+    "unpin": "Lösen"
+  },
+  "status": {
+    "beta": "Beta",
+    "loading": "Wird geladen...",
+    "loadingShort": "Lädt"
+  },
+  "sectionBoundary": {
+    "failed": "Anzeige fehlgeschlagen: {{label}}."
+  },
+  "lightbox": {
+    "download": "Bild herunterladen",
+    "close": "Bildvorschau schließen",
+    "fullPreview": "Vollständige Vorschau"
+  },
+  "chainOfThought": {
+    "title": "Gedankengang"
+  },
+  "contextUsage": {
+    "input": "Eingabe",
+    "output": "Ausgabe",
+    "reasoning": "Denken",
+    "cache": "Cache"
+  },
+  "citation": {
+    "source": "Quelle",
+    "open": "{{source}} öffnen",
+    "openMore_one": "{{source}} öffnen (und {{count}} weitere Quelle)",
+    "openMore_other": "{{source}} öffnen (und {{count}} weitere Quellen)",
+    "slide": "Folie",
+    "position": "{{index}} von {{count}}",
+    "previous": "Vorherige Quelle",
+    "next": "Nächste Quelle"
+  },
+  "diagram": {
+    "download": "Bild herunterladen (PNG)",
+    "downloaded": "Bild heruntergeladen"
+  },
+  "table": {
+    "copy": "Tabelle kopieren",
+    "copied": "Tabelle kopiert",
+    "download": "Tabelle herunterladen (CSV)"
+  },
+  "markdown": {
+    "footnote": "Fußnote {{number}}"
+  },
+  "tool": {
+    "parameters": "Parameter",
+    "result": "Ergebnis",
+    "error": "Fehler",
+    "expandImage": "Bild {{number}} des Tool-Ergebnisses vergrößern",
+    "imageAlt": "Tool-Ergebnis {{number}}",
+    "imageTooLarge": "Bild zu groß für die Vorschau ({{size}}). Der Agent hat es vollständig gesehen.",
+    "imageNoPreview": "Für das Bild gibt es keine Vorschau. Der Agent hat es vollständig gesehen.",
+    "evicted": "Großes Ergebnis, gespeichert unter <path>{{path}}</path>, damit der Agent es in Teilen lesen kann.",
+    "truncated": "Ergebnis für die Anzeige gekürzt – der Agent hat die vollständige Ausgabe gesehen."
+  },
+  "voiceSelector": {
+    "title": "Stimmauswahl",
+    "playPreview": "Hörprobe abspielen",
+    "pausePreview": "Hörprobe pausieren"
+  },
+  "cookieBanner": {
+    "title": "Datenschutzhinweis",
+    "body": "{{product}} verwendet nur unbedingt notwendige Sitzungscookies für Anmeldung und Sicherheit – kein Tracking, keine Werbung. Wenn du fortfährst, stimmst du unserer <privacy>Datenschutzerklärung</privacy>, <cookies>Cookie-Richtlinie</cookies> und den <terms>Nutzungsbedingungen</terms> zu.",
+    "accept": "Akzeptieren und fortfahren"
+  },
+  "copy": {
+    "copied": "Kopiert"
+  },
+  "dateTime": {
+    "date": "Datum",
+    "time": "Uhrzeit",
+    "labelDate": "{{label}}, Datum",
+    "labelTime": "{{label}}, Uhrzeit"
+  },
+  "helpTip": {
+    "about": "Über {{label}}"
+  },
+  "image": {
+    "image": "Bild",
+    "openOn": "Bild auf {{host}} öffnen",
+    "open": "Bild öffnen",
+    "openLabelled": "Bild öffnen: {{label}}",
+    "loading": "Bild wird geladen",
+    "loadingLabelled": "Bild wird geladen: {{label}}"
+  },
+  "modelPicker": {
+    "placeholder": "Modell auswählen",
+    "sameAsAbove": "Wie oben",
+    "sameAsAboveValue": "Wie oben · {{model}}",
+    "default": "Standard",
+    "defaultValue": "Standard · {{model}}",
+    "loading": "Modelle werden geladen…",
+    "search": "Modelle oder Anbieter suchen",
+    "filteredBy": "Filter: {{provider}}",
+    "filterByProvider": "Nach Anbieter filtern",
+    "provider": "Anbieter",
+    "allProviders": "Alle Anbieter",
+    "emptyTitle": "Aktiviere einen Anbieter, um ein Modell zu wählen",
+    "emptyBody": "Die Modelle kommen von den Anbietern, die du mit deinen eigenen Schlüsseln eingerichtet und aktiviert hast.",
+    "openProviders": "Anbieter öffnen",
+    "noMatch": "Kein passendes Modell.",
+    "dimensions_one": "{{value}} Dimension",
+    "dimensions_other": "{{value}} Dimensionen",
+    "reasoning": "Denken",
+    "status": {
+      "aProvider": "einen Anbieter",
+      "keyRejected": "Braucht {{provider}} · Schlüssel abgelehnt",
+      "unavailable": "Modell nicht verfügbar",
+      "off": "Braucht {{provider}} · aus"
+    }
+  },
+  "sidebar": {
+    "label": "Seitenleiste",
+    "toggle": "Seitenleiste umschalten"
+  },
+  "pagination": {
+    "pages": "Seiten",
+    "previousPage": "Vorherige Seite",
+    "nextPage": "Nächste Seite",
+    "previous": "Zurück",
+    "next": "Weiter"
+  },
+  "wizard": {
+    "steps": "Schritte",
+    "step": "Schritt {{number}}: {{label}}",
+    "stepWithIssue": "Schritt {{number}}: {{label}} (hat ein Problem)",
+    "position": "Schritt {{number}} von {{count}}",
+    "next": "Weiter"
+  },
+  "providerBlock": {
+    "providers": "Anbieter",
+    "chooseModel": "Anderes Modell wählen"
+  },
+  "schedule": {
+    "units": {
+      "minutes": "Minuten",
+      "hours": "Stunden",
+      "days": "Tage"
+    },
+    "relative": {
+      "underMinute": "in weniger als einer Minute",
+      "justNow": "gerade eben",
+      "in": "in {{span}}",
+      "ago": "vor {{span}}",
+      "minutes": "{{count}} Min.",
+      "hoursMinutes": "{{hours}} Std. {{minutes}} Min.",
+      "hours": "{{hours}} Std.",
+      "days_one": "1 Tag",
+      "days_other": "{{count}} Tagen"
+    },
+    "span": {
+      "day_one": "Tag",
+      "day_other": "{{count}} Tage",
+      "hour_one": "Stunde",
+      "hour_other": "{{count}} Stunden",
+      "minute_one": "Minute",
+      "minute_other": "{{count}} Minuten"
+    },
+    "every": "Alle {{span}}",
+    "everyPending": "Alle …",
+    "everyMinute": "Jede Minute",
+    "everyMinutes": "Alle {{count}} Minuten",
+    "everyHour": "Jede Stunde",
+    "everyHourAt": "Jede Stunde um :{{minute}}",
+    "everyHours": "Alle {{count}} Stunden",
+    "everyHoursAt": "Alle {{count}} Stunden um :{{minute}}",
+    "everyDay": "Jeden Tag",
+    "everyWeekday": "Jeden Werktag",
+    "everyWeekend": "Jedes Wochenende",
+    "everyNamed": "Jeden {{days}}",
+    "monthlyOn": "Monatlich am {{days}}",
+    "dayOrdinal_ordinal_one": "{{count}}.",
+    "dayOrdinal_ordinal_other": "{{count}}.",
+    "daysAt": "{{days}} um {{times}}",
+    "cron": "Cron {{expr}}",
+    "customCron": "Eigener Cron",
+    "once": "Einmalig",
+    "onceOn": "Einmalig am {{when}}",
+    "withTimezone": "{{summary}} ({{timezone}})",
+    "countedFromSave": "Gezählt ab dem Speichern.",
+    "cannotPreview": "Für diesen Ausdruck gibt es hier keine Vorschau – er wird beim Speichern geprüft.",
+    "onASchedule": "Nach Zeitplan",
+    "workflow": {
+      "pausedNoUpcoming": "Pausiert – keine anstehenden Ausführungen",
+      "finishedNoMore": "Beendet – keine weiteren Ausführungen",
+      "noUpcoming": "Keine anstehenden Ausführungen",
+      "next": "Nächste {{relative}} · {{time}}",
+      "lastScheduled": "Letzte geplante Ausführung {{relative}}",
+      "lastWithStatus": "{{when}} · {{status}}",
+      "lastStatus": {
+        "starting": "startet",
+        "running": "läuft",
+        "waiting": "wartet auf Freigabe",
+        "succeeded": "erfolgreich",
+        "failed": "fehlgeschlagen",
+        "cancelled": "abgebrochen",
+        "skipped": "übersprungen – es lief bereits eine Ausführung"
+      },
+      "paused": "Pausiert",
+      "finished": "Beendet",
+      "subtitle": "{{schedule}} · nächste {{time}}"
+    },
+    "nextRuns": "Nächste Ausführungen"
+  },
+  "branch": {
+    "previous": "Vorheriger Zweig",
+    "next": "Nächster Zweig"
+  },
+  "stepUp": {
+    "notice": "Bestätige im geöffneten Microsoft-Fenster, dass du es bist. Danach kannst du gespeicherte Schlüssel 10 Minuten lang ändern."
+  },
+  "startCard": {
+    "start": "Starten"
+  },
+  "timePicker": {
+    "hour": "Stunde",
+    "minute": "Minute",
+    "typeTime": "Uhrzeit eingeben",
+    "format": "HH:MM",
+    "invalid": "Nutze HH:MM, 00:00 bis 23:59"
+  },
+  "tabs": {
+    "needsAttention": "Braucht Aufmerksamkeit"
+  },
+  "toast": {
+    "dismiss": "Benachrichtigung schließen"
+  },
+  "comingSoon": {
+    "notImplemented": "Noch nicht verfügbar"
+  },
+  "autocomplete": {
+    "suggestions": "Vorschläge"
+  },
+  "datePicker": {
+    "placeholder": "Datum wählen"
+  },
+  "numberField": {
+    "decrease": "Verringern",
+    "increase": "Erhöhen"
+  },
+  "composerMode": {
+    "stopUsing": "{{mode}} beenden"
+  },
+  "platformSkills": {
+    "loadFailed": "Die Plattform-Skills konnten nicht geladen werden.",
+    "detailFailed": "Der Skill konnte nicht geladen werden."
+  },
+  "errors": {
+    "unreachable": "Der Server ist gerade nicht erreichbar. Bitte versuch es gleich noch einmal.",
+    "requestFailed": "Anfrage fehlgeschlagen: {{status}}",
+    "tryAgainSoon": "Bitte versuch es gleich noch einmal.",
+    "api": {
+      "accountAlreadyBeingDeletedCan": "Dein Konto wird bereits gelöscht; das lässt sich nicht mehr abbrechen.",
+      "accountAlreadyScheduledDeletion": "Dein Konto ist bereits zur Löschung vorgemerkt.",
+      "accountDeletionTurnedOff": "Das Löschen von Konten ist gerade deaktiviert.",
+      "accountNoLongerSignedPlease": "Dieses Konto ist nicht mehr angemeldet. Bitte füge es erneut hinzu.",
+      "agentDefinitionTooLargeServer": "Diese Agent-Definition ist zu groß für den Server (Limit {{proxyLimitMb}} MB inklusive base64-Overhead).",
+      "approvalCouldNotSent": "Die Freigabe konnte nicht gesendet werden.",
+      "changesCouldNotApplied": "Die Änderungen konnten nicht übernommen werden",
+      "changesCouldNotReviewed": "Die Änderungen konnten nicht geprüft werden",
+      "commentCannotSaved": "Dieser Kommentar kann nicht gespeichert werden.",
+      "commentingTooOftenWaitMoment": "Zu viele Kommentare. Warte kurz und versuch es dann erneut.",
+      "couldNotCancelDeletion": "Löschung konnte nicht abgebrochen werden",
+      "couldNotDeleteAccount": "Konto konnte nicht gelöscht werden",
+      "couldNotLoadAccountStatus": "Kontostatus konnte nicht geladen werden",
+      "couldNotLoadApprovalMode": "Freigabemodus konnte nicht geladen werden",
+      "couldNotLoadCommands": "Befehle konnten nicht geladen werden",
+      "couldNotLoadExportStatus": "Exportstatus konnte nicht geladen werden",
+      "couldNotLoadGetStarted": "Dein Fortschritt bei „Erste Schritte“ konnte nicht geladen werden",
+      "couldNotLoadLanguage": "Deine Sprache konnte nicht geladen werden",
+      "couldNotPrepareExport": "Export konnte nicht vorbereitet werden",
+      "couldNotRemovePhoto": "Dein Foto konnte nicht entfernt werden",
+      "couldNotSaveAnswer": "Deine Antwort konnte nicht gespeichert werden",
+      "couldNotSaveGetStarted": "Dein Fortschritt bei „Erste Schritte“ konnte nicht gespeichert werden",
+      "couldNotSaveLanguage": "Deine Sprache konnte nicht gespeichert werden",
+      "couldNotSaveName": "Dein Name konnte nicht gespeichert werden",
+      "couldNotSavePhoto": "Dein Foto konnte nicht gespeichert werden",
+      "couldNotStartSign": "Anmeldung konnte nicht gestartet werden",
+      "couldNotSwitchApprovalMode": "Freigabemodus konnte nicht gewechselt werden",
+      "dataExportTurnedOff": "Der Datenexport ist gerade deaktiviert.",
+      "doesnTMatchAccount": "Das passt nicht zu deinem Konto.",
+      "draftCouldNotDiscarded": "Der Entwurf konnte nicht verworfen werden.",
+      "draftCouldNotSaved": "Der Entwurf konnte nicht gespeichert werden.",
+      "exportFailed": "Export fehlgeschlagen",
+      "exportNeedsSandboxWhichIsn": "Der Export braucht die Sandbox, die gerade nicht verfügbar ist",
+      "exportTookTooLongTry": "Der Export hat zu lange gedauert. Versuch es gleich noch einmal.",
+      "exportingTooOftenWaitMoment": "Zu viele Exporte. Warte kurz und versuch es dann erneut.",
+      "failedAddServer": "Server konnte nicht hinzugefügt werden",
+      "failedAddSkills": "{{skillId}} konnte nicht zu deinen Skills hinzugefügt werden",
+      "failedArchiveConversation": "Unterhaltung konnte nicht archiviert werden",
+      "failedCancelInferenceRun": "Ausführung konnte nicht abgebrochen werden",
+      "failedChangeSearchModel": "Suchmodell konnte nicht geändert werden",
+      "failedCheckAgentFile": "Agent-Datei konnte nicht geprüft werden",
+      "failedClearTrialChat": "Test-Chat konnte nicht geleert werden",
+      "failedCompactConversation": "Unterhaltung konnte nicht komprimiert werden",
+      "failedCreateAgent": "Agent konnte nicht erstellt werden",
+      "failedCreateCustomSkill": "Eigener Skill konnte nicht erstellt werden",
+      "failedCreateScheduledTask": "Geplante Aufgabe konnte nicht erstellt werden",
+      "failedDeleteAgent": "Agent konnte nicht gelöscht werden",
+      "failedDeleteComment": "Kommentar konnte nicht gelöscht werden",
+      "failedDeleteConversation": "Unterhaltung konnte nicht gelöscht werden",
+      "failedDeleteMemory": "Erinnerung {{name}} konnte nicht gelöscht werden",
+      "failedDeleteScheduledTask": "Geplante Aufgabe konnte nicht gelöscht werden",
+      "failedDisableSkill": "Skill {{skillName}} konnte nicht deaktiviert werden",
+      "failedDiscardSuggestions": "Vorschläge konnten nicht verworfen werden",
+      "failedDislikeMessage": "Negative Bewertung fehlgeschlagen",
+      "failedDownloadAttachment": "Anhang konnte nicht heruntergeladen werden",
+      "failedEnableSkill": "Skill {{skillName}} konnte nicht aktiviert werden",
+      "failedExportAgent": "Agent konnte nicht exportiert werden",
+      "failedExportPdf": "PDF-Export fehlgeschlagen",
+      "failedFetchActiveInferenceRuns": "Aktive Ausführungen konnten nicht abgerufen werden",
+      "failedFetchAgentMemories": "Erinnerungen des Agents konnten nicht abgerufen werden",
+      "failedFetchAgentSUsage": "Nutzung dieses Agents konnte nicht abgerufen werden",
+      "failedFetchAgentTools": "Tools des Agents konnten nicht abgerufen werden",
+      "failedFetchAgentUsage": "Agent-Nutzung konnte nicht abgerufen werden",
+      "failedFetchAgents": "Agents konnten nicht abgerufen werden",
+      "failedFetchArchivedConversations": "Archivierte Unterhaltungen konnten nicht abgerufen werden",
+      "failedFetchBuiltTools": "Integrierte Tools konnten nicht abgerufen werden",
+      "failedFetchConversationDetails": "Details der Unterhaltung konnten nicht abgerufen werden",
+      "failedFetchConversationSUsage": "Nutzung dieser Unterhaltung konnte nicht abgerufen werden",
+      "failedFetchConversationSources": "Quellen der Unterhaltung konnten nicht abgerufen werden",
+      "failedFetchConversationUsage": "Nutzung der Unterhaltungen konnte nicht abgerufen werden",
+      "failedFetchConversations": "Unterhaltungen konnten nicht abgerufen werden",
+      "failedFetchCurrentSession": "Aktuelle Sitzung konnte nicht abgerufen werden",
+      "failedFetchMemory": "Erinnerung {{name}} konnte nicht abgerufen werden",
+      "failedFetchMySkills": "Deine Skills konnten nicht abgerufen werden",
+      "failedFetchPinnedConversations": "Angeheftete Unterhaltungen konnten nicht abgerufen werden",
+      "failedFetchScheduledTasks": "Geplante Aufgaben konnten nicht abgerufen werden",
+      "failedFetchSharedConversation": "Geteilte Unterhaltung konnte nicht abgerufen werden",
+      "failedFetchSharedConversations": "Geteilte Unterhaltungen konnten nicht abgerufen werden",
+      "failedFetchSkillDetail": "Details zum Skill {{skillName}} konnten nicht abgerufen werden",
+      "failedFetchSuggestions": "Vorschläge konnten nicht abgerufen werden",
+      "failedFetchUsageSummary": "Nutzungsübersicht konnte nicht abgerufen werden",
+      "failedFetchUserAgentSkills": "Skills des Agents konnten nicht abgerufen werden",
+      "failedFetchUserPreferences": "Einstellungen konnten nicht abgerufen werden",
+      "failedForkConversation": "Unterhaltung konnte nicht abgezweigt werden",
+      "failedGenerateReadAloudAudio": "Vorlese-Audio konnte nicht erzeugt werden",
+      "failedGenerateReadAloudPreview": "Vorlese-Hörprobe konnte nicht erzeugt werden",
+      "failedHearVoiceTurn": "Gesprochener Beitrag konnte nicht verstanden werden",
+      "failedLikeMessage": "Positive Bewertung fehlgeschlagen",
+      "failedLoad": "{{skillId}} konnte nicht geladen werden",
+      "failedLoadAccounts": "Konten konnten nicht geladen werden",
+      "failedLoadAgentDefinition": "Agent-Definition konnte nicht geladen werden",
+      "failedLoadAgentSHistory": "Verlauf des Agents konnte nicht geladen werden",
+      "failedLoadAgentSModel": "Modell des Agents konnte nicht geladen werden",
+      "failedLoadAgents": "Deine Agents konnten nicht geladen werden",
+      "failedLoadBackgroundTasks": "Hintergrundaufgaben konnten nicht geladen werden",
+      "failedLoadComments": "Kommentare konnten nicht geladen werden",
+      "failedLoadConversationSDocuments": "Dokumente der Unterhaltung konnten nicht geladen werden",
+      "failedLoadConversationsWithBackground": "Unterhaltungen mit Hintergrundaufgaben konnten nicht geladen werden",
+      "failedLoadDocument": "Dokument konnte nicht geladen werden",
+      "failedLoadDocumentSVersions": "Versionen des Dokuments konnten nicht geladen werden",
+      "failedLoadFileSFirst": "Die ersten Zeilen der Datei konnten nicht geladen werden",
+      "failedLoadFiles": "Deine Dateien konnten nicht geladen werden",
+      "failedLoadMcpJson": "mcp.json konnte nicht geladen werden",
+      "failedLoadMcpServers": "MCP-Server konnten nicht geladen werden",
+      "failedLoadModels": "Modelle konnten nicht geladen werden",
+      "failedLoadPlatformSkill": "Plattform-Skill {{skillName}} konnte nicht geladen werden",
+      "failedLoadPlatformSkills": "Plattform-Skills konnten nicht geladen werden",
+      "failedLoadProviders": "Deine Anbieter konnten nicht geladen werden",
+      "failedLoadSearchModel": "Suchmodell konnte nicht geladen werden",
+      "failedLoadSheetSFirst": "Die ersten Zellen der Tabelle konnten nicht geladen werden",
+      "failedLoadSuggestions": "Vorschläge konnten nicht geladen werden",
+      "failedLoadThumbnail": "Miniaturansicht konnte nicht geladen werden",
+      "failedLoadVersion": "Diese Version konnte nicht geladen werden",
+      "failedLoadVersionDocument": "Diese Version des Dokuments konnte nicht geladen werden",
+      "failedLogout": "Abmelden fehlgeschlagen",
+      "failedObtainPreviewToken": "Vorschau-Token konnte nicht abgerufen werden",
+      "failedOpenRealtimeVoice": "Echtzeit-Stimme konnte nicht geöffnet werden",
+      "failedPinConversation": "Unterhaltung konnte nicht angeheftet werden",
+      "failedPrepareTools": "Tools konnten nicht vorbereitet werden",
+      "failedPreviewAttachment": "Vorschau des Anhangs fehlgeschlagen",
+      "failedRefreshSession": "Sitzung konnte nicht erneuert werden",
+      "failedRemoveProvider": "Anbieter konnte nicht entfernt werden",
+      "failedRemoveServer": "Server konnte nicht entfernt werden",
+      "failedRemoveSkillFromPool": "Skill {{skillName}} konnte nicht aus dem Pool entfernt werden",
+      "failedRenameConversation": "Unterhaltung konnte nicht umbenannt werden",
+      "failedRenderPreview": "Vorschau konnte nicht dargestellt werden",
+      "failedReportConversation": "Unterhaltung konnte nicht gemeldet werden",
+      "failedRestoreVersion": "Diese Version konnte nicht wiederhergestellt werden",
+      "failedResumeInferenceRun": "Ausführung konnte nicht fortgesetzt werden",
+      "failedRetitleConversation": "Titel der Unterhaltung konnte nicht neu erstellt werden",
+      "failedRevokeSharedConversation": "Freigabe der Unterhaltung konnte nicht widerrufen werden",
+      "failedSaveApprovalChoices": "Freigabe-Einstellungen konnten nicht gespeichert werden",
+      "failedSaveContextWindow": "Kontextfenster konnte nicht gespeichert werden",
+      "failedSaveConversation": "Unterhaltung konnte nicht gespeichert werden",
+      "failedSaveDocument": "Dokument konnte nicht gespeichert werden",
+      "failedSaveImage": "Bild konnte nicht gespeichert werden",
+      "failedSaveKey": "Schlüssel konnte nicht gespeichert werden",
+      "failedSaveModel": "Modell konnte nicht gespeichert werden",
+      "failedSaveServer": "Server konnte nicht gespeichert werden",
+      "failedSaveSuggestions": "Vorschläge konnten nicht gespeichert werden",
+      "failedSearchSkillCatalogue": "Suche im Skill-Katalog fehlgeschlagen",
+      "failedSearchWorkspace": "Suche im Arbeitsbereich fehlgeschlagen",
+      "failedSendDecision": "Deine Entscheidung konnte nicht gesendet werden",
+      "failedSendMessage": "Nachricht konnte nicht gesendet werden",
+      "failedShareConversation": "Unterhaltung konnte nicht geteilt werden",
+      "failedShowAgentAsYaml": "Agent konnte nicht als YAML angezeigt werden",
+      "failedSignOutAccount": "Abmelden von diesem Konto fehlgeschlagen",
+      "failedSignOutAllAccounts": "Abmelden von allen Konten fehlgeschlagen",
+      "failedSignOutAllDevices": "Abmelden auf allen Geräten fehlgeschlagen",
+      "failedSpeakAnswer": "Antwort konnte nicht vorgelesen werden",
+      "failedStartInference": "Ausführung konnte nicht gestartet werden",
+      "failedSwitchAccounts": "Kontowechsel fehlgeschlagen",
+      "failedTranscribeDictation": "Diktat konnte nicht transkribiert werden",
+      "failedTryAgent": "Agent konnte nicht getestet werden",
+      "failedTurnProvider": "Anbieter konnte nicht aktiviert werden",
+      "failedTurnProviderOff": "Anbieter konnte nicht deaktiviert werden",
+      "failedUnarchiveConversation": "Unterhaltung konnte nicht wiederhergestellt werden",
+      "failedUndoCompaction": "Komprimierung konnte nicht rückgängig gemacht werden",
+      "failedUnpinConversation": "Unterhaltung konnte nicht gelöst werden",
+      "failedUpdateAgent": "Agent konnte nicht aktualisiert werden",
+      "failedUpdateApproval": "Freigabe konnte nicht aktualisiert werden",
+      "failedUpdateScheduledTask": "Geplante Aufgabe konnte nicht aktualisiert werden",
+      "failedUpdateTool": "Tool konnte nicht aktualisiert werden",
+      "failedUpdateTools": "Tools konnten nicht aktualisiert werden",
+      "failedUpdateUserPreferences": "Einstellungen konnten nicht aktualisiert werden",
+      "failedValidateAgent": "Agent konnte nicht validiert werden",
+      "liveUpdatesCouldNotOpened": "Live-Updates konnten nicht geöffnet werden.",
+      "modelNoLongerOfferedBy": "Dieses Modell wird von keinem aktivierten Anbieter mehr angeboten. Wähle ein anderes.",
+      "modelSProviderNotPick": "Der Anbieter dieses Modells ist nicht aktiv. Wähle ein Modell eines aktiven Anbieters.",
+      "nameCanTUsedUse": "Dieser Name kann nicht verwendet werden. Nutze bis zu 64 sichtbare Zeichen.",
+      "notificationSettingCouldNotSaved": "Die Benachrichtigungseinstellung konnte nicht gespeichert werden.",
+      "openingSkillsTooQuicklyWait": "Skills zu schnell geöffnet – warte kurz und versuch es erneut.",
+      "outputCouldNotPinned": "Die Ausgabe konnte nicht angeheftet werden.",
+      "photoTooLargeUseOne": "Dieses Foto ist zu groß. Nutze eines unter 5 MB.",
+      "pinCouldNotRemoved": "Die Anheftung konnte nicht entfernt werden.",
+      "pinnedOutputsCouldNotLoaded": "Die angehefteten Ausgaben konnten nicht geladen werden.",
+      "pleaseSignAgainConfirmS": "Bitte melde dich erneut an, um zu bestätigen, dass du es bist.",
+      "queuedMessageCouldNotCancelled": "Die wartende Nachricht konnte nicht abgebrochen werden",
+      "runCouldNotCancelled": "Die Ausführung konnte nicht abgebrochen werden.",
+      "runCouldNotLoaded": "Die Ausführung konnte nicht geladen werden.",
+      "runCouldNotStarted": "Die Ausführung konnte nicht gestartet werden.",
+      "runSLiveUpdatesCould": "Die Live-Updates der Ausführung konnten nicht geöffnet werden.",
+      "savedKeysCanTReached": "Gespeicherte Schlüssel sind gerade nicht erreichbar. Bitte versuch es gleich noch einmal.",
+      "savingTooOftenWaitMoment": "Zu oft gespeichert. Warte kurz und versuch es dann erneut.",
+      "scheduleCouldNotPaused": "Der Zeitplan konnte nicht pausiert werden.",
+      "scheduleCouldNotResumed": "Der Zeitplan konnte nicht fortgesetzt werden.",
+      "searchingTooQuicklyWaitMoment": "Zu schnell gesucht – warte kurz und versuch es erneut.",
+      "skillTooLargeServerLimit": "Dieser Skill ist zu groß für den Server (Limit {{proxyLimitMb}} MB inklusive base64-Overhead). Nutze kleinere Dateien.",
+      "taskCouldNotStopped": "Die Aufgabe konnte nicht gestoppt werden",
+      "testCouldNotRun": "Der Test konnte nicht ausgeführt werden",
+      "testKeyFirstProviderTurns": "Teste zuerst den Schlüssel: Ein Anbieter wird erst nach einem bestandenen Test aktiviert.",
+      "testRunCouldNotStarted": "Der Testlauf konnte nicht gestartet werden.",
+      "testedDraftCouldNotLoaded": "Der getestete Entwurf konnte nicht geladen werden.",
+      "thereNoDeletionCancel": "Es gibt keine Löschung zum Abbrechen.",
+      "theseFilesAreTooLarge": "Diese Dateien sind zu groß für den Import (Limit {{proxyLimitMb}} MB).",
+      "tooManyAttemptsPleaseTry": "Zu viele Versuche. Bitte versuch es später erneut.",
+      "tooManyChangesPleaseTry": "Zu viele Änderungen. Bitte versuch es später erneut.",
+      "tooManyImportsShortTime": "Zu viele Importe in kurzer Zeit. Warte eine Minute und versuch es erneut.",
+      "tooManyMessagesShortTime": "Zu viele Nachrichten in kurzer Zeit. Warte eine Minute und versuch es erneut.",
+      "tooManySkillsAddedAt": "Zu viele Skills auf einmal hinzugefügt – warte eine Minute und versuch es erneut.",
+      "tooManySwitchesWaitMoment": "Zu viele Wechsel. Warte kurz und versuch es erneut.",
+      "tooManyTriesPleaseWait": "Zu viele Versuche. Bitte warte eine Minute und versuch es erneut.",
+      "toolsCouldNotLoaded": "Die Tools konnten nicht geladen werden.",
+      "usePngJpegOrWebp": "Nutze ein PNG-, JPEG- oder WebP-Bild.",
+      "valueCouldNotRemoved": "Der Wert konnte nicht entfernt werden.",
+      "valueCouldNotSaved": "Der Wert konnte nicht gespeichert werden.",
+      "versionCouldNotLoaded": "Diese Version konnte nicht geladen werden.",
+      "versionCouldNotRestored": "Diese Version konnte nicht wiederhergestellt werden.",
+      "workflowCatalogCouldNotLoaded": "Der Workflow-Katalog konnte nicht geladen werden.",
+      "workflowCouldNotChecked": "Der Workflow konnte nicht geprüft werden.",
+      "workflowCouldNotCreated": "Der Workflow konnte nicht erstellt werden.",
+      "workflowCouldNotDeleted": "Der Workflow konnte nicht gelöscht werden.",
+      "workflowCouldNotLoaded": "Der Workflow konnte nicht geladen werden.",
+      "workflowCouldNotPublished": "Der Workflow konnte nicht veröffentlicht werden.",
+      "workflowSHistoryCouldNot": "Der Verlauf des Workflows konnte nicht geladen werden.",
+      "workflowSRunsCouldNot": "Die Ausführungen des Workflows konnten nicht geladen werden.",
+      "workflowsCouldNotLoaded": "Deine Workflows konnten nicht geladen werden.",
+      "youExportedDataRecentlyPlease": "Du hast deine Daten kürzlich exportiert. Bitte versuch es später erneut.",
+      "youHave10CustomServers": "Du hast bereits 10 eigene Server. Entferne einen, um einen weiteren hinzuzufügen."
+    }
+  },
+  "lib": {
+    "listAnd": "{{rest}} und {{last}}",
+    "approvalModes": {
+      "always_ask": {
+        "label": "Immer fragen",
+        "short": "Alle",
+        "hint": "Fragt vor jedem Tool"
+      },
+      "ask_changes": {
+        "label": "Vor Änderungen fragen",
+        "short": "Änderungen",
+        "hint": "Fragt vor Änderungen, Code und MCP"
+      },
+      "ask_selected": {
+        "label": "Bei ausgewählten Tools fragen",
+        "short": "Ausgewählt",
+        "hint": "Fragt bei gewählten Tools und Code"
+      },
+      "autopilot": {
+        "label": "Autopilot",
+        "short": "Auto",
+        "hint": "Fragt nie, auch nicht bei Code"
+      }
+    },
+    "effort": {
+      "none": {
+        "label": "Kein Denken",
+        "short": "Aus",
+        "hint": "Antwortet sofort"
+      },
+      "minimal": {
+        "label": "Minimal",
+        "short": "Min",
+        "hint": "Am schnellsten"
+      },
+      "low": {
+        "label": "Niedrig",
+        "short": "Niedrig",
+        "hint": "Schnellere Antworten"
+      },
+      "medium": {
+        "label": "Mittel",
+        "short": "Mittel",
+        "hint": "Ausgewogen"
+      },
+      "high": {
+        "label": "Hoch",
+        "short": "Hoch",
+        "hint": "Denkt länger nach"
+      },
+      "xhigh": {
+        "label": "Sehr hoch",
+        "short": "XHoch",
+        "hint": "Tiefstes Denken"
+      },
+      "max": {
+        "label": "Max",
+        "short": "Max",
+        "hint": "Am gründlichsten, am langsamsten"
+      }
+    },
+    "personalities": {
+      "default": {
+        "label": "Standard",
+        "description": "Die eigene Stimme des Agents"
+      },
+      "professional": {
+        "label": "Professionell",
+        "description": "Ausgefeilt und präzise"
+      },
+      "friendly": {
+        "label": "Freundlich",
+        "description": "Herzlich und gesprächig"
+      },
+      "candid": {
+        "label": "Offen",
+        "description": "Direkt und ehrlich"
+      },
+      "quirky": {
+        "label": "Verspielt",
+        "description": "Witzig und fantasievoll"
+      },
+      "efficient": {
+        "label": "Effizient",
+        "description": "Knapp und schlicht"
+      },
+      "cynical": {
+        "label": "Zynisch",
+        "description": "Kritisch und sarkastisch"
+      },
+      "nerdy": {
+        "label": "Nerdig",
+        "description": "Neugierig und begeistert"
+      }
+    },
+    "voices": {
+      "alloy": "Ausgewogen",
+      "ash": "Klar",
+      "ballad": "Warm",
+      "cedar": "Voll",
+      "coral": "Hell",
+      "echo": "Tief",
+      "marin": "Natürlich",
+      "sage": "Ruhig",
+      "shimmer": "Leicht",
+      "verse": "Ausdrucksstark"
+    },
+    "tools": {
+      "viewImage": "Bild ansehen",
+      "listComments": "Kommentare lesen",
+      "replyToComment": "Auf einen Kommentar geantwortet",
+      "addComment": "Kommentar hinzugefügt",
+      "reviewSuggestions": "Deine Vorschläge geprüft"
+    },
+    "mcpStatus": {
+      "off": "Aus",
+      "toolsChanged": "Tools geändert",
+      "reconnectNeeded": "Neu verbinden",
+      "connectNeeded": "Verbinden nötig",
+      "keyNeeded": "Schlüssel nötig",
+      "addressBlocked": "Adresse nicht erlaubt",
+      "unreachable": "Nicht erreichbar",
+      "signInFailed": "Anmeldung fehlgeschlagen",
+      "connected": "Verbunden",
+      "ready": "Bereit",
+      "notChecked": "Noch nicht geprüft"
+    },
+    "providers": {
+      "chip": {
+        "savedNotTested": "Gespeichert, nicht getestet",
+        "validated": "Validiert",
+        "validatedOn": "Validiert {{date}}",
+        "active": "Aktiv",
+        "off": "Aus",
+        "keyRejected": "Schlüssel abgelehnt",
+        "notSetUp": "Nicht eingerichtet"
+      },
+      "block": {
+        "noneTitle": "Kein Modellanbieter ist aktiv",
+        "noneDescription": "Richte in den Einstellungen einen Anbieter mit deinem eigenen Schlüssel ein, um loszulegen.",
+        "noneAction": "Aktiviere einen Anbieter unter Einstellungen → Anbieter",
+        "keyInvalidTitle": "{{who}} hat deinen Schlüssel abgelehnt",
+        "keyInvalidDescription": "Ersetze den Schlüssel in den Einstellungen oder wähle ein Modell eines anderen Anbieters.",
+        "keyInvalidAction": "Ersetze den {{who}}-Schlüssel unter Einstellungen → Anbieter",
+        "offTitle_one": "{{who}} ist deaktiviert. Aktiviere den Anbieter oder wähle ein anderes Modell.",
+        "offTitle_other": "{{who}} sind deaktiviert. Aktiviere sie oder wähle ein anderes Modell.",
+        "offDescription": "Das Modell dieses Agents braucht einen Anbieter, der gerade nicht aktiv ist.",
+        "offAction": "Aktiviere {{who}} unter Einstellungen → Anbieter"
+      },
+      "slot": {
+        "aProvider": "einen Anbieter",
+        "needsKeyRejected": "Braucht {{name}} · Schlüssel abgelehnt",
+        "modelUnavailable": "Modell nicht verfügbar",
+        "needsOff": "Braucht {{name}} · aus",
+        "chooseModel": "Wähle ein Modell, um diesen Agent zu nutzen"
+      }
+    },
+    "shortcuts": {
+      "or": " oder ",
+      "categories": {
+        "Workspace": "Arbeitsbereich",
+        "Chat": "Chat",
+        "Composer": "Eingabefeld",
+        "Dismiss": "Schließen"
+      },
+      "scopes": {
+        "Global": "Global",
+        "Contextual": "Kontextabhängig",
+        "Composer": "Eingabefeld"
+      },
+      "items": {
+        "sidebar": {
+          "toggle": {
+            "title": "Seitenleiste umschalten",
+            "description": "Die Seitenleiste mit den Unterhaltungen öffnen oder einklappen.",
+            "note": "In Firefox öffnet Alt+B auch das Lesezeichen-Menü."
+          }
+        },
+        "chat": {
+          "new": {
+            "title": "Neuen Chat starten",
+            "description": "Den aktuellen Thread leeren und zum leeren Eingabefeld zurückkehren."
+          }
+        },
+        "search": {
+          "open": {
+            "title": "Suche öffnen",
+            "description": "Die Suche in Unterhaltungen oder ihren aktuellen Platzhalter öffnen."
+          }
+        },
+        "profile": {
+          "open": {
+            "title": "Profil öffnen",
+            "description": "Das Profil mit den Einstellungen öffnen."
+          }
+        },
+        "shortcuts": {
+          "open": {
+            "title": "Tastenkürzel anzeigen",
+            "description": "Das Profil direkt im Tab „Tastenkürzel“ öffnen."
+          }
+        },
+        "composer": {
+          "focus": {
+            "title": "Eingabefeld fokussieren",
+            "description": "Den Fokus in das Haupteingabefeld setzen."
+          },
+          "send": {
+            "title": "Nachricht senden",
+            "description": "Aus dem Haupteingabefeld oder dem Bearbeitungsfeld senden."
+          },
+          "newline": {
+            "title": "Zeilenumbruch einfügen",
+            "description": "Im Haupteingabefeld oder Bearbeitungsfeld einen Zeilenumbruch einfügen, statt zu senden."
+          },
+          "approvalMode": {
+            "title": "Freigabemodus wechseln",
+            "description": "Wechselt, welche Tool-Aufrufe zuerst fragen: Immer fragen, Vor Änderungen fragen, Bei ausgewählten Tools fragen, Autopilot. Funktioniert auch, während der Agent arbeitet."
+          }
+        },
+        "attachments": {
+          "open": {
+            "title": "Dateiauswahl öffnen",
+            "description": "Den Datei-Browser öffnen, um Dateien und Fotos anzuhängen.",
+            "note": "Nur solange das Nachrichtenfeld des Chats sichtbar ist; anderswo gehört Ctrl+U dem Browser."
+          }
+        },
+        "dictation": {
+          "start": {
+            "title": "Diktat starten",
+            "description": "Sprachdiktat im Haupteingabefeld starten."
+          }
+        },
+        "agentPicker": {
+          "open": {
+            "title": "Agent-Auswahl öffnen",
+            "description": "Die Auswahl des aktiven Agents in der Kopfzeile fokussieren und öffnen."
+          }
+        },
+        "private": {
+          "toggle": {
+            "title": "Privaten Modus umschalten",
+            "description": "Den privaten Chat-Modus ein- oder ausschalten, wenn der aktuelle Thread es erlaubt.",
+            "note": "Nur verfügbar, wenn der Schalter für den privaten Modus sichtbar ist."
+          }
+        },
+        "ui": {
+          "escape": {
+            "title": "Aktives Element schließen",
+            "description": "Den obersten Dialog, das Menü, Panel oder die Vorschau schließen oder den Fokus vom aktiven Element nehmen. Seiten bleiben offen und Ausführungen laufen weiter."
+          }
+        },
+        "voice": {
+          "mode": {
+            "title": "Sprachmodus",
+            "description": "Den Sprachmodus-Button im Eingabefeld aktivieren."
+          }
+        }
+      }
+    }
+  }
+}

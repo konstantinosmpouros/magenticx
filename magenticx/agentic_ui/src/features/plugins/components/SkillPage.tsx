@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { useReducedMotion } from "framer-motion";
 import { RotateCw, Search } from "lucide-react";
 
@@ -41,6 +42,7 @@ export default function SkillPage({
   onRemove?: (skillName: string) => Promise<void>;
   onBack: () => void;
 }) {
+  const { t } = useTranslation(["plugins", "common"]);
   const reduceMotion = useReducedMotion() ?? false;
   const [adding, setAdding] = useState(false);
   const [removing, setRemoving] = useState(false);
@@ -61,7 +63,7 @@ export default function SkillPage({
           {page.error}
           <Button type="button" size="sm" variant="outline" onClick={page.retry} className="h-8 gap-1.5 rounded-full px-3 text-xs">
             <RotateCw aria-hidden />
-            Try again
+            {t("common:actions.retry")}
           </Button>
         </div>
       );
@@ -69,19 +71,19 @@ export default function SkillPage({
     if (page.missing) {
       return (
         <div className="rounded-[1.4rem] border border-dashed border-border/70 px-6 py-14 text-center">
-          <p className="text-sm font-semibold text-foreground">This skill isn&apos;t here</p>
+          <p className="text-sm font-semibold text-foreground">{t("skill.missingTitle")}</p>
           <p className="mx-auto mt-1 max-w-sm text-[13px] text-muted-foreground">
-            It isn&apos;t one of your skills. It may have been removed.
+            {t("skill.missingBody")}
           </p>
           <Button type="button" onClick={onBack} className="mt-4 h-9 gap-1.5 rounded-full px-4 text-[13px] font-semibold">
             <Search aria-hidden />
-            Back to Plugins
+            {t("page.backToPlugins")}
           </Button>
         </div>
       );
     }
     return (
-      <div aria-busy="true" aria-label="Loading the skill" className="space-y-4">
+      <div aria-busy="true" aria-label={t("skill.loading")} className="space-y-4">
         <div className="h-14 w-14 animate-pulse rounded-2xl bg-muted" />
         <div className="h-4 w-48 animate-pulse rounded bg-muted" />
         <div className="h-3 w-72 animate-pulse rounded bg-muted/70" />
@@ -114,15 +116,15 @@ export default function SkillPage({
 
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="min-w-0 space-y-8">
-          <InfoCard title="Overview" className="[&>div:last-child]:mt-3">
+          <InfoCard title={t("page.overview")} className="[&>div:last-child]:mt-3">
             <div className="space-y-4 text-[14px] leading-relaxed text-foreground/90">
-              <p>{model.description || "No description."}</p>
+              <p>{model.description || t("skill.noDescription")}</p>
               <div>
                 <p className="text-[12px] font-medium uppercase tracking-wide text-muted-foreground">
-                  When the agent uses it
+                  {t("skill.whenUsed")}
                 </p>
                 <p className="mt-1 text-muted-foreground">
-                  An agent it is on sees this description and loads the whole skill only when a task matches it.
+                  {t("skill.whenUsedBody")}
                 </p>
               </div>
             </div>
@@ -141,9 +143,9 @@ export default function SkillPage({
       <ConfirmDialog
         open={removing}
         onOpenChange={setRemoving}
-        title={`Remove ${model.name}?`}
-        description="It comes off every agent that uses it."
-        confirmLabel="Remove"
+        title={t("remove.titleNamed", { name: model.name })}
+        description={t("skill.removeBody")}
+        confirmLabel={t("common:actions.remove")}
         onConfirm={async () => {
           if (!onRemove) return;
           await onRemove(model.name);

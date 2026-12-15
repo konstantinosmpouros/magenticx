@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { i18n } from "@/shared/lib/i18n";
 
 import { getCatalogueSkillDetail } from "@/shared/lib/api";
 import type { CatalogueSkillDetail, SkillFile, UserSkill, UserSkillDetail } from "@/shared/lib/types";
@@ -62,7 +63,7 @@ export function useSkillPage({
         if (live) setCatalogue(detail);
       })
       .catch((err: unknown) => {
-        if (live) setError(err instanceof Error ? err.message : "Could not load the skill.");
+        if (live) setError(err instanceof Error ? err.message : i18n.t("plugins:errors.loadSkill"));
       });
     return () => {
       live = false;

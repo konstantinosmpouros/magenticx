@@ -7,6 +7,7 @@
  * the last word.
  */
 import type { ScheduleIntervalUnit } from "../types/schedule";
+import { i18n } from "../i18n";
 
 /** The shortest recurring cadence (5 minutes). */
 export const MIN_SCHEDULE_INTERVAL_SECONDS = 300;
@@ -22,8 +23,15 @@ export const INTERVAL_UNITS: ReadonlyArray<{
   id: ScheduleIntervalUnit;
   label: string;
   seconds: number;
-}> = [
-  { id: "minutes", label: "Minutes", seconds: 60 },
-  { id: "hours", label: "Hours", seconds: 3600 },
-  { id: "days", label: "Days", seconds: 86400 },
-];
+}> = (
+  [
+    { id: "minutes", seconds: 60 },
+    { id: "hours", seconds: 3600 },
+    { id: "days", seconds: 86400 },
+  ] as const
+).map((unit) => ({
+  ...unit,
+  get label(): string {
+    return i18n.t(`common:schedule.units.${unit.id}`);
+  },
+}));

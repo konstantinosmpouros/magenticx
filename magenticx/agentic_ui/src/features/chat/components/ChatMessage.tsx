@@ -1,5 +1,7 @@
 import { memo, useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
 import { motion, useReducedMotion } from "framer-motion";
+import { useTranslation } from "react-i18next";
+import { useFormatters } from "@/shared/hooks/useFormatters";
 import { Card } from "@/shared/ui/card";
 import { cn } from "@/shared/lib/utils";
 import { Button } from "@/shared/ui/button";
@@ -157,6 +159,8 @@ function ChatMessageView({
   foldedInto,
   flat,
 }: ChatMessageProps) {
+  const { t } = useTranslation("chat");
+  const format = useFormatters();
   const isUser = message.sender === "user";
   const isAi = message.sender === "ai";
   const isTempUserMessage = isUser && String(message.id ?? "").startsWith("temp-");
@@ -198,7 +202,7 @@ function ChatMessageView({
   // denormalized per-message agentName and the conversation's icon.
   const aiAgent = resolveMessageAgent
     ? resolveMessageAgent(message)
-    : { name: message.agentName ?? currentAgent?.name ?? "Unknown agent", Icon: AgentIcon };
+    : { name: message.agentName ?? currentAgent?.name ?? t("misc.unknownAgent"), Icon: AgentIcon };
   // A click anywhere on the user's bubble opens it for editing (as in Cursor);
   // the bar's pencil stays for people who look for it.
   const canClickToEdit =
@@ -296,11 +300,11 @@ function ChatMessageView({
 
   const timestampLabel = useMemo(
     () =>
-      message.created_at.toLocaleTimeString([], {
+      format.time(message.created_at, {
         hour: "2-digit",
         minute: "2-digit",
       }),
-    [message.created_at],
+    [format, message.created_at],
   );
 
   // The live reply before the agent's first block: nothing to show yet. The
@@ -353,7 +357,7 @@ function ChatMessageView({
         onKeyDown={canClickToEdit ? handleBubbleKeyDown : undefined}
         role={canClickToEdit ? "button" : undefined}
         tabIndex={canClickToEdit ? 0 : undefined}
-        aria-label={canClickToEdit ? "Edit message" : undefined}
+        aria-label={canClickToEdit ? t("message.edit") : undefined}
       >
         {/* "position": the content takes its new size at once and only slides,
             counter-scaled against the card, so the text never stretches; the
@@ -427,8 +431,8 @@ function ChatMessageView({
                     className="h-8 w-8 rounded-full text-muted-foreground [&_svg]:size-5 hover:bg-[hsl(var(--hover-surface))] hover:text-foreground active:bg-[hsl(var(--hover-surface-strong))] focus-visible:bg-[hsl(var(--hover-surface-strong))]"
                     disabled={editingBusy || !onChangeEditAttachments}
                     onClick={() => editFileInputRef.current?.click()}
-                    aria-label="Attach files"
-                    title="Attach files & photos"
+                    aria-label={t("message.attach")}
+                    title={t("message.attachTitle")}
                   >
                     <Plus className="h-5 w-5" aria-hidden="true" />
                   </Button>
@@ -469,17 +473,17 @@ function ChatMessageView({
                       }}
                       aria-label={
                         dictation.status === "recording"
-                          ? "Stop dictation"
+                          ? t("message.stopDictation")
                           : speechOffReason
-                            ? `Dictate: ${speechOffReason}`
-                            : "Dictate"
+                            ? t("message.dictateBlocked", { reason: speechOffReason })
+                            : t("message.dictate")
                       }
                       title={
                         dictation.status === "recording"
-                          ? "Stop and add the text"
+                          ? t("message.stopAndAdd")
                           : dictation.status === "transcribing"
-                            ? "Transcribing..."
-                            : (speechOffReason ?? "Dictate")
+                            ? t("message.transcribing")
+                            : (speechOffReason ?? t("message.dictate"))
                       }
                     >
                       {dictation.status === "recording" ? (
@@ -507,8 +511,12 @@ function ChatMessageView({
                         if (runBlockedReason) return;
                         onSubmitEdit?.();
                       }}
-                      aria-label={runBlockedReason ? `Send the edited message: ${runBlockedReason}` : "Send the edited message"}
-                      title={runBlockedReason ?? "Send the edited message"}
+                      aria-label={
+                        runBlockedReason
+                          ? t("message.sendEditedBlocked", { reason: runBlockedReason })
+                          : t("message.sendEdited")
+                      }
+                      title={runBlockedReason ?? t("message.sendEdited")}
                     >
                       <HiArrowUp size={16} aria-hidden="true" />
                     </StarBorder>
@@ -516,10 +524,7 @@ function ChatMessageView({
                 </motion.div>
               ) : (
                 <span className="opacity-70">
-                  {message.created_at.toLocaleTimeString([], {
-                    hour: "2-digit",
-                    minute: "2-digit",
-                  })}
+                  {timestampLabel}
                 </span>
               )
             ) : (

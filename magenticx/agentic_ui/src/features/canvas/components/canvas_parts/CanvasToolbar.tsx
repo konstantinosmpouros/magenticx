@@ -37,6 +37,7 @@
  * becomes suggestions, but a block style or a table would not.
  */
 import { useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import type { IconType } from "react-icons";
 import { PiCheck, PiCodeBlock, PiDotsThree, PiQuotes } from "react-icons/pi";
 import { KEYS, type TElement } from "platejs";
@@ -98,6 +99,7 @@ function TurnIntoItem({
   label: string;
   icon: IconType;
 }) {
+  const { t } = useTranslation("canvas");
   const editor = useEditorRef();
   // Taken as the menu opens (it mounts then), like the block actions below it.
   const [targets] = useState(() => {
@@ -123,7 +125,7 @@ function TurnIntoItem({
     >
       <Icon className="size-4 text-muted-foreground" aria-hidden="true" />
       <span className="flex-1">{label}</span>
-      {targets.already ? <PiCheck className="size-4 text-primary" aria-label="Current" /> : null}
+      {targets.already ? <PiCheck className="size-4 text-primary" aria-label={t("current")} /> : null}
     </DropdownMenuItem>
   );
 }
@@ -134,12 +136,13 @@ function TurnIntoItem({
  * blocks). In a tight pill the checklist and quote come in here too.
  */
 function MoreMenu({ tight }: { tight: boolean }) {
+  const { t } = useTranslation("canvas");
   const editor = useEditorRef();
   return (
     <DropdownMenu modal={false}>
-      <CanvasHint label="More" side="top">
+      <CanvasHint label={t("toolbar.more")} side="top">
         <DropdownMenuTrigger
-          aria-label="More"
+          aria-label={t("toolbar.more")}
           onPointerDown={() => rememberSelection(editor)}
           onMouseDown={keepSelection}
           className={CANVAS_TOOL_BUTTON}
@@ -150,12 +153,12 @@ function MoreMenu({ tight }: { tight: boolean }) {
       <CanvasBlockMenuContent
         side="top"
         align="center"
-        label="More"
+        label={t("toolbar.more")}
         leading={
           <>
             <ListMenuItems kinds={tight ? undefined : [KEYS.ul, KEYS.ol]} />
-            {tight ? <TurnIntoItem kind={KEYS.blockquote} label="Quote" icon={PiQuotes} /> : null}
-            <TurnIntoItem kind={KEYS.codeBlock} label="Code block" icon={PiCodeBlock} />
+            {tight ? <TurnIntoItem kind={KEYS.blockquote} label={t("blocks.quote")} icon={PiQuotes} /> : null}
+            <TurnIntoItem kind={KEYS.codeBlock} label={t("blocks.codeBlock")} icon={PiCodeBlock} />
           </>
         }
       />
@@ -173,6 +176,8 @@ function MoreMenu({ tight }: { tight: boolean }) {
  * press shows the reason.
  */
 function AskAgentButton({ ask, compact }: { ask: CanvasAskControl; compact: boolean }) {
+  const { t } = useTranslation("canvas");
+  const nothingToAsk = t("ask.nothing");
   const editor = useEditorRef();
   const selected = useSelectedPassage();
   const live = useSelectedPassage({ caretBlock: true });
@@ -181,9 +186,9 @@ function AskAgentButton({ ask, compact }: { ask: CanvasAskControl; compact: bool
     passage: null,
   });
   const pressed = useRef<{ passage: CanvasAskPassage | null; caption?: string } | null>(null);
-  const reason = ask.disabledReason ?? (live ? passageProblem(live) : NOTHING_TO_ASK);
+  const reason = ask.disabledReason ?? (live ? passageProblem(live) : nothingToAsk);
   const shownReason =
-    ask.disabledReason ?? (held.passage ? passageProblem(held.passage) : NOTHING_TO_ASK);
+    ask.disabledReason ?? (held.passage ? passageProblem(held.passage) : nothingToAsk);
   const tinted = open && !shownReason ? held.passage : null;
   useEffect(() => (tinted ? showAskHighlight(editor, tinted.range) : undefined), [editor, tinted]);
 
@@ -194,7 +199,7 @@ function AskAgentButton({ ask, compact }: { ask: CanvasAskControl; compact: bool
     const block = caretPassage(editor);
     if (!block) return { passage: null };
     const node = editor.children[block.range.anchor.path[0]] as TElement | undefined;
-    return { passage: block, caption: `Ask about this ${blockNoun(node)}` };
+    return { passage: block, caption: t(`ask.about.${blockNoun(node)}`) };
   };
 
   // Sent once the popover has closed, not while it closes: the request may
@@ -209,7 +214,7 @@ function AskAgentButton({ ask, compact }: { ask: CanvasAskControl; compact: bool
 
   const hint =
     reason ??
-    (selected ? "Ask the agent to change the selection" : "Ask the agent to change this block");
+    (selected ? t("ask.changeSelection") : t("ask.changeBlock"));
 
   return (
     <Popover
@@ -225,7 +230,7 @@ function AskAgentButton({ ask, compact }: { ask: CanvasAskControl; compact: bool
     >
       <CanvasHint label={hint} side="top">
         <PopoverTrigger
-          aria-label="Ask agent"
+          aria-label={t("ask.askAgent")}
           aria-disabled={reason ? true : undefined}
           onPointerDown={() => {
             rememberSelection(editor);
@@ -241,7 +246,7 @@ function AskAgentButton({ ask, compact }: { ask: CanvasAskControl; compact: bool
           )}
         >
           <Orb size={compact ? 20 : 18} />
-          {compact ? null : <span className="whitespace-nowrap">Ask agent</span>}
+          {compact ? null : <span className="whitespace-nowrap">{t("ask.askAgent")}</span>}
         </PopoverTrigger>
       </CanvasHint>
       <PopoverContent
@@ -274,8 +279,6 @@ function AskAgentButton({ ask, compact }: { ask: CanvasAskControl; compact: bool
   );
 }
 
-const NOTHING_TO_ASK = "Select some text, or put the caret in a paragraph";
-
 /** Under this canvas width Ask agent drops its label, so the pill stays one row. */
 const COMPACT_PILL_PX = 440;
 /** Narrower still: checklist and quote move into ⋯ (a mouse only; touch scrolls). */
@@ -291,6 +294,7 @@ export function CanvasToolbar({
   /** Suggesting mode: only Comment and Ask agent (the block tools would change the text directly). */
   suggesting?: boolean;
 }) {
+  const { t } = useTranslation("canvas");
   const editor = useEditorRef();
   const quoted = useEditorSelector((ed) => inQuote(ed), []);
   const anchorRef = useRef<HTMLDivElement>(null);
@@ -315,7 +319,7 @@ export function CanvasToolbar({
     >
       <div
         role="toolbar"
-        aria-label="Formatting"
+        aria-label={t("toolbar.formatting")}
         aria-orientation="horizontal"
         className="pointer-events-auto flex max-w-full items-center gap-0.5 rounded-2xl border border-border/70 bg-popover/95 p-1 text-popover-foreground shadow-lg shadow-foreground/5 backdrop-blur-md animate-in fade-in-0 slide-in-from-bottom-2 duration-200 motion-reduce:animate-none"
       >
@@ -336,7 +340,7 @@ export function CanvasToolbar({
                 {tight ? null : <TodoButton />}
                 {tight ? null : (
                   <ToolButton
-                    label="Quote"
+                    label={t("blocks.quote")}
                     pressed={quoted}
                     onClick={() => {
                       if (!isSelectingBlocks(editor)) return toggleQuote(editor);

@@ -34,6 +34,7 @@ import { Disclosure } from "./Disclosure";
 import { PanelHeading } from "./ValuePanel";
 import { MarkdownBlock } from "./ValueView";
 import { ValueTree } from "./ValueTree";
+import { useTranslation } from "react-i18next";
 
 const CARD = "min-w-0 rounded-xl border border-border/60 bg-card/40";
 const META = "flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 text-xs tabular-nums text-muted-foreground";
@@ -75,6 +76,7 @@ function HttpSummary({ output, input }: { output: Record<string, unknown>; input
   const headers = asRecord(output.headers);
   const headerCount = Object.keys(headers).length;
   const Icon = TONE_ICON[status.tone];
+  const { t } = useTranslation("workflows");
   return (
     <div className="space-y-2">
       <div className={cn(CARD, "space-y-2 px-3 py-2.5")}>
@@ -93,20 +95,20 @@ function HttpSummary({ output, input }: { output: Record<string, unknown>; input
             <span className="text-foreground">{host}</span>
             <span className="text-muted-foreground">{rest}</span>
           </span>
-          {url ? <CopyJsonButton value={url} label="Copy URL" /> : null}
+          {url ? <CopyJsonButton value={url} label={t("summary.copyUrl")} /> : null}
         </div>
         {type || size ? (
           <p className={META}>
-            {type ? <Fact label="Type">{type}</Fact> : null}
+            {type ? <Fact label={t("summary.type")}>{type}</Fact> : null}
             {type && size ? <Dot /> : null}
-            {size ? <Fact label="Size">{size}</Fact> : null}
+            {size ? <Fact label={t("summary.size")}>{size}</Fact> : null}
           </p>
         ) : null}
       </div>
       {headerCount ? (
-        <Disclosure title="Response headers" count={String(headerCount)}>
+        <Disclosure title={t("summary.headers")} count={String(headerCount)}>
           <div className={cn(CARD, "p-1.5")}>
-            <ValueTree value={headers} label="Response headers" />
+            <ValueTree value={headers} label={t("summary.headers")} />
           </div>
         </Disclosure>
       ) : null}
@@ -119,6 +121,7 @@ function LlmSummary({ text, output }: { text: string; output: Record<string, unk
   const model = asText(output.model);
   const { provider, name } = splitModel(model);
   const json = "data" in output;
+  const { t } = useTranslation("workflows");
   return (
     <div className="space-y-2.5">
       {model ? (
@@ -129,13 +132,13 @@ function LlmSummary({ text, output }: { text: string; output: Record<string, unk
           </span>
           {provider ? <span>{provider}</span> : null}
           <Dot />
-          <span>{json ? "JSON answer" : "Text answer"}</span>
+          <span>{json ? t("summary.jsonAnswer") : t("summary.textAnswer")}</span>
         </p>
       ) : null}
       {text ? (
-        <section aria-label="Response" className="min-w-0">
+        <section aria-label={t("summary.response")} className="min-w-0">
           <div className="mb-2 flex min-h-[1.75rem] items-center">
-            <PanelHeading>Response</PanelHeading>
+            <PanelHeading>{t("summary.response")}</PanelHeading>
           </div>
           <MarkdownBlock text={text} />
         </section>
@@ -149,6 +152,7 @@ function AgentSummary({ execution, output }: { execution: WorkflowExecution; out
   const name = asText(output.agent) || execution.agent?.name || "";
   const calls = execution.agent?.toolCalls.length ?? 0;
   const text = asText(output.text);
+  const { t } = useTranslation("workflows");
   return (
     <div className="space-y-2.5">
       {name ? (
@@ -158,13 +162,13 @@ function AgentSummary({ execution, output }: { execution: WorkflowExecution; out
             <span className="truncate">{name}</span>
           </span>
           <Dot />
-          <span>{calls === 1 ? "1 tool call" : `${calls} tool calls`}</span>
+          <span>{t("summary.toolCalls", { count: calls })}</span>
         </p>
       ) : null}
       {text ? (
-        <section aria-label="Answer" className="min-w-0">
+        <section aria-label={t("summary.tree.answer")} className="min-w-0">
           <div className="mb-2 flex min-h-[1.75rem] items-center">
-            <PanelHeading>Answer</PanelHeading>
+            <PanelHeading>{t("summary.tree.answer")}</PanelHeading>
           </div>
           <MarkdownBlock text={text} />
         </section>
@@ -175,13 +179,14 @@ function AgentSummary({ execution, output }: { execution: WorkflowExecution; out
 
 function Stream({ title, text, tone }: { title: string; text: string; tone?: "error" }) {
   const lines = lineCount(text);
+  const { t } = useTranslation("workflows");
   return (
     <Disclosure
       title={title}
-      count={`${lines} line${lines === 1 ? "" : "s"}`}
+      count={t("summary.lines", { count: lines })}
       tone={tone}
       icon={<SquareTerminal className="h-3.5 w-3.5 flex-shrink-0 text-muted-foreground" aria-hidden />}
-      action={<CopyJsonButton value={text} label={`Copy ${title}`} />}
+      action={<CopyJsonButton value={text} label={t("json.copyTitle", { title })} />}
     >
       <pre
         className={cn(
@@ -202,32 +207,33 @@ function CodeSummary({ output }: { output: Record<string, unknown> }) {
   const stdout = asText(output.stdout);
   const stderr = asText(output.stderr);
   const ok = exitCode === 0;
+  const { t } = useTranslation("workflows");
   return (
     <div className="space-y-1.5">
       <div className={cn(CARD, "flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 px-3 py-2.5")}>
         {exitCode !== null ? (
           <span className={cn(PILL, "tabular-nums", ok ? TONE_CHIP.success : TONE_CHIP.error)}>
             {ok ? <Check className="h-3.5 w-3.5" aria-hidden /> : <X className="h-3.5 w-3.5" aria-hidden />}
-            Exit {exitCode}
+            {t("summary.exit", { code: exitCode })}
           </span>
         ) : null}
         <p className={META}>
           {ran ? (
             <span className="inline-flex items-center gap-1">
               <Timer className="h-3 w-3" aria-hidden />
-              ran {ran} in the sandbox
+              {t("summary.ranInSandbox", { duration: ran })}
             </span>
           ) : null}
           {!stdout && !stderr ? (
             <>
               {ran ? <Dot /> : null}
-              <span>no console output</span>
+              <span>{t("summary.noConsole")}</span>
             </>
           ) : null}
         </p>
       </div>
-      {stdout ? <Stream title="stdout" text={stdout} /> : null}
-      {stderr ? <Stream title="stderr" text={stderr} tone="error" /> : null}
+      {stdout ? <Stream title={t("summary.stdout")} text={stdout} /> : null}
+      {stderr ? <Stream title={t("summary.stderr")} text={stderr} tone="error" /> : null}
     </div>
   );
 }
@@ -269,6 +275,7 @@ function BranchName({ name }: { name: string }) {
  * only data (the tree below shows it).
  */
 export function StepSummary({ kind, execution }: { kind: string; execution: WorkflowExecution }) {
+  const { t } = useTranslation("workflows");
   const output = asRecord(execution.output);
   const input = asRecord(execution.input);
   const text = execution.text || (kind === "llm" ? asText(output.text) : "");
@@ -288,11 +295,11 @@ export function StepSummary({ kind, execution }: { kind: string; execution: Work
       const branch = execution.branch || asText(output.case);
       const iteration = asNumber(output.iteration);
       return (
-        <FactCard icon={<GitBranch className="h-4 w-4" aria-hidden />} label="Branch taken">
+        <FactCard icon={<GitBranch className="h-4 w-4" aria-hidden />} label={t("summary.branchTaken")}>
           <span className="flex min-w-0 flex-wrap items-center gap-2">
-            {branch ? <BranchName name={branch} /> : <span className="text-muted-foreground">none</span>}
+            {branch ? <BranchName name={branch} /> : <span className="text-muted-foreground">{t("summary.none")}</span>}
             {kind === "loop" && iteration !== null ? (
-              <span className="text-xs font-medium text-muted-foreground">pass {iteration}</span>
+              <span className="text-xs font-medium text-muted-foreground">{t("summary.pass", { iteration })}</span>
             ) : null}
           </span>
         </FactCard>
@@ -306,7 +313,7 @@ export function StepSummary({ kind, execution }: { kind: string; execution: Work
         <div className={cn(CARD, "space-y-1.5 px-3 py-2.5")}>
           <span className={cn(PILL, approved ? TONE_CHIP.success : TONE_CHIP.error)}>
             {approved ? <Check className="h-3.5 w-3.5" aria-hidden /> : <X className="h-3.5 w-3.5" aria-hidden />}
-            {approved ? "Approved" : decision ? "Rejected" : "No decision"}
+            {approved ? t("summary.approved") : decision ? t("summary.rejected") : t("summary.noDecision")}
           </span>
           {comment ? (
             <p className="whitespace-pre-wrap break-words text-[13px] leading-5 text-foreground [overflow-wrap:anywhere]">
@@ -319,7 +326,7 @@ export function StepSummary({ kind, execution }: { kind: string; execution: Work
     case "wait": {
       const seconds = asNumber(output.waitedSeconds);
       return (
-        <FactCard icon={<Hourglass className="h-4 w-4" aria-hidden />} label="Waited">
+        <FactCard icon={<Hourglass className="h-4 w-4" aria-hidden />} label={t("summary.waited")}>
           {seconds !== null ? formatDuration(seconds * 1000) : "—"}
         </FactCard>
       );
@@ -327,13 +334,13 @@ export function StepSummary({ kind, execution }: { kind: string; execution: Work
     case "set": {
       const count = Object.keys(output).length;
       return (
-        <section aria-label="Variables written" className="min-w-0">
+        <section aria-label={t("summary.variablesWritten")} className="min-w-0">
           <div className="mb-2 flex min-h-[1.75rem] items-center gap-2">
-            <PanelHeading>Variables written</PanelHeading>
+            <PanelHeading>{t("summary.variablesWritten")}</PanelHeading>
             <span className="rounded-full bg-muted px-1.5 text-[11px] tabular-nums text-muted-foreground">{count}</span>
           </div>
           <div className={cn(CARD, "p-1.5")}>
-            <ValueTree value={output} label="Variables written" />
+            <ValueTree value={output} label={t("summary.variablesWritten")} />
           </div>
         </section>
       );

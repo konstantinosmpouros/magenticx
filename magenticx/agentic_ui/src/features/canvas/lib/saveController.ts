@@ -17,6 +17,7 @@
  * The text comes from `serialize`, attached by the live editor; it is only
  * read when a save is due, not on every keystroke.
  */
+import { i18n } from "@/shared/lib/i18n";
 import type {
   CanvasDocumentAuthor,
   CanvasEditHead,
@@ -44,7 +45,7 @@ export interface SaveControllerOptions {
 }
 
 const errorText = (error: unknown): string =>
-  error instanceof Error && error.message ? error.message : "The document could not be saved.";
+  error instanceof Error && error.message ? error.message : i18n.t("canvas:save.failedBody");
 
 export class SaveController {
   private readonly opts: SaveControllerOptions;

@@ -1,5 +1,6 @@
 import * as React from "react";
 import { GitCommitHorizontal, RotateCcw } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import type { LucideIcon } from "lucide-react";
 import { HiArrowUp } from "react-icons/hi";
 import { FaStop } from "react-icons/fa6";
@@ -26,7 +27,6 @@ const COPIED_MS = 1200;
 // The composer's textarea grows with its text between these (as the main chat's).
 const MIN_TEXTAREA_HEIGHT = 48;
 const MAX_TEXTAREA_HEIGHT = 200;
-const RUNS_DRAFT = "Runs the draft as it is now. Nothing is saved.";
 const noop = () => undefined;
 const isImage = (attachment: AttachmentLike): boolean => {
   if (typeof attachment !== "object" || attachment === null) return false;
@@ -88,6 +88,7 @@ export function TryItPanel({
   onStop: () => void;
   onReset: () => void;
 }) {
+  const { t } = useTranslation("agents");
   const [text, setText] = React.useState("");
   const [copiedId, setCopiedId] = React.useState<string | null>(null);
   const [expandedThinking, setExpandedThinking] = React.useState<Record<string, boolean>>({});
@@ -208,8 +209,8 @@ export function TryItPanel({
             }
           }}
           rows={1}
-          placeholder={`Message ${agentName}…`}
-          aria-label="Message the draft"
+          placeholder={t("tryIt.placeholder", { name: agentName })}
+          aria-label={t("tryIt.messageLabel")}
           className="min-h-[48px] w-full resize-none overflow-y-auto border-0 bg-transparent px-4 py-3 text-base text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-0 focus-visible:ring-0 focus-visible:ring-offset-0"
           style={{ height: "auto", maxHeight: MAX_TEXTAREA_HEIGHT }}
         />
@@ -221,7 +222,7 @@ export function TryItPanel({
             className="shadow-elegant transition-smooth hover:opacity-90 active:scale-110 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 aria-disabled:active:scale-100"
             color="hsl(var(--primary))"
             thickness={2}
-            aria-label={active ? "Stop" : "Send message"}
+            aria-label={active ? t("tryIt.stop") : t("tryIt.send")}
             aria-disabled={(active ? stopping : sendUnavailable) || undefined}
             onClick={() => {
               if (active) {
@@ -240,7 +241,7 @@ export function TryItPanel({
     </div>
   );
 
-  const disclaimer = <ChatDisclaimer className="px-0">{RUNS_DRAFT}</ChatDisclaimer>;
+  const disclaimer = <ChatDisclaimer className="px-0">{t("tryIt.runsDraft")}</ChatDisclaimer>;
 
   return (
     <McpToolOriginContext.Provider value={mcpToolOrigin}>
@@ -248,13 +249,13 @@ export function TryItPanel({
       open={open}
       onOpenChange={onOpenChange}
       wide
-      title="Try it"
-      description={existing ? `${RUNS_DRAFT} It uses the agent's real memory.` : RUNS_DRAFT}
+      title={t("tryIt.title")}
+      description={existing ? t("tryIt.runsDraftMemory") : t("tryIt.runsDraft")}
       header={
         <>
           <span className="min-w-0 truncate px-2 text-lg font-medium text-foreground">{agentName}</span>
           <span className="flex-shrink-0 rounded-full border border-border/70 px-2 py-px text-[11px] font-medium text-muted-foreground">
-            Draft
+            {t("tryIt.draft")}
           </span>
         </>
       }
@@ -263,11 +264,11 @@ export function TryItPanel({
           type="button"
           onClick={onReset}
           disabled={!messages.length && !busy}
-          aria-label="New test"
+          aria-label={t("tryIt.newTest")}
           className="relative inline-flex h-9 items-center gap-2 rounded-lg px-2.5 text-[14px] font-medium text-foreground transition-colors after:absolute after:-inset-1 hover:bg-[hsl(var(--hover-surface))] focus-ring disabled:pointer-events-none disabled:opacity-50"
         >
           <RotateCcw className="h-4 w-4" aria-hidden />
-          <span className="max-md:hidden">New test</span>
+          <span className="max-md:hidden">{t("tryIt.newTest")}</span>
         </button>
       }
       bodyClassName="px-0 py-0"
@@ -297,7 +298,7 @@ export function TryItPanel({
               className="mx-auto -mb-1 size-28 [@media(max-height:560px)]:hidden"
             />
             <div ref={headlineRef} className="flex h-[4rem] flex-col justify-center">
-              <h2 className="mb-2 text-2xl font-bold">Try {agentName}</h2>
+              <h2 className="mb-2 text-2xl font-bold">{t("tryIt.headline", { name: agentName })}</h2>
             </div>
             {description ? (
               <p className="mx-auto max-w-sm text-base text-muted-foreground">{description}</p>
@@ -352,12 +353,13 @@ export function TryItPanel({
 }
 
 function DraftChangedDivider() {
+  const { t } = useTranslation("agents");
   return (
     <div className="flex items-center gap-3 py-1 text-xs text-muted-foreground">
       <span className="h-px flex-1 bg-border/60" aria-hidden />
       <span className="inline-flex items-center gap-1.5">
         <GitCommitHorizontal className="h-3.5 w-3.5" aria-hidden />
-        Draft changed
+        {t("tryIt.draftChanged")}
       </span>
       <span className="h-px flex-1 bg-border/60" aria-hidden />
     </div>

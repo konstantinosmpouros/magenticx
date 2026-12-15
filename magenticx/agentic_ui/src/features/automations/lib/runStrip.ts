@@ -9,6 +9,7 @@
  * always taken from `lastRun`, which the page's poll keeps fresh.
  */
 import type { Workflow, WorkflowRunStatus, WorkflowRunTick } from "@/shared/lib/types";
+import { i18n } from "@/shared/lib/i18n";
 
 /** How many runs a strip shows. */
 export const RUN_STRIP_LENGTH = 9;
@@ -27,10 +28,10 @@ export const RUN_STRIP_CONCURRENCY = 3;
 /** How long a failed read waits before the page tries it again (ms). */
 export const RUN_STRIP_RETRY_MS = 60_000;
 
-/** How each status is drawn: the tick's height (px), its colour, and its word for the strip's label. */
+/** How each status is drawn: the tick's height (px), its colour, and its word for the strip's label (`automations:runStrip.status.<label>`). */
 export const RUN_TICK: Record<
   WorkflowRunStatus,
-  { height: number; className: string; label: string }
+  { height: number; className: string; label: "succeeded" | "failed" | "waiting" | "running" | "cancelled" }
 > = {
   succeeded: { height: 10, className: "bg-success/70", label: "succeeded" },
   failed: { height: 16, className: "bg-destructive", label: "failed" },
@@ -73,4 +74,6 @@ export const runStripNeedsRead = (
 
 /** The strip's accessible name: "Last runs: succeeded, failed, running". */
 export const runStripLabel = (ticks: readonly WorkflowRunTick[]): string =>
-  `Last runs: ${ticks.map((tick) => RUN_TICK[tick.status].label).join(", ")}`;
+  i18n.t("automations:runStrip.label", {
+    runs: ticks.map((tick) => i18n.t(`automations:runStrip.status.${RUN_TICK[tick.status].label}`)).join(", "),
+  });

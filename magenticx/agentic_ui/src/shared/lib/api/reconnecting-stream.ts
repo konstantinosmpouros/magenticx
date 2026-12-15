@@ -14,6 +14,7 @@
 import { ApiError, requestRaw } from "../http";
 import { waitUntilOnline } from "./inference-stream";
 import { readSseStream } from "./sse";
+import { i18n } from "../i18n";
 
 const RECONNECT_BACKOFF_MS = [250, 500, 1000, 2000, 5000, 10_000, 15_000, 30_000];
 
@@ -86,7 +87,7 @@ async function runOneSseConnection(
     res = await requestRaw(`${path}/events${query}`, {
       accept: "text/event-stream",
       signal,
-      fallbackMessage: "Live updates could not be opened.",
+      fallbackMessage: i18n.t("common:errors.api.liveUpdatesCouldNotOpened"),
     });
   } catch (err) {
     if (err instanceof ApiError && [400, 401, 403, 404].includes(err.status)) {

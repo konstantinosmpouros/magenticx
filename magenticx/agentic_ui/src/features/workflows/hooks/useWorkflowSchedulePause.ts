@@ -1,3 +1,4 @@
+import { i18n } from "@/shared/lib/i18n";
 import { useCallback } from "react";
 
 import { pauseWorkflowSchedule, resumeWorkflowSchedule } from "@/shared/lib/api";
@@ -20,7 +21,7 @@ export function useWorkflowSchedulePause() {
       paused: boolean,
       apply: (schedule: WorkflowSchedule) => void,
     ): Promise<WorkflowSchedule> => {
-      if (!userId) throw new Error("You're signed out.");
+      if (!userId) throw new Error(i18n.t("workflows:errors.signedOut"));
       return setSchedulePausedOptimistic({
         current,
         paused,

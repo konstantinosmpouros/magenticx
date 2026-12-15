@@ -38,6 +38,7 @@ import {
   type McpToolWire,
 } from "../schemas";
 import { PLUGINS_BASE_PATH } from "./paths";
+import { i18n } from "../i18n";
 
 const mcpServersUrl = (userId: string, ...rest: string[]) =>
   [`${PLUGINS_BASE_PATH}/${encodeURIComponent(userId)}/mcp-servers`, ...rest.map(encodeURIComponent)].join(
@@ -46,9 +47,14 @@ const mcpServersUrl = (userId: string, ...rest: string[]) =>
 
 // Statuses whose own words beat the bridge's generic ones. A 403 that is a
 // step-up is caught by useStepUp before it is ever shown.
+// Getters: read when an error is shown, in the interface language of that moment.
 const SECRET_ERRORS: Partial<Record<number, string>> = {
-  429: "Too many tries for now. Please wait a minute and try again.",
-  503: "Saved keys can't be reached right now. Please try again in a moment.",
+  get 429() {
+    return i18n.t("common:errors.api.tooManyTriesPleaseWait");
+  },
+  get 503() {
+    return i18n.t("common:errors.api.savedKeysCanTReached");
+  },
 };
 
 const toTool = (tool: McpToolWire): McpServerTool => ({
@@ -161,7 +167,7 @@ const addBody = (body: McpAddServerBody): Record<string, unknown> => {
 export async function getMcpServers(userId: string): Promise<McpServersResponse> {
   const wire = await requestJson(mcpServersUrl(userId), {
     schema: McpServersResponseWireSchema,
-    fallbackMessage: "Failed to load MCP servers",
+    fallbackMessage: i18n.t("common:errors.api.failedLoadMcpServers"),
   });
   return {
     servers: wire.servers.map(toServer),
@@ -178,7 +184,7 @@ export async function addMcpServer(userId: string, body: McpAddServerBody): Prom
     body: addBody(body),
     schema: McpServerWireSchema,
     errorMessages: SECRET_ERRORS,
-    fallbackMessage: "Failed to add the server",
+    fallbackMessage: i18n.t("common:errors.api.failedAddServer"),
   });
   return toServer(wire);
 }
@@ -207,7 +213,7 @@ export async function updateMcpServer(
     },
     schema: McpServerWireSchema,
     errorMessages: SECRET_ERRORS,
-    fallbackMessage: "Failed to save the server",
+    fallbackMessage: i18n.t("common:errors.api.failedSaveServer"),
   });
   return toServer(wire);
 }
@@ -218,7 +224,7 @@ export async function deleteMcpServer(userId: string, serverId: string): Promise
     method: "DELETE",
     csrf: true,
     errorMessages: SECRET_ERRORS,
-    fallbackMessage: "Failed to remove the server",
+    fallbackMessage: i18n.t("common:errors.api.failedRemoveServer"),
   });
 }
 
@@ -249,7 +255,7 @@ export async function testNewMcpServer(
     body: addBody(body),
     schema: McpTestResultWireSchema,
     errorMessages: SECRET_ERRORS,
-    fallbackMessage: "The test could not run",
+    fallbackMessage: i18n.t("common:errors.api.testCouldNotRun"),
   });
   return toTestResult(wire);
 }
@@ -261,7 +267,7 @@ export async function testMcpServer(userId: string, serverId: string): Promise<M
     csrf: true,
     schema: McpTestResultWireSchema,
     errorMessages: SECRET_ERRORS,
-    fallbackMessage: "The test could not run",
+    fallbackMessage: i18n.t("common:errors.api.testCouldNotRun"),
   });
   return toTestResult(wire);
 }
@@ -290,7 +296,7 @@ const toConfigView = (wire: {
 export async function getMcpConfig(userId: string): Promise<McpConfigView> {
   const wire = await requestJson(mcpServersUrl(userId, "config"), {
     schema: McpConfigViewWireSchema,
-    fallbackMessage: "Failed to load mcp.json",
+    fallbackMessage: i18n.t("common:errors.api.failedLoadMcpJson"),
   });
   return toConfigView(wire);
 }
@@ -302,7 +308,7 @@ export async function previewMcpConfig(userId: string, json: string): Promise<Mc
     csrf: true,
     body: { json },
     schema: McpConfigPreviewWireSchema,
-    fallbackMessage: "The changes could not be reviewed",
+    fallbackMessage: i18n.t("common:errors.api.changesCouldNotReviewed"),
   });
   return {
     changes: wire.changes,
@@ -327,7 +333,7 @@ export async function applyMcpConfig(
     body: { json, variables },
     schema: McpConfigViewWireSchema,
     errorMessages: SECRET_ERRORS,
-    fallbackMessage: "The changes could not be applied",
+    fallbackMessage: i18n.t("common:errors.api.changesCouldNotApplied"),
   });
   return toConfigView(wire);
 }
@@ -348,7 +354,7 @@ export async function startMcpOAuth(
     csrf: true,
     schema: McpOAuthStartWireSchema,
     errorMessages: SECRET_ERRORS,
-    fallbackMessage: "Could not start the sign-in",
+    fallbackMessage: i18n.t("common:errors.api.couldNotStartSign"),
   });
   // Checked again here, not only by the schema: in production a schema
   // mismatch fails open (http.ts), and this URL becomes a window's location.

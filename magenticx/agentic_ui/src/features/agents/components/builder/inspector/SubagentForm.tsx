@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { useTranslation } from "react-i18next";
 import { Bot, ChevronRight, Copy, Layers, Plus, Trash2, Wrench } from "lucide-react";
 
 import { cn } from "@/shared/lib/utils";
@@ -20,6 +21,7 @@ import { invalidProps } from "./fieldProps";
  * and tools (each "same as above" until changed), and its own team.
  */
 export function SubagentForm({ uid }: { uid: string }) {
+  const { t } = useTranslation("agents");
   const { draft, dispatch, catalogs, issuesFor, touch, modelLabel, select, addChild, duplicate, requestDelete } =
     useBuilder();
   const at = useMemo(() => locate(draft, uid), [draft, uid]);
@@ -48,7 +50,8 @@ export function SubagentForm({ uid }: { uid: string }) {
   const modelIssues = issuesFor(uid, "model");
   const toolIssues = issuesFor(uid, "tools");
   const teamIssues = [...issuesFor(uid, "subagents"), ...issuesFor(uid, "general")];
-  const parentName = above.names[above.names.length - 1] || draft.name.trim() || "the agent";
+  // The agent above it by name; unnamed, the sentences say "the agent".
+  const parentName = above.names[above.names.length - 1] || draft.name.trim();
   const inherits = node.tools.length === 0;
   const canAdd = canAddChild(at.depth);
   const promptFile = nestedSubagentPromptPath([...above.names, node.name]);
@@ -56,17 +59,18 @@ export function SubagentForm({ uid }: { uid: string }) {
   return (
     <div className="flex flex-col gap-5">
       <Field
-        label="Name"
+        label={t("fields.name")}
         htmlFor={nameId}
         required
         issues={nameIssues}
         issuesId={`${nameId}-issues`}
-        hint="Lowercase words joined by hyphens: how its agent calls it, and what the chat shows."
+        hint={t("inspector.subagent.nameHint")}
       >
         <input
           id={nameId}
           className={cn(INPUT, "font-mono text-[13px]")}
           value={node.name}
+          // eslint-disable-next-line no-restricted-syntax -- a sample identifier, not copy
           placeholder="fact-checker"
           autoComplete="off"
           spellCheck={false}
@@ -85,19 +89,23 @@ export function SubagentForm({ uid }: { uid: string }) {
       </Field>
 
       <Field
-        label="When to use it"
+        label={t("inspector.subagent.whenToUse")}
         htmlFor={fieldId(uid, "description")}
         required
         issues={descriptionIssues}
         issuesId={`${fieldId(uid, "description")}-issues`}
-        hint={`${parentName === "the agent" ? "The agent" : `“${parentName}”`} reads this to decide when to hand it work.`}
+        hint={
+          parentName
+            ? t("inspector.subagent.whenHintNamed", { name: parentName })
+            : t("inspector.subagent.whenHint")
+        }
       >
         <textarea
           id={fieldId(uid, "description")}
           className={cn(INPUT, "min-h-[4.5rem] resize-y")}
           rows={3}
           value={node.description}
-          placeholder="Checks one claim against a second, independent source."
+          placeholder={t("inspector.subagent.descriptionPlaceholder")}
           onChange={(event) => dispatch({ type: "update-node", uid, patch: { description: event.target.value } })}
           onBlur={() => touch(uid, "description")}
           {...invalidProps(descriptionIssues, `${fieldId(uid, "description")}-issues`)}
@@ -105,7 +113,7 @@ export function SubagentForm({ uid }: { uid: string }) {
       </Field>
 
       <Field
-        label="Instructions"
+        label={t("fields.prompt")}
         htmlFor={fieldId(uid, "prompt")}
         required
         issues={promptIssues}
@@ -116,7 +124,7 @@ export function SubagentForm({ uid }: { uid: string }) {
           value={node.prompt}
           fileName={promptFile.replace(/^subagents\//, "")}
           minRows={9}
-          placeholder="You check one claim at a time. Find a second, independent source and say whether it agrees…"
+          placeholder={t("inspector.subagent.promptPlaceholder")}
           onChange={(value) => dispatch({ type: "update-node", uid, patch: { prompt: value } })}
           onBlur={() => touch(uid, "prompt")}
           invalid={promptIssues.some((i) => i.severity === "error")}
@@ -125,7 +133,7 @@ export function SubagentForm({ uid }: { uid: string }) {
       </Field>
 
       <Field
-        label="Model"
+        label={t("fields.model")}
         htmlFor={fieldId(uid, "model")}
         issues={modelIssues}
         issuesId={`${fieldId(uid, "model")}-issues`}
@@ -145,11 +153,15 @@ export function SubagentForm({ uid }: { uid: string }) {
 
       <div className="flex flex-col gap-2.5">
         <SectionHeading
-          title="Tools"
+          title={t("fields.tools")}
           description={
             above.tools.length
-              ? `Some or all of the ${above.tools.length} MCP tool${above.tools.length === 1 ? "" : "s"} ${parentName === "the agent" ? "the agent" : `“${parentName}”`} has. Built-in tools come with every agent.`
-              : `${parentName === "the agent" ? "The agent" : `“${parentName}”`} has no MCP tools to share; built-in tools come with every agent.`
+              ? parentName
+                ? t("inspector.subagent.toolsSomeNamed", { count: above.tools.length, name: parentName })
+                : t("inspector.subagent.toolsSome", { count: above.tools.length })
+              : parentName
+                ? t("inspector.subagent.toolsNoneNamed", { name: parentName })
+                : t("inspector.subagent.toolsNone")
           }
         />
         <FieldIssues issues={toolIssues} />
@@ -159,11 +171,11 @@ export function SubagentForm({ uid }: { uid: string }) {
             tabIndex={-1}
             className="overflow-hidden rounded-2xl border border-border/60 bg-background/50 focus-ring"
           >
-            <div role="radiogroup" aria-label="Its tools" className="grid grid-cols-2 gap-1 border-b border-border/50 bg-muted/20 p-1">
+            <div role="radiogroup" aria-label={t("inspector.subagent.itsTools")} className="grid grid-cols-2 gap-1 border-b border-border/50 bg-muted/20 p-1">
               {(
                 [
-                  { value: true, label: "Same as above" },
-                  { value: false, label: "Choose some" },
+                  { value: true, label: t("inspector.subagent.sameAsAbove") },
+                  { value: false, label: t("inspector.subagent.chooseSome") },
                 ] as const
               ).map(({ value, label }) => (
                 <button
@@ -234,20 +246,21 @@ export function SubagentForm({ uid }: { uid: string }) {
 
       <div className="flex flex-col gap-2.5">
         <SectionHeading
-          title="Its team"
+          title={t("inspector.subagent.team")}
           description={
             canAdd
-              ? "Sub-agents it can hand work to in turn."
-              : `Level ${at.depth} of ${MAX_SUBAGENT_DEPTH}: three levels is the most, so this one does its work itself.`
+              ? t("inspector.subagent.teamHint")
+              : t("inspector.subagent.teamFull", { level: at.depth, max: MAX_SUBAGENT_DEPTH })
           }
           aside={
             canAdd ? (
               <button type="button" className={SMALL_BUTTON} onClick={() => addChild(uid)}>
-                <Plus className="h-3.5 w-3.5" aria-hidden /> Add sub-agent
+                <Plus className="h-3.5 w-3.5" aria-hidden /> {t("inspector.subagent.add")}
               </button>
             ) : (
               <span className="inline-flex items-center gap-1 rounded-full bg-muted/60 px-2 py-1 text-[11px] text-muted-foreground">
-                <Layers className="h-3 w-3" aria-hidden /> {at.depth} of {MAX_SUBAGENT_DEPTH}
+                <Layers className="h-3 w-3" aria-hidden />{" "}
+                {t("inspector.subagent.depth", { level: at.depth, max: MAX_SUBAGENT_DEPTH })}
               </span>
             )
           }
@@ -273,7 +286,7 @@ export function SubagentForm({ uid }: { uid: string }) {
                         child.name ? "text-foreground" : "italic text-muted-foreground",
                       )}
                     >
-                      {child.name || "Unnamed sub-agent"}
+                      {child.name || t("builder.unnamedSubagent")}
                     </span>
                     {child.description ? (
                       <span className="block truncate text-xs text-muted-foreground">
@@ -287,20 +300,20 @@ export function SubagentForm({ uid }: { uid: string }) {
             ))}
           </ul>
         ) : canAdd ? (
-          <EmptyNote>No sub-agents of its own. Most don&apos;t need any.</EmptyNote>
+          <EmptyNote>{t("inspector.subagent.noTeam")}</EmptyNote>
         ) : null}
       </div>
 
       <div className="flex items-center justify-between gap-2 border-t border-border/50 pt-4">
         <button type="button" className={SMALL_BUTTON} onClick={() => duplicate(uid)}>
-          <Copy className="h-3.5 w-3.5" aria-hidden /> Duplicate
+          <Copy className="h-3.5 w-3.5" aria-hidden /> {t("inspector.subagent.duplicate")}
         </button>
         <button
           type="button"
           className={cn(SMALL_BUTTON, "hover:border-destructive/40 hover:text-destructive")}
           onClick={() => requestDelete(uid)}
         >
-          <Trash2 className="h-3.5 w-3.5" aria-hidden /> Delete
+          <Trash2 className="h-3.5 w-3.5" aria-hidden /> {t("inspector.subagent.delete")}
         </button>
       </div>
     </div>

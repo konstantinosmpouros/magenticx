@@ -20,6 +20,7 @@
  * places anything against text lines.
  */
 import type { ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 import { PiChatCircle, PiChatsCircle } from "react-icons/pi";
 
 import type { CanvasCommentMarker, CanvasOtherCommentsMark } from "@/shared/lib/types";
@@ -58,6 +59,7 @@ export function CanvasCommentMarkers({
   /** The card's content for a line's threads. */
   renderThreads: (ids: string[]) => ReactNode;
 }) {
+  const { t } = useTranslation("canvas");
   return (
     <>
       {markers.map((marker) => {
@@ -71,12 +73,10 @@ export function CanvasCommentMarkers({
           >
             <CanvasHint
               side="left"
-              label={count === 1 ? "Open comment" : `Open ${count} comments`}
+              label={t("comments.markers.open", { count })}
             >
               <PopoverTrigger
-                aria-label={
-                  count === 1 ? "1 comment on this line" : `${count} comments on this line`
-                }
+                aria-label={t("comments.markers.onLine", { count })}
                 // The caret orb reads where the marks are, to stay clear of them.
                 data-canvas-comment-mark=""
                 style={{ top: marker.top + marker.height / 2 }}
@@ -95,7 +95,7 @@ export function CanvasCommentMarkers({
               sideOffset={6}
               collisionPadding={12}
               className={CARD}
-              aria-label={count === 1 ? "Comment" : `${count} comments`}
+              aria-label={t("comments.markers.card", { count })}
               // The caret stays where it was; the card is read, then clicked into.
               onOpenAutoFocus={(event) => event.preventDefault()}
               onCloseAutoFocus={(event) => event.preventDefault()}
@@ -116,12 +116,13 @@ export function CanvasCommentMarkers({
  * menu, opening the same card the margin marks open. Absent with none.
  */
 export function CanvasOtherCommentsButton({ others }: { others: CanvasOtherCommentsMark | null }) {
+  const { t } = useTranslation("canvas");
   if (!others || others.count === 0) return null;
   return (
     <Popover open={others.open} onOpenChange={others.onOpenChange}>
-      <CanvasHint label="Resolved and detached comments">
+      <CanvasHint label={t("comments.markers.others")}>
         <PopoverTrigger
-          aria-label={`${others.count} resolved or detached ${others.count === 1 ? "comment" : "comments"}`}
+          aria-label={t("comments.markers.othersCount", { count: others.count })}
           className="flex h-8 items-center gap-1.5 rounded-lg px-2 text-[13px] font-medium tabular-nums text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground focus-ring data-[state=open]:bg-muted data-[state=open]:text-foreground [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:min-w-11 [@media(pointer:coarse)]:justify-center"
         >
           <PiChatsCircle className="size-[18px] shrink-0" aria-hidden="true" />
@@ -134,7 +135,7 @@ export function CanvasOtherCommentsButton({ others }: { others: CanvasOtherComme
         sideOffset={6}
         collisionPadding={12}
         className={CARD}
-        aria-label="Resolved and detached comments"
+        aria-label={t("comments.markers.others")}
         onOpenAutoFocus={(event) => event.preventDefault()}
         onCloseAutoFocus={(event) => event.preventDefault()}
         onEscapeKeyDown={keepOpenForMention}

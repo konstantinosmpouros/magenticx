@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import * as React from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
@@ -405,6 +406,7 @@ function PanelHeader({
   mode: AgentMapViewMode;
   onModeChange: (mode: AgentMapViewMode) => void;
 }) {
+  const { t } = useTranslation("chat");
   const detail = view.kind === "detail" && entry !== null;
   const crumb =
     "min-w-0 truncate rounded-md px-1.5 py-0.5 text-muted-foreground transition-colors hover:bg-[hsl(var(--hover-surface))] hover:text-foreground focus-ring";
@@ -423,19 +425,19 @@ function PanelHeader({
               type="button"
               data-agent-map-back
               onClick={onBack}
-              aria-label="Back"
+              aria-label={t("agentMap.back")}
               className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full border border-border/70 bg-background/70 text-muted-foreground transition-[background-color,color,transform] hover:bg-[hsl(var(--hover-surface))] hover:text-foreground active:scale-95 focus-ring"
             >
               <ArrowLeft className="h-4 w-4" aria-hidden />
             </button>
             <DialogPrimitive.Title className="sr-only">
-              Agent map: {entry.node.title}
+              {t("agentMap.detailTitle", { name: entry.node.title })}
             </DialogPrimitive.Title>
-            <nav aria-label="Breadcrumb" className="min-w-0 flex-1">
+            <nav aria-label={t("agentMap.breadcrumb")} className="min-w-0 flex-1">
               <ol className="flex min-w-0 items-center gap-0.5 text-[13px]">
                 <li className="flex min-w-0 flex-shrink-0 items-center">
                   <button type="button" className={crumb} onClick={() => onShowTree()}>
-                    Agent map
+                    {t("agentMap.title")}
                   </button>
                 </li>
                 <Separator />
@@ -445,7 +447,7 @@ function PanelHeader({
                     className={cn(crumb, "tabular-nums")}
                     onClick={() => onShowTree(answerItemId(entry.answer))}
                   >
-                    Q{entry.answer.number}
+                    {t("agentMap.q", { number: entry.answer.number })}
                   </button>
                 </li>
                 {entry.ancestors.map((ancestor) => (
@@ -489,12 +491,12 @@ function PanelHeader({
             </span>
             <div className="min-w-0">
               <DialogPrimitive.Title className="text-base font-semibold leading-tight tracking-tight text-foreground">
-                Agent map
+                {t("agentMap.title")}
               </DialogPrimitive.Title>
               <p className="truncate text-xs text-muted-foreground tabular-nums">
                 {map.subagentCount
-                  ? `${map.subagentCount} sub-agent${map.subagentCount === 1 ? "" : "s"} across this conversation`
-                  : "Who worked on this conversation"}
+                  ? t("agentMap.acrossConversation", { count: map.subagentCount })
+                  : t("agentMap.whoWorked")}
               </p>
             </div>
             {map.answers.length ? (
@@ -511,7 +513,7 @@ function PanelHeader({
       <button
         type="button"
         onClick={onClose}
-        aria-label="Close agent map"
+        aria-label={t("agentMap.close")}
         className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full text-muted-foreground transition-[background-color,color,transform] hover:bg-[hsl(var(--hover-surface))] hover:text-foreground active:scale-95 focus-ring"
       >
         <X className="h-4 w-4" aria-hidden />
@@ -530,26 +532,27 @@ function Separator() {
 
 /** While the flow view's chunk loads (the first time only). */
 function FlowLoading() {
+  const { t } = useTranslation("chat");
   return (
     <div role="status" className="flex h-full items-center justify-center">
       <span
         aria-hidden
         className="h-5 w-5 rounded-full border-2 border-muted-foreground/25 border-t-muted-foreground/70 motion-safe:animate-spin"
       />
-      <span className="sr-only">Loading the flow view</span>
+      <span className="sr-only">{t("agentMap.loadingFlow")}</span>
     </div>
   );
 }
 
 function EmptyState({ agentName }: { agentName: string }) {
+  const { t } = useTranslation("chat");
   return (
     <div className="flex h-full min-h-[14rem] flex-col items-center justify-center gap-4 px-6 text-center">
       <Companion size={84} state="idle" />
       <div className="max-w-sm space-y-1.5">
-        <p className="text-sm font-semibold text-foreground">No sub-agents yet</p>
+        <p className="text-sm font-semibold text-foreground">{t("agentMap.emptyTitle")}</p>
         <p className="text-sm leading-6 text-muted-foreground">
-          When {agentName} hands part of an answer to a sub-agent, it appears here, with any
-          sub-agents that one brings in.
+          {t("agentMap.emptyBody", { agent: agentName })}
         </p>
       </div>
     </div>

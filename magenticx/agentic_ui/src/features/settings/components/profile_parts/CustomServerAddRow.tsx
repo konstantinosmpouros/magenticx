@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Loader2, Plus, Server, X } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 import { Button } from "@/shared/ui/button";
 import { SECRET_INPUT_PROPS } from "@/shared/lib/consts";
@@ -24,6 +25,7 @@ export function CustomServerAddRow({
   busy: boolean;
   onCreate: (server: CustomServerCreate) => Promise<CustomServerOutcome>;
 }) {
+  const { t } = useTranslation(["settings", "common"]);
   const [open, setOpen] = useState(false);
   if (!open) {
     return (
@@ -36,7 +38,7 @@ export function CustomServerAddRow({
           <span className="grid h-7 w-7 place-items-center rounded-lg border border-dashed border-border" aria-hidden>
             <Plus className="h-3.5 w-3.5" />
           </span>
-          Add a custom server
+          {t("serverForm.add")}
         </button>
       </li>
     );
@@ -54,6 +56,7 @@ function AddForm({
   onCreate: (server: CustomServerCreate) => Promise<CustomServerOutcome>;
   onClose: () => void;
 }) {
+  const { t } = useTranslation(["settings", "common"]);
   const [baseUrl, setBaseUrl] = useState("");
   const [apiKey, setApiKey] = useState("");
   const [name, setName] = useState("");
@@ -109,14 +112,14 @@ function AddForm({
       <form
         onSubmit={(event) => void submit(event)}
         noValidate
-        aria-label="Add a custom server"
+        aria-label={t("serverForm.add")}
         className="flex items-start gap-3 py-2 pl-4 pr-2.5 max-[480px]:flex-wrap"
       >
         <div className="flex h-9 w-36 shrink-0 items-center gap-3 max-[480px]:w-full">
           <span className="grid h-7 w-7 place-items-center rounded-lg bg-muted text-muted-foreground" aria-hidden>
             <Server className="h-3.5 w-3.5" />
           </span>
-          <span className="truncate text-[13.5px] font-medium text-foreground">Custom server</span>
+          <span className="truncate text-[13.5px] font-medium text-foreground">{t("serverForm.customServer")}</span>
         </div>
         <div className="min-w-0 flex-1 space-y-1.5">
           <div className={fieldClass("baseUrl", "border-primary/70")}>
@@ -130,7 +133,8 @@ function AddForm({
                 setBaseUrl(event.target.value);
                 if (error?.field === "baseUrl") setError(null);
               }}
-              aria-label="Base URL"
+              aria-label={t("serverForm.baseUrl")}
+              // eslint-disable-next-line no-restricted-syntax -- an example address, the same in every language
               placeholder="https://llm.example.com/v1"
               autoComplete="off"
               autoCapitalize="off"
@@ -142,12 +146,12 @@ function AddForm({
             />
             <Button type="submit" size="sm" disabled={busy || !baseUrl.trim()} className="h-7 shrink-0 rounded-full px-3.5 text-xs">
               {busy ? <Loader2 className="animate-spin" aria-hidden /> : null}
-              {busy ? "Testing…" : "Save"}
+              {busy ? t("keyForm.testing") : t("common:actions.save")}
             </Button>
             <button
               type="button"
               onClick={onClose}
-              aria-label="Cancel"
+              aria-label={t("common:actions.cancel")}
               className="relative grid h-7 w-7 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-[hsl(var(--hover-surface-strong))] hover:text-foreground focus-ring after:absolute after:-inset-2 after:content-['']"
             >
               <X className="h-3.5 w-3.5" aria-hidden />
@@ -164,8 +168,8 @@ function AddForm({
                   setApiKey(event.target.value);
                   if (error?.field === "apiKey") setError(null);
                 }}
-                aria-label="API key (optional)"
-                placeholder="API key (optional)"
+                aria-label={t("serverForm.apiKeyOptional")}
+                placeholder={t("serverForm.apiKeyOptional")}
                 aria-invalid={error?.field === "apiKey" || undefined}
                 {...SECRET_INPUT_PROPS}
                 disabled={busy}
@@ -183,8 +187,12 @@ function AddForm({
                   setName(event.target.value);
                   if (error?.field === "name") setError(null);
                 }}
-                aria-label="Name (optional)"
-                placeholder={baseUrl.trim() ? `Name (${defaultServerName(baseUrl.trim())})` : "Name (optional)"}
+                aria-label={t("serverForm.nameOptional")}
+                placeholder={
+                  baseUrl.trim()
+                    ? t("serverForm.nameDefault", { name: defaultServerName(baseUrl.trim()) })
+                    : t("serverForm.nameOptional")
+                }
                 autoComplete="off"
                 aria-invalid={error?.field === "name" || undefined}
                 disabled={busy}
@@ -196,12 +204,12 @@ function AddForm({
             <div className="flex flex-wrap gap-x-1">
               {shown.apiKey ? null : (
                 <button type="button" onClick={() => show("apiKey")} className={ADD_LINK}>
-                  <Plus className="h-3 w-3" aria-hidden /> API key
+                  <Plus className="h-3 w-3" aria-hidden /> {t("serverForm.apiKey")}
                 </button>
               )}
               {shown.name ? null : (
                 <button type="button" onClick={() => show("name")} className={ADD_LINK}>
-                  <Plus className="h-3 w-3" aria-hidden /> Name
+                  <Plus className="h-3 w-3" aria-hidden /> {t("serverForm.name")}
                 </button>
               )}
             </div>
@@ -212,17 +220,17 @@ function AddForm({
               <p className="text-destructive">{error.message}</p>
               {error.said ? (
                 <p className="whitespace-pre-line break-words text-destructive/80">
-                  {name.trim() || "The server"} says: “{error.said}”
+                  {t("keyForm.says", { name: name.trim() || t("keyForm.theServer"), message: error.said })}
                 </p>
               ) : null}
             </div>
           ) : isPlainHttp(baseUrl) && apiKey.trim() ? (
             <p className="px-1 text-[11px] text-muted-foreground">
-              Plain http: the key travels unencrypted · use https if the server has it
+              {t("serverForm.plainHttp")}
             </p>
           ) : (
             <p className="px-1 text-[11px] text-muted-foreground">
-              Any OpenAI-compatible server, http or https · a key asks you to confirm with Microsoft
+              {t("serverForm.hint")}
             </p>
           )}
         </div>

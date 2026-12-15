@@ -1,6 +1,7 @@
 import type { ComponentType } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { Hourglass, type LucideProps } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 import { SoftPanel } from "./surfaces";
 
@@ -23,6 +24,7 @@ export default function ComingSoon({
   /** Planned capabilities, listed so the empty state still informs. */
   notes?: string[];
 }) {
+  const { t } = useTranslation("common");
   const reduceMotion = useReducedMotion();
   const rise = (delay: number) => ({
     initial: reduceMotion ? { opacity: 0 } : { opacity: 0, y: 10 },
@@ -56,7 +58,7 @@ export default function ComingSoon({
           className="mt-5 inline-flex items-center gap-1.5 rounded-full border border-border/60 bg-background/60 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground"
         >
           <Hourglass size={12} aria-hidden />
-          Not implemented yet
+          {t("comingSoon.notImplemented")}
         </motion.span>
 
         {notes.length > 0 ? (

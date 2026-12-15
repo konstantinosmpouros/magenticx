@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Search } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 import {
   SHORTCUTS,
@@ -26,6 +27,7 @@ type ShortcutsPanelProps = {
   onClose: () => void;
 };
 
+// Platform names: brand names, the same in every language.
 const PLATFORM_OPTIONS: { value: ShortcutPlatform; label: string }[] = [
   { value: "mac", label: "Mac" },
   { value: "win", label: "Windows" },
@@ -34,6 +36,7 @@ const PLATFORM_OPTIONS: { value: ShortcutPlatform; label: string }[] = [
 const OPEN_SHORTCUT = SHORTCUTS.find((shortcut) => shortcut.id === "shortcuts.open");
 
 export default function ShortcutsPanel({ open, onClose }: ShortcutsPanelProps) {
+  const { t } = useTranslation("settings");
   const [platform, setPlatform] = useState<ShortcutPlatform>(() => detectShortcutPlatform());
   const [query, setQuery] = useState("");
   const openLabel = OPEN_SHORTCUT ? getShortcutLabel(OPEN_SHORTCUT, platform) : null;
@@ -42,7 +45,7 @@ export default function ShortcutsPanel({ open, onClose }: ShortcutsPanelProps) {
     <PremiumModalShell
       open={open}
       onClose={onClose}
-      closeLabel="Close keyboard shortcuts"
+      closeLabel={t("shortcuts.close")}
       className="max-w-2xl"
     >
       <div className="flex h-[min(40rem,85vh)] flex-col">
@@ -50,16 +53,16 @@ export default function ShortcutsPanel({ open, onClose }: ShortcutsPanelProps) {
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 px-5 pb-3 pr-16 pt-5 sm:px-7 sm:pr-16">
           <div className="min-w-0">
             <h3 className="text-xl font-semibold leading-tight tracking-tight text-foreground">
-              Keyboard shortcuts
+              {t("shortcuts.title")}
             </h3>
             {openLabel ? (
               <p className="mt-1 text-[13px] text-muted-foreground">
-                Press {openLabel} anywhere to open this.
+                {t("shortcuts.openHint", { keys: openLabel })}
               </p>
             ) : null}
           </div>
           <Segmented
-            label="Key labels for"
+            label={t("shortcuts.platform")}
             options={PLATFORM_OPTIONS}
             value={platform}
             onChange={setPlatform}
@@ -68,17 +71,17 @@ export default function ShortcutsPanel({ open, onClose }: ShortcutsPanelProps) {
         </div>
         <div className="border-b border-border/40 px-5 pb-4 sm:px-7">
           <label className="relative block">
-            <span className="sr-only">Search shortcuts</span>
+            <span className="sr-only">{t("shortcuts.search")}</span>
             <Search
               className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground"
               aria-hidden
             />
             <Input
               type="search"
-              aria-label="Search shortcuts"
+              aria-label={t("shortcuts.search")}
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search shortcuts"
+              placeholder={t("shortcuts.search")}
               maxLength={60}
               className="h-9 rounded-xl border-border/60 bg-background/60 pl-8 text-sm"
             />

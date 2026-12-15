@@ -1,0 +1,57 @@
+{
+  "toasts": {
+    "error": "Erreur",
+    "attachmentTooLarge": "Pièce jointe trop volumineuse",
+    "authRequired": {
+      "title": "Authentification requise",
+      "description": "Veuillez vous reconnecter pour continuer."
+    },
+    "sendFailed": "Échec de l’envoi du message. Veuillez réessayer.",
+    "askFailed": "Impossible d’interroger l’agent. Veuillez réessayer.",
+    "noConversation": "Aucune conversation sélectionnée",
+    "selectBeforeEdit": "Sélectionnez une conversation avant de modifier des messages.",
+    "selectBeforeRetry": "Sélectionnez une conversation avant de relancer des réponses.",
+    "emptyEdit": {
+      "title": "Le message ne peut pas être vide",
+      "description": "Ajoutez du texte avant d’envoyer votre modification."
+    },
+    "invalidEdit": {
+      "title": "Impossible de modifier le message",
+      "description": "Seuls les messages utilisateur existants peuvent être modifiés."
+    },
+    "editFailed": "Échec de la modification du message",
+    "tryAgainSoon": "Veuillez réessayer dans un instant.",
+    "retryMissingParent": {
+      "title": "Impossible de relancer la réponse",
+      "description": "Il manque à ce message une requête parente."
+    },
+    "retryFailed": "Échec de la relance du message",
+    "stopTaskFailed": "Impossible d’arrêter la tâche",
+    "decisionFailed": "Impossible d’envoyer votre décision",
+    "decisionStale": "L’exécution a peut-être déjà dépassé cette approbation. Rechargez la conversation pour voir son état actuel.",
+    "cancelQueuedFailed": "Impossible d’annuler le message en file d’attente"
+  },
+  "startErrors": {
+    "rateLimit": {
+      "title": "Limite d’exécutions atteinte",
+      "description": "Vous avez atteint le nombre maximal d’exécutions d’agent par minute. Patientez quelques secondes et réessayez."
+    },
+    "buildLimit": {
+      "title": "Limite de créations de workflows atteinte",
+      "description": "Vous pouvez lancer jusqu’à 10 créations de workflows par heure. Réessayez {{when}}."
+    },
+    "builderWrongPlace": {
+      "title": "Le créateur de workflows ne peut pas répondre ici",
+      "description": "Il ne modifie que le brouillon de sa dernière réponse. Envoyez /workflow pour lancer une nouvelle création."
+    },
+    "builderUnavailable": "Créateur de workflows indisponible"
+  },
+  "retryAfter": {
+    "moment": "dans un instant",
+    "minute": "dans une minute",
+    "hour": "dans une heure",
+    "minutes_one": "dans {{count}} minute",
+    "minutes_many": "dans {{count}} minutes",
+    "minutes_other": "dans {{count}} minutes"
+  }
+}

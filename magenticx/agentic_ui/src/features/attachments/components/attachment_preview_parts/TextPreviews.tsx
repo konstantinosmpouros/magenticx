@@ -1,5 +1,6 @@
 import * as React from "react";
 import Papa from "papaparse";
+import { useTranslation } from "react-i18next";
 
 import { MarkdownRenderer } from "@/shared/ui/markdownRenderer";
 import { cn } from "@/shared/lib/utils";
@@ -164,6 +165,7 @@ export function JsonPreview({ content }: { content: string }) {
 const CSV_PREVIEW_ROWS = 500;
 
 export function CsvPreview({ content }: { content: string }) {
+  const { t } = useTranslation("attachments");
   const rows = React.useMemo(() => {
     // `preview` stops the parser after the rows shown: a large CSV was parsed
     // whole on the main thread only to keep its first 500 rows (plan 45).
@@ -215,7 +217,7 @@ export function CsvPreview({ content }: { content: string }) {
       </table>
       {rows.length >= CSV_PREVIEW_ROWS ? (
         <p className="px-4 py-3 text-xs text-muted-foreground">
-          Showing the first {CSV_PREVIEW_ROWS} rows. Download the file to see all of it.
+          {t("preview.csvCapped", { count: CSV_PREVIEW_ROWS })}
         </p>
       ) : null}
     </div>

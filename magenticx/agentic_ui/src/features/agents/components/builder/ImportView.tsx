@@ -12,6 +12,7 @@ import {
   RotateCcw,
   X,
 } from "lucide-react";
+import { Trans, useTranslation } from "react-i18next";
 
 import { cn } from "@/shared/lib/utils";
 import { ConfirmDialog } from "@/shared/ui/confirm-dialog";
@@ -20,9 +21,9 @@ import { importMyAgent } from "@/shared/lib/api";
 import { mapIcon } from "@/shared/lib/consts";
 import type { AgentCatalogs } from "@/features/agents/hooks/useAgentCatalogs";
 import { importOutcome, IMPORT_ACCEPT, type ImportOutcome } from "@/features/agents/lib/importResult";
-import { countByNode, FIELD_LABELS, ROOT_UID, type PlacedIssue } from "@/features/agents/lib/agentIssues";
+import { countByNode, FIELD_LABEL_KEYS, ROOT_UID, type PlacedIssue } from "@/features/agents/lib/agentIssues";
 import { modelLabel as labelOf } from "@/features/agents/lib/agentSpec";
-import { formatBytes } from "@/features/agents/lib/agentRules";
+import { formatBytes } from "@/shared/lib/i18n/format";
 import { helpFieldFor } from "@/features/agents/lib/yamlHelp";
 import { locate } from "@/features/agents/hooks/useAgentDraft";
 import { PRIMARY_BUTTON, SECONDARY_BUTTON } from "@/features/agents/lib/styles";
@@ -65,6 +66,7 @@ export function ImportView({
   onCreate: (outcome: Opened) => void | Promise<void>;
   onOpen: (outcome: Opened) => void;
 }) {
+  const { t } = useTranslation("agents");
   const reduceMotion = useReducedMotion();
   const [tab, setTab] = React.useState<"files" | "paste">("files");
   const [files, setFiles] = React.useState<File[]>([]);
@@ -102,7 +104,7 @@ export function ImportView({
       });
       setOutcome(importOutcome(result));
     } catch (err) {
-      setError(err instanceof Error ? err.message : "The file couldn't be checked. Please try again.");
+      setError(err instanceof Error ? err.message : t("importView.checkFailed"));
     } finally {
       setChecking(false);
     }
@@ -132,8 +134,8 @@ export function ImportView({
               <UnderlineTabs
                 tabs={(
                   [
-                    { id: "files", label: "Upload files", Icon: FileUp },
-                    { id: "paste", label: "Paste YAML", Icon: ClipboardPaste },
+                    { id: "files", label: t("importView.uploadFiles"), Icon: FileUp },
+                    { id: "paste", label: t("importView.pasteYaml"), Icon: ClipboardPaste },
                   ] as const
                 ).map(({ id, label, Icon }) => ({
                   id,
@@ -146,7 +148,7 @@ export function ImportView({
                 }))}
                 value={tab}
                 onChange={setTab}
-                label="How to import"
+                label={t("importView.howToImport")}
                 bordered={false}
               />
               <YamlHelpButton onClick={() => openHelp()} />
@@ -176,15 +178,17 @@ export function ImportView({
                     <FileUp className="h-5 w-5" aria-hidden />
                   </span>
                   <div>
-                    <p className="text-[15px] font-semibold text-foreground">Drop your agent here</p>
+                    <p className="text-[15px] font-semibold text-foreground">{t("importView.dropTitle")}</p>
                     <p className="mx-auto mt-1 max-w-md text-sm leading-relaxed text-muted-foreground">
-                      <code className="font-mono text-xs">agent.yaml</code> with its{" "}
-                      <code className="font-mono text-xs">.md</code> files, or a{" "}
-                      <code className="font-mono text-xs">.zip</code> of its folder.
+                      <Trans
+                        t={t}
+                        i18nKey="importView.dropBody"
+                        components={{ code: <code className="font-mono text-xs" /> }}
+                      />
                     </p>
                   </div>
                   <button type="button" className={SECONDARY_BUTTON} onClick={() => inputRef.current?.click()}>
-                    Choose files
+                    {t("importView.chooseFiles")}
                   </button>
                   <input
                     ref={inputRef}
@@ -201,7 +205,7 @@ export function ImportView({
                   />
                 </div>
                 {files.length ? (
-                  <ul className="flex flex-wrap gap-2" aria-label="Chosen files">
+                  <ul className="flex flex-wrap gap-2" aria-label={t("importView.chosenFiles")}>
                     {files.map((file) => {
                       const Icon = file.name.toLowerCase().endsWith(".zip") ? FileArchive : FileText;
                       return (
@@ -215,7 +219,7 @@ export function ImportView({
                           <button
                             type="button"
                             className="flex h-6 w-6 items-center justify-center rounded-full text-muted-foreground hover:bg-[hsl(var(--hover-surface))] hover:text-foreground focus-ring relative after:absolute after:-inset-2.5 after:content-['']"
-                            aria-label={`Remove ${file.name}`}
+                            aria-label={t("importView.removeFile", { name: file.name })}
                             onClick={() => setFiles((prev) => prev.filter((f) => f !== file))}
                           >
                             <X className="h-3 w-3" aria-hidden />
@@ -232,7 +236,9 @@ export function ImportView({
                 onChange={(event) => setText(event.target.value)}
                 rows={16}
                 spellCheck={false}
+                // eslint-disable-next-line no-restricted-syntax -- a file name, not UI copy
                 aria-label="agent.yaml"
+                // eslint-disable-next-line no-restricted-syntax -- a YAML code sample, not UI copy
                 placeholder={"name: Market Researcher\ndescription: Scans filings and news and writes a short brief.\nprompt: |\n  You are Market Researcher…\nsubagents:\n  - name: researcher\n    description: Finds recent filings and news.\n    prompt: Research one company."}
                 className={cn(INPUT, "min-h-[18rem] resize-y rounded-2xl p-4 font-mono text-xs leading-relaxed")}
               />
@@ -247,12 +253,12 @@ export function ImportView({
             <div className="flex items-center justify-end gap-2">
               <p className="mr-auto text-xs text-muted-foreground">
                 {replacing
-                  ? `Nothing changes until you replace ${replacing.name}.`
-                  : "Nothing is saved until you create it."}
+                  ? t("importView.nothingChanges", { name: replacing.name })
+                  : t("importView.nothingSaved")}
               </p>
               <button type="button" className={PRIMARY_BUTTON} disabled={!ready || checking} onClick={() => void check()}>
                 {checking ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : null}
-                {checking ? "Checking…" : "Check it"}
+                {checking ? t("importView.checking") : t("importView.check")}
               </button>
             </div>
           </motion.div>
@@ -264,7 +270,7 @@ export function ImportView({
                   <AlertCircle className="h-[18px] w-[18px]" aria-hidden />
                 </span>
                 <div className="min-w-0">
-                  <h2 className="text-[15px] font-semibold text-foreground">This YAML couldn&apos;t be read</h2>
+                  <h2 className="text-[15px] font-semibold text-foreground">{t("importView.unparsedTitle")}</h2>
                   <ul className="mt-1.5 space-y-1">
                     {outcome.messages.map((message) => (
                       <li key={message} className="font-mono text-xs leading-relaxed text-foreground/90">
@@ -273,8 +279,7 @@ export function ImportView({
                     ))}
                   </ul>
                   <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
-                    Look at the line it names: indent with spaces, not tabs, and quote a value that
-                    holds a colon.
+                    {t("importView.unparsedHint")}
                   </p>
                 </div>
               </div>
@@ -282,7 +287,7 @@ export function ImportView({
             <div className="flex flex-wrap items-center justify-end gap-2">
               <YamlHelpButton onClick={() => openHelp("errors")} className="mr-auto" />
               <button type="button" className={PRIMARY_BUTTON} onClick={reset}>
-                <RotateCcw className="h-4 w-4" aria-hidden /> Choose another file
+                <RotateCcw className="h-4 w-4" aria-hidden /> {t("importView.chooseAnother")}
               </button>
             </div>
           </motion.div>
@@ -305,8 +310,8 @@ export function ImportView({
       <SidePanel
         open={help.open}
         onOpenChange={(open) => setHelp((prev) => ({ ...prev, open }))}
-        title="How to write an agent.yaml"
-        description="Fields, rules and an example to start from."
+        title={t("yaml.helpTitle")}
+        description={t("yaml.helpDescription")}
         wide
       >
         <YamlHelp models={catalogs.models} builtins={catalogs.builtins} focus={help.open ? help.focus : null} />
@@ -316,9 +321,9 @@ export function ImportView({
         <ConfirmDialog
           open={confirming}
           onOpenChange={setConfirming}
-          title={`Replace ${replacing.name}?`}
-          description="Its definition becomes this YAML: instructions, model, tools, team and files. The current one stays in its History, so you can restore it."
-          confirmLabel="Replace"
+          title={t("importView.confirmReplace.title", { name: replacing.name })}
+          description={t("importView.confirmReplace.description")}
+          confirmLabel={t("importView.confirmReplace.confirm")}
           onConfirm={async () => {
             if (outcome && outcome.kind !== "unparsed") await onCreate(outcome);
           }}
@@ -348,6 +353,7 @@ function ImportResult({
   onAgain: () => void;
   onHelp: (focus: string | null) => void;
 }) {
+  const { t } = useTranslation("agents");
   const [selected, setSelected] = React.useState(ROOT_UID);
   const { draft, issues, summary } = outcome;
   const valid = outcome.kind === "valid";
@@ -357,14 +363,16 @@ function ImportResult({
   const modelLabel = React.useCallback((id: string) => labelOf(id, catalogs.models), [catalogs.models]);
   const shown = selected === ROOT_UID ? issues : issues.filter((i) => i.target.uid === selected);
   const nodeName = (uid: string) =>
-    uid === ROOT_UID ? summary.name || "The agent" : locate(draft, uid)?.node.name || "Unnamed sub-agent";
+    uid === ROOT_UID
+      ? summary.name || t("importView.theAgent")
+      : locate(draft, uid)?.node.name || t("builder.unnamedSubagent");
   const Glyph = mapIcon(draft.icon || "bot");
 
   return (
     <div className="flex min-h-0 flex-1 flex-col md:flex-row">
       <div className="relative min-h-[18rem] min-w-0 flex-1 border-b border-border/50 md:border-b-0">
         <span className="absolute left-4 top-3 z-10 rounded-full border border-border/60 bg-card/90 px-2.5 py-1 text-[11px] font-medium text-muted-foreground backdrop-blur">
-          Preview · read-only
+          {t("importView.preview")}
         </span>
         <React.Suspense fallback={null}>
           <BuilderCanvas
@@ -375,7 +383,7 @@ function ImportResult({
             errorNodes={errorNodes}
             readOnly
             onSelect={setSelected}
-            label="The imported agent and its team"
+            label={t("importView.canvasLabel")}
           />
         </React.Suspense>
       </div>
@@ -392,9 +400,11 @@ function ImportResult({
           {valid ? <CheckCircle2 className="h-4 w-4" aria-hidden /> : <AlertCircle className="h-4 w-4" aria-hidden />}
           {valid
             ? replacing
-              ? `Ready to replace ${replacing}`
-              : "Ready to create"
-            : `${errors.length} issue${errors.length === 1 ? "" : "s"} to fix before it can be ${replacing ? "saved" : "created"}`}
+              ? t("importView.readyReplace", { name: replacing })
+              : t("importView.readyCreate")
+            : replacing
+              ? t("importView.toFixSave", { count: errors.length })
+              : t("importView.toFixCreate", { count: errors.length })}
         </div>
 
         <div className="flex items-start gap-3">
@@ -403,7 +413,7 @@ function ImportResult({
           </span>
           <div className="min-w-0">
             <h2 className="truncate text-[17px] font-semibold tracking-tight text-foreground">
-              {summary.name || "Untitled agent"}
+              {summary.name || t("builder.untitledAgent")}
             </h2>
             {summary.description ? (
               <p className="mt-0.5 line-clamp-3 text-[13px] leading-relaxed text-muted-foreground">{summary.description}</p>
@@ -413,11 +423,19 @@ function ImportResult({
 
         <dl className="grid grid-cols-2 gap-2">
           {[
-            ["Model", modelLabel(summary.model)],
-            ["Team", summary.team ? `${summary.team} sub-agent${summary.team === 1 ? "" : "s"} · ${summary.levels} level${summary.levels === 1 ? "" : "s"}` : "None"],
-            ["MCP tools", String(summary.tools)],
-            ["Skills", String(summary.skills)],
-            ["Files", String(summary.files)],
+            [t("fields.model"), modelLabel(summary.model)],
+            [
+              t("fields.subagents"),
+              summary.team
+                ? t("importView.teamSummary", {
+                    team: t("start.subagents", { count: summary.team }),
+                    levels: t("importView.levels", { count: summary.levels }),
+                  })
+                : t("model.none"),
+            ],
+            [t("importView.mcpTools"), String(summary.tools)],
+            [t("fields.skills"), String(summary.skills)],
+            [t("fields.files"), String(summary.files)],
           ].map(([label, value]) => (
             <div key={label} className="rounded-xl border border-border/60 bg-background/60 px-3 py-2">
               <dt className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">{label}</dt>
@@ -427,10 +445,10 @@ function ImportResult({
         </dl>
 
         {issues.length ? (
-          <section aria-label="Issues" className="flex flex-col gap-2">
+          <section aria-label={t("importView.issues")} className="flex flex-col gap-2">
             <div className="flex items-center justify-between gap-2">
               <h3 className="text-[13px] font-semibold text-foreground">
-                {selected === ROOT_UID ? "Issues" : `Issues on ${nodeName(selected)}`}
+                {selected === ROOT_UID ? t("importView.issues") : t("importView.issuesOn", { name: nodeName(selected) })}
               </h3>
               {selected !== ROOT_UID ? (
                 <button
@@ -438,7 +456,7 @@ function ImportResult({
                   className="text-xs font-medium text-primary hover:underline focus-ring"
                   onClick={() => setSelected(ROOT_UID)}
                 >
-                  Show all
+                  {t("importView.showAll")}
                 </button>
               ) : null}
             </div>
@@ -448,14 +466,18 @@ function ImportResult({
                   <ImportIssue
                     key={item.id}
                     issue={item}
-                    where={item.target.uid === ROOT_UID ? FIELD_LABELS[item.target.field] : `${nodeName(item.target.uid)} · ${FIELD_LABELS[item.target.field]}`}
+                    where={
+                      item.target.uid === ROOT_UID
+                        ? t(FIELD_LABEL_KEYS[item.target.field])
+                        : `${nodeName(item.target.uid)} · ${t(FIELD_LABEL_KEYS[item.target.field])}`
+                    }
                     onPick={() => setSelected(item.target.uid)}
                     onHelp={() => onHelp(helpFieldFor(item.path))}
                   />
                 ))}
               </ul>
             ) : (
-              <p className="text-xs text-muted-foreground">Nothing to fix on this one.</p>
+              <p className="text-xs text-muted-foreground">{t("importView.nothingToFix")}</p>
             )}
           </section>
         ) : null}
@@ -465,19 +487,19 @@ function ImportResult({
             <>
               <button type="button" className={cn(PRIMARY_BUTTON, "justify-center")} onClick={onCreate} disabled={creating}>
                 {creating ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : null}
-                {replacing ? `Replace ${replacing}` : "Create agent"}
+                {replacing ? t("importView.replaceNamed", { name: replacing }) : t("importView.createAgent")}
               </button>
               <button type="button" className={cn(SECONDARY_BUTTON, "justify-center")} onClick={onOpen} disabled={creating}>
-                Open in the builder
+                {t("importView.openInBuilder")}
               </button>
             </>
           ) : (
             <>
               <button type="button" className={cn(PRIMARY_BUTTON, "justify-center")} onClick={onOpen}>
-                Open in the builder to fix
+                {t("importView.openToFix")}
               </button>
               <button type="button" className={cn(SECONDARY_BUTTON, "justify-center")} onClick={onAgain}>
-                Choose another file
+                {t("importView.chooseAnother")}
               </button>
             </>
           )}
@@ -499,6 +521,7 @@ function ImportIssue({
   onPick: () => void;
   onHelp: () => void;
 }) {
+  const { t } = useTranslation("agents");
   const error = issue.severity === "error";
   const Icon = error ? AlertCircle : AlertTriangle;
   return (
@@ -520,7 +543,7 @@ function ImportIssue({
             onClick={onHelp}
             className="mt-1 text-xs font-medium text-primary hover:underline focus-ring"
           >
-            What&apos;s this?
+            {t("importView.whatsThis")}
           </button>
         </div>
       </div>

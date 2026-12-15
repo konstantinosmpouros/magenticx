@@ -1,4 +1,5 @@
 import { Cable, PowerOff, SlidersHorizontal } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 import { cn } from "@/shared/lib/utils";
 import type { ProviderBlockCopy } from "@/shared/lib/types";
@@ -87,7 +88,7 @@ export function ProviderBlockBanner({
   block,
   onOpenProviders,
   onChooseModel,
-  chooseModelLabel = "Choose another model",
+  chooseModelLabel: chooseModelLabelProp,
   className,
 }: {
   /** What is wrong and what to do; the marks of the providers it names lead the banner. */
@@ -98,6 +99,8 @@ export function ProviderBlockBanner({
   chooseModelLabel?: string;
   className?: string;
 }) {
+  const { t } = useTranslation("common");
+  const chooseModelLabel = chooseModelLabelProp ?? t("providerBlock.chooseModel");
   return (
     <div
       role="alert"
@@ -123,11 +126,11 @@ export function ProviderBlockBanner({
         <button
           type="button"
           onClick={onOpenProviders}
-          aria-label="Providers"
+          aria-label={t("providerBlock.providers")}
           className="relative inline-flex h-7 min-w-7 items-center justify-center gap-1.5 rounded-full bg-primary px-2 sm:px-2.5 text-xs font-medium text-primary-foreground transition-colors hover:bg-primary/90 focus-ring after:absolute after:-inset-y-2 after:inset-x-0 after:content-['']"
         >
           <Cable className="h-3.5 w-3.5" aria-hidden />
-          <span className="hidden sm:inline">Providers</span>
+          <span className="hidden sm:inline">{t("providerBlock.providers")}</span>
         </button>
         {onChooseModel ? (
           <button

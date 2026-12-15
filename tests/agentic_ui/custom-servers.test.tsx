@@ -158,7 +158,7 @@ describe("the custom server contract", () => {
       "Remove",
     ]);
     expect(providerRowActions(server()).map((a) => a.id)).toEqual(["test", "edit", "replace", "remove"]);
-    expect(providerFactsLine(server())).toBe("llm.example.com · 3 models · tested 3 Dec");
+    expect(providerFactsLine(server())).toBe("llm.example.com · 3 models · tested Dec 3");
     expect(modelsNeedingContext(server()).map((m) => m.id)).toEqual(["qwen3-coder", "mistral-small"]);
     expect(providerName([], PROVIDER_ID)).toBe("Custom server");
   });

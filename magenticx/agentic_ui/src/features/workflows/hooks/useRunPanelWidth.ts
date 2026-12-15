@@ -1,3 +1,4 @@
+import { i18n } from "@/shared/lib/i18n";
 import * as React from "react";
 
 import {
@@ -100,7 +101,7 @@ export function useRunPanelWidth() {
     separatorProps: {
       role: "separator" as const,
       "aria-orientation": "vertical" as const,
-      "aria-label": "Resize the run panel",
+      "aria-label": i18n.t("workflows:view.resizePanel"),
       "aria-valuemin": RUN_PANEL_WIDTH.min,
       "aria-valuemax": maxWidth(),
       "aria-valuenow": width,

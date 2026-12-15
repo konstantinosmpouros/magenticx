@@ -1,3 +1,5 @@
+import { formatNumber } from "@/shared/lib/i18n/format";
+
 type RectViewBox = {
   x?: number | string;
   y?: number | string;
@@ -40,10 +42,7 @@ const finiteNumber = (value: unknown) => {
 };
 
 const formatStackedValue = (value: number) =>
-  new Intl.NumberFormat(undefined, {
-    notation: "compact",
-    maximumFractionDigits: 1,
-  }).format(value);
+  formatNumber(value, { notation: "compact", maximumFractionDigits: 1 });
 
 /**
  * Fit a readable value badge inside a stacked bar segment.

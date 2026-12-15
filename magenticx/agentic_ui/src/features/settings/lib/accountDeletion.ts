@@ -5,6 +5,7 @@
  * The server repeats every check; these exist so the UI says the same thing
  * the server will decide, before the user presses the button.
  */
+import { formatDate } from "@/shared/lib/i18n/format";
 
 /** Whether what the user typed matches the account — trimmed, case-insensitive, as the server compares. */
 export function confirmationMatches(typed: string, expected: string): boolean {
@@ -12,12 +13,12 @@ export function confirmationMatches(typed: string, expected: string): boolean {
   return target.length > 0 && typed.trim().toLowerCase() === target;
 }
 
-/** "Sunday, October 19, 2026" — a deletion date is a day, not a moment. */
+/** "Sunday, October 19, 2026" (in the interface language) — a deletion date is a day, not a moment. */
 export function formatDeletionDate(iso: string | null | undefined): string {
   if (!iso) return "";
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return "";
-  return date.toLocaleDateString([], { weekday: "long", year: "numeric", month: "long", day: "numeric" });
+  return formatDate(date, { weekday: "long", year: "numeric", month: "long", day: "numeric" });
 }
 
 /** Where the app goes after a request: the session has ended, the login page explains. */

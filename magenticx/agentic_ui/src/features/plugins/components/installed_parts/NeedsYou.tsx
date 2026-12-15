@@ -1,4 +1,5 @@
 import { AlertTriangle, ChevronRight, KeyRound, Loader2, LogIn, type LucideIcon } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 import { McpServerTile } from "@/shared/ui/McpServerTile";
 import type { McpAttention, McpServer } from "@/shared/lib/types";
@@ -6,13 +7,15 @@ import { attentionLine } from "@/features/plugins/lib/mcpServers";
 
 export type NeedsYouItem = { server: McpServer; attention: McpAttention };
 
-/** The action word on a row: what one click there does. */
-const actionOf = (server: McpServer, attention: McpAttention): { label: string; icon?: LucideIcon } => {
-  if (attention === "review") return { label: "Review" };
-  if (attention === "untested") return { label: "Test" };
-  if (attention === "blocked") return { label: "Open" };
-  if (server.authType === "oauth") return { label: "Sign in", icon: LogIn };
-  return { label: "Add key", icon: KeyRound };
+type ActionKey = "needs.actions.review" | "needs.actions.test" | "needs.actions.open" | "needs.actions.signIn" | "needs.actions.addKey";
+
+/** The action word on a row (a "plugins" key): what one click there does. */
+const actionOf = (server: McpServer, attention: McpAttention): { labelKey: ActionKey; icon?: LucideIcon } => {
+  if (attention === "review") return { labelKey: "needs.actions.review" };
+  if (attention === "untested") return { labelKey: "needs.actions.test" };
+  if (attention === "blocked") return { labelKey: "needs.actions.open" };
+  if (server.authType === "oauth") return { labelKey: "needs.actions.signIn", icon: LogIn };
+  return { labelKey: "needs.actions.addKey", icon: KeyRound };
 };
 
 /**
@@ -30,11 +33,12 @@ export function NeedsYou({
   busy: (server: McpServer) => boolean;
   onAct: (item: NeedsYouItem) => void;
 }) {
+  const { t } = useTranslation("plugins");
   return (
-    <section aria-label="Needs you" className="rounded-2xl border border-warning/40 bg-warning/5 p-1.5">
+    <section aria-label={t("needs.title")} className="rounded-2xl border border-warning/40 bg-warning/5 p-1.5">
       <p className="flex items-center gap-2 px-3 pb-1 pt-2 text-[13px] font-semibold text-foreground">
         <AlertTriangle className="h-4 w-4 text-warning" aria-hidden />
-        {items.length === 1 ? "1 needs you" : `${items.length} need you`}
+        {t("page.needsYou", { count: items.length })}
       </p>
       <ul>
         {items.map((item) => {
@@ -59,7 +63,7 @@ export function NeedsYou({
                 </span>
                 <span className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-primary">
                   {Icon ? <Icon className={working ? "h-3.5 w-3.5 animate-spin" : "h-3.5 w-3.5"} aria-hidden /> : null}
-                  {action.label}
+                  {t(action.labelKey)}
                   <ChevronRight className="h-3.5 w-3.5" aria-hidden />
                 </span>
               </button>

@@ -9,6 +9,7 @@ import {
   readCachedConversationDetail,
   settleConversationDetailOnLeave,
 } from "@/features/chat/lib/conversationDetailCache";
+import { i18n } from "@/shared/lib/i18n";
 import { toastError } from "@/shared/lib/toast";
 import type {
   Agent,
@@ -158,7 +159,7 @@ export function useConversationRouting({
     setCurrentConversation({
       id: `shared:${sharedConversationToken}`,
       agent: initialSharedConversation.agent,
-      title: initialSharedConversation.title || "Shared conversation",
+      title: initialSharedConversation.title || i18n.t("chat:routing.sharedTitle"),
       isPrivate: false,
       created_at: initialSharedConversation.createdAt,
       updated_at: initialSharedConversation.createdAt,
@@ -214,8 +215,8 @@ export function useConversationRouting({
       requestPersist();
     };
     const reportLoadError = (error: unknown) =>
-      toastError(toast, "Failed to load conversation", error, {
-        description: "There was an error loading the conversation. Please try again.",
+      toastError(toast, i18n.t("chat:routing.loadFailed"), error, {
+        description: i18n.t("chat:routing.loadFailedBody"),
         duration: 3000,
       });
 

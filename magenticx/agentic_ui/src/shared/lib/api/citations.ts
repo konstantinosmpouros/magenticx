@@ -8,6 +8,7 @@ import type { CitationSource } from "../types";
 import { requestJson } from "../http";
 import { ConversationSourcesSchema, toCitationSources } from "../schemas";
 import { CONVERSATIONS_BASE_PATH } from "./paths";
+import { i18n } from "../i18n";
 
 export async function getConversationSources(
   userId: string,
@@ -17,7 +18,7 @@ export async function getConversationSources(
     `${CONVERSATIONS_BASE_PATH}/${encodeURIComponent(userId)}/${encodeURIComponent(conversationId)}/sources`,
     {
       schema: ConversationSourcesSchema,
-      fallbackMessage: "Failed to fetch conversation sources",
+      fallbackMessage: i18n.t("common:errors.api.failedFetchConversationSources"),
     },
   );
   // Production fails open on a schema mismatch and hands back the raw body;

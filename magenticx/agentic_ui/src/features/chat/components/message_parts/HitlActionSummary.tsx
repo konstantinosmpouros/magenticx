@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useState, type ReactNode } from "react";
 import type { BundledLanguage } from "shiki";
 
@@ -25,6 +26,7 @@ import { CodePane, TerminalCommand } from "./tool_views/Panes";
  */
 
 const Clipped = ({ long, children }: { long: boolean; children: ReactNode }) => {
+  const { t } = useTranslation("chat");
   const [open, setOpen] = useState(false);
   if (!long) return <>{children}</>;
   return (
@@ -44,7 +46,7 @@ const Clipped = ({ long, children }: { long: boolean; children: ReactNode }) => 
         aria-expanded={open}
         className="mt-1 rounded text-[11px] font-medium text-primary hover:underline focus-ring"
       >
-        {open ? "Show less" : "Show more"}
+        {open ? t("parts.showLess") : t("parts.showMore")}
       </button>
     </div>
   );

@@ -19,15 +19,18 @@ import { SCHEDULE_TRIGGER_KIND } from "@/features/workflows/lib/builder/schedule
 import { issueIsOn } from "@/features/workflows/lib/builder/validate";
 import { variableNames } from "@/features/workflows/lib/builder/variables";
 import { SETTINGS_WIZARD_STEPS, settingsStepOfIssue } from "@/features/workflows/lib/builder/wizardSteps";
+import { formatList } from "@/shared/lib/i18n/format";
+import type { WorkflowsKey } from "@/features/workflows/lib/i18n";
 import { ChoiceSelect } from "../Controls";
 import { FieldIssues } from "../FieldShell";
 import { InputsEditor } from "../FieldListEditors";
+import { useTranslation } from "react-i18next";
 
 /** "Notify me" (plan 50 R5, D6): stored on the workflow; delivery is plan 04's. */
-const NOTIFY_OPTIONS: Array<{ value: WorkflowNotifyMode; label: string }> = [
-  { value: "never", label: "Never" },
-  { value: "needs_me", label: "When something needs me" },
-  { value: "every_run", label: "Every run" },
+const NOTIFY_OPTIONS: Array<{ value: WorkflowNotifyMode; label: WorkflowsKey }> = [
+  { value: "never", label: "settings.notify.never" },
+  { value: "needs_me", label: "settings.notify.needsMe" },
+  { value: "every_run", label: "settings.notify.everyRun" },
 ];
 const isNotifyMode = (value: string): value is WorkflowNotifyMode =>
   NOTIFY_OPTIONS.some((option) => option.value === value);
@@ -75,6 +78,7 @@ export function WorkflowSettingsWizard({
   start: SettingsWizardStepId | null;
   onClose: () => void;
 }) {
+  const { t } = useTranslation("workflows");
   const [initial] = React.useState(() =>
     Math.max(0, SETTINGS_WIZARD_STEPS.findIndex((step) => step.id === start)),
   );
@@ -106,7 +110,7 @@ export function WorkflowSettingsWizard({
 
   const content: Record<SettingsWizardStepId, React.ReactNode> = {
     general: (
-      <PanelSection label="General">
+      <PanelSection label={t("wizard.settings.general")}>
         <div className="space-y-4">
           {general.length ? (
             <div
@@ -118,30 +122,30 @@ export function WorkflowSettingsWizard({
             </div>
           ) : null}
           <Group>
-            <Row title="Name" stack>
+            <Row title={t("history.field.name")} stack>
               <input
                 id={nameId}
-                aria-label="Name"
+                aria-label={t("history.field.name")}
                 value={spec.name}
                 onChange={(event) => dispatch({ type: "set-name", value: event.target.value }, { coalesce: "name" })}
                 maxLength={120}
-                placeholder="Name this workflow"
+                placeholder={t("settings.namePlaceholder")}
                 aria-invalid={nameIssues.some((issue) => issue.severity === "error") || undefined}
                 className={INPUT}
               />
               <FieldIssues issues={nameIssues} />
             </Row>
-            <Row title="Description" stack>
+            <Row title={t("history.field.description")} stack>
               <textarea
                 id={descriptionId}
-                aria-label="Description"
+                aria-label={t("history.field.description")}
                 value={spec.description ?? ""}
                 onChange={(event) =>
                   dispatch({ type: "set-description", value: event.target.value }, { coalesce: "description" })
                 }
                 maxLength={2000}
                 rows={2}
-                placeholder="What it does, for whoever runs it"
+                placeholder={t("settings.descriptionPlaceholder")}
                 className={cn(INPUT, "block min-h-[3rem] resize-y leading-relaxed")}
               />
               <FieldIssues issues={issues.filter((issue) => issue.field === "description")} />
@@ -151,43 +155,43 @@ export function WorkflowSettingsWizard({
       </PanelSection>
     ),
     notify: (
-      <PanelSection label="Notifications">
+      <PanelSection label={t("wizard.settings.notify")}>
         <Group>
-          <Row title="Notify me" description="For runs that start on their own" stack>
+          <Row title={t("settings.notifyMe")} description={t("settings.notifyMeHint")} stack>
             <ChoiceSelect
               value={notify?.mode ?? "never"}
-              options={NOTIFY_OPTIONS}
+              options={NOTIFY_OPTIONS.map((option) => ({ ...option, label: t(option.label) }))}
               onChange={(value) => {
                 if (notify && isNotifyMode(value)) onNotify({ ...notify, mode: value });
               }}
-              ariaLabel="Notify me"
+              ariaLabel={t("settings.notifyMe")}
               disabled={!notify}
             />
           </Row>
           <Row
-            title="Also by email"
-            description="To your sign-in address"
+            title={t("settings.email")}
+            description={t("settings.emailHint")}
             control={
               <ToggleSwitch
                 checked={notify?.email ?? false}
                 disabled={!notify || notify.mode === "never"}
                 onToggle={() => notify && onNotify({ ...notify, email: !notify.email })}
-                label="Also by email"
+                label={t("settings.email")}
               />
             }
           />
         </Group>
         <p className="mt-3 text-xs leading-5 text-muted-foreground">
           {notify
-            ? "Saved with the workflow. Until notifications are sent, a run that needs you shows in the sidebar and on its run page."
-            : "Available once the workflow is saved: make a first change and it saves itself."}
+            ? t("settings.notifySaved")
+            : t("settings.notifyUnsaved")}
         </p>
       </PanelSection>
     ),
     inputs: (
       <PanelSection
-        label="Inputs"
-        description={`Asked for when a run starts; steps read them as {{input.name}}.${scheduled ? " A scheduled run uses each input's default." : ""}`}
+        label={t("wizard.settings.inputs")}
+        description={scheduled ? t("settings.inputsHintScheduled", { example: "{{input.name}}" }) : t("settings.inputsHint", { example: "{{input.name}}" })}
       >
         <InputsEditor
           inputs={spec.inputs}
@@ -197,7 +201,7 @@ export function WorkflowSettingsWizard({
       </PanelSection>
     ),
     vars: (
-      <PanelSection label="Variables" description="A Set step creates one. Kept ones carry over to the next run.">
+      <PanelSection label={t("wizard.settings.vars")} description={t("settings.varsHint")}>
         {variables.length && ends.length ? (
           <Group>
             {variables.map((name) => {
@@ -206,12 +210,12 @@ export function WorkflowSettingsWizard({
                 <Row
                   key={name}
                   title={<span className="font-mono text-[13px]">{name}</span>}
-                  description={setters.length ? `Set by ${setters.join(", ")}` : undefined}
+                  description={setters.length ? t("settings.setBy", { names: formatList(setters, "unit") }) : undefined}
                   control={
                     <ToggleSwitch
                       checked={kept(name)}
                       onToggle={() => toggleKeep(name)}
-                      label={`Keep ${name} for the next run`}
+                      label={t("settings.keepVar", { name })}
                     />
                   }
                 />
@@ -221,8 +225,8 @@ export function WorkflowSettingsWizard({
         ) : (
           <p className="text-xs leading-5 text-muted-foreground">
             {variables.length
-              ? "Add an End step to keep variables for the next run."
-              : "None yet. A Set step creates one."}
+              ? t("settings.varsNeedEnd")
+              : t("settings.varsNone")}
           </p>
         )}
       </PanelSection>
@@ -231,7 +235,7 @@ export function WorkflowSettingsWizard({
 
   const steps: WizardStep[] = SETTINGS_WIZARD_STEPS.map((step) => ({
     id: step.id,
-    label: step.label,
+    label: t(step.label),
     issue: flagged.has(step.id),
     content: content[step.id],
   }));
@@ -245,10 +249,10 @@ export function WorkflowSettingsWizard({
         onDone={onClose}
         header={(stepper) => (
           <PanelHeader
-            title="Workflow settings"
-            subtitle="Edits apply as you type; Save keeps them."
+            title={t("ws.settings")}
+            subtitle={t("settings.subtitle")}
             onClose={onClose}
-            closeLabel="Close the settings"
+            closeLabel={t("settings.close")}
           >
             {stepper}
           </PanelHeader>

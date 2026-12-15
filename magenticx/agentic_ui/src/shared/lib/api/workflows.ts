@@ -54,6 +54,7 @@ import {
   toWorkflowRunStreamFrame,
 } from "../schemas";
 import { WORKFLOW_RUNS_BASE_PATH, WORKFLOWS_BASE_PATH } from "./paths";
+import { i18n } from "../i18n";
 
 /** Safety valve for `getWorkflowRunDetail`'s paging: 200 pages of 5000 events. */
 const MAX_DETAIL_PAGES = 200;
@@ -67,14 +68,14 @@ const runUrl = (userId: string, runId: string) =>
 export async function listWorkflows(userId: string): Promise<Workflow[]> {
   return requestJson(`${WORKFLOWS_BASE_PATH}/${enc(userId)}`, {
     schema: WorkflowListSchema,
-    fallbackMessage: "Your workflows could not be loaded.",
+    fallbackMessage: i18n.t("common:errors.api.workflowsCouldNotLoaded"),
   });
 }
 
 export async function getWorkflow(userId: string, workflowId: string): Promise<Workflow> {
   return requestJson(workflowUrl(userId, workflowId), {
     schema: WorkflowSchema,
-    fallbackMessage: "The workflow could not be loaded.",
+    fallbackMessage: i18n.t("common:errors.api.workflowCouldNotLoaded"),
   });
 }
 
@@ -82,7 +83,7 @@ export async function getWorkflow(userId: string, workflowId: string): Promise<W
 export async function getWorkflowCatalog(): Promise<WorkflowNodeKindInfo[]> {
   return requestJson(`${WORKFLOWS_BASE_PATH}/catalog`, {
     schema: WorkflowCatalogSchema,
-    fallbackMessage: "The workflow catalog could not be loaded.",
+    fallbackMessage: i18n.t("common:errors.api.workflowCatalogCouldNotLoaded"),
   });
 }
 
@@ -90,7 +91,7 @@ export async function getWorkflowCatalog(): Promise<WorkflowNodeKindInfo[]> {
 export async function getWorkflowTools(): Promise<WorkflowToolCatalog> {
   return requestJson(`${WORKFLOWS_BASE_PATH}/tools`, {
     schema: WorkflowToolCatalogSchema,
-    fallbackMessage: "The tools could not be loaded.",
+    fallbackMessage: i18n.t("common:errors.api.toolsCouldNotLoaded"),
   });
 }
 
@@ -109,7 +110,7 @@ export async function createWorkflow(
     csrf: true,
     body: { spec, origin },
     schema: WorkflowSchema,
-    fallbackMessage: "The workflow could not be created.",
+    fallbackMessage: i18n.t("common:errors.api.workflowCouldNotCreated"),
   });
 }
 
@@ -129,7 +130,7 @@ export async function saveWorkflowDraft(
     csrf: true,
     body: { spec, draftRev },
     schema: WorkflowDraftSavedSchema,
-    fallbackMessage: "The draft could not be saved.",
+    fallbackMessage: i18n.t("common:errors.api.draftCouldNotSaved"),
   });
 }
 
@@ -144,7 +145,7 @@ export async function publishWorkflow(userId: string, workflowId: string, draftR
     csrf: true,
     body: { draftRev },
     schema: WorkflowSchema,
-    fallbackMessage: "The workflow could not be published.",
+    fallbackMessage: i18n.t("common:errors.api.workflowCouldNotPublished"),
   });
 }
 
@@ -158,7 +159,7 @@ export async function saveAgentWorkflow(userId: string, workflowId: string): Pro
     method: "POST",
     csrf: true,
     schema: WorkflowSchema,
-    fallbackMessage: "The draft could not be saved.",
+    fallbackMessage: i18n.t("common:errors.api.draftCouldNotSaved"),
   });
 }
 
@@ -171,7 +172,7 @@ export async function discardAgentWorkflow(userId: string, workflowId: string): 
   await requestVoid(`${workflowUrl(userId, workflowId)}/discard`, {
     method: "POST",
     csrf: true,
-    fallbackMessage: "The draft could not be discarded.",
+    fallbackMessage: i18n.t("common:errors.api.draftCouldNotDiscarded"),
   });
 }
 
@@ -186,7 +187,7 @@ export async function setWorkflowNotify(
     csrf: true,
     body: { mode: notify.mode, email: notify.email },
     schema: WorkflowNotifySchema,
-    fallbackMessage: "The notification setting could not be saved.",
+    fallbackMessage: i18n.t("common:errors.api.notificationSettingCouldNotSaved"),
   });
 }
 
@@ -195,7 +196,7 @@ export async function deleteWorkflow(userId: string, workflowId: string): Promis
   await requestVoid(workflowUrl(userId, workflowId), {
     method: "DELETE",
     csrf: true,
-    fallbackMessage: "The workflow could not be deleted.",
+    fallbackMessage: i18n.t("common:errors.api.workflowCouldNotDeleted"),
   });
 }
 
@@ -212,7 +213,7 @@ export async function pauseWorkflowSchedule(
     method: "POST",
     csrf: true,
     schema: WorkflowScheduleSchema,
-    fallbackMessage: "The schedule could not be paused.",
+    fallbackMessage: i18n.t("common:errors.api.scheduleCouldNotPaused"),
   });
 }
 
@@ -225,7 +226,7 @@ export async function resumeWorkflowSchedule(
     method: "POST",
     csrf: true,
     schema: WorkflowScheduleSchema,
-    fallbackMessage: "The schedule could not be resumed.",
+    fallbackMessage: i18n.t("common:errors.api.scheduleCouldNotResumed"),
   });
 }
 
@@ -238,7 +239,7 @@ export async function listWorkflowVersions(
   const query = before ? `?before=${Math.trunc(before)}` : "";
   return requestJson(`${workflowUrl(userId, workflowId)}/versions${query}`, {
     schema: WorkflowVersionPageSchema,
-    fallbackMessage: "The workflow's history could not be loaded.",
+    fallbackMessage: i18n.t("common:errors.api.workflowSHistoryCouldNot"),
   });
 }
 
@@ -250,7 +251,7 @@ export async function getWorkflowVersion(
 ): Promise<WorkflowVersionDetail> {
   return requestJson(`${workflowUrl(userId, workflowId)}/versions/${Math.trunc(versionNo)}`, {
     schema: WorkflowVersionDetailSchema,
-    fallbackMessage: "That version could not be loaded.",
+    fallbackMessage: i18n.t("common:errors.api.versionCouldNotLoaded"),
   });
 }
 
@@ -267,7 +268,7 @@ export async function restoreWorkflowVersion(
     method: "POST",
     csrf: true,
     schema: WorkflowSchema,
-    fallbackMessage: "That version could not be restored.",
+    fallbackMessage: i18n.t("common:errors.api.versionCouldNotRestored"),
   });
 }
 
@@ -284,7 +285,7 @@ export async function validateWorkflow(
     csrf: true,
     body: { spec },
     schema: WorkflowValidationSchema,
-    fallbackMessage: "The workflow could not be checked.",
+    fallbackMessage: i18n.t("common:errors.api.workflowCouldNotChecked"),
   });
 }
 
@@ -305,7 +306,7 @@ export async function listWorkflowRuns(
   const query = search ? `?${search}` : "";
   return requestJson(`${workflowUrl(userId, workflowId)}/runs${query}`, {
     schema: WorkflowRunPageSchema,
-    fallbackMessage: "The workflow's runs could not be loaded.",
+    fallbackMessage: i18n.t("common:errors.api.workflowSRunsCouldNot"),
   });
 }
 
@@ -322,7 +323,7 @@ export async function getWorkflowRunDetail(
   const fetchPage = (afterSeq: number) =>
     requestJson(`${runUrl(userId, runId)}${afterSeq > 0 ? `?after_seq=${afterSeq}` : ""}`, {
       schema: WorkflowRunDetailSchema,
-      fallbackMessage: "The run could not be loaded.",
+      fallbackMessage: i18n.t("common:errors.api.runCouldNotLoaded"),
     });
   const first = await fetchPage(0);
   const events: WorkflowRunEvent[] = [...first.events];
@@ -351,7 +352,7 @@ export async function startWorkflowRun(
     csrf: true,
     body: { inputs },
     schema: WorkflowRunStartedSchema,
-    fallbackMessage: "The run could not be started.",
+    fallbackMessage: i18n.t("common:errors.api.runCouldNotStarted"),
   });
   return data.runId;
 }
@@ -376,7 +377,7 @@ export async function startWorkflowTestRun(
     csrf: true,
     body,
     schema: WorkflowRunStartedSchema,
-    fallbackMessage: "The test run could not be started.",
+    fallbackMessage: i18n.t("common:errors.api.testRunCouldNotStarted"),
   });
   return data.runId;
 }
@@ -389,7 +390,7 @@ export async function getWorkflowTestSnapshot(
 ): Promise<WorkflowTestSnapshot> {
   return requestJson(`${workflowUrl(userId, workflowId)}/test-snapshots/${enc(snapshotId)}`, {
     schema: WorkflowTestSnapshotSchema,
-    fallbackMessage: "The tested draft could not be loaded.",
+    fallbackMessage: i18n.t("common:errors.api.testedDraftCouldNotLoaded"),
   });
 }
 
@@ -397,7 +398,7 @@ export async function getWorkflowTestSnapshot(
 export async function listWorkflowPins(userId: string, workflowId: string): Promise<WorkflowPin[]> {
   return requestJson(`${workflowUrl(userId, workflowId)}/pins`, {
     schema: WorkflowPinListSchema,
-    fallbackMessage: "The pinned outputs could not be loaded.",
+    fallbackMessage: i18n.t("common:errors.api.pinnedOutputsCouldNotLoaded"),
   });
 }
 
@@ -419,7 +420,7 @@ export async function setWorkflowPin(
     // `output` is required and may be null: always sent.
     body: { output: output === undefined ? null : output, ...(sourceRunId ? { sourceRunId } : {}) },
     schema: WorkflowPinSchema,
-    fallbackMessage: "The output could not be pinned.",
+    fallbackMessage: i18n.t("common:errors.api.outputCouldNotPinned"),
   });
 }
 
@@ -428,7 +429,7 @@ export async function deleteWorkflowPin(userId: string, workflowId: string, node
   await requestVoid(`${workflowUrl(userId, workflowId)}/pins/${enc(nodeId)}`, {
     method: "DELETE",
     csrf: true,
-    fallbackMessage: "The pin could not be removed.",
+    fallbackMessage: i18n.t("common:errors.api.pinCouldNotRemoved"),
   });
 }
 
@@ -446,7 +447,7 @@ export async function putWorkflowHeaderSecret(
     method: "PUT",
     csrf: true,
     body,
-    fallbackMessage: "The value could not be saved.",
+    fallbackMessage: i18n.t("common:errors.api.valueCouldNotSaved"),
   });
 }
 
@@ -461,7 +462,7 @@ export async function deleteWorkflowHeaderSecret(
   await requestVoid(`${workflowUrl(userId, workflowId)}/header-secrets?${query.toString()}`, {
     method: "DELETE",
     csrf: true,
-    fallbackMessage: "The value could not be removed.",
+    fallbackMessage: i18n.t("common:errors.api.valueCouldNotRemoved"),
   });
 }
 
@@ -478,7 +479,7 @@ export async function resumeWorkflowRun(
     csrf: true,
     body: { decision, ...(trimmed ? { comment: trimmed } : {}) },
     schema: WorkflowRunSchema,
-    fallbackMessage: "The approval could not be sent.",
+    fallbackMessage: i18n.t("common:errors.api.approvalCouldNotSent"),
   });
 }
 
@@ -488,7 +489,7 @@ export async function cancelWorkflowRun(userId: string, runId: string): Promise<
     method: "POST",
     csrf: true,
     schema: WorkflowRunSchema,
-    fallbackMessage: "The run could not be cancelled.",
+    fallbackMessage: i18n.t("common:errors.api.runCouldNotCancelled"),
   });
 }
 
@@ -516,7 +517,7 @@ export async function streamWorkflowRunEvents(
     {
       accept: "text/event-stream",
       signal,
-      fallbackMessage: "The run's live updates could not be opened.",
+      fallbackMessage: i18n.t("common:errors.api.runSLiveUpdatesCould"),
     },
   );
   if (!res.body) return;

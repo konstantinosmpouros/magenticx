@@ -10,6 +10,8 @@
  */
 import { NodeApi, RangeApi, TextApi, type Path, type SlateEditor, type TRange } from "platejs";
 
+import { i18n } from "@/shared/lib/i18n";
+import { formatNumber } from "@/shared/lib/i18n/format";
 import { CANVAS_EDIT_LIMITS } from "@/shared/lib/schemas";
 import type {
   CanvasAskDraft,
@@ -21,24 +23,28 @@ import type {
 import { isSelectingBlocks, targetBlocks } from "./blockCommands";
 import { headingLevel } from "./outline";
 
-/** The one-tap presets, in the menu's order, with the instruction each one sends. */
+/**
+ * The one-tap presets, in the menu's order, with the instruction each one
+ * sends. The label is a "canvas" key (the chip, in the interface language);
+ * the instruction is for the agent and stays as written.
+ */
 export const CANVAS_ASK_PRESETS: readonly {
   preset: CanvasEditPreset;
-  label: string;
+  labelKey: `ask.presets.${CanvasEditPreset}`;
   instruction: string;
 }[] = [
-  { preset: "shorter", label: "Shorter", instruction: "Make it shorter" },
-  { preset: "longer", label: "Longer", instruction: "Make it longer" },
-  { preset: "formal", label: "Formal", instruction: "Make it more formal" },
-  { preset: "simpler", label: "Simpler", instruction: "Make it simpler" },
-  { preset: "polish", label: "Polish", instruction: "Polish the wording" },
+  { preset: "shorter", labelKey: "ask.presets.shorter", instruction: "Make it shorter" },
+  { preset: "longer", labelKey: "ask.presets.longer", instruction: "Make it longer" },
+  { preset: "formal", labelKey: "ask.presets.formal", instruction: "Make it more formal" },
+  { preset: "simpler", labelKey: "ask.presets.simpler", instruction: "Make it simpler" },
+  { preset: "polish", labelKey: "ask.presets.polish", instruction: "Polish the wording" },
 ];
 
 /** Why a selection cannot be sent, said to the user; null when it can. */
 export function passageProblem(passage: CanvasAskPassage | null): string | null {
-  if (!passage) return "Select some text first";
+  if (!passage) return i18n.t("canvas:ask.selectFirst");
   if (passage.text.length > CANVAS_EDIT_LIMITS.selection)
-    return "That is too much text for one request. Select less, up to about 8,000 characters.";
+    return i18n.t("canvas:ask.tooLong", { limit: formatNumber(8000) });
   return null;
 }
 

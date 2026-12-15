@@ -1,3 +1,4 @@
+import { i18n } from "@/shared/lib/i18n";
 import { useCallback, useEffect, useState } from "react";
 
 import { getWorkflowCatalog } from "@/shared/lib/api";
@@ -28,7 +29,7 @@ export function useWorkflowCatalog(): {
         if (!cancelled) setCatalog(next);
       })
       .catch((err: unknown) => {
-        if (!cancelled) setError(err instanceof Error ? err.message : "The step catalogue could not be loaded.");
+        if (!cancelled) setError(err instanceof Error ? err.message : i18n.t("workflows:errors.catalogue"));
       })
       .finally(() => {
         if (!cancelled) setIsLoading(false);

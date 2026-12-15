@@ -11,6 +11,7 @@ import {
 } from "@/features/workflows/lib/builder/secretHeaders";
 import { useHeaderSecret } from "@/features/workflows/hooks/useHeaderSecret";
 import { TemplateField } from "./TemplateField";
+import { useTranslation } from "react-i18next";
 
 /**
  * The value of a secret-looking header in an HTTP request step (plan 50 §9):
@@ -40,6 +41,7 @@ export function SecretHeaderField({
   paths: readonly WorkflowTemplatePath[];
   ariaLabel: string;
 }) {
+  const { t } = useTranslation(["workflows", "common"]);
   const state = secretHeaderState(value);
   const { save, remove, busy } = useHeaderSecret(nodeId);
   const [replacing, setReplacing] = React.useState(false);
@@ -64,7 +66,7 @@ export function SecretHeaderField({
         }}
         paths={paths}
         small
-        placeholder="value or {{…}}"
+        placeholder={t("secretHeader.valuePlaceholder", { template: "{{…}}" })}
         ariaLabel={ariaLabel}
       />
     );
@@ -74,7 +76,7 @@ export function SecretHeaderField({
     const next = typed.trim();
     if (!next) return;
     if (!header.trim()) {
-      setError("Name the header first.");
+      setError(t("secretHeader.nameFirst"));
       return;
     }
     if (isTemplateValue(next)) {
@@ -111,7 +113,7 @@ export function SecretHeaderField({
       <div className="min-w-0 flex-1">
         <div
           role="group"
-          aria-label={`${ariaLabel}: saved`}
+          aria-label={t("secretHeader.savedAria", { label: ariaLabel })}
           className="flex min-h-[30px] items-center gap-1 rounded-lg border border-border/70 bg-muted/30 px-2 py-1 sm:gap-1.5 sm:px-2.5"
         >
           <KeyRound className="h-3.5 w-3.5 flex-shrink-0 text-muted-foreground" aria-hidden />
@@ -120,19 +122,19 @@ export function SecretHeaderField({
             <span aria-hidden className="mr-1 hidden tracking-[0.12em] sm:inline">
               ••••
             </span>
-            Saved
+            {t("secretHeader.saved")}
           </span>
           {busy ? (
             <Loader2 className="h-3.5 w-3.5 animate-spin text-muted-foreground" aria-hidden />
           ) : null}
           <TextAction
-            label="Replace"
+            label={t("secretHeader.replace")}
             icon={<PenLine className="h-3.5 w-3.5" aria-hidden />}
             onClick={() => setReplacing(true)}
             disabled={busy}
           />
           <TextAction
-            label="Remove"
+            label={t("common:actions.remove")}
             icon={<Eraser className="h-3.5 w-3.5" aria-hidden />}
             onClick={() => void clear()}
             disabled={busy}
@@ -167,7 +169,7 @@ export function SecretHeaderField({
               setTyped("");
             }
           }}
-          placeholder={replacing ? "Paste the new value" : "Paste the value · saved write-only"}
+          placeholder={replacing ? t("secretHeader.pasteNew") : t("secretHeader.paste")}
           aria-label={ariaLabel}
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? errorId : undefined}
@@ -182,14 +184,14 @@ export function SecretHeaderField({
           />
         ) : typed.trim() ? (
           <TextAction
-            label="Save"
+            label={t("common:actions.save")}
             icon={<Check className="h-3.5 w-3.5" aria-hidden />}
             onClick={() => void commit()}
           />
         ) : null}
         {replacing && !busy ? (
           <TextAction
-            label="Keep saved"
+            label={t("secretHeader.keep")}
             icon={<X className="h-3.5 w-3.5" aria-hidden />}
             onClick={() => {
               setReplacing(false);

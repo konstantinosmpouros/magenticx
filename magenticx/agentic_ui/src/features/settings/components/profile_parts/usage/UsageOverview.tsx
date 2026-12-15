@@ -1,11 +1,13 @@
 import { useMemo, useState } from "react";
 import { useReducedMotion } from "framer-motion";
 import { ChevronRight, Gauge } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts";
 
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/shared/ui/chart";
 import { ProviderLogo } from "@/shared/ui/provider-logo";
 import { Skeleton } from "@/shared/ui/skeleton";
+import { useFormatters } from "@/shared/hooks/useFormatters";
 import { formatCompactTokens, formatModelTime, formatSeconds } from "@/shared/lib/utils";
 import type { UsageSummary, UsageWindow } from "@/shared/lib/types";
 import {
@@ -41,37 +43,15 @@ import {
 
 type Period = "7d" | "30d" | "all";
 
-const PERIODS: { value: Period; label: string }[] = [
-  { value: "7d", label: "7 days" },
-  { value: "30d", label: "30 days" },
-  { value: "all", label: "All time" },
-];
+const PERIODS: Period[] = ["7d", "30d", "all"];
 
 /** The chart's span per period: the summary carries the last 30 days per day. */
 const CHART_DAYS: Record<Period, number> = { "7d": 7, "30d": 30, all: 30 };
 const TOP_MODELS = 4;
 
-/** The ? beside each number and heading: what it counts, in two or three lines. */
-const HELP = {
-  tokens: "Every token your agents used in the period: input (what they read, cached or not) plus output (what they wrote), sub-agents included.",
-  answers: "How many answers your agents gave in the period, one per reply in a chat (a retry or an edit counts again).",
-  time: "Average time the models worked on one answer: all its model calls, sub-agents included, over the chosen period.",
-  firstToken: "Average wait from sending to the first words of the answer appearing.",
-  perDay: "Tokens: all tokens that day, split into cached input, new input and output. Time: the total time the models worked that day, summed, not an average.",
-  models: "Each model's tokens and calls, all time, with its average time per call. \"Model not recorded\" is a few old calls saved without their model.",
-  tools: "The tools your agents called most, all time, and how often each one failed. Show all opens time per call and output size too.",
-} as const;
+// The ? beside each number and heading (what it counts, in two or three
+// lines) is "usage.overview.help.*" in the settings catalogue.
 const TOP_TOOLS = 5;
-
-const tokenChart = {
-  cached: { label: "Cached input", color: "hsl(var(--primary) / 0.28)" },
-  fresh: { label: "Fresh input", color: "hsl(var(--primary) / 0.55)" },
-  output: { label: "Output", color: "hsl(var(--primary))" },
-} satisfies ChartConfig;
-
-const timeChart = {
-  seconds: { label: "Model time (s)", color: "hsl(var(--primary))" },
-} satisfies ChartConfig;
 
 /** One way in (a conversation, Conversations, Agents): a row with its line and ›. */
 function DrillRow({ title, detail, onClick }: { title: string; detail: string; onClick: () => void }) {
@@ -121,6 +101,8 @@ export function UsageOverview({
   onOpenConversations: () => void;
   onOpenAgents: () => void;
 }) {
+  const { t } = useTranslation("settings");
+  const format = useFormatters();
   const reduceMotion = useReducedMotion();
   const [period, setPeriod] = useState<Period>("7d");
   const [chartMode, setChartMode] = useState<"tokens" | "time">("tokens");
@@ -130,15 +112,34 @@ export function UsageOverview({
     () => (summary ? fillDailySeries(summary.daily, 30).slice(-CHART_DAYS[period]) : []),
     [summary, period],
   );
+  const periods = useMemo(
+    () => PERIODS.map((value) => ({ value, label: t(`usage.overview.periods.${value}`) })),
+    [t],
+  );
+  const tokenChart = useMemo(
+    () =>
+      ({
+        cached: { label: t("usage.overview.chart.cached"), color: "hsl(var(--primary) / 0.28)" },
+        fresh: { label: t("usage.overview.chart.fresh"), color: "hsl(var(--primary) / 0.55)" },
+        output: { label: t("usage.overview.chart.output"), color: "hsl(var(--primary))" },
+      }) satisfies ChartConfig,
+    [t],
+  );
+  const timeChart = useMemo(
+    () =>
+      ({
+        seconds: { label: t("usage.overview.chart.seconds"), color: "hsl(var(--primary))" },
+      }) satisfies ChartConfig,
+    [t],
+  );
 
   if (error && !summary) return <UsageError message={error} onRetry={onRetry} />;
   if (!summary) return <OverviewSkeleton />;
 
   if (summary.totals.aiMessages === 0) {
     return (
-      <UsageEmpty icon={Gauge} title="No usage yet">
-        Start a conversation with an agent — how much it works, how fast it answers and how well it caches will
-        show up here.
+      <UsageEmpty icon={Gauge} title={t("usage.overview.emptyTitle")}>
+        {t("usage.overview.emptyBody")}
       </UsageEmpty>
     );
   }
@@ -160,41 +161,45 @@ export function UsageOverview({
 
   return (
     <div className="space-y-8">
-      <section className="space-y-3" aria-label="Totals">
-        <Segmented label="Period" options={PERIODS} value={period} onChange={setPeriod} />
+      <section className="space-y-3" aria-label={t("usage.overview.totals")}>
+        <Segmented label={t("usage.overview.period")} options={periods} value={period} onChange={setPeriod} />
         <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
           <Stat
-            label="Tokens"
+            label={t("usage.overview.tokens")}
             value={formatCompactTokens(window.totalTokens)}
             change={change(window.totalTokens, before?.totalTokens ?? null)}
-            help={HELP.tokens}
+            help={t("usage.overview.help.tokens")}
           />
           <Stat
-            label="Answers"
-            value={window.aiMessages.toLocaleString()}
+            label={t("usage.overview.answers")}
+            value={format.number(window.aiMessages)}
             change={change(window.aiMessages, before?.aiMessages ?? null)}
-            help={HELP.answers}
+            help={t("usage.overview.help.answers")}
           />
           <Stat
-            label="Time per answer"
+            label={t("usage.overview.timePerAnswer")}
             value={time === null ? "—" : formatModelTime(time)}
             change={change(time, before ? timePerAnswer(before) : null)}
-            help={HELP.time}
+            help={t("usage.overview.help.time")}
             slowerIsWorse
           />
           <Stat
-            label="First token"
+            label={t("usage.overview.firstToken")}
             value={firstToken === null ? "—" : formatSeconds(firstToken)}
             change={change(firstToken, before ? firstTokenPerAnswer(before) : null)}
-            help={HELP.firstToken}
+            help={t("usage.overview.help.firstToken")}
             slowerIsWorse
           />
         </div>
         <p className="px-1 text-xs text-muted-foreground">
           {[
-            cache !== null ? `Cache hit ${formatPercent(cache)} of input reused` : null,
-            period !== "30d" ? `${formatCompactTokens(summary.last30Days.totalTokens)} tokens in the last 30 days` : null,
-            period !== "all" ? `${formatCompactTokens(summary.totals.totalTokens)} all time` : null,
+            cache !== null ? t("usage.overview.cacheHit", { rate: formatPercent(cache) }) : null,
+            period !== "30d"
+              ? t("usage.overview.last30Tokens", { tokens: formatCompactTokens(summary.last30Days.totalTokens) })
+              : null,
+            period !== "all"
+              ? t("usage.overview.allTimeTokens", { tokens: formatCompactTokens(summary.totals.totalTokens) })
+              : null,
           ]
             .filter(Boolean)
             .join(" · ")}
@@ -202,23 +207,25 @@ export function UsageOverview({
         <TruncationNote
           truncatedCalls={summary.last30Days.truncatedCalls}
           modelCalls={summary.last30Days.modelCalls}
-          scope="in the last 30 days"
+          scope="last30"
         />
       </section>
 
       <section className="space-y-3">
         <div className="flex items-center justify-between gap-3">
           <h3 className="flex items-center gap-2 text-base font-semibold text-foreground">
-            Per day
-            <Help label="Per day" text={HELP.perDay} />
-            {period === "all" ? <span className="text-xs font-normal text-muted-foreground">last 30 days</span> : null}
+            {t("usage.overview.perDay")}
+            <Help label={t("usage.overview.perDay")} text={t("usage.overview.help.perDay")} />
+            {period === "all" ? (
+              <span className="text-xs font-normal text-muted-foreground">{t("usage.overview.last30")}</span>
+            ) : null}
           </h3>
           <Segmented
-            label="Chart metric"
+            label={t("usage.overview.chartMetric")}
             size="sm"
             options={[
-              { value: "tokens", label: "Tokens" },
-              { value: "time", label: "Time" },
+              { value: "tokens", label: t("usage.overview.tokens") },
+              { value: "time", label: t("usage.overview.time") },
             ]}
             value={chartMode}
             onChange={setChartMode}
@@ -253,8 +260,8 @@ export function UsageOverview({
       {summary.perModel.length > 0 ? (
         <section className="space-y-3">
           <h3 className="flex items-center gap-2 text-base font-semibold text-foreground">
-            Models
-            <Help label="Models" text={HELP.models} />
+            {t("usage.overview.models")}
+            <Help label={t("usage.overview.models")} text={t("usage.overview.help.models")} />
           </h3>
           <SoftPanel className="divide-y divide-border/40 overflow-hidden">
             {models.map((model) => {
@@ -272,11 +279,11 @@ export function UsageOverview({
                   </span>
                   <span className="shrink-0 text-right tabular-nums">
                     <span className="block text-[13px] font-semibold text-foreground">
-                      {formatCompactTokens(tokens)} tokens
+                      {t("usage.overview.modelTokens", { tokens: formatCompactTokens(tokens) })}
                     </span>
                     <span className="block text-[11.5px] text-muted-foreground">
-                      {model.calls.toLocaleString()} {model.calls === 1 ? "call" : "calls"}
-                      {perCall === null ? "" : ` · ${formatModelTime(perCall)}/call`}
+                      {t("usage.calls", { count: model.calls, formatted: format.number(model.calls) })}
+                      {perCall === null ? "" : ` · ${t("usage.overview.perCall", { time: formatModelTime(perCall) })}`}
                     </span>
                   </span>
                 </div>
@@ -292,8 +299,8 @@ export function UsageOverview({
       {summary.perTool.length > 0 ? (
         <section className="space-y-3">
           <h3 className="flex items-center gap-2 text-base font-semibold text-foreground">
-            Tools
-            <Help label="Tools" text={HELP.tools} />
+            {t("usage.overview.tools")}
+            <Help label={t("usage.overview.tools")} text={t("usage.overview.help.tools")} />
           </h3>
           {allTools ? (
             // In full: the detailed table (calls, errors, time per call, output size).
@@ -315,27 +322,45 @@ export function UsageOverview({
       ) : null}
 
       <section className="space-y-3">
-        <h3 className="text-base font-semibold text-foreground">Break it down</h3>
+        <h3 className="text-base font-semibold text-foreground">{t("usage.overview.breakDown")}</h3>
         <SoftPanel className="divide-y divide-border/40 overflow-hidden">
           {openConversation ? (
             <DrillRow
-              title="This conversation"
-              detail={`${openConversation.title || "Untitled conversation"} — context, agents and every answer`}
+              title={t("usage.overview.thisConversation")}
+              detail={t("usage.overview.thisConversationDetail", {
+                title: openConversation.title || t("usage.pages.untitled"),
+              })}
               onClick={() => onOpenConversation(openConversation.id, openConversation.title)}
             />
           ) : null}
           <DrillRow
-            title="Conversations"
-            detail={`${summary.conversations.toLocaleString()} conversations${
-              summary.nearCompactionCount ? ` · ${summary.nearCompactionCount} near compaction` : ""
-            }`}
+            title={t("usage.overview.conversations")}
+            detail={[
+              t("usage.overview.conversationCount", {
+                count: summary.conversations,
+                formatted: format.number(summary.conversations),
+              }),
+              summary.nearCompactionCount
+                ? t("usage.overview.nearCompaction", { n: format.number(summary.nearCompactionCount) })
+                : null,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
             onClick={onOpenConversations}
           />
           <DrillRow
-            title="Agents"
-            detail={`${summary.agentCount} ${summary.agentCount === 1 ? "agent" : "agents"}${
-              leader && leaderShare !== null ? ` · ${leader.agentName} leads (${formatPercent(leaderShare)})` : ""
-            }`}
+            title={t("usage.overview.agents")}
+            detail={[
+              t("usage.overview.agentCount", {
+                count: summary.agentCount,
+                formatted: format.number(summary.agentCount),
+              }),
+              leader && leaderShare !== null
+                ? t("usage.overview.leads", { name: leader.agentName, share: formatPercent(leaderShare) })
+                : null,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
             onClick={onOpenAgents}
           />
         </SoftPanel>

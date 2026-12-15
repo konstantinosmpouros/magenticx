@@ -9,6 +9,7 @@ import { kindBlurb } from "@/shared/lib/workflowKinds";
 import { SMALL_BUTTON } from "@/features/workflows/lib/builder/consts";
 import { paletteGroups, suggestedKinds } from "@/features/workflows/lib/builder/palette";
 import { KindTile } from "../../workflow_parts/KindTile";
+import { useTranslation } from "react-i18next";
 
 type Row = { key: string; entry: WorkflowNodeKindInfo; section?: string };
 
@@ -33,11 +34,12 @@ function PickerItem({
   onPick: () => void;
   onPointerDown: (event: React.PointerEvent) => void;
 }) {
+  const { t } = useTranslation(["workflows", "common"]);
   const unavailable = entry.available === false;
   const button = (
     <button
       type="button"
-      aria-label={unavailable ? `Add ${entry.label} (unavailable)` : `Add ${entry.label}`}
+      aria-label={unavailable ? t("picker.addUnavailable", { name: entry.label }) : t("picker.add", { name: entry.label })}
       aria-disabled={unavailable || undefined}
       data-active={active ? "true" : undefined}
       data-kind={entry.kind}
@@ -59,7 +61,7 @@ function PickerItem({
       <span className="min-w-0 flex-1">
         <span className="block truncate text-[13.5px] font-medium text-foreground">{entry.label}</span>
         <span className="block truncate text-[12px] text-muted-foreground">
-          {unavailable ? "Unavailable" : kindBlurb(entry.kind, entry.description)}
+          {unavailable ? t("picker.unavailable") : kindBlurb(entry.kind, entry.description)}
         </span>
       </span>
       {compact || unavailable ? null : (
@@ -75,7 +77,7 @@ function PickerItem({
     <Tooltip delayDuration={400}>
       <TooltipTrigger asChild>{button}</TooltipTrigger>
       <TooltipContent side="left" className="max-w-[16rem] text-xs">
-        {entry.unavailableReason ?? "This step can't run on this server."}
+        {entry.unavailableReason ?? t("ws.unavailableBody")}
       </TooltipContent>
     </Tooltip>
   );
@@ -117,6 +119,7 @@ export function StepPicker({
   onItemPointerDown: (kind: string, event: React.PointerEvent) => void;
   onClose: () => void;
 }) {
+  const { t } = useTranslation(["workflows", "common"]);
   const [query, setQuery] = React.useState("");
   const [active, setActive] = React.useState(0);
   const input = React.useRef<HTMLInputElement>(null);
@@ -135,7 +138,7 @@ export function StepPicker({
     const searching = query.trim().length > 0;
     if (!searching && origin) {
       suggestedKinds(catalog, origin.kind).forEach((entry, index) =>
-        out.push({ key: `suggested-${entry.kind}`, entry, section: index === 0 ? "Suggested" : undefined }),
+        out.push({ key: `suggested-${entry.kind}`, entry, section: index === 0 ? t("picker.suggested") : undefined }),
       );
     }
     for (const group of paletteGroups(catalog, query)) {
@@ -144,7 +147,7 @@ export function StepPicker({
       );
     }
     return out;
-  }, [catalog, query, origin]);
+  }, [catalog, query, origin, t]);
 
   React.useEffect(() => {
     list.current?.querySelector<HTMLElement>('[data-active="true"]')?.scrollIntoView?.({ block: "nearest" });
@@ -178,7 +181,7 @@ export function StepPicker({
       open={open}
       compact={compact}
       onClose={onClose}
-      label="Add a step"
+      label={t("ws.addStepTip")}
       // A step carried out of it (touch): the panel steps aside, still mounted, so the canvas shows and takes the drop
       // (visibility, not opacity: the panel's motion owns its opacity).
       className={hidden ? "invisible" : undefined}
@@ -189,10 +192,10 @@ export function StepPicker({
         data-testid="workflow-step-picker"
       >
         <PanelHeader
-          title="Add a step"
-          subtitle={origin ? <>After {origin.label}</> : "New step"}
+          title={t("ws.addStepTip")}
+          subtitle={origin ? t("picker.after", { name: origin.label }) : t("picker.newStep")}
           onClose={onClose}
-          closeLabel="Close the steps"
+          closeLabel={t("picker.close")}
         >
           <label className="flex h-9 items-center gap-2 rounded-xl border border-border/70 bg-background/70 px-3 transition-[border-color,box-shadow] focus-within:border-primary/50 focus-within:ring-2 focus-within:ring-primary/25">
             <Search className="h-4 w-4 flex-shrink-0 text-muted-foreground" aria-hidden />
@@ -204,8 +207,8 @@ export function StepPicker({
                 setQuery(event.target.value);
                 setActive(0);
               }}
-              placeholder="Search steps: http, if, model…"
-              aria-label="Search steps"
+              placeholder={t("picker.searchPlaceholder")}
+              aria-label={t("picker.search")}
               className="min-w-0 flex-1 bg-transparent text-[13.5px] outline-none placeholder:text-muted-foreground [&::-webkit-search-cancel-button]:hidden"
             />
             {query ? (
@@ -216,7 +219,7 @@ export function StepPicker({
                   input.current?.focus();
                 }}
                 className="relative rounded text-muted-foreground hover:text-foreground focus-ring after:absolute after:-inset-2.5 after:content-['']"
-                aria-label="Clear the search"
+                aria-label={t("picker.clearSearch")}
               >
                 <X className="h-3.5 w-3.5" aria-hidden />
               </button>
@@ -228,19 +231,19 @@ export function StepPicker({
           ref={list}
           className="scrollbar-muted relative min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain px-3 pb-3 [scrollbar-gutter:stable]"
           role="list"
-          aria-label="Steps"
+          aria-label={t("picker.steps")}
         >
           {isLoading ? (
             <div className="flex items-center gap-2 px-2.5 py-4 text-xs text-muted-foreground" aria-busy="true">
               <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
-              Loading steps…
+              {t("picker.loading")}
             </div>
           ) : error ? (
             <div className="m-1.5 space-y-2 rounded-xl border border-destructive/25 bg-destructive/[0.05] px-3 py-3">
               <p className="text-xs leading-relaxed text-destructive">{error}</p>
               <button type="button" className={SMALL_BUTTON} onClick={onRetry}>
                 <RotateCcw className="h-3.5 w-3.5" aria-hidden />
-                Try again
+                {t("common:actions.retry")}
               </button>
             </div>
           ) : rows.length ? (
@@ -265,11 +268,11 @@ export function StepPicker({
                 <SearchX className="h-4 w-4" aria-hidden />
               </span>
               <p className="text-[13px] text-muted-foreground">
-                {query.trim() ? <>No step matches “{query.trim()}”.</> : "No steps are available."}
+                {query.trim() ? t("picker.noMatch", { query: query.trim() }) : t("picker.none")}
               </p>
               {query.trim() ? (
                 <button type="button" className={SMALL_BUTTON} onClick={() => setQuery("")}>
-                  Clear the search
+                  {t("picker.clearSearch")}
                 </button>
               ) : null}
             </div>
@@ -279,14 +282,15 @@ export function StepPicker({
         <footer className="flex flex-shrink-0 items-center gap-3 border-t border-border/50 px-5 py-2.5 text-[11px] text-muted-foreground max-md:hidden">
           <span className="flex items-center gap-1">
             <kbd className="rounded border border-border/70 bg-muted/50 px-1 font-sans">↑</kbd>
-            <kbd className="rounded border border-border/70 bg-muted/50 px-1 font-sans">↓</kbd> move
+            <kbd className="rounded border border-border/70 bg-muted/50 px-1 font-sans">↓</kbd> {t("picker.keyMove")}
           </span>
           <span className="flex items-center gap-1">
-            <kbd className="rounded border border-border/70 bg-muted/50 px-1 font-sans">↵</kbd> add
+            <kbd className="rounded border border-border/70 bg-muted/50 px-1 font-sans">↵</kbd> {t("picker.keyAdd")}
           </span>
-          <span className="flex items-center gap-1">drag onto the canvas or a connection</span>
+          <span className="flex items-center gap-1">{t("picker.keyDrag")}</span>
           <span className="ml-auto flex items-center gap-1">
-            <kbd className="rounded border border-border/70 bg-muted/50 px-1 font-sans">esc</kbd> close
+            {/* eslint-disable-next-line no-restricted-syntax -- a key name */}
+            <kbd className="rounded border border-border/70 bg-muted/50 px-1 font-sans">esc</kbd> {t("picker.keyClose")}
           </span>
         </footer>
       </div>

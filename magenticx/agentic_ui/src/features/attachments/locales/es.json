@@ -1,0 +1,102 @@
+{
+  "kinds": {
+    "image": "Imagen",
+    "word": "Documento de Word",
+    "excel": "Libro de Excel",
+    "powerpoint": "Presentación de PowerPoint",
+    "legacyOffice": "Archivo de Office antiguo",
+    "code": "Código",
+    "text": "Texto",
+    "file": "Archivo"
+  },
+  "reasons": {
+    "tooLarge": "La vista previa está desactivada para archivos de más de {{size}} MB.",
+    "imageViewer": "Las imágenes usan el visor de imágenes del chat.",
+    "legacyOffice": "Este formato antiguo de Office no se puede previsualizar de forma fiable en el navegador.",
+    "unsupported": "La vista previa no está disponible para este tipo de archivo."
+  },
+  "subtitle": {
+    "pages_one": "{{count}} página",
+    "pages_many": "{{count}} páginas",
+    "pages_other": "{{count}} páginas",
+    "slides_one": "{{count}} diapositiva",
+    "slides_many": "{{count}} diapositivas",
+    "slides_other": "{{count}} diapositivas",
+    "sheets_one": "{{count}} hoja",
+    "sheets_many": "{{count}} hojas",
+    "sheets_other": "{{count}} hojas"
+  },
+  "preview": {
+    "unknownFile": "Archivo desconocido",
+    "copied": "Copiado",
+    "download": "Descargar",
+    "close": "Cerrar vista previa",
+    "opening": "Abriendo la vista previa…",
+    "openingPdf": "Abriendo el PDF…",
+    "downloadOriginal": "Descargar el archivo original",
+    "unavailable": "Vista previa no disponible",
+    "unavailableForAttachment": "La vista previa no está disponible para este adjunto.",
+    "unavailableLocal": "La vista previa de {{kind}} no está disponible para archivos locales hasta que se suban.",
+    "failed": "La vista previa ha fallado.",
+    "openNatively": "Descarga este archivo para abrirlo en su aplicación nativa.",
+    "notRendered": "Este archivo no se pudo mostrar en el navegador.",
+    "csvCapped": "Se muestran las primeras {{count}} filas. Descarga el archivo para verlo entero.",
+    "pdfPassword": "Este PDF está protegido con contraseña.",
+    "pdfFailed": "No se pudo abrir este PDF.",
+    "pdfControls": "Controles del PDF",
+    "previousPage": "Página anterior",
+    "nextPage": "Página siguiente",
+    "zoom": "Zoom",
+    "zoomOut": "Alejar",
+    "zoomIn": "Acercar",
+    "page": "Página {{page}}",
+    "sheet": "Hoja {{name}}",
+    "sheets": "Hojas",
+    "noSheets": {
+      "title": "Nada que mostrar",
+      "description": "Este libro no tiene hojas visibles."
+    },
+    "capNote": {
+      "rows": "Se muestran las primeras {{rows}} filas; descarga el archivo para ver el resto.",
+      "cols": "Se muestran las primeras {{cols}} columnas; descarga el archivo para ver el resto.",
+      "both": "Se muestran las primeras {{rows}} filas y las primeras {{cols}} columnas; descarga el archivo para ver el resto."
+    }
+  },
+  "toasts": {
+    "attachmentTooLarge": "Adjunto demasiado grande",
+    "someNotAdded": {
+      "title": "Algunos archivos no se añadieron",
+      "description": "Solo se han añadido {{added}} archivos. Se permiten como máximo {{max}} archivos por mensaje ({{excluded}} excluidos)."
+    },
+    "maxReached": {
+      "title": "Máximo de archivos alcanzado",
+      "description": "Solo puedes adjuntar hasta {{max}} archivos por mensaje"
+    },
+    "filesTooLarge": "Archivos demasiado grandes",
+    "attached": {
+      "title": "Archivos adjuntados",
+      "description_one": "{{count}} archivo pegado añadido",
+      "description_many": "{{count}} archivos pegados añadidos",
+      "description_other": "{{count}} archivos pegados añadidos"
+    },
+    "someAttached": {
+      "title": "Algunos archivos adjuntados",
+      "description": "{{added}} archivo(s) añadido(s), {{excluded}} excluido(s) (límite de archivos alcanzado)"
+    },
+    "notAttached": {
+      "title": "Archivos no adjuntados",
+      "description": "No se pudieron añadir {{excluded}} archivo(s) (límite de archivos alcanzado)"
+    },
+    "downloadUnavailable": "Descarga no disponible",
+    "signInToDownload": "Tienes que iniciar sesión para descargar adjuntos",
+    "cannotDownload": "Este adjunto no se puede descargar",
+    "downloadStarting": {
+      "title": "Iniciando la descarga",
+      "description": "Preparando {{name}}"
+    },
+    "downloadFailed": {
+      "title": "La descarga ha fallado",
+      "description": "No se pudo descargar el archivo. Inténtalo de nuevo."
+    }
+  }
+}

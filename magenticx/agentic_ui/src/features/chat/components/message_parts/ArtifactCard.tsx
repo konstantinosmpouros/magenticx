@@ -29,6 +29,7 @@
  * in both places; the tile chrome itself is ours — no shadcn/Radix primitive
  * is a file tile.
  */
+import { useTranslation } from "react-i18next";
 import { useState, type ReactNode } from "react";
 import { Download, LoaderCircle } from "lucide-react";
 
@@ -90,6 +91,7 @@ export function ArtifactTileRow({ children }: { children: ReactNode }) {
 }
 
 export function ArtifactCard({ block, message, onDownload, onPreview, onLoad }: ArtifactCardProps) {
+  const { t } = useTranslation("chat");
   const isMobile = useIsMobile();
   const openCanvas = useCanvasOpener();
   const store = useChatThumbnails();
@@ -138,13 +140,13 @@ export function ArtifactCard({ block, message, onDownload, onPreview, onLoad }: 
   };
   // What the tile does: the canvas, a larger image, a preview, else a download.
   const action: { label: string; run: (anchor: HTMLElement) => void } | null = canvasPath
-    ? { label: `Open ${primary} in canvas`, run: (anchor) => openCanvas?.(canvasPath, anchor) }
+    ? { label: t("artifact.openCanvas", { name: primary }), run: (anchor) => openCanvas?.(canvasPath, anchor) }
     : canEnlarge
-      ? { label: `View ${primary} larger`, run: () => setExpanded(true) }
+      ? { label: t("artifact.viewLarger", { name: primary }), run: () => setExpanded(true) }
       : canPreview
-        ? { label: `Preview ${primary}`, run: () => attachment && message && onPreview?.(attachment, message) }
+        ? { label: t("artifact.preview", { name: primary }), run: () => attachment && message && onPreview?.(attachment, message) }
         : canDownload
-          ? { label: `Download ${primary}`, run: download }
+          ? { label: t("artifact.download", { name: primary }), run: download }
           : null;
   // The corner ⤓, unless downloading is already what the tile itself does.
   const cornerDownload = canDownload && !(action && action.run === download);
@@ -184,7 +186,7 @@ export function ArtifactCard({ block, message, onDownload, onPreview, onLoad }: 
         </div>
         {opening ? (
           <span className="absolute inset-0 grid place-items-center bg-background/40">
-            <LoaderCircle size={18} aria-label="Opening" className="animate-spin text-foreground" />
+            <LoaderCircle size={18} aria-label={t("artifact.opening")} className="animate-spin text-foreground" />
           </span>
         ) : null}
       </div>
@@ -192,7 +194,7 @@ export function ArtifactCard({ block, message, onDownload, onPreview, onLoad }: 
         {primary}
       </span>
       <span className="block truncate px-0.5 text-left text-[11px] tabular-nums text-muted-foreground">
-        {ready ? meta || "File" : "Preparing…"}
+        {ready ? meta || t("artifact.file") : t("artifact.preparing")}
       </span>
     </>
   );
@@ -218,8 +220,8 @@ export function ArtifactCard({ block, message, onDownload, onPreview, onLoad }: 
       {cornerDownload ? (
         <button
           type="button"
-          aria-label={`Download ${primary}`}
-          title="Download"
+          aria-label={t("artifact.download", { name: primary })}
+          title={t("artifact.downloadShort")}
           onClick={download}
           className={cn(
             "touch-hit absolute right-1.5 top-1.5 z-[1] flex h-7 w-7 items-center justify-center rounded-full border border-border/50 bg-background/90 text-foreground shadow-sm backdrop-blur-sm transition hover:text-primary focus-ring",

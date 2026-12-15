@@ -7,6 +7,7 @@
  * compact subtitle, and the optimistic pause / resume. Pure: no React.
  */
 import type { WorkflowSchedule } from "@/shared/lib/types";
+import { i18n } from "@/shared/lib/i18n";
 import {
   describeSchedule,
   formatNextRunShort,
@@ -21,27 +22,30 @@ export const describeWorkflowSchedule = (schedule: WorkflowSchedule): string =>
     scheduleKind: schedule.kind,
     scheduleSpec: schedule.spec,
     timezone: schedule.timezone,
-  }) || "On a schedule";
+  }) || i18n.t("common:schedule.onASchedule");
 
 /** The schedule's next run, or why there is none (paused, finished). */
 export function scheduleNextLine(schedule: WorkflowSchedule, now: Date): string {
-  if (schedule.status === "paused") return "Paused — no upcoming runs";
-  if (schedule.status === "finished") return "Finished — no more runs";
-  if (!schedule.nextRunAt) return "No upcoming runs";
+  if (schedule.status === "paused") return i18n.t("common:schedule.workflow.pausedNoUpcoming");
+  if (schedule.status === "finished") return i18n.t("common:schedule.workflow.finishedNoMore");
+  if (!schedule.nextRunAt) return i18n.t("common:schedule.workflow.noUpcoming");
   const next = parseMaybeUtc(schedule.nextRunAt);
-  return `Next ${formatRelative(next, now)} · ${formatRunTime(next, now)}`;
+  return i18n.t("common:schedule.workflow.next", {
+    relative: formatRelative(next, now),
+    time: formatRunTime(next, now),
+  });
 }
 
 /** A scheduled fire's status in words (a run's status while the run exists, else what the fire recorded). */
-const LAST_RUN_WORDS: Record<string, string> = {
-  queued: "starting",
-  started: "starting",
-  running: "running",
-  waiting: "waiting for approval",
-  succeeded: "succeeded",
-  failed: "failed",
-  cancelled: "cancelled",
-  skipped: "skipped — a run was already live",
+const LAST_RUN_WORDS: Record<string, () => string> = {
+  queued: () => i18n.t("common:schedule.workflow.lastStatus.starting"),
+  started: () => i18n.t("common:schedule.workflow.lastStatus.starting"),
+  running: () => i18n.t("common:schedule.workflow.lastStatus.running"),
+  waiting: () => i18n.t("common:schedule.workflow.lastStatus.waiting"),
+  succeeded: () => i18n.t("common:schedule.workflow.lastStatus.succeeded"),
+  failed: () => i18n.t("common:schedule.workflow.lastStatus.failed"),
+  cancelled: () => i18n.t("common:schedule.workflow.lastStatus.cancelled"),
+  skipped: () => i18n.t("common:schedule.workflow.lastStatus.skipped"),
 };
 
 /** A schedule's last fire: when, and how it went. Null before its first. */
@@ -50,10 +54,12 @@ export function scheduleLastRun(
   now: Date,
 ): { label: string; failed: boolean } | null {
   if (!schedule.lastRunAt) return null;
-  const when = `Last scheduled run ${formatRelative(parseMaybeUtc(schedule.lastRunAt), now)}`;
-  const words = schedule.lastRunStatus ? LAST_RUN_WORDS[schedule.lastRunStatus] : undefined;
+  const when = i18n.t("common:schedule.workflow.lastScheduled", {
+    relative: formatRelative(parseMaybeUtc(schedule.lastRunAt), now),
+  });
+  const words = schedule.lastRunStatus ? LAST_RUN_WORDS[schedule.lastRunStatus]?.() : undefined;
   return {
-    label: words ? `${when} · ${words}` : when,
+    label: words ? i18n.t("common:schedule.workflow.lastWithStatus", { when, status: words }) : when,
     failed: schedule.lastRunStatus === "failed",
   };
 }
@@ -63,13 +69,16 @@ export function workflowScheduleSubtitle(
   schedule: WorkflowSchedule,
   now: Date,
 ): { text: string; paused: boolean } {
-  if (schedule.status === "paused") return { text: "Paused", paused: true };
-  if (schedule.status === "finished") return { text: "Finished", paused: true };
+  if (schedule.status === "paused") return { text: i18n.t("common:schedule.workflow.paused"), paused: true };
+  if (schedule.status === "finished") return { text: i18n.t("common:schedule.workflow.finished"), paused: true };
   const words = describeWorkflowSchedule(schedule);
   // A one-off already names its moment.
   if (!schedule.nextRunAt || schedule.kind === "one_off") return { text: words, paused: false };
   return {
-    text: `${words} · next ${formatNextRunShort(parseMaybeUtc(schedule.nextRunAt), now)}`,
+    text: i18n.t("common:schedule.workflow.subtitle", {
+      schedule: words,
+      time: formatNextRunShort(parseMaybeUtc(schedule.nextRunAt), now),
+    }),
     paused: false,
   };
 }

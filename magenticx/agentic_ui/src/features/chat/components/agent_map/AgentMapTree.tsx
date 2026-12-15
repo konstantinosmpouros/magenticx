@@ -1,3 +1,5 @@
+import { useTranslation } from "react-i18next";
+import { agentNodeAriaLabel, subagentCountLabel } from "@/features/chat/lib/agentMap";
 import * as React from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { ChevronRight, History } from "lucide-react";
@@ -85,6 +87,7 @@ export function AgentMapTree({
   reveal,
   now,
 }: AgentMapTreeProps) {
+  const { t } = useTranslation("chat");
   const reduceMotion = useReducedMotion();
   // Read once: rows that arrive later (a live run) or a remount on the way
   // back from a sub-agent just appear.
@@ -171,7 +174,7 @@ export function AgentMapTree({
             aria-level={level}
             aria-expanded={node.children.length ? open : undefined}
             aria-selected={false}
-            aria-label={`${node.title}${node.status ? `, ${node.status.replace("_", " ")}` : ""}${node.task ? `: ${node.task}` : ""}`}
+            aria-label={agentNodeAriaLabel(node)}
             tabIndex={activeId === node.id ? 0 : -1}
             data-active={node.status === "running" ? "true" : undefined}
             className="agent-map-branch agent-map-item [--am-elbow:2.125rem] pt-1.5"
@@ -207,7 +210,7 @@ export function AgentMapTree({
 
   return (
     // pt: room above the root's orb for its halo, which the scroll area clips.
-    <div role="tree" aria-label="Agent map" onKeyDown={handleKeyDown} className="pb-4 pr-1 pt-3">
+    <div role="tree" aria-label={t("agentMap.title")} onKeyDown={handleKeyDown} className="pb-4 pr-1 pt-3">
       {/* The main agent: the root every branch hangs from. */}
       <div
         ref={setRef(ROOT_ID)}
@@ -215,7 +218,7 @@ export function AgentMapTree({
         aria-level={1}
         aria-expanded
         aria-selected={false}
-        aria-label={`${agentName}, main agent, ${map.subagentCount} sub-agent${map.subagentCount === 1 ? "" : "s"}`}
+        aria-label={t("agentMap.rootAria", { agent: agentName, subagents: subagentCountLabel(map.subagentCount) })}
         tabIndex={activeId === ROOT_ID ? 0 : -1}
         onFocus={(event) => {
           if (event.target === event.currentTarget) onFocusChange(ROOT_ID);
@@ -232,12 +235,13 @@ export function AgentMapTree({
               {agentName}
             </p>
             <p className="truncate text-xs text-muted-foreground tabular-nums">
-              Main agent · {map.subagentCount} sub-agent{map.subagentCount === 1 ? "" : "s"} in{" "}
-              {map.answers.length} answer{map.answers.length === 1 ? "" : "s"}
+              {t("agentMap.mainAgentIn", {
+                subagents: subagentCountLabel(map.subagentCount),
+                answers: t("agentMap.answers", { count: map.answers.length }),
+              })}
               {map.runningCount ? (
                 <span className="text-[hsl(var(--subagent-active))]">
-                  {" "}
-                  · {map.runningCount} working
+                  {t("agentMap.working", { count: map.runningCount })}
                 </span>
               ) : null}
             </p>
@@ -253,7 +257,7 @@ export function AgentMapTree({
                 className="flex h-11 items-center gap-2 rounded-xl px-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-[hsl(var(--hover-surface))] hover:text-foreground focus-ring"
               >
                 <History className="h-3.5 w-3.5" aria-hidden />
-                Show {hiddenAnswers} earlier answer{hiddenAnswers === 1 ? "" : "s"}
+                {t("agentMap.showEarlier", { count: hiddenAnswers })}
               </button>
             </li>
           ) : null}
@@ -269,7 +273,11 @@ export function AgentMapTree({
                 aria-level={2}
                 aria-expanded={open}
                 aria-selected={false}
-                aria-label={`Question ${answer.number}: ${answer.question || "untitled"}, ${answer.subagentCount} sub-agent${answer.subagentCount === 1 ? "" : "s"}`}
+                aria-label={t("agentMap.answerAria", {
+                  number: answer.number,
+                  question: answer.question || t("agentMap.untitled"),
+                  subagents: subagentCountLabel(answer.subagentCount),
+                })}
                 tabIndex={activeId === id ? 0 : -1}
                 data-active={working ? "true" : undefined}
                 className="agent-map-branch agent-map-item [--am-elbow:1.75rem] pt-1.5"
@@ -293,10 +301,10 @@ export function AgentMapTree({
                     )}
                   />
                   <span className="flex-shrink-0 rounded-md bg-primary/[0.1] px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-primary">
-                    Q{answer.number}
+                    {t("agentMap.q", { number: answer.number })}
                   </span>
                   <span className="min-w-0 flex-1 truncate text-sm text-foreground/90">
-                    {answer.question || "Untitled question"}
+                    {answer.question || t("agentMap.untitledQuestion")}
                   </span>
                   {answer.live ? (
                     <span className="flex flex-shrink-0 items-center gap-1.5 rounded-full bg-[hsl(var(--subagent-active)/0.12)] px-2 py-0.5 text-[11px] font-medium text-[hsl(var(--subagent-active))]">
@@ -304,14 +312,13 @@ export function AgentMapTree({
                         <span className="absolute inline-flex h-full w-full rounded-full bg-current opacity-70 motion-safe:animate-ping" />
                         <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-current" />
                       </span>
-                      Live
+                      {t("agentMap.live")}
                     </span>
                   ) : null}
                   <span className="flex-shrink-0 text-xs tabular-nums text-muted-foreground">
                     {answer.subagentCount}
                     <span className="hidden sm:inline">
-                      {" "}
-                      sub-agent{answer.subagentCount === 1 ? "" : "s"}
+                      {t("agentMap.subagentsSuffix", { count: answer.subagentCount })}
                     </span>
                   </span>
                 </motion.div>

@@ -17,6 +17,7 @@ import { WorkflowTriggerEditor } from "@/features/workflows/components/builder/b
 import { TriggerStarts } from "@/features/workflows/components/builder/builder_parts/step_wizard_parts/TriggerStarts";
 import { resetWorkflowList } from "@/features/workflows/hooks/useWorkflowList";
 import { agentGroups, hasUpstreamApproval } from "@/features/workflows/lib/builder/agentStep";
+import { wt } from "@/features/workflows/lib/i18n";
 import { defaultScheduleConfig, readScheduleConfig, scheduleConfigProblems } from "@/features/workflows/lib/builder/schedule";
 import { configProblems, defaultConfig } from "@/features/workflows/lib/builder/schemaForm";
 import { groupTools, mcpServerLabel, serverStatusText } from "@/features/workflows/lib/builder/toolArgs";
@@ -113,7 +114,7 @@ describe("the agent step's setup", () => {
   });
 
   it("groups the user's agents before the platform's, leaving inactive ones out", () => {
-    expect(agentGroups(AGENTS).map((group) => [group.label, group.agents.map((agent) => agent.id)])).toEqual([
+    expect(agentGroups(AGENTS).map((group) => [wt(group.label), group.agents.map((agent) => agent.id)])).toEqual([
       ["Your agents", ["c-support"]],
       ["Platform agents", ["research"]],
     ]);
@@ -128,7 +129,7 @@ describe("the agent step's setup", () => {
     expect(last(writes)).toMatchObject({ agent_id: "c-support" });
     expect(picker).toHaveTextContent("Support triage");
     expect(picker).toHaveTextContent("Your agent");
-    expect(screen.getByTestId("agent-approval-hint")).toHaveTextContent("Built-in edits, code and every MCP tool ask");
+    expect(screen.getByTestId("agent-approval-hint")).toHaveTextContent("Asks before edits, code and MCP");
     expect(screen.queryByRole("note")).toBeNull();
   });
 

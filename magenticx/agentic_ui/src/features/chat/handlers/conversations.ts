@@ -14,6 +14,7 @@ import {
 } from "@/shared/lib/api";
 import { ApiError } from "@/shared/lib/http";
 import { reportProviderBlock } from "@/features/inference";
+import { i18n } from "@/shared/lib/i18n";
 import { toastError } from "@/shared/lib/toast";
 import type { Dispatch, SetStateAction } from "react";
 import type {
@@ -61,7 +62,7 @@ export function createConversationMessageSetter({
         // could only ever yield the literal defaults anyway.
         agent: agentMeta ?? {
           id: selectedAgent,
-          name: "Unknown agent",
+          name: i18n.t("chat:agent.unknown"),
           description: "",
           icon: Building2,
           iconName: null,
@@ -201,16 +202,16 @@ export function createConversationHandlers(ctx: ConversationsCtx) {
   const handleForkConversation = async (message: MessageOut) => {
     if (!userId || !currentConversation?.id) {
       toast({
-        title: "No conversation selected",
-        description: "Open a conversation before forking.",
+        title: i18n.t("chat:conversationToasts.noneSelected"),
+        description: i18n.t("chat:conversationToasts.forkOpenFirst"),
         duration: 2000,
       });
       return;
     }
     if (message.sender !== "ai") {
       toast({
-        title: "Unable to fork",
-        description: "Only AI messages can start a fork.",
+        title: i18n.t("chat:conversationToasts.forkFailedTitle"),
+        description: i18n.t("chat:conversationToasts.forkOnlyAi"),
         variant: "destructive",
         duration: 2500,
       });
@@ -241,10 +242,10 @@ export function createConversationHandlers(ctx: ConversationsCtx) {
       setCurrentMessage("");
       setAttachments([]);
       navigate("/c/" + summary.id);
-      toast({ title: "Conversation forked", duration: 2000 });
+      toast({ title: i18n.t("chat:conversationToasts.forked"), duration: 2000 });
       persistUIState();
     } catch (error) {
-      toastError(toast, "Failed to fork conversation", error, { duration: 3000 });
+      toastError(toast, i18n.t("chat:conversationToasts.forkFailed"), error, { duration: 3000 });
     } finally {
       setLoadingConversation(false);
     }
@@ -294,14 +295,14 @@ export function createConversationHandlers(ctx: ConversationsCtx) {
       onConversationDeleted?.(conversationId);
       if (conversationId === currentConversation?.id) clearChatAndStopThinking();
       toast({
-        title: "Conversation deleted",
-        description: "The conversation has been removed from your history",
+        title: i18n.t("chat:conversationToasts.deleted"),
+        description: i18n.t("chat:conversationToasts.deletedBody"),
         duration: 2000,
       });
       persistUIState();
     } catch (error) {
-      toastError(toast, "Failed to delete conversation", error, {
-        description: "There was an error deleting the conversation. Please try again.",
+      toastError(toast, i18n.t("chat:conversationToasts.deleteFailed"), error, {
+        description: i18n.t("chat:conversationToasts.deleteFailedBody"),
         duration: 3000,
       });
     }
@@ -310,8 +311,8 @@ export function createConversationHandlers(ctx: ConversationsCtx) {
   const handleDeleteCurrentConversation = () => {
     if (!currentConversation?.id) {
       toast({
-        title: "No conversation selected",
-        description: "Select a conversation to delete first.",
+        title: i18n.t("chat:conversationToasts.noneSelected"),
+        description: i18n.t("chat:conversationToasts.deleteSelectFirst"),
         duration: 2000,
       });
       return;
@@ -324,24 +325,24 @@ export function createConversationHandlers(ctx: ConversationsCtx) {
     const trimmed = (newTitle || "").trim();
     if (!conversationId) {
       toast({
-        title: "No conversation selected",
-        description: "Select a conversation to rename first.",
+        title: i18n.t("chat:conversationToasts.noneSelected"),
+        description: i18n.t("chat:conversationToasts.renameSelectFirst"),
         duration: 2000,
       });
       return;
     }
     if (!trimmed) {
       toast({
-        title: "Title required",
-        description: "Please enter a new title to rename this conversation.",
+        title: i18n.t("chat:conversationToasts.titleRequired"),
+        description: i18n.t("chat:conversationToasts.titleRequiredBody"),
         duration: 2000,
       });
       return;
     }
     if (!userId) {
       toast({
-        title: "Not signed in",
-        description: "You need to be signed in to rename conversations.",
+        title: i18n.t("chat:conversationToasts.notSignedIn"),
+        description: i18n.t("chat:conversationToasts.renameSignIn"),
         duration: 2000,
       });
       return;
@@ -349,8 +350,8 @@ export function createConversationHandlers(ctx: ConversationsCtx) {
     try {
       applyRenamedSummary(await renameConversation(userId, conversationId, trimmed));
     } catch (error) {
-      toastError(toast, "Failed to rename conversation", error, {
-        description: "There was an error renaming the conversation. Please try again.",
+      toastError(toast, i18n.t("chat:conversationToasts.renameFailed"), error, {
+        description: i18n.t("chat:conversationToasts.renameFailedBody"),
         duration: 3000,
       });
     }
@@ -382,16 +383,20 @@ export function createConversationHandlers(ctx: ConversationsCtx) {
   // which says what to turn on, instead of a generic error.
   const handleRetitleConversation = async (conversationId: string, leafMessageId: string) => {
     if (!userId || !conversationId || !leafMessageId) return;
-    const pending = toast({ title: "Writing a title…", variant: "loading" });
+    const pending = toast({ title: i18n.t("chat:conversationToasts.retitling"), variant: "loading" });
     try {
       const summary = await generateConversationTitle(userId, conversationId, leafMessageId);
       applyRenamedSummary(summary);
       pending?.dismiss();
-      toast({ title: `Renamed to “${summary.title ?? ""}”`, variant: "success", duration: 3000 });
+      toast({
+        title: i18n.t("chat:conversationToasts.renamedTo", { title: summary.title ?? "" }),
+        variant: "success",
+        duration: 3000,
+      });
     } catch (error) {
       pending?.dismiss();
       if (!reportProviderBlock(error)) {
-        toastError(toast, "Couldn't retitle the conversation", error);
+        toastError(toast, i18n.t("chat:conversationToasts.retitleFailed"), error);
       }
     }
   };
@@ -399,16 +404,16 @@ export function createConversationHandlers(ctx: ConversationsCtx) {
   const handleArchiveConversation = async (conversationId?: string | null) => {
     if (!conversationId) {
       toast({
-        title: "No conversation selected",
-        description: "Select a conversation to archive first.",
+        title: i18n.t("chat:conversationToasts.noneSelected"),
+        description: i18n.t("chat:conversationToasts.archiveSelectFirst"),
         duration: 2000,
       });
       return;
     }
     if (!userId) {
       toast({
-        title: "Not signed in",
-        description: "You need to be signed in to archive conversations.",
+        title: i18n.t("chat:conversationToasts.notSignedIn"),
+        description: i18n.t("chat:conversationToasts.archiveSignIn"),
         duration: 2000,
       });
       return;
@@ -424,14 +429,14 @@ export function createConversationHandlers(ctx: ConversationsCtx) {
         clearChatAndStopThinking();
       }
       toast({
-        title: "Conversation archived",
-        description: "The conversation has been moved out of the sidebar.",
+        title: i18n.t("chat:conversationToasts.archived"),
+        description: i18n.t("chat:conversationToasts.archivedBody"),
         duration: 2200,
       });
       persistUIState();
     } catch (error) {
-      toastError(toast, "Failed to archive conversation", error, {
-        description: "There was an error archiving the conversation. Please try again.",
+      toastError(toast, i18n.t("chat:conversationToasts.archiveFailed"), error, {
+        description: i18n.t("chat:conversationToasts.archiveFailedBody"),
         duration: 3000,
       });
     }
@@ -440,16 +445,16 @@ export function createConversationHandlers(ctx: ConversationsCtx) {
   const handleUnarchiveConversation = async (conversationId?: string | null) => {
     if (!conversationId) {
       toast({
-        title: "No conversation selected",
-        description: "Select a conversation to unarchive first.",
+        title: i18n.t("chat:conversationToasts.noneSelected"),
+        description: i18n.t("chat:conversationToasts.unarchiveSelectFirst"),
         duration: 2000,
       });
       return;
     }
     if (!userId) {
       toast({
-        title: "Not signed in",
-        description: "You need to be signed in to unarchive conversations.",
+        title: i18n.t("chat:conversationToasts.notSignedIn"),
+        description: i18n.t("chat:conversationToasts.unarchiveSignIn"),
         duration: 2000,
       });
       return;
@@ -475,14 +480,14 @@ export function createConversationHandlers(ctx: ConversationsCtx) {
         };
       });
       toast({
-        title: "Conversation unarchived",
-        description: "The conversation is back in the sidebar.",
+        title: i18n.t("chat:conversationToasts.unarchived"),
+        description: i18n.t("chat:conversationToasts.unarchivedBody"),
         duration: 2200,
       });
       persistUIState();
     } catch (error) {
-      toastError(toast, "Failed to unarchive conversation", error, {
-        description: "There was an error unarchiving the conversation. Please try again.",
+      toastError(toast, i18n.t("chat:conversationToasts.unarchiveFailed"), error, {
+        description: i18n.t("chat:conversationToasts.unarchiveFailedBody"),
         duration: 3000,
       });
     }
@@ -507,7 +512,7 @@ export function createConversationHandlers(ctx: ConversationsCtx) {
       setPin(Boolean(conversation.isPinned), conversation.pinnedAt ?? null);
       toastError(
         toast,
-        pinned ? "Couldn't pin conversation" : "Couldn't unpin conversation",
+        pinned ? i18n.t("chat:conversationToasts.pinFailed") : i18n.t("chat:conversationToasts.unpinFailed"),
         error,
         {
           duration: 3500,
@@ -531,7 +536,7 @@ export function createConversationHandlers(ctx: ConversationsCtx) {
       summary = await saveConversation(userId, conversation.id);
     } catch (error) {
       if (!(error instanceof ApiError && error.status === 409)) {
-        toastError(toast, "Couldn't save chat", error, { duration: 3500 });
+        toastError(toast, i18n.t("chat:conversationToasts.saveFailed"), error, { duration: 3500 });
         return false;
       }
       const { messages: _messages, created_at, ...rest } = conversation;
@@ -552,8 +557,8 @@ export function createConversationHandlers(ctx: ConversationsCtx) {
     );
     setIsPrivateMode(false);
     toast({
-      title: "Chat saved",
-      description: "It's in your chat list now, and in search and memory.",
+      title: i18n.t("chat:conversationToasts.saved"),
+      description: i18n.t("chat:conversationToasts.savedBody"),
       duration: 2600,
     });
     persistUIState();
@@ -577,8 +582,8 @@ export function createConversationHandlers(ctx: ConversationsCtx) {
     }
     // If the host shell has no search surface yet, fall back to a product placeholder toast.
     toast({
-      title: "Conversation search coming soon",
-      description: "We’re building a smarter search experience.",
+      title: i18n.t("chat:conversationToasts.searchSoon"),
+      description: i18n.t("chat:conversationToasts.searchSoonBody"),
       duration: 2500,
     });
   };
@@ -600,8 +605,8 @@ export function createConversationHandlers(ctx: ConversationsCtx) {
       setArchivedConvPage(page);
       setArchivedConvHasMore(items.length >= archivedPageSize);
     } catch (error) {
-      toastError(toast, "Failed to load archived chats", error, {
-        description: "There was an error loading archived conversations. Please try again.",
+      toastError(toast, i18n.t("chat:conversationToasts.archivedLoadFailed"), error, {
+        description: i18n.t("chat:conversationToasts.archivedLoadFailedBody"),
         duration: 3000,
       });
       if (options?.reset) {

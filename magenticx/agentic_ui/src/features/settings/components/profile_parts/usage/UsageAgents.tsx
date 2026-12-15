@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { ArrowUpDown, Bot, Check, ChevronRight, GitCompareArrows, X } from "lucide-react";
 
 import {
@@ -17,12 +18,12 @@ import { mapIcon } from "@/shared/lib/consts";
 import { getUsageAgents } from "@/shared/lib/api";
 import type { UsageRange } from "@/shared/lib/api";
 import type { UsageAgentEntity, UsageAgentKind } from "@/shared/lib/types";
+import { useFormatters } from "@/shared/hooks/useFormatters";
 import { useUsageQuery } from "@/features/settings/hooks/useUsageQuery";
 import {
   MIN_ANSWERS_FOR_RATIOS,
   cacheHitRate,
   formatPercent,
-  rangeLabel,
   ratio,
   timePerAnswer,
 } from "@/features/settings/lib/usageMetrics";
@@ -41,31 +42,14 @@ const MAX_COMPARE = 3;
 
 type AgentSort = "tokens" | "perAnswer" | "time" | "cache";
 
-const SORTS: { value: AgentSort; label: string }[] = [
-  { value: "tokens", label: "Most tokens" },
-  { value: "perAnswer", label: "Tokens per answer" },
-  { value: "time", label: "Slowest per answer" },
-  { value: "cache", label: "Most input reused" },
-];
+const SORTS: AgentSort[] = ["tokens", "perAnswer", "time", "cache"];
 
-const PERIODS: { value: UsageRange; label: string }[] = [
-  { value: "7d", label: "7 days" },
-  { value: "30d", label: "30 days" },
-  { value: "all", label: "All time" },
-];
+const PERIODS = ["7d", "30d", "all"] as const satisfies readonly UsageRange[];
 
 /** What the per-answer numbers mean, the same under every section. */
-const PER_ANSWER_HELP = [
-  ["Tokens / answer", "what one answer used on average, its sub-agents included."],
-  ["Time / answer", "how long one answer took on average."],
-  ["Input reused", "the share of the input the provider took from its cache instead of reading it again. Higher is cheaper and faster."],
-] as const;
+const PER_ANSWER_HELP = ["tokens", "time", "reused"] as const;
 
-const GROUPS: { kind: UsageAgentKind; title: string; about: string }[] = [
-  { kind: "platform", title: "Platform", about: "Agents built into the app." },
-  { kind: "custom", title: "Your agents", about: "Agents you built." },
-  { kind: "deleted", title: "Deleted", about: "Agents you have deleted; their past usage stays." },
-];
+const GROUPS: UsageAgentKind[] = ["platform", "custom", "deleted"];
 
 const enoughAnswers = (agent: UsageAgentEntity) => agent.detailedAnswers >= MIN_ANSWERS_FOR_RATIOS;
 
@@ -77,25 +61,31 @@ function sortValue(agent: UsageAgentEntity, sort: AgentSort): number {
   return cacheHitRate(agent) ?? -1;
 }
 
-const plural = (count: number, one: string, many: string) => `${count.toLocaleString()} ${count === 1 ? one : many}`;
-
 /** A share of all tokens as words: "61% of all", "<1% of all" for a sliver. */
-function shareLabel(fraction: number) {
-  if (fraction > 0 && fraction < 0.01) return "<1% of all";
-  return `${Math.round(fraction * 100)}% of all`;
+function useShareLabel() {
+  const { t } = useTranslation("settings");
+  const format = useFormatters();
+  return (fraction: number) =>
+    fraction > 0 && fraction < 0.01
+      ? t("usage.agents.shareTiny")
+      : t("usage.agents.share", { percent: format.percent(Math.round(fraction * 100) / 100) });
 }
 
 /** A section heading with its ?, which explains the section and the numbers under it. */
-function GroupHeading({ title, about }: { title: string; about: string }) {
+function GroupHeading({ kind }: { kind: UsageAgentKind }) {
+  const { t } = useTranslation("settings");
+  const title = t(`usage.agents.groups.${kind}.title`);
   return (
     <div className="flex items-center gap-1.5">
       <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">{title}</p>
       <HelpTip label={title} contentClassName={PREMIUM_MENU_CLASS}>
-        <p>{about} Each row shows the agent's tokens and their share of all your tokens; under its name, its averages per answer.</p>
+        <p>
+          {t(`usage.agents.groups.${kind}.about`)} {t("usage.agents.help.rows")}
+        </p>
         <ul className="mt-1.5 space-y-1">
-          {PER_ANSWER_HELP.map(([term, meaning]) => (
+          {PER_ANSWER_HELP.map((term) => (
             <li key={term}>
-              <span className="font-medium text-foreground">{term}</span>: {meaning}
+              <span className="font-medium text-foreground">{t(`usage.agents.help.${term}Term`)}</span>: {t(`usage.agents.help.${term}`)}
             </li>
           ))}
         </ul>
@@ -117,6 +107,9 @@ function AgentRow({
   selected: boolean;
   onActivate: () => void;
 }) {
+  const { t } = useTranslation("settings");
+  const format = useFormatters();
+  const shareLabel = useShareLabel();
   const Icon = mapIcon(agent.icon);
   const perAnswerTime = timePerAnswer(agent);
   return (
@@ -149,29 +142,32 @@ function AgentRow({
           {agent.truncatedCalls > 0 ? <TruncatedMark count={agent.truncatedCalls} /> : null}
         </span>
         <span className="block text-xs text-muted-foreground tabular-nums sm:truncate">
-          {plural(agent.answers, "answer", "answers")} · {plural(agent.conversations, "chat", "chats")}
-          {agent.subagents.length ? ` · ${plural(agent.subagents.length, "sub-agent", "sub-agents")}` : ""}
+          {t("usage.answers", { count: agent.answers, formatted: format.number(agent.answers) })} ·{" "}
+          {t("usage.agents.chats", { count: agent.conversations, formatted: format.number(agent.conversations) })}
+          {agent.subagents.length
+            ? ` · ${t("usage.agents.subagents", { count: agent.subagents.length, formatted: format.number(agent.subagents.length) })}`
+            : ""}
         </span>
         {enoughAnswers(agent) ? (
           <span className="mt-1 flex flex-wrap gap-x-3.5 gap-y-0.5 text-[11.5px] text-muted-foreground tabular-nums">
             <span>
               <span className="font-semibold text-foreground/85">{formatCompactTokens(ratio(agent.totalTokens, agent.answers) ?? 0)}</span>{" "}
-              tokens / answer
+              {t("usage.agents.tokensPerAnswer")}
             </span>
             {perAnswerTime !== null ? (
               <span>
-                <span className="font-semibold text-foreground/85">{formatModelTime(perAnswerTime)}</span> / answer
+                <span className="font-semibold text-foreground/85">{formatModelTime(perAnswerTime)}</span> {t("usage.agents.perAnswer")}
               </span>
             ) : null}
             {cacheHitRate(agent) !== null ? (
               <span>
-                <span className="font-semibold text-foreground/85">{formatPercent(cacheHitRate(agent))}</span> input reused
+                <span className="font-semibold text-foreground/85">{formatPercent(cacheHitRate(agent))}</span> {t("usage.agents.inputReused")}
               </span>
             ) : null}
           </span>
         ) : (
           <span className="mt-1 block text-[11.5px] text-muted-foreground/70">
-            Per-answer numbers after {MIN_ANSWERS_FOR_RATIOS} answers
+            {t("usage.agents.afterAnswers", { n: MIN_ANSWERS_FOR_RATIOS })}
           </span>
         )}
       </span>
@@ -179,7 +175,7 @@ function AgentRow({
         <span className="block text-sm tabular-nums text-muted-foreground">
           <span className="text-[15px] font-semibold text-foreground">{formatCompactTokens(agent.totalTokens)}</span>
           {/* A phone keeps the number alone; the share under it says what it is. */}
-          <span className="hidden sm:inline"> tokens</span>
+          <span className="hidden sm:inline"> {t("usage.agents.tokens")}</span>
         </span>
         <span className="block text-[11px] tabular-nums text-muted-foreground">{shareLabel(share)}</span>
         <ShareBar fraction={share} className="mt-1.5 h-1" />
@@ -191,27 +187,28 @@ function AgentRow({
 
 /** The sort as a quiet button naming the current order; a menu picks another. */
 function SortMenu({ value, onChange }: { value: AgentSort; onChange: (sort: AgentSort) => void }) {
-  const current = SORTS.find((option) => option.value === value) ?? SORTS[0];
+  const { t } = useTranslation("settings");
+  const current = t(`usage.agents.sorts.${value}`);
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <button
           type="button"
-          aria-label={`Sort agents: ${current.label}`}
+          aria-label={t("usage.agents.sortLabel", { sort: current })}
           className="inline-flex h-9 items-center gap-1.5 rounded-xl px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted/40 hover:text-foreground focus-ring data-[state=open]:bg-muted/50 data-[state=open]:text-foreground"
         >
           <ArrowUpDown className="size-3.5" aria-hidden />
-          {current.label}
+          {current}
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className={cn(PREMIUM_MENU_CLASS, "z-[93] w-52 rounded-xl p-1.5")}>
         <DropdownMenuLabel className="px-2 pb-1 pt-1 text-[10.5px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
-          Sort agents by
+          {t("usage.agents.sortBy")}
         </DropdownMenuLabel>
         <DropdownMenuRadioGroup value={value} onValueChange={(next) => onChange(next as AgentSort)}>
           {SORTS.map((option) => (
-            <DropdownMenuRadioItem key={option.value} value={option.value} className="rounded-lg text-[13px]">
-              {option.label}
+            <DropdownMenuRadioItem key={option} value={option} className="rounded-lg text-[13px]">
+              {t(`usage.agents.sorts.${option}`)}
             </DropdownMenuRadioItem>
           ))}
         </DropdownMenuRadioGroup>
@@ -237,6 +234,7 @@ export function UsageAgents({
   onOpenAgent: (agent: UsageAgentEntity) => void;
   onCompare: (agents: UsageAgentEntity[]) => void;
 }) {
+  const { t } = useTranslation("settings");
   const [sort, setSort] = useState<AgentSort>("tokens");
   const [selecting, setSelecting] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
@@ -263,7 +261,12 @@ export function UsageAgents({
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center gap-2">
-        <Segmented label="Period" options={PERIODS} value={range} onChange={onRangeChange} />
+        <Segmented
+          label={t("usage.agents.period")}
+          options={PERIODS.map((value) => ({ value, label: t(`usage.agents.periods.${value}`) }))}
+          value={range}
+          onChange={onRangeChange}
+        />
         <div className="ml-auto flex items-center gap-1">
           {selecting ? (
             <>
@@ -273,12 +276,12 @@ export function UsageAgents({
                 disabled={selected.length < 2}
                 className="inline-flex h-9 items-center rounded-xl bg-primary px-3 text-xs font-semibold text-primary-foreground transition-[opacity,transform] active:scale-[0.98] focus-ring disabled:opacity-50"
               >
-                Compare {selected.length ? `(${selected.length})` : ""}
+                {selected.length ? t("usage.agents.compareCount", { n: selected.length }) : t("usage.agents.compare")}
               </button>
               <button
                 type="button"
                 onClick={stopSelecting}
-                aria-label="Stop comparing"
+                aria-label={t("usage.agents.stopComparing")}
                 className="inline-flex size-9 items-center justify-center rounded-xl bg-muted/40 text-muted-foreground transition-colors hover:text-foreground focus-ring"
               >
                 <X className="size-4" aria-hidden />
@@ -294,7 +297,7 @@ export function UsageAgents({
                 className="inline-flex h-9 items-center gap-1.5 rounded-xl px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted/40 hover:text-foreground focus-ring disabled:opacity-50"
               >
                 <GitCompareArrows className="size-3.5" aria-hidden />
-                Compare
+                {t("usage.agents.compare")}
               </button>
             </>
           )}
@@ -302,7 +305,7 @@ export function UsageAgents({
       </div>
       {selecting ? (
         <p className="text-xs text-muted-foreground" aria-live="polite">
-          Pick two or three agents to compare ({selected.length}/{MAX_COMPARE}).
+          {t("usage.agents.pick", { n: selected.length, max: MAX_COMPARE })}
         </p>
       ) : null}
 
@@ -311,17 +314,17 @@ export function UsageAgents({
       ) : !query.data ? (
         <RowsSkeleton rows={4} />
       ) : sorted.length === 0 ? (
-        <UsageEmpty icon={Bot} title="No agents in this range">
-          No agent answered in the {rangeLabel(range).toLowerCase()}.
+        <UsageEmpty icon={Bot} title={t("usage.agents.empty")}>
+          {t("usage.agents.emptyBody", { when: t(`usage.rangeIn.${range}`) })}
         </UsageEmpty>
       ) : (
         <div className="space-y-6">
-          {GROUPS.map((group) => {
-            const members = sorted.filter((agent) => agent.kind === group.kind);
+          {GROUPS.map((kind) => {
+            const members = sorted.filter((agent) => agent.kind === kind);
             if (members.length === 0) return null;
             return (
-              <section key={group.kind} className="space-y-2">
-                <GroupHeading title={group.title} about={group.about} />
+              <section key={kind} className="space-y-2">
+                <GroupHeading kind={kind} />
                 <SoftPanel className="divide-y divide-border/40 overflow-hidden">
                   {members.map((agent) => (
                     <AgentRow

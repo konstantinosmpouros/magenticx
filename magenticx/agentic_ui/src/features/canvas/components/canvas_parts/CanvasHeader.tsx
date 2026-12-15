@@ -9,6 +9,7 @@
  * the document row keeps on wider screens.
  */
 import { Check, ChevronDown, FileText, Maximize2, Minimize2, PanelLeft, X } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 import type { ReactNode } from "react";
 
@@ -63,16 +64,17 @@ export function CanvasHeader({
   onToggleFullscreen: () => void;
   onClose: () => void;
 }) {
+  const { t } = useTranslation(["canvas", "common"]);
   // Docked beside the chat, the dock sets --canvas-header-h to the chat
   // header's measured height, so the two bottom lines meet across the split.
   return (
     <header className="flex h-14 shrink-0 items-center gap-1 border-b border-border/70 px-2 sm:px-3 md:h-[var(--canvas-header-h,4rem)]">
       {showOutlineToggle ? (
-        <CanvasHint label="Outline">
+        <CanvasHint label={t("outline.title")}>
           <button
             type="button"
             className={iconButton}
-            aria-label="Outline"
+            aria-label={t("outline.title")}
             disabled={!canFind}
             onClick={onToggleOutline}
           >
@@ -82,10 +84,10 @@ export function CanvasHeader({
       ) : null}
 
       <DropdownMenu>
-        <CanvasHint label="Switch document">
+        <CanvasHint label={t("header.switch")}>
           <DropdownMenuTrigger
             className="group flex min-w-0 items-center gap-1 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-muted focus-ring [@media(pointer:coarse)]:min-h-11"
-            aria-label={`Document: ${title}. Switch document`}
+            aria-label={t("header.switchLabel", { title })}
           >
             <span className="truncate text-[15px] font-semibold text-foreground">{title}</span>
             <ChevronDown className="size-4 shrink-0 text-muted-foreground transition-transform group-data-[state=open]:rotate-180" />
@@ -93,7 +95,7 @@ export function CanvasHeader({
         </CanvasHint>
         <DropdownMenuContent align="start" className="max-h-80 w-72 overflow-y-auto">
           <DropdownMenuLabel className="text-xs font-medium text-muted-foreground">
-            Documents in this conversation
+            {t("header.documents")}
           </DropdownMenuLabel>
           {documents.length === 0 ? (
             <DropdownMenuItem disabled className="gap-2">
@@ -110,7 +112,7 @@ export function CanvasHeader({
                 <FileText className="size-4 shrink-0 text-muted-foreground" />
                 <span className="min-w-0 flex-1 truncate">{documentTitle(doc.name)}</span>
                 {doc.path === activePath ? (
-                  <Check className="size-4 shrink-0 text-primary" aria-label="Open" />
+                  <Check className="size-4 shrink-0 text-primary" aria-label={t("header.open")} />
                 ) : null}
               </DropdownMenuItem>
             ))
@@ -122,22 +124,22 @@ export function CanvasHeader({
         {status}
         {exportMenu}
         {showFullscreenToggle ? (
-          <CanvasHint label={fullscreen ? "Exit full screen" : "Full screen"}>
+          <CanvasHint label={fullscreen ? t("header.exitFullscreen") : t("header.fullscreen")}>
             <button
               type="button"
               className={iconButton}
-              aria-label={fullscreen ? "Exit full screen" : "Full screen"}
+              aria-label={fullscreen ? t("header.exitFullscreen") : t("header.fullscreen")}
               onClick={onToggleFullscreen}
             >
               {fullscreen ? <Minimize2 /> : <Maximize2 />}
             </button>
           </CanvasHint>
         ) : null}
-        <CanvasHint label="Close">
+        <CanvasHint label={t("common:actions.close")}>
           <button
             type="button"
             className={iconButton}
-            aria-label="Close document"
+            aria-label={t("header.close")}
             onClick={onClose}
           >
             <X />

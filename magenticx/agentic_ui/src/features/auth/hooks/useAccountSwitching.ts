@@ -3,6 +3,7 @@ import type { NavigateFunction } from "react-router-dom";
 
 import { createAuthHandlers, type AuthCtx } from "@/features/auth/handlers/auth";
 import { logoutAccount } from "@/shared/lib/api";
+import { i18n } from "@/shared/lib/i18n";
 import { toastError } from "@/shared/lib/toast";
 import type { AccountSummary } from "@/shared/lib/types";
 
@@ -156,8 +157,8 @@ export function useAccountSwitching({
         // login page (and whatever it navigates to) starts from the new session.
         window.location.assign(account.current ? "/login" : "/login?add=1");
       } catch (error) {
-        toastError(toast, "Could not sign out of that account", error, {
-          description: error instanceof Error ? error.message : "Please try again.",
+        toastError(toast, i18n.t("auth:accountLimit.signOutFailed"), error, {
+          description: error instanceof Error ? error.message : i18n.t("auth:accountLimit.tryAgain"),
         });
       } finally {
         setBusyAccountId(null);

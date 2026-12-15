@@ -1,0 +1,89 @@
+{
+  "page": {
+    "title": "Artifacts",
+    "documentTitle": "Artifacts · {{product}}",
+    "toggleSidebar": "Toggle sidebar",
+    "layout": "Layout",
+    "gridView": "Grid view",
+    "listView": "List view",
+    "loadMore": "Load more"
+  },
+  "list": {
+    "files": "Files"
+  },
+  "search": {
+    "label": "Search files",
+    "clear": "Clear search"
+  },
+  "filters": {
+    "button": "Filter files",
+    "active": "Filter: {{filters}}",
+    "show": "Show",
+    "typeHeading": "Type",
+    "clear": "Clear filters",
+    "kind": {
+      "all": "All",
+      "input": "Attached",
+      "output": "Made by agent"
+    },
+    "type": {
+      "all": "All types",
+      "image": "Images",
+      "doc": "Documents",
+      "sheet": "Sheets",
+      "slides": "Slides",
+      "pdf": "PDFs",
+      "text": "Text",
+      "other": "Other"
+    }
+  },
+  "fileType": {
+    "doc": "Document",
+    "sheet": "Sheet",
+    "slides": "Slides",
+    "pdf": "PDF",
+    "image": "Image",
+    "text": "Text",
+    "other": "File"
+  },
+  "untitledConversation": "Untitled conversation",
+  "age": {
+    "justNow": "Just now"
+  },
+  "groups": {
+    "today": "Today",
+    "yesterday": "Yesterday",
+    "previous7": "Previous 7 days",
+    "previous30": "Previous 30 days",
+    "earlier": "Earlier"
+  },
+  "actions": {
+    "openFile": "Open {{name}}",
+    "downloadFile": "Download {{name}}",
+    "download": "Download",
+    "menuFor": "Actions for {{name}}",
+    "preview": "Preview",
+    "openInCanvas": "Open in canvas",
+    "openInChat": "Open in chat",
+    "openChat": "Open chat {{title}}",
+    "opening": "Opening"
+  },
+  "states": {
+    "loading": "Loading files",
+    "noMatch": "No files match.",
+    "emptyTitle": "No files yet",
+    "emptyBody": "Files you upload or agents create appear here.",
+    "newChat": "New chat",
+    "errorTitle": "Couldn't load your files",
+    "loadFailed": "Failed to load your files",
+    "loadMoreFailed": "Failed to load more files"
+  },
+  "toasts": {
+    "downloadStarting": "Download starting",
+    "preparing": "Preparing {{name}}",
+    "downloadFailed": "Download failed",
+    "downloadFailedBody": "Unable to download the file. Please try again.",
+    "previewFailed": "Preview failed",
+    "previewFailedBody": "Unable to open this image. Try downloading it instead."
+  }
+}

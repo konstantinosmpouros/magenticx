@@ -5,6 +5,7 @@ import { cn } from "@/shared/lib/utils";
 import { ICON_BUTTON, JSON_OPEN_DEPTH } from "@/features/workflows/lib/consts";
 import { hasContent, toPrettyJson } from "@/features/workflows/lib/format";
 import { ValueTree } from "./ValueTree";
+import { useTranslation } from "react-i18next";
 
 /*
  * A titled value (an approval's payload) as the run panel's folding tree, with
@@ -13,8 +14,10 @@ import { ValueTree } from "./ValueTree";
  */
 
 /** Copy the payload as indented JSON; the icon says when it worked. */
-export function CopyJsonButton({ value, label = "Copy JSON" }: { value: unknown; label?: string }) {
+export function CopyJsonButton({ value, label }: { value: unknown; label?: string }) {
+  const { t } = useTranslation("workflows");
   const [copied, setCopied] = React.useState(false);
+  const name = label ?? t("json.copy");
   React.useEffect(() => {
     if (!copied) return;
     const timer = window.setTimeout(() => setCopied(false), 1500);
@@ -23,8 +26,8 @@ export function CopyJsonButton({ value, label = "Copy JSON" }: { value: unknown;
   return (
     <button
       type="button"
-      aria-label={copied ? "Copied" : label}
-      title={copied ? "Copied" : label}
+      aria-label={copied ? t("json.copied") : name}
+      title={copied ? t("json.copied") : name}
       className={ICON_BUTTON}
       onClick={() => {
         if (!navigator.clipboard?.writeText) return;
@@ -56,10 +59,11 @@ type JsonViewProps = {
 export function JsonView({
   value,
   title,
-  emptyText = "Nothing here.",
+  emptyText,
   openDepth = JSON_OPEN_DEPTH,
   className,
 }: JsonViewProps) {
+  const { t } = useTranslation("workflows");
   const empty = !hasContent(value);
   return (
     <section className={cn("min-w-0", className)} aria-label={title}>
@@ -75,14 +79,14 @@ export function JsonView({
           {!empty ? (
             <CopyJsonButton
               value={value}
-              label={title ? `Copy ${title.toLowerCase()}` : undefined}
+              label={title ? t("json.copyTitle", { title }) : undefined}
             />
           ) : null}
         </div>
       ) : null}
       {empty ? (
         <p className="rounded-xl bg-muted/30 px-3 py-2.5 text-xs italic text-muted-foreground">
-          {emptyText}
+          {emptyText ?? t("json.empty")}
         </p>
       ) : (
         <div className="slim-scrollbar max-h-[28rem] min-w-0 overflow-auto overscroll-contain rounded-xl border border-border/60 bg-card/40 p-1.5">

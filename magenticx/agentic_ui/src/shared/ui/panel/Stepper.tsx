@@ -8,6 +8,7 @@
  * one is the approved preview's (`automations-app/src/ui/panel.tsx`).
  */
 import { Check } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 import { cn } from "@/shared/lib/utils";
 import type { WizardStep } from "@/shared/lib/types/ui";
@@ -24,8 +25,9 @@ export function Stepper({
   onJump: (index: number) => void;
   compact: boolean;
 }) {
+  const { t } = useTranslation("common");
   return (
-    <ol className="flex items-center" aria-label="Steps">
+    <ol className="flex items-center" aria-label={t("wizard.steps")}>
       {steps.map((s, i) => {
         const done = i < at;
         const current = i === at;
@@ -38,7 +40,11 @@ export function Stepper({
               type="button"
               onClick={() => onJump(i)}
               aria-current={current ? "step" : undefined}
-              aria-label={`Step ${i + 1}: ${s.label}${s.issue ? " (has an issue)" : ""}`}
+              aria-label={
+                s.issue
+                  ? t("wizard.stepWithIssue", { number: i + 1, label: s.label })
+                  : t("wizard.step", { number: i + 1, label: s.label })
+              }
               data-issue={s.issue ? "" : undefined}
               className={cn(
                 "group relative flex min-w-0 flex-shrink-0 items-center gap-2 rounded-full py-1 pr-2 text-left transition-colors focus-ring",

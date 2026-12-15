@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 
 import { getAccountDeletionStatus, requestAccountDeletion } from "@/shared/lib/api";
+import { i18n } from "@/shared/lib/i18n";
 import { clearSession } from "@/shared/lib/authStorage";
 import type { AccountDeletionStatus } from "@/shared/lib/types";
 import { loginUrlAfterDeletion } from "@/features/settings/lib/accountDeletion";
@@ -37,7 +38,7 @@ export function useAccountDeletion(userId: string | null | undefined): AccountDe
       setStatus(await getAccountDeletionStatus(userId));
       setLoadError(null);
     } catch (err) {
-      setLoadError(err instanceof Error ? err.message : "Could not load the account status.");
+      setLoadError(err instanceof Error ? err.message : i18n.t("settings:deletion.loadFailed"));
     } finally {
       setLoading(false);
     }
@@ -58,7 +59,7 @@ export function useAccountDeletion(userId: string | null | undefined): AccountDe
         clearSession();
         window.location.assign(loginUrlAfterDeletion(result.scheduledFor));
       } catch (err) {
-        setRequestError(err instanceof Error ? err.message : "Could not delete the account.");
+        setRequestError(err instanceof Error ? err.message : i18n.t("settings:deletion.requestFailed"));
         setSubmitting(false);
         // A refused request may mean the sign-in went stale meanwhile.
         void refresh();

@@ -1,14 +1,17 @@
 import * as React from "react";
 import { Check, ChevronDown, Search } from "lucide-react";
 import { Command as CommandPrimitive } from "cmdk";
+import { useTranslation } from "react-i18next";
 
 import { cn } from "@/shared/lib/utils";
 import { INTERACTIVE_SURFACE } from "@/shared/lib/consts";
-import type { Agent } from "@/shared/lib/types";
+import { EFFORT_LABELS, EFFORT_SHORT_LABELS } from "@/shared/lib/consts";
+import type { Agent, EffortLevel } from "@/shared/lib/types";
 import { AgentsIcon } from "@/shared/ui/agents-icon";
 import { Command, CommandInput, CommandItem, CommandSeparator } from "@/shared/ui/command";
 import { Popover, PopoverContent, PopoverTrigger } from "@/shared/ui/popover";
 import { AgentSearchDialog } from "@/features/chat/components/AgentSearchDialog";
+import { EffortScale } from "@/features/chat/components/EffortScale";
 import {
   PICKER_LIMIT,
   pickerDefaults,
@@ -28,7 +31,12 @@ const ROW = cn(
  * search the rows are the recent agents; typing shows the best five matches,
  * and "See all N results" opens the search panel (AgentSearchDialog) with every
  * match, paged. "Browse all agents" opens the Agents section.
- * Arrow keys move, Enter picks, Escape closes.
+ * Arrow keys move, Enter picks (the picker stays open for the effort),
+ * Escape or a click outside closes.
+ *
+ * When the agent's model takes a reasoning effort, the trigger shows the level
+ * beside the name and the panel ends with the effort slider: the effort is a
+ * fact of the agent, so it is chosen where the agent is.
  */
 export function AgentPicker({
   agents,
@@ -38,6 +46,7 @@ export function AgentPicker({
   open,
   onOpenChange,
   triggerRef,
+  effort,
 }: {
   agents: Agent[];
   selectedId: string;
@@ -47,7 +56,14 @@ export function AgentPicker({
   open: boolean;
   onOpenChange?: (open: boolean) => void;
   triggerRef?: React.Ref<HTMLButtonElement>;
+  /** The selected agent's reasoning effort; left out (or no levels) hides it. */
+  effort?: {
+    efforts: readonly EffortLevel[];
+    effort: EffortLevel | null;
+    onChange: (level: EffortLevel) => void;
+  };
 }) {
+  const { t } = useTranslation("chat");
   const [query, setQuery] = React.useState("");
   // The search panel: open with the query it was opened from.
   const [panel, setPanel] = React.useState<{ open: boolean; query: string }>({
@@ -63,6 +79,7 @@ export function AgentPicker({
   }, [open]);
 
   const selected = agents.find((agent) => agent.id === selectedId);
+  const level = effort && effort.efforts.length > 0 ? effort.effort : null;
   const searching = query.trim().length > 0;
   const { rows, total } = React.useMemo(
     () =>
@@ -72,9 +89,12 @@ export function AgentPicker({
     [agents, query, searching, selectedId, recentIds],
   );
 
+  // A pick keeps the picker open, so the effort below can be set next; it
+  // closes on a click outside, Escape or the trigger. The search is cleared
+  // so the effort footer (hidden while searching) comes back.
   const pick = (id: string) => {
     rememberAgentPick(id);
-    onOpenChange?.(false);
+    setQuery("");
     if (id !== selectedId) onPick(id);
   };
   const browseAll = () => {
@@ -94,7 +114,14 @@ export function AgentPicker({
             ref={triggerRef}
             type="button"
             data-tour="agent"
-            aria-label={`Agent: ${selected?.name ?? "none selected"}`}
+            aria-label={
+              level
+                ? t("agentPicker.triggerEffortAria", {
+                    name: selected?.name ?? t("agentPicker.noneSelected"),
+                    effort: EFFORT_LABELS[level],
+                  })
+                : t("agentPicker.triggerAria", { name: selected?.name ?? t("agentPicker.noneSelected") })
+            }
             // Width hugs the agent name: the trigger is followed by the "might be
             // inactive" indicator, which must sit next to the chevron.
             className={cn(
@@ -110,13 +137,19 @@ export function AgentPicker({
                 selected ? "text-foreground" : "text-muted-foreground",
               )}
             >
-              {selected ? selected.name : "Select an agent"}
+              {selected ? selected.name : t("agentPicker.select")}
             </span>
+            {/* The effort in a word, quieter than the name; a phone keeps the name alone. */}
+            {level ? (
+              <span className="hidden shrink-0 text-sm text-muted-foreground sm:inline">
+                {EFFORT_SHORT_LABELS[level]}
+              </span>
+            ) : null}
             <ChevronDown className="h-4 w-4 shrink-0 opacity-50" aria-hidden />
           </button>
         </PopoverTrigger>
         <PopoverContent
-          className="w-[18rem] p-0"
+          className="w-[19rem] p-0"
           onOpenAutoFocus={(event) => event.preventDefault()}
         >
           <Command shouldFilter={false} loop className="rounded-xl bg-background">
@@ -124,13 +157,13 @@ export function AgentPicker({
               autoFocus
               value={query}
               onValueChange={setQuery}
-              placeholder="Search agents…"
-              aria-label="Search agents"
+              placeholder={t("agentPicker.searchPlaceholder")}
+              aria-label={t("agentPicker.searchAria")}
             />
-            <CommandPrimitive.List className="p-1.5" label="Agents">
+            <CommandPrimitive.List className="p-1.5" label={t("agentPicker.listLabel")}>
               {!searching && rows.length ? (
                 <p className="px-2.5 pb-1 pt-1.5 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
-                  Recent
+                  {t("agentPicker.recent")}
                 </p>
               ) : null}
               {rows.map((agent) => {
@@ -150,11 +183,11 @@ export function AgentPicker({
                     </span>
                     {!agent.isActive ? (
                       <span className="shrink-0 text-[10px] uppercase tracking-wide text-amber-500">
-                        inactive
+                        {t("agentPicker.inactive")}
                       </span>
                     ) : agent.kind === "custom" ? (
                       <span className="shrink-0 rounded-full bg-muted px-1.5 py-px text-[10px] font-medium text-muted-foreground">
-                        Custom
+                        {t("agentPicker.custom")}
                       </span>
                     ) : null}
                     <Check
@@ -169,7 +202,7 @@ export function AgentPicker({
               })}
               {searching && !rows.length ? (
                 <p className="px-2.5 py-3 text-center text-xs text-muted-foreground">
-                  No agent matches “{query.trim()}”.
+                  {t("agentPicker.noMatch", { query: query.trim() })}
                 </p>
               ) : null}
               {searching && total > PICKER_LIMIT ? (
@@ -179,7 +212,7 @@ export function AgentPicker({
                   className={cn(ROW, "font-medium text-primary")}
                 >
                   <Search className="h-4 w-4 shrink-0" aria-hidden />
-                  <span className="flex-1">See all {total} results</span>
+                  <span className="flex-1">{t("agentPicker.seeAll", { count: total })}</span>
                 </CommandItem>
               ) : null}
               {onBrowseAll ? (
@@ -192,7 +225,7 @@ export function AgentPicker({
                     className={cn(ROW, "text-muted-foreground")}
                   >
                     <AgentsIcon className="h-4 w-4 shrink-0" />
-                    <span className="flex-1">Browse all agents</span>
+                    <span className="flex-1">{t("agentPicker.browseAll")}</span>
                     {agents.length > PICKER_LIMIT ? (
                       <span className="text-xs tabular-nums text-muted-foreground">
                         {agents.length}
@@ -203,6 +236,15 @@ export function AgentPicker({
               ) : null}
             </CommandPrimitive.List>
           </Command>
+          {/* Outside the Command: cmdk takes the arrow keys of everything inside it. */}
+          {effort && level && !searching ? (
+            <EffortScale
+              efforts={effort.efforts}
+              effort={level}
+              onChange={effort.onChange}
+              className="border-t border-border/60 px-4 pb-2.5 pt-3"
+            />
+          ) : null}
         </PopoverContent>
       </Popover>
       <AgentSearchDialog

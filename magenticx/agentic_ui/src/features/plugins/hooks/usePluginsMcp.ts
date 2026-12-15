@@ -1,4 +1,5 @@
 import { useCallback, useState } from "react";
+import { i18n } from "@/shared/lib/i18n";
 
 import { toast } from "@/shared/hooks/use-toast";
 import { useStepUpReturn } from "@/shared/hooks/useStepUp";
@@ -46,8 +47,15 @@ export function usePluginsMcp(userId: string | null) {
       (ok: boolean) => {
         toast(
           ok
-            ? { title: "You're signed in again", description: "You can change saved keys for the next 10 minutes." }
-            : { title: "The sign-in didn't complete", description: "Saved keys were not changed.", variant: "destructive" },
+            ? {
+                title: i18n.t("plugins:reauth.done"),
+                description: i18n.t("plugins:reauth.doneBody"),
+              }
+            : {
+                title: i18n.t("plugins:reauth.failed"),
+                description: i18n.t("plugins:reauth.failedBody"),
+                variant: "destructive",
+              },
         );
         void refresh();
       },
@@ -60,7 +68,7 @@ export function usePluginsMcp(userId: string | null) {
     (entry: McpCatalogueEntry) => {
       if (entry.addedByUrl && entry.addedServerId) {
         showDuplicate({
-          message: `You already have ${entry.name} (added by URL).`,
+          message: i18n.t("plugins:duplicate.byUrl", { name: entry.name }),
           existingServerId: entry.addedServerId,
           existingKind: "remote",
           name: entry.name,
@@ -90,10 +98,16 @@ export function usePluginsMcp(userId: string | null) {
         toast(
           result.ok
             ? {
-                title: `${server.name} answered`,
-                description: result.tools.length ? `Found ${toolSummary(result.tools)}.` : "It lists no tools.",
+                title: i18n.t("plugins:test.answered", { name: server.name }),
+                description: result.tools.length
+                  ? i18n.t("plugins:test.found", { tools: toolSummary(result.tools) })
+                  : i18n.t("plugins:test.noTools"),
               }
-            : { title: `${server.name} didn't pass`, description: testErrorText(result.errorCode), variant: "destructive" },
+            : {
+                title: i18n.t("plugins:test.failed", { name: server.name }),
+                description: testErrorText(result.errorCode),
+                variant: "destructive",
+              },
         );
       }),
     [mcp],

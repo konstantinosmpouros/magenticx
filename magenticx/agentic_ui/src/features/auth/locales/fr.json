@@ -1,0 +1,167 @@
+{
+  "accounts": {
+    "label": "Comptes",
+    "signedOut": "Déconnecté — sélectionnez pour vous reconnecter",
+    "cap_one": "Vous pouvez être connecté à {{count}} compte au maximum — il vous sera demandé de vous déconnecter de l’un d’eux.",
+    "cap_many": "Vous pouvez être connecté à {{count}} comptes au maximum — il vous sera demandé de vous déconnecter de l’un d’eux.",
+    "cap_other": "Vous pouvez être connecté à {{count}} comptes au maximum — il vous sera demandé de vous déconnecter de l’un d’eux.",
+    "add": "Ajouter un autre compte"
+  },
+  "login": {
+    "documentTitle": "Connexion · mAgenticX",
+    "tagline": "L’espace de travail où les agents IA planifient, délèguent et livrent.",
+    "highlights": {
+      "plansTitle": "Des plans que vous pouvez suivre",
+      "plansBody": "Confiez un objectif et regardez chaque étape se cocher au fil de l’exécution.",
+      "agentsTitle": "Agents et sous-agents",
+      "agentsBody": "Des spécialistes se répartissent le travail, cartographiés en direct pendant l’exécution.",
+      "filesTitle": "Vos fichiers, en contexte",
+      "filesBody": "Partagez des documents : les agents les lisent, y font des recherches et s’en servent."
+    },
+    "eyebrowWelcome": "Bienvenue",
+    "eyebrowAccounts": "Comptes",
+    "title": "Connexion",
+    "titleAdd": "Ajouter un autre compte",
+    "subtitle": "Utilisez le compte Microsoft de votre organisation pour continuer.",
+    "subtitleAdd": "Choisissez le compte Microsoft à ajouter. Vous resterez connecté à celui-ci.",
+    "ssoTitle": "Connexion Microsoft",
+    "sso": {
+      "failed": "La connexion Microsoft n’a pas abouti. Veuillez réessayer.",
+      "denied": "Ce compte Microsoft n’est pas autorisé à accéder à mAgenticX. Contactez un administrateur pour demander l’accès.",
+      "conflict": "Ce compte Microsoft correspond à un compte existant qui n’a pas encore été associé. Contactez un administrateur.",
+      "disabled": "Votre compte est désactivé. Contactez un administrateur.",
+      "unknown": "La connexion n’a pas pu aboutir."
+    },
+    "deletion": {
+      "title": "La suppression de votre compte est programmée",
+      "onDate": "Il sera définitivement supprimé le {{date}}. Connectez-vous avant cette date pour annuler.",
+      "noDate": "Connectez-vous avant la date de suppression pour annuler."
+    },
+    "signIn": "Se connecter avec Microsoft",
+    "redirecting": "Redirection vers Microsoft…",
+    "secure": "Authentification unique sécurisée avec Microsoft Entra ID",
+    "cancelAdd": "Annuler — retour à mon espace de travail",
+    "noAccess": "Pas encore d’accès ? Demandez à votre administrateur de vous ajouter.",
+    "legal": "Mentions légales",
+    "terms": "Conditions générales",
+    "privacy": "Politique de confidentialité",
+    "language": "Langue"
+  },
+  "accountLimit": {
+    "title": "Choisissez un compte à déconnecter",
+    "body_one": "Vous êtes déjà connecté à {{count}} compte. Déconnectez-vous de l’un d’eux pour ajouter un nouveau compte.",
+    "body_many": "Vous êtes déjà connecté à {{count}} comptes. Déconnectez-vous de l’un d’eux pour ajouter un nouveau compte.",
+    "body_other": "Vous êtes déjà connecté à {{count}} comptes. Déconnectez-vous de l’un d’eux pour ajouter un nouveau compte.",
+    "current": "(actuel)",
+    "confirm": "Se déconnecter et continuer",
+    "signOutFailed": "Impossible de se déconnecter de ce compte",
+    "tryAgain": "Veuillez réessayer."
+  },
+  "switching": {
+    "title": "Changement de compte",
+    "wait": "Veuillez patienter",
+    "failedTitle": "Impossible de changer de compte",
+    "goToSignIn": "Aller à la connexion",
+    "noSession": "Le changement n’a renvoyé aucune session.",
+    "signInAgain": "Veuillez vous reconnecter.",
+    "signingInAs": "Connexion en tant que {{name}}"
+  },
+  "session": {
+    "unreachableTitle": "Serveur injoignable",
+    "unreachableBody": "Vous serez reconnecté dès le retour de la connexion.",
+    "expiredTitle": "Session expirée",
+    "expiredBody": "Veuillez vous reconnecter."
+  },
+  "welcome": {
+    "dialog": "Bienvenue dans {{product}}",
+    "skip": "Passer l’introduction",
+    "progress": "Partie {{current}} sur {{total}}",
+    "companion": "Votre compagnon",
+    "helloName": "Bonjour, {{name}}.",
+    "hello": "Bonjour.",
+    "helloBody": "Je suis votre compagnon. Je vis ici avec vos agents, et j’aimerais vous faire visiter.",
+    "helloNext": "Enchanté",
+    "interestsTitle": "Qu’est-ce qui vous amène ?",
+    "interestsBody": "Choisissez-en quelques-uns. Je vous préparerai les bons agents.",
+    "continue": "Continuer",
+    "skipForNow": "Passer pour l’instant",
+    "themeTitle": "Choisissez votre lumière.",
+    "themeBody": "Tout l’espace de travail la suit, et moi aussi.",
+    "themeNext": "Parfait",
+    "teamTitle": "Votre équipe est prête.",
+    "teamBody": "Omni et tout ce qui l’entoure : vos agents, vos connaissances, vos automatisations, vos plugins et la voix.",
+    "teamHint": "Touchez une étoile pour voir ce qu’elle sait faire.",
+    "enter": "C’est parti",
+    "starDetail": "{{name}} : ce qu’il sait faire",
+    "forYou": "Pour vous",
+    "interests": {
+      "code": {
+        "label": "Écrire et relire du code",
+        "example1": "Relisez ma dernière pull request",
+        "example2": "Trouvez le bug dans cette fonction"
+      },
+      "research": {
+        "label": "Explorer un sujet",
+        "example1": "Quoi de neuf en RAG ce mois-ci ?",
+        "example2": "Comparez trois bases de données vectorielles"
+      },
+      "writing": {
+        "label": "Rédiger et traduire",
+        "example1": "Rédigez une réponse à cet e-mail",
+        "example2": "Traduisez cette page en anglais"
+      },
+      "plans": {
+        "label": "Organiser voyages et événements",
+        "example1": "Planifiez trois jours tranquilles à La Canée",
+        "example2": "Trouvez une plage calme près d’Athènes"
+      },
+      "data": {
+        "label": "Travailler avec des données",
+        "example1": "Faites un graphique des ventes du dernier trimestre",
+        "example2": "Nettoyez ce tableur"
+      },
+      "explore": {
+        "label": "Juste jeter un œil"
+      },
+      "everyday1": "Résumez-moi ce PDF"
+    },
+    "areas": {
+      "omni": {
+        "line": "Votre assistant au quotidien"
+      },
+      "agents": {
+        "name": "Vos agents et connaissances",
+        "line": "Créez des agents et donnez-leur votre base de connaissances",
+        "detail1": "Créez un agent avec sa propre mission, son modèle et ses outils",
+        "detail2": "Donnez-lui vos documents comme source de réponses"
+      },
+      "automations": {
+        "name": "Automatisations",
+        "line": "Tâches planifiées et workflows qui travaillent pour vous",
+        "detail1": "Exécutez une requête chaque matin, ou selon n’importe quel planning",
+        "detail2": "Enchaînez des agents dans un workflow"
+      },
+      "plugins": {
+        "name": "Plugins",
+        "line": "Compétences et serveurs MCP que vos agents peuvent utiliser",
+        "detail1": "Apprenez de nouvelles compétences à vos agents",
+        "detail2": "Connectez des serveurs MCP et utilisez leurs outils"
+      },
+      "voice": {
+        "name": "Voix",
+        "line": "Parlez à vos agents au lieu de taper",
+        "detail1": "Ayez une conversation vocale en direct",
+        "detail2": "Dictez un message au lieu de le taper"
+      }
+    },
+    "themes": {
+      "daylight": "Plein jour",
+      "obsidian": "Obsidienne",
+      "carbon": "Carbone",
+      "aurora": "Aurore",
+      "sunset": "Crépuscule",
+      "sage": "Sauge",
+      "citrus": "Agrumes"
+    }
+  }
+}

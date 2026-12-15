@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { Check, X } from "lucide-react";
 
 import { cn } from "@/shared/lib/utils";
@@ -15,11 +16,11 @@ type ApprovalReceiptProps = {
   detail?: string;
 };
 
-const LABEL: Record<ApprovalReceiptProps["kind"], string> = {
-  approved: "Allowed",
-  rejected: "Denied",
-  sent: "Decision sent",
-};
+const LABEL_KEY = {
+  approved: "approval.allowed",
+  rejected: "approval.denied",
+  sent: "approval.decisionSent",
+} as const satisfies Record<ApprovalReceiptProps["kind"], string>;
 
 const MARK: Record<ApprovalReceiptProps["kind"], string> = {
   approved: "bg-success/12 text-success",
@@ -29,6 +30,7 @@ const MARK: Record<ApprovalReceiptProps["kind"], string> = {
 
 /** What the approval card collapses to once the decision went through: one quiet line. */
 export function ApprovalReceipt({ kind, text, detail }: ApprovalReceiptProps) {
+  const { t } = useTranslation("chat");
   return (
     <div className="flex min-w-0 items-center gap-2.5 px-4 py-3">
       <span
@@ -42,7 +44,7 @@ export function ApprovalReceipt({ kind, text, detail }: ApprovalReceiptProps) {
         )}
       </span>
       <span role="status" className="min-w-0 truncate text-[13px] text-muted-foreground">
-        <span className="font-medium text-foreground">{LABEL[kind]}</span>
+        <span className="font-medium text-foreground">{t(LABEL_KEY[kind])}</span>
         {text ? ` · ${text}` : null}
         {detail ? <span> — {detail}</span> : null}
       </span>

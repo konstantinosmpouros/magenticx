@@ -10,7 +10,9 @@ import { cn } from "@/shared/lib/utils";
 import type { WorkflowInputDef, WorkflowInputDraft, WorkflowInputErrors } from "@/shared/lib/types";
 import { buildRunInputs, initialInputDraft } from "@/features/workflows/lib/inputs";
 import { PRIMARY_BUTTON, SECONDARY_BUTTON } from "@/features/workflows/lib/consts";
+import type { WorkflowsKey } from "@/features/workflows/lib/i18n";
 import { errorText } from "@/features/workflows/lib/format";
+import { useTranslation } from "react-i18next";
 
 type RunInputDialogProps = {
   open: boolean;
@@ -23,12 +25,13 @@ type RunInputDialogProps = {
   test?: boolean;
 };
 
-const TYPE_HINT: Record<WorkflowInputDef["type"], string> = {
-  string: "Text",
-  number: "Number",
-  boolean: "Yes / no",
-  object: "JSON object",
-  array: "JSON array",
+/** Each input type's hint ("workflows" keys). */
+const TYPE_HINT: Record<WorkflowInputDef["type"], WorkflowsKey> = {
+  string: "runDialog.type.string",
+  number: "runDialog.type.number",
+  boolean: "runDialog.type.boolean",
+  object: "runDialog.type.object",
+  array: "runDialog.type.array",
 };
 
 function InputField({
@@ -44,6 +47,7 @@ function InputField({
   disabled: boolean;
   onChange: (value: string | boolean) => void;
 }) {
+  const { t } = useTranslation(["workflows", "common"]);
   const id = React.useId();
   const hintId = `${id}-hint`;
   const errorId = `${id}-error`;
@@ -99,8 +103,8 @@ function InputField({
           ) : null}
         </span>
         <span className="text-[11px] font-normal text-muted-foreground">
-          {TYPE_HINT[def.type]}
-          {def.required ? "" : " · optional"}
+          {t(TYPE_HINT[def.type])}
+          {def.required ? "" : ` · ${t("runDialog.optional")}`}
         </span>
       </label>
       {json ? (
@@ -148,6 +152,7 @@ export function RunInputDialog({
   onStart,
   test = false,
 }: RunInputDialogProps) {
+  const { t } = useTranslation(["workflows", "common"]);
   const [draft, setDraft] = React.useState<WorkflowInputDraft>(() => initialInputDraft(inputs));
   const [errors, setErrors] = React.useState<WorkflowInputErrors>({});
   const [submitError, setSubmitError] = React.useState<string | null>(null);
@@ -172,7 +177,7 @@ export function RunInputDialog({
       await onStart(built.inputs);
       onOpenChange(false);
     } catch (err) {
-      setSubmitError(errorText(err, "Could not start the run."));
+      setSubmitError(errorText(err, t("runDialog.startFailed")));
     } finally {
       setSubmitting(false);
     }
@@ -209,16 +214,16 @@ export function RunInputDialog({
             </span>
             <div className="relative min-w-0 flex-1">
               <DialogPrimitive.Title className="truncate text-base font-semibold leading-tight text-foreground">
-                {test ? "Test" : "Run"} {workflowName}
+                {test ? t("runDialog.titleTest", { name: workflowName }) : t("runDialog.titleRun", { name: workflowName })}
               </DialogPrimitive.Title>
               <p className="text-xs text-muted-foreground">
                 {inputs.length
-                  ? "Fill in the inputs this workflow takes."
-                  : "This workflow takes no inputs."}
+                  ? t("runDialog.fillInputs")
+                  : t("runDialog.noInputs")}
               </p>
             </div>
             <DialogPrimitive.Close
-              aria-label="Close"
+              aria-label={t("common:actions.close")}
               disabled={submitting}
               className="relative grid h-10 w-10 flex-shrink-0 place-items-center rounded-full text-muted-foreground transition-[background-color,color] focus-ring [@media(hover:hover)]:hover:bg-[hsl(var(--hover-surface))] [@media(hover:hover)]:hover:text-foreground"
             >
@@ -262,7 +267,7 @@ export function RunInputDialog({
                   disabled={submitting}
                   className={SECONDARY_BUTTON}
                 >
-                  Cancel
+                  {t("common:actions.cancel")}
                 </DialogPrimitive.Close>
                 <button type="submit" disabled={submitting} className={PRIMARY_BUTTON}>
                   {submitting ? (
@@ -270,7 +275,7 @@ export function RunInputDialog({
                   ) : (
                     <Play className="h-4 w-4" aria-hidden />
                   )}
-                  {test ? "Start test run" : "Start run"}
+                  {test ? t("runDialog.startTest") : t("runDialog.start")}
                 </button>
               </div>
             </div>

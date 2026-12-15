@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 import { ArrowLeft, ChevronRight, Plus } from "lucide-react";
 
 import { Button } from "@/shared/ui/button";
@@ -69,6 +70,7 @@ export default function BrowseView({
   /** Open the skill builder with this name filled in. */
   onCreateSkill: (name: string) => void;
 }) {
+  const { t } = useTranslation("plugins");
   const { query, filter, setFilter, kind, setKind, section, setSection, clearAll, page, setPage } =
     useBrowseState();
   const rowMotion = useRowMotion(0.025);
@@ -151,9 +153,13 @@ export default function BrowseView({
         <AddMark
           name={entry.name}
           added={entry.added}
-          addedLabel={entry.addedByUrl ? `${entry.name} added by URL` : undefined}
+          addedLabel={entry.addedByUrl ? t("browse.addedByUrl", { name: entry.name }) : undefined}
           busy={pmcp.catalogueAdd.addingId === entry.id || pmcp.isConnecting(entry.id)}
-          label={entry.authType === "oauth" ? `Connect ${entry.name}` : `Add ${entry.name}`}
+          label={
+            entry.authType === "oauth"
+              ? t("browse.connectName", { name: entry.name })
+              : t("browse.addName", { name: entry.name })
+          }
           onAdd={() => pmcp.addEntry(entry)}
         />
       }
@@ -174,7 +180,7 @@ export default function BrowseView({
             name={skill.name}
             added={mySkillIds.has(skill.skillId)}
             busy={addingSkills.has(catalogueKey(skill))}
-            label={`Add ${skill.name}`}
+            label={t("browse.addName", { name: skill.name })}
             onAdd={() => void addSkill(skill)}
           />
         ) : null
@@ -189,7 +195,7 @@ export default function BrowseView({
         <button
           type="button"
           onClick={() => setSection(null)}
-          aria-label="Back to all sections"
+          aria-label={t("browse.backToSections")}
           className="-ml-2 grid h-8 w-8 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-[hsl(var(--hover-surface))] hover:text-foreground focus-ring [@media(pointer:coarse)]:size-11"
         >
           <ArrowLeft className="h-4 w-4" aria-hidden />
@@ -209,19 +215,19 @@ export default function BrowseView({
     </FitFrame>
   );
 
-  const resultsTitle = query.trim() ? `Results for “${query.trim()}”` : "Results";
+  const resultsTitle = query.trim() ? t("browse.resultsFor", { query: query.trim() }) : t("browse.results");
 
   const nothing = (
     <div className="rounded-[1.4rem] border border-dashed border-border/70 px-6 py-14 text-center">
-      <p className="text-sm font-semibold text-foreground">Nothing matches</p>
+      <p className="text-sm font-semibold text-foreground">{t("browse.nothingTitle")}</p>
       <p className="mx-auto mt-1 max-w-sm text-[13px] text-muted-foreground">
         {kind === "mcp"
-          ? "Try another word or clear the filter. A server that is not listed can still be added by its URL."
-          : "Try another word or clear the filter."}
+          ? t("browse.nothingMcp")
+          : t("browse.nothing")}
       </p>
       <div className="mt-4 flex flex-wrap justify-center gap-2">
         <Button type="button" variant="outline" onClick={clearAll} className="h-9 rounded-full px-4 text-[13px] font-semibold">
-          Clear all
+          {t("browse.clearAll")}
         </Button>
         {kind === "mcp" ? (
           <Button
@@ -231,7 +237,7 @@ export default function BrowseView({
             className="h-9 gap-1.5 rounded-full px-4 text-[13px] font-semibold"
           >
             <Plus aria-hidden />
-            Add a server by URL
+            {t("browse.addByUrl")}
           </Button>
         ) : null}
         {kind === "skill" && query.trim() ? (
@@ -242,7 +248,7 @@ export default function BrowseView({
             className="h-9 gap-1.5 rounded-full px-4 text-[13px] font-semibold"
           >
             <Plus aria-hidden />
-            Create “{query.trim()}” as a skill
+            {t("browse.createSkill", { name: query.trim() })}
           </Button>
         ) : null}
       </div>
@@ -252,7 +258,7 @@ export default function BrowseView({
   const mcpBody = () => {
     if (!pmcp.mcp.data) {
       return pmcp.mcp.loading ? (
-        <RowGrid label="Loading MCP servers">
+        <RowGrid label={t("browse.loadingServers")}>
           <RowSkeletons />
         </RowGrid>
       ) : (
@@ -260,7 +266,7 @@ export default function BrowseView({
       );
     }
     if (mcpList) {
-      const label = narrowed ? "Results" : sectionTitle(openSection?.id ?? "featured");
+      const label = narrowed ? t("browse.results") : sectionTitle(openSection?.id ?? "featured");
       return (
         <section aria-label={label}>
           {listHeading(narrowed ? resultsTitle : label, mcpList.length, !narrowed)}
@@ -273,12 +279,15 @@ export default function BrowseView({
     if (!sections.length) return nothing;
     return (
       <div className="space-y-9">
-        {sections.map((item) => (
-          <section key={item.id} aria-label={item.title}>
-            {sectionHeading(item.title, () => setSection(item.id))}
-            <RowGrid label={item.title}>{item.entries.slice(0, SECTION_ROWS).map(serverRow)}</RowGrid>
-          </section>
-        ))}
+        {sections.map((item) => {
+          const title = sectionTitle(item.id);
+          return (
+            <section key={item.id} aria-label={title}>
+              {sectionHeading(title, () => setSection(item.id))}
+              <RowGrid label={title}>{item.entries.slice(0, SECTION_ROWS).map(serverRow)}</RowGrid>
+            </section>
+          );
+        })}
       </div>
     );
   };
@@ -302,18 +311,18 @@ export default function BrowseView({
 
   const skillsOff = (
     <p className="rounded-[1.4rem] border border-dashed border-border/70 px-6 py-14 text-center text-[13px] text-muted-foreground">
-      The skill catalogue is switched off on this server. You can still make skills of your own.
+      {t("browse.skillsOff")}
     </p>
   );
 
   const skillSectionsBody = () => {
     if (!skillSections.remoteEnabled) return skillsOff;
     if (skillSections.error) {
-      return <McpServersError onRetry={skillSections.retry} message="Couldn't load the skill catalogue." />;
+      return <McpServersError onRetry={skillSections.retry} message={t("browse.skillsLoadFailed")} />;
     }
     if (!skillSections.sections) {
       return (
-        <RowGrid label="Loading skills">
+        <RowGrid label={t("browse.loadingSkills")}>
           <RowSkeletons />
         </RowGrid>
       );
@@ -321,12 +330,15 @@ export default function BrowseView({
     if (!skillSections.sections.length) return nothing;
     return (
       <div className="space-y-9">
-        {skillSections.sections.map((item) => (
-          <section key={item.id} aria-label={item.title}>
-            {sectionHeading(item.title, () => setSection(item.id))}
-            <RowGrid label={item.title}>{item.skills.slice(0, SECTION_ROWS).map(skillRow)}</RowGrid>
-          </section>
-        ))}
+        {skillSections.sections.map((item) => {
+          const title = t(`skillSections.${item.id}`);
+          return (
+            <section key={item.id} aria-label={title}>
+              {sectionHeading(title, () => setSection(item.id))}
+              <RowGrid label={title}>{item.skills.slice(0, SECTION_ROWS).map(skillRow)}</RowGrid>
+            </section>
+          );
+        })}
       </div>
     );
   };
@@ -335,22 +347,22 @@ export default function BrowseView({
     if (!skillList) return skillSectionsBody();
     if (!catalog.remoteEnabled) return skillsOff;
     const sectionLabel = skillSectionTitle(skillSection);
-    const title = narrowed ? resultsTitle : (sectionLabel ?? "Results");
+    const title = narrowed ? resultsTitle : (sectionLabel ?? t("browse.results"));
     const back = sectionLabel !== null;
     if (catalog.error) {
       return (
-        <section aria-label={sectionLabel ?? "Skills"}>
+        <section aria-label={sectionLabel ?? t("kinds.skill")}>
           {listHeading(title, null, back)}
-          <McpServersError onRetry={catalog.retry} message="Couldn't search the skill catalogue." />
+          <McpServersError onRetry={catalog.retry} message={t("browse.skillsSearchFailed")} />
         </section>
       );
     }
     const firstLoad = catalog.loading && !skills.length;
     return (
-      <section aria-label={sectionLabel ?? "Skills"}>
+      <section aria-label={sectionLabel ?? t("kinds.skill")}>
         {listHeading(title, firstLoad ? null : skillTotal, back)}
         {firstLoad || skills.length
-          ? framed(sectionLabel ?? "Skills", firstLoad ? <RowSkeletons count={size} /> : skills.map(skillRow))
+          ? framed(sectionLabel ?? t("kinds.skill"), firstLoad ? <RowSkeletons count={size} /> : skills.map(skillRow))
           : nothing}
       </section>
     );

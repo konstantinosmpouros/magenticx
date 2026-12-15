@@ -8,6 +8,7 @@ import { SECRET_HEADER_REF, isSecretHeaderName } from "@/features/workflows/lib/
 import { LooseValueField } from "./Controls";
 import { SecretHeaderField } from "./SecretHeaderField";
 import { TemplateField } from "./TemplateField";
+import { useTranslation } from "react-i18next";
 
 type Row = { key: string; value: unknown };
 
@@ -37,9 +38,9 @@ export function MapEditor({
   paths,
   valueKind = "any",
   keySuggestions,
-  keyPlaceholder = "name",
-  valuePlaceholder = "value or {{…}}",
-  addLabel = "Add entry",
+  keyPlaceholder: keyPlaceholderProp,
+  valuePlaceholder: valuePlaceholderProp,
+  addLabel: addLabelProp,
   emptyText,
   max,
   secretNodeId,
@@ -59,6 +60,10 @@ export function MapEditor({
   /** The step whose secret-looking headers are write-only (an HTTP request step's `headers`). */
   secretNodeId?: string;
 }) {
+  const { t } = useTranslation(["workflows", "common"]);
+  const keyPlaceholder = keyPlaceholderProp ?? t("schema.namePlaceholder");
+  const valuePlaceholder = valuePlaceholderProp ?? t("secretHeader.valuePlaceholder", { template: "{{…}}" });
+  const addLabel = addLabelProp ?? t("mapEditor.add");
   const [rows, setRows] = React.useState<Row[]>(() => rowsOf(value));
   // An outside change (undo, another node picked) replaces the rows; our own write does not.
   const written = React.useRef(value);
@@ -96,14 +101,14 @@ export function MapEditor({
                 value={row.key}
                 onChange={(key) => update(index, { key })}
                 suggestions={suggested}
-                listLabel={`Names for entry ${index + 1}`}
+                listLabel={t("mapEditor.names", { n: index + 1 })}
                 placeholder={keyPlaceholder}
-                aria-label={`Entry ${index + 1} name`}
+                aria-label={t("mapEditor.name", { n: index + 1 })}
                 aria-invalid={repeated[index] || undefined}
                 disabled={Boolean(secretNodeId) && row.value === SECRET_HEADER_REF}
                 title={
                   secretNodeId && row.value === SECRET_HEADER_REF
-                    ? "Remove the saved value to rename this header."
+                    ? t("mapEditor.secretRename")
                     : undefined
                 }
                 aria-describedby={repeated[index] ? `${id ?? reactId}-repeat-${index}` : undefined}
@@ -113,7 +118,7 @@ export function MapEditor({
               />
               {repeated[index] ? (
                 <p id={`${id ?? reactId}-repeat-${index}`} className="mt-0.5 text-[11px] leading-snug text-destructive">
-                  Used above: not saved.
+                  {t("mapEditor.repeated")}
                 </p>
               ) : null}
             </div>
@@ -124,7 +129,7 @@ export function MapEditor({
                 value={row.value}
                 onChange={(next) => update(index, { value: next })}
                 paths={paths}
-                ariaLabel={`Entry ${index + 1} value`}
+                ariaLabel={t("mapEditor.value", { n: index + 1 })}
               />
             ) : valueKind === "string" ? (
               <TemplateField
@@ -133,7 +138,7 @@ export function MapEditor({
                 paths={paths}
                 small
                 placeholder={valuePlaceholder}
-                ariaLabel={`Entry ${index + 1} value`}
+                ariaLabel={t("mapEditor.value", { n: index + 1 })}
               />
             ) : (
               <LooseValueField
@@ -141,15 +146,15 @@ export function MapEditor({
                 onChange={(next) => update(index, { value: next })}
                 paths={paths}
                 placeholder={valuePlaceholder}
-                ariaLabel={`Entry ${index + 1} value`}
+                ariaLabel={t("mapEditor.value", { n: index + 1 })}
               />
             )}
             <button
               type="button"
               className={ICON_BUTTON}
               onClick={() => commit(rows.filter((_, at) => at !== index))}
-              aria-label={`Remove entry ${index + 1}`}
-              title="Remove"
+              aria-label={t("mapEditor.removeN", { n: index + 1 })}
+              title={t("common:actions.remove")}
             >
               <Trash2 className="h-3.5 w-3.5" aria-hidden />
             </button>

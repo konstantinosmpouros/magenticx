@@ -1,0 +1,98 @@
+{
+  "kinds": {
+    "image": "Image",
+    "word": "Word document",
+    "excel": "Excel workbook",
+    "powerpoint": "PowerPoint deck",
+    "legacyOffice": "Legacy Office file",
+    "code": "Code",
+    "text": "Text",
+    "file": "File"
+  },
+  "reasons": {
+    "tooLarge": "Preview is disabled for files larger than {{size}} MB.",
+    "imageViewer": "Images use the chat image viewer.",
+    "legacyOffice": "This legacy Office format cannot be previewed reliably in the browser.",
+    "unsupported": "Preview is not available for this file type."
+  },
+  "subtitle": {
+    "pages_one": "{{count}} page",
+    "pages_other": "{{count}} pages",
+    "slides_one": "{{count}} slide",
+    "slides_other": "{{count}} slides",
+    "sheets_one": "{{count}} sheet",
+    "sheets_other": "{{count}} sheets"
+  },
+  "preview": {
+    "unknownFile": "Unknown file",
+    "copied": "Copied",
+    "download": "Download",
+    "close": "Close preview",
+    "opening": "Opening preview…",
+    "openingPdf": "Opening PDF…",
+    "downloadOriginal": "Download original file",
+    "unavailable": "Preview unavailable",
+    "unavailableForAttachment": "Preview is unavailable for this attachment.",
+    "unavailableLocal": "{{kind}} preview is unavailable for local files until they are uploaded.",
+    "failed": "Preview failed.",
+    "openNatively": "Download this file to open it in its native application.",
+    "notRendered": "This file could not be rendered in the browser.",
+    "csvCapped": "Showing the first {{count}} rows. Download the file to see all of it.",
+    "pdfPassword": "This PDF is password-protected.",
+    "pdfFailed": "This PDF could not be opened.",
+    "pdfControls": "PDF controls",
+    "previousPage": "Previous page",
+    "nextPage": "Next page",
+    "zoom": "Zoom",
+    "zoomOut": "Zoom out",
+    "zoomIn": "Zoom in",
+    "page": "Page {{page}}",
+    "sheet": "Sheet {{name}}",
+    "sheets": "Sheets",
+    "noSheets": {
+      "title": "Nothing to show",
+      "description": "This workbook has no visible sheets."
+    },
+    "capNote": {
+      "rows": "Showing the first {{rows}} rows — download the file for the rest.",
+      "cols": "Showing the first {{cols}} columns — download the file for the rest.",
+      "both": "Showing the first {{rows}} rows and the first {{cols}} columns — download the file for the rest."
+    }
+  },
+  "toasts": {
+    "attachmentTooLarge": "Attachment too large",
+    "someNotAdded": {
+      "title": "Some files not added",
+      "description": "Only {{added}} files added. Maximum {{max}} files allowed per message ({{excluded}} excluded)."
+    },
+    "maxReached": {
+      "title": "Maximum files reached",
+      "description": "You can only attach up to {{max}} files per message"
+    },
+    "filesTooLarge": "Files too large",
+    "attached": {
+      "title": "Files attached",
+      "description_one": "{{count}} pasted file added",
+      "description_other": "{{count}} pasted files added"
+    },
+    "someAttached": {
+      "title": "Some files attached",
+      "description": "{{added}} file(s) added, {{excluded}} excluded (file limit reached)"
+    },
+    "notAttached": {
+      "title": "Files not attached",
+      "description": "{{excluded}} file(s) couldn't be added (file limit reached)"
+    },
+    "downloadUnavailable": "Download unavailable",
+    "signInToDownload": "You must be signed in to download attachments",
+    "cannotDownload": "This attachment cannot be downloaded",
+    "downloadStarting": {
+      "title": "Download starting",
+      "description": "Preparing {{name}}"
+    },
+    "downloadFailed": {
+      "title": "Download failed",
+      "description": "Unable to download the file. Please try again."
+    }
+  }
+}

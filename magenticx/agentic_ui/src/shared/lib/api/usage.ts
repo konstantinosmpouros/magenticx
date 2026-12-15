@@ -15,6 +15,7 @@ import {
   UsageSummarySchema,
 } from "../schemas";
 import { USAGE_BASE_PATH } from "./paths";
+import { i18n } from "../i18n";
 
 export type UsageRange = "7d" | "30d" | "90d" | "all";
 export type UsageConversationSort = "tokens" | "recent" | "context";
@@ -35,7 +36,7 @@ const withQuery = (path: string, params: Record<string, string | number | null |
 export async function getUsageSummary(userId: string) {
   return requestJson(`${userBase(userId)}/summary`, {
     schema: UsageSummarySchema,
-    fallbackMessage: "Failed to fetch usage summary",
+    fallbackMessage: i18n.t("common:errors.api.failedFetchUsageSummary"),
   });
 }
 
@@ -52,21 +53,21 @@ export async function getUsageConversations(
 ) {
   return requestJson(withQuery(`${userBase(userId)}/conversations`, params), {
     schema: UsageConversationPageSchema,
-    fallbackMessage: "Failed to fetch conversation usage",
+    fallbackMessage: i18n.t("common:errors.api.failedFetchConversationUsage"),
   });
 }
 
 export async function getUsageConversation(userId: string, conversationId: string) {
   return requestJson(`${userBase(userId)}/conversations/${encodeURIComponent(conversationId)}`, {
     schema: UsageConversationDetailSchema,
-    fallbackMessage: "Failed to fetch this conversation's usage",
+    fallbackMessage: i18n.t("common:errors.api.failedFetchConversationSUsage"),
   });
 }
 
 export async function getUsageAgents(userId: string, params: { range: UsageRange; kind: UsageAgentKindFilter }) {
   return requestJson(withQuery(`${userBase(userId)}/agents`, params), {
     schema: UsageAgentListSchema,
-    fallbackMessage: "Failed to fetch agent usage",
+    fallbackMessage: i18n.t("common:errors.api.failedFetchAgentUsage"),
   });
 }
 
@@ -74,6 +75,6 @@ export async function getUsageAgents(userId: string, params: { range: UsageRange
 export async function getUsageAgent(userId: string, agentKey: string, params: { range: UsageRange }) {
   return requestJson(withQuery(`${userBase(userId)}/agents/${encodeURIComponent(agentKey)}`, params), {
     schema: UsageAgentDetailSchema,
-    fallbackMessage: "Failed to fetch this agent's usage",
+    fallbackMessage: i18n.t("common:errors.api.failedFetchAgentSUsage"),
   });
 }

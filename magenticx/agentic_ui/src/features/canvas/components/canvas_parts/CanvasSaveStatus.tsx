@@ -7,17 +7,19 @@
  * phone the word is left to screen readers so the header keeps its buttons.
  */
 import { AlertTriangle, CircleDot, GitCompareArrows, Loader2, RotateCw, Save } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 import type { CanvasSaveStatus as Status } from "@/shared/lib/types";
 import { cn } from "@/shared/lib/utils";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/shared/ui/tooltip";
 
-const LABEL: Record<Exclude<Status, "saved">, string> = {
-  unsaved: "Unsaved changes",
-  saving: "Saving…",
-  failed: "Save failed",
-  conflict: "Newer version",
-};
+/** Each status's word: the "canvas" key `save.status.<status>`. */
+const LABEL = {
+  unsaved: "save.status.unsaved",
+  saving: "save.status.saving",
+  failed: "save.status.failed",
+  conflict: "save.status.conflict",
+} as const satisfies Record<Exclude<Status, "saved">, string>;
 
 export function CanvasSaveStatus({
   status,
@@ -37,6 +39,7 @@ export function CanvasSaveStatus({
   onRetry: () => void;
   onResolveConflict: () => void;
 }) {
+  const { t } = useTranslation(["canvas", "common"]);
   if (status === "saved") return null;
   const Icon =
     status === "saving"
@@ -68,7 +71,7 @@ export function CanvasSaveStatus({
           )}
           aria-hidden="true"
         />
-        <span className={cn(compact && "sr-only")}>{LABEL[status]}</span>
+        <span className={cn(compact && "sr-only")}>{t(LABEL[status])}</span>
       </span>
 
       {status === "failed" ? (
@@ -78,7 +81,7 @@ export function CanvasSaveStatus({
           className="flex h-8 items-center gap-1 rounded-md px-2 text-[13px] font-medium text-foreground transition-colors duration-150 hover:bg-muted focus-ring [@media(pointer:coarse)]:h-11"
         >
           <RotateCw className="size-3.5" aria-hidden="true" />
-          Retry
+          {t("save.retry")}
         </button>
       ) : status === "conflict" ? (
         <button
@@ -86,7 +89,7 @@ export function CanvasSaveStatus({
           onClick={onResolveConflict}
           className="flex h-8 items-center rounded-md px-2 text-[13px] font-medium text-foreground transition-colors duration-150 hover:bg-muted focus-ring [@media(pointer:coarse)]:h-11"
         >
-          Resolve
+          {t("save.resolve")}
         </button>
       ) : status === "unsaved" ? (
         // Only when there is something to save: saving is the user's call.
@@ -94,16 +97,16 @@ export function CanvasSaveStatus({
           <TooltipTrigger asChild>
             <button
               type="button"
-              aria-label={`Save (${saveShortcut})`}
+              aria-label={t("save.buttonLabel", { shortcut: saveShortcut })}
               onClick={onSave}
               className="ml-1 flex h-8 items-center gap-1.5 rounded-lg bg-primary px-3 text-[13px] font-medium text-primary-foreground transition-colors duration-150 hover:bg-primary/90 focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background animate-in fade-in-0 zoom-in-95 duration-150 motion-reduce:animate-none [@media(pointer:coarse)]:h-11"
             >
               <Save className="size-4" aria-hidden="true" />
-              Save
+              {t("common:actions.save")}
             </button>
           </TooltipTrigger>
           <TooltipContent side="bottom" className="text-xs">
-            Save as a new version{" "}
+            {t("save.tooltip")}{" "}
             <kbd className="ml-1 font-sans text-muted-foreground">{saveShortcut}</kbd>
           </TooltipContent>
         </Tooltip>
@@ -118,6 +121,7 @@ export function CanvasSaveStatus({
  * agent's version. A spinner and a word, like the save states.
  */
 export function CanvasAgentEditingStatus({ compact }: { compact: boolean }) {
+  const { t } = useTranslation(["canvas", "common"]);
   return (
     <span
       role="status"
@@ -128,7 +132,7 @@ export function CanvasAgentEditingStatus({ compact }: { compact: boolean }) {
         className="size-4 shrink-0 animate-spin text-primary motion-reduce:animate-none"
         aria-hidden="true"
       />
-      <span className={cn(compact && "sr-only")}>Agent is editing…</span>
+      <span className={cn(compact && "sr-only")}>{t("agent.editing")}</span>
     </span>
   );
 }

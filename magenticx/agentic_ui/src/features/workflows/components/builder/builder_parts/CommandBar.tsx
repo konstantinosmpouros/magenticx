@@ -16,6 +16,7 @@ import type { WorkflowNodeDef, WorkflowNodeKindInfo } from "@/shared/lib/types";
 import { humanizeKind, nodeLabel } from "@/shared/lib/workflowKinds";
 import { kindInfoOf } from "@/features/workflows/lib/builder/graph";
 import { KindTile } from "../../workflow_parts/KindTile";
+import { useTranslation } from "react-i18next";
 
 export type CommandBarActions = {
   addStep: () => void;
@@ -88,6 +89,7 @@ export function CommandBar({
   canRedo: boolean;
   actions: CommandBarActions;
 }) {
+  const { t } = useTranslation("workflows");
   const run = (action: () => void) => () => {
     onOpenChange(false);
     // After the dialog has let go of focus (a picker opening wants it).
@@ -96,34 +98,34 @@ export function CommandBar({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-lg overflow-hidden p-0 shadow-lg" aria-describedby={undefined} data-testid="workflow-command-bar">
-        <DialogTitle className="sr-only">Commands</DialogTitle>
+        <DialogTitle className="sr-only">{t("ws.commands")}</DialogTitle>
         <Command className="[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-muted-foreground [&_[cmdk-group]]:px-2 [&_[cmdk-input]]:h-12">
-          <CommandInput placeholder="Type a command or a step…" />
+          <CommandInput placeholder={t("commands.placeholder")} />
           <CommandList className="max-h-[min(420px,60vh)]">
-            <CommandEmpty>No command matches.</CommandEmpty>
-            <CommandGroup heading="Build">
-              <Row icon={<Plus aria-hidden />} label="Add a step" kbd="N" onPick={run(actions.addStep)} />
+            <CommandEmpty>{t("commands.empty")}</CommandEmpty>
+            <CommandGroup heading={t("commands.build")}>
+              <Row icon={<Plus aria-hidden />} label={t("ws.addStepTip")} kbd="N" onPick={run(actions.addStep)} />
               {actions.addNote ? (
-                <Row icon={<StickyNote aria-hidden />} label="Add a note" kbd="⇧S" onPick={run(actions.addNote)} />
+                <Row icon={<StickyNote aria-hidden />} label={t("ws.addNoteTip")} kbd="⇧S" onPick={run(actions.addNote)} />
               ) : null}
-              <Row icon={<LayoutGrid aria-hidden />} label="Tidy up" disabled={!nodes.length} onPick={run(actions.tidy)} />
-              <Row icon={<Scan aria-hidden />} label="Fit to view" kbd="1" disabled={!nodes.length} onPick={run(actions.fit)} />
-              <Row icon={<Undo2 aria-hidden />} label="Undo" kbd="Ctrl Z" disabled={!canUndo} onPick={run(actions.undo)} />
-              <Row icon={<Redo2 aria-hidden />} label="Redo" kbd="Ctrl ⇧ Z" disabled={!canRedo} onPick={run(actions.redo)} />
+              <Row icon={<LayoutGrid aria-hidden />} label={t("commands.tidy")} disabled={!nodes.length} onPick={run(actions.tidy)} />
+              <Row icon={<Scan aria-hidden />} label={t("commands.fit")} kbd="1" disabled={!nodes.length} onPick={run(actions.fit)} />
+              <Row icon={<Undo2 aria-hidden />} label={t("canvasMenu.undo")} kbd="Ctrl Z" disabled={!canUndo} onPick={run(actions.undo)} />
+              <Row icon={<Redo2 aria-hidden />} label={t("commands.redo")} kbd="Ctrl ⇧ Z" disabled={!canRedo} onPick={run(actions.redo)} />
             </CommandGroup>
             <CommandSeparator />
-            <CommandGroup heading="Run">
-              <Row icon={<FlaskConical aria-hidden />} label="Test run" onPick={run(actions.testRun)} />
-              {actions.run ? <Row icon={<Play aria-hidden />} label="Open to run" onPick={run(actions.run)} /> : null}
-              <Row icon={<Save aria-hidden />} label="Save the draft" kbd="Ctrl S" onPick={run(actions.save)} />
-              {actions.publish ? <Row icon={<Rocket aria-hidden />} label="Publish" onPick={run(actions.publish)} /> : null}
-              {actions.history ? <Row icon={<History aria-hidden />} label="Version history" onPick={run(actions.history)} /> : null}
-              <Row icon={<Settings2 aria-hidden />} label="Settings" onPick={run(actions.settings)} />
+            <CommandGroup heading={t("header.run")}>
+              <Row icon={<FlaskConical aria-hidden />} label={t("canvasMenu.testRun")} onPick={run(actions.testRun)} />
+              {actions.run ? <Row icon={<Play aria-hidden />} label={t("commands.openToRun")} onPick={run(actions.run)} /> : null}
+              <Row icon={<Save aria-hidden />} label={t("commands.save")} kbd="Ctrl S" onPick={run(actions.save)} />
+              {actions.publish ? <Row icon={<Rocket aria-hidden />} label={t("commands.publish")} onPick={run(actions.publish)} /> : null}
+              {actions.history ? <Row icon={<History aria-hidden />} label={t("header.versionHistory")} onPick={run(actions.history)} /> : null}
+              <Row icon={<Settings2 aria-hidden />} label={t("output.settings")} onPick={run(actions.settings)} />
             </CommandGroup>
             {nodes.length ? (
               <>
                 <CommandSeparator />
-                <CommandGroup heading="Go to step">
+                <CommandGroup heading={t("commands.goTo")}>
                   {nodes.map((node) => {
                     const label = nodeLabel(node, node.id);
                     const kind = kindInfoOf(catalog, node.kind)?.label ?? humanizeKind(node.kind);

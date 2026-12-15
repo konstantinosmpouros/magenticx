@@ -2,6 +2,7 @@ import * as React from "react";
 import { Check, ChevronLeft, ChevronRight, Search, X } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
+import { useTranslation } from "react-i18next";
 
 import { cn } from "@/shared/lib/utils";
 import { UnderlineTabs } from "@/shared/ui/underline-tabs";
@@ -17,10 +18,10 @@ import {
   type AgentScope,
 } from "@/features/chat/lib/agentPicker";
 
-const SCOPES: { id: AgentScope; label: string }[] = [
-  { id: "all", label: "All" },
-  { id: "mine", label: "My agents" },
-  { id: "platform", label: "Platform" },
+const SCOPES: { id: AgentScope; labelKey: `agentSearch.scope.${AgentScope}` }[] = [
+  { id: "all", labelKey: "agentSearch.scope.all" },
+  { id: "mine", labelKey: "agentSearch.scope.mine" },
+  { id: "platform", labelKey: "agentSearch.scope.platform" },
 ];
 
 // Two columns: Left/Right move by one card, Up/Down by a row.
@@ -50,6 +51,7 @@ export function AgentSearchDialog({
   onPick: (id: string) => void;
   onBrowseAll?: () => void;
 }) {
+  const { t } = useTranslation(["chat", "common"]);
   const reduceMotion = useReducedMotion() ?? false;
   const [query, setQuery] = React.useState(initialQuery);
   const [scope, setScope] = React.useState<AgentScope>("all");
@@ -154,9 +156,9 @@ export function AgentSearchDialog({
         className="max-w-3xl gap-0 overflow-hidden border-border/60 p-0 [&>button:last-child]:hidden"
         onKeyDown={onKeyDown}
       >
-        <DialogTitle className="sr-only">Find an agent</DialogTitle>
+        <DialogTitle className="sr-only">{t("agentSearch.title")}</DialogTitle>
         <DialogDescription className="sr-only">
-          Search your agents and the platform&apos;s, then pick one for this chat.
+          {t("agentSearch.description")}
         </DialogDescription>
 
         {/* ---- search + filters ---- */}
@@ -170,8 +172,8 @@ export function AgentSearchDialog({
                 setQuery(event.target.value);
                 resetPaging();
               }}
-              placeholder="Search agents by name or what they do…"
-              aria-label="Search agents"
+              placeholder={t("agentSearch.placeholder")}
+              aria-label={t("agentPicker.searchAria")}
               className="h-14 min-w-0 flex-1 bg-transparent text-base text-foreground outline-none placeholder:text-muted-foreground/80"
             />
             {query ? (
@@ -181,7 +183,7 @@ export function AgentSearchDialog({
                   setQuery("");
                   resetPaging();
                 }}
-                aria-label="Clear the search"
+                aria-label={t("agentSearch.clear")}
                 className="flex h-7 w-7 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground focus-ring"
               >
                 <X className="h-4 w-4" aria-hidden />
@@ -189,20 +191,21 @@ export function AgentSearchDialog({
             ) : null}
             <DialogPrimitive.Close
               className="rounded-lg border border-border/70 px-2 py-1 text-[11px] font-medium text-muted-foreground hover:text-foreground focus-ring"
-              aria-label="Close"
+              aria-label={t("common:actions.close")}
             >
-              Esc
+              {/* eslint-disable-next-line no-restricted-syntax -- a keyboard key glyph */}
+              {"Esc"}
             </DialogPrimitive.Close>
           </div>
 
           <UnderlineTabs
-            tabs={SCOPES.map((entry) => ({ ...entry, count: counts[entry.id] }))}
+            tabs={SCOPES.map((entry) => ({ id: entry.id, label: t(entry.labelKey), count: counts[entry.id] }))}
             value={scope}
             onChange={(id) => {
               setScope(id);
               resetPaging();
             }}
-            label="Which agents"
+            label={t("agentSearch.scopes")}
             bordered={false}
             className="mt-2"
           />
@@ -216,7 +219,7 @@ export function AgentSearchDialog({
                 key={`${scope}-${query}-${page}`}
                 {...slide}
                 role="listbox"
-                aria-label={`Results, page ${page + 1} of ${pages}`}
+                aria-label={t("agentSearch.resultsPage", { page: page + 1, pages })}
                 className="grid grid-cols-1 gap-2.5 sm:grid-cols-2"
               >
                 {shown.map((agent, index) => (
@@ -238,10 +241,10 @@ export function AgentSearchDialog({
                 <Search className="h-5 w-5" aria-hidden />
               </span>
               <p className="text-sm font-medium text-foreground">
-                No agent matches “{query.trim()}”
+                {t("agentSearch.noMatch", { query: query.trim() })}
               </p>
               <p className="text-xs text-muted-foreground">
-                Try another word, or a different filter.
+                {t("agentSearch.tryAnother")}
               </p>
             </div>
           )}
@@ -250,12 +253,14 @@ export function AgentSearchDialog({
         {/* ---- paging ---- */}
         <div className="flex flex-wrap items-center gap-3 border-t border-border/60 px-5 py-3 sm:px-6">
           <p className="text-xs tabular-nums text-muted-foreground">
-            {results.length ? `${first}–${last} of ${results.length}` : "0 results"}
+            {results.length
+              ? t("agentSearch.range", { first, last, total: results.length })
+              : t("agentSearch.noResults")}
           </p>
           {pages > 1 ? (
-            <nav aria-label="Result pages" className="mx-auto flex items-center gap-1">
+            <nav aria-label={t("agentSearch.pages")} className="mx-auto flex items-center gap-1">
               <PagerButton
-                label="Previous page"
+                label={t("agentSearch.previous")}
                 disabled={page === 0}
                 onClick={() => goTo(page - 1)}
               >
@@ -265,7 +270,7 @@ export function AgentSearchDialog({
                 <button
                   key={index}
                   type="button"
-                  aria-label={`Page ${index + 1}`}
+                  aria-label={t("agentSearch.page", { page: index + 1 })}
                   aria-current={index === page ? "page" : undefined}
                   onClick={() => goTo(index)}
                   className={cn(
@@ -279,7 +284,7 @@ export function AgentSearchDialog({
                 </button>
               ))}
               <PagerButton
-                label="Next page"
+                label={t("agentSearch.next")}
                 disabled={page >= pages - 1}
                 onClick={() => goTo(page + 1)}
               >
@@ -299,11 +304,11 @@ export function AgentSearchDialog({
               className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground focus-ring"
             >
               <AgentsIcon className="h-3.5 w-3.5" />
-              Manage agents
+              {t("agentSearch.manage")}
             </button>
           ) : null}
           <p className="hidden w-full text-center text-[11px] text-muted-foreground/80 sm:block">
-            ←↑↓→ move · PgUp / PgDn change page · Enter choose
+            {t("agentSearch.keys")}
           </p>
         </div>
       </DialogContent>
@@ -326,6 +331,7 @@ function ResultCard({
   onHover: () => void;
   onPick: () => void;
 }) {
+  const { t } = useTranslation("chat");
   const Icon = agent.icon;
   const name = splitMatch(agent.name, query);
   const mine = agent.kind === "custom";
@@ -365,22 +371,22 @@ function ResultCard({
                 mine ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground",
               )}
             >
-              {mine ? "Custom" : "Platform"}
+              {mine ? t("agentPicker.custom") : t("agentPicker.platform")}
             </span>
             {!agent.isActive ? (
               <span className="shrink-0 text-[10px] uppercase tracking-wide text-amber-500">
-                inactive
+                {t("agentPicker.inactive")}
               </span>
             ) : null}
             {current ? (
               <span className="ml-auto inline-flex shrink-0 items-center gap-1 text-[11px] font-medium text-primary">
                 <Check className="h-3.5 w-3.5" aria-hidden />
-                In use
+                {t("agentSearch.inUse")}
               </span>
             ) : null}
           </span>
           <span className="line-clamp-2 text-xs leading-relaxed text-muted-foreground">
-            {agent.description || "No description."}
+            {agent.description || t("agentSearch.noDescription")}
           </span>
         </span>
       </button>

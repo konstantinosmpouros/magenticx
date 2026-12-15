@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useMemo } from "react";
 import { CornerDownRight } from "lucide-react";
 
@@ -16,6 +17,7 @@ import { TaskTreeCards } from "./TaskTreeCards";
  * card shows the launch alone, with no status — never a guessed one.
  */
 export function TaskRefBlockView({ block }: { block: TaskRefBlock }) {
+  const { t } = useTranslation("chat");
   const tasks = useBackgroundTasksContext();
   const task = tasks?.tree.tasks[block.taskId];
   const roots = useMemo(() => (task ? [task] : []), [task]);
@@ -24,7 +26,7 @@ export function TaskRefBlockView({ block }: { block: TaskRefBlock }) {
       <p className="flex items-center gap-1.5 px-1 text-xs text-muted-foreground">
         <CornerDownRight className="h-3.5 w-3.5 flex-shrink-0" aria-hidden="true" />
         <span className="min-w-0 truncate">
-          {block.action === "update" ? "Updated task in the background" : "Started task in the background"}
+          {block.action === "update" ? t("parts.taskUpdated") : t("parts.taskStarted")}
         </span>
       </p>
       {block.action === "update" && block.description ? (

@@ -1,3 +1,6 @@
+import { i18n } from "@/shared/lib/i18n";
+import { useTranslation } from "react-i18next";
+import { formatNumber } from "@/shared/lib/i18n/format";
 import { type ComponentType, memo, useEffect, useMemo, useRef, useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import {
@@ -76,7 +79,9 @@ export const formatThinkingDuration = (seconds?: number | null) => {
   }
   const minutes = Math.floor(seconds / 60);
   const rest = Math.round(seconds % 60);
-  return minutes > 0 ? `${minutes}m ${rest}s` : `${rest}s`;
+  return minutes > 0
+    ? i18n.t("chat:duration.ms", { m: minutes, s: rest })
+    : i18n.t("chat:duration.s", { s: rest });
 };
 
 const blockDurationSeconds = (block: ThinkingBlock): number | null => {
@@ -90,8 +95,10 @@ const toolDurationLabel = (tool: TimelineToolExecution): string | undefined => {
   const ms = tool.endedAt - tool.startedAt;
   // Zero is no timing at all (a reloaded step carries one timestamp for both).
   if (ms <= 0) return undefined;
-  if (ms < 1000) return `${Math.round(ms)}ms`;
-  return `${(ms / 1000).toFixed(ms < 10000 ? 1 : 0)}s`;
+  if (ms < 1000) return i18n.t("chat:duration.millis", { n: Math.round(ms) });
+  return i18n.t("chat:duration.s", {
+    s: formatNumber(ms / 1000, { minimumFractionDigits: ms < 10000 ? 1 : 0, maximumFractionDigits: ms < 10000 ? 1 : 0 }),
+  });
 };
 
 const RunningToolIcon = ({ className }: { className?: string }) => (
@@ -169,6 +176,7 @@ const argText = (args: unknown, key: string): string => {
  */
 const TimelineToolItem = memo(
   ({ tool, runId, isLast }: { tool: TimelineToolExecution; runId: string; isLast: boolean }) => {
+    const { t } = useTranslation("chat");
     const [open, setOpen] = useState(false);
     const hitl = useHitl();
     const args = useMemo(() => parseToolArgs(tool.argsText), [tool.argsText]);
@@ -233,7 +241,9 @@ const TimelineToolItem = memo(
     const declined =
       face === "rejected" ? (
         <p className="text-muted-foreground text-xs">
-          You declined{approval?.reason ? `: ${approval.reason.replace(/[.\s]+$/, "")}` : ""}. It never ran.
+          {approval?.reason
+            ? t("cot.youDeclinedReason", { reason: approval.reason.replace(/[.\s]+$/, "") })
+            : t("cot.youDeclined")}
         </p>
       ) : null;
 
@@ -247,16 +257,16 @@ const TimelineToolItem = memo(
           <span className="shrink-0 text-muted-foreground text-xs tabular-nums">{duration}</span>
         ) : null}
         {face === "pending" ? (
-          <span className="shrink-0 text-warning text-xs font-medium">Needs approval</span>
+          <span className="shrink-0 text-warning text-xs font-medium">{t("cot.needsApproval")}</span>
         ) : face === "decision-sent" ? (
-          <span className="shrink-0 text-muted-foreground text-xs">Decision sent</span>
+          <span className="shrink-0 text-muted-foreground text-xs">{t("cot.decisionSent")}</span>
         ) : face === "approved" ? (
           <span className="flex shrink-0 items-center gap-1 text-success text-xs font-medium">
             <Check className="size-3" />
-            Approved
+            {t("cot.approved")}
           </span>
         ) : face === "rejected" ? (
-          <span className="shrink-0 text-destructive text-xs font-medium">Rejected</span>
+          <span className="shrink-0 text-destructive text-xs font-medium">{t("cot.rejected")}</span>
         ) : null}
       </span>
     );
@@ -291,7 +301,7 @@ const TimelineToolItem = memo(
           label={
             <CollapsibleTrigger
               className="flex max-w-full items-center gap-2 text-left transition-colors hover:text-foreground"
-              aria-label={`Toggle ${title} details`}
+              aria-label={t("cot.toggleDetails", { title })}
             >
               {row}
             </CollapsibleTrigger>
@@ -326,6 +336,7 @@ const TimelineHitlItem = memo(
     runId: string;
     isLast: boolean;
   }) => {
+    const { t } = useTranslation("chat");
     const [open, setOpen] = useState(false);
     const hitl = useHitl();
     const decisionSent = hitl ? hitl.isDecisionInFlight(runId, approval.id) : false;
@@ -357,7 +368,7 @@ const TimelineHitlItem = memo(
             <CollapsibleTrigger
               disabled={!hasDetail}
               className="flex max-w-full items-center gap-2 text-left transition-colors hover:text-foreground disabled:cursor-default"
-              aria-label={`Toggle ${headline} details`}
+              aria-label={t("cot.toggleDetails", { title: headline })}
             >
               <span
                 className={cn(
@@ -391,8 +402,9 @@ TimelineHitlItem.displayName = "TimelineHitlItem";
 // answered — the picks as chips, the user's own words as a quote. Like an
 // approval it says nothing while pending: the takeover is asking.
 const AskUserAnswerView = ({ answer }: { answer: AskUserAnswer | undefined }) => {
+  const { t } = useTranslation("chat");
   if (!answer || !isAskUserAnswered(answer)) {
-    return <p className="text-muted-foreground text-xs italic">No preference</p>;
+    return <p className="text-muted-foreground text-xs italic">{t("cot.noPreference")}</p>;
   }
   return (
     <div className="flex flex-wrap items-center gap-1.5">
@@ -422,30 +434,33 @@ export const AskUserList = ({
   questions: AskUserQuestion[];
   answers?: AskUserAnswer[];
   skipped: boolean;
-}) => (
-  <ol className="space-y-3">
-    {questions.map((question, index) => (
-      <li key={question.id} className="flex gap-2.5">
-        <span
-          aria-hidden
-          className="mt-px flex size-5 shrink-0 items-center justify-center rounded-full bg-muted font-semibold text-[10px] text-muted-foreground tabular-nums"
-        >
-          {index + 1}
-        </span>
-        <div className="min-w-0 flex-1 space-y-1.5">
-          <p className="font-medium text-foreground text-sm leading-snug">{question.question}</p>
-          {skipped ? (
-            <p className="text-muted-foreground text-xs italic">Skipped — left to the agent</p>
-          ) : answers ? (
-            <AskUserAnswerView answer={answers.find((answer) => answer.id === question.id)} />
-          ) : (
-            <p className="text-muted-foreground text-xs italic">Answer sent</p>
-          )}
-        </div>
-      </li>
-    ))}
-  </ol>
-);
+}) => {
+  const { t } = useTranslation("chat");
+  return (
+    <ol className="space-y-3">
+      {questions.map((question, index) => (
+        <li key={question.id} className="flex gap-2.5">
+          <span
+            aria-hidden
+            className="mt-px flex size-5 shrink-0 items-center justify-center rounded-full bg-muted font-semibold text-[10px] text-muted-foreground tabular-nums"
+          >
+            {index + 1}
+          </span>
+          <div className="min-w-0 flex-1 space-y-1.5">
+            <p className="font-medium text-foreground text-sm leading-snug">{question.question}</p>
+            {skipped ? (
+              <p className="text-muted-foreground text-xs italic">{t("cot.skippedToAgent")}</p>
+            ) : answers ? (
+              <AskUserAnswerView answer={answers.find((answer) => answer.id === question.id)} />
+            ) : (
+              <p className="text-muted-foreground text-xs italic">{t("cot.answerSent")}</p>
+            )}
+          </div>
+        </li>
+      ))}
+    </ol>
+  );
+};
 
 const TimelineAskUserItem = memo(
   ({
@@ -462,6 +477,7 @@ const TimelineAskUserItem = memo(
     // The block holds nothing else: open on the answers straight away.
     soleItem: boolean;
   }) => {
+    const { t } = useTranslation("chat");
     const [open, setOpen] = useState<boolean | null>(null);
     const hitl = useHitl();
     const decisionSent = hitl ? hitl.isDecisionInFlight(runId, approval.id) : false;
@@ -470,11 +486,11 @@ const TimelineAskUserItem = memo(
     const skipped = approval.status === "rejected";
     const count = questions.length;
     const label = skipped
-      ? "Skipped"
+      ? t("cot.skipped")
       : approval.status === "approved"
-        ? "Answered"
-        : "Answers sent";
-    const detail = count === 1 ? questions[0].question : `${count} questions`;
+        ? t("cot.answered")
+        : t("cot.answersSent");
+    const detail = count === 1 ? questions[0].question : t("cot.questions", { count });
     const expanded = open ?? soleItem;
     return (
       <Collapsible open={expanded} onOpenChange={setOpen}>
@@ -486,7 +502,7 @@ const TimelineAskUserItem = memo(
             <CollapsibleTrigger
               disabled={!count}
               className="flex max-w-full items-center gap-2 text-left transition-colors hover:text-foreground disabled:cursor-default"
-              aria-label={`Toggle ${label.toLowerCase()} questions`}
+              aria-label={t("cot.toggleQuestions", { label: label.toLowerCase() })}
             >
               <span
                 className={cn(
@@ -527,7 +543,8 @@ const TimelineDelegationItem = memo(
     isLast: boolean;
     onOpen?: (taskId: string) => void;
   }) => {
-    const title = toTitleCase(item.type) ?? "Sub-agent";
+    const { t } = useTranslation("chat");
+    const title = toTitleCase(item.type) ?? t("cot.subagent");
     return (
       <ChainOfThoughtStep
         icon={Network}
@@ -539,12 +556,12 @@ const TimelineDelegationItem = memo(
               type="button"
               onClick={() => onOpen(item.taskId)}
               className="rounded-sm text-left font-medium text-foreground underline-offset-4 hover:underline focus-ring"
-              aria-label={`Open ${title}`}
+              aria-label={t("cot.open", { title })}
             >
-              Delegated to {title}
+              {t("cot.delegatedTo", { title })}
             </button>
           ) : (
-            <span className="font-medium text-foreground">Delegated to {title}</span>
+            <span className="font-medium text-foreground">{t("cot.delegatedTo", { title })}</span>
           )
         }
         description={item.description}
@@ -593,6 +610,7 @@ export const CoTBlock = memo(
     onOpenChange,
     onOpenDelegation,
   }: ThinkingBlockViewProps) => {
+    const { t } = useTranslation("chat");
     const durationLabel = formatThinkingDuration(
       blockDurationSeconds(block) ?? fallbackDurationSeconds ?? null,
     );
@@ -752,7 +770,7 @@ export const CoTBlock = memo(
                   animate={{ opacity: 1, x: 0 }}
                   transition={{ duration: 0.3, ease: "easeOut", delay: 0.1 }}
                   className="shrink-0 font-normal tabular-nums text-muted-foreground/70"
-                  aria-label={`thought for ${durationLabel}`}
+                  aria-label={t("cot.thoughtFor", { duration: durationLabel })}
                 >
                   · {durationLabel}
                 </motion.span>

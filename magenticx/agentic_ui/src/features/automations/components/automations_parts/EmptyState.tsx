@@ -1,4 +1,5 @@
 import type * as React from "react";
+import { useTranslation } from "react-i18next";
 
 import { BrandMark } from "@/shared/ui/brand-mark";
 
@@ -10,18 +11,19 @@ import { BrandMark } from "@/shared/ui/brand-mark";
  * are the Schedules tab's words; the Workflows tab passes its own.
  */
 export function EmptyState({
-  title = "No schedules yet",
-  description = "Start blank with New schedule, or pick a template below.",
+  title,
+  description,
 }: {
   title?: string;
   description?: React.ReactNode;
 }) {
+  const { t } = useTranslation("automations");
   return (
     <div className="flex flex-col items-center justify-center gap-4 px-6 pb-8 pt-6 text-center">
       <BrandMark size={56} />
       <div className="max-w-sm space-y-1">
-        <p className="text-base font-semibold text-foreground">{title}</p>
-        <p className="text-sm leading-6 text-muted-foreground">{description}</p>
+        <p className="text-base font-semibold text-foreground">{title ?? t("empty.schedulesTitle")}</p>
+        <p className="text-sm leading-6 text-muted-foreground">{description ?? t("empty.schedulesDescription")}</p>
       </div>
     </div>
   );

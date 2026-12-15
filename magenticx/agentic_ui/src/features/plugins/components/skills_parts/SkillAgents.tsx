@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { ChevronLeft, ChevronRight, Search, X } from "lucide-react";
 
 import { InfoCard, ToggleSwitch } from "@/shared/ui/surfaces";
@@ -39,6 +40,7 @@ export function SkillAgents({
   isBusy: (agentId: string) => boolean;
   onToggle: (agentId: string) => void;
 }) {
+  const { t } = useTranslation("plugins");
   const [query, setQuery] = useState("");
   const [searching, setSearching] = useState(false);
   const [page, setPage] = useState(1);
@@ -65,19 +67,19 @@ export function SkillAgents({
           setQuery("");
           setPage(1);
         }}
-        aria-label={searching ? "Close the agent search" : "Search agents"}
+        aria-label={searching ? t("agents.closeSearch") : t("agents.search")}
         aria-expanded={searching}
         className={ICON_BUTTON}
       >
         <Search className="h-3.5 w-3.5" aria-hidden />
       </button>
       {shown.length > PAGE_SIZE ? (
-        <nav aria-label="Agent pages" className="flex items-center gap-0.5">
+        <nav aria-label={t("agents.pages")} className="flex items-center gap-0.5">
           <button
             type="button"
             onClick={() => setPage(current - 1)}
             disabled={current === 1}
-            aria-label="Previous agents"
+            aria-label={t("agents.previous")}
             className={ICON_BUTTON}
           >
             <ChevronLeft className="h-4 w-4" aria-hidden />
@@ -89,7 +91,7 @@ export function SkillAgents({
             type="button"
             onClick={() => setPage(current + 1)}
             disabled={current === pageCount}
-            aria-label="Next agents"
+            aria-label={t("agents.next")}
             className={ICON_BUTTON}
           >
             <ChevronRight className="h-4 w-4" aria-hidden />
@@ -100,7 +102,7 @@ export function SkillAgents({
   ) : null;
 
   return (
-    <InfoCard title="Agents" headerAction={header} className="[&>div:last-child]:mt-3">
+    <InfoCard title={t("agents.title")} headerAction={header} className="[&>div:last-child]:mt-3">
       <div className="space-y-3">
         <p className="flex items-center gap-1.5 text-[13px] text-muted-foreground">
           <span
@@ -108,10 +110,10 @@ export function SkillAgents({
             className={cn("h-1.5 w-1.5 rounded-full", enabledOn ? "bg-success" : "bg-muted-foreground/40")}
           />
           {!added
-            ? "Add it first; then pick the agents."
+            ? t("agents.addFirst")
             : enabledOn
-              ? `Enabled on ${enabledOn} of ${agents.length} ${agents.length === 1 ? "agent" : "agents"}`
-              : "Not on any agent"}
+              ? t("agents.enabledOn", { on: enabledOn, count: agents.length })
+              : t("agents.none")}
         </p>
         {searching ? (
           <label className="flex h-8 items-center gap-2 rounded-lg border border-border/70 bg-background px-2.5 focus-within:border-primary/55">
@@ -124,21 +126,21 @@ export function SkillAgents({
                 setQuery(event.target.value);
                 setPage(1);
               }}
-              placeholder="Find an agent"
-              aria-label="Find an agent"
+              placeholder={t("agents.find")}
+              aria-label={t("agents.find")}
               className="h-full min-w-0 flex-1 bg-transparent text-[13px] text-foreground outline-none placeholder:text-muted-foreground [&::-webkit-search-cancel-button]:hidden"
             />
             {query ? (
-              <button type="button" onClick={() => setQuery("")} aria-label="Clear the agent search" className={ICON_BUTTON}>
+              <button type="button" onClick={() => setQuery("")} aria-label={t("agents.clearSearch")} className={ICON_BUTTON}>
                 <X className="h-3 w-3" aria-hidden />
               </button>
             ) : null}
           </label>
         ) : null}
         {agents.length === 0 ? (
-          <p className="text-[13px] text-muted-foreground">None of your agents takes skills yet.</p>
+          <p className="text-[13px] text-muted-foreground">{t("agents.noneTakeSkills")}</p>
         ) : rows.length === 0 ? (
-          <p className="text-[13px] text-muted-foreground">No agent matches “{query.trim()}”.</p>
+          <p className="text-[13px] text-muted-foreground">{t("agents.noMatch", { query: query.trim() })}</p>
         ) : (
           <AsideRows>
             {rows.map((agent) => (
@@ -156,7 +158,7 @@ export function SkillAgents({
                   checked={added && isOn(agent.id)}
                   disabled={!added || isBusy(agent.id)}
                   onToggle={() => onToggle(agent.id)}
-                  label={`${skillName} on ${agent.name}`}
+                  label={t("agents.toggle", { skill: skillName, agent: agent.name })}
                 />
               </div>
             ))}

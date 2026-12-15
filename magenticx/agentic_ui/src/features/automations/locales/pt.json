@@ -1,0 +1,307 @@
+{
+  "page": {
+    "title": "Automações",
+    "toggleSidebar": "Alternar barra lateral",
+    "areaTabs": "Tipo de automação",
+    "searchSchedules": "Buscar agendamentos",
+    "searchWorkflows": "Buscar fluxos de trabalho",
+    "loadingSchedules": "Carregando agendamentos",
+    "loadingWorkflows": "Carregando fluxos de trabalho",
+    "showingSaved": "{{error}} Mostrando resultados salvos.",
+    "noSchedulesMatch": "Nenhum agendamento corresponde.",
+    "showAll": "Mostrar todos",
+    "yourSchedules": "Seus agendamentos"
+  },
+  "areas": {
+    "schedules": "Agendamentos",
+    "workflows": "Fluxos de trabalho"
+  },
+  "kinds": {
+    "schedule": {
+      "label": "Agendamento",
+      "create": "Novo agendamento"
+    },
+    "workflow": {
+      "label": "Fluxo de trabalho",
+      "create": "Novo fluxo de trabalho"
+    }
+  },
+  "errors": {
+    "generic": "Algo deu errado. Tente de novo.",
+    "load": "Não foi possível carregar suas automações.",
+    "notSignedIn": "Você não está conectado.",
+    "connectionHint": "Verifique sua conexão — a lista se atualiza sozinha."
+  },
+  "toasts": {
+    "resumeFailed": "Não foi possível retomar o agendamento",
+    "pauseFailed": "Não foi possível pausar o agendamento",
+    "deleteScheduleFailed": "Não foi possível excluir o agendamento",
+    "startWorkflowFailed": "Não foi possível iniciar o fluxo de trabalho",
+    "deleteWorkflowFailed": "Não foi possível excluir o fluxo de trabalho",
+    "deleteDraftFailed": "Não foi possível excluir o rascunho"
+  },
+  "confirm": {
+    "deleteSchedule": {
+      "title": "Excluir este agendamento?",
+      "body": "<name>{{name}}</name> deixa de ser executado. As conversas de execuções anteriores continuam nas suas conversas.",
+      "fallbackName": "Este agendamento",
+      "confirm": "Excluir agendamento"
+    },
+    "deleteWorkflow": {
+      "title": "Excluir este fluxo de trabalho?",
+      "body": "<name>{{name}}</name> e seu histórico de execuções são excluídos; uma execução em andamento é cancelada antes.",
+      "fallbackName": "Este fluxo de trabalho",
+      "confirm": "Excluir fluxo de trabalho"
+    },
+    "deleteDraft": {
+      "title": "Excluir este rascunho?",
+      "body": "<name>{{name}}</name> e suas execuções de teste são excluídos. A conversa de onde veio continua.",
+      "fallbackName": "Este rascunho",
+      "confirm": "Excluir rascunho"
+    }
+  },
+  "filters": {
+    "status": {
+      "all": "Todos",
+      "running": "Em execução",
+      "active": "Ativos",
+      "paused": "Pausados",
+      "finished": "Concluídos"
+    },
+    "byStatus": "Filtrar por status",
+    "current": "Filtro: {{label}}",
+    "heading": "Status",
+    "clear": "Limpar o filtro"
+  },
+  "sort": {
+    "options": {
+      "next_run": {
+        "label": "Próxima execução",
+        "hint": "Mais próximas primeiro"
+      },
+      "newest": {
+        "label": "Mais recentes",
+        "hint": "Últimos criados primeiro"
+      },
+      "name": {
+        "label": "Nome",
+        "hint": "De A a Z"
+      }
+    },
+    "current": "Ordem: {{label}}",
+    "heading": "Ordenar por"
+  },
+  "toolbar": {
+    "closeSearch": "Fechar a busca"
+  },
+  "empty": {
+    "schedulesTitle": "Nenhum agendamento ainda",
+    "schedulesDescription": "Comece do zero com Novo agendamento ou escolha um modelo abaixo.",
+    "workflowsTitle": "Nenhum fluxo de trabalho ainda",
+    "workflowsDescription": "Monte um fluxo de agentes e ferramentas com Novo fluxo de trabalho e depois execute-o ou coloque-o em um agendamento.",
+    "draftsOnlyDescription": "Abra um rascunho para revisá-lo ou crie um com Novo fluxo de trabalho."
+  },
+  "row": {
+    "more": "Mais para {{name}}",
+    "sheetLabel": "{{title}}: ações",
+    "sheetFallback": "Ações",
+    "untitled": "Agendamento sem título",
+    "agentFallback": "Agente",
+    "withTimezone": "{{schedule}} ({{timezone}})",
+    "runningNow": "Em execução agora",
+    "next": "Próxima {{when}}",
+    "lastRun": "Última execução {{when}}",
+    "noUpcoming": "Nenhuma execução futura",
+    "notRunYet": "Ainda não executado",
+    "lastRunFailed": "A última execução falhou",
+    "schedulePaused": "{{schedule}}, pausado",
+    "scheduleFinished": "{{schedule}}, concluído",
+    "updated": "Atualizado {{when}}",
+    "version": "v{{version}}",
+    "madeInChat": "Criado em uma conversa",
+    "madeByBuilder": "Criado pelo Workflow builder"
+  },
+  "status": {
+    "running": "Em execução",
+    "paused": "Pausado",
+    "failed": "Falhou",
+    "finished": "Concluído",
+    "active": "Ativo",
+    "waiting": "Aguardando",
+    "succeeded": "Sucesso",
+    "cancelled": "Cancelado",
+    "notRun": "Não executado",
+    "notLive": "Ainda não ativo",
+    "draft": "Rascunho · não ativo"
+  },
+  "runStrip": {
+    "label": "Últimas execuções: {{runs}}",
+    "status": {
+      "succeeded": "sucesso",
+      "failed": "falhou",
+      "waiting": "aguardando",
+      "running": "em execução",
+      "cancelled": "cancelada"
+    }
+  },
+  "target": {
+    "fresh": "Nova conversa a cada execução",
+    "bound": "Uma conversa contínua"
+  },
+  "actions": {
+    "openLatestResult": "Abrir último resultado",
+    "resume": "Retomar",
+    "pause": "Pausar",
+    "openChat": "Abrir a conversa",
+    "deleteDraft": "Excluir rascunho",
+    "run": "Executar",
+    "testRun": "Execução de teste",
+    "editInBuilder": "Editar no construtor",
+    "resumeSchedule": "Retomar agendamento",
+    "pauseSchedule": "Pausar agendamento",
+    "runNow": "Executar agora",
+    "notLiveTooltip": "Ainda não está ativo: executa um teste do rascunho",
+    "openLastRun": "Abrir a última execução: {{status}}",
+    "disabledLabel": "{{label}}: {{reason}}"
+  },
+  "unpublished": {
+    "tooltip": "Editado desde que a v{{version}} ficou ativa. Publique no construtor para executar as alterações.",
+    "label": "Alterações não publicadas. {{tooltip}}",
+    "long": "Alterações não publicadas",
+    "short": "Não publicado"
+  },
+  "workflows": {
+    "noMatch": "Nenhum fluxo de trabalho corresponde.",
+    "clearSearch": "Limpar busca",
+    "drafts": "Rascunhos",
+    "draftsHint": "Criados pelo Workflow builder. Nada é executado até você salvar e publicar.",
+    "yours": "Seus fluxos de trabalho"
+  },
+  "templates": {
+    "heading": "Modelos",
+    "showFewer": "Mostrar menos",
+    "showAll": "Mostrar todos os {{total}}",
+    "fromTemplate": "Do modelo:",
+    "dismiss": "Dispensar o aviso do modelo",
+    "items": {
+      "daily-briefing": {
+        "label": "Resumo diário",
+        "description": "Um resumo matinal conciso para começar o dia.",
+        "schedule": "Diariamente às 8:00",
+        "instructions": "Me dê um resumo matinal conciso para hoje.\n\nCubra, em tópicos curtos:\n- As coisas mais importantes a saber agora.\n- O que mudou desde o último resumo.\n- Prioridades sugeridas para o dia.\n\nDeixe fácil de ler por alto — sem introdução."
+      },
+      "weekday-standup": {
+        "label": "Standup diário",
+        "description": "Resuma ontem e prepare hoje, todo dia útil.",
+        "schedule": "Dias úteis às 9:00",
+        "instructions": "Prepare uma atualização curta de standup.\n\n- O que avançou desde ontem.\n- O que está planejado para hoje.\n- Bloqueios ou riscos que valem a pena sinalizar.\n\nTrês seções enxutas, só tópicos."
+      },
+      "end-of-day-recap": {
+        "label": "Resumo do fim do dia",
+        "description": "Feche o que aconteceu e o que ainda está em aberto.",
+        "schedule": "Dias úteis às 18:00",
+        "instructions": "Faça um resumo do dia.\n\n- O que foi feito.\n- O que ainda está em aberto ou foi adiado.\n- Uma coisa para preparar para amanhã.\n\nSeja breve e fiel aos fatos — não invente atividades; se não houver nada relevante, diga isso."
+      },
+      "research-watch": {
+        "label": "Monitor de pesquisa",
+        "description": "Acompanhe as novidades mais recentes sobre um tema do seu interesse.",
+        "schedule": "Diariamente às 9:00",
+        "instructions": "Encontre e resuma as novidades relevantes mais recentes sobre: <substitua pelo seu tema>.\n\nRegras de fundamentação:\n- Prefira fontes primárias e confiáveis; inclua links quando houver.\n- Relate apenas itens concretos e verificáveis; se a evidência for fraca, ignore e diga isso.\n- Indique o que é realmente novo desde a última execução."
+      },
+      "news-digest": {
+        "label": "Resumo de notícias",
+        "description": "Uma seleção de notícias sobre os assuntos que você acompanha.",
+        "schedule": "Diariamente às 7:00",
+        "instructions": "Monte um resumo curto das notícias mais importantes sobre: <substitua pelos seus assuntos>.\n\n- Agrupe por tema.\n- Uma linha por item, com link da fonte quando houver.\n- Comece pelo que mais importa."
+      },
+      "weekly-report": {
+        "label": "Relatório semanal",
+        "description": "Um relatório de status montado no início da semana.",
+        "schedule": "Segundas às 9:00",
+        "instructions": "Monte um relatório de status semanal.\n\n- Destaques e progresso da última semana.\n- Itens em aberto e seu status.\n- Prioridades e riscos para a próxima semana.\n\nEstruture como um resumo executivo seguido de seções."
+      },
+      "knowledge-refresh": {
+        "label": "Revisão de conhecimento",
+        "description": "Revise e resuma periodicamente uma área de conhecimento.",
+        "schedule": "Sextas às 10:00",
+        "instructions": "Revise e resuma o que há de novo ou vale reaprender em: <substitua pela sua área>.\n\n- Alguns pontos principais.\n- O que substitui o entendimento anterior.\n- Uma sugestão do que estudar a seguir."
+      },
+      "periodic-monitor": {
+        "label": "Monitor periódico",
+        "description": "Verifique algo regularmente e sinalize mudanças.",
+        "schedule": "A cada 6 horas",
+        "instructions": "Verifique o estado atual de: <substitua pelo que monitorar>.\n\n- Relate apenas o que mudou desde a última verificação.\n- Se nada relevante mudou, diga isso em uma linha.\n- Sinalize o que precisar de atenção."
+      }
+    }
+  },
+  "dialog": {
+    "newSchedule": "Novo agendamento",
+    "editSchedule": "Editar agendamento",
+    "createSchedule": "Criar agendamento"
+  },
+  "form": {
+    "steps": {
+      "task": "Tarefa",
+      "timing": "Horário",
+      "results": "Resultados",
+      "approvals": "Aprovações"
+    },
+    "optional": "(opcional)",
+    "agent": "Agente",
+    "chooseAgent": "Escolher um agente",
+    "instruction": "Instrução",
+    "instructionPlaceholder": "O que o agente deve fazer a cada execução?",
+    "name": "Nome",
+    "namePlaceholder": "Resumo diário de notícias",
+    "errors": {
+      "agent": "Escolha um agente.",
+      "prompt": "Adicione uma instrução para criar o agendamento.",
+      "approval": "Escolha quando uma execução pede aprovação antes."
+    }
+  },
+  "timing": {
+    "repeat": {
+      "every": "A cada…",
+      "daily": "Diariamente",
+      "weekdays": "Dias úteis",
+      "weekly": "Semanalmente",
+      "monthly": "Mensalmente",
+      "once": "Uma vez"
+    },
+    "repeats": "Repete",
+    "at": "Às",
+    "cronExpression": "Expressão cron",
+    "every": "A cada",
+    "intervalAmount": "Valor do intervalo",
+    "decreaseInterval": "Diminuir o intervalo",
+    "increaseInterval": "Aumentar o intervalo",
+    "intervalUnit": "Unidade do intervalo",
+    "date": "Data",
+    "time": "Hora",
+    "on": "Em",
+    "daysOfWeek": "Dias da semana",
+    "dayOfMonth": "Dia do mês",
+    "earlierDay": "Dia anterior do mês",
+    "laterDay": "Dia posterior do mês",
+    "next": "Próximas: {{runs}}",
+    "timesIn": "Horários em {{timezone}}",
+    "change": "Alterar",
+    "backToSimple": "Voltar ao simples",
+    "useCron": "Usar uma expressão cron",
+    "timezone": "Fuso horário",
+    "chooseTimezone": "Escolher um fuso horário",
+    "runDay": "{{weekday}} {{time}}",
+    "errors": {
+      "interval": "O intervalo mínimo é de 5 minutos.",
+      "cron": "Digite uma expressão cron.",
+      "timezone": "Fuso horário desconhecido — escolha um da lista.",
+      "runAtMissing": "Escolha uma data e hora.",
+      "runAtPast": "Escolha uma data e hora futuras."
+    },
+    "units": {
+      "minutes": "Minutos",
+      "hours": "Horas",
+      "days": "Dias"
+    }
+  }
+}

@@ -23,8 +23,9 @@ import { GreetingPet } from "@/features/chat/components/GreetingPet";
 import { usePersonaActing } from "@/features/chat/hooks/usePersonaActing";
 import { usePrivatePersona } from "@/features/chat/hooks/usePrivatePersona";
 import { drawQuote, endPrivatePersona, pickPrivatePersona, resumePrivatePersona, startPrivatePersona } from "@/features/chat/lib/privatePersona";
-import { PERSONA_TIMING, PRIVATE_PERSONA_IDS, PRIVATE_PERSONAS } from "@/features/chat/lib/privatePersonas";
+import { PERSONA_TIMING, PRIVATE_PERSONA_IDS, PRIVATE_PERSONAS, type PersonaLineKey } from "@/features/chat/lib/privatePersonas";
 import { Companion } from "@/shared/ui/companion";
+import { i18n } from "@/shared/lib/i18n";
 
 beforeEach(() => {
   window.sessionStorage.clear();
@@ -94,15 +95,17 @@ describe("quotes", () => {
     }
     expect(new Set(said)).toEqual(new Set(quotes));
 
-    const paired = drawQuote([], quotes, "say no more");
-    expect(paired.line).toBe("say no more");
-    expect(paired.bag).not.toContain("say no more");
+    const paired = drawQuote([], quotes, "personaLines.sayNoMore");
+    expect(paired.line).toBe("personaLines.sayNoMore");
+    expect(paired.bag).not.toContain("personaLines.sayNoMore");
   });
 
   it("gives every persona at least six short lines and an arrival line", () => {
     for (const persona of Object.values(PRIVATE_PERSONAS)) {
       expect(persona.quotes.length).toBeGreaterThanOrEqual(6);
-      for (const line of [...persona.quotes, persona.arrival]) expect(line.split(/\s+/).length).toBeLessThanOrEqual(6);
+      for (const line of [...persona.quotes, persona.arrival]) {
+        expect(i18n.t(`chat:${line as PersonaLineKey}`).split(/\s+/).length).toBeLessThanOrEqual(6);
+      }
     }
   });
 });

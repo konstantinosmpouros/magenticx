@@ -5,24 +5,26 @@ import { Group, PanelSection } from "@/shared/ui/panel";
 import type { WorkflowNodeKindInfo } from "@/shared/lib/types";
 import { kindMeta } from "@/shared/lib/workflowKinds";
 import { MANUAL_TRIGGER_KIND } from "@/features/workflows/lib/builder/schedule";
+import { useTranslation } from "react-i18next";
+import type { WorkflowsKey } from "@/features/workflows/lib/i18n";
 
 /**
  * Ways a workflow will start that the engine does not have yet (shown, not
  * offered) — each only while the catalogue does not list its kind: an older
  * server without "After a workflow" (plan 50 R9) still shows it as coming.
  */
-const LATER: ReadonlyArray<{ id: string; kind: string; label: string; blurb: string }> = [
+const LATER: ReadonlyArray<{ id: string; kind: string; label: WorkflowsKey; blurb: WorkflowsKey }> = [
   {
     id: "workflow",
     kind: "trigger.workflow",
-    label: "After a workflow",
-    blurb: "When another of your workflows finishes. Comes in a later update.",
+    label: "afterTriggerEditor.title",
+    blurb: "starts.workflowBlurb",
   },
   {
     id: "webhook",
     kind: "trigger.webhook",
-    label: "Webhook",
-    blurb: "When another app calls this workflow's address. Not available yet.",
+    label: "starts.webhook",
+    blurb: "starts.webhookBlurb",
   },
 ];
 
@@ -44,12 +46,13 @@ export function TriggerStarts({
   catalog: readonly WorkflowNodeKindInfo[];
   onKind: (kind: string) => void;
 }) {
+  const { t } = useTranslation("workflows");
   const triggers = catalog.filter((entry) => entry.isTrigger);
   return (
     <>
-      <PanelSection label="Starts">
+      <PanelSection label={t("wizard.step.starts")}>
         <Group>
-          <div role="radiogroup" aria-label="Starts">
+          <div role="radiogroup" aria-label={t("wizard.step.starts")}>
             {triggers.map((entry) => {
               const on = entry.kind === kind;
               const Icon = kindMeta(entry.kind).icon;
@@ -87,8 +90,8 @@ export function TriggerStarts({
               >
                 <span className="h-4 w-4 flex-shrink-0" aria-hidden />
                 <span className="min-w-0 flex-1">
-                  <span className="block text-[13.5px] font-medium text-foreground">{entry.label}</span>
-                  <span className="mt-0.5 block text-xs text-muted-foreground">{entry.blurb}</span>
+                  <span className="block text-[13.5px] font-medium text-foreground">{t(entry.label)}</span>
+                  <span className="mt-0.5 block text-xs text-muted-foreground">{t(entry.blurb)}</span>
                 </span>
               </button>
             ))}
@@ -97,7 +100,7 @@ export function TriggerStarts({
       </PanelSection>
       {kind === MANUAL_TRIGGER_KIND ? (
         <p className="text-xs leading-5 text-muted-foreground">
-          Starts when you press Run. Add inputs in the workflow&apos;s settings to be asked for them first.
+          {t("starts.manualHint")}
         </p>
       ) : null}
     </>

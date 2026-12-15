@@ -19,6 +19,7 @@
  * plugin would again need an editor.
  */
 import { useEffect, useId, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { ArrowUp } from "lucide-react";
 
 import { CANVAS_COMMENT_LIMITS } from "@/shared/lib/schemas";
@@ -38,13 +39,16 @@ import { CanvasAgentAvatar } from "./CanvasAgentMention";
 import { useKeepFieldInView } from "../../hooks/useKeepFieldInView";
 import { CanvasHint } from "./CanvasHint";
 
+/** The key's name on its cap (a keyboard glyph, not translated). */
+const ENTER_KEY = "Enter";
+
 /** The field's box, shared by the textarea and its backdrop so their text lines up. */
 const FIELD_TEXT = "px-3 py-2 text-base leading-snug sm:text-sm";
 
 export function CanvasCommentForm({
   label,
   placeholder,
-  submitLabel = "Comment",
+  submitLabel,
   initial = "",
   mentions = false,
   onSubmit,
@@ -63,6 +67,8 @@ export function CanvasCommentForm({
   onCancel: () => void;
   className?: string;
 }) {
+  const { t } = useTranslation(["canvas", "common"]);
+  const submitText = submitLabel ?? t("comments.comment");
   const id = useId();
   const [draft, setDraft] = useState(initial);
   const [caret, setCaret] = useState<number | null>(null);
@@ -198,7 +204,7 @@ export function CanvasCommentForm({
       </div>
 
       {suggesting ? (
-        <div id={`${id}-mention`} role="listbox" aria-label="Mention">
+        <div id={`${id}-mention`} role="listbox" aria-label={t("comments.mention")}>
           <div
             id={`${id}-mention-agent`}
             role="option"
@@ -211,10 +217,10 @@ export function CanvasCommentForm({
             <CanvasAgentAvatar className="size-5" />
             <span className="font-medium text-foreground">{AGENT_MENTION}</span>
             <span className="truncate text-xs text-muted-foreground">
-              Ask the agent to act on this
+              {t("comments.mentionHint")}
             </span>
             <kbd className="ml-auto hidden rounded border border-border/70 px-1 text-[10px] text-muted-foreground sm:inline">
-              Enter
+              {ENTER_KEY}
             </kbd>
           </div>
         </div>
@@ -224,7 +230,7 @@ export function CanvasCommentForm({
         {mentioned ? (
           <span className="mr-auto flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
             <CanvasAgentAvatar className="size-4 ring-0" />
-            <span className="truncate">The agent will act on this</span>
+            <span className="truncate">{t("comments.agentWillAct")}</span>
           </span>
         ) : null}
         <Button
@@ -234,9 +240,9 @@ export function CanvasCommentForm({
           className="h-8"
           onClick={onCancel}
         >
-          Cancel
+          {t("common:actions.cancel")}
         </Button>
-        <CanvasHint label={submitLabel} keys={keys} side="top">
+        <CanvasHint label={submitText} keys={keys} side="top">
           <Button
             type="submit"
             size="sm"
@@ -244,7 +250,7 @@ export function CanvasCommentForm({
             className="h-8 gap-1.5 aria-disabled:opacity-45"
           >
             <ArrowUp className="size-4" aria-hidden="true" />
-            {submitLabel}
+            {submitText}
           </Button>
         </CanvasHint>
       </div>

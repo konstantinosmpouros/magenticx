@@ -1,3 +1,4 @@
+import { i18n } from "@/shared/lib/i18n";
 import { useCallback, useContext, useState } from "react";
 
 import { deleteWorkflowHeaderSecret, putWorkflowHeaderSecret } from "@/shared/lib/api";
@@ -22,14 +23,14 @@ export function useHeaderSecret(nodeId: string) {
 
   const save = useCallback(
     async (header: string, value: string): Promise<string | null> => {
-      if (!userId || !workflowId) return "The workflow isn't saved yet: try again in a moment.";
+      if (!userId || !workflowId) return i18n.t("workflows:errors.notSavedYet");
       setBusy(true);
       try {
         await flush();
         await putWorkflowHeaderSecret(userId, workflowId, { nodeId, header, value });
         return null;
       } catch (error) {
-        return messageOf(error, "The value could not be saved.");
+        return messageOf(error, i18n.t("workflows:errors.secretSave"));
       } finally {
         setBusy(false);
       }
@@ -45,7 +46,7 @@ export function useHeaderSecret(nodeId: string) {
         await deleteWorkflowHeaderSecret(userId, workflowId, nodeId, header);
         return null;
       } catch (error) {
-        return messageOf(error, "The value could not be removed.");
+        return messageOf(error, i18n.t("workflows:errors.secretRemove"));
       } finally {
         setBusy(false);
       }

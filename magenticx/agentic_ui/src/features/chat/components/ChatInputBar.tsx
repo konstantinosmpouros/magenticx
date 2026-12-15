@@ -6,6 +6,7 @@ import { FaStop } from "react-icons/fa6";
 // import { RiVoiceprintLine } from "react-icons/ri";
 import { PiWaveformBold } from "react-icons/pi";
 import { AnimatePresence, motion, useReducedMotion, useAnimationControls } from "framer-motion";
+import { useTranslation } from "react-i18next";
 import type { TargetAndTransition, Transition } from "framer-motion";
 
 // Spring-with-overshoot tap pulse, matches the one used in ActionBars so the
@@ -161,32 +162,9 @@ export type ChatInputBarProps = {
   onStarterSuggestionSelect?: (suggestion: string) => void;
 };
 
-// Random welcome quotes ({agent} becomes the agent's name). House style: at
-// most six words, plain words only: no punctuation or symbols at all.
-const WELCOME_QUOTES: string[] = [
-  "Ready when you are",
-  "Ask {agent} anything",
-  "What are we building today",
-  "What is on your mind",
-  "Where should we start",
-  "Let us get to work",
-  "Bring me your hardest question",
-  "Big idea or small task",
-  "Drop a file to begin",
-  "Plan it draft it ship it",
-  "Tell me what you need",
-  "Your next idea starts here",
-  "What can I help with",
-  "Think out loud with me",
-  "Start anywhere and we go",
-  "One question can change everything",
-  "Pick a problem we solve it",
-  "Write research plan or code",
-  "Good to see you again",
-  "Something new to explore today",
-  "Turn rough notes into answers",
-  "Curious about something today",
-];
+// The random welcome quotes are `composer.welcomeQuotes` in the chat
+// catalogue ({{agent}} becomes the agent's name). House style: at most six
+// words, plain words only: no punctuation or symbols at all.
 
 export function ChatInputBar(props: ChatInputBarProps) {
   const {
@@ -247,53 +225,57 @@ export function ChatInputBar(props: ChatInputBarProps) {
     starterSuggestions = [],
     onStarterSuggestionSelect,
   } = props;
+  const { t } = useTranslation("chat");
+  const welcomeQuotes = t("composer.welcomeQuotes", {
+    returnObjects: true,
+    agent: currentAgent?.name ?? t("composer.agentFallback"),
+  });
+  const quoteCount = welcomeQuotes.length;
 
   // Pick a starting quote whenever agent changes or the empty-state toggles on
   const [quoteIndex, setQuoteIndex] = React.useState<number>(() =>
-    Math.floor(Math.random() * WELCOME_QUOTES.length),
+    Math.floor(Math.random() * quoteCount),
   );
 
   // Reset the starting quote when agent changes OR when the empty-state appears
   React.useEffect(() => {
     if (!isMessagesEmpty) return;
-    setQuoteIndex(Math.floor(Math.random() * WELCOME_QUOTES.length));
-  }, [currentAgent?.name, isMessagesEmpty]);
+    setQuoteIndex(Math.floor(Math.random() * quoteCount));
+  }, [currentAgent?.name, isMessagesEmpty, quoteCount]);
 
   // Rotate to a different random quote every 5s while empty-state is visible
   React.useEffect(() => {
     if (!isMessagesEmpty) return;
     const id = setInterval(() => {
       setQuoteIndex((prev) => {
-        if (WELCOME_QUOTES.length < 2) return prev;
+        if (quoteCount < 2) return prev;
         let next = prev;
         // ensure the next quote differs from the current one
         while (next === prev) {
-          next = Math.floor(Math.random() * WELCOME_QUOTES.length);
+          next = Math.floor(Math.random() * quoteCount);
         }
         return next;
       });
     }, 8000);
     return () => clearInterval(id);
-  }, [isMessagesEmpty]);
+  }, [isMessagesEmpty, quoteCount]);
 
   // Final string with agent name injected
-  const welcomeQuote = WELCOME_QUOTES[quoteIndex].replace(
-    "{agent}",
-    currentAgent?.name ?? "the agent",
-  );
+  // A language with fewer quotes than the last one: wrap the index.
+  const welcomeQuote = welcomeQuotes[quoteIndex % quoteCount] ?? "";
 
   const agentDisplayName = React.useMemo(() => {
     const rawName = currentAgent?.name?.trim();
     if (!rawName) return null;
-    return /agent$/i.test(rawName) ? rawName : `${rawName} Agent`;
-  }, [currentAgent?.name]);
+    return /agent$/i.test(rawName) ? rawName : t("composer.agentName", { name: rawName });
+  }, [currentAgent?.name, t]);
 
   // No agent selected → keep the placeholder vague rather than naming one.
   const messagePlaceholder = agentMode
-    ? (agentMode.placeholder ?? `Message ${agentMode.label}...`)
+    ? (agentMode.placeholder ?? t("composer.placeholder.agent", { agent: agentMode.label }))
     : agentDisplayName
-      ? `Message ${agentDisplayName}...`
-      : "Type a message...";
+      ? t("composer.placeholder.agent", { agent: agentDisplayName })
+      : t("composer.placeholder.default");
   const hasDraft = Boolean(currentMessage.trim() || attachments.length > 0);
   // A draft typed while the run streams is queued, not refused (plan 41).
   const queueOnSend = Boolean(isStreaming && canQueueWhileStreaming && hasDraft);
@@ -359,13 +341,14 @@ export function ChatInputBar(props: ChatInputBarProps) {
   const plusMenuItems = React.useMemo(
     () =>
       composerMenuItems({
+        t,
         platform: shortcutPlatform,
         onUpload: () => fileInputRef.current?.click(),
         workflow: workflowMode,
         commands: slashCommands,
         onCommands: () => slashRef.current?.openMenu(),
       }),
-    [shortcutPlatform, fileInputRef, workflowMode, slashCommands],
+    [t, shortcutPlatform, fileInputRef, workflowMode, slashCommands],
   );
   const draftMirrorRef = React.useRef<HTMLDivElement>(null);
   const [draftScrollbarWidth, setDraftScrollbarWidth] = React.useState(0);
@@ -495,7 +478,7 @@ export function ChatInputBar(props: ChatInputBarProps) {
     },
     onErrorPlayingAudio: (error) => {
       toast?.({
-        title: "Voice input error",
+        title: t("composer.dictation.errorTitle"),
         description: error.message,
         duration: 4000,
       });
@@ -560,16 +543,16 @@ export function ChatInputBar(props: ChatInputBarProps) {
       startRecording();
       onDictationStatusChange?.("recording");
     } catch (error) {
-      const message = error instanceof Error ? error.message : "Unable to access your microphone.";
+      const message = error instanceof Error ? error.message : t("composer.dictation.micAccessFailed");
       toast?.({
-        title: "Microphone unavailable",
+        title: t("composer.dictation.micUnavailable"),
         description: message,
         duration: 4000,
       });
       onDictationStatusChange?.("idle");
       submitAfterStopRef.current = false;
     }
-  }, [dictationStatus, isDictationBusy, onDictationStatusChange, startRecording, toast]);
+  }, [dictationStatus, isDictationBusy, onDictationStatusChange, startRecording, t, toast]);
 
   const lastDictationRequestSignalRef = React.useRef(dictationRequestSignal ?? 0);
   React.useEffect(() => {
@@ -592,9 +575,9 @@ export function ChatInputBar(props: ChatInputBarProps) {
         stopRecording();
       }
     } catch (error) {
-      const message = error instanceof Error ? error.message : "Unable to stop recording.";
+      const message = error instanceof Error ? error.message : t("composer.dictation.stopFailed");
       toast?.({
-        title: "Voice input error",
+        title: t("composer.dictation.errorTitle"),
         description: message,
         duration: 3000,
       });
@@ -613,6 +596,7 @@ export function ChatInputBar(props: ChatInputBarProps) {
     isRecordingInProgress,
     onDictationStatusChange,
     stopRecording,
+    t,
     toast,
     _setIsProcessingAudioOnComplete,
   ]);
@@ -638,9 +622,9 @@ export function ChatInputBar(props: ChatInputBarProps) {
       } catch (error) {
         submitAfterStopRef.current = false;
         onDictationStatusChange?.("recording");
-        const message = error instanceof Error ? error.message : "Unable to stop recording.";
+        const message = error instanceof Error ? error.message : t("composer.dictation.stopFailed");
         toast?.({
-          title: "Voice input error",
+          title: t("composer.dictation.errorTitle"),
           description: message,
           duration: 3000,
         });
@@ -650,8 +634,8 @@ export function ChatInputBar(props: ChatInputBarProps) {
 
     if (!recordedBlob) {
       toast?.({
-        title: "No recording captured",
-        description: "Try recording again before submitting.",
+        title: t("composer.dictation.noRecordingTitle"),
+        description: t("composer.dictation.noRecordingBody"),
         duration: 2500,
       });
       return;
@@ -671,6 +655,7 @@ export function ChatInputBar(props: ChatInputBarProps) {
     onDictationSubmit,
     recordedBlob,
     stopRecording,
+    t,
     toast,
     _setIsProcessingAudioOnComplete,
   ]);
@@ -800,7 +785,7 @@ export function ChatInputBar(props: ChatInputBarProps) {
                                 voiceClosePulse.start(TAP_PULSE, TAP_PULSE_TRANSITION);
                               }}
                               className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-destructive/40 bg-destructive/10 text-destructive transition-smooth hover:bg-destructive/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-destructive/50"
-                              aria-label="Close voice mode"
+                              aria-label={t("composer.voice.close")}
                             >
                               <motion.span animate={voiceClosePulse} className="inline-flex">
                                 <PhoneOff size={18} />
@@ -808,7 +793,7 @@ export function ChatInputBar(props: ChatInputBarProps) {
                             </button>
                           </TooltipTrigger>
                           <TooltipContent side="top" align="center">
-                            <p>Close voice mode</p>
+                            <p>{t("composer.voice.close")}</p>
                           </TooltipContent>
                         </Tooltip>
 
@@ -821,7 +806,7 @@ export function ChatInputBar(props: ChatInputBarProps) {
                                 voiceMutePulse.start(TAP_PULSE, TAP_PULSE_TRANSITION);
                               }}
                               className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-border/70 bg-background/70 text-muted-foreground transition-smooth hover:bg-[hsl(var(--hover-surface))] focus-ring"
-                              aria-label={voiceMuted ? "Unmute microphone" : "Mute microphone"}
+                              aria-label={voiceMuted ? t("composer.voice.unmute") : t("composer.voice.mute")}
                             >
                               <motion.span animate={voiceMutePulse} className="inline-flex">
                                 {/* The mic is a narrow glyph: 19px gives it the weight of the 18px phone beside it. */}
@@ -830,7 +815,7 @@ export function ChatInputBar(props: ChatInputBarProps) {
                             </button>
                           </TooltipTrigger>
                           <TooltipContent side="top" align="center">
-                            <p>{voiceMuted ? "Unmute microphone" : "Mute microphone"}</p>
+                            <p>{voiceMuted ? t("composer.voice.unmute") : t("composer.voice.mute")}</p>
                           </TooltipContent>
                         </Tooltip>
 
@@ -843,8 +828,8 @@ export function ChatInputBar(props: ChatInputBarProps) {
                             onChange={(e: any) => setCurrentMessage(e.target.value)}
                             placeholder={
                               voiceStatus === "connecting"
-                                ? "Connecting voice..."
-                                : "Type to the voice session..."
+                                ? t("composer.placeholder.voiceConnecting")
+                                : t("composer.placeholder.voiceTyping")
                             }
                             onKeyDown={(e: any) => {
                               if (e.key === "Enter" && !e.shiftKey && canSubmitVoiceText) {
@@ -1010,7 +995,7 @@ export function ChatInputBar(props: ChatInputBarProps) {
                                         <div className="flex items-center">
                                           <img
                                             src={attachmentPreviewUrls[index]}
-                                            alt="Preview"
+                                            alt={t("composer.attachment.preview")}
                                             className="h-14 w-14 rounded-xl object-cover cursor-pointer"
                                             onClick={() =>
                                               handleImageClick(attachmentPreviewUrls[index])
@@ -1032,7 +1017,7 @@ export function ChatInputBar(props: ChatInputBarProps) {
                                       <button
                                         onClick={() => removeAttachment(index)}
                                         className="absolute right-1.5 top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-background/90 text-destructive shadow-sm ring-1 ring-border/70 backdrop-blur transition-smooth after:absolute after:-inset-1.5 hover:text-destructive/80 max-md:after:-inset-3 focus-ring"
-                                        aria-label="Remove attachment"
+                                        aria-label={t("composer.attachment.remove")}
                                       >
                                         <X
                                           size={12}
@@ -1184,8 +1169,8 @@ export function ChatInputBar(props: ChatInputBarProps) {
                                   data-unavailable={dictationUnavailableReason ? "true" : undefined}
                                   aria-label={
                                     dictationUnavailableReason
-                                      ? `Start voice dictation: ${dictationUnavailableReason}`
-                                      : "Start voice dictation"
+                                      ? t("composer.dictation.startUnavailable", { reason: dictationUnavailableReason })
+                                      : t("composer.dictation.start")
                                   }
                                 >
                                   <VscMicFilled
@@ -1200,10 +1185,10 @@ export function ChatInputBar(props: ChatInputBarProps) {
                                   {dictationUnavailableReason
                                     ? dictationUnavailableReason
                                     : isDictationSubmitting
-                                    ? "Transcribing..."
+                                    ? t("composer.dictation.transcribing")
                                     : isDictationProcessing
-                                      ? "Preparing microphone..."
-                                      : "Dictate"}
+                                      ? t("composer.dictation.preparing")
+                                      : t("composer.dictation.dictate")}
                                 </p>
                               </TooltipContent>
                             </Tooltip>
@@ -1219,16 +1204,18 @@ export function ChatInputBar(props: ChatInputBarProps) {
                                   thickness={2}
                                   aria-label={
                                     sendUnavailable
-                                      ? `${queueOnSend ? "Queue message" : "Send message"}: ${sendBlockedReason}`
+                                      ? t(queueOnSend ? "composer.send.queueBlocked" : "composer.send.sendBlocked", {
+                                          reason: sendBlockedReason,
+                                        })
                                       : queueOnSend
-                                      ? "Queue message"
+                                      ? t("composer.send.queue")
                                       : isStreaming
-                                        ? "Stop"
+                                        ? t("composer.send.stop")
                                         : !hasDraft
                                           ? voiceUnavailable
-                                            ? `Voice mode: ${voiceUnavailableReason}`
-                                            : "Voice mode"
-                                          : "Send message"
+                                            ? t("composer.voice.modeUnavailable", { reason: voiceUnavailableReason })
+                                            : t("composer.voice.mode")
+                                          : t("composer.send.send")
                                   }
                                   onClick={() => {
                                     // Hoverable for its tooltip, but starts nothing.
@@ -1286,13 +1273,13 @@ export function ChatInputBar(props: ChatInputBarProps) {
                                   className={`w-10 h-10 rounded-full border border-border text-muted-foreground flex items-center justify-center transition-smooth ${INTERACTIVE_SURFACE} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-muted-foreground/60 disabled:opacity-40 disabled:cursor-not-allowed`}
                                   onClick={handleCancelDictation}
                                   disabled={isCancelDisabled}
-                                  aria-label="Cancel voice dictation"
+                                  aria-label={t("composer.dictation.cancel")}
                                 >
                                   <X size={20} />
                                 </button>
                               </TooltipTrigger>
                               <TooltipContent side="top" align="center">
-                                <p>Discard recording</p>
+                                <p>{t("composer.dictation.discard")}</p>
                               </TooltipContent>
                             </Tooltip>
                             <Tooltip delayDuration={0}>
@@ -1302,7 +1289,7 @@ export function ChatInputBar(props: ChatInputBarProps) {
                                   className="w-10 h-10 rounded-full border border-primary/60 bg-primary/15 text-primary flex items-center justify-center transition-smooth hover:bg-primary/25 active:bg-primary/35 focus-visible:bg-primary/25 active:scale-105 focus-ring disabled:opacity-40 disabled:cursor-not-allowed"
                                   onClick={handleConfirmDictation}
                                   disabled={confirmButtonDisabled}
-                                  aria-label="Use recording"
+                                  aria-label={t("composer.dictation.use")}
                                 >
                                   {isDictationSubmitting ? (
                                     <Loader size={20} className="text-primary" />
@@ -1312,7 +1299,7 @@ export function ChatInputBar(props: ChatInputBarProps) {
                                 </button>
                               </TooltipTrigger>
                               <TooltipContent side="top" align="center">
-                                <p>Use recording</p>
+                                <p>{t("composer.dictation.use")}</p>
                               </TooltipContent>
                             </Tooltip>
                           </div>
@@ -1350,7 +1337,7 @@ export function ChatInputBar(props: ChatInputBarProps) {
           <motion.div
             key="starter-suggestions"
             role="group"
-            aria-label="Suggested messages"
+            aria-label={t("composer.suggestions")}
             initial={{ opacity: 0, height: 0 }}
             animate={{ opacity: 1, height: "auto" }}
             exit={{ opacity: 0, height: 0 }}

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { getPlatformSkillDetail, getPlatformSkills } from "@/shared/lib/api";
+import { i18n } from "@/shared/lib/i18n";
 import type { PlatformSkill, PlatformSkillDetail } from "@/shared/lib/types";
 
 // The platform skills (plan 44): the document skills that ship with the agents
@@ -49,7 +50,7 @@ export function usePlatformSkills(): PlatformSkillsState {
       })
       .catch((err: unknown) => {
         if (cancelled) return;
-        setError(err instanceof Error ? err.message : "Could not load the platform skills.");
+        setError(err instanceof Error ? err.message : i18n.t("common:platformSkills.loadFailed"));
         setLoading(false);
       });
     return () => {
@@ -76,7 +77,7 @@ export function usePlatformSkills(): PlatformSkillsState {
       .catch((err: unknown) => {
         setDetailErrors((prev) => ({
           ...prev,
-          [name]: err instanceof Error ? err.message : "Could not load the skill.",
+          [name]: err instanceof Error ? err.message : i18n.t("common:platformSkills.detailFailed"),
         }));
       })
       .finally(() => {

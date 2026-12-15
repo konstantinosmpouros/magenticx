@@ -7,6 +7,7 @@ import { cn } from "@/shared/lib/utils";
 import { REVEAL, REVEAL_REDUCED } from "@/features/workflows/lib/builder/consts";
 import { FieldLayoutContext } from "@/features/workflows/lib/builder/fieldLayout";
 import type { WorkflowBuilderIssue } from "@/shared/lib/types";
+import { useTranslation } from "react-i18next";
 
 /**
  * The inspector's field chrome — the agent builder's (label, control, its
@@ -67,6 +68,7 @@ export function Field({
   children: ReactNode;
   className?: string;
 }) {
+  const { t } = useTranslation("workflows");
   const [showHint, setShowHint] = React.useState(false);
   const reduceMotion = useReducedMotion();
   const hintId = React.useId();
@@ -91,7 +93,7 @@ export function Field({
                   <span className="ml-0.5 text-destructive/80" aria-hidden>
                     *
                   </span>
-                  <span className="sr-only"> (required)</span>
+                  <span className="sr-only"> {t("fieldShell.required")}</span>
                 </>
               ) : null}
             </label>
@@ -101,7 +103,7 @@ export function Field({
                 onClick={() => setShowHint((value) => !value)}
                 aria-expanded={showHint}
                 aria-controls={hintId}
-                aria-label={typeof label === "string" && label ? `About ${label}` : "About this setting"}
+                aria-label={typeof label === "string" && label ? t("fieldShell.about", { label }) : t("fieldShell.aboutSetting")}
                 className={cn(
                   "relative flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full text-muted-foreground/60 transition-colors after:absolute after:-inset-3 after:content-[''] hover:text-foreground focus-ring",
                   showHint && "text-primary",
@@ -224,6 +226,7 @@ export function Disclosure({
   setCount?: number;
   children: ReactNode;
 }) {
+  const { t } = useTranslation("workflows");
   const [open, setOpen] = React.useState(defaultOpen);
   const reduceMotion = useReducedMotion();
   const panelId = `${id}-panel`;
@@ -247,11 +250,11 @@ export function Disclosure({
           <span className="flex flex-shrink-0 items-center gap-1 rounded-full bg-destructive/10 px-2 py-0.5 text-[11px] font-medium text-destructive">
             <AlertCircle className="h-3 w-3" aria-hidden />
             {issueCount}
-            <span className="sr-only"> {issueCount === 1 ? "issue" : "issues"} inside</span>
+            <span className="sr-only"> {t("fieldShell.issuesInside", { count: issueCount })}</span>
           </span>
         ) : !open && setCount ? (
           <span className="flex-shrink-0 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-medium tabular-nums text-primary">
-            {setCount} set
+            {t("fieldShell.setCount", { count: setCount })}
           </span>
         ) : null}
         <ChevronDown

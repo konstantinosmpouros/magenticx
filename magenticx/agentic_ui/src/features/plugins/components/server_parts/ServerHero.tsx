@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import {
   ArrowUpRight,
   Globe,
@@ -74,6 +75,7 @@ export function ServerHero({
   connecting: boolean;
   actions: ServerHeroActions;
 }) {
+  const { t } = useTranslation("plugins");
   const { server, entry } = model;
   const status = server ? serverStatus(server) : null;
   const CategoryIcon = entry ? CATEGORY_ICON[entry.category] : null;
@@ -99,17 +101,17 @@ export function ServerHero({
             </a>
           ) : null}
           <div className="mt-3 flex flex-wrap gap-1.5">
-            <PageChip icon={McpIcon}>MCP server</PageChip>
+            <PageChip icon={McpIcon}>{t("hero.mcpServer")}</PageChip>
             {entry && CategoryIcon ? <PageChip icon={CategoryIcon}>{categoryLabel(entry.category)}</PageChip> : null}
             <PageChip
               icon={model.need === "sign_in" ? LogIn : model.need === "key" ? KeyRound : undefined}
               className={model.need === "free" ? "bg-success/10 text-success ring-0" : undefined}
             >
-              {model.need === "free" ? (entry?.key?.optional ? "Free · key optional" : "Free") : authLabel(model)}
+              {model.need === "free" ? (entry?.key?.optional ? t("hero.freeKeyOptional") : t("hero.free")) : authLabel(model)}
             </PageChip>
             {/* A web search category already says it. */}
             {(server?.webSearch ?? entry?.webSearch) && entry?.category !== "search" ? (
-              <PageChip icon={Globe}>Web search</PageChip>
+              <PageChip icon={Globe}>{t("hero.webSearch")}</PageChip>
             ) : null}
           </div>
         </div>
@@ -126,13 +128,14 @@ export function ServerHero({
 }
 
 function AddActions({ model, busy, actions }: { model: ServerPageModel; busy: boolean; actions: ServerHeroActions }) {
+  const { t } = useTranslation("plugins");
   const { entry } = model;
   const primary = cn(PILL_BUTTON, TOUCH_HIT, "px-5 max-sm:flex-1");
   if (entry?.addedByUrl) {
     return (
       <Button type="button" onClick={actions.onAdd} disabled={busy} className={primary}>
         <Plus aria-hidden />
-        Use the catalogue version
+        {t("hero.useCatalogue")}
       </Button>
     );
   }
@@ -140,7 +143,7 @@ function AddActions({ model, busy, actions }: { model: ServerPageModel; busy: bo
     return (
       <Button type="button" onClick={actions.onAdd} disabled={busy} aria-busy={busy || undefined} className={primary}>
         {busy ? <Loader2 className="animate-spin" aria-hidden /> : <LogIn aria-hidden />}
-        {busy ? `Waiting for ${model.name}` : `Sign in with ${model.name}`}
+        {busy ? t("hero.waitingFor", { name: model.name }) : t("hero.signInWith", { name: model.name })}
       </Button>
     );
   }
@@ -148,7 +151,7 @@ function AddActions({ model, busy, actions }: { model: ServerPageModel; busy: bo
     return (
       <Button type="button" onClick={actions.onKey} disabled={busy} className={primary}>
         <KeyRound aria-hidden />
-        Add with API key
+        {t("hero.addWithKey")}
       </Button>
     );
   }
@@ -157,12 +160,12 @@ function AddActions({ model, busy, actions }: { model: ServerPageModel; busy: bo
       {entry?.key?.optional ? (
         <Button type="button" variant="outline" onClick={actions.onKey} disabled={busy} className={cn(PILL_BUTTON, TOUCH_HIT, "max-sm:flex-1")}>
           <KeyRound aria-hidden />
-          Use a key
+          {t("hero.useKey")}
         </Button>
       ) : null}
       <Button type="button" onClick={actions.onAdd} disabled={busy} aria-busy={busy || undefined} className={primary}>
         {busy ? <Loader2 className="animate-spin" aria-hidden /> : <Plus aria-hidden />}
-        {busy ? "Adding" : "Add"}
+        {busy ? t("hero.adding") : t("add.label")}
       </Button>
     </>
   );
@@ -179,6 +182,7 @@ function AddedActions({
   connecting: boolean;
   actions: ServerHeroActions;
 }) {
+  const { t } = useTranslation(["plugins", "common"]);
   const server = model.server;
   const [menuOpen, setMenuOpen] = useState(false);
   const touchMenuTrigger = useTouchMenuTrigger();
@@ -186,23 +190,23 @@ function AddedActions({
   const connect = connectAction(server);
   // A catalogue server takes a key when it needs one or offers one (optional).
   const takesKey = server.kind === "catalogue" && (server.key !== null || server.authType === "token" || server.authType === "header");
-  const keyLabel = server.secret?.state === "saved" ? "Replace key" : "Add key";
+  const keyLabel = server.secret?.state === "saved" ? t("hero.replaceKey") : t("needs.actions.addKey");
   return (
     <>
       {connect ? (
         <Button type="button" onClick={actions.onConnect} disabled={connecting} aria-busy={connecting || undefined} className={cn(PILL_BUTTON, TOUCH_HIT, "max-sm:flex-1")}>
           {connecting ? <Loader2 className="animate-spin" aria-hidden /> : <LogIn aria-hidden />}
-          {connecting ? "Waiting for sign-in" : connect === "connect" ? `Sign in with ${model.name}` : "Sign in again"}
+          {connecting ? t("hero.waitingSignIn") : connect === "connect" ? t("hero.signInWith", { name: model.name }) : t("hero.signInAgain")}
         </Button>
       ) : (
         <Button type="button" variant="outline" onClick={actions.onTest} disabled={busy} aria-busy={busy || undefined} className={cn(PILL_BUTTON, TOUCH_HIT, "max-sm:flex-1")}>
           {busy ? <Loader2 className="animate-spin" aria-hidden /> : <RefreshCw aria-hidden />}
-          {busy ? "Testing" : "Test connection"}
+          {busy ? t("hero.testing") : t("form.test")}
         </Button>
       )}
       <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
         <DropdownMenuTrigger asChild {...touchMenuTrigger(() => setMenuOpen((open) => !open))}>
-          <Button type="button" variant="outline" size="icon" aria-label={`More for ${model.name}`} className={cn("h-9 w-9 flex-none rounded-full", TOUCH_HIT)}>
+          <Button type="button" variant="outline" size="icon" aria-label={t("hero.moreFor", { name: model.name })} className={cn("h-9 w-9 flex-none rounded-full", TOUCH_HIT)}>
             <MoreHorizontal aria-hidden />
           </Button>
         </DropdownMenuTrigger>
@@ -210,13 +214,13 @@ function AddedActions({
           {connect ? (
             <DropdownMenuItem className={MENU_ITEM} onSelect={actions.onTest}>
               <RefreshCw aria-hidden />
-              Test connection
+              {t("form.test")}
             </DropdownMenuItem>
           ) : null}
           {server.authType === "oauth" && !connect ? (
             <DropdownMenuItem className={MENU_ITEM} onSelect={actions.onConnect}>
               <LogIn aria-hidden />
-              Sign in again
+              {t("hero.signInAgain")}
             </DropdownMenuItem>
           ) : null}
           {takesKey ? (
@@ -228,17 +232,17 @@ function AddedActions({
           {server.kind === "remote" ? (
             <DropdownMenuItem className={MENU_ITEM} onSelect={actions.onEdit}>
               <Pencil aria-hidden />
-              Edit
+              {t("common:actions.edit")}
             </DropdownMenuItem>
           ) : null}
           <DropdownMenuItem className={MENU_ITEM} onSelect={() => actions.onSetEnabled(!server.enabled)}>
             <Power aria-hidden />
-            {server.enabled ? "Turn off for all agents" : "Turn on"}
+            {server.enabled ? t("hero.turnOff") : t("hero.turnOn")}
           </DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem className={cn(MENU_ITEM, "text-destructive focus:text-destructive")} onSelect={actions.onRemove}>
             <Trash2 aria-hidden />
-            Remove
+            {t("common:actions.remove")}
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>

@@ -3,6 +3,7 @@ import { useReactFlow } from "@xyflow/react";
 
 import { cn } from "@/shared/lib/utils";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/shared/ui/tooltip";
+import { useTranslation } from "react-i18next";
 
 /** A zoom button: 28px, its 44px touch target an invisible hit area (desktop density kept). */
 const ZOOM_BUTTON =
@@ -28,10 +29,11 @@ export function ZoomPill({
   style?: React.CSSProperties;
   duration: number;
 }) {
+  const { t } = useTranslation("workflows");
   const flow = useReactFlow();
   const items = [
     {
-      label: "Zoom in",
+      label: t("zoom.in"),
       icon: <Plus aria-hidden />,
       run: () => {
         onUserZoom?.();
@@ -39,14 +41,14 @@ export function ZoomPill({
       },
     },
     {
-      label: "Zoom out",
+      label: t("zoom.out"),
       icon: <Minus aria-hidden />,
       run: () => {
         onUserZoom?.();
         void flow.zoomOut({ duration });
       },
     },
-    { label: "Fit to view", hint: "1", icon: <Scan aria-hidden />, run: onFit },
+    { label: t("commands.fit"), hint: "1", icon: <Scan aria-hidden />, run: onFit },
   ];
   return (
     <div
@@ -56,7 +58,7 @@ export function ZoomPill({
       )}
       style={style}
       role="toolbar"
-      aria-label="Zoom"
+      aria-label={t("zoom.label")}
       aria-orientation="vertical"
       data-testid="workflow-zoom-pill"
     >

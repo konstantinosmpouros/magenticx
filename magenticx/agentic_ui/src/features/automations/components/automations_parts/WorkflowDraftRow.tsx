@@ -9,6 +9,7 @@
  */
 import * as React from "react";
 import { MessageSquare, Pencil, Trash2 } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 import type { AutomationRowAction, WorkflowAutomationItem } from "@/shared/lib/types";
 import {
@@ -19,7 +20,7 @@ import {
 } from "@/features/automations/components/automations_parts/AutomationRow";
 import { RowStatusChip } from "@/features/automations/components/automations_parts/RowStatusChip";
 import { automationKind } from "@/features/automations/lib/kinds";
-import { DRAFT_STATUS, workflowDraftMeta } from "@/features/automations/lib/rows";
+import { draftStatus, workflowDraftMeta } from "@/features/automations/lib/rows";
 
 export type WorkflowDraftRowProps = {
   item: WorkflowAutomationItem;
@@ -36,16 +37,17 @@ export type WorkflowDraftRowProps = {
 
 export const WorkflowDraftRow = React.forwardRef<HTMLLIElement, WorkflowDraftRowProps>(
   function WorkflowDraftRow({ item, now, index, reduceMotion, onOpen, onOpenChat, onDelete }, ref) {
+    const { t } = useTranslation(["automations", "common"]);
     const { workflow } = item;
     const conversationId = workflow.sourceConversationId ?? null;
 
     const actions: AutomationRowAction[] = [
-      { id: "open", label: "Open", icon: Pencil, onSelect: () => onOpen(workflow.id) },
+      { id: "open", label: t("common:actions.open"), icon: Pencil, onSelect: () => onOpen(workflow.id) },
       ...(conversationId && onOpenChat
         ? [
             {
               id: "chat",
-              label: "Open the chat",
+              label: t("actions.openChat"),
               icon: MessageSquare,
               onSelect: () => onOpenChat(conversationId),
             },
@@ -53,7 +55,7 @@ export const WorkflowDraftRow = React.forwardRef<HTMLLIElement, WorkflowDraftRow
         : []),
       {
         id: "delete",
-        label: "Delete draft",
+        label: t("actions.deleteDraft"),
         icon: Trash2,
         danger: true,
         onSelect: () => onDelete(workflow.id),
@@ -70,7 +72,7 @@ export const WorkflowDraftRow = React.forwardRef<HTMLLIElement, WorkflowDraftRow
           metaTestId="workflow-draft-meta-line"
           onOpen={() => onOpen(workflow.id)}
         />
-        <RowStatusChip status={DRAFT_STATUS} compact />
+        <RowStatusChip status={draftStatus()} compact />
         <RowMenu name={workflow.name} actions={actions} />
       </AutomationRowFrame>
     );

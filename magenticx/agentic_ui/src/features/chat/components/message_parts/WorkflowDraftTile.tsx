@@ -19,6 +19,7 @@
  * The card chrome is the shared workflow card's; the menu, dialog and buttons
  * are the shared Radix-based ones.
  */
+import { useTranslation } from "react-i18next";
 import { useState } from "react";
 import { ExternalLink, MoreHorizontal, PanelRightOpen, Trash2, Workflow as WorkflowIcon } from "lucide-react";
 
@@ -58,6 +59,7 @@ export function WorkflowDraftTile({
   onDiscard?: () => Promise<void>;
   onDetails: () => void;
 }) {
+  const { t } = useTranslation("chat");
   const [confirming, setConfirming] = useState(false);
   const errors = draft.issues.filter((issue) => issue.severity === "error").length;
   const warnings = draft.issues.length - errors;
@@ -65,10 +67,14 @@ export function WorkflowDraftTile({
   const updating = state === "updating";
   const shownAssumptions = draft.assumptions.slice(0, SHOWN_ASSUMPTIONS);
   const moreAssumptions = draft.assumptions.length - shownAssumptions.length;
-  const caption = `${state === "saved" ? "Workflow" : "Workflow draft"}${version && version > 1 ? ` v${version}` : ""} · ${stepsLabel(draft.steps)}`;
+  const kind = state === "saved" ? t("wfCard.workflow") : t("wfCard.draft");
+  const caption =
+    version && version > 1
+      ? t("wfCard.captionVersion", { kind, version, steps: stepsLabel(draft.steps) })
+      : t("wfCard.caption", { kind, steps: stepsLabel(draft.steps) });
   const notes = [
-    draft.status === "stopped" ? "Stopped early" : null,
-    warnings > 0 ? `${warnings} ${warnings === 1 ? "warning" : "warnings"}` : null,
+    draft.status === "stopped" ? t("wfCard.stoppedEarly") : null,
+    warnings > 0 ? t("wfCard.warnings", { count: warnings }) : null,
   ].filter(Boolean);
   const saved = state === "saved";
   const canDiscard = Boolean(onDiscard) && !updating && !saved;
@@ -77,7 +83,7 @@ export function WorkflowDraftTile({
     return (
       <p className="flex items-center gap-2 text-[13px] text-muted-foreground" data-testid="workflow-draft-gone">
         <WorkflowIcon className="h-3.5 w-3.5" aria-hidden />
-        {state === "discarded" ? `Discarded “${draft.name}”.` : `This draft is gone: “${draft.name}”.`}
+        {state === "discarded" ? t("wfCard.discarded", { name: draft.name }) : t("wfCard.gone", { name: draft.name })}
       </p>
     );
   }
@@ -88,7 +94,7 @@ export function WorkflowDraftTile({
         <button
           type="button"
           className="touch-hit relative flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-[hsl(var(--hover-surface))] hover:text-foreground focus-ring data-[state=open]:bg-[hsl(var(--hover-surface))] data-[state=open]:text-foreground"
-          aria-label={saved ? "Workflow actions" : "Draft actions"}
+          aria-label={saved ? t("wfCard.workflowActions") : t("wfCard.draftActions")}
         >
           <MoreHorizontal className="h-4 w-4" aria-hidden />
         </button>
@@ -97,17 +103,17 @@ export function WorkflowDraftTile({
         {saved ? (
           <DropdownMenuItem onSelect={onOpen}>
             <ExternalLink className="mr-2 h-4 w-4" aria-hidden />
-            Open workflow
+            {t("wfCard.openWorkflow")}
           </DropdownMenuItem>
         ) : null}
         <DropdownMenuItem onSelect={onDetails}>
           <PanelRightOpen className="mr-2 h-4 w-4" aria-hidden />
-          Build details
+          {t("wfCard.buildDetails")}
         </DropdownMenuItem>
         {canDiscard ? (
           <DropdownMenuItem className="text-destructive focus:text-destructive" onSelect={() => setConfirming(true)}>
             <Trash2 className="mr-2 h-4 w-4" aria-hidden />
-            Discard draft
+            {t("wfCard.discardDraft")}
           </DropdownMenuItem>
         ) : null}
       </DropdownMenuContent>
@@ -118,7 +124,7 @@ export function WorkflowDraftTile({
     <WorkflowCardSurface
       entrance
       graph={graph}
-      aria-label={`${saved ? "Workflow" : "Workflow draft"} ${draft.name}`}
+      aria-label={t("wfCard.tileAria", { kind, name: draft.name })}
       data-testid="workflow-draft-tile"
       data-state={state}
       className={cn(updating && "border-primary/40")}
@@ -152,7 +158,7 @@ export function WorkflowDraftTile({
           </p>
         ) : null}
         {shownAssumptions.length ? (
-          <ul className="mt-2.5 space-y-1 text-[12.5px] leading-5 text-muted-foreground" aria-label="Assumptions">
+          <ul className="mt-2.5 space-y-1 text-[12.5px] leading-5 text-muted-foreground" aria-label={t("wfCard.assumptions")}>
             {shownAssumptions.map((assumption, index) => (
               <li key={index} className="flex gap-2">
                 <span className="mt-[9px] h-1 w-1 shrink-0 rounded-full bg-muted-foreground/60" aria-hidden />
@@ -166,7 +172,7 @@ export function WorkflowDraftTile({
                   onClick={onDetails}
                   className="touch-hit relative font-medium text-primary hover:underline focus-ring"
                 >
-                  +{moreAssumptions} more
+                  {t("wfCard.more", { count: moreAssumptions })}
                 </button>
               </li>
             ) : null}
@@ -174,11 +180,11 @@ export function WorkflowDraftTile({
         ) : null}
       </div>
       {saved ? null : (
-        <WorkflowCardFooter note="Nothing runs until you save it.">
-          <WorkflowCardButton onClick={onOpen}>Open draft</WorkflowCardButton>
+        <WorkflowCardFooter note={t("wfCard.noteSave")}>
+          <WorkflowCardButton onClick={onOpen}>{t("wfCard.openDraft")}</WorkflowCardButton>
           {canDiscard ? (
             <WorkflowCardButton quiet onClick={() => setConfirming(true)}>
-              Discard
+              {t("wfCard.discard")}
             </WorkflowCardButton>
           ) : null}
         </WorkflowCardFooter>
@@ -188,9 +194,9 @@ export function WorkflowDraftTile({
         <ConfirmDialog
           open={confirming}
           onOpenChange={setConfirming}
-          title="Discard this draft?"
-          description={`“${draft.name}” and its test runs will be deleted. This can't be undone.`}
-          confirmLabel="Discard"
+          title={t("wfCard.discardTitle")}
+          description={t("wfCard.discardDescription", { name: draft.name })}
+          confirmLabel={t("wfCard.discard")}
           onConfirm={onDiscard}
         />
       ) : null}

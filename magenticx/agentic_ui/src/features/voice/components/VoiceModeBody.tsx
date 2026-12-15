@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Radio } from "lucide-react";
 import { motion, useReducedMotion } from "framer-motion";
+import { useTranslation } from "react-i18next";
 import type { Variants } from "framer-motion";
 import { Companion } from "@/shared/ui/companion";
 import { useVoiceLevel } from "@/features/voice/hooks/useVoiceLevel";
@@ -23,14 +24,15 @@ type VoiceModeBodyProps = {
 /** How long the pet cheers when the session comes up. */
 const GREETING_MS = 1400;
 
-const labelForStatus = (status: VoiceModeStatus, muted: boolean) => {
-  if (muted) return "Microphone muted";
-  if (status === "connecting") return "Connecting voice session";
-  if (status === "listening") return "Listening";
-  if (status === "thinking") return "Thinking";
-  if (status === "speaking") return "Speaking";
-  if (status === "error") return "Voice session interrupted";
-  return "Voice mode";
+/** The status pill's i18n key (voice namespace), resolved at render. */
+const statusLabelKey = (status: VoiceModeStatus, muted: boolean) => {
+  if (muted) return "status.muted" as const;
+  if (status === "connecting") return "status.connecting" as const;
+  if (status === "listening") return "status.listening" as const;
+  if (status === "thinking") return "status.thinking" as const;
+  if (status === "speaking") return "status.speaking" as const;
+  if (status === "error") return "status.error" as const;
+  return "status.idle" as const;
 };
 
 const EASE = [0.22, 1, 0.36, 1] as const;
@@ -68,11 +70,13 @@ export default function VoiceModeBody({
   replyStream = null,
   voice,
 }: VoiceModeBodyProps) {
+  const { t } = useTranslation("voice");
   const voiceLabel = REALTIME_VOICES.find((v) => v.id === voice)?.label;
+  const baseStatusLabel = t(statusLabelKey(status, muted));
   const statusLabel =
     status === "speaking" && voiceLabel
-      ? `${labelForStatus(status, muted)} · ${voiceLabel}`
-      : labelForStatus(status, muted);
+      ? t("status.withVoice", { status: baseStatusLabel, voice: voiceLabel })
+      : baseStatusLabel;
   const rm = useReducedMotion() ?? false;
   const item = rm ? fadeVariants : textVariants;
 
@@ -134,13 +138,12 @@ export default function VoiceModeBody({
             variants={item}
             className="text-2xl font-semibold tracking-tight text-foreground"
           >
-            {currentAgent?.name || "Voice conversation"}
+            {currentAgent?.name || t("body.title")}
           </motion.h2>
           <motion.p variants={item} className="mx-auto max-w-md text-sm text-muted-foreground">
             {status === "error"
-              ? errorMessage || "Realtime voice is unavailable right now."
-              : currentAgent?.description ||
-                "Speak naturally. The assistant will listen, think, and answer aloud."}
+              ? errorMessage || t("body.unavailable")
+              : currentAgent?.description || t("body.hint")}
           </motion.p>
         </div>
       </motion.div>

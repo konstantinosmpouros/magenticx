@@ -1,0 +1,1531 @@
+{
+  "afterTrigger": {
+    "after": "After {{name}}",
+    "afterAny": "After a workflow",
+    "off": "Off",
+    "on": {
+      "either": "Either",
+      "failed": "Fails",
+      "succeeded": "Succeeds"
+    },
+    "requiredInput": "A run started after another workflow can't fill the required input '{{name}}': give it a default in Settings › Inputs, or turn this start off.",
+    "subtitle": {
+      "either": "When it finishes",
+      "failed": "When it fails",
+      "succeeded": "When it succeeds"
+    }
+  },
+  "afterTriggerEditor": {
+    "hint": "Its runs use each input's default.",
+    "off": "Off: kept, but it never starts this workflow.",
+    "on": "On: it starts after each matching run.",
+    "title": "After a workflow",
+    "when": "When it",
+    "workflowHint": "One of your workflows. Each of its live runs that ends the way you pick starts this one once."
+  },
+  "agentField": {
+    "find": "Find an agent…",
+    "missing": "This agent isn't available any more. Pick one of your agents.",
+    "noMatch": "No agent matches.",
+    "none": "You have no agents yet.",
+    "pick": "Pick an agent"
+  },
+  "agentStep": {
+    "label": "Agent",
+    "ownTools": "Its own tools and model",
+    "theAgent": "The agent",
+    "usedTools_one": "{{name}} used {{count}} tool.",
+    "usedTools_other": "{{name}} used {{count}} tools.",
+    "waiting": "Waiting for your answer",
+    "working": "Working on it…"
+  },
+  "agents": {
+    "groupCustom": "Your agents",
+    "groupPlatform": "Platform agents",
+    "kindCustom": "Your agent",
+    "kindPlatform": "Platform agent"
+  },
+  "approval": {
+    "agentAsks": "{{agent}} asks first",
+    "approve": "Approve",
+    "arguments": "Arguments",
+    "comment": "Comment (optional)",
+    "details": "Details",
+    "paused": "The run is paused until you decide.",
+    "pausedAll": "The run is paused until you decide. One answer covers every call.",
+    "reject": "Reject",
+    "required": "Approval required",
+    "sendFailed": "Could not send the decision.",
+    "toolCalls": "Tool calls it wants to make"
+  },
+  "approvalField": {
+    "hint": "{{mode}}. A call that asks pauses the run until you answer it.",
+    "unasked": "Nobody checks its other calls: add an Approval step before it, or ask before changes."
+  },
+  "badges": {
+    "test": "Test",
+    "testTip": "A test run of the draft: not the live version"
+  },
+  "banners": {
+    "backToChat": "Back to chat",
+    "backToEditing": "Back to editing",
+    "chat": "Chat",
+    "chatDraft": "Draft from chat",
+    "chatDraftHint": "· review it; nothing runs until you save and publish it.",
+    "draftHint": "· review it; nothing runs until you publish.",
+    "fromTemplate": "Draft from a template",
+    "history": "History",
+    "previewHint": "· read-only. Your draft is kept underneath.",
+    "previewing": "Previewing version {{n}}"
+  },
+  "builderHeader": {
+    "name": "Workflow name",
+    "testTip": "Run the draft as a test (nothing is published)"
+  },
+  "builderPage": {
+    "draftGone": "This draft is gone. It was discarded, or deleted after {{days}} days unsaved.",
+    "loading": "Loading workflow"
+  },
+  "canvas": {
+    "a11yNode": "Enter edits this step. Arrow keys move it. Backspace or Delete removes it.",
+    "a11yNodeLocked": "Enter edits this step.",
+    "emptyBody": "Add <b>Manual trigger</b> or <b>Schedule</b> from the steps. A workflow has exactly one.",
+    "emptyTitle": "Start with a trigger",
+    "label": "Workflow canvas"
+  },
+  "canvasMenu": {
+    "addNote": "Add note",
+    "addStep": "Add step…",
+    "align": "Align",
+    "alignSelection": "Align selection",
+    "canvas": "Canvas",
+    "clearCanvas": "Clear canvas",
+    "collapseNotes": "Collapse notes",
+    "compactSpacing": "Compact spacing",
+    "connection": "Connection",
+    "copy": "Copy",
+    "copyRunId": "Copy run ID",
+    "copyStepOutput": "Copy step output",
+    "delete": "Delete",
+    "deleteConnection": "Delete connection",
+    "deleteNote": "Delete note",
+    "distribute": "Distribute",
+    "distributeSelection": "Distribute selection",
+    "duplicate": "Duplicate",
+    "editNote": "Edit note",
+    "executeStep": "Execute step",
+    "expandNotes": "Expand notes",
+    "fitToView": "Fit to view",
+    "insertStepHere": "Insert step here",
+    "layout": "Layout",
+    "leftRight": "Left → right",
+    "note": "Note",
+    "open": "Open",
+    "openInEditor": "Open in editor",
+    "openStepDetails": "Open step details",
+    "orientation": "Orientation",
+    "paste": "Paste",
+    "pinOutput": "Pin output",
+    "redo": "Redo",
+    "rename": "Rename",
+    "restructure": "Restructure",
+    "runAgain": "Run again",
+    "runFromHereTest": "Run from here (test)",
+    "selectAll": "Select all",
+    "steps_one": "{{count}} step",
+    "steps_other": "{{count}} steps",
+    "straightenBranches": "Straighten branches",
+    "testRun": "Test run",
+    "tidyUpAutoArrange": "Tidy up (auto-arrange)",
+    "topBottom": "Top → bottom",
+    "turnOff": "Turn off",
+    "turnOn": "Turn on",
+    "undo": "Undo",
+    "unpin": "Unpin",
+    "zoom100": "Zoom to 100%",
+    "zoomIn": "Zoom in",
+    "zoomOut": "Zoom out",
+    "zoomToSelection": "Zoom to selection"
+  },
+  "cases": {
+    "add": "Add case",
+    "all": "All",
+    "any": "Any",
+    "combine": "Case {{n}}: how its rules combine",
+    "down": "Move case {{n}} down",
+    "earlier": "Try earlier",
+    "later": "Try later",
+    "matchesWhen": "Matches when",
+    "name": "Case {{n}} name",
+    "namePlaceholder": "case name",
+    "needsName": "A case needs a name.",
+    "otherwise": "Otherwise, the <code>default</code> branch.",
+    "remove": "Remove case (and its connection)",
+    "removeN": "Remove case {{n}}",
+    "rulesHold": "rules hold",
+    "up": "Move case {{n}} up"
+  },
+  "changes": {
+    "added": "Added",
+    "addedRemoved": "Added and removed",
+    "after": "After:",
+    "before": "Before:",
+    "changed": "Changed",
+    "connections": "Connections",
+    "details": "Details",
+    "moved": "Moved on the canvas: {{names}}.",
+    "none": "none",
+    "removed": "Removed",
+    "renamed": "Renamed",
+    "sectionChanged": "{{title}} changed",
+    "settingsChanged": "{{kind}} · settings changed"
+  },
+  "commands": {
+    "build": "Build",
+    "empty": "No command matches.",
+    "fit": "Fit to view",
+    "goTo": "Go to step",
+    "openToRun": "Open to run",
+    "placeholder": "Type a command or a step…",
+    "publish": "Publish",
+    "redo": "Redo",
+    "save": "Save the draft",
+    "tidy": "Tidy up"
+  },
+  "connect": {
+    "already": "These steps are already connected.",
+    "branchTaken": "'{{branch}}' already leads somewhere: a branch leads to one step.",
+    "cycle": "That makes a cycle. Loops go back through a Loop step's 'continue'.",
+    "dragFromBranch": "Drag from one of its branches: {{branches}}.",
+    "gone": "That connection is gone.",
+    "noBranch": "This step does not branch.",
+    "self": "A step can't lead to itself.",
+    "twoSteps": "Connect two steps on the canvas.",
+    "unknownBranch": "Unknown branch '{{branch}}'."
+  },
+  "context": {
+    "mode": {
+      "last": "Last steps",
+      "none": "None",
+      "previous": "Previous step",
+      "steps": "Pick steps"
+    },
+    "preview": {
+      "last_one": "Sends: the last step that ran (in a loop, every run of it).",
+      "last_other": "Sends: the last {{count}} steps that ran (in a loop, every run of a step).",
+      "none": "Sends nothing from earlier steps.",
+      "nothingBefore": "Nothing leads into this step yet.",
+      "pickSteps": "Pick the steps to send.",
+      "previous": "Sends: the step that ran just before.",
+      "previousOneOf": "Sends: the step that ran just before ({{steps}}).",
+      "steps": "Sends: {{steps}}."
+    }
+  },
+  "contextField": {
+    "codeReads": "Your code reads it as <code>{{key}}</code> in input.json.",
+    "empty": "No steps come before this one yet. Connect one into it to pick it here.",
+    "fewer": "Fewer steps",
+    "howMany": "How many steps",
+    "more": "More steps",
+    "order": "order",
+    "toSend": "Steps to send"
+  },
+  "controls": {
+    "choose": "Choose",
+    "readsAs": "Reads as {{kind}}."
+  },
+  "conversation": {
+    "hint": "Pick another LLM step to continue its conversation instead of starting this step's own.",
+    "memory": "Memory",
+    "notLlm": "{{id}} (not an LLM step)",
+    "own": "This step only",
+    "shareWith": "Share with",
+    "sharedWith": "Shared with: <b>{{names}}</b>"
+  },
+  "details": {
+    "attempt": "Attempt {{attempt}}",
+    "data": "Data",
+    "dataAria": "Execution data",
+    "label": "{{step}} details",
+    "savedToState": "Saved to state",
+    "stateEmpty": {
+      "cancelled": "The step was cancelled, so it saved nothing.",
+      "failed": "The step failed, so it saved nothing.",
+      "none": "This step saved nothing.",
+      "running": "Nothing saved yet — the step is still running.",
+      "waiting": "Nothing saved yet — the step is waiting."
+    }
+  },
+  "draft": {
+    "conflict": {
+      "label": "Changed elsewhere",
+      "tip": "Saved in another tab or window · reload to continue"
+    },
+    "error": {
+      "label": "Not saved",
+      "tip": "The draft couldn't be saved · click to try again"
+    },
+    "live": "live: v{{version}}",
+    "neverPublished": "never published",
+    "saved": {
+      "label": "Saved",
+      "tip": "Draft saved · {{live}}"
+    },
+    "saving": {
+      "label": "Saving…",
+      "tip": "Saving the draft · {{live}}"
+    },
+    "unsaved": {
+      "label": "Unsaved changes",
+      "tip": "Save now · Ctrl S"
+    }
+  },
+  "duration": {
+    "hourMin": "{{hours}}h {{minutes}}m",
+    "minSec": "{{minutes}}m {{seconds}}s",
+    "ms": "{{value}} ms",
+    "s": "{{value}} s"
+  },
+  "edge": {
+    "delete": "Delete connection",
+    "deleteBranch": "Delete the {{branch}} connection",
+    "insert": "Insert a step",
+    "insertHere": "Insert a step here"
+  },
+  "errors": {
+    "approvalSend": "The approval could not be sent.",
+    "catalogue": "The step catalogue could not be loaded.",
+    "changedElsewhere": "This workflow was changed in another tab or window.",
+    "generic": "Something went wrong.",
+    "history": "Could not load the history.",
+    "list": "Your workflows could not be loaded.",
+    "load": "The workflow could not be loaded.",
+    "loadVersion": "Could not load version {{version}}",
+    "noRunToAnswer": "No run to answer.",
+    "noRunToCancel": "No run to cancel.",
+    "notSavedYet": "The workflow isn't saved yet: try again in a moment.",
+    "olderVersions": "Could not load older versions",
+    "pin": "The output could not be pinned.",
+    "publish": "The workflow could not be published.",
+    "publishDraftUnsaved": "The draft couldn't be saved, so nothing was published.",
+    "restoreVersion": "Could not restore version {{version}}",
+    "runCancel": "The run could not be cancelled.",
+    "runLoad": "The run could not be loaded.",
+    "runStart": "The run could not be started.",
+    "secretRemove": "The value could not be removed.",
+    "secretSave": "The value could not be saved.",
+    "signInToRun": "Sign in to run workflows.",
+    "signedOut": "You're signed out.",
+    "testEndedBefore": "The test run ended before this step.",
+    "tools": "The tools could not be loaded.",
+    "unpin": "The pin could not be removed.",
+    "versionInvalid": "This version is invalid."
+  },
+  "fieldShell": {
+    "about": "About {{label}}",
+    "aboutSetting": "About this setting",
+    "issuesInside_one": "issue inside",
+    "issuesInside_other": "issues inside",
+    "required": "(required)",
+    "setCount_one": "{{count}} set",
+    "setCount_other": "{{count}} set"
+  },
+  "form": {
+    "addVariable": "Add variable",
+    "agent": "Agent",
+    "agentHint": "It works with its own tools, model and skills, as in a chat. Later steps read its answer as {{path}}.",
+    "approvals": "Approvals",
+    "arguments": "Arguments",
+    "atLeast": "At least {{low}}.",
+    "atMost": "At most {{high}}.",
+    "badChars": "{{label}} has characters it can't contain.",
+    "between": "Between {{low}} and {{high}}.",
+    "caseDefault": "'default' is the fallback branch's name.",
+    "caseName": "A case needs a name.",
+    "casePattern": "Lower-case letters, digits and _ ; a letter first.",
+    "caseRule": "A case needs at least one rule.",
+    "caseTwice": "Case name '{{name}}' is used twice.",
+    "cases": "Cases",
+    "casesHint": "Tried top to bottom: the first case whose rules hold picks its branch. When none does, the step takes the default branch.",
+    "codeHint": "Tab indents; Esc, then Tab, leaves the editor.",
+    "context": "Data from earlier steps",
+    "contextCount": "Send between {{min}} and {{max}} steps.",
+    "contextIds": "The picked steps must be step ids.",
+    "contextMax_one": "Pick at most {{count}} step.",
+    "contextMax_other": "Pick at most {{count}} steps.",
+    "contextMode": "Pick what to send from earlier steps.",
+    "conversation": "Conversation",
+    "decrease": "Decrease {{label}}",
+    "exclusiveMaximum": "{{label}} must be less than {{max}}.",
+    "exclusiveMinimum": "{{label}} must be more than {{min}}.",
+    "increase": "Increase {{label}}",
+    "keep": "Keep for the next run",
+    "keepHint": "These variables start the next run with this run's values.",
+    "mapValuesText": "Every {{label}} value is text.",
+    "maxCases_one": "At most {{count}} case.",
+    "maxCases_other": "At most {{count}} cases.",
+    "maxEntries_one": "At most {{count}} entry.",
+    "maxEntries_other": "At most {{count}} entries.",
+    "maxKeep_one": "Keep at most {{count}} variable.",
+    "maxKeep_other": "Keep at most {{count}} variables.",
+    "maxLength": "{{label}} is at most {{max}} characters.",
+    "maxRules_one": "At most {{count}} rule.",
+    "maxRules_other": "At most {{count}} rules.",
+    "maximum": "{{label}} is at most {{max}}.",
+    "minEntries_one": "Add at least {{count}} entry.",
+    "minEntries_other": "Add at least {{count}} entries.",
+    "minRules_one": "Add at least {{count}} rule.",
+    "minRules_other": "Add at least {{count}} rules.",
+    "minimum": "{{label}} is at least {{min}}.",
+    "mustBeBoolean": "{{label}} must be on or off.",
+    "mustBeInteger": "{{label}} must be a whole number.",
+    "mustBeMap": "{{label}} must be a set of name → value pairs.",
+    "mustBeNumber": "{{label}} must be a number.",
+    "mustBeSteps": "{{label}} must be a choice of steps.",
+    "mustBeText": "{{label}} must be text.",
+    "mustBeVariables": "{{label}} must be a list of variable names.",
+    "noArguments": "No arguments.",
+    "noVariables": "No variables set.",
+    "noneOf": "No {{label}}.",
+    "notYourAgent": "That isn't an agent of yours. Pick another.",
+    "notYourWorkflow": "That isn't a workflow of yours. Pick another.",
+    "pickAgent": "Pick an agent.",
+    "pickOneOf": "Pick one of: {{options}}.",
+    "pickTool": "Pick a tool.",
+    "pickWorkflow": "Pick a workflow.",
+    "replyFormat": "Reply format",
+    "required": "{{label}} is required.",
+    "ruleNoBraces": "Write the path without braces, e.g. nodes.fetch.output.status.",
+    "ruleOp": "Pick an operator.",
+    "rulePath": "A rule needs a path to test.",
+    "rulePattern": "A path is dotted names: letters, digits, _ . -",
+    "toolHint": "Built-in tools and the tools of your own MCP servers (Plugins › MCP servers).",
+    "variablePlaceholder": "variable"
+  },
+  "graph": {
+    "a11yNode": "Press Enter to show this node's latest execution.",
+    "aria": {
+      "attempt": "attempt {{attempt}}",
+      "last": "last {{status}}",
+      "notRun": "not run",
+      "ranTimes_one": "ran {{count}} time",
+      "ranTimes_other": "ran {{count}} times"
+    },
+    "follow": "Follow",
+    "zoomControls": "Zoom controls"
+  },
+  "header": {
+    "cancelRun": "Cancel run",
+    "deleteWorkflow": "Delete workflow",
+    "moreActions": "More actions",
+    "pauseSchedule": "Pause schedule",
+    "resumeSchedule": "Resume schedule",
+    "run": "Run",
+    "toggleSidebar": "Toggle sidebar",
+    "versionHistory": "Version history"
+  },
+  "history": {
+    "changesFailed": "Could not load this version's changes.",
+    "changesSince": "Changes since version {{n}}.",
+    "changesTo": "Changes from this version to version {{n}}.",
+    "chooseVersion": "Choose a version",
+    "compareWith": "Compare with",
+    "count": {
+      "connections_one": "{{count}} connection",
+      "connections_other": "{{count}} connections",
+      "steps_one": "{{count}} step",
+      "steps_other": "{{count}} steps"
+    },
+    "current": "Current",
+    "dismiss": "Dismiss",
+    "empty": "No history yet",
+    "emptyBody": "Every save of {{name}} is kept here, so you can see what changed and go back to an earlier version.",
+    "field": {
+      "description": "Description",
+      "name": "Name"
+    },
+    "firstVersion": "The first version of {{name}}, as it was created. There is nothing earlier to compare it with.",
+    "footer": "Every save of {{name}} is kept. Restoring one saves it again as a new version; nothing is deleted.",
+    "input": {
+      "default": "default {{value}}",
+      "required": "required"
+    },
+    "kind": {
+      "created": "Created",
+      "restored": "Restored from version {{version}}",
+      "saved": "Saved"
+    },
+    "layoutOnly": "Only the layout changed — the workflow runs the same as version {{n}}.",
+    "loadFailed": "Could not load the history",
+    "loading": "Loading history",
+    "loadingChanges": "Loading changes",
+    "noDiff": "Nothing in the workflow differs from version {{n}}.",
+    "preview": "Preview",
+    "previewing": "Previewing",
+    "renamedTo": "renamed “{{name}}”",
+    "restoreFailed": "Version {{n}} could not be restored",
+    "restoreThis": "Restore this version",
+    "showOlder": "Show older versions",
+    "showOlderToCompare": "Show older versions to compare this one with the version before it.",
+    "stopPreview": "Stop preview",
+    "version": "Version {{n}}",
+    "versions": "Versions"
+  },
+  "ids": {
+    "empty": "The id can't be empty.",
+    "pattern": "Start with a letter; then letters, digits, _ or - (up to 64).",
+    "reserved": "'{{id}}' is reserved.",
+    "taken": "Another node is already called '{{id}}'."
+  },
+  "inputs": {
+    "array": "Enter a JSON array.",
+    "json": "Not valid JSON.",
+    "number": "Enter a number.",
+    "object": "Enter a JSON object.",
+    "required": "Required."
+  },
+  "inputsEditor": {
+    "add": "Add input",
+    "default": "Input {{n}} default",
+    "defaultJson": "Default {{type}} (JSON)",
+    "defaultOptional": "Default (optional)",
+    "description": "Input {{n}} description",
+    "descriptionPlaceholder": "What to enter (shown when running)",
+    "empty": "No inputs: a run starts with nothing to fill in.",
+    "input": "Input {{n}}",
+    "name": "Input {{n}} name",
+    "remove": "Remove input",
+    "removeN": "Remove input {{n}}",
+    "required": "Input {{n}} required",
+    "type": "Input {{n}} type"
+  },
+  "inspector": {
+    "input": "Input settings",
+    "inputHint": "It reads earlier steps through the values in its setup (the {{helper}} helper in a field).",
+    "more": "More options",
+    "nothing": "This step has nothing to set up.",
+    "output": "Output settings",
+    "readAs": "Later steps read it as",
+    "readAsHint": "This name follows the step's name.",
+    "unknownKind": "This kind isn't in the catalogue; its settings can't be edited here."
+  },
+  "issuesPill": {
+    "aria": "{{shown}} {{word}}: show them",
+    "ariaWithWarnings_one": "{{shown}} {{word}}: show them (and {{count}} warning)",
+    "ariaWithWarnings_other": "{{shown}} {{word}}: show them (and {{count}} warnings)",
+    "checking": "Checking…",
+    "fixToPublish_one": "Fix this to publish",
+    "fixToPublish_other": "Fix these to publish",
+    "issueWord_one": "issue",
+    "issueWord_other": "issues",
+    "warningWord_one": "warning",
+    "warningWord_other": "warnings",
+    "warnings": "Warnings · these don't block publishing",
+    "worthALook": "Worth a look · these don't block publishing"
+  },
+  "json": {
+    "copied": "Copied",
+    "copy": "Copy JSON",
+    "copyTitle": "Copy {{title}}",
+    "empty": "Nothing here."
+  },
+  "jsonField": {
+    "invalid": "Not valid JSON yet.",
+    "mustBe": "This must be a JSON {{type}}.",
+    "mustBeList": "This must be a list.",
+    "required": "Type it as JSON (null is fine)."
+  },
+  "keepField": {
+    "empty": "Add a Set step to create variables.",
+    "label": "Variables to keep",
+    "stray": "No Set step writes it."
+  },
+  "map": {
+    "add": {
+      "argument": "Add argument",
+      "entry": "Add entry",
+      "header": "Add header",
+      "input": "Add input",
+      "output": "Add output",
+      "parameter": "Add parameter"
+    }
+  },
+  "mapEditor": {
+    "add": "Add entry",
+    "name": "Entry {{n}} name",
+    "names": "Names for entry {{n}}",
+    "removeN": "Remove entry {{n}}",
+    "repeated": "Used above: not saved.",
+    "secretRename": "Remove the saved value to rename this header.",
+    "value": "Entry {{n}} value"
+  },
+  "memory": {
+    "continue": {
+      "hint": "In a loop, the model sees its previous iterations.",
+      "label": "Remember earlier turns"
+    },
+    "fresh": {
+      "hint": "Each run of this step is a new conversation.",
+      "label": "Start fresh every time"
+    }
+  },
+  "node": {
+    "addNext": "Add the next step",
+    "addOnBranch": "Add a step on {{branch}}",
+    "attempt_one": "Attempt {{attempt}}: retried {{count}} time",
+    "attempt_other": "Attempt {{attempt}}: retried {{count}} times",
+    "branches": "Branches",
+    "deleteNamed": "Delete {{name}}",
+    "issueWord_one": "issue",
+    "issueWord_other": "issues",
+    "issues_one": "{{count}} issue",
+    "issues_other": "{{count}} issues",
+    "offTip": "Turned off: runs pass straight through it",
+    "pinnedTip": "Pinned: test runs use its pinned output (live runs never do)",
+    "ranTimes_one": "Ran {{count}} time",
+    "ranTimes_other": "Ran {{count}} times",
+    "retried": "Retried",
+    "untitled": "Untitled step"
+  },
+  "note": {
+    "delete": "Delete note",
+    "empty": "Empty note",
+    "prompt": "Double-click to write a note.",
+    "text": "Note text (markdown)"
+  },
+  "notes": {
+    "placeholder": "**Note**: what this part does, for whoever edits it next."
+  },
+  "onError": {
+    "continue": "Carry on",
+    "errorPath": "Error path",
+    "stop": "Stop the run"
+  },
+  "output": {
+    "copyScript": "Copy the script",
+    "empty": "Empty.",
+    "noBody": "The response had no body.",
+    "noInput": "This step ran with no input.",
+    "none": "No output.",
+    "script": "Script",
+    "settings": "Settings",
+    "stillRunning": "Still running…"
+  },
+  "palette": {
+    "group": {
+      "ai": "AI",
+      "data": "Data",
+      "developer": "For developers",
+      "flow": "Flow",
+      "output": "Finish",
+      "tools": "Tools",
+      "trigger": "Start"
+    }
+  },
+  "picker": {
+    "add": "Add {{name}}",
+    "addUnavailable": "Add {{name}} (unavailable)",
+    "after": "After {{name}}",
+    "clearSearch": "Clear the search",
+    "close": "Close the steps",
+    "keyAdd": "add",
+    "keyClose": "close",
+    "keyDrag": "drag onto the canvas or a connection",
+    "keyMove": "move",
+    "loading": "Loading steps…",
+    "newStep": "New step",
+    "noMatch": "No step matches “{{query}}”.",
+    "none": "No steps are available.",
+    "search": "Search steps",
+    "searchPlaceholder": "Search steps: http, if, model…",
+    "steps": "Steps",
+    "suggested": "Suggested",
+    "unavailable": "Unavailable"
+  },
+  "pinEditor": {
+    "hint": "Test runs use it instead of running this step. Live runs never do.",
+    "jsonLabel": "Pinned output (JSON)",
+    "outputHint": "Any JSON, up to {{max}} KiB.",
+    "outputToUse": "Output to use",
+    "pin": "Pin this output",
+    "save": "Save pin"
+  },
+  "publish": {
+    "label": "Publish",
+    "labelVersion": "Publish v{{version}}",
+    "publishing": "Publishing…",
+    "tip": {
+      "addStep": "Add a step first: the draft saves itself, then you can publish it",
+      "fixIssues_one": "Fix {{count}} issue to publish",
+      "fixIssues_other": "Fix {{count}} issues to publish",
+      "makeLive": "Make this draft the live version",
+      "makeLiveVersion": "Make this draft the live version (v{{version}})",
+      "nothingNew": "Nothing new to publish · live is version {{version}}",
+      "publishing": "Publishing the draft"
+    }
+  },
+  "result": {
+    "cancelled": "The run was cancelled",
+    "cancelledBody": "It stopped before it finished, so there is no result.",
+    "copy": "Copy the result",
+    "couldntStart": "The run couldn't start",
+    "doneSoFar_one": "{{count}} step done so far. The result shows here when the run finishes.",
+    "doneSoFar_other": "{{count}} steps done so far. The result shows here when the run finishes.",
+    "failed": "The run failed",
+    "failedAtStep": "The run failed at this step",
+    "howItRan": "How it ran",
+    "label": "Run result",
+    "noReason": "No reason was given.",
+    "noResult": "The run finished without a result. Give the End step outputs to see them here.",
+    "openStep": "Open step",
+    "stepsAllSucceeded": "{{steps}} · all succeeded",
+    "stepsFailed_one": "{{steps}} · {{count}} failed",
+    "stepsFailed_other": "{{steps}} · {{count}} failed",
+    "stepsSoFar_one": "{{count}} step so far",
+    "stepsSoFar_other": "{{count}} steps so far",
+    "stoppedBeforeFirst": "The workflow engine stopped it before the first step, so nothing ran. Try running it again.",
+    "versionShort": "v{{n}}"
+  },
+  "rules": {
+    "add": "Add rule",
+    "emptyBranch": "No rules: add one to decide the branch.",
+    "emptyLoop": "No rules: it keeps going until its cap.",
+    "op": {
+      "contains": "contains",
+      "empty": "is empty",
+      "eq": "equals",
+      "exists": "exists",
+      "gt": ">",
+      "gte": "≥",
+      "lt": "<",
+      "lte": "≤",
+      "ne": "does not equal"
+    },
+    "operator": "Rule {{n}} operator",
+    "path": "Rule {{n}} path",
+    "pathPlaceholder": "Value to test",
+    "remove": "Remove rule",
+    "removeN": "Remove rule {{n}}",
+    "rule": "Rule {{n}}",
+    "value": "Rule {{n}} value",
+    "valuePlaceholder": "200, true, text or {{template}}"
+  },
+  "run": {
+    "alreadyLive": "This workflow already has a run in progress. Wait for it to finish, or cancel it.",
+    "failed": "The workflow failed.",
+    "nodeFailed": "The node failed."
+  },
+  "runDialog": {
+    "fillInputs": "Fill in the inputs this workflow takes.",
+    "noInputs": "This workflow takes no inputs.",
+    "optional": "optional",
+    "start": "Start run",
+    "startFailed": "Could not start the run.",
+    "startTest": "Start test run",
+    "titleRun": "Run {{name}}",
+    "titleTest": "Test {{name}}",
+    "type": {
+      "array": "JSON array",
+      "boolean": "Yes / no",
+      "number": "Number",
+      "object": "JSON object",
+      "string": "Text"
+    }
+  },
+  "runPanel": {
+    "label": "Run",
+    "tabs": {
+      "result": "Result",
+      "steps": "Steps"
+    }
+  },
+  "runPicker": {
+    "changeRun": "Run from {{when}}, change run",
+    "changeTest": "Test run from {{when}}, change run",
+    "choose": "Choose a run",
+    "loadMore": "Load more",
+    "runs": "Runs"
+  },
+  "runSettings": {
+    "fewerTries": "Fewer tries",
+    "longer": "Longer timeout",
+    "moreTries": "More tries",
+    "none": "This step always runs as drawn: there is nothing to set here.",
+    "noneNamed": "{{kind}} steps always run as drawn: there is nothing to set here.",
+    "off": "Turn this step off",
+    "offHint": "Runs pass straight through it · D",
+    "onError": {
+      "continue": "Carry on",
+      "errorPath": "Error path",
+      "stop": "Stop the run"
+    },
+    "onErrorHint": {
+      "continue": "Later steps get an empty result; the error is kept with the step.",
+      "errorPath": "The run follows the red “error” path; that step can read the error.",
+      "stop": "The run fails here."
+    },
+    "retry": "Retry if it fails",
+    "retryHint": "For flaky sites and busy models",
+    "shorter": "Shorter timeout",
+    "stillFails": "If it still fails",
+    "timeout": "Timeout",
+    "timeoutAria": "Timeout, in seconds",
+    "timeoutHint": "Default {{def}} s · at most {{max}} s",
+    "tries": "Tries",
+    "triesHint": "The first one included ({{min}}–{{max}})",
+    "wait": "Wait between tries",
+    "waitAria": "Wait between tries, in seconds",
+    "waitHint": "{{min}} to {{max}} seconds",
+    "waitLess": "Wait less",
+    "waitLonger": "Wait longer"
+  },
+  "samples": {
+    "input": "Input",
+    "looking": "Looking for its last output…",
+    "noInput": "Nothing yet. Execute the step to see what it is given.",
+    "noOutput": "No output yet. Execute the step to see one.",
+    "output": "Output",
+    "pinnedOutput": "Pinned output",
+    "usedPin": "It used its pinned output, so it was given nothing."
+  },
+  "schedule": {
+    "kind": {
+      "cron": "Cron",
+      "interval": "Every…",
+      "once": "Once"
+    },
+    "missed": {
+      "once": "Run once",
+      "skip": "Skip it"
+    },
+    "paused": "Paused",
+    "preset": {
+      "daily": "Daily at 08:00",
+      "hourly": "Hourly",
+      "weekdays": "Weekdays at 09:00"
+    },
+    "problem": {
+      "cron": "Enter a cron expression.",
+      "cronMax": "A cron expression is at most {{max}} characters.",
+      "enabled": "Enabled must be on or off.",
+      "interval": "Set how often it runs.",
+      "intervalMax": "The longest interval is 366 days.",
+      "intervalMin": "The shortest interval is 5 minutes.",
+      "intervalWhole": "The interval is a whole number of seconds.",
+      "invalidDateTime": "That isn't a valid date and time.",
+      "kind": "Pick when it runs: once, every…, or on a cron schedule.",
+      "kindWord": {
+        "cron": "cron",
+        "interval": "repeating",
+        "oneOff": "one-off"
+      },
+      "missed": "Pick what happens to a missed run: skip it, or run once.",
+      "onlyField": "A {{kind}} schedule takes only {{field}}; remove {{others}}.",
+      "pickDateTime": "Pick a date and time.",
+      "requiredInput": "A scheduled run can't fill the required input '{{name}}': give it a default in Settings › Inputs, or turn the schedule off.",
+      "spec": "Set when it runs.",
+      "timezone": "Pick a timezone.",
+      "timezoneUnknown": "Unknown timezone — use an IANA name like Europe/Athens.",
+      "unknownField": "Unknown schedule field: {{fields}}."
+    },
+    "withNext": "{{cadence}} · next {{next}}"
+  },
+  "scheduleEditor": {
+    "amount": "Interval amount",
+    "cron": "Cron expression",
+    "cronHint": "Five fields: minute hour day month weekday.",
+    "decrease": "Decrease the interval",
+    "enabled": "Enabled",
+    "increase": "Increase the interval",
+    "intervalHint_one": "At least {{count}} minute. Counted from when the workflow is saved.",
+    "intervalHint_other": "At least {{count}} minutes. Counted from when the workflow is saved.",
+    "missed": "If a run was missed",
+    "missedOnce": "When the platform was down at run time: one run when it is back, however many were missed, then the usual times.",
+    "missedSkip": "When the platform was down at run time: nothing runs for it; the schedule waits for its next time.",
+    "offHint": "Off: the schedule is kept but never fires — the workflow runs only when started.",
+    "offNote": "Off — it won't fire until you turn it on.",
+    "onHint": "On: it fires on this schedule once the workflow is saved.",
+    "presets": "Common schedules",
+    "repeatEvery": "Repeat every",
+    "runAt": "Run at",
+    "runAtHint": "Your local time. A moment that has passed schedules nothing; the workflow can still be run by hand.",
+    "timezone": "Timezone",
+    "timezoneHint": "The expression is read in this zone.",
+    "type": "Schedule type",
+    "unit": "Interval unit"
+  },
+  "schema": {
+    "add": "Add field",
+    "allowedPlaceholder": "Allowed values, e.g. low, medium, high",
+    "descriptionPlaceholder": "What it holds (helps the model)",
+    "editJson": "Edit as JSON",
+    "empty": "No fields yet. Add the fields the model must fill in.",
+    "field": "Reply field {{n}}",
+    "fieldDescription": "Reply field {{n}} description",
+    "fieldName": "Reply field {{n}} name",
+    "fieldRequired": "Reply field {{n}} required",
+    "fieldType": "Reply field {{n}} type",
+    "fieldValues": "Reply field {{n}} allowed values",
+    "fields": "Reply fields",
+    "fieldsHint": "The fields the reply must have.",
+    "jsonHint": "The reply's shape, as JSON Schema.",
+    "kind": {
+      "array": "List (anything)",
+      "arrayBoolean": "List of yes / no",
+      "arrayInteger": "List of whole numbers",
+      "arrayNumber": "List of numbers",
+      "arrayString": "List of text",
+      "boolean": "Yes / no",
+      "choice": "Choice",
+      "integer": "Whole number",
+      "number": "Number",
+      "object": "Object (anything)",
+      "string": "Text"
+    },
+    "namePlaceholder": "name",
+    "nestedHint": "Nested fields: edited as JSON Schema.",
+    "problem": {
+      "name": "Name this field.",
+      "pattern": "Letters, digits and _ only, not starting with a digit.",
+      "twice": "'{{name}}' is used twice."
+    },
+    "remove": "Remove field",
+    "removeField": "Remove reply field {{n}}",
+    "required": "Required",
+    "tooComplex": "This shape has more than the builder can show.",
+    "useBuilder": "Use the builder"
+  },
+  "secretHeader": {
+    "keep": "Keep saved",
+    "nameFirst": "Name the header first.",
+    "paste": "Paste the value · saved write-only",
+    "pasteNew": "Paste the new value",
+    "replace": "Replace",
+    "saved": "Saved",
+    "savedAria": "{{label}}: saved",
+    "valuePlaceholder": "value or {{template}}"
+  },
+  "sections": {
+    "canvas": "canvas",
+    "details": "details",
+    "graph": "graph",
+    "inspector": "inspector",
+    "result": "result",
+    "run": "run",
+    "runPanel": "Run",
+    "timeline": "timeline"
+  },
+  "settings": {
+    "close": "Close the settings",
+    "descriptionPlaceholder": "What it does, for whoever runs it",
+    "email": "Also by email",
+    "emailHint": "To your sign-in address",
+    "inputsHint": "Asked for when a run starts; steps read them as {{example}}.",
+    "inputsHintScheduled": "Asked for when a run starts; steps read them as {{example}}. A scheduled run uses each input's default.",
+    "keepVar": "Keep {{name}} for the next run",
+    "namePlaceholder": "Name this workflow",
+    "notify": {
+      "everyRun": "Every run",
+      "needsMe": "When something needs me",
+      "never": "Never"
+    },
+    "notifyMe": "Notify me",
+    "notifyMeHint": "For runs that start on their own",
+    "notifySaved": "Saved with the workflow. Until notifications are sent, a run that needs you shows in the sidebar and on its run page.",
+    "notifyUnsaved": "Available once the workflow is saved: make a first change and it saves itself.",
+    "problem": {
+      "attempts": "Tries: {{min}} to {{max}}.",
+      "backoff": "The wait between tries: {{min}} to {{max}} seconds.",
+      "connectErrorPath": "Connect the '{{branch}}' path to the step that handles the failure.",
+      "noDisable": "{{label}} steps can't be turned off.",
+      "noRetry": "{{label}} steps can't retry.",
+      "noTimeout": "{{label}} steps have no time limit to set.",
+      "onErrorMode": "{{label}} steps can't use \"{{mode}}\".",
+      "timeout": "The time limit is more than 0 and at most {{max}} seconds."
+    },
+    "setBy": "Set by {{names}}",
+    "subtitle": "Edits apply as you type; Save keeps them.",
+    "varsHint": "A Set step creates one. Kept ones carry over to the next run.",
+    "varsNeedEnd": "Add an End step to keep variables for the next run.",
+    "varsNone": "None yet. A Set step creates one."
+  },
+  "sheet": {
+    "cancelledAt": "Cancelled at {{step}}",
+    "close": "Close the run sheet",
+    "executions_one": "{{count}} execution",
+    "executions_other": "{{count}} executions",
+    "failedAt": "Failed at {{step}}",
+    "notReached_one": "{{count}} step not reached",
+    "notReached_other": "{{count}} steps not reached",
+    "open": "Open the run sheet",
+    "runningAt": "Running · {{step}}",
+    "starting": "Starting…",
+    "tapStep": "tap a step",
+    "waiting": "Waiting for your approval"
+  },
+  "start": {
+    "agent": "Build it with the agent",
+    "agentBody": "Tell the Workflow builder what should happen. It asks what it needs and hands you a draft to review.",
+    "artPrompt": "every morning…",
+    "back": "Automations",
+    "blank": "Blank workflow",
+    "blankBody": "An empty canvas. Pick how it starts, then add steps.",
+    "subtitle": "Draw it on the canvas, or let the agent build it. Nothing runs until you save it.",
+    "templates": "Or start from a template",
+    "title": "New workflow"
+  },
+  "starter": {
+    "category": {
+      "Engineering": "Engineering",
+      "Personal": "Personal",
+      "Research": "Research",
+      "Support": "Support"
+    },
+    "digest": {
+      "blurb": "Search the topics you follow and get one short, sourced brief.",
+      "description": "Searches the topics you follow and writes one short, sourced brief.",
+      "inputs": {
+        "topics": "What to search for."
+      },
+      "name": "Daily news digest",
+      "steps": {
+        "brief": "Write the brief",
+        "done": "Done",
+        "search": "Search the web",
+        "start": "Every day at 08:00"
+      },
+      "uses": "A web search tool"
+    },
+    "post": {
+      "blurb": "A model drafts the post; nothing goes out until you approve it.",
+      "description": "Drafts a post and sends it only after you approve it.",
+      "inputs": {
+        "topic": "What the post is about."
+      },
+      "messages": {
+        "approve": "Post this?"
+      },
+      "name": "Approve before posting",
+      "steps": {
+        "approve": "Approve the post",
+        "draft": "Draft the post",
+        "dropped": "Not posted",
+        "post": "Post it",
+        "posted": "Posted",
+        "start": "Run by hand"
+      },
+      "uses": "A posting tool (Slack, Linear…)"
+    },
+    "report": {
+      "blurb": "Python crunches the numbers, a model writes the story.",
+      "description": "Reads a sheet, crunches the numbers in Python and writes the week's report.",
+      "inputs": {
+        "csv_url": "A CSV export of the sheet."
+      },
+      "name": "Weekly report from a sheet",
+      "steps": {
+        "crunch": "Crunch the numbers",
+        "done": "Done",
+        "sheet": "Read the sheet",
+        "start": "Mondays at 09:00",
+        "write": "Write the report"
+      },
+      "uses": "A CSV link · the sandbox"
+    },
+    "triage": {
+      "blurb": "A model sorts new tickets; urgent ones open an issue after you approve.",
+      "description": "Sorts new tickets; urgent ones open an issue after you approve.",
+      "inputs": {
+        "tickets_url": "Where the new tickets are listed (JSON)."
+      },
+      "messages": {
+        "approve": "Open an issue for the urgent tickets?"
+      },
+      "name": "Triage support tickets",
+      "steps": {
+        "approve": "Approve the issue",
+        "done": "Done",
+        "is_urgent": "Anything urgent?",
+        "open_issue": "Open an issue",
+        "sort": "Sort the tickets",
+        "start": "Every 15 minutes",
+        "tickets": "Read new tickets"
+      },
+      "uses": "Your helpdesk API · an issue tracker tool"
+    },
+    "watch": {
+      "blurb": "Fetch a page every hour and tell you only when it really changed.",
+      "description": "Fetches a page every hour and says what changed, only when it did.",
+      "inputs": {
+        "url": "The page to watch."
+      },
+      "name": "Watch a page for changes",
+      "steps": {
+        "changed": "Changed?",
+        "page": "Read the page",
+        "remember": "Remember the page",
+        "report": "Report the change",
+        "start": "Every hour",
+        "summary": "Say what changed",
+        "unchanged": "No change"
+      },
+      "uses": "Any public URL"
+    }
+  },
+  "starts": {
+    "manualHint": "Starts when you press Run. Add inputs in the workflow's settings to be asked for them first.",
+    "webhook": "Webhook",
+    "webhookBlurb": "When another app calls this workflow's address. Not available yet.",
+    "workflowBlurb": "When another of your workflows finishes. Comes in a later update."
+  },
+  "stateWrite": {
+    "added": "Added",
+    "messages_one": "{{count}} message added to the conversation.",
+    "messages_other": "{{count}} messages added to the conversation.",
+    "result": "Its result. Later steps read it from here.",
+    "resultLooped": "Its result. Also kept as Run {{iteration}} ({{path}}), so later steps can read every run.",
+    "saved": "Saved",
+    "set": "Set"
+  },
+  "status": {
+    "cancelled": "Cancelled",
+    "failed": "Failed",
+    "pinned": "Pinned",
+    "queued": "Queued",
+    "running": "Running",
+    "skipped": "Skipped",
+    "succeeded": "Succeeded",
+    "waiting": "Waiting",
+    "waitingApproval": "Waiting for approval"
+  },
+  "stepDetail": {
+    "afterRetries_one": "after {{count}} retry",
+    "afterRetries_other": "after {{count}} retries",
+    "allSteps": "All steps",
+    "execute": "Execute this step",
+    "executeButton": "Execute",
+    "executeHint": "This step alone, with the earlier steps' last outputs",
+    "next": "Next step",
+    "openStep": "Open {{step}}",
+    "pin": "Pin its output",
+    "pinHint": "Test runs reuse this output; live runs never do",
+    "previous": "Previous step",
+    "ranTimes": "Ran {{count}}×",
+    "rerun": "Re-run from here",
+    "rerunBody": "A new test run starts here on the draft and reuses what the steps before it produced. This run stays as it was.",
+    "rerunButton": "Re-run",
+    "rerunConfirm": "Re-run from “{{step}}”?",
+    "rerunHint": "A test run that reuses this run up to here",
+    "runsOfStep": "Runs of this step",
+    "test": "Test",
+    "testHint": "Test runs use the draft and your pinned outputs.",
+    "took": "took {{branch}}"
+  },
+  "stepWizard": {
+    "close": "Close the step editor",
+    "name": "Step name",
+    "next": "Next step in the workflow",
+    "nextTip": "Next step in the workflow · {{n}} of {{total}}",
+    "prev": "Previous step in the workflow",
+    "prevTip": "Previous step in the workflow · {{n}} of {{total}}"
+  },
+  "summary": {
+    "approved": "Approved",
+    "branchTaken": "Branch taken",
+    "copyUrl": "Copy URL",
+    "exit": "Exit {{code}}",
+    "headers": "Response headers",
+    "httpError": "Error",
+    "jsonAnswer": "JSON answer",
+    "lines_one": "{{count}} line",
+    "lines_other": "{{count}} lines",
+    "noConsole": "no console output",
+    "noDecision": "No decision",
+    "none": "none",
+    "pass": "pass {{iteration}}",
+    "plainText": "Text",
+    "ranInSandbox": "ran {{duration}} in the sandbox",
+    "rejected": "Rejected",
+    "response": "Response",
+    "size": "Size",
+    "stderr": "stderr",
+    "stdout": "stdout",
+    "textAnswer": "Text answer",
+    "toolCalls_one": "{{count}} tool call",
+    "toolCalls_other": "{{count}} tool calls",
+    "tree": {
+      "answer": "Answer",
+      "output": "Output",
+      "responseBody": "Response body",
+      "result": "Result",
+      "runInputs": "Run inputs",
+      "startedBy": "Started by"
+    },
+    "type": "Type",
+    "variablesWritten": "Variables written",
+    "waited": "Waited"
+  },
+  "templateField": {
+    "insertValue": "Insert a value from the run",
+    "more": "More",
+    "nothing": "Nothing to read yet: declare inputs in the workflow's settings, add a Set step, or connect a step before this one.",
+    "pickValue": "Pick a value to check",
+    "search": "Search data"
+  },
+  "templates": {
+    "cantRead": "This field can't read '{{path}}'",
+    "everyRun": "Every run",
+    "field": {
+      "answer": "Answer",
+      "body": "Body",
+      "case": "Chosen case",
+      "comment": "Comment",
+      "contentType": "Content type",
+      "continue": "Continues",
+      "decision": "Decision",
+      "durationMs": "Duration (ms)",
+      "exitCode": "Exit code",
+      "iteration": "Iteration",
+      "messages": "Conversation",
+      "model": "Model",
+      "ok": "Succeeded",
+      "result": "Result",
+      "status": "Status code",
+      "stderr": "Errors",
+      "stdout": "Printed output",
+      "url": "URL",
+      "waitedSeconds": "Seconds waited"
+    },
+    "groupInputs": "Run inputs",
+    "groupVariables": "Variables",
+    "hint": {
+      "any": "any",
+      "list": "list",
+      "number": "number",
+      "object": "object",
+      "text": "text",
+      "textOrObject": "text / object",
+      "yesNo": "yes / no"
+    },
+    "run": "Run {{index}}",
+    "sectionLast": "Last run",
+    "sectionRuns": "Runs",
+    "sourceInput": "Run input",
+    "sourceState": "Variable",
+    "wholeResult": "Whole result"
+  },
+  "test": {
+    "noFinishedRun": "Run from here continues a finished run, and this workflow has none yet. Run a test first.",
+    "pinInvalid": "Not valid JSON yet.",
+    "pinTooLarge": "Too large to pin: {{size}} KiB of JSON, at most {{max}} KiB.",
+    "pinType": "Type the output as JSON (null is fine).",
+    "sample": {
+      "fromRun": "From the run {{when}}",
+      "fromTestRun": "From the test run {{when}}",
+      "justNow": "Ran just now",
+      "looking": "Looking for its last output…",
+      "notRun": "Not run yet",
+      "running": "Running…",
+      "starting": "Starting a test run…"
+    },
+    "startFailed": "The test run could not be started.",
+    "unsavedDraft": "The draft couldn't be saved, so the test didn't start.",
+    "what": {
+      "continued": "From {{step}} (continued)",
+      "draft": "Draft",
+      "from": "From {{step}}",
+      "step": "Step {{step}}"
+    }
+  },
+  "testSection": {
+    "cantPin": "This kind of step chooses a path, so it can't be pinned",
+    "hint": "Try this step alone, with the earlier steps' last outputs.",
+    "pinFromRun": "Test runs use this output; live runs never do",
+    "pinNeedsOutput": "Execute the step first, or type an output on Output & input",
+    "pinTyped": "Test runs use the output you typed; live runs never do"
+  },
+  "time": {
+    "hoursAgo_one": "{{count}} h ago",
+    "hoursAgo_other": "{{count}} h ago",
+    "justNow": "just now",
+    "minutesAgo_one": "{{count}} min ago",
+    "minutesAgo_other": "{{count}} min ago"
+  },
+  "timeline": {
+    "executions": "Executions",
+    "followLive": "Follow live",
+    "label": "Execution timeline",
+    "noExecutions": "This run has no executions.",
+    "steps": "Steps",
+    "waitingFirst": "Waiting for the first node to start…"
+  },
+  "toolArgs": {
+    "addOptional": "Add optional argument",
+    "default": "{{value}} (default)",
+    "noArgs": "This tool takes no arguments.",
+    "noMatch": "Nothing matches.",
+    "noneNeeded": "No arguments needed. Add optional ones below.",
+    "optional": "Optional arguments",
+    "removeNamed": "Remove {{name}}",
+    "search": "Search arguments",
+    "unknown": "unknown",
+    "unknownHint": "This tool doesn't take this argument."
+  },
+  "toolCalls": {
+    "none": "No tool calls."
+  },
+  "toolField": {
+    "choose": "Choose a tool",
+    "goneNote": "This tool isn't available any more. Pick another.",
+    "keptNote": "Server tools can't be listed right now; this tool is kept.",
+    "loadFailed": "The tool list couldn't be loaded.",
+    "loading": "Loading tools…",
+    "noMatch": "No tools match.",
+    "noTools": "No tools are available.",
+    "none": "No tool picked",
+    "retry": "Retry",
+    "search": "Search tools",
+    "serverUnavailable": "Its tools can't be listed right now.",
+    "serversUnavailable": "Server tools can't be listed right now.",
+    "tools": "Tools"
+  },
+  "tools": {
+    "category": {
+      "change": "Changes",
+      "destructive": "Can delete",
+      "read": "Reads"
+    },
+    "groupBuiltin": "Built-in",
+    "server": {
+      "changed": "Its tools changed: review them in Plugins",
+      "failed": "Not answering",
+      "overRunCap": "Over the server limit",
+      "refused": "Refused the connection",
+      "timeout": "Timed out",
+      "tooManyTools": "Has too many tools",
+      "unavailable": "Not available right now"
+    }
+  },
+  "tree": {
+    "item": "Item {{index}}",
+    "showAll_one": "Show all {{count}}",
+    "showAll_other": "Show all {{count}}",
+    "showLess": "Show less",
+    "showMore": "Show more",
+    "showMoreChars_one": "Show more · {{chars}} char",
+    "showMoreChars_other": "Show more · {{chars}} chars",
+    "showNextMore_one": "Show {{count}} more",
+    "showNextMore_other": "Show {{count}} more",
+    "shownOf": "{{shown}} of {{total}}"
+  },
+  "trigger": {
+    "manual": "Manual",
+    "schedule": "Schedule"
+  },
+  "validate": {
+    "addEnd": "Add an End step: it says what the run returns.",
+    "addTrigger": "Add a trigger: it is where a run starts.",
+    "branchGone": "Branch '{{branch}}' no longer exists.",
+    "branchTwice": "Branch '{{branch}}' leads to two steps.",
+    "connectedTwice": "These steps are connected twice.",
+    "cycle": "Cycle {{cycle}} doesn't go through a loop's 'continue'.",
+    "defaultType": "The default must be of type {{type}}.",
+    "descriptionMax": "The description is at most {{max}} characters.",
+    "edgeMissingStep": "Connection {{index}} joins a step that doesn't exist.",
+    "endNoOut": "An end step has no way out.",
+    "idPattern": "Start the id with a letter; then letters, digits, _ or -.",
+    "idTaken": "Id '{{id}}' is used by another step.",
+    "identifier": "'{{name}}': letters, digits and _ only, not starting with a digit.",
+    "inputName": "An input needs a name.",
+    "inputTwice": "Input '{{name}}' is declared twice.",
+    "intoTrigger": "Nothing may lead into the trigger.",
+    "jsonSchema": "Give the JSON output a schema.",
+    "keptTwice": "'{{name}}' is kept more than once.",
+    "kindUnavailable": "{{label}} steps can't run on this server.",
+    "labelMax": "The label is at most {{max}} characters.",
+    "loopContinue": "A loop needs a 'continue' connection back into its body.",
+    "maxEdges": "A workflow has at most {{max}} connections.",
+    "maxInputs": "At most {{max}} inputs.",
+    "maxSteps": "A workflow has at most {{max}} steps.",
+    "name": "Give the workflow a name.",
+    "nameMax": "The name is at most {{max}} characters.",
+    "needBranch": "Its connections need a branch: {{branches}}.",
+    "noBranch": "'{{id}}' does not branch.",
+    "notAStep": "'{{step}}' is not a step in this workflow.",
+    "notLlmStep": "'{{thread}}' is not an LLM step in this workflow.",
+    "notVariable": "'{{name}}' is not a variable: no Set step writes it.",
+    "oneTrigger": "A workflow has exactly one trigger.",
+    "ownContext": "A step can't use its own output as context.",
+    "pickType": "Pick a type.",
+    "reservedKey": "'{{key}}' is reserved for the data from earlier steps.",
+    "undeclaredInput": "'{{path}}' reads an undeclared input '{{name}}'.",
+    "unknownKind": "Unknown step kind '{{kind}}'.",
+    "unknownStep": "'{{path}}' reads an unknown step '{{name}}'.",
+    "unreachable": "Not reachable from the trigger: connect something into it."
+  },
+  "valuePanel": {
+    "copyAs": "Copy {{title}} as JSON",
+    "empty": "Nothing here.",
+    "showAs": "Show {{title}} as"
+  },
+  "values": {
+    "items_one": "{{count}} item",
+    "items_other": "{{count}} items",
+    "keys_one": "{{count}} key",
+    "keys_other": "{{count}} keys",
+    "loose": {
+      "boolean": "true/false",
+      "empty": "empty",
+      "list": "a list",
+      "number": "a number",
+      "object": "an object",
+      "template": "text with placeholders",
+      "text": "text"
+    },
+    "no": "No",
+    "notType": "That isn't a {{type}}.",
+    "writeBoolean": "Write true or false.",
+    "writeJson": "Write valid JSON for a {{type}}.",
+    "yes": "Yes"
+  },
+  "view": {
+    "resizePanel": "Resize the run panel",
+    "tabs": {
+      "input": "Input",
+      "output": "Output",
+      "saved": "Saved",
+      "toolCalls": "Tool calls"
+    },
+    "valueMode": {
+      "raw": "Raw JSON",
+      "tree": "Tree"
+    }
+  },
+  "viewPage": {
+    "cancelFailed": "Could not cancel the run",
+    "copyFailed": "Could not copy",
+    "deleteBody": "Its versions and its whole run history go with it. Live runs are cancelled. This can't be undone.",
+    "deleteFailed": "The workflow wasn't deleted",
+    "deleteTitle": "Delete “{{name}}”?",
+    "deleteTitleUnnamed": "Delete this workflow?",
+    "deleted": "Workflow deleted",
+    "loadingGraph": "Loading graph",
+    "loadingRun": "Loading the run",
+    "noDefinition": "This workflow has no definition yet.",
+    "outputCopied": "Step output copied",
+    "pauseFailed": "Could not pause the schedule",
+    "resumeFailed": "Could not resume the schedule",
+    "runIdCopied": "Run ID copied",
+    "testRunTip": "Not live yet: this runs a test of the draft"
+  },
+  "viewStates": {
+    "loadError": "This workflow could not be opened",
+    "loading": "Loading workflow",
+    "noRuns": "No runs yet",
+    "noRunsLong": "Run the workflow to watch each node light up as it works. Every run is kept, with each step's input, output and tool calls, so you can come back to it later.",
+    "noRunsShort": "Run it to watch each step light up.",
+    "runNow": "Run it now"
+  },
+  "wizard": {
+    "settings": {
+      "general": "General",
+      "inputs": "Inputs",
+      "notify": "Notifications",
+      "vars": "Variables"
+    },
+    "step": {
+      "data": "Output & input",
+      "runs": "When it runs",
+      "schedule": "Schedule",
+      "setup": "Setup",
+      "starts": "Starts",
+      "test": "Test",
+      "workflow": "Workflow"
+    }
+  },
+  "workflowPicker": {
+    "find": "Find a workflow…",
+    "gone": "That workflow doesn't exist any more. Pick one of your workflows.",
+    "live": "Live · v{{n}}",
+    "loadFailed": "Your workflows couldn't be loaded.",
+    "loading": "Loading your workflows…",
+    "noMatch": "No workflow matches.",
+    "none": "You have no other workflows yet.",
+    "notLive": "Not live yet",
+    "notLiveNote": "It isn't live yet: only its live runs start this one.",
+    "pick": "Pick a workflow",
+    "self": "A workflow can't start after itself. Pick another.",
+    "yours": "Your workflows"
+  },
+  "ws": {
+    "addNoteTip": "Add a note",
+    "addNoteTipBody": "Markdown for whoever edits this next. Never run, never connected.",
+    "addStep": "Add step",
+    "addStepTip": "Add a step",
+    "addStepTipBody": "After the picked step. Or drag one from the list onto the canvas or a connection.",
+    "cantConnect": "Can't connect these",
+    "cantPlace": "Can't add it there",
+    "clearBody": "Every step and connection is removed. Undo (Ctrl+Z) brings them back until you leave.",
+    "clearTitle": "Clear the canvas?",
+    "closeHistory": "Close the history",
+    "commands": "Commands",
+    "conflictBody": "It was saved in another tab or window after you opened it, so your edits here stopped saving. Reload to continue from the newest draft; edits made here since the last save are dropped.",
+    "conflictTitle": "This workflow changed elsewhere",
+    "discard": "Discard",
+    "discardBody": "The draft from the chat, its test runs and its trigger are deleted. This can't be undone.",
+    "discardFailed": "The draft wasn't discarded",
+    "discardTitle": "Discard this draft?",
+    "discarded": "Draft discarded",
+    "draftSaveFailed": "The draft wasn't saved",
+    "draftSaved": "Draft saved",
+    "draftSavedBody": "It's with your workflows now. Publish it to make it run.",
+    "editStep": "Edit step",
+    "editTheStep": "Edit the step",
+    "everythingElse": "Everything else",
+    "historySubtitle": "Every publish is a version. Runs use the live one.",
+    "keepEditing": "Keep editing",
+    "leave": "Leave",
+    "leaveBody": "Your latest edits haven't reached the server yet. If you leave now, the builder still tries to save them on the way out.",
+    "leaveTitle": "Leave before your changes are saved?",
+    "loadingCanvas": "Loading the canvas",
+    "notNow": "Not now",
+    "notPinned": "Not pinned",
+    "notPublished": "Not published",
+    "notUnpinned": "Not unpinned",
+    "nothingToPin": "Nothing to pin yet",
+    "nothingToPinBody": "Execute the step first, or type an output on its Output & input.",
+    "nothingToPublish": "Nothing new to publish",
+    "notifyFailed": "The notification setting wasn't saved",
+    "openNamed": "Open {{name}}",
+    "pinned": "Pinned {{name}}'s output",
+    "pinnedBody": "Test runs use it; live runs never do.",
+    "previewFailed": "Version {{n}} could not be loaded.",
+    "previewLabel": "Version {{n}}, read-only",
+    "publishFailed": "The workflow wasn't published",
+    "published": "Published version {{n}}",
+    "publishedBody": "Run ▸ and the schedule use it now. Keep editing: the draft stays separate.",
+    "reload": "Reload",
+    "reloadFailed": "Couldn't reload",
+    "reloadFailedBody": "The workflow couldn't be read. Try again in a moment.",
+    "replaceDraft": "Replace the draft",
+    "restore": "Restore",
+    "restoreBody": "Version {{n}} replaces the draft you are editing. Nothing changes for runs or the schedule until you publish, and every version stays in the history.",
+    "restoreBodyLive": "Version {{n}} replaces the draft you are editing. Nothing changes for runs or the schedule until you publish (version {{live}} stays live), and every version stays in the history.",
+    "restoreTitle": "Restore version {{n}} into the draft?",
+    "restoreUnpublished": "The draft's unpublished changes will be replaced.",
+    "restored": "Version {{n}} is in the draft",
+    "restoredBody": "It isn't live until you publish. Every version is still in the history.",
+    "settings": "Workflow settings",
+    "testNotStarted": "The test didn't start",
+    "thisWorkflow": "this workflow",
+    "unavailable": "{{name}} is unavailable",
+    "unavailableBody": "This step can't run on this server.",
+    "unpinned": "Unpinned {{name}}",
+    "versionLive": "Version {{n}} is live."
+  },
+  "zoom": {
+    "in": "Zoom in",
+    "label": "Zoom",
+    "out": "Zoom out"
+  }
+}

@@ -3,6 +3,7 @@
  * draft between two messages, and how the server's refusal of a draft (a 422,
  * shaped like a create's or an update's) is read.
  */
+import { i18n } from "@/shared/lib/i18n";
 import { ApiError } from "@/shared/lib/http";
 import { CustomAgentValidationSchema } from "@/shared/lib/schemas";
 import type { AgentIssue, AgentTrialStartRequest } from "@/shared/lib/types";
@@ -35,10 +36,10 @@ export function trialRefusal(error: unknown): TrialRefusal | null {
   const message =
     typeof raw === "string" && raw.trim()
       ? raw
-      : (issues[0]?.message ?? errors[0] ?? "The server refused this draft.");
+      : (issues[0]?.message ?? errors[0] ?? i18n.t("agents:tryIt.errors.refused"));
   return { message, issues, errors };
 }
 
 /** A failure's message for the panel, whatever was thrown. */
 export const trialErrorMessage = (error: unknown): string =>
-  error instanceof Error && error.message ? error.message : "The message could not be sent.";
+  error instanceof Error && error.message ? error.message : i18n.t("agents:tryIt.errors.notSent");

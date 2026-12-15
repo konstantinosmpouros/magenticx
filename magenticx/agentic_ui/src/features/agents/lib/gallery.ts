@@ -1,4 +1,5 @@
 import type { Agent, CustomAgentSummary, MyAgent } from "@/shared/lib/types";
+import { i18n } from "@/shared/lib/i18n";
 import { modelLabel } from "./agentSpec";
 
 /**
@@ -9,11 +10,14 @@ import { modelLabel } from "./agentSpec";
 
 export type GalleryScope = "all" | "mine" | "platform";
 
-export const GALLERY_SCOPES: { id: GalleryScope; label: string }[] = [
-  { id: "all", label: "All" },
-  { id: "mine", label: "Mine" },
-  { id: "platform", label: "Platform" },
-];
+export const GALLERY_SCOPES: readonly GalleryScope[] = ["all", "mine", "platform"];
+
+/** Each scope's label key in the "agents" namespace, resolved at render. */
+export const GALLERY_SCOPE_KEYS = {
+  all: "gallery.scope.all",
+  mine: "gallery.scope.mine",
+  platform: "gallery.scope.platform",
+} as const satisfies Record<GalleryScope, string>;
 
 export type AgentCard = {
   agent: Agent;
@@ -66,8 +70,6 @@ export function filterAgentCards(
   });
 }
 
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
-
 /**
  * A custom card's facts, dropping anything the summary did not supply: a
  * missing count is left out rather than shown as a zero it may not be. Zero
@@ -81,13 +83,13 @@ export function cardFacts(
   const facts: string[] = [];
   if (summary.model) facts.push(modelLabel(summary.model, models));
   if (typeof summary.toolCount === "number") {
-    facts.push(plural(summary.toolCount, "tool", "tools"));
+    facts.push(i18n.t("agents:gallery.facts.tools", { count: summary.toolCount }));
   }
   if (typeof summary.skillCount === "number" && summary.skillCount > 0) {
-    facts.push(plural(summary.skillCount, "skill", "skills"));
+    facts.push(i18n.t("agents:gallery.facts.skills", { count: summary.skillCount }));
   }
   if (typeof summary.subagentCount === "number" && summary.subagentCount > 0) {
-    facts.push(plural(summary.subagentCount, "sub-agent", "sub-agents"));
+    facts.push(i18n.t("agents:gallery.facts.subagents", { count: summary.subagentCount }));
   }
   return facts;
 }

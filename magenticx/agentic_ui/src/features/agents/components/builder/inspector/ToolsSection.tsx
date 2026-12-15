@@ -1,4 +1,5 @@
 import { useMemo, type MouseEvent } from "react";
+import { Trans, useTranslation } from "react-i18next";
 import { AlertTriangle, Loader2, RotateCw, Trash2, Wrench } from "lucide-react";
 
 import { cn } from "@/shared/lib/utils";
@@ -18,15 +19,7 @@ import {
   FilterSummary,
   ToolGroupCard,
 } from "@/features/agents/components/tools/ToolGroupList";
-import { ToolsSearchBar, type ShowOption, type SourceWords } from "@/features/agents/components/tools/ToolsFilter";
-
-const TOOLS_SHOW: ShowOption[] = [
-  { id: "all", label: "All", summary: "All tools" },
-  { id: "on", label: "On", summary: "Showing tools that are on" },
-  { id: "off", label: "Off", summary: "Showing tools that are off" },
-];
-const TOOLS_SUMMARIES = { on: TOOLS_SHOW[1].summary, off: TOOLS_SHOW[2].summary };
-const SERVER_WORDS: SourceWords = { heading: "Server", all: "All servers", find: "Find a server" };
+import { ToolsSearchBar } from "@/features/agents/components/tools/ToolsFilter";
 
 /**
  * The main agent's Tools tab: the tools of the user's own MCP servers, each
@@ -47,13 +40,18 @@ const SERVER_WORDS: SourceWords = { heading: "Server", all: "All servers", find:
 export function ToolsSection() {
   const { draft, dispatch, catalogs, issuesFor, mcp } = useBuilder();
   const issues = issuesFor(ROOT_UID, "tools");
-  const groups = useMemo(() => toolsTabGroups(mcp.servers), [mcp.servers]);
-  const filter = useToolGroupFilter(groups, { summaries: TOOLS_SUMMARIES });
+  const { t } = useTranslation("agents");
+  const groups = useMemo(() => toolsTabGroups(mcp.servers, t), [mcp.servers, t]);
+  const filter = useToolGroupFilter(groups, { kind: "use" });
 
   const openPlugins = (event: MouseEvent) => {
     event.preventDefault();
     mcp.openPlugins();
   };
+  // The "Plugins" link inside a translated sentence (`<plugins>…</plugins>`).
+  const pluginsTag = (
+    <a href={mcp.pluginsHref} onClick={openPlugins} className="font-medium text-primary hover:underline focus-ring" />
+  );
 
   return (
     <div data-tour="agent-tools" className="flex flex-col gap-4">
@@ -65,10 +63,10 @@ export function ToolsSection() {
           <AlertTriangle className="mt-0.5 h-4 w-4 flex-shrink-0 text-destructive" aria-hidden />
           <div className="min-w-0 flex-1">
             <p className="text-[13px] font-semibold text-foreground">
-              The agent is saved, but these tool choices aren&apos;t yet
+              {t("inspector.tools.saveFailed")}
             </p>
             <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
-              Until they are, its MCP tools stay as they were.
+              {t("inspector.tools.saveFailedBody")}
             </p>
           </div>
           <button
@@ -82,7 +80,7 @@ export function ToolsSection() {
             ) : (
               <RotateCw className="h-3.5 w-3.5" aria-hidden />
             )}
-            Retry
+            {t("inspector.retry")}
           </button>
         </div>
       ) : null}
@@ -90,22 +88,17 @@ export function ToolsSection() {
       <div>
         <div className="flex items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-2">
-            <h3 className="text-[15px] font-semibold text-foreground">Tools</h3>
-            <HelpTip label="Tools" contentClassName={PREMIUM_MENU_CLASS}>
-              <p>
-                Tools come from the MCP servers you add in Plugins. What you switch on here is saved
-                for you, for this agent, once it is created or committed. It is not written into the
-                agent&apos;s definition, so a shared or exported agent never points at your servers.
-              </p>
+            <h3 className="text-[15px] font-semibold text-foreground">{t("fields.tools")}</h3>
+            <HelpTip label={t("fields.tools")} contentClassName={PREMIUM_MENU_CLASS}>
+              <p>{t("inspector.tools.help")}</p>
             </HelpTip>
           </div>
           <span className="flex-shrink-0 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-medium tabular-nums text-primary">
-            {mcp.onCount} on
+            {t("tools.onCount", { count: mcp.onCount })}
           </span>
         </div>
         <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-          Your MCP servers&apos; tools start off. Switch on the ones this agent may use. They&apos;re
-          saved with the agent and show up in Approvals.
+          {t("inspector.tools.intro")}
         </p>
       </div>
       <div id={fieldId(ROOT_UID, "tools")} tabIndex={-1} className="focus-visible:outline-none">
@@ -118,41 +111,42 @@ export function ToolsSection() {
           onQuery={filter.setQuery}
           show={filter.show}
           onShow={filter.setShow}
-          showOptions={TOOLS_SHOW}
+          showOptions={filter.showOptions}
           sources={groups}
-          sourceWords={SERVER_WORDS}
+          sourceWords={filter.sourceWords}
           picked={filter.picked}
           onPicked={filter.setPicked}
         />
       ) : null}
       <FilterSummary words={filter.words} count={filter.shownCount} onClear={filter.clearFilters} />
 
-      <section aria-label="MCP servers" className="flex flex-col gap-2">
-        <Eyebrow title="MCP servers" aside={groups.length ? `${groups.length} added` : null} />
+      <section aria-label={t("tools.mcpServers")} className="flex flex-col gap-2">
+        <Eyebrow
+          title={t("tools.mcpServers")}
+          aside={groups.length ? t("tools.addedCount", { count: groups.length }) : null}
+        />
         {mcp.loading ? (
-          <div className="flex flex-col gap-2" aria-busy="true" aria-label="Loading your MCP servers">
+          <div className="flex flex-col gap-2" aria-busy="true" aria-label={t("inspector.tools.loadingServers")}>
             {[0, 1, 2].map((i) => (
               <Skeleton key={i} className="h-[4.25rem] rounded-2xl" />
             ))}
           </div>
         ) : mcp.failed ? (
           <EmptyNote>
-            Your MCP servers couldn&apos;t be loaded.{" "}
+            {t("inspector.tools.loadFailed")}{" "}
             <button type="button" onClick={mcp.retry} className="font-medium text-primary hover:underline focus-ring">
-              Try again
+              {t("inspector.tryAgain")}
             </button>
           </EmptyNote>
         ) : !groups.length ? (
           <EmptyNote>
-            You haven&apos;t added an MCP server yet. Add one in{" "}
-            <a href={mcp.pluginsHref} onClick={openPlugins} className="font-medium text-primary hover:underline focus-ring">
-              Plugins
-            </a>
-            , then switch its tools on here.
+            <Trans t={t} i18nKey="tools.noServers" components={{ plugins: pluginsTag }} />
           </EmptyNote>
         ) : !filter.shown.length ? (
           <EmptyNote>
-            {filter.query.trim() ? `No tool matches “${filter.query.trim()}”.` : "No tool fits these filters."}
+            {filter.query.trim()
+              ? t("tools.noMatch", { query: filter.query.trim() })
+              : t("tools.noFilterMatch")}
           </EmptyNote>
         ) : (
           <ul className="flex flex-col gap-2">
@@ -164,9 +158,15 @@ export function ToolsSection() {
                 open={filter.isOpen(group)}
                 onToggleOpen={() => filter.toggleOpen(group.id)}
                 word="on"
-                rowLabel={(row) => `${row.name}: ${row.on ? "on" : "off"} for this agent`}
+                rowLabel={(row) =>
+                  row.on
+                    ? t("tools.rowOnForAgent", { name: row.name })
+                    : t("tools.rowOffForAgent", { name: row.name })
+                }
                 groupLabel={(state) =>
-                  `${group.name}: ${state === "on" ? "switch every tool off" : "switch every tool on"}`
+                  state === "on"
+                    ? t("tools.switchAllOff", { name: group.name })
+                    : t("tools.switchAllOn", { name: group.name })
                 }
                 onSetRows={mcp.setToolsOn}
                 pluginsHref={mcp.pluginsHref}
@@ -185,22 +185,32 @@ export function ToolsSection() {
         />
       ) : null}
 
-      <section aria-label="Built-in tools" className="flex flex-col gap-2">
-        <Eyebrow title="Built-in" aside="always on" />
+      <section aria-label={t("approvals.builtInTools")} className="flex flex-col gap-2">
+        <Eyebrow title={t("tools.builtIn")} aside={t("tools.alwaysOn")} />
         <BuiltinsFoldCard
           tools={catalogs.builtins.map((tool) => ({
             name: tool.name,
-            description: `${tool.description || tool.group}${tool.mainOnly ? " · main agent only" : ""}`,
+            description: tool.mainOnly
+              ? t("inspector.tools.mainOnly", { description: tool.description || tool.group })
+              : tool.description || tool.group,
           }))}
         />
       </section>
 
       <p className="px-1 text-xs leading-relaxed text-muted-foreground">
-        Add or remove servers in{" "}
-        <a href={mcp.pluginsHref} onClick={openPlugins} className="font-medium text-foreground/90 hover:underline focus-ring">
-          Plugins
-        </a>
-        .
+        <Trans
+          t={t}
+          i18nKey="tools.addRemove"
+          components={{
+            plugins: (
+              <a
+                href={mcp.pluginsHref}
+                onClick={openPlugins}
+                className="font-medium text-foreground/90 hover:underline focus-ring"
+              />
+            ),
+          }}
+        />
       </p>
     </div>
   );
@@ -220,9 +230,10 @@ function DeclaredTools({
   subagents: AgentDraftSubAgent[];
   onRemove: (key: string) => void;
 }) {
+  const { t } = useTranslation("agents");
   return (
-    <section aria-label="Tools in the definition" className="flex flex-col gap-2">
-      <Eyebrow title="In the definition" aside={keys.length} />
+    <section aria-label={t("inspector.tools.declaredLabel")} className="flex flex-col gap-2">
+      <Eyebrow title={t("inspector.tools.declared")} aside={keys.length} />
       <ul className="flex flex-col gap-1.5">
         {keys.map((key) => {
           const below = countUsesBelow(subagents, key);
@@ -239,14 +250,19 @@ function DeclaredTools({
                   {key.slice(key.indexOf("/") + 1)}
                 </code>
                 <span className="block truncate text-xs text-muted-foreground">
+                  {/* eslint-disable-next-line no-restricted-syntax -- protocol name, not copy */}
                   {key.slice(0, Math.max(0, key.indexOf("/"))) || "MCP"}
                 </span>
               </span>
               <button
                 type="button"
                 className={cn(ICON_BUTTON, "hover:text-destructive")}
-                aria-label={`Remove ${key}${below ? ` (also from ${below} sub-agent${below === 1 ? "" : "s"})` : ""}`}
-                title={below ? `Also removed from ${below} sub-agent${below === 1 ? "" : "s"}` : "Remove"}
+                aria-label={
+                  below
+                    ? t("inspector.tools.removeAlsoBelow", { key, count: below })
+                    : t("inspector.tools.remove", { key })
+                }
+                title={below ? t("inspector.tools.alsoRemoved", { count: below }) : t("inspector.removeShort")}
                 onClick={() => onRemove(key)}
               >
                 <Trash2 className="h-3.5 w-3.5" aria-hidden />

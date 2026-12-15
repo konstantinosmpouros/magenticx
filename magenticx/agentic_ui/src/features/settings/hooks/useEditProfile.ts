@@ -1,4 +1,5 @@
 import { useCallback, useState } from "react";
+import { useTranslation } from "react-i18next";
 
 import { removeAvatar, updateProfileName, uploadAvatar } from "@/shared/lib/api";
 import type { UserProfile } from "@/shared/lib/types";
@@ -24,6 +25,7 @@ const MAX_AVATAR_BYTES = 5 * 1024 * 1024;
  * `true` when the change was saved.
  */
 export function useEditProfile(user: UserProfile | null) {
+  const { t } = useTranslation("settings");
   const setUserProfile = useWorkspaceStore((s) => s.setUserProfile);
   const [saving, setSaving] = useState(false);
 
@@ -50,33 +52,43 @@ export function useEditProfile(user: UserProfile | null) {
       user
         ? run(
             () => updateProfileName(user.id, name),
-            name === null ? "Your Microsoft name is back" : "Name saved",
-            "Could not save your name",
+            name === null ? t("editProfile.nameReset") : t("editProfile.nameSaved"),
+            t("editProfile.nameSaveFailed"),
           )
         : false,
-    [run, user],
+    [run, t, user],
   );
 
   const savePhoto = useCallback(
     async (photo: File): Promise<boolean> => {
       if (!user) return false;
       if (!AVATAR_ACCEPT.split(",").includes(photo.type)) {
-        toast({ title: "Use a PNG, JPEG or WebP image.", variant: "destructive" });
+        toast({ title: t("editProfile.photoType"), variant: "destructive" });
         return false;
       }
       if (photo.size > MAX_AVATAR_BYTES) {
-        toast({ title: "That photo is too large. Use one under 5 MB.", variant: "destructive" });
+        toast({ title: t("editProfile.photoTooLarge"), variant: "destructive" });
         return false;
       }
-      return run(() => uploadAvatar(user.id, photo), "Photo saved", "Could not save your photo");
+      return run(
+        () => uploadAvatar(user.id, photo),
+        t("editProfile.photoSaved"),
+        t("editProfile.photoSaveFailed"),
+      );
     },
-    [run, user],
+    [run, t, user],
   );
 
   const removePhoto = useCallback(
     async (): Promise<boolean> =>
-      user ? run(() => removeAvatar(user.id), "Photo removed", "Could not remove your photo") : false,
-    [run, user],
+      user
+        ? run(
+            () => removeAvatar(user.id),
+            t("editProfile.photoRemoved"),
+            t("editProfile.photoRemoveFailed"),
+          )
+        : false,
+    [run, t, user],
   );
 
   return { saving, saveName, savePhoto, removePhoto };

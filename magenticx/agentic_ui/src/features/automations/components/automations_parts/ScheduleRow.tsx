@@ -8,6 +8,7 @@
  */
 import * as React from "react";
 import { ArrowUpRight, CalendarClock, Pause, Pencil, Play, Trash2 } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 import type {
   Agent,
@@ -42,6 +43,7 @@ export const ScheduleRow = React.forwardRef<HTMLLIElement, ScheduleRowProps>(fun
   { item, agents, now, index, reduceMotion, onToggle, onEdit, onDelete, onOpenResult, highlighted },
   ref,
 ) {
+  const { t } = useTranslation(["automations", "common"]);
   const { task } = item;
   const [busy, setBusy] = React.useState(false);
   const isPaused = task.status === "paused";
@@ -64,7 +66,7 @@ export const ScheduleRow = React.forwardRef<HTMLLIElement, ScheduleRowProps>(fun
       ? [
           {
             id: "result",
-            label: "Open latest result",
+            label: t("actions.openLatestResult"),
             icon: ArrowUpRight,
             onSelect: () => onOpenResult(resultConversationId, task.agentId),
           },
@@ -74,15 +76,15 @@ export const ScheduleRow = React.forwardRef<HTMLLIElement, ScheduleRowProps>(fun
       ? [
           {
             id: "toggle",
-            label: isPaused ? "Resume" : "Pause",
+            label: t(isPaused ? "actions.resume" : "actions.pause"),
             icon: isPaused ? Play : Pause,
             disabled: busy,
             onSelect: () => void toggle(),
           },
         ]
       : []),
-    { id: "edit", label: "Edit", icon: Pencil, onSelect: () => onEdit(task) },
-    { id: "delete", label: "Delete", icon: Trash2, danger: true, disabled: busy, onSelect: () => onDelete(task) },
+    { id: "edit", label: t("common:actions.edit"), icon: Pencil, onSelect: () => onEdit(task) },
+    { id: "delete", label: t("common:actions.delete"), icon: Trash2, danger: true, disabled: busy, onSelect: () => onDelete(task) },
   ];
 
   return (

@@ -18,6 +18,8 @@ const VENDOR_GROUPS: ReadonlyArray<[name: string, pattern: RegExp]> = [
   ],
   ["radix", /\/node_modules\/@radix-ui\//],
   ["data", /\/node_modules\/(@tanstack\/(react-query|query-core)|zod|zustand)\//],
+  // The interface language (plan 54) loads before the first render.
+  ["i18n", /\/node_modules\/(i18next|react-i18next)\//],
 ];
 
 /**

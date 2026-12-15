@@ -1,4 +1,5 @@
 import { ExternalLink } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 import { cn } from "@/shared/lib/utils";
 
@@ -10,6 +11,7 @@ import { cn } from "@/shared/lib/utils";
  * opens in a new tab with no opener or referrer.
  */
 export function McpKeyLink({ name, url, className }: { name: string; url: string | null; className?: string }) {
+  const { t } = useTranslation("plugins");
   if (!url) return null;
   return (
     <a
@@ -21,9 +23,9 @@ export function McpKeyLink({ name, url, className }: { name: string; url: string
         className,
       )}
     >
-      Get your {name} key
+      {t("key.getYour", { name })}
       <ExternalLink className="h-3 w-3" aria-hidden />
-      <span className="sr-only">(opens in a new tab)</span>
+      <span className="sr-only">{t("key.opensNewTab")}</span>
     </a>
   );
 }

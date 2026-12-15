@@ -1,5 +1,6 @@
 import { validateAdd } from "@/shared/lib/uploadGuards";
 import { downloadAttachment, fetchAttachmentBlob } from "@/shared/lib/api";
+import { i18n } from "@/shared/lib/i18n";
 import { toastError } from "@/shared/lib/toast";
 import type { MessageOut } from "@/shared/lib/types";
 
@@ -64,7 +65,7 @@ export function createAttachmentHandlers(ctx: AttachmentsCtx) {
       const sizeErr = validateAdd(attachments, filesToAdd);
       if (sizeErr) {
         toast({
-          title: "Attachment too large",
+          title: i18n.t("attachments:toasts.attachmentTooLarge"),
           description: sizeErr,
           variant: "destructive",
           duration: 3000,
@@ -75,8 +76,12 @@ export function createAttachmentHandlers(ctx: AttachmentsCtx) {
 
       setAttachments((prev) => [...prev, ...filesToAdd]);
       toast({
-        title: "Some files not added",
-        description: `Only ${filesToAdd.length} files added. Maximum ${MAX_FILES} files allowed per message (${extraFiles} excluded).`,
+        title: i18n.t("attachments:toasts.someNotAdded.title"),
+        description: i18n.t("attachments:toasts.someNotAdded.description", {
+          added: filesToAdd.length,
+          max: MAX_FILES,
+          excluded: extraFiles,
+        }),
         variant: "destructive",
         duration: 3000,
       });
@@ -87,7 +92,7 @@ export function createAttachmentHandlers(ctx: AttachmentsCtx) {
       const sizeErr = validateAdd(attachments, filesToAdd);
       if (sizeErr) {
         toast({
-          title: "Attachment too large",
+          title: i18n.t("attachments:toasts.attachmentTooLarge"),
           description: sizeErr,
           variant: "destructive",
           duration: 3000,
@@ -116,8 +121,8 @@ export function createAttachmentHandlers(ctx: AttachmentsCtx) {
 
     if (remainingSlots <= 0) {
       toast({
-        title: "Maximum files reached",
-        description: `You can only attach up to ${MAX_FILES} files per message`,
+        title: i18n.t("attachments:toasts.maxReached.title"),
+        description: i18n.t("attachments:toasts.maxReached.description", { max: MAX_FILES }),
         variant: "destructive",
         duration: 3000,
       });
@@ -149,7 +154,7 @@ export function createAttachmentHandlers(ctx: AttachmentsCtx) {
       const sizeErr = validateAdd(attachments, filesToAdd);
       if (sizeErr) {
         toast({
-          title: "Files too large",
+          title: i18n.t("attachments:toasts.filesTooLarge"),
           description: sizeErr,
           variant: "destructive",
           duration: 3000,
@@ -164,20 +169,26 @@ export function createAttachmentHandlers(ctx: AttachmentsCtx) {
 
     if (filesToAdd.length > 0 && excludedFiles.length === 0) {
       toast({
-        title: "Files attached",
-        description: `${filesToAdd.length} pasted file(s) added`,
+        title: i18n.t("attachments:toasts.attached.title"),
+        description: i18n.t("attachments:toasts.attached.description", { count: filesToAdd.length }),
         duration: 2000,
       });
     } else if (filesToAdd.length > 0 && excludedFiles.length > 0) {
       toast({
-        title: "Some files attached",
-        description: `${filesToAdd.length} file(s) added, ${excludedFiles.length} excluded (${excludedFiles[0].reason === "slot limit" ? "file limit reached" : "size limit"})`,
+        // Paste only ever excludes a file for the slot limit (size is checked above).
+        title: i18n.t("attachments:toasts.someAttached.title"),
+        description: i18n.t("attachments:toasts.someAttached.description", {
+          added: filesToAdd.length,
+          excluded: excludedFiles.length,
+        }),
         duration: 3000,
       });
     } else if (excludedFiles.length > 0) {
       toast({
-        title: "Files not attached",
-        description: `${excludedFiles.length} file(s) couldn't be added (${excludedFiles[0].reason === "slot limit" ? "file limit reached" : "size limit"})`,
+        title: i18n.t("attachments:toasts.notAttached.title"),
+        description: i18n.t("attachments:toasts.notAttached.description", {
+          excluded: excludedFiles.length,
+        }),
         variant: "destructive",
         duration: 3000,
       });
@@ -213,8 +224,8 @@ export function createAttachmentHandlers(ctx: AttachmentsCtx) {
     // Downloads only work for persisted blobs tied to a real conversation/message.
     if (!userId || !conversationId) {
       toast({
-        title: "Download unavailable",
-        description: "You must be signed in to download attachments",
+        title: i18n.t("attachments:toasts.downloadUnavailable"),
+        description: i18n.t("attachments:toasts.signInToDownload"),
         variant: "destructive",
         duration: 3000,
       });
@@ -223,8 +234,8 @@ export function createAttachmentHandlers(ctx: AttachmentsCtx) {
 
     if (!attachment?.blobId) {
       toast({
-        title: "Download unavailable",
-        description: "This attachment cannot be downloaded",
+        title: i18n.t("attachments:toasts.downloadUnavailable"),
+        description: i18n.t("attachments:toasts.cannotDownload"),
         variant: "destructive",
         duration: 3000,
       });
@@ -234,8 +245,8 @@ export function createAttachmentHandlers(ctx: AttachmentsCtx) {
     try {
       // Give immediate feedback because the real file save begins after the API fetches the blob.
       toast({
-        title: "Download starting",
-        description: `Preparing ${attachment.name}`,
+        title: i18n.t("attachments:toasts.downloadStarting.title"),
+        description: i18n.t("attachments:toasts.downloadStarting.description", { name: attachment.name }),
         duration: 2000,
       });
       await downloadAttachment({
@@ -246,8 +257,8 @@ export function createAttachmentHandlers(ctx: AttachmentsCtx) {
         filename: attachment.name,
       });
     } catch (error) {
-      toastError(toast, "Download failed", error, {
-        description: "Unable to download the file. Please try again.",
+      toastError(toast, i18n.t("attachments:toasts.downloadFailed.title"), error, {
+        description: i18n.t("attachments:toasts.downloadFailed.description"),
         duration: 3000,
       });
     }

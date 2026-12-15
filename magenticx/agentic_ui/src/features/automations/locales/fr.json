@@ -1,0 +1,307 @@
+{
+  "page": {
+    "title": "Automatisations",
+    "toggleSidebar": "Afficher/masquer la barre latérale",
+    "areaTabs": "Type d’automatisation",
+    "searchSchedules": "Rechercher des plannings",
+    "searchWorkflows": "Rechercher des workflows",
+    "loadingSchedules": "Chargement des plannings",
+    "loadingWorkflows": "Chargement des workflows",
+    "showingSaved": "{{error}} Affichage des résultats enregistrés.",
+    "noSchedulesMatch": "Aucun planning ne correspond.",
+    "showAll": "Tout afficher",
+    "yourSchedules": "Vos plannings"
+  },
+  "areas": {
+    "schedules": "Plannings",
+    "workflows": "Workflows"
+  },
+  "kinds": {
+    "schedule": {
+      "label": "Planning",
+      "create": "Nouveau planning"
+    },
+    "workflow": {
+      "label": "Workflow",
+      "create": "Nouveau workflow"
+    }
+  },
+  "errors": {
+    "generic": "Un problème est survenu. Veuillez réessayer.",
+    "load": "Impossible de charger vos automatisations.",
+    "notSignedIn": "Non connecté.",
+    "connectionHint": "Vérifiez votre connexion — la liste s’actualise d’elle-même."
+  },
+  "toasts": {
+    "resumeFailed": "Impossible de reprendre le planning",
+    "pauseFailed": "Impossible de suspendre le planning",
+    "deleteScheduleFailed": "Impossible de supprimer le planning",
+    "startWorkflowFailed": "Impossible de lancer le workflow",
+    "deleteWorkflowFailed": "Impossible de supprimer le workflow",
+    "deleteDraftFailed": "Impossible de supprimer le brouillon"
+  },
+  "confirm": {
+    "deleteSchedule": {
+      "title": "Supprimer ce planning ?",
+      "body": "<name>{{name}}</name> cesse de s’exécuter. Les conversations des exécutions précédentes restent dans vos chats.",
+      "fallbackName": "Ce planning",
+      "confirm": "Supprimer le planning"
+    },
+    "deleteWorkflow": {
+      "title": "Supprimer ce workflow ?",
+      "body": "<name>{{name}}</name> et son historique d’exécutions sont supprimés ; une exécution en cours est d’abord annulée.",
+      "fallbackName": "Ce workflow",
+      "confirm": "Supprimer le workflow"
+    },
+    "deleteDraft": {
+      "title": "Supprimer ce brouillon ?",
+      "body": "<name>{{name}}</name> et ses exécutions de test sont supprimés. Le chat d’origine est conservé.",
+      "fallbackName": "Ce brouillon",
+      "confirm": "Supprimer le brouillon"
+    }
+  },
+  "filters": {
+    "status": {
+      "all": "Tous",
+      "running": "En cours",
+      "active": "Actifs",
+      "paused": "En pause",
+      "finished": "Terminés"
+    },
+    "byStatus": "Filtrer par statut",
+    "current": "Filtre : {{label}}",
+    "heading": "Statut",
+    "clear": "Effacer le filtre"
+  },
+  "sort": {
+    "options": {
+      "next_run": {
+        "label": "Prochaine exécution",
+        "hint": "La plus proche d’abord"
+      },
+      "newest": {
+        "label": "Plus récents",
+        "hint": "Derniers créés d’abord"
+      },
+      "name": {
+        "label": "Nom",
+        "hint": "De A à Z"
+      }
+    },
+    "current": "Tri : {{label}}",
+    "heading": "Trier par"
+  },
+  "toolbar": {
+    "closeSearch": "Fermer la recherche"
+  },
+  "empty": {
+    "schedulesTitle": "Aucun planning pour l’instant",
+    "schedulesDescription": "Partez de zéro avec Nouveau planning, ou choisissez un modèle ci-dessous.",
+    "workflowsTitle": "Aucun workflow pour l’instant",
+    "workflowsDescription": "Construisez un enchaînement d’agents et d’outils avec Nouveau workflow, puis exécutez-le ou planifiez-le.",
+    "draftsOnlyDescription": "Ouvrez un brouillon pour le relire, ou créez-en un avec Nouveau workflow."
+  },
+  "row": {
+    "more": "Plus d’options pour {{name}}",
+    "sheetLabel": "{{title}} : actions",
+    "sheetFallback": "Actions",
+    "untitled": "Planning sans titre",
+    "agentFallback": "Agent",
+    "withTimezone": "{{schedule}} ({{timezone}})",
+    "runningNow": "En cours d’exécution",
+    "next": "Prochaine : {{when}}",
+    "lastRun": "Dernière exécution {{when}}",
+    "noUpcoming": "Aucune exécution à venir",
+    "notRunYet": "Pas encore exécuté",
+    "lastRunFailed": "Dernière exécution en échec",
+    "schedulePaused": "{{schedule}}, en pause",
+    "scheduleFinished": "{{schedule}}, terminé",
+    "updated": "Mis à jour {{when}}",
+    "version": "v{{version}}",
+    "madeInChat": "Créé dans un chat",
+    "madeByBuilder": "Créé par le créateur de workflows"
+  },
+  "status": {
+    "running": "En cours",
+    "paused": "En pause",
+    "failed": "Échec",
+    "finished": "Terminé",
+    "active": "Actif",
+    "waiting": "En attente",
+    "succeeded": "Réussi",
+    "cancelled": "Annulé",
+    "notRun": "Non exécuté",
+    "notLive": "Pas encore en ligne",
+    "draft": "Brouillon · hors ligne"
+  },
+  "runStrip": {
+    "label": "Dernières exécutions : {{runs}}",
+    "status": {
+      "succeeded": "réussie",
+      "failed": "échouée",
+      "waiting": "en attente",
+      "running": "en cours",
+      "cancelled": "annulée"
+    }
+  },
+  "target": {
+    "fresh": "Nouveau chat à chaque exécution",
+    "bound": "Un seul chat continu"
+  },
+  "actions": {
+    "openLatestResult": "Ouvrir le dernier résultat",
+    "resume": "Reprendre",
+    "pause": "Suspendre",
+    "openChat": "Ouvrir le chat",
+    "deleteDraft": "Supprimer le brouillon",
+    "run": "Exécuter",
+    "testRun": "Tester",
+    "editInBuilder": "Modifier dans le créateur",
+    "resumeSchedule": "Reprendre le planning",
+    "pauseSchedule": "Suspendre le planning",
+    "runNow": "Exécuter maintenant",
+    "notLiveTooltip": "Pas encore en ligne : exécute un test du brouillon",
+    "openLastRun": "Ouvrir la dernière exécution : {{status}}",
+    "disabledLabel": "{{label}} : {{reason}}"
+  },
+  "unpublished": {
+    "tooltip": "Modifié depuis la mise en ligne de la v{{version}}. Publiez dans le créateur pour exécuter les modifications.",
+    "label": "Modifications non publiées. {{tooltip}}",
+    "long": "Modifications non publiées",
+    "short": "Non publié"
+  },
+  "workflows": {
+    "noMatch": "Aucun workflow ne correspond.",
+    "clearSearch": "Effacer la recherche",
+    "drafts": "Brouillons",
+    "draftsHint": "Créés par le créateur de workflows. Rien ne s’exécute tant que vous n’avez pas enregistré et publié.",
+    "yours": "Vos workflows"
+  },
+  "templates": {
+    "heading": "Modèles",
+    "showFewer": "Afficher moins",
+    "showAll": "Afficher les {{total}}",
+    "fromTemplate": "À partir du modèle :",
+    "dismiss": "Masquer la bannière du modèle",
+    "items": {
+      "daily-briefing": {
+        "label": "Briefing quotidien",
+        "description": "Un briefing matinal concis pour bien commencer la journée.",
+        "schedule": "Tous les jours à 8 h 00",
+        "instructions": "Fais-moi un briefing matinal concis pour aujourd’hui.\n\nCouvre, en puces courtes :\n- Les points les plus importants à connaître en ce moment.\n- Ce qui a changé depuis le dernier briefing.\n- Les priorités suggérées pour la journée.\n\nReste facile à parcourir — pas de préambule."
+      },
+      "weekday-standup": {
+        "label": "Stand-up en semaine",
+        "description": "Résume la veille et prépare la journée, chaque jour de semaine.",
+        "schedule": "En semaine à 9 h 00",
+        "instructions": "Prépare un court point de stand-up.\n\n- Ce qui a avancé depuis hier.\n- Ce qui est prévu aujourd’hui.\n- Les blocages ou risques à signaler.\n\nTrois sections serrées, uniquement des puces."
+      },
+      "end-of-day-recap": {
+        "label": "Bilan de fin de journée",
+        "description": "Récapitule ce qui s’est passé et ce qui reste ouvert.",
+        "schedule": "En semaine à 18 h 00",
+        "instructions": "Fais le bilan de la journée.\n\n- Ce qui a été fait.\n- Ce qui reste ouvert ou est reporté.\n- Une chose à préparer pour demain.\n\nReste bref et factuel — n’invente aucune activité ; s’il n’y a rien de notable, dis-le."
+      },
+      "research-watch": {
+        "label": "Veille de recherche",
+        "description": "Suivez les dernières avancées sur un sujet qui vous intéresse.",
+        "schedule": "Tous les jours à 9 h 00",
+        "instructions": "Trouve et résume les dernières avancées notables sur : <remplacez par votre sujet>.\n\nRègles de fiabilité :\n- Privilégie les sources primaires et réputées ; ajoute des liens lorsqu’ils existent.\n- Ne rapporte que des éléments concrets et vérifiables ; si les preuves sont faibles, écarte-les et dis-le.\n- Signale ce qui est réellement nouveau depuis la dernière exécution."
+      },
+      "news-digest": {
+        "label": "Revue de presse",
+        "description": "Une sélection d’actualités sur les sujets que vous suivez.",
+        "schedule": "Tous les jours à 7 h 00",
+        "instructions": "Compile une courte revue des actualités les plus importantes sur : <remplacez par vos sujets>.\n\n- Regroupe par thème.\n- Une ligne par élément, avec un lien vers la source si possible.\n- Commence par ce qui compte le plus."
+      },
+      "weekly-report": {
+        "label": "Rapport hebdomadaire",
+        "description": "Un rapport d’avancement établi en début de semaine.",
+        "schedule": "Le lundi à 9 h 00",
+        "instructions": "Établis un rapport d’avancement hebdomadaire.\n\n- Faits marquants et progrès de la semaine passée.\n- Points ouverts et leur statut.\n- Priorités et risques pour la semaine à venir.\n\nStructure-le en une synthèse suivie de sections."
+      },
+      "knowledge-refresh": {
+        "label": "Mise à jour des connaissances",
+        "description": "Revoyez et résumez régulièrement un domaine de connaissances.",
+        "schedule": "Le vendredi à 10 h 00",
+        "instructions": "Passe en revue et résume ce qui est nouveau ou mérite d’être réappris dans : <remplacez par votre domaine>.\n\n- Quelques enseignements clés.\n- Ce qui remplace une compréhension antérieure.\n- Une piste suggérée à approfondir ensuite."
+      },
+      "periodic-monitor": {
+        "label": "Surveillance périodique",
+        "description": "Vérifiez quelque chose régulièrement et signalez les changements.",
+        "schedule": "Toutes les 6 heures",
+        "instructions": "Vérifie l’état actuel de : <remplacez par ce qu’il faut surveiller>.\n\n- Ne signale que ce qui a changé depuis la dernière vérification.\n- Si rien d’important n’a changé, dis-le en une ligne.\n- Signale tout ce qui demande de l’attention."
+      }
+    }
+  },
+  "dialog": {
+    "newSchedule": "Nouveau planning",
+    "editSchedule": "Modifier le planning",
+    "createSchedule": "Créer le planning"
+  },
+  "form": {
+    "steps": {
+      "task": "Tâche",
+      "timing": "Horaire",
+      "results": "Résultats",
+      "approvals": "Approbations"
+    },
+    "optional": "(facultatif)",
+    "agent": "Agent",
+    "chooseAgent": "Choisir un agent",
+    "instruction": "Instruction",
+    "instructionPlaceholder": "Que doit faire l’agent à chaque exécution ?",
+    "name": "Nom",
+    "namePlaceholder": "Revue de presse quotidienne",
+    "errors": {
+      "agent": "Choisissez un agent.",
+      "prompt": "Ajoutez une instruction pour créer le planning.",
+      "approval": "Choisissez quand une exécution demande d’abord."
+    }
+  },
+  "timing": {
+    "repeat": {
+      "every": "Toutes les…",
+      "daily": "Tous les jours",
+      "weekdays": "En semaine",
+      "weekly": "Chaque semaine",
+      "monthly": "Chaque mois",
+      "once": "Une fois"
+    },
+    "repeats": "Répétition",
+    "at": "À",
+    "cronExpression": "Expression cron",
+    "every": "Toutes les",
+    "intervalAmount": "Valeur de l’intervalle",
+    "decreaseInterval": "Réduire l’intervalle",
+    "increaseInterval": "Augmenter l’intervalle",
+    "intervalUnit": "Unité de l’intervalle",
+    "date": "Date",
+    "time": "Heure",
+    "on": "Le",
+    "daysOfWeek": "Jours de la semaine",
+    "dayOfMonth": "Jour du mois",
+    "earlierDay": "Jour du mois précédent",
+    "laterDay": "Jour du mois suivant",
+    "next": "Prochaines : {{runs}}",
+    "timesIn": "Heures en {{timezone}}",
+    "change": "Modifier",
+    "backToSimple": "Revenir au mode simple",
+    "useCron": "Utiliser une expression cron",
+    "timezone": "Fuseau horaire",
+    "chooseTimezone": "Choisir un fuseau horaire",
+    "runDay": "{{weekday}} {{time}}",
+    "errors": {
+      "interval": "L’intervalle minimal est de 5 minutes.",
+      "cron": "Saisissez une expression cron.",
+      "timezone": "Fuseau horaire inconnu — choisissez-en un dans la liste.",
+      "runAtMissing": "Choisissez une date et une heure.",
+      "runAtPast": "Choisissez une date et une heure futures."
+    },
+    "units": {
+      "minutes": "Minutes",
+      "hours": "Heures",
+      "days": "Jours"
+    }
+  }
+}

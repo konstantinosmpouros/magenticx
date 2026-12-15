@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { listUserFiles } from "@/shared/lib/api";
+import { i18n } from "@/shared/lib/i18n";
 import type { UserFile } from "@/shared/lib/types";
 import { FILES_PAGE_SIZE, type KindFilter, type TypeFilter } from "@/features/artifacts/lib/fileFilters";
 
@@ -55,7 +56,7 @@ export function useUserFiles(userId: string | null, filters: UserFilesFilters) {
       setLoaded(true);
     } catch (err) {
       if (request === requestRef.current) {
-        setError(err instanceof Error ? err.message : "Failed to load your files");
+        setError(err instanceof Error ? err.message : i18n.t("artifacts:states.loadFailed"));
       }
     } finally {
       if (request === requestRef.current) setLoading(false);
@@ -73,7 +74,7 @@ export function useUserFiles(userId: string | null, filters: UserFilesFilters) {
       setCursor(page.nextCursor);
     } catch (err) {
       if (request === requestRef.current) {
-        setError(err instanceof Error ? err.message : "Failed to load more files");
+        setError(err instanceof Error ? err.message : i18n.t("artifacts:states.loadMoreFailed"));
       }
     } finally {
       setLoadingMore(false);

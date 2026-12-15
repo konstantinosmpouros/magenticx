@@ -1,6 +1,7 @@
 import { CheckIcon, ImageDownIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { useTranslation } from "react-i18next";
 
 import { downloadDiagramPng } from "@/shared/lib/diagram-export";
 
@@ -10,6 +11,7 @@ const DONE_RESET_MS = 2000;
 
 /** The "Download image" button of one diagram, beside Streamdown's own buttons. */
 function DiagramActions({ block }: { block: HTMLElement }) {
+  const { t } = useTranslation("common");
   const [done, setDone] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(
@@ -36,8 +38,8 @@ function DiagramActions({ block }: { block: HTMLElement }) {
       type="button"
       className="cursor-pointer rounded p-1 text-muted-foreground transition-all hover:text-foreground focus-ring"
       onClick={handleDownload}
-      title={done ? "Image downloaded" : "Download image (PNG)"}
-      aria-label={done ? "Image downloaded" : "Download image (PNG)"}
+      title={done ? t("diagram.downloaded") : t("diagram.download")}
+      aria-label={done ? t("diagram.downloaded") : t("diagram.download")}
     >
       {done ? <CheckIcon size={14} /> : <ImageDownIcon size={14} />}
     </button>

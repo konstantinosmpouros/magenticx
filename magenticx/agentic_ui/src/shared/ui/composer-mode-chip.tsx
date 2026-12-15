@@ -9,6 +9,7 @@
  */
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { X } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 import { EASE_ENTER } from "@/shared/lib/motion/panels";
 import type { ComposerAgentMode } from "@/shared/lib/types";
@@ -22,8 +23,9 @@ export function ComposerModeChip({
   /** After the ✕: the composer puts the caret back in its text. */
   onExited?: () => void;
 }) {
+  const { t } = useTranslation("common");
   const reduce = useReducedMotion() ?? false;
-  const exitLabel = mode ? `Stop using ${mode.label}` : "";
+  const exitLabel = mode ? t("composerMode.stopUsing", { mode: mode.label }) : "";
   return (
     <AnimatePresence initial={false}>
       {mode ? (

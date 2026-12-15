@@ -539,7 +539,7 @@ signed in.
 | Settings, file preview | Always-mounted panels become lazy, mounted the first time they open and then kept (their close animation and state are unchanged) | `app/WorkspaceShell.tsx` |
 | Charts in answers | `LazyChartCard`: recharts loads with the first chart; a skeleton holds its place | `features/chat/components/message_parts/LazyChartCard.tsx` |
 | Prefetch | `prefetchRouteChunks()` runs once signed in, on `requestIdleCallback` (Safari: a short timeout), one chunk after another, failures ignored | `app/routeLoaders.ts` |
-| Vendor chunks | `react`, `radix`, `data` (TanStack Query, Zod, Zustand) split by `manualChunks`, so they stay cached across releases. Only libraries the first page loads anyway may join a group | `vite.config.ts` |
+| Vendor chunks | `react`, `radix`, `data` (TanStack Query, Zod, Zustand), `i18n` (i18next, react-i18next) split by `manualChunks`, so they stay cached across releases. Only libraries the first page loads anyway may join a group | `vite.config.ts` |
 | Agent icons | An explicit `AGENT_ICONS` map, never `import * as Icons` (that shipped all of Lucide). A new icon choice is added to the map too; `agent-icons.test.ts` checks the picker, templates and platform agents | `shared/lib/consts/icons.ts` |
 
 **Delivery (nginx).** The Dockerfile writes a `.gz` beside every text asset and
@@ -774,6 +774,21 @@ After the welcome, a **Get started** card sits at the sidebar's foot, under the 
 
 Existing accounts start with the card hidden (migration `0072_user_onboarding`, see `docs/flows/user-preferences.md`). A step's tour layer takes the pointer back from a Radix dialog it opened (`pointer-events-auto`, presses stopped before the dialog's outside-press dismiss), so a lesson can walk through the schedule dialog.
 
+## Interface language (plan 54)
+
+Every user-visible string comes from a catalogue: `features/<feature>/locales/<lng>.json`
+(namespace `<feature>`), `shared/locales/` (`common`), `app/locales/` (`app`),
+each with an `i18next.d.ts` beside it that types its keys. They are found by a
+Vite glob in `shared/lib/i18n/catalogues.ts`, so a new namespace needs no
+central edit, and each file is its own lazy chunk. `shared/lib/i18n/` holds the
+engine (`initI18n` runs in `main.tsx` before the first render), device storage,
+detection, the pseudo-locale and the `Intl` formatters (`useFormatters()` in
+`shared/hooks/`). `App.tsx` wraps the tree in `UiDirectionProvider`
+(`shared/ui/ui-direction-provider.tsx`) so Radix follows `<html dir>`. Translated
+files are listed in `eslint.i18n-ratchet.js` and may not gain a hard-coded
+string. Conventions, the migration recipe and the Greek glossary:
+[i18n.md](i18n.md).
+
 ## Adding to the frontend
 
 - New endpoint/contract → `shared/lib/` (`api.ts` + a schema in `schemas.ts`). See
@@ -784,3 +799,5 @@ Existing accounts start with the card hidden (migration `0072_user_onboarding`, 
 - New shared primitive → `shared/ui` (shadcn) via `npx shadcn@latest add` (the
   `components.json` aliases point `ui`/`lib`/`utils`/`hooks` at `shared/`).
 - A component/hook/handler used by a second feature → move it to `shared/`.
+- New user-visible text → a key in the folder's `locales/en.json` + `el.json`,
+  rendered with `t()`; never a literal ([i18n.md](i18n.md)).

@@ -1,0 +1,53 @@
+{
+  "dialog": {
+    "close": "Fechar caixa de denúncia",
+    "titleResponse": "Denunciar resposta",
+    "titleConversation": "Denunciar conversa",
+    "contextResponse": "Resposta do assistente",
+    "contextConversation": "Conversa completa",
+    "introResponse": "Esta denúncia será anexada à resposta do assistente selecionada.",
+    "introConversation": "Esta denúncia será anexada à conversa como um todo.",
+    "conversation": "Conversa",
+    "selectedResponse": "Resposta selecionada",
+    "reason": "Motivo",
+    "required": "Obrigatório",
+    "reasonGroup": "Motivo da denúncia",
+    "details": "Detalhes",
+    "detailsPlaceholder": "Adicione qualquer contexto que nos ajude a analisar mais rápido.",
+    "submitting": "Enviando...",
+    "submit": "Enviar denúncia",
+    "logo": "Logo do {{product}}"
+  },
+  "reasons": {
+    "unsafe": "Inseguro",
+    "wrong": "Incorreto",
+    "policy": "Política",
+    "bug": "Bug",
+    "spam": "Spam",
+    "abuse": "Abuso",
+    "privacy": "Privacidade",
+    "other": "Outro"
+  },
+  "toasts": {
+    "noConversation": {
+      "title": "Nenhuma conversa selecionada",
+      "description": "Selecione primeiro uma conversa para denunciar."
+    },
+    "notSignedIn": {
+      "title": "Você não entrou",
+      "description": "Você precisa entrar para denunciar conversas."
+    },
+    "responseReported": {
+      "title": "Resposta denunciada",
+      "description": "Obrigado. Salvamos esta denúncia de resposta para análise."
+    },
+    "conversationReported": {
+      "title": "Conversa denunciada",
+      "description": "Obrigado. Salvamos esta denúncia de conversa para análise."
+    },
+    "submitFailed": {
+      "title": "Falha ao enviar a denúncia",
+      "description": "Ocorreu um erro ao enviar a denúncia. Tente novamente."
+    }
+  }
+}

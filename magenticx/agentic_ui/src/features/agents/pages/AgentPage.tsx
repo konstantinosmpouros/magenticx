@@ -1,6 +1,7 @@
 import { useCallback, useMemo } from "react";
 import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Bot, CalendarClock, Download, Loader2, MessageSquarePlus, Pencil } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 import { useAgentsPage } from "@/features/agents/context";
 import { AgentNotFound, KindBadge } from "@/features/agents/components/page";
@@ -41,6 +42,7 @@ export type AgentPageState = { notice?: string } | null;
  * directly — which is where a newly created agent lands.
  */
 export default function AgentPage() {
+  const { t } = useTranslation(["agents", "common"]);
   const { agentId = "" } = useParams();
   const { userId, userAgents, onChatWith, onSchedule, refreshCatalog } = useAgentsPage();
   const { mySkills, skills, pluginsPath } = useAgentsPage();
@@ -122,7 +124,7 @@ export default function AgentPage() {
     ? mySkills.filter((skill) => assigned.includes(skill.name)).length
     : null;
 
-  usePageTitle(agent?.name ?? "Agents");
+  usePageTitle(agent?.name ?? t("gallery.title"));
 
   if (!agent) {
     if (resolving) {
@@ -130,7 +132,7 @@ export default function AgentPage() {
         <div
           className="flex h-full items-center justify-center text-muted-foreground"
           aria-busy="true"
-          aria-label="Loading agent"
+          aria-label={t("page.loading")}
         >
           <Loader2 className="h-5 w-5 animate-spin" aria-hidden />
         </div>
@@ -145,7 +147,7 @@ export default function AgentPage() {
   return (
     <div className="flex h-full flex-col">
       <PageHeader
-        back={{ label: "Agents", onClick: () => navigate(AGENTS_PATH) }}
+        back={{ label: t("gallery.title"), onClick: () => navigate(AGENTS_PATH) }}
         icon={
           <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-muted/50 text-primary">
             <Icon size={19} aria-hidden />
@@ -161,7 +163,7 @@ export default function AgentPage() {
                 onClick={() => setSection("overview")}
                 // Phones: the Model section right below says it; here it would squeeze the name.
                 className="relative hidden rounded-full focus-ring after:absolute after:-inset-y-2 after:inset-x-0 after:content-[''] sm:inline-flex"
-                aria-label={`${modelStatus.label}: open the model choice`}
+                aria-label={t("page.openModelChoice", { status: modelStatus.label })}
               >
                 <StatusChip tone="destructive" label={modelStatus.label} providerId={modelStatus.provider} />
               </button>
@@ -172,10 +174,10 @@ export default function AgentPage() {
         actions={
           <>
             <button type="button" onClick={() => onChatWith(agent.id)} className={PRIMARY_BUTTON}>
-              <MessageSquarePlus className="h-4 w-4" aria-hidden /> Chat with it
+              <MessageSquarePlus className="h-4 w-4" aria-hidden /> {t("page.chatWith")}
             </button>
             <button type="button" onClick={() => onSchedule(agent.id)} className={SECONDARY_BUTTON}>
-              <CalendarClock className="h-4 w-4" aria-hidden /> Schedule it
+              <CalendarClock className="h-4 w-4" aria-hidden /> {t("page.schedule")}
             </button>
             {custom ? (
               <>
@@ -184,7 +186,7 @@ export default function AgentPage() {
                   onClick={() => navigate(agentEditPath(agent.id))}
                   className={SECONDARY_BUTTON}
                 >
-                  <Pencil className="h-4 w-4" aria-hidden /> Edit
+                  <Pencil className="h-4 w-4" aria-hidden /> {t("common:actions.edit")}
                 </button>
                 <button
                   type="button"
@@ -198,7 +200,7 @@ export default function AgentPage() {
                   ) : (
                     <Download className="h-4 w-4" aria-hidden />
                   )}
-                  Export
+                  {t("gallery.card.export")}
                 </button>
               </>
             ) : null}

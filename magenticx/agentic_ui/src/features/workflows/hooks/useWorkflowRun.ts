@@ -1,3 +1,4 @@
+import { i18n } from "@/shared/lib/i18n";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import {
@@ -115,7 +116,7 @@ export function useWorkflowRun(runId: string | null): {
       })
       .catch((err) => {
         if (!cancelled)
-          setError(err instanceof Error ? err.message : "The run could not be loaded.");
+          setError(err instanceof Error ? err.message : i18n.t("workflows:errors.runLoad"));
       });
     return () => {
       cancelled = true;
@@ -193,22 +194,22 @@ export function useWorkflowRun(runId: string | null): {
 
   const resume = useCallback(
     async (decision: WorkflowApprovalDecision, comment?: string) => {
-      if (!userId || !runId) throw new Error("No run to answer.");
+      if (!userId || !runId) throw new Error(i18n.t("workflows:errors.noRunToAnswer"));
       try {
         acceptRun(await resumeWorkflowRun(userId, runId, decision, comment));
       } catch (err) {
-        throw readable(err, "The approval could not be sent.");
+        throw readable(err, i18n.t("workflows:errors.approvalSend"));
       }
     },
     [userId, runId, acceptRun],
   );
 
   const cancel = useCallback(async () => {
-    if (!userId || !runId) throw new Error("No run to cancel.");
+    if (!userId || !runId) throw new Error(i18n.t("workflows:errors.noRunToCancel"));
     try {
       acceptRun(await cancelWorkflowRun(userId, runId));
     } catch (err) {
-      throw readable(err, "The run could not be cancelled.");
+      throw readable(err, i18n.t("workflows:errors.runCancel"));
     }
   }, [userId, runId, acceptRun]);
 

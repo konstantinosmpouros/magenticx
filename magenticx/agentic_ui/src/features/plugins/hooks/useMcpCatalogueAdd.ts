@@ -1,4 +1,5 @@
 import { useCallback, useState } from "react";
+import { i18n } from "@/shared/lib/i18n";
 
 import { addMcpServer, updateMcpServer } from "@/shared/lib/api";
 import { toast } from "@/shared/hooks/use-toast";
@@ -51,14 +52,14 @@ export function useMcpCatalogueAdd({
           server = await stepUp.run(() => updateMcpServer(userId, serverId, { authorizationToken: key }));
         }
         toast({
-          title: `${server.name} added`,
-          description: "Its tools are off on every agent: switch them on in an agent's Tools tab.",
+          title: i18n.t("plugins:toasts.added", { name: server.name }),
+          description: i18n.t("plugins:toasts.addedBody"),
         });
         onAdded(server);
       } catch (error) {
         const duplicate = mcpDuplicateOf(error);
         if (duplicate && onDuplicate) onDuplicate(duplicate, entry);
-        else if (!isQuietPopupOutcome(error)) toastError(toast, `Could not add ${entry.name}`, error);
+        else if (!isQuietPopupOutcome(error)) toastError(toast, i18n.t("plugins:toasts.addFailed", { name: entry.name }), error);
       } finally {
         setAddingId(null);
       }
@@ -80,14 +81,14 @@ export function useMcpCatalogueAdd({
           addMcpServer(userId, { catalogueId: entry.id, replaceServerId }),
         );
         toast({
-          title: `${server.name} replaced with the catalogue version`,
+          title: i18n.t("plugins:toasts.replaced", { name: server.name }),
           description: server.replaced?.keyRequired
-            ? "Its key couldn't be moved: add it again from the server's menu (⋯ → Add key)."
-            : "Its key and tool choices moved over; the server added by URL is gone.",
+            ? i18n.t("plugins:toasts.replacedKeyRequired")
+            : i18n.t("plugins:toasts.replacedBody"),
         });
         onAdded(server);
       } catch (error) {
-        if (!isQuietPopupOutcome(error)) toastError(toast, `Could not replace ${entry.name}`, error);
+        if (!isQuietPopupOutcome(error)) toastError(toast, i18n.t("plugins:toasts.replaceFailed", { name: entry.name }), error);
       } finally {
         setAddingId(null);
       }
@@ -98,7 +99,7 @@ export function useMcpCatalogueAdd({
   /** Only the add (an OAuth vendor, connected straight after by useMcpOAuthConnect); throws on failure. */
   const addOnly = useCallback(
     (entry: McpCatalogueEntry): Promise<McpServer> => {
-      if (!userId) return Promise.reject(new Error("Not signed in."));
+      if (!userId) return Promise.reject(new Error(i18n.t("plugins:errors.notSignedIn")));
       return addMcpServer(userId, { catalogueId: entry.id });
     },
     [userId],
