@@ -33,7 +33,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from core.database import ConversationTable, MessageTable, MessageUsageTable
 from core.logging import get_context, get_logger
 from core.security.internal_trust import internal_service_headers
-from core.security.tls import get_httpx_verify
+from core.http.peers import peer_client
 from core.settings import settings
 from schema import AgentCompactionResult, AgentCompactionUndoResult
 from engine.agents.service_urls import build_agent_compact_undo_url, build_agent_compact_url
@@ -161,9 +161,7 @@ async def _post_agents(
     headers = internal_service_headers(get_context().get("request_id"))
     headers.update(extra_headers or {})
     try:
-        async with httpx.AsyncClient(
-            timeout=settings.http.compaction_timeout, verify=get_httpx_verify()
-        ) as client:
+        async with peer_client(settings.http.compaction_timeout) as client:
             response = await client.post(url, json=body, headers=headers)
     except httpx.TimeoutException as exc:
         logger.warning("compaction_agents_timeout", "The agents service timed out on a compaction", action=action)

@@ -7,7 +7,7 @@ from sqlalchemy.orm import selectinload
 
 from core.database import ConversationTable
 from core.security.internal_trust import internal_service_headers
-from core.security.tls import get_httpx_verify
+from core.http.peers import peer_client
 from core.logging import get_context, get_logger
 from schema import SuggestionsOut
 from core.settings import settings
@@ -110,7 +110,7 @@ async def generate_conversation_suggestions(
     upstream_headers = internal_service_headers(request_id)
     upstream_headers.update(providers.credentials_header(credentials))
     try:
-        async with httpx.AsyncClient(timeout=settings.http.generation_timeout, verify=get_httpx_verify()) as client:
+        async with peer_client(settings.http.generation_timeout) as client:
             response = await upstream_error_handler.run_with_retries(
                 logger,
                 lambda: client.post(_SUGGESTIONS_ENDPOINT, json=payload, headers=upstream_headers),

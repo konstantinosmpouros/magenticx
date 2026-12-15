@@ -21,6 +21,7 @@ from harness.models.catalog import CatalogStore, load_catalog, run_model_catalog
 from harness.observability import init_langfuse, shutdown_langfuse
 from utils.mcp_sessions import close_mcp_pool
 from utils.workflows import run_agent_draft_sweep_loop
+from core.http.peers import close_peer_pools, open_peer_pools
 from core.settings import settings
 from core.logging import (
     RequestLoggingMiddleware,
@@ -109,6 +110,8 @@ async def _lifespan(app: FastAPI):
         # Langfuse traces (opt-in): a no-op without LANGFUSE_BASE_URL + keys,
         # and a client that cannot start leaves tracing off, never the service.
         init_langfuse()
+        # Plan 52: one warm mTLS connection pool per internal peer (bridge, sandbox).
+        await open_peer_pools()
         # Durable checkpointer — fail fast and loud if agent_runtime is
         # unreachable; cross-turn resume depends on it.
         await init_durable_checkpointer(app)
@@ -155,6 +158,7 @@ async def _lifespan(app: FastAPI):
         set_catalog_store(None)
         # The warm MCP sessions kept for the next runs (after the runs stopped).
         await close_mcp_pool()
+        await close_peer_pools()
         if pool is not None:
             await pool.close()
         # Last, after the runs above have stopped: flush their queued spans. The

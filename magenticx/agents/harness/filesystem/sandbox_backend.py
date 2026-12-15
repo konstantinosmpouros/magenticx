@@ -73,6 +73,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from core.logging import get_logger
 from core.security.internal_trust import internal_service_headers
 from core.security.tls import get_httpx_client_cert, get_httpx_verify
+from core.http.peers import PeerClient, peer_client
 from core.settings import settings
 from harness.conversation_files import ConversationFiles, ConversationFilesBackend, InputsUnavailable
 from harness.conversation_files import paths as conv_paths
@@ -381,12 +382,7 @@ class RemoteSandboxBackend(BranchScratchBackend, SandboxBackendProtocol):
             payload["files"], notes = await self._collect_files()
         target = current_execute_stream()
         try:
-            async with httpx.AsyncClient(
-                timeout=http_timeout,
-                verify=get_httpx_verify(),
-                cert=get_httpx_client_cert(),
-                transport=self._async_transport,
-            ) as client:
+            async with peer_client("sandbox", http_timeout, transport=self._async_transport) as client:
                 parsed = None
                 if target is not None:
                     parsed = await self._exec_streaming(client, payload, target)
@@ -403,7 +399,7 @@ class RemoteSandboxBackend(BranchScratchBackend, SandboxBackendProtocol):
 
     # -- live output ---------------------------------------------------------------
     async def _exec_streaming(
-        self, client: httpx.AsyncClient, payload: dict[str, Any], target: ExecuteStreamTarget
+        self, client: PeerClient, payload: dict[str, Any], target: ExecuteStreamTarget
     ) -> _ExecResult | ExecuteResponse | None:
         """``POST /v1/exec/stream``: the output to ``target`` as it comes, then the
         result. None when the runner has no such endpoint (the caller then makes

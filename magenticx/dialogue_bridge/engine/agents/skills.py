@@ -32,7 +32,7 @@ from core.logging import get_context, get_logger
 
 from core.security.internal_trust import internal_service_headers
 from core.settings import settings
-from core.security.tls import get_httpx_verify
+from core.http.peers import peer_client
 from core.error_handling import upstream_error_handler
 
 from engine.agents.catalog import get_usable_agent
@@ -102,9 +102,7 @@ async def search_catalogue(
     upstream_headers = internal_service_headers(get_context().get("request_id"))
 
     try:
-        async with httpx.AsyncClient(
-            timeout=_default_timeout(), verify=get_httpx_verify()
-        ) as client:
+        async with peer_client(_default_timeout()) as client:
             resp = await upstream_error_handler.run_with_retries(
                 logger,
                 lambda: client.get(
@@ -167,10 +165,7 @@ async def get_catalogue_skill_detail(*, source_id: str, skill_id: str) -> Dict[s
     url = f"{_AGENTS_CATALOGUE_DETAIL_ENDPOINT}/{source_id}/{skill_id}"
 
     try:
-        async with httpx.AsyncClient(
-            timeout=settings.http.skills_remote_add_timeout,
-            verify=get_httpx_verify(),
-        ) as client:
+        async with peer_client(settings.http.skills_remote_add_timeout) as client:
             resp = await client.get(url, headers=upstream_headers)
             mapped = _CATALOGUE_DETAIL_ERRORS.get(resp.status_code)
             if mapped is not None:
@@ -226,9 +221,7 @@ async def _get_platform_upstream(url: str, *, operation: str, public_detail: str
     """
     upstream_headers = internal_service_headers(get_context().get("request_id"))
     try:
-        async with httpx.AsyncClient(
-            timeout=_default_timeout(), verify=get_httpx_verify()
-        ) as client:
+        async with peer_client(_default_timeout()) as client:
             resp = await upstream_error_handler.run_with_retries(
                 logger,
                 lambda: client.get(url, headers=upstream_headers),
@@ -319,10 +312,7 @@ async def add_remote_skill_to_user_pool(
     url = _user_pool_remote_add_url(user_id, source_id, skill_id)
 
     try:
-        async with httpx.AsyncClient(
-            timeout=settings.http.skills_remote_add_timeout,
-            verify=get_httpx_verify(),
-        ) as client:
+        async with peer_client(settings.http.skills_remote_add_timeout) as client:
             resp = await client.post(url, headers=upstream_headers)
             mapped = _REMOTE_ADD_ERRORS.get(resp.status_code)
             if mapped is not None:
@@ -417,9 +407,7 @@ async def _fetch_user_pool_upstream(*, user_id: str) -> List[Dict[str, Any]]:
     url = _user_pool_url(user_id)
 
     try:
-        async with httpx.AsyncClient(
-            timeout=timeout, verify=get_httpx_verify()
-        ) as client:
+        async with peer_client(timeout) as client:
             resp = await upstream_error_handler.run_with_retries(
                 logger,
                 lambda: client.get(url, headers=upstream_headers),
@@ -462,7 +450,7 @@ async def _fetch_user_skill_detail_upstream(
     url = _user_pool_item_url(user_id, skill_name)
 
     try:
-        async with httpx.AsyncClient(timeout=timeout, verify=get_httpx_verify()) as client:
+        async with peer_client(timeout) as client:
             resp = await upstream_error_handler.run_with_retries(
                 logger,
                 lambda: client.get(url, headers=upstream_headers),
@@ -516,7 +504,7 @@ async def create_custom_skill_in_pool(
     url = _user_pool_custom_create_url(user_id)
 
     try:
-        async with httpx.AsyncClient(timeout=timeout, verify=get_httpx_verify()) as client:
+        async with peer_client(timeout) as client:
             resp = await upstream_error_handler.run_with_retries(
                 logger,
                 lambda: client.post(url, headers=upstream_headers, json=payload),
@@ -601,7 +589,7 @@ async def remove_skill_from_user_pool(
     url = _user_pool_item_url(user_id, skill_name)
 
     try:
-        async with httpx.AsyncClient(timeout=timeout, verify=get_httpx_verify()) as client:
+        async with peer_client(timeout) as client:
             resp = await upstream_error_handler.run_with_retries(
                 logger,
                 lambda: client.delete(url, headers=upstream_headers),
@@ -650,9 +638,7 @@ async def get_user_agent_skills(
     url = _user_agent_skills_url(agent_slug, user_id)
 
     try:
-        async with httpx.AsyncClient(
-            timeout=timeout, verify=get_httpx_verify()
-        ) as client:
+        async with peer_client(timeout) as client:
             resp = await upstream_error_handler.run_with_retries(
                 logger,
                 lambda: client.get(url, headers=upstream_headers),
@@ -702,7 +688,7 @@ async def _proxy_skill_mutation(
     upstream_headers = internal_service_headers(request_id)
 
     try:
-        async with httpx.AsyncClient(timeout=timeout, verify=get_httpx_verify()) as client:
+        async with peer_client(timeout) as client:
             resp = await upstream_error_handler.run_with_retries(
                 logger,
                 lambda: client.request(method, url, headers=upstream_headers),

@@ -18,7 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.logging import get_context, get_logger
 from core.security.internal_trust import internal_service_headers
-from core.security.tls import get_httpx_verify
+from core.http.peers import peer_client
 from core.settings import settings
 from engine.agents.mcp_access import build_bundle
 
@@ -51,7 +51,7 @@ async def warm_mcp_sessions(db: AsyncSession, user_id: str) -> bool:
 async def _post_warm(body: dict[str, Any], request_id: str | None) -> None:
     """Ask the agents service to open the sessions; a failure is logged, never raised."""
     try:
-        async with httpx.AsyncClient(timeout=_MCP_WARM_TIMEOUT_SECONDS, verify=get_httpx_verify()) as client:
+        async with peer_client(_MCP_WARM_TIMEOUT_SECONDS) as client:
             response = await client.post(_MCP_WARM_ENDPOINT, json=body, headers=internal_service_headers(request_id))
             response.raise_for_status()
     except httpx.HTTPError as exc:

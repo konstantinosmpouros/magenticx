@@ -25,7 +25,7 @@ from pydantic import ValidationError
 from core.error_handling import upstream_error_handler
 from core.logging import get_context, get_logger
 from core.security.internal_trust import internal_service_headers
-from core.security.tls import get_httpx_verify
+from core.http.peers import peer_client
 from core.settings import settings
 from schema import (
     DocumentCommentIn,
@@ -63,9 +63,7 @@ async def _request(
 ) -> httpx.Response:
     """One call to the agents service's comment routes; upstream errors mapped as the docstring says."""
     try:
-        async with httpx.AsyncClient(
-            timeout=settings.http.agents_timeout, verify=get_httpx_verify()
-        ) as client:
+        async with peer_client(settings.http.agents_timeout) as client:
             response = await client.request(
                 method, url, params=params, json=json_body,
                 headers=internal_service_headers(get_context().get("request_id")),

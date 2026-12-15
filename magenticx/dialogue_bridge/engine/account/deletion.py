@@ -29,6 +29,7 @@ import asyncio
 import hmac
 import time
 from datetime import datetime, timedelta, timezone
+from contextlib import AbstractAsyncContextManager
 from typing import Any, AsyncIterator, Awaitable, Callable, Optional
 from urllib.parse import quote
 
@@ -69,7 +70,7 @@ from core.database import (
 )
 from core.logging import get_logger, hash_identifier
 from core.security.internal_trust import internal_service_headers
-from core.security.tls import get_httpx_verify
+from core.http.peers import peer_client
 from core.settings import settings
 from engine.account.status import open_deletion
 from engine.account.auth import revoke_all_sessions
@@ -325,10 +326,9 @@ async def _record_failure(deletion_id: str, exc: BaseException) -> None:
 # ---------------------------------------------------------------------------
 # The steps
 # ---------------------------------------------------------------------------
-def _agents_client() -> httpx.AsyncClient:
-    return httpx.AsyncClient(
-        timeout=settings.http.agents_timeout, verify=get_httpx_verify()
-    )
+def _agents_client() -> AbstractAsyncContextManager[Any]:
+    """A client block for the agents service: the shared pool, or a per-call client outside the app."""
+    return peer_client(settings.http.agents_timeout)
 
 
 def _agents_user_url(user_id: str, suffix: str = "") -> str:

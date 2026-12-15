@@ -15,6 +15,17 @@ icon of the page's browser tab. The icons are fetched here, not in the browser:
 
 Icons are cached in Redis per hostname (``favicon:v2:{host}``), and a host with
 no icon is remembered for a day, so a chip costs at most one upstream call a week.
+A small in-process LRU sits in front of Redis (bounded by host count and total
+bytes, same TTLs), so the chips of a source list repeated on screen never leave
+the process.
+
+A miss asks every (service, host / ``www.`` twin) pair at once on one shared
+keep-alive client (``close_favicon_client`` closes it with the app), within the
+configured timeout overall, and picks the answer with the same preference as a
+one-by-one walk would. The shared client keeps no cookies, so the services
+cannot link one lookup to the next. Each served lookup logs ``favicon_lookup``
+with where the answer came from — never the hostname, which would tell what
+the user's agent read.
 
 Icons are shown on a white logo plate, so an icon that is blank on white (a
 site's dark-mode icon: a white mark on a transparent ground, which is what one
@@ -28,7 +39,10 @@ import base64
 import io
 import json
 import re
+import time
+from collections import OrderedDict
 from dataclasses import dataclass
+from http.cookiejar import CookieJar, DefaultCookiePolicy
 
 import httpx
 import redis.asyncio as aioredis
@@ -131,6 +145,111 @@ class FaviconCache:
 favicon_cache = FaviconCache()
 
 
+@dataclass(frozen=True)
+class _MemoryEntry:
+    value: Favicon | bool  # the icon, or False for a remembered miss
+    expires_at: float  # time.monotonic()
+    size: int
+
+
+class FaviconMemoryCache:
+    """The in-process LRU in front of Redis: hits and misses, with their TTLs.
+
+    Bounded by host count (``memory_max_hosts``) and by the icons' total bytes
+    (``memory_max_bytes``); the least recently used hosts go first. Per process,
+    so each bridge replica warms its own — Redis stays the shared cache.
+    """
+
+    def __init__(self) -> None:
+        self._entries: OrderedDict[str, _MemoryEntry] = OrderedDict()
+        self._bytes = 0
+
+    def __len__(self) -> int:
+        return len(self._entries)
+
+    def get(self, host: str) -> Favicon | None | bool:
+        """The remembered icon, ``False`` for a remembered miss, ``None`` when unknown or expired."""
+        entry = self._entries.get(host)
+        if entry is None:
+            return None
+        if entry.expires_at <= time.monotonic():
+            self._drop(host)
+            return None
+        self._entries.move_to_end(host)
+        return entry.value
+
+    def put(self, host: str, icon: Favicon | None) -> None:
+        """Remember ``icon`` (or that there is none), evicting the oldest past either bound."""
+        config = settings.favicons
+        self._drop(host)
+        size = len(icon.data) if icon is not None else 0
+        if config.memory_max_hosts <= 0 or size > config.memory_max_bytes:
+            return
+        ttl = config.cache_ttl_seconds if icon is not None else config.miss_ttl_seconds
+        self._entries[host] = _MemoryEntry(icon if icon is not None else False, time.monotonic() + ttl, size)
+        self._bytes += size
+        while len(self._entries) > config.memory_max_hosts or self._bytes > config.memory_max_bytes:
+            _, evicted = self._entries.popitem(last=False)
+            self._bytes -= evicted.size
+
+    def clear(self) -> None:
+        """Forget everything (tests, and a settings change)."""
+        self._entries.clear()
+        self._bytes = 0
+
+    def _drop(self, host: str) -> None:
+        entry = self._entries.pop(host, None)
+        if entry is not None:
+            self._bytes -= entry.size
+
+
+favicon_memory = FaviconMemoryCache()
+
+
+class _IconClient:
+    """One lazily created ``httpx.AsyncClient`` for the icon services.
+
+    Shared so a lookup reuses warm TLS connections instead of a handshake per
+    attempt. It keeps no cookies (a jar whose policy refuses every domain): a
+    per-attempt client never carried any, and a shared one must not let a
+    service tie one user's lookups to another's.
+    """
+
+    def __init__(self) -> None:
+        self._client: httpx.AsyncClient | None = None
+
+    def get(self) -> httpx.AsyncClient:
+        """The open client, created on first use (or again after a close)."""
+        if self._client is None or self._client.is_closed:
+            config = settings.favicons
+            self._client = httpx.AsyncClient(
+                timeout=config.timeout_seconds,
+                follow_redirects=True,
+                max_redirects=3,
+                limits=httpx.Limits(
+                    max_connections=config.max_connections,
+                    max_keepalive_connections=config.max_connections,
+                    keepalive_expiry=60.0,
+                ),
+                cookies=CookieJar(policy=DefaultCookiePolicy(allowed_domains=[])),
+            )
+        return self._client
+
+    async def aclose(self) -> None:
+        """Close the client's connections; the next lookup opens a new one."""
+        client, self._client = self._client, None
+        if client is not None:
+            await client.aclose()
+
+
+_icon_client = _IconClient()
+
+
+async def close_favicon_client() -> None:
+    """Close the shared icon-service client — call from the app's lifespan shutdown."""
+    await _icon_client.aclose()
+
+
 def _candidates(host: str) -> list[str]:
     """The hosts to ask about: as given, then its ``www.`` twin (icon services
     often know only one of the two)."""
@@ -160,19 +279,56 @@ def _blank_on_white(data: bytes) -> bool:
 
 async def _fetch(host: str) -> Favicon | None:
     """The first icon any service has for ``host`` or its ``www.`` twin that is
-    visible on white; a blank-on-white one only when nothing better exists."""
+    visible on white; a blank-on-white one only when nothing better exists.
+
+    Every (service, candidate) pair is asked at once — at most services × 2
+    requests, and the shared pool caps all lookups together — and the answers
+    are read in preference order (service order, host before twin), so the
+    choice is the one-by-one walk's. A preferred answer returns as soon as it
+    and those before it are in; the rest are cancelled. The configured timeout
+    bounds the whole lookup: an attempt not back by then counts as no icon.
+    """
     services = [url.strip() for url in settings.favicons.service_urls.split(",") if url.strip()]
+    attempts = [
+        [asyncio.create_task(_fetch_one(service.format(host=candidate))) for candidate in _candidates(host)]
+        for service in services
+    ]
+    loop = asyncio.get_running_loop()
+    deadline = loop.time() + settings.favicons.timeout_seconds
     fallback: Favicon | None = None
-    for service in services:
-        for candidate in _candidates(host):
-            icon = await _fetch_one(service.format(host=candidate))
-            if icon is None:
-                continue
-            if not _blank_on_white(icon.data):
-                return icon
-            fallback = fallback or icon
-            break  # this service's answer is blank; its www. twin gets the same icon
-    return fallback
+    try:
+        for service_attempts in attempts:
+            for attempt in service_attempts:
+                icon = await _settle(attempt, deadline - loop.time())
+                if icon is None:
+                    continue
+                if not _blank_on_white(icon.data):
+                    return icon
+                fallback = fallback or icon
+                break  # this service's answer is blank; its www. twin gets the same icon
+        return fallback
+    finally:
+        pending = [attempt for row in attempts for attempt in row if not attempt.done()]
+        for attempt in pending:
+            attempt.cancel()
+        await asyncio.gather(*pending, return_exceptions=True)
+
+
+async def _settle(attempt: asyncio.Task, remaining: float) -> Favicon | None:
+    """``attempt``'s icon once it is in, or ``None`` if it is not by the deadline or failed."""
+    if not attempt.done():
+        if remaining <= 0:
+            return None
+        done, _ = await asyncio.wait({attempt}, timeout=remaining)
+        if not done:
+            return None
+    if attempt.cancelled():
+        return None
+    exc = attempt.exception()
+    if exc is not None:
+        logger.info("favicon_fetch_failed", "Could not fetch a site icon", error_type=type(exc).__name__)
+        return None
+    return attempt.result()
 
 
 async def _fetch_one(url: str) -> Favicon | None:
@@ -183,12 +339,7 @@ async def _fetch_one(url: str) -> Favicon | None:
     """
     limit = settings.favicons.max_bytes
     try:
-        async with (
-            httpx.AsyncClient(
-                timeout=settings.favicons.timeout_seconds, follow_redirects=True, max_redirects=3,
-            ) as client,
-            client.stream("GET", url, headers={"Accept": "image/*"}) as response,
-        ):
+        async with _icon_client.get().stream("GET", url, headers={"Accept": "image/*"}) as response:
             if response.status_code != 200:
                 return None
             content_type = response.headers.get("content-type", "").split(";")[0].strip().lower()
@@ -214,20 +365,44 @@ async def get_favicon(raw_host: str) -> Favicon | None:
     host = normalise_host(raw_host)
     if host is None or not settings.favicons.enabled:
         return None
+    remembered = favicon_memory.get(host)
+    if remembered is not None:
+        _log_lookup("memory", remembered)
+        return remembered or None
     try:
         cached = await favicon_cache.get(host)
     except RedisError:
         cached = None
-    if cached is False:
-        return None
-    if isinstance(cached, Favicon):
-        return cached
+    if cached is not None:
+        favicon_memory.put(host, cached or None)
+        _log_lookup("redis", cached)
+        return cached or None
+    started = time.perf_counter()
     icon = await _fetch(host)
+    fetch_ms = int((time.perf_counter() - started) * 1000)
+    favicon_memory.put(host, icon)
     try:
         await favicon_cache.put(host, icon)
     except RedisError:
         logger.info("favicon_cache_failed", "Could not cache a site icon")
+    _log_lookup("fetch" if icon is not None else "miss", icon, fetch_ms=fetch_ms)
     return icon
 
 
-__all__ = ["ALLOWED_TYPES", "Favicon", "FaviconCache", "favicon_cache", "get_favicon", "normalise_host"]
+def _log_lookup(source: str, answer: Favicon | None | bool, *, fetch_ms: int | None = None) -> None:
+    """One ``favicon_lookup`` event per served lookup — never the hostname.
+
+    ``source`` is ``memory`` / ``redis`` (a cached icon or remembered miss),
+    ``fetch`` (fetched, found) or ``miss`` (fetched, none); ``found`` tells a
+    cached miss from a cached icon.
+    """
+    logger.info(
+        "favicon_lookup", "Site icon lookup served",
+        source=source, found=isinstance(answer, Favicon), fetch_ms=fetch_ms,
+    )
+
+
+__all__ = [
+    "ALLOWED_TYPES", "Favicon", "FaviconCache", "FaviconMemoryCache", "close_favicon_client", "favicon_cache",
+    "favicon_memory", "get_favicon", "normalise_host",
+]

@@ -1,7 +1,12 @@
 """Ending a run: persist the answer and its usage breakdown in one transaction,
 then call the run-finished hooks (the composer queue, task wake-ups).
+
+The save is timed and logged as ``inference_run_persisted`` (``persist_ms``,
+IDs and outcome only), so the gap between the agents stream ending and the
+answer being durable is visible in the logs.
 """
 
+import time
 from copy import deepcopy
 from typing import Any, Awaitable, Callable
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -185,6 +190,12 @@ async def _record_usage_breakdown(
 
 
 async def _finish_run(run_id: str, runtime: InferenceRunRuntime, status_value: str, error_message: str | None = None) -> None:
+    """Write the run's final state, usage and captures in one transaction.
+
+    A run already in a terminal state (or gone) is left as it is. The whole
+    save — load to commit — is timed and logged once it has committed.
+    """
+    started = time.perf_counter()
     async with SessionLocal() as db:
         run = await _load_run(db, run_id)
         if not run:
@@ -262,6 +273,14 @@ async def _finish_run(run_id: str, runtime: InferenceRunRuntime, status_value: s
         await capture_canvas_documents(db, run, conversation, runtime.presented_artifacts)
 
         await db.commit()
+        logger.info(
+            "inference_run_persisted",
+            "Finished run saved",
+            run_id=run.id,
+            conversation_id=run.conversation_id,
+            outcome=status_value,
+            persist_ms=int((time.perf_counter() - started) * 1000),
+        )
 
 
 async def _mark_run_completed(run_id: str, runtime: InferenceRunRuntime) -> None:

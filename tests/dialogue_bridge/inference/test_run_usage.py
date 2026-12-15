@@ -14,6 +14,8 @@ and to the user's daily rollups (usage_daily, usage_daily_groups).
 """
 from __future__ import annotations
 
+import logging
+
 import pytest
 from sqlalchemy import select
 
@@ -250,3 +252,26 @@ async def test_a_run_that_spent_nothing_leaves_no_trace(
         assert (await session.execute(select(MessageUsageTable))).scalars().all() == []
         assert (await session.execute(select(UsageDailyTable))).scalars().all() == []
 
+
+
+async def test_finishing_a_run_logs_how_long_the_save_took(
+    patch_session_local, session_factory, seeded_user, seeded_agent, caplog
+):
+    """``inference_run_persisted`` carries an int ``persist_ms`` and IDs only — no content."""
+    async with session_factory() as session:
+        conversation = ConversationTable(user_id=seeded_user.id, agent_id=seeded_agent.id, title="Timed")
+        session.add(conversation)
+        await session.commit()
+        conversation_id = conversation.id
+    run_id = await _start_run(session_factory, conversation_id, seeded_agent)
+    runtime = InferenceRunRuntime()
+    runtime.content = "a private answer"
+
+    with caplog.at_level(logging.INFO, logger=run_finish.__name__):
+        await _mark_run_completed(run_id, runtime)
+
+    [record] = [r for r in caplog.records if getattr(r, "event", None) == "inference_run_persisted"]
+    data = record.event_data
+    assert isinstance(data["persist_ms"], int) and data["persist_ms"] >= 0
+    assert (data["run_id"], data["conversation_id"], data["outcome"]) == (run_id, conversation_id, "completed")
+    assert "a private answer" not in f"{record.getMessage()} {data}"

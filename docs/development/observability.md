@@ -128,6 +128,8 @@ Every event name below is a stable string emitted via `EventLogger`. The `http_r
 | `upstream_request_retrying` | WARN | `UpstreamErrorHandler`, `upstream_service`, `operation`, `attempt`, `failure_reason` |
 | `blob_download_completed` / `_aborted` / `_error` | INFO/WARN | from `StreamMetrics`: `chunk_count`, `bytes_forwarded`, `first_byte_latency_ms`, `total_stream_duration_ms`, `served_bytes`, `partial` |
 | `logged_db_operation` success/failure events | INFO/ERROR | per-call `success_event`/`failure_event`, `duration_ms`, auto-rollback on failure |
+| `inference_run_persisted` | INFO | the end-of-run save (`engine/inference/runs/finish.py`: answer, usage breakdown, presented files and canvas captures, one transaction) committed: **`persist_ms`** (int, load → commit), `run_id`, `conversation_id`, `outcome` (`completed` / `cancelled` / `failed`) — no content. Not logged when the run was already terminal |
+| `favicon_lookup` | INFO | one per served site-icon lookup: `source` (`memory` / `redis` = cached icon or remembered miss, `fetch` = fetched and found, `miss` = fetched, none), `found`, **`fetch_ms`** (fetches only). **Never the hostname** — it would tell what the user's agent read |
 | `presented_files_captured` / `output_capture_batch_failed` | INFO / WARN | run-end snapshot of the files the agent presented: `captured`, `skipped`; a failed fetch: `files`, `error_type` (fail-open) |
 | `input_files_listed` | INFO | the agents service listed a conversation's uploads for `/conversation/input/`: `files` |
 | `conversation_reap_outbox_drained` / `conversation_reap_outbox_retry` | INFO / WARN | deleted conversations' agents-side state reaped (`count`); a reap still pending (`conversation_id`, `attempts`, `error_type`) — retried after the next delete and at startup. Rising `attempts` means the agents service keeps refusing |
@@ -257,6 +259,10 @@ In JSON logs (`LOG_FORMAT=json`) the fields sit under `fields`, e.g. `{"event": 
 | `sql_query_started` | INFO | `table`, `sql_length` (never the SQL text) |
 | `sql_query_completed` | INFO | `table`, `row_count`, `column_count`, **`duration_ms`** (added in Phase 1) |
 | `sql_query_failed` / `sql_table_not_found` | WARN | `failure_reason=operation_failed`, **`duration_ms`**, → 400/404 |
+
+### chat_postgres — slow queries
+
+Both composes start Postgres with `-c log_min_duration_statement=200 -c log_parameter_max_length=0`: a statement slower than 200 ms is logged (`duration: … ms  execute …: <SQL>`, stderr → Loki, `service="magenticx_chat_postgres"`), with the SQL text and its `$1, $2` placeholders but **never the bind values**, which are user data. `tests/dialogue_bridge/core/test_postgres_logging_compose.py` keeps the two settings together. Find them in Grafana with `{service="magenticx_chat_postgres"} |= "duration:"`. Changing the command recreates the Postgres task on Dennis (stop-first, a few seconds without a database; the bridge and agents reconnect).
 
 ---
 

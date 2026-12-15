@@ -272,7 +272,7 @@ async def test_validate_of_a_custom_server_without_its_endpoint_is_404(client, i
 
 async def test_a_task_gets_its_owner_s_custom_servers_from_the_bridge(agents_service, monkeypatch):
     access = importlib.import_module("utils.mcp_access")
-    monkeypatch.setattr(access, "get_httpx_verify", lambda: True)
+    monkeypatch.setattr(importlib.import_module("core.http.peers"), "get_httpx_verify", lambda: True)
     answer = {"mcp_access": None, "providers": {CUSTOM: "sk-c", "openai": "sk-o"},
               "endpoints": {CUSTOM: _endpoint(models={"qwen": {"context_window": 32768}})}}
     monkeypatch.setattr(httpx, "AsyncClient", lambda **kwargs: _REAL_ASYNC_CLIENT(
@@ -283,7 +283,7 @@ async def test_a_task_gets_its_owner_s_custom_servers_from_the_bridge(agents_ser
 
 async def test_a_task_with_a_bad_endpoint_gets_no_keys(agents_service, monkeypatch):
     access = importlib.import_module("utils.mcp_access")
-    monkeypatch.setattr(access, "get_httpx_verify", lambda: True)
+    monkeypatch.setattr(importlib.import_module("core.http.peers"), "get_httpx_verify", lambda: True)
     answer = {"providers": {CUSTOM: ""}, "endpoints": {CUSTOM: _endpoint("ftp://10.0.0.1/v1")}}
     monkeypatch.setattr(httpx, "AsyncClient", lambda **kwargs: _REAL_ASYNC_CLIENT(
         transport=httpx.MockTransport(lambda request: httpx.Response(200, json=answer)), **kwargs))

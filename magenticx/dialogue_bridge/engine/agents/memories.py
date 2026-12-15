@@ -17,7 +17,7 @@ from core.logging import get_context, get_logger
 
 from core.error_handling import upstream_error_handler
 from core.security.internal_trust import internal_service_headers
-from core.security.tls import get_httpx_verify
+from core.http.peers import peer_client
 from core.settings import settings
 from engine.agents.catalog import get_usable_agent
 
@@ -56,9 +56,7 @@ async def list_agent_memories(*, user_id: str, agent_id: str) -> List[Dict[str, 
     agent_slug = await _resolve_agent_slug(user_id, agent_id)
     headers = internal_service_headers(get_context().get("request_id"))
     try:
-        async with httpx.AsyncClient(
-            timeout=_default_timeout(), verify=get_httpx_verify()
-        ) as client:
+        async with peer_client(_default_timeout()) as client:
             resp = await upstream_error_handler.run_with_retries(
                 logger,
                 lambda: client.get(_memories_url(agent_slug, user_id), headers=headers),
@@ -98,9 +96,7 @@ async def get_agent_memory_detail(*, user_id: str, agent_id: str, name: str) -> 
     agent_slug = await _resolve_agent_slug(user_id, agent_id)
     headers = internal_service_headers(get_context().get("request_id"))
     try:
-        async with httpx.AsyncClient(
-            timeout=_default_timeout(), verify=get_httpx_verify()
-        ) as client:
+        async with peer_client(_default_timeout()) as client:
             resp = await upstream_error_handler.run_with_retries(
                 logger,
                 lambda: client.get(_memory_item_url(agent_slug, user_id, name), headers=headers),
@@ -137,9 +133,7 @@ async def delete_agent_memory(*, user_id: str, agent_id: str, name: str) -> None
     url = _memory_item_url(agent_slug, user_id, name)
     headers = internal_service_headers(get_context().get("request_id"))
     try:
-        async with httpx.AsyncClient(
-            timeout=_default_timeout(), verify=get_httpx_verify()
-        ) as client:
+        async with peer_client(_default_timeout()) as client:
             resp = await upstream_error_handler.run_with_retries(
                 logger,
                 lambda: client.request("DELETE", url, headers=headers),

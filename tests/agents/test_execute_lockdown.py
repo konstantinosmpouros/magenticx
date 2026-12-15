@@ -335,7 +335,8 @@ async def test_the_client_uses_the_internal_tls_context(agents_service, monkeypa
             seen.update(kwargs)
             super().__init__(**kwargs)
 
-    monkeypatch.setattr(sandbox, "get_httpx_verify", lambda: marker)
+    # The per-call client (no pools open in tests) is built by core.http.peers.
+    monkeypatch.setattr(importlib.import_module("core.http.peers"), "get_httpx_verify", lambda: marker)
     monkeypatch.setattr(sandbox.httpx, "AsyncClient", _Recording)
     await _backend(agents_service, _Runner()).aexecute("true")
     assert seen["verify"] is marker

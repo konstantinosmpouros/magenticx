@@ -22,6 +22,7 @@ usage breakdown (plan 33) — at most once per token, via ``usage_booked``.
 from __future__ import annotations
 
 from datetime import datetime, timezone
+from contextlib import AbstractAsyncContextManager
 from typing import Any, AsyncIterator, Callable, Optional
 from urllib.parse import quote
 
@@ -40,7 +41,7 @@ from core.database import (
 )
 from core.logging import get_context, get_logger
 from core.security.internal_trust import internal_service_headers
-from core.security.tls import get_httpx_verify
+from core.http.peers import peer_client
 from core.settings import settings
 from schema import ActiveConversationsOut, OutboxItem, TaskOut, TaskResumeIn, TaskStatusEntry
 from engine.inference.channel import publish_task_frame
@@ -78,10 +79,9 @@ def _naive_utc(value: Optional[datetime]) -> Optional[datetime]:
 # ---------------------------------------------------------------------------
 # The agents service's internal task API (§14.3)
 # ---------------------------------------------------------------------------
-def _agents_client() -> httpx.AsyncClient:
-    return httpx.AsyncClient(
-        timeout=settings.http.agents_timeout, verify=get_httpx_verify()
-    )
+def _agents_client() -> AbstractAsyncContextManager[Any]:
+    """A client block for the agents service: the shared pool, or a per-call client outside the app."""
+    return peer_client(settings.http.agents_timeout)
 
 
 def _tasks_url(suffix: str = "") -> str:

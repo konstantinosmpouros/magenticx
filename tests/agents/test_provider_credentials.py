@@ -430,7 +430,7 @@ async def test_a_task_fetches_its_owner_s_keys_from_the_bridge(agents_service, m
     calls = _provider_api(monkeypatch, lambda request: httpx.Response(200, json={
         "mcp_access": None, "providers": {"openai": "sk-owner", "anthropic": "sk-owner-ant"},
     }))
-    monkeypatch.setattr(access, "get_httpx_verify", lambda: True)
+    monkeypatch.setattr(importlib.import_module("core.http.peers"), "get_httpx_verify", lambda: True)
     keys = await access.fetch_background_provider_credentials(user_id="u1", task_id="task-1")
     assert keys.providers() == {"openai", "anthropic"}
     assert keys.get("openai").get_secret_value() == "sk-owner"
@@ -448,7 +448,7 @@ async def test_a_task_fetches_its_owner_s_keys_from_the_bridge(agents_service, m
 async def test_a_task_without_an_answer_gets_no_keys(agents_service, monkeypatch, answer):
     access = importlib.import_module("utils.mcp_access")
     _provider_api(monkeypatch, lambda request: answer)
-    monkeypatch.setattr(access, "get_httpx_verify", lambda: True)
+    monkeypatch.setattr(importlib.import_module("core.http.peers"), "get_httpx_verify", lambda: True)
     keys = await access.fetch_background_provider_credentials(user_id="u1", task_id="task-1")
     assert not keys
 

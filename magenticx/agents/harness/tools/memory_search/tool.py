@@ -22,7 +22,7 @@ from pydantic import BaseModel, Field
 
 from core.security.internal_trust import internal_service_headers
 from core.settings import settings
-from core.security.tls import get_httpx_client_cert, get_httpx_verify
+from core.http.peers import peer_client
 from core.logging import get_logger
 
 logger = get_logger(__name__)
@@ -93,11 +93,7 @@ def build_memory_search_tool(*, user_id: str, conversation_id: str | None) -> St
             connect=settings.bridge.connect_timeout_seconds,
         )
         try:
-            async with httpx.AsyncClient(
-                timeout=timeout,
-                verify=get_httpx_verify(),
-                cert=get_httpx_client_cert(),
-            ) as client:
+            async with peer_client("bridge", timeout) as client:
                 response = await client.post(
                     settings.bridge.memory_search_url,
                     json=payload,

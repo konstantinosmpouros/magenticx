@@ -13,7 +13,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.sql import func
 from core.settings import settings
-from core.security.tls import get_httpx_verify
+from core.http.peers import peer_client
 from core.database import AgentTable, SessionLocal
 from core.security.internal_trust import internal_service_headers
 from core.error_handling import upstream_error_handler
@@ -115,7 +115,7 @@ async def sync_agents_with_service(db: AsyncSession) -> List[AgentTable]:
     upstream_headers = internal_service_headers(request_id)
     try:
         # Pull the latest agent manifests from the agents service.
-        async with httpx.AsyncClient(timeout=timeout, verify=get_httpx_verify()) as client:
+        async with peer_client(timeout) as client:
             resp = await upstream_error_handler.run_with_retries(
                 logger,
                 lambda: client.get(_AGENTS_DISCOVERY_ENDPOINT, headers=upstream_headers),
@@ -333,7 +333,7 @@ async def _fetch_catalog_list(
     timeout = settings.http.agents_timeout
     upstream_headers = internal_service_headers(get_context().get("request_id"))
     try:
-        async with httpx.AsyncClient(timeout=timeout, verify=get_httpx_verify()) as client:
+        async with peer_client(timeout) as client:
             resp = await upstream_error_handler.run_with_retries(
                 logger,
                 lambda: client.get(endpoint, headers=upstream_headers),

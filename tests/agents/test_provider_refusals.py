@@ -137,7 +137,7 @@ async def test_bad_options_are_refused_without_echo(client, internal_headers, op
 
 async def test_a_task_gets_its_owner_s_provider_options(agents_service, monkeypatch):
     access = importlib.import_module("utils.mcp_access")
-    monkeypatch.setattr(access, "get_httpx_verify", lambda: True)
+    monkeypatch.setattr(importlib.import_module("core.http.peers"), "get_httpx_verify", lambda: True)
     _serve(monkeypatch, lambda request: httpx.Response(200, json={
         "mcp_access": None, "providers": {"anthropic": KEY}, "options": {"anthropic": {"workspace_id": "wrkspc_9"}},
     }))
@@ -149,7 +149,7 @@ async def test_a_task_gets_its_owner_s_provider_options(agents_service, monkeypa
 
 async def test_a_task_with_bad_options_gets_no_keys(agents_service, monkeypatch):
     access = importlib.import_module("utils.mcp_access")
-    monkeypatch.setattr(access, "get_httpx_verify", lambda: True)
+    monkeypatch.setattr(importlib.import_module("core.http.peers"), "get_httpx_verify", lambda: True)
     _serve(monkeypatch, lambda request: httpx.Response(200, json={
         "providers": {"anthropic": KEY}, "options": {"anthropic": {"workspace_id": "no spaces allowed"}},
     }))

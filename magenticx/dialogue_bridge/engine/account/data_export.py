@@ -98,7 +98,7 @@ from core.database import (
 )
 from core.logging import get_context, get_logger
 from core.security.internal_trust import internal_service_headers
-from core.security.tls import get_httpx_verify
+from core.http.peers import peer_client
 from core.settings import settings
 from schema import keep_valid_sources
 from engine.account import providers as provider_engine
@@ -734,9 +734,7 @@ async def _all_conversation_sources(em: _Emitter, user_id: str) -> AsyncIterator
     manifest names the part as missing, and the export goes on — so an
     agents service that is down costs one timeout, not one per conversation.
     """
-    async with httpx.AsyncClient(
-        timeout=settings.http.agents_timeout, verify=get_httpx_verify()
-    ) as client:
+    async with peer_client(settings.http.agents_timeout) as client:
         async for conversation_id in _conversation_ids(user_id):
             try:
                 response = await client.get(
@@ -937,9 +935,7 @@ async def _agents_and_skills(zs: ZipStream, em: _Emitter, user_id: str) -> Async
     started = False
     open_encoding: Optional[str] = None
     try:
-        async with httpx.AsyncClient(
-            timeout=settings.http.agents_timeout, verify=get_httpx_verify()
-        ) as client:
+        async with peer_client(settings.http.agents_timeout) as client:
             async with client.stream(
                 "GET", url, headers=internal_service_headers(get_context().get("request_id"))
             ) as response:

@@ -70,6 +70,7 @@ magenticx/agents/
 │   ├── settings.py             Pydantic-settings; every env var; two boot validators
 │   ├── error_handling.py       HTTP/provider/stream error handlers (RUN_ERROR frame encoder)
 │   ├── logging/                Structured logging / observability package
+│   ├── http/                   peers.py: one pooled mTLS httpx client per internal peer (bridge, sandbox runner), opened by the lifespan
 │   ├── security/               internal_trust.py (trusted-proxy gate, client IP, internal headers) + tls.py (outbound mTLS SSLContext) + mcp_egress.py (the MCP httpx client: mcp_gateway proxy, https/443 only, no redirects)
 ├── harness/
 │   ├── __init__.py             re-exports LangGraphAgent, DeepAgent
@@ -202,14 +203,14 @@ magenticx/agents/
 
 **Lifespan** — `_lifespan`, in strict order:
 1. Install the loop exception handler.
-2. `init_langfuse()` — agent traces, a no-op without `LANGFUSE_BASE_URL` + keys; a client that cannot start leaves tracing off, never the service.
+2. `init_langfuse()` — agent traces, a no-op without `LANGFUSE_BASE_URL` + keys; a client that cannot start leaves tracing off, never the service. Then `open_peer_pools()` (`core/http/peers.py`) — the pooled clients to the internal peers (§18).
 3. `await init_durable_checkpointer(app)` (`harness/checkpointer/bootstrap.py`) — **fail fast/loud** if `agent_runtime` is unreachable.
 4. **Background tasks** (plan 41): `AsyncTaskStore(pool).setup()` (gated on `AGENT_RUNTIME_SETUP_ON_STARTUP`), a `TaskRunner` set as the process runner, then `task_runner.recover()` — runs a restart cut settle as errors and their parents are told.
 5. **Model catalogue** (plan 47): `CatalogStore(pool).setup()` (DDL of `model_catalog`, gated the same way), `load_catalog()` reads every row into memory, then the **refresh task** (`run_model_catalog_refresh_loop`, `harness/models/catalog.py`) fetches models.dev at once on an empty table (else after `MODEL_CATALOG_INITIAL_DELAY_SECONDS`), then daily ± 10 %. Off with `MODEL_CATALOG_REFRESH_ENABLED=false`.
 6. Spawn the **remote-skill sync task** (`run_remote_skill_sync_loop`, `harness/skill_registry/remote/sync.py`) — indexes the allowlisted skill sources into `agent_runtime` ~2 min after boot, then daily, under an advisory lock. Returns at once when `REMOTE_SKILLS_ENABLED=false`. See [remote-skills](../flows/remote-skills.md).
 7. Spawn the **agent-draft sweep** (`run_agent_draft_sweep_loop`, `utils/workflows.py`, plan 50 R10) — deletes the Workflow builder's unsaved drafts older than 30 days, 10 min after boot and then daily.
 8. `yield`.
-9. Shutdown: `task_runner.shutdown()` → cancel the catalogue, remote-skill sync and draft-sweep tasks → `pool.close()` → `shutdown_langfuse()` (off the loop, flushes queued spans) → restore loop handler → `shutdown_logging()`.
+9. Shutdown: `task_runner.shutdown()` → cancel the catalogue, remote-skill sync and draft-sweep tasks → `close_mcp_pool()` → `close_peer_pools()` → `pool.close()` → `shutdown_langfuse()` (off the loop, flushes queued spans) → restore loop handler → `shutdown_logging()`.
 
 **Durable checkpointer init** — `init_durable_checkpointer` (`harness/checkpointer/bootstrap.py`):
 - Does **not** create the database: `agent_runtime` must already exist, made by the one-shot `setup` job ([magenticx/setup/](../../magenticx/setup/)), which also makes the agents' role `agents_app` its owner. That role may not create databases or reach the `postgres` maintenance DB (`_ensure_checkpointer_database`, which used to create it, is removed).
@@ -641,6 +642,7 @@ Structured, async, per-request-context logging.
 
 - **Single internal-trust gate** — every endpoint uses `require_internal_caller` (`secrets.compare_digest` of `X-Internal-Proxy-Secret` against `INTERNAL_SERVICE_SECRET`); the service refuses to boot without it (`_require_proxy_secret`). The UI's `TRUSTED_PROXY_SECRET` is never accepted here.
 - **mTLS** to the bridge and the sandbox runner via a single cached `ssl.SSLContext` carrying both CA trust and this service's client cert (httpx 0.28 silently ignores the `cert=` tuple, so `get_httpx_client_cert()` returns `None` on purpose and the cert lives in the context).
+- **Pooled internal calls** (plan 52, phase 1) — every call to the bridge's `/v1/internal/*` (interjection claim, uploads list/bytes, memory search, background credentials) and to the sandbox runner (`execute`, conversions) goes through `peer_client(peer, timeout)` in `core/http/peers.py`: one shared `httpx.AsyncClient` per peer (`"bridge"`; `"sandbox"` only when `SANDBOX_RUNNER_URL` is set), opened and closed by the lifespan, so a call reuses a warm mTLS connection instead of a new TCP + TLS handshake. The shared client holds only `verify=` (the SSLContext above) and `Limits(max_connections=50, max_keepalive_connections=10, keepalive_expiry=4.0)` — `keepalive_expiry` stays below uvicorn's 5 s `--timeout-keep-alive` on the peer, so the client always drops an idle connection first. No default headers: the internal secret is set per request. Each call keeps its own timeout (injected per request). Pools not open (tests, scripts, another event loop) or a call with its own `transport=` (tests) → the old per-call `httpx.AsyncClient(timeout, verify, cert)`. The sync `execute`, the workflow `code` node (`make_client`, the runner) and every external host keep their own clients.
 - **Secrets** are `SecretStr`, file-backed via `*_FILE` (raising on unreadable); cert *paths* are `SecretStr` too.
 - **`LANGGRAPH_STRICT_MSGPACK`** on by default (blocks the `JsonPlusSerializer` RCE class, CVE-2025-64439); optional AES-at-rest for checkpoints.
 - **Filesystem confinement** — `virtual_mode=True` + structurally disjoint `CompositeBackend` roots + `_safe_segment` traversal defense + write-deny ladder.
@@ -653,7 +655,7 @@ Structured, async, per-request-context logging.
 ## 19. Integration points
 
 - **agents → rag_service** — none. The three LangGraph agents that called `/retrieve` and `/excel/*` are deleted; the RAG is rebuilt in a future plan.
-- **agents → dialogue_bridge** (reverse) — the `search_past_conversations` tool POSTs to `/v1/internal/memory/search` (mTLS + proxy header); also the bridge calls `POST /embed` with the user's embedding model and key (it builds no model itself).
+- **agents → dialogue_bridge** (reverse) — the `search_past_conversations` tool POSTs to `/v1/internal/memory/search` (pooled mTLS + proxy header, §18); also the bridge calls `POST /embed` with the user's embedding model and key (it builds no model itself).
 - **agents → dialogue_bridge** (reverse, plan 46) — `POST /v1/internal/credentials` `{user_id, task_id | workflow_run_id}` → `{mcp_access}` for a live background task or workflow run of that user (404 otherwise).
 - **agents → remote MCP servers** — only through `mcp_gateway` (`MCP_GATEWAY_URL`), one session per server per run.
 - **dialogue_bridge → agents** — `engine/inference/runs/manager.py` builds `{run_config.configurable.thread_id, context:{user_id, conversation_id, run_id, use_memory, search_past_convs, interactive, personalization?, tool_config, effort?, model_overrides?, time_zone?, locale?}, fork_from?}`, adds the top-level `mcp_access` for that leg, and streams `POST /stream` (or `/resume`) over `httpx.AsyncClient(verify=SSLContext, cert=None)` with `internal_service_headers` + `Accept: text/event-stream`, parsing SSE bytes → Redis delta publish. A `RUN_ERROR` frame marks the run failed.

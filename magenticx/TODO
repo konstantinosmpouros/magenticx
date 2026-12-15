@@ -33,4 +33,3 @@
 - Let users design their own companion for their custom agents, like the OpenAI dot.
 - Profile panel — implement the "coming soon / not implemented" placeholders left by the ChatGPT-taxonomy refactor:
   - **Stub sections** (full ComingSoon pages): Notifications (lands with the Notification system + PWA item above), Storage (attachment/artifact quotas + cleanup), Safety (content-safety / moderation preferences).
-  - **Stub rows** inside real tabs: General → UI language.

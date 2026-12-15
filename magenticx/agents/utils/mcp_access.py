@@ -36,7 +36,7 @@ from pydantic import ValidationError
 
 from core.logging import get_logger
 from core.security.internal_trust import internal_service_headers
-from core.security.tls import get_httpx_client_cert, get_httpx_verify
+from core.http.peers import peer_client
 from core.settings import settings
 from harness.models.credentials import InvalidProviderCredentials, ProviderCredentials
 from schema.mcp_access import CredentialsResponse, McpAccessBundle
@@ -96,7 +96,7 @@ def _run_body(user_id: str, task_id: str | None, workflow_run_id: str | None) ->
 async def _ask_bridge(body: dict[str, str], user_id: str) -> httpx.Response:
     """POST the bridge's internal credentials endpoint (mTLS + the internal-caller header, bounded)."""
     timeout = httpx.Timeout(settings.bridge.request_timeout_seconds, connect=settings.bridge.connect_timeout_seconds)
-    async with httpx.AsyncClient(timeout=timeout, verify=get_httpx_verify(), cert=get_httpx_client_cert()) as client:
+    async with peer_client("bridge", timeout) as client:
         return await client.post(
             settings.bridge.credentials_url, json=body, headers=internal_service_headers(user_id=user_id)
         )

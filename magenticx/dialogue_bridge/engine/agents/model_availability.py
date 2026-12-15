@@ -41,7 +41,7 @@ from core.database import UserAgentModelOverrideTable
 from core.error_handling import upstream_error_handler
 from core.logging import get_context, get_logger, hash_identifier
 from core.security.internal_trust import internal_service_headers
-from core.security.tls import get_httpx_verify
+from core.http.peers import peer_client
 from core.settings import settings
 from engine.account import providers
 from engine.agents.catalog import get_usable_agent
@@ -98,7 +98,7 @@ catalog_cache = _CatalogCache()
 async def _fetch_catalog() -> list[dict[str, Any]]:
     headers = internal_service_headers(get_context().get("request_id"))
     try:
-        async with httpx.AsyncClient(timeout=settings.http.agents_timeout, verify=get_httpx_verify()) as client:
+        async with peer_client(settings.http.agents_timeout) as client:
             response = await upstream_error_handler.run_with_retries(
                 logger, lambda: client.get(_CATALOG_URL, headers=headers),
                 upstream_service="agents", operation="model_catalog_fetch",
@@ -330,7 +330,7 @@ async def fetch_model_slots(user_id: str, slug: str) -> list[dict[str, Any]]:
     url = f"{AGENTS_SERVICE_URL.rstrip('/')}/agents/{user_id}/{slug}/model-slots"
     headers = internal_service_headers(get_context().get("request_id"))
     try:
-        async with httpx.AsyncClient(timeout=settings.http.agents_timeout, verify=get_httpx_verify()) as client:
+        async with peer_client(settings.http.agents_timeout) as client:
             response = await upstream_error_handler.run_with_retries(
                 logger, lambda: client.get(url, headers=headers),
                 upstream_service="agents", operation="model_slots_fetch",

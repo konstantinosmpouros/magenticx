@@ -40,7 +40,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from core.database import ConversationTable, MessageEmbeddingTable, MessageTable, SessionLocal, UserProviderTable
 from core.logging import get_context, get_logger, hash_identifier
 from core.security.internal_trust import internal_service_headers
-from core.security.tls import get_httpx_verify
+from core.http.peers import peer_client
 from core.settings import settings
 from engine.account import providers
 from engine.inference.runs.state import ACTIVE_RUN_STATUSES
@@ -273,7 +273,7 @@ async def embed_texts(
         **providers.credentials_header(keys),
     }
     url = f"{settings.upstream.agents_service_url.rstrip('/')}{settings.embeddings.embed_path}"
-    async with httpx.AsyncClient(timeout=settings.http.embeddings_timeout, verify=get_httpx_verify()) as client:
+    async with peer_client(settings.http.embeddings_timeout) as client:
         response = await client.post(url, json={"texts": texts, "model": spec}, headers=headers)
     if response.status_code != status.HTTP_200_OK:
         raise await _failure_from(user_id, response)

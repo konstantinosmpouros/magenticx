@@ -14,9 +14,11 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi_pagination import add_pagination
 from core.settings import settings
 from core.auth.signing import get_keyring
+from core.http.peers import close_peer_pool, open_peer_pool
 from engine.inference.runs.records import cleanup_orphaned_inference_runs
 from engine.automation.scheduled_tasks import scheduler
 from engine.account.deletion import run_account_purger
+from engine.conversations.favicons import close_favicon_client
 from engine.account.user_secrets import drain_usage_writes, run_user_secrets_maintenance
 from engine.agents.mcp_sweep import run_mcp_sweep
 from engine.account.providers import run_provider_daily_check
@@ -141,6 +143,10 @@ async def lifespan(app: FastAPI):
     # only; an unreachable KMS does not block boot (signing fails closed per
     # request instead, and verification never needs KMS at all).
     get_keyring()
+    # The one pooled agents-service client (plan 52): opened before anything
+    # that may call agents (startup sweeps, background loops), so every call
+    # reuses warm mTLS connections instead of a handshake per call.
+    await open_peer_pool()
     if settings.database.run_migrations_on_startup:
         logger.info("database_migrations_started", "Running alembic upgrade head")
         # asyncio.to_thread keeps the FastAPI event loop responsive while the
@@ -225,6 +231,10 @@ async def lifespan(app: FastAPI):
         await asyncio.wait_for(drain_usage_writes(), timeout=5)
     except asyncio.TimeoutError:
         logger.warning("user_secret_usage_drain_timeout", "Some secret use counts were not written before shutdown")
+    # Outbound HTTP clients close last, after every loop that may still call
+    # out has stopped. Other long-lived outbound clients close here too.
+    await close_peer_pool()
+    await close_favicon_client()
     logger.info("service_shutdown", "Dialogue bridge shutdown completed")
 
 

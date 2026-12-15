@@ -80,7 +80,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from core.database import SessionLocal, WorkflowRunEventTable, WorkflowRunTable
 from core.logging import get_logger
 from core.security.internal_trust import internal_service_headers
-from core.security.tls import get_httpx_verify
+from core.http.peers import peer_client
 from core.settings import settings
 from schema import (
     WorkflowLastRunOut,
@@ -1152,9 +1152,7 @@ async def _read_stream(
         pool=http.inference_pool_seconds,
     )
     try:
-        async with httpx.AsyncClient(
-            timeout=timeout, verify=get_httpx_verify()
-        ) as client, client.stream("POST", url, json=body, headers=headers) as response:
+        async with peer_client(timeout) as client, client.stream("POST", url, json=body, headers=headers) as response:
             if response.status_code == status.HTTP_401_UNAUTHORIZED:
                 await response.aread()
                 await providers.broken_from_response(user_id, response, source="workflow_run")

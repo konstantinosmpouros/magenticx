@@ -9,7 +9,7 @@ from fastapi.responses import StreamingResponse
 from core.settings import settings
 from core.error_handling import upstream_error_handler
 from core.security.internal_trust import internal_service_headers
-from core.security.tls import get_httpx_verify
+from core.http.peers import peer_client
 from core.logging import get_context, get_logger
 from schema import DictationResponse
 from engine.account import providers
@@ -104,7 +104,7 @@ async def transcribe_dictation_audio(
     # Dictation runs on the user's own OpenAI key (plan 47 §3.6).
     upstream_headers.update(await providers.required_headers(user_id, ["openai"], kind="dictation"))
     try:
-        async with httpx.AsyncClient(timeout=settings.http.generation_timeout, verify=get_httpx_verify()) as client:
+        async with peer_client(settings.http.generation_timeout) as client:
             response = await upstream_error_handler.run_with_retries(
                 logger,
                 lambda: client.post(
@@ -195,7 +195,7 @@ async def generate_read_aloud_audio(text: str, voice: str | None = None, *, user
     headers = internal_service_headers(request_id)
     headers.update(await providers.required_headers(user_id, ["openai"], kind="read_aloud"))
     try:
-        async with httpx.AsyncClient(timeout=settings.http.generation_timeout, verify=get_httpx_verify()) as client:
+        async with peer_client(settings.http.generation_timeout) as client:
             response = await upstream_error_handler.run_with_retries(
                 logger,
                 lambda: client.post(

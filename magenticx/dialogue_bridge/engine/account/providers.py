@@ -62,7 +62,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from core.database import SessionLocal, UserModelServerTable, UserProviderTable
 from core.logging import get_context, get_logger, hash_identifier
 from core.security.internal_trust import internal_service_headers
-from core.security.tls import get_httpx_verify
+from core.http.peers import peer_client
 from core.settings import settings
 from engine.account import model_servers, user_secrets
 # A module object: model_availability imports this module too (the cycle resolves at call time).
@@ -467,9 +467,7 @@ async def _validate_with_agents(provider_id: str, key: str, endpoint: dict[str, 
     ))
     url = _VALIDATE_URL.format(provider_id=provider_id)
     try:
-        async with httpx.AsyncClient(
-            timeout=httpx.Timeout(settings.providers.validate_timeout_seconds), verify=get_httpx_verify()
-        ) as client:
+        async with peer_client(httpx.Timeout(settings.providers.validate_timeout_seconds)) as client:
             response = await client.post(url, headers=headers)
     except httpx.HTTPError as exc:
         logger.warning("provider_validate_unreachable", "The agents service could not test a provider key",

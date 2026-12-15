@@ -1104,6 +1104,12 @@ class FaviconSettings(BaseSettings):
     cache_ttl_seconds: int = Field(7 * 86400, validation_alias="FAVICON_CACHE_TTL_SECONDS")
     # A host with no icon is remembered too, so it is not asked for again soon.
     miss_ttl_seconds: int = Field(86400, validation_alias="FAVICON_MISS_TTL_SECONDS")
+    # The in-process LRU in front of Redis (hits and misses, same TTLs), bounded
+    # by host count and by the icons' total bytes. 0 hosts turns it off.
+    memory_max_hosts: int = Field(512, validation_alias="FAVICON_MEMORY_MAX_HOSTS")
+    memory_max_bytes: int = Field(4 * 1024 * 1024, validation_alias="FAVICON_MEMORY_MAX_BYTES")
+    # The shared connection pool to the icon services.
+    max_connections: int = Field(20, validation_alias="FAVICON_MAX_CONNECTIONS")
 
 
 class RemoteImageSettings(BaseSettings):

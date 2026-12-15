@@ -32,7 +32,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from core.logging import get_logger
 from core.security.internal_trust import internal_service_headers
-from core.security.tls import get_httpx_client_cert, get_httpx_verify
+from core.http.peers import peer_client
 from core.settings import settings
 from harness.conversions.commands import ConversionJob
 
@@ -140,9 +140,7 @@ async def run_conversion(
         connect=settings.filesystem.sandbox_runner_connect_timeout_seconds,
     )
     try:
-        async with httpx.AsyncClient(
-            timeout=http_timeout, verify=get_httpx_verify(), cert=get_httpx_client_cert(), transport=transport
-        ) as client:
+        async with peer_client("sandbox", http_timeout, transport=transport) as client:
             response = await client.post(url, json=payload, headers=internal_service_headers(user_id=user_id))
     except httpx.TimeoutException as exc:
         _log("conversion_runner_timeout", "The sandbox runner did not answer a conversion in time", job, purpose)

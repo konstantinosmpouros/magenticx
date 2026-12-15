@@ -39,7 +39,7 @@ from redis.exceptions import RedisError
 
 from core.logging import get_logger
 from core.security.internal_trust import internal_service_headers
-from core.security.tls import get_httpx_client_cert, get_httpx_verify
+from core.http.peers import peer_client
 from core.settings import settings
 from harness.async_tasks.events import create_redis_client
 
@@ -139,9 +139,7 @@ class SteeringMiddleware(AgentMiddleware):
         )
         timeout = httpx.Timeout(settings.steering.claim_timeout_seconds)
         try:
-            async with httpx.AsyncClient(
-                timeout=timeout, verify=get_httpx_verify(), cert=get_httpx_client_cert()
-            ) as client:
+            async with peer_client("bridge", timeout) as client:
                 response = await client.post(
                     url,
                     json={"user_id": self._user_id, "run_id": self._run_id},

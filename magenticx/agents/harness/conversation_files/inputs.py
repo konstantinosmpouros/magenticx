@@ -29,7 +29,7 @@ import httpx
 
 from core.logging import get_logger
 from core.security.internal_trust import internal_service_headers
-from core.security.tls import get_httpx_client_cert, get_httpx_verify
+from core.http.peers import peer_client
 from core.settings import settings
 
 logger = get_logger(__name__)
@@ -87,13 +87,11 @@ _cache = _ByteCache()
 
 
 async def _bridge_get(path: str, params: dict[str, str]) -> httpx.Response:
-    """One internal GET to the bridge (mTLS + trusted-proxy header)."""
+    """One internal GET to the bridge (pooled mTLS + trusted-proxy header)."""
     timeout = httpx.Timeout(
         settings.bridge.request_timeout_seconds, connect=settings.bridge.connect_timeout_seconds
     )
-    async with httpx.AsyncClient(
-        timeout=timeout, verify=get_httpx_verify(), cert=get_httpx_client_cert()
-    ) as client:
+    async with peer_client("bridge", timeout) as client:
         return await client.get(
             f"{settings.bridge.conversations_url}{path}",
             params=params,

@@ -35,7 +35,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from core.error_handling import upstream_error_handler
 from core.logging import get_context, get_logger
 from core.security.internal_trust import internal_service_headers
-from core.security.tls import get_httpx_verify
+from core.http.peers import peer_client
 from core.settings import settings
 from engine.account import providers
 from engine.inference import voice_languages
@@ -112,7 +112,7 @@ async def open_speaker(sdp: str, voice: str, *, user_id: str) -> VoiceSpeakerOut
     headers = internal_service_headers(get_context().get("request_id"))
     headers.update(await providers.required_headers(user_id, ["openai"], kind="voice_speaker"))
     try:
-        async with httpx.AsyncClient(timeout=settings.http.generation_timeout, verify=get_httpx_verify()) as client:
+        async with peer_client(settings.http.generation_timeout) as client:
             response = await client.post(_SPEAKER_ENDPOINT, json={"sdp": sdp, "voice": voice}, headers=headers)
             response.raise_for_status()
     except httpx.HTTPStatusError as exc:

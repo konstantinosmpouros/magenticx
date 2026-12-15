@@ -171,8 +171,10 @@ Who signs session JWTs and which public keys verify them. Production signs with 
 | `FAVICON_RATE_LIMIT_MAX_ATTEMPTS` / `_WINDOW_SECONDS` | `600` / `60` | Site icons for the source chips (`GET /v1/favicons/{user}?host=`, plan 42), per user, after auth — an answer can show dozens; most are served from Redis. |
 | `FAVICONS_ENABLED` | `true` | Fetch site icons for the source chips at all; off → every chip shows the site's initial. |
 | `FAVICON_SERVICE_URLS` | DuckDuckGo `ip3`, then Google `s2` | Comma-separated icon services tried in order, `{host}` = the validated hostname (the bridge never contacts the sites themselves). |
-| `FAVICON_TIMEOUT_SECONDS` / `FAVICON_MAX_BYTES` | `4` / `32768` | Per upstream call; a bigger icon is refused. |
+| `FAVICON_TIMEOUT_SECONDS` / `FAVICON_MAX_BYTES` | `4` / `32768` | Per upstream call and for the whole (concurrent) lookup; a bigger icon is refused. |
 | `FAVICON_CACHE_TTL_SECONDS` / `FAVICON_MISS_TTL_SECONDS` | `604800` / `86400` | Redis `favicon:v2:{host}`: an icon for a week, "no icon" for a day. |
+| `FAVICON_MEMORY_MAX_HOSTS` / `FAVICON_MEMORY_MAX_BYTES` | `512` / `4194304` | The per-process LRU in front of Redis (hits and misses, same TTLs); `0` hosts turns it off. |
+| `FAVICON_MAX_CONNECTIONS` | `20` | The shared keep-alive connection pool to the icon services. |
 | `USAGE_ANALYTICS_RATE_LIMIT_MAX_ATTEMPTS` / `_WINDOW_SECONDS` | `60` / `60` | Every Settings → Usage read (plan 33), per user, after auth. Generous for browsing; one conversation's page can count older answers from their event logs. |
 | `FILES_LIST_RATE_LIMIT_MAX_ATTEMPTS` / `_WINDOW_SECONDS` | `120` / `60` | The Artifacts page's file listing (`GET /v1/attachments/files/{user_id}`, plan 44), per user, after auth. Metadata only, but each page (search, filters, load more) joins across all of the user's files. |
 | `REFRESH_RATE_LIMIT_MAX_ATTEMPTS` / `_WINDOW_SECONDS` | `10` / `60` | Session refresh (OCI KMS mint) per client IP. |
