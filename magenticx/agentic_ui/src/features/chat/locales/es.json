@@ -9,6 +9,8 @@
     "plugins": "Complementos",
     "automations": "Automatizaciones",
     "agents": "Agentes",
+    "more": "Más",
+    "moreAria": "Más páginas",
     "sections": {
       "workflows": "Flujos de trabajo",
       "pinned": "Fijados",

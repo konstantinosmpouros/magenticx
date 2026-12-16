@@ -11,6 +11,7 @@ import {
   LifeBuoy,
   LogOut,
   MessageSquare,
+  MoreHorizontal,
   Palette,
   PanelLeft,
   Search,
@@ -56,6 +57,7 @@ import { BrandLogo } from "@/shared/ui/brand-logo";
 import { INTERACTIVE_SURFACE, PRODUCT_NAME, uiLanguageInfo } from "@/shared/lib/consts";
 import type { RenderContextTrigger } from "@/features/chat/components/ContextMeter";
 import { useTouchMenuTrigger } from "@/shared/hooks/useTouchMenuTrigger";
+import { useSidebarNavFit } from "@/features/chat/hooks/useSidebarNavFit";
 import { useStableHandlers } from "@/shared/hooks/useStableHandlers";
 import { useVirtualList } from "@/shared/hooks/useVirtualList";
 import { loadSidebarSectionOpen, saveSidebarSectionOpen } from "@/shared/lib/sidebarStorage";
@@ -266,6 +268,23 @@ const renderContextRow: RenderContextTrigger = ({ icon, title, detail, ariaLabel
 );
 /** The pages with an entry in the sidebar's top menu. */
 type SidebarPage = "automations" | "agents" | "artifacts" | "plugins";
+
+/** One entry of the sidebar's top menu (a row, or an item of its More menu). */
+type SidebarNavItem = {
+  key: string;
+  /** The page it opens, for the active highlight; Search opens none. */
+  page?: SidebarPage;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+  onClick: () => void;
+  /** The onboarding tour's anchor. */
+  tour: string;
+  /** A count badge on the icon (live automation runs). */
+  badge?: number;
+};
+
+/** A top-menu row: constant px-1.5 lead and full width keep its icon pinned. */
+const NAV_ROW = `group/nav relative !flex !h-9 gap-1 items-center !overflow-visible rounded-xl bg-transparent px-1.5 py-0 text-sm text-foreground/90 transition-colors [@media(hover:hover)]:${INTERACTIVE_SURFACE}`;
 
 // A page entry (Automations, Agents, …) while its page is open: the highlight is the
 // motion span inside it, so the button's own active fill stays off, and the
@@ -587,6 +606,73 @@ function ChatSidebar({
       // the open rail and in the collapsed one.
       <SelectedIndicator className="absolute inset-0 z-0 rounded-xl bg-[hsl(var(--primary)/0.1)] ring-1 ring-inset ring-[hsl(var(--primary)/0.16)]" data-indicator="page" />
     ) : null;
+
+  // The top menu. On a short window the bottom entries move behind a More
+  // row (useSidebarNavFit), so the section lists keep room for past chats.
+  const navItems: SidebarNavItem[] = [
+    { key: "search", label: t("sidebar.search"), icon: Search, onClick: handleSearchClick, tour: "workspace" },
+    { key: "artifacts", page: "artifacts", label: t("sidebar.artifacts"), icon: Shapes, onClick: handleArtifactsClick, tour: "workspace" },
+    // Plugins (plan 39): below Artifacts, above Automations (Q7).
+    { key: "plugins", page: "plugins", label: t("sidebar.plugins"), icon: PluginsIcon, onClick: handlePluginsClick, tour: "workspace" },
+    {
+      key: "automations",
+      page: "automations",
+      label: t("sidebar.automations"),
+      icon: Workflow,
+      onClick: handleAutomationsClick,
+      tour: "workspace",
+      badge: automationsRunningCount,
+    },
+    { key: "agents", page: "agents", label: t("sidebar.agents"), icon: AgentsIcon, onClick: handleAgentsClick, tour: "agents" },
+  ];
+  const navSlots = useSidebarNavFit(navItems.length);
+  const navOverflows = navSlots < navItems.length;
+  const shownNav = navOverflows ? navItems.slice(0, navSlots - 1) : navItems;
+  const hiddenNav = navOverflows ? navItems.slice(navSlots - 1) : [];
+  // The open page, when its entry is behind More: the More row wears its highlight.
+  const hiddenActive = hiddenNav.find((item) => item.page && item.page === activePage);
+  const hiddenBadge = hiddenNav.reduce((sum, item) => sum + (item.badge ?? 0), 0);
+  const [navMoreOpen, setNavMoreOpen] = React.useState(false);
+
+  const navBadge = (count: number | undefined) =>
+    count && count > 0 ? (
+      <span
+        className="absolute -right-0.5 -top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-primary px-1 text-[10px] font-semibold leading-none text-primary-foreground"
+        aria-label={t("sidebar.automationsRunning", { count })}
+      >
+        {count}
+      </span>
+    ) : null;
+
+  const renderNavRow = (item: SidebarNavItem) => {
+    const Icon = item.icon;
+    const active = item.page !== undefined && activePage === item.page;
+    return (
+      <SidebarMenuItem key={item.key}>
+        <SidebarMenuButton
+          size="lg"
+          data-tour={item.tour}
+          onClick={item.onClick}
+          isActive={item.page ? active : undefined}
+          aria-current={active ? "page" : undefined}
+          className={cn(NAV_ROW, item.page && PAGE_ENTRY_ACTIVE)}
+          tooltip={item.label}
+        >
+          {item.page ? pageHighlight(item.page) : null}
+          <div
+            className={cn(
+              "relative z-[1] grid size-9 flex-shrink-0 place-items-center",
+              item.page && PAGE_ICON_ACTIVE,
+            )}
+          >
+            <Icon className={`!h-[18px] !w-[18px] ${NAV_ICON_MOTION}`} />
+            {navBadge(item.badge)}
+          </div>
+          <span className={cn("relative z-[1]", RAIL_LABEL)}>{item.label}</span>
+        </SidebarMenuButton>
+      </SidebarMenuItem>
+    );
+  };
 
   // Profile popover (the ChatGPT-style menu on the footer account button).
   const [profileMenuOpen, setProfileMenuOpen] = React.useState(false);
@@ -1100,134 +1186,85 @@ function ChatSidebar({
         {/* Rows stacked with no gap (36px apart), as ChatGPT's are; each row's
             constant px-1.5 lead keeps its icon pinned. */}
         <SidebarMenu className="!gap-0">
-          <SidebarMenuItem>
-            <SidebarMenuButton
-              size="lg"
-              data-tour="workspace"
-              onClick={handleSearchClick}
-              className={cn(
-                // Frozen by construction: a constant px-1.5 lead + full width in both
-                // states keeps the icon pinned at the same x (centered when collapsed,
-                // see SIDEBAR_WIDTH_ICON), so only the rail width animates around it.
-                `group/nav !flex !h-9 gap-1 items-center rounded-xl bg-transparent px-1.5 py-0 text-sm text-foreground/90 transition-colors [@media(hover:hover)]:${INTERACTIVE_SURFACE}`,
-              )}
-              tooltip={t("sidebar.search")}
-            >
-              <div className="grid size-9 flex-shrink-0 place-items-center">
-                <Search className={`!h-[18px] !w-[18px] ${NAV_ICON_MOTION}`} />
-              </div>
-              <span className={RAIL_LABEL}>{t("sidebar.search")}</span>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-          <SidebarMenuItem>
-            <SidebarMenuButton
-              size="lg"
-              data-tour="workspace"
-              onClick={handleArtifactsClick}
-              isActive={activePage === "artifacts"}
-              aria-current={activePage === "artifacts" ? "page" : undefined}
-              className={cn(
-                `group/nav relative !flex !h-9 gap-1 items-center !overflow-visible rounded-xl bg-transparent px-1.5 py-0 text-sm text-foreground/90 transition-colors [@media(hover:hover)]:${INTERACTIVE_SURFACE}`,
-                PAGE_ENTRY_ACTIVE,
-              )}
-              tooltip={t("sidebar.artifacts")}
-            >
-              {pageHighlight("artifacts")}
-              <div
-                className={cn(
-                  "relative z-[1] grid size-9 flex-shrink-0 place-items-center",
-                  PAGE_ICON_ACTIVE,
-                )}
-              >
-                <Shapes className={`!h-[18px] !w-[18px] ${NAV_ICON_MOTION}`} />
-              </div>
-              <span className={cn("relative z-[1]", RAIL_LABEL)}>{t("sidebar.artifacts")}</span>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-          {/* Plugins (plan 39): below Artifacts, above Automations (Q7). */}
-          <SidebarMenuItem>
-            <SidebarMenuButton
-              size="lg"
-              data-tour="workspace"
-              onClick={handlePluginsClick}
-              isActive={activePage === "plugins"}
-              aria-current={activePage === "plugins" ? "page" : undefined}
-              className={cn(
-                `group/nav relative !flex !h-9 gap-1 items-center !overflow-visible rounded-xl bg-transparent px-1.5 py-0 text-sm text-foreground/90 transition-colors [@media(hover:hover)]:${INTERACTIVE_SURFACE}`,
-                PAGE_ENTRY_ACTIVE,
-              )}
-              tooltip={t("sidebar.plugins")}
-            >
-              {pageHighlight("plugins")}
-              <div
-                className={cn(
-                  "relative z-[1] grid size-9 flex-shrink-0 place-items-center",
-                  PAGE_ICON_ACTIVE,
-                )}
-              >
-                <PluginsIcon className={`!h-[18px] !w-[18px] ${NAV_ICON_MOTION}`} />
-              </div>
-              <span className={cn("relative z-[1]", RAIL_LABEL)}>{t("sidebar.plugins")}</span>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-          <SidebarMenuItem>
-            <SidebarMenuButton
-              size="lg"
-              data-tour="workspace"
-              onClick={handleAutomationsClick}
-              isActive={activePage === "automations"}
-              aria-current={activePage === "automations" ? "page" : undefined}
-              className={cn(
-                `group/nav relative !flex !h-9 gap-1 items-center !overflow-visible rounded-xl bg-transparent px-1.5 py-0 text-sm text-foreground/90 transition-colors [@media(hover:hover)]:${INTERACTIVE_SURFACE}`,
-                PAGE_ENTRY_ACTIVE,
-              )}
-              tooltip={t("sidebar.automations")}
-            >
-              {pageHighlight("automations")}
-              <div
-                className={cn(
-                  "relative z-[1] grid size-9 flex-shrink-0 place-items-center",
-                  PAGE_ICON_ACTIVE,
-                )}
-              >
-                <Workflow className={`!h-[18px] !w-[18px] ${NAV_ICON_MOTION}`} />
-                {automationsRunningCount > 0 ? (
-                  <span
-                    className="absolute -right-0.5 -top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-primary px-1 text-[10px] font-semibold leading-none text-primary-foreground"
-                    aria-label={t("sidebar.automationsRunning", { count: automationsRunningCount })}
+          {shownNav.map(renderNavRow)}
+          {hiddenNav.length > 0 ? (
+            <SidebarMenuItem>
+              <DropdownMenu.Root open={navMoreOpen} onOpenChange={setNavMoreOpen}>
+                {/* Tooltip composed by hand, as on the account card: the menu
+                    trigger must slot straight onto the real <button>. */}
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <DropdownMenu.Trigger
+                      asChild
+                      {...touchMenuTrigger(() => setNavMoreOpen((open) => !open))}
+                    >
+                      <SidebarMenuButton
+                        size="lg"
+                        data-tour={hiddenNav.some((item) => item.tour === "agents") ? "agents" : "workspace"}
+                        aria-label={t("sidebar.moreAria")}
+                        isActive={hiddenActive !== undefined}
+                        className={cn(
+                          NAV_ROW,
+                          PAGE_ENTRY_ACTIVE,
+                          navMoreOpen && "bg-[hsl(var(--hover-surface))]",
+                        )}
+                      >
+                        {hiddenActive?.page ? pageHighlight(hiddenActive.page) : null}
+                        <div
+                          className={cn(
+                            "relative z-[1] grid size-9 flex-shrink-0 place-items-center",
+                            PAGE_ICON_ACTIVE,
+                          )}
+                        >
+                          <MoreHorizontal className={`!h-[18px] !w-[18px] ${NAV_ICON_MOTION}`} />
+                          {navBadge(hiddenBadge)}
+                        </div>
+                        <span className={cn("relative z-[1]", RAIL_LABEL)}>{t("sidebar.more")}</span>
+                      </SidebarMenuButton>
+                    </DropdownMenu.Trigger>
+                  </TooltipTrigger>
+                  <TooltipContent
+                    side="right"
+                    align="center"
+                    hidden={state !== "collapsed" || isMobile || navMoreOpen}
                   >
-                    {automationsRunningCount}
-                  </span>
-                ) : null}
-              </div>
-              <span className={cn("relative z-[1]", RAIL_LABEL)}>{t("sidebar.automations")}</span>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-          <SidebarMenuItem>
-            <SidebarMenuButton
-              size="lg"
-              data-tour="agents"
-              onClick={handleAgentsClick}
-              isActive={activePage === "agents"}
-              aria-current={activePage === "agents" ? "page" : undefined}
-              className={cn(
-                `group/nav relative !flex !h-9 gap-1 items-center !overflow-visible rounded-xl bg-transparent px-1.5 py-0 text-sm text-foreground/90 transition-colors [@media(hover:hover)]:${INTERACTIVE_SURFACE}`,
-                PAGE_ENTRY_ACTIVE,
-              )}
-              tooltip={t("sidebar.agents")}
-            >
-              {pageHighlight("agents")}
-              <div
-                className={cn(
-                  "relative z-[1] grid size-9 flex-shrink-0 place-items-center",
-                  PAGE_ICON_ACTIVE,
-                )}
-              >
-                <AgentsIcon className={`!h-[18px] !w-[18px] ${NAV_ICON_MOTION}`} />
-              </div>
-              <span className={cn("relative z-[1]", RAIL_LABEL)}>{t("sidebar.agents")}</span>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
+                    {t("sidebar.moreAria")}
+                  </TooltipContent>
+                </Tooltip>
+                <DropdownMenu.Portal>
+                  <DropdownMenu.Content
+                    side={isCollapsed ? "right" : "bottom"}
+                    sideOffset={isCollapsed ? 10 : 4}
+                    align="start"
+                    className={`z-50 max-h-[var(--radix-dropdown-menu-content-available-height)] w-56 overflow-y-auto rounded-xl border border-border bg-background p-1.5 text-sm text-foreground shadow-xl focus:outline-none origin-[--radix-dropdown-menu-content-transform-origin] ${RADIX_MOTION.popover}`}
+                    onCloseAutoFocus={(event) => event.preventDefault()}
+                  >
+                    {hiddenNav.map((item) => {
+                      const Icon = item.icon;
+                      const active = item.page !== undefined && activePage === item.page;
+                      return (
+                        <DropdownMenu.Item
+                          key={item.key}
+                          onSelect={item.onClick}
+                          aria-current={active ? "page" : undefined}
+                          className={cn(
+                            "flex cursor-pointer items-center gap-2.5 rounded-lg px-2 py-2 transition-colors data-[highlighted]:bg-[hsl(var(--hover-surface))] focus-visible:outline-none data-[highlighted]:outline-none",
+                            active && "font-medium text-[hsl(var(--primary))]",
+                          )}
+                        >
+                          <span className="relative grid size-5 place-items-center">
+                            <Icon className="h-[18px] w-[18px]" />
+                            {navBadge(item.badge)}
+                          </span>
+                          <span className="flex-1 truncate">{item.label}</span>
+                        </DropdownMenu.Item>
+                      );
+                    })}
+                  </DropdownMenu.Content>
+                </DropdownMenu.Portal>
+              </DropdownMenu.Root>
+            </SidebarMenuItem>
+          ) : null}
         </SidebarMenu>
       </SidebarHeader>
 

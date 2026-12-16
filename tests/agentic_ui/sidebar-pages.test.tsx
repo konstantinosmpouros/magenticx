@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { fireEvent, render, screen } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import ChatSidebar from "@/features/chat/components/ChatSidebar";
 import { SidebarProvider } from "@/shared/ui/sidebar";
@@ -53,8 +53,19 @@ function renderSidebar(props: Partial<React.ComponentProps<typeof ChatSidebar>> 
 
 const entry = (name: string) => screen.getByRole("button", { name });
 
+/** The window height the top menu fits itself to (useSidebarNavFit). */
+const setWindowHeight = (height: number) =>
+  Object.defineProperty(window, "innerHeight", { value: height, configurable: true, writable: true });
+const initialHeight = window.innerHeight;
+
 beforeEach(() => {
   localStorage.clear();
+  // Tall enough for every entry; the short-window case sets its own.
+  setWindowHeight(1200);
+});
+
+afterEach(() => {
+  setWindowHeight(initialHeight);
 });
 
 describe("sidebar page entries", () => {
@@ -102,5 +113,27 @@ describe("sidebar page entries", () => {
     renderSidebar({ activePage: "plugins" });
     expect(entry("Plugins")).toHaveAttribute("aria-current", "page");
     expect(entry("Artifacts")).not.toHaveAttribute("aria-current");
+  });
+});
+
+describe("sidebar top menu on a short window", () => {
+  it("moves the bottom entries behind More, keeping Search", async () => {
+    setWindowHeight(800);
+    const onOpenAgents = vi.fn();
+    renderSidebar({ onOpenAgents });
+    expect(entry("Search")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Agents" })).toBeNull();
+    const more = entry("More pages");
+    // A mouse opens a Radix menu on pointerdown.
+    fireEvent.pointerDown(more, { button: 0, pointerType: "mouse" });
+    const agents = await screen.findByRole("menuitem", { name: "Agents" });
+    fireEvent.click(agents);
+    expect(onOpenAgents).toHaveBeenCalledTimes(1);
+  });
+
+  it("marks More current while a page behind it is open", () => {
+    setWindowHeight(800);
+    renderSidebar({ activePage: "agents" });
+    expect(entry("More pages").getAttribute("data-active")).toBe("true");
   });
 });

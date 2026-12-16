@@ -9,6 +9,8 @@
     "plugins": "Plugin",
     "automations": "Automazioni",
     "agents": "Agenti",
+    "more": "Altro",
+    "moreAria": "Altre pagine",
     "sections": {
       "workflows": "Workflow",
       "pinned": "Fissate",
