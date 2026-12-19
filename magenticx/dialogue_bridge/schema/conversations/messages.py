@@ -3,7 +3,7 @@ from typing import List, Literal, Optional
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 from core.settings import settings
 from schema.conversations.attachments import AttachmentIn, AttachmentOut
-from schema.base import EffortLevel, Senders, UTCDateTime
+from schema.base import ContextPart, EffortLevel, Senders, UTCDateTime
 from schema.documents.canvas_edit import CanvasEditIn, CanvasEditOut
 from schema.agents.commands import CommandInvocation
 
@@ -72,6 +72,8 @@ class MessageOut(BaseModel):
     reasoningTokens: Optional[int] = Field(None, validation_alias="reasoning_tokens")
     modelLatencyMs: Optional[int] = Field(None, validation_alias="model_latency_ms")
     contextTokens: Optional[int] = Field(None, validation_alias="context_tokens")
+    # What filled contextTokens, by part (adding up to it); null on older answers.
+    contextBreakdown: Optional[list[ContextPart]] = Field(None, validation_alias="context_breakdown")
     contextWindow: Optional[int] = Field(None, validation_alias="context_window")
     compactionPercent: Optional[float] = Field(None, validation_alias="compaction_percent")
     modelName: Optional[str] = Field(None, validation_alias="model_name")

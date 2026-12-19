@@ -4,13 +4,34 @@ A build is one answer of the Workflow builder agent (``build_id`` = the run
 id). Everything the build's tools need is here, bound from the **run
 context** — never from the model: the owner (``user_id``), the conversation
 the draft belongs to, the draft a follow-up patches (``command_target``, set by
-the bridge from the answer the user replied to), and the owner's agents and
+the bridge from the answer the user replied to, or — on a bare ``/workflow`` —
+from the newest builder answer of the conversation), and the owner's agents and
 models (``owner_catalog``, sent by the bridge, which owns them).
+
+Which row a build may change — its **target**, adopted once on first use, and
+checked again before every write (:meth:`WorkflowBuildSession.may_change`):
+
+==============================  ==============================================
+a workflow this builder made    the owner's agent draft made in this
+in this conversation            conversation, **saved or not**, by a reply or a
+                                bare ``/workflow``: it is the builder's own work
+a workflow the user allowed     any other workflow of the owner's the builder
+in this conversation            may see (:func:`visible_to_builder`), once the
+                                user approved ``workflow_open`` for **that
+                                workflow, in this conversation**
+                                (:mod:`harness.tools.workflow_builder.grants`:
+                                in memory, never stored)
+==============================  ==============================================
+
+Anything else is refused and the build starts a new draft; a refused target
+the builder may see is remembered (:attr:`WorkflowBuildSession.refused_target`)
+so ``draft_get`` can point at ``workflow_open`` instead of silently starting
+over.
 
 The session also *is* the card: every stage change and log line is written as
 a ``WORKFLOW_BUILD`` event, and the outcome as ``WORKFLOW_DRAFT``
-(:mod:`harness.agui.cards`). The run's legs (a pause on ``ask_user`` and its
-``/resume``) share one session, kept in a bounded in-process map by run id.
+(:mod:`harness.agui.cards`). The run's legs (a pause on ``ask_user`` or on ``workflow_open``'s
+approval, and its ``/resume``) share one session, kept in a bounded in-process map by run id.
 
 The draft row is created on the first patch: ``origin='agent'``,
 ``status='draft'``, ``source_conversation_id`` = this conversation — hidden
@@ -56,6 +77,7 @@ from harness.agui.events import (
     WORKFLOW_DRAFT_EVENT_TYPE,
 )
 from harness.middlewares.build_budget import BudgetedBuild, BuildLimits
+from harness.tools.workflow_builder.grants import GRANTS
 from harness.workflows.nodes import NODE_KINDS
 from harness.workflows.spec import normalize_spec
 from harness.workflows.store import UNTITLED, WorkflowStore
@@ -72,6 +94,9 @@ MAX_FIX_ROUNDS = 6
 MAX_SESSIONS = 256
 
 FINISH_TOOL_NAME = "draft_finish"
+#: The one gated builder tool: make a saved workflow the build's target (the user approves it,
+#: once per workflow in a conversation: ``grants.py``).
+OPEN_TOOL_NAME = "workflow_open"
 
 #: A new draft: valid JSON, nothing in it yet.
 EMPTY_DRAFT: dict[str, Any] = {
@@ -152,6 +177,18 @@ def issue_dicts(issues: list[ValidationIssue], limit: int = MAX_CARD_ISSUES) -> 
     ]
 
 
+def visible_to_builder(row: Mapping[str, Any], conversation_id: str) -> bool:
+    """Whether the builder of ``conversation_id`` may list, read or open ``row`` (already the owner's).
+
+    Every workflow of the owner's but another conversation's unsaved agent
+    draft, which stays that conversation's build until the user saves it.
+    """
+    return not (
+        row.get("origin") == "agent" and row.get("status") == "draft"
+        and row.get("source_conversation_id") != conversation_id
+    )
+
+
 def graph_of(draft: Mapping[str, Any]) -> dict[str, Any]:
     """The card's mini graph: step ids, kinds and labels, and the connections — never configs."""
     nodes = [
@@ -175,6 +212,11 @@ class WorkflowBuildSession(BudgetedBuild):
     conversation_id: str = ""
     #: The draft a follow-up patches (from the bridge), checked before use.
     target_workflow_id: str | None = None
+    #: A target that was refused but the builder may see (id, name, status): ``draft_get`` names it.
+    refused_target: dict[str, Any] | None = None
+    #: The build's row is one the user saved (``status='active'``): the card says it is
+    #: their workflow, changed but not published.
+    existing: bool = False
     catalog: OwnerCatalog = field(default_factory=OwnerCatalog)
     store: WorkflowStore | None = None
     workflow_id: str | None = None
@@ -190,11 +232,18 @@ class WorkflowBuildSession(BudgetedBuild):
     bound_tools: dict[str, Any] = field(default_factory=dict)
     #: This build wrote the draft (a successful ``draft_patch``): a follow-up shows a card only then.
     changed: bool = False
+    #: Workflows the user allowed this build to change (it opened them after approval).
+    approved: set[str] = field(default_factory=set)
+    #: The build looked at the user's workflows (``workflow_list`` / ``workflow_read``): the request
+    #: is about what they have, not a vague "build something", so its answer is not replaced by
+    #: the opening questions.
+    browsed: bool = False
     _last_graph: str | None = None
     _target_checked: bool = False
     lock: asyncio.Lock = field(default_factory=asyncio.Lock)
 
     terminal_tools: frozenset[str] = frozenset({FINISH_TOOL_NAME})
+    approval_tools: frozenset[str] = frozenset({OPEN_TOOL_NAME})
 
     @property
     def build_id(self) -> str:
@@ -202,26 +251,72 @@ class WorkflowBuildSession(BudgetedBuild):
 
     # -- the draft -----------------------------------------------------------
     async def current(self) -> dict[str, Any] | None:
-        """The build's draft row (the owner's, this conversation's, an agent draft), or ``None``.
+        """The build's row, or ``None`` before it has one.
 
-        A follow-up's target is adopted once, on first use, only when it is the
-        owner's agent draft made in this conversation; otherwise the build
-        starts a new draft.
+        A follow-up's target is adopted once, on first use, by the rules in the
+        module docstring; otherwise the build starts a new draft.
         """
         if self.store is None:
             return None
         if self.workflow_id is None and self.target_workflow_id and not self._target_checked:
             self._target_checked = True
             row = await self.store.get(self.owner_user_id, self.target_workflow_id)
-            if row is not None and row["origin"] == "agent" and row["source_conversation_id"] == self.conversation_id:
+            if row is not None and self._adoptable(row):
                 self.workflow_id = row["id"]
+                self.existing = row["status"] == "active"
                 return row
-            logger.info("workflow_build_target_refused", "A follow-up's target is not this conversation's agent draft",
-                        build_id=self.build_id)
+            if row is not None and visible_to_builder(row, self.conversation_id):
+                self.refused_target = {"workflowId": row["id"], "name": row["name"], "status": row["status"]}
+            logger.info("workflow_build_target_refused", "A follow-up's target is not one it may change by itself",
+                        build_id=self.build_id, visible=self.refused_target is not None)
             return None
         if self.workflow_id is None:
             return None
-        return await self.store.get(self.owner_user_id, self.workflow_id)
+        row = await self.store.get(self.owner_user_id, self.workflow_id)
+        if row is not None:
+            self.existing = row["status"] == "active"
+        return row
+
+    def made_here(self, row: Mapping[str, Any]) -> bool:
+        """Whether this builder made ``row`` in this conversation (saved since or not): its own work."""
+        return row.get("origin") == "agent" and row.get("source_conversation_id") == self.conversation_id
+
+    def is_granted(self, workflow_id: object) -> bool:
+        """Whether the user allowed the builder to change this workflow in this conversation
+        (this build's own approval, or an earlier one of the conversation)."""
+        if not isinstance(workflow_id, str) or not workflow_id:
+            return False
+        return workflow_id in self.approved or GRANTS.granted(self.owner_user_id, self.conversation_id, workflow_id)
+
+    def may_change(self, row: Mapping[str, Any]) -> bool:
+        """Whether the build may write ``row``: the builder's own work here, or a workflow the
+        user allowed in this conversation. Checked on every write, whatever set the target."""
+        return self.made_here(row) or self.is_granted(str(row.get("id")))
+
+    def _adoptable(self, row: Mapping[str, Any]) -> bool:
+        """A target the build may change without asking now: its own work in this conversation,
+        or a workflow the user already allowed in it."""
+        return self.may_change(row)
+
+    def open_existing(self, row: Mapping[str, Any]) -> None:
+        """Make ``row`` the build's target and remember the user's yes for it, in this
+        conversation only. Called only by ``workflow_open``, which is reached after the user
+        approved that call (its gate), or after an earlier approval of this very workflow in
+        this conversation, and checked the row is the owner's."""
+        workflow_id = str(row["id"])
+        self.approved.add(workflow_id)
+        GRANTS.grant(self.owner_user_id, self.conversation_id, workflow_id)
+        self.workflow_id = workflow_id
+        self._target_checked = True
+        self.refused_target = None
+        self.existing = row["status"] == "active"
+
+    def start_new(self) -> None:
+        """Leave the conversation's earlier draft alone: the next patch creates a new one."""
+        self.workflow_id = None
+        self._target_checked = True
+        self.refused_target = None
+        self.existing = False
 
     @staticmethod
     def draft_of(row: Mapping[str, Any] | None) -> dict[str, Any]:
@@ -252,6 +347,8 @@ class WorkflowBuildSession(BudgetedBuild):
         value: dict[str, Any] = {
             "buildId": self.build_id, "workflowId": self.workflow_id, "stage": stage, "progress": self.progress(),
         }
+        if self.existing:
+            value["existing"] = True
         if text:
             value["log"] = {"ts": int(time.time() * 1000), "text": " ".join(text.split())[:300]}
         if draft is not None:
@@ -276,6 +373,7 @@ class WorkflowBuildSession(BudgetedBuild):
             "assumptions": [a[:MAX_CARD_ASSUMPTION_CHARS] for a in self.assumptions[:MAX_CARD_ASSUMPTIONS]],
             "summary": summary[:2000],
             "status": status,
+            **({"existing": True} if self.existing else {}),
         })
 
     def add_assumptions(self, items: list[str]) -> None:
@@ -312,8 +410,9 @@ class WorkflowBuildSession(BudgetedBuild):
         self.emit_build("planning", "Got your answers.")
 
     def must_ask_first(self) -> bool:
-        """A new build (no draft, no follow-up target) that can ask must ask before ending."""
-        return self.can_ask and self.workflow_id is None and self.target_workflow_id is None
+        """A new build (no draft, no follow-up target, nothing looked up about the user's
+        workflows) that can ask must ask before ending."""
+        return self.can_ask and self.workflow_id is None and self.target_workflow_id is None and not self.browsed
 
     def opening_questions(self) -> list[dict[str, Any]]:
         """What it should do, how it starts (the triggers this deployment runs), where results go."""
@@ -401,6 +500,7 @@ __all__ = [
     "FINISH_TOOL_NAME",
     "MAX_FIX_ROUNDS",
     "OPENING_QUESTIONS",
+    "OPEN_TOOL_NAME",
     "OwnerCatalog",
     "WORKFLOW_BUILD_LIMITS",
     "WorkflowBuildSession",
@@ -408,4 +508,5 @@ __all__ = [
     "forget_build_session",
     "graph_of",
     "issue_dicts",
+    "visible_to_builder",
 ]

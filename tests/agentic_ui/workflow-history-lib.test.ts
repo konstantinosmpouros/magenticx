@@ -130,7 +130,14 @@ describe("compareWorkflowSpecs", () => {
     const c = compareWorkflowSpecs(base(), after);
     expect(c.inputs.added.map((i) => i.label)).toEqual(["token"]);
     expect(c.inputs.changed).toEqual([
-      { key: "job_url", label: "job_url", before: "string, required", after: "string" },
+      {
+        key: "job_url",
+        label: "job_url",
+        before: "string, required",
+        after: "string",
+        // Only what changed in it, for the compact change list.
+        parts: [{ key: "required", label: "required", before: "yes", after: "no" }],
+      },
     ]);
   });
 

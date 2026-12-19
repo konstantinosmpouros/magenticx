@@ -70,7 +70,7 @@ Event = dict[str, Any]
 #: The call metrics ``UsageMetricsMiddleware`` / ``ModelTimingCallback`` stamp
 #: that a ``TOKEN_USAGE`` event carries beside the token counts.
 _TOKEN_USAGE_METRICS = (
-    "model", "latency_ms", "context_window", "context_tokens", "context_percent",
+    "model", "latency_ms", "context_window", "context_tokens", "context_breakdown", "context_percent",
     "compaction_percent", "finish_reason", "truncated", "ttft_ms",
 )
 

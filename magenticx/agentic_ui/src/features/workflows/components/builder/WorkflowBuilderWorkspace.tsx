@@ -5,7 +5,8 @@ import { Command as CommandIcon, Loader2, Pencil, Plus, Settings2, StickyNote, U
 
 import { cn } from "@/shared/lib/utils";
 import { toastError } from "@/shared/lib/toast";
-import { discardAgentWorkflow, saveAgentWorkflow } from "@/shared/lib/api";
+import { discardAgentWorkflow, discardWorkflowChanges, saveAgentWorkflow } from "@/shared/lib/api";
+import { isStaleDraft } from "@/features/workflows/hooks/useDraftAutosave";
 import { useToast } from "@/shared/hooks/use-toast";
 import { useIsMobile } from "@/shared/hooks/use-mobile";
 import { useLeaveGuard } from "@/shared/hooks/useLeaveGuard";
@@ -241,6 +242,8 @@ export function WorkflowBuilderWorkspace({
   // A Workflow builder draft not saved yet: Save / Discard (plan 50 R10).
   const [chatDraftState, setChatDraftState] = React.useState(chatDraft);
   const [savingChatDraft, setSavingChatDraft] = React.useState(false);
+  const [discardingChanges, setDiscardingChanges] = React.useState(false);
+  const [confirmDiscardChanges, setConfirmDiscardChanges] = React.useState(false);
   const [confirmDiscardChat, setConfirmDiscardChat] = React.useState(false);
   const [conflictOpen, setConflictOpen] = React.useState(false);
   // The schedule as the bridge last synced it: every publish answers with it.
@@ -1055,6 +1058,38 @@ export function WorkflowBuilderWorkspace({
     });
   };
 
+  /**
+   * Discard the unpublished changes (the user's and the Workflow builder's):
+   * what is on screen is saved first, so the changes thrown away are the ones
+   * shown, then the live version becomes the draft again at that revision (a
+   * newer save elsewhere is a conflict: the reload prompt). Nothing live changes.
+   */
+  const discardChanges = async () => {
+    if (!userId || !savedId || discardingChanges) return;
+    setDiscardingChanges(true);
+    try {
+      if (!(await autosave.flush())) throw new Error(t("errors.publishDraftUnsaved"));
+      const workflow = await discardWorkflowChanges(userId, savedId, autosave.draftRev());
+      if (workflow.draft) reset(workflow.draft);
+      autosave.adopt(workflow);
+      setLive({ versionNo: workflow.liveVersionNo, latest: workflow.latestVersionNo, spec: workflow.spec });
+      setAttempted(false);
+      setPreview(null);
+      changeSelection(NO_SELECTION);
+      setFitSignal((n) => n + 1);
+      onSaved(workflow);
+      toast({
+        title: t("draftChanges.discarded"),
+        description: t("draftChanges.discardedBody", { n: workflow.liveVersionNo ?? 1 }),
+      });
+    } catch (error) {
+      if (isStaleDraft(error)) setConflictOpen(true);
+      else toastError(toast, t("draftChanges.discardFailed"), error);
+    } finally {
+      setDiscardingChanges(false);
+    }
+  };
+
   const changeNotify = (next: WorkflowNotify) => {
     if (!savedId) return;
     const before = notifyState;
@@ -1243,11 +1278,24 @@ export function WorkflowBuilderWorkspace({
       />
     ) : null;
 
+  // Unpublished changes against a live version: the header's "Changes" and the History panel's top section.
+  const changesShown = Boolean(savedId) && live.spec !== null && live.versionNo !== null && unpublished;
   const historyBody = savedId ? (
     <WorkflowHistory
       history={history}
       workflowName={spec.name.trim() || t("ws.thisWorkflow")}
       currentVersionNo={live.versionNo}
+      draft={
+        changesShown && live.spec
+          ? {
+              spec,
+              live: live.spec,
+              liveVersionNo: live.versionNo,
+              discarding: discardingChanges,
+              onDiscard: () => setConfirmDiscardChanges(true),
+            }
+          : null
+      }
       previewing={preview}
       onPreview={showPreview}
       onRequestRestore={setConfirmRestore}
@@ -1290,6 +1338,7 @@ export function WorkflowBuilderWorkspace({
         onSettings={openSettings}
         settingsOpen={editor?.target === "settings"}
         onHistory={openHistory}
+        changes={changesShown ? { liveVersionNo: live.versionNo, onOpen: openHistory } : null}
         onDelete={() => setConfirmDelete(true)}
       />
 
@@ -1665,6 +1714,16 @@ export function WorkflowBuilderWorkspace({
         description={t("viewPage.deleteBody")}
         confirmLabel={t("header.deleteWorkflow")}
         onConfirm={deleteWorkflow}
+      />
+
+      <ConfirmDialog
+        open={confirmDiscardChanges}
+        onOpenChange={setConfirmDiscardChanges}
+        title={t("draftChanges.discardTitle")}
+        description={t("draftChanges.discardBody", { n: live.versionNo ?? 1 })}
+        confirmLabel={t("draftChanges.discard")}
+        destructive
+        onConfirm={discardChanges}
       />
 
       <ConfirmDialog

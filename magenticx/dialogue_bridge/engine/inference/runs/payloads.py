@@ -64,6 +64,7 @@ def build_run_out_from_message(message: MessageTable, *, user_id: str) -> Infere
         reasoningTokens=message.reasoning_tokens,
         modelLatencyMs=message.model_latency_ms,
         contextTokens=message.context_tokens,
+        contextBreakdown=message.context_breakdown,
         contextWindow=message.context_window,
         compactionPercent=message.compaction_percent,
         modelName=message.model_name,

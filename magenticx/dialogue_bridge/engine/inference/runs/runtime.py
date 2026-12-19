@@ -8,6 +8,7 @@ from copy import deepcopy
 from typing import Any
 from core.settings import settings
 from core.logging import get_logger
+from schema.base import CONTEXT_PARTS
 from utils.pricing import call_cost_micros
 
 logger = get_logger(__name__)
@@ -16,6 +17,26 @@ logger = get_logger(__name__)
 def _as_int(value: Any) -> int:
     """A token or millisecond count from an event, or 0 for anything else."""
     return int(value) if isinstance(value, (int, float)) and not isinstance(value, bool) else 0
+
+
+def context_breakdown(value: Any) -> list[dict[str, Any]] | None:
+    """A TOKEN_USAGE event's context breakdown, kept to the known parts.
+
+    The agents service sends ``[{"part", "tokens"}]``; anything else — an
+    unknown part, a negative or non-integer count, a duplicate — is dropped,
+    so what is stored always validates as ``ContextPart`` on the way out.
+    ``None`` when nothing usable is left.
+    """
+    if not isinstance(value, list):
+        return None
+    parts: dict[str, int] = {}
+    for item in value[: len(CONTEXT_PARTS)]:
+        if not isinstance(item, dict):
+            continue
+        part, tokens = item.get("part"), item.get("tokens")
+        if part in CONTEXT_PARTS and part not in parts and isinstance(tokens, int) and not isinstance(tokens, bool) and tokens >= 0:
+            parts[part] = tokens
+    return [{"part": part, "tokens": parts[part]} for part in CONTEXT_PARTS if part in parts] or None
 
 
 def _detail_sum(details: Any, kind: str) -> int:
@@ -339,6 +360,7 @@ class InferenceRunRuntime:
         if main_agent and isinstance(value.get("context_tokens"), int):
             self.context = {
                 "context_tokens": value.get("context_tokens"),
+                "context_breakdown": context_breakdown(value.get("context_breakdown")),
                 "context_window": value.get("context_window") if isinstance(value.get("context_window"), int) else None,
                 "compaction_percent": value.get("compaction_percent")
                 if isinstance(value.get("compaction_percent"), (int, float)) else None,

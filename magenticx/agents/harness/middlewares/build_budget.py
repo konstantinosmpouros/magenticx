@@ -11,7 +11,8 @@ tool calls             counted per distinct call id (a call re-run on a
 ask rounds             each ``ask_user`` call is one round; past the limit
                        the call is refused and the model is told to assume
 wall clock             only the time the agent works counts: a pause on
-                       ``ask_user`` (waiting for the user) does not
+                       ``ask_user`` or on an approval gate (waiting for
+                       the user) does not
 output tokens          the model's ``usage_metadata.output_tokens``, summed
 =====================  ======================================================
 
@@ -96,6 +97,12 @@ class BudgetedBuild(ABC):
     terminal_tools: frozenset[str] = frozenset()
     #: The tool that pauses the build on a question.
     ask_tool: str = "ask_user"
+    #: Tools behind an approval gate (LangChain's ``HumanInTheLoopMiddleware``, which
+    #: pauses in ``after_model``, before the tools run): the clock stops for the wait.
+    approval_tools: frozenset[str] = frozenset()
+    #: Replies that called an approval tool: the user was asked something, so a build
+    #: that then ends empty is not one that never asked (no forced opening questions).
+    approvals_asked: set[str] = field(default_factory=set)
 
     # -- clock -------------------------------------------------------------
     def start_leg(self) -> None:
@@ -217,9 +224,18 @@ class BuildBudgetMiddleware(AgentMiddleware):
         if isinstance(usage, dict) and key not in session.counted_messages:
             session.counted_messages.add(key)
             session.output_tokens += int(usage.get("output_tokens") or 0)
+        if isinstance(last, AIMessage) and any(
+            call.get("name") in session.approval_tools for call in last.tool_calls or []
+        ):
+            # An approval gate pauses right after this hook (it must be listed before this
+            # middleware, so its ``after_model`` runs after this one): bank the time now.
+            # The leg starts again at the next tool call or model call.
+            session.approvals_asked.add(key)
+            session.stop_leg()
+            return None
         if (
             isinstance(last, AIMessage) and not last.tool_calls and not session.finished
-            and session.ask_rounds == 0 and session.must_ask_first()
+            and session.ask_rounds == 0 and not session.approvals_asked and session.must_ask_first()
         ):
             questions = session.opening_questions()
             if questions:
@@ -277,6 +293,8 @@ class BuildBudgetMiddleware(AgentMiddleware):
         if spent is not None and name not in session.terminal_tools:
             finish = " or ".join(sorted(session.terminal_tools)) or "finishing"
             return _refusal(request, f"The build's budget is spent ({spent}). Call {finish} now.")
+        if session.leg_started is None:
+            session.start_leg()  # back from an approval gate's wait
         try:
             return await handler(request)
         except GraphBubbleUp:

@@ -21,8 +21,10 @@ after auth (+ CSRF) so a bucket only ever counts requests its user made.
 Draft vs live: create stores a draft; ``PUT …/draft`` autosaves it (builder
 bucket — it fires every edit pause) and never touches the schedule;
 ``POST …/publish`` makes the draft the live version and only then re-syncs
-the schedule from the **live** spec. Runs use the live version only (409
-``not_live`` before the first Publish), so a draft never runs live.
+the schedule from the **live** spec; ``POST …/draft/reset`` discards the
+draft's unpublished changes (compare-and-set on ``draftRev``, mutate bucket).
+Runs use the live version only (409 ``not_live`` before the first Publish),
+so a draft never runs live.
 
 Test runs (plan 50 §3.4, R7): ``POST …/test-runs`` runs a snapshot of the
 draft (whole, one step, from a step, or continuing a finished run) in the run
@@ -136,6 +138,7 @@ from engine.automation.workflows import (
     list_workflows,
     publish_workflow,
     put_pin,
+    reset_workflow_draft,
     restore_workflow_version,
     save_workflow_draft,
     set_workflow_notify,
@@ -394,6 +397,30 @@ async def publish_my_workflow(
         logger.warning("workflow_header_secrets_prune_failed", "Unused secret header values not deleted",
                        workflow_id=workflow_id)
     return _masked((await attach_last_runs(db, current_user.id, [workflow]))[0])
+
+
+@router.post("/{user_id}/{workflow_id}/draft/reset", response_model=WorkflowOut, status_code=status.HTTP_200_OK)
+async def reset_my_workflow_draft(
+    user_id: str,
+    payload: WorkflowPublish,
+    workflow_id: str = WorkflowId,
+    current_user: AuthUser = Depends(validate_userId),
+    _: None = Depends(require_csrf_protection),
+    __: None = Depends(workflow_mutate_rate_limit),
+    db: AsyncSession = Depends(get_db),
+) -> WorkflowOut:
+    """Discard the draft's unpublished changes: the live version becomes the
+    draft again (new ``draftRev``). Only if the draft is still at ``draftRev``
+    — exactly the changes the user saw — else 409 ``stale_draft``; 409
+    ``nothing_live`` for a workflow never published. Nothing live changes, so
+    the schedule and trigger are left alone."""
+    set_context(user_id=user_id)
+    workflow = await _migrated(
+        db, current_user.id, await reset_workflow_draft(current_user.id, workflow_id, payload.draftRev))
+    logger.info("workflow_draft_reset", "Workflow draft changes discarded",
+                workflow_id=workflow_id, draft_rev=workflow.draftRev)
+    workflows = await attach_schedules(db, current_user.id, [workflow])
+    return (await attach_last_runs(db, current_user.id, workflows))[0]
 
 
 @router.put("/{user_id}/{workflow_id}/notify", response_model=WorkflowNotify, status_code=status.HTTP_200_OK)

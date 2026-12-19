@@ -6,6 +6,7 @@ import {
   deleteWorkflow,
   getWorkflow,
   getWorkflowTools,
+  discardWorkflowChanges,
   publishWorkflow,
   saveWorkflowDraft,
   setWorkflowNotify,
@@ -108,6 +109,15 @@ describe("workflow builder API", () => {
     expect(call(3).url).toBe("/api/v1/workflows/u1/wf-1");
     expect(call(3).init.method).toBe("DELETE");
     expect(csrfOf(call(3).init)).toBe("tok");
+  });
+
+  it("discards the draft's changes at its revision, with CSRF", async () => {
+    fetchMock.mockResolvedValueOnce(json({ id: "wf-1", name: "W", spec, draft: spec, draftRev: 9, latestVersionNo: 2, liveVersionNo: 2 }));
+    expect((await discardWorkflowChanges("u1", "wf-1", 8)).draftRev).toBe(9);
+    expect(call(0).url).toBe("/api/v1/workflows/u1/wf-1/draft/reset");
+    expect(call(0).init.method).toBe("POST");
+    expect(JSON.parse(String(call(0).init.body))).toEqual({ draftRev: 8 });
+    expect(csrfOf(call(0).init)).toBe("tok");
   });
 
   it("keeps a stale draft's 409 readable as such", async () => {

@@ -293,7 +293,9 @@
     "upToLinks_one": "bis zu {{count}} Link",
     "upToLinks_other": "bis zu {{count}} Links",
     "via": "über {{server}}",
-    "letContinue": "Agent weitermachen lassen"
+    "letContinue": "Agent weitermachen lassen",
+    "editWorkflow": "Deinen Workflow ändern",
+    "untilPublish": "nichts läuft, bis du ihn veröffentlichst"
   },
   "approvalSummary": {
     "generic": "Der Agent bittet um deine Freigabe",
@@ -326,7 +328,9 @@
     "asked": "Gefragt: {{question}}",
     "more": "{{text}} (+{{n}} weitere)",
     "questionN": "Frage {{number}}",
-    "question": "Frage"
+    "question": "Frage",
+    "editWorkflow": "Deinen Workflow ändern",
+    "editWorkflowNamed": "Deinen Workflow {{name}} ändern"
   },
   "cotTitle": {
     "used": "{{name}} verwendet",
@@ -501,7 +505,6 @@
     "workedFor": "Gearbeitet für"
   },
   "workflowBuild": {
-    "answered": "Noch kein Workflow gebaut · im Chat beantwortet",
     "waiting": "Wartet auf deine Antworten",
     "status": {
       "building": "Wird gebaut…",
@@ -509,7 +512,9 @@
       "ready": "Bereit zur Prüfung",
       "saved": "Gespeichert",
       "failed": "Fehlgeschlagen",
-      "stopped": "Gestoppt"
+      "stopped": "Gestoppt",
+      "published": "Veröffentlicht",
+      "reverted": "Änderungen verworfen"
     },
     "stage": {
       "asking": "Fragt nach, was es braucht",
@@ -850,9 +855,6 @@
   },
   "context": {
     "compacting": "Unterhaltung wird komprimiert…",
-    "compactTitle": "Unterhaltung komprimieren",
-    "compactHint": "Ältere Runden zusammenfassen, um Platz zu schaffen.",
-    "orType": "Oder tippe <code>/compact</code>.",
     "compact": "Komprimieren",
     "usagePercent": "Kontextfenster: {{percent}} % belegt",
     "usageTokens": "Kontext: {{tokens}} Token belegt",
@@ -865,22 +867,42 @@
     "dialogDescription": "Wie voll das Kontextfenster des Modells ist und was diese Unterhaltung verbraucht hat.",
     "usedOf": "{{used}} von {{window}} Token belegt",
     "usedUnknown": "Token belegt · Fenstergröße dieses Modells unbekannt",
-    "compactsAt": "Komprimiert sich bei",
-    "free": "Frei",
-    "untilCompacts": "Bis zur Komprimierung",
-    "nextCall": "Nächster Aufruf",
-    "thisConversation": "Diese Unterhaltung",
     "answers_one": "{{count}} Antwort",
     "answers_other": "{{count}} Antworten",
     "replaced": " ({{count}} ersetzt)",
     "modelCalls_one": " · {{count}} Modellaufruf",
     "modelCalls_other": " · {{count}} Modellaufrufe",
-    "input": "Eingabe",
-    "cached": "{{value}} gecacht",
-    "output": "Ausgabe",
-    "toolCalls": "Tool-Aufrufe",
-    "total": "Gesamt",
-    "avgLatency": "Durchschnittliche Zeit pro Modellaufruf"
+    "breakdown": {
+      "title": "Was drin ist",
+      "tiny": "<0,1 %",
+      "note": "Die Summe ist die genaue Zählung des Anbieters; die Aufteilung ist geschätzt."
+    },
+    "groups": {
+      "system": "System",
+      "tools": "Tools",
+      "messages": "Nachrichten"
+    },
+    "parts": {
+      "instructions": "Agent-Anweisungen",
+      "platform": "Plattform-Anweisungen",
+      "personalization": "Deine Einstellungen",
+      "memory": "Gedächtnis",
+      "skills": "Skills",
+      "subagents": "Sub-Agenten",
+      "tools": "Tools",
+      "mcp": "MCP-Tools",
+      "messages": "Deine Nachrichten",
+      "replies": "Antworten des Agenten",
+      "tool_results": "Tool-Ergebnisse",
+      "summary": "Zusammenfassung früherer Runden"
+    },
+    "compactsAtShort": "komprimiert bei {{percent}} %",
+    "glanceHint": "Klicken für Details",
+    "io": "Ein {{input}} · Aus {{output}}",
+    "ioCached": "Ein {{input}} ({{cached}} gecacht) · Aus {{output}}",
+    "toolCallsCount_one": "{{count}} Tool-Aufruf",
+    "toolCallsCount_other": "{{count}} Tool-Aufrufe",
+    "perCall": "{{value}} pro Aufruf"
   },
   "actions": {
     "copied": "Kopiert",
@@ -1184,7 +1206,24 @@
     "noteSave": "Nichts läuft, bis du ihn speicherst.",
     "discard": "Verwerfen",
     "discardTitle": "Diesen Entwurf verwerfen?",
-    "discardDescription": "“{{name}}” und seine Testausführungen werden gelöscht. Das kann nicht rückgängig gemacht werden."
+    "discardDescription": "“{{name}}” und seine Testausführungen werden gelöscht. Das kann nicht rückgängig gemacht werden.",
+    "notePublish": "Nichts läuft, bis du ihn veröffentlichst.",
+    "publish": "Veröffentlichen",
+    "discardChanges": "Änderungen verwerfen",
+    "discardChangesTitle": "Diese Änderungen verwerfen?",
+    "discardChangesDescription": "„{{name}}“ kehrt zu Version {{n}} zurück, der Version, die jetzt läuft. Die unveröffentlichten Änderungen gehen verloren.",
+    "published": "Als Version {{n}} veröffentlicht",
+    "publishedBody": "„{{name}}“ läuft ab jetzt mit dieser Version.",
+    "nothingToPublish": "Nichts Neues zu veröffentlichen",
+    "publishFailed": "Der Workflow konnte nicht veröffentlicht werden",
+    "publishIssues": "Öffne den Workflow, behebe, was fehlt, und veröffentliche ihn dann.",
+    "changesDiscarded": "Änderungen verworfen",
+    "changesDiscardedBody": "„{{name}}“ ist wieder Version {{n}}.",
+    "discardChangesFailed": "Die Änderungen konnten nicht verworfen werden",
+    "changedSince": "Der Workflow hat sich inzwischen geändert",
+    "changedSinceBody": "Sieh dir die neuesten Änderungen an und versuche es erneut.",
+    "changes": "Änderungen",
+    "changesLoading": "Änderungen werden geladen…"
   },
   "planUi": {
     "plan": "Plan",

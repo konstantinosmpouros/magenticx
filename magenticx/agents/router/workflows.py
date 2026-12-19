@@ -11,9 +11,11 @@ Route order matters: the fixed paths (``/workflows/catalog``,
 Draft vs live (plan 50 §3.4): create stores a draft with nothing live;
 ``PUT …/draft`` autosaves it (compare-and-set on ``draft_rev``, no version);
 ``POST …/publish`` strict-validates it and makes it the live version — what
-runs use. History (``…/{workflow_id}/versions``): the kept versions newest
-first, one version's spec, and restore — which copies a version into the
-draft (not live until Publish).
+runs use; ``POST …/draft/reset`` discards the draft's unpublished changes
+(the live version becomes the draft again, compare-and-set too). History
+(``…/{workflow_id}/versions``): the kept versions newest first, one
+version's spec, and restore — which copies a version into the draft (not
+live until Publish).
 
 Agent drafts (plan 50 R10): the Workflow builder agent's draft is a row with
 ``origin='agent'``, ``status='draft'``, hidden from the list. ``POST …/save``
@@ -48,7 +50,7 @@ from harness.models.credentials import bind_request_credentials
 from harness.workflows.catalog import node_catalog, owner_tool_catalog, tool_catalog
 from harness.workflows.header_secrets import bind_request_header_secrets
 from harness.workflows.runner import RunRefused
-from harness.workflows.store import StaleDraft
+from harness.workflows.store import NothingLive, StaleDraft
 from harness.workflows.validator import ValidationIssue
 from schema.workflows import (
     OWNER_ID_PATTERN,
@@ -99,6 +101,7 @@ from utils.workflows import (
     open_workflow_run,
     publish_workflow,
     put_pin,
+    reset_workflow_draft,
     restore_workflow_version,
     save_workflow_draft,
     set_workflow_notify,
@@ -288,6 +291,26 @@ async def publish_owner_workflow(
     if detail is None:
         return _invalid(issues, "Fix these issues before publishing.", code="publish_invalid")
     return WorkflowDetail(**detail)
+
+
+@router.post("/workflows/{owner_user_id}/{workflow_id}/draft/reset", response_model=WorkflowDetail)
+async def reset_owner_workflow_draft(
+    payload: WorkflowPublish, owner_user_id: str = OwnerId, workflow_id: str = WorkflowId
+):
+    """Discard the draft's unpublished changes: the live version becomes the
+    draft again (409 ``stale_draft`` when ``draft_rev`` moved on; 409
+    ``nothing_live`` when it was never published). Nothing live changes."""
+    try:
+        return WorkflowDetail(**await reset_workflow_draft(owner_user_id, workflow_id, draft_rev=payload.draft_rev))
+    except WorkflowNotFound as exc:
+        raise _not_found() from exc
+    except StaleDraft as exc:
+        return _stale(exc)
+    except NothingLive as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail={
+            "code": "nothing_live",
+            "message": "This workflow was never published, so there is no version to go back to.",
+        }) from exc
 
 
 @router.put("/workflows/{owner_user_id}/{workflow_id}/notify", response_model=WorkflowNotify)

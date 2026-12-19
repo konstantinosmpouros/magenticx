@@ -28,6 +28,7 @@ import {
   CircleStop,
   LoaderCircle,
   MessageCircleQuestion,
+  RotateCcw,
   Workflow as WorkflowIcon,
   type LucideIcon,
 } from "lucide-react";
@@ -154,6 +155,8 @@ const STATUS_LOOK: Record<WorkflowCardStatus, { tone: StatusChipTone; icon: Luci
   waiting: { tone: "neutral", icon: MessageCircleQuestion },
   ready: { tone: "positive", icon: CheckCircle2 },
   saved: { tone: "positive", icon: CheckCircle2 },
+  published: { tone: "positive", icon: CheckCircle2 },
+  reverted: { tone: "muted", icon: RotateCcw },
   issues: { tone: "warning", icon: AlertTriangle },
   failed: { tone: "destructive", icon: AlertTriangle },
   stopped: { tone: "muted", icon: CircleStop },

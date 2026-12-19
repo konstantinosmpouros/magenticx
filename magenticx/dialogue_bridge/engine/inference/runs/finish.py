@@ -228,6 +228,7 @@ async def _finish_run(run_id: str, runtime: InferenceRunRuntime, status_value: s
         run.reasoning_tokens = runtime.reasoning_tokens or None
         run.model_latency_ms = runtime.model_latency_ms or None
         run.context_tokens = runtime.context.get("context_tokens")
+        run.context_breakdown = runtime.context.get("context_breakdown")
         run.context_window = runtime.context.get("context_window")
         run.compaction_percent = runtime.context.get("compaction_percent")
         run.model_name = runtime.context.get("model_name")

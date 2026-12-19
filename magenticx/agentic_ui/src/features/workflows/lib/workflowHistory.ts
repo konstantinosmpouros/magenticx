@@ -41,8 +41,20 @@ export type WorkflowStepChange = {
 /** The same step under a new name or a new id. */
 export type WorkflowStepRename = { id: string; from: string; to: string };
 
-/** An input or variable whose definition changed, before → after. */
-export type WorkflowChangedItem = { key: string; label: string; before: string; after: string };
+/** One part of a changed definition ("default"), before → after. */
+export type WorkflowChangedPart = { key: string; label: string; before: string; after: string };
+
+/**
+ * An input or variable whose definition changed, before → after (the whole
+ * definition as one line), and `parts`: only what changed in it.
+ */
+export type WorkflowChangedItem = {
+  key: string;
+  label: string;
+  before: string;
+  after: string;
+  parts?: WorkflowChangedPart[];
+};
 
 export type WorkflowListDiff = {
   added: WorkflowChangeItem[];
@@ -154,10 +166,26 @@ const describeInput = (input: WorkflowInputDef): string =>
     .filter(Boolean)
     .join(", ");
 
+/** What changed in an input's definition: its type, whether required, its default, its description. */
+function inputParts(before: WorkflowInputDef, after: WorkflowInputDef): WorkflowChangedPart[] {
+  const yesNo = (value: boolean | undefined) => wt(value ? "history.input.yes" : "history.input.no");
+  return (
+    [
+      ["type", wt("history.input.type"), before.type, after.type],
+      ["required", wt("history.input.requiredLabel"), yesNo(before.required), yesNo(after.required)],
+      ["default", wt("history.input.defaultLabel"), previewValue(before.default), previewValue(after.default)],
+      ["description", wt("history.field.description"), previewValue(before.description), previewValue(after.description)],
+    ] as const
+  )
+    .filter(([, , b, a]) => b !== a)
+    .map(([key, label, b, a]) => ({ key, label, before: b, after: a }));
+}
+
 function namedListDiff<T extends { name: string }>(
   before: T[],
   after: T[],
   describe: (item: T) => string,
+  parts?: (before: T, after: T) => WorkflowChangedPart[],
 ): WorkflowListDiff {
   const was = new Map(before.map((item) => [item.name, item]));
   const now = new Map(after.map((item) => [item.name, item]));
@@ -172,6 +200,7 @@ function namedListDiff<T extends { name: string }>(
         label: value.name,
         before: describe(was.get(value.name) as T),
         after: describe(value),
+        ...(parts ? { parts: parts(was.get(value.name) as T, value) } : {}),
       })),
   };
 }
@@ -250,12 +279,28 @@ export function compareWorkflowSpecs(before: WorkflowSpec, after: WorkflowSpec):
     fields,
     steps,
     connections,
-    inputs: namedListDiff(before.inputs, after.inputs, describeInput),
+    inputs: namedListDiff(before.inputs, after.inputs, describeInput, inputParts),
   };
 }
 
 const listEmpty = (diff: { added: unknown[]; removed: unknown[]; changed?: unknown[] }) =>
   !diff.added.length && !diff.removed.length && !(diff.changed?.length ?? 0);
+
+/** How many rows a comparison lists (layout moves are not rows). */
+export function changeCount(c: WorkflowComparison): number {
+  return (
+    c.fields.length +
+    c.steps.added.length +
+    c.steps.removed.length +
+    c.steps.renamed.length +
+    c.steps.changed.length +
+    c.connections.added.length +
+    c.connections.removed.length +
+    c.inputs.added.length +
+    c.inputs.removed.length +
+    c.inputs.changed.length
+  );
+}
 
 /** Nothing at all differs, not even where a step sits. */
 export const isEmptyWorkflowComparison = (c: WorkflowComparison): boolean =>

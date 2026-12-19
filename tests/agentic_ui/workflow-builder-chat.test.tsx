@@ -24,15 +24,22 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
  *   "Updating…", "Saved" once saved (no footer, actions in ⋯), the card's
  *   width within 360-600px, stopped, waiting for the answers (beside the ask-user
  *   questions), answered in chat (a neutral line), a real failure;
+ * - a changed saved workflow (`existing`): its details show the draft's
+ *   changes against the live version; Publish and Discard changes (asks
+ *   first) send the revision that was read; a newer change (409) is read
+ *   again, never published or thrown away; then "Published" / "Changes
+ *   discarded", quietly;
  * - the builder's "Draft from chat" banner: Save / Discard / Back to chat.
  */
 vi.mock("@/shared/lib/api", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/shared/lib/api")>()),
   discardAgentWorkflow: vi.fn(async () => undefined),
   getWorkflow: vi.fn(async () => ({ origin: "agent", status: "draft" })),
+  publishWorkflow: vi.fn(),
+  discardWorkflowChanges: vi.fn(),
 }));
 
-import { discardAgentWorkflow, getWorkflow } from "@/shared/lib/api";
+import { discardAgentWorkflow, discardWorkflowChanges, getWorkflow, publishWorkflow } from "@/shared/lib/api";
 import { createTimeline, finalizeTimeline, reduceTimelineEvents } from "@/features/inference/timeline";
 import { createInferenceHandlers, getInferenceStartErrorCopy } from "@/features/inference";
 import { SlashCommandListSchema } from "@/shared/lib/schemas";
@@ -53,7 +60,7 @@ import {
 import { WorkflowBuildsContext, type WorkflowBuildsContextValue } from "@/features/chat/lib/workflowBuildContext";
 import { WorkflowBuildCard } from "@/features/chat/components/message_parts/WorkflowBuildCard";
 import { BuilderBanners } from "@/features/workflows/components/builder/builder_parts/BuilderBanners";
-import { workflowFromChatPath } from "@/features/workflows/lib/routes";
+import { workflowFromChatPath, workflowPath } from "@/features/workflows/lib/routes";
 import { composeDraftOf, composeDraftState, WORKFLOW_COMPOSE_DRAFT } from "@/features/chat/lib/composeDraft";
 import { ApiError } from "@/shared/lib/http";
 import type { InferenceStartResponse, MessageOut, WorkflowBuildBlock } from "@/shared/lib/types";
@@ -281,6 +288,16 @@ describe("the conversation rules", () => {
     expect(workflowBuildTurns(again, [null, tile, null, followUp], null).get("a2")?.followUp).toBe(false);
     const other = messages.map((m) => (m.id === "a2" ? { ...m, agentId: "omni" } : m));
     expect(workflowBuildTurns(other, [null, tile, null, null], null).get("a1")?.supersededBy).toBeNull();
+  });
+
+  it("lets a later /workflow build of the same workflow supersede the earlier tile", () => {
+    const again = messages.map((m) => (m.id === "u2" ? { ...m, command: { name: "workflow" } } : m));
+    // The bridge targeted the same draft: the new card names wf_1.
+    expect(workflowBuildTurns(again, [null, tile, null, followUp], "a2").get("a1")?.supersededBy).toBe("updating");
+    expect(workflowBuildTurns(again, [null, tile, null, followUp], null).get("a1")?.supersededBy).toBe("updated");
+    // A new workflow built by /workflow leaves the earlier tile as it was.
+    const other = blockOf([build({ buildId: "b3", workflowId: "wf_2", stage: "building", progress: 0.5 })]);
+    expect(workflowBuildTurns(again, [null, tile, null, other], null).get("a1")?.supersededBy).toBeNull();
   });
 
   it("follows up the last answer when it is the builder's, until the user leaves", () => {
@@ -541,6 +558,129 @@ describe("the build card", () => {
     expect(screen.getByRole("button", { name: "Workflow actions" })).toBeInTheDocument();
   });
 
+  it("says a changed saved workflow runs nothing until published: Open workflow, never Discard", async () => {
+    vi.mocked(getWorkflow).mockResolvedValueOnce({ origin: "user", status: "active" } as never);
+    renderCard(
+      blockOf([...FIRST_BUILD, draftEvent({ ...DRAFT, workflowId: "wf_saved", existing: true })]),
+      "completed",
+    );
+    await waitFor(() => expect(screen.getByTestId("workflow-draft-tile")).toHaveAttribute("data-state", "saved"));
+    const tile = screen.getByTestId("workflow-draft-tile");
+    expect(within(tile).getByText("Workflow · 3 steps")).toBeInTheDocument();
+    expect(screen.getByTestId("workflow-draft-status")).toHaveAttribute("data-status", "ready");
+    const footer = within(tile).getByTestId("workflow-card-footer");
+    expect(within(footer).getByText("Nothing runs until you publish it.")).toBeInTheDocument();
+    expect(within(footer).queryByRole("button", { name: "Discard" })).toBeNull();
+    expect(screen.queryByText("Nothing runs until you save it.")).toBeNull();
+    fireEvent.click(within(footer).getByRole("button", { name: "Open workflow" }));
+    expect(screen.getByTestId("where").textContent).toBe(workflowPath("wf_saved"));
+  });
+
+  describe("a changed saved workflow", () => {
+    const spec = (name: string, steps: string[]) => ({
+      version: 1,
+      name,
+      description: "",
+      inputs: [],
+      nodes: steps.map((id, i) => ({ id, kind: i ? "tool" : "trigger.manual", label: id, config: {}, position: { x: i * 200, y: 0 } })),
+      edges: steps.slice(1).map((id, i) => ({ id: `e${i}`, source: steps[i], target: id, branch: null })),
+    });
+    const LIVE = spec("Daily ops digest", ["start", "search"]);
+    const EDITED = spec("Daily ops digest", ["start", "search", "post"]);
+    const saved = (over: Record<string, unknown> = {}) =>
+      ({
+        id: "wf_saved", name: "Daily ops digest", origin: "user", status: "active", spec: LIVE, draft: EDITED,
+        draftRev: 7, liveVersionNo: 3, latestVersionNo: 3, unpublishedChanges: true, ...over,
+      }) as never;
+    const renderSaved = () =>
+      renderCard(blockOf([...FIRST_BUILD, draftEvent({ ...DRAFT, workflowId: "wf_saved", existing: true })]), "completed");
+
+    beforeEach(() => {
+      vi.mocked(publishWorkflow).mockReset();
+      vi.mocked(discardWorkflowChanges).mockReset();
+      vi.mocked(getWorkflow).mockReset();
+    });
+
+    it("offers Publish, Open workflow and Discard changes, and shows the changes in its details", async () => {
+      vi.mocked(getWorkflow).mockResolvedValue(saved());
+      renderSaved();
+      const publish = await screen.findByTestId("workflow-draft-publish");
+      const footer = within(screen.getByTestId("workflow-draft-tile")).getByTestId("workflow-card-footer");
+      expect(publish).toHaveTextContent("Publish");
+      expect(within(footer).getByRole("button", { name: "Open workflow" })).toBeInTheDocument();
+      expect(within(footer).getByRole("button", { name: "Discard changes" })).toBeInTheDocument();
+      expect(within(footer).queryByRole("button", { name: "Discard" })).toBeNull();
+      expect(within(footer).getByText("Nothing runs until you publish it.")).toBeInTheDocument();
+
+      fireEvent.keyDown(screen.getByRole("button", { name: "Workflow actions" }), { key: "Enter" });
+      fireEvent.click(await screen.findByRole("menuitem", { name: "Build details" }));
+      const sheet = await screen.findByRole("dialog");
+      const changes = within(sheet).getByTestId("workflow-draft-changes");
+      expect(changes).toHaveTextContent("2 changes since version 3");
+      expect(changes).toHaveTextContent("Connected");
+      expect(changes).toHaveTextContent("Added step");
+      expect(within(changes).getByText("post")).toBeInTheDocument();
+    });
+
+    it("publishes exactly the draft it read, then reads Published", async () => {
+      vi.mocked(getWorkflow).mockResolvedValue(saved());
+      vi.mocked(publishWorkflow).mockResolvedValue(saved({ spec: EDITED, liveVersionNo: 4, latestVersionNo: 4, unpublishedChanges: false }));
+      renderSaved();
+      fireEvent.click(await screen.findByTestId("workflow-draft-publish"));
+      await waitFor(() => expect(publishWorkflow).toHaveBeenCalledWith("u", "wf_saved", 7));
+      await waitFor(() => expect(screen.getByTestId("workflow-draft-status")).toHaveAttribute("data-status", "published"));
+      expect(screen.getByTestId("workflow-draft-status")).toHaveTextContent("Published");
+      expect(screen.queryByTestId("workflow-card-footer")).toBeNull();
+    });
+
+    it("never publishes a newer change unseen: a 409 reads the workflow again", async () => {
+      vi.mocked(getWorkflow).mockResolvedValue(saved());
+      vi.mocked(publishWorkflow).mockRejectedValue(
+        new ApiError("changed", { status: 409, detailObject: { code: "stale_draft", message: "changed", draftRev: 8 } }),
+      );
+      renderSaved();
+      fireEvent.click(await screen.findByTestId("workflow-draft-publish"));
+      await waitFor(() => expect(getWorkflow).toHaveBeenCalledTimes(2));
+      expect(publishWorkflow).toHaveBeenCalledTimes(1);
+      expect(screen.getByTestId("workflow-draft-publish")).toBeInTheDocument();
+    });
+
+    it("asks before Discard changes, sends the revision it read, then reads Changes discarded", async () => {
+      vi.mocked(getWorkflow).mockResolvedValue(saved());
+      vi.mocked(discardWorkflowChanges).mockResolvedValue(saved({ draft: LIVE, draftRev: 8, unpublishedChanges: false }));
+      renderSaved();
+      fireEvent.click(await screen.findByTestId("workflow-draft-discard-changes"));
+      expect(discardWorkflowChanges).not.toHaveBeenCalled();
+      const dialog = await screen.findByRole("alertdialog").catch(() => screen.findByRole("dialog"));
+      expect(dialog).toHaveTextContent("goes back to version 3");
+      fireEvent.click(within(dialog).getByRole("button", { name: "Discard changes" }));
+      await waitFor(() => expect(discardWorkflowChanges).toHaveBeenCalledWith("u", "wf_saved", 7));
+      await waitFor(() => expect(screen.getByTestId("workflow-draft-status")).toHaveAttribute("data-status", "reverted"));
+      expect(discardAgentWorkflow).not.toHaveBeenCalled();
+    });
+
+    it("never offers Discard changes for a saved workflow that was never published", async () => {
+      vi.mocked(getWorkflow).mockResolvedValue(saved({ spec: null, liveVersionNo: null, latestVersionNo: 0 }));
+      renderSaved();
+      expect(await screen.findByTestId("workflow-draft-publish")).toBeInTheDocument();
+      expect(screen.queryByTestId("workflow-draft-discard-changes")).toBeNull();
+    });
+
+    it("is quiet when nothing is left to publish", async () => {
+      vi.mocked(getWorkflow).mockResolvedValue(saved({ draft: LIVE, unpublishedChanges: false }));
+      renderSaved();
+      await waitFor(() => expect(screen.getByTestId("workflow-draft-status")).toHaveAttribute("data-status", "published"));
+      expect(screen.queryByTestId("workflow-card-footer")).toBeNull();
+      expect(screen.getByRole("button", { name: "Workflow actions" })).toBeInTheDocument();
+    });
+  });
+
+  it("says publish, not save, while it changes a saved workflow", () => {
+    renderCard(blockOf([...FIRST_BUILD, build({ buildId: "b1", workflowId: "wf_1", stage: "building", progress: 0.7, existing: true })]), "live");
+    expect(screen.getByText("Nothing runs until you publish it.")).toBeInTheDocument();
+    expect(screen.queryByText("Nothing runs until you review and save it.")).toBeNull();
+  });
+
   it("sizes the card to its graph, within 360-600px", () => {
     const wide = {
       nodes: Array.from({ length: 14 }, (_, i) => ({ id: `n${i}`, kind: i ? "tool" : "trigger.schedule", label: `${i}` })),
@@ -594,9 +734,10 @@ describe("the build card", () => {
     expect(screen.queryByText(/failed/i)).toBeNull();
   });
 
-  it("is one neutral line when it answered in chat without building", () => {
+  it("draws nothing when it answered in chat without building", () => {
     renderCard(blockOf(ANSWERED), "completed");
-    expect(screen.getByTestId("workflow-build-answered")).toHaveTextContent("No workflow built yet · answered in chat");
+    expect(screen.queryByText(/No workflow built yet/i)).toBeNull();
+    expect(screen.queryByTestId("workflow-build-answered")).toBeNull();
     expect(screen.queryByTestId("workflow-build-ended")).toBeNull();
     expect(screen.queryByTestId("workflow-build-card")).toBeNull();
     expect(screen.queryByText(/failed/i)).toBeNull();

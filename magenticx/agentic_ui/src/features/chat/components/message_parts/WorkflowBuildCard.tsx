@@ -9,11 +9,17 @@
  * draft arrives the card morphs into the draft tile (`WorkflowDraftTile`, the
  * same card) in place. While the builder waits on its questions (answered in
  * the chat's ask-user takeover) the badge reads "Waiting for your answers",
- * calmly. A run that ended without a draft: answered in chat is one quiet,
- * neutral line (never a failure); stopped or failed (only for a real error)
+ * calmly. A run that ended without a draft: answered in chat draws nothing
+ * (the reply is the answer; never a failure); stopped or failed (only for a real error)
  * is the card with what was built so far and a "Stopped" / "Failed" badge. A
  * tile a later follow-up changes shows "Updating…", then steps back to one
  * line once the new tile below replaces it.
+ *
+ * A build that changed a workflow the user had already saved (`existing`)
+ * reads that workflow (`useWorkflowDraftSaved`): its details show the
+ * draft's changes against the live version, and its tile offers Publish and
+ * Discard changes — both sent with the `draftRev` that was read, so they act
+ * on exactly the changes shown (a newer edit is a 409: re-read, tell the user).
  *
  * Its state is the answer's `WorkflowBuildBlock` (folded from
  * `WORKFLOW_BUILD` / `WORKFLOW_DRAFT`, so it replays on reload) and the run's
@@ -31,7 +37,8 @@ import { useNavigate } from "react-router-dom";
 import type { WorkflowBuildBlock, WorkflowDraftTileState } from "@/shared/lib/types";
 import { cn } from "@/shared/lib/utils";
 import { EASE_ENTER } from "@/shared/lib/motion/panels";
-import { discardAgentWorkflow } from "@/shared/lib/api";
+import { discardAgentWorkflow, discardWorkflowChanges, publishWorkflow } from "@/shared/lib/api";
+import { ApiError } from "@/shared/lib/http";
 import { toastError } from "@/shared/lib/toast";
 import { useToast } from "@/shared/hooks/use-toast";
 import { useIsMobile } from "@/shared/hooks/use-mobile";
@@ -56,7 +63,7 @@ import {
   WorkflowStatusBadge,
 } from "./WorkflowCard";
 import { WorkflowBuildDetails } from "./WorkflowBuildDetails";
-import { WorkflowDraftTile } from "./WorkflowDraftTile";
+import { WorkflowDraftTile, type WorkflowTileChanges } from "./WorkflowDraftTile";
 
 const MORPH = { duration: 0.42, ease: EASE_ENTER };
 
@@ -180,28 +187,23 @@ function BuildingCard({
         </ol>
       </div>
       <WorkflowCardFooter
-        note={waiting ? t("wfCard.noteWaiting") : t("wfCard.noteReview")}
+        note={
+          waiting
+            ? t("wfCard.noteWaiting")
+            : block.existing
+              ? t("wfCard.notePublish")
+              : t("wfCard.noteReview")
+        }
       >
-        <WorkflowCardButton quiet onClick={onDetails} className="gap-1.5 px-3 text-primary hover:text-primary">
+        <WorkflowCardButton
+          quiet
+          onClick={onDetails}
+          className="gap-1.5 px-3 text-primary hover:text-primary"
+        >
           <PanelRightOpen className="h-3.5 w-3.5" aria-hidden /> {t("wfCard.openDetails")}
         </WorkflowCardButton>
       </WorkflowCardFooter>
     </WorkflowCardSurface>
-  );
-}
-
-/**
- * A build that ended in a chat answer, with nothing built (asked, then
- * replied; or a reply with no build): a quiet, neutral line — not a failure,
- * so no ✕, no red and no "Failed" panel behind it.
- */
-function AnsweredNote() {
-  const { t } = useTranslation("chat");
-  return (
-    <p className="flex items-center gap-2 text-[13px] text-muted-foreground" data-testid="workflow-build-answered">
-      <WorkflowIcon className="h-3.5 w-3.5 flex-shrink-0" aria-hidden />
-      {t("workflowBuild.answered")}
-    </p>
   );
 }
 
@@ -285,7 +287,14 @@ export function WorkflowBuildCard({
   const [ended, setEnded] = useState<WorkflowDraftTileState | null>(() => draftEndedState(workflowId));
   const phase = buildCardPhase(block, run);
   // Saved (or gone) since: the workflow itself says, once the tile shows.
-  const server = useWorkflowDraftSaved(builds?.userId ?? null, workflowId, phase === "tile" && !ended);
+  const {
+    state: server,
+    workflow: current,
+    adopt,
+    refresh,
+  } = useWorkflowDraftSaved(builds?.userId ?? null, workflowId, phase === "tile" && !ended);
+  const [outcome, setOutcome] = useState<WorkflowTileChanges["outcome"]>(null);
+  const [busy, setBusy] = useState<WorkflowTileChanges["busy"]>(null);
   const updating = Boolean(turn?.followUp);
   const title = block.draft?.name || turn?.previousDraftName || t("wfCard.newWorkflow");
   // A saved workflow opens as itself (its view); a draft opens in the builder with the "Draft from chat" banner.
@@ -312,6 +321,93 @@ export function WorkflowBuildCard({
       }
     };
   }, [t, toast, userId, workflowId]);
+
+  const existing = block.draft?.existing === true;
+  // Publish / Discard changes act on the draft as read: its revision is the compare-and-set.
+  const changes = useMemo<WorkflowTileChanges | undefined>(() => {
+    if (!existing || !userId || !workflowId) return undefined;
+    const name = current?.name || block.draft?.name || "";
+    /** The draft moved on since it was read: read it again and say so (nothing was done). */
+    const stale = (error: unknown) => {
+      if (
+        !(error instanceof ApiError) ||
+        error.status !== 409 ||
+        error.detailObject?.code !== "stale_draft"
+      )
+        return false;
+      refresh();
+      toast({ title: t("wfCard.changedSince"), description: t("wfCard.changedSinceBody") });
+      return true;
+    };
+    return {
+      pending: current ? (current.unpublishedChanges ?? null) : null,
+      outcome,
+      busy,
+      liveVersionNo: current?.liveVersionNo ?? null,
+      onPublish: () => {
+        if (!current || busy) return;
+        setBusy("publish");
+        const before = current.liveVersionNo;
+        publishWorkflow(userId, workflowId, current.draftRev)
+          .then((published) => {
+            adopt(published);
+            setOutcome("published");
+            const n = published.liveVersionNo ?? before ?? 1;
+            toast(
+              published.liveVersionNo !== before
+                ? {
+                    title: t("wfCard.published", { n }),
+                    description: t("wfCard.publishedBody", { name }),
+                  }
+                : { title: t("wfCard.nothingToPublish") },
+            );
+          })
+          .catch((error: unknown) => {
+            if (stale(error)) return;
+            if (error instanceof ApiError && error.status === 422) {
+              toast({
+                title: t("wfCard.publishFailed"),
+                description: `${error.message} ${t("wfCard.publishIssues")}`,
+              });
+              return;
+            }
+            toastError(toast, t("wfCard.publishFailed"), error);
+          })
+          .finally(() => setBusy(null));
+      },
+      onDiscard: async () => {
+        if (!current || busy) return;
+        setBusy("discard");
+        try {
+          const reverted = await discardWorkflowChanges(userId, workflowId, current.draftRev);
+          adopt(reverted);
+          setOutcome("reverted");
+          toast({
+            title: t("wfCard.changesDiscarded"),
+            description: t("wfCard.changesDiscardedBody", { name, n: reverted.liveVersionNo ?? 1 }),
+          });
+        } catch (error) {
+          if (stale(error)) return;
+          toastError(toast, t("wfCard.discardChangesFailed"), error);
+          throw error;
+        } finally {
+          setBusy(null);
+        }
+      },
+    };
+  }, [
+    adopt,
+    block.draft?.name,
+    busy,
+    current,
+    existing,
+    outcome,
+    refresh,
+    t,
+    toast,
+    userId,
+    workflowId,
+  ]);
 
   const tileState: WorkflowDraftTileState =
     ended ??
@@ -343,6 +439,7 @@ export function WorkflowBuildCard({
           draft={block.draft!}
           graph={block.graph}
           state={tileState}
+          changes={changes}
           onOpen={open}
           onDiscard={discard}
           onDetails={() => setDetailsOpen(true)}
@@ -363,11 +460,10 @@ export function WorkflowBuildCard({
       </motion.div>
     );
   } else if (phase === "answered") {
-    body = (
-      <motion.div key="answered">
-        <AnsweredNote />
-      </motion.div>
-    );
+    // It replied in chat and built nothing (it listed the user's workflows, asked, or
+    // just answered): the answer says it all, so the card draws nothing — no "no
+    // workflow built" note under a reply that never meant to build one.
+    return null;
   } else {
     body = (
       <motion.div key={phase}>
@@ -395,6 +491,7 @@ export function WorkflowBuildCard({
         block={block}
         title={title}
         running={phase === "building" || phase === "waiting"}
+        workflow={existing ? current : null}
       />
     </LayoutGroup>
   );

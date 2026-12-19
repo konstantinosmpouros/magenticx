@@ -4,7 +4,7 @@
 import type { ConversationDetail, ConversationSummary } from "./conversations";
 import type { MessageIn, MessageOut } from "./messages";
 import type { RunTimeline } from "./timeline";
-import type { ClientClock, EffortLevel, QueuedMessage } from "../schemas";
+import type { ClientClock, ContextPart, EffortLevel, QueuedMessage } from "../schemas";
 
 export type { ClientClock };
 
@@ -34,6 +34,8 @@ export type InferenceRun = {
   reasoningTokens?: number;
   modelLatencyMs?: number;
   contextTokens?: number;
+  // What filled contextTokens, by part (adding up to it); absent on older answers.
+  contextBreakdown?: ContextPart[];
   contextWindow?: number;
   compactionPercent?: number;
   modelName?: string;

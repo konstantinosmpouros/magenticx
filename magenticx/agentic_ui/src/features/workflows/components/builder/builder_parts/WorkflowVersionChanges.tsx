@@ -7,7 +7,6 @@ import type {
   WorkflowListDiff,
 } from "@/features/workflows/lib/workflowHistory";
 import { useTranslation } from "react-i18next";
-import { formatList } from "@/shared/lib/i18n/format";
 
 /**
  * What one kept workflow version changed compared with another — the body of
@@ -211,9 +210,8 @@ export function WorkflowVersionChanges({ comparison }: { comparison: WorkflowCom
       {steps.moved.length ? (
         <p className="flex items-start gap-2 px-1 text-xs text-muted-foreground">
           <Move className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
-          <span>
-            {t("changes.moved", { names: formatList(steps.moved.map((item) => item.label), "unit") })}
-          </span>
+          {/* A count, never every name: moving steps (or an auto-layout) changes nothing a run does. */}
+          <span>{t("draftChanges.layout", { count: steps.moved.length })}</span>
         </p>
       ) : null}
     </div>

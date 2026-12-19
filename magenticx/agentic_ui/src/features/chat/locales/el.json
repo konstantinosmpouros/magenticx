@@ -293,7 +293,9 @@
     "upToLinks_one": "έως {{count}} σύνδεσμο",
     "upToLinks_other": "έως {{count}} συνδέσμους",
     "via": "μέσω {{server}}",
-    "letContinue": "Να συνεχίσει ο πράκτορας"
+    "letContinue": "Να συνεχίσει ο πράκτορας",
+    "editWorkflow": "Αλλαγή της ροής εργασιών σας",
+    "untilPublish": "τίποτα δεν εκτελείται μέχρι να τη δημοσιεύσετε"
   },
   "approvalSummary": {
     "generic": "Ο πράκτορας ζητά την έγκρισή σας",
@@ -326,7 +328,9 @@
     "asked": "Ερώτηση: {{question}}",
     "more": "{{text}} (+{{n}} ακόμη)",
     "questionN": "Ερώτηση {{number}}",
-    "question": "Ερώτηση"
+    "question": "Ερώτηση",
+    "editWorkflow": "Αλλαγή της ροής εργασιών σας",
+    "editWorkflowNamed": "Αλλαγή της ροής εργασιών σας {{name}}"
   },
   "cotTitle": {
     "used": "Χρήση: {{name}}",
@@ -501,7 +505,6 @@
     "workedFor": "Εργάστηκε για"
   },
   "workflowBuild": {
-    "answered": "Δεν δημιουργήθηκε ακόμη ροή εργασιών · απάντηση στη συνομιλία",
     "waiting": "Αναμονή για τις απαντήσεις σας",
     "status": {
       "building": "Δημιουργία…",
@@ -509,7 +512,9 @@
       "ready": "Έτοιμη για έλεγχο",
       "saved": "Αποθηκεύτηκε",
       "failed": "Απέτυχε",
-      "stopped": "Διακόπηκε"
+      "stopped": "Διακόπηκε",
+      "published": "Δημοσιεύτηκε",
+      "reverted": "Οι αλλαγές απορρίφθηκαν"
     },
     "stage": {
       "asking": "Ρωτά τι χρειάζεται",
@@ -850,9 +855,6 @@
   },
   "context": {
     "compacting": "Συμπύκνωση της συνομιλίας…",
-    "compactTitle": "Συμπύκνωση της συνομιλίας",
-    "compactHint": "Συνοψίστε τις παλαιότερες ανταλλαγές για να ελευθερωθεί χώρος.",
-    "orType": "Ή πληκτρολογήστε <code>/compact</code>.",
     "compact": "Συμπύκνωση",
     "usagePercent": "Παράθυρο πλαισίου: {{percent}}% σε χρήση",
     "usageTokens": "Πλαίσιο: {{tokens}} tokens σε χρήση",
@@ -865,22 +867,42 @@
     "dialogDescription": "Πόσο γεμάτο είναι το παράθυρο πλαισίου του μοντέλου και τι έχει καταναλώσει αυτή η συνομιλία.",
     "usedOf": "{{used}} από {{window}} tokens σε χρήση",
     "usedUnknown": "tokens σε χρήση · το μέγεθος παραθύρου αυτού του μοντέλου είναι άγνωστο",
-    "compactsAt": "Συμπυκνώνεται αυτόματα στο",
-    "free": "Ελεύθερα",
-    "untilCompacts": "Μέχρι τη συμπύκνωση",
-    "nextCall": "Επόμενη κλήση",
-    "thisConversation": "Αυτή η συνομιλία",
     "answers_one": "{{count}} απάντηση",
     "answers_other": "{{count}} απαντήσεις",
     "replaced": " ({{count}} αντικαταστάθηκαν)",
     "modelCalls_one": " · {{count}} κλήση μοντέλου",
     "modelCalls_other": " · {{count}} κλήσεις μοντέλου",
-    "input": "Είσοδος",
-    "cached": "{{value}} από την προσωρινή μνήμη",
-    "output": "Έξοδος",
-    "toolCalls": "Κλήσεις εργαλείων",
-    "total": "Σύνολο",
-    "avgLatency": "Μέσος χρόνος ανά κλήση μοντέλου"
+    "breakdown": {
+      "title": "Τι περιέχει",
+      "tiny": "<0,1%",
+      "note": "Το σύνολο είναι η ακριβής μέτρηση του provider· ο διαχωρισμός ανά κομμάτι είναι εκτίμηση."
+    },
+    "groups": {
+      "system": "Σύστημα",
+      "tools": "Εργαλεία",
+      "messages": "Μηνύματα"
+    },
+    "parts": {
+      "instructions": "Οδηγίες του agent",
+      "platform": "Οδηγίες πλατφόρμας",
+      "personalization": "Οι προτιμήσεις σου",
+      "memory": "Μνήμη",
+      "skills": "Skills",
+      "subagents": "Sub-agents",
+      "tools": "Εργαλεία",
+      "mcp": "Εργαλεία MCP",
+      "messages": "Τα μηνύματά σου",
+      "replies": "Απαντήσεις του agent",
+      "tool_results": "Αποτελέσματα εργαλείων",
+      "summary": "Σύνοψη προηγούμενων"
+    },
+    "compactsAtShort": "συμπίεση στο {{percent}}%",
+    "glanceHint": "Κλικ για λεπτομέρειες",
+    "io": "Είσοδος {{input}} · Έξοδος {{output}}",
+    "ioCached": "Είσοδος {{input}} ({{cached}} cached) · Έξοδος {{output}}",
+    "toolCallsCount_one": "{{count}} κλήση εργαλείου",
+    "toolCallsCount_other": "{{count}} κλήσεις εργαλείων",
+    "perCall": "{{value}} ανά κλήση"
   },
   "actions": {
     "copied": "Αντιγράφηκε",
@@ -1184,7 +1206,24 @@
     "noteSave": "Τίποτα δεν εκτελείται μέχρι να το αποθηκεύσετε.",
     "discard": "Απόρριψη",
     "discardTitle": "Απόρριψη αυτού του πρόχειρου;",
-    "discardDescription": "Το «{{name}}» και οι δοκιμαστικές εκτελέσεις του θα διαγραφούν. Αυτό δεν αναιρείται."
+    "discardDescription": "Το «{{name}}» και οι δοκιμαστικές εκτελέσεις του θα διαγραφούν. Αυτό δεν αναιρείται.",
+    "notePublish": "Τίποτα δεν εκτελείται μέχρι να τη δημοσιεύσετε.",
+    "publish": "Δημοσίευση",
+    "discardChanges": "Απόρριψη αλλαγών",
+    "discardChangesTitle": "Απόρριψη αυτών των αλλαγών;",
+    "discardChangesDescription": "Το «{{name}}» επιστρέφει στην έκδοση {{n}}, αυτή που τρέχει τώρα. Οι αλλαγές που δεν δημοσιεύτηκαν χάνονται.",
+    "published": "Δημοσιεύτηκε ως έκδοση {{n}}",
+    "publishedBody": "Το «{{name}}» τρέχει αυτή την έκδοση από τώρα.",
+    "nothingToPublish": "Τίποτα νέο για δημοσίευση",
+    "publishFailed": "Δεν ήταν δυνατή η δημοσίευση του workflow",
+    "publishIssues": "Άνοιξε το workflow να διορθώσεις ό,τι χρειάζεται και μετά δημοσίευσέ το.",
+    "changesDiscarded": "Οι αλλαγές απορρίφθηκαν",
+    "changesDiscardedBody": "Το «{{name}}» είναι ξανά η έκδοση {{n}}.",
+    "discardChangesFailed": "Δεν ήταν δυνατή η απόρριψη των αλλαγών",
+    "changedSince": "Το workflow άλλαξε από τότε που το είδες",
+    "changedSinceBody": "Δες τις τελευταίες αλλαγές και δοκίμασε ξανά.",
+    "changes": "Αλλαγές",
+    "changesLoading": "Φόρτωση αλλαγών…"
   },
   "planUi": {
     "plan": "Πλάνο",

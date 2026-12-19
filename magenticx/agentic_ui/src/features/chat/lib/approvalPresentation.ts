@@ -202,6 +202,12 @@ const PRESENTERS: Record<string, (a: ToolArgs) => Omit<ApprovalSummary, "note">>
       : i18n.t("chat:approvalSummary.searchPast"),
     fields: [],
   }),
+  workflow_open: (a) => ({
+    title: str(a, "name")
+      ? i18n.t("chat:approvalSummary.editWorkflowNamed", { name: quote(str(a, "name")) })
+      : i18n.t("chat:approvalSummary.editWorkflow"),
+    fields: [],
+  }),
   create_skill: (a) => {
     const files = Array.isArray(a.files)
       ? a.files

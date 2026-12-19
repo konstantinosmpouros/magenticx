@@ -300,7 +300,9 @@
     "upToLinks_many": "hasta {{count}} enlaces",
     "upToLinks_other": "hasta {{count}} enlaces",
     "via": "mediante {{server}}",
-    "letContinue": "Dejar que el agente continúe"
+    "letContinue": "Dejar que el agente continúe",
+    "editWorkflow": "Cambiar tu flujo de trabajo",
+    "untilPublish": "no se ejecuta nada hasta que lo publiques"
   },
   "approvalSummary": {
     "generic": "El agente te pide aprobación",
@@ -333,7 +335,9 @@
     "asked": "Pregunta: {{question}}",
     "more": "{{text}} (+{{n}} más)",
     "questionN": "Pregunta {{number}}",
-    "question": "Pregunta"
+    "question": "Pregunta",
+    "editWorkflow": "Cambiar tu flujo de trabajo",
+    "editWorkflowNamed": "Cambiar tu flujo de trabajo {{name}}"
   },
   "cotTitle": {
     "used": "Ha usado {{name}}",
@@ -518,7 +522,6 @@
     "workedFor": "Ha trabajado durante"
   },
   "workflowBuild": {
-    "answered": "Aún no hay flujo de trabajo · respondido en el chat",
     "waiting": "Esperando tus respuestas",
     "status": {
       "building": "Creando…",
@@ -526,7 +529,9 @@
       "ready": "Listo para revisar",
       "saved": "Guardado",
       "failed": "Error",
-      "stopped": "Detenido"
+      "stopped": "Detenido",
+      "published": "Publicado",
+      "reverted": "Cambios descartados"
     },
     "stage": {
       "asking": "Preguntando lo que necesita",
@@ -881,9 +886,6 @@
   },
   "context": {
     "compacting": "Compactando la conversación…",
-    "compactTitle": "Compactar la conversación",
-    "compactHint": "Resume los turnos más antiguos para liberar espacio.",
-    "orType": "O escribe <code>/compact</code>.",
     "compact": "Compactar",
     "usagePercent": "Ventana de contexto: {{percent}} % usado",
     "usageTokens": "Contexto: {{tokens}} tokens usados",
@@ -896,11 +898,6 @@
     "dialogDescription": "Cuánto se ha llenado la ventana de contexto del modelo y lo que ha consumido esta conversación.",
     "usedOf": "{{used}} de {{window}} tokens usados",
     "usedUnknown": "tokens usados · se desconoce el tamaño de la ventana de este modelo",
-    "compactsAt": "Se compacta sola al",
-    "free": "Libre",
-    "untilCompacts": "Hasta que se compacte",
-    "nextCall": "Próxima llamada",
-    "thisConversation": "Esta conversación",
     "answers_one": "{{count}} respuesta",
     "answers_many": "{{count}} respuestas",
     "answers_other": "{{count}} respuestas",
@@ -908,12 +905,38 @@
     "modelCalls_one": " · {{count}} llamada al modelo",
     "modelCalls_many": " · {{count}} llamadas al modelo",
     "modelCalls_other": " · {{count}} llamadas al modelo",
-    "input": "Entrada",
-    "cached": "{{value}} en caché",
-    "output": "Salida",
-    "toolCalls": "Llamadas a herramientas",
-    "total": "Total",
-    "avgLatency": "Tiempo medio por llamada al modelo"
+    "breakdown": {
+      "title": "Qué contiene",
+      "tiny": "<0,1 %",
+      "note": "El total es el recuento exacto del proveedor; el reparto entre partes es estimado."
+    },
+    "groups": {
+      "system": "Sistema",
+      "tools": "Herramientas",
+      "messages": "Mensajes"
+    },
+    "parts": {
+      "instructions": "Instrucciones del agente",
+      "platform": "Instrucciones de la plataforma",
+      "personalization": "Tus preferencias",
+      "memory": "Memoria",
+      "skills": "Skills",
+      "subagents": "Subagentes",
+      "tools": "Herramientas",
+      "mcp": "Herramientas MCP",
+      "messages": "Tus mensajes",
+      "replies": "Respuestas del agente",
+      "tool_results": "Resultados de herramientas",
+      "summary": "Resumen de turnos anteriores"
+    },
+    "compactsAtShort": "se compacta al {{percent}} %",
+    "glanceHint": "Haz clic para ver detalles",
+    "io": "Entrada {{input}} · Salida {{output}}",
+    "ioCached": "Entrada {{input}} ({{cached}} en caché) · Salida {{output}}",
+    "toolCallsCount_one": "{{count}} llamada a herramienta",
+    "toolCallsCount_many": "{{count}} llamadas a herramientas",
+    "toolCallsCount_other": "{{count}} llamadas a herramientas",
+    "perCall": "{{value}} por llamada"
   },
   "actions": {
     "copied": "Copiado",
@@ -1228,7 +1251,24 @@
     "noteSave": "No se ejecuta nada hasta que lo guardes.",
     "discard": "Descartar",
     "discardTitle": "¿Descartar este borrador?",
-    "discardDescription": "Se eliminarán «{{name}}» y sus ejecuciones de prueba. Esta acción no se puede deshacer."
+    "discardDescription": "Se eliminarán «{{name}}» y sus ejecuciones de prueba. Esta acción no se puede deshacer.",
+    "notePublish": "No se ejecuta nada hasta que lo publiques.",
+    "publish": "Publicar",
+    "discardChanges": "Descartar cambios",
+    "discardChangesTitle": "¿Descartar estos cambios?",
+    "discardChangesDescription": "“{{name}}” vuelve a la versión {{n}}, la que se ejecuta ahora. Los cambios sin publicar se pierden.",
+    "published": "Publicado como versión {{n}}",
+    "publishedBody": "“{{name}}” ejecuta esta versión a partir de ahora.",
+    "nothingToPublish": "Nada nuevo que publicar",
+    "publishFailed": "No se pudo publicar el workflow",
+    "publishIssues": "Abre el workflow para corregir lo que necesita y luego publícalo.",
+    "changesDiscarded": "Cambios descartados",
+    "changesDiscardedBody": "“{{name}}” vuelve a ser la versión {{n}}.",
+    "discardChangesFailed": "No se pudieron descartar los cambios",
+    "changedSince": "El workflow cambió desde que lo viste",
+    "changedSinceBody": "Revisa los últimos cambios e inténtalo de nuevo.",
+    "changes": "Cambios",
+    "changesLoading": "Cargando los cambios…"
   },
   "planUi": {
     "plan": "Plan",

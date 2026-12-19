@@ -7,9 +7,9 @@ changing the conversation's agent.
 
 What it has, on purpose, is small:
 
-* **its own tools only** — the nine ``harness.tools.workflow_builder`` tools
-  (catalogue, schemas, the owner's tools/agents/models, the draft) and
-  ``ask_user``. No sub-agents, no filesystem, no ``execute``, no web tools, no
+* **its own tools only** — the thirteen ``harness.tools.workflow_builder``
+  tools (catalogue, schemas, the owner's tools/agents/models/workflows, the
+  draft) and ``ask_user``. No sub-agents, no filesystem, no ``execute``, no web tools, no
   memory, and none of the user's MCP tools as callables: their listing is
   captured for ``workflow_tools`` and never bound.
 * **a bounded loop** — :class:`harness.middlewares.build_budget.BuildBudgetMiddleware`
@@ -27,9 +27,24 @@ What it has, on purpose, is small:
 It is built with LangChain's ``create_agent`` directly rather than
 ``build_deep_agent``, which always adds the filesystem, the planner and the
 approval wiring; the platform guarantees (tool errors, metrics, rate-limit
-retry, usage, effort) are kept through ``_run_middleware``. Its tools write
-nothing outside the owner's own draft, so no approval gate applies; the draft
-never runs until the user saves and publishes it.
+retry, usage, effort) are kept through ``_run_middleware``. So is **the
+summarizer** every deep agent runs: the builder answers inside a conversation
+whose history (one checkpoint thread) it shares with the other agents, so it
+must honour a compaction they made, compact a long history itself at the same
+threshold, and be compactable from the context panel — offloading to the same
+per-conversation disk as theirs. Its tools write
+nothing but a draft, which never runs until the user publishes it. Reading the
+owner's workflows (``workflow_list`` / ``workflow_read``) needs nothing more;
+**changing one the user saved does**: ``workflow_open`` is behind LangChain's
+``HumanInTheLoopMiddleware`` with a fixed gate (approve or reject), not the
+chat's approval mode — the user approves it even on Autopilot, because it hands
+the builder a workflow the user already owns. The approval holds for **that
+workflow in that conversation** (kept in memory, ``harness.tools.workflow_builder.grants``):
+the gate asks again for any other workflow, conversation or user, and after a
+restart. A workflow this builder made in the conversation is its own work and
+needs none. Every write also checks it again (``WorkflowBuildSession.may_change``). The gate pauses
+in ``after_model`` and is listed before the budget middleware, so the budget's
+clock is stopped for the wait (``BuildBudgetMiddleware``).
 """
 from __future__ import annotations
 
@@ -37,6 +52,7 @@ from collections.abc import Mapping, Sequence
 from typing import Any, List
 
 from langchain.agents import create_agent
+from langchain.agents.middleware import HumanInTheLoopMiddleware
 
 from core.logging import get_logger
 from deep_agents.workflow_builder.mcp_listing import mcp_tool_listing
@@ -49,9 +65,27 @@ from harness.models.errors import ProviderKeyMissing
 from harness.models.slots import ModelSlot
 from harness.models.spec import provider_of
 from harness.tools.ask_user import ASK_USER_TOOL_NAME
-from harness.tools.workflow_builder import WorkflowBuildSession
+from harness.tools.workflow_builder import OPEN_TOOL_NAME, WorkflowBuildSession
 
 logger = get_logger(__name__)
+
+def open_gate(session: WorkflowBuildSession) -> dict[str, Any]:
+    """The builder's one gate: ``workflow_open`` asks the user, and the answer is yes or no
+    (no edited arguments: the user approves the workflow the call names, nothing else).
+
+    It asks **unless the user already allowed that workflow in this conversation** (an earlier
+    approval, kept in memory by ``session.is_granted``). The workflow comes from the call's
+    ``workflow_id`` and nothing else; ``workflow_open`` still refuses a name that is not the
+    workflow's, and a malformed call is asked about (fail closed).
+    """
+
+    def needs_approval(request: Any) -> bool:
+        try:
+            return not session.is_granted((request.tool_call.get("args") or {}).get("workflow_id"))
+        except Exception:  # anything unexpected asks the user
+            return True
+
+    return {OPEN_TOOL_NAME: {"allowed_decisions": ["approve", "reject"], "when": needs_approval}}
 
 
 class WorkflowBuilderAgent(DeepAgent):
@@ -66,8 +100,8 @@ class WorkflowBuilderAgent(DeepAgent):
     hidden = True
 
     instructions = WORKFLOW_BUILDER_INSTRUCTIONS
-    # Nothing to gate: the tools only change the owner's own draft, which never
-    # runs before the user publishes it, and ask_user is itself the pause.
+    # Not the mode-driven gates of build_deep_agent: the builder's one gate is
+    # fixed (open_gate, wired in register_agent), and ask_user is itself the pause.
     hitl_gates: Mapping[str, bool] = {}
 
     def __init__(self, *, config: Mapping[str, Any] | None = None) -> None:
@@ -95,7 +129,7 @@ class WorkflowBuilderAgent(DeepAgent):
             session.mcp_tools = self._mcp_listing
 
     def builder_tools(self, session: WorkflowBuildSession) -> list[Any]:
-        """This run's tools: the builder's own nine and ``ask_user``."""
+        """This run's tools: the builder's own and ``ask_user``."""
         return builder_tools(
             session, context=self.context or {}, agent_slug=self.name,
             interactive=self.interactive, async_task_id=self.async_task_id,
@@ -112,7 +146,7 @@ class WorkflowBuilderAgent(DeepAgent):
         return []
 
     def register_agent(self) -> Any:
-        """``create_agent`` with the builder's tools, its budget and the platform guarantees."""
+        """``create_agent`` with the builder's tools, its gate, its budget and the platform guarantees."""
         spec = main_spec(self.model_overrides)
         if spec is None:
             raise ProviderKeyMissing("default")
@@ -122,7 +156,16 @@ class WorkflowBuilderAgent(DeepAgent):
         if self._mcp_listing and not session.mcp_tools:
             session.mcp_tools = self._mcp_listing
         model = self._resolve_model(spec)
-        stack = self._run_middleware([self.tool_error_middleware(), BuildBudgetMiddleware(session)])
+        summarizer = self.build_summarization_middleware(model, self._build_composite_backend())
+        # The gate before the budget: after_model hooks run in reverse order, so the
+        # budget sees the gated call (and stops its clock) before the gate pauses.
+        stack = self._run_middleware([
+            self.tool_error_middleware(), summarizer,
+            HumanInTheLoopMiddleware(interrupt_on=open_gate(session)), BuildBudgetMiddleware(session),
+        ])
+        # What a compaction from the context panel runs on this agent's thread (plan 34).
+        self.summarizer = summarizer
+        self.bind_prompt_layout(stack, self.instructions)
         tools = self.builder_tools(session)
         # Only a run that can ask must ask before ending empty (the budget middleware's guard).
         session.can_ask = any(getattr(tool, "name", None) == ASK_USER_TOOL_NAME for tool in tools)
@@ -138,4 +181,4 @@ class WorkflowBuilderAgent(DeepAgent):
         )
 
 
-__all__ = ["WorkflowBuilderAgent"]
+__all__ = ["WorkflowBuilderAgent", "open_gate"]

@@ -2469,6 +2469,43 @@ export type CanvasEditRef = NonNullable<ReturnType<typeof toCanvasEdit>>;
  * `messages.task_notice` (plan 41 §14.4): what the notice row of a wake-up
  * says — which task, how it ended, how long it took. Null for anything else.
  */
+/** The parts an answer's context is sorted into (agents' `context_breakdown.PARTS`), in display order. */
+export const CONTEXT_PARTS = [
+  "instructions",
+  "platform",
+  "personalization",
+  "memory",
+  "skills",
+  "subagents",
+  "tools",
+  "mcp",
+  "messages",
+  "replies",
+  "tool_results",
+  "summary",
+] as const;
+export type ContextPartName = (typeof CONTEXT_PARTS)[number];
+
+/** One part of a context and the tokens it took (the parts add up to the total). */
+export type ContextPart = { part: ContextPartName; tokens: number };
+
+// An answer's context breakdown, kept to the known parts with whole, non-negative
+// counts — anything else from the wire is dropped. Undefined when nothing is left.
+export const toContextBreakdown = (value: unknown): ContextPart[] | undefined => {
+  if (!Array.isArray(value)) return undefined;
+  const known = new Set<string>(CONTEXT_PARTS);
+  const parts = new Map<ContextPartName, number>();
+  for (const item of value.slice(0, CONTEXT_PARTS.length)) {
+    if (!item || typeof item !== "object") continue;
+    const { part, tokens } = item as Record<string, unknown>;
+    if (typeof part !== "string" || !known.has(part) || parts.has(part as ContextPartName)) continue;
+    if (typeof tokens !== "number" || !Number.isInteger(tokens) || tokens < 0) continue;
+    parts.set(part as ContextPartName, tokens);
+  }
+  const out = CONTEXT_PARTS.filter((part) => parts.has(part)).map((part) => ({ part, tokens: parts.get(part)! }));
+  return out.length ? out : undefined;
+};
+
 export const toTaskNotice = (raw: unknown) => {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
   const record = raw as Record<string, unknown>;

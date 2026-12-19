@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 /**
@@ -11,9 +11,12 @@ import { describe, expect, it } from "vitest";
  * fields and drops garbage; the gauge says what it measures; a reply's own
  * usage reads its total and formats model time at every scale; the context
  * card's conversation block counts every finished answer, replaced ones
- * included, with their model and tool calls.
+ * included, with their model and tool calls. The gauge is everything the
+ * call carried; the panel names the agent that sent it and shows what filled
+ * it, part by part — a breakdown kept to the known parts, dropped once the
+ * answer was compacted.
  */
-import { ContextMeter } from "@/features/chat/components/ContextMeter";
+import { ContextMeter, type ContextTrigger } from "@/features/chat/components/ContextMeter";
 import { MessageUsage } from "@/features/chat/components/message_parts/MessageUsage";
 import { contextLevel, selectConversationContext, selectConversationStats } from "@/features/chat/lib/contextUsage";
 import { formatModelTime } from "@/shared/lib/utils";
@@ -39,6 +42,20 @@ describe("the run timeline", () => {
     expect(timeline.context).toEqual({ model: "gpt-5", tokens: 117_000, window: 272_000, percent: 43, compactionPercent: 92 });
   });
 
+  it("keeps the call's breakdown, dropping what it does not know", () => {
+    const timeline = reduceTimelineEvents(createTimeline(), [
+      usage({
+        input_tokens: 47_000, context_tokens: 47_000, context_window: 1_000_000, context_percent: 4.7, compaction_percent: 95,
+        model: "claude-haiku-5-5",
+        context_breakdown: [{ part: "tools", tokens: 26_000 }, { part: "messages", tokens: 21_000 }, { part: "secrets", tokens: 1 }, { part: "replies", tokens: -3 }],
+      }),
+    ] as never);
+    expect(timeline.context).toEqual({
+      model: "claude-haiku-5-5", tokens: 47_000, window: 1_000_000, percent: 4.7, compactionPercent: 95,
+      breakdown: [{ part: "tools", tokens: 26_000 }, { part: "messages", tokens: 21_000 }],
+    });
+  });
+
   it("usage without metrics leaves the context unset", () => {
     const timeline = reduceTimelineEvents(createTimeline(), [usage({ input_tokens: 10, output_tokens: 5 })] as never);
     expect(timeline.context ?? null).toBeNull();
@@ -62,6 +79,25 @@ describe("selectConversationContext", () => {
       model: "gpt-5", tokens: 50_000, window: 272_000, percent: 18.4, compactionPercent: undefined,
     });
     expect(selectConversationContext([msg({ sender: "user" })], null)).toBeNull();
+  });
+
+  it("reads everything the last call carried, with its agent and breakdown", () => {
+    const breakdown = [{ part: "instructions", tokens: 3_000 }, { part: "messages", tokens: 22_400 }] as const;
+    const omni = msg({ agentName: "Omni", contextTokens: 47_000, contextWindow: 1_000_000, modelName: "claude-haiku-5-5" });
+    const builder = msg({ agentName: "Workflow builder", contextTokens: 25_400, contextWindow: 922_000, modelName: "gpt-6", contextBreakdown: [...breakdown] });
+    expect(selectConversationContext([omni, msg({ sender: "user" }), builder], null)).toMatchObject({
+      tokens: 25_400, agent: "Workflow builder", model: "gpt-6", breakdown: [...breakdown],
+    });
+  });
+
+  it("drops the breakdown once the answer was compacted", () => {
+    const compacted = msg({
+      contextTokens: 60_000, contextWindow: 100_000, contextBreakdown: [{ part: "messages", tokens: 60_000 }],
+      compaction: { tokensBefore: 60_000, tokensAfter: 25_000 } as never,
+    });
+    const context = selectConversationContext([compacted], null);
+    expect(context).toMatchObject({ tokens: 25_000, percent: 25 });
+    expect(context?.breakdown).toBeUndefined();
   });
 
   it("grades the level against the compaction point", () => {
@@ -94,6 +130,58 @@ describe("ContextMeter", () => {
     );
     expect(screen.getByRole("button", { name: "Context window: 43% used" })).toBeTruthy();
     expect(screen.getByText("43%")).toBeTruthy();
+  });
+
+  it("shows what fills the context, part by part, and who sent it", () => {
+    render(
+      <TooltipProvider>
+        <ContextMeter
+          context={{
+            model: "gpt-5", tokens: 40_000, agent: "Omni", window: 272_000, percent: 14.7,
+            breakdown: [{ part: "instructions", tokens: 4_000 }, { part: "mcp", tokens: 16_000 }, { part: "messages", tokens: 20_000 }],
+          }}
+        />
+      </TooltipProvider>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Context window: 14.7% used" }));
+    expect(screen.getByRole("dialog").textContent).toContain("Omni · gpt-5");
+    // Every share is of the whole window (272K), so they add up to the gauge's 14.7%.
+    expect(screen.getByRole("img", { name: /Agent instructions 1\.5%, MCP tools 5\.9%, Your messages 7\.4%/ })).toBeTruthy();
+    // The groups are tiles, System open first; another tile swaps the list.
+    const panel = screen.getByTestId("context-breakdown");
+    const system = screen.getByRole("button", { name: /System/ });
+    expect(system.getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByRole("list", { name: "System" }).textContent).toContain("Agent instructions");
+    expect(panel.textContent).not.toContain("MCP tools");
+    fireEvent.click(screen.getByRole("button", { name: /Tools/ }));
+    expect(screen.getByRole("list", { name: "Tools" }).textContent).toContain("MCP tools");
+    expect(system.getAttribute("aria-pressed")).toBe("false");
+  });
+
+  it("hands the sidebar a glance of the groups for its hover card, none while the panel is open", () => {
+    let trigger: ContextTrigger | null = null;
+    render(
+      <TooltipProvider>
+        <ContextMeter
+          context={{
+            model: "gpt-5", tokens: 40_000, agent: "Omni", window: 272_000, percent: 14.7, compactionPercent: 92,
+            breakdown: [{ part: "instructions", tokens: 4_000 }, { part: "mcp", tokens: 16_000 }, { part: "messages", tokens: 20_000 }],
+          }}
+          renderTrigger={(t) => {
+            trigger = t;
+            return <button type="button" onClick={t.onOpen}>{t.title}</button>;
+          }}
+        />
+      </TooltipProvider>,
+    );
+    const glance = render(<>{trigger!.glance}</>);
+    expect(glance.container.textContent).toContain("System");
+    expect(glance.container.textContent).toContain("Messages");
+    expect(glance.container.textContent).toContain("7.4%");
+    expect(glance.container.textContent).toContain("compacts at 92%");
+    glance.unmount();
+    fireEvent.click(screen.getByRole("button", { name: "Context" }));
+    expect(trigger!.glance).toBeNull();
   });
 
   it("renders nothing without a context", () => {

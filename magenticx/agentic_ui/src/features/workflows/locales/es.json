@@ -175,7 +175,6 @@
     "changed": "Cambiado",
     "connections": "Conexiones",
     "details": "Detalles",
-    "moved": "Movido en el lienzo: {{names}}.",
     "none": "ninguno",
     "removed": "Quitado",
     "renamed": "Renombrado",
@@ -435,7 +434,9 @@
     "resumeSchedule": "Reanudar programación",
     "run": "Ejecutar",
     "toggleSidebar": "Mostrar u ocultar barra lateral",
-    "versionHistory": "Historial de versiones"
+    "versionHistory": "Historial de versiones",
+    "changes": "Cambios",
+    "changesTip": "Qué cambió desde la versión {{n}}, la que se ejecuta ahora"
   },
   "history": {
     "changesFailed": "No se pudieron cargar los cambios de esta versión.",
@@ -463,7 +464,12 @@
     "footer": "Cada guardado de {{name}} se conserva. Restaurar uno lo guarda de nuevo como una versión nueva; no se elimina nada.",
     "input": {
       "default": "predeterminado {{value}}",
-      "required": "obligatorio"
+      "required": "obligatorio",
+      "yes": "sí",
+      "no": "no",
+      "type": "tipo",
+      "requiredLabel": "obligatorio",
+      "defaultLabel": "predeterminado"
     },
     "kind": {
       "created": "Creado",
@@ -1568,5 +1574,36 @@
     "in": "Acercar",
     "label": "Zoom",
     "out": "Alejar"
+  },
+  "draftChanges": {
+    "title": "Cambios sin publicar",
+    "draftRow": "Borrador",
+    "draftRowHint": "Sin publicar",
+    "none": "El borrador es igual a la versión {{n}}, la que se ejecuta ahora.",
+    "neverPublished": "Aún sin publicar: todo es nuevo.",
+    "discard": "Descartar cambios",
+    "discardTitle": "¿Descartar los cambios sin publicar?",
+    "discardBody": "El borrador vuelve a la versión {{n}}, la que se ejecuta ahora. Los cambios se pierden; lo que se ejecuta no cambia.",
+    "discarded": "Cambios descartados",
+    "discardedBody": "El borrador vuelve a ser la versión {{n}}.",
+    "discardFailed": "No se pudieron descartar los cambios",
+    "summary_one": "{{count}} cambio desde la versión {{n}}, la que se ejecuta ahora",
+    "summary_other": "{{count}} cambios desde la versión {{n}}, la que se ejecuta ahora",
+    "summary_many": "{{count}} cambios desde la versión {{n}}, la que se ejecuta ahora",
+    "layout_one": "{{count}} paso movido en el lienzo · se ejecuta igual",
+    "layout_other": "{{count}} pasos movidos en el lienzo · se ejecuta igual",
+    "layout_many": "{{count}} pasos movidos en el lienzo · se ejecuta igual",
+    "row": {
+      "changed": "Cambiado:",
+      "stepAdded": "Paso añadido",
+      "stepRemoved": "Paso eliminado",
+      "stepRenamed": "Paso renombrado",
+      "stepChanged": "Paso cambiado",
+      "connected": "Conectado",
+      "disconnected": "Desconectado",
+      "inputAdded": "Entrada añadida",
+      "inputRemoved": "Entrada eliminada",
+      "inputChanged": "Entrada cambiada"
+    }
   }
 }

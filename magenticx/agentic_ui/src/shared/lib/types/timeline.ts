@@ -8,7 +8,7 @@
 // features/inference/agui — shared/ must not import from features/. The schema
 // lives there so this type stays derived from the wire contract; agui re-exports
 // it so the AG-UI consumers still have one import site.
-import type { AsyncTaskStatus, CitationSource, PlanSnapshot, ToolResultImage } from "../schemas";
+import type { AsyncTaskStatus, CitationSource, ContextPart, PlanSnapshot, ToolResultImage } from "../schemas";
 
 export type { ToolResultImage } from "../schemas";
 import type { MessageOut } from "./messages";
@@ -376,6 +376,8 @@ export type WorkflowBuildDraft = {
   summary: string;
   /** `stopped`: a hard limit ended the build; the draft is kept as it was. */
   status: "done" | "finished_with_issues" | "stopped";
+  /** A workflow the user already saved (opened after their approval): changed, not published. */
+  existing?: boolean;
 };
 
 /**
@@ -395,6 +397,8 @@ export type WorkflowBuildBlock = {
   log: WorkflowBuildLogLine[];
   graph: WorkflowBuildGraph | null;
   draft: WorkflowBuildDraft | null;
+  /** The build changes a workflow the user already saved (`WORKFLOW_BUILD.existing`). */
+  existing?: boolean;
 };
 
 /**
@@ -458,17 +462,26 @@ export type SubagentFoldIndexes = {
   pendingRetool: PendingToolRetool | null;
 };
 
+export type { ContextPart, ContextPartName } from "../schemas";
+
 /**
- * The main agent's context on its latest model call — what the composer's
- * context gauge shows while a run is live. Sub-agents run separate contexts and
+ * The context of the main agent's latest model call — everything the model
+ * received: instructions, tool definitions, skills, memory, sub-agents and the
+ * conversation, as the provider counted it — against that model's window. What
+ * the composer's context gauge shows. Sub-agents run separate contexts and
  * never set it.
+ *
+ * `breakdown` splits `tokens` into parts; `agent` names the agent that sent
+ * the call, since each agent brings its own instructions and tools.
  */
 export type RunContextUsage = {
   model?: string;
   tokens: number;
+  agent?: string;
   window?: number;
   percent?: number;
   compactionPercent?: number;
+  breakdown?: ContextPart[];
 };
 
 /**

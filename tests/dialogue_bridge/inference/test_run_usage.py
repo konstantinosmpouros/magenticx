@@ -30,12 +30,15 @@ from engine.inference.runs.finish import _mark_run_completed
 from engine.inference.activity import count_run_activity
 
 
-def _usage(mid, *, inp, out, cached=0, reasoning=0, latency=0, context=None, window=None, model=None, compaction=None):
+def _usage(mid, *, inp, out, cached=0, reasoning=0, latency=0, context=None, window=None, model=None, compaction=None,
+           breakdown=None):
     value = {"message_id": mid, "input_tokens": inp, "output_tokens": out,
              "input_token_details": {"cache_read": cached}, "output_token_details": {"reasoning": reasoning},
              "latency_ms": latency}
     if context is not None:
         value.update(context_tokens=context, context_window=window, model=model, compaction_percent=compaction)
+    if breakdown is not None:
+        value["context_breakdown"] = breakdown
     return {"type": "CUSTOM", "name": "TOKEN_USAGE", "value": value}
 
 
@@ -75,8 +78,28 @@ def test_totals_sum_every_call_and_the_context_comes_from_the_main_agents_last_c
     assert runtime.input_tokens == 237_000 and runtime.output_tokens == 1_500
     assert runtime.cached_input_tokens == 180_000 and runtime.reasoning_tokens == 500
     assert runtime.model_latency_ms == 2_400
-    assert runtime.context == {"context_tokens": 117_000, "context_window": 272_000,
+    assert runtime.context == {"context_tokens": 117_000, "context_breakdown": None, "context_window": 272_000,
                                "compaction_percent": 92.0, "model_name": "gpt-5"}
+
+
+def test_the_context_breakdown_is_kept_to_the_known_parts():
+    runtime = InferenceRunRuntime()
+    runtime.apply_event(_usage("m1", inp=47_000, out=100, context=47_000, window=1_000_000, model="claude-haiku-5-5",
+                               compaction=95.0, breakdown=[
+                                   {"part": "instructions", "tokens": 1_000},
+                                   {"part": "tools", "tokens": 26_000},
+                                   {"part": "messages", "tokens": 20_000},
+                                   {"part": "secrets", "tokens": 5},          # unknown: dropped
+                                   {"part": "tools", "tokens": 9},            # duplicate: dropped
+                                   {"part": "replies", "tokens": -1},         # negative: dropped
+                                   "junk",
+                               ]))
+    assert runtime.context["context_breakdown"] == [
+        {"part": "instructions", "tokens": 1_000}, {"part": "tools", "tokens": 26_000},
+        {"part": "messages", "tokens": 20_000},
+    ]
+    runtime.apply_event(_usage("m2", inp=1, out=1, context=1, window=10, model="x", breakdown="nope"))
+    assert runtime.context["context_breakdown"] is None
 
 
 def test_a_message_seen_twice_is_counted_once_and_tier_prefixed_details_count():

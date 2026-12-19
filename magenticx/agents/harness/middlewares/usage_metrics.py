@@ -19,6 +19,12 @@ whole prompt as the model saw it (system prompt, tools, history) — over the
 model's ``max_input_tokens``. That is the same window the summarizer measures
 against, so the gauge and the compaction trigger can never disagree.
 
+**What fills it** (``context_breakdown``): the same exact count split into
+parts — the agent's instructions, the platform's sections, the user's
+personalization, memory, skills, sub-agents, built-in and MCP tool definitions,
+the user's messages, the agent's replies, tool results and a compaction summary
+— measured on the call's final payload (``harness.middlewares.context_breakdown``).
+
 **Why the call ended** (``finish_reason``) rides along too, with ``truncated``
 set when the model stopped at its output-token ceiling. That stop is an HTTP 200
 with no exception — without the flag a cut-off answer is indistinguishable from
@@ -40,7 +46,8 @@ from langchain.agents.middleware.types import AgentMiddleware
 from langchain_core.messages import AIMessage
 
 from core.logging import get_logger
-from harness.middlewares.first_token import first_token_scope
+from harness.middlewares.context_breakdown import PromptLayout, breakdown
+from harness.middlewares.first_token import CallRecord, first_token_scope
 
 try:
     # Private, but it is the very table ``model.profile`` is filled from; used
@@ -128,25 +135,38 @@ class UsageMetricsMiddleware(AgentMiddleware):
     def __init__(self, *, compaction_fraction: Optional[float] = None) -> None:
         super().__init__()
         self.compaction_fraction = compaction_fraction
+        # The agent's own instructions and personalization, set by the agent once
+        # its prompt is composed, so the breakdown can tell them from the platform's.
+        self.prompt_layout: PromptLayout | None = None
 
     def wrap_model_call(self, request: Any, handler: Callable[[Any], Any]) -> Any:
         started = time.monotonic()
         with first_token_scope() as call:
             response = handler(request)
-        self._stamp(request, response, started, call.first_token_at)
+        self._stamp(request, response, started, call)
         return response
 
     async def awrap_model_call(self, request: Any, handler: Callable[[Any], Awaitable[Any]]) -> Any:
         started = time.monotonic()
         with first_token_scope() as call:
             response = await handler(request)
-        self._stamp(request, response, started, call.first_token_at)
+        self._stamp(request, response, started, call)
         return response
 
-    def _stamp(self, request: Any, response: Any, started: float, first_token_at: float | None = None) -> None:
+    @staticmethod
+    def _payload(request: Any, call: CallRecord | None) -> tuple[list[Any], list[Any] | None]:
+        """What the provider was sent: the callback's final copy, else the request as this middleware saw it."""
+        if call is not None and call.messages:
+            return call.messages, call.tools if call.tools is not None else getattr(request, "tools", None)
+        system = getattr(request, "system_message", None)
+        messages = list(getattr(request, "messages", None) or [])
+        return ([system] if system is not None else []) + messages, getattr(request, "tools", None)
+
+    def _stamp(self, request: Any, response: Any, started: float, call: CallRecord | None = None) -> None:
         """Attach the metrics. Never fails the call: a reply without metrics is
         still a reply, so a surprise in the response shape is logged and skipped."""
         latency_ms = int((time.monotonic() - started) * 1000)
+        first_token_at = call.first_token_at if call is not None else None
         ttft_ms = max(int((first_token_at - started) * 1000), 0) if first_token_at is not None else None
         try:
             model = getattr(request, "model", None)
@@ -162,6 +182,10 @@ class UsageMetricsMiddleware(AgentMiddleware):
                     metrics["context_tokens"] = prompt
                     if window:
                         metrics["context_percent"] = round(100 * prompt / window, 1)
+                    messages, tools = self._payload(request, call)
+                    parts = breakdown(messages, tools, self.prompt_layout, prompt)
+                    if parts:
+                        metrics["context_breakdown"] = parts
                 if window and self.compaction_fraction:
                     metrics["compaction_percent"] = round(100 * self.compaction_fraction, 1)
                 reason = finish_reason(message.response_metadata)

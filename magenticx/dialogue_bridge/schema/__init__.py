@@ -63,6 +63,7 @@ from schema.account.auth import (
     UserProfile,
 )
 from schema.base import (
+    ContextPart,
     EffortLevel,
     Senders,
     UTCDateTime,
@@ -486,6 +487,7 @@ __all__ = [
     "ScheduledTaskOut",
     "ScheduledTaskUpdate",
     "Senders",
+    "ContextPart",
     "EffortLevel",
     "SharedConversationDetail",
     "ConversationSource",

@@ -300,7 +300,9 @@
     "upToLinks_many": "fino a {{count}} link",
     "upToLinks_other": "fino a {{count}} link",
     "via": "tramite {{server}}",
-    "letContinue": "Lascia continuare l'agente"
+    "letContinue": "Lascia continuare l'agente",
+    "editWorkflow": "Modifica il tuo workflow",
+    "untilPublish": "nulla viene eseguito finché non lo pubblichi"
   },
   "approvalSummary": {
     "generic": "L'agente chiede la tua approvazione",
@@ -333,7 +335,9 @@
     "asked": "Domanda: {{question}}",
     "more": "{{text}} (+{{n}} altre)",
     "questionN": "Domanda {{number}}",
-    "question": "Domanda"
+    "question": "Domanda",
+    "editWorkflow": "Modifica il tuo workflow",
+    "editWorkflowNamed": "Modifica il tuo workflow {{name}}"
   },
   "cotTitle": {
     "used": "Usato {{name}}",
@@ -518,7 +522,6 @@
     "workedFor": "Ha lavorato per"
   },
   "workflowBuild": {
-    "answered": "Nessun workflow creato · risposta nella chat",
     "waiting": "In attesa delle tue risposte",
     "status": {
       "building": "Creazione…",
@@ -526,7 +529,9 @@
       "ready": "Pronto da rivedere",
       "saved": "Salvato",
       "failed": "Non riuscito",
-      "stopped": "Fermato"
+      "stopped": "Fermato",
+      "published": "Pubblicato",
+      "reverted": "Modifiche annullate"
     },
     "stage": {
       "asking": "Chiede ciò che serve",
@@ -881,9 +886,6 @@
   },
   "context": {
     "compacting": "Compattazione della conversazione…",
-    "compactTitle": "Compatta la conversazione",
-    "compactHint": "Riassumi i turni più vecchi per liberare spazio.",
-    "orType": "Oppure digita <code>/compact</code>.",
     "compact": "Compatta",
     "usagePercent": "Finestra di contesto: {{percent}}% usato",
     "usageTokens": "Contesto: {{tokens}} token usati",
@@ -896,11 +898,6 @@
     "dialogDescription": "Quanto è piena la finestra di contesto del modello e quanto ha consumato questa conversazione.",
     "usedOf": "{{used}} di {{window}} token usati",
     "usedUnknown": "token usati · la dimensione della finestra di questo modello è sconosciuta",
-    "compactsAt": "Si compatta da sola al",
-    "free": "Libero",
-    "untilCompacts": "Prima della compattazione",
-    "nextCall": "Prossima chiamata",
-    "thisConversation": "Questa conversazione",
     "answers_one": "{{count}} risposta",
     "answers_many": "{{count}} risposte",
     "answers_other": "{{count}} risposte",
@@ -908,12 +905,38 @@
     "modelCalls_one": " · {{count}} chiamata al modello",
     "modelCalls_many": " · {{count}} chiamate al modello",
     "modelCalls_other": " · {{count}} chiamate al modello",
-    "input": "Input",
-    "cached": "{{value}} in cache",
-    "output": "Output",
-    "toolCalls": "Chiamate a strumenti",
-    "total": "Totale",
-    "avgLatency": "Tempo medio per chiamata al modello"
+    "breakdown": {
+      "title": "Cosa contiene",
+      "tiny": "<0,1%",
+      "note": "Il totale è il conteggio esatto del provider; la ripartizione è stimata."
+    },
+    "groups": {
+      "system": "Sistema",
+      "tools": "Strumenti",
+      "messages": "Messaggi"
+    },
+    "parts": {
+      "instructions": "Istruzioni dell’agente",
+      "platform": "Istruzioni della piattaforma",
+      "personalization": "Le tue preferenze",
+      "memory": "Memoria",
+      "skills": "Skill",
+      "subagents": "Sub-agenti",
+      "tools": "Strumenti",
+      "mcp": "Strumenti MCP",
+      "messages": "I tuoi messaggi",
+      "replies": "Risposte dell’agente",
+      "tool_results": "Risultati degli strumenti",
+      "summary": "Riepilogo dei turni precedenti"
+    },
+    "compactsAtShort": "si compatta al {{percent}}%",
+    "glanceHint": "Clicca per i dettagli",
+    "io": "Input {{input}} · Output {{output}}",
+    "ioCached": "Input {{input}} ({{cached}} in cache) · Output {{output}}",
+    "toolCallsCount_one": "{{count}} chiamata a strumento",
+    "toolCallsCount_many": "{{count}} chiamate a strumenti",
+    "toolCallsCount_other": "{{count}} chiamate a strumenti",
+    "perCall": "{{value}} per chiamata"
   },
   "actions": {
     "copied": "Copiato",
@@ -1228,7 +1251,24 @@
     "noteSave": "Nulla viene eseguito finché non lo salvi.",
     "discard": "Scarta",
     "discardTitle": "Scartare questa bozza?",
-    "discardDescription": "“{{name}}” e le sue esecuzioni di prova verranno eliminati. L'operazione non può essere annullata."
+    "discardDescription": "“{{name}}” e le sue esecuzioni di prova verranno eliminati. L'operazione non può essere annullata.",
+    "notePublish": "Nulla viene eseguito finché non lo pubblichi.",
+    "publish": "Pubblica",
+    "discardChanges": "Annulla le modifiche",
+    "discardChangesTitle": "Annullare queste modifiche?",
+    "discardChangesDescription": "“{{name}}” torna alla versione {{n}}, quella in esecuzione ora. Le modifiche non pubblicate vanno perse.",
+    "published": "Pubblicato come versione {{n}}",
+    "publishedBody": "“{{name}}” esegue questa versione da ora in poi.",
+    "nothingToPublish": "Niente di nuovo da pubblicare",
+    "publishFailed": "Non è stato possibile pubblicare il workflow",
+    "publishIssues": "Apri il workflow per correggere ciò che serve, poi pubblicalo.",
+    "changesDiscarded": "Modifiche annullate",
+    "changesDiscardedBody": "“{{name}}” è di nuovo la versione {{n}}.",
+    "discardChangesFailed": "Non è stato possibile annullare le modifiche",
+    "changedSince": "Il workflow è cambiato nel frattempo",
+    "changedSinceBody": "Guarda le ultime modifiche e riprova.",
+    "changes": "Modifiche",
+    "changesLoading": "Caricamento delle modifiche…"
   },
   "planUi": {
     "plan": "Piano",

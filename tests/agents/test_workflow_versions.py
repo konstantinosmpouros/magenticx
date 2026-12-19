@@ -80,6 +80,7 @@ class FakeStore:
         self._normalize = wf.spec.normalize_spec
         self._title = wf.store.draft_title
         self._stale = wf.store.StaleDraft
+        self._nothing_live = wf.store.NothingLive
         self._published = wf.store.Published
         self.rows: dict[str, dict] = {}
         self.versions: dict[tuple[str, int], dict] = {}
@@ -151,6 +152,18 @@ class FakeStore:
         if row is None or version is None:
             return None
         row.update(draft=copy.deepcopy(version["spec"]), draft_rev=row["draft_rev"] + 1)
+        return row["draft_rev"]
+
+    async def reset_draft(self, owner, workflow_id, *, expected_rev):
+        row = self._owned(owner, workflow_id)
+        if row is None:
+            return None
+        if row["live_version_no"] is None:
+            raise self._nothing_live(workflow_id)
+        if row["draft_rev"] != expected_rev:
+            raise self._stale(row["draft_rev"])
+        live = self.versions[(workflow_id, row["live_version_no"])]
+        row.update(draft=copy.deepcopy(live["spec"]), draft_rev=row["draft_rev"] + 1)
         return row["draft_rev"]
 
     async def set_notify(self, owner, workflow_id, notify):
@@ -455,6 +468,41 @@ async def test_restore_copies_a_version_into_the_draft_only(client, internal_hea
                                  headers=internal_headers)
     assert response.json()["live_version_no"] == 4
     assert store.versions[(WORKFLOW_ID, 4)]["spec"] == versions[0]
+
+
+@pytest.mark.asyncio
+async def test_discarding_changes_puts_the_live_version_back_in_the_draft(client, internal_headers, wf, store):
+    """"Discard changes": the draft the owner saw goes back to the live version;
+    nothing live moves and no version is written."""
+    versions = _three_versions(wf)
+    edited = copy.deepcopy(versions[2])
+    edited["name"] = "Edited by the agent"
+    store.seed(WORKFLOW_ID, "u1", versions, draft=edited)
+    store.rows[WORKFLOW_ID]["draft_rev"] = 4
+    base = f"/workflows/u1/{WORKFLOW_ID}/draft/reset"
+    # The draft moved on since it was shown: refused, nothing lost.
+    response = await client.post(base, json={"draft_rev": 3}, headers=internal_headers)
+    assert response.status_code == 409 and response.json()["detail"]["code"] == "stale_draft"
+    assert response.json()["detail"]["draftRev"] == 4 and store.rows[WORKFLOW_ID]["draft"] == edited
+
+    response = await client.post(base, json={"draft_rev": 4}, headers=internal_headers)
+    assert response.status_code == 200
+    body = response.json()
+    assert body["draft"] == versions[2] and body["draft_rev"] == 5 and body["unpublished_changes"] is False
+    assert body["live_version_no"] == 3 and len(store.versions) == 3
+
+
+@pytest.mark.asyncio
+async def test_discarding_changes_needs_a_live_version_and_the_owner(client, internal_headers, wf, store):
+    never = await store.create("u1", _example())
+    response = await client.post(f"/workflows/u1/{never}/draft/reset", json={"draft_rev": 0},
+                                 headers=internal_headers)
+    assert response.status_code == 409 and response.json()["detail"]["code"] == "nothing_live"
+    store.seed(WORKFLOW_ID, "u1", _three_versions(wf))
+    response = await client.post(f"/workflows/u2/{WORKFLOW_ID}/draft/reset", json={"draft_rev": 0},
+                                 headers=internal_headers)
+    assert response.status_code == 404
+    assert (await client.post(f"/workflows/u1/{WORKFLOW_ID}/draft/reset", json={"draft_rev": 0})).status_code == 403
 
 
 @pytest.mark.asyncio
@@ -790,3 +838,27 @@ async def test_kept_values_round_trip_through_postgres(pg_store, wf):
     kept = {"last_status": "healthy", "checks": 2, "last_rates": {"USD": 1.1}, "seen": ["a", "b"], "none": None}
     await pg_store.save_persisted("u1", workflow_id, kept)
     assert await pg_store.load_persisted("u1", workflow_id) == kept
+
+
+@pytest.mark.asyncio
+async def test_store_reset_draft_is_a_compare_and_set_against_postgres(pg_store, wf):
+    """"Discard changes": the live version back into the draft, only at the
+    revision the owner saw; never for a workflow nothing was published of."""
+    versions = _three_versions(wf)
+    never = await pg_store.create("u1", versions[0])
+    with pytest.raises(wf.store.NothingLive):
+        await pg_store.reset_draft("u1", never, expected_rev=0)
+
+    workflow_id = await _published(pg_store, wf, versions[:2])
+    rev = (await pg_store.get("u1", workflow_id))["draft_rev"]
+    rev = (await pg_store.save_draft("u1", workflow_id, versions[2], expected_rev=rev))["draft_rev"]
+    with pytest.raises(wf.store.StaleDraft) as stale:
+        await pg_store.reset_draft("u1", workflow_id, expected_rev=rev - 1)
+    assert stale.value.current_rev == rev
+    assert await pg_store.reset_draft("u2", workflow_id, expected_rev=rev) is None
+    assert (await pg_store.get("u1", workflow_id))["draft"] == versions[2]  # nothing lost
+
+    assert await pg_store.reset_draft("u1", workflow_id, expected_rev=rev) == rev + 1
+    row = await pg_store.get("u1", workflow_id)
+    assert row["draft"] == versions[1] and row["spec"] == versions[1] and row["name"] == versions[1]["name"]
+    assert row["live_version_no"] == 2 and row["latest_version_no"] == 2

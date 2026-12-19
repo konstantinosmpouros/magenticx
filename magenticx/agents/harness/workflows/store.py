@@ -160,6 +160,10 @@ class StaleDraft(Exception):
         self.current_rev = current_rev
 
 
+class NothingLive(Exception):
+    """The workflow was never published, so its draft has no live version to go back to."""
+
+
 @dataclass(frozen=True)
 class Published:
     """What a publish did: the live version number, and whether it is new."""
@@ -276,6 +280,34 @@ class WorkflowStore:
         if row is None:
             return None
         return {**_summary(row), "draft": _json(row["draft"]), "spec": _json(row["spec"])}
+
+    async def list_for_builder(
+        self, owner_user_id: str, conversation_id: str, *, query: str, limit: int, offset: int
+    ) -> list[dict[str, Any]]:
+        """The owner's workflows as the Workflow builder may see them (its ``workflow_list``).
+
+        Light rows only — id, name, description, status, origin, live version,
+        ``updated_at`` and the draft's step count, never a document — newest
+        first. **Another conversation's unsaved agent draft is left out**
+        (``origin='agent'``, ``status='draft'``, made elsewhere): it belongs to
+        that conversation's build until the user saves it. ``query`` keeps the
+        rows whose name contains it (case-insensitive, matched as plain text,
+        never as a pattern).
+        """
+        async with self._pool.connection() as conn:
+            cur = await conn.execute(
+                "SELECT id, name, description, status, origin, live_version_no, updated_at, "
+                "CASE WHEN jsonb_typeof(draft->'nodes') = 'array' THEN jsonb_array_length(draft->'nodes') "
+                "ELSE 0 END AS steps "
+                "FROM workflow_definitions "
+                "WHERE owner_user_id = %s "
+                "AND NOT (origin = 'agent' AND status = 'draft' AND source_conversation_id IS DISTINCT FROM %s) "
+                "AND (%s = '' OR strpos(lower(name), lower(%s)) > 0) "
+                "ORDER BY updated_at DESC, id LIMIT %s OFFSET %s",
+                (owner_user_id, conversation_id, query, query, min(limit, MAX_LIST_LIMIT), max(0, offset)),
+            )
+            rows = await cur.fetchall()
+        return [{**row, "id": str(row["id"])} for row in rows]
 
     async def create(
         self,
@@ -398,6 +430,42 @@ class WorkflowStore:
             )
             row = await cur.fetchone()
         return None if row is None else row["draft_rev"]
+
+    async def reset_draft(self, owner_user_id: str, workflow_id: str, *, expected_rev: int) -> int | None:
+        """Throw away the draft's changes: copy the live version back into it.
+
+        Unlike :meth:`restore_to_draft` this is a compare-and-set on
+        ``draft_rev``: the owner discards the changes they were shown, so a
+        change made since (an autosave, the Workflow builder agent) is never
+        lost unseen — :class:`StaleDraft` instead. Returns the new revision,
+        ``None`` when the workflow is not the owner's, and raises
+        :class:`NothingLive` when it was never published (there is nothing to
+        go back to).
+        """
+        async with self._pool.connection() as conn:
+            cur = await conn.execute(
+                "UPDATE workflow_definitions d SET draft = v.spec, draft_rev = d.draft_rev + 1, "
+                "name = COALESCE(NULLIF(btrim(v.spec->>'name'), ''), d.name), "
+                "description = COALESCE(v.spec->>'description', d.description), updated_at = now() "
+                "FROM workflow_versions v "
+                "WHERE d.id = %s AND d.owner_user_id = %s AND d.draft_rev = %s "
+                "AND v.workflow_id = d.id AND v.version_no = d.live_version_no "
+                "RETURNING d.draft_rev",
+                (workflow_id, owner_user_id, expected_rev),
+            )
+            row = await cur.fetchone()
+            if row is not None:
+                return row["draft_rev"]
+            cur = await conn.execute(
+                "SELECT draft_rev, live_version_no FROM workflow_definitions WHERE id = %s AND owner_user_id = %s",
+                (workflow_id, owner_user_id),
+            )
+            current = await cur.fetchone()
+        if current is None:
+            return None
+        if current["live_version_no"] is None:
+            raise NothingLive(workflow_id)
+        raise StaleDraft(current["draft_rev"])
 
     async def set_notify(self, owner_user_id: str, workflow_id: str, notify: dict[str, Any]) -> bool:
         """Store the "Notify me" preference (validated by the caller). ``False`` when not the owner's."""
@@ -619,6 +687,7 @@ __all__ = [
     "MAX_LIST_LIMIT",
     "MAX_VERSION_PAGE",
     "UNTITLED",
+    "NothingLive",
     "Published",
     "StaleDraft",
     "WorkflowStore",

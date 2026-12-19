@@ -459,6 +459,13 @@ describe("approval card presenter", () => {
     expect(action.detail).toEqual({ kind: "code", code: "print('hi')\nprint('bye')\n", language: "python" });
   });
 
+  it("workflow_open: Change your workflow, by the name the call names", () => {
+    const action = view("workflow_open", { workflow_id: "0b9e", name: "Morning digest" });
+    expect(approvalSentence(action)).toBe("Change your workflow “Morning digest”");
+    expect(action.meta).toEqual(["nothing runs until you publish"]);
+    expect(action.detail).toBeUndefined();
+  });
+
   it("edit_file: the lines removed and added, as a diff", () => {
     const action = view("edit_file", { file_path: "/a.md", old_string: "old", new_string: "new\nmore", replace_all: true });
     expect(approvalSentence(action)).toBe("Edit /a.md");

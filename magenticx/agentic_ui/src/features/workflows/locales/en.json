@@ -173,7 +173,6 @@
     "changed": "Changed",
     "connections": "Connections",
     "details": "Details",
-    "moved": "Moved on the canvas: {{names}}.",
     "none": "none",
     "removed": "Removed",
     "renamed": "Renamed",
@@ -422,7 +421,9 @@
     "resumeSchedule": "Resume schedule",
     "run": "Run",
     "toggleSidebar": "Toggle sidebar",
-    "versionHistory": "Version history"
+    "versionHistory": "Version history",
+    "changes": "Changes",
+    "changesTip": "What changed since version {{n}}, the one that runs now"
   },
   "history": {
     "changesFailed": "Could not load this version's changes.",
@@ -448,7 +449,12 @@
     "footer": "Every save of {{name}} is kept. Restoring one saves it again as a new version; nothing is deleted.",
     "input": {
       "default": "default {{value}}",
-      "required": "required"
+      "required": "required",
+      "yes": "yes",
+      "no": "no",
+      "type": "type",
+      "requiredLabel": "required",
+      "defaultLabel": "default"
     },
     "kind": {
       "created": "Created",
@@ -1527,5 +1533,34 @@
     "in": "Zoom in",
     "label": "Zoom",
     "out": "Zoom out"
+  },
+  "draftChanges": {
+    "title": "Unpublished changes",
+    "draftRow": "Draft",
+    "draftRowHint": "Not published",
+    "none": "The draft is the same as version {{n}}, the one that runs now.",
+    "neverPublished": "Not published yet: everything in it is new.",
+    "discard": "Discard changes",
+    "discardTitle": "Discard the unpublished changes?",
+    "discardBody": "The draft goes back to version {{n}}, the one that runs now. The changes are lost; what runs does not change.",
+    "discarded": "Changes discarded",
+    "discardedBody": "The draft is version {{n}} again.",
+    "discardFailed": "The changes could not be discarded",
+    "summary_one": "{{count}} change since version {{n}}, the one that runs now",
+    "summary_other": "{{count}} changes since version {{n}}, the one that runs now",
+    "layout_one": "{{count}} step moved on the canvas · runs the same",
+    "layout_other": "{{count}} steps moved on the canvas · runs the same",
+    "row": {
+      "changed": "Changed",
+      "stepAdded": "Added step",
+      "stepRemoved": "Removed step",
+      "stepRenamed": "Renamed a step",
+      "stepChanged": "Changed step",
+      "connected": "Connected",
+      "disconnected": "Disconnected",
+      "inputAdded": "Added input",
+      "inputRemoved": "Removed input",
+      "inputChanged": "Changed input"
+    }
   }
 }

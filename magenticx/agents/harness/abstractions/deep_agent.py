@@ -47,6 +47,8 @@ from harness.tools.builtins import BUILTIN_BY_NAME
 from harness.tools.gates import resolve_interrupt_on, strip_reserved_names, trust_level
 from harness.tools.canvas_comments import CommentWriteBudget
 from harness.tools.registry import NativeToolContext, build_auto_attach_tools
+from harness.middlewares.context_breakdown import PromptLayout
+from utils.mcp_tools import get_tool_cache_key
 from harness.middlewares import (
     ConfigurableSummarizationMiddleware,
     ExecuteStreamMiddleware,
@@ -665,6 +667,23 @@ class DeepAgent(BaseAgent, ABC):
         return items
 
 
+    @staticmethod
+    def bind_prompt_layout(
+        stack: Sequence[Any], instructions: str | None, personalization: str = "", tools: Sequence[Any] = ()
+    ) -> None:
+        """Tell the stack's usage middleware which texts in the system prompt are
+        the agent's own instructions and the user's personalization, and which
+        tools come from the user's MCP servers (keyed ``server/tool``), so the
+        context breakdown can tell them from the platform's."""
+        mcp = frozenset(
+            tool.name for tool in tools or () if "/" in get_tool_cache_key(tool) and isinstance(getattr(tool, "name", None), str)
+        )
+        layout = PromptLayout(instructions=instructions or "", personalization=personalization or "", mcp_tools=mcp)
+        for middleware in stack:
+            if isinstance(middleware, UsageMetricsMiddleware):
+                middleware.prompt_layout = layout
+
+
     def message_clock(self) -> tuple[str | None, str | None]:
         """The user's time zone and locale for this run's ``<context>`` line.
 
@@ -878,6 +897,7 @@ class DeepAgent(BaseAgent, ABC):
         # its feature is off, so an agent with nothing enabled composes to
         # exactly the instructions it was given.
         prompt_context = self.prompt_context(has_subagents=bool(subagents) and delegates)
+        self.bind_prompt_layout(stack, system_prompt, build_personalization_prompt(self.personalization), resolved_tools)
         system_prompt = compose_system_prompt(system_prompt, prompt_context)
         logger.info(
             "deep_agent_prompt_composed",
@@ -1109,8 +1129,10 @@ class DeepAgent(BaseAgent, ABC):
         # wording, how to work with the shared files and how to narrate for its
         # task panel (its last message stays the result handed back to its parent).
         prompt_context = self.prompt_context(has_subagents=bool(children), tools=node_tools)
+        own_instructions = system_prompt
         system_prompt = compose_task_prompt(system_prompt, prompt_context)
         stack = self._run_middleware(ensure_planning_and_filesystem(stack, backend, permissions))
+        self.bind_prompt_layout(stack, own_instructions, tools=node_tools)
         # The same live approval mode as the main agent: a background task follows
         # the conversation's mode from its next model call.
         gates = self._approval_wiring(node_tools, {**(own_gates or {}), **(spec.get("interrupt_on") or {})},

@@ -302,6 +302,7 @@
       "dataExportTurnedOff": "Der Datenexport ist gerade deaktiviert.",
       "doesnTMatchAccount": "Das passt nicht zu deinem Konto.",
       "draftCouldNotDiscarded": "Der Entwurf konnte nicht verworfen werden.",
+      "changesCouldNotDiscarded": "Die Änderungen konnten nicht verworfen werden.",
       "draftCouldNotSaved": "Der Entwurf konnte nicht gespeichert werden.",
       "exportFailed": "Export fehlgeschlagen",
       "exportNeedsSandboxWhichIsn": "Der Export braucht die Sandbox, die gerade nicht verfügbar ist",

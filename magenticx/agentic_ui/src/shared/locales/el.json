@@ -302,6 +302,7 @@
       "dataExportTurnedOff": "Η εξαγωγή δεδομένων είναι απενεργοποιημένη αυτή τη στιγμή.",
       "doesnTMatchAccount": "Δεν ταιριάζει με τον λογαριασμό σας.",
       "draftCouldNotDiscarded": "Δεν ήταν δυνατή η απόρριψη του προσχεδίου.",
+      "changesCouldNotDiscarded": "Δεν ήταν δυνατή η απόρριψη των αλλαγών.",
       "draftCouldNotSaved": "Δεν ήταν δυνατή η αποθήκευση του προσχεδίου.",
       "exportFailed": "Η εξαγωγή απέτυχε",
       "exportNeedsSandboxWhichIsn": "Η εξαγωγή χρειάζεται το sandbox, το οποίο δεν είναι διαθέσιμο αυτή τη στιγμή",

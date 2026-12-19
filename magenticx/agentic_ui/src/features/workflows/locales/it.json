@@ -175,7 +175,6 @@
     "changed": "Modificato",
     "connections": "Collegamenti",
     "details": "Dettagli",
-    "moved": "Spostati sul canvas: {{names}}.",
     "none": "nessuno",
     "removed": "Rimosso",
     "renamed": "Rinominato",
@@ -435,7 +434,9 @@
     "resumeSchedule": "Riprendi pianificazione",
     "run": "Esegui",
     "toggleSidebar": "Mostra/nascondi barra laterale",
-    "versionHistory": "Cronologia versioni"
+    "versionHistory": "Cronologia versioni",
+    "changes": "Modifiche",
+    "changesTip": "Cosa è cambiato dalla versione {{n}}, quella in esecuzione ora"
   },
   "history": {
     "changesFailed": "Impossibile caricare le modifiche di questa versione.",
@@ -463,7 +464,12 @@
     "footer": "Ogni salvataggio di {{name}} viene conservato. Ripristinarne uno lo salva di nuovo come nuova versione; nulla viene eliminato.",
     "input": {
       "default": "predefinito {{value}}",
-      "required": "obbligatorio"
+      "required": "obbligatorio",
+      "yes": "sì",
+      "no": "no",
+      "type": "tipo",
+      "requiredLabel": "obbligatorio",
+      "defaultLabel": "predefinito"
     },
     "kind": {
       "created": "Creato",
@@ -1568,5 +1574,36 @@
     "in": "Ingrandisci",
     "label": "Zoom",
     "out": "Riduci"
+  },
+  "draftChanges": {
+    "title": "Modifiche non pubblicate",
+    "draftRow": "Bozza",
+    "draftRowHint": "Non pubblicata",
+    "none": "La bozza è uguale alla versione {{n}}, quella in esecuzione ora.",
+    "neverPublished": "Non ancora pubblicato: è tutto nuovo.",
+    "discard": "Annulla le modifiche",
+    "discardTitle": "Annullare le modifiche non pubblicate?",
+    "discardBody": "La bozza torna alla versione {{n}}, quella in esecuzione ora. Le modifiche vanno perse; ciò che è in esecuzione non cambia.",
+    "discarded": "Modifiche annullate",
+    "discardedBody": "La bozza è di nuovo la versione {{n}}.",
+    "discardFailed": "Non è stato possibile annullare le modifiche",
+    "summary_one": "{{count}} modifica dalla versione {{n}}, quella in esecuzione",
+    "summary_other": "{{count}} modifiche dalla versione {{n}}, quella in esecuzione",
+    "summary_many": "{{count}} modifiche dalla versione {{n}}, quella in esecuzione",
+    "layout_one": "{{count}} passaggio spostato sulla tela · funziona uguale",
+    "layout_other": "{{count}} passaggi spostati sulla tela · funziona uguale",
+    "layout_many": "{{count}} passaggi spostati sulla tela · funziona uguale",
+    "row": {
+      "changed": "Modificato:",
+      "stepAdded": "Passaggio aggiunto",
+      "stepRemoved": "Passaggio rimosso",
+      "stepRenamed": "Passaggio rinominato",
+      "stepChanged": "Passaggio modificato",
+      "connected": "Collegato",
+      "disconnected": "Scollegato",
+      "inputAdded": "Input aggiunto",
+      "inputRemoved": "Input rimosso",
+      "inputChanged": "Input modificato"
+    }
   }
 }

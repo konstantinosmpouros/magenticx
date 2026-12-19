@@ -4,23 +4,32 @@ import { countRunActivity } from "@/features/inference";
 /**
  * Where the composer's context gauge reads from.
  *
- * The number that matters is the main agent's prompt on its LATEST model call —
- * system prompt, tools and history, as the provider counted them — against
- * that model's window. While a run is live that is the run timeline's
- * `context` (it updates after every call); otherwise it is the most recent AI
- * message on the visible branch that recorded one. Older messages, other
- * branches and sub-agents never feed it.
+ * The number is everything the main agent's LATEST model call carried — its
+ * instructions, tool definitions, skills, memory, sub-agents and the
+ * conversation, as the provider counted them — against that model's window:
+ * exactly what the agent received. Each agent brings its own instructions and
+ * tools, so the reading belongs to the agent that sent the call (`agent`), and
+ * `breakdown` says what filled it.
+ *
+ * While a run is live that is the run timeline's `context` (it updates after
+ * every call); otherwise the most recent AI message on the visible branch that
+ * recorded one. Older messages, other branches and sub-agents never feed it.
  *
  * When that answer was compacted afterwards (plan 34), the gauge reads the
  * compaction's estimate of the context after it — until the next answer
- * reports the real figure.
+ * reports the real figure — and shows no breakdown, which described the
+ * context before.
  */
 export function selectConversationContext(
   messages: MessageOut[],
   liveRun?: InferenceRun | null,
 ): RunContextUsage | null {
   const live = liveRun?.timeline?.context;
-  if (live && typeof live.tokens === "number") return live;
+  if (live && typeof live.tokens === "number") {
+    // The answer being written is the branch's last AI message: its agent sent the call.
+    const answering = [...messages].reverse().find((message) => message.sender === "ai");
+    return answering?.agentName ? { ...live, agent: answering.agentName } : live;
+  }
 
   for (let i = messages.length - 1; i >= 0; i -= 1) {
     const message = messages[i];
@@ -31,9 +40,11 @@ export function selectConversationContext(
     return {
       model: message.modelName,
       tokens,
+      ...(message.agentName ? { agent: message.agentName } : {}),
       window,
       percent: window ? Math.round((1000 * tokens) / window) / 10 : undefined,
       compactionPercent: message.compactionPercent,
+      ...(!compaction && message.contextBreakdown ? { breakdown: message.contextBreakdown } : {}),
     };
   }
   return null;

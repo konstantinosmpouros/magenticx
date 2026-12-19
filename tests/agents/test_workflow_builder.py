@@ -26,6 +26,17 @@ Pinned here:
 * ``WORKFLOW_BUILD`` / ``WORKFLOW_DRAFT`` go through the normalizer as CUSTOM
   events (unknown or malformed card events are dropped) and the builder's tool
   calls get no tool card;
+* the builder sees the owner's workflows read-only (``workflow_list`` capped
+  and paged, another conversation's unsaved agent draft left out;
+  ``workflow_read``), and changes a saved one only through ``workflow_open``:
+  behind a fixed approval gate in the real graph (the session is retargeted
+  only after the user approves, never for another user's workflow or a name
+  that is not the workflow's), its card then marked ``existing``; the approval
+  is remembered in memory for that workflow in that conversation only (not for
+  another workflow, conversation or user; it expires), skips the gate next
+  time, and every write checks it again; a workflow the builder made in the
+  conversation is continued saved or not, by a reply or a bare ``/workflow``
+  (``via='latest'``), and ``draft_new`` leaves it alone;
 * the internal save / discard routes and the list (the owner's agent drafts
   listed with ``unpublished_changes``); the store's SQL for them (the flag,
   and the 30-day sweep) against real Postgres when
@@ -94,10 +105,11 @@ class FakeStore:
         row = self.rows.get(workflow_id)
         return row if row is not None and row["owner_user_id"] == owner else None
 
-    def seed(self, owner, *, origin="agent", status="draft", conversation=CONV, live=None, draft=None) -> str:
+    def seed(self, owner, *, origin="agent", status="draft", conversation=CONV, live=None, draft=None,
+             name="Seeded") -> str:
         workflow_id = str(uuid.uuid4())
         self.rows[workflow_id] = {
-            "id": workflow_id, "owner_user_id": owner, "name": "Seeded", "description": "",
+            "id": workflow_id, "owner_user_id": owner, "name": name, "description": "",
             "latest_version_no": live or 0, "live_version_no": live, "draft_rev": 0, "origin": origin,
             "status": status, "source_conversation_id": conversation,
             "notify": {"mode": "never", "email": False}, "created_at": NOW, "updated_at": NOW,
@@ -138,6 +150,18 @@ class FakeStore:
             return "deleted"
         return "not_discardable"
 
+    async def list_for_builder(self, owner, conversation_id, *, query, limit, offset):
+        rows = [
+            {"id": r["id"], "name": r["name"], "description": r["description"], "status": r["status"],
+             "origin": r["origin"], "live_version_no": r["live_version_no"], "updated_at": r["updated_at"],
+             "steps": len(r["draft"].get("nodes") or [])}
+            for r in self.rows.values()
+            if r["owner_user_id"] == owner
+            and not (r["origin"] == "agent" and r["status"] == "draft" and r["source_conversation_id"] != conversation_id)
+            and (not query or query.lower() in r["name"].lower())
+        ]
+        return rows[offset:offset + limit]
+
     async def list(self, owner, *, limit, offset):
         rows = [{**r, "unpublished_changes": r["live_version_no"] is None or r["draft"] != r["spec"]}
                 for r in self.rows.values() if r["owner_user_id"] == owner]
@@ -155,11 +179,11 @@ CATALOG = {
 }
 
 
-def _session(m, store, *, run_id=None, owner=OWNER, conversation=CONV, target=None, catalog=CATALOG):
+def _session(m, store, *, run_id=None, owner=OWNER, conversation=CONV, target=None, catalog=CATALOG, via=None):
     context = {"user_id": owner, "conversation_id": conversation, "run_id": run_id or str(uuid.uuid4()),
                "owner_catalog": catalog}
     if target:
-        context["command_target"] = {"result_id": target}
+        context["command_target"] = {"result_id": target, **({"via": via} if via else {})}
     session = m.session.build_session_for(context, store)
     events: list = []
     session.writer = events.append
@@ -170,8 +194,8 @@ def _tools(m, session):
     return {tool.name: tool for tool in m.tool.build_workflow_builder_tools(session)}
 
 
-async def _call(tools, name, **args):
-    return json.loads(await tools[name].coroutine(**args))
+async def _call(tools, tool_name, /, **args):
+    return json.loads(await tools[tool_name].coroutine(**args))
 
 
 def _card_events(events, name=None):
@@ -280,6 +304,29 @@ def test_the_builder_gets_its_own_tools_and_nothing_else(m, fake_store):
     plain = m.registry.NativeToolContext(user_id=OWNER, agent_slug="omni-agent-v1", conversation_id=CONV)
     assert all(m.registry.resolve_native_tool(n, plain) is None for n in m.tool.WORKFLOW_BUILDER_TOOL_NAMES)
     assert not any(m.registry.NATIVE_TOOLS[n].auto_attach for n in m.tool.WORKFLOW_BUILDER_TOOL_NAMES)
+
+
+def test_the_builder_compacts_like_every_agent_sharing_its_conversation(m, fake_store):
+    """It shares the conversation's thread with the other agents, so it carries the same
+    summarizer: it honours their compactions, compacts itself and can be compacted on request."""
+    summarization = importlib.import_module("harness.middlewares.summarization")
+    usage = importlib.import_module("harness.middlewares.usage_metrics")
+    run_id = f"r-sum-{uuid.uuid4().hex[:6]}"
+    agent = m.agents.AGENT_REGISTRY["workflow-builder-v1"].build(config={"context": {
+        "user_id": OWNER, "conversation_id": CONV, "run_id": run_id, "owner_catalog": CATALOG,
+        "model_overrides": {"main": "anthropic:claude-x"},
+    }})
+    _session(m, fake_store, run_id=run_id)
+    agent._resolve_model = lambda spec: _Scripted(responses=[AIMessage(content="ok", id="a-1")])
+    built = []
+    agent.build_summarization_middleware = lambda model, backend: built.append(backend) or summarization.ConfigurableSummarizationMiddleware(
+        model=model, backend=backend, trigger=("tokens", 100_000), keep=("messages", 6))
+    agent.checkpointer = MemorySaver()
+    graph = agent.register_agent()
+    assert graph is not None and built and built[0] is not None
+    assert isinstance(agent.summarizer, summarization.ConfigurableSummarizationMiddleware)
+    metrics = [mw for mw in agent._run_middleware([agent.summarizer]) if isinstance(mw, usage.UsageMetricsMiddleware)]
+    assert metrics and metrics[0].compaction_fraction is not None  # the gauge shows where it compacts
 
 
 def test_the_builder_lists_mcp_tools_without_binding_them(m, fake_store):
@@ -675,6 +722,37 @@ async def test_a_vague_request_is_asked_about_and_an_answer_without_a_draft_is_n
     assert finished.values["messages"][-1].content.startswith("Thanks")
 
 
+async def test_a_question_about_the_users_workflows_is_answered_not_turned_into_opening_questions(
+        m, fake_store, monkeypatch):
+    # "/workflow show me what workflows I have": the builder lists them and answers in chat. The
+    # guard that turns a bare answer into the opening questions must leave that answer alone.
+    fake_store.seed(OWNER, origin="user", status="active", name="Repo health check")
+    monkeypatch.setattr(importlib.import_module("deep_agents.workflow_builder.tools"), "has_memory_pool", lambda: False)
+    run_id = f"r-list-{uuid.uuid4().hex[:6]}"
+    agent = m.agents.AGENT_REGISTRY["workflow-builder-v1"].build(config={"context": {
+        "user_id": OWNER, "conversation_id": CONV, "run_id": run_id, "owner_catalog": CATALOG,
+        "model_overrides": {"main": "anthropic:claude-x"}, "interactive": True,
+    }})
+    session, _ = _session(m, fake_store, run_id=run_id)
+    agent._resolve_model = lambda spec: _Scripted(responses=[
+        AIMessage(content="", id="l-1", tool_calls=[
+            {"name": "workflow_list", "args": {}, "id": "list-1", "type": "tool_call"}]),
+        AIMessage(content="You have 1 workflow: Repo health check. Which one should we look at?", id="l-2"),
+    ])
+    agent.checkpointer = MemorySaver()
+    graph = agent.register_agent()
+    assert session.can_ask is True
+    config = {"configurable": {"thread_id": run_id}}
+    cards, finished = await _run_builder(
+        graph, {"messages": [{"role": "user", "content": "show me my workflows"}]}, config)
+    assert finished.interrupts == () and session.browsed is True and session.ask_rounds == 0
+    assert finished.values["messages"][-1].content.startswith("You have 1 workflow")
+    assert not finished.values["messages"][-1].tool_calls
+    stages = [b["stage"] for b in _card_events(cards, "WORKFLOW_BUILD")]
+    assert "asking" not in stages and stages[-1] == "done" and session.outcome == "answered"
+    assert _card_events(cards, "WORKFLOW_DRAFT") == [] and len(fake_store.rows) == 1  # nothing built or changed
+
+
 # -- the events ------------------------------------------------------------------------
 
 
@@ -804,6 +882,16 @@ async def test_the_sql_of_keep_discard_sweep_and_the_list(pg_store):
     assert await store.sweep_agent_drafts(older_than_days=30) == [(OWNER, old)]  # the kept one stays
     assert await store.get(OWNER, fresh) is not None and await store.get(OWNER, agent) is not None
 
+    # The builder's list: no other conversation's unsaved agent draft, step counts, a plain-text name filter.
+    here = await store.create(OWNER, {**draft, "name": "Here 100%", "nodes": [{"id": "a"}, {"id": "b"}]},
+                              origin="agent", status="draft", source_conversation_id=CONV)
+    seen = {w["id"]: w for w in await store.list_for_builder(OWNER, CONV, query="", limit=50, offset=0)}
+    assert here in seen and agent in seen and mine in seen and fresh not in seen
+    assert seen[here]["steps"] == 2 and seen[mine]["steps"] == 0
+    assert [w["id"] for w in await store.list_for_builder(OWNER, CONV, query="100%", limit=50, offset=0)] == [here]
+    assert await store.list_for_builder(OWNER, CONV, query="_", limit=50, offset=0) == []
+    assert await store.list_for_builder(OTHER, CONV, query="", limit=50, offset=0) == []
+
 
 # -- secret header values (plan 50 §9) --------------------------------------------------
 
@@ -838,3 +926,401 @@ async def test_draft_get_shows_a_legacy_literal_only_as_a_reference(m, fake_stor
     assert "sk-live" not in json.dumps(seen)
     shown = next(n for n in seen["draft"]["nodes"] if n["id"] == "get")["config"]["headers"]
     assert shown["Authorization"] == "[saved secret]"
+
+
+# -- the user's workflows: read, and open after approval ------------------------------
+
+
+async def test_workflow_list_is_the_owners_without_other_conversations_unsaved_drafts(m, fake_store):
+    saved = fake_store.seed(OWNER, origin="user", status="active", name="Morning digest",
+                            draft={"version": 1, "name": "Morning digest", "nodes": [{"id": "a"}], "edges": []})
+    kept = fake_store.seed(OWNER, status="active", conversation="c-elsewhere", name="Kept from elsewhere")
+    here = fake_store.seed(OWNER, name="This chat's draft")
+    elsewhere = fake_store.seed(OWNER, conversation="c-elsewhere", name="Another chat's draft")
+    theirs = fake_store.seed(OTHER, origin="user", status="active", name="Not mine")
+    session, _ = _session(m, fake_store)
+    listed = await _call(_tools(m, session), "workflow_list")
+    ids = {w["id"] for w in listed["workflows"]}
+    assert ids == {saved, kept, here} and not ids & {elsewhere, theirs}
+    morning = next(w for w in listed["workflows"] if w["id"] == saved)
+    assert morning == {**morning, "name": "Morning digest", "status": "active", "steps": 1, "published": False}
+    assert "nextOffset" not in listed and "instructions" in listed["note"]
+    found = await _call(_tools(m, session), "workflow_list", query="  morning ")
+    assert [w["id"] for w in found["workflows"]] == [saved]
+
+
+async def test_workflow_list_is_capped_and_paged(m, fake_store):
+    for i in range(m.tool.MAX_LIST_RESULTS + 5):
+        fake_store.seed(OWNER, origin="user", status="active", name=f"W{i}")
+    session, _ = _session(m, fake_store)
+    tools = _tools(m, session)
+    first = await _call(tools, "workflow_list")
+    assert len(first["workflows"]) == m.tool.MAX_LIST_RESULTS and first["nextOffset"] == m.tool.MAX_LIST_RESULTS
+    second = await _call(tools, "workflow_list", offset=first["nextOffset"])
+    assert len(second["workflows"]) == 5 and "nextOffset" not in second
+    args = m.tool._ListArgs
+    with pytest.raises(Exception):
+        args.model_validate({"offset": m.tool.MAX_LIST_OFFSET + 1})
+
+
+async def test_workflow_read_shows_only_what_the_builder_may_see_and_changes_nothing(m, fake_store):
+    draft = {"version": 1, "name": "Morning digest", "nodes": [
+        {"id": "manual", "kind": "trigger.manual", "label": "Start", "position": {"x": 1, "y": 2}}], "edges": []}
+    saved = fake_store.seed(OWNER, origin="user", status="active", name="Morning digest", draft=draft)
+    session, events = _session(m, fake_store)
+    tools = _tools(m, session)
+    read = await _call(tools, "workflow_read", workflow_id=saved)
+    assert read["workflowId"] == saved and read["status"] == "active"
+    assert all("position" not in node for node in read["draft"]["nodes"])
+    assert session.workflow_id is None and fake_store.rows[saved]["draft_rev"] == 0 and events == []
+    for hidden in (fake_store.seed(OTHER, origin="user", status="active"),
+                   fake_store.seed(OWNER, conversation="c-elsewhere"), str(uuid.uuid4())):
+        assert "error" in await _call(tools, "workflow_read", workflow_id=hidden)
+    with pytest.raises(Exception):
+        m.tool._ReadArgs.model_validate({"workflow_id": "../../etc"})
+
+
+async def test_workflow_open_retargets_the_build_to_the_owners_workflow(m, fake_store):
+    saved = fake_store.seed(OWNER, origin="user", status="active", name="Morning digest", live=1)
+    session, events = _session(m, fake_store)
+    tools = _tools(m, session)
+    # Another user's workflow, another chat's unsaved draft, a name that is not the workflow's: refused.
+    theirs = fake_store.seed(OTHER, origin="user", status="active", name="Morning digest")
+    assert (await _call(tools, "workflow_open", workflow_id=theirs, name="Morning digest"))["ok"] is False
+    other_chat = fake_store.seed(OWNER, conversation="c-elsewhere", name="Morning digest")
+    assert (await _call(tools, "workflow_open", workflow_id=other_chat, name="Morning digest"))["ok"] is False
+    assert (await _call(tools, "workflow_open", workflow_id=saved, name="Evening digest"))["ok"] is False
+    assert session.workflow_id is None
+
+    opened = await _call(tools, "workflow_open", workflow_id=saved, name="Morning  digest")
+    assert opened["ok"] is True and session.workflow_id == saved and session.existing
+    assert (await _call(tools, "draft_get"))["workflowId"] == saved
+    patched = await _call(tools, "draft_patch", ops=GOOD_OPS)
+    assert patched["workflowId"] == saved and fake_store.rows[saved]["draft_rev"] == 1
+    assert len(fake_store.rows) == 3  # no new draft
+    await _call(tools, "draft_finish", summary="Adds the steps.")
+    (tile,) = _card_events(events, "WORKFLOW_DRAFT")
+    assert tile["workflowId"] == saved and tile["existing"] is True
+    assert all(b.get("existing") is True for b in _card_events(events, "WORKFLOW_BUILD"))
+
+
+async def test_workflow_open_cannot_switch_away_from_a_draft_this_build_changed(m, fake_store):
+    saved = fake_store.seed(OWNER, origin="user", status="active", name="Morning digest")
+    session, _ = _session(m, fake_store)
+    tools = _tools(m, session)
+    created = await _call(tools, "draft_patch", ops=GOOD_OPS)
+    refused = await _call(tools, "workflow_open", workflow_id=saved, name="Morning digest")
+    assert refused["ok"] is False and session.workflow_id == created["workflowId"]
+
+
+@pytest.fixture(autouse=True)
+def _no_grants_between_tests(m):
+    """Approvals live in process memory: start and end every test with none."""
+    grants = importlib.import_module("harness.tools.workflow_builder.grants")
+    grants.GRANTS.clear()
+    yield
+    grants.GRANTS.clear()
+
+
+async def test_a_bare_workflow_continues_what_the_builder_made_here_saved_or_not(m, fake_store):
+    unsaved = fake_store.seed(OWNER, name="Daily report")
+    session, _ = _session(m, fake_store, target=unsaved, via="latest")
+    assert (await _call(_tools(m, session), "draft_get"))["workflowId"] == unsaved
+
+    # The user saved it since: it is still the builder's own work, by a bare /workflow or a reply.
+    saved = fake_store.seed(OWNER, status="active", name="Daily report")
+    for via in ("latest", None):
+        session, _ = _session(m, fake_store, target=saved, via=via)
+        tools = _tools(m, session)
+        assert (await _call(tools, "draft_get"))["workflowId"] == saved
+        if via:
+            patched = await _call(tools, "draft_patch", ops=GOOD_OPS)
+            assert patched["ok"] is True and patched["workflowId"] == saved
+    assert len(fake_store.rows) == 2  # no new draft
+
+    # Another user's row is refused with no hint at all.
+    theirs = fake_store.seed(OTHER, name="Daily report")
+    session, _ = _session(m, fake_store, target=theirs, via="latest")
+    assert "workflow_open" not in (await _call(_tools(m, session), "draft_get"))["note"]
+
+
+async def test_a_workflow_the_builder_did_not_make_here_is_never_continued_without_a_yes(m, fake_store):
+    for row in (
+        fake_store.seed(OWNER, origin="user", status="active", name="Mine"),                    # the user's own
+        fake_store.seed(OWNER, status="active", conversation="c-elsewhere", name="Elsewhere"),  # another chat's
+    ):
+        for via in ("latest", None):
+            session, _ = _session(m, fake_store, target=row, via=via)
+            tools = _tools(m, session)
+            seen = await _call(tools, "draft_get")
+            assert seen["workflowId"] is None and row in seen["note"] and "workflow_open" in seen["note"]
+            assert session.refused_target["workflowId"] == row
+            # A patch now starts a new draft: the row is left exactly as it was.
+            created = await _call(tools, "draft_patch", ops=GOOD_OPS)
+            assert created["workflowId"] != row and fake_store.rows[row]["draft_rev"] == 0
+
+
+async def test_draft_new_leaves_the_earlier_draft_alone(m, fake_store):
+    earlier = fake_store.seed(OWNER, name="Daily report")
+    session, _ = _session(m, fake_store, target=earlier, via="latest")
+    tools = _tools(m, session)
+    assert (await _call(tools, "draft_new"))["ok"] is True
+    created = await _call(tools, "draft_patch", ops=GOOD_OPS)
+    assert created["workflowId"] != earlier and fake_store.rows[earlier]["draft_rev"] == 0
+    assert (await _call(tools, "draft_new"))["ok"] is False  # not once this build changed a draft
+
+
+def test_the_prompt_teaches_the_workflow_tools(m):
+    prompts = importlib.import_module("deep_agents.workflow_builder.system_prompts")
+    text = prompts.WORKFLOW_BUILDER_INSTRUCTIONS
+    for name in ("workflow_list", "workflow_read", "workflow_open", "draft_new"):
+        assert name in text
+    assert "approve" in text and "publishes" in text
+
+
+def test_workflow_open_needs_a_run_someone_watches(m, fake_store):
+    tools = importlib.import_module("deep_agents.workflow_builder.tools")
+    session, _ = _session(m, fake_store)
+    context = {"user_id": OWNER, "conversation_id": CONV, "run_id": session.run_id}
+    watched = {t.name for t in tools.builder_tools(session, context=context, agent_slug="workflow-builder-v1",
+                                                    interactive=True, async_task_id=None)}
+    headless = {t.name for t in tools.builder_tools(session, context=context, agent_slug="workflow-builder-v1",
+                                                     interactive=False, async_task_id=None)}
+    assert "workflow_open" in watched and "workflow_open" not in headless
+
+
+async def test_an_approval_wait_is_not_work(m, monkeypatch):
+    clock = {"now": 1000.0}
+    monkeypatch.setattr(m.budget.time, "monotonic", lambda: clock["now"])
+    build = _Build.make(m, max_seconds=100)
+    build.approval_tools = frozenset({"workflow_open"})
+    middleware = m.budget.BuildBudgetMiddleware(build)
+    await middleware.abefore_agent({}, SimpleNamespace(stream_writer=None))
+    clock["now"] += 10
+    gated = AIMessage(content="", id="g1", tool_calls=[{"name": "workflow_open", "args": {}, "id": "o1"}])
+    assert await middleware.aafter_model({"messages": [gated]}, None) is None
+    clock["now"] += 5000  # the user takes their time to approve
+    assert round(build.elapsed()) == 10
+    assert (await middleware.awrap_tool_call(_request("workflow_open", "o1"), _ok)).content == "ok"
+    clock["now"] += 5
+    assert round(build.elapsed()) == 15
+
+
+async def test_workflow_open_is_gated_in_the_real_graph_and_retargets_only_once_approved(m, fake_store, monkeypatch):
+    saved = fake_store.seed(OWNER, origin="user", status="active", name="Morning digest")
+    # The build keeps the in-memory store (no agent_runtime pool in this test).
+    monkeypatch.setattr(importlib.import_module("deep_agents.workflow_builder.tools"), "has_memory_pool", lambda: False)
+
+    def build(run_id):
+        conversation = f"c-{run_id}"  # one conversation per run: an approval is remembered per conversation
+        agent = m.agents.AGENT_REGISTRY["workflow-builder-v1"].build(config={"context": {
+            "user_id": OWNER, "conversation_id": conversation, "run_id": run_id, "owner_catalog": CATALOG,
+            "model_overrides": {"main": "anthropic:claude-x"}, "interactive": True,
+            "approval_mode": "autopilot",  # even on Autopilot, opening a saved workflow asks
+        }})
+        session, _ = _session(m, fake_store, run_id=run_id, conversation=conversation)
+        call = {"name": "workflow_open", "args": {"workflow_id": saved, "name": "Morning digest"},
+                "id": "open-1", "type": "tool_call"}
+        model = _Scripted(responses=[
+            AIMessage(content="", id="b-1", tool_calls=[call]),
+            AIMessage(content="Done.", id="b-2"),
+        ])
+        agent._resolve_model = lambda spec: model
+        agent.checkpointer = MemorySaver()
+        return agent.register_agent(), session
+
+    for decision, opened in (({"type": "approve"}, True), ({"type": "reject", "message": "Not that one."}, False)):
+        run_id = f"r-open-{uuid.uuid4().hex[:6]}"
+        graph, session = build(run_id)
+        config = {"configurable": {"thread_id": run_id}}
+        _, paused = await _run_builder(graph, {"messages": [{"role": "user", "content": "change my morning digest"}]}, config)
+        (interrupt,) = paused.interrupts
+        (request,) = interrupt.value["action_requests"]
+        assert request["name"] == "workflow_open" and request["args"]["name"] == "Morning digest"
+        assert [c["allowed_decisions"] for c in interrupt.value["review_configs"]] == [["approve", "reject"]]
+        assert session.workflow_id is None  # nothing opened before the user answers
+        _, finished = await _run_builder(graph, Command(resume={"decisions": [decision]}), config)
+        assert finished.interrupts == ()
+        assert (session.workflow_id == saved) is opened
+
+
+# ---------------------------------------------------------------------------
+# What the user allowed, remembered per conversation and per workflow (in memory)
+# ---------------------------------------------------------------------------
+def test_grants_are_per_owner_conversation_and_workflow_and_expire():
+    grants = importlib.import_module("harness.tools.workflow_builder.grants")
+    clock = {"now": 1000.0}
+    book = grants.WorkflowGrants(clock=lambda: clock["now"], ttl=100)
+    book.grant("u1", "c1", "w1")
+    assert book.granted("u1", "c1", "w1")
+    # Nothing carries over to another workflow, conversation or user, or to a malformed id.
+    assert not any((book.granted("u1", "c1", "w2"), book.granted("u1", "c2", "w1"),
+                    book.granted("u2", "c1", "w1"), book.granted("u1", "c1", None),
+                    book.granted("u1", "c1", ""), book.granted("", "c1", "w1")))
+    # A use renews it; unused for the TTL, it is gone (the user is asked again).
+    clock["now"] += 90
+    assert book.granted("u1", "c1", "w1")
+    clock["now"] += 90
+    assert book.granted("u1", "c1", "w1")
+    clock["now"] += 101
+    assert not book.granted("u1", "c1", "w1")
+    book.grant("u1", "c1", "w1")
+    book.revoke("u1", "c1", "w1")
+    assert not book.granted("u1", "c1", "w1")
+    book.grant("", "c1", "w1")  # no owner, no grant
+    assert not book.granted("", "c1", "w1")
+
+
+def test_grants_are_bounded():
+    grants = importlib.import_module("harness.tools.workflow_builder.grants")
+    book = grants.WorkflowGrants()
+    for i in range(grants.MAX_WORKFLOWS_PER_CONVERSATION + 5):
+        book.grant("u1", "c1", f"w{i}")
+    assert not book.granted("u1", "c1", "w0") and book.granted("u1", "c1", f"w{grants.MAX_WORKFLOWS_PER_CONVERSATION + 4}")
+    for i in range(grants.MAX_CONVERSATIONS + 5):
+        book.grant("u1", f"conv{i}", "w")
+    assert not book.granted("u1", "conv0", "w") and book.granted("u1", f"conv{grants.MAX_CONVERSATIONS + 4}", "w")
+
+
+async def test_workflow_open_remembers_the_yes_for_that_workflow_in_that_conversation_only(m, fake_store):
+    saved = fake_store.seed(OWNER, origin="user", status="active", name="Morning digest")
+    other = fake_store.seed(OWNER, origin="user", status="active", name="Evening digest")
+    session, _ = _session(m, fake_store)
+    assert not session.is_granted(saved)
+    assert (await _call(_tools(m, session), "workflow_open", workflow_id=saved, name="Morning digest"))["ok"] is True
+    assert session.is_granted(saved) and not session.is_granted(other)
+
+    # A later build in the same conversation continues it without asking: by a reply or a bare /workflow.
+    for via in (None, "latest"):
+        later, _ = _session(m, fake_store, target=saved, via=via)
+        assert (await _call(_tools(m, later), "draft_get"))["workflowId"] == saved
+    # …but not another workflow, another conversation, or another user's build.
+    later, _ = _session(m, fake_store, target=other)
+    assert (await _call(_tools(m, later), "draft_get"))["workflowId"] is None
+    elsewhere, _ = _session(m, fake_store, conversation="c-elsewhere", target=saved)
+    seen = await _call(_tools(m, elsewhere), "draft_get")
+    assert seen["workflowId"] is None and "workflow_open" in seen["note"]
+    stranger, _ = _session(m, fake_store, owner=OTHER, target=saved)
+    assert (await _call(_tools(m, stranger), "draft_get"))["workflowId"] is None and stranger.refused_target is None
+
+
+async def test_a_refused_open_is_not_remembered(m, fake_store):
+    saved = fake_store.seed(OWNER, origin="user", status="active", name="Morning digest")
+    session, _ = _session(m, fake_store)
+    # Wrong name, and a workflow the builder may not see: nothing opens, nothing is remembered.
+    assert (await _call(_tools(m, session), "workflow_open", workflow_id=saved, name="Evening digest"))["ok"] is False
+    assert not session.is_granted(saved)
+    hidden = fake_store.seed(OWNER, conversation="c-elsewhere", name="Their draft")
+    assert (await _call(_tools(m, session), "workflow_open", workflow_id=hidden, name="Their draft"))["ok"] is False
+    assert not session.is_granted(hidden)
+
+
+async def test_a_write_to_a_workflow_nobody_allowed_is_refused_whatever_set_the_target(m, fake_store):
+    grants = importlib.import_module("harness.tools.workflow_builder.grants")
+    mine = fake_store.seed(OWNER, origin="user", status="active", name="Morning digest")
+    session, _ = _session(m, fake_store)
+    session.workflow_id, session._target_checked = mine, True  # as if some other path had set it
+    tools = _tools(m, session)
+    refused = await _call(tools, "draft_patch", ops=GOOD_OPS)
+    assert refused["ok"] is False and refused["changed"] is False and "workflow_open" in refused["error"]
+    assert fake_store.rows[mine]["draft_rev"] == 0 and session.changed is False
+    finished = await _call(tools, "draft_finish", summary="Done.")
+    assert finished["finished"] is False and "workflow_open" in finished["error"] and session.finished is False
+    # Reading it is not writing it.
+    assert (await _call(tools, "draft_get"))["workflowId"] == mine
+    # Once the user allowed it in this conversation, the same write goes through.
+    grants.GRANTS.grant(OWNER, CONV, mine)
+    assert (await _call(tools, "draft_patch", ops=GOOD_OPS))["ok"] is True
+    assert fake_store.rows[mine]["draft_rev"] == 1
+    # A different conversation's grant is no grant here.
+    session2, _ = _session(m, fake_store, conversation="c-2")
+    session2.workflow_id, session2._target_checked = mine, True
+    assert (await _call(_tools(m, session2), "draft_patch", ops=GOOD_OPS))["ok"] is False
+
+
+async def test_a_grant_that_expires_mid_conversation_is_asked_for_again(m, fake_store):
+    grants = importlib.import_module("harness.tools.workflow_builder.grants")
+    saved = fake_store.seed(OWNER, origin="user", status="active", name="Morning digest")
+    session, _ = _session(m, fake_store)
+    await _call(_tools(m, session), "workflow_open", workflow_id=saved, name="Morning digest")
+    grants.GRANTS.revoke(OWNER, CONV, saved)  # what the TTL does
+    later, _ = _session(m, fake_store, target=saved)
+    assert (await _call(_tools(m, later), "draft_get"))["workflowId"] is None
+    # The build that opened it keeps its own yes until it ends.
+    assert session.is_granted(saved) and (await _call(_tools(m, session), "draft_patch", ops=GOOD_OPS))["ok"] is True
+
+
+def test_the_gate_skips_only_what_the_user_already_allowed_and_asks_on_anything_odd(m, fake_store):
+    agent_module = importlib.import_module("deep_agents.workflow_builder.agent")
+    grants = importlib.import_module("harness.tools.workflow_builder.grants")
+    saved = fake_store.seed(OWNER, origin="user", status="active", name="Morning digest")
+    other = fake_store.seed(OWNER, origin="user", status="active", name="Evening digest")
+    session, _ = _session(m, fake_store)
+    gate = agent_module.open_gate(session)
+    (config,) = gate.values()
+    assert list(gate) == ["workflow_open"] and config["allowed_decisions"] == ["approve", "reject"]
+
+    def asks(args, who=session):
+        return agent_module.open_gate(who)["workflow_open"]["when"](SimpleNamespace(tool_call={"args": args}))
+
+    assert asks({"workflow_id": saved, "name": "Morning digest"}) is True  # nothing allowed yet
+    grants.GRANTS.grant(OWNER, CONV, saved)
+    assert asks({"workflow_id": saved, "name": "Morning digest"}) is False
+    assert asks({"workflow_id": other, "name": "Evening digest"}) is True
+    for odd in ({}, None, {"workflow_id": None}, {"workflow_id": 7}, {"workflow_id": ""}, {"name": "Morning digest"}):
+        assert asks(odd) is True
+    assert agent_module.open_gate(session)["workflow_open"]["when"](SimpleNamespace(tool_call=None)) is True
+    elsewhere, _ = _session(m, fake_store, conversation="c-elsewhere")
+    stranger, _ = _session(m, fake_store, owner=OTHER)
+    assert asks({"workflow_id": saved}, elsewhere) is True and asks({"workflow_id": saved}, stranger) is True
+
+
+async def test_the_real_graph_asks_once_per_workflow_per_conversation(m, fake_store, monkeypatch):
+    saved = fake_store.seed(OWNER, origin="user", status="active", name="Morning digest")
+    other = fake_store.seed(OWNER, origin="user", status="active", name="Evening digest")
+    monkeypatch.setattr(importlib.import_module("deep_agents.workflow_builder.tools"), "has_memory_pool", lambda: False)
+
+    async def start(conversation, workflow_id, name):
+        run_id = f"r-{uuid.uuid4().hex[:8]}"
+        agent = m.agents.AGENT_REGISTRY["workflow-builder-v1"].build(config={"context": {
+            "user_id": OWNER, "conversation_id": conversation, "run_id": run_id, "owner_catalog": CATALOG,
+            "model_overrides": {"main": "anthropic:claude-x"}, "interactive": True, "approval_mode": "autopilot",
+        }})
+        session, _ = _session(m, fake_store, run_id=run_id, conversation=conversation)
+        call = {"name": "workflow_open", "args": {"workflow_id": workflow_id, "name": name}, "id": "open-1",
+                "type": "tool_call"}
+        agent._resolve_model = lambda spec: _Scripted(responses=[
+            AIMessage(content="", id=f"{run_id}-1", tool_calls=[call]), AIMessage(content="Done.", id=f"{run_id}-2")])
+        agent.checkpointer = MemorySaver()
+        graph = agent.register_agent()
+        config = {"configurable": {"thread_id": run_id}}
+        _, state = await _run_builder(graph, {"messages": [{"role": "user", "content": "change it"}]}, config)
+        return graph, config, session, state
+
+    async def answer(graph, config, decision):
+        _, state = await _run_builder(graph, Command(resume={"decisions": [decision]}), config)
+        return state
+
+    # 1. First time in this conversation: asked; the yes opens it.
+    graph, config, session, state = await start("c-a", saved, "Morning digest")
+    assert state.interrupts and session.workflow_id is None
+    assert (await answer(graph, config, {"type": "approve"})).interrupts == () and session.workflow_id == saved
+    # 2. A later turn, same conversation, same workflow: not asked, and it opens.
+    _, _, session, state = await start("c-a", saved, "Morning digest")
+    assert state.interrupts == () and session.workflow_id == saved
+    # 3. Same conversation, another workflow: asked.
+    _, _, session, state = await start("c-a", other, "Evening digest")
+    assert state.interrupts and session.workflow_id is None
+    # 4. The same workflow in another conversation: asked.
+    _, _, session, state = await start("c-b", saved, "Morning digest")
+    assert state.interrupts and session.workflow_id is None
+    # 5. A "no" is not remembered: asked again next turn.
+    graph, config, session, state = await start("c-c", saved, "Morning digest")
+    assert state.interrupts
+    await answer(graph, config, {"type": "reject", "message": "Not that one."})
+    assert session.workflow_id is None
+    _, _, session, state = await start("c-c", saved, "Morning digest")
+    assert state.interrupts and session.workflow_id is None
+    # 6. Even when the yes is remembered, the name must still be the workflow's.
+    _, _, session, state = await start("c-a", saved, "Evening digest")
+    assert state.interrupts == () and session.workflow_id is None

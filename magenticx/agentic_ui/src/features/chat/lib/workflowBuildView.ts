@@ -62,6 +62,10 @@ export type WorkflowCardStatus =
   | "waiting"
   | "ready"
   | "saved"
+  /** An existing workflow whose changes were published (or that has none left to publish). */
+  | "published"
+  /** An existing workflow whose unpublished changes were discarded from the chat. */
+  | "reverted"
   | "issues"
   | "failed"
   | "stopped";
@@ -73,6 +77,8 @@ const CARD_STATUS_LABEL_KEYS = {
   waiting: "chat:workflowBuild.waiting",
   ready: "chat:workflowBuild.status.ready",
   saved: "chat:workflowBuild.status.saved",
+  published: "chat:workflowBuild.status.published",
+  reverted: "chat:workflowBuild.status.reverted",
   failed: "chat:workflowBuild.status.failed",
   stopped: "chat:workflowBuild.status.stopped",
 } as const satisfies Record<Exclude<WorkflowCardStatus, "issues">, string>;

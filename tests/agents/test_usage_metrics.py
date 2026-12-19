@@ -23,7 +23,7 @@ from uuid import uuid4
 
 import pytest
 from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
-from langchain_core.messages import AIMessage
+from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
 from langchain_core.outputs import ChatGeneration, LLMResult
 from langgraph.graph import END, START
 
@@ -32,6 +32,8 @@ from harness.abstractions.langgraph_agent import LangGraphAgent
 from harness.agui.usage_callback import UsageMetricsCallback, usage_from_result
 from harness.agui.emitter import AGUIEmitter, encode
 from harness.middlewares import ConfigurableSummarizationMiddleware, UsageMetricsMiddleware
+from harness.middlewares.context_breakdown import PARTS, PromptLayout, scale
+from harness.middlewares.first_token import FirstTokenCallback
 from harness.middlewares.usage_metrics import METRICS_KEY, context_window, model_name
 
 
@@ -73,6 +75,67 @@ def test_a_call_is_stamped_with_model_latency_and_occupancy():
     assert metrics["context_percent"] == 43.0
     assert metrics["compaction_percent"] == 92.0
     assert isinstance(metrics["latency_ms"], int) and metrics["latency_ms"] >= 0
+
+
+def _call_with(middleware, request, reply, call_payload=None) -> dict:
+    async def handler(_request):
+        if call_payload is not None:  # what on_chat_model_start sees, after every middleware
+            FirstTokenCallback().on_chat_model_start({}, [call_payload[0]], run_id=uuid4(),
+                                                     invocation_params={"tools": call_payload[1]})
+        return SimpleNamespace(result=[reply])
+
+    asyncio.run(middleware.awrap_model_call(request, handler))
+    return reply.response_metadata.get(METRICS_KEY, {})
+
+
+def _tool(name: str, size: int = 40) -> dict:
+    return {"type": "function", "function": {"name": name, "description": "d " * size, "parameters": {}}}
+
+
+def test_the_context_is_broken_down_into_parts_that_add_up_to_the_providers_count():
+    """The final payload — deepagents' skills and memory sections appended as their own
+    blocks, MCP and sub-agent tools, a summary, a task report — sorted into parts."""
+    own, personal = "You are Omni. " * 300, "The user likes short answers. " * 20
+    system = SystemMessage(content=[
+        {"type": "text", "text": own + "\n\n" + "Work like this. " * 500 + "\n\n" + personal},
+        {"type": "text", "text": "## Skills System\n" + "skill " * 400},
+        {"type": "text", "text": "<agent_memory>\n" + "fact " * 200},
+        {"type": "text", "text": "Use tasks.\n\nAvailable async subagent types:\n" + "researcher " * 100},
+    ])
+    history = [
+        HumanMessage(content="summary " * 100, additional_kwargs={"lc_source": "summarization"}),
+        HumanMessage(content="plan a trip " * 50),
+        AIMessage(content="", tool_calls=[{"name": "web_search", "args": {"q": "x"}, "id": "c1"}]),
+        ToolMessage(content="result " * 300, tool_call_id="c1", name="web_search"),
+        HumanMessage(content=[{"type": "text", "text": "task done " * 40}], additional_kwargs={"deepagents_notification": True}),
+    ]
+    tools = [_tool("read_file"), _tool("web_search"), _tool("start_async_task"), _tool("remember")]
+    middleware = UsageMetricsMiddleware(compaction_fraction=0.95)
+    middleware.prompt_layout = PromptLayout(instructions=own, personalization=personal, mcp_tools=frozenset({"web_search"}))
+    request = SimpleNamespace(model=FakeModel("gpt-5", 272_000), messages=history, system_message=None,
+                              tools=[])
+
+    metrics = _call_with(middleware, request, _reply(40_000), call_payload=([system, *history], tools))
+
+    parts = {p["part"]: p["tokens"] for p in metrics["context_breakdown"]}
+    assert sum(parts.values()) == metrics["context_tokens"] == 40_000  # the provider's exact count
+    assert set(parts) == {"instructions", "platform", "personalization", "skills", "memory", "subagents",
+                          "tools", "mcp", "messages", "replies", "tool_results", "summary"}
+    assert parts["platform"] > parts["instructions"] > parts["personalization"]
+    assert [p["part"] for p in metrics["context_breakdown"]] == [p for p in PARTS if p in parts]
+
+
+def test_without_the_callback_the_request_is_measured_as_the_middleware_saw_it():
+    request = SimpleNamespace(model=FakeModel("gpt-5", 272_000), system_message=SystemMessage(content="be brief " * 100),
+                              messages=[HumanMessage(content="hi " * 100)], tools=[])
+    parts = {p["part"]: p["tokens"] for p in _call_with(UsageMetricsMiddleware(), request, _reply(1_000))["context_breakdown"]}
+    assert set(parts) == {"platform", "messages"} and sum(parts.values()) == 1_000
+
+
+def test_the_scaled_parts_always_sum_to_the_total():
+    assert scale({"tools": 1, "messages": 1, "replies": 1}, 100) == [
+        {"part": "tools", "tokens": 34}, {"part": "messages", "tokens": 33}, {"part": "replies", "tokens": 33}]
+    assert scale({}, 100) == [] and scale({"tools": 5}, 0) == []
 
 
 def test_no_compaction_marker_without_a_summarizer_and_no_percent_without_a_window():

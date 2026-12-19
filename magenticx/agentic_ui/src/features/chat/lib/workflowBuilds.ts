@@ -9,6 +9,10 @@
  * its answer, and patches the same draft (a follow-up). This file finds the
  * answer that mode follows up, and for each builder answer whether a later
  * follow-up is changing (`updating`) or has changed (`updated`) its draft.
+ *
+ * A `/workflow` typed again further down changes the same draft too (the
+ * bridge targets the builder's newest draft on the branch): any later build
+ * card naming the same workflow supersedes an earlier tile, follow-up or not.
  */
 import { i18n } from "@/shared/lib/i18n";
 import { createTimeline, reduceTimelineEvents } from "@/features/inference/timeline";
@@ -109,6 +113,22 @@ function followsUp(messages: MessageOut[], builds: Build[], turns: boolean[], in
   return Boolean(mine && theirs && mine === theirs);
 }
 
+/** The workflow a build card names, once it has one. */
+const workflowOf = (build: Build): string | undefined => build?.draft?.workflowId ?? build?.workflowId;
+
+/**
+ * The first answer after `index` whose build card changed the same workflow
+ * (a `/workflow` typed again continues the branch's newest draft), or -1.
+ */
+function laterBuildOfSameWorkflow(builds: Build[], index: number): number {
+  const id = workflowOf(builds[index] ?? null);
+  if (!id) return -1;
+  for (let next = index + 1; next < builds.length; next += 1) {
+    if (workflowOf(builds[next] ?? null) === id) return next;
+  }
+  return -1;
+}
+
 /** The newest build card at or before builder turn `index`, back along its follow-ups. */
 function chainBuild(builds: Build[], turns: boolean[], index: number): Build {
   for (let i = index; i >= 0 && turns[i]; i -= 2) {
@@ -141,6 +161,10 @@ export function workflowBuildTurns(
         if (!builds[next]) continue;
         supersededBy = messages[next]!.id === liveMessageId ? "updating" : "updated";
         break;
+      }
+      if (!supersededBy) {
+        const later = laterBuildOfSameWorkflow(builds, index);
+        if (later >= 0) supersededBy = messages[later]!.id === liveMessageId ? "updating" : "updated";
       }
     }
     result.set(message.id, {

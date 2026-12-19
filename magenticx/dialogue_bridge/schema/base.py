@@ -2,11 +2,30 @@
 import re
 from typing import Annotated, Any, Literal, Optional
 from zoneinfo import available_timezones
-from pydantic import BeforeValidator, PlainSerializer
+from pydantic import BaseModel, BeforeValidator, Field, PlainSerializer
 from datetime import datetime, timezone
 
 
 Senders = Literal["user", "ai"]
+
+# The parts an answer's context is sorted into (the agents service's
+# harness.middlewares.context_breakdown.PARTS — keep the two in step). The
+# bridge keeps only these on the way in, so a stored breakdown always validates.
+CONTEXT_PARTS: tuple[str, ...] = (
+    "instructions", "platform", "personalization", "memory", "skills", "subagents",
+    "tools", "mcp", "messages", "replies", "tool_results", "summary",
+)
+ContextPartName = Literal[
+    "instructions", "platform", "personalization", "memory", "skills", "subagents",
+    "tools", "mcp", "messages", "replies", "tool_results", "summary",
+]
+
+
+class ContextPart(BaseModel):
+    """One part of an answer's context and the tokens it took."""
+
+    part: ContextPartName
+    tokens: int = Field(ge=0)
 
 # How hard a reasoning model thinks on one turn, picked per message in the
 # composer. The agents service owns which levels a model accepts (and maps them

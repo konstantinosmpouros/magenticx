@@ -293,7 +293,9 @@
     "upToLinks_one": "up to {{count}} link",
     "upToLinks_other": "up to {{count}} links",
     "via": "via {{server}}",
-    "letContinue": "Let the agent continue"
+    "letContinue": "Let the agent continue",
+    "editWorkflow": "Change your workflow",
+    "untilPublish": "nothing runs until you publish"
   },
   "approvalSummary": {
     "generic": "The agent is asking for your approval",
@@ -326,7 +328,9 @@
     "asked": "Asked: {{question}}",
     "more": "{{text}} (+{{n}} more)",
     "questionN": "Question {{number}}",
-    "question": "Question"
+    "question": "Question",
+    "editWorkflow": "Change your workflow",
+    "editWorkflowNamed": "Change your workflow {{name}}"
   },
   "cotTitle": {
     "used": "Used {{name}}",
@@ -501,7 +505,6 @@
     "workedFor": "Worked for"
   },
   "workflowBuild": {
-    "answered": "No workflow built yet · answered in chat",
     "waiting": "Waiting for your answers",
     "status": {
       "building": "Building…",
@@ -509,7 +512,9 @@
       "ready": "Ready to review",
       "saved": "Saved",
       "failed": "Failed",
-      "stopped": "Stopped"
+      "stopped": "Stopped",
+      "published": "Published",
+      "reverted": "Changes discarded"
     },
     "stage": {
       "asking": "Asking what it needs",
@@ -850,9 +855,6 @@
   },
   "context": {
     "compacting": "Compacting the conversation…",
-    "compactTitle": "Compact the conversation",
-    "compactHint": "Summarise the older turns to free room.",
-    "orType": "Or type <code>/compact</code>.",
     "compact": "Compact",
     "usagePercent": "Context window: {{percent}}% used",
     "usageTokens": "Context: {{tokens}} tokens used",
@@ -865,22 +867,42 @@
     "dialogDescription": "How full the model's context window is, and what this conversation has spent.",
     "usedOf": "{{used}} of {{window}} tokens used",
     "usedUnknown": "tokens used · this model's window size is unknown",
-    "compactsAt": "Compacts itself at",
-    "free": "Free",
-    "untilCompacts": "Until it compacts",
-    "nextCall": "Next call",
-    "thisConversation": "This conversation",
     "answers_one": "{{count}} answer",
     "answers_other": "{{count}} answers",
     "replaced": " ({{count}} replaced)",
     "modelCalls_one": " · {{count}} model call",
     "modelCalls_other": " · {{count}} model calls",
-    "input": "Input",
-    "cached": "{{value}} cached",
-    "output": "Output",
-    "toolCalls": "Tool calls",
-    "total": "Total",
-    "avgLatency": "Average time per model call"
+    "breakdown": {
+      "title": "What's in it",
+      "tiny": "<0.1%",
+      "note": "The total is the provider's exact count; the split between parts is estimated."
+    },
+    "groups": {
+      "system": "System",
+      "tools": "Tools",
+      "messages": "Messages"
+    },
+    "parts": {
+      "instructions": "Agent instructions",
+      "platform": "Platform instructions",
+      "personalization": "Your preferences",
+      "memory": "Memory",
+      "skills": "Skills",
+      "subagents": "Sub-agents",
+      "tools": "Tools",
+      "mcp": "MCP tools",
+      "messages": "Your messages",
+      "replies": "Agent replies",
+      "tool_results": "Tool results",
+      "summary": "Summary of earlier turns"
+    },
+    "compactsAtShort": "compacts at {{percent}}%",
+    "glanceHint": "Click for details",
+    "io": "In {{input}} · Out {{output}}",
+    "ioCached": "In {{input}} ({{cached}} cached) · Out {{output}}",
+    "toolCallsCount_one": "{{count}} tool call",
+    "toolCallsCount_other": "{{count}} tool calls",
+    "perCall": "{{value}} per call"
   },
   "actions": {
     "copied": "Copied",
@@ -1184,7 +1206,24 @@
     "noteSave": "Nothing runs until you save it.",
     "discard": "Discard",
     "discardTitle": "Discard this draft?",
-    "discardDescription": "“{{name}}” and its test runs will be deleted. This can't be undone."
+    "discardDescription": "“{{name}}” and its test runs will be deleted. This can't be undone.",
+    "notePublish": "Nothing runs until you publish it.",
+    "publish": "Publish",
+    "discardChanges": "Discard changes",
+    "discardChangesTitle": "Discard these changes?",
+    "discardChangesDescription": "“{{name}}” goes back to version {{n}}, the one that runs now. The unpublished changes are lost.",
+    "published": "Published as version {{n}}",
+    "publishedBody": "“{{name}}” runs this version from now on.",
+    "nothingToPublish": "Nothing new to publish",
+    "publishFailed": "The workflow could not be published",
+    "publishIssues": "Open the workflow to fix what it needs, then publish.",
+    "changesDiscarded": "Changes discarded",
+    "changesDiscardedBody": "“{{name}}” is version {{n}} again.",
+    "discardChangesFailed": "The changes could not be discarded",
+    "changedSince": "The workflow changed since you looked",
+    "changedSinceBody": "Look at the latest changes, then try again.",
+    "changes": "Changes",
+    "changesLoading": "Loading the changes…"
   },
   "planUi": {
     "plan": "Plan",

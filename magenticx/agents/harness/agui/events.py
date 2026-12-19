@@ -151,6 +151,9 @@ class TokenUsageEvent(BaseModel):
     latency_ms: Optional[int] = None
     context_window: Optional[int] = None
     context_tokens: Optional[int] = None
+    # What fills ``context_tokens``, by part — ``[{"part", "tokens"}]`` adding up to
+    # it (``harness.middlewares.context_breakdown``).
+    context_breakdown: Optional[List[Dict[str, Any]]] = None
     context_percent: Optional[float] = None
     compaction_percent: Optional[float] = None
     # Why the provider ended the call; ``truncated`` when it stopped at the
@@ -360,6 +363,9 @@ class WorkflowBuildEvent(_CardModel):
     Sent at every step of a build: the stage, the newest log line, the draft's
     shape when it changed (``graph`` absent = unchanged) and a 0-1 progress.
     ``workflowId`` is null until the draft row exists (the first patch).
+    ``existing`` is true when the row is a workflow the user already saved
+    (opened with ``workflow_open``, or a saved draft a reply continues): the
+    card then says nothing runs until they publish, not until they save.
     """
 
     build_id: str = Field(alias="buildId", max_length=64)
@@ -368,6 +374,7 @@ class WorkflowBuildEvent(_CardModel):
     log: Optional[BuildLogLine] = None
     graph: Optional[BuildGraph] = None
     progress: float = Field(ge=0.0, le=1.0)
+    existing: Optional[bool] = None
 
 
 class WorkflowIssue(_CardModel):
@@ -396,3 +403,5 @@ class WorkflowDraftEvent(_CardModel):
     assumptions: List[str] = Field(default_factory=list, max_length=MAX_CARD_ASSUMPTIONS)
     summary: str = Field(default="", max_length=2000)
     status: Literal["done", "finished_with_issues", "stopped"]
+    #: A workflow the user already saved, changed by this build (see ``WorkflowBuildEvent``).
+    existing: Optional[bool] = None

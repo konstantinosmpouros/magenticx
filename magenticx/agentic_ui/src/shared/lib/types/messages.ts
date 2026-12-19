@@ -3,7 +3,7 @@
 // ------------------------------------------------------
 import type { AttachmentIn, AttachmentOut } from "./attachments";
 import type { CommandRef } from "./commands";
-import type { CanvasEditRef, EffortLevel, TaskNotice } from "../schemas";
+import type { CanvasEditRef, ContextPart, EffortLevel, TaskNotice } from "../schemas";
 
 // A manual compaction recorded on the answer it follows (plan 34). Token
 // figures are estimates until the next model call reports the real prompt;
@@ -55,6 +55,8 @@ export type MessageOut = {
   reasoningTokens?: number;
   modelLatencyMs?: number;
   contextTokens?: number;
+  // What filled contextTokens, by part (adding up to it); absent on older answers.
+  contextBreakdown?: ContextPart[];
   contextWindow?: number;
   compactionPercent?: number;
   modelName?: string;

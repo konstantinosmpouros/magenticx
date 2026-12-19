@@ -175,7 +175,6 @@
     "changed": "Modifié",
     "connections": "Connexions",
     "details": "Détails",
-    "moved": "Déplacé sur le canevas : {{names}}.",
     "none": "aucun",
     "removed": "Supprimé",
     "renamed": "Renommé",
@@ -435,7 +434,9 @@
     "resumeSchedule": "Reprendre le planning",
     "run": "Exécuter",
     "toggleSidebar": "Afficher/masquer la barre latérale",
-    "versionHistory": "Historique des versions"
+    "versionHistory": "Historique des versions",
+    "changes": "Modifications",
+    "changesTip": "Ce qui a changé depuis la version {{n}}, celle qui s’exécute maintenant"
   },
   "history": {
     "changesFailed": "Impossible de charger les modifications de cette version.",
@@ -463,7 +464,12 @@
     "footer": "Chaque enregistrement de {{name}} est conservé. En restaurer un l’enregistre à nouveau comme nouvelle version ; rien n’est supprimé.",
     "input": {
       "default": "par défaut {{value}}",
-      "required": "obligatoire"
+      "required": "obligatoire",
+      "yes": "oui",
+      "no": "non",
+      "type": "type",
+      "requiredLabel": "obligatoire",
+      "defaultLabel": "défaut"
     },
     "kind": {
       "created": "Créé",
@@ -1568,5 +1574,36 @@
     "in": "Zoom avant",
     "label": "Zoom",
     "out": "Zoom arrière"
+  },
+  "draftChanges": {
+    "title": "Modifications non publiées",
+    "draftRow": "Brouillon",
+    "draftRowHint": "Non publié",
+    "none": "Le brouillon est identique à la version {{n}}, celle qui s’exécute maintenant.",
+    "neverPublished": "Pas encore publié : tout y est nouveau.",
+    "discard": "Annuler les modifications",
+    "discardTitle": "Annuler les modifications non publiées ?",
+    "discardBody": "Le brouillon revient à la version {{n}}, celle qui s’exécute maintenant. Les modifications sont perdues ; ce qui s’exécute ne change pas.",
+    "discarded": "Modifications annulées",
+    "discardedBody": "Le brouillon est de nouveau la version {{n}}.",
+    "discardFailed": "Les modifications n’ont pas pu être annulées",
+    "summary_one": "{{count}} modification depuis la version {{n}}, celle qui s’exécute",
+    "summary_other": "{{count}} modifications depuis la version {{n}}, celle qui s’exécute",
+    "summary_many": "{{count}} modifications depuis la version {{n}}, celle qui s’exécute",
+    "layout_one": "{{count}} étape déplacée sur le canevas · s’exécute pareil",
+    "layout_other": "{{count}} étapes déplacées sur le canevas · s’exécute pareil",
+    "layout_many": "{{count}} étapes déplacées sur le canevas · s’exécute pareil",
+    "row": {
+      "changed": "Modifié :",
+      "stepAdded": "Étape ajoutée",
+      "stepRemoved": "Étape supprimée",
+      "stepRenamed": "Étape renommée",
+      "stepChanged": "Étape modifiée",
+      "connected": "Connecté",
+      "disconnected": "Déconnecté",
+      "inputAdded": "Entrée ajoutée",
+      "inputRemoved": "Entrée supprimée",
+      "inputChanged": "Entrée modifiée"
+    }
   }
 }

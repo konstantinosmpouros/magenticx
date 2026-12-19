@@ -1,17 +1,7 @@
 import { useFormatters } from "@/shared/hooks/useFormatters";
-import { Trans, useTranslation } from "react-i18next";
+import { useTranslation } from "react-i18next";
 import { useState, type ReactNode } from "react";
-import type { LucideIcon } from "lucide-react";
-import {
-  ArrowDownToLine,
-  ArrowUpFromLine,
-  CircleDashed,
-  Loader2,
-  Shrink,
-  Sigma,
-  Timer,
-  Wrench,
-} from "lucide-react";
+import { Loader2, Shrink } from "lucide-react";
 
 import { Button } from "@/shared/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/shared/ui/dialog";
@@ -22,23 +12,26 @@ import type {
   RunContextUsage,
 } from "@/shared/lib/types";
 import { contextLevel } from "@/features/chat/lib/contextUsage";
+import { ContextBar, ContextBreakdown, ContextGlance } from "@/features/chat/components/ContextBreakdown";
 
 // The conversation's context gauge, in the sidebar just above the profile.
 // The ring and the percentage under it show how full the model's window is on
 // the conversation's latest call; the sidebar draws the row around them like
 // its other rows (`renderTrigger`: the icon pinned at the same place on the
 // collapsed rail and the open sidebar, which adds "Context" and the tokens).
-// A click opens a small centred panel that reads top to bottom:
 //
-//   Context window  gpt-5                     ← the model beside the title
-//   43%                    Compacts itself at  ← occupancy, large; where the
-//   117K of 272K tokens used             92%     automatic compaction kicks in
-//   ▬▬▬▬▬▬▬▬▬░░░░░░░░░░░░░╋░░                   (the notch on the bar)
-//   [Free]  [Until it compacts]               ← room left, and left before it
-//   This conversation   7 answers · 14 calls   ← every finished answer, replaced
-//   [Input] [Output] [Tool calls] [Total]        ones included (what was spent)
-//   Compact the conversation       [Compact]  ← the only button that compacts
-//   Average time per model call        2.3 s
+// Hovering the row shows a glance (`glance`, the sidebar's hover card): the
+// tokens, the bar of what fills them and the three group totals. A click
+// opens a small, compact panel:
+//
+//   Context window            Omni · gpt-5   ← who sent the call, on what model
+//   43%  117K of 272K       compacts at 92%
+//   ▬▬▬▬▬░░░░░░░░░░░░░░░░░░░░░╋░            ← the window: its parts, then free, notched
+//   [System 1.6%] [Tools 1.3%] [Messages …]  ← one group open, System first;
+//                                               every % is of the whole window
+//   ■ Agent instructions        2.1K   4%    ← the open group's parts
+//   7 answers · 14 calls · 321K   [Compact]  ← what was spent; the only button
+//   In 312K (180K cached) · Out 9K · …         that compacts
 //
 // Opening the panel never compacts: the panel's own button does (or the
 // /compact slash command), so a stray click can never fire a summary call.
@@ -51,34 +44,6 @@ const LEVEL_TEXT = {
   high: "text-warning",
   critical: "text-destructive",
 } as const;
-
-/** One figure of the panel: a small card with its label over its value. */
-function StatTile({
-  icon: Icon,
-  label,
-  value,
-  note,
-  className,
-}: {
-  icon: LucideIcon;
-  label: string;
-  value: ReactNode;
-  note?: ReactNode;
-  className?: string;
-}) {
-  return (
-    <div className={cn("rounded-xl border border-border/60 bg-muted/30 px-3 py-2.5", className)}>
-      <dt className="flex items-center gap-1.5 text-xs text-muted-foreground">
-        <Icon className="h-3.5 w-3.5 shrink-0 text-muted-foreground/70" aria-hidden />
-        {label}
-      </dt>
-      <dd className="mt-1 text-sm font-semibold tabular-nums text-foreground">
-        {value}
-        {note ? <span className="ml-1 text-xs font-normal text-muted-foreground">{note}</span> : null}
-      </dd>
-    </div>
-  );
-}
 
 /** The ring itself: how full the window is, coloured by how close compaction is. */
 function ContextRing({
@@ -125,46 +90,26 @@ function ContextRing({
   );
 }
 
-/**
- * The panel's compaction row: why it cannot compact yet (or what it does),
- * beside the one button that compacts.
- */
-function CompactRow({ compaction }: { compaction: ContextCompactionControl }) {
+/** The panel's one compaction button: a spinner while it runs. */
+function CompactButton({ compaction }: { compaction: ContextCompactionControl }) {
   const { t } = useTranslation("chat");
-  if (compaction.status === "compacting") {
-    return (
-      <p className="flex items-center gap-2 text-sm text-muted-foreground" aria-live="polite">
-        <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden />
-        {t("context.compacting")}
-      </p>
-    );
-  }
-  const reason = compaction.disabledReason;
+  const busy = compaction.status === "compacting";
   return (
-    <div className="flex items-center justify-between gap-4">
-      <div className="min-w-0 space-y-0.5">
-        <p className="text-sm font-medium text-foreground">{t("context.compactTitle")}</p>
-        <p className="text-xs text-muted-foreground">
-          {reason ?? t("context.compactHint")}{" "}
-          <Trans
-            t={t}
-            i18nKey="context.orType"
-            components={{ code: <code className="rounded bg-muted px-1 py-0.5 font-mono text-[11px]" /> }}
-          />
-        </p>
-      </div>
-      <Button
-        type="button"
-        size="sm"
-        variant={reason ? "secondary" : "default"}
-        className="h-9 shrink-0 rounded-full px-4"
-        disabled={Boolean(reason)}
-        onClick={compaction.compact}
-      >
+    <Button
+      type="button"
+      size="sm"
+      variant={compaction.disabledReason ? "secondary" : "outline"}
+      className="h-7 shrink-0 gap-1 rounded-lg px-2.5 text-xs"
+      disabled={busy || Boolean(compaction.disabledReason)}
+      onClick={compaction.compact}
+    >
+      {busy ? (
+        <Loader2 className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" aria-hidden />
+      ) : (
         <Shrink className="h-3.5 w-3.5" aria-hidden />
-        {t("context.compact")}
-      </Button>
-    </div>
+      )}
+      {t("context.compact")}
+    </Button>
   );
 }
 
@@ -181,6 +126,8 @@ export type ContextTrigger = {
   busy: boolean;
   /** Opens the panel. */
   onOpen: () => void;
+  /** The hover card's content; null while the panel is open (nothing to glance at). */
+  glance: ReactNode | null;
 };
 
 export type RenderContextTrigger = (trigger: ContextTrigger) => ReactNode;
@@ -224,9 +171,6 @@ export function ContextMeter({
   const level = contextLevel(context);
   const filled = known ? Math.min(Math.max(percent, 0), 100) : 0;
   const window = context.window;
-  const compactAt =
-    window && context.compactionPercent ? (window * context.compactionPercent) / 100 : null;
-  const avgLatencyMs = stats && stats.timedCalls > 0 ? stats.modelMs / stats.timedCalls : null;
   const usage = known
     ? t("context.usagePercent", { percent })
     : t("context.usageTokens", { tokens: format.number(context.tokens) });
@@ -263,55 +207,74 @@ export function ContextMeter({
         ariaLabel: label,
         busy: compacting,
         onOpen: () => setOpen(true),
+        glance: open ? null : (
+          <div className="text-xs">
+            <div className="flex items-baseline gap-1.5">
+              <span className="font-semibold tabular-nums text-foreground">{formatCompactTokens(context.tokens)}</span>
+              <span className="truncate tabular-nums text-muted-foreground">
+                {window ? `/ ${formatCompactTokens(window)}` : ""}
+                {known ? ` · ${percent}%` : ""}
+              </span>
+              {context.agent ? <span className="ml-auto shrink-0 text-muted-foreground">{context.agent}</span> : null}
+            </div>
+            {context.breakdown?.length ? <ContextGlance parts={context.breakdown} window={window} compactionPercent={context.compactionPercent} /> : null}
+            <p className="mt-2 flex justify-between gap-3 border-t border-border/50 pt-2 text-[11px] text-muted-foreground">
+              <span>{t("context.glanceHint")}</span>
+              {context.compactionPercent ? (
+                <span className="tabular-nums">{t("context.compactsAtShort", { percent: context.compactionPercent })}</span>
+              ) : null}
+            </p>
+          </div>
+        ),
       })}
 
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-w-md gap-0 overflow-hidden p-0">
-          <div className="px-5 pb-5 pt-5">
+        <DialogContent className="max-w-[22rem] grid-cols-[minmax(0,1fr)] gap-0 overflow-hidden p-0">
+          <div className="px-4 pb-3 pt-4">
             <div className="flex items-center gap-2 pr-8">
-              <DialogTitle className="text-base">{t("context.dialogTitle")}</DialogTitle>
-              {context.model ? (
-                <span className="truncate rounded-md bg-muted px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground">
-                  {context.model}
+              <DialogTitle className="text-sm">{t("context.dialogTitle")}</DialogTitle>
+              <span className="ml-auto truncate text-[11px] text-muted-foreground">
+                {[context.agent, context.model].filter(Boolean).join(" · ")}
+              </span>
+            </div>
+            <DialogDescription className="sr-only">{t("context.dialogDescription")}</DialogDescription>
+
+            <div className="mt-3 flex items-baseline gap-2">
+              <span
+                className={cn(
+                  "text-lg font-semibold leading-none tabular-nums",
+                  known ? LEVEL_TEXT[level] : "text-foreground",
+                )}
+              >
+                {known ? `${percent}%` : formatCompactTokens(context.tokens)}
+              </span>
+              <span className="truncate text-xs tabular-nums text-muted-foreground">
+                {window
+                  ? t("context.usedOf", { used: formatCompactTokens(context.tokens), window: formatCompactTokens(window) })
+                  : t("context.usedUnknown")}
+              </span>
+              {context.compactionPercent ? (
+                <span className="ml-auto shrink-0 text-[11px] tabular-nums text-muted-foreground">
+                  {t("context.compactsAtShort", { percent: context.compactionPercent })}
                 </span>
               ) : null}
             </div>
-            <DialogDescription className="sr-only">
-              {t("context.dialogDescription")}
-            </DialogDescription>
 
-            <div className="mt-5 flex items-end justify-between gap-4">
-              <div className="min-w-0">
-                <p
-                  className={cn(
-                    "text-3xl font-semibold leading-none tracking-tight tabular-nums",
-                    known ? LEVEL_TEXT[level] : "text-foreground",
-                  )}
-                >
-                  {known ? `${percent}%` : formatCompactTokens(context.tokens)}
-                </p>
-                <p className="mt-1.5 text-xs tabular-nums text-muted-foreground">
-                  {window
-                    ? t("context.usedOf", {
-                        used: formatCompactTokens(context.tokens),
-                        window: formatCompactTokens(window),
-                      })
-                    : t("context.usedUnknown")}
-                </p>
-              </div>
-              {context.compactionPercent ? (
-                <p className="shrink-0 text-right text-xs leading-snug text-muted-foreground">
-                  {t("context.compactsAt")}
-                  <span className="block text-sm font-semibold tabular-nums text-foreground">
-                    {context.compactionPercent}%
-                  </span>
-                </p>
-              ) : null}
-            </div>
-
-            {known && window ? (
-              <div className="relative mt-3 py-1">
-                <div className="h-2.5 w-full overflow-hidden rounded-full bg-muted">
+            {context.breakdown?.length ? (
+              <>
+                <ContextBar
+                  parts={context.breakdown}
+                  window={window}
+                  compactionPercent={context.compactionPercent}
+                  className="mt-2.5"
+                />
+                <ContextBreakdown parts={context.breakdown} window={window} />
+              </>
+            ) : known && window ? (
+              // Without a breakdown (an answer from before it existed): how full
+              // the window is, with the compaction notch.
+              <div className="relative mt-2.5 py-0.5">
+                <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
                   <div
                     className={cn(
                       "h-full w-full origin-left rounded-full bg-current transition-transform duration-300 ease-out motion-reduce:transition-none",
@@ -321,8 +284,6 @@ export function ContextMeter({
                   />
                 </div>
                 {context.compactionPercent ? (
-                  // The notch stands proud of the track so it reads as a marker,
-                  // not as part of the fill.
                   <div
                     className="absolute inset-y-0 w-0.5 -translate-x-1/2 rounded-full bg-foreground/60"
                     style={{ left: `${Math.min(context.compactionPercent, 100)}%` }}
@@ -331,74 +292,52 @@ export function ContextMeter({
                 ) : null}
               </div>
             ) : null}
-
-            {window ? (
-              <dl className="mt-4 grid grid-cols-2 gap-2">
-                <StatTile
-                  icon={CircleDashed}
-                  label={t("context.free")}
-                  value={t("context.tokens", { value: formatCompactTokens(Math.max(window - context.tokens, 0)) })}
-                />
-                {compactAt ? (
-                  <StatTile
-                    icon={Shrink}
-                    label={t("context.untilCompacts")}
-                    value={
-                      compactAt > context.tokens
-                        ? t("context.tokens", { value: formatCompactTokens(compactAt - context.tokens) })
-                        : t("context.nextCall")
-                    }
-                  />
-                ) : null}
-              </dl>
-            ) : null}
           </div>
 
-          {stats ? (
-            <div className="border-t border-border/50 px-5 py-4">
-              <div className="flex items-baseline justify-between gap-3">
-                <p className="shrink-0 text-sm font-semibold text-foreground">{t("context.thisConversation")}</p>
-                <p className="truncate text-xs tabular-nums text-muted-foreground">
-                  {t("context.answers", { count: stats.answers })}
-                  {stats.replaced ? t("context.replaced", { count: stats.replaced }) : ""}
-                  {stats.modelCalls ? t("context.modelCalls", { count: stats.modelCalls }) : ""}
+          {stats || compaction ? (
+            // What the conversation spent, beside the one button that compacts;
+            // the details run full width under it.
+            <div className="border-t border-border/50 px-4 py-2.5 text-[11px] leading-snug tabular-nums text-muted-foreground">
+              <div className="flex items-center gap-3">
+                <p className="min-w-0 flex-1 text-xs text-foreground/80">
+                  {stats ? (
+                    <>
+                      {t("context.answers", { count: stats.answers })}
+                      {stats.replaced ? t("context.replaced", { count: stats.replaced }) : ""}
+                      {stats.modelCalls ? t("context.modelCalls", { count: stats.modelCalls }) : ""}
+                    </>
+                  ) : null}
                 </p>
+                {compaction ? <CompactButton compaction={compaction} /> : null}
               </div>
-              <dl className="mt-3 grid grid-cols-2 gap-2">
-                <StatTile
-                  icon={ArrowDownToLine}
-                  label={t("context.input")}
-                  value={formatCompactTokens(stats.inputTokens)}
-                  note={
+              {stats ? (
+                <p className="mt-1">
+                  {[
+                    t("context.tokens", { value: formatCompactTokens(stats.inputTokens + stats.outputTokens) }),
                     stats.cachedInputTokens
-                      ? t("context.cached", { value: formatCompactTokens(stats.cachedInputTokens) })
-                      : undefined
-                  }
-                />
-                <StatTile icon={ArrowUpFromLine} label={t("context.output")} value={formatCompactTokens(stats.outputTokens)} />
-                <StatTile icon={Wrench} label={t("context.toolCalls")} value={format.number(stats.toolCalls)} />
-                <StatTile
-                  icon={Sigma}
-                  label={t("context.total")}
-                  value={t("context.tokens", { value: formatCompactTokens(stats.inputTokens + stats.outputTokens) })}
-                />
-              </dl>
-            </div>
-          ) : null}
-
-          {compaction ? (
-            <div className="border-t border-border/50 px-5 py-4">
-              <CompactRow compaction={compaction} />
-            </div>
-          ) : null}
-
-          {avgLatencyMs !== null ? (
-            <div className="flex items-center justify-between gap-3 border-t border-border/50 bg-muted/30 px-5 py-2.5 text-xs text-muted-foreground">
-              <span className="flex items-center gap-1.5">
-                <Timer className="h-3.5 w-3.5" aria-hidden />
-                {t("context.avgLatency")}
-              </span>
-              <span className="font-medium tabular-nums text-foreground">{formatModelTime(avgLatencyMs)}</span>
+                      ? t("context.ioCached", {
+                          input: formatCompactTokens(stats.inputTokens),
+                          cached: formatCompactTokens(stats.cachedInputTokens),
+                          output: formatCompactTokens(stats.outputTokens),
+                        })
+                      : t("context.io", {
+                          input: formatCompactTokens(stats.inputTokens),
+                          output: formatCompactTokens(stats.outputTokens),
+                        }),
+                    stats.toolCalls ? t("context.toolCallsCount", { count: stats.toolCalls }) : null,
+                    stats.timedCalls > 0
+                      ? t("context.perCall", { value: formatModelTime(stats.modelMs / stats.timedCalls) })
+                      : null,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </p>
+              ) : null}
+              {compaction?.status === "compacting" ? (
+                <p className="mt-1" aria-live="polite">{t("context.compacting")}</p>
+              ) : compaction?.disabledReason ? (
+                <p className="mt-1">{compaction.disabledReason}</p>
+              ) : null}
             </div>
           ) : null}
         </DialogContent>

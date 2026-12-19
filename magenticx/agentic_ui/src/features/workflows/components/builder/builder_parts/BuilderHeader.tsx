@@ -1,5 +1,5 @@
 import type * as React from "react";
-import { ArrowLeft, History, Loader2, MoreHorizontal, Play, Rocket, Settings2, Trash2, Workflow as WorkflowIcon } from "lucide-react";
+import { ArrowLeft, FileDiff, History, Loader2, MoreHorizontal, Play, Rocket, Settings2, Trash2, Workflow as WorkflowIcon } from "lucide-react";
 
 import { cn } from "@/shared/lib/utils";
 import {
@@ -21,7 +21,9 @@ const PILL =
 /**
  * The builder's header (plan 50 §3.2): back · the workflow's tile and name
  * (edited in place, sized to its text) · save status (the draft saves
- * itself, R5) · issues pill · **Test run** · **Publish vN+1** (disabled
+ * itself, R5) · issues pill · **Changes** (only with unpublished changes
+ * to a live version: what the draft changed since — the user's edits and the
+ * Workflow builder's alike — at the top of the History panel) · **Test run** · **Publish vN+1** (disabled
  * with issues or nothing new; its tooltip says why) · ⋯ (Settings, Version
  * history, Delete). Test run (plan 50 R7) saves the pending edit and runs the
  * draft as a test — published or not (D2) — then opens the run.
@@ -46,6 +48,7 @@ export function BuilderHeader({
   onSettings,
   settingsOpen,
   onHistory,
+  changes = null,
   onDelete,
 }: {
   backLabel: string;
@@ -69,6 +72,8 @@ export function BuilderHeader({
   onSettings: () => void;
   settingsOpen: boolean;
   onHistory: () => void;
+  /** Unpublished changes to a live version: the "Changes" pill opens them; null hides it. */
+  changes?: { liveVersionNo: number | null; onOpen: () => void } | null;
   onDelete: () => void;
 }) {
   const { t } = useTranslation("workflows");
@@ -108,6 +113,30 @@ export function BuilderHeader({
         {saveStatus}
         {issues}
       </div>
+      {changes ? (
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <button
+              type="button"
+              onClick={changes.onOpen}
+              data-testid="workflow-header-changes"
+              className={cn(
+                HEADER_HIT,
+                PILL,
+                "border border-border/70 text-foreground hover:bg-[hsl(var(--hover-surface))]",
+                compact ? "w-7 justify-center px-0" : "px-2.5",
+              )}
+              aria-label={t("header.changesTip", { n: changes.liveVersionNo ?? 1 })}
+            >
+              <FileDiff className="h-3 w-3" aria-hidden />
+              {compact ? null : <span aria-hidden>{t("header.changes")}</span>}
+            </button>
+          </TooltipTrigger>
+          <TooltipContent side="bottom" className="text-xs">
+            {t("header.changesTip", { n: changes.liveVersionNo ?? 1 })}
+          </TooltipContent>
+        </Tooltip>
+      ) : null}
       <Tooltip>
         <TooltipTrigger asChild>
           <button

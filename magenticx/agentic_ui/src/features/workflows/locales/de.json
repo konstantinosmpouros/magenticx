@@ -173,7 +173,6 @@
     "changed": "Geändert",
     "connections": "Verbindungen",
     "details": "Details",
-    "moved": "Auf dem Canvas verschoben: {{names}}.",
     "none": "keine",
     "removed": "Entfernt",
     "renamed": "Umbenannt",
@@ -422,7 +421,9 @@
     "resumeSchedule": "Zeitplan fortsetzen",
     "run": "Ausführen",
     "toggleSidebar": "Seitenleiste umschalten",
-    "versionHistory": "Versionsverlauf"
+    "versionHistory": "Versionsverlauf",
+    "changes": "Änderungen",
+    "changesTip": "Was sich seit Version {{n}} geändert hat, die jetzt läuft"
   },
   "history": {
     "changesFailed": "Die Änderungen dieser Version konnten nicht geladen werden.",
@@ -448,7 +449,12 @@
     "footer": "Jedes Speichern von {{name}} wird aufbewahrt. Wiederherstellen speichert sie erneut als neue Version; nichts wird gelöscht.",
     "input": {
       "default": "Standard {{value}}",
-      "required": "erforderlich"
+      "required": "erforderlich",
+      "yes": "ja",
+      "no": "nein",
+      "type": "Typ",
+      "requiredLabel": "erforderlich",
+      "defaultLabel": "Standard"
     },
     "kind": {
       "created": "Erstellt",
@@ -1527,5 +1533,34 @@
     "in": "Vergrößern",
     "label": "Zoom",
     "out": "Verkleinern"
+  },
+  "draftChanges": {
+    "title": "Unveröffentlichte Änderungen",
+    "draftRow": "Entwurf",
+    "draftRowHint": "Nicht veröffentlicht",
+    "none": "Der Entwurf entspricht Version {{n}}, die jetzt läuft.",
+    "neverPublished": "Noch nicht veröffentlicht: Alles darin ist neu.",
+    "discard": "Änderungen verwerfen",
+    "discardTitle": "Die unveröffentlichten Änderungen verwerfen?",
+    "discardBody": "Der Entwurf kehrt zu Version {{n}} zurück, die jetzt läuft. Die Änderungen gehen verloren; was läuft, ändert sich nicht.",
+    "discarded": "Änderungen verworfen",
+    "discardedBody": "Der Entwurf ist wieder Version {{n}}.",
+    "discardFailed": "Die Änderungen konnten nicht verworfen werden",
+    "summary_one": "{{count}} Änderung seit Version {{n}}, die jetzt läuft",
+    "summary_other": "{{count}} Änderungen seit Version {{n}}, die jetzt läuft",
+    "layout_one": "{{count}} Schritt auf der Fläche verschoben · läuft gleich",
+    "layout_other": "{{count}} Schritte auf der Fläche verschoben · läuft gleich",
+    "row": {
+      "changed": "Geändert:",
+      "stepAdded": "Neuer Schritt",
+      "stepRemoved": "Schritt entfernt",
+      "stepRenamed": "Schritt umbenannt",
+      "stepChanged": "Schritt geändert",
+      "connected": "Verbunden",
+      "disconnected": "Getrennt",
+      "inputAdded": "Neue Eingabe",
+      "inputRemoved": "Eingabe entfernt",
+      "inputChanged": "Eingabe geändert"
+    }
   }
 }

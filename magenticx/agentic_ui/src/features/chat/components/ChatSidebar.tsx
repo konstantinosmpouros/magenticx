@@ -49,13 +49,14 @@ import {
   SidebarTrigger,
   useSidebar,
 } from "@/shared/ui/sidebar";
+import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/shared/ui/hover-card";
 import { Skeleton } from "@/shared/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/shared/ui/tooltip";
 import { NewChatIcon } from "@/shared/ui/new-chat-icon";
 import { AgentsIcon } from "@/shared/ui/agents-icon";
 import { BrandLogo } from "@/shared/ui/brand-logo";
 import { INTERACTIVE_SURFACE, PRODUCT_NAME, uiLanguageInfo } from "@/shared/lib/consts";
-import type { RenderContextTrigger } from "@/features/chat/components/ContextMeter";
+import type { ContextTrigger, RenderContextTrigger } from "@/features/chat/components/ContextMeter";
 import { useTouchMenuTrigger } from "@/shared/hooks/useTouchMenuTrigger";
 import { useSidebarNavFit } from "@/features/chat/hooks/useSidebarNavFit";
 import { useStableHandlers } from "@/shared/hooks/useStableHandlers";
@@ -245,27 +246,43 @@ const RAIL_LABEL = `whitespace-nowrap ${RAIL_REVEAL} group-data-[collapsible=ico
  * The context gauge's row, drawn like Search and the other rows: a constant
  * px-1.5 lead and the 36px icon (the ring with its percentage) keep it pinned
  * at the same x on the collapsed rail and the open sidebar; the icon grows a
- * little on hover; the open sidebar adds "Context" and the tokens.
+ * little on hover; the open sidebar adds "Context" and the tokens. Hovering it
+ * shows the gauge's glance in a hover card (which replaces the row's tooltip);
+ * a click opens the panel, and the card stays shut while the panel is open.
  */
-const renderContextRow: RenderContextTrigger = ({ icon, title, detail, ariaLabel, busy, onOpen }) => (
-  <SidebarMenuItem className="mb-1">
-    <SidebarMenuButton
-      size="lg"
-      onClick={onOpen}
-      aria-label={ariaLabel}
-      aria-busy={busy || undefined}
-      aria-haspopup="dialog"
-      className={`group/nav !flex !h-10 gap-1 items-center rounded-xl bg-transparent px-1.5 py-0 text-sm text-foreground/90 transition-colors [@media(hover:hover)]:${INTERACTIVE_SURFACE}`}
-      tooltip={ariaLabel}
-    >
-      <span className={`flex shrink-0 ${NAV_ICON_MOTION}`}>{icon}</span>
-      <span className={cn("flex min-w-0 flex-col leading-tight", RAIL_LABEL)}>
-        <span className="truncate">{title}</span>
-        <span className="truncate text-xs tabular-nums text-muted-foreground">{detail}</span>
-      </span>
-    </SidebarMenuButton>
-  </SidebarMenuItem>
-);
+function ContextRow({ icon, title, detail, ariaLabel, busy, onOpen, glance }: ContextTrigger) {
+  const [hovering, setHovering] = React.useState(false);
+  return (
+    <SidebarMenuItem className="mb-1">
+      <HoverCard open={hovering && glance !== null} onOpenChange={setHovering} openDelay={300} closeDelay={100}>
+        <HoverCardTrigger asChild>
+          <SidebarMenuButton
+            size="lg"
+            onClick={() => {
+              setHovering(false);
+              onOpen();
+            }}
+            aria-label={ariaLabel}
+            aria-busy={busy || undefined}
+            aria-haspopup="dialog"
+            className={`group/nav !flex !h-10 gap-1 items-center rounded-xl bg-transparent px-1.5 py-0 text-sm text-foreground/90 transition-colors [@media(hover:hover)]:${INTERACTIVE_SURFACE}`}
+          >
+            <span className={`flex shrink-0 ${NAV_ICON_MOTION}`}>{icon}</span>
+            <span className={cn("flex min-w-0 flex-col leading-tight", RAIL_LABEL)}>
+              <span className="truncate">{title}</span>
+              <span className="truncate text-xs tabular-nums text-muted-foreground">{detail}</span>
+            </span>
+          </SidebarMenuButton>
+        </HoverCardTrigger>
+        <HoverCardContent side="right" align="end" sideOffset={10} className="w-64 rounded-xl p-3">
+          {glance}
+        </HoverCardContent>
+      </HoverCard>
+    </SidebarMenuItem>
+  );
+}
+
+const renderContextRow: RenderContextTrigger = (trigger) => <ContextRow {...trigger} />;
 /** The pages with an entry in the sidebar's top menu. */
 type SidebarPage = "automations" | "agents" | "artifacts" | "plugins";
 

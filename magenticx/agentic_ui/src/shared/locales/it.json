@@ -309,6 +309,7 @@
       "dataExportTurnedOff": "L'esportazione dei dati è disattivata al momento.",
       "doesnTMatchAccount": "Non corrisponde al tuo account.",
       "draftCouldNotDiscarded": "Impossibile scartare la bozza.",
+      "changesCouldNotDiscarded": "Non è stato possibile annullare le modifiche.",
       "draftCouldNotSaved": "Impossibile salvare la bozza.",
       "exportFailed": "Esportazione non riuscita",
       "exportNeedsSandboxWhichIsn": "L'esportazione richiede la sandbox, che al momento non è disponibile",

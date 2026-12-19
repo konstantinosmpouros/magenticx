@@ -17,6 +17,7 @@ import {
   Sparkles,
   SquareTerminal,
   Trash2,
+  Workflow,
   Wrench,
   type LucideIcon,
 } from "lucide-react";
@@ -337,6 +338,16 @@ const BUILT_IN: Record<string, (a: ToolArgs) => Presented> = {
       detail: markdown(str(a, "instructions")),
     };
   },
+  // The Workflow builder asks to change one of the user's saved workflows. The
+  // name is the one the call names; the tool opens nothing unless it is the
+  // workflow's real name, so what is approved is what opens.
+  workflow_open: (a) => ({
+    icon: Workflow,
+    tone: "info",
+    verb: i18n.t("chat:approvalAction.editWorkflow"),
+    subject: str(a, "name") ? { text: str(a, "name"), style: "quote" } : undefined,
+    meta: [i18n.t("chat:approvalAction.untilPublish")],
+  }),
 };
 
 // ---------------------------------------------------------------------------

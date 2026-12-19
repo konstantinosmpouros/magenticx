@@ -23,6 +23,38 @@ Plan 34 makes compaction something the user can trigger and see:
   mid-answer, the run streams a new AG-UI event, `CONTEXT_COMPACTION`, and the
   answer's timeline shows the same divider inline.
 
+**What the gauge measures.** Everything the main agent's latest model call
+carried — its instructions, tool definitions, skills, memory, sub-agents and
+the conversation — as the provider counted it (`messages.context_tokens`):
+exactly what the agent received. Agents answering in one conversation share
+its history (one checkpoint thread) but each brings its own instructions and
+tools, so the reading belongs to the agent that sent the call, and the panel
+names it beside the model ("Omni · gpt-5"). The panel is compact
+(`ContextBreakdown.tsx`): the window as one bar — its parts drawn in turn
+from the left, the rest empty, the compaction notch on it — then
+the parts in three groups as tiles — *System* (agent instructions, platform
+instructions, your preferences, memory, skills), *Tools* (tools, MCP tools,
+sub-agents) and *Messages* (your messages, agent replies, tool results,
+summary of earlier turns) — one open at a time, System first, with its parts
+listed under it. Every percentage is of the whole window, like the gauge,
+so the parts add up to its reading. Then one line of what the conversation spent and the
+**Compact** button. Hovering the sidebar row shows a glance (a hover card with
+the bar and the three group totals). The parts come from
+`messages.context_breakdown`: the agents service sorts the call's
+final payload — read in `on_chat_model_start`, after every middleware, so
+deepagents' skills and memory sections are in it — into those parts
+(`harness/middlewares/context_breakdown.py`) and splits the provider's exact
+total in their approximate proportions, so the parts add up to it. An answer
+compacted afterwards shows the estimate after the compaction and no
+breakdown; an answer from before migration `0084` shows the total alone.
+
+**Every agent that shares the thread carries the summarizer.** The Workflow
+builder (a plain `create_agent` loop) runs the same
+`ConfigurableSummarizationMiddleware` as the deep agents, offloading to the
+same per-conversation disk: it honours a compaction another agent made, it
+compacts a long history itself at 95%, and the panel's **Compact** works after
+its answers.
+
 Both appear as a divider in the chat ("Compacted chat · manual · 81K tokens
 freed", over a wavy rule). Its row expands to show the counts and, for a
 manual compaction, the summary. The summary call's spend is booked under its

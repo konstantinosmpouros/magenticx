@@ -2,7 +2,7 @@
 from typing import Any, List, Literal, Optional
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from core.settings import settings
-from schema.base import ClientLocale, ClientTimeZone, EffortLevel, UTCDateTime
+from schema.base import ClientLocale, ClientTimeZone, ContextPart, EffortLevel, UTCDateTime
 from schema.conversations.conversations import ConversationDetail, ConversationSummary
 from schema.conversations.messages import MessageIn, MessageOut
 
@@ -88,6 +88,7 @@ class InferenceRunOut(BaseModel):
     reasoningTokens: Optional[int] = None
     modelLatencyMs: Optional[int] = None
     contextTokens: Optional[int] = None
+    contextBreakdown: Optional[list[ContextPart]] = None
     contextWindow: Optional[int] = None
     compactionPercent: Optional[float] = None
     modelName: Optional[str] = None

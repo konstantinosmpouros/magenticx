@@ -309,6 +309,7 @@
       "dataExportTurnedOff": "L’exportation des données est désactivée pour le moment.",
       "doesnTMatchAccount": "Cela ne correspond pas à votre compte.",
       "draftCouldNotDiscarded": "Le brouillon n’a pas pu être abandonné.",
+      "changesCouldNotDiscarded": "Les modifications n'ont pas pu être annulées.",
       "draftCouldNotSaved": "Le brouillon n’a pas pu être enregistré.",
       "exportFailed": "L’exportation a échoué",
       "exportNeedsSandboxWhichIsn": "L’exportation nécessite la sandbox, indisponible pour le moment",

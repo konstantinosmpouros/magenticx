@@ -1,4 +1,5 @@
 import type { InferenceRun } from "../../types/inference";
+import { toContextBreakdown } from "../../schemas";
 import { toDate, toOptionalNumber, toOptionalString } from "./base";
 
 export const transformInferenceRun = (run: Record<string, any>): InferenceRun => ({
@@ -23,6 +24,7 @@ export const transformInferenceRun = (run: Record<string, any>): InferenceRun =>
   reasoningTokens: toOptionalNumber(run.reasoningTokens ?? run.reasoning_tokens),
   modelLatencyMs: toOptionalNumber(run.modelLatencyMs ?? run.model_latency_ms),
   contextTokens: toOptionalNumber(run.contextTokens ?? run.context_tokens),
+  contextBreakdown: toContextBreakdown(run.contextBreakdown ?? run.context_breakdown),
   contextWindow: toOptionalNumber(run.contextWindow ?? run.context_window),
   compactionPercent: toOptionalNumber(run.compactionPercent ?? run.compaction_percent),
   modelName: toOptionalString(run.modelName ?? run.model_name),

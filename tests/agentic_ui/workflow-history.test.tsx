@@ -10,7 +10,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
  * the version below (diffed client-side); Preview lays it read-only over the
  * canvas with a banner; Restore asks first — warning when the draft has
  * unpublished changes — and then copies the version into the draft (plan 50
- * R5: not live until Publish); a refusal lists its issues in the panel. `?panel=history` (the view's link) opens it at once,
+ * R5: not live until Publish); a refusal lists its issues in the panel.
+ * Unpublished changes (the user's or the Workflow builder's): the header's
+ * "Changes" opens the panel on a "Draft" row with what the draft changed since
+ * the live version, and Discard changes (asks first) puts the live version
+ * back in the draft at the draft's revision. `?panel=history` (the view's link) opens it at once,
  * and the view header's History button and badge lead there.
  */
 
@@ -21,6 +25,7 @@ const api = vi.hoisted(() => ({
   listWorkflowVersions: vi.fn(),
   getWorkflowVersion: vi.fn(),
   restoreWorkflowVersion: vi.fn(),
+  discardWorkflowChanges: vi.fn(),
   saveWorkflowDraft: vi.fn(async (_user: string, _id: string, _spec: unknown, rev: number) => ({
     draftRev: rev + 1,
     updatedAt: null,
@@ -312,6 +317,52 @@ describe("workflow builder History panel", () => {
     expect(alert).toHaveTextContent("Version 2 could not be restored");
     expect(alert).toHaveTextContent("poll: Unknown input nope.");
   });
+});
+
+describe("unpublished changes in the builder", () => {
+  const EDITED: WorkflowSpec = { ...V3, name: "Nightly report v2" };
+  const withChanges = () => ({ ...workflow(V3, 3), draft: EDITED, draftRev: 4, unpublishedChanges: true });
+
+  it("shows a Changes button that opens the draft's changes against the live version", async () => {
+    api.getWorkflow.mockResolvedValue(withChanges());
+    renderAt("/workflows/wf-9/edit");
+    await screen.findByLabelText("Workflow name");
+    fireEvent.click(await screen.findByTestId("workflow-header-changes"));
+    const row = await within(await screen.findByRole("complementary", { name: "Version history" })).findByTestId(
+      "workflow-history-draft",
+    );
+    expect(row).toHaveTextContent("Not published");
+    expect(row).toHaveTextContent("1 change since version 3");
+    const list = within(row).getByTestId("workflow-change-list");
+    expect(list).toHaveTextContent("Changed Name");
+    expect(list).toHaveTextContent("Nightly report");
+    expect(list).toHaveTextContent("Nightly report v2");
+  });
+
+  it("has no Changes button when the draft is the live version", async () => {
+    renderAt("/workflows/wf-9/edit");
+    await screen.findByLabelText("Workflow name");
+    expect(screen.queryByTestId("workflow-header-changes")).toBeNull();
+  });
+
+  it("discards the changes after asking: the live version is the draft again", async () => {
+    api.getWorkflow.mockResolvedValue(withChanges());
+    api.discardWorkflowChanges.mockResolvedValue({ ...workflow(V3, 3), draft: V3, draftRev: 5, unpublishedChanges: false });
+    renderAt(workflowHistoryPath("wf-9"));
+    const row = await within(await screen.findByRole("complementary", { name: "Version history" })).findByTestId(
+      "workflow-history-draft",
+    );
+    expect(screen.getByLabelText("Workflow name")).toHaveValue("Nightly report v2");
+    fireEvent.click(within(row).getByTestId("workflow-history-discard-changes"));
+    const dialog = await screen.findByRole("alertdialog").catch(() => screen.findByRole("dialog"));
+    expect(dialog).toHaveTextContent("The draft goes back to version 3");
+    expect(api.discardWorkflowChanges).not.toHaveBeenCalled();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Discard changes" }));
+    await waitFor(() => expect(api.discardWorkflowChanges).toHaveBeenCalledWith("u1", "wf-9", 4));
+    await waitFor(() => expect(screen.getByLabelText("Workflow name")).toHaveValue("Nightly report"));
+    await waitFor(() => expect(screen.queryByTestId("workflow-header-changes")).toBeNull());
+    expect(screen.queryByTestId("workflow-history-draft")).toBeNull();
+  }, 15_000);
 });
 
 describe("the workflow view header", () => {

@@ -17,7 +17,7 @@ import { PanelSection } from "@/shared/ui/panel";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shared/ui/select";
 import { VersionGraphRail } from "@/shared/ui/version-graph-rail";
 import { formatVersionTime, layoutVersionGraph, railWidth } from "@/shared/lib/versionHistory";
-import type { WorkflowVersionSummary } from "@/shared/lib/types";
+import type { WorkflowSpec, WorkflowVersionSummary } from "@/shared/lib/types";
 import type { WorkflowHistoryHandlers } from "@/features/workflows/hooks/useWorkflowHistory";
 import {
   HISTORY_PANEL as PANEL,
@@ -32,6 +32,7 @@ import {
   workflowVersionSummary,
 } from "@/features/workflows/lib/workflowHistory";
 import { WorkflowVersionChanges } from "./WorkflowVersionChanges";
+import { WorkflowDraftChanges } from "../../WorkflowDraftChanges";
 import { useTranslation } from "react-i18next";
 
 /**
@@ -43,9 +44,15 @@ import { useTranslation } from "react-i18next";
  * picks — computed by diffing the two specs; from there, Preview shows it
  * read-only on the canvas and Restore makes it the newest version again.
  *
- * Restoring never rewrites history: the old spec is saved as a NEW version on
- * top. The confirmation (which warns about unsaved edits) belongs to the
- * builder, which also offers Restore from the preview banner.
+ * Restoring never rewrites history: the old spec is copied into the draft,
+ * and becomes a NEW version on top only when it is published. The
+ * confirmation (which warns about unsaved edits) belongs to the builder,
+ * which also offers Restore from the preview banner.
+ *
+ * With unpublished changes (`draft`), the panel opens on them: a "Draft" row
+ * above the versions, open, showing what the draft changed since the live
+ * version (the user's edits and the Workflow builder's alike) and **Discard
+ * changes** (the builder asks first; the draft goes back to the live version).
  */
 export function WorkflowHistory({
   history,
@@ -54,6 +61,7 @@ export function WorkflowHistory({
   previewing,
   onPreview,
   onRequestRestore,
+  draft = null,
 }: {
   history: WorkflowHistoryHandlers;
   workflowName: string;
@@ -63,6 +71,14 @@ export function WorkflowHistory({
   previewing: number | null;
   onPreview: (versionNo: number | null) => void;
   onRequestRestore: (versionNo: number) => void;
+  /** The draft's unpublished changes against the live version; null when there are none. */
+  draft?: {
+    spec: WorkflowSpec;
+    live: WorkflowSpec;
+    liveVersionNo: number | null;
+    discarding: boolean;
+    onDiscard: () => void;
+  } | null;
 }) {
   const { t } = useTranslation(["workflows", "common"]);
   const reduceMotion = useReducedMotion();
@@ -165,6 +181,8 @@ export function WorkflowHistory({
           </button>
         </div>
       ) : null}
+
+      {draft ? <DraftChangesRow draft={draft} /> : null}
 
       <PanelSection label={t("history.versions")}>
         <div className={cn(PANEL, "p-1.5")}>
@@ -292,6 +310,96 @@ export function WorkflowHistory({
         {t("history.footer", { name: workflowName })}
       </p>
     </div>
+  );
+}
+
+/** The unpublished draft, above the versions: open by default, with what it changed and Discard changes. */
+function DraftChangesRow({
+  draft,
+}: {
+  draft: {
+    spec: WorkflowSpec;
+    live: WorkflowSpec;
+    liveVersionNo: number | null;
+    discarding: boolean;
+    onDiscard: () => void;
+  };
+}) {
+  const { t } = useTranslation(["workflows", "common"]);
+  const reduceMotion = useReducedMotion();
+  const [open, setOpen] = useState(true);
+  const n = draft.liveVersionNo ?? 1;
+  return (
+    <PanelSection label={t("draftChanges.title")}>
+      <div className={cn(PANEL, "p-1.5")} data-testid="workflow-history-draft">
+        <div
+          className={cn(
+            "rounded-2xl transition-[background-color,box-shadow] duration-150",
+            open && "bg-background/80 shadow-sm ring-1 ring-border/60",
+          )}
+        >
+          <button
+            type="button"
+            onClick={() => setOpen((value) => !value)}
+            aria-expanded={open}
+            aria-controls="workflow-history-draft-body"
+            className={cn(
+              "group flex w-full items-start gap-3 rounded-2xl px-3 py-2.5 text-left transition-colors duration-150 focus-ring",
+              !open && "hover:bg-[hsl(var(--hover-surface))]",
+            )}
+          >
+            <span className="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full border-2 border-dashed border-primary" aria-hidden />
+            <span className="min-w-0 flex-1">
+              <span className="text-sm font-semibold text-foreground">{t("draftChanges.draftRow")}</span>
+              <span className="mt-0.5 block text-xs text-muted-foreground">
+                {t("draftChanges.draftRowHint", { n })}
+              </span>
+            </span>
+            <ChevronDown
+              className={cn(
+                "mt-0.5 h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-150",
+                open && "rotate-180",
+              )}
+              aria-hidden
+            />
+          </button>
+          <AnimatePresence initial={false}>
+            {open ? (
+              <motion.div
+                key="body"
+                id="workflow-history-draft-body"
+                initial={reduceMotion ? { opacity: 0 } : { opacity: 0, height: 0 }}
+                animate={reduceMotion ? { opacity: 1 } : { opacity: 1, height: "auto" }}
+                exit={reduceMotion ? { opacity: 0 } : { opacity: 0, height: 0 }}
+                transition={{ duration: 0.18, ease: "easeOut" }}
+                className="overflow-hidden"
+              >
+                <div className="space-y-4 px-3 pb-4 pt-1">
+                  <WorkflowDraftChanges draft={draft.spec} live={draft.live} liveVersionNo={draft.liveVersionNo} />
+                  <div className="flex justify-end">
+                    <button
+                      type="button"
+                      onClick={draft.onDiscard}
+                      disabled={draft.discarding}
+                      aria-busy={draft.discarding}
+                      className={ROW_BUTTON}
+                      data-testid="workflow-history-discard-changes"
+                    >
+                      {draft.discarding ? (
+                        <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+                      ) : (
+                        <RotateCcw className="h-4 w-4" aria-hidden />
+                      )}
+                      {t("draftChanges.discard")}
+                    </button>
+                  </div>
+                </div>
+              </motion.div>
+            ) : null}
+          </AnimatePresence>
+        </div>
+      </div>
+    </PanelSection>
   );
 }
 

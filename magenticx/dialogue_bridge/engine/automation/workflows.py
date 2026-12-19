@@ -262,6 +262,17 @@ async def publish_workflow(user_id: str, workflow_id: str, draft_rev: int) -> Wo
     return _validated(_WORKFLOW, body, "workflow_publish", detail)
 
 
+async def reset_workflow_draft(user_id: str, workflow_id: str, draft_rev: int) -> WorkflowOut:
+    """Discard the draft's unpublished changes at ``draft_rev``: the live version
+    becomes the draft again (409 ``stale_draft`` / ``nothing_live``, forwarded)."""
+    detail = "The changes could not be discarded."
+    body = await _call(
+        "POST", f"{_owner_url(user_id, workflow_id)}/draft/reset",
+        operation="workflow_draft_reset", public_detail=detail, json_body={"draft_rev": draft_rev},
+    )
+    return _validated(_WORKFLOW, body, "workflow_draft_reset", detail)
+
+
 async def keep_workflow(user_id: str, workflow_id: str) -> WorkflowOut:
     """Keep an agent-built draft: the agents service sets its status to active,
     so the list shows it. Nothing is published (plan 50 R10)."""

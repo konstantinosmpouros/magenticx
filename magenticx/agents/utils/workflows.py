@@ -258,6 +258,21 @@ async def restore_workflow_version(owner_user_id: str, workflow_id: str, version
     return await get_workflow(owner_user_id, workflow_id)
 
 
+async def reset_workflow_draft(owner_user_id: str, workflow_id: str, *, draft_rev: int) -> dict[str, Any]:
+    """Discard the draft's unpublished changes: the live version becomes the draft again.
+
+    Only if the draft is still at ``draft_rev`` — the changes the owner saw are
+    the ones thrown away. Nothing live changes. Raises ``WorkflowNotFound``,
+    ``StaleDraft`` or ``NothingLive`` (never published).
+    """
+    new_rev = await workflow_store().reset_draft(owner_user_id, workflow_id, expected_rev=draft_rev)
+    if new_rev is None:
+        raise WorkflowNotFound(workflow_id)
+    logger.info("workflow_draft_reset", "Workflow draft changes discarded",
+                workflow_id=workflow_id, draft_rev=new_rev)
+    return await get_workflow(owner_user_id, workflow_id)
+
+
 async def keep_workflow(owner_user_id: str, workflow_id: str) -> dict[str, Any]:
     """Save a draft workflow (an agent's or a template's): it is listed from now on.
 
@@ -637,6 +652,7 @@ __all__ = [
     "open_workflow_run",
     "publish_workflow",
     "put_pin",
+    "reset_workflow_draft",
     "restore_workflow_version",
     "save_workflow_draft",
     "set_workflow_notify",

@@ -2,7 +2,9 @@
  * "Open details" of a Workflow builder card (plan 50 R10, the preview's
  * `DetailsPanel`): the build's full activity log as a timeline, the steps so
  * far, and — once drafted — the issues left, the assumptions it made and its
- * summary. A side sheet on a wide screen, a bottom sheet on a phone: the
+ * summary — and, for a workflow that was already published, the **changes**
+ * its draft holds against the live version (`WorkflowDraftChanges`: the
+ * build's and the user's own edits alike). A side sheet on a wide screen, a bottom sheet on a phone: the
  * shared shadcn `Sheet` (one Radix dialog: focus trap, Escape, the scrim
  * closes it).
  */
@@ -11,11 +13,12 @@ import { useTranslation } from "react-i18next";
 import type { CSSProperties } from "react";
 import { X } from "lucide-react";
 
-import type { WorkflowBuildBlock } from "@/shared/lib/types";
+import type { Workflow, WorkflowBuildBlock } from "@/shared/lib/types";
 import { cn } from "@/shared/lib/utils";
 import { humanizeKind, kindMeta, WORKFLOW_KIND_TILE } from "@/shared/lib/workflowKinds";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/shared/ui/sheet";
 import { stageLabel } from "@/features/chat/lib/workflowBuildView";
+import { WorkflowDraftChanges } from "@/features/workflows/components/WorkflowDraftChanges";
 
 const SECTION_TITLE = "mb-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground";
 
@@ -28,6 +31,7 @@ export function WorkflowBuildDetails({
   block,
   title,
   running,
+  workflow = null,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -35,6 +39,8 @@ export function WorkflowBuildDetails({
   block: WorkflowBuildBlock;
   title: string;
   running: boolean;
+  /** The workflow as the server has it now, for its changes; null when not read (or none). */
+  workflow?: Workflow | null;
 }) {
   const { t } = useTranslation("chat");
   const draft = block.draft;
@@ -67,6 +73,21 @@ export function WorkflowBuildDetails({
           </button>
         </header>
         <div className="min-h-0 flex-1 space-y-6 overflow-y-auto px-4 pb-8">
+          {workflow?.draft && workflow.liveVersionNo !== null ? (
+            <section aria-label={t("wfCard.changes")}>
+              <p className={SECTION_TITLE}>{t("wfCard.changes")}</p>
+              <WorkflowDraftChanges
+                draft={workflow.draft}
+                live={workflow.spec}
+                liveVersionNo={workflow.liveVersionNo}
+              />
+            </section>
+          ) : block.draft?.existing && !workflow ? (
+            <section>
+              <p className={SECTION_TITLE}>{t("wfCard.changes")}</p>
+              <p className="text-[12.5px] text-muted-foreground">{t("wfCard.changesLoading")}</p>
+            </section>
+          ) : null}
           <section>
             <p className={SECTION_TITLE}>{t("wfCard.activity")}</p>
             {block.log.length ? (

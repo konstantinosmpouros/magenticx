@@ -21,11 +21,25 @@ a 429 with ``Retry-After``, before anything is written. Redis unreachable is a
 503 — the limit fails closed.
 
 What such a run gets in its context (:func:`command_agent_context`): the result
-its answer continues (``command_target``: the draft of the answer the user
-replied to, read from that answer's card events — the agents service checks it
-is really that conversation's agent draft) and the owner's agents and models
-(``owner_catalog``) — the bridge owns both lists, so the agent's tools read
-them from the run, never from the model.
+its answer continues (``command_target``, read from the card events of the
+agent's answers — the agents service checks it is really that conversation's
+agent draft) and the owner's agents and models (``owner_catalog``) — the
+bridge owns both lists, so the agent's tools read them from the run, never from
+the model. The target is:
+
+=================================  ==========================================
+a reply to one of its answers      that answer's result (back through its
+                                   follow-ups that changed nothing)
+any other turn — a bare            the newest result the agent produced up
+``/workflow``                      this turn's branch, marked
+                                   ``via='latest'``: the agents service then
+                                   continues it, saved since or not (it is the
+                                   builder's own work here); any other
+                                   workflow is changed only after the user
+                                   approves it (once per workflow in the
+                                   conversation)
+no answer of the agent's above     no target: a new draft
+=================================  ==========================================
 """
 from __future__ import annotations
 
@@ -139,6 +153,8 @@ def _replied_answer(messages: Iterable[MessageTable], user_message_id: str) -> M
 
 #: How far back a follow-up looks for its result through answers that changed nothing.
 MAX_CHAIN_ANSWERS = 20
+#: How many messages up its branch a bare command turn looks for the agent's newest result.
+MAX_BRANCH_MESSAGES = 400
 
 
 def _chain_result_id(messages: list[MessageTable], answer: MessageTable, agent_id: str) -> str | None:
@@ -161,6 +177,31 @@ def _chain_result_id(messages: list[MessageTable], answer: MessageTable, agent_i
         if user is None or user.sender != "user":
             return None
         current = by_id.get(user.parent_message_id) if user.parent_message_id else None
+    return None
+
+
+def _latest_result_id(messages: list[MessageTable], user_message_id: str, agent_id: str) -> str | None:
+    """The newest result id ``agent_id``'s answers name up this turn's branch, or ``None``.
+
+    Walks the parents from the turn's user message (its own branch only — never
+    a sibling's), newest first, at most :data:`MAX_BRANCH_MESSAGES` messages; the
+    first answer by ``agent_id`` that names a result wins.
+    """
+    by_id = {m.id: m for m in messages}
+    user = by_id.get(user_message_id)
+    if user is None or user.sender != "user":
+        return None
+    current = by_id.get(user.parent_message_id) if user.parent_message_id else None
+    seen: set[str] = set()
+    for _ in range(MAX_BRANCH_MESSAGES):
+        if current is None or current.id in seen:
+            return None
+        seen.add(current.id)
+        if current.sender == "ai" and current.agent_id == agent_id:
+            found = _result_id(current)
+            if found is not None:
+                return found
+        current = by_id.get(current.parent_message_id) if current.parent_message_id else None
     return None
 
 
@@ -237,12 +278,19 @@ async def command_agent_context(
     context: dict[str, Any] = {
         "owner_catalog": {"agents": await _owner_agents(db, user_id), "models": await _owner_models(db, user_id)},
     }
+    if not user_message_id:
+        return context
     messages = list(messages)
-    answer = _replied_answer(messages, user_message_id) if user_message_id else None
+    answer = _replied_answer(messages, user_message_id)
     if answer is not None and answer.agent_id == agent.id:
         result_id = _chain_result_id(messages, answer, agent.id)
         if result_id is not None:
             context["command_target"] = {"result_id": result_id}
+        return context
+    # A bare command turn: continue the agent's newest result on this branch, if any.
+    result_id = _latest_result_id(messages, user_message_id, agent.id)
+    if result_id is not None:
+        context["command_target"] = {"result_id": result_id, "via": "latest"}
     return context
 
 

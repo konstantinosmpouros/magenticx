@@ -63,7 +63,7 @@ import type {
   WorkflowBuildBlock,
 } from "@/shared/lib/types";
 import type { AsyncTaskStatus, CitationSource, SubagentItem } from "@/shared/lib/types";
-import { ASYNC_TASK_STATUSES, parseToolResultImages, toCitationSources } from "@/shared/lib/schemas";
+import { ASYNC_TASK_STATUSES, parseToolResultImages, toCitationSources, toContextBreakdown } from "@/shared/lib/schemas";
 
 // The single fold from raw AG-UI events to the rendered timeline structure
 // [Thinking, Content, Subagent, Content, …]. Used incrementally on live WS
@@ -442,6 +442,7 @@ function foldWorkflowBuild(session: Session, event: RawEvent): void {
   block.stage = data.stage;
   block.progress = data.progress;
   if (data.workflowId) block.workflowId = data.workflowId;
+  if (data.existing) block.existing = true;
   if (data.log) {
     block.log.push({ ts: data.log.ts, text: data.log.text, stage: data.stage });
     if (block.log.length > MAX_BUILD_LOG) block.log.splice(0, block.log.length - MAX_BUILD_LOG);
@@ -484,7 +485,9 @@ function foldWorkflowDraft(session: Session, event: RawEvent): void {
     assumptions: data.assumptions ?? [],
     summary: data.summary ?? "",
     status: data.status,
+    ...(data.existing ? { existing: true } : {}),
   };
+  if (data.existing) block.existing = true;
 }
 
 function pushChartBlock(
@@ -1636,12 +1639,14 @@ function applyEvent(session: Session, event: RawEvent): void {
       const parsed = TokenUsagePayloadSchema.safeParse(event.value);
       const usage = parsed.success ? parsed.data : null;
       if (usage && typeof usage.context_tokens === "number") {
+        const breakdown = toContextBreakdown(usage.context_breakdown);
         session.state.context = {
           model: usage.model ?? undefined,
           tokens: usage.context_tokens,
           window: usage.context_window ?? undefined,
           percent: usage.context_percent ?? undefined,
           compactionPercent: usage.compaction_percent ?? undefined,
+          ...(breakdown ? { breakdown } : {}),
         };
       }
       return;
@@ -1759,7 +1764,13 @@ function applyEvent(session: Session, event: RawEvent): void {
       // step to ride on, and the answers belong in the conversation's history,
       // so they always get a block — its header reads "Waiting for your
       // answer…" while the takeover asks, then the item records the answers.
-      if (approval?.questions) {
+      //
+      // And so is an approval with nothing open to ride on: a card tool such as
+      // the Workflow builder's `workflow_open` has no tool step, and a reply that
+      // goes straight to it has no thinking either — without a block the chat
+      // sits empty above the takeover, as if the agent had stopped. The block
+      // reads "Waiting for approval…" meanwhile, then keeps the decision.
+      if (approval?.questions || (approval && session.state.fold.openThinkingIndex === null)) {
         ensureThinking(session, eventTimestamp(event)).items.push(approval);
       } else if (approval && session.state.fold.openThinkingIndex !== null) {
         const thinking = blockForWrite<ThinkingBlock>(

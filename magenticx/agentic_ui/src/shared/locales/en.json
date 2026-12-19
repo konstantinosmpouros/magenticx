@@ -304,6 +304,7 @@
       "dataExportTurnedOff": "Data export is turned off right now.",
       "doesnTMatchAccount": "That doesn't match your account.",
       "draftCouldNotDiscarded": "The draft could not be discarded.",
+      "changesCouldNotDiscarded": "The changes could not be discarded.",
       "draftCouldNotSaved": "The draft could not be saved.",
       "exportFailed": "The export failed",
       "exportNeedsSandboxWhichIsn": "Export needs the sandbox, which isn't available right now",

@@ -150,6 +150,22 @@ export async function publishWorkflow(userId: string, workflowId: string, draftR
 }
 
 /**
+ * Discard the draft's unpublished changes: the live version becomes the
+ * draft again (a new `draftRev`); nothing live changes. Only at `draftRev` —
+ * the changes the user saw — else 409 `stale_draft`; 409 `nothing_live` for a
+ * workflow never published.
+ */
+export async function discardWorkflowChanges(userId: string, workflowId: string, draftRev: number): Promise<Workflow> {
+  return requestJson(`${workflowUrl(userId, workflowId)}/draft/reset`, {
+    method: "POST",
+    csrf: true,
+    body: { draftRev },
+    schema: WorkflowSchema,
+    fallbackMessage: i18n.t("common:errors.api.changesCouldNotDiscarded"),
+  });
+}
+
+/**
  * Save a draft the Workflow builder made in a chat (plan 50 R10): it becomes
  * a normal draft (`status: "active"`), listed in the Workflows area and the
  * sidebar. Nothing is published. Idempotent.

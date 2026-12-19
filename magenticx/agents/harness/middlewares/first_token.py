@@ -29,6 +29,12 @@ per token, which an ``AsyncCallbackHandler`` would cost on a sync stream.
 
 A call that does not stream (no ``messages`` stream mode, a provider without
 streaming) never fires ``on_llm_new_token`` and simply reports no TTFT.
+
+**The call's final payload** rides the same record. ``on_chat_model_start``
+gets the messages and the bound tools exactly as the provider is sent them —
+after every middleware, deepagents' own skills and memory sections included,
+which run inside ours — so the record keeps them for the context breakdown
+(``harness.middlewares.context_breakdown``).
 """
 from __future__ import annotations
 
@@ -47,13 +53,16 @@ logger = get_logger(__name__)
 
 
 class CallRecord:
-    """One model call's first-token stamp, owned by the middleware call that opened it."""
+    """One model call's first-token stamp and final payload, owned by the middleware call that opened it."""
 
-    __slots__ = ("first_token_at", "run_id")
+    __slots__ = ("first_token_at", "messages", "run_id", "tools")
 
     def __init__(self) -> None:
         self.run_id: UUID | None = None
         self.first_token_at: float | None = None  # time.monotonic()
+        # What the provider is sent: the prompt's messages and the bound tools.
+        self.messages: list[Any] | None = None
+        self.tools: list[Any] | None = None
 
 
 _CURRENT_CALL: ContextVar[CallRecord | None] = ContextVar("mx_first_token_call", default=None)
@@ -105,6 +114,10 @@ class FirstTokenCallback(BaseCallbackHandler):
         record = _CURRENT_CALL.get()
         if record is not None and record.run_id is None:
             record.run_id = run_id
+            record.messages = list(messages[0]) if messages else None
+            params = kwargs.get("invocation_params")
+            tools = params.get("tools") if isinstance(params, dict) else None
+            record.tools = list(tools) if isinstance(tools, list) else None
 
     def on_llm_new_token(self, token: str, *, chunk: Any = None, run_id: UUID, **kwargs: Any) -> None:
         record = _CURRENT_CALL.get()

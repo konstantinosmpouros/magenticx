@@ -341,6 +341,52 @@ async def test_a_builder_run_gets_the_owner_catalog_and_the_draft_it_continues(
     assert plain == {}
 
 
+async def test_a_bare_workflow_turn_continues_the_builders_newest_draft(
+    monkeypatch, session_factory, seeded_user, seeded_agent, builder,
+):
+    events = [{"type": "CUSTOM", "name": "WORKFLOW_DRAFT", "value": {"buildId": "r1", "workflowId": WF_ID}}]
+    conv_id, _, _, plain_id = await _built_conversation(
+        session_factory, seeded_user, seeded_agent, builder, events=events,
+    )
+    monkeypatch.setattr(command_agents, "get_cached_agents", lambda: [seeded_agent, builder])
+
+    async def choices(db, user_id):
+        return []
+
+    monkeypatch.setattr(model_availability, "builder_model_choices", choices)
+    async with session_factory() as db:
+        messages = list((await db.execute(
+            select(MessageTable).where(MessageTable.conversation_id == conv_id))).scalars())
+        # /workflow again, under the conversation agent's answer (not a reply to the builder).
+        again = MessageTable(id="again-1", conversation_id=conv_id, sender="user", parent_message_id=plain_id,
+                             command={"name": "workflow"})
+        context = await command_agent_context(db, seeded_user.id, builder, messages=[*messages, again],
+                                              user_message_id="again-1")
+    # Marked: the agents service continues it only while it is still an unsaved draft.
+    assert context["command_target"] == {"result_id": WF_ID, "via": "latest"}
+
+
+def test_the_latest_result_is_the_newest_on_this_branch_only():
+    def card(workflow_id):
+        return [{"type": "CUSTOM", "name": "WORKFLOW_DRAFT", "value": {"workflowId": workflow_id}}]
+
+    u1 = MessageTable(id="u1", sender="user")
+    a1 = MessageTable(id="a1", sender="ai", agent_id="b", parent_message_id="u1", raw_events=card("wf-old"))
+    u2 = MessageTable(id="u2", sender="user", parent_message_id="a1")
+    a2 = MessageTable(id="a2", sender="ai", agent_id="b", parent_message_id="u2", raw_events=card("wf-new"))
+    u3 = MessageTable(id="u3", sender="user", parent_message_id="a2")
+    a3 = MessageTable(id="a3", sender="ai", agent_id="omni", parent_message_id="u3", raw_events=[])
+    u4 = MessageTable(id="u4", sender="user", parent_message_id="a3")
+    # A sibling branch (another edit of u2) built something else: never this branch's target.
+    a2b = MessageTable(id="a2b", sender="ai", agent_id="b", parent_message_id="u2", raw_events=card("wf-sibling"))
+    messages = [u1, a1, u2, a2, u3, a3, u4, a2b]
+    assert command_agents._latest_result_id(messages, "u4", "b") == "wf-new"
+    assert command_agents._latest_result_id(messages, "u2", "b") == "wf-old"
+    assert command_agents._latest_result_id(messages, "u1", "b") is None  # no builder answer above
+    assert command_agents._latest_result_id(messages, "u4", "other") is None
+    assert command_agents._latest_result_id(messages, "a3", "b") is None  # only a user turn has a target
+
+
 # ---------------------------------------------------------------------------
 # Save and discard
 # ---------------------------------------------------------------------------

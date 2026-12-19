@@ -179,6 +179,7 @@ export const TokenUsagePayloadSchema = z.object({
   latency_ms: z.number().nullish(),
   context_window: z.number().nullish(),
   context_tokens: z.number().nullish(),
+  context_breakdown: z.array(z.unknown()).nullish(),
   context_percent: z.number().nullish(),
   compaction_percent: z.number().nullish(),
   // Why the provider ended the call; `truncated` when it hit the output-token
@@ -281,6 +282,8 @@ export const WorkflowBuildPayloadSchema = z.object({
   log: z.object({ ts: z.number(), text: z.string().max(300) }).nullish(),
   graph: WorkflowBuildGraphSchema.nullish(),
   progress: z.number().min(0).max(1),
+  /** A workflow the user already saved, changed by this build: nothing runs until they publish. */
+  existing: z.boolean().nullish(),
 });
 
 export const WorkflowDraftPayloadSchema = z.object({
@@ -302,4 +305,5 @@ export const WorkflowDraftPayloadSchema = z.object({
   assumptions: z.array(z.string()).max(10).nullish(),
   summary: z.string().nullish(),
   status: z.enum(["done", "finished_with_issues", "stopped"]),
+  existing: z.boolean().nullish(),
 });

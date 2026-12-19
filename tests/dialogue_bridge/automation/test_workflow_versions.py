@@ -130,6 +130,39 @@ async def test_restore_needs_csrf(client, app, agents_service, seeded_user):
     assert not agents_service.calls
 
 
+async def test_discard_changes_resets_the_draft_at_its_revision_and_leaves_the_schedule(
+    client, agents_service, seeded_user, session_factory
+):
+    """"Discard changes" sends the revision the user saw, so a newer change is a
+    forwarded 409 instead of being thrown away unseen; the schedule never moves."""
+    path = f"/workflows/{seeded_user.id}/{WF_ID}/draft/reset"
+    agents_service.on("POST", path, httpx.Response(200, json={
+        "id": WF_ID, "name": "Flow", "description": "", "spec": _spec(), "draft": _spec(),
+        "draft_rev": 8, "latest_version_no": 6, "live_version_no": 6, "unpublished_changes": False,
+        "created_at": "2026-11-01T10:00:00", "updated_at": "2026-11-02T10:00:00",
+    }))
+    resp = await client.post(f"/v1/workflows/{seeded_user.id}/{WF_ID}/draft/reset", json={"draftRev": 7})
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["draftRev"] == 8 and body["draft"] == _spec() and body["unpublishedChanges"] is False
+    assert agents_service.called("POST", path)[0].read() == b'{"draft_rev":7}'
+    async with session_factory() as db:
+        assert await db.get(WorkflowScheduleTable, WF_ID) is None
+
+    agents_service.on("POST", path, httpx.Response(409, json={
+        "detail": {"code": "stale_draft", "message": "Changed somewhere else.", "draftRev": 9},
+    }))
+    resp = await client.post(f"/v1/workflows/{seeded_user.id}/{WF_ID}/draft/reset", json={"draftRev": 7})
+    assert resp.status_code == 409 and resp.json()["detail"]["code"] == "stale_draft"
+
+
+async def test_discard_changes_needs_csrf(client, app, agents_service, seeded_user):
+    app.dependency_overrides.pop(require_csrf_protection)
+    resp = await client.post(f"/v1/workflows/{seeded_user.id}/{WF_ID}/draft/reset", json={"draftRev": 0})
+    assert resp.status_code == 403
+    assert not agents_service.calls
+
+
 async def test_path_ids_and_version_numbers_are_restricted(client, agents_service, seeded_user):
     assert (await client.get(f"/v1/workflows/{seeded_user.id}/bad%20id/versions")).status_code == 422
     assert (await client.get(f"/v1/workflows/{seeded_user.id}/{WF_ID}/versions/0")).status_code == 422

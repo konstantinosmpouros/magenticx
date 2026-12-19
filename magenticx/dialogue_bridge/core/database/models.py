@@ -487,6 +487,10 @@ class MessageTable(Base):
     reasoning_tokens = Column(Integer, nullable=True)
     model_latency_ms = Column(Integer, nullable=True)
     context_tokens = Column(Integer, nullable=True)
+    # What filled context_tokens, by part — [{"part", "tokens"}] adding up to it:
+    # instructions, platform, personalization, memory, skills, sub-agents, tools,
+    # MCP tools, messages, replies, tool results, summary (migration 0084).
+    context_breakdown = Column(_nullable_jsonb(), nullable=True)
     context_window = Column(Integer, nullable=True)
     compaction_percent = Column(Float, nullable=True)
     model_name = Column(String, nullable=True)

@@ -309,6 +309,7 @@
       "dataExportTurnedOff": "A exportação de dados está desativada no momento.",
       "doesnTMatchAccount": "Isso não corresponde à sua conta.",
       "draftCouldNotDiscarded": "Não foi possível descartar o rascunho.",
+      "changesCouldNotDiscarded": "Não foi possível descartar as alterações.",
       "draftCouldNotSaved": "Não foi possível salvar o rascunho.",
       "exportFailed": "A exportação falhou",
       "exportNeedsSandboxWhichIsn": "A exportação precisa do sandbox, que não está disponível no momento",

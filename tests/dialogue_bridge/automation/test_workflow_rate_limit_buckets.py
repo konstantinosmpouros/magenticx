@@ -5,7 +5,7 @@ another bucket — or a new route added with no limiter — fails here:
 
 * builder (120/min, session-keyed): the catalog, tools, ``validate`` and the
   draft autosave;
-* mutate (20/min): create, publish, notify, save, discard, delete, restore,
+* mutate (20/min): create, publish, discard changes, notify, save, discard, delete, restore,
   schedule pause/resume, pins set/clear, cancel — plus any new mutation;
 * read (60/min): lists, one workflow / version / snapshot / run, pins, the
   live event stream;
@@ -50,6 +50,7 @@ EXPECTED = {
     ("DELETE", ONE): MUTATE,
     ("PUT", f"{ONE}/draft"): BUILDER,
     ("POST", f"{ONE}/publish"): MUTATE,
+    ("POST", f"{ONE}/draft/reset"): MUTATE,
     ("PUT", f"{ONE}/notify"): MUTATE,
     ("POST", f"{ONE}/save"): MUTATE,
     ("POST", f"{ONE}/discard"): MUTATE,

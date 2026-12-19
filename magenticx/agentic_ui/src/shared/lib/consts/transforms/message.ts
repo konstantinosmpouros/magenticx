@@ -1,7 +1,7 @@
 import type { AttachmentOut } from "../../types/attachments";
 import type { CommandRef } from "../../types/commands";
 import type { MessageCompaction, MessageOut } from "../../types/messages";
-import { toCanvasEdit, toEffortLevel, toTaskNotice } from "../../schemas";
+import { toCanvasEdit, toContextBreakdown, toEffortLevel, toTaskNotice } from "../../schemas";
 import { toDate, toOptionalDate, toOptionalNumber, toOptionalString } from "./base";
 
 // A manual compaction on an answer (plan 34), or null for anything that is not
@@ -90,6 +90,7 @@ export const transformMessage = (message: Record<string, any>): MessageOut => ({
   reasoningTokens: toOptionalNumber(message.reasoningTokens ?? message.reasoning_tokens),
   modelLatencyMs: toOptionalNumber(message.modelLatencyMs ?? message.model_latency_ms),
   contextTokens: toOptionalNumber(message.contextTokens ?? message.context_tokens),
+  contextBreakdown: toContextBreakdown(message.contextBreakdown ?? message.context_breakdown),
   contextWindow: toOptionalNumber(message.contextWindow ?? message.context_window),
   compactionPercent: toOptionalNumber(message.compactionPercent ?? message.compaction_percent),
   modelName: toOptionalString(message.modelName ?? message.model_name),
