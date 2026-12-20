@@ -50,7 +50,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 # Module object, not names: workflow_runs calls into this module when a run
 # ends, so a ``from`` import in either direction would be circular.
-import engine.automation.workflow_runs as workflow_runs
+from engine.automation.workflow_runs import manager as workflow_run_mgr
+from engine.automation.workflow_runs import starts as workflow_run_starts
 from core.database import SessionLocal, WorkflowRunEventTable, WorkflowRunTable, WorkflowTriggerTable
 from core.logging import get_logger
 from core.settings import settings
@@ -346,7 +347,7 @@ async def _fire_one(
                     or desired.on not in (outcome, "either")):
                 return 0
         try:
-            run = await workflow_runs.start_workflow_run(
+            run = await workflow_run_starts.start_workflow_run(
                 db, user_id, workflow_id, {}, trigger_kind="workflow", workflow=workflow,
                 triggered_by_run_id=source_run_id,
             )
@@ -357,7 +358,7 @@ async def _fire_one(
             return 0
     logger.info("workflow_trigger_fired", "Workflow started by another workflow", workflow_id=workflow_id,
                 run_id=run.id, source_run_id=source_run_id)
-    await workflow_runs.launch_or_fail(run.id)
+    await workflow_run_mgr.launch_or_fail(run.id)
     return 1
 
 

@@ -38,9 +38,13 @@ from sqlalchemy.exc import OperationalError
 import engine.account.deletion as account_deletion
 import engine.inference.tasks.tasks as async_tasks
 import engine.inference.composer_queue as composer_queue
-import engine.account.data_export as data_export
+from engine.account.data_export import archive as export_archive
+from engine.account.data_export import limits as export_limits
+from engine.account.data_export import queries as export_queries
+from engine.account.data_export import stream as export_stream
 import engine.inference.runs.decisions as run_decisions
 import engine.inference.runs.finish as run_finish
+import engine.inference.runs.legs as run_legs
 import engine.inference.runs.manager as run_manager
 import engine.inference.runs.stream as run_stream
 import engine.inference.runs.records as run_records
@@ -79,7 +83,7 @@ def _now() -> datetime:
 @pytest.fixture(autouse=True)
 def _wire(monkeypatch, session_factory, seeded_agent):
     """Point every module at the test database and stub the agent lookup."""
-    for module in (run_finish, run_manager, run_records, run_stream, async_tasks, composer_queue, task_wakeups, runtime_reaps):
+    for module in (run_finish, run_manager, run_legs, run_records, run_stream, async_tasks, composer_queue, task_wakeups, runtime_reaps):
         monkeypatch.setattr(module, "SessionLocal", session_factory, raising=False)
 
     async def get_agent(_agent_id):
@@ -839,13 +843,14 @@ async def test_the_purge_stops_the_users_tasks_and_drops_their_threads(
 
 
 async def test_the_export_lists_tasks_and_the_notice_columns(session_factory, seeded_user, seeded_agent, monkeypatch):
-    monkeypatch.setattr(data_export, "SessionLocal", session_factory)
+    for export_module in (export_limits, export_queries, export_archive, export_stream):
+        monkeypatch.setattr(export_module, "SessionLocal", session_factory)
     ids = await _branchy_conversation(session_factory, seeded_user, seeded_agent)
     await _mirror(session_factory, ids["conversation_id"], seeded_user.id)
-    rows = [row async for row in data_export._all_conversation_tasks(seeded_user.id)]
+    rows = [row async for row in export_queries._all_conversation_tasks(seeded_user.id)]
     assert [(r["task_id"], r["name"]) for r in rows] == [("task-1", "researcher")]
     assert "raw_events" not in rows[0]
-    messages = [row async for row in data_export._all_messages(seeded_user.id)]
+    messages = [row async for row in export_queries._all_messages(seeded_user.id)]
     assert {"kind", "task_notice"} <= set(messages[0])
 
 

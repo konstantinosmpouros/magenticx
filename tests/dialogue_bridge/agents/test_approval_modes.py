@@ -23,6 +23,7 @@ import pytest
 from sqlalchemy import select
 
 import engine.inference.runs.finish as run_finish
+import engine.inference.runs.legs as run_legs
 import engine.inference.runs.manager as run_manager
 import engine.inference.runs.records as run_records
 import engine.inference.runs.stream as run_stream
@@ -106,7 +107,7 @@ def upstream(monkeypatch, session_factory, seeded_agent):
     monkeypatch.setattr(run_manager.InferenceRunManager, "_do_stream", _do_stream)
     monkeypatch.setattr(inference_start_module, "get_agent_by_id", agent_by_id)
     monkeypatch.setattr(run_manager, "get_agent_by_id", agent_by_id)
-    for run_module in (run_finish, run_manager, run_records, run_stream):
+    for run_module in (run_finish, run_manager, run_legs, run_records, run_stream):
         monkeypatch.setattr(run_module, "SessionLocal", session_factory)
     return fake
 

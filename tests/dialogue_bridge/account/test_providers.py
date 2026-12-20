@@ -35,8 +35,17 @@ import pytest
 from sqlalchemy import select, text, update
 from sqlalchemy.exc import IntegrityError
 
-import engine.account.data_export as data_export
-import engine.account.providers as providers
+from engine.account.data_export import archive as export_archive
+from engine.account.data_export import limits as export_limits
+from engine.account.data_export import queries as export_queries
+from engine.account.data_export import stream as export_stream
+from engine.account.providers import access as provider_access
+from engine.account.providers import daily_check as provider_daily_check
+from engine.account.providers import delivery as provider_delivery
+from engine.account.providers import views as provider_views
+from engine.account.providers import export as provider_export
+from engine.account.providers import lifecycle as provider_lifecycle
+from engine.account.providers import records as provider_records
 import engine.account.user_secrets as user_secrets
 from core.auth.session import AuthContext, require_csrf_protection, require_session
 from core.database import (
@@ -82,7 +91,8 @@ def session(app, seeded_user, monkeypatch, session_factory, real_providers):
 
     app.dependency_overrides[require_session] = session_override
     monkeypatch.setattr(user_secrets, "SessionLocal", session_factory)
-    monkeypatch.setattr(providers, "SessionLocal", session_factory)
+    for provider_module in (provider_delivery, provider_lifecycle, provider_daily_check):
+        monkeypatch.setattr(provider_module, "SessionLocal", session_factory)
     return control
 
 
@@ -213,7 +223,7 @@ async def test_a_rejected_replacement_keeps_the_old_key_and_state(
         value = await user_secrets.read_for_call(db, user_id=seeded_user.id, purpose="llm_provider:openai:api_key",
                                                  reason="test")
     assert value == KEY
-    assert providers.provider_state(await _row(session_factory, seeded_user.id)) == "active"
+    assert provider_records.provider_state(await _row(session_factory, seeded_user.id)) == "active"
 
 
 async def test_an_unreachable_provider_leaves_the_key_configured(
@@ -298,12 +308,12 @@ async def test_turning_off_needs_no_fresh_sign_in_and_is_immediate(
         return False
 
     monkeypatch.setattr("engine.account.step_up.has_secrets_window", closed)
-    monkeypatch.setattr(providers, "has_secrets_window", closed)
+    monkeypatch.setattr(provider_views, "has_secrets_window", closed)
     off = await client.patch(_url(seeded_user.id, "openai"), json={"enabled": False})
     assert off.status_code == 200 and off.json()["state"] == "inactive"
     # The next call is refused at once.
-    with pytest.raises(providers.ProviderAccessError) as blocked:
-        await providers.credentials_for(seeded_user.id, ["openai"])
+    with pytest.raises(provider_access.ProviderAccessError) as blocked:
+        await provider_delivery.credentials_for(seeded_user.id, ["openai"])
     assert (blocked.value.code, blocked.value.providers) == ("provider_inactive", ["openai"])
 
 
@@ -318,7 +328,7 @@ async def test_test_and_toggle_need_no_window_but_remove_does(
         return False
 
     monkeypatch.setattr("engine.account.step_up.has_secrets_window", closed)
-    monkeypatch.setattr(providers, "has_secrets_window", closed)
+    monkeypatch.setattr(provider_views, "has_secrets_window", closed)
     assert (await client.post(_url(seeded_user.id, "openai", "test"))).status_code == 200
     assert (await client.patch(_url(seeded_user.id, "openai"), json={"enabled": True})).status_code == 200
     removed = await client.delete(_url(seeded_user.id, "openai"))
@@ -339,7 +349,7 @@ async def test_hint_and_created_at_only_inside_the_window(client, session, seede
     async def closed(_sid):
         return False
 
-    monkeypatch.setattr(providers, "has_secrets_window", closed)
+    monkeypatch.setattr(provider_views, "has_secrets_window", closed)
     outside = next(p for p in (await client.get(_url(seeded_user.id))).json()["providers"] if p["id"] == "openai")
     assert (outside["keyHint"], outside["createdAt"]) == (None, None)
     assert outside["state"] == "active"
@@ -357,12 +367,12 @@ def test_the_state_is_derived():
         return UserProviderTable(**{"enabled": False, "validation": "unchecked", "disabled_at": None, **kw})
 
     now = datetime(2026, 12, 5)
-    assert providers.provider_state(None) == "not_configured"
-    assert providers.provider_state(row()) == "configured"
-    assert providers.provider_state(row(validation="passed")) == "validated"
-    assert providers.provider_state(row(validation="passed", enabled=True)) == "active"
-    assert providers.provider_state(row(validation="passed", disabled_at=now)) == "inactive"
-    assert providers.provider_state(row(validation="failed_auth", enabled=True)) == "broken"
+    assert provider_records.provider_state(None) == "not_configured"
+    assert provider_records.provider_state(row()) == "configured"
+    assert provider_records.provider_state(row(validation="passed")) == "validated"
+    assert provider_records.provider_state(row(validation="passed", enabled=True)) == "active"
+    assert provider_records.provider_state(row(validation="passed", disabled_at=now)) == "inactive"
+    assert provider_records.provider_state(row(validation="failed_auth", enabled=True)) == "broken"
 
 
 # ---------------------------------------------------------------------------
@@ -380,12 +390,12 @@ async def _active(session_factory, user_id: str, provider_id: str = "openai", ke
 async def test_a_401_mid_run_marks_the_provider_broken(session, seeded_user, session_factory):
     await _active(session_factory, seeded_user.id)
     response = httpx.Response(401, json={"detail": {"code": "provider_key_invalid", "provider": "openai"}})
-    assert await providers.broken_from_response(seeded_user.id, response, source="run") == "openai"
+    assert await provider_lifecycle.broken_from_response(seeded_user.id, response, source="run") == "openai"
     row = await _row(session_factory, seeded_user.id)
-    assert (providers.provider_state(row), row.broken_reason, row.enabled) == ("broken", "provider_401", True)
+    assert (provider_records.provider_state(row), row.broken_reason, row.enabled) == ("broken", "provider_401", True)
     # Any other 401 is not a provider's verdict.
     other = httpx.Response(401, json={"detail": "nope"})
-    assert await providers.broken_from_response(seeded_user.id, other, source="run") is None
+    assert await provider_lifecycle.broken_from_response(seeded_user.id, other, source="run") is None
 
 
 async def test_the_daily_check_refreshes_models_and_catches_revoked_keys(
@@ -395,17 +405,17 @@ async def test_the_daily_check_refreshes_models_and_catches_revoked_keys(
     await _active(session_factory, seeded_user.id, "anthropic", NEW_KEY, models=["claude-old"])
     validate(KEY, reason="auth")
     validate(NEW_KEY, models=["claude-new"])
-    assert await providers.check_due_providers_once() == 2
-    assert providers.provider_state(await _row(session_factory, seeded_user.id, "openai")) == "broken"
+    assert await provider_daily_check.check_due_providers_once() == 2
+    assert provider_records.provider_state(await _row(session_factory, seeded_user.id, "openai")) == "broken"
     anthropic = await _row(session_factory, seeded_user.id, "anthropic")
-    assert (providers.provider_state(anthropic), anthropic.models) == ("active", ["claude-new"])
+    assert (provider_records.provider_state(anthropic), anthropic.models) == ("active", ["claude-new"])
     # Checked within the interval: not again.
-    assert await providers.check_due_providers_once() == 0
+    assert await provider_daily_check.check_due_providers_once() == 0
 
 
 async def test_an_inactive_provider_is_not_checked(session, seeded_user, session_factory, validate):
     await _active(session_factory, seeded_user.id, enabled=False, disabled_at=datetime(2026, 12, 1))
-    assert await providers.check_due_providers_once() == 0
+    assert await provider_daily_check.check_due_providers_once() == 0
     assert validate.seen == []
 
 
@@ -416,15 +426,15 @@ async def test_credentials_open_only_active_providers(session, seeded_user, sess
     uid = seeded_user.id
     await _active(session_factory, uid, "openai", KEY)
     await _active(session_factory, uid, "anthropic", NEW_KEY, enabled=False, disabled_at=datetime(2026, 12, 1))
-    assert await providers.credentials_for(uid, ["openai"]) == {"openai": KEY}
-    with pytest.raises(providers.ProviderAccessError) as off:
-        await providers.credentials_for(uid, ["openai", "anthropic"])
+    assert await provider_delivery.credentials_for(uid, ["openai"]) == {"openai": KEY}
+    with pytest.raises(provider_access.ProviderAccessError) as off:
+        await provider_delivery.credentials_for(uid, ["openai", "anthropic"])
     assert (off.value.code, off.value.providers, off.value.status_code) == ("provider_inactive", ["anthropic"], 409)
     assert off.value.message == "Anthropic is off. Turn it on or pick another model."
     # A side call gets its main model's provider alone, and nothing when that one is off.
-    assert await providers.side_call_credentials(uid, "openai:gpt-6", kind="title") == {"openai": KEY}
-    assert await providers.side_call_credentials(uid, "anthropic:claude-opus-5", kind="title") is None
-    assert await providers.side_call_credentials(uid, None, kind="title") is None
+    assert await provider_delivery.side_call_credentials(uid, "openai:gpt-6", kind="title") == {"openai": KEY}
+    assert await provider_delivery.side_call_credentials(uid, "anthropic:claude-opus-5", kind="title") is None
+    assert await provider_delivery.side_call_credentials(uid, None, kind="title") is None
 
 
 # ---------------------------------------------------------------------------
@@ -472,8 +482,9 @@ def test_the_migrations_chain_after_0064():
 
 async def test_the_export_lists_providers_without_any_key(session, seeded_user, session_factory, monkeypatch):
     await _active(session_factory, seeded_user.id, models=["gpt-6", "gpt-6-mini"])
-    monkeypatch.setattr(data_export, "SessionLocal", session_factory)
-    rows = [row async for row in data_export._provider_rows(seeded_user.id)]
+    for export_module in (export_limits, export_queries, export_archive, export_stream):
+        monkeypatch.setattr(export_module, "SessionLocal", session_factory)
+    rows = [row async for row in export_queries._provider_rows(seeded_user.id)]
     assert len(rows) == 1
     row = rows[0]
     assert (row["provider_id"], row["state"], row["model_count"]) == ("openai", "active", 2)
@@ -484,7 +495,7 @@ async def test_the_export_lists_providers_without_any_key(session, seeded_user, 
 async def test_the_purge_removes_every_provider_row(session, seeded_user, session_factory):
     await _active(session_factory, seeded_user.id)
     async with session_factory() as db:
-        assert await providers.purge_user(db, seeded_user.id) == 1
+        assert await provider_export.purge_user(db, seeded_user.id) == 1
         await db.commit()
     assert await _row(session_factory, seeded_user.id) is None
 
@@ -529,8 +540,8 @@ async def test_the_workspace_id_is_stored_sent_with_the_test_and_with_every_call
     assert saved.status_code == 200
     assert (saved.json()["state"], saved.json()["workspaceId"]) == ("active", "wrkspc_01AbC")
     assert json.loads(seen[0].headers["x-provider-options"]) == {"anthropic": {"workspace_id": "wrkspc_01AbC"}}
-    keys = await providers.credentials_for(seeded_user.id, ["anthropic"])
-    assert json.loads(providers.credentials_header(keys)["X-Provider-Options"]) == {
+    keys = await provider_delivery.credentials_for(seeded_user.id, ["anthropic"])
+    assert json.loads(provider_delivery.credentials_header(keys)["X-Provider-Options"]) == {
         "anthropic": {"workspace_id": "wrkspc_01AbC"}}
     # Only Anthropic takes one; a malformed one never reaches the store.
     bad = await client.put(_url(seeded_user.id, "openai", "key"), json={"apiKey": KEY, "workspaceId": "wrkspc_1"})

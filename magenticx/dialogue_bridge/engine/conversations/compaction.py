@@ -37,7 +37,8 @@ from core.http.peers import peer_client
 from core.settings import settings
 from schema import AgentCompactionResult, AgentCompactionUndoResult
 from engine.agents.service_urls import build_agent_compact_undo_url, build_agent_compact_url
-from engine.account import providers
+from engine.account.providers import delivery as provider_delivery
+from engine.account.providers import lifecycle as provider_lifecycle
 from engine.agents import model_availability
 from engine.agents.catalog import get_agent_by_id
 from engine.conversations.compaction_lock import compaction_locks
@@ -144,7 +145,7 @@ async def _provider_access(
     like a run's; the keys are opened for this one call.
     """
     run_models = await model_availability.require_run_models(db, user_id, agent)
-    headers = await providers.required_headers(user_id, run_models.providers, kind="compaction",
+    headers = await provider_delivery.required_headers(user_id, run_models.providers, kind="compaction",
                                                specs=run_models.effective.values())
     return run_models, headers
 
@@ -173,7 +174,7 @@ async def _post_agents(
     if response.status_code == status.HTTP_409_CONFLICT:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="The conversation moved on; nothing was changed.")
     if user_id is not None:
-        await providers.raise_if_key_rejected(user_id, response, source="compaction")
+        await provider_lifecycle.raise_if_key_rejected(user_id, response, source="compaction")
     if response.status_code >= 400:
         logger.warning("compaction_agents_failed", "The agents service refused a compaction",
                        action=action, status_code=response.status_code)

@@ -34,7 +34,9 @@ from core.security.rate_limit import (
     provider_test_rate_limit,
     provider_toggle_rate_limit,
 )
-from engine.account import custom_servers, embedding_model, providers
+from engine.account import custom_servers, embedding_model
+from engine.account.providers import lifecycle as provider_lifecycle
+from engine.account.providers import views as provider_views
 from engine.account.step_up import require_secrets_window
 from engine.agents import model_availability
 from schema import (
@@ -69,7 +71,7 @@ async def get_providers(
 ) -> ProvidersResponse:
     """Every provider the platform offers with your state; the key hint and dates after a fresh sign-in."""
     set_context(user_id=user_id)
-    return await providers.list_providers(db, user_id, ctx.id)
+    return await provider_views.list_providers(db, user_id, ctx.id)
 
 
 @router.get("/{user_id}/models", response_model=PickerResponse)
@@ -194,7 +196,7 @@ async def put_provider_key(
     default one chosen (OpenAI, Google), so conversation search just works.
     """
     set_context(user_id=user_id)
-    saved = await providers.save_key(db, user_id, provider_id, body.apiKey.get_secret_value(), ctx.id,
+    saved = await provider_lifecycle.save_key(db, user_id, provider_id, body.apiKey.get_secret_value(), ctx.id,
                                      workspace_id=body.workspaceId)
     await embedding_model.auto_choose(db, user_id, provider_id)
     return saved
@@ -212,7 +214,7 @@ async def post_provider_test(
 ) -> ProviderOut:
     """Re-run the test call with the saved key; updates the state and the model list."""
     set_context(user_id=user_id)
-    return await providers.retest_provider(db, user_id, provider_id, ctx.id)
+    return await provider_lifecycle.retest_provider(db, user_id, provider_id, ctx.id)
 
 
 @router.patch("/{user_id}/{provider_id}", response_model=ProviderOut,
@@ -228,7 +230,7 @@ async def patch_provider(
 ) -> ProviderOut:
     """Turn a provider on (needs a passed test) or off (immediate); on may choose the embedding model."""
     set_context(user_id=user_id)
-    toggled = await providers.set_enabled(db, user_id, provider_id, body.enabled, ctx.id)
+    toggled = await provider_lifecycle.set_enabled(db, user_id, provider_id, body.enabled, ctx.id)
     if body.enabled:
         await embedding_model.auto_choose(db, user_id, provider_id)
     return toggled

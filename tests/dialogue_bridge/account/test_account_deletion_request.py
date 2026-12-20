@@ -24,7 +24,10 @@ from sqlalchemy import select
 
 import router.account.auth as auth_router_module
 import engine.account.deletion as account_deletion
-import engine.account.data_export as data_export
+from engine.account.data_export import archive as export_archive
+from engine.account.data_export import limits as export_limits
+from engine.account.data_export import queries as export_queries
+from engine.account.data_export import stream as export_stream
 from core.auth.session import (
     AuthContext,
     PENDING_DELETION_DETAIL,
@@ -143,7 +146,8 @@ async def test_a_request_schedules_the_purge_and_ends_every_session(client, sso_
 async def test_signing_in_during_grace_gives_a_frozen_session_and_cancel_thaws_it(
     client, sso_login, session_factory, app, monkeypatch
 ):
-    monkeypatch.setattr(data_export, "SessionLocal", session_factory)   # export status reads the test DB
+    for export_module in (export_limits, export_queries, export_archive, export_stream):   # export status reads the test DB
+        monkeypatch.setattr(export_module, "SessionLocal", session_factory)
     uid = await _signed_in(client, sso_login)
     assert (await client.post(f"/v1/account/{uid}/deletion", json={"confirmEmail": EMAIL})).status_code == 202
     # The real scope + pending checks, not the fixture's stand-ins.

@@ -21,11 +21,14 @@ from engine.account.deletion import run_account_purger
 from engine.conversations.favicons import close_favicon_client
 from engine.account.user_secrets import drain_usage_writes, run_user_secrets_maintenance
 from engine.agents.mcp_sweep import run_mcp_sweep
-from engine.account.providers import run_provider_daily_check
+from engine.account.providers.daily_check import run_provider_daily_check
 from engine.agents.trials import run_trial_sweeper
 from engine.conversations.embeddings import run_embedding_sweeper
 from engine.conversations.runtime_reaps import drain_runtime_reaps
-from engine.automation.workflow_runs import cleanup_orphaned_workflow_runs, run_workflow_watchdog
+from engine.automation.workflow_runs.watchdog import (
+    cleanup_orphaned_workflow_runs,
+    run_workflow_watchdog,
+)
 # Importing task_consumers also registers the run-end hook of engine.inference.tasks.wakeups
 # (queued composer message, wake-up safety net) with the run manager.
 from engine.inference.tasks.consumers import task_consumers

@@ -19,6 +19,7 @@ from typing import Any
 import pytest
 
 import engine.inference.runs.finish as run_finish
+import engine.inference.runs.legs as run_legs
 import engine.inference.runs.manager as run_manager
 import engine.inference.runs.records as run_records
 import engine.inference.runs.stream as run_stream
@@ -61,7 +62,7 @@ def upstream(monkeypatch, session_factory):
         return await fake.stream(request_payload)
 
     monkeypatch.setattr(run_manager.InferenceRunManager, "_do_stream", _do_stream)
-    for run_module in (run_finish, run_manager, run_records, run_stream):
+    for run_module in (run_finish, run_manager, run_legs, run_records, run_stream):
         monkeypatch.setattr(run_module, "SessionLocal", session_factory)
     return fake
 

@@ -27,10 +27,14 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import uuid4
 
-import engine.automation.workflow_runs as workflow_runs
 import httpx
 import pytest
-from engine.automation.workflow_runs import workflow_run_manager
+from engine.automation.workflow_runs import live_stream as run_live_stream
+from engine.automation.workflow_runs import manager as run_manager
+from engine.automation.workflow_runs import transitions as run_transitions
+from engine.automation.workflow_runs import upstream as run_upstream
+from engine.automation.workflow_runs import watchdog as run_watchdog
+from engine.automation.workflow_runs.manager import workflow_run_manager
 from sqlalchemy import func, select
 
 from core.auth.session import require_csrf_protection
@@ -64,7 +68,8 @@ def _workflow_body(**over: Any) -> dict[str, Any]:
 @pytest.fixture(autouse=True)
 def _wf_env(monkeypatch, session_factory):
     """The module's own sessions on the test DB; small, fast batches."""
-    monkeypatch.setattr(workflow_runs, "SessionLocal", session_factory)
+    for run_module in (run_transitions, run_manager, run_upstream, run_live_stream, run_watchdog):
+        monkeypatch.setattr(run_module, "SessionLocal", session_factory)
     cfg = settings.workflows
     monkeypatch.setattr(cfg, "persist_batch_size", 3)
     monkeypatch.setattr(cfg, "persist_interval_ms", 10)

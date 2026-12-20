@@ -29,12 +29,21 @@ import pytest
 from sqlalchemy import func, select
 
 import engine.account.deletion as account_deletion
-import engine.account.data_export as data_export
-import engine.automation.workflow_runs as workflow_runs
+from engine.account.data_export import archive as export_archive
+from engine.account.data_export import limits as export_limits
+from engine.account.data_export import queries as export_queries
+from engine.account.data_export import stream as export_stream
+from engine.automation.workflow_runs import transitions as run_transitions
+from engine.automation.workflow_runs import manager as run_manager
+from engine.automation.workflow_runs import upstream as run_upstream
+from engine.automation.workflow_runs import live_stream as run_live_stream
+from engine.automation.workflow_runs import state as run_state
+from engine.automation.workflow_runs import watchdog as run_watchdog
 from core.auth.session import require_current_user
 from core.database import UserTable, WorkflowRunEventTable, WorkflowRunTable
 from core.settings import settings
-from engine.automation.workflow_runs import workflow_event_log, workflow_run_manager
+from engine.automation.workflow_runs.state import workflow_event_log
+from engine.automation.workflow_runs.manager import workflow_run_manager
 
 WF_ID = "wf-1"
 STREAM_PATH = "/workflows/runs/stream"
@@ -94,7 +103,8 @@ def _workflow_body(**over: Any) -> dict[str, Any]:
 @pytest.fixture(autouse=True)
 def _wf_env(monkeypatch, session_factory):
     """The module's own sessions on the test DB; small, fast batches."""
-    monkeypatch.setattr(workflow_runs, "SessionLocal", session_factory)
+    for run_module in (run_transitions, run_manager, run_upstream, run_live_stream, run_watchdog):
+        monkeypatch.setattr(run_module, "SessionLocal", session_factory)
     cfg = settings.workflows
     monkeypatch.setattr(cfg, "persist_batch_size", 3)
     monkeypatch.setattr(cfg, "persist_interval_ms", 10)
@@ -214,7 +224,7 @@ async def test_run_waits_on_approval_then_succeeds_on_resume(client, upstream, s
     seqs = [e["seq"] for e in detail["events"]]
     assert seqs == list(range(1, len(seqs) + 1)) and len(seqs) == 14
     marker = detail["events"][10]
-    assert marker["payload"]["name"] == workflow_runs.DECISION_MARKER
+    assert marker["payload"]["name"] == run_state.DECISION_MARKER
     assert marker["payload"]["value"] == {"decision": "approve", "comment": "ok"}
     assert marker["nodeId"] == "n2"  # lands on the approval node
 
@@ -432,7 +442,7 @@ async def test_event_stream_tails_live_frames_until_the_run_ends(client, session
             run.finished_at = _now()
             await db.commit()
             await db.refresh(run)
-            frame = workflow_runs._status_frame(run)
+            frame = run_state._status_frame(run)
         await workflow_event_log.append(run_id, frame)
 
     producer = asyncio.create_task(live_leg())
@@ -472,7 +482,7 @@ async def test_event_cap_and_oversized_events_are_marked(client, upstream, seede
     assert big["workflow"]["nodeId"] == "n1"
     assert len(json.dumps(big)) < 1024 + 200
     names = [e["payload"].get("name") for e in events]
-    assert workflow_runs.TRUNCATION_MARKER in names
+    assert run_state.TRUNCATION_MARKER in names
     assert events[-1]["type"] == "RUN_FINISHED"  # run-level events survive the cap
     assert len(events) == 6  # 4 kept + the marker + RUN_FINISHED
 
@@ -517,7 +527,7 @@ async def test_watchdog_fails_stalled_legs_and_expired_approvals(session_factory
     expired = await _add_run(session_factory, seeded_user.id, workflow_id="b", status="waiting", updated_at=long_ago)
     fresh = await _add_run(session_factory, seeded_user.id, workflow_id="c", status="waiting")
 
-    assert await workflow_runs.reap_workflow_runs() == 2
+    assert await run_watchdog.reap_workflow_runs() == 2
     async with session_factory() as db:
         assert (await db.get(WorkflowRunTable, stalled)).status == "failed"
         expired_row = await db.get(WorkflowRunTable, expired)
@@ -528,7 +538,7 @@ async def test_watchdog_fails_stalled_legs_and_expired_approvals(session_factory
 async def test_startup_cleanup_keeps_waiting_runs(session_factory, seeded_user):
     running = await _add_run(session_factory, seeded_user.id, workflow_id="a", status="running")
     waiting = await _add_run(session_factory, seeded_user.id, workflow_id="b", status="waiting")
-    await workflow_runs.cleanup_orphaned_workflow_runs()
+    await run_watchdog.cleanup_orphaned_workflow_runs()
     async with session_factory() as db:
         assert (await db.get(WorkflowRunTable, running)).status == "failed"
         assert (await db.get(WorkflowRunTable, waiting)).status == "waiting"
@@ -604,11 +614,12 @@ async def test_account_purge_deletes_runs_and_their_threads(session_factory, see
 
 
 async def test_export_includes_runs_and_events(session_factory, seeded_user, monkeypatch):
-    monkeypatch.setattr(data_export, "SessionLocal", session_factory)
+    for export_module in (export_limits, export_queries, export_archive, export_stream):
+        monkeypatch.setattr(export_module, "SessionLocal", session_factory)
     monkeypatch.setattr(settings.export, "page_rows", 2)
     run_id = await _add_run(session_factory, seeded_user.id, events=3)
-    runs = [r async for r in data_export._workflow_run_rows(seeded_user.id)]
+    runs = [r async for r in export_queries._workflow_run_rows(seeded_user.id)]
     assert [r["id"] for r in runs] == [run_id]
     assert "thread_id" not in runs[0]
-    events = [e async for e in data_export._all_workflow_run_events(seeded_user.id)]
+    events = [e async for e in export_queries._all_workflow_run_events(seeded_user.id)]
     assert [(e["run_id"], e["seq"]) for e in events] == [(run_id, 1), (run_id, 2), (run_id, 3)]

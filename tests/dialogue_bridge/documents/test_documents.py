@@ -28,6 +28,7 @@ from sqlalchemy.orm import selectinload
 
 import engine.inference.runs.state as run_state
 import engine.inference.runs.finish as run_finish
+import engine.inference.runs.legs as run_legs
 import engine.inference.runs.manager as run_manager
 import engine.inference.runs.stream as run_stream
 import engine.inference.runs.records as run_records
@@ -258,7 +259,7 @@ class _Files:
 def finalize(monkeypatch, session_factory, agents_service):
     """The real finalize on the test database, with the presented-file read faked."""
     # Every run module that opens its own session reads the test database.
-    for run_module in (run_finish, run_manager, run_records, run_stream):
+    for run_module in (run_finish, run_manager, run_legs, run_records, run_stream):
         monkeypatch.setattr(run_module, "SessionLocal", session_factory)
     files = _Files({BRIEF: b"# Brief", "/conversation/output/chart.png": b"png",
                     "/conversation/output/notes/plan.md": b"plan"})

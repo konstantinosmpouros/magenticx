@@ -53,7 +53,7 @@ sequenceDiagram
 
 ## Phase 1 — The lifecycle
 
-One state per (user, provider), **derived** from one `user_providers` row and never stored twice (`engine/account/providers.py::provider_state`). Only `active` feeds anything else.
+One state per (user, provider), **derived** from one `user_providers` row and never stored twice (`engine/account/providers/records.py::provider_state`). Only `active` feeds anything else.
 
 ```mermaid
 stateDiagram-v2
@@ -162,7 +162,7 @@ A provider turned off **mid-leg** does not cut the leg; the next leg (a resume) 
 
 ## Phase 5 — Delivery per request
 
-At every call site the bridge opens the keys of exactly the providers the call needs, from the **owner** of the run (never client input), at send time, and puts them in one header: `X-Provider-Credentials: {"<provider_id>": "<key>", …}`. `engine/account/providers.py::credentials_for` checks each provider active first; the store is asked to open nothing else (open reason `model_call`, with the run id).
+At every call site the bridge opens the keys of exactly the providers the call needs, from the **owner** of the run (never client input), at send time, and puts them in one header: `X-Provider-Credentials: {"<provider_id>": "<key>", …}`. `engine/account/providers/delivery.py::credentials_for` checks each provider active first; the store is asked to open nothing else (open reason `model_call`, with the run id).
 
 | Site | Providers sent |
 | --- | --- |
@@ -252,7 +252,7 @@ sequenceDiagram
 
 **Model facts.** The agents service's validate answer carries, for a custom server only, each listed model's window and its source: the server's own `max_model_len` (vLLM) → `server`; else a **models.dev match** by model id, then by its last `/` segment, under OpenAI, Anthropic, Google and xAI in that order (`openai/gpt-4o` on OpenRouter → `openai:gpt-4o`) → `models.dev`, which also brings reasoning, effort levels, tool calling, inputs and kind. They are stored on the server's row (at most 200 models), never in the platform's `model_catalog`. A model with no known window is **not offered** until the user types one in the row (`user_context_window`, kept across tests; a source's value wins). A model is offered to the chat pickers when its kind is `chat`, its window is known and it is not known to lack tool calling; to the embedding options when a models.dev match says `embedding`. Titles and suggestions run on a custom server only when it serves the agent's main model.
 
-**Delivery — `X-Provider-Endpoints`.** Next to `X-Provider-Credentials` (`{"endpoint:custom-…": "<key>" | ""}`), every call that needs a custom server carries its definition, built by `engine/account/providers.py::credentials_for` from the **owner's** row at send time — never from client input, never logged, never in the run config, checkpoint, event log or task rows:
+**Delivery — `X-Provider-Endpoints`.** Next to `X-Provider-Credentials` (`{"endpoint:custom-…": "<key>" | ""}`), every call that needs a custom server carries its definition, built by `engine/account/providers/delivery.py::credentials_for` from the **owner's** row at send time — never from client input, never logged, never in the run config, checkpoint, event log or task rows:
 
 ```json
 {"endpoint:custom-0123456789abcdef": {
@@ -286,7 +286,7 @@ sequenceDiagram
 
 | Concept | File |
 | --- | --- |
-| Lifecycle, delivery, daily check, export rows, purge | `magenticx/dialogue_bridge/engine/account/providers.py` |
+| Lifecycle, delivery, daily check, export rows, purge | `magenticx/dialogue_bridge/engine/account/providers/` (one module per part: `offering`, `records`, `access`, `delivery`, `validation`, `lifecycle`, `views`, `daily_check`, `export`) |
 | Custom servers: rows, ids, facts, wire shape / add, edit, context window, remove | `engine/account/model_servers.py` / `engine/account/custom_servers.py` |
 | The URL shape check | `utils/public_url.py` |
 | Picker rule, slots, overrides, run-start and save-time checks | `magenticx/dialogue_bridge/engine/agents/model_availability.py` |

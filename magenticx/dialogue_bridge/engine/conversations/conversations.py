@@ -539,7 +539,7 @@ def is_shareable(attachment: AttachmentTable) -> bool:
     — stored so the owner never loses it — is the owner's alone. A saved remote
     image (``remote_image``) is part of the answer as shown, so a share carries
     it too: the viewer sees the picture without anyone fetching it again (the
-    PDF export leaves it out — see ``share_pdf.conversation_turns``).
+    PDF export leaves it out — see ``share_pdf.scope.conversation_turns``).
     """
     return attachment.origin != "generated" or bool(attachment.presented)
 

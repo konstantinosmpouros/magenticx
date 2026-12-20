@@ -74,7 +74,7 @@ The BFF has the largest boot surface — it is the only service that is both the
 | --- | --- | --- |
 | `run_user_secrets_maintenance` | `engine/account/user_secrets.py` | At boot and then daily: prunes `user_secret_usage` older than `USER_SECRETS_USAGE_RETENTION_DAYS`, and — only when `USER_SECRETS_KMS_KEY_ID` is set and an indexed `EXISTS` finds rows on an old `kms_key_version` label — re-wraps their data keys (`user_secrets_rewrap_progress`). Retries after 5 minutes on a KMS or database failure. |
 | `run_mcp_sweep` | `engine/agents/mcp_sweep.py` | Every `MCP_SWEEP_INTERVAL_SECONDS` while MCP is on: refreshes OAuth tokens that expire soon and re-lists the tools of servers not checked for `MCP_TOOLS_RECHECK_HOURS`. |
-| `run_provider_daily_check` | `engine/account/providers.py` | Every `PROVIDER_CHECK_LOOP_SECONDS` (1 h): re-tests each **active** model provider not checked for `PROVIDER_CHECK_INTERVAL_HOURS` (24) through the agents service — a pass refreshes its model list, a rejected key marks it `broken`, an unreachable provider is only stamped (plan 47). |
+| `run_provider_daily_check` | `engine/account/providers/daily_check.py` | Every `PROVIDER_CHECK_LOOP_SECONDS` (1 h): re-tests each **active** model provider not checked for `PROVIDER_CHECK_INTERVAL_HOURS` (24) through the agents service — a pass refreshes its model list, a rejected key marks it `broken`, an unreachable provider is only stamped (plan 47). |
 
 On shutdown the bridge also waits up to 5 s for secret use-count writes still in flight (`drain_usage_writes`; `user_secret_usage_drain_timeout` if some are lost).
 

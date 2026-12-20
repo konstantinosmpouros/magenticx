@@ -12,7 +12,8 @@ from core.security.internal_trust import internal_service_headers
 from core.http.peers import peer_client
 from core.logging import get_context, get_logger
 from schema import DictationResponse
-from engine.account import providers
+from engine.account.providers import delivery as provider_delivery
+from engine.account.providers import lifecycle as provider_lifecycle
 
 logger = get_logger(__name__)
 
@@ -102,7 +103,7 @@ async def transcribe_dictation_audio(
     request_id = get_context().get("request_id")
     upstream_headers = internal_service_headers(request_id)
     # Dictation runs on the user's own OpenAI key (plan 47 §3.6).
-    upstream_headers.update(await providers.required_headers(user_id, ["openai"], kind="dictation"))
+    upstream_headers.update(await provider_delivery.required_headers(user_id, ["openai"], kind="dictation"))
     try:
         async with peer_client(settings.http.generation_timeout) as client:
             response = await upstream_error_handler.run_with_retries(
@@ -118,7 +119,7 @@ async def transcribe_dictation_audio(
             )
         response.raise_for_status()
     except httpx.HTTPStatusError as exc:
-        await providers.raise_if_key_rejected(user_id, exc.response, source="dictation")
+        await provider_lifecycle.raise_if_key_rejected(user_id, exc.response, source="dictation")
         upstream_error_handler.raise_http_error(
             logger,
             exc,
@@ -193,7 +194,7 @@ async def generate_read_aloud_audio(text: str, voice: str | None = None, *, user
 
     request_id = get_context().get("request_id")
     headers = internal_service_headers(request_id)
-    headers.update(await providers.required_headers(user_id, ["openai"], kind="read_aloud"))
+    headers.update(await provider_delivery.required_headers(user_id, ["openai"], kind="read_aloud"))
     try:
         async with peer_client(settings.http.generation_timeout) as client:
             response = await upstream_error_handler.run_with_retries(
@@ -208,7 +209,7 @@ async def generate_read_aloud_audio(text: str, voice: str | None = None, *, user
             )
             response.raise_for_status()
     except httpx.HTTPStatusError as exc:
-        await providers.raise_if_key_rejected(user_id, exc.response, source="read_aloud")
+        await provider_lifecycle.raise_if_key_rejected(user_id, exc.response, source="read_aloud")
         upstream_error_handler.raise_http_error(
             logger,
             exc,

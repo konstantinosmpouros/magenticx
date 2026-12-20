@@ -307,7 +307,7 @@ So the bridge can record which durable checkpoint a run produced (for the next t
 
 ### The run's MCP access bundle (plan 46)
 
-Which MCP servers a run may open, and the credentials for them, travel beside the run config — never inside it. Every `/agents/{slug}/stream` and `/agents/{slug}/resume` body gets a **top-level** `mcp_access` field (`{"servers": [...]}`), built by `_mcp_access_field` in [`engine/inference/runs/manager.py`](../../magenticx/dialogue_bridge/engine/inference/runs/manager.py) from the run owner's registry and secrets (`engine/agents/mcp_access.py` `build_bundle`). The full rules are in [mcp-servers.md § Phase 5](mcp-servers.md); what matters for a run:
+Which MCP servers a run may open, and the credentials for them, travel beside the run config — never inside it. Every `/agents/{slug}/stream` and `/agents/{slug}/resume` body gets a **top-level** `mcp_access` field (`{"servers": [...]}`), built by `_mcp_access_field` in [`engine/inference/runs/legs.py`](../../magenticx/dialogue_bridge/engine/inference/runs/manager.py) from the run owner's registry and secrets (`engine/agents/mcp_access.py` `build_bundle`). The full rules are in [mcp-servers.md § Phase 5](mcp-servers.md); what matters for a run:
 
 | Rule | Detail |
 | --- | --- |
@@ -729,8 +729,8 @@ See [keys-and-providers](keys-and-providers.md).
 | Run creation and lineage | [magenticx/dialogue_bridge/engine/inference/runs/records.py](../../magenticx/dialogue_bridge/engine/inference/runs/records.py) | `create_inference_run_record()` |
 | Lineage validation | [magenticx/dialogue_bridge/engine/inference/history.py](../../magenticx/dialogue_bridge/engine/inference/history.py) | `resolve_inference_message_path()` |
 | Task lifecycle | [magenticx/dialogue_bridge/engine/inference/runs/manager.py](../../magenticx/dialogue_bridge/engine/inference/runs/manager.py) | `InferenceRunManager._run()` |
-| Stream loop | [magenticx/dialogue_bridge/engine/inference/runs/manager.py](../../magenticx/dialogue_bridge/engine/inference/runs/manager.py) | `InferenceRunManager._do_stream()` |
-| MCP access bundle per leg | [magenticx/dialogue_bridge/engine/inference/runs/manager.py](../../magenticx/dialogue_bridge/engine/inference/runs/manager.py) + [engine/agents/mcp_access.py](../../magenticx/dialogue_bridge/engine/agents/mcp_access.py) | `_mcp_access_field()`, `build_bundle()`, `default_ask_first()` |
+| Stream loop | [magenticx/dialogue_bridge/engine/inference/runs/legs.py](../../magenticx/dialogue_bridge/engine/inference/runs/legs.py) | `RunLegs._do_stream()` (inherited by `InferenceRunManager`) |
+| MCP access bundle per leg | [magenticx/dialogue_bridge/engine/inference/runs/legs.py](../../magenticx/dialogue_bridge/engine/inference/runs/legs.py) + [engine/agents/mcp_access.py](../../magenticx/dialogue_bridge/engine/agents/mcp_access.py) | `_mcp_access_field()`, `build_bundle()`, `default_ask_first()` |
 | MCP bundle intake (agents) | [magenticx/agents/router/inference.py](../../magenticx/agents/router/inference.py) + [utils/mcp_access.py](../../magenticx/agents/utils/mcp_access.py) | `_run_mcp_access()`, `take_mcp_access()`, `open_mcp_sessions()` |
 | Runtime accumulator | [magenticx/dialogue_bridge/engine/inference/runs/runtime.py](../../magenticx/dialogue_bridge/engine/inference/runs/runtime.py) | `InferenceRunRuntime.apply_event()` |
 | Terminal write | [magenticx/dialogue_bridge/engine/inference/runs/finish.py](../../magenticx/dialogue_bridge/engine/inference/runs/finish.py) | `_finish_run()` |

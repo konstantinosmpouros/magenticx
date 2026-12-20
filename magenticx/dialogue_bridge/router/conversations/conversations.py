@@ -46,7 +46,8 @@ from engine.conversations.sources import (
 from utils.http import encode_disposition
 from utils.citations import has_citation_markers
 from engine.conversations.file_branches import branch_of_path
-from engine.conversations.share_pdf import conversation_pdf_filename, render_conversation_pdf, select_scoped_messages
+from engine.conversations.share_pdf.scope import conversation_pdf_filename, select_scoped_messages
+from engine.conversations.share_pdf.document import render_conversation_pdf
 from engine.conversations.conversations import (
     _preview,
     build_message_lineage,

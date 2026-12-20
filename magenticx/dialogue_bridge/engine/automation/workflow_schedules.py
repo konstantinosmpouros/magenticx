@@ -18,7 +18,7 @@ materialisation its scheduler polls:
   scheduled tasks. Each fire re-reads the workflow upstream first: a deleted
   workflow drops the row, a spec whose schedule changed re-syncs it instead of
   firing. A fire is an ordinary run (``trigger_kind = 'schedule'``) through
-  :func:`engine.automation.workflow_runs.start_workflow_run`; while the workflow already
+  :func:`engine.automation.workflow_runs.starts.start_workflow_run`; while the workflow already
   has a live run the fire is recorded ``skipped``. A one-off is ``finished``
   once fired. A fire passes no inputs: the engine fills each of the spec's
   ``inputs`` from its default (a legacy ``inputs`` on the trigger config is
@@ -75,8 +75,9 @@ from engine.automation.schedule_fires import (
     execute_claim,
     insert_claimed_fire,
 )
-from engine.account.providers import block_code
-from engine.automation.workflow_runs import launch_or_fail, start_workflow_run
+from engine.account.providers.access import block_code
+from engine.automation.workflow_runs.manager import launch_or_fail
+from engine.automation.workflow_runs.starts import start_workflow_run
 from engine.automation.workflows import get_workflow
 
 # Optional at import, as in schema.automation.scheduled_tasks: on a bare host without

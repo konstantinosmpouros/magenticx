@@ -25,7 +25,7 @@ from sqlalchemy import event
 from sqlalchemy.dialects import postgresql
 
 from core.database import UserTable, WorkflowRunTable
-from engine.automation.workflow_runs import latest_runs_query
+from engine.automation.workflow_runs.queries import latest_runs_query
 
 T0 = datetime(2026, 11, 20, 9, 0, 0)
 IDS = ("wf-manual", "wf-scheduled", "wf-never")

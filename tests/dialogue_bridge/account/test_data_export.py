@@ -27,7 +27,12 @@ import httpx
 import pytest
 from pydantic import ValidationError
 
-import engine.account.data_export as data_export
+from engine.account.data_export import archive as export_archive
+from engine.account.data_export import limits as export_limits
+from engine.account.data_export import queries as export_queries
+from engine.account.data_export import stream as export_stream
+from engine.account.data_export import tokens as export_tokens
+from engine.account.data_export import upstream as export_upstream
 from engine.conversations.attachments import generate_docx_preview_token
 from core.database import AttachmentTable, BlobTable, ConversationShareTable, MessageTable, UserMcpServerTable, UserTable
 from core.settings import ExportSettings, settings
@@ -38,11 +43,12 @@ BLOB_BYTES = bytes(range(256)) * 9000  # ~2.3 MB, so it spans several slices
 @pytest.fixture(autouse=True)
 def _export_env(monkeypatch, session_factory):
     """Point the module at the test database, switch exports on, small pages."""
-    monkeypatch.setattr(data_export, "SessionLocal", session_factory)
+    for export_module in (export_limits, export_queries, export_archive, export_stream):
+        monkeypatch.setattr(export_module, "SessionLocal", session_factory)
     monkeypatch.setattr(settings.export, "enabled", True)
     monkeypatch.setattr(settings.export, "page_rows", 2)          # force real paging
     monkeypatch.setattr(settings.export, "chunk_bytes", 1024 * 1024)
-    data_export.SLOTS._leases.clear()
+    export_limits.SLOTS._leases.clear()
 
 
 #: A conversation's citation source, as the agents service lists it (plan 42).
@@ -84,7 +90,7 @@ def agents_upstream(monkeypatch):
 
     def install(frames=None, handler=None):
         transport = httpx.MockTransport(handler or _agents_handler(frames or AGENT_FRAMES))
-        monkeypatch.setattr(data_export.httpx, "AsyncClient",
+        monkeypatch.setattr(export_upstream.httpx, "AsyncClient",
                             lambda *a, **k: real(transport=transport, timeout=k.get("timeout")))
 
     install()
@@ -99,8 +105,8 @@ async def _seed(session_factory, user, agent):
         other = UserTable(username="someone-else", oidc_subject="oid-other", is_active=True)
         session.add(other)
         await session.flush()
-        conv = data_export.ConversationTable(user_id=from_db.id, agent_id=agent.id, title="Mine")
-        foreign = data_export.ConversationTable(user_id=other.id, agent_id=agent.id, title="NOT MINE")
+        conv = export_queries.ConversationTable(user_id=from_db.id, agent_id=agent.id, title="Mine")
+        foreign = export_queries.ConversationTable(user_id=other.id, agent_id=agent.id, title="NOT MINE")
         session.add_all([conv, foreign])
         await session.flush()
         msgs = [MessageTable(conversation_id=conv.id, sender="user" if i % 2 == 0 else "ai",
@@ -126,11 +132,11 @@ async def _seed(session_factory, user, agent):
 
 
 async def _collect(user_id, include_attachments=True):
-    claim = await data_export.claim_export(user_id)
+    claim = await export_limits.claim_export(user_id)
     assert claim is not None
-    assert data_export.SLOTS.try_acquire(user_id)
+    assert export_limits.SLOTS.try_acquire(user_id)
     out = bytearray()
-    async for chunk in data_export.stream_export(user_id, include_attachments=include_attachments, claim=claim):
+    async for chunk in export_stream.stream_export(user_id, include_attachments=include_attachments, claim=claim):
         out += chunk
     return bytes(out)
 
@@ -292,16 +298,16 @@ async def test_a_cut_upstream_stream_aborts_and_gives_the_cooldown_back(
     and the user's cooldown is restored so they can simply try again."""
     agents_upstream([{"op": "open", "path": "agents/agents.ndjson", "encoding": "utf-8"},
                      {"op": "data", "text": "partial"}])        # no close, no end
-    claim = await data_export.claim_export(seeded_user.id)
-    assert data_export.SLOTS.try_acquire(seeded_user.id)
+    claim = await export_limits.claim_export(seeded_user.id)
+    assert export_limits.SLOTS.try_acquire(seeded_user.id)
     out = bytearray()
-    with pytest.raises(data_export.ExportAborted):
-        async for chunk in data_export.stream_export(seeded_user.id, include_attachments=True, claim=claim):
+    with pytest.raises(export_archive.ExportAborted):
+        async for chunk in export_stream.stream_export(seeded_user.id, include_attachments=True, claim=claim):
             out += chunk
     with pytest.raises(zipfile.BadZipFile):
         zipfile.ZipFile(io.BytesIO(bytes(out)))
-    assert await data_export.claim_export(seeded_user.id) is not None    # cooldown given back
-    assert data_export.SLOTS.try_acquire(seeded_user.id)                  # slot released
+    assert await export_limits.claim_export(seeded_user.id) is not None    # cooldown given back
+    assert export_limits.SLOTS.try_acquire(seeded_user.id)                  # slot released
 
 
 # ---------------------------------------------------------------------------
@@ -309,16 +315,16 @@ async def test_a_cut_upstream_stream_aborts_and_gives_the_cooldown_back(
 # ---------------------------------------------------------------------------
 @pytest.mark.asyncio
 async def test_the_cooldown_admits_one_export_per_window(seeded_user):
-    first = await data_export.claim_export(seeded_user.id)
+    first = await export_limits.claim_export(seeded_user.id)
     assert first is not None
-    assert await data_export.claim_export(seeded_user.id) is None
-    status = await data_export.export_status(seeded_user.id)
+    assert await export_limits.claim_export(seeded_user.id) is None
+    status = await export_limits.export_status(seeded_user.id)
     assert status["enabled"] is True and status["availableAt"] is not None
 
 
 @pytest.mark.asyncio
 async def test_two_racing_claims_cannot_both_win(seeded_user):
-    results = await asyncio.gather(*(data_export.claim_export(seeded_user.id) for _ in range(5)))
+    results = await asyncio.gather(*(export_limits.claim_export(seeded_user.id) for _ in range(5)))
     assert sum(1 for r in results if r is not None) == 1
 
 
@@ -330,7 +336,7 @@ async def test_an_expired_cooldown_frees_the_slot(session_factory, seeded_user):
             minutes=settings.export.cooldown_minutes + 1
         )
         await session.commit()
-    assert await data_export.claim_export(seeded_user.id) is not None
+    assert await export_limits.claim_export(seeded_user.id) is not None
 
 
 def test_exports_are_on_by_default():
@@ -348,7 +354,7 @@ def test_the_cooldown_defaults_to_one_week_and_is_bounded():
 
 def test_slots_bound_concurrency_and_one_per_user(monkeypatch):
     monkeypatch.setattr(settings.export, "max_concurrent", 2)
-    slots = data_export._ExportSlots()
+    slots = export_limits._ExportSlots()
     assert slots.try_acquire("a") and not slots.try_acquire("a")       # one per user
     assert slots.try_acquire("b") and not slots.try_acquire("c")       # two in total
     slots.release("a")
@@ -356,14 +362,14 @@ def test_slots_bound_concurrency_and_one_per_user(monkeypatch):
 
 
 def test_a_lease_whose_stream_never_ran_expires_a_stall_timeout_later():
-    slots = data_export._ExportSlots()
+    slots = export_limits._ExportSlots()
     assert slots.try_acquire("a")
     slots._leases["a"] -= settings.export.stall_seconds + 120           # an abandoned lease
     assert slots.try_acquire("a")
 
 
 def test_a_moving_export_keeps_its_lease():
-    slots = data_export._ExportSlots()
+    slots = export_limits._ExportSlots()
     assert slots.try_acquire("a")
     slots._leases["a"] -= settings.export.stall_seconds + 120
     slots.touch("a")                                                     # data just flowed
@@ -377,11 +383,11 @@ async def test_an_export_is_paced_only_when_ahead_of_its_cap(monkeypatch):
     async def fake_sleep(seconds):
         slept.append(seconds)
 
-    monkeypatch.setattr(data_export.asyncio, "sleep", fake_sleep)
+    monkeypatch.setattr(export_limits.asyncio, "sleep", fake_sleep)
     monkeypatch.setattr(settings.export, "max_bytes_per_second", 10 * 1024 * 1024)
-    now = data_export.time.monotonic()
-    await data_export._pace(10 * 1024 * 1024, now)        # 10 MiB in no time: owes ~1 s
-    await data_export._pace(10 * 1024 * 1024, now - 5)    # already slower than the cap
+    now = export_limits.time.monotonic()
+    await export_limits._pace(10 * 1024 * 1024, now)        # 10 MiB in no time: owes ~1 s
+    await export_limits._pace(10 * 1024 * 1024, now - 5)    # already slower than the cap
     assert len(slept) == 1 and 0.9 < slept[0] <= 1.0
 
 
@@ -404,7 +410,7 @@ async def test_a_client_that_stops_reading_is_cut_off_and_the_stream_closed(monk
         if message["type"] == "http.response.body":
             await asyncio.Event().wait()                                 # the client never reads
 
-    response = data_export.StallGuardedStreamingResponse(_body(closed), media_type="application/zip")
+    response = export_stream.StallGuardedStreamingResponse(_body(closed), media_type="application/zip")
     await asyncio.wait_for(response.stream_response(send), timeout=2)
 
     assert closed == [True]                                              # finally ran: slot + cooldown freed
@@ -420,7 +426,7 @@ async def test_a_reading_client_gets_the_whole_stream(monkeypatch):
     async def send(message):
         sent.append(message)
 
-    response = data_export.StallGuardedStreamingResponse(_body(closed), media_type="application/zip")
+    response = export_stream.StallGuardedStreamingResponse(_body(closed), media_type="application/zip")
     await response.stream_response(send)
 
     assert [m.get("body") for m in sent[1:]] == [b"one", b"two", b""]
@@ -428,19 +434,19 @@ async def test_a_reading_client_gets_the_whole_stream(monkeypatch):
 
 
 def test_the_download_token_is_bound_to_user_kind_and_time():
-    token = data_export.mint_export_token("u1", True, now=1000)
-    assert data_export.verify_export_token(token, "u1", now=1001) is True
-    assert data_export.verify_export_token(data_export.mint_export_token("u1", False, now=1000), "u1", now=1001) is False
-    assert data_export.verify_export_token(token, "someone-else", now=1001) is None
-    assert data_export.verify_export_token(token, "u1", now=1000 + settings.export.token_ttl_seconds + 1) is None
-    assert data_export.verify_export_token(token[:-2] + "AA", "u1", now=1001) is None
-    assert data_export.verify_export_token("not-a-token", "u1") is None
+    token = export_tokens.mint_export_token("u1", True, now=1000)
+    assert export_tokens.verify_export_token(token, "u1", now=1001) is True
+    assert export_tokens.verify_export_token(export_tokens.mint_export_token("u1", False, now=1000), "u1", now=1001) is False
+    assert export_tokens.verify_export_token(token, "someone-else", now=1001) is None
+    assert export_tokens.verify_export_token(token, "u1", now=1000 + settings.export.token_ttl_seconds + 1) is None
+    assert export_tokens.verify_export_token(token[:-2] + "AA", "u1", now=1001) is None
+    assert export_tokens.verify_export_token("not-a-token", "u1") is None
 
 
 def test_a_docx_preview_token_is_not_an_export_token():
     """Both are signed with the same key; the purpose tag keeps them apart."""
     docx = generate_docx_preview_token("blob-1", "application/pdf", settings.session.token_secret.get_secret_value())
-    assert data_export.verify_export_token(docx, "blob-1") is None
+    assert export_tokens.verify_export_token(docx, "blob-1") is None
 
 
 # ---------------------------------------------------------------------------
@@ -458,7 +464,7 @@ async def test_routes_refuse_while_exports_are_off(client, seeded_user, monkeypa
 @pytest.mark.asyncio
 async def test_a_token_is_refused_during_the_cooldown(client, seeded_user):
     assert (await client.post(f"/v1/export/{seeded_user.id}/token", json={})).status_code == 200
-    await data_export.claim_export(seeded_user.id)
+    await export_limits.claim_export(seeded_user.id)
     refused = await client.post(f"/v1/export/{seeded_user.id}/token", json={})
     assert refused.status_code == 429 and int(refused.headers["Retry-After"]) > 0
 
@@ -467,7 +473,7 @@ async def test_a_token_is_refused_during_the_cooldown(client, seeded_user):
 async def test_a_bad_download_token_is_refused_and_costs_no_cooldown(client, seeded_user):
     bad = await client.get(f"/v1/export/{seeded_user.id}/download", params={"token": "x" * 40})
     assert bad.status_code == 403
-    assert (await data_export.export_status(seeded_user.id))["availableAt"] is None
+    assert (await export_limits.export_status(seeded_user.id))["availableAt"] is None
 
 
 @pytest.mark.asyncio

@@ -76,7 +76,7 @@ from engine.inference.composer_queue import pending_queue_conversations, send_qu
 from engine.inference.channel import publish_run_started
 from engine.inference.runs.manager import inference_run_manager
 from engine.inference.runs.finish import register_run_finished_hook
-from engine.account.providers import block_code
+from engine.account.providers.access import block_code
 from engine.inference.start import create_run_and_respond
 from utils.validators import load_conversation_full
 

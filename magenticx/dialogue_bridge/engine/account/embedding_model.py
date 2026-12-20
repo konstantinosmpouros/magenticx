@@ -32,7 +32,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.database import ConversationTable, MessageEmbeddingTable, MessageTable, UserProviderTable
 from core.logging import get_logger, hash_identifier
-from engine.account import providers
+from engine.account.providers import lifecycle as provider_lifecycle
+from engine.account.providers import offering as provider_offering
+from engine.account.providers import records as provider_records
 from engine.agents import model_availability
 from schema import EmbeddingModelChoiceOut, EmbeddingModelOption, EmbeddingModelProvider
 
@@ -51,11 +53,11 @@ def _option(row: dict) -> EmbeddingModelOption:
 
 async def embedding_options(db: AsyncSession, user_id: str) -> list[EmbeddingModelProvider]:
     """Per active provider that offers any, the embedding models its key listed, newest first."""
-    active = await providers.active_provider_models(db, user_id)
+    active = await provider_records.active_provider_models(db, user_id)
     if not active:
         return []
     catalog = await model_availability.user_catalog(db, user_id)
-    names = await providers.provider_names(db, user_id)
+    names = await provider_records.provider_names(db, user_id)
     groups: list[EmbeddingModelProvider] = []
     for provider_id, listed in active.items():
         rows = model_availability.offered_rows(catalog, provider_id, listed, "embedding")
@@ -101,7 +103,7 @@ async def _describe(db: AsyncSession, user_id: str, groups: list[EmbeddingModelP
     if row is None:
         return EmbeddingModelChoiceOut(state="unset", providers=groups)
     offered = {model.spec for group in groups for model in group.models}
-    reason = model_availability.unavailable_reason(providers.provider_state(row), row.embedding_model, offered)
+    reason = model_availability.unavailable_reason(provider_records.provider_state(row), row.embedding_model, offered)
     return EmbeddingModelChoiceOut(
         spec=row.embedding_model,
         provider=row.provider_id,
@@ -129,7 +131,7 @@ async def _set_choice(db: AsyncSession, user_id: str, spec: str) -> None:
     await db.execute(
         update(UserProviderTable)
         .where(UserProviderTable.user_id == user_id,
-               UserProviderTable.provider_id == providers.provider_of_spec(spec))
+               UserProviderTable.provider_id == provider_offering.provider_of_spec(spec))
         .values(embedding_model=spec)
     )
     stale = (
@@ -164,7 +166,7 @@ async def choose(db: AsyncSession, user_id: str, spec: str) -> EmbeddingModelCho
     current = await _choice_row(db, user_id)
     if current is not None and current.embedding_model == spec:
         return await embedding_choice(db, user_id)
-    await providers.require_offered(db, user_id, providers.provider_of_spec(spec) or "")
+    await provider_offering.require_offered(db, user_id, provider_offering.provider_of_spec(spec) or "")
     groups = await embedding_options(db, user_id)
     if spec not in {model.spec for group in groups for model in group.models}:
         raise HTTPException(
@@ -212,7 +214,7 @@ async def auto_choose(db: AsyncSession, user_id: str, provider_id: str) -> str |
     """
     if provider_id not in PREFERRED_EMBEDDING_PROVIDERS or await _choice_row(db, user_id) is not None:
         return None
-    if providers.provider_state(await providers.provider_row(db, user_id, provider_id)) != "active":
+    if provider_records.provider_state(await provider_records.provider_row(db, user_id, provider_id)) != "active":
         return None
     groups = await _options_or_none(db, user_id) or []
     group = next((g for g in groups if g.id == provider_id), None)
@@ -224,7 +226,7 @@ async def auto_choose(db: AsyncSession, user_id: str, provider_id: str) -> str |
 
 
 async def remove_provider(db: AsyncSession, user_id: str, provider_id: str) -> str | None:
-    """Remove a provider (``providers.remove_provider``) and keep conversation search on if another can embed.
+    """Remove a provider (``provider_lifecycle.remove_provider``) and keep conversation search on if another can embed.
 
     The choice lives on the removed row, so it goes with it. When that row
     held it, the next active provider that offers an embedding model takes
@@ -235,7 +237,7 @@ async def remove_provider(db: AsyncSession, user_id: str, provider_id: str) -> s
     """
     current = await _choice_row(db, user_id)
     held = current is not None and current.provider_id == provider_id
-    await providers.remove_provider(db, user_id, provider_id)
+    await provider_lifecycle.remove_provider(db, user_id, provider_id)
     if not held:
         return None
     groups = await _options_or_none(db, user_id) or []

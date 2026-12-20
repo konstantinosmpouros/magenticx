@@ -55,7 +55,7 @@ from engine.conversations.conversations import init_message
 from engine.inference.channel import publish_queue, publish_run_started
 from engine.inference.runs.state import ACTIVE_RUN_STATUSES
 from engine.inference.runs.manager import inference_run_manager
-from engine.account.providers import block_code
+from engine.account.providers.access import block_code
 from engine.inference.start import start_inference_flow
 from engine.inference.steering import INTERJECTION_KIND, clear_doorbell, ring_doorbell, steerable
 

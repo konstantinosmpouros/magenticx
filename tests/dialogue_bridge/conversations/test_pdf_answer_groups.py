@@ -10,7 +10,8 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from types import SimpleNamespace
 
-from engine.conversations.share_pdf import _answer_with_question, _markdown_blocks, conversation_turns
+from engine.conversations.share_pdf.scope import _answer_with_question, conversation_turns
+from engine.conversations.share_pdf.markdown import _markdown_blocks
 
 T0 = datetime(2026, 11, 13, 10, 0, tzinfo=UTC)
 

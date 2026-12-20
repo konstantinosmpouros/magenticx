@@ -74,7 +74,7 @@ from core.http.peers import peer_client
 from core.settings import settings
 from engine.account.status import open_deletion
 from engine.account.auth import revoke_all_sessions
-from engine.account.providers import purge_user as purge_user_providers
+from engine.account.providers.export import purge_user as purge_user_providers
 from engine.account.user_secrets import purge_user as purge_user_secrets
 from engine.agents.mcp_oauth import revoke_all_for_user as revoke_mcp_oauth
 

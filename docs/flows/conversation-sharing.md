@@ -12,7 +12,7 @@ flowchart LR
     nginx --> bridge["dialogue_bridge :8002"]
     bridge -->|"SELECT/INSERT/UPDATE"| pg[("chat_postgres<br/>conversation_shares<br/>conversation_reports")]
     bridge -->|"build snapshot"| snap["snapshot builder<br/>(engine/conversations/conversations.py)"]
-    bridge -->|"render PDF"| pdf["PDF renderer<br/>(engine/conversations/share_pdf.py)"]
+    bridge -->|"render PDF"| pdf["PDF renderer<br/>(engine/conversations/share_pdf/)"]
 ```
 
 ---
@@ -283,7 +283,7 @@ The original shared conversation is never mutated. After the response, the front
 
 ## Phase 6 — PDF Export
 
-The PDF renderer (`engine/conversations/share_pdf.py`) is a custom in-house builder — no third-party PDF library.
+The PDF renderer (`engine/conversations/share_pdf/`) is a custom in-house builder — no third-party PDF library.
 
 **What the PDF contains:**
 
@@ -366,7 +366,7 @@ There are no endpoints to list or resolve reports via the public API. Report man
 | Shared inference continuation | [magenticx/dialogue_bridge/engine/inference/start.py](../../magenticx/dialogue_bridge/engine/inference/start.py) | `mode == "shared_continue"` |
 | Owner share endpoints | [magenticx/dialogue_bridge/router/conversations/conversations.py](../../magenticx/dialogue_bridge/router/conversations/conversations.py) | `shareConversation()`, `revokeConversationShare()`, `getConversationShares()`, `exportConversationPdf()` |
 | Snapshot builder | [magenticx/dialogue_bridge/engine/conversations/conversations.py](../../magenticx/dialogue_bridge/engine/conversations/conversations.py) | `build_share_snapshot()`, `build_message_lineage()`, `clone_branch_to_conversation()` |
-| Scoped message selection + PDF | [magenticx/dialogue_bridge/engine/conversations/share_pdf.py](../../magenticx/dialogue_bridge/engine/conversations/share_pdf.py) | `select_scoped_messages()`, `render_conversation_pdf()`, `_PdfDocument`, `_FontRegistry` |
+| Scoped message selection + PDF | [magenticx/dialogue_bridge/engine/conversations/share_pdf/](../../magenticx/dialogue_bridge/engine/conversations/share_pdf/) | `select_scoped_messages()`, `render_conversation_pdf()`, `_PdfDocument`, `_FontRegistry` |
 | Pydantic schemas | [magenticx/dialogue_bridge/schema/conversations/sharing.py](../../magenticx/dialogue_bridge/schema/conversations/sharing.py) | `ConversationShareIn`, `ConversationShareResponse`, `SharedConversationDetail` |
 | Frontend API calls | [magenticx/agentic_ui/src/shared/lib/api/](../../magenticx/agentic_ui/src/shared/lib/api/) | `shareConversation()`, `revokeSharedConversationLink()`, `getSharedConversation()`, `startInference()`, `downloadConversationPdfExport()` |
 | Frontend types | [magenticx/agentic_ui/src/shared/lib/types/](../../magenticx/agentic_ui/src/shared/lib/types/) | `ConversationShareMode`, `ConversationShareResponse`, `SharedConversationDetail` |

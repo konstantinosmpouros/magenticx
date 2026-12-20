@@ -36,9 +36,11 @@ import pytest
 from sqlalchemy import select
 
 import engine.account.deletion as account_deletion
-import engine.account.data_export as data_export
+from engine.account.data_export import archive as export_archive
+from engine.account.data_export import limits as export_limits
+from engine.account.data_export import queries as export_queries
+from engine.account.data_export import stream as export_stream
 import engine.automation.schedule_fires as schedule_fires
-import engine.automation.workflow_runs as workflow_runs
 import engine.automation.workflow_schedules as workflow_schedules
 from core.database import (
     AccountDeletionTable,
@@ -47,7 +49,12 @@ from core.database import (
     WorkflowScheduleTable,
 )
 from core.settings import settings
-from engine.automation.workflow_runs import workflow_run_manager
+from engine.automation.workflow_runs import transitions as run_transitions
+from engine.automation.workflow_runs import manager as run_manager
+from engine.automation.workflow_runs import upstream as run_upstream
+from engine.automation.workflow_runs import live_stream as run_live_stream
+from engine.automation.workflow_runs import watchdog as run_watchdog
+from engine.automation.workflow_runs.manager import workflow_run_manager
 
 WF_ID = "wf-sched-1"
 STREAM_PATH = "/workflows/runs/stream"
@@ -107,7 +114,8 @@ def _finishing_leg(run_id: str) -> list[dict[str, Any]]:
 
 @pytest.fixture(autouse=True)
 def _env(monkeypatch, session_factory):
-    monkeypatch.setattr(workflow_runs, "SessionLocal", session_factory)
+    for run_module in (run_transitions, run_manager, run_upstream, run_live_stream, run_watchdog):
+        monkeypatch.setattr(run_module, "SessionLocal", session_factory)
     monkeypatch.setattr(workflow_schedules, "SessionLocal", session_factory)
     monkeypatch.setattr(schedule_fires, "SessionLocal", session_factory)
     monkeypatch.setattr(settings.workflows, "persist_batch_size", 3)
@@ -598,8 +606,9 @@ async def test_dropping_a_workflow_schedule_drops_its_fires(client, upstream, se
 async def test_account_purge_and_export_include_schedules(client, upstream, seeded_user, session_factory, monkeypatch):
     await _publish(client, seeded_user)
 
-    monkeypatch.setattr(data_export, "SessionLocal", session_factory)
-    rows = [r async for r in data_export._workflow_schedule_rows(seeded_user.id)]
+    for export_module in (export_limits, export_queries, export_archive, export_stream):
+        monkeypatch.setattr(export_module, "SessionLocal", session_factory)
+    rows = [r async for r in export_queries._workflow_schedule_rows(seeded_user.id)]
     assert [r["workflow_id"] for r in rows] == [WF_ID]
     assert rows[0]["schedule_spec"] == {"interval_seconds": 3600} and "user_id" not in rows[0]
 

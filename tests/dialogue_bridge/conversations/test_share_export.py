@@ -9,22 +9,23 @@ from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 
 import router.conversations.conversations as conversations_router
-import engine.conversations.share_pdf as share_export
+from engine.conversations.share_pdf import document as share_pdf_document
 from core.database import AgentTable, AttachmentTable, ConversationTable, MessageTable
-from engine.conversations.share_pdf import (
-    _FontRegistry,
-    _UnicodeFont,
+from engine.conversations.share_pdf.fonts import _FontRegistry, _UnicodeFont
+from engine.conversations.share_pdf.markdown import (
     _clean_inline_markdown,
     _clean_text,
     _is_table_separator,
     _markdown_blocks,
-    _messages_from_branch_path,
     _split_table_row,
     _wrap_text,
+)
+from engine.conversations.share_pdf.scope import (
+    _messages_from_branch_path,
     conversation_pdf_filename,
-    render_conversation_pdf,
     select_scoped_messages,
 )
+from engine.conversations.share_pdf.document import render_conversation_pdf
 
 
 def utcnow() -> datetime:
@@ -454,7 +455,7 @@ def test_render_conversation_pdf_unicode_and_fallback_glyphs():
 
 
 def test_render_conversation_pdf_without_logo(monkeypatch):
-    monkeypatch.setattr(share_export, "_load_logo", lambda: None)
+    monkeypatch.setattr(share_pdf_document, "_load_logo", lambda: None)
     conv = _conv()
     ai = _msg(sender="ai", content="No logo path exercised.", message_id="a1")
     pdf = render_conversation_pdf(conv, [ai], "full")

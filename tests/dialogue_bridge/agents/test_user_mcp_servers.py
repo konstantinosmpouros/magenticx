@@ -45,7 +45,11 @@ from core.database import (
     UserSecretTable,
     UserTable,
 )
-from engine.account import data_export, user_secrets
+from engine.account import user_secrets
+from engine.account.data_export import archive as export_archive
+from engine.account.data_export import limits as export_limits
+from engine.account.data_export import queries as export_queries
+from engine.account.data_export import stream as export_stream
 from engine.agents import mcp_registry, mcp_sweep
 from engine.agents.mcp_access import default_ask_first, user_server_tool_keys
 from engine.agents.mcp_probe import probe_server
@@ -800,8 +804,9 @@ async def test_the_export_lists_servers_and_tool_names_without_secrets(
     await mcp_session.window()
     await client.post(_base(seeded_user.id), json={
         "name": "Open", "url": "https://tools.example.com/mcp", "authorization_token": TOKEN})
-    monkeypatch.setattr(data_export, "SessionLocal", session_factory)
-    rows = [row async for row in data_export._mcp_server_rows(seeded_user.id)]
+    for export_module in (export_limits, export_queries, export_archive, export_stream):
+        monkeypatch.setattr(export_module, "SessionLocal", session_factory)
+    rows = [row async for row in export_queries._mcp_server_rows(seeded_user.id)]
     assert len(rows) == 1
     exported = rows[0]
     assert (exported["server_id"], exported["kind"], exported["url"], exported["auth_type"]) == (
