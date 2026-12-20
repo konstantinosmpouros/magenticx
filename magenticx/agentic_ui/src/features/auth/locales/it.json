@@ -45,7 +45,22 @@
     "legal": "Note legali",
     "terms": "Termini e condizioni",
     "privacy": "Informativa sulla privacy",
-    "language": "Lingua"
+    "language": "Lingua",
+    "options": "Opzioni di accesso",
+    "loadingOptions": "Caricamento delle opzioni di accesso",
+    "signInWith": "Accedi con {{label}}",
+    "signInSso": "Accedi con single sign-on",
+    "redirectingTo": "Reindirizzamento a {{label}}…",
+    "redirectingSso": "Reindirizzamento…",
+    "subtitleNeutral": "Usa l'account della tua organizzazione per continuare.",
+    "subtitleAddNeutral": "Scegli l'account da aggiungere. Resterai connesso a questo.",
+    "secureNeutral": "Single sign-on sicuro tramite la tua organizzazione",
+    "ssoTitleNeutral": "Accesso",
+    "ssoNeutral": {
+      "failed": "L'accesso non è stato completato. Riprova.",
+      "denied": "Questo account non è autorizzato ad accedere a mAgenticX. Contatta un amministratore per richiedere l'accesso.",
+      "conflict": "Questo account corrisponde a un account esistente non ancora collegato. Contatta un amministratore."
+    }
   },
   "accountLimit": {
     "title": "Scegli un account da disconnettere",

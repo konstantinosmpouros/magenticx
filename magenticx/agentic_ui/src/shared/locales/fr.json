@@ -498,7 +498,13 @@
       "workflowSRunsCouldNot": "Les exécutions du workflow n’ont pas pu être chargées.",
       "workflowsCouldNotLoaded": "Vos workflows n’ont pas pu être chargés.",
       "youExportedDataRecentlyPlease": "Vous avez exporté vos données récemment. Veuillez réessayer plus tard.",
-      "youHave10CustomServers": "Vous avez déjà 10 serveurs personnalisés. Retirez-en un pour en ajouter un autre."
+      "youHave10CustomServers": "Vous avez déjà 10 serveurs personnalisés. Retirez-en un pour en ajouter un autre.",
+      "failedLoadSignInOptions": "Impossible de charger les options de connexion",
+      "failedLoadSignInMethods": "Impossible de charger les méthodes de connexion",
+      "failedLinkSignInMethod": "Impossible de commencer l’association de la méthode de connexion",
+      "failedRemoveSignInMethod": "Impossible de retirer la méthode de connexion",
+      "signInProviderUnavailable": "Ce fournisseur de connexion n’est plus disponible.",
+      "signInMethodCannotLink": "Cette méthode de connexion est déjà associée, ou vous avez atteint le maximum."
     }
   },
   "lib": {

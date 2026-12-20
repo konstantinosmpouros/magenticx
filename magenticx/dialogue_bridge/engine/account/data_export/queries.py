@@ -31,6 +31,7 @@ from core.database import (
     WorkflowScheduleTable,
     WorkflowTriggerTable,
 )
+from core.database.models import UserIdentityTable
 from core.settings import settings
 from engine.account.data_export.columns import (
     _ATTACHMENTS,
@@ -41,6 +42,7 @@ from engine.account.data_export.columns import (
     _MESSAGES,
     _MODEL_OVERRIDES,
     _SCHEDULE_FIRES,
+    _SIGN_IN_METHODS,
     _TOOL_USAGE,
     _WORKFLOW_RUN_EVENTS,
     _WORKFLOW_RUNS,
@@ -97,6 +99,12 @@ async def _model_server_rows(user_id: str) -> AsyncIterator[dict]:
     base = select(*provider_export.EXPORT_SERVER_COLUMNS).where(UserModelServerTable.user_id == user_id)
     async for row in _pages(_by_id(base, UserModelServerTable.id), lambda r: (r["id"],)):
         yield row
+
+
+def _sign_in_method_rows(user_id: str) -> AsyncIterator[dict]:
+    """The account's linked sign-in methods, keyset-paged on the primary key."""
+    base = select(*_SIGN_IN_METHODS).where(UserIdentityTable.user_id == user_id)
+    return _pages(_by_id(base, UserIdentityTable.id), lambda r: (r["id"],))
 
 
 def _model_override_rows(user_id: str) -> AsyncIterator[dict]:

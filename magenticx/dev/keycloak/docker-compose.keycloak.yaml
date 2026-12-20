@@ -1,5 +1,7 @@
-# Local Keycloak as the identity provider (plan 55): an override for the local
-# stack, never used on Dennis. Run setup.py first, then from the repo root:
+# Local Keycloak as two more identity providers next to Entra (plan 55): an
+# override for the local stack, never used on Dennis. Keycloak's two realms are
+# two separate IdPs to the bridge (`keycloak`, `partner`), enough to sign in
+# with one and link the other. Run setup.py first, then from the repo root:
 #
 #   docker-compose -p magenticx -f magenticx/docker-compose.yaml \
 #     -f magenticx/dev/keycloak/docker-compose.keycloak.yaml up -d --no-deps keycloak dialogue_bridge
@@ -25,6 +27,7 @@ services:
       - ./dev/keycloak/.local/keycloak.env
     volumes:
       - ./dev/keycloak/.local/realm.json:/opt/keycloak/data/import/magenticx-realm.json:ro
+      - ./dev/keycloak/.local/realm-partner.json:/opt/keycloak/data/import/partner-realm.json:ro
       - ./dev/keycloak/.local/tls.crt:/opt/keycloak/conf/tls/tls.crt:ro
       - ./dev/keycloak/.local/tls.key:/opt/keycloak/conf/tls/tls.key:ro
     ports:
@@ -38,14 +41,23 @@ services:
 
   dialogue_bridge:
     environment:
-      - IDENTITY_PROVIDER=oidc
-      - OIDC_ISSUER=https://keycloak.localhost:18443/realms/magenticx
-      - OIDC_CLIENT_ID=magenticx-bridge
-      - OIDC_CLIENT_SECRET_FILE=/run/keycloak/client_secret
-      - OIDC_REDIRECT_URI=http://localhost:8050/api/v1/auth/oidc/callback
-      - OIDC_ALLOWED_GROUPS=magenticx-users
+      # Entra stays first (its ENTRA_* come from .env); the two realms follow.
+      - IDENTITY_PROVIDERS=entra,keycloak,partner
+      - OIDC_KEYCLOAK_LABEL=Keycloak
+      - OIDC_KEYCLOAK_ISSUER=https://keycloak.localhost:18443/realms/magenticx
+      - OIDC_KEYCLOAK_CLIENT_ID=magenticx-bridge
+      - OIDC_KEYCLOAK_CLIENT_SECRET_FILE=/run/keycloak/client_secret
+      - OIDC_KEYCLOAK_REDIRECT_URI=http://localhost:8050/api/v1/auth/oidc/callback
+      - OIDC_KEYCLOAK_ALLOWED_GROUPS=magenticx-users
+      - OIDC_PARTNER_LABEL=Partner SSO
+      - OIDC_PARTNER_ISSUER=https://keycloak.localhost:18443/realms/partner
+      - OIDC_PARTNER_CLIENT_ID=magenticx-bridge
+      - OIDC_PARTNER_CLIENT_SECRET_FILE=/run/keycloak/partner_client_secret
+      - OIDC_PARTNER_REDIRECT_URI=http://localhost:8050/api/v1/auth/oidc/callback
+      - OIDC_PARTNER_ALLOWED_GROUPS=magenticx-users
       # The public CAs plus the throwaway Keycloak CA (httpx reads SSL_CERT_FILE).
       - SSL_CERT_FILE=/run/keycloak/ca-bundle.pem
     volumes:
       - ./dev/keycloak/.local/client_secret:/run/keycloak/client_secret:ro
+      - ./dev/keycloak/.local/partner_client_secret:/run/keycloak/partner_client_secret:ro
       - ./dev/keycloak/.local/ca-bundle.pem:/run/keycloak/ca-bundle.pem:ro

@@ -354,7 +354,7 @@
   },
   "security": {
     "session": "Sesión",
-    "signedIn": "Sesión iniciada con Microsoft",
+    "signedIn": "Sesión iniciada",
     "signedInHint": "La sesión dura hasta 20 días · se cierra tras 12 días sin uso",
     "since": "Desde el {{date}}",
     "logOutHere": "Cerrar sesión en este dispositivo",
@@ -366,7 +366,35 @@
     "confirmTitle": "¿Cerrar sesión en todos los dispositivos?",
     "confirmBody": "Se cerrará la sesión en todos los navegadores y dispositivos conectados a esta cuenta, incluido este. Tendrás que volver a iniciar sesión.",
     "failedTitle": "No se pudieron cerrar todas las sesiones",
-    "failedBody": "Tus sesiones no han cambiado. Inténtalo de nuevo."
+    "failedBody": "Tus sesiones no han cambiado. Inténtalo de nuevo.",
+    "methods": {
+      "title": "Métodos de inicio de sesión",
+      "loading": "Cargando métodos de inicio de sesión",
+      "loadFailed": "No se pudieron cargar tus métodos de inicio de sesión.",
+      "primary": "Principal",
+      "linkedOn": "Vinculado el {{date}}",
+      "lastUsed": "Último uso: {{date}}",
+      "remove": "Quitar",
+      "removeLabel": "Quitar el inicio de sesión con {{label}}",
+      "confirmTitle": "¿Quitar {{label}}?",
+      "confirmBody": "Ya no podrás iniciar sesión en esta cuenta con {{label}}. Puedes volver a vincularlo más tarde.",
+      "removed": "Método de inicio de sesión quitado",
+      "removeFailed": "No se pudo quitar el método de inicio de sesión",
+      "linkTitle": "Vincular otro método de inicio de sesión",
+      "linkHint": "Inicia sesión en esta misma cuenta con otro proveedor. Iniciarás sesión allí una vez para demostrar que eres tú.",
+      "linkLimit": "Has vinculado el máximo de métodos de inicio de sesión permitidos ({{max}}). Quita uno para vincular otro.",
+      "link": "Vincular {{label}}",
+      "linkStartFailed": "No se pudo empezar a vincular {{label}}",
+      "linkDone": "Método de inicio de sesión vinculado",
+      "linkFailedTitle": "No se vinculó el método de inicio de sesión",
+      "linkFailedReason": {
+        "denied": "Esa cuenta no tiene permiso para iniciar sesión aquí.",
+        "inUse": "Esa cuenta ya pertenece a otra cuenta de mAgenticX.",
+        "already": "Ese método de inicio de sesión ya está vinculado a tu cuenta.",
+        "mismatch": "Se cerró tu sesión o cambiaste de cuenta antes de que terminara la vinculación.",
+        "failed": "La vinculación no terminó. Inténtalo de nuevo."
+      }
+    }
   },
   "general": {
     "theme": "Tema",

@@ -27,6 +27,7 @@ from core.database import (
     WorkflowScheduleTable,
     WorkflowTriggerTable,
 )
+from core.database.models import UserIdentityTable
 
 # Allowlists, not SELECT *: a column added to any of these tables later is NOT
 # exported until someone adds it here — so a future secret can never ship in an
@@ -189,6 +190,14 @@ _WORKFLOW_RUN_EVENTS = (
     WorkflowRunEventTable.node_id, WorkflowRunEventTable.execution_id,
     WorkflowRunEventTable.parent_execution_id, WorkflowRunEventTable.payload,
     WorkflowRunEventTable.created_at,
+)
+
+#: The other sign-in methods linked to the account: which IdP, its email, when
+#: linked and last used. The issuer and subject are the IdP's identifiers for
+#: the person, not secrets, but they mean nothing to them and stay out.
+_SIGN_IN_METHODS = (
+    UserIdentityTable.id, UserIdentityTable.provider, UserIdentityTable.email,
+    UserIdentityTable.created_at, UserIdentityTable.last_used_at,
 )
 
 #: The per-agent model choices (plan 47): which model the user runs each slot on.

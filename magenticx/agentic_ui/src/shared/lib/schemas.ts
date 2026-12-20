@@ -1758,6 +1758,80 @@ export const AccountListSchema = z.record(z.string(), z.unknown()).transform((ra
 export type AccountList = z.infer<typeof AccountListSchema>;
 
 // ---------------------------------------------------------------------------
+// Sign-in providers and linked sign-in methods
+// ---------------------------------------------------------------------------
+// The bridge can run several identity providers at once (Microsoft Entra and
+// any OpenID Connect IdP), and an account may link extra sign-in methods to
+// itself while signed in — never merged by email. `kind` only picks the look:
+// "entra" wears Microsoft's mark, everything else a neutral one, so an unknown
+// kind reads as null and is never shown as Microsoft.
+const signInKind = (value: unknown): "entra" | "oidc" | null =>
+  value === "entra" || value === "oidc" ? value : null;
+
+export const SignInProviderSchema = z.record(z.string(), z.unknown()).transform((raw) => {
+  const id = typeof raw.id === "string" ? raw.id : "";
+  return {
+    id,
+    label: typeof raw.label === "string" && raw.label.trim() ? raw.label.trim() : id,
+    kind: signInKind(raw.kind),
+  };
+});
+export type SignInProvider = z.infer<typeof SignInProviderSchema>;
+
+// A list of providers; a malformed entry, or one without an id (nothing to
+// send the bridge), is skipped rather than failing the whole answer.
+const signInProviderList = (value: unknown): SignInProvider[] =>
+  Array.isArray(value)
+    ? value.flatMap((row) => {
+        const parsed = SignInProviderSchema.safeParse(row);
+        return parsed.success && parsed.data.id ? [parsed.data] : [];
+      })
+    : [];
+
+// GET /auth/config (public). `providers` is in display order; an older bridge
+// sends none and names only its one `identityProvider`.
+export const AuthConfigSchema = z.record(z.string(), z.unknown()).transform((raw) => ({
+  providers: signInProviderList(raw.providers),
+  identityProvider: typeof raw.identityProvider === "string" ? raw.identityProvider : null,
+}));
+export type AuthConfig = z.infer<typeof AuthConfigSchema>;
+
+export const SignInMethodSchema = z.record(z.string(), z.unknown()).transform((raw) => {
+  const provider = typeof raw.provider === "string" ? raw.provider : "";
+  return {
+    // Null for the primary method: it is the account's own identity, not a link.
+    id: typeof raw.id === "string" && raw.id ? raw.id : null,
+    provider,
+    label: typeof raw.label === "string" && raw.label.trim() ? raw.label.trim() : provider,
+    kind: signInKind(raw.kind),
+    email: typeof raw.email === "string" && raw.email ? raw.email : null,
+    primary: raw.primary === true,
+    // `isoOrNull` (Delete account, below) drops a date that does not parse, so
+    // a formatter never gets an invalid one (Intl throws a RangeError on it).
+    createdAt: isoOrNull(raw.createdAt),
+    lastUsedAt: isoOrNull(raw.lastUsedAt),
+  };
+});
+export type SignInMethod = z.infer<typeof SignInMethodSchema>;
+
+// GET /auth/identities. Fails closed: a missing `maxLinked` reads as 0, which
+// disables Link rather than offering an action the server would refuse.
+export const SignInMethodsSchema = z.record(z.string(), z.unknown()).transform((raw) => ({
+  methods: Array.isArray(raw.methods)
+    ? raw.methods.flatMap((row) => {
+        const parsed = SignInMethodSchema.safeParse(row);
+        return parsed.success ? [parsed.data] : [];
+      })
+    : [],
+  linkable: signInProviderList(raw.linkable),
+  maxLinked: typeof raw.maxLinked === "number" && raw.maxLinked > 0 ? raw.maxLinked : 0,
+}));
+export type SignInMethods = z.infer<typeof SignInMethodsSchema>;
+
+// POST /auth/identities/link: where the browser goes to prove the new method.
+export const SignInLinkStartSchema = z.object({ url: z.string().min(1) });
+
+// ---------------------------------------------------------------------------
 // Tool-result image blocks
 // ---------------------------------------------------------------------------
 // A tool that returns an image (`read_file` on a PNG) hands back content blocks.

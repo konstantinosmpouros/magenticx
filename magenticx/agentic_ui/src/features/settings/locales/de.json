@@ -341,7 +341,7 @@
   },
   "security": {
     "session": "Sitzung",
-    "signedIn": "Mit Microsoft angemeldet",
+    "signedIn": "Angemeldet",
     "signedInHint": "Bleibt bis zu 20 Tage angemeldet · meldet dich nach 12 Tagen ohne Nutzung ab",
     "since": "Seit {{date}}",
     "logOutHere": "Auf diesem Gerät abmelden",
@@ -353,7 +353,35 @@
     "confirmTitle": "Auf allen Geräten abmelden?",
     "confirmBody": "Alle Browser und Geräte, die mit diesem Konto angemeldet sind, werden abgemeldet, auch dieses. Du musst dich erneut anmelden.",
     "failedTitle": "Abmelden überall fehlgeschlagen",
-    "failedBody": "Deine Sitzungen wurden nicht geändert. Bitte versuche es erneut."
+    "failedBody": "Deine Sitzungen wurden nicht geändert. Bitte versuche es erneut.",
+    "methods": {
+      "title": "Anmeldemethoden",
+      "loading": "Anmeldemethoden werden geladen",
+      "loadFailed": "Deine Anmeldemethoden konnten nicht geladen werden.",
+      "primary": "Primär",
+      "linkedOn": "Verknüpft am {{date}}",
+      "lastUsed": "Zuletzt verwendet am {{date}}",
+      "remove": "Entfernen",
+      "removeLabel": "Anmeldung mit {{label}} entfernen",
+      "confirmTitle": "{{label}} entfernen?",
+      "confirmBody": "Du kannst dich dann nicht mehr mit {{label}} bei diesem Konto anmelden. Du kannst es später erneut verknüpfen.",
+      "removed": "Anmeldemethode entfernt",
+      "removeFailed": "Die Anmeldemethode konnte nicht entfernt werden",
+      "linkTitle": "Weitere Anmeldemethode verknüpfen",
+      "linkHint": "Melde dich mit einem anderen Anbieter bei genau diesem Konto an. Du meldest dich dort einmal an, um zu bestätigen, dass du es bist.",
+      "linkLimit": "Du hast die maximale Anzahl an Anmeldemethoden verknüpft ({{max}}). Entferne eine, um eine andere zu verknüpfen.",
+      "link": "{{label}} verknüpfen",
+      "linkStartFailed": "Verknüpfen mit {{label}} konnte nicht gestartet werden",
+      "linkDone": "Anmeldemethode verknüpft",
+      "linkFailedTitle": "Anmeldemethode nicht verknüpft",
+      "linkFailedReason": {
+        "denied": "Dieses Konto darf sich hier nicht anmelden.",
+        "inUse": "Dieses Konto gehört bereits zu einem anderen mAgenticX-Konto.",
+        "already": "Diese Anmeldemethode ist bereits mit deinem Konto verknüpft.",
+        "mismatch": "Du wurdest abgemeldet oder hast das Konto gewechselt, bevor das Verknüpfen abgeschlossen war.",
+        "failed": "Das Verknüpfen wurde nicht abgeschlossen. Bitte versuch es erneut."
+      }
+    }
   },
   "general": {
     "theme": "Design",

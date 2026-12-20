@@ -18,6 +18,7 @@ from sqlalchemy import select
 
 import core.auth.oidc as oidc_module_for_tests
 import router.account.auth as auth_router_module
+from core.auth.oidc import CompletedLogin
 from core.vendors.identity.base import AuthIdentity, IdentityAccessDeniedError, IdentityError
 from core.auth.session import OIDC_BINDING_COOKIE_NAME, require_current_user
 from core.database import UserTable, get_db
@@ -47,7 +48,11 @@ async def test_the_login_config_offers_the_configured_identity_provider(client):
     response = await client.get("/v1/auth/config")
 
     assert response.status_code == 200
-    assert response.json() == {"oidcEnabled": True, "identityProvider": "entra"}
+    assert response.json() == {
+        "oidcEnabled": True,
+        "identityProvider": "entra",
+        "providers": [{"id": "entra", "label": "Microsoft", "kind": "entra"}],
+    }
 
 
 def test_the_bridge_refuses_to_boot_without_entra():
@@ -55,21 +60,52 @@ def test_the_bridge_refuses_to_boot_without_entra():
     entra = EntraSettings(_env_file=None, ENTRA_TENANT_ID=None)
     assert entra.enabled is False
 
-    with pytest.raises(ValidationError, match="IDENTITY_PROVIDER=entra is missing ENTRA_TENANT_ID"):
+    with pytest.raises(ValidationError, match="IDENTITY_PROVIDERS=entra is missing ENTRA_TENANT_ID"):
         Settings(identity=IdentitySettings(_env_file=None, entra=entra))
 
 
 def test_the_bridge_refuses_to_boot_with_an_unconfigured_oidc_provider():
     # Choosing another IdP needs its own issuer, client and secret.
-    with pytest.raises(ValidationError, match="IDENTITY_PROVIDER=oidc is missing OIDC_ISSUER"):
-        Settings(identity=IdentitySettings(_env_file=None, IDENTITY_PROVIDER="oidc", oidc=OidcSettings(_env_file=None)))
+    with pytest.raises(ValidationError, match="IDENTITY_PROVIDERS=oidc is missing OIDC_ISSUER"):
+        Settings(identity=IdentitySettings(_env_file=None, IDENTITY_PROVIDERS="oidc", oidc=OidcSettings(_env_file=None)))
+
+
+def test_several_providers_read_their_own_settings(monkeypatch):
+    # A named IdP reads only OIDC_<ID>_*: the plain OIDC_* of another IdP never leaks in.
+    monkeypatch.setenv("OIDC_ISSUER", "https://plain.example")
+    monkeypatch.setenv("OIDC_SCOPES", "openid email")
+    monkeypatch.setenv("OIDC_KEYCLOAK_ISSUER", "https://kc.example/realms/m")
+    monkeypatch.setenv("OIDC_KEYCLOAK_CLIENT_ID", "bridge")
+    monkeypatch.setenv("OIDC_KEYCLOAK_CLIENT_SECRET", "s3cret")
+    monkeypatch.setenv("OIDC_KEYCLOAK_LABEL", "Keycloak")
+    ident = IdentitySettings(_env_file=None, IDENTITY_PROVIDERS="entra, keycloak")
+
+    assert ident.provider_ids == ("entra", "keycloak")
+    assert ident.default_provider == "entra"
+    kc = ident.provider_settings("keycloak")
+    assert (kc.issuer, kc.client_id, kc.scopes) == ("https://kc.example/realms/m", "bridge", "openid profile email")
+    assert ident.provider_label("keycloak") == "Keycloak" and ident.provider_label("entra") == "Microsoft"
+    with pytest.raises(KeyError):
+        ident.provider_settings("okta")
+
+
+def test_a_named_provider_names_its_own_missing_settings(monkeypatch):
+    monkeypatch.delenv("OIDC_OKTA_ISSUER", raising=False)
+    with pytest.raises(ValidationError, match="is missing OIDC_OKTA_ISSUER, OIDC_OKTA_CLIENT_ID, OIDC_OKTA_CLIENT_SECRET"):
+        Settings(identity=IdentitySettings(_env_file=None, IDENTITY_PROVIDERS="entra,okta"))
+
+
+@pytest.mark.parametrize("raw", ["", "entra,entra", "Entra-1", "a,b,c,d,e,f,g,h,i"])
+def test_the_provider_list_is_validated(raw):
+    with pytest.raises(ValidationError):
+        IdentitySettings(_env_file=None, IDENTITY_PROVIDERS=raw)
 
 
 def test_an_oidc_issuer_must_be_https():
     with pytest.raises(ValidationError, match="OIDC_ISSUER must be an https"):
         IdentitySettings(
             _env_file=None,
-            IDENTITY_PROVIDER="oidc",
+            IDENTITY_PROVIDERS="oidc",
             oidc=OidcSettings(_env_file=None, OIDC_ISSUER="http://idp.example", OIDC_CLIENT_ID="c", client_secret="s"),
         )
 
@@ -273,7 +309,10 @@ async def test_a_linked_account_keeps_its_history_row(client, sso_login, session
 # ---------------------------------------------------------------------------
 def _signed_in_as(username: str):
     async def complete_login(_auth_response):
-        return AuthIdentity(subject=f"oid::{username}", username=username, provider="entra", issuer="https://login.microsoftonline.com/test-tenant/v2.0")
+        return CompletedLogin(
+            identity=AuthIdentity(subject=f"oid::{username}", username=username, provider="entra", issuer="https://login.microsoftonline.com/test-tenant/v2.0"),
+            provider="entra",
+        )
 
     return complete_login
 
@@ -281,7 +320,7 @@ def _signed_in_as(username: str):
 async def test_starting_a_sign_in_binds_it_to_this_browser(client, monkeypatch):
     seen = {}
 
-    async def begin_login(_redirect_uri, *, binding, park=False, reauth_user_id=None, reauth_purpose=None):
+    async def begin_login(_redirect_uri, *, binding, provider=None, park=False, reauth_user_id=None, reauth_purpose=None):
         seen["binding"] = binding
         return "https://login.example/authorize"
 
@@ -310,7 +349,10 @@ async def test_a_callback_from_a_browser_that_did_not_start_the_sign_in_is_refus
 
     async def complete_login(auth_response):
         redeemed.append(auth_response)
-        return AuthIdentity(subject="oid::mallory", username="mallory", provider="entra", issuer="https://login.microsoftonline.com/test-tenant/v2.0")
+        return CompletedLogin(
+            identity=AuthIdentity(subject="oid::mallory", username="mallory", provider="entra", issuer="https://login.microsoftonline.com/test-tenant/v2.0"),
+            provider="entra",
+        )
 
     monkeypatch.setattr(auth_router_module, "complete_login", complete_login)
     response = await client.get("/v1/auth/oidc/callback", params={"state": "attacker-state", "code": "c"})

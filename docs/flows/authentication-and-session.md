@@ -1,6 +1,6 @@
 # Authentication Flow
 
-Two different systems prove two different things. **Identity** is proven by an **OpenID Connect identity provider** — the only way to sign in (Phase 1). Which one is configuration (`IDENTITY_PROVIDER`): **Microsoft Entra ID** on Dennis, or any standard OIDC IdP (Okta, Keycloak, Auth0, Google, …); the password, MFA and any conditional-access policy all happen at the IdP, never on our platform. **Session tokens** are signed by an **HSM-protected RSA key** — OCI KMS on Dennis, or Azure Key Vault (`SESSION_SIGNING_BACKEND`) — the private key never leaves the HSM, and the bridge sends only a SHA-256 digest to be signed (Phase 3). The dialogue bridge is a thin **token issuer**: once the IdP has proven who the user is, it mints a short-lived access JWT and a longer-lived refresh JWT and hands them to the browser as HttpOnly cookies.
+Two different systems prove two different things. **Identity** is proven by an **OpenID Connect identity provider** — the only way to sign in (Phase 1). Which ones is configuration (`IDENTITY_PROVIDERS`, one login button each): **Microsoft Entra ID** on Dennis, and/or any standard OIDC IdP (Okta, Keycloak, Auth0, Google, …), and a signed-in person may link another configured IdP to their account (§ [Several IdPs and linked sign-in methods](#several-idps-and-linked-sign-in-methods)); the password, MFA and any conditional-access policy all happen at the IdP, never on our platform. **Session tokens** are signed by an **HSM-protected RSA key** — OCI KMS on Dennis, or Azure Key Vault (`SESSION_SIGNING_BACKEND`) — the private key never leaves the HSM, and the bridge sends only a SHA-256 digest to be signed (Phase 3). The dialogue bridge is a thin **token issuer**: once the IdP has proven who the user is, it mints a short-lived access JWT and a longer-lived refresh JWT and hands them to the browser as HttpOnly cookies.
 
 Until plan 29 the platform also had username/password login through HashiCorp Vault, and Vault signed the session tokens through its Transit engine. Vault sealed itself on every reboot, so after any restart nobody could log in until a human unsealed it. Both jobs are gone and so is Vault — see Phase 9.
 
@@ -80,9 +80,11 @@ sequenceDiagram
 
 ## Phase 1 — Sign-In through the Identity Provider (the only way in)
 
-The bridge is an OIDC **Relying Party** (authorization-code + PKCE). The IdP proves identity; the bridge mints its own session JWTs from that (Phase 3). There is no other login path: `POST /v1/auth/login` no longer exists, and the bridge **refuses to start** unless the chosen provider's three core values are set (`IDENTITY_PROVIDER=entra`: `ENTRA_TENANT_ID` + `ENTRA_CLIENT_ID` + `ENTRA_CLIENT_SECRET`; `oidc`: `OIDC_ISSUER` + `OIDC_CLIENT_ID` + `OIDC_CLIENT_SECRET`) — with it unconfigured the login page would have no way in at all, so a mistyped env var crash-loops the new task and Swarm keeps the old one.
+The bridge is an OIDC **Relying Party** (authorization-code + PKCE). The IdP proves identity; the bridge mints its own session JWTs from that (Phase 3). There is no other login path: `POST /v1/auth/login` no longer exists, and the bridge **refuses to start** unless every IdP listed in `IDENTITY_PROVIDERS` has its three core values (`entra`: `ENTRA_TENANT_ID` + `ENTRA_CLIENT_ID` + `ENTRA_CLIENT_SECRET`; `oidc`: `OIDC_ISSUER` + `OIDC_CLIENT_ID` + `OIDC_CLIENT_SECRET`; a named id such as `okta`: the same as `OIDC_OKTA_*`) — with one unconfigured the login page would show a button that leads nowhere (or, with one IdP, no way in at all), so a mistyped env var crash-loops the new task and Swarm keeps the old one.
 
 The flow around the IdP — the single-use Redis state, the browser binding, the re-authentication purpose, the landings — is the same for every provider (`core/auth/oidc.py`). Only building the authorization request and redeeming the callback into a verified `AuthIdentity` is the provider's (`core/vendors/identity/`). The diagram shows Entra, the provider on Dennis.
+
+The login page shows one button per configured IdP and sends the browser to `GET /v1/auth/oidc/login?provider=<id>` (no `provider` = the first listed; an id `IDENTITY_PROVIDERS` does not list → 404). The id is stored **inside** the single-use flow record in Redis, and the callback redeems the code with the IdP that record names — never one the callback URL could name — so a state issued for one IdP can never be redeemed at another (no IdP mix-up). One callback URL, `/api/v1/auth/oidc/callback`, serves every IdP; register it at each.
 
 ```mermaid
 sequenceDiagram
@@ -105,9 +107,9 @@ sequenceDiagram
 
 `GET /v1/auth/oidc/login` is rate-limited per resolved client IP via `fastapi-redis-sdk` (`AUTH_RATE_LIMIT_MAX_ATTEMPTS` / `AUTH_RATE_LIMIT_WINDOW_SECONDS`, Redis-counted); a `429` carries `Retry-After` + `X-RateLimit-*` headers. It bounds redirect-flow abuse — password brute force is no longer ours to throttle, because Entra owns the credential.
 
-`GET /v1/auth/config` answers `{"oidcEnabled": true, "identityProvider": "entra" | "oidc"}`. The current login page never asks; it exists so a browser still running the SPA from before this change — a tab left open across the deploy — keeps rendering the sign-in button. `identityProvider` names the backend in use.
+`GET /v1/auth/config` answers `{"oidcEnabled": true, "identityProvider": "<first id>", "providers": [{"id", "label", "kind": "entra" | "oidc"}, …]}`. The login page renders one button per entry of `providers`, in order; `oidcEnabled` and `identityProvider` stay for a browser still running an older SPA — a tab left open across the deploy — which keeps rendering its single sign-in button.
 
-**A first sign-in lands on the welcome.** Just before the upsert (Phase 2) the callback asks `account_exists` (`engine/account/auth.py`, one indexed `SELECT 1` by `identity_clause`) whether this identity already has a row. When it has none — this sign-in creates the account — the browser lands on `LOGIN_WELCOME_REDIRECT` (`/login?welcome=1`, plan 49) instead of `/`; the sign-in page restores the session and plays the first-visit welcome. Re-authentication, step-up and "add another account" keep their own landings, and every later sign-in lands on `/`. Like every landing it is fixed config, never taken from the request. A tab closed mid-welcome is not shown it again: the row now exists.
+**A first sign-in lands on the welcome.** Just before the upsert (Phase 2) the callback asks `account_exists` (`engine/account/auth.py`, indexed lookups through `identity_owner_id`) whether this identity already opens an account — its own row or a linked sign-in method. When it has none — this sign-in creates the account — the browser lands on `LOGIN_WELCOME_REDIRECT` (`/login?welcome=1`, plan 49) instead of `/`; the sign-in page restores the session and plays the first-visit welcome. Re-authentication, step-up and "add another account" keep their own landings, and every later sign-in lands on `/`. Like every landing it is fixed config, never taken from the request. A tab closed mid-welcome is not shown it again: the row now exists.
 
 **Refusals** redirect to `/login?sso=<reason>` with no cookies set: `failed` (unknown/replayed state, a callback from a browser that did not start the sign-in, token exchange error), `denied` (group gate), `conflict` (Phase 2), `disabled` (`is_active=false`).
 
@@ -124,38 +126,41 @@ sequenceDiagram
 | Subject | `oid`, issuer = the tenant's issuer | `sub`, issuer = `iss` |
 | Email | from the token | kept only if `email_verified` is not `false` |
 | Groups | `groups` claim vs `ENTRA_ALLOWED_GROUP_IDS`; overage denied | `OIDC_GROUPS_CLAIM` (default `groups`) vs `OIDC_ALLOWED_GROUPS` |
-| Re-authentication | `prompt=login` | `prompt=login&max_age=0`, and the id_token's `auth_time` must be within 600 s |
+| Re-authentication, link | `prompt=login` | `prompt=login&max_age=0`, and the id_token's `auth_time` must be within 600 s |
+| Provider id(s) | `entra`; button label "Microsoft" | `oidc` (plain `OIDC_*`, label `OIDC_LABEL` or "Single sign-on"), or any named id reading only `OIDC_<ID>_*` (label `OIDC_<ID>_LABEL`) — several can sit side by side |
 
-Both use PKCE (S256) with a fresh `state` and `nonce` per sign-in. Settings refuse an `OIDC_ISSUER` that is not `https://` — also locally — and `OIDC_SCOPES` without `openid`. Adding another IdP is one module in `core/vendors/identity/` plus a factory entry.
+Both use PKCE (S256) with a fresh `state` and `nonce` per sign-in. Settings refuse an issuer that is not `https://` — also locally — and scopes without `openid`. Adding another OIDC IdP is configuration only (a new id in `IDENTITY_PROVIDERS` plus its `OIDC_<ID>_*`); a new *kind* of IdP is one module in `core/vendors/identity/` plus a factory entry.
 
 ### Group gate
 
-The allowed-groups list of the chosen provider (`ENTRA_ALLOWED_GROUP_IDS`, comma-separated group Object IDs, or `OIDC_ALLOWED_GROUPS`) restricts who may sign in. The callback requires the id_token `groups` claim to intersect the allowed set, **fail closed**; a groups "overage" (too many groups for Entra to inline) is denied. With no password fallback any more, an overage is a lockout for that user — use a small dedicated security group, or App Roles. Empty = no restriction.
+Each IdP's own allowed-groups list (`ENTRA_ALLOWED_GROUP_IDS`, comma-separated group Object IDs, or `OIDC_ALLOWED_GROUPS` / `OIDC_<ID>_ALLOWED_GROUPS`) restricts who may sign in through it — a link too. The callback requires the id_token `groups` claim to intersect the allowed set, **fail closed**; a groups "overage" (too many groups for Entra to inline) is denied. With no password fallback any more, an overage is a lockout for that user — use a small dedicated security group, or App Roles. Empty = no restriction.
 
 ### Security notes
 
 Real authorization-code + **PKCE**; `state`/`nonce`/PKCE held single-use in Redis (10-min TTL) as replay defense; **login CSRF** (an attacker's own half-finished sign-in link opened by a victim, signing the victim in to the attacker's account) is stopped by binding each sign-in to the browser that started it — a random value in the `mx_oidc` cookie, its SHA-256 stored against the state, compared constant-time and consumed by `consume_login_binding` *before* the code is redeemed; no cookie, a wrong one, a reused state or a Redis error refuses the sign-in (`failed`). A second tab signing in reuses the browser's binding, so both callbacks match; full id_token validation (signature vs Entra JWKS, `iss`/`aud`/`nonce`/`exp`) by MSAL. **Entra's own tokens are never stored** — the id_token authenticates once and is discarded; only the bridge's session JWT persists. The Entra client secret is a file-backed `SecretStr` (`magenticx_entra_client_secret`) and **expires** — its date belongs in `docs/architecture/secrets.md`, because an expired secret is now a full login outage. MSAL is synchronous, so all of its network calls run via `asyncio.to_thread`. The bridge needs outbound HTTPS to the identity provider (on Dennis, the Microsoft identity platform).
 
-**Local development** signs in with the same Entra app: its redirect URI list includes `http://localhost:8050/api/v1/auth/oidc/callback` (Entra allows `http://localhost` without TLS), and the `ENTRA_*` values live in `magenticx/.env`. With `IDENTITY_PROVIDER=oidc` the `OIDC_*` values go there instead (the local compose passes them through); the issuer must still be `https`. There is deliberately no dev bypass — a flag whose only purpose is to skip authentication eventually gets set in production.
+**Local development** signs in with the same Entra app: its redirect URI list includes `http://localhost:8050/api/v1/auth/oidc/callback` (Entra allows `http://localhost` without TLS), and the `ENTRA_*` values live in `magenticx/.env`. With `oidc` in `IDENTITY_PROVIDERS` the `OIDC_*` values go there too (the local compose passes them through; a named IdP's `OIDC_<ID>_*` must be added to the compose); the issuer must still be `https`. `magenticx/dev/keycloak/` runs a local Keycloak as two more IdPs next to Entra, enough to try linking ([its README](../../magenticx/dev/keycloak/README.md)). There is deliberately no dev bypass — a flag whose only purpose is to skip authentication eventually gets set in production.
 
 ---
 
 ## Phase 2 — Resolving the User by Issuer and Subject
 
-`upsert_user_from_identity` resolves the `users` row by **`(issuer, subject)`** (`oidc_issuer`, `oidc_subject`) and nothing else — a subject (Entra's `oid`, any other IdP's `sub`) is only unique within its issuer:
+`upsert_user_from_identity` resolves the `users` row by **`(issuer, subject)`** and nothing else — first the account's own (primary) identity (`oidc_issuer`, `oidc_subject`), then a linked sign-in method (`user_identities`). A subject (Entra's `oid`, any other IdP's `sub`) is only unique within its issuer:
 
 ```mermaid
 flowchart TD
     L["sign-in<br/>issuer, subject, email, username"] --> Q1{"row where<br/>(oidc_issuer, oidc_subject) == (issuer, subject)?<br/>Entra only: or oidc_issuer IS NULL"}
     Q1 -->|yes| U["use that row<br/>fill a NULL issuer · refresh display name, last_login_at"]
-    Q1 -->|no| Q2{"username or email<br/>already taken?"}
+    Q1 -->|no| QL{"user_identities row<br/>(issuer, subject)?"}
+    QL -->|yes| UL["the account it is linked to<br/>update last_used_at"]
+    QL -->|no| Q2{"username or email<br/>already taken?"}
     Q2 -->|no| NEW["create a new row (JIT)"]
     Q2 -->|yes| X["IdentityConflictError<br/>/login?sso=conflict — never a merge"]
 ```
 
-**Legacy rows are adopted by Entra only.** Rows created before migration `0085` have no issuer; every one of them came from Entra. `identity_clause` / `identity_matches` (`core/database/models.py`) let an **Entra** identity match such a row by `oid`, and the upsert writes its issuer in; the exact `(issuer, subject)` row wins over a legacy one. **No other IdP can claim a row whose issuer is `NULL`**, so switching `IDENTITY_PROVIDER` never hands an existing account to a subject from another issuer. The same rule decides whether a re-authentication signed in as the right user.
+**Legacy rows are adopted by Entra only.** Rows created before migration `0085` have no issuer; every one of them came from Entra. `identity_clause` / `identity_matches` (`core/database/models.py`) let an **Entra** identity match such a row by `oid`, and the upsert writes its issuer in; the exact `(issuer, subject)` row wins over a legacy one. **No other IdP can claim a row whose issuer is `NULL`**, so adding or reordering `IDENTITY_PROVIDERS` never hands an existing account to a subject from another issuer, and a linked identity never fills in a legacy row's issuer. The same rule (plus the linked methods, `identity_owner_id`) decides whether a re-authentication signed in as the right user.
 
-**Email is never a lookup key.** Every IdP's guidance is to identify a user by its subject within the issuer (Microsoft: `oid`, scoped by tenant), because `email` and `preferred_username` are mutable and not guaranteed unique — merging accounts on them is the class of flaw publicly disclosed as "nOAuth" in 2023. So a first-time sign-in whose email already belongs to another row is **refused**, not attached to it; an administrator resolves it by setting that row's `oidc_issuer` / `oidc_subject` deliberately. A username collision is refused the same way (the check runs before the insert, with the unique constraint as a backstop, so it is a clean redirect and never a 500).
+**Email is never a lookup key.** Every IdP's guidance is to identify a user by its subject within the issuer (Microsoft: `oid`, scoped by tenant), because `email` and `preferred_username` are mutable and not guaranteed unique — merging accounts on them is the class of flaw publicly disclosed as "nOAuth" in 2023. So a first-time sign-in whose email already belongs to another row is **refused**, not attached to it (`?sso=conflict`); the person resolves it by signing in to that account and **linking** the new IdP explicitly (below), or an administrator sets that row's `oidc_issuer` / `oidc_subject` deliberately. A username collision is refused the same way (the check runs before the insert, with the unique constraint as a backstop, so it is a clean redirect and never a 500).
 
 A missing email on an existing row is backfilled from the IdP only if no other row holds it. The bridge then enforces `user.is_active` — a locally disabled user is refused (`?sso=disabled`) even though the IdP authenticated them — and updates `last_login_at`.
 
@@ -164,6 +169,53 @@ A missing email on an existing row is backfilled from the IdP only if no other r
 **The name the app shows is the user's to change.** Every sign-in rewrites `display_name` from the token's `name` claim, so a name chosen in **Edit profile** is kept in its own column, `preferred_name` (migration `0036`), which a sign-in never touches. The profile's `displayName` is `preferred_name` when set, else `display_name` (`UserTable.shown_name`); it also feeds the account switcher. `PATCH /v1/account/{user_id}/profile` with `{displayName}` saves it — auth, CSRF, then `profile_update_rate_limit` (20 per hour per user); `null` or blank goes back to Microsoft's name. The name is normalized (whitespace runs collapse), capped at 64 characters, and refused outright if it holds control, zero-width or direction-changing characters, which could make it render as something else next to other names. The value is never logged.
 
 **The photo is the user's upload** — Microsoft's token carries none. `PUT /v1/account/{user_id}/avatar` (multipart `photo`; auth → CSRF → the same rate limit) reads the body in 64 KB chunks and refuses it past `AVATAR_MAX_UPLOAD_BYTES` (5 MB) before decoding; Pillow then accepts only PNG, JPEG or WebP **by content**, refuses a header claiming more than `AVATAR_MAX_PIXELS` (a decompression bomb), applies the EXIF orientation, crops a square and re-encodes a 256 px WebP into `user_avatars` (off the event loop). Nothing the user did not see survives: no EXIF, ICC or XMP, no polyglot payload. `DELETE` removes it. `GET` serves it only to its owner and to the accounts parked on the same browser (the switcher shows them) — anyone else gets 404, so the endpoint never reveals whether a photo exists — with `nosniff`, `Content-Security-Policy: default-src 'none'; sandbox` and `Cache-Control: private, immutable`. The profile carries `avatarUpdatedAt`; the UI builds `avatarUrl` from it at the edge (`avatarPathFor`, versioned `?v=`), so every avatar on screen picks up a new photo at once. Username, email, department and role stay read-only: they come from Microsoft.
+
+### Several IdPs and linked sign-in methods
+
+With more than one IdP in `IDENTITY_PROVIDERS`, a signed-in person can **link** another one to their account (Settings → **Security** → *Sign-in methods*), after which either IdP opens the same account. The account's own identity (the one that created it, on `users`) is its **primary** method and cannot be removed; each linked one is a row in `user_identities` ([database-schema](../architecture/database-schema.md#user_identities)).
+
+**Why explicit linking only, never a merge by email.** Whoever controls one IdP — a partner's Keycloak, a self-service Okta tenant — can create an account there with *anyone's* email. Merging on email would let them sign in through that IdP and walk into the matching account here (the "nOAuth" class of flaw). So two identities meet only when the person proves both in one browser: signed in with the first, they sign in fresh (`prompt=login`) at the second. Without a link, a new IdP identity whose email is taken is still refused (`?sso=conflict`).
+
+```mermaid
+sequenceDiagram
+    participant UI as Settings → Security
+    participant B as dialogue_bridge
+    participant R as Redis
+    participant P as IdP being linked
+    UI->>B: POST /v1/auth/identities/link {provider} (session + CSRF)
+    B->>B: check_can_link (configured, not already linked, under the limit)
+    B->>R: flow {provider, PKCE, link_user_id} + binding hash (10 min, single use)
+    B-->>UI: {url} + binding cookie
+    UI->>P: navigate → sign in (fresh credentials)
+    P-->>B: /v1/auth/oidc/callback?code&state
+    B->>R: take binding + flow (the IdP and link_user_id come from the record)
+    B->>P: redeem code → id_token (+ that IdP's group gate)
+    B->>B: session still the account that started it? → complete_link
+    B-->>UI: 302 /?link=done (or /?link=failed&reason=…) — session untouched
+```
+
+The link intent (`link_user_id`) rides **inside** the flow record, like the provider id, so it fails closed with it: a callback whose record is gone is refused, never completed as an ordinary sign-in. A link never mints, replaces or parks a session.
+
+| Callback outcome | Lands on | When |
+| --- | --- | --- |
+| linked | `/?link=done` | the identity opened no account; a `user_identities` row is added and the provider joins `users.auth_providers` |
+| `already` | `/?link=failed&reason=already` | the identity already opens **this** account (or its provider is already linked) |
+| `in_use` | `/?link=failed&reason=in_use` | the identity opens **another** account — refused, never merged or moved |
+| `mismatch` | `/?link=failed&reason=mismatch` | the browser no longer holds a session of the account that started the link (signed out, switched account) |
+| `denied` | `/?link=failed&reason=denied` | that IdP's group gate refused the identity |
+| `failed` | `/?link=failed&reason=failed` | the IdP returned an error or the code could not be redeemed |
+
+A binding mismatch (the callback reached a browser that did not start the flow) is checked before the record is read, so it lands like any refused sign-in on `/login?sso=failed`. The SPA reads `?link=` once, opens Settings → Security and shows a toast. The `(issuer, subject)` and `(user_id, provider)` unique indexes close the race of two links at once.
+
+**Limits:** one linked method per provider, at most 7 (`MAX_LINKED_METHODS`); only configured providers can be linked. A method whose provider is later removed from `IDENTITY_PROVIDERS` still lists (with its id as the label) but can no longer sign in. **A re-authentication** (`?reauth=true`) without `provider` goes to the IdP of the account's primary identity, and any of the account's methods satisfies it.
+
+| Route | Auth | Does |
+| --- | --- | --- |
+| `GET /v1/auth/config` | public | `providers: [{id, label, kind}]` in button order |
+| `GET /v1/auth/oidc/login?provider=<id>` | public (rate-limited) | start a sign-in at that IdP; 404 for an unlisted id |
+| `GET /v1/auth/identities` | session | `methods` (primary first, `id` null, not removable; then linked ones with `email`, `createdAt`, `lastUsedAt`), `linkable` (configured IdPs not yet used), `maxLinked` |
+| `POST /v1/auth/identities/link` | session + CSRF + auth rate limit | `{provider}` → `{url}`; sets the binding cookie. 404 unknown provider; 409 already linked, the account's own provider, or the limit |
+| `DELETE /v1/auth/identities/{id}` | session + CSRF + auth rate limit | remove one of the account's own linked methods → 204; 404 otherwise (the primary has no id) |
 
 ---
 
@@ -641,16 +693,19 @@ holding dormant logins.
 | Signer backends | [magenticx/dialogue_bridge/core/vendors/signing/](../../magenticx/dialogue_bridge/core/vendors/signing/) | `Signer`, `SigningError` (`base.py`), `OciSigner`, `AzureKeyVaultSigner`, `FileSigner`, `build_signer` (`factory.py`) |
 | Parked sessions | [magenticx/dialogue_bridge/core/auth/parked.py](../../magenticx/dialogue_bridge/core/auth/parked.py) | `ParkedSessionStore` (`park`, `take`), `_seal` (v2, KMS data key), `_is_v2`, `_open` |
 | KMS key provider | [magenticx/dialogue_bridge/core/vendors/keys/](../../magenticx/dialogue_bridge/core/vendors/keys/) | `KeyProvider` (`generate_data_key`, `decrypt`), `get_key_provider`, `unwrap.unwrap_secret`; `OciKeyProvider`, `AzureKeyVaultProvider`, `FileKeyProvider` (local dev) |
-| Identity providers | [magenticx/dialogue_bridge/core/vendors/identity/](../../magenticx/dialogue_bridge/core/vendors/identity/) | `AuthIdentity`, `IdentityProvider`, `enforce_groups` (`base.py`), `EntraProvider`, `OidcProvider`, `get_identity_provider` (`factory.py`) |
+| Identity providers | [magenticx/dialogue_bridge/core/vendors/identity/](../../magenticx/dialogue_bridge/core/vendors/identity/) | `AuthIdentity`, `IdentityProvider` (`name` = provider id, `issuer`), `enforce_groups` (`base.py`), `EntraProvider`, `OidcProvider`, `get_identity_provider(id)`, `provider_for_issuer` (`factory.py`) |
 | JWT mint / verify | [magenticx/dialogue_bridge/core/auth/tokens.py](../../magenticx/dialogue_bridge/core/auth/tokens.py) | `mint_tokens()`, `verify()`, claim model |
 | Session deps + cookies | [magenticx/dialogue_bridge/core/auth/session.py](../../magenticx/dialogue_bridge/core/auth/session.py) | `require_session`, `require_current_user`, `require_refresh_session`, `require_csrf_protection`, `issue_session_cookies`, `revoke_current_session` |
 | Instant-logout denylist | [magenticx/dialogue_bridge/core/auth/session.py](../../magenticx/dialogue_bridge/core/auth/session.py) | `LogoutDenylist` (fail-open) |
-| Auth endpoints | [magenticx/dialogue_bridge/router/account/auth.py](../../magenticx/dialogue_bridge/router/account/auth.py) | `session_me`, `refresh_session`, `logout`, `auth_config`, `oidc_login`, `oidc_callback` |
-| Sign-in flow (provider-neutral) | [magenticx/dialogue_bridge/core/auth/oidc.py](../../magenticx/dialogue_bridge/core/auth/oidc.py) | `begin_login`, `complete_login`, `consume_login_binding`, `consume_reauth_intent` |
-| User resolution | [magenticx/dialogue_bridge/core/database/models.py](../../magenticx/dialogue_bridge/core/database/models.py) | `upsert_user_from_identity`, `identity_clause`, `identity_matches` (by issuer + subject; legacy Entra rows), `IdentityConflictError` |
-| Settings | [magenticx/dialogue_bridge/core/settings.py](../../magenticx/dialogue_bridge/core/settings.py) | `JWTSettings`, `SigningSettings` (`oci` / `azure` / `file`, kids), `IdentitySettings` (`IDENTITY_PROVIDER`, landings) with `EntraSettings` / `OidcSettings`, the identity boot guard in `Settings._finalize_secrets` |
+| Auth endpoints | [magenticx/dialogue_bridge/router/account/auth.py](../../magenticx/dialogue_bridge/router/account/auth.py) | `session_me`, `refresh_session`, `logout`, `auth_config`, `oidc_login`, `oidc_callback`, `_finish_link`, `_link_landing` |
+| Sign-in methods (routes) | [magenticx/dialogue_bridge/router/account/sign_in_methods.py](../../magenticx/dialogue_bridge/router/account/sign_in_methods.py) | `list_sign_in_methods`, `start_link`, `remove_sign_in_method` |
+| Sign-in methods (logic) | [magenticx/dialogue_bridge/engine/account/sign_in_methods.py](../../magenticx/dialogue_bridge/engine/account/sign_in_methods.py) | `configured_providers`, `primary_provider`, `list_methods`, `check_can_link`, `complete_link`, `unlink`, `MAX_LINKED_METHODS` |
+| Sign-in methods (schemas) | [magenticx/dialogue_bridge/schema/account/sign_in_methods.py](../../magenticx/dialogue_bridge/schema/account/sign_in_methods.py) | `SignInProviderOut`, `SignInMethodsResponse`, `LinkStart`, `LinkStartOut` |
+| Sign-in flow (provider-neutral) | [magenticx/dialogue_bridge/core/auth/oidc.py](../../magenticx/dialogue_bridge/core/auth/oidc.py) | `begin_login` (`provider`, `link_user_id`), `complete_login` → `CompletedLogin`, `LinkRedeemError`, `consume_login_binding`, `consume_reauth_intent` |
+| User resolution | [magenticx/dialogue_bridge/core/database/models.py](../../magenticx/dialogue_bridge/core/database/models.py) | `upsert_user_from_identity`, `identity_clause`, `identity_matches` (by issuer + subject; legacy Entra rows), `linked_identity`, `identity_owner_id`, `UserIdentityTable`, `IdentityConflictError` |
+| Settings | [magenticx/dialogue_bridge/core/settings.py](../../magenticx/dialogue_bridge/core/settings.py) | `JWTSettings`, `SigningSettings` (`oci` / `azure` / `file`, kids), `IdentitySettings` (`IDENTITY_PROVIDERS`, `provider_settings`, `provider_label`, landings) with `EntraSettings` / `OidcSettings` and `oidc_settings_for` (named IdPs), the identity boot guard in `Settings._finalize_secrets` |
 | Signing tests | [tests/dialogue_bridge/core/test_session_signing.py](../../tests/dialogue_bridge/core/test_session_signing.py) | digest-only, self-check, KMS failures, legacy kid, boot guards, Dennis compose guard |
-| Sign-in tests | [tests/dialogue_bridge/account/test_auth.py](../../tests/dialogue_bridge/account/test_auth.py), [test_identity_resolution.py](../../tests/dialogue_bridge/account/test_identity_resolution.py), [test_oidc_provider.py](../../tests/dialogue_bridge/account/test_oidc_provider.py) | `/login` gone, identity boot guard, (issuer, subject) resolution and legacy adoption, no merge by email, refusals; the generic OIDC provider's checks |
+| Sign-in tests | [tests/dialogue_bridge/account/test_auth.py](../../tests/dialogue_bridge/account/test_auth.py), [test_identity_resolution.py](../../tests/dialogue_bridge/account/test_identity_resolution.py), [test_oidc_provider.py](../../tests/dialogue_bridge/account/test_oidc_provider.py), [test_sign_in_methods.py](../../tests/dialogue_bridge/account/test_sign_in_methods.py) | `/login` gone, identity boot guard, (issuer, subject) resolution and legacy adoption, no merge by email, refusals; the generic OIDC provider's checks; several IdPs, linking and its callback outcomes |
 | Vendor tests | [tests/dialogue_bridge/core/test_vendor_azure.py](../../tests/dialogue_bridge/core/test_vendor_azure.py), [test_vendor_imports.py](../../tests/dialogue_bridge/core/test_vendor_imports.py), [test_vendor_keys_copies.py](../../tests/dialogue_bridge/core/test_vendor_keys_copies.py) | the Azure key and signing backends; SDKs imported only in `core/vendors/`; the three `keys` copies identical |
 | Rate limiting | [magenticx/dialogue_bridge/core/security/rate_limit.py](../../magenticx/dialogue_bridge/core/security/rate_limit.py) | `AUTHENTICATE_LIMIT`, `limiter` |
 | localStorage marker | [magenticx/agentic_ui/src/shared/lib/authStorage.ts](../../magenticx/agentic_ui/src/shared/lib/authStorage.ts) | `StoredSession`, `saveSession()`, `loadSession()` |
@@ -659,6 +714,8 @@ holding dormant logins.
 | 401 refresh-and-retry interceptor | [magenticx/agentic_ui/src/shared/lib/http.ts](../../magenticx/agentic_ui/src/shared/lib/http.ts) | `requestRaw` (reactive trigger; `skipAuthRetry` opt-out) |
 | Auto-refresh scheduling | [magenticx/agentic_ui/src/features/auth/hooks/useSessionEffects.ts](../../magenticx/agentic_ui/src/features/auth/hooks/useSessionEffects.ts) | `useSessionAutoRefreshEffect` (proactive trigger, 10-min buffer) |
 | Login / logout handlers | [magenticx/agentic_ui/src/features/auth/handlers/auth.ts](../../magenticx/agentic_ui/src/features/auth/handlers/auth.ts) | `handleLogin`, `handleLogout` |
+| Sign-in buttons (one per provider) | [magenticx/agentic_ui/src/pages/Login.tsx](../../magenticx/agentic_ui/src/pages/Login.tsx), [features/auth/lib/signInOptions.ts](../../magenticx/agentic_ui/src/features/auth/lib/signInOptions.ts), [features/auth/components/SignInButton.tsx](../../magenticx/agentic_ui/src/features/auth/components/SignInButton.tsx) | `GET /auth/config` → `signInOptions()` (bridge order; no `providers` = the one Microsoft button), Microsoft's button for `entra`, a neutral one for `oidc`; texts name Microsoft only when it is the only provider; `beginSignIn({provider, park})` → `/oidc/login?provider=…[&park=true]` |
+| Linked sign-in methods (Settings → Security) | [magenticx/agentic_ui/src/features/settings/components/profile_parts/SignInMethodsCard.tsx](../../magenticx/agentic_ui/src/features/settings/components/profile_parts/SignInMethodsCard.tsx), [hooks/useSignInMethods.ts](../../magenticx/agentic_ui/src/features/settings/hooks/useSignInMethods.ts), [hooks/useSignInLinkReturn.ts](../../magenticx/agentic_ui/src/features/settings/hooks/useSignInLinkReturn.ts) | the list (Primary not removable), Remove behind a confirmation, Link → `POST /identities/link` → `location.assign(url)` (http(s) only); hidden with one provider and nothing linked, or on a 404; `/?link=done\|failed&reason=…` reopens Security with a toast |
 
 ---
 
@@ -750,7 +807,8 @@ To refresh it, the SPA sends the user through `GET /v1/auth/oidc/login?reauth=tr
 | Needs a session | no | **yes** (401 without one) |
 | IdP `prompt` | `select_account` (Entra) | **`login`** — the credentials are asked for again (generic OIDC also sends `max_age=0` and checks `auth_time`) |
 | Flow state in Redis | `auth:oidc:flow:<state>` (+ `auth:oidc:park:` for "add account") | + `auth:oidc:reauth:<state>` = the session's user id |
-| Callback | resolves or creates the user by `(issuer, subject)` | the returned identity must be the session user's (`identity_matches`) **before** the user table is touched — a mismatch neither switches nor creates an account |
+| IdP | `?provider=` or the first listed | `?provider=`, else the IdP of the account's primary identity |
+| Callback | resolves or creates the user by `(issuer, subject)` | the returned identity must open the session user's account — its primary or a linked method (`identity_owner_id`) — **before** the user table is touched; a mismatch neither switches nor creates an account |
 | Lands on | `LOGIN_POST_REDIRECT` | the same, with `?reauth=done` (or `?reauth=failed&reason=…`, the old session untouched) |
 
 A re-authentication may also name a **purpose** (`?purpose=secrets`, plan 46) and ask to end in a popup — see [§ Fresh sign-in for secrets](#fresh-sign-in-for-secrets-step-up).

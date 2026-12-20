@@ -98,16 +98,22 @@ Who signs session JWTs and which public keys verify them. Production signs with 
 
 ### Identity provider (`IdentitySettings`)
 
-**The only way to sign in** (plan 29 removed username/password). `IDENTITY_PROVIDER` picks the IdP backend in `core/vendors/identity/` (plan 55); the chosen provider's three core values are **mandatory in every environment**: the bridge refuses to start without them (`IDENTITY_PROVIDER=… is missing …`), because it would otherwise serve a login page with no way in. The landing redirects are the same for every IdP.
+**The only way to sign in** (plan 29 removed username/password). `IDENTITY_PROVIDERS` lists the IdPs people may sign in with, in login-button order (`core/vendors/identity/`, plan 55). **Every listed IdP's three core values are mandatory in every environment**: the bridge refuses to start without them (`IDENTITY_PROVIDERS=… is missing …`), because it would otherwise serve a login page with a dead button. The landing redirects and the one callback URL (`/api/v1/auth/oidc/callback`) are the same for every IdP. With more than one listed, a signed-in person can link the others to their account ([authentication-and-session.md § Several IdPs and linked sign-in methods](../flows/authentication-and-session.md#several-idps-and-linked-sign-in-methods)).
+
+| Provider id | Kind | Reads |
+| --- | --- | --- |
+| `entra` | Microsoft Entra ID (MSAL); button label "Microsoft" | `ENTRA_*` |
+| `oidc` | Generic OpenID Connect; label `OIDC_LABEL`, else "Single sign-on" | the plain `OIDC_*` |
+| any other id, e.g. `okta` | Generic OpenID Connect; label `OIDC_<ID>_LABEL`, else the id title-cased | **only** `OIDC_<ID>_*` (e.g. `OIDC_OKTA_ISSUER`) — a value it leaves out takes the field default, never the plain `OIDC_*` of another IdP |
 
 | Env var | Default | What it does |
 | --- | --- | --- |
-| `IDENTITY_PROVIDER` | `entra` | `entra` (Microsoft Entra ID through MSAL, Dennis) or `oidc` (any standard OpenID Connect IdP: Okta, Keycloak, Auth0, Google, …). |
+| `IDENTITY_PROVIDERS` | `entra` | Comma-separated provider ids, in login-button order; the first is the default (a sign-in that names none). Ids match `^[a-z][a-z0-9_]{0,31}$`, at most 8, no duplicates — anything else refuses to start. Replaces `IDENTITY_PROVIDER` (plan 55). |
 | `LOGIN_POST_REDIRECT` | `/` | SPA path to land on after a successful sign-in. Was `ENTRA_POST_LOGIN_REDIRECT`. |
 | `LOGIN_WELCOME_REDIRECT` | `/login?welcome=1` | SPA path a brand-new account lands on after the sign-in that created it (the first-visit welcome, plan 49). Re-authentication, step-up and "add another account" keep their own landings. Was `ENTRA_WELCOME_REDIRECT`. |
 | `LOGIN_ERROR_REDIRECT` | `/login` | SPA path (with an `?sso=<reason>` query) to bounce to when sign-in is denied/fails. Was `ENTRA_LOGIN_ERROR_REDIRECT`. |
 
-#### Microsoft Entra ID (`EntraSettings`, `IDENTITY_PROVIDER=entra`)
+#### Microsoft Entra ID (`EntraSettings`, provider id `entra`)
 
 Required: `ENTRA_TENANT_ID` + `ENTRA_CLIENT_ID` + `ENTRA_CLIENT_SECRET`. Local dev uses the same app registration with `http://localhost:8050/api/v1/auth/oidc/callback` added to its redirect URIs.
 
@@ -120,9 +126,9 @@ Required: `ENTRA_TENANT_ID` + `ENTRA_CLIENT_ID` + `ENTRA_CLIENT_SECRET`. Local d
 | `ENTRA_ALLOWED_GROUP_IDS` | `None` | Comma-separated Entra security-group Object IDs allowed to sign in. Empty = no restriction (enforced fail-closed). |
 | `ENTRA_AUTHORITY_HOST` | `https://login.microsoftonline.com` | Entra authority host (override for sovereign clouds). |
 
-#### Generic OpenID Connect (`OidcSettings`, `IDENTITY_PROVIDER=oidc`)
+#### Generic OpenID Connect (`OidcSettings`, provider id `oidc` or any named id)
 
-Required: `OIDC_ISSUER` + `OIDC_CLIENT_ID` + `OIDC_CLIENT_SECRET`. The bridge runs the authorization-code flow with PKCE itself and validates the id_token against the issuer's JWKS ([authentication-and-session.md § Identity providers](../flows/authentication-and-session.md#identity-providers)).
+Required: `OIDC_ISSUER` + `OIDC_CLIENT_ID` + `OIDC_CLIENT_SECRET` for `oidc`; for a named IdP the same names with its own prefix (`OIDC_<ID>_ISSUER`, …, built by `oidc_settings_for`). Every variable below exists in both forms: `OIDC_<SUFFIX>` and `OIDC_<ID>_<SUFFIX>`. The bridge runs the authorization-code flow with PKCE itself and validates the id_token against the issuer's JWKS ([authentication-and-session.md § Identity providers](../flows/authentication-and-session.md#identity-providers)).
 
 | Env var | Default | What it does |
 | --- | --- | --- |
@@ -135,6 +141,7 @@ Required: `OIDC_ISSUER` + `OIDC_CLIENT_ID` + `OIDC_CLIENT_SECRET`. The bridge ru
 | `OIDC_SCOPES` | `openid profile email` | Requested scopes; must include `openid`. |
 | `OIDC_TOKEN_AUTH_METHOD` | `client_secret_basic` | How the client authenticates at the token endpoint: `client_secret_basic` or `client_secret_post`. |
 | `OIDC_TIMEOUT_SECONDS` | `10.0` | Timeout of every call to the IdP (discovery, JWKS, token). 1 … 60. |
+| `OIDC_LABEL` | `None` | The sign-in button's label ("Sign in with <label>"), at most 40 characters. Unset: "Single sign-on" for `oidc`, the id title-cased for a named IdP. |
 
 ### Internal TLS client (`TlsSettings`)
 
@@ -343,7 +350,7 @@ Per-user MCP servers (plan 46 Part D): the registry, test connection, OAuth and 
 | `MCP_OAUTH_HTTP_TIMEOUT_SECONDS` | `10.0` | One OAuth HTTP call: discovery, token, refresh, revoke (0 < x ≤ 60). |
 | `MCP_MAX_SERVERS_PER_USER` | `20` | Servers one user may have, built-in included (1–100). |
 | `MCP_MAX_TOOLS_PER_SERVER` | `100` | A test that lists more fails with `too_many_tools` (1–1000). |
-| `MCP_OAUTH_REDIRECT_URI` | `""` | The OAuth callback. Empty: derived from the active identity provider's redirect URI (`ENTRA_REDIRECT_URI` or `OIDC_REDIRECT_URI`; same origin and API prefix, `…/api/v1/plugins/oauth/callback`), so neither compose sets it. |
+| `MCP_OAUTH_REDIRECT_URI` | `""` | The OAuth callback. Empty: derived from the first listed identity provider's redirect URI (`ENTRA_REDIRECT_URI`, `OIDC_REDIRECT_URI` or `OIDC_<ID>_REDIRECT_URI`; same origin and API prefix, `…/api/v1/plugins/oauth/callback`), so neither compose sets it. |
 | `MCP_OAUTH_CLIENT_NAME` | `mAgenticX` | `client_name` of our client metadata document and DCR registrations (1–80 characters). |
 | `MCP_OAUTH_CLIENTS` / `MCP_OAUTH_CLIENTS_FILE` | `{}` | Pre-registered OAuth clients per catalogue entry, a JSON object `{"<catalogue_id>": {"client_id": "…", "client_secret": "…"}}` — for providers with neither CIMD nor DCR (Slack, Google; GitHub OAuth). File-backed like other secrets; not a JSON object → startup error. Empty today. |
 | `MCP_OAUTH_STATE_TTL_SECONDS` | `600` | A started OAuth connection must come back within this (60–3600). |

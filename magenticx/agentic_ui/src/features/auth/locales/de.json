@@ -44,7 +44,22 @@
     "legal": "Rechtliches",
     "terms": "Nutzungsbedingungen",
     "privacy": "Datenschutzerklärung",
-    "language": "Sprache"
+    "language": "Sprache",
+    "options": "Anmeldeoptionen",
+    "loadingOptions": "Anmeldeoptionen werden geladen",
+    "signInWith": "Mit {{label}} anmelden",
+    "signInSso": "Mit Single Sign-on anmelden",
+    "redirectingTo": "Weiterleitung zu {{label}}…",
+    "redirectingSso": "Weiterleitung…",
+    "subtitleNeutral": "Nutze das Konto deiner Organisation, um fortzufahren.",
+    "subtitleAddNeutral": "Wähle das Konto, das du hinzufügen willst. Bei diesem bleibst du angemeldet.",
+    "secureNeutral": "Sicheres Single Sign-on über deine Organisation",
+    "ssoTitleNeutral": "Anmeldung",
+    "ssoNeutral": {
+      "failed": "Die Anmeldung wurde nicht abgeschlossen. Bitte versuch es erneut.",
+      "denied": "Dieses Konto hat keinen Zugriff auf mAgenticX. Wende dich an einen Administrator, um Zugriff anzufragen.",
+      "conflict": "Dieses Konto passt zu einem bestehenden Konto, das noch nicht verknüpft ist. Wende dich an einen Administrator."
+    }
   },
   "accountLimit": {
     "title": "Konto zum Abmelden wählen",

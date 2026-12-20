@@ -1,6 +1,6 @@
 # Database Schema
 
-This document describes the bridge's **`chat_db`** database (the render + relational store), accessed through an async SQLAlchemy engine backed by asyncpg. Its schema is defined in `magenticx/dialogue_bridge/core/database/models.py` via SQLAlchemy ORM models and **versioned with Alembic** — migration files live in `magenticx/dialogue_bridge/core/database/migrations/versions/` (`0001_baseline` → `0082_workflow_header_secrets`), applied via `alembic upgrade head` automatically on bridge startup (see the CLAUDE.md schema-change workflow). A separate **`agent_runtime`** database on the same Postgres instance is owned by the agents service and holds five things: LangGraph `AsyncPostgresSaver` checkpoints, **`agent_memories`** (per-(user, agent) long-term memory — see [agent-memory](../flows/agent-memory.md)), the **skill tables** (`skill_pool`, `skill_files`, `agent_skills`, plus the remote-skill catalogue `skill_catalogue`, `remote_skill_manifest`, `remote_skill_files` and `remote_skill_sources` — see [remote-skills](../flows/remote-skills.md)), the **agent-definition tables** (`agent_definitions`, `agent_definition_files`, and their version history `agent_definition_versions` — see [agent-version-history](../flows/agent-version-history.md)), every conversation's files, kept per branch (**`conversation_files`** + **`conversation_file_blobs`**, plan 36, with the write log **`conversation_file_writes`** and **`conversation_file_branches`**) and its canvas documents' versions (**`conversation_file_versions`**, plan 44) with what the agent last saw of each (**`conversation_file_seen`**, plan 44 Phase 4.3) the user's comments on them (**`conversation_file_comments`**, plan 44 Phase 4.4) and the user's pending suggestions on them (**`conversation_file_suggestions`**, plan 44 Phase 4.6), every conversation's citable sources (**`conversation_sources`**, plan 42), each branch's shared scratch files (**`branch_scratch_files`**, plan 41, with the write log **`branch_scratch_writes`**), the **workflow tables** (`workflow_definitions`, `workflow_versions`, `workflow_persisted_state`, plan 38, and the test-run tables `workflow_test_snapshots`, `workflow_pins`, plan 50 R7 — see [workflows](../flows/workflows.md)), and the **background-task tables** (`async_tasks`, `async_task_runs`, plan 41 — see [async-subagents](../flows/async-subagents.md)). None of them is part of these ORM models; that database has no alembic chain and its tables are created by `setup()` calls on boot.
+This document describes the bridge's **`chat_db`** database (the render + relational store), accessed through an async SQLAlchemy engine backed by asyncpg. Its schema is defined in `magenticx/dialogue_bridge/core/database/models.py` via SQLAlchemy ORM models and **versioned with Alembic** — migration files live in `magenticx/dialogue_bridge/core/database/migrations/versions/` (`0001_baseline` → `0086_user_identities`), applied via `alembic upgrade head` automatically on bridge startup (see the CLAUDE.md schema-change workflow). A separate **`agent_runtime`** database on the same Postgres instance is owned by the agents service and holds five things: LangGraph `AsyncPostgresSaver` checkpoints, **`agent_memories`** (per-(user, agent) long-term memory — see [agent-memory](../flows/agent-memory.md)), the **skill tables** (`skill_pool`, `skill_files`, `agent_skills`, plus the remote-skill catalogue `skill_catalogue`, `remote_skill_manifest`, `remote_skill_files` and `remote_skill_sources` — see [remote-skills](../flows/remote-skills.md)), the **agent-definition tables** (`agent_definitions`, `agent_definition_files`, and their version history `agent_definition_versions` — see [agent-version-history](../flows/agent-version-history.md)), every conversation's files, kept per branch (**`conversation_files`** + **`conversation_file_blobs`**, plan 36, with the write log **`conversation_file_writes`** and **`conversation_file_branches`**) and its canvas documents' versions (**`conversation_file_versions`**, plan 44) with what the agent last saw of each (**`conversation_file_seen`**, plan 44 Phase 4.3) the user's comments on them (**`conversation_file_comments`**, plan 44 Phase 4.4) and the user's pending suggestions on them (**`conversation_file_suggestions`**, plan 44 Phase 4.6), every conversation's citable sources (**`conversation_sources`**, plan 42), each branch's shared scratch files (**`branch_scratch_files`**, plan 41, with the write log **`branch_scratch_writes`**), the **workflow tables** (`workflow_definitions`, `workflow_versions`, `workflow_persisted_state`, plan 38, and the test-run tables `workflow_test_snapshots`, `workflow_pins`, plan 50 R7 — see [workflows](../flows/workflows.md)), and the **background-task tables** (`async_tasks`, `async_task_runs`, plan 41 — see [async-subagents](../flows/async-subagents.md)). None of them is part of these ORM models; that database has no alembic chain and its tables are created by `setup()` calls on boot.
 
 **Why those live there and not here.** The consumer owns the store. The agent reads its memory and its skills on *every run*, so putting them in the agents service's own database makes the hot path a local read and leaves the rare path — the Memories and Skills tabs — as an HTTP call the bridge already makes. Skills previously existed **twice**, as rows here and as directories on the agents volume, reconciled by a 900-second per-user pass that read and hashed every user's entire tree whether or not anything had changed — `O(content × users)`, which does not degrade gracefully. Migration `0024` dropped the four `chat_db` skill tables; there is now one copy and nothing to reconcile. The trade is that these tables have no FK to `users` (deleting a user does not cascade) and no versioned migration history. All primary keys are UUIDs generated by a server-side `gen_uuid()` helper. All timestamps are timezone-naive UTC. `updated_at` columns are maintained via SQLAlchemy's `onupdate=func.now()`.
 
@@ -12,6 +12,7 @@ This document describes the bridge's **`chat_db`** database (the render + relati
 erDiagram
     users ||--o{ conversations : "owns"
     users ||--o| user_preferences : "has"
+    users ||--o{ user_identities : "linked sign-in methods"
     users ||--o{ agents : "authors (owner_user_id)"
     users ||--o{ user_agent_tool_prefs : "overrides"
     users ||--o{ user_mcp_servers : "adds"
@@ -59,6 +60,17 @@ erDiagram
         boolean is_active
         datetime created_at
         datetime updated_at
+    }
+
+    user_identities {
+        string id PK
+        string user_id FK
+        string provider
+        string issuer
+        string subject
+        string email "display only"
+        datetime created_at
+        datetime last_used_at
     }
 
     agents {
@@ -324,7 +336,7 @@ The identity record for every person who has signed in. Created on a person's fi
 | `vault_user_id` | `String` | Yes | `NULL` | UNIQUE, INDEXED — **historical, unread.** The Vault `entity_id` from before plan 29 removed username/password login. Kept deliberately as the record of which row belonged to which Vault account; dropping it would be a destructive migration for no gain. |
 | `oidc_issuer` | `String(512)` | Yes | `NULL` | The identity provider's `iss` (migration `0085`, plan 55). With `oidc_subject` it is **the only key a sign-in is resolved by** — UNIQUE together (`uq_users_oidc_issuer_subject`). `NULL` on rows created before `0085`: every one of them came from Entra, and the first Entra sign-in of such a row fills it in (no backfill); no other IdP can ever claim a row whose issuer is `NULL` (`identity_clause` / `identity_matches`). |
 | `oidc_subject` | `String` | Yes | `NULL` | INDEXED (not unique on its own since `0085`) — the subject within the issuer: Entra's `oid`, any other IdP's `sub`. Pre-plan-29 rows were linked to theirs before password login was removed. |
-| `auth_providers` | `String` | Yes | `NULL` | Comma-separated set of identity-provider backends the account has signed in with (`entra`, `oidc`) — observability only. A linked pre-plan-29 row also reads `vault`. |
+| `auth_providers` | `String` | Yes | `NULL` | Comma-separated set of provider ids (`IDENTITY_PROVIDERS`: `entra`, `oidc`, `keycloak`, …) the account has signed in or linked with — observability only (a provider stays listed after its method is removed). A linked pre-plan-29 row also reads `vault`. |
 | `email` | `String` | Yes | `NULL` | UNIQUE, INDEXED — **not a lookup key** (`upsert_user_from_identity` resolves by `(oidc_issuer, oidc_subject)` only). A first sign-in whose email already belongs to another row is refused; a missing email is backfilled when free. Until plan 29 it linked Vault-era rows to their Entra logins. May be `NULL` when no email is known. |
 | `display_name` | `String` | Yes | `NULL` | From the Entra `name` claim, refreshed on each sign-in |
 | `preferred_name` | `String(64)` | Yes | `NULL` | The name the user chose in Edit profile (migration `0036`); a sign-in never touches it. Shown instead of `display_name` when set (`UserTable.shown_name`); `NULL` = Microsoft's name. Included in the data export. |
@@ -344,6 +356,27 @@ The identity record for every person who has signed in. Created on a person's fi
 | `updated_at` | `DateTime` | No | `func.now()` | `onupdate=func.now()` |
 
 **Relationships:** `preferences` (one-to-one, cascade delete), `conversations` (one-to-many, cascade delete).
+
+The row's own `(oidc_issuer, oidc_subject)` is the account's **primary** sign-in method and cannot be removed; any other IdP identity that opens the account is a row in `user_identities`.
+
+---
+
+### `user_identities`
+
+The **linked sign-in methods** of an account (migration `0086`, plan 55): other IdP identities the person proved they control **while signed in** (Settings → Security → Sign-in methods, `engine/account/sign_in_methods.py`). A sign-in with one opens this account. Never created from an email match — linking is always an explicit act ([authentication-and-session.md § Several IdPs and linked sign-in methods](../flows/authentication-and-session.md#several-idps-and-linked-sign-in-methods)).
+
+| Column | Type | Null | Default | Notes |
+| --- | --- | --- | --- | --- |
+| `id` | `String` | No | `gen_uuid()` | PK — the id `DELETE /v1/auth/identities/{id}` takes |
+| `user_id` | `String` | No | — | FK → `users.id` `ON DELETE CASCADE` (the account purge takes them), INDEXED |
+| `provider` | `String(32)` | No | — | The provider id it was linked through (`IDENTITY_PROVIDERS`) |
+| `issuer` | `String(512)` | No | — | The IdP's `iss` |
+| `subject` | `String(255)` | No | — | The subject within the issuer (`oid` / `sub`) |
+| `email` | `String(320)` | Yes | `NULL` | The IdP's verified email at link time — **shown in the list only, never a lookup key** |
+| `created_at` | `DateTime` | No | `now()` | When it was linked |
+| `last_used_at` | `DateTime` | Yes | `NULL` | Set at link time and on every sign-in through it |
+
+**Unique:** `(issuer, subject)` — an identity opens at most one account (the link step also refuses a pair that is any account's primary identity); `(user_id, provider)` — one linked method per provider per account. At most 7 linked methods per account (`MAX_LINKED_METHODS`, enforced in the engine). Included in the data export (`account/sign_in_methods.ndjson`, without issuer and subject).
 
 ---
 
@@ -1205,6 +1238,8 @@ One "delete my account" request (plan 32): the purge's state machine **and** the
 | `uq_schedule_fires_slot` | `schedule_fires` | `kind, schedule_id, scheduled_for` — one fire per schedule slot (migration `0056`) |
 | `uq_user_secrets_user_purpose` | `user_secrets` | `user_id, purpose` — one secret per purpose per user (migration `0057`) |
 | `uq_users_oidc_issuer_subject` | `users` | `oidc_issuer, oidc_subject` — one account per identity (a unique index, migration `0085`). Postgres treats `NULL`s as distinct; the legacy issuer-less rows stay unique because `oidc_subject` was unique until `0085`, and every new row carries its issuer |
+| `uq_user_identities_issuer_subject` | `user_identities` | `issuer, subject` — a linked identity opens one account (unique index, migration `0086`) |
+| `uq_user_identities_user_provider` | `user_identities` | `user_id, provider` — one linked method per provider per account (unique index, migration `0086`) |
 
 ### Check Constraints (plan 46)
 
@@ -1235,6 +1270,7 @@ One "delete my account" request (plan 32): the purge's state machine **and** the
 | --- | --- | --- |
 | `user_preferences.user_id` | `users.id` | CASCADE |
 | `user_avatars.user_id` | `users.id` | CASCADE |
+| `user_identities.user_id` | `users.id` | CASCADE — the account purge removes the linked sign-in methods with the user row |
 | `conversations.user_id` | `users.id` | CASCADE |
 | `conversations.agent_id` | `agents.id` | CASCADE |
 | `conversations.forked_parent_id` | `conversations.id` | SET NULL |
@@ -1358,7 +1394,8 @@ These rules are enforced by Pydantic schemas, not database constraints:
 | All ORM model definitions | [magenticx/dialogue_bridge/core/database/models.py](../../magenticx/dialogue_bridge/core/database/models.py) | All `Table` classes, `__table_args__`, relationships |
 | Partial indexes on `messages` | [magenticx/dialogue_bridge/core/database/models.py](../../magenticx/dialogue_bridge/core/database/models.py) | `Index("uq_messages_one_active_stream_per_conversation", ..., postgresql_where=...)`, `Index("ix_messages_streaming_status", ...)` |
 | Pydantic request/response schemas | [magenticx/dialogue_bridge/schema/](../../magenticx/dialogue_bridge/schema/) | All `BaseModel` subclasses, attachment limits, enum literals |
-| User resolution on sign-in | [magenticx/dialogue_bridge/core/database/models.py](../../magenticx/dialogue_bridge/core/database/models.py) | `upsert_user_from_identity()`, `identity_clause()`, `identity_matches()` (by issuer + subject; legacy Entra rows adopted), `IdentityConflictError`; migration `0085_user_identity_issuer.py` |
+| User resolution on sign-in | [magenticx/dialogue_bridge/core/database/models.py](../../magenticx/dialogue_bridge/core/database/models.py) | `upsert_user_from_identity()`, `identity_clause()`, `identity_matches()` (by issuer + subject; legacy Entra rows adopted), `linked_identity()`, `identity_owner_id()` (primary first, then `user_identities`), `IdentityConflictError`; migrations `0085_user_identity_issuer.py`, `0086_user_identities.py` |
+| Linked sign-in methods | [magenticx/dialogue_bridge/engine/account/sign_in_methods.py](../../magenticx/dialogue_bridge/engine/account/sign_in_methods.py) | `list_methods`, `check_can_link`, `complete_link`, `unlink`, `MAX_LINKED_METHODS` |
 | Active run status set | [magenticx/dialogue_bridge/engine/inference/runs/state.py](../../magenticx/dialogue_bridge/engine/inference/runs/state.py) | `ACTIVE_RUN_STATUSES` |
 | The firing ledger | [magenticx/dialogue_bridge/engine/automation/schedule_fires.py](../../magenticx/dialogue_bridge/engine/automation/schedule_fires.py), [0056_schedule_fires.py](../../magenticx/dialogue_bridge/core/database/migrations/versions/0056_schedule_fires.py) | `insert_claimed_fire`, `execute_claim`, `sweep_stale_fires`, `prune_old_fires` |
 | User secrets (plan 46) | [magenticx/dialogue_bridge/engine/account/user_secrets.py](../../magenticx/dialogue_bridge/engine/account/user_secrets.py), [0057_user_secrets.py](../../magenticx/dialogue_bridge/core/database/migrations/versions/0057_user_secrets.py) | `put`, `read_for_call`, `remove_prefix`, `purge_user`, `export_rows`, `rewrap_all`; the only module that touches `wrapped_dek` / `value_ciphertext` |

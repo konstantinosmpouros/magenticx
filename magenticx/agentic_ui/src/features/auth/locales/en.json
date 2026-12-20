@@ -44,7 +44,22 @@
     "legal": "Legal",
     "terms": "Terms & Conditions",
     "privacy": "Privacy Policy",
-    "language": "Language"
+    "language": "Language",
+    "options": "Sign-in options",
+    "loadingOptions": "Loading sign-in options",
+    "signInWith": "Sign in with {{label}}",
+    "signInSso": "Sign in with single sign-on",
+    "redirectingTo": "Redirecting to {{label}}…",
+    "redirectingSso": "Redirecting…",
+    "subtitleNeutral": "Use your organization's account to continue.",
+    "subtitleAddNeutral": "Choose the account to add. You'll stay signed in to this one.",
+    "secureNeutral": "Secure single sign-on through your organization",
+    "ssoTitleNeutral": "Sign-in",
+    "ssoNeutral": {
+      "failed": "Sign-in did not complete. Please try again.",
+      "denied": "This account isn't authorized to access mAgenticX. Contact an administrator to request access.",
+      "conflict": "This account matches an existing account that hasn't been linked yet. Contact an administrator."
+    }
   },
   "accountLimit": {
     "title": "Choose an account to log out",

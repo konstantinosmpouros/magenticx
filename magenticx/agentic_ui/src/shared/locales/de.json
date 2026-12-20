@@ -491,7 +491,13 @@
       "workflowSRunsCouldNot": "Die Ausführungen des Workflows konnten nicht geladen werden.",
       "workflowsCouldNotLoaded": "Deine Workflows konnten nicht geladen werden.",
       "youExportedDataRecentlyPlease": "Du hast deine Daten kürzlich exportiert. Bitte versuch es später erneut.",
-      "youHave10CustomServers": "Du hast bereits 10 eigene Server. Entferne einen, um einen weiteren hinzuzufügen."
+      "youHave10CustomServers": "Du hast bereits 10 eigene Server. Entferne einen, um einen weiteren hinzuzufügen.",
+      "failedLoadSignInOptions": "Anmeldeoptionen konnten nicht geladen werden",
+      "failedLoadSignInMethods": "Anmeldemethoden konnten nicht geladen werden",
+      "failedLinkSignInMethod": "Verknüpfen der Anmeldemethode konnte nicht gestartet werden",
+      "failedRemoveSignInMethod": "Anmeldemethode konnte nicht entfernt werden",
+      "signInProviderUnavailable": "Dieser Anmeldeanbieter ist nicht mehr verfügbar.",
+      "signInMethodCannotLink": "Diese Anmeldemethode ist bereits verknüpft, oder du hast das Maximum erreicht."
     }
   },
   "lib": {

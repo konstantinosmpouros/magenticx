@@ -45,7 +45,22 @@
     "legal": "Legal",
     "terms": "Términos y condiciones",
     "privacy": "Política de privacidad",
-    "language": "Idioma"
+    "language": "Idioma",
+    "options": "Opciones de inicio de sesión",
+    "loadingOptions": "Cargando opciones de inicio de sesión",
+    "signInWith": "Iniciar sesión con {{label}}",
+    "signInSso": "Iniciar sesión con inicio de sesión único",
+    "redirectingTo": "Redirigiendo a {{label}}…",
+    "redirectingSso": "Redirigiendo…",
+    "subtitleNeutral": "Usa la cuenta de tu organización para continuar.",
+    "subtitleAddNeutral": "Elige la cuenta que quieres añadir. Seguirás con la sesión iniciada en esta.",
+    "secureNeutral": "Inicio de sesión único seguro a través de tu organización",
+    "ssoTitleNeutral": "Inicio de sesión",
+    "ssoNeutral": {
+      "failed": "El inicio de sesión no se completó. Inténtalo de nuevo.",
+      "denied": "Esta cuenta no tiene autorización para acceder a mAgenticX. Pide acceso a un administrador.",
+      "conflict": "Esta cuenta coincide con una cuenta existente que aún no se ha vinculado. Ponte en contacto con un administrador."
+    }
   },
   "accountLimit": {
     "title": "Elige una cuenta para cerrar sesión",

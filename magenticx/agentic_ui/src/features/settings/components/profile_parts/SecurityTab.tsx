@@ -9,21 +9,26 @@ import { useFormatters } from "@/shared/hooks/useFormatters";
 import { useToast } from "@/shared/hooks/use-toast";
 
 import { DangerButton, InfoCard, SoftPanel } from "@/shared/ui/surfaces";
+import { SignInMethodsCard } from "./SignInMethodsCard";
 
 /**
  * SecurityTab — how the person stays signed in and how to sign out, kept
  * minimal like the other tabs: one Session card with the sign-in and its
  * lifetime (silent refresh keeps a session up to 20 days, 12 idle days sign
  * you out), Log out on this device (a calm button: nothing is lost), and Log
- * out everywhere (red, behind a confirmation).
+ * out everywhere (red, behind a confirmation). Below it, Sign-in methods: the
+ * providers this one account can sign in with, and linking another (shown only
+ * where there is something to link or remove).
  */
 type SecurityTabProps = {
   onLogout: () => void;
+  /** The signed-in user, whose sign-in methods the second card lists. */
+  userId: string | null;
   /** When this session signed in (the account's last sign-in). */
   signedInAt?: Date | string | null;
 };
 
-export default function SecurityTab({ onLogout, signedInAt = null }: SecurityTabProps) {
+export default function SecurityTab({ onLogout, userId, signedInAt = null }: SecurityTabProps) {
   const { t } = useTranslation("settings");
   const format = useFormatters();
   const { toast } = useToast();
@@ -90,6 +95,8 @@ export default function SecurityTab({ onLogout, signedInAt = null }: SecurityTab
           )}
         </SoftPanel>
       </InfoCard>
+
+      <SignInMethodsCard userId={userId} />
 
       <ConfirmDialog
         open={confirmOpen}

@@ -205,6 +205,39 @@ class UserTable(Base):
     )
 
 
+class UserIdentityTable(Base):
+    """A sign-in method linked to an account, beyond the one it was created with.
+
+    The account's own (primary) identity stays on ``users.oidc_issuer`` /
+    ``oidc_subject``. A row here is another IdP identity the person proved they
+    control **while signed in** (Settings → Security → Sign-in methods,
+    ``engine.account.sign_in_methods``): a sign-in with it opens this account.
+    Never created from an email match — linking is always an explicit act.
+
+    ``(issuer, subject)`` is unique across this table, and the link step also
+    refuses a pair that is any account's primary identity, so an identity opens
+    at most one account. One method per provider per account keeps the list
+    readable and the unlink target unambiguous.
+    """
+
+    __tablename__ = "user_identities"
+    __table_args__ = (
+        Index("uq_user_identities_issuer_subject", "issuer", "subject", unique=True),
+        Index("uq_user_identities_user_provider", "user_id", "provider", unique=True),
+    )
+
+    id = Column(String, primary_key=True, default=gen_uuid)
+    user_id = Column(String, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    # The configured provider id (``IDENTITY_PROVIDERS``) it was linked through.
+    provider = Column(String(32), nullable=False)
+    issuer = Column(String(512), nullable=False)
+    subject = Column(String(255), nullable=False)
+    # The IdP's verified email at link time — shown in the list only, never a lookup key.
+    email = Column(String(320), nullable=True)
+    created_at = Column(DateTime, server_default=func.now(), nullable=False)
+    last_used_at = Column(DateTime, nullable=True)
+
+
 class UserPreferencesTable(Base):
     __tablename__ = "user_preferences"
     __table_args__ = (
@@ -2074,12 +2107,32 @@ def identity_clause(identity: AuthIdentity):
 
 
 def identity_matches(user: UserTable, identity: AuthIdentity) -> bool:
-    """Whether ``user`` is the account ``identity`` signs in as (same rule as ``identity_clause``)."""
+    """Whether ``identity`` is ``user``'s own (primary) identity (same rule as ``identity_clause``)."""
     if user.oidc_subject != identity.subject:
         return False
     if user.oidc_issuer is None:
         return identity.provider == "entra"
     return user.oidc_issuer == identity.issuer
+
+
+async def linked_identity(session: AsyncSession, identity: AuthIdentity) -> UserIdentityTable | None:
+    """The linked sign-in method ``identity`` is, if any (by ``(issuer, subject)``)."""
+    return await session.scalar(
+        select(UserIdentityTable).where(
+            UserIdentityTable.issuer == identity.issuer, UserIdentityTable.subject == identity.subject
+        )
+    )
+
+
+async def identity_owner_id(session: AsyncSession, identity: AuthIdentity) -> str | None:
+    """The account ``identity`` signs in to: its primary owner, else the account it is linked to."""
+    primary = await session.scalar(
+        select(UserTable.id).where(identity_clause(identity)).order_by(UserTable.oidc_issuer.is_(None)).limit(1)
+    )
+    if primary is not None:
+        return primary
+    linked = await linked_identity(session, identity)
+    return linked.user_id if linked is not None else None
 
 
 async def upsert_user_from_identity(
@@ -2092,6 +2145,7 @@ async def upsert_user_from_identity(
 
     - **Known identity** → that row; its profile fields are refreshed. An Entra
       account from before issuers were recorded gets its issuer filled in.
+    - **Linked identity** (``user_identities``) → the account it was linked to.
     - **Unknown identity** → a brand-new row — unless its username or email
       already belongs to another row, which raises :class:`IdentityConflictError`.
 
@@ -2115,6 +2169,15 @@ async def upsert_user_from_identity(
         select(UserTable).where(identity_clause(identity)).order_by(UserTable.oidc_issuer.is_(None)).limit(1)
     )
     user: UserTable | None = result.scalar_one_or_none()
+
+    via_link = False
+    if user is None:
+        # A sign-in method linked to an account opens that account (never a new one).
+        linked = await linked_identity(session, identity)
+        if linked is not None:
+            user = await session.get(UserTable, linked.user_id)
+            linked.last_used_at = func.now()
+            via_link = True
 
     if user is None:
         # Refuse up front rather than let the unique constraint fire: it keeps
@@ -2147,7 +2210,7 @@ async def upsert_user_from_identity(
         providers = {p for p in (user.auth_providers or "").split(",") if p}
         providers.add(identity.provider)
         user.auth_providers = ",".join(sorted(providers))
-        if user.oidc_issuer is None:
+        if user.oidc_issuer is None and not via_link:
             # An Entra account from before issuers were recorded: adopt it.
             user.oidc_issuer = identity.issuer
         # Backfill a missing email, but only if no other row holds it: email is

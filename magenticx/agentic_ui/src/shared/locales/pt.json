@@ -498,7 +498,13 @@
       "workflowSRunsCouldNot": "Não foi possível carregar as execuções do fluxo de trabalho.",
       "workflowsCouldNotLoaded": "Não foi possível carregar seus fluxos de trabalho.",
       "youExportedDataRecentlyPlease": "Você exportou seus dados recentemente. Tente novamente mais tarde.",
-      "youHave10CustomServers": "Você já tem 10 servidores personalizados. Remova um para adicionar outro."
+      "youHave10CustomServers": "Você já tem 10 servidores personalizados. Remova um para adicionar outro.",
+      "failedLoadSignInOptions": "Falha ao carregar as opções de login",
+      "failedLoadSignInMethods": "Falha ao carregar os métodos de login",
+      "failedLinkSignInMethod": "Falha ao iniciar a vinculação do método de login",
+      "failedRemoveSignInMethod": "Falha ao remover o método de login",
+      "signInProviderUnavailable": "Esse provedor de login não está mais disponível.",
+      "signInMethodCannotLink": "Esse método de login já está vinculado ou você atingiu o máximo."
     }
   },
   "lib": {

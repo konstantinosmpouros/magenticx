@@ -68,11 +68,14 @@ def _https(url: object, what: str) -> str:
 class OidcProvider:
     """A standard OpenID Connect IdP as the identity provider."""
 
-    name = "oidc"
-
-    def __init__(self, cfg: OidcSettings, *, http: httpx.AsyncClient | None = None) -> None:
+    def __init__(
+        self, cfg: OidcSettings, *, name: str = "oidc", http: httpx.AsyncClient | None = None
+    ) -> None:
         if not cfg.enabled:
             raise IdentityDisabledError("OIDC sign-in is not configured.")
+        #: The provider id from ``IDENTITY_PROVIDERS`` (``oidc``, ``keycloak``, …).
+        self.name = name
+        self.issuer = cfg.issuer or ""
         self._cfg = cfg
         self._issuer = cfg.issuer or ""
         self._http = http or httpx.AsyncClient(timeout=cfg.timeout_seconds, follow_redirects=False)

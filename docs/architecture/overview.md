@@ -177,7 +177,7 @@ In production this application-layer credential is backed by **transport-layer m
 
 ### Sign-in and session signing
 
-**OpenID Connect sign-in is the only way in**: `dialogue_bridge` is an OIDC relying party (auth-code + PKCE) and resolves each user by `(issuer, subject)`. The IdP is configuration (`IDENTITY_PROVIDER`): Microsoft Entra ID (`entra`, Dennis) or any standard OIDC IdP (`oidc`). **Session JWTs are signed by an HSM-protected RSA key** — OCI KMS on Dennis (`SESSION_SIGNING_BACKEND=oci`), or Azure Key Vault (`azure`): the private key never leaves the HSM and the bridge sends only a SHA-256 digest. Sessions are stateless: the bridge issues HttpOnly access + refresh cookies and verifies them per-request by signature against public keys loaded from files at boot (no DB or KMS call on the hot path). The IdP is needed to start a session and the HSM to mint a token; neither is needed to verify one. HashiCorp Vault — which used to do both jobs and sealed on every reboot — was removed in plan 29.
+**OpenID Connect sign-in is the only way in**: `dialogue_bridge` is an OIDC relying party (auth-code + PKCE) and resolves each user by `(issuer, subject)`. The IdPs are configuration (`IDENTITY_PROVIDERS`, one or several, one login button each): Microsoft Entra ID (`entra`, Dennis) and/or any standard OIDC IdP (`oidc`, or a named one such as `okta`). A signed-in person may link another configured IdP to their account (`user_identities`); accounts are never merged by email. **Session JWTs are signed by an HSM-protected RSA key** — OCI KMS on Dennis (`SESSION_SIGNING_BACKEND=oci`), or Azure Key Vault (`azure`): the private key never leaves the HSM and the bridge sends only a SHA-256 digest. Sessions are stateless: the bridge issues HttpOnly access + refresh cookies and verifies them per-request by signature against public keys loaded from files at boot (no DB or KMS call on the hot path). The IdP is needed to start a session and the HSM to mint a token; neither is needed to verify one. HashiCorp Vault — which used to do both jobs and sealed on every reboot — was removed in plan 29.
 
 ### Vendors behind one interface per capability
 
@@ -187,7 +187,7 @@ Every cloud and identity vendor sits in `core/vendors/` of the Python services (
 | --- | --- | --- | --- |
 | Encryption keys (boot unwrap of `*_WRAPPED`, data keys) | `core/vendors/keys/` — identical in `dialogue_bridge`, `agents`, `rag_service` | `KMS_BACKEND` | `oci`, `azure`, `file` (dev) |
 | Session-JWT signing | `dialogue_bridge/core/vendors/signing/` | `SESSION_SIGNING_BACKEND` | `oci`, `azure`, `file` (dev) |
-| Sign-in | `dialogue_bridge/core/vendors/identity/` | `IDENTITY_PROVIDER` | `entra` (MSAL), `oidc` (any OIDC IdP) |
+| Sign-in | `dialogue_bridge/core/vendors/identity/` | `IDENTITY_PROVIDERS` (one or several) | `entra` (MSAL), `oidc` / any named id (any OIDC IdP) |
 
 A vendor SDK (`oci`, `azure`, `msal`) is imported only in `core/vendors/<capability>/<vendor>.py`; the rest of the service calls the capability's `base` interface through its `factory`, so moving to another cloud or IdP is a new backend module plus configuration. Two tests pin it: `tests/dialogue_bridge/core/test_vendor_imports.py` (no SDK import elsewhere) and `test_vendor_keys_copies.py` (the three `keys` copies are byte-identical).
 
@@ -433,9 +433,9 @@ Only `agentic_ui` (port 8050) is bound to the host. All other services are inter
 | `REQUIRE_TLS` | agents, rag_service, dialogue_bridge, chat_postgres, agentic_ui | TLS-entrypoint gate; defaults to `true` (fail closed — refuse to start in plaintext if certs are missing/unreadable). Set `false` only as an emergency escape hatch. Not used in local dev (the TLS entrypoints are a prod-only override). |
 | `REQUIRE_MTLS` | agents, rag_service, dialogue_bridge | Mutual-TLS gate on the HTTP service hops; defaults to `true` (uvicorn requires a CA-signed client cert). Set `false` as the emergency escape hatch / zero-downtime rollout lever. Prod-only (TLS entrypoints don't run in local dev). |
 | `INTERNAL_CLIENT_CERT_PATH` / `INTERNAL_CLIENT_KEY_PATH` | agents, dialogue_bridge | Client cert + key the service presents on outbound internal calls (mTLS). Unset in local dev → no client cert. |
-| `IDENTITY_PROVIDER` | dialogue_bridge | `entra` (default, Dennis) or `oidc` — who signs people in |
-| `ENTRA_TENANT_ID` / `ENTRA_CLIENT_ID` / `ENTRA_CLIENT_SECRET(_FILE)` | dialogue_bridge | Microsoft Entra app registration — **mandatory** when `IDENTITY_PROVIDER=entra` |
-| `OIDC_ISSUER` / `OIDC_CLIENT_ID` / `OIDC_CLIENT_SECRET(_FILE)` | dialogue_bridge | A generic OIDC IdP's client — **mandatory** when `IDENTITY_PROVIDER=oidc` |
+| `IDENTITY_PROVIDERS` | dialogue_bridge | Comma list of IdPs in login-button order: `entra` (default, Dennis), `oidc`, or a named generic OIDC id (`okta` → `OIDC_OKTA_*`) — who signs people in |
+| `ENTRA_TENANT_ID` / `ENTRA_CLIENT_ID` / `ENTRA_CLIENT_SECRET(_FILE)` | dialogue_bridge | Microsoft Entra app registration — **mandatory** when `IDENTITY_PROVIDERS` lists `entra` |
+| `OIDC_ISSUER` / `OIDC_CLIENT_ID` / `OIDC_CLIENT_SECRET(_FILE)` (+ `OIDC_LABEL`) | dialogue_bridge | A generic OIDC IdP's client — **mandatory** when `IDENTITY_PROVIDERS` lists `oidc`; a named IdP reads the same names as `OIDC_<ID>_*` |
 | `SESSION_SIGNING_BACKEND` | dialogue_bridge | `oci` (prod, the default), `azure` or `file` (local dev only) — who signs session JWTs |
 | `SESSION_SIGNING_KEYS` / `SESSION_SIGNING_ACTIVE_KID` / `SESSION_SIGNING_LEGACY_KIDS` | dialogue_bridge | HSM key versions by `kid`, the active one, and verify-only kids |
 | `OCI_KMS_CRYPTO_ENDPOINT` / `OCI_KMS_KEY_ID` / `OCI_*` | dialogue_bridge | The KMS signing key and the dedicated principal allowed to use it |

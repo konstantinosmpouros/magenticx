@@ -66,6 +66,7 @@ from engine.account.data_export.queries import (
     _pages,
     _provider_rows,
     _schedule_fire_rows,
+    _sign_in_method_rows,
     _single_row,
     _workflow_run_rows,
     _workflow_schedule_rows,
@@ -182,6 +183,7 @@ async def stream_export(user_id: str, *, include_attachments: bool, claim: Expor
             _ndjson(zs, em, "account/providers.ndjson", _provider_rows(user_id)),
             _ndjson(zs, em, "account/model_servers.ndjson", _model_server_rows(user_id)),
             _ndjson(zs, em, "account/model_choices.ndjson", _model_override_rows(user_id)),
+            _ndjson(zs, em, "account/sign_in_methods.ndjson", _sign_in_method_rows(user_id)),
             # Names, hints, dates and use counts only (plan 46); never a value.
             _ndjson(zs, em, "account/secrets.ndjson",
                     secret_export_rows(user_id, page_rows=settings.export.page_rows,

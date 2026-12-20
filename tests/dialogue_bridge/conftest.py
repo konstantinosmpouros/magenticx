@@ -168,7 +168,7 @@ _REDIS_HOLDERS = (
 # Holders with a second pool for blocking stream reads.
 _REDIS_READERS = (run_event_log, workflow_event_log, conversation_channel, task_streams)
 import router.account.auth as auth_router_module
-from core.auth.oidc import ReauthPurpose
+from core.auth.oidc import CompletedLogin, ReauthPurpose
 from core.vendors.identity.base import AuthIdentity
 
 #: The issuer every test sign-in comes from (an Entra tenant).
@@ -482,7 +482,7 @@ def sso_login(client, monkeypatch, bind_sign_in):
         )
 
         async def complete_login(_auth_response):
-            return identity
+            return CompletedLogin(identity=identity, provider="entra")
 
         async def consume_park_intent(_state):
             return park

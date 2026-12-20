@@ -354,7 +354,7 @@
   },
   "security": {
     "session": "Session",
-    "signedIn": "Connecté avec Microsoft",
+    "signedIn": "Connecté",
     "signedInHint": "Reste connecté jusqu’à 20 jours · vous déconnecte après 12 jours d’inactivité",
     "since": "Depuis le {{date}}",
     "logOutHere": "Se déconnecter de cet appareil",
@@ -366,7 +366,35 @@
     "confirmTitle": "Se déconnecter de tous les appareils ?",
     "confirmBody": "Tous les navigateurs et appareils connectés à ce compte seront déconnectés, y compris celui-ci. Vous devrez vous reconnecter.",
     "failedTitle": "Impossible de se déconnecter partout",
-    "failedBody": "Vos sessions n’ont pas été modifiées. Veuillez réessayer."
+    "failedBody": "Vos sessions n’ont pas été modifiées. Veuillez réessayer.",
+    "methods": {
+      "title": "Méthodes de connexion",
+      "loading": "Chargement des méthodes de connexion",
+      "loadFailed": "Impossible de charger vos méthodes de connexion.",
+      "primary": "Principale",
+      "linkedOn": "Associée le {{date}}",
+      "lastUsed": "Dernière utilisation le {{date}}",
+      "remove": "Retirer",
+      "removeLabel": "Retirer la connexion avec {{label}}",
+      "confirmTitle": "Retirer {{label}} ?",
+      "confirmBody": "Vous ne pourrez plus vous connecter à ce compte avec {{label}}. Vous pourrez l’associer à nouveau plus tard.",
+      "removed": "Méthode de connexion retirée",
+      "removeFailed": "Impossible de retirer la méthode de connexion",
+      "linkTitle": "Associer une autre méthode de connexion",
+      "linkHint": "Connectez-vous à ce même compte avec un autre fournisseur. Vous vous y connecterez une fois pour prouver que c’est bien vous.",
+      "linkLimit": "Vous avez associé le nombre maximal de méthodes de connexion ({{max}}). Retirez-en une pour en associer une autre.",
+      "link": "Associer {{label}}",
+      "linkStartFailed": "Impossible de commencer l’association de {{label}}",
+      "linkDone": "Méthode de connexion associée",
+      "linkFailedTitle": "Méthode de connexion non associée",
+      "linkFailedReason": {
+        "denied": "Ce compte n’est pas autorisé à se connecter ici.",
+        "inUse": "Ce compte appartient déjà à un autre compte mAgenticX.",
+        "already": "Cette méthode de connexion est déjà associée à votre compte.",
+        "mismatch": "Vous avez été déconnecté ou avez changé de compte avant la fin de l’association.",
+        "failed": "L’association n’a pas abouti. Veuillez réessayer."
+      }
+    }
   },
   "general": {
     "theme": "Thème",

@@ -35,7 +35,7 @@ from core.auth.session import (
     rotate_session,
 )
 from core.database import SessionLocal, UserTable
-from core.database.models import identity_clause
+from core.database.models import identity_owner_id
 from core.settings import settings
 from core.logging import get_logger, set_context
 from schema import AccountSummary
@@ -49,13 +49,13 @@ async def load_user(db: AsyncSession, user_id: str) -> UserTable | None:
 
 
 async def account_exists(db: AsyncSession, identity: AuthIdentity) -> bool:
-    """Whether a user row already belongs to this identity (``identity_clause``).
+    """Whether an account already opens for this identity (its own or a linked one).
 
     Asked by the OIDC callback just before the upsert: ``False`` means this
     sign-in is about to create the account, so it lands on the first-visit
-    welcome. One indexed ``SELECT 1``; no row is loaded."""
-    result = await db.execute(select(1).where(identity_clause(identity)).limit(1))
-    return result.scalar_one_or_none() is not None
+    welcome. A linked sign-in method counts: it opens its account. Indexed
+    lookups only."""
+    return await identity_owner_id(db, identity) is not None
 
 
 async def guard_add_account(request: Request) -> None:
@@ -199,12 +199,16 @@ def account_summary(user: UserTable, *, current: bool, expired: bool = False) ->
     )
 
 
-def oidc_redirect_uri(request: Request) -> str:
-    """The browser-facing callback URL registered at the identity provider. Prefer
-    the explicit config (must match the IdP exactly); fall back to the forwarded
-    origin behind nginx for local convenience."""
-    if settings.identity.redirect_uri:
-        return settings.identity.redirect_uri
+def oidc_redirect_uri(request: Request, provider: str | None = None) -> str:
+    """The browser-facing callback URL registered at the identity provider.
+
+    One callback serves every IdP. Prefer the provider's explicit config (it must
+    match what is registered there exactly), then the default provider's; fall
+    back to the forwarded origin behind nginx for local convenience."""
+    ident = settings.identity
+    configured = ident.provider_settings(provider).redirect_uri if provider else None
+    if configured or ident.redirect_uri:
+        return configured or ident.redirect_uri
     proto = request.headers.get("x-forwarded-proto", request.url.scheme)
     host = request.headers.get("x-forwarded-host") or request.headers.get("host")
     if not host:

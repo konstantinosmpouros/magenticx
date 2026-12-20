@@ -1,12 +1,19 @@
 /**
  * Authentication and multi-account session API.
  *
- * Covers Microsoft (Entra) sign-in — the only way in — session
- * read/refresh/logout, and the per-browser account switcher.
+ * Covers single sign-on through the bridge's identity providers (Microsoft
+ * Entra and any OpenID Connect IdP, several at once) — the only way in —,
+ * session read/refresh/logout, the per-browser account switcher, and the
+ * sign-in methods linked to one account.
  */
-import type { AccountList, AuthResponse } from "../types";
+import type { AccountList, AuthConfig, AuthResponse, SignInMethods } from "../types";
 import { ApiError, requestJson, requestVoid } from "../http";
-import { AccountListSchema } from "../schemas";
+import {
+  AccountListSchema,
+  AuthConfigSchema,
+  SignInLinkStartSchema,
+  SignInMethodsSchema,
+} from "../schemas";
 import { isSessionEndedStatus, sessionRetryDelay, waitForSessionRetry } from "../sessionRefresh";
 import { normalizeAuthResponse } from "../utils";
 import { AUTH_BASE_PATH } from "./paths";
@@ -175,15 +182,77 @@ export async function logoutAllAccounts(): Promise<void> {
   });
 }
 
-// Enter the Entra auth-code flow. This is a full-page navigation, NOT a fetch:
-// the browser must follow the 302 to Microsoft and back through the callback,
-// which sets the session cookies before redirecting into the app.
-export function beginEntraLogin(options: { park?: boolean } = {}): void {
+/**
+ * The sign-in options the bridge offers (public): its identity providers in
+ * display order. An older bridge answers without `providers`; the login page
+ * then shows the one button it always had.
+ */
+export async function getAuthConfig(): Promise<AuthConfig> {
+  return requestJson(`${AUTH_BASE_PATH}/config`, {
+    schema: AuthConfigSchema,
+    emitOn401: false,
+    skipAuthRetry: true,
+    fallbackMessage: i18n.t("common:errors.api.failedLoadSignInOptions"),
+  });
+}
+
+// Enter an identity provider's auth-code flow. This is a full-page navigation,
+// NOT a fetch: the browser must follow the 302 to the IdP and back through the
+// callback, which sets the session cookies before redirecting into the app.
+export function beginSignIn(options: { provider?: string | null; park?: boolean } = {}): void {
+  const query = new URLSearchParams();
+  // Which configured provider to use; none (an older bridge) means its only one.
+  if (options.provider) query.set("provider", options.provider);
   // `park` is the "add another account" path — the bridge stores the intent
-  // against the flow's state, because the callback is a fresh GET from Microsoft
+  // against the flow's state, because the callback is a fresh GET from the IdP
   // and cannot carry our query through the redirect.
-  const query = options.park ? "?park=true" : "";
-  window.location.href = `${AUTH_BASE_PATH}/oidc/login${query}`;
+  if (options.park) query.set("park", "true");
+  const qs = query.toString();
+  window.location.href = `${AUTH_BASE_PATH}/oidc/login${qs ? `?${qs}` : ""}`;
+}
+
+// --- linked sign-in methods ------------------------------------------------
+// The ways this account can sign in: the one it was created with (primary) and
+// any linked while signed in. Linking is explicit only — the bridge never joins
+// two identities because their email matches.
+export async function getSignInMethods(): Promise<SignInMethods> {
+  return requestJson(`${AUTH_BASE_PATH}/identities`, {
+    schema: SignInMethodsSchema,
+    fallbackMessage: i18n.t("common:errors.api.failedLoadSignInMethods"),
+  });
+}
+
+/**
+ * Start linking `provider` to this account. Returns the IdP's authorize URL;
+ * the caller hands the browser to it, and the bridge's callback lands back on
+ * `/?link=done` or `/?link=failed&reason=…`.
+ */
+export async function startSignInLink(provider: string): Promise<string> {
+  const data = await requestJson(`${AUTH_BASE_PATH}/identities/link`, {
+    method: "POST",
+    body: { provider },
+    csrf: true,
+    schema: SignInLinkStartSchema,
+    errorMessages: {
+      404: i18n.t("common:errors.api.signInProviderUnavailable"),
+      409: i18n.t("common:errors.api.signInMethodCannotLink"),
+      429: i18n.t("common:errors.api.tooManyAttemptsPleaseTry"),
+    },
+    fallbackMessage: i18n.t("common:errors.api.failedLinkSignInMethod"),
+  });
+  return data.url;
+}
+
+// Remove one linked sign-in method. A 404 means it is already gone — done.
+// The primary method has no id and cannot be removed.
+export async function removeSignInMethod(id: string): Promise<void> {
+  await requestVoid(`${AUTH_BASE_PATH}/identities/${encodeURIComponent(id)}`, {
+    method: "DELETE",
+    csrf: true,
+    ignoreStatuses: [404],
+    errorMessages: { 429: i18n.t("common:errors.api.tooManyAttemptsPleaseTry") },
+    fallbackMessage: i18n.t("common:errors.api.failedRemoveSignInMethod"),
+  });
 }
 
 /**

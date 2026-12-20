@@ -115,6 +115,7 @@ import { isAutomationsPath } from "@/features/automations/lib/routes";
 import { useWorkflows } from "@/features/workflows/hooks/useWorkflows";
 import { isWorkflowsPath } from "@/features/workflows/lib/routes";
 import { useAccountDeletionReauthReturn } from "@/features/settings/hooks/useAccountDeletionReauthReturn";
+import { useSignInLinkReturn } from "@/features/settings/hooks/useSignInLinkReturn";
 import { clearUISnapshot } from "@/shared/lib/uiStateStorage";
 import { CONV_PAGE_SIZE, PRODUCT_NAME } from "@/shared/lib/consts";
 import { dismissTopModalShell } from "@/shared/lib/modalStack";
@@ -584,6 +585,11 @@ export function useChatWorkspace({
   // every hook that loads on its own gets no user — no request, no error toast.
   const workspaceUserId = pendingDeletion ? null : userId;
   useAccountDeletionReauthReturn({
+    enabled: authResolved && isLoggedIn && !pendingDeletion,
+    openProfilePanel,
+  });
+  // Back from linking a sign-in method: reopen Security and say how it went.
+  useSignInLinkReturn({
     enabled: authResolved && isLoggedIn && !pendingDeletion,
     openProfilePanel,
   });

@@ -1,7 +1,7 @@
 """The OpenID Connect sign-in flow, the same for every identity provider.
 
 The bridge federates *identity* to an IdP but keeps issuing its own session
-JWTs. Which IdP is configuration (``IDENTITY_PROVIDER``): the vendor part —
+JWTs. Which IdPs is configuration (``IDENTITY_PROVIDERS``): the vendor part —
 building the authorization request and redeeming the callback into a verified
 :class:`~core.vendors.identity.base.AuthIdentity` — lives in
 ``core.vendors.identity``. This module owns everything around it, which no IdP
@@ -26,6 +26,14 @@ A re-authentication may name a **purpose** (plan 46: ``secrets``, the fresh
 sign-in that opens the secret-management window) and ask to finish in a popup.
 Both ride server-side against the same single-use state
 (:func:`consume_reauth_purpose`), like the user id the re-authentication is for.
+
+Several IdPs may be configured (``IDENTITY_PROVIDERS``). The one a sign-in
+started with is stored **inside** the flow record, so the callback redeems the
+code with that same IdP and no other (an IdP mix-up is impossible: a state is
+only ever redeemed where it was issued). A **link** — a signed-in person adding
+another sign-in method to their account — rides in the flow record too, so it
+fails closed with it: a callback whose record is gone is refused, never
+completed as an ordinary sign-in.
 """
 from __future__ import annotations
 
@@ -41,7 +49,7 @@ from redis.exceptions import RedisError
 from core.cache import create_redis_client
 from core.logging import get_logger
 from core.vendors.identity import factory as identity_factory
-from core.vendors.identity.base import AuthIdentity, IdentityError
+from core.vendors.identity.base import AuthIdentity, IdentityAccessDeniedError, IdentityError
 
 logger = get_logger(__name__)
 
@@ -66,6 +74,33 @@ OIDC_FLOW_TTL_SECONDS = _FLOW_TTL_SECONDS
 
 def _binding_digest(binding: str) -> str:
     return hashlib.sha256(binding.encode("utf-8")).hexdigest()
+
+
+class LinkRedeemError(IdentityError):
+    """A **link** callback whose identity could not be verified.
+
+    Raised instead of the provider's own error only for a link, so the
+    callback lands the still-signed-in person back in the app with a reason
+    rather than on the login page. ``denied`` is set when the IdP's account is
+    not allowed to sign in here (group gate).
+    """
+
+    def __init__(self, message: str, *, denied: bool) -> None:
+        super().__init__(message)
+        self.denied = denied
+
+
+@dataclass(frozen=True)
+class CompletedLogin:
+    """A redeemed callback: who signed in, with which IdP, and whether it was a link.
+
+    ``link_user_id`` is the account a "link a sign-in method" flow was started
+    by; ``None`` for every other sign-in.
+    """
+
+    identity: AuthIdentity
+    provider: str
+    link_user_id: str | None = None
 
 
 @dataclass(frozen=True)
@@ -104,9 +139,11 @@ async def begin_login(
     redirect_uri: str,
     *,
     binding: str,
+    provider: str | None = None,
     park: bool = False,
     reauth_user_id: str | None = None,
     reauth_purpose: ReauthPurpose | None = None,
+    link_user_id: str | None = None,
 ) -> str:
     """Start the auth-code flow: build the IdP's authorize URL, persist the flow
     (state/nonce/PKCE) single-use in Redis, and return the URL to redirect to.
@@ -122,17 +159,25 @@ async def begin_login(
     is for — :func:`consume_reauth_purpose`.
 
     ``binding`` is the random value the router puts in this browser's binding
-    cookie; only its hash is stored (:func:`consume_login_binding`)."""
+    cookie; only its hash is stored (:func:`consume_login_binding`).
+
+    ``provider`` is the configured IdP id (the first listed when ``None``).
+    ``link_user_id`` makes it a link: the signed-in account adds this IdP
+    identity as another sign-in method. The IdP is asked for fresh credentials,
+    so a silent single sign-on can never link an account the person did not
+    pick on purpose."""
     if not binding:
         raise IdentityError("A sign-in must be bound to the browser that starts it.")
     if reauth_purpose is not None and (not reauth_user_id or reauth_purpose.purpose not in REAUTH_PURPOSES):
         raise IdentityError("Only a re-authentication may name a purpose, and only a known one.")
-    request = await identity_factory.get_identity_provider().authorization_request(
-        redirect_uri, force_login=bool(reauth_user_id)
-    )
+    if link_user_id and (reauth_user_id or park):
+        raise IdentityError("A link is neither a re-authentication nor an added account.")
+    idp = identity_factory.get_identity_provider(provider)
+    request = await idp.authorization_request(redirect_uri, force_login=bool(reauth_user_id or link_user_id))
     state = request.state
+    record = {"provider": idp.name, "flow": request.flow, "link_user_id": link_user_id}
     client = await _get_redis()
-    await client.set(f"{_FLOW_KEY_PREFIX}{state}", json.dumps(request.flow), ex=_FLOW_TTL_SECONDS)
+    await client.set(f"{_FLOW_KEY_PREFIX}{state}", json.dumps(record), ex=_FLOW_TTL_SECONDS)
     await client.set(f"{_BIND_KEY_PREFIX}{state}", _binding_digest(binding), ex=_FLOW_TTL_SECONDS)
     if reauth_user_id:
         await client.set(f"{_REAUTH_KEY_PREFIX}{state}", reauth_user_id, ex=_FLOW_TTL_SECONDS)
@@ -254,10 +299,27 @@ async def consume_park_intent(state: str | None) -> bool:
         return False
 
 
-async def complete_login(auth_response: dict) -> AuthIdentity:
+async def is_link_flow(state: str | None) -> bool:
+    """Whether ``state`` belongs to a started link, read without consuming the flow.
+
+    Only steers where a refused callback lands (back into the app rather than
+    the login page); it never lets a callback proceed. A Redis error answers
+    ``False``.
+    """
+    if not state:
+        return False
+    try:
+        raw = await (await _get_redis()).get(f"{_FLOW_KEY_PREFIX}{state}")
+        record = json.loads(raw) if raw else None
+    except (RedisError, ValueError):
+        return False
+    return isinstance(record, dict) and bool(record.get("link_user_id"))
+
+
+async def complete_login(auth_response: dict) -> CompletedLogin:
     """Validate the callback: consume the stored flow by ``state`` and let the
-    identity provider redeem the code and verify the ``id_token`` (signature,
-    iss, aud, nonce, exp) and group membership. Returns the normalized identity."""
+    identity provider that issued it redeem the code and verify the
+    ``id_token`` (signature, iss, aud, nonce, exp) and group membership."""
     state = auth_response.get("state")
     if not state:
         raise IdentityError("Callback is missing the state parameter.")
@@ -269,5 +331,21 @@ async def complete_login(auth_response: dict) -> AuthIdentity:
     await client.delete(key)
     if not raw:
         raise IdentityError("Unknown or expired authorization state.")
-    flow = json.loads(raw)
-    return await identity_factory.get_identity_provider().redeem(flow, auth_response)
+    record = json.loads(raw)
+    if not isinstance(record, dict) or not isinstance(record.get("flow"), dict):
+        raise IdentityError("The stored sign-in flow is malformed.")
+    # The IdP the flow was issued by — never one the callback could name.
+    raw_link = record.get("link_user_id")
+    link_user_id = raw_link if isinstance(raw_link, str) and raw_link else None
+    idp = identity_factory.get_identity_provider(record.get("provider"))
+    try:
+        identity = await idp.redeem(record["flow"], auth_response)
+    except IdentityAccessDeniedError as exc:
+        if link_user_id:
+            raise LinkRedeemError(str(exc), denied=True) from exc
+        raise
+    except IdentityError as exc:
+        if link_user_id:
+            raise LinkRedeemError(str(exc), denied=False) from exc
+        raise
+    return CompletedLogin(identity=identity, provider=idp.name, link_user_id=link_user_id)

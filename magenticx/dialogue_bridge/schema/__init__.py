@@ -248,6 +248,15 @@ from schema.account.providers import (
     ProviderPatch,
     ProvidersResponse,
 )
+from schema.account.sign_in_methods import (
+    SIGN_IN_METHOD_ID_PATTERN,
+    SIGN_IN_PROVIDER_PATTERN,
+    LinkStart,
+    LinkStartOut,
+    SignInMethodOut,
+    SignInMethodsResponse,
+    SignInProviderOut,
+)
 from schema.account.usage import (
     UsageAgentBreakdown,
     UsageAgentConversation,
@@ -328,6 +337,13 @@ from schema.automation.workflows import (
 )
 
 __all__ = [
+    "SIGN_IN_METHOD_ID_PATTERN",
+    "SIGN_IN_PROVIDER_PATTERN",
+    "LinkStart",
+    "LinkStartOut",
+    "SignInMethodOut",
+    "SignInMethodsResponse",
+    "SignInProviderOut",
     "CredentialsRequest",
     "MAX_CONFIG_JSON_CHARS",
     "MCP_HEADER_NAME_PATTERN",

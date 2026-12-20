@@ -115,6 +115,7 @@ account/providers.ndjson             the model providers you set up (plan 47): p
 account/model_servers.ndjson         your custom model servers (plan 47 §3.12): id, name, base_url,
                                      needs_key, models and their context windows — never the key
 account/model_choices.ndjson         your model per agent slot (plan 47): agent_slug, slot, model_spec, updated_at
+account/sign_in_methods.ndjson       the other sign-in methods you linked: id, provider, email, created_at, last_used_at
 account/secrets.ndjson               the stored keys and tokens (plan 46): id, purpose, hint (last 4, keys only),
                                      issuer, expires_at, created_at, updated_at, last_used_at, daily_uses [{day, uses}]
                                      — never the value, its wrapped key or its ciphertext

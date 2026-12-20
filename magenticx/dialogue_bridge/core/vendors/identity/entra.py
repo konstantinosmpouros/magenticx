@@ -35,6 +35,8 @@ class EntraProvider:
         if not cfg.enabled:
             raise IdentityDisabledError("Entra sign-in is not configured.")
         self._cfg = cfg
+        #: Where this tenant's accounts are recorded (``users.oidc_issuer``).
+        self.issuer = cfg.issuer
         self._app: msal.ConfidentialClientApplication | None = None
         self._app_lock = asyncio.Lock()
 

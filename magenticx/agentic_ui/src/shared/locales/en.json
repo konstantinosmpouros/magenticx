@@ -493,7 +493,13 @@
       "workflowSRunsCouldNot": "The workflow's runs could not be loaded.",
       "workflowsCouldNotLoaded": "Your workflows could not be loaded.",
       "youExportedDataRecentlyPlease": "You exported your data recently. Please try again later.",
-      "youHave10CustomServers": "You have 10 custom servers already. Remove one to add another."
+      "youHave10CustomServers": "You have 10 custom servers already. Remove one to add another.",
+      "failedLoadSignInOptions": "Failed to load sign-in options",
+      "failedLoadSignInMethods": "Failed to load sign-in methods",
+      "failedLinkSignInMethod": "Failed to start linking the sign-in method",
+      "failedRemoveSignInMethod": "Failed to remove the sign-in method",
+      "signInProviderUnavailable": "That sign-in provider is no longer available.",
+      "signInMethodCannotLink": "That sign-in method is already linked, or you've linked the most allowed."
     }
   },
   "lib": {

@@ -354,7 +354,7 @@
   },
   "security": {
     "session": "Sessione",
-    "signedIn": "Accesso con Microsoft",
+    "signedIn": "Accesso effettuato",
     "signedInHint": "Resti connesso fino a 20 giorni · disconnessione dopo 12 giorni di inattività",
     "since": "Dal {{date}}",
     "logOutHere": "Esci da questo dispositivo",
@@ -366,7 +366,35 @@
     "confirmTitle": "Uscire da tutti i dispositivi?",
     "confirmBody": "Ogni browser e dispositivo connesso a questo account verrà disconnesso, incluso questo. Dovrai accedere di nuovo.",
     "failedTitle": "Impossibile uscire ovunque",
-    "failedBody": "Le tue sessioni non sono state modificate. Riprova."
+    "failedBody": "Le tue sessioni non sono state modificate. Riprova.",
+    "methods": {
+      "title": "Metodi di accesso",
+      "loading": "Caricamento dei metodi di accesso",
+      "loadFailed": "Impossibile caricare i tuoi metodi di accesso.",
+      "primary": "Principale",
+      "linkedOn": "Collegato il {{date}}",
+      "lastUsed": "Ultimo utilizzo il {{date}}",
+      "remove": "Rimuovi",
+      "removeLabel": "Rimuovi l'accesso con {{label}}",
+      "confirmTitle": "Rimuovere {{label}}?",
+      "confirmBody": "Non potrai più accedere a questo account con {{label}}. Potrai collegarlo di nuovo in seguito.",
+      "removed": "Metodo di accesso rimosso",
+      "removeFailed": "Impossibile rimuovere il metodo di accesso",
+      "linkTitle": "Collega un altro metodo di accesso",
+      "linkHint": "Accedi a questo stesso account con un altro provider. Accederai lì una volta per dimostrare che sei tu.",
+      "linkLimit": "Hai collegato il numero massimo di metodi di accesso consentiti ({{max}}). Rimuovine uno per collegarne un altro.",
+      "link": "Collega {{label}}",
+      "linkStartFailed": "Impossibile avviare il collegamento di {{label}}",
+      "linkDone": "Metodo di accesso collegato",
+      "linkFailedTitle": "Metodo di accesso non collegato",
+      "linkFailedReason": {
+        "denied": "Quell'account non è autorizzato ad accedere qui.",
+        "inUse": "Quell'account appartiene già a un altro account mAgenticX.",
+        "already": "Quel metodo di accesso è già collegato al tuo account.",
+        "mismatch": "Sei uscito o hai cambiato account prima che il collegamento terminasse.",
+        "failed": "Il collegamento non è stato completato. Riprova."
+      }
+    }
   },
   "general": {
     "theme": "Tema",

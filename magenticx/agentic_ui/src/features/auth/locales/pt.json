@@ -45,7 +45,22 @@
     "legal": "Jurídico",
     "terms": "Termos e Condições",
     "privacy": "Política de Privacidade",
-    "language": "Idioma"
+    "language": "Idioma",
+    "options": "Opções de login",
+    "loadingOptions": "Carregando opções de login",
+    "signInWith": "Entrar com {{label}}",
+    "signInSso": "Entrar com login único",
+    "redirectingTo": "Redirecionando para {{label}}…",
+    "redirectingSso": "Redirecionando…",
+    "subtitleNeutral": "Use a conta da sua organização para continuar.",
+    "subtitleAddNeutral": "Escolha a conta que deseja adicionar. Você continuará conectado a esta.",
+    "secureNeutral": "Login único seguro pela sua organização",
+    "ssoTitleNeutral": "Login",
+    "ssoNeutral": {
+      "failed": "O login não foi concluído. Tente novamente.",
+      "denied": "Esta conta não tem autorização para acessar o mAgenticX. Contate um administrador para solicitar acesso.",
+      "conflict": "Esta conta corresponde a uma conta existente que ainda não foi vinculada. Contate um administrador."
+    }
   },
   "accountLimit": {
     "title": "Escolha uma conta para sair",

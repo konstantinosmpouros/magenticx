@@ -2,7 +2,7 @@
 
 * ``keys`` — wrap / unwrap / data keys (``KMS_BACKEND``: oci, azure, file);
 * ``signing`` — the session-token signer (``SESSION_SIGNING_BACKEND``: oci, azure, file);
-* ``identity`` — sign-in (``IDENTITY_PROVIDER``: entra, oidc).
+* ``identity`` — sign-in (``IDENTITY_PROVIDERS``: entra and any number of OIDC IdPs).
 
 **The rule:** a vendor SDK (``oci``, ``azure``, ``msal``) is imported only in
 ``core/vendors/<capability>/<vendor>.py``; the rest of the service talks to the

@@ -42,6 +42,7 @@ moment it was created. All times are UTC.
 | `account/mcp_servers.ndjson` | The MCP servers you added on the Plugins page: name, kind, URL, how each signs in, whether it is on, trusted and marked as web search, and its tool names. Never a key |
 | `account/providers.ndjson` | The model providers you set up in Settings → Providers: which one, its state (on, off, key rejected…), when it was tested and checked, and how many models your key listed. Never the key |
 | `account/model_servers.ndjson` | The custom model servers you added in Settings → Providers: name, address, whether it has a key, the models it listed and their context windows. Never the key |
+| `account/sign_in_methods.ndjson` | The other sign-in methods you linked in Settings → Security: which provider, its email, when you linked it and last used it |
 | `account/model_choices.ndjson` | The model you chose for each part of an agent (main agent, a sub-agent, the summarizer), where you changed it |
 | `account/secrets.ndjson` | The keys and tokens you stored: what each is for, its last four characters (keys only), when it was saved and last used, and how often it was used each day. Never the key itself |
 | `conversations/conversations.ndjson` | One conversation per line |

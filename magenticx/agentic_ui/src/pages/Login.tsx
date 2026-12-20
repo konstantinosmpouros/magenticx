@@ -7,45 +7,36 @@ import {
   CircleAlert,
   FileText,
   Languages,
-  Loader2,
   ShieldCheck,
   type LucideIcon,
 } from "lucide-react";
 import { AgentMapIcon } from "@/shared/ui/agent-map-icon";
-import { Button } from "@/shared/ui/button";
 import { BrandLogo } from "@/shared/ui/brand-logo";
 import { PlanIcon } from "@/shared/ui/plan-icon";
 import { cn } from "@/shared/lib/utils";
 import { EASE_ENTER } from "@/shared/lib/motion/panels";
-import { beginEntraLogin, restoreSessionWhenReachable } from "@/shared/lib/api";
+import { beginSignIn, restoreSessionWhenReachable } from "@/shared/lib/api";
 import { loadSession, saveSession, updateSession } from "@/shared/lib/authStorage";
 import { useFormatters } from "@/shared/hooks/useFormatters";
 import { PRODUCT_NAME } from "@/shared/lib/consts";
 import { readDeletionNotice } from "@/features/settings/lib/accountDeletion";
 import LanguageDialog from "@/features/settings/components/LanguageDialog";
 import { LoginSky } from "@/features/auth/components/LoginSky";
+import { SignInButton } from "@/features/auth/components/SignInButton";
+import { useSignInOptions } from "@/features/auth/hooks/useSignInOptions";
+import { microsoftOnly, signInOptionKey, type SignInOption } from "@/features/auth/lib/signInOptions";
 import { BACK_PAUSE_MS } from "@/features/auth/lib/welcome";
 import { useWelcomeStore } from "@/shared/stores/welcomeStore";
-
-// Microsoft's brand mark (the 4-colour squares). Justified custom component:
-// Lucide carries no brand logos, and Microsoft's sign-in branding guidelines
-// require their own mark — so this is an inline SVG rather than a Lucide icon.
-const MicrosoftLogo = ({ className }: { className?: string }) => (
-  <svg className={className} viewBox="0 0 21 21" aria-hidden="true" focusable="false">
-    <rect x="1" y="1" width="9" height="9" fill="#F25022" />
-    <rect x="11" y="1" width="9" height="9" fill="#7FBA00" />
-    <rect x="1" y="11" width="9" height="9" fill="#00A4EF" />
-    <rect x="11" y="11" width="9" height="9" fill="#FFB900" />
-  </svg>
-);
 
 // The reasons a bounced SSO callback (?sso=<reason>) can carry; each is a key
 // under `login.sso` in the auth catalogue. `conflict`: a first sign-in whose
 // username or email already belongs to another account. Accounts are matched
-// by Microsoft's account id only, never by email, so it needs an administrator
-// rather than a retry. Anything else reads as `unknown`.
+// by the provider's account id only, never by email, so it needs an administrator
+// rather than a retry. Anything else reads as `unknown`. The first three name
+// Microsoft; `login.ssoNeutral` words them without it for the other providers.
 const SSO_REASONS = ["failed", "denied", "conflict", "disabled"] as const;
 type SsoReason = (typeof SSO_REASONS)[number] | "unknown";
+const NEUTRAL_SSO_REASONS: readonly SsoReason[] = ["failed", "denied", "conflict"];
 
 function ssoReason(raw: string): SsoReason {
   return (SSO_REASONS as readonly string[]).includes(raw) ? (raw as SsoReason) : "unknown";
@@ -111,10 +102,13 @@ type LoginProps = {
 };
 
 /**
- * The sign-in page. Microsoft Entra ID is the only way in (plan 29 removed
- * username/password), so the page is one action: hand the browser to Microsoft.
- * The password, MFA and any conditional-access policy all happen there; the
- * bridge's callback mints the session and lands the user back in the app.
+ * The sign-in page. Single sign-on is the only way in (plan 29 removed
+ * username/password), so the page is one action per identity provider the
+ * bridge runs (`/auth/config`, in its order): Microsoft's own button for Entra,
+ * a neutral one for any OpenID Connect IdP, and texts that name Microsoft only
+ * when it is the only choice. The password, MFA and any conditional-access
+ * policy all happen at the provider; the bridge's callback mints the session
+ * and lands the user back in the app.
  *
  * It is always night here: the product's logo and a few lines on what it does
  * on one side (stacked above on narrow screens), light on the sky in every
@@ -152,9 +146,14 @@ export default function Login({ decorative = false }: LoginProps = {}) {
   useEffect(() => {
     reduceMotionRef.current = reduceMotion;
   }, [reduceMotion]);
-  // Set once the browser is being handed to Microsoft, so a second click can't
-  // start a second flow while the page unloads.
-  const [redirecting, setRedirecting] = useState(false);
+  // The sign-in buttons; null until the bridge has said which providers it runs.
+  const { options: signInChoices } = useSignInOptions();
+  // Name Microsoft in the texts only once it is known to be the only provider.
+  const namesMicrosoft = signInChoices !== null && microsoftOnly(signInChoices);
+  // The button whose provider the browser is being handed to, set so a second
+  // click can't start a second flow while the page unloads.
+  const [redirectingKey, setRedirectingKey] = useState<string | null>(null);
+  const redirecting = redirectingKey !== null;
   // Why the OIDC callback bounced back (?sso=<reason>), read once on arrival and
   // shown in the card until the page is left. The effect below drops it from
   // the URL.
@@ -220,7 +219,7 @@ export default function Login({ decorative = false }: LoginProps = {}) {
   // or it stays disabled with a spinner that will never resolve.
   useEffect(() => {
     const onPageShow = (event: PageTransitionEvent) => {
-      if (event.persisted) setRedirecting(false);
+      if (event.persisted) setRedirectingKey(null);
     };
     window.addEventListener("pageshow", onPageShow);
     return () => window.removeEventListener("pageshow", onPageShow);
@@ -310,10 +309,10 @@ export default function Login({ decorative = false }: LoginProps = {}) {
     };
   }, [navigate, addAccountMode, decorative, welcomeHint]);
 
-  const handleMicrosoftSignIn = () => {
+  const handleSignIn = (option: SignInOption) => {
     if (redirecting) return;
-    setRedirecting(true);
-    beginEntraLogin({ park: addAccountMode });
+    setRedirectingKey(signInOptionKey(option));
+    beginSignIn({ provider: option.id, park: addAccountMode });
   };
 
   const deletionDate = deletionNotice?.scheduledFor
@@ -399,7 +398,7 @@ export default function Login({ decorative = false }: LoginProps = {}) {
 
           {/* The sign-in card: night-tinted glass over the sky, rimmed and lit
               in the theme's hues (styles/login.css). Its glow quickens while
-              the browser is handed to Microsoft. */}
+              the browser is handed to the identity provider. */}
           <motion.div
             ref={cardRef}
             variants={itemVariants}
@@ -431,13 +430,21 @@ export default function Login({ decorative = false }: LoginProps = {}) {
                     {addAccountMode ? t("login.titleAdd") : t("login.title")}
                   </h1>
                   <p className="text-balance text-sm leading-relaxed text-muted-foreground">
-                    {addAccountMode ? t("login.subtitleAdd") : t("login.subtitle")}
+                    {addAccountMode
+                      ? t(namesMicrosoft ? "login.subtitleAdd" : "login.subtitleAddNeutral")
+                      : t(namesMicrosoft ? "login.subtitle" : "login.subtitleNeutral")}
                   </p>
                 </div>
 
                 {ssoError ? (
-                  <LoginNotice tone="error" icon={CircleAlert} title={t("login.ssoTitle")}>
-                    {t(`login.sso.${ssoError}`)}
+                  <LoginNotice
+                    tone="error"
+                    icon={CircleAlert}
+                    title={t(namesMicrosoft ? "login.ssoTitle" : "login.ssoTitleNeutral")}
+                  >
+                    {!namesMicrosoft && NEUTRAL_SSO_REASONS.includes(ssoError)
+                      ? t(`login.ssoNeutral.${ssoError as "failed" | "denied" | "conflict"}`)
+                      : t(`login.sso.${ssoError}`)}
                   </LoginNotice>
                 ) : null}
 
@@ -454,38 +461,33 @@ export default function Login({ decorative = false }: LoginProps = {}) {
                 ) : null}
 
                 <div className="space-y-3">
-                  {/* Microsoft's own sign-in button themes (their branding
-                      guidelines define the approved styles, so this is not the
-                      app accent): the light face on the night glass, the dark
-                      face on a light card — whichever stands out. The lift and
-                      press are CSS on the button itself: a framer-motion tap
-                      wrapper would be a tab stop of its own. */}
-                  <Button
-                    type="button"
-                    onClick={handleMicrosoftSignIn}
-                    disabled={redirecting}
-                    aria-busy={redirecting}
-                    className={cn(
-                      "h-12 w-full gap-3 rounded-xl text-[15px] font-semibold",
-                      "transition-[background-color,box-shadow,transform] duration-200 ease-out hover:-translate-y-px active:translate-y-0 active:scale-[0.985] motion-reduce:transform-none",
-                      "bg-[#2f2f2f] text-white shadow-[0_14px_32px_-18px_rgba(0,0,0,0.6)] hover:bg-[#1f1f1f]",
-                      "dark:bg-white dark:text-[#2f2f2f] dark:shadow-[inset_0_-1px_0_rgba(0,0,0,0.08),0_16px_40px_-18px_rgba(255,255,255,0.45)] dark:hover:bg-neutral-100",
-                      "focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-card",
-                      "disabled:cursor-wait disabled:opacity-90",
-                    )}
-                  >
-                    {redirecting ? (
-                      <Loader2 className="!h-[18px] !w-[18px] animate-spin" aria-hidden="true" />
-                    ) : (
-                      <MicrosoftLogo className="!h-[18px] !w-[18px]" />
-                    )}
-                    <span>
-                      {redirecting ? t("login.redirecting") : t("login.signIn")}
-                    </span>
-                  </Button>
+                  {signInChoices === null ? (
+                    // The bridge has not said yet which providers it runs: hold
+                    // the button's place rather than show one and swap it.
+                    <div
+                      role="status"
+                      aria-label={t("login.loadingOptions")}
+                      className="h-12 w-full animate-pulse rounded-xl bg-muted motion-reduce:animate-none"
+                    />
+                  ) : (
+                    <div role="group" aria-label={t("login.options")} className="space-y-2.5">
+                      {signInChoices.map((option) => {
+                        const key = signInOptionKey(option);
+                        return (
+                          <SignInButton
+                            key={key}
+                            option={option}
+                            busy={redirectingKey === key}
+                            disabled={redirecting}
+                            onClick={() => handleSignIn(option)}
+                          />
+                        );
+                      })}
+                    </div>
+                  )}
                   <p className="flex items-center justify-center gap-1.5 text-xs text-muted-foreground">
                     <ShieldCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                    {t("login.secure")}
+                    {t(namesMicrosoft ? "login.secure" : "login.secureNeutral")}
                   </p>
                 </div>
 

@@ -4,7 +4,14 @@
 
 // `AccountList` and `AccountSummary` are inferred from their Zod schemas in
 // `../schemas` — re-exported here so the auth surface stays in one place.
-export type { AccountList, AccountSummary } from "../schemas";
+export type {
+  AccountList,
+  AccountSummary,
+  AuthConfig,
+  SignInMethod,
+  SignInMethods,
+  SignInProvider,
+} from "../schemas";
 import type { PendingDeletion } from "../schemas";
 
 export type UserProfile = {

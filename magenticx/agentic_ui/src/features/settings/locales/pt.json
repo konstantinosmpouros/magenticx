@@ -354,7 +354,7 @@
   },
   "security": {
     "session": "Sessão",
-    "signedIn": "Conectado com a Microsoft",
+    "signedIn": "Conectado",
     "signedInHint": "Permanece conectado por até 20 dias · desconecta você após 12 dias sem uso",
     "since": "Desde {{date}}",
     "logOutHere": "Sair deste dispositivo",
@@ -366,7 +366,35 @@
     "confirmTitle": "Sair de todos os dispositivos?",
     "confirmBody": "Todos os navegadores e dispositivos conectados a esta conta serão desconectados, inclusive este. Você precisará entrar novamente.",
     "failedTitle": "Não foi possível sair de todos os lugares",
-    "failedBody": "Suas sessões não foram alteradas. Tente novamente."
+    "failedBody": "Suas sessões não foram alteradas. Tente novamente.",
+    "methods": {
+      "title": "Métodos de login",
+      "loading": "Carregando métodos de login",
+      "loadFailed": "Não foi possível carregar seus métodos de login.",
+      "primary": "Principal",
+      "linkedOn": "Vinculado em {{date}}",
+      "lastUsed": "Último uso em {{date}}",
+      "remove": "Remover",
+      "removeLabel": "Remover o login com {{label}}",
+      "confirmTitle": "Remover {{label}}?",
+      "confirmBody": "Você não poderá mais entrar nesta conta com {{label}}. Você pode vinculá-lo novamente depois.",
+      "removed": "Método de login removido",
+      "removeFailed": "Não foi possível remover o método de login",
+      "linkTitle": "Vincular outro método de login",
+      "linkHint": "Entre nesta mesma conta com outro provedor. Você fará login lá uma vez para provar que é você.",
+      "linkLimit": "Você vinculou o máximo de métodos de login permitidos ({{max}}). Remova um para vincular outro.",
+      "link": "Vincular {{label}}",
+      "linkStartFailed": "Não foi possível iniciar a vinculação de {{label}}",
+      "linkDone": "Método de login vinculado",
+      "linkFailedTitle": "Método de login não vinculado",
+      "linkFailedReason": {
+        "denied": "Essa conta não tem permissão para entrar aqui.",
+        "inUse": "Essa conta já pertence a outra conta do mAgenticX.",
+        "already": "Esse método de login já está vinculado à sua conta.",
+        "mismatch": "Você saiu ou trocou de conta antes de a vinculação terminar.",
+        "failed": "A vinculação não foi concluída. Tente novamente."
+      }
+    }
   },
   "general": {
     "theme": "Tema",

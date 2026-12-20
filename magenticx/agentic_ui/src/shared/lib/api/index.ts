@@ -20,7 +20,11 @@ export {
   switchAccount,
   logoutAccount,
   logoutAllAccounts,
-  beginEntraLogin,
+  beginSignIn,
+  getAuthConfig,
+  getSignInMethods,
+  startSignInLink,
+  removeSignInMethod,
   secretsStepUpUrl,
 } from "./auth";
 

@@ -27,7 +27,8 @@ vi.mock("../../magenticx/agentic_ui/node_modules/framer-motion", async (importOr
 
 const api = vi.hoisted(() => ({
   restoreSessionWhenReachable: vi.fn(),
-  beginEntraLogin: vi.fn(),
+  beginSignIn: vi.fn(),
+  getAuthConfig: vi.fn(),
   getAgents: vi.fn(),
   getAgentModelChoice: vi.fn(),
   getProviders: vi.fn(),
@@ -78,6 +79,7 @@ beforeEach(() => {
   api.getAgents.mockResolvedValue([]);
   api.getAgentModelChoice.mockResolvedValue({ slots: [], runnable: true });
   api.getProviders.mockResolvedValue([]);
+  api.getAuthConfig.mockResolvedValue({ providers: [], identityProvider: "entra" });
   api.saveWelcomeInterests.mockResolvedValue(undefined);
 });
 

@@ -35,6 +35,7 @@ from engine.account.data_export import tokens as export_tokens
 from engine.account.data_export import upstream as export_upstream
 from engine.conversations.attachments import generate_docx_preview_token
 from core.database import AttachmentTable, BlobTable, ConversationShareTable, MessageTable, UserMcpServerTable, UserTable
+from core.database.models import UserIdentityTable
 from core.settings import ExportSettings, settings
 
 BLOB_BYTES = bytes(range(256)) * 9000  # ~2.3 MB, so it spans several slices
@@ -214,6 +215,22 @@ async def test_the_profile_carries_the_users_time_zone_and_locale(
     with zipfile.ZipFile(io.BytesIO(archive)) as zf:
         profile = json.loads(zf.read("account/profile.json"))
     assert (profile["time_zone"], profile["locale"]) == ("Europe/Athens", "el-GR")
+
+
+@pytest.mark.asyncio
+async def test_linked_sign_in_methods_are_exported_without_their_idp_identifiers(
+    session_factory, seeded_user, seeded_agent, agents_upstream
+):
+    await _seed(session_factory, seeded_user, seeded_agent)
+    async with session_factory() as session:
+        session.add(UserIdentityTable(user_id=seeded_user.id, provider="keycloak", issuer="https://kc.example/r",
+                                      subject="kc-sub-secretish", email="me@kc.example"))
+        await session.commit()
+    archive = await _collect(seeded_user.id, include_attachments=False)
+    with zipfile.ZipFile(io.BytesIO(archive)) as zf:
+        rows = [json.loads(line) for line in zf.read("account/sign_in_methods.ndjson").splitlines()]
+    assert [(r["provider"], r["email"]) for r in rows] == [("keycloak", "me@kc.example")]
+    assert "subject" not in rows[0] and "issuer" not in rows[0]
 
 
 @pytest.mark.asyncio

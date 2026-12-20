@@ -44,8 +44,8 @@ class AuthIdentity:
 
     ``issuer`` + ``subject`` is the stable external id a user row is resolved by
     (Entra: the tenant's issuer and the ``oid``; any other OIDC IdP: ``iss`` and
-    ``sub``). ``provider`` names the backend (``entra`` / ``oidc``) for the
-    account's ``auth_providers`` record. ``email`` and ``username`` are profile
+    ``sub``). ``provider`` is the configured provider id (``entra``, ``oidc``,
+    ``keycloak``, …) for the account's ``auth_providers`` record. ``email`` and ``username`` are profile
     data only and never decide *which* account a sign-in belongs to.
     """
 
@@ -74,8 +74,12 @@ class AuthorizationRequest:
 class IdentityProvider(Protocol):
     """One IdP backend. Both methods may call the network and are async."""
 
-    #: The backend's name, recorded on the account (``entra`` / ``oidc``).
+    #: The provider id from ``IDENTITY_PROVIDERS`` (``entra``, ``oidc``, ``keycloak``, …),
+    #: recorded on the account's sign-in methods.
     name: str
+    #: The issuer this IdP's identities carry — how an account's recorded
+    #: issuer is mapped back to the IdP that signs it in again.
+    issuer: str
 
     async def authorization_request(self, redirect_uri: str, *, force_login: bool) -> AuthorizationRequest:
         """Build the authorization request; ``force_login`` asks for fresh credentials."""

@@ -451,7 +451,7 @@ class SigningSettings(BaseSettings):
 
 
 class EntraSettings(BaseSettings):
-    """Microsoft Entra ID (``IDENTITY_PROVIDER=entra``): the bridge as an OIDC Relying Party through MSAL.
+    """Microsoft Entra ID (provider id ``entra``): the bridge as an OIDC Relying Party through MSAL.
 
     Dennis signs in with Entra today. ``tenant_id``, ``client_id`` and
     ``client_secret`` are required when Entra is the identity provider: the root
@@ -504,20 +504,40 @@ class EntraSettings(BaseSettings):
         return f"{self.authority_host.rstrip('/')}/{self.tenant_id}"
 
     @property
+    def issuer(self) -> str:
+        """The ``iss`` of this tenant's v2 id_tokens — what its accounts are recorded under."""
+        return f"{self.authority}/v2.0"
+
+    @property
+    def label(self) -> str:
+        """The name the sign-in button shows."""
+        return "Microsoft"
+
+    @property
     def allowed_groups(self) -> set[str]:
         return {g.strip() for g in (self.allowed_group_ids or "").split(",") if g.strip()}
 
 
 class OidcSettings(BaseSettings):
-    """Any standard OpenID Connect IdP (``IDENTITY_PROVIDER=oidc``): Okta, Keycloak, Auth0, Google, ….
+    """One standard OpenID Connect IdP: Okta, Keycloak, Auth0, Google, ….
 
     The bridge runs the authorization-code flow with PKCE itself and validates
     the id_token against the issuer's published keys (``core.vendors.identity.oidc``).
-    ``issuer``, ``client_id`` and ``client_secret`` are required when this is
-    the identity provider; the issuer must be https.
+    ``issuer``, ``client_id`` and ``client_secret`` are required for every IdP
+    listed in ``IDENTITY_PROVIDERS``; the issuer must be https.
+
+    The provider id ``oidc`` reads the plain ``OIDC_*`` variables. Any other id
+    reads its own ``OIDC_<ID>_*`` set (:func:`oidc_settings_for`), so several
+    IdPs can sit side by side.
     """
 
     model_config = _BASE_MODEL_CONFIG
+
+    #: The env-var prefix this section was read from (``OIDC_`` or ``OIDC_<ID>_``);
+    #: only names the missing variables in the boot error.
+    env_prefix: str = Field("OIDC_", exclude=True)
+    #: The name the sign-in button shows ("Sign in with <label>").
+    label: str | None = Field(None, max_length=40, validation_alias="OIDC_LABEL")
 
     # Exactly as the IdP's discovery document names it (``iss`` must match it).
     issuer: str | None = Field(None, validation_alias="OIDC_ISSUER")
@@ -561,9 +581,9 @@ class OidcSettings(BaseSettings):
         return [
             name
             for name, present in (
-                ("OIDC_ISSUER", bool(self.issuer)),
-                ("OIDC_CLIENT_ID", bool(self.client_id)),
-                ("OIDC_CLIENT_SECRET", bool(self.client_secret.get_secret_value())),
+                (f"{self.env_prefix}ISSUER", bool(self.issuer)),
+                (f"{self.env_prefix}CLIENT_ID", bool(self.client_id)),
+                (f"{self.env_prefix}CLIENT_SECRET", bool(self.client_secret.get_secret_value())),
             )
             if not present
         ]
@@ -573,20 +593,73 @@ class OidcSettings(BaseSettings):
         return {g.strip() for g in (self.allowed_group_ids or "").split(",") if g.strip()}
 
 
+#: The ``OidcSettings`` fields a named provider reads from ``OIDC_<ID>_<SUFFIX>``.
+_OIDC_ENV_SUFFIXES = {
+    "issuer": "ISSUER",
+    "client_id": "CLIENT_ID",
+    "redirect_uri": "REDIRECT_URI",
+    "allowed_group_ids": "ALLOWED_GROUPS",
+    "groups_claim": "GROUPS_CLAIM",
+    "scopes": "SCOPES",
+    "token_auth_method": "TOKEN_AUTH_METHOD",
+    "timeout_seconds": "TIMEOUT_SECONDS",
+    "label": "LABEL",
+}
+#: A provider id: what ``IDENTITY_PROVIDERS`` lists, the env prefix of its
+#: section, and the value recorded on an account's sign-in methods.
+_PROVIDER_ID_RE = re.compile(r"^[a-z][a-z0-9_]{0,31}$")
+#: Upper bound on configured IdPs: each is a button and a trust decision.
+MAX_IDENTITY_PROVIDERS = 8
+
+
+def oidc_settings_for(provider_id: str) -> OidcSettings:
+    """The ``OidcSettings`` of one generic OIDC provider.
+
+    ``oidc`` is the plain ``OIDC_*`` set. Any other id reads only its own
+    ``OIDC_<ID>_*`` variables: every field is passed explicitly, so a value the
+    named set leaves out falls back to the field's default and never to the
+    plain ``OIDC_*`` of a different IdP.
+    """
+    if provider_id == "oidc":
+        return OidcSettings()
+    prefix = f"OIDC_{provider_id.upper()}_"
+    values: dict[str, Any] = {}
+    for field_name, suffix in _OIDC_ENV_SUFFIXES.items():
+        raw = os.getenv(f"{prefix}{suffix}")
+        if raw is not None and raw.strip():
+            values[field_name] = raw.strip()
+        else:
+            default = OidcSettings.model_fields[field_name].default
+            values[field_name] = default
+    return OidcSettings.model_validate(
+        {
+            **{OidcSettings.model_fields[k].validation_alias or k: v for k, v in values.items()},
+            "client_secret": _resolve_file_backed_secret(f"{prefix}CLIENT_SECRET") or "",
+            "env_prefix": prefix,
+        }
+    )
+
+
 class IdentitySettings(BaseSettings):
     """Who signs people in, and where the browser lands afterwards.
 
-    ``IDENTITY_PROVIDER`` picks the IdP backend (``core.vendors.identity``):
-    ``entra`` (Microsoft Entra ID, the default and Dennis today) or ``oidc`` (any
-    standard OpenID Connect IdP). Each keeps its own section; the landing pages
-    are the same for every IdP. Sign-in is the only way in (plan 29 removed
-    username/password), so the root ``Settings`` refuses to start when the
-    chosen provider is not configured.
+    ``IDENTITY_PROVIDERS`` lists the IdPs people may sign in with, in the order
+    the login page shows them (``core.vendors.identity``). ``entra`` is
+    Microsoft Entra ID (the default, and Dennis today); any other id is a
+    standard OpenID Connect IdP — ``oidc`` reads ``OIDC_*``, a named one such as
+    ``keycloak`` reads ``OIDC_KEYCLOAK_*``. Every listed IdP must be fully
+    configured: sign-in is the only way in (plan 29 removed username/password),
+    so the root ``Settings`` refuses to start otherwise. The landing pages are
+    the same for every IdP.
+
+    A person may link more than one of them to one account (Settings →
+    Security → Sign-in methods, ``engine.account.sign_in_methods``); a sign-in
+    is still resolved only by its ``(issuer, subject)``.
     """
 
     model_config = _BASE_MODEL_CONFIG
 
-    provider: Literal["entra", "oidc"] = Field("entra", validation_alias="IDENTITY_PROVIDER")
+    providers_raw: str = Field("entra", validation_alias="IDENTITY_PROVIDERS")
     # SPA path to land on after a successful sign-in.
     post_login_redirect: str = Field("/", validation_alias="LOGIN_POST_REDIRECT")
     # SPA path a brand-new account lands on after its first sign-in (the
@@ -597,25 +670,79 @@ class IdentitySettings(BaseSettings):
     login_error_redirect: str = Field("/login", validation_alias="LOGIN_ERROR_REDIRECT")
     entra: EntraSettings = Field(default_factory=EntraSettings)
     oidc: OidcSettings = Field(default_factory=OidcSettings)
+    #: The named generic IdPs (every listed id but ``entra`` and ``oidc``), by id.
+    #: Filled from ``OIDC_<ID>_*`` by the validator below unless given.
+    named_oidc: dict[str, OidcSettings] = Field(default_factory=dict)
 
     @property
-    def active(self) -> EntraSettings | OidcSettings:
-        """The settings section of the chosen identity provider."""
-        return self.entra if self.provider == "entra" else self.oidc
+    def provider_ids(self) -> tuple[str, ...]:
+        """The configured IdP ids, in login-page order (validated, never empty)."""
+        return tuple(p.strip().lower() for p in self.providers_raw.split(",") if p.strip())
+
+    @property
+    def default_provider(self) -> str:
+        """The IdP a sign-in uses when none is named: the first listed."""
+        return self.provider_ids[0]
+
+    def provider_settings(self, provider_id: str) -> EntraSettings | OidcSettings:
+        """The settings section of one configured IdP; ``KeyError`` for an unlisted id."""
+        if provider_id not in self.provider_ids:
+            raise KeyError(provider_id)
+        if provider_id == "entra":
+            return self.entra
+        if provider_id == "oidc":
+            return self.oidc
+        return self.named_oidc[provider_id]
+
+    def provider_kind(self, provider_id: str) -> Literal["entra", "oidc"]:
+        return "entra" if provider_id == "entra" else "oidc"
+
+    def provider_label(self, provider_id: str) -> str:
+        """The name a sign-in button and a sign-in method show for an IdP."""
+        cfg = self.provider_settings(provider_id)
+        if isinstance(cfg, EntraSettings):
+            return cfg.label
+        if cfg.label:
+            return cfg.label
+        return "Single sign-on" if provider_id == "oidc" else provider_id.replace("_", " ").title()
 
     @property
     def enabled(self) -> bool:
-        return self.active.enabled
+        """Every listed IdP is fully configured."""
+        return not self.missing
+
+    @property
+    def missing(self) -> list[str]:
+        """The required settings any listed IdP lacks, by env name."""
+        return [name for pid in self.provider_ids for name in self.provider_settings(pid).missing]
 
     @property
     def redirect_uri(self) -> str | None:
-        """The configured browser-facing callback URL of the chosen provider."""
-        return self.active.redirect_uri
+        """The default IdP's configured browser-facing callback URL (one callback serves every IdP)."""
+        return self.provider_settings(self.default_provider).redirect_uri
 
     @model_validator(mode="after")
-    def _oidc_issuer_is_https(self) -> IdentitySettings:
-        if self.provider == "oidc" and self.oidc.issuer and not self.oidc.issuer.startswith("https://"):
-            raise ValueError("OIDC_ISSUER must be an https:// URL.")
+    def _validate_providers(self) -> IdentitySettings:
+        # The old single-provider variable would otherwise be ignored silently
+        # (extra="ignore") and the bridge would fall back to Entra.
+        if os.getenv("IDENTITY_PROVIDER") and not os.getenv("IDENTITY_PROVIDERS"):
+            raise ValueError("IDENTITY_PROVIDER was renamed to IDENTITY_PROVIDERS (a comma-separated list).")
+        ids = self.provider_ids
+        if not ids:
+            raise ValueError("IDENTITY_PROVIDERS must name at least one identity provider.")
+        if len(ids) > MAX_IDENTITY_PROVIDERS:
+            raise ValueError(f"IDENTITY_PROVIDERS may name at most {MAX_IDENTITY_PROVIDERS} identity providers.")
+        if len(set(ids)) != len(ids):
+            raise ValueError("IDENTITY_PROVIDERS names an identity provider twice.")
+        for pid in ids:
+            if not _PROVIDER_ID_RE.fullmatch(pid):
+                raise ValueError(f"IDENTITY_PROVIDERS: {pid!r} is not a valid id (a-z, 0-9, _; up to 32).")
+            if pid not in ("entra", "oidc") and pid not in self.named_oidc:
+                self.named_oidc[pid] = oidc_settings_for(pid)
+        for pid in ids:
+            cfg = self.provider_settings(pid)
+            if isinstance(cfg, OidcSettings) and cfg.issuer and not cfg.issuer.startswith("https://"):
+                raise ValueError(f"{cfg.env_prefix}ISSUER must be an https:// URL.")
         return self
 
 
@@ -2015,9 +2142,8 @@ class Settings(BaseSettings):
         # keeps the healthy old task.
         if not self.identity.enabled:
             raise ValueError(
-                f"Sign-in is the only way in, but IDENTITY_PROVIDER={self.identity.provider} is missing "
-                + ", ".join(self.identity.active.missing)
-                + ". Refusing to start."
+                f"Sign-in is the only way in, but IDENTITY_PROVIDERS={','.join(self.identity.provider_ids)} "
+                "is missing " + ", ".join(self.identity.missing) + ". Refusing to start."
             )
 
         # A usable signer is enforced by SigningSettings itself, in every

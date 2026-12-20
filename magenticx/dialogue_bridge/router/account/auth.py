@@ -3,14 +3,15 @@ from datetime import datetime, timezone
 from typing import Literal
 from urllib.parse import urlencode
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from fastapi.responses import RedirectResponse
 from core.logging import get_logger, set_context
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.database import get_db, upsert_user_from_identity, IdentityConflictError
-from core.database.models import identity_matches
+from core.database.models import identity_owner_id
 from schema import (
+    SIGN_IN_PROVIDER_PATTERN,
     AccountListResponse,
     AuthResponse,
     SwitchAccountRequest,
@@ -57,6 +58,8 @@ from engine.account.auth import (
 )
 from core.auth.oidc import (
     OIDC_FLOW_TTL_SECONDS,
+    CompletedLogin,
+    LinkRedeemError,
     ReauthPurpose,
     begin_login,
     complete_login,
@@ -64,8 +67,10 @@ from core.auth.oidc import (
     consume_park_intent,
     consume_reauth_intent,
     consume_reauth_purpose,
+    is_link_flow,
 )
 from core.vendors.identity.base import IdentityAccessDeniedError, IdentityError
+from engine.account import sign_in_methods
 from engine.account.step_up import (
     SECRETS_PURPOSE,
     StepUpUnavailableError,
@@ -528,10 +533,15 @@ async def auth_config() -> dict:
     still running the previous SPA — a tab left open across the deploy, or the
     window where the bridge has rolled and the UI has not — reads it to decide
     whether to show the sign-in button. Removing it would hide the only way in
-    from exactly those users. ``identityProvider`` names the IdP backend
-    (``entra`` / ``oidc``) so the login page can label the button.
+    from exactly those users. ``providers`` lists every configured IdP in
+    button order (id, label, kind); ``identityProvider`` is the first one's id,
+    for a SPA from before several IdPs could be configured.
     """
-    return {"oidcEnabled": settings.identity.enabled, "identityProvider": settings.identity.provider}
+    return {
+        "oidcEnabled": settings.identity.enabled,
+        "identityProvider": settings.identity.default_provider,
+        "providers": [p.model_dump() for p in sign_in_methods.configured_providers()],
+    }
 
 
 def _with_query(base: str, query: dict) -> str:
@@ -570,8 +580,14 @@ async def oidc_login(
     reauth: bool = False,
     purpose: Literal["secrets"] | None = None,
     popup: bool = False,
+    provider: str | None = Query(None, pattern=SIGN_IN_PROVIDER_PATTERN),
+    db: AsyncSession = Depends(get_db),
 ) -> RedirectResponse:
     """Begin the auth-code flow — 302 the browser to the identity provider.
+
+    ``?provider=<id>`` picks one of the configured IdPs (``IDENTITY_PROVIDERS``;
+    the first when omitted). A re-authentication without one goes to the IdP of
+    the account's own identity, so it never asks someone for an IdP they lack.
 
     ``?park=true`` is the "add another account" path. The intent cannot ride along
     with the redirect, so it is stored against the flow's single-use state and
@@ -595,10 +611,15 @@ async def oidc_login(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="SSO is not enabled.")
     if purpose is not None and not reauth:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="A purpose needs reauth=true.")
+    if provider is not None and provider not in settings.identity.provider_ids:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Unknown sign-in provider.")
     reauth_user_id: str | None = None
     reauth_purpose: ReauthPurpose | None = None
     if reauth:
         reauth_user_id = (await require_session(request)).user_id
+        if provider is None:
+            account = await load_user(db, reauth_user_id)
+            provider = sign_in_methods.primary_provider(account) if account is not None else None
         if purpose == SECRETS_PURPOSE:
             if not await step_up_store.allow_start(reauth_user_id):
                 raise HTTPException(
@@ -611,8 +632,9 @@ async def oidc_login(
     binding = get_oidc_binding(request) or secrets.token_urlsafe(32)
     try:
         auth_uri = await begin_login(
-            oidc_redirect_uri(request),
+            oidc_redirect_uri(request, provider),
             binding=binding,
+            provider=provider,
             park=park and not reauth,
             reauth_user_id=reauth_user_id,
             reauth_purpose=reauth_purpose,
@@ -696,10 +718,16 @@ async def _complete_oidc_callback(request: Request, db: AsyncSession) -> Redirec
             "A sign-in callback came from a browser that did not start it",
             failure_reason="login_binding_mismatch",
         )
+        if await is_link_flow(request.query_params.get("state")):
+            # The person is still signed in: say so in the app, not on the login page.
+            return _link_landing("failed", "failed")
         return _deny("failed")
 
     try:
-        identity = await complete_login(dict(request.query_params))
+        completed = await complete_login(dict(request.query_params))
+    except LinkRedeemError as exc:
+        logger.warning("sign_in_link_rejected", "A sign-in method could not be linked", failure_reason="link_rejected")
+        return _link_landing("failed", "denied" if exc.denied else "failed")
     except IdentityAccessDeniedError:
         # Authenticated fine, but not authorized (not in an allowed group) — a
         # deliberate access decision, not a transient failure.
@@ -709,11 +737,16 @@ async def _complete_oidc_callback(request: Request, db: AsyncSession) -> Redirec
         logger.warning("oidc_callback_rejected", "The sign-in was rejected", failure_reason="oidc_callback_rejected")
         return _deny("failed")
 
+    identity = completed.identity
+    if completed.link_user_id is not None:
+        return await _finish_link(request, db, completed)
+
     if reauth_user_id is not None:
         # Checked BEFORE the user table is touched: a re-authentication as some
-        # other account must neither switch accounts nor create one.
+        # other account must neither switch accounts nor create one. Any of the
+        # account's sign-in methods proves it is still them.
         expected = await load_user(db, reauth_user_id)
-        if expected is None or not identity_matches(expected, identity):
+        if expected is None or await identity_owner_id(db, identity) != reauth_user_id:
             logger.warning("oidc_reauth_mismatch", "Re-authentication used a different account", failure_reason="reauth_mismatch")
             return _deny("mismatch")
 
@@ -785,3 +818,31 @@ async def _complete_oidc_callback(request: Request, db: AsyncSession) -> Redirec
         new_account=is_new_account,
     )
     return redirect
+
+
+def _link_landing(outcome: str, reason: str | None = None) -> RedirectResponse:
+    """Back into the app after a link (Settings → Security picks up ``?link=``).
+
+    The person is still signed in either way: a link never touches the session.
+    ``reason`` is one of the callback's fixed codes, never input.
+    """
+    query = {"link": "done"} if outcome == "done" else {"link": "failed", "reason": reason or "failed"}
+    return RedirectResponse(_with_query(settings.identity.post_login_redirect, query), status_code=status.HTTP_302_FOUND)
+
+
+async def _finish_link(request: Request, db: AsyncSession, completed: CompletedLogin) -> RedirectResponse:
+    """Add the verified identity to the account that started the link.
+
+    The browser must still hold a session of that same account: a link started
+    by one account and finished after a switch (or a sign-out) is refused, so an
+    identity is only ever added to the account that asked for it.
+    """
+    try:
+        current = await require_session(request)
+    except HTTPException:
+        return _link_landing("failed", "mismatch")
+    if current.user_id != completed.link_user_id:
+        logger.warning("sign_in_link_mismatch", "A link finished in another account's session", failure_reason="link_mismatch")
+        return _link_landing("failed", "mismatch")
+    outcome = await sign_in_methods.complete_link(db, current.user_id, completed.identity, completed.provider)
+    return _link_landing("done") if outcome == "done" else _link_landing("failed", outcome)

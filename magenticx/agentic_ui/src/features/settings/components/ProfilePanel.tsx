@@ -300,7 +300,11 @@ export default function ProfilePanel({
                     ) : null}
 
                     {normalizedActiveTab === "security" ? (
-                      <SecurityTab onLogout={onLogout} signedInAt={user?.lastLoginAt ?? null} />
+                      <SecurityTab
+                        onLogout={onLogout}
+                        userId={user?.id ?? null}
+                        signedInAt={user?.lastLoginAt ?? null}
+                      />
                     ) : null}
 
                     {normalizedActiveTab === "providers" ? (

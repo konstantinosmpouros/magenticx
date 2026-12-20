@@ -1,8 +1,10 @@
-"""Prepare a local Keycloak to sign in to mAgenticX through the generic OIDC provider (plan 55).
+"""Prepare a local Keycloak to sign in to mAgenticX through generic OIDC providers (plan 55).
 
-Proves ``IDENTITY_PROVIDER=oidc`` end to end on a laptop: a real IdP, a real
-authorization-code + PKCE flow, real id_token checks, and the bridge's group
-gate. Everything it writes goes to ``.local/`` next to this file (gitignored):
+Proves the OIDC providers end to end on a laptop: a real IdP, a real
+authorization-code + PKCE flow, real id_token checks, the bridge's group gate,
+and linking a second IdP to the same account. Keycloak serves two realms, which
+the bridge sees as two separate IdPs (``keycloak`` and ``partner``, next to
+Entra). Everything it writes goes to ``.local/`` next to this file (gitignored):
 
 * ``ca.pem`` / ``tls.crt`` / ``tls.key`` — a throwaway CA and a certificate for
   ``keycloak.localhost``. The OIDC provider refuses a non-https issuer, so
@@ -14,9 +16,12 @@ gate. Everything it writes goes to ``.local/`` next to this file (gitignored):
 * ``realm.json`` — realm ``magenticx``: confidential client ``magenticx-bridge``
   (PKCE S256, a ``groups`` claim), user ``kc-tester`` in ``magenticx-users`` and
   user ``kc-outsider`` in ``outsiders`` (to see the group gate refuse).
-* ``client_secret`` / ``users.json`` / ``keycloak.env`` — random secrets: the
-  client secret the bridge reads (``OIDC_CLIENT_SECRET_FILE``), the two test
-  users' passwords and Keycloak's bootstrap admin.
+* ``realm-partner.json`` — realm ``partner``, the same shape with its own client
+  secret and user ``pt-tester`` (the account to link in Settings → Security).
+* ``client_secret`` / ``partner_client_secret`` / ``users.json`` /
+  ``keycloak.env`` — random secrets: the client secrets the bridge reads
+  (``OIDC_<ID>_CLIENT_SECRET_FILE``), the test users' passwords and Keycloak's
+  bootstrap admin.
 
 Run it once (again to rotate everything), then start the stack as the README
 says. Nothing here is for any environment but a developer's machine.
@@ -36,7 +41,11 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.x509.oid import ExtendedKeyUsageOID, NameOID
 
 HOSTNAME = "keycloak.localhost"
-REALM = "magenticx"
+#: realm → (file, users and their groups)
+REALMS = {
+    "magenticx": ("realm.json", {"kc-tester": "magenticx-users", "kc-outsider": "outsiders"}),
+    "partner": ("realm-partner.json", {"pt-tester": "magenticx-users"}),
+}
 CLIENT_ID = "magenticx-bridge"
 REDIRECT_URI = "http://localhost:8050/api/v1/auth/oidc/callback"
 ALLOWED_GROUP = "magenticx-users"
@@ -96,15 +105,15 @@ def _user(username: str, password: str, group: str) -> dict:
         "email": f"{username}@{HOSTNAME}",
         "emailVerified": True,
         "firstName": "Keycloak",
-        "lastName": username.removeprefix("kc-").title(),
+        "lastName": username.split("-", 1)[-1].title(),
         "credentials": [{"type": "password", "value": password, "temporary": False}],
         "groups": [f"/{group}"],
     }
 
 
-def _realm(client_secret: str, passwords: dict[str, str]) -> dict:
+def _realm(realm: str, client_secret: str, users: dict[str, str], passwords: dict[str, str]) -> dict:
     return {
-        "realm": REALM,
+        "realm": realm,
         "enabled": True,
         "sslRequired": "external",
         "groups": [{"name": ALLOWED_GROUP}, {"name": "outsiders"}],
@@ -139,10 +148,7 @@ def _realm(client_secret: str, passwords: dict[str, str]) -> dict:
                 ],
             }
         ],
-        "users": [
-            _user("kc-tester", passwords["kc-tester"], ALLOWED_GROUP),
-            _user("kc-outsider", passwords["kc-outsider"], "outsiders"),
-        ],
+        "users": [_user(name, passwords[name], group) for name, group in users.items()],
     }
 
 
@@ -154,16 +160,17 @@ def _write(name: str, data: bytes | str) -> None:
 def main() -> int:
     OUT.mkdir(exist_ok=True)
     ca, leaf, leaf_key = _certificates()
-    client_secret = secrets.token_urlsafe(32)
-    passwords = {name: secrets.token_urlsafe(18) for name in ("kc-tester", "kc-outsider")}
+    passwords = {name: secrets.token_urlsafe(18) for _, users in REALMS.values() for name in users}
 
     _write("ca.pem", ca)
     _write("tls.crt", leaf + ca)
     _write("tls.key", leaf_key)
     _write("ca-bundle.pem", Path(certifi.where()).read_bytes() + b"\n" + ca)
-    _write("client_secret", client_secret)
     _write("users.json", json.dumps(passwords, indent=2))
-    _write("realm.json", json.dumps(_realm(client_secret, passwords), indent=2))
+    for realm, (file, users) in REALMS.items():
+        client_secret = secrets.token_urlsafe(32)
+        _write("client_secret" if realm == "magenticx" else f"{realm}_client_secret", client_secret)
+        _write(file, json.dumps(_realm(realm, client_secret, users, passwords), indent=2))
     _write(
         "keycloak.env",
         f"KC_BOOTSTRAP_ADMIN_USERNAME=admin\nKC_BOOTSTRAP_ADMIN_PASSWORD={secrets.token_urlsafe(18)}\n",

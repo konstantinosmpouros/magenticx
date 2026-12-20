@@ -498,7 +498,13 @@
       "workflowSRunsCouldNot": "Impossibile caricare le esecuzioni del workflow.",
       "workflowsCouldNotLoaded": "Impossibile caricare i tuoi workflow.",
       "youExportedDataRecentlyPlease": "Hai esportato i tuoi dati di recente. Riprova più tardi.",
-      "youHave10CustomServers": "Hai già 10 server personalizzati. Rimuovine uno per aggiungerne un altro."
+      "youHave10CustomServers": "Hai già 10 server personalizzati. Rimuovine uno per aggiungerne un altro.",
+      "failedLoadSignInOptions": "Impossibile caricare le opzioni di accesso",
+      "failedLoadSignInMethods": "Impossibile caricare i metodi di accesso",
+      "failedLinkSignInMethod": "Impossibile avviare il collegamento del metodo di accesso",
+      "failedRemoveSignInMethod": "Impossibile rimuovere il metodo di accesso",
+      "signInProviderUnavailable": "Quel provider di accesso non è più disponibile.",
+      "signInMethodCannotLink": "Quel metodo di accesso è già collegato, oppure hai raggiunto il massimo."
     }
   },
   "lib": {

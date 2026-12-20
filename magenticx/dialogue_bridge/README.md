@@ -141,7 +141,7 @@ Middleware: CORS, the fastapi-redis-sdk integration (global per-identity rate-li
 
 ## 6. Authentication and Session Model
 
-An OpenID Connect identity provider proves who the user is — Microsoft Entra ID on Dennis, or any OIDC IdP (`IDENTITY_PROVIDER=entra|oidc`); the bridge then mints its own session JWTs. Username/password login and HashiCorp Vault were removed in plan 29. The full flow is in [docs/flows/authentication-and-session.md](../../docs/flows/authentication-and-session.md).
+An OpenID Connect identity provider proves who the user is — Microsoft Entra ID on Dennis, or any OIDC IdP; `IDENTITY_PROVIDERS` lists one or several (`entra`, `oidc`, or a named id reading `OIDC_<ID>_*`), one login button each, and a signed-in person may link another of them to their account (Settings → Security → Sign-in methods; never a merge by email). The bridge then mints its own session JWTs. Username/password login and HashiCorp Vault were removed in plan 29. The full flow is in [docs/flows/authentication-and-session.md](../../docs/flows/authentication-and-session.md).
 
 ### 6.1 Login flow
 
@@ -195,9 +195,12 @@ State-changing requests require CSRF validation unless the client is using beare
 
 | Endpoint | Method | Purpose |
 | --- | --- | --- |
-| `/v1/auth/config` | `GET` | public sign-in configuration for the login page |
-| `/v1/auth/oidc/login` | `GET` | start Microsoft sign-in (302 to Entra; `?park=true` adds an account, `?reauth=true` re-authenticates) |
-| `/v1/auth/oidc/callback` | `GET` | finish Microsoft sign-in and set the session cookies |
+| `/v1/auth/config` | `GET` | public sign-in configuration for the login page, incl. `providers` (one per button) |
+| `/v1/auth/oidc/login` | `GET` | start a sign-in (302 to the IdP; `?provider=<id>` picks one, `?park=true` adds an account, `?reauth=true` re-authenticates) |
+| `/v1/auth/oidc/callback` | `GET` | finish a sign-in and set the session cookies — or finish a link (`/?link=…`, session untouched) |
+| `/v1/auth/identities` | `GET` | the account's sign-in methods (primary + linked) and what it can still link |
+| `/v1/auth/identities/link` | `POST` | start linking another configured IdP → `{url}` (CSRF, rate-limited) |
+| `/v1/auth/identities/{id}` | `DELETE` | remove a linked sign-in method (CSRF, rate-limited; the primary is not removable) |
 | `/v1/auth/session` | `GET` | inspect current authenticated session |
 | `/v1/auth/session/refresh` | `POST` | rotate session tokens |
 | `/v1/auth/logout` | `POST` | revoke session and clear cookies |
@@ -868,7 +871,7 @@ The bridge refuses to start without:
 | Variable | Purpose |
 | --- | --- |
 | `DATABASE_URL` | async SQLAlchemy database URL |
-| the chosen identity provider | `IDENTITY_PROVIDER=entra` (default): `ENTRA_TENANT_ID`, `ENTRA_CLIENT_ID`, `ENTRA_CLIENT_SECRET`; `oidc`: `OIDC_ISSUER` (https), `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` — the only way in, no dev bypass |
+| every listed identity provider | `IDENTITY_PROVIDERS` (default `entra`): `entra` needs `ENTRA_TENANT_ID`, `ENTRA_CLIENT_ID`, `ENTRA_CLIENT_SECRET`; `oidc` needs `OIDC_ISSUER` (https), `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`; a named id the same as `OIDC_<ID>_*` — the only way in, no dev bypass |
 | a session-signing key | `SESSION_SIGNING_BACKEND=oci` + the OCI KMS settings on Dennis (`azure` + `AZURE_*` for Azure Key Vault); `file` + `SESSION_SIGNING_PRIVATE_KEY` locally ([configuration.md](../../docs/architecture/configuration.md#session-signing-signingsettings)) |
 | `TRUSTED_PROXY_SECRET` | edge-proxy marker; trusts the forwarded client IP only |
 | `INTERNAL_SERVICE_SECRET` | the credential between services; must differ from `TRUSTED_PROXY_SECRET` |
@@ -952,12 +955,12 @@ magenticx/dialogue_bridge/
 │   ├── security/                  internal_trust.py (internal caller, client IP), rate_limit.py, tls.py (mTLS), mcp_egress.py
 │   ├── vendors/                   one interface per vendor capability; vendor SDKs imported only here (plan 55):
 │   │                              keys/ (KMS_BACKEND oci|azure|file), signing/ (SESSION_SIGNING_BACKEND oci|azure|file),
-│   │                              identity/ (IDENTITY_PROVIDER entra|oidc; AuthIdentity)
+│   │                              identity/ (IDENTITY_PROVIDERS: entra + any OIDC IdPs; AuthIdentity)
 │   ├── database/                  engine.py, models.py (ORM), migrations/ (env.py + versions/)
 │   ├── cache/                     client.py (Redis client), integration.py (fastapi-redis-sdk)
 │   └── logging/                   Structured logging, redaction, request middleware, stream metrics
 ├── router/                        Thin HTTP layer, router/<domain>/<resource>.py; calls engine/
-│   ├── account/                   auth, account, preferences, usage, export, providers
+│   ├── account/                   auth, sign_in_methods, account, preferences, usage, export, providers
 │   ├── agents/                    catalog, user_agents, tools, skills, memories, commands, mcp_servers, mcp_oauth,
 │   │                              model_choice
 │   ├── conversations/             conversations, messages, attachments, search, sharing, favicons, remote_images
@@ -967,7 +970,7 @@ magenticx/dialogue_bridge/
 │   └── internal/                  conversations, credentials, memory (agents service only)
 ├── schema/                        Pydantic request/response models, schema/<domain>/ + base.py
 ├── engine/                        The logic: DB queries, flows, agents-service calls, background loops
-│   ├── account/                   auth, profile, status, step_up, deletion, data_export, usage, usage_rollups,
+│   ├── account/                   auth, sign_in_methods, profile, status, step_up, deletion, data_export, usage, usage_rollups,
 │   │                              preferences, user_secrets, providers, model_servers, custom_servers,
 │   │                              embedding_model
 │   ├── agents/                    catalog (cache, sync, get_usable_agent), tools, tool_prefs, service_urls,
@@ -1029,7 +1032,7 @@ The image:
 - depends on `agents`, `chat_postgres` (`pgvector/pgvector:pg16`) and `redis` (`redis:7.4-alpine`)
 - publishes `8002:8002` (debugging only)
 - networks: `backend`, `frontend`, `mcp_net`
-- environment: `DATABASE_URL=postgresql+asyncpg://admin:admin@chat_postgres:5432/chat_db`, `AGENTS_SERVICE_URL=http://agents:8003`, `IDENTITY_PROVIDER` with the `ENTRA_*` (or `OIDC_*`) values, `SESSION_SIGNING_BACKEND=file` + `SESSION_SIGNING_PRIVATE_KEY`, `KMS_BACKEND=file` + `KMS_DEV_KEY`, the shared secrets from `.env`, `REDIS_URL` + `REDIS_PASSWORD`, `MCP_GATEWAY_URL=http://mcp_gateway:4750`
+- environment: `DATABASE_URL=postgresql+asyncpg://admin:admin@chat_postgres:5432/chat_db`, `AGENTS_SERVICE_URL=http://agents:8003`, `IDENTITY_PROVIDERS` with the `ENTRA_*` (and/or `OIDC_*`, `OIDC_LABEL`) values, `SESSION_SIGNING_BACKEND=file` + `SESSION_SIGNING_PRIVATE_KEY`, `KMS_BACKEND=file` + `KMS_DEV_KEY`, the shared secrets from `.env`, `REDIS_URL` + `REDIS_PASSWORD`, `MCP_GATEWAY_URL=http://mcp_gateway:4750`
 
 ### Dennis
 
