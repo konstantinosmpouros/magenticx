@@ -26,7 +26,7 @@ def _custom_body(name: str, description: str = "from api", extra_files=None):
 
 def _catalogue_row(agents_service, skill_id: str, *, refusal=None, description="A remote skill"):
     """A catalogue row as the sync writes it."""
-    return agents_service.skill_store.CatalogueEntry(
+    return agents_service.skill_rows.CatalogueEntry(
         skill_id=skill_id, name=skill_id, description=description, licence="MIT",
         source_ref="c" * 40, entry_path=f"skills/{skill_id}", meta_sha="m",
         content_ref="ref-" + skill_id, refusal=refusal,

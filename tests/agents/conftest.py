@@ -125,6 +125,8 @@ def _load_agents_service(monkeypatch):
         conversation_files_utils=importlib.import_module("utils.conversation_files"),
         memory_store=importlib.import_module("harness.memory.store"),
         skill_store=importlib.import_module("harness.skill_registry.store"),
+        skill_rows=importlib.import_module("harness.skill_registry.tables.rows"),
+        skill_catalogue_search=importlib.import_module("harness.skill_registry.tables.catalogue_search"),
         definition_store=importlib.import_module("harness.agent_registry.store"),
         agent_versions=importlib.import_module("harness.agent_registry.versions"),
         conversation_files=importlib.import_module("harness.conversation_files"),

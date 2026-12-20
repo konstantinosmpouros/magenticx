@@ -104,7 +104,7 @@ async def test_a_remote_entry_reads_the_copy_it_pinned(store_mod):
 
 
 @pytest.mark.asyncio
-async def test_a_remote_skill_mounts_like_any_other(store_mod):
+async def test_a_remote_skill_mounts_like_any_other(store_mod, agents_service):
     """The agent sees ``/skills/<name>/SKILL.md`` whatever kind of entry it is."""
     pool = FakePool(
         [{"skill_name": "cudf"}],                                 # list_agent_skills
@@ -112,12 +112,12 @@ async def test_a_remote_skill_mounts_like_any_other(store_mod):
         [{"path": "SKILL.md", "content": "body", "encoding": "utf-8"}],
     )
     store = store_mod.SkillStore(pool)
-    [item] = await store.abatch([GetOp(namespace=("u1", "omni", store_mod.TIER_ASSIGNED), key="/cudf/SKILL.md")])
+    [item] = await store.abatch([GetOp(namespace=("u1", "omni", agents_service.skill_rows.TIER_ASSIGNED), key="/cudf/SKILL.md")])
     assert item is not None and item.value["content"] == "body"
 
 
 @pytest.mark.asyncio
-async def test_adding_an_existing_copy_writes_one_row_and_no_files(store_mod):
+async def test_adding_an_existing_copy_writes_one_row_and_no_files(store_mod, agents_service):
     pool = FakePool()
     await store_mod.SkillStore(pool).add_remote(
         "u1", "cudf", source_id="nvidia", content_ref="ref-1", source_commit="c" * 40,
@@ -126,12 +126,12 @@ async def test_adding_an_existing_copy_writes_one_row_and_no_files(store_mod):
     assert len(pool.calls) == 1
     sql, params = pool.calls[0]
     assert sql.startswith("INSERT INTO skill_pool")
-    assert params[2] == store_mod.POOL_TYPE_REMOTE
+    assert params[2] == agents_service.skill_rows.POOL_TYPE_REMOTE
     assert "remote_skill_files" not in sql
 
 
-def test_query_terms_are_reduced_to_safe_tsquery_fragments(store_mod):
-    terms = store_mod.catalogue_query_terms
+def test_query_terms_are_reduced_to_safe_tsquery_fragments(agents_service):
+    terms = agents_service.skill_catalogue_search.catalogue_query_terms
     assert terms("React Performance") == ["react", "performance"]
     # Operators, quotes and backslashes cannot survive into a tsquery.
     assert terms("a & b | !c 'drop' \\x:*") == ["drop"]
@@ -142,7 +142,7 @@ def test_query_terms_are_reduced_to_safe_tsquery_fragments(store_mod):
 
 
 @pytest.mark.asyncio
-async def test_search_keeps_the_query_out_of_the_sql_text(store_mod):
+async def test_search_keeps_the_query_out_of_the_sql_text(store_mod, agents_service):
     pool = FakePool([])
     await store_mod.SkillStore(pool).search_catalogue(
         ["react", "perf"], source_ids=["ecc"], limit=500, offset=-3
@@ -151,7 +151,7 @@ async def test_search_keeps_the_query_out_of_the_sql_text(store_mod):
     assert "react" not in sql and "perf" not in sql
     assert params["tsq"] == "react:* | perf:*"
     assert params["sources"] == ["ecc"]
-    assert params["limit"] == store_mod.MAX_SEARCH_LIMIT        # clamped
+    assert params["limit"] == agents_service.skill_rows.MAX_SEARCH_LIMIT        # clamped
     assert params["offset"] == 0
     assert "c.refusal IS NULL" in sql and "c.withdrawn_at IS NULL" in sql
 

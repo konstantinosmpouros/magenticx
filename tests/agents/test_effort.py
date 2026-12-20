@@ -13,9 +13,9 @@ from langchain_openai import ChatOpenAI
 from pydantic import ValidationError
 
 from core.settings import ModelCatalogSettings
-from harness.abstractions import deep_agent as deep_agent_module
+from harness.abstractions import deep_agent_build as deep_agent_build_module
 from harness.abstractions.deep_agent import DeepAgent
-from harness.async_tasks.runner import task_context
+from harness.async_tasks.run_context import task_context
 from harness.async_tasks.specs import TaskNode
 from harness.async_tasks.token import InheritedContext
 from harness.models.catalog import CATALOG
@@ -171,7 +171,7 @@ def test_the_run_context_s_effort_is_read_and_a_bad_one_ignored():
 @pytest.mark.parametrize("path", [(), ("researcher",)])
 def test_the_main_agent_and_every_task_node_get_the_effort(monkeypatch, path):
     captured: dict[str, Any] = {}
-    monkeypatch.setattr(deep_agent_module, "create_deep_agent", lambda **kwargs: captured.update(kwargs))
+    monkeypatch.setattr(deep_agent_build_module, "create_deep_agent", lambda **kwargs: captured.update(kwargs))
     agent = _agent({"effort": "high"})
     monkeypatch.setattr(agent, "_build_composite_backend", lambda: None)
     monkeypatch.setattr(agent, "_builtin_tools", lambda: [])  # they need the databases
@@ -194,7 +194,7 @@ def test_the_main_agent_and_every_task_node_get_the_effort(monkeypatch, path):
 
 def test_no_effort_means_no_middleware(monkeypatch):
     captured: dict[str, Any] = {}
-    monkeypatch.setattr(deep_agent_module, "create_deep_agent", lambda **kwargs: captured.update(kwargs))
+    monkeypatch.setattr(deep_agent_build_module, "create_deep_agent", lambda **kwargs: captured.update(kwargs))
     agent = _agent({})
     monkeypatch.setattr(agent, "_build_composite_backend", lambda: None)
     monkeypatch.setattr(agent, "_builtin_tools", lambda: [])  # they need the databases

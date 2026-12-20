@@ -387,6 +387,7 @@ async def env(agents_service, monkeypatch):
     saver = MemorySaver()
     checkpointer_store.set_checkpointer(saver)
     runner_mod = importlib.import_module("harness.async_tasks.runner")
+    payloads_mod = importlib.import_module("harness.async_tasks.payloads")
     events_mod = importlib.import_module("harness.async_tasks.events")
     token_mod = importlib.import_module("harness.async_tasks.token")
     specs_mod = importlib.import_module("harness.async_tasks.specs")
@@ -411,7 +412,8 @@ async def env(agents_service, monkeypatch):
     ns = SimpleNamespace(
         service=agents_service, settings=settings, store=store, runner=runner, redis=redis, saver=saver,
         owner_keys=owner_keys, asked_keys=asked_keys,
-        runner_mod=runner_mod, token=token_mod, specs=specs_mod, client=client_mod, definition=definition,
+        runner_mod=runner_mod, payloads=payloads_mod, token=token_mod, specs=specs_mod, client=client_mod,
+        definition=definition,
         turns=itertools.count(1),
     )
     try:
@@ -872,10 +874,10 @@ async def test_a_user_stop_of_a_nested_task_wakes_no_one(env):
 async def test_a_task_node_is_built_with_its_own_platform_sections(env, monkeypatch):
     # The regression: a task's prompt was its spec's instructions alone, so the
     # narration (and file-work) rules never reached a background sub-agent.
-    deep_agent_module = importlib.import_module("harness.abstractions.deep_agent")
+    deep_agent_build_module = importlib.import_module("harness.abstractions.deep_agent_build")
     prompts: dict[str, str] = {}
     built: list[str] = []
-    real = deep_agent_module.create_deep_agent
+    real = deep_agent_build_module.create_deep_agent
 
     def capture(*args, **kwargs):
         prompts[kwargs.get("name") or "?"] = kwargs.get("system_prompt") or ""
@@ -883,7 +885,7 @@ async def test_a_task_node_is_built_with_its_own_platform_sections(env, monkeypa
         built.append(kwargs.get("system_prompt") or "")
         return real(*args, **kwargs)
 
-    monkeypatch.setattr(deep_agent_module, "create_deep_agent", capture)
+    monkeypatch.setattr(deep_agent_build_module, "create_deep_agent", capture)
     await turn(env, "research and wait")
     task_id = tasks_by_name(env)["researcher"]["task_id"]
     await until(lambda: _status(env, task_id, "running"))
@@ -976,7 +978,7 @@ async def test_a_wake_up_announces_a_second_result_it_pulls_in(env):
     agent = env.definition.build(config=_root_config(env))
     events = []
     async for frame in agent.astream({"messages": [await env.runner.notification_for(first)]}):
-        events.extend(env.runner_mod.parse_sse_frames(frame))
+        events.extend(env.payloads.parse_sse_frames(frame))
     inline = [e["value"] for e in events if e.get("type") == "CUSTOM" and e.get("name") == "TASK_SETTLED_INLINE"]
     assert inline == [{"task_id": second["task_id"], "name": "researcher", "status": "success"}]
 
@@ -1115,8 +1117,8 @@ async def test_the_in_process_middleware_keeps_upstreams_tools(env):
 def test_a_task_records_the_model_its_calls_went_to(agents_service):
     # The task's model (its record, and the price of its usage in the bridge)
     # comes from the calls' own usage events, not from the built model object.
-    runner_mod = importlib.import_module("harness.async_tasks.runner")
-    usage = runner_mod._Usage()
+    execution_mod = importlib.import_module("harness.async_tasks.execution")
+    usage = execution_mod.RunUsage()
     usage.observe({"type": "CUSTOM", "name": "TOKEN_USAGE",
                    "value": {"model": "gpt-6-luna", "input_tokens": 10, "output_tokens": 2}})
     usage.observe({"type": "CUSTOM", "name": "TOKEN_USAGE",
@@ -1126,7 +1128,7 @@ def test_a_task_records_the_model_its_calls_went_to(agents_service):
 
     # The task's own automatic compaction is its spend too (a blocking
     # sub-agent's was booked the same way).
-    compaction = runner_mod._Usage()
+    compaction = execution_mod.RunUsage()
     compaction.observe({"type": "CUSTOM", "name": "TOKEN_USAGE",
                         "value": {"model": "gpt-6-luna", "purpose": "compaction", "input_tokens": 9}})
     assert compaction.totals["input_tokens"] == 9 and compaction.totals["calls"] == 1

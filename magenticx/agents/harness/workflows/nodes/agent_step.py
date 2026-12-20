@@ -70,7 +70,7 @@ from pydantic import Field
 from core.logging import get_logger
 from harness.agent_registry.lookup import resolve_agent_definition
 from harness.agui.emitter import encode
-from harness.async_tasks.runner import parse_sse_frames
+from harness.async_tasks.payloads import parse_sse_frames
 from harness.models.credentials import current_credentials
 from harness.models.errors import ProviderKeyInvalid, ProviderKeyMissing
 from harness.workflows import nodes as node_catalog

@@ -30,7 +30,7 @@ URL = "/skills/catalogue/ecc/postgres-patterns"
 
 
 def _row(agents_service, skill_id: str, *, refusal=None, content_ref=None):
-    return agents_service.skill_store.CatalogueEntry(
+    return agents_service.skill_rows.CatalogueEntry(
         skill_id=skill_id, name=skill_id, description="A remote skill", licence="MIT",
         category="database", source_ref=COMMIT, entry_path=f"skills/{skill_id}", meta_sha="m",
         content_ref=content_ref or "ref-" + skill_id, refusal=refusal,
@@ -181,7 +181,7 @@ def nvidia_cudf(agents_service, skill_store_memory, monkeypatch):
     )
 
     async def seed():
-        row = agents_service.skill_store.CatalogueEntry(
+        row = agents_service.skill_rows.CatalogueEntry(
             skill_id="cudf", name="cudf", description="GPU dataframes", licence="Apache-2.0",
             source_ref=COMMIT, entry_path="skills/cudf", meta_sha="m", content_ref=content_ref,
         )

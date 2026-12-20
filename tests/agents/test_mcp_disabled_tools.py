@@ -114,14 +114,14 @@ def test_the_field_is_capped_and_refuses_blank_names(m):
 
 async def test_an_async_task_leaves_switched_off_tools_out(m, serve, agents_service, monkeypatch):
     serve(**{"r-notes": _notes_server()})
-    runner = importlib.import_module("harness.async_tasks.runner")
+    run_context = importlib.import_module("harness.async_tasks.run_context")
     bundle = _bundle(m, disabled_tools=["delete_note"])
 
     async def fetch(**_kwargs):
         return bundle
 
-    monkeypatch.setattr(runner, "fetch_background_mcp_access", fetch)
-    async with runner.task_mcp_tools({"task_id": "task-1", "user_id": "u1"}) as tools:
+    monkeypatch.setattr(run_context, "fetch_background_mcp_access", fetch)
+    async with run_context.task_mcp_tools({"task_id": "task-1", "user_id": "u1"}) as tools:
         assert {entry.name for entry in tools.entries} == {"notes__search_notes"}
 
 

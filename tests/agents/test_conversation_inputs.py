@@ -14,7 +14,7 @@ import hashlib
 import httpx
 import pytest
 
-from harness.async_tasks.runner import task_context
+from harness.async_tasks.run_context import task_context
 
 pytestmark = pytest.mark.asyncio
 

@@ -216,8 +216,8 @@ flowchart LR
 | The `/memories/` route wiring | [magenticx/agents/harness/filesystem/workspace.py](../../magenticx/agents/harness/filesystem/workspace.py) |
 | Pool install + table creation on boot | [magenticx/agents/harness/checkpointer/bootstrap.py](../../magenticx/agents/harness/checkpointer/bootstrap.py) |
 | `remember` write tool (slugify, cap, upsert) | [magenticx/agents/harness/tools/remember/tool.py](../../magenticx/agents/harness/tools/remember/tool.py) |
-| Provenance plumbing (`run_id`, `thread_id`, `trust_level`) | [magenticx/agents/harness/tools/registry.py](../../magenticx/agents/harness/tools/registry.py) · [magenticx/agents/harness/abstractions/deep_agent.py](../../magenticx/agents/harness/abstractions/deep_agent.py) (`_trust_level`) |
-| Memory gating | [magenticx/agents/harness/abstractions/deep_agent.py](../../magenticx/agents/harness/abstractions/deep_agent.py) (`_builtin_tools`, `load_agent_md`, `prompt_context`) |
+| Provenance plumbing (`run_id`, `thread_id`, `trust_level`) | [magenticx/agents/harness/tools/registry.py](../../magenticx/agents/harness/tools/registry.py) · [magenticx/agents/harness/abstractions/deep_agent_tools.py](../../magenticx/agents/harness/abstractions/deep_agent_tools.py) (`_builtin_tools`, `trust_level`) |
+| Memory gating | [deep_agent_tools.py](../../magenticx/agents/harness/abstractions/deep_agent_tools.py) (`_builtin_tools`), [deep_agent_mounts.py](../../magenticx/agents/harness/abstractions/deep_agent_mounts.py) (`load_agent_md`), [deep_agent_prompt.py](../../magenticx/agents/harness/abstractions/deep_agent_prompt.py) (`prompt_context`) |
 | Memory system-prompt block | [magenticx/agents/harness/prompt_engineering/prompts/memory_prompt.py](../../magenticx/agents/harness/prompt_engineering/prompts/memory_prompt.py) |
 | Cap setting (`MEMORY_MAX_ENTRIES`) | [magenticx/agents/core/settings.py](../../magenticx/agents/core/settings.py) (`FilesystemSettings`) |
 | Agents inspector endpoints | [magenticx/agents/router/memories.py](../../magenticx/agents/router/memories.py) |

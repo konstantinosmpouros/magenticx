@@ -509,7 +509,7 @@ def test_a_try_it_trial_gates_execute_at_every_depth(agents_service, monkeypatch
     """A trial is a real YamlDeepAgent through build_deep_agent: its spec
     omits `execute`, the user's prefs say no, and every level still asks."""
     _enable(agents_service)
-    deep_agent = importlib.import_module("harness.abstractions.deep_agent")
+    deep_agent_build = importlib.import_module("harness.abstractions.deep_agent_build")
     spec_module = importlib.import_module("harness.abstractions.agent_spec")
     spec = spec_module.AgentSpec.model_validate(_definition(hitl={"write_file": True}))
     files = {f.path: f.content for f in _definition_files()}
@@ -521,7 +521,7 @@ def test_a_try_it_trial_gates_execute_at_every_depth(agents_service, monkeypatch
     def gates(path: tuple[str, ...], mode: str | None = None) -> dict:
         """The approval gates the trial's main agent (``()``) or one task node gets."""
         captured: dict = {}
-        monkeypatch.setattr(deep_agent, "create_deep_agent", lambda **kw: captured.update(kw))
+        monkeypatch.setattr(deep_agent_build, "create_deep_agent", lambda **kw: captured.update(kw))
         context = {"user_id": "user-1", "conversation_id": "conv-1", "agent_owner_id": "user-1",
                    "use_memory": False, "tool_config": {"approvals": {"execute": False}}}
         if mode:

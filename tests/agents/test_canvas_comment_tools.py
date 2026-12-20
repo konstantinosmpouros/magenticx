@@ -601,8 +601,8 @@ async def test_one_comment_is_read_back_by_id_over_the_route(store, client, inte
 
 async def test_the_build_probe_sees_the_conversations_documents(store, monkeypatch):
     deep_agent = importlib.import_module("harness.abstractions.deep_agent")
-    monkeypatch.setattr(deep_agent, "has_memory_pool", lambda: True)
-    monkeypatch.setattr(deep_agent, "get_memory_pool", lambda: store._pool)
+    monkeypatch.setattr(importlib.import_module("harness.abstractions.deep_agent_tools"), "has_memory_pool", lambda: True)
+    monkeypatch.setattr(importlib.import_module("harness.abstractions.deep_agent_mounts"), "get_memory_pool", lambda: store._pool)
 
     class _Probe:
         name = "omni"

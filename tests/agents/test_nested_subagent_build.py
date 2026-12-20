@@ -253,7 +253,8 @@ def build(deep_agent_module, agents_service, monkeypatch):
     task node; capture what reaches create_deep_agent."""
     specs = importlib.import_module("harness.async_tasks.specs")
     token = importlib.import_module("harness.async_tasks.token")
-    monkeypatch.setattr(deep_agent_module, "AsyncTaskMiddleware", _Tasks)
+    monkeypatch.setattr(importlib.import_module("harness.abstractions.deep_agent_tasks"), "AsyncTaskMiddleware", _Tasks)
+    build_module = importlib.import_module("harness.abstractions.deep_agent_build")
 
     class Bare(deep_agent_module.DeepAgent):
         name = "nested-build"
@@ -263,7 +264,7 @@ def build(deep_agent_module, agents_service, monkeypatch):
 
     def _build(subagents, path=(), *, interrupt_on=None):
         captured: dict[str, Any] = {}
-        monkeypatch.setattr(deep_agent_module, "create_deep_agent", lambda **kwargs: captured.update(kwargs))
+        monkeypatch.setattr(build_module, "create_deep_agent", lambda **kwargs: captured.update(kwargs))
         agent = Bare(config={
             "context": {"user_id": "u", "conversation_id": "c", "run_id": "r", "use_memory": False},
             "run_config": {"configurable": {"thread_id": "branch"}},
