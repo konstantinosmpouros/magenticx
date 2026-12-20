@@ -1,0 +1,1177 @@
+{
+  "$defs": {
+    "BuildGraph": {
+      "additionalProperties": false,
+      "description": "The draft's shape: steps and connections only, never their config.",
+      "properties": {
+        "nodes": {
+          "items": {
+            "$ref": "#/$defs/BuildGraphNode"
+          },
+          "maxItems": 50,
+          "title": "Nodes",
+          "type": "array"
+        },
+        "edges": {
+          "items": {
+            "$ref": "#/$defs/BuildGraphEdge"
+          },
+          "maxItems": 200,
+          "title": "Edges",
+          "type": "array"
+        }
+      },
+      "title": "BuildGraph",
+      "type": "object"
+    },
+    "BuildGraphEdge": {
+      "additionalProperties": false,
+      "description": "A connection of the mini graph (``branch`` names a branch handle).",
+      "properties": {
+        "source": {
+          "maxLength": 64,
+          "title": "Source",
+          "type": "string"
+        },
+        "target": {
+          "maxLength": 64,
+          "title": "Target",
+          "type": "string"
+        },
+        "branch": {
+          "anyOf": [
+            {
+              "maxLength": 32,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Branch"
+        }
+      },
+      "required": [
+        "source",
+        "target"
+      ],
+      "title": "BuildGraphEdge",
+      "type": "object"
+    },
+    "BuildGraphNode": {
+      "additionalProperties": false,
+      "description": "A step of the draft as the card's mini graph draws it.",
+      "properties": {
+        "id": {
+          "maxLength": 64,
+          "title": "Id",
+          "type": "string"
+        },
+        "kind": {
+          "maxLength": 64,
+          "title": "Kind",
+          "type": "string"
+        },
+        "label": {
+          "default": "",
+          "maxLength": 120,
+          "title": "Label",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "kind"
+      ],
+      "title": "BuildGraphNode",
+      "type": "object"
+    },
+    "BuildLogLine": {
+      "additionalProperties": false,
+      "description": "One line of the build's log: when (epoch ms) and what happened, in plain words.",
+      "properties": {
+        "ts": {
+          "title": "Ts",
+          "type": "integer"
+        },
+        "text": {
+          "maxLength": 300,
+          "minLength": 1,
+          "title": "Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "ts",
+        "text"
+      ],
+      "title": "BuildLogLine",
+      "type": "object"
+    },
+    "ChartSeries": {
+      "description": "One plotted measure: the row field it reads and its legend label.\n\n``type`` and ``axis`` are only populated for a ``composed`` chart, where\neach series draws itself and may be measured against a second y-axis. Every\nother chart type omits them — the top-level ``type`` decides the shape.",
+      "properties": {
+        "key": {
+          "title": "Key",
+          "type": "string"
+        },
+        "label": {
+          "title": "Label",
+          "type": "string"
+        },
+        "type": {
+          "anyOf": [
+            {
+              "enum": [
+                "bar",
+                "line",
+                "area"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Type"
+        },
+        "axis": {
+          "anyOf": [
+            {
+              "enum": [
+                "left",
+                "right"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Axis"
+        }
+      },
+      "required": [
+        "key",
+        "label"
+      ],
+      "title": "ChartSeries",
+      "type": "object"
+    },
+    "CheckpointCommittedEvent": {
+      "description": "Terminal marker carrying the durable checkpoint head this run produced.\n\nEmitted once at the end of a /stream or /resume leg so the bridge can\npersist ``(thread_id, checkpoint_id)`` on the assistant message — the next\nturn resumes from this head and edit/retry fork from it. Rides the normal\nSSE pipe and lands in ``raw_events`` so it survives reconnection.",
+      "properties": {
+        "thread_id": {
+          "title": "Thread Id",
+          "type": "string"
+        },
+        "checkpoint_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Checkpoint Id"
+        }
+      },
+      "required": [
+        "thread_id"
+      ],
+      "title": "CheckpointCommittedEvent",
+      "type": "object"
+    },
+    "ContextCompactionEvent": {
+      "description": "The main agent compacted its context in the middle of a run (plan 34).\n\n``started`` arrives with the summary call's first tokens, ``done`` with the\nreply of the model call the compaction ran in front of: ``tokens_after`` is\nthat call's provider-reported prompt, ``freed`` the summarizer's estimate of\nwhat it took out, ``tokens_before`` their sum. A manual compaction never\nstreams — it is recorded on the answer it follows.",
+      "properties": {
+        "phase": {
+          "enum": [
+            "started",
+            "done"
+          ],
+          "title": "Phase",
+          "type": "string"
+        },
+        "trigger": {
+          "const": "auto",
+          "default": "auto",
+          "title": "Trigger",
+          "type": "string"
+        },
+        "tokens_before": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Tokens Before"
+        },
+        "tokens_after": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Tokens After"
+        },
+        "freed": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Freed"
+        },
+        "window": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Window"
+        },
+        "summarized_messages": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Summarized Messages"
+        },
+        "kept_messages": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Kept Messages"
+        }
+      },
+      "required": [
+        "phase"
+      ],
+      "title": "ContextCompactionEvent",
+      "type": "object"
+    },
+    "HITLInterruptEvent": {
+      "description": "Human-in-the-loop interrupt payload streamed to AG-UI.",
+      "properties": {
+        "thread_id": {
+          "title": "Thread Id",
+          "type": "string"
+        },
+        "interrupt": {
+          "title": "Interrupt"
+        },
+        "metadata": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Metadata"
+        }
+      },
+      "required": [
+        "thread_id",
+        "interrupt"
+      ],
+      "title": "HITLInterruptEvent",
+      "type": "object"
+    },
+    "PlanItem": {
+      "description": "Single planning step in a snapshot.",
+      "properties": {
+        "content": {
+          "title": "Content",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "pending",
+            "in_progress",
+            "completed"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "metadata": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Metadata"
+        }
+      },
+      "required": [
+        "content",
+        "status"
+      ],
+      "title": "PlanItem",
+      "type": "object"
+    },
+    "PlanSnapshot": {
+      "description": "Immutable snapshot of the current plan state.",
+      "properties": {
+        "items": {
+          "items": {
+            "$ref": "#/$defs/PlanItem"
+          },
+          "title": "Items",
+          "type": "array"
+        },
+        "updated_at": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Updated At"
+        },
+        "metadata": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Metadata"
+        }
+      },
+      "required": [
+        "items"
+      ],
+      "title": "PlanSnapshot",
+      "type": "object"
+    },
+    "PresentArtifactEvent": {
+      "description": "A user-facing deliverable the agent has explicitly designated.\n\nEmitted when the orchestrator calls the ``present_artifact`` tool to hand a\nfinished document to the user — the ONE intentional act that promotes a file\nout of the agent's scratch/helper docs into something the user sees. Carries\ndisplay metadata only; the bytes stay on the agents-service volume until the\nbridge reads them back by ``path`` at run finalize and persists them as a\ngenerated attachment. Rides the normal SSE pipe and lands in ``raw_events``\nso the artifact card survives reconnection.",
+      "properties": {
+        "artifact_id": {
+          "title": "Artifact Id",
+          "type": "string"
+        },
+        "path": {
+          "title": "Path",
+          "type": "string"
+        },
+        "filename": {
+          "title": "Filename",
+          "type": "string"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "summary": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Summary"
+        },
+        "mime": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Mime"
+        },
+        "status": {
+          "const": "ready",
+          "default": "ready",
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "artifact_id",
+        "path",
+        "filename",
+        "title"
+      ],
+      "title": "PresentArtifactEvent",
+      "type": "object"
+    },
+    "RenderChartEvent": {
+      "description": "A chart the agent chose to draw, folded into the run's timeline.\n\nEmitted when the orchestrator calls the ``render_chart`` tool. Unlike\n``PresentArtifactEvent`` this carries the payload itself, not a pointer:\na chart has no bytes on disk, so the event IS the chart. It lands in\n``raw_events``, which means the UI's timeline reducer rebuilds the chart\nblock at the log position it fired — surviving reload and reconnection\nwithout a table or a blob behind it.\n\n``data`` rows are projected down to exactly ``x_key`` + the series keys\nbefore emission (see ``harness.tools.charts.normalize_chart_payload``), so\nnothing the model put in a row beyond what the chart plots reaches the wire.\nColors are absent by design — the UI assigns them from the viewer's theme.",
+      "properties": {
+        "chart_id": {
+          "title": "Chart Id",
+          "type": "string"
+        },
+        "type": {
+          "enum": [
+            "bar",
+            "line",
+            "area",
+            "pie",
+            "radar",
+            "radial",
+            "scatter",
+            "composed"
+          ],
+          "title": "Type",
+          "type": "string"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "subtitle": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Subtitle"
+        },
+        "x_key": {
+          "title": "X Key",
+          "type": "string"
+        },
+        "series": {
+          "items": {
+            "$ref": "#/$defs/ChartSeries"
+          },
+          "title": "Series",
+          "type": "array"
+        },
+        "data": {
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "title": "Data",
+          "type": "array"
+        },
+        "stacked": {
+          "default": false,
+          "title": "Stacked",
+          "type": "boolean"
+        },
+        "horizontal": {
+          "default": false,
+          "title": "Horizontal",
+          "type": "boolean"
+        },
+        "show_values": {
+          "default": false,
+          "title": "Show Values",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "chart_id",
+        "type",
+        "title",
+        "x_key",
+        "series",
+        "data"
+      ],
+      "title": "RenderChartEvent",
+      "type": "object"
+    },
+    "Source": {
+      "additionalProperties": false,
+      "description": "One web page a tool returned, ready to cite. See the module docstring.",
+      "properties": {
+        "id": {
+          "pattern": "^[0-9a-f]{6,8}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "url": {
+          "title": "Url",
+          "type": "string"
+        },
+        "title": {
+          "default": "",
+          "title": "Title",
+          "type": "string"
+        },
+        "snippet": {
+          "default": "",
+          "title": "Snippet",
+          "type": "string"
+        },
+        "tool": {
+          "default": "",
+          "title": "Tool",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "url"
+      ],
+      "title": "Source",
+      "type": "object"
+    },
+    "SourcesEvent": {
+      "description": "The citable pages one tool call returned, with the ids the model saw.\n\nSynthesised by the normalizer right after the call's ``TOOL_CALL_END`` (and\nits ``TOOL_USAGE``), from the stamp ``SourcesMiddleware`` put on the\nToolMessage; a background task's lands in its own event stream like its\nother events. The UI folds every ``SOURCES`` of the visible branch into the map an\ninline ``[src:ID]`` marker resolves against. Each source is re-validated\nhere (``http(s)`` only, capped, no control characters): it is untrusted\nsearch output on its way to a browser.",
+      "properties": {
+        "tool_call_id": {
+          "title": "Tool Call Id",
+          "type": "string"
+        },
+        "sources": {
+          "items": {
+            "$ref": "#/$defs/Source"
+          },
+          "maxItems": 50,
+          "minItems": 1,
+          "title": "Sources",
+          "type": "array"
+        }
+      },
+      "required": [
+        "tool_call_id",
+        "sources"
+      ],
+      "title": "SourcesEvent",
+      "type": "object"
+    },
+    "TaskLaunchedEvent": {
+      "description": "This run started a background task: ``start_async_task`` returned its id.\n\nThe UI folds it into the \"Started task\" reference block, linked to the\ntask's node in the conversation's task tree. It carries no status: the\ntask outlives this run, and its life arrives on the conversation channel.\n\n``name`` is the ``subagent_type`` the model asked for and ``description``\nthe task it was given — both read off the launching tool call's args.\n``action`` is ``\"update\"`` for an ``update_async_task`` that reached an\nexisting task (a clarification, or continuing a stopped one): the same\nlive card, said as \"Updated task\" — the name then comes from the tree.",
+      "properties": {
+        "task_id": {
+          "title": "Task Id",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "description": {
+          "title": "Description",
+          "type": "string"
+        },
+        "action": {
+          "default": "start",
+          "enum": [
+            "start",
+            "update"
+          ],
+          "title": "Action",
+          "type": "string"
+        }
+      },
+      "required": [
+        "task_id",
+        "name",
+        "description"
+      ],
+      "title": "TaskLaunchedEvent",
+      "type": "object"
+    },
+    "TaskSettledInlineEvent": {
+      "description": "A task's result was pulled into this busy run instead of waking it.\n\ndeepagents' pull path adds a notification message to the running agent's\nstate before its next model call; this event is how the run's timeline\nshows that moment (\"researcher finished\"). Only settled outcomes are\nannounced — a task that paused for approval is not finished.",
+      "properties": {
+        "task_id": {
+          "title": "Task Id",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "success",
+            "error",
+            "cancelled"
+          ],
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "task_id",
+        "name",
+        "status"
+      ],
+      "title": "TaskSettledInlineEvent",
+      "type": "object"
+    },
+    "TokenUsageEvent": {
+      "description": "Per-AI-message token usage, pulled from ``AIMessage.usage_metadata``.\n\nEmitted once per settled AI message (a chat run's agent, or a background\ntask's in its own event stream). The bridge sums these across the whole run — message_id lets it dedupe defensively.\n\nThe second group comes from ``UsageMetricsMiddleware``: the model that made\nthe call, how long it took, and how full its context window was\n(``context_tokens`` of ``context_window``). Absent for a reply that did not\npass through the middleware.",
+      "properties": {
+        "input_tokens": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Input Tokens"
+        },
+        "output_tokens": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Output Tokens"
+        },
+        "total_tokens": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Total Tokens"
+        },
+        "input_token_details": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Input Token Details"
+        },
+        "output_token_details": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Output Token Details"
+        },
+        "message_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Message Id"
+        },
+        "model": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Model"
+        },
+        "latency_ms": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Latency Ms"
+        },
+        "context_window": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Context Window"
+        },
+        "context_tokens": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Context Tokens"
+        },
+        "context_breakdown": {
+          "anyOf": [
+            {
+              "items": {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Context Breakdown"
+        },
+        "context_percent": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Context Percent"
+        },
+        "compaction_percent": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Compaction Percent"
+        },
+        "finish_reason": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Finish Reason"
+        },
+        "truncated": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Truncated"
+        },
+        "ttft_ms": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Ttft Ms"
+        },
+        "purpose": {
+          "anyOf": [
+            {
+              "const": "compaction",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Purpose"
+        }
+      },
+      "title": "TokenUsageEvent",
+      "type": "object"
+    },
+    "ToolOutputDeltaEvent": {
+      "description": "A piece of a running tool call's output (today ``execute``'s), for the\nuser to watch it work. The model never reads it — it gets the call's one\nfinal result — and the bridge relays it live but never stores it, since\nthe ``TOOL_CALL_RESULT`` that follows replaces it. ``toolCallId`` matches the\ncard's ``TOOL_CALL_START`` (camelCase like the AG-UI events).",
+      "properties": {
+        "toolCallId": {
+          "title": "Toolcallid",
+          "type": "string"
+        },
+        "stream": {
+          "enum": [
+            "stdout",
+            "stderr"
+          ],
+          "title": "Stream",
+          "type": "string"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "toolCallId",
+        "stream",
+        "text"
+      ],
+      "title": "ToolOutputDeltaEvent",
+      "type": "object"
+    },
+    "ToolUsageEvent": {
+      "description": "One settled tool call's metrics — never its arguments or output.\n\nDeep agents: synthesised by the normalizer right after the call's\n``TOOL_CALL_RESULT``, from the stamp ``ToolMetricsMiddleware`` put on the\nToolMessage. LangGraph agents: queued by their run callback, keyed\n``lg-<run_id>``. ``tool_call_id`` is the bridge's dedupe key.",
+      "properties": {
+        "tool_call_id": {
+          "title": "Tool Call Id",
+          "type": "string"
+        },
+        "tool_name": {
+          "title": "Tool Name",
+          "type": "string"
+        },
+        "duration_ms": {
+          "title": "Duration Ms",
+          "type": "integer"
+        },
+        "status": {
+          "enum": [
+            "ok",
+            "error"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "output_chars": {
+          "title": "Output Chars",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "tool_call_id",
+        "tool_name",
+        "duration_ms",
+        "status",
+        "output_chars"
+      ],
+      "title": "ToolUsageEvent",
+      "type": "object"
+    },
+    "UserInterjectionEvent": {
+      "description": "The user's message entered this run between two steps.\n\n``harness.middlewares.steering`` adds it to the agent's state before a\nmodel call; this event is how the run's timeline shows the message at the\npoint the agent read it, and — kept in the run's events — after a reload.",
+      "properties": {
+        "text": {
+          "title": "Text",
+          "type": "string"
+        },
+        "queued_at": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Queued At"
+        }
+      },
+      "required": [
+        "text"
+      ],
+      "title": "UserInterjectionEvent",
+      "type": "object"
+    },
+    "WorkflowBuildEvent": {
+      "additionalProperties": false,
+      "description": "The build card's progress (``WORKFLOW_BUILD``).\n\nSent at every step of a build: the stage, the newest log line, the draft's\nshape when it changed (``graph`` absent = unchanged) and a 0-1 progress.\n``workflowId`` is null until the draft row exists (the first patch).\n``existing`` is true when the row is a workflow the user already saved\n(opened with ``workflow_open``, or a saved draft a reply continues): the\ncard then says nothing runs until they publish, not until they save.",
+      "properties": {
+        "buildId": {
+          "maxLength": 64,
+          "title": "Buildid",
+          "type": "string"
+        },
+        "workflowId": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Workflowid"
+        },
+        "stage": {
+          "enum": [
+            "asking",
+            "planning",
+            "building",
+            "checking",
+            "done",
+            "failed"
+          ],
+          "title": "Stage",
+          "type": "string"
+        },
+        "log": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BuildLogLine"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "graph": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BuildGraph"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "progress": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Progress",
+          "type": "number"
+        },
+        "existing": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Existing"
+        }
+      },
+      "required": [
+        "buildId",
+        "stage",
+        "progress"
+      ],
+      "title": "WorkflowBuildEvent",
+      "type": "object"
+    },
+    "WorkflowDraftEvent": {
+      "additionalProperties": false,
+      "description": "The build's outcome (``WORKFLOW_DRAFT``): the draft the card's tile opens.\n\n``status`` is ``done`` (no strict errors), ``finished_with_issues`` (the\nfix budget ran out with errors left) or ``stopped`` (a hard limit ended\nthe build). A build the user stopped sends none: the UI reads that from\nthe run's own status.",
+      "properties": {
+        "buildId": {
+          "maxLength": 64,
+          "title": "Buildid",
+          "type": "string"
+        },
+        "workflowId": {
+          "maxLength": 64,
+          "title": "Workflowid",
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 120,
+          "title": "Name",
+          "type": "string"
+        },
+        "steps": {
+          "minimum": 0,
+          "title": "Steps",
+          "type": "integer"
+        },
+        "issues": {
+          "items": {
+            "$ref": "#/$defs/WorkflowIssue"
+          },
+          "maxItems": 50,
+          "title": "Issues",
+          "type": "array"
+        },
+        "assumptions": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 10,
+          "title": "Assumptions",
+          "type": "array"
+        },
+        "summary": {
+          "default": "",
+          "maxLength": 2000,
+          "title": "Summary",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "done",
+            "finished_with_issues",
+            "stopped"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "existing": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Existing"
+        }
+      },
+      "required": [
+        "buildId",
+        "workflowId",
+        "name",
+        "steps",
+        "status"
+      ],
+      "title": "WorkflowDraftEvent",
+      "type": "object"
+    },
+    "WorkflowIssue": {
+      "additionalProperties": false,
+      "description": "One strict-validation issue of the draft (the shape the builder's issues pill reads).",
+      "properties": {
+        "nodeId": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Nodeid"
+        },
+        "path": {
+          "default": "",
+          "maxLength": 300,
+          "title": "Path",
+          "type": "string"
+        },
+        "message": {
+          "maxLength": 500,
+          "title": "Message",
+          "type": "string"
+        },
+        "severity": {
+          "default": "error",
+          "enum": [
+            "error",
+            "warning"
+          ],
+          "title": "Severity",
+          "type": "string"
+        }
+      },
+      "required": [
+        "message"
+      ],
+      "title": "WorkflowIssue",
+      "type": "object"
+    }
+  },
+  "title": "AG-UI custom event payloads"
+}

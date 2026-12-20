@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import base64
+import json
 import os
 import shutil
 import sys
@@ -18,6 +19,9 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 from sqlalchemy import create_engine, event
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+
+# The conftest's own folder is on sys.path (no package here), like its other helpers.
+from agents_contract import contract_violation
 
 
 def _sqlite_encode(data: bytes, encoding: str) -> str:
@@ -549,7 +553,8 @@ class FakeAgentsService:
 
     ``on(method, path, reply)`` registers a ``httpx.Response`` or a callable
     taking the request. An unregistered call fails the test rather than
-    returning something plausible.
+    returning something plausible, and so does a JSON body that breaks the
+    agents service's contract (``agents_contract.py``, plan 52).
     """
 
     def __init__(self) -> None:
@@ -564,6 +569,10 @@ class FakeAgentsService:
 
     def handle(self, request: httpx.Request) -> httpx.Response:
         self.calls.append(request)
+        if request.content and request.headers.get("content-type", "").startswith("application/json"):
+            violation = contract_violation(request.method, request.url.path, json.loads(request.content))
+            if violation:
+                raise AssertionError(f"breaks the agents-service contract: {violation}")
         reply = self.routes.get((request.method, request.url.path))
         if reply is None:
             raise AssertionError(f"unexpected agents-service call: {request.method} {request.url.path}")

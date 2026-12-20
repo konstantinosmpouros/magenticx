@@ -21,7 +21,6 @@
 
 ## Agents
 
-- Check and fix the Workflow builder agent's access and autonomy: let it see the user's workflows (read-only list, edit only after the user confirms) and make a typed `/workflow` in a conversation with a draft edit that draft instead of starting a new one.
 - Build Connectors on the Plugins page for other systems (Gmail, Google Drive, calendars, …), signed in per user.
 - Update the retrieval process and the whole RAG pipelines so that it will be like an mcp tool calling. Migrate the chromadb also in the mcp gateway service and add auth and authorization to it. The agents will be able to call the mcp gateway and then the mcp gateway will call the vectordb service and return the results to the agents. Also try to enhance the authorization with the mcp gateway service.
   - Check the Deepgram SDK (streaming speech-to-text and text-to-speech) as the voice pipeline, so voice turns run through our own agent instead of the browser's peer-to-peer OpenAI Realtime session.

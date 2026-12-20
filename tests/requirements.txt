@@ -12,3 +12,7 @@ pytest-timeout==2.4.0
 # magenticx/dialogue_bridge/requirements.txt and therefore shipped in the production
 # image, where nothing can reach it (production is always Postgres).
 aiosqlite==0.21.0
+
+# The bridge suite checks every body it sends to the agents service against
+# contracts/agents.openapi.json (plan 52). Same pin as the agents service.
+jsonschema==4.26.0
