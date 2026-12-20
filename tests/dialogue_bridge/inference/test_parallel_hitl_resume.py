@@ -25,6 +25,7 @@ import pytest_asyncio
 import engine.inference.runs.state as run_state
 import engine.inference.runs.runtime as run_runtime
 import engine.inference.runs.finish as run_finish
+import engine.inference.runs.legs as run_legs
 import engine.inference.runs.manager as run_manager
 import engine.inference.runs.stream as run_stream
 import engine.inference.runs.records as run_records
@@ -182,7 +183,7 @@ async def seeded_run(session_factory, seeded_user, seeded_agent, monkeypatch):
         run_id = run.id
 
     # Every run module that opens its own session reads the test database.
-    for run_module in (run_finish, run_manager, run_records, run_stream):
+    for run_module in (run_finish, run_manager, run_legs, run_records, run_stream):
         monkeypatch.setattr(run_module, "SessionLocal", session_factory)
 
     async def _agent(agent_id):
@@ -361,7 +362,7 @@ def captured_resume_body(monkeypatch):
 
     real = httpx.AsyncClient
     monkeypatch.setattr(
-        run_manager.httpx, "AsyncClient",
+        run_legs.httpx, "AsyncClient",
         lambda *args, **kwargs: real(transport=httpx.MockTransport(handler), timeout=kwargs.get("timeout")),
     )
     return bodies
@@ -503,7 +504,7 @@ def agents_conflict(monkeypatch):
         return httpx.Response(409, json=reply["body"])
 
     monkeypatch.setattr(
-        run_manager.httpx, "AsyncClient",
+        run_legs.httpx, "AsyncClient",
         lambda *args, **kwargs: real(transport=httpx.MockTransport(handler), timeout=kwargs.get("timeout")),
     )
     return reply
@@ -522,7 +523,7 @@ async def test_a_stale_409_is_raised_for_recovery_not_turned_into_a_failure(agen
 
 async def test_any_other_409_still_fails_the_resume(agents_conflict, session_factory, monkeypatch):
     # Every run module that opens its own session reads the test database.
-    for run_module in (run_finish, run_manager, run_records, run_stream):
+    for run_module in (run_finish, run_manager, run_legs, run_records, run_stream):
         monkeypatch.setattr(run_module, "SessionLocal", session_factory)
     agents_conflict["body"] = {"detail": "Something else."}
     runtime = run_runtime.InferenceRunRuntime()

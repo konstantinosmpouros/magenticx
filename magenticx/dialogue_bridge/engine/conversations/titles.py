@@ -37,7 +37,10 @@ from core.http.peers import peer_client
 from core.settings import settings
 from core.security.internal_trust import internal_service_headers
 from core.error_handling import upstream_error_handler
-from engine.account import providers
+from engine.account.providers import access as provider_access
+from engine.account.providers import delivery as provider_delivery
+from engine.account.providers import lifecycle as provider_lifecycle
+from engine.account.providers import offering as provider_offering
 from engine.agents import model_availability
 from engine.conversations.conversations import _preview
 
@@ -214,7 +217,7 @@ async def generate_conversation_title(message: MessageIn, *, user_id: str, model
     if not model:
         logger.info("title_generation_skipped", "The agent's main model is unknown; no title generated")
         return None
-    credentials = await providers.side_call_credentials(user_id, model, kind="title")
+    credentials = await provider_delivery.side_call_credentials(user_id, model, kind="title")
     if credentials is None:
         logger.info("title_generation_skipped", "The main model's provider is not active; no title generated")
         return None
@@ -240,7 +243,7 @@ async def _request_titles(
     *,
     user_id: str,
     model: str,
-    credentials: providers.ProviderKeys,
+    credentials: provider_delivery.ProviderKeys,
 ) -> List[str]:
     """``POST /titles/generate`` on ``model`` with only its provider's key; the cleaned candidates.
 
@@ -251,7 +254,7 @@ async def _request_titles(
     """
     payload = {"user_input": user_input, "model": model}
     upstream_headers = internal_service_headers(get_context().get("request_id"))
-    upstream_headers.update(providers.credentials_header(credentials))
+    upstream_headers.update(provider_delivery.credentials_header(credentials))
     try:
         async with peer_client(settings.http.generation_timeout) as client:
             response = await upstream_error_handler.run_with_retries(
@@ -262,7 +265,7 @@ async def _request_titles(
             )
             response.raise_for_status()
     except httpx.HTTPStatusError as exc:
-        broken = await providers.broken_from_response(user_id, exc.response, source="title")
+        broken = await provider_lifecycle.broken_from_response(user_id, exc.response, source="title")
         upstream_error_handler.log_http_error(
             logger,
             exc,
@@ -420,21 +423,21 @@ async def retitle_conversation(
                             detail={"code": "nothing_to_title", "message": "There is nothing to title yet."})
     agent = conversation.agent
     model = await model_availability.main_model_spec(db, user_id, agent) if agent is not None else None
-    provider_id = providers.provider_of_spec(model)
+    provider_id = provider_offering.provider_of_spec(model)
     if not model or provider_id is None:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
                             detail={"code": "model_unavailable",
                                     "message": "This conversation's agent has no model to write a title with."})
     try:
-        credentials = await providers.credentials_for(user_id, [provider_id], kind="title", specs=[model])
-    except providers.ProviderAccessError as exc:
+        credentials = await provider_delivery.credentials_for(user_id, [provider_id], kind="title", specs=[model])
+    except provider_access.ProviderAccessError as exc:
         raise exc.to_http(agent_id=conversation.agent_id) from exc
     user_input = [{"role": "user", "content": f"Conversation excerpt to title:\n\n{excerpt}"}]
     try:
         titles = await _request_titles(user_input, user_id=user_id, model=model, credentials=credentials)
     except TitleGenerationError as exc:
         if exc.provider is not None:
-            raise providers.ProviderAccessError(providers.CODE_INVALID, [exc.provider]).to_http(
+            raise provider_access.ProviderAccessError(provider_access.CODE_INVALID, [exc.provider]).to_http(
                 agent_id=conversation.agent_id) from exc
         raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY,
                             detail="Could not write a title right now. Please try again.") from exc

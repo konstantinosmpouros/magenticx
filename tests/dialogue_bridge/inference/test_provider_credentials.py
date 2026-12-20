@@ -35,6 +35,7 @@ from sqlalchemy import select
 import engine.conversations.compaction as compaction_module
 import engine.inference.credentials as background_credentials
 import engine.inference.runs.finish as run_finish
+import engine.inference.runs.legs as run_legs
 import engine.inference.runs.manager as run_manager
 import engine.inference.runs.records as run_records
 import engine.inference.runs.stream as run_stream
@@ -48,9 +49,10 @@ from core.database import (
     UserTable,
 )
 from core.settings import settings
-from engine.account import providers
+from engine.account.providers import delivery as provider_delivery
+from engine.account.providers import records as provider_records
 from engine.agents.trial_drafts import TrialDraft, trial_drafts
-from engine.automation import workflow_runs
+from engine.automation.workflow_runs import upstream as run_upstream
 from engine.conversations.compaction_lock import compaction_locks
 from engine.conversations.suggestions import generate_conversation_suggestions
 from engine.conversations.titles import generate_conversation_title
@@ -87,7 +89,7 @@ def run_env(agents_service, providers_on, monkeypatch, session_factory, seeded_a
 
     monkeypatch.setattr(inference_start, "get_agent_by_id", agent_by_id)
     monkeypatch.setattr(run_manager, "get_agent_by_id", agent_by_id)
-    for module in (run_finish, run_manager, run_records, run_stream):
+    for module in (run_finish, run_manager, run_legs, run_records, run_stream):
         monkeypatch.setattr(module, "SessionLocal", session_factory)
 
     def slots(user_id: str) -> None:
@@ -137,7 +139,7 @@ async def _state(session_factory, user_id: str, provider_id: str) -> str:
     async with session_factory() as db:
         row = (await db.execute(select(UserProviderTable).where(
             UserProviderTable.user_id == user_id, UserProviderTable.provider_id == provider_id))).scalar_one_or_none()
-    return providers.provider_state(row)
+    return provider_records.provider_state(row)
 
 
 # ---------------------------------------------------------------------------
@@ -278,7 +280,7 @@ async def test_a_trial_draft_never_carries_a_key(run_env, seeded_user):
     await run_env.activate(seeded_user.id, "openai", OPENAI_KEY, models=["gpt-6"])
     draft = TrialDraft(definition={"spec": {"model": {"main": "openai:gpt-6"}}, "files": []})
     await trial_drafts.put("run-trial", draft)
-    keys = await providers.credentials_for(seeded_user.id, ["openai"], run_id="run-trial")
+    keys = await provider_delivery.credentials_for(seeded_user.id, ["openai"], run_id="run-trial")
     assert keys == {"openai": OPENAI_KEY}
     assert "MARKED" not in await _redis_dump()
     stored = await trial_drafts.get("run-trial")
@@ -570,5 +572,5 @@ async def test_a_workflow_leg_carries_its_llm_nodes_keys(run_env, seeded_user):
     run_env.agents.on("GET", f"/workflows/{uid}/wf-1/versions/3", httpx.Response(200, json={
         "version_no": 3, "created_at": "2026-12-01T00:00:00Z", "created_by": "user",
         "spec": {"nodes": [{"kind": "llm", "config": {"model": "openai:gpt-6"}}]}}))
-    headers = await workflow_runs.leg_provider_headers(uid, "wf-1", 3, "wr-1")
+    headers = await run_upstream.leg_provider_headers(uid, "wf-1", 3, "wr-1")
     assert json.loads(headers["X-Provider-Credentials"]) == {"openai": OPENAI_KEY}

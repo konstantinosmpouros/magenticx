@@ -26,6 +26,7 @@ from sqlalchemy.exc import IntegrityError
 from core.database import ConversationTable, MessageTable
 import engine.inference.runs.state as run_state
 import engine.inference.runs.finish as run_finish
+import engine.inference.runs.legs as run_legs
 import engine.inference.runs.manager as run_manager
 import engine.inference.runs.stream as run_stream
 import engine.inference.runs.records as run_records
@@ -56,7 +57,7 @@ from engine.inference.runs.finish import (
 def patch_session_local(monkeypatch, session_factory):
     """Route the helpers that open their own SessionLocal() at the test DB."""
     # Every run module that opens its own session reads the test database.
-    for run_module in (run_finish, run_manager, run_records, run_stream):
+    for run_module in (run_finish, run_manager, run_legs, run_records, run_stream):
         monkeypatch.setattr(run_module, "SessionLocal", session_factory)
     return session_factory
 

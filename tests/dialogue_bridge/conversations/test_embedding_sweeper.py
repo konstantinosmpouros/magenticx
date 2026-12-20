@@ -241,7 +241,7 @@ async def test_a_rejected_key_marks_the_provider_broken(agents_service, seeded_u
         broken.append(provider_id)
         return True
 
-    monkeypatch.setattr(embeddings.providers, "mark_broken", mark_broken)
+    monkeypatch.setattr(embeddings.provider_lifecycle, "mark_broken", mark_broken)
     agents_service.on("POST", "/embed", httpx.Response(
         401, json={"detail": {"code": "provider_key_invalid", "provider": "openai"}}))
     with pytest.raises(embeddings.EmbeddingFailed) as exc:

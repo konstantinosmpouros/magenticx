@@ -285,7 +285,7 @@ sequenceDiagram
 
 ## Phase 5 — The Per-Run Bundle
 
-`agents` must open the run owner's servers with their credentials, without the credentials ever touching anything that persists. So the bridge builds the bundle **for every stream and resume leg** (`build_bundle` in `engine/agents/mcp_access.py`, called by `_mcp_access_field` in `engine/inference/runs/manager.py`) and adds it as the top-level `mcp_access` field of that one request body. Built again per leg, an OAuth token is fresh even after a long approval pause.
+`agents` must open the run owner's servers with their credentials, without the credentials ever touching anything that persists. So the bridge builds the bundle **for every stream and resume leg** (`build_bundle` in `engine/agents/mcp_access.py`, called by `_mcp_access_field` in `engine/inference/runs/legs.py`) and adds it as the top-level `mcp_access` field of that one request body. Built again per leg, an OAuth token is fresh even after a long approval pause.
 
 ```json
 {"servers": [
@@ -456,7 +456,7 @@ Async sub-agent tasks (plan 41) and workflow runs (plan 38) outlive the request 
 | mcp.json engine | [magenticx/dialogue_bridge/engine/agents/mcp_config_json.py](../../magenticx/dialogue_bridge/engine/agents/mcp_config_json.py) | `render`, `plan_config`, `preview`, `apply` |
 | JSON line numbers | [magenticx/dialogue_bridge/utils/json_lines.py](../../magenticx/dialogue_bridge/utils/json_lines.py) | `parse_with_lines` |
 | Run bundle | [magenticx/dialogue_bridge/engine/agents/mcp_access.py](../../magenticx/dialogue_bridge/engine/agents/mcp_access.py) | `build_bundle`, `server_headers`, `web_search_of`, `default_ask_first` |
-| Bundle per leg | [magenticx/dialogue_bridge/engine/inference/runs/manager.py](../../magenticx/dialogue_bridge/engine/inference/runs/manager.py) | `_mcp_access_field` |
+| Bundle per leg | [magenticx/dialogue_bridge/engine/inference/runs/legs.py](../../magenticx/dialogue_bridge/engine/inference/runs/legs.py) | `_mcp_access_field` |
 | Background credentials | [magenticx/dialogue_bridge/engine/inference/credentials.py](../../magenticx/dialogue_bridge/engine/inference/credentials.py), [router/internal/credentials.py](../../magenticx/dialogue_bridge/router/internal/credentials.py) | `background_credentials`, `post_credentials` |
 | Sweep | [magenticx/dialogue_bridge/engine/agents/mcp_sweep.py](../../magenticx/dialogue_bridge/engine/agents/mcp_sweep.py) | `refresh_due_tokens`, `recheck_tools`, `run_mcp_sweep` |
 | Tools-tab rows | [magenticx/dialogue_bridge/engine/agents/tools.py](../../magenticx/dialogue_bridge/engine/agents/tools.py) | `user_server_tool_rows`, `_tool_category` |

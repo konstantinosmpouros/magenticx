@@ -42,7 +42,10 @@ from core.logging import get_context, get_logger, hash_identifier
 from core.security.internal_trust import internal_service_headers
 from core.http.peers import peer_client
 from core.settings import settings
-from engine.account import providers
+from engine.account.providers import access as provider_access
+from engine.account.providers import delivery as provider_delivery
+from engine.account.providers import lifecycle as provider_lifecycle
+from engine.account.providers import offering as provider_offering
 from engine.inference.runs.state import ACTIVE_RUN_STATUSES
 from schema import MemoryMessageMatch
 
@@ -245,9 +248,9 @@ def _conversation_title(row) -> str:
 
 async def _failure_from(user_id: str, response: httpx.Response) -> EmbeddingFailed:
     """The typed failure for an agents ``/embed`` error answer (a 401 marks the provider broken)."""
-    broken = await providers.broken_from_response(user_id, response, source="embedding")
+    broken = await provider_lifecycle.broken_from_response(user_id, response, source="embedding")
     if broken is not None:
-        return EmbeddingFailed("provider rejected the key", code=providers.CODE_INVALID, provider=broken)
+        return EmbeddingFailed("provider rejected the key", code=provider_access.CODE_INVALID, provider=broken)
     try:
         detail = response.json().get("detail")
     except (ValueError, AttributeError):
@@ -270,7 +273,7 @@ async def embed_texts(
         return [], 0
     headers = {
         **internal_service_headers(get_context().get("request_id")),
-        **providers.credentials_header(keys),
+        **provider_delivery.credentials_header(keys),
     }
     url = f"{settings.upstream.agents_service_url.rstrip('/')}{settings.embeddings.embed_path}"
     async with peer_client(settings.http.embeddings_timeout) as client:
@@ -327,7 +330,7 @@ async def _embed_owner_batch(db: AsyncSession, owner: EmbeddingOwner) -> tuple[i
     targets = [row for row in rows if _embeddable(row)]
     others = [row.id for row in rows if not _embeddable(row)]
     if targets:
-        keys = await providers.credentials_for(owner.user_id, [owner.provider_id], kind="embedding",
+        keys = await provider_delivery.credentials_for(owner.user_id, [owner.provider_id], kind="embedding",
                                                specs=[owner.spec])
         vectors, dimensions = await embed_texts(
             [_slice_for_embedding(row.content) for row in targets], user_id=owner.user_id, spec=owner.spec, keys=keys
@@ -363,8 +366,8 @@ async def _owners_due(db: AsyncSession) -> list[EmbeddingOwner]:
     return [
         EmbeddingOwner(user_id=row.user_id, provider_id=row.provider_id, spec=row.embedding_model)
         for row in rows
-        if providers.is_known_provider_id(row.provider_id)
-        and providers.provider_of_spec(row.embedding_model) == row.provider_id
+        if provider_offering.is_known_provider_id(row.provider_id)
+        and provider_offering.provider_of_spec(row.embedding_model) == row.provider_id
     ]
 
 
@@ -381,7 +384,7 @@ async def run_embedding_pass() -> int:
         try:
             async with SessionLocal() as db:
                 seen, embedded = await _embed_owner_batch(db, owner)
-        except providers.ProviderAccessError as exc:
+        except provider_access.ProviderAccessError as exc:
             logger.info("embedding_sweeper_owner_skipped", "Skipped an owner whose provider is not active",
                         code=exc.code, provider=owner.provider_id, user_ref=hash_identifier(owner.user_id))
             continue
@@ -452,17 +455,17 @@ async def _query_vector(db: AsyncSession, user_id: str, query: str) -> tuple[lis
     if choice is None:
         raise _search_off(CODE_EMBEDDING_MISSING, MESSAGE_EMBEDDING_MISSING)
     try:
-        keys = await providers.credentials_for(user_id, [choice.provider_id], kind="embedding_search",
+        keys = await provider_delivery.credentials_for(user_id, [choice.provider_id], kind="embedding_search",
                                                specs=[choice.embedding_model])
-    except providers.ProviderAccessError as exc:
+    except provider_access.ProviderAccessError as exc:
         raise exc.to_http() from exc
     try:
         vectors, dimensions = await embed_texts(
             [_slice_for_embedding(query)], user_id=user_id, spec=choice.embedding_model, keys=keys
         )
     except EmbeddingFailed as exc:
-        if exc.code == providers.CODE_INVALID and exc.provider:
-            raise providers.ProviderAccessError(providers.CODE_INVALID, [exc.provider]).to_http() from exc
+        if exc.code == provider_access.CODE_INVALID and exc.provider:
+            raise provider_access.ProviderAccessError(provider_access.CODE_INVALID, [exc.provider]).to_http() from exc
         logger.warning("memory_search_embed_failed", "Query embedding failed", code=exc.code)
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
                             detail="Memory search is temporarily unavailable. Please try again.") from exc

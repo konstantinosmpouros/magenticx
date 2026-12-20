@@ -29,7 +29,11 @@ import pytest
 from sqlalchemy import select
 
 import engine.automation.schedule_fires as schedule_fires
-import engine.automation.workflow_runs as workflow_runs
+from engine.automation.workflow_runs import manager as run_manager
+from engine.automation.workflow_runs import live_stream as run_live_stream
+from engine.automation.workflow_runs import watchdog as run_watchdog
+from engine.automation.workflow_runs import transitions as run_transitions
+from engine.automation.workflow_runs import upstream as run_upstream
 import engine.automation.workflow_schedules as workflow_schedules
 import engine.automation.workflow_triggers as workflow_triggers
 from core.database import (
@@ -43,7 +47,7 @@ from core.database import (
 from core.settings import settings
 from engine.agents import model_availability
 from engine.automation import workflow_agents
-from engine.automation.workflow_runs import workflow_run_manager
+from engine.automation.workflow_runs.manager import workflow_run_manager
 
 STREAM_PATH = "/workflows/runs/stream"
 
@@ -77,7 +81,7 @@ def _sse(*events: dict[str, Any]) -> bytes:
 
 @pytest.fixture(autouse=True)
 def _env(monkeypatch, session_factory):
-    for module in (workflow_runs, workflow_schedules, workflow_triggers, schedule_fires):
+    for module in (run_transitions, run_manager, run_upstream, run_live_stream, run_watchdog, workflow_schedules, workflow_triggers, schedule_fires):
         monkeypatch.setattr(module, "SessionLocal", session_factory)
     monkeypatch.setattr(settings.workflows, "persist_batch_size", 3)
     monkeypatch.setattr(settings.workflows, "persist_interval_ms", 10)
@@ -151,7 +155,7 @@ async def _source_run(session_factory, user_id: str, workflow_id: str, *, mode: 
 
 async def _end(run_id: str, new_status: str = "succeeded") -> None:
     """End a run the way a leg does, then wait for the fires and their legs."""
-    await workflow_runs._transition(run_id, expected=("running",), new_status=new_status)
+    await run_transitions._transition(run_id, expected=("running",), new_status=new_status)
     await _drain()
 
 
@@ -433,9 +437,9 @@ async def test_every_leg_sends_the_resolved_agent_steps(client, flows, seeded_us
     target = {"slug": "mine", "kind": "custom", "name": "Mine", "tool_config": {}, "model_overrides": {}}
 
     async def leg_inputs(user_id, workflow_id, version_no, run_id, *, snapshot_id=None):
-        return workflow_runs.LegInputs(agent_steps={"agent-1": target})
+        return run_upstream.LegInputs(agent_steps={"agent-1": target})
 
-    monkeypatch.setattr(workflow_runs, "leg_inputs", leg_inputs)
+    monkeypatch.setattr(run_upstream, "leg_inputs", leg_inputs)
     flows.add("wf-a")
     resp = await client.post(f"/v1/workflows/{seeded_user.id}/wf-a/runs", json={"inputs": {}})
     assert resp.status_code in (200, 201, 202), resp.text

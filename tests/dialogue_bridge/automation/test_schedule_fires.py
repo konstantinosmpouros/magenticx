@@ -22,12 +22,15 @@ import asyncio
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-import engine.account.data_export as data_export
 import engine.account.deletion as account_deletion
 import engine.automation.schedule_fires as schedule_fires
 import engine.automation.scheduled_tasks as scheduled_tasks
 import engine.automation.workflow_schedules as workflow_schedules
 import pytest
+from engine.account.data_export import archive as export_archive
+from engine.account.data_export import limits as export_limits
+from engine.account.data_export import queries as export_queries
+from engine.account.data_export import stream as export_stream
 from engine.automation.schedule_fires import FireClaim, FireCounts, FireOutcome
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
@@ -536,8 +539,9 @@ async def test_account_purge_and_export_include_the_ledger(session_factory, seed
     mine = await _fire_row(session_factory, seeded_user.id, "t-mine", status="failed", error="Skipped: busy")
     await _fire_row(session_factory, other_id, "t-theirs", status="done")
 
-    monkeypatch.setattr(data_export, "SessionLocal", session_factory)
-    rows = [r async for r in data_export._schedule_fire_rows(seeded_user.id)]
+    for export_module in (export_limits, export_queries, export_archive, export_stream):
+        monkeypatch.setattr(export_module, "SessionLocal", session_factory)
+    rows = [r async for r in export_queries._schedule_fire_rows(seeded_user.id)]
     assert [r["id"] for r in rows] == [mine]
     assert rows[0]["kind"] == "task" and rows[0]["schedule_id"] == "t-mine" and "user_id" not in rows[0]
 

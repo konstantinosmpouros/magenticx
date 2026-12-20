@@ -30,6 +30,7 @@ from sqlalchemy import select
 
 import engine.agents.mcp_access as mcp_access
 import engine.inference.runs.finish as run_finish
+import engine.inference.runs.legs as run_legs
 import engine.inference.runs.manager as run_manager
 import engine.inference.runs.records as run_records
 import engine.inference.runs.stream as run_stream
@@ -145,7 +146,7 @@ async def test_no_bundle_when_mcp_is_off(session_factory, seeded_user, monkeypat
     monkeypatch.setattr(settings.mcp, "gateway_url", "")
     async with session_factory() as db:
         assert await mcp_access.build_bundle(db, seeded_user.id) is None
-    assert await run_manager._mcp_access_field("run-1", {"userId": seeded_user.id}) == {}
+    assert await run_legs._mcp_access_field("run-1", {"userId": seeded_user.id}) == {}
 
 
 # ---------------------------------------------------------------------------
@@ -171,7 +172,7 @@ def stream_upstream(agents_service, monkeypatch, session_factory, seeded_agent):
 
     monkeypatch.setattr(inference_start_module, "get_agent_by_id", agent_by_id)
     monkeypatch.setattr(run_manager, "get_agent_by_id", agent_by_id)
-    for run_module in (run_finish, run_manager, run_records, run_stream):
+    for run_module in (run_finish, run_manager, run_legs, run_records, run_stream):
         monkeypatch.setattr(run_module, "SessionLocal", session_factory)
     return bodies
 

@@ -31,9 +31,16 @@ import httpx
 import pytest
 from sqlalchemy import select
 
-import engine.account.data_export as data_export
+from engine.account.data_export import archive as export_archive
+from engine.account.data_export import limits as export_limits
+from engine.account.data_export import queries as export_queries
+from engine.account.data_export import stream as export_stream
 import engine.account.model_servers as model_servers
-import engine.account.providers as providers
+from engine.account.providers import access as provider_access
+from engine.account.providers import daily_check as provider_daily_check
+from engine.account.providers import delivery as provider_delivery
+from engine.account.providers import lifecycle as provider_lifecycle
+from engine.account.providers import export as provider_export
 import engine.account.user_secrets as user_secrets
 from core.auth.session import AuthContext, require_session
 from core.database import UserModelServerTable, UserProviderTable, UserSecretTable, UserTable
@@ -166,7 +173,8 @@ def session(app, seeded_user, monkeypatch, session_factory, real_providers):
 
     app.dependency_overrides[require_session] = session_override
     monkeypatch.setattr(user_secrets, "SessionLocal", session_factory)
-    monkeypatch.setattr(providers, "SessionLocal", session_factory)
+    for provider_module in (provider_delivery, provider_lifecycle, provider_daily_check):
+        monkeypatch.setattr(provider_module, "SessionLocal", session_factory)
     ids = iter([SERVER_ID, "custom-1111111111111111", "custom-2222222222222222", "custom-3333333333333333"])
     monkeypatch.setattr(model_servers, "new_server_id", lambda: next(ids))
     return control
@@ -359,8 +367,8 @@ async def test_turn_off_broken_and_remove_like_any_provider(
     await client.patch(_url(uid, PROVIDER), json={"enabled": True})
     server_api(reason="auth")
     assert (await client.post(_url(uid, PROVIDER, "test"))).json()["state"] == "broken"
-    with pytest.raises(providers.ProviderAccessError) as blocked:
-        await providers.credentials_for(uid, [PROVIDER])
+    with pytest.raises(provider_access.ProviderAccessError) as blocked:
+        await provider_delivery.credentials_for(uid, [PROVIDER])
     assert blocked.value.code == "provider_key_invalid"
     assert "Team vLLM" in blocked.value.message  # the server's name, never its id
 
@@ -442,9 +450,9 @@ async def test_another_user_can_neither_see_nor_touch_nor_use_the_server(
     assert (await client.put(_url(sid, "embedding-model"), json={"spec": f"{PROVIDER}:llama-3.3-70b"})).status_code == 404
     assert len(server_api.calls) == calls_before
     # Never delivered for another user: their call is refused before any key or URL is read.
-    with pytest.raises(providers.ProviderAccessError):
-        await providers.credentials_for(sid, [PROVIDER])
-    assert (await providers.all_active_credentials(sid, run_id=None, needed=[PROVIDER])).endpoints == {}
+    with pytest.raises(provider_access.ProviderAccessError):
+        await provider_delivery.credentials_for(sid, [PROVIDER])
+    assert (await provider_delivery.all_active_credentials(sid, run_id=None, needed=[PROVIDER])).endpoints == {}
     async with session_factory() as db:
         assert (await db.get(UserModelServerTable, SERVER_ID)).name == "Team vLLM"
 
@@ -461,11 +469,11 @@ async def test_delivery_reads_the_owners_row_at_send_time_and_sends_only_needed_
     await _add(client, uid, key=KEY)
     await client.patch(_url(uid, PROVIDER), json={"enabled": True})
 
-    keys = await providers.credentials_for(uid, [PROVIDER], run_id="run-1", specs=[f"{PROVIDER}:llama-3.3-70b"])
+    keys = await provider_delivery.credentials_for(uid, [PROVIDER], run_id="run-1", specs=[f"{PROVIDER}:llama-3.3-70b"])
     assert dict(keys) == {PROVIDER: KEY}
     assert keys.endpoints == {PROVIDER: {"base_url": "https://llm.example.com/v1", "egress": True,
                                          "models": {"llama-3.3-70b": {"kind": "chat", "context_window": 131072}}}}
-    headers = providers.credentials_header(keys)
+    headers = provider_delivery.credentials_header(keys)
     assert json.loads(headers["X-Provider-Endpoints"]) == keys.endpoints
     assert KEY not in headers["X-Provider-Endpoints"] and KEY not in repr(keys)
     assert "llm.example.com" not in repr(keys)
@@ -475,18 +483,18 @@ async def test_delivery_reads_the_owners_row_at_send_time_and_sends_only_needed_
         row = await db.get(UserModelServerTable, SERVER_ID)
         row.base_url = "https://moved.example.com/v1"
         await db.commit()
-    again = await providers.credentials_for(uid, [PROVIDER], specs=[f"{PROVIDER}:llama-3.3-70b"])
+    again = await provider_delivery.credentials_for(uid, [PROVIDER], specs=[f"{PROVIDER}:llama-3.3-70b"])
     assert again.endpoints[PROVIDER]["base_url"] == "https://moved.example.com/v1"
 
     # Every offered model when the call names none (a background task's body); never an unoffered one.
-    background = await providers.all_active_credentials(uid, run_id="task-1", needed=[PROVIDER])
+    background = await provider_delivery.all_active_credentials(uid, run_id="task-1", needed=[PROVIDER])
     assert sorted(background.endpoints[PROVIDER]["models"]) == ["llama-3.3-70b", "openai/gpt-4o"]
     # A side call on a custom server's model (the agent's main model) gets that server alone.
-    side = await providers.side_call_credentials(uid, f"{PROVIDER}:llama-3.3-70b", kind="title")
+    side = await provider_delivery.side_call_credentials(uid, f"{PROVIDER}:llama-3.3-70b", kind="title")
     assert dict(side) == {PROVIDER: KEY}
     assert list(side.endpoints[PROVIDER]["models"]) == ["llama-3.3-70b"]
     # A platform provider alone sends no second header.
-    assert "X-Provider-Endpoints" not in providers.credentials_header({"openai": "sk-x"})
+    assert "X-Provider-Endpoints" not in provider_delivery.credentials_header({"openai": "sk-x"})
 
 
 # ---------------------------------------------------------------------------
@@ -499,13 +507,14 @@ async def test_export_rows_carry_no_key_and_the_purge_removes_the_servers(
     await session.window()
     server_api(models=["llama-3.3-70b"], facts={"llama-3.3-70b": LLAMA_FACTS["llama-3.3-70b"]})
     await _add(client, uid, key=KEY)
-    monkeypatch.setattr(data_export, "SessionLocal", session_factory)
-    rows = [row async for row in data_export._model_server_rows(uid)]
+    for export_module in (export_limits, export_queries, export_archive, export_stream):
+        monkeypatch.setattr(export_module, "SessionLocal", session_factory)
+    rows = [row async for row in export_queries._model_server_rows(uid)]
     assert [(r["id"], r["name"], r["base_url"], r["needs_key"]) for r in rows] == [
         (SERVER_ID, "Team vLLM", "https://llm.example.com/v1", True)]
     assert KEY not in json.dumps(rows, default=str)
     async with session_factory() as db:
-        removed = await providers.purge_user(db, uid)
+        removed = await provider_export.purge_user(db, uid)
         await db.commit()
     assert removed == 2  # the provider row and the server
     assert await _server(session_factory) is None

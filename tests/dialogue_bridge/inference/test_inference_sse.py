@@ -17,6 +17,7 @@ import pytest
 
 from core.database import ConversationTable, MessageTable
 import engine.inference.runs.finish as run_finish
+import engine.inference.runs.legs as run_legs
 import engine.inference.runs.manager as run_manager
 import engine.inference.runs.records as run_records
 import engine.inference.runs.state as run_state
@@ -28,7 +29,7 @@ from utils.sse import HEARTBEAT_COMMENT, SSE_RESPONSE_HEADERS, format_sse, with_
 @pytest.fixture
 def patch_session_local(monkeypatch, session_factory):
     """Route the run modules that open their own SessionLocal() at the test DB."""
-    for run_module in (run_finish, run_manager, run_records, run_stream):
+    for run_module in (run_finish, run_manager, run_legs, run_records, run_stream):
         monkeypatch.setattr(run_module, "SessionLocal", session_factory)
     return session_factory
 

@@ -37,7 +37,8 @@ from core.logging import get_context, get_logger
 from core.security.internal_trust import internal_service_headers
 from core.http.peers import peer_client
 from core.settings import settings
-from engine.account import providers
+from engine.account.providers import delivery as provider_delivery
+from engine.account.providers import lifecycle as provider_lifecycle
 from engine.inference import voice_languages
 from engine.inference.speech import generate_read_aloud_audio, transcribe_dictation_audio
 from engine.inference.spoken_answer import speakable
@@ -110,13 +111,13 @@ async def open_speaker(sdp: str, voice: str, *, user_id: str) -> VoiceSpeakerOut
     Not retried: each attempt would open another paid session.
     """
     headers = internal_service_headers(get_context().get("request_id"))
-    headers.update(await providers.required_headers(user_id, ["openai"], kind="voice_speaker"))
+    headers.update(await provider_delivery.required_headers(user_id, ["openai"], kind="voice_speaker"))
     try:
         async with peer_client(settings.http.generation_timeout) as client:
             response = await client.post(_SPEAKER_ENDPOINT, json={"sdp": sdp, "voice": voice}, headers=headers)
             response.raise_for_status()
     except httpx.HTTPStatusError as exc:
-        await providers.raise_if_key_rejected(user_id, exc.response, source="voice_speaker")
+        await provider_lifecycle.raise_if_key_rejected(user_id, exc.response, source="voice_speaker")
         upstream_error_handler.raise_http_error(
             logger, exc,
             event="voice_speaker_upstream_failed",

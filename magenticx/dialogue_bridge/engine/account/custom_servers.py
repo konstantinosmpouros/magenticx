@@ -35,7 +35,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from core.database import UserModelServerTable
 from core.logging import get_logger, hash_identifier
 from core.settings import settings
-from engine.account import embedding_model, model_servers, providers
+from engine.account import embedding_model, model_servers
+from engine.account.providers import lifecycle as provider_lifecycle
+from engine.account.providers import records as provider_records
+from engine.account.providers import validation as provider_validation
+from engine.account.providers import views as provider_views
 from engine.account.step_up import STEP_UP_REQUIRED, has_secrets_window
 from schema import CustomServerCreate, CustomServerModelWrite, CustomServerUpdate, ProviderOut
 from utils.public_url import PublicUrlRefused, normalize_server_url
@@ -125,7 +129,7 @@ async def create_server(db: AsyncSession, user_id: str, body: CustomServerCreate
     logger.info("custom_server_added", "A user added a custom model server", provider=provider_id,
                 with_key=bool(key), user_ref=hash_identifier(user_id))
     # Seals the key, tests it and commits; a rejection rolls the server back too.
-    return await providers.save_key(db, user_id, provider_id, key, session_id)
+    return await provider_lifecycle.save_key(db, user_id, provider_id, key, session_id)
 
 
 async def update_server(
@@ -144,14 +148,14 @@ async def update_server(
     if body.baseUrl is not None:
         base_url = _url(body.baseUrl)
         if base_url != server.base_url:
-            row = await providers.provider_row(db, user_id, provider_id)
+            row = await provider_records.provider_row(db, user_id, provider_id)
             if row is not None and row.secret_id:
                 await _require_window(session_id)
             server.base_url = base_url
             moved = True
             if row is not None:
                 # Never on at a host that has not passed a test.
-                providers.reset_to_untested(row, now)
+                provider_validation.reset_to_untested(row, now)
     if body.name is not None and body.name != server.name:
         await _check_name_free(db, user_id, body.name, except_id=server.id)
         server.name = body.name
@@ -163,9 +167,9 @@ async def update_server(
         raise _name_taken() from exc
     logger.info("custom_server_updated", "A user changed a custom model server", provider=provider_id,
                 moved=moved, user_ref=hash_identifier(user_id))
-    if moved and await providers.provider_row(db, user_id, provider_id) is not None:
-        return await providers.retest_provider(db, user_id, provider_id, session_id)
-    return await providers.provider_out(db, user_id, provider_id, session_id)
+    if moved and await provider_records.provider_row(db, user_id, provider_id) is not None:
+        return await provider_lifecycle.retest_provider(db, user_id, provider_id, session_id)
+    return await provider_views.provider_out(db, user_id, provider_id, session_id)
 
 
 async def set_model_context(
@@ -195,7 +199,7 @@ async def set_model_context(
     logger.info("custom_server_model_context_set", "A user set a custom model's context window",
                 provider=model_servers.provider_id_of(server.id), cleared=body.contextWindow is None,
                 user_ref=hash_identifier(user_id))
-    return await providers.provider_out(db, user_id, model_servers.provider_id_of(server.id), session_id)
+    return await provider_views.provider_out(db, user_id, model_servers.provider_id_of(server.id), session_id)
 
 
 async def delete_server(db: AsyncSession, user_id: str, server_id: str) -> None:

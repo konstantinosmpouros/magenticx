@@ -1366,7 +1366,7 @@ These rules are enforced by Pydantic schemas, not database constraints:
 | Stateless session JWTs | [magenticx/dialogue_bridge/core/auth/tokens.py](../../magenticx/dialogue_bridge/core/auth/tokens.py) | `mint_tokens()`, `verify()` |
 | Async engine and session factory | [magenticx/dialogue_bridge/core/database/engine.py](../../magenticx/dialogue_bridge/core/database/engine.py) | `engine`, `SessionLocal`, `get_db()` |
 | Conversation access control | [magenticx/dialogue_bridge/router/conversations/conversations.py](../../magenticx/dialogue_bridge/router/conversations/conversations.py) | `validate_convId_full()` — user\_id + conversation\_id filter |
-| Share snapshot write | [magenticx/dialogue_bridge/engine/conversations/share_pdf.py](../../magenticx/dialogue_bridge/engine/conversations/share_pdf.py) | `build_snapshot_json()` |
+| Share snapshot write | [magenticx/dialogue_bridge/engine/conversations/share_pdf/](../../magenticx/dialogue_bridge/engine/conversations/share_pdf/) | `build_snapshot_json()` |
 
 ---
 

@@ -12,7 +12,7 @@ from typing import Any
 import httpx
 import pytest
 
-import engine.inference.runs.manager as run_manager
+import engine.inference.runs.legs as run_legs
 import engine.inference.runs.runtime as run_runtime
 from agents_contract import contract_violation
 from engine.inference.runs.manager import inference_run_manager
@@ -54,7 +54,7 @@ def resume_bodies(monkeypatch):
 
     real = httpx.AsyncClient
     monkeypatch.setattr(
-        run_manager.httpx, "AsyncClient",
+        run_legs.httpx, "AsyncClient",
         lambda *args, **kwargs: real(transport=httpx.MockTransport(handler), timeout=kwargs.get("timeout")),
     )
     return bodies

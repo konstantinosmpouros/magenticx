@@ -306,7 +306,7 @@ async def set_workflow_notify(user_id: str, workflow_id: str, notify: WorkflowNo
 
 async def delete_workflow(user_id: str, workflow_id: str) -> None:
     """Delete a workflow upstream. Its run history is the caller's to delete
-    (:func:`engine.automation.workflow_runs.delete_runs_for_workflow`)."""
+    (:func:`engine.automation.workflow_runs.starts.delete_runs_for_workflow`)."""
     await _call(
         "DELETE", _owner_url(user_id, workflow_id),
         operation="workflow_delete", public_detail="The workflow could not be deleted.", expect_json=False,

@@ -22,11 +22,15 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
 import engine.agents.trials as agent_trials
-import engine.account.data_export as data_export
+from engine.account.data_export import archive as export_archive
+from engine.account.data_export import limits as export_limits
+from engine.account.data_export import queries as export_queries
+from engine.account.data_export import stream as export_stream
 import engine.inference.runs.state as run_state
 import engine.inference.runs.runtime as run_runtime
 import engine.inference.runs.payloads as run_payloads
 import engine.inference.runs.finish as run_finish
+import engine.inference.runs.legs as run_legs
 import engine.inference.runs.manager as run_manager
 import engine.inference.runs.stream as run_stream
 import engine.inference.runs.records as run_records
@@ -88,7 +92,8 @@ def upstream(agents_service, seeded_user, session_factory, monkeypatch):
     agents_service.on("POST", f"/users/{seeded_user.id}/custom-agents/validate", _valid)
     monkeypatch.setattr(runtime_reaps, "SessionLocal", session_factory)
     monkeypatch.setattr(agent_trials, "SessionLocal", session_factory)
-    monkeypatch.setattr(data_export, "SessionLocal", session_factory)
+    for export_module in (export_limits, export_queries, export_archive, export_stream):
+        monkeypatch.setattr(export_module, "SessionLocal", session_factory)
     return agents_service
 
 
@@ -320,7 +325,7 @@ def fake_upstream(monkeypatch, session_factory):
     monkeypatch.setattr(run_manager.InferenceRunManager, "_do_stream", _do_stream)
     monkeypatch.setattr(run_manager.InferenceRunManager, "_do_resume", _do_resume)
     # Every run module that opens its own session reads the test database.
-    for run_module in (run_finish, run_manager, run_records, run_stream):
+    for run_module in (run_finish, run_manager, run_legs, run_records, run_stream):
         monkeypatch.setattr(run_module, "SessionLocal", session_factory)
     return fake
 
@@ -456,7 +461,7 @@ async def test_the_resume_body_sends_the_definition_on_the_wire(monkeypatch):
         return httpx.Response(200, text="", headers={"content-type": "text/event-stream"})
 
     real = httpx.AsyncClient
-    monkeypatch.setattr(run_manager.httpx, "AsyncClient",
+    monkeypatch.setattr(run_legs.httpx, "AsyncClient",
                         lambda *a, **k: real(transport=httpx.MockTransport(handler), timeout=k.get("timeout")))
     config = {"run_config": {"configurable": {"thread_id": "t"}}, "context": {"run_id": "r"}}
     decision = {"interrupt_id": "int-1", "decision": "approve", "reason": None, "value": None, "decisions": None}
@@ -548,9 +553,9 @@ async def test_a_trial_is_invisible_everywhere_but_the_trial_routes(
     assert (await client.patch(f"/v1/conversations/{uid}/{trial_id}/title", json={"title": "x"})).status_code == 404
     assert (await client.delete(f"/v1/conversations/{uid}/{trial_id}")).status_code == 404
 
-    exported = [cid async for cid in data_export._conversation_ids(uid)]
+    exported = [cid async for cid in export_queries._conversation_ids(uid)]
     assert exported == [ordinary["conversation_id"]]
-    rows = [row["id"] async for row in data_export._conversation_rows(uid)]
+    rows = [row["id"] async for row in export_queries._conversation_rows(uid)]
     assert rows == [ordinary["conversation_id"]]
 
     async with session_factory() as session:

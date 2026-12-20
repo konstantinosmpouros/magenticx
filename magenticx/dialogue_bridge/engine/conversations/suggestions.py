@@ -12,7 +12,8 @@ from core.logging import get_context, get_logger
 from schema import SuggestionsOut
 from core.settings import settings
 from core.error_handling import upstream_error_handler
-from engine.account import providers
+from engine.account.providers import delivery as provider_delivery
+from engine.account.providers import lifecycle as provider_lifecycle
 
 logger = get_logger(__name__)
 
@@ -94,7 +95,7 @@ async def generate_conversation_suggestions(
     if not model:
         logger.info("suggestion_generation_skipped", "No agent main model; no suggestions are generated")
         return []
-    credentials = await providers.side_call_credentials(user_id, model, kind="suggestions")
+    credentials = await provider_delivery.side_call_credentials(user_id, model, kind="suggestions")
     if credentials is None:
         logger.info("suggestion_generation_skipped", "The main model's provider is not active; no suggestions")
         return []
@@ -108,7 +109,7 @@ async def generate_conversation_suggestions(
     }
     request_id = get_context().get("request_id")
     upstream_headers = internal_service_headers(request_id)
-    upstream_headers.update(providers.credentials_header(credentials))
+    upstream_headers.update(provider_delivery.credentials_header(credentials))
     try:
         async with peer_client(settings.http.generation_timeout) as client:
             response = await upstream_error_handler.run_with_retries(
@@ -119,7 +120,7 @@ async def generate_conversation_suggestions(
             )
             response.raise_for_status()
     except httpx.HTTPStatusError as exc:
-        await providers.broken_from_response(user_id, exc.response, source="suggestions")
+        await provider_lifecycle.broken_from_response(user_id, exc.response, source="suggestions")
         upstream_error_handler.log_http_error(
             logger,
             exc,

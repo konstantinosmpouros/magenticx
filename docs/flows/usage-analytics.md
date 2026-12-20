@@ -315,7 +315,7 @@ Since plan 47 every model call runs on the user's **own** provider keys, so the 
 | Queries | `magenticx/dialogue_bridge/engine/account/usage.py` |
 | Routes, DTOs | `magenticx/dialogue_bridge/router/account/usage.py`, `magenticx/dialogue_bridge/schema/account/usage.py`; answer DTOs `schema/conversations/messages.py`, `schema/inference/runs.py` |
 | Tables | `magenticx/dialogue_bridge/core/database/models.py`; migrations `0032`–`0034`, `0041` |
-| Purge, export | `magenticx/dialogue_bridge/engine/account/deletion.py`, `engine/account/data_export.py` |
+| Purge, export | `magenticx/dialogue_bridge/engine/account/deletion.py`, `engine/account/data_export/` |
 | UI pages | `magenticx/agentic_ui/src/features/settings/components/profile_parts/UsageTab.tsx`, `…/profile_parts/usage/*` (`UsageParts.tsx`: `ToolsSection`, `TruncationNote`, `TokensWithCost`, `TruncatedMark`) |
 | UI data | `…/settings/hooks/useUsageQuery.ts`, `useUsageConversationList.ts`, `…/settings/lib/usageMetrics.ts` |
 | Reply card | `magenticx/agentic_ui/src/features/chat/components/message_parts/MessageUsage.tsx`, `ActionBars.tsx`; `shared/ui/ai-elements/context.tsx` (`ContextMetricRow`) |

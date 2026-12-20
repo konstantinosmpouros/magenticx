@@ -136,7 +136,7 @@ from core.auth.session import OIDC_BINDING_COOKIE_NAME, logout_denylist, refresh
 from engine.conversations.compaction_lock import compaction_locks
 from engine.inference.event_log import event_log as run_event_log
 from engine.agents.trial_drafts import trial_drafts
-from engine.automation.workflow_runs import workflow_event_log
+from engine.automation.workflow_runs.state import workflow_event_log
 from engine.inference.channel import conversation_channel
 from engine.inference.steering import steer_doorbell
 from engine.agents.approval_modes import live_policy
@@ -146,10 +146,14 @@ from engine.account.step_up import step_up_store
 from engine.account.user_secrets import open_limiter as secrets_open_limiter
 from engine.agents.mcp_oauth import state_store as mcp_oauth_state_store
 from engine.agents.command_agents import build_limiter
-import engine.account.providers as provider_engine
+from engine.account.providers import daily_check as provider_daily_check
+from engine.account.providers import delivery as provider_delivery
+from engine.account.providers import lifecycle as provider_lifecycle
+from engine.account.providers import access as provider_access
+from engine.account.providers import offering as provider_offering
 import engine.account.user_secrets as user_secrets_engine
 import engine.agents.model_availability as model_availability_engine
-import engine.automation.workflow_runs as workflow_runs_engine
+from engine.automation.workflow_runs import upstream as run_upstream
 
 # Every raw-Redis singleton the app holds. Left alone, each would dial the real
 # (absent) server on first use: the logout denylist and revocation checks run
@@ -240,7 +244,8 @@ def providers_on(real_providers, monkeypatch, session_factory):
     fields say otherwise (``enabled=False``, ``validation="failed_auth"``…).
     """
     monkeypatch.setattr(user_secrets_engine, "SessionLocal", session_factory)
-    monkeypatch.setattr(provider_engine, "SessionLocal", session_factory)
+    for provider_module in (provider_delivery, provider_lifecycle, provider_daily_check):
+        monkeypatch.setattr(provider_module, "SessionLocal", session_factory)
 
     async def activate(user_id, provider_id="openai", key="sk-test-openai-0123456789", models=None, **row):
         async with session_factory() as db:
@@ -283,31 +288,31 @@ def _providers_open(request, monkeypatch):
         return None
 
     async def credentials_for(user_id, provider_ids, *, run_id=None, kind="run", specs=None):
-        return provider_engine.ProviderKeys({p: STUB_PROVIDER_KEY for p in provider_ids})
+        return provider_delivery.ProviderKeys({p: STUB_PROVIDER_KEY for p in provider_ids})
 
     async def side_call_credentials(user_id, spec, *, kind):
-        provider_id = provider_engine.provider_of_spec(spec)
-        return provider_engine.ProviderKeys({provider_id: STUB_PROVIDER_KEY}) if provider_id else None
+        provider_id = provider_offering.provider_of_spec(spec)
+        return provider_delivery.ProviderKeys({provider_id: STUB_PROVIDER_KEY}) if provider_id else None
 
     async def all_active_credentials(user_id, *, run_id, needed=None):
-        return provider_engine.ProviderKeys()
+        return provider_delivery.ProviderKeys()
 
     async def leg_provider_headers(user_id, workflow_id, version_no, run_id, *, snapshot_id=None):
         return {}
 
     async def leg_inputs(user_id, workflow_id, version_no, run_id, *, snapshot_id=None):
-        return workflow_runs_engine.LegInputs()
+        return run_upstream.LegInputs()
 
     monkeypatch.setattr(model_availability_engine, "resolve_run_models", resolve_run_models)
     monkeypatch.setattr(model_availability_engine, "main_model_spec", main_model_spec)
     monkeypatch.setattr(model_availability_engine, "side_call_model", side_call_model)
     monkeypatch.setattr(model_availability_engine, "check_specs_offered", no_check)
-    monkeypatch.setattr(provider_engine, "require_active", no_check)
-    monkeypatch.setattr(provider_engine, "credentials_for", credentials_for)
-    monkeypatch.setattr(provider_engine, "side_call_credentials", side_call_credentials)
-    monkeypatch.setattr(provider_engine, "all_active_credentials", all_active_credentials)
-    monkeypatch.setattr(workflow_runs_engine, "leg_provider_headers", leg_provider_headers)
-    monkeypatch.setattr(workflow_runs_engine, "leg_inputs", leg_inputs)
+    monkeypatch.setattr(provider_access, "require_active", no_check)
+    monkeypatch.setattr(provider_delivery, "credentials_for", credentials_for)
+    monkeypatch.setattr(provider_delivery, "side_call_credentials", side_call_credentials)
+    monkeypatch.setattr(provider_delivery, "all_active_credentials", all_active_credentials)
+    monkeypatch.setattr(run_upstream, "leg_provider_headers", leg_provider_headers)
+    monkeypatch.setattr(run_upstream, "leg_inputs", leg_inputs)
     yield
 
 

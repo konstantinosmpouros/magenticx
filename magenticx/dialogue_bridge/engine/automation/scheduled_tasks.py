@@ -66,7 +66,7 @@ from schema import (
     ScheduledTaskOut,
     ScheduledTaskUpdate,
 )
-from engine.account.providers import block_code
+from engine.account.providers.access import block_code
 from engine.account.status import open_deletion_exists_for
 from engine.agents.catalog import get_agent_by_id, get_usable_agent
 from engine.automation.schedule_fires import (

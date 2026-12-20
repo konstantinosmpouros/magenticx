@@ -31,7 +31,7 @@ from core.database import AttachmentTable, BlobTable, ConversationTable, Message
 from core.settings import settings
 from engine.conversations.conversations import _message_to_share_snapshot, clone_branch_to_conversation
 from engine.conversations.remote_images import RemoteImage, file_name_for, get_remote_image, is_image, normalise_url
-from engine.conversations.share_pdf import conversation_turns
+from engine.conversations.share_pdf.scope import conversation_turns
 from engine.conversations.sharing import create_conversation_from_share_record
 from engine.inference.history import serialise_message_with_images_for_agent
 from schema import MessageIn, MessageOut

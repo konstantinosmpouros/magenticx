@@ -32,6 +32,7 @@ from sqlalchemy import func, select
 
 import engine.automation.scheduled_tasks as scheduled_tasks
 import engine.inference.runs.finish as run_finish
+import engine.inference.runs.legs as run_legs
 import engine.inference.runs.manager as run_manager
 import engine.inference.runs.records as run_records
 import engine.inference.runs.stream as run_stream
@@ -45,7 +46,7 @@ from core.database import (
 )
 from engine.agents import model_availability
 from engine.agents.trial_drafts import TrialAgent
-from engine.automation.workflow_runs import start_workflow_run
+from engine.automation.workflow_runs.starts import start_workflow_run
 from engine.inference.runs.manager import inference_run_manager
 from engine.inference.start import start_inference_flow
 from schema import InferenceStartPayload, MessageIn, WorkflowOut
@@ -381,7 +382,7 @@ async def test_an_override_moves_the_run_to_its_provider_and_rides_the_context(
         return httpx.Response(200, text="", headers={"content-type": "text/event-stream"})
 
     agents_service.on("POST", f"/agents/{slug}/stream", stream)
-    for module in (run_finish, run_manager, run_records, run_stream):
+    for module in (run_finish, run_manager, run_legs, run_records, run_stream):
         monkeypatch.setattr(module, "SessionLocal", session_factory)
     async with session_factory() as db:
         response = await start_inference_flow(db=db, user=seeded_user, payload=_payload(seeded_agent.id))

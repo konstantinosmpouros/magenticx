@@ -21,7 +21,11 @@ import httpx
 import pytest
 from sqlalchemy import select
 
-import engine.account.data_export as data_export
+from engine.account.data_export import archive as export_archive
+from engine.account.data_export import limits as export_limits
+from engine.account.data_export import queries as export_queries
+from engine.account.data_export import stream as export_stream
+from engine.account.data_export import upstream as export_upstream
 from core.auth.session import require_csrf_protection
 from core.database import UserPreferencesTable
 from core.settings import settings
@@ -170,9 +174,10 @@ async def test_the_patch_requires_a_csrf_token(app, client, seeded_user):
 # Data export
 # ---------------------------------------------------------------------------
 async def test_the_data_export_carries_the_checklist(client, monkeypatch, session_factory, seeded_user):
-    monkeypatch.setattr(data_export, "SessionLocal", session_factory)
+    for export_module in (export_limits, export_queries, export_archive, export_stream):
+        monkeypatch.setattr(export_module, "SessionLocal", session_factory)
     monkeypatch.setattr(settings.export, "enabled", True)
-    data_export.SLOTS._leases.clear()
+    export_limits.SLOTS._leases.clear()
     real_client = httpx.AsyncClient
 
     def handle(request: httpx.Request) -> httpx.Response:
@@ -180,14 +185,14 @@ async def test_the_data_export_carries_the_checklist(client, monkeypatch, sessio
             return httpx.Response(200, json={"sources": []})
         return httpx.Response(200, content=(json.dumps({"op": "end", "counts": {}}) + "\n").encode())
 
-    monkeypatch.setattr(data_export.httpx, "AsyncClient",
+    monkeypatch.setattr(export_upstream.httpx, "AsyncClient",
                         lambda *a, **kw: real_client(transport=httpx.MockTransport(handle), timeout=kw.get("timeout")))
     await client.patch(_url(seeded_user.id), json={"lessons": {"automation": "done"}})
 
-    claim = await data_export.claim_export(seeded_user.id)
-    assert claim is not None and data_export.SLOTS.try_acquire(seeded_user.id)
+    claim = await export_limits.claim_export(seeded_user.id)
+    assert claim is not None and export_limits.SLOTS.try_acquire(seeded_user.id)
     archive = bytearray()
-    async for chunk in data_export.stream_export(seeded_user.id, include_attachments=False, claim=claim):
+    async for chunk in export_stream.stream_export(seeded_user.id, include_attachments=False, claim=claim):
         archive += chunk
 
     with zipfile.ZipFile(io.BytesIO(bytes(archive))) as zf:

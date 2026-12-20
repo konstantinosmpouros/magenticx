@@ -251,7 +251,7 @@ class WorkflowOut(BaseModel):
     :mod:`engine.automation.workflow_schedules`, never by the upstream body).
     ``lastRun`` is the bridge's own too: the newest live run of any trigger
     (manual, scheduled; never a test run), ``null`` when it has never run — set on the list and
-    the single GET by :func:`engine.automation.workflow_runs.attach_last_runs`.
+    the single GET by :func:`engine.automation.workflow_runs.queries.attach_last_runs`.
     """
     model_config = ConfigDict(populate_by_name=True)
 

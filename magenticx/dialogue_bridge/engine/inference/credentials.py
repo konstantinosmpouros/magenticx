@@ -42,7 +42,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from core.database import TASK_SETTLED_STATUSES, ConversationTaskTable, MessageTable, WorkflowRunTable
 from core.logging import get_logger, hash_identifier
 from core.settings import settings
-from engine.account import providers
+from engine.account.providers import delivery as provider_delivery
 from engine.agents import model_availability
 from engine.agents.catalog import get_agent_by_id
 from engine.agents.mcp_access import build_bundle
@@ -148,8 +148,8 @@ async def background_credentials(
         await _task_providers(db, user_id, task_id) if task_id is not None
         else await _workflow_providers(db, user_id, run_ref)
     )
-    keys = (await providers.all_active_credentials(user_id, run_id=run_ref, needed=needed) if needed
-            else providers.ProviderKeys())
+    keys = (await provider_delivery.all_active_credentials(user_id, run_id=run_ref, needed=needed) if needed
+            else provider_delivery.ProviderKeys())
     logger.info("mcp_credentials_issued", "Issued background credentials", kind=kind,
                 run_ref=hash_identifier(run_ref), servers=len(bundle.servers) if bundle else 0,
                 providers=sorted(keys))

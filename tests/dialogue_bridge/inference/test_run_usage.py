@@ -21,6 +21,7 @@ from sqlalchemy import select
 
 import engine.inference.runs.state as run_state
 import engine.inference.runs.finish as run_finish
+import engine.inference.runs.legs as run_legs
 import engine.inference.runs.manager as run_manager
 import engine.inference.runs.stream as run_stream
 import engine.inference.runs.records as run_records
@@ -61,7 +62,7 @@ def _model_usage(mid, model, *, inp, out, cached=0, latency=0):
 def patch_session_local(monkeypatch, session_factory):
     """Route _finish_run's own SessionLocal() at the test database."""
     # Every run module that opens its own session reads the test database.
-    for run_module in (run_finish, run_manager, run_records, run_stream):
+    for run_module in (run_finish, run_manager, run_legs, run_records, run_stream):
         monkeypatch.setattr(run_module, "SessionLocal", session_factory)
     return session_factory
 

@@ -43,7 +43,9 @@ from core.logging import get_context, get_logger, hash_identifier
 from core.security.internal_trust import internal_service_headers
 from core.http.peers import peer_client
 from core.settings import settings
-from engine.account import providers
+from engine.account.providers import access as provider_access
+from engine.account.providers import offering as provider_offering
+from engine.account.providers import records as provider_records
 from engine.agents.catalog import get_usable_agent
 from engine.agents.service_urls import AGENTS_SERVICE_URL
 from engine.agents.tools import fetch_agent_model
@@ -123,7 +125,7 @@ async def catalog_by_spec() -> dict[str, dict[str, Any]]:
 
 async def user_catalog(db: AsyncSession, user_id: str) -> dict[str, dict[str, Any]]:
     """The catalogue as this user sees it: the platform's rows plus their own custom servers' models."""
-    return {**await catalog_by_spec(), **await providers.custom_catalog_rows(db, user_id)}
+    return {**await catalog_by_spec(), **await provider_records.custom_catalog_rows(db, user_id)}
 
 
 # ---------------------------------------------------------------------------
@@ -199,11 +201,11 @@ def unavailable_reason(state: str | None, spec: str | None, offered: set[str]) -
 
 async def picker(db: AsyncSession, user_id: str) -> PickerResponse:
     """The picker list: per active provider, the offered models its key listed, newest first."""
-    active = await providers.active_provider_models(db, user_id)
+    active = await provider_records.active_provider_models(db, user_id)
     if not active:
         return PickerResponse(providers=[])
     catalog = await user_catalog(db, user_id)
-    names = await providers.provider_names(db, user_id)
+    names = await provider_records.provider_names(db, user_id)
     groups: list[PickerProvider] = []
     for provider_id, listed in active.items():
         rows = offered_rows(catalog, provider_id, listed, "chat")
@@ -232,8 +234,8 @@ async def check_specs_offered(db: AsyncSession, user_id: str, specs: Iterable[st
             detail={
                 "code": CODE_MODEL_INACTIVE,
                 "specs": missing,
-                "providers": sorted({p for s in missing if (p := providers.provider_of_spec(s))},
-                                    key=providers.provider_order),
+                "providers": sorted({p for s in missing if (p := provider_offering.provider_of_spec(s))},
+                                    key=provider_offering.provider_order),
                 "message": "Pick a model from one of your active providers.",
             },
         )
@@ -314,8 +316,8 @@ def workflow_specs(spec: dict[str, Any] | None) -> list[str]:
 
 def specs_providers(specs: Iterable[str | None]) -> list[str]:
     """The providers of some specs, in side-call order, each once."""
-    found = {p for s in specs if (p := providers.provider_of_spec(s))}
-    return sorted(found, key=providers.provider_order)
+    found = {p for s in specs if (p := provider_offering.provider_of_spec(s))}
+    return sorted(found, key=provider_offering.provider_order)
 
 
 # ---------------------------------------------------------------------------
@@ -421,7 +423,7 @@ async def resolve_run_models(
         # at all is the usual "set up a provider" refusal.
         default = await default_chat_model(db, user_id)
         if default is None:
-            exc = providers.ProviderAccessError(providers.CODE_MISSING, agent_id=getattr(agent, "id", None))
+            exc = provider_access.ProviderAccessError(provider_access.CODE_MISSING, agent_id=getattr(agent, "id", None))
             logger.info("provider_run_blocked", "A run was blocked: no default model to run on",
                         code=exc.code, user_ref=hash_identifier(user_id))
             raise exc
@@ -429,9 +431,9 @@ async def resolve_run_models(
     effective = effective_specs(slots, overrides)
     needed = specs_providers(effective.values())
     try:
-        providers.check_states(needed, await providers.provider_states(db, user_id),
-                               await providers.provider_names(db, user_id))
-    except providers.ProviderAccessError as exc:
+        provider_access.check_states(needed, await provider_records.provider_states(db, user_id),
+                               await provider_records.provider_names(db, user_id))
+    except provider_access.ProviderAccessError as exc:
         exc.agent_id = getattr(agent, "id", None)
         logger.info("provider_run_blocked", "A run was blocked: a provider it needs is not active",
                     code=exc.code, providers=exc.providers, user_ref=hash_identifier(user_id))
@@ -451,7 +453,7 @@ async def require_run_models(
     """
     try:
         return await resolve_run_models(db, user_id, agent, definition=definition)
-    except providers.ProviderAccessError as exc:
+    except provider_access.ProviderAccessError as exc:
         raise exc.to_http(agent_id=getattr(agent, "id", None)) from exc
 
 
@@ -500,7 +502,7 @@ async def _choice(db: AsyncSession, user_id: str, agent: Any) -> AgentModelChoic
         except HTTPException:
             default = None
         slots = [{**s, "default_spec": default} if s.get("default_spec") == "" else s for s in slots]
-    states = await providers.provider_states(db, user_id)
+    states = await provider_records.provider_states(db, user_id)
     try:
         offered: set[str] | None = await offered_specs(db, user_id)
     except HTTPException:
@@ -511,11 +513,11 @@ async def _choice(db: AsyncSession, user_id: str, agent: Any) -> AgentModelChoic
     for slot in slots:
         override = overrides.get(slot["slot"])
         effective = override or slot.get("default_spec")
-        reason = unavailable_reason(states.get(providers.provider_of_spec(effective) or ""), effective,
+        reason = unavailable_reason(states.get(provider_offering.provider_of_spec(effective) or ""), effective,
                                     offered if offered is not None else {effective})
         out.append(ModelSlotOut(
             slot=slot["slot"], label=slot["label"], defaultSpec=slot.get("default_spec"), spec=override,
-            effectiveSpec=effective, provider=providers.provider_of_spec(effective),
+            effectiveSpec=effective, provider=provider_offering.provider_of_spec(effective),
             available=reason is None, reason=reason,  # type: ignore[arg-type]
         ))
     base = await fetch_agent_model(db, user_id, agent.id)
