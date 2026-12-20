@@ -75,7 +75,7 @@ _MAX_DOCUMENT_BYTES = 64 * 1024
 _MAX_TOKEN_CHARS = 8192
 _CALLBACK_PATH = "/v1/plugins/oauth/callback"
 _METADATA_PATH = "/v1/plugins/oauth/client-metadata.json"
-_ENTRA_CALLBACK_PATH = "/v1/auth/oidc/callback"
+_SIGN_IN_CALLBACK_PATH = "/v1/auth/oidc/callback"
 
 
 class McpOAuthError(Exception):
@@ -90,11 +90,11 @@ class McpOAuthError(Exception):
 # Our public addresses
 # ---------------------------------------------------------------------------
 def _api_base() -> str:
-    """The browser-facing API base (``https://agents.magenticx.com/api``), from the Entra redirect URI."""
-    entra = (settings.entra.redirect_uri or "").strip()
-    if entra.endswith(_ENTRA_CALLBACK_PATH):
-        return entra[: -len(_ENTRA_CALLBACK_PATH)]
-    parts = urlsplit(entra)
+    """The browser-facing API base (``https://agents.magenticx.com/api``), from the sign-in redirect URI."""
+    callback = (settings.identity.redirect_uri or "").strip()
+    if callback.endswith(_SIGN_IN_CALLBACK_PATH):
+        return callback[: -len(_SIGN_IN_CALLBACK_PATH)]
+    parts = urlsplit(callback)
     return urlunsplit((parts.scheme, parts.netloc, "/api", "", "")) if parts.netloc else ""
 
 

@@ -38,7 +38,7 @@ This is an exhaustive, replicate-from-scratch reference for the **`dialogue_brid
 
 The BFF. The browser talks **only** to the bridge (via nginx). It owns:
 
-1. **Auth & session** — Microsoft Entra (OIDC) sign-in — the only one — stateless KMS-signed JWT cookies, CSRF.
+1. **Auth & session** — OIDC sign-in (Microsoft Entra on Dennis, or any OIDC IdP) — the only one — stateless HSM-signed JWT cookies, CSRF.
 2. **Persistence** — conversations, the append-only message tree, attachments/blobs (in Postgres), preferences, shares, scheduled tasks, message embeddings.
 3. **Inference run lifecycle** — detached server-owned asyncio tasks that call the agents service, fan events through per-run Redis Streams, and persist the terminal result. **This is the core.**
 4. **Capability proxying** — agent catalog cache, tool catalog, skills, memories, dictation/TTS/voice mode's audio calls, title/suggestion generation.
@@ -49,7 +49,7 @@ It does **not** run agent logic, retrieval, or SQL — those are the agents/rag 
 ```mermaid
 flowchart LR
     UI[agentic_ui] -->|cookies + CSRF, mTLS via nginx| BRIDGE[dialogue_bridge :8002]
-    BRIDGE -->|OIDC auth-code + PKCE| ENTRA[(Microsoft Entra)]
+    BRIDGE -->|OIDC auth-code + PKCE| ENTRA[(Identity provider<br/>Microsoft Entra on Dennis)]
     BRIDGE -->|Sign digest| KMS[(OCI KMS)]
     BRIDGE -->|async SQLAlchemy, verify-full| PG[(Postgres chat_db)]
     BRIDGE -->|per-run event log| REDIS[(Redis Streams)]
@@ -75,9 +75,8 @@ magenticx/dialogue_bridge/
 │   ├── auth/
 │   │   ├── session.py          login/refresh/logout, cookies, CSRF, auth dependencies, Redis sid denylist, refresh_guard
 │   │   ├── tokens.py           mint/verify stateless JWTs (RS256)
-│   │   ├── signing.py          session signing keys: OCI KMS (prod) / file (dev), public keys by kid
-│   │   ├── providers.py        AuthIdentity — the normalized identity a sign-in produces
-│   │   └── oidc.py             Microsoft Entra relying party (MSAL auth-code + PKCE), group gate
+│   │   ├── signing.py          the vendor-neutral keyring: active signer, public keys by kid, self-check
+│   │   └── oidc.py             the provider-neutral sign-in flow: Redis state, browser binding, re-auth purpose
 │   ├── http/
 │   │   └── peers.py            the one pooled httpx client for every agents-service call (plan 52); peer_client(timeout)
 │   ├── security/
@@ -85,6 +84,10 @@ magenticx/dialogue_bridge/
 │   │   ├── rate_limit.py       fastapi-redis-sdk policies: verified-identity budget + auth/inference/speech/MCP deps
 │   │   ├── mcp_egress.py       the one httpx client for MCP + MCP-OAuth calls: the mcp_gateway proxy, https/443, no redirects (plan 46)
 │   │   └── tls.py              httpx verify=/cert= mTLS helpers
+│   ├── vendors/                every cloud / IdP vendor, one interface per capability (plan 55); SDKs imported only here
+│   │   ├── keys/               KMS_BACKEND oci|azure|file: unwrap of *_WRAPPED keys, data keys (same copy in agents, rag)
+│   │   ├── signing/            SESSION_SIGNING_BACKEND oci|azure|file: OciSigner, AzureKeyVaultSigner, FileSigner
+│   │   └── identity/           IDENTITY_PROVIDER entra|oidc: AuthIdentity, EntraProvider (MSAL), OidcProvider
 │   ├── logging/                config, context, events, filters, formatters, middleware, redaction, stream_metrics, exception_handlers
 │   └── database/
 │       ├── engine.py           async engine, SessionLocal, get_db, Postgres verify-full SSL, Base, gen_uuid
@@ -192,9 +195,9 @@ Groups (env alias → default):
 - **App** — `APP_ENV`/`ENV`→`development` (gates the boot validators), `APP_VERSION`/`IMAGE_TAG`, `LOG_SERVICE_NAME`→`dialogue_bridge`.
 - **Database** — `DATABASE_URL` (**required**, SecretStr), echo/pool knobs, `RUN_MIGRATIONS_ON_STARTUP`→True.
 - **Session** — `SESSION_COOKIE_SECURE`→True, `SESSION_COOKIE_SAMESITE`→lax, `SESSION_COOKIE_DOMAIN`→None, cookie names (auto `__Host-mx_session`/`_refresh`/`_csrf` when secure+no-domain), `SESSION_CSRF_HEADER_NAME`→`X-CSRF-Token`, `SESSION_TOKEN_SECRET` (general-purpose HMAC — DOCX-preview tokens + redaction fallback).
-- **Entra** — `ENTRA_TENANT_ID`, `ENTRA_CLIENT_ID`, `ENTRA_CLIENT_SECRET` (file-backed) — **mandatory**; plus `ENTRA_REDIRECT_URI`, `ENTRA_ALLOWED_GROUP_IDS`, `ENTRA_POST_LOGIN_REDIRECT`→`/`, `ENTRA_WELCOME_REDIRECT`→`/login?welcome=1`, `ENTRA_LOGIN_ERROR_REDIRECT`→`/login`, `ENTRA_AUTHORITY_HOST`.
+- **Identity** (`IdentitySettings`, `settings.identity`) — `IDENTITY_PROVIDER`→`entra` (or `oidc`); `LOGIN_POST_REDIRECT`→`/`, `LOGIN_WELCOME_REDIRECT`→`/login?welcome=1`, `LOGIN_ERROR_REDIRECT`→`/login`. **Entra** (`settings.identity.entra`) — `ENTRA_TENANT_ID`, `ENTRA_CLIENT_ID`, `ENTRA_CLIENT_SECRET` (file-backed) — **mandatory when chosen**; plus `ENTRA_REDIRECT_URI`, `ENTRA_ALLOWED_GROUP_IDS`, `ENTRA_AUTHORITY_HOST`. **OIDC** (`settings.identity.oidc`) — `OIDC_ISSUER` (https), `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` (file-backed) — **mandatory when chosen**; plus `OIDC_REDIRECT_URI`, `OIDC_ALLOWED_GROUPS`, `OIDC_GROUPS_CLAIM`→`groups`, `OIDC_SCOPES`→`openid profile email`, `OIDC_TOKEN_AUTH_METHOD`→`client_secret_basic`, `OIDC_TIMEOUT_SECONDS`→10.
 - **JWT** — `JWT_ISSUER`→`magenticx-bridge`, `JWT_AUDIENCE`→`magenticx`, `JWT_ACCESS_TTL_SECONDS`→28800 (8h, bound 60–86400), `JWT_REFRESH_IDLE_TTL_SECONDS`→604800 (7d), `JWT_REFRESH_ABSOLUTE_TTL_SECONDS`→2592000 (30d), `JWT_REFRESH_REUSE_GRACE_SECONDS`→30, `JWT_LEEWAY_SECONDS`→30. Out-of-range → startup fail.
-- **Signing** — `SESSION_SIGNING_BACKEND`→`kms` (or `file`, dev only), `SESSION_SIGNING_ACTIVE_KID`→100, `SESSION_SIGNING_KEYS` (`kid:key_version_ocid`), `SESSION_SIGNING_LEGACY_KIDS` (verify-only), `SESSION_SIGNING_PUBLIC_KEYS_DIR`→`/app/signing_keys`, plus `OCI_KMS_*` / `OCI_*` for the KMS key and its signing principal. Incomplete → startup fail, in every environment.
+- **Signing** — `SESSION_SIGNING_BACKEND`→`oci` (or `azure`; `file`, dev only), `SESSION_SIGNING_ACTIVE_KID`→100, `SESSION_SIGNING_KEYS` (`kid:key_version` — the OCID, or the versioned Key Vault key URL), plus `AZURE_*` for the `azure` signer, `SESSION_SIGNING_LEGACY_KIDS` (verify-only), `SESSION_SIGNING_PUBLIC_KEYS_DIR`→`/app/signing_keys`, plus `OCI_KMS_*` / `OCI_*` for the KMS key and its signing principal. Incomplete → startup fail, in every environment.
 - **TLS** — `INTERNAL_CA_CERT_PATH` (str; drives Postgres verify-full + Redis TLS), `INTERNAL_CLIENT_CERT_PATH`/`_KEY_PATH` (SecretStr).
 - **Upstream** — `AGENTS_SERVICE_URL`→`https://agents:8003`.
 - **Inference** — `INFERENCE_TOOL_RESULT_MAX_CHARS`→16000, `INFERENCE_SSE_HEARTBEAT_SECONDS`→15.0.
@@ -212,7 +215,7 @@ Groups (env alias → default):
 - **Logging** — `LOG_LEVEL`→INFO, `LOG_FORMAT`→console, `LOG_TIMEZONE`/`TZ`→Europe/Athens, `LOG_REDACTION_SECRET`.
 - **CORS** — `CORS_ALLOWED_ORIGINS`→localhost:8080/8050 + 127.0.0.1:8080/8050, credentials True (**wildcard + credentials = startup error**; outside development/test only `https` public-host origins, else startup error), methods `GET,POST,PUT,PATCH,DELETE`, computed default headers, exposed download/range headers, max-age 600.
 
-**Boot validators (`_finalize_secrets`, refuse to start):** (1) empty `TRUSTED_PROXY_SECRET` or `INTERNAL_SERVICE_SECRET`, or the two equal → raise (all envs); (2) Entra not fully configured → raise (all envs — it is the only way in); (2b) `SESSION_SIGNING_BACKEND=file` outside dev/test → raise, and an incomplete signing config → raise (all envs); (3) outside dev/test, empty `SESSION_TOKEN_SECRET` → raise (dev generates a random one); (4) redaction-secret fallback to token_secret (never fails). Plus: missing `DATABASE_URL`, out-of-range JWT durations, credentialed CORS wildcard, a failed `alembic upgrade head`, or an unreadable `*_FILE` path all abort startup.
+**Boot validators (`_finalize_secrets`, refuse to start):** (1) empty `TRUSTED_PROXY_SECRET` or `INTERNAL_SERVICE_SECRET`, or the two equal → raise (all envs); (2) the chosen identity provider not fully configured → raise `IDENTITY_PROVIDER=… is missing …` (all envs — it is the only way in); (2b) `SESSION_SIGNING_BACKEND=file` outside dev/test → raise, and an incomplete signing config → raise (all envs); (3) outside dev/test, empty `SESSION_TOKEN_SECRET` → raise (dev generates a random one); (4) redaction-secret fallback to token_secret (never fails). Plus: missing `DATABASE_URL`, out-of-range JWT durations, credentialed CORS wildcard, a failed `alembic upgrade head`, or an unreadable `*_FILE` path all abort startup.
 
 ---
 
@@ -303,9 +306,9 @@ Partial/`postgresql_where` and pgvector-opclass indexes are always hand-written 
 
 ## 7. Auth & session (stateless JWT)
 
-**Model:** once Microsoft Entra has proven identity, the bridge issues two **RS256 JWTs signed by an HSM-protected key in OCI KMS** (`core/auth/signing.py`; the private key never leaves the HSM and only a SHA-256 digest is sent; local dev uses a file key). Every signature is verified against the pinned public key before it is issued. There is **no session table** — sessions are stateless. Per-request verification is signature-only against public keys loaded from files at boot (no DB or KMS call on the hot path). The only shared state is a **fail-open Redis logout denylist keyed by `sid`**.
+**Model:** once the identity provider (Microsoft Entra on Dennis) has proven identity, the bridge issues two **RS256 JWTs signed by an HSM-protected key** — OCI KMS on Dennis, or Azure Key Vault (`core/auth/signing.py` + `core/vendors/signing/`; the private key never leaves the HSM and only a SHA-256 digest is sent; local dev uses a file key). Every signature is verified against the pinned public key before it is issued. There is **no session table** — sessions are stateless. Per-request verification is signature-only against public keys loaded from files at boot (no DB or KMS call on the hot path). The only shared state is a **fail-open Redis logout denylist keyed by `sid`**.
 
-**Sign-in** (`GET /v1/auth/oidc/login` → Microsoft → `GET /v1/auth/oidc/callback`, `router/account/auth.py`): `/oidc/login` is rate-limited per-IP and 302s to Entra after storing `{state, nonce, PKCE}` single-use in Redis; the callback takes + deletes that flow, redeems the code via MSAL (`core/auth/oidc.py`, sync → `asyncio.to_thread`), applies the group gate (fail closed) → `upsert_user_from_identity` resolves the row **by `oid` only** (a first sign-in whose username/email is taken → `IdentityConflictError` → `?sso=conflict`, never a merge) → `?sso=disabled` if inactive → `finalize_login` mints the access (8h) + refresh pair through the signing keyring (KMS on Dennis, both signed concurrently) sharing one login-session `sid`, registers the refresh `jti`, parks the outgoing session when `consume_park_intent` says this was "add another account", and sets access + refresh + CSRF cookies on a 302 to `/`. Refusals redirect to `/login?sso=<failed|denied|conflict|disabled>` with no cookies — plus `&add=1` when the refused sign-in was "add another account" (the intent is read before validation for exactly this), so the SPA stays on the add-account screen and the reason stays visible. There is no password route (`POST /v1/auth/login` was removed in plan 29).
+**Sign-in** (`GET /v1/auth/oidc/login` → the IdP → `GET /v1/auth/oidc/callback`, `router/account/auth.py`): `/oidc/login` is rate-limited per-IP and 302s to the IdP after storing `{state, nonce, PKCE}` single-use in Redis; the callback takes + deletes that flow, redeems the code through the provider backend (`core/auth/oidc.py` → `core/vendors/identity/`: MSAL for Entra, sync → `asyncio.to_thread`; httpx + PyJWT for generic OIDC), applies the group gate (fail closed) → `upsert_user_from_identity` resolves the row **by `(issuer, subject)` only** (a legacy Entra row with no issuer is adopted) (a first sign-in whose username/email is taken → `IdentityConflictError` → `?sso=conflict`, never a merge) → `?sso=disabled` if inactive → `finalize_login` mints the access (8h) + refresh pair through the signing keyring (KMS on Dennis, both signed concurrently) sharing one login-session `sid`, registers the refresh `jti`, parks the outgoing session when `consume_park_intent` says this was "add another account", and sets access + refresh + CSRF cookies on a 302 to `/`. Refusals redirect to `/login?sso=<failed|denied|conflict|disabled>` with no cookies — plus `&add=1` when the refused sign-in was "add another account" (the intent is read before validation for exactly this), so the SPA stays on the add-account screen and the reason stays visible. There is no password route (`POST /v1/auth/login` was removed in plan 29).
 
 **Edit profile** (`PATCH /v1/account/{user_id}/profile`, `router/account/account.py` → `engine/account/profile.py`): auth → CSRF → `profile_update_rate_limit`; saves `{displayName}` (normalized, ≤ 64 chars, invisible/bidi characters refused by `schema.ProfileUpdate`) into `users.preferred_name`, which sign-in never overwrites; `null` clears it. Returns the `UserProfile`, whose `displayName` is `UserTable.shown_name` (chosen name, else Entra's). **Photo:** `PUT`/`DELETE`/`GET /v1/account/{user_id}/avatar` — upload capped while read, re-encoded by Pillow (PNG/JPEG/WebP only, pixel cap, 256 px WebP, metadata dropped) into `user_avatars`; served only to the owner and accounts parked on the same browser (404 otherwise), with `nosniff` and a sandboxing CSP. `UserProfile.avatarUpdatedAt` versions the URL the UI builds.
 
@@ -633,7 +636,7 @@ Queue-based structured logging (mirrors the agents service): a non-blocking `Que
 
 ## 21. Replication checklist & sharp edges
 
-**To stand up a replica:** provide `DATABASE_URL` (pgvector-capable Postgres), `TRUSTED_PROXY_SECRET` and a different `INTERNAL_SERVICE_SECRET` (won't boot without both), `SESSION_TOKEN_SECRET`, a session signer — `SESSION_SIGNING_*` + `OCI_*` for an HSM key in OCI KMS (or `SESSION_SIGNING_BACKEND=file` for local dev) plus its `<kid>.pem` public keys — the `ENTRA_*` app registration (mandatory; its redirect URIs must include the replica's callback URL), `AGENTS_SERVICE_URL`, and `REDIS_URL`. Keep the `pgvector/pgvector:pg16` image.
+**To stand up a replica:** provide `DATABASE_URL` (pgvector-capable Postgres), `TRUSTED_PROXY_SECRET` and a different `INTERNAL_SERVICE_SECRET` (won't boot without both), `SESSION_TOKEN_SECRET`, a session signer — `SESSION_SIGNING_*` + `OCI_*` for an HSM key in OCI KMS (or `azure` + `AZURE_*`, or `SESSION_SIGNING_BACKEND=file` for local dev) plus its `<kid>.pem` public keys — an identity provider (`ENTRA_*`, or `IDENTITY_PROVIDER=oidc` + `OIDC_*`; mandatory; its redirect URIs must include the replica's callback URL), `AGENTS_SERVICE_URL`, and `REDIS_URL`. Keep the `pgvector/pgvector:pg16` image.
 
 **Sharp edges (don't get bitten):**
 

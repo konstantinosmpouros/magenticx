@@ -18,7 +18,8 @@ from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
 import engine.account.user_secrets as user_secrets
-from core.security import kms
+from core.vendors.keys import factory as key_factory
+from core.vendors.keys.base import KmsRefusedError, KmsUnavailableError, associated_data
 from core.settings import settings
 
 #: The KMS key id the store is configured with in these tests.
@@ -45,12 +46,12 @@ class VersionedKeyProvider:
 
     @staticmethod
     def _aad(purpose: str) -> bytes:
-        return json.dumps(kms.associated_data(purpose), sort_keys=True, separators=(",", ":")).encode()
+        return json.dumps(associated_data(purpose), sort_keys=True, separators=(",", ":")).encode()
 
     def _tick(self, name: str, kwargs: dict) -> None:
         self.calls.append((name, kwargs))
         if self.fail_after is not None and len(self.calls) > self.fail_after:
-            raise kms.KmsUnavailableError("KMS is down (test).")
+            raise KmsUnavailableError("KMS is down (test).")
 
     def encrypt(self, *, key_id: str, plaintext: bytes, purpose: str) -> str:
         self._tick("encrypt", {"key_id": key_id, "purpose": purpose})
@@ -63,14 +64,14 @@ class VersionedKeyProvider:
         try:
             raw = base64.b64decode(ciphertext_b64, validate=True)
         except (binascii.Error, ValueError) as exc:
-            raise kms.KmsRefusedError("not base64") from exc
+            raise KmsRefusedError("not base64") from exc
         version = raw[0]
         if version not in self.keys or version in self.disabled:
-            raise kms.KmsRefusedError(f"key version {version} is disabled")
+            raise KmsRefusedError(f"key version {version} is disabled")
         try:
             return AESGCM(self.keys[version]).decrypt(raw[1:13], raw[13:], self._aad(purpose))
         except InvalidTag as exc:
-            raise kms.KmsRefusedError("does not authenticate") from exc
+            raise KmsRefusedError("does not authenticate") from exc
 
     def generate_data_key(self, *, key_id: str, purpose: str) -> tuple[bytes, str]:
         dek = os.urandom(32)
@@ -84,7 +85,7 @@ class VersionedKeyProvider:
 def secrets_env(monkeypatch, session_factory) -> VersionedKeyProvider:
     """The store on a versioned fake KMS, the test database and label ``v1``."""
     provider = VersionedKeyProvider()
-    monkeypatch.setattr(kms, "_provider", provider)
+    monkeypatch.setattr(key_factory, "get_key_provider", lambda: provider)
     monkeypatch.setattr(settings.user_secrets, "kms_key_id", TEST_KEY_ID)
     monkeypatch.setattr(settings.user_secrets, "kms_key_version", "v1")
     # Use counts and the re-wrap open their own sessions.

@@ -72,7 +72,7 @@ def _kms_signing(tmp_path: Path) -> SigningSettings:
     ).decode("ascii")
     return SigningSettings(
         _env_file=None,
-        SESSION_SIGNING_BACKEND="kms",
+        SESSION_SIGNING_BACKEND="oci",
         SESSION_SIGNING_ACTIVE_KID=100,
         SESSION_SIGNING_KEYS="100:ocid1.keyversion.oc1..active",
         SESSION_SIGNING_PUBLIC_KEYS_DIR=str(tmp_path),

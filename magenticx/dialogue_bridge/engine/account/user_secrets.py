@@ -20,7 +20,7 @@ ciphertext columns or the key id.
   wrapped again under the current key version; the values are never touched.
 
 **Two AADs, deliberately different.** The KMS call binds only
-``{app, purpose: "user_secret_dek", v}`` (``kms.associated_data``): no user or
+``{app, purpose: "user_secret_dek", v}`` (``core.vendors.keys.base.associated_data``): no user or
 row id ever reaches OCI. The local AES-GCM binds the length-prefixed tuple
 (``v1``, user_id, secret_id, purpose), so a ciphertext copied to another user,
 row or purpose — or a wrapped DEK moved to another row — fails to open.
@@ -74,7 +74,9 @@ from core.database import (
     gen_uuid,
 )
 from core.logging import get_logger, hash_identifier
-from core.security import kms
+from core.vendors.keys import factory as key_factory
+from core.vendors.keys.base import KeyProvider, KmsConfigError, KmsError, KmsRefusedError
+from core.vendors.keys.file import FileKeyProvider
 from core.settings import settings
 
 logger = get_logger(__name__)
@@ -270,17 +272,17 @@ def _key_id() -> str:
     return key_id
 
 
-def _provider() -> kms.KeyProvider:
+def _provider() -> KeyProvider:
     """The KMS provider, refusing the dev ``file`` backend outside development.
 
     Settings cannot refuse it at boot without stopping sign-in too (the bridge
     must boot with the store unusable), so the refusal is here, on every use.
     """
     try:
-        provider = kms.get_key_provider()
-    except kms.KmsConfigError as exc:
+        provider = key_factory.get_key_provider()
+    except KmsConfigError as exc:
         raise SecretsUnavailableError("No KMS provider is configured.") from exc
-    if isinstance(provider, kms.FileKeyProvider) and settings.app.env not in _DEV_ENVS:
+    if isinstance(provider, FileKeyProvider) and settings.app.env not in _DEV_ENVS:
         logger.error(
             "user_secrets_file_backend_refused",
             "The dev file key provider is refused for user secrets outside development",
@@ -294,7 +296,7 @@ def _generate_dek() -> tuple[bytes, bytes]:
     """One KMS GenerateDataEncryptionKey: (plaintext DEK, wrapped DEK as stored)."""
     dek, wrapped = _provider().generate_data_key(key_id=_key_id(), purpose=DEK_PURPOSE)
     if len(dek) != _DEK_BYTES:
-        raise kms.KmsError("The data key has the wrong length.")
+        raise KmsError("The data key has the wrong length.")
     return dek, wrapped.encode("ascii")
 
 
@@ -337,13 +339,13 @@ async def _kms_call(operation: str, func_: Any, *args: Any) -> Any:
     """
     try:
         return await asyncio.to_thread(func_, *args)
-    except kms.KmsRefusedError as exc:
+    except KmsRefusedError as exc:
         logger.warning("user_secrets_kms_refused", "KMS refused a user-secret key operation",
                        operation=operation, error_type=type(exc).__name__)
         if operation == "unwrap":
             raise SecretIntegrityError("KMS refused the stored data key.") from exc
         raise SecretsUnavailableError("KMS refused the operation.") from exc
-    except kms.KmsError as exc:
+    except KmsError as exc:
         logger.warning("user_secrets_kms_failed", "A user-secret key operation failed",
                        operation=operation, error_type=type(exc).__name__)
         raise SecretsUnavailableError("KMS is unavailable.") from exc
@@ -785,13 +787,13 @@ async def rewrap_all(*, batch_size: int | None = None, stop_event: asyncio.Event
         for row in rows:
             try:
                 new_wrapped = await asyncio.to_thread(_rewrap_dek, row.wrapped_dek)
-            except kms.KmsRefusedError:
+            except KmsRefusedError:
                 # This one row's wrapped key no longer opens; the rest go on.
                 report.failed += 1
                 logger.error("user_secret_rewrap_refused", "KMS refused to re-wrap a secret's data key",
                              secret_ref=hash_identifier(row.id))
                 continue
-            except kms.KmsError as exc:
+            except KmsError as exc:
                 raise SecretsUnavailableError("KMS is unavailable for the re-wrap.") from exc
             rewrapped.append((row.id, row.wrapped_dek, new_wrapped))
         async with SessionLocal() as session:

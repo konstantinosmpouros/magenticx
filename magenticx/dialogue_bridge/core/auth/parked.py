@@ -15,7 +15,7 @@ Two properties make that safe enough to store server-side:
   only non-credential auth state (logout markers, the current refresh ``jti``).
   Refresh tokens are credentials, so a Redis-only compromise must not yield
   usable ones. Each token is AES-256-GCM sealed under its own data key, which
-  OCI KMS generates and wraps (purpose ``parked_dek``); only the *wrapped* key is
+  the key service (``core.vendors.keys``) generates and wraps (purpose ``parked_dek``); only the *wrapped* key is
   stored, so the bridge holds no key for parked tokens at all and every open is
   one audited KMS call. The device id + user id are bound in as local
   additional authenticated data, so a blob cannot be replayed under a different
@@ -49,7 +49,8 @@ from redis import asyncio as aioredis
 
 from core.cache.client import create_redis_client
 from core.logging import get_logger
-from core.security import kms
+from core.vendors.keys import factory as key_factory
+from core.vendors.keys.base import KmsConfigError, KmsError, KmsRefusedError
 from core.settings import settings
 
 logger = get_logger(__name__)
@@ -89,7 +90,7 @@ def _aad(device_id: str, user_id: str) -> bytes:
 def _parked_kms_key_id() -> str:
     key_id = settings.session.parked_token_kms_key_id.strip()
     if not key_id:
-        raise kms.KmsConfigError("PARKED_TOKEN_KMS_KEY_ID is not set.")
+        raise KmsConfigError("PARKED_TOKEN_KMS_KEY_ID is not set.")
     return key_id
 
 
@@ -101,10 +102,10 @@ def _seal(device_id: str, user_id: str, token: str) -> str:
     """Seal a token as v2: a fresh KMS data key per token, AES-256-GCM locally.
 
     Synchronous (one blocking KMS call) — run it in a worker thread. Raises a
-    ``kms.KmsError`` when no provider is configured or KMS refuses: parking then
+    ``KmsError`` when no provider is configured or KMS refuses: parking then
     fails closed, never storing the token in plaintext or under a local key.
     """
-    dek, wrapped = kms.get_key_provider().generate_data_key(
+    dek, wrapped = key_factory.get_key_provider().generate_data_key(
         key_id=_parked_kms_key_id(), purpose=PARKED_DEK_PURPOSE
     )
     nonce = os.urandom(_NONCE_BYTES)
@@ -150,10 +151,10 @@ def _open(device_id: str, user_id: str, blob: str) -> str | None:
         _discard(user_id)
         return None
     try:
-        dek = kms.get_key_provider().decrypt(
+        dek = key_factory.get_key_provider().decrypt(
             key_id=_parked_kms_key_id(), ciphertext_b64=wrapped, purpose=PARKED_DEK_PURPOSE
         )
-    except kms.KmsRefusedError:
+    except KmsRefusedError:
         _discard(user_id)
         return None
     try:
@@ -203,7 +204,7 @@ class ParkedSessionStore:
             await client.expire(key, ttl_seconds)
         except (ParkedAccountLimit, ParkedSessionError):
             raise
-        except kms.KmsError as exc:
+        except KmsError as exc:
             # Fail closed: without a KMS data key the token is not stored at all.
             logger.error(
                 "parked_park_kms_failed",
@@ -248,7 +249,7 @@ class ParkedSessionStore:
                 raise ParkedSessionError("That session could not be restored. Please sign in again.")
             try:
                 token = await asyncio.to_thread(_open, device_id, user_id, text)
-            except kms.KmsError as exc:
+            except KmsError as exc:
                 logger.error(
                     "parked_take_kms_failed",
                     "Could not reach KMS to restore a parked session; it was kept",

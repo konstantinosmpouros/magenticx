@@ -16,7 +16,9 @@ from fakeredis import aioredis as fake_aioredis
 
 import core.auth.parked as parked_mod
 from core.auth.parked import ParkedSessionError, ParkedSessionStore
-from core.security import kms
+from core.vendors.keys import factory as key_factory
+from core.vendors.keys.base import KmsError, KmsUnavailableError
+from core.vendors.keys.file import FileKeyProvider
 from core.settings import settings
 
 _HASH = "auth:parked:device-1"
@@ -26,8 +28,8 @@ class _SwitchableProvider:
     """A real file-backend provider that can be made unavailable or refusing."""
 
     def __init__(self) -> None:
-        self.inner = kms.FileKeyProvider(os.urandom(32))
-        self.error: kms.KmsError | None = None
+        self.inner = FileKeyProvider(os.urandom(32))
+        self.error: KmsError | None = None
         self.calls: list[tuple[str, dict]] = []
 
     def _check(self) -> None:
@@ -52,7 +54,7 @@ class _SwitchableProvider:
 @pytest.fixture
 def provider(monkeypatch) -> _SwitchableProvider:
     provider = _SwitchableProvider()
-    monkeypatch.setattr(kms, "_provider", provider)
+    monkeypatch.setattr(key_factory, "get_key_provider", lambda: provider)
     monkeypatch.setattr(settings.session, "parked_token_kms_key_id", "ocid1.key.oc1..bridge")
     return provider
 
@@ -201,7 +203,7 @@ async def test_a_v2_value_moved_to_another_user_is_refused(store, redis):
 
 
 async def test_kms_unavailable_at_park_stores_nothing(store, provider, redis):
-    provider.error = kms.KmsUnavailableError("down")
+    provider.error = KmsUnavailableError("down")
 
     with pytest.raises(ParkedSessionError):
         await store.park("device-1", "user-a", "refresh-token-a", 60)
@@ -210,7 +212,7 @@ async def test_kms_unavailable_at_park_stores_nothing(store, provider, redis):
 
 async def test_kms_unavailable_at_take_keeps_the_entry_for_a_retry(store, provider, redis):
     await store.park("device-1", "user-a", "refresh-token-a", 60)
-    provider.error = kms.KmsUnavailableError("down")
+    provider.error = KmsUnavailableError("down")
 
     with pytest.raises(ParkedSessionError):
         await store.take("device-1", "user-a")

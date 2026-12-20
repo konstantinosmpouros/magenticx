@@ -123,7 +123,7 @@ Key nginx settings:
 
 ### Responsibilities
 
-- Authenticates users (Microsoft Entra OIDC → KMS-signed JWT access + refresh cookies)
+- Authenticates users (OpenID Connect sign-in — Microsoft Entra on Dennis, or any OIDC IdP — → HSM-signed JWT access + refresh cookies)
 - Manages conversations, messages, and attachments in PostgreSQL
 - Persists the per-run AG-UI event log in Redis Streams (`inference:run:{id}:events`) and serves its observers (SSE at `GET /v1/inference/runs/{user}/{run}/events`) with cursor-based replay
 - Consumes the agents-service SSE stream from inside the detached `InferenceRunManager` task, accumulates the runtime state in memory, and appends each parsed event to Redis
@@ -177,7 +177,19 @@ In production this application-layer credential is backed by **transport-layer m
 
 ### Sign-in and session signing
 
-**Microsoft Entra ID is the only way to sign in**: `dialogue_bridge` is an OIDC relying party (auth-code + PKCE) and resolves each user by their Entra `oid`. **Session JWTs are signed by an HSM-protected RSA key in OCI KMS**: the private key never leaves the HSM and the bridge sends only a SHA-256 digest. Sessions are stateless: the bridge issues HttpOnly access + refresh cookies and verifies them per-request by signature against public keys loaded from files at boot (no DB or KMS call on the hot path). Microsoft is needed to start a session and KMS to mint a token; neither is needed to verify one. HashiCorp Vault — which used to do both jobs and sealed on every reboot — was removed in plan 29.
+**OpenID Connect sign-in is the only way in**: `dialogue_bridge` is an OIDC relying party (auth-code + PKCE) and resolves each user by `(issuer, subject)`. The IdP is configuration (`IDENTITY_PROVIDER`): Microsoft Entra ID (`entra`, Dennis) or any standard OIDC IdP (`oidc`). **Session JWTs are signed by an HSM-protected RSA key** — OCI KMS on Dennis (`SESSION_SIGNING_BACKEND=oci`), or Azure Key Vault (`azure`): the private key never leaves the HSM and the bridge sends only a SHA-256 digest. Sessions are stateless: the bridge issues HttpOnly access + refresh cookies and verifies them per-request by signature against public keys loaded from files at boot (no DB or KMS call on the hot path). The IdP is needed to start a session and the HSM to mint a token; neither is needed to verify one. HashiCorp Vault — which used to do both jobs and sealed on every reboot — was removed in plan 29.
+
+### Vendors behind one interface per capability
+
+Every cloud and identity vendor sits in `core/vendors/` of the Python services (plan 55), and configuration picks it:
+
+| Capability | Package | Chosen by | Backends |
+| --- | --- | --- | --- |
+| Encryption keys (boot unwrap of `*_WRAPPED`, data keys) | `core/vendors/keys/` — identical in `dialogue_bridge`, `agents`, `rag_service` | `KMS_BACKEND` | `oci`, `azure`, `file` (dev) |
+| Session-JWT signing | `dialogue_bridge/core/vendors/signing/` | `SESSION_SIGNING_BACKEND` | `oci`, `azure`, `file` (dev) |
+| Sign-in | `dialogue_bridge/core/vendors/identity/` | `IDENTITY_PROVIDER` | `entra` (MSAL), `oidc` (any OIDC IdP) |
+
+A vendor SDK (`oci`, `azure`, `msal`) is imported only in `core/vendors/<capability>/<vendor>.py`; the rest of the service calls the capability's `base` interface through its `factory`, so moving to another cloud or IdP is a new backend module plus configuration. Two tests pin it: `tests/dialogue_bridge/core/test_vendor_imports.py` (no SDK import elsewhere) and `test_vendor_keys_copies.py` (the three `keys` copies are byte-identical).
 
 ---
 
@@ -392,7 +404,7 @@ Dennis (`docker-compose-denis.yaml`):
 | --- | --- |
 | `backend` | internal — every service except `mcp_gateway` |
 | `frontend` | agentic_ui, agents, rag_service |
-| `bridge_egress` | dialogue_bridge — its only route out, to Microsoft Entra and OCI KMS |
+| `bridge_egress` | dialogue_bridge — its only route out, to the identity provider (Microsoft Entra on Dennis) and the cloud KMS (OCI KMS on Dennis) |
 | `proxy` | external — agentic_ui, reached by Nginx Proxy Manager |
 | `mcp_net` | overlay, internal — agents, dialogue_bridge, mcp_gateway: the proxy is their only way to an MCP server |
 | `mcp_egress_net` | overlay — mcp_gateway only, its route out |
@@ -421,11 +433,15 @@ Only `agentic_ui` (port 8050) is bound to the host. All other services are inter
 | `REQUIRE_TLS` | agents, rag_service, dialogue_bridge, chat_postgres, agentic_ui | TLS-entrypoint gate; defaults to `true` (fail closed — refuse to start in plaintext if certs are missing/unreadable). Set `false` only as an emergency escape hatch. Not used in local dev (the TLS entrypoints are a prod-only override). |
 | `REQUIRE_MTLS` | agents, rag_service, dialogue_bridge | Mutual-TLS gate on the HTTP service hops; defaults to `true` (uvicorn requires a CA-signed client cert). Set `false` as the emergency escape hatch / zero-downtime rollout lever. Prod-only (TLS entrypoints don't run in local dev). |
 | `INTERNAL_CLIENT_CERT_PATH` / `INTERNAL_CLIENT_KEY_PATH` | agents, dialogue_bridge | Client cert + key the service presents on outbound internal calls (mTLS). Unset in local dev → no client cert. |
-| `ENTRA_TENANT_ID` / `ENTRA_CLIENT_ID` / `ENTRA_CLIENT_SECRET(_FILE)` | dialogue_bridge | Microsoft Entra app registration — **mandatory**, the only way to sign in |
-| `SESSION_SIGNING_BACKEND` | dialogue_bridge | `kms` (prod) or `file` (local dev only) — who signs session JWTs |
-| `SESSION_SIGNING_KEYS` / `SESSION_SIGNING_ACTIVE_KID` / `SESSION_SIGNING_LEGACY_KIDS` | dialogue_bridge | KMS key versions by `kid`, the active one, and verify-only kids |
+| `IDENTITY_PROVIDER` | dialogue_bridge | `entra` (default, Dennis) or `oidc` — who signs people in |
+| `ENTRA_TENANT_ID` / `ENTRA_CLIENT_ID` / `ENTRA_CLIENT_SECRET(_FILE)` | dialogue_bridge | Microsoft Entra app registration — **mandatory** when `IDENTITY_PROVIDER=entra` |
+| `OIDC_ISSUER` / `OIDC_CLIENT_ID` / `OIDC_CLIENT_SECRET(_FILE)` | dialogue_bridge | A generic OIDC IdP's client — **mandatory** when `IDENTITY_PROVIDER=oidc` |
+| `SESSION_SIGNING_BACKEND` | dialogue_bridge | `oci` (prod, the default), `azure` or `file` (local dev only) — who signs session JWTs |
+| `SESSION_SIGNING_KEYS` / `SESSION_SIGNING_ACTIVE_KID` / `SESSION_SIGNING_LEGACY_KIDS` | dialogue_bridge | HSM key versions by `kid`, the active one, and verify-only kids |
 | `OCI_KMS_CRYPTO_ENDPOINT` / `OCI_KMS_KEY_ID` / `OCI_*` | dialogue_bridge | The KMS signing key and the dedicated principal allowed to use it |
 | `OCI_API_PRIVATE_KEY_FILE` | dialogue_bridge | That principal's API key (Swarm secret `magenticx_oci_signer_key`) |
+| `KMS_BACKEND` | dialogue_bridge, agents, rag_service | `oci` (Dennis), `azure` or `file` (local dev) — the key service that unwraps `*_WRAPPED` keys |
+| `AZURE_TENANT_ID` / `AZURE_CLIENT_ID` / `AZURE_CLIENT_SECRET(_FILE)` | dialogue_bridge, agents, rag_service | The Azure principal for the `azure` key and signing backends (no secret ⇒ managed identity) |
 | `REDIS_URL` | dialogue_bridge | Redis connection URL (default `redis://redis:6379/0`) |
 | `REDIS_PASSWORD_FILE` / `REDIS_PASSWORD` | dialogue_bridge, agents, redis | Redis AUTH password (file-mounted secret in prod, env var in local dev) |
 | `REDIS_STREAM_MAXLEN` | dialogue_bridge | Approximate cap on the per-run event stream (default 5000) |
@@ -483,7 +499,7 @@ Only `agentic_ui` (port 8050) is bound to the host. All other services are inter
 
 - **Voice mode is the agent, spoken.** The browser hears a turn and sends it (as WAV) to the bridge, which has it transcribed; the turn then runs as an ordinary message, and the streaming answer is spoken piece by piece through the bridge. There is no peer-to-peer audio with OpenAI any more.
 
-- **Entra is the only sign-in; OCI KMS is the JWT signer.** Every session JWT is signed inside an OCI KMS HSM (private key never leaves it, only a digest is sent). Per-request verification is signature-only against public keys loaded at boot, so a KMS outage does not affect already-issued tokens — only new logins/refreshes fail, closed. There is no fallback signer and no fallback login. Nothing in the stack needs unsealing after a reboot.
+- **OIDC sign-in is the only way in; an HSM is the JWT signer.** On Dennis that is Entra and OCI KMS. Every session JWT is signed inside the HSM (private key never leaves it, only a digest is sent). Per-request verification is signature-only against public keys loaded at boot, so a KMS outage does not affect already-issued tokens — only new logins/refreshes fail, closed. There is no fallback signer and no fallback login. Nothing in the stack needs unsealing after a reboot.
 
 - **Postgres is the only stateful service in the core compose.** ChromaDB state lives in a Docker volume (`./vectorstores/chroma_db_openai/`). PostgreSQL state lives in a named volume (`chat_convs`). Both must be backed up for full disaster recovery.
 
@@ -504,6 +520,7 @@ Only `agentic_ui` (port 8050) is bound to the host. All other services are inter
 | Vite dev config | [magenticx/agentic_ui/vite.config.ts](../../magenticx/agentic_ui/vite.config.ts) | dev server port, API proxy target |
 | dialogue_bridge FastAPI app | [magenticx/dialogue_bridge/main.py](../../magenticx/dialogue_bridge/main.py) | router registrations, middleware, startup events |
 | dialogue_bridge settings | [magenticx/dialogue_bridge/core/settings.py](../../magenticx/dialogue_bridge/core/settings.py) | all env vars consumed by the bridge |
+| Vendor backends | [magenticx/dialogue_bridge/core/vendors/](../../magenticx/dialogue_bridge/core/vendors/) (`keys/` also in agents and rag_service) | `keys/`, `signing/`, `identity/`: each a `base.py` interface, one module per vendor, a `factory.py` |
 | Agents FastAPI app | [magenticx/agents/main.py](../../magenticx/agents/main.py) | router registrations, startup agent discovery |
 | Agents settings | [magenticx/agents/core/settings.py](../../magenticx/agents/core/settings.py) | LLM API keys, RAG URL, MCP URL, disabled slugs |
 | Agent discovery | [magenticx/agents/utils/agents.py](../../magenticx/agents/utils/agents.py) | `_discover_python_agents()`, `DISABLED_AGENT_SLUGS` |

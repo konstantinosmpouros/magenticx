@@ -165,7 +165,10 @@ _REDIS_HOLDERS = (
 _REDIS_READERS = (run_event_log, workflow_event_log, conversation_channel, task_streams)
 import router.account.auth as auth_router_module
 from core.auth.oidc import ReauthPurpose
-from core.auth.providers import AuthIdentity
+from core.vendors.identity.base import AuthIdentity
+
+#: The issuer every test sign-in comes from (an Entra tenant).
+TEST_ISSUER = "https://login.microsoftonline.com/test-tenant/v2.0"
 from core.auth.session import require_csrf_protection
 from core.database import (
     AgentTable,
@@ -441,11 +444,11 @@ def bind_sign_in(client):
 
 @pytest.fixture
 def sso_login(client, monkeypatch, bind_sign_in):
-    """Sign the test client in the only way production can: the Entra callback.
+    """Sign the test client in the only way production can: the IdP callback.
 
-    Only Microsoft's half is stubbed — ``complete_login`` returns a fixed
+    Only the identity provider's half is stubbed — ``complete_login`` returns a fixed
     identity instead of redeeming a code — so everything the bridge owns runs for
-    real: resolve-by-oid, the active/conflict checks, ``finalize_login``, the
+    real: resolve-by-(issuer, subject), the active/conflict checks, ``finalize_login``, the
     session cookies, the device cookie and the refresh guard. ``park=True`` is
     "add another account", which production carries across the redirect via
     ``consume_park_intent``.
@@ -468,6 +471,7 @@ def sso_login(client, monkeypatch, bind_sign_in):
             subject=subject or f"oid::{username}",
             username=username,
             provider="entra",
+            issuer=TEST_ISSUER,
             email=email,
             claims={"name": username.title()},
         )

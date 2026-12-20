@@ -17,7 +17,8 @@ from redis.exceptions import ConnectionError as RedisConnectionError
 
 import core.auth.oidc as oidc_module
 import router.account.auth as auth_router_module
-from core.auth.oidc import EntraOIDCError, ReauthPurpose
+from core.auth.oidc import ReauthPurpose
+from core.vendors.identity.base import IdentityError
 from core.auth.session import AuthContext, require_session
 from core.auth.tokens import ACCESS_TYPE, verify
 from core.settings import settings
@@ -228,9 +229,9 @@ async def test_the_purpose_is_single_use_and_strictly_parsed():
 
 
 async def test_only_a_reauthentication_may_carry_a_purpose():
-    with pytest.raises(EntraOIDCError):
+    with pytest.raises(IdentityError):
         await oidc_module.begin_login("https://cb", binding="b" * 43, reauth_purpose=POPUP)
-    with pytest.raises(EntraOIDCError):
+    with pytest.raises(IdentityError):
         await oidc_module.begin_login(
             "https://cb", binding="b" * 43, reauth_user_id="u", reauth_purpose=ReauthPurpose(purpose="admin")
         )

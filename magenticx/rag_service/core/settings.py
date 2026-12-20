@@ -8,7 +8,7 @@ from typing import Any
 from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-from core.security import kms
+from core.vendors.keys import unwrap
 
 _BASE_MODEL_CONFIG = SettingsConfigDict(
     env_file=".env",
@@ -56,7 +56,7 @@ class LoggingSettings(BaseSettings):
         # A KMS-wrapped key (LOG_REDACTION_SECRET_WRAPPED, plan 48) wins over the
         # plaintext file/env form (local dev; Dennis sets only the wrapped form). A failed unwrap
         # raises and stops the boot: no silent fallback to the plaintext form.
-        unwrapped = kms.unwrap_secret(
+        unwrapped = unwrap.unwrap_secret(
             "LOG_REDACTION_SECRET", purpose="log_redaction_key", encoding="hex"
         )
         if unwrapped:

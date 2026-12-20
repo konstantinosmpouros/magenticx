@@ -1,4 +1,4 @@
-"""Encryption keys in OCI KMS (plan 48): the bridge's key provider and boot unwrap.
+"""The key package (plan 48): the bridge's key providers and boot unwrap.
 
 The file backend is the real local-dev implementation and runs for real here.
 OCI is replaced by a fake ``KmsCryptoClient`` that records every request and
@@ -6,7 +6,9 @@ raises the SDK's own exception types, so the real request construction and
 error mapping run without a network call.
 
 The file-backend ciphertext format and AAD are shared byte for byte with the
-agents and rag_service copies of this module; the interop tests pin them.
+agents and rag_service copies of ``core.vendors.keys``; the interop tests pin
+them, and ``test_vendor_keys_copies`` keeps the three copies identical. The
+Azure backend has its own module, ``test_azure_keys``.
 """
 from __future__ import annotations
 
@@ -27,7 +29,11 @@ from engine.conversations.attachments import (
     validate_docx_preview_token,
 )
 
-from core.security import kms
+from core.vendors.keys import factory as key_factory
+from core.vendors.keys import unwrap
+from core.vendors.keys.base import KmsConfigError, KmsRefusedError, KmsUnavailableError, associated_data
+from core.vendors.keys.file import FileKeyProvider
+from core.vendors.keys.oci import OciKeyProvider
 from core.settings import LoggingSettings, SessionSettings
 
 _DEV_KEY = os.urandom(32)
@@ -35,26 +41,33 @@ _KEY_ID = "ocid1.key.oc1..test"
 
 
 @pytest.fixture
-def file_provider() -> kms.FileKeyProvider:
-    return kms.FileKeyProvider(_DEV_KEY)
+def file_provider() -> FileKeyProvider:
+    return FileKeyProvider(_DEV_KEY)
 
 
 @pytest.fixture
 def use_provider(monkeypatch):
-    """Install a provider as the process-wide one for the duration of a test."""
+    """Install a provider as the process-wide one for the duration of a test.
+
+    ``None`` means "build it from the environment", through the real cached factory.
+    """
 
     def install(provider):
-        monkeypatch.setattr(kms, "_provider", provider)
+        if provider is None:
+            key_factory.get_key_provider.cache_clear()
+        else:
+            monkeypatch.setattr(key_factory, "get_key_provider", lambda: provider)
         return provider
 
-    return install
+    yield install
+    getattr(key_factory.get_key_provider, "cache_clear", lambda: None)()
 
 
 @pytest.fixture
 def no_sleep(monkeypatch):
     """Record the boot-retry waits instead of sleeping through them."""
     delays: list[float] = []
-    monkeypatch.setattr(kms, "_sleep", delays.append)
+    monkeypatch.setattr(unwrap, "_sleep", delays.append)
     return delays
 
 
@@ -62,13 +75,13 @@ def no_sleep(monkeypatch):
 # AAD and the file backend's format
 # --------------------------------------------------------------------------
 def test_associated_data_names_app_and_purpose_only():
-    assert kms.associated_data("parked_dek") == {"app": "magenticx", "purpose": "parked_dek", "v": "1"}
+    assert associated_data("parked_dek") == {"app": "magenticx", "purpose": "parked_dek", "v": "1"}
 
 
 def test_file_ciphertext_matches_the_shared_format(file_provider):
     """base64(0x01 || nonce || AESGCM) with the canonical JSON AAD — the format
     every service's copy reads, so a blob from one opens in another."""
-    aad = json.dumps(kms.associated_data("log_redaction_key"), sort_keys=True, separators=(",", ":")).encode()
+    aad = json.dumps(associated_data("log_redaction_key"), sort_keys=True, separators=(",", ":")).encode()
     assert aad == b'{"app":"magenticx","purpose":"log_redaction_key","v":"1"}'
 
     raw = base64.b64decode(file_provider.encrypt(key_id=_KEY_ID, plaintext=b"secret", purpose="log_redaction_key"))
@@ -95,13 +108,13 @@ def test_file_generate_data_key_wraps_what_it_returns(file_provider):
 
 def test_a_blob_for_another_purpose_is_refused(file_provider):
     blob = file_provider.encrypt(key_id=_KEY_ID, plaintext=b"k", purpose="session_hmac_key")
-    with pytest.raises(kms.KmsRefusedError):
+    with pytest.raises(KmsRefusedError):
         file_provider.decrypt(key_id=_KEY_ID, ciphertext_b64=blob, purpose="log_redaction_key")
 
 
 def test_a_blob_under_another_dev_key_is_refused(file_provider):
-    blob = kms.FileKeyProvider(os.urandom(32)).encrypt(key_id=_KEY_ID, plaintext=b"k", purpose="p")
-    with pytest.raises(kms.KmsRefusedError):
+    blob = FileKeyProvider(os.urandom(32)).encrypt(key_id=_KEY_ID, plaintext=b"k", purpose="p")
+    with pytest.raises(KmsRefusedError):
         file_provider.decrypt(key_id=_KEY_ID, ciphertext_b64=blob, purpose="p")
 
 
@@ -109,13 +122,13 @@ def test_a_blob_under_another_dev_key_is_refused(file_provider):
 def test_a_tampered_blob_is_refused(file_provider, position):
     raw = bytearray(base64.b64decode(file_provider.encrypt(key_id=_KEY_ID, plaintext=b"k", purpose="p")))
     raw[position] ^= 0x01
-    with pytest.raises(kms.KmsRefusedError):
+    with pytest.raises(KmsRefusedError):
         file_provider.decrypt(key_id=_KEY_ID, ciphertext_b64=base64.b64encode(bytes(raw)).decode(), purpose="p")
 
 
 @pytest.mark.parametrize("blob", ["", "not base64!", base64.b64encode(b"\x01short").decode()])
 def test_malformed_blobs_are_refused(file_provider, blob):
-    with pytest.raises(kms.KmsRefusedError):
+    with pytest.raises(KmsRefusedError):
         file_provider.decrypt(key_id=_KEY_ID, ciphertext_b64=blob, purpose="p")
 
 
@@ -125,15 +138,15 @@ def test_malformed_blobs_are_refused(file_provider, blob):
 def test_no_backend_means_no_provider(monkeypatch, use_provider):
     use_provider(None)
     monkeypatch.delenv("KMS_BACKEND", raising=False)
-    with pytest.raises(kms.KmsConfigError):
-        kms.get_key_provider()
+    with pytest.raises(KmsConfigError):
+        key_factory.get_key_provider()
 
 
 def test_an_unknown_backend_is_refused(monkeypatch, use_provider):
     use_provider(None)
     monkeypatch.setenv("KMS_BACKEND", "vault")
-    with pytest.raises(kms.KmsConfigError):
-        kms.get_key_provider()
+    with pytest.raises(KmsConfigError):
+        key_factory.get_key_provider()
 
 
 @pytest.mark.parametrize("value", ["", "!!!", base64.b64encode(os.urandom(16)).decode(), base64.b64encode(os.urandom(33)).decode()])
@@ -142,8 +155,8 @@ def test_the_dev_key_must_be_exactly_32_bytes_of_base64(monkeypatch, use_provide
     monkeypatch.setenv("KMS_BACKEND", "file")
     monkeypatch.delenv("KMS_DEV_KEY_FILE", raising=False)
     monkeypatch.setenv("KMS_DEV_KEY", value)
-    with pytest.raises(kms.KmsConfigError):
-        kms.get_key_provider()
+    with pytest.raises(KmsConfigError):
+        key_factory.get_key_provider()
 
 
 def test_the_dev_key_file_is_read_and_the_provider_cached(monkeypatch, use_provider, tmp_path):
@@ -153,10 +166,10 @@ def test_the_dev_key_file_is_read_and_the_provider_cached(monkeypatch, use_provi
     monkeypatch.setenv("KMS_BACKEND", "file")
     monkeypatch.setenv("KMS_DEV_KEY_FILE", str(key_file))
 
-    provider = kms.get_key_provider()
-    assert isinstance(provider, kms.FileKeyProvider)
-    assert kms.get_key_provider() is provider
-    blob = kms.FileKeyProvider(_DEV_KEY).encrypt(key_id=_KEY_ID, plaintext=b"k", purpose="p")
+    provider = key_factory.get_key_provider()
+    assert isinstance(provider, FileKeyProvider)
+    assert key_factory.get_key_provider() is provider
+    blob = FileKeyProvider(_DEV_KEY).encrypt(key_id=_KEY_ID, plaintext=b"k", purpose="p")
     assert provider.decrypt(key_id=_KEY_ID, ciphertext_b64=blob, purpose="p") == b"k"
 
 
@@ -228,9 +241,9 @@ def fake_client(monkeypatch, oci_env):
 
 
 def test_the_oci_client_is_built_like_the_signer(fake_client):
-    provider = kms.get_key_provider()
+    provider = key_factory.get_key_provider()
 
-    assert isinstance(provider, kms.OciKeyProvider)
+    assert isinstance(provider, OciKeyProvider)
     kwargs = fake_client.client_kwargs
     assert kwargs["service_endpoint"] == "https://test-crypto.kms.eu-frankfurt-1.oraclecloud.com"
     assert kwargs["timeout"] == (5.0, 10.0)
@@ -241,19 +254,19 @@ def test_the_oci_client_is_built_like_the_signer(fake_client):
 def test_the_oci_backend_names_missing_config(monkeypatch, oci_env):
     monkeypatch.delenv("OCI_REGION")
     monkeypatch.delenv("OCI_API_PRIVATE_KEY")
-    with pytest.raises(kms.KmsConfigError, match="OCI_REGION") as info:
-        kms.get_key_provider()
+    with pytest.raises(KmsConfigError, match="OCI_REGION") as info:
+        key_factory.get_key_provider()
     assert "OCI_API_PRIVATE_KEY_FILE" in str(info.value)
 
 
 def test_the_oci_endpoint_must_be_https(monkeypatch, oci_env):
     monkeypatch.setenv("OCI_KMS_CRYPTO_ENDPOINT", "http://kms.example")
-    with pytest.raises(kms.KmsConfigError):
-        kms.get_key_provider()
+    with pytest.raises(KmsConfigError):
+        key_factory.get_key_provider()
 
 
 def test_oci_requests_carry_key_id_and_purpose_aad(fake_client):
-    provider = kms.get_key_provider()
+    provider = key_factory.get_key_provider()
 
     assert provider.decrypt(key_id=_KEY_ID, ciphertext_b64="WRAPPED==", purpose="session_hmac_key") == b"unwrapped"
     assert provider.encrypt(key_id=_KEY_ID, plaintext=b"k", purpose="agent_runtime_aes_key") == "CIPHERTEXT=="
@@ -263,30 +276,30 @@ def test_oci_requests_carry_key_id_and_purpose_aad(fake_client):
     decrypt, encrypt, generate = fake_client.requests
     assert decrypt.key_id == _KEY_ID
     assert decrypt.ciphertext == "WRAPPED=="
-    assert decrypt.associated_data == kms.associated_data("session_hmac_key")
+    assert decrypt.associated_data == associated_data("session_hmac_key")
     assert encrypt.plaintext == base64.b64encode(b"k").decode()
-    assert encrypt.associated_data == kms.associated_data("agent_runtime_aes_key")
+    assert encrypt.associated_data == associated_data("agent_runtime_aes_key")
     assert generate.include_plaintext_key is True
     assert (generate.key_shape.algorithm, generate.key_shape.length) == ("AES", 32)
-    assert generate.associated_data == kms.associated_data("parked_dek")
+    assert generate.associated_data == associated_data("parked_dek")
 
 
 @pytest.mark.parametrize(
     ("error", "expected"),
     [
-        (oci.exceptions.ServiceError(500, "InternalServerError", {}, "boom"), kms.KmsUnavailableError),
-        (oci.exceptions.ServiceError(503, "ServiceUnavailable", {}, "boom"), kms.KmsUnavailableError),
-        (oci.exceptions.ServiceError(429, "TooManyRequests", {}, "slow down"), kms.KmsUnavailableError),
-        (oci.exceptions.ServiceError(404, "NotAuthorizedOrNotFound", {}, "no"), kms.KmsRefusedError),
-        (oci.exceptions.ServiceError(400, "InvalidParameter", {}, "bad aad"), kms.KmsRefusedError),
-        (oci.exceptions.RequestException("reset"), kms.KmsUnavailableError),
-        (oci.exceptions.ConnectTimeout("timeout"), kms.KmsUnavailableError),
-        (requests.exceptions.ConnectionError("refused"), kms.KmsUnavailableError),
-        (oci.exceptions.ClientError("client"), kms.KmsUnavailableError),
+        (oci.exceptions.ServiceError(500, "InternalServerError", {}, "boom"), KmsUnavailableError),
+        (oci.exceptions.ServiceError(503, "ServiceUnavailable", {}, "boom"), KmsUnavailableError),
+        (oci.exceptions.ServiceError(429, "TooManyRequests", {}, "slow down"), KmsUnavailableError),
+        (oci.exceptions.ServiceError(404, "NotAuthorizedOrNotFound", {}, "no"), KmsRefusedError),
+        (oci.exceptions.ServiceError(400, "InvalidParameter", {}, "bad aad"), KmsRefusedError),
+        (oci.exceptions.RequestException("reset"), KmsUnavailableError),
+        (oci.exceptions.ConnectTimeout("timeout"), KmsUnavailableError),
+        (requests.exceptions.ConnectionError("refused"), KmsUnavailableError),
+        (oci.exceptions.ClientError("client"), KmsUnavailableError),
     ],
 )
 def test_oci_errors_map_to_typed_errors_without_detail(fake_client, error, expected):
-    provider = kms.get_key_provider()
+    provider = key_factory.get_key_provider()
     fake_client.error = error
 
     with pytest.raises(expected) as info:
@@ -306,7 +319,7 @@ class _FlakyProvider:
     def __init__(self, plaintext: bytes, *, failures: int = 0, error: Exception | None = None) -> None:
         self.plaintext = plaintext
         self.failures = failures
-        self.error = error or kms.KmsUnavailableError("down")
+        self.error = error or KmsUnavailableError("down")
         self.calls: list[dict] = []
 
     def decrypt(self, **kwargs):
@@ -328,7 +341,7 @@ def test_unwrap_returns_none_when_nothing_is_wrapped(monkeypatch, use_provider):
     provider = use_provider(_FlakyProvider(b"k"))
     monkeypatch.delenv("MY_SECRET_WRAPPED", raising=False)
 
-    assert kms.unwrap_secret("MY_SECRET", purpose="p", encoding="hex") is None
+    assert unwrap.unwrap_secret("MY_SECRET", purpose="p", encoding="hex") is None
     assert provider.calls == []
 
 
@@ -337,7 +350,7 @@ def test_unwrap_hex(monkeypatch, use_provider):
     provider = use_provider(_FlakyProvider(key))
     _set_wrapped(monkeypatch, "MY_SECRET")
 
-    assert kms.unwrap_secret("MY_SECRET", purpose="session_hmac_key", encoding="hex") == key.hex()
+    assert unwrap.unwrap_secret("MY_SECRET", purpose="session_hmac_key", encoding="hex") == key.hex()
     assert provider.calls == [{"key_id": _KEY_ID, "ciphertext_b64": "WRAPPED==", "purpose": "session_hmac_key"}]
 
 
@@ -345,22 +358,22 @@ def test_unwrap_utf8(monkeypatch, use_provider):
     use_provider(_FlakyProvider(b"an-existing-string-key"))
     _set_wrapped(monkeypatch, "MY_SECRET")
 
-    assert kms.unwrap_secret("MY_SECRET", purpose="p", encoding="utf8") == "an-existing-string-key"
+    assert unwrap.unwrap_secret("MY_SECRET", purpose="p", encoding="utf8") == "an-existing-string-key"
 
 
 def test_unwrap_needs_a_key_id(monkeypatch, use_provider):
     use_provider(_FlakyProvider(b"k"))
     _set_wrapped(monkeypatch, "MY_SECRET", key_id=None)
 
-    with pytest.raises(kms.KmsConfigError):
-        kms.unwrap_secret("MY_SECRET", purpose="p", encoding="hex")
+    with pytest.raises(KmsConfigError):
+        unwrap.unwrap_secret("MY_SECRET", purpose="p", encoding="hex")
 
 
 def test_unwrap_retries_an_unavailable_kms_then_succeeds(monkeypatch, use_provider, no_sleep):
     provider = use_provider(_FlakyProvider(b"k", failures=2))
     _set_wrapped(monkeypatch, "MY_SECRET")
 
-    assert kms.unwrap_secret("MY_SECRET", purpose="p", encoding="hex") == b"k".hex()
+    assert unwrap.unwrap_secret("MY_SECRET", purpose="p", encoding="hex") == b"k".hex()
     assert len(provider.calls) == 3
     assert len(no_sleep) == 2
     assert 1.5 <= no_sleep[0] <= 2.5
@@ -371,20 +384,20 @@ def test_unwrap_gives_up_after_five_attempts(monkeypatch, use_provider, no_sleep
     provider = use_provider(_FlakyProvider(b"k", failures=99))
     _set_wrapped(monkeypatch, "MY_SECRET")
 
-    with pytest.raises(kms.KmsUnavailableError):
-        kms.unwrap_secret("MY_SECRET", purpose="p", encoding="hex")
+    with pytest.raises(KmsUnavailableError):
+        unwrap.unwrap_secret("MY_SECRET", purpose="p", encoding="hex")
     assert len(provider.calls) == 5
     assert len(no_sleep) == 4
     assert sum(no_sleep) <= 60
 
 
-@pytest.mark.parametrize("error", [kms.KmsRefusedError("no"), kms.KmsConfigError("bad")])
+@pytest.mark.parametrize("error", [KmsRefusedError("no"), KmsConfigError("bad")])
 def test_unwrap_does_not_retry_a_refusal(monkeypatch, use_provider, no_sleep, error):
     provider = use_provider(_FlakyProvider(b"k", failures=99, error=error))
     _set_wrapped(monkeypatch, "MY_SECRET")
 
     with pytest.raises(type(error)):
-        kms.unwrap_secret("MY_SECRET", purpose="p", encoding="hex")
+        unwrap.unwrap_secret("MY_SECRET", purpose="p", encoding="hex")
     assert len(provider.calls) == 1
     assert no_sleep == []
 
@@ -394,8 +407,8 @@ def test_unwrap_logs_names_never_values(monkeypatch, use_provider, caplog):
     use_provider(_FlakyProvider(key))
     _set_wrapped(monkeypatch, "MY_SECRET", wrapped="WRAPPED-CIPHERTEXT==")
 
-    with caplog.at_level(logging.INFO, logger=kms.__name__):
-        kms.unwrap_secret("MY_SECRET", purpose="session_hmac_key", encoding="hex")
+    with caplog.at_level(logging.INFO, logger=unwrap.__name__):
+        unwrap.unwrap_secret("MY_SECRET", purpose="session_hmac_key", encoding="hex")
 
     record = next(r for r in caplog.records if getattr(r, "event", None) == "kms_secret_unwrapped")
     assert record.event_data == {"key_name": "MY_SECRET", "kms_purpose": "session_hmac_key"}
@@ -409,7 +422,7 @@ def test_unwrap_logs_names_never_values(monkeypatch, use_provider, caplog):
 # --------------------------------------------------------------------------
 @pytest.fixture
 def dev_kms(use_provider):
-    return use_provider(kms.FileKeyProvider(_DEV_KEY))
+    return use_provider(FileKeyProvider(_DEV_KEY))
 
 
 def test_a_wrapped_session_secret_wins_over_the_plaintext_one(monkeypatch, dev_kms):
@@ -448,7 +461,7 @@ def test_a_key_wrapped_for_another_purpose_stops_the_boot(monkeypatch, dev_kms):
     wrapped = dev_kms.encrypt(key_id=_KEY_ID, plaintext=os.urandom(32), purpose="log_redaction_key")
     _set_wrapped(monkeypatch, "SESSION_TOKEN_SECRET", wrapped=wrapped)
 
-    with pytest.raises(kms.KmsRefusedError):
+    with pytest.raises(KmsRefusedError):
         SessionSettings(_env_file=None)
 
 

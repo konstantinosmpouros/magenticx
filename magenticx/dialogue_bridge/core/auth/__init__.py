@@ -1,10 +1,11 @@
-"""Authentication: session lifecycle, JWT issuance and signing, identity providers.
+"""Authentication: session lifecycle, JWT issuance and signing, the sign-in flow.
 
 Re-exports the public surface so callers can use ``from core.auth import ...``;
-submodules (``session``, ``tokens``, ``signing``, ``providers``, ``oidc``)
-remain importable directly for the less common symbols. Microsoft Entra ID
-(``oidc``) is the only way to sign in; ``signing`` owns the session-token keys
-(OCI KMS in production). There is no Vault dependency left (plan 29).
+submodules (``session``, ``tokens``, ``signing``, ``oidc``, ``parked``) remain
+importable directly for the less common symbols. The sign-in flow (``oidc``) is
+the only way in and works with whichever identity provider is configured;
+``signing`` owns the session-token keyring. The vendors behind both live in
+``core.vendors``. There is no Vault dependency left (plan 29).
 """
 from core.auth.session import (
     AuthContext,
@@ -14,4 +15,4 @@ from core.auth.session import (
     require_current_user,
 )
 from core.auth.tokens import IssuedTokens, TokenError, mint_tokens, verify
-from core.auth.providers import AuthIdentity
+from core.vendors.identity.base import AuthIdentity

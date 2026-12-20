@@ -18,11 +18,10 @@ from sqlalchemy import select
 
 import core.auth.oidc as oidc_module_for_tests
 import router.account.auth as auth_router_module
-from core.auth.oidc import EntraAccessDeniedError, EntraOIDCError
-from core.auth.providers import AuthIdentity
+from core.vendors.identity.base import AuthIdentity, IdentityAccessDeniedError, IdentityError
 from core.auth.session import OIDC_BINDING_COOKIE_NAME, require_current_user
 from core.database import UserTable, get_db
-from core.settings import EntraSettings, Settings
+from core.settings import EntraSettings, IdentitySettings, OidcSettings, Settings
 
 
 def _access_cookie(client) -> str | None:
@@ -43,12 +42,12 @@ async def test_the_password_login_route_no_longer_exists(client):
     assert _access_cookie(client) is None
 
 
-async def test_the_login_config_still_offers_microsoft(client):
-    # Kept for SPAs from before this release, which read it to show the button.
+async def test_the_login_config_offers_the_configured_identity_provider(client):
+    # oidcEnabled is kept for SPAs from before this release, which read it to show the button.
     response = await client.get("/v1/auth/config")
 
     assert response.status_code == 200
-    assert response.json() == {"oidcEnabled": True}
+    assert response.json() == {"oidcEnabled": True, "identityProvider": "entra"}
 
 
 def test_the_bridge_refuses_to_boot_without_entra():
@@ -56,8 +55,23 @@ def test_the_bridge_refuses_to_boot_without_entra():
     entra = EntraSettings(_env_file=None, ENTRA_TENANT_ID=None)
     assert entra.enabled is False
 
-    with pytest.raises(ValidationError, match="only login method"):
-        Settings(entra=entra)
+    with pytest.raises(ValidationError, match="IDENTITY_PROVIDER=entra is missing ENTRA_TENANT_ID"):
+        Settings(identity=IdentitySettings(_env_file=None, entra=entra))
+
+
+def test_the_bridge_refuses_to_boot_with_an_unconfigured_oidc_provider():
+    # Choosing another IdP needs its own issuer, client and secret.
+    with pytest.raises(ValidationError, match="IDENTITY_PROVIDER=oidc is missing OIDC_ISSUER"):
+        Settings(identity=IdentitySettings(_env_file=None, IDENTITY_PROVIDER="oidc", oidc=OidcSettings(_env_file=None)))
+
+
+def test_an_oidc_issuer_must_be_https():
+    with pytest.raises(ValidationError, match="OIDC_ISSUER must be an https"):
+        IdentitySettings(
+            _env_file=None,
+            IDENTITY_PROVIDER="oidc",
+            oidc=OidcSettings(_env_file=None, OIDC_ISSUER="http://idp.example", OIDC_CLIENT_ID="c", client_secret="s"),
+        )
 
 
 # ---------------------------------------------------------------------------
@@ -117,7 +131,7 @@ def test_authenticating_a_request_never_opens_a_database_session():
 # ---------------------------------------------------------------------------
 async def test_a_user_outside_the_allowed_group_is_refused(client, monkeypatch, bind_sign_in):
     async def denied(_auth_response):
-        raise EntraAccessDeniedError("not in an allowed group")
+        raise IdentityAccessDeniedError("not in an allowed group")
 
     monkeypatch.setattr(auth_router_module, "complete_login", denied)
     await bind_sign_in("s")
@@ -135,7 +149,7 @@ async def test_a_refused_add_account_returns_to_the_add_account_screen(client, s
     await sso_login("alice")
 
     async def denied(_auth_response):
-        raise EntraAccessDeniedError("not in an allowed group")
+        raise IdentityAccessDeniedError("not in an allowed group")
 
     async def was_add_account(_state):
         return True
@@ -152,7 +166,7 @@ async def test_a_refused_add_account_returns_to_the_add_account_screen(client, s
 
 async def test_a_plain_refusal_does_not_claim_add_account_mode(client, monkeypatch, bind_sign_in):
     async def denied(_auth_response):
-        raise EntraAccessDeniedError("not in an allowed group")
+        raise IdentityAccessDeniedError("not in an allowed group")
 
     async def not_add_account(_state):
         return False
@@ -167,7 +181,7 @@ async def test_a_plain_refusal_does_not_claim_add_account_mode(client, monkeypat
 
 async def test_a_failed_or_replayed_callback_is_refused(client, monkeypatch, bind_sign_in):
     async def failed(_auth_response):
-        raise EntraOIDCError("Unknown or expired authorization state.")
+        raise IdentityError("Unknown or expired authorization state.")
 
     monkeypatch.setattr(auth_router_module, "complete_login", failed)
     await bind_sign_in("s")
@@ -259,7 +273,7 @@ async def test_a_linked_account_keeps_its_history_row(client, sso_login, session
 # ---------------------------------------------------------------------------
 def _signed_in_as(username: str):
     async def complete_login(_auth_response):
-        return AuthIdentity(subject=f"oid::{username}", username=username, provider="entra")
+        return AuthIdentity(subject=f"oid::{username}", username=username, provider="entra", issuer="https://login.microsoftonline.com/test-tenant/v2.0")
 
     return complete_login
 
@@ -296,7 +310,7 @@ async def test_a_callback_from_a_browser_that_did_not_start_the_sign_in_is_refus
 
     async def complete_login(auth_response):
         redeemed.append(auth_response)
-        return AuthIdentity(subject="oid::mallory", username="mallory", provider="entra")
+        return AuthIdentity(subject="oid::mallory", username="mallory", provider="entra", issuer="https://login.microsoftonline.com/test-tenant/v2.0")
 
     monkeypatch.setattr(auth_router_module, "complete_login", complete_login)
     response = await client.get("/v1/auth/oidc/callback", params={"state": "attacker-state", "code": "c"})

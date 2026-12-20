@@ -65,13 +65,13 @@ The BFF. The richest configuration surface — 21 settings groups.
 
 ### Session signing (`SigningSettings`)
 
-Who signs session JWTs and which public keys verify them. Production signs with an **HSM-protected RSA key in OCI KMS**; local dev signs with a file key. Verification never makes a network call — every accepted public key is a file loaded at boot. The bridge **refuses to start** if this is incomplete, in every environment. See [authentication-and-session.md § Phase 3](../flows/authentication-and-session.md#phase-3--token-minting-kms-signed-jwts).
+Who signs session JWTs and which public keys verify them. Production signs with an **HSM-protected RSA key** — in OCI KMS (`oci`, Dennis) or Azure Key Vault / Managed HSM (`azure`); local dev signs with a file key. The vendor code is `core/vendors/signing/`. Verification never makes a network call — every accepted public key is a file loaded at boot. The bridge **refuses to start** if this is incomplete, in every environment. See [authentication-and-session.md § Phase 3](../flows/authentication-and-session.md#phase-3--token-minting-kms-signed-jwts).
 
 | Env var | Default | What it does |
 | --- | --- | --- |
-| `SESSION_SIGNING_BACKEND` | `kms` | `kms` (production) or `file` (local dev only — refused unless `APP_ENV` is `development`/`test`). |
+| `SESSION_SIGNING_BACKEND` | `oci` | `oci` (OCI KMS, Dennis), `azure` (Azure Key Vault) or `file` (local dev only — refused unless `APP_ENV` is `development`/`test`). The old value `kms` is refused. |
 | `SESSION_SIGNING_ACTIVE_KID` | `100` | `kid` stamped on newly minted tokens. 1 … 100000. |
-| `SESSION_SIGNING_KEYS` | `None` | `kid:key_version_ocid,…` — the KMS key versions the bridge may sign with. Must include the active kid. Required for `kms`. |
+| `SESSION_SIGNING_KEYS` | `None` | `kid:key_version,…` — the HSM key versions the bridge may sign with: the key version OCID on `oci`, the full versioned Key Vault key URL on `azure` (`100:https://<vault>.vault.azure.net/keys/<name>/<version>`, split at the first colon). Must include the active kid. Required for `oci` and `azure`. |
 | `SESSION_SIGNING_LEGACY_KIDS` | `None` | Comma list of **verify-only** kids: public keys of a retired signing key whose private half is no longer reachable, so tokens it signed keep verifying until they age out. Each needs its `<kid>.pem`; none may be the active kid or a `SESSION_SIGNING_KEYS` kid. Unset on Dennis — its last use, the pre-plan-29 key `1`, was removed on 2026-10-10. |
 | `SESSION_SIGNING_PUBLIC_KEYS_DIR` | `/app/signing_keys` | Directory of `<kid>.pem` public keys; every accepted kid needs one. Bind-mounted on Dennis from `/opt/magenticx/dialogue_bridge/signing_keys/`. |
 | `SESSION_SIGNING_PRIVATE_KEY_FILE` | (secret) | `file` backend only: the unencrypted PEM private key. |
@@ -80,6 +80,9 @@ Who signs session JWTs and which public keys verify them. Production signs with 
 | `OCI_USER_OCID` / `OCI_TENANCY_OCID` / `OCI_API_KEY_FINGERPRINT` / `OCI_REGION` | `None` | Identity of the dedicated signing principal. |
 | `OCI_API_PRIVATE_KEY_FILE` | (secret) | That principal's API key (Swarm secret `magenticx_oci_signer_key`). |
 | `OCI_KMS_CONNECT_TIMEOUT_SECONDS` / `OCI_KMS_READ_TIMEOUT_SECONDS` | `5.0` / `10.0` | Per-call KMS timeouts. 0.5 … 60. The SDK does not retry `sign`, by design. |
+| `AZURE_TENANT_ID` / `AZURE_CLIENT_ID` | `None` | `azure` backend: the service principal allowed only `sign` on the signing key. With no client secret, the host's managed identity signs (`AZURE_CLIENT_ID` picks a user-assigned one). |
+| `AZURE_CLIENT_SECRET` | (secret) | `azure` backend: that principal's secret (file-backed via `AZURE_CLIENT_SECRET_FILE`). Unset ⇒ managed identity. |
+| `AZURE_KEY_VAULT_CONNECT_TIMEOUT_SECONDS` / `AZURE_KEY_VAULT_READ_TIMEOUT_SECONDS` | `5.0` / `10.0` | Per-call Key Vault timeouts. SDK retries are off, like OCI. Only the digest is sent; RS256 over SHA-256. |
 
 ### JWT (`JWTSettings`)
 
@@ -93,9 +96,20 @@ Who signs session JWTs and which public keys verify them. Production signs with 
 | `JWT_REFRESH_REUSE_GRACE_SECONDS` | `30` | Grace during which the just-rotated-from refresh `jti` is still accepted (avoids false reuse-detection on a retried/concurrent refresh). | 0 … 300 |
 | `JWT_LEEWAY_SECONDS` | `30` | Clock-skew leeway on verification. | 0 … 300 |
 
-### Microsoft Entra ID / OIDC (`EntraSettings`)
+### Identity provider (`IdentitySettings`)
 
-**The only way to sign in** (plan 29 removed username/password). `ENTRA_TENANT_ID` + `ENTRA_CLIENT_ID` + `ENTRA_CLIENT_SECRET` are **mandatory in every environment**: the bridge refuses to start without all three, because it would otherwise serve a login page with no way in. Local dev uses the same app registration with `http://localhost:8050/api/v1/auth/oidc/callback` added to its redirect URIs.
+**The only way to sign in** (plan 29 removed username/password). `IDENTITY_PROVIDER` picks the IdP backend in `core/vendors/identity/` (plan 55); the chosen provider's three core values are **mandatory in every environment**: the bridge refuses to start without them (`IDENTITY_PROVIDER=… is missing …`), because it would otherwise serve a login page with no way in. The landing redirects are the same for every IdP.
+
+| Env var | Default | What it does |
+| --- | --- | --- |
+| `IDENTITY_PROVIDER` | `entra` | `entra` (Microsoft Entra ID through MSAL, Dennis) or `oidc` (any standard OpenID Connect IdP: Okta, Keycloak, Auth0, Google, …). |
+| `LOGIN_POST_REDIRECT` | `/` | SPA path to land on after a successful sign-in. Was `ENTRA_POST_LOGIN_REDIRECT`. |
+| `LOGIN_WELCOME_REDIRECT` | `/login?welcome=1` | SPA path a brand-new account lands on after the sign-in that created it (the first-visit welcome, plan 49). Re-authentication, step-up and "add another account" keep their own landings. Was `ENTRA_WELCOME_REDIRECT`. |
+| `LOGIN_ERROR_REDIRECT` | `/login` | SPA path (with an `?sso=<reason>` query) to bounce to when sign-in is denied/fails. Was `ENTRA_LOGIN_ERROR_REDIRECT`. |
+
+#### Microsoft Entra ID (`EntraSettings`, `IDENTITY_PROVIDER=entra`)
+
+Required: `ENTRA_TENANT_ID` + `ENTRA_CLIENT_ID` + `ENTRA_CLIENT_SECRET`. Local dev uses the same app registration with `http://localhost:8050/api/v1/auth/oidc/callback` added to its redirect URIs.
 
 | Env var | Default | What it does |
 | --- | --- | --- |
@@ -104,10 +118,23 @@ Who signs session JWTs and which public keys verify them. Production signs with 
 | `ENTRA_CLIENT_SECRET` | (secret) | Client secret (file-backed via `ENTRA_CLIENT_SECRET_FILE` / Swarm secret in prod). **Expires** — an expired secret is a full new-login outage; its date is recorded in [secrets.md](secrets.md). |
 | `ENTRA_REDIRECT_URI` | `None` | Exact registered callback URL, e.g. `http://localhost:8050/api/v1/auth/oidc/callback`. Falls back to forwarded-origin derivation if unset. |
 | `ENTRA_ALLOWED_GROUP_IDS` | `None` | Comma-separated Entra security-group Object IDs allowed to sign in. Empty = no restriction (enforced fail-closed). |
-| `ENTRA_POST_LOGIN_REDIRECT` | `/` | SPA path to land on after a successful SSO login. |
-| `ENTRA_WELCOME_REDIRECT` | `/login?welcome=1` | SPA path a brand-new account lands on after the sign-in that created it (the first-visit welcome, plan 49). Re-authentication, step-up and "add another account" keep their own landings. |
-| `ENTRA_LOGIN_ERROR_REDIRECT` | `/login` | SPA path (with an `?sso=<reason>` query) to bounce to when SSO is denied/fails. |
 | `ENTRA_AUTHORITY_HOST` | `https://login.microsoftonline.com` | Entra authority host (override for sovereign clouds). |
+
+#### Generic OpenID Connect (`OidcSettings`, `IDENTITY_PROVIDER=oidc`)
+
+Required: `OIDC_ISSUER` + `OIDC_CLIENT_ID` + `OIDC_CLIENT_SECRET`. The bridge runs the authorization-code flow with PKCE itself and validates the id_token against the issuer's JWKS ([authentication-and-session.md § Identity providers](../flows/authentication-and-session.md#identity-providers)).
+
+| Env var | Default | What it does |
+| --- | --- | --- |
+| `OIDC_ISSUER` | `None` | The issuer exactly as the IdP's discovery document names it; `iss` must match it. **Must be `https://`** (refused otherwise, also locally). |
+| `OIDC_CLIENT_ID` | `None` | The client id registered at the IdP. |
+| `OIDC_CLIENT_SECRET` | (secret) | Client secret (file-backed via `OIDC_CLIENT_SECRET_FILE`). |
+| `OIDC_REDIRECT_URI` | `None` | Exact registered callback URL (`…/api/v1/auth/oidc/callback`). Falls back to forwarded-origin derivation if unset. |
+| `OIDC_ALLOWED_GROUPS` | `None` | Comma-separated group values allowed to sign in, matched against `OIDC_GROUPS_CLAIM`. Empty = no restriction (enforced fail-closed). |
+| `OIDC_GROUPS_CLAIM` | `groups` | The id_token claim that carries the groups. |
+| `OIDC_SCOPES` | `openid profile email` | Requested scopes; must include `openid`. |
+| `OIDC_TOKEN_AUTH_METHOD` | `client_secret_basic` | How the client authenticates at the token endpoint: `client_secret_basic` or `client_secret_post`. |
+| `OIDC_TIMEOUT_SECONDS` | `10.0` | Timeout of every call to the IdP (discovery, JWKS, token). 1 … 60. |
 
 ### Internal TLS client (`TlsSettings`)
 
@@ -316,7 +343,7 @@ Per-user MCP servers (plan 46 Part D): the registry, test connection, OAuth and 
 | `MCP_OAUTH_HTTP_TIMEOUT_SECONDS` | `10.0` | One OAuth HTTP call: discovery, token, refresh, revoke (0 < x ≤ 60). |
 | `MCP_MAX_SERVERS_PER_USER` | `20` | Servers one user may have, built-in included (1–100). |
 | `MCP_MAX_TOOLS_PER_SERVER` | `100` | A test that lists more fails with `too_many_tools` (1–1000). |
-| `MCP_OAUTH_REDIRECT_URI` | `""` | The OAuth callback. Empty: derived from `ENTRA_REDIRECT_URI` (same origin and API prefix, `…/api/v1/plugins/oauth/callback`), so neither compose sets it. |
+| `MCP_OAUTH_REDIRECT_URI` | `""` | The OAuth callback. Empty: derived from the active identity provider's redirect URI (`ENTRA_REDIRECT_URI` or `OIDC_REDIRECT_URI`; same origin and API prefix, `…/api/v1/plugins/oauth/callback`), so neither compose sets it. |
 | `MCP_OAUTH_CLIENT_NAME` | `mAgenticX` | `client_name` of our client metadata document and DCR registrations (1–80 characters). |
 | `MCP_OAUTH_CLIENTS` / `MCP_OAUTH_CLIENTS_FILE` | `{}` | Pre-registered OAuth clients per catalogue entry, a JSON object `{"<catalogue_id>": {"client_id": "…", "client_secret": "…"}}` — for providers with neither CIMD nor DCR (Slack, Google; GitHub OAuth). File-backed like other secrets; not a JSON object → startup error. Empty today. |
 | `MCP_OAUTH_STATE_TTL_SECONDS` | `600` | A started OAuth connection must come back within this (60–3600). |
@@ -686,16 +713,18 @@ The sandbox runner and the monitoring stack are separate repositories and are co
 
 ## Encryption keys in OCI KMS (cross-service, plan 48)
 
-Read by `core/security/kms.py` in `dialogue_bridge`, `agents` and `rag_service` (each its own copy). Keys, principals and rotation: [secrets.md § Encryption keys in OCI KMS](secrets.md#encryption-keys-in-oci-kms-plan-48).
+Read by `core/vendors/keys/` in `dialogue_bridge`, `agents` and `rag_service` (byte-identical copies, pinned by `tests/dialogue_bridge/core/test_vendor_keys_copies.py`). The package reads these straight from the environment, not from `core/settings.py`, because settings import it to unwrap keys at boot. Keys, principals and rotation: [secrets.md § Encryption keys in OCI KMS](secrets.md#encryption-keys-in-oci-kms-plan-48).
 
 | Env var | Default | Services | What it does |
 | --- | --- | --- | --- |
-| `KMS_BACKEND` | — | all three | `oci` (Dennis) or `file` (local dev, `.env.example` sets it). Unset: any `*_WRAPPED` value, and parking a session, fails closed. |
+| `KMS_BACKEND` | — | all three | `oci` (Dennis), `azure` (Azure Key Vault / Managed HSM) or `file` (local dev, `.env.example` sets it). Unset: any `*_WRAPPED` value, and parking a session, fails closed. |
 | `KMS_DEV_KEY` / `KMS_DEV_KEY_FILE` | — | all three | `file` backend only: base64 of 32 random bytes, the local stand-in for the HSM keys. |
 | `OCI_KMS_CRYPTO_ENDPOINT`, `OCI_USER_OCID`, `OCI_TENANCY_OCID`, `OCI_API_KEY_FINGERPRINT`, `OCI_REGION`, `OCI_API_PRIVATE_KEY_FILE` | — | all three | `oci` backend: the service's own OCI principal (the bridge shares them with its session signer). Identifiers, not secrets, except the API key file (a Swarm secret). The endpoint must be `https://`. |
 | `OCI_KMS_CONNECT_TIMEOUT_SECONDS` / `OCI_KMS_READ_TIMEOUT_SECONDS` | `5` / `10` | all three | Per-call timeouts. SDK retries are off; only the boot unwrap retries (5 attempts, about 60 s). |
+| `AZURE_TENANT_ID`, `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET` / `AZURE_CLIENT_SECRET_FILE` | — | all three | `azure` backend: the service principal allowed to wrap / unwrap with the key. No secret ⇒ the host's managed identity. The bridge shares them with its `azure` session signer. |
+| `AZURE_KEY_VAULT_CONNECT_TIMEOUT_SECONDS` / `AZURE_KEY_VAULT_READ_TIMEOUT_SECONDS` | `5` / `10` | all three | Per-call Key Vault timeouts; SDK retries are off. |
 | `<NAME>_WRAPPED` | — | per key | Base64 KMS ciphertext of the key; wins over `<NAME>_FILE` and `<NAME>`. Unwrapped once at boot; a failed unwrap stops the boot. Used for `SESSION_TOKEN_SECRET` (bridge), `LOG_REDACTION_SECRET` (all three), `ASYNC_TASKS_LAUNCH_SECRET` and `LANGGRAPH_AES_KEY` (agents). Dennis sets only this form for those keys (no `*_FILE`); the file and plain forms are for local dev. |
-| `<NAME>_KMS_KEY_ID` | — | per key | OCID of the KMS key that wrapped `<NAME>_WRAPPED`. Required when the wrapped value is set. |
+| `<NAME>_KMS_KEY_ID` | — | per key | The KMS key that wrapped `<NAME>_WRAPPED`: an OCID on `oci`, the full versioned Key Vault key URL on `azure`. Required when the wrapped value is set. |
 | `PARKED_TOKEN_KMS_KEY_ID` | — | bridge | KMS key for the per-token data keys of parked sessions ([§ Multi-account sign-in](#multi-account-sign-in-dialogue_bridge)). |
 | `USER_SECRETS_KMS_KEY_ID` / `USER_SECRETS_KMS_KEY_VERSION` | `""` / `1` | bridge | KMS key and version label for the per-secret data keys of the user-secrets store (plan 46) — [§ User secrets](#user-secrets-usersecretssettings). |
 | `ASYNC_TASKS_LAUNCH_SECRET` | — | agents | HMAC key of the async-task launch token. Unset ⇒ a key derived from `INTERNAL_SERVICE_SECRET` (local dev). On Dennis it comes from `ASYNC_TASKS_LAUNCH_SECRET_WRAPPED`. When a launch secret is set, only it signs and verifies; the derived key is never accepted alongside it. |
@@ -740,6 +769,7 @@ These flip behavior at boot; all are **fail-closed by default** (secure unless e
 | agents settings | [magenticx/agents/core/settings.py](../../magenticx/agents/core/settings.py) | checkpointer, workflows, deep-agents, filesystem, `RateLimitRetrySettings` |
 | model price table | [magenticx/dialogue_bridge/utils/pricing.py](../../magenticx/dialogue_bridge/utils/pricing.py) | `DEFAULT_PRICES`, `parse_price_table()`, `call_cost_micros()` |
 | rag settings | [magenticx/rag_service/core/settings.py](../../magenticx/rag_service/core/settings.py) | `AppSettings`, `RagSettings`, `ProxySettings` |
+| vendor backends (keys, signing, identity) | [magenticx/dialogue_bridge/core/vendors/](../../magenticx/dialogue_bridge/core/vendors/) | each capability's `factory.py` (which env var picks the vendor) and `config.py` (the keys env readers) |
 | TLS toggles | [magenticx/tls/entrypoint-tls.sh](../../magenticx/tls/entrypoint-tls.sh) | `REQUIRE_TLS`, `REQUIRE_MTLS` |
 | nginx env substitution | [magenticx/agentic_ui/nginx.conf.template](../../magenticx/agentic_ui/nginx.conf.template) | `BFF_BASE_URL`, `TRUSTED_PROXY_SECRET` (edge-proxy marker only) |
 | core stack compose | [magenticx/docker-compose-denis.yaml](../../magenticx/docker-compose-denis.yaml) | per-service `environment:` overrides |

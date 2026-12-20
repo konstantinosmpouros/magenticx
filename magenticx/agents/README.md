@@ -440,7 +440,7 @@ There is no model key here: each user saves their own provider keys in Settings 
 | `ASYNC_TASKS_LAUNCH_SECRET` | HMAC key of the async-task launch token (empty = derived from `INTERNAL_SERVICE_SECRET`) |
 | `LOG_REDACTION_SECRET` | HMAC key for log hashes (empty = a random per-process key) |
 
-Locally every key comes from `magenticx/.env`. On Dennis the three keys above are KMS-wrapped (`LANGGRAPH_AES_KEY_WRAPPED`, `ASYNC_TASKS_LAUNCH_SECRET_WRAPPED`, `LOG_REDACTION_SECRET_WRAPPED`) and unwrapped at boot with OCI KMS (`core/security/kms.py`, plan 48). There is no `secrets/` folder and no Vault. See [secrets](../../docs/architecture/secrets.md).
+Locally every key comes from `magenticx/.env`. On Dennis the three keys above are KMS-wrapped (`LANGGRAPH_AES_KEY_WRAPPED`, `ASYNC_TASKS_LAUNCH_SECRET_WRAPPED`, `LOG_REDACTION_SECRET_WRAPPED`) and unwrapped at boot with OCI KMS (`core/vendors/keys/`, plans 48 and 55; `KMS_BACKEND=azure` unwraps with Azure Key Vault instead). There is no `secrets/` folder and no Vault. See [secrets](../../docs/architecture/secrets.md).
 
 ### 11.3 Default and speech model settings
 
@@ -500,7 +500,8 @@ magenticx/agents/
 ├── core/
 │   ├── settings.py         Every env var this service reads
 │   ├── logging/            Structured logging, request middleware, redaction
-│   ├── security/           Internal trust gate, outbound mTLS, KMS unwrap, MCP egress
+│   ├── security/           Internal trust gate, outbound mTLS, MCP egress
+│   ├── vendors/keys/       KMS unwrap at boot: KMS_BACKEND oci|azure|file (identical to the bridge's copy)
 │   └── error_handling.py   Provider and stream error handling
 ├── utils/                  Registry discovery, MCP sessions/hygiene/access, endpoint helpers
 │                           (embeddings.py: /embed, providers.py: key validation, title.py, suggestions.py)

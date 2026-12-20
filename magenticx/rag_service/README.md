@@ -90,7 +90,7 @@ flowchart TD
 | `core/clients/openai.py` | Per-request `OpenAIEmbeddings` from the caller's `openai` key in `X-Provider-Credentials` |
 | `core/database/duck_db.py` | Excel loading, locked-down in-memory DuckDB, `TABLES` allowlist |
 | `core/security/internal_trust.py` | `require_internal_caller` (internal-caller shared-secret check) |
-| `core/security/kms.py` | Boot unwrap of the KMS-wrapped log-redaction key (plan 48) |
+| `core/vendors/keys/` | Boot unwrap of the KMS-wrapped log-redaction key (plans 48 and 55; `KMS_BACKEND` `oci`, `azure` or `file`; identical to the bridge's copy) |
 | `core/error_handling.py` | Exception handlers and `rag_operation_error_handler` (public-safe 400/503 details) |
 | `core/logging/` | Structured logging, redaction, request context middleware |
 | `schema/retrieval.py` | Request models `Query` and `ExcelSQLQuery` |
@@ -364,7 +364,7 @@ The registered exception handlers provide:
 
 ## 10. Configuration
 
-Configuration comes from environment variables (`core/settings.py`, plus `core/security/kms.py` for the KMS variables) and the workbooks under `data/`. Full table: [configuration.md § rag_service](../../docs/architecture/configuration.md#rag_service).
+Configuration comes from environment variables (`core/settings.py`, plus `core/vendors/keys/` for the KMS variables) and the workbooks under `data/`. Full table: [configuration.md § rag_service](../../docs/architecture/configuration.md#rag_service).
 
 ### 10.1 Environment variables
 
@@ -378,7 +378,7 @@ Configuration comes from environment variables (`core/settings.py`, plus `core/s
 | `LOG_LEVEL` | `INFO` | Root log level |
 | `LOG_FORMAT` | `console` | `console` / `json` (Dennis sets `json`) |
 | `LOG_REDACTION_SECRET` / `_FILE` / `_WRAPPED` | (secret) | Log-redaction HMAC key; a random per-process key if unset |
-| `KMS_BACKEND` and `OCI_*` / `KMS_DEV_KEY` | | Key provider for unwrapping `*_WRAPPED` values, see [secrets.md § Encryption keys in OCI KMS](../../docs/architecture/secrets.md#encryption-keys-in-oci-kms-plan-48) |
+| `KMS_BACKEND` and `OCI_*` / `AZURE_*` / `KMS_DEV_KEY` | | Key provider for unwrapping `*_WRAPPED` values, see [secrets.md § Encryption keys in OCI KMS](../../docs/architecture/secrets.md#encryption-keys-in-oci-kms-plan-48) |
 
 ### 10.2 Inter-service auth and TLS
 
@@ -430,9 +430,9 @@ magenticx/rag_service/
 │   ├── database/           Tabular data layer
 │   │   └── duck_db.py      Excel loading, locked-down DuckDB, TABLES allowlist
 │   ├── logging/            Structured logging, redaction, middleware, handlers
-│   └── security/
-│       ├── internal_trust.py  Internal-caller shared-secret gate
-│       └── kms.py             Boot unwrap of KMS-wrapped keys (plan 48)
+│   ├── security/
+│   │   └── internal_trust.py  Internal-caller shared-secret gate
+│   └── vendors/keys/       Boot unwrap of KMS-wrapped keys: oci, azure, file (plans 48 and 55)
 ├── data/                   Excel workbooks loaded into DuckDB at startup
 ├── requirements.txt        Python dependencies
 └── Dockerfile              Container image definition
@@ -497,7 +497,7 @@ Key runtime dependencies from `requirements.txt`:
 - `langchain-openai`
 - `duckdb`
 - `pandas`, `openpyxl`
-- `oci`, `cryptography`, `requests` (KMS unwrap in `core/security/kms.py`)
+- `oci`, `azure-keyvault-keys`, `azure-identity`, `cryptography`, `requests` (KMS unwrap in `core/vendors/keys/`)
 
 ## 16. Extension Guide
 
@@ -536,7 +536,7 @@ Never loosen the existing checks.
 - `core/database/duck_db.py`: startup-time Excel loading, DuckDB lock-down, `TABLES`
 - `core/settings.py`: authoritative environment variable map
 - `core/security/internal_trust.py`: `require_internal_caller`
-- `core/security/kms.py`: KMS unwrap at boot
+- `core/vendors/keys/`: KMS unwrap at boot
 - `core/error_handling.py`: API error behavior
 - `core/logging/middleware.py`: request ID propagation
 - `schema/retrieval.py`: request contracts

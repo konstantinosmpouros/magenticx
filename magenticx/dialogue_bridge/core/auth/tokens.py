@@ -1,7 +1,7 @@
 """Mint and verify the stateless session JWTs (RS256).
 
-Signing goes through ``core.auth.signing`` — OCI KMS in production, where the
-private key never leaves an HSM. Verification is entirely local: a signature
+Signing goes through ``core.auth.signing`` — a cloud HSM in production
+(``core.vendors.signing``), where the private key never leaves it. Verification is entirely local: a signature
 check against a public key loaded at boot, with no network call and no session
 row, which is what keeps the request path stateless.
 """
@@ -17,7 +17,8 @@ from datetime import datetime, timezone
 import jwt
 
 from core.settings import KID_MAX, KID_MIN, settings
-from core.auth.signing import SigningConfigError, SigningError, get_keyring
+from core.auth.signing import get_keyring
+from core.vendors.signing.base import SigningConfigError, SigningError
 from core.logging import get_logger
 
 logger = get_logger(__name__)

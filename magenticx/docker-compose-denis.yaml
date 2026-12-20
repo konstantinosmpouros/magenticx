@@ -398,7 +398,7 @@ services:
       # and IAM lets that key sign with this one key only, and only from Denis's
       # reserved IP (policy DenisTokenSignerPolicy, network source DenisEgress).
       # Key: DenisSessionSigningKey (RSA-2048, HSM) in vault MpourosVault.
-      - SESSION_SIGNING_BACKEND=kms
+      - SESSION_SIGNING_BACKEND=oci
       - SESSION_SIGNING_ACTIVE_KID=100
       - SESSION_SIGNING_KEYS=100:ocid1.keyversion.oc1.uk-london-1.ervlqqtqaaalk.bwq6nk4ehriaa.abwgiljs6saf45kyhzfyvsq6uq3larztbjv6hlziecf4os4h6vjpllapuacq
       - SESSION_SIGNING_PUBLIC_KEYS_DIR=/app/signing_keys

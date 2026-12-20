@@ -20,7 +20,7 @@ from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 # A module-object import: kms imports neither settings nor logging, so this is
 # not a cycle; it lets the validators below unwrap KMS-wrapped keys at boot.
-import core.security.kms as kms
+from core.vendors.keys import unwrap
 
 _BASE_MODEL_CONFIG = SettingsConfigDict(
     env_file=".env",
@@ -198,7 +198,7 @@ class CheckpointerSettings(BaseSettings):
             return value
         # The wrapped form wins: it is the same key value, KMS-wrapped as its
         # UTF-8 bytes, so existing ciphertext keeps decrypting (plan 48).
-        unwrapped = kms.unwrap_secret("LANGGRAPH_AES_KEY", purpose="agent_runtime_aes_key", encoding="utf8")
+        unwrapped = unwrap.unwrap_secret("LANGGRAPH_AES_KEY", purpose="agent_runtime_aes_key", encoding="utf8")
         if unwrapped is not None:
             return unwrapped
         resolved = _resolve_file_backed_secret("LANGGRAPH_AES_KEY")
@@ -258,7 +258,7 @@ class LoggingSettings(BaseSettings):
         # LOG_REDACTION_SECRET_WRAPPED (KMS ciphertext, plan 48) wins; then the
         # old chain: the plaintext file/env, SESSION_TOKEN_SECRET, the default
         # (which Settings swaps for a random per-process key).
-        unwrapped = kms.unwrap_secret("LOG_REDACTION_SECRET", purpose="log_redaction_key", encoding="hex")
+        unwrapped = unwrap.unwrap_secret("LOG_REDACTION_SECRET", purpose="log_redaction_key", encoding="hex")
         if unwrapped is not None:
             return unwrapped
         resolved = _resolve_file_backed_secret("LOG_REDACTION_SECRET", "SESSION_TOKEN_SECRET")
@@ -934,7 +934,7 @@ class AsyncTasksSettings(BaseSettings):
             return value
         if isinstance(value, str) and value:
             return value
-        unwrapped = kms.unwrap_secret("ASYNC_TASKS_LAUNCH_SECRET", purpose="async_launch_key", encoding="hex")
+        unwrapped = unwrap.unwrap_secret("ASYNC_TASKS_LAUNCH_SECRET", purpose="async_launch_key", encoding="hex")
         if unwrapped is not None:
             return unwrapped
         resolved = _resolve_file_backed_secret("ASYNC_TASKS_LAUNCH_SECRET")

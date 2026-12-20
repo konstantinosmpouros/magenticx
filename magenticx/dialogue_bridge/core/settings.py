@@ -12,7 +12,7 @@ import httpx
 from pydantic import AliasChoices, Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
-from core.security import kms
+from core.vendors.keys import unwrap
 
 _BASE_MODEL_CONFIG = SettingsConfigDict(
     env_file=".env",
@@ -165,7 +165,7 @@ class SessionSettings(BaseSettings):
             return value
         # A KMS-wrapped key (SESSION_TOKEN_SECRET_WRAPPED, plan 48) wins over the
         # plaintext file/env form (local dev; Dennis sets only the wrapped form).
-        unwrapped = kms.unwrap_secret("SESSION_TOKEN_SECRET", purpose="session_hmac_key", encoding="hex")
+        unwrapped = unwrap.unwrap_secret("SESSION_TOKEN_SECRET", purpose="session_hmac_key", encoding="hex")
         if unwrapped:
             return unwrapped
         resolved = _resolve_file_backed_secret("SESSION_TOKEN_SECRET")
@@ -256,32 +256,33 @@ class SigningSettings(BaseSettings):
     reboot, and because minting a token needed ``transit/sign``, nobody could log
     in until a human unsealed it.
 
-    **Production signs with OCI KMS**, using an HSM-protected RSA key: the
-    private key never exists outside the HSM, the bridge sends only a SHA-256
-    digest of ``header.payload``, and gets a signature back. That keeps the one
-    property Transit gave us — the private key never enters our process — while
-    removing the sealed state.
+    **Production signs inside a cloud HSM**, chosen by ``SESSION_SIGNING_BACKEND``:
+    ``oci`` (OCI Vault, Dennis today) or ``azure`` (Azure Key Vault / Managed
+    HSM). The private key never exists outside the HSM, the bridge sends only a
+    SHA-256 digest of ``header.payload``, and gets a signature back. The vendor
+    code lives in ``core.vendors.signing``; nothing else names a vendor.
 
     **The ``file`` backend is for local development only.** A laptop cannot reach
-    KMS and must never hold the production API key. It is refused unless selected
-    explicitly, and a test fails CI if the Dennis compose ever selects it.
+    a cloud HSM and must never hold a production credential. It is refused unless
+    selected explicitly, and a test fails CI if the Dennis compose ever selects it.
 
     **Verification never calls anything.** Every public key the bridge accepts is
     a PEM file loaded at boot (``<public_keys_dir>/<kid>.pem``). Public keys are
     not secret, and holding them locally means the request path stays free of
-    network calls — and the bridge boots even while KMS is unreachable.
+    network calls — and the bridge boots even while the HSM is unreachable.
     """
 
     model_config = _BASE_MODEL_CONFIG
 
-    backend: Literal["kms", "file"] = Field("kms", validation_alias="SESSION_SIGNING_BACKEND")
-    # The kid stamped on newly minted tokens. KMS kids start at 100 so they are
+    backend: Literal["oci", "azure", "file"] = Field("oci", validation_alias="SESSION_SIGNING_BACKEND")
+    # The kid stamped on newly minted tokens. HSM kids start at 100 so they are
     # distinguishable at a glance from Vault Transit's 1, 2, … in logs.
     active_kid: int = Field(100, validation_alias="SESSION_SIGNING_ACTIVE_KID")
     public_keys_dir: str = Field("/app/signing_keys", validation_alias="SESSION_SIGNING_PUBLIC_KEYS_DIR")
-    # "kid:version_ocid,kid:version_ocid" — the KMS key versions the bridge may
-    # sign with. Every listed kid also needs its public key file.
-    kms_key_versions_raw: str | None = Field(None, validation_alias="SESSION_SIGNING_KEYS")
+    # "kid:key_version,kid:key_version" — the HSM key versions the bridge may
+    # sign with: the key version OCID on OCI, the versioned key identifier URL
+    # on Azure. Every listed kid also needs its public key file.
+    key_versions_raw: str | None = Field(None, validation_alias="SESSION_SIGNING_KEYS")
     # Verify-only kids with no private key behind them anywhere we can reach:
     # used to keep tokens signed by a retired key (including the old Vault
     # Transit key) valid until they age out. Each needs its public key file.
@@ -290,9 +291,9 @@ class SigningSettings(BaseSettings):
     # --- file backend (local development) ---
     private_key: SecretStr = Field(default_factory=lambda: SecretStr(""))
 
-    # --- kms backend (production) ---
-    kms_crypto_endpoint: str | None = Field(None, validation_alias="OCI_KMS_CRYPTO_ENDPOINT")
-    kms_key_id: str | None = Field(None, validation_alias="OCI_KMS_KEY_ID")
+    # --- oci backend ---
+    oci_crypto_endpoint: str | None = Field(None, validation_alias="OCI_KMS_CRYPTO_ENDPOINT")
+    oci_key_id: str | None = Field(None, validation_alias="OCI_KMS_KEY_ID")
     oci_user: str | None = Field(None, validation_alias="OCI_USER_OCID")
     oci_tenancy: str | None = Field(None, validation_alias="OCI_TENANCY_OCID")
     oci_fingerprint: str | None = Field(None, validation_alias="OCI_API_KEY_FINGERPRINT")
@@ -300,8 +301,17 @@ class SigningSettings(BaseSettings):
     # The API key of a principal whose only permission is `use keys` on the one
     # signing key, and only from Dennis (IAM network source). Swarm secret.
     oci_api_key: SecretStr = Field(default_factory=lambda: SecretStr(""))
-    kms_connect_timeout_seconds: float = Field(5.0, validation_alias="OCI_KMS_CONNECT_TIMEOUT_SECONDS")
-    kms_read_timeout_seconds: float = Field(10.0, validation_alias="OCI_KMS_READ_TIMEOUT_SECONDS")
+    oci_connect_timeout_seconds: float = Field(5.0, validation_alias="OCI_KMS_CONNECT_TIMEOUT_SECONDS")
+    oci_read_timeout_seconds: float = Field(10.0, validation_alias="OCI_KMS_READ_TIMEOUT_SECONDS")
+
+    # --- azure backend ---
+    # A service principal allowed only `sign` on the signing key; with no
+    # secret, the host's managed identity (client id picks a user-assigned one).
+    azure_tenant_id: str | None = Field(None, validation_alias="AZURE_TENANT_ID")
+    azure_client_id: str | None = Field(None, validation_alias="AZURE_CLIENT_ID")
+    azure_client_secret: SecretStr = Field(default_factory=lambda: SecretStr(""))
+    azure_connect_timeout_seconds: float = Field(5.0, validation_alias="AZURE_KEY_VAULT_CONNECT_TIMEOUT_SECONDS")
+    azure_read_timeout_seconds: float = Field(10.0, validation_alias="AZURE_KEY_VAULT_READ_TIMEOUT_SECONDS")
 
     @field_validator("private_key", mode="before")
     @classmethod
@@ -326,6 +336,15 @@ class SigningSettings(BaseSettings):
             return value
         return _resolve_file_backed_secret("OCI_API_PRIVATE_KEY") or ""
 
+    @field_validator("azure_client_secret", mode="before")
+    @classmethod
+    def _load_azure_client_secret(cls, value: object) -> object:
+        if isinstance(value, SecretStr) and value.get_secret_value():
+            return value
+        if isinstance(value, str) and value:
+            return value
+        return _resolve_file_backed_secret("AZURE_CLIENT_SECRET") or ""
+
     @field_validator("active_kid", mode="after")
     @classmethod
     def _bound_active_kid(cls, value: int) -> int:
@@ -333,22 +352,29 @@ class SigningSettings(BaseSettings):
             raise ValueError(f"SESSION_SIGNING_ACTIVE_KID must be within {KID_MIN}..{KID_MAX}.")
         return value
 
-    @field_validator("kms_connect_timeout_seconds", "kms_read_timeout_seconds", mode="after")
+    @field_validator(
+        "oci_connect_timeout_seconds",
+        "oci_read_timeout_seconds",
+        "azure_connect_timeout_seconds",
+        "azure_read_timeout_seconds",
+        mode="after",
+    )
     @classmethod
     def _bound_timeouts(cls, value: float) -> float:
         # A login waits on this call; never let it hang, never make it instant-fail.
         if not 0.5 <= value <= 60.0:
-            raise ValueError("OCI KMS timeouts must be between 0.5 and 60 seconds.")
+            raise ValueError("Signing timeouts must be between 0.5 and 60 seconds.")
         return value
 
     @property
-    def kms_key_versions(self) -> dict[int, str]:
-        """``SESSION_SIGNING_KEYS`` parsed into ``{kid: key_version_ocid}``."""
+    def key_versions(self) -> dict[int, str]:
+        """``SESSION_SIGNING_KEYS`` parsed into ``{kid: key_version}``."""
         versions: dict[int, str] = {}
-        for entry in _split_csv(self.kms_key_versions_raw):
+        for entry in _split_csv(self.key_versions_raw):
+            # Split at the first colon only: an Azure key version is a URL.
             kid_raw, sep, version = entry.partition(":")
             if not sep or not version.strip():
-                raise ValueError(f"SESSION_SIGNING_KEYS entry {entry!r} is not 'kid:version_ocid'.")
+                raise ValueError(f"SESSION_SIGNING_KEYS entry {entry!r} is not 'kid:key_version'.")
             kid = _parse_kid(kid_raw, "SESSION_SIGNING_KEYS")
             if kid in versions:
                 raise ValueError(f"SESSION_SIGNING_KEYS lists key id {kid} twice.")
@@ -360,11 +386,31 @@ class SigningSettings(BaseSettings):
         """``SESSION_SIGNING_LEGACY_KIDS`` parsed into verify-only key ids."""
         return tuple(_parse_kid(raw, "SESSION_SIGNING_LEGACY_KIDS") for raw in _split_csv(self.legacy_kids_raw))
 
+    def _vendor_requirements(self) -> tuple[tuple[str, bool], ...]:
+        """The settings the selected HSM backend cannot sign without."""
+        if self.backend == "oci":
+            return (
+                ("OCI_KMS_CRYPTO_ENDPOINT", bool(self.oci_crypto_endpoint)),
+                ("OCI_KMS_KEY_ID", bool(self.oci_key_id)),
+                ("OCI_USER_OCID", bool(self.oci_user)),
+                ("OCI_TENANCY_OCID", bool(self.oci_tenancy)),
+                ("OCI_API_KEY_FINGERPRINT", bool(self.oci_fingerprint)),
+                ("OCI_REGION", bool(self.oci_region)),
+                ("OCI_API_PRIVATE_KEY_FILE", bool(self.oci_api_key.get_secret_value())),
+            )
+        # azure: a service principal needs all three; a managed identity none.
+        if self.azure_client_secret.get_secret_value():
+            return (
+                ("AZURE_TENANT_ID", bool(self.azure_tenant_id)),
+                ("AZURE_CLIENT_ID", bool(self.azure_client_id)),
+            )
+        return ()
+
     @model_validator(mode="after")
     def _require_backend_config(self) -> SigningSettings:
         # Parsing here, not lazily, so a malformed list fails at boot rather
         # than on the first login.
-        versions = self.kms_key_versions
+        versions = self.key_versions
         legacy = self.legacy_kids
         if self.active_kid in legacy:
             raise ValueError("SESSION_SIGNING_ACTIVE_KID cannot also be a verify-only legacy kid.")
@@ -380,44 +426,37 @@ class SigningSettings(BaseSettings):
                 )
             return self
 
-        missing = [
-            name
-            for name, present in (
-                ("OCI_KMS_CRYPTO_ENDPOINT", bool(self.kms_crypto_endpoint)),
-                ("OCI_KMS_KEY_ID", bool(self.kms_key_id)),
-                ("OCI_USER_OCID", bool(self.oci_user)),
-                ("OCI_TENANCY_OCID", bool(self.oci_tenancy)),
-                ("OCI_API_KEY_FINGERPRINT", bool(self.oci_fingerprint)),
-                ("OCI_REGION", bool(self.oci_region)),
-                ("OCI_API_PRIVATE_KEY_FILE", bool(self.oci_api_key.get_secret_value())),
-                ("SESSION_SIGNING_KEYS", bool(versions)),
-            )
-            if not present
-        ]
+        missing = [name for name, present in self._vendor_requirements() if not present]
+        if not versions:
+            missing.append("SESSION_SIGNING_KEYS")
         if missing:
             raise ValueError(
-                "Session signing uses OCI KMS (SESSION_SIGNING_BACKEND=kms) but these are not set: "
+                f"Session signing uses SESSION_SIGNING_BACKEND={self.backend} but these are not set: "
                 + ", ".join(missing)
                 + ". Refusing to start: no token could ever be issued."
             )
-        if not self.kms_crypto_endpoint.startswith("https://"):
+        if self.backend == "oci" and not self.oci_crypto_endpoint.startswith("https://"):
             raise ValueError("OCI_KMS_CRYPTO_ENDPOINT must be an https:// URL.")
+        if self.backend == "azure":
+            bad = [kid for kid, version in versions.items() if not version.startswith("https://") or "/keys/" not in version]
+            if bad:
+                raise ValueError(
+                    f"SESSION_SIGNING_KEYS kids {bad} are not Azure Key Vault key identifiers (https://…/keys/<name>/<version>)."
+                )
         if self.active_kid not in versions:
             raise ValueError(
-                f"SESSION_SIGNING_ACTIVE_KID={self.active_kid} has no KMS key version in SESSION_SIGNING_KEYS."
+                f"SESSION_SIGNING_ACTIVE_KID={self.active_kid} has no key version in SESSION_SIGNING_KEYS."
             )
         return self
 
 
 class EntraSettings(BaseSettings):
-    """Microsoft Entra ID (Azure AD) OIDC — the platform's only way to sign in.
+    """Microsoft Entra ID (``IDENTITY_PROVIDER=entra``): the bridge as an OIDC Relying Party through MSAL.
 
-    The bridge acts as an OIDC Relying Party (authorization-code + PKCE via MSAL)
-    and, on a successful Entra login, mints its own session JWTs (see
-    ``SigningSettings``). Username/password login was removed in plan 29 Part A,
-    so ``tenant_id``, ``client_id`` and ``client_secret`` are **mandatory**: the
-    root ``Settings`` refuses to start without them, because a bridge with Entra
-    unconfigured would serve a login page with no way in at all.
+    Dennis signs in with Entra today. ``tenant_id``, ``client_id`` and
+    ``client_secret`` are required when Entra is the identity provider: the root
+    ``Settings`` refuses to start without them, because a bridge with no way to
+    sign in would serve a login page with no way in at all.
     """
 
     model_config = _BASE_MODEL_CONFIG
@@ -432,17 +471,7 @@ class EntraSettings(BaseSettings):
     # Comma-separated Entra security-group Object IDs allowed to sign in. Empty =
     # no group restriction. Enforced fail-closed in the callback.
     allowed_group_ids: str | None = Field(None, validation_alias="ENTRA_ALLOWED_GROUP_IDS")
-    # SPA path to land on after a successful SSO login.
-    post_login_redirect: str = Field("/", validation_alias="ENTRA_POST_LOGIN_REDIRECT")
-    # SPA path a brand-new account lands on after its first SSO login (the
-    # first-visit welcome). Fixed config like the other redirects, never taken
-    # from the request.
-    welcome_redirect: str = Field("/login?welcome=1", validation_alias="ENTRA_WELCOME_REDIRECT")
-    # SPA path (with an error query) to bounce to when SSO is denied/fails.
-    login_error_redirect: str = Field("/login", validation_alias="ENTRA_LOGIN_ERROR_REDIRECT")
-    authority_host: str = Field(
-        "https://login.microsoftonline.com", validation_alias="ENTRA_AUTHORITY_HOST"
-    )
+    authority_host: str = Field("https://login.microsoftonline.com", validation_alias="ENTRA_AUTHORITY_HOST")
 
     @field_validator("client_secret", mode="before")
     @classmethod
@@ -455,9 +484,20 @@ class EntraSettings(BaseSettings):
 
     @property
     def enabled(self) -> bool:
-        return bool(
-            self.tenant_id and self.client_id and self.client_secret.get_secret_value()
-        )
+        return bool(self.tenant_id and self.client_id and self.client_secret.get_secret_value())
+
+    @property
+    def missing(self) -> list[str]:
+        """The required settings that are not set, by env name."""
+        return [
+            name
+            for name, present in (
+                ("ENTRA_TENANT_ID", bool(self.tenant_id)),
+                ("ENTRA_CLIENT_ID", bool(self.client_id)),
+                ("ENTRA_CLIENT_SECRET", bool(self.client_secret.get_secret_value())),
+            )
+            if not present
+        ]
 
     @property
     def authority(self) -> str:
@@ -466,6 +506,117 @@ class EntraSettings(BaseSettings):
     @property
     def allowed_groups(self) -> set[str]:
         return {g.strip() for g in (self.allowed_group_ids or "").split(",") if g.strip()}
+
+
+class OidcSettings(BaseSettings):
+    """Any standard OpenID Connect IdP (``IDENTITY_PROVIDER=oidc``): Okta, Keycloak, Auth0, Google, ….
+
+    The bridge runs the authorization-code flow with PKCE itself and validates
+    the id_token against the issuer's published keys (``core.vendors.identity.oidc``).
+    ``issuer``, ``client_id`` and ``client_secret`` are required when this is
+    the identity provider; the issuer must be https.
+    """
+
+    model_config = _BASE_MODEL_CONFIG
+
+    # Exactly as the IdP's discovery document names it (``iss`` must match it).
+    issuer: str | None = Field(None, validation_alias="OIDC_ISSUER")
+    client_id: str | None = Field(None, validation_alias="OIDC_CLIENT_ID")
+    client_secret: SecretStr = Field(default_factory=lambda: SecretStr(""))
+    # Browser-facing callback URL, registered verbatim at the IdP.
+    redirect_uri: str | None = Field(None, validation_alias="OIDC_REDIRECT_URI")
+    # Comma-separated group values allowed to sign in, matched against the
+    # ``groups_claim`` of the id_token. Empty = no group restriction.
+    allowed_group_ids: str | None = Field(None, validation_alias="OIDC_ALLOWED_GROUPS")
+    groups_claim: str = Field("groups", min_length=1, max_length=128, validation_alias="OIDC_GROUPS_CLAIM")
+    scopes: str = Field("openid profile email", validation_alias="OIDC_SCOPES")
+    token_auth_method: Literal["client_secret_basic", "client_secret_post"] = Field(
+        "client_secret_basic", validation_alias="OIDC_TOKEN_AUTH_METHOD"
+    )
+    timeout_seconds: float = Field(10.0, ge=1.0, le=60.0, validation_alias="OIDC_TIMEOUT_SECONDS")
+
+    @field_validator("client_secret", mode="before")
+    @classmethod
+    def _load_client_secret(cls, value: object) -> object:
+        if isinstance(value, SecretStr) and value.get_secret_value():
+            return value
+        if isinstance(value, str) and value:
+            return value
+        return _resolve_file_backed_secret("OIDC_CLIENT_SECRET") or ""
+
+    @field_validator("scopes", mode="after")
+    @classmethod
+    def _scopes_include_openid(cls, value: str) -> str:
+        if "openid" not in value.split():
+            raise ValueError("OIDC_SCOPES must include openid.")
+        return value
+
+    @property
+    def enabled(self) -> bool:
+        return bool(self.issuer and self.client_id and self.client_secret.get_secret_value())
+
+    @property
+    def missing(self) -> list[str]:
+        """The required settings that are not set, by env name."""
+        return [
+            name
+            for name, present in (
+                ("OIDC_ISSUER", bool(self.issuer)),
+                ("OIDC_CLIENT_ID", bool(self.client_id)),
+                ("OIDC_CLIENT_SECRET", bool(self.client_secret.get_secret_value())),
+            )
+            if not present
+        ]
+
+    @property
+    def allowed_groups(self) -> set[str]:
+        return {g.strip() for g in (self.allowed_group_ids or "").split(",") if g.strip()}
+
+
+class IdentitySettings(BaseSettings):
+    """Who signs people in, and where the browser lands afterwards.
+
+    ``IDENTITY_PROVIDER`` picks the IdP backend (``core.vendors.identity``):
+    ``entra`` (Microsoft Entra ID, the default and Dennis today) or ``oidc`` (any
+    standard OpenID Connect IdP). Each keeps its own section; the landing pages
+    are the same for every IdP. Sign-in is the only way in (plan 29 removed
+    username/password), so the root ``Settings`` refuses to start when the
+    chosen provider is not configured.
+    """
+
+    model_config = _BASE_MODEL_CONFIG
+
+    provider: Literal["entra", "oidc"] = Field("entra", validation_alias="IDENTITY_PROVIDER")
+    # SPA path to land on after a successful sign-in.
+    post_login_redirect: str = Field("/", validation_alias="LOGIN_POST_REDIRECT")
+    # SPA path a brand-new account lands on after its first sign-in (the
+    # first-visit welcome). Fixed config like the other redirects, never taken
+    # from the request.
+    welcome_redirect: str = Field("/login?welcome=1", validation_alias="LOGIN_WELCOME_REDIRECT")
+    # SPA path (with an error query) to bounce to when a sign-in is denied/fails.
+    login_error_redirect: str = Field("/login", validation_alias="LOGIN_ERROR_REDIRECT")
+    entra: EntraSettings = Field(default_factory=EntraSettings)
+    oidc: OidcSettings = Field(default_factory=OidcSettings)
+
+    @property
+    def active(self) -> EntraSettings | OidcSettings:
+        """The settings section of the chosen identity provider."""
+        return self.entra if self.provider == "entra" else self.oidc
+
+    @property
+    def enabled(self) -> bool:
+        return self.active.enabled
+
+    @property
+    def redirect_uri(self) -> str | None:
+        """The configured browser-facing callback URL of the chosen provider."""
+        return self.active.redirect_uri
+
+    @model_validator(mode="after")
+    def _oidc_issuer_is_https(self) -> IdentitySettings:
+        if self.provider == "oidc" and self.oidc.issuer and not self.oidc.issuer.startswith("https://"):
+            raise ValueError("OIDC_ISSUER must be an https:// URL.")
+        return self
 
 
 class TlsSettings(BaseSettings):
@@ -799,7 +950,7 @@ class UserSecretsSettings(BaseSettings):
     """The per-user secrets store (plan 46 Part A): MCP credentials, provider keys.
 
     Every value is sealed under its own data key, generated and wrapped by the
-    OCI KMS HSM key ``DenisUserSecretsKey`` (``core.security.kms``); the bridge
+    OCI KMS HSM key ``DenisUserSecretsKey`` (``core.vendors.keys``); the bridge
     never holds a key for them. Only ``engine.account.user_secrets`` reads these
     settings (a test pins that).
 
@@ -848,8 +999,8 @@ class McpSettings(BaseSettings):
     call is made at all, and the routes that need one answer with a clear error.
 
     ``oauth_redirect_uri`` is the callback every MCP authorization server sends
-    the browser back to. Left empty it is derived from ``ENTRA_REDIRECT_URI``
-    (same public origin and API prefix: ``…/api/v1/plugins/oauth/callback``),
+    the browser back to. Left empty it is derived from the sign-in callback
+    (``ENTRA_REDIRECT_URI`` or ``OIDC_REDIRECT_URI``; same public origin and API prefix: ``…/api/v1/plugins/oauth/callback``),
     so Dennis and local need no extra line.
 
     ``oauth_clients`` holds pre-registered OAuth clients per catalogue entry
@@ -1746,7 +1897,7 @@ class LoggingSettings(BaseSettings):
             return value
         # A KMS-wrapped key (LOG_REDACTION_SECRET_WRAPPED, plan 48) wins over the
         # plaintext file/env form (local dev; Dennis sets only the wrapped form).
-        unwrapped = kms.unwrap_secret("LOG_REDACTION_SECRET", purpose="log_redaction_key", encoding="hex")
+        unwrapped = unwrap.unwrap_secret("LOG_REDACTION_SECRET", purpose="log_redaction_key", encoding="hex")
         if unwrapped:
             return unwrapped
         return _resolve_file_backed_secret("LOG_REDACTION_SECRET") or ""
@@ -1807,7 +1958,7 @@ class Settings(BaseSettings):
     session: SessionSettings = Field(default_factory=SessionSettings)
     jwt: JWTSettings = Field(default_factory=JWTSettings)
     signing: SigningSettings = Field(default_factory=SigningSettings)
-    entra: EntraSettings = Field(default_factory=EntraSettings)
+    identity: IdentitySettings = Field(default_factory=IdentitySettings)
     upstream: UpstreamSettings = Field(default_factory=UpstreamSettings)
     inference: InferenceSettings = Field(default_factory=InferenceSettings)
     pricing: PricingSettings = Field(default_factory=PricingSettings)
@@ -1856,15 +2007,17 @@ class Settings(BaseSettings):
         if self.proxy.internal_secret.get_secret_value() == self.proxy.secret.get_secret_value():
             raise ValueError("INTERNAL_SERVICE_SECRET must differ from TRUSTED_PROXY_SECRET.")
 
-        # Entra is the only way in (plan 29 Part A). Checked in every
-        # environment: with it unconfigured the bridge would boot into a login
+        # Sign-in through the chosen identity provider is the only way in
+        # (plan 29 removed passwords). Checked in every environment: with it
+        # unconfigured the bridge would boot into a login
         # page with no button and no route that could issue a session — a full
         # outage from one mistyped env var. Crash-looping instead means Swarm
         # keeps the healthy old task.
-        if not self.entra.enabled:
+        if not self.identity.enabled:
             raise ValueError(
-                "Microsoft Entra ID is the only login method, but ENTRA_TENANT_ID / "
-                "ENTRA_CLIENT_ID / ENTRA_CLIENT_SECRET are not all set. Refusing to start."
+                f"Sign-in is the only way in, but IDENTITY_PROVIDER={self.identity.provider} is missing "
+                + ", ".join(self.identity.active.missing)
+                + ". Refusing to start."
             )
 
         # A usable signer is enforced by SigningSettings itself, in every
@@ -1873,7 +2026,7 @@ class Settings(BaseSettings):
         if self.signing.backend == "file" and self.app.env not in {"development", "test"}:
             raise ValueError(
                 "SESSION_SIGNING_BACKEND=file is for local development only; "
-                f"APP_ENV={self.app.env!r} must sign with OCI KMS."
+                f"APP_ENV={self.app.env!r} must sign in a cloud HSM (oci or azure)."
             )
 
         # CORS trusts browsers on these origins with credentials. Outside

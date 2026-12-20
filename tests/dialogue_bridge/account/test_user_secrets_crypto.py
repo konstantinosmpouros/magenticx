@@ -15,7 +15,8 @@ import pytest
 
 import engine.account.user_secrets as user_secrets
 from core.database import UserTable
-from core.security import kms
+from core.vendors.keys import factory as key_factory
+from core.vendors.keys.file import FileKeyProvider
 from core.settings import settings
 from engine.account.user_secrets import (
     DEK_PURPOSE,
@@ -40,7 +41,8 @@ async def other_user(session_factory):
 
 
 async def test_round_trip_on_the_real_file_backend(monkeypatch, secrets_io, session_factory, seeded_user):
-    monkeypatch.setattr(kms, "_provider", kms.FileKeyProvider(os.urandom(32)))
+    dev_provider = FileKeyProvider(os.urandom(32))
+    monkeypatch.setattr(key_factory, "get_key_provider", lambda: dev_provider)
     monkeypatch.setattr(settings.user_secrets, "kms_key_id", "dev")
     monkeypatch.setattr(user_secrets, "SessionLocal", session_factory)
 
@@ -157,7 +159,8 @@ def test_the_aad_is_length_prefixed():
 
 
 async def test_the_file_backend_is_refused_in_production(monkeypatch, secrets_io, session_factory, seeded_user):
-    monkeypatch.setattr(kms, "_provider", kms.FileKeyProvider(os.urandom(32)))
+    dev_provider = FileKeyProvider(os.urandom(32))
+    monkeypatch.setattr(key_factory, "get_key_provider", lambda: dev_provider)
     monkeypatch.setattr(settings.user_secrets, "kms_key_id", "dev")
     monkeypatch.setattr(user_secrets, "SessionLocal", session_factory)
     await secrets_io.put(user_id=seeded_user.id, purpose=P1, value=VALUE)   # fine in "test"
@@ -178,7 +181,8 @@ async def test_no_key_id_means_unavailable_not_a_crash(secrets_env, monkeypatch,
 
 
 async def test_no_provider_means_unavailable(monkeypatch, secrets_io, seeded_user):
-    monkeypatch.setattr(kms, "_provider", None)
+    monkeypatch.delenv("KMS_BACKEND", raising=False)
+    key_factory.get_key_provider.cache_clear()
     monkeypatch.delenv("KMS_BACKEND", raising=False)
     monkeypatch.setattr(settings.user_secrets, "kms_key_id", "ocid1.key.oc1..x")
     with pytest.raises(SecretsUnavailableError):

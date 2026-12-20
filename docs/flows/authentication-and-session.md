@@ -1,6 +1,6 @@
 # Authentication Flow
 
-Two different systems prove two different things. **Identity** is proven by **Microsoft Entra ID** — the only way to sign in (Phase 1): the password, MFA and any conditional-access policy all happen at Microsoft, never on our platform. **Session tokens** are signed by an **HSM-protected RSA key in OCI KMS** — the private key never leaves the HSM, and the bridge sends only a SHA-256 digest to be signed (Phase 3). The dialogue bridge is a thin **token issuer**: once Entra has proven who the user is, it mints a short-lived access JWT and a longer-lived refresh JWT and hands them to the browser as HttpOnly cookies.
+Two different systems prove two different things. **Identity** is proven by an **OpenID Connect identity provider** — the only way to sign in (Phase 1). Which one is configuration (`IDENTITY_PROVIDER`): **Microsoft Entra ID** on Dennis, or any standard OIDC IdP (Okta, Keycloak, Auth0, Google, …); the password, MFA and any conditional-access policy all happen at the IdP, never on our platform. **Session tokens** are signed by an **HSM-protected RSA key** — OCI KMS on Dennis, or Azure Key Vault (`SESSION_SIGNING_BACKEND`) — the private key never leaves the HSM, and the bridge sends only a SHA-256 digest to be signed (Phase 3). The dialogue bridge is a thin **token issuer**: once the IdP has proven who the user is, it mints a short-lived access JWT and a longer-lived refresh JWT and hands them to the browser as HttpOnly cookies.
 
 Until plan 29 the platform also had username/password login through HashiCorp Vault, and Vault signed the session tokens through its Transit engine. Vault sealed itself on every reboot, so after any restart nobody could log in until a human unsealed it. Both jobs are gone and so is Vault — see Phase 9.
 
@@ -16,14 +16,14 @@ Sessions are **stateless**. There is no session row in the database; every reque
 flowchart LR
     Browser["Browser"]
     Bridge["dialogue_bridge<br/>(:8002)"]
-    Entra["Microsoft Entra ID<br/>(OIDC) — the only sign-in"]
-    KMS["OCI KMS<br/>HSM-held RSA key"]
+    Entra["Identity provider (OIDC) — the only sign-in<br/>Microsoft Entra ID on Dennis"]
+    KMS["Cloud HSM — HSM-held RSA key<br/>OCI KMS on Dennis"]
     Redis["Redis<br/>(OIDC flow state · logout denylist)"]
-    PG["Postgres<br/>(users, by oid)"]
+    PG["Postgres<br/>(users, by issuer + subject)"]
 
     Browser -->|"GET /v1/auth/oidc/login"| Bridge
     Bridge -->|"auth-code + PKCE"| Entra
-    Bridge -->|"resolve user by oid"| PG
+    Bridge -->|"resolve user by (issuer, subject)"| PG
     Bridge -->|"Sign(SHA-256 digest) — mint RS256 JWT"| KMS
     Bridge -->|"3 HttpOnly cookies (access + refresh + csrf)"| Browser
     Bridge -.->|"verify: public key from file (no KMS, no DB)"| Bridge
@@ -51,8 +51,8 @@ sequenceDiagram
     B->>Bridge: callback + binding cookie
     Bridge->>Redis: take + delete binding(state) — must match the cookie, else refused
     Bridge->>Redis: take + delete flow(state)
-    Bridge->>E: redeem code → id_token (MSAL validates it)
-    Bridge->>Bridge: group gate → resolve user by oid → check is_active
+    Bridge->>E: redeem code → id_token (validated by the provider backend)
+    Bridge->>Bridge: group gate → resolve user by (issuer, subject) → check is_active
     Bridge->>KMS: Sign(SHA-256 of access) + Sign(SHA-256 of refresh), concurrently
     KMS-->>Bridge: RS256 signatures (private key never leaves the HSM)
     Bridge-->>B: Set-Cookie: access(8h) + refresh(rolling, ≤20d) + csrf, 302 → /
@@ -78,9 +78,11 @@ sequenceDiagram
 
 ---
 
-## Phase 1 — Microsoft Entra ID Sign-In (the only way in)
+## Phase 1 — Sign-In through the Identity Provider (the only way in)
 
-The bridge is an OIDC **Relying Party** (authorization-code + PKCE via Microsoft's MSAL library). Entra proves identity; the bridge mints its own session JWTs from that (Phase 3). There is no other login path: `POST /v1/auth/login` no longer exists, and the bridge **refuses to start** unless `ENTRA_TENANT_ID` + `ENTRA_CLIENT_ID` + `ENTRA_CLIENT_SECRET` are all set — with Entra unconfigured the login page would have no way in at all, so a mistyped env var crash-loops the new task and Swarm keeps the old one.
+The bridge is an OIDC **Relying Party** (authorization-code + PKCE). The IdP proves identity; the bridge mints its own session JWTs from that (Phase 3). There is no other login path: `POST /v1/auth/login` no longer exists, and the bridge **refuses to start** unless the chosen provider's three core values are set (`IDENTITY_PROVIDER=entra`: `ENTRA_TENANT_ID` + `ENTRA_CLIENT_ID` + `ENTRA_CLIENT_SECRET`; `oidc`: `OIDC_ISSUER` + `OIDC_CLIENT_ID` + `OIDC_CLIENT_SECRET`) — with it unconfigured the login page would have no way in at all, so a mistyped env var crash-loops the new task and Swarm keeps the old one.
+
+The flow around the IdP — the single-use Redis state, the browser binding, the re-authentication purpose, the landings — is the same for every provider (`core/auth/oidc.py`). Only building the authorization request and redeeming the callback into a verified `AuthIdentity` is the provider's (`core/vendors/identity/`). The diagram shows Entra, the provider on Dennis.
 
 ```mermaid
 sequenceDiagram
@@ -96,49 +98,66 @@ sequenceDiagram
     B->>DB: callback
     DB->>R: fetch + delete flow(state)
     DB->>E: exchange code (PKCE + client secret)
-    E-->>DB: id_token {oid, email, groups}
-    DB->>DB: validate token + GROUP gate → resolve user by oid → mint JWTs
+    E-->>DB: id_token {iss, oid, email, groups}
+    DB->>DB: validate token + GROUP gate → resolve user by (iss, oid) → mint JWTs
     DB-->>B: Set-Cookie + 302 → /  (failure → /login?sso=<reason>)
 ```
 
 `GET /v1/auth/oidc/login` is rate-limited per resolved client IP via `fastapi-redis-sdk` (`AUTH_RATE_LIMIT_MAX_ATTEMPTS` / `AUTH_RATE_LIMIT_WINDOW_SECONDS`, Redis-counted); a `429` carries `Retry-After` + `X-RateLimit-*` headers. It bounds redirect-flow abuse — password brute force is no longer ours to throttle, because Entra owns the credential.
 
-`GET /v1/auth/config` still answers `{"oidcEnabled": true}`. The current login page never asks; it exists so a browser still running the SPA from before this change — a tab left open across the deploy — keeps rendering the Microsoft button.
+`GET /v1/auth/config` answers `{"oidcEnabled": true, "identityProvider": "entra" | "oidc"}`. The current login page never asks; it exists so a browser still running the SPA from before this change — a tab left open across the deploy — keeps rendering the sign-in button. `identityProvider` names the backend in use.
 
-**A first sign-in lands on the welcome.** Just before the upsert (Phase 2) the callback asks `account_exists` (`engine/account/auth.py`, one indexed `SELECT 1` on `oidc_subject`) whether this `oid` already has a row. When it has none — this sign-in creates the account — the browser lands on `ENTRA_WELCOME_REDIRECT` (`/login?welcome=1`, plan 49) instead of `/`; the sign-in page restores the session and plays the first-visit welcome. Re-authentication, step-up and "add another account" keep their own landings, and every later sign-in lands on `/`. Like every landing it is fixed config, never taken from the request. A tab closed mid-welcome is not shown it again: the row now exists.
+**A first sign-in lands on the welcome.** Just before the upsert (Phase 2) the callback asks `account_exists` (`engine/account/auth.py`, one indexed `SELECT 1` by `identity_clause`) whether this identity already has a row. When it has none — this sign-in creates the account — the browser lands on `LOGIN_WELCOME_REDIRECT` (`/login?welcome=1`, plan 49) instead of `/`; the sign-in page restores the session and plays the first-visit welcome. Re-authentication, step-up and "add another account" keep their own landings, and every later sign-in lands on `/`. Like every landing it is fixed config, never taken from the request. A tab closed mid-welcome is not shown it again: the row now exists.
 
 **Refusals** redirect to `/login?sso=<reason>` with no cookies set: `failed` (unknown/replayed state, a callback from a browser that did not start the sign-in, token exchange error), `denied` (group gate), `conflict` (Phase 2), `disabled` (`is_active=false`).
 
 **A refused "add another account" keeps its context: `/login?sso=<reason>&add=1`.** The callback reads the add-account intent (`consume_park_intent`) *before* validating the sign-in, so a refusal can carry it. Without `add=1` the login page is not in add mode, finds the first account's session still valid, restores it and reloads into the app — which wiped the error toast within a few hundred milliseconds, so a refused second account looked like "add account" silently did nothing. The login page strips only `sso` from the URL after showing the message (never `add`), and add mode shows a **Cancel — back to my workspace** link, because the user is still signed in there and must never be stranded on the login screen.
 
+### Identity providers
+
+| | `entra` (default, Dennis) | `oidc` (any standard OpenID Connect IdP) |
+| --- | --- | --- |
+| Code | `core/vendors/identity/entra.py` — `EntraProvider`, Microsoft's MSAL | `core/vendors/identity/oidc.py` — `OidcProvider`, httpx + PyJWT |
+| Endpoints | the tenant's authority (`ENTRA_AUTHORITY_HOST/<tenant>`) | discovered from `<OIDC_ISSUER>/.well-known/openid-configuration`; the document must name the configured issuer exactly, and every endpoint must be `https` |
+| id_token checks | by MSAL: signature vs Entra JWKS, `iss`/`aud`/`nonce`/`exp` | by the bridge: signature vs the IdP's JWKS with an **asymmetric algorithm only** (`none` and the HS* family are refused, so a token can never be signed with our own client secret); `iss`, `aud` (+ `azp` with several audiences), `exp`/`iat` with 60 s leeway, `nonce`. An unknown `kid` refetches the JWKS once, at most every 60 s |
+| Mix-up defence | — | a callback `iss` parameter (RFC 9207), when sent, must be our issuer |
+| Subject | `oid`, issuer = the tenant's issuer | `sub`, issuer = `iss` |
+| Email | from the token | kept only if `email_verified` is not `false` |
+| Groups | `groups` claim vs `ENTRA_ALLOWED_GROUP_IDS`; overage denied | `OIDC_GROUPS_CLAIM` (default `groups`) vs `OIDC_ALLOWED_GROUPS` |
+| Re-authentication | `prompt=login` | `prompt=login&max_age=0`, and the id_token's `auth_time` must be within 600 s |
+
+Both use PKCE (S256) with a fresh `state` and `nonce` per sign-in. Settings refuse an `OIDC_ISSUER` that is not `https://` — also locally — and `OIDC_SCOPES` without `openid`. Adding another IdP is one module in `core/vendors/identity/` plus a factory entry.
+
 ### Group gate
 
-`ENTRA_ALLOWED_GROUP_IDS` (comma-separated group Object IDs) restricts who may sign in. The callback requires the id_token `groups` claim to intersect the allowed set, **fail closed**; a groups "overage" (too many groups for Entra to inline) is denied. With no password fallback any more, an overage is a lockout for that user — use a small dedicated security group, or App Roles. Empty = no restriction.
+The allowed-groups list of the chosen provider (`ENTRA_ALLOWED_GROUP_IDS`, comma-separated group Object IDs, or `OIDC_ALLOWED_GROUPS`) restricts who may sign in. The callback requires the id_token `groups` claim to intersect the allowed set, **fail closed**; a groups "overage" (too many groups for Entra to inline) is denied. With no password fallback any more, an overage is a lockout for that user — use a small dedicated security group, or App Roles. Empty = no restriction.
 
 ### Security notes
 
-Real authorization-code + **PKCE**; `state`/`nonce`/PKCE held single-use in Redis (10-min TTL) as replay defense; **login CSRF** (an attacker's own half-finished sign-in link opened by a victim, signing the victim in to the attacker's account) is stopped by binding each sign-in to the browser that started it — a random value in the `mx_oidc` cookie, its SHA-256 stored against the state, compared constant-time and consumed by `consume_login_binding` *before* the code is redeemed; no cookie, a wrong one, a reused state or a Redis error refuses the sign-in (`failed`). A second tab signing in reuses the browser's binding, so both callbacks match; full id_token validation (signature vs Entra JWKS, `iss`/`aud`/`nonce`/`exp`) by MSAL. **Entra's own tokens are never stored** — the id_token authenticates once and is discarded; only the bridge's session JWT persists. The client secret is a file-backed `SecretStr` (`magenticx_entra_client_secret`) and **expires** — its date belongs in `docs/architecture/secrets.md`, because an expired secret is now a full login outage. MSAL is synchronous, so all of its network calls run via `asyncio.to_thread`. The bridge needs outbound HTTPS to the Microsoft identity platform.
+Real authorization-code + **PKCE**; `state`/`nonce`/PKCE held single-use in Redis (10-min TTL) as replay defense; **login CSRF** (an attacker's own half-finished sign-in link opened by a victim, signing the victim in to the attacker's account) is stopped by binding each sign-in to the browser that started it — a random value in the `mx_oidc` cookie, its SHA-256 stored against the state, compared constant-time and consumed by `consume_login_binding` *before* the code is redeemed; no cookie, a wrong one, a reused state or a Redis error refuses the sign-in (`failed`). A second tab signing in reuses the browser's binding, so both callbacks match; full id_token validation (signature vs Entra JWKS, `iss`/`aud`/`nonce`/`exp`) by MSAL. **Entra's own tokens are never stored** — the id_token authenticates once and is discarded; only the bridge's session JWT persists. The Entra client secret is a file-backed `SecretStr` (`magenticx_entra_client_secret`) and **expires** — its date belongs in `docs/architecture/secrets.md`, because an expired secret is now a full login outage. MSAL is synchronous, so all of its network calls run via `asyncio.to_thread`. The bridge needs outbound HTTPS to the identity provider (on Dennis, the Microsoft identity platform).
 
-**Local development** signs in with the same Entra app: its redirect URI list includes `http://localhost:8050/api/v1/auth/oidc/callback` (Entra allows `http://localhost` without TLS), and the `ENTRA_*` values live in `magenticx/.env`. There is deliberately no dev bypass — a flag whose only purpose is to skip authentication eventually gets set in production.
+**Local development** signs in with the same Entra app: its redirect URI list includes `http://localhost:8050/api/v1/auth/oidc/callback` (Entra allows `http://localhost` without TLS), and the `ENTRA_*` values live in `magenticx/.env`. With `IDENTITY_PROVIDER=oidc` the `OIDC_*` values go there instead (the local compose passes them through); the issuer must still be `https`. There is deliberately no dev bypass — a flag whose only purpose is to skip authentication eventually gets set in production.
 
 ---
 
-## Phase 2 — Resolving the User by `oid`
+## Phase 2 — Resolving the User by Issuer and Subject
 
-`upsert_user_from_identity` resolves the `users` row by the Entra **`oid`** (`oidc_subject`) and nothing else:
+`upsert_user_from_identity` resolves the `users` row by **`(issuer, subject)`** (`oidc_issuer`, `oidc_subject`) and nothing else — a subject (Entra's `oid`, any other IdP's `sub`) is only unique within its issuer:
 
 ```mermaid
 flowchart TD
-    L["Entra sign-in<br/>oid, email, username"] --> Q1{"row where<br/>oidc_subject == oid ?"}
-    Q1 -->|yes| U["use that row<br/>refresh display name, last_login_at"]
+    L["sign-in<br/>issuer, subject, email, username"] --> Q1{"row where<br/>(oidc_issuer, oidc_subject) == (issuer, subject)?<br/>Entra only: or oidc_issuer IS NULL"}
+    Q1 -->|yes| U["use that row<br/>fill a NULL issuer · refresh display name, last_login_at"]
     Q1 -->|no| Q2{"username or email<br/>already taken?"}
     Q2 -->|no| NEW["create a new row (JIT)"]
     Q2 -->|yes| X["IdentityConflictError<br/>/login?sso=conflict — never a merge"]
 ```
 
-**Email is never a lookup key.** Microsoft's guidance is to identify a user by `oid` (scoped by tenant), because `email` and `preferred_username` are mutable and not guaranteed unique — merging accounts on them is the class of flaw publicly disclosed as "nOAuth" in 2023. So a first-time sign-in whose email already belongs to another row is **refused**, not attached to it; an administrator resolves it by setting that row's `oidc_subject` deliberately. A username collision is refused the same way (the check runs before the insert, with the unique constraint as a backstop, so it is a clean redirect and never a 500).
+**Legacy rows are adopted by Entra only.** Rows created before migration `0085` have no issuer; every one of them came from Entra. `identity_clause` / `identity_matches` (`core/database/models.py`) let an **Entra** identity match such a row by `oid`, and the upsert writes its issuer in; the exact `(issuer, subject)` row wins over a legacy one. **No other IdP can claim a row whose issuer is `NULL`**, so switching `IDENTITY_PROVIDER` never hands an existing account to a subject from another issuer. The same rule decides whether a re-authentication signed in as the right user.
 
-A missing email on an existing row is backfilled from Entra only if no other row holds it. The bridge then enforces `user.is_active` — a locally disabled user is refused (`?sso=disabled`) even though Microsoft authenticated them — and updates `last_login_at`.
+**Email is never a lookup key.** Every IdP's guidance is to identify a user by its subject within the issuer (Microsoft: `oid`, scoped by tenant), because `email` and `preferred_username` are mutable and not guaranteed unique — merging accounts on them is the class of flaw publicly disclosed as "nOAuth" in 2023. So a first-time sign-in whose email already belongs to another row is **refused**, not attached to it; an administrator resolves it by setting that row's `oidc_issuer` / `oidc_subject` deliberately. A username collision is refused the same way (the check runs before the insert, with the unique constraint as a backstop, so it is a clean redirect and never a 500).
+
+A missing email on an existing row is backfilled from the IdP only if no other row holds it. The bridge then enforces `user.is_active` — a locally disabled user is refused (`?sso=disabled`) even though the IdP authenticated them — and updates `last_login_at`.
 
 `vault_user_id` still exists on `users` but nothing reads it: it is the record of which row belonged to which pre-plan-29 Vault account (Phase 9).
 
@@ -150,16 +169,19 @@ A missing email on an existing row is backfilled from Entra only if no other row
 
 ## Phase 3 — Token Minting (KMS-signed JWTs)
 
-Instead of creating a database session, the bridge mints two JWTs via `mint_tokens()`. Both are **RS256**, signed through `core/auth/signing.py`.
+Instead of creating a database session, the bridge mints two JWTs via `mint_tokens()`. Both are **RS256**, signed through the keyring in `core/auth/signing.py`, which holds the signer that `SESSION_SIGNING_BACKEND` picks (`core/vendors/signing/`).
 
-### Who signs: OCI KMS in production, a file key in local dev
+### Who signs: a cloud HSM in production, a file key in local dev
 
 | Backend | Where the private key is | Used by |
 | --- | --- | --- |
-| `kms` (default) | an **HSM** in OCI KMS — never exported, never in bridge memory | Dennis |
-| `file` | a PEM file mounted into the container | local development only |
+| `oci` (default) | an **HSM** in OCI KMS — never exported, never in bridge memory (`OciSigner`) | Dennis |
+| `azure` | an RSA key in **Azure Key Vault / Managed HSM** — never exported (`AzureKeyVaultSigner`) | an Azure deployment |
+| `file` | a PEM file mounted into the container (`FileSigner`) | local development only |
 
-**KMS.** The bridge builds the JWT signing input — `base64url(header) + "." + base64url(payload)` — hashes it with SHA-256 **locally**, and sends only the 32-byte digest:
+The old value `kms` is refused; it is `oci` now.
+
+**OCI KMS.** The bridge builds the JWT signing input — `base64url(header) + "." + base64url(payload)` — hashes it with SHA-256 **locally**, and sends only the 32-byte digest:
 
 ```text
 KmsCryptoClient.sign(SignDataDetails(
@@ -170,11 +192,13 @@ KmsCryptoClient.sign(SignDataDetails(
     key_version_id     = <the version mapped to the active kid>))
 ```
 
-The SDK is synchronous, so the call runs in a worker thread (as MSAL does for Entra) with explicit connect/read timeouts (`OCI_KMS_CONNECT_TIMEOUT_SECONDS` / `OCI_KMS_READ_TIMEOUT_SECONDS`) and **no retries** — a login fails fast rather than stalling through a backoff. Access and refresh are signed concurrently.
+The SDK is synchronous, so the call runs in a worker thread with explicit connect/read timeouts (`OCI_KMS_CONNECT_TIMEOUT_SECONDS` / `OCI_KMS_READ_TIMEOUT_SECONDS`) and **no retries** — a login fails fast rather than stalling through a backoff. Access and refresh are signed concurrently.
 
 The bridge authenticates to KMS with the API key of a dedicated OCI principal whose **only** signing permission is `use keys` on the one signing key, **and only from Dennis** (an IAM network-source condition). KMS is a public endpoint, so that condition is what makes a leaked API key useless elsewhere — it is load-bearing, not optional (see plan 29 §5.4). Since plan 48 the same principal may also Encrypt/Decrypt with `DenisBridgeKey` and Decrypt with `DenisLogRedactionKey`, under the same condition ([secrets.md § Principals and policies](../architecture/secrets.md#principals-and-policies)).
 
-**File (local dev).** A laptop cannot reach KMS and must never hold the production API key, so local dev signs with a key from `SESSION_SIGNING_PRIVATE_KEY_FILE`. It is refused three ways outside development: the default backend is `kms`; settings refuse `file` unless `APP_ENV` is `development`/`test` (Dennis sets `APP_ENV=production`); and `test_dennis_signs_with_kms_and_never_the_file_backend` fails CI if the Dennis compose ever selects it.
+**Azure Key Vault.** The same digest goes to `CryptographyClient.sign(RS256, digest)` — RSASSA-PKCS1-v1_5 over SHA-256, the signature PyJWT verifies — in a worker thread, with `AZURE_KEY_VAULT_CONNECT_TIMEOUT_SECONDS` / `AZURE_KEY_VAULT_READ_TIMEOUT_SECONDS` and no SDK retries. `SESSION_SIGNING_KEYS` maps each kid to the full versioned key URL (`100:https://<vault>.vault.azure.net/keys/<name>/<version>`). The bridge authenticates as a service principal (`AZURE_TENANT_ID` / `AZURE_CLIENT_ID` / `AZURE_CLIENT_SECRET_FILE`) allowed only `sign` on that key, or as the host's managed identity when no secret is set.
+
+**File (local dev).** A laptop cannot reach the HSM and must never hold a production credential, so local dev signs with a key from `SESSION_SIGNING_PRIVATE_KEY_FILE`. It is refused three ways outside development: the default backend is `oci`; settings refuse `file` unless `APP_ENV` is `development`/`test` (Dennis sets `APP_ENV=production`); and `test_dennis_signs_in_an_hsm_and_never_with_the_file_backend` fails CI if the Dennis compose ever selects it.
 
 ### Every signature is checked before it is issued
 
@@ -184,7 +208,7 @@ Whatever the backend returns, the keyring verifies it against the **pinned publi
 
 ### Keys, `kid`s, and rotation
 
-The JWT header `kid` is a small integer. `SESSION_SIGNING_KEYS` maps each signing `kid` to a KMS key version (`100:ocid1.keyversion…`); `SESSION_SIGNING_ACTIVE_KID` names the one new tokens use. KMS kids start at **100**, so they are distinguishable at a glance from the retired Vault Transit key's `1`.
+The JWT header `kid` is a small integer. `SESSION_SIGNING_KEYS` maps each signing `kid` to an HSM key version (`100:ocid1.keyversion…` on OCI, `100:https://<vault>.vault.azure.net/keys/<name>/<version>` on Azure); `SESSION_SIGNING_ACTIVE_KID` names the one new tokens use. KMS kids start at **100**, so they are distinguishable at a glance from the retired Vault Transit key's `1`.
 
 Every `kid` the bridge accepts — each listed KMS version, plus any **verify-only** kid in `SESSION_SIGNING_LEGACY_KIDS` — needs its public key at `<SESSION_SIGNING_PUBLIC_KEYS_DIR>/<kid>.pem`. They are plain files (a public key is not a secret), bind-mounted on Dennis from `/opt/magenticx/dialogue_bridge/signing_keys/`, and parsed at boot: a missing, malformed or sub-2048-bit key **refuses to start** the container, so Swarm keeps the healthy old task.
 
@@ -485,7 +509,8 @@ These properties make that acceptable for a credential store:
   authenticated data — so a sealed blob cannot be replayed under a different
   device or user even by someone who can write Redis. Those ids never go to KMS:
   the KMS call binds only `{"app":"magenticx","purpose":"parked_dek","v":"1"}`.
-  Locally, `KMS_BACKEND=file` does the same with `KMS_DEV_KEY` from `.env`.
+  Locally, `KMS_BACKEND=file` does the same with `KMS_DEV_KEY` from `.env`; with
+  `KMS_BACKEND=azure` the data key is drawn locally and Azure Key Vault wraps it.
 * **Fails closed.** If KMS refuses or is unreachable, `park()` stores nothing and
   the switch or add-account fails; `take()` leaves the entry in place so it can be
   retried. A tampered wrapped key or ciphertext is discarded (sign in again).
@@ -612,19 +637,21 @@ holding dormant logins.
 
 | Concept | File | What to look for |
 | --- | --- | --- |
-| Session signing keys | [magenticx/dialogue_bridge/core/auth/signing.py](../../magenticx/dialogue_bridge/core/auth/signing.py) | `KmsSigner`, `FileSigner`, `Keyring.sign()` (self-check), `build_keyring()`, `get_keyring()` |
+| Session signing keys | [magenticx/dialogue_bridge/core/auth/signing.py](../../magenticx/dialogue_bridge/core/auth/signing.py) | `Keyring.sign()` (self-check), `build_keyring()`, `get_keyring()` |
+| Signer backends | [magenticx/dialogue_bridge/core/vendors/signing/](../../magenticx/dialogue_bridge/core/vendors/signing/) | `Signer`, `SigningError` (`base.py`), `OciSigner`, `AzureKeyVaultSigner`, `FileSigner`, `build_signer` (`factory.py`) |
 | Parked sessions | [magenticx/dialogue_bridge/core/auth/parked.py](../../magenticx/dialogue_bridge/core/auth/parked.py) | `ParkedSessionStore` (`park`, `take`), `_seal` (v2, KMS data key), `_is_v2`, `_open` |
-| KMS key provider | [magenticx/dialogue_bridge/core/security/kms.py](../../magenticx/dialogue_bridge/core/security/kms.py) | `generate_data_key`, `decrypt`, `unwrap_secret`, `FileKeyProvider` (local dev) |
-| Normalized identity | [magenticx/dialogue_bridge/core/auth/providers.py](../../magenticx/dialogue_bridge/core/auth/providers.py) | `AuthIdentity` |
+| KMS key provider | [magenticx/dialogue_bridge/core/vendors/keys/](../../magenticx/dialogue_bridge/core/vendors/keys/) | `KeyProvider` (`generate_data_key`, `decrypt`), `get_key_provider`, `unwrap.unwrap_secret`; `OciKeyProvider`, `AzureKeyVaultProvider`, `FileKeyProvider` (local dev) |
+| Identity providers | [magenticx/dialogue_bridge/core/vendors/identity/](../../magenticx/dialogue_bridge/core/vendors/identity/) | `AuthIdentity`, `IdentityProvider`, `enforce_groups` (`base.py`), `EntraProvider`, `OidcProvider`, `get_identity_provider` (`factory.py`) |
 | JWT mint / verify | [magenticx/dialogue_bridge/core/auth/tokens.py](../../magenticx/dialogue_bridge/core/auth/tokens.py) | `mint_tokens()`, `verify()`, claim model |
 | Session deps + cookies | [magenticx/dialogue_bridge/core/auth/session.py](../../magenticx/dialogue_bridge/core/auth/session.py) | `require_session`, `require_current_user`, `require_refresh_session`, `require_csrf_protection`, `issue_session_cookies`, `revoke_current_session` |
 | Instant-logout denylist | [magenticx/dialogue_bridge/core/auth/session.py](../../magenticx/dialogue_bridge/core/auth/session.py) | `LogoutDenylist` (fail-open) |
 | Auth endpoints | [magenticx/dialogue_bridge/router/account/auth.py](../../magenticx/dialogue_bridge/router/account/auth.py) | `session_me`, `refresh_session`, `logout`, `auth_config`, `oidc_login`, `oidc_callback` |
-| Entra OIDC flow (MSAL) | [magenticx/dialogue_bridge/core/auth/oidc.py](../../magenticx/dialogue_bridge/core/auth/oidc.py) | `begin_login`, `complete_login`, group gate |
-| User resolution | [magenticx/dialogue_bridge/core/database/models.py](../../magenticx/dialogue_bridge/core/database/models.py) | `upsert_user_from_identity` (by `oid` only), `IdentityConflictError` |
-| Settings | [magenticx/dialogue_bridge/core/settings.py](../../magenticx/dialogue_bridge/core/settings.py) | `JWTSettings`, `SigningSettings` (KMS / file backend, kids), `EntraSettings` (OIDC — mandatory), the Entra boot guard in `Settings._finalize_secrets` |
+| Sign-in flow (provider-neutral) | [magenticx/dialogue_bridge/core/auth/oidc.py](../../magenticx/dialogue_bridge/core/auth/oidc.py) | `begin_login`, `complete_login`, `consume_login_binding`, `consume_reauth_intent` |
+| User resolution | [magenticx/dialogue_bridge/core/database/models.py](../../magenticx/dialogue_bridge/core/database/models.py) | `upsert_user_from_identity`, `identity_clause`, `identity_matches` (by issuer + subject; legacy Entra rows), `IdentityConflictError` |
+| Settings | [magenticx/dialogue_bridge/core/settings.py](../../magenticx/dialogue_bridge/core/settings.py) | `JWTSettings`, `SigningSettings` (`oci` / `azure` / `file`, kids), `IdentitySettings` (`IDENTITY_PROVIDER`, landings) with `EntraSettings` / `OidcSettings`, the identity boot guard in `Settings._finalize_secrets` |
 | Signing tests | [tests/dialogue_bridge/core/test_session_signing.py](../../tests/dialogue_bridge/core/test_session_signing.py) | digest-only, self-check, KMS failures, legacy kid, boot guards, Dennis compose guard |
-| Sign-in tests | [tests/dialogue_bridge/account/test_auth.py](../../tests/dialogue_bridge/account/test_auth.py) | `/login` gone, Entra boot guard, oid-only resolution, no merge by email, refusals |
+| Sign-in tests | [tests/dialogue_bridge/account/test_auth.py](../../tests/dialogue_bridge/account/test_auth.py), [test_identity_resolution.py](../../tests/dialogue_bridge/account/test_identity_resolution.py), [test_oidc_provider.py](../../tests/dialogue_bridge/account/test_oidc_provider.py) | `/login` gone, identity boot guard, (issuer, subject) resolution and legacy adoption, no merge by email, refusals; the generic OIDC provider's checks |
+| Vendor tests | [tests/dialogue_bridge/core/test_vendor_azure.py](../../tests/dialogue_bridge/core/test_vendor_azure.py), [test_vendor_imports.py](../../tests/dialogue_bridge/core/test_vendor_imports.py), [test_vendor_keys_copies.py](../../tests/dialogue_bridge/core/test_vendor_keys_copies.py) | the Azure key and signing backends; SDKs imported only in `core/vendors/`; the three `keys` copies identical |
 | Rate limiting | [magenticx/dialogue_bridge/core/security/rate_limit.py](../../magenticx/dialogue_bridge/core/security/rate_limit.py) | `AUTHENTICATE_LIMIT`, `limiter` |
 | localStorage marker | [magenticx/agentic_ui/src/shared/lib/authStorage.ts](../../magenticx/agentic_ui/src/shared/lib/authStorage.ts) | `StoredSession`, `saveSession()`, `loadSession()` |
 | Silent-refresh primitive | [magenticx/agentic_ui/src/shared/lib/sessionRefresh.ts](../../magenticx/agentic_ui/src/shared/lib/sessionRefresh.ts) | `ensureFreshSession()` — single-flight + cross-tab refresh, shared by both triggers; `failed` vs `unavailable`; `sessionRetryDelay()` / `waitForSessionRetry()` backoff |
@@ -721,10 +748,10 @@ To refresh it, the SPA sends the user through `GET /v1/auth/oidc/login?reauth=tr
 | | Ordinary sign-in | Re-authentication |
 | --- | --- | --- |
 | Needs a session | no | **yes** (401 without one) |
-| Entra `prompt` | `select_account` | **`login`** — the credentials are asked for again |
+| IdP `prompt` | `select_account` (Entra) | **`login`** — the credentials are asked for again (generic OIDC also sends `max_age=0` and checks `auth_time`) |
 | Flow state in Redis | `auth:oidc:flow:<state>` (+ `auth:oidc:park:` for "add account") | + `auth:oidc:reauth:<state>` = the session's user id |
-| Callback | resolves or creates the user by `oid` | the returned `oid` must equal the session user's **before** the user table is touched — a mismatch neither switches nor creates an account |
-| Lands on | `ENTRA_POST_LOGIN_REDIRECT` | the same, with `?reauth=done` (or `?reauth=failed&reason=…`, the old session untouched) |
+| Callback | resolves or creates the user by `(issuer, subject)` | the returned identity must be the session user's (`identity_matches`) **before** the user table is touched — a mismatch neither switches nor creates an account |
+| Lands on | `LOGIN_POST_REDIRECT` | the same, with `?reauth=done` (or `?reauth=failed&reason=…`, the old session untouched) |
 
 A re-authentication may also name a **purpose** (`?purpose=secrets`, plan 46) and ask to end in a popup — see [§ Fresh sign-in for secrets](#fresh-sign-in-for-secrets-step-up).
 
@@ -762,7 +789,7 @@ sequenceDiagram
     P->>E: credentials again
     E-->>P: 302 to /oidc/callback
     P->>BR: GET /oidc/callback
-    BR->>BR: same oid as the session user? mint a new session (cookies)
+    BR->>BR: same identity as the session user? mint a new session (cookies)
     BR->>R: SET stepup:secrets:<sha256(new sid)> EX 600
     BR-->>P: 302 /step-up-done.html?ok=1&popup=1
     P-->>UI: postMessage to opener + BroadcastChannel("magenticx:popup")

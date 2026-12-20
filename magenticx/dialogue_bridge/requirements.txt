@@ -10,10 +10,12 @@ alembic==1.13.3
 psycopg2-binary==2.9.10  # used only by alembic migrations (sync driver)
 pydantic==2.12.5
 pydantic-settings==2.7.1
-PyJWT[crypto]==2.15.1  # verifies the RS256 session JWTs (core/auth/tokens.py); signing is OCI KMS. Also msal's own dependency
-msal==1.39.0  # Microsoft Entra ID OIDC relying-party (auth-code + PKCE) sign-in. >=1.37 lifts the cryptography<46 cap
-oci==2.184.2  # OCI KMS: HSM-held session-JWT signing key (core/auth/signing.py)
-cryptography==50.0.2  # imported directly by core/auth/signing.py; same pin as rag_service
+PyJWT[crypto]==2.15.1  # verifies the RS256 session JWTs (core/auth/tokens.py) and generic-OIDC id_tokens (core/vendors/identity/oidc.py). Also msal's own dependency
+msal==1.39.0  # Entra identity provider (core/vendors/identity/entra.py; auth-code + PKCE). >=1.37 lifts the cryptography<46 cap
+oci==2.184.2  # OCI KMS backend of core/vendors/keys + core/vendors/signing (HSM session-JWT signing key)
+azure-keyvault-keys==4.12.0  # Azure Key Vault backend of core/vendors/keys (KMS_BACKEND=azure) and core/vendors/signing (SESSION_SIGNING_BACKEND=azure)
+azure-identity==1.27.1  # service-principal / managed-identity credential for Azure Key Vault
+cryptography==50.0.2  # imported directly by core/auth/signing.py and core/vendors; same pin as rag_service
 requests==2.34.2  # imported directly by core/auth/signing.py (KMS transport errors); already pulled in by oci + msal
 python-multipart==0.0.31
 Pillow==13.0.0  # re-encodes uploaded avatars (engine/account/profile.py) and Artifacts thumbnails (engine/conversations/thumbnails.py): strips metadata, bounds size

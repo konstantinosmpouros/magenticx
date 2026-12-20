@@ -20,7 +20,7 @@ from core.auth.session import (
     DEVICE_COOKIE_NAME,
     require_csrf_protection,
 )
-from core.security import kms
+from core.vendors.keys import factory as key_factory
 from core.settings import settings
 
 
@@ -162,7 +162,8 @@ async def test_park_without_a_kms_provider_refuses_and_stores_nothing(store, mon
     """Fail closed: with no KMS provider there is no data key, and the token is
     never written — not in plaintext, not under a local key."""
     monkeypatch.delenv("KMS_BACKEND", raising=False)
-    monkeypatch.setattr(kms, "_provider", None)
+    monkeypatch.delenv("KMS_BACKEND", raising=False)
+    key_factory.get_key_provider.cache_clear()
 
     with pytest.raises(ParkedSessionError):
         await store.park("device-1", "user-a", "token-a", 60)

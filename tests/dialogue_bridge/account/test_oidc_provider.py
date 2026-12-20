@@ -1,0 +1,347 @@
+"""The generic OpenID Connect identity provider (``core.vendors.identity.oidc``).
+
+A whole IdP runs in process behind ``httpx.MockTransport``: a discovery
+document, a JWKS with a real RSA key, and a token endpoint that answers with an
+id_token signed by that key. So discovery, PKCE, the token exchange and every
+id_token check run for real; only the network is local.
+
+What must hold for any IdP we are pointed at: the issuer is the one configured,
+the token is signed with an asymmetric key the IdP publishes, it is for us
+(``aud`` / ``azp``), it belongs to this sign-in (``state``, ``nonce``), a
+re-authentication is fresh (``auth_time``), and the allowed groups are enforced.
+"""
+from __future__ import annotations
+
+import base64
+import hashlib
+import json
+import time
+from urllib.parse import parse_qs, urlparse
+
+import httpx
+import jwt
+import pytest
+from cryptography.hazmat.primitives.asymmetric import rsa
+
+from core.settings import OidcSettings
+from core.vendors.identity.base import IdentityAccessDeniedError, IdentityDisabledError, IdentityError
+from core.vendors.identity.oidc import OidcProvider
+
+ISSUER = "https://idp.example.com/realms/magenticx"
+CLIENT_ID = "magenticx-bridge"
+REDIRECT = "https://agents.example.com/api/v1/auth/oidc/callback"
+_IDP_KEY = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+_ROGUE_KEY = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+
+
+def _jwk(key: rsa.RSAPrivateKey, kid: str) -> dict:
+    jwk = json.loads(jwt.algorithms.RSAAlgorithm.to_jwk(key.public_key()))
+    return {**jwk, "kid": kid, "use": "sig", "alg": "RS256"}
+
+
+class _FakeIdp:
+    """An OpenID Provider in process: discovery, JWKS and a token endpoint."""
+
+    def __init__(self) -> None:
+        self.metadata = {
+            "issuer": ISSUER,
+            "authorization_endpoint": f"{ISSUER}/protocol/openid-connect/auth",
+            "token_endpoint": f"{ISSUER}/protocol/openid-connect/token",
+            "jwks_uri": f"{ISSUER}/protocol/openid-connect/certs",
+        }
+        self.jwks = {"keys": [_jwk(_IDP_KEY, "k1")]}
+        self.id_token = ""
+        self.token_requests: list[httpx.Request] = []
+        self.jwks_fetches = 0
+        self.token_status = 200
+
+    def handler(self, request: httpx.Request) -> httpx.Response:
+        url = str(request.url)
+        if url == f"{ISSUER}/.well-known/openid-configuration":
+            return httpx.Response(200, json=self.metadata)
+        if url == self.metadata["jwks_uri"]:
+            self.jwks_fetches += 1
+            return httpx.Response(200, json=self.jwks)
+        if url == self.metadata["token_endpoint"]:
+            self.token_requests.append(request)
+            if self.token_status != 200:
+                return httpx.Response(self.token_status, json={"error": "invalid_grant", "error_description": "code-hint"})
+            return httpx.Response(200, json={"id_token": self.id_token, "access_token": "at", "token_type": "Bearer"})
+        return httpx.Response(404)
+
+
+def _settings(**overrides) -> OidcSettings:
+    values = {
+        "OIDC_ISSUER": ISSUER,
+        "OIDC_CLIENT_ID": CLIENT_ID,
+        "client_secret": "client-secret",
+        "OIDC_REDIRECT_URI": REDIRECT,
+    }
+    values.update(overrides)
+    return OidcSettings(_env_file=None, **values)
+
+
+@pytest.fixture
+def idp() -> _FakeIdp:
+    return _FakeIdp()
+
+
+def _provider(idp: _FakeIdp, **overrides) -> OidcProvider:
+    http = httpx.AsyncClient(transport=httpx.MockTransport(idp.handler))
+    return OidcProvider(_settings(**overrides), http=http)
+
+
+def _sign(claims: dict, *, key=_IDP_KEY, kid="k1", algorithm="RS256") -> str:
+    return jwt.encode(claims, key, algorithm=algorithm, headers={"kid": kid})
+
+
+async def _start(provider: OidcProvider, *, force_login: bool = False):
+    request = await provider.authorization_request(REDIRECT, force_login=force_login)
+    return request, request.flow
+
+
+def _claims(flow: dict, **overrides) -> dict:
+    now = int(time.time())
+    claims = {
+        "iss": ISSUER,
+        "aud": CLIENT_ID,
+        "sub": "f2b1c0de-subject",
+        "iat": now,
+        "exp": now + 300,
+        "nonce": flow["nonce"],
+        "preferred_username": "nina",
+        "email": "Nina@Example.com",
+        "email_verified": True,
+        "groups": ["staff"],
+        "name": "Nina",
+    }
+    claims.update(overrides)
+    return {k: v for k, v in claims.items() if v is not None}
+
+
+async def _sign_in(idp: _FakeIdp, provider: OidcProvider, *, force_login=False, callback=None, **claim_overrides):
+    _request, flow = await _start(provider, force_login=force_login)
+    idp.id_token = _sign(_claims(flow, **claim_overrides))
+    return await provider.redeem(flow, callback or {"state": flow["state"], "code": "the-code"})
+
+
+# --------------------------------------------------------------------------
+# The happy path
+# --------------------------------------------------------------------------
+async def test_a_sign_in_yields_the_issuer_and_subject(idp):
+    identity = await _sign_in(idp, _provider(idp))
+
+    assert (identity.issuer, identity.subject, identity.provider) == (ISSUER, "f2b1c0de-subject", "oidc")
+    assert identity.username == "nina"
+    assert identity.email == "nina@example.com"
+    assert identity.groups == ("staff",)
+
+
+async def test_the_authorization_request_uses_pkce_state_and_nonce(idp):
+    request, flow = await _start(_provider(idp))
+
+    url = urlparse(request.url)
+    params = {k: v[0] for k, v in parse_qs(url.query).items()}
+    assert request.url.startswith(idp.metadata["authorization_endpoint"])
+    assert params["response_type"] == "code"
+    assert params["client_id"] == CLIENT_ID
+    assert params["redirect_uri"] == REDIRECT
+    assert "openid" in params["scope"].split()
+    assert params["state"] == flow["state"] == request.state
+    assert params["nonce"] == flow["nonce"]
+    assert params["code_challenge_method"] == "S256"
+    expected = base64.urlsafe_b64encode(hashlib.sha256(flow["code_verifier"].encode()).digest()).rstrip(b"=").decode()
+    assert params["code_challenge"] == expected
+    # The verifier never leaves in the browser redirect.
+    assert flow["code_verifier"] not in request.url
+    assert "prompt" not in params
+
+
+async def test_the_code_is_redeemed_with_the_verifier_and_basic_auth(idp):
+    await _sign_in(idp, _provider(idp))
+
+    (request,) = idp.token_requests
+    form = {k: v[0] for k, v in parse_qs(request.content.decode()).items()}
+    assert form["grant_type"] == "authorization_code"
+    assert form["code"] == "the-code"
+    assert form["redirect_uri"] == REDIRECT
+    assert form["code_verifier"]
+    assert "client_secret" not in form
+    expected = base64.b64encode(f"{CLIENT_ID}:client-secret".encode()).decode()
+    assert request.headers["authorization"] == f"Basic {expected}"
+
+
+async def test_client_secret_post_sends_the_secret_in_the_body(idp):
+    await _sign_in(idp, _provider(idp, OIDC_TOKEN_AUTH_METHOD="client_secret_post"))
+
+    (request,) = idp.token_requests
+    form = {k: v[0] for k, v in parse_qs(request.content.decode()).items()}
+    assert (form["client_id"], form["client_secret"]) == (CLIENT_ID, "client-secret")
+    assert "authorization" not in request.headers
+
+
+async def test_an_unverified_email_is_dropped(idp):
+    identity = await _sign_in(idp, _provider(idp), email_verified=False)
+    assert identity.email is None
+    assert identity.username == "nina"
+
+
+async def test_groups_come_from_the_configured_claim(idp):
+    provider = _provider(idp, OIDC_GROUPS_CLAIM="roles", OIDC_ALLOWED_GROUPS="admins")
+    identity = await _sign_in(idp, provider, roles="admins readers")
+    assert identity.groups == ("admins", "readers")
+
+
+# --------------------------------------------------------------------------
+# What is refused
+# --------------------------------------------------------------------------
+async def test_a_user_outside_the_allowed_groups_is_denied(idp):
+    with pytest.raises(IdentityAccessDeniedError):
+        await _sign_in(idp, _provider(idp, OIDC_ALLOWED_GROUPS="admins"))
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"iss": "https://evil.example.com"},
+        {"aud": "someone-else"},
+        {"aud": [CLIENT_ID, "someone-else"]},  # several audiences and no azp for us
+        {"nonce": "a-replayed-nonce"},
+        {"nonce": None},
+        {"exp": int(time.time()) - 3600},
+        {"sub": None},
+    ],
+)
+async def test_an_id_token_that_is_not_for_this_sign_in_is_refused(idp, overrides):
+    with pytest.raises(IdentityError):
+        await _sign_in(idp, _provider(idp), **overrides)
+
+
+async def test_several_audiences_are_accepted_when_azp_is_us(idp):
+    identity = await _sign_in(idp, _provider(idp), aud=[CLIENT_ID, "api"], azp=CLIENT_ID)
+    assert identity.subject == "f2b1c0de-subject"
+
+
+async def test_a_token_signed_with_an_unpublished_key_is_refused(idp):
+    provider = _provider(idp)
+    _request, flow = await _start(provider)
+    idp.id_token = _sign(_claims(flow), key=_ROGUE_KEY, kid="k1")
+    with pytest.raises(IdentityError):
+        await provider.redeem(flow, {"state": flow["state"], "code": "c"})
+
+
+async def test_hmac_signed_with_our_client_secret_is_refused(idp):
+    # The classic confusion: an HS256 token "signed" with the shared client secret.
+    provider = _provider(idp)
+    _request, flow = await _start(provider)
+    idp.id_token = jwt.encode(_claims(flow), "client-secret" * 3, algorithm="HS256", headers={"kid": "k1"})
+    with pytest.raises(IdentityError, match="signature algorithm"):
+        await provider.redeem(flow, {"state": flow["state"], "code": "c"})
+
+
+async def test_an_unsigned_token_is_refused(idp):
+    provider = _provider(idp)
+    _request, flow = await _start(provider)
+    idp.id_token = jwt.encode(_claims(flow), None, algorithm="none")
+    with pytest.raises(IdentityError):
+        await provider.redeem(flow, {"state": flow["state"], "code": "c"})
+
+
+async def test_a_rotated_key_is_fetched_once(idp):
+    provider = _provider(idp)
+    await _sign_in(idp, provider)
+    assert idp.jwks_fetches == 1
+
+    # The IdP rotates: a new kid appears. One refetch picks it up.
+    rotated = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    idp.jwks = {"keys": [_jwk(_IDP_KEY, "k1"), _jwk(rotated, "k2")]}
+    provider._jwks_at -= 120  # past the refetch floor
+    _request, flow = await _start(provider)
+    idp.id_token = _sign(_claims(flow), key=rotated, kid="k2")
+    identity = await provider.redeem(flow, {"state": flow["state"], "code": "c"})
+
+    assert identity.subject == "f2b1c0de-subject"
+    assert idp.jwks_fetches == 2
+
+
+async def test_an_unknown_kid_cannot_force_a_refetch_storm(idp):
+    provider = _provider(idp)
+    await _sign_in(idp, provider)
+    for _ in range(3):
+        _request, flow = await _start(provider)
+        idp.id_token = _sign(_claims(flow), kid="unknown")
+        with pytest.raises(IdentityError):
+            await provider.redeem(flow, {"state": flow["state"], "code": "c"})
+    # Within the floor, an unknown kid never refetches.
+    assert idp.jwks_fetches == 1
+
+
+async def test_a_callback_with_another_state_is_refused(idp):
+    provider = _provider(idp)
+    _request, flow = await _start(provider)
+    with pytest.raises(IdentityError, match="state"):
+        await provider.redeem(flow, {"state": "someone-elses", "code": "c"})
+    assert idp.token_requests == []
+
+
+async def test_a_callback_from_another_issuer_is_refused(idp):
+    # RFC 9207: the mix-up defence.
+    provider = _provider(idp)
+    _request, flow = await _start(provider)
+    with pytest.raises(IdentityError, match="another issuer"):
+        await provider.redeem(flow, {"state": flow["state"], "code": "c", "iss": "https://evil.example.com"})
+    assert idp.token_requests == []
+
+
+async def test_an_idp_error_is_reported_by_code_only(idp):
+    provider = _provider(idp)
+    _request, flow = await _start(provider)
+    with pytest.raises(IdentityError) as info:
+        await provider.redeem(flow, {"state": flow["state"], "error": "access_denied", "error_description": "secret detail"})
+    assert "secret detail" not in str(info.value)
+
+
+async def test_a_failed_token_exchange_is_refused_without_its_description(idp):
+    idp.token_status = 400
+    provider = _provider(idp)
+    _request, flow = await _start(provider)
+    with pytest.raises(IdentityError) as info:
+        await provider.redeem(flow, {"state": flow["state"], "code": "c"})
+    assert "code-hint" not in str(info.value)
+
+
+async def test_a_discovery_document_for_another_issuer_is_refused(idp):
+    idp.metadata["issuer"] = "https://evil.example.com"
+    with pytest.raises(IdentityError, match="different issuer"):
+        await _start(_provider(idp))
+
+
+async def test_a_plain_http_endpoint_is_refused(idp):
+    idp.metadata["token_endpoint"] = "http://idp.example.com/token"
+    with pytest.raises(IdentityError, match="https"):
+        await _start(_provider(idp))
+
+
+def test_an_unconfigured_provider_cannot_be_built():
+    with pytest.raises(IdentityDisabledError):
+        OidcProvider(OidcSettings(_env_file=None))
+
+
+# --------------------------------------------------------------------------
+# Re-authentication
+# --------------------------------------------------------------------------
+async def test_a_reauthentication_asks_for_the_credentials_again(idp):
+    request, _flow = await _start(_provider(idp), force_login=True)
+    params = {k: v[0] for k, v in parse_qs(urlparse(request.url).query).items()}
+    assert (params["prompt"], params["max_age"]) == ("login", "0")
+
+
+async def test_a_fresh_reauthentication_is_accepted(idp):
+    identity = await _sign_in(idp, _provider(idp), force_login=True, auth_time=int(time.time()) - 5)
+    assert identity.subject == "f2b1c0de-subject"
+
+
+@pytest.mark.parametrize("auth_time", [None, int(time.time()) - 3600])
+async def test_a_reauthentication_riding_an_old_session_is_refused(idp, auth_time):
+    with pytest.raises(IdentityError, match="re-authentication"):
+        await _sign_in(idp, _provider(idp), force_login=True, auth_time=auth_time)

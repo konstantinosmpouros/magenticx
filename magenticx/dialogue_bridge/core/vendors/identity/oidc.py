@@ -1,0 +1,275 @@
+"""The ``oidc`` identity provider: any standard OpenID Connect IdP (Okta, Keycloak, Auth0, Google, …).
+
+Authorization-code flow with PKCE (S256), a fresh ``state`` and ``nonce`` per
+sign-in, and full id_token validation here, because no vendor library does it
+for us:
+
+* the provider's metadata comes from ``<issuer>/.well-known/openid-configuration``
+  and must name the configured issuer exactly; every endpoint must be https;
+* the id_token's signature is checked against the IdP's JWKS (refetched once when
+  an unknown ``kid`` appears — the IdP rotated), with an asymmetric algorithm
+  only: ``none`` and the HMAC family are refused, so a token can never be signed
+  with our own client secret;
+* ``iss``, ``aud`` (and ``azp`` when several audiences), ``exp`` / ``iat`` and the
+  ``nonce`` must match; a re-authentication also needs a recent ``auth_time``;
+* the callback's ``iss`` parameter, when the IdP sends one (RFC 9207), must be
+  our issuer — the defence against an IdP mix-up.
+
+Email is kept only when the IdP does not say it is unverified, and it is
+profile data anyway: the user is ``(iss, sub)``.
+"""
+from __future__ import annotations
+
+import asyncio
+import base64
+import hashlib
+import hmac
+import secrets
+import time
+from urllib.parse import urlencode
+
+import httpx
+import jwt
+
+from core.logging import get_logger
+from core.settings import OidcSettings
+from core.vendors.identity.base import (
+    AuthIdentity,
+    AuthorizationRequest,
+    IdentityDisabledError,
+    IdentityError,
+    enforce_groups,
+)
+
+logger = get_logger(__name__)
+
+#: Signature algorithms an id_token may use. Asymmetric only.
+ALLOWED_ALGORITHMS = frozenset({"RS256", "RS384", "RS512", "PS256", "PS384", "PS512", "ES256", "ES384", "ES512", "EdDSA"})
+#: Clock skew tolerated on exp / iat / auth_time.
+LEEWAY_SECONDS = 60
+#: How fresh the credentials of a re-authentication must be.
+REAUTH_MAX_AGE_SECONDS = 600
+#: How long discovery metadata and the JWKS are trusted before a refetch.
+_METADATA_TTL_SECONDS = 3600
+#: At most one JWKS refetch for an unknown kid per this many seconds.
+_JWKS_REFETCH_FLOOR_SECONDS = 60
+
+
+def _b64url(raw: bytes) -> str:
+    return base64.urlsafe_b64encode(raw).rstrip(b"=").decode("ascii")
+
+
+def _https(url: object, what: str) -> str:
+    if not isinstance(url, str) or not url.startswith("https://"):
+        raise IdentityError(f"The identity provider's {what} is not an https:// URL.")
+    return url
+
+
+class OidcProvider:
+    """A standard OpenID Connect IdP as the identity provider."""
+
+    name = "oidc"
+
+    def __init__(self, cfg: OidcSettings, *, http: httpx.AsyncClient | None = None) -> None:
+        if not cfg.enabled:
+            raise IdentityDisabledError("OIDC sign-in is not configured.")
+        self._cfg = cfg
+        self._issuer = cfg.issuer or ""
+        self._http = http or httpx.AsyncClient(timeout=cfg.timeout_seconds, follow_redirects=False)
+        self._lock = asyncio.Lock()
+        self._metadata: dict | None = None
+        self._metadata_at = 0.0
+        self._jwks: jwt.PyJWKSet | None = None
+        self._jwks_at = 0.0
+
+    async def _get_json(self, url: str, what: str) -> dict:
+        try:
+            response = await self._http.get(url, headers={"Accept": "application/json"})
+            response.raise_for_status()
+            data = response.json()
+        except httpx.HTTPError as exc:
+            raise IdentityError(f"Could not fetch the identity provider's {what} ({type(exc).__name__}).") from exc
+        except ValueError as exc:
+            raise IdentityError(f"The identity provider's {what} is not JSON.") from exc
+        if not isinstance(data, dict):
+            raise IdentityError(f"The identity provider's {what} is not a JSON object.")
+        return data
+
+    async def _discovery(self) -> dict:
+        """The issuer's metadata, cached; it must name exactly the configured issuer."""
+        async with self._lock:
+            if self._metadata is not None and time.monotonic() - self._metadata_at < _METADATA_TTL_SECONDS:
+                return self._metadata
+            url = f"{self._issuer.rstrip('/')}/.well-known/openid-configuration"
+            metadata = await self._get_json(url, "discovery document")
+            if metadata.get("issuer") != self._issuer:
+                raise IdentityError("The discovery document names a different issuer.")
+            for name in ("authorization_endpoint", "token_endpoint", "jwks_uri"):
+                _https(metadata.get(name), name)
+            self._metadata, self._metadata_at = metadata, time.monotonic()
+            return metadata
+
+    async def _signing_key(self, kid: str | None) -> jwt.PyJWK:
+        """The JWKS key for ``kid``; one refetch when it is unknown (the IdP rotated)."""
+        metadata = await self._discovery()
+        for attempt in range(2):
+            async with self._lock:
+                now = time.monotonic()
+                stale = self._jwks is None or now - self._jwks_at >= _METADATA_TTL_SECONDS
+                may_refetch = attempt == 1 and now - self._jwks_at >= _JWKS_REFETCH_FLOOR_SECONDS
+                if stale or may_refetch:
+                    data = await self._get_json(metadata["jwks_uri"], "JWKS")
+                    try:
+                        self._jwks = jwt.PyJWKSet.from_dict(data)
+                    except jwt.PyJWTError as exc:
+                        raise IdentityError("The identity provider's JWKS has no usable key.") from exc
+                    self._jwks_at = now
+                keys = list(self._jwks.keys) if self._jwks else []
+            matches = [k for k in keys if k.key_id == kid] if kid else keys
+            if len(matches) == 1:
+                return matches[0]
+        raise IdentityError("The id_token is signed with a key the identity provider does not publish.")
+
+    async def authorization_request(self, redirect_uri: str, *, force_login: bool) -> AuthorizationRequest:
+        metadata = await self._discovery()
+        state = secrets.token_urlsafe(32)
+        nonce = secrets.token_urlsafe(32)
+        verifier = secrets.token_urlsafe(64)
+        params = {
+            "response_type": "code",
+            "client_id": self._cfg.client_id,
+            "redirect_uri": redirect_uri,
+            "scope": self._cfg.scopes,
+            "state": state,
+            "nonce": nonce,
+            "code_challenge": _b64url(hashlib.sha256(verifier.encode("ascii")).digest()),
+            "code_challenge_method": "S256",
+        }
+        if force_login:
+            # A re-authentication must prove the credentials again, not ride an
+            # IdP session: both standard knobs, and auth_time is checked on return.
+            params.update({"prompt": "login", "max_age": "0"})
+        endpoint = metadata["authorization_endpoint"]
+        url = f"{endpoint}{'&' if '?' in endpoint else '?'}{urlencode(params)}"
+        flow = {
+            "state": state,
+            "nonce": nonce,
+            "code_verifier": verifier,
+            "redirect_uri": redirect_uri,
+            "force_login": force_login,
+            "started_at": int(time.time()),
+        }
+        return AuthorizationRequest(url=url, state=state, flow=flow)
+
+    async def _exchange(self, metadata: dict, flow: dict, code: str) -> str:
+        """Redeem the code at the token endpoint; returns the raw id_token."""
+        data = {
+            "grant_type": "authorization_code",
+            "code": code,
+            "redirect_uri": flow["redirect_uri"],
+            "code_verifier": flow["code_verifier"],
+        }
+        secret = self._cfg.client_secret.get_secret_value()
+        auth: tuple[str, str] | None = None
+        if self._cfg.token_auth_method == "client_secret_post":
+            data.update({"client_id": self._cfg.client_id or "", "client_secret": secret})
+        else:
+            auth = (self._cfg.client_id or "", secret)
+        try:
+            response = await self._http.post(metadata["token_endpoint"], data=data, auth=auth)
+            body = response.json()
+        except httpx.HTTPError as exc:
+            raise IdentityError(f"The token endpoint could not be reached ({type(exc).__name__}).") from exc
+        except ValueError as exc:
+            raise IdentityError("The token endpoint did not answer JSON.") from exc
+        if response.status_code != 200 or not isinstance(body, dict) or "error" in body:
+            # The error code only: a description can carry token hints.
+            error = body.get("error") if isinstance(body, dict) else None
+            logger.warning(
+                "oidc_token_exchange_failed",
+                "The OIDC token exchange failed",
+                oidc_error=error if isinstance(error, str) else None,
+                status_code=response.status_code,
+                failure_reason="oidc_token_exchange_failed",
+            )
+            raise IdentityError("Token exchange failed.")
+        id_token = body.get("id_token")
+        if not isinstance(id_token, str) or not id_token:
+            raise IdentityError("The token response has no id_token.")
+        return id_token
+
+    async def _verify(self, id_token: str, flow: dict) -> dict:
+        """Validate the id_token in full and return its claims."""
+        try:
+            header = jwt.get_unverified_header(id_token)
+        except jwt.PyJWTError as exc:
+            raise IdentityError("The id_token is malformed.") from exc
+        algorithm = header.get("alg")
+        if algorithm not in ALLOWED_ALGORITHMS:
+            raise IdentityError("The id_token uses a signature algorithm we do not accept.")
+        key = await self._signing_key(header.get("kid"))
+        try:
+            claims = jwt.decode(
+                id_token,
+                key=key.key,
+                algorithms=[algorithm],
+                audience=self._cfg.client_id,
+                issuer=self._issuer,
+                leeway=LEEWAY_SECONDS,
+                options={"require": ["exp", "iat", "iss", "aud", "sub"]},
+            )
+        except jwt.PyJWTError as exc:
+            raise IdentityError(f"The id_token is not valid ({type(exc).__name__}).") from exc
+        audiences = claims["aud"] if isinstance(claims["aud"], list) else [claims["aud"]]
+        if len(audiences) > 1 and claims.get("azp") != self._cfg.client_id:
+            raise IdentityError("The id_token has several audiences but is not for us (azp).")
+        nonce = claims.get("nonce")
+        if not isinstance(nonce, str) or not hmac.compare_digest(nonce, flow["nonce"]):
+            raise IdentityError("The id_token nonce does not match the sign-in.")
+        if flow.get("force_login"):
+            auth_time = claims.get("auth_time")
+            if not isinstance(auth_time, (int, float)) or time.time() - auth_time > REAUTH_MAX_AGE_SECONDS + LEEWAY_SECONDS:
+                raise IdentityError("The re-authentication did not ask for the credentials again.")
+        return claims
+
+    def _groups(self, claims: dict) -> tuple[str, ...]:
+        """The configured groups claim, as a list or a space/comma separated string."""
+        raw = claims.get(self._cfg.groups_claim)
+        if isinstance(raw, str):
+            return tuple(g for g in raw.replace(",", " ").split() if g)
+        if isinstance(raw, list):
+            return tuple(str(g) for g in raw if isinstance(g, (str, int)) and str(g))
+        return ()
+
+    async def redeem(self, flow: dict, callback: dict) -> AuthIdentity:
+        if callback.get("error"):
+            # The IdP refused (user cancelled, consent denied, …): the code only.
+            raise IdentityError(str(callback.get("error"))[:64])
+        state = callback.get("state")
+        if not isinstance(state, str) or not hmac.compare_digest(state, flow.get("state", "")):
+            raise IdentityError("The callback state does not match the sign-in.")
+        returned_issuer = callback.get("iss")
+        if returned_issuer is not None and returned_issuer != self._issuer:
+            raise IdentityError("The callback comes from another issuer.")
+        code = callback.get("code")
+        if not isinstance(code, str) or not code:
+            raise IdentityError("The callback has no authorization code.")
+
+        metadata = await self._discovery()
+        claims = await self._verify(await self._exchange(metadata, flow, code), flow)
+        groups = self._groups(claims)
+        enforce_groups(groups, self._cfg.allowed_groups)
+
+        subject = claims["sub"]
+        email = None
+        if claims.get("email_verified") is not False:
+            email = (claims.get("email") or "").strip().lower() or None
+        return AuthIdentity(
+            subject=subject,
+            issuer=self._issuer,
+            username=claims.get("preferred_username") or email or subject,
+            provider=self.name,
+            email=email,
+            groups=groups,
+            claims={"name": claims.get("name")},
+        )

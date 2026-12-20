@@ -12,7 +12,7 @@ Part B can break:
 
 KMS itself is replaced by a stand-in that signs exactly as OCI does for
 ``SHA_256_RSA_PKCS1_V1_5`` over a ``DIGEST`` — PKCS#1 v1.5 over a prehashed
-SHA-256 — so the real ``KmsSigner`` request construction, response decoding and
+SHA-256 — so the real ``OciSigner`` request construction, response decoding and
 the keyring's self-check all run for real.
 """
 from __future__ import annotations
@@ -33,7 +33,9 @@ from cryptography.hazmat.primitives.asymmetric import padding, rsa, utils
 from pydantic import ValidationError
 
 import core.auth.signing as signing
-from core.auth.signing import KMS_SIGNING_ALGORITHM, SigningConfigError, build_keyring
+from core.auth.signing import build_keyring
+from core.vendors.signing.base import SigningConfigError
+from core.vendors.signing.oci import OCI_SIGNING_ALGORITHM
 from core.auth.tokens import ACCESS_TYPE, REFRESH_TYPE, TokenError, mint_tokens, verify
 from core.settings import AppSettings, Settings, SigningSettings
 
@@ -60,7 +62,7 @@ def _public_pem(key: rsa.RSAPrivateKey) -> bytes:
 
 def _kms_settings(tmp_path: Path, **overrides) -> SigningSettings:
     values = {
-        "SESSION_SIGNING_BACKEND": "kms",
+        "SESSION_SIGNING_BACKEND": "oci",
         "SESSION_SIGNING_ACTIVE_KID": 100,
         "SESSION_SIGNING_KEYS": "100:ocid1.keyversion.oc1..active",
         "SESSION_SIGNING_PUBLIC_KEYS_DIR": str(tmp_path),
@@ -145,7 +147,7 @@ async def test_kms_receives_only_a_digest_never_the_claims(tmp_path, fake_kms, u
     assert len(fake_kms.requests) == 2
     for details in fake_kms.requests:
         assert details.message_type == "DIGEST"
-        assert details.signing_algorithm == KMS_SIGNING_ALGORITHM
+        assert details.signing_algorithm == OCI_SIGNING_ALGORITHM
         assert details.key_version_id == "ocid1.keyversion.oc1..active"
         # 32 bytes of SHA-256, and nothing that decodes back to the claims.
         assert len(base64.b64decode(details.message)) == 32
@@ -314,10 +316,10 @@ def test_kms_boot_does_not_call_kms(tmp_path, fake_kms):
         ({"oci_api_key": ""}, "OCI_API_PRIVATE_KEY_FILE"),
         ({"SESSION_SIGNING_KEYS": None}, "SESSION_SIGNING_KEYS"),
         ({"OCI_KMS_CRYPTO_ENDPOINT": "http://plaintext.example"}, "https://"),
-        ({"SESSION_SIGNING_ACTIVE_KID": 101}, "no KMS key version"),
+        ({"SESSION_SIGNING_ACTIVE_KID": 101}, "has no key version"),
         ({"SESSION_SIGNING_LEGACY_KIDS": "100"}, "legacy"),
         ({"SESSION_SIGNING_KEYS": "0:ocid1.keyversion.oc1..x"}, "outside"),
-        ({"SESSION_SIGNING_KEYS": "100"}, "kid:version_ocid"),
+        ({"SESSION_SIGNING_KEYS": "100"}, "kid:key_version"),
     ],
     ids=["no-endpoint", "no-api-key", "no-key-versions", "plaintext-endpoint",
          "active-kid-unmapped", "active-kid-also-legacy", "kid-out-of-range", "malformed-entry"],
@@ -330,8 +332,8 @@ def test_incomplete_kms_config_is_refused(tmp_path, overrides, message):
 # --------------------------------------------------------------------------
 # R3 — the in-memory dev signer cannot reach production
 # --------------------------------------------------------------------------
-def test_kms_is_the_default_backend(tmp_path, monkeypatch):
-    # Nothing set means KMS, and KMS with nothing set refuses to start — so
+def test_an_hsm_backend_is_the_default(tmp_path, monkeypatch):
+    # Nothing set means OCI, and OCI with nothing set refuses to start — so
     # forgetting the config can never silently select the dev signer. (The
     # suite itself signs with the file backend, so clear that first.)
     monkeypatch.delenv("SESSION_SIGNING_BACKEND", raising=False)
@@ -347,11 +349,11 @@ def test_the_file_backend_is_refused_outside_development(tmp_path):
         )
 
 
-def test_dennis_signs_with_kms_and_never_the_file_backend():
+def test_dennis_signs_in_an_hsm_and_never_with_the_file_backend():
     compose = (REPO_ROOT / "magenticx" / "docker-compose-denis.yaml").read_text(encoding="utf-8")
     assert "SESSION_SIGNING_BACKEND=file" not in compose
     assert "SESSION_SIGNING_PRIVATE_KEY" not in compose
-    assert "SESSION_SIGNING_BACKEND=kms" in compose
+    assert "SESSION_SIGNING_BACKEND=oci" in compose
     # Without this the file-backend refusal above never runs on Dennis: APP_ENV
     # defaults to "development".
     assert "APP_ENV=production" in compose

@@ -41,7 +41,8 @@ erDiagram
         string id PK
         string username UK
         string vault_user_id UK "nullable"
-        string oidc_subject UK "nullable"
+        string oidc_issuer "nullable"
+        string oidc_subject "nullable"
         string auth_providers
         string email UK
         string display_name
@@ -314,16 +315,17 @@ erDiagram
 
 ### `users`
 
-The identity record for every person who has signed in. Created on a person's first Microsoft sign-in, and resolved on every later one, by `upsert_user_from_identity()` — **by `oidc_subject` only**, never by email (see [authentication-and-session.md § Phase 2](../flows/authentication-and-session.md#phase-2--resolving-the-user-by-oid)).
+The identity record for every person who has signed in. Created on a person's first sign-in, and resolved on every later one, by `upsert_user_from_identity()` — **by `(oidc_issuer, oidc_subject)` only**, never by email (see [authentication-and-session.md § Phase 2](../flows/authentication-and-session.md#phase-2--resolving-the-user-by-issuer-and-subject)).
 
 | Column | Type | Null | Default | Notes |
 | --- | --- | --- | --- | --- |
 | `id` | `String` | No | `gen_uuid()` | PK |
 | `username` | `String` | No | — | UNIQUE, INDEXED — the Entra `preferred_username` at first sign-in (pre-plan-29 rows: the Vault username). A first sign-in that would collide is refused (`?sso=conflict`). |
 | `vault_user_id` | `String` | Yes | `NULL` | UNIQUE, INDEXED — **historical, unread.** The Vault `entity_id` from before plan 29 removed username/password login. Kept deliberately as the record of which row belonged to which Vault account; dropping it would be a destructive migration for no gain. |
-| `oidc_subject` | `String` | Yes | `NULL` | UNIQUE, INDEXED — Microsoft Entra `oid`: **the only key a sign-in is resolved by.** Pre-plan-29 rows were linked to theirs before password login was removed. |
-| `auth_providers` | `String` | Yes | `NULL` | Comma-separated set of login methods the account has used — observability only. New rows read `entra`; a linked pre-plan-29 row reads `entra,vault`. |
-| `email` | `String` | Yes | `NULL` | UNIQUE, INDEXED — **not a lookup key** (`upsert_user_from_identity` resolves by `oidc_subject` only). A first sign-in whose email already belongs to another row is refused; a missing email is backfilled when free. Until plan 29 it linked Vault-era rows to their Entra logins. May be `NULL` when no email is known. |
+| `oidc_issuer` | `String(512)` | Yes | `NULL` | The identity provider's `iss` (migration `0085`, plan 55). With `oidc_subject` it is **the only key a sign-in is resolved by** — UNIQUE together (`uq_users_oidc_issuer_subject`). `NULL` on rows created before `0085`: every one of them came from Entra, and the first Entra sign-in of such a row fills it in (no backfill); no other IdP can ever claim a row whose issuer is `NULL` (`identity_clause` / `identity_matches`). |
+| `oidc_subject` | `String` | Yes | `NULL` | INDEXED (not unique on its own since `0085`) — the subject within the issuer: Entra's `oid`, any other IdP's `sub`. Pre-plan-29 rows were linked to theirs before password login was removed. |
+| `auth_providers` | `String` | Yes | `NULL` | Comma-separated set of identity-provider backends the account has signed in with (`entra`, `oidc`) — observability only. A linked pre-plan-29 row also reads `vault`. |
+| `email` | `String` | Yes | `NULL` | UNIQUE, INDEXED — **not a lookup key** (`upsert_user_from_identity` resolves by `(oidc_issuer, oidc_subject)` only). A first sign-in whose email already belongs to another row is refused; a missing email is backfilled when free. Until plan 29 it linked Vault-era rows to their Entra logins. May be `NULL` when no email is known. |
 | `display_name` | `String` | Yes | `NULL` | From the Entra `name` claim, refreshed on each sign-in |
 | `preferred_name` | `String(64)` | Yes | `NULL` | The name the user chose in Edit profile (migration `0036`); a sign-in never touches it. Shown instead of `display_name` when set (`UserTable.shown_name`); `NULL` = Microsoft's name. Included in the data export. |
 | `avatar_updated_at` | `DateTime` | Yes | `NULL` | When the user last set a photo (`user_avatars`, migration `0037`); `NULL` = none. The UI versions the avatar URL with it. |
@@ -1202,6 +1204,7 @@ One "delete my account" request (plan 32): the purge's state machine **and** the
 | `uq_conversation_reports_conversation_id` | `conversation_reports` | `conversation_id` |
 | `uq_schedule_fires_slot` | `schedule_fires` | `kind, schedule_id, scheduled_for` — one fire per schedule slot (migration `0056`) |
 | `uq_user_secrets_user_purpose` | `user_secrets` | `user_id, purpose` — one secret per purpose per user (migration `0057`) |
+| `uq_users_oidc_issuer_subject` | `users` | `oidc_issuer, oidc_subject` — one account per identity (a unique index, migration `0085`). Postgres treats `NULL`s as distinct; the legacy issuer-less rows stay unique because `oidc_subject` was unique until `0085`, and every new row carries its issuer |
 
 ### Check Constraints (plan 46)
 
@@ -1221,7 +1224,7 @@ One "delete my account" request (plan 32): the purge's state machine **and** the
 | Table | Column(s) |
 | --- | --- |
 | `agents` | `slug` |
-| `users` | `username`, `vault_user_id`, `oidc_subject`, `email` |
+| `users` | `username`, `vault_user_id`, `email` |
 | `conversation_shares` | `token` |
 
 ---
@@ -1355,7 +1358,7 @@ These rules are enforced by Pydantic schemas, not database constraints:
 | All ORM model definitions | [magenticx/dialogue_bridge/core/database/models.py](../../magenticx/dialogue_bridge/core/database/models.py) | All `Table` classes, `__table_args__`, relationships |
 | Partial indexes on `messages` | [magenticx/dialogue_bridge/core/database/models.py](../../magenticx/dialogue_bridge/core/database/models.py) | `Index("uq_messages_one_active_stream_per_conversation", ..., postgresql_where=...)`, `Index("ix_messages_streaming_status", ...)` |
 | Pydantic request/response schemas | [magenticx/dialogue_bridge/schema/](../../magenticx/dialogue_bridge/schema/) | All `BaseModel` subclasses, attachment limits, enum literals |
-| User resolution on sign-in | [magenticx/dialogue_bridge/core/database/models.py](../../magenticx/dialogue_bridge/core/database/models.py) | `upsert_user_from_identity()` (by `oid` only), `IdentityConflictError` |
+| User resolution on sign-in | [magenticx/dialogue_bridge/core/database/models.py](../../magenticx/dialogue_bridge/core/database/models.py) | `upsert_user_from_identity()`, `identity_clause()`, `identity_matches()` (by issuer + subject; legacy Entra rows adopted), `IdentityConflictError`; migration `0085_user_identity_issuer.py` |
 | Active run status set | [magenticx/dialogue_bridge/engine/inference/runs/state.py](../../magenticx/dialogue_bridge/engine/inference/runs/state.py) | `ACTIVE_RUN_STATUSES` |
 | The firing ledger | [magenticx/dialogue_bridge/engine/automation/schedule_fires.py](../../magenticx/dialogue_bridge/engine/automation/schedule_fires.py), [0056_schedule_fires.py](../../magenticx/dialogue_bridge/core/database/migrations/versions/0056_schedule_fires.py) | `insert_claimed_fire`, `execute_claim`, `sweep_stale_fires`, `prune_old_fires` |
 | User secrets (plan 46) | [magenticx/dialogue_bridge/engine/account/user_secrets.py](../../magenticx/dialogue_bridge/engine/account/user_secrets.py), [0057_user_secrets.py](../../magenticx/dialogue_bridge/core/database/migrations/versions/0057_user_secrets.py) | `put`, `read_for_call`, `remove_prefix`, `purge_user`, `export_rows`, `rewrap_all`; the only module that touches `wrapped_dek` / `value_ciphertext` |

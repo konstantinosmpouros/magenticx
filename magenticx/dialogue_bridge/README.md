@@ -141,7 +141,7 @@ Middleware: CORS, the fastapi-redis-sdk integration (global per-identity rate-li
 
 ## 6. Authentication and Session Model
 
-Microsoft Entra ID proves who the user is; the bridge then mints its own session JWTs. Username/password login and HashiCorp Vault were removed in plan 29. The full flow is in [docs/flows/authentication-and-session.md](../../docs/flows/authentication-and-session.md).
+An OpenID Connect identity provider proves who the user is — Microsoft Entra ID on Dennis, or any OIDC IdP (`IDENTITY_PROVIDER=entra|oidc`); the bridge then mints its own session JWTs. Username/password login and HashiCorp Vault were removed in plan 29. The full flow is in [docs/flows/authentication-and-session.md](../../docs/flows/authentication-and-session.md).
 
 ### 6.1 Login flow
 
@@ -159,16 +159,16 @@ sequenceDiagram
     Entra-->>Browser: 302 to /v1/auth/oidc/callback
     Browser->>Bridge: callback (code + state)
     Bridge->>Entra: redeem code → id_token
-    Bridge->>Postgres: resolve user by oid
+    Bridge->>Postgres: resolve user by (issuer, subject)
     Bridge->>KMS: sign access + refresh digests (HSM key)
     Bridge-->>Browser: access cookie + refresh cookie + csrf cookie, 302 to /
 ```
 
-Locally the KMS step is replaced by the file key from `.env` (`SESSION_SIGNING_BACKEND=file`, refused outside `development` / `test`).
+The diagram shows Dennis (Entra, `SESSION_SIGNING_BACKEND=oci`); `azure` signs in Azure Key Vault instead. Locally the KMS step is replaced by the file key from `.env` (`SESSION_SIGNING_BACKEND=file`, refused outside `development` / `test`).
 
 ### 6.2 Session model
 
-Sessions are **stateless** — there is no session table. The bridge issues two RS256 JWTs. On Dennis they are signed by an HSM-protected key in OCI KMS (the private key never leaves the HSM; only a SHA-256 digest is sent). See `core/auth/signing.py`.
+Sessions are **stateless** — there is no session table. The bridge issues two RS256 JWTs. On Dennis they are signed by an HSM-protected key in OCI KMS (the private key never leaves the HSM; only a SHA-256 digest is sent). See `core/auth/signing.py` (the keyring) and `core/vendors/signing/` (the signers).
 
 | Token | Lifetime (defaults) |
 | --- | --- |
@@ -868,8 +868,8 @@ The bridge refuses to start without:
 | Variable | Purpose |
 | --- | --- |
 | `DATABASE_URL` | async SQLAlchemy database URL |
-| `ENTRA_TENANT_ID`, `ENTRA_CLIENT_ID`, `ENTRA_CLIENT_SECRET` | the Entra app registration — the only way in, no dev bypass |
-| a session-signing key | `SESSION_SIGNING_BACKEND=kms` + the OCI KMS settings on Dennis; `file` + `SESSION_SIGNING_PRIVATE_KEY` locally ([configuration.md](../../docs/architecture/configuration.md#session-signing-signingsettings)) |
+| the chosen identity provider | `IDENTITY_PROVIDER=entra` (default): `ENTRA_TENANT_ID`, `ENTRA_CLIENT_ID`, `ENTRA_CLIENT_SECRET`; `oidc`: `OIDC_ISSUER` (https), `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` — the only way in, no dev bypass |
+| a session-signing key | `SESSION_SIGNING_BACKEND=oci` + the OCI KMS settings on Dennis (`azure` + `AZURE_*` for Azure Key Vault); `file` + `SESSION_SIGNING_PRIVATE_KEY` locally ([configuration.md](../../docs/architecture/configuration.md#session-signing-signingsettings)) |
 | `TRUSTED_PROXY_SECRET` | edge-proxy marker; trusts the forwarded client IP only |
 | `INTERNAL_SERVICE_SECRET` | the credential between services; must differ from `TRUSTED_PROXY_SECRET` |
 | `SESSION_TOKEN_SECRET` | general-purpose HMAC key (e.g. preview tokens), not the session signer; required outside `development` / `test` |
@@ -879,9 +879,10 @@ The bridge refuses to start without:
 | Variable | Default |
 | --- | --- |
 | `AGENTS_SERVICE_URL` | `https://agents:8003` (the local compose sets `http://agents:8003`) |
-| `ENTRA_REDIRECT_URI` | the registered callback URL (`http://localhost:8050/api/v1/auth/oidc/callback` locally) |
-| `ENTRA_ALLOWED_GROUP_IDS` | empty = no group restriction |
-| `SESSION_SIGNING_BACKEND` | `kms` (`file` for local dev only) |
+| `ENTRA_REDIRECT_URI` / `OIDC_REDIRECT_URI` | the registered callback URL (`http://localhost:8050/api/v1/auth/oidc/callback` locally) |
+| `ENTRA_ALLOWED_GROUP_IDS` / `OIDC_ALLOWED_GROUPS` | empty = no group restriction |
+| `LOGIN_POST_REDIRECT` / `LOGIN_WELCOME_REDIRECT` / `LOGIN_ERROR_REDIRECT` | `/`, `/login?welcome=1`, `/login` — the landings, the same for every IdP |
+| `SESSION_SIGNING_BACKEND` | `oci` (or `azure`; `file` for local dev only) |
 | `MCP_GATEWAY_URL` | empty; `http://mcp_gateway:4750` in the local compose |
 
 ### 17.3 Session variables
@@ -924,7 +925,7 @@ The bridge refuses to start without:
 
 ### 17.6 Encryption keys (plan 48)
 
-The bridge's encryption and MAC keys go through `core/security/kms.py`:
+The bridge's encryption and MAC keys go through `core/vendors/keys/` (`KMS_BACKEND`: `oci`, `azure` or `file`; the same package as in `agents` and `rag_service`):
 
 | Where | How |
 | --- | --- |
@@ -946,10 +947,12 @@ magenticx/dialogue_bridge/
 ├── core/
 │   ├── settings.py                Environment-driven settings (pydantic-settings)
 │   ├── error_handling.py          Exception handlers + upstream-retry helper
-│   ├── auth/                      oidc.py (Entra, MSAL + PKCE), tokens.py (RS256 JWTs), signing.py (KMS / file keys),
-│   │                              session.py (cookies, CSRF, denylist, auth deps), parked.py, providers.py
-│   ├── security/                  internal_trust.py (internal caller, client IP), rate_limit.py, tls.py (mTLS),
-│   │                              kms.py (boot unwrap of *_WRAPPED keys, data keys), mcp_egress.py
+│   ├── auth/                      oidc.py (the provider-neutral sign-in flow), tokens.py (RS256 JWTs), signing.py (keyring),
+│   │                              session.py (cookies, CSRF, denylist, auth deps), parked.py
+│   ├── security/                  internal_trust.py (internal caller, client IP), rate_limit.py, tls.py (mTLS), mcp_egress.py
+│   ├── vendors/                   one interface per vendor capability; vendor SDKs imported only here (plan 55):
+│   │                              keys/ (KMS_BACKEND oci|azure|file), signing/ (SESSION_SIGNING_BACKEND oci|azure|file),
+│   │                              identity/ (IDENTITY_PROVIDER entra|oidc; AuthIdentity)
 │   ├── database/                  engine.py, models.py (ORM), migrations/ (env.py + versions/)
 │   ├── cache/                     client.py (Redis client), integration.py (fastapi-redis-sdk)
 │   └── logging/                   Structured logging, redaction, request middleware, stream metrics
@@ -1026,7 +1029,7 @@ The image:
 - depends on `agents`, `chat_postgres` (`pgvector/pgvector:pg16`) and `redis` (`redis:7.4-alpine`)
 - publishes `8002:8002` (debugging only)
 - networks: `backend`, `frontend`, `mcp_net`
-- environment: `DATABASE_URL=postgresql+asyncpg://admin:admin@chat_postgres:5432/chat_db`, `AGENTS_SERVICE_URL=http://agents:8003`, the `ENTRA_*` values, `SESSION_SIGNING_BACKEND=file` + `SESSION_SIGNING_PRIVATE_KEY`, `KMS_BACKEND=file` + `KMS_DEV_KEY`, the shared secrets from `.env`, `REDIS_URL` + `REDIS_PASSWORD`, `MCP_GATEWAY_URL=http://mcp_gateway:4750`
+- environment: `DATABASE_URL=postgresql+asyncpg://admin:admin@chat_postgres:5432/chat_db`, `AGENTS_SERVICE_URL=http://agents:8003`, `IDENTITY_PROVIDER` with the `ENTRA_*` (or `OIDC_*`) values, `SESSION_SIGNING_BACKEND=file` + `SESSION_SIGNING_PRIVATE_KEY`, `KMS_BACKEND=file` + `KMS_DEV_KEY`, the shared secrets from `.env`, `REDIS_URL` + `REDIS_PASSWORD`, `MCP_GATEWAY_URL=http://mcp_gateway:4750`
 
 ### Dennis
 
@@ -1048,10 +1051,12 @@ Releases go through GitHub CI/CD → GHCR (private images) → the Portainer web
 
 - `main.py`: app setup, lifespan and route prefixes
 - `core/auth/session.py`: cookies, CSRF, and auth dependencies
-- `core/auth/oidc.py`: Microsoft Entra sign-in
-- `core/auth/signing.py`: session signing keys (OCI KMS / dev file key)
+- `core/auth/oidc.py`: the sign-in flow (the same for every identity provider)
+- `core/auth/signing.py`: session signing keyring
 - `core/auth/parked.py`: parked sessions
-- `core/security/kms.py`: KMS-wrapped keys and data keys
+- `core/vendors/identity/`: identity providers (Entra, generic OIDC)
+- `core/vendors/signing/`: session signers (OCI KMS, Azure Key Vault, dev file key)
+- `core/vendors/keys/`: KMS-wrapped keys and data keys (OCI KMS, Azure Key Vault, dev file key)
 - `core/database/models.py`: ORM schema
 - `router/inference/runs.py`: run start, SSE observation (`stream_inference_run_events`), cancel, resume, run listing
 - `router/inference/tasks.py`: background tasks, the conversation channel and task SSE

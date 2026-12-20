@@ -268,6 +268,21 @@ It ships in **two releases**, because Swarm has no `depends_on`: with `start-fir
 
 ---
 
+## Vendor-agnostic core release (plan 55)
+
+The release that ships plan 55 moves every cloud and identity vendor behind `core/vendors/` ([overview § Vendors behind one interface per capability](overview.md#vendors-behind-one-interface-per-capability)). Dennis keeps the same vendors — OCI KMS, OCI signing, Microsoft Entra — so nothing changes in OCI, Entra or Portainer, and every existing KMS ciphertext still opens (the OCI format is unchanged).
+
+| What | Why it matters |
+| --- | --- |
+| `SESSION_SIGNING_BACKEND=kms` → `oci` in `docker-compose-denis.yaml` | **Must ship in the same release as a `dialogue_bridge` tag bump.** The old image refuses `oci`, the new one refuses `kms`: a compose change without the new image, or the image without the compose change, crash-loops the new bridge task (Swarm keeps the old one, but the release never lands). |
+| Migration `0085_user_identity_issuer` | Runs at bridge start. Additive: adds the nullable `users.oidc_issuer`, makes `ix_users_oidc_subject` non-unique and adds the unique `uq_users_oidc_issuer_subject`. No backfill, no data loss; each existing account gets its issuer on its owner's next Entra sign-in. The old image keeps working on the new schema during the `start-first` overlap. |
+| `ENTRA_POST_LOGIN_REDIRECT` / `ENTRA_WELCOME_REDIRECT` / `ENTRA_LOGIN_ERROR_REDIRECT` renamed `LOGIN_*` | No compose set them, so nothing to change. |
+| `agents` and `rag_service` | Their key code moved to `core/vendors/keys/` (same `KMS_BACKEND=oci` and env). No coupling: they ship with their next tag bump. |
+
+**After it is live:** sign in with Microsoft once (proves Entra + OCI signing), and check the bridge log for `kms_secret_unwrapped` at boot.
+
+---
+
 ## Sharp Edges and Behavioral Notes
 
 - **No tag bump, no release** — a code change without a tag bump is never built (the existing tag is skipped). A Run workflow then only redeploys what is already there. Bump the tag in the same change as the code.
@@ -300,7 +315,7 @@ It ships in **two releases**, because Swarm has no `depends_on`: with `start-fir
 | Bridge version on `/health` | [magenticx/dialogue_bridge/main.py](../../magenticx/dialogue_bridge/main.py) | `health()` |
 | UI version file | [magenticx/agentic_ui/Dockerfile](../../magenticx/agentic_ui/Dockerfile) | `/usr/share/nginx/html/version.txt` |
 | Deployment credentials | [docs/architecture/secrets.md](secrets.md) | § Deployment credentials |
-| KMS wiring per service | [magenticx/docker-compose-denis.yaml](../../magenticx/docker-compose-denis.yaml) | `KMS_BACKEND`, `OCI_*`, `*_KMS_KEY_ID`, `*_WRAPPED`, `agents_oci_key` / `rag_oci_key`, `USER_SECRETS_KMS_KEY_ID` / `_VERSION` |
+| KMS wiring per service | [magenticx/docker-compose-denis.yaml](../../magenticx/docker-compose-denis.yaml) | `KMS_BACKEND`, `SESSION_SIGNING_BACKEND=oci`, `OCI_*`, `*_KMS_KEY_ID`, `*_WRAPPED`, `agents_oci_key` / `rag_oci_key`, `USER_SECRETS_KMS_KEY_ID` / `_VERSION` |
 | The MCP egress proxy image | [magenticx/mcp_gateway/Dockerfile](../../magenticx/mcp_gateway/Dockerfile) | `SMOKESCREEN_VERSION` / `SMOKESCREEN_COMMIT` (bump together), distroless base digest |
 | Per-service Postgres roles | [magenticx/setup/](../../magenticx/setup/) | `steps/10_db_roles.sh`, `sql/db_roles.sql`, `sql/own_objects.sql`; the `setup` service in both composes |
 | MCP networks on Dennis | [magenticx/docker-compose-denis.yaml](../../magenticx/docker-compose-denis.yaml) | `mcp_gateway` service, `mcp_net` (internal), `mcp_egress_net` |

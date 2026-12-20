@@ -1,9 +1,9 @@
 """First-visit welcome (plan 49 Phase A): where the OIDC callback lands.
 
-A sign-in that creates the account (its Entra ``oid`` had no row before) lands on
-``ENTRA_WELCOME_REDIRECT`` (``/login?welcome=1``); every other sign-in keeps its
-usual landing. Only Microsoft's half is stubbed, by the ``sso_login`` fixture, so
-the resolve-by-oid check runs against the real ``users`` table.
+A sign-in that creates the account (its ``(issuer, subject)`` had no row before)
+lands on ``LOGIN_WELCOME_REDIRECT`` (``/login?welcome=1``); every other sign-in
+keeps its usual landing. Only the IdP's half is stubbed, by the ``sso_login``
+fixture, so the resolve-by-identity check runs against the real ``users`` table.
 """
 from __future__ import annotations
 
@@ -15,6 +15,7 @@ import engine.account.auth as auth_utils
 import router.account.auth as auth_router
 from core.auth.parked import ParkedSessionStore
 from core.settings import settings
+from core.vendors.identity.base import AuthIdentity
 from engine.account.auth import account_exists
 
 WELCOME = "/login?welcome=1"
@@ -42,16 +43,21 @@ def multi_account(monkeypatch):
 
 def test_the_welcome_landing_is_fixed_config():
     """The landing comes from settings, never from the request."""
-    assert settings.entra.welcome_redirect == WELCOME
+    assert settings.identity.welcome_redirect == WELCOME
 
 
-async def test_account_exists_answers_by_oid(client, sso_login, session_factory):
-    """The helper sees a row only once a sign-in has created it."""
+def _nina(issuer: str = "https://login.microsoftonline.com/test-tenant/v2.0") -> AuthIdentity:
+    return AuthIdentity(subject="oid-nina", username="nina", provider="entra", issuer=issuer)
+
+
+async def test_account_exists_answers_by_identity(client, sso_login, session_factory):
+    """The helper sees a row only once a sign-in has created it, and only for its issuer."""
     async with session_factory() as db:
-        assert await account_exists(db, "oid-nina") is False
+        assert await account_exists(db, _nina()) is False
     await sso_login("nina", subject="oid-nina")
     async with session_factory() as db:
-        assert await account_exists(db, "oid-nina") is True
+        assert await account_exists(db, _nina()) is True
+        assert await account_exists(db, _nina("https://other-tenant.example/v2.0")) is False
 
 
 async def test_a_new_account_lands_on_the_welcome(client, sso_login):

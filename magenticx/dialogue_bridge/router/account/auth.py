@@ -9,6 +9,7 @@ from core.logging import get_logger, set_context
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.database import get_db, upsert_user_from_identity, IdentityConflictError
+from core.database.models import identity_matches
 from schema import (
     AccountListResponse,
     AuthResponse,
@@ -63,9 +64,8 @@ from core.auth.oidc import (
     consume_park_intent,
     consume_reauth_intent,
     consume_reauth_purpose,
-    EntraOIDCError,
-    EntraAccessDeniedError,
 )
+from core.vendors.identity.base import IdentityAccessDeniedError, IdentityError
 from engine.account.step_up import (
     SECRETS_PURPOSE,
     StepUpUnavailableError,
@@ -517,20 +517,21 @@ async def logout_all_accounts(
 
 
 # ---------------------------------------------------------------------------
-# Microsoft Entra ID (OIDC) — federated sign-in alongside username/password
+# Sign-in through the configured identity provider (OIDC) — the only way in
 # ---------------------------------------------------------------------------
 @router.get("/config", status_code=status.HTTP_200_OK)
 async def auth_config() -> dict:
     """Public: which login methods the SPA should offer. No secrets.
 
-    Microsoft is now the only method and settings refuse to boot without it, so
-    this is always ``true`` and the current SPA no longer asks. It stays for one
-    reason: a browser still running the previous SPA — a tab left open across the
-    deploy, or the window where the bridge has rolled and the UI has not — reads
-    it to decide whether to show the Microsoft button. Removing it would hide the
-    only way in from exactly those users.
+    The identity provider is the only method and settings refuse to boot without
+    it, so ``oidcEnabled`` is always ``true``. It stays for one reason: a browser
+    still running the previous SPA — a tab left open across the deploy, or the
+    window where the bridge has rolled and the UI has not — reads it to decide
+    whether to show the sign-in button. Removing it would hide the only way in
+    from exactly those users. ``identityProvider`` names the IdP backend
+    (``entra`` / ``oidc``) so the login page can label the button.
     """
-    return {"oidcEnabled": settings.entra.enabled}
+    return {"oidcEnabled": settings.identity.enabled, "identityProvider": settings.identity.provider}
 
 
 def _with_query(base: str, query: dict) -> str:
@@ -570,14 +571,14 @@ async def oidc_login(
     purpose: Literal["secrets"] | None = None,
     popup: bool = False,
 ) -> RedirectResponse:
-    """Begin the Entra auth-code flow — 302 the browser to Microsoft.
+    """Begin the auth-code flow — 302 the browser to the identity provider.
 
     ``?park=true`` is the "add another account" path. The intent cannot ride along
     with the redirect, so it is stored against the flow's single-use state and
     read back in the callback.
 
     ``?reauth=true`` asks the *signed-in* user to prove it is still them (plan 32:
-    deleting the account needs a recent sign-in). Microsoft is told to ask for the
+    deleting the account needs a recent sign-in). The IdP is told to ask for the
     credentials again, and the callback accepts only the same account.
 
     ``?reauth=true&purpose=secrets`` is the fresh sign-in before managing stored
@@ -590,7 +591,7 @@ async def oidc_login(
     goes in an httpOnly cookie, its hash with the flow. A browser that already
     holds one (a second tab signing in) reuses it, so both tabs' callbacks match.
     """
-    if not settings.entra.enabled:
+    if not settings.identity.enabled:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="SSO is not enabled.")
     if purpose is not None and not reauth:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="A purpose needs reauth=true.")
@@ -616,17 +617,17 @@ async def oidc_login(
             reauth_user_id=reauth_user_id,
             reauth_purpose=reauth_purpose,
         )
-    except EntraOIDCError as exc:
+    except IdentityError as exc:
         logger.error(
             "oidc_login_start_failed",
-            "Failed to start Microsoft sign-in",
+            "Failed to start the sign-in",
             failure_reason="oidc_login_start_failed",
         )
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
-            detail="Could not start Microsoft sign-in. Please try again.",
+            detail="Could not start the sign-in. Please try again.",
         ) from exc
-    # deepcode ignore OR: MSAL's URL on the configured Entra authority
+    # deepcode ignore OR: the identity provider's URL on its configured authority
     redirect = RedirectResponse(auth_uri, status_code=status.HTTP_302_FOUND)
     issue_oidc_binding_cookie(redirect, binding, OIDC_FLOW_TTL_SECONDS)
     return redirect
@@ -637,7 +638,8 @@ async def oidc_callback(
     request: Request,
     db: AsyncSession = Depends(get_db),
 ) -> RedirectResponse:
-    """Entra redirect target: validate the id_token, resolve the user by oid, mint
+    """The IdP's redirect target: validate the id_token, resolve the user by
+    (issuer, subject), mint
     the session cookies, and land the browser in the SPA. The only sign-in path.
 
     On any failure we redirect back to the login screen with an ``sso`` reason
@@ -649,7 +651,7 @@ async def oidc_callback(
 
 
 async def _complete_oidc_callback(request: Request, db: AsyncSession) -> RedirectResponse:
-    if not settings.entra.enabled:
+    if not settings.identity.enabled:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="SSO is not enabled.")
 
     # Read "add another account" first, not just on success. A refusal during
@@ -675,13 +677,13 @@ async def _complete_oidc_callback(request: Request, db: AsyncSession) -> Redirec
             # A failed re-authentication leaves the existing session untouched, so
             # the user is still signed in: land back in the app, not on login.
             return RedirectResponse(
-                _with_query(settings.entra.post_login_redirect, {"reauth": "failed", "reason": reason}),
+                _with_query(settings.identity.post_login_redirect, {"reauth": "failed", "reason": reason}),
                 status_code=status.HTTP_302_FOUND,
             )
         query = {"sso": reason}
         if park_previous:
             query["add"] = "1"
-        base = settings.entra.login_error_redirect
+        base = settings.identity.login_error_redirect
         separator = "&" if "?" in base else "?"
         return RedirectResponse(f"{base}{separator}{urlencode(query)}", status_code=status.HTTP_302_FOUND)
 
@@ -698,34 +700,32 @@ async def _complete_oidc_callback(request: Request, db: AsyncSession) -> Redirec
 
     try:
         identity = await complete_login(dict(request.query_params))
-    except EntraAccessDeniedError:
+    except IdentityAccessDeniedError:
         # Authenticated fine, but not authorized (not in an allowed group) — a
         # deliberate access decision, not a transient failure.
-        logger.warning("oidc_access_denied", "Microsoft user is not authorized to sign in", failure_reason="oidc_access_denied")
+        logger.warning("oidc_access_denied", "The user is not authorized to sign in", failure_reason="oidc_access_denied")
         return _deny("denied")
-    except EntraOIDCError:
-        logger.warning("oidc_callback_rejected", "Microsoft sign-in was rejected", failure_reason="oidc_callback_rejected")
+    except IdentityError:
+        logger.warning("oidc_callback_rejected", "The sign-in was rejected", failure_reason="oidc_callback_rejected")
         return _deny("failed")
 
     if reauth_user_id is not None:
         # Checked BEFORE the user table is touched: a re-authentication as some
-        # other Microsoft account must neither switch accounts nor create one.
+        # other account must neither switch accounts nor create one.
         expected = await load_user(db, reauth_user_id)
-        if expected is None or expected.oidc_subject != identity.subject:
+        if expected is None or not identity_matches(expected, identity):
             logger.warning("oidc_reauth_mismatch", "Re-authentication used a different account", failure_reason="reauth_mismatch")
             return _deny("mismatch")
 
     # First visit = this sign-in creates the account (plan 49): asked before the
     # upsert, which is what would create the row.
-    is_new_account = not await account_exists(db, identity.subject)
+    is_new_account = not await account_exists(db, identity)
     login_time = datetime.now(timezone.utc).replace(tzinfo=None)
     display_name = (identity.claims or {}).get("name")
     try:
         user = await upsert_user_from_identity(
             db,
-            subject=identity.subject,
-            username=identity.username,
-            email=identity.email,
+            identity=identity,
             metadata={
                 "last_login_at": login_time,
                 "full_name": display_name,
@@ -734,13 +734,13 @@ async def _complete_oidc_callback(request: Request, db: AsyncSession) -> Redirec
         )
     except IdentityConflictError:
         # A first-time sign-in whose username or email already belongs to another
-        # account. Refused rather than merged: resolving by oid only is what stops
+        # account. Refused rather than merged: resolving by (issuer, subject) only is what stops
         # a matching email from ever handing over someone else's account.
-        logger.warning("oidc_identity_conflict", "A new Microsoft identity collides with an existing account", failure_reason="oidc_identity_conflict")
+        logger.warning("oidc_identity_conflict", "A new identity collides with an existing account", failure_reason="oidc_identity_conflict")
         return _deny("conflict")
 
     if not user.is_active:
-        logger.warning("oidc_user_inactive", "Authenticated Microsoft user is inactive", user_id=user.id, failure_reason="inactive_user")
+        logger.warning("oidc_user_inactive", "The signed-in user is inactive", user_id=user.id, failure_reason="inactive_user")
         return _deny("disabled")
 
     user.last_login_at = login_time
@@ -751,7 +751,7 @@ async def _complete_oidc_callback(request: Request, db: AsyncSession) -> Redirec
     # browser is parked instead of replaced. The shared finaliser owns the
     # cookies, the device cookie and the refresh-guard registration, so the
     # account switcher sees the same thing either way.
-    target = settings.entra.post_login_redirect
+    target = settings.identity.post_login_redirect
     if reauth_purpose is not None:
         target = _step_up_landing(reauth_purpose, ok=True)
     elif reauth_user_id is not None:
@@ -760,7 +760,7 @@ async def _complete_oidc_callback(request: Request, db: AsyncSession) -> Redirec
     elif is_new_account and not park_previous:
         # A brand-new account opens on the welcome. Fixed config, never from the
         # request. An added (parked) account keeps the usual landing.
-        target = settings.entra.welcome_redirect
+        target = settings.identity.welcome_redirect
     redirect = RedirectResponse(target, status_code=status.HTTP_302_FOUND)
     issued = await finalize_login(
         request,
@@ -780,7 +780,7 @@ async def _complete_oidc_callback(request: Request, db: AsyncSession) -> Redirec
             redirect.headers["location"] = _step_up_landing(reauth_purpose, ok=False, reason="unavailable")
     logger.info(
         "oidc_login_succeeded",
-        "User authenticated via Microsoft Entra",
+        "User signed in through the identity provider",
         added_account=park_previous,
         new_account=is_new_account,
     )

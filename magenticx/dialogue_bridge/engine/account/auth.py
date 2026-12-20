@@ -17,7 +17,7 @@ from sqlalchemy import select, update
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from core.auth.oidc import EntraOIDCError
+from core.vendors.identity.base import AuthIdentity, IdentityError
 from core.auth.parked import (
     ParkedAccountLimit,
     ParkedSessionError,
@@ -35,6 +35,7 @@ from core.auth.session import (
     rotate_session,
 )
 from core.database import SessionLocal, UserTable
+from core.database.models import identity_clause
 from core.settings import settings
 from core.logging import get_logger, set_context
 from schema import AccountSummary
@@ -47,13 +48,13 @@ async def load_user(db: AsyncSession, user_id: str) -> UserTable | None:
     return result.scalar_one_or_none()
 
 
-async def account_exists(db: AsyncSession, subject: str) -> bool:
-    """Whether a user row already carries this Entra ``oid`` (``oidc_subject``).
+async def account_exists(db: AsyncSession, identity: AuthIdentity) -> bool:
+    """Whether a user row already belongs to this identity (``identity_clause``).
 
     Asked by the OIDC callback just before the upsert: ``False`` means this
     sign-in is about to create the account, so it lands on the first-visit
     welcome. One indexed ``SELECT 1``; no row is loaded."""
-    result = await db.execute(select(1).where(UserTable.oidc_subject == subject).limit(1))
+    result = await db.execute(select(1).where(identity_clause(identity)).limit(1))
     return result.scalar_one_or_none() is not None
 
 
@@ -199,15 +200,15 @@ def account_summary(user: UserTable, *, current: bool, expired: bool = False) ->
 
 
 def oidc_redirect_uri(request: Request) -> str:
-    """The browser-facing callback URL registered in the Entra app. Prefer the
-    explicit config (must match Entra exactly); fall back to the forwarded
+    """The browser-facing callback URL registered at the identity provider. Prefer
+    the explicit config (must match the IdP exactly); fall back to the forwarded
     origin behind nginx for local convenience."""
-    if settings.entra.redirect_uri:
-        return settings.entra.redirect_uri
+    if settings.identity.redirect_uri:
+        return settings.identity.redirect_uri
     proto = request.headers.get("x-forwarded-proto", request.url.scheme)
     host = request.headers.get("x-forwarded-host") or request.headers.get("host")
     if not host:
-        raise EntraOIDCError("Cannot determine redirect URI; set ENTRA_REDIRECT_URI.")
+        raise IdentityError("Cannot determine the redirect URI; set the provider's *_REDIRECT_URI.")
     return f"{proto}://{host}/api/v1/auth/oidc/callback"
 
 

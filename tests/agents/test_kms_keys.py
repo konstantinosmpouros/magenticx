@@ -43,13 +43,17 @@ def env(agents_service, monkeypatch):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setenv("KMS_BACKEND", "file")
     monkeypatch.setenv("KMS_DEV_KEY", base64.b64encode(DEV_KEY).decode())
-    kms = importlib.import_module("core.security.kms")
-    get_key_provider = kms.get_key_provider
+    kms = SimpleNamespace(
+        base=importlib.import_module("core.vendors.keys.base"),
+        factory=importlib.import_module("core.vendors.keys.factory"),
+        unwrap=importlib.import_module("core.vendors.keys.unwrap"),
+    )
+    get_key_provider = kms.factory.get_key_provider
     get_key_provider.cache_clear()
-    monkeypatch.setattr(kms, "_sleep", lambda _s: None)
+    monkeypatch.setattr(kms.unwrap, "_sleep", lambda _s: None)
 
     def wrap(plaintext: bytes, purpose: str) -> str:
-        return kms.get_key_provider().encrypt(key_id=KEY_ID, plaintext=plaintext, purpose=purpose)
+        return kms.factory.get_key_provider().encrypt(key_id=KEY_ID, plaintext=plaintext, purpose=purpose)
 
     yield SimpleNamespace(
         kms=kms,
@@ -88,7 +92,7 @@ def test_plaintext_aes_key_path_is_unchanged(env, monkeypatch, tmp_path):
 def test_aes_key_wrapped_for_another_purpose_stops_boot(env, monkeypatch):
     monkeypatch.setenv("LANGGRAPH_AES_KEY_WRAPPED", env.wrap(AES_KEY.encode("utf-8"), "log_redaction_key"))
     monkeypatch.setenv("LANGGRAPH_AES_KEY_KMS_KEY_ID", KEY_ID)
-    with pytest.raises(env.kms.KmsRefusedError):
+    with pytest.raises(env.kms.base.KmsRefusedError):
         env.settings_module.CheckpointerSettings()
 
 
@@ -119,9 +123,9 @@ def test_wrapped_launch_key_wins_as_hex(env, monkeypatch):
 def test_wrapped_key_without_a_provider_stops_boot(env, monkeypatch):
     monkeypatch.setenv("ASYNC_TASKS_LAUNCH_SECRET_WRAPPED", env.wrap(b"k" * 32, "async_launch_key"))
     monkeypatch.setenv("ASYNC_TASKS_LAUNCH_SECRET_KMS_KEY_ID", KEY_ID)
-    env.kms.get_key_provider.cache_clear()
+    env.kms.factory.get_key_provider.cache_clear()
     monkeypatch.delenv("KMS_BACKEND")
-    with pytest.raises(env.kms.KmsConfigError):
+    with pytest.raises(env.kms.base.KmsConfigError):
         env.settings_module.AsyncTasksSettings()
 
 

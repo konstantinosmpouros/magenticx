@@ -37,6 +37,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from pgvector.sqlalchemy import Vector
 
 from core.database.engine import Base, gen_uuid
+from core.vendors.identity.base import AuthIdentity
 
 
 def _nullable_jsonb() -> JSON:
@@ -114,14 +115,18 @@ class AgentTable(Base):
 
 class UserTable(Base):
     __tablename__ = "users"
+    # A sign-in is resolved by (issuer, subject) — see upsert_user_from_identity.
+    # A subject is only unique within its issuer, so the pair is the unique key.
+    __table_args__ = (Index("uq_users_oidc_issuer_subject", "oidc_issuer", "oidc_subject", unique=True),)
 
     id = Column(String, primary_key=True, default=gen_uuid)
     username = Column(String, unique=True, index=True, nullable=False)
-    # The Entra `oid` — the only key a sign-in is resolved by (see
-    # upsert_user_from_identity). Nullable+unique: Postgres allows many NULLs
-    # under a unique index, so rows that have never signed in with Microsoft
-    # never collide.
-    oidc_subject = Column(String, unique=True, index=True, nullable=True)
+    # The IdP's subject: the Entra `oid`, or `sub` at any other OIDC IdP.
+    oidc_subject = Column(String, index=True, nullable=True)
+    # The IdP's issuer (`iss`) the subject belongs to. NULL only on accounts
+    # created by Entra before issuers were recorded (migration 0085); the first
+    # Entra sign-in of such an account fills it in.
+    oidc_issuer = Column(String(512), nullable=True)
     # The Vault entity id from before plan 29 removed username/password login.
     # Nothing reads it any more. Kept deliberately: it is the only record of
     # which row belonged to which Vault account, which is what you need to
@@ -129,11 +134,11 @@ class UserTable(Base):
     # for no functional gain.
     vault_user_id = Column(String, unique=True, index=True, nullable=True)
     # Comma-separated set of login methods this account has used ("vault",
-    # "entra") — observability only. A linked Vault-era row reads "entra,vault".
+    # "entra", "oidc") — observability only. A linked Vault-era row reads "entra,vault".
     auth_providers = Column(String, nullable=True)
 
     email = Column(String, unique=True, index=True, nullable=True)
-    # The name Microsoft sends — refreshed on every sign-in, so never edited.
+    # The name the identity provider sends — refreshed on every sign-in, so never edited.
     display_name = Column(String, nullable=True)
     # The name the user chose in Edit profile. Kept apart from display_name
     # because a sign-in overwrites that one; NULL means "use Microsoft's".
@@ -2046,7 +2051,7 @@ class IdentityConflictError(Exception):
     surfaced as ``?sso=conflict`` — instead of attaching the sign-in to that row:
     an unlinked account whose email happens to match is precisely what a
     takeover by email looks like, so it is never merged automatically. An admin
-    resolves it by setting that row's ``oidc_subject`` deliberately.
+    resolves it by setting that row's ``oidc_issuer`` / ``oidc_subject`` deliberately.
     """
 
 
@@ -2055,31 +2060,60 @@ def _normalize_email(email: str | None) -> str | None:
     return email or None
 
 
+def identity_clause(identity: AuthIdentity):
+    """The SQL condition for the account a verified identity owns.
+
+    ``(issuer, subject)`` — plus, for Entra only, a row with the same ``oid``
+    created before issuers were recorded (``oidc_issuer`` NULL). Every such row
+    came from Entra, so no other IdP can ever claim one.
+    """
+    exact = and_(UserTable.oidc_issuer == identity.issuer, UserTable.oidc_subject == identity.subject)
+    if identity.provider == "entra":
+        return or_(exact, and_(UserTable.oidc_issuer.is_(None), UserTable.oidc_subject == identity.subject))
+    return exact
+
+
+def identity_matches(user: UserTable, identity: AuthIdentity) -> bool:
+    """Whether ``user`` is the account ``identity`` signs in as (same rule as ``identity_clause``)."""
+    if user.oidc_subject != identity.subject:
+        return False
+    if user.oidc_issuer is None:
+        return identity.provider == "entra"
+    return user.oidc_issuer == identity.issuer
+
+
 async def upsert_user_from_identity(
     session: AsyncSession,
     *,
-    subject: str,
-    username: str,
-    email: str | None = None,
+    identity: AuthIdentity,
     metadata: dict | None = None,
 ) -> UserTable:
-    """Resolve the user row for a Microsoft sign-in by its Entra ``oid`` only.
+    """Resolve the user row for a sign-in by its ``(issuer, subject)`` only.
 
-    - **Known oid** → that row; its profile fields are refreshed.
-    - **Unknown oid** → a brand-new row — unless its username or email already
-      belongs to another row, which raises :class:`IdentityConflictError`.
+    - **Known identity** → that row; its profile fields are refreshed. An Entra
+      account from before issuers were recorded gets its issuer filled in.
+    - **Unknown identity** → a brand-new row — unless its username or email
+      already belongs to another row, which raises :class:`IdentityConflictError`.
 
-    Email is deliberately not a lookup key. Microsoft's guidance is to identify
-    a user by ``oid`` (scoped by tenant), because ``email`` and
+    Email is deliberately not a lookup key. Every IdP's guidance is to identify
+    a user by its subject within the issuer, because ``email`` and
     ``preferred_username`` are mutable and not guaranteed unique. The email
     match that used to live here existed only to link Vault-era accounts to
     their Entra logins; plan 29 Phase A1 completed that linking before this
     code shipped, so the step is gone rather than contained.
     """
+    if not identity.issuer or not identity.subject:
+        raise ValueError("A verified identity needs both an issuer and a subject.")
+    subject = identity.subject
+    username = identity.username
+    email = identity.email
     metadata = metadata or {}
     email_norm = _normalize_email(email)
 
-    result = await session.execute(select(UserTable).where(UserTable.oidc_subject == subject))
+    result = await session.execute(
+        # The exact (issuer, subject) row wins over a legacy issuer-less one.
+        select(UserTable).where(identity_clause(identity)).order_by(UserTable.oidc_issuer.is_(None)).limit(1)
+    )
     user: UserTable | None = result.scalar_one_or_none()
 
     if user is None:
@@ -2097,7 +2131,8 @@ async def upsert_user_from_identity(
             username=username,
             email=email_norm,
             oidc_subject=subject,
-            auth_providers="entra",
+            oidc_issuer=identity.issuer,
+            auth_providers=identity.provider,
         )
         session.add(user)
         try:
@@ -2110,8 +2145,11 @@ async def upsert_user_from_identity(
             raise IdentityConflictError("username or email already belongs to another account") from exc
     else:
         providers = {p for p in (user.auth_providers or "").split(",") if p}
-        providers.add("entra")
+        providers.add(identity.provider)
         user.auth_providers = ",".join(sorted(providers))
+        if user.oidc_issuer is None:
+            # An Entra account from before issuers were recorded: adopt it.
+            user.oidc_issuer = identity.issuer
         # Backfill a missing email, but only if no other row holds it: email is
         # unique, and a clash here would otherwise surface at commit as a 500.
         if email_norm and not user.email:
@@ -2121,7 +2159,7 @@ async def upsert_user_from_identity(
             if taken is None:
                 user.email = email_norm
 
-    # Refresh mutable profile fields when Entra supplied them.
+    # Refresh mutable profile fields when the identity provider supplied them.
     for field in ("display_name", "avatar_url", "full_name", "department", "role_title"):
         if metadata.get(field) is not None:
             setattr(user, field, metadata[field])
