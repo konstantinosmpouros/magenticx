@@ -1660,7 +1660,7 @@ class UserProviderTable(Base):
     """One model provider a user configured (plan 47 §4): OpenAI, Anthropic, … or an admin endpoint.
 
     No row means ``not_configured``. The provider's **state is derived, never
-    stored twice** (``engine.account.providers.provider_state``): ``unchecked``
+    stored twice** (``engine.account.providers.records.provider_state``): ``unchecked``
     → ``configured``; ``passed`` + ``enabled`` → ``active``; ``passed`` without
     ``enabled`` → ``validated`` (never turned on) or ``inactive``
     (``disabled_at`` set); ``failed_auth`` → ``broken`` whatever ``enabled``
