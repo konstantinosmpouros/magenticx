@@ -145,9 +145,10 @@ def built(
         captured.update(kwargs)
         return object()
 
-    monkeypatch.setattr(deep_agent_module, "create_deep_agent", fake_create)
-    monkeypatch.setattr(deep_agent_module, "exclude_stock_summarization", lambda _m: None)
-    monkeypatch.setattr(deep_agent_module, "workspace_write_deny", lambda *a, **k: [])
+    build_module = importlib.import_module("harness.abstractions.deep_agent_build")
+    monkeypatch.setattr(build_module, "create_deep_agent", fake_create)
+    monkeypatch.setattr(build_module, "exclude_stock_summarization", lambda _m: None)
+    monkeypatch.setattr(build_module, "workspace_write_deny", lambda *a, **k: [])
     # The baseline and the locked set are read by the gates module, which owns
     # the layer order; deep_agent only hands it the agent's own map.
     monkeypatch.setattr(gates_module, "builtin_hitl_defaults", lambda: {"write_file": True})

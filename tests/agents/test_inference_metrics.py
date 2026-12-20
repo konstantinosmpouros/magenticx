@@ -38,7 +38,7 @@ from langgraph.errors import GraphInterrupt
 from langgraph.graph import END, START
 from langgraph.types import Command
 
-from harness.abstractions import deep_agent as deep_agent_module
+from harness.abstractions import deep_agent_build as deep_agent_build_module
 from harness.abstractions.deep_agent import DeepAgent
 from harness.abstractions.langgraph_agent import LangGraphAgent
 from harness.agui.emitter import AGUIEmitter, encode
@@ -464,7 +464,7 @@ class _BareDeepAgent(DeepAgent):
 @pytest.mark.parametrize("path", [(), ("general-purpose",), ("researcher",), ("writer",)])
 def test_build_deep_agent_guarantees_it_on_the_agent_and_every_task_node(monkeypatch, path):
     captured: dict[str, Any] = {}
-    monkeypatch.setattr(deep_agent_module, "create_deep_agent", lambda **kwargs: captured.update(kwargs))
+    monkeypatch.setattr(deep_agent_build_module, "create_deep_agent", lambda **kwargs: captured.update(kwargs))
     agent = _BareDeepAgent()
     monkeypatch.setattr(agent, "_build_composite_backend", lambda: None)
     if path:

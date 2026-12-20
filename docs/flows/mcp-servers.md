@@ -413,7 +413,7 @@ Async sub-agent tasks (plan 41) and workflow runs (plan 38) outlive the request 
 | Key fact | Value / detail |
 | --- | --- |
 | Route | `POST /v1/internal/credentials` — `require_internal_caller` + mTLS, denied at the nginx edge (`/api/v1/internal/`). Body `{user_id, task_id}` or `{user_id, workflow_run_id}` |
-| Callers | `task_mcp_tools` in `harness/async_tasks/runner.py` (once per task run) and the workflow Tool node (`_call_mcp`, per call), both through `fetch_background_mcp_access` (`BRIDGE_CREDENTIALS_PATH`), which makes no call at all when MCP is off on `agents`. A task's model keys come from the same route through `fetch_background_provider_credentials` (`task_provider_credentials`) |
+| Callers | `task_mcp_tools` in `harness/async_tasks/run_context.py` (once per task run) and the workflow Tool node (`_call_mcp`, per call), both through `fetch_background_mcp_access` (`BRIDGE_CREDENTIALS_PATH`), which makes no call at all when MCP is off on `agents`. A task's model keys come from the same route through `fetch_background_provider_credentials` (`task_provider_credentials`) |
 | Live task | Its mirror row (`conversation_tasks`) belongs to that user and is not settled. The mirror is written from the `tasks:status` Redis stream, so an unknown task id is looked up again for up to `MCP_CREDENTIALS_TASK_WAIT_SECONDS` (3 s) |
 | Live workflow run | `workflow_runs.status` is `queued`, `running` or `waiting`, and the run is that user's |
 | Anything else | 404 — the same for an unknown, settled or foreign id, so the route cannot probe ids (`mcp_credentials_refused`) |

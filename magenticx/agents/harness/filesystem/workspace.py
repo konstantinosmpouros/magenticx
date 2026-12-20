@@ -40,10 +40,11 @@ from harness.conversation_files.paths import (
 from harness.filesystem.scratch_backend import BranchScratchBackend
 from harness.filesystem.scratch_store import BranchScratchStore
 from harness.memory import AgentMemoryStore, get_memory_pool
-# Bound as a module, resolved at call time: the skill store imports
+# Bound as modules, resolved at call time: the skill store imports
 # `harness.filesystem` (for the legacy catalogue path) while this package is
-# still initialising, so a `from ... import` of its names here is a cycle.
+# still initialising, so a `from ... import` of their names here is a cycle.
 import harness.skill_registry.store as skill_store
+import harness.skill_registry.tables.rows as skill_rows
 
 
 # Write-deny rules over the built-in filesystem tools, shared by every deep agent.
@@ -247,7 +248,7 @@ def build_workspace_backend(
             # write, hash or reconcile.
             "/skills/": StoreBackend(
                 store=skill_store.SkillStore(get_memory_pool()),
-                namespace=lambda _rt: (user_id, agent_slug, skill_store.TIER_ASSIGNED),
+                namespace=lambda _rt: (user_id, agent_slug, skill_rows.TIER_ASSIGNED),
             ),
             # One route for the whole conversation (uploads included), so a
             # grep from the root sees each file once.
@@ -278,7 +279,7 @@ def build_workspace_backend(
             routes["/default_skills/"] = StoreBackend(
                 store=skill_store.SkillStore(get_memory_pool()),
                 namespace=lambda _rt: (
-                    user_id, agent_slug, skill_store.TIER_DECLARED, *declared_skills
+                    user_id, agent_slug, skill_rows.TIER_DECLARED, *declared_skills
                 ),
             )
         if reference_dir is not None:

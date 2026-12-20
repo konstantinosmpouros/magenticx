@@ -38,7 +38,8 @@ from core.logging import get_logger
 from harness.agent_registry.store import AgentDefinitionStore
 from harness.memory.pool import get_memory_pool
 from harness.skill_registry.remote import get_source, upstream_url
-from harness.skill_registry.store import POOL_TYPE_REMOTE, SkillStore
+from harness.skill_registry.store import SkillStore
+from harness.skill_registry.tables.rows import POOL_TYPE_REMOTE
 from harness.workflows.header_secrets import scrub_spec
 from harness.workflows.snapshots import WorkflowTestStore
 from harness.workflows.store import WorkflowStore

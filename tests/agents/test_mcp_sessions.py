@@ -628,7 +628,7 @@ async def test_mcp_off_never_asks_the_bridge(m, monkeypatch):
 
 
 async def test_a_task_run_opens_the_fetched_bundle_and_stores_nothing(agents_service, monkeypatch):
-    runner = importlib.import_module("harness.async_tasks.runner")
+    run_context = importlib.import_module("harness.async_tasks.run_context")
     fetched = object()
     asked: list[dict] = []
     opened: list = []
@@ -642,10 +642,10 @@ async def test_a_task_run_opens_the_fetched_bundle_and_stores_nothing(agents_ser
         opened.append(bundle)
         yield SimpleNamespace(tools=[], entries=[], available=False)
 
-    monkeypatch.setattr(runner, "fetch_background_mcp_access", fake_fetch)
-    monkeypatch.setattr(runner, "open_mcp_sessions", fake_open)
+    monkeypatch.setattr(run_context, "fetch_background_mcp_access", fake_fetch)
+    monkeypatch.setattr(run_context, "open_mcp_sessions", fake_open)
     task = {"task_id": "task-9", "user_id": "u9", "context": {"interactive": True}}
-    async with runner.task_mcp_tools(task):
+    async with run_context.task_mcp_tools(task):
         pass
     assert asked == [{"user_id": "u9", "task_id": "task-9"}]
     assert opened == [fetched]

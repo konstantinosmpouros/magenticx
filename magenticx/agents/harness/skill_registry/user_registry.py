@@ -54,13 +54,13 @@ from harness.skill_registry.remote.client import RemoteSkillClient
 from harness.skill_registry.sections import section_of
 from harness.skill_registry.remote.fetch import RemoteFiles
 from harness.skill_registry.remote.sources import RemoteSource
-from harness.skill_registry.store import (
+from harness.skill_registry.store import SkillStore
+from harness.skill_registry.tables.catalogue_search import catalogue_query_terms
+from harness.skill_registry.tables.rows import (
     POOL_TYPE_CUSTOM,
     POOL_TYPE_GLOBAL,
     POOL_TYPE_REMOTE,
     SKILL_ENTRY_FILE,
-    SkillStore,
-    catalogue_query_terms,
 )
 from schema import (
     CatalogueSearchPage,

@@ -17,11 +17,11 @@ from deepagents.middleware.summarization import SummarizationMiddleware
 from langchain_core.messages import AIMessage, HumanMessage
 from langgraph.types import Command
 
-import harness.abstractions.deep_agent as deep_agent_module
+import harness.abstractions.deep_agent_prompt as deep_agent_prompt_module
 from harness.abstractions.base_agent import BaseAgent
 from harness.abstractions.deep_agent import DeepAgent
 from harness.async_tasks.notification import build_notification, to_human_message
-from harness.async_tasks.runner import task_context
+from harness.async_tasks.run_context import task_context
 from harness.async_tasks.token import InheritedContext
 from harness.middlewares.summarization import ConfigurableSummarizationMiddleware, summary_input
 from harness.prompt_engineering import compose_system_prompt, compose_task_prompt
@@ -202,7 +202,7 @@ async def _drain(agent: DeepAgent, payload: dict[str, Any], command: Any = None)
 
 
 async def test_a_run_s_new_message_carries_the_line_in_the_user_s_zone(captured, monkeypatch):
-    monkeypatch.setattr(deep_agent_module, "datetime", _FrozenClock)
+    monkeypatch.setattr(deep_agent_prompt_module, "datetime", _FrozenClock)
     agent = _agent({"time_zone": "Europe/Athens", "locale": "el-GR"})
     await _drain(agent, {"messages": [{"role": "user", "content": "plans for tonight?"}]})
     [(payload, command)] = captured
@@ -214,7 +214,7 @@ async def test_a_run_s_new_message_carries_the_line_in_the_user_s_zone(captured,
 
 
 async def test_a_bad_zone_falls_back_to_utc(captured, monkeypatch):
-    monkeypatch.setattr(deep_agent_module, "datetime", _FrozenClock)
+    monkeypatch.setattr(deep_agent_prompt_module, "datetime", _FrozenClock)
     await _drain(_agent({"time_zone": "Nowhere/Land", "locale": "<script>"}), {"messages": [{"role": "user", "content": "hi"}]})
     assert captured[0][0]["messages"][-1]["content"] == "<context>Sent Saturday, 5 December 2026, 16:42 UTC</context>\n\nhi"
 
@@ -229,7 +229,7 @@ async def test_a_hitl_resume_adds_no_line(captured):
 async def test_the_system_prompt_is_identical_minutes_apart(monkeypatch, captured):
     # Two runs of the same agent, the clock moved on: the system prompt (the
     # cached prefix) is byte-identical and names no time at all.
-    monkeypatch.setattr(deep_agent_module, "datetime", _FrozenClock)
+    monkeypatch.setattr(deep_agent_prompt_module, "datetime", _FrozenClock)
     agent = _agent({"time_zone": "Europe/Athens", "locale": "el-GR"})
     first = compose_system_prompt("x", agent.prompt_context())
     _FrozenClock.current = datetime(2026, 12, 5, 16, 49, tzinfo=timezone.utc)
@@ -246,7 +246,7 @@ async def test_the_system_prompt_is_identical_minutes_apart(monkeypatch, capture
 
 
 async def test_a_background_task_s_brief_is_stamped_in_the_inherited_zone(captured, monkeypatch):
-    monkeypatch.setattr(deep_agent_module, "datetime", _FrozenClock)
+    monkeypatch.setattr(deep_agent_prompt_module, "datetime", _FrozenClock)
     inherited = _agent({"time_zone": "Europe/Athens", "locale": "el-GR"})._inherited_context()
     assert (inherited.time_zone, inherited.locale) == ("Europe/Athens", "el-GR")
     task = {

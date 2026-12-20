@@ -51,7 +51,8 @@ from harness.skill_registry.remote.sources import (
     risk_refusal,
 )
 from harness.skill_registry.platform import PLATFORM_REFUSAL, platform_skills
-from harness.skill_registry.store import CatalogueEntry, SkillStore
+from harness.skill_registry.store import SkillStore
+from harness.skill_registry.tables.rows import CatalogueEntry
 
 logger = get_logger(__name__)
 
