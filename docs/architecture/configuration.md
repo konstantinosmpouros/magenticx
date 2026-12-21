@@ -136,9 +136,10 @@ Required: `OIDC_ISSUER` + `OIDC_CLIENT_ID` + `OIDC_CLIENT_SECRET` for `oidc`; fo
 | `OIDC_CLIENT_ID` | `None` | The client id registered at the IdP. |
 | `OIDC_CLIENT_SECRET` | (secret) | Client secret (file-backed via `OIDC_CLIENT_SECRET_FILE`). |
 | `OIDC_REDIRECT_URI` | `None` | Exact registered callback URL (`…/api/v1/auth/oidc/callback`). Falls back to forwarded-origin derivation if unset. |
-| `OIDC_ALLOWED_GROUPS` | `None` | Comma-separated group values allowed to sign in, matched against `OIDC_GROUPS_CLAIM`. This or `OIDC_ALLOWED_EMAILS` must be set, or the bridge refuses to boot. |
+| `OIDC_ALLOWED_GROUPS` | `None` | Comma-separated group values allowed to sign in, matched against `OIDC_GROUPS_CLAIM`. This, `OIDC_ALLOWED_EMAILS` or `OIDC_ACCESS_BY_IDP` must be set, or the bridge refuses to boot. |
 | `OIDC_ALLOWED_EMAILS` | `None` | Comma-separated emails or `@domain`s allowed to sign in; only a verified email matches. For IdPs with no groups claim (Google). |
 | `OIDC_DISCOVERY_URL` | `None` | The discovery document's URL when it is not `<issuer>/.well-known/openid-configuration` (OCI Identity Domains). It must still name `OIDC_ISSUER`. https only. |
+| `OIDC_ACCESS_BY_IDP` | `false` | `true`: the IdP itself decides who signs in (it issues tokens only to the users assigned to the app — OCI Identity Domains "Enforce grants as authorization"), so no list is needed; a list set beside it still narrows. Only for an IdP whose users are ours alone, never Google or a self-service pool. Dennis sets it for `oracle`. |
 | `OIDC_REAUTH_PROMPT` | `login` | How a re-authentication asks again: `login` sends `prompt=login` + `max_age`; `omit` sends `max_age` alone (Google rejects `prompt=login`). `auth_time` is checked either way. |
 | `OIDC_GROUPS_CLAIM` | `groups` | The id_token claim that carries the groups. |
 | `OIDC_SCOPES` | `openid profile email` | Requested scopes; must include `openid`. |
