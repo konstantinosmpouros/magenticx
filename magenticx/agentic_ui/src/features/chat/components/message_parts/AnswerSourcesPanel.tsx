@@ -1,24 +1,18 @@
 import { useTranslation } from "react-i18next";
-import { useState } from "react";
-import { BookOpen, ChevronDown, CircleHelp } from "lucide-react";
+import { BookOpen, CircleHelp } from "lucide-react";
 
 import type { AnswerSources } from "@/features/chat/lib/answerSources";
-import { citationHostname, plainSnippet } from "@/shared/lib/citations";
-import { isHttpUrl } from "@/shared/lib/schemas";
-import type { CitationSource } from "@/shared/lib/types";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/shared/ui/sheet";
-import { SiteIcon } from "@/shared/ui/site-icon";
+import { SourcesList } from "./SourcesList";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/shared/ui/tooltip";
 
 // The Sources panel of one answer (plan 42), opened from the answer's "More"
 // menu: built like the Plan and Sub-agents panels (RunSidePanels) on the same
 // Sheet. First the sources the answer's text points at, with no heading; then
 // a "More" section, always titled, with the other pages its runs found — the
-// first few shown and a long tail behind "N more". Which source falls where:
+// first few shown and a long tail behind "N more" (the list is `SourcesList`,
+// shared with Deep research's Sources tab). Which source falls where:
 // lib/answerSources.
-
-/** How many of the "More" sources show before the "N more" button. */
-const MORE_VISIBLE = 8;
 
 type AnswerSourcesPanelProps = {
   sources: AnswerSources;
@@ -69,83 +63,9 @@ export function AnswerSourcesPanel({ sources, open, onOpenChange }: AnswerSource
           <SheetDescription className="sr-only">{t("sources.description")}</SheetDescription>
         </SheetHeader>
         <div className="scrollbar-muted min-h-0 flex-1 overflow-y-auto px-3 py-3">
-          <AnswerSourcesBody sources={sources} />
+          <SourcesList sources={sources} />
         </div>
       </SheetContent>
     </Sheet>
-  );
-}
-
-function AnswerSourcesBody({ sources }: { sources: AnswerSources }) {
-  const { t } = useTranslation("chat");
-  const [expanded, setExpanded] = useState(false);
-  const { cited, more } = sources;
-  const shownMore = expanded ? more : more.slice(0, MORE_VISIBLE);
-  const hidden = more.length - shownMore.length;
-
-  if (!cited.length && !more.length) {
-    return <p className="px-2 text-sm text-muted-foreground">{t("sources.none")}</p>;
-  }
-  return (
-    <div className="space-y-6">
-      {cited.length ? <SourceRows sources={cited} label={t("sources.cited")} /> : null}
-      {more.length ? (
-        // Its own section, always titled: the other pages the answer's runs read.
-        <section aria-labelledby="answer-sources-more" className="space-y-1.5">
-          <h3 id="answer-sources-more" className="px-2 text-sm font-semibold text-foreground">
-            {t("sources.more")}
-          </h3>
-          <SourceRows sources={shownMore} label={t("sources.moreSources")} />
-          {hidden > 0 ? (
-            <button
-              type="button"
-              onClick={() => setExpanded(true)}
-              className="ml-1 inline-flex h-9 items-center gap-1 rounded-md px-2 text-sm font-medium text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground focus-ring [@media(hover:none)]:h-11"
-            >
-              {t("sources.hiddenMore", { count: hidden })}
-              <ChevronDown className="h-4 w-4" aria-hidden="true" />
-            </button>
-          ) : null}
-        </section>
-      ) : null}
-    </div>
-  );
-}
-
-function SourceRows({ sources, label }: { sources: CitationSource[]; label: string }) {
-  return (
-    <ul aria-label={label} className="space-y-0.5">
-      {sources.map((source) => (
-        <SourceRow key={source.id} source={source} />
-      ))}
-    </ul>
-  );
-}
-
-function SourceRow({ source }: { source: CitationSource }) {
-  if (!isHttpUrl(source.url)) return null;
-  const host = citationHostname(source.url);
-  return (
-    // The title's link stretches over the whole row (after:inset-0): one
-    // large target, one link for a screen reader.
-    <li className="relative rounded-lg px-2 py-2.5 transition-colors duration-150 hover:bg-muted/60 has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-ring">
-      <div className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
-        <SiteIcon site={source.url} size={14} />
-        <span className="truncate">{host}</span>
-      </div>
-      <a
-        href={source.url}
-        target="_blank"
-        rel="noopener noreferrer nofollow"
-        className="mt-1 line-clamp-2 text-sm font-semibold leading-snug text-foreground outline-none after:absolute after:inset-0 after:rounded-lg after:content-['']"
-      >
-        {source.title || host}
-      </a>
-      {source.snippet ? (
-        <p className="mt-0.5 line-clamp-2 text-xs leading-relaxed text-muted-foreground">
-          {plainSnippet(source.snippet)}
-        </p>
-      ) : null}
-    </li>
   );
 }

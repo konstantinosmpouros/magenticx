@@ -1414,7 +1414,6 @@
       "steps": "Búsquedas y lecturas",
       "nothingYet": "Nada todavía.",
       "log": "Registro de la investigación",
-      "noSources": "Aún no hay fuentes.",
       "budgetHint": "Los fija la profundidad que elegiste, nunca el modelo.",
       "running": "Investigando ahora",
       "close": "Cerrar detalles",
@@ -1424,8 +1423,7 @@
       "blockedLine_many": "{{count}} bloqueados por tu configuración.",
       "blockedLine_other": "{{count}} bloqueados por tu configuración.",
       "blockedSettings": "Ajustes de investigación",
-      "citedAs": "Citado como [{{number}}] en el informe",
-      "opensInNewTab": "(se abre en una pestaña nueva)"
+      "citedAs": "Citado como [{{number}}] en el informe"
     },
     "line": {
       "stoppedKept": "Detenida · borrador conservado",

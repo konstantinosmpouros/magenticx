@@ -13,9 +13,10 @@
  * - **Plan**: the plan's questions with their status, and the user's note;
  * - **Activity**: the answer's search and read steps (the chat's own tool
  *   rows, `TimelineToolItem`: open one for its pages) and the research log;
- * - **Sources**: one card per source — site logo, domain, trust tier and the
- *   report's citation number, the full title, a short excerpt — the cited
- *   ones first; then one quiet line for what the user's lists blocked;
+ * - **Sources**: the answer's own Sources list (`SourcesList`, as in its
+ *   Sources panel) with the report's citation number and the trust tier on
+ *   each row — cited first, the rest under "More" by tier — then one quiet
+ *   line for what the user's lists blocked;
  * - **Budget**: every meter against the depth's limits.
  */
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
@@ -31,7 +32,8 @@ import { UnderlineTabs } from "@/shared/ui/underline-tabs";
 import { requestOpenSettings } from "@/shared/lib/consts";
 import { SiteIcon } from "@/shared/ui/site-icon";
 import { TimelineToolItem } from "./CoTBlock";
-import { BudgetMeter, ResearchPlanRows, ResearchSourceCard } from "./ResearchParts";
+import { BudgetMeter, ResearchPlanRows, ResearchSourceMeta } from "./ResearchParts";
+import { SourcesList } from "./SourcesList";
 import {
   answerSources,
   depthLabel,
@@ -99,6 +101,12 @@ export function ResearchDetails({
   const sources = answerSources(timeline);
   const steps = researchToolSteps(timeline);
   const rows = researchSourceRows(block, sources);
+  const rowById = new Map(rows.map((row) => [row.source.id, row]));
+  // Cited first (by their number in the report), then the rest by tier: the list's "More".
+  const sourceList = {
+    cited: rows.filter((row) => row.number !== null).map((row) => row.source),
+    more: rows.filter((row) => row.number === null).map((row) => row.source),
+  };
   const report = block.report;
   const exhausted = report?.exhaustedBy ?? block.exhaustedBy;
 
@@ -240,30 +248,31 @@ export function ResearchDetails({
       </>
     );
   } else if (tab === "sources") {
+    // The answer's own Sources list, with research's number and tier on each row.
     panel = (
-      <>
-        {rows.length ? (
-          <ul className="space-y-2" aria-label={t("research.details.tabs.sources")} data-testid="research-sources">
-            {rows.map((row) => (
-              <ResearchSourceCard key={row.source.id} row={row} />
-            ))}
-          </ul>
-        ) : (
-          <p className={EMPTY}>{t("research.details.noSources")}</p>
-        )}
-        {block.blocked ? (
-          <p className="text-[12px] text-muted-foreground" data-testid="research-blocked">
-            {t("research.details.blockedLine", { count: block.blocked })}{" "}
-            <button
-              type="button"
-              onClick={() => requestOpenSettings(RESEARCH_SETTINGS_TAB)}
-              className="touch-hit relative rounded text-primary underline-offset-2 hover:underline focus-ring"
-            >
-              {t("research.details.blockedSettings")}
-            </button>
-          </p>
-        ) : null}
-      </>
+      <div className="-mx-2" data-testid="research-sources">
+        <SourcesList
+          sources={sourceList}
+          meta={(source) => {
+            const row = rowById.get(source.id);
+            return row ? <ResearchSourceMeta row={row} /> : null;
+          }}
+          footer={
+            block.blocked ? (
+              <p className="px-2 text-xs text-muted-foreground" data-testid="research-blocked">
+                {t("research.details.blockedLine", { count: block.blocked })}{" "}
+                <button
+                  type="button"
+                  onClick={() => requestOpenSettings(RESEARCH_SETTINGS_TAB)}
+                  className="touch-hit relative rounded text-primary underline-offset-2 hover:underline focus-ring"
+                >
+                  {t("research.details.blockedSettings")}
+                </button>
+              </p>
+            ) : null
+          }
+        />
+      </div>
     );
   } else {
     const meters = researchMeters(block, true);

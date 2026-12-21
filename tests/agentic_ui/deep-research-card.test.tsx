@@ -302,7 +302,7 @@ describe("the details sheet", () => {
     expect(within(sheet).getByText("Standard")).toBeInTheDocument();
   });
 
-  it("lists one card per source, cited first with its number, a quiet blocked line, and shows the log", async () => {
+  it("lists the sources as the answer's Sources panel does, cited first with their number and tier, then the log", async () => {
     const withSnippet = sources({ ...SOURCE_B, snippet: "The Commission proposed a delay." });
     const report = custom("RESEARCH_REPORT", { ...(REPORT.value as object), citedIds: ["bbb222"] });
     renderCard([...RUNNING, withSnippet, report], "completed");
@@ -311,15 +311,19 @@ describe("the details sheet", () => {
     );
     const sheet = await screen.findByTestId("research-details");
     fireEvent.click(within(sheet).getByRole("tab", { name: /Sources/ }));
-    const cards = within(sheet).getAllByTestId("research-source");
-    // The cited one first, numbered as in the report; then the rest by tier, unnumbered.
-    expect(cards.map((card) => card.getAttribute("data-cited"))).toEqual(["true", "false", "false"]);
-    expect(cards[0]).toHaveTextContent("reuters.com·Reputable·[1]");
-    expect(within(cards[0]).getByTestId("research-source-excerpt")).toHaveTextContent("“The Commission proposed a delay.”");
-    expect(cards[1]).toHaveTextContent("eur-lex.europa.eu·Primary");
-    // No snippet, no excerpt line: never an invented one.
-    expect(within(cards[1]).queryByTestId("research-source-excerpt")).toBeNull();
-    const link = within(cards[0]).getByRole("link");
+    // The same list as an answer's Sources panel: cited rows with no heading, then "More".
+    const cited = within(sheet).getByRole("list", { name: "Sources of this answer" });
+    const rows = within(cited).getAllByTestId("source-row");
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toHaveTextContent("reuters.com· [1]Cited as [1] in the report· Reputable");
+    expect(rows[0]).toHaveTextContent("The Commission proposed a delay.");
+    const more = within(within(sheet).getByRole("region", { name: "More" })).getAllByTestId("source-row");
+    // The rest by tier, unnumbered; no snippet, no excerpt line.
+    expect(more.map((row) => row.textContent)).toEqual([
+      expect.stringMatching(/^eur-lex\.europa\.eu· PrimaryAI Act$/),
+      expect.stringMatching(/^blog\.example\.com· OtherA blog$/),
+    ]);
+    const link = within(rows[0]).getByRole("link");
     expect(link).toHaveAttribute("href", SOURCE_B.url);
     expect(link).toHaveAttribute("target", "_blank");
     expect(link.getAttribute("rel")).toContain("noopener");

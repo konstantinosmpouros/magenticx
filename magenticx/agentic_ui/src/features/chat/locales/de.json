@@ -1366,7 +1366,6 @@
       "steps": "Suchen und Lesen",
       "nothingYet": "Noch nichts.",
       "log": "Rechercheprotokoll",
-      "noSources": "Noch keine Quellen.",
       "budgetHint": "Durch die gewählte Tiefe festgelegt, nie vom Modell.",
       "running": "Recherchiert gerade",
       "close": "Details schließen",
@@ -1375,8 +1374,7 @@
       "blockedLine_one": "{{count}} durch deine Einstellungen blockiert.",
       "blockedLine_other": "{{count}} durch deine Einstellungen blockiert.",
       "blockedSettings": "Recherche-Einstellungen",
-      "citedAs": "Im Bericht als [{{number}}] zitiert",
-      "opensInNewTab": "(öffnet in neuem Tab)"
+      "citedAs": "Im Bericht als [{{number}}] zitiert"
     },
     "line": {
       "stoppedKept": "Gestoppt · Entwurf behalten",

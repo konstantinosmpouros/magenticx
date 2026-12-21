@@ -1414,7 +1414,6 @@
       "steps": "Ricerche e letture",
       "nothingYet": "Ancora niente.",
       "log": "Registro della ricerca",
-      "noSources": "Ancora nessuna fonte.",
       "budgetHint": "Fissati dalla profondità che hai scelto, mai dal modello.",
       "running": "Ricerca in corso",
       "close": "Chiudi dettagli",
@@ -1424,8 +1423,7 @@
       "blockedLine_many": "{{count}} bloccati dalle tue impostazioni.",
       "blockedLine_other": "{{count}} bloccati dalle tue impostazioni.",
       "blockedSettings": "Impostazioni ricerca",
-      "citedAs": "Citato come [{{number}}] nel report",
-      "opensInNewTab": "(si apre in una nuova scheda)"
+      "citedAs": "Citato come [{{number}}] nel report"
     },
     "line": {
       "stoppedKept": "Interrotta · bozza conservata",

@@ -1366,7 +1366,6 @@
       "steps": "Searches and reads",
       "nothingYet": "Nothing yet.",
       "log": "Research log",
-      "noSources": "No sources yet.",
       "budgetHint": "Set by the depth you chose, never by the model.",
       "running": "Researching now",
       "close": "Close details",
@@ -1375,8 +1374,7 @@
       "blockedLine_one": "{{count}} blocked by your settings.",
       "blockedLine_other": "{{count}} blocked by your settings.",
       "blockedSettings": "Research settings",
-      "citedAs": "Cited as [{{number}}] in the report",
-      "opensInNewTab": "(opens in a new tab)"
+      "citedAs": "Cited as [{{number}}] in the report"
     },
     "line": {
       "stoppedKept": "Stopped · draft kept",

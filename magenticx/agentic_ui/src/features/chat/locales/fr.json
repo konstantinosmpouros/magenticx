@@ -1414,7 +1414,6 @@
       "steps": "Recherches et lectures",
       "nothingYet": "Rien pour l'instant.",
       "log": "Journal de recherche",
-      "noSources": "Pas encore de sources.",
       "budgetHint": "Fixé par la profondeur choisie, jamais par le modèle.",
       "running": "Recherche en cours",
       "close": "Fermer les détails",
@@ -1424,8 +1423,7 @@
       "blockedLine_many": "{{count}} bloqués par vos paramètres.",
       "blockedLine_other": "{{count}} bloqués par vos paramètres.",
       "blockedSettings": "Paramètres de recherche",
-      "citedAs": "Cité comme [{{number}}] dans le rapport",
-      "opensInNewTab": "(s'ouvre dans un nouvel onglet)"
+      "citedAs": "Cité comme [{{number}}] dans le rapport"
     },
     "line": {
       "stoppedKept": "Arrêtée · brouillon conservé",
