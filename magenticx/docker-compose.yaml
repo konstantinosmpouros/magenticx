@@ -260,7 +260,9 @@ services:
       - OIDC_CLIENT_SECRET=${OIDC_CLIENT_SECRET:-}
       - OIDC_REDIRECT_URI=${OIDC_REDIRECT_URI:-}
       - OIDC_ALLOWED_GROUPS=${OIDC_ALLOWED_GROUPS:-}
+      - OIDC_ALLOWED_EMAILS=${OIDC_ALLOWED_EMAILS:-}
       - OIDC_LABEL=${OIDC_LABEL:-}
+      - OIDC_BRAND=${OIDC_BRAND:-}
       # Session-JWT signing (plan 29). Local dev signs with a file key because a
       # laptop cannot reach OCI KMS and must never hold the production API key;
       # Dennis signs in an HSM (`oci`), and a test fails CI if it ever selects `file`.

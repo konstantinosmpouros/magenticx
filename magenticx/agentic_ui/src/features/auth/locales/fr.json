@@ -48,6 +48,8 @@
     "language": "Langue",
     "options": "Options de connexion",
     "loadingOptions": "Chargement des options de connexion",
+    "moreOptions": "Autres options de connexion ({{count}})",
+    "fewerOptions": "Moins d’options de connexion",
     "signInWith": "Se connecter avec {{label}}",
     "signInSso": "Se connecter par authentification unique",
     "redirectingTo": "Redirection vers {{label}}…",

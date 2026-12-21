@@ -23,14 +23,17 @@ SIGN_IN_PROVIDER_PATTERN = r"^[a-z][a-z0-9_]{0,31}$"
 SIGN_IN_METHOD_ID_PATTERN = r"^[0-9a-fA-F-]{36}$"
 
 ProviderKindOut = Literal["entra", "oidc"]
+#: Whose sign-in button a provider gets (its logo and face); ``None`` is neutral.
+ProviderBrandOut = Literal["microsoft", "keycloak", "authentik", "zitadel", "authelia", "google", "aws", "oracle"]
 
 
 class SignInProviderOut(BaseModel):
-    """One configured identity provider: its id, button label and kind."""
+    """One configured identity provider: its id, button label, kind and brand."""
 
     id: str
     label: str
     kind: ProviderKindOut
+    brand: Optional[ProviderBrandOut] = None
 
 
 class SignInMethodOut(BaseModel):
@@ -42,6 +45,7 @@ class SignInMethodOut(BaseModel):
     provider: str
     label: str
     kind: Optional[ProviderKindOut] = None
+    brand: Optional[ProviderBrandOut] = None
     email: Optional[str] = None
     primary: bool
     created_at: Optional[UTCDateTime] = Field(default=None, alias="createdAt")

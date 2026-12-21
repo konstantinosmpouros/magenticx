@@ -136,12 +136,16 @@ Required: `OIDC_ISSUER` + `OIDC_CLIENT_ID` + `OIDC_CLIENT_SECRET` for `oidc`; fo
 | `OIDC_CLIENT_ID` | `None` | The client id registered at the IdP. |
 | `OIDC_CLIENT_SECRET` | (secret) | Client secret (file-backed via `OIDC_CLIENT_SECRET_FILE`). |
 | `OIDC_REDIRECT_URI` | `None` | Exact registered callback URL (`…/api/v1/auth/oidc/callback`). Falls back to forwarded-origin derivation if unset. |
-| `OIDC_ALLOWED_GROUPS` | `None` | Comma-separated group values allowed to sign in, matched against `OIDC_GROUPS_CLAIM`. Empty = no restriction (enforced fail-closed). |
+| `OIDC_ALLOWED_GROUPS` | `None` | Comma-separated group values allowed to sign in, matched against `OIDC_GROUPS_CLAIM`. This or `OIDC_ALLOWED_EMAILS` must be set, or the bridge refuses to boot. |
+| `OIDC_ALLOWED_EMAILS` | `None` | Comma-separated emails or `@domain`s allowed to sign in; only a verified email matches. For IdPs with no groups claim (Google). |
+| `OIDC_DISCOVERY_URL` | `None` | The discovery document's URL when it is not `<issuer>/.well-known/openid-configuration` (OCI Identity Domains). It must still name `OIDC_ISSUER`. https only. |
+| `OIDC_REAUTH_PROMPT` | `login` | How a re-authentication asks again: `login` sends `prompt=login` + `max_age`; `omit` sends `max_age` alone (Google rejects `prompt=login`). `auth_time` is checked either way. |
 | `OIDC_GROUPS_CLAIM` | `groups` | The id_token claim that carries the groups. |
 | `OIDC_SCOPES` | `openid profile email` | Requested scopes; must include `openid`. |
 | `OIDC_TOKEN_AUTH_METHOD` | `client_secret_basic` | How the client authenticates at the token endpoint: `client_secret_basic` or `client_secret_post`. |
 | `OIDC_TIMEOUT_SECONDS` | `10.0` | Timeout of every call to the IdP (discovery, JWKS, token). 1 … 60. |
 | `OIDC_LABEL` | `None` | The sign-in button's label ("Sign in with <label>"), at most 40 characters. Unset: "Single sign-on" for `oidc`, the id title-cased for a named IdP. |
+| `OIDC_BRAND` | `None` | Which supported IdP this is, for its own sign-in button: `keycloak`, `authentik`, `zitadel`, `authelia`, `google`, `aws` or `oracle` (anything else refuses to boot). Unset: the provider id when it is one of them, else a neutral button. See `docs/flows/authentication-and-session.md` § Supported IdPs. |
 
 ### Internal TLS client (`TlsSettings`)
 

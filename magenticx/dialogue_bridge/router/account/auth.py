@@ -726,15 +726,22 @@ async def _complete_oidc_callback(request: Request, db: AsyncSession) -> Redirec
     try:
         completed = await complete_login(dict(request.query_params))
     except LinkRedeemError as exc:
-        logger.warning("sign_in_link_rejected", "A sign-in method could not be linked", failure_reason="link_rejected")
+        # The reason is one of the provider's own fixed messages (never a token): what an operator needs.
+        logger.warning(
+            "sign_in_link_rejected", "A sign-in method could not be linked",
+            failure_reason="link_rejected", reason=str(exc)[:160],
+        )
         return _link_landing("failed", "denied" if exc.denied else "failed")
     except IdentityAccessDeniedError:
         # Authenticated fine, but not authorized (not in an allowed group) — a
         # deliberate access decision, not a transient failure.
         logger.warning("oidc_access_denied", "The user is not authorized to sign in", failure_reason="oidc_access_denied")
         return _deny("denied")
-    except IdentityError:
-        logger.warning("oidc_callback_rejected", "The sign-in was rejected", failure_reason="oidc_callback_rejected")
+    except IdentityError as exc:
+        logger.warning(
+            "oidc_callback_rejected", "The sign-in was rejected",
+            failure_reason="oidc_callback_rejected", reason=str(exc)[:160],
+        )
         return _deny("failed")
 
     identity = completed.identity

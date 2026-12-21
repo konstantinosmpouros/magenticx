@@ -25,7 +25,7 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 
 from core.settings import OidcSettings
 from core.vendors.identity.base import IdentityAccessDeniedError, IdentityDisabledError, IdentityError
-from core.vendors.identity.oidc import OidcProvider
+from core.vendors.identity.oidc import REAUTH_MAX_AGE_SECONDS, OidcProvider
 
 ISSUER = "https://idp.example.com/realms/magenticx"
 CLIENT_ID = "magenticx-bridge"
@@ -76,6 +76,8 @@ def _settings(**overrides) -> OidcSettings:
         "OIDC_CLIENT_ID": CLIENT_ID,
         "client_secret": "client-secret",
         "OIDC_REDIRECT_URI": REDIRECT,
+        # Every IdP needs an access rule (fail closed); the default claims carry it.
+        "OIDC_ALLOWED_GROUPS": "staff",
     }
     values.update(overrides)
     return OidcSettings(_env_file=None, **values)
@@ -189,6 +191,14 @@ async def test_an_unverified_email_is_dropped(idp):
 async def test_groups_come_from_the_configured_claim(idp):
     provider = _provider(idp, OIDC_GROUPS_CLAIM="roles", OIDC_ALLOWED_GROUPS="admins")
     identity = await _sign_in(idp, provider, roles="admins readers")
+    assert identity.groups == ("admins", "readers")
+
+
+async def test_a_groups_claim_given_as_an_object_counts_by_its_keys(idp):
+    # Zitadel's project roles: {"<role>": {"<org id>": "<org domain>"}}.
+    claim = "urn:zitadel:iam:org:project:roles"
+    provider = _provider(idp, OIDC_GROUPS_CLAIM=claim, OIDC_ALLOWED_GROUPS="admins")
+    identity = await _sign_in(idp, provider, **{claim: {"admins": {"1": "org.example"}, "readers": {"1": "org.example"}}})
     assert identity.groups == ("admins", "readers")
 
 
@@ -333,7 +343,14 @@ def test_an_unconfigured_provider_cannot_be_built():
 async def test_a_reauthentication_asks_for_the_credentials_again(idp):
     request, _flow = await _start(_provider(idp), force_login=True)
     params = {k: v[0] for k, v in parse_qs(urlparse(request.url).query).items()}
-    assert (params["prompt"], params["max_age"]) == ("login", "0")
+    assert (params["prompt"], params["max_age"]) == ("login", str(REAUTH_MAX_AGE_SECONDS))
+
+
+async def test_an_idp_that_rejects_prompt_login_gets_max_age_alone(idp):
+    # Google refuses prompt=login; max_age plus the auth_time check still prove it.
+    request, _flow = await _start(_provider(idp, OIDC_REAUTH_PROMPT="omit"), force_login=True)
+    params = {k: v[0] for k, v in parse_qs(urlparse(request.url).query).items()}
+    assert "prompt" not in params and params["max_age"] == str(REAUTH_MAX_AGE_SECONDS)
 
 
 async def test_a_fresh_reauthentication_is_accepted(idp):
@@ -345,3 +362,63 @@ async def test_a_fresh_reauthentication_is_accepted(idp):
 async def test_a_reauthentication_riding_an_old_session_is_refused(idp, auth_time):
     with pytest.raises(IdentityError, match="re-authentication"):
         await _sign_in(idp, _provider(idp), force_login=True, auth_time=auth_time)
+
+
+# --- access by email (IdPs with no groups claim, such as Google) ------------
+
+
+async def test_an_allowed_verified_email_or_domain_lets_the_person_in(idp):
+    for rule in ("nina@example.com", "@example.com", "other@x.org, @EXAMPLE.com"):
+        provider = _provider(idp, OIDC_ALLOWED_GROUPS="", OIDC_ALLOWED_EMAILS=rule)
+        identity = await _sign_in(idp, provider, groups=[])
+        assert identity.email == "nina@example.com"
+
+
+async def test_an_unverified_email_never_matches_the_allow_list(idp):
+    provider = _provider(idp, OIDC_ALLOWED_GROUPS="", OIDC_ALLOWED_EMAILS="@example.com")
+    with pytest.raises(IdentityAccessDeniedError):
+        await _sign_in(idp, provider, email_verified=False, groups=[])
+    # Cognito's string form counts as verified.
+    identity = await _sign_in(idp, _provider(idp, OIDC_ALLOWED_GROUPS="", OIDC_ALLOWED_EMAILS="@example.com"),
+                              email_verified="true", groups=[])
+    assert identity.email == "nina@example.com"
+
+
+async def test_an_email_outside_the_list_is_refused_unless_a_group_matches(idp):
+    provider = _provider(idp, OIDC_ALLOWED_GROUPS="", OIDC_ALLOWED_EMAILS="@other.org")
+    with pytest.raises(IdentityAccessDeniedError):
+        await _sign_in(idp, provider)
+    both = _provider(idp, OIDC_ALLOWED_GROUPS="staff", OIDC_ALLOWED_EMAILS="@other.org")
+    assert (await _sign_in(idp, both)).email == "nina@example.com"
+
+
+def test_an_idp_with_no_access_rule_is_reported_missing():
+    cfg = _settings(OIDC_ALLOWED_GROUPS="")
+    assert cfg.missing == ["OIDC_ALLOWED_GROUPS or OIDC_ALLOWED_EMAILS"]
+
+
+def test_a_malformed_allowed_email_is_refused():
+    for bad in ("example.com", "a@b@c.com", "@localhost"):
+        with pytest.raises(ValueError):
+            _settings(OIDC_ALLOWED_EMAILS=bad)
+
+
+async def test_a_separate_discovery_url_still_must_name_the_issuer(idp):
+    url = "https://domain.example/.well-known/openid-configuration"
+    seen: list[str] = []
+    real = idp.handler
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(str(request.url))
+        if str(request.url) == url:
+            return httpx.Response(200, json=idp.metadata)
+        return real(request)
+
+    idp.handler = handler
+    provider = _provider(idp, OIDC_DISCOVERY_URL=url)
+    assert (await _sign_in(idp, provider)).email == "nina@example.com"
+    assert url in seen and f"{ISSUER}/.well-known/openid-configuration" not in seen
+
+    idp.metadata = {**idp.metadata, "issuer": "https://someone-else.example"}
+    with pytest.raises(IdentityError):
+        await _sign_in(idp, _provider(idp, OIDC_DISCOVERY_URL=url))

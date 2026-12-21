@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { getSignInMethods, removeSignInMethod, startSignInLink } from "@/shared/lib/api";
@@ -44,6 +44,17 @@ export function useSignInMethods(userId: string | null) {
   const [linking, setLinking] = useState<string | null>(null);
 
   const unsupported = query.error instanceof ApiError && query.error.status === 404;
+
+  // Back from the provider restores this page from the back-forward cache,
+  // frozen mid-hand-off: re-arm the Link chips, or the one clicked keeps
+  // spinning and the others stay disabled.
+  useEffect(() => {
+    const onPageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) setLinking(null);
+    };
+    window.addEventListener("pageshow", onPageShow);
+    return () => window.removeEventListener("pageshow", onPageShow);
+  }, []);
 
   const link = useCallback(async (provider: string, label: string) => {
     setLinking(provider);

@@ -55,16 +55,23 @@ class _Provider:
     id: str
     label: str
     kind: Literal["entra", "oidc"]
+    brand: str | None
+
+    def out(self) -> SignInProviderOut:
+        return SignInProviderOut(id=self.id, label=self.label, kind=self.kind, brand=self.brand)
 
 
 def _configured() -> list[_Provider]:
     ident = settings.identity
-    return [_Provider(pid, ident.provider_label(pid), ident.provider_kind(pid)) for pid in ident.provider_ids]
+    return [
+        _Provider(pid, ident.provider_label(pid), ident.provider_kind(pid), ident.provider_brand(pid))
+        for pid in ident.provider_ids
+    ]
 
 
 def configured_providers() -> list[SignInProviderOut]:
     """Every configured IdP for the login page, in display order."""
-    return [SignInProviderOut(id=p.id, label=p.label, kind=p.kind) for p in _configured()]
+    return [p.out() for p in _configured()]
 
 
 def primary_provider(user: UserTable) -> str | None:
@@ -93,6 +100,7 @@ async def list_methods(db: AsyncSession, user: UserTable) -> SignInMethodsRespon
             provider=primary_id or "",
             label=primary.label if primary else "Original sign-in",
             kind=primary.kind if primary else None,
+            brand=primary.brand if primary else None,
             email=user.email,
             primary=True,
             created_at=user.created_at,
@@ -108,6 +116,7 @@ async def list_methods(db: AsyncSession, user: UserTable) -> SignInMethodsRespon
                 provider=row.provider,
                 label=known.label if known else row.provider,
                 kind=known.kind if known else None,
+                brand=known.brand if known else None,
                 email=row.email,
                 primary=False,
                 created_at=row.created_at,
@@ -116,7 +125,7 @@ async def list_methods(db: AsyncSession, user: UserTable) -> SignInMethodsRespon
         )
     taken = {primary_id, *(row.provider for row in linked)}
     linkable = (
-        [SignInProviderOut(id=p.id, label=p.label, kind=p.kind) for p in providers.values() if p.id not in taken]
+        [p.out() for p in providers.values() if p.id not in taken]
         if len(linked) < MAX_LINKED_METHODS
         else []
     )

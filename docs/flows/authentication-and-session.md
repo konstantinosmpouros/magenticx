@@ -125,21 +125,39 @@ sequenceDiagram
 | Mix-up defence | — | a callback `iss` parameter (RFC 9207), when sent, must be our issuer |
 | Subject | `oid`, issuer = the tenant's issuer | `sub`, issuer = `iss` |
 | Email | from the token | kept only if `email_verified` is not `false` |
-| Groups | `groups` claim vs `ENTRA_ALLOWED_GROUP_IDS`; overage denied | `OIDC_GROUPS_CLAIM` (default `groups`) vs `OIDC_ALLOWED_GROUPS` |
-| Re-authentication, link | `prompt=login` | `prompt=login&max_age=0`, and the id_token's `auth_time` must be within 600 s |
+| Groups | `groups` claim vs `ENTRA_ALLOWED_GROUP_IDS`; overage denied | `OIDC_GROUPS_CLAIM` (default `groups`: a list, a space/comma string, or an object counted by its keys — Zitadel's roles) vs `OIDC_ALLOWED_GROUPS` |
+| Re-authentication, link | `prompt=login` | `prompt=login&max_age=600`, and the id_token's `auth_time` must be within 600 s (not `max_age=0`: Authelia loops on it) |
 | Provider id(s) | `entra`; button label "Microsoft" | `oidc` (plain `OIDC_*`, label `OIDC_LABEL` or "Single sign-on"), or any named id reading only `OIDC_<ID>_*` (label `OIDC_<ID>_LABEL`) — several can sit side by side |
 
 Both use PKCE (S256) with a fresh `state` and `nonce` per sign-in. Settings refuse an issuer that is not `https://` — also locally — and scopes without `openid`. Adding another OIDC IdP is configuration only (a new id in `IDENTITY_PROVIDERS` plus its `OIDC_<ID>_*`); a new *kind* of IdP is one module in `core/vendors/identity/` plus a factory entry.
 
+### Supported IdPs
+
+mAgenticX supports the IdPs below: each was run end to end on the local stack (`dev/idp/`, 2026-12-21) — a link from another account, sign-in through the linked method, unlink, a new account, re-authentication, logout, and an outsider refused by the group gate — and each has its own mark on the sign-in button (`shared/ui/idp-logo.tsx`). Every provider's button wears the face of Microsoft's, with its mark in place of the squares; with three or more providers the page shows one — the provider this browser last signed in with (`mx_last_sign_in_provider` in localStorage, the id only), else the first listed — and folds the rest behind "More sign-in options". Back from the IdP (a back-forward-cache restore) re-arms the buttons and the Connect buttons. The mark is chosen by `brand` in `/v1/auth/config`: `microsoft` for Entra; for an OIDC IdP `OIDC_<ID>_BRAND`, else the provider id when it names one of them (`keycloak`, …). Another standard OIDC IdP may still work, behind a neutral key button, but it is not supported until it passes the same run.
+
+| IdP | Brand | What it needs |
+| --- | --- | --- |
+| Microsoft Entra ID | `microsoft` | its own provider (`entra`); verified on Dennis |
+| Keycloak 26 | `keycloak` | a group-membership mapper into the id_token |
+| Authentik 2025.10 | `authentik` | an RS256 signing key on the provider (without one it signs with the client secret, HS256, which is refused); issuer ends with `/`; its email mapping says `email_verified=false`, so the address is dropped unless a mapping vouches for it |
+| Zitadel 3.4 | `zitadel` | `OIDC_<ID>_GROUPS_CLAIM=urn:zitadel:iam:org:project:roles` (project roles, an object); the app's "user info" and "roles" in the id_token turned on |
+| Authelia 4.39 | `authelia` | a claims policy that puts `email`, `email_verified`, `groups` in the id_token; scope `groups`; on a forced login it asks for the password again and shows a consent page |
+
+Set up but not yet run end to end (needs the owner's accounts; [`dev/cloud/`](../../dev/cloud/README.md)): **Google** (`google`: no groups, so `OIDC_GOOGLE_ALLOWED_EMAILS`; rejects `prompt=login`, so `OIDC_GOOGLE_REAUTH_PROMPT=omit`), **AWS Cognito** (`aws`: `OIDC_<ID>_GROUPS_CLAIM=cognito:groups`), **OCI Identity Domains** (`oracle`: the global issuer `https://identity.oraclecloud.com/` with discovery on the domain host, `OIDC_<ID>_DISCOVERY_URL`). **Azure Key Vault** as the signing and key backend (`SESSION_SIGNING_BACKEND=azure`, `KMS_BACKEND=azure`) is verified ✅ (2026-12-21): a local bridge on a Standard vault signed every session and refresh token in the vault and unwrapped its `SESSION_TOKEN_SECRET` at boot; parked tokens and saved provider keys under it are not yet exercised.
+
+Not supported: **Kanidm** (1.7) puts no `auth_time` in its id_token, so a link and a re-authentication are refused (fail closed) and a Kanidm account could never delete itself or open its secrets.
+
 ### Group gate
 
-Each IdP's own allowed-groups list (`ENTRA_ALLOWED_GROUP_IDS`, comma-separated group Object IDs, or `OIDC_ALLOWED_GROUPS` / `OIDC_<ID>_ALLOWED_GROUPS`) restricts who may sign in through it — a link too. The callback requires the id_token `groups` claim to intersect the allowed set, **fail closed**; a groups "overage" (too many groups for Entra to inline) is denied. With no password fallback any more, an overage is a lockout for that user — use a small dedicated security group, or App Roles. Empty = no restriction.
+Each IdP's own allowed-groups list (`ENTRA_ALLOWED_GROUP_IDS`, comma-separated group Object IDs, or `OIDC_ALLOWED_GROUPS` / `OIDC_<ID>_ALLOWED_GROUPS`) restricts who may sign in through it — a link too. The callback requires the id_token `groups` claim to intersect the allowed set, **fail closed**; a groups "overage" (too many groups for Entra to inline) is denied. With no password fallback any more, an overage is a lockout for that user — use a small dedicated security group, or App Roles. Empty = no restriction for Entra.
+
+A generic OIDC IdP **must** have a rule: `OIDC_<ID>_ALLOWED_GROUPS`, `OIDC_<ID>_ALLOWED_EMAILS`, or both, or the bridge refuses to boot (an IdP like Google would otherwise let in every account it knows). `ALLOWED_EMAILS` lists emails or `@domain`s and matches only an email the IdP marks verified (`email_verified` true, or Cognito's `"true"`); matching either rule lets the person in. Two IdPs naming the same issuer are refused at boot, since an account is found by `(issuer, subject)`.
 
 ### Security notes
 
 Real authorization-code + **PKCE**; `state`/`nonce`/PKCE held single-use in Redis (10-min TTL) as replay defense; **login CSRF** (an attacker's own half-finished sign-in link opened by a victim, signing the victim in to the attacker's account) is stopped by binding each sign-in to the browser that started it — a random value in the `mx_oidc` cookie, its SHA-256 stored against the state, compared constant-time and consumed by `consume_login_binding` *before* the code is redeemed; no cookie, a wrong one, a reused state or a Redis error refuses the sign-in (`failed`). A second tab signing in reuses the browser's binding, so both callbacks match; full id_token validation (signature vs Entra JWKS, `iss`/`aud`/`nonce`/`exp`) by MSAL. **Entra's own tokens are never stored** — the id_token authenticates once and is discarded; only the bridge's session JWT persists. The Entra client secret is a file-backed `SecretStr` (`magenticx_entra_client_secret`) and **expires** — its date belongs in `docs/architecture/secrets.md`, because an expired secret is now a full login outage. MSAL is synchronous, so all of its network calls run via `asyncio.to_thread`. The bridge needs outbound HTTPS to the identity provider (on Dennis, the Microsoft identity platform).
 
-**Local development** signs in with the same Entra app: its redirect URI list includes `http://localhost:8050/api/v1/auth/oidc/callback` (Entra allows `http://localhost` without TLS), and the `ENTRA_*` values live in `magenticx/.env`. With `oidc` in `IDENTITY_PROVIDERS` the `OIDC_*` values go there too (the local compose passes them through; a named IdP's `OIDC_<ID>_*` must be added to the compose); the issuer must still be `https`. `magenticx/dev/keycloak/` runs a local Keycloak as two more IdPs next to Entra, enough to try linking ([its README](../../magenticx/dev/keycloak/README.md)). There is deliberately no dev bypass — a flag whose only purpose is to skip authentication eventually gets set in production.
+**Local development** signs in with the same Entra app: its redirect URI list includes `http://localhost:8050/api/v1/auth/oidc/callback` (Entra allows `http://localhost` without TLS), and the `ENTRA_*` values live in `magenticx/.env`. With `oidc` in `IDENTITY_PROVIDERS` the `OIDC_*` values go there too (the local compose passes them through; a named IdP's `OIDC_<ID>_*` must be added to the compose); the issuer must still be `https`. `dev/idp/` runs the supported self-hosted IdPs locally next to Entra, one compose profile each ([its README](../../dev/idp/README.md)). There is deliberately no dev bypass — a flag whose only purpose is to skip authentication eventually gets set in production.
 
 ---
 
@@ -205,7 +223,7 @@ The link intent (`link_user_id`) rides **inside** the flow record, like the prov
 | `denied` | `/?link=failed&reason=denied` | that IdP's group gate refused the identity |
 | `failed` | `/?link=failed&reason=failed` | the IdP returned an error or the code could not be redeemed |
 
-A binding mismatch (the callback reached a browser that did not start the flow) is checked before the record is read, so it lands like any refused sign-in on `/login?sso=failed`. The SPA reads `?link=` once, opens Settings → Security and shows a toast. The `(issuer, subject)` and `(user_id, provider)` unique indexes close the race of two links at once.
+A binding mismatch (the callback reached a browser that did not start the flow) is checked before the record is read, so it lands like any refused sign-in on `/login?sso=failed`. The SPA reads `?link=` once, opens Settings → Security and shows a toast. There the Sign-in methods card lists every configured provider as a row: the primary one, the connected ones (when, last used, **Disconnect** behind a confirmation) and the rest as *Not connected* with **Connect**, which starts this link. The `(issuer, subject)` and `(user_id, provider)` unique indexes close the race of two links at once.
 
 **Limits:** one linked method per provider, at most 7 (`MAX_LINKED_METHODS`); only configured providers can be linked. A method whose provider is later removed from `IDENTITY_PROVIDERS` still lists (with its id as the label) but can no longer sign in. **A re-authentication** (`?reauth=true`) without `provider` goes to the IdP of the account's primary identity, and any of the account's methods satisfies it.
 
@@ -394,6 +412,8 @@ The browser keeps two stores so the UI rehydrates instantly. **Neither holds any
 | `lastConversationId`, `selectedAgent`, `isPrivateMode` | UI state | deep-link / restore |
 
 `loadSession()` returns `null` if absent or expired; `clearSession()` removes it; `updateSession()` is a read-merge-write.
+
+`mx_last_sign_in_provider` (`shared/lib/signInStorage.ts`) is a second, separate key: the id of the provider this browser last chose on the sign-in page, so it is offered first next time. It holds no account data and survives logout on purpose.
 
 ### IndexedDB — `mx_ui_state`
 
@@ -805,7 +825,7 @@ To refresh it, the SPA sends the user through `GET /v1/auth/oidc/login?reauth=tr
 | | Ordinary sign-in | Re-authentication |
 | --- | --- | --- |
 | Needs a session | no | **yes** (401 without one) |
-| IdP `prompt` | `select_account` (Entra) | **`login`** — the credentials are asked for again (generic OIDC also sends `max_age=0` and checks `auth_time`) |
+| IdP `prompt` | `select_account` (Entra) | **`login`** — the credentials are asked for again (generic OIDC also sends `max_age=600` and checks `auth_time`) |
 | Flow state in Redis | `auth:oidc:flow:<state>` (+ `auth:oidc:park:` for "add account") | + `auth:oidc:reauth:<state>` = the session's user id |
 | IdP | `?provider=` or the first listed | `?provider=`, else the IdP of the account's primary identity |
 | Callback | resolves or creates the user by `(issuer, subject)` | the returned identity must open the session user's account — its primary or a linked method (`identity_owner_id`) — **before** the user table is touched; a mismatch neither switches nor creates an account |

@@ -46,6 +46,7 @@ def two_providers(monkeypatch):
             _env_file=None,
             OIDC_ISSUER=KC_ISSUER,
             OIDC_CLIENT_ID="bridge",
+            OIDC_ALLOWED_GROUPS="magenticx-users",
             OIDC_LABEL="Keycloak",
             client_secret="s",
             env_prefix="OIDC_KEYCLOAK_",
@@ -92,8 +93,8 @@ def linked_count(session_factory):
 async def test_the_login_page_lists_every_provider(client):
     providers = (await client.get("/v1/auth/config")).json()["providers"]
     assert providers == [
-        {"id": "entra", "label": "Microsoft", "kind": "entra"},
-        {"id": "keycloak", "label": "Keycloak", "kind": "oidc"},
+        {"id": "entra", "label": "Microsoft", "kind": "entra", "brand": "microsoft"},
+        {"id": "keycloak", "label": "Keycloak", "kind": "oidc", "brand": "keycloak"},
     ]
 
 

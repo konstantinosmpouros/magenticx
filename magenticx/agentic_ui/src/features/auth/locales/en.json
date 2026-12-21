@@ -47,6 +47,8 @@
     "language": "Language",
     "options": "Sign-in options",
     "loadingOptions": "Loading sign-in options",
+    "moreOptions": "More sign-in options ({{count}})",
+    "fewerOptions": "Fewer sign-in options",
     "signInWith": "Sign in with {{label}}",
     "signInSso": "Sign in with single sign-on",
     "redirectingTo": "Redirecting to {{label}}…",

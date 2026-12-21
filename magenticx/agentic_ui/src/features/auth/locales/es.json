@@ -48,6 +48,8 @@
     "language": "Idioma",
     "options": "Opciones de inicio de sesión",
     "loadingOptions": "Cargando opciones de inicio de sesión",
+    "moreOptions": "Más opciones de inicio de sesión ({{count}})",
+    "fewerOptions": "Menos opciones de inicio de sesión",
     "signInWith": "Iniciar sesión con {{label}}",
     "signInSso": "Iniciar sesión con inicio de sesión único",
     "redirectingTo": "Redirigiendo a {{label}}…",

@@ -48,6 +48,8 @@
     "language": "Idioma",
     "options": "Opções de login",
     "loadingOptions": "Carregando opções de login",
+    "moreOptions": "Mais opções de entrada ({{count}})",
+    "fewerOptions": "Menos opções de entrada",
     "signInWith": "Entrar com {{label}}",
     "signInSso": "Entrar com login único",
     "redirectingTo": "Redirecionando para {{label}}…",

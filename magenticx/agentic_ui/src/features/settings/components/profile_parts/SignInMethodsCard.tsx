@@ -1,28 +1,27 @@
 import { useState } from "react";
-import { KeyRound, Link2, Loader2, RotateCw } from "lucide-react";
+import { Loader2, RotateCw } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { Button } from "@/shared/ui/button";
 import { ConfirmDialog } from "@/shared/ui/confirm-dialog";
-import { MicrosoftLogo } from "@/shared/ui/microsoft-logo";
+import { IdpTile } from "@/shared/ui/idp-logo";
 import { Skeleton } from "@/shared/ui/skeleton";
 import { InfoCard, SoftPanel } from "@/shared/ui/surfaces";
 import { useFormatters } from "@/shared/hooks/useFormatters";
+import { cn } from "@/shared/lib/utils";
 import type { SignInMethod } from "@/shared/lib/types";
 import { useSignInMethods } from "@/features/settings/hooks/useSignInMethods";
 
-// The calm pill the Session card's "Log out" uses, so the two cards read alike.
-const PILL =
-  "relative inline-flex shrink-0 items-center gap-1.5 rounded-full bg-muted px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-[hsl(var(--hover-surface-strong))] focus-ring disabled:pointer-events-none disabled:opacity-50 after:absolute after:-inset-1.5 after:content-['']";
+// One row per provider, connected or not, like the Session card's rows.
+const ROW = "flex items-center gap-3 px-4 py-3";
+// A row's action: the calm pill the Session card's "Log out" uses, so the two
+// cards read alike; the hit area reaches 44 px through the ::after inset.
+const ACTION =
+  "relative inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-xs font-medium transition-colors duration-150 focus-ring disabled:pointer-events-none disabled:opacity-50 after:absolute after:-inset-1.5 after:content-['']";
 
-/** The provider's mark: Microsoft's for Entra, a key for any other IdP. */
-function ProviderMark({ kind }: { kind: SignInMethod["kind"] }) {
-  return (
-    <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground">
-      {kind === "entra" ? <MicrosoftLogo className="size-4" /> : <KeyRound className="size-4" />}
-    </span>
-  );
-}
+/** The provider's own mark; Microsoft's only for Entra, a key for an IdP without a brand. */
+const brandOf = (method: Pick<SignInMethod, "kind" | "brand">) =>
+  method.kind === "entra" ? "microsoft" : method.brand === "microsoft" ? null : method.brand;
 
 /**
  * Sign-in methods — the ways into this one account, inside Settings → Security
@@ -30,8 +29,9 @@ function ProviderMark({ kind }: { kind: SignInMethod["kind"] }) {
  *
  * The method the account was created with is Primary and cannot be removed;
  * every other one was linked here while signed in, by signing in once at that
- * provider (never matched by email). Remove sits behind a confirmation; Link
- * hands the browser to the provider. The card stays out of the way where it
+ * provider (never matched by email). Every configured provider is one row:
+ * connected ones show when they were connected and Disconnect (behind a
+ * confirmation), the others Connect, which hands the browser to the provider. The card stays out of the way where it
  * has nothing to offer: one provider configured and nothing linked, or a
  * bridge without the feature.
  */
@@ -88,79 +88,76 @@ export function SignInMethodsCard({ userId }: { userId: string | null }) {
           </Button>
         </SoftPanel>
       ) : (
-        <SoftPanel className="divide-y divide-border/40 overflow-hidden">
-          <ul aria-label={t("security.methods.title")} className="divide-y divide-border/40">
-            {data.methods.map((method) => {
-              const line = meta(method);
-              return (
-                <li key={method.id ?? `primary:${method.provider}`} className="flex items-center gap-3 px-4 py-3">
-                  <ProviderMark kind={method.kind} />
-                  <span className="min-w-0 flex-1">
-                    <span className="flex items-center gap-2">
-                      <span className="truncate text-[13.5px] font-medium text-foreground">{method.label}</span>
-                      {method.primary ? (
-                        <span className="shrink-0 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary">
-                          {t("security.methods.primary")}
-                        </span>
-                      ) : null}
+        <div className="space-y-2.5">
+          <SoftPanel className="overflow-hidden">
+            <ul aria-label={t("security.methods.title")} className="divide-y divide-border/40">
+              {data.methods.map((method) => {
+                const line = meta(method);
+                return (
+                  <li key={method.id ?? `primary:${method.provider}`} className={ROW}>
+                    <IdpTile brand={brandOf(method)} className="size-8" />
+                    <span className="min-w-0 flex-1">
+                      <span className="flex items-center gap-2">
+                        <span className="truncate text-[13.5px] font-medium text-foreground">{method.label}</span>
+                        {method.primary ? (
+                          <span className="shrink-0 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary">
+                            {t("security.methods.primary")}
+                          </span>
+                        ) : null}
+                      </span>
+                      {line ? <span className="mt-0.5 block truncate text-xs text-muted-foreground">{line}</span> : null}
                     </span>
-                    {line ? <span className="mt-0.5 block truncate text-xs text-muted-foreground">{line}</span> : null}
-                  </span>
-                  {!method.primary && method.id ? (
+                    {!method.primary && method.id ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setRemoving(method);
+                          setConfirmOpen(true);
+                        }}
+                        aria-label={t("security.methods.removeLabel", { label: method.label })}
+                        className={cn(ACTION, "text-muted-foreground hover:bg-destructive/10 hover:text-destructive")}
+                      >
+                        {t("security.methods.remove")}
+                      </button>
+                    ) : null}
+                  </li>
+                );
+              })}
+              {data.linkable.map((provider) => {
+                const busy = methods.linking === provider.id;
+                return (
+                  <li key={`linkable:${provider.id}`} className={ROW}>
+                    <IdpTile brand={brandOf(provider)} className="size-8 opacity-80" />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-[13.5px] font-medium text-foreground">{provider.label}</span>
+                      <span className="mt-0.5 block truncate text-xs text-muted-foreground">
+                        {t("security.methods.notConnected")}
+                      </span>
+                    </span>
                     <button
-                      type="button"
-                      onClick={() => {
-                        setRemoving(method);
-                        setConfirmOpen(true);
-                      }}
-                      aria-label={t("security.methods.removeLabel", { label: method.label })}
-                      className="relative inline-flex h-7 shrink-0 items-center rounded-full px-3 text-xs font-medium text-destructive transition-colors hover:bg-destructive/10 focus-ring after:absolute after:-inset-1.5 after:content-['']"
-                    >
-                      {t("security.methods.remove")}
-                    </button>
-                  ) : null}
-                </li>
-              );
-            })}
-          </ul>
-
-          {data.linkable.length > 0 ? (
-            <div className="flex flex-col gap-3 px-4 py-3">
-              <span className="min-w-0">
-                <span className="block text-[13.5px] font-medium text-foreground">{t("security.methods.linkTitle")}</span>
-                <span className="mt-0.5 block text-xs text-muted-foreground">
-                  {atLimit
-                    ? t("security.methods.linkLimit", { max: data.maxLinked })
-                    : t("security.methods.linkHint")}
-                </span>
-              </span>
-              <div className="flex flex-wrap gap-2">
-                {data.linkable.map((provider) => {
-                  const busy = methods.linking === provider.id;
-                  return (
-                    <button
-                      key={provider.id}
                       type="button"
                       onClick={() => void methods.link(provider.id, provider.label)}
                       disabled={atLimit || methods.linking !== null}
                       aria-busy={busy}
-                      className={PILL}
+                      aria-label={t("security.methods.linkLabel", { label: provider.label })}
+                      className={cn(ACTION, "bg-muted text-foreground hover:bg-[hsl(var(--hover-surface-strong))]")}
                     >
-                      {busy ? (
-                        <Loader2 className="size-3.5 animate-spin" aria-hidden />
-                      ) : provider.kind === "entra" ? (
-                        <MicrosoftLogo className="size-3.5" />
-                      ) : (
-                        <Link2 className="size-3.5" aria-hidden />
-                      )}
-                      {t("security.methods.link", { label: provider.label })}
+                      {busy ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : null}
+                      {t("security.methods.link")}
                     </button>
-                  );
-                })}
-              </div>
-            </div>
+                  </li>
+                );
+              })}
+            </ul>
+          </SoftPanel>
+          {data.linkable.length > 0 ? (
+            <p className="px-1 text-xs text-muted-foreground">
+              {atLimit
+                ? t("security.methods.linkLimit", { max: data.maxLinked })
+                : t("security.methods.linkHint")}
+            </p>
           ) : null}
-        </SoftPanel>
+        </div>
       )}
 
       <ConfirmDialog

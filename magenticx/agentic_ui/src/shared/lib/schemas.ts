@@ -1768,12 +1768,28 @@ export type AccountList = z.infer<typeof AccountListSchema>;
 const signInKind = (value: unknown): "entra" | "oidc" | null =>
   value === "entra" || value === "oidc" ? value : null;
 
+// `brand` picks the provider's own button and mark (`shared/ui/idp-logo`);
+// anything not on the list reads as null, the neutral key.
+const SIGN_IN_BRANDS = [
+  "microsoft",
+  "keycloak",
+  "authentik",
+  "zitadel",
+  "authelia",
+  "google",
+  "aws",
+  "oracle",
+] as const;
+const signInBrand = (value: unknown): (typeof SIGN_IN_BRANDS)[number] | null =>
+  (SIGN_IN_BRANDS as readonly unknown[]).includes(value) ? (value as (typeof SIGN_IN_BRANDS)[number]) : null;
+
 export const SignInProviderSchema = z.record(z.string(), z.unknown()).transform((raw) => {
   const id = typeof raw.id === "string" ? raw.id : "";
   return {
     id,
     label: typeof raw.label === "string" && raw.label.trim() ? raw.label.trim() : id,
     kind: signInKind(raw.kind),
+    brand: signInBrand(raw.brand),
   };
 });
 export type SignInProvider = z.infer<typeof SignInProviderSchema>;
@@ -1804,6 +1820,7 @@ export const SignInMethodSchema = z.record(z.string(), z.unknown()).transform((r
     provider,
     label: typeof raw.label === "string" && raw.label.trim() ? raw.label.trim() : provider,
     kind: signInKind(raw.kind),
+    brand: signInBrand(raw.brand),
     email: typeof raw.email === "string" && raw.email ? raw.email : null,
     primary: raw.primary === true,
     // `isoOrNull` (Delete account, below) drops a date that does not parse, so

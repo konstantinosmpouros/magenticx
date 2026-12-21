@@ -47,6 +47,8 @@
     "language": "Γλώσσα",
     "options": "Επιλογές σύνδεσης",
     "loadingOptions": "Φόρτωση επιλογών σύνδεσης",
+    "moreOptions": "Περισσότεροι τρόποι σύνδεσης ({{count}})",
+    "fewerOptions": "Λιγότεροι τρόποι σύνδεσης",
     "signInWith": "Σύνδεση με {{label}}",
     "signInSso": "Ενιαία σύνδεση (SSO)",
     "redirectingTo": "Ανακατεύθυνση σε {{label}}…",

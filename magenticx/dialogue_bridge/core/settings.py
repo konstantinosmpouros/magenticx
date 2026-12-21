@@ -5,7 +5,7 @@ import os
 import re
 import secrets
 from pathlib import Path
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any, Literal, get_args
 from urllib.parse import quote, urlsplit
 
 import httpx
@@ -518,6 +518,13 @@ class EntraSettings(BaseSettings):
         return {g.strip() for g in (self.allowed_group_ids or "").split(",") if g.strip()}
 
 
+#: The OpenID Connect IdPs verified end to end against the bridge (see
+#: ``docs/flows/authentication-and-session.md`` § Supported IdPs); each gets its
+#: own sign-in button. Any other standard IdP still works, behind a neutral one.
+OidcBrand = Literal["keycloak", "authentik", "zitadel", "authelia", "google", "aws", "oracle"]
+SUPPORTED_OIDC_BRANDS: tuple[str, ...] = get_args(OidcBrand)
+
+
 class OidcSettings(BaseSettings):
     """One standard OpenID Connect IdP: Okta, Keycloak, Auth0, Google, ….
 
@@ -538,22 +545,64 @@ class OidcSettings(BaseSettings):
     env_prefix: str = Field("OIDC_", exclude=True)
     #: The name the sign-in button shows ("Sign in with <label>").
     label: str | None = Field(None, max_length=40, validation_alias="OIDC_LABEL")
+    #: Which supported IdP this is, for its own sign-in button (logo and face).
+    #: Unset: the provider id when it names one (``keycloak``…), else a neutral button.
+    brand: OidcBrand | None = Field(None, validation_alias="OIDC_BRAND")
 
     # Exactly as the IdP's discovery document names it (``iss`` must match it).
     issuer: str | None = Field(None, validation_alias="OIDC_ISSUER")
+    # Where the discovery document lives, when it is not ``<issuer>/.well-known/…``:
+    # OCI Identity Domains serve it on the domain's own host while every domain
+    # names the one global issuer. The document must still name ``issuer`` exactly.
+    discovery_url: str | None = Field(None, validation_alias="OIDC_DISCOVERY_URL")
     client_id: str | None = Field(None, validation_alias="OIDC_CLIENT_ID")
     client_secret: SecretStr = Field(default_factory=lambda: SecretStr(""))
     # Browser-facing callback URL, registered verbatim at the IdP.
     redirect_uri: str | None = Field(None, validation_alias="OIDC_REDIRECT_URI")
-    # Comma-separated group values allowed to sign in, matched against the
-    # ``groups_claim`` of the id_token. Empty = no group restriction.
+    # Who may sign in: at least one of the two must be set (fail closed), and
+    # matching either one lets the person in.
+    # Comma-separated group values, matched against the id_token's ``groups_claim``.
     allowed_group_ids: str | None = Field(None, validation_alias="OIDC_ALLOWED_GROUPS")
+    # Comma-separated verified emails (``ana@example.com``) or whole domains
+    # (``@example.com``): for IdPs that send no groups claim, such as Google.
+    allowed_emails_raw: str | None = Field(None, validation_alias="OIDC_ALLOWED_EMAILS")
     groups_claim: str = Field("groups", min_length=1, max_length=128, validation_alias="OIDC_GROUPS_CLAIM")
     scopes: str = Field("openid profile email", validation_alias="OIDC_SCOPES")
     token_auth_method: Literal["client_secret_basic", "client_secret_post"] = Field(
         "client_secret_basic", validation_alias="OIDC_TOKEN_AUTH_METHOD"
     )
     timeout_seconds: float = Field(10.0, ge=1.0, le=60.0, validation_alias="OIDC_TIMEOUT_SECONDS")
+    # How a re-authentication asks for the credentials again. ``login`` sends
+    # ``prompt=login``; ``omit`` sends only ``max_age`` and relies on the
+    # ``auth_time`` check, for IdPs that reject ``prompt=login`` (Google).
+    reauth_prompt: Literal["login", "omit"] = Field("login", validation_alias="OIDC_REAUTH_PROMPT")
+
+    @field_validator("brand", "discovery_url", "allowed_emails_raw", mode="before")
+    @classmethod
+    def _blank_is_none(cls, value: object) -> object:
+        # An empty OIDC_*= (the compose passes it through) means "not set".
+        return None if isinstance(value, str) and not value.strip() else value
+
+    @field_validator("reauth_prompt", mode="before")
+    @classmethod
+    def _blank_reauth_prompt_is_login(cls, value: object) -> object:
+        return "login" if isinstance(value, str) and not value.strip() else value
+
+    @field_validator("discovery_url", mode="after")
+    @classmethod
+    def _discovery_url_is_https(cls, value: str | None) -> str | None:
+        if value is not None and not value.startswith("https://"):
+            raise ValueError("OIDC_DISCOVERY_URL must be an https:// URL.")
+        return value
+
+    @field_validator("allowed_emails_raw", mode="after")
+    @classmethod
+    def _allowed_emails_are_well_formed(cls, value: str | None) -> str | None:
+        for entry in _split_csv(value):
+            _local, at, domain = entry.partition("@")
+            if not at or "@" in domain or "." not in domain or " " in entry:
+                raise ValueError(f"OIDC_ALLOWED_EMAILS entry {entry!r} is neither an email nor an @domain.")
+        return value
 
     @field_validator("client_secret", mode="before")
     @classmethod
@@ -584,6 +633,11 @@ class OidcSettings(BaseSettings):
                 (f"{self.env_prefix}ISSUER", bool(self.issuer)),
                 (f"{self.env_prefix}CLIENT_ID", bool(self.client_id)),
                 (f"{self.env_prefix}CLIENT_SECRET", bool(self.client_secret.get_secret_value())),
+                # Fail closed: an IdP with no access rule would let in anyone it knows.
+                (
+                    f"{self.env_prefix}ALLOWED_GROUPS or {self.env_prefix}ALLOWED_EMAILS",
+                    bool(self.allowed_groups or self.allowed_emails),
+                ),
             )
             if not present
         ]
@@ -591,6 +645,11 @@ class OidcSettings(BaseSettings):
     @property
     def allowed_groups(self) -> set[str]:
         return {g.strip() for g in (self.allowed_group_ids or "").split(",") if g.strip()}
+
+    @property
+    def allowed_emails(self) -> set[str]:
+        """Lower-cased allowed emails and ``@domain`` entries."""
+        return {entry.lower() for entry in _split_csv(self.allowed_emails_raw)}
 
 
 #: The ``OidcSettings`` fields a named provider reads from ``OIDC_<ID>_<SUFFIX>``.
@@ -604,6 +663,10 @@ _OIDC_ENV_SUFFIXES = {
     "token_auth_method": "TOKEN_AUTH_METHOD",
     "timeout_seconds": "TIMEOUT_SECONDS",
     "label": "LABEL",
+    "brand": "BRAND",
+    "discovery_url": "DISCOVERY_URL",
+    "allowed_emails_raw": "ALLOWED_EMAILS",
+    "reauth_prompt": "REAUTH_PROMPT",
 }
 #: A provider id: what ``IDENTITY_PROVIDERS`` lists, the env prefix of its
 #: section, and the value recorded on an account's sign-in methods.
@@ -697,6 +760,15 @@ class IdentitySettings(BaseSettings):
     def provider_kind(self, provider_id: str) -> Literal["entra", "oidc"]:
         return "entra" if provider_id == "entra" else "oidc"
 
+    def provider_brand(self, provider_id: str) -> str | None:
+        """Whose sign-in button an IdP gets: ``microsoft``, a supported OIDC brand, or ``None`` (neutral)."""
+        cfg = self.provider_settings(provider_id)
+        if isinstance(cfg, EntraSettings):
+            return "microsoft"
+        if cfg.brand:
+            return cfg.brand
+        return provider_id if provider_id in SUPPORTED_OIDC_BRANDS else None
+
     def provider_label(self, provider_id: str) -> str:
         """The name a sign-in button and a sign-in method show for an IdP."""
         cfg = self.provider_settings(provider_id)
@@ -739,10 +811,19 @@ class IdentitySettings(BaseSettings):
                 raise ValueError(f"IDENTITY_PROVIDERS: {pid!r} is not a valid id (a-z, 0-9, _; up to 32).")
             if pid not in ("entra", "oidc") and pid not in self.named_oidc:
                 self.named_oidc[pid] = oidc_settings_for(pid)
+        issuers: dict[str, str] = {}
         for pid in ids:
             cfg = self.provider_settings(pid)
-            if isinstance(cfg, OidcSettings) and cfg.issuer and not cfg.issuer.startswith("https://"):
+            if not isinstance(cfg, OidcSettings) or not cfg.issuer:
+                continue
+            if not cfg.issuer.startswith("https://"):
                 raise ValueError(f"{cfg.env_prefix}ISSUER must be an https:// URL.")
+            # An account is found by (issuer, subject): two IdPs naming the same
+            # issuer (every OCI Identity Domain names one global issuer) could
+            # hand one account's subject to a person of the other.
+            if cfg.issuer in issuers:
+                raise ValueError(f"{issuers[cfg.issuer]} and {pid} name the same OIDC issuer.")
+            issuers[cfg.issuer] = pid
         return self
 
 

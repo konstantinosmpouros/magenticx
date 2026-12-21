@@ -1,9 +1,10 @@
 import { useEffect, useId, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { motion, useReducedMotion, type Variants } from "framer-motion";
+import { AnimatePresence, motion, useReducedMotion, type Variants } from "framer-motion";
 import { useTranslation } from "react-i18next";
 import {
   CalendarClock,
+  ChevronDown,
   CircleAlert,
   FileText,
   Languages,
@@ -17,6 +18,7 @@ import { cn } from "@/shared/lib/utils";
 import { EASE_ENTER } from "@/shared/lib/motion/panels";
 import { beginSignIn, restoreSessionWhenReachable } from "@/shared/lib/api";
 import { loadSession, saveSession, updateSession } from "@/shared/lib/authStorage";
+import { loadLastSignInProvider, saveLastSignInProvider } from "@/shared/lib/signInStorage";
 import { useFormatters } from "@/shared/hooks/useFormatters";
 import { PRODUCT_NAME } from "@/shared/lib/consts";
 import { readDeletionNotice } from "@/features/settings/lib/accountDeletion";
@@ -24,7 +26,12 @@ import LanguageDialog from "@/features/settings/components/LanguageDialog";
 import { LoginSky } from "@/features/auth/components/LoginSky";
 import { SignInButton } from "@/features/auth/components/SignInButton";
 import { useSignInOptions } from "@/features/auth/hooks/useSignInOptions";
-import { microsoftOnly, signInOptionKey, type SignInOption } from "@/features/auth/lib/signInOptions";
+import {
+  firstChoiceFirst,
+  microsoftOnly,
+  signInOptionKey,
+  type SignInOption,
+} from "@/features/auth/lib/signInOptions";
 import { BACK_PAUSE_MS } from "@/features/auth/lib/welcome";
 import { useWelcomeStore } from "@/shared/stores/welcomeStore";
 
@@ -125,6 +132,7 @@ export default function Login({ decorative = false }: LoginProps = {}) {
   const reduceMotion = useReducedMotion();
   const navigate = useNavigate();
   const headingId = useId();
+  const moreOptionsId = useId();
   const { t } = useTranslation("auth");
   const format = useFormatters();
   const [languageOpen, setLanguageOpen] = useState(false);
@@ -154,6 +162,12 @@ export default function Login({ decorative = false }: LoginProps = {}) {
   // click can't start a second flow while the page unloads.
   const [redirectingKey, setRedirectingKey] = useState<string | null>(null);
   const redirecting = redirectingKey !== null;
+  // Several providers: the first choice (the one this browser last signed in
+  // with, else the bridge's first) as one button, the rest one click away.
+  const [lastUsed] = useState(loadLastSignInProvider);
+  const [allOptions, setAllOptions] = useState(false);
+  const orderedChoices = signInChoices ? firstChoiceFirst(signInChoices, lastUsed) : null;
+  const folded = orderedChoices !== null && orderedChoices.length > 2;
   // Why the OIDC callback bounced back (?sso=<reason>), read once on arrival and
   // shown in the card until the page is left. The effect below drops it from
   // the URL.
@@ -312,6 +326,7 @@ export default function Login({ decorative = false }: LoginProps = {}) {
   const handleSignIn = (option: SignInOption) => {
     if (redirecting) return;
     setRedirectingKey(signInOptionKey(option));
+    if (option.id) saveLastSignInProvider(option.id);
     beginSignIn({ provider: option.id, park: addAccountMode });
   };
 
@@ -461,7 +476,7 @@ export default function Login({ decorative = false }: LoginProps = {}) {
                 ) : null}
 
                 <div className="space-y-3">
-                  {signInChoices === null ? (
+                  {orderedChoices === null ? (
                     // The bridge has not said yet which providers it runs: hold
                     // the button's place rather than show one and swap it.
                     <div
@@ -471,7 +486,7 @@ export default function Login({ decorative = false }: LoginProps = {}) {
                     />
                   ) : (
                     <div role="group" aria-label={t("login.options")} className="space-y-2.5">
-                      {signInChoices.map((option) => {
+                      {(folded ? orderedChoices.slice(0, 1) : orderedChoices).map((option) => {
                         const key = signInOptionKey(option);
                         return (
                           <SignInButton
@@ -483,6 +498,53 @@ export default function Login({ decorative = false }: LoginProps = {}) {
                           />
                         );
                       })}
+                      {folded ? (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => setAllOptions((open) => !open)}
+                            aria-expanded={allOptions}
+                            aria-controls={moreOptionsId}
+                            className="mx-auto flex min-h-11 items-center gap-1.5 rounded-lg px-3 text-sm font-medium text-muted-foreground transition-colors duration-150 hover:text-foreground focus-ring"
+                          >
+                            {allOptions
+                              ? t("login.fewerOptions")
+                              : t("login.moreOptions", { count: orderedChoices.length - 1 })}
+                            <ChevronDown
+                              aria-hidden="true"
+                              className={cn(
+                                "h-4 w-4 transition-transform duration-200 ease-out motion-reduce:transition-none",
+                                allOptions && "rotate-180",
+                              )}
+                            />
+                          </button>
+                          <AnimatePresence initial={false}>
+                            {allOptions ? (
+                              <motion.div
+                                id={moreOptionsId}
+                                key="more"
+                                initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -6 }}
+                                animate={{ opacity: 1, y: 0, transition: { duration: 0.22, ease: "easeOut" } }}
+                                exit={{ opacity: 0, transition: { duration: 0.14, ease: "easeIn" } }}
+                                className="space-y-2.5"
+                              >
+                                {orderedChoices.slice(1).map((option) => {
+                                  const key = signInOptionKey(option);
+                                  return (
+                                    <SignInButton
+                                      key={key}
+                                      option={option}
+                                      busy={redirectingKey === key}
+                                      disabled={redirecting}
+                                      onClick={() => handleSignIn(option)}
+                                    />
+                                  );
+                                })}
+                              </motion.div>
+                            ) : null}
+                          </AnimatePresence>
+                        </>
+                      ) : null}
                     </div>
                   )}
                   <p className="flex items-center justify-center gap-1.5 text-xs text-muted-foreground">

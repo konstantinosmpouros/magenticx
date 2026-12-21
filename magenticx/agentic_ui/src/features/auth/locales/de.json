@@ -47,6 +47,8 @@
     "language": "Sprache",
     "options": "Anmeldeoptionen",
     "loadingOptions": "Anmeldeoptionen werden geladen",
+    "moreOptions": "Weitere Anmeldeoptionen ({{count}})",
+    "fewerOptions": "Weniger Anmeldeoptionen",
     "signInWith": "Mit {{label}} anmelden",
     "signInSso": "Mit Single Sign-on anmelden",
     "redirectingTo": "Weiterleitung zu {{label}}…",

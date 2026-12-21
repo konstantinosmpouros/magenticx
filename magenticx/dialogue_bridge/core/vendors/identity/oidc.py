@@ -36,6 +36,7 @@ from core.settings import OidcSettings
 from core.vendors.identity.base import (
     AuthIdentity,
     AuthorizationRequest,
+    IdentityAccessDeniedError,
     IdentityDisabledError,
     IdentityError,
     enforce_groups,
@@ -103,7 +104,7 @@ class OidcProvider:
         async with self._lock:
             if self._metadata is not None and time.monotonic() - self._metadata_at < _METADATA_TTL_SECONDS:
                 return self._metadata
-            url = f"{self._issuer.rstrip('/')}/.well-known/openid-configuration"
+            url = self._cfg.discovery_url or f"{self._issuer.rstrip('/')}/.well-known/openid-configuration"
             metadata = await self._get_json(url, "discovery document")
             if metadata.get("issuer") != self._issuer:
                 raise IdentityError("The discovery document names a different issuer.")
@@ -150,8 +151,14 @@ class OidcProvider:
         }
         if force_login:
             # A re-authentication must prove the credentials again, not ride an
-            # IdP session: both standard knobs, and auth_time is checked on return.
-            params.update({"prompt": "login", "max_age": "0"})
+            # IdP session: prompt=login, and auth_time is checked on return.
+            # max_age is our own freshness bound, not 0: Authelia never treats
+            # a confirmed password as fresh enough for max_age=0 and loops.
+            # An IdP that rejects prompt=login (Google) gets max_age alone; the
+            # auth_time check on return still proves a fresh sign-in.
+            params["max_age"] = str(REAUTH_MAX_AGE_SECONDS)
+            if self._cfg.reauth_prompt == "login":
+                params["prompt"] = "login"
         endpoint = metadata["authorization_endpoint"]
         url = f"{endpoint}{'&' if '?' in endpoint else '?'}{urlencode(params)}"
         flow = {
@@ -236,13 +243,49 @@ class OidcProvider:
         return claims
 
     def _groups(self, claims: dict) -> tuple[str, ...]:
-        """The configured groups claim, as a list or a space/comma separated string."""
+        """The configured groups claim: a list, a space/comma separated string, or an object.
+
+        An object counts by its keys: Zitadel sends project roles as
+        ``{"<role>": {"<org id>": "<org domain>"}}``.
+        """
         raw = claims.get(self._cfg.groups_claim)
         if isinstance(raw, str):
             return tuple(g for g in raw.replace(",", " ").split() if g)
+        if isinstance(raw, dict):
+            raw = list(raw)
         if isinstance(raw, list):
             return tuple(str(g) for g in raw if isinstance(g, (str, int)) and str(g))
         return ()
+
+    def _email_allowed(self, claims: dict) -> bool:
+        """Whether the id_token's verified email, or its domain, is on the allow-list.
+
+        Only an email the IdP marks verified counts (Cognito sends ``"true"`` as a
+        string), or anyone could type an allowed address into a self-service IdP.
+        """
+        allowed = self._cfg.allowed_emails
+        if not allowed or claims.get("email_verified") not in (True, "true"):
+            return False
+        email = claims.get("email")
+        if not isinstance(email, str) or email.count("@") != 1:
+            return False
+        email = email.strip().lower()
+        return email in allowed or f"@{email.split('@', 1)[1]}" in allowed
+
+    def _enforce_access(self, groups: tuple[str, ...], claims: dict) -> None:
+        """Fail closed unless an allowed email or an allowed group lets the person in."""
+        if self._email_allowed(claims):
+            return
+        if self._cfg.allowed_groups:
+            enforce_groups(groups, self._cfg.allowed_groups)
+            return
+        # Settings refuse to boot without a rule; this guards a hand-built config.
+        logger.warning(
+            "oidc_access_denied",
+            "The user matches no allowed email or group",
+            failure_reason="oidc_access_denied",
+        )
+        raise IdentityAccessDeniedError("User is not allowed to sign in here.")
 
     async def redeem(self, flow: dict, callback: dict) -> AuthIdentity:
         if callback.get("error"):
@@ -261,7 +304,7 @@ class OidcProvider:
         metadata = await self._discovery()
         claims = await self._verify(await self._exchange(metadata, flow, code), flow)
         groups = self._groups(claims)
-        enforce_groups(groups, self._cfg.allowed_groups)
+        self._enforce_access(groups, claims)
 
         subject = claims["sub"]
         email = None

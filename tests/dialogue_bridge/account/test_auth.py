@@ -51,7 +51,7 @@ async def test_the_login_config_offers_the_configured_identity_provider(client):
     assert response.json() == {
         "oidcEnabled": True,
         "identityProvider": "entra",
-        "providers": [{"id": "entra", "label": "Microsoft", "kind": "entra"}],
+        "providers": [{"id": "entra", "label": "Microsoft", "kind": "entra", "brand": "microsoft"}],
     }
 
 
@@ -89,6 +89,25 @@ def test_several_providers_read_their_own_settings(monkeypatch):
         ident.provider_settings("okta")
 
 
+def test_each_provider_gets_its_own_button_brand(monkeypatch):
+    # The id names a supported IdP, OIDC_<ID>_BRAND names it for any other id,
+    # and an unknown IdP gets the neutral button; an unsupported brand is refused.
+    for pid in ("keycloak", "partner", "okta", "google", "corp"):
+        monkeypatch.setenv(f"OIDC_{pid.upper()}_ISSUER", f"https://{pid}.example")
+        monkeypatch.setenv(f"OIDC_{pid.upper()}_CLIENT_ID", "bridge")
+        monkeypatch.setenv(f"OIDC_{pid.upper()}_CLIENT_SECRET", "s3cret")
+    monkeypatch.setenv("OIDC_PARTNER_BRAND", "keycloak")
+    monkeypatch.setenv("OIDC_CORP_BRAND", "oracle")
+    ident = IdentitySettings(_env_file=None, IDENTITY_PROVIDERS="entra,keycloak,partner,okta,google,corp")
+
+    assert [ident.provider_brand(p) for p in ident.provider_ids] == [
+        "microsoft", "keycloak", "keycloak", None, "google", "oracle",
+    ]
+    monkeypatch.setenv("OIDC_OKTA_BRAND", "kanidm")
+    with pytest.raises(ValidationError):
+        IdentitySettings(_env_file=None, IDENTITY_PROVIDERS="entra,okta")
+
+
 def test_a_named_provider_names_its_own_missing_settings(monkeypatch):
     monkeypatch.delenv("OIDC_OKTA_ISSUER", raising=False)
     with pytest.raises(ValidationError, match="is missing OIDC_OKTA_ISSUER, OIDC_OKTA_CLIENT_ID, OIDC_OKTA_CLIENT_SECRET"):
@@ -99,6 +118,17 @@ def test_a_named_provider_names_its_own_missing_settings(monkeypatch):
 def test_the_provider_list_is_validated(raw):
     with pytest.raises(ValidationError):
         IdentitySettings(_env_file=None, IDENTITY_PROVIDERS=raw)
+
+
+def test_two_idps_may_not_name_the_same_issuer(monkeypatch):
+    # Accounts are found by (issuer, subject): a shared issuer (every OCI
+    # Identity Domain names one) would let one IdP's subject open another's account.
+    for pid in ("oracle", "oracle_b"):
+        monkeypatch.setenv(f"OIDC_{pid.upper()}_ISSUER", "https://identity.oraclecloud.com/")
+        monkeypatch.setenv(f"OIDC_{pid.upper()}_CLIENT_ID", "bridge")
+        monkeypatch.setenv(f"OIDC_{pid.upper()}_CLIENT_SECRET", "s3cret")
+    with pytest.raises(ValidationError, match="oracle and oracle_b name the same OIDC issuer"):
+        IdentitySettings(_env_file=None, IDENTITY_PROVIDERS="oracle,oracle_b")
 
 
 def test_an_oidc_issuer_must_be_https():
