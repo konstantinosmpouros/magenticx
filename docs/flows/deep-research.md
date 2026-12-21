@@ -137,7 +137,7 @@ The details sheet (right, bottom sheet on a phone) has Overview · Plan · Activ
 - **Sessions are in-process.** The run's `ResearchSession` (counters, plan, ledger) is kept in the agents process by run id, shared by the run's legs. An agents restart mid-run fails the run like any chat turn; the report keeps its last captured version.
 - **Untrusted pages.** Search results are data: the prompt says so, the agent has no side-effecting tools, and writes only under `/conversation/output/`. The report is the user's to review.
 - **Stopped by the user** sends no `RESEARCH_REPORT`; the UI reads "stopped" from the run's status, and the draft (if written) is captured.
-- **Eval set.** `tests/agents/evals/deep_research/` holds the gated eval cases (they spend real model money: run only on purpose).
+- **Eval set.** `tests/agents/evals/deep_research/` (plan 06 P4): 20 questions over the three depths and four formats, run in process on a real model and the owner's web search server, graded on valid citations (every link a page the run read), the Open questions section, the format's headings, coverage, asking first, the budget and primary sources. Gated (`RUN_DEEP_RESEARCH_EVAL=1`) and never in CI: it spends real model calls and searches. `--dry-run` (scripted model, canned pages) is free and proves the harness; how to run it is in its `README.md`.
 
 ---
 
@@ -156,4 +156,5 @@ The details sheet (right, bottom sheet on a phone) has Overview · Plan · Activ
 | Report capture | [`dialogue_bridge/engine/inference/runs/runtime.py`](../../magenticx/dialogue_bridge/engine/inference/runs/runtime.py) |
 | Pause watchdog | [`dialogue_bridge/engine/inference/runs/manager.py`](../../magenticx/dialogue_bridge/engine/inference/runs/manager.py) |
 | Composer mode | [`agentic_ui/src/features/chat/hooks/useDeepResearch.ts`](../../magenticx/agentic_ui/src/features/chat/hooks/useDeepResearch.ts) |
+| Eval set | [`tests/agents/evals/deep_research/`](../../tests/agents/evals/deep_research/README.md) (offline parts tested by `tests/agents/test_deep_research_eval_grader.py`) |
 | Tests | `tests/agents/test_deep_research.py`, `tests/dialogue_bridge/inference/test_research_runs.py`, `tests/dialogue_bridge/agents/test_command_agents.py` |

@@ -35,8 +35,8 @@ from pydantic import BaseModel, Field
 from core.logging import get_logger
 from harness.agui.cards import register_card_tools
 from harness.agui.events import MAX_RESEARCH_OPEN_QUESTIONS, MAX_RESEARCH_PLAN_QUESTIONS
-from harness.tools.ask_user.tool import ask_user_payload
 from harness.tools.ask_user.schema import MAX_OPTIONS, MAX_QUESTION_CHARS
+from harness.tools.ask_user.tool import ask_user_payload
 from harness.tools.deep_research import labels
 from harness.tools.deep_research.session import (
     CARD_TOOL_NAMES,

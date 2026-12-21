@@ -31,7 +31,12 @@ import json
 from collections.abc import Awaitable, Callable
 from typing import Any
 
-from langchain.agents.middleware.types import AgentMiddleware, ModelCallResult, ModelRequest, ToolCallRequest
+from langchain.agents.middleware.types import (
+    AgentMiddleware,
+    ModelCallResult,
+    ModelRequest,
+    ToolCallRequest,
+)
 from langchain_core.messages import SystemMessage, ToolMessage
 from langgraph.types import Command
 

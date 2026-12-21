@@ -17,10 +17,6 @@ from __future__ import annotations
 import asyncio
 from typing import Any
 
-import pytest
-import pytest_asyncio
-from fastapi import HTTPException
-
 import engine.agents.command_agents as command_agents
 import engine.inference.runs.finish as run_finish
 import engine.inference.runs.legs as run_legs
@@ -28,9 +24,13 @@ import engine.inference.runs.manager as run_manager
 import engine.inference.runs.records as run_records
 import engine.inference.runs.state as run_state
 import engine.inference.runs.stream as run_stream
-from core.database import ConversationTable, MessageTable
+import pytest
+import pytest_asyncio
 from engine.inference.runs.manager import inference_run_manager
 from engine.inference.runs.runtime import InferenceRunRuntime, is_report_document_path
+from fastapi import HTTPException
+
+from core.database import ConversationTable, MessageTable
 from schema import CommandOut
 
 

@@ -523,7 +523,7 @@ class ResearchSession(BudgetedBuild):
                     research_id=self.research_id, outcome=self.outcome, ask_rounds=self.ask_rounds)
 
 
-_SESSIONS: "OrderedDict[str, ResearchSession]" = OrderedDict()
+_SESSIONS: OrderedDict[str, ResearchSession] = OrderedDict()
 
 
 def research_session_for(context: Mapping[str, Any], *, gathering_tools: frozenset[str] = frozenset()) -> ResearchSession | None:

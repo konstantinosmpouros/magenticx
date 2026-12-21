@@ -112,7 +112,7 @@ class DeepResearchAgent(DeepAgent):
         self.use_memory = False
 
     # -- models -------------------------------------------------------------
-    def model_slots(self) -> List[ModelSlot]:
+    def model_slots(self) -> list[ModelSlot]:
         """One slot, ``main``, with no default: the bridge fills it with the user's default model."""
         return [MAIN_SLOT]
 

@@ -19,12 +19,12 @@ from __future__ import annotations
 import logging
 
 import pytest
+from engine.account.preferences import research_policy
+from engine.agents.command_agents import command_agent_context
 from sqlalchemy import select
 
 from core.auth.session import require_csrf_protection
 from core.database import AgentTable, UserPreferencesTable
-from engine.account.preferences import research_policy
-from engine.agents.command_agents import command_agent_context
 from schema import ResearchPreferences, stored_research_preferences
 from utils.validators import validate_userId
 
