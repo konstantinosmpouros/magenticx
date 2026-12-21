@@ -72,7 +72,7 @@ def tree_module(agents_service):
 
 @pytest.fixture
 def deep_agent_module(agents_service):
-    return importlib.import_module("harness.abstractions.deep_agent")
+    return importlib.import_module("harness.abstractions.deep_agent.agent")
 
 
 @pytest.fixture
@@ -253,8 +253,8 @@ def build(deep_agent_module, agents_service, monkeypatch):
     task node; capture what reaches create_deep_agent."""
     specs = importlib.import_module("harness.async_tasks.specs")
     token = importlib.import_module("harness.async_tasks.token")
-    monkeypatch.setattr(importlib.import_module("harness.abstractions.deep_agent_tasks"), "AsyncTaskMiddleware", _Tasks)
-    build_module = importlib.import_module("harness.abstractions.deep_agent_build")
+    monkeypatch.setattr(importlib.import_module("harness.abstractions.deep_agent.tasks"), "AsyncTaskMiddleware", _Tasks)
+    build_module = importlib.import_module("harness.abstractions.deep_agent.build")
 
     class Bare(deep_agent_module.DeepAgent):
         name = "nested-build"

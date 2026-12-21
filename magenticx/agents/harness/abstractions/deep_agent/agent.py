@@ -1,16 +1,16 @@
 """The deep agent base class: identity, run facts, models and the build lifecycle.
 
 :class:`DeepAgent` is one class assembled from focused parts, each in its own
-module of this package:
+module of this package (``harness.abstractions.deep_agent``):
 
-* :mod:`.deep_agent_build`      — ``build_deep_agent``: the main agent's graph, or a
+* :mod:`.build`       — ``build_deep_agent``: the main agent's graph, or a
   background task's node of the sub-agent tree (the one ``create_deep_agent`` call);
-* :mod:`.deep_agent_mounts`     — the workspace backend and the asset hooks (skills,
+* :mod:`.mounts`      — the workspace backend and the asset hooks (skills,
   ``/reference/``, the memory index, the conversation's files);
-* :mod:`.deep_agent_middleware` — the default stack and every platform guarantee;
-* :mod:`.deep_agent_tools`      — built-in tools, the live-tool filter, approval gates;
-* :mod:`.deep_agent_prompt`     — the prompt context and the clock on the run's input;
-* :mod:`.deep_agent_tasks`      — the run's task identity, launch token and task tools.
+* :mod:`.middleware`  — the default stack and every platform guarantee;
+* :mod:`.tools`       — built-in tools, the live-tool filter, approval gates;
+* :mod:`.prompt`      — the prompt context and the clock on the run's input;
+* :mod:`.tasks`       — the run's task identity, launch token and task tools.
 
 This module keeps what ties them together: the class's identity and defaults,
 the facts of the run every part reads, the model slots, and the lifecycle
@@ -24,12 +24,12 @@ from langgraph.checkpoint.memory import MemorySaver
 from core.logging import get_logger
 from core.settings import EffortLevel
 from harness.abstractions.base_agent import AgentType, BaseAgent
-from harness.abstractions.deep_agent_build import GraphBuildMixin, SubAgentsT
-from harness.abstractions.deep_agent_middleware import MiddlewareStackMixin
-from harness.abstractions.deep_agent_mounts import MountsMixin
-from harness.abstractions.deep_agent_prompt import PromptMixin
-from harness.abstractions.deep_agent_tasks import TaskTreeMixin
-from harness.abstractions.deep_agent_tools import ToolsMixin
+from harness.abstractions.deep_agent.build import GraphBuildMixin, SubAgentsT
+from harness.abstractions.deep_agent.middleware import MiddlewareStackMixin
+from harness.abstractions.deep_agent.mounts import MountsMixin
+from harness.abstractions.deep_agent.prompt import PromptMixin
+from harness.abstractions.deep_agent.tasks import TaskTreeMixin
+from harness.abstractions.deep_agent.tools import ToolsMixin
 from harness.abstractions.subagent_tree import apply_model_overrides, tree_slots
 from harness.agui import AGUIEmitter, AGUIStreamNormalizer
 from harness.async_tasks.specs import TaskNode
@@ -254,7 +254,7 @@ class DeepAgent(
 
 
     # ---------------------------------------------------------------------
-    # Lifecycle hooks (load_skills / load_agent_md: deep_agent_mounts)
+    # Lifecycle hooks (load_skills / load_agent_md: mounts)
     # ---------------------------------------------------------------------
     def register_subagents(self) -> SubAgentsT:
         """Override to instantiate nested sub-agents."""

@@ -17,9 +17,9 @@ from deepagents.middleware.summarization import SummarizationMiddleware
 from langchain_core.messages import AIMessage, HumanMessage
 from langgraph.types import Command
 
-import harness.abstractions.deep_agent_prompt as deep_agent_prompt_module
+import harness.abstractions.deep_agent.prompt as deep_agent_prompt_module
 from harness.abstractions.base_agent import BaseAgent
-from harness.abstractions.deep_agent import DeepAgent
+from harness.abstractions.deep_agent.agent import DeepAgent
 from harness.async_tasks.notification import build_notification, to_human_message
 from harness.async_tasks.run_context import task_context
 from harness.async_tasks.token import InheritedContext

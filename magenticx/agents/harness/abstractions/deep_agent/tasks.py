@@ -1,12 +1,12 @@
 """How a deep agent's run starts background tasks (plan 41).
 
-Part of :class:`harness.abstractions.deep_agent.DeepAgent`. Every sub-agent is
+Part of :class:`harness.abstractions.deep_agent.agent.DeepAgent`. Every sub-agent is
 a background task; this module answers whether a run may start any (it needs a
 user, a conversation and a branch thread to bind them to), which definition
 version its task tree is pinned to, what its children inherit, the signed
 launch token they are started with, and the task tools (``AsyncTaskMiddleware``)
 that start them. The task node's own graph is built with the main agent's, in
-:mod:`harness.abstractions.deep_agent_build`.
+:mod:`harness.abstractions.deep_agent.build`.
 """
 import hashlib
 from collections.abc import Mapping, Sequence

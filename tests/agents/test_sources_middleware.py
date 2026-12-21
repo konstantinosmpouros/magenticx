@@ -210,7 +210,7 @@ def _read_file(path: str) -> str:
 
 @pytest.fixture
 def deep(agents_service):
-    return importlib.import_module("harness.abstractions.deep_agent")
+    return importlib.import_module("harness.abstractions.deep_agent.agent")
 
 
 def _agent(deep, context: dict[str, Any] | None = None):
@@ -226,7 +226,7 @@ def _agent(deep, context: dict[str, Any] | None = None):
 
 def _build(deep, monkeypatch, tools: list[Any]) -> dict[str, Any]:
     captured: dict[str, Any] = {}
-    monkeypatch.setattr(importlib.import_module("harness.abstractions.deep_agent_build"), "create_deep_agent", lambda **kwargs: captured.update(kwargs))
+    monkeypatch.setattr(importlib.import_module("harness.abstractions.deep_agent.build"), "create_deep_agent", lambda **kwargs: captured.update(kwargs))
     agent = _agent(deep)
     agent._apply_live_tools(tools)  # the attach path: records the run's web search tools
     monkeypatch.setattr(agent, "_build_composite_backend", lambda: None)

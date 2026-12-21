@@ -60,7 +60,7 @@ flowchart TD
 
 | Key fact | Value / detail |
 | --- | --- |
-| Assembly call | `resolved_tools = unique_by_name([*self.tools, *self._builtin_tools()])` in `deep_agent_build.py` |
+| Assembly call | `resolved_tools = unique_by_name([*self.tools, *self._builtin_tools()])` in `deep_agent/build.py` |
 | `self.tools` | the MCP tools `_filter_live_tools()` kept from the run's live MCP tools + resolved declared native tools |
 | Framework builtins | added by `create_deep_agent`, **outside** any user choice |
 | Registry warm-up | with no `user_id` in context, `_builtin_tools()` returns `[]` (no identity to bind) |
@@ -390,7 +390,7 @@ A **web search tool**'s results are **citable**: the agent ends a sentence with 
 | Native-tool registry + builtins + gates | [magenticx/agents/harness/tools/registry.py](../../magenticx/agents/harness/tools/registry.py) | `NATIVE_TOOLS`, `build_auto_attach_tools`, `resolve_native_tool`, `native_catalog` |
 | Gate + selection rules | [magenticx/agents/harness/tools/gates.py](../../magenticx/agents/harness/tools/gates.py) | `resolve_interrupt_on` (the four-layer merge, locked last), `user_gates` (cache key → tool name), `strip_reserved_names` (an MCP tool may not shadow a prebuilt one), `trust_level`, `key_set`/`approval_map` |
 | Builtin implementations | [magenticx/agents/harness/tools/](../../magenticx/agents/harness/tools/) | One folder per tool — `<name>/tool.py` plus a barrel fixing `harness.tools.<name>` as the import path: `remember/`, `forget/`, `memory_search/`, `charts/`, `view_image/`, `present_artifact/`, `create_skill/`, `ask_user/`, `canvas_comments/` (three tools — `tool.py` the two writes and their budget, `listing.py` the read), `canvas_suggestions/` (`review_suggestions`). The two cross-cutting modules stay at the package level: `builtins.py` and `registry.py`. |
-| Assembly + builtins | [deep_agent_build.py](../../magenticx/agents/harness/abstractions/deep_agent_build.py), [deep_agent_tools.py](../../magenticx/agents/harness/abstractions/deep_agent_tools.py) | `build_deep_agent`; `_builtin_tools`, `unique_by_name`, `_apply_live_tools` |
+| Assembly + builtins | [deep_agent/build.py](../../magenticx/agents/harness/abstractions/deep_agent/build.py), [deep_agent/tools.py](../../magenticx/agents/harness/abstractions/deep_agent/tools.py) | `build_deep_agent`; `_builtin_tools`, `unique_by_name`, `_apply_live_tools` |
 | MCP filter (`attach_tools`, cache keys, user choices) | [magenticx/agents/harness/abstractions/base_agent.py](../../magenticx/agents/harness/abstractions/base_agent.py) | `ToolConfig`, `attach_tools`, `_filter_live_tools`, `_build_tool_key_from_config` |
 | YAML → spec tools (native + MCP) | [magenticx/agents/harness/abstractions/yaml_agent.py](../../magenticx/agents/harness/abstractions/yaml_agent.py) | `config_tool_names` seed, `_resolve_native_tools` |
 | Per-(user, agent) override store | [magenticx/dialogue_bridge/engine/agents/tool_prefs.py](../../magenticx/dialogue_bridge/engine/agents/tool_prefs.py) | `read_prefs`, `read_config`, `set_enabled`, `set_approval`, `apply_to_rows` |
@@ -572,7 +572,7 @@ It has no per-agent state and is not involved here.
 | Prebuilt roster | [magenticx/agents/harness/tools/builtins.py](../../magenticx/agents/harness/tools/builtins.py) |
 | Native builders | [magenticx/agents/harness/tools/registry.py](../../magenticx/agents/harness/tools/registry.py) |
 | MCP selection | [magenticx/agents/harness/abstractions/base_agent.py](../../magenticx/agents/harness/abstractions/base_agent.py) — `ToolConfig`, `_filter_live_tools` |
-| Gate merge | [magenticx/agents/harness/abstractions/deep_agent_tools.py](../../magenticx/agents/harness/abstractions/deep_agent_tools.py) — `_approval_wiring`, `_subagent_gates`; called from `build_deep_agent` |
+| Gate merge | [magenticx/agents/harness/abstractions/deep_agent/tools.py](../../magenticx/agents/harness/abstractions/deep_agent/tools.py) — `_approval_wiring`, `_subagent_gates`; called from `build_deep_agent` |
 | Baseline catalog | [magenticx/agents/utils/agent_tools.py](../../magenticx/agents/utils/agent_tools.py) |
 | Stored choices | [magenticx/dialogue_bridge/engine/agents/tool_prefs.py](../../magenticx/dialogue_bridge/engine/agents/tool_prefs.py) |
 | Overlay + guards | [magenticx/dialogue_bridge/engine/agents/tools.py](../../magenticx/dialogue_bridge/engine/agents/tools.py) |

@@ -32,7 +32,7 @@ from typing import Any, Mapping, Optional
 
 from deepagents import SubAgent
 
-from harness.abstractions.deep_agent import DeepAgent
+from harness.abstractions.deep_agent.agent import DeepAgent
 from harness.abstractions.agent_spec import AgentSpec, SubAgentSpec, ToolRef
 from harness.abstractions.subagent_tree import SUBAGENTS_KEY
 from utils import build_tool_cache_key, get_tool_cache_key

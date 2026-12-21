@@ -13,8 +13,8 @@ from langchain_openai import ChatOpenAI
 from pydantic import ValidationError
 
 from core.settings import ModelCatalogSettings
-from harness.abstractions import deep_agent_build as deep_agent_build_module
-from harness.abstractions.deep_agent import DeepAgent
+from harness.abstractions.deep_agent import build as deep_agent_build_module
+from harness.abstractions.deep_agent.agent import DeepAgent
 from harness.async_tasks.run_context import task_context
 from harness.async_tasks.specs import TaskNode
 from harness.async_tasks.token import InheritedContext

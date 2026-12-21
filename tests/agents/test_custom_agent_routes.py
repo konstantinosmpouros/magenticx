@@ -388,7 +388,7 @@ async def test_render_needs_an_internal_caller(client):
 # The runtime
 # ---------------------------------------------------------------------------
 def test_a_tool_listed_twice_reaches_the_model_once(agents_service):
-    deep_agent_tools = importlib.import_module("harness.abstractions.deep_agent_tools")
+    deep_agent_tools = importlib.import_module("harness.abstractions.deep_agent.tools")
 
     class Named:
         def __init__(self, name):

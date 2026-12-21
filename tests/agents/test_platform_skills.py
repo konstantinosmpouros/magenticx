@@ -98,7 +98,7 @@ def test_the_mount_is_read_only_and_its_rule_needs_the_mount(workspace, skills_f
 
 # -------------------------------------------------------------- the skills source
 def test_platform_skills_are_the_lowest_precedence_source(agents_service):
-    deep_agent = importlib.import_module("harness.abstractions.deep_agent").DeepAgent
+    deep_agent = importlib.import_module("harness.abstractions.deep_agent.agent").DeepAgent
     with_all = SimpleNamespace(platform_skills_dir=Path("/x"), _has_default_skills=True)
     assert deep_agent.load_skills(with_all) == [
         ("/platform_skills/", "Platform"), ("/skills/", "Your"), ("/default_skills/", "Built-in"),

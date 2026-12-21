@@ -115,7 +115,7 @@ def test_approving_an_mcp_tool_after_mcp_went_away_returns_an_error_to_the_model
     """The approved call reaches a tool node that no longer has the tool (the
     resume attached no MCP tools): the model gets an error ToolMessage it can
     read and the run carries on — nothing crashes."""
-    deep_agent = importlib.import_module("harness.abstractions.deep_agent").DeepAgent
+    deep_agent = importlib.import_module("harness.abstractions.deep_agent.agent").DeepAgent
 
     @tool
     def search_issues(query: str) -> str:

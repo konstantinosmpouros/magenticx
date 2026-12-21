@@ -333,7 +333,7 @@ def test_a_background_task_narrates_for_its_panel_and_returns_a_standalone_resul
 
 
 def test_every_conversation_run_narrates_a_background_task_as_a_sub_agent(agents_service):
-    deep_agent = importlib.import_module("harness.abstractions.deep_agent")
+    deep_agent = importlib.import_module("harness.abstractions.deep_agent.agent")
     personalization_mod = importlib.import_module("harness.personalization.personalization")
 
     class _Probe:

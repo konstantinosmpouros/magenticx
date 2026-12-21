@@ -38,8 +38,8 @@ from langgraph.errors import GraphInterrupt
 from langgraph.graph import END, START
 from langgraph.types import Command
 
-from harness.abstractions import deep_agent_build as deep_agent_build_module
-from harness.abstractions.deep_agent import DeepAgent
+from harness.abstractions.deep_agent import build as deep_agent_build_module
+from harness.abstractions.deep_agent.agent import DeepAgent
 from harness.abstractions.langgraph_agent import LangGraphAgent
 from harness.agui.emitter import AGUIEmitter, encode
 from harness.agui.normalizer import AGUIStreamNormalizer

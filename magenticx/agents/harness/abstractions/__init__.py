@@ -22,7 +22,7 @@ from a spec without importing the agent runtime at all.
 """
 from harness.abstractions.base_agent import AgentType, BaseAgent
 from harness.abstractions.langgraph_agent import LangGraphAgent
-from harness.abstractions.deep_agent import DeepAgent
+from harness.abstractions.deep_agent.agent import DeepAgent
 from harness.abstractions.agent_spec import AgentSpec, ModelSpec, SubAgentSpec, ToolRef
 from harness.abstractions.yaml_agent import YamlDeepAgent
 from harness.abstractions.user_agents import (

@@ -14,8 +14,8 @@
   ``run_context`` (a run's context, keys and MCP tools) and ``payloads``
   (SSE frames, messages, ``TaskOut``).
 
-Deliberately exports nothing: ``harness.abstractions.deep_agent_build`` and
-``deep_agent_tasks`` import the light modules directly, and the runner (whose
+Deliberately exports nothing: ``harness.abstractions.deep_agent.build`` and
+``deep_agent.tasks`` import the light modules directly, and the runner (whose
 ``execution`` imports the agent registry) must never be pulled in by an import
 of this package, or the two would cycle.
 """

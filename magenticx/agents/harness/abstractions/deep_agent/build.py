@@ -1,6 +1,6 @@
 """Assembling a deep agent's graph: the main agent's, or one background task's node.
 
-Part of :class:`harness.abstractions.deep_agent.DeepAgent`. The one place
+Part of :class:`harness.abstractions.deep_agent.agent.DeepAgent`. The one place
 ``create_deep_agent`` is called: :meth:`GraphBuildMixin.build_deep_agent`
 injects what every deep agent shares — the workspace backend and its
 write-deny rules, the built-in tools, the composed system prompt, the platform
@@ -14,8 +14,8 @@ from typing import Any, Optional
 from deepagents import create_deep_agent
 
 from core.logging import get_logger
-from harness.abstractions.deep_agent_middleware import ensure_planning_and_filesystem
-from harness.abstractions.deep_agent_tools import unique_by_name, without_ask_user
+from harness.abstractions.deep_agent.middleware import ensure_planning_and_filesystem
+from harness.abstractions.deep_agent.tools import unique_by_name, without_ask_user
 from harness.abstractions.subagent_tree import (
     SUBAGENTS_KEY,
     apply_model_overrides,

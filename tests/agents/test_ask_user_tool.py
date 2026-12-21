@@ -331,7 +331,7 @@ def test_an_explicit_sub_agent_subset_never_carries_it(agents_service, monkeypat
 # The deep agent wires the gate from the run context
 # ---------------------------------------------------------------------------
 def _deep_agent(agents_service, context):
-    deep_agent = importlib.import_module("harness.abstractions.deep_agent")
+    deep_agent = importlib.import_module("harness.abstractions.deep_agent.agent")
     personalization = importlib.import_module("harness.personalization")
 
     class Agent(deep_agent.DeepAgent):

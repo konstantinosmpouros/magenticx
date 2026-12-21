@@ -301,9 +301,9 @@ Since plan 47 every model call runs on the user's **own** provider keys, so the 
 | Concern | File |
 | --- | --- |
 | Per-call metrics (deep agents) | `magenticx/agents/harness/middlewares/usage_metrics.py` (incl. `finish_reason` / `truncated`) |
-| Time to first token (deep agents) | `magenticx/agents/harness/middlewares/first_token.py` (`first_token_scope`, `FirstTokenCallback`); attached in `harness/abstractions/deep_agent.py` (`_stream_config`) |
+| Time to first token (deep agents) | `magenticx/agents/harness/middlewares/first_token.py` (`first_token_scope`, `FirstTokenCallback`); attached in `harness/abstractions/deep_agent/agent.py` (`_stream_config`) |
 | Per-tool-call metrics (deep agents) | `magenticx/agents/harness/middlewares/tool_metrics.py` (`ToolMetricsMiddleware`); `TOOL_USAGE` from `harness/agui/normalizer.py` (`_tool_usage`) |
-| Platform middleware guarantee | `magenticx/agents/harness/abstractions/deep_agent_middleware.py` (`_ensure_platform_middleware`); rate-limit retry in `harness/middlewares/rate_limit.py` |
+| Platform middleware guarantee | `magenticx/agents/harness/abstractions/deep_agent/middleware.py` (`_ensure_platform_middleware`); rate-limit retry in `harness/middlewares/rate_limit.py` |
 | Per-call metrics (LangGraph agents) | `magenticx/agents/harness/agui/usage_callback.py` (`drain`, `drain_tools`), `magenticx/agents/harness/abstractions/langgraph_agent.py` (`_stream_config`, `_pending_frames`) |
 | Events | `magenticx/agents/harness/agui/events.py` (`TokenUsageEvent`, `ToolUsageEvent`), `emitter.py` (`token_usage`, `tool_usage`) |
 | Stream hooks | `magenticx/agents/harness/abstractions/base_agent.py` (`astream`, `_config_with_callback`) |

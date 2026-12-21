@@ -1,6 +1,6 @@
 """The middleware stack of a deep agent: its default and every platform guarantee.
 
-Part of :class:`harness.abstractions.deep_agent.DeepAgent`. A concrete agent
+Part of :class:`harness.abstractions.deep_agent.agent.DeepAgent`. A concrete agent
 chooses its stack (``default_middleware``); this module then guarantees, for
 the main agent and every background task's node alike, what no stack may lack:
 tool errors that degrade to results, measured tool and model calls, waited-out

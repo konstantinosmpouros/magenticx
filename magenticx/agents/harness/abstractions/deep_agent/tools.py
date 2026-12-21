@@ -1,6 +1,6 @@
 """A deep agent's tools and the approval gates in front of them.
 
-Part of :class:`harness.abstractions.deep_agent.DeepAgent`. Decides which
+Part of :class:`harness.abstractions.deep_agent.agent.DeepAgent`. Decides which
 built-in tools a run gets on top of its selected ones (and the canvas probe
 that gates the comment tools), keeps the live MCP tools off the names the
 platform owns, and wires the approval modes (plan 39 A) and the per-call gates

@@ -36,7 +36,7 @@ def _stops(interrupt_on: dict) -> dict:
 
 @pytest.fixture
 def deep_agent_module(agents_service):
-    return importlib.import_module("harness.abstractions.deep_agent")
+    return importlib.import_module("harness.abstractions.deep_agent.agent")
 
 
 @pytest.fixture
@@ -145,7 +145,7 @@ def built(
         captured.update(kwargs)
         return object()
 
-    build_module = importlib.import_module("harness.abstractions.deep_agent_build")
+    build_module = importlib.import_module("harness.abstractions.deep_agent.build")
     monkeypatch.setattr(build_module, "create_deep_agent", fake_create)
     monkeypatch.setattr(build_module, "exclude_stock_summarization", lambda _m: None)
     monkeypatch.setattr(build_module, "workspace_write_deny", lambda *a, **k: [])

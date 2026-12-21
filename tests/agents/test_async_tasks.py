@@ -337,7 +337,7 @@ class RuleModel(BaseChatModel):
 # ---------------------------------------------------------------------------
 def _tree_agent_class(agents_service):
     """A deep agent: main → researcher → helper → sub-helper (depth 3)."""
-    deep_agent = importlib.import_module("harness.abstractions.deep_agent")
+    deep_agent = importlib.import_module("harness.abstractions.deep_agent.agent")
     tree = importlib.import_module("harness.abstractions.subagent_tree")
 
     class TreeAgent(deep_agent.DeepAgent):
@@ -874,7 +874,7 @@ async def test_a_user_stop_of_a_nested_task_wakes_no_one(env):
 async def test_a_task_node_is_built_with_its_own_platform_sections(env, monkeypatch):
     # The regression: a task's prompt was its spec's instructions alone, so the
     # narration (and file-work) rules never reached a background sub-agent.
-    deep_agent_build_module = importlib.import_module("harness.abstractions.deep_agent_build")
+    deep_agent_build_module = importlib.import_module("harness.abstractions.deep_agent.build")
     prompts: dict[str, str] = {}
     built: list[str] = []
     real = deep_agent_build_module.create_deep_agent

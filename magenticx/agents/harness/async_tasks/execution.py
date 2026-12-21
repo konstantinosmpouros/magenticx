@@ -15,7 +15,7 @@ from typing import Any
 
 from core.logging import clear_context, get_logger, set_context
 from core.settings import settings
-from harness.abstractions.deep_agent import DeepAgent
+from harness.abstractions.deep_agent.agent import DeepAgent
 from harness.agent_registry.lookup import definition_candidates
 from harness.agui.events import TOKEN_USAGE_EVENT_TYPE
 from harness.async_tasks import metrics

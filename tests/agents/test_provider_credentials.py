@@ -25,7 +25,7 @@ import openai
 import pytest
 from langchain_core.runnables import RunnableLambda
 
-from harness.abstractions.deep_agent import DeepAgent
+from harness.abstractions.deep_agent.agent import DeepAgent
 from harness.models import ProviderCredentials, build_chat_model
 from harness.models.credentials import InvalidProviderCredentials, credentials_bound
 from harness.models.errors import ProviderKeyMissing, auth_failure_provider, provider_error_code

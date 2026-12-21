@@ -1,6 +1,6 @@
 """What a deep agent's prompt says about its run, and the clock on its input.
 
-Part of :class:`harness.abstractions.deep_agent.DeepAgent`. ``prompt_context``
+Part of :class:`harness.abstractions.deep_agent.agent.DeepAgent`. ``prompt_context``
 reads every flag the prompt composer needs from the same place that builds the
 thing it names, so no section advertises a mount or tool the run lacks; the
 clock rides the run's new user message (``astream``), never the system

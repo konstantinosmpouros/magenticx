@@ -509,7 +509,7 @@ def test_a_try_it_trial_gates_execute_at_every_depth(agents_service, monkeypatch
     """A trial is a real YamlDeepAgent through build_deep_agent: its spec
     omits `execute`, the user's prefs say no, and every level still asks."""
     _enable(agents_service)
-    deep_agent_build = importlib.import_module("harness.abstractions.deep_agent_build")
+    deep_agent_build = importlib.import_module("harness.abstractions.deep_agent.build")
     spec_module = importlib.import_module("harness.abstractions.agent_spec")
     spec = spec_module.AgentSpec.model_validate(_definition(hitl={"write_file": True}))
     files = {f.path: f.content for f in _definition_files()}
@@ -624,7 +624,7 @@ class _Scripted(FakeMessagesListChatModel):
 def probe(agents_service, monkeypatch, memory_file_store):
     """A real deep agent whose own gates AND the user's prefs both try to
     switch execute approval off. Returns ``(agent, model)``."""
-    deep_agent = importlib.import_module("harness.abstractions.deep_agent")
+    deep_agent = importlib.import_module("harness.abstractions.deep_agent.agent")
     tree = importlib.import_module("harness.abstractions.subagent_tree")
     specs = importlib.import_module("harness.async_tasks.specs")
     token = importlib.import_module("harness.async_tasks.token")

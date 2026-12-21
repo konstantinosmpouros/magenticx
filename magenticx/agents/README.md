@@ -329,7 +329,7 @@ Sub-agents (each a background task; each can hand work to a `helper`, which can 
 
 Implementation notes:
 
-- The main runtime is built via `build_deep_agent(...)` (`harness/abstractions/deep_agent.py`) on top of `create_deep_agent`.
+- The main runtime is built via `build_deep_agent(...)` (`harness/abstractions/deep_agent/agent.py`) on top of `create_deep_agent`.
 - `hitl_gates` always gates `write_file`, `edit_file`, `execute` and `start_async_task`.
 - Every sub-agent runs as a background task on its own thread (plan 41); its events reach the UI through the task drill-down, not the orchestrator's stream.
 
@@ -627,7 +627,7 @@ Most new agents are user-authored in the agent builder and need no code. For a p
 - `utils/agents.py`: registry discovery, user agents, disabled-slug filtering
 - `harness/abstractions/base_agent.py`: config validation, tool filtering, manifest metadata
 - `harness/abstractions/langgraph_agent.py`: graph build and LangGraph streaming
-- `harness/abstractions/deep_agent.py`: deep-agent build lifecycle, middleware and streaming
+- `harness/abstractions/deep_agent/agent.py`: deep-agent build lifecycle, middleware and streaming
 - `harness/agui/normalizer.py`: the key translation layer from runtime chunks to UI events
 - `harness/async_tasks/runner.py`: background sub-agent runs
 - `harness/checkpointer/`: durable saver, fork, compaction

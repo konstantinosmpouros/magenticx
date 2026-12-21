@@ -1,6 +1,6 @@
 """What a deep agent's run can see: its workspace mounts and the assets on them.
 
-Part of :class:`harness.abstractions.deep_agent.DeepAgent`. One place answers
+Part of :class:`harness.abstractions.deep_agent.agent.DeepAgent`. One place answers
 which virtual routes a run mounts — the conversation's files, ``/reference/``,
 the skill sources (``/platform_skills/``, ``/skills/``, ``/default_skills/``)
 and the ``/memories/AGENTS.md`` index — so the mount, its write-deny rule and

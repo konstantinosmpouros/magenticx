@@ -26,7 +26,7 @@ import pytest
 from langchain_core.messages import AIMessage
 from langchain_core.outputs import ChatGeneration, LLMResult
 
-from harness.abstractions.deep_agent import DeepAgent
+from harness.abstractions.deep_agent.agent import DeepAgent
 from harness.agui.emitter import AGUIEmitter, encode
 from harness.agui.usage_callback import UsageMetricsCallback, finish_reason_from_result
 from harness.middlewares import (

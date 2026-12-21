@@ -178,7 +178,7 @@ def locked_gates() -> dict[str, bool]:
 
 
 #: Tools only the main agent has: sub-agents are built without them
-#: (``deep_agent_tools.without_ask_user``) — a question goes to the person, and only
+#: (``deep_agent.tools.without_ask_user``) — a question goes to the person, and only
 #: the main agent talks to them.
 MAIN_ONLY_TOOLS: frozenset[str] = frozenset({"ask_user"})
 
