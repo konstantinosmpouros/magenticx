@@ -30,7 +30,8 @@ its answer continues (``command_target``, read from the card events of the
 agent's answers — the agents service checks it is really that conversation's
 agent draft) and the owner's agents and models (``owner_catalog``) — the
 bridge owns both lists, so the agent's tools read them from the run, never from
-the model. The target is:
+the model — plus the user's research source rules (``research_policy``, plan
+06) when they set any. The target is:
 
 =================================  ==========================================
 a reply to one of its answers      that answer's result (back through its
@@ -61,6 +62,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from core.cache import create_redis_client
 from core.database import AgentTable, MessageTable
 from core.logging import get_logger, hash_identifier
+from engine.account.preferences import load_research_preferences, research_policy
 from engine.agents import model_availability
 from engine.agents.commands import agent_command_row
 from engine.agents.catalog import (
@@ -323,6 +325,9 @@ async def command_agent_context(
         return {}
     context: dict[str, Any] = {
         "owner_catalog": {"agents": await _owner_agents(db, user_id), "models": await _owner_models(db, user_id)},
+        # The user's research source rules (plan 06), only when they set any;
+        # a command agent that does not research ignores the key.
+        **research_policy(await load_research_preferences(db, user_id)),
     }
     if not user_message_id:
         return context

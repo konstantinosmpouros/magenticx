@@ -177,6 +177,8 @@ Required: `OIDC_ISSUER` + `OIDC_CLIENT_ID` + `OIDC_CLIENT_SECRET` for `oidc`; fo
 | `SKILL_UPLOAD_RATE_LIMIT_MAX_ATTEMPTS` / `_WINDOW_SECONDS` | `10` / `60` | Custom-skill uploads (agents-service disk writes) per user. |
 | `UI_LANGUAGE_READ_RATE_LIMIT_MAX_ATTEMPTS` / `_WINDOW_SECONDS` | `120` / `60` | Reads of the interface language (`GET /v1/preferences/{uid}/ui-language`, once per sign-in) per user. |
 | `UI_LANGUAGE_WRITE_RATE_LIMIT_MAX_ATTEMPTS` / `_WINDOW_SECONDS` | `30` / `60` | Saves of the interface language (`PUT …/ui-language`) per user. |
+| `RESEARCH_PREFS_READ_RATE_LIMIT_MAX_ATTEMPTS` / `_WINDOW_SECONDS` | `60` / `60` | Reads of the research preferences (`GET /v1/preferences/{uid}/research`, Settings → Research) per user (plan 06). |
+| `RESEARCH_PREFS_WRITE_RATE_LIMIT_MAX_ATTEMPTS` / `_WINDOW_SECONDS` | `30` / `60` | Saves of the research preferences (`PUT …/research`) per user. |
 | `SKILL_CATALOGUE_SEARCH_RATE_LIMIT_MAX_ATTEMPTS` / `_WINDOW_SECONDS` | `60` / `60` | Skill catalogue searches per verified session (the search runs as the user types, debounced). |
 | `SKILL_CATALOGUE_DETAIL_RATE_LIMIT_MAX_ATTEMPTS` / `_WINDOW_SECONDS` | `30` / `60` | Catalogue skills opened (inspected before an Add) per verified session. Its own bucket, tighter than search: the first open of a skill nobody holds makes the agents service download it. |
 | `EXPORT_TOKEN_RATE_LIMIT_MAX_ATTEMPTS` / `_WINDOW_SECONDS` | `10` / `60` | Data-export download tokens per user (the export itself is bounded by the cooldown column). |

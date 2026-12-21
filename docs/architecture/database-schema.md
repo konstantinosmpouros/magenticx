@@ -166,6 +166,7 @@ erDiagram
         string last_approval_mode
         jsonb onboarding
         string ui_language
+        jsonb research
         datetime updated_at
     }
 
@@ -438,6 +439,7 @@ One row per user, created on first access. Tool enablement is **not** stored her
 | `voice_mode_voice` | `String` | No | `"alloy"` | Selected TTS voice |
 | `onboarding` | `JSONB` (JSON on sqlite) | No | `{}` | The "Get started" checklist: `{"lessons": {id: "done" \| "skipped"}, "hidden": bool}`; `{}` = a newcomer, card shown. Kept out of the full-replace `PUT /v1/preferences/{uid}`; written only by `PATCH /v1/preferences/{uid}/onboarding` (`engine/account/onboarding.py`). Migration `0072_user_onboarding` marked every user existing at the release `{"lessons": {}, "hidden": true}` (inserting a row for users without one), so only new accounts see the card. Included in the data export. See [user-preferences § Get started checklist](../flows/user-preferences.md#get-started-checklist-onboarding) |
 | `ui_language` | `String(16)` | Yes | `NULL` | The interface language (plan 54): a code from the bridge's `UI_LANGUAGES` (`en`, `el`); `NULL` = "Auto (browser)". Written only by `PUT /v1/preferences/{uid}/ui-language`; the full `PUT` keeps it. An unshipped stored code reads as `NULL`. Included in the data export. Migration `0083_user_ui_language`. See [user-preferences § Interface language](../flows/user-preferences.md#interface-language) |
+| `research` | `JSONB` (JSON on sqlite) | No | `{}` | Research preferences (plan 06, Settings → Research): `{denyDomains[≤200], allowDomains[≤200], preferPrimary, defaultDepth: quick\|standard\|deep, defaultTemplate}`, hostnames normalised; `{}` = never set (the defaults). Kept out of the full-replace `PUT`; written only by `PUT /v1/preferences/{uid}/research` (`schema/account/research.py`). A hidden agent's run carries it as `research_policy` when it is not the defaults. Included in the data export. Migration `0087_research_preferences`. See [user-preferences § Research preferences](../flows/user-preferences.md#research-preferences) |
 | `updated_at` | `DateTime` | No | `func.now()` | `onupdate=func.now()` |
 
 **Table constraint:** `UniqueConstraint("user_id", name="uq_user_preferences_user_id")`.

@@ -43,7 +43,7 @@ _PREFERENCES = (
     UserPreferencesTable.search_past_convs, UserPreferencesTable.use_memory,
     UserPreferencesTable.improve_model, UserPreferencesTable.personality,
     UserPreferencesTable.custom_instructions, UserPreferencesTable.voice_mode_voice,
-    UserPreferencesTable.onboarding, UserPreferencesTable.ui_language,
+    UserPreferencesTable.onboarding, UserPreferencesTable.ui_language, UserPreferencesTable.research,
     UserPreferencesTable.updated_at,
 )
 _TOOL_PREFS = (

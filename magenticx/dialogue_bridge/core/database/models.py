@@ -291,6 +291,13 @@ class UserPreferencesTable(Base):
     # NULL. Kept out of the full-replace preferences payload; written by
     # ``PUT /v1/preferences/{uid}/ui-language`` only.
     ui_language = Column(String(16), nullable=True)
+    # Research preferences (plan 06, migration 0087): {denyDomains, allowDomains,
+    # preferPrimary, defaultDepth, defaultTemplate} — Settings → Research. `{}` =
+    # never set. Kept out of the full-replace preferences payload; written by
+    # ``PUT /v1/preferences/{uid}/research`` only (schema/account/research.py).
+    research = Column(
+        JSON().with_variant(JSONB(), "postgresql"), nullable=False, default=dict, server_default="{}"
+    )
     updated_at = Column(DateTime, server_default=func.now(), onupdate=func.now(), nullable=False)
 
     user = relationship("UserTable", back_populates="preferences")

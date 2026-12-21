@@ -534,3 +534,8 @@ onboarding_write_rate_limit = _per_user("onboarding_write", "onboarding-write")
 # user picks one.
 ui_language_read_rate_limit = _per_user("ui_language_read", "ui-language-read")
 ui_language_write_rate_limit = _per_user("ui_language_write", "ui-language-write")
+
+# Research preferences (plan 06): read when Settings → Research opens, written
+# once per change there.
+research_prefs_read_rate_limit = _per_user("research_prefs_read", "research-prefs-read")
+research_prefs_write_rate_limit = _per_user("research_prefs_write", "research-prefs-write")

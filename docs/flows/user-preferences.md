@@ -202,6 +202,35 @@ frame is already in the right language, before sign-in too. After sign-in the
 UI reconciles the two: the account wins; an account with no value takes a pick
 made on the login page. Frontend side: [i18n](../development/i18n.md).
 
+### Research preferences
+
+Deep Research's source rules and defaults (plan 06, **Settings → Research**),
+stored as `user_preferences.research` (JSONB, `{}` = never set, migration
+`0087_research_preferences`). Like the interface language they have their own
+route, so a settings save from an older cached UI can never wipe a deny list.
+
+| Route | What |
+| --- | --- |
+| `GET /v1/preferences/{uid}/research` | `{denyDomains, allowDomains, preferPrimary, defaultDepth, defaultTemplate}`; the defaults (`[]`, `[]`, `false`, `standard`, `executive_summary`) when never set; owner only; `research_prefs_read_rate_limit` |
+| `PUT /v1/preferences/{uid}/research` | The same document as a full replace (`ResearchPreferences`, extra keys refused); CSRF; owner only; `research_prefs_write_rate_limit`; returns it normalised; logs counts only, never a domain |
+
+Each list holds at most 200 **hostnames** (≤ 253 characters): a value is
+trimmed, lowercased, its trailing dot and a leading `www.` dropped and
+IDNA-encoded, then de-duplicated in order; a URL, a path, a port, credentials,
+an IP address or a single label is a 422. `denyDomains` and `allowDomains` are
+**enforced** by the agents service (a denied page is never read or cited; a
+non-empty allow list keeps the research to those domains and their
+subdomains); `preferPrimary` is a **hint** to the agent. The defaults are what
+a research uses when the user skips its "How deep?" / "Report format"
+questions. A stored document from an older rule still loads (bad entries
+dropped, valid deny entries kept).
+
+A hidden (command) agent's run carries the document as `research_policy`
+(`engine/agents/command_agents.command_agent_context`) once it differs from the
+defaults; the agents service re-validates it, fail-closed on the deny list. See
+[deep-research § The source policy](deep-research.md#phase-4--the-source-policy-settings--research).
+The document is in the data export.
+
 ### Time Zone and Locale (not a preference)
 
 Not set in Settings and not on `user_preferences`: the browser sends its IANA
@@ -374,6 +403,8 @@ On the agents side the main logic lives in [`harness/personalization/personaliza
 
 - **The interface language has its own route.** `ui_language` is written only by `PUT /v1/preferences/{uid}/ui-language`; the full-replacement `PUT` keeps whatever is stored. A client that wants to change it must call the dedicated route. See [§ Interface language](#interface-language).
 
+- **The research preferences have their own route** too (`PUT /v1/preferences/{uid}/research`), for the same reason. See [§ Research preferences](#research-preferences).
+
 - **IndexedDB is a cache, not a source of truth.** On logout, IndexedDB is cleared (`clearUISnapshot()`). If IndexedDB is corrupted or unavailable, the app falls back to the API — preferences are never lost.
 
 ---
@@ -386,6 +417,7 @@ On the agents side the main logic lives in [`harness/personalization/personaliza
 | Pydantic schemas | [magenticx/dialogue_bridge/schema/account/preferences.py](../../magenticx/dialogue_bridge/schema/account/preferences.py) | `UserPreferences`, `CustomInstructions` (the `ToolsPreferences`/`ToolPreference` schemas were deleted) |
 | Preferences router | [magenticx/dialogue_bridge/router/account/preferences.py](../../magenticx/dialogue_bridge/router/account/preferences.py) | GET and PUT handlers, upsert logic; the onboarding GET/PATCH |
 | Interface language | [magenticx/dialogue_bridge/engine/account/preferences.py](../../magenticx/dialogue_bridge/engine/account/preferences.py), [router](../../magenticx/dialogue_bridge/router/account/preferences.py) | `load_ui_language()`, `set_ui_language()`; `UiLanguageIn`/`UiLanguageOut`, `UI_LANGUAGES`, `normalize_ui_language()` in the schema; UI: `shared/lib/i18n/`, `shared/hooks/useUiLanguage*.ts`, `features/settings/components/LanguageDialog.tsx` |
+| Research preferences | [magenticx/dialogue_bridge/schema/account/research.py](../../magenticx/dialogue_bridge/schema/account/research.py), [engine](../../magenticx/dialogue_bridge/engine/account/preferences.py) | `ResearchPreferences`, `normalize_research_domain()`, `stored_research_preferences()` (lenient read); `load_research_preferences()`, `set_research_preferences()`, `research_policy()` |
 | Get started checklist | [magenticx/dialogue_bridge/engine/account/onboarding.py](../../magenticx/dialogue_bridge/engine/account/onboarding.py) | `load_onboarding()`, `apply_onboarding_patch()`, `read_stored()` (lenient read), `merge_patch()` (done never downgraded) |
 | Voice normalization | [magenticx/dialogue_bridge/engine/inference/voice.py](../../magenticx/dialogue_bridge/engine/inference/voice.py) | `preferred_realtime_voice()`, `normalize_realtime_voice()` |
 | Voice router (preference lookup) | [magenticx/dialogue_bridge/router/inference/voice.py](../../magenticx/dialogue_bridge/router/inference/voice.py) | Session config construction, preference resolution |

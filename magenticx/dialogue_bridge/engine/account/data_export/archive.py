@@ -37,7 +37,7 @@ moment it was created. All times are UTC.
 | --- | --- |
 | `account/profile.json` | Your profile |
 | `account/avatar.webp` | Your profile photo, if you set one |
-| `account/preferences.json` | Your settings, and your progress through the "Get started" checklist (`onboarding`) |
+| `account/preferences.json` | Your settings (with your research source rules, `research`), and your progress through the "Get started" checklist (`onboarding`) |
 | `account/tool_preferences.ndjson` | Per-agent tool switches and approvals |
 | `account/mcp_servers.ndjson` | The MCP servers you added on the Plugins page: name, kind, URL, how each signs in, whether it is on, trusted and marked as web search, and its tool names. Never a key |
 | `account/providers.ndjson` | The model providers you set up in Settings → Providers: which one, its state (on, off, key rejected…), when it was tested and checked, and how many models your key listed. Never the key |
