@@ -263,9 +263,19 @@ def test_unwrap_secret_wrong_purpose_is_refused(kms, dev_key, monkeypatch, no_sl
 
 
 def test_unwrap_secret_needs_key_id(kms, dev_key, monkeypatch):
+    """A real key service never guesses a key: an unset id is refused."""
     monkeypatch.setenv("TEST_SECRET_WRAPPED", _wrap(kms, os.urandom(32), "p"))
-    with pytest.raises(kms.base.KmsConfigError):
+    monkeypatch.setenv("KMS_BACKEND", "oci")
+    with pytest.raises(kms.base.KmsConfigError, match="TEST_SECRET_KMS_KEY_ID"):
         kms.unwrap.unwrap_secret("TEST_SECRET", purpose="p", encoding="hex")
+
+
+def test_the_file_backend_needs_no_key_id(kms, dev_key, monkeypatch):
+    """It has one dev key and ignores ids, so the local compose names none."""
+    secret = os.urandom(32)
+    monkeypatch.setenv("TEST_SECRET_WRAPPED", _wrap(kms, secret, "p"))
+    monkeypatch.setenv("KMS_BACKEND", "file")
+    assert kms.unwrap.unwrap_secret("TEST_SECRET", purpose="p", encoding="hex") == secret.hex()
 
 
 def test_unwrap_secret_needs_a_provider(kms, monkeypatch):
