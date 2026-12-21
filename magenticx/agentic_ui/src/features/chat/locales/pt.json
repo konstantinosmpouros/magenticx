@@ -1444,5 +1444,8 @@
       "partial": "Parcial",
       "stopped": "Parado"
     }
+  },
+  "sideDock": {
+    "label": "Painel lateral"
   }
 }

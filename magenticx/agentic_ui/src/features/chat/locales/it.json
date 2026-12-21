@@ -1444,5 +1444,8 @@
       "partial": "Parziale",
       "stopped": "Interrotto"
     }
+  },
+  "sideDock": {
+    "label": "Pannello laterale"
   }
 }

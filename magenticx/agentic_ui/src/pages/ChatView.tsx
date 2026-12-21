@@ -26,6 +26,7 @@ import { findCanvasFile } from "@/features/canvas/lib/canvasFile";
 import { approvalResumeFields } from "@/features/chat/lib/approvalActions";
 import { CanvasOpenerContext, type CanvasOpener } from "@/features/chat/lib/canvasOpener";
 import { keepInView } from "@/features/chat/lib/keepInView";
+import { useChatSideDock } from "@/features/chat/hooks/useChatSideDock";
 import { useMcpToolOrigins } from "@/features/chat/hooks/useMcpToolOrigins";
 import { McpToolOriginContext } from "@/features/chat/lib/mcpToolOriginContext";
 import { RemoteImageSaverContext } from "@/features/chat/lib/remoteImageSaver";
@@ -197,14 +198,20 @@ export default function ChatView() {
   const canvas = useCanvasRoute();
   // Opening the canvas narrows the chat: keep what the user clicked in place.
   const { open: openCanvasPath } = canvas;
+  // The slot beside the chat: the canvas or one of the chat's side panels.
+  const sideDock = useChatSideDock({ conversationKey: routeConversationId ?? null, closeCanvas: canvas.close });
+  const { yieldToCanvas } = sideDock;
   const openCanvas = useCallback<CanvasOpener>(
     (path, anchor, options) => {
       if (options?.shineAfterVersion !== undefined)
         requestCanvasShine({ path, afterVersion: options.shineAfterVersion });
       if (options?.commentId) requestCanvasThread({ path, commentId: options.commentId });
-      keepInView(anchor, () => openCanvasPath(path));
+      keepInView(anchor, () => {
+        yieldToCanvas();
+        openCanvasPath(path);
+      });
     },
-    [openCanvasPath],
+    [openCanvasPath, yieldToCanvas],
   );
   // The documents routes are per user, like the conversation's other reads.
   const canvasConversationId = (userId && routeConversationId) || null;
@@ -258,6 +265,7 @@ export default function ChatView() {
     <McpToolOriginContext.Provider value={mcpToolOrigin}>
     <RemoteImageSaverContext.Provider value={remoteImageSaver}>
       <CanvasDock
+        aside={canvasConversationId ? sideDock.aside : null}
         document={
           userId && canvasConversationId && canvasPath && canvasBranchMessageId
             ? {
@@ -276,7 +284,7 @@ export default function ChatView() {
                 runBlockedReason,
                 agentWriting,
                 onSelectPath: canvas.switchTo,
-                onClose: canvas.close,
+                onClose: sideDock.closeCanvasInPlace,
                 onPreviewFile: canvasFile
                   ? () => {
                       canvas.close();

@@ -1,8 +1,12 @@
 /**
- * Details of a Deep research card (plan 06 §5): a side sheet on a wide
- * screen, a bottom sheet on a phone (the shared shadcn `Sheet`: focus trap,
- * Escape, the scrim closes it), like the Workflow builder's details. The
- * panel pattern's parts (Option A: `PanelHeader`, `PanelBody`,
+ * Details of a Deep research card (plan 06 §5). Beside the chat when there is
+ * room: docked in the chat's side slot (`SideDockContext`, the canvas's
+ * slot), at the chat's level — no scrim, no focus trap, the chat narrowed and
+ * still usable; Escape or the close button closes it, opening the canvas
+ * replaces it. Where the chat cannot share its room (a phone, a narrow
+ * window) it is an overlay instead: the shared shadcn `Sheet` from the bottom
+ * on a phone, from the right otherwise (focus trap, Escape, the scrim closes
+ * it). The panel pattern's parts (Option A: `PanelHeader`, `PanelBody`,
  * `PanelSection`, `Group`, `Row`) under the app's `UnderlineTabs`:
  *
  * - **Overview**: stage, depth, format, and the report once written;
@@ -13,7 +17,8 @@
  *   as Other), and how many hits the user's lists blocked;
  * - **Budget**: every meter against the depth's limits.
  */
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 
 import type { ResearchBlock, ResearchLogKind, RunTimeline } from "@/shared/lib/types";
@@ -60,6 +65,7 @@ const LOG_DOT: Record<ResearchLogKind, string> = {
 export function ResearchDetails({
   open,
   onOpenChange,
+  dockHost,
   compact,
   block,
   title,
@@ -69,6 +75,8 @@ export function ResearchDetails({
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** The chat's side slot to render into, docked; null for the overlay sheet. */
+  dockHost: HTMLElement | null;
   compact: boolean;
   block: ResearchBlock;
   title: string;
@@ -258,6 +266,42 @@ export function ResearchDetails({
     );
   }
 
+  const tabsRow = (
+    <UnderlineTabs
+      tabs={tabs}
+      value={tab}
+      onChange={setTab}
+      label={t("research.details.tabsLabel")}
+      panelId={panelId}
+      tabIdFor={tabIdFor}
+      size="sm"
+      className="-mx-1 overflow-x-auto"
+    />
+  );
+  const subtitle = running ? t("research.details.running") : t("research.kicker");
+  const body = (
+    <div id={panelId} role="tabpanel" aria-labelledby={tabIdFor(tab)} className="flex min-h-0 flex-1 flex-col">
+      <PanelBody>{panel}</PanelBody>
+    </div>
+  );
+
+  if (dockHost) {
+    return open
+      ? createPortal(
+          <DockedDetails
+            title={title}
+            subtitle={subtitle}
+            closeLabel={t("research.details.close")}
+            onClose={() => onOpenChange(false)}
+            tabsRow={tabsRow}
+          >
+            {body}
+          </DockedDetails>,
+          dockHost,
+        )
+      : null;
+  }
+
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
@@ -268,33 +312,79 @@ export function ResearchDetails({
           compact ? "h-[85dvh] rounded-t-[1.6rem]" : "w-[26rem] max-w-[calc(100vw-2rem)] sm:max-w-[26rem]",
         )}
         data-testid="research-details"
+        data-layout="overlay"
       >
         {compact ? <span className="mx-auto mt-2 block h-1 w-10 rounded-full bg-border" aria-hidden /> : null}
         <PanelHeader
           title={<SheetTitle className="truncate text-[15px] font-semibold">{title}</SheetTitle>}
           subtitle={
             <SheetDescription asChild>
-              <span>{running ? t("research.details.running") : t("research.kicker")}</span>
+              <span>{subtitle}</span>
             </SheetDescription>
           }
           onClose={() => onOpenChange(false)}
           closeLabel={t("research.details.close")}
         >
-          <UnderlineTabs
-            tabs={tabs}
-            value={tab}
-            onChange={setTab}
-            label={t("research.details.tabsLabel")}
-            panelId={panelId}
-            tabIdFor={tabIdFor}
-            size="sm"
-            className="-mx-1 overflow-x-auto"
-          />
+          {tabsRow}
         </PanelHeader>
-        <div id={panelId} role="tabpanel" aria-labelledby={tabIdFor(tab)} className="flex min-h-0 flex-1 flex-col">
-          <PanelBody>{panel}</PanelBody>
-        </div>
+        {body}
       </SheetContent>
     </Sheet>
+  );
+}
+
+/**
+ * The details docked beside the chat: a labelled region, not a dialog. It
+ * takes focus when it opens (so Escape and Tab start there) and hands it
+ * back to what had it when it closes, if focus was still inside.
+ */
+function DockedDetails({
+  title,
+  subtitle,
+  closeLabel,
+  onClose,
+  tabsRow,
+  children,
+}: {
+  title: string;
+  subtitle: string;
+  closeLabel: string;
+  onClose: () => void;
+  tabsRow: ReactNode;
+  children: ReactNode;
+}) {
+  const ref = useRef<HTMLElement>(null);
+  const headingId = useId();
+  useEffect(() => {
+    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const node = ref.current;
+    node?.focus({ preventScroll: true });
+    return () => {
+      if (node?.contains(document.activeElement) && previous?.isConnected) previous.focus({ preventScroll: true });
+    };
+  }, []);
+  return (
+    <section
+      ref={ref}
+      tabIndex={-1}
+      aria-labelledby={headingId}
+      className="flex h-full min-h-0 flex-col bg-card outline-none"
+      data-testid="research-details"
+      data-layout="docked"
+    >
+      <PanelHeader
+        title={
+          <h2 id={headingId} className="truncate text-[15px] font-semibold">
+            {title}
+          </h2>
+        }
+        subtitle={subtitle}
+        onClose={onClose}
+        closeLabel={closeLabel}
+      >
+        {tabsRow}
+      </PanelHeader>
+      {children}
+    </section>
   );
 }

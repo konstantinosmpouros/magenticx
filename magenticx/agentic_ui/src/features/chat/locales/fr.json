@@ -1444,5 +1444,8 @@
       "partial": "Partiel",
       "stopped": "Arrêté"
     }
+  },
+  "sideDock": {
+    "label": "Panneau latéral"
   }
 }

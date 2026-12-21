@@ -1444,5 +1444,8 @@
       "partial": "Parcial",
       "stopped": "Detenida"
     }
+  },
+  "sideDock": {
+    "label": "Panel lateral"
   }
 }

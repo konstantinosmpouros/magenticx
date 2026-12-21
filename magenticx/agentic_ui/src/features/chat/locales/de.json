@@ -1395,5 +1395,8 @@
       "partial": "Teilweise",
       "stopped": "Gestoppt"
     }
+  },
+  "sideDock": {
+    "label": "Seitenleiste"
   }
 }

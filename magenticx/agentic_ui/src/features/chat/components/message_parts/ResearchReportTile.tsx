@@ -57,7 +57,7 @@ export function ResearchReportTile({
   updating: boolean;
   /** Opens the report in the canvas; null where there is no canvas (a share, the agent map). */
   onOpenReport: ((event: MouseEvent<HTMLElement>) => void) | null;
-  onDetails: () => void;
+  onDetails: (event: MouseEvent<HTMLElement>) => void;
 }) {
   const { t } = useTranslation("chat");
   const status: ResearchCardStatus = updating

@@ -21,7 +21,7 @@
  * research row; it uses the shared card shell and the sheet.
  */
 import { useTranslation } from "react-i18next";
-import { useCallback, useMemo, useState, type MouseEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from "framer-motion";
 import { AlertTriangle, CircleStop, Clock, MessageSquareText, Square, Telescope, type LucideIcon } from "lucide-react";
 
@@ -30,6 +30,7 @@ import { cn } from "@/shared/lib/utils";
 import { EASE_ENTER } from "@/shared/lib/motion/panels";
 import { useIsMobile } from "@/shared/hooks/use-mobile";
 import { useCanvasOpener } from "@/features/chat/lib/canvasOpener";
+import { useSideDock } from "@/shared/lib/sideDock";
 import { useResearchRuns } from "@/features/chat/lib/researchContext";
 import {
   RESEARCH_CARD_WIDTH,
@@ -101,7 +102,7 @@ function ResearchRow({
   updating: boolean;
   onStop: (() => void) | null;
   onOpenDraft: ((event: MouseEvent<HTMLElement>) => void) | null;
-  onDetails: () => void;
+  onDetails: (event: MouseEvent<HTMLElement>) => void;
 }) {
   const { t } = useTranslation("chat");
   const reduce = useReducedMotion() ?? false;
@@ -196,7 +197,8 @@ export function ResearchCard({
   const runs = useResearchRuns();
   const openCanvas = useCanvasOpener();
   const turn = messageId && runs ? runs.turnOf(messageId) : null;
-  const [detailsOpen, setDetailsOpen] = useState(false);
+  const dock = useSideDock();
+  const [sheetOpen, setSheetOpen] = useState(false);
   const phase = researchCardPhase(block, run);
   const title = block.report?.title || block.title || turn?.previousTitle || t("research.newResearch");
   const path = block.report?.documentPath ?? block.documentPath;
@@ -205,8 +207,40 @@ export function ResearchCard({
       path && openCanvas ? (event: MouseEvent<HTMLElement>) => openCanvas(path, event.currentTarget) : null,
     [openCanvas, path],
   );
-  const openDetails = useCallback(() => setDetailsOpen(true), []);
   const layoutId = `research-${messageId ?? "answer"}-${block.id}`;
+  // The details: docked beside the chat when the chat's side slot has room (it
+  // holds them by this id), else the overlay sheet (local state).
+  const dockId = layoutId;
+  const held = dock?.openId === dockId;
+  // Kept while the slot slides out after closing, so the panel leaves with its content.
+  const lastHeld = useRef(false);
+  if (dock && dock.openId !== null) lastHeld.current = held;
+  const dockHost =
+    dock?.canDock && dock.host && (held || (dock.openId === null && lastHeld.current)) ? dock.host : null;
+  // Docked: open while the slot holds it (or slides out with it). Overlay: only
+  // where it cannot dock — never for the frame before the slot is laid out.
+  const detailsOpen = dockHost ? true : (held && !dock?.canDock) || sheetOpen;
+  const openDetails = useCallback(
+    (event: MouseEvent<HTMLElement>) => {
+      if (dock?.canDock) dock.open(dockId, event.currentTarget);
+      else setSheetOpen(true);
+    },
+    [dock, dockId],
+  );
+  const setDetailsOpen = useCallback(
+    (next: boolean) => {
+      if (next) return;
+      setSheetOpen(false);
+      if (held) dock?.close(dockId);
+    },
+    [dock, dockId, held],
+  );
+  // A card that goes away (its conversation closed, its branch switched) gives the slot back.
+  const closeOnUnmount = useRef(() => {});
+  closeOnUnmount.current = () => {
+    if (held) dock?.close(dockId);
+  };
+  useEffect(() => () => closeOnUnmount.current(), []);
 
   let body;
   if (phase === "tile" && turn?.supersededBy === "updated") {
@@ -256,6 +290,7 @@ export function ResearchCard({
       <ResearchDetails
         open={detailsOpen}
         onOpenChange={setDetailsOpen}
+        dockHost={dockHost}
         compact={compact}
         block={block}
         title={title}

@@ -20,6 +20,9 @@ import { describe, expect, it, vi } from "vitest";
  *   sources", "· Partial" naming its budget, Open into the canvas;
  * - the details sheet: the Overview's gist, counts and open questions,
  *   sources grouped by tier with the blocked count, and the Activity log;
+ * - docked vs overlay: with room beside the chat the details dock in the
+ *   chat's side slot (no dialog, no scrim), else they are the overlay sheet;
+ *   closing a docked panel keeps the line being read in place;
  * - the answer: the card replaces the search / read tool steps, and a
  *   presented file that is the report is not drawn twice.
  */
@@ -30,6 +33,8 @@ import { ResearchCard } from "@/features/chat/components/message_parts/ResearchC
 import { TimelineSequence } from "@/features/chat/components/message_parts/TimelineSequence";
 import { ResearchRunsContext } from "@/features/chat/lib/researchContext";
 import { CanvasOpenerContext } from "@/features/chat/lib/canvasOpener";
+import { keepInView, readingAnchor } from "@/features/chat/lib/keepInView";
+import { SideDockContext, type SideDock } from "@/shared/lib/sideDock";
 import type { AgentCommandContextValue } from "@/features/chat/hooks/useAgentCommandMode";
 import type { ResearchBlock, RunTimeline } from "@/shared/lib/types";
 
@@ -317,5 +322,85 @@ describe("the answer", () => {
     expect(screen.getByTestId("research-card")).toHaveAttribute("data-phase", "answered");
     expect(document.body.textContent).not.toMatch(/Used Web search/);
     expect(screen.queryByTestId("artifact-tile")).toBeNull();
+  });
+});
+
+describe("docked beside the chat, or an overlay", () => {
+  const renderInDock = (dock: SideDock) => {
+    const timeline = fold([...RUNNING, REPORT]);
+    const runs: AgentCommandContextValue = { userId: "u", turnOf: () => null, onStop: vi.fn() };
+    const tree = (value: SideDock) => (
+      <SideDockContext.Provider value={value}>
+        <ResearchRunsContext.Provider value={runs}>
+          <ResearchCard block={researchBlockOf(timeline)!} run="completed" messageId="a1" timeline={timeline} />
+        </ResearchRunsContext.Provider>
+      </SideDockContext.Provider>
+    );
+    const view = render(tree(dock));
+    return { rerender: (value: SideDock) => view.rerender(tree(value)) };
+  };
+
+  it("docks the details in the chat's side slot when there is room: no dialog, Escape-free close", async () => {
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    const dock: SideDock = { canDock: true, openId: null, host, open: vi.fn(), close: vi.fn() };
+    const { rerender } = renderInDock(dock);
+    fireEvent.click(screen.getByRole("button", { name: "Details of “EU AI Act for SMEs”" }));
+    // The card asks the slot for itself, with what was clicked to hold in place…
+    expect(dock.open).toHaveBeenCalledWith(expect.any(String), expect.any(HTMLElement));
+    const id = (dock.open as ReturnType<typeof vi.fn>).mock.calls[0][0] as string;
+    // …and once it holds the slot, renders there: a region beside the chat, not a dialog.
+    rerender({ ...dock, openId: id });
+    const panel = await within(host).findByTestId("research-details");
+    expect(panel).toHaveAttribute("data-layout", "docked");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(within(panel).getByTestId("research-gist")).toBeInTheDocument();
+    fireEvent.click(within(panel).getByRole("button", { name: "Close details" }));
+    expect(dock.close).toHaveBeenCalledWith(id);
+    host.remove();
+  });
+
+  it("is the overlay sheet where the chat has no room to share (a phone, a narrow window)", async () => {
+    const dock: SideDock = { canDock: false, openId: null, host: null, open: vi.fn(), close: vi.fn() };
+    renderInDock(dock);
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Details of “EU AI Act for SMEs”" })));
+    expect(dock.open).not.toHaveBeenCalled();
+    const sheet = await screen.findByRole("dialog");
+    expect(sheet).toHaveAttribute("data-layout", "overlay");
+  });
+});
+
+describe("the reading place across a panel opening or closing", () => {
+  it("holds the line at the top of the view, not the pixel offset", async () => {
+    const scroller = document.createElement("div");
+    scroller.style.overflowY = "auto";
+    Object.defineProperty(scroller, "scrollHeight", { value: 4000 });
+    Object.defineProperty(scroller, "clientHeight", { value: 600 });
+    const column = document.createElement("div");
+    const above = document.createElement("div");
+    above.dataset.messageId = "m1";
+    const reading = document.createElement("div");
+    reading.dataset.messageId = "m2";
+    const line = document.createElement("p");
+    reading.appendChild(line);
+    column.append(above, reading);
+    scroller.appendChild(column);
+    document.body.appendChild(scroller);
+    let shift = 0;
+    vi.spyOn(scroller, "getBoundingClientRect").mockImplementation(() => ({ top: 0, bottom: 600, height: 600 }) as DOMRect);
+    vi.spyOn(above, "getBoundingClientRect").mockImplementation(() => ({ top: -900 + shift, bottom: -20 + shift, height: 880 }) as DOMRect);
+    vi.spyOn(reading, "getBoundingClientRect").mockImplementation(() => ({ top: -20 + shift, bottom: 900 + shift, height: 920 }) as DOMRect);
+    vi.spyOn(line, "getBoundingClientRect").mockImplementation(() => ({ top: 40 + shift, bottom: 80 + shift, height: 40 }) as DOMRect);
+
+    // The message on screen, and inside it the line just under the top edge.
+    expect(readingAnchor(column)).toBe(line);
+    scroller.scrollTop = 1000;
+    // The column widens: everything above re-wraps shorter and the line moves up by 180px.
+    keepInView(readingAnchor(column), () => {
+      shift = -180;
+    });
+    await new Promise((resolve) => requestAnimationFrame(() => resolve(null)));
+    expect(scroller.scrollTop).toBe(820);
+    scroller.remove();
   });
 });

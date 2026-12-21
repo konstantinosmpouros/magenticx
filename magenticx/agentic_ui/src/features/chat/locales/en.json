@@ -1395,5 +1395,8 @@
       "partial": "Partial",
       "stopped": "Stopped"
     }
+  },
+  "sideDock": {
+    "label": "Side panel"
   }
 }
