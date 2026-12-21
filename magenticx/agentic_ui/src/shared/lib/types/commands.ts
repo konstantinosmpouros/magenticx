@@ -81,6 +81,13 @@ export type ComposerMenuItem = {
   checked?: boolean;
   /** Why the row cannot be used now: it is dimmed and says so under its label. */
   disabledReason?: string | null;
+  /**
+   * What fixes it, when the app can take the user there (Deep research without
+   * a web search server → Plugins): the dimmed row stays clickable and runs
+   * this instead of `onSelect`, under `fixAriaLabel`.
+   */
+  onFix?: (() => void) | null;
+  fixAriaLabel?: string;
   /** After the menu closes, focus goes to the composer's text (not back to "+"). */
   focusComposer?: boolean;
   onSelect: () => void;

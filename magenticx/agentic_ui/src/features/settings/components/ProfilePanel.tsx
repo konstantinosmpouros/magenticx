@@ -28,6 +28,7 @@ import AccountTab from "./profile_parts/AccountTab";
 import GeneralTab from "./profile_parts/GeneralTab";
 import PersonalizationTab from "./profile_parts/PersonalizationTab";
 import VoiceTab from "./profile_parts/VoiceTab";
+import ResearchTab from "./profile_parts/ResearchTab";
 import SecurityTab from "./profile_parts/SecurityTab";
 import ProvidersTab from "./profile_parts/ProvidersTab";
 import DataControlsTab from "./profile_parts/DataControlsTab";
@@ -45,6 +46,7 @@ const SECTION_META: Record<string, { eyebrow?: SettingsKey; titleKey: SettingsKe
   notifications: { titleKey: "sections.notifications.title", descriptionKey: "sections.notifications.description" },
   personalization: { titleKey: "sections.personalization.title", descriptionKey: "sections.personalization.description" },
   voice: { titleKey: "sections.voice.title", descriptionKey: "sections.voice.description" },
+  research: { titleKey: "sections.research.title", descriptionKey: "sections.research.description" },
   usage: { titleKey: "sections.usage.title", descriptionKey: "sections.usage.description" },
   "data-controls": { titleKey: "sections.dataControls.title", descriptionKey: "sections.dataControls.description" },
   storage: { titleKey: "sections.storage.title", descriptionKey: "sections.storage.description" },
@@ -298,6 +300,8 @@ export default function ProfilePanel({
                         onSelectVoiceModeVoice={onSelectVoiceModeVoice}
                       />
                     ) : null}
+
+                    {normalizedActiveTab === "research" ? <ResearchTab userId={user?.id ?? null} /> : null}
 
                     {normalizedActiveTab === "security" ? (
                       <SecurityTab

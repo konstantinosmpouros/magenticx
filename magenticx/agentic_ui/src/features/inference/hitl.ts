@@ -89,8 +89,8 @@ export const parseHitlInterrupt = (content: unknown): ParsedHitlRequest => {
 // ask_user — the agent's clarifying questions
 // ------------------------------------------------------
 
-/** At most this many questions, and this many suggested answers per question. */
-export const ASK_USER_MAX_QUESTIONS = 3;
+/** At most this many questions (Deep research asks up to 3 of its own plus depth and format, plan 06), and this many suggested answers per question. */
+export const ASK_USER_MAX_QUESTIONS = 5;
 export const ASK_USER_MAX_OPTIONS = 6;
 
 // The interrupt's value: `content` is the wrapped interrupt {id, value}, or the

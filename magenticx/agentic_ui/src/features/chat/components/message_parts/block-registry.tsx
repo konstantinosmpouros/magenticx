@@ -16,6 +16,8 @@ import type {
   TimelineTerminalStatus,
   UserInterjectionBlock,
   WorkflowBuildBlock,
+  ResearchBlock,
+  RunTimeline,
 } from "@/shared/lib/types";
 import { ArtifactCard } from "./ArtifactCard";
 import { CompactionMarker } from "./ConversationMarkers";
@@ -28,6 +30,7 @@ import { TaskSettledMarker } from "./TaskSettledMarker";
 import { UserInterjectionBlockView } from "./UserInterjectionBlockView";
 import { LazyChartCard } from "./LazyChartCard";
 import { WorkflowBuildCard } from "./WorkflowBuildCard";
+import { ResearchCard } from "./ResearchCard";
 
 // Cross-block state the sequencer computes and threads to each object. The
 // data model deliberately doesn't carry these — they depend on a block's
@@ -66,6 +69,8 @@ export type BlockRenderContext = {
   /** Fetches an attachment's bytes (a generated image shown inline). */
   onLoadAttachment?: (attachment: AttachmentOut, message: MessageOut) => Promise<Blob>;
   onPreviewAttachment?: (attachment: AttachmentOut, message: MessageOut) => void;
+  /** The whole answer: Deep research's card reads its sources and tool steps from it. */
+  timeline?: RunTimeline;
 };
 
 // The construction object: maps each top-level block kind to its rendering
@@ -87,6 +92,15 @@ export const BLOCK_REGISTRY: Record<
   // The Workflow builder's one card per build (plan 50 R10): live, then its draft tile.
   workflow_build: (block, ctx) => (
     <WorkflowBuildCard block={block as WorkflowBuildBlock} run={ctx.runStatus} messageId={ctx.message?.id} />
+  ),
+  // Deep research's one card per answer (plan 06): live, then its report tile.
+  research: (block, ctx) => (
+    <ResearchCard
+      block={block as ResearchBlock}
+      run={ctx.runStatus}
+      messageId={ctx.message?.id}
+      timeline={ctx.timeline ?? null}
+    />
   ),
   compaction: (block, ctx) => {
     const compaction = block as CompactionBlock;

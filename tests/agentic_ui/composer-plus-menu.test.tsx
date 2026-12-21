@@ -57,7 +57,15 @@ const ASKED = msg("u1", "user", { content: "a digest", command: { name: "workflo
 const ANSWERED = msg("a1", "ai", { agentId: "builder-1", agentName: "Workflow builder", rawEvents: TILE_EVENTS } as never);
 
 /** The chat's wiring, cut down: the builder hook, the slash hook and the composer, and where a send would go. */
-function Shell({ messages = [], busy = false }: { messages?: MessageOut[]; busy?: boolean }) {
+function Shell({
+  messages = [],
+  busy = false,
+  onOpenPlugins = null,
+}: {
+  messages?: MessageOut[];
+  busy?: boolean;
+  onOpenPlugins?: (() => void) | null;
+}) {
   const [draft, setDraft] = useState("");
   const [pending, setPending] = useState<CommandRef | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -101,6 +109,7 @@ function Shell({ messages = [], busy = false }: { messages?: MessageOut[]; busy?
         currentAgent={{ name: "Omni" }}
         agentMode={modes.composerMode}
         commandModes={modes.toggles}
+        onOpenPlugins={onOpenPlugins}
       />
     </TooltipProvider>
   );
@@ -291,6 +300,27 @@ describe("Deep research", () => {
     await waitFor(() => expect(researchRow()).toHaveAttribute("aria-disabled", "true"));
     expect(researchRow()).toHaveTextContent("Connect a web search server in Plugins");
     expect(workflowRow()).not.toHaveAttribute("aria-disabled");
+  });
+
+  it("leads to Plugins without a web search server, when the chat can go there", async () => {
+    vi.mocked(getAgentCommands).mockResolvedValue([
+      cmd("workflow", { kind: "agent", agent: "workflow-builder-v1" }),
+      cmd("research", {
+        kind: "agent", agent: "deep-research-v1", available: false,
+        unavailableReason: "Needs a web search server.", unavailableCode: "web_search",
+      }),
+    ]);
+    const onOpenPlugins = vi.fn();
+    render(<Shell onOpenPlugins={onOpenPlugins} />);
+    await catalogLoaded();
+    await openMenu();
+    const row = await screen.findByRole("menuitem", { name: "Deep research: connect a web search server in Plugins" });
+    await waitFor(() => expect(row).not.toHaveAttribute("aria-disabled"));
+    expect(row).toHaveTextContent("Connect a web search server in Plugins");
+    await act(async () => fireEvent.click(row));
+    expect(onOpenPlugins).toHaveBeenCalledOnce();
+    // It led away: the mode was not switched on.
+    expect(chip()).toBeNull();
   });
 
   it("after a research answer it follows the report up on the research agent; leaving restores plain sends", async () => {

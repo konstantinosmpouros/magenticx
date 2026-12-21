@@ -22,8 +22,7 @@ export function useDeepResearch(args: AgentCommandModeArgs): AgentCommandMode {
   const config = useMemo<AgentCommandConfig<ResearchCardRef>>(
     () => ({
       ...RESEARCH_COMMAND_SPEC,
-      // Read from stored events: a live answer needs only its agent id while it runs
-      // (the card itself is the timeline's, plan 06 P2).
+      // The stored card events, or the live answer's folded card.
       cardOf: messageResearch,
       icon: Telescope,
       armedLabel: t("deepResearch.name"),

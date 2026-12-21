@@ -67,6 +67,7 @@ import { useTaskBusySidebar } from "@/features/chat/hooks/useTaskBusySidebar";
 import { useConversationSources } from "@/features/chat/hooks/useConversationSources";
 import { useComposerCommandModes } from "@/features/chat/hooks/useComposerCommandModes";
 import { WorkflowBuildsContext } from "@/features/chat/lib/workflowBuildContext";
+import { ResearchRunsContext } from "@/features/chat/lib/researchContext";
 import { composeDraftOf } from "@/features/chat/lib/composeDraft";
 import { useWorkspaceStore } from "@/shared/stores/workspaceStore";
 
@@ -1692,6 +1693,7 @@ export function useChatWorkspace({
 
     return (
       <WorkflowBuildsContext.Provider value={commandModes.workflowBuilder.context}>
+      <ResearchRunsContext.Provider value={commandModes.deepResearch.context}>
       <ChatBody
         messages={activeMessages}
         showMessageTokenUsage={resolvedPreferences.showMessageTokenUsage === true}
@@ -1745,6 +1747,7 @@ export function useChatWorkspace({
         scrollResetKey={currentConversation?.id ?? null}
         compactingMessageId={conversationCompaction?.compactingMessageId ?? null}
       />
+      </ResearchRunsContext.Provider>
       </WorkflowBuildsContext.Provider>
     );
   };

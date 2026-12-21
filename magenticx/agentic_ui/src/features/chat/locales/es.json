@@ -128,6 +128,7 @@
       "notOffered": "No disponible para este agente",
       "notAvailable": "No disponible ahora mismo",
       "needsWebSearch": "Conecta un servidor de búsqueda web en Plugins",
+      "connectWebSearchAria": "Investigación a fondo: conecta un servidor de búsqueda web en Plugins",
       "noCommands": "Este agente no tiene comandos",
       "unavailable": "{{label}}: {{reason}}"
     }
@@ -1315,5 +1316,126 @@
     "flowA11yDefault": "Pulsa Enter para abrir un subagente o para encuadrar la rama de una respuesta.",
     "flowA11yKeyboardDisabled": "Pulsa Enter para abrir un subagente.",
     "zoomControls": "Controles de zoom"
+  },
+  "research": {
+    "kicker": "Investigación a fondo",
+    "status": {
+      "running": "Investigando…",
+      "waiting": "Te espera",
+      "updating": "Actualizando…",
+      "done": "Informe listo",
+      "partial": "Informe parcial",
+      "stopped": "Detenida",
+      "expired": "El plan caducó",
+      "failed": "Falló"
+    },
+    "stage": {
+      "clarifying": "Haciendo unas preguntas",
+      "waiting": "En espera",
+      "planning": "Preparando un plan",
+      "searching": "Buscando en la web",
+      "reading": "Leyendo fuentes",
+      "writing": "Redactando el informe",
+      "done": "Hecho",
+      "failed": "Falló"
+    },
+    "waitingAnswers": "Esperando tus respuestas",
+    "waitingPlan": "Esperando a que inicies el plan",
+    "writingAfterBudget": "{{reason}} · redactando el informe",
+    "exhausted": {
+      "sources": "Límite de fuentes alcanzado",
+      "tool_calls": "Límite de búsquedas alcanzado",
+      "time": "Límite de tiempo alcanzado",
+      "tokens": "Límite de extensión alcanzado"
+    },
+    "depth": {
+      "quick": "Rápida",
+      "standard": "Estándar",
+      "deep": "A fondo"
+    },
+    "template": {
+      "executive_summary": "Resumen ejecutivo",
+      "annotated_bibliography": "Bibliografía comentada",
+      "comparison_matrix": "Matriz comparativa",
+      "decision_memo": "Memorando de decisión"
+    },
+    "planProgress": "{{done}} de {{count}} hechas",
+    "meter": {
+      "sources": "Fuentes",
+      "searches": "Búsquedas",
+      "time": "Tiempo",
+      "tokens": "Tokens de salida"
+    },
+    "meterValue": "{{used}} / {{limit}}",
+    "sourceCount_one": "{{count}} fuente",
+    "sourceCount_other": "{{count}} fuentes",
+    "sourceCount_many": "{{count}} fuentes",
+    "citedCount_one": "{{count}} citada",
+    "citedCount_other": "{{count}} citadas",
+    "citedCount_many": "{{count}} citadas",
+    "plan": "Plan",
+    "planStatus": {
+      "pending": "Sin empezar",
+      "active": "En curso",
+      "done": "Hecha",
+      "skipped": "Omitida"
+    },
+    "ariaCard": "Investigación a fondo: {{title}}, {{status}}",
+    "stopAria": "Detener la investigación",
+    "stop": "Detener",
+    "setupPending": "Preparando",
+    "activity": "Actividad",
+    "progress": "Progreso de la investigación",
+    "noteWaiting": "Responde en el cuadro de abajo",
+    "detailsButton": "Detalles",
+    "expiredText": "El plan caducó — vuelve a enviarlo. No se buscó nada tras esperarte demasiado.",
+    "stoppedKept": "Detenida · borrador conservado",
+    "stoppedNothing": "Se detuvo antes de redactar un informe.",
+    "failedText": "La investigación falló antes de redactar un informe.",
+    "openDraft": "Abrir borrador",
+    "newResearch": "Nueva investigación",
+    "earlierVersion": "Una versión anterior de «{{title}}» — el informe revisado está abajo",
+    "answered": "Investigación a fondo · respondida en el chat",
+    "openQuestions_one": "Pregunta abierta ({{count}})",
+    "openQuestions_other": "Preguntas abiertas ({{count}})",
+    "openQuestions_many": "Preguntas abiertas ({{count}})",
+    "openReport": "Abrir informe",
+    "tier": {
+      "primary": "Primarias",
+      "reputable": "Fiables",
+      "other": "Otras"
+    },
+    "details": {
+      "tabs": {
+        "overview": "Resumen",
+        "plan": "Plan",
+        "activity": "Actividad",
+        "sources": "Fuentes",
+        "budget": "Límites"
+      },
+      "stage": "Etapa",
+      "depth": "Profundidad",
+      "format": "Formato",
+      "budgetReached": "Límite",
+      "report": "Informe",
+      "note": "Tu nota",
+      "noPlan": "Aún no hay plan.",
+      "steps": "Búsquedas y lecturas",
+      "nothingYet": "Nada todavía.",
+      "log": "Registro de la investigación",
+      "blocked_one": "{{count}} resultado bloqueado: lo descartaron tus listas de Ajustes → Investigación.",
+      "blocked_other": "{{count}} resultados bloqueados: los descartaron tus listas de Ajustes → Investigación.",
+      "blocked_many": "{{count}} resultados bloqueados: los descartaron tus listas de Ajustes → Investigación.",
+      "tierHint": {
+        "primary": "Fuentes oficiales y originales: gobiernos, organismos de normalización, revistas por DOI, tu lista de permitidos.",
+        "reputable": "Editoriales conocidas y obras de referencia.",
+        "other": "Todo lo demás que leyó."
+      },
+      "noSources": "Aún no hay fuentes.",
+      "budgetHint": "Los fija la profundidad que elegiste, nunca el modelo.",
+      "running": "Investigando ahora",
+      "close": "Cerrar detalles",
+      "tabsLabel": "Detalles de la investigación"
+    }
   }
 }

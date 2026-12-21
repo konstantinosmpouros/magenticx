@@ -3,6 +3,7 @@ import { subagentRunStatus, subagentTree } from "@/features/inference";
 import type {
   AttachmentOut,
   MessageOut,
+  ResearchBlock,
   RunTimeline,
   SubagentBlock,
   SubagentRunStatus,
@@ -110,7 +111,21 @@ export function TimelineSequence({
   const renderBlocks = useMemo<TimelineBlock[]>(() => {
     const merged: TimelineBlock[] = [];
     let dropped = false;
-    for (const block of timeline.blocks) {
+    // A Deep research answer (plan 06): its card stands in for the run's tool
+    // steps (searches, reads, writes — they feed the card's Activity tab), and
+    // for a presented copy of its own report, which the tile opens.
+    const research = timeline.blocks.find((block): block is ResearchBlock => block.kind === "research");
+    for (const raw of timeline.blocks) {
+      let block = raw;
+      if (research && block.kind === "thinking") {
+        const items = block.items.filter((item) => item.kind !== "tool");
+        if (!items.length) {
+          dropped = true;
+          continue;
+        }
+        if (items.length !== block.items.length) block = { ...block, items };
+      }
+      if (research && block.kind === "artifact" && block.path === research.documentPath) continue;
       if (block.kind === "subagent" && tree.isNested(block)) {
         dropped = true;
         continue;
@@ -204,6 +219,7 @@ export function TimelineSequence({
       onDownloadAttachment,
       onLoadAttachment,
       onPreviewAttachment,
+      timeline,
     };
     return <Fragment key={block.id}>{BLOCK_REGISTRY[block.kind](block, ctx)}</Fragment>;
   });

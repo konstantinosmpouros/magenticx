@@ -128,6 +128,7 @@
       "notOffered": "Non proposé pour cet agent",
       "notAvailable": "Indisponible pour le moment",
       "needsWebSearch": "Connectez un serveur de recherche web dans Plugins",
+      "connectWebSearchAria": "Recherche approfondie : connectez un serveur de recherche web dans Plugins",
       "noCommands": "Aucune commande pour cet agent",
       "unavailable": "{{label}} : {{reason}}"
     }
@@ -1315,5 +1316,126 @@
     "flowA11yDefault": "Appuyez sur Enter pour ouvrir un sous-agent, ou pour cadrer la branche d’une réponse.",
     "flowA11yKeyboardDisabled": "Appuyez sur Enter pour ouvrir un sous-agent.",
     "zoomControls": "Commandes de zoom"
+  },
+  "research": {
+    "kicker": "Recherche approfondie",
+    "status": {
+      "running": "Recherche…",
+      "waiting": "Vous attend",
+      "updating": "Mise à jour…",
+      "done": "Rapport prêt",
+      "partial": "Rapport partiel",
+      "stopped": "Arrêtée",
+      "expired": "Plan expiré",
+      "failed": "Échec"
+    },
+    "stage": {
+      "clarifying": "Pose quelques questions",
+      "waiting": "En attente",
+      "planning": "Prépare un plan",
+      "searching": "Cherche sur le web",
+      "reading": "Lit les sources",
+      "writing": "Rédige le rapport",
+      "done": "Terminé",
+      "failed": "Échec"
+    },
+    "waitingAnswers": "Attend vos réponses",
+    "waitingPlan": "Attend que vous lanciez le plan",
+    "writingAfterBudget": "{{reason}} · rédige le rapport",
+    "exhausted": {
+      "sources": "Budget de sources atteint",
+      "tool_calls": "Budget de recherches atteint",
+      "time": "Budget de temps atteint",
+      "tokens": "Budget de longueur atteint"
+    },
+    "depth": {
+      "quick": "Rapide",
+      "standard": "Standard",
+      "deep": "Approfondie"
+    },
+    "template": {
+      "executive_summary": "Synthèse",
+      "annotated_bibliography": "Bibliographie commentée",
+      "comparison_matrix": "Matrice comparative",
+      "decision_memo": "Note de décision"
+    },
+    "planProgress": "{{done}} sur {{count}} faites",
+    "meter": {
+      "sources": "Sources",
+      "searches": "Recherches",
+      "time": "Temps",
+      "tokens": "Tokens de sortie"
+    },
+    "meterValue": "{{used}} / {{limit}}",
+    "sourceCount_one": "{{count}} source",
+    "sourceCount_other": "{{count}} sources",
+    "sourceCount_many": "{{count}} sources",
+    "citedCount_one": "{{count}} citée",
+    "citedCount_other": "{{count}} citées",
+    "citedCount_many": "{{count}} citées",
+    "plan": "Plan",
+    "planStatus": {
+      "pending": "Pas commencée",
+      "active": "En cours",
+      "done": "Faite",
+      "skipped": "Ignorée"
+    },
+    "ariaCard": "Recherche approfondie : {{title}}, {{status}}",
+    "stopAria": "Arrêter la recherche",
+    "stop": "Arrêter",
+    "setupPending": "Préparation",
+    "activity": "Activité",
+    "progress": "Progression de la recherche",
+    "noteWaiting": "Répondez dans la zone ci-dessous",
+    "detailsButton": "Détails",
+    "expiredText": "Plan expiré — renvoyez-le. Rien n'a été cherché après une trop longue attente.",
+    "stoppedKept": "Arrêtée · brouillon conservé",
+    "stoppedNothing": "Arrêtée avant la rédaction d'un rapport.",
+    "failedText": "La recherche a échoué avant la rédaction d'un rapport.",
+    "openDraft": "Ouvrir le brouillon",
+    "newResearch": "Nouvelle recherche",
+    "earlierVersion": "Une version antérieure de « {{title}} » — le rapport révisé est plus bas",
+    "answered": "Recherche approfondie · réponse dans le chat",
+    "openQuestions_one": "Question ouverte ({{count}})",
+    "openQuestions_other": "Questions ouvertes ({{count}})",
+    "openQuestions_many": "Questions ouvertes ({{count}})",
+    "openReport": "Ouvrir le rapport",
+    "tier": {
+      "primary": "Primaires",
+      "reputable": "Fiables",
+      "other": "Autres"
+    },
+    "details": {
+      "tabs": {
+        "overview": "Aperçu",
+        "plan": "Plan",
+        "activity": "Activité",
+        "sources": "Sources",
+        "budget": "Budget"
+      },
+      "stage": "Étape",
+      "depth": "Profondeur",
+      "format": "Format",
+      "budgetReached": "Budget",
+      "report": "Rapport",
+      "note": "Votre note",
+      "noPlan": "Pas encore de plan.",
+      "steps": "Recherches et lectures",
+      "nothingYet": "Rien pour l'instant.",
+      "log": "Journal de recherche",
+      "blocked_one": "{{count}} résultat bloqué : vos listes de Paramètres → Recherche l'ont écarté.",
+      "blocked_other": "{{count}} résultats bloqués : vos listes de Paramètres → Recherche les ont écartés.",
+      "blocked_many": "{{count}} résultats bloqués : vos listes de Paramètres → Recherche les ont écartés.",
+      "tierHint": {
+        "primary": "Sources officielles et originales : gouvernements, organismes de normalisation, revues par DOI, votre liste autorisée.",
+        "reputable": "Éditeurs reconnus et ouvrages de référence.",
+        "other": "Tout le reste de ce qui a été lu."
+      },
+      "noSources": "Pas encore de sources.",
+      "budgetHint": "Fixé par la profondeur choisie, jamais par le modèle.",
+      "running": "Recherche en cours",
+      "close": "Fermer les détails",
+      "tabsLabel": "Détails de la recherche"
+    }
   }
 }

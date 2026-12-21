@@ -128,6 +128,7 @@
       "notOffered": "Not offered for this agent",
       "notAvailable": "Not available right now",
       "needsWebSearch": "Connect a web search server in Plugins",
+      "connectWebSearchAria": "Deep research: connect a web search server in Plugins",
       "noCommands": "No commands for this agent",
       "unavailable": "{{label}}: {{reason}}"
     }
@@ -1270,5 +1271,122 @@
     "flowA11yDefault": "Press Enter to open a sub-agent, or to frame an answer's branch.",
     "flowA11yKeyboardDisabled": "Press Enter to open a sub-agent.",
     "zoomControls": "Zoom controls"
+  },
+  "research": {
+    "kicker": "Deep research",
+    "status": {
+      "running": "Researching…",
+      "waiting": "Waiting for you",
+      "updating": "Updating…",
+      "done": "Report ready",
+      "partial": "Partial report",
+      "stopped": "Stopped",
+      "expired": "Plan expired",
+      "failed": "Failed"
+    },
+    "stage": {
+      "clarifying": "Asking a few questions",
+      "waiting": "Waiting",
+      "planning": "Drafting a plan",
+      "searching": "Searching the web",
+      "reading": "Reading sources",
+      "writing": "Writing the report",
+      "done": "Done",
+      "failed": "Failed"
+    },
+    "waitingAnswers": "Waiting for your answers",
+    "waitingPlan": "Waiting for you to start the plan",
+    "writingAfterBudget": "{{reason}} · writing the report",
+    "exhausted": {
+      "sources": "Source budget reached",
+      "tool_calls": "Search budget reached",
+      "time": "Time budget reached",
+      "tokens": "Length budget reached"
+    },
+    "depth": {
+      "quick": "Quick",
+      "standard": "Standard",
+      "deep": "Deep"
+    },
+    "template": {
+      "executive_summary": "Executive summary",
+      "annotated_bibliography": "Annotated bibliography",
+      "comparison_matrix": "Comparison matrix",
+      "decision_memo": "Decision memo"
+    },
+    "planProgress": "{{done}} of {{count}} done",
+    "meter": {
+      "sources": "Sources",
+      "searches": "Searches",
+      "time": "Time",
+      "tokens": "Output tokens"
+    },
+    "meterValue": "{{used}} / {{limit}}",
+    "sourceCount_one": "{{count}} source",
+    "sourceCount_other": "{{count}} sources",
+    "citedCount_one": "{{count}} cited",
+    "citedCount_other": "{{count}} cited",
+    "plan": "Plan",
+    "planStatus": {
+      "pending": "Not started",
+      "active": "In progress",
+      "done": "Done",
+      "skipped": "Skipped"
+    },
+    "ariaCard": "Deep research: {{title}}, {{status}}",
+    "stopAria": "Stop the research",
+    "stop": "Stop",
+    "setupPending": "Setting up",
+    "activity": "Activity",
+    "progress": "Research progress",
+    "noteWaiting": "Answer in the box below",
+    "detailsButton": "Details",
+    "expiredText": "Plan expired — send again. Nothing was searched after it waited too long for you.",
+    "stoppedKept": "Stopped · draft kept",
+    "stoppedNothing": "Stopped before a report was written.",
+    "failedText": "The research failed before a report was written.",
+    "openDraft": "Open draft",
+    "newResearch": "New research",
+    "earlierVersion": "An earlier version of “{{title}}” — the revised report is below",
+    "answered": "Deep research · answered in chat",
+    "openQuestions_one": "Open question ({{count}})",
+    "openQuestions_other": "Open questions ({{count}})",
+    "openReport": "Open report",
+    "tier": {
+      "primary": "Primary",
+      "reputable": "Reputable",
+      "other": "Other"
+    },
+    "details": {
+      "tabs": {
+        "overview": "Overview",
+        "plan": "Plan",
+        "activity": "Activity",
+        "sources": "Sources",
+        "budget": "Budget"
+      },
+      "stage": "Stage",
+      "depth": "Depth",
+      "format": "Format",
+      "budgetReached": "Budget",
+      "report": "Report",
+      "note": "Your note",
+      "noPlan": "No plan yet.",
+      "steps": "Searches and reads",
+      "nothingYet": "Nothing yet.",
+      "log": "Research log",
+      "blocked_one": "Blocked {{count}} result: your Settings → Research lists dropped it.",
+      "blocked_other": "Blocked {{count}} results: your Settings → Research lists dropped them.",
+      "tierHint": {
+        "primary": "Official and original sources: governments, standards bodies, journals by DOI, your allow list.",
+        "reputable": "Well-known publishers and reference works.",
+        "other": "Everything else it read."
+      },
+      "noSources": "No sources yet.",
+      "budgetHint": "Set by the depth you chose, never by the model.",
+      "running": "Researching now",
+      "close": "Close details",
+      "tabsLabel": "Research details"
+    }
   }
 }

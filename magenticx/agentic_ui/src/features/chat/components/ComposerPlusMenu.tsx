@@ -42,6 +42,11 @@ export function ComposerPlusMenu({
   const focusComposerRef = useRef(false);
 
   const choose = (item: ComposerMenuItem) => {
+    // A dimmed row that leads to its fix (Deep research → Plugins) leaves the chat: no composer focus.
+    if (item.disabledReason && item.onFix) {
+      item.onFix();
+      return;
+    }
     focusComposerRef.current = Boolean(item.focusComposer);
     item.onSelect();
   };
@@ -109,7 +114,15 @@ function RowBody({ item }: { item: ComposerMenuItem }) {
       <span className="min-w-0 flex-1">
         <span className={cn("block truncate", on && "font-medium text-primary")}>{item.label}</span>
         {item.disabledReason ? (
-          <span className="block truncate text-xs text-muted-foreground">{item.disabledReason}</span>
+          <span
+            className={cn(
+              "block text-xs",
+              // Its fix is a click away (Plugins): the reason reads as the way there.
+              item.onFix ? "line-clamp-2 font-medium text-primary" : "truncate text-muted-foreground",
+            )}
+          >
+            {item.disabledReason}
+          </span>
         ) : null}
       </span>
     </>
@@ -124,10 +137,13 @@ function MenuRow({
   onChoose: (item: ComposerMenuItem) => void;
 }) {
   const { t } = useTranslation("chat");
-  const disabled = Boolean(item.disabledReason);
-  const ariaLabel = item.disabledReason
-    ? t("composer.plus.unavailable", { label: item.ariaLabel, reason: item.disabledReason })
-    : item.ariaLabel;
+  const fixable = Boolean(item.disabledReason && item.onFix);
+  const disabled = Boolean(item.disabledReason) && !fixable;
+  const ariaLabel = fixable
+    ? (item.fixAriaLabel ?? item.ariaLabel)
+    : item.disabledReason
+      ? t("composer.plus.unavailable", { label: item.ariaLabel, reason: item.disabledReason })
+      : item.ariaLabel;
 
   if (item.kind === "submenu") {
     return (
@@ -144,7 +160,8 @@ function MenuRow({
     );
   }
 
-  const toggle = item.kind === "toggle";
+  // A row that leads to its fix is a link-like action, not a checkbox.
+  const toggle = item.kind === "toggle" && !fixable;
   return (
     <DropdownMenuItem
       className={ROW}

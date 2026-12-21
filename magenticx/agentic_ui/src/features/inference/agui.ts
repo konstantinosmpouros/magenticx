@@ -31,6 +31,8 @@ export const WORKFLOW_DRAFT_EVENT_TYPE = "WORKFLOW_DRAFT" as const;
 // Deep research's card events (plan 06): its progress, and the report its tile opens.
 export const RESEARCH_PROGRESS_EVENT_TYPE = "RESEARCH_PROGRESS" as const;
 export const RESEARCH_REPORT_EVENT_TYPE = "RESEARCH_REPORT" as const;
+// The bridge cancelled a run that waited on the user past its command's pause limit (plan 06).
+export const BRIDGE_RUN_EXPIRED_EVENT_TYPE = "BRIDGE_RUN_EXPIRED" as const;
 // Async sub-agents (plan 41 §14.4), inside a run's own stream.
 export const TASK_LAUNCHED_EVENT_TYPE = "TASK_LAUNCHED" as const;
 export const TASK_SETTLED_INLINE_EVENT_TYPE = "TASK_SETTLED_INLINE" as const;
@@ -309,4 +311,99 @@ export const WorkflowDraftPayloadSchema = z.object({
   summary: z.string().nullish(),
   status: z.enum(["done", "finished_with_issues", "stopped"]),
   existing: z.boolean().nullish(),
+});
+
+// ------------------------------------------------------
+// Deep research card (plan 06 §5)
+// ------------------------------------------------------
+// camelCase, nulls dropped (the agents service's `card_value`), like the
+// Workflow builder's card. Nullish everywhere a field may be absent; a
+// malformed event is skipped whole by the fold, never half-applied.
+export const RESEARCH_STAGES = [
+  "clarifying",
+  "waiting",
+  "planning",
+  "searching",
+  "reading",
+  "writing",
+  "done",
+  "failed",
+] as const;
+export const RESEARCH_LOG_KINDS = ["clarify", "plan", "search", "read", "note", "write", "budget", "error"] as const;
+export const RESEARCH_DEPTHS = ["quick", "standard", "deep"] as const;
+export const RESEARCH_TEMPLATES = [
+  "executive_summary",
+  "annotated_bibliography",
+  "comparison_matrix",
+  "decision_memo",
+] as const;
+export const RESEARCH_TIERS = ["primary", "reputable", "other"] as const;
+export const RESEARCH_EXHAUSTED_BY = ["sources", "tool_calls", "time", "tokens"] as const;
+
+const ResearchCountersSchema = z.object({
+  sources: z.number().int().min(0),
+  toolCalls: z.number().int().min(0),
+  elapsedS: z.number().min(0),
+  outputTokens: z.number().int().min(0),
+});
+
+const ResearchLimitsSchema = z.object({
+  sources: z.number().int().min(1),
+  toolCalls: z.number().int().min(1),
+  seconds: z.number().min(1),
+  outputTokens: z.number().int().min(1),
+});
+
+export const ResearchProgressPayloadSchema = z.object({
+  researchId: z.string().min(1).max(64),
+  documentPath: z.string().max(400).nullish(),
+  title: z.string().max(120).nullish(),
+  stage: z.enum(RESEARCH_STAGES),
+  waitingFor: z.enum(["answers", "plan"]).nullish(),
+  log: z
+    .object({ ts: z.number(), text: z.string().min(1).max(400), kind: z.enum(RESEARCH_LOG_KINDS).nullish() })
+    .nullish(),
+  plan: z
+    .object({
+      questions: z
+        .array(
+          z.object({
+            id: z.string().max(16),
+            text: z.string().min(1).max(200),
+            status: z.enum(["pending", "active", "done", "skipped"]).nullish(),
+          }),
+        )
+        .max(12),
+      note: z.string().max(500).nullish(),
+    })
+    .nullish(),
+  counters: ResearchCountersSchema,
+  limits: ResearchLimitsSchema,
+  depth: z.enum(RESEARCH_DEPTHS).nullish(),
+  template: z.enum(RESEARCH_TEMPLATES).nullish(),
+  sourceTiers: z
+    .array(z.object({ id: z.string().regex(/^[0-9a-f]{6,8}$/), tier: z.enum(RESEARCH_TIERS) }))
+    .max(500)
+    .nullish(),
+  blocked: z.number().int().min(0).nullish(),
+  exhaustedBy: z.enum(RESEARCH_EXHAUSTED_BY).nullish(),
+  progress: z.number().min(0).max(1),
+});
+
+export const ResearchReportPayloadSchema = z.object({
+  researchId: z.string().min(1).max(64),
+  documentPath: z.string().min(1).max(400),
+  title: z.string().max(120),
+  template: z.enum(RESEARCH_TEMPLATES),
+  gist: z.string().max(400).nullish(),
+  sourceCount: z.number().int().min(0),
+  citedCount: z.number().int().min(0),
+  openQuestions: z.array(z.string().max(400)).max(10).nullish(),
+  status: z.enum(["done", "partial", "stopped"]),
+  exhaustedBy: z.enum(RESEARCH_EXHAUSTED_BY).nullish(),
+});
+
+export const BridgeRunExpiredPayloadSchema = z.object({
+  reason: z.string().max(40),
+  seconds: z.number().min(0).nullish(),
 });

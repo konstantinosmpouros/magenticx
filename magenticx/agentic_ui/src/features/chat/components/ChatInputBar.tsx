@@ -59,6 +59,11 @@ export type ChatInputBarProps = {
    */
   commandModes?: ComposerModeToggle[];
   /**
+   * Opens Plugins: Deep research's row leads there when the user has no web
+   * search server to run it on (plan 06). No link when absent.
+   */
+  onOpenPlugins?: (() => void) | null;
+  /**
    * Gate the voice-bar mount even when mode === "voice". Used by the empty-conversation
    * sequencing so the persona is fully animated in before the voice-bar slides up at
    * the bottom. Defaults to true (mount immediately when mode is "voice").
@@ -175,6 +180,7 @@ export function ChatInputBar(props: ChatInputBarProps) {
     mode = "chat",
     agentMode = null,
     commandModes = NO_MODES,
+    onOpenPlugins = null,
     voiceBarVisible = true,
     chatBarVisible = true,
     isMessagesEmpty = false,
@@ -350,8 +356,9 @@ export function ChatInputBar(props: ChatInputBarProps) {
         modes: commandModes,
         commands: slashCommands,
         onCommands: () => slashRef.current?.openMenu(),
+        onConnectWebSearch: onOpenPlugins,
       }),
-    [t, shortcutPlatform, fileInputRef, commandModes, slashCommands],
+    [t, shortcutPlatform, fileInputRef, commandModes, slashCommands, onOpenPlugins],
   );
   const draftMirrorRef = React.useRef<HTMLDivElement>(null);
   const [draftScrollbarWidth, setDraftScrollbarWidth] = React.useState(0);

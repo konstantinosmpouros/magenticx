@@ -278,6 +278,10 @@
       "title": "Stimme",
       "description": "Wie Agents klingen, wenn sie mit dir sprechen."
     },
+    "research": {
+      "title": "Recherche",
+      "description": "Wie die Tiefenrecherche Quellen auswählt und ihnen vertraut."
+    },
     "usage": {
       "title": "Nutzung",
       "description": "Token- und Ausführungsnutzung im gesamten Arbeitsbereich."
@@ -919,5 +923,68 @@
     "loadUsage": "Nutzung konnte nicht geladen werden",
     "loadConversations": "Unterhaltungen konnten nicht geladen werden",
     "loadMore": "Weitere konnten nicht geladen werden"
+  },
+  "research": {
+    "loadFailed": "Deine Recherche-Einstellungen konnten nicht geladen werden.",
+    "saveFailed": "Deine Recherche-Einstellungen konnten nicht gespeichert werden",
+    "retry": "Erneut versuchen",
+    "loading": "Recherche-Einstellungen werden geladen",
+    "sources": {
+      "title": "Quellen",
+      "description": "Welche Websites die Tiefenrecherche durchsuchen und lesen darf."
+    },
+    "badge": {
+      "enforced": "Durchgesetzt",
+      "hint": "Hinweis"
+    },
+    "deny": {
+      "title": "Diese Websites nie verwenden",
+      "description": "Suchen lassen sie aus, ihre Seiten werden nie gelesen."
+    },
+    "allow": {
+      "title": "Nur diese Websites verwenden",
+      "description": "Leer lassen, um das ganze Web zu durchsuchen. Eine Website umfasst ihre Subdomains."
+    },
+    "empty": "Noch keine Websites.",
+    "placeholder": "example.com",
+    "add": "Hinzufügen",
+    "addTo": "Website zu „{{list}}“ hinzufügen",
+    "remove": "{{domain}} entfernen",
+    "removeTitle": "{{domain}} entfernen?",
+    "removeDenyBody": "Die Tiefenrecherche darf sie wieder durchsuchen und lesen.",
+    "removeAllowBody": "Die Tiefenrecherche beschränkt sich nicht mehr auf diese Website.",
+    "removeConfirm": "Entfernen",
+    "error": {
+      "invalid": "Gib eine Website wie example.com ein.",
+      "duplicate": "Sie steht schon auf der Liste.",
+      "full": "Eine Liste fasst höchstens 200 Websites."
+    },
+    "preferPrimary": {
+      "title": "Primärquellen bevorzugen",
+      "description": "Bitte um offizielle und originale Quellen. Andere werden trotzdem zitiert, wenn sie die besten sind."
+    },
+    "defaults": {
+      "title": "Standardwerte",
+      "description": "Gelten, wenn du diese Fragen zu Beginn einer Recherche überspringst.",
+      "depth": "Tiefe",
+      "format": "Berichtsformat"
+    },
+    "depth": {
+      "quick": "Schnell",
+      "standard": "Standard",
+      "deep": "Gründlich"
+    },
+    "formatShort": {
+      "executive_summary": "Kurzfassung",
+      "annotated_bibliography": "Bibliografie",
+      "comparison_matrix": "Matrix",
+      "decision_memo": "Vorlage"
+    },
+    "formatHint": {
+      "executive_summary": "Kurzfassung: zuerst die Antwort, dann die Belege.",
+      "annotated_bibliography": "Kommentierte Bibliografie: jede Quelle mit ihrem Beitrag.",
+      "comparison_matrix": "Vergleichsmatrix: Optionen nebeneinander.",
+      "decision_memo": "Entscheidungsvorlage: eine Empfehlung, ihre Optionen und Risiken."
+    }
   }
 }

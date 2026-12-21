@@ -32,6 +32,8 @@ export type ComposerMenuOptions = {
   commands: SlashCommand[] | null;
   /** Opens the "/" menu, as typing "/" does. */
   onCommands: () => void;
+  /** Opens Plugins, where a web search server is connected: Deep research's row then leads there. */
+  onConnectWebSearch?: (() => void) | null;
 };
 
 /** Why a mode's row cannot be switched on, or null. */
@@ -51,6 +53,12 @@ function modeUnavailable(
   return command.unavailableReason ?? t("composer.plus.notAvailable");
 }
 
+/** Whether a mode's command is off only for want of a web search server (plan 06). */
+function needsWebSearch(mode: ComposerModeToggle, commands: SlashCommand[] | null): boolean {
+  const command = commands?.find((entry) => entry.name === mode.command);
+  return Boolean(command && !command.available && command.unavailableCode === "web_search");
+}
+
 export function composerMenuItems({
   t,
   platform,
@@ -58,6 +66,7 @@ export function composerMenuItems({
   modes,
   commands,
   onCommands,
+  onConnectWebSearch,
 }: ComposerMenuOptions): ComposerMenuItem[] {
   const upload = getShortcut("attachments.open");
   const uploadHint = upload ? getPrimaryShortcutLabel(upload, platform) : null;
@@ -74,6 +83,8 @@ export function composerMenuItems({
     },
   ];
   for (const mode of modes) {
+    const fixable =
+      !mode.on && !mode.unavailableReason && Boolean(onConnectWebSearch) && needsWebSearch(mode, commands);
     items.push({
       id: mode.command,
       icon: mode.icon,
@@ -82,6 +93,7 @@ export function composerMenuItems({
       kind: "toggle",
       checked: mode.on,
       disabledReason: modeUnavailable(t, mode, commands),
+      ...(fixable ? { onFix: onConnectWebSearch, fixAriaLabel: t("composer.plus.connectWebSearchAria") } : {}),
       focusComposer: true,
       onSelect: mode.toggle,
     });

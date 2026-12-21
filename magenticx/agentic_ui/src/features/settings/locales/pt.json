@@ -291,6 +291,10 @@
       "title": "Voz",
       "description": "Como os agentes soam quando falam com você."
     },
+    "research": {
+      "title": "Pesquisa",
+      "description": "Como a pesquisa aprofundada escolhe as fontes e confia nelas."
+    },
     "usage": {
       "title": "Uso",
       "description": "Uso de tokens e execuções em todo o espaço de trabalho."
@@ -945,5 +949,68 @@
     "loadUsage": "Falha ao carregar o uso",
     "loadConversations": "Falha ao carregar as conversas",
     "loadMore": "Falha ao carregar mais"
+  },
+  "research": {
+    "loadFailed": "Não foi possível carregar as definições de pesquisa.",
+    "saveFailed": "Não foi possível guardar as definições de pesquisa",
+    "retry": "Tentar novamente",
+    "loading": "A carregar definições de pesquisa",
+    "sources": {
+      "title": "Fontes",
+      "description": "Que sites a pesquisa aprofundada pode pesquisar e ler."
+    },
+    "badge": {
+      "enforced": "Aplicado",
+      "hint": "Sugestão"
+    },
+    "deny": {
+      "title": "Nunca usar estes sites",
+      "description": "As pesquisas excluem-nos e as suas páginas nunca são lidas."
+    },
+    "allow": {
+      "title": "Usar só estes sites",
+      "description": "Deixe vazio para pesquisar toda a web. Um site abrange os seus subdomínios."
+    },
+    "empty": "Ainda não há sites.",
+    "placeholder": "example.com",
+    "add": "Adicionar",
+    "addTo": "Adicionar um site a «{{list}}»",
+    "remove": "Remover {{domain}}",
+    "removeTitle": "Remover {{domain}}?",
+    "removeDenyBody": "A pesquisa aprofundada poderá pesquisá-lo e lê-lo de novo.",
+    "removeAllowBody": "A pesquisa aprofundada deixará de se limitar a este site.",
+    "removeConfirm": "Remover",
+    "error": {
+      "invalid": "Escreva um site como example.com.",
+      "duplicate": "Já está na lista.",
+      "full": "Uma lista tem no máximo 200 sites."
+    },
+    "preferPrimary": {
+      "title": "Preferir fontes primárias",
+      "description": "Pedir que favoreça fontes oficiais e originais. Cita outras quando são as melhores que há."
+    },
+    "defaults": {
+      "title": "Predefinições",
+      "description": "Usadas quando ignora estas perguntas no início de uma pesquisa.",
+      "depth": "Profundidade",
+      "format": "Formato do relatório"
+    },
+    "depth": {
+      "quick": "Rápida",
+      "standard": "Normal",
+      "deep": "Aprofundada"
+    },
+    "formatShort": {
+      "executive_summary": "Resumo",
+      "annotated_bibliography": "Bibliografia",
+      "comparison_matrix": "Matriz",
+      "decision_memo": "Memorando"
+    },
+    "formatHint": {
+      "executive_summary": "Resumo executivo: primeiro a resposta, depois as provas.",
+      "annotated_bibliography": "Bibliografia comentada: cada fonte com o que acrescenta.",
+      "comparison_matrix": "Matriz comparativa: as opções lado a lado.",
+      "decision_memo": "Memorando de decisão: uma recomendação, as opções e os riscos."
+    }
   }
 }

@@ -31,6 +31,7 @@ import { McpToolOriginContext } from "@/features/chat/lib/mcpToolOriginContext";
 import { RemoteImageSaverContext } from "@/features/chat/lib/remoteImageSaver";
 
 import { AGENTS_PATH, agentPath } from "@/features/agents/lib/routes";
+import { PLUGINS_PATH } from "@/features/plugins/lib/routes";
 import { useChatWorkspaceContext } from "@/app/workspaceContext";
 import { useWorkspaceStore } from "@/shared/stores/workspaceStore";
 import { RunBlockContext, SpeechOffContext } from "@/features/chat/lib/runBlockContext";
@@ -138,6 +139,8 @@ export default function ChatView() {
   const agents = useWorkspaceStore((s) => s.agents);
   // The MCP server behind a gated tool, for the approval card's tile.
   const mcpToolOrigin = useMcpToolOrigins();
+  // Deep research needs a web search server: its "+" row leads to Plugins (plan 06).
+  const openPlugins = useCallback(() => navigate(PLUGINS_PATH), [navigate]);
   const currentConversation = useWorkspaceStore((s) => s.currentConversation);
   const inactiveAgentFallback = useWorkspaceStore((s) => s.inactiveAgentFallback);
   const isPrivateMode = useWorkspaceStore((s) => s.isPrivateMode);
@@ -454,6 +457,7 @@ export default function ChatView() {
             currentAgent={inputBarAgent ?? undefined}
             agentMode={commandModes.composerMode}
             commandModes={commandModes.toggles}
+            onOpenPlugins={openPlugins}
             Textarea={Textarea}
             hitlTakeover={
               activeHitlInterrupt && activeConversationRun && activeHitlIsQuestion ? (

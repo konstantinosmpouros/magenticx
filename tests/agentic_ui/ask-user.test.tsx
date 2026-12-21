@@ -102,6 +102,8 @@ describe("ask_user parsing", () => {
         { id: "dup", question: "Open?", options: [], multiple: true },
         { id: "dup", question: "Third", options: ["y"] },
         { id: "q9", question: "Fourth" },
+        { question: "Fifth", options: ["z"] },
+        { id: "q10", question: "Sixth" },
       ]),
     );
     expect(questions).toEqual([
@@ -109,6 +111,9 @@ describe("ask_user parsing", () => {
       // `multiple` without options to pick means nothing.
       { id: "dup", question: "Open?", options: [], multiple: false },
       { id: "q3", question: "Third", options: ["y"], multiple: false },
+      { id: "q9", question: "Fourth", options: [], multiple: false },
+      // Five at most (Deep research's three plus depth and format, plan 06).
+      { id: "q5", question: "Fifth", options: ["z"], multiple: false },
     ]);
   });
 
@@ -285,6 +290,20 @@ describe("AskUserTakeover", () => {
     expect(screen.queryByText("Which channels matter?")).toBeNull();
     // Focus starts on the first option.
     expect(document.activeElement).toBe(within(group).getAllByRole("radio")[0]);
+  });
+
+  it("takes Deep research's five questions (three of its own, depth, format) as five steps", () => {
+    const five = [
+      ...QUESTIONS,
+      { id: "q4", question: "How deep should it go?", options: ["Quick", "Standard", "Deep"], multiple: false },
+      { id: "q5", question: "Which report format?", options: ["Summary", "Memo"], multiple: false },
+    ];
+    renderPanel(undefined, five);
+    const steps = within(screen.getByRole("list", { name: "Questions" })).getAllByRole("button");
+    expect(steps.map((step) => step.getAttribute("aria-label"))).toEqual([
+      "Question 1", "Question 2", "Question 3", "Question 4", "Question 5",
+    ]);
+    expect(steps[0]).toHaveAttribute("aria-current", "step");
   });
 
   it("names the agent when it asks a single question", () => {

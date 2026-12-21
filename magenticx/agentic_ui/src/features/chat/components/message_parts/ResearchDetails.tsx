@@ -1,0 +1,287 @@
+/**
+ * Details of a Deep research card (plan 06 §5): a side sheet on a wide
+ * screen, a bottom sheet on a phone (the shared shadcn `Sheet`: focus trap,
+ * Escape, the scrim closes it), like the Workflow builder's details. The
+ * panel pattern's parts (Option A: `PanelHeader`, `PanelBody`,
+ * `PanelSection`, `Group`, `Row`) under the app's `UnderlineTabs`:
+ *
+ * - **Overview**: stage, depth, format, and the report once written;
+ * - **Plan**: the plan's questions with their status, and the user's note;
+ * - **Activity**: the answer's search and read steps (the chat's own tool
+ *   rows, `TimelineToolItem`: open one for its pages) and the research log;
+ * - **Sources**: the answer's sources grouped by trust tier (untiered reads
+ *   as Other), and how many hits the user's lists blocked;
+ * - **Budget**: every meter against the depth's limits.
+ */
+import { useId, useState } from "react";
+import { useTranslation } from "react-i18next";
+
+import type { ResearchBlock, ResearchLogKind, RunTimeline } from "@/shared/lib/types";
+import { cn } from "@/shared/lib/utils";
+import { formatTime } from "@/shared/lib/i18n/format";
+import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/shared/ui/sheet";
+import { Group, PanelBody, PanelHeader, PanelSection, Row } from "@/shared/ui/panel";
+import { UnderlineTabs } from "@/shared/ui/underline-tabs";
+import { SourceCards } from "./SourceCards";
+import { TimelineToolItem } from "./CoTBlock";
+import { BudgetMeter, ResearchPlanRows } from "./ResearchParts";
+import {
+  answerSources,
+  depthLabel,
+  exhaustedLabel,
+  reportCountsLabel,
+  researchMeters,
+  researchStageLabel,
+  researchToolSteps,
+  templateLabel,
+  tierGroups,
+} from "@/features/chat/lib/researchView";
+
+type DetailsTab = "overview" | "plan" | "activity" | "sources" | "budget";
+
+const TABS: readonly DetailsTab[] = ["overview", "plan", "activity", "sources", "budget"];
+
+const EMPTY = "text-[12.5px] text-muted-foreground";
+
+const timeOf = (ts: number): string => formatTime(ts, { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+
+const LOG_DOT: Record<ResearchLogKind, string> = {
+  clarify: "border-muted-foreground",
+  plan: "border-primary",
+  search: "border-primary",
+  read: "border-success",
+  note: "border-muted-foreground",
+  write: "border-success",
+  budget: "border-warning",
+  error: "border-destructive",
+};
+
+export function ResearchDetails({
+  open,
+  onOpenChange,
+  compact,
+  block,
+  title,
+  running,
+  timeline,
+  runId,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  compact: boolean;
+  block: ResearchBlock;
+  title: string;
+  running: boolean;
+  timeline: RunTimeline | null;
+  /** The answer's id: the tool rows read their approval state by it. */
+  runId: string;
+}) {
+  const { t } = useTranslation("chat");
+  const [tab, setTab] = useState<DetailsTab>("overview");
+  const baseId = useId();
+  const panelId = `${baseId}-panel`;
+  const tabIdFor = (id: DetailsTab) => `${baseId}-tab-${id}`;
+  const sources = answerSources(timeline);
+  const steps = researchToolSteps(timeline);
+  const groups = tierGroups(block, sources);
+  const report = block.report;
+  const exhausted = report?.exhaustedBy ?? block.exhaustedBy;
+
+  const tabs = TABS.map((id) => ({
+    id,
+    label: t(`research.details.tabs.${id}`),
+    count:
+      id === "sources" ? sources.length || null : id === "activity" ? steps.length + block.log.length || null : null,
+  }));
+
+  let panel;
+  if (tab === "overview") {
+    panel = (
+      <>
+        <PanelSection label={t("research.details.tabs.overview")}>
+          <Group>
+            <Row title={t("research.details.stage")} control={<span className="text-[13px]">{researchStageLabel(block)}</span>} />
+            {block.depth ? (
+              <Row title={t("research.details.depth")} control={<span className="text-[13px]">{depthLabel(block.depth)}</span>} />
+            ) : null}
+            {block.template ? (
+              <Row
+                title={t("research.details.format")}
+                control={<span className="text-[13px]">{templateLabel(block.template)}</span>}
+              />
+            ) : null}
+            {exhausted ? (
+              <Row
+                title={t("research.details.budgetReached")}
+                control={<span className="text-[13px] text-warning">{exhaustedLabel(exhausted)}</span>}
+              />
+            ) : null}
+          </Group>
+        </PanelSection>
+        {report ? (
+          <PanelSection label={t("research.details.report")} description={reportCountsLabel(report)}>
+            <Group>
+              {report.gist ? (
+                <Row>
+                  <p className="text-[13px] leading-6 text-foreground">{report.gist}</p>
+                </Row>
+              ) : null}
+              {report.openQuestions.length ? (
+                <Row title={t("research.openQuestions", { count: report.openQuestions.length })} stack>
+                  <ul className="space-y-1 text-[12.5px] leading-5 text-muted-foreground">
+                    {report.openQuestions.map((question, index) => (
+                      <li key={index}>· {question}</li>
+                    ))}
+                  </ul>
+                </Row>
+              ) : null}
+            </Group>
+          </PanelSection>
+        ) : null}
+      </>
+    );
+  } else if (tab === "plan") {
+    panel = (
+      <PanelSection label={t("research.plan")}>
+        {block.plan?.questions.length ? (
+          <Group>
+            <Row>
+              <ResearchPlanRows block={block} />
+            </Row>
+            {block.plan.note ? (
+              <Row title={t("research.details.note")} stack>
+                <p className="whitespace-pre-line text-[12.5px] leading-5 text-muted-foreground">{block.plan.note}</p>
+              </Row>
+            ) : null}
+          </Group>
+        ) : (
+          <p className={EMPTY}>{t("research.details.noPlan")}</p>
+        )}
+      </PanelSection>
+    );
+  } else if (tab === "activity") {
+    panel = (
+      <>
+        <PanelSection label={t("research.details.steps")}>
+          {steps.length ? (
+            <div className="space-y-3" data-testid="research-activity-steps">
+              {steps.map((tool, index) => (
+                <TimelineToolItem key={tool.id} tool={tool} runId={runId} isLast={index === steps.length - 1} />
+              ))}
+            </div>
+          ) : (
+            <p className={EMPTY}>{t("research.details.nothingYet")}</p>
+          )}
+        </PanelSection>
+        <PanelSection label={t("research.details.log")}>
+          {block.log.length ? (
+            <ol className="relative space-y-3 border-l border-border pl-4" aria-label={t("research.details.log")}>
+              {block.log.map((line, index) => {
+                const now = running && index === block.log.length - 1;
+                return (
+                  <li key={`${index}:${line.ts}`} className="relative">
+                    <span
+                      className={cn(
+                        "absolute -left-[1.32rem] top-1 flex h-3 w-3 rounded-full border-2 bg-card",
+                        now ? "border-primary" : LOG_DOT[line.kind],
+                      )}
+                      aria-hidden
+                    />
+                    <p className="text-[12.5px] leading-5 text-foreground">
+                      {line.text}
+                      <span className="ml-2 text-[11px] tabular-nums text-muted-foreground">{timeOf(line.ts)}</span>
+                    </p>
+                  </li>
+                );
+              })}
+            </ol>
+          ) : (
+            <p className={EMPTY}>{t("research.details.nothingYet")}</p>
+          )}
+        </PanelSection>
+      </>
+    );
+  } else if (tab === "sources") {
+    panel = (
+      <>
+        {block.blocked ? (
+          <p className="rounded-xl bg-muted/50 px-3 py-2 text-[12.5px] text-muted-foreground" data-testid="research-blocked">
+            {t("research.details.blocked", { count: block.blocked })}
+          </p>
+        ) : null}
+        {groups.length ? (
+          groups.map((group) => (
+            <PanelSection
+              key={group.tier}
+              label={`${group.label} · ${group.sources.length}`}
+              description={t(`research.details.tierHint.${group.tier}`)}
+            >
+              <div data-testid={`research-tier-${group.tier}`}>
+                <SourceCards sources={group.sources} />
+              </div>
+            </PanelSection>
+          ))
+        ) : (
+          <p className={EMPTY}>{t("research.details.noSources")}</p>
+        )}
+      </>
+    );
+  } else {
+    const meters = researchMeters(block, true);
+    panel = (
+      <PanelSection label={t("research.details.tabs.budget")} description={t("research.details.budgetHint")}>
+        {meters.length ? (
+          <Group>
+            {meters.map((meter) => (
+              <Row key={meter.id}>
+                <BudgetMeter meter={meter} />
+              </Row>
+            ))}
+          </Group>
+        ) : (
+          <p className={EMPTY}>{t("research.details.nothingYet")}</p>
+        )}
+      </PanelSection>
+    );
+  }
+
+  return (
+    <Sheet open={open} onOpenChange={onOpenChange}>
+      <SheetContent
+        side={compact ? "bottom" : "right"}
+        hideClose
+        className={cn(
+          "flex flex-col gap-0 border-border bg-card p-0",
+          compact ? "h-[85dvh] rounded-t-[1.6rem]" : "w-[26rem] max-w-[calc(100vw-2rem)] sm:max-w-[26rem]",
+        )}
+        data-testid="research-details"
+      >
+        {compact ? <span className="mx-auto mt-2 block h-1 w-10 rounded-full bg-border" aria-hidden /> : null}
+        <PanelHeader
+          title={<SheetTitle className="truncate text-[15px] font-semibold">{title}</SheetTitle>}
+          subtitle={
+            <SheetDescription asChild>
+              <span>{running ? t("research.details.running") : t("research.kicker")}</span>
+            </SheetDescription>
+          }
+          onClose={() => onOpenChange(false)}
+          closeLabel={t("research.details.close")}
+        >
+          <UnderlineTabs
+            tabs={tabs}
+            value={tab}
+            onChange={setTab}
+            label={t("research.details.tabsLabel")}
+            panelId={panelId}
+            tabIdFor={tabIdFor}
+            size="sm"
+            className="-mx-1 overflow-x-auto"
+          />
+        </PanelHeader>
+        <div id={panelId} role="tabpanel" aria-labelledby={tabIdFor(tab)} className="flex min-h-0 flex-1 flex-col">
+          <PanelBody>{panel}</PanelBody>
+        </div>
+      </SheetContent>
+    </Sheet>
+  );
+}

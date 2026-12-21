@@ -401,6 +401,84 @@ export type WorkflowBuildBlock = {
   existing?: boolean;
 };
 
+/** Where a Deep research run is (plan 06, `RESEARCH_PROGRESS.stage`). */
+export type ResearchStage =
+  | "clarifying"
+  | "waiting"
+  | "planning"
+  | "searching"
+  | "reading"
+  | "writing"
+  | "done"
+  | "failed";
+export type ResearchLogKind = "clarify" | "plan" | "search" | "read" | "note" | "write" | "budget" | "error";
+export type ResearchDepth = "quick" | "standard" | "deep";
+export type ResearchTemplate = "executive_summary" | "annotated_bibliography" | "comparison_matrix" | "decision_memo";
+export type ResearchTier = "primary" | "reputable" | "other";
+/** Which budget ended the gathering (the report is then `partial`). */
+export type ResearchExhaustedBy = "sources" | "tool_calls" | "time" | "tokens";
+
+/** One line of the research's activity log. */
+export type ResearchLogLine = { ts: number; text: string; kind: ResearchLogKind };
+
+/** One question of the research plan and how far it got. */
+export type ResearchPlanQuestion = { id: string; text: string; status: "pending" | "active" | "done" | "skipped" };
+
+/** The plan as last sent (an event without one leaves it unchanged), with the user's note on it. */
+export type ResearchPlan = { questions: ResearchPlanQuestion[]; note: string | null };
+
+/** What the research spent so far, and its budget (set by the session from the depth). */
+export type ResearchCounters = { sources: number; toolCalls: number; elapsedS: number; outputTokens: number };
+export type ResearchLimits = { sources: number; toolCalls: number; seconds: number; outputTokens: number };
+
+/** The research's outcome (`RESEARCH_REPORT`): the tile. */
+export type ResearchReport = {
+  documentPath: string;
+  title: string;
+  template: ResearchTemplate;
+  gist: string;
+  sourceCount: number;
+  citedCount: number;
+  openQuestions: string[];
+  /** `partial`: a budget ended the gathering; `stopped`: a hard limit ended the run (the draft is kept). */
+  status: "done" | "partial" | "stopped";
+  exhaustedBy: ResearchExhaustedBy | null;
+};
+
+/**
+ * One Deep research run in an answer (plan 06 §5): ONE card. Opened at the
+ * first `RESEARCH_PROGRESS` and updated in place by the rest — the last
+ * stage, progress, counters and plan, every log line in order (the newest
+ * 200), each source's trust tier — then given its report by
+ * `RESEARCH_REPORT`, when the card becomes the report tile. A pause that
+ * outlived its limit (`BRIDGE_RUN_EXPIRED`) marks it `expired`. Replayed
+ * from the answer's raw events.
+ */
+export type ResearchBlock = {
+  kind: "research";
+  id: string;
+  researchId: string;
+  stage: ResearchStage;
+  waitingFor: "answers" | "plan" | null;
+  documentPath: string | null;
+  title: string | null;
+  progress: number;
+  log: ResearchLogLine[];
+  plan: ResearchPlan | null;
+  counters: ResearchCounters | null;
+  limits: ResearchLimits | null;
+  depth: ResearchDepth | null;
+  template: ResearchTemplate | null;
+  /** Each counted source's trust tier, by source id (sent once per source). */
+  tiers: Record<string, ResearchTier>;
+  /** Search hits the user's deny / allow lists dropped. */
+  blocked: number;
+  exhaustedBy: ResearchExhaustedBy | null;
+  report: ResearchReport | null;
+  /** The bridge cancelled the run after its pause outlived the limit (seconds waited). */
+  expiredAfter: number | null;
+};
+
 /**
  * The chat's draft tile: `updating` while a follow-up changes the draft,
  * `discarded` once the user discarded it, `gone` when the server no longer
@@ -420,7 +498,8 @@ export type TimelineBlock =
   | TaskSettledBlock
   | TaskInputBlock
   | UserInterjectionBlock
-  | WorkflowBuildBlock;
+  | WorkflowBuildBlock
+  | ResearchBlock;
 
 export type TimelineTerminalStatus = "completed" | "cancelled" | "failed";
 

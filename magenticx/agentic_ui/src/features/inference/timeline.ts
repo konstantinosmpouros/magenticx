@@ -33,6 +33,12 @@ import {
   WORKFLOW_DRAFT_EVENT_TYPE,
   WorkflowBuildPayloadSchema,
   WorkflowDraftPayloadSchema,
+  BRIDGE_RUN_EXPIRED_EVENT_TYPE,
+  BridgeRunExpiredPayloadSchema,
+  RESEARCH_PROGRESS_EVENT_TYPE,
+  RESEARCH_REPORT_EVENT_TYPE,
+  ResearchProgressPayloadSchema,
+  ResearchReportPayloadSchema,
 } from "./agui";
 import { askUserAnswers, askUserQuestions, isAskUserInterrupt, parseHitlInterrupt } from "./hitl";
 import { advancePlanTimings, planSnapshotTime } from "./planTiming";
@@ -61,6 +67,7 @@ import type {
   TimelineThought,
   TimelineToolExecution,
   WorkflowBuildBlock,
+  ResearchBlock,
 } from "@/shared/lib/types";
 import type { AsyncTaskStatus, CitationSource, SubagentItem } from "@/shared/lib/types";
 import { ASYNC_TASK_STATUSES, parseToolResultImages, toCitationSources, toContextBreakdown } from "@/shared/lib/schemas";
@@ -488,6 +495,126 @@ function foldWorkflowDraft(session: Session, event: RawEvent): void {
     ...(data.existing ? { existing: true } : {}),
   };
   if (data.existing) block.existing = true;
+}
+
+/** A research card keeps at most this many log lines (the details panel shows them all). */
+export const MAX_RESEARCH_LOG = 200;
+
+/**
+ * The answer's research card (plan 06 §5): ONE per answer, opened at the log
+ * position of its first event like a build card (both open blocks closed, so
+ * text after it starts below it) and found again by every later event, which
+ * updates it in place. A later event naming another research id (a follow-up
+ * in the same answer) still updates the same card.
+ */
+function researchBlockForWrite(session: Session, researchId: string, ts?: number): ResearchBlock {
+  const index = session.state.blocks.findIndex((block) => block.kind === "research");
+  if (index >= 0) {
+    const block = blockForWrite<ResearchBlock>(session, index);
+    block.log = [...block.log];
+    block.tiers = { ...block.tiers };
+    block.researchId = researchId;
+    return block;
+  }
+  const fold = session.state.fold;
+  closeThinking(session, ts);
+  fold.openContentIndex = null;
+  const block: ResearchBlock = {
+    kind: "research",
+    id: nextBlockId(session),
+    researchId,
+    stage: "clarifying",
+    waitingFor: null,
+    documentPath: null,
+    title: null,
+    progress: 0,
+    log: [],
+    plan: null,
+    counters: null,
+    limits: null,
+    depth: null,
+    template: null,
+    tiers: {},
+    blocked: 0,
+    exhaustedBy: null,
+    report: null,
+    expiredAfter: null,
+  };
+  session.state.blocks.push(block);
+  session.clonedBlocks.add(session.state.blocks.length - 1);
+  return block;
+}
+
+/**
+ * `RESEARCH_PROGRESS`: the card's stage, progress, counters and limits; a
+ * log line (kept, newest 200); the plan when it changed (absent = unchanged);
+ * new sources' tiers (incremental); the title and report path once known.
+ */
+function foldResearchProgress(session: Session, event: RawEvent): void {
+  const parsed = ResearchProgressPayloadSchema.safeParse(event.value);
+  if (!parsed.success) return;
+  const data = parsed.data;
+  const block = researchBlockForWrite(session, data.researchId, eventTimestamp(event));
+  block.stage = data.stage;
+  block.waitingFor = data.stage === "waiting" ? (data.waitingFor ?? null) : null;
+  block.progress = data.progress;
+  block.counters = { ...data.counters };
+  block.limits = { ...data.limits };
+  if (data.documentPath) block.documentPath = data.documentPath;
+  if (data.title) block.title = data.title;
+  if (data.depth) block.depth = data.depth;
+  if (data.template) block.template = data.template;
+  if (typeof data.blocked === "number") block.blocked = data.blocked;
+  if (data.exhaustedBy) block.exhaustedBy = data.exhaustedBy;
+  if (data.log) {
+    block.log.push({ ts: data.log.ts, text: data.log.text, kind: data.log.kind ?? "note" });
+    if (block.log.length > MAX_RESEARCH_LOG) block.log.splice(0, block.log.length - MAX_RESEARCH_LOG);
+  }
+  if (data.plan) {
+    block.plan = {
+      questions: data.plan.questions.map((question) => ({
+        id: question.id,
+        text: question.text,
+        status: question.status ?? "pending",
+      })),
+      note: data.plan.note ?? null,
+    };
+  }
+  for (const entry of data.sourceTiers ?? []) block.tiers[entry.id] = entry.tier;
+}
+
+/** `RESEARCH_REPORT`: the report — the card becomes its tile. Sent once. */
+function foldResearchReport(session: Session, event: RawEvent): void {
+  const parsed = ResearchReportPayloadSchema.safeParse(event.value);
+  if (!parsed.success) return;
+  const data = parsed.data;
+  const block = researchBlockForWrite(session, data.researchId, eventTimestamp(event));
+  block.documentPath = data.documentPath;
+  block.title = data.title || block.title;
+  block.template = data.template;
+  block.progress = 1;
+  if (data.exhaustedBy) block.exhaustedBy = data.exhaustedBy;
+  block.report = {
+    documentPath: data.documentPath,
+    title: data.title,
+    template: data.template,
+    gist: data.gist ?? "",
+    sourceCount: data.sourceCount,
+    citedCount: data.citedCount,
+    openQuestions: data.openQuestions ?? [],
+    status: data.status,
+    exhaustedBy: data.exhaustedBy ?? null,
+  };
+}
+
+/** `BRIDGE_RUN_EXPIRED`: the run waited on the user too long and was cancelled — the research card says so. */
+function foldRunExpired(session: Session, event: RawEvent): void {
+  const parsed = BridgeRunExpiredPayloadSchema.safeParse(event.value);
+  if (!parsed.success) return;
+  const index = session.state.blocks.findIndex((block) => block.kind === "research");
+  if (index < 0) return;
+  const block = blockForWrite<ResearchBlock>(session, index);
+  block.expiredAfter = parsed.data.seconds ?? 0;
 }
 
 function pushChartBlock(
@@ -1673,6 +1800,21 @@ function applyEvent(session: Session, event: RawEvent): void {
 
     if (name === WORKFLOW_DRAFT_EVENT_TYPE) {
       foldWorkflowDraft(session, event);
+      return;
+    }
+
+    if (name === RESEARCH_PROGRESS_EVENT_TYPE) {
+      foldResearchProgress(session, event);
+      return;
+    }
+
+    if (name === RESEARCH_REPORT_EVENT_TYPE) {
+      foldResearchReport(session, event);
+      return;
+    }
+
+    if (name === BRIDGE_RUN_EXPIRED_EVENT_TYPE) {
+      foldRunExpired(session, event);
       return;
     }
 

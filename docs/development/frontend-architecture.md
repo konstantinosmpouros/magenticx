@@ -399,7 +399,13 @@ src/
   `features/chat/lib/agentCommandTurns.ts`; `useWorkflowBuilder` and
   `useDeepResearch` are configs; `useComposerCommandModes` keeps one mode on at a
   time and feeds `ChatInputBar`'s `commandModes`). It stays in `features/chat`:
-  only the chat uses it.
+  only the chat uses it. Deep Research's card (plan 06 P2) is
+  `message_parts/ResearchCard.tsx` with `ResearchReportTile`, `ResearchDetails` and
+  `ResearchParts` on that shell; its view rules are `features/chat/lib/researchView.ts`,
+  and the conversation reaches it through `ResearchRunsContext`
+  (`features/chat/lib/researchContext.ts`, provided by `useChatWorkspace` like
+  `WorkflowBuildsContext`). Its plan rows use AI Elements `Task`, adapted in
+  `shared/ui/ai-elements/task.tsx`.
 - **Sign-in popups** (`shared/hooks/useStepUp.ts`, `shared/lib/popupAuth.ts`):
   the fresh Microsoft sign-in before a secret write and an MCP server's OAuth
   connect; shared with plan 47's provider keys.

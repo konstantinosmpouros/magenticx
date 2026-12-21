@@ -291,6 +291,10 @@
       "title": "Voix",
       "description": "La voix des agents lorsqu’ils vous parlent."
     },
+    "research": {
+      "title": "Recherche",
+      "description": "Comment la recherche approfondie choisit ses sources et leur fait confiance."
+    },
     "usage": {
       "title": "Utilisation",
       "description": "Utilisation des tokens et des exécutions dans tout l’espace de travail."
@@ -945,5 +949,68 @@
     "loadUsage": "Échec du chargement de l’utilisation",
     "loadConversations": "Échec du chargement des conversations",
     "loadMore": "Échec du chargement de la suite"
+  },
+  "research": {
+    "loadFailed": "Impossible de charger vos paramètres de recherche.",
+    "saveFailed": "Impossible d'enregistrer vos paramètres de recherche",
+    "retry": "Réessayer",
+    "loading": "Chargement des paramètres de recherche",
+    "sources": {
+      "title": "Sources",
+      "description": "Les sites que la recherche approfondie peut chercher et lire."
+    },
+    "badge": {
+      "enforced": "Appliqué",
+      "hint": "Indication"
+    },
+    "deny": {
+      "title": "Ne jamais utiliser ces sites",
+      "description": "Les recherches les écartent et leurs pages ne sont jamais lues."
+    },
+    "allow": {
+      "title": "N'utiliser que ces sites",
+      "description": "Laissez vide pour chercher sur tout le web. Un site couvre ses sous-domaines."
+    },
+    "empty": "Aucun site pour l'instant.",
+    "placeholder": "example.com",
+    "add": "Ajouter",
+    "addTo": "Ajouter un site à « {{list}} »",
+    "remove": "Retirer {{domain}}",
+    "removeTitle": "Retirer {{domain}} ?",
+    "removeDenyBody": "La recherche approfondie pourra de nouveau le chercher et le lire.",
+    "removeAllowBody": "La recherche approfondie ne se limitera plus à ce site.",
+    "removeConfirm": "Retirer",
+    "error": {
+      "invalid": "Saisissez un site comme example.com.",
+      "duplicate": "Il est déjà dans la liste.",
+      "full": "Une liste contient au plus 200 sites."
+    },
+    "preferPrimary": {
+      "title": "Privilégier les sources primaires",
+      "description": "Lui demander de favoriser les sources officielles et originales. Elle cite quand même les autres si elles sont les meilleures."
+    },
+    "defaults": {
+      "title": "Valeurs par défaut",
+      "description": "Utilisées quand vous passez ces questions au début d'une recherche.",
+      "depth": "Profondeur",
+      "format": "Format du rapport"
+    },
+    "depth": {
+      "quick": "Rapide",
+      "standard": "Standard",
+      "deep": "Approfondie"
+    },
+    "formatShort": {
+      "executive_summary": "Synthèse",
+      "annotated_bibliography": "Bibliographie",
+      "comparison_matrix": "Matrice",
+      "decision_memo": "Note"
+    },
+    "formatHint": {
+      "executive_summary": "Synthèse : d'abord la réponse, puis les preuves.",
+      "annotated_bibliography": "Bibliographie commentée : chaque source et son apport.",
+      "comparison_matrix": "Matrice comparative : les options côte à côte.",
+      "decision_memo": "Note de décision : une recommandation, ses options et ses risques."
+    }
   }
 }

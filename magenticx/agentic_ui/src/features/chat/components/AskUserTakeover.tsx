@@ -487,7 +487,7 @@ export function AskUserTakeover({ interrupt, agentName, onResolve }: AskUserTake
           className="pointer-events-none absolute inset-x-0 top-0 h-24 rounded-t-[1.75rem] bg-gradient-to-b from-primary/[0.07] to-transparent"
         />
 
-        <header className="relative flex items-center gap-3 px-4 pt-4 sm:px-5">
+        <header className="relative flex flex-wrap items-center gap-x-3 gap-y-2 px-4 pt-4 sm:flex-nowrap sm:px-5">
           <Orb size={30} state={arriving || busy ? "thinking" : "idle"} className="shrink-0" />
           <div className="min-w-0 flex-1">
             <h2 id={titleId} className="truncate text-sm font-semibold text-foreground">
@@ -496,13 +496,17 @@ export function AskUserTakeover({ interrupt, agentName, onResolve }: AskUserTake
             <p className="truncate text-xs text-muted-foreground">{subtitle}</p>
           </div>
           {total > 1 ? (
-            <StepDots
-              questions={questions}
-              answers={answers}
-              step={step}
-              disabled={busy !== null}
-              onJump={goTo}
-            />
+            // Four or five steps (Deep research asks five) leave a phone's title no
+            // room: they take their own row under it there, beside it from `sm` up.
+            <div className={cn("shrink-0", total > 3 && "w-full pl-[42px] sm:w-auto sm:pl-0")}>
+              <StepDots
+                questions={questions}
+                answers={answers}
+                step={step}
+                disabled={busy !== null}
+                onJump={goTo}
+              />
+            </div>
           ) : null}
         </header>
 

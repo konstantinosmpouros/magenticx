@@ -174,7 +174,7 @@ const argText = (args: unknown, key: string): string => {
  * composer's approval card's; the row only carries "Needs approval". A sandbox
  * run is its row and the command panel under it.
  */
-const TimelineToolItem = memo(
+export const TimelineToolItem = memo(
   ({ tool, runId, isLast }: { tool: TimelineToolExecution; runId: string; isLast: boolean }) => {
     const { t } = useTranslation("chat");
     const [open, setOpen] = useState(false);

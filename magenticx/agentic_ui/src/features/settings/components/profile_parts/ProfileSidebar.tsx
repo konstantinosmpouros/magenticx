@@ -9,6 +9,7 @@ import {
   Palette,
   Shield,
   SlidersHorizontal,
+  Telescope,
   User,
   Waves,
   type LucideProps,
@@ -43,6 +44,8 @@ export const NAV_ITEMS: readonly NavItem[] = [
   { id: "notifications", label: "sections.notifications.title", icon: Bell },
   { id: "personalization", label: "sections.personalization.title", icon: Palette },
   { id: "voice", label: "sections.voice.title", icon: Waves },
+  // Plan 06: Deep research's source policy and defaults.
+  { id: "research", label: "sections.research.title", icon: Telescope },
   { id: "usage", label: "sections.usage.title", icon: Gauge },
   { id: "data-controls", label: "sections.dataControls.title", icon: Database },
   { id: "storage", label: "sections.storage.title", icon: HardDrive },
