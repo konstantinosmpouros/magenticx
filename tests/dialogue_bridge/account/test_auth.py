@@ -103,7 +103,7 @@ def test_each_provider_gets_its_own_button_brand(monkeypatch):
     assert [ident.provider_brand(p) for p in ident.provider_ids] == [
         "microsoft", "keycloak", "keycloak", None, "google", "oracle",
     ]
-    monkeypatch.setenv("OIDC_OKTA_BRAND", "kanidm")
+    monkeypatch.setenv("OIDC_OKTA_BRAND", "acme")
     with pytest.raises(ValidationError):
         IdentitySettings(_env_file=None, IDENTITY_PROVIDERS="entra,okta")
 

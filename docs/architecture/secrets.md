@@ -313,7 +313,7 @@ The Entra client secret expires on a date nobody will remember, and its lapsing 
 
 | Credential | Expires | Rotate by |
 | --- | --- | --- |
-| `magenticx_entra_client_secret` | *record the date from the Entra app registration* | create a new client secret, create the Swarm secret under a versioned name, bump the compose, redeploy |
+| `magenticx_entra_client_secret` | **2027-01-08** (Entra secret `magenticx entra id secret` of app `mAgenticX`, created 2026-07-12; local `.env` uses the same one. The app's other secret `local-gt-dev` expires 2027-01-21) | create a new client secret, create the Swarm secret under a versioned name, bump the compose, redeploy |
 | `magenticx_oci_signer_key` | no expiry date (created 2026-09-26) | add a second API key to `DenisTokenSigner`, create the new Swarm secret under a versioned name, update `OCI_API_KEY_FINGERPRINT`, redeploy, then delete the old key |
 | `magenticx_agents_oci_key` / `magenticx_rag_oci_key` | no expiry date (created 2026-12-01) | the same, on `DenisAgentsKeyUser` / `DenisRagKeyUser` and that service's `OCI_API_KEY_FINGERPRINT`. The rag key is due for replacement (see above) |
 | GHCR pull token (Portainer registry `ghcr`) | *record the date chosen when generating it* | generate a new classic token with only `read:packages`, update Portainer → Registries → `ghcr`, then delete the old token. A lapsed token stops every image update (running tasks keep running) |

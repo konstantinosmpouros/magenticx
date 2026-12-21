@@ -42,8 +42,7 @@ the certificate once per host (or import `.local/ca.pem`).
 
 ## What was checked (2026-12-21)
 
-These are the supported IdPs. Kanidm 1.7 was tried too and dropped: its id_token has no
-`auth_time`, so a link and a re-authentication are refused (fail closed).
+These are the supported IdPs.
 
 Per IdP: link it from `kc-tester`'s account, sign in through the linked method (same account),
 unlink, sign in again (a new account), re-authenticate, log out, and an outsider refused.

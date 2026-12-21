@@ -72,7 +72,7 @@ describe("contracts", () => {
       AuthConfigSchema.parse({
         oidcEnabled: true,
         identityProvider: "entra",
-        providers: [ENTRA, { label: "No id" }, { id: "okta", label: "", kind: "saml", brand: "kanidm" }],
+        providers: [ENTRA, { label: "No id" }, { id: "okta", label: "", kind: "saml", brand: "acme" }],
       }).providers,
     ).toEqual([ENTRA, { id: "okta", label: "okta", kind: null, brand: null }]);
     expect(AuthConfigSchema.parse({ oidcEnabled: true, identityProvider: "entra" }).providers).toEqual([]);
