@@ -46,8 +46,10 @@ Google sends no groups, so access is by **verified** email or `@domain`. It reje
 
 1. OCI console → **Identity & Security → Domains** → your domain (e.g. *Default*) →
    **Integrated applications** → *Add application* → **Confidential Application**, name `mAgenticX`.
-2. *Configure OAuth* → **Client configuration**: grant type **Authorization code**, redirect URL:
-   the URI above. Finish, then **Activate** the application.
+2. **OAuth configuration** → *Configure this application as a client now*: grant types
+   **Authorization code** and **Refresh token**, redirect URLs the URI above and
+   `https://agents.magenticx.com/api/v1/auth/oidc/callback`, tick **Allow non-HTTPS URLs**
+   (for localhost). Submit, then **Actions → Activate**.
 3. The domain → **Settings → Domain settings** → tick **Configure client access** (*Access signing
    certificate*): without it the domain's public keys need a login and no token can be verified.
 4. In `.env` (the domain URL is on the domain's overview, without `:443`):
@@ -121,5 +123,5 @@ by `KMS_DEV_KEY`). Start it without the override and they work again.
 | --- | --- |
 | Google | Set up here, not yet run end to end |
 | AWS Cognito | Set up here, not yet run end to end |
-| OCI Identity Domains | Set up here, not yet run end to end |
-| Azure Key Vault | ✅ 2026-12-21: signing (sessions and refresh tokens, kid 100, RS256 verified with the vault's public key), boot unwrap of `SESSION_TOKEN_SECRET`, refresh, logout — Keycloak login on a Standard vault (North Europe; West Europe takes no new customers). Parked tokens and saved provider keys not yet exercised under it |
+| OCI Identity Domains | ✅ 2026-12-21: sign-in for two users, linking to a Microsoft account (Free domain *Default*, app `mAgenticX`). Email comes from UserInfo: the id_token has none |
+| Azure Key Vault | ✅ 2026-12-21: signing (sessions and refresh tokens, kid 100, RS256 verified with the vault's public key), boot unwrap of `SESSION_TOKEN_SECRET`, refresh, logout — Keycloak login on a Standard vault (North Europe; West Europe takes no new customers). Parked tokens and saved provider keys: their data keys wrapped and opened by the vault, another user's open refused |

@@ -48,12 +48,16 @@ class _FakeIdp:
             "authorization_endpoint": f"{ISSUER}/protocol/openid-connect/auth",
             "token_endpoint": f"{ISSUER}/protocol/openid-connect/token",
             "jwks_uri": f"{ISSUER}/protocol/openid-connect/certs",
+            "userinfo_endpoint": f"{ISSUER}/protocol/openid-connect/userinfo",
         }
         self.jwks = {"keys": [_jwk(_IDP_KEY, "k1")]}
         self.id_token = ""
         self.token_requests: list[httpx.Request] = []
         self.jwks_fetches = 0
         self.token_status = 200
+        #: What UserInfo answers; None = 404 (an IdP that puts everything in the id_token).
+        self.userinfo: dict | None = None
+        self.userinfo_requests: list[httpx.Request] = []
 
     def handler(self, request: httpx.Request) -> httpx.Response:
         url = str(request.url)
@@ -67,6 +71,9 @@ class _FakeIdp:
             if self.token_status != 200:
                 return httpx.Response(self.token_status, json={"error": "invalid_grant", "error_description": "code-hint"})
             return httpx.Response(200, json={"id_token": self.id_token, "access_token": "at", "token_type": "Bearer"})
+        if url == self.metadata["userinfo_endpoint"]:
+            self.userinfo_requests.append(request)
+            return httpx.Response(200, json=self.userinfo) if self.userinfo is not None else httpx.Response(404)
         return httpx.Response(404)
 
 
@@ -422,3 +429,54 @@ async def test_a_separate_discovery_url_still_must_name_the_issuer(idp):
     idp.metadata = {**idp.metadata, "issuer": "https://someone-else.example"}
     with pytest.raises(IdentityError):
         await _sign_in(idp, _provider(idp, OIDC_DISCOVERY_URL=url))
+
+
+# --------------------------------------------------------------------------
+# UserInfo: IdPs whose id_token carries no email or groups (OCI Identity Domains)
+# --------------------------------------------------------------------------
+_BARE = {"email": None, "email_verified": None, "groups": None, "preferred_username": None}
+
+
+async def test_userinfo_is_not_asked_when_the_id_token_has_the_claims(idp):
+    await _sign_in(idp, _provider(idp))
+    assert idp.userinfo_requests == []
+
+
+async def test_a_verified_email_from_userinfo_lets_the_user_in(idp):
+    idp.userinfo = {"sub": "f2b1c0de-subject", "email": "Nina@Example.com", "email_verified": True}
+    provider = _provider(idp, OIDC_ALLOWED_GROUPS="", OIDC_ALLOWED_EMAILS="nina@example.com")
+    identity = await _sign_in(idp, provider, **_BARE)
+    assert identity.email == "nina@example.com"
+    assert idp.userinfo_requests[0].headers["Authorization"] == "Bearer at"
+
+
+async def test_groups_from_userinfo_are_enforced(idp):
+    idp.userinfo = {"sub": "f2b1c0de-subject", "groups": ["staff"]}
+    identity = await _sign_in(idp, _provider(idp), **_BARE)
+    assert identity.groups == ("staff",)
+
+
+async def test_an_unverified_email_from_userinfo_is_denied(idp):
+    idp.userinfo = {"sub": "f2b1c0de-subject", "email": "nina@example.com", "email_verified": False}
+    provider = _provider(idp, OIDC_ALLOWED_GROUPS="", OIDC_ALLOWED_EMAILS="nina@example.com")
+    with pytest.raises(IdentityAccessDeniedError):
+        await _sign_in(idp, provider, **_BARE)
+
+
+async def test_userinfo_for_another_subject_is_refused(idp):
+    idp.userinfo = {"sub": "someone-else", "email": "nina@example.com", "email_verified": True}
+    provider = _provider(idp, OIDC_ALLOWED_GROUPS="", OIDC_ALLOWED_EMAILS="nina@example.com")
+    with pytest.raises(IdentityError, match="subject"):
+        await _sign_in(idp, provider, **_BARE)
+
+
+async def test_an_unreachable_userinfo_refuses_the_sign_in(idp):
+    provider = _provider(idp, OIDC_ALLOWED_GROUPS="", OIDC_ALLOWED_EMAILS="nina@example.com")
+    with pytest.raises(IdentityError, match="userinfo"):
+        await _sign_in(idp, provider, **_BARE)
+
+
+async def test_userinfo_never_overrides_the_id_token(idp):
+    idp.userinfo = {"sub": "f2b1c0de-subject", "email": "evil@example.com", "email_verified": True, "groups": ["staff"]}
+    identity = await _sign_in(idp, _provider(idp), groups=None)
+    assert identity.email == "nina@example.com"

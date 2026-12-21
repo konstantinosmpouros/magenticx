@@ -17,6 +17,12 @@ for us:
 
 Email is kept only when the IdP does not say it is unverified, and it is
 profile data anyway: the user is ``(iss, sub)``.
+
+Some IdPs (OCI Identity Domains) put no email or groups in the id_token and
+serve them only at the UserInfo endpoint. When the id_token lacks what the
+access rule needs, the profile claims are read from there with the access
+token, and only when UserInfo's ``sub`` is the id_token's (OIDC Core 5.3.2);
+the id_token's own values always win.
 """
 from __future__ import annotations
 
@@ -54,6 +60,8 @@ REAUTH_MAX_AGE_SECONDS = 600
 _METADATA_TTL_SECONDS = 3600
 #: At most one JWKS refetch for an unknown kid per this many seconds.
 _JWKS_REFETCH_FLOOR_SECONDS = 60
+#: The profile claims UserInfo may add; never protocol claims (iss, aud, nonce, …).
+_USERINFO_CLAIMS = ("email", "email_verified", "preferred_username", "name")
 
 
 def _b64url(raw: bytes) -> str:
@@ -171,8 +179,8 @@ class OidcProvider:
         }
         return AuthorizationRequest(url=url, state=state, flow=flow)
 
-    async def _exchange(self, metadata: dict, flow: dict, code: str) -> str:
-        """Redeem the code at the token endpoint; returns the raw id_token."""
+    async def _exchange(self, metadata: dict, flow: dict, code: str) -> tuple[str, str | None]:
+        """Redeem the code at the token endpoint; returns the raw id_token and the access token."""
         data = {
             "grant_type": "authorization_code",
             "code": code,
@@ -206,7 +214,39 @@ class OidcProvider:
         id_token = body.get("id_token")
         if not isinstance(id_token, str) or not id_token:
             raise IdentityError("The token response has no id_token.")
-        return id_token
+        access_token = body.get("access_token")
+        return id_token, access_token if isinstance(access_token, str) and access_token else None
+
+    def _needs_userinfo(self, claims: dict) -> bool:
+        """Whether the id_token lacks what the access rule reads (email, or the groups claim)."""
+        if self._cfg.allowed_emails and "email" not in claims:
+            return True
+        return bool(self._cfg.allowed_groups) and self._cfg.groups_claim not in claims
+
+    async def _with_userinfo(self, metadata: dict, access_token: str | None, claims: dict) -> dict:
+        """The id_token claims plus the profile claims UserInfo adds; the id_token wins.
+
+        Fails closed: UserInfo unreachable, not JSON, or for another ``sub`` is a
+        refused sign-in, never a sign-in on the id_token alone.
+        """
+        endpoint = metadata.get("userinfo_endpoint")
+        if not endpoint or not access_token:
+            return claims
+        try:
+            response = await self._http.get(
+                _https(endpoint, "userinfo endpoint"),
+                headers={"Accept": "application/json", "Authorization": f"Bearer {access_token}"},
+            )
+            response.raise_for_status()
+            info = response.json()
+        except httpx.HTTPError as exc:
+            raise IdentityError(f"Could not read the identity provider's userinfo ({type(exc).__name__}).") from exc
+        except ValueError as exc:
+            raise IdentityError("The identity provider's userinfo is not JSON.") from exc
+        if not isinstance(info, dict) or info.get("sub") != claims["sub"]:
+            raise IdentityError("The userinfo is not for the signed-in subject.")
+        added = {k: info[k] for k in (*_USERINFO_CLAIMS, self._cfg.groups_claim) if k in info}
+        return {**added, **claims}
 
     async def _verify(self, id_token: str, flow: dict) -> dict:
         """Validate the id_token in full and return its claims."""
@@ -302,7 +342,10 @@ class OidcProvider:
             raise IdentityError("The callback has no authorization code.")
 
         metadata = await self._discovery()
-        claims = await self._verify(await self._exchange(metadata, flow, code), flow)
+        id_token, access_token = await self._exchange(metadata, flow, code)
+        claims = await self._verify(id_token, flow)
+        if self._needs_userinfo(claims):
+            claims = await self._with_userinfo(metadata, access_token, claims)
         groups = self._groups(claims)
         self._enforce_access(groups, claims)
 

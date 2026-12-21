@@ -133,7 +133,7 @@ Both use PKCE (S256) with a fresh `state` and `nonce` per sign-in. Settings refu
 
 ### Supported IdPs
 
-mAgenticX supports the IdPs below: each was run end to end on the local stack (`dev/idp/`, 2026-12-21) — a link from another account, sign-in through the linked method, unlink, a new account, re-authentication, logout, and an outsider refused by the group gate — and each has its own mark on the sign-in button (`shared/ui/idp-logo.tsx`). Every provider's button wears the face of Microsoft's, with its mark in place of the squares; with three or more providers the page shows one — the provider this browser last signed in with (`mx_last_sign_in_provider` in localStorage, the id only), else the first listed — and folds the rest behind "More sign-in options". Back from the IdP (a back-forward-cache restore) re-arms the buttons and the Connect buttons. The mark is chosen by `brand` in `/v1/auth/config`: `microsoft` for Entra; for an OIDC IdP `OIDC_<ID>_BRAND`, else the provider id when it names one of them (`keycloak`, …). Another standard OIDC IdP may still work, behind a neutral key button, but it is not supported until it passes the same run.
+mAgenticX supports the IdPs below: each was run end to end on the local stack (`dev/idp/`, 2026-12-21) — a link from another account, sign-in through the linked method, unlink, a new account, re-authentication, logout, and an outsider refused by the group gate — and each has its own mark on the sign-in button (`shared/ui/idp-logo.tsx`). Every provider's button wears the face of Microsoft's, with its mark in place of the squares; the buttons always follow the order of `IDENTITY_PROVIDERS`, whichever one was used last; with three or more providers the page shows the first listed and folds the rest behind "More sign-in options". Back from the IdP (a back-forward-cache restore) re-arms the buttons and the Connect buttons. The mark is chosen by `brand` in `/v1/auth/config`: `microsoft` for Entra; for an OIDC IdP `OIDC_<ID>_BRAND`, else the provider id when it names one of them (`keycloak`, …). Another standard OIDC IdP may still work, behind a neutral key button, but it is not supported until it passes the same run.
 
 | IdP | Brand | What it needs |
 | --- | --- | --- |
@@ -143,7 +143,7 @@ mAgenticX supports the IdPs below: each was run end to end on the local stack (`
 | Zitadel 3.4 | `zitadel` | `OIDC_<ID>_GROUPS_CLAIM=urn:zitadel:iam:org:project:roles` (project roles, an object); the app's "user info" and "roles" in the id_token turned on |
 | Authelia 4.39 | `authelia` | a claims policy that puts `email`, `email_verified`, `groups` in the id_token; scope `groups`; on a forced login it asks for the password again and shows a consent page |
 
-Set up but not yet run end to end (needs the owner's accounts; [`dev/cloud/`](../../dev/cloud/README.md)): **Google** (`google`: no groups, so `OIDC_GOOGLE_ALLOWED_EMAILS`; rejects `prompt=login`, so `OIDC_GOOGLE_REAUTH_PROMPT=omit`), **AWS Cognito** (`aws`: `OIDC_<ID>_GROUPS_CLAIM=cognito:groups`), **OCI Identity Domains** (`oracle`: the global issuer `https://identity.oraclecloud.com/` with discovery on the domain host, `OIDC_<ID>_DISCOVERY_URL`). **Azure Key Vault** as the signing and key backend (`SESSION_SIGNING_BACKEND=azure`, `KMS_BACKEND=azure`) is verified ✅ (2026-12-21): a local bridge on a Standard vault signed every session and refresh token in the vault and unwrapped its `SESSION_TOKEN_SECRET` at boot; parked tokens and saved provider keys under it are not yet exercised.
+Set up but not yet run end to end (needs the owner's accounts; [`dev/cloud/`](../../dev/cloud/README.md)): **Google** (`google`: no groups, so `OIDC_GOOGLE_ALLOWED_EMAILS`; rejects `prompt=login`, so `OIDC_GOOGLE_REAUTH_PROMPT=omit`), **AWS Cognito** (`aws`: `OIDC_<ID>_GROUPS_CLAIM=cognito:groups`). **OCI Identity Domains** (`oracle`) is verified ✅ (2026-12-21, a Free domain): sign-in for two users and linking to a Microsoft account. It uses the global issuer `https://identity.oraclecloud.com/` with discovery on the domain host (`OIDC_<ID>_DISCOVERY_URL`), and its id_token carries no email or groups: the bridge reads them from the UserInfo endpoint, with the access token and only when UserInfo's `sub` is the id_token's (`core/vendors/identity/oidc.py`). **Azure Key Vault** as the signing and key backend (`SESSION_SIGNING_BACKEND=azure`, `KMS_BACKEND=azure`) is verified ✅ (2026-12-21): a local bridge on a Standard vault signed every session and refresh token in the vault and unwrapped its `SESSION_TOKEN_SECRET` at boot; parked tokens and saved provider keys got their data keys from the vault and opened again, and a parked token opened as another user was refused.
 
 ### Group gate
 
@@ -410,8 +410,6 @@ The browser keeps two stores so the UI rehydrates instantly. **Neither holds any
 | `lastConversationId`, `selectedAgent`, `isPrivateMode` | UI state | deep-link / restore |
 
 `loadSession()` returns `null` if absent or expired; `clearSession()` removes it; `updateSession()` is a read-merge-write.
-
-`mx_last_sign_in_provider` (`shared/lib/signInStorage.ts`) is a second, separate key: the id of the provider this browser last chose on the sign-in page, so it is offered first next time. It holds no account data and survives logout on purpose.
 
 ### IndexedDB — `mx_ui_state`
 

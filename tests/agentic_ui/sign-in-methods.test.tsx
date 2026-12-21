@@ -40,7 +40,7 @@ vi.mock("@/features/auth/components/LoginSky", () => ({ LoginSky: () => <div dat
 import Login from "@/pages/Login";
 import { SignInMethodsCard } from "@/features/settings/components/profile_parts/SignInMethodsCard";
 import { linkFailureKey, useSignInLinkReturn } from "@/features/settings/hooks/useSignInLinkReturn";
-import { firstChoiceFirst, microsoftOnly, signInOptions } from "@/features/auth/lib/signInOptions";
+import { microsoftOnly, signInOptions } from "@/features/auth/lib/signInOptions";
 import { ApiError } from "@/shared/lib/http";
 import { AuthConfigSchema, SignInMethodsSchema } from "@/shared/lib/schemas";
 import type { SignInMethods } from "@/shared/lib/types";
@@ -98,16 +98,6 @@ describe("sign-in options", () => {
     expect(microsoftOnly(options)).toBe(false);
   });
 
-  it("puts the provider last signed in with first, and keeps the order otherwise", () => {
-    const options = signInOptions({
-      providers: [ENTRA, KEYCLOAK, { id: "zitadel", label: "Zitadel", kind: "oidc", brand: "zitadel" }],
-      identityProvider: "entra",
-    });
-    expect(firstChoiceFirst(options, "zitadel").map((o) => o.id)).toEqual(["zitadel", "entra", "keycloak"]);
-    expect(firstChoiceFirst(options, "gone").map((o) => o.id)).toEqual(["entra", "keycloak", "zitadel"]);
-    expect(firstChoiceFirst(options, null).map((o) => o.id)).toEqual(["entra", "keycloak", "zitadel"]);
-  });
-
   it("gives a supported IdP its own mark, and Microsoft's only to Entra", () => {
     const options = signInOptions({
       providers: [
@@ -153,8 +143,7 @@ describe("the sign-in page", () => {
     expect(screen.getByText("Redirecting to Keycloak…")).toBeInTheDocument();
   });
 
-  it("folds three or more providers behind More sign-in options, last used first", async () => {
-    localStorage.setItem("mx_last_sign_in_provider", "zitadel");
+  it("folds three or more providers behind More sign-in options, in the bridge's order", async () => {
     const ZITADEL = { id: "zitadel", label: "Zitadel", kind: "oidc" as const, brand: "zitadel" as const };
     api.getAuthConfig.mockResolvedValue({ providers: [ENTRA, KEYCLOAK, ZITADEL], identityProvider: "entra" });
     renderLogin();
@@ -162,7 +151,7 @@ describe("the sign-in page", () => {
     const more = within(group).getByRole("button", { name: "More sign-in options (2)" });
     expect(more).toHaveAttribute("aria-expanded", "false");
     expect(within(group).getAllByRole("button").map((b) => b.textContent)).toEqual([
-      "Sign in with Zitadel",
+      "Sign in with Microsoft",
       "More sign-in options (2)",
     ]);
 
@@ -170,8 +159,6 @@ describe("the sign-in page", () => {
     expect(within(group).getByRole("button", { name: "Fewer sign-in options" })).toHaveAttribute("aria-expanded", "true");
     fireEvent.click(within(group).getByRole("button", { name: "Sign in with Keycloak" }));
     expect(api.beginSignIn).toHaveBeenCalledWith({ provider: "keycloak", park: false });
-    expect(localStorage.getItem("mx_last_sign_in_provider")).toBe("keycloak");
-    localStorage.removeItem("mx_last_sign_in_provider");
   });
 
   it("looks as it always did with only Microsoft, and adds an account with park", async () => {

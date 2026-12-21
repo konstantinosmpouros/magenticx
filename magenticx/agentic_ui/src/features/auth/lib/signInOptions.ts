@@ -44,16 +44,6 @@ export function signInOptions(config: AuthConfig | null): SignInOption[] {
   return MICROSOFT_ONLY;
 }
 
-/**
- * The options with the first choice first: the provider this browser last
- * signed in with, when it is still offered; otherwise the bridge's order as is.
- */
-export function firstChoiceFirst(options: readonly SignInOption[], lastUsed: string | null): SignInOption[] {
-  const index = lastUsed ? options.findIndex((option) => option.id === lastUsed) : -1;
-  if (index <= 0) return [...options];
-  return [options[index], ...options.slice(0, index), ...options.slice(index + 1)];
-}
-
 /** Whether every option is Microsoft — the page's texts may then name it. */
 export const microsoftOnly = (options: readonly SignInOption[]): boolean =>
   options.length > 0 && options.every((option) => option.kind === "entra");
