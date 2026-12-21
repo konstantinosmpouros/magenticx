@@ -1327,7 +1327,8 @@
       "partial": "Report parziale",
       "stopped": "Interrotta",
       "expired": "Piano scaduto",
-      "failed": "Non riuscita"
+      "failed": "Non riuscita",
+      "answered": "Risposta in chat"
     },
     "stage": {
       "clarifying": "Fa alcune domande",
@@ -1382,24 +1383,14 @@
     },
     "ariaCard": "Ricerca approfondita: {{title}}, {{status}}",
     "stopAria": "Interrompi la ricerca",
-    "stop": "Interrompi",
-    "setupPending": "Preparazione",
-    "activity": "Attività",
     "progress": "Avanzamento della ricerca",
-    "noteWaiting": "Rispondi nel riquadro qui sotto",
     "detailsButton": "Dettagli",
-    "expiredText": "Piano scaduto — invia di nuovo. Dopo un'attesa troppo lunga non è stato cercato nulla.",
-    "stoppedKept": "Interrotta · bozza conservata",
-    "stoppedNothing": "Interrotta prima di scrivere un report.",
-    "failedText": "La ricerca non è riuscita prima di scrivere un report.",
     "openDraft": "Apri bozza",
     "newResearch": "Nuova ricerca",
     "earlierVersion": "Una versione precedente di «{{title}}» — il report rivisto è più sotto",
-    "answered": "Ricerca approfondita · risposta in chat",
     "openQuestions_one": "Domanda aperta ({{count}})",
     "openQuestions_other": "Domande aperte ({{count}})",
     "openQuestions_many": "Domande aperte ({{count}})",
-    "openReport": "Apri report",
     "tier": {
       "primary": "Primarie",
       "reputable": "Affidabili",
@@ -1435,7 +1426,23 @@
       "budgetHint": "Fissati dalla profondità che hai scelto, mai dal modello.",
       "running": "Ricerca in corso",
       "close": "Chiudi dettagli",
-      "tabsLabel": "Dettagli della ricerca"
+      "tabsLabel": "Dettagli della ricerca",
+      "sources": "Fonti"
+    },
+    "line": {
+      "stoppedKept": "Interrotta · bozza conservata",
+      "stoppedNothing": "Interrotta prima di scrivere un report",
+      "expired": "Piano scaduto — invia di nuovo",
+      "failed": "Non riuscita prima di scrivere un report",
+      "answered": "Risposta in chat, nessun report"
+    },
+    "reportKind": "Report di ricerca",
+    "open": "Apri",
+    "openReportAria": "Apri il report «{{title}}»",
+    "detailsAria": "Dettagli di «{{title}}»",
+    "flag": {
+      "partial": "Parziale",
+      "stopped": "Interrotto"
     }
   }
 }

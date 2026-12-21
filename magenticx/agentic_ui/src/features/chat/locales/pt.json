@@ -1327,7 +1327,8 @@
       "partial": "Relatório parcial",
       "stopped": "Parada",
       "expired": "O plano expirou",
-      "failed": "Falhou"
+      "failed": "Falhou",
+      "answered": "Respondida no chat"
     },
     "stage": {
       "clarifying": "A fazer algumas perguntas",
@@ -1382,24 +1383,14 @@
     },
     "ariaCard": "Pesquisa aprofundada: {{title}}, {{status}}",
     "stopAria": "Parar a pesquisa",
-    "stop": "Parar",
-    "setupPending": "A preparar",
-    "activity": "Atividade",
     "progress": "Progresso da pesquisa",
-    "noteWaiting": "Responda na caixa abaixo",
     "detailsButton": "Detalhes",
-    "expiredText": "O plano expirou — envie de novo. Nada foi pesquisado depois de esperar demasiado por si.",
-    "stoppedKept": "Parada · rascunho guardado",
-    "stoppedNothing": "Parada antes de escrever um relatório.",
-    "failedText": "A pesquisa falhou antes de escrever um relatório.",
     "openDraft": "Abrir rascunho",
     "newResearch": "Nova pesquisa",
     "earlierVersion": "Uma versão anterior de «{{title}}» — o relatório revisto está abaixo",
-    "answered": "Pesquisa aprofundada · respondida no chat",
     "openQuestions_one": "Pergunta em aberto ({{count}})",
     "openQuestions_other": "Perguntas em aberto ({{count}})",
     "openQuestions_many": "Perguntas em aberto ({{count}})",
-    "openReport": "Abrir relatório",
     "tier": {
       "primary": "Primárias",
       "reputable": "Fiáveis",
@@ -1435,7 +1426,23 @@
       "budgetHint": "Definidos pela profundidade que escolheu, nunca pelo modelo.",
       "running": "A pesquisar agora",
       "close": "Fechar detalhes",
-      "tabsLabel": "Detalhes da pesquisa"
+      "tabsLabel": "Detalhes da pesquisa",
+      "sources": "Fontes"
+    },
+    "line": {
+      "stoppedKept": "Parada · rascunho guardado",
+      "stoppedNothing": "Parada antes de escrever um relatório",
+      "expired": "O plano expirou — envie de novo",
+      "failed": "Falhou antes de escrever um relatório",
+      "answered": "Respondida no chat, sem relatório"
+    },
+    "reportKind": "Relatório de pesquisa",
+    "open": "Abrir",
+    "openReportAria": "Abrir o relatório «{{title}}»",
+    "detailsAria": "Detalhes de «{{title}}»",
+    "flag": {
+      "partial": "Parcial",
+      "stopped": "Parado"
     }
   }
 }

@@ -1282,7 +1282,8 @@
       "partial": "Partial report",
       "stopped": "Stopped",
       "expired": "Plan expired",
-      "failed": "Failed"
+      "failed": "Failed",
+      "answered": "Answered in chat"
     },
     "stage": {
       "clarifying": "Asking a few questions",
@@ -1335,23 +1336,13 @@
     },
     "ariaCard": "Deep research: {{title}}, {{status}}",
     "stopAria": "Stop the research",
-    "stop": "Stop",
-    "setupPending": "Setting up",
-    "activity": "Activity",
     "progress": "Research progress",
-    "noteWaiting": "Answer in the box below",
     "detailsButton": "Details",
-    "expiredText": "Plan expired — send again. Nothing was searched after it waited too long for you.",
-    "stoppedKept": "Stopped · draft kept",
-    "stoppedNothing": "Stopped before a report was written.",
-    "failedText": "The research failed before a report was written.",
     "openDraft": "Open draft",
     "newResearch": "New research",
     "earlierVersion": "An earlier version of “{{title}}” — the revised report is below",
-    "answered": "Deep research · answered in chat",
     "openQuestions_one": "Open question ({{count}})",
     "openQuestions_other": "Open questions ({{count}})",
-    "openReport": "Open report",
     "tier": {
       "primary": "Primary",
       "reputable": "Reputable",
@@ -1386,7 +1377,23 @@
       "budgetHint": "Set by the depth you chose, never by the model.",
       "running": "Researching now",
       "close": "Close details",
-      "tabsLabel": "Research details"
+      "tabsLabel": "Research details",
+      "sources": "Sources"
+    },
+    "line": {
+      "stoppedKept": "Stopped · draft kept",
+      "stoppedNothing": "Stopped before writing a report",
+      "expired": "Plan expired — send again",
+      "failed": "Failed before writing a report",
+      "answered": "Answered in chat, no report"
+    },
+    "reportKind": "Research report",
+    "open": "Open",
+    "openReportAria": "Open the report “{{title}}”",
+    "detailsAria": "Details of “{{title}}”",
+    "flag": {
+      "partial": "Partial",
+      "stopped": "Stopped"
     }
   }
 }

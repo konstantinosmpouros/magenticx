@@ -1282,7 +1282,8 @@
       "partial": "Teilbericht",
       "stopped": "Gestoppt",
       "expired": "Plan abgelaufen",
-      "failed": "Fehlgeschlagen"
+      "failed": "Fehlgeschlagen",
+      "answered": "Im Chat beantwortet"
     },
     "stage": {
       "clarifying": "Stellt ein paar Fragen",
@@ -1335,23 +1336,13 @@
     },
     "ariaCard": "Tiefenrecherche: {{title}}, {{status}}",
     "stopAria": "Recherche stoppen",
-    "stop": "Stopp",
-    "setupPending": "Wird vorbereitet",
-    "activity": "Aktivität",
     "progress": "Fortschritt der Recherche",
-    "noteWaiting": "Antworte im Feld unten",
     "detailsButton": "Details",
-    "expiredText": "Plan abgelaufen — sende erneut. Nach zu langem Warten auf dich wurde nichts gesucht.",
-    "stoppedKept": "Gestoppt · Entwurf behalten",
-    "stoppedNothing": "Gestoppt, bevor ein Bericht geschrieben wurde.",
-    "failedText": "Die Recherche ist fehlgeschlagen, bevor ein Bericht geschrieben wurde.",
     "openDraft": "Entwurf öffnen",
     "newResearch": "Neue Recherche",
     "earlierVersion": "Eine frühere Fassung von „{{title}}“ — der überarbeitete Bericht steht unten",
-    "answered": "Tiefenrecherche · im Chat beantwortet",
     "openQuestions_one": "Offene Frage ({{count}})",
     "openQuestions_other": "Offene Fragen ({{count}})",
-    "openReport": "Bericht öffnen",
     "tier": {
       "primary": "Primär",
       "reputable": "Seriös",
@@ -1386,7 +1377,23 @@
       "budgetHint": "Durch die gewählte Tiefe festgelegt, nie vom Modell.",
       "running": "Recherchiert gerade",
       "close": "Details schließen",
-      "tabsLabel": "Details der Recherche"
+      "tabsLabel": "Details der Recherche",
+      "sources": "Quellen"
+    },
+    "line": {
+      "stoppedKept": "Gestoppt · Entwurf behalten",
+      "stoppedNothing": "Gestoppt, bevor ein Bericht entstand",
+      "expired": "Plan abgelaufen — sende erneut",
+      "failed": "Fehlgeschlagen, bevor ein Bericht entstand",
+      "answered": "Im Chat beantwortet, kein Bericht"
+    },
+    "reportKind": "Recherchebericht",
+    "open": "Öffnen",
+    "openReportAria": "Bericht „{{title}}“ öffnen",
+    "detailsAria": "Details zu „{{title}}“",
+    "flag": {
+      "partial": "Teilweise",
+      "stopped": "Gestoppt"
     }
   }
 }

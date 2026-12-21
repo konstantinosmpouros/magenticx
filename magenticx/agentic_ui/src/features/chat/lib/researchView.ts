@@ -2,25 +2,24 @@
  * What the chat's Deep research card shows (plan 06 §5) — pure, so every
  * state is unit-tested without rendering.
  *
- * One research is one card: while the run goes it is the **research card**
- * (stage, plan rows, the last log lines, favicons, budget meters); once
- * `RESEARCH_REPORT` arrives it is the **report tile**. A run that ended
- * without a report is one of: **answered** (stage `done`, no report: the
- * agent replied in chat — a quiet line, never a failure), **stopped** (the
+ * One research is one card: while the run goes it is a compact **row** (its
+ * title and one live line; everything else lives in the details sheet); once
+ * `RESEARCH_REPORT` arrives it is the **report tile**, a document tile like a
+ * presented file's. A run that ended without a report is the same row with
+ * its own line: **answered** (stage `done`, no report: the agent replied in
+ * chat — never a failure), **stopped** (the
  * user's Stop: no report event, the run's own status says it; the draft is
  * kept when its path is known), **expired** (the bridge cancelled a pause
  * that outlived its limit, `BRIDGE_RUN_EXPIRED`) or **failed**.
  */
 import { i18n } from "@/shared/lib/i18n";
 import { formatNumber } from "@/shared/lib/i18n/format";
-import { citationHostname } from "@/shared/lib/citations";
 import { isHttpUrl } from "@/shared/lib/schemas";
 import type {
   CitationSource,
   ResearchBlock,
   ResearchDepth,
   ResearchExhaustedBy,
-  ResearchLogLine,
   ResearchStage,
   ResearchTemplate,
   ResearchTier,
@@ -30,7 +29,7 @@ import type {
   TimelineToolExecution,
 } from "@/shared/lib/types";
 
-/** The research card's width on a wide screen (px): a bit wider than a plain command card, for the meters. */
+/** The research row's and report tile's width on a wide screen (px); a phone gets the message's width. */
 export const RESEARCH_CARD_WIDTH = 480;
 
 /** The run the card belongs to: still going, or how it ended (unknown on an old answer). */
@@ -65,9 +64,10 @@ export function researchCardPhase(block: ResearchBlock, run: ResearchRunStatus):
   return "stopped";
 }
 
-/** The badge beside the card's caption, on every shape of the card. */
+/** The card's status, in words: its accessible name says it on every shape of the card. */
 export type ResearchCardStatus =
   | "running"
+  | "answered"
   | "waiting"
   | "updating"
   | "done"
@@ -78,6 +78,7 @@ export type ResearchCardStatus =
 
 const STATUS_KEYS = {
   running: "chat:research.status.running",
+  answered: "chat:research.status.answered",
   waiting: "chat:research.status.waiting",
   updating: "chat:research.status.updating",
   done: "chat:research.status.done",
@@ -148,29 +149,22 @@ const TEMPLATE_KEYS = {
 
 export const templateLabel = (template: ResearchTemplate): string => i18n.t(TEMPLATE_KEYS[template]);
 
-/** "Standard · Executive summary" (what is known of the two), or null. */
-export function researchSetupLabel(block: Pick<ResearchBlock, "depth" | "template">): string | null {
-  const parts = [block.depth ? depthLabel(block.depth) : null, block.template ? templateLabel(block.template) : null];
-  const known = parts.filter((part): part is string => Boolean(part));
-  return known.length ? known.join(" · ") : null;
+/**
+ * The card's one live line (the running row, plan 06 A): while it waits, what
+ * on ("Waiting for your answers"); while it runs, its newest log line
+ * ("Reading eur-lex.europa.eu…"), else the stage's own words.
+ */
+export function researchLiveLine(block: Pick<ResearchBlock, "stage" | "waitingFor" | "exhaustedBy" | "log">): string {
+  if (block.stage === "waiting") return researchStageLabel(block);
+  const last = block.log[block.log.length - 1];
+  if (!last) return researchStageLabel(block);
+  // A line that already ends in punctuation keeps it; otherwise "…" says it is under way.
+  return /[.…!?:]$/.test(last.text) ? last.text : `${last.text}…`;
 }
 
-/** How many log lines the card shows; the details panel shows them all. */
-export const RESEARCH_CARD_LOG_LINES = 4;
-
-export type ResearchCardLogLine = ResearchLogLine & { key: string; finished: boolean };
-
-/** The newest log lines, each finished but the newest while the research runs. */
-export function recentResearchLog(
-  block: Pick<ResearchBlock, "log">,
-  running: boolean,
-  size = RESEARCH_CARD_LOG_LINES,
-): ResearchCardLogLine[] {
-  const start = Math.max(0, block.log.length - size);
-  return block.log.slice(start).map((line, offset) => {
-    const index = start + offset;
-    return { ...line, key: `${index}:${line.ts}`, finished: !running || index < block.log.length - 1 };
-  });
+/** How many sources the research has, by the best count known: the report's, the run's, the answer's. */
+export function researchSourceCount(block: Pick<ResearchBlock, "report" | "counters">, answerCount: number): number {
+  return block.report?.sourceCount ?? Math.max(block.counters?.sources ?? 0, answerCount);
 }
 
 /** "2 of 5 done" for the plan's trigger line. */
@@ -245,19 +239,6 @@ export function researchProgress(block: Pick<ResearchBlock, "progress" | "report
 /** The answer's sources as a list (the `SOURCES` events), valid http(s) pages only, in first-seen order. */
 export function answerSources(timeline: Pick<RunTimeline, "sources"> | null | undefined): CitationSource[] {
   return Object.values(timeline?.sources ?? {}).filter((source) => isHttpUrl(source.url));
-}
-
-/** Up to `max` distinct sites among the sources, for the favicon stack; and how many more there are. */
-export function sourceSites(sources: readonly CitationSource[], max = 5): { sites: string[]; more: number } {
-  const hosts: string[] = [];
-  const seen = new Set<string>();
-  for (const source of sources) {
-    const host = citationHostname(source.url);
-    if (!host || seen.has(host)) continue;
-    seen.add(host);
-    hosts.push(source.url);
-  }
-  return { sites: hosts.slice(0, max), more: Math.max(0, hosts.length - max) };
 }
 
 export type TierGroup = { tier: ResearchTier; label: string; sources: CitationSource[] };

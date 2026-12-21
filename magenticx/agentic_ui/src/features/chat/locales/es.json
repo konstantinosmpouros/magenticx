@@ -1327,7 +1327,8 @@
       "partial": "Informe parcial",
       "stopped": "Detenida",
       "expired": "El plan caducó",
-      "failed": "Falló"
+      "failed": "Falló",
+      "answered": "Respondida en el chat"
     },
     "stage": {
       "clarifying": "Haciendo unas preguntas",
@@ -1382,24 +1383,14 @@
     },
     "ariaCard": "Investigación a fondo: {{title}}, {{status}}",
     "stopAria": "Detener la investigación",
-    "stop": "Detener",
-    "setupPending": "Preparando",
-    "activity": "Actividad",
     "progress": "Progreso de la investigación",
-    "noteWaiting": "Responde en el cuadro de abajo",
     "detailsButton": "Detalles",
-    "expiredText": "El plan caducó — vuelve a enviarlo. No se buscó nada tras esperarte demasiado.",
-    "stoppedKept": "Detenida · borrador conservado",
-    "stoppedNothing": "Se detuvo antes de redactar un informe.",
-    "failedText": "La investigación falló antes de redactar un informe.",
     "openDraft": "Abrir borrador",
     "newResearch": "Nueva investigación",
     "earlierVersion": "Una versión anterior de «{{title}}» — el informe revisado está abajo",
-    "answered": "Investigación a fondo · respondida en el chat",
     "openQuestions_one": "Pregunta abierta ({{count}})",
     "openQuestions_other": "Preguntas abiertas ({{count}})",
     "openQuestions_many": "Preguntas abiertas ({{count}})",
-    "openReport": "Abrir informe",
     "tier": {
       "primary": "Primarias",
       "reputable": "Fiables",
@@ -1435,7 +1426,23 @@
       "budgetHint": "Los fija la profundidad que elegiste, nunca el modelo.",
       "running": "Investigando ahora",
       "close": "Cerrar detalles",
-      "tabsLabel": "Detalles de la investigación"
+      "tabsLabel": "Detalles de la investigación",
+      "sources": "Fuentes"
+    },
+    "line": {
+      "stoppedKept": "Detenida · borrador conservado",
+      "stoppedNothing": "Detenida antes de redactar un informe",
+      "expired": "El plan caducó — vuelve a enviarlo",
+      "failed": "Falló antes de redactar un informe",
+      "answered": "Respondida en el chat, sin informe"
+    },
+    "reportKind": "Informe de investigación",
+    "open": "Abrir",
+    "openReportAria": "Abrir el informe «{{title}}»",
+    "detailsAria": "Detalles de «{{title}}»",
+    "flag": {
+      "partial": "Parcial",
+      "stopped": "Detenida"
     }
   }
 }

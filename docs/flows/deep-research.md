@@ -122,29 +122,23 @@ One `research` block per answer, folded from the card events in `features/infere
 
 The block renders `ResearchCard` (`block-registry.tsx`). In an answer that has one, `TimelineSequence` drops the search and read tool steps (thoughts and the ask-user record stay) and skips a presented file whose path is the report, so the report shows once.
 
+The card is one compact row while the research works (design A): a telescope, the title on one line, and under it the single live step with a shimmer — the newest log line ("Reading eur-lex.europa.eu…"), or what it waits for — with Details on the right, a small Stop icon while it runs, and a thin progress bar along the bottom edge. The line cross-fades when it changes; the bar scales with `scaleX`. The plan, the log, the meters and the sources are never on the card: they are the details sheet's.
+
 | Phase (`researchCardPhase`) | Card |
 | --- | --- |
-| running | kicker + stage label with shimmer, title, depth · format, Stop; the plan's questions as AI Elements `Task` rows with their status; the last 4 log lines sliding in; meters for sources, searches and time against the depth's limits; a thin progress bar; footer with the sources' favicons and count, and Details |
-| waiting | the same card, calm: "Waiting for your answers" / "Waiting for you to start the plan", no Stop, no empty meters before the first search; the questions themselves are the ask-user takeover (up to 5: three of its own, depth, format) |
-| tile (a `RESEARCH_REPORT` arrived) | the card morphs (shared `layoutId`) into the report tile: title, format, gist, "N sources · M cited", open questions (collapsed), Open report (opens the report in the canvas) and Details; `partial` says which budget ended it ("Source budget reached") |
-| stopped | the run was cancelled without a report: "Stopped · draft kept" with Open draft when the report file existed, else "Stopped before a report was written" |
-| expired | after `BRIDGE_RUN_EXPIRED`: "Plan expired — send again" |
-| failed | the run or the stage failed; no Retry button: sending again is the retry |
-| answered | it replied in chat without a report (asked, or answered directly): a quiet line, never a failure |
+| running | the row: title, live step (shimmer), Stop icon, Details, progress bar |
+| waiting | the row: "Waiting for your answers" / "Waiting for you to start the plan", no Stop; the questions themselves are the ask-user takeover (up to 5: three of its own, depth, format) |
+| tile (a `RESEARCH_REPORT` arrived) | the row morphs (shared `layoutId`) into a document tile (design 1): a small page thumbnail, the title, "Research report · Executive summary · 18 sources" (a phone drops "Research report"), "· Partial" in warning text when a budget ended it (named in its accessible text, its tooltip and the sheet), Open (opens the report in the canvas) and a Details icon |
+| stopped | the same row: "Stopped · draft kept" with Open draft when the report file existed, else "Stopped before writing a report" |
+| expired | the same row, after `BRIDGE_RUN_EXPIRED`: "Plan expired — send again" |
+| failed | the same row, "Failed before writing a report"; no Retry button: sending again is the retry |
+| answered | the same row, "Answered in chat, no report": it replied in chat without a report, never a failure |
 
-The details sheet (`ResearchDetails`: right side, bottom sheet on a phone) has Overview · Plan (with the user's note) · Activity (the answer's search and read steps as the chat's own tool rows, then the full research log) · Sources (grouped by tier — untiered reads as Other — with "Blocked n") · Budget. Motion uses transform and opacity only, ≤ 400 ms, and stops under reduced motion.
+The details sheet (`ResearchDetails`: right side, bottom sheet on a phone) has Overview (stage, depth, format, sources — "18 sources · 11 cited" once reported — the budget that ended it, then the report's gist and open questions) · Plan (with the user's note) · Activity (the answer's search and read steps as the chat's own tool rows, then the full research log) · Sources (grouped by tier — untiered reads as Other — with "Blocked n") · Budget. Motion uses transform and opacity only, ≤ 400 ms, and stops under reduced motion.
 
 When the user has no web search server, the "+" menu's Deep research row stays clickable and leads to Plugins (`onOpenPlugins`).
 
 **Settings → Research** (`ResearchTab`) edits the Phase 4 policy through `GET`/`PUT /v1/preferences/{user}/research`: the never-use and only-use lists (badged **Enforced**; removing a site asks first), prefer primary sources (badged **Hint**), and the default depth and report format. Every change saves at once, optimistically, and rolls back with a toast if the bridge refuses it; the form then shows the bridge's normalised lists. The field normalises what was typed (scheme, path, port, `www.` dropped) and refuses a non-hostname, a duplicate, or a 201st site before sending.
-
---- | --- |
-| clarifying / waiting / planning | stage label with shimmer, the plan's questions as they come |
-| searching / reading / writing | plan rows with status, the last log lines sliding in, source favicons, budget meters, animated progress, Stop |
-| done / partial / stopped | morphs into the report tile: title, gist, counts, open questions, Open report |
-| failed / expired | Failed + Retry; "Plan expired — send again" after `BRIDGE_RUN_EXPIRED` |
-
-The details sheet (right, bottom sheet on a phone) has Overview · Plan · Activity · Sources · Budget tabs. Motion uses transform and opacity only, ≤ 400 ms, and stops under reduced motion.
 
 ---
 
@@ -174,7 +168,7 @@ The details sheet (right, bottom sheet on a phone) has Overview · Plan · Activ
 | Pause watchdog | [`dialogue_bridge/engine/inference/runs/manager.py`](../../magenticx/dialogue_bridge/engine/inference/runs/manager.py) |
 | Composer mode | [`agentic_ui/src/features/chat/hooks/useDeepResearch.ts`](../../magenticx/agentic_ui/src/features/chat/hooks/useDeepResearch.ts) |
 | Event schemas, the fold | [`agentic_ui/src/features/inference/agui.ts`](../../magenticx/agentic_ui/src/features/inference/agui.ts), [`timeline.ts`](../../magenticx/agentic_ui/src/features/inference/timeline.ts) (block type in `shared/lib/types/timeline.ts`) |
-| Card, tile, details sheet | [`agentic_ui/src/features/chat/components/message_parts/ResearchCard.tsx`](../../magenticx/agentic_ui/src/features/chat/components/message_parts/ResearchCard.tsx), `ResearchReportTile.tsx`, `ResearchDetails.tsx`, `ResearchParts.tsx`; view rules in [`features/chat/lib/researchView.ts`](../../magenticx/agentic_ui/src/features/chat/lib/researchView.ts); plan rows [`shared/ui/ai-elements/task.tsx`](../../magenticx/agentic_ui/src/shared/ui/ai-elements/task.tsx) |
+| Row, report tile, details sheet | [`agentic_ui/src/features/chat/components/message_parts/ResearchCard.tsx`](../../magenticx/agentic_ui/src/features/chat/components/message_parts/ResearchCard.tsx), `ResearchReportTile.tsx`, `ResearchDetails.tsx`, `ResearchParts.tsx` (the sheet's meters and plan rows); view rules in [`features/chat/lib/researchView.ts`](../../magenticx/agentic_ui/src/features/chat/lib/researchView.ts); plan rows [`shared/ui/ai-elements/task.tsx`](../../magenticx/agentic_ui/src/shared/ui/ai-elements/task.tsx) |
 | Settings → Research | [`agentic_ui/src/features/settings/components/profile_parts/ResearchTab.tsx`](../../magenticx/agentic_ui/src/features/settings/components/profile_parts/ResearchTab.tsx), `hooks/useResearchPreferences.ts`, `lib/researchDomains.ts`; API [`shared/lib/api/research.ts`](../../magenticx/agentic_ui/src/shared/lib/api/research.ts) |
 | Eval set | [`tests/agents/evals/deep_research/`](../../tests/agents/evals/deep_research/README.md) (offline parts tested by `tests/agents/test_deep_research_eval_grader.py`) |
 | Tests | `tests/agents/test_deep_research.py`, `tests/dialogue_bridge/inference/test_research_runs.py`, `tests/dialogue_bridge/agents/test_command_agents.py` |

@@ -1,51 +1,58 @@
 /**
- * Deep research's report tile (plan 06 §5): what the research card becomes
- * once `RESEARCH_REPORT` arrives, on the same command-card shell (the card
- * morphs into it through a shared `layoutId`). The title, the report's gist,
- * "12 sources · 9 cited" beside the sites it read, the open questions
- * (collapsed), and Open report — which opens the report in the canvas, the
- * way a presented `.md` opens — then Details.
+ * Deep research's report, as a document tile (plan 06 §5, design 1): what the
+ * research row becomes once `RESEARCH_REPORT` arrives (it morphs through a
+ * shared `layoutId`). A small page thumbnail, the title, "Research report ·
+ * Executive summary · 18 sources", then Open — the report opens in the canvas,
+ * the way a presented `.md` does — and Details. The gist, the counts and the
+ * open questions are the details sheet's Overview, not the card's.
  *
- * A `partial` report says which budget ended the gathering ("Source budget
- * reached"); a `stopped` one (a hard limit) says the draft was kept. A tile a
- * follow-up is revising reads "Updating…". Written from scratch on the shared
- * card parts: no ready-made component is a report tile.
+ * A `partial` report adds "· Partial" (the budget that ended it is the
+ * subline's accessible text, its tooltip, and the sheet's); a `stopped` one
+ * (a hard limit) adds "· Stopped". A tile a follow-up is revising reads
+ * "Updating…".
+ *
+ * It reads as one of the chat's files: the thumbnail wears the presented
+ * file tile's preview box (`ArtifactCard`: rounded, hairline border, muted
+ * wash). That tile is a 150px column made to be clicked whole, so it does
+ * not fit a row with two actions; this one is built on the command-card
+ * shell the running row morphs from.
  */
 import { useTranslation } from "react-i18next";
 import type { MouseEvent } from "react";
-import { AlertTriangle, ChevronDown, FileText, PanelRightOpen } from "lucide-react";
+import { PanelRightOpen } from "lucide-react";
 
-import type { ResearchBlock, ResearchReport, RunTimeline } from "@/shared/lib/types";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/shared/ui/collapsible";
+import type { ResearchReport } from "@/shared/lib/types";
 import {
-  answerSources,
   exhaustedLabel,
-  reportCountsLabel,
   RESEARCH_CARD_WIDTH,
   researchStatusLabel,
-  sourceSites,
   templateLabel,
   type ResearchCardStatus,
 } from "@/features/chat/lib/researchView";
-import {
-  CommandCardButton,
-  CommandCardFooter,
-  CommandCardHeading,
-  CommandCardSurface,
-} from "./command_card/CommandCard";
-import { ResearchKicker, ResearchStatusBadge, SiteStack } from "./ResearchParts";
+import { CommandCardButton, CommandCardSurface } from "./command_card/CommandCard";
+
+/** A page in miniature: an accent title stroke over three muted lines. */
+function DocumentThumb() {
+  return (
+    <span
+      aria-hidden
+      className="flex h-14 w-11 shrink-0 flex-col gap-[5px] rounded-lg border border-border/60 bg-background px-2 pt-2.5 shadow-[0_1px_2px_hsl(var(--foreground)/0.06)]"
+    >
+      <span className="h-[3px] w-5 rounded-full bg-primary" />
+      <span className="h-[2px] w-full rounded-full bg-muted-foreground/25" />
+      <span className="h-[2px] w-full rounded-full bg-muted-foreground/25" />
+      <span className="h-[2px] w-3/5 rounded-full bg-muted-foreground/25" />
+    </span>
+  );
+}
 
 export function ResearchReportTile({
-  block,
   report,
-  timeline,
   updating,
   onOpenReport,
   onDetails,
 }: {
-  block: ResearchBlock;
   report: ResearchReport;
-  timeline: RunTimeline | null;
   /** A follow-up below is revising this report now. */
   updating: boolean;
   /** Opens the report in the canvas; null where there is no canvas (a share, the agent map). */
@@ -60,80 +67,65 @@ export function ResearchReportTile({
       : report.status === "partial"
         ? "partial"
         : "stopped";
-  const { sites, more } = sourceSites(answerSources(timeline));
-  const exhausted = report.exhaustedBy ?? block.exhaustedBy;
-  const reason =
-    report.status === "stopped"
-      ? t("research.stoppedKept")
-      : report.status === "partial" && exhausted
-        ? exhaustedLabel(exhausted)
-        : null;
+  const flag = status === "partial" || status === "stopped" ? t(`research.flag.${status}`) : null;
+  const reason = status === "partial" && report.exhaustedBy ? exhaustedLabel(report.exhaustedBy) : null;
   return (
     <CommandCardSurface
       width={RESEARCH_CARD_WIDTH}
       aria-label={t("research.ariaCard", { title: report.title, status: researchStatusLabel(status) })}
       data-testid="research-report-tile"
-      data-status={report.status}
+      data-status={status}
     >
-      <div className="px-4 pb-3 pt-3.5">
-        <ResearchKicker />
-        <CommandCardHeading
-          title={report.title}
-          caption={
-            <span className="inline-flex items-center gap-1.5">
-              <FileText className="h-3.5 w-3.5 shrink-0" aria-hidden />
+      <div className="flex items-center gap-3 py-2.5 pl-2.5 pr-2">
+        <DocumentThumb />
+        <div className="min-w-0 flex-1">
+          <p className="line-clamp-2 text-[14px] font-medium leading-5 text-foreground" data-testid="research-title">
+            {report.title}
+          </p>
+          <p
+            className="mt-0.5 flex flex-wrap gap-x-1 text-[12px] leading-[18px] text-muted-foreground"
+            data-testid="research-subline"
+          >
+            {/* Its parts wrap between one another, never inside one, so the flag stays on
+                screen; a phone drops "Research report" (the page thumbnail says it). */}
+            <span className="whitespace-nowrap max-sm:hidden">{t("research.reportKind")}</span>
+            <span className="whitespace-nowrap">
+              <span className="max-sm:hidden">· </span>
               {templateLabel(report.template)}
             </span>
-          }
-          status={<ResearchStatusBadge status={status} testId="research-status" />}
-        />
-        {report.gist ? (
-          <p className="mt-2.5 line-clamp-4 text-[13px] leading-[1.55] text-foreground/90" data-testid="research-gist">
-            {report.gist}
+            <span className="whitespace-nowrap tabular-nums">{`· ${t("research.sourceCount", { count: report.sourceCount })}`}</span>
+            {flag ? (
+              <span className="whitespace-nowrap text-warning" title={reason ?? undefined} data-testid="research-flag">
+                {`· ${flag}`}
+                {reason ? <span className="sr-only">{`: ${reason}`}</span> : null}
+              </span>
+            ) : null}
+            {updating ? (
+              <span className="whitespace-nowrap shimmer-text motion-safe:animate-shimmer-text">
+                {`· ${researchStatusLabel("updating")}`}
+              </span>
+            ) : null}
           </p>
-        ) : null}
-        {reason ? (
-          <p
-            className="mt-2.5 flex items-start gap-1.5 text-[12.5px] leading-5 text-warning"
-            data-testid="research-exhausted"
-          >
-            <AlertTriangle className="mt-[3px] h-3.5 w-3.5 shrink-0" aria-hidden />
-            <span className="min-w-0">{reason}</span>
-          </p>
-        ) : null}
-        <p className="mt-2.5 flex flex-wrap items-center gap-2 text-[12px] tabular-nums text-muted-foreground">
-          <SiteStack sites={sites} more={more} />
-          <span data-testid="research-counts">{reportCountsLabel(report)}</span>
-        </p>
-        {report.openQuestions.length ? (
-          <Collapsible className="mt-2.5" data-testid="research-open-questions">
-            <CollapsibleTrigger className="group/open touch-hit relative flex items-center gap-1 rounded-md text-[12.5px] font-medium text-muted-foreground transition-colors hover:text-foreground focus-ring">
-              {t("research.openQuestions", { count: report.openQuestions.length })}
-              <ChevronDown
-                className="h-3.5 w-3.5 transition-transform duration-200 ease-out group-data-[state=open]/open:rotate-180 motion-reduce:transition-none"
-                aria-hidden
-              />
-            </CollapsibleTrigger>
-            <CollapsibleContent className="outline-none">
-              <ul className="mt-1.5 space-y-1 border-l-2 border-border/70 pl-3 text-[12.5px] leading-5 text-muted-foreground">
-                {report.openQuestions.map((question, index) => (
-                  <li key={index}>{question}</li>
-                ))}
-              </ul>
-            </CollapsibleContent>
-          </Collapsible>
-        ) : null}
-      </div>
-      <CommandCardFooter testId="research-card-footer">
+        </div>
         {onOpenReport ? (
-          <CommandCardButton onClick={onOpenReport} className="touch-hit relative">
-            {t("research.openReport")}
+          <CommandCardButton
+            variant="secondary"
+            onClick={onOpenReport}
+            className="h-8 px-3.5 font-medium"
+            aria-label={t("research.openReportAria", { title: report.title })}
+          >
+            {t("research.open")}
           </CommandCardButton>
         ) : null}
-        <CommandCardButton quiet onClick={onDetails} className="touch-hit relative gap-1.5">
-          <PanelRightOpen className="h-3.5 w-3.5" aria-hidden /> {t("research.detailsButton")}
-        </CommandCardButton>
-      </CommandCardFooter>
+        <button
+          type="button"
+          onClick={onDetails}
+          aria-label={t("research.detailsAria", { title: report.title })}
+          className="touch-hit relative inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-[hsl(var(--hover-surface))] hover:text-foreground focus-ring"
+        >
+          <PanelRightOpen className="h-4 w-4" aria-hidden />
+        </button>
+      </div>
     </CommandCardSurface>
   );
 }

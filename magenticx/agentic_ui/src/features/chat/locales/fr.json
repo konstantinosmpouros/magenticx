@@ -1327,7 +1327,8 @@
       "partial": "Rapport partiel",
       "stopped": "Arrêtée",
       "expired": "Plan expiré",
-      "failed": "Échec"
+      "failed": "Échec",
+      "answered": "Réponse dans le chat"
     },
     "stage": {
       "clarifying": "Pose quelques questions",
@@ -1382,24 +1383,14 @@
     },
     "ariaCard": "Recherche approfondie : {{title}}, {{status}}",
     "stopAria": "Arrêter la recherche",
-    "stop": "Arrêter",
-    "setupPending": "Préparation",
-    "activity": "Activité",
     "progress": "Progression de la recherche",
-    "noteWaiting": "Répondez dans la zone ci-dessous",
     "detailsButton": "Détails",
-    "expiredText": "Plan expiré — renvoyez-le. Rien n'a été cherché après une trop longue attente.",
-    "stoppedKept": "Arrêtée · brouillon conservé",
-    "stoppedNothing": "Arrêtée avant la rédaction d'un rapport.",
-    "failedText": "La recherche a échoué avant la rédaction d'un rapport.",
     "openDraft": "Ouvrir le brouillon",
     "newResearch": "Nouvelle recherche",
     "earlierVersion": "Une version antérieure de « {{title}} » — le rapport révisé est plus bas",
-    "answered": "Recherche approfondie · réponse dans le chat",
     "openQuestions_one": "Question ouverte ({{count}})",
     "openQuestions_other": "Questions ouvertes ({{count}})",
     "openQuestions_many": "Questions ouvertes ({{count}})",
-    "openReport": "Ouvrir le rapport",
     "tier": {
       "primary": "Primaires",
       "reputable": "Fiables",
@@ -1435,7 +1426,23 @@
       "budgetHint": "Fixé par la profondeur choisie, jamais par le modèle.",
       "running": "Recherche en cours",
       "close": "Fermer les détails",
-      "tabsLabel": "Détails de la recherche"
+      "tabsLabel": "Détails de la recherche",
+      "sources": "Sources"
+    },
+    "line": {
+      "stoppedKept": "Arrêtée · brouillon conservé",
+      "stoppedNothing": "Arrêtée avant la rédaction d'un rapport",
+      "expired": "Plan expiré — renvoyez-le",
+      "failed": "Échec avant la rédaction d'un rapport",
+      "answered": "Réponse dans le chat, sans rapport"
+    },
+    "reportKind": "Rapport de recherche",
+    "open": "Ouvrir",
+    "openReportAria": "Ouvrir le rapport « {{title}} »",
+    "detailsAria": "Détails de « {{title}} »",
+    "flag": {
+      "partial": "Partiel",
+      "stopped": "Arrêté"
     }
   }
 }

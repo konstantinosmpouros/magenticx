@@ -31,6 +31,7 @@ import {
   exhaustedLabel,
   reportCountsLabel,
   researchMeters,
+  researchSourceCount,
   researchStageLabel,
   researchToolSteps,
   templateLabel,
@@ -110,6 +111,16 @@ export function ResearchDetails({
                 control={<span className="text-[13px]">{templateLabel(block.template)}</span>}
               />
             ) : null}
+            <Row
+              title={t("research.details.sources")}
+              control={
+                <span className="text-[13px] tabular-nums" data-testid="research-counts">
+                  {report
+                    ? reportCountsLabel(report)
+                    : t("research.sourceCount", { count: researchSourceCount(block, sources.length) })}
+                </span>
+              }
+            />
             {exhausted ? (
               <Row
                 title={t("research.details.budgetReached")}
@@ -119,16 +130,18 @@ export function ResearchDetails({
           </Group>
         </PanelSection>
         {report ? (
-          <PanelSection label={t("research.details.report")} description={reportCountsLabel(report)}>
+          <PanelSection label={t("research.details.report")}>
             <Group>
               {report.gist ? (
                 <Row>
-                  <p className="text-[13px] leading-6 text-foreground">{report.gist}</p>
+                  <p className="text-[13px] leading-6 text-foreground" data-testid="research-gist">
+                    {report.gist}
+                  </p>
                 </Row>
               ) : null}
               {report.openQuestions.length ? (
                 <Row title={t("research.openQuestions", { count: report.openQuestions.length })} stack>
-                  <ul className="space-y-1 text-[12.5px] leading-5 text-muted-foreground">
+                  <ul className="space-y-1 text-[12.5px] leading-5 text-muted-foreground" data-testid="research-open-questions">
                     {report.openQuestions.map((question, index) => (
                       <li key={index}>· {question}</li>
                     ))}
