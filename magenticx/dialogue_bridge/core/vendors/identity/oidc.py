@@ -218,8 +218,12 @@ class OidcProvider:
         return id_token, access_token if isinstance(access_token, str) and access_token else None
 
     def _needs_userinfo(self, claims: dict) -> bool:
-        """Whether the id_token lacks what the access rule reads (email, or the groups claim)."""
-        if self._cfg.allowed_emails and "email" not in claims:
+        """Whether the id_token lacks what the access rule reads (email, or the groups claim).
+
+        With ``access_by_idp`` the email is not a rule, but the account still
+        wants it, so a token without one asks UserInfo too.
+        """
+        if (self._cfg.allowed_emails or self._cfg.access_by_idp) and "email" not in claims:
             return True
         return bool(self._cfg.allowed_groups) and self._cfg.groups_claim not in claims
 
@@ -313,11 +317,17 @@ class OidcProvider:
         return email in allowed or f"@{email.split('@', 1)[1]}" in allowed
 
     def _enforce_access(self, groups: tuple[str, ...], claims: dict) -> None:
-        """Fail closed unless an allowed email or an allowed group lets the person in."""
+        """Fail closed unless an allowed email or an allowed group lets the person in.
+
+        With no lists and ``access_by_idp`` set, the IdP already decided: it
+        issued this token only to a user assigned to the app.
+        """
         if self._email_allowed(claims):
             return
         if self._cfg.allowed_groups:
             enforce_groups(groups, self._cfg.allowed_groups)
+            return
+        if self._cfg.access_by_idp and not self._cfg.allowed_emails:
             return
         # Settings refuse to boot without a rule; this guards a hand-built config.
         logger.warning(

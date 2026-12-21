@@ -401,7 +401,23 @@ async def test_an_email_outside_the_list_is_refused_unless_a_group_matches(idp):
 
 def test_an_idp_with_no_access_rule_is_reported_missing():
     cfg = _settings(OIDC_ALLOWED_GROUPS="")
-    assert cfg.missing == ["OIDC_ALLOWED_GROUPS or OIDC_ALLOWED_EMAILS"]
+    assert cfg.missing == ["OIDC_ALLOWED_GROUPS, OIDC_ALLOWED_EMAILS or OIDC_ACCESS_BY_IDP"]
+    assert _settings(OIDC_ALLOWED_GROUPS="", OIDC_ACCESS_BY_IDP="").missing == cfg.missing
+
+
+async def test_access_by_idp_lets_in_whoever_the_idp_issued_a_token_to(idp):
+    provider = _provider(idp, OIDC_ALLOWED_GROUPS="", OIDC_ACCESS_BY_IDP="true")
+    assert provider._cfg.missing == []
+    identity = await _sign_in(idp, provider, groups=None)
+    assert identity.email == "nina@example.com"
+
+
+async def test_access_by_idp_still_honours_a_list_set_beside_it(idp):
+    provider = _provider(idp, OIDC_ALLOWED_GROUPS="", OIDC_ALLOWED_EMAILS="@other.org", OIDC_ACCESS_BY_IDP="true")
+    with pytest.raises(IdentityAccessDeniedError):
+        await _sign_in(idp, provider)
+    with pytest.raises(IdentityAccessDeniedError):
+        await _sign_in(idp, _provider(idp, OIDC_ALLOWED_GROUPS="admins", OIDC_ACCESS_BY_IDP="true"))
 
 
 def test_a_malformed_allowed_email_is_refused():
@@ -474,6 +490,12 @@ async def test_an_unreachable_userinfo_refuses_the_sign_in(idp):
     provider = _provider(idp, OIDC_ALLOWED_GROUPS="", OIDC_ALLOWED_EMAILS="nina@example.com")
     with pytest.raises(IdentityError, match="userinfo"):
         await _sign_in(idp, provider, **_BARE)
+
+
+async def test_access_by_idp_reads_the_email_from_userinfo(idp):
+    idp.userinfo = {"sub": "f2b1c0de-subject", "email": "Nina@Example.com", "email_verified": True}
+    provider = _provider(idp, OIDC_ALLOWED_GROUPS="", OIDC_ACCESS_BY_IDP="true")
+    assert (await _sign_in(idp, provider, **_BARE)).email == "nina@example.com"
 
 
 async def test_userinfo_never_overrides_the_id_token(idp):

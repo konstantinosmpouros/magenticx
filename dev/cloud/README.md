@@ -52,13 +52,15 @@ Google sends no groups, so access is by **verified** email or `@domain`. It reje
    (for localhost). Submit, then **Actions → Activate**.
 3. The domain → **Settings → Domain settings** → tick **Configure client access** (*Access signing
    certificate*): without it the domain's public keys need a login and no token can be verified.
-4. In `.env` (the domain URL is on the domain's overview, without `:443`):
+4. The app → **Edit application** → tick **Enforce grants as authorization**, then
+   **Users** → *Assign users* → the people who may sign in. Oracle then issues tokens only to
+   them, and the bridge trusts that (`OIDC_ORACLE_ACCESS_BY_IDP=true`): no email list.
+5. In `.env` (the domain URL is on the domain's overview, without `:443`):
 
    ```dotenv
    OIDC_ORACLE_DOMAIN_URL=https://idcs-<id>.identity.oraclecloud.com
    OIDC_ORACLE_CLIENT_ID=<client id>
    OIDC_ORACLE_CLIENT_SECRET=<client secret>
-   OIDC_ORACLE_ALLOWED_EMAILS=<you@example.com>
    ```
 
 Every domain names the one issuer `https://identity.oraclecloud.com/` and serves discovery on its

@@ -564,13 +564,19 @@ class OidcSettings(BaseSettings):
     client_secret: SecretStr = Field(default_factory=lambda: SecretStr(""))
     # Browser-facing callback URL, registered verbatim at the IdP.
     redirect_uri: str | None = Field(None, validation_alias="OIDC_REDIRECT_URI")
-    # Who may sign in: at least one of the two must be set (fail closed), and
-    # matching either one lets the person in.
+    # Who may sign in: at least one of the two lists, or ACCESS_BY_IDP, must be
+    # set (fail closed), and matching either list lets the person in.
     # Comma-separated group values, matched against the id_token's ``groups_claim``.
     allowed_group_ids: str | None = Field(None, validation_alias="OIDC_ALLOWED_GROUPS")
     # Comma-separated verified emails (``ana@example.com``) or whole domains
     # (``@example.com``): for IdPs that send no groups claim, such as Google.
     allowed_emails_raw: str | None = Field(None, validation_alias="OIDC_ALLOWED_EMAILS")
+    # The IdP itself decides who may sign in: it issues tokens only to the users
+    # assigned to this app (OCI Identity Domains: "Enforce grants as
+    # authorization"). An explicit opt-in, for an IdP whose user directory is
+    # ours alone — never for one anyone can join (Google, a self-service pool).
+    # A list set beside it still narrows who gets in.
+    access_by_idp: bool = Field(False, validation_alias="OIDC_ACCESS_BY_IDP")
     groups_claim: str = Field("groups", min_length=1, max_length=128, validation_alias="OIDC_GROUPS_CLAIM")
     scopes: str = Field("openid profile email", validation_alias="OIDC_SCOPES")
     token_auth_method: Literal["client_secret_basic", "client_secret_post"] = Field(
@@ -592,6 +598,11 @@ class OidcSettings(BaseSettings):
     @classmethod
     def _blank_reauth_prompt_is_login(cls, value: object) -> object:
         return "login" if isinstance(value, str) and not value.strip() else value
+
+    @field_validator("access_by_idp", mode="before")
+    @classmethod
+    def _blank_access_by_idp_is_off(cls, value: object) -> object:
+        return False if isinstance(value, str) and not value.strip() else value
 
     @field_validator("discovery_url", mode="after")
     @classmethod
@@ -640,8 +651,9 @@ class OidcSettings(BaseSettings):
                 (f"{self.env_prefix}CLIENT_SECRET", bool(self.client_secret.get_secret_value())),
                 # Fail closed: an IdP with no access rule would let in anyone it knows.
                 (
-                    f"{self.env_prefix}ALLOWED_GROUPS or {self.env_prefix}ALLOWED_EMAILS",
-                    bool(self.allowed_groups or self.allowed_emails),
+                    f"{self.env_prefix}ALLOWED_GROUPS, {self.env_prefix}ALLOWED_EMAILS"
+                    f" or {self.env_prefix}ACCESS_BY_IDP",
+                    bool(self.allowed_groups or self.allowed_emails or self.access_by_idp),
                 ),
             )
             if not present
@@ -672,6 +684,7 @@ _OIDC_ENV_SUFFIXES = {
     "discovery_url": "DISCOVERY_URL",
     "allowed_emails_raw": "ALLOWED_EMAILS",
     "reauth_prompt": "REAUTH_PROMPT",
+    "access_by_idp": "ACCESS_BY_IDP",
 }
 #: A provider id: what ``IDENTITY_PROVIDERS`` lists, the env prefix of its
 #: section, and the value recorded on an account's sign-in methods.

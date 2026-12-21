@@ -31,4 +31,5 @@ services:
       - OIDC_ORACLE_DISCOVERY_URL=${OIDC_ORACLE_DOMAIN_URL:-https://unset.invalid}/.well-known/openid-configuration
       - OIDC_ORACLE_CLIENT_ID=${OIDC_ORACLE_CLIENT_ID:-}
       - OIDC_ORACLE_CLIENT_SECRET=${OIDC_ORACLE_CLIENT_SECRET:-}
-      - OIDC_ORACLE_ALLOWED_EMAILS=${OIDC_ORACLE_ALLOWED_EMAILS:-}
+      # Oracle decides who signs in (the users assigned to the app), as on Dennis.
+      - OIDC_ORACLE_ACCESS_BY_IDP=true
