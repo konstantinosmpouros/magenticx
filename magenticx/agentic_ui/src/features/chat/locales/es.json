@@ -1414,20 +1414,18 @@
       "steps": "Búsquedas y lecturas",
       "nothingYet": "Nada todavía.",
       "log": "Registro de la investigación",
-      "blocked_one": "{{count}} resultado bloqueado: lo descartaron tus listas de Ajustes → Investigación.",
-      "blocked_other": "{{count}} resultados bloqueados: los descartaron tus listas de Ajustes → Investigación.",
-      "blocked_many": "{{count}} resultados bloqueados: los descartaron tus listas de Ajustes → Investigación.",
-      "tierHint": {
-        "primary": "Fuentes oficiales y originales: gobiernos, organismos de normalización, revistas por DOI, tu lista de permitidos.",
-        "reputable": "Editoriales conocidas y obras de referencia.",
-        "other": "Todo lo demás que leyó."
-      },
       "noSources": "Aún no hay fuentes.",
       "budgetHint": "Los fija la profundidad que elegiste, nunca el modelo.",
       "running": "Investigando ahora",
       "close": "Cerrar detalles",
       "tabsLabel": "Detalles de la investigación",
-      "sources": "Fuentes"
+      "sources": "Fuentes",
+      "blockedLine_one": "{{count}} bloqueado por tu configuración.",
+      "blockedLine_many": "{{count}} bloqueados por tu configuración.",
+      "blockedLine_other": "{{count}} bloqueados por tu configuración.",
+      "blockedSettings": "Ajustes de investigación",
+      "citedAs": "Citado como [{{number}}] en el informe",
+      "opensInNewTab": "(se abre en una pestaña nueva)"
     },
     "line": {
       "stoppedKept": "Detenida · borrador conservado",

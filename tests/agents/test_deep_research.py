@@ -424,6 +424,7 @@ async def test_finish_checks_the_report_and_closes_the_card(m):
     assert "## Open questions" in text and "- Is B right?" in text
     (report,) = _cards(events, "RESEARCH_REPORT")
     assert report["documentPath"] == "/conversation/output/r.md" and report["citedCount"] == 1
+    assert report["citedIds"] == ["abc123"]
     assert report["sourceCount"] == 2 and report["status"] == "done" and report["openQuestions"] == ["Is B right?"]
     last = _cards(events, "RESEARCH_PROGRESS")[-1]
     # The started question is done; one never started is skipped.
@@ -598,3 +599,15 @@ async def test_a_research_runs_from_questions_to_a_cited_report(m, monkeypatch):
     text = files.files["/conversation/output/ai-act.md"].decode()
     assert "(https://eur-lex.europa.eu/act)" in text and "## Open questions" in text and "blocked.example" not in text
     assert state.values["messages"][-1].content.startswith("Done")
+
+
+def test_cited_ids_follow_the_report_text_not_the_ledger(m):
+    """The card numbers cited sources by their first link in the report: "[1]" is the first one cited."""
+    session, _ = _session(m)
+    session.record_sources([
+        {"id": "aaa111", "url": "https://a.org/1", "title": "A"},
+        {"id": "bbb222", "url": "https://b.org/2", "title": "B"},
+        {"id": "ccc333", "url": "https://c.org/3", "title": "C"},
+    ])
+    text = "First ([B](https://b.org/2)), then ([A](https://a.org/1)) and again ([B](https://b.org/2))."
+    assert session.cited(text) == ["bbb222", "aaa111"]

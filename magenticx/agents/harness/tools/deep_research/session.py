@@ -50,6 +50,7 @@ from typing import Any
 from core.logging import get_logger
 from harness.agui.cards import write_card_event
 from harness.agui.events import (
+    MAX_RESEARCH_CITED,
     MAX_RESEARCH_OPEN_QUESTIONS,
     MAX_RESEARCH_PLAN_QUESTIONS,
     MAX_RESEARCH_TIERS,
@@ -367,11 +368,16 @@ class ResearchSession(BudgetedBuild):
         if self.plan:
             self._plan_dirty = True
 
-    def cited(self, text: str) -> int:
-        """How many ledger sources the report links to (markers became links when it was written)."""
-        return sum(1 for source in self.sources.values() if source.url in text)
+    def cited(self, text: str) -> list[str]:
+        """The ledger sources the report links to, in order of first link (markers became links when it was written).
 
-    def emit_report(self, *, status: str, gist: str, open_questions: list[str], cited: int) -> None:
+        The order numbers them on the card's Sources tab ("[1]" is the first
+        source the report cites), so it follows the text, not the ledger.
+        """
+        found = ((text.find(source.url), source_id) for source_id, source in self.sources.items())
+        return [source_id for _, source_id in sorted(pair for pair in found if pair[0] >= 0)][:MAX_RESEARCH_CITED]
+
+    def emit_report(self, *, status: str, gist: str, open_questions: list[str], cited: list[str]) -> None:
         """The ``RESEARCH_REPORT`` event: the tile the card morphs into."""
         if self.document_path is None:
             return
@@ -382,7 +388,8 @@ class ResearchSession(BudgetedBuild):
             "template": self.template,
             "gist": " ".join(gist.split())[:400],
             "sourceCount": len(self.sources),
-            "citedCount": cited,
+            "citedCount": len(cited),
+            "citedIds": cited,
             "openQuestions": [" ".join(q.split())[:200] for q in open_questions if q.strip()][:MAX_RESEARCH_OPEN_QUESTIONS],
             "status": status,
             **({"exhaustedBy": self.exhausted_by} if self.exhausted_by else {}),

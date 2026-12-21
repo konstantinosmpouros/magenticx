@@ -12,6 +12,7 @@
  * kept when its path is known), **expired** (the bridge cancelled a pause
  * that outlived its limit, `BRIDGE_RUN_EXPIRED`) or **failed**.
  */
+import { citationHostname } from "@/shared/lib/citations";
 import { i18n } from "@/shared/lib/i18n";
 import { formatNumber } from "@/shared/lib/i18n/format";
 import { isHttpUrl } from "@/shared/lib/schemas";
@@ -241,26 +242,50 @@ export function answerSources(timeline: Pick<RunTimeline, "sources"> | null | un
   return Object.values(timeline?.sources ?? {}).filter((source) => isHttpUrl(source.url));
 }
 
-export type TierGroup = { tier: ResearchTier; label: string; sources: CitationSource[] };
+/** One source on the Sources tab: its tier and, when the report cites it, its number there. */
+export type ResearchSourceRow = { source: CitationSource; tier: ResearchTier; number: number | null };
 
 const TIER_ORDER: readonly ResearchTier[] = ["primary", "reputable", "other"];
 
 /**
- * The Sources tab: the answer's sources grouped by the tier the research
- * gave each (`sourceTiers`); a source it never tiered reads as `other`.
- * Empty groups are left out.
+ * The Sources tab, one card per source: the ones the report cites first, by
+ * their number (`citedIds`, the order of first citation in the report), then
+ * the rest by trust tier (`sourceTiers`; a source never tiered reads as
+ * `other`), each tier in the order the research found them.
  */
-export function tierGroups(
-  block: Pick<ResearchBlock, "tiers">,
+export function researchSourceRows(
+  block: Pick<ResearchBlock, "tiers" | "report">,
   sources: readonly CitationSource[],
-): TierGroup[] {
-  const byTier: Record<ResearchTier, CitationSource[]> = { primary: [], reputable: [], other: [] };
-  for (const source of sources) byTier[block.tiers[source.id] ?? "other"].push(source);
-  return TIER_ORDER.filter((tier) => byTier[tier].length).map((tier) => ({
-    tier,
-    label: i18n.t(`chat:research.tier.${tier}`),
-    sources: byTier[tier],
+): ResearchSourceRow[] {
+  const numbers = new Map((block.report?.citedIds ?? []).map((id, index) => [id, index + 1]));
+  const rows = sources.map((source) => ({
+    source,
+    tier: block.tiers[source.id] ?? "other",
+    number: numbers.get(source.id) ?? null,
   }));
+  const cited = rows.filter((row) => row.number !== null).sort((a, b) => a.number! - b.number!);
+  const rest = TIER_ORDER.flatMap((tier) => rows.filter((row) => row.number === null && row.tier === tier));
+  return [...cited, ...rest];
+}
+
+/** "Primary", "Reputable", "Other". */
+export function tierLabel(tier: ResearchTier): string {
+  return i18n.t(`chat:research.tier.${tier}`);
+}
+
+/**
+ * The source a research log line is about, when the line names one of the
+ * answer's sites ("Reading eur-lex.europa.eu — …"): the Activity tab shows that
+ * site's logo beside it. Only a host the answer's sources really have — a
+ * line that names none keeps its dot.
+ */
+export function logLineSite(text: string, sources: readonly CitationSource[]): string | null {
+  const lowered = text.toLowerCase();
+  for (const source of sources) {
+    const host = citationHostname(source.url).toLowerCase();
+    if (host && lowered.includes(host)) return source.url;
+  }
+  return null;
 }
 
 /** "12 sources · 9 cited". */

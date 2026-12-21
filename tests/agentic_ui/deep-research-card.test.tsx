@@ -27,7 +27,7 @@ import { describe, expect, it, vi } from "vitest";
  *   presented file that is the report is not drawn twice.
  */
 import { createTimeline, finalizeTimeline, MAX_RESEARCH_LOG, reduceTimelineEvents } from "@/features/inference/timeline";
-import { researchCardPhase, researchMeters, tierGroups } from "@/features/chat/lib/researchView";
+import { logLineSite, researchCardPhase, researchMeters, researchSourceRows } from "@/features/chat/lib/researchView";
 import { researchBlockOf } from "@/features/chat/lib/researchRuns";
 import { ResearchCard } from "@/features/chat/components/message_parts/ResearchCard";
 import { TimelineSequence } from "@/features/chat/components/message_parts/TimelineSequence";
@@ -165,18 +165,32 @@ describe("the card's phase", () => {
     expect(researchCardPhase(at({ stage: "failed" }), "failed")).toBe("failed");
   });
 
-  it("measures against the depth's limits, and groups sources by tier (untiered = other)", () => {
+  it("measures against the depth's limits", () => {
     expect(researchMeters(base).map((m) => [m.id, m.value])).toEqual([
       ["sources", "12 / 40"],
       ["searches", "18 / 60"],
       ["time", "1:35 / 15:00"],
     ]);
-    const groups = tierGroups(base, [SOURCE_A, SOURCE_B, SOURCE_C]);
-    expect(groups.map((g) => [g.tier, g.sources.map((s) => s.id)])).toEqual([
-      ["primary", ["aaa111"]],
-      ["reputable", ["bbb222"]],
-      ["other", ["ccc333"]],
+  });
+
+  it("orders the sources: cited first by their number in the report, then the rest by tier (untiered = other)", () => {
+    const uncited = researchSourceRows(base, [SOURCE_C, SOURCE_B, SOURCE_A]);
+    expect(uncited.map((r) => [r.source.id, r.tier, r.number])).toEqual([
+      ["aaa111", "primary", null],
+      ["bbb222", "reputable", null],
+      ["ccc333", "other", null],
     ]);
+    const reported = blockOf([...RUNNING, custom("RESEARCH_REPORT", { ...(REPORT.value as object), citedIds: ["ccc333", "aaa111"] })]);
+    expect(researchSourceRows(reported, [SOURCE_A, SOURCE_B, SOURCE_C]).map((r) => [r.source.id, r.number])).toEqual([
+      ["ccc333", 1],
+      ["aaa111", 2],
+      ["bbb222", null],
+    ]);
+  });
+
+  it("finds the site a log line is about, only among the answer's sources", () => {
+    expect(logLineSite("Reading eur-lex.europa.eu — Article 113", [SOURCE_B, SOURCE_A])).toBe(SOURCE_A.url);
+    expect(logLineSite("Drafting a plan from your answers", [SOURCE_A])).toBeNull();
   });
 });
 
@@ -288,14 +302,29 @@ describe("the details sheet", () => {
     expect(within(sheet).getByText("Standard")).toBeInTheDocument();
   });
 
-  it("groups the sources by tier, says how many were blocked, and shows the log", async () => {
-    renderCard(RUNNING, "live");
-    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Details" })));
+  it("lists one card per source, cited first with its number, a quiet blocked line, and shows the log", async () => {
+    const withSnippet = sources({ ...SOURCE_B, snippet: "The Commission proposed a delay." });
+    const report = custom("RESEARCH_REPORT", { ...(REPORT.value as object), citedIds: ["bbb222"] });
+    renderCard([...RUNNING, withSnippet, report], "completed");
+    await act(async () =>
+      fireEvent.click(screen.getByRole("button", { name: "Details of “EU AI Act for SMEs”" })),
+    );
     const sheet = await screen.findByTestId("research-details");
     fireEvent.click(within(sheet).getByRole("tab", { name: /Sources/ }));
-    expect(within(sheet).getByTestId("research-blocked")).toHaveTextContent("Blocked 2 results");
-    expect(within(sheet).getByTestId("research-tier-primary")).toHaveTextContent("AI Act");
-    expect(within(sheet).getByTestId("research-tier-other")).toHaveTextContent("A blog");
+    const cards = within(sheet).getAllByTestId("research-source");
+    // The cited one first, numbered as in the report; then the rest by tier, unnumbered.
+    expect(cards.map((card) => card.getAttribute("data-cited"))).toEqual(["true", "false", "false"]);
+    expect(cards[0]).toHaveTextContent("reuters.com·Reputable·[1]");
+    expect(within(cards[0]).getByTestId("research-source-excerpt")).toHaveTextContent("“The Commission proposed a delay.”");
+    expect(cards[1]).toHaveTextContent("eur-lex.europa.eu·Primary");
+    // No snippet, no excerpt line: never an invented one.
+    expect(within(cards[1]).queryByTestId("research-source-excerpt")).toBeNull();
+    const link = within(cards[0]).getByRole("link");
+    expect(link).toHaveAttribute("href", SOURCE_B.url);
+    expect(link).toHaveAttribute("target", "_blank");
+    expect(link.getAttribute("rel")).toContain("noopener");
+    expect(within(sheet).getByTestId("research-blocked")).toHaveTextContent("2 blocked by your settings.");
+    expect(within(sheet).getByRole("button", { name: "Research settings" })).toBeInTheDocument();
     fireEvent.click(within(sheet).getByRole("tab", { name: /Activity/ }));
     await waitFor(() => expect(within(sheet).getByTestId("research-activity-steps")).toBeInTheDocument());
     expect(within(sheet).getByText("Searching the AI Act's dates")).toBeInTheDocument();

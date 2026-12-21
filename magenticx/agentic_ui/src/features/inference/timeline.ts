@@ -601,6 +601,7 @@ function foldResearchReport(session: Session, event: RawEvent): void {
     gist: data.gist ?? "",
     sourceCount: data.sourceCount,
     citedCount: data.citedCount,
+    citedIds: data.citedIds ?? [],
     openQuestions: data.openQuestions ?? [],
     status: data.status,
     exhaustedBy: data.exhaustedBy ?? null,

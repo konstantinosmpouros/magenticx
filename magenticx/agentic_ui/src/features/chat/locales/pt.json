@@ -1414,20 +1414,18 @@
       "steps": "Pesquisas e leituras",
       "nothingYet": "Nada ainda.",
       "log": "Registo da pesquisa",
-      "blocked_one": "{{count}} resultado bloqueado pelas suas listas em Definições → Pesquisa.",
-      "blocked_other": "{{count}} resultados bloqueados pelas suas listas em Definições → Pesquisa.",
-      "blocked_many": "{{count}} resultados bloqueados pelas suas listas em Definições → Pesquisa.",
-      "tierHint": {
-        "primary": "Fontes oficiais e originais: governos, organismos de normalização, revistas por DOI, a sua lista permitida.",
-        "reputable": "Editoras conhecidas e obras de referência.",
-        "other": "Tudo o resto que leu."
-      },
       "noSources": "Ainda não há fontes.",
       "budgetHint": "Definidos pela profundidade que escolheu, nunca pelo modelo.",
       "running": "A pesquisar agora",
       "close": "Fechar detalhes",
       "tabsLabel": "Detalhes da pesquisa",
-      "sources": "Fontes"
+      "sources": "Fontes",
+      "blockedLine_one": "{{count}} bloqueado pelas suas configurações.",
+      "blockedLine_many": "{{count}} bloqueados pelas suas configurações.",
+      "blockedLine_other": "{{count}} bloqueados pelas suas configurações.",
+      "blockedSettings": "Configurações de pesquisa",
+      "citedAs": "Citado como [{{number}}] no relatório",
+      "opensInNewTab": "(abre numa nova aba)"
     },
     "line": {
       "stoppedKept": "Parada · rascunho guardado",

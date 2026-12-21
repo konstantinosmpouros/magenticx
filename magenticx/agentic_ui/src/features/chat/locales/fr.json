@@ -1414,20 +1414,18 @@
       "steps": "Recherches et lectures",
       "nothingYet": "Rien pour l'instant.",
       "log": "Journal de recherche",
-      "blocked_one": "{{count}} résultat bloqué : vos listes de Paramètres → Recherche l'ont écarté.",
-      "blocked_other": "{{count}} résultats bloqués : vos listes de Paramètres → Recherche les ont écartés.",
-      "blocked_many": "{{count}} résultats bloqués : vos listes de Paramètres → Recherche les ont écartés.",
-      "tierHint": {
-        "primary": "Sources officielles et originales : gouvernements, organismes de normalisation, revues par DOI, votre liste autorisée.",
-        "reputable": "Éditeurs reconnus et ouvrages de référence.",
-        "other": "Tout le reste de ce qui a été lu."
-      },
       "noSources": "Pas encore de sources.",
       "budgetHint": "Fixé par la profondeur choisie, jamais par le modèle.",
       "running": "Recherche en cours",
       "close": "Fermer les détails",
       "tabsLabel": "Détails de la recherche",
-      "sources": "Sources"
+      "sources": "Sources",
+      "blockedLine_one": "{{count}} bloqué par vos paramètres.",
+      "blockedLine_many": "{{count}} bloqués par vos paramètres.",
+      "blockedLine_other": "{{count}} bloqués par vos paramètres.",
+      "blockedSettings": "Paramètres de recherche",
+      "citedAs": "Cité comme [{{number}}] dans le rapport",
+      "opensInNewTab": "(s'ouvre dans un nouvel onglet)"
     },
     "line": {
       "stoppedKept": "Arrêtée · brouillon conservé",

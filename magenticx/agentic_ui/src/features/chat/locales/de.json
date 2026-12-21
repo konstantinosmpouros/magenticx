@@ -1366,19 +1366,17 @@
       "steps": "Suchen und Lesen",
       "nothingYet": "Noch nichts.",
       "log": "Rechercheprotokoll",
-      "blocked_one": "{{count}} Treffer blockiert: deine Listen unter Einstellungen → Recherche haben ihn entfernt.",
-      "blocked_other": "{{count}} Treffer blockiert: deine Listen unter Einstellungen → Recherche haben sie entfernt.",
-      "tierHint": {
-        "primary": "Offizielle und originale Quellen: Behörden, Normungsgremien, Fachzeitschriften per DOI, deine Erlaubt-Liste.",
-        "reputable": "Bekannte Verlage und Nachschlagewerke.",
-        "other": "Alles andere, was gelesen wurde."
-      },
       "noSources": "Noch keine Quellen.",
       "budgetHint": "Durch die gewählte Tiefe festgelegt, nie vom Modell.",
       "running": "Recherchiert gerade",
       "close": "Details schließen",
       "tabsLabel": "Details der Recherche",
-      "sources": "Quellen"
+      "sources": "Quellen",
+      "blockedLine_one": "{{count}} durch deine Einstellungen blockiert.",
+      "blockedLine_other": "{{count}} durch deine Einstellungen blockiert.",
+      "blockedSettings": "Recherche-Einstellungen",
+      "citedAs": "Im Bericht als [{{number}}] zitiert",
+      "opensInNewTab": "(öffnet in neuem Tab)"
     },
     "line": {
       "stoppedKept": "Gestoppt · Entwurf behalten",

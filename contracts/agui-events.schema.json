@@ -941,6 +941,14 @@
           "title": "Citedcount",
           "type": "integer"
         },
+        "citedIds": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 200,
+          "title": "Citedids",
+          "type": "array"
+        },
         "openQuestions": {
           "items": {
             "type": "string"

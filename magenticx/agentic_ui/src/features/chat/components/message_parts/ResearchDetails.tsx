@@ -13,8 +13,9 @@
  * - **Plan**: the plan's questions with their status, and the user's note;
  * - **Activity**: the answer's search and read steps (the chat's own tool
  *   rows, `TimelineToolItem`: open one for its pages) and the research log;
- * - **Sources**: the answer's sources grouped by trust tier (untiered reads
- *   as Other), and how many hits the user's lists blocked;
+ * - **Sources**: one card per source — site logo, domain, trust tier and the
+ *   report's citation number, the full title, a short excerpt — the cited
+ *   ones first; then one quiet line for what the user's lists blocked;
  * - **Budget**: every meter against the depth's limits.
  */
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
@@ -27,9 +28,10 @@ import { formatTime } from "@/shared/lib/i18n/format";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/shared/ui/sheet";
 import { Group, PanelBody, PanelHeader, PanelSection, Row } from "@/shared/ui/panel";
 import { UnderlineTabs } from "@/shared/ui/underline-tabs";
-import { SourceCards } from "./SourceCards";
+import { requestOpenSettings } from "@/shared/lib/consts";
+import { SiteIcon } from "@/shared/ui/site-icon";
 import { TimelineToolItem } from "./CoTBlock";
-import { BudgetMeter, ResearchPlanRows } from "./ResearchParts";
+import { BudgetMeter, ResearchPlanRows, ResearchSourceCard } from "./ResearchParts";
 import {
   answerSources,
   depthLabel,
@@ -40,7 +42,8 @@ import {
   researchStageLabel,
   researchToolSteps,
   templateLabel,
-  tierGroups,
+  researchSourceRows,
+  logLineSite,
 } from "@/features/chat/lib/researchView";
 
 type DetailsTab = "overview" | "plan" | "activity" | "sources" | "budget";
@@ -48,6 +51,9 @@ type DetailsTab = "overview" | "plan" | "activity" | "sources" | "budget";
 const TABS: readonly DetailsTab[] = ["overview", "plan", "activity", "sources", "budget"];
 
 const EMPTY = "text-[12.5px] text-muted-foreground";
+
+/** Settings → Research, where the never-use and only-use lists live. */
+const RESEARCH_SETTINGS_TAB = "research";
 
 const timeOf = (ts: number): string => formatTime(ts, { hour: "2-digit", minute: "2-digit", second: "2-digit" });
 
@@ -92,7 +98,7 @@ export function ResearchDetails({
   const tabIdFor = (id: DetailsTab) => `${baseId}-tab-${id}`;
   const sources = answerSources(timeline);
   const steps = researchToolSteps(timeline);
-  const groups = tierGroups(block, sources);
+  const rows = researchSourceRows(block, sources);
   const report = block.report;
   const exhausted = report?.exhaustedBy ?? block.exhaustedBy;
 
@@ -199,15 +205,26 @@ export function ResearchDetails({
             <ol className="relative space-y-3 border-l border-border pl-4" aria-label={t("research.details.log")}>
               {block.log.map((line, index) => {
                 const now = running && index === block.log.length - 1;
+                // A line about one of the answer's sites wears its logo in place of the dot.
+                const site = logLineSite(line.text, sources);
                 return (
                   <li key={`${index}:${line.ts}`} className="relative">
-                    <span
-                      className={cn(
-                        "absolute -left-[1.32rem] top-1 flex h-3 w-3 rounded-full border-2 bg-card",
-                        now ? "border-primary" : LOG_DOT[line.kind],
-                      )}
-                      aria-hidden
-                    />
+                    {site ? (
+                      <span
+                        className="absolute -left-[1.45rem] top-0.5 grid h-4 w-4 place-items-center rounded-full bg-card"
+                        aria-hidden
+                      >
+                        <SiteIcon site={site} size={14} />
+                      </span>
+                    ) : (
+                      <span
+                        className={cn(
+                          "absolute -left-[1.32rem] top-1 flex h-3 w-3 rounded-full border-2 bg-card",
+                          now ? "border-primary" : LOG_DOT[line.kind],
+                        )}
+                        aria-hidden
+                      />
+                    )}
                     <p className="text-[12.5px] leading-5 text-foreground">
                       {line.text}
                       <span className="ml-2 text-[11px] tabular-nums text-muted-foreground">{timeOf(line.ts)}</span>
@@ -225,26 +242,27 @@ export function ResearchDetails({
   } else if (tab === "sources") {
     panel = (
       <>
-        {block.blocked ? (
-          <p className="rounded-xl bg-muted/50 px-3 py-2 text-[12.5px] text-muted-foreground" data-testid="research-blocked">
-            {t("research.details.blocked", { count: block.blocked })}
-          </p>
-        ) : null}
-        {groups.length ? (
-          groups.map((group) => (
-            <PanelSection
-              key={group.tier}
-              label={`${group.label} · ${group.sources.length}`}
-              description={t(`research.details.tierHint.${group.tier}`)}
-            >
-              <div data-testid={`research-tier-${group.tier}`}>
-                <SourceCards sources={group.sources} />
-              </div>
-            </PanelSection>
-          ))
+        {rows.length ? (
+          <ul className="space-y-2" aria-label={t("research.details.tabs.sources")} data-testid="research-sources">
+            {rows.map((row) => (
+              <ResearchSourceCard key={row.source.id} row={row} />
+            ))}
+          </ul>
         ) : (
           <p className={EMPTY}>{t("research.details.noSources")}</p>
         )}
+        {block.blocked ? (
+          <p className="text-[12px] text-muted-foreground" data-testid="research-blocked">
+            {t("research.details.blockedLine", { count: block.blocked })}{" "}
+            <button
+              type="button"
+              onClick={() => requestOpenSettings(RESEARCH_SETTINGS_TAB)}
+              className="touch-hit relative rounded text-primary underline-offset-2 hover:underline focus-ring"
+            >
+              {t("research.details.blockedSettings")}
+            </button>
+          </p>
+        ) : null}
       </>
     );
   } else {

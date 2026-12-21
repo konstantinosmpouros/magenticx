@@ -417,6 +417,7 @@ MAX_RESEARCH_PLAN_QUESTIONS = 6
 MAX_RESEARCH_OPEN_QUESTIONS = 10
 MAX_RESEARCH_TIERS = 50
 MAX_RESEARCH_PATH_CHARS = 512
+MAX_RESEARCH_CITED = 200
 
 ResearchStage = Literal["clarifying", "waiting", "planning", "searching", "reading", "writing", "done", "failed"]
 ResearchTemplate = Literal["executive_summary", "annotated_bibliography", "comparison_matrix", "decision_memo"]
@@ -515,6 +516,8 @@ class ResearchReportEvent(_CardModel):
     gist: str = Field(default="", max_length=400)
     source_count: int = Field(alias="sourceCount", ge=0)
     cited_count: int = Field(alias="citedCount", ge=0)
+    # The cited sources' ids in order of first citation in the report: the card numbers them by it.
+    cited_ids: List[str] = Field(default_factory=list, alias="citedIds", max_length=MAX_RESEARCH_CITED)
     open_questions: List[str] = Field(default_factory=list, alias="openQuestions", max_length=MAX_RESEARCH_OPEN_QUESTIONS)
     status: Literal["done", "partial", "stopped"]
     exhausted_by: Optional[ResearchExhaustedBy] = Field(default=None, alias="exhaustedBy")

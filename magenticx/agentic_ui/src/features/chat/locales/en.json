@@ -1366,19 +1366,17 @@
       "steps": "Searches and reads",
       "nothingYet": "Nothing yet.",
       "log": "Research log",
-      "blocked_one": "Blocked {{count}} result: your Settings → Research lists dropped it.",
-      "blocked_other": "Blocked {{count}} results: your Settings → Research lists dropped them.",
-      "tierHint": {
-        "primary": "Official and original sources: governments, standards bodies, journals by DOI, your allow list.",
-        "reputable": "Well-known publishers and reference works.",
-        "other": "Everything else it read."
-      },
       "noSources": "No sources yet.",
       "budgetHint": "Set by the depth you chose, never by the model.",
       "running": "Researching now",
       "close": "Close details",
       "tabsLabel": "Research details",
-      "sources": "Sources"
+      "sources": "Sources",
+      "blockedLine_one": "{{count}} blocked by your settings.",
+      "blockedLine_other": "{{count}} blocked by your settings.",
+      "blockedSettings": "Research settings",
+      "citedAs": "Cited as [{{number}}] in the report",
+      "opensInNewTab": "(opens in a new tab)"
     },
     "line": {
       "stoppedKept": "Stopped · draft kept",

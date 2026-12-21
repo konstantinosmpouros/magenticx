@@ -398,6 +398,8 @@ export const ResearchReportPayloadSchema = z.object({
   gist: z.string().max(400).nullish(),
   sourceCount: z.number().int().min(0),
   citedCount: z.number().int().min(0),
+  /** The cited sources' ids, in order of first citation in the report (the Sources tab numbers them by it). */
+  citedIds: z.array(z.string().regex(/^[0-9a-f]{6,8}$/)).max(200).nullish(),
   openQuestions: z.array(z.string().max(400)).max(10).nullish(),
   status: z.enum(["done", "partial", "stopped"]),
   exhaustedBy: z.enum(RESEARCH_EXHAUSTED_BY).nullish(),

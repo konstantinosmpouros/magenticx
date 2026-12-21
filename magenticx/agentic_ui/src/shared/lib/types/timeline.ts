@@ -439,6 +439,8 @@ export type ResearchReport = {
   gist: string;
   sourceCount: number;
   citedCount: number;
+  /** The cited sources' ids in order of first citation in the report: "[1]" is the first. */
+  citedIds: string[];
   openQuestions: string[];
   /** `partial`: a budget ended the gathering; `stopped`: a hard limit ended the run (the draft is kept). */
   status: "done" | "partial" | "stopped";

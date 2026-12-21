@@ -267,7 +267,7 @@ def build_research_tools(session: ResearchSession, *, files: Any | None) -> list
         session.emit("done", "Report ready", kind="write", force=True)
         session.finished = True
         logger.info("research_finished", "A research finished its report", research_id=session.research_id,
-                    status=status, sources=len(session.sources), cited=cited, tool_calls=session.tool_calls)
+                    status=status, sources=len(session.sources), cited=len(cited), tool_calls=session.tool_calls)
         return ("The report is ready and shown to the user as a document. Reply in two or three sentences: "
                 "the main finding and the most important open question. Do not repeat the report.")
 
