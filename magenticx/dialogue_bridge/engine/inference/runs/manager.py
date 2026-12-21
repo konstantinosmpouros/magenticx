@@ -22,6 +22,7 @@ from engine.agents import model_availability
 from core.logging import get_logger
 from engine.agents.service_urls import build_agent_resume_url, build_agent_stream_url
 from engine.agents.catalog import get_agent_by_id
+from engine.agents.command_agents import pause_limit_seconds
 from engine.inference.event_log import event_log
 from engine.inference.hitl import (
     HitlDecisionQueue,
@@ -255,6 +256,9 @@ class InferenceRunManager(RunLegs):
                     agent = await get_agent_by_id(run.agent_id or conversation.agent_id)
                 agent_url = build_agent_stream_url(agent)
                 resume_url = build_agent_resume_url(agent)
+                # How long a pause on the user may last (plan 06: a hidden agent's
+                # command sets it); None = as long as it takes.
+                pause_limit = await pause_limit_seconds(db, str(user_id), agent)
                 # Deep agents have a per-conversation filesystem; LangGraph
                 # agents do not. Only deep agents get files seeded into input/
                 # and the input/ path references in serialised attachments.
@@ -421,12 +425,16 @@ class InferenceRunManager(RunLegs):
                     # between, so a decision can never slip past the wait.
                     batch = settings.inference.batch_hitl_resume
                     ready = decision_queue.take_ready(runtime.pending_interrupt_ids, batch=batch)
+                    paused_at = time.monotonic()
                     while not ready:
                         resume_event.clear()
                         resume_waiter = asyncio.create_task(resume_event.wait())
+                        # The pause watchdog: the wait ends at the command's pause limit.
+                        left = None if pause_limit is None else max(0.0, pause_limit - (time.monotonic() - paused_at))
                         try:
                             done, _ = await asyncio.wait(
                                 {resume_waiter, cancel_waiter},
+                                timeout=left,
                                 return_when=asyncio.FIRST_COMPLETED,
                             )
                         finally:
@@ -437,6 +445,9 @@ class InferenceRunManager(RunLegs):
                         if cancel_waiter in done:
                             await _mark_run_cancelled(run_id, runtime)
                             await self._publish_snapshot(run_id, "terminal")
+                            return
+                        if not done:
+                            await self._expire_pause(run_id, run_meta, runtime, pause_limit or 0.0)
                             return
                         ready = decision_queue.take_ready(runtime.pending_interrupt_ids, batch=batch)
 
@@ -515,6 +526,29 @@ class InferenceRunManager(RunLegs):
             "events": events,
         }
         await self.publish(run_id, frame)
+
+    async def _expire_pause(
+        self, run_id: str, run_meta: dict[str, Any], runtime: InferenceRunRuntime, seconds: float
+    ) -> None:
+        """Cancel a run whose pause on the user outlived its command's limit (plan 06 §3.4).
+
+        ``BRIDGE_RUN_EXPIRED`` goes into the answer first, so the card says why
+        ("Plan expired — send again") on reload as well as live; the run then
+        ends ``cancelled``, which frees its slot and lets the conversation's
+        queued message start.
+        """
+        marker = runtime.apply_event({
+            "type": "CUSTOM",
+            "name": "BRIDGE_RUN_EXPIRED",
+            "value": {"reason": "pause_timeout", "seconds": int(seconds)},
+            "timestamp": int(time.time() * 1000),
+        })
+        if marker is not None:
+            await self._publish_delta(run_id, run_meta, runtime, [marker])
+        logger.info("inference_run_pause_expired", "A paused run outlived its pause limit and was cancelled",
+                    run_id=run_id, seconds=int(seconds), pending_interrupts=runtime.pending_interrupts)
+        await _mark_run_cancelled(run_id, runtime)
+        await self._publish_snapshot(run_id, "terminal")
 
     async def _fail_run(self, run_id: str, runtime: InferenceRunRuntime, message: str) -> None:
         """Mark the run failed with ``message`` and publish its terminal snapshot."""

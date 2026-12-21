@@ -262,6 +262,28 @@ async def check_build_start(
     await build_limiter.hit(user_id, command=name, limit=limit)
 
 
+async def pause_limit_seconds(db: AsyncSession, user_id: str, agent: AgentTable) -> float | None:
+    """How long a run of ``agent`` may wait on the user before it is cancelled, or ``None``.
+
+    A hidden agent's command sets it (``pause-minutes`` in its COMMAND.md, the
+    catalog's ``pauseSeconds``; plan 06: ``/research``, 30 minutes), so a
+    forgotten question does not hold a run slot forever. Every other agent
+    waits as long as it likes. Fail-open: when the catalog cannot answer,
+    the run waits like any other rather than be cut by an outage.
+    """
+    if not is_hidden_agent(agent):
+        return None
+    try:
+        command = await agent_command_row(db, user_id, agent)
+    except HTTPException:
+        logger.warning("pause_limit_unavailable", "Could not read a hidden agent's pause limit; none applied",
+                       agent_id=getattr(agent, "id", None))
+        return None
+    if command is None or not command.pauseSeconds:
+        return None
+    return float(command.pauseSeconds)
+
+
 def _result_id(answer: MessageTable | None) -> str | None:
     """The newest result id an answer's card events name (``RESULT_EVENTS``), or ``None``."""
     events = answer.raw_events if answer is not None and isinstance(answer.raw_events, list) else []
@@ -326,5 +348,6 @@ __all__ = [
     "command_agent",
     "command_agent_context",
     "is_follow_up",
+    "pause_limit_seconds",
     "route_turn",
 ]

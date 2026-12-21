@@ -587,6 +587,7 @@ Why this matters: every HITL within a single run shares that run's checkpoint `t
 ### Failure modes
 
 - **Cancel during wait** — the `cancel_waiter` wins the race, `_finish_run("cancelled")` runs, terminal Redis event published, the SSE response ends.
+- **Pause past its limit** (plan 06) — a run of a hidden agent whose command sets `pause-minutes` (the catalog's `pauseSeconds`; `/research`: 30 min) waits on the user at most that long, counted from the start of the pause. The wait then times out: the manager appends `CUSTOM BRIDGE_RUN_EXPIRED {reason: "pause_timeout", seconds}` to the answer and ends the run `cancelled`, which frees the conversation's slot. The limit is read once per run (`command_agents.pause_limit_seconds`); every other agent waits as long as it takes, and a catalog outage applies no limit (fail-open). In process: a bridge restart ends the run anyway.
 - **No paused task on the bridge** (e.g., bridge process restart, run already terminated) — `request_resume` returns False, route returns 409.
 - **No pending interrupt on the agents service** — if `aget_state` finds no parked interrupt for the thread (e.g. already drained), `/agents/{slug}/resume` returns 409; `_do_resume` catches it and marks the run failed.
 - **Stale interrupt click** — agents `/resume` returns 409 ("targeted interrupt is no longer pending") if `req.interrupt_id` doesn't match `snapshot.interrupts[0].id`.

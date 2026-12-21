@@ -31,6 +31,9 @@ TOOL_OUTPUT_DELTA_EVENT_TYPE = "TOOL_OUTPUT_DELTA"
 #: replayed like every other CUSTOM event.
 WORKFLOW_BUILD_EVENT_TYPE = "WORKFLOW_BUILD"
 WORKFLOW_DRAFT_EVENT_TYPE = "WORKFLOW_DRAFT"
+#: Deep Research's card (plan 06 §3.6): its progress, and the report it closed.
+RESEARCH_PROGRESS_EVENT_TYPE = "RESEARCH_PROGRESS"
+RESEARCH_REPORT_EVENT_TYPE = "RESEARCH_REPORT"
 
 
 # ------------------------------------------------------------------
@@ -405,3 +408,114 @@ class WorkflowDraftEvent(_CardModel):
     status: Literal["done", "finished_with_issues", "stopped"]
     #: A workflow the user already saved, changed by this build (see ``WorkflowBuildEvent``).
     existing: Optional[bool] = None
+
+
+# ------------------------------------------------------------------
+# Card events: Deep Research's research card (plan 06 §3.6)
+# ------------------------------------------------------------------
+MAX_RESEARCH_PLAN_QUESTIONS = 6
+MAX_RESEARCH_OPEN_QUESTIONS = 10
+MAX_RESEARCH_TIERS = 50
+MAX_RESEARCH_PATH_CHARS = 512
+
+ResearchStage = Literal["clarifying", "waiting", "planning", "searching", "reading", "writing", "done", "failed"]
+ResearchTemplate = Literal["executive_summary", "annotated_bibliography", "comparison_matrix", "decision_memo"]
+ResearchExhaustedBy = Literal["sources", "tool_calls", "time", "tokens"]
+
+
+class ResearchLogLine(_CardModel):
+    """One line of the research's activity log: when (epoch ms), what, and of which kind."""
+
+    ts: int
+    text: str = Field(min_length=1, max_length=MAX_CARD_LOG_CHARS)
+    kind: Literal["clarify", "plan", "search", "read", "note", "write", "budget", "error"] = "note"
+
+
+class ResearchPlanQuestion(_CardModel):
+    """One question of the research plan and how far it got."""
+
+    id: str = Field(max_length=16)
+    text: str = Field(min_length=1, max_length=200)
+    status: Literal["pending", "active", "done", "skipped"] = "pending"
+
+
+class ResearchPlan(_CardModel):
+    """The plan's questions (absent from an event = unchanged) and the user's note on it."""
+
+    questions: List[ResearchPlanQuestion] = Field(default_factory=list, max_length=MAX_RESEARCH_PLAN_QUESTIONS)
+    note: Optional[str] = Field(default=None, max_length=500)
+
+
+class ResearchCounters(_CardModel):
+    """What the research spent so far (sources = distinct pages it was shown)."""
+
+    sources: int = Field(ge=0)
+    tool_calls: int = Field(alias="toolCalls", ge=0)
+    elapsed_s: int = Field(alias="elapsedS", ge=0)
+    output_tokens: int = Field(alias="outputTokens", ge=0)
+
+
+class ResearchLimits(_CardModel):
+    """The run's budget, set by the session from the depth (never by the model)."""
+
+    sources: int = Field(ge=1)
+    tool_calls: int = Field(alias="toolCalls", ge=1)
+    seconds: int = Field(ge=1)
+    output_tokens: int = Field(alias="outputTokens", ge=1)
+
+
+class ResearchSourceTier(_CardModel):
+    """A source's trust tier (sent once per source, the first time it is counted)."""
+
+    id: str = Field(pattern=r"^[0-9a-f]{6,8}$")
+    tier: Literal["primary", "reputable", "other"]
+
+
+class ResearchProgressEvent(_CardModel):
+    """The research card's progress (``RESEARCH_PROGRESS``).
+
+    Sent at every stage change, plan change and gathering call (log-only
+    updates at most every 2 s). ``waitingFor`` says what a ``waiting`` card
+    waits on; ``documentPath`` appears once the report file exists, so the
+    bridge can capture it even when the run is stopped. ``sourceTiers`` is
+    incremental (new sources only); ``blocked`` counts the search hits the
+    user's deny/allow lists dropped.
+    """
+
+    research_id: str = Field(alias="researchId", max_length=64)
+    document_path: Optional[str] = Field(default=None, alias="documentPath", max_length=MAX_RESEARCH_PATH_CHARS)
+    title: Optional[str] = Field(default=None, max_length=120)
+    stage: ResearchStage
+    waiting_for: Optional[Literal["answers", "plan"]] = Field(default=None, alias="waitingFor")
+    log: Optional[ResearchLogLine] = None
+    plan: Optional[ResearchPlan] = None
+    counters: ResearchCounters
+    limits: ResearchLimits
+    depth: Optional[Literal["quick", "standard", "deep"]] = None
+    template: Optional[ResearchTemplate] = None
+    source_tiers: Optional[List[ResearchSourceTier]] = Field(default=None, alias="sourceTiers", max_length=MAX_RESEARCH_TIERS)
+    blocked: Optional[int] = Field(default=None, ge=0)
+    exhausted_by: Optional[ResearchExhaustedBy] = Field(default=None, alias="exhaustedBy")
+    progress: float = Field(ge=0.0, le=1.0)
+
+
+class ResearchReportEvent(_CardModel):
+    """The research's outcome (``RESEARCH_REPORT``): the report the card's tile opens.
+
+    ``status`` is ``done``, ``partial`` (a budget ended the gathering; the
+    report says what is missing) or ``stopped`` (a hard limit ended the run:
+    the draft is kept). A research the user stopped sends none: the UI reads
+    that from the run's own status.
+    """
+
+    research_id: str = Field(alias="researchId", max_length=64)
+    document_path: str = Field(alias="documentPath", min_length=1, max_length=MAX_RESEARCH_PATH_CHARS)
+    title: str = Field(max_length=120)
+    template: ResearchTemplate
+    gist: str = Field(default="", max_length=400)
+    source_count: int = Field(alias="sourceCount", ge=0)
+    cited_count: int = Field(alias="citedCount", ge=0)
+    open_questions: List[str] = Field(default_factory=list, alias="openQuestions", max_length=MAX_RESEARCH_OPEN_QUESTIONS)
+    status: Literal["done", "partial", "stopped"]
+    exhausted_by: Optional[ResearchExhaustedBy] = Field(default=None, alias="exhaustedBy")
+

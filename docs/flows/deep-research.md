@@ -1,0 +1,159 @@
+# Deep Research
+
+Deep Research turns one question into a cited report, in the same conversation. The user arms it from the composer's "+" menu (**Deep research**) or types `/research <question>`; the bridge routes that one turn to the hidden platform agent `deep-research-v1`, which first asks a few drill-down questions, then proposes a plan the user starts, then searches the web with **the user's own web search servers** (an MCP server flagged `web_search`), reads the best sources and writes a Markdown report into the conversation's canvas. The work shows as one live **research card** in the answer, which turns into the report's tile when it is done. It is the second *agent command* after `/workflow` (plan 50 §3.8) and reuses that pattern: a COMMAND.md of `kind: agent`, a budgeted session, card events in `raw_events`, and a follow-up rule that keeps replies to the report on the same agent. Design: plan 06.
+
+---
+
+## Services Involved
+
+```mermaid
+flowchart LR
+    UI["agentic_ui<br/>composer mode, research card"] -->|"send {command: research}"| BR["dialogue_bridge<br/>route_turn, limits, pause watchdog"]
+    BR -->|"/stream, /resume<br/>research_policy, command_target"| AG["agents<br/>deep-research-v1"]
+    AG -->|"web search / page read"| MCP["mcp_gateway egress proxy<br/>→ the user's search server"]
+    AG -->|"report .md"| FS[("agent_runtime<br/>conversation files")]
+    BR -->|"capture at finalize"| DB[("chat_db<br/>canvas document, raw_events")]
+```
+
+---
+
+## The run — full sequence
+
+```mermaid
+sequenceDiagram
+    participant U as User
+    participant UI as Chat UI
+    participant BR as bridge
+    participant DR as deep-research-v1
+    U->>UI: "+" → Deep research, types question
+    UI->>BR: send {command: {name: "research"}}
+    BR->>BR: check_invocation (web search server? 409), 5 runs/hour (429)
+    BR->>DR: /stream (research_policy, locale)
+    DR->>UI: RESEARCH_PROGRESS stage=waiting, waitingFor=answers
+    DR-->>UI: HITL_INTERRUPT ask_user: drill-down questions + depth + format
+    U->>BR: answers (/resume)
+    DR->>UI: RESEARCH_PROGRESS planning → waiting (plan on the card)
+    DR-->>UI: HITL_INTERRUPT ask_user: "Start this research plan?"
+    U->>BR: Start (or Narrow it / Change direction + text)
+    loop until written or budget reached
+        DR->>DR: web search / read (user's MCP tools), research_note
+        DR->>UI: RESEARCH_PROGRESS (log, plan status, counters, tiers) + SOURCES
+    end
+    DR->>DR: write_file /conversation/output/<name>.md, research_finish
+    DR->>UI: RESEARCH_REPORT (tile), RESEARCH_PROGRESS stage=done
+    BR->>BR: finalize: capture the report as a canvas version
+    U->>UI: Open report → canvas
+```
+
+---
+
+## Phase 1 — Starting a research
+
+The command lives in `magenticx/agents/harness/commands/builtin/research/COMMAND.md` (`kind: agent`, `agent: deep-research-v1`, `requires: [web_search]`, `runs-per-hour: 5`, `pause-minutes: 30`). The catalog marks it unavailable (`unavailableCode: "web_search"`) when the user has no runnable MCP server flagged web search; a forced start is a 409 `research_no_web_search`, which the UI turns into a link to Plugins. Every start (and every follow-up, counted under the agent's command) takes one of the user's 5 runs an hour (`agentcmd:research:…` in Redis; 429 with `Retry-After`). The turn runs on the hidden agent; the conversation keeps its own agent.
+
+| Key fact | Value / detail |
+| --- | --- |
+| Entry points | "+" → **Deep research** toggle (chip, `useDeepResearch`), `/research [question]`, or a reply to a research answer (follow-up rule) |
+| One mode at a time | Deep research and Workflow are exclusive (`useComposerCommandModes`) |
+| Limits come from the command | `runsPerHour`, `pauseSeconds` in the catalog row — no slug is hardcoded in the bridge |
+| Run context | `locale` (the fixed questions' language), `research_policy` (Settings → Research), `command_target.result_id` (the report a follow-up revises) |
+
+---
+
+## Phase 2 — Clarifying questions, then a light plan confirm
+
+Like OpenAI's deep research, the agent asks before it spends anything. Both pauses are ordinary `ask_user` interrupts (no new HITL type), raised by **session card tools**, so the fixed parts are machine-readable and never the model's.
+
+| Stage | Tool | What the user sees | Who decides |
+| --- | --- | --- | --- |
+| `clarifying` → `waiting` (answers) | `research_clarify(questions ≤ 3)` | the model's drill-down questions plus two the session appends: **How deep?** (Quick · Standard · Deep) and **Report format** (Executive summary · Annotated bibliography · Comparison matrix · Decision memo) — one panel, ≤ 5 questions | depth → the run's budget and format → the report template are set by the session from the answers (labels in 7 languages, matched in any of them); skipped or unmatched = the user's defaults, else Standard + Executive summary |
+| `planning` → `waiting` (plan) | `research_plan(title, questions ≤ 6, scope)` | the plan on the card, and "Start this research plan?" Start · Narrow it · Change direction (+ own words) | Start or Skip starts it — this approves the run's searches; Narrow / Change / free text sends the note back and the model re-plans (≤ 2 revisions, then the last plan starts with the note) |
+
+Guards (session, not prompt): a search or page read is refused until the plan is started; `research_plan` is refused until the clarifying round is answered (a follow-up revising a report skips clarifying but keeps the plan confirm before any new search); a first reply that would end without asking becomes `research_clarify` with the session's localized opening questions (`must_ask_first`). A run nobody watches (`interactive: false`) gets no `research_clarify` and its plan starts as proposed.
+
+---
+
+## Phase 3 — Gathering, within a budget
+
+The agent's only outside tools are the user's web search tools (the MCP tools of servers flagged `web_search`, bound with no approval gate). `SourcesMiddleware` marks each result's pages with `[src:ID]` and emits `SOURCES`; `ResearchLedgerMiddleware` (outside it) adds them to the run's source ledger with a trust tier and writes the card's log line. The budget is `BuildBudgetMiddleware` over the `ResearchSession`:
+
+| Preset | Sources | Searches + reads | Working time | Output tokens |
+| --- | --- | --- | --- | --- |
+| Quick | 10 | 25 | 3 min | 30 k |
+| Standard | 25 | 60 | 8 min | 60 k |
+| Deep | 50 | 120 | 15 min | 120 k |
+
+Each clamped to `RESEARCH_MAX_*` ([configuration](../architecture/configuration.md#deep-research-researchsettings)). Only the gathering calls count as tool calls; every call of the run is still capped at twice that plus 20. The pauses do not count as time. When a budget is reached the card shows "… budget reached · writing the report" (`exhaustedBy`), searches are refused with "write the report now", and only `read_file` / `write_file` / `edit_file` / `research_note` / `research_finish` still run; the hard stop comes 8 calls or ×1.25 the time later and keeps the draft as a `stopped` report.
+
+| Key fact | Value / detail |
+| --- | --- |
+| Ask rounds | 5 at most (clarify 1 + plan 1 + 2 revisions + 1 refused spare); `BudgetedBuild.pausing_tools` = `research_clarify`, `research_plan` |
+| Sources | distinct source ids (one per normalised URL) the `SOURCES` stamps named |
+| Card throttle | log-only `RESEARCH_PROGRESS` at most every 2 s; stage, plan and waiting changes always go |
+
+---
+
+## Phase 4 — The source policy (Settings → Research)
+
+The user's research preferences (`user_preferences.research`, own route `GET/PUT /v1/preferences/{user_id}/research`) travel in the run context as `research_policy` and are re-validated by the agents service (`harness/tools/deep_research/policy.py`): a malformed policy falls back to neutral defaults, but a readable deny list is never dropped.
+
+| Control | Enforcement | Where |
+| --- | --- | --- |
+| Deny domains | **Enforced**: a read of a denied URL is refused before it is sent; denied hits are dropped from search results before any source id is minted (the card's "Blocked n") | `ResearchPolicyMiddleware`, directly inside `SourcesMiddleware` |
+| Allow domains | Enforced the same way when non-empty: only those domains and their subdomains | same |
+| Prefer primary | Hint: a prompt section, and the tiers on the Sources tab | `ResearchFormatMiddleware` |
+| Trust tier | `primary` (allow list, `.gov`/`.edu`/`.int` and national equivalents, EU and UN bodies, DOIs, standards bodies), `reputable` (a curated list of publishers, journals, reference works), `other` | `harness/tools/deep_research/trust.py` |
+
+Hostnames are normalised before matching (IDNA, case, trailing dot, `www.`, credentials, port); a domain covers its subdomains, never a look-alike suffix. Only result shapes the source readers know (JSON objects with a link, `Title:`/`URL:` blocks) are filtered; anything else passes untouched. Logs carry counts only — never URLs or search terms.
+
+---
+
+## Phase 5 — The report
+
+The agent writes Markdown with deepagents' file tools, which permission rules confine to `/conversation/output/` (read also `/large_tool_results/`, where a long page is offloaded; everything else denied). `SourcesMiddleware` turns every `[src:ID]` in the text into a markdown link to the page (unknown ids dropped). `research_finish(path, title, gist, open_questions)` checks the file exists, appends an `## Open questions` section when it has none, counts the cited ledger sources and emits `RESEARCH_REPORT`. The report format (one of four prompt modules in `deep_agents/deep_research/templates/`) is appended to the system prompt once chosen.
+
+The bridge captures the report like a presented file: `RESEARCH_PROGRESS` / `RESEARCH_REPORT` `documentPath` (a `.md` under `/conversation/output/`, checked by `is_report_document_path`) registers it on the run (`REPORT_CARD_EVENTS`), so `_finish_run` stores it as a canvas document version — also when the user stops the run mid-way (the draft is kept). A follow-up reply names the same path (`RESULT_EVENTS` → `command_target.result_id`), so edits land as new versions of the same document.
+
+---
+
+## Phase 6 — The research card (UI)
+
+One `research` block per answer, folded from the card events (`foldResearchProgress` / `foldResearchReport`); the answer's search and read steps are hidden under it and feed its details panel instead.
+
+| State | Card |
+| --- | --- |
+| clarifying / waiting / planning | stage label with shimmer, the plan's questions as they come |
+| searching / reading / writing | plan rows with status, the last log lines sliding in, source favicons, budget meters, animated progress, Stop |
+| done / partial / stopped | morphs into the report tile: title, gist, counts, open questions, Open report |
+| failed / expired | Failed + Retry; "Plan expired — send again" after `BRIDGE_RUN_EXPIRED` |
+
+The details sheet (right, bottom sheet on a phone) has Overview · Plan · Activity · Sources · Budget tabs. Motion uses transform and opacity only, ≤ 400 ms, and stops under reduced motion.
+
+---
+
+## Sharp edges
+
+- **Pause expiry.** A research waiting on the user longer than its `pause-minutes` (30) is cancelled by the bridge's run manager, which first appends `BRIDGE_RUN_EXPIRED {reason: "pause_timeout", seconds}` ([inference-streaming § Failure modes](inference-streaming.md#failure-modes)). In process: a bridge restart ends the run anyway.
+- **Sessions are in-process.** The run's `ResearchSession` (counters, plan, ledger) is kept in the agents process by run id, shared by the run's legs. An agents restart mid-run fails the run like any chat turn; the report keeps its last captured version.
+- **Untrusted pages.** Search results are data: the prompt says so, the agent has no side-effecting tools, and writes only under `/conversation/output/`. The report is the user's to review.
+- **Stopped by the user** sends no `RESEARCH_REPORT`; the UI reads "stopped" from the run's status, and the draft (if written) is captured.
+- **Eval set.** `tests/agents/evals/deep_research/` holds the gated eval cases (they spend real model money: run only on purpose).
+
+---
+
+## File map
+
+| Concern | File |
+| --- | --- |
+| The command | [`agents/harness/commands/builtin/research/COMMAND.md`](../../magenticx/agents/harness/commands/builtin/research/COMMAND.md) |
+| The agent, slot, prompt, report formats | [`agents/deep_agents/deep_research/`](../../magenticx/agents/deep_agents/deep_research/) |
+| Session, card tools, presets, labels, policy, trust | [`agents/harness/tools/deep_research/`](../../magenticx/agents/harness/tools/deep_research/) |
+| Ledger, policy and format middlewares | [`agents/harness/middlewares/research.py`](../../magenticx/agents/harness/middlewares/research.py) |
+| Budget (pausing tools, hooks) | [`agents/harness/middlewares/build_budget.py`](../../magenticx/agents/harness/middlewares/build_budget.py) |
+| Card events | [`agents/harness/agui/events.py`](../../magenticx/agents/harness/agui/events.py), [`cards.py`](../../magenticx/agents/harness/agui/cards.py) |
+| Platform ceilings | [`agents/core/settings.py`](../../magenticx/agents/core/settings.py) `ResearchSettings` |
+| Limits, follow-up target, pause limit | [`dialogue_bridge/engine/agents/command_agents.py`](../../magenticx/dialogue_bridge/engine/agents/command_agents.py) |
+| Report capture | [`dialogue_bridge/engine/inference/runs/runtime.py`](../../magenticx/dialogue_bridge/engine/inference/runs/runtime.py) |
+| Pause watchdog | [`dialogue_bridge/engine/inference/runs/manager.py`](../../magenticx/dialogue_bridge/engine/inference/runs/manager.py) |
+| Composer mode | [`agentic_ui/src/features/chat/hooks/useDeepResearch.ts`](../../magenticx/agentic_ui/src/features/chat/hooks/useDeepResearch.ts) |
+| Tests | `tests/agents/test_deep_research.py`, `tests/dialogue_bridge/inference/test_research_runs.py`, `tests/dialogue_bridge/agents/test_command_agents.py` |

@@ -1,17 +1,20 @@
 """Hard limits for an agent command's build, enforced in the harness (plan 50 §3.8).
 
-An agent command's agent (the Workflow builder today, Deep Research and
-``/plan`` later) works in one bounded loop: ask a little, build, check, finish.
+An agent command's agent (the Workflow builder and Deep Research; ``/plan``
+later) works in one bounded loop: ask a little, build, check, finish.
 The prompt asks for that loop; this middleware makes sure of it, whatever the
 model does:
 
 =====================  ======================================================
 tool calls             counted per distinct call id (a call re-run on a
                        ``/resume`` counts once)
-ask rounds             each ``ask_user`` call is one round; past the limit
-                       the call is refused and the model is told to assume
-wall clock             only the time the agent works counts: a pause on
-                       ``ask_user`` or on an approval gate (waiting for
+ask rounds             each call of a pausing tool (``ask_user``, or one of
+                       the session's ``pausing_tools`` such as Deep
+                       Research's clarify and plan confirms) is one round;
+                       past the limit the call is refused and the model is
+                       told to assume
+wall clock             only the time the agent works counts: a pause on a
+                       pausing tool or on an approval gate (waiting for
                        the user) does not
 output tokens          the model's ``usage_metadata.output_tokens``, summed
 =====================  ======================================================
@@ -28,9 +31,15 @@ asks the model to do this itself; this is the guarantee, once per build.
 A tool that raises counts as an error of the build (:attr:`BudgetedBuild.errors`),
 so a build that ends empty because of it reads as failed, not as answered.
 
+What a "tool call" is, is the session's: by default every distinct call, but
+a session may count only some (:attr:`BudgetedBuild.tool_calls`, fed by
+:meth:`BudgetedBuild.on_tool_call` for each call that passed the budget) —
+Deep Research counts its searches and page reads, not its own bookkeeping.
+
 **Soft limit** (any budget reached): every tool but the session's terminal
-ones (the finish call) is refused with "finish now", so the model wraps up on
-its own. **Hard limit** (calls past the soft limit by ``hard_extra_calls``,
+ones (the finish call) is refused with the session's "finish now"
+(:meth:`BudgetedBuild.soft_refusal`, announced once through
+:meth:`BudgetedBuild.on_budget_spent`), so the model wraps up on its own. **Hard limit** (calls past the soft limit by ``hard_extra_calls``,
 time past it by ``hard_time_factor``, or the token cap): before the next model
 call the session is stopped (:meth:`BudgetedBuild.force_stop`) and the run
 ends with the session's closing text — no further model call is made.
@@ -95,8 +104,10 @@ class BudgetedBuild(ABC):
 
     #: Tools still allowed once the budget is spent (the finish call).
     terminal_tools: frozenset[str] = frozenset()
-    #: The tool that pauses the build on a question.
+    #: The tool that pauses the build on a question (and that the forced opening questions call).
     ask_tool: str = "ask_user"
+    #: More tools that pause the run on the user the same way (each call is an ask round).
+    pausing_tools: frozenset[str] = frozenset()
     #: Tools behind an approval gate (LangChain's ``HumanInTheLoopMiddleware``, which
     #: pauses in ``after_model``, before the tools run): the clock stops for the wait.
     approval_tools: frozenset[str] = frozenset()
@@ -151,7 +162,24 @@ class BudgetedBuild(ABC):
             return "tokens"
         return None
 
+    def is_pausing(self, name: str | None) -> bool:
+        """Whether a tool pauses the run on the user (an ask round, clock stopped while it waits)."""
+        return bool(name) and (name == self.ask_tool or name in self.pausing_tools)
+
     # -- the build's own behaviour ----------------------------------------
+    def on_tool_call(self, name: str, call_id: str) -> None:
+        """A non-pausing call passed the budget and is about to run (first time only)."""
+        return None
+
+    def soft_refusal(self, spent: str) -> str:
+        """What a call refused at the soft limit returns to the model."""
+        finish = " or ".join(sorted(self.terminal_tools)) or "finishing"
+        return f"The build's budget is spent ({spent}). Call {finish} now."
+
+    async def on_budget_spent(self, spent: str) -> None:
+        """A call was refused at the soft limit (the card may say so)."""
+        return None
+
     @abstractmethod
     async def on_ask(self) -> None:
         """The agent is asking the user (the card shows it)."""
@@ -267,15 +295,15 @@ class BuildBudgetMiddleware(AgentMiddleware):
         if first:
             session.call_ids.add(call_id)
 
-        if name == session.ask_tool:
+        if session.is_pausing(name):
             resuming = session.paused  # the same call, re-run on /resume with the user's answer
             if resuming:
                 session.start_leg()
             elif first:
                 if session.ask_rounds >= session.limits.max_ask_rounds:
                     return _refusal(request, (
-                        "No more questions: you already asked the user twice. Continue with "
-                        "reasonable assumptions and list them when you finish."
+                        f"No more questions: you already asked the user {session.ask_rounds} times. "
+                        "Continue with reasonable assumptions and list them when you finish."
                     ))
                 session.ask_ids.add(call_id)
             if not resuming:
@@ -291,10 +319,12 @@ class BuildBudgetMiddleware(AgentMiddleware):
             return result
 
         if spent is not None and name not in session.terminal_tools:
-            finish = " or ".join(sorted(session.terminal_tools)) or "finishing"
-            return _refusal(request, f"The build's budget is spent ({spent}). Call {finish} now.")
+            await session.on_budget_spent(spent)
+            return _refusal(request, session.soft_refusal(spent))
         if session.leg_started is None:
             session.start_leg()  # back from an approval gate's wait
+        if first:
+            session.on_tool_call(str(name or ""), call_id)
         try:
             return await handler(request)
         except GraphBubbleUp:

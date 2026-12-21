@@ -8,6 +8,7 @@ from copy import deepcopy
 from typing import Any
 from core.settings import settings
 from core.logging import get_logger
+from engine.inference.output_capture import DOCUMENT_SUFFIX, OUTPUT_PREFIX, SOURCE_PATH_MAX_CHARS
 from schema.base import CONTEXT_PARTS
 from utils.pricing import call_cost_micros
 
@@ -102,6 +103,19 @@ _TEXT_DELTA_TYPES = {"TEXT_MESSAGE_CHUNK", "TEXT_MESSAGE_CONTENT"}
 #: output pieces, which its ``TOOL_CALL_RESULT`` replaces (keeping them would
 #: store the output twice and bloat every replay).
 LIVE_ONLY_EVENTS = {"TOOL_OUTPUT_DELTA"}
+
+#: Card events that name the report their agent writes (plan 06): the run
+#: captures that document at finalize as if it had been presented.
+REPORT_CARD_EVENTS = frozenset({"RESEARCH_PROGRESS", "RESEARCH_REPORT"})
+
+
+def is_report_document_path(path: str) -> bool:
+    """Whether ``path`` may be captured as a report: a ``.md`` under output/, bounded, no ``..``."""
+    return (
+        path.startswith(OUTPUT_PREFIX) and path.endswith(DOCUMENT_SUFFIX)
+        and len(path) <= SOURCE_PATH_MAX_CHARS and ".." not in path.split("/")
+        and "\\" not in path and "\x00" not in path
+    )
 
 
 def is_live_only(event: dict[str, Any]) -> bool:
@@ -436,6 +450,26 @@ class InferenceRunRuntime:
         ]
         self.presented_artifacts.append(entry)
 
+    def _register_report_document(self, value: Any) -> None:
+        """Record the report a research card event names as a presented document.
+
+        Only a canvas document path qualifies (a ``.md`` file under
+        ``/conversation/output/``, no ``..``); anything else on the event is
+        ignored, and the agents service checks the path again when the bridge
+        asks it for the file at finalize.
+        """
+        if not isinstance(value, dict):
+            return
+        path = value.get("documentPath")
+        if not isinstance(path, str) or not is_report_document_path(path):
+            return
+        self._register_presented_artifact({
+            "artifact_id": value.get("researchId"),
+            "path": path,
+            "title": str(value.get("title") or "")[:120],
+            "summary": None,
+        })
+
     def resolve_interrupt(self, interrupt_id: Any) -> None:
         token = str(interrupt_id) if interrupt_id is not None else None
         if token and token in self.pending_interrupt_ids:
@@ -524,6 +558,11 @@ class InferenceRunRuntime:
                 # event flow into raw_events unchanged — the UI renders it as a
                 # live artifact card (Phase 2) and it must survive reconnection.
                 self._register_presented_artifact(value)
+            elif name in REPORT_CARD_EVENTS:
+                # A research card names its report (plan 06): captured like a
+                # presented file, so the canvas keeps every version — and the
+                # draft too when the user stops the run before it is finished.
+                self._register_report_document(value)
             elif name == "CHECKPOINT_COMMITTED":
                 # Internal bridge<->agent metadata: capture the durable head but
                 # do NOT persist it into raw_events (it is not a render event,

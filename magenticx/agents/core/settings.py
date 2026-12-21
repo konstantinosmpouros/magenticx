@@ -958,6 +958,22 @@ class SteeringSettings(BaseSettings):
     claim_timeout_seconds: float = Field(3.0, gt=0, le=30, validation_alias="STEERING_CLAIM_TIMEOUT_SECONDS")
 
 
+class ResearchSettings(BaseSettings):
+    """Platform ceilings of a Deep Research run (plan 06 §3.5).
+
+    The depth the user picks sets a run's budget (Quick, Standard, Deep in
+    ``harness.tools.deep_research.presets``); every preset is clamped to these,
+    so an operator can lower all of them without a code change. The defaults
+    are the Deep preset's own values, so they change nothing.
+    """
+    model_config = _BASE_MODEL_CONFIG
+
+    max_sources: int = Field(50, ge=1, le=200, validation_alias="RESEARCH_MAX_SOURCES")
+    max_tool_calls: int = Field(120, ge=1, le=500, validation_alias="RESEARCH_MAX_TOOL_CALLS")
+    max_seconds: int = Field(900, ge=30, le=3600, validation_alias="RESEARCH_MAX_SECONDS")
+    max_output_tokens: int = Field(120_000, ge=1_000, le=500_000, validation_alias="RESEARCH_MAX_OUTPUT_TOKENS")
+
+
 # ---------------------------------------------------------------------------
 # Top-level settings
 # ---------------------------------------------------------------------------
@@ -987,6 +1003,7 @@ class Settings(BaseSettings):
     async_tasks: AsyncTasksSettings = Field(default_factory=AsyncTasksSettings)
     steering: SteeringSettings = Field(default_factory=SteeringSettings)
     langfuse: LangfuseSettings = Field(default_factory=LangfuseSettings)
+    research: ResearchSettings = Field(default_factory=ResearchSettings)
 
     @model_validator(mode="after")
     def _require_proxy_secret(self) -> "Settings":

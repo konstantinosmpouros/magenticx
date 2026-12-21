@@ -45,7 +45,8 @@ def test_the_contract_covers_the_inference_hops(contracts):
 
 def test_the_event_schema_names_every_card_event(contracts):
     defs = contracts.export_agui_events()["$defs"]
-    for name in ("TokenUsageEvent", "HITLInterruptEvent", "WorkflowBuildEvent", "WorkflowDraftEvent"):
+    for name in ("TokenUsageEvent", "HITLInterruptEvent", "WorkflowBuildEvent", "WorkflowDraftEvent",
+                 "ResearchProgressEvent", "ResearchReportEvent"):
         assert name in defs
     # The context breakdown rides TOKEN_USAGE (the context panel reads it).
     assert "context_breakdown" in defs["TokenUsageEvent"]["properties"]

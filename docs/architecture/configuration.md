@@ -624,6 +624,17 @@ The three LangGraph workflow agents (HR, Orthodox, Retail) and their `HR_*` / `O
 
 A 429 with code `insufficient_quota` (the account is out of credit) is never retried. Re-issuing is safe, because a 429 is refused before any token streams. Each retry logs `model_call_rate_limited`. The run emits nothing while it waits, but the bridge's stream keeps heartbeating.
 
+### Deep Research (`ResearchSettings`)
+
+Platform ceilings of a `/research` run (plan 06, [deep-research](../flows/deep-research.md)). The depth the user picks (Quick 10 sources / 25 searches and reads / 3 min / 30 k output tokens, Standard 25 / 60 / 8 min / 60 k, Deep 50 / 120 / 15 min / 120 k) sets the run's budget; every preset is clamped to these, so lowering one caps all depths at once. The defaults are the Deep preset's own values.
+
+| Env var | Default | What it does |
+| --- | --- | --- |
+| `RESEARCH_MAX_SOURCES` | `50` (1–200) | Most distinct pages (normalised URLs) one research may gather. |
+| `RESEARCH_MAX_TOOL_CALLS` | `120` (1–500) | Most searches and page reads (the research's own card and file tools are not counted). |
+| `RESEARCH_MAX_SECONDS` | `900` (30–3600) | Most working time; the pauses on the user do not count. |
+| `RESEARCH_MAX_OUTPUT_TOKENS` | `120000` (1 000–500 000) | Most output tokens of the run's model calls. |
+
 ### Remote skill sources (`RemoteSkillsSettings`)
 
 The skill catalogue is the allowlisted remote sources, indexed daily (see [remote-skills](../flows/remote-skills.md)). The **sources themselves are not configurable** — the allowlist is security policy and lives in code (`harness/skill_registry/remote/sources.py`), because an env-editable source URL would be an SSRF lever.

@@ -1,7 +1,7 @@
 """Card events: one live card in an answer, fed by an agent's own tools (plan 50 §3.8).
 
-An agent command's agent (the Workflow builder today; Deep Research and
-``/plan`` later) shows its work as a **card** rather than as tool cards: a
+An agent command's agent (the Workflow builder and Deep Research; ``/plan``
+later) shows its work as a **card** rather than as tool cards: a
 stage, a log, a small picture of what it is making, then a tile to open the
 result. Its tools and middleware write a card event to LangGraph's stream
 writer as ``{CARD_EVENT_KEY: {"name", "value"}}``; the normalizer
@@ -23,8 +23,12 @@ from pydantic import BaseModel, ValidationError
 
 from core.logging import get_logger
 from harness.agui.events import (
+    RESEARCH_PROGRESS_EVENT_TYPE,
+    RESEARCH_REPORT_EVENT_TYPE,
     WORKFLOW_BUILD_EVENT_TYPE,
     WORKFLOW_DRAFT_EVENT_TYPE,
+    ResearchProgressEvent,
+    ResearchReportEvent,
     WorkflowBuildEvent,
     WorkflowDraftEvent,
 )
@@ -96,6 +100,8 @@ def read_card_event(payload: Any) -> tuple[str, dict[str, Any]] | None:
 
 register_card_event(WORKFLOW_BUILD_EVENT_TYPE, WorkflowBuildEvent)
 register_card_event(WORKFLOW_DRAFT_EVENT_TYPE, WorkflowDraftEvent)
+register_card_event(RESEARCH_PROGRESS_EVENT_TYPE, ResearchProgressEvent)
+register_card_event(RESEARCH_REPORT_EVENT_TYPE, ResearchReportEvent)
 
 
 __all__ = [

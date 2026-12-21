@@ -535,6 +535,486 @@
       "title": "RenderChartEvent",
       "type": "object"
     },
+    "ResearchCounters": {
+      "additionalProperties": false,
+      "description": "What the research spent so far (sources = distinct pages it was shown).",
+      "properties": {
+        "sources": {
+          "minimum": 0,
+          "title": "Sources",
+          "type": "integer"
+        },
+        "toolCalls": {
+          "minimum": 0,
+          "title": "Toolcalls",
+          "type": "integer"
+        },
+        "elapsedS": {
+          "minimum": 0,
+          "title": "Elapseds",
+          "type": "integer"
+        },
+        "outputTokens": {
+          "minimum": 0,
+          "title": "Outputtokens",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "sources",
+        "toolCalls",
+        "elapsedS",
+        "outputTokens"
+      ],
+      "title": "ResearchCounters",
+      "type": "object"
+    },
+    "ResearchLimits": {
+      "additionalProperties": false,
+      "description": "The run's budget, set by the session from the depth (never by the model).",
+      "properties": {
+        "sources": {
+          "minimum": 1,
+          "title": "Sources",
+          "type": "integer"
+        },
+        "toolCalls": {
+          "minimum": 1,
+          "title": "Toolcalls",
+          "type": "integer"
+        },
+        "seconds": {
+          "minimum": 1,
+          "title": "Seconds",
+          "type": "integer"
+        },
+        "outputTokens": {
+          "minimum": 1,
+          "title": "Outputtokens",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "sources",
+        "toolCalls",
+        "seconds",
+        "outputTokens"
+      ],
+      "title": "ResearchLimits",
+      "type": "object"
+    },
+    "ResearchLogLine": {
+      "additionalProperties": false,
+      "description": "One line of the research's activity log: when (epoch ms), what, and of which kind.",
+      "properties": {
+        "ts": {
+          "title": "Ts",
+          "type": "integer"
+        },
+        "text": {
+          "maxLength": 300,
+          "minLength": 1,
+          "title": "Text",
+          "type": "string"
+        },
+        "kind": {
+          "default": "note",
+          "enum": [
+            "clarify",
+            "plan",
+            "search",
+            "read",
+            "note",
+            "write",
+            "budget",
+            "error"
+          ],
+          "title": "Kind",
+          "type": "string"
+        }
+      },
+      "required": [
+        "ts",
+        "text"
+      ],
+      "title": "ResearchLogLine",
+      "type": "object"
+    },
+    "ResearchPlan": {
+      "additionalProperties": false,
+      "description": "The plan's questions (absent from an event = unchanged) and the user's note on it.",
+      "properties": {
+        "questions": {
+          "items": {
+            "$ref": "#/$defs/ResearchPlanQuestion"
+          },
+          "maxItems": 6,
+          "title": "Questions",
+          "type": "array"
+        },
+        "note": {
+          "anyOf": [
+            {
+              "maxLength": 500,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Note"
+        }
+      },
+      "title": "ResearchPlan",
+      "type": "object"
+    },
+    "ResearchPlanQuestion": {
+      "additionalProperties": false,
+      "description": "One question of the research plan and how far it got.",
+      "properties": {
+        "id": {
+          "maxLength": 16,
+          "title": "Id",
+          "type": "string"
+        },
+        "text": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Text",
+          "type": "string"
+        },
+        "status": {
+          "default": "pending",
+          "enum": [
+            "pending",
+            "active",
+            "done",
+            "skipped"
+          ],
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "text"
+      ],
+      "title": "ResearchPlanQuestion",
+      "type": "object"
+    },
+    "ResearchProgressEvent": {
+      "additionalProperties": false,
+      "description": "The research card's progress (``RESEARCH_PROGRESS``).\n\nSent at every stage change, plan change and gathering call (log-only\nupdates at most every 2 s). ``waitingFor`` says what a ``waiting`` card\nwaits on; ``documentPath`` appears once the report file exists, so the\nbridge can capture it even when the run is stopped. ``sourceTiers`` is\nincremental (new sources only); ``blocked`` counts the search hits the\nuser's deny/allow lists dropped.",
+      "properties": {
+        "researchId": {
+          "maxLength": 64,
+          "title": "Researchid",
+          "type": "string"
+        },
+        "documentPath": {
+          "anyOf": [
+            {
+              "maxLength": 512,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Documentpath"
+        },
+        "title": {
+          "anyOf": [
+            {
+              "maxLength": 120,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Title"
+        },
+        "stage": {
+          "enum": [
+            "clarifying",
+            "waiting",
+            "planning",
+            "searching",
+            "reading",
+            "writing",
+            "done",
+            "failed"
+          ],
+          "title": "Stage",
+          "type": "string"
+        },
+        "waitingFor": {
+          "anyOf": [
+            {
+              "enum": [
+                "answers",
+                "plan"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Waitingfor"
+        },
+        "log": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ResearchLogLine"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "plan": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ResearchPlan"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "counters": {
+          "$ref": "#/$defs/ResearchCounters"
+        },
+        "limits": {
+          "$ref": "#/$defs/ResearchLimits"
+        },
+        "depth": {
+          "anyOf": [
+            {
+              "enum": [
+                "quick",
+                "standard",
+                "deep"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Depth"
+        },
+        "template": {
+          "anyOf": [
+            {
+              "enum": [
+                "executive_summary",
+                "annotated_bibliography",
+                "comparison_matrix",
+                "decision_memo"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Template"
+        },
+        "sourceTiers": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/ResearchSourceTier"
+              },
+              "maxItems": 50,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Sourcetiers"
+        },
+        "blocked": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Blocked"
+        },
+        "exhaustedBy": {
+          "anyOf": [
+            {
+              "enum": [
+                "sources",
+                "tool_calls",
+                "time",
+                "tokens"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Exhaustedby"
+        },
+        "progress": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Progress",
+          "type": "number"
+        }
+      },
+      "required": [
+        "researchId",
+        "stage",
+        "counters",
+        "limits",
+        "progress"
+      ],
+      "title": "ResearchProgressEvent",
+      "type": "object"
+    },
+    "ResearchReportEvent": {
+      "additionalProperties": false,
+      "description": "The research's outcome (``RESEARCH_REPORT``): the report the card's tile opens.\n\n``status`` is ``done``, ``partial`` (a budget ended the gathering; the\nreport says what is missing) or ``stopped`` (a hard limit ended the run:\nthe draft is kept). A research the user stopped sends none: the UI reads\nthat from the run's own status.",
+      "properties": {
+        "researchId": {
+          "maxLength": 64,
+          "title": "Researchid",
+          "type": "string"
+        },
+        "documentPath": {
+          "maxLength": 512,
+          "minLength": 1,
+          "title": "Documentpath",
+          "type": "string"
+        },
+        "title": {
+          "maxLength": 120,
+          "title": "Title",
+          "type": "string"
+        },
+        "template": {
+          "enum": [
+            "executive_summary",
+            "annotated_bibliography",
+            "comparison_matrix",
+            "decision_memo"
+          ],
+          "title": "Template",
+          "type": "string"
+        },
+        "gist": {
+          "default": "",
+          "maxLength": 400,
+          "title": "Gist",
+          "type": "string"
+        },
+        "sourceCount": {
+          "minimum": 0,
+          "title": "Sourcecount",
+          "type": "integer"
+        },
+        "citedCount": {
+          "minimum": 0,
+          "title": "Citedcount",
+          "type": "integer"
+        },
+        "openQuestions": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 10,
+          "title": "Openquestions",
+          "type": "array"
+        },
+        "status": {
+          "enum": [
+            "done",
+            "partial",
+            "stopped"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "exhaustedBy": {
+          "anyOf": [
+            {
+              "enum": [
+                "sources",
+                "tool_calls",
+                "time",
+                "tokens"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Exhaustedby"
+        }
+      },
+      "required": [
+        "researchId",
+        "documentPath",
+        "title",
+        "template",
+        "sourceCount",
+        "citedCount",
+        "status"
+      ],
+      "title": "ResearchReportEvent",
+      "type": "object"
+    },
+    "ResearchSourceTier": {
+      "additionalProperties": false,
+      "description": "A source's trust tier (sent once per source, the first time it is counted).",
+      "properties": {
+        "id": {
+          "pattern": "^[0-9a-f]{6,8}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "tier": {
+          "enum": [
+            "primary",
+            "reputable",
+            "other"
+          ],
+          "title": "Tier",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "tier"
+      ],
+      "title": "ResearchSourceTier",
+      "type": "object"
+    },
     "Source": {
       "additionalProperties": false,
       "description": "One web page a tool returned, ready to cite. See the module docstring.",
