@@ -315,7 +315,7 @@ The per-user secrets store (plan 46 Part A): MCP tokens, custom-header keys, OAu
 
 | Env var | Default | What it does |
 | --- | --- | --- |
-| `USER_SECRETS_KMS_KEY_ID` | `""` | The KMS key that generates and wraps every secret's data key (`DenisUserSecretsKey` on Dennis; `dev` locally with `KMS_BACKEND=file`). Optional on purpose: unset, the bridge still boots and every secret write or open fails closed with 503 `secrets_unavailable`. The `file` backend is refused at use (not at boot) unless `APP_ENV` is `development` or `test`. |
+| `USER_SECRETS_KMS_KEY_ID` | `""` | The KMS key that generates and wraps every secret's data key (`DenisUserSecretsKey` on Dennis; unset locally = the dev key under `KMS_BACKEND=file`). Optional on purpose: unset, the bridge still boots and every secret write or open fails closed with 503 `secrets_unavailable`. The `file` backend is refused at use (not at boot) unless `APP_ENV` is `development` or `test`. |
 | `USER_SECRETS_KMS_KEY_VERSION` | `1` | The label stored with each wrapped data key (1–255 characters; on Dennis the key's current version OCID). OCI does not report which version wrapped a key, so after a rotation the operator sets the new label and releases; the maintenance loop re-wraps every row still on the old one. Rotate first, relabel second. |
 | `USER_SECRETS_OPEN_LIMIT_PER_PURPOSE` | `60` | Opens per minute per (user, secret purpose). Past it: 429 `secrets_rate_limited`. |
 | `USER_SECRETS_OPEN_LIMIT_PER_USER` | `300` | Opens per minute per user. |
@@ -716,9 +716,14 @@ No env vars: configured by the baked-in [smokescreen.yaml](../../magenticx/mcp_g
 
 The sandbox runner and the monitoring stack are separate repositories and are configured there: [sandbox](https://github.com/konstantinosmpouros/sandbox), [monitoring](https://github.com/konstantinosmpouros/monitoring). mAgenticX only points at the first, through `SANDBOX_RUNNER_URL` on agents (above). Monitoring needs nothing from it except `LOG_FORMAT=json`. The Docker MCP Gateway sibling is retired (plan 46): MCP traffic goes through the `mcp_gateway` service above.
 
-### `.env.example` — MCP section
+### Local compose and `.env.example` — only the big settings
 
-`magenticx/.env` holds no MCP value: there are no built-in MCP servers, so the platform has no MCP key (every server is one a user added, its key in `user_secrets`; a user who wants Tavily adds it as a custom server with their own key). `MCP_GATEWAY_URL` left the "Sibling services" section: the local compose sets `http://mcp_gateway:4750` itself, and `USER_SECRETS_KMS_KEY_ID=dev` / `USER_SECRETS_KMS_KEY_VERSION=1` on the bridge use the same `KMS_DEV_KEY` as every other local KMS key.
+The local `docker-compose.yaml` passes a service only what differs from its `core/settings.py` default or has no safe default: secrets and keys, the database URLs, the local plain-HTTP peer URLs (the defaults are Dennis' `https://`), the key and signing backends, the Entra values, the sandbox runner URL and `LOG_FORMAT`. Everything else (ports, Redis URL, limits, timeouts, `LANGGRAPH_STRICT_MSGPACK`, …) is the settings default. `magenticx/.env.example` lists exactly what the compose reads from `.env`, one section per concern (Secrets, Database, Redis, Keys, Sign-in, Sibling services, Logging).
+
+- **No key ids locally.** With `KMS_BACKEND=file` an unset `<NAME>_KMS_KEY_ID`, `PARKED_TOKEN_KMS_KEY_ID` or `USER_SECRETS_KMS_KEY_ID` means the one dev key (`core/vendors/keys/config.py` → `key_id()`, `dev`): that backend ignores ids. Any other backend still refuses an unset id.
+- **One IdP by default.** The base compose passes only `ENTRA_*`; `IDENTITY_PROVIDERS` is its default `entra`. Other IdPs come with an override that sets `IDENTITY_PROVIDERS` and their `OIDC_<ID>_*` (`dev/idp/`, `dev/cloud/`).
+- **No MCP value.** There are no built-in MCP servers, so the platform has no MCP key; the compose sets `MCP_GATEWAY_URL=http://mcp_gateway:4750` itself.
+- **Dennis** follows the same rule: `docker-compose-denis.yaml` drops values equal to the defaults (`RAG_HOST`, `RAG_PORT`, `LANGGRAPH_STRICT_MSGPACK`, `SESSION_SIGNING_ACTIVE_KID`, `SESSION_SIGNING_PUBLIC_KEYS_DIR`) but keeps `SESSION_SIGNING_BACKEND=oci` explicit, pinned by a test.
 
 ---
 
@@ -735,7 +740,7 @@ Read by `core/vendors/keys/` in `dialogue_bridge`, `agents` and `rag_service` (b
 | `AZURE_TENANT_ID`, `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET` / `AZURE_CLIENT_SECRET_FILE` | — | all three | `azure` backend: the service principal allowed to wrap / unwrap with the key. No secret ⇒ the host's managed identity. The bridge shares them with its `azure` session signer. |
 | `AZURE_KEY_VAULT_CONNECT_TIMEOUT_SECONDS` / `AZURE_KEY_VAULT_READ_TIMEOUT_SECONDS` | `5` / `10` | all three | Per-call Key Vault timeouts; SDK retries are off. |
 | `<NAME>_WRAPPED` | — | per key | Base64 KMS ciphertext of the key; wins over `<NAME>_FILE` and `<NAME>`. Unwrapped once at boot; a failed unwrap stops the boot. Used for `SESSION_TOKEN_SECRET` (bridge), `LOG_REDACTION_SECRET` (all three), `ASYNC_TASKS_LAUNCH_SECRET` and `LANGGRAPH_AES_KEY` (agents). Dennis sets only this form for those keys (no `*_FILE`); the file and plain forms are for local dev. |
-| `<NAME>_KMS_KEY_ID` | — | per key | The KMS key that wrapped `<NAME>_WRAPPED`: an OCID on `oci`, the full versioned Key Vault key URL on `azure`. Required when the wrapped value is set. |
+| `<NAME>_KMS_KEY_ID` | — (`dev` under `file`) | per key | The KMS key that wrapped `<NAME>_WRAPPED`: an OCID on `oci`, the full versioned Key Vault key URL on `azure`. Required when the wrapped value is set, except under `KMS_BACKEND=file`. |
 | `PARKED_TOKEN_KMS_KEY_ID` | — | bridge | KMS key for the per-token data keys of parked sessions ([§ Multi-account sign-in](#multi-account-sign-in-dialogue_bridge)). |
 | `USER_SECRETS_KMS_KEY_ID` / `USER_SECRETS_KMS_KEY_VERSION` | `""` / `1` | bridge | KMS key and version label for the per-secret data keys of the user-secrets store (plan 46) — [§ User secrets](#user-secrets-usersecretssettings). |
 | `ASYNC_TASKS_LAUNCH_SECRET` | — | agents | HMAC key of the async-task launch token. Unset ⇒ a key derived from `INTERNAL_SERVICE_SECRET` (local dev). On Dennis it comes from `ASYNC_TASKS_LAUNCH_SECRET_WRAPPED`. When a launch secret is set, only it signs and verifies; the derived key is never accepted alongside it. |
@@ -793,7 +798,7 @@ These flip behavior at boot; all are **fail-closed by default** (secure unless e
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `MULTI_ACCOUNT_ENABLED` | `true` | Master switch for several signed-in accounts per browser. Set `false` to remove the surface entirely — every `/v1/auth/accounts*` route then 404s. It does keep more live refresh tokens in one browser (blast radius of a stolen session goes from one account to N), bounded by the cap, at-rest encryption and per-switch rotation. |
-| `PARKED_TOKEN_KMS_KEY_ID` | — (needed to park) | Since plan 48 each parked refresh token is sealed under its own KMS data key generated with this key (`DenisBridgeKey` on Dennis; any value with `KMS_BACKEND=file` locally). Without it, or without a working `KMS_BACKEND`, parking fails closed. This v2 format is the only one: a stored value in the pre-plan-48 v1 format is dropped unread (that account signs in again). There is no app-held parked key (`PARKED_TOKEN_KEY` and its HKDF fallback are gone). |
+| `PARKED_TOKEN_KMS_KEY_ID` | — (needed to park) | Since plan 48 each parked refresh token is sealed under its own KMS data key generated with this key (`DenisBridgeKey` on Dennis; unset locally = the dev key under `KMS_BACKEND=file`). Without it, or without a working `KMS_BACKEND`, parking fails closed. This v2 format is the only one: a stored value in the pre-plan-48 v1 format is dropped unread (that account signs in again). There is no app-held parked key (`PARKED_TOKEN_KEY` and its HKDF fallback are gone). |
 | `MAX_PARKED_ACCOUNTS` | `2` | Hard ceiling on accounts signed in **in total** (the active one plus the parked ones). A security bound, not a UI limit — each parked entry is a live bearer credential. Checked *before* authenticating on the add-account path; asking for one more surfaces the "log out of one to continue" dialog. |
 | `SESSION_DEVICE_COOKIE_NAME` | `__Host-mx_device` / `mx_device` | Cookie holding the opaque parked-session index id. Follows the same `__Host-` rule as the session cookies. |
 

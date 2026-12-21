@@ -51,7 +51,7 @@ def unwrap_secret(name: str, *, purpose: str, encoding: Literal["hex", "utf8"]) 
     wrapped = config.env(f"{name}_WRAPPED")
     if not wrapped:
         return None
-    key_id = config.env(f"{name}_KMS_KEY_ID")
+    key_id = config.key_id(f"{name}_KMS_KEY_ID")
     if not key_id:
         raise KmsConfigError(f"{name}_WRAPPED is set but {name}_KMS_KEY_ID is not.")
     provider = factory.get_key_provider()

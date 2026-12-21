@@ -479,7 +479,7 @@ flowchart LR
 | **Masking** | Content **is** captured (that is the point) — but every input, output and metadata value goes through `mask` before it leaves: the contract's patterns (Langfuse/OpenAI/Anthropic keys, AWS, GitHub tokens, JWTs, `Bearer`, e-mails), `user:pass@` in URLs, and string values under the credential-like field names the log redaction uses (`is_sensitive_key`). An unknown object is masked as its `str()`, never passed through. Langfuse keeps trace content 30 days. |
 | **Plugged in** | Local: `docker-compose.yaml` joins agents to the `langfuse` network, which both projects declare by name (whichever starts first creates it), and mounts the keys from `../../langfuse/secrets`. Langfuse not running → no traces; not set up (no key files) → tracing off. Dennis: the hand-made `langfuse` overlay, external in `docker-compose-denis.yaml`, and the two `langfuse_*_key` secrets. Never the public hostname. |
 
-Locally there is nothing to switch on: with `../langfuse` running, traces appear at <http://localhost:3300> → project **magenticx**. To turn it off locally, `LANGFUSE_BASE_URL=` (empty) in `magenticx/.env`. Turning it off on Dennis: `- LANGFUSE_BASE_URL=` in `docker-compose-denis.yaml` and release.
+Locally there is nothing to switch on: with `../langfuse` running, traces appear at <http://localhost:3300> → project **magenticx**. To turn it off locally, stop `../langfuse` (no traces, runs unaffected). Turning it off on Dennis: `- LANGFUSE_BASE_URL=` in `docker-compose-denis.yaml` and release.
 
 Later, with Phase 3's OTel SDK: create the app's `TracerProvider` **before** `init_langfuse()`, so Langfuse and Tempo share one W3C `trace_id` (contract § 5).
 

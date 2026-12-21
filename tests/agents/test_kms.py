@@ -167,9 +167,18 @@ def test_unwrap_hex_and_utf8(kms, monkeypatch):
 
 
 def test_unwrap_needs_a_key_id(kms, monkeypatch):
+    """A real key service never guesses a key: an unset id is refused."""
     monkeypatch.setenv("TEST_KEY_WRAPPED", _wrap(kms, b"k" * 32, "p"))
+    monkeypatch.setenv("KMS_BACKEND", "oci")
     with pytest.raises(kms.base.KmsConfigError, match="TEST_KEY_KMS_KEY_ID"):
         kms.unwrap.unwrap_secret("TEST_KEY", purpose="p", encoding="hex")
+
+
+def test_the_file_backend_needs_no_key_id(kms, monkeypatch):
+    """It has one dev key and ignores ids, so the local compose names none."""
+    monkeypatch.setenv("TEST_KEY_WRAPPED", _wrap(kms, b"k" * 32, "p"))
+    monkeypatch.setenv("KMS_BACKEND", "file")
+    assert kms.unwrap.unwrap_secret("TEST_KEY", purpose="p", encoding="hex") == (b"k" * 32).hex()
 
 
 def test_unwrap_without_a_provider_fails_closed(kms, monkeypatch):

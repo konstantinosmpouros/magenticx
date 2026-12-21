@@ -16,7 +16,6 @@ services:
   dialogue_bridge:
     environment:
       - SESSION_SIGNING_BACKEND=azure
-      - SESSION_SIGNING_ACTIVE_KID=100
       - SESSION_SIGNING_KEYS=100:${AZURE_SIGNING_KEY_ID:-}
       - SESSION_SIGNING_PUBLIC_KEYS_DIR=/run/azure/signing_keys
       - AZURE_TENANT_ID=${AZURE_TENANT_ID:-}

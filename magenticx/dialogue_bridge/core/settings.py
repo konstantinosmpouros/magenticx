@@ -12,6 +12,7 @@ import httpx
 from pydantic import AliasChoices, Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
+from core.vendors.keys import config as keys_config
 from core.vendors.keys import unwrap
 
 _BASE_MODEL_CONFIG = SettingsConfigDict(
@@ -154,7 +155,11 @@ class SessionSettings(BaseSettings):
     # KMS key that wraps each parked token's data key (plan 48). Parking a
     # session needs it and a configured KMS_BACKEND; without them parking fails
     # closed: no token is ever stored in plaintext or under a local key.
-    parked_token_kms_key_id: str = Field("", validation_alias="PARKED_TOKEN_KMS_KEY_ID")
+    # Unset under KMS_BACKEND=file = the one dev key (keys_config.key_id).
+    parked_token_kms_key_id: str = Field(
+        default_factory=lambda: keys_config.key_id("PARKED_TOKEN_KMS_KEY_ID"),
+        validation_alias="PARKED_TOKEN_KMS_KEY_ID",
+    )
 
     @field_validator("token_secret", mode="before")
     @classmethod
@@ -1176,7 +1181,11 @@ class UserSecretsSettings(BaseSettings):
     """
     model_config = _BASE_MODEL_CONFIG
 
-    kms_key_id: str = Field("", validation_alias="USER_SECRETS_KMS_KEY_ID")
+    # Unset under KMS_BACKEND=file = the one dev key (keys_config.key_id).
+    kms_key_id: str = Field(
+        default_factory=lambda: keys_config.key_id("USER_SECRETS_KMS_KEY_ID"),
+        validation_alias="USER_SECRETS_KMS_KEY_ID",
+    )
     kms_key_version: str = Field("1", min_length=1, max_length=255, validation_alias="USER_SECRETS_KMS_KEY_VERSION")
     # Opens allowed per minute (plan 46 §4.2, layer 5). Past any of them the
     # open fails with `secrets_rate_limited` and `secrets_open_anomaly` is logged.

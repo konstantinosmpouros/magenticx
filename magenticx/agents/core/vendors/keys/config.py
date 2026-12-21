@@ -18,6 +18,22 @@ def env(name: str) -> str:
     return (os.getenv(name) or "").strip()
 
 
+#: The ``file`` backend has one key and ignores key ids, so locally none needs naming.
+FILE_BACKEND_KEY_ID = "dev"
+
+
+def key_id(name: str) -> str:
+    """The KMS key id in ``name``; unset under ``KMS_BACKEND=file`` means the one dev key.
+
+    Every real backend still needs its key named: an unset id stays ``""`` and the
+    caller refuses, so nothing ever falls back to a guessed production key.
+    """
+    value = env(name)
+    if not value and env("KMS_BACKEND").lower() == "file":
+        return FILE_BACKEND_KEY_ID
+    return value
+
+
 def env_secret(name: str) -> str:
     """``<NAME>_FILE`` wins over ``<NAME>``, like the settings resolver."""
     file_path = env(f"{name}_FILE")

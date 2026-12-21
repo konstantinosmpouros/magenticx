@@ -16,6 +16,7 @@
 services:
   # --- Keycloak: one realm, the IdP `keycloak` -----------------------------
   keycloak:
+    container_name: keycloak
     image: quay.io/keycloak/keycloak:26.4
     profiles: [keycloak]
     command:
@@ -38,6 +39,7 @@ services:
 
   # --- Authentik: server + worker + Postgres, TLS through a small nginx -----
   authentik_postgres:
+    container_name: authentik_postgres
     image: postgres:17-alpine
     profiles: [authentik]
     env_file: ../dev/idp/.local/authentik/postgres.env
@@ -49,6 +51,7 @@ services:
       retries: 20
 
   authentik_server:
+    container_name: authentik_server
     image: ghcr.io/goauthentik/server:2025.10
     profiles: [authentik]
     command: server
@@ -60,6 +63,7 @@ services:
     networks: [idp_authentik]
 
   authentik_worker:
+    container_name: authentik_worker
     image: ghcr.io/goauthentik/server:2025.10
     profiles: [authentik]
     command: worker
@@ -71,6 +75,7 @@ services:
     networks: [idp_authentik]
 
   authentik:
+    container_name: authentik
     image: nginx:1.29-alpine
     profiles: [authentik]
     depends_on: [authentik_server]
@@ -86,6 +91,7 @@ services:
 
   # --- Zitadel: one instance + Postgres; provision.py adds the app and users -
   zitadel_postgres:
+    container_name: zitadel_postgres
     image: postgres:17-alpine
     profiles: [zitadel]
     env_file: ../dev/idp/.local/zitadel/postgres.env
@@ -97,6 +103,7 @@ services:
       retries: 20
 
   zitadel:
+    container_name: zitadel
     image: ghcr.io/zitadel/zitadel:v3.4.2
     profiles: [zitadel]
     command: start-from-init --masterkeyFromEnv --tlsMode enabled
@@ -115,6 +122,7 @@ services:
 
   # --- Authelia: one container, file users, sqlite ---------------------------
   authelia:
+    container_name: authelia
     image: authelia/authelia:4.39
     profiles: [authelia]
     volumes:
