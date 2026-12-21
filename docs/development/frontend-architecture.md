@@ -397,7 +397,7 @@ src/
   its graph strip. Its composer mode is one hook for every agent command
   (`features/chat/hooks/useAgentCommandMode.ts` over the turn rules in
   `features/chat/lib/agentCommandTurns.ts`; `useWorkflowBuilder` and
-  `useDeepResearch` are configs; `useComposerCommandModes` keeps one mode on at a
+  `useResearchMode` (Research, Deep research) are configs; `useComposerCommandModes` keeps one mode on at a
   time and feeds `ChatInputBar`'s `commandModes`). It stays in `features/chat`:
   only the chat uses it. Deep Research's card (plan 06 P2) is
   `message_parts/ResearchCard.tsx` with `ResearchReportTile`, `ResearchDetails` and

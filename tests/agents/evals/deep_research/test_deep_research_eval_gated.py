@@ -36,8 +36,8 @@ def test_dry_run_drives_the_harness_end_to_end(tmp_path):
     data = json.loads((tmp_path / "results.json").read_text(encoding="utf-8"))
     for transcript, grade in zip(data["transcripts"], data["grades"], strict=True):
         assert transcript["status"] == "done" and transcript["plan_confirmed"]
-        assert grade["citations_valid"] and grade["template_ok"] and grade["asked_first"]
-        assert grade["depth_template_applied"] and grade["within_budget"] and grade["coverage"] == 1.0
+        assert grade["citations_valid"] and grade["structure_ok"] and grade["plan_confirmed"]
+        assert grade["mode_applied"] and grade["within_budget"] and grade["coverage"] == 1.0
     assert data["summary"]["targets"]["citations_valid_rate"]
 
 

@@ -330,13 +330,8 @@ export const RESEARCH_STAGES = [
   "failed",
 ] as const;
 export const RESEARCH_LOG_KINDS = ["clarify", "plan", "search", "read", "note", "write", "budget", "error"] as const;
-export const RESEARCH_DEPTHS = ["quick", "standard", "deep"] as const;
-export const RESEARCH_TEMPLATES = [
-  "executive_summary",
-  "annotated_bibliography",
-  "comparison_matrix",
-  "decision_memo",
-] as const;
+/** Research (the standard budget) or Deep research (the larger one): set by the run's command. */
+export const RESEARCH_MODES = ["research", "deep"] as const;
 export const RESEARCH_EXHAUSTED_BY = ["sources", "tool_calls", "time", "tokens"] as const;
 
 const ResearchCountersSchema = z.object({
@@ -378,8 +373,7 @@ export const ResearchProgressPayloadSchema = z.object({
     .nullish(),
   counters: ResearchCountersSchema,
   limits: ResearchLimitsSchema,
-  depth: z.enum(RESEARCH_DEPTHS).nullish(),
-  template: z.enum(RESEARCH_TEMPLATES).nullish(),
+  mode: z.enum(RESEARCH_MODES).nullish(),
   exhaustedBy: z.enum(RESEARCH_EXHAUSTED_BY).nullish(),
   progress: z.number().min(0).max(1),
 });
@@ -388,7 +382,6 @@ export const ResearchReportPayloadSchema = z.object({
   researchId: z.string().min(1).max(64),
   documentPath: z.string().min(1).max(400),
   title: z.string().max(120),
-  template: z.enum(RESEARCH_TEMPLATES),
   gist: z.string().max(400).nullish(),
   sourceCount: z.number().int().min(0),
   citedCount: z.number().int().min(0),

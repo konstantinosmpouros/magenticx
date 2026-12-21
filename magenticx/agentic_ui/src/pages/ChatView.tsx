@@ -26,6 +26,8 @@ import { findCanvasFile } from "@/features/canvas/lib/canvasFile";
 import { approvalResumeFields } from "@/features/chat/lib/approvalActions";
 import { CanvasOpenerContext, type CanvasOpener } from "@/features/chat/lib/canvasOpener";
 import { keepInView } from "@/features/chat/lib/keepInView";
+import { researchBlockOf } from "@/features/chat/lib/researchRuns";
+import { researchModeLabel } from "@/features/chat/lib/researchView";
 import { useChatSideDock } from "@/features/chat/hooks/useChatSideDock";
 import { useMcpToolOrigins } from "@/features/chat/hooks/useMcpToolOrigins";
 import { McpToolOriginContext } from "@/features/chat/lib/mcpToolOriginContext";
@@ -152,11 +154,14 @@ export default function ChatView() {
   const activeHitlIsQuestion = activeHitlInterrupt
     ? isAskUserInterrupt(activeHitlInterrupt.content)
     : false;
-  // Who asks: the answer's own agent — the Workflow builder for a /workflow
-  // turn (plan 50 R10) — else the agent the composer sends to.
-  const askingAgentName =
-    currentConversation?.messages?.find((m) => m.id === activeConversationRun?.assistantMessageId)?.agentName ??
-    inputBarAgent?.name;
+  // Who asks: a research names its mode (Research or Deep research, plan 06);
+  // else the answer's own agent — the Workflow builder for a /workflow turn
+  // (plan 50 R10) — else the agent the composer sends to.
+  const askingResearch = researchBlockOf(activeConversationRun?.timeline ?? null);
+  const askingAgentName = askingResearch
+    ? researchModeLabel(askingResearch.mode)
+    : (currentConversation?.messages?.find((m) => m.id === activeConversationRun?.assistantMessageId)?.agentName ??
+      inputBarAgent?.name);
 
   // Slash commands (plan 35): the agent the next message goes to decides the
   // menu; each action calls what its button calls.

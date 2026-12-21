@@ -412,8 +412,8 @@ export type ResearchStage =
   | "done"
   | "failed";
 export type ResearchLogKind = "clarify" | "plan" | "search" | "read" | "note" | "write" | "budget" | "error";
-export type ResearchDepth = "quick" | "standard" | "deep";
-export type ResearchTemplate = "executive_summary" | "annotated_bibliography" | "comparison_matrix" | "decision_memo";
+/** Research (the standard budget) or Deep research (the larger one): set by the run's command. */
+export type ResearchMode = "research" | "deep";
 /** Which budget ended the gathering (the report is then `partial`). */
 export type ResearchExhaustedBy = "sources" | "tool_calls" | "time" | "tokens";
 
@@ -434,7 +434,6 @@ export type ResearchLimits = { sources: number; toolCalls: number; seconds: numb
 export type ResearchReport = {
   documentPath: string;
   title: string;
-  template: ResearchTemplate;
   gist: string;
   sourceCount: number;
   citedCount: number;
@@ -468,8 +467,8 @@ export type ResearchBlock = {
   plan: ResearchPlan | null;
   counters: ResearchCounters | null;
   limits: ResearchLimits | null;
-  depth: ResearchDepth | null;
-  template: ResearchTemplate | null;
+  /** The run's mode, from its command (null until the first event names it). */
+  mode: ResearchMode | null;
   exhaustedBy: ResearchExhaustedBy | null;
   report: ResearchReport | null;
   /** The bridge cancelled the run after its pause outlived the limit (seconds waited). */

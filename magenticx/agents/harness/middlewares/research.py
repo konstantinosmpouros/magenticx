@@ -1,7 +1,7 @@
-"""Deep Research's two middlewares: the ledger and the format (plan 06).
+"""Deep Research's ledger middleware (plan 06).
 
-They sit around the research agent's tool and model calls, all bound to the
-run's :class:`harness.tools.deep_research.session.ResearchSession`:
+It sits around the research agent's tool calls, bound to the run's
+:class:`harness.tools.deep_research.session.ResearchSession`:
 
 ``ResearchLedgerMiddleware`` — **outside** ``SourcesMiddleware``
     Refuses a search or page read until the plan is started (the guard of
@@ -11,25 +11,14 @@ run's :class:`harness.tools.deep_research.session.ResearchSession`:
     and writes the card's log line ("Searched … · 8 results"). It never reads
     the search terms into a log: those are the user's; only the card shows
     them, to the user who asked.
-
-``ResearchFormatMiddleware``
-    Once the clarifying round has fixed the report format, appends that
-    template's instructions to the system prompt of every model call, so the
-    plan and the report are shaped by it even after a compaction summarised
-    the tool result that announced it.
 """
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
 from typing import Any
 
-from langchain.agents.middleware.types import (
-    AgentMiddleware,
-    ModelCallResult,
-    ModelRequest,
-    ToolCallRequest,
-)
-from langchain_core.messages import SystemMessage, ToolMessage
+from langchain.agents.middleware.types import AgentMiddleware, ToolCallRequest
+from langchain_core.messages import ToolMessage
 from langgraph.types import Command
 
 from core.logging import get_logger
@@ -94,51 +83,6 @@ class ResearchLedgerMiddleware(AgentMiddleware):
         return result
 
 
-# ------------------------------------------------------------------ format
-class ResearchFormatMiddleware(AgentMiddleware):
-    """Append the chosen report format to the system prompt (module docstring).
-
-    ``sections`` maps a template key to its instructions (the agent's
-    ``templates`` modules); nothing is added before the format is fixed.
-    """
-
-    def __init__(self, session: ResearchSession, sections: dict[str, str]) -> None:
-        super().__init__()
-        self.session = session
-        self.sections = sections
-
-    def _with_format(self, request: ModelRequest) -> ModelRequest:
-        session = self.session
-        if not (session.clarified or session.target_path):
-            return request
-        section = self.sections.get(session.template)
-        if not section:
-            return request
-        current = request.system_message
-        if current is None:
-            return request.override(system_message=SystemMessage(content=section))
-        if isinstance(current.content, str):
-            content: Any = f"{current.content}\n\n{section}"
-        else:
-            content = [*current.content, {"type": "text", "text": section}]
-        return request.override(system_message=SystemMessage(content=content))
-
-    def wrap_model_call(
-        self,
-        request: ModelRequest,
-        handler: Callable[[ModelRequest], ModelCallResult],
-    ) -> ModelCallResult:
-        return handler(self._with_format(request))
-
-    async def awrap_model_call(
-        self,
-        request: ModelRequest,
-        handler: Callable[[ModelRequest], Awaitable[ModelCallResult]],
-    ) -> ModelCallResult:
-        return await handler(self._with_format(request))
-
-
 __all__ = [
-    "ResearchFormatMiddleware",
     "ResearchLedgerMiddleware",
 ]

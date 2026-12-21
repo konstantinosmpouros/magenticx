@@ -2,7 +2,7 @@
  * Deep research's report, as a document tile (plan 06 §5, design 1): what the
  * research row becomes once `RESEARCH_REPORT` arrives (it morphs through a
  * shared `layoutId`). A small page thumbnail, the title, "Research report ·
- * Executive summary · 18 sources", then Open — the report opens in the canvas,
+ * 18 sources" (or "Deep research report", by the run's mode), then Open — the report opens in the canvas,
  * the way a presented `.md` does — and Details. The gist, the counts and the
  * open questions are the details sheet's Overview, not the card's.
  *
@@ -21,12 +21,12 @@ import { useTranslation } from "react-i18next";
 import type { MouseEvent } from "react";
 import { PanelRightOpen } from "lucide-react";
 
-import type { ResearchReport } from "@/shared/lib/types";
+import type { ResearchMode, ResearchReport } from "@/shared/lib/types";
 import {
   exhaustedLabel,
   RESEARCH_CARD_WIDTH,
   researchStatusLabel,
-  templateLabel,
+  researchModeLabel,
   type ResearchCardStatus,
 } from "@/features/chat/lib/researchView";
 import { CommandCardButton, CommandCardSurface } from "./command_card/CommandCard";
@@ -48,11 +48,14 @@ function DocumentThumb() {
 
 export function ResearchReportTile({
   report,
+  mode,
   updating,
   onOpenReport,
   onDetails,
 }: {
   report: ResearchReport;
+  /** The mode the research ran in (its command): Research or Deep research. */
+  mode: ResearchMode | null;
   /** A follow-up below is revising this report now. */
   updating: boolean;
   /** Opens the report in the canvas; null where there is no canvas (a share, the agent map). */
@@ -72,7 +75,11 @@ export function ResearchReportTile({
   return (
     <CommandCardSurface
       width={RESEARCH_CARD_WIDTH}
-      aria-label={t("research.ariaCard", { title: report.title, status: researchStatusLabel(status) })}
+      aria-label={t("research.ariaCard", {
+        mode: researchModeLabel(mode),
+        title: report.title,
+        status: researchStatusLabel(status),
+      })}
       data-testid="research-report-tile"
       data-status={status}
     >
@@ -86,13 +93,8 @@ export function ResearchReportTile({
             className="mt-0.5 flex flex-wrap gap-x-1 text-[12px] leading-[18px] text-muted-foreground"
             data-testid="research-subline"
           >
-            {/* Its parts wrap between one another, never inside one, so the flag stays on
-                screen; a phone drops "Research report" (the page thumbnail says it). */}
-            <span className="whitespace-nowrap max-sm:hidden">{t("research.reportKind")}</span>
-            <span className="whitespace-nowrap">
-              <span className="max-sm:hidden">· </span>
-              {templateLabel(report.template)}
-            </span>
+            {/* Its parts wrap between one another, never inside one, so the flag stays on screen. */}
+            <span className="whitespace-nowrap">{t(mode === "deep" ? "research.reportKind.deep" : "research.reportKind.research")}</span>
             <span className="whitespace-nowrap tabular-nums">{`· ${t("research.sourceCount", { count: report.sourceCount })}`}</span>
             {flag ? (
               <span className="whitespace-nowrap text-warning" title={reason ?? undefined} data-testid="research-flag">

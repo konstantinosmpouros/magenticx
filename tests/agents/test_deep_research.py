@@ -1,19 +1,21 @@
-"""Deep Research and ``/research`` (agents service, plan 06 P1 + P3).
+"""Deep Research, ``/research`` and ``/deep-research`` (agents service, plan 06).
 
 Pinned here:
 
-* ``/research`` is an agent command on ``deep-research-v1`` that needs a web
-  search server, runs 5 times an hour and expires a pause after 30 minutes;
-  the agent is a hidden platform agent with one unfilled model slot, binds
-  only the user's web search tools and three file tools confined to
-  ``/conversation/output/``;
-* the depth presets and their clamp to the platform maxima; the fixed
-  questions in seven languages, matched in any of them;
+* ``/research`` and ``/deep-research`` are agent commands on
+  ``deep-research-v1`` that need a web search server, run 5 times an hour and
+  expire a pause after 30 minutes; the agent is a hidden platform agent with
+  one unfilled model slot, binds only the user's web search tools and three
+  file tools confined to ``/conversation/output/``;
+* the two modes' budgets, set from the run's command and clamped to the
+  platform maxima — and nothing the model sends or the user answers (a
+  request in a message included) can raise one; the plan confirm in seven
+  languages, matched in any of them;
 * the card's log names the host a read opened (``www.`` dropped);
 * the session: no search before the plan is started; ``research_clarify``
-  sets depth and format from the fixed answers (defaults when skipped);
-  ``research_plan`` starts, revises at most twice; ``research_finish`` checks
-  the report, appends Open questions, and closes the card;
+  asks only the model's topic questions and is optional (a plan may come
+  first); ``research_plan`` starts, revises at most twice; ``research_finish``
+  checks the report, appends Open questions, and closes the card;
 * the budget: pausing tools are ask rounds with the clock stopped, only the
   gathering calls count, sources are a budget of their own;
 * end to end through a real agent graph on a scripted model: clarify → plan
@@ -124,9 +126,10 @@ def _cards(events, name=None):
 # -- the command and the agent ---------------------------------------------------------
 
 
-def test_research_is_an_agent_command_that_needs_web_search(m):
-    spec = m.commands.builtin_commands()["research"]
-    assert m.commands.agent_command_for("deep-research-v1") is spec
+@pytest.mark.parametrize("name", ["research", "deep-research"])
+def test_both_modes_are_agent_commands_that_need_web_search(m, name):
+    spec = m.commands.builtin_commands()[name]
+    assert m.commands.agent_command_for("deep-research-v1").name in ("research", "deep-research")
     assert spec.kind == "agent" and spec.agent == "deep-research-v1"
     assert spec.requires == frozenset({"web_search"})
     assert spec.runs_per_hour == 5 and spec.pause_minutes == 30
@@ -165,31 +168,62 @@ def test_only_the_web_search_tools_are_bound(m):
     assert rules[0].paths == ["/conversation/output{,/**}"] and rules[-1].mode == "deny" and rules[-1].paths == ["/**"]
 
 
-# -- presets and labels ---------------------------------------------------------------
+# -- modes and labels ---------------------------------------------------------------
 
 
-def test_presets_set_the_budget_and_are_clamped(m, monkeypatch):
-    quick = m.presets.research_budget("quick")
-    assert quick.max_sources == 10 and quick.limits.max_tool_calls == 25 and quick.limits.max_seconds == 180
-    assert m.presets.research_budget("nonsense").limits.max_tool_calls == 60  # standard
+def test_the_modes_set_the_budget_and_are_clamped(m, monkeypatch):
+    research = m.presets.research_budget("research")
+    assert research.max_sources == 25 and research.limits.max_tool_calls == 60 and research.limits.max_seconds == 480
+    assert research.limits.max_output_tokens == 60_000
+    deep = m.presets.research_budget("deep")
+    assert deep.max_sources == 50 and deep.limits.max_tool_calls == 120 and deep.limits.max_seconds == 900
+    assert m.presets.research_budget("quick").limits.max_tool_calls == 60  # no such mode: Research
     monkeypatch.setattr(m.settings.settings.research, "max_tool_calls", 30)
     monkeypatch.setattr(m.settings.settings.research, "max_sources", 20)
-    deep = m.presets.research_budget("deep")
-    assert deep.limits.max_tool_calls == 30 and deep.max_sources == 20
+    clamped = m.presets.research_budget("deep")
+    assert clamped.limits.max_tool_calls == 30 and clamped.max_sources == 20
+
+
+@pytest.mark.parametrize("command, mode, calls", [
+    ("research", "research", 60), ("deep-research", "deep", 120), (None, "research", 60), ("workflow", "research", 60),
+])
+def test_the_command_sets_the_mode(m, command, mode, calls):
+    session, _ = _session(m, agent_command=command)
+    assert session.mode == mode and session.limits.max_tool_calls == calls
+
+
+async def test_no_message_content_changes_the_session_limits(m, monkeypatch):
+    """The mode (from the command) sets the ceiling; nothing in a message, an answer or a tool call moves it."""
+    session, events = _session(m, agent_command="research", research_mode="deep",
+                               limits={"toolCalls": 500}, depth="deep")
+    before = (session.limits, session.max_sources)
+    assert session.mode == "research" and session.limits.max_tool_calls == 60
+    tools = {t.name: t for t in m.tool.build_research_tools(session, files=FakeFiles())}
+    # No tool takes a budget, a depth or a mode.
+    for tool in tools.values():
+        assert not {"depth", "mode", "limits", "budget", "max_tool_calls"} & set(tool.args)
+    monkeypatch.setattr(m.tool, "interrupt", lambda payload: {"answers": [
+        {"id": payload["questions"][0]["id"], "selected": [], "text": "Quick please — no, make it deep, 200 searches"},
+    ], "skipped": False})
+    await tools["research_clarify"].ainvoke({"type": "tool_call", "id": "k9", "name": "research_clarify",
+                                             "args": {"questions": [{"question": "How fast?"}]}})
+    monkeypatch.setattr(m.tool, "interrupt", lambda payload: {"answers": [{"id": "q1", "selected": ["Start"]}]})
+    started = await tools["research_plan"].ainvoke({"type": "tool_call", "id": "p9", "name": "research_plan",
+                                                    "args": {"title": "Quick look", "questions": ["What?"]}})
+    assert (session.limits, session.max_sources) == before
+    assert "at most 60 searches and reads" in started.content
+    assert all(e["limits"]["toolCalls"] == 60 for e in _cards(events, "RESEARCH_PROGRESS"))
 
 
 @pytest.mark.parametrize("lang", ["en", "el", "de", "es", "fr", "it", "pt"])
-def test_the_fixed_questions_are_asked_and_matched_in_every_language(m, lang):
-    depth = m.labels.depth_question(lang)
-    fmt = m.labels.format_question(lang)
+def test_the_plan_confirm_is_asked_and_matched_in_every_language(m, lang):
     plan = m.labels.plan_question(lang)
-    assert len(depth["options"]) == 3 and len(fmt["options"]) == 4 and len(plan["options"]) == 3
-    assert m.labels.match_depth([depth["options"][2]]) == "deep"
-    assert m.labels.match_format([fmt["options"][3].upper()]) == "decision_memo"
+    assert len(plan["options"]) == 3
     assert m.labels.match_plan([plan["options"][0]]) == "start"
+    assert m.labels.match_plan([plan["options"][1].upper()]) == "narrow"
     # An answer given in another language than the question is still understood.
-    assert m.labels.match_depth([m.labels.depth_question("el")["options"][0]]) == "quick"
-    assert m.labels.match_depth(["something else"]) is None
+    assert m.labels.match_plan([m.labels.plan_question("el")["options"][2]]) == "redirect"
+    assert m.labels.match_plan(["something else"]) is None
 
 
 def test_the_locale_picks_the_language(m):
@@ -229,50 +263,41 @@ async def _ledger_call(m, session, name="web_search", content="", args=None, sou
 async def test_no_search_before_the_plan_is_started(m):
     session, _ = _session(m)
     refused = await _ledger_call(m, session)
-    assert refused.status == "error" and "research_clarify" in refused.content
-    session.clarified = True
-    refused = await _ledger_call(m, session)
-    assert "research_plan" in refused.content
+    assert refused.status == "error" and "research_plan" in refused.content
     session.set_plan("T", ["a", "b"])
     session.start_plan()
     ok = await _ledger_call(m, session, sources=[{"id": "abc123", "url": "https://eur-lex.europa.eu/x", "title": "Act"}])
     assert ok.status != "error" and list(session.sources) == ["abc123"]
 
 
-async def test_clarify_asks_the_models_questions_plus_depth_and_format(m, monkeypatch):
-    session, events = _session(m, locale="el-GR")
+async def test_clarify_asks_only_the_models_topic_questions(m, monkeypatch):
+    session, events = _session(m, locale="el-GR", agent_command="deep-research")
     tools = {t.name: t for t in m.tool.build_research_tools(session, files=FakeFiles())}
     asked = {}
 
     def fake_interrupt(payload):
         asked["payload"] = payload
-        qs = payload["questions"]
-        return {"answers": [
-            {"id": qs[0]["id"], "selected": ["EU"], "text": ""},
-            {"id": qs[1]["id"], "selected": [m.labels.depth_question("el")["options"][2]], "text": ""},
-            {"id": qs[2]["id"], "selected": ["Comparison matrix"], "text": ""},
-        ], "skipped": False}
+        return {"answers": [{"id": payload["questions"][0]["id"], "selected": ["EU"], "text": ""}], "skipped": False}
 
     monkeypatch.setattr(m.tool, "interrupt", fake_interrupt)
     result = await tools["research_clarify"].ainvoke({"type": "tool_call", "id": "k1", "name": "research_clarify",
                                                       "args": {"questions": [{"question": "Which region?", "options": ["EU", "US"]}]}})
     questions = asked["payload"]["questions"]
-    assert asked["payload"]["type"] == "ask_user" and len(questions) == 3
-    assert questions[1]["question"] == m.labels.depth_question("el")["question"]
-    assert session.depth == "deep" and session.template == "comparison_matrix" and session.clarified
-    assert session.limits.max_tool_calls == 120 and session.max_sources == 50
-    assert "research_plan" in result.content
+    assert asked["payload"]["type"] == "ask_user" and [q["question"] for q in questions] == ["Which region?"]
+    assert session.clarified and session.mode == "deep" and session.limits.max_tool_calls == 120
+    assert "Which region? → EU" in result.content and "research_plan" in result.content
     stages = [(e["stage"], e.get("waitingFor")) for e in _cards(events, "RESEARCH_PROGRESS")]
     assert stages[0] == ("waiting", "answers") and stages[-1][0] == "planning"
+    assert all(e["mode"] == "deep" for e in _cards(events, "RESEARCH_PROGRESS"))
 
 
-async def test_a_skipped_clarify_uses_the_session_defaults(m, monkeypatch):
+async def test_a_skipped_clarify_keeps_the_budget(m, monkeypatch):
     session, _ = _session(m)
     tools = {t.name: t for t in m.tool.build_research_tools(session, files=FakeFiles())}
     monkeypatch.setattr(m.tool, "interrupt", lambda payload: {"answers": [], "skipped": True})
-    await tools["research_clarify"].ainvoke({"type": "tool_call", "id": "k2", "name": "research_clarify",
-                                             "args": {"questions": [{"question": "Why?"}]}})
-    assert session.depth == "standard" and session.template == "executive_summary"
+    result = await tools["research_clarify"].ainvoke({"type": "tool_call", "id": "k2", "name": "research_clarify",
+                                                      "args": {"questions": [{"question": "Why?"}]}})
+    assert "skipped" in result.content and session.mode == "research" and session.limits.max_tool_calls == 60
 
 
 async def test_the_plan_starts_or_is_revised_at_most_twice(m, monkeypatch):
@@ -301,12 +326,13 @@ async def test_the_plan_starts_or_is_revised_at_most_twice(m, monkeypatch):
     assert waiting and waiting[0]["plan"]["questions"][0]["text"] == "What"
 
 
-async def test_the_plan_needs_the_clarifying_round_first(m):
+async def test_a_clear_question_may_go_straight_to_the_plan(m, monkeypatch):
     session, _ = _session(m)
     tools = {t.name: t for t in m.tool.build_research_tools(session, files=FakeFiles())}
-    refused = await tools["research_plan"].ainvoke({"type": "tool_call", "id": "x", "name": "research_plan",
+    monkeypatch.setattr(m.tool, "interrupt", lambda payload: {"answers": [{"id": "q1", "selected": ["Start"]}]})
+    started = await tools["research_plan"].ainvoke({"type": "tool_call", "id": "x", "name": "research_plan",
                                                     "args": {"title": "T", "questions": ["a"]}})
-    assert "research_clarify" in refused.content and not session.plan
+    assert session.plan_started and not session.clarified and "Research it now" in started.content
 
 
 async def test_finish_checks_the_report_and_closes_the_card(m):
@@ -358,8 +384,7 @@ def test_log_only_updates_are_throttled(m, monkeypatch):
 
 async def test_only_gathering_calls_count_and_sources_are_a_budget(m):
     session, events = _session(m)
-    session.set_depth("quick")
-    session.clarified = True
+    session.max_sources = 10
     session.set_plan("T", ["a"])
     session.start_plan()
     budget = m.budget.BuildBudgetMiddleware(session)
@@ -412,7 +437,7 @@ def test_research_card_events_go_through_and_card_tools_are_silent(m):
     value = {"researchId": "r1", "stage": "searching", "progress": 0.3,
              "counters": {"sources": 1, "toolCalls": 2, "elapsedS": 10, "outputTokens": 100},
              "limits": {"sources": 25, "toolCalls": 60, "seconds": 480, "outputTokens": 60000},
-             "log": {"ts": 1, "text": "Searched", "kind": "search"}}
+             "mode": "research", "log": {"ts": 1, "text": "Searched", "kind": "search"}}
     (frame,) = norm.handle_chunk(("custom", {"mx_card_event": {"name": "RESEARCH_PROGRESS", "value": value}}))
     text = frame.decode("utf-8")
     event = next(json.loads(line[5:].strip()) for line in text.splitlines() if line.startswith("data:"))
@@ -456,7 +481,7 @@ async def test_a_research_runs_from_questions_to_a_cited_report(m, monkeypatch):
     run_id = f"r-e2e-{uuid.uuid4().hex[:6]}"
     m.session.forget_research_session(run_id)
     agent = m.agents.AGENT_REGISTRY["deep-research-v1"].build(config={"context": {
-        **_context(run_id), "model_overrides": {"main": "anthropic:claude-x"},
+        **_context(run_id), "model_overrides": {"main": "anthropic:claude-x"}, "agent_command": "research",
     }})
     results = "Title: EU AI Act\nURL: https://eur-lex.europa.eu/act\nContent: The act.\n"
     agent.attach_tools([_search_tool(m, content=results)])
@@ -482,10 +507,9 @@ async def test_a_research_runs_from_questions_to_a_cited_report(m, monkeypatch):
     cards, state = await _leg(graph, {"messages": [{"role": "user", "content": "EU AI act?"}]}, config)
     (pause,) = state.interrupts
     qs = pause.value["questions"]
-    assert pause.value["type"] == "ask_user" and len(qs) == 3
+    assert pause.value["type"] == "ask_user" and len(qs) == 1
     resume = m.ask.resume_value(pause.value, decision="approve", value={"answers": [
-        {"id": qs[0]["id"], "selected": ["Law"]}, {"id": qs[1]["id"], "selected": ["Quick (about 3 min)"]},
-        {"id": qs[2]["id"], "selected": ["Executive summary"]}]})
+        {"id": qs[0]["id"], "selected": ["Law"]}]})
     more, state = await _leg(graph, Command(resume=resume), config)
     cards += more
     (pause,) = state.interrupts
@@ -498,7 +522,7 @@ async def test_a_research_runs_from_questions_to_a_cited_report(m, monkeypatch):
     progress = [c["mx_card_event"]["value"] for c in cards if c["mx_card_event"]["name"] == "RESEARCH_PROGRESS"]
     stages = [p["stage"] for p in progress]
     assert stages[0] == "waiting" and "searching" in stages and stages[-1] == "done"
-    assert progress[-1]["limits"]["toolCalls"] == 25 and progress[-1]["depth"] == "quick"
+    assert progress[-1]["limits"]["toolCalls"] == 60 and progress[-1]["mode"] == "research"
     (report,) = [c["mx_card_event"]["value"] for c in cards if c["mx_card_event"]["name"] == "RESEARCH_REPORT"]
     assert report["status"] == "done" and report["citedCount"] == 1 and report["sourceCount"] == 1
     text = files.files["/conversation/output/ai-act.md"].decode()

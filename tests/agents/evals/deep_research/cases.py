@@ -1,11 +1,11 @@
 """The Deep Research eval's cases (``cases.yaml``) and how the driver answers the agent's questions.
 
-A case is one ``/research`` turn: the question, the depth and report format the
-driver picks on the session's fixed questions, scripted answers to the agent's
-own clarifying questions, and what the report must contain (``must_cover``:
-groups of words, at least one word of each group). Loading is strict (unknown keys, a duplicate
-id, an unknown depth or format are errors), so a typo never silently weakens
-the eval.
+A case is one research turn: the question, its mode (``research`` runs as
+``/research``, ``deep`` as ``/deep-research``), scripted answers to the
+agent's own clarifying questions, and what the report must contain
+(``must_cover``: groups of words, at least one word of each group). Loading is
+strict (unknown keys, a duplicate id, an unknown mode are errors), so a typo
+never silently weakens the eval.
 """
 from __future__ import annotations
 
@@ -20,16 +20,14 @@ CASES_FILE = HERE / "cases.yaml"
 #: The eval is 20 questions; a test pins it so a case is never dropped by accident.
 EXPECTED_CASE_COUNT = 20
 
-Depth = Literal["quick", "standard", "deep"]
-Template = Literal["executive_summary", "annotated_bibliography", "comparison_matrix", "decision_memo"]
+Mode = Literal["research", "deep"]
 
-#: The ``##`` headings each report format asks for (``deep_agents/deep_research/templates``).
-TEMPLATE_HEADINGS: dict[str, tuple[str, ...]] = {
-    "executive_summary": ("Key findings", "Open questions"),
-    "annotated_bibliography": ("Sources", "Gaps and disagreements", "Open questions"),
-    "comparison_matrix": ("Comparison", "Notes per option", "Open questions"),
-    "decision_memo": ("Context", "Options", "Risks", "Open questions"),
-}
+#: The command each mode runs as (the session reads the mode from it).
+COMMAND_FOR_MODE: dict[str, str] = {"research": "research", "deep": "deep-research"}
+
+#: The ``##`` headings every report keeps, whatever shape the user asked for
+#: (``deep_agents/deep_research/system_prompts.py`` § The report).
+REQUIRED_HEADINGS: tuple[str, ...] = ("Open questions", "Sources")
 
 
 class ScriptedAnswer(BaseModel):
@@ -48,8 +46,7 @@ class EvalCase(BaseModel):
 
     id: str = Field(pattern=r"^[a-z0-9-]{3,60}$")
     question: str = Field(min_length=5, max_length=500)
-    depth: Depth
-    template: Template
+    mode: Mode
     answers: list[ScriptedAnswer] = Field(default_factory=list)
     default_answer: str = "Use your best judgement."
     must_cover: list[list[str]] = Field(default_factory=list)
@@ -65,15 +62,15 @@ def load_cases(path: Path = CASES_FILE) -> list[EvalCase]:
     return cases
 
 
-def select_cases(cases: list[EvalCase], ids: list[str] | None, depths: list[str] | None) -> list[EvalCase]:
-    """The cases named by id and/or depth (``None`` = no filter); ``ValueError`` on an unknown id."""
+def select_cases(cases: list[EvalCase], ids: list[str] | None, modes: list[str] | None) -> list[EvalCase]:
+    """The cases named by id and/or mode (``None`` = no filter); ``ValueError`` on an unknown id."""
     if ids:
         unknown = sorted(set(ids) - {case.id for case in cases})
         if unknown:
             raise ValueError(f"unknown case id(s): {', '.join(unknown)}")
         cases = [case for case in cases if case.id in ids]
-    if depths:
-        cases = [case for case in cases if case.depth in depths]
+    if modes:
+        cases = [case for case in cases if case.mode in modes]
     return cases
 
 
@@ -89,8 +86,9 @@ def answer_for(question: str, case: EvalCase, used: set[int]) -> str:
 
 __all__ = [
     "CASES_FILE",
+    "COMMAND_FOR_MODE",
     "EXPECTED_CASE_COUNT",
-    "TEMPLATE_HEADINGS",
+    "REQUIRED_HEADINGS",
     "EvalCase",
     "ScriptedAnswer",
     "answer_for",

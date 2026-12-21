@@ -119,8 +119,7 @@
       "trigger": "Add files and more",
       "menu": "Add to your message",
       "upload": "Upload files",
-      "research": "Deep research",
-      "researchAria": "Deep research",
+      "researchAria": "Research",
       "workflow": "Workflow",
       "workflowAria": "Workflow builder",
       "commands": "Commands",
@@ -128,9 +127,10 @@
       "notOffered": "Not offered for this agent",
       "notAvailable": "Not available right now",
       "needsWebSearch": "Connect a web search server in Plugins",
-      "connectWebSearchAria": "Deep research: connect a web search server in Plugins",
+      "connectWebSearchAria": "{{label}}: connect a web search server in Plugins",
       "noCommands": "No commands for this agent",
-      "unavailable": "{{label}}: {{reason}}"
+      "unavailable": "{{label}}: {{reason}}",
+      "deepResearchAria": "Deep research"
     }
   },
   "agent": {
@@ -238,9 +238,9 @@
     "availableAfter": "Available when the answer finishes"
   },
   "deepResearch": {
-    "name": "Deep research",
     "ask": "Ask a research question...",
-    "followUp": "Ask for changes to the report..."
+    "followUp": "Ask for changes to the report...",
+    "askDeep": "Ask a deep research question..."
   },
   "approvalAction": {
     "lines_one": "{{count}} line",
@@ -1273,7 +1273,6 @@
     "zoomControls": "Zoom controls"
   },
   "research": {
-    "kicker": "Deep research",
     "status": {
       "running": "Researching…",
       "waiting": "Waiting for you",
@@ -1304,17 +1303,6 @@
       "time": "Time budget reached",
       "tokens": "Length budget reached"
     },
-    "depth": {
-      "quick": "Quick",
-      "standard": "Standard",
-      "deep": "Deep"
-    },
-    "template": {
-      "executive_summary": "Executive summary",
-      "annotated_bibliography": "Annotated bibliography",
-      "comparison_matrix": "Comparison matrix",
-      "decision_memo": "Decision memo"
-    },
     "planProgress": "{{done}} of {{count}} done",
     "meter": {
       "sources": "Sources",
@@ -1334,7 +1322,7 @@
       "done": "Done",
       "skipped": "Skipped"
     },
-    "ariaCard": "Deep research: {{title}}, {{status}}",
+    "ariaCard": "{{mode}}: {{title}}, {{status}}",
     "stopAria": "Stop the research",
     "progress": "Research progress",
     "detailsButton": "Details",
@@ -1352,8 +1340,6 @@
         "budget": "Budget"
       },
       "stage": "Stage",
-      "depth": "Depth",
-      "format": "Format",
       "budgetReached": "Budget",
       "report": "Report",
       "note": "Your note",
@@ -1361,12 +1347,13 @@
       "steps": "Searches and reads",
       "nothingYet": "Nothing yet.",
       "log": "Research log",
-      "budgetHint": "Set by the depth you chose, never by the model.",
+      "budgetHint": "Set by the {{mode}} mode, never by the model.",
       "running": "Researching now",
       "close": "Close details",
       "tabsLabel": "Research details",
       "sources": "Sources",
-      "citedAs": "Cited as [{{number}}] in the report"
+      "citedAs": "Cited as [{{number}}] in the report",
+      "mode": "Mode"
     },
     "line": {
       "stoppedKept": "Stopped · draft kept",
@@ -1375,13 +1362,20 @@
       "failed": "Failed before writing a report",
       "answered": "Answered in chat, no report"
     },
-    "reportKind": "Research report",
+    "reportKind": {
+      "research": "Research report",
+      "deep": "Deep research report"
+    },
     "open": "Open",
     "openReportAria": "Open the report “{{title}}”",
     "detailsAria": "Details of “{{title}}”",
     "flag": {
       "partial": "Partial",
       "stopped": "Stopped"
+    },
+    "mode": {
+      "research": "Research",
+      "deep": "Deep research"
     }
   },
   "sideDock": {

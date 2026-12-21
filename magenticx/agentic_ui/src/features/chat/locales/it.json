@@ -119,8 +119,7 @@
       "trigger": "Aggiungi file e altro",
       "menu": "Aggiungi al messaggio",
       "upload": "Carica file",
-      "research": "Ricerca approfondita",
-      "researchAria": "Ricerca approfondita",
+      "researchAria": "Ricerca",
       "workflow": "Workflow",
       "workflowAria": "Builder di workflow",
       "commands": "Comandi",
@@ -128,9 +127,10 @@
       "notOffered": "Non disponibile per questo agente",
       "notAvailable": "Non disponibile al momento",
       "needsWebSearch": "Collega un server di ricerca web in Plugin",
-      "connectWebSearchAria": "Ricerca approfondita: collega un server di ricerca web in Plugin",
+      "connectWebSearchAria": "{{label}}: collega un server di ricerca web in Plugin",
       "noCommands": "Nessun comando per questo agente",
-      "unavailable": "{{label}}: {{reason}}"
+      "unavailable": "{{label}}: {{reason}}",
+      "deepResearchAria": "Ricerca approfondita"
     }
   },
   "agent": {
@@ -238,9 +238,9 @@
     "availableAfter": "Disponibile al termine della risposta"
   },
   "deepResearch": {
-    "name": "Ricerca approfondita",
     "ask": "Fai una domanda di ricerca...",
-    "followUp": "Chiedi modifiche al report..."
+    "followUp": "Chiedi modifiche al report...",
+    "askDeep": "Fai una domanda di ricerca approfondita..."
   },
   "approvalAction": {
     "lines_one": "{{count}} riga",
@@ -1318,7 +1318,6 @@
     "zoomControls": "Controlli zoom"
   },
   "research": {
-    "kicker": "Ricerca approfondita",
     "status": {
       "running": "Ricerca in corso…",
       "waiting": "Ti aspetta",
@@ -1349,17 +1348,6 @@
       "time": "Limite di tempo raggiunto",
       "tokens": "Limite di lunghezza raggiunto"
     },
-    "depth": {
-      "quick": "Rapida",
-      "standard": "Standard",
-      "deep": "Approfondita"
-    },
-    "template": {
-      "executive_summary": "Sintesi",
-      "annotated_bibliography": "Bibliografia commentata",
-      "comparison_matrix": "Matrice di confronto",
-      "decision_memo": "Memo decisionale"
-    },
     "planProgress": "{{done}} di {{count}} fatte",
     "meter": {
       "sources": "Fonti",
@@ -1381,7 +1369,7 @@
       "done": "Fatta",
       "skipped": "Saltata"
     },
-    "ariaCard": "Ricerca approfondita: {{title}}, {{status}}",
+    "ariaCard": "{{mode}}: {{title}}, {{status}}",
     "stopAria": "Interrompi la ricerca",
     "progress": "Avanzamento della ricerca",
     "detailsButton": "Dettagli",
@@ -1400,8 +1388,6 @@
         "budget": "Limiti"
       },
       "stage": "Fase",
-      "depth": "Profondità",
-      "format": "Formato",
       "budgetReached": "Limite",
       "report": "Report",
       "note": "La tua nota",
@@ -1409,12 +1395,13 @@
       "steps": "Ricerche e letture",
       "nothingYet": "Ancora niente.",
       "log": "Registro della ricerca",
-      "budgetHint": "Fissati dalla profondità che hai scelto, mai dal modello.",
+      "budgetHint": "Stabilito dalla modalità «{{mode}}», mai dal modello.",
       "running": "Ricerca in corso",
       "close": "Chiudi dettagli",
       "tabsLabel": "Dettagli della ricerca",
       "sources": "Fonti",
-      "citedAs": "Citato come [{{number}}] nel report"
+      "citedAs": "Citato come [{{number}}] nel report",
+      "mode": "Modalità"
     },
     "line": {
       "stoppedKept": "Interrotta · bozza conservata",
@@ -1423,13 +1410,20 @@
       "failed": "Non riuscita prima di scrivere un report",
       "answered": "Risposta in chat, nessun report"
     },
-    "reportKind": "Report di ricerca",
+    "reportKind": {
+      "research": "Report di ricerca",
+      "deep": "Report di ricerca approfondita"
+    },
     "open": "Apri",
     "openReportAria": "Apri il report «{{title}}»",
     "detailsAria": "Dettagli di «{{title}}»",
     "flag": {
       "partial": "Parziale",
       "stopped": "Interrotto"
+    },
+    "mode": {
+      "research": "Ricerca",
+      "deep": "Ricerca approfondita"
     }
   },
   "sideDock": {

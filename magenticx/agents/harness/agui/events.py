@@ -419,7 +419,8 @@ MAX_RESEARCH_PATH_CHARS = 512
 MAX_RESEARCH_CITED = 200
 
 ResearchStage = Literal["clarifying", "waiting", "planning", "searching", "reading", "writing", "done", "failed"]
-ResearchTemplate = Literal["executive_summary", "annotated_bibliography", "comparison_matrix", "decision_memo"]
+#: Research (the standard budget) or Deep research (the larger one), from the run's command.
+ResearchMode = Literal["research", "deep"]
 ResearchExhaustedBy = Literal["sources", "tool_calls", "time", "tokens"]
 
 
@@ -456,7 +457,7 @@ class ResearchCounters(_CardModel):
 
 
 class ResearchLimits(_CardModel):
-    """The run's budget, set by the session from the depth (never by the model)."""
+    """The run's budget, set by the session from its mode (never by the model)."""
 
     sources: int = Field(ge=1)
     tool_calls: int = Field(alias="toolCalls", ge=1)
@@ -482,8 +483,7 @@ class ResearchProgressEvent(_CardModel):
     plan: Optional[ResearchPlan] = None
     counters: ResearchCounters
     limits: ResearchLimits
-    depth: Optional[Literal["quick", "standard", "deep"]] = None
-    template: Optional[ResearchTemplate] = None
+    mode: ResearchMode
     exhausted_by: Optional[ResearchExhaustedBy] = Field(default=None, alias="exhaustedBy")
     progress: float = Field(ge=0.0, le=1.0)
 
@@ -500,7 +500,6 @@ class ResearchReportEvent(_CardModel):
     research_id: str = Field(alias="researchId", max_length=64)
     document_path: str = Field(alias="documentPath", min_length=1, max_length=MAX_RESEARCH_PATH_CHARS)
     title: str = Field(max_length=120)
-    template: ResearchTemplate
     gist: str = Field(default="", max_length=400)
     source_count: int = Field(alias="sourceCount", ge=0)
     cited_count: int = Field(alias="citedCount", ge=0)

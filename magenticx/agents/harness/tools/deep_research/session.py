@@ -4,14 +4,16 @@ A research is one answer of the ``deep-research-v1`` agent (``research_id`` =
 the run id). Everything its tools need is bound from the **run context**,
 never from the model: the owner, the conversation, the report a follow-up
 revises (``command_target.result_id``, a path under ``/conversation/output/``
-the bridge read from the replied answer's card events) and the user's language
-(``locale``, for the session's fixed questions).
+the bridge read from the replied answer's card events), the command the run
+came from (``agent_command``: ``research`` or ``deep-research``, which sets
+the mode and so the budget) and the user's language (``locale``, for the
+session's fixed questions).
 
 The stages, and who moves them:
 
 ==============  ==========================================================
 ``clarifying``  ``research_clarify`` asks the model's drill-down questions
-                plus the session's fixed depth and format questions
+                (optional: a clear question goes straight to the plan)
 ``waiting``     the run is paused on the user (``waitingFor``: ``answers``
                 or ``plan``); the wall clock is stopped
 ``planning``    the answers are in; the model drafts the plan
@@ -24,8 +26,10 @@ The stages, and who moves them:
 ``failed``      nothing could be written
 ==============  ==========================================================
 
-**Budget** (:mod:`harness.tools.deep_research.presets`): the depth the user
-picked sets :class:`BuildLimits` and the source ceiling. ``tool_calls`` counts
+**Budget** (:mod:`harness.tools.deep_research.presets`): the run's mode
+(Research or Deep research, from its command) sets :class:`BuildLimits` and
+the source ceiling once, when the session is made; nothing the model sends or
+the user answers changes it. ``tool_calls`` counts
 the *gathering* calls only (searches and reads that ran); every call of the
 run is still capped (:data:`presets.MAX_TOTAL_CALLS_FACTOR`) so a model
 looping on notes stops too. Sources are the distinct source ids the
@@ -60,12 +64,10 @@ from harness.conversation_files.paths import OUTPUT_PREFIX, InvalidPath, normali
 from harness.middlewares.build_budget import BudgetedBuild
 from harness.tools.deep_research import labels
 from harness.tools.deep_research.presets import (
-    DEFAULT_DEPTH,
-    DEFAULT_TEMPLATE,
+    DEFAULT_MODE,
     MAX_TOTAL_CALLS_FACTOR,
     TOTAL_CALLS_HEADROOM,
-    normalise_depth,
-    normalise_template,
+    mode_of_command,
     research_budget,
 )
 
@@ -162,8 +164,8 @@ class ResearchSession(BudgetedBuild):
     lang: str = "en"
     #: The report a follow-up revises (from the bridge), checked before use.
     target_path: str | None = None
-    depth: str = DEFAULT_DEPTH
-    template: str = DEFAULT_TEMPLATE
+    #: ``research`` or ``deep``: the run's budget, from its command (``presets``).
+    mode: str = DEFAULT_MODE
     max_sources: int = 25
     stage: str = "clarifying"
     waiting_for: str | None = None
@@ -202,14 +204,9 @@ class ResearchSession(BudgetedBuild):
         return self.run_id
 
     # -- budget ----------------------------------------------------------------
-    def set_template(self, template: str) -> None:
-        """Set the report format — called by the session's own tools only."""
-        self.template = normalise_template(template, DEFAULT_TEMPLATE)
-
-    def set_depth(self, depth: str) -> None:
-        """Set the depth (and with it the limits) — called by the session's own tools only."""
-        self.depth = normalise_depth(depth, DEFAULT_DEPTH)
-        budget = research_budget(self.depth)
+    def set_budget(self) -> None:
+        """The mode's limits and source ceiling — set once, when the session is made."""
+        budget = research_budget(self.mode)
         self.limits = budget.limits
         self.max_sources = budget.max_sources
 
@@ -257,8 +254,6 @@ class ResearchSession(BudgetedBuild):
     def gathering_allowed(self) -> str | None:
         """Why a search or read must not run yet (``None`` = it may)."""
         if not self.plan_started:
-            if not self.clarified and self.target_path is None and self.can_ask:
-                return "Ask the clarifying questions first (research_clarify), then propose the plan (research_plan)."
             return "Propose the plan with research_plan first; searching starts once the user starts it."
         return None
 
@@ -376,7 +371,6 @@ class ResearchSession(BudgetedBuild):
             "researchId": self.research_id,
             "documentPath": self.document_path,
             "title": (self.title or self.document_path.rsplit("/", 1)[-1])[:120],
-            "template": self.template,
             "gist": " ".join(gist.split())[:400],
             "sourceCount": len(self.sources),
             "citedCount": len(cited),
@@ -439,9 +433,7 @@ class ResearchSession(BudgetedBuild):
             value["title"] = self.title
         if self.document_path:
             value["documentPath"] = self.document_path
-        if self.clarified or self.target_path:
-            value["depth"] = self.depth
-            value["template"] = self.template
+        value["mode"] = self.mode
         if log:
             value["log"] = log
         if self._plan_dirty and self.plan:
@@ -457,11 +449,12 @@ class ResearchSession(BudgetedBuild):
         return None
 
     def must_ask_first(self) -> bool:
-        """A new research that can ask must clarify before it may end."""
-        return self.can_ask and not self.clarified and self.target_path is None and self.document_path is None
+        """A new research that can ask must ask something (questions or its plan) before it may end."""
+        return (self.can_ask and not self.clarified and not self.plan and self.target_path is None
+                and self.document_path is None)
 
     def opening_questions(self) -> list[dict[str, Any]]:
-        """Generic drill-down questions; the session appends depth and format itself."""
+        """Generic drill-down questions, for a research that would end without asking anything."""
         return labels.opening_questions(self.lang)
 
     async def _report_text(self) -> str | None:
@@ -534,9 +527,10 @@ def research_session_for(context: Mapping[str, Any], *, gathering_tools: frozens
         owner_user_id=str(user_id),
         conversation_id=str(conversation_id),
         lang=labels.language_of(context.get("locale")),
+        mode=mode_of_command(context.get("agent_command")),
         gathering_tools=gathering_tools,
     )
-    session.set_depth(DEFAULT_DEPTH)
+    session.set_budget()
     target = context.get("command_target")
     target_path = session.report_path(target.get("result_id")) if isinstance(target, Mapping) else None
     if target_path is not None:

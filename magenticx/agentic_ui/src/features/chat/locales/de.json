@@ -119,8 +119,7 @@
       "trigger": "Dateien und mehr hinzufügen",
       "menu": "Zu deiner Nachricht hinzufügen",
       "upload": "Dateien hochladen",
-      "research": "Tiefenrecherche",
-      "researchAria": "Tiefenrecherche",
+      "researchAria": "Recherche",
       "workflow": "Workflow",
       "workflowAria": "Workflow-Builder",
       "commands": "Befehle",
@@ -128,9 +127,10 @@
       "notOffered": "Für diesen Agent nicht angeboten",
       "notAvailable": "Gerade nicht verfügbar",
       "needsWebSearch": "Verbinde unter Plugins einen Websuche-Server",
-      "connectWebSearchAria": "Tiefenrecherche: Verbinde unter Plugins einen Websuche-Server",
+      "connectWebSearchAria": "{{label}}: Verbinde unter Plugins einen Websuche-Server",
       "noCommands": "Keine Befehle für diesen Agent",
-      "unavailable": "{{label}}: {{reason}}"
+      "unavailable": "{{label}}: {{reason}}",
+      "deepResearchAria": "Tiefenrecherche"
     }
   },
   "agent": {
@@ -238,9 +238,9 @@
     "availableAfter": "Verfügbar, wenn die Antwort fertig ist"
   },
   "deepResearch": {
-    "name": "Tiefenrecherche",
     "ask": "Stelle eine Recherchefrage...",
-    "followUp": "Bitte um Änderungen am Bericht..."
+    "followUp": "Bitte um Änderungen am Bericht...",
+    "askDeep": "Stelle eine Frage für die Tiefenrecherche..."
   },
   "approvalAction": {
     "lines_one": "{{count}} Zeile",
@@ -1273,7 +1273,6 @@
     "zoomControls": "Zoom-Steuerung"
   },
   "research": {
-    "kicker": "Tiefenrecherche",
     "status": {
       "running": "Recherchiert…",
       "waiting": "Wartet auf dich",
@@ -1304,17 +1303,6 @@
       "time": "Zeitbudget erreicht",
       "tokens": "Längenbudget erreicht"
     },
-    "depth": {
-      "quick": "Schnell",
-      "standard": "Standard",
-      "deep": "Gründlich"
-    },
-    "template": {
-      "executive_summary": "Kurzfassung",
-      "annotated_bibliography": "Kommentierte Bibliografie",
-      "comparison_matrix": "Vergleichsmatrix",
-      "decision_memo": "Entscheidungsvorlage"
-    },
     "planProgress": "{{done}} von {{count}} erledigt",
     "meter": {
       "sources": "Quellen",
@@ -1334,7 +1322,7 @@
       "done": "Erledigt",
       "skipped": "Übersprungen"
     },
-    "ariaCard": "Tiefenrecherche: {{title}}, {{status}}",
+    "ariaCard": "{{mode}}: {{title}}, {{status}}",
     "stopAria": "Recherche stoppen",
     "progress": "Fortschritt der Recherche",
     "detailsButton": "Details",
@@ -1352,8 +1340,6 @@
         "budget": "Budget"
       },
       "stage": "Phase",
-      "depth": "Tiefe",
-      "format": "Format",
       "budgetReached": "Budget",
       "report": "Bericht",
       "note": "Deine Notiz",
@@ -1361,12 +1347,13 @@
       "steps": "Suchen und Lesen",
       "nothingYet": "Noch nichts.",
       "log": "Rechercheprotokoll",
-      "budgetHint": "Durch die gewählte Tiefe festgelegt, nie vom Modell.",
+      "budgetHint": "Durch den Modus „{{mode}}“ festgelegt, nie vom Modell.",
       "running": "Recherchiert gerade",
       "close": "Details schließen",
       "tabsLabel": "Details der Recherche",
       "sources": "Quellen",
-      "citedAs": "Im Bericht als [{{number}}] zitiert"
+      "citedAs": "Im Bericht als [{{number}}] zitiert",
+      "mode": "Modus"
     },
     "line": {
       "stoppedKept": "Gestoppt · Entwurf behalten",
@@ -1375,13 +1362,20 @@
       "failed": "Fehlgeschlagen, bevor ein Bericht entstand",
       "answered": "Im Chat beantwortet, kein Bericht"
     },
-    "reportKind": "Recherchebericht",
+    "reportKind": {
+      "research": "Recherchebericht",
+      "deep": "Tiefenrecherche-Bericht"
+    },
     "open": "Öffnen",
     "openReportAria": "Bericht „{{title}}“ öffnen",
     "detailsAria": "Details zu „{{title}}“",
     "flag": {
       "partial": "Teilweise",
       "stopped": "Gestoppt"
+    },
+    "mode": {
+      "research": "Recherche",
+      "deep": "Tiefenrecherche"
     }
   },
   "sideDock": {

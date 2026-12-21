@@ -119,8 +119,7 @@
       "trigger": "Ajouter des fichiers et plus",
       "menu": "Ajouter à votre message",
       "upload": "Importer des fichiers",
-      "research": "Recherche approfondie",
-      "researchAria": "Recherche approfondie",
+      "researchAria": "Recherche",
       "workflow": "Workflow",
       "workflowAria": "Créateur de workflows",
       "commands": "Commandes",
@@ -128,9 +127,10 @@
       "notOffered": "Non proposé pour cet agent",
       "notAvailable": "Indisponible pour le moment",
       "needsWebSearch": "Connectez un serveur de recherche web dans Plugins",
-      "connectWebSearchAria": "Recherche approfondie : connectez un serveur de recherche web dans Plugins",
+      "connectWebSearchAria": "{{label}} : connectez un serveur de recherche web dans Plugins",
       "noCommands": "Aucune commande pour cet agent",
-      "unavailable": "{{label}} : {{reason}}"
+      "unavailable": "{{label}} : {{reason}}",
+      "deepResearchAria": "Recherche approfondie"
     }
   },
   "agent": {
@@ -238,9 +238,9 @@
     "availableAfter": "Disponible à la fin de la réponse"
   },
   "deepResearch": {
-    "name": "Recherche approfondie",
     "ask": "Posez une question de recherche...",
-    "followUp": "Demandez des modifications du rapport..."
+    "followUp": "Demandez des modifications du rapport...",
+    "askDeep": "Posez une question de recherche approfondie..."
   },
   "approvalAction": {
     "lines_one": "{{count}} ligne",
@@ -1318,7 +1318,6 @@
     "zoomControls": "Commandes de zoom"
   },
   "research": {
-    "kicker": "Recherche approfondie",
     "status": {
       "running": "Recherche…",
       "waiting": "Vous attend",
@@ -1349,17 +1348,6 @@
       "time": "Budget de temps atteint",
       "tokens": "Budget de longueur atteint"
     },
-    "depth": {
-      "quick": "Rapide",
-      "standard": "Standard",
-      "deep": "Approfondie"
-    },
-    "template": {
-      "executive_summary": "Synthèse",
-      "annotated_bibliography": "Bibliographie commentée",
-      "comparison_matrix": "Matrice comparative",
-      "decision_memo": "Note de décision"
-    },
     "planProgress": "{{done}} sur {{count}} faites",
     "meter": {
       "sources": "Sources",
@@ -1381,7 +1369,7 @@
       "done": "Faite",
       "skipped": "Ignorée"
     },
-    "ariaCard": "Recherche approfondie : {{title}}, {{status}}",
+    "ariaCard": "{{mode}}: {{title}}, {{status}}",
     "stopAria": "Arrêter la recherche",
     "progress": "Progression de la recherche",
     "detailsButton": "Détails",
@@ -1400,8 +1388,6 @@
         "budget": "Budget"
       },
       "stage": "Étape",
-      "depth": "Profondeur",
-      "format": "Format",
       "budgetReached": "Budget",
       "report": "Rapport",
       "note": "Votre note",
@@ -1409,12 +1395,13 @@
       "steps": "Recherches et lectures",
       "nothingYet": "Rien pour l'instant.",
       "log": "Journal de recherche",
-      "budgetHint": "Fixé par la profondeur choisie, jamais par le modèle.",
+      "budgetHint": "Fixé par le mode « {{mode}} », jamais par le modèle.",
       "running": "Recherche en cours",
       "close": "Fermer les détails",
       "tabsLabel": "Détails de la recherche",
       "sources": "Sources",
-      "citedAs": "Cité comme [{{number}}] dans le rapport"
+      "citedAs": "Cité comme [{{number}}] dans le rapport",
+      "mode": "Mode"
     },
     "line": {
       "stoppedKept": "Arrêtée · brouillon conservé",
@@ -1423,13 +1410,20 @@
       "failed": "Échec avant la rédaction d'un rapport",
       "answered": "Réponse dans le chat, sans rapport"
     },
-    "reportKind": "Rapport de recherche",
+    "reportKind": {
+      "research": "Rapport de recherche",
+      "deep": "Rapport de recherche approfondie"
+    },
     "open": "Ouvrir",
     "openReportAria": "Ouvrir le rapport « {{title}} »",
     "detailsAria": "Détails de « {{title}} »",
     "flag": {
       "partial": "Partiel",
       "stopped": "Arrêté"
+    },
+    "mode": {
+      "research": "Recherche",
+      "deep": "Recherche approfondie"
     }
   },
   "sideDock": {

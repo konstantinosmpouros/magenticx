@@ -102,8 +102,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
                     "Costs model calls and searches unless --dry-run.",
     )
     parser.add_argument("--cases", default="", help="Comma-separated case ids (default: all).")
-    parser.add_argument("--depth", action="append", default=[], choices=["quick", "standard", "deep"],
-                        help="Only cases of this depth (repeatable).")
+    parser.add_argument("--mode", action="append", default=[], choices=["research", "deep"],
+                        help="Only cases of this mode (repeatable).")
     parser.add_argument("--model", default=os.environ.get(ENV_MODEL, ""),
                         help=f"The agent's model spec, provider:model (default ${ENV_MODEL}).")
     parser.add_argument("--dry-run", action="store_true",
@@ -133,7 +133,7 @@ def _credentials(dry_run: bool, model_spec: str) -> ProviderCredentials:
 def _pick_cases(args: argparse.Namespace) -> list[EvalCase]:
     ids = [part.strip() for part in args.cases.split(",") if part.strip()]
     try:
-        cases = select_cases(load_cases(), ids or None, args.depth or None)
+        cases = select_cases(load_cases(), ids or None, args.mode or None)
     except ValueError as exc:
         raise ConfigError(str(exc)) from None
     if not cases:
@@ -231,7 +231,7 @@ async def run(args: argparse.Namespace) -> int:
 
 def _list_cases() -> int:
     for case in load_cases():
-        sys.stdout.write(f"{case.id:32} {case.depth:9} {case.template}\n")
+        sys.stdout.write(f"{case.id:32} {case.mode}\n")
     return 0
 
 

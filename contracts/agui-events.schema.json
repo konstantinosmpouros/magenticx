@@ -571,7 +571,7 @@
     },
     "ResearchLimits": {
       "additionalProperties": false,
-      "description": "The run's budget, set by the session from the depth (never by the model).",
+      "description": "The run's budget, set by the session from its mode (never by the model).",
       "properties": {
         "sources": {
           "minimum": 1,
@@ -796,40 +796,13 @@
         "limits": {
           "$ref": "#/$defs/ResearchLimits"
         },
-        "depth": {
-          "anyOf": [
-            {
-              "enum": [
-                "quick",
-                "standard",
-                "deep"
-              ],
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
+        "mode": {
+          "enum": [
+            "research",
+            "deep"
           ],
-          "default": null,
-          "title": "Depth"
-        },
-        "template": {
-          "anyOf": [
-            {
-              "enum": [
-                "executive_summary",
-                "annotated_bibliography",
-                "comparison_matrix",
-                "decision_memo"
-              ],
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Template"
+          "title": "Mode",
+          "type": "string"
         },
         "exhaustedBy": {
           "anyOf": [
@@ -861,6 +834,7 @@
         "stage",
         "counters",
         "limits",
+        "mode",
         "progress"
       ],
       "title": "ResearchProgressEvent",
@@ -884,16 +858,6 @@
         "title": {
           "maxLength": 120,
           "title": "Title",
-          "type": "string"
-        },
-        "template": {
-          "enum": [
-            "executive_summary",
-            "annotated_bibliography",
-            "comparison_matrix",
-            "decision_memo"
-          ],
-          "title": "Template",
           "type": "string"
         },
         "gist": {
@@ -960,7 +924,6 @@
         "researchId",
         "documentPath",
         "title",
-        "template",
         "sourceCount",
         "citedCount",
         "status"

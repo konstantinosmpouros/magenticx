@@ -1,22 +1,22 @@
 # Deep Research eval
 
-Measures how well `deep-research-v1` (the `/research` command, plan 06) turns a question into a cited report. 20 questions in `cases.yaml`, spread over the three depths (Quick, Standard, Deep) and the four report formats.
+Measures how well `deep-research-v1` (the `/research` and `/deep-research` commands, plan 06) turns a question into a cited report. 20 questions in `cases.yaml`, over the two modes (Research, Deep research).
 
 **Cost.** Runs only on purpose: 20 researches on the owner's provider key and web search server — the Deep cases alone can each spend up to 120 searches and 15 minutes. Never in CI.
 
 ## What it measures
 
-Each case is one `/research` turn. It drives the real agent, its real tools and middlewares, in process. The pauses are answered: the case's depth and format on the session's fixed questions, **Start** on the plan, the case's script (`answers`) on the agent's own questions. The conversation's files and the source ledger stay in memory; no database.
+Each case is one research turn, run as its mode's command. It drives the real agent, its real tools and middlewares, in process. The pauses are answered: **Start** on the plan, the case's script (`answers`) on the agent's own questions. The conversation's files and the source ledger stay in memory; no database.
 
 | Metric | Target |
 | --- | --- |
 | Report written (`done` or `partial`, with a file) | ≥ 95 % |
-| Citations valid: every link is a page the run read, no raw `[src:…]` left, ≥ 1 (Quick) or ≥ 3 citations | 100 % of reports |
+| Citations valid: every link is a page the run read, no raw `[src:…]` left, ≥ 3 citations | 100 % of reports |
 | `## Open questions` section | 100 % of reports |
-| The format's headings present | ≥ 90 % of reports |
+| The headings every report keeps (Open questions, Sources) | ≥ 90 % of reports |
 | Coverage of the case's `must_cover` groups (mean) | ≥ 0.8 |
-| Asked depth + format first, and a plan confirmed | 100 % |
-| The card reports the case's depth and format | 100 % |
+| A plan confirmed | 100 % |
+| The card reports the case's mode | 100 % |
 | Within the hard stop (calls, sources, time) | 100 % |
 | p95 time, median tool calls | reported |
 
@@ -44,7 +44,7 @@ $env:RESEARCH_EVAL_MCP_URL = "https://<your search server>/mcp"
 .venv\agents\Scripts\python.exe tests\agents\evals\deep_research\run_eval.py; echo $LASTEXITCODE
 ```
 
-Useful flags: `--cases a,b`, `--depth quick` (repeatable), `--concurrency 2`, `--fail-on-targets`, `--list`, `--help`.
+Useful flags: `--cases a,b`, `--mode deep` (repeatable), `--concurrency 2`, `--fail-on-targets`, `--list`, `--help`.
 
 As pytest: `RUN_DEEP_RESEARCH_EVAL=1 pytest tests/agents/evals/deep_research -q`.
 
@@ -54,7 +54,7 @@ As pytest: `RUN_DEEP_RESEARCH_EVAL=1 pytest tests/agents/evals/deep_research -q`
 
 | File | Role |
 | --- | --- |
-| `cases.yaml`, `cases.py` | The questions and the case schema: depth, format, scripted answers, `must_cover`; the headings each format asks for. |
+| `cases.yaml`, `cases.py` | The questions and the case schema: mode, scripted answers, `must_cover`; the headings every report keeps. |
 | `search.py` | The real server's tools (flagged web search) or the dry run's canned `web_search`. |
 | `driver.py` | Researches one case in process, as `router/inference.py` does. |
 | `grader.py` | Grading (pure functions) and the markdown summary. |

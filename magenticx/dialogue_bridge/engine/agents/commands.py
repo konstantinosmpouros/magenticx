@@ -138,17 +138,19 @@ async def check_invocation(
     return command
 
 
-async def agent_command_row(db: AsyncSession, user_id: str, agent: AgentTable) -> CommandOut | None:
+async def agent_command_row(
+    db: AsyncSession, user_id: str, agent: AgentTable, *, name: str | None = None
+) -> CommandOut | None:
     """The ``agent`` command whose turn ``agent`` (a hidden platform agent) answers, or ``None``.
 
+    One agent may answer several commands (Deep Research: ``/research`` and
+    ``/deep-research``): ``name`` picks one of them, else the first is used.
     Read from the agents service's catalog — its hourly limit and pause limit
     live in the command's file there, never here. 503 when it cannot answer.
     """
     slug = getattr(agent, "slug", None)
     if not slug:
         return None
-    return next(
-        (command for command in await _fetch_catalog(db, user_id, agent)
-         if command.kind == "agent" and command.agent == slug),
-        None,
-    )
+    rows = [command for command in await _fetch_catalog(db, user_id, agent)
+            if command.kind == "agent" and command.agent == slug]
+    return next((command for command in rows if command.name == name), rows[0] if rows else None)

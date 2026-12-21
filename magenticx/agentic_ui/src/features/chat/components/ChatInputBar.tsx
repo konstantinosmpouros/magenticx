@@ -47,7 +47,7 @@ export type ChatInputBarProps = {
   positionClass?: string;
   mode?: ChatInputMode;
   /**
-   * The agent-command mode that is on (Deep research after `/research`, the
+   * The agent-command mode that is on (Research or Deep research after `/research` or `/deep-research`, the
    * Workflow builder after `/workflow`): its chip sits right of "+", it names
    * the placeholder, and its ✕ or Backspace in an empty composer leaves it.
    */

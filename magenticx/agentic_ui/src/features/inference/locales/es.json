@@ -42,13 +42,13 @@
     },
     "researchLimit": {
       "title": "Límite de investigaciones alcanzado",
-      "description_one": "Puedes iniciar hasta {{count}} investigación a fondo por hora. Vuelve a intentarlo {{when}}.",
-      "description_other": "Puedes iniciar hasta {{count}} investigaciones a fondo por hora. Vuelve a intentarlo {{when}}.",
-      "description_many": "Puedes iniciar hasta {{count}} investigaciones a fondo por hora. Vuelve a intentarlo {{when}}."
+      "description_one": "Puedes iniciar hasta {{count}} investigación de este tipo por hora. Vuelve a intentarlo {{when}}.",
+      "description_many": "Puedes iniciar hasta {{count}} investigaciones de este tipo por hora. Vuelve a intentarlo {{when}}.",
+      "description_other": "Puedes iniciar hasta {{count}} investigaciones de este tipo por hora. Vuelve a intentarlo {{when}}."
     },
     "researchNoWebSearch": {
       "title": "Conecta un servidor de búsqueda web",
-      "description": "La investigación a fondo busca en la web con tu propio servidor de búsqueda. Añade uno en Plugins y vuelve a enviar."
+      "description": "La investigación busca en la web con tu propio servidor de búsqueda. Añade uno en Plugins y vuelve a enviar."
     },
     "builderWrongPlace": {
       "title": "Workflow builder no puede responder aquí",

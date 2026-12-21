@@ -23,7 +23,7 @@
 import { useTranslation } from "react-i18next";
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from "framer-motion";
-import { AlertTriangle, CircleStop, Clock, MessageSquareText, Square, Telescope, type LucideIcon } from "lucide-react";
+import { AlertTriangle, CircleStop, Clock, MessageSquareText, Square, type LucideIcon } from "lucide-react";
 
 import type { ResearchBlock, RunTimeline } from "@/shared/lib/types";
 import { cn } from "@/shared/lib/utils";
@@ -34,6 +34,8 @@ import { useSideDock } from "@/shared/lib/sideDock";
 import { useResearchRuns } from "@/features/chat/lib/researchContext";
 import {
   RESEARCH_CARD_WIDTH,
+  RESEARCH_MODE_ICONS,
+  researchModeLabel,
   researchCardPhase,
   researchLiveLine,
   researchProgress,
@@ -117,12 +119,16 @@ function ResearchRow({
         ? t(kept ? "research.line.stoppedKept" : "research.line.stoppedNothing")
         : t(`research.line.${phase}`);
   const mark = going ? null : ENDED_MARK[phase];
-  const Icon = mark?.icon ?? Telescope;
+  const Icon = mark?.icon ?? RESEARCH_MODE_ICONS[block.mode ?? "research"];
   return (
     <CommandCardSurface
       entrance={!going}
       width={RESEARCH_CARD_WIDTH}
-      aria-label={t("research.ariaCard", { title, status: researchStatusLabel(status) })}
+      aria-label={t("research.ariaCard", {
+        mode: researchModeLabel(block.mode),
+        title,
+        status: researchStatusLabel(status),
+      })}
       aria-busy={phase === "running"}
       data-testid="research-card"
       data-phase={phase}
@@ -242,6 +248,7 @@ export function ResearchCard({
   };
   useEffect(() => () => closeOnUnmount.current(), []);
 
+  const ModeIcon = RESEARCH_MODE_ICONS[block.mode ?? "research"];
   let body;
   if (phase === "tile" && turn?.supersededBy === "updated") {
     // A follow-up below revised this report: its tile there is the current one.
@@ -251,7 +258,7 @@ export function ResearchCard({
         className="flex items-center gap-2 text-[13px] text-muted-foreground"
         data-testid="research-superseded"
       >
-        <Telescope className="h-3.5 w-3.5" aria-hidden />
+        <ModeIcon className="h-3.5 w-3.5" aria-hidden />
         {t("research.earlierVersion", { title })}
       </motion.p>
     );
@@ -260,6 +267,7 @@ export function ResearchCard({
       <motion.div key="tile" layoutId={layoutId} transition={{ layout: MORPH }}>
         <ResearchReportTile
           report={block.report!}
+          mode={block.mode}
           updating={turn?.supersededBy === "updating"}
           onOpenReport={openReport}
           onDetails={openDetails}

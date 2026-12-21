@@ -531,8 +531,7 @@ function researchBlockForWrite(session: Session, researchId: string, ts?: number
     plan: null,
     counters: null,
     limits: null,
-    depth: null,
-    template: null,
+    mode: null,
     exhaustedBy: null,
     report: null,
     expiredAfter: null,
@@ -559,8 +558,7 @@ function foldResearchProgress(session: Session, event: RawEvent): void {
   block.limits = { ...data.limits };
   if (data.documentPath) block.documentPath = data.documentPath;
   if (data.title) block.title = data.title;
-  if (data.depth) block.depth = data.depth;
-  if (data.template) block.template = data.template;
+  if (data.mode) block.mode = data.mode;
   if (data.exhaustedBy) block.exhaustedBy = data.exhaustedBy;
   if (data.log) {
     block.log.push({ ts: data.log.ts, text: data.log.text, kind: data.log.kind ?? "note" });
@@ -586,13 +584,11 @@ function foldResearchReport(session: Session, event: RawEvent): void {
   const block = researchBlockForWrite(session, data.researchId, eventTimestamp(event));
   block.documentPath = data.documentPath;
   block.title = data.title || block.title;
-  block.template = data.template;
   block.progress = 1;
   if (data.exhaustedBy) block.exhaustedBy = data.exhaustedBy;
   block.report = {
     documentPath: data.documentPath,
     title: data.title,
-    template: data.template,
     gist: data.gist ?? "",
     sourceCount: data.sourceCount,
     citedCount: data.citedCount,

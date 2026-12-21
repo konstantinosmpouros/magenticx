@@ -961,10 +961,11 @@ class SteeringSettings(BaseSettings):
 class ResearchSettings(BaseSettings):
     """Platform ceilings of a Deep Research run (plan 06 §3.5).
 
-    The depth the user picks sets a run's budget (Quick, Standard, Deep in
-    ``harness.tools.deep_research.presets``); every preset is clamped to these,
-    so an operator can lower all of them without a code change. The defaults
-    are the Deep preset's own values, so they change nothing.
+    The run's mode, from its command (``/research`` or ``/deep-research``),
+    sets its budget (``harness.tools.deep_research.presets``); both modes are
+    clamped to these, so an operator can lower all of them without a code
+    change. The defaults are the Deep research mode's own values, so they
+    change nothing.
     """
     model_config = _BASE_MODEL_CONFIG
 

@@ -237,6 +237,23 @@ def test_a_follow_up_after_a_chat_only_answer_keeps_the_same_draft():
     assert command_agents._chain_result_id([built, u2, other, u3], other, "b") is None
 
 
+def test_a_turn_answers_its_own_command_or_the_one_that_started_its_answers():
+    """Plan 06: one agent answers /research and /deep-research; a follow-up keeps the mode it started in."""
+    u1 = MessageTable(id="u1", sender="user", command={"name": "deep-research"})
+    a1 = MessageTable(id="a1", sender="ai", agent_id="dr", parent_message_id="u1")
+    u2 = MessageTable(id="u2", sender="user", parent_message_id="a1")
+    a2 = MessageTable(id="a2", sender="ai", agent_id="dr", parent_message_id="u2")
+    u3 = MessageTable(id="u3", sender="user", parent_message_id="a2")
+    messages = [u1, a1, u2, a2, u3]
+    assert command_agents.chain_command_name(messages, "u3", "dr") == "deep-research"
+    assert command_agents.chain_command_name(messages, "u1", "dr") == "deep-research"
+    # The turn's own command wins; another agent's answer breaks the run.
+    again = MessageTable(id="u4", sender="user", parent_message_id="a2", command={"name": "research"})
+    assert command_agents.chain_command_name([*messages, again], "u4", "dr") == "research"
+    other = MessageTable(id="a2", sender="ai", agent_id="omni", parent_message_id="u2")
+    assert command_agents.chain_command_name([u1, a1, u2, other, u3], "u3", "dr") is None
+
+
 async def test_hidden_agents_are_not_in_the_agent_list(monkeypatch, session_factory, seeded_user, seeded_agent, builder):
     monkeypatch.setattr(agents_catalog_router, "get_cached_agents", lambda: [seeded_agent, builder])
     async with session_factory() as db:
@@ -304,6 +321,26 @@ async def test_a_follow_up_counts_under_its_agents_command(
             await start_inference_flow(db=db, user=seeded_user, payload=_send(builder.id, conv_id, answer_id))
     assert limited.value.status_code == 429
     assert limited.value.detail["command"] == "workflow" and limited.value.detail["limit"] == 2
+
+
+async def test_a_follow_up_counts_under_the_command_that_started_it(
+    wired, monkeypatch, session_factory, seeded_user, seeded_agent, builder,
+):
+    """One agent, two commands: a follow-up is counted under the one its answers came from, not the first."""
+    first = WORKFLOW_COMMAND.model_copy(update={"name": "aaa-first", "runsPerHour": 50})
+    own = WORKFLOW_COMMAND.model_copy(update={"runsPerHour": 2})
+
+    async def catalog(db, user_id, agent):
+        return [first, own]
+
+    monkeypatch.setattr(commands_mod, "_fetch_catalog", catalog)
+    conv_id, _, answer_id, _ = await _built_conversation(session_factory, seeded_user, seeded_agent, builder)
+    for _ in range(2):
+        await build_limiter.hit(seeded_user.id, command="workflow", limit=2)
+    async with session_factory() as db:
+        with pytest.raises(HTTPException) as limited:
+            await start_inference_flow(db=db, user=seeded_user, payload=_send(builder.id, conv_id, answer_id))
+    assert limited.value.status_code == 429 and limited.value.detail["command"] == "workflow"
 
 
 async def test_a_command_needing_web_search_is_409_without_a_server(
@@ -406,6 +443,8 @@ async def test_a_builder_run_gets_the_owner_catalog_and_the_draft_it_continues(
         plain = await command_agent_context(db, seeded_user.id, seeded_agent, messages=messages,
                                             user_message_id="reply-1")
     assert context["command_target"] == {"result_id": WF_ID}
+    # The follow-up answers the command that started its answers (Deep Research's mode rides on it).
+    assert context["agent_command"] == "workflow"
     assert [a["id"] for a in context["owner_catalog"]["agents"]] == [seeded_agent.id]
     assert context["owner_catalog"]["models"] == [{"spec": "openai:gpt-6", "name": "GPT-6", "provider": "openai"}]
     assert "command_target" not in fresh

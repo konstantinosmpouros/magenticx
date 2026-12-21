@@ -93,7 +93,7 @@ export function composerMenuItems({
       kind: "toggle",
       checked: mode.on,
       disabledReason: modeUnavailable(t, mode, commands),
-      ...(fixable ? { onFix: onConnectWebSearch, fixAriaLabel: t("composer.plus.connectWebSearchAria") } : {}),
+      ...(fixable ? { onFix: onConnectWebSearch, fixAriaLabel: t("composer.plus.connectWebSearchAria", { label: mode.label }) } : {}),
       focusComposer: true,
       onSelect: mode.toggle,
     });

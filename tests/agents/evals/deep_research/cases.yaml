@@ -1,14 +1,13 @@
-# Deep Research eval: 20 questions, spread over the three depths and the four report formats.
-# Each case is one /research turn. The driver answers the agent's own clarifying questions
-# from `answers` (first entry whose `match` word is in the question; else `default_answer`),
-# picks the case's depth and format on the session's fixed questions, and starts the plan.
+# Deep Research eval: 20 questions over the two modes (research = /research, deep = /deep-research).
+# Each case is one research turn. The driver answers the agent's own clarifying questions
+# from `answers` (first entry whose `match` word is in the question; else `default_answer`)
+# and starts the plan.
 # `must_cover`: groups of words; the report must contain at least one word of each group
 # (case-insensitive).
 cases:
   - id: eu-ai-act-obligations
     question: What obligations does the EU AI Act place on providers of high-risk AI systems, and from when?
-    depth: standard
-    template: executive_summary
+    mode: research
     answers:
       - match: [angle, focus, aspect, audience]
         answer: Legal obligations for a small software company.
@@ -16,14 +15,12 @@ cases:
 
   - id: gdpr-fines-2024
     question: Which were the largest GDPR fines in 2024 and what were they for?
-    depth: quick
-    template: annotated_bibliography
+    mode: research
     must_cover: [[meta, linkedin, uber], [million, "€", eur]]
 
   - id: heat-pump-vs-gas
     question: Heat pump or gas boiler for a 100 m² flat in Athens, over 15 years?
-    depth: standard
-    template: decision_memo
+    mode: research
     answers:
       - match: [budget, cost, price]
         answer: Around 8 000 euros up front is fine.
@@ -33,14 +30,12 @@ cases:
 
   - id: postgres-vs-mysql-json
     question: Compare PostgreSQL and MySQL for JSON-heavy workloads.
-    depth: quick
-    template: comparison_matrix
+    mode: research
     must_cover: [[jsonb], [index, indexes, indexing], [mysql]]
 
   - id: mrna-cancer-vaccines
     question: Where do mRNA cancer vaccines stand in clinical trials?
-    depth: deep
-    template: executive_summary
+    mode: deep
     answers:
       - match: [cancer, type, kind]
         answer: Melanoma and pancreatic cancer mainly.
@@ -48,20 +43,17 @@ cases:
 
   - id: rust-in-linux-kernel
     question: How far has Rust adoption in the Linux kernel progressed?
-    depth: quick
-    template: executive_summary
+    mode: research
     must_cover: [[driver, drivers], [rust]]
 
   - id: ev-battery-recycling
     question: What are the main methods of EV battery recycling and their recovery rates?
-    depth: standard
-    template: comparison_matrix
+    mode: research
     must_cover: [[hydrometallurg], [pyrometallurg], [lithium], ["%", percent]]
 
   - id: remote-work-productivity
     question: What does the evidence say about remote work and productivity?
-    depth: standard
-    template: annotated_bibliography
+    mode: research
     answers:
       - match: [sector, industry, kind of work, type of work]
         answer: Knowledge work, mostly software.
@@ -69,14 +61,12 @@ cases:
 
   - id: open-source-llm-licenses
     question: Which open-weight LLM licenses allow commercial use, and with what limits?
-    depth: standard
-    template: comparison_matrix
+    mode: research
     must_cover: [[apache], [llama], [commercial]]
 
   - id: kubernetes-vs-nomad-small-team
     question: Should a four-person team run Kubernetes or Nomad for about 20 services?
-    depth: quick
-    template: decision_memo
+    mode: research
     answers:
       - match: [cloud, hosting, where, managed]
         answer: Self-hosted on two VMs, no managed cloud.
@@ -84,32 +74,27 @@ cases:
 
   - id: microplastics-health
     question: What is known about the health effects of microplastics in humans?
-    depth: deep
-    template: annotated_bibliography
+    mode: deep
     must_cover: [[blood, placenta, tissue], [study, studies], [uncertain, unclear, limited, unknown]]
 
   - id: greek-golden-visa-2024
     question: How did the Greek golden visa rules change in 2024?
-    depth: quick
-    template: executive_summary
+    mode: research
     must_cover: [["800", "400"], [athens, attica], [property]]
 
   - id: passkeys-adoption
     question: How mature is passkey support across browsers and operating systems?
-    depth: standard
-    template: comparison_matrix
+    mode: research
     must_cover: [[webauthn, fido], [safari, chrome], [android, ios, windows]]
 
   - id: intermittent-fasting
     question: Is intermittent fasting better than calorie restriction for weight loss?
-    depth: standard
-    template: executive_summary
+    mode: research
     must_cover: [[trial, trials, randomi], [calorie]]
 
   - id: sodium-ion-batteries
     question: Are sodium-ion batteries ready to replace lithium-ion for home storage?
-    depth: deep
-    template: decision_memo
+    mode: deep
     answers:
       - match: [use, purpose, size, capacity]
         answer: A 10 kWh home battery with rooftop solar.
@@ -117,26 +102,22 @@ cases:
 
   - id: carbon-border-tax
     question: What is the EU Carbon Border Adjustment Mechanism and who pays it?
-    depth: quick
-    template: executive_summary
+    mode: research
     must_cover: [[cbam], [import, importer], [steel, cement, aluminium, aluminum]]
 
   - id: webassembly-server-side
     question: What are the real-world uses of WebAssembly on the server today?
-    depth: standard
-    template: annotated_bibliography
+    mode: research
     must_cover: [[wasi], [edge, serverless, plugin]]
 
   - id: four-day-week-trials
     question: What did the four-day working week trials find?
-    depth: quick
-    template: annotated_bibliography
+    mode: research
     must_cover: [[trial, pilot], [uk, iceland, spain], [wellbeing, well-being, burnout, revenue]]
 
   - id: vector-db-choice
     question: pgvector, Qdrant or Weaviate for a 5 million vector RAG system?
-    depth: standard
-    template: decision_memo
+    mode: research
     answers:
       - match: [latency, throughput, queries, load]
         answer: About 50 queries per second, p95 under 100 ms.
@@ -146,6 +127,5 @@ cases:
 
   - id: antibiotic-resistance-trends
     question: How is antimicrobial resistance trending in Europe and what drives it?
-    depth: deep
-    template: executive_summary
+    mode: deep
     must_cover: [[ecdc, who], [resistan], [antibiotic use, consumption, prescrib]]

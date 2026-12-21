@@ -41,13 +41,13 @@
       "description": "You can start up to 10 workflow builds an hour. Try again {{when}}."
     },
     "researchLimit": {
-      "title": "Deep research limit reached",
-      "description_one": "You can start up to {{count}} deep research run an hour. Try again {{when}}.",
-      "description_other": "You can start up to {{count}} deep research runs an hour. Try again {{when}}."
+      "title": "Research limit reached",
+      "description_one": "You can start up to {{count}} research run of this kind an hour. Try again {{when}}.",
+      "description_other": "You can start up to {{count}} research runs of this kind an hour. Try again {{when}}."
     },
     "researchNoWebSearch": {
       "title": "Connect a web search server",
-      "description": "Deep research searches the web through your own web search server. Add one in Plugins, then send again."
+      "description": "Research searches the web through your own web search server. Add one in Plugins, then send again."
     },
     "builderWrongPlace": {
       "title": "The Workflow builder can't answer here",

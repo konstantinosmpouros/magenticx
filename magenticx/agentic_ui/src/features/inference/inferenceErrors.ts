@@ -32,7 +32,7 @@ const codeOf = (error: ApiErrorLike): string | null =>
 /**
  * An agent command's hourly limit (429 `build_rate_limited`, with when to
  * retry), worded for the command it refused: the detail's `command` names it
- * (`research`); without one it is the Workflow builder's, as before plan 06.
+ * (`research`, `deep-research`); without one it is the Workflow builder's, as before plan 06.
  */
 function commandLimitCopy(error: ApiErrorLike): StartErrorCopy | null {
   if (error.status !== 429 || codeOf(error) !== "build_rate_limited") return null;
@@ -40,7 +40,7 @@ function commandLimitCopy(error: ApiErrorLike): StartErrorCopy | null {
     typeof error.detailObject?.retryAfter === "number" ? error.detailObject.retryAfter : error.retryAfterSeconds;
   const when = retryAfterPhrase(retryAfter);
   const limit = typeof error.detailObject?.limit === "number" ? error.detailObject.limit : null;
-  if (error.detailObject?.command === "research") {
+  if (error.detailObject?.command === "research" || error.detailObject?.command === "deep-research") {
     return {
       title: i18n.t("inference:startErrors.researchLimit.title"),
       description: i18n.t("inference:startErrors.researchLimit.description", { when, count: limit ?? 5 }),
@@ -54,11 +54,12 @@ function commandLimitCopy(error: ApiErrorLike): StartErrorCopy | null {
 
 /**
  * Deep research's own refusals (plan 06): a start without a web search server
- * (409 `research_no_web_search`), worded to send the user to Plugins. Null
+ * (409 `research_no_web_search` / `deep-research_no_web_search`), worded to send the user to Plugins. Null
  * for anything else.
  */
 export function researchErrorCopy(error: ApiErrorLike): StartErrorCopy | null {
-  if (error.status === 409 && codeOf(error) === "research_no_web_search") {
+  const code = codeOf(error);
+  if (error.status === 409 && (code === "research_no_web_search" || code === "deep-research_no_web_search")) {
     return {
       title: i18n.t("inference:startErrors.researchNoWebSearch.title"),
       description: i18n.t("inference:startErrors.researchNoWebSearch.description"),

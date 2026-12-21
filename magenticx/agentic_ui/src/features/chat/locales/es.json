@@ -119,8 +119,7 @@
       "trigger": "Añadir archivos y más",
       "menu": "Añadir a tu mensaje",
       "upload": "Subir archivos",
-      "research": "Investigación a fondo",
-      "researchAria": "Investigación a fondo",
+      "researchAria": "Investigación",
       "workflow": "Flujo de trabajo",
       "workflowAria": "Creador de flujos de trabajo",
       "commands": "Comandos",
@@ -128,9 +127,10 @@
       "notOffered": "No disponible para este agente",
       "notAvailable": "No disponible ahora mismo",
       "needsWebSearch": "Conecta un servidor de búsqueda web en Plugins",
-      "connectWebSearchAria": "Investigación a fondo: conecta un servidor de búsqueda web en Plugins",
+      "connectWebSearchAria": "{{label}}: conecta un servidor de búsqueda web en Plugins",
       "noCommands": "Este agente no tiene comandos",
-      "unavailable": "{{label}}: {{reason}}"
+      "unavailable": "{{label}}: {{reason}}",
+      "deepResearchAria": "Investigación a fondo"
     }
   },
   "agent": {
@@ -238,9 +238,9 @@
     "availableAfter": "Disponible cuando termine la respuesta"
   },
   "deepResearch": {
-    "name": "Investigación a fondo",
     "ask": "Haz una pregunta de investigación...",
-    "followUp": "Pide cambios en el informe..."
+    "followUp": "Pide cambios en el informe...",
+    "askDeep": "Haz una pregunta de investigación a fondo..."
   },
   "approvalAction": {
     "lines_one": "{{count}} línea",
@@ -1318,7 +1318,6 @@
     "zoomControls": "Controles de zoom"
   },
   "research": {
-    "kicker": "Investigación a fondo",
     "status": {
       "running": "Investigando…",
       "waiting": "Te espera",
@@ -1349,17 +1348,6 @@
       "time": "Límite de tiempo alcanzado",
       "tokens": "Límite de extensión alcanzado"
     },
-    "depth": {
-      "quick": "Rápida",
-      "standard": "Estándar",
-      "deep": "A fondo"
-    },
-    "template": {
-      "executive_summary": "Resumen ejecutivo",
-      "annotated_bibliography": "Bibliografía comentada",
-      "comparison_matrix": "Matriz comparativa",
-      "decision_memo": "Memorando de decisión"
-    },
     "planProgress": "{{done}} de {{count}} hechas",
     "meter": {
       "sources": "Fuentes",
@@ -1381,7 +1369,7 @@
       "done": "Hecha",
       "skipped": "Omitida"
     },
-    "ariaCard": "Investigación a fondo: {{title}}, {{status}}",
+    "ariaCard": "{{mode}}: {{title}}, {{status}}",
     "stopAria": "Detener la investigación",
     "progress": "Progreso de la investigación",
     "detailsButton": "Detalles",
@@ -1400,8 +1388,6 @@
         "budget": "Límites"
       },
       "stage": "Etapa",
-      "depth": "Profundidad",
-      "format": "Formato",
       "budgetReached": "Límite",
       "report": "Informe",
       "note": "Tu nota",
@@ -1409,12 +1395,13 @@
       "steps": "Búsquedas y lecturas",
       "nothingYet": "Nada todavía.",
       "log": "Registro de la investigación",
-      "budgetHint": "Los fija la profundidad que elegiste, nunca el modelo.",
+      "budgetHint": "Lo fija el modo «{{mode}}», nunca el modelo.",
       "running": "Investigando ahora",
       "close": "Cerrar detalles",
       "tabsLabel": "Detalles de la investigación",
       "sources": "Fuentes",
-      "citedAs": "Citado como [{{number}}] en el informe"
+      "citedAs": "Citado como [{{number}}] en el informe",
+      "mode": "Modo"
     },
     "line": {
       "stoppedKept": "Detenida · borrador conservado",
@@ -1423,13 +1410,20 @@
       "failed": "Falló antes de redactar un informe",
       "answered": "Respondida en el chat, sin informe"
     },
-    "reportKind": "Informe de investigación",
+    "reportKind": {
+      "research": "Informe de investigación",
+      "deep": "Informe de investigación a fondo"
+    },
     "open": "Abrir",
     "openReportAria": "Abrir el informe «{{title}}»",
     "detailsAria": "Detalles de «{{title}}»",
     "flag": {
       "partial": "Parcial",
       "stopped": "Detenida"
+    },
+    "mode": {
+      "research": "Investigación",
+      "deep": "Investigación a fondo"
     }
   },
   "sideDock": {

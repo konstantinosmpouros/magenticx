@@ -41,13 +41,13 @@
       "description": "Du kannst bis zu 10 Workflow-Builds pro Stunde starten. Versuch es {{when}} erneut."
     },
     "researchLimit": {
-      "title": "Limit für Tiefenrecherchen erreicht",
-      "description_one": "Du kannst bis zu {{count}} Tiefenrecherche pro Stunde starten. Versuche es {{when}} erneut.",
-      "description_other": "Du kannst bis zu {{count}} Tiefenrecherchen pro Stunde starten. Versuche es {{when}} erneut."
+      "title": "Limit für Recherchen erreicht",
+      "description_one": "Du kannst bis zu {{count}} Recherche dieser Art pro Stunde starten. Versuche es {{when}} erneut.",
+      "description_other": "Du kannst bis zu {{count}} Recherchen dieser Art pro Stunde starten. Versuche es {{when}} erneut."
     },
     "researchNoWebSearch": {
       "title": "Websuche-Server verbinden",
-      "description": "Die Tiefenrecherche sucht über deinen eigenen Websuche-Server im Web. Füge unter Plugins einen hinzu und sende erneut."
+      "description": "Die Recherche sucht über deinen eigenen Websuche-Server im Web. Füge unter Plugins einen hinzu und sende erneut."
     },
     "builderWrongPlace": {
       "title": "Der Workflow-Builder kann hier nicht antworten",

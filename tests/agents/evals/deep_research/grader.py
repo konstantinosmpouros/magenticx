@@ -5,13 +5,12 @@ What a report is judged on (plan 06 P4):
 * **written**: the run ended ``done`` or ``partial`` with a report file;
 * **citations valid**: every link in the report points at a page the run's
   ledger holds (the agent cites only what it read), no raw ``[src:…]`` marker
-  is left, and there are enough of them (1 for Quick, 3 otherwise);
+  is left, and there are at least three;
 * **open questions**: the report has its ``## Open questions`` section;
-* **template**: the chosen format's ``##`` headings are there;
+* **structure**: the headings every report keeps (Open questions, Sources);
 * **coverage**: the share of ``must_cover`` groups the report mentions;
-* **asked first / plan confirmed**: the first pause carried the depth and
-  format questions, and a plan was confirmed before the research ended;
-* **depth and format applied**: the card reports the case's depth and format;
+* **plan confirmed**: a plan was confirmed before the research ended;
+* **mode applied**: the card reports the case's mode (its command's budget);
 * **within budget**: the counters never passed the hard stop.
 """
 from __future__ import annotations
@@ -22,7 +21,10 @@ from typing import Any
 
 from pydantic import BaseModel, Field
 
-from evals.deep_research.cases import TEMPLATE_HEADINGS, EvalCase
+from evals.deep_research.cases import REQUIRED_HEADINGS, EvalCase
+
+#: Valid citations a written report needs.
+MIN_CITATIONS = 3
 
 #: The hard stop lets this many calls past the soft budget (``presets.research_budget``).
 HARD_EXTRA_CALLS = 8
@@ -41,10 +43,8 @@ class Transcript(BaseModel):
     error: str | None = None
     stages: list[str] = Field(default_factory=list)
     ask_rounds: list[list[str]] = Field(default_factory=list)
-    asked_depth_and_format_first: bool = False
     plan_confirmed: bool = False
-    depth: str | None = None
-    template: str | None = None
+    mode: str | None = None
     report_path: str | None = None
     report: str | None = None
     sources: list[dict[str, Any]] = Field(default_factory=list)
@@ -63,8 +63,7 @@ class CaseGrade(BaseModel):
     """One case's grade."""
 
     case_id: str
-    depth: str
-    template: str
+    mode: str
     status: str
     written: bool
     citations: int
@@ -72,12 +71,11 @@ class CaseGrade(BaseModel):
     raw_markers: int
     citations_valid: bool
     open_questions_section: bool
-    template_ok: bool
+    structure_ok: bool
     missing_headings: list[str]
     coverage: float
-    asked_first: bool
     plan_confirmed: bool
-    depth_template_applied: bool
+    mode_applied: bool
     within_budget: bool
     wall_seconds: float
     tool_calls: int
@@ -90,9 +88,9 @@ class Summary(BaseModel):
     written_rate: float
     citations_valid_rate: float
     open_questions_rate: float
-    template_rate: float
+    structure_rate: float
     mean_coverage: float
-    asked_first_rate: float
+    plan_confirmed_rate: float
     applied_rate: float
     within_budget_rate: float
     p95_seconds: float
@@ -110,9 +108,9 @@ TARGETS: dict[str, float] = {
     "written_rate": 0.95,
     "citations_valid_rate": 1.0,
     "open_questions_rate": 1.0,
-    "template_rate": 0.9,
+    "structure_rate": 0.9,
     "mean_coverage": 0.8,
-    "asked_first_rate": 1.0,
+    "plan_confirmed_rate": 1.0,
     "applied_rate": 1.0,
     "within_budget_rate": 1.0,
 }
@@ -130,9 +128,8 @@ def grade_case(case: EvalCase, transcript: Transcript) -> CaseGrade:
     links = _LINK.findall(report)
     unknown = [link for link in links if link not in ledger]
     raw = len(_RAW_MARKER.findall(report))
-    needed = 1 if case.depth == "quick" else 3
     headings = _headings(report)
-    missing = [h for h in TEMPLATE_HEADINGS[case.template] if h.lower() not in headings]
+    missing = [h for h in REQUIRED_HEADINGS if h.lower() not in headings]
     lowered = report.lower()
     covered = sum(1 for group in case.must_cover if any(word.lower() in lowered for word in group))
     coverage = covered / len(case.must_cover) if case.must_cover else 1.0
@@ -143,14 +140,14 @@ def grade_case(case: EvalCase, transcript: Transcript) -> CaseGrade:
         and counters.get("elapsedS", 0) <= limits.get("seconds", 0) * HARD_TIME_FACTOR + 1
     )
     return CaseGrade(
-        case_id=case.id, depth=case.depth, template=case.template, status=transcript.status,
+        case_id=case.id, mode=case.mode, status=transcript.status,
         written=written, citations=len(links), unknown_links=len(unknown), raw_markers=raw,
-        citations_valid=written and not unknown and raw == 0 and len(links) >= needed,
+        citations_valid=written and not unknown and raw == 0 and len(links) >= MIN_CITATIONS,
         open_questions_section="open questions" in headings,
-        template_ok=written and not missing, missing_headings=missing,
+        structure_ok=written and not missing, missing_headings=missing,
         coverage=round(coverage, 3),
-        asked_first=transcript.asked_depth_and_format_first, plan_confirmed=transcript.plan_confirmed,
-        depth_template_applied=transcript.depth == case.depth and transcript.template == case.template,
+        plan_confirmed=transcript.plan_confirmed,
+        mode_applied=transcript.mode == case.mode,
         within_budget=within,
         wall_seconds=transcript.wall_seconds, tool_calls=transcript.tool_call_total,
     )
@@ -174,10 +171,10 @@ def aggregate(grades: list[CaseGrade]) -> Summary:
         "written_rate": _rate([g.written for g in grades]),
         "citations_valid_rate": _rate([g.citations_valid for g in written]),
         "open_questions_rate": _rate([g.open_questions_section for g in written]),
-        "template_rate": _rate([g.template_ok for g in written]),
+        "structure_rate": _rate([g.structure_ok for g in written]),
         "mean_coverage": round(statistics.fmean([g.coverage for g in written]), 3) if written else 0.0,
-        "asked_first_rate": _rate([g.asked_first and g.plan_confirmed for g in grades]),
-        "applied_rate": _rate([g.depth_template_applied for g in grades]),
+        "plan_confirmed_rate": _rate([g.plan_confirmed for g in grades]),
+        "applied_rate": _rate([g.mode_applied for g in grades]),
         "within_budget_rate": _rate([g.within_budget for g in grades]),
     }
     return Summary(
@@ -195,13 +192,13 @@ def render_markdown(summary: Summary, grades: list[CaseGrade], *, title: str = "
              "| Metric | Value | Target | Met |", "| --- | --- | --- | --- |"]
     for name, target in TARGETS.items():
         lines.append(f"| {name} | {getattr(summary, name):.3f} | ≥ {target:g} | {'yes' if summary.targets[name] else 'NO'} |")
-    lines += ["", "| Case | Depth | Format | Status | Cited | Unknown links | Template | Coverage | Asked | Budget | s |",
-              "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |"]
+    lines += ["", "| Case | Mode | Status | Cited | Unknown links | Structure | Coverage | Plan | Budget | s |",
+              "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |"]
     for g in grades:
         lines.append(
-            f"| {g.case_id} | {g.depth} | {g.template} | {g.status} | {g.citations} | {g.unknown_links} | "
-            f"{'ok' if g.template_ok else 'missing ' + ', '.join(g.missing_headings)} | {g.coverage:.2f} | "
-            f"{'yes' if g.asked_first and g.plan_confirmed else 'no'} | {'ok' if g.within_budget else 'OVER'} | "
+            f"| {g.case_id} | {g.mode} | {g.status} | {g.citations} | {g.unknown_links} | "
+            f"{'ok' if g.structure_ok else 'missing ' + ', '.join(g.missing_headings)} | {g.coverage:.2f} | "
+            f"{'yes' if g.plan_confirmed else 'no'} | {'ok' if g.within_budget else 'OVER'} | "
             f"{g.wall_seconds:.0f} |"
         )
     return "\n".join(lines) + "\n"

@@ -496,7 +496,7 @@ export function AskUserTakeover({ interrupt, agentName, onResolve }: AskUserTake
             <p className="truncate text-xs text-muted-foreground">{subtitle}</p>
           </div>
           {total > 1 ? (
-            // Four or five steps (Deep research asks five) leave a phone's title no
+            // Four or more steps leave a phone's title no
             // room: they take their own row under it there, beside it from `sm` up.
             <div className={cn("shrink-0", total > 3 && "w-full pl-[42px] sm:w-auto sm:pl-0")}>
               <StepDots

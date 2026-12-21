@@ -1,9 +1,10 @@
-"""The Deep Research agent (plan 06): ``/research`` turns a question into a cited report.
+"""The Deep Research agent (plan 06): ``/research`` and ``/deep-research`` turn a question into a cited report.
 
 A platform agent the user never picks: it is ``hidden`` (not in the agent
-picker) and runs only through the ``/research`` command (kind ``agent``), the
-composer's "Deep research" toggle, or a reply to one of its own answers — the
-bridge decides that per turn, without changing the conversation's agent.
+picker) and runs only through its two commands (kind ``agent``), the
+composer's "Research" and "Deep research" rows, or a reply to one of its own
+answers — the bridge decides that per turn, without changing the
+conversation's agent. The command sets the run's mode, and so its budget.
 
 What it has, on purpose, is small:
 
@@ -19,9 +20,8 @@ What it has, on purpose, is small:
   filesystem middleware offloaded). No ``ls``/``grep``/``execute``, no
   sub-agents, no memory: nothing that acts on the world;
 * **a bounded loop** — :class:`BuildBudgetMiddleware` over the run's
-  :class:`ResearchSession`, whose limits come from the depth the user chose
-  (``presets``), plus the ledger and format middlewares
-  (``harness.middlewares.research``).
+  :class:`ResearchSession`, whose limits come from the run's mode
+  (``presets``), plus the ledger middleware (``harness.middlewares.research``).
 
 Like the Workflow builder it is built with ``create_agent`` directly, keeping
 the platform guarantees (tool errors, metrics, sources, rate-limit retry,
@@ -39,17 +39,11 @@ from langchain.agents import create_agent
 
 from core.logging import get_logger
 from deep_agents.deep_research.models import MAIN_SLOT, main_spec
-from deep_agents.deep_research.system_prompts import (
-    DEEP_RESEARCH_INSTRUCTIONS,
-    TEMPLATE_SECTIONS,
-)
+from deep_agents.deep_research.system_prompts import DEEP_RESEARCH_INSTRUCTIONS
 from harness.abstractions import DeepAgent
 from harness.filesystem.middleware import PlatformFilesystemMiddleware
 from harness.middlewares.build_budget import BuildBudgetMiddleware
-from harness.middlewares.research import (
-    ResearchFormatMiddleware,
-    ResearchLedgerMiddleware,
-)
+from harness.middlewares.research import ResearchLedgerMiddleware
 from harness.models.errors import ProviderKeyMissing
 from harness.models.slots import ModelSlot
 from harness.models.spec import provider_of
@@ -95,7 +89,7 @@ class DeepResearchAgent(DeepAgent):
     agent_id = "Deep-Research v1"
     label = "Deep research"
     version = "1.0.0"
-    description = "Researches a question on the web and writes a cited report (the /research command)."
+    description = "Researches a question on the web and writes a cited report (/research and /deep-research)."
     icon = "Telescope"
     hidden = True
 
@@ -168,7 +162,6 @@ class DeepResearchAgent(DeepAgent):
         stack = self._run_middleware([
             files, ResearchLedgerMiddleware(session), self.tool_error_middleware(),
             summarizer,
-            ResearchFormatMiddleware(session, TEMPLATE_SECTIONS),
             BuildBudgetMiddleware(session),
         ])
         # What a compaction from the context panel runs on this agent's thread (plan 34).
@@ -177,7 +170,7 @@ class DeepResearchAgent(DeepAgent):
         self.bind_prompt_layout(stack, self.instructions, tools=search)
         tools = [*build_research_tools(session, files=self.conversation_files), *search]
         logger.info("deep_research_built", "Deep Research assembled", research_id=session.research_id,
-                    search_tools=len(search), can_ask=session.can_ask, depth=session.depth,
+                    search_tools=len(search), can_ask=session.can_ask, mode=session.mode,
                     has_target=session.target_path is not None)
         return create_agent(
             model=model,

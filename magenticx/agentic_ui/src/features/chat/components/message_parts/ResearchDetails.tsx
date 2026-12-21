@@ -9,14 +9,14 @@
  * it). The panel pattern's parts (Option A: `PanelHeader`, `PanelBody`,
  * `PanelSection`, `Group`, `Row`) under the app's `UnderlineTabs`:
  *
- * - **Overview**: stage, depth, format, and the report once written;
+ * - **Overview**: stage, mode (Research or Deep research), sources, and the report once written;
  * - **Plan**: the plan's questions with their status, and the user's note;
  * - **Activity**: the answer's search and read steps (the chat's own tool
  *   rows, `TimelineToolItem`: open one for its pages) and the research log;
  * - **Sources**: the answer's own Sources list (`SourcesList`, as in its
  *   Sources panel) with the report's citation number on each cited row —
  *   cited first, the rest under "More" in the order found;
- * - **Budget**: every meter against the depth's limits.
+ * - **Budget**: every meter against the limits of the run's mode.
  */
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
@@ -34,14 +34,13 @@ import { BudgetMeter, ResearchPlanRows, ResearchSourceNumber } from "./ResearchP
 import { SourcesList } from "./SourcesList";
 import {
   answerSources,
-  depthLabel,
+  researchModeLabel,
   exhaustedLabel,
   reportCountsLabel,
   researchMeters,
   researchSourceCount,
   researchStageLabel,
   researchToolSteps,
-  templateLabel,
   researchSourceRows,
   logLineSite,
 } from "@/features/chat/lib/researchView";
@@ -119,15 +118,10 @@ export function ResearchDetails({
         <PanelSection label={t("research.details.tabs.overview")}>
           <Group>
             <Row title={t("research.details.stage")} control={<span className="text-[13px]">{researchStageLabel(block)}</span>} />
-            {block.depth ? (
-              <Row title={t("research.details.depth")} control={<span className="text-[13px]">{depthLabel(block.depth)}</span>} />
-            ) : null}
-            {block.template ? (
-              <Row
-                title={t("research.details.format")}
-                control={<span className="text-[13px]">{templateLabel(block.template)}</span>}
-              />
-            ) : null}
+            <Row
+              title={t("research.details.mode")}
+              control={<span className="text-[13px]">{researchModeLabel(block.mode)}</span>}
+            />
             <Row
               title={t("research.details.sources")}
               control={
@@ -258,7 +252,10 @@ export function ResearchDetails({
   } else {
     const meters = researchMeters(block, true);
     panel = (
-      <PanelSection label={t("research.details.tabs.budget")} description={t("research.details.budgetHint")}>
+      <PanelSection
+        label={t("research.details.tabs.budget")}
+        description={t("research.details.budgetHint", { mode: researchModeLabel(block.mode) })}
+      >
         {meters.length ? (
           <Group>
             {meters.map((meter) => (
@@ -286,7 +283,7 @@ export function ResearchDetails({
       className="-mx-1 overflow-x-auto"
     />
   );
-  const subtitle = running ? t("research.details.running") : t("research.kicker");
+  const subtitle = running ? t("research.details.running") : researchModeLabel(block.mode);
   const body = (
     <div id={panelId} role="tabpanel" aria-labelledby={tabIdFor(tab)} className="flex min-h-0 flex-1 flex-col">
       <PanelBody>{panel}</PanelBody>

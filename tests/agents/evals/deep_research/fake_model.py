@@ -1,7 +1,7 @@
 """The dry run's scripted model: one research by the book, per case, with no provider.
 
-clarify → plan → ``web_search`` → note → ``write_file`` (the case's format
-headings, a citation of each canned page, every ``must_cover`` group's first
+clarify → plan → ``web_search`` → note → ``write_file`` (the standard report
+structure, a citation of each canned page, every ``must_cover`` group's first
 word) → ``research_finish`` → a closing answer. It proves the harness (the
 real tools, both pauses and their answers, the card events, the report
 capture, the grader) end to end; it says nothing about the agent's quality.
@@ -14,7 +14,7 @@ from typing import Any
 from langchain_core.language_models.fake_chat_models import FakeMessagesListChatModel
 from langchain_core.messages import AIMessage
 
-from evals.deep_research.cases import TEMPLATE_HEADINGS, EvalCase
+from evals.deep_research.cases import EvalCase
 from evals.deep_research.search import canned_pages
 from harness.sources.ids import source_id
 
@@ -38,11 +38,9 @@ def report_path(case: EvalCase) -> str:
 def _report(case: EvalCase) -> str:
     cites = " ".join(f"[src:{source_id(url)}]" for _title, url in canned_pages(case.id))
     covered = ", ".join(group[0] for group in case.must_cover)
-    sections = [f"## {heading}\n\nScripted text on {covered} {cites}.\n"
-                for heading in TEMPLATE_HEADINGS[case.template] if heading != "Open questions"]
-    # One more section, so even a one-section format cites enough pages for a Standard depth.
-    sections.append(f"## Details\n\nMore on {covered} {cites}.\n")
-    return f"# {case.id}\n\n" + "\n".join(sections)
+    return (f"# {case.id}\n\n**Summary.** Scripted text on {covered} {cites}.\n\n"
+            f"## Findings\n\n### What is known?\n\nMore on {covered} {cites}.\n\n"
+            f"## Sources\n\n- The canned pages {cites}.\n")
 
 
 def scripted_model_for(case: EvalCase) -> ScriptedModel:

@@ -41,14 +41,14 @@
       "description": "Você pode iniciar até 10 criações de fluxo de trabalho por hora. Tente novamente {{when}}."
     },
     "researchLimit": {
-      "title": "Limite de pesquisas aprofundadas atingido",
-      "description_one": "Pode iniciar até {{count}} pesquisa aprofundada por hora. Tente novamente {{when}}.",
-      "description_other": "Pode iniciar até {{count}} pesquisas aprofundadas por hora. Tente novamente {{when}}.",
-      "description_many": "Pode iniciar até {{count}} pesquisas aprofundadas por hora. Tente novamente {{when}}."
+      "title": "Limite de pesquisas atingido",
+      "description_one": "Pode iniciar até {{count}} pesquisa deste tipo por hora. Tente novamente {{when}}.",
+      "description_many": "Pode iniciar até {{count}} pesquisas deste tipo por hora. Tente novamente {{when}}.",
+      "description_other": "Pode iniciar até {{count}} pesquisas deste tipo por hora. Tente novamente {{when}}."
     },
     "researchNoWebSearch": {
       "title": "Ligue um servidor de pesquisa na web",
-      "description": "A pesquisa aprofundada pesquisa a web através do seu próprio servidor de pesquisa. Adicione um em Plugins e envie novamente."
+      "description": "A pesquisa pesquisa a web através do seu próprio servidor de pesquisa. Adicione um em Plugins e envie novamente."
     },
     "builderWrongPlace": {
       "title": "O Workflow builder não pode responder aqui",

@@ -4,10 +4,10 @@ import { useRef, useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
- * The composer's "+" menu (Claude-style): Upload (Ctrl/Cmd+U), Workflow (a
- * toggle sharing one state with the builder-mode chip) and Commands (the "/"
- * menu). Pinned:
- * - the three rows, their hints and the toggle's state;
+ * The composer's "+" menu (Claude-style): Upload (Ctrl/Cmd+U), Research and
+ * Deep research (plan 06), Workflow (toggles sharing one state with their
+ * mode chips) and Commands (the "/" menu). Pinned:
+ * - the five rows, their hints and the toggles' state;
  * - Upload opens the file picker; Ctrl/Cmd+U does too, but only while the
  *   composer can take files (else the browser keeps its key);
  * - Workflow switches the chip on and off, the chip's ✕ switches the menu's
@@ -41,6 +41,7 @@ const CATALOG = [
   cmd("explain"),
   cmd("workflow", { kind: "agent", agent: "workflow-builder-v1", agentName: "Workflow builder" }),
   cmd("research", { kind: "agent", agent: "deep-research-v1", agentName: "Deep research", runsPerHour: 5 }),
+  cmd("deep-research", { kind: "agent", agent: "deep-research-v1", agentName: "Deep research", runsPerHour: 5 }),
 ];
 
 const TILE_EVENTS = [
@@ -121,7 +122,8 @@ const openMenu = async () => {
   return screen.findByRole("menu");
 };
 const workflowRow = () => screen.getByRole("menuitemcheckbox", { name: /Workflow builder/ });
-const researchRow = () => screen.getByRole("menuitemcheckbox", { name: /Deep research/ });
+const researchRow = () => screen.getByRole("menuitemcheckbox", { name: /^Research/ });
+const deepRow = () => screen.getByRole("menuitemcheckbox", { name: /^Deep research/ });
 const chip = () => screen.queryByTestId("composer-mode-chip");
 const sendState = () => JSON.parse(screen.getByTestId("send").textContent ?? "{}") as { agent: string; command: string | null };
 const catalogLoaded = () => waitFor(() => expect(getAgentCommands).toHaveBeenCalled());
@@ -132,7 +134,7 @@ beforeEach(() => {
 });
 
 describe("the + menu", () => {
-  it("shows Upload, Deep research, Workflow and Commands with their hints and the toggles' state", async () => {
+  it("shows Upload, Research, Deep research, Workflow and Commands with their hints and the toggles' state", async () => {
     render(<Shell />);
     await catalogLoaded();
     await openMenu();
@@ -145,13 +147,15 @@ describe("the + menu", () => {
     const commands = screen.getByRole("menuitem", { name: "Slash commands" });
     expect(commands).toHaveTextContent("/");
     expect(researchRow()).toHaveAttribute("aria-checked", "false");
-    expect(screen.getAllByRole("menuitem").length + screen.getAllByRole("menuitemcheckbox").length).toBe(4);
-    // In menu order: Upload, Deep research, Workflow, Commands.
+    expect(deepRow()).toHaveAttribute("aria-checked", "false");
+    expect(screen.getAllByRole("menuitem").length + screen.getAllByRole("menuitemcheckbox").length).toBe(5);
+    // In menu order: Upload, Research, Deep research, Workflow, Commands.
     const rows = [...screen.getAllByRole("menuitem"), ...screen.getAllByRole("menuitemcheckbox")]
       .sort((a, b) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1))
       .map((row) => row.getAttribute("aria-label") ?? row.textContent);
-    expect(rows[1]).toMatch(/Deep research/);
-    expect(rows[2]).toMatch(/Workflow builder/);
+    expect(rows[1]).toMatch(/^Research/);
+    expect(rows[2]).toMatch(/^Deep research/);
+    expect(rows[3]).toMatch(/Workflow builder/);
   });
 
   it("Upload opens the file picker", async () => {
@@ -174,6 +178,8 @@ describe("the + menu", () => {
     fireEvent.keyDown(upload, { key: "ArrowDown" });
     await waitFor(() => expect(document.activeElement).toBe(researchRow()));
     fireEvent.keyDown(researchRow(), { key: "ArrowDown" });
+    await waitFor(() => expect(document.activeElement).toBe(deepRow()));
+    fireEvent.keyDown(deepRow(), { key: "ArrowDown" });
     await waitFor(() => expect(document.activeElement).toBe(workflowRow()));
     fireEvent.keyDown(workflowRow(), { key: "ArrowDown" });
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("menuitem", { name: "Slash commands" })));
@@ -240,32 +246,42 @@ describe("Workflow", () => {
   });
 });
 
-describe("Deep research", () => {
+describe("Research and Deep research", () => {
   const RESEARCH_EVENTS = [
+    { type: "CUSTOM", name: "RESEARCH_PROGRESS", value: { researchId: "r1", stage: "done", mode: "deep" } },
     {
       type: "CUSTOM",
       name: "RESEARCH_REPORT",
       value: { researchId: "r1", documentPath: "/conversation/output/eu-ai-act.md", title: "EU AI Act duties" },
     },
   ];
-  const RESEARCH_ASKED = msg("u1", "user", { content: "EU AI Act", command: { name: "research" } });
+  const RESEARCH_ASKED = msg("u1", "user", { content: "EU AI Act", command: { name: "deep-research" } });
   const RESEARCH_ANSWERED = msg("r1", "ai", {
     agentId: "research-1", agentName: "Deep research", rawEvents: RESEARCH_EVENTS,
   } as never);
 
-  it("switches its chip on; the next message runs /research on the conversation's agent", async () => {
+  it("switches its chip on; the next message runs /research or /deep-research on the conversation's agent", async () => {
     render(<Shell />);
     await catalogLoaded();
     await openMenu();
     await waitFor(() => expect(researchRow()).not.toHaveAttribute("aria-disabled"));
     await act(async () => fireEvent.click(researchRow()));
     await waitFor(() => expect(chip()).toHaveAttribute("data-command", "research"));
-    expect(chip()).toHaveTextContent("Deep research");
+    expect(chip()).toHaveTextContent("Research");
     expect(screen.getByPlaceholderText("Ask a research question...")).toBeInTheDocument();
     expect(sendState()).toEqual({ agent: "omni", command: "research" });
+    await openMenu();
+    await act(async () => fireEvent.click(deepRow()));
+    await waitFor(() => expect(chip()).toHaveAttribute("data-command", "deep-research"));
+    expect(chip()).toHaveTextContent("Deep research");
+    expect(screen.getByPlaceholderText("Ask a deep research question...")).toBeInTheDocument();
+    expect(sendState()).toEqual({ agent: "omni", command: "deep-research" });
+    await openMenu();
+    expect(researchRow()).toHaveAttribute("aria-checked", "false");
+    expect(deepRow()).toHaveAttribute("aria-checked", "true");
   });
 
-  it("one mode at a time: Deep research on turns the armed Workflow off, and back", async () => {
+  it("one mode at a time: Research on turns the armed Workflow off, and back", async () => {
     render(<Shell />);
     await catalogLoaded();
     await openMenu();
@@ -293,12 +309,17 @@ describe("Deep research", () => {
         kind: "agent", agent: "deep-research-v1", available: false,
         unavailableReason: "Needs a web search server.", unavailableCode: "web_search",
       }),
+      cmd("deep-research", {
+        kind: "agent", agent: "deep-research-v1", available: false,
+        unavailableReason: "Needs a web search server.", unavailableCode: "web_search",
+      }),
     ]);
     render(<Shell />);
     await catalogLoaded();
     await openMenu();
     await waitFor(() => expect(researchRow()).toHaveAttribute("aria-disabled", "true"));
     expect(researchRow()).toHaveTextContent("Connect a web search server in Plugins");
+    expect(deepRow()).toHaveAttribute("aria-disabled", "true");
     expect(workflowRow()).not.toHaveAttribute("aria-disabled");
   });
 
@@ -309,12 +330,17 @@ describe("Deep research", () => {
         kind: "agent", agent: "deep-research-v1", available: false,
         unavailableReason: "Needs a web search server.", unavailableCode: "web_search",
       }),
+      cmd("deep-research", {
+        kind: "agent", agent: "deep-research-v1", available: false,
+        unavailableReason: "Needs a web search server.", unavailableCode: "web_search",
+      }),
     ]);
     const onOpenPlugins = vi.fn();
     render(<Shell onOpenPlugins={onOpenPlugins} />);
     await catalogLoaded();
     await openMenu();
-    const row = await screen.findByRole("menuitem", { name: "Deep research: connect a web search server in Plugins" });
+    const row = await screen.findByRole("menuitem", { name: "Research: connect a web search server in Plugins" });
+    expect(screen.getByRole("menuitem", { name: "Deep research: connect a web search server in Plugins" })).toBeInTheDocument();
     await waitFor(() => expect(row).not.toHaveAttribute("aria-disabled"));
     expect(row).toHaveTextContent("Connect a web search server in Plugins");
     await act(async () => fireEvent.click(row));
@@ -323,10 +349,11 @@ describe("Deep research", () => {
     expect(chip()).toBeNull();
   });
 
-  it("after a research answer it follows the report up on the research agent; leaving restores plain sends", async () => {
+  it("after a Deep research answer it follows the report up in that mode; leaving restores plain sends", async () => {
     render(<Shell messages={[RESEARCH_ASKED, RESEARCH_ANSWERED]} />);
     expect(chip()).toHaveAttribute("data-agent-id", "research-1");
-    expect(chip()).toHaveAttribute("data-command", "research");
+    expect(chip()).toHaveAttribute("data-command", "deep-research");
+    expect(chip()).toHaveTextContent("Deep research");
     expect(sendState()).toEqual({ agent: "research-1", command: null });
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Stop using Deep research" })));
     await waitFor(() => expect(chip()).toBeNull());

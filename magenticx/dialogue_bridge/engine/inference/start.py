@@ -23,7 +23,7 @@ from schema import (
 )
 from engine.agents import model_availability
 from engine.agents.catalog import get_agent_by_id, is_hidden_agent
-from engine.agents.command_agents import check_build_start, route_turn
+from engine.agents.command_agents import chain_command_name, check_build_start, route_turn
 from engine.conversations.sources import insert_conversation_sources
 from engine.conversations.file_branches import resolve_file_branch
 from engine.documents.canvas_edit import check_canvas_edit, refuse_without_conversation
@@ -185,7 +185,10 @@ async def start_inference_flow(
     switched = run_agent.id != agent.id
     agent = run_agent
     if is_hidden_agent(agent):
-        await check_build_start(db, user_id, agent, command)
+        await check_build_start(
+            db, user_id, agent, command,
+            follow_up_command=chain_command_name(conversation.messages, parent_message_id, agent.id),
+        )
     # A canvas edit (plan 44 4.3) must name a version of one of THIS
     # conversation's documents — checked with the agents service now, the
     # conversation's ownership already established above. Retry re-runs the

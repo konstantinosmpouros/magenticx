@@ -16,7 +16,7 @@ import { describe, expect, it, vi } from "vitest";
  *   a small Stop and the bar while running; no plan, log or meters on it;
  *   waiting without Stop; stopped (Open draft), expired and answered as the
  *   same row;
- * - the report tile (design 1): title, "Research report · format · N
+ * - the report tile (design 1): title, "Research report · N
  *   sources", "· Partial" naming its budget, Open into the canvas;
  * - the details sheet: the Overview's gist, counts and open questions,
  *   the sources as the answer's Sources list (cited first with their
@@ -63,7 +63,7 @@ const toolStart = (id: string, name = "web_search") => ({ type: "TOOL_CALL_START
 const toolEnd = (id: string) => ({ type: "TOOL_CALL_RESULT", toolCallId: id, content: "ok" });
 
 const RUNNING = [
-  progress({ stage: "planning", title: "EU AI Act for SMEs", depth: "standard", template: "executive_summary" }),
+  progress({ stage: "planning", title: "EU AI Act for SMEs", mode: "research" }),
   progress({ stage: "searching", plan: PLAN, log: { ts: 1_700_000_000_000, text: "Searching the AI Act's dates", kind: "search" } }),
   toolStart("t1"),
   toolEnd("t1"),
@@ -80,7 +80,6 @@ const REPORT = custom("RESEARCH_REPORT", {
   researchId: "r1",
   documentPath: "/conversation/output/eu-ai-act.md",
   title: "EU AI Act for SMEs",
-  template: "executive_summary",
   gist: "Most SME obligations start in August 2026.",
   sourceCount: 14,
   citedCount: 9,
@@ -99,8 +98,7 @@ describe("the research reducer", () => {
       researchId: "r1",
       stage: "reading",
       title: "EU AI Act for SMEs",
-      depth: "standard",
-      template: "executive_summary",
+      mode: "research",
       progress: 0.45,
       documentPath: "/conversation/output/eu-ai-act.md",
       counters: counters(12, 18),
@@ -162,7 +160,7 @@ describe("the card's phase", () => {
     expect(researchCardPhase(at({ stage: "failed" }), "failed")).toBe("failed");
   });
 
-  it("measures against the depth's limits", () => {
+  it("measures against the mode's limits", () => {
     expect(researchMeters(base).map((m) => [m.id, m.value])).toEqual([
       ["sources", "12 / 40"],
       ["searches", "18 / 60"],
@@ -216,7 +214,7 @@ describe("the research card", () => {
     const { runs } = renderCard(RUNNING, "live");
     const card = screen.getByTestId("research-card");
     expect(card).toHaveAttribute("data-phase", "running");
-    expect(card).toHaveAccessibleName("Deep research: EU AI Act for SMEs, Researching…");
+    expect(card).toHaveAccessibleName("Research: EU AI Act for SMEs, Researching…");
     expect(within(card).getByTestId("research-title")).toHaveTextContent("EU AI Act for SMEs");
     // The newest log line is the one live step.
     expect(within(card).getByTestId("research-line")).toHaveTextContent("Reading eur-lex.europa.eu…");
@@ -238,11 +236,22 @@ describe("the research card", () => {
     expect(within(card).queryByRole("button", { name: "Stop the research" })).toBeNull();
   });
 
-  it("turns into a document tile: title, kind, format, sources, Open into the canvas", () => {
+  it("names its mode: Deep research on the row and the tile", () => {
+    const deep = progress({ stage: "reading", mode: "deep", progress: 0.3 });
+    renderCard([...RUNNING, deep], "live");
+    expect(screen.getByTestId("research-card")).toHaveAccessibleName("Deep research: EU AI Act for SMEs, Researching…");
+  });
+
+  it("calls a Deep research report so on its tile", () => {
+    renderCard([...RUNNING, progress({ stage: "writing", mode: "deep" }), REPORT], "completed");
+    expect(screen.getByTestId("research-subline")).toHaveTextContent(/^Deep research report\s*· 14 sources$/);
+  });
+
+  it("turns into a document tile: title, the mode's report kind, sources, Open into the canvas", () => {
     const { opener } = renderCard([...RUNNING, REPORT], "completed");
     const tile = screen.getByTestId("research-report-tile");
     expect(within(tile).getByTestId("research-title")).toHaveTextContent("EU AI Act for SMEs");
-    expect(within(tile).getByTestId("research-subline")).toHaveTextContent(/^Research report\s*· Executive summary\s*· 14 sources$/);
+    expect(within(tile).getByTestId("research-subline")).toHaveTextContent(/^Research report\s*· 14 sources$/);
     expect(within(tile).queryByTestId("research-flag")).toBeNull();
     // The gist and the open questions are the sheet's, not the tile's.
     expect(within(tile).queryByText("Most SME obligations start in August 2026.")).toBeNull();
@@ -296,7 +305,9 @@ describe("the details sheet", () => {
     expect(within(sheet).getByTestId("research-gist")).toHaveTextContent("Most SME obligations start in August 2026.");
     expect(within(sheet).getByTestId("research-counts")).toHaveTextContent("14 sources · 9 cited");
     expect(within(sheet).getByTestId("research-open-questions")).toHaveTextContent("Will the delay pass?");
-    expect(within(sheet).getByText("Standard")).toBeInTheDocument();
+    // The Overview names the mode; there is no depth or format any more.
+    expect(within(sheet).getByText("Mode").closest("div")?.parentElement).toHaveTextContent("Research");
+    expect(within(sheet).queryByText("Format")).toBeNull();
   });
 
   it("lists the sources as the answer's Sources panel does, cited first with their number, then the log", async () => {

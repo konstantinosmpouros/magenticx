@@ -12,6 +12,8 @@
  * kept when its path is known), **expired** (the bridge cancelled a pause
  * that outlived its limit, `BRIDGE_RUN_EXPIRED`) or **failed**.
  */
+import { Search, Telescope, type LucideIcon } from "lucide-react";
+
 import { citationHostname } from "@/shared/lib/citations";
 import { i18n } from "@/shared/lib/i18n";
 import { formatNumber } from "@/shared/lib/i18n/format";
@@ -19,10 +21,9 @@ import { isHttpUrl } from "@/shared/lib/schemas";
 import type {
   CitationSource,
   ResearchBlock,
-  ResearchDepth,
   ResearchExhaustedBy,
+  ResearchMode,
   ResearchStage,
-  ResearchTemplate,
   RunTimeline,
   ThinkingBlock,
   TimelineTerminalStatus,
@@ -132,22 +133,12 @@ export function exhaustedLabel(by: ResearchExhaustedBy): string {
   return i18n.t(EXHAUSTED_KEYS[by]);
 }
 
-const DEPTH_KEYS = {
-  quick: "chat:research.depth.quick",
-  standard: "chat:research.depth.standard",
-  deep: "chat:research.depth.deep",
-} as const satisfies Record<ResearchDepth, string>;
+/** Each mode's icon: a search for Research, a telescope for the deeper Deep research. */
+export const RESEARCH_MODE_ICONS: Record<ResearchMode, LucideIcon> = { research: Search, deep: Telescope };
 
-export const depthLabel = (depth: ResearchDepth): string => i18n.t(DEPTH_KEYS[depth]);
-
-const TEMPLATE_KEYS = {
-  executive_summary: "chat:research.template.executive_summary",
-  annotated_bibliography: "chat:research.template.annotated_bibliography",
-  comparison_matrix: "chat:research.template.comparison_matrix",
-  decision_memo: "chat:research.template.decision_memo",
-} as const satisfies Record<ResearchTemplate, string>;
-
-export const templateLabel = (template: ResearchTemplate): string => i18n.t(TEMPLATE_KEYS[template]);
+/** "Research" or "Deep research": the mode a research ran in (its command), Research when unknown. */
+export const researchModeLabel = (mode: ResearchMode | null | undefined): string =>
+  i18n.t(mode === "deep" ? "chat:research.mode.deep" : "chat:research.mode.research");
 
 /**
  * The card's one live line (the running row, plan 06 A): while it waits, what

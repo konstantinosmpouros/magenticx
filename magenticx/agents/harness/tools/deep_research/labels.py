@@ -1,14 +1,13 @@
 """The fixed questions Deep Research's session asks, in the user's language (plan 06 §3.4).
 
-Depth, report format and the plan confirm are **not** the model's questions:
-the session appends them to the clarifying round (depth, format) or raises
-them for the plan (start / narrow / change), so their answers are
-machine-readable. They are worded here for the seven interface languages
-(``en el de es fr it pt``, the UI's list), picked from the run context's
-``locale``; an answer is matched against every language's labels, so a user
-who switched language between the question and the answer is still
-understood. Anything that matches no label reads as "no answer" (the
-session's defaults), never as a guess.
+The plan confirm is **not** the model's question: the session raises it
+(start / narrow / change) so its answer is machine-readable. It is worded here
+for the seven interface languages (``en el de es fr it pt``, the UI's list),
+picked from the run context's ``locale``; an answer is matched against every
+language's labels, so a user who switched language between the question and
+the answer is still understood. Anything that matches no label reads as "no
+answer", never as a guess. The opening questions are the ones asked when the
+model would end a new research without asking anything.
 """
 from __future__ import annotations
 
@@ -18,50 +17,6 @@ from typing import Any
 #: The interface languages (the UI's ``shared/lib/consts/languages.ts``).
 LANGUAGES: tuple[str, ...] = ("en", "el", "de", "es", "fr", "it", "pt")
 
-_DEPTH_QUESTION = {
-    "en": "How deep should the research go?",
-    "el": "Πόσο σε βάθος να γίνει η έρευνα;",
-    "de": "Wie gründlich soll recherchiert werden?",
-    "es": "¿Con qué profundidad investigo?",
-    "fr": "Jusqu'où pousser la recherche ?",
-    "it": "Quanto deve essere approfondita la ricerca?",
-    "pt": "Com que profundidade devo pesquisar?",
-}
-_DEPTH_OPTIONS = {
-    "quick": {"en": "Quick (about 3 min)", "el": "Γρήγορη (περίπου 3 λεπτά)", "de": "Schnell (etwa 3 Min.)",
-              "es": "Rápida (unos 3 min)", "fr": "Rapide (environ 3 min)", "it": "Rapida (circa 3 min)",
-              "pt": "Rápida (cerca de 3 min)"},
-    "standard": {"en": "Standard (about 8 min)", "el": "Κανονική (περίπου 8 λεπτά)", "de": "Standard (etwa 8 Min.)",
-                 "es": "Estándar (unos 8 min)", "fr": "Standard (environ 8 min)", "it": "Standard (circa 8 min)",
-                 "pt": "Padrão (cerca de 8 min)"},
-    "deep": {"en": "Deep (about 15 min)", "el": "Σε βάθος (περίπου 15 λεπτά)", "de": "Gründlich (etwa 15 Min.)",
-             "es": "A fondo (unos 15 min)", "fr": "Approfondie (environ 15 min)", "it": "Approfondita (circa 15 min)",
-             "pt": "Aprofundada (cerca de 15 min)"},
-}
-_FORMAT_QUESTION = {
-    "en": "Which report format?",
-    "el": "Σε ποια μορφή να είναι η αναφορά;",
-    "de": "Welches Berichtsformat?",
-    "es": "¿Qué formato de informe?",
-    "fr": "Quel format de rapport ?",
-    "it": "Quale formato per il report?",
-    "pt": "Qual formato de relatório?",
-}
-_FORMAT_OPTIONS = {
-    "executive_summary": {"en": "Executive summary", "el": "Συνοπτική έκθεση", "de": "Management-Zusammenfassung",
-                          "es": "Resumen ejecutivo", "fr": "Synthèse", "it": "Sintesi esecutiva",
-                          "pt": "Resumo executivo"},
-    "annotated_bibliography": {"en": "Annotated bibliography", "el": "Σχολιασμένη βιβλιογραφία",
-                               "de": "Kommentierte Bibliografie", "es": "Bibliografía comentada",
-                               "fr": "Bibliographie commentée", "it": "Bibliografia commentata",
-                               "pt": "Bibliografia comentada"},
-    "comparison_matrix": {"en": "Comparison matrix", "el": "Πίνακας σύγκρισης", "de": "Vergleichsmatrix",
-                          "es": "Matriz comparativa", "fr": "Tableau comparatif", "it": "Matrice di confronto",
-                          "pt": "Matriz comparativa"},
-    "decision_memo": {"en": "Decision memo", "el": "Σημείωμα απόφασης", "de": "Entscheidungsvorlage",
-                      "es": "Memorando de decisión", "fr": "Note de décision", "it": "Memo decisionale",
-                      "pt": "Memorando de decisão"},
-}
 _PLAN_QUESTION = {
     "en": "Start this research plan?",
     "el": "Να ξεκινήσει αυτό το πλάνο έρευνας;",
@@ -118,16 +73,6 @@ def _question(text: Mapping[str, str], options: Mapping[str, Mapping[str, str]],
     return {"question": text[lang], "options": [labels[lang] for labels in options.values()], "multiple": False}
 
 
-def depth_question(lang: str) -> dict[str, Any]:
-    """The fixed "How deep?" question (Quick · Standard · Deep)."""
-    return _question(_DEPTH_QUESTION, _DEPTH_OPTIONS, lang)
-
-
-def format_question(lang: str) -> dict[str, Any]:
-    """The fixed "Which report format?" question (the four templates)."""
-    return _question(_FORMAT_QUESTION, _FORMAT_OPTIONS, lang)
-
-
 def plan_question(lang: str) -> dict[str, Any]:
     """The plan confirm: Start · Narrow it · Change direction (free text = the note)."""
     return _question(_PLAN_QUESTION, _PLAN_OPTIONS, lang)
@@ -149,40 +94,14 @@ def _match(selected: Iterable[Any], options: Mapping[str, Mapping[str, str]]) ->
     return None
 
 
-def match_depth(selected: Iterable[Any]) -> str | None:
-    """``quick`` / ``standard`` / ``deep`` from the answer's choices, or ``None``."""
-    return _match(selected, _DEPTH_OPTIONS)
-
-
-def match_format(selected: Iterable[Any]) -> str | None:
-    """A template key from the answer's choices, or ``None``."""
-    return _match(selected, _FORMAT_OPTIONS)
-
-
 def match_plan(selected: Iterable[Any]) -> str | None:
     """``start`` / ``narrow`` / ``redirect`` from the answer's choices, or ``None``."""
     return _match(selected, _PLAN_OPTIONS)
 
 
-def depth_label(depth: str, lang: str = "en") -> str:
-    """A depth's label in ``lang`` (for the model's summary of the answers)."""
-    return _DEPTH_OPTIONS.get(depth, _DEPTH_OPTIONS["standard"])[lang]
-
-
-def format_label(template: str, lang: str = "en") -> str:
-    """A template's label in ``lang``."""
-    return _FORMAT_OPTIONS.get(template, _FORMAT_OPTIONS["executive_summary"])[lang]
-
-
 __all__ = [
     "LANGUAGES",
-    "depth_label",
-    "depth_question",
-    "format_label",
-    "format_question",
     "language_of",
-    "match_depth",
-    "match_format",
     "match_plan",
     "opening_questions",
     "plan_question",

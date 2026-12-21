@@ -30,6 +30,10 @@ export type AgentCommandSpec<Card> = {
   titleOf: (card: Card) => string | null | undefined;
   /** The chip's name for an answer whose agent name is unknown. */
   fallbackName: () => string;
+  /** The chip's name for every answer, when the command names its mode rather than its agent (Research, Deep research). */
+  displayName?: () => string;
+  /** Every command that runs the same agent (this one included): a user turn carrying any of them is a new turn. */
+  siblingCommands?: readonly string[];
 };
 
 /** What a command's mode follows up: the agent's answer and its result. */
@@ -85,7 +89,8 @@ function followsUp<Card>(
   const user = messages[index - 1];
   const previous = messages[index - 2];
   if (!answer || answer.sender === "user" || !user || user.sender !== "user") return false;
-  if (user.command?.name === spec.command) return false;
+  if (user.command?.name === spec.command || (user.command?.name && spec.siblingCommands?.includes(user.command.name)))
+    return false;
   if (!previous || !turns[index - 2]) return false;
   if (answer.agentId && previous.agentId) return answer.agentId === previous.agentId;
   const mine = cards[index] ? spec.resultOf(cards[index]!) : null;
@@ -158,7 +163,7 @@ function targetOf<Card>(message: MessageOut, card: Card | null, spec: AgentComma
   return {
     messageId: message.id,
     agentId: message.agentId!,
-    agentName: message.agentName?.trim() || spec.fallbackName(),
+    agentName: spec.displayName?.() || message.agentName?.trim() || spec.fallbackName(),
     title: (card && spec.titleOf(card)) || null,
   };
 }
@@ -192,6 +197,8 @@ export function agentCommandFollowUpTarget<Card>(
       if (!live || !live.agentId || live.id === opts.leftFor) return null;
       return targetOf(live, cards[u + 1] ?? null, spec);
     }
+    // Another command of the same agent is running (the other research mode): its turn, not this mode's.
+    if (user.command?.name && spec.siblingCommands?.includes(user.command.name)) return null;
     const previous = messages[u - 1];
     if (!previous || !turns[u - 1] || !previous.agentId || previous.id === opts.leftFor) return null;
     return targetOf(previous, chainCard(cards, turns, u - 1), spec);

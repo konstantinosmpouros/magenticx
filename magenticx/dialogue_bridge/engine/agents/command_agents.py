@@ -18,8 +18,10 @@ leaves ``conversation.agent`` alone), and it runs only:
 Every run on a hidden agent counts against its user's **limit for that
 command** (a fixed hourly window in Redis, one counter per command —
 ``agentcmd:<command>:…``): the command's own ``runsPerHour`` from its catalog
-row (``/research`` 5, plan 06), else :data:`BUILDS_PER_HOUR`. A follow-up
-carries no command, so its agent's command is read from the catalog
+row (``/research`` and ``/deep-research`` 5 each, plan 06), else
+:data:`BUILDS_PER_HOUR`. A follow-up carries no command: it counts under the
+command that started its answers (:func:`chain_command_name` — one agent may
+answer several commands), else the agent's first command in the catalog
 (:func:`engine.agents.commands.agent_command_row`). Past the limit the start is
 a 429 with ``Retry-After`` (and the command's name, so the UI words it),
 before anything is written. Redis unreachable is a 503 — the limit fails
@@ -28,9 +30,11 @@ closed.
 What such a run gets in its context (:func:`command_agent_context`): the result
 its answer continues (``command_target``, read from the card events of the
 agent's answers — the agents service checks it is really that conversation's
-agent draft) and the owner's agents and models (``owner_catalog``) — the
-bridge owns both lists, so the agent's tools read them from the run, never from
-the model. The target is:
+agent draft), the command the run answers (``agent_command``: the turn's own,
+or on a follow-up the one that started its answers — Deep Research's mode
+comes from it) and the owner's agents and models (``owner_catalog``) — the
+bridge owns these, so the agent reads them from the run, never from the
+model. The target is:
 
 =================================  ==========================================
 a reply to one of its answers      that answer's result (back through its
@@ -218,6 +222,33 @@ def _latest_result_id(messages: list[MessageTable], user_message_id: str, agent_
     return None
 
 
+def _command_name(message: MessageTable | None) -> str | None:
+    """The slash command a user message ran (``messages.command``), or ``None``."""
+    command = message.command if message is not None and message.sender == "user" else None
+    name = command.get("name") if isinstance(command, dict) else None
+    return name if isinstance(name, str) and name else None
+
+
+def chain_command_name(messages: Iterable[MessageTable], user_message_id: str, agent_id: str) -> str | None:
+    """The command a turn of ``agent_id`` answers: its own, or the one that started its answers.
+
+    A follow-up's user message carries no command; up its parents (answer by
+    ``agent_id`` → the user message it answered → …), the first that ran one
+    names it, at most :data:`MAX_CHAIN_ANSWERS` answers back.
+    """
+    by_id = {m.id: m for m in messages}
+    user = by_id.get(user_message_id)
+    for _ in range(MAX_CHAIN_ANSWERS + 1):
+        name = _command_name(user)
+        if name is not None:
+            return name
+        answer = by_id.get(user.parent_message_id) if user is not None and user.parent_message_id else None
+        if answer is None or answer.sender != "ai" or answer.agent_id != agent_id or not answer.parent_message_id:
+            return None
+        user = by_id.get(answer.parent_message_id)
+    return None
+
+
 def is_follow_up(messages: Iterable[MessageTable], user_message_id: str, agent_id: str) -> bool:
     """Whether the turn's user message replies to an answer ``agent_id`` gave."""
     answer = _replied_answer(messages, user_message_id)
@@ -245,18 +276,25 @@ async def route_turn(
 
 
 async def check_build_start(
-    db: AsyncSession, user_id: str, agent: AgentTable, command: CommandOut | None = None
+    db: AsyncSession,
+    user_id: str,
+    agent: AgentTable,
+    command: CommandOut | None = None,
+    *,
+    follow_up_command: str | None = None,
 ) -> None:
     """Before a run on a hidden agent is created: its models (the usual provider
     refusal), then one run counted against its command's hourly limit.
 
-    ``command`` is the turn's agent command; a follow-up has none, so the
-    command whose agent this is comes from the catalog. A hidden agent no
-    command names is counted under its own slug at the default limit.
+    ``command`` is the turn's agent command; a follow-up has none, so its
+    command is ``follow_up_command`` (the one that started its answers,
+    :func:`chain_command_name`) or else the agent's first in the catalog. A
+    hidden agent no command names is counted under its own slug at the
+    default limit.
     """
     await model_availability.require_run_models(db, user_id, agent)
     if command is None or command.kind != "agent":
-        command = await agent_command_row(db, user_id, agent)
+        command = await agent_command_row(db, user_id, agent, name=follow_up_command)
     name = command.name if command is not None else str(getattr(agent, "slug", "") or "hidden")
     limit = command.runsPerHour if command is not None and command.runsPerHour else BUILDS_PER_HOUR
     await build_limiter.hit(user_id, command=name, limit=limit)
@@ -327,6 +365,9 @@ async def command_agent_context(
     if not user_message_id:
         return context
     messages = list(messages)
+    command_name = chain_command_name(messages, user_message_id, agent.id)
+    if command_name is not None:
+        context["agent_command"] = command_name
     answer = _replied_answer(messages, user_message_id)
     if answer is not None and answer.agent_id == agent.id:
         result_id = _chain_result_id(messages, answer, agent.id)
@@ -344,6 +385,7 @@ __all__ = [
     "BUILDS_PER_HOUR",
     "BuildLimiter",
     "build_limiter",
+    "chain_command_name",
     "check_build_start",
     "command_agent",
     "command_agent_context",

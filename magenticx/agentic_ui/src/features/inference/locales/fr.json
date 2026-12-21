@@ -41,14 +41,14 @@
       "description": "Vous pouvez lancer jusqu’à 10 créations de workflows par heure. Réessayez {{when}}."
     },
     "researchLimit": {
-      "title": "Limite de recherches approfondies atteinte",
-      "description_one": "Vous pouvez lancer jusqu'à {{count}} recherche approfondie par heure. Réessayez {{when}}.",
-      "description_other": "Vous pouvez lancer jusqu'à {{count}} recherches approfondies par heure. Réessayez {{when}}.",
-      "description_many": "Vous pouvez lancer jusqu'à {{count}} recherches approfondies par heure. Réessayez {{when}}."
+      "title": "Limite de recherches atteinte",
+      "description_one": "Vous pouvez lancer jusqu'à {{count}} recherche de ce type par heure. Réessayez {{when}}.",
+      "description_many": "Vous pouvez lancer jusqu'à {{count}} recherches de ce type par heure. Réessayez {{when}}.",
+      "description_other": "Vous pouvez lancer jusqu'à {{count}} recherches de ce type par heure. Réessayez {{when}}."
     },
     "researchNoWebSearch": {
       "title": "Connectez un serveur de recherche web",
-      "description": "La recherche approfondie interroge le web via votre propre serveur de recherche. Ajoutez-en un dans Plugins, puis renvoyez."
+      "description": "La recherche interroge le web via votre propre serveur de recherche. Ajoutez-en un dans Plugins, puis renvoyez."
     },
     "builderWrongPlace": {
       "title": "Le créateur de workflows ne peut pas répondre ici",

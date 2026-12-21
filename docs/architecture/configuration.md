@@ -627,7 +627,7 @@ A 429 with code `insufficient_quota` (the account is out of credit) is never ret
 
 ### Deep Research (`ResearchSettings`)
 
-Platform ceilings of a `/research` run (plan 06, [deep-research](../flows/deep-research.md)). The depth the user picks (Quick 10 sources / 25 searches and reads / 3 min / 30 k output tokens, Standard 25 / 60 / 8 min / 60 k, Deep 50 / 120 / 15 min / 120 k) sets the run's budget; every preset is clamped to these, so lowering one caps all depths at once. The defaults are the Deep preset's own values.
+Platform ceilings of a research run (plan 06, [deep-research](../flows/deep-research.md)). The run's mode, from its command, sets its budget (Research `/research` 25 sources / 60 searches and reads / 8 min / 60 k output tokens, Deep research `/deep-research` 50 / 120 / 15 min / 120 k); both are clamped to these, so lowering one caps both modes at once. The defaults are the Deep research mode's own values.
 
 | Env var | Default | What it does |
 | --- | --- | --- |

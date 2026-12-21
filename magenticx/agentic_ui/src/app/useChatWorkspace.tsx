@@ -1693,7 +1693,7 @@ export function useChatWorkspace({
 
     return (
       <WorkflowBuildsContext.Provider value={commandModes.workflowBuilder.context}>
-      <ResearchRunsContext.Provider value={commandModes.deepResearch.context}>
+      <ResearchRunsContext.Provider value={commandModes.researchContext}>
       <ChatBody
         messages={activeMessages}
         showMessageTokenUsage={resolvedPreferences.showMessageTokenUsage === true}

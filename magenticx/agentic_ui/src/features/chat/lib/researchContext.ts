@@ -7,7 +7,7 @@ import type { AgentCommandContextValue } from "@/features/chat/hooks/useAgentCom
  * 06): whether their answer is a follow-up or is being followed up
  * (`turnOf`, by answer id), who the user is, and Stop for a research that is
  * running. Provided by the chat shell around the chat body
- * (`useDeepResearch`'s context); absent elsewhere (the agent map, a shared
+ * (both research modes' contexts, `useComposerCommandModes`); absent elsewhere (the agent map, a shared
  * chat), where a card shows its own state only and offers no Stop.
  */
 export const ResearchRunsContext = createContext<AgentCommandContextValue | null>(null);

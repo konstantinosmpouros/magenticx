@@ -1,3 +1,5 @@
+import type { ResearchMode } from "./timeline";
+
 // ------------------------------------------------------
 // Deep research (plan 06)
 // ------------------------------------------------------
@@ -11,4 +13,6 @@ export type ResearchCardRef = {
   /** The report's canvas path (`/conversation/output/….md`): the result a follow-up continues. */
   documentPath: string | null;
   title: string | null;
+  /** Research or Deep research: which of the two composer modes follows this answer up. */
+  mode: ResearchMode;
 };
