@@ -119,12 +119,15 @@
       "trigger": "Añadir archivos y más",
       "menu": "Añadir a tu mensaje",
       "upload": "Subir archivos",
+      "research": "Investigación a fondo",
+      "researchAria": "Investigación a fondo",
       "workflow": "Flujo de trabajo",
       "workflowAria": "Creador de flujos de trabajo",
       "commands": "Comandos",
       "commandsAria": "Comandos de barra",
       "notOffered": "No disponible para este agente",
       "notAvailable": "No disponible ahora mismo",
+      "needsWebSearch": "Conecta un servidor de búsqueda web en Plugins",
       "noCommands": "Este agente no tiene comandos",
       "unavailable": "{{label}}: {{reason}}"
     }
@@ -232,6 +235,11 @@
     "askAgent": "Pide cambios al {{agent}}...",
     "describe": "Describe el flujo de trabajo que quieres crear...",
     "availableAfter": "Disponible cuando termine la respuesta"
+  },
+  "deepResearch": {
+    "name": "Investigación a fondo",
+    "ask": "Haz una pregunta de investigación...",
+    "followUp": "Pide cambios en el informe..."
   },
   "approvalAction": {
     "lines_one": "{{count}} línea",

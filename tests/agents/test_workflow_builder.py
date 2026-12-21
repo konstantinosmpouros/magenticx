@@ -227,7 +227,11 @@ def test_the_workflow_command_is_an_agent_command(m):
     [
         ("---\nname: x\ndescription: d\nkind: agent\n---\nDo it.", "names its agent"),
         ("---\nname: x\ndescription: d\nkind: agent\nagent: Bad Slug\n---\nDo it.", "names its agent"),
-        ("---\nname: x\ndescription: d\nkind: agent\nagent: a-b\nread-only: true\n---\nDo it.", "no 'requires'"),
+        ("---\nname: x\ndescription: d\nkind: agent\nagent: a-b\nread-only: true\n---\nDo it.", "only require 'web_search'"),
+        ("---\nname: x\ndescription: d\nkind: agent\nagent: a-b\nrequires: [memory]\n---\nDo it.", "only require 'web_search'"),
+        ("---\nname: x\ndescription: d\nkind: agent\nagent: a-b\nruns-per-hour: 0\n---\nDo it.", "'runs-per-hour'"),
+        ("---\nname: x\ndescription: d\nkind: agent\nagent: a-b\npause-minutes: true\n---\nDo it.", "'pause-minutes'"),
+        ("---\nname: x\ndescription: d\nkind: prompt\nruns-per-hour: 3\n---\nDo it.", "Only an agent command sets"),
         ("---\nname: x\ndescription: d\nkind: agent\nagent: a-b\n---\n", "instruction"),
         ("---\nname: x\ndescription: d\nkind: prompt\nagent: a-b\n---\nDo it.", "Only an agent command"),
     ],
@@ -235,6 +239,21 @@ def test_the_workflow_command_is_an_agent_command(m):
 def test_the_agent_kind_is_strict(m, text, error):
     with pytest.raises(m.commands.CommandFileError, match=error):
         m.commands.parse_command_md(text)
+
+
+def test_an_agent_command_sets_its_own_limits_and_may_need_web_search(m):
+    """Plan 06: a command's hourly limit and pause limit live in its file; ``web_search`` is checked."""
+    spec = m.commands.parse_command_md(
+        "---\nname: x\ndescription: d\nkind: agent\nagent: a-b\nrequires: [web_search]\n"
+        "runs-per-hour: 5\npause-minutes: 30\n---\nDo it."
+    )
+    assert (spec.runs_per_hour, spec.pause_minutes, spec.requires) == (5, 30, frozenset({"web_search"}))
+    assert m.commands.builtin_commands()["workflow"].runs_per_hour == 10
+    without = m.commands.AgentFacts(deep_agent=True, memory=True, past_conversations=True)
+    with_search = m.commands.AgentFacts(deep_agent=True, memory=True, past_conversations=True, web_search=True)
+    assert m.commands.missing_requirement(spec, without) == "web_search"
+    assert "web search" in m.commands.registry.unavailable_reason(spec, without)
+    assert m.commands.missing_requirement(spec, with_search) is None
 
 
 def test_an_agent_command_runs_only_on_its_agent(m):

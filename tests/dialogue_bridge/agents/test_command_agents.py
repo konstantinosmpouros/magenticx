@@ -10,7 +10,10 @@ and the routes are real. Pinned:
   of its own answers); otherwise 400 like an unknown agent — also on a new
   conversation; it never appears in ``GET /v1/agents``;
 * every build counts against 10 per hour: the 11th is 429 with
-  ``Retry-After`` and writes nothing;
+  ``Retry-After`` and writes nothing; each command has its own counter and
+  may set its own limit (``runsPerHour``: ``/research`` 5, plan 06), and a
+  follow-up (no command) is counted under its agent's command from the
+  catalog; a command needing a web search server the user lacks is a 409;
 * no active provider: the usual 428 and nothing written; a slot without a
   default (D4) runs on the user's default chat model, sent as an override;
 * a builder run's context: the owner's agents (no hidden ones) and models,
@@ -248,13 +251,14 @@ async def test_the_eleventh_build_in_an_hour_is_429_with_retry_after(
     wired, session_factory, seeded_user, seeded_agent,
 ):
     for _ in range(BUILDS_PER_HOUR):
-        await build_limiter.hit(seeded_user.id)
+        await build_limiter.hit(seeded_user.id, command="workflow")
     async with session_factory() as db:
         with pytest.raises(HTTPException) as limited:
             await start_inference_flow(db=db, user=seeded_user,
                                        payload=_new(seeded_agent.id, "x", {"name": "workflow"}))
     assert limited.value.status_code == 429
     assert limited.value.detail["code"] == "build_rate_limited"
+    assert limited.value.detail["command"] == "workflow" and limited.value.detail["limit"] == BUILDS_PER_HOUR
     retry_after = int(limited.value.headers["Retry-After"])
     assert 1 <= retry_after <= 3600 and limited.value.detail["retryAfter"] == retry_after
     assert await _count(session_factory) == 0
@@ -262,11 +266,78 @@ async def test_the_eleventh_build_in_an_hour_is_429_with_retry_after(
 
 async def test_the_limit_counts_per_user(seeded_user):
     for _ in range(BUILDS_PER_HOUR):
-        await build_limiter.hit(seeded_user.id)
-    await build_limiter.hit("someone-else")
+        await build_limiter.hit(seeded_user.id, command="workflow")
+    await build_limiter.hit("someone-else", command="workflow")
     with pytest.raises(HTTPException) as limited:
-        await build_limiter.hit(seeded_user.id)
+        await build_limiter.hit(seeded_user.id, command="workflow")
     assert limited.value.status_code == 429
+
+
+async def test_each_command_has_its_own_counter_and_limit(seeded_user):
+    for _ in range(BUILDS_PER_HOUR):
+        await build_limiter.hit(seeded_user.id, command="workflow")
+    # Another command's counter is untouched by the workflow builds…
+    for _ in range(5):
+        await build_limiter.hit(seeded_user.id, command="research", limit=5)
+    # …and stops at its own limit.
+    with pytest.raises(HTTPException) as limited:
+        await build_limiter.hit(seeded_user.id, command="research", limit=5)
+    assert limited.value.status_code == 429
+    assert limited.value.detail["command"] == "research" and limited.value.detail["limit"] == 5
+
+
+async def test_a_follow_up_counts_under_its_agents_command(
+    wired, monkeypatch, session_factory, seeded_user, seeded_agent, builder,
+):
+    """A follow-up carries no command: its agent's command (and limit) come from the catalog."""
+    limited_command = WORKFLOW_COMMAND.model_copy(update={"runsPerHour": 2})
+
+    async def catalog(db, user_id, agent):
+        return [limited_command]
+
+    monkeypatch.setattr(commands_mod, "_fetch_catalog", catalog)
+    conv_id, _, answer_id, _ = await _built_conversation(session_factory, seeded_user, seeded_agent, builder)
+    for _ in range(2):
+        await build_limiter.hit(seeded_user.id, command="workflow", limit=2)
+    async with session_factory() as db:
+        with pytest.raises(HTTPException) as limited:
+            await start_inference_flow(db=db, user=seeded_user, payload=_send(builder.id, conv_id, answer_id))
+    assert limited.value.status_code == 429
+    assert limited.value.detail["command"] == "workflow" and limited.value.detail["limit"] == 2
+
+
+async def test_a_command_needing_web_search_is_409_without_a_server(
+    wired, monkeypatch, session_factory, seeded_user, seeded_agent,
+):
+    research = CommandOut(name="research", kind="agent", description="Research", agent=BUILDER_SLUG,
+                          available=False, unavailableReason="Connect a web search server in Plugins to use this.",
+                          unavailableCode="web_search", runsPerHour=5, pauseSeconds=1800)
+
+    async def catalog(db, user_id, agent):
+        return [research]
+
+    monkeypatch.setattr(commands_mod, "_fetch_catalog", catalog)
+    async with session_factory() as db:
+        with pytest.raises(HTTPException) as refused:
+            await start_inference_flow(db=db, user=seeded_user,
+                                       payload=_new(seeded_agent.id, "EU AI Act", {"name": "research"}))
+    assert refused.value.status_code == 409
+    assert refused.value.detail["code"] == "research_no_web_search"
+    assert await _count(session_factory) == 0
+
+
+def test_a_research_answer_names_its_report_as_the_follow_up_target():
+    """Plan 06: a follow-up to a research answer continues the same report document."""
+    events = [
+        {"type": "CUSTOM", "name": "RESEARCH_PROGRESS", "value": {"researchId": "r1", "stage": "writing",
+                                                                   "documentPath": "/conversation/output/draft.md"}},
+        {"type": "CUSTOM", "name": "RESEARCH_REPORT", "value": {"researchId": "r1",
+                                                                 "documentPath": "/conversation/output/eu-ai-act.md"}},
+    ]
+    answer = MessageTable(id="a1", sender="ai", agent_id="dr", raw_events=events)
+    assert command_agents._result_id(answer) == "/conversation/output/eu-ai-act.md"
+    progress_only = MessageTable(id="a2", sender="ai", agent_id="dr", raw_events=events[:1])
+    assert command_agents._result_id(progress_only) == "/conversation/output/draft.md"
 
 
 def _slots(agents_service, user_id, slug, *slots):

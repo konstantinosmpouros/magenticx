@@ -119,12 +119,15 @@
       "trigger": "Dateien und mehr hinzufügen",
       "menu": "Zu deiner Nachricht hinzufügen",
       "upload": "Dateien hochladen",
+      "research": "Tiefenrecherche",
+      "researchAria": "Tiefenrecherche",
       "workflow": "Workflow",
       "workflowAria": "Workflow-Builder",
       "commands": "Befehle",
       "commandsAria": "Slash-Befehle",
       "notOffered": "Für diesen Agent nicht angeboten",
       "notAvailable": "Gerade nicht verfügbar",
+      "needsWebSearch": "Verbinde unter Plugins einen Websuche-Server",
       "noCommands": "Keine Befehle für diesen Agent",
       "unavailable": "{{label}}: {{reason}}"
     }
@@ -232,6 +235,11 @@
     "askAgent": "Bitte {{agent}} um Änderungen...",
     "describe": "Beschreibe den Workflow, der gebaut werden soll...",
     "availableAfter": "Verfügbar, wenn die Antwort fertig ist"
+  },
+  "deepResearch": {
+    "name": "Tiefenrecherche",
+    "ask": "Stelle eine Recherchefrage...",
+    "followUp": "Bitte um Änderungen am Bericht..."
   },
   "approvalAction": {
     "lines_one": "{{count}} Zeile",

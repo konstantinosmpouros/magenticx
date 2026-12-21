@@ -36,6 +36,14 @@ class CommandOut(BaseModel):
     unavailableReason: Optional[str] = None
     agent: Optional[str] = None
     agentName: Optional[str] = None
+    #: The requirement the user lacks when that is why it is unavailable
+    #: (``web_search``: no web search server in Plugins; plan 06).
+    unavailableCode: Optional[str] = None
+    #: An agent command's own hourly start limit (``None`` = ``BUILDS_PER_HOUR``).
+    runsPerHour: Optional[int] = Field(default=None, ge=1, le=100)
+    #: An agent command's longest wait on the user, in seconds (``None`` = no limit):
+    #: past it the run manager cancels the paused run (plan 06 §3.4).
+    pauseSeconds: Optional[int] = Field(default=None, ge=60, le=86_400)
 
 
 class CommandListResponse(BaseModel):

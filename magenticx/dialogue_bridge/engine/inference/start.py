@@ -185,7 +185,7 @@ async def start_inference_flow(
     switched = run_agent.id != agent.id
     agent = run_agent
     if is_hidden_agent(agent):
-        await check_build_start(db, user_id, agent)
+        await check_build_start(db, user_id, agent, command)
     # A canvas edit (plan 44 4.3) must name a version of one of THIS
     # conversation's documents — checked with the agents service now, the
     # conversation's ownership already established above. Retry re-runs the

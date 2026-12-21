@@ -1,12 +1,13 @@
 /**
  * The rows of the composer's "+" menu (Claude-style: icon, label, a shortcut
  * or check on the right) — the pure config, no React. The menu
- * (`ComposerPlusMenu`) renders whatever this returns, so a new row (Research,
- * files, artifacts, a submenu) is one more entry here. Labels come from the
+ * (`ComposerPlusMenu`) renders whatever this returns, so a new row (files,
+ * artifacts, a submenu) is one more entry here; every agent-command mode
+ * (Deep research, Workflow) is a toggle row drawn from its `ComposerModeToggle`. Labels come from the
  * caller's `t` (the "chat" namespace), so they follow the interface language.
  */
 import type { TFunction } from "i18next";
-import { Paperclip, SquareSlash, Workflow } from "lucide-react";
+import { Paperclip, SquareSlash } from "lucide-react";
 
 import {
   getPrimaryShortcutLabel,
@@ -15,45 +16,46 @@ import {
 } from "@/shared/lib/shortcuts";
 import type { ComposerMenuItem, ComposerModeToggle, SlashCommand } from "@/shared/lib/types";
 
-import { WORKFLOW_COMMAND } from "@/features/chat/lib/workflowBuilds";
-
 export type ComposerMenuOptions = {
   /** The composer's translator: the rows are built at render, in the language on screen. */
   t: TFunction<"chat">;
   platform: ShortcutPlatform;
   /** Opens the file picker. */
   onUpload: () => void;
-  /** The Workflow builder's mode — the chip's state — or null where there is none. */
-  workflow: ComposerModeToggle | null;
+  /** The agent-command modes (Deep research, Workflow) — the chip's state — in menu order. */
+  modes: ComposerModeToggle[];
   /**
    * The slash commands the agent offers, or null where the "/" menu is off
-   * (voice mode): Commands is then unavailable, and so is switching the
-   * Workflow builder on without `/workflow` in the list.
+   * (voice mode): Commands is then unavailable, and so is switching a mode
+   * on without its command in the list.
    */
   commands: SlashCommand[] | null;
   /** Opens the "/" menu, as typing "/" does. */
   onCommands: () => void;
 };
 
-/** Why the Workflow row cannot be switched on, or null. */
-function workflowUnavailable(
+/** Why a mode's row cannot be switched on, or null. */
+function modeUnavailable(
   t: TFunction<"chat">,
-  workflow: ComposerModeToggle,
+  mode: ComposerModeToggle,
   commands: SlashCommand[] | null,
 ): string | null {
   // Off is always allowed: the chip's ✕ does the same.
-  if (workflow.on) return null;
-  if (workflow.unavailableReason) return workflow.unavailableReason;
-  const command = commands?.find((entry) => entry.name === WORKFLOW_COMMAND);
+  if (mode.on) return null;
+  if (mode.unavailableReason) return mode.unavailableReason;
+  const command = commands?.find((entry) => entry.name === mode.command);
   if (!command) return t("composer.plus.notOffered");
-  return command.available ? null : (command.unavailableReason ?? t("composer.plus.notAvailable"));
+  if (command.available) return null;
+  // A reason the app words itself, so it follows the interface language.
+  if (command.unavailableCode === "web_search") return t("composer.plus.needsWebSearch");
+  return command.unavailableReason ?? t("composer.plus.notAvailable");
 }
 
 export function composerMenuItems({
   t,
   platform,
   onUpload,
-  workflow,
+  modes,
   commands,
   onCommands,
 }: ComposerMenuOptions): ComposerMenuItem[] {
@@ -71,17 +73,17 @@ export function composerMenuItems({
       onSelect: onUpload,
     },
   ];
-  if (workflow) {
+  for (const mode of modes) {
     items.push({
-      id: "workflow",
-      icon: Workflow,
-      label: t("composer.plus.workflow"),
-      ariaLabel: t("composer.plus.workflowAria"),
+      id: mode.command,
+      icon: mode.icon,
+      label: mode.label,
+      ariaLabel: mode.ariaLabel,
       kind: "toggle",
-      checked: workflow.on,
-      disabledReason: workflowUnavailable(t, workflow, commands),
+      checked: mode.on,
+      disabledReason: modeUnavailable(t, mode, commands),
       focusComposer: true,
-      onSelect: workflow.toggle,
+      onSelect: mode.toggle,
     });
   }
   items.push({

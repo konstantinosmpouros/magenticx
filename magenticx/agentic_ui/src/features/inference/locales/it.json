@@ -40,6 +40,16 @@
       "title": "Limite di creazioni workflow raggiunto",
       "description": "Puoi avviare fino a 10 creazioni di workflow all'ora. Riprova {{when}}."
     },
+    "researchLimit": {
+      "title": "Limite di ricerche approfondite raggiunto",
+      "description_one": "Puoi avviare fino a {{count}} ricerca approfondita all'ora. Riprova {{when}}.",
+      "description_other": "Puoi avviare fino a {{count}} ricerche approfondite all'ora. Riprova {{when}}.",
+      "description_many": "Puoi avviare fino a {{count}} ricerche approfondite all'ora. Riprova {{when}}."
+    },
+    "researchNoWebSearch": {
+      "title": "Collega un server di ricerca web",
+      "description": "La ricerca approfondita cerca sul web tramite il tuo server di ricerca. Aggiungine uno in Plugin, poi invia di nuovo."
+    },
     "builderWrongPlace": {
       "title": "Il builder di workflow non può rispondere qui",
       "description": "Modifica solo la bozza della sua ultima risposta. Invia /workflow per avviare una nuova creazione."

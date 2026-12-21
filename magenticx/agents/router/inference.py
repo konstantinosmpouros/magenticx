@@ -144,7 +144,12 @@ async def stream_agent(
         # message only.
         try:
             invocation = resolve_invocation(
-                context_data.get("command"), AgentFacts.for_run(definition.manifest.get("type"), context_data),
+                context_data.get("command"),
+                AgentFacts.for_run(
+                    definition.manifest.get("type"), context_data,
+                    # A web search server in this run's own bundle (plan 06), never the client's word.
+                    web_search=bool(mcp_access and any(server.web_search for server in mcp_access.servers)),
+                ),
                 # An agent command runs only on the platform agent it names,
                 # never on a user's agent that happens to share the slug.
                 agent_slug=None if context_data.get("agent_owner_id") else definition.slug,

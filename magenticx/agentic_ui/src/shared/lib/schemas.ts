@@ -1962,6 +1962,11 @@ const SlashCommandSchema = z.record(z.string(), z.unknown()).transform((raw) => 
     source: typeof raw.source === "string" ? raw.source : "builtin",
     available: raw.available === true,
     unavailableReason: typeof raw.unavailableReason === "string" ? raw.unavailableReason : null,
+    // What the reason is about, as a code the UI words itself (`web_search`: no web search server, plan 06).
+    unavailableCode: typeof raw.unavailableCode === "string" ? raw.unavailableCode : null,
+    // An agent command's limits (plan 06): starts per hour, and how long a run may wait on the user.
+    runsPerHour: typeof raw.runsPerHour === "number" && raw.runsPerHour > 0 ? raw.runsPerHour : null,
+    pauseSeconds: typeof raw.pauseSeconds === "number" && raw.pauseSeconds > 0 ? raw.pauseSeconds : null,
     // `kind: "agent"` only: the slug of the agent that answers, and its name for the menu.
     agent: typeof raw.agent === "string" ? raw.agent : null,
     agentName: typeof raw.agentName === "string" && raw.agentName.trim() ? raw.agentName.trim() : null,

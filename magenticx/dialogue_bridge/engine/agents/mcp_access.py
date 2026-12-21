@@ -179,6 +179,24 @@ async def build_bundle(db: AsyncSession, user_id: str, *, run_id: str | None = N
     return bundle
 
 
+async def has_web_search_server(db: AsyncSession, user_id: str) -> bool:
+    """Whether the user has a web search server a run could open (plan 06: ``/research``).
+
+    The same rows :func:`build_bundle` would take — MCP on, runnable, with a
+    URL, flagged web search — without opening a single secret. A server whose
+    credential then fails to open is left out of that run, which the agents
+    service checks again against the bundle it receives.
+    """
+    if not settings.mcp.enabled:
+        return False
+    entries = await registry.catalogue(db)
+    for row in await registry.user_rows(db, user_id):
+        entry = entries.get(row.catalogue_id or "") if row.kind == registry.KIND_CATALOGUE else None
+        if registry.runnable(row) and registry.server_url(row, entry) and web_search_of(row, entry):
+            return True
+    return False
+
+
 async def user_server_tool_keys(db: AsyncSession, user_id: str) -> dict[str, list[str]]:
     """``server_id → tool keys`` of the user's servers' approved tools."""
     out: dict[str, list[str]] = {}
@@ -207,6 +225,7 @@ __all__ = [
     "ServerAccess",
     "build_bundle",
     "default_ask_first",
+    "has_web_search_server",
     "server_headers",
     "user_server_tool_keys",
     "web_search_of",

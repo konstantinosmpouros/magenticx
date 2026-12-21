@@ -40,6 +40,16 @@
       "title": "Límite de creaciones de flujos alcanzado",
       "description": "Puedes iniciar hasta 10 creaciones de flujos de trabajo por hora. Inténtalo de nuevo {{when}}."
     },
+    "researchLimit": {
+      "title": "Límite de investigaciones alcanzado",
+      "description_one": "Puedes iniciar hasta {{count}} investigación a fondo por hora. Vuelve a intentarlo {{when}}.",
+      "description_other": "Puedes iniciar hasta {{count}} investigaciones a fondo por hora. Vuelve a intentarlo {{when}}.",
+      "description_many": "Puedes iniciar hasta {{count}} investigaciones a fondo por hora. Vuelve a intentarlo {{when}}."
+    },
+    "researchNoWebSearch": {
+      "title": "Conecta un servidor de búsqueda web",
+      "description": "La investigación a fondo busca en la web con tu propio servidor de búsqueda. Añade uno en Plugins y vuelve a enviar."
+    },
     "builderWrongPlace": {
       "title": "Workflow builder no puede responder aquí",
       "description": "Solo cambia el borrador de su última respuesta. Envía /workflow para iniciar una nueva creación."

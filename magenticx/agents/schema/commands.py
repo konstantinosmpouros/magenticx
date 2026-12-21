@@ -21,6 +21,12 @@ class CommandOut(BaseModel):
     unavailableReason: Optional[str] = None
     agent: Optional[str] = None
     agentName: Optional[str] = None
+    #: The requirement this user lacks (``web_search``), when that is why it is unavailable.
+    unavailableCode: Optional[str] = None
+    #: An agent command's own hourly start limit (``None`` = the bridge's default).
+    runsPerHour: Optional[int] = None
+    #: An agent command's longest wait on the user, in seconds (``None`` = no limit).
+    pauseSeconds: Optional[int] = None
 
 
 class CommandListResponse(BaseModel):

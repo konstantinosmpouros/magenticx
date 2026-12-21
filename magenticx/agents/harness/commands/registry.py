@@ -30,6 +30,7 @@ _REASONS = {
     "deep_agent": "This agent can't run this command.",
     "memory": "Memory is turned off in your settings.",
     "past_conversations": "Searching past conversations is turned off in your settings.",
+    "web_search": "Connect a web search server in Plugins to use this.",
 }
 
 
@@ -44,16 +45,21 @@ class AgentFacts:
     deep_agent: bool
     memory: bool
     past_conversations: bool
+    #: The user has at least one web search MCP server the run can open (plan 06).
+    web_search: bool = False
 
     @classmethod
-    def for_run(cls, agent_type: Any, context: Mapping[str, Any] | None) -> "AgentFacts":
+    def for_run(cls, agent_type: Any, context: Mapping[str, Any] | None, *, web_search: bool = False) -> "AgentFacts":
         """From the agent's manifest type and the run context's preference flags
-        (the same ``use_memory`` / ``search_past_convs`` the tools are gated on)."""
+        (the same ``use_memory`` / ``search_past_convs`` the tools are gated on);
+        ``web_search`` from the run's MCP access bundle (or, for the catalog, the
+        bridge's count of the user's web search servers)."""
         ctx = context or {}
         return cls(
             deep_agent=agent_type == "deep agent",
             memory=bool(ctx.get("use_memory", True)),
             past_conversations=bool(ctx.get("search_past_convs", False)),
+            web_search=web_search,
         )
 
 
@@ -81,12 +87,15 @@ def builtin_commands() -> dict[str, CommandSpec]:
     return commands
 
 
+def missing_requirement(spec: CommandSpec, facts: AgentFacts) -> str | None:
+    """The first requirement of ``spec`` these facts lack (``web_search`` …), or ``None``."""
+    return next((requirement for requirement in sorted(spec.requires) if not getattr(facts, requirement)), None)
+
+
 def unavailable_reason(spec: CommandSpec, facts: AgentFacts) -> str | None:
     """Why ``spec`` cannot run for these facts, or ``None`` when it can."""
-    for requirement in sorted(spec.requires):
-        if not getattr(facts, requirement):
-            return _REASONS[requirement]
-    return None
+    missing = missing_requirement(spec, facts)
+    return _REASONS[missing] if missing else None
 
 
 def list_commands(facts: AgentFacts) -> list[tuple[CommandSpec, str | None]]:

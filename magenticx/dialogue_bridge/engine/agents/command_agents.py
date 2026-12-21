@@ -15,10 +15,15 @@ leaves ``conversation.agent`` alone), and it runs only:
   conversation's own agent again. A retry re-runs its prompt's command, or is
   a follow-up when its prompt was.
 
-Every run on a hidden agent counts against its user's **build limit**
-(:data:`BUILDS_PER_HOUR`, a fixed hourly window in Redis): past it the start is
-a 429 with ``Retry-After``, before anything is written. Redis unreachable is a
-503 — the limit fails closed.
+Every run on a hidden agent counts against its user's **limit for that
+command** (a fixed hourly window in Redis, one counter per command —
+``agentcmd:<command>:…``): the command's own ``runsPerHour`` from its catalog
+row (``/research`` 5, plan 06), else :data:`BUILDS_PER_HOUR`. A follow-up
+carries no command, so its agent's command is read from the catalog
+(:func:`engine.agents.commands.agent_command_row`). Past the limit the start is
+a 429 with ``Retry-After`` (and the command's name, so the UI words it),
+before anything is written. Redis unreachable is a 503 — the limit fails
+closed.
 
 What such a run gets in its context (:func:`command_agent_context`): the result
 its answer continues (``command_target``, read from the card events of the
@@ -57,6 +62,7 @@ from core.cache import create_redis_client
 from core.database import AgentTable, MessageTable
 from core.logging import get_logger, hash_identifier
 from engine.agents import model_availability
+from engine.agents.commands import agent_command_row
 from engine.agents.catalog import (
     get_cached_agents,
     get_platform_agent_by_slug,
@@ -67,28 +73,35 @@ from schema import CommandOut
 
 logger = get_logger(__name__)
 
-#: Builds (runs on a hidden command agent) one user may start per hour.
+#: Runs on a hidden command agent one user may start per hour, per command,
+#: when the command sets no ``runsPerHour`` of its own.
 BUILDS_PER_HOUR = 10
 _WINDOW_SECONDS = 3600
 #: Most agents / models one run's ``owner_catalog`` lists.
 MAX_CATALOG_AGENTS = 50
 MAX_CATALOG_MODELS = 60
 _MAX_DESCRIPTION = 500
-#: Card events whose ``value`` names the result a follow-up continues (event → key).
-RESULT_EVENTS = {"WORKFLOW_DRAFT": "workflowId", "WORKFLOW_BUILD": "workflowId"}
+#: Card events whose ``value`` names the result a follow-up continues (event → key):
+#: the Workflow builder's draft id, Deep Research's report document (plan 06).
+RESULT_EVENTS = {
+    "WORKFLOW_DRAFT": "workflowId",
+    "WORKFLOW_BUILD": "workflowId",
+    "RESEARCH_REPORT": "documentPath",
+    "RESEARCH_PROGRESS": "documentPath",
+}
 
 _UNAVAILABLE = "This command is unavailable right now."
 _LIMIT_UNAVAILABLE = "Builds can't be started right now. Try again in a moment."
 
 
 class BuildLimiter:
-    """Fixed hourly windows per user on builds (``agentcmd:builds:<user hash>:<hour>``).
+    """Fixed hourly windows per user and command (``agentcmd:<command>:<user hash>:<hour>``).
 
     A holder with a lazily opened client, so tests point it at their in-process
     Redis (``tests/dialogue_bridge/conftest.py`` ``_REDIS_HOLDERS``).
     """
 
-    _PREFIX = "agentcmd:builds:"
+    _PREFIX = "agentcmd:"
 
     def __init__(self) -> None:
         self._client: aioredis.Redis | None = None
@@ -102,12 +115,12 @@ class BuildLimiter:
                 self._client = create_redis_client()
         return self._client
 
-    async def hit(self, user_id: str) -> None:
-        """Count one build; 429 (``Retry-After``) past the limit, 503 without Redis."""
+    async def hit(self, user_id: str, *, command: str, limit: int = BUILDS_PER_HOUR) -> None:
+        """Count one run of ``command``; 429 (``Retry-After``) past ``limit``, 503 without Redis."""
         now = time.time()
         window = int(now // _WINDOW_SECONDS)
         user_key = hashlib.sha256(user_id.encode("utf-8")).hexdigest()[:24]
-        key = f"{self._PREFIX}{user_key}:{window}"
+        key = f"{self._PREFIX}{command}:{user_key}:{window}"
         try:
             client = await self._get_client()
             pipe = client.pipeline(transaction=False)
@@ -118,14 +131,14 @@ class BuildLimiter:
             logger.warning("agent_command_limit_unavailable", "Could not count a build; refusing it",
                            error_type=type(exc).__name__)
             raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_LIMIT_UNAVAILABLE) from exc
-        if count > BUILDS_PER_HOUR:
+        if count > limit:
             retry_after = max(1, int((window + 1) * _WINDOW_SECONDS - now))
             logger.info("agent_command_rate_limited", "A build was refused by its hourly limit",
-                        user_ref=hash_identifier(user_id), retry_after=retry_after)
+                        user_ref=hash_identifier(user_id), retry_after=retry_after, command=command)
             raise HTTPException(
                 status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-                detail={"code": "build_rate_limited", "retryAfter": retry_after,
-                        "message": f"You can start {BUILDS_PER_HOUR} builds an hour. Try again later."},
+                detail={"code": "build_rate_limited", "retryAfter": retry_after, "command": command,
+                        "limit": limit, "message": f"You can start /{command} {limit} times an hour. Try again later."},
                 headers={"Retry-After": str(retry_after)},
             )
 
@@ -231,11 +244,22 @@ async def route_turn(
     return agent
 
 
-async def check_build_start(db: AsyncSession, user_id: str, agent: AgentTable) -> None:
+async def check_build_start(
+    db: AsyncSession, user_id: str, agent: AgentTable, command: CommandOut | None = None
+) -> None:
     """Before a run on a hidden agent is created: its models (the usual provider
-    refusal), then one build counted against the hourly limit."""
+    refusal), then one run counted against its command's hourly limit.
+
+    ``command`` is the turn's agent command; a follow-up has none, so the
+    command whose agent this is comes from the catalog. A hidden agent no
+    command names is counted under its own slug at the default limit.
+    """
     await model_availability.require_run_models(db, user_id, agent)
-    await build_limiter.hit(user_id)
+    if command is None or command.kind != "agent":
+        command = await agent_command_row(db, user_id, agent)
+    name = command.name if command is not None else str(getattr(agent, "slug", "") or "hidden")
+    limit = command.runsPerHour if command is not None and command.runsPerHour else BUILDS_PER_HOUR
+    await build_limiter.hit(user_id, command=name, limit=limit)
 
 
 def _result_id(answer: MessageTable | None) -> str | None:

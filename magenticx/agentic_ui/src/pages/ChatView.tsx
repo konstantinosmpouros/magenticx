@@ -128,7 +128,7 @@ export default function ChatView() {
     providerGate,
     runBlockedReason,
     speechOffReason,
-    workflowBuilder,
+    commandModes,
   } = useChatWorkspaceContext();
 
   // Read straight from the store rather than through the workspace bundle.
@@ -452,8 +452,8 @@ export default function ChatView() {
             TooltipContent={TooltipContent}
             toast={toast}
             currentAgent={inputBarAgent ?? undefined}
-            agentMode={workflowBuilder.composerMode}
-            workflowMode={workflowBuilder.toggle}
+            agentMode={commandModes.composerMode}
+            commandModes={commandModes.toggles}
             Textarea={Textarea}
             hitlTakeover={
               activeHitlInterrupt && activeConversationRun && activeHitlIsQuestion ? (

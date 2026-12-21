@@ -119,12 +119,15 @@
       "trigger": "Aggiungi file e altro",
       "menu": "Aggiungi al messaggio",
       "upload": "Carica file",
+      "research": "Ricerca approfondita",
+      "researchAria": "Ricerca approfondita",
       "workflow": "Workflow",
       "workflowAria": "Builder di workflow",
       "commands": "Comandi",
       "commandsAria": "Comandi slash",
       "notOffered": "Non disponibile per questo agente",
       "notAvailable": "Non disponibile al momento",
+      "needsWebSearch": "Collega un server di ricerca web in Plugin",
       "noCommands": "Nessun comando per questo agente",
       "unavailable": "{{label}}: {{reason}}"
     }
@@ -232,6 +235,11 @@
     "askAgent": "Chiedi modifiche a {{agent}}...",
     "describe": "Descrivi il workflow da creare...",
     "availableAfter": "Disponibile al termine della risposta"
+  },
+  "deepResearch": {
+    "name": "Ricerca approfondita",
+    "ask": "Fai una domanda di ricerca...",
+    "followUp": "Chiedi modifiche al report..."
   },
   "approvalAction": {
     "lines_one": "{{count}} riga",

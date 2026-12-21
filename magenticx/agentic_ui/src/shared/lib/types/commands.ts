@@ -13,7 +13,7 @@ export type CommandRef = { name: string };
 
 /**
  * An agent-kind command's mode in the composer (plan 50 §3.8, the shared
- * pattern: `/workflow` first, `/research` and `/plan` later). While it is on,
+ * pattern: `/workflow`, `/research`, and `/plan` later). While it is on,
  * a chip right of the composer's "+" names the agent that answers the next
  * message; its ✕ (or Backspace in an empty composer) calls `onExit`, and the
  * next message goes to the agent the composer had before.
@@ -36,11 +36,18 @@ export type ComposerAgentMode = {
 };
 
 /**
- * A mode the composer's "+" menu switches on and off (the Workflow builder
- * now): one state with the chip, so the menu's check and the chip's ✕ always
- * agree.
+ * A mode the composer's "+" menu switches on and off (Deep research, the
+ * Workflow builder): one state with the chip, so the menu's check and the
+ * chip's ✕ always agree. The row is drawn from it, and its availability read
+ * from the catalog row of `command`.
  */
 export type ComposerModeToggle = {
+  /** The agent command the mode runs (`workflow`, `research`): the row's id and its catalog row. */
+  command: string;
+  icon: LucideIcon;
+  /** The row's label and accessible name. */
+  label: string;
+  ariaLabel: string;
   on: boolean;
   /** Why it cannot be switched on now (a run is going…), or null. */
   unavailableReason: string | null;

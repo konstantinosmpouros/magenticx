@@ -28,6 +28,9 @@ export const CONTEXT_COMPACTION_EVENT_TYPE = "CONTEXT_COMPACTION" as const;
 // The Workflow builder's card (plan 50 §3.8.5): its progress, then its draft tile.
 export const WORKFLOW_BUILD_EVENT_TYPE = "WORKFLOW_BUILD" as const;
 export const WORKFLOW_DRAFT_EVENT_TYPE = "WORKFLOW_DRAFT" as const;
+// Deep research's card events (plan 06): its progress, and the report its tile opens.
+export const RESEARCH_PROGRESS_EVENT_TYPE = "RESEARCH_PROGRESS" as const;
+export const RESEARCH_REPORT_EVENT_TYPE = "RESEARCH_REPORT" as const;
 // Async sub-agents (plan 41 §14.4), inside a run's own stream.
 export const TASK_LAUNCHED_EVENT_TYPE = "TASK_LAUNCHED" as const;
 export const TASK_SETTLED_INLINE_EVENT_TYPE = "TASK_SETTLED_INLINE" as const;

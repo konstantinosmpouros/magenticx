@@ -119,12 +119,15 @@
       "trigger": "Add files and more",
       "menu": "Add to your message",
       "upload": "Upload files",
+      "research": "Deep research",
+      "researchAria": "Deep research",
       "workflow": "Workflow",
       "workflowAria": "Workflow builder",
       "commands": "Commands",
       "commandsAria": "Slash commands",
       "notOffered": "Not offered for this agent",
       "notAvailable": "Not available right now",
+      "needsWebSearch": "Connect a web search server in Plugins",
       "noCommands": "No commands for this agent",
       "unavailable": "{{label}}: {{reason}}"
     }
@@ -232,6 +235,11 @@
     "askAgent": "Ask the {{agent}} for changes...",
     "describe": "Describe the workflow to build...",
     "availableAfter": "Available when the answer finishes"
+  },
+  "deepResearch": {
+    "name": "Deep research",
+    "ask": "Ask a research question...",
+    "followUp": "Ask for changes to the report..."
   },
   "approvalAction": {
     "lines_one": "{{count}} line",

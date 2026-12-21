@@ -22,6 +22,7 @@ from harness.commands.registry import (
     builtin_commands,
     list_commands,
     lookup_command,
+    missing_requirement,
     resolve_invocation,
 )
 from harness.commands.render import apply_command, render_command
@@ -39,6 +40,7 @@ __all__ = [
     "command_permissions",
     "list_commands",
     "lookup_command",
+    "missing_requirement",
     "parse_command_md",
     "render_command",
     "resolve_invocation",

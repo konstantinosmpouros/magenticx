@@ -41,6 +41,7 @@ export type * from "./schedule";
 export type * from "./automations";
 export type * from "./workflows";
 export type * from "./workflowBuilder";
+export type * from "./research";
 export type * from "./search";
 export type * from "./usage";
 export type * from "./export";

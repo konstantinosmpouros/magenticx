@@ -44,7 +44,8 @@ import type { InferenceStartResponse, MessageOut, SlashCommand } from "@/shared/
 
 const cmd = (name: string, overrides: Partial<SlashCommand> = {}): SlashCommand => ({
   name, kind: "prompt", description: name, argumentHint: "", readOnly: false,
-  source: "builtin", available: true, unavailableReason: null, agent: null, agentName: null, ...overrides,
+  source: "builtin", available: true, unavailableReason: null, unavailableCode: null, runsPerHour: null,
+  pauseSeconds: null, agent: null, agentName: null, ...overrides,
 });
 const CATALOG = [
   cmd("explain"), cmd("export", { kind: "action" }), cmd("compact", { kind: "action" }),

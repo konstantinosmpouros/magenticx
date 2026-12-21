@@ -3,7 +3,7 @@ import { providerBlockFrom } from "@/shared/lib/providers";
 import { toastError } from "@/shared/lib/toast";
 import { useProviderBlockStore } from "@/shared/stores/providerBlockStore";
 
-type ApiErrorLike = Error & {
+export type ApiErrorLike = Error & {
   status?: number;
   detail?: string;
   retryAfterSeconds?: number;
@@ -24,24 +24,59 @@ export function retryAfterPhrase(seconds: number | undefined): string {
     : i18n.t("inference:retryAfter.minutes", { count: minutes });
 }
 
+type StartErrorCopy = { title: string; description: string };
+
+const codeOf = (error: ApiErrorLike): string | null =>
+  typeof error.detailObject?.code === "string" ? error.detailObject.code : null;
+
 /**
- * The Workflow builder's own refusals (plan 50 R10): its hourly build limit
- * (429 `build_rate_limited`, with when to retry), a builder id sent outside a
- * follow-up of its own answer (400), and "can't start right now" (503, the
- * server's words). Null for anything else.
+ * An agent command's hourly limit (429 `build_rate_limited`, with when to
+ * retry), worded for the command it refused: the detail's `command` names it
+ * (`research`); without one it is the Workflow builder's, as before plan 06.
  */
-function workflowBuildErrorCopy(error: ApiErrorLike): { title: string; description: string } | null {
-  const code = typeof error.detailObject?.code === "string" ? error.detailObject.code : null;
-  if (error.status === 429 && code === "build_rate_limited") {
-    const retryAfter =
-      typeof error.detailObject?.retryAfter === "number" ? error.detailObject.retryAfter : error.retryAfterSeconds;
+function commandLimitCopy(error: ApiErrorLike): StartErrorCopy | null {
+  if (error.status !== 429 || codeOf(error) !== "build_rate_limited") return null;
+  const retryAfter =
+    typeof error.detailObject?.retryAfter === "number" ? error.detailObject.retryAfter : error.retryAfterSeconds;
+  const when = retryAfterPhrase(retryAfter);
+  const limit = typeof error.detailObject?.limit === "number" ? error.detailObject.limit : null;
+  if (error.detailObject?.command === "research") {
     return {
-      title: i18n.t("inference:startErrors.buildLimit.title"),
-      description: i18n.t("inference:startErrors.buildLimit.description", {
-        when: retryAfterPhrase(retryAfter),
-      }),
+      title: i18n.t("inference:startErrors.researchLimit.title"),
+      description: i18n.t("inference:startErrors.researchLimit.description", { when, count: limit ?? 5 }),
     };
   }
+  return {
+    title: i18n.t("inference:startErrors.buildLimit.title"),
+    description: i18n.t("inference:startErrors.buildLimit.description", { when }),
+  };
+}
+
+/**
+ * Deep research's own refusals (plan 06): a start without a web search server
+ * (409 `research_no_web_search`), worded to send the user to Plugins. Null
+ * for anything else.
+ */
+export function researchErrorCopy(error: ApiErrorLike): StartErrorCopy | null {
+  if (error.status === 409 && codeOf(error) === "research_no_web_search") {
+    return {
+      title: i18n.t("inference:startErrors.researchNoWebSearch.title"),
+      description: i18n.t("inference:startErrors.researchNoWebSearch.description"),
+    };
+  }
+  return null;
+}
+
+/**
+ * The agent commands' refusals (plan 50 R10, plan 06): the hourly limit of
+ * each command (`commandLimitCopy`), Deep research's missing web search
+ * (`researchErrorCopy`), a hidden agent's id sent outside a follow-up of its
+ * own answer (400), and "can't start right now" (503, the server's words).
+ * Null for anything else.
+ */
+function agentCommandErrorCopy(error: ApiErrorLike): StartErrorCopy | null {
+  const limited = commandLimitCopy(error) ?? researchErrorCopy(error);
+  if (limited) return limited;
   const detail = (error.detail ?? error.message ?? "").trim();
   if (error.status === 400 && detail === "Unknown or inactive agent.") {
     return {
@@ -60,7 +95,7 @@ export function getInferenceStartErrorCopy(
   fallback: { title: string; description: string },
 ): { title: string; description: string } {
   const build =
-    typeof error === "object" && error !== null ? workflowBuildErrorCopy(error as ApiErrorLike) : null;
+    typeof error === "object" && error !== null ? agentCommandErrorCopy(error as ApiErrorLike) : null;
   if (build) return build;
   if (isInferenceRateLimitError(error)) {
     return {

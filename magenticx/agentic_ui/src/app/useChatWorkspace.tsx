@@ -65,7 +65,7 @@ import {
 import { useActiveRunBranchSnap } from "@/features/chat/hooks/useActiveRunBranchSnap";
 import { useTaskBusySidebar } from "@/features/chat/hooks/useTaskBusySidebar";
 import { useConversationSources } from "@/features/chat/hooks/useConversationSources";
-import { useWorkflowBuilder } from "@/features/chat/hooks/useWorkflowBuilder";
+import { useComposerCommandModes } from "@/features/chat/hooks/useComposerCommandModes";
 import { WorkflowBuildsContext } from "@/features/chat/lib/workflowBuildContext";
 import { composeDraftOf } from "@/features/chat/lib/composeDraft";
 import { useWorkspaceStore } from "@/shared/stores/workspaceStore";
@@ -880,12 +880,13 @@ export function useChatWorkspace({
   const voiceStopRef = useRef<() => void>(() => undefined);
   const sendVoiceTurn = useCallback((text: string) => voiceSendRef.current(text), []);
 
-  // The Workflow builder in this conversation (plan 50 R10): its cards' turn
-  // state, and builder mode — while its answer is the last message, a send
-  // without a command follows it up on the builder. Stop on a build card is
+  // The agent-command modes in this conversation (plan 50 R10, plan 06 P0):
+  // the Workflow builder and Deep research, one at a time — each card's turn
+  // state, and the mode — while the command's answer is the last message, a
+  // send without a command follows it up on its agent. Stop on a card is
   // the composer's Stop (built further down; reached through the voice ref).
   const stopActiveRun = useCallback(() => voiceStopRef.current(), []);
-  const workflowBuilder = useWorkflowBuilder({
+  const commandModes = useComposerCommandModes({
     userId,
     conversationId: currentConversation?.id ?? null,
     messages: activeMessages,
@@ -1292,9 +1293,9 @@ export function useChatWorkspace({
     // Read when the send runs: the shell holds no copy of the draft (plan 45).
     currentMessage: getCurrentMessage,
     pendingCommand: composer.pendingCommand,
-    followUpAgentId: workflowBuilder.target?.agentId ?? null,
-    // Builder mode armed from the "+" menu sends this message as `/workflow`.
-    modeCommand: workflowBuilder.command,
+    followUpAgentId: commandModes.followUpAgentId,
+    // A mode armed from the "+" menu sends this message as its command (`/workflow`, `/research`).
+    modeCommand: commandModes.command,
     effort: agentEffort.choice,
     // While a run streams, a send is queued rather than blocked (plan 41) — so
     // only a send already in flight blocks another.
@@ -1690,7 +1691,7 @@ export function useChatWorkspace({
     }
 
     return (
-      <WorkflowBuildsContext.Provider value={workflowBuilder.context}>
+      <WorkflowBuildsContext.Provider value={commandModes.workflowBuilder.context}>
       <ChatBody
         messages={activeMessages}
         showMessageTokenUsage={resolvedPreferences.showMessageTokenUsage === true}
@@ -1852,8 +1853,8 @@ export function useChatWorkspace({
     providerGate,
     runBlockedReason,
     speechOffReason,
-    // builder mode (plan 50 R10): the composer's notice and its "leave"
-    workflowBuilder,
+    // agent-command modes (plan 50 R10, plan 06 P0): the composer's chip and "+" rows
+    commandModes,
     agentEffort,
     approvalMode,
     settledVoiceActive,

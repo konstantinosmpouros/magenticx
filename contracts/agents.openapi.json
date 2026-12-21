@@ -487,7 +487,7 @@
     "/commands/{user_id}/{agent_slug}": {
       "get": {
         "summary": "Get Commands",
-        "description": "Every command, each marked runnable or not for this agent and user.",
+        "description": "Every command, each marked runnable or not for this agent and user.\n\n``web_search`` is the bridge's word that the user has a web search MCP\nserver a run could open (plan 06: ``/research`` needs one); the run checks\nit again against its own access bundle.",
         "operationId": "get_commands_commands__user_id___agent_slug__get",
         "parameters": [
           {
@@ -542,6 +542,16 @@
               "type": "boolean",
               "default": false,
               "title": "Search Past Convs"
+            }
+          },
+          {
+            "name": "web_search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Web Search"
             }
           }
         ],
@@ -7496,6 +7506,39 @@
               }
             ],
             "title": "Agentname"
+          },
+          "unavailableCode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unavailablecode"
+          },
+          "runsPerHour": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Runsperhour"
+          },
+          "pauseSeconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pauseseconds"
           }
         },
         "type": "object",

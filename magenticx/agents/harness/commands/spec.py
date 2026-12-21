@@ -9,7 +9,12 @@ An ``agent`` command (plan 50 §3.8) hands that one turn to another agent,
 named in ``agent:`` (``/workflow`` → ``workflow-builder-v1``); its body is the
 turn's instruction, exactly as for a prompt command. It is the one kind that
 changes who answers, and only to the agent its own file names — the turn still
-cannot gain a capability that agent does not have.
+cannot gain a capability that agent does not have. It may also say how often
+one user may start it (``runs-per-hour``, the bridge's limit; 10 when absent),
+how long its run may wait on the user (``pause-minutes``: past it the bridge
+cancels the paused run; no limit when absent) and require a web search server
+(``requires: [web_search]``, the only requirement an agent command takes —
+plan 06: ``/research``).
 
 ```markdown
 ---
@@ -36,9 +41,12 @@ CommandKind = Literal["action", "prompt", "agent"]
 #: What a command may require of the agent it runs on. Each maps to a fact the
 #: catalog can check: a deep agent (a filesystem and the platform tools), the
 #: memory tools (``use_memory``), the past-conversation search
-#: (``search_past_convs``).
-Requirement = Literal["deep_agent", "memory", "past_conversations"]
-_REQUIREMENTS: frozenset[str] = frozenset({"deep_agent", "memory", "past_conversations"})
+#: (``search_past_convs``), a web search server among the user's MCP servers
+#: (``web_search``; plan 06).
+Requirement = Literal["deep_agent", "memory", "past_conversations", "web_search"]
+_REQUIREMENTS: frozenset[str] = frozenset({"deep_agent", "memory", "past_conversations", "web_search"})
+#: The only requirement an ``agent`` command may state (its agent brings the rest).
+_AGENT_REQUIREMENTS: frozenset[str] = frozenset({"web_search"})
 
 #: A command name: what follows the ``/``. Lowercase words joined by hyphens.
 NAME_PATTERN = re.compile(r"^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$")
@@ -50,6 +58,10 @@ _MAX_BODY = 8_000
 #: The agent an ``agent`` command hands its turn to: a platform agent's slug.
 AGENT_SLUG_PATTERN = re.compile(r"^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$")
 _MAX_AGENT_SLUG = 64
+
+#: Bounds of an agent command's own limits (``runs-per-hour``, ``pause-minutes``).
+MAX_RUNS_PER_HOUR = 100
+MAX_PAUSE_MINUTES = 24 * 60
 
 _FRONTMATTER = re.compile(r"\A---\s*\n(.*?)\n---\s*\n?(.*)\Z", re.DOTALL)
 
@@ -77,6 +89,10 @@ class CommandSpec:
     read_only: bool = False
     source: str = "builtin"
     agent: str = ""
+    #: Runs one user may start per hour (``agent`` commands; ``None`` = the bridge's default).
+    runs_per_hour: int | None = None
+    #: Longest wait on the user before the bridge cancels the run (``agent`` commands; ``None`` = none).
+    pause_minutes: int | None = None
 
 
 def _text(meta: dict, key: str, limit: int, *, required: bool = False) -> str:
@@ -93,6 +109,16 @@ def _text(meta: dict, key: str, limit: int, *, required: bool = False) -> str:
     return value
 
 
+def _bounded_int(meta: dict, key: str, limit: int) -> int | None:
+    """An optional whole number between 1 and ``limit``; ``None`` when the key is absent."""
+    value = meta.get(key)
+    if value is None:
+        return None
+    if isinstance(value, bool) or not isinstance(value, int) or not 1 <= value <= limit:
+        raise CommandFileError(f"'{key}' must be a whole number from 1 to {limit}.")
+    return value
+
+
 def parse_command_md(text: str, *, source: str = "builtin") -> CommandSpec:
     """Read one ``COMMAND.md``. Strict: an unknown kind, requirement or key is an error,
     so a typo can never silently turn a command into a different one."""
@@ -105,7 +131,10 @@ def parse_command_md(text: str, *, source: str = "builtin") -> CommandSpec:
         raise CommandFileError(f"Invalid frontmatter: {exc}") from exc
     if not isinstance(meta, dict):
         raise CommandFileError("The frontmatter must be a mapping.")
-    unknown = set(meta) - {"name", "description", "kind", "argument-hint", "requires", "read-only", "agent"}
+    unknown = set(meta) - {
+        "name", "description", "kind", "argument-hint", "requires", "read-only", "agent",
+        "runs-per-hour", "pause-minutes",
+    }
     if unknown:
         raise CommandFileError(f"Unknown keys: {', '.join(sorted(unknown))}.")
 
@@ -129,10 +158,14 @@ def parse_command_md(text: str, *, source: str = "builtin") -> CommandSpec:
         # that agent's own tools (no 'requires', no 'read-only').
         if not isinstance(agent, str) or not AGENT_SLUG_PATTERN.match(agent) or len(agent) > _MAX_AGENT_SLUG:
             raise CommandFileError("An agent command names its agent's slug in 'agent'.")
-        if requires or read_only:
-            raise CommandFileError("An agent command takes no 'requires' and no 'read-only'.")
+        if not set(requires) <= _AGENT_REQUIREMENTS or read_only:
+            raise CommandFileError("An agent command may only require 'web_search', and takes no 'read-only'.")
     elif agent:
         raise CommandFileError("Only an agent command names an 'agent'.")
+    runs_per_hour = _bounded_int(meta, "runs-per-hour", MAX_RUNS_PER_HOUR)
+    pause_minutes = _bounded_int(meta, "pause-minutes", MAX_PAUSE_MINUTES)
+    if kind != "agent" and (runs_per_hour is not None or pause_minutes is not None):
+        raise CommandFileError("Only an agent command sets 'runs-per-hour' or 'pause-minutes'.")
 
     instruction = match.group(2).strip()
     if kind in ("prompt", "agent") and not instruction:
@@ -152,4 +185,6 @@ def parse_command_md(text: str, *, source: str = "builtin") -> CommandSpec:
         read_only=read_only,
         source=source,
         agent=agent if kind == "agent" else "",
+        runs_per_hour=runs_per_hour,
+        pause_minutes=pause_minutes,
     )

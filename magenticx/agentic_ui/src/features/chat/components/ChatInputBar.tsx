@@ -13,6 +13,8 @@ import type { TargetAndTransition, Transition } from "framer-motion";
 // feel is consistent across the whole app.
 const TAP_PULSE: TargetAndTransition = { scale: [1, 1.28, 1] };
 const TAP_PULSE_TRANSITION: Transition = { duration: 0.36, ease: [0.34, 1.56, 0.64, 1] };
+// No mode rows: one shared empty list, so the "+" menu's rows memo stays put.
+const NO_MODES: ComposerModeToggle[] = [];
 import SplitText from "@/shared/ui/react_bits/split_text";
 import StarBorder from "@/shared/ui/react_bits/star_border";
 import { useVoiceVisualizer, VoiceVisualizer } from "react-voice-visualizer";
@@ -45,16 +47,17 @@ export type ChatInputBarProps = {
   positionClass?: string;
   mode?: ChatInputMode;
   /**
-   * An agent-kind command's mode (the Workflow builder after `/workflow`):
-   * its chip sits right of "+", it names the placeholder, and its ✕ or
-   * Backspace in an empty composer leaves it.
+   * The agent-command mode that is on (Deep research after `/research`, the
+   * Workflow builder after `/workflow`): its chip sits right of "+", it names
+   * the placeholder, and its ✕ or Backspace in an empty composer leaves it.
    */
   agentMode?: ComposerAgentMode | null;
   /**
-   * The "+" menu's Workflow row: switches the Workflow builder's mode — the
-   * same state as `agentMode`'s chip (useWorkflowBuilder). No row when absent.
+   * The "+" menu's mode rows, in order (useComposerCommandModes): each
+   * switches one agent-command mode — the same state as `agentMode`'s chip.
+   * No rows when absent.
    */
-  workflowMode?: ComposerModeToggle | null;
+  commandModes?: ComposerModeToggle[];
   /**
    * Gate the voice-bar mount even when mode === "voice". Used by the empty-conversation
    * sequencing so the persona is fully animated in before the voice-bar slides up at
@@ -171,7 +174,7 @@ export function ChatInputBar(props: ChatInputBarProps) {
     positionClass = "top-1/2 -translate-y-1/2",
     mode = "chat",
     agentMode = null,
-    workflowMode = null,
+    commandModes = NO_MODES,
     voiceBarVisible = true,
     chatBarVisible = true,
     isMessagesEmpty = false,
@@ -344,11 +347,11 @@ export function ChatInputBar(props: ChatInputBarProps) {
         t,
         platform: shortcutPlatform,
         onUpload: () => fileInputRef.current?.click(),
-        workflow: workflowMode,
+        modes: commandModes,
         commands: slashCommands,
         onCommands: () => slashRef.current?.openMenu(),
       }),
-    [t, shortcutPlatform, fileInputRef, workflowMode, slashCommands],
+    [t, shortcutPlatform, fileInputRef, commandModes, slashCommands],
   );
   const draftMirrorRef = React.useRef<HTMLDivElement>(null);
   const [draftScrollbarWidth, setDraftScrollbarWidth] = React.useState(0);

@@ -15,6 +15,12 @@ answers its turn; the start flow runs that one turn on it
 (``engine.agents.command_agents``) — the slug comes from the catalog, never
 from the client and never hardcoded here.
 
+A command may require a web search server among the user's MCP servers
+(plan 06: ``/research``). The catalog is asked with ``web_search`` = whether
+the user has one a run could open (``engine.agents.mcp_access``); a message
+whose command lacks it is a 409 ``<command>_no_web_search`` the UI can point
+at Plugins.
+
 An ``action`` (``/compact``, ``/new`` …) never reaches here as a message: the UI
 calls that action's own endpoint.
 """
@@ -36,6 +42,7 @@ from core.settings import settings
 from schema import CommandInvocation, CommandListResponse, CommandOut
 from engine.agents.service_urls import build_agent_commands_url
 from engine.agents.catalog import get_agent_by_id
+from engine.agents.mcp_access import has_web_search_server
 
 logger = get_logger(__name__)
 
@@ -65,7 +72,10 @@ async def _preference_flags(db: AsyncSession, user_id: str) -> tuple[bool, bool]
 async def _fetch_catalog(db: AsyncSession, user_id: str, agent: AgentTable) -> list[CommandOut]:
     """The agents service's catalog for this (user, agent). 503 when it cannot answer."""
     use_memory, search_past_convs = await _preference_flags(db, user_id)
-    params: dict[str, Any] = {"use_memory": use_memory, "search_past_convs": search_past_convs}
+    params: dict[str, Any] = {
+        "use_memory": use_memory, "search_past_convs": search_past_convs,
+        "web_search": await has_web_search_server(db, user_id),
+    }
     if getattr(agent, "owner_user_id", None):
         params["agent_owner_id"] = str(agent.owner_user_id)
     try:
@@ -112,9 +122,33 @@ async def check_invocation(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail=f"/{invocation.name} runs in the app, not as a message.",
         )
+    if not command.available and command.unavailableCode == "web_search":
+        # Plan 06: a command that searches the web, for a user with no web
+        # search server — a state the UI can fix (Plugins), not a bad request.
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={"code": f"{command.name}_no_web_search",
+                    "message": command.unavailableReason or "Connect a web search server in Plugins first."},
+        )
     if not command.available:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail=command.unavailableReason or f"/{invocation.name} isn't available for this agent.",
         )
     return command
+
+
+async def agent_command_row(db: AsyncSession, user_id: str, agent: AgentTable) -> CommandOut | None:
+    """The ``agent`` command whose turn ``agent`` (a hidden platform agent) answers, or ``None``.
+
+    Read from the agents service's catalog — its hourly limit and pause limit
+    live in the command's file there, never here. 503 when it cannot answer.
+    """
+    slug = getattr(agent, "slug", None)
+    if not slug:
+        return None
+    return next(
+        (command for command in await _fetch_catalog(db, user_id, agent)
+         if command.kind == "agent" and command.agent == slug),
+        None,
+    )

@@ -51,16 +51,18 @@ type InferenceCtx = {
   /** The slash command picked for this send (plan 35), if any. */
   pendingCommand: CommandRef | null;
   /**
-   * Plan 50 R10, builder mode: the Workflow builder's agent id while its
-   * draft tile is the conversation's last answer. A send without a command
-   * then goes to the builder (a follow-up that patches the same draft) rather
-   * than to the picker's agent; null for a normal turn.
+   * Plan 50 R10 / plan 06, an agent-command mode: the hidden agent's id
+   * (Workflow builder, Deep research) while its answer is the conversation's
+   * last message. A send without a command then goes to that agent (a
+   * follow-up that continues the same draft or report) rather than to the
+   * picker's agent; null for a normal turn.
    */
   followUpAgentId?: string | null;
   /**
-   * Plan 50 R10: the command a composer mode adds when the draft has none —
-   * `/workflow` while builder mode is armed from the "+" menu. Never put back
-   * into `pendingCommand` (which mirrors the draft's own `/name`).
+   * Plan 50 R10 / plan 06: the command a composer mode adds when the draft
+   * has none — `/workflow` or `/research` while that mode is armed from the
+   * "+" menu. Never put back into `pendingCommand` (which mirrors the draft's
+   * own `/name`).
    */
   modeCommand?: CommandRef | null;
   /** The composer's effort pick; sent only when the run goes to the agent it is for. */
@@ -275,7 +277,7 @@ export function createInferenceHandlers(ctx: InferenceCtx) {
         : ctx.currentMessage;
     // A slash command lasts this one send; it may run with no text (`/summarize`).
     const draftCommand = fromVoice ? undefined : (ctx.pendingCommand ?? undefined);
-    // The draft's own `/name` wins; else the composer mode's (armed `/workflow`).
+    // The draft's own `/name` wins; else the composer mode's (armed `/workflow`, `/research`).
     const command = draftCommand ?? (fromVoice ? undefined : (ctx.modeCommand ?? undefined));
     // A spoken turn carries no attachments: the composer's stay where they are.
     const sendAttachments = fromVoice ? [] : attachments;
@@ -461,10 +463,10 @@ export function createInferenceHandlers(ctx: InferenceCtx) {
           throw new Error("Unable to determine parent message for the new entry.");
         }
         // Per-message agent: this turn goes to the currently-selected agent
-        // (falling back to the conversation's last-used agent) — or, in
-        // builder mode, to the Workflow builder, under its answer (the last
-        // message): a follow-up that patches its draft. A command always
-        // runs on the conversation's agent (`/workflow` again starts afresh).
+        // (falling back to the conversation's last-used agent) — or, in an
+        // agent-command mode, to that hidden agent, under its answer (the last
+        // message): a follow-up that continues its draft or report. A command
+        // always runs on the conversation's agent (the bridge routes it).
         const sendAgentId =
           (!command && ctx.followUpAgentId) || currentAgent?.id || currentConversation.agent.id;
         const messagePayload: MessageIn = buildUserMessage({

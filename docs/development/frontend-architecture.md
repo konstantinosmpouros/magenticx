@@ -389,6 +389,17 @@ src/
   `shared/lib/workflowKinds.ts`) moved out of `features/workflows` once the chat's
   Workflow builder card and draft tile drew it too (plan 50 R10). `grow` adds the
   tiles one at a time while a build runs.
+- **Agent-command cards and modes** (plan 06 P0). The shell of a command's card
+  (`features/chat/components/message_parts/command_card/CommandCard.tsx`:
+  `CommandCardSurface`, `CommandCardHeading`, `CommandCardStatusBadge`,
+  `CommandCardFooter`, `CommandCardButton`, `COMMAND_CARD_WIDTH`) was promoted out
+  of the Workflow builder's card once Deep Research's card needed it; Workflow keeps
+  its graph strip. Its composer mode is one hook for every agent command
+  (`features/chat/hooks/useAgentCommandMode.ts` over the turn rules in
+  `features/chat/lib/agentCommandTurns.ts`; `useWorkflowBuilder` and
+  `useDeepResearch` are configs; `useComposerCommandModes` keeps one mode on at a
+  time and feeds `ChatInputBar`'s `commandModes`). It stays in `features/chat`:
+  only the chat uses it.
 - **Sign-in popups** (`shared/hooks/useStepUp.ts`, `shared/lib/popupAuth.ts`):
   the fresh Microsoft sign-in before a secret write and an MCP server's OAuth
   connect; shared with plan 47's provider keys.
