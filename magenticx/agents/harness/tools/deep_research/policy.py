@@ -12,8 +12,8 @@ re-validated here, **fail-closed on the deny list** —
   user who blocked a site never gets it back because another field was bad.
 
 ``allow`` non-empty means *only* those domains (and their subdomains) are
-searched and read; ``deny`` always wins over ``allow``. ``prefer_primary`` is
-a prompt hint only.
+searched and read; ``deny`` always wins over ``allow``. Any other key is
+ignored.
 """
 from __future__ import annotations
 
@@ -27,7 +27,7 @@ from harness.tools.deep_research.presets import (
     normalise_depth,
     normalise_template,
 )
-from harness.tools.deep_research.trust import matches_any, normalise_domains, normalise_host
+from harness.tools.deep_research.domains import matches_any, normalise_domains, normalise_host
 
 #: The context key the bridge sets on a Deep Research run.
 POLICY_CONTEXT_KEY = "research_policy"
@@ -41,7 +41,6 @@ class ResearchPolicy:
 
     deny: tuple[str, ...] = ()
     allow: tuple[str, ...] = ()
-    prefer_primary: bool = False
     default_depth: str = DEFAULT_DEPTH
     default_template: str = DEFAULT_TEMPLATE
 
@@ -81,10 +80,9 @@ def parse_policy(context: Mapping[str, Any] | None) -> ResearchPolicy:
     deny_raw, allow_raw = raw.get("denyDomains", []), raw.get("allowDomains", [])
     deny = _domain_list(deny_raw if deny_raw is not None else [])
     allow = _domain_list(allow_raw if allow_raw is not None else [])
-    prefer = raw.get("preferPrimary", False)
     depth, template = raw.get("defaultDepth"), raw.get("defaultTemplate")
     well_formed = (
-        deny is not None and allow is not None and isinstance(prefer, bool)
+        deny is not None and allow is not None
         and (depth is None or normalise_depth(depth) == depth)
         and (template is None or normalise_template(template) == template)
     )
@@ -94,7 +92,6 @@ def parse_policy(context: Mapping[str, Any] | None) -> ResearchPolicy:
     return ResearchPolicy(
         deny=deny or (),
         allow=allow or (),
-        prefer_primary=prefer,
         default_depth=normalise_depth(depth),
         default_template=normalise_template(template),
     )

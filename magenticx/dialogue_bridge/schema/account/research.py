@@ -17,7 +17,7 @@ import ipaddress
 import re
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, StrictBool, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 #: Longest deny or allow list (the agents service's policy holds the same bound).
 MAX_RESEARCH_DOMAINS = 200
@@ -66,14 +66,13 @@ class ResearchPreferences(BaseModel):
 
     ``denyDomains`` and ``allowDomains`` are enforced by the agents service (a
     denied page is never read or cited; a non-empty allow list keeps the
-    research to those domains); ``preferPrimary`` is a hint to the agent.
+    research to those domains).
     """
 
     model_config = ConfigDict(extra="forbid")
 
     denyDomains: list[str] = Field(default_factory=list, max_length=MAX_RESEARCH_DOMAINS)
     allowDomains: list[str] = Field(default_factory=list, max_length=MAX_RESEARCH_DOMAINS)
-    preferPrimary: StrictBool = False
     defaultDepth: ResearchDepth = "standard"
     defaultTemplate: ResearchTemplate = "executive_summary"
 
@@ -115,7 +114,6 @@ def stored_research_preferences(value: Any) -> ResearchPreferences:
     return ResearchPreferences.model_construct(
         denyDomains=domains("denyDomains"),
         allowDomains=domains("allowDomains"),
-        preferPrimary=doc.get("preferPrimary") is True,
         defaultDepth=depth if depth in ("quick", "standard", "deep") else defaults.defaultDepth,
         defaultTemplate=(
             template

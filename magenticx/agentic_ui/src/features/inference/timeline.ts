@@ -512,7 +512,6 @@ function researchBlockForWrite(session: Session, researchId: string, ts?: number
   if (index >= 0) {
     const block = blockForWrite<ResearchBlock>(session, index);
     block.log = [...block.log];
-    block.tiers = { ...block.tiers };
     block.researchId = researchId;
     return block;
   }
@@ -534,7 +533,6 @@ function researchBlockForWrite(session: Session, researchId: string, ts?: number
     limits: null,
     depth: null,
     template: null,
-    tiers: {},
     blocked: 0,
     exhaustedBy: null,
     report: null,
@@ -548,7 +546,7 @@ function researchBlockForWrite(session: Session, researchId: string, ts?: number
 /**
  * `RESEARCH_PROGRESS`: the card's stage, progress, counters and limits; a
  * log line (kept, newest 200); the plan when it changed (absent = unchanged);
- * new sources' tiers (incremental); the title and report path once known.
+ * the title and report path once known.
  */
 function foldResearchProgress(session: Session, event: RawEvent): void {
   const parsed = ResearchProgressPayloadSchema.safeParse(event.value);
@@ -580,7 +578,6 @@ function foldResearchProgress(session: Session, event: RawEvent): void {
       note: data.plan.note ?? null,
     };
   }
-  for (const entry of data.sourceTiers ?? []) block.tiers[entry.id] = entry.tier;
 }
 
 /** `RESEARCH_REPORT`: the report — the card becomes its tile. Sent once. */

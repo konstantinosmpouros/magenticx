@@ -1343,11 +1343,6 @@
     "earlierVersion": "Eine frühere Fassung von „{{title}}“ — der überarbeitete Bericht steht unten",
     "openQuestions_one": "Offene Frage ({{count}})",
     "openQuestions_other": "Offene Fragen ({{count}})",
-    "tier": {
-      "primary": "Primär",
-      "reputable": "Seriös",
-      "other": "Sonstige"
-    },
     "details": {
       "tabs": {
         "overview": "Überblick",

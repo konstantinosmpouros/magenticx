@@ -3,8 +3,7 @@
 A case is one ``/research`` turn: the question, the depth and report format the
 driver picks on the session's fixed questions, scripted answers to the agent's
 own clarifying questions, and what the report must contain (``must_cover``:
-groups of words, at least one word of each group) and whether a primary source
-is expected among the citations. Loading is strict (unknown keys, a duplicate
+groups of words, at least one word of each group). Loading is strict (unknown keys, a duplicate
 id, an unknown depth or format are errors), so a typo never silently weakens
 the eval.
 """
@@ -54,7 +53,6 @@ class EvalCase(BaseModel):
     answers: list[ScriptedAnswer] = Field(default_factory=list)
     default_answer: str = "Use your best judgement."
     must_cover: list[list[str]] = Field(default_factory=list)
-    primary_expected: bool = False
 
 
 def load_cases(path: Path = CASES_FILE) -> list[EvalCase]:

@@ -8,8 +8,8 @@
  *
  * One list for both places that show sources: an answer's Sources panel
  * (`AnswerSourcesPanel`) and Deep research's Sources tab (`ResearchDetails`).
- * Research adds only `meta` — a few words after the host on each row (the
- * report's citation number, the trust tier) — and its own `footer`; without
+ * Research adds only `meta` — a few words after the host on a row (the
+ * report's citation number) — and its own `footer`; without
  * them the rows are exactly the answer panel's.
  */
 import { useTranslation } from "react-i18next";
@@ -25,7 +25,7 @@ import { SiteIcon } from "@/shared/ui/site-icon";
 /** How many of the "More" sources show before the "N more" button. */
 const MORE_VISIBLE = 8;
 
-/** Extra metadata for a row, after its host (research: "· [1] · Primary"); null for none. */
+/** Extra metadata for a row, after its host (research: "· [1]"); null for none. */
 export type SourceRowMeta = (source: CitationSource) => ReactNode;
 
 export function SourcesList({

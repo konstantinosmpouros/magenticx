@@ -414,7 +414,6 @@ export type ResearchStage =
 export type ResearchLogKind = "clarify" | "plan" | "search" | "read" | "note" | "write" | "budget" | "error";
 export type ResearchDepth = "quick" | "standard" | "deep";
 export type ResearchTemplate = "executive_summary" | "annotated_bibliography" | "comparison_matrix" | "decision_memo";
-export type ResearchTier = "primary" | "reputable" | "other";
 /** Which budget ended the gathering (the report is then `partial`). */
 export type ResearchExhaustedBy = "sources" | "tool_calls" | "time" | "tokens";
 
@@ -451,7 +450,7 @@ export type ResearchReport = {
  * One Deep research run in an answer (plan 06 §5): ONE card. Opened at the
  * first `RESEARCH_PROGRESS` and updated in place by the rest — the last
  * stage, progress, counters and plan, every log line in order (the newest
- * 200), each source's trust tier — then given its report by
+ * 200) — then given its report by
  * `RESEARCH_REPORT`, when the card becomes the report tile. A pause that
  * outlived its limit (`BRIDGE_RUN_EXPIRED`) marks it `expired`. Replayed
  * from the answer's raw events.
@@ -471,8 +470,6 @@ export type ResearchBlock = {
   limits: ResearchLimits | null;
   depth: ResearchDepth | null;
   template: ResearchTemplate | null;
-  /** Each counted source's trust tier, by source id (sent once per source). */
-  tiers: Record<string, ResearchTier>;
   /** Search hits the user's deny / allow lists dropped. */
   blocked: number;
   exhaustedBy: ResearchExhaustedBy | null;

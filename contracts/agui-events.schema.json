@@ -705,7 +705,7 @@
     },
     "ResearchProgressEvent": {
       "additionalProperties": false,
-      "description": "The research card's progress (``RESEARCH_PROGRESS``).\n\nSent at every stage change, plan change and gathering call (log-only\nupdates at most every 2 s). ``waitingFor`` says what a ``waiting`` card\nwaits on; ``documentPath`` appears once the report file exists, so the\nbridge can capture it even when the run is stopped. ``sourceTiers`` is\nincremental (new sources only); ``blocked`` counts the search hits the\nuser's deny/allow lists dropped.",
+      "description": "The research card's progress (``RESEARCH_PROGRESS``).\n\nSent at every stage change, plan change and gathering call (log-only\nupdates at most every 2 s). ``waitingFor`` says what a ``waiting`` card\nwaits on; ``documentPath`` appears once the report file exists, so the\nbridge can capture it even when the run is stopped. ``blocked`` counts\nthe search hits the user's deny/allow lists dropped.",
       "properties": {
         "researchId": {
           "maxLength": 64,
@@ -830,22 +830,6 @@
           ],
           "default": null,
           "title": "Template"
-        },
-        "sourceTiers": {
-          "anyOf": [
-            {
-              "items": {
-                "$ref": "#/$defs/ResearchSourceTier"
-              },
-              "maxItems": 50,
-              "type": "array"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Sourcetiers"
         },
         "blocked": {
           "anyOf": [
@@ -995,32 +979,6 @@
         "status"
       ],
       "title": "ResearchReportEvent",
-      "type": "object"
-    },
-    "ResearchSourceTier": {
-      "additionalProperties": false,
-      "description": "A source's trust tier (sent once per source, the first time it is counted).",
-      "properties": {
-        "id": {
-          "pattern": "^[0-9a-f]{6,8}$",
-          "title": "Id",
-          "type": "string"
-        },
-        "tier": {
-          "enum": [
-            "primary",
-            "reputable",
-            "other"
-          ],
-          "title": "Tier",
-          "type": "string"
-        }
-      },
-      "required": [
-        "id",
-        "tier"
-      ],
-      "title": "ResearchSourceTier",
       "type": "object"
     },
     "Source": {

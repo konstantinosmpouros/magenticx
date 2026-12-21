@@ -1,5 +1,5 @@
 import { useId, useState, type FormEvent } from "react";
-import { Lightbulb, Plus, ShieldCheck, X } from "lucide-react";
+import { Plus, ShieldCheck, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import type { ResearchPreferences } from "@/shared/lib/types";
@@ -11,13 +11,11 @@ import { Skeleton } from "@/shared/ui/skeleton";
 import { InfoCard, SoftPanel } from "@/shared/ui/surfaces";
 import { useResearchPreferences } from "@/features/settings/hooks/useResearchPreferences";
 import { checkDomain } from "@/features/settings/lib/researchDomains";
-import { PrefToggleRow } from "./shared";
 
 /**
  * ResearchTab — Settings → Research (plan 06): how Deep research picks and
  * trusts its sources. Two domain lists the agents service **enforces** on
- * every search and page read (never use / only use), the prefer-primary
- * switch (a **hint** to the model — the badges say which is which), and the
+ * every search and page read (never use / only use; badged **Enforced**), and the
  * defaults for the two questions every research asks (depth, report format).
  * Every change saves at once, optimistically, and rolls back with a toast if
  * the bridge refuses it; removing a domain asks first.
@@ -28,20 +26,16 @@ type ListKey = "denyDomains" | "allowDomains";
 const DEPTHS = ["quick", "standard", "deep"] as const;
 const TEMPLATES = ["executive_summary", "annotated_bibliography", "comparison_matrix", "decision_memo"] as const;
 
-/** "Enforced" / "Hint": what a control does, with an icon so colour is never the only sign. */
-function PolicyBadge({ kind }: { kind: "enforced" | "hint" }) {
+/** "Enforced": the lists are rules the agents service applies, with an icon so colour is never the only sign. */
+function EnforcedBadge() {
   const { t } = useTranslation("settings");
-  const Icon = kind === "enforced" ? ShieldCheck : Lightbulb;
   return (
     <span
-      className={cn(
-        "inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium",
-        kind === "enforced" ? "bg-success/10 text-success" : "bg-muted text-muted-foreground",
-      )}
-      data-testid={`research-badge-${kind}`}
+      className="inline-flex shrink-0 items-center gap-1 rounded-full bg-success/10 px-2 py-0.5 text-[11px] font-medium text-success"
+      data-testid="research-badge-enforced"
     >
-      <Icon className="h-3 w-3" aria-hidden />
-      {t(`research.badge.${kind}`)}
+      <ShieldCheck className="h-3 w-3" aria-hidden />
+      {t("research.badge.enforced")}
     </span>
   );
 }
@@ -88,7 +82,7 @@ function DomainList({
           </label>
           <p className="mt-0.5 text-xs text-muted-foreground">{t(`research.${name}.description`)}</p>
         </div>
-        <PolicyBadge kind="enforced" />
+        <EnforcedBadge />
       </div>
       {domains.length ? (
         <ul className="flex flex-wrap gap-1.5" aria-label={title}>
@@ -197,18 +191,6 @@ export default function ResearchTab({ userId }: { userId: string | null }) {
               onRemove={(domain) => setRemoving({ list, domain })}
             />
           ))}
-          <PrefToggleRow
-            title={t("research.preferPrimary.title")}
-            description={t("research.preferPrimary.description")}
-            checked={preferences.preferPrimary}
-            disabled={!userId}
-            onToggle={() => void save((current) => ({ ...current, preferPrimary: !current.preferPrimary }))}
-            hint={
-              <div className="mt-1.5">
-                <PolicyBadge kind="hint" />
-              </div>
-            }
-          />
         </SoftPanel>
       </InfoCard>
 

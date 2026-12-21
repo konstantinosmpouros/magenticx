@@ -211,7 +211,7 @@ route, so a settings save from an older cached UI can never wipe a deny list.
 
 | Route | What |
 | --- | --- |
-| `GET /v1/preferences/{uid}/research` | `{denyDomains, allowDomains, preferPrimary, defaultDepth, defaultTemplate}`; the defaults (`[]`, `[]`, `false`, `standard`, `executive_summary`) when never set; owner only; `research_prefs_read_rate_limit` |
+| `GET /v1/preferences/{uid}/research` | `{denyDomains, allowDomains, defaultDepth, defaultTemplate}`; the defaults (`[]`, `[]`, `standard`, `executive_summary`) when never set; owner only; `research_prefs_read_rate_limit` |
 | `PUT /v1/preferences/{uid}/research` | The same document as a full replace (`ResearchPreferences`, extra keys refused); CSRF; owner only; `research_prefs_write_rate_limit`; returns it normalised; logs counts only, never a domain |
 
 Each list holds at most 200 **hostnames** (≤ 253 characters): a value is
@@ -220,7 +220,7 @@ IDNA-encoded, then de-duplicated in order; a URL, a path, a port, credentials,
 an IP address or a single label is a 422. `denyDomains` and `allowDomains` are
 **enforced** by the agents service (a denied page is never read or cited; a
 non-empty allow list keeps the research to those domains and their
-subdomains); `preferPrimary` is a **hint** to the agent. The defaults are what
+subdomains). The defaults are what
 a research uses when the user skips its "How deep?" / "Report format"
 questions. A stored document from an older rule still loads (bad entries
 dropped, valid deny entries kept).

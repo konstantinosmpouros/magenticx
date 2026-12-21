@@ -960,8 +960,7 @@
       "description": "Qué sitios web puede buscar y leer la investigación a fondo."
     },
     "badge": {
-      "enforced": "Obligatorio",
-      "hint": "Sugerencia"
+      "enforced": "Obligatorio"
     },
     "deny": {
       "title": "No usar nunca estos sitios",
@@ -984,10 +983,6 @@
       "invalid": "Escribe un sitio como example.com.",
       "duplicate": "Ya está en la lista.",
       "full": "Una lista admite como máximo 200 sitios."
-    },
-    "preferPrimary": {
-      "title": "Preferir fuentes primarias",
-      "description": "Pide favorecer fuentes oficiales y originales. Aun así cita otras cuando son las mejores."
     },
     "defaults": {
       "title": "Valores predeterminados",

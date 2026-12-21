@@ -934,8 +934,7 @@
       "description": "Welche Websites die Tiefenrecherche durchsuchen und lesen darf."
     },
     "badge": {
-      "enforced": "Durchgesetzt",
-      "hint": "Hinweis"
+      "enforced": "Durchgesetzt"
     },
     "deny": {
       "title": "Diese Websites nie verwenden",
@@ -958,10 +957,6 @@
       "invalid": "Gib eine Website wie example.com ein.",
       "duplicate": "Sie steht schon auf der Liste.",
       "full": "Eine Liste fasst höchstens 200 Websites."
-    },
-    "preferPrimary": {
-      "title": "Primärquellen bevorzugen",
-      "description": "Bitte um offizielle und originale Quellen. Andere werden trotzdem zitiert, wenn sie die besten sind."
     },
     "defaults": {
       "title": "Standardwerte",

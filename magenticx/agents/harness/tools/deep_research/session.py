@@ -53,7 +53,6 @@ from harness.agui.events import (
     MAX_RESEARCH_CITED,
     MAX_RESEARCH_OPEN_QUESTIONS,
     MAX_RESEARCH_PLAN_QUESTIONS,
-    MAX_RESEARCH_TIERS,
     RESEARCH_PROGRESS_EVENT_TYPE,
     RESEARCH_REPORT_EVENT_TYPE,
 )
@@ -70,7 +69,7 @@ from harness.tools.deep_research.presets import (
     normalise_template,
     research_budget,
 )
-from harness.tools.deep_research.trust import normalise_host, tier_of
+from harness.tools.deep_research.domains import normalise_host
 
 logger = get_logger(__name__)
 
@@ -138,13 +137,12 @@ def call_urls(args: Mapping[str, Any]) -> list[str]:
 
 @dataclass
 class LedgerSource:
-    """One source the research was shown (by id): where it is from and how far to trust it."""
+    """One source the research was shown (by id): where it is from."""
 
     id: str
     url: str
     host: str
     title: str
-    tier: str
 
 
 @dataclass
@@ -162,8 +160,6 @@ class ResearchSession(BudgetedBuild):
     default_template: str = DEFAULT_TEMPLATE
     #: The user's source rules (enforced by ``ResearchPolicyMiddleware``).
     policy: ResearchPolicy = field(default_factory=ResearchPolicy)
-    #: The user's allow list (trust tier ``primary``).
-    allow_domains: tuple[str, ...] = ()
     depth: str = DEFAULT_DEPTH
     template: str = DEFAULT_TEMPLATE
     max_sources: int = 25
@@ -195,7 +191,6 @@ class ResearchSession(BudgetedBuild):
     read_report: Callable[[str], Any] | None = None
     _last_emit: float = 0.0
     _plan_dirty: bool = False
-    _tiers_sent: set[str] = field(default_factory=set)
     _pending_log: dict[str, Any] | None = None
 
     terminal_tools: frozenset[str] = TERMINAL_TOOL_NAMES
@@ -277,7 +272,6 @@ class ResearchSession(BudgetedBuild):
             host = normalise_host(url) or ""
             self.sources[source_id] = LedgerSource(
                 id=source_id, url=url, host=host, title=str(source.get("title") or "")[:200],
-                tier=tier_of(url, allow_domains=self.allow_domains),
             )
             new += 1
         return new
@@ -456,11 +450,6 @@ class ResearchSession(BudgetedBuild):
         if self._plan_dirty and self.plan:
             value["plan"] = {"questions": [dict(q) for q in self.plan], **({"note": self.plan_note} if self.plan_note else {})}
             self._plan_dirty = False
-        tiers = [{"id": s.id, "tier": s.tier} for s in self.sources.values() if s.id not in self._tiers_sent]
-        if tiers:
-            tiers = tiers[:MAX_RESEARCH_TIERS]
-            self._tiers_sent.update(t["id"] for t in tiers)
-            value["sourceTiers"] = tiers
         if self.blocked:
             value["blocked"] = self.blocked
         if self.exhausted_by:
@@ -554,7 +543,6 @@ def research_session_for(context: Mapping[str, Any], *, gathering_tools: frozens
         policy=policy,
         default_depth=policy.default_depth,
         default_template=policy.default_template,
-        allow_domains=policy.allow,
         template=policy.default_template,
         gathering_tools=gathering_tools,
     )

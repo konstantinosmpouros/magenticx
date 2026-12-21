@@ -23,7 +23,6 @@ import type {
   ResearchExhaustedBy,
   ResearchStage,
   ResearchTemplate,
-  ResearchTier,
   RunTimeline,
   ThinkingBlock,
   TimelineTerminalStatus,
@@ -242,35 +241,22 @@ export function answerSources(timeline: Pick<RunTimeline, "sources"> | null | un
   return Object.values(timeline?.sources ?? {}).filter((source) => isHttpUrl(source.url));
 }
 
-/** One source on the Sources tab: its tier and, when the report cites it, its number there. */
-export type ResearchSourceRow = { source: CitationSource; tier: ResearchTier; number: number | null };
-
-const TIER_ORDER: readonly ResearchTier[] = ["primary", "reputable", "other"];
+/** One source on the Sources tab: when the report cites it, its number there. */
+export type ResearchSourceRow = { source: CitationSource; number: number | null };
 
 /**
- * The Sources tab, one card per source: the ones the report cites first, by
- * their number (`citedIds`, the order of first citation in the report), then
- * the rest by trust tier (`sourceTiers`; a source never tiered reads as
- * `other`), each tier in the order the research found them.
+ * The Sources tab: the sources the report cites first, by their number
+ * (`citedIds`, the order of first citation in the report), then the rest in
+ * the order the research found them.
  */
 export function researchSourceRows(
-  block: Pick<ResearchBlock, "tiers" | "report">,
+  block: Pick<ResearchBlock, "report">,
   sources: readonly CitationSource[],
 ): ResearchSourceRow[] {
   const numbers = new Map((block.report?.citedIds ?? []).map((id, index) => [id, index + 1]));
-  const rows = sources.map((source) => ({
-    source,
-    tier: block.tiers[source.id] ?? "other",
-    number: numbers.get(source.id) ?? null,
-  }));
+  const rows = sources.map((source) => ({ source, number: numbers.get(source.id) ?? null }));
   const cited = rows.filter((row) => row.number !== null).sort((a, b) => a.number! - b.number!);
-  const rest = TIER_ORDER.flatMap((tier) => rows.filter((row) => row.number === null && row.tier === tier));
-  return [...cited, ...rest];
-}
-
-/** "Primary", "Reputable", "Other". */
-export function tierLabel(tier: ResearchTier): string {
-  return i18n.t(`chat:research.tier.${tier}`);
+  return [...cited, ...rows.filter((row) => row.number === null)];
 }
 
 /**

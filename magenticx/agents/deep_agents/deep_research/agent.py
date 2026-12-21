@@ -41,7 +41,6 @@ from core.logging import get_logger
 from deep_agents.deep_research.models import MAIN_SLOT, main_spec
 from deep_agents.deep_research.system_prompts import (
     DEEP_RESEARCH_INSTRUCTIONS,
-    PREFER_PRIMARY_HINT,
     TEMPLATE_SECTIONS,
 )
 from harness.abstractions import DeepAgent
@@ -171,7 +170,7 @@ class DeepResearchAgent(DeepAgent):
         stack = self._run_middleware([
             files, ResearchLedgerMiddleware(session), self.tool_error_middleware(),
             ResearchPolicyMiddleware(session), summarizer,
-            ResearchFormatMiddleware(session, TEMPLATE_SECTIONS, PREFER_PRIMARY_HINT),
+            ResearchFormatMiddleware(session, TEMPLATE_SECTIONS),
             BuildBudgetMiddleware(session),
         ])
         # What a compaction from the context panel runs on this agent's thread (plan 34).

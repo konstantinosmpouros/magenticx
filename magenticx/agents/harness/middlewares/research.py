@@ -229,14 +229,12 @@ class ResearchFormatMiddleware(AgentMiddleware):
 
     ``sections`` maps a template key to its instructions (the agent's
     ``templates`` modules); nothing is added before the format is fixed.
-    ``primary_hint`` is added with it when the user prefers primary sources.
     """
 
-    def __init__(self, session: ResearchSession, sections: dict[str, str], primary_hint: str = "") -> None:
+    def __init__(self, session: ResearchSession, sections: dict[str, str]) -> None:
         super().__init__()
         self.session = session
         self.sections = sections
-        self.primary_hint = primary_hint
 
     def _with_format(self, request: ModelRequest) -> ModelRequest:
         session = self.session
@@ -245,8 +243,6 @@ class ResearchFormatMiddleware(AgentMiddleware):
         section = self.sections.get(session.template)
         if not section:
             return request
-        if session.policy.prefer_primary and self.primary_hint:
-            section = f"{section}\n\n{self.primary_hint}"
         current = request.system_message
         if current is None:
             return request.override(system_message=SystemMessage(content=section))

@@ -18,7 +18,7 @@ it there first). One case is one ``/research`` turn:
    ``/resume`` does), up to :data:`MAX_LEGS` legs.
 
 The transcript keeps outcomes and counts, the questions asked, the report text
-and the run's source ledger (URLs and tiers). Nothing is logged but ids,
+and the run's source ledger (ids and URLs). Nothing is logged but ids,
 statuses and counts.
 """
 from __future__ import annotations
@@ -220,7 +220,7 @@ async def _research_once(case: EvalCase, env: EvalEnv, transcript: Transcript, r
     transcript.tool_call_total = len(sequence)
     session = research_session_for(context)
     if session is not None:
-        transcript.sources = [{"id": s.id, "url": s.url, "tier": s.tier} for s in session.sources.values()]
+        transcript.sources = [{"id": s.id, "url": s.url} for s in session.sources.values()]
         if transcript.status == "running":
             transcript.status = session.outcome or "failed"
         transcript.report_path = transcript.report_path or session.document_path

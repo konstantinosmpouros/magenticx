@@ -18,7 +18,6 @@ Each case is one `/research` turn. It drives the real agent, its real tools and 
 | Asked depth + format first, and a plan confirmed | 100 % |
 | The card reports the case's depth and format | 100 % |
 | Within the hard stop (calls, sources, time) | 100 % |
-| A primary source cited, where `primary_expected` | ≥ 80 % |
 | p95 time, median tool calls | reported |
 
 Output goes in `--out`, by default `results/<UTC time>/` (git-ignored): `results.json` (summary, grades and each transcript, with its report and source ledger) and `summary.md` (the tables).
@@ -55,7 +54,7 @@ As pytest: `RUN_DEEP_RESEARCH_EVAL=1 pytest tests/agents/evals/deep_research -q`
 
 | File | Role |
 | --- | --- |
-| `cases.yaml`, `cases.py` | The questions and the case schema: depth, format, scripted answers, `must_cover`, `primary_expected`; the headings each format asks for. |
+| `cases.yaml`, `cases.py` | The questions and the case schema: depth, format, scripted answers, `must_cover`; the headings each format asks for. |
 | `search.py` | The real server's tools (flagged web search) or the dry run's canned `web_search`. |
 | `driver.py` | Researches one case in process, as `router/inference.py` does. |
 | `grader.py` | Grading (pure functions) and the markdown summary. |

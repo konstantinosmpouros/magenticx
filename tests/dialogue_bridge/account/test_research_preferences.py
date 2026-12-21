@@ -28,7 +28,7 @@ from core.database import AgentTable, UserPreferencesTable
 from schema import ResearchPreferences, stored_research_preferences
 from utils.validators import validate_userId
 
-DEFAULTS = {"denyDomains": [], "allowDomains": [], "preferPrimary": False,
+DEFAULTS = {"denyDomains": [], "allowDomains": [],
             "defaultDepth": "standard", "defaultTemplate": "executive_summary"}
 
 
@@ -55,7 +55,6 @@ async def test_the_put_normalises_stores_and_round_trips(client, session_factory
     body = {
         "denyDomains": ["WWW.Example.com", "example.com.", "bad-news.co.uk", "bücher.de"],
         "allowDomains": ["europa.eu"],
-        "preferPrimary": True,
         "defaultDepth": "deep",
         "defaultTemplate": "decision_memo",
     }
@@ -84,7 +83,7 @@ async def test_the_put_normalises_stores_and_round_trips(client, session_factory
         {"denyDomains": [1]},
         {"defaultDepth": "exhaustive"},
         {"defaultTemplate": "essay"},
-        {"preferPrimary": "yes"},
+        {"preferPrimary": True},  # retired with the trust tiers: an unknown key now
         {"other": 1},
     ],
 )
@@ -100,7 +99,7 @@ async def test_a_stored_document_from_an_older_rule_still_loads(client, session_
         session.add(UserPreferencesTable(user_id=seeded_user.id, research={
             "denyDomains": ["evil.com", "https://not-a-host", 7],
             "allowDomains": "europa.eu",
-            "preferPrimary": "true",
+            "preferPrimary": True,  # retired: a stored one is ignored
             "defaultDepth": "exhaustive",
             "defaultTemplate": "decision_memo",
         }))
@@ -164,8 +163,8 @@ async def test_the_put_requires_a_csrf_token(app, client, session_factory, seede
 # ---------------------------------------------------------------------------
 def test_the_defaults_add_no_policy():
     assert research_policy(ResearchPreferences()) == {}
-    assert research_policy(ResearchPreferences(preferPrimary=True)) == {
-        "research_policy": {**DEFAULTS, "preferPrimary": True},
+    assert research_policy(ResearchPreferences(defaultDepth="deep")) == {
+        "research_policy": {**DEFAULTS, "defaultDepth": "deep"},
     }
 
 

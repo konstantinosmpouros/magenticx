@@ -7,7 +7,7 @@
   The eval runs on the owner's machine, so it connects directly rather than
   through the stack's egress proxy.
 * :func:`canned_search_tool` is the dry run's ``web_search``: two pages per
-  case (one primary, one other) in the ``Title:``/``URL:`` shape the source
+  case (an official record, a background page) in the ``Title:``/``URL:`` shape the source
   readers know. Free, offline, deterministic.
 """
 from __future__ import annotations
@@ -25,7 +25,7 @@ from utils.mcp_sessions import META_WEB_SEARCH
 
 
 def canned_pages(case_id: str) -> list[tuple[str, str]]:
-    """The dry run's two pages for a case: ``(title, url)``, the first a primary source."""
+    """The dry run's two pages for a case: ``(title, url)``: an official record, then a background page."""
     return [
         (f"Official record on {case_id}", f"https://eur-lex.europa.eu/eval/{case_id}"),
         (f"Background on {case_id}", f"https://example.org/eval/{case_id}"),

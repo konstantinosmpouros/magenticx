@@ -337,7 +337,6 @@ export const RESEARCH_TEMPLATES = [
   "comparison_matrix",
   "decision_memo",
 ] as const;
-export const RESEARCH_TIERS = ["primary", "reputable", "other"] as const;
 export const RESEARCH_EXHAUSTED_BY = ["sources", "tool_calls", "time", "tokens"] as const;
 
 const ResearchCountersSchema = z.object({
@@ -381,10 +380,6 @@ export const ResearchProgressPayloadSchema = z.object({
   limits: ResearchLimitsSchema,
   depth: z.enum(RESEARCH_DEPTHS).nullish(),
   template: z.enum(RESEARCH_TEMPLATES).nullish(),
-  sourceTiers: z
-    .array(z.object({ id: z.string().regex(/^[0-9a-f]{6,8}$/), tier: z.enum(RESEARCH_TIERS) }))
-    .max(500)
-    .nullish(),
   blocked: z.number().int().min(0).nullish(),
   exhaustedBy: z.enum(RESEARCH_EXHAUSTED_BY).nullish(),
   progress: z.number().min(0).max(1),

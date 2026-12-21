@@ -7,8 +7,7 @@ Create Date: 2026-12-21
 Plan 06 (Deep Research): Settings → Research keeps the user's source rules.
 
 * ``user_preferences.research`` (JSONB on Postgres, ``NOT NULL DEFAULT '{}'``):
-  ``{denyDomains[≤200], allowDomains[≤200], preferPrimary, defaultDepth,
-  defaultTemplate}``; ``{}`` = never set. The server default fills every
+  ``{denyDomains[≤200], allowDomains[≤200], defaultDepth, defaultTemplate}``; ``{}`` = never set. The server default fills every
   existing row, so there is no backfill. No index: it is read by user id with
   the rest of the row.
 

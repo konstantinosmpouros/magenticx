@@ -19,7 +19,7 @@ export type ResearchCardRef = {
 /**
  * The user's research preferences (Settings → Research, plan 06): the deny
  * and allow lists are **enforced** by the agents service on every search and
- * read; prefer-primary is a **hint** to the model; the defaults answer the
- * depth and format questions when the user skips them.
+ * read; the defaults answer the depth and format questions when the user
+ * skips them.
  */
 export type ResearchPreferences = z.infer<typeof ResearchPreferencesSchema>;

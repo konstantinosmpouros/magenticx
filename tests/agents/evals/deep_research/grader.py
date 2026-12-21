@@ -12,8 +12,7 @@ What a report is judged on (plan 06 P4):
 * **asked first / plan confirmed**: the first pause carried the depth and
   format questions, and a plan was confirmed before the research ended;
 * **depth and format applied**: the card reports the case's depth and format;
-* **within budget**: the counters never passed the hard stop;
-* **primary**: when expected, at least one cited page is a primary source.
+* **within budget**: the counters never passed the hard stop.
 """
 from __future__ import annotations
 
@@ -81,8 +80,6 @@ class CaseGrade(BaseModel):
     plan_confirmed: bool
     depth_template_applied: bool
     within_budget: bool
-    primary_expected: bool
-    primary_ok: bool
     wall_seconds: float
     tool_calls: int
 
@@ -99,7 +96,6 @@ class Summary(BaseModel):
     asked_first_rate: float
     applied_rate: float
     within_budget_rate: float
-    primary_rate: float
     p95_seconds: float
     median_tool_calls: float
     targets: dict[str, bool]
@@ -120,7 +116,6 @@ TARGETS: dict[str, float] = {
     "asked_first_rate": 1.0,
     "applied_rate": 1.0,
     "within_budget_rate": 1.0,
-    "primary_rate": 0.8,
 }
 
 
@@ -148,8 +143,6 @@ def grade_case(case: EvalCase, transcript: Transcript) -> CaseGrade:
         and counters.get("sources", 0) <= limits.get("sources", 0)
         and counters.get("elapsedS", 0) <= limits.get("seconds", 0) * HARD_TIME_FACTOR + 1
     )
-    cited_urls = set(links)
-    primary = any(s.get("tier") == "primary" and s.get("url") in cited_urls for s in transcript.sources)
     return CaseGrade(
         case_id=case.id, depth=case.depth, template=case.template, status=transcript.status,
         written=written, citations=len(links), unknown_links=len(unknown), raw_markers=raw,
@@ -159,7 +152,7 @@ def grade_case(case: EvalCase, transcript: Transcript) -> CaseGrade:
         coverage=round(coverage, 3),
         asked_first=transcript.asked_depth_and_format_first, plan_confirmed=transcript.plan_confirmed,
         depth_template_applied=transcript.depth == case.depth and transcript.template == case.template,
-        within_budget=within, primary_expected=case.primary_expected, primary_ok=primary,
+        within_budget=within,
         wall_seconds=transcript.wall_seconds, tool_calls=transcript.tool_call_total,
     )
 
@@ -178,7 +171,6 @@ def _p95(values: list[float]) -> float:
 def aggregate(grades: list[CaseGrade]) -> Summary:
     """Sum the grades up and check them against :data:`TARGETS`."""
     written = [g for g in grades if g.written]
-    expecting = [g for g in written if g.primary_expected]
     metrics = {
         "written_rate": _rate([g.written for g in grades]),
         "citations_valid_rate": _rate([g.citations_valid for g in written]),
@@ -188,7 +180,6 @@ def aggregate(grades: list[CaseGrade]) -> Summary:
         "asked_first_rate": _rate([g.asked_first and g.plan_confirmed for g in grades]),
         "applied_rate": _rate([g.depth_template_applied for g in grades]),
         "within_budget_rate": _rate([g.within_budget for g in grades]),
-        "primary_rate": _rate([g.primary_ok for g in expecting]),
     }
     return Summary(
         cases=len(grades), **metrics,
@@ -205,15 +196,14 @@ def render_markdown(summary: Summary, grades: list[CaseGrade], *, title: str = "
              "| Metric | Value | Target | Met |", "| --- | --- | --- | --- |"]
     for name, target in TARGETS.items():
         lines.append(f"| {name} | {getattr(summary, name):.3f} | ≥ {target:g} | {'yes' if summary.targets[name] else 'NO'} |")
-    lines += ["", "| Case | Depth | Format | Status | Cited | Unknown links | Template | Coverage | Asked | Budget | Primary | s |",
-              "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |"]
+    lines += ["", "| Case | Depth | Format | Status | Cited | Unknown links | Template | Coverage | Asked | Budget | s |",
+              "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |"]
     for g in grades:
-        primary = ("yes" if g.primary_ok else "no") if g.primary_expected else "–"
         lines.append(
             f"| {g.case_id} | {g.depth} | {g.template} | {g.status} | {g.citations} | {g.unknown_links} | "
             f"{'ok' if g.template_ok else 'missing ' + ', '.join(g.missing_headings)} | {g.coverage:.2f} | "
             f"{'yes' if g.asked_first and g.plan_confirmed else 'no'} | {'ok' if g.within_budget else 'OVER'} | "
-            f"{primary} | {g.wall_seconds:.0f} |"
+            f"{g.wall_seconds:.0f} |"
         )
     return "\n".join(lines) + "\n"
 

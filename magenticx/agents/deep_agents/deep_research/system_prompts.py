@@ -1,8 +1,7 @@
 """Deep Research's prompt (plan 06 §3.3): the method, the citation rule, the untrusted-content rule.
 
 The report formats live in ``templates/`` and are appended by
-``ResearchFormatMiddleware`` once the user chose one (:data:`TEMPLATE_SECTIONS`);
-the user's "prefer primary sources" setting adds :data:`PREFER_PRIMARY_HINT`.
+``ResearchFormatMiddleware`` once the user chose one (:data:`TEMPLATE_SECTIONS`).
 """
 from __future__ import annotations
 
@@ -57,11 +56,6 @@ When the user replies to a finished research, they are talking about that report
 in chat. To change the report, edit the same file with `edit_file` (read it first); new searches need a new \
 plan with `research_plan`, which the user starts again."""
 
-#: Appended with the format when the user prefers primary sources (Settings → Research).
-PREFER_PRIMARY_HINT = """## Source preference
-The user prefers primary sources: favour official bodies, original research, standards and the organisations \
-concerned over news and commentary; when you cite a secondary source, say so."""
-
 #: Report format key → its instructions (the keys are the session's templates).
 TEMPLATE_SECTIONS: dict[str, str] = {
     "executive_summary": EXECUTIVE_SUMMARY,
@@ -70,4 +64,4 @@ TEMPLATE_SECTIONS: dict[str, str] = {
     "decision_memo": DECISION_MEMO,
 }
 
-__all__ = ["DEEP_RESEARCH_INSTRUCTIONS", "PREFER_PRIMARY_HINT", "TEMPLATE_SECTIONS"]
+__all__ = ["DEEP_RESEARCH_INSTRUCTIONS", "TEMPLATE_SECTIONS"]

@@ -14,8 +14,8 @@
  * - **Activity**: the answer's search and read steps (the chat's own tool
  *   rows, `TimelineToolItem`: open one for its pages) and the research log;
  * - **Sources**: the answer's own Sources list (`SourcesList`, as in its
- *   Sources panel) with the report's citation number and the trust tier on
- *   each row — cited first, the rest under "More" by tier — then one quiet
+ *   Sources panel) with the report's citation number on each cited row —
+ *   cited first, the rest under "More" in the order found — then one quiet
  *   line for what the user's lists blocked;
  * - **Budget**: every meter against the depth's limits.
  */
@@ -32,7 +32,7 @@ import { UnderlineTabs } from "@/shared/ui/underline-tabs";
 import { requestOpenSettings } from "@/shared/lib/consts";
 import { SiteIcon } from "@/shared/ui/site-icon";
 import { TimelineToolItem } from "./CoTBlock";
-import { BudgetMeter, ResearchPlanRows, ResearchSourceMeta } from "./ResearchParts";
+import { BudgetMeter, ResearchPlanRows, ResearchSourceNumber } from "./ResearchParts";
 import { SourcesList } from "./SourcesList";
 import {
   answerSources,
@@ -102,7 +102,7 @@ export function ResearchDetails({
   const steps = researchToolSteps(timeline);
   const rows = researchSourceRows(block, sources);
   const rowById = new Map(rows.map((row) => [row.source.id, row]));
-  // Cited first (by their number in the report), then the rest by tier: the list's "More".
+  // Cited first (by their number in the report), then the rest as found: the list's "More".
   const sourceList = {
     cited: rows.filter((row) => row.number !== null).map((row) => row.source),
     more: rows.filter((row) => row.number === null).map((row) => row.source),
@@ -248,14 +248,14 @@ export function ResearchDetails({
       </>
     );
   } else if (tab === "sources") {
-    // The answer's own Sources list, with research's number and tier on each row.
+    // The answer's own Sources list, with the report's citation number on each cited row.
     panel = (
       <div className="-mx-2" data-testid="research-sources">
         <SourcesList
           sources={sourceList}
           meta={(source) => {
-            const row = rowById.get(source.id);
-            return row ? <ResearchSourceMeta row={row} /> : null;
+            const number = rowById.get(source.id)?.number;
+            return number ? <ResearchSourceNumber number={number} /> : null;
           }}
           footer={
             block.blocked ? (

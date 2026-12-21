@@ -12,7 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
  *   unknown depth falls back to the default);
  * - the domain field's normalising (scheme, path, `www.` dropped) and its
  *   refusals (not a hostname, already there, the list full);
- * - the tab: which controls are enforced and which a hint, a domain added at
+ * - the tab: both lists badged enforced (no tier or hint control), a domain added at
  *   once and replaced by the bridge's normalised answer, removing asks first,
  *   a refused save rolled back, the depth default saved.
  */
@@ -34,7 +34,6 @@ afterEach(() => vi.unstubAllGlobals());
 const PREFS = {
   denyDomains: ["contentfarm.com"],
   allowDomains: [],
-  preferPrimary: false,
   defaultDepth: "standard",
   defaultTemplate: "executive_summary",
 };
@@ -82,12 +81,12 @@ const renderTab = () =>
   );
 
 describe("Settings → Research", () => {
-  it("says which settings are enforced and which a hint", async () => {
+  it("badges both lists as enforced, and has no prefer-primary hint", async () => {
     fetchMock.mockResolvedValueOnce(json(PREFS));
     renderTab();
     await screen.findByText("contentfarm.com");
     expect(screen.getAllByTestId("research-badge-enforced")).toHaveLength(2);
-    expect(screen.getAllByTestId("research-badge-hint")).toHaveLength(1);
+    expect(screen.queryByText(/primary/i)).toBeNull();
   });
 
   it("adds a domain at once, then shows the saved, normalised list", async () => {

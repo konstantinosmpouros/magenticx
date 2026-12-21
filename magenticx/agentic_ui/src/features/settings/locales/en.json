@@ -934,8 +934,7 @@
       "description": "Which websites Deep research may search and read."
     },
     "badge": {
-      "enforced": "Enforced",
-      "hint": "Hint"
+      "enforced": "Enforced"
     },
     "deny": {
       "title": "Never use these sites",
@@ -958,10 +957,6 @@
       "invalid": "Enter a site like example.com.",
       "duplicate": "It is already on the list.",
       "full": "A list holds at most 200 sites."
-    },
-    "preferPrimary": {
-      "title": "Prefer primary sources",
-      "description": "Ask it to favour official and original sources. It still cites others when they are the best there is."
     },
     "defaults": {
       "title": "Defaults",

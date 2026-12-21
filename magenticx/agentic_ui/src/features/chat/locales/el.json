@@ -1343,11 +1343,6 @@
     "earlierVersion": "Παλαιότερη έκδοση του «{{title}}» — η αναθεωρημένη αναφορά είναι παρακάτω",
     "openQuestions_one": "Ανοιχτή ερώτηση ({{count}})",
     "openQuestions_other": "Ανοιχτές ερωτήσεις ({{count}})",
-    "tier": {
-      "primary": "Πρωτογενείς",
-      "reputable": "Αξιόπιστες",
-      "other": "Άλλες"
-    },
     "details": {
       "tabs": {
         "overview": "Επισκόπηση",

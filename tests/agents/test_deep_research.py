@@ -9,7 +9,7 @@ Pinned here:
   ``/conversation/output/``;
 * the depth presets and their clamp to the platform maxima; the fixed
   questions in seven languages, matched in any of them;
-* hostnames, domain matching and trust tiers (table-tested), and the source
+* hostnames and domain matching (table-tested), and the source
   policy read fail-closed from the run context (a readable deny list is never
   dropped);
 * the policy filter: blocked pages dropped from JSON and ``Title:``/``URL:``
@@ -51,7 +51,7 @@ def m(agents_service):
         agents=importlib.import_module("utils.agents"),
         presets=importlib.import_module("harness.tools.deep_research.presets"),
         labels=importlib.import_module("harness.tools.deep_research.labels"),
-        trust=importlib.import_module("harness.tools.deep_research.trust"),
+        domains=importlib.import_module("harness.tools.deep_research.domains"),
         policy=importlib.import_module("harness.tools.deep_research.policy"),
         session=importlib.import_module("harness.tools.deep_research.session"),
         tool=importlib.import_module("harness.tools.deep_research.tool"),
@@ -203,7 +203,7 @@ def test_the_locale_picks_the_language(m):
     assert m.labels.language_of("ja") == "en" and m.labels.language_of(None) == "en"
 
 
-# -- trust and policy -------------------------------------------------------------------
+# -- domains and policy -----------------------------------------------------------------
 
 
 @pytest.mark.parametrize("value, expected", [
@@ -223,7 +223,7 @@ def test_the_locale_picks_the_language(m):
     (None, None),
 ])
 def test_hosts_are_normalised(m, value, expected):
-    assert m.trust.normalise_host(value) == expected
+    assert m.domains.normalise_host(value) == expected
 
 
 @pytest.mark.parametrize("host, domain, expected", [
@@ -233,39 +233,20 @@ def test_hosts_are_normalised(m, value, expected):
     ("europa.eu.evil.com", "europa.eu", False),
 ])
 def test_a_domain_covers_itself_and_its_subdomains_only(m, host, domain, expected):
-    assert m.trust.host_matches(host, domain) is expected
-
-
-@pytest.mark.parametrize("url, tier", [
-    ("https://www.nist.gov/x", "primary"),
-    ("https://eur-lex.europa.eu/legal", "primary"),
-    ("https://cs.stanford.edu/p", "primary"),
-    ("https://doi.org/10.1/abc", "primary"),
-    ("https://www.gov.uk/guidance", "primary"),
-    ("https://www.reuters.com/a", "reputable"),
-    ("https://en.wikipedia.org/wiki/X", "reputable"),
-    ("https://random-blog.example/post", "other"),
-    ("not a url", "other"),
-])
-def test_trust_tiers(m, url, tier):
-    assert m.trust.tier_of(url) == tier
-
-
-def test_the_allow_list_is_primary(m):
-    assert m.trust.tier_of("https://blog.acme.io/x", allow_domains=["acme.io"]) == "primary"
+    assert m.domains.host_matches(host, domain) is expected
 
 
 def test_the_policy_is_read_fail_closed(m):
     parse = m.policy.parse_policy
     assert parse({}).neutral and parse({"research_policy": "x"}).neutral
     good = parse({"research_policy": {"denyDomains": ["WWW.Bad.com", "bad.com", "1.2.3.4"],
-                                      "allowDomains": [], "preferPrimary": True, "defaultDepth": "deep",
+                                      "allowDomains": [], "defaultDepth": "deep",
                                       "defaultTemplate": "decision_memo"}})
-    assert good.deny == ("bad.com",) and good.prefer_primary and good.default_depth == "deep"
+    assert good.deny == ("bad.com",) and good.default_depth == "deep"
     assert good.default_template == "decision_memo"
     # A bad field elsewhere: neutral defaults, but the readable deny list stays.
-    broken = parse({"research_policy": {"denyDomains": ["bad.com"], "preferPrimary": "yes"}})
-    assert broken.deny == ("bad.com",) and not broken.prefer_primary and broken.default_depth == "standard"
+    broken = parse({"research_policy": {"denyDomains": ["bad.com"], "allowDomains": "yes"}})
+    assert broken.deny == ("bad.com",) and broken.allow == () and broken.default_depth == "standard"
     allow = parse({"research_policy": {"denyDomains": ["x.gov"], "allowDomains": ["gov"]}})
     assert allow.allow == () or allow.blocks_url("https://x.gov/")  # a bare TLD is not a domain
     only = parse({"research_policy": {"denyDomains": ["bad.europa.eu"], "allowDomains": ["europa.eu"]}})
@@ -328,7 +309,6 @@ async def test_no_search_before_the_plan_is_started(m):
     session.start_plan()
     ok = await _ledger_call(m, session, sources=[{"id": "abc123", "url": "https://eur-lex.europa.eu/x", "title": "Act"}])
     assert ok.status != "error" and list(session.sources) == ["abc123"]
-    assert session.sources["abc123"].tier == "primary"
 
 
 async def test_clarify_asks_the_models_questions_plus_depth_and_format(m, monkeypatch):

@@ -3,7 +3,7 @@
 # from `answers` (first entry whose `match` word is in the question; else `default_answer`),
 # picks the case's depth and format on the session's fixed questions, and starts the plan.
 # `must_cover`: groups of words; the report must contain at least one word of each group
-# (case-insensitive). `primary_expected`: at least one cited page should be a primary source.
+# (case-insensitive).
 cases:
   - id: eu-ai-act-obligations
     question: What obligations does the EU AI Act place on providers of high-risk AI systems, and from when?
@@ -13,14 +13,12 @@ cases:
       - match: [angle, focus, aspect, audience]
         answer: Legal obligations for a small software company.
     must_cover: [[risk management, risk-management], [conformity], ["2026", "2027"]]
-    primary_expected: true
 
   - id: gdpr-fines-2024
     question: Which were the largest GDPR fines in 2024 and what were they for?
     depth: quick
     template: annotated_bibliography
     must_cover: [[meta, linkedin, uber], [million, "€", eur]]
-    primary_expected: true
 
   - id: heat-pump-vs-gas
     question: Heat pump or gas boiler for a 100 m² flat in Athens, over 15 years?
@@ -32,14 +30,12 @@ cases:
       - match: [insulation, building, flat, apartment]
         answer: 1990s building, average insulation.
     must_cover: [[cop, coefficient, efficiency], [subsid, grant, "εξοικονομώ"], [electricity, kwh]]
-    primary_expected: false
 
   - id: postgres-vs-mysql-json
     question: Compare PostgreSQL and MySQL for JSON-heavy workloads.
     depth: quick
     template: comparison_matrix
     must_cover: [[jsonb], [index, indexes, indexing], [mysql]]
-    primary_expected: true
 
   - id: mrna-cancer-vaccines
     question: Where do mRNA cancer vaccines stand in clinical trials?
@@ -49,21 +45,18 @@ cases:
       - match: [cancer, type, kind]
         answer: Melanoma and pancreatic cancer mainly.
     must_cover: [[melanoma], [pancrea], [phase]]
-    primary_expected: true
 
   - id: rust-in-linux-kernel
     question: How far has Rust adoption in the Linux kernel progressed?
     depth: quick
     template: executive_summary
     must_cover: [[driver, drivers], [rust]]
-    primary_expected: true
 
   - id: ev-battery-recycling
     question: What are the main methods of EV battery recycling and their recovery rates?
     depth: standard
     template: comparison_matrix
     must_cover: [[hydrometallurg], [pyrometallurg], [lithium], ["%", percent]]
-    primary_expected: true
 
   - id: remote-work-productivity
     question: What does the evidence say about remote work and productivity?
@@ -73,14 +66,12 @@ cases:
       - match: [sector, industry, kind of work, type of work]
         answer: Knowledge work, mostly software.
     must_cover: [[productivity], [hybrid], [study, studies, survey]]
-    primary_expected: true
 
   - id: open-source-llm-licenses
     question: Which open-weight LLM licenses allow commercial use, and with what limits?
     depth: standard
     template: comparison_matrix
     must_cover: [[apache], [llama], [commercial]]
-    primary_expected: true
 
   - id: kubernetes-vs-nomad-small-team
     question: Should a four-person team run Kubernetes or Nomad for about 20 services?
@@ -90,35 +81,30 @@ cases:
       - match: [cloud, hosting, where, managed]
         answer: Self-hosted on two VMs, no managed cloud.
     must_cover: [[kubernetes, k8s], [nomad], [operat, maintenance]]
-    primary_expected: false
 
   - id: microplastics-health
     question: What is known about the health effects of microplastics in humans?
     depth: deep
     template: annotated_bibliography
     must_cover: [[blood, placenta, tissue], [study, studies], [uncertain, unclear, limited, unknown]]
-    primary_expected: true
 
   - id: greek-golden-visa-2024
     question: How did the Greek golden visa rules change in 2024?
     depth: quick
     template: executive_summary
     must_cover: [["800", "400"], [athens, attica], [property]]
-    primary_expected: true
 
   - id: passkeys-adoption
     question: How mature is passkey support across browsers and operating systems?
     depth: standard
     template: comparison_matrix
     must_cover: [[webauthn, fido], [safari, chrome], [android, ios, windows]]
-    primary_expected: true
 
   - id: intermittent-fasting
     question: Is intermittent fasting better than calorie restriction for weight loss?
     depth: standard
     template: executive_summary
     must_cover: [[trial, trials, randomi], [calorie]]
-    primary_expected: true
 
   - id: sodium-ion-batteries
     question: Are sodium-ion batteries ready to replace lithium-ion for home storage?
@@ -128,28 +114,24 @@ cases:
       - match: [use, purpose, size, capacity]
         answer: A 10 kWh home battery with rooftop solar.
     must_cover: [[energy density, wh/kg], [cycle], [catl, byd]]
-    primary_expected: false
 
   - id: carbon-border-tax
     question: What is the EU Carbon Border Adjustment Mechanism and who pays it?
     depth: quick
     template: executive_summary
     must_cover: [[cbam], [import, importer], [steel, cement, aluminium, aluminum]]
-    primary_expected: true
 
   - id: webassembly-server-side
     question: What are the real-world uses of WebAssembly on the server today?
     depth: standard
     template: annotated_bibliography
     must_cover: [[wasi], [edge, serverless, plugin]]
-    primary_expected: false
 
   - id: four-day-week-trials
     question: What did the four-day working week trials find?
     depth: quick
     template: annotated_bibliography
     must_cover: [[trial, pilot], [uk, iceland, spain], [wellbeing, well-being, burnout, revenue]]
-    primary_expected: true
 
   - id: vector-db-choice
     question: pgvector, Qdrant or Weaviate for a 5 million vector RAG system?
@@ -161,11 +143,9 @@ cases:
       - match: [hosting, cloud, managed, self]
         answer: Self-hosted, we already run Postgres.
     must_cover: [[pgvector], [qdrant], [weaviate], [hnsw, index]]
-    primary_expected: false
 
   - id: antibiotic-resistance-trends
     question: How is antimicrobial resistance trending in Europe and what drives it?
     depth: deep
     template: executive_summary
     must_cover: [[ecdc, who], [resistan], [antibiotic use, consumption, prescrib]]
-    primary_expected: true

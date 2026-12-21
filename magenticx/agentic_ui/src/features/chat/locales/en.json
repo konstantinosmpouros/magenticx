@@ -1343,11 +1343,6 @@
     "earlierVersion": "An earlier version of “{{title}}” — the revised report is below",
     "openQuestions_one": "Open question ({{count}})",
     "openQuestions_other": "Open questions ({{count}})",
-    "tier": {
-      "primary": "Primary",
-      "reputable": "Reputable",
-      "other": "Other"
-    },
     "details": {
       "tabs": {
         "overview": "Overview",

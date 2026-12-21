@@ -234,7 +234,6 @@ async def put_research_preferences(
         "Saved the research preferences",
         deny_count=len(stored.denyDomains),
         allow_count=len(stored.allowDomains),
-        prefer_primary=stored.preferPrimary,
         default_depth=stored.defaultDepth,
         default_template=stored.defaultTemplate,
     )

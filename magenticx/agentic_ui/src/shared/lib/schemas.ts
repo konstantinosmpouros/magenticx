@@ -2798,7 +2798,6 @@ export const RESEARCH_DOMAIN_MAX = 253;
 export const ResearchPreferencesSchema = z.object({
   denyDomains: z.array(z.string().max(RESEARCH_DOMAIN_MAX)).max(RESEARCH_DOMAIN_LIST_MAX).catch([]),
   allowDomains: z.array(z.string().max(RESEARCH_DOMAIN_MAX)).max(RESEARCH_DOMAIN_LIST_MAX).catch([]),
-  preferPrimary: z.boolean().catch(false),
   defaultDepth: z.enum(["quick", "standard", "deep"]).catch("standard"),
   defaultTemplate: z
     .enum(["executive_summary", "annotated_bibliography", "comparison_matrix", "decision_memo"])

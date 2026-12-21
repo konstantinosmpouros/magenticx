@@ -11,7 +11,7 @@ Pinned here:
 * scripted answers match the agent's own questions by keyword, each used once;
 * the grader on canned transcripts: a link to a page the run never read, a raw
   ``[src:…]`` marker or too few citations make the citations invalid; missing
-  format headings, coverage, the budget's hard stop, the primary-source check;
+  format headings, coverage, the budget's hard stop;
   and the aggregate against the targets, as markdown.
 """
 from __future__ import annotations
@@ -67,7 +67,7 @@ def _transcript(report: str, **extra):
     return Transcript(
         case_id="eu-ai-act-obligations", status="done", report=report,
         asked_depth_and_format_first=True, plan_confirmed=True, depth="standard", template="executive_summary",
-        sources=[{"id": "a", "url": PAGE, "tier": "primary"}, {"id": "b", "url": OTHER, "tier": "other"}],
+        sources=[{"id": "a", "url": PAGE}, {"id": "b", "url": OTHER}],
         counters={"sources": 2, "toolCalls": 10, "elapsedS": 100},
         limits={"sources": 25, "toolCalls": 60, "seconds": 480}, **extra,
     )
@@ -80,7 +80,7 @@ GOOD = (f"# Act\n\n## Key findings\n\nRisk management [x]({PAGE}), conformity [y
 def test_a_good_report_passes(cases):
     grade = grade_case(cases["eu-ai-act-obligations"], _transcript(GOOD))
     assert grade.written and grade.citations_valid and grade.template_ok and grade.coverage == 1.0
-    assert grade.within_budget and grade.primary_ok and grade.asked_first and grade.depth_template_applied
+    assert grade.within_budget and grade.asked_first and grade.depth_template_applied
 
 
 @pytest.mark.parametrize("report, check", [
@@ -92,7 +92,7 @@ def test_citations_must_be_real_clean_and_enough(cases, report, check):
     assert not grade_case(cases["eu-ai-act-obligations"], _transcript(report)).citations_valid, check
 
 
-def test_headings_coverage_budget_and_primary(cases):
+def test_headings_coverage_and_budget(cases):
     case = cases["eu-ai-act-obligations"]
     bare = grade_case(case, _transcript(GOOD.replace("## Open questions", "## Later").replace("Risk management", "")))
     assert not bare.template_ok and bare.missing_headings == ["Open questions"] and not bare.open_questions_section
@@ -100,8 +100,6 @@ def test_headings_coverage_budget_and_primary(cases):
     over = _transcript(GOOD)
     over.counters["toolCalls"] = 69
     assert not grade_case(case, over).within_budget
-    no_primary = grade_case(case, _transcript(GOOD.replace(f"]({PAGE})", f"]({OTHER})")))
-    assert not no_primary.primary_ok
 
 
 def test_the_aggregate_checks_the_targets(cases):

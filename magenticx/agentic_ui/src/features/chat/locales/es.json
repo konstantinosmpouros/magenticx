@@ -1391,11 +1391,6 @@
     "openQuestions_one": "Pregunta abierta ({{count}})",
     "openQuestions_other": "Preguntas abiertas ({{count}})",
     "openQuestions_many": "Preguntas abiertas ({{count}})",
-    "tier": {
-      "primary": "Primarias",
-      "reputable": "Fiables",
-      "other": "Otras"
-    },
     "details": {
       "tabs": {
         "overview": "Resumen",

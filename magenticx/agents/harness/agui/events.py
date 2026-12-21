@@ -415,7 +415,6 @@ class WorkflowDraftEvent(_CardModel):
 # ------------------------------------------------------------------
 MAX_RESEARCH_PLAN_QUESTIONS = 6
 MAX_RESEARCH_OPEN_QUESTIONS = 10
-MAX_RESEARCH_TIERS = 50
 MAX_RESEARCH_PATH_CHARS = 512
 MAX_RESEARCH_CITED = 200
 
@@ -465,22 +464,14 @@ class ResearchLimits(_CardModel):
     output_tokens: int = Field(alias="outputTokens", ge=1)
 
 
-class ResearchSourceTier(_CardModel):
-    """A source's trust tier (sent once per source, the first time it is counted)."""
-
-    id: str = Field(pattern=r"^[0-9a-f]{6,8}$")
-    tier: Literal["primary", "reputable", "other"]
-
-
 class ResearchProgressEvent(_CardModel):
     """The research card's progress (``RESEARCH_PROGRESS``).
 
     Sent at every stage change, plan change and gathering call (log-only
     updates at most every 2 s). ``waitingFor`` says what a ``waiting`` card
     waits on; ``documentPath`` appears once the report file exists, so the
-    bridge can capture it even when the run is stopped. ``sourceTiers`` is
-    incremental (new sources only); ``blocked`` counts the search hits the
-    user's deny/allow lists dropped.
+    bridge can capture it even when the run is stopped. ``blocked`` counts
+    the search hits the user's deny/allow lists dropped.
     """
 
     research_id: str = Field(alias="researchId", max_length=64)
@@ -494,7 +485,6 @@ class ResearchProgressEvent(_CardModel):
     limits: ResearchLimits
     depth: Optional[Literal["quick", "standard", "deep"]] = None
     template: Optional[ResearchTemplate] = None
-    source_tiers: Optional[List[ResearchSourceTier]] = Field(default=None, alias="sourceTiers", max_length=MAX_RESEARCH_TIERS)
     blocked: Optional[int] = Field(default=None, ge=0)
     exhausted_by: Optional[ResearchExhaustedBy] = Field(default=None, alias="exhaustedBy")
     progress: float = Field(ge=0.0, le=1.0)

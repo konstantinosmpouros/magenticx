@@ -1,7 +1,7 @@
 /**
  * The parts of Deep research's details sheet (plan 06): a budget meter, the
- * plan's rows (AI Elements `Task`) and the extra words a Sources row carries
- * (`ResearchSourceMeta`). Written here because no ready-made component is any
+ * plan's rows (AI Elements `Task`) and the citation number a Sources row carries
+ * (`ResearchSourceNumber`). Written here because no ready-made component is any
  * of these; the rows are the shared `Task`, and the Sources list itself is the
  * answer's own (`SourcesList`).
  */
@@ -12,7 +12,7 @@ import type { ResearchBlock } from "@/shared/lib/types";
 import { cn } from "@/shared/lib/utils";
 import { EASE_ENTER } from "@/shared/lib/motion/panels";
 import { Task, TaskContent, TaskItem, TaskTrigger } from "@/shared/ui/ai-elements/task";
-import { planProgressLabel, tierLabel, type ResearchMeter, type ResearchSourceRow } from "@/features/chat/lib/researchView";
+import { planProgressLabel, type ResearchMeter } from "@/features/chat/lib/researchView";
 
 /** One budget meter: its name, "12 / 25" and a thin bar (scaled, never resized). */
 export function BudgetMeter({ meter }: { meter: ResearchMeter }) {
@@ -67,26 +67,19 @@ export function ResearchPlanRows({ block, defaultOpen = true }: { block: Researc
 
 /**
  * What research adds to a row of the shared Sources list, after the host and
- * in its muted metadata style: "· [1]" (success colour: cited, and where in
- * the report) and "· Primary" (the trust tier).
+ * in its muted metadata style: "· [1]" in success colour when the report
+ * cites the source — its place in the report's citation order. Nothing for a
+ * source the report does not cite.
  */
-export function ResearchSourceMeta({ row }: { row: ResearchSourceRow }) {
+export function ResearchSourceNumber({ number }: { number: number }) {
   const { t } = useTranslation("chat");
   return (
-    <>
-      {row.number !== null ? (
-        <span className="shrink-0" data-testid="research-source-number">
-          <span aria-hidden>· </span>
-          <span className="font-medium tabular-nums text-success" title={t("research.details.citedAs", { number: row.number })}>
-            [{row.number}]
-          </span>
-          <span className="sr-only">{t("research.details.citedAs", { number: row.number })}</span>
-        </span>
-      ) : null}
-      <span className="shrink-0" data-testid="research-source-tier">
-        <span aria-hidden>· </span>
-        {tierLabel(row.tier)}
+    <span className="shrink-0" data-testid="research-source-number">
+      <span aria-hidden>· </span>
+      <span className="font-medium tabular-nums text-success" title={t("research.details.citedAs", { number })}>
+        [{number}]
       </span>
-    </>
+      <span className="sr-only">{t("research.details.citedAs", { number })}</span>
+    </span>
   );
 }

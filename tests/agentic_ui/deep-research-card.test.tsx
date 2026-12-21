@@ -8,7 +8,7 @@ import { describe, expect, it, vi } from "vitest";
  * Pinned:
  * - the reducer: one `research` block per answer from RESEARCH_PROGRESS
  *   (stage, counters, limits, every log line up to 200, the plan kept until a
- *   new one, source tiers merged), RESEARCH_REPORT on it, BRIDGE_RUN_EXPIRED
+ *   new one), RESEARCH_REPORT on it, BRIDGE_RUN_EXPIRED
  *   marking it; a malformed event dropped; replayed one by one the same;
  * - the card's phase rules: report → tile, expired, failed, stopped (draft
  *   kept or not), waiting on answers / the plan, answered in chat (quiet);
@@ -19,7 +19,8 @@ import { describe, expect, it, vi } from "vitest";
  * - the report tile (design 1): title, "Research report · format · N
  *   sources", "· Partial" naming its budget, Open into the canvas;
  * - the details sheet: the Overview's gist, counts and open questions,
- *   sources grouped by tier with the blocked count, and the Activity log;
+ *   the sources as the answer's Sources list (cited first with their
+ *   number, no tiers), the blocked count, and the Activity log;
  * - docked vs overlay: with room beside the chat the details dock in the
  *   chat's side slot (no dialog, no scrim), else they are the overlay sheet;
  *   closing a docked panel keeps the line being read in place;
@@ -71,7 +72,6 @@ const RUNNING = [
     stage: "reading",
     counters: counters(12, 18),
     progress: 0.45,
-    sourceTiers: [{ id: "aaa111", tier: "primary" }, { id: "bbb222", tier: "reputable" }],
     blocked: 2,
     documentPath: "/conversation/output/eu-ai-act.md",
     log: { ts: 1_700_000_010_000, text: "Reading eur-lex.europa.eu", kind: "read" },
@@ -93,7 +93,7 @@ const fold = (events: Record<string, unknown>[]) => reduceTimelineEvents(createT
 const blockOf = (events: Record<string, unknown>[]) => researchBlockOf(fold(events))!;
 
 describe("the research reducer", () => {
-  it("folds progress into one block per answer: stage, counters, the plan, logs, tiers", () => {
+  it("folds progress into one block per answer: stage, counters, the plan, logs", () => {
     const block = blockOf(RUNNING);
     expect(fold(RUNNING).blocks.filter((b) => b.kind === "research")).toHaveLength(1);
     expect(block).toMatchObject({
@@ -107,7 +107,6 @@ describe("the research reducer", () => {
       documentPath: "/conversation/output/eu-ai-act.md",
       counters: counters(12, 18),
       limits: LIMITS,
-      tiers: { aaa111: "primary", bbb222: "reputable" },
       report: null,
       expiredAfter: null,
     });
@@ -173,12 +172,12 @@ describe("the card's phase", () => {
     ]);
   });
 
-  it("orders the sources: cited first by their number in the report, then the rest by tier (untiered = other)", () => {
+  it("orders the sources: cited first by their number in the report, then the rest as found", () => {
     const uncited = researchSourceRows(base, [SOURCE_C, SOURCE_B, SOURCE_A]);
-    expect(uncited.map((r) => [r.source.id, r.tier, r.number])).toEqual([
-      ["aaa111", "primary", null],
-      ["bbb222", "reputable", null],
-      ["ccc333", "other", null],
+    expect(uncited.map((r) => [r.source.id, r.number])).toEqual([
+      ["ccc333", null],
+      ["bbb222", null],
+      ["aaa111", null],
     ]);
     const reported = blockOf([...RUNNING, custom("RESEARCH_REPORT", { ...(REPORT.value as object), citedIds: ["ccc333", "aaa111"] })]);
     expect(researchSourceRows(reported, [SOURCE_A, SOURCE_B, SOURCE_C]).map((r) => [r.source.id, r.number])).toEqual([
@@ -302,7 +301,7 @@ describe("the details sheet", () => {
     expect(within(sheet).getByText("Standard")).toBeInTheDocument();
   });
 
-  it("lists the sources as the answer's Sources panel does, cited first with their number and tier, then the log", async () => {
+  it("lists the sources as the answer's Sources panel does, cited first with their number, then the log", async () => {
     const withSnippet = sources({ ...SOURCE_B, snippet: "The Commission proposed a delay." });
     const report = custom("RESEARCH_REPORT", { ...(REPORT.value as object), citedIds: ["bbb222"] });
     renderCard([...RUNNING, withSnippet, report], "completed");
@@ -315,14 +314,12 @@ describe("the details sheet", () => {
     const cited = within(sheet).getByRole("list", { name: "Sources of this answer" });
     const rows = within(cited).getAllByTestId("source-row");
     expect(rows).toHaveLength(1);
-    expect(rows[0]).toHaveTextContent("reuters.com· [1]Cited as [1] in the report· Reputable");
+    expect(rows[0]).toHaveTextContent("reuters.com· [1]Cited as [1] in the report");
+    expect(rows[0]).not.toHaveTextContent(/Reputable|Primary|Other/);
     expect(rows[0]).toHaveTextContent("The Commission proposed a delay.");
     const more = within(within(sheet).getByRole("region", { name: "More" })).getAllByTestId("source-row");
-    // The rest by tier, unnumbered; no snippet, no excerpt line.
-    expect(more.map((row) => row.textContent)).toEqual([
-      expect.stringMatching(/^eur-lex\.europa\.eu· PrimaryAI Act$/),
-      expect.stringMatching(/^blog\.example\.com· OtherA blog$/),
-    ]);
+    // The rest in the order found, unnumbered and untagged; no snippet, no excerpt line.
+    expect(more.map((row) => row.textContent)).toEqual(["eur-lex.europa.euAI Act", "blog.example.comA blog"]);
     const link = within(rows[0]).getByRole("link");
     expect(link).toHaveAttribute("href", SOURCE_B.url);
     expect(link).toHaveAttribute("target", "_blank");

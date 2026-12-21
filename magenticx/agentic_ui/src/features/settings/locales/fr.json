@@ -960,8 +960,7 @@
       "description": "Les sites que la recherche approfondie peut chercher et lire."
     },
     "badge": {
-      "enforced": "Appliqué",
-      "hint": "Indication"
+      "enforced": "Appliqué"
     },
     "deny": {
       "title": "Ne jamais utiliser ces sites",
@@ -984,10 +983,6 @@
       "invalid": "Saisissez un site comme example.com.",
       "duplicate": "Il est déjà dans la liste.",
       "full": "Une liste contient au plus 200 sites."
-    },
-    "preferPrimary": {
-      "title": "Privilégier les sources primaires",
-      "description": "Lui demander de favoriser les sources officielles et originales. Elle cite quand même les autres si elles sont les meilleures."
     },
     "defaults": {
       "title": "Valeurs par défaut",
