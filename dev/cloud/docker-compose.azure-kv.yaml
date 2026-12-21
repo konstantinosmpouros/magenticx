@@ -1,0 +1,33 @@
+# Run the bridge on Azure Key Vault instead of the local file keys: session
+# tokens signed in Key Vault, parked tokens and per-user secrets wrapped by it,
+# and SESSION_TOKEN_SECRET unwrapped from it at boot. Run azure_kv.py first.
+#
+#   docker-compose -p magenticx --env-file magenticx/.env --env-file dev/cloud/.local/azure.env \
+#     -f magenticx/docker-compose.yaml -f dev/cloud/docker-compose.azure-kv.yaml \
+#     up -d --no-deps dialogue_bridge
+#
+# The second --env-file brings AZURE_SESSION_TOKEN_SECRET_WRAPPED. It cannot come
+# through env_file: the base compose sets SESSION_TOKEN_SECRET_WRAPPED from
+# magenticx/.env (the file backend's value), and `environment` beats `env_file`.
+#
+# While it runs, the provider keys saved under the file backend do not open
+# (they were wrapped by KMS_DEV_KEY); drop this file and they work again.
+services:
+  dialogue_bridge:
+    environment:
+      - SESSION_SIGNING_BACKEND=azure
+      - SESSION_SIGNING_ACTIVE_KID=100
+      - SESSION_SIGNING_KEYS=100:${AZURE_SIGNING_KEY_ID:-}
+      - SESSION_SIGNING_PUBLIC_KEYS_DIR=/run/azure/signing_keys
+      - AZURE_TENANT_ID=${AZURE_TENANT_ID:-}
+      - AZURE_CLIENT_ID=${AZURE_CLIENT_ID:-}
+      - AZURE_CLIENT_SECRET=${AZURE_CLIENT_SECRET:-}
+      - KMS_BACKEND=azure
+      - PARKED_TOKEN_KMS_KEY_ID=${AZURE_WRAP_KEY_ID:-}
+      - USER_SECRETS_KMS_KEY_ID=${AZURE_WRAP_KEY_ID:-}
+      - SESSION_TOKEN_SECRET_KMS_KEY_ID=${AZURE_WRAP_KEY_ID:-}
+      - SESSION_TOKEN_SECRET_WRAPPED=${AZURE_SESSION_TOKEN_SECRET_WRAPPED:?run dev/cloud/azure_kv.py and pass its azure.env with --env-file}
+      # Shared with agents and rag_service, which stay on the file backend here.
+      - LOG_REDACTION_SECRET_WRAPPED=
+    volumes:
+      - ../dev/cloud/.local:/run/azure:ro

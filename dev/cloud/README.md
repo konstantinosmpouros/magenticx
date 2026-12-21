@@ -1,0 +1,125 @@
+# Cloud sign-in and Azure Key Vault, locally
+
+Try the bridge against the cloud services the self-hosted IdPs in [`../idp`](../idp/README.md)
+cannot stand in for: **Google**, **AWS** (Cognito), **Oracle** (OCI Identity Domains) and
+**Azure Key Vault** (session signing + key wrapping). Each needs your own account; nothing
+here creates one.
+
+Every value below goes in `magenticx/.env` (gitignored). Never paste a secret into a chat
+or a file under git. The redirect URI to register everywhere is
+`http://localhost:8050/api/v1/auth/oidc/callback`.
+
+## Google
+
+1. [Google Cloud console](https://console.cloud.google.com) → a new project → **Google Auth
+   Platform** → *Get started*: app name `mAgenticX`, audience **External**, your email.
+2. **Audience** → *Test users* → add your Google address (the app stays in *Testing*).
+3. **Clients** → *Create client* → **Web application** → *Authorized redirect URIs*: the URI above.
+4. In `.env`:
+
+   ```dotenv
+   OIDC_GOOGLE_CLIENT_ID=<client id>
+   OIDC_GOOGLE_CLIENT_SECRET=<client secret>
+   OIDC_GOOGLE_ALLOWED_EMAILS=<you@gmail.com>   # or @yourcompany.com
+   ```
+
+Google sends no groups, so access is by **verified** email or `@domain`. It rejects
+`prompt=login`, so a re-authentication sends `max_age` alone (`OIDC_GOOGLE_REAUTH_PROMPT=omit`).
+
+## AWS (Cognito)
+
+1. AWS console → **Cognito** → *Create user pool* → **Traditional web application**, sign-in with
+   **email**, return URL: the URI above. Keep the default **Essentials** plan (free up to 10k users;
+   it is what honours `prompt=login`).
+2. The app client → **Login pages** → *Edit*: scopes `openid`, `email`, `profile`.
+3. **Groups** → create `magenticx-users`. **Users** → create yourself, add to the group. A second
+   user outside the group proves the refusal.
+4. In `.env` (region and pool id are on the pool's overview):
+
+   ```dotenv
+   OIDC_AWS_ISSUER=https://cognito-idp.<region>.amazonaws.com/<user pool id>
+   OIDC_AWS_CLIENT_ID=<app client id>
+   OIDC_AWS_CLIENT_SECRET=<app client secret>
+   ```
+
+## Oracle (OCI Identity Domains)
+
+1. OCI console → **Identity & Security → Domains** → your domain (e.g. *Default*) →
+   **Integrated applications** → *Add application* → **Confidential Application**, name `mAgenticX`.
+2. *Configure OAuth* → **Client configuration**: grant type **Authorization code**, redirect URL:
+   the URI above. Finish, then **Activate** the application.
+3. The domain → **Settings → Domain settings** → tick **Configure client access** (*Access signing
+   certificate*): without it the domain's public keys need a login and no token can be verified.
+4. In `.env` (the domain URL is on the domain's overview, without `:443`):
+
+   ```dotenv
+   OIDC_ORACLE_DOMAIN_URL=https://idcs-<id>.identity.oraclecloud.com
+   OIDC_ORACLE_CLIENT_ID=<client id>
+   OIDC_ORACLE_CLIENT_SECRET=<client secret>
+   OIDC_ORACLE_ALLOWED_EMAILS=<you@example.com>
+   ```
+
+Every domain names the one issuer `https://identity.oraclecloud.com/` and serves discovery on its
+own host, hence `OIDC_ORACLE_DISCOVERY_URL`. The bridge refuses two IdPs with the same issuer.
+
+## Start the bridge with them
+
+List only the IdPs you have set up; a listed IdP without its values stops the bridge from booting.
+
+```bash
+CLOUD_IDPS=entra,google,aws,oracle docker-compose -p magenticx \
+  -f magenticx/docker-compose.yaml -f dev/cloud/docker-compose.cloud.yaml \
+  up -d --no-deps dialogue_bridge
+```
+
+## Azure Key Vault
+
+Needs an Azure subscription in your Entra tenant (a few cents of operations).
+
+1. Portal → **Key vaults** → *Create*: Standard tier, permission model **Azure RBAC**. Give
+   yourself **Key Vault Crypto Officer** on it (to create keys).
+2. **Keys** → *Generate*: `magenticx-session-signing` (RSA 2048) and `magenticx-bridge`
+   (RSA 2048). Open each key's current version and copy its **Key Identifier** (the URL that
+   ends in the version).
+3. **Entra ID → App registrations** → *New*: `magenticx-kv-dev` → *Certificates & secrets* → a
+   client secret.
+4. The vault → **Access control (IAM)** → *Add role assignment* → **Key Vault Crypto User** →
+   `magenticx-kv-dev`.
+5. In `.env`:
+
+   ```dotenv
+   AZURE_TENANT_ID=<tenant id>
+   AZURE_CLIENT_ID=<magenticx-kv-dev client id>
+   AZURE_CLIENT_SECRET=<its secret>
+   AZURE_SIGNING_KEY_ID=https://<vault>.vault.azure.net/keys/magenticx-session-signing/<version>
+   AZURE_WRAP_KEY_ID=https://<vault>.vault.azure.net/keys/magenticx-bridge/<version>
+   ```
+
+6. Check the vault and write the local files (public key, wrapped session secret):
+
+   ```bash
+   PYTHONPATH=magenticx/dialogue_bridge .venv/dialogue_bridge/Scripts/python dev/cloud/azure_kv.py
+   ```
+
+7. Start the bridge on it; every login is then signed in the vault:
+
+   ```bash
+   docker-compose -p magenticx --env-file magenticx/.env --env-file dev/cloud/.local/azure.env \
+     -f magenticx/docker-compose.yaml -f dev/cloud/docker-compose.azure-kv.yaml \
+     up -d --no-deps dialogue_bridge
+   ```
+
+   Both `--env-file` flags are needed: the second adds the vault-wrapped session secret,
+   and naming any env file stops compose from reading `magenticx/.env` by itself.
+
+While the bridge runs on the vault, provider keys saved before do not open (they were wrapped
+by `KMS_DEV_KEY`). Start it without the override and they work again.
+
+## Status
+
+| Service | Status |
+| --- | --- |
+| Google | Set up here, not yet run end to end |
+| AWS Cognito | Set up here, not yet run end to end |
+| OCI Identity Domains | Set up here, not yet run end to end |
+| Azure Key Vault | ✅ 2026-12-21: signing (sessions and refresh tokens, kid 100, RS256 verified with the vault's public key), boot unwrap of `SESSION_TOKEN_SECRET`, refresh, logout — Keycloak login on a Standard vault (North Europe; West Europe takes no new customers). Parked tokens and saved provider keys not yet exercised under it |
