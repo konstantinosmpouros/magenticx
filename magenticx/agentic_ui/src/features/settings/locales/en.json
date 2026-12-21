@@ -278,10 +278,6 @@
       "title": "Voice",
       "description": "How agents sound when they speak to you."
     },
-    "research": {
-      "title": "Research",
-      "description": "How Deep research picks and trusts its sources."
-    },
     "usage": {
       "title": "Usage",
       "description": "Workspace-wide token and run usage."
@@ -923,63 +919,5 @@
     "loadUsage": "Failed to load usage",
     "loadConversations": "Failed to load conversations",
     "loadMore": "Failed to load more"
-  },
-  "research": {
-    "loadFailed": "Couldn't load your research settings.",
-    "saveFailed": "Couldn't save your research settings",
-    "retry": "Try again",
-    "loading": "Loading research settings",
-    "sources": {
-      "title": "Sources",
-      "description": "Which websites Deep research may search and read."
-    },
-    "badge": {
-      "enforced": "Enforced"
-    },
-    "deny": {
-      "title": "Never use these sites",
-      "description": "Searches drop them and pages from them are never read."
-    },
-    "allow": {
-      "title": "Only use these sites",
-      "description": "Leave empty to search the whole web. A site covers its subdomains."
-    },
-    "empty": "No sites yet.",
-    "placeholder": "example.com",
-    "add": "Add",
-    "addTo": "Add a site to “{{list}}”",
-    "remove": "Remove {{domain}}",
-    "removeTitle": "Remove {{domain}}?",
-    "removeDenyBody": "Deep research may search and read it again.",
-    "removeAllowBody": "Deep research will stop limiting itself to this site.",
-    "removeConfirm": "Remove",
-    "error": {
-      "invalid": "Enter a site like example.com.",
-      "duplicate": "It is already on the list.",
-      "full": "A list holds at most 200 sites."
-    },
-    "defaults": {
-      "title": "Defaults",
-      "description": "Used when you skip these questions at the start of a research.",
-      "depth": "Depth",
-      "format": "Report format"
-    },
-    "depth": {
-      "quick": "Quick",
-      "standard": "Standard",
-      "deep": "Deep"
-    },
-    "formatShort": {
-      "executive_summary": "Summary",
-      "annotated_bibliography": "Bibliography",
-      "comparison_matrix": "Matrix",
-      "decision_memo": "Memo"
-    },
-    "formatHint": {
-      "executive_summary": "Executive summary: the answer first, then the evidence.",
-      "annotated_bibliography": "Annotated bibliography: each source with what it adds.",
-      "comparison_matrix": "Comparison matrix: options side by side.",
-      "decision_memo": "Decision memo: a recommendation, its options and risks."
-    }
   }
 }

@@ -164,7 +164,6 @@ def _record_card(transcript: Transcript, event: Mapping[str, Any]) -> None:
         transcript.limits = dict(value.get("limits") or transcript.limits)
         transcript.depth = value.get("depth") or transcript.depth
         transcript.template = value.get("template") or transcript.template
-        transcript.blocked = int(value.get("blocked") or transcript.blocked)
         transcript.exhausted_by = value.get("exhaustedBy") or transcript.exhausted_by
         if stage == "failed":
             transcript.status = "failed"

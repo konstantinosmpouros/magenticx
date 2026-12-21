@@ -15,8 +15,7 @@
  *   rows, `TimelineToolItem`: open one for its pages) and the research log;
  * - **Sources**: the answer's own Sources list (`SourcesList`, as in its
  *   Sources panel) with the report's citation number on each cited row —
- *   cited first, the rest under "More" in the order found — then one quiet
- *   line for what the user's lists blocked;
+ *   cited first, the rest under "More" in the order found;
  * - **Budget**: every meter against the depth's limits.
  */
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
@@ -29,7 +28,6 @@ import { formatTime } from "@/shared/lib/i18n/format";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/shared/ui/sheet";
 import { Group, PanelBody, PanelHeader, PanelSection, Row } from "@/shared/ui/panel";
 import { UnderlineTabs } from "@/shared/ui/underline-tabs";
-import { requestOpenSettings } from "@/shared/lib/consts";
 import { SiteIcon } from "@/shared/ui/site-icon";
 import { TimelineToolItem } from "./CoTBlock";
 import { BudgetMeter, ResearchPlanRows, ResearchSourceNumber } from "./ResearchParts";
@@ -53,9 +51,6 @@ type DetailsTab = "overview" | "plan" | "activity" | "sources" | "budget";
 const TABS: readonly DetailsTab[] = ["overview", "plan", "activity", "sources", "budget"];
 
 const EMPTY = "text-[12.5px] text-muted-foreground";
-
-/** Settings → Research, where the never-use and only-use lists live. */
-const RESEARCH_SETTINGS_TAB = "research";
 
 const timeOf = (ts: number): string => formatTime(ts, { hour: "2-digit", minute: "2-digit", second: "2-digit" });
 
@@ -257,20 +252,6 @@ export function ResearchDetails({
             const number = rowById.get(source.id)?.number;
             return number ? <ResearchSourceNumber number={number} /> : null;
           }}
-          footer={
-            block.blocked ? (
-              <p className="px-2 text-xs text-muted-foreground" data-testid="research-blocked">
-                {t("research.details.blockedLine", { count: block.blocked })}{" "}
-                <button
-                  type="button"
-                  onClick={() => requestOpenSettings(RESEARCH_SETTINGS_TAB)}
-                  className="touch-hit relative rounded text-primary underline-offset-2 hover:underline focus-ring"
-                >
-                  {t("research.details.blockedSettings")}
-                </button>
-              </p>
-            ) : null
-          }
         />
       </div>
     );

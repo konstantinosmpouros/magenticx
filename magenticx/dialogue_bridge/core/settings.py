@@ -2008,12 +2008,6 @@ class RateLimitSettings(BaseSettings):
     ui_language_read_window_seconds: int = Field(60, validation_alias="UI_LANGUAGE_READ_RATE_LIMIT_WINDOW_SECONDS")
     ui_language_write_max_attempts: int = Field(30, validation_alias="UI_LANGUAGE_WRITE_RATE_LIMIT_MAX_ATTEMPTS")
     ui_language_write_window_seconds: int = Field(60, validation_alias="UI_LANGUAGE_WRITE_RATE_LIMIT_WINDOW_SECONDS")
-    # Research preferences (GET/PUT /v1/preferences/{uid}/research, plan 06):
-    # read when Settings → Research opens, one write per change there.
-    research_prefs_read_max_attempts: int = Field(60, validation_alias="RESEARCH_PREFS_READ_RATE_LIMIT_MAX_ATTEMPTS")
-    research_prefs_read_window_seconds: int = Field(60, validation_alias="RESEARCH_PREFS_READ_RATE_LIMIT_WINDOW_SECONDS")
-    research_prefs_write_max_attempts: int = Field(30, validation_alias="RESEARCH_PREFS_WRITE_RATE_LIMIT_MAX_ATTEMPTS")
-    research_prefs_write_window_seconds: int = Field(60, validation_alias="RESEARCH_PREFS_WRITE_RATE_LIMIT_WINDOW_SECONDS")
     thumbnail_max_attempts: int = Field(600, validation_alias="THUMBNAIL_RATE_LIMIT_MAX_ATTEMPTS")
     thumbnail_window_seconds: int = Field(60, validation_alias="THUMBNAIL_RATE_LIMIT_WINDOW_SECONDS")
 

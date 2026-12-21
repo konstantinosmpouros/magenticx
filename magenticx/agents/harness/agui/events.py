@@ -470,8 +470,7 @@ class ResearchProgressEvent(_CardModel):
     Sent at every stage change, plan change and gathering call (log-only
     updates at most every 2 s). ``waitingFor`` says what a ``waiting`` card
     waits on; ``documentPath`` appears once the report file exists, so the
-    bridge can capture it even when the run is stopped. ``blocked`` counts
-    the search hits the user's deny/allow lists dropped.
+    bridge can capture it even when the run is stopped.
     """
 
     research_id: str = Field(alias="researchId", max_length=64)
@@ -485,7 +484,6 @@ class ResearchProgressEvent(_CardModel):
     limits: ResearchLimits
     depth: Optional[Literal["quick", "standard", "deep"]] = None
     template: Optional[ResearchTemplate] = None
-    blocked: Optional[int] = Field(default=None, ge=0)
     exhausted_by: Optional[ResearchExhaustedBy] = Field(default=None, alias="exhaustedBy")
     progress: float = Field(ge=0.0, le=1.0)
 

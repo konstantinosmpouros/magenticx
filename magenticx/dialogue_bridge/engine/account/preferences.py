@@ -7,19 +7,14 @@ no language preference: its languages are inferred per session
 the route commits.
 
 The interface language (plan 54) rides along on the read but is written only by
-``set_ui_language``: the full-replace save leaves it as stored. The research
-preferences (plan 06) are a separate document with their own read and write
-(``load_research_preferences`` / ``set_research_preferences``), and
-``research_policy`` turns them into a Deep Research run's context.
+``set_ui_language``: the full-replace save leaves it as stored.
 """
-from typing import Any
-
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.database import UserPreferencesTable
 from engine.inference.voice import normalize_realtime_voice
-from schema import ResearchPreferences, UserPreferences, normalize_ui_language, stored_research_preferences
+from schema import UserPreferences, normalize_ui_language
 
 
 async def load_preferences(db: AsyncSession, user_id: str) -> UserPreferences | None:
@@ -117,40 +112,3 @@ async def set_ui_language(db: AsyncSession, user_id: str, code: str | None) -> s
     else:
         db.add(UserPreferencesTable(user_id=user_id, ui_language=stored))
     return stored
-
-
-async def load_research_preferences(db: AsyncSession, user_id: str) -> ResearchPreferences:
-    """The user's research source rules and defaults; the defaults when never set."""
-    result = await db.execute(
-        select(UserPreferencesTable.research).where(UserPreferencesTable.user_id == user_id)
-    )
-    return stored_research_preferences(result.scalar_one_or_none())
-
-
-async def set_research_preferences(
-    db: AsyncSession, user_id: str, payload: ResearchPreferences
-) -> ResearchPreferences:
-    """Stage the user's research preferences (a full replace); return them as stored.
-
-    Creates the row with every other column at its default when the user never
-    saved a preference. Not committed — the route commits.
-    """
-    document = payload.model_dump(mode="json")
-    result = await db.execute(select(UserPreferencesTable).where(UserPreferencesTable.user_id == user_id))
-    existing: UserPreferencesTable | None = result.scalar_one_or_none()
-    if existing:
-        existing.research = document
-    else:
-        db.add(UserPreferencesTable(user_id=user_id, research=document))
-    return payload
-
-
-def research_policy(preferences: ResearchPreferences) -> dict[str, Any]:
-    """The ``research_policy`` a Deep Research run carries, or ``{}`` when it would change nothing.
-
-    Same camelCase keys as the API; the agents service re-validates them
-    (``harness/tools/deep_research/policy.py``).
-    """
-    if preferences == ResearchPreferences():
-        return {}
-    return {"research_policy": preferences.model_dump(mode="json")}

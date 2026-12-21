@@ -533,7 +533,6 @@ function researchBlockForWrite(session: Session, researchId: string, ts?: number
     limits: null,
     depth: null,
     template: null,
-    blocked: 0,
     exhaustedBy: null,
     report: null,
     expiredAfter: null,
@@ -562,7 +561,6 @@ function foldResearchProgress(session: Session, event: RawEvent): void {
   if (data.title) block.title = data.title;
   if (data.depth) block.depth = data.depth;
   if (data.template) block.template = data.template;
-  if (typeof data.blocked === "number") block.blocked = data.blocked;
   if (data.exhaustedBy) block.exhaustedBy = data.exhaustedBy;
   if (data.log) {
     block.log.push({ ts: data.log.ts, text: data.log.text, kind: data.log.kind ?? "note" });

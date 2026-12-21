@@ -9,7 +9,7 @@ Deep Research turns one question into a cited report, in the same conversation. 
 ```mermaid
 flowchart LR
     UI["agentic_ui<br/>composer mode, research card"] -->|"send {command: research}"| BR["dialogue_bridge<br/>route_turn, limits, pause watchdog"]
-    BR -->|"/stream, /resume<br/>research_policy, command_target"| AG["agents<br/>deep-research-v1"]
+    BR -->|"/stream, /resume<br/>command_target"| AG["agents<br/>deep-research-v1"]
     AG -->|"web search / page read"| MCP["mcp_gateway egress proxy<br/>→ the user's search server"]
     AG -->|"report .md"| FS[("agent_runtime<br/>conversation files")]
     BR -->|"capture at finalize"| DB[("chat_db<br/>canvas document, raw_events")]
@@ -28,7 +28,7 @@ sequenceDiagram
     U->>UI: "+" → Deep research, types question
     UI->>BR: send {command: {name: "research"}}
     BR->>BR: check_invocation (web search server? 409), 5 runs/hour (429)
-    BR->>DR: /stream (research_policy, locale)
+    BR->>DR: /stream (locale)
     DR->>UI: RESEARCH_PROGRESS stage=waiting, waitingFor=answers
     DR-->>UI: HITL_INTERRUPT ask_user: drill-down questions + depth + format
     U->>BR: answers (/resume)
@@ -56,7 +56,7 @@ The command lives in `magenticx/agents/harness/commands/builtin/research/COMMAND
 | Entry points | "+" → **Deep research** toggle (chip, `useDeepResearch`), `/research [question]`, or a reply to a research answer (follow-up rule) |
 | One mode at a time | Deep research and Workflow are exclusive (`useComposerCommandModes`) |
 | Limits come from the command | `runsPerHour`, `pauseSeconds` in the catalog row — no slug is hardcoded in the bridge |
-| Run context | `locale` (the fixed questions' language), `research_policy` (Settings → Research), `command_target.result_id` (the report a follow-up revises) |
+| Run context | `locale` (the fixed questions' language), `command_target.result_id` (the report a follow-up revises) |
 
 ---
 
@@ -66,7 +66,7 @@ Like OpenAI's deep research, the agent asks before it spends anything. Both paus
 
 | Stage | Tool | What the user sees | Who decides |
 | --- | --- | --- | --- |
-| `clarifying` → `waiting` (answers) | `research_clarify(questions ≤ 3)` | the model's drill-down questions plus two the session appends: **How deep?** (Quick · Standard · Deep) and **Report format** (Executive summary · Annotated bibliography · Comparison matrix · Decision memo) — one panel, ≤ 5 questions | depth → the run's budget and format → the report template are set by the session from the answers (labels in 7 languages, matched in any of them); skipped or unmatched = the user's defaults, else Standard + Executive summary |
+| `clarifying` → `waiting` (answers) | `research_clarify(questions ≤ 3)` | the model's drill-down questions plus two the session appends: **How deep?** (Quick · Standard · Deep) and **Report format** (Executive summary · Annotated bibliography · Comparison matrix · Decision memo) — one panel, ≤ 5 questions | depth → the run's budget and format → the report template are set by the session from the answers (labels in 7 languages, matched in any of them); skipped or unmatched = Standard + Executive summary |
 | `planning` → `waiting` (plan) | `research_plan(title, questions ≤ 6, scope)` | the plan on the card, and "Start this research plan?" Start · Narrow it · Change direction (+ own words) | Start or Skip starts it — this approves the run's searches; Narrow / Change / free text sends the note back and the model re-plans (≤ 2 revisions, then the last plan starts with the note) |
 
 Guards (session, not prompt): a search or page read is refused until the plan is started; `research_plan` is refused until the clarifying round is answered (a follow-up revising a report skips clarifying but keeps the plan confirm before any new search); a first reply that would end without asking becomes `research_clarify` with the session's localized opening questions (`must_ask_first`). A run nobody watches (`interactive: false`) gets no `research_clarify` and its plan starts as proposed.
@@ -93,20 +93,7 @@ Each clamped to `RESEARCH_MAX_*` ([configuration](../architecture/configuration.
 
 ---
 
-## Phase 4 — The source policy (Settings → Research)
-
-The user's research preferences (`user_preferences.research`, own route `GET/PUT /v1/preferences/{user_id}/research`) travel in the run context as `research_policy` and are re-validated by the agents service (`harness/tools/deep_research/policy.py`): a malformed policy falls back to neutral defaults, but a readable deny list is never dropped.
-
-| Control | Enforcement | Where |
-| --- | --- | --- |
-| Deny domains | **Enforced**: a read of a denied URL is refused before it is sent; denied hits are dropped from search results before any source id is minted (the card's "Blocked n") | `ResearchPolicyMiddleware`, directly inside `SourcesMiddleware` |
-| Allow domains | Enforced the same way when non-empty: only those domains and their subdomains | same |
-
-Hostnames and domain matching live in `harness/tools/deep_research/domains.py`. Hostnames are normalised before matching (IDNA, case, trailing dot, `www.`, credentials, port); a domain covers its subdomains, never a look-alike suffix. Only result shapes the source readers know (JSON objects with a link, `Title:`/`URL:` blocks) are filtered; anything else passes untouched. Logs carry counts only — never URLs or search terms.
-
----
-
-## Phase 5 — The report
+## Phase 4 — The report
 
 The agent writes Markdown with deepagents' file tools, which permission rules confine to `/conversation/output/` (read also `/large_tool_results/`, where a long page is offloaded; everything else denied). `SourcesMiddleware` turns every `[src:ID]` in the text into a markdown link to the page (unknown ids dropped). `research_finish(path, title, gist, open_questions)` checks the file exists, appends an `## Open questions` section when it has none, lists the cited ledger sources in order of their first link in the text (`citedIds`, which numbers them on the Sources tab) and emits `RESEARCH_REPORT`. The report format (one of four prompt modules in `deep_agents/deep_research/templates/`) is appended to the system prompt once chosen.
 
@@ -114,7 +101,7 @@ The bridge captures the report like a presented file: `RESEARCH_PROGRESS` / `RES
 
 ---
 
-## Phase 6 — The research card (UI)
+## Phase 5 — The research card (UI)
 
 One `research` block per answer, folded from the card events in `features/inference/timeline.ts` (`foldResearchProgress`, `foldResearchReport`, and `BRIDGE_RUN_EXPIRED`, which marks the block expired). Counters, limits, stage and progress take the latest value; the plan is replaced only when an event carries one; log lines accumulate (the last 200 are kept). Replaying a stored answer gives the same block. Every payload goes through its Zod schema in `agui.ts`; a malformed event is dropped.
 
@@ -132,11 +119,9 @@ The card is one compact row while the research works (design A): a telescope, th
 | failed | the same row, "Failed before writing a report"; no Retry button: sending again is the retry |
 | answered | the same row, "Answered in chat, no report": it replied in chat without a report, never a failure |
 
-The details panel (`ResearchDetails`) docks beside the chat when there is room: it takes the chat's side slot in `CanvasDock` (the canvas's slot, `SideDockContext` in `shared/lib/sideDock.ts`) at the chat's level — no scrim, no focus trap, the chat narrowed and still scrollable — and renders into it through a portal, so it reads its live block where the card is. Esc or its close button closes it; opening the canvas (Open on the tile) replaces it, and opening it closes the canvas. Where the chat cannot share its room — a phone, or an area under the canvas's `dockMinArea` — it is the overlay sheet instead (bottom sheet on a phone, with scrim and focus trap). Opening and closing keep the reader's place (`useChatSideDock`): what was clicked stays put as the column narrows, and on close the line at the top of the view (`readingAnchor`) stays put as it widens; a chat following a live run stays pinned. The panel slides in with `translateX`; the chat's width changes at once, like the canvas's. It has Overview (stage, depth, format, sources — "18 sources · 11 cited" once reported — the budget that ended it, then the report's gist and open questions) · Plan (with the user's note) · Activity (the answer's search and read steps as the chat's own tool rows, then the full research log; a line that names one of the answer's sites wears its logo in place of the dot) · Sources (the answer's own Sources list, `SourcesList` — the same rows, logos, titles, snippets and new-tab links as an answer's Sources panel — with one addition on each cited row after the host, in its muted metadata: "· [n]" in success colour — its place in the report's citation order, from `RESEARCH_REPORT.citedIds`. Cited sources are the list's top part, by number; the rest are its "More" part, in the order found. Then one quiet line, "2 blocked by your settings", with a link to Settings → Research) · Budget (each meter — sources read, searches, time, output tokens — against the limits of the depth the user chose; the model never sets them). Every site logo is the app's `SiteIcon` (our own favicon endpoint; the site's initial while it loads or when it has none). Motion uses transform and opacity only, ≤ 400 ms, and stops under reduced motion.
+The details panel (`ResearchDetails`) docks beside the chat when there is room: it takes the chat's side slot in `CanvasDock` (the canvas's slot, `SideDockContext` in `shared/lib/sideDock.ts`) at the chat's level — no scrim, no focus trap, the chat narrowed and still scrollable — and renders into it through a portal, so it reads its live block where the card is. Esc or its close button closes it; opening the canvas (Open on the tile) replaces it, and opening it closes the canvas. Where the chat cannot share its room — a phone, or an area under the canvas's `dockMinArea` — it is the overlay sheet instead (bottom sheet on a phone, with scrim and focus trap). Opening and closing keep the reader's place (`useChatSideDock`): what was clicked stays put as the column narrows, and on close the line at the top of the view (`readingAnchor`) stays put as it widens; a chat following a live run stays pinned. The panel slides in with `translateX`; the chat's width changes at once, like the canvas's. It has Overview (stage, depth, format, sources — "18 sources · 11 cited" once reported — the budget that ended it, then the report's gist and open questions) · Plan (with the user's note) · Activity (the answer's search and read steps as the chat's own tool rows, then the full research log; a line that names one of the answer's sites wears its logo in place of the dot) · Sources (the answer's own Sources list, `SourcesList` — the same rows, logos, titles, snippets and new-tab links as an answer's Sources panel — with one addition on each cited row after the host, in its muted metadata: "· [n]" in success colour — its place in the report's citation order, from `RESEARCH_REPORT.citedIds`. Cited sources are the list's top part, by number; the rest are its "More" part, in the order found.) · Budget (each meter — sources read, searches, time, output tokens — against the limits of the depth the user chose; the model never sets them). Every site logo is the app's `SiteIcon` (our own favicon endpoint; the site's initial while it loads or when it has none). Motion uses transform and opacity only, ≤ 400 ms, and stops under reduced motion.
 
 When the user has no web search server, the "+" menu's Deep research row stays clickable and leads to Plugins (`onOpenPlugins`).
-
-**Settings → Research** (`ResearchTab`) edits the Phase 4 policy through `GET`/`PUT /v1/preferences/{user}/research`: the never-use and only-use lists (badged **Enforced**; removing a site asks first) and the default depth and report format. Every change saves at once, optimistically, and rolls back with a toast if the bridge refuses it; the form then shows the bridge's normalised lists. The field normalises what was typed (scheme, path, port, `www.` dropped) and refuses a non-hostname, a duplicate, or a 201st site before sending.
 
 ---
 
@@ -156,8 +141,8 @@ When the user has no web search server, the "+" menu's Deep research row stays c
 | --- | --- |
 | The command | [`agents/harness/commands/builtin/research/COMMAND.md`](../../magenticx/agents/harness/commands/builtin/research/COMMAND.md) |
 | The agent, slot, prompt, report formats | [`agents/deep_agents/deep_research/`](../../magenticx/agents/deep_agents/deep_research/) |
-| Session, card tools, presets, labels, policy, trust | [`agents/harness/tools/deep_research/`](../../magenticx/agents/harness/tools/deep_research/) |
-| Ledger, policy and format middlewares | [`agents/harness/middlewares/research.py`](../../magenticx/agents/harness/middlewares/research.py) |
+| Session, card tools, presets, labels | [`agents/harness/tools/deep_research/`](../../magenticx/agents/harness/tools/deep_research/) |
+| Ledger and format middlewares | [`agents/harness/middlewares/research.py`](../../magenticx/agents/harness/middlewares/research.py) |
 | Budget (pausing tools, hooks) | [`agents/harness/middlewares/build_budget.py`](../../magenticx/agents/harness/middlewares/build_budget.py) |
 | Card events | [`agents/harness/agui/events.py`](../../magenticx/agents/harness/agui/events.py), [`cards.py`](../../magenticx/agents/harness/agui/cards.py) |
 | Platform ceilings | [`agents/core/settings.py`](../../magenticx/agents/core/settings.py) `ResearchSettings` |
@@ -167,7 +152,6 @@ When the user has no web search server, the "+" menu's Deep research row stays c
 | Composer mode | [`agentic_ui/src/features/chat/hooks/useDeepResearch.ts`](../../magenticx/agentic_ui/src/features/chat/hooks/useDeepResearch.ts) |
 | Event schemas, the fold | [`agentic_ui/src/features/inference/agui.ts`](../../magenticx/agentic_ui/src/features/inference/agui.ts), [`timeline.ts`](../../magenticx/agentic_ui/src/features/inference/timeline.ts) (block type in `shared/lib/types/timeline.ts`) |
 | Row, report tile, details sheet | [`agentic_ui/src/features/chat/components/message_parts/ResearchCard.tsx`](../../magenticx/agentic_ui/src/features/chat/components/message_parts/ResearchCard.tsx), `ResearchReportTile.tsx`, `ResearchDetails.tsx`, `ResearchParts.tsx` (the sheet's meters and plan rows); view rules in [`features/chat/lib/researchView.ts`](../../magenticx/agentic_ui/src/features/chat/lib/researchView.ts); plan rows [`shared/ui/ai-elements/task.tsx`](../../magenticx/agentic_ui/src/shared/ui/ai-elements/task.tsx) |
-| Settings → Research | [`agentic_ui/src/features/settings/components/profile_parts/ResearchTab.tsx`](../../magenticx/agentic_ui/src/features/settings/components/profile_parts/ResearchTab.tsx), `hooks/useResearchPreferences.ts`, `lib/researchDomains.ts`; API [`shared/lib/api/research.ts`](../../magenticx/agentic_ui/src/shared/lib/api/research.ts) |
 | Eval set | [`tests/agents/evals/deep_research/`](../../tests/agents/evals/deep_research/README.md) (offline parts tested by `tests/agents/test_deep_research_eval_grader.py`) |
 | Tests | `tests/agents/test_deep_research.py`, `tests/dialogue_bridge/inference/test_research_runs.py`, `tests/dialogue_bridge/agents/test_command_agents.py` |
-| UI tests | `tests/agentic_ui/deep-research-card.test.tsx`, `research-settings.test.tsx`, `composer-plus-menu.test.tsx`, `ask-user.test.tsx` |
+| UI tests | `tests/agentic_ui/deep-research-card.test.tsx`, `composer-plus-menu.test.tsx`, `ask-user.test.tsx` |

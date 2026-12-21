@@ -291,10 +291,6 @@
       "title": "Voz",
       "description": "Cómo suenan los agentes cuando te hablan."
     },
-    "research": {
-      "title": "Investigación",
-      "description": "Cómo la investigación a fondo elige sus fuentes y cuánto confía en ellas."
-    },
     "usage": {
       "title": "Uso",
       "description": "Uso de tokens y ejecuciones en todo el espacio de trabajo."
@@ -949,63 +945,5 @@
     "loadUsage": "No se pudo cargar el uso",
     "loadConversations": "No se pudieron cargar las conversaciones",
     "loadMore": "No se pudo cargar más"
-  },
-  "research": {
-    "loadFailed": "No se pudieron cargar tus ajustes de investigación.",
-    "saveFailed": "No se pudieron guardar tus ajustes de investigación",
-    "retry": "Reintentar",
-    "loading": "Cargando los ajustes de investigación",
-    "sources": {
-      "title": "Fuentes",
-      "description": "Qué sitios web puede buscar y leer la investigación a fondo."
-    },
-    "badge": {
-      "enforced": "Obligatorio"
-    },
-    "deny": {
-      "title": "No usar nunca estos sitios",
-      "description": "Las búsquedas los descartan y nunca se leen sus páginas."
-    },
-    "allow": {
-      "title": "Usar solo estos sitios",
-      "description": "Déjalo vacío para buscar en toda la web. Un sitio incluye sus subdominios."
-    },
-    "empty": "Aún no hay sitios.",
-    "placeholder": "example.com",
-    "add": "Añadir",
-    "addTo": "Añadir un sitio a «{{list}}»",
-    "remove": "Quitar {{domain}}",
-    "removeTitle": "¿Quitar {{domain}}?",
-    "removeDenyBody": "La investigación a fondo podrá buscarlo y leerlo de nuevo.",
-    "removeAllowBody": "La investigación a fondo dejará de limitarse a este sitio.",
-    "removeConfirm": "Quitar",
-    "error": {
-      "invalid": "Escribe un sitio como example.com.",
-      "duplicate": "Ya está en la lista.",
-      "full": "Una lista admite como máximo 200 sitios."
-    },
-    "defaults": {
-      "title": "Valores predeterminados",
-      "description": "Se usan cuando omites estas preguntas al empezar una investigación.",
-      "depth": "Profundidad",
-      "format": "Formato del informe"
-    },
-    "depth": {
-      "quick": "Rápida",
-      "standard": "Estándar",
-      "deep": "A fondo"
-    },
-    "formatShort": {
-      "executive_summary": "Resumen",
-      "annotated_bibliography": "Bibliografía",
-      "comparison_matrix": "Matriz",
-      "decision_memo": "Memorando"
-    },
-    "formatHint": {
-      "executive_summary": "Resumen ejecutivo: primero la respuesta, luego las pruebas.",
-      "annotated_bibliography": "Bibliografía comentada: cada fuente con lo que aporta.",
-      "comparison_matrix": "Matriz comparativa: las opciones lado a lado.",
-      "decision_memo": "Memorando de decisión: una recomendación, sus opciones y riesgos."
-    }
   }
 }

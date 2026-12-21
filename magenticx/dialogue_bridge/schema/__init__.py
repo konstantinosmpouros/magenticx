@@ -168,12 +168,6 @@ from schema.account.preferences import (
     UserPreferences,
     normalize_ui_language,
 )
-from schema.account.research import (
-    MAX_RESEARCH_DOMAINS,
-    ResearchPreferences,
-    normalize_research_domain,
-    stored_research_preferences,
-)
 from schema.automation.scheduled_tasks import (
     ScheduleKind,
     ScheduledTaskCreate,
@@ -550,10 +544,6 @@ __all__ = [
     "UiLanguage",
     "UiLanguageIn",
     "UiLanguageOut",
-    "MAX_RESEARCH_DOMAINS",
-    "ResearchPreferences",
-    "normalize_research_domain",
-    "stored_research_preferences",
     "normalize_ui_language",
     "ONBOARDING_LESSON_IDS",
     "ONBOARDING_LESSON_STATES",

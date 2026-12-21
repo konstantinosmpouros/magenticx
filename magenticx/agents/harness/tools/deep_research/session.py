@@ -4,9 +4,8 @@ A research is one answer of the ``deep-research-v1`` agent (``research_id`` =
 the run id). Everything its tools need is bound from the **run context**,
 never from the model: the owner, the conversation, the report a follow-up
 revises (``command_target.result_id``, a path under ``/conversation/output/``
-the bridge read from the replied answer's card events), the user's language
-(``locale``, for the session's fixed questions) and research preferences
-(``research_policy``: default depth and format, the deny/allow lists).
+the bridge read from the replied answer's card events) and the user's language
+(``locale``, for the session's fixed questions).
 
 The stages, and who moves them:
 
@@ -46,6 +45,7 @@ from collections import OrderedDict
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from typing import Any
+from urllib.parse import urlsplit
 
 from core.logging import get_logger
 from harness.agui.cards import write_card_event
@@ -59,7 +59,6 @@ from harness.agui.events import (
 from harness.conversation_files.paths import OUTPUT_PREFIX, InvalidPath, normalise
 from harness.middlewares.build_budget import BudgetedBuild
 from harness.tools.deep_research import labels
-from harness.tools.deep_research.policy import ResearchPolicy, parse_policy
 from harness.tools.deep_research.presets import (
     DEFAULT_DEPTH,
     DEFAULT_TEMPLATE,
@@ -69,7 +68,6 @@ from harness.tools.deep_research.presets import (
     normalise_template,
     research_budget,
 )
-from harness.tools.deep_research.domains import normalise_host
 
 logger = get_logger(__name__)
 
@@ -135,14 +133,23 @@ def call_urls(args: Mapping[str, Any]) -> list[str]:
     return found
 
 
+def display_host(url: str) -> str | None:
+    """A page's host for the card's log line ("Read eur-lex.europa.eu"): lowercase, no ``www.``."""
+    try:
+        host = urlsplit(url).hostname
+    except ValueError:
+        return None
+    if not host:
+        return None
+    return host[len("www."):] if host.startswith("www.") else host
+
+
 @dataclass
 class LedgerSource:
-    """One source the research was shown (by id): where it is from."""
+    """One source the research was shown (by id): its page, which the report may cite."""
 
     id: str
     url: str
-    host: str
-    title: str
 
 
 @dataclass
@@ -155,11 +162,6 @@ class ResearchSession(BudgetedBuild):
     lang: str = "en"
     #: The report a follow-up revises (from the bridge), checked before use.
     target_path: str | None = None
-    #: The user's defaults (Settings → Research), used when an answer is skipped.
-    default_depth: str = DEFAULT_DEPTH
-    default_template: str = DEFAULT_TEMPLATE
-    #: The user's source rules (enforced by ``ResearchPolicyMiddleware``).
-    policy: ResearchPolicy = field(default_factory=ResearchPolicy)
     depth: str = DEFAULT_DEPTH
     template: str = DEFAULT_TEMPLATE
     max_sources: int = 25
@@ -178,8 +180,6 @@ class ResearchSession(BudgetedBuild):
     #: Gathering calls that ran (searches and reads); the budget's ``tool_calls``.
     gather_ids: set[str] = field(default_factory=set)
     sources: dict[str, LedgerSource] = field(default_factory=dict)
-    #: Search hits the deny/allow lists dropped (the card's "Blocked n").
-    blocked: int = 0
     document_path: str | None = None
     #: Whether this run wrote the report (a follow-up that only answers in chat did not).
     edited: bool = False
@@ -204,11 +204,11 @@ class ResearchSession(BudgetedBuild):
     # -- budget ----------------------------------------------------------------
     def set_template(self, template: str) -> None:
         """Set the report format — called by the session's own tools only."""
-        self.template = normalise_template(template, self.default_template)
+        self.template = normalise_template(template, DEFAULT_TEMPLATE)
 
     def set_depth(self, depth: str) -> None:
         """Set the depth (and with it the limits) — called by the session's own tools only."""
-        self.depth = normalise_depth(depth, self.default_depth)
+        self.depth = normalise_depth(depth, DEFAULT_DEPTH)
         budget = research_budget(self.depth)
         self.limits = budget.limits
         self.max_sources = budget.max_sources
@@ -269,10 +269,7 @@ class ResearchSession(BudgetedBuild):
             source_id, url = source.get("id"), source.get("url")
             if not isinstance(source_id, str) or not isinstance(url, str) or source_id in self.sources:
                 continue
-            host = normalise_host(url) or ""
-            self.sources[source_id] = LedgerSource(
-                id=source_id, url=url, host=host, title=str(source.get("title") or "")[:200],
-            )
+            self.sources[source_id] = LedgerSource(id=source_id, url=url)
             new += 1
         return new
 
@@ -284,7 +281,7 @@ class ResearchSession(BudgetedBuild):
             text = "A search failed · continuing with what was found"
             kind = "error"
         elif kind == "read":
-            hosts = [h for h in (normalise_host(u) for u in call_urls(args)) if h]
+            hosts = [h for h in (display_host(u) for u in call_urls(args)) if h]
             where = ", ".join(dict.fromkeys(hosts)) or "a page"
             text = f"Read {where}"[:300]
         else:
@@ -450,8 +447,6 @@ class ResearchSession(BudgetedBuild):
         if self._plan_dirty and self.plan:
             value["plan"] = {"questions": [dict(q) for q in self.plan], **({"note": self.plan_note} if self.plan_note else {})}
             self._plan_dirty = False
-        if self.blocked:
-            value["blocked"] = self.blocked
         if self.exhausted_by:
             value["exhaustedBy"] = self.exhausted_by
         write_card_event(self.writer, RESEARCH_PROGRESS_EVENT_TYPE, value)
@@ -534,19 +529,14 @@ def research_session_for(context: Mapping[str, Any], *, gathering_tools: frozens
         if gathering_tools:
             session.gathering_tools = gathering_tools
         return session
-    policy = parse_policy(context)
     session = ResearchSession(
         run_id=str(run_id),
         owner_user_id=str(user_id),
         conversation_id=str(conversation_id),
         lang=labels.language_of(context.get("locale")),
-        policy=policy,
-        default_depth=policy.default_depth,
-        default_template=policy.default_template,
-        template=policy.default_template,
         gathering_tools=gathering_tools,
     )
-    session.set_depth(policy.default_depth)
+    session.set_depth(DEFAULT_DEPTH)
     target = context.get("command_target")
     target_path = session.report_path(target.get("result_id")) if isinstance(target, Mapping) else None
     if target_path is not None:
@@ -577,6 +567,7 @@ __all__ = [
     "ResearchSession",
     "call_query",
     "call_urls",
+    "display_host",
     "forget_research_session",
     "gathering_kind",
     "research_session_for",

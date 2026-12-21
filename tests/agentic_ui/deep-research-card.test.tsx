@@ -20,7 +20,7 @@ import { describe, expect, it, vi } from "vitest";
  *   sources", "· Partial" naming its budget, Open into the canvas;
  * - the details sheet: the Overview's gist, counts and open questions,
  *   the sources as the answer's Sources list (cited first with their
- *   number, no tiers), the blocked count, and the Activity log;
+ *   number, no tiers), and the Activity log;
  * - docked vs overlay: with room beside the chat the details dock in the
  *   chat's side slot (no dialog, no scrim), else they are the overlay sheet;
  *   closing a docked panel keeps the line being read in place;
@@ -72,7 +72,6 @@ const RUNNING = [
     stage: "reading",
     counters: counters(12, 18),
     progress: 0.45,
-    blocked: 2,
     documentPath: "/conversation/output/eu-ai-act.md",
     log: { ts: 1_700_000_010_000, text: "Reading eur-lex.europa.eu", kind: "read" },
   }),
@@ -103,7 +102,6 @@ describe("the research reducer", () => {
       depth: "standard",
       template: "executive_summary",
       progress: 0.45,
-      blocked: 2,
       documentPath: "/conversation/output/eu-ai-act.md",
       counters: counters(12, 18),
       limits: LIMITS,
@@ -324,8 +322,7 @@ describe("the details sheet", () => {
     expect(link).toHaveAttribute("href", SOURCE_B.url);
     expect(link).toHaveAttribute("target", "_blank");
     expect(link.getAttribute("rel")).toContain("noopener");
-    expect(within(sheet).getByTestId("research-blocked")).toHaveTextContent("2 blocked by your settings.");
-    expect(within(sheet).getByRole("button", { name: "Research settings" })).toBeInTheDocument();
+    expect(within(sheet).queryByText(/blocked/i)).toBeNull();
     fireEvent.click(within(sheet).getByRole("tab", { name: /Activity/ }));
     await waitFor(() => expect(within(sheet).getByTestId("research-activity-steps")).toBeInTheDocument());
     expect(within(sheet).getByText("Searching the AI Act's dates")).toBeInTheDocument();

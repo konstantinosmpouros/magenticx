@@ -20,7 +20,7 @@ What it has, on purpose, is small:
   sub-agents, no memory: nothing that acts on the world;
 * **a bounded loop** — :class:`BuildBudgetMiddleware` over the run's
   :class:`ResearchSession`, whose limits come from the depth the user chose
-  (``presets``), plus the ledger, source-policy and format middlewares
+  (``presets``), plus the ledger and format middlewares
   (``harness.middlewares.research``).
 
 Like the Workflow builder it is built with ``create_agent`` directly, keeping
@@ -32,7 +32,7 @@ agents.
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from typing import Any, List
+from typing import Any
 
 from deepagents import FilesystemPermission
 from langchain.agents import create_agent
@@ -49,7 +49,6 @@ from harness.middlewares.build_budget import BuildBudgetMiddleware
 from harness.middlewares.research import (
     ResearchFormatMiddleware,
     ResearchLedgerMiddleware,
-    ResearchPolicyMiddleware,
 )
 from harness.models.errors import ProviderKeyMissing
 from harness.models.slots import ModelSlot
@@ -165,11 +164,10 @@ class DeepResearchAgent(DeepAgent):
         )
         # Outermost first: the file middleware offloads a long result with its markers;
         # the ledger sees the stamped sources (outside SourcesMiddleware, which
-        # _run_middleware puts before ToolErrorMiddleware); the policy filters a result
-        # before any id is minted (inside it); the budget is innermost, as for the builder.
+        # _run_middleware puts before ToolErrorMiddleware); the budget is innermost, as for the builder.
         stack = self._run_middleware([
             files, ResearchLedgerMiddleware(session), self.tool_error_middleware(),
-            ResearchPolicyMiddleware(session), summarizer,
+            summarizer,
             ResearchFormatMiddleware(session, TEMPLATE_SECTIONS),
             BuildBudgetMiddleware(session),
         ])
@@ -180,7 +178,7 @@ class DeepResearchAgent(DeepAgent):
         tools = [*build_research_tools(session, files=self.conversation_files), *search]
         logger.info("deep_research_built", "Deep Research assembled", research_id=session.research_id,
                     search_tools=len(search), can_ask=session.can_ask, depth=session.depth,
-                    has_target=session.target_path is not None, policy_neutral=session.policy.neutral)
+                    has_target=session.target_path is not None)
         return create_agent(
             model=model,
             tools=tools,

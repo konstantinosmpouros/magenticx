@@ -38,6 +38,7 @@ from harness.agui.events import MAX_RESEARCH_OPEN_QUESTIONS, MAX_RESEARCH_PLAN_Q
 from harness.tools.ask_user.schema import MAX_OPTIONS, MAX_QUESTION_CHARS
 from harness.tools.ask_user.tool import ask_user_payload
 from harness.tools.deep_research import labels
+from harness.tools.deep_research.presets import DEFAULT_DEPTH, DEFAULT_TEMPLATE
 from harness.tools.deep_research.session import (
     CARD_TOOL_NAMES,
     CLARIFY_TOOL_NAME,
@@ -145,8 +146,8 @@ def apply_clarify_reply(session: ResearchSession, payload: Mapping[str, Any], re
     questions = list(payload.get("questions") or [])
     answers = _answers(reply)
     depth_id, format_id = questions[-2]["id"], questions[-1]["id"]
-    depth = labels.match_depth(_choices(answers.get(depth_id))) or session.default_depth
-    template = labels.match_format(_choices(answers.get(format_id))) or session.default_template
+    depth = labels.match_depth(_choices(answers.get(depth_id))) or DEFAULT_DEPTH
+    template = labels.match_format(_choices(answers.get(format_id))) or DEFAULT_TEMPLATE
     session.set_depth(depth)
     session.set_template(template)
     session.clarified = True

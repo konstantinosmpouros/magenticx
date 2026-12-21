@@ -110,7 +110,6 @@ export { searchWorkspace } from "./search";
 
 export { getUserPreferences, updateUserPreferences, getUiLanguage, setUiLanguage } from "./preferences";
 export { getOnboarding, updateOnboarding } from "./onboarding";
-export { getResearchPreferences, updateResearchPreferences } from "./research";
 
 export {
   getUsageSummary,

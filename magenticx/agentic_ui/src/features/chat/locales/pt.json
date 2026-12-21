@@ -1414,10 +1414,6 @@
       "close": "Fechar detalhes",
       "tabsLabel": "Detalhes da pesquisa",
       "sources": "Fontes",
-      "blockedLine_one": "{{count}} bloqueado pelas suas configurações.",
-      "blockedLine_many": "{{count}} bloqueados pelas suas configurações.",
-      "blockedLine_other": "{{count}} bloqueados pelas suas configurações.",
-      "blockedSettings": "Configurações de pesquisa",
       "citedAs": "Citado como [{{number}}] no relatório"
     },
     "line": {

@@ -54,7 +54,6 @@ class Transcript(BaseModel):
     exhausted_by: str | None = None
     counters: dict[str, float] = Field(default_factory=dict)
     limits: dict[str, float] = Field(default_factory=dict)
-    blocked: int = 0
     tool_calls: dict[str, int] = Field(default_factory=dict)
     tool_call_total: int = 0
     wall_seconds: float = 0.0

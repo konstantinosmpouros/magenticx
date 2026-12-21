@@ -9,8 +9,8 @@
  * One list for both places that show sources: an answer's Sources panel
  * (`AnswerSourcesPanel`) and Deep research's Sources tab (`ResearchDetails`).
  * Research adds only `meta` — a few words after the host on a row (the
- * report's citation number) — and its own `footer`; without
- * them the rows are exactly the answer panel's.
+ * report's citation number); without it the rows are exactly the answer
+ * panel's.
  */
 import { useTranslation } from "react-i18next";
 import { useId, useState, type ReactNode } from "react";
@@ -28,16 +28,7 @@ const MORE_VISIBLE = 8;
 /** Extra metadata for a row, after its host (research: "· [1]"); null for none. */
 export type SourceRowMeta = (source: CitationSource) => ReactNode;
 
-export function SourcesList({
-  sources,
-  meta,
-  footer,
-}: {
-  sources: AnswerSources;
-  meta?: SourceRowMeta;
-  /** Under the list (research: what the user's lists blocked). */
-  footer?: ReactNode;
-}) {
+export function SourcesList({ sources, meta }: { sources: AnswerSources; meta?: SourceRowMeta }) {
   const { t } = useTranslation("chat");
   const [expanded, setExpanded] = useState(false);
   // Two lists can be on screen at once (an answer's panel, a research's details).
@@ -47,15 +38,7 @@ export function SourcesList({
   const hidden = more.length - shownMore.length;
 
   if (!cited.length && !more.length) {
-    const none = <p className="px-2 text-sm text-muted-foreground">{t("sources.none")}</p>;
-    return footer ? (
-      <div className="space-y-6">
-        {none}
-        {footer}
-      </div>
-    ) : (
-      none
-    );
+    return <p className="px-2 text-sm text-muted-foreground">{t("sources.none")}</p>;
   }
   return (
     <div className="space-y-6">
@@ -79,7 +62,6 @@ export function SourcesList({
           ) : null}
         </section>
       ) : null}
-      {footer}
     </div>
   );
 }

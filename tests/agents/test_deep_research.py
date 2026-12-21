@@ -9,11 +9,7 @@ Pinned here:
   ``/conversation/output/``;
 * the depth presets and their clamp to the platform maxima; the fixed
   questions in seven languages, matched in any of them;
-* hostnames and domain matching (table-tested), and the source
-  policy read fail-closed from the run context (a readable deny list is never
-  dropped);
-* the policy filter: blocked pages dropped from JSON and ``Title:``/``URL:``
-  results, unknown shapes untouched, a read of a blocked URL refused;
+* the card's log names the host a read opened (``www.`` dropped);
 * the session: no search before the plan is started; ``research_clarify``
   sets depth and format from the fixed answers (defaults when skipped);
   ``research_plan`` starts, revises at most twice; ``research_finish`` checks
@@ -51,8 +47,6 @@ def m(agents_service):
         agents=importlib.import_module("utils.agents"),
         presets=importlib.import_module("harness.tools.deep_research.presets"),
         labels=importlib.import_module("harness.tools.deep_research.labels"),
-        domains=importlib.import_module("harness.tools.deep_research.domains"),
-        policy=importlib.import_module("harness.tools.deep_research.policy"),
         session=importlib.import_module("harness.tools.deep_research.session"),
         tool=importlib.import_module("harness.tools.deep_research.tool"),
         middleware=importlib.import_module("harness.middlewares.research"),
@@ -203,83 +197,17 @@ def test_the_locale_picks_the_language(m):
     assert m.labels.language_of("ja") == "en" and m.labels.language_of(None) == "en"
 
 
-# -- domains and policy -----------------------------------------------------------------
+# -- the card's log ----------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("value, expected", [
-    ("example.com", "example.com"),
-    ("WWW.Example.COM.", "example.com"),
-    ("https://user:pw@docs.example.com:8443/a?b", "docs.example.com"),
-    ("user@example.com", "example.com"),
-    ("bücher.de", "xn--bcher-kva.de"),
-    ("https://bücher.de/x", "xn--bcher-kva.de"),
-    ("192.168.1.1", None),
-    ("https://[::1]/", None),
-    ("localhost", None),
-    ("", None),
-    ("ftp://example.com", None),
-    ("exa mple.com", None),
-    ("-bad-.com", None),
-    (None, None),
+@pytest.mark.parametrize("url, expected", [
+    ("https://www.eur-lex.europa.eu/act", "eur-lex.europa.eu"),
+    ("https://user:pw@Docs.Example.com:8443/a?b", "docs.example.com"),
+    ("not a url", None),
+    ("https://[::1", None),
 ])
-def test_hosts_are_normalised(m, value, expected):
-    assert m.domains.normalise_host(value) == expected
-
-
-@pytest.mark.parametrize("host, domain, expected", [
-    ("eur-lex.europa.eu", "europa.eu", True),
-    ("europa.eu", "europa.eu", True),
-    ("evil-europa.eu", "europa.eu", False),
-    ("europa.eu.evil.com", "europa.eu", False),
-])
-def test_a_domain_covers_itself_and_its_subdomains_only(m, host, domain, expected):
-    assert m.domains.host_matches(host, domain) is expected
-
-
-def test_the_policy_is_read_fail_closed(m):
-    parse = m.policy.parse_policy
-    assert parse({}).neutral and parse({"research_policy": "x"}).neutral
-    good = parse({"research_policy": {"denyDomains": ["WWW.Bad.com", "bad.com", "1.2.3.4"],
-                                      "allowDomains": [], "defaultDepth": "deep",
-                                      "defaultTemplate": "decision_memo"}})
-    assert good.deny == ("bad.com",) and good.default_depth == "deep"
-    assert good.default_template == "decision_memo"
-    # A bad field elsewhere: neutral defaults, but the readable deny list stays.
-    broken = parse({"research_policy": {"denyDomains": ["bad.com"], "allowDomains": "yes"}})
-    assert broken.deny == ("bad.com",) and broken.allow == () and broken.default_depth == "standard"
-    allow = parse({"research_policy": {"denyDomains": ["x.gov"], "allowDomains": ["gov"]}})
-    assert allow.allow == () or allow.blocks_url("https://x.gov/")  # a bare TLD is not a domain
-    only = parse({"research_policy": {"denyDomains": ["bad.europa.eu"], "allowDomains": ["europa.eu"]}})
-    assert not only.blocks_url("https://ec.europa.eu/") and only.blocks_url("https://bad.europa.eu/a")
-    assert only.blocks_url("https://example.com/") and only.blocks_url("https://10.0.0.1/")
-
-
-def test_blocked_pages_are_dropped_from_known_shapes_only(m):
-    blocked = m.policy.parse_policy({"research_policy": {"denyDomains": ["bad.com"]}}).blocks_url
-    data = json.dumps({"results": [{"url": "https://bad.com/1", "title": "B"}, {"url": "https://ok.org/2", "title": "O"}]})
-    text, dropped = m.middleware.filter_text(data, blocked)
-    assert dropped == 1 and [r["url"] for r in json.loads(text)["results"]] == ["https://ok.org/2"]
-    tavily = "Title: B\nURL: https://www.bad.com/x\nContent: b\n\nTitle: O\nURL: https://ok.org/y\nContent: o\n"
-    text, dropped = m.middleware.filter_text(tavily, blocked)
-    assert dropped == 1 and "bad.com" not in text and "ok.org" in text
-    prose = "See [B](https://bad.com/z) for more."
-    assert m.middleware.filter_text(prose, blocked) == (prose, 0)  # unknown shape: untouched
-    blocks, dropped = m.middleware.filter_content([{"type": "text", "text": tavily}, {"type": "image"}], blocked)
-    assert dropped == 1 and blocks[1] == {"type": "image"}
-
-
-async def test_a_read_of_a_blocked_site_is_refused_before_it_is_sent(m):
-    session, _ = _session(m, research_policy={"denyDomains": ["bad.com"]})
-    middleware = m.middleware.ResearchPolicyMiddleware(session)
-    sent = []
-
-    async def handler(request):
-        sent.append(request)
-        return ToolMessage(content="page", tool_call_id="c1", name="web_extract")
-
-    request = SimpleNamespace(tool_call={"name": "web_extract", "id": "c1", "args": {"urls": ["https://sub.bad.com/p"]}})
-    result = await middleware.awrap_tool_call(request, handler)
-    assert result.status == "error" and sent == [] and session.blocked == 1
+def test_a_read_names_its_host(m, url, expected):
+    assert m.session.display_host(url) == expected
 
 
 # -- the session and its tools ----------------------------------------------------------
@@ -338,13 +266,13 @@ async def test_clarify_asks_the_models_questions_plus_depth_and_format(m, monkey
     assert stages[0] == ("waiting", "answers") and stages[-1][0] == "planning"
 
 
-async def test_a_skipped_clarify_uses_the_users_defaults(m, monkeypatch):
-    session, _ = _session(m, research_policy={"defaultDepth": "quick", "defaultTemplate": "decision_memo"})
+async def test_a_skipped_clarify_uses_the_session_defaults(m, monkeypatch):
+    session, _ = _session(m)
     tools = {t.name: t for t in m.tool.build_research_tools(session, files=FakeFiles())}
     monkeypatch.setattr(m.tool, "interrupt", lambda payload: {"answers": [], "skipped": True})
     await tools["research_clarify"].ainvoke({"type": "tool_call", "id": "k2", "name": "research_clarify",
                                              "args": {"questions": [{"question": "Why?"}]}})
-    assert session.depth == "quick" and session.template == "decision_memo"
+    assert session.depth == "standard" and session.template == "executive_summary"
 
 
 async def test_the_plan_starts_or_is_revised_at_most_twice(m, monkeypatch):
@@ -529,10 +457,8 @@ async def test_a_research_runs_from_questions_to_a_cited_report(m, monkeypatch):
     m.session.forget_research_session(run_id)
     agent = m.agents.AGENT_REGISTRY["deep-research-v1"].build(config={"context": {
         **_context(run_id), "model_overrides": {"main": "anthropic:claude-x"},
-        "research_policy": {"denyDomains": ["blocked.example"]},
     }})
-    results = ("Title: EU AI Act\nURL: https://eur-lex.europa.eu/act\nContent: The act.\n\n"
-               "Title: Spam\nURL: https://blocked.example/x\nContent: no.\n")
+    results = "Title: EU AI Act\nURL: https://eur-lex.europa.eu/act\nContent: The act.\n"
     agent.attach_tools([_search_tool(m, content=results)])
     files = FakeFiles()
     agent._conversation_files = files
@@ -573,11 +499,10 @@ async def test_a_research_runs_from_questions_to_a_cited_report(m, monkeypatch):
     stages = [p["stage"] for p in progress]
     assert stages[0] == "waiting" and "searching" in stages and stages[-1] == "done"
     assert progress[-1]["limits"]["toolCalls"] == 25 and progress[-1]["depth"] == "quick"
-    assert any(p.get("blocked") == 1 for p in progress)
     (report,) = [c["mx_card_event"]["value"] for c in cards if c["mx_card_event"]["name"] == "RESEARCH_REPORT"]
     assert report["status"] == "done" and report["citedCount"] == 1 and report["sourceCount"] == 1
     text = files.files["/conversation/output/ai-act.md"].decode()
-    assert "(https://eur-lex.europa.eu/act)" in text and "## Open questions" in text and "blocked.example" not in text
+    assert "(https://eur-lex.europa.eu/act)" in text and "## Open questions" in text
     assert state.values["messages"][-1].content.startswith("Done")
 
 

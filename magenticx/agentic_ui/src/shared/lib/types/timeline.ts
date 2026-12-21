@@ -470,8 +470,6 @@ export type ResearchBlock = {
   limits: ResearchLimits | null;
   depth: ResearchDepth | null;
   template: ResearchTemplate | null;
-  /** Search hits the user's deny / allow lists dropped. */
-  blocked: number;
   exhaustedBy: ResearchExhaustedBy | null;
   report: ResearchReport | null;
   /** The bridge cancelled the run after its pause outlived the limit (seconds waited). */

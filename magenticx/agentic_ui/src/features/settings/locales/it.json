@@ -291,10 +291,6 @@
       "title": "Voce",
       "description": "Come suonano gli agenti quando ti parlano."
     },
-    "research": {
-      "title": "Ricerca",
-      "description": "Come la ricerca approfondita sceglie le fonti e quanto si fida."
-    },
     "usage": {
       "title": "Utilizzo",
       "description": "Utilizzo di token ed esecuzioni in tutto lo spazio di lavoro."
@@ -949,63 +945,5 @@
     "loadUsage": "Caricamento dell'utilizzo non riuscito",
     "loadConversations": "Caricamento delle conversazioni non riuscito",
     "loadMore": "Caricamento di altri elementi non riuscito"
-  },
-  "research": {
-    "loadFailed": "Impossibile caricare le impostazioni di ricerca.",
-    "saveFailed": "Impossibile salvare le impostazioni di ricerca",
-    "retry": "Riprova",
-    "loading": "Caricamento impostazioni di ricerca",
-    "sources": {
-      "title": "Fonti",
-      "description": "Quali siti la ricerca approfondita può cercare e leggere."
-    },
-    "badge": {
-      "enforced": "Applicato"
-    },
-    "deny": {
-      "title": "Non usare mai questi siti",
-      "description": "Le ricerche li scartano e le loro pagine non vengono mai lette."
-    },
-    "allow": {
-      "title": "Usa solo questi siti",
-      "description": "Lascia vuoto per cercare in tutto il web. Un sito include i suoi sottodomini."
-    },
-    "empty": "Ancora nessun sito.",
-    "placeholder": "example.com",
-    "add": "Aggiungi",
-    "addTo": "Aggiungi un sito a «{{list}}»",
-    "remove": "Rimuovi {{domain}}",
-    "removeTitle": "Rimuovere {{domain}}?",
-    "removeDenyBody": "La ricerca approfondita potrà di nuovo cercarlo e leggerlo.",
-    "removeAllowBody": "La ricerca approfondita non si limiterà più a questo sito.",
-    "removeConfirm": "Rimuovi",
-    "error": {
-      "invalid": "Inserisci un sito come example.com.",
-      "duplicate": "È già nella lista.",
-      "full": "Una lista contiene al massimo 200 siti."
-    },
-    "defaults": {
-      "title": "Predefiniti",
-      "description": "Usati quando salti queste domande all'inizio di una ricerca.",
-      "depth": "Profondità",
-      "format": "Formato del report"
-    },
-    "depth": {
-      "quick": "Rapida",
-      "standard": "Standard",
-      "deep": "Approfondita"
-    },
-    "formatShort": {
-      "executive_summary": "Sintesi",
-      "annotated_bibliography": "Bibliografia",
-      "comparison_matrix": "Matrice",
-      "decision_memo": "Memo"
-    },
-    "formatHint": {
-      "executive_summary": "Sintesi: prima la risposta, poi le prove.",
-      "annotated_bibliography": "Bibliografia commentata: ogni fonte con il suo contributo.",
-      "comparison_matrix": "Matrice di confronto: le opzioni affiancate.",
-      "decision_memo": "Memo decisionale: una raccomandazione, le opzioni e i rischi."
-    }
   }
 }

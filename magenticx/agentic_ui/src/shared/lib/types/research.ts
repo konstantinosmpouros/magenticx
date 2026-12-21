@@ -1,6 +1,3 @@
-import type { z } from "zod";
-import type { ResearchPreferencesSchema } from "../schemas";
-
 // ------------------------------------------------------
 // Deep research (plan 06)
 // ------------------------------------------------------
@@ -15,11 +12,3 @@ export type ResearchCardRef = {
   documentPath: string | null;
   title: string | null;
 };
-
-/**
- * The user's research preferences (Settings → Research, plan 06): the deny
- * and allow lists are **enforced** by the agents service on every search and
- * read; the defaults answer the depth and format questions when the user
- * skips them.
- */
-export type ResearchPreferences = z.infer<typeof ResearchPreferencesSchema>;

@@ -380,7 +380,6 @@ export const ResearchProgressPayloadSchema = z.object({
   limits: ResearchLimitsSchema,
   depth: z.enum(RESEARCH_DEPTHS).nullish(),
   template: z.enum(RESEARCH_TEMPLATES).nullish(),
-  blocked: z.number().int().min(0).nullish(),
   exhaustedBy: z.enum(RESEARCH_EXHAUSTED_BY).nullish(),
   progress: z.number().min(0).max(1),
 });

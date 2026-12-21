@@ -2788,22 +2788,6 @@ export const UiLanguageStateSchema = z.object({
   uiLanguage: z.enum(["en", "el", "de", "es", "fr", "it", "pt"]).nullable().catch(null),
 });
 
-// ------------------------------------------------------
-// Settings → Research (plan 06): the user's source policy for Deep research
-// ------------------------------------------------------
-/** At most this many domains per list, this long each (the bridge's own limits). */
-export const RESEARCH_DOMAIN_LIST_MAX = 200;
-export const RESEARCH_DOMAIN_MAX = 253;
-
-export const ResearchPreferencesSchema = z.object({
-  denyDomains: z.array(z.string().max(RESEARCH_DOMAIN_MAX)).max(RESEARCH_DOMAIN_LIST_MAX).catch([]),
-  allowDomains: z.array(z.string().max(RESEARCH_DOMAIN_MAX)).max(RESEARCH_DOMAIN_LIST_MAX).catch([]),
-  defaultDepth: z.enum(["quick", "standard", "deep"]).catch("standard"),
-  defaultTemplate: z
-    .enum(["executive_summary", "annotated_bibliography", "comparison_matrix", "decision_memo"])
-    .catch("executive_summary"),
-});
-
 export const OnboardingStateSchema = z.object({
   lessons: z
     .record(z.string(), z.unknown())

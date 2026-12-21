@@ -1366,9 +1366,6 @@
       "close": "Close details",
       "tabsLabel": "Research details",
       "sources": "Sources",
-      "blockedLine_one": "{{count}} blocked by your settings.",
-      "blockedLine_other": "{{count}} blocked by your settings.",
-      "blockedSettings": "Research settings",
       "citedAs": "Cited as [{{number}}] in the report"
     },
     "line": {

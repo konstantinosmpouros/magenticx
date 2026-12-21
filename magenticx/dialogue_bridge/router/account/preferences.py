@@ -1,6 +1,6 @@
 """User preferences routes (``/v1/preferences``): the settings document, the
-last approval mode, the "Get started" checklist (onboarding), the interface
-language (plan 54) and the research source rules (plan 06)."""
+last approval mode, the "Get started" checklist (onboarding) and the interface
+language (plan 54)."""
 from fastapi import APIRouter, Depends, status
 from core.logging import get_logger, set_context
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -10,8 +10,6 @@ from core.database import get_db
 from core.security.rate_limit import (
     onboarding_read_rate_limit,
     onboarding_write_rate_limit,
-    research_prefs_read_rate_limit,
-    research_prefs_write_rate_limit,
     ui_language_read_rate_limit,
     ui_language_write_rate_limit,
 )
@@ -20,7 +18,6 @@ from schema import (
     ApprovalModeOut,
     OnboardingPatch,
     OnboardingState,
-    ResearchPreferences,
     UiLanguageIn,
     UiLanguageOut,
     UserPreferences,
@@ -28,10 +25,8 @@ from schema import (
 from engine.account.onboarding import apply_onboarding_patch, load_onboarding
 from engine.account.preferences import (
     load_preferences,
-    load_research_preferences,
     load_ui_language,
     save_preferences,
-    set_research_preferences,
     set_ui_language,
 )
 from engine.agents.approval_modes import last_mode, set_last_mode
@@ -193,48 +188,3 @@ async def upsert_user_preferences(
         voice_mode_voice=saved.voiceModeVoice,
     )
     return saved
-
-
-@router.get("/{user_id}/research", response_model=ResearchPreferences, status_code=status.HTTP_200_OK)
-async def get_research_preferences(
-    user_id: str,
-    _: AuthUser = Depends(validate_userId),
-    _rl0: None = Depends(research_prefs_read_rate_limit),
-    db: AsyncSession = Depends(get_db),
-) -> ResearchPreferences:
-    """Settings → Research: the domains Deep Research never or only uses, and its defaults."""
-    set_context(user_id=user_id)
-    return await load_research_preferences(db, user_id)
-
-
-@router.put(
-    "/{user_id}/research",
-    response_model=ResearchPreferences,
-    status_code=status.HTTP_200_OK,
-    dependencies=[Depends(require_csrf_protection)],
-)
-async def put_research_preferences(
-    user_id: str,
-    payload: ResearchPreferences,
-    _: AuthUser = Depends(validate_userId),
-    _rl0: None = Depends(research_prefs_write_rate_limit),
-    db: AsyncSession = Depends(get_db),
-) -> ResearchPreferences:
-    """Replace the research preferences; the body comes back normalised (hostnames only).
-
-    Its own route rather than a field of the full-replace PUT, so a client that
-    omits the field (an older cached UI) can never wipe a deny list.
-    """
-    set_context(user_id=user_id)
-    stored = await set_research_preferences(db, user_id, payload)
-    await db.commit()
-    # Counts only: the domains a person blocks are their own business.
-    logger.info(
-        "research_preferences_set",
-        "Saved the research preferences",
-        deny_count=len(stored.denyDomains),
-        allow_count=len(stored.allowDomains),
-        default_depth=stored.defaultDepth,
-        default_template=stored.defaultTemplate,
-    )
-    return stored

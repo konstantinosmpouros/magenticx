@@ -705,7 +705,7 @@
     },
     "ResearchProgressEvent": {
       "additionalProperties": false,
-      "description": "The research card's progress (``RESEARCH_PROGRESS``).\n\nSent at every stage change, plan change and gathering call (log-only\nupdates at most every 2 s). ``waitingFor`` says what a ``waiting`` card\nwaits on; ``documentPath`` appears once the report file exists, so the\nbridge can capture it even when the run is stopped. ``blocked`` counts\nthe search hits the user's deny/allow lists dropped.",
+      "description": "The research card's progress (``RESEARCH_PROGRESS``).\n\nSent at every stage change, plan change and gathering call (log-only\nupdates at most every 2 s). ``waitingFor`` says what a ``waiting`` card\nwaits on; ``documentPath`` appears once the report file exists, so the\nbridge can capture it even when the run is stopped.",
       "properties": {
         "researchId": {
           "maxLength": 64,
@@ -830,19 +830,6 @@
           ],
           "default": null,
           "title": "Template"
-        },
-        "blocked": {
-          "anyOf": [
-            {
-              "minimum": 0,
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Blocked"
         },
         "exhaustedBy": {
           "anyOf": [

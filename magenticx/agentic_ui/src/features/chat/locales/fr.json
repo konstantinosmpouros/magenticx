@@ -1414,10 +1414,6 @@
       "close": "Fermer les détails",
       "tabsLabel": "Détails de la recherche",
       "sources": "Sources",
-      "blockedLine_one": "{{count}} bloqué par vos paramètres.",
-      "blockedLine_many": "{{count}} bloqués par vos paramètres.",
-      "blockedLine_other": "{{count}} bloqués par vos paramètres.",
-      "blockedSettings": "Paramètres de recherche",
       "citedAs": "Cité comme [{{number}}] dans le rapport"
     },
     "line": {
