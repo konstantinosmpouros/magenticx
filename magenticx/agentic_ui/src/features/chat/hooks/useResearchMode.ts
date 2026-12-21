@@ -23,14 +23,16 @@ export function useResearchMode(mode: ResearchMode, args: AgentCommandModeArgs):
   const { t } = useTranslation("chat");
   const config = useMemo<AgentCommandConfig<ResearchCardRef>>(() => {
     const name = mode === "deep" ? t("research.mode.deep") : t("research.mode.research");
+    const ask = mode === "deep" ? t("deepResearch.askDeep") : t("deepResearch.ask");
     return {
       ...researchCommandSpec(mode),
       // The stored card events, or the live answer's folded card — this mode's answers only.
       cardOf: messageResearchIn(mode),
       icon: RESEARCH_MODE_ICONS[mode],
       armedLabel: name,
-      armedPlaceholder: mode === "deep" ? t("deepResearch.askDeep") : t("deepResearch.ask"),
-      followUpPlaceholder: () => t("deepResearch.followUp"),
+      armedPlaceholder: ask,
+      // "Ask for changes to the report" only once there is a report; before it, the mode's own ask.
+      followUpPlaceholder: (target) => (target.resultId ? t("deepResearch.followUp") : ask),
       menuLabel: name,
       menuAriaLabel: mode === "deep" ? t("composer.plus.deepResearchAria") : t("composer.plus.researchAria"),
       availableAfter: t("workflowBuilder.availableAfter"),

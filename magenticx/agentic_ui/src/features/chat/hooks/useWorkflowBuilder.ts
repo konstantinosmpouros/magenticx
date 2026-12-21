@@ -51,7 +51,7 @@ export function useWorkflowBuilder(args: AgentCommandModeArgs): WorkflowBuilderM
       icon: WorkflowIcon,
       armedLabel: t("workflowBuilder.name"),
       armedPlaceholder: t("workflowBuilder.describe"),
-      followUpPlaceholder: (agent) => t("workflowBuilder.askAgent", { agent }),
+      followUpPlaceholder: (target) => t("workflowBuilder.askAgent", { agent: target.agentName }),
       menuLabel: t("composer.plus.workflow"),
       menuAriaLabel: t("composer.plus.workflowAria"),
       availableAfter: t("workflowBuilder.availableAfter"),

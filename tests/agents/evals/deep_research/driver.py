@@ -48,6 +48,7 @@ from harness.tools.ask_user import is_ask_user_interrupt, resume_value
 from harness.tools.deep_research import labels
 from harness.tools.deep_research.session import forget_research_session, research_session_for
 from utils.agents import AGENT_REGISTRY
+import deep_agents.deep_research.agent as research_agent
 
 logger = get_logger(__name__)
 
@@ -103,9 +104,18 @@ async def _keep_nowhere(self: SourcesMiddleware, sources: Any) -> None:
     return None
 
 
+def _uncounted_start(**_: Any) -> Callable[[], Any]:
+    """The eval has no bridge to count hourly starts with: every start is allowed."""
+    async def count_start() -> None:
+        return None
+    return count_start
+
+
 def keep_sources_in_the_run() -> None:
-    """Turn the conversation source store off for this process (the eval has no database)."""
+    """Turn the conversation source store off for this process (the eval has no database),
+    and the bridge's hourly start count with it (there is no bridge either)."""
     SourcesMiddleware._keep = _keep_nowhere  # type: ignore[method-assign]
+    research_agent.research_start_counter = _uncounted_start
 
 
 @dataclass

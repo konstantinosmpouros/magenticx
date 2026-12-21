@@ -864,7 +864,9 @@
     "previous": "Pergunta anterior",
     "back": "Voltar",
     "sending": "Enviando…",
-    "next": "Próxima"
+    "next": "Próxima",
+    "required": "Precisa da sua resposta",
+    "pausedRequired": "Está em pausa até responder."
   },
   "queue": {
     "hintCommand": "Enviado quando esta resposta terminar",
@@ -1320,27 +1322,20 @@
   "research": {
     "status": {
       "running": "A pesquisar…",
-      "waiting": "À sua espera",
       "updating": "A atualizar…",
       "done": "Relatório pronto",
       "partial": "Relatório parcial",
       "stopped": "Parada",
-      "expired": "O plano expirou",
       "failed": "Falhou",
       "answered": "Respondida no chat"
     },
     "stage": {
-      "clarifying": "A fazer algumas perguntas",
-      "waiting": "Em espera",
-      "planning": "A preparar um plano",
       "searching": "A pesquisar na web",
       "reading": "A ler fontes",
       "writing": "A escrever o relatório",
       "done": "Concluído",
       "failed": "Falhou"
     },
-    "waitingAnswers": "À espera das suas respostas",
-    "waitingPlan": "À espera que inicie o plano",
     "writingAfterBudget": "{{reason}} · a escrever o relatório",
     "exhausted": {
       "sources": "Limite de fontes atingido",
@@ -1406,7 +1401,6 @@
     "line": {
       "stoppedKept": "Parada · rascunho guardado",
       "stoppedNothing": "Parada antes de escrever um relatório",
-      "expired": "O plano expirou — envie de novo",
       "failed": "Falhou antes de escrever um relatório",
       "answered": "Respondida no chat, sem relatório"
     },
@@ -1428,5 +1422,8 @@
   },
   "sideDock": {
     "label": "Painel lateral"
-  }
+  },
+  "pauseExpired_one": "Esperou {{count}} minuto pela sua resposta e foi fechada. Envie a sua mensagem novamente para continuar.",
+  "pauseExpired_many": "Esperou {{count}} minutos pela sua resposta e foi fechada. Envie a sua mensagem novamente para continuar.",
+  "pauseExpired_other": "Esperou {{count}} minutos pela sua resposta e foi fechada. Envie a sua mensagem novamente para continuar."
 }

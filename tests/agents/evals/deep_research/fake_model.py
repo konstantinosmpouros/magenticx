@@ -48,7 +48,8 @@ def scripted_model_for(case: EvalCase) -> ScriptedModel:
     path = report_path(case)
     return ScriptedModel(responses=[
         _call("research_clarify", questions=[{"question": "Which angle matters most?", "options": ["Overview"]}]),
-        _call("research_plan", title=case.id, questions=["What is known?", "What is open?"], scope="Dry run"),
+        _call("research_plan", topic=case.question, title=case.id,
+              questions=["What is known so far?", "What is still open?"], scope="Dry run"),
         _call("web_search", query=case.question),
         _call("research_note", text="Read the canned pages", question_id="p1", status="done"),
         _call("write_file", file_path=path, content=_report(case)),

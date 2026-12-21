@@ -57,6 +57,8 @@ export type AskUserQuestion = {
   question: string;
   options: string[];
   multiple: boolean;
+  /** The agent cannot go on without the answer (what to research at all): it cannot be skipped. */
+  required: boolean;
 };
 
 /**
@@ -403,15 +405,12 @@ export type WorkflowBuildBlock = {
 
 /** Where a Deep research run is (plan 06, `RESEARCH_PROGRESS.stage`). */
 export type ResearchStage =
-  | "clarifying"
-  | "waiting"
-  | "planning"
   | "searching"
   | "reading"
   | "writing"
   | "done"
   | "failed";
-export type ResearchLogKind = "clarify" | "plan" | "search" | "read" | "note" | "write" | "budget" | "error";
+export type ResearchLogKind = "plan" | "search" | "read" | "note" | "write" | "budget" | "error";
 /** Research (the standard budget) or Deep research (the larger one): set by the run's command. */
 export type ResearchMode = "research" | "deep";
 /** Which budget ended the gathering (the report is then `partial`). */
@@ -446,20 +445,19 @@ export type ResearchReport = {
 };
 
 /**
- * One Deep research run in an answer (plan 06 §5): ONE card. Opened at the
- * first `RESEARCH_PROGRESS` and updated in place by the rest — the last
- * stage, progress, counters and plan, every log line in order (the newest
- * 200) — then given its report by
- * `RESEARCH_REPORT`, when the card becomes the report tile. A pause that
- * outlived its limit (`BRIDGE_RUN_EXPIRED`) marks it `expired`. Replayed
- * from the answer's raw events.
+ * One Deep research run in an answer (plan 06 §5): ONE card. It exists only
+ * from the research's start (the plan started): the conversation before it
+ * sends no card event. Opened at the first `RESEARCH_PROGRESS` and updated in
+ * place by the rest — the last stage, progress, counters and plan, every log
+ * line in order (the newest 200) — then given its report by
+ * `RESEARCH_REPORT`, when the card becomes the report tile. Replayed from the
+ * answer's raw events.
  */
 export type ResearchBlock = {
   kind: "research";
   id: string;
   researchId: string;
   stage: ResearchStage;
-  waitingFor: "answers" | "plan" | null;
   documentPath: string | null;
   title: string | null;
   progress: number;
@@ -471,8 +469,6 @@ export type ResearchBlock = {
   mode: ResearchMode | null;
   exhaustedBy: ResearchExhaustedBy | null;
   report: ResearchReport | null;
-  /** The bridge cancelled the run after its pause outlived the limit (seconds waited). */
-  expiredAfter: number | null;
 };
 
 /**
@@ -694,6 +690,11 @@ export type RunTimeline = {
   terminalStatus?: TimelineTerminalStatus;
   /** The run's working time, from its events; absent on hand-built timelines. */
   timing?: RunTiming;
+  /**
+   * The bridge cancelled the run because a question to the user waited past its
+   * command's limit (`BRIDGE_RUN_EXPIRED`): the seconds it waited. The answer says so.
+   */
+  pauseExpiredAfter?: number;
   lastSeq: number;
   fold: TimelineFoldIndexes;
 };

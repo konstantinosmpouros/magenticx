@@ -200,7 +200,7 @@ from schema.conversations.search import (
 )
 from schema.account.account import AccountDeletionRequest, AccountDeletionStatus, InterestsUpdate, ProfileUpdate
 from schema.documents.canvas_edit import CanvasEditIn, CanvasEditOut, CanvasEditPreset
-from schema.agents.commands import CommandInvocation, CommandListResponse, CommandOut
+from schema.agents.commands import CommandInvocation, CommandListResponse, CommandOut, CommandStartIn
 from schema.account.export import (
     ExportStatus,
     ExportTokenRequest,
@@ -414,6 +414,7 @@ __all__ = [
     "CommandInvocation",
     "CommandListResponse",
     "CommandOut",
+    "CommandStartIn",
     "AccountDeletionRequest",
     "AccountDeletionStatus",
     "ProfileUpdate",

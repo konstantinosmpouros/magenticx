@@ -54,7 +54,6 @@ const EMPTY = "text-[12.5px] text-muted-foreground";
 const timeOf = (ts: number): string => formatTime(ts, { hour: "2-digit", minute: "2-digit", second: "2-digit" });
 
 const LOG_DOT: Record<ResearchLogKind, string> = {
-  clarify: "border-muted-foreground",
   plan: "border-primary",
   search: "border-primary",
   read: "border-success",

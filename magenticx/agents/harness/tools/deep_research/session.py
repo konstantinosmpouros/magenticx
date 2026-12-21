@@ -9,15 +9,11 @@ came from (``agent_command``: ``research`` or ``deep-research``, which sets
 the mode and so the budget) and the user's language (``locale``, for the
 session's fixed questions).
 
-The stages, and who moves them:
+Before the plan starts there is no research: clarifying questions, any
+back-and-forth and the plan proposal are an ordinary conversation — no card
+events, no budget spent. The card's stages, from the start on:
 
 ==============  ==========================================================
-``clarifying``  ``research_clarify`` asks the model's drill-down questions
-                (optional: a clear question goes straight to the plan)
-``waiting``     the run is paused on the user (``waitingFor``: ``answers``
-                or ``plan``); the wall clock is stopped
-``planning``    the answers are in; the model drafts the plan
-                (``research_plan``), which pauses on a light confirm
 ``searching``   the plan is started; web searches run
 ``reading``     a page read (extract / crawl) runs
 ``writing``     the report is being written, or a budget was reached and
@@ -97,10 +93,7 @@ _EXHAUSTED_TEXT = {
     "time": "Time budget reached · writing the report",
     "tokens": "Token budget reached · writing the report",
 }
-_PROGRESS = {
-    "clarifying": 0.03, "planning": 0.08, "searching": 0.12, "reading": 0.12, "writing": 0.85,
-    "done": 1.0, "failed": 1.0,
-}
+_PROGRESS = {"searching": 0.12, "reading": 0.12, "writing": 0.85, "done": 1.0, "failed": 1.0}
 #: Words that make a tool a page read rather than a search (Tavily, Brave, Exa, Firecrawl …).
 _READ_WORDS = ("extract", "crawl", "fetch", "read", "scrape", "map", "browse", "content", "page")
 _QUERY_KEYS = ("query", "q", "search_query", "queries", "question", "prompt", "text")
@@ -164,11 +157,12 @@ class ResearchSession(BudgetedBuild):
     lang: str = "en"
     #: The report a follow-up revises (from the bridge), checked before use.
     target_path: str | None = None
+    #: The command the run answers (``research`` / ``deep-research``; empty when unknown).
+    command: str = ""
     #: ``research`` or ``deep``: the run's budget, from its command (``presets``).
     mode: str = DEFAULT_MODE
     max_sources: int = 25
-    stage: str = "clarifying"
-    waiting_for: str | None = None
+    stage: str = "searching"
     title: str = ""
     plan: list[dict[str, str]] = field(default_factory=list)
     plan_note: str = ""
@@ -257,6 +251,24 @@ class ResearchSession(BudgetedBuild):
             return "Propose the plan with research_plan first; searching starts once the user starts it."
         return None
 
+    def writing_allowed(self, path: object) -> str | None:
+        """Why the report may not be written yet (``None`` = it may).
+
+        No report without research: a new one is written only once the plan
+        has started and at least one source was read. A follow-up may revise
+        the report it continues at any time.
+        """
+        resolved = self.report_path(path)
+        if resolved is not None and resolved == self.target_path:
+            return None
+        if not self.plan_started:
+            return ("There is no research yet, so there is nothing to write. If the user has not said what to "
+                    "research, ask them in the chat; otherwise propose the plan with research_plan.")
+        if not self.sources:
+            return ("No source has been read yet: search and read first. Write the report only from sources "
+                    "you read.")
+        return None
+
     def record_sources(self, sources: list[Mapping[str, Any]]) -> int:
         """Add a result's sources to the ledger; the number that were new."""
         new = 0
@@ -300,10 +312,20 @@ class ResearchSession(BudgetedBuild):
         self._plan_dirty = True
 
     def start_plan(self, note: str = "") -> None:
-        """The user started the plan: searching may begin (and the first question is active)."""
+        """The user started the plan: the research begins (and the first question is active).
+
+        Everything before it was an ordinary conversation, so the budget starts
+        here: the clock, the output tokens and the run's call cap are counted
+        from the start, and the card appears with it (:attr:`quiet`).
+        """
         if note:
             self.plan_note = " ".join(note.split())[:500]
         self.plan_started = True
+        self.active_seconds = 0.0
+        if self.leg_started is not None:
+            self.leg_started = time.monotonic()
+        self.output_tokens = 0
+        self.call_ids.clear()
         if self.plan and all(q["status"] == "pending" for q in self.plan):
             self.plan[0]["status"] = "active"
         self._plan_dirty = True
@@ -391,22 +413,23 @@ class ResearchSession(BudgetedBuild):
                 self.elapsed() / max(1.0, limits.max_seconds),
             )
             return round(min(0.8, 0.12 + 0.68 * share), 3)
-        if self.stage == "waiting":
-            return 0.1 if self.waiting_for == "plan" else 0.05
         return _PROGRESS.get(self.stage, 0.0)
 
     @property
     def quiet(self) -> bool:
-        """A follow-up that has neither planned nor written (yet): no card events."""
-        return self.target_path is not None and not self.plan and not self.edited and not self.clarified
+        """No research yet: no card events until the plan starts (or a follow-up revises its report).
+
+        Clarifying, any back-and-forth and the plan proposal are an ordinary
+        conversation; the card appears the moment the research really begins.
+        """
+        return not (self.plan_started or (self.target_path is not None and self.edited))
 
     def emit(self, stage: str | None = None, text: str | None = None, *, kind: str = "note",
-             waiting_for: str | None = None, force: bool = False) -> None:
+             force: bool = False) -> None:
         """A ``RESEARCH_PROGRESS`` event (see the module docstring for the throttle)."""
-        changed = stage is not None and (stage != self.stage or waiting_for != self.waiting_for)
+        changed = stage is not None and stage != self.stage
         if stage is not None:
             self.stage = stage
-            self.waiting_for = waiting_for if stage == "waiting" else None
         log = {"ts": int(time.time() * 1000), "text": " ".join(text.split())[:300], "kind": kind} if text else None
         if self.quiet:
             return
@@ -427,8 +450,6 @@ class ResearchSession(BudgetedBuild):
                        "seconds": int(self.limits.max_seconds), "outputTokens": self.limits.max_output_tokens},
             "progress": self.progress(),
         }
-        if self.waiting_for:
-            value["waitingFor"] = self.waiting_for
         if self.title:
             value["title"] = self.title
         if self.document_path:
@@ -447,15 +468,6 @@ class ResearchSession(BudgetedBuild):
     async def on_ask(self) -> None:
         """The pausing tools announce themselves (they know what they ask)."""
         return None
-
-    def must_ask_first(self) -> bool:
-        """A new research that can ask must ask something (questions or its plan) before it may end."""
-        return (self.can_ask and not self.clarified and not self.plan and self.target_path is None
-                and self.document_path is None)
-
-    def opening_questions(self) -> list[dict[str, Any]]:
-        """Generic drill-down questions, for a research that would end without asking anything."""
-        return labels.opening_questions(self.lang)
 
     async def _report_text(self) -> str | None:
         if self.document_path is None or self.read_report is None:
@@ -527,6 +539,7 @@ def research_session_for(context: Mapping[str, Any], *, gathering_tools: frozens
         owner_user_id=str(user_id),
         conversation_id=str(conversation_id),
         lang=labels.language_of(context.get("locale")),
+        command=str(context.get("agent_command") or ""),
         mode=mode_of_command(context.get("agent_command")),
         gathering_tools=gathering_tools,
     )

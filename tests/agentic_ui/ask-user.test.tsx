@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { splitWorkedBlocks } from "@/features/chat/lib/workedRow";
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -33,14 +34,15 @@ import type { ThinkingBlock, TimelineHitlApproval } from "@/shared/lib/types";
 type Event = Record<string, unknown>;
 
 const QUESTIONS = [
-  { id: "q1", question: "Which market?", options: ["Greece", "Cyprus", "Both"], multiple: false },
+  { id: "q1", question: "Which market?", options: ["Greece", "Cyprus", "Both"], multiple: false, required: false },
   {
     id: "q2",
     question: "Which channels matter?",
     options: ["Email", "SMS", "Push"],
     multiple: true,
+    required: false,
   },
-  { id: "q3", question: "Anything else we should know?", options: [], multiple: false },
+  { id: "q3", question: "Anything else we should know?", options: [], multiple: false, required: false },
 ];
 
 const askContent = (questions: unknown[] = QUESTIONS, id = "int-ask") => ({
@@ -99,7 +101,7 @@ describe("ask_user parsing", () => {
         { question: "  Pick one  ", options: [" a ", "", "a", "b", "c", "d", "e", "f", "g"] },
         { id: "q2", question: "   ", options: ["x"] },
         "not a question",
-        { id: "dup", question: "Open?", options: [], multiple: true },
+        { id: "dup", question: "Open?", options: [], multiple: true, required: false },
         { id: "dup", question: "Third", options: ["y"] },
         { id: "q9", question: "Fourth" },
         { question: "Fifth", options: ["z"] },
@@ -107,13 +109,13 @@ describe("ask_user parsing", () => {
       ]),
     );
     expect(questions).toEqual([
-      { id: "q1", question: "Pick one", options: ["a", "b", "c", "d", "e", "f"], multiple: false },
+      { id: "q1", question: "Pick one", options: ["a", "b", "c", "d", "e", "f"], multiple: false, required: false },
       // `multiple` without options to pick means nothing.
-      { id: "dup", question: "Open?", options: [], multiple: false },
-      { id: "q3", question: "Third", options: ["y"], multiple: false },
-      { id: "q9", question: "Fourth", options: [], multiple: false },
+      { id: "dup", question: "Open?", options: [], multiple: false, required: false },
+      { id: "q3", question: "Third", options: ["y"], multiple: false, required: false },
+      { id: "q9", question: "Fourth", options: [], multiple: false, required: false },
       // Five at most (Deep research's three plus depth and format, plan 06).
-      { id: "q5", question: "Fifth", options: ["z"], multiple: false },
+      { id: "q5", question: "Fifth", options: ["z"], multiple: false, required: false },
     ]);
   });
 
@@ -157,12 +159,16 @@ describe("ask_user in the timeline", () => {
     expect(pendingTimelineInterrupts(state).map((interrupt) => interrupt.id)).toEqual(["int-ask"]);
   });
 
-  it("never binds to another tool's unfinished step", () => {
-    const state = fold([thought("let me check"), toolStart("t1", "ls"), askInterrupt()]);
-    const block = state.blocks[0] as ThinkingBlock;
-    const tool = block.items.find((item) => item.kind === "tool");
+  it("never binds to another tool's unfinished step, and gets a block of its own", () => {
+    const state = fold([thought("let me check"), toolStart("t1", "ls"), askInterrupt(), thought("thanks")]);
+    const [work, asked, after] = state.blocks as ThinkingBlock[];
+    const tool = work.items.find((item) => item.kind === "tool");
     expect(tool && "approval" in tool ? tool.approval : undefined).toBeUndefined();
-    expect(block.items.filter((item) => item.kind === "hitl")).toHaveLength(1);
+    expect(work.items.some((item) => item.kind === "hitl")).toBe(false);
+    // The question and its answer are the conversation: their own block, never folded into the agent's work.
+    expect(asked.items.map((item) => item.kind)).toEqual(["hitl"]);
+    expect(after.items.map((item) => item.kind)).toEqual(["thought"]);
+    expect(splitWorkedBlocks(state.blocks)).toEqual({ steps: [0, 2], final: [1] });
   });
 
   it("stores the answers on resolution", () => {
@@ -304,6 +310,17 @@ describe("AskUserTakeover", () => {
       "Question 1", "Question 2", "Question 3", "Question 4", "Question 5",
     ]);
     expect(steps[0]).toHaveAttribute("aria-current", "step");
+  });
+
+  it("offers no skip for a question the agent cannot go on without", async () => {
+    const onResolve = vi.fn().mockResolvedValue(undefined);
+    renderPanel(onResolve, [{ id: "q1", question: "What should I research?", options: [], required: true }]);
+    expect(screen.queryByRole("button", { name: /skip/i })).toBeNull();
+    expect(screen.getByTestId("ask-user-required")).toHaveTextContent("Needs your answer");
+    const send = screen.getByRole("button", { name: /send answer/i });
+    expect(send).toBeDisabled();
+    await userEvent.type(screen.getByRole("textbox"), "Heat pumps in Athens");
+    expect(send).toBeEnabled();
   });
 
   it("names the agent when it asks a single question", () => {

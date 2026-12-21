@@ -78,4 +78,5 @@ def _command_out(spec: CommandSpec, reason: str | None, facts: AgentFacts) -> Co
         unavailableCode=missing_requirement(spec, facts) if reason is not None else None,
         runsPerHour=spec.runs_per_hour,
         pauseSeconds=spec.pause_minutes * 60 if spec.pause_minutes else None,
+        countsOn=spec.counts_on,
     )

@@ -144,11 +144,13 @@ describe("research turns", () => {
     expect(
       agentCommandFollowUpTarget(messages, cards, { busy: false, leftFor: null }, RESEARCH_SPEC)?.messageId,
     ).toBe("a2");
-    // A new /research turn is not a follow-up.
+    // A new /research turn is the command's own turn (card or not), never a follow-up.
     const again = msg("u2", "user", { content: "new topic", command: { name: "research" } });
     const fresh = [ASKED, ANSWERED, again, msg("a2", "ai", { agentId: "research-1" } as never)];
     const freshCards = fresh.map((m) => (m.sender === "user" ? null : messageResearch(m)));
-    expect(agentCommandTurns(fresh, freshCards, null, RESEARCH_SPEC).get("a2")).toBeUndefined();
+    expect(agentCommandTurns(fresh, freshCards, null, RESEARCH_SPEC).get("a2")).toEqual({
+      followUp: false, previousTitle: null, supersededBy: null,
+    });
     // Nor is the other mode's command on the same agent, running or done.
     const deeper = msg("u2", "user", { content: "go deeper", command: { name: "deep-research" } });
     const running = [ASKED, ANSWERED, deeper, msg("a2", "ai", { agentId: "research-1" } as never)];
@@ -156,6 +158,38 @@ describe("research turns", () => {
     expect(agentCommandTurns(running, runningCards, null, RESEARCH_SPEC).get("a2")).toBeUndefined();
     expect(agentCommandFollowUpTarget(running.slice(0, 3), runningCards.slice(0, 3), { busy: true, leftFor: null }, RESEARCH_SPEC))
       .toBeNull();
+  });
+});
+
+describe("before the research starts (no card yet)", () => {
+  // `/deep-research hey`: the agent asks what to research, in plain words — no card events.
+  const HEY = msg("u1", "user", { content: "hey", command: { name: "deep-research" } });
+  const ASKS = msg("a1", "ai", { agentId: "research-1", agentName: "Deep research", content: "What should I research?" } as never);
+  const TOPIC = msg("u2", "user", { content: "heat pumps in Athens" });
+  const PLAN = msg("a2", "ai", { agentId: "research-1", agentName: "Deep research", content: "Here is a plan…" } as never);
+
+  it("keeps the mode on its answer, with the mode's own placeholder", () => {
+    const hook = renderHook((p) => useComposerCommandModes(p), { initialProps: props([HEY, ASKS]) });
+    expect(hook.result.current.followUpAgentId).toBe("research-1");
+    expect(hook.result.current.composerMode).toMatchObject({
+      command: "deep-research", label: "Deep research", placeholder: "Ask a deep research question...",
+    });
+    expect(hook.result.current.toggles.map((toggle) => toggle.on)).toEqual([false, true, false]);
+  });
+
+  it("routes a reply without a card back to the research agent, in the same mode", () => {
+    const hook = renderHook((p) => useComposerCommandModes(p), { initialProps: props([HEY, ASKS, TOPIC, PLAN]) });
+    expect(hook.result.current.followUpAgentId).toBe("research-1");
+    expect(hook.result.current.command).toBeNull();
+    expect(hook.result.current.composerMode?.command).toBe("deep-research");
+    // The Research mode never claims the Deep research conversation.
+    const research = renderHook((p) => useResearchMode("research", p), { initialProps: props([HEY, ASKS, TOPIC, PLAN]) });
+    expect(research.result.current.target).toBeNull();
+  });
+
+  it("says “changes to the report” only once there is a report", () => {
+    const hook = renderHook((p) => useComposerCommandModes(p), { initialProps: props([DEEP_ASKED, DEEP_ANSWERED]) });
+    expect(hook.result.current.composerMode?.placeholder).toBe("Ask for changes to the report...");
   });
 });
 

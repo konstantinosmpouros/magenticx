@@ -47,6 +47,7 @@ from harness.middlewares.research import ResearchLedgerMiddleware
 from harness.models.errors import ProviderKeyMissing
 from harness.models.slots import ModelSlot
 from harness.models.spec import provider_of
+from harness.tools.deep_research.starts import research_start_counter
 from harness.tools.deep_research import (
     FILE_TOOL_NAMES,
     ResearchSession,
@@ -168,7 +169,9 @@ class DeepResearchAgent(DeepAgent):
         self.summarizer = summarizer
         search = self.search_tools()
         self.bind_prompt_layout(stack, self.instructions, tools=search)
-        tools = [*build_research_tools(session, files=self.conversation_files), *search]
+        count_start = research_start_counter(user_id=session.owner_user_id, agent_slug=self.name,
+                                             command=session.command)
+        tools = [*build_research_tools(session, files=self.conversation_files, count_start=count_start), *search]
         logger.info("deep_research_built", "Deep Research assembled", research_id=session.research_id,
                     search_tools=len(search), can_ask=session.can_ask, mode=session.mode,
                     has_target=session.target_path is not None)

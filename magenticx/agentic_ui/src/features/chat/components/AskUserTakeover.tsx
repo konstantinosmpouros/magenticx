@@ -38,6 +38,7 @@ const fallbackQuestion = (question: string): AskUserQuestion => ({
   question,
   options: [],
   multiple: false,
+  required: false,
 });
 
 const emptyAnswers = (questions: AskUserQuestion[]): AskUserAnswer[] =>
@@ -272,6 +273,10 @@ export function AskUserTakeover({ interrupt, agentName, onResolve }: AskUserTake
   const answer = answers[step] ?? { id: question.id, selected: [], text: "" };
   const isLast = step === total - 1;
   const answeredCount = answers.filter(isAskUserAnswered).length;
+  // A required question (the agent cannot go on without it) offers no skip, and the
+  // answers go only once every required one has one.
+  const requiredOpen = questions.some((question, index) => question.required && !isAskUserAnswered(answers[index]));
+  const skippable = !questions.some((question) => question.required);
   const hasOptions = question.options.length > 0;
   const twoColumns =
     question.options.length > 1 &&
@@ -355,7 +360,7 @@ export function AskUserTakeover({ interrupt, agentName, onResolve }: AskUserTake
   };
 
   const send = async () => {
-    if (busy || answeredCount === 0) return;
+    if (busy || answeredCount === 0 || requiredOpen) return;
     clearAdvance();
     setBusy("send");
     setError(null);
@@ -441,7 +446,9 @@ export function AskUserTakeover({ interrupt, agentName, onResolve }: AskUserTake
   const subtitle =
     total > 1
       ? t("askUser.progress", { name, number: step + 1, total })
-      : t("askUser.paused");
+      : skippable
+        ? t("askUser.paused")
+        : t("askUser.pausedRequired");
   const hint = !hasOptions
     ? t("askUser.hintFree")
     : question.multiple
@@ -700,19 +707,25 @@ export function AskUserTakeover({ interrupt, agentName, onResolve }: AskUserTake
         ) : null}
 
         <footer className="relative flex items-center gap-2 px-2.5 pb-2.5 pt-3 sm:px-3.5 sm:pb-3">
-          <Button
-            type="button"
-            variant="ghost"
-            onClick={() => void skip()}
-            disabled={busy !== null}
-            className="h-10 gap-1.5 rounded-full px-3 font-normal text-muted-foreground hover:bg-[hsl(var(--hover-surface))] hover:text-foreground focus-visible:ring-primary/70 focus-visible:ring-offset-card"
-          >
-            {busy === "skip" ? <Loader2 className="animate-spin" aria-hidden /> : null}
-            <span>
-              {t("askUser.skip")}
-              <span className="hidden sm:inline">{t("askUser.skipHint")}</span>
+          {skippable ? (
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => void skip()}
+              disabled={busy !== null}
+              className="h-10 gap-1.5 rounded-full px-3 font-normal text-muted-foreground hover:bg-[hsl(var(--hover-surface))] hover:text-foreground focus-visible:ring-primary/70 focus-visible:ring-offset-card"
+            >
+              {busy === "skip" ? <Loader2 className="animate-spin" aria-hidden /> : null}
+              <span>
+                {t("askUser.skip")}
+                <span className="hidden sm:inline">{t("askUser.skipHint")}</span>
+              </span>
+            </Button>
+          ) : (
+            <span className="px-3 text-xs text-muted-foreground" data-testid="ask-user-required">
+              {t("askUser.required")}
             </span>
-          </Button>
+          )}
           <div className="ml-auto flex items-center gap-1.5">
             <AnimatePresence initial={false}>
               {step > 0 ? (
@@ -741,7 +754,7 @@ export function AskUserTakeover({ interrupt, agentName, onResolve }: AskUserTake
               <Button
                 type="button"
                 onClick={() => void send()}
-                disabled={busy !== null || answeredCount === 0}
+                disabled={busy !== null || answeredCount === 0 || requiredOpen}
                 className="h-10 gap-2 rounded-full px-5 shadow-[0_6px_20px_-8px_hsl(var(--primary)/0.7)] transition-[background-color,box-shadow,transform] duration-200 active:scale-[0.97] focus-visible:ring-primary/70 focus-visible:ring-offset-card disabled:shadow-none motion-reduce:active:scale-100"
               >
                 {busy === "send" ? (

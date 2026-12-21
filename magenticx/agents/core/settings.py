@@ -789,6 +789,10 @@ class BridgeSettings(BaseSettings):
     )
     # The owner's MCP access bundle for a background task or workflow run (plan 46).
     credentials_path: str = Field("/v1/internal/credentials", validation_alias="BRIDGE_CREDENTIALS_PATH")
+    # Counting a research's start against its command's hourly limit (plan 06).
+    agent_command_start_path: str = Field(
+        "/v1/internal/agent-commands/start", validation_alias="BRIDGE_AGENT_COMMAND_START_PATH"
+    )
     request_timeout_seconds: float = Field(20.0, validation_alias="BRIDGE_REQUEST_TIMEOUT_SECONDS")
     connect_timeout_seconds: float = Field(10.0, validation_alias="BRIDGE_CONNECT_TIMEOUT_SECONDS")
 
@@ -803,6 +807,10 @@ class BridgeSettings(BaseSettings):
     @property
     def credentials_url(self) -> str:
         return f"{self.base_url.rstrip('/')}{self.credentials_path}"
+
+    @property
+    def agent_command_start_url(self) -> str:
+        return f"{self.base_url.rstrip('/')}{self.agent_command_start_path}"
 
 
 class RedisSettings(BaseSettings):

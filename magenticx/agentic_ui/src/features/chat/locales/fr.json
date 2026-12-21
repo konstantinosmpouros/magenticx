@@ -864,7 +864,9 @@
     "previous": "Question précédente",
     "back": "Retour",
     "sending": "Envoi…",
-    "next": "Suivant"
+    "next": "Suivant",
+    "required": "Votre réponse est nécessaire",
+    "pausedRequired": "En pause jusqu'à votre réponse."
   },
   "queue": {
     "hintCommand": "Envoyé à la fin de cette réponse",
@@ -1320,27 +1322,20 @@
   "research": {
     "status": {
       "running": "Recherche…",
-      "waiting": "Vous attend",
       "updating": "Mise à jour…",
       "done": "Rapport prêt",
       "partial": "Rapport partiel",
       "stopped": "Arrêtée",
-      "expired": "Plan expiré",
       "failed": "Échec",
       "answered": "Réponse dans le chat"
     },
     "stage": {
-      "clarifying": "Pose quelques questions",
-      "waiting": "En attente",
-      "planning": "Prépare un plan",
       "searching": "Cherche sur le web",
       "reading": "Lit les sources",
       "writing": "Rédige le rapport",
       "done": "Terminé",
       "failed": "Échec"
     },
-    "waitingAnswers": "Attend vos réponses",
-    "waitingPlan": "Attend que vous lanciez le plan",
     "writingAfterBudget": "{{reason}} · rédige le rapport",
     "exhausted": {
       "sources": "Budget de sources atteint",
@@ -1406,7 +1401,6 @@
     "line": {
       "stoppedKept": "Arrêtée · brouillon conservé",
       "stoppedNothing": "Arrêtée avant la rédaction d'un rapport",
-      "expired": "Plan expiré — renvoyez-le",
       "failed": "Échec avant la rédaction d'un rapport",
       "answered": "Réponse dans le chat, sans rapport"
     },
@@ -1428,5 +1422,8 @@
   },
   "sideDock": {
     "label": "Panneau latéral"
-  }
+  },
+  "pauseExpired_one": "Votre réponse a été attendue {{count}} minute, puis la demande a été fermée. Renvoyez votre message pour continuer.",
+  "pauseExpired_many": "Votre réponse a été attendue {{count}} minutes, puis la demande a été fermée. Renvoyez votre message pour continuer.",
+  "pauseExpired_other": "Votre réponse a été attendue {{count}} minutes, puis la demande a été fermée. Renvoyez votre message pour continuer."
 }

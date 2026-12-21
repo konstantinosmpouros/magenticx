@@ -1,6 +1,6 @@
 # Deep Research
 
-Deep Research turns one question into a cited report, in the same conversation. It has two modes, which differ only in their budget: **Research** (`/research`) and **Deep research** (`/deep-research`). The user picks one from the composer's "+" menu or types its command; the bridge routes that one turn to the hidden platform agent `deep-research-v1` with the command on the run, so the mode is set by the entry point, never by the model. The agent asks a few drill-down questions when something is unclear, then proposes a plan the user starts, then searches the web with **the user's own web search servers** (an MCP server flagged `web_search`), reads the best sources and writes a Markdown report into the conversation's canvas. The work shows as one live **research card** in the answer, which turns into the report's tile when it is done. It is the second *agent command* after `/workflow` (plan 50 §3.8) and reuses that pattern: a COMMAND.md of `kind: agent`, a budgeted session, card events in `raw_events`, and a follow-up rule that keeps replies to the report on the same agent. Design: plan 06.
+Deep Research turns one question into a cited report, in the same conversation. It has two modes, which differ only in their budget: **Research** (`/research`) and **Deep research** (`/deep-research`). The user picks one from the composer's "+" menu or types its command; the bridge routes that one turn to the hidden platform agent `deep-research-v1` with the command on the run, so the mode is set by the entry point, never by the model. Until the research starts it is an ordinary conversation: the agent asks what to research when that is missing, asks a few drill-down questions when something is unclear, and proposes a plan the user starts. Only then does it search the web with **the user's own web search servers** (an MCP server flagged `web_search`), read the best sources and write a Markdown report into the conversation's canvas. The research shows as one live **research card** that appears at the start and turns into the report's tile when it is done. No topic, no research: no plan, no card, no report and no run counted without a real research question. It is the second *agent command* after `/workflow` (plan 50 §3.8) and reuses that pattern: a COMMAND.md of `kind: agent`, a budgeted session, card events in `raw_events`, and a follow-up rule that keeps replies to the report on the same agent. Design: plan 06.
 
 ---
 
@@ -27,16 +27,22 @@ sequenceDiagram
     participant DR as deep-research-v1
     U->>UI: "+" → Research or Deep research, types question
     UI->>BR: send {command: {name: "research" | "deep-research"}}
-    BR->>BR: check_invocation (web search server? 409), 5 runs/hour per command (429)
+    BR->>BR: check_invocation (web search server? 409); no run counted yet
     BR->>DR: /stream (agent_command, locale)
+    Note over U,DR: before the start: ordinary chat, no card events, no budget
+    opt no topic yet ("hey")
+        DR->>UI: a plain question (or ask_user, required: no Skip)
+        U->>BR: the topic (a reply on the same agent and mode)
+    end
     opt something is unclear
-        DR->>UI: RESEARCH_PROGRESS stage=waiting, waitingFor=answers
         DR-->>UI: HITL_INTERRUPT ask_user: 1-3 topic questions
         U->>BR: answers (/resume)
     end
-    DR->>UI: RESEARCH_PROGRESS planning → waiting (plan on the card)
+    DR->>UI: the plan, in the answer's text
     DR-->>UI: HITL_INTERRUPT ask_user: "Start this research plan?"
     U->>BR: Start (or Narrow it / Change direction + text)
+    DR->>BR: POST /v1/internal/agent-commands/start (5 starts/hour per command; 429 → no research)
+    DR->>UI: RESEARCH_PROGRESS stage=searching (the card appears; budget starts)
     loop until written or budget reached
         DR->>DR: web search / read (user's MCP tools), research_note
         DR->>UI: RESEARCH_PROGRESS (log, plan status, counters) + SOURCES
@@ -51,27 +57,31 @@ sequenceDiagram
 
 ## Phase 1 — Starting a research
 
-The two commands live in `magenticx/agents/harness/commands/builtin/research/COMMAND.md` and `…/deep-research/COMMAND.md` (each `kind: agent`, `agent: deep-research-v1`, `requires: [web_search]`, `runs-per-hour: 5`, `pause-minutes: 30`). The catalog marks them unavailable (`unavailableCode: "web_search"`) when the user has no runnable MCP server flagged web search; a forced start is a 409 `research_no_web_search` / `deep-research_no_web_search`, which the UI turns into a link to Plugins. Every start takes one of the user's 5 runs an hour of that command (`agentcmd:research:…` / `agentcmd:deep-research:…` in Redis; 429 with `Retry-After`); a follow-up is counted under the command that started its answers (`chain_command_name`). The turn runs on the hidden agent; the conversation keeps its own agent.
+The two commands live in `magenticx/agents/harness/commands/builtin/research/COMMAND.md` and `…/deep-research/COMMAND.md` (each `kind: agent`, `agent: deep-research-v1`, `requires: [web_search]`, `runs-per-hour: 5`, `pause-minutes: 30`). The catalog marks them unavailable (`unavailableCode: "web_search"`) when the user has no runnable MCP server flagged web search; a forced start is a 409 `research_no_web_search` / `deep-research_no_web_search`, which the UI turns into a link to Plugins. Both commands say `counts-on: start` (catalog `countsOn: "start"`): a turn on the agent is not counted (`check_build_start` returns early), so the conversation before the research — a question, an answer, a plan proposal — costs none of the 5 runs an hour; each of those turns is still under the user's normal chat rate limits. The research is counted when the user starts its plan: the agent calls the bridge's internal `POST /v1/internal/agent-commands/start` (`count_command_start`: the command must be one of that agent's `counts-on: start` commands, else 404; `agentcmd:research:…` / `agentcmd:deep-research:…` in Redis; 429 with the limit's message, which the agent tells the user, and the research does not start; anything else fails closed). The turn runs on the hidden agent; the conversation keeps its own agent.
 
 | Key fact | Value / detail |
 | --- | --- |
-| Entry points | "+" → **Research** (Search icon) or **Deep research** (Telescope icon) toggle (chip, `useResearchMode`), `/research [question]`, `/deep-research [question]`, or a reply to a research answer (follow-up rule: in the mode that answer ran in, which its card events name) |
+| Entry points | "+" → **Research** (Search icon) or **Deep research** (Telescope icon) toggle (chip, `useResearchMode`), `/research [question]`, `/deep-research [question]`, or a reply to a research answer (follow-up rule: in the mode that answer ran in — its card events name it, or, before the research has a card, the command of the user turn it answers; the chip stays on through the whole pre-research conversation and ✕ leaves the mode) |
 | One mode at a time | Research, Deep research and Workflow are exclusive (`useComposerCommandModes`) |
 | Limits come from the command | `runsPerHour`, `pauseSeconds` in the catalog row — no slug is hardcoded in the bridge |
-| Run context | `agent_command` (the turn's command, or on a follow-up the one that started its answers — the mode), `locale` (the plan confirm's language), `command_target.result_id` (the report a follow-up revises) |
+| Run context | `agent_command` (the turn's command, or on a follow-up the one that started its answers, `chain_command_name` — the mode, with or without a card), `locale` (the plan confirm's language), `command_target.result_id` (the report a follow-up revises) |
+| Composer placeholder | the mode's ask ("Describe what to research…") until a report exists; "Ask for changes to the report…" only after one |
 
 ---
 
-## Phase 2 — Clarifying questions if needed, then a light plan confirm
+## Phase 2 — Before the research: the topic, questions if needed, a plan confirm
 
-Like OpenAI's deep research, the agent asks before it spends anything. Both pauses are ordinary `ask_user` interrupts (no new HITL type), raised by **session card tools**, so the plan confirm is machine-readable and never the model's. Neither asks about depth or the report's shape: the mode sets the budget, and the report follows what the user asked.
+Until the user starts a plan this is an ordinary conversation, over as many turns as it needs: **no card events** (`ResearchSession.quiet` until `plan_started`), no "Worked for" grouping of the questions (each `ask_user` record is its own block, kept in view by `workedRow`), no budget and no run counted. The pauses are ordinary `ask_user` interrupts (no new HITL type), raised by **session card tools**, so the plan confirm is machine-readable and never the model's. None asks about depth or the report's shape: the mode sets the budget, and the report follows what the user asked.
 
-| Stage | Tool | What the user sees | Who decides |
+| Step | Tool | What the user sees | Who decides |
 | --- | --- | --- | --- |
-| `clarifying` → `waiting` (answers) — optional | `research_clarify(questions ≤ 3)` | the model's 1-3 drill-down questions about the topic (scope, angle, what they know, time range), one panel — only when something is unclear; a clear question goes straight to the plan | the answers go to the model; nothing in them changes the budget |
-| `planning` → `waiting` (plan) | `research_plan(title, questions ≤ 6, scope)` | the plan on the card, and "Start this research plan?" Start · Narrow it · Change direction (+ own words) | Start or Skip starts it — this approves the run's searches; Narrow / Change / free text sends the note back and the model re-plans (≤ 2 revisions, then the last plan starts with the note) |
+| No topic yet (a greeting, one word) | a plain answer, or `research_clarify` with the question `required` | "What would you like me to research?" — a required question has no Skip (the panel says "Needs your answer", Send waits for an answer; the agents' `resume_value` refuses a skip or a blank answer) | the user; the agent waits |
+| Clarify — optional | `research_clarify(questions ≤ 3)` | the model's 1-3 drill-down questions about the topic (scope, angle, what they know, time range), one panel — only when something is unclear | the answers go to the model; nothing in them changes the budget |
+| Plan | `research_plan(topic, title, questions ≤ 6, scope)` | the plan in the answer's text, and "Start this research plan?" Start · Narrow it · Change direction (+ own words) | Start (or Skip) starts the research; Narrow / Change with words re-plans (≤ 2 revisions, then the last plan starts with the note); Narrow / Change with **no words** asks the user what to change and never starts |
 
-Guards (session, not prompt): a search or page read is refused until the plan is started (a follow-up revising a report keeps the plan confirm before any new search); a first reply that would end without asking anything — no questions, no plan — becomes `research_clarify` with the session's localized opening questions (`must_ask_first`). A run nobody watches (`interactive: false`) gets no `research_clarify` and its plan starts as proposed.
+Guards (session, not prompt): `research_plan` needs the research question in the user's words (`topic`, a required argument) and at least one real sub-question (three words or more): otherwise it returns an error telling the model to ask the user first, and nothing is planned. A search or page read is refused until the plan is started. A new report cannot be written (`write_file` / `edit_file` under `/conversation/output/`) before the plan started and a source was read, and `research_finish` refuses a report with no source read; a follow-up may revise the report it continues. A run nobody watches (`interactive: false`) gets no `research_clarify` and its plan starts as proposed.
+
+**The start.** When the user starts the plan, the agent counts the start with the bridge (Phase 1), then `start_plan` resets the budget — the working-time clock, the output tokens and the run's call cap all count from here — and the first `RESEARCH_PROGRESS` (`stage: searching`, the plan on it) makes the card appear.
 
 ---
 
@@ -90,9 +100,10 @@ Each clamped to `RESEARCH_MAX_*` ([configuration](../architecture/configuration.
 
 | Key fact | Value / detail |
 | --- | --- |
-| Ask rounds | 5 at most (clarify 1, optional + plan 1 + 2 revisions + 1 refused spare); `BudgetedBuild.pausing_tools` = `research_clarify`, `research_plan` |
+| Ask rounds | 5 per run at most (clarify 1, optional + plan 1 + 2 revisions + 1 refused spare); `BudgetedBuild.pausing_tools` = `research_clarify`, `research_plan` |
+| Budget starts | at the plan's start, not at the first message: questions and replies before it cost none of it |
 | Sources | distinct source ids (one per normalised URL) the `SOURCES` stamps named |
-| Card throttle | log-only `RESEARCH_PROGRESS` at most every 2 s; stage, plan and waiting changes always go |
+| Card throttle | log-only `RESEARCH_PROGRESS` at most every 2 s; stage and plan changes always go |
 
 ---
 
@@ -108,19 +119,17 @@ The bridge captures the report like a presented file: `RESEARCH_PROGRESS` / `RES
 
 ## Phase 5 — The research card (UI)
 
-One `research` block per answer, folded from the card events in `features/inference/timeline.ts` (`foldResearchProgress`, `foldResearchReport`, and `BRIDGE_RUN_EXPIRED`, which marks the block expired). Counters, limits, stage and progress take the latest value; the plan is replaced only when an event carries one; log lines accumulate (the last 200 are kept). Replaying a stored answer gives the same block. Every payload goes through its Zod schema in `agui.ts`; a malformed event is dropped.
+One `research` block per answer, folded from the card events in `features/inference/timeline.ts` (`foldResearchProgress`, `foldResearchReport`). An answer before the research started has no card event, so no block: on reload it is just the chat messages. Counters, limits, stage and progress take the latest value; the plan is replaced only when an event carries one; log lines accumulate (the last 200 are kept). Replaying a stored answer gives the same block. Every payload goes through its Zod schema in `agui.ts`; a malformed event is dropped.
 
 The block renders `ResearchCard` (`block-registry.tsx`). In an answer that has one, `TimelineSequence` drops the search and read tool steps (thoughts and the ask-user record stay) and skips a presented file whose path is the report, so the report shows once.
 
-The card is one compact row while the research works (design A): its mode's icon (Search for Research, Telescope for Deep research), the title on one line, and under it the single live step with a shimmer — the newest log line ("Reading eur-lex.europa.eu…"), or what it waits for — with Details on the right, a small Stop icon while it runs, and a thin progress bar along the bottom edge. The line cross-fades when it changes; the bar scales with `scaleX`. The plan, the log, the meters and the sources are never on the card: they are the details sheet's.
+The card is one compact row while the research works (design A): its mode's icon (Search for Research, Telescope for Deep research), the title on one line, and under it the single live step with a shimmer — the newest log line ("Reading eur-lex.europa.eu…") — with Details on the right, a small Stop icon while it runs, and a thin progress bar along the bottom edge. The line cross-fades when it changes; the bar scales with `scaleX`. The plan, the log, the meters and the sources are never on the card: they are the details sheet's.
 
 | Phase (`researchCardPhase`) | Card |
 | --- | --- |
 | running | the row: title, live step (shimmer), Stop icon, Details, progress bar |
-| waiting | the row: "Waiting for your answers" / "Waiting for you to start the plan", no Stop; the questions themselves are the ask-user takeover (1-3, headed with the mode's name) |
 | tile (a `RESEARCH_REPORT` arrived) | the row morphs (shared `layoutId`) into a document tile (design 1): a small page thumbnail, the title, "Research report · 18 sources" (or "Deep research report", by the mode), "· Partial" in warning text when a budget ended it (named in its accessible text, its tooltip and the sheet), Open (opens the report in the canvas) and a Details icon |
 | stopped | the same row: "Stopped · draft kept" with Open draft when the report file existed, else "Stopped before writing a report" |
-| expired | the same row, after `BRIDGE_RUN_EXPIRED`: "Plan expired — send again" |
 | failed | the same row, "Failed before writing a report"; no Retry button: sending again is the retry |
 | answered | the same row, "Answered in chat, no report": it replied in chat without a report, never a failure |
 
@@ -132,7 +141,8 @@ When the user has no web search server, the "+" menu's Research and Deep researc
 
 ## Sharp edges
 
-- **Pause expiry.** A research waiting on the user longer than its `pause-minutes` (30) is cancelled by the bridge's run manager, which first appends `BRIDGE_RUN_EXPIRED {reason: "pause_timeout", seconds}` ([inference-streaming § Failure modes](inference-streaming.md#failure-modes)). In process: a bridge restart ends the run anyway.
+- **Pause expiry.** A question or plan confirm waiting on the user longer than its `pause-minutes` (30) is cancelled by the bridge's run manager, which first appends `BRIDGE_RUN_EXPIRED {reason: "pause_timeout", seconds}` ([inference-streaming § Failure modes](inference-streaming.md#failure-modes)). Before the research there is no card to mark, so the answer shows one plain line under it (`RunTimeline.pauseExpiredAfter`): "This waited 30 minutes for your answer and was closed. Send your message again to continue." In process: a bridge restart ends the run anyway.
+- **No report without research.** A run that never researched ends as a normal chat answer: no canvas document, no tile, no "0 sources" report — the write guard and `research_finish` refuse it, so no `documentPath` is ever announced and the bridge captures nothing.
 - **Sessions are in-process.** The run's `ResearchSession` (counters, plan, ledger) is kept in the agents process by run id, shared by the run's legs. An agents restart mid-run fails the run like any chat turn; the report keeps its last captured version.
 - **Untrusted pages.** Search results are data: the prompt says so, the agent has no side-effecting tools, and writes only under `/conversation/output/`. The report is the user's to review.
 - **Stopped by the user** sends no `RESEARCH_REPORT`; the UI reads "stopped" from the run's status, and the draft (if written) is captured.

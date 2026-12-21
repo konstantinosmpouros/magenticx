@@ -75,6 +75,8 @@ def ask_user_payload(questions: Iterable[Mapping[str, Any]]) -> dict[str, Any]:
                 "question": str(question.get("question") or "").strip(),
                 "options": [str(option).strip() for option in question.get("options") or [] if str(option).strip()],
                 "multiple": bool(question.get("multiple", False)),
+                # An answer the agent cannot go on without: the panel offers no skip for it.
+                "required": bool(question.get("required", False)),
             }
             for index, question in enumerate(questions, start=1)
         ],
@@ -95,9 +97,18 @@ def resume_value(interrupt_value: Mapping[str, Any], *, decision: str, value: An
     kept as the user's strings, not matched against the suggestions — the panel may
     send them verbatim, and a stricter check would only turn a typo into a lost answer.
 
+    A question marked ``required`` (the agent cannot go on without it) can be
+    neither skipped nor left blank.
+
     Raises ``ValueError`` for a malformed value; the endpoint answers 422.
     """
+    required = {
+        q.get("id") for q in interrupt_value.get("questions") or ()
+        if isinstance(q, Mapping) and q.get("required")
+    }
     if decision == "reject":
+        if required:
+            raise ValueError("This question needs an answer: it cannot be skipped.")
         return {"answers": [], "skipped": True}
     if not isinstance(value, Mapping) or not isinstance(value.get("answers"), list):
         raise ValueError("An ask_user reply needs a value of the form {'answers': [...]}.")
@@ -127,6 +138,9 @@ def resume_value(interrupt_value: Mapping[str, Any], *, decision: str, value: An
                 "text": text.strip()[:_MAX_ANSWER_CHARS],
             }
         )
+    answered = {answer["id"] for answer in answers if answer["selected"] or answer["text"]}
+    if required - answered:
+        raise ValueError("A required question has no answer.")
     return {"answers": answers, "skipped": False}
 
 

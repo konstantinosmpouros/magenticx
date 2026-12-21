@@ -137,6 +137,7 @@ export const askUserQuestions = (content: unknown): AskUserQuestion[] => {
       question,
       options,
       multiple: Boolean(parsed.data.multiple) && options.length > 0,
+      required: parsed.data.required === true,
     });
   }
   return questions;

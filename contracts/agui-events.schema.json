@@ -620,7 +620,6 @@
         "kind": {
           "default": "note",
           "enum": [
-            "clarify",
             "plan",
             "search",
             "read",
@@ -705,7 +704,7 @@
     },
     "ResearchProgressEvent": {
       "additionalProperties": false,
-      "description": "The research card's progress (``RESEARCH_PROGRESS``).\n\nSent at every stage change, plan change and gathering call (log-only\nupdates at most every 2 s). ``waitingFor`` says what a ``waiting`` card\nwaits on; ``documentPath`` appears once the report file exists, so the\nbridge can capture it even when the run is stopped.",
+      "description": "The research card's progress (``RESEARCH_PROGRESS``).\n\nSent from the research's start (the plan started) on — never before: the\nconversation before it has no card — at every stage change, plan change\nand gathering call (log-only updates at most every 2 s). ``documentPath``\nappears once the report file exists, so the bridge can capture it even\nwhen the run is stopped.",
       "properties": {
         "researchId": {
           "maxLength": 64,
@@ -740,9 +739,6 @@
         },
         "stage": {
           "enum": [
-            "clarifying",
-            "waiting",
-            "planning",
             "searching",
             "reading",
             "writing",
@@ -751,22 +747,6 @@
           ],
           "title": "Stage",
           "type": "string"
-        },
-        "waitingFor": {
-          "anyOf": [
-            {
-              "enum": [
-                "answers",
-                "plan"
-              ],
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Waitingfor"
         },
         "log": {
           "anyOf": [

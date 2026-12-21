@@ -8,14 +8,14 @@ import { describe, expect, it, vi } from "vitest";
  * Pinned:
  * - the reducer: one `research` block per answer from RESEARCH_PROGRESS
  *   (stage, counters, limits, every log line up to 200, the plan kept until a
- *   new one), RESEARCH_REPORT on it, BRIDGE_RUN_EXPIRED
- *   marking it; a malformed event dropped; replayed one by one the same;
- * - the card's phase rules: report → tile, expired, failed, stopped (draft
- *   kept or not), waiting on answers / the plan, answered in chat (quiet);
+ *   new one), RESEARCH_REPORT on it; a malformed event dropped; replayed one
+ *   by one the same; no card event, no card (before the research starts);
+ *   BRIDGE_RUN_EXPIRED is a plain line under the answer, not a card;
+ * - the card's phase rules: report → tile, failed, stopped (draft kept or
+ *   not), answered in chat (quiet);
  * - the card (design A): one compact row — title, the one live step, Details,
  *   a small Stop and the bar while running; no plan, log or meters on it;
- *   waiting without Stop; stopped (Open draft), expired and answered as the
- *   same row;
+ *   stopped (Open draft) and answered as the same row;
  * - the report tile (design 1): title, "Research report · N
  *   sources", "· Partial" naming its budget, Open into the canvas;
  * - the details sheet: the Overview's gist, counts and open questions,
@@ -63,7 +63,7 @@ const toolStart = (id: string, name = "web_search") => ({ type: "TOOL_CALL_START
 const toolEnd = (id: string) => ({ type: "TOOL_CALL_RESULT", toolCallId: id, content: "ok" });
 
 const RUNNING = [
-  progress({ stage: "planning", title: "EU AI Act for SMEs", mode: "research" }),
+  progress({ stage: "searching", title: "EU AI Act for SMEs", mode: "research" }),
   progress({ stage: "searching", plan: PLAN, log: { ts: 1_700_000_000_000, text: "Searching the AI Act's dates", kind: "search" } }),
   toolStart("t1"),
   toolEnd("t1"),
@@ -104,7 +104,6 @@ describe("the research reducer", () => {
       counters: counters(12, 18),
       limits: LIMITS,
       report: null,
-      expiredAfter: null,
     });
     // The plan is sent only when it changes: the last one stays.
     expect(block.plan?.questions.map((q) => q.status)).toEqual(["done", "active", "pending"]);
@@ -127,7 +126,7 @@ describe("the research reducer", () => {
     expect(block.log[0].text).toBe("line 5");
   });
 
-  it("lands the report, and marks a pause that expired", () => {
+  it("lands the report", () => {
     expect(blockOf([...RUNNING, REPORT]).report).toMatchObject({
       title: "EU AI Act for SMEs",
       sourceCount: 14,
@@ -135,12 +134,19 @@ describe("the research reducer", () => {
       status: "done",
       exhaustedBy: null,
     });
-    const expired = blockOf([
-      progress({ stage: "waiting", waitingFor: "plan", plan: PLAN }),
+  });
+
+  it("has no card before the research starts, and a pause that expired is the answer's", () => {
+    // The conversation before the start (a question, a plan proposal) sends no card event.
+    const asking = fold([
+      { type: "TEXT_MESSAGE_START", messageId: "m", role: "assistant" },
+      { type: "TEXT_MESSAGE_CONTENT", messageId: "m", delta: "What would you like me to research?" },
       custom("BRIDGE_RUN_EXPIRED", { reason: "pause_timeout", seconds: 1800 }),
     ]);
-    expect(expired.expiredAfter).toBe(1800);
-    expect(expired.waitingFor).toBe("plan");
+    expect(researchBlockOf(asking)).toBeNull();
+    expect(asking.pauseExpiredAfter).toBe(1800);
+    // The first card event — the research's start — opens the card.
+    expect(researchBlockOf(fold(RUNNING.slice(0, 1)))?.stage).toBe("searching");
   });
 });
 
@@ -151,12 +157,9 @@ describe("the card's phase", () => {
   it("reads the block and the run", () => {
     expect(researchCardPhase(base, "live")).toBe("running");
     expect(researchCardPhase(blockOf([...RUNNING, REPORT]), "completed")).toBe("tile");
-    expect(researchCardPhase(at({ stage: "waiting", waitingFor: "answers" }), undefined)).toBe("waiting");
-    // Asked, then answered in chat without a report: quiet, never a failure.
-    expect(researchCardPhase(at({ stage: "waiting" }), "completed")).toBe("answered");
+    // Researched, then answered in chat without a report: quiet, never a failure.
     expect(researchCardPhase(at({ stage: "done" }), "completed")).toBe("answered");
     expect(researchCardPhase(base, "cancelled")).toBe("stopped");
-    expect(researchCardPhase(at({ expiredAfter: 1800 }), "cancelled")).toBe("expired");
     expect(researchCardPhase(at({ stage: "failed" }), "failed")).toBe("failed");
   });
 
@@ -228,14 +231,6 @@ describe("the research card", () => {
     expect(runs.onStop).toHaveBeenCalledOnce();
   });
 
-  it("says what it waits for, without Stop", () => {
-    renderCard([progress({ stage: "waiting", waitingFor: "plan", plan: PLAN, title: "EU AI Act" })], undefined);
-    const card = screen.getByTestId("research-card");
-    expect(card).toHaveAttribute("data-phase", "waiting");
-    expect(within(card).getByTestId("research-line")).toHaveTextContent("Waiting for you to start the plan");
-    expect(within(card).queryByRole("button", { name: "Stop the research" })).toBeNull();
-  });
-
   it("names its mode: Deep research on the row and the tile", () => {
     const deep = progress({ stage: "reading", mode: "deep", progress: 0.3 });
     renderCard([...RUNNING, deep], "live");
@@ -278,20 +273,8 @@ describe("the research card", () => {
     expect(opener).toHaveBeenCalledOnce();
   });
 
-  it("an expired plan says to send again", () => {
-    renderCard(
-      [
-        progress({ stage: "waiting", waitingFor: "plan", plan: PLAN }),
-        custom("BRIDGE_RUN_EXPIRED", { reason: "pause_timeout", seconds: 1800 }),
-      ],
-      "cancelled",
-    );
-    expect(screen.getByTestId("research-card")).toHaveAttribute("data-phase", "expired");
-    expect(screen.getByTestId("research-line")).toHaveTextContent("Plan expired — send again");
-  });
-
   it("answered in chat is a row too, never a failure", () => {
-    renderCard([progress({ stage: "waiting", waitingFor: "answers" })], "completed");
+    renderCard([progress({ stage: "done" })], "completed");
     expect(screen.getByTestId("research-card")).toHaveAttribute("data-phase", "answered");
     expect(screen.getByTestId("research-line")).toHaveTextContent("Answered in chat, no report");
   });
@@ -341,6 +324,20 @@ describe("the details sheet", () => {
 });
 
 describe("the answer", () => {
+  it("says when a question waited too long, with no card", () => {
+    const timeline = finalizeTimeline(
+      fold([custom("BRIDGE_RUN_EXPIRED", { reason: "pause_timeout", seconds: 1800 })]),
+      "cancelled",
+    ) as RunTimeline;
+    render(
+      <TimelineSequence timeline={timeline} runId="a1" isStreaming={false} expandedThinking={{}} onToggleThinking={() => {}} />,
+    );
+    expect(screen.queryByTestId("research-card")).toBeNull();
+    expect(screen.getByTestId("pause-expired")).toHaveTextContent(
+      "This waited 30 minutes for your answer and was closed. Send your message again to continue.",
+    );
+  });
+
   it("draws the card instead of the search steps, and the report once", () => {
     const presented = custom("PRESENT_ARTIFACT", {
       artifact_id: "art-1",

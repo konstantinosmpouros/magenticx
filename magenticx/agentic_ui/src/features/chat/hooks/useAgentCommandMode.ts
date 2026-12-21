@@ -25,8 +25,8 @@ export type AgentCommandConfig<Card> = AgentCommandSpec<Card> & {
   armedLabel: string;
   /** The composer's placeholder while armed. */
   armedPlaceholder: string;
-  /** The composer's placeholder while following up the agent's answer. */
-  followUpPlaceholder: (agentName: string) => string;
+  /** The composer's placeholder while following up the agent's answer (its result, if it made one). */
+  followUpPlaceholder: (target: AgentCommandTarget) => string;
   /** The "+" menu row's label and accessible name. */
   menuLabel: string;
   menuAriaLabel: string;
@@ -168,7 +168,7 @@ export function useAgentCommandMode<Card>(
             agentId: target.agentId,
             label: target.agentName,
             icon,
-            placeholder: followUpPlaceholder(target.agentName),
+            placeholder: followUpPlaceholder(target),
             onExit: leave,
           }
         : armed

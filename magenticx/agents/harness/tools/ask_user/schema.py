@@ -28,6 +28,13 @@ class AskUserQuestion(BaseModel):
         default=False,
         description="True when several of the options may be chosen together.",
     )
+    required: bool = Field(
+        default=False,
+        description=(
+            "True when you cannot go on without this answer (e.g. what to research at all): the user "
+            "is not offered to skip it. Leave false for a question you could decide yourself."
+        ),
+    )
 
 
 class AskUserInput(BaseModel):

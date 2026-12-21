@@ -34,6 +34,13 @@ export type AgentCommandSpec<Card> = {
   displayName?: () => string;
   /** Every command that runs the same agent (this one included): a user turn carrying any of them is a new turn. */
   siblingCommands?: readonly string[];
+  /**
+   * The answer to a user turn that ran the command is the agent's turn even
+   * without a card (Deep research: the questions and the plan before the
+   * research starts write none). Off for the Workflow builder, whose turns are
+   * its cards.
+   */
+  turnWithoutCard?: boolean;
 };
 
 /** What a command's mode follows up: the agent's answer and its result. */
@@ -44,6 +51,8 @@ export type AgentCommandTarget = {
   agentName: string;
   /** The result's title, once the agent has made one. */
   title: string | null;
+  /** The result it continues (a report path, a workflow id), or null before the agent made one. */
+  resultId: string | null;
 };
 
 /** Per answer of the agent: what a later follow-up is doing to its result. */
@@ -60,16 +69,27 @@ const isAnswer = (message: MessageOut | undefined): boolean => Boolean(message) 
 
 /**
  * Per message: whether it is one of the agent's **turns** — an answer with a
- * card, or an answer that follows one up (or follows up such a turn) without a
- * card: a follow-up that only read or chatted writes no card events, yet the
- * chat stays in the mode after it.
+ * card, the answer to a user turn that ran the command (card or not: Deep
+ * research asks what to research before it has a card), or an answer that
+ * follows one up (or follows up such a turn) without a card: a follow-up that
+ * only read or chatted writes no card events, yet the chat stays in the mode
+ * after it.
  */
 function agentTurns<Card>(messages: MessageOut[], cards: (Card | null)[], spec: AgentCommandSpec<Card>): boolean[] {
   const turns: boolean[] = [];
   messages.forEach((message, index) => {
-    turns[index] = isAnswer(message) && (cards[index] != null || followsUp(messages, cards, turns, index, spec));
+    turns[index] =
+      isAnswer(message) &&
+      (cards[index] != null || commandAnswer(messages, index, spec) || followsUp(messages, cards, turns, index, spec));
   });
   return turns;
+}
+
+/** Whether the answer at `index` answers a user turn that ran the command, on a known agent. */
+function commandAnswer<Card>(messages: MessageOut[], index: number, spec: AgentCommandSpec<Card>): boolean {
+  if (!spec.turnWithoutCard) return false;
+  const user = messages[index - 1];
+  return Boolean(messages[index]?.agentId) && user?.sender === "user" && user.command?.name === spec.command;
 }
 
 /**
@@ -165,6 +185,7 @@ function targetOf<Card>(message: MessageOut, card: Card | null, spec: AgentComma
     agentId: message.agentId!,
     agentName: spec.displayName?.() || message.agentName?.trim() || spec.fallbackName(),
     title: (card && spec.titleOf(card)) || null,
+    resultId: (card && spec.resultOf(card)) || null,
   };
 }
 

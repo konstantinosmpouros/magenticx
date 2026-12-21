@@ -100,9 +100,12 @@ def test_the_call_pauses_with_numbered_questions_and_the_answers_come_back(ask_u
     assert paused.interrupts[0].value == {
         "type": "ask_user",
         "questions": [
-            {"id": "q1", "question": "Which period?", "options": ["Q3 2025", "Q4 2025"], "multiple": False},
-            {"id": "q2", "question": "Which regions?", "options": ["North", "South", "East"], "multiple": True},
-            {"id": "q3", "question": "Anything to leave out?", "options": [], "multiple": False},
+            {"id": "q1", "question": "Which period?", "options": ["Q3 2025", "Q4 2025"], "multiple": False,
+             "required": False},
+            {"id": "q2", "question": "Which regions?", "options": ["North", "South", "East"], "multiple": True,
+             "required": False},
+            {"id": "q3", "question": "Anything to leave out?", "options": [], "multiple": False,
+             "required": False},
         ],
     }
 

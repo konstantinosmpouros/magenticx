@@ -864,7 +864,9 @@
     "previous": "Pregunta anterior",
     "back": "Atrás",
     "sending": "Enviando…",
-    "next": "Siguiente"
+    "next": "Siguiente",
+    "required": "Necesita tu respuesta",
+    "pausedRequired": "Está en pausa hasta que respondas."
   },
   "queue": {
     "hintCommand": "Se envía cuando termine esta respuesta",
@@ -1320,27 +1322,20 @@
   "research": {
     "status": {
       "running": "Investigando…",
-      "waiting": "Te espera",
       "updating": "Actualizando…",
       "done": "Informe listo",
       "partial": "Informe parcial",
       "stopped": "Detenida",
-      "expired": "El plan caducó",
       "failed": "Falló",
       "answered": "Respondida en el chat"
     },
     "stage": {
-      "clarifying": "Haciendo unas preguntas",
-      "waiting": "En espera",
-      "planning": "Preparando un plan",
       "searching": "Buscando en la web",
       "reading": "Leyendo fuentes",
       "writing": "Redactando el informe",
       "done": "Hecho",
       "failed": "Falló"
     },
-    "waitingAnswers": "Esperando tus respuestas",
-    "waitingPlan": "Esperando a que inicies el plan",
     "writingAfterBudget": "{{reason}} · redactando el informe",
     "exhausted": {
       "sources": "Límite de fuentes alcanzado",
@@ -1406,7 +1401,6 @@
     "line": {
       "stoppedKept": "Detenida · borrador conservado",
       "stoppedNothing": "Detenida antes de redactar un informe",
-      "expired": "El plan caducó — vuelve a enviarlo",
       "failed": "Falló antes de redactar un informe",
       "answered": "Respondida en el chat, sin informe"
     },
@@ -1428,5 +1422,8 @@
   },
   "sideDock": {
     "label": "Panel lateral"
-  }
+  },
+  "pauseExpired_one": "Esperó tu respuesta {{count}} minuto y se cerró. Vuelve a enviar tu mensaje para continuar.",
+  "pauseExpired_many": "Esperó tu respuesta {{count}} minutos y se cerró. Vuelve a enviar tu mensaje para continuar.",
+  "pauseExpired_other": "Esperó tu respuesta {{count}} minutos y se cerró. Vuelve a enviar tu mensaje para continuar."
 }

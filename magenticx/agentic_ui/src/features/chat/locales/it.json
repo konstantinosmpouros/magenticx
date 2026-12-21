@@ -864,7 +864,9 @@
     "previous": "Domanda precedente",
     "back": "Indietro",
     "sending": "Invio…",
-    "next": "Avanti"
+    "next": "Avanti",
+    "required": "Serve la tua risposta",
+    "pausedRequired": "In pausa finché non rispondi."
   },
   "queue": {
     "hintCommand": "Inviato al termine di questa risposta",
@@ -1320,27 +1322,20 @@
   "research": {
     "status": {
       "running": "Ricerca in corso…",
-      "waiting": "Ti aspetta",
       "updating": "Aggiornamento…",
       "done": "Report pronto",
       "partial": "Report parziale",
       "stopped": "Interrotta",
-      "expired": "Piano scaduto",
       "failed": "Non riuscita",
       "answered": "Risposta in chat"
     },
     "stage": {
-      "clarifying": "Fa alcune domande",
-      "waiting": "In attesa",
-      "planning": "Prepara un piano",
       "searching": "Cerca sul web",
       "reading": "Legge le fonti",
       "writing": "Scrive il report",
       "done": "Fatto",
       "failed": "Non riuscita"
     },
-    "waitingAnswers": "In attesa delle tue risposte",
-    "waitingPlan": "In attesa che avvii il piano",
     "writingAfterBudget": "{{reason}} · scrive il report",
     "exhausted": {
       "sources": "Limite di fonti raggiunto",
@@ -1406,7 +1401,6 @@
     "line": {
       "stoppedKept": "Interrotta · bozza conservata",
       "stoppedNothing": "Interrotta prima di scrivere un report",
-      "expired": "Piano scaduto — invia di nuovo",
       "failed": "Non riuscita prima di scrivere un report",
       "answered": "Risposta in chat, nessun report"
     },
@@ -1428,5 +1422,8 @@
   },
   "sideDock": {
     "label": "Pannello laterale"
-  }
+  },
+  "pauseExpired_one": "Ha atteso la tua risposta {{count}} minuto ed è stata chiusa. Invia di nuovo il messaggio per continuare.",
+  "pauseExpired_many": "Ha atteso la tua risposta {{count}} minuti ed è stata chiusa. Invia di nuovo il messaggio per continuare.",
+  "pauseExpired_other": "Ha atteso la tua risposta {{count}} minuti ed è stata chiusa. Invia di nuovo il messaggio per continuare."
 }

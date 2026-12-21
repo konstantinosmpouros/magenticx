@@ -27,6 +27,8 @@ class CommandOut(BaseModel):
     runsPerHour: Optional[int] = None
     #: An agent command's longest wait on the user, in seconds (``None`` = no limit).
     pauseSeconds: Optional[int] = None
+    #: When a run counts against ``runsPerHour``: every ``turn``, or only the ``start`` its agent reports.
+    countsOn: Literal["turn", "start"] = "turn"
 
 
 class CommandListResponse(BaseModel):

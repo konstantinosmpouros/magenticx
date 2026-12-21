@@ -39,26 +39,19 @@ export type ResearchRunStatus = "live" | TimelineTerminalStatus | undefined;
 export type ResearchCardPhase =
   /** Working: the research card. */
   | "running"
-  /** Paused on the user (its questions, or the plan to start). */
-  | "waiting"
   /** The report is in: the tile. */
   | "tile"
   /** It ended `done` with no report: it answered in chat. */
   | "answered"
   /** The user stopped it before a report. */
   | "stopped"
-  /** The bridge cancelled a pause that outlived its limit. */
-  | "expired"
   /** A `failed` stage, or the run failed. */
   | "failed";
 
 export function researchCardPhase(block: ResearchBlock, run: ResearchRunStatus): ResearchCardPhase {
   if (block.report) return "tile";
-  if (block.expiredAfter !== null) return "expired";
   if (block.stage === "failed" || run === "failed") return "failed";
   if (run === "cancelled") return "stopped";
-  // A paused run (on the user) is neither live nor ended: it waits.
-  if (block.stage === "waiting") return run === "completed" ? "answered" : "waiting";
   if (block.stage === "done" || run === "completed") return "answered";
   if (run === "live") return "running";
   // Not live and not ended (a reload mid-run, a dropped stream): it stopped.
@@ -69,23 +62,19 @@ export function researchCardPhase(block: ResearchBlock, run: ResearchRunStatus):
 export type ResearchCardStatus =
   | "running"
   | "answered"
-  | "waiting"
   | "updating"
   | "done"
   | "partial"
   | "stopped"
-  | "expired"
   | "failed";
 
 const STATUS_KEYS = {
   running: "chat:research.status.running",
   answered: "chat:research.status.answered",
-  waiting: "chat:research.status.waiting",
   updating: "chat:research.status.updating",
   done: "chat:research.status.done",
   partial: "chat:research.status.partial",
   stopped: "chat:research.status.stopped",
-  expired: "chat:research.status.expired",
   failed: "chat:research.status.failed",
 } as const satisfies Record<ResearchCardStatus, string>;
 
@@ -94,9 +83,6 @@ export function researchStatusLabel(status: ResearchCardStatus): string {
 }
 
 const STAGE_KEYS = {
-  clarifying: "chat:research.stage.clarifying",
-  waiting: "chat:research.stage.waiting",
-  planning: "chat:research.stage.planning",
   searching: "chat:research.stage.searching",
   reading: "chat:research.stage.reading",
   writing: "chat:research.stage.writing",
@@ -105,16 +91,10 @@ const STAGE_KEYS = {
 } as const satisfies Record<ResearchStage, string>;
 
 /**
- * The card's stage line: "Searching the web"; while waiting, what on ("Waiting
- * for your answers" / "Waiting for you to start the plan"); after a budget
- * ended the gathering, "Source budget reached · writing the report".
+ * The card's stage line: "Searching the web"; after a budget ended the
+ * gathering, "Source budget reached · writing the report".
  */
-export function researchStageLabel(block: Pick<ResearchBlock, "stage" | "waitingFor" | "exhaustedBy">): string {
-  if (block.stage === "waiting") {
-    return block.waitingFor === "plan"
-      ? i18n.t("chat:research.waitingPlan")
-      : i18n.t("chat:research.waitingAnswers");
-  }
+export function researchStageLabel(block: Pick<ResearchBlock, "stage" | "exhaustedBy">): string {
   if (block.exhaustedBy && block.stage === "writing") {
     return i18n.t("chat:research.writingAfterBudget", { reason: exhaustedLabel(block.exhaustedBy) });
   }
@@ -141,12 +121,10 @@ export const researchModeLabel = (mode: ResearchMode | null | undefined): string
   i18n.t(mode === "deep" ? "chat:research.mode.deep" : "chat:research.mode.research");
 
 /**
- * The card's one live line (the running row, plan 06 A): while it waits, what
- * on ("Waiting for your answers"); while it runs, its newest log line
+ * The card's one live line (the running row, plan 06 A): its newest log line
  * ("Reading eur-lex.europa.eu…"), else the stage's own words.
  */
-export function researchLiveLine(block: Pick<ResearchBlock, "stage" | "waitingFor" | "exhaustedBy" | "log">): string {
-  if (block.stage === "waiting") return researchStageLabel(block);
+export function researchLiveLine(block: Pick<ResearchBlock, "stage" | "exhaustedBy" | "log">): string {
   const last = block.log[block.log.length - 1];
   if (!last) return researchStageLabel(block);
   // A line that already ends in punctuation keeps it; otherwise "…" says it is under way.

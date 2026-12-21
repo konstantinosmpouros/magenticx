@@ -12,7 +12,10 @@ changes who answers, and only to the agent its own file names — the turn still
 cannot gain a capability that agent does not have. It may also say how often
 one user may start it (``runs-per-hour``, the bridge's limit; 10 when absent),
 how long its run may wait on the user (``pause-minutes``: past it the bridge
-cancels the paused run; no limit when absent) and require a web search server
+cancels the paused run; no limit when absent), when a run counts against that
+limit (``counts-on``: ``turn`` — every turn on the agent, the default — or
+``start``: only when the agent reports its work really started, plan 06's
+research) and require a web search server
 (``requires: [web_search]``, the only requirement an agent command takes —
 plan 06: ``/research``).
 
@@ -37,6 +40,8 @@ from typing import Literal
 import yaml
 
 CommandKind = Literal["action", "prompt", "agent"]
+#: When an agent command's run counts against its hourly limit.
+CountsOn = Literal["turn", "start"]
 
 #: What a command may require of the agent it runs on. Each maps to a fact the
 #: catalog can check: a deep agent (a filesystem and the platform tools), the
@@ -93,6 +98,8 @@ class CommandSpec:
     runs_per_hour: int | None = None
     #: Longest wait on the user before the bridge cancels the run (``agent`` commands; ``None`` = none).
     pause_minutes: int | None = None
+    #: When a run counts against ``runs_per_hour``: every turn, or only the start the agent reports.
+    counts_on: CountsOn = "turn"
 
 
 def _text(meta: dict, key: str, limit: int, *, required: bool = False) -> str:
@@ -133,7 +140,7 @@ def parse_command_md(text: str, *, source: str = "builtin") -> CommandSpec:
         raise CommandFileError("The frontmatter must be a mapping.")
     unknown = set(meta) - {
         "name", "description", "kind", "argument-hint", "requires", "read-only", "agent",
-        "runs-per-hour", "pause-minutes",
+        "runs-per-hour", "pause-minutes", "counts-on",
     }
     if unknown:
         raise CommandFileError(f"Unknown keys: {', '.join(sorted(unknown))}.")
@@ -164,8 +171,11 @@ def parse_command_md(text: str, *, source: str = "builtin") -> CommandSpec:
         raise CommandFileError("Only an agent command names an 'agent'.")
     runs_per_hour = _bounded_int(meta, "runs-per-hour", MAX_RUNS_PER_HOUR)
     pause_minutes = _bounded_int(meta, "pause-minutes", MAX_PAUSE_MINUTES)
-    if kind != "agent" and (runs_per_hour is not None or pause_minutes is not None):
-        raise CommandFileError("Only an agent command sets 'runs-per-hour' or 'pause-minutes'.")
+    counts_on = meta.get("counts-on", "turn")
+    if counts_on not in ("turn", "start"):
+        raise CommandFileError("'counts-on' must be 'turn' or 'start'.")
+    if kind != "agent" and (runs_per_hour is not None or pause_minutes is not None or "counts-on" in meta):
+        raise CommandFileError("Only an agent command sets 'runs-per-hour', 'pause-minutes' or 'counts-on'.")
 
     instruction = match.group(2).strip()
     if kind in ("prompt", "agent") and not instruction:
@@ -187,4 +197,5 @@ def parse_command_md(text: str, *, source: str = "builtin") -> CommandSpec:
         agent=agent if kind == "agent" else "",
         runs_per_hour=runs_per_hour,
         pause_minutes=pause_minutes,
+        counts_on=counts_on,
     )

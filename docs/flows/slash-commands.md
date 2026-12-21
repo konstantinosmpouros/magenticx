@@ -53,6 +53,7 @@ Every general command is a folder under `harness/commands/builtin/<name>/` holdi
 | `agent` | Agent only: the slug of the platform agent that answers the turn (`workflow-builder-v1`); no `read-only`, and `requires` may name only `web_search` |
 | `runs-per-hour` | Agent only: runs one user may start per hour (1–100; the bridge's `BUILDS_PER_HOUR` = 10 when absent). `/workflow` 10, `/research` and `/deep-research` 5 each |
 | `pause-minutes` | Agent only: how long the run may wait on the user (a question, a plan) before the bridge cancels it (`BRIDGE_RUN_EXPIRED`); no limit when absent. `/research` 30 |
+| `counts-on` | Agent only: when a run counts against `runs-per-hour` — `turn` (every turn on the agent; the default, `/workflow`) or `start` (only when the agent reports its work really started, through the bridge's internal `POST /v1/internal/agent-commands/start`; `/research` and `/deep-research` count when the user starts the plan, so the questions before it cost no run) |
 | `argument-hint` | Placeholder shown after the command, e.g. `[what to explain]` |
 | `requires` | Any of `deep_agent`, `memory`, `past_conversations`, `web_search` (a web search MCP server the user can run; plan 06) |
 | `read-only` | Prompt only: the turn cannot write files |

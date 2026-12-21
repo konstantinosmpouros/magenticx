@@ -7539,6 +7539,15 @@
               }
             ],
             "title": "Pauseseconds"
+          },
+          "countsOn": {
+            "type": "string",
+            "enum": [
+              "turn",
+              "start"
+            ],
+            "title": "Countson",
+            "default": "turn"
           }
         },
         "type": "object",

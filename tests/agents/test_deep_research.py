@@ -12,6 +12,16 @@ Pinned here:
   request in a message included) can raise one; the plan confirm in seven
   languages, matched in any of them;
 * the card's log names the host a read opened (``www.`` dropped);
+* before the research starts there is no card: no card event while
+  clarifying or proposing a plan; the card appears the moment the plan starts;
+* no topic, no research: a plan with no real question is refused (the model
+  asks the user instead), a required question cannot be skipped, "Narrow it"
+  with no words asks what to change and never starts, a new report cannot be
+  written before the plan started and a source was read, and
+  ``research_finish`` refuses a report with nothing behind it;
+* the hourly start is counted (by the bridge) only when the plan starts, and a
+  refused count keeps the research from starting; the budget's clock starts
+  there too;
 * the session: no search before the plan is started; ``research_clarify``
   asks only the model's topic questions and is optional (a plan may come
   first); ``research_plan`` starts, revises at most twice; ``research_finish``
@@ -19,7 +29,8 @@ Pinned here:
 * the budget: pausing tools are ask rounds with the clock stopped, only the
   gathering calls count, sources are a budget of their own;
 * end to end through a real agent graph on a scripted model: clarify → plan
-  → search → write → finish, with the card events and the cited report;
+  → search → write → finish, with no card event before the start and the
+  cited report after it;
 * the two card events go through the normalizer; the card tools get no tool card.
 """
 from __future__ import annotations
@@ -209,7 +220,9 @@ async def test_no_message_content_changes_the_session_limits(m, monkeypatch):
                                              "args": {"questions": [{"question": "How fast?"}]}})
     monkeypatch.setattr(m.tool, "interrupt", lambda payload: {"answers": [{"id": "q1", "selected": ["Start"]}]})
     started = await tools["research_plan"].ainvoke({"type": "tool_call", "id": "p9", "name": "research_plan",
-                                                    "args": {"title": "Quick look", "questions": ["What?"]}})
+                                                    "args": {"topic": "a quick look at the AI Act",
+                                                             "title": "Quick look",
+                                                             "questions": ["What does it require?"]}})
     assert (session.limits, session.max_sources) == before
     assert "at most 60 searches and reads" in started.content
     assert all(e["limits"]["toolCalls"] == 60 for e in _cards(events, "RESEARCH_PROGRESS"))
@@ -264,7 +277,7 @@ async def test_no_search_before_the_plan_is_started(m):
     session, _ = _session(m)
     refused = await _ledger_call(m, session)
     assert refused.status == "error" and "research_plan" in refused.content
-    session.set_plan("T", ["a", "b"])
+    session.set_plan("T", ["What does it require?", "When does it apply?"])
     session.start_plan()
     ok = await _ledger_call(m, session, sources=[{"id": "abc123", "url": "https://eur-lex.europa.eu/x", "title": "Act"}])
     assert ok.status != "error" and list(session.sources) == ["abc123"]
@@ -286,9 +299,8 @@ async def test_clarify_asks_only_the_models_topic_questions(m, monkeypatch):
     assert asked["payload"]["type"] == "ask_user" and [q["question"] for q in questions] == ["Which region?"]
     assert session.clarified and session.mode == "deep" and session.limits.max_tool_calls == 120
     assert "Which region? → EU" in result.content and "research_plan" in result.content
-    stages = [(e["stage"], e.get("waitingFor")) for e in _cards(events, "RESEARCH_PROGRESS")]
-    assert stages[0] == ("waiting", "answers") and stages[-1][0] == "planning"
-    assert all(e["mode"] == "deep" for e in _cards(events, "RESEARCH_PROGRESS"))
+    # Clarifying is an ordinary conversation: no card.
+    assert _cards(events) == []
 
 
 async def test_a_skipped_clarify_keeps_the_budget(m, monkeypatch):
@@ -302,7 +314,6 @@ async def test_a_skipped_clarify_keeps_the_budget(m, monkeypatch):
 
 async def test_the_plan_starts_or_is_revised_at_most_twice(m, monkeypatch):
     session, events = _session(m)
-    session.clarified = True
     tools = {t.name: t for t in m.tool.build_research_tools(session, files=FakeFiles())}
     replies = iter([
         {"answers": [{"id": "q1", "selected": ["Narrow it"], "text": "EU only"}], "skipped": False},
@@ -313,17 +324,61 @@ async def test_the_plan_starts_or_is_revised_at_most_twice(m, monkeypatch):
 
     async def plan(call_id):
         return await tools["research_plan"].ainvoke({"type": "tool_call", "id": call_id, "name": "research_plan",
-                                                     "args": {"title": "AI Act", "questions": ["What", "When"]}})
+                                                     "args": {"topic": "the EU AI Act for SMEs", "title": "AI Act", "questions": ["What does it require?", "When does it apply?"]}})
 
     first = await plan("p1")
     assert "Revise the plan" in first.content and not session.plan_started and session.plan_note == "EU only"
     second = await plan("p2")
     assert "Revise the plan" in second.content and session.plan_rounds == 2
+    # No card while the plan is only proposed and revised.
+    assert _cards(events) == []
     third = await plan("p3")
     assert session.plan_started and "No more revisions" in third.content
     assert session.plan[0]["status"] == "active"
-    waiting = [e for e in _cards(events, "RESEARCH_PROGRESS") if e.get("waitingFor") == "plan"]
-    assert waiting and waiting[0]["plan"]["questions"][0]["text"] == "What"
+    # The card appears with the start, the plan on it.
+    (first_card, *_) = _cards(events, "RESEARCH_PROGRESS")
+    assert first_card["stage"] == "searching" and first_card["plan"]["questions"][0]["text"] == "What does it require?"
+
+
+def test_the_plan_confirm_cannot_be_skipped(m):
+    """A skip would start a research nobody chose: the user picks Start, Narrow it or Change direction."""
+    payload = m.ask.ask_user_payload([m.labels.plan_question("en")])
+    assert payload["questions"][0]["required"] is True
+    with pytest.raises(ValueError):
+        m.ask.resume_value(payload, decision="reject", value=None)
+
+
+async def test_narrow_with_no_words_asks_and_never_starts(m, monkeypatch):
+    session, events = _session(m)
+    tools = {t.name: t for t in m.tool.build_research_tools(session, files=FakeFiles())}
+    monkeypatch.setattr(m.tool, "interrupt",
+                        lambda payload: {"answers": [{"id": "q1", "selected": ["Narrow it"], "text": ""}]})
+    result = await tools["research_plan"].ainvoke({"type": "tool_call", "id": "n1", "name": "research_plan",
+                                                   "args": {"topic": "the EU AI Act for SMEs", "title": "AI Act", "questions": ["What does it require?", "When does it apply?"]}})
+    assert "did not say how" in result.content and not session.plan_started and session.plan_rounds == 0
+    assert _cards(events) == []
+
+
+@pytest.mark.parametrize("args", [
+    {"topic": "anything at all", "title": "T", "questions": ["?", "TBD"]},
+    {"topic": "anything at all", "title": "T", "questions": ["N/A"]},
+])
+async def test_a_plan_with_no_real_question_is_refused(m, monkeypatch, args):
+    session, events = _session(m)
+    tools = {t.name: t for t in m.tool.build_research_tools(session, files=FakeFiles())}
+    monkeypatch.setattr(m.tool, "interrupt", lambda payload: pytest.fail("no confirm for a plan with no question"))
+    refused = await tools["research_plan"].ainvoke({"type": "tool_call", "id": "e1", "name": "research_plan",
+                                                    "args": args})
+    assert "Ask the user" in refused.content and not session.plan and not session.plan_started
+    assert _cards(events) == []
+
+
+def test_a_plan_needs_the_research_question(m):
+    """The topic is a required argument: a call without one never reaches the tool."""
+    tools = {t.name: t for t in m.tool.build_research_tools(_session(m)[0], files=FakeFiles())}
+    assert "topic" in tools["research_plan"].args
+    with pytest.raises(Exception):
+        tools["research_plan"].args_schema.model_validate({"title": "T", "questions": ["What does it require?"]})
 
 
 async def test_a_clear_question_may_go_straight_to_the_plan(m, monkeypatch):
@@ -331,8 +386,86 @@ async def test_a_clear_question_may_go_straight_to_the_plan(m, monkeypatch):
     tools = {t.name: t for t in m.tool.build_research_tools(session, files=FakeFiles())}
     monkeypatch.setattr(m.tool, "interrupt", lambda payload: {"answers": [{"id": "q1", "selected": ["Start"]}]})
     started = await tools["research_plan"].ainvoke({"type": "tool_call", "id": "x", "name": "research_plan",
-                                                    "args": {"title": "T", "questions": ["a"]}})
+                                                    "args": {"topic": "the EU AI Act for SMEs", "title": "AI Act", "questions": ["What does it require?", "When does it apply?"]}})
     assert session.plan_started and not session.clarified and "Research it now" in started.content
+
+
+async def test_the_hourly_start_is_counted_only_when_the_plan_starts(m, monkeypatch):
+    session, events = _session(m, agent_command="deep-research")
+    counted = []
+
+    async def count_start():
+        counted.append(session.command)
+        return None
+
+    tools = {t.name: t for t in m.tool.build_research_tools(session, files=FakeFiles(), count_start=count_start)}
+    replies = iter([
+        {"answers": [{"id": "q1", "selected": ["Narrow it"], "text": "EU only"}]},
+        {"answers": [{"id": "q1", "selected": ["Start"]}]},
+    ])
+    monkeypatch.setattr(m.tool, "interrupt", lambda payload: next(replies))
+    await tools["research_plan"].ainvoke({"type": "tool_call", "id": "h1", "name": "research_plan", "args": {"topic": "the EU AI Act for SMEs", "title": "AI Act", "questions": ["What does it require?", "When does it apply?"]}})
+    assert counted == []  # a revision is still conversation
+    await tools["research_plan"].ainvoke({"type": "tool_call", "id": "h2", "name": "research_plan", "args": {"topic": "the EU AI Act for SMEs", "title": "AI Act", "questions": ["What does it require?", "When does it apply?"]}})
+    assert counted == ["deep-research"] and session.plan_started
+
+
+async def test_a_refused_count_keeps_the_research_from_starting(m, monkeypatch):
+    session, events = _session(m, agent_command="research")
+
+    async def count_start():
+        return "you can start /research 5 times an hour. Try again later."
+
+    tools = {t.name: t for t in m.tool.build_research_tools(session, files=FakeFiles(), count_start=count_start)}
+    monkeypatch.setattr(m.tool, "interrupt", lambda payload: {"answers": [{"id": "q1", "selected": ["Start"]}]})
+    result = await tools["research_plan"].ainvoke({"type": "tool_call", "id": "r1", "name": "research_plan",
+                                                   "args": {"topic": "the EU AI Act for SMEs", "title": "AI Act", "questions": ["What does it require?", "When does it apply?"]}})
+    assert "cannot start" in result.content and "5 times an hour" in result.content
+    assert not session.plan_started and _cards(events) == []
+
+
+def test_the_budget_starts_with_the_research(m, monkeypatch):
+    clock = {"now": 1000.0}
+    monkeypatch.setattr(m.session.time, "monotonic", lambda: clock["now"])
+    monkeypatch.setattr(m.budget.time, "monotonic", lambda: clock["now"])
+    session, _ = _session(m)
+    session.start_leg()
+    clock["now"] += 120  # two minutes of conversation before the start
+    session.output_tokens = 5000
+    session.call_ids.update({"c1", "c2"})
+    session.set_plan("T", ["What does it require?"])
+    session.start_plan()
+    assert session.elapsed() == 0 and session.output_tokens == 0 and not session.call_ids
+    clock["now"] += 30
+    assert session.elapsed() == 30
+
+
+async def test_a_required_question_cannot_be_skipped(m):
+    payload = m.ask.ask_user_payload([{"question": "What should I research?", "required": True}])
+    assert payload["questions"][0]["required"] is True
+    with pytest.raises(ValueError):
+        m.ask.resume_value(payload, decision="reject", value=None)
+    with pytest.raises(ValueError):
+        m.ask.resume_value(payload, decision="approve", value={"answers": [{"id": "q1", "selected": [], "text": " "}]})
+    ok = m.ask.resume_value(payload, decision="approve", value={"answers": [{"id": "q1", "text": "Heat pumps"}]})
+    assert ok["answers"][0]["text"] == "Heat pumps"
+
+
+async def test_no_report_without_research(m):
+    """A new report needs the plan started and a source read; finish refuses one with nothing behind it."""
+    session, events = _session(m)
+    files = FakeFiles()
+    tools = {t.name: t for t in m.tool.build_research_tools(session, files=files)}
+    write = await _ledger_call(m, session, name="write_file", args={"file_path": "/conversation/output/r.md"})
+    assert write.status == "error" and "no research yet" in write.content
+    session.set_plan("T", ["What does it require?"])
+    session.start_plan()
+    write = await _ledger_call(m, session, name="write_file", args={"file_path": "/conversation/output/r.md"})
+    assert write.status == "error" and "No source has been read" in write.content
+    files.files["/conversation/output/r.md"] = b"# Made up\n"
+    refused = await tools["research_finish"].ainvoke({"path": "/conversation/output/r.md", "title": "R", "gist": "g"})
+    assert "no source was read" in refused and not _cards(events, "RESEARCH_REPORT")
+    assert all("documentPath" not in e for e in _cards(events, "RESEARCH_PROGRESS"))
 
 
 async def test_finish_checks_the_report_and_closes_the_card(m):
@@ -340,7 +473,7 @@ async def test_finish_checks_the_report_and_closes_the_card(m):
     files = FakeFiles()
     session.read_report = m.agent.report_reader(files)
     session.clarified = True
-    session.set_plan("T", ["a", "b"])
+    session.set_plan("T", ["What does it require?", "When does it apply?"])
     session.start_plan()
     session.record_sources([{"id": "abc123", "url": "https://ok.org/a", "title": "A"},
                             {"id": "def456", "url": "https://ok.org/b", "title": "B"}])
@@ -369,7 +502,9 @@ def test_log_only_updates_are_throttled(m, monkeypatch):
     clock = {"now": 100.0}
     monkeypatch.setattr(m.session.time, "monotonic", lambda: clock["now"])
     session, events = _session(m)
-    session.emit("planning", "a", force=True)
+    session.set_plan("T", ["What does it require?"])
+    session.start_plan()
+    session.emit("writing", "a", force=True)
     session.emit(None, "b")  # too soon: kept for the next event
     assert len(_cards(events)) == 1
     clock["now"] += 3
@@ -420,13 +555,14 @@ async def test_pausing_tools_are_ask_rounds_with_the_clock_stopped(m):
     assert session.paused and session.ask_rounds == 1 and session.tool_calls == 0
 
 
-async def test_a_research_that_would_end_unasked_asks_first(m):
-    session, _ = _session(m)
+async def test_a_research_may_end_with_a_plain_question(m):
+    """Before the research there is no forced question panel: a plain question in the chat is fine."""
+    session, events = _session(m)
     budget = m.budget.BuildBudgetMiddleware(session)
-    reply = AIMessage(content="Sure, what about?", id="a1")
-    update = await budget.aafter_model({"messages": [reply]}, None)
-    (call,) = update["messages"][0].tool_calls
-    assert call["name"] == "research_clarify" and len(call["args"]["questions"]) == 2
+    reply = AIMessage(content="What would you like me to research?", id="a1")
+    assert await budget.aafter_model({"messages": [reply]}, None) is None
+    await session.settle()
+    assert session.outcome == "answered" and _cards(events) == []
 
 
 # -- the normalizer ---------------------------------------------------------------------------
@@ -478,6 +614,16 @@ async def test_a_research_runs_from_questions_to_a_cited_report(m, monkeypatch):
 
     # The conversation's source registry is Postgres; this run's citations need only the run's own.
     monkeypatch.setattr(sources_mw.SourcesMiddleware, "_keep", keep_nothing)
+    starts = []
+
+    def counter(**kwargs):
+        async def count_start():
+            starts.append(kwargs["command"])
+            return None
+        return count_start
+
+    # The bridge counts the start (its own tests pin that); here it is recorded.
+    monkeypatch.setattr(m.agent, "research_start_counter", counter)
     run_id = f"r-e2e-{uuid.uuid4().hex[:6]}"
     m.session.forget_research_session(run_id)
     agent = m.agents.AGENT_REGISTRY["deep-research-v1"].build(config={"context": {
@@ -490,7 +636,8 @@ async def test_a_research_runs_from_questions_to_a_cited_report(m, monkeypatch):
     source = m.ids.source_id("https://eur-lex.europa.eu/act")
     model = _Scripted(responses=[
         _call("research_clarify", questions=[{"question": "Which angle?", "options": ["Law", "Business"]}]),
-        _call("research_plan", title="EU AI Act", questions=["What does it require?", "When?"], scope="EU"),
+        _call("research_plan", topic="What the EU AI Act requires", title="EU AI Act",
+              questions=["What does it require?", "When does it apply?"], scope="EU"),
         _call("web_search", query="EU AI act obligations"),
         _call("research_note", text="Found the act", question_id="p1", status="done"),
         _call("write_file", file_path="/conversation/output/ai-act.md",
@@ -514,6 +661,8 @@ async def test_a_research_runs_from_questions_to_a_cited_report(m, monkeypatch):
     cards += more
     (pause,) = state.interrupts
     assert pause.value["questions"][0]["question"] == m.labels.plan_question("en")["question"]
+    # Clarifying and the plan proposal are conversation: no card, nothing counted yet.
+    assert cards == [] and starts == []
     resume = m.ask.resume_value(pause.value, decision="approve", value={"answers": [{"id": "q1", "selected": ["Start"]}]})
     more, state = await _leg(graph, Command(resume=resume), config)
     cards += more
@@ -521,7 +670,7 @@ async def test_a_research_runs_from_questions_to_a_cited_report(m, monkeypatch):
 
     progress = [c["mx_card_event"]["value"] for c in cards if c["mx_card_event"]["name"] == "RESEARCH_PROGRESS"]
     stages = [p["stage"] for p in progress]
-    assert stages[0] == "waiting" and "searching" in stages and stages[-1] == "done"
+    assert stages[0] == "searching" and stages[-1] == "done" and starts == ["research"]
     assert progress[-1]["limits"]["toolCalls"] == 60 and progress[-1]["mode"] == "research"
     (report,) = [c["mx_card_event"]["value"] for c in cards if c["mx_card_event"]["name"] == "RESEARCH_REPORT"]
     assert report["status"] == "done" and report["citedCount"] == 1 and report["sourceCount"] == 1

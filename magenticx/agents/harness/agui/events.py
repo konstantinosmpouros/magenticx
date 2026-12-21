@@ -418,7 +418,8 @@ MAX_RESEARCH_OPEN_QUESTIONS = 10
 MAX_RESEARCH_PATH_CHARS = 512
 MAX_RESEARCH_CITED = 200
 
-ResearchStage = Literal["clarifying", "waiting", "planning", "searching", "reading", "writing", "done", "failed"]
+#: The card's stages: it exists only from the research's start (the plan started) on.
+ResearchStage = Literal["searching", "reading", "writing", "done", "failed"]
 #: Research (the standard budget) or Deep research (the larger one), from the run's command.
 ResearchMode = Literal["research", "deep"]
 ResearchExhaustedBy = Literal["sources", "tool_calls", "time", "tokens"]
@@ -429,7 +430,7 @@ class ResearchLogLine(_CardModel):
 
     ts: int
     text: str = Field(min_length=1, max_length=MAX_CARD_LOG_CHARS)
-    kind: Literal["clarify", "plan", "search", "read", "note", "write", "budget", "error"] = "note"
+    kind: Literal["plan", "search", "read", "note", "write", "budget", "error"] = "note"
 
 
 class ResearchPlanQuestion(_CardModel):
@@ -468,17 +469,17 @@ class ResearchLimits(_CardModel):
 class ResearchProgressEvent(_CardModel):
     """The research card's progress (``RESEARCH_PROGRESS``).
 
-    Sent at every stage change, plan change and gathering call (log-only
-    updates at most every 2 s). ``waitingFor`` says what a ``waiting`` card
-    waits on; ``documentPath`` appears once the report file exists, so the
-    bridge can capture it even when the run is stopped.
+    Sent from the research's start (the plan started) on — never before: the
+    conversation before it has no card — at every stage change, plan change
+    and gathering call (log-only updates at most every 2 s). ``documentPath``
+    appears once the report file exists, so the bridge can capture it even
+    when the run is stopped.
     """
 
     research_id: str = Field(alias="researchId", max_length=64)
     document_path: Optional[str] = Field(default=None, alias="documentPath", max_length=MAX_RESEARCH_PATH_CHARS)
     title: Optional[str] = Field(default=None, max_length=120)
     stage: ResearchStage
-    waiting_for: Optional[Literal["answers", "plan"]] = Field(default=None, alias="waitingFor")
     log: Optional[ResearchLogLine] = None
     plan: Optional[ResearchPlan] = None
     counters: ResearchCounters

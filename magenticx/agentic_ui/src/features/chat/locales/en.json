@@ -835,7 +835,9 @@
     "previous": "Previous question",
     "back": "Back",
     "sending": "Sending…",
-    "next": "Next"
+    "next": "Next",
+    "required": "Needs your answer",
+    "pausedRequired": "It's paused until you answer."
   },
   "queue": {
     "hintCommand": "Sent when this answer ends",
@@ -1275,27 +1277,20 @@
   "research": {
     "status": {
       "running": "Researching…",
-      "waiting": "Waiting for you",
       "updating": "Updating…",
       "done": "Report ready",
       "partial": "Partial report",
       "stopped": "Stopped",
-      "expired": "Plan expired",
       "failed": "Failed",
       "answered": "Answered in chat"
     },
     "stage": {
-      "clarifying": "Asking a few questions",
-      "waiting": "Waiting",
-      "planning": "Drafting a plan",
       "searching": "Searching the web",
       "reading": "Reading sources",
       "writing": "Writing the report",
       "done": "Done",
       "failed": "Failed"
     },
-    "waitingAnswers": "Waiting for your answers",
-    "waitingPlan": "Waiting for you to start the plan",
     "writingAfterBudget": "{{reason}} · writing the report",
     "exhausted": {
       "sources": "Source budget reached",
@@ -1358,7 +1353,6 @@
     "line": {
       "stoppedKept": "Stopped · draft kept",
       "stoppedNothing": "Stopped before writing a report",
-      "expired": "Plan expired — send again",
       "failed": "Failed before writing a report",
       "answered": "Answered in chat, no report"
     },
@@ -1380,5 +1374,7 @@
   },
   "sideDock": {
     "label": "Side panel"
-  }
+  },
+  "pauseExpired_one": "This waited {{count}} minute for your answer and was closed. Send your message again to continue.",
+  "pauseExpired_other": "This waited {{count}} minutes for your answer and was closed. Send your message again to continue."
 }

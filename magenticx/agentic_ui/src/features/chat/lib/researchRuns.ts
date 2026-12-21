@@ -62,6 +62,8 @@ export function researchCommandSpec(mode: ResearchMode): AgentCommandSpec<Resear
     command: RESEARCH_COMMANDS[mode],
     // The other mode's command runs the same agent: a turn carrying it is a new research, not a follow-up.
     siblingCommands: Object.values(RESEARCH_COMMANDS),
+    // Before the research starts there is no card: the answers to the command are still its turns.
+    turnWithoutCard: true,
     resultOf: (card) => card.documentPath,
     titleOf: (card) => card.title,
     fallbackName: () => researchModeLabel(mode),

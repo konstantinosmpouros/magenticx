@@ -37,6 +37,7 @@ import engine.agents.commands as commands_mod
 import engine.inference.start as inference_start_module
 import router.agents.catalog as agents_catalog_router
 from core.auth.session import require_csrf_protection
+from core.settings import settings
 from core.database import AgentTable, ConversationTable, MessageTable, WorkflowRunTable
 from engine.agents import model_availability
 from engine.agents.command_agents import (
@@ -341,6 +342,56 @@ async def test_a_follow_up_counts_under_the_command_that_started_it(
         with pytest.raises(HTTPException) as limited:
             await start_inference_flow(db=db, user=seeded_user, payload=_send(builder.id, conv_id, answer_id))
     assert limited.value.status_code == 429 and limited.value.detail["command"] == "workflow"
+
+
+async def test_a_command_counted_on_start_costs_no_run_per_turn(
+    wired, monkeypatch, session_factory, seeded_user, seeded_agent, builder,
+):
+    """Plan 06: a research's turns before its start (questions, a plan) are not counted; the start is."""
+    research = WORKFLOW_COMMAND.model_copy(update={"name": "research", "runsPerHour": 1, "countsOn": "start"})
+
+    async def catalog(db, user_id, agent):
+        return [research]
+
+    monkeypatch.setattr(commands_mod, "_fetch_catalog", catalog)
+    conv_id, _, answer_id, _ = await _built_conversation(session_factory, seeded_user, seeded_agent, builder)
+    # The agent counts the start: the first passes…
+    async with session_factory() as db:
+        await command_agents.count_command_start(db, seeded_user.id, BUILDER_SLUG, "research")
+    # …and a turn after it, past the limit of 1, is still not refused: turns are not counted.
+    async with session_factory() as db:
+        await start_inference_flow(db=db, user=seeded_user, payload=_send(builder.id, conv_id, answer_id, "hey"))
+    # The next start is past the limit.
+    async with session_factory() as db:
+        with pytest.raises(HTTPException) as limited:
+            await command_agents.count_command_start(db, seeded_user.id, BUILDER_SLUG, "research")
+    assert limited.value.status_code == 429 and limited.value.detail["command"] == "research"
+
+
+async def test_only_a_start_counted_command_of_that_agent_can_be_counted(wired, monkeypatch, session_factory, seeded_user):
+    async def catalog(db, user_id, agent):
+        return [WORKFLOW_COMMAND]  # counted per turn, not on start
+
+    monkeypatch.setattr(commands_mod, "_fetch_catalog", catalog)
+    async with session_factory() as db:
+        for agent_slug, command in ((BUILDER_SLUG, "workflow"), ("no-such-agent", "research"), (BUILDER_SLUG, "nope")):
+            with pytest.raises(HTTPException) as refused:
+                await command_agents.count_command_start(db, seeded_user.id, agent_slug, command)
+            assert refused.value.status_code == 404
+
+
+async def test_the_start_route_is_internal_only(client, wired, monkeypatch, seeded_user):
+    research = WORKFLOW_COMMAND.model_copy(update={"name": "research", "runsPerHour": 5, "countsOn": "start"})
+
+    async def catalog(db, user_id, agent):
+        return [research]
+
+    monkeypatch.setattr(commands_mod, "_fetch_catalog", catalog)
+    body = {"user_id": seeded_user.id, "agent": BUILDER_SLUG, "command": "research"}
+    assert (await client.post("/v1/internal/agent-commands/start", json=body)).status_code == 403
+    internal = {settings.proxy.header_name: settings.proxy.internal_secret.get_secret_value()}
+    response = await client.post("/v1/internal/agent-commands/start", json=body, headers=internal)
+    assert response.status_code == 204
 
 
 async def test_a_command_needing_web_search_is_409_without_a_server(

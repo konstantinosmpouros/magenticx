@@ -79,6 +79,7 @@ from router import (
     usage_router,
     workflows_router,
     workflow_runs_router,
+    internal_agent_commands_router,
     internal_conversations_router,
     internal_credentials_router,
     internal_memory_router,
@@ -482,6 +483,12 @@ app.include_router(
 )
 app.include_router(
     internal_conversations_router,
+    prefix="/v1/internal",
+    tags=["Internal"],
+)
+# Plan 06: an agent counting its command's real start (a research's plan started).
+app.include_router(
+    internal_agent_commands_router,
     prefix="/v1/internal",
     tags=["Internal"],
 )

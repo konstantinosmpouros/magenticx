@@ -44,9 +44,23 @@ class CommandOut(BaseModel):
     #: An agent command's longest wait on the user, in seconds (``None`` = no limit):
     #: past it the run manager cancels the paused run (plan 06 §3.4).
     pauseSeconds: Optional[int] = Field(default=None, ge=60, le=86_400)
+    #: When a run counts against ``runsPerHour``: every ``turn`` on the agent, or only
+    #: the ``start`` the agent reports (plan 06: a research counts when its plan starts).
+    countsOn: Literal["turn", "start"] = "turn"
 
 
 class CommandListResponse(BaseModel):
     """The ``/`` menu for one (user, agent)."""
 
     commands: List[CommandOut]
+
+
+class CommandStartIn(BaseModel):
+    """The agents service counting one start of a ``countsOn: "start"`` command (internal; plan 06)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    user_id: str = Field(min_length=1, max_length=128)
+    #: The hidden agent that answers the command (its slug).
+    agent: str = Field(min_length=1, max_length=80, pattern=r"^[a-z0-9][a-z0-9-]*$")
+    command: str = Field(min_length=1, max_length=40, pattern=r"^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$")

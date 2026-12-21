@@ -22,7 +22,10 @@ row (``/research`` and ``/deep-research`` 5 each, plan 06), else
 :data:`BUILDS_PER_HOUR`. A follow-up carries no command: it counts under the
 command that started its answers (:func:`chain_command_name` — one agent may
 answer several commands), else the agent's first command in the catalog
-(:func:`engine.agents.commands.agent_command_row`). Past the limit the start is
+(:func:`engine.agents.commands.agent_command_row`). A command marked
+``countsOn: "start"`` (``/research``, ``/deep-research``) is not counted per
+turn at all: its agent counts the start of the real work through
+:func:`count_command_start`, so the conversation before it costs no run. Past the limit the start is
 a 429 with ``Retry-After`` (and the command's name, so the UI words it),
 before anything is written. Redis unreachable is a 503 — the limit fails
 closed.
@@ -295,9 +298,29 @@ async def check_build_start(
     await model_availability.require_run_models(db, user_id, agent)
     if command is None or command.kind != "agent":
         command = await agent_command_row(db, user_id, agent, name=follow_up_command)
+    if command is not None and command.countsOn == "start":
+        # Counted when its agent reports the work really started (count_command_start):
+        # the conversation before it (questions, a plan proposal) costs no run.
+        return
     name = command.name if command is not None else str(getattr(agent, "slug", "") or "hidden")
     limit = command.runsPerHour if command is not None and command.runsPerHour else BUILDS_PER_HOUR
     await build_limiter.hit(user_id, command=name, limit=limit)
+
+
+async def count_command_start(db: AsyncSession, user_id: str, agent_slug: str, command_name: str) -> None:
+    """Count one start of an agent command that counts on ``start`` (plan 06: a research).
+
+    Its agent calls this when the work really begins (the user started the
+    research's plan), through the internal route. The command must be one of
+    that agent's ``counts-on: start`` commands in the catalog: anything else
+    is a 404 (never a free pass to the limiter). 429 past the hourly limit
+    (the same detail a turn's start gets), 503 when Redis is down.
+    """
+    agent = await get_platform_agent_by_slug(agent_slug)
+    command = await agent_command_row(db, user_id, agent, name=command_name) if agent is not None else None
+    if command is None or command.name != command_name or command.countsOn != "start":
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="No such command start to count.")
+    await build_limiter.hit(user_id, command=command.name, limit=command.runsPerHour or BUILDS_PER_HOUR)
 
 
 async def pause_limit_seconds(db: AsyncSession, user_id: str, agent: AgentTable) -> float | None:
@@ -387,6 +410,7 @@ __all__ = [
     "build_limiter",
     "chain_command_name",
     "check_build_start",
+    "count_command_start",
     "command_agent",
     "command_agent_context",
     "is_follow_up",

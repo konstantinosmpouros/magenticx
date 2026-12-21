@@ -1,17 +1,20 @@
 /**
  * One Deep research run in the chat (plan 06 §5, design A): not a stream of
- * tool steps but ONE compact row on the shared command-card shell — a
- * telescope, the title, and under it the single live step with a shimmer
- * ("Reading eur-lex.europa.eu…", or "Waiting for your answers"), Details on
+ * tool steps but ONE compact row on the shared command-card shell — the
+ * mode's icon, the title, and under it the single live step with a shimmer
+ * ("Reading eur-lex.europa.eu…"), Details on
  * the right (and a small Stop while it runs), a thin progress bar along the
  * bottom edge. The plan, the log, the meters and the sources live in the
- * details sheet (`ResearchDetails`), never on the card.
+ * details sheet (`ResearchDetails`), never on the card. The card exists
+ * only from the research's start (the plan started): the conversation
+ * before it — questions, a plan proposal — is ordinary chat, so the card
+ * comes in at the start.
  *
  * When the report arrives the row morphs (a shared `layoutId`) into the
  * report tile (`ResearchReportTile`). A run that ended without one stays the
  * same row with its own line and action: stopped ("Stopped · draft kept" with
- * Open draft when the file existed), its pause expired ("Plan expired — send
- * again"), failed, or it answered in chat (never a failure).
+ * Open draft when the file existed), failed, or it answered in chat (never a
+ * failure).
  *
  * Its state is the answer's `ResearchBlock` (folded from the card events, so
  * it replays on reload) and the run's status; the conversation around it
@@ -23,7 +26,7 @@
 import { useTranslation } from "react-i18next";
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from "framer-motion";
-import { AlertTriangle, CircleStop, Clock, MessageSquareText, Square, type LucideIcon } from "lucide-react";
+import { AlertTriangle, CircleStop, MessageSquareText, Square, type LucideIcon } from "lucide-react";
 
 import type { ResearchBlock, RunTimeline } from "@/shared/lib/types";
 import { cn } from "@/shared/lib/utils";
@@ -53,9 +56,8 @@ const MORPH = { duration: 0.36, ease: EASE_ENTER };
 type RowPhase = Exclude<ResearchCardPhase, "tile">;
 
 /** Each ended row's mark: an icon and its tone, beside words that say the same (never colour alone). */
-const ENDED_MARK: Record<Exclude<RowPhase, "running" | "waiting">, { icon: LucideIcon; tone: string }> = {
+const ENDED_MARK: Record<Exclude<RowPhase, "running">, { icon: LucideIcon; tone: string }> = {
   stopped: { icon: CircleStop, tone: "bg-muted text-muted-foreground" },
-  expired: { icon: Clock, tone: "bg-muted text-muted-foreground" },
   failed: { icon: AlertTriangle, tone: "bg-destructive/10 text-destructive" },
   answered: { icon: MessageSquareText, tone: "bg-muted text-muted-foreground" },
 };
@@ -88,7 +90,7 @@ function LiveLine({ text, live }: { text: string; live: boolean }) {
   );
 }
 
-/** The compact row: running, waiting, and every way a research ends without a report. */
+/** The compact row: running, and every way a research ends without a report. */
 function ResearchRow({
   block,
   phase,
@@ -108,12 +110,12 @@ function ResearchRow({
 }) {
   const { t } = useTranslation("chat");
   const reduce = useReducedMotion() ?? false;
-  const going = phase === "running" || phase === "waiting";
+  const going = phase === "running";
   const kept = Boolean(block.documentPath);
   const status: ResearchCardStatus =
     phase === "running" ? (updating ? "updating" : "running") : phase;
   const line =
-    phase === "running" || phase === "waiting"
+    phase === "running"
       ? researchLiveLine(block)
       : phase === "stopped"
         ? t(kept ? "research.line.stoppedKept" : "research.line.stoppedNothing")
@@ -122,7 +124,8 @@ function ResearchRow({
   const Icon = mark?.icon ?? RESEARCH_MODE_ICONS[block.mode ?? "research"];
   return (
     <CommandCardSurface
-      entrance={!going}
+      // The card appears when the research starts: it comes in then, and so does an ended row.
+      entrance
       width={RESEARCH_CARD_WIDTH}
       aria-label={t("research.ariaCard", {
         mode: researchModeLabel(block.mode),
@@ -174,7 +177,7 @@ function ResearchRow({
           aria-valuenow={Math.round(researchProgress(block) * 100)}
         >
           <motion.div
-            className={cn("h-full w-full origin-left", phase === "waiting" ? "bg-muted-foreground/40" : "bg-primary")}
+            className="h-full w-full origin-left bg-primary"
             initial={false}
             animate={{ scaleX: researchProgress(block) }}
             transition={{ duration: reduce ? 0 : 0.4, ease: EASE_ENTER }}
@@ -302,7 +305,7 @@ export function ResearchCard({
         compact={compact}
         block={block}
         title={title}
-        running={phase === "running" || phase === "waiting"}
+        running={phase === "running"}
         timeline={timeline}
         runId={messageId ?? ""}
       />

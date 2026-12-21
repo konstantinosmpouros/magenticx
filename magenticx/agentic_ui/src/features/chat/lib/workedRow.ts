@@ -39,9 +39,25 @@ const DELIVERABLE_KINDS: ReadonlySet<TimelineBlock["kind"]> = new Set([
 
 type SplitBlock = Pick<TimelineBlock, "kind"> & { items?: readonly unknown[] };
 
-/** A thinking block with nothing in it shows nothing, so it is no step. */
+/**
+ * A block that is only the agent's questions to the user (`ask_user`) and
+ * their answers: that is the conversation, not the agent's work, so it stays
+ * in view like a deliverable and is never folded into the row.
+ */
+const isQuestionsOnly = (block: SplitBlock): boolean =>
+  block.kind === "thinking" &&
+  Boolean(block.items?.length) &&
+  block.items!.every((item) => {
+    const entry = item as { kind?: string; questions?: unknown };
+    return entry.kind === "hitl" && Boolean(entry.questions);
+  });
+
+/** Shown outside the row: what the run made, and its questions to the user. */
+const staysInView = (block: SplitBlock): boolean => DELIVERABLE_KINDS.has(block.kind) || isQuestionsOnly(block);
+
+/** A thinking block with nothing in it shows nothing, so it is no step; nor is one of questions only. */
 const isStep = (block: SplitBlock): boolean =>
-  STEP_KINDS.has(block.kind) && !(block.kind === "thinking" && !block.items?.length);
+  STEP_KINDS.has(block.kind) && !(block.kind === "thinking" && !block.items?.length) && !isQuestionsOnly(block);
 
 export type WorkedSplit = {
   /** Indexes of the blocks inside the row, in order. */
@@ -69,7 +85,7 @@ export function splitWorkedBlocks(blocks: readonly SplitBlock[]): WorkedSplit | 
   const steps: number[] = [];
   const lifted: number[] = [];
   for (let i = 0; i <= lastStep; i += 1) {
-    (DELIVERABLE_KINDS.has(blocks[i].kind) ? lifted : steps).push(i);
+    (staysInView(blocks[i]) ? lifted : steps).push(i);
   }
   const after = blocks.map((_, i) => i).slice(lastStep + 1);
   return { steps, final: [...lifted, ...after] };
@@ -82,7 +98,7 @@ export function splitWorkedBlocks(blocks: readonly SplitBlock[]): WorkedSplit | 
 export function splitWholeBlocks(blocks: readonly SplitBlock[]): WorkedSplit {
   const steps: number[] = [];
   const final: number[] = [];
-  blocks.forEach((block, index) => (DELIVERABLE_KINDS.has(block.kind) ? final : steps).push(index));
+  blocks.forEach((block, index) => (staysInView(block) ? final : steps).push(index));
   return { steps, final };
 }
 
@@ -102,7 +118,7 @@ export function foldedDeliverables(blocks: readonly SplitBlock[], isTail: boolea
   const shown = split ? split.final : blocks.map((_, index) => index);
   const leading: number[] = [];
   for (const index of shown) {
-    if (!DELIVERABLE_KINDS.has(blocks[index].kind)) break;
+    if (!staysInView(blocks[index])) break;
     leading.push(index);
   }
   return leading;
@@ -115,7 +131,7 @@ export function foldedDeliverables(blocks: readonly SplitBlock[], isTail: boolea
 export function hasRowContent(blocks: readonly SplitBlock[], isTail: boolean): boolean {
   return isTail
     ? splitWorkedBlocks(blocks) !== null
-    : blocks.some((block) => !DELIVERABLE_KINDS.has(block.kind));
+    : blocks.some((block) => !staysInView(block));
 }
 
 export type WorkedDurationInput = {

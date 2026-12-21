@@ -1,23 +1,31 @@
 """Deep Research's card tools: clarify, plan, note, finish (plan 06 §3.3–§3.4).
 
 Four tools, bound to one run's :class:`ResearchSession` and silent in the
-timeline (card tools: the research card speaks for them):
+timeline (card tools: the research card speaks for them once it exists):
 
 ``research_clarify(questions)``
     The model's 1-3 drill-down questions about the topic, asked as one
-    ``ask_user`` panel. Optional: when nothing is unclear the model goes
-    straight to the plan. The budget is the run's mode's (set by the
-    session), never an answer's.
-``research_plan(title, questions, scope)``
-    The plan on the card and a light confirm (Start · Narrow it · Change
-    direction). Starting it is what allows the searches (§12 Q3). At most two
-    revisions; then the last plan starts with the user's note.
+    ``ask_user`` panel; a question it cannot go on without (what to research
+    at all) is ``required`` and cannot be skipped. Optional: when nothing is
+    unclear the model goes straight to the plan. The budget is the run's
+    mode's (set by the session), never an answer's.
+``research_plan(topic, title, questions, scope)``
+    A light confirm of the plan the model wrote in its message (Start ·
+    Narrow it · Change direction). Refused without a real research question.
+    Starting it is when the research begins: the hourly start is counted by
+    the bridge (refused past the limit), the budget starts and the card
+    appears. At most two revisions; "narrow" or "change" with no words asks
+    the user what to change, never starts.
 ``research_note(text, question_id?, status?)``
     A line in the card's log, and a plan question's status.
 ``research_finish(path, title, gist, open_questions)``
     Closes the research: the report must exist under ``/conversation/output/``
-    (a ``.md``); an "Open questions" section is appended when it has none;
-    the card turns into the report's tile (``RESEARCH_REPORT``).
+    (a ``.md``) and a new one must stand on at least one source read; an
+    "Open questions" section is appended when it has none; the card turns
+    into the report's tile (``RESEARCH_REPORT``).
+
+Before the plan starts nothing here writes a card event: the conversation is
+an ordinary one (:attr:`ResearchSession.quiet`).
 
 The two pausing tools use LangGraph's ``interrupt`` with the ordinary
 ``ask_user`` payload, so the bridge and the UI handle them as any question
@@ -26,7 +34,7 @@ interrupt is written to run once (by call id).
 """
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Awaitable, Callable, Mapping
 from typing import Annotated, Any
 
 from langchain_core.tools import InjectedToolCallId, StructuredTool
@@ -55,6 +63,10 @@ MAX_CLARIFY_QUESTIONS = 3
 #: Plan revisions the user may ask for before the last plan starts anyway.
 MAX_PLAN_REVISIONS = 2
 _MAX_ANSWER_CHARS = 2000
+#: A plan question is a real one when it has at least this many words (not "?", "TBD", "N/A").
+MIN_QUESTION_WORDS = 3
+#: The research question in the user's words: at least this many characters.
+MIN_TOPIC_CHARS = 8
 #: The heading the report's open questions live under (the prompt asks for it).
 OPEN_QUESTIONS_HEADING = "## Open questions"
 
@@ -68,6 +80,8 @@ class ClarifyQuestion(BaseModel):
     options: list[str] = Field(default_factory=list, max_length=MAX_OPTIONS,
                                description="2-5 short suggested answers, or none for an open question. Never 'Other'.")
     multiple: bool = Field(default=False, description="True when several options may be chosen together.")
+    required: bool = Field(default=False, description=(
+        "True when you cannot go on without the answer (what to research at all): the user cannot skip it."))
 
 
 class ClarifyInput(BaseModel):
@@ -81,6 +95,9 @@ class ClarifyInput(BaseModel):
 
 
 class PlanInput(BaseModel):
+    topic: str = Field(min_length=MIN_TOPIC_CHARS, max_length=500, description=(
+        "The research question as the user put it (their words, their language). If they have not said what "
+        "to research, do not call this tool: ask them in the chat."))
     title: str = Field(min_length=1, max_length=120, description="A short title for the research (the report's title).")
     questions: list[str] = Field(
         min_length=1, max_length=MAX_RESEARCH_PLAN_QUESTIONS,
@@ -136,9 +153,14 @@ def clarify_questions(questions: list[Mapping[str, Any]]) -> list[dict[str, Any]
     """The panel: the model's questions (at most :data:`MAX_CLARIFY_QUESTIONS`), blank ones dropped."""
     return [
         {"question": str(q.get("question") or "").strip(), "options": list(q.get("options") or []),
-         "multiple": bool(q.get("multiple", False))}
+         "multiple": bool(q.get("multiple", False)), "required": bool(q.get("required", False))}
         for q in questions[:MAX_CLARIFY_QUESTIONS] if str(q.get("question") or "").strip()
     ]
+
+
+def substantive_questions(questions: list[str]) -> list[str]:
+    """The plan questions that are real questions (:data:`MIN_QUESTION_WORDS` words or more)."""
+    return [q.strip() for q in questions if len(q.split()) >= MIN_QUESTION_WORDS]
 
 
 def apply_clarify_reply(session: ResearchSession, payload: Mapping[str, Any], reply: Any) -> str:
@@ -155,21 +177,39 @@ def apply_clarify_reply(session: ResearchSession, payload: Mapping[str, Any], re
     return "\n".join(lines)
 
 
-def apply_plan_reply(session: ResearchSession, reply: Any) -> str:
-    """Start the plan, or hand a revision request back to the model."""
+#: Counts the research's start with the bridge: ``None`` when it may start, else why not.
+StartCounter = Callable[[], Awaitable[str | None]]
+
+
+async def apply_plan_reply(session: ResearchSession, reply: Any, count_start: StartCounter | None = None) -> str:
+    """Start the plan, or hand a revision request back to the model.
+
+    "Narrow it" or "Change direction" with no words is no answer: the model
+    asks the user what to change, and the plan stays unstarted. Starting
+    counts one research against the command's hourly limit (``count_start``,
+    the bridge's); past it the research does not start.
+    """
     answers = _answers(reply)
     answer = answers.get("q1")
     choice = labels.match_plan(_choices(answer)) if answer else None
     note = str((answer or {}).get("text") or "").strip()[:500]
     if choice is None and note:
         choice = "narrow"  # their own words, with no button: a change they want
+    if choice in ("narrow", "redirect") and not note:
+        what = "narrow" if choice == "narrow" else "change"
+        return (f"The user wants to {what} the plan but did not say how. Ask them in the chat, in a short "
+                "sentence, what to change. Do not call research_plan again until they answer, and do not search.")
     if choice in ("narrow", "redirect") and session.plan_rounds < MAX_PLAN_REVISIONS:
         session.plan_rounds += 1
         session.plan_note = note
         what = "narrow the plan" if choice == "narrow" else "change the plan's direction"
-        session.emit("planning", f"Revising the plan{': ' + note if note else ''}", kind="plan", force=True)
-        return (f"The user wants you to {what}" + (f": {note}" if note else ".") +
-                " Revise the plan and call research_plan again. Do not search yet.")
+        return (f"The user wants you to {what}: {note}. Revise the plan and call research_plan again. "
+                "Do not search yet.")
+    if count_start is not None:
+        refused = await count_start()
+        if refused is not None:
+            return (f"The research cannot start: {refused} Tell the user this in one or two sentences, in their "
+                    "language. Do not search and do not write a report.")
     session.start_plan(note)
     session.emit("searching", "Plan started", kind="plan", force=True)
     started = "The user started the plan" + (f", noting: {note}" if note else "") + "."
@@ -185,12 +225,16 @@ def apply_plan_reply(session: ResearchSession, reply: Any) -> str:
 
 
 # -------------------------------------------------------------------- tools
-def build_research_tools(session: ResearchSession, *, files: Any | None) -> list[StructuredTool]:
+def build_research_tools(
+    session: ResearchSession, *, files: Any | None, count_start: StartCounter | None = None
+) -> list[StructuredTool]:
     """The four card tools for this run (``research_clarify`` only when someone can answer).
 
     ``files`` is the run's :class:`ConversationFiles` (the report's reads and
     the Open-questions append); without it ``research_finish`` cannot check
-    the report and refuses.
+    the report and refuses. ``count_start`` counts the research's start with
+    the bridge (:mod:`harness.tools.deep_research.starts`); ``None`` counts
+    nothing (a test).
     """
 
     async def research_clarify(questions: list[Any], tool_call_id: Annotated[str, InjectedToolCallId]) -> str:
@@ -200,33 +244,30 @@ def build_research_tools(session: ResearchSession, *, files: Any | None) -> list
         if not asked:
             return "Nothing to ask: propose the plan with research_plan."
         payload = ask_user_payload(asked)
-        if tool_call_id not in session.announced_calls:
-            session.announced_calls.add(tool_call_id)
-            count = len(payload["questions"])
-            session.emit("waiting", f"Asked {count} clarifying questions", kind="clarify",
-                         waiting_for="answers", force=True)
         reply = interrupt(payload)
         result = apply_clarify_reply(session, payload, reply)
-        session.emit("planning", "Answers in · drafting the plan", kind="clarify", force=True)
         logger.info("research_clarified", "A research's clarifying round was answered",
                     research_id=session.research_id, mode=session.mode, skipped=not _answers(reply))
         return result
 
-    async def research_plan(title: str, questions: list[str], tool_call_id: Annotated[str, InjectedToolCallId],
-                            scope: str = "") -> str:
+    async def research_plan(topic: str, title: str, questions: list[str],
+                            tool_call_id: Annotated[str, InjectedToolCallId], scope: str = "") -> str:
         if session.plan_started:
             return "The plan is already started. Research it; record progress with research_note."
+        real = substantive_questions(questions)
+        if not topic.strip() or not real:
+            # No topic, no research: the model asks the user what to research instead.
+            return ("Error: there is no research question to plan. Ask the user in the chat what they want "
+                    "researched, and wait for their answer. Do not propose a plan, search or write a report "
+                    "until they have said it.")
         if tool_call_id not in session.announced_calls:
             session.announced_calls.add(tool_call_id)
-            session.set_plan(title, questions, scope)
-            session.emit("waiting" if session.can_ask else "planning",
-                         f"Proposed a plan of {len(session.plan)} questions", kind="plan",
-                         waiting_for="plan" if session.can_ask else None, force=True)
+            session.set_plan(title, real, scope)
         if not session.can_ask:
             # Nobody to confirm with (a background run): the plan starts as proposed.
-            return apply_plan_reply(session, {"answers": [], "skipped": True})
+            return await apply_plan_reply(session, {"answers": [], "skipped": True}, count_start)
         reply = interrupt(ask_user_payload([labels.plan_question(session.lang)]))
-        return apply_plan_reply(session, reply)
+        return await apply_plan_reply(session, reply, count_start)
 
     async def research_note(text: str, question_id: str | None = None, status: str | None = None) -> str:
         if question_id and status and not session.mark_question(question_id, status):
@@ -244,6 +285,10 @@ def build_research_tools(session: ResearchSession, *, files: Any | None) -> list
             return "The report must be a .md file under /conversation/output/. Write it there, then call research_finish."
         if files is None:
             return "The report cannot be checked right now. Reply to the user with the findings in chat."
+        if resolved != session.target_path and not session.sources:
+            # No report without research: nothing was read, so there is nothing to report.
+            return ("Error: no source was read, so there is no report to finish. Reply to the user in the chat "
+                    "instead, in a few sentences.")
         data = await files.read_bytes(resolved)
         if data is None:
             return f"There is no report at {resolved}. Write it with write_file first, then call research_finish."
@@ -271,8 +316,9 @@ def build_research_tools(session: ResearchSession, *, files: Any | None) -> list
     tools = [
         StructuredTool.from_function(
             coroutine=research_plan, name=PLAN_TOOL_NAME, args_schema=PlanInput,
-            description=("Propose the research plan (title, 2-6 sub-questions, scope) and wait for the user to "
-                         "start it. Searching is refused until the plan is started."),
+            description=("Ask the user to start the research plan you have just written in your message (the "
+                         "research question in their words, a title, 2-6 sub-questions, the scope). Only once they "
+                         "have said what to research. Searching is refused until the plan is started."),
         ),
         StructuredTool.from_function(
             coroutine=research_note, name=NOTE_TOOL_NAME, args_schema=NoteInput,

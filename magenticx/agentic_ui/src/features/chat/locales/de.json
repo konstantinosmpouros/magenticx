@@ -835,7 +835,9 @@
     "previous": "Vorherige Frage",
     "back": "Zurück",
     "sending": "Wird gesendet…",
-    "next": "Weiter"
+    "next": "Weiter",
+    "required": "Braucht deine Antwort",
+    "pausedRequired": "Pausiert, bis du antwortest."
   },
   "queue": {
     "hintCommand": "Wird gesendet, wenn diese Antwort endet",
@@ -1275,27 +1277,20 @@
   "research": {
     "status": {
       "running": "Recherchiert…",
-      "waiting": "Wartet auf dich",
       "updating": "Wird aktualisiert…",
       "done": "Bericht fertig",
       "partial": "Teilbericht",
       "stopped": "Gestoppt",
-      "expired": "Plan abgelaufen",
       "failed": "Fehlgeschlagen",
       "answered": "Im Chat beantwortet"
     },
     "stage": {
-      "clarifying": "Stellt ein paar Fragen",
-      "waiting": "Wartet",
-      "planning": "Entwirft einen Plan",
       "searching": "Durchsucht das Web",
       "reading": "Liest Quellen",
       "writing": "Schreibt den Bericht",
       "done": "Fertig",
       "failed": "Fehlgeschlagen"
     },
-    "waitingAnswers": "Wartet auf deine Antworten",
-    "waitingPlan": "Wartet, bis du den Plan startest",
     "writingAfterBudget": "{{reason}} · schreibt den Bericht",
     "exhausted": {
       "sources": "Quellenbudget erreicht",
@@ -1358,7 +1353,6 @@
     "line": {
       "stoppedKept": "Gestoppt · Entwurf behalten",
       "stoppedNothing": "Gestoppt, bevor ein Bericht entstand",
-      "expired": "Plan abgelaufen — sende erneut",
       "failed": "Fehlgeschlagen, bevor ein Bericht entstand",
       "answered": "Im Chat beantwortet, kein Bericht"
     },
@@ -1380,5 +1374,7 @@
   },
   "sideDock": {
     "label": "Seitenleiste"
-  }
+  },
+  "pauseExpired_one": "Hier wurde {{count}} Minute auf deine Antwort gewartet, dann geschlossen. Sende deine Nachricht erneut, um fortzufahren.",
+  "pauseExpired_other": "Hier wurde {{count}} Minuten auf deine Antwort gewartet, dann geschlossen. Sende deine Nachricht erneut, um fortzufahren."
 }

@@ -5,8 +5,10 @@ It sits around the research agent's tool calls, bound to the run's
 
 ``ResearchLedgerMiddleware`` — **outside** ``SourcesMiddleware``
     Refuses a search or page read until the plan is started (the guard of
-    §3.4: never spend searches the user did not approve), notes the report
-    file when ``write_file`` / ``edit_file`` wrote it, and after each search
+    §3.4: never spend searches the user did not approve), refuses writing a
+    new report before there is research behind it (the plan started and a
+    source read), notes the report file when ``write_file`` / ``edit_file``
+    wrote it, and after each search
     adds the sources ``SourcesMiddleware`` stamped on the result to the ledger
     and writes the card's log line ("Searched … · 8 results"). It never reads
     the search terms into a log: those are the user's; only the card shows
@@ -58,6 +60,9 @@ class ResearchLedgerMiddleware(AgentMiddleware):
         session = self.session
         name, args = _call(request)
         if name in _WRITE_TOOLS:
+            refused = session.writing_allowed(args.get("file_path"))
+            if refused is not None:
+                return _refusal(request, refused)
             result = await handler(request)
             if isinstance(result, ToolMessage) and result.status != "error":
                 session.wrote(args.get("file_path"))

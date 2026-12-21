@@ -1,4 +1,6 @@
 import { Fragment, useCallback, useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
+import { useTranslation } from "react-i18next";
+import { Clock } from "lucide-react";
 import { subagentRunStatus, subagentTree } from "@/features/inference";
 import type {
   AttachmentOut,
@@ -241,18 +243,35 @@ export function TimelineSequence({
       ),
     );
   const all = () => place(renderBlocks.map((_, index) => index));
+  // A question that waited past its command's limit (the bridge cancelled the run): a
+  // plain line under the answer says so, since there may be no card to carry it.
+  const expired =
+    timeline.pauseExpiredAfter !== undefined ? (
+      <PauseExpiredNote key="pause-expired" seconds={timeline.pauseExpiredAfter} />
+    ) : null;
 
   if (only) {
     // No step at all: nothing goes inside, the whole answer stays outside.
     const part = split ? (only === "inside" ? split.steps : split.final) : null;
-    if (!part) return only === "inside" ? null : <>{all()}</>;
-    return <>{place(part)}</>;
+    if (!part) return only === "inside" ? null : <>{all()}{expired}</>;
+    return <>{place(part)}{only === "inside" ? null : expired}</>;
   }
-  if (!split || !stepsFrame) return <>{all()}</>;
+  if (!split || !stepsFrame) return <>{all()}{expired}</>;
   return (
     <>
       {stepsFrame(place(split.steps))}
       {place(split.final)}
+      {expired}
     </>
+  );
+}
+
+function PauseExpiredNote({ seconds }: { seconds: number }) {
+  const { t } = useTranslation("chat");
+  return (
+    <p className="mt-2 flex items-center gap-2 text-[13px] text-muted-foreground" data-testid="pause-expired">
+      <Clock className="h-3.5 w-3.5 shrink-0" aria-hidden />
+      {t("pauseExpired", { count: Math.max(1, Math.round(seconds / 60)) })}
+    </p>
   );
 }

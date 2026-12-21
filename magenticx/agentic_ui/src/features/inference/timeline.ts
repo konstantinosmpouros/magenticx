@@ -522,8 +522,7 @@ function researchBlockForWrite(session: Session, researchId: string, ts?: number
     kind: "research",
     id: nextBlockId(session),
     researchId,
-    stage: "clarifying",
-    waitingFor: null,
+    stage: "searching",
     documentPath: null,
     title: null,
     progress: 0,
@@ -534,7 +533,6 @@ function researchBlockForWrite(session: Session, researchId: string, ts?: number
     mode: null,
     exhaustedBy: null,
     report: null,
-    expiredAfter: null,
   };
   session.state.blocks.push(block);
   session.clonedBlocks.add(session.state.blocks.length - 1);
@@ -552,7 +550,6 @@ function foldResearchProgress(session: Session, event: RawEvent): void {
   const data = parsed.data;
   const block = researchBlockForWrite(session, data.researchId, eventTimestamp(event));
   block.stage = data.stage;
-  block.waitingFor = data.stage === "waiting" ? (data.waitingFor ?? null) : null;
   block.progress = data.progress;
   block.counters = { ...data.counters };
   block.limits = { ...data.limits };
@@ -603,10 +600,7 @@ function foldResearchReport(session: Session, event: RawEvent): void {
 function foldRunExpired(session: Session, event: RawEvent): void {
   const parsed = BridgeRunExpiredPayloadSchema.safeParse(event.value);
   if (!parsed.success) return;
-  const index = session.state.blocks.findIndex((block) => block.kind === "research");
-  if (index < 0) return;
-  const block = blockForWrite<ResearchBlock>(session, index);
-  block.expiredAfter = parsed.data.seconds ?? 0;
+  session.state.pauseExpiredAfter = parsed.data.seconds ?? 0;
 }
 
 function pushChartBlock(
@@ -1896,15 +1890,22 @@ function applyEvent(session: Session, event: RawEvent): void {
       //
       // The agent's questions (`ask_user`) are the exception: they have no tool
       // step to ride on, and the answers belong in the conversation's history,
-      // so they always get a block — its header reads "Waiting for your
-      // answer…" while the takeover asks, then the item records the answers.
+      // so they always get a block of their own — its header reads "Waiting
+      // for your answer…" while the takeover asks, then the item records the
+      // answers. Their own block, never inside the agent's work: a question
+      // and its answer are the conversation, so the "Worked for" row never
+      // folds them away (`workedRow`).
       //
       // And so is an approval with nothing open to ride on: a card tool such as
       // the Workflow builder's `workflow_open` has no tool step, and a reply that
       // goes straight to it has no thinking either — without a block the chat
       // sits empty above the takeover, as if the agent had stopped. The block
       // reads "Waiting for approval…" meanwhile, then keeps the decision.
-      if (approval?.questions || (approval && session.state.fold.openThinkingIndex === null)) {
+      if (approval?.questions) {
+        closeThinking(session, eventTimestamp(event));
+        ensureThinking(session, eventTimestamp(event)).items.push(approval);
+        closeThinking(session, eventTimestamp(event));
+      } else if (approval && session.state.fold.openThinkingIndex === null) {
         ensureThinking(session, eventTimestamp(event)).items.push(approval);
       } else if (approval && session.state.fold.openThinkingIndex !== null) {
         const thinking = blockForWrite<ThinkingBlock>(

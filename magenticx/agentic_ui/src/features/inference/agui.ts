@@ -84,6 +84,8 @@ export const AskUserQuestionSchema = z.object({
   question: z.string(),
   options: z.array(z.unknown()).nullish(),
   multiple: z.boolean().nullish(),
+  /** The agent cannot go on without the answer: no skip is offered for it. */
+  required: z.boolean().nullish(),
 });
 
 export const AskUserAnswerSchema = z.object({
@@ -319,17 +321,15 @@ export const WorkflowDraftPayloadSchema = z.object({
 // camelCase, nulls dropped (the agents service's `card_value`), like the
 // Workflow builder's card. Nullish everywhere a field may be absent; a
 // malformed event is skipped whole by the fold, never half-applied.
+/** The card's stages: it exists only from the research's start (the plan started) on. */
 export const RESEARCH_STAGES = [
-  "clarifying",
-  "waiting",
-  "planning",
   "searching",
   "reading",
   "writing",
   "done",
   "failed",
 ] as const;
-export const RESEARCH_LOG_KINDS = ["clarify", "plan", "search", "read", "note", "write", "budget", "error"] as const;
+export const RESEARCH_LOG_KINDS = ["plan", "search", "read", "note", "write", "budget", "error"] as const;
 /** Research (the standard budget) or Deep research (the larger one): set by the run's command. */
 export const RESEARCH_MODES = ["research", "deep"] as const;
 export const RESEARCH_EXHAUSTED_BY = ["sources", "tool_calls", "time", "tokens"] as const;
@@ -353,7 +353,6 @@ export const ResearchProgressPayloadSchema = z.object({
   documentPath: z.string().max(400).nullish(),
   title: z.string().max(120).nullish(),
   stage: z.enum(RESEARCH_STAGES),
-  waitingFor: z.enum(["answers", "plan"]).nullish(),
   log: z
     .object({ ts: z.number(), text: z.string().min(1).max(400), kind: z.enum(RESEARCH_LOG_KINDS).nullish() })
     .nullish(),
