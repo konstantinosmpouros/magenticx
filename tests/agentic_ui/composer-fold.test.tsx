@@ -17,6 +17,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ChatInputBar } from "@/features/chat/components/ChatInputBar";
 import { composerOpens, type ComposerRowsState } from "@/features/chat/lib/composerLayout";
+import type { ComposerAgentMode } from "@/shared/lib/types";
+import { ComposerModeChip } from "@/shared/ui/composer-mode-chip";
 import { Textarea } from "@/shared/ui/textarea";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/shared/ui/tooltip";
 
@@ -130,5 +132,56 @@ describe.each([
   it("opens for an attachment", () => {
     render(<Bar newChat={newChat} attachments={[{ name: "a.txt", type: "text/plain" }]} />);
     expect(rows()).toBe("2");
+  });
+});
+
+describe("switching the composer's mode", () => {
+  const mode = (command: string, label: string): ComposerAgentMode => ({
+    command,
+    agentId: null,
+    label,
+    // Any component stands in for the agent's lucide icon.
+    icon: (() => null) as unknown as ComposerAgentMode["icon"],
+    placeholder: `Describe the ${label.toLowerCase()} you want built in as much detail as you like`,
+    onExit: () => {},
+  });
+
+  it("replaces the chip in place: the leaving one is out of the row, never beside the new one", () => {
+    // happy-dom lays nothing out; framer pops only an element with a size.
+    vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(120);
+    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(32);
+    const { rerender } = render(
+      <TooltipProvider>
+        <div style={{ position: "relative" }}>
+          <ComposerModeChip mode={mode("deep-research", "Deep research")} />
+        </div>
+      </TooltipProvider>,
+    );
+    rerender(
+      <TooltipProvider>
+        <div style={{ position: "relative" }}>
+          <ComposerModeChip mode={mode("workflow", "Workflow builder")} />
+        </div>
+      </TooltipProvider>,
+    );
+    const chips = screen.getAllByTestId("composer-mode-chip");
+    const entering = chips.find((chip) => chip.dataset.command === "workflow");
+    expect(entering).toBeDefined();
+    const leaving = chips.filter((chip) => chip.dataset.command !== "workflow");
+    // popLayout pins the leaving chip absolutely (a style rule keyed by this
+    // attribute): it takes no room in the row while it fades.
+    for (const chip of leaving) expect(chip).toHaveAttribute("data-motion-pop-id");
+    expect(entering).not.toHaveAttribute("data-motion-pop-id");
+  });
+
+  it("draws an empty bar's placeholder on one line that ends in an ellipsis", () => {
+    render(<Bar />);
+    const placeholder = screen.getByTestId("composer-placeholder");
+    expect(placeholder).toHaveClass("truncate");
+    expect(placeholder).toHaveAttribute("aria-hidden");
+    // The textarea keeps its own placeholder for assistive tech.
+    expect(textarea()).toHaveAttribute("placeholder");
+    type("hi");
+    expect(screen.queryByTestId("composer-placeholder")).toBeNull();
   });
 });

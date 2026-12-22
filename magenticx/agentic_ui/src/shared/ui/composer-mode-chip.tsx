@@ -6,6 +6,11 @@
  * the ✕ leaves the mode. Built here because no ready-made component is a
  * dismissible composer mode (shadcn's Badge has no icon or close slot); the
  * pill is StatusChip's neutral tone at the composer controls' height.
+ *
+ * Switching modes replaces the chip in place: the leaving chip is popped out
+ * of the row (`popLayout`: pinned where it was, out of the flow) and fades
+ * over the new one, so the row never holds room for two chips and the text
+ * after it moves once. The caller's row must be `position: relative`.
  */
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { X } from "lucide-react";
@@ -27,13 +32,14 @@ export function ComposerModeChip({
   const reduce = useReducedMotion() ?? false;
   const exitLabel = mode ? t("composerMode.stopUsing", { mode: mode.label }) : "";
   return (
-    <AnimatePresence initial={false}>
+    <AnimatePresence initial={false} mode="popLayout">
       {mode ? (
         <motion.span
           key={`${mode.command}:${mode.agentId ?? "armed"}`}
           initial={reduce ? { opacity: 0 } : { opacity: 0, scale: 0.92 }}
           animate={{ opacity: 1, scale: 1 }}
-          exit={reduce ? { opacity: 0 } : { opacity: 0, scale: 0.92 }}
+          // Out quicker than in, and without the shrink: a cross-fade in place.
+          exit={{ opacity: 0, transition: { duration: reduce ? 0 : 0.12, ease: EASE_ENTER } }}
           transition={{ duration: 0.18, ease: EASE_ENTER }}
           className="inline-flex h-8 min-w-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-primary/10 pl-2.5 pr-1 text-[13px] font-medium leading-none text-primary"
           data-testid="composer-mode-chip"

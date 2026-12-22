@@ -1199,6 +1199,19 @@ export function ChatInputBar(props: ChatInputBarProps) {
                       >
                       {/* Text Input Area */}
                       <div className="relative w-full min-w-0 self-end" style={{ gridArea: "text" }}>
+                        {/* The placeholder, on one line, ending in "…" when it does not
+                            fit (a textarea's own placeholder is cut mid-word instead). */}
+                        {!currentMessage && dictationStatus === "idle" ? (
+                          <span
+                            aria-hidden
+                            data-testid="composer-placeholder"
+                            className={`pointer-events-none absolute inset-x-0 top-0 truncate py-3 text-base text-muted-foreground ${
+                              twoRows ? "px-3" : "px-2"
+                            }`}
+                          >
+                            {messagePlaceholder}
+                          </span>
+                        ) : null}
                         {draftCommand && dictationStatus === "idle" ? (
                           <DraftHighlight
                             ref={draftMirrorRef}
@@ -1269,8 +1282,9 @@ export function ChatInputBar(props: ChatInputBarProps) {
                             className={`relative bg-transparent border-0 focus:ring-0 focus-visible:ring-0 focus-visible:ring-offset-0 focus:outline-none min-h-[48px] text-base py-3 resize-none overflow-y-auto placeholder:text-muted-foreground w-full ${
                               twoRows ? "px-3" : "px-2"
                             } ${
-                              // An empty bar's placeholder stays on one line (cut, never wrapped).
-                              currentMessage ? "" : "overflow-hidden whitespace-nowrap placeholder:text-ellipsis"
+                              // An empty bar's placeholder is drawn by the line below (one line,
+                              // ending in "…"); the textarea's own stays for assistive tech.
+                              currentMessage ? "" : "overflow-hidden whitespace-nowrap placeholder:text-transparent"
                             } ${
                               // With a command present the mirror below draws the text;
                               // the textarea keeps the caret and the selection.
@@ -1307,7 +1321,7 @@ export function ChatInputBar(props: ChatInputBarProps) {
                       <div className="contents">
                         <div
                           ref={leftToolsRef}
-                          className="scrollbar-none -m-1 flex min-w-0 items-center gap-1 overflow-x-auto overflow-y-hidden p-1"
+                          className="scrollbar-none relative -m-1 flex min-w-0 items-center gap-1 overflow-x-auto overflow-y-hidden p-1"
                           style={{ gridArea: "left" }}
                         >
                           <ComposerPlusMenu items={plusMenuItems} composerRef={textareaRef} />
