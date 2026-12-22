@@ -655,7 +655,7 @@ secrets:
     name: magenticx_agents_db_password
   entra_client_secret:
     external: true
-    name: magenticx_entra_client_secret
+    name: magenticx_entra_client_secret_2027
   # The Oracle app "mAgenticX"'s client secret (OCI Identity Domains), created 2026-12-21.
   oracle_client_secret:
     external: true
