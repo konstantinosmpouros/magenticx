@@ -20,6 +20,9 @@ import { World, type Item, type RoomColors } from "./world";
 const damp = THREE.MathUtils.damp;
 const NAP_AFTER = 60; // seconds alone before it falls asleep
 const WAKE_LEVEL = 0.2; // how loud a voice wakes it
+/** Under about 40 frames a second it draws fewer pixels, down to this many per CSS pixel. */
+const SLOW_FRAME = 1 / 40;
+const LEAST_SHARP = 0.8;
 /** The character hangs with its middle under the pointer. */
 const WAIST = 0.85;
 const UP = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
@@ -165,16 +168,34 @@ export class Stage {
     while (!this.gone && !made.every((program) => program.isReady()))
       await new Promise((next) => window.setTimeout(next, 16));
   }
-  /** The materials of a space and of what comes in it, built once from a sample that is never drawn. */
+  /** The materials of a space and of what comes in it, built once from samples that are never drawn. */
   private furnish(id: SpaceId): Promise<void> {
     const known = this.furnished.get(id);
     if (known) return known;
-    const sample = new THREE.Group();
-    sample.add(SPACES[id].ground().root);
-    for (const { kind } of SPACES[id].layout) sample.add(itemDef(kind).make().root);
-    const ready = this.prepare(sample);
+    const kinds = new Set(SPACES[id].layout.map(({ kind }) => kind));
+    const parts = [
+      () => SPACES[id].ground().root,
+      ...[...kinds].map((kind) => () => itemDef(kind).make().root),
+    ];
+    // one thing at a time: a whole space at once holds up a slow phone for a second
+    const ready = (async () => {
+      for (const part of parts) {
+        await this.breath(id);
+        if (this.gone) return;
+        await this.prepare(part());
+      }
+    })();
     this.furnished.set(id, ready);
     return ready;
+  }
+  /** Lets the page go on: until it has nothing else to do, or only for a moment when someone waits for this space. */
+  private breath(space?: SpaceId) {
+    return new Promise<void>((next) => {
+      if (space && space === this.heading) window.setTimeout(next, 0);
+      else if (window.requestIdleCallback)
+        window.requestIdleCallback(() => next(), { timeout: 2000 });
+      else window.setTimeout(next, 100);
+    });
   }
   /** The other shapes and spaces, one by one while nothing else goes on: choosing one is then immediate. */
   private async warm() {
@@ -183,10 +204,7 @@ export class Stage {
       ...SPACE_IDS.map((id) => () => this.furnish(id)),
     ];
     for (const job of jobs) {
-      await new Promise<void>((next) => {
-        if (window.requestIdleCallback) window.requestIdleCallback(() => next(), { timeout: 2000 });
-        else window.setTimeout(next, 300);
-      });
+      await this.breath();
       if (this.gone) return;
       await job().catch(() => undefined);
     }
@@ -409,6 +427,7 @@ export class Stage {
   // -- one frame
   private frame() {
     this.timer.update();
+    this.keepPace(this.timer.getDelta());
     const dt = Math.min(this.timer.getDelta(), 1 / 20);
     this.now += dt;
     const { calm } = this.options,
@@ -738,6 +757,24 @@ export class Stage {
       this.focus.z + Math.cos(o.yaw) * Math.cos(o.pitch) * far,
     );
     this.camera.lookAt(this.focus);
+  }
+  private paces: number[] = [];
+  /**
+   * A graphics card that can't keep up draws fewer pixels, fewer still the
+   * further behind it is. It goes by the middle frame of a second, so one
+   * hiccup changes nothing, and never back up, or it would keep changing its mind.
+   */
+  private keepPace(took: number) {
+    if (!this.avatar || took <= 0) return;
+    this.paces.push(Math.min(took, 0.5));
+    if (this.paces.length < 5 || this.paces.reduce((a, b) => a + b, 0) < 1) return;
+    const middle = this.paces.sort((a, b) => a - b)[this.paces.length >> 1],
+      sharp = this.renderer.getPixelRatio();
+    this.paces = [];
+    if (middle > SLOW_FRAME && sharp > LEAST_SHARP)
+      this.renderer.setPixelRatio(
+        Math.max(LEAST_SHARP, sharp * clamp(Math.sqrt(1 / 50 / middle), 0.5, 0.85)),
+      );
   }
   private resize() {
     const w = this.canvas.clientWidth || 1,
