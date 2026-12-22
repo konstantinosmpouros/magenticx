@@ -58,6 +58,10 @@ export default defineConfig({
       // editor. The subpath first: an alias also matches `<key>/…`.
       "platejs/react": path.resolve(__dirname, "node_modules/platejs/dist/react/index.js"),
       platejs: path.resolve(__dirname, "node_modules/platejs/dist/index.js"),
+      // The avatar's characters are tested on their real model files. The
+      // subpath first, as above.
+      "three/examples": path.resolve(__dirname, "node_modules/three/examples"),
+      three: path.resolve(__dirname, "node_modules/three/build/three.module.js"),
     },
   },
   test: {

@@ -978,7 +978,9 @@ export class Avatar {
         : this.mouth === "o"
           ? [0.72, 1.55 * this.lip]
           : [0, 0];
-    this.put("mouth_talk", 0, 0, talk[0], talk[1], talk[0] ? 1 : 0);
+    // under a hood there is no mouth: the eyes and the orb do the talking
+    if (this.nodes.has("mouth_talk"))
+      this.put("mouth_talk", 0, 0, talk[0], talk[1], talk[0] ? 1 : 0);
   }
 }
 
