@@ -22,11 +22,11 @@ RUN npm ci --no-audit --no-fund \
 COPY . .
 RUN npm run build -- --debug
 
-# Precompress every text asset (and the avatar's 3D models) once, at build time (plan 45): nginx's
+# Precompress every text asset once, at build time (plan 45): nginx's
 # gzip_static serves the .gz to browsers that accept it, so the 5 MB of
 # JavaScript goes over the wire at about a quarter of its size with no
 # per-request CPU. Files under 1 KB aren't worth a second copy.
-RUN find dist -type f \( -name '*.js' -o -name '*.css' -o -name '*.svg' -o -name '*.html' -o -name '*.json' -o -name '*.txt' -o -name '*.glb' \) \
+RUN find dist -type f \( -name '*.js' -o -name '*.css' -o -name '*.svg' -o -name '*.html' -o -name '*.json' -o -name '*.txt' \) \
       -size +1k -exec sh -c 'gzip -9 -c "$1" > "$1.gz"' _ {} \;
 
 

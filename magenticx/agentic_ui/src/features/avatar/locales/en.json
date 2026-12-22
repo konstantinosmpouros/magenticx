@@ -5,13 +5,12 @@
   },
   "character": {
     "label": "Character",
+    "change": "Character: {{name}}. Change it",
     "wardrobe": "Wardrobe"
   },
   "wardrobe": {
     "hat": "Hat",
     "glasses": "Glasses",
-    "color": "Color",
-    "colorNumber": "Color {{number}}",
     "hats": {
       "none": "None",
       "cap": "Cap",

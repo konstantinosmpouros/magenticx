@@ -82,14 +82,7 @@
 .avatar-head {
   padding: 3.25rem 0.375rem 0;
 }
-.avatar-face {
-  width: 2rem;
-  height: 2rem;
-}
-.avatar-wide {
-  display: none;
-}
-.avatar-bar > button {
+.avatar-bar > button:not(.avatar-who) {
   width: 2.15rem;
 }
 /* The switch itself sits a little lower from this window width on. */
@@ -99,20 +92,13 @@
   }
 }
 @container avatar (min-width: 386px) {
-  .avatar-bar > button {
+  .avatar-bar > button:not(.avatar-who) {
     width: 2.5rem;
   }
 }
 @container avatar (min-width: 640px) {
   .avatar-head {
     padding: 3.75rem 1rem 0;
-  }
-  .avatar-face {
-    width: 2.25rem;
-    height: 2.25rem;
-  }
-  .avatar-wide {
-    display: block;
   }
 }
 /* Wide enough for the switch to stand between them. */

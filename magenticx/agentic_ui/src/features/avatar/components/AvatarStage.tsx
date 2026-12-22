@@ -11,19 +11,15 @@ import { useReducedMotion } from "framer-motion";
 import { useTheme } from "next-themes";
 import { useTranslation } from "react-i18next";
 
-import {
-  CHARACTER_MODELS,
-  CHARACTER_NAMES,
-  CHARACTER_PICTURES,
-} from "@/features/avatar/lib/assets";
-import type { CharacterId } from "@/features/avatar/lib/engine/avatar";
+import { characterName, characterPicture } from "@/features/avatar/lib/assets";
+import type { CharacterId } from "@/features/avatar/lib/engine/fluffs";
 import type { AvatarState } from "@/features/avatar/lib/engine/poses";
 import type { Placed, SpaceId, Time } from "@/features/avatar/lib/engine/spaces";
 import { Stage, type StageOptions } from "@/features/avatar/lib/engine/stage";
 import type { Look } from "@/features/avatar/lib/engine/wardrobe";
 import { readStageColors } from "@/features/avatar/lib/stageColors";
 import type { Saying } from "@/features/avatar/lib/types";
-import { orbFor, themeFor } from "@/styles/theme/themes";
+import { themeFor } from "@/styles/theme/themes";
 
 /** Room kept between the cloud, or the tools, and the edges of the space (px). */
 const EDGE = 12;
@@ -72,7 +68,6 @@ export function AvatarStage({
   const { t } = useTranslation("avatar");
   const { resolvedTheme } = useTheme();
   const dark = themeFor(resolvedTheme).mode === "dark";
-  const orb = orbFor(resolvedTheme);
   const calm = useReducedMotion() ?? false;
   const rootRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -90,10 +85,8 @@ export function AvatarStage({
     let stage: Stage;
     try {
       stage = new Stage(canvas, {
-        models: CHARACTER_MODELS,
         calm,
         colors: readStageColors(dark),
-        orb,
         onLayout: (id, layout) => live.current.onLayout(id, layout),
         onSelect: (item) => live.current.onSelect(item),
         onSky: (high, low) => {
@@ -172,7 +165,6 @@ export function AvatarStage({
     stageRef.current?.character(character).catch(() => setFailed(true));
   }, [character, look]);
   useEffect(() => stageRef.current?.setState(state), [state]);
-  useEffect(() => stageRef.current?.setOrb(orb), [orb]);
   useEffect(() => {
     if (stageRef.current) stageRef.current.cover = cover;
   }, [cover]);
@@ -192,9 +184,9 @@ export function AvatarStage({
       {failed ? (
         <div className="flex size-full flex-col items-center justify-center gap-3 px-6 text-center text-sm text-muted-foreground">
           <img
-            src={CHARACTER_PICTURES[character]}
-            alt={CHARACTER_NAMES[character]}
-            className="size-40 rounded-full"
+            src={characterPicture(character)}
+            alt={characterName(character)}
+            className="size-40"
           />
           {t("stage.no3d")}
         </div>
@@ -205,7 +197,7 @@ export function AvatarStage({
           data-ready={ready}
           className="absolute inset-0 size-full touch-none"
           role="img"
-          aria-label={t("stage.label", { name: CHARACTER_NAMES[character] })}
+          aria-label={t("stage.label", { name: characterName(character) })}
         />
       )}
       {/* Said aloud and written in the chat: a third time would only repeat it to a screen reader. */}

@@ -7,7 +7,7 @@
  * an older shape or anything else: what is not recognised falls back to its
  * default, and a space never holds more things than the engine draws.
  */
-import { CHARACTERS, type CharacterId } from "@/features/avatar/lib/engine/avatar";
+import { CHARACTERS, type CharacterId } from "@/features/avatar/lib/engine/fluffs";
 import { isItem } from "@/features/avatar/lib/engine/items";
 import { FLOOR, SPACE_IDS, type Placed, type SpaceId } from "@/features/avatar/lib/engine/spaces";
 import { GLASSES, HATS, PLAIN, type Look } from "@/features/avatar/lib/engine/wardrobe";
@@ -17,7 +17,7 @@ import type { AvatarSettings } from "@/features/avatar/lib/types";
 const STORAGE_KEY = "mx_avatar";
 
 export const DEFAULT_AVATAR_SETTINGS: AvatarSettings = {
-  character: "nubo",
+  character: "auri",
   space: "study",
   sound: false,
   looks: {},
@@ -36,7 +36,6 @@ function readLook(value: unknown): Look {
   return {
     hat: oneOf(HATS, value.hat) ? value.hat : PLAIN.hat,
     glasses: oneOf(GLASSES, value.glasses) ? value.glasses : PLAIN.glasses,
-    color: Number.isInteger(value.color) && within(value.color, 0, 9) ? value.color : PLAIN.color,
   };
 }
 

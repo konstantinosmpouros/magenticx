@@ -1,5 +1,5 @@
 /** What the avatar feature keeps and passes around, outside the 3D engine. */
-import type { CharacterId } from "@/features/avatar/lib/engine/avatar";
+import type { CharacterId } from "@/features/avatar/lib/engine/fluffs";
 import type { Placed, SpaceId } from "@/features/avatar/lib/engine/spaces";
 import type { Look } from "@/features/avatar/lib/engine/wardrobe";
 

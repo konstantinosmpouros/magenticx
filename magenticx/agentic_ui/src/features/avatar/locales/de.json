@@ -5,13 +5,12 @@
   },
   "character": {
     "label": "Figur",
+    "change": "Figur: {{name}}. Ändern",
     "wardrobe": "Garderobe"
   },
   "wardrobe": {
     "hat": "Hut",
     "glasses": "Brille",
-    "color": "Farbe",
-    "colorNumber": "Farbe {{number}}",
     "hats": {
       "none": "Keiner",
       "cap": "Kappe",

@@ -5,13 +5,12 @@
   },
   "character": {
     "label": "Personaggio",
+    "change": "Personaggio: {{name}}. Cambia",
     "wardrobe": "Guardaroba"
   },
   "wardrobe": {
     "hat": "Cappello",
     "glasses": "Occhiali",
-    "color": "Colore",
-    "colorNumber": "Colore {{number}}",
     "hats": {
       "none": "Nessuno",
       "cap": "Berretto",

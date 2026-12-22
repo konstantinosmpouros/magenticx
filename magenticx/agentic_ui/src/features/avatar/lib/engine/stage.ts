@@ -6,11 +6,12 @@
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 
-import { Avatar, CHARACTERS, type CharacterId } from "./avatar";
+import { Avatar } from "./avatar";
 import type { EffectColors } from "./effects";
 import { itemDef, type ItemKind } from "./items";
-import { artwork, type OrbArt } from "./materials";
+import { CHARACTERS, SHAPES, type CharacterId } from "./fluffs";
 import { clamp, EMOTE_SECONDS, type AvatarState, type Emote, type Tone } from "./poses";
+import { skinOf } from "./shapes";
 import { Sounds } from "./sounds";
 import { FLOOR, SPACE_IDS, SPACES, type Placed, type SpaceId, type Time } from "./spaces";
 import { PLAIN, type Look } from "./wardrobe";
@@ -20,15 +21,12 @@ const damp = THREE.MathUtils.damp;
 const NAP_AFTER = 60; // seconds alone before it falls asleep
 const WAKE_LEVEL = 0.2; // how loud a voice wakes it
 /** The character hangs with its middle under the pointer. */
-const WAIST = 1.1;
+const WAIST = 0.85;
 const UP = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 
 export type StageOptions = {
-  /** Where each character's model file is. */
-  models: Record<CharacterId, string>;
   calm: boolean;
   colors: { room: RoomColors; effects: EffectColors };
-  orb: string;
   onLayout?: (space: SpaceId, layout: Placed[]) => void;
   onSelect?: (item: { kind: ItemKind } | null) => void;
   onSky?: (top: string, low: string) => void;
@@ -61,10 +59,8 @@ export class Stage {
   private gone = false;
   private heading: SpaceId | null = null;
   private furnished = new Map<SpaceId, Promise<void>>();
-  private wanted: CharacterId = "nubo";
+  private wanted: CharacterId = CHARACTERS[0];
   private looks: Partial<Record<CharacterId, Look>> = {};
-  private art: OrbArt;
-  private orbUrl: string;
 
   private asked: AvatarState = "idle"; // the page's state
   /** Nothing it has to say or work out: it may play. */
@@ -133,8 +129,6 @@ export class Stage {
     this.marker = flatRing(0.16, 0.2);
     this.halo = flatRing(0.93, 1);
 
-    this.orbUrl = options.orb;
-    this.art = { texture: artwork(options.orb) };
     this.world.onChange = () => options.onLayout?.(this.world.id, this.world.layout());
     this.recolor(options.colors);
     this.listen();
@@ -147,20 +141,15 @@ export class Stage {
     this.stop.push(() => cancelAnimationFrame(id));
   }
 
-  /** A character ready to be drawn, loaded once. One that failed is tried again the next time it is asked for. */
+  /** A character ready to be drawn, made once. */
   private bring(id: CharacterId): Promise<Avatar> {
     const known = this.cast.get(id);
     if (known) return known;
     Avatar.layers = window.matchMedia("(pointer: coarse)").matches ? 20 : 32;
-    const coming = new Avatar(id, this.options.colors.effects)
-      .load(this.options.models[id], this.art)
-      .then(async (a) => {
-        a.wear(this.looks[id] ?? PLAIN);
-        await this.prepare(a.group);
-        return a;
-      });
+    const a = new Avatar(id, this.options.colors.effects);
+    a.wear(this.looks[id] ?? PLAIN);
+    const coming = this.prepare(a.group).then(() => a);
     this.cast.set(id, coming);
-    coming.catch(() => this.cast.delete(id));
     return coming;
   }
   /**
@@ -187,10 +176,10 @@ export class Stage {
     this.furnished.set(id, ready);
     return ready;
   }
-  /** The other characters and spaces, one by one while nothing else goes on: choosing one is then immediate. */
+  /** The other shapes and spaces, one by one while nothing else goes on: choosing one is then immediate. */
   private async warm() {
     const jobs = [
-      ...CHARACTERS.map((id) => () => this.bring(id).then(() => undefined)),
+      ...SHAPES.map((id) => async () => void skinOf(id)),
       ...SPACE_IDS.map((id) => () => this.furnish(id)),
     ];
     for (const job of jobs) {
@@ -385,23 +374,6 @@ export class Stage {
     this.halo.material.color.copy(colors.room.primary);
     for (const a of this.cast.values()) void a.then((x) => x.fx.recolor(colors.effects));
   }
-  /** The artwork inside every orb. */
-  setOrb(url: string) {
-    if (url === this.orbUrl) return;
-    this.orbUrl = url;
-    const old = this.art.texture,
-      image = artwork(url);
-    for (const a of this.cast.values())
-      void a.then((x) =>
-        x.model.traverse((o) => {
-          const m = (o as THREE.Mesh).material as THREE.MeshPhysicalMaterial | undefined;
-          if (m?.map === old) m.map = image;
-          if (m?.emissiveMap === old) m.emissiveMap = image;
-        }),
-      );
-    this.art.texture = image;
-  }
-
   /** Where the speech bubble's tail points, in canvas pixels. */
   anchor(out: { x: number; y: number }) {
     if (!this.avatar) return false;

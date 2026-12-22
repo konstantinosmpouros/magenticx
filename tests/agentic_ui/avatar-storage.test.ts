@@ -18,10 +18,10 @@ describe("avatar settings", () => {
   it("come back as they were saved", () => {
     const settings = {
       ...DEFAULT_AVATAR_SETTINGS,
-      character: "lumo" as const,
+      character: "gala" as const,
       space: "sea" as const,
       sound: true,
-      looks: { lumo: { hat: "beanie" as const, glasses: "sun" as const, color: 2 } },
+      looks: { gala: { hat: "beanie" as const, glasses: "sun" as const } },
       layouts: { sea: [{ kind: "chest" as const, x: 1, z: -0.5, turn: 0.5 }], room: [] },
     };
     saveAvatarSettings(settings);
@@ -40,7 +40,7 @@ describe("avatar settings", () => {
         character: "constructor",
         space: "beach",
         sound: "yes",
-        looks: { nubo: { hat: "crown", glasses: "round", color: 99 }, stranger: {} },
+        looks: { auri: { hat: "crown", glasses: "round", color: 99 }, nubo: { hat: "cap" } },
         layouts: {
           room: [
             { kind: "sofa", x: 0, z: 0, size: 900 },
@@ -56,7 +56,7 @@ describe("avatar settings", () => {
       character: DEFAULT_AVATAR_SETTINGS.character,
       space: "beach",
       sound: false,
-      looks: { nubo: { hat: "none", glasses: "round", color: 0 } },
+      looks: { auri: { hat: "none", glasses: "round" } },
       layouts: { room: [{ kind: "sofa", x: 0, z: 0 }] },
     });
   });

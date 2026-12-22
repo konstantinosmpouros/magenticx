@@ -160,7 +160,7 @@ src/
     reporting/     # ReportPanel + report handler
     search/        # SearchPanel + search handler
     avatar/        # the 3D character voice mode can show (see The avatar): AvatarSpace, AvatarStage,
-                   #   avatar_parts/*, lib/engine/* (three.js, no React), models/*.glb, pictures/*
+                   #   avatar_parts/*, lib/engine/* (three.js, no React), pictures/*
     voice/         # VoiceModeBody (the pet) and VoiceAvatarBody (the avatar), VoiceFaceSwitch + useChatVoiceMode + useVoiceAgentSession (voice mode runs the agent: lib/voiceTurns) + useVoiceLevel + voice handler
     attachments/   # AttachmentPreviewPanel + attachment_preview_parts/* + attachment handler
     artifacts/     # the Artifacts page (plan 44): ArtifactsPage (title + Grid / List, pinned toolbar,
@@ -557,14 +557,13 @@ signed in.
 | Route pages (Agents and its pages, Automations, Artifacts, Plugins, Workflows, Login, Share, Terms, Privacy, Not found) | `React.lazy` over one loader per page; `ChatView` and `LegacyTasksRedirect` stay eager | `app/routeLoaders.ts`, `App.tsx` |
 | Waiting for a chunk | `<Suspense fallback={<PageFallback/>}>`: around the routes in `App.tsx` (full screen), the shell's outlet and the Agents outlet (`overlay`, over the chat, sidebar still usable) | `shared/ui/page-fallback.tsx` |
 | Settings, file preview | Always-mounted panels become lazy, mounted the first time they open and then kept (their close animation and state are unchanged) | `app/WorkspaceShell.tsx` |
-| The avatar's space | `React.lazy` over `loadAvatarSpace`: three.js, the engine and the menus, fetched when the pointer reaches the Voice / Avatar switch or a voice session opens on the avatar. Models and pictures are separate files, each fetched when shown. Nothing outside `features/avatar` may import three.js or `lib/engine` values (types are fine) | `features/voice/lib/loadAvatarSpace.ts` |
+| The avatar's space | `React.lazy` over `loadAvatarSpace`: three.js, the engine and the menus, fetched when the pointer reaches the Voice / Avatar switch or a voice session opens on the avatar. Its pictures are separate files, fetched when a menu shows them. Nothing outside `features/avatar` may import three.js or `lib/engine` values (types are fine) | `features/voice/lib/loadAvatarSpace.ts` |
 | Charts in answers | `LazyChartCard`: recharts loads with the first chart; a skeleton holds its place | `features/chat/components/message_parts/LazyChartCard.tsx` |
 | Prefetch | `prefetchRouteChunks()` runs once signed in, on `requestIdleCallback` (Safari: a short timeout), one chunk after another, failures ignored | `app/routeLoaders.ts` |
 | Vendor chunks | `react`, `radix`, `data` (TanStack Query, Zod, Zustand), `i18n` (i18next, react-i18next) split by `manualChunks`, so they stay cached across releases. Only libraries the first page loads anyway may join a group | `vite.config.ts` |
 | Agent icons | An explicit `AGENT_ICONS` map, never `import * as Icons` (that shipped all of Lucide). A new icon choice is added to the map too; `agent-icons.test.ts` checks the picker, templates and platform agents | `shared/lib/consts/icons.ts` |
 
-**Delivery (nginx).** The Dockerfile writes a `.gz` beside every text asset (and the
-avatar's `.glb` models, a third smaller that way) and
+**Delivery (nginx).** The Dockerfile writes a `.gz` beside every text asset and
 nginx serves it with `gzip_static` (`gzip on` covers the rest; every `/api/`
 location keeps `gzip off`). Hashed files under `/assets/` are cached for a year
 (`immutable`) and a missing one is a real 404; `/brand/` images for a day;
@@ -788,32 +787,33 @@ The waiting pet in the chat (`AiTransitionIndicator`, also used by the builder's
 
 ## The avatar
 
-Voice mode's second face (`features/avatar`): one of four invented characters
-(Nubo, Umbro, Petro, Lumo) in a small 3D space the user can change and arrange.
+Voice mode's second face (`features/avatar`): one of 24 small furry characters
+(Auri, Lio, Rodi, …) in a small 3D space the user can change and arrange.
 It knows nothing of voice mode or the chat: `AvatarSpace` takes a state, a live
 level, the words being said and how much the page's bar covers. What voice mode
 passes it: [voice-mode.md](../flows/voice-mode.md#the-voice-body-the-avatar).
 
 | Piece | Where | What it does |
 | --- | --- | --- |
-| Engine | `lib/engine/` | Plain three.js, no React, so the mobile app can take the same files. `stage.ts` runs the scene: camera, light, day and night, the character's own mind (strolling, sitting, playing, sleeping) and the pointer. `avatar.ts` loads a `.glb` and moves its joints toward a pose; `poses.ts` holds the poses, the same names as the Companion's states; `fur.ts` and `trail.ts` grow Nubo's fur and Umbro's hem; `world.ts` holds the things and their physics; `spaces.ts` and `items.ts` the eight spaces and what can stand in them; `wardrobe.ts` hats and glasses; `sounds.ts` small noises made in the browser, off until asked for |
-| Screen | `components/AvatarSpace.tsx`, `AvatarStage.tsx`, `avatar_parts/` | The canvas with the cloud over the character's head (placed every frame, outside React), and the bars: who and what it wears, where, the moves, the building tray |
+| Engine | `lib/engine/` | Plain three.js, no React, so the mobile app can take the same files. `stage.ts` runs the scene: camera, light, day and night, the character's own mind (strolling, sitting, playing, sleeping) and the pointer. `fluffs.ts` says who there is: a name, one of six shapes and one of sixteen coats; `shapes.ts` finds each shape's skin and where its face, arms and hat go; `fur.ts` grows the fur (the skin drawn 32 times, 20 on a phone, in one call) and `trail.ts` makes it lag behind the movement; `body.ts` puts fur, feet, arms and face on joints; `avatar.ts` moves those toward a pose; `poses.ts` holds the poses, the same names as the Companion's states; `world.ts` holds the things and their physics; `spaces.ts` and `items.ts` the eight spaces and what can stand in them; `wardrobe.ts` hats and glasses; `sounds.ts` small noises made in the browser, off until asked for |
+| Screen | `components/AvatarSpace.tsx`, `AvatarStage.tsx`, `avatar_parts/` | The canvas with the cloud over the character's head (placed every frame, outside React), and the bars: who (`CharacterPicker`: a button that opens onto all the portraits, a radio group), what it wears, where, the moves, the building tray |
 | Styles | `styles/avatar.css` | Container queries on the space's own width, not the window's: beside the sidebar or the canvas it is narrow on a wide screen too |
 | Memory | `lib/avatarStorage.ts` | Character, clothes, space, arrangements and sound in this browser (`mx_avatar`), each field checked when read |
 | Pictures of things | `hooks/useStageArt.ts` | The menus' small pictures are drawn from the engine's models the first time a menu needs them; the characters' portraits and the spaces are `.webp` files |
 
 The engine's own colours (fur, wood, sky) are artwork and stay in the engine; the
-theme gives the primary colour, the orb and light or dark (`stageColors.ts`).
-Once the chosen character is on stage, the other three and the materials of every
-space are made ready one by one while the page is idle, so changing character or
-space does not make it stand still. The bodies do not share every joint (Umbro has no mouth):
-`avatar-characters.test.ts` takes each real model through every state.
-A `Stage` is disposed with its canvas and gives its WebGL context back at once,
-since a browser keeps only a few. The models are our own, sculpted in Blender:
-joints and named materials only, no texture, animation or script inside. A new
-character needs its joints under the names the poses move (`lean`, `gaze`,
-`eye_l`, `orb`, …), an entry in `CHARACTERS` and `BODIES` (`avatar.ts`), its
-colours (`materials.ts`), and a portrait and a name in `lib/assets.ts`.
+theme gives the primary colour and light or dark (`stageColors.ts`). The characters
+have no model files: their bodies are made in code, so choosing one downloads
+nothing. All of them share one fur program, and those of one shape share its
+skin, so the other shapes and the materials of every space are made ready one by
+one while the page is idle and changing either does not make the page stand still.
+A star has no arms of its own (its side points are its arms), so
+`avatar-characters.test.ts` takes every character through every state. A `Stage`
+is disposed with its canvas and gives its WebGL context back at once, since a
+browser keeps only a few. A new character is one entry in `CHARACTERS` and
+`FLUFFS` (`fluffs.ts`) and its portrait, `pictures/<name>.webp` (208 px,
+transparent, rendered in Blender from the same shape and coat); a new shape is a
+form and a plan in `shapes.ts`.
 
 ## The first-visit welcome (plan 49)
 

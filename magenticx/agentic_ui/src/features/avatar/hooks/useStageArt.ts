@@ -5,7 +5,7 @@ import { portraits } from "@/features/avatar/lib/engine/stage";
 import { buildGlasses, buildHat, GLASSES, HATS } from "@/features/avatar/lib/engine/wardrobe";
 
 /** Glasses for a picture are made to these measures: how far apart the eyes are, and how tall. */
-const PORTRAIT_EYES = [0.22, 0.12] as const;
+const PORTRAIT_EYES = [0.24, 0.16] as const;
 
 /**
  * Small pictures of the things and the clothes, for the menus: drawn once from

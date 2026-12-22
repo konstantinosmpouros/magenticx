@@ -96,7 +96,7 @@ describe("the Voice / Avatar switch", () => {
 describe("the avatar in a call", () => {
   it("follows the session, on one stage, and gives it back at the end", async () => {
     const view = render(body());
-    await screen.findByRole("img", { name: "Nubo in its space" });
+    await screen.findByRole("img", { name: "Auri in its space" });
     view.rerender(body({ status: "thinking", heard: "Tell me about the sea" }));
     expect(screen.getByText("Tell me about the sea")).toBeTruthy();
     view.rerender(body({ status: "speaking" }));
@@ -112,17 +112,21 @@ describe("the avatar in a call", () => {
     render(
       body({ status: "speaking", readCaption: () => ({ text: "The sea is big.", shown: 7 }) }),
     );
-    await screen.findByRole("img", { name: "Nubo in its space" });
+    await screen.findByRole("img", { name: "Auri in its space" });
     const rest = await screen.findByText("is big.");
     expect(rest.className).toContain("invisible");
   });
 
   it("remembers who is on stage", async () => {
     render(body());
-    await screen.findByRole("img", { name: "Nubo in its space" });
-    await act(async () => fireEvent.click(screen.getByRole("radio", { name: "Petro" })));
-    expect(called("character")).toContain("petro");
-    expect(JSON.parse(localStorage.getItem("mx_avatar")!).character).toBe("petro");
+    await screen.findByRole("img", { name: "Auri in its space" });
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Character: Auri. Change it" })));
+    await act(async () => fireEvent.click(screen.getByRole("radio", { name: "Gala" })));
+    expect(called("character")).toContain("gala");
+    expect(JSON.parse(localStorage.getItem("mx_avatar")!).character).toBe("gala");
+    // the arrows choose the next one, as in any radio group
+    await act(async () => fireEvent.keyDown(screen.getByRole("radio", { name: "Gala" }), { key: "ArrowRight" }));
+    expect(screen.getByRole("radio", { name: "Pino" }).getAttribute("aria-checked")).toBe("true");
   });
 
   it("can be asked for again when it did not arrive", async () => {
@@ -132,7 +136,7 @@ describe("the avatar in a call", () => {
     const again = await screen.findByRole("button", { name: "Try again" });
     network.down = false;
     fireEvent.click(again);
-    expect(await screen.findByRole("img", { name: "Nubo in its space" })).toBeTruthy();
+    expect(await screen.findByRole("img", { name: "Auri in its space" })).toBeTruthy();
     vi.restoreAllMocks();
   });
 
@@ -140,6 +144,6 @@ describe("the avatar in a call", () => {
     stage.broken = true;
     render(body());
     expect(await screen.findByText(/can't show 3D/)).toBeTruthy();
-    expect(screen.getByAltText("Nubo")).toBeTruthy();
+    expect(screen.getByAltText("Auri")).toBeTruthy();
   });
 });

@@ -4,14 +4,14 @@
  */
 import * as THREE from "three";
 
-import { accent, ball, box, group, lathe, pill, put, ring, rod, skin, tube } from "./kit";
+import { accent, ball, group, lathe, pill, put, ring, rod, skin, tube } from "./kit";
 
 export const HATS = ["none", "cap", "beanie", "top"] as const;
 export const GLASSES = ["none", "round", "sun"] as const;
 export type HatId = (typeof HATS)[number];
 export type GlassesId = (typeof GLASSES)[number];
-export type Look = { hat: HatId; glasses: GlassesId; color: number };
-export const PLAIN: Look = { hat: "none", glasses: "none", color: 0 };
+export type Look = { hat: HatId; glasses: GlassesId };
+export const PLAIN: Look = { hat: "none", glasses: "none" };
 
 const TAU = Math.PI * 2;
 
@@ -94,11 +94,31 @@ export function buildGlasses(id: GlassesId, eyeX: number, eyeH: number): THREE.G
       roughness: 0.06,
       clearcoat: 1,
     });
-    for (const s of [-1, 1]) {
-      put(g, box(r * 2, r * 1.5, r * 0.22, r * 0.1), lens, [s * eyeX, -r * 0.06, 0], 1, [0, 0, 0]);
-      put(g, box(r * 2.05, r * 0.24, r * 0.3, r * 0.1), accent, [s * eyeX, r * 0.68, 0]);
-    }
-    put(g, box(eyeX * 2 - r, r * 0.24, r * 0.26, r * 0.08), accent, [0, r * 0.68, 0]);
+    // straight on top, round below
+    const pane = new THREE.Shape();
+    pane.moveTo(-r * 0.78, r * 0.62).lineTo(r * 0.78, r * 0.62);
+    pane.quadraticCurveTo(r * 0.98, r * 0.62, r * 0.96, r * 0.38);
+    pane.bezierCurveTo(r * 0.9, -r * 0.55, r * 0.5, -r * 0.82, 0, -r * 0.82);
+    pane.bezierCurveTo(-r * 0.5, -r * 0.82, -r * 0.9, -r * 0.55, -r * 0.96, r * 0.38);
+    pane.quadraticCurveTo(-r * 0.98, r * 0.62, -r * 0.78, r * 0.62);
+    const cut = new THREE.ExtrudeGeometry(pane, {
+      depth: r * 0.08,
+      bevelSize: r * 0.06,
+      bevelThickness: r * 0.06,
+      bevelSegments: 4,
+      curveSegments: 16,
+    });
+    for (const s of [-1, 1]) put(g, cut, lens, [s * eyeX, r * 0.12, 0]);
+    put(
+      g,
+      rod(
+        r * 0.1,
+        [-(eyeX + r * 0.86), r * 0.72, 0],
+        [0, r * 0.78, r * 0.1],
+        [eyeX + r * 0.86, r * 0.72, 0],
+      ),
+      accent,
+    );
     return g;
   }
   const glass = new THREE.MeshPhysicalMaterial({

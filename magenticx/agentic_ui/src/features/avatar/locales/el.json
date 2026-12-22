@@ -5,13 +5,12 @@
   },
   "character": {
     "label": "Χαρακτήρας",
+    "change": "Χαρακτήρας: {{name}}. Αλλαγή",
     "wardrobe": "Ντύσιμο"
   },
   "wardrobe": {
     "hat": "Καπέλο",
     "glasses": "Γυαλιά",
-    "color": "Χρώμα",
-    "colorNumber": "Χρώμα {{number}}",
     "hats": {
       "none": "Χωρίς",
       "cap": "Τζόκεϊ",

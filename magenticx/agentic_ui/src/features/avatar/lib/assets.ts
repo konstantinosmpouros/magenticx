@@ -1,41 +1,23 @@
 /**
- * The avatar's files, as hashed URLs: the models are fetched when a character
- * first appears, the pictures when a menu shows them. Nothing here is in the
- * first download. The models are our own, sculpted in
- * Blender; no image or script is inside them.
+ * The avatar's pictures, as hashed URLs, fetched when a menu shows them:
+ * nothing here is in the first download. The characters themselves have no
+ * file (lib/engine/body.ts makes them); their portraits are our own renders.
  */
-import type { CharacterId } from "@/features/avatar/lib/engine/avatar";
+import type { CharacterId } from "@/features/avatar/lib/engine/fluffs";
 import type { SpaceId, Time } from "@/features/avatar/lib/engine/spaces";
-import lumoModel from "@/features/avatar/models/lumo.glb?url";
-import nuboModel from "@/features/avatar/models/nubo.glb?url";
-import petroModel from "@/features/avatar/models/petro.glb?url";
-import umbroModel from "@/features/avatar/models/umbro.glb?url";
-import lumoPicture from "@/features/avatar/pictures/lumo.webp";
-import nuboPicture from "@/features/avatar/pictures/nubo.webp";
-import petroPicture from "@/features/avatar/pictures/petro.webp";
-import umbroPicture from "@/features/avatar/pictures/umbro.webp";
 
-export const CHARACTER_MODELS: Record<CharacterId, string> = {
-  nubo: nuboModel,
-  umbro: umbroModel,
-  petro: petroModel,
-  lumo: lumoModel,
-};
+const PORTRAIT_FILES = import.meta.glob<string>("../pictures/*.webp", {
+  eager: true,
+  import: "default",
+  query: "?url",
+});
 
-export const CHARACTER_PICTURES: Record<CharacterId, string> = {
-  nubo: nuboPicture,
-  umbro: umbroPicture,
-  petro: petroPicture,
-  lumo: lumoPicture,
-};
+/** A character's portrait. */
+export const characterPicture = (id: CharacterId): string =>
+  PORTRAIT_FILES[`../pictures/${id}.webp`];
 
-/** Their names: names, so the same in every language. */
-export const CHARACTER_NAMES: Record<CharacterId, string> = {
-  nubo: "Nubo",
-  umbro: "Umbro",
-  petro: "Petro",
-  lumo: "Lumo",
-};
+/** Its name: a name, so the same in every language. */
+export const characterName = (id: CharacterId): string => id[0].toUpperCase() + id.slice(1);
 
 const SPACE_FILES = import.meta.glob<string>("../pictures/spaces/*.webp", {
   eager: true,
