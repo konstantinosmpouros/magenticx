@@ -31,6 +31,10 @@ export type RealtimeSpeakerOptions = {
   connect: (offerSdp: string) => Promise<string>;
   /** Audio started playing. */
   onSound: () => void;
+  /** One piece's audio is complete: how long it plays, in seconds, or null if the model did not say. */
+  onMade: (seconds: number | null) => void;
+  /** The audio made so far has all been played (more may be on its way). */
+  onQuiet: () => void;
   /** Nothing is queued, being made or playing any more. */
   onIdle: () => void;
   /** The session failed (it is closed; the caller falls back or ends). */
@@ -50,11 +54,13 @@ export type RealtimeSpeaker = {
 };
 
 
+/** The realtime models count the audio they speak at one token per 50 ms. */
+const SECONDS_PER_AUDIO_TOKEN = 0.05;
 /** How long the data channel may take to open after the answer is set. */
 const OPEN_TIMEOUT_MS = 10_000;
 
 export async function createRealtimeSpeaker(options: RealtimeSpeakerOptions): Promise<RealtimeSpeaker> {
-  const { context, connect, onSound, onIdle, onError } = options;
+  const { context, connect, onSound, onMade, onQuiet, onIdle, onError } = options;
   const pc = new RTCPeerConnection();
   // Silence out: a session needs an audio track, but this one never listens.
   const silence = context.createMediaStreamDestination();
@@ -110,7 +116,11 @@ export async function createRealtimeSpeaker(options: RealtimeSpeakerOptions): Pr
 
   channel.onopen = () => pump();
   channel.onmessage = (message) => {
-    let event: { type?: string; error?: { message?: string } };
+    let event: {
+      type?: string;
+      error?: { message?: string };
+      response?: { status?: string; usage?: { output_token_details?: { audio_tokens?: number } } };
+    };
     try {
       event = JSON.parse(String(message.data));
     } catch {
@@ -124,13 +134,20 @@ export async function createRealtimeSpeaker(options: RealtimeSpeakerOptions): Pr
       case "output_audio_buffer.stopped":
       case "output_audio_buffer.cleared":
         sounding = false;
+        onQuiet();
         settle();
         break;
-      case "response.done":
+      case "response.done": {
         active = null;
+        // A cancelled response says nothing about the piece after it.
+        if (event.response?.status !== "cancelled") {
+          const tokens = event.response?.usage?.output_token_details?.audio_tokens;
+          onMade(tokens ? tokens * SECONDS_PER_AUDIO_TOKEN : null);
+        }
         pump();
         settle();
         break;
+      }
       case "error":
         // A cancel with nothing to cancel is harmless; anything else ends the session.
         if (!/no active response|cancel/i.test(event.error?.message ?? "")) {

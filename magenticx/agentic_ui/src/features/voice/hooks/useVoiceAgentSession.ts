@@ -13,12 +13,14 @@ import { i18n } from "@/shared/lib/i18n";
 import { toastError } from "@/shared/lib/toast";
 import type { InferenceRun, MessageOut, VoiceModeStatus } from "@/shared/lib/types";
 import { isActiveRun } from "@/features/inference/runState";
+import { createCaptionTrack } from "@/features/voice/lib/captions";
 import {
   answerText,
   createTurnDetector,
   encodeWav,
   nextSpokenPieces,
   rms,
+  speakableText,
   spokenLanguageOf,
   VOICE_PHRASES,
 } from "@/features/voice/lib/voiceTurns";
@@ -108,6 +110,7 @@ export function useVoiceAgentSession({ toast, run, messages, sendTurn, stopRun }
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [micStream, setMicStream] = useState<MediaStream | null>(null);
   const [replyStream, setReplyStream] = useState<MediaStream | null>(null);
+  const [heard, setHeard] = useState<string | null>(null);
 
   // Audio graph.
   const streamRef = useRef<MediaStream | null>(null);
@@ -126,11 +129,13 @@ export function useVoiceAgentSession({ toast, run, messages, sendTurn, stopRun }
   const awaitingRunRef = useRef(false);
   const handledRunsRef = useRef(new Set<string>());
   const boundRef = useRef<Bound | null>(null);
-  const queueRef = useRef<Promise<Blob | null>[]>([]);
+  const queueRef = useRef<{ text: string; audio: Promise<Blob | null> }[]>([]);
   const playingRef = useRef(false);
   const playUrlRef = useRef<string | null>(null);
   // The realtime voice, once it connected (null: the standard voice speaks).
   const speakerRef = useRef<RealtimeSpeaker | null>(null);
+  // Which words are being said (the avatar's cloud).
+  const captionsRef = useRef(createCaptionTrack());
   // Limits.
   const sessionTimersRef = useRef<number[]>([]);
   const idleTimerRef = useRef<number | null>(null);
@@ -174,6 +179,7 @@ export function useVoiceAgentSession({ toast, run, messages, sendTurn, stopRun }
   /** Stop speaking now: the audio, the queued pieces, the answer they came from. */
   const silence = useCallback(() => {
     speakerRef.current?.stop();
+    captionsRef.current.clear();
     queueRef.current = [];
     playingRef.current = false;
     if (playerRef.current) {
@@ -192,7 +198,7 @@ export function useVoiceAgentSession({ toast, run, messages, sendTurn, stopRun }
       return;
     }
     playingRef.current = true;
-    const blob = await next;
+    const blob = await next.audio;
     const player = playerRef.current;
     if (!blob || !player || !playingRef.current) {
       playingRef.current = false;
@@ -206,6 +212,8 @@ export function useVoiceAgentSession({ toast, run, messages, sendTurn, stopRun }
     markActivity();
     try {
       await player.play();
+      const { duration } = player;
+      captionsRef.current.playing(next.text, performance.now(), Number.isFinite(duration) ? duration : null);
     } catch {
       playingRef.current = false;
       void playNext();
@@ -217,19 +225,22 @@ export function useVoiceAgentSession({ toast, run, messages, sendTurn, stopRun }
     (text: string) => {
       const session = sessionRef.current;
       if (!session || !text.trim()) return;
+      const words = speakableText(text);
+      captionsRef.current.add(words);
       if (speakerRef.current) {
         // The realtime voice: read as it is made.
         speakerRef.current.say(text);
         return;
       }
-      queueRef.current.push(
-        speakVoiceText(session.userId, text, session.voice).catch((error: unknown) => {
+      queueRef.current.push({
+        text: words,
+        audio: speakVoiceText(session.userId, text, session.voice).catch((error: unknown) => {
           toastError(toast, i18n.t("voice:toasts.couldNotSpeak.title"), error, {
             description: i18n.t("voice:toasts.couldNotSpeak.description"),
           });
           return null;
         }),
-      );
+      });
       void playNext();
     },
     [playNext, toast],
@@ -323,6 +334,7 @@ export function useVoiceAgentSession({ toast, run, messages, sendTurn, stopRun }
           return;
         }
         lastTurnTextRef.current = text;
+        setHeard(text);
         awaitRun();
         await sendTurnRef.current(text);
       } catch (error) {
@@ -415,6 +427,7 @@ export function useVoiceAgentSession({ toast, run, messages, sendTurn, stopRun }
     detectorRef.current.reset();
     setMicStream(null);
     setReplyStream(null);
+    setHeard(null);
   }, [silence]);
 
   const start = useCallback(
@@ -455,6 +468,7 @@ export function useVoiceAgentSession({ toast, run, messages, sendTurn, stopRun }
         playback.connect(reply);
         player.onended = () => {
           playingRef.current = false;
+          captionsRef.current.quiet();
           void playNext();
         };
 
@@ -473,9 +487,12 @@ export function useVoiceAgentSession({ toast, run, messages, sendTurn, stopRun }
             connect: (offer) => openVoiceSpeaker(userId, offer, voice),
             onSound: () => {
               playingRef.current = true;
+              captionsRef.current.sound(performance.now());
               setStatus("speaking");
               markActivity();
             },
+            onMade: (seconds) => captionsRef.current.made(seconds),
+            onQuiet: () => captionsRef.current.quiet(),
             onIdle: () => {
               playingRef.current = false;
               afterSpeech();
@@ -483,6 +500,7 @@ export function useVoiceAgentSession({ toast, run, messages, sendTurn, stopRun }
             onError: (error) => {
               speakerRef.current = null;
               playingRef.current = false;
+              captionsRef.current.clear();
               setReplyStream(reply.stream);
               toastError(toast, i18n.t("voice:toasts.realtimeStopped.title"), error, {
                 description: i18n.t("voice:toasts.realtimeStopped.description"),
@@ -576,6 +594,7 @@ export function useVoiceAgentSession({ toast, run, messages, sendTurn, stopRun }
       if (!trimmed || !sessionRef.current) return;
       if (isSpeaking() || boundRef.current) bargeIn();
       lastTurnTextRef.current = trimmed;
+      setHeard(trimmed);
       awaitRun();
       setStatus("thinking");
       markActivity();
@@ -586,6 +605,9 @@ export function useVoiceAgentSession({ toast, run, messages, sendTurn, stopRun }
     [awaitRun, bargeIn, isSpeaking, markActivity],
   );
 
+  /** The words being said right now, or null in silence; read a few times a second while speaking. */
+  const readCaption = useCallback(() => captionsRef.current.at(performance.now()), []);
+
   useEffect(() => () => teardown(), [teardown]);
 
   return {
@@ -594,6 +616,9 @@ export function useVoiceAgentSession({ toast, run, messages, sendTurn, stopRun }
     errorMessage,
     micStream,
     replyStream,
+    /** What the user last said in this session, as it was understood. */
+    heard,
+    readCaption,
     isActive: status !== "closed",
     start,
     close,

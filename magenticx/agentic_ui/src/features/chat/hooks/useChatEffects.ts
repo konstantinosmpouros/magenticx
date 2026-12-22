@@ -254,6 +254,7 @@ export function useCenteredComposerLayout({
 
   return {
     containerRef: setContainerEl,
+    containerEl,
     liftY,
     textareaMaxHeight: effectiveTextareaMax,
   };

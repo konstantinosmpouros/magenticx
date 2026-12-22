@@ -145,6 +145,7 @@ export function useComposer({
 
   const {
     containerRef: composerContainerRef,
+    containerEl: composerContainerEl,
     liftY,
     textareaMaxHeight,
   } = useCenteredComposerLayout({
@@ -179,6 +180,7 @@ export function useComposer({
     fileInputRef,
     textareaRef,
     composerContainerRef,
+    composerContainerEl,
     // layout
     liftY,
     textareaMaxHeight,

@@ -10,7 +10,9 @@ type Options = {
   /** The reply's voice (heard while speaking). */
   replyStream: MediaStream | null;
   /** An ancestor of the reactive companion; `--voice-level` goes on its `data-voice-level` parts. */
-  targetRef: RefObject<HTMLElement | null>;
+  targetRef?: RefObject<HTMLElement | null>;
+  /** Told the level every frame instead (the avatar's canvas); null when there is none any more. Keep it stable. */
+  onLevel?: (level: number | null) => void;
   /** Off under reduced motion: the pet then keeps its own calm loops. */
   enabled: boolean;
 };
@@ -48,7 +50,7 @@ type AudioContextCtor = typeof AudioContext;
  * Returns whether a level is live: false with no WebAudio, under reduced
  * motion or before a stream exists, and the pet then keeps its own loops.
  */
-export function useVoiceLevel({ status, muted, micStream, replyStream, targetRef, enabled }: Options): boolean {
+export function useVoiceLevel({ status, muted, micStream, replyStream, targetRef, onLevel, enabled }: Options): boolean {
   const [live, setLive] = useState(false);
   // Read by the frame loop, so a status change never restarts the audio graph.
   const statusRef = useRef(status);
@@ -60,11 +62,11 @@ export function useVoiceLevel({ status, muted, micStream, replyStream, targetRef
     const Ctor: AudioContextCtor | undefined =
       window.AudioContext ??
       (window as unknown as { webkitAudioContext?: AudioContextCtor }).webkitAudioContext;
-    const target = targetRef.current;
+    const target = targetRef?.current ?? null;
     const streams = [micStream, replyStream].filter(
       (stream): stream is MediaStream => Boolean(stream && stream.getAudioTracks().length > 0),
     );
-    if (!enabled || !Ctor || !target || streams.length === 0) {
+    if (!enabled || !Ctor || (!target && !onLevel) || streams.length === 0) {
       setLive(false);
       return;
     }
@@ -120,7 +122,8 @@ export function useVoiceLevel({ status, muted, micStream, replyStream, targetRef
       // A gentle curve: quiet speech still moves the mouth visibly.
       const goal = Math.pow(raw, 0.7);
       level += (goal - level) * (goal > level ? ATTACK : RELEASE);
-      if (Math.abs(level - written) > 0.004) {
+      onLevel?.(level);
+      if (target && Math.abs(level - written) > 0.004) {
         written = level;
         const value = level.toFixed(3);
         // Looked up per write: the companion may re-render its parts.
@@ -138,11 +141,12 @@ export function useVoiceLevel({ status, muted, micStream, replyStream, targetRef
       mic?.source.disconnect();
       reply?.source.disconnect();
       context.close().catch(() => undefined);
-      target.querySelectorAll<HTMLElement | SVGElement>(LEVEL_TARGETS).forEach((el) => {
+      onLevel?.(null);
+      target?.querySelectorAll<HTMLElement | SVGElement>(LEVEL_TARGETS).forEach((el) => {
         el.style.removeProperty("--voice-level");
       });
     };
-  }, [enabled, micStream, replyStream, targetRef]);
+  }, [enabled, micStream, onLevel, replyStream, targetRef]);
 
   return live;
 }
