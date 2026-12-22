@@ -141,6 +141,7 @@ Required: `OIDC_ISSUER` + `OIDC_CLIENT_ID` + `OIDC_CLIENT_SECRET` for `oidc`; fo
 | `OIDC_DISCOVERY_URL` | `None` | The discovery document's URL when it is not `<issuer>/.well-known/openid-configuration` (OCI Identity Domains). It must still name `OIDC_ISSUER`. https only. |
 | `OIDC_ACCESS_BY_IDP` | `false` | `true`: the IdP itself decides who signs in (it issues tokens only to the users assigned to the app — OCI Identity Domains "Enforce grants as authorization"), so no list is needed; a list set beside it still narrows. Only for an IdP whose users are ours alone, never Google or a self-service pool. Dennis sets it for `oracle`. |
 | `OIDC_REAUTH_PROMPT` | `login` | How a re-authentication asks again: `login` sends `prompt=login` + `max_age`; `omit` sends `max_age` alone (Google rejects `prompt=login`). `auth_time` is checked either way. |
+| `OIDC_ALWAYS_ASK_LOGIN` | `false` | `true`: an ordinary sign-in also sends `prompt=login`, so the IdP asks for the password instead of reusing a session the browser already has there. Set for `oracle`: the Oracle Cloud console shares the app's identity domain. |
 | `OIDC_GROUPS_CLAIM` | `groups` | The id_token claim that carries the groups. |
 | `OIDC_SCOPES` | `openid profile email` | Requested scopes; must include `openid`. |
 | `OIDC_TOKEN_AUTH_METHOD` | `client_secret_basic` | How the client authenticates at the token endpoint: `client_secret_basic` or `client_secret_post`. |

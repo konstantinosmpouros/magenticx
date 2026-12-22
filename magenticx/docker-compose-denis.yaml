@@ -395,6 +395,9 @@ services:
       - OIDC_ORACLE_CLIENT_SECRET_FILE=/run/secrets/oracle_client_secret
       - OIDC_ORACLE_REDIRECT_URI=https://agents.magenticx.com/api/v1/auth/oidc/callback
       - OIDC_ORACLE_ACCESS_BY_IDP=true
+      # Always ask for the password: the Oracle Cloud console uses the same domain,
+      # and an open console session would otherwise sign that person in at once.
+      - OIDC_ORACLE_ALWAYS_ASK_LOGIN=true
       # Without this the bridge runs as "development" (the default), and the
       # production-only boot checks — including refusing the dev file signer —
       # never run here.

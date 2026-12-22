@@ -360,6 +360,18 @@ async def test_an_idp_that_rejects_prompt_login_gets_max_age_alone(idp):
     assert "prompt" not in params and params["max_age"] == str(REAUTH_MAX_AGE_SECONDS)
 
 
+async def test_an_ordinary_sign_in_asks_for_the_credentials_only_when_told_to(idp):
+    """Oracle: the console shares our domain, so its open session must not sign anyone in."""
+    async def params(**overrides):
+        request, _flow = await _start(_provider(idp, **overrides))
+        return {k: v[0] for k, v in parse_qs(urlparse(request.url).query).items()}
+
+    assert "prompt" not in await params()
+    assert "prompt" not in await params(OIDC_ALWAYS_ASK_LOGIN="")
+    asked = await params(OIDC_ALWAYS_ASK_LOGIN="true")
+    assert asked["prompt"] == "login" and "max_age" not in asked
+
+
 async def test_a_fresh_reauthentication_is_accepted(idp):
     identity = await _sign_in(idp, _provider(idp), force_login=True, auth_time=int(time.time()) - 5)
     assert identity.subject == "f2b1c0de-subject"

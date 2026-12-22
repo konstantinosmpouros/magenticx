@@ -167,6 +167,9 @@ class OidcProvider:
             params["max_age"] = str(REAUTH_MAX_AGE_SECONDS)
             if self._cfg.reauth_prompt == "login":
                 params["prompt"] = "login"
+        elif self._cfg.always_ask_login:
+            # A preference, not a proof: nothing checks auth_time on return.
+            params["prompt"] = "login"
         endpoint = metadata["authorization_endpoint"]
         url = f"{endpoint}{'&' if '?' in endpoint else '?'}{urlencode(params)}"
         flow = {

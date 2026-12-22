@@ -587,6 +587,11 @@ class OidcSettings(BaseSettings):
     # ``prompt=login``; ``omit`` sends only ``max_age`` and relies on the
     # ``auth_time`` check, for IdPs that reject ``prompt=login`` (Google).
     reauth_prompt: Literal["login", "omit"] = Field("login", validation_alias="OIDC_REAUTH_PROMPT")
+    # Whether an ordinary sign-in also asks for the credentials (``prompt=login``)
+    # instead of riding the IdP's own session. For an IdP people are signed in to
+    # for something else: the Oracle Cloud console shares our app's domain, so
+    # without this the button signs in whoever has the console open.
+    always_ask_login: bool = Field(False, validation_alias="OIDC_ALWAYS_ASK_LOGIN")
 
     @field_validator("brand", "discovery_url", "allowed_emails_raw", mode="before")
     @classmethod
@@ -599,9 +604,9 @@ class OidcSettings(BaseSettings):
     def _blank_reauth_prompt_is_login(cls, value: object) -> object:
         return "login" if isinstance(value, str) and not value.strip() else value
 
-    @field_validator("access_by_idp", mode="before")
+    @field_validator("access_by_idp", "always_ask_login", mode="before")
     @classmethod
-    def _blank_access_by_idp_is_off(cls, value: object) -> object:
+    def _blank_flag_is_off(cls, value: object) -> object:
         return False if isinstance(value, str) and not value.strip() else value
 
     @field_validator("discovery_url", mode="after")
@@ -684,6 +689,7 @@ _OIDC_ENV_SUFFIXES = {
     "discovery_url": "DISCOVERY_URL",
     "allowed_emails_raw": "ALLOWED_EMAILS",
     "reauth_prompt": "REAUTH_PROMPT",
+    "always_ask_login": "ALWAYS_ASK_LOGIN",
     "access_by_idp": "ACCESS_BY_IDP",
 }
 #: A provider id: what ``IDENTITY_PROVIDERS`` lists, the env prefix of its

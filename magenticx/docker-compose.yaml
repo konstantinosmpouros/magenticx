@@ -236,6 +236,9 @@ services:
       - OIDC_ORACLE_CLIENT_ID=${OIDC_ORACLE_CLIENT_ID:-}
       - OIDC_ORACLE_CLIENT_SECRET=${OIDC_ORACLE_CLIENT_SECRET:-}
       - OIDC_ORACLE_ACCESS_BY_IDP=true
+      # Always ask for the password: the Oracle Cloud console uses the same domain,
+      # and an open console session would otherwise sign that person in at once.
+      - OIDC_ORACLE_ALWAYS_ASK_LOGIN=true
       # A laptop cannot reach OCI KMS: sign sessions with the .env key (§ Keys).
       - SESSION_SIGNING_BACKEND=file
       - SESSION_SIGNING_PRIVATE_KEY=${SESSION_SIGNING_PRIVATE_KEY:-}
