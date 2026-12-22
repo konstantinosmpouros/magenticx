@@ -67,8 +67,9 @@ backgrounds, the white tile on dark ones. `BrandLogo`
 (`src/shared/ui/brand-logo.tsx`) takes the ink for the active theme, or for `on`
 when it sits on a surface with its own colour. The files are in
 `public/brand/logos/magnet/`, with the tab and home-screen icons that
-`index.html` names. Each SVG also holds a bolder cut, which it draws by itself
-at 32px and below.
+`index.html` names. Each SVG holds three cuts and picks one by the
+size it is drawn at: the normal one, one for 36px (the sidebar) whose edges land
+on whole pixels, and a bolder one for 32px and below.
 
 ## A per-theme orb or brand mark
 
