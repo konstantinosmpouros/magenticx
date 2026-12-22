@@ -13,6 +13,7 @@ export type ShortcutId =
   | "shortcuts.open"
   | "ui.escape"
   | "composer.send"
+  | "composer.stop"
   | "composer.newline"
   | "composer.approvalMode"
   | "voice.mode";
@@ -299,6 +300,22 @@ const SHORTCUT_DATA: Omit<ShortcutDefinition, "title" | "description" | "availab
     labels: {
       mac: "Enter or Cmd+Enter",
       win: "Enter or Ctrl+Enter",
+    },
+  },
+  // In the message box Esc is Stop while an answer is being written
+  // (ChatInputBar); with nothing to stop it falls through to "ui.escape".
+  {
+    id: "composer.stop",
+    category: "Composer",
+    scope: "Composer",
+    implementation: "local",
+    combos: {
+      mac: [{ key: "escape" }],
+      win: [{ key: "escape" }],
+    },
+    labels: {
+      mac: "Esc",
+      win: "Esc",
     },
   },
   {

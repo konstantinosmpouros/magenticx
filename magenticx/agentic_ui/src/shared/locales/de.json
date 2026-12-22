@@ -711,6 +711,10 @@
             "title": "Nachricht senden",
             "description": "Aus dem Haupteingabefeld oder dem Bearbeitungsfeld senden."
           },
+          "stop": {
+            "title": "Antwort stoppen",
+            "description": "Stoppt die laufende Antwort, während der Cursor im Nachrichtenfeld steht. Ein offenes Menü schließt sich zuerst."
+          },
           "newline": {
             "title": "Zeilenumbruch einfügen",
             "description": "Im Haupteingabefeld oder Bearbeitungsfeld einen Zeilenumbruch einfügen, statt zu senden."
@@ -749,7 +753,7 @@
         "ui": {
           "escape": {
             "title": "Aktives Element schließen",
-            "description": "Den obersten Dialog, das Menü, Panel oder die Vorschau schließen oder den Fokus vom aktiven Element nehmen. Seiten bleiben offen und Ausführungen laufen weiter."
+            "description": "Den obersten Dialog, das Menü, Panel oder die Vorschau schließen oder den Fokus vom aktiven Element nehmen. Seiten bleiben offen."
           }
         },
         "voice": {

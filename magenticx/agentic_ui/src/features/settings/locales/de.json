@@ -246,6 +246,7 @@
       "agentPicker": "Agent wählen",
       "private": "Privater Chat",
       "send": "Senden",
+      "stop": "Antwort stoppen",
       "newline": "Neue Zeile",
       "approvals": "Freigaben wechseln"
     },

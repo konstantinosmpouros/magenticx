@@ -719,6 +719,10 @@
             "title": "Enviar mensaje",
             "description": "Envía desde el redactor principal o desde el área de edición en línea."
           },
+          "stop": {
+            "title": "Detener la respuesta",
+            "description": "Detiene la respuesta en curso mientras el cursor está en el campo de mensaje. Si hay un menú abierto, se cierra primero."
+          },
           "newline": {
             "title": "Insertar salto de línea",
             "description": "Inserta un salto de línea en vez de enviar desde el redactor principal o el área de edición en línea."
@@ -757,7 +761,7 @@
         "ui": {
           "escape": {
             "title": "Cerrar la interfaz activa",
-            "description": "Cierra el diálogo, menú, panel o vista previa superior, o quita el foco del control activo. Las páginas siguen abiertas y la inferencia sigue en curso."
+            "description": "Cierra el diálogo, menú, panel o vista previa superior, o quita el foco del control activo. Las páginas siguen abiertas."
           }
         },
         "voice": {
