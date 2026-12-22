@@ -3,7 +3,8 @@
 Each inference run gets its own stream at ``inference:run:{run_id}:events``.
 Entries store a single ``payload`` field holding the JSON-serialized frame —
 one ``events`` delta frame per upstream SSE chunk, plus the terminal frame.
-The stream is capped at a configurable MAXLEN (default 20000) and gets an
+The stream is capped at a configurable MAXLEN (default 20000) and a size
+(``REDIS_STREAM_MAX_BYTES``, default 8 MiB), and gets an
 EXPIRE applied once the run reaches a terminal state, so reconnecting
 clients within the TTL window can still replay missed events from any
 ``since`` cursor.
@@ -22,6 +23,7 @@ import redis.asyncio as aioredis
 
 from core.cache import create_redis_client
 from core.cache.client import stream_read_socket_timeout
+from core.cache.stream_budget import StreamByteBudget
 from core.settings import settings
 from core.logging import get_logger
 
@@ -53,6 +55,7 @@ class RedisEventLog:
         self._client: aioredis.Redis | None = None
         self._reader: aioredis.Redis | None = None
         self._lock = asyncio.Lock()
+        self._budget = StreamByteBudget()
 
     async def _get_client(self) -> aioredis.Redis:
         if self._client is not None:
@@ -78,10 +81,17 @@ class RedisEventLog:
         """
         client = await self._get_client()
         payload = json.dumps(event, ensure_ascii=False)
+        key = _stream_key(run_id, self._key_prefix)
+        maxlen = self._budget.admit(
+            key,
+            len(payload.encode("utf-8")),
+            max_entries=settings.redis.stream_maxlen,
+            max_bytes=settings.redis.stream_max_bytes,
+        )
         entry_id = await client.xadd(
-            _stream_key(run_id, self._key_prefix),
+            key,
             {"payload": payload},
-            maxlen=settings.redis.stream_maxlen,
+            maxlen=maxlen,
             approximate=True,
         )
         return entry_id
@@ -168,8 +178,10 @@ class RedisEventLog:
         can still replay events. After expiry Redis drops the stream entirely;
         the durable record is the assistant message row in PostgreSQL.
         """
+        key = _stream_key(run_id, self._key_prefix)
+        self._budget.forget(key)
         client = await self._get_client()
-        await client.expire(_stream_key(run_id, self._key_prefix), settings.redis.terminal_ttl_seconds)
+        await client.expire(key, settings.redis.terminal_ttl_seconds)
 
     async def discard(self, run_id: str) -> None:
         """Drop the run's stream outright.
@@ -179,8 +191,10 @@ class RedisEventLog:
         one that is about to expire (XADD does not clear a TTL). Live viewers of
         the paused leg have already been told it paused, so nobody is reading it.
         """
+        key = _stream_key(run_id, self._key_prefix)
+        self._budget.forget(key)
         client = await self._get_client()
-        await client.delete(_stream_key(run_id, self._key_prefix))
+        await client.delete(key)
 
     async def close(self) -> None:
         clients, self._client, self._reader = (self._client, self._reader), None, None

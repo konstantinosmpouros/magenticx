@@ -22,6 +22,7 @@ from engine.conversations.favicons import close_favicon_client
 from engine.account.user_secrets import drain_usage_writes, run_user_secrets_maintenance
 from engine.agents.mcp_sweep import run_mcp_sweep
 from engine.account.providers.daily_check import run_provider_daily_check
+from engine.account.session_revocations import run_revocation_sync
 from engine.agents.trials import run_trial_sweeper
 from engine.conversations.embeddings import run_embedding_sweeper
 from engine.conversations.runtime_reaps import drain_runtime_reaps
@@ -213,6 +214,10 @@ async def lifespan(app: FastAPI):
     # refresh its model list, mark it broken when the key was revoked.
     provider_stop_event = asyncio.Event()
     provider_task = asyncio.create_task(run_provider_daily_check(provider_stop_event))
+    # Logouts: copy the recent ones from Postgres into Redis every minute, so a
+    # Redis restart or eviction cannot bring a logged-out session back.
+    revocation_stop_event = asyncio.Event()
+    revocation_task = asyncio.create_task(run_revocation_sync(revocation_stop_event))
     yield
     embedding_stop_event.set()
     purger_stop_event.set()
@@ -221,10 +226,11 @@ async def lifespan(app: FastAPI):
     secrets_stop_event.set()
     mcp_stop_event.set()
     provider_stop_event.set()
+    revocation_stop_event.set()
     await scheduler.stop()
     await task_consumers.stop()
     for task in (embedding_task, purger_task, reap_task, trial_task, workflow_task, secrets_task, mcp_task,
-                 provider_task):
+                 provider_task, revocation_task):
         try:
             await asyncio.wait_for(task, timeout=10)
         except asyncio.TimeoutError:

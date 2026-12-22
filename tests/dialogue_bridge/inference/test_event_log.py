@@ -14,10 +14,13 @@ the inference streaming (SSE):
 
 from __future__ import annotations
 
+import json
+
 import pytest_asyncio
 
 from fakeredis import aioredis as fake_aioredis
 
+from core.settings import settings
 from engine.inference.event_log import RedisEventLog, _stream_key
 
 
@@ -127,3 +130,25 @@ async def test_mark_terminal_sets_ttl_on_stream_key(event_log, fake_redis):
     # TTL is the configured terminal_ttl_seconds (default 3600); anything > 0
     # and ≤ 3600 confirms the EXPIRE landed.
     assert 0 < ttl <= 3600
+
+
+async def test_a_stream_is_bounded_in_bytes_and_keeps_the_newest(event_log, fake_redis, monkeypatch):
+    monkeypatch.setattr(settings.redis, "stream_max_bytes", 50_000)
+    for n in range(40):
+        await event_log.append("run-1", {"n": n, "text": "x" * 5_000})
+
+    entries = await fake_redis.xrange(_stream_key("run-1"))
+
+    # fakeredis trims exactly; a real server may keep part of one more node.
+    assert sum(len(fields["payload"]) for _id, fields in entries) <= 50_000
+    assert json.loads(entries[-1][1]["payload"])["n"] == 39
+
+
+async def test_a_write_after_the_end_does_not_cut_the_stream_down(event_log, fake_redis):
+    for n in range(5):
+        await event_log.append("run-1", {"n": n})
+    await event_log.mark_terminal("run-1")
+
+    await event_log.append("run-1", {"n": 5})
+
+    assert await fake_redis.xlen(_stream_key("run-1")) == 6

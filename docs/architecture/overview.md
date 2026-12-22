@@ -283,7 +283,7 @@ Each database has its own login: the one-shot **`setup`** service ([magenticx/se
 
 ### redis (Inference Event Log)
 
-Redis 7.4 (alpine) backs the durable per-run AG-UI event log used by the SSE observers. `dialogue_bridge` writes each parsed AG-UI event into a per-run stream (`inference:run:{message_id}:events`) via `XADD … MAXLEN ~ 5000`; the SSE handler reads from that stream with `XREAD BLOCK`, replaying from the client's `since=<seq>` cursor on reconnect. On terminal status the stream key gets an `EXPIRE` (default 3600 s), so late reconnects can still replay missed events. The Redis service is reachable only via the `backend` Docker network; AUTH is enforced via the `magenticx_redis_password` Swarm secret (or `REDIS_PASSWORD` env var in local dev). Persistence is disabled — the authoritative final state lives in Postgres. Workflow runs use the same mechanism under `workflow:run:{run_id}:events`, but their events are persisted to `workflow_run_events` **before** they are published, so Redis is only the live fan-out.
+Redis 7.4 (alpine) backs the durable per-run AG-UI event log used by the SSE observers. `dialogue_bridge` writes each parsed AG-UI event into a per-run stream (`inference:run:{message_id}:events`) via `XADD … MAXLEN ~ 20000`, bounded to 8 MiB per stream (`REDIS_STREAM_MAX_BYTES`); the SSE handler reads from that stream with `XREAD BLOCK`, replaying from the client's `since=<seq>` cursor on reconnect. On terminal status the stream key gets an `EXPIRE` (default 3600 s), so late reconnects can still replay missed events. The Redis service is reachable only via the `backend` Docker network; AUTH is enforced via the `magenticx_redis_password` Swarm secret (or `REDIS_PASSWORD` env var in local dev). Persistence is disabled — the authoritative final state lives in Postgres. Workflow runs use the same mechanism under `workflow:run:{run_id}:events`, but their events are persisted to `workflow_run_events` **before** they are published, so Redis is only the live fan-out.
 
 ### mcp_gateway (Egress Proxy)
 
@@ -444,7 +444,8 @@ Only `agentic_ui` (port 8050) is bound to the host. All other services are inter
 | `AZURE_TENANT_ID` / `AZURE_CLIENT_ID` / `AZURE_CLIENT_SECRET(_FILE)` | dialogue_bridge, agents, rag_service | The Azure principal for the `azure` key and signing backends (no secret ⇒ managed identity) |
 | `REDIS_URL` | dialogue_bridge | Redis connection URL (default `redis://redis:6379/0`) |
 | `REDIS_PASSWORD_FILE` / `REDIS_PASSWORD` | dialogue_bridge, agents, redis | Redis AUTH password (file-mounted secret in prod, env var in local dev) |
-| `REDIS_STREAM_MAXLEN` | dialogue_bridge | Approximate cap on the per-run event stream (default 5000) |
+| `REDIS_STREAM_MAXLEN` | dialogue_bridge | Approximate cap on the per-run event stream (default 20000) |
+| `REDIS_STREAM_MAX_BYTES` | dialogue_bridge | Bytes one per-run event stream may hold (default 8 MiB) |
 | `REDIS_STREAM_TERMINAL_TTL_SECONDS` | dialogue_bridge | Replay window after a run ends (default 3600) |
 | `REDIS_STREAM_READ_BLOCK_MS` | dialogue_bridge | `XREAD BLOCK` timeout in ms (default 30000) |
 | `INFERENCE_SSE_HEARTBEAT_SECONDS` | dialogue_bridge | `: ping` interval on a quiet run SSE stream (default 15) |

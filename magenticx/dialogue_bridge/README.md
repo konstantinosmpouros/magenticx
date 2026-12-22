@@ -212,7 +212,7 @@ State-changing requests require CSRF validation unless the client is using beare
 
 ### 6.5 Revocation and parked sessions
 
-Logout clears the device's cookies and denylists its session id in Redis, so a copy of the token stolen before logout is rejected on the next request. There is no per-user session cap — stateless tokens carry no server-side session roster.
+Logout clears the device's cookies and denylists its session id in Redis, so a copy of the token stolen before logout is rejected on the next request. The logout is also recorded in Postgres (`revoked_sessions`), which refresh and account switch read; a loop copies recent rows back into Redis every 60 s, so a Redis restart or eviction cannot bring the session back. There is no per-user session cap — stateless tokens carry no server-side session roster.
 
 Parked sessions live server-side in Redis (`auth:parked:<device_id>`). Each parked refresh token is sealed with its own KMS data key (`PARKED_TOKEN_KMS_KEY_ID`); locally the `file` KMS backend on `KMS_DEV_KEY` stands in for OCI KMS.
 
@@ -263,6 +263,7 @@ erDiagram
 | `user_secrets`, `user_secret_usage` | KMS-envelope-encrypted per-user secrets (MCP tokens, model-provider keys) and their use counts |
 | `user_providers`, `user_agent_model_overrides`, `user_model_servers` | each user's provider states and search model, their model per agent slot, their own custom model servers (plan 47) |
 | `account_deletions` | pending account deletions and purge progress |
+| `revoked_sessions` | logged-out session ids, until their tokens have expired |
 | `pending_runtime_reaps` | conversations whose agents-service data still has to be deleted |
 
 ### 7.2 Important message fields
@@ -919,6 +920,7 @@ The bridge refuses to start without:
 | `REDIS_URL` | `redis://redis:6379/0` |
 | `REDIS_PASSWORD` / `REDIS_PASSWORD_FILE` | `.env` value locally; `/run/secrets/redis_password` on Dennis |
 | `REDIS_STREAM_MAXLEN` | `20000` (approximate cap on a run's event stream) |
+| `REDIS_STREAM_MAX_BYTES` | `8388608` (bytes one run's stream may hold) |
 | `REDIS_STREAM_TERMINAL_TTL_SECONDS` | `3600` (replay window after a run ends) |
 | `REDIS_STREAM_READ_BLOCK_MS` | `30000` (`XREAD BLOCK` timeout) |
 
@@ -1047,7 +1049,7 @@ Releases go through GitHub CI/CD → GHCR (private images) → the Portainer web
 - The bridge stores raw binary blobs in Postgres, not in external object storage.
 - Image attachments are returned as base64 in the image pagination endpoint.
 - Inference runs survive browser disconnects. The background task continues whether or not any observer is connected. A reconnecting SSE client sends its last event id (`?since=` or `Last-Event-ID`); the bridge replays missed events from the run's Redis Stream and then live-tails. A fresh subscribe to a run that already ended gets a Postgres-backed snapshot and the terminal event.
-- `redis` has no persistence: recreating it drops every run's event log and the logout denylist.
+- `redis` has no persistence: recreating it drops every run's event log and the logout denylist (the bridge restores recent logouts from Postgres within 60 s).
 - On startup, `cleanup_orphaned_inference_runs()` marks any rows still in `queued`, `running`, or `cancelling` status as `failed`, so a restart never leaves a stale active-run lock on a conversation. Workflow legs that were streaming are failed the same way; runs paused on an approval are left alone.
 
 ## 22. Quick File References
