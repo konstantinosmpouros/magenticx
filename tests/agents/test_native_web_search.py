@@ -29,6 +29,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import httpx
+import httpx2
 import pytest
 from langchain_core.language_models.fake_chat_models import FakeMessagesListChatModel
 from langchain_core.messages import AIMessage
@@ -218,15 +219,16 @@ async def test_openai_sends_its_search_tool_and_maps_the_citations(m):
 
 
 async def test_anthropic_sends_its_search_tool_and_maps_the_citations(m, monkeypatch):
+    # The Anthropic SDK speaks httpx2, and refuses a client of the httpx package.
     sent = []
 
-    def handler(request: httpx.Request) -> httpx.Response:
+    def handler(request: httpx2.Request) -> httpx2.Response:
         sent.append(json.loads(request.content))
-        return httpx.Response(200, json=ANTHROPIC_RESPONSE)
+        return httpx2.Response(200, json=ANTHROPIC_RESPONSE)
 
     chat_models = importlib.import_module("langchain_anthropic.chat_models")
     monkeypatch.setattr(chat_models, "_get_default_async_httpx_client",
-                        lambda **kw: httpx.AsyncClient(transport=httpx.MockTransport(handler), base_url=kw["base_url"]))
+                        lambda **kw: httpx2.AsyncClient(transport=httpx2.MockTransport(handler), base_url=kw["base_url"]))
     adapter = m.providers.provider_adapter("anthropic")
     tool = m.native.build_native_search_tool(adapter, lambda: adapter.build("claude-x", SecretStr("sk-ant-test"), None))
     result = json.loads(await tool.ainvoke({"query": "EU AI act dates"}))
