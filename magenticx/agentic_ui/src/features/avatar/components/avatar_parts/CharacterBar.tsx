@@ -7,6 +7,7 @@ import type { CharacterId } from "@/features/avatar/lib/engine/fluffs";
 import { GLASSES, HATS, type Look } from "@/features/avatar/lib/engine/wardrobe";
 import { cn } from "@/shared/lib/utils";
 import { Popover, PopoverContent, PopoverTrigger } from "@/shared/ui/popover";
+import { Skeleton } from "@/shared/ui/skeleton";
 import { ToolbarButton } from "@/shared/ui/toolbar-button";
 
 import { BAR, TILE } from "@/features/avatar/lib/barStyles";
@@ -50,6 +51,7 @@ export function CharacterBar({
                 key={id}
                 label={t(`wardrobe.hats.${id}`)}
                 art={art[`hat-${id}`]}
+                bare={id === "none"}
                 on={look.hat === id}
                 onPick={() => onWear({ hat: id })}
               />
@@ -61,6 +63,7 @@ export function CharacterBar({
                 key={id}
                 label={t(`wardrobe.glassesKinds.${id}`)}
                 art={art[`glasses-${id}`]}
+                bare={id === "none"}
                 on={look.glasses === id}
                 onPick={() => onWear({ glasses: id })}
               />
@@ -83,7 +86,7 @@ function Shelf({ title, children }: { title: string; children: ReactNode }) {
 
 type ChoiceProps = { label: string; on: boolean; onPick: () => void };
 
-function Choice({ label, art, on, onPick }: ChoiceProps & { art?: string }) {
+function Choice({ label, art, bare, on, onPick }: ChoiceProps & { art?: string; bare: boolean }) {
   return (
     <button
       type="button"
@@ -97,11 +100,10 @@ function Choice({ label, art, on, onPick }: ChoiceProps & { art?: string }) {
         on && "border-primary bg-primary/10",
       )}
     >
-      {art ? (
-        <img src={art} alt="" className="size-full object-contain" />
-      ) : (
-        <X size={18} className="text-muted-foreground" />
-      )}
+      {bare ? <X size={18} className="text-muted-foreground" /> : null}
+      {art ? <img src={art} alt="" className="size-full object-contain" /> : null}
+      {/* its picture is on its way */}
+      {!bare && !art ? <Skeleton className="size-3/4 rounded-lg" /> : null}
     </button>
   );
 }

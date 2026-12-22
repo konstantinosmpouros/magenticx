@@ -10,6 +10,12 @@ import type { Coat, ShapeId } from "./fluffs";
 import { front, PLANS, SIZE, skinOf } from "./shapes";
 import { Trail, trailUniforms } from "./trail";
 
+/** The lamps, once per strand root instead of once per dot: fur is too rough to show the difference. */
+const LAMPS = THREE.ShaderChunk.lights_fragment_begin.replace(
+  /#if \( NUM_POINT_LIGHTS > 0 \)[\s\S]*?#pragma unroll_loop_end\s*#endif/,
+  "reflectedLight.directDiffuse += vLamps * BRDF_Lambert(material.diffuseColor);",
+);
+
 /** A tile of strands: how close to a strand's middle, its height, its shade, and a slow wave for the clumps. */
 function strands(size = 512, n = 58): THREE.DataTexture {
   const data = new Uint8Array(size * size * 4),
@@ -23,33 +29,36 @@ function strands(size = 512, n = 58): THREE.DataTexture {
       Math.floor(rnd() * 11) - 5,
       rnd() * tau,
     ]);
-  for (let y = 0; y < size; y++)
+  // a quarter of a million dots while the page waits: plain sums, and sines from a table
+  const sines = Float32Array.from({ length: size }, (_, i) => Math.sin((tau * i) / size)),
+    turns = waves.map(([u, v, p]) => [u, v, Math.round((p / tau) * size) + 16 * size]);
+  for (let y = 0, at = 0; y < size; y++) {
+    const cy = Math.floor(y / cell),
+      fy = y / cell - cy;
     for (let x = 0; x < size; x++) {
       const cx = Math.floor(x / cell),
-        cy = Math.floor(y / cell);
-      let best = 9,
+        fx = x / cell - cx;
+      let best = 81,
         dot = dots[0];
       for (let j = -1; j <= 1; j++)
         for (let i = -1; i <= 1; i++) {
           const d = dots[((cy + j + n) % n) * n + ((cx + i + n) % n)],
-            far = Math.hypot(x / cell - cx - i - d[0], y / cell - cy - j - d[1]);
+            dx = fx - i - d[0],
+            dy = fy - j - d[1],
+            far = dx * dx + dy * dy;
           if (far < best) {
             best = far;
             dot = d;
           }
         }
-      const wave =
-        waves.reduce((a, [u, v, p]) => a + Math.sin((tau * (u * x + v * y)) / size + p), 0) / 9;
-      data.set(
-        [
-          255 * Math.max(0, 1 - best / 0.72),
-          255 * dot[2],
-          255 * dot[3],
-          255 * (0.5 + 0.5 * Math.max(-1, Math.min(1, wave * 1.7))),
-        ],
-        (y * size + x) * 4,
-      );
+      let wave = 0;
+      for (const [u, v, p] of turns) wave += sines[(u * x + v * y + p) % size];
+      data[at++] = 255 * Math.max(0, 1 - Math.sqrt(best) / 0.72);
+      data[at++] = 255 * dot[2];
+      data[at++] = 255 * dot[3];
+      data[at++] = 255 * (0.5 + 0.5 * Math.max(-1, Math.min(1, (wave / 9) * 1.7)));
     }
+  }
   const t = new THREE.DataTexture(data, size, size, THREE.RGBAFormat);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.magFilter = THREE.LinearFilter;
@@ -69,7 +78,6 @@ const smooth = THREE.MathUtils.smoothstep;
  *  paler face, and how much it bends with the crown (- to the left, + to the right). */
 function plant(
   skin: THREE.BufferGeometry,
-  layers: number,
   at: (v: THREE.Vector3) => [long: number, tone: number, pale: number, bend: number],
 ) {
   const pos = skin.getAttribute("position"),
@@ -81,20 +89,18 @@ function plant(
   g.setAttribute("position", pos);
   g.setAttribute("normal", skin.getAttribute("normal"));
   g.setAttribute("aFur", new THREE.BufferAttribute(fur, 4));
-  g.instanceCount = layers;
   return g;
 }
 
-const bodies = new Map<string, THREE.BufferGeometry>();
-function bodyFur(id: ShapeId, layers: number) {
-  const key = `${id} ${layers}`,
-    known = bodies.get(key);
+const bodies = new Map<ShapeId, THREE.InstancedBufferGeometry>();
+function bodyFur(id: ShapeId) {
+  const known = bodies.get(id);
   if (known) return known;
   const { eyes, crown, top } = PLANS[id],
     eye = front(id, EYE.x * SIZE, eyes * SIZE).at,
     lips = front(id, 0, (eyes - EYE.mouth) * SIZE).at,
     nose = front(id, 0, (eyes - 0.03) * SIZE).at;
-  const g = plant(skinOf(id), layers, (v) => {
+  const g = plant(skinOf(id), (v) => {
     const x = Math.abs(v.x),
       up = v.y / SIZE;
     // short on the face, none under the eyes and the lips
@@ -117,19 +123,27 @@ function bodyFur(id: ShapeId, layers: number) {
         : smooth(up, crown.from, top);
     return [long, up, pale, bend];
   });
-  bodies.set(key, g);
+  bodies.set(id, g);
   return g;
 }
 
 const VERTEX = /* glsl */ `
   attribute vec4 aFur;
   uniform float uLayers, uLength, uTime, uSpin, uBrim; uniform vec3 uWind, uHinge; uniform vec4 uCrown;
-  varying float vH, vTone, vPale; varying vec3 vBase, vFace;
+  varying float vH, vTone, vPale; varying vec3 vBase, vFace, vLamps;
+  #if NUM_POINT_LIGHTS > 0
+    struct PointLight { vec3 position; vec3 color; float distance; float decay; };
+    uniform PointLight pointLights[NUM_POINT_LIGHTS];
+  #endif
   mat3 crownTurn() {
     vec2 e = (aFur.w < 0.0 ? uCrown.xy : uCrown.zw) * abs(aFur.w);
     float s = aFur.w < 0.0 ? 1.0 : -1.0, a = e.x * s, c = cos(a), d = sin(a), g = cos(e.y), h = sin(e.y);
     return mat3(c, d, 0.0, -d, c, 0.0, 0.0, 0.0, 1.0) * mat3(1.0, 0.0, 0.0, 0.0, g, h, 0.0, -h, g);
   }`;
+
+/** Layers for each of the screen's dots a strand is long, and the fewest that still look like fur. */
+const DENSE = 0.9;
+const LEAST = 14;
 
 export class Fur {
   private u = {
@@ -145,6 +159,7 @@ export class Fur {
     uHigh: { value: new THREE.Color() },
   };
   private trail: Trail;
+  private shells: THREE.InstancedBufferGeometry[] = [];
   private paint: THREE.MeshStandardMaterial;
   /** The skin under it: what you can touch, and the shadow. */
   readonly body: THREE.Mesh;
@@ -164,7 +179,7 @@ export class Fur {
     if (coat.dark)
       for (const c of [this.u.uLow, this.u.uMid]) c.value.lerp(this.u.uHigh.value, 0.16);
     this.paint = this.material();
-    this.body = this.dress(skinOf(shape), bodyFur(shape, layers));
+    this.body = this.dress(skinOf(shape), bodyFur(shape));
     this.trail = new Trail(this.body, 0.6, this.u);
   }
 
@@ -175,17 +190,23 @@ export class Fur {
     const y = PLANS[this.shape].arm.y;
     return this.dress(
       skin,
-      plant(skin, this.layers, (v) => [0.75, y + (0.5 * v.y) / SIZE, 0, 0]),
+      plant(skin, (v) => [0.75, y + (0.5 * v.y) / SIZE, 0, 0]),
     );
   }
 
-  private dress(skin: THREE.BufferGeometry, fur: THREE.BufferGeometry) {
+  private dress(skin: THREE.BufferGeometry, fur: THREE.InstancedBufferGeometry) {
+    // its own number of layers, on points everyone of this shape shares
+    const layered = new THREE.InstancedBufferGeometry();
+    layered.index = fur.index;
+    for (const [name, points] of Object.entries(fur.attributes)) layered.setAttribute(name, points);
+    layered.instanceCount = this.layers;
+    this.shells.push(layered);
     const under = new THREE.Mesh(
       skin,
       new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }),
     );
     under.castShadow = true;
-    const shells = new THREE.Mesh(fur, this.paint);
+    const shells = new THREE.Mesh(layered, this.paint);
     shells.frustumCulled = false;
     shells.receiveShadow = true;
     shells.raycast = () => {};
@@ -217,20 +238,45 @@ export class Fur {
           lag += 0.05 * vec3(sin(uTime * 1.3 + position.y * 5.0 + position.x * 3.0), 0.0, cos(uTime * 1.1 + position.x * 4.0));
           lag -= objectNormal * min(0.0, dot(lag, objectNormal)); // never into the body
           transformed += reach * (objectNormal * (vH - 0.25 * vH * vH) + down * vH * vH * 0.8 + lag * vH * vH);`,
+        )
+        .replace(
+          "#include <project_vertex>",
+          /* glsl */ `#include <project_vertex>
+          vLamps = vec3(0.0);
+          #if NUM_POINT_LIGHTS > 0
+            vec3 facing = normalize(transformedNormal);
+            for (int i = 0; i < NUM_POINT_LIGHTS; i++) {
+              if (pointLights[i].color == vec3(0.0)) continue;
+              vec3 to = pointLights[i].position - mvPosition.xyz; float away = length(to);
+              // as three.js fades a lamp with the distance
+              float fade = pow2(saturate(1.0 - pow4(away / pointLights[i].distance))) / max(pow(away, pointLights[i].decay), 0.01);
+              vLamps += max(dot(facing, to / away), 0.0) * fade * pointLights[i].color;
+            }
+          #endif`,
         );
       s.fragmentShader = s.fragmentShader
         .replace(
           "#include <common>",
           `#include <common>
-          uniform sampler2D uTile; uniform vec3 uLow, uMid, uHigh; varying float vH, vTone, vPale; varying vec3 vBase, vFace;
-          vec4 dots(float k) { vec3 w = pow(abs(vFace), vec3(7.0)); w /= w.x + w.y + w.z; vec3 q = vBase * k + 0.012 * sin(vBase.yzx * 23.0) + 0.02 * sin(vBase.zxy * 7.0); // no rows
+          uniform sampler2D uTile; uniform vec3 uLow, uMid, uHigh; varying float vH, vTone, vPale; varying vec3 vBase, vFace, vLamps;
+          // the tile from the side, from above and from the front; a side that hardly counts is not read
+          vec4 dots(float k, vec3 off, vec3 w) {
+            vec3 q = vBase * k + off, dx = dFdx(q), dy = dFdy(q); vec4 sum = vec4(0.0);
             vec2 lie = vec2(1.0, 0.42); // the strands lie down, so each one is seen lengthwise
-            return texture2D(uTile, q.zy * lie) * w.x + texture2D(uTile, q.xz * 0.7) * w.y + texture2D(uTile, q.xy * lie) * w.z; }`,
+            if (w.x > 0.0) sum += w.x * textureGrad(uTile, q.zy * lie, dx.zy * lie, dy.zy * lie);
+            if (w.y > 0.0) sum += w.y * textureGrad(uTile, q.xz * 0.7, dx.xz * 0.7, dy.xz * 0.7);
+            if (w.z > 0.0) sum += w.z * textureGrad(uTile, q.xy * lie, dx.xy * lie, dy.xy * lie);
+            return sum; }`,
         )
+        .replace("#include <lights_fragment_begin>", LAMPS)
         .replace(
           "#include <map_fragment>",
           /* glsl */ `
-          vec4 hair = dots(1.15), lock = dots(0.36); float clump = clamp(0.95 * lock.r + 0.35 * lock.a, 0.0, 1.0);
+          vec3 off = 0.012 * sin(vBase.yzx * 23.0) + 0.02 * sin(vBase.zxy * 7.0); // no rows
+          vec3 side = pow(abs(vFace), vec3(7.0)); side = max(side / (side.x + side.y + side.z) - 0.02, 0.0); side /= side.x + side.y + side.z;
+          vec4 hair = dots(1.15, off, side);
+          if (vH > 0.02 && hair.r + 0.06 < 0.66 * vH / (0.7 + 0.3 * hair.g)) discard; // no strand here, whatever its tuft
+          vec4 lock = dots(0.36, off, side); float clump = clamp(0.95 * lock.r + 0.35 * lock.a, 0.0, 1.0);
           float tall = (0.7 + 0.3 * hair.g) * (0.5 + 0.62 * clump);
           float cover = hair.r + 0.06 - 0.74 * vH / tall; // thick at the root, a point at the tip
           if (vH > 0.02 && cover < 0.0) discard;
@@ -252,6 +298,18 @@ export class Fur {
   /** What stands above this height folds down, inside a hat; null: nothing does. */
   fold(brim: number | null) {
     this.u.uBrim.value = brim ?? 99;
+  }
+  /**
+   * As many layers as its size on the screen can show: `px` is how many of the screen's dots a unit takes.
+   * It changes a few at a time, and only when well past the mark, so nobody sees it.
+   */
+  detail(px: number) {
+    const want = THREE.MathUtils.clamp(px * this.u.uLength.value * DENSE, LEAST, this.layers),
+      now = this.u.uLayers.value;
+    if (Math.abs(want - now) < 3 && want < this.layers) return;
+    const n = Math.min(this.layers, Math.ceil(want / 2) * 2);
+    this.u.uLayers.value = n;
+    for (const g of this.shells) g.instanceCount = n;
   }
   /** The strands trail behind the body's own movement, on a spring. */
   update(dt: number, calm: boolean) {

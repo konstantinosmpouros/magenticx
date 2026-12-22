@@ -8,6 +8,7 @@ import { isItem, itemDef, type ItemDef, type ItemKind, type Made } from "./items
 import { accent, accentPale, accentSoft, quiet } from "./kit";
 import {
   FLOOR,
+  groundOf,
   SPACES,
   type Ground,
   type Mood,
@@ -36,6 +37,15 @@ export type Item = {
   popV: number;
   wait: number;
 };
+
+/**
+ * three.js works out every lamp for every dot of the picture, also those that are off or too far to
+ * reach it, which most are. This passes them over; the picture is the same.
+ */
+THREE.ShaderChunk.lights_fragment_begin = THREE.ShaderChunk.lights_fragment_begin.replace(
+  /(getPointLightInfo\([\s\S]*?)(RE_Direct\()/,
+  "$1if ( directLight.visible ) $2",
+);
 
 const damp = THREE.MathUtils.damp;
 const WALK = FLOOR - 0.75;
@@ -148,7 +158,7 @@ export class World {
       free(it.root);
     }
     this.items = [];
-    this.ground = space.ground();
+    this.ground = groundOf(id);
     this.stand.add(this.ground.root);
     (layout ?? space.layout).forEach((p, i) => {
       if (isItem(p.kind)) this.place(p, calm ? 0 : 0.12 + i * 0.07);

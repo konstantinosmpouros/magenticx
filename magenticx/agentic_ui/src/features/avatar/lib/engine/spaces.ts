@@ -23,6 +23,7 @@ import {
   star,
   tube,
 } from "./kit";
+import { loose, settle } from "./settle";
 
 export const FLOOR = 3.8; // the ground's radius
 export type Time = "day" | "night";
@@ -176,7 +177,7 @@ function backWall(root: THREE.Group, paint: THREE.Material, trim: THREE.Material
     win = on(0.06, 1.68);
   put(win, box(1.2, 1.3, 0.08, 0.03), "#ffffff");
   put(win, box(1.06, 1.16, 0.1, 0.01), glass).castShadow = false;
-  const disc = put(win, ball(), glow("#fff3cf", 1), [0.27, 0.32, 0.05], [0.1, 0.1, 0.012]);
+  const disc = loose(put(win, ball(), glow("#fff3cf", 1), [0.27, 0.32, 0.05], [0.1, 0.1, 0.012]));
   disc.castShadow = false;
   put(win, box(0.045, 1.16, 0.05, 0.015), "#ffffff", [0, 0, 0.07]);
   put(win, box(1.06, 0.045, 0.05, 0.015), "#ffffff", [0, 0.1, 0.07]);
@@ -390,6 +391,7 @@ export const SPACES: Record<SpaceId, Space> = {
           opacity: 0.82,
           clearcoat: 1,
         }),
+        clock = { value: 0 },
         foam = new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true });
       put(
         root,
@@ -405,11 +407,28 @@ export const SPACES: Record<SpaceId, Space> = {
         ),
         "#f3d9a4",
       ).castShadow = false;
+      // the graphics card moves the water: height at each point, and the slope for its light
+      water.onBeforeCompile = (s) => {
+        s.uniforms.uClock = clock;
+        s.vertexShader = s.vertexShader
+          .replace("#include <common>", "#include <common>\nuniform float uClock;")
+          .replace(
+            "#include <beginnormal_vertex>",
+            /* glsl */ `
+            float far = length(position.xz), a = far * 3.4 - uClock * 1.4, b = position.x * 2.0 + uClock;
+            float swell = 0.035 * sin(a) + 0.02 * sin(b), rise = min(1.0, (far - 3.0) * 1.4);
+            vec2 slope = rise * (0.119 * cos(a) * position.xz / far + vec2(0.04 * cos(b), 0.0));
+            slope += (rise < 1.0 ? 1.4 : 0.0) * swell * position.xz / far;
+            vec3 objectNormal = normalize(vec3(-slope.x, 1.0, -slope.y));`,
+          )
+          .replace(
+            "#include <begin_vertex>",
+            "vec3 transformed = vec3(position.x, swell * rise, position.z);",
+          );
+      };
       const g = new THREE.RingGeometry(3.05, 5.9, 120, 14);
       g.rotateX(-Math.PI / 2);
-      const sea = put(root, g, water, [0, -0.09, 0]),
-        p = g.attributes.position;
-      sea.castShadow = false;
+      put(root, g, water, [0, -0.09, 0]).castShadow = false;
       const waves = [0, 1].map(() =>
         flat(root, new THREE.RingGeometry(0.985, 1, 120), foam.clone(), 0, -0.05, 0),
       );
@@ -444,18 +463,7 @@ export const SPACES: Record<SpaceId, Space> = {
       return {
         root,
         tick: (_dt, t) => {
-          for (let i = 0; i < p.count; i++) {
-            const x = p.getX(i),
-              z = p.getZ(i),
-              r = Math.hypot(x, z);
-            p.setY(
-              i,
-              (0.035 * Math.sin(r * 3.4 - t * 1.4) + 0.02 * Math.sin(x * 2 + t)) *
-                Math.min(1, (r - 3) * 1.4),
-            );
-          }
-          p.needsUpdate = true;
-          g.computeVertexNormals();
+          clock.value = t;
           waves.forEach((w, i) => {
             const k = (t / 6 + i / 2) % 1,
               r = 3.95 - 0.55 * Math.sin(k * Math.PI);
@@ -902,3 +910,10 @@ export const SPACES: Record<SpaceId, Space> = {
 };
 /** The spaces to choose from, in the menu's order. */
 export const SPACE_IDS = Object.keys(SPACES) as SpaceId[];
+
+/** The ground of a space, ready to stand on. */
+export function groundOf(id: SpaceId): Ground {
+  const ground = SPACES[id].ground();
+  settle(ground.root);
+  return ground;
+}

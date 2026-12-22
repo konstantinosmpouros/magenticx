@@ -13,7 +13,7 @@ import { CHARACTERS, SHAPES, type CharacterId } from "./fluffs";
 import { clamp, EMOTE_SECONDS, type AvatarState, type Emote, type Tone } from "./poses";
 import { skinOf } from "./shapes";
 import { Sounds } from "./sounds";
-import { FLOOR, SPACE_IDS, SPACES, type Placed, type SpaceId, type Time } from "./spaces";
+import { FLOOR, groundOf, SPACE_IDS, SPACES, type Placed, type SpaceId, type Time } from "./spaces";
 import { PLAIN, type Look } from "./wardrobe";
 import { World, type Item, type RoomColors } from "./world";
 
@@ -174,7 +174,7 @@ export class Stage {
     if (known) return known;
     const kinds = new Set(SPACES[id].layout.map(({ kind }) => kind));
     const parts = [
-      () => SPACES[id].ground().root,
+      () => groundOf(id).root,
       ...[...kinds].map((kind) => () => itemDef(kind).make().root),
     ];
     // one thing at a time: a whole space at once holds up a slow phone for a second
@@ -474,6 +474,11 @@ export class Stage {
     this.marks(dt);
     this.shoot(dt, a);
     this.paintSky();
+    if (a) {
+      const away = this.camera.position.distanceTo(a.group.position),
+        seen = 2 * away * Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
+      a.detail((this.size.h * this.renderer.getPixelRatio() * a.group.scale.y) / seen);
+    }
     this.renderer.render(this.scene, this.camera);
   }
   private marks(dt: number) {
@@ -1020,19 +1025,26 @@ function reflections(r: THREE.WebGLRenderer) {
   return t;
 }
 
-/** Small pictures of things, for the trays. One throwaway renderer draws them all. */
-export function portraits(
+/**
+ * Small pictures of things, for the trays, one at a time: the page goes on in between, and each is shown
+ * as it comes. One throwaway renderer draws them all. `stopped` says that nobody waits for them any more.
+ */
+export async function portraits(
   things: Record<string, () => THREE.Object3D | null>,
+  onPicture: (id: string, url: string) => void,
+  stopped: () => boolean,
   px = 112,
-): Record<string, string> {
+) {
+  const pause = () => new Promise<void>((next) => window.setTimeout(next, 0));
+  await pause();
+  if (stopped()) return;
   const canvas = document.createElement("canvas"),
     r = new THREE.WebGLRenderer({
       canvas,
       antialias: true,
       alpha: true,
       preserveDrawingBuffer: true,
-    }),
-    out: Record<string, string> = {};
+    });
   r.setSize(px, px, false);
   r.toneMapping = THREE.NeutralToneMapping;
   const scene = new THREE.Scene(),
@@ -1043,6 +1055,8 @@ export function portraits(
   sun.position.set(-2, 4, 3);
   scene.add(sun, new THREE.HemisphereLight(0xffffff, 0xd8d0ff, 0.8));
   for (const [id, make] of Object.entries(things)) {
+    await pause();
+    if (stopped()) break;
     const o = make();
     if (!o) continue;
     scene.add(o);
@@ -1054,11 +1068,11 @@ export function portraits(
       ball.center.z + far * 0.84,
     );
     cam.lookAt(ball.center);
+    await r.compileAsync(scene, cam);
     r.render(scene, cam);
-    out[id] = canvas.toDataURL("image/webp", 0.9);
+    onPicture(id, canvas.toDataURL("image/webp", 0.9));
     scene.remove(o);
   }
   r.dispose();
   r.forceContextLoss();
-  return out;
 }

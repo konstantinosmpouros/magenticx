@@ -23,6 +23,7 @@ import {
   star,
   tube,
 } from "./kit";
+import { loose, settle } from "./settle";
 
 /** What a tap makes the character do. */
 export type Draw = "sit" | "kick" | "dance" | "cheer" | "startle" | "look" | "warm";
@@ -242,7 +243,7 @@ export const ITEMS = {
           0,
           0,
         ]);
-        return put(body, ball(), "#4a3d44", [0.2 * s, -0.03, 0.165], [0.09, 0.09, 0.03]);
+        return loose(put(body, ball(), "#4a3d44", [0.2 * s, -0.03, 0.165], [0.09, 0.09, 0.03]));
       });
       put(body, box(0.3, 0.05, 0.03, 0.02), dial, [0, 0.17, 0.16]);
       put(body, pill(0.012, 0.42), "#a8a3b0", [0.3, 0.44, -0.05], 1, [0, 0, -0.45]);
@@ -1459,6 +1460,22 @@ export const ITEMS = {
 
 export type ItemKind = keyof typeof ITEMS;
 export const ITEM_KINDS = Object.keys(ITEMS) as ItemKind[];
-export const itemDef = (kind: ItemKind): ItemDef => ITEMS[kind];
+const settled = Object.fromEntries(
+  ITEM_KINDS.map((kind) => {
+    const def: ItemDef = ITEMS[kind];
+    return [
+      kind,
+      {
+        ...def,
+        make: () => {
+          const made = def.make();
+          settle(made.root);
+          return made;
+        },
+      },
+    ];
+  }),
+) as Record<ItemKind, ItemDef>;
+export const itemDef = (kind: ItemKind): ItemDef => settled[kind];
 export const isItem = (kind: string): kind is ItemKind =>
   Object.prototype.hasOwnProperty.call(ITEMS, kind);

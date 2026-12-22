@@ -233,6 +233,10 @@ export class Avatar {
     this.jellyV += 0.9 * force;
   }
 
+  /** How many of the screen's dots a unit takes, where it stands: far away, simpler fur will do. */
+  detail(px: number) {
+    this.body.fur.detail(px);
+  }
   /** World point over its head (the speech bubble's anchor). */
   head(out: THREE.Vector3) {
     return out.set(
