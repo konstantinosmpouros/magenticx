@@ -600,26 +600,29 @@ handlers to read when they run; `DraftComposer` is the one component subscribed
 to the text (with the slash menu), and the textarea's auto-grow lives in
 `ChatInputBar` with it. A keystroke therefore re-renders the input bar only.
 
-**The folding composer.** In a conversation the composer rests as one row —
-"+", the placeholder (one line, cut, never wrapped), mic and send — and opens
-into today's two rows (the text on top, "+", chips, Edits / effort, mic and
-send under it) on focus, text, an attachment, a mode chip, a queued message,
-an open "+" or slash menu, dictation or an IME composition
-(`features/chat/lib/composerLayout.ts`, `composerFolds`). The new chat's
-centred composer never folds. The agent map, the plan button and the run
-settings (Edits, effort) show in the two-row bar only. It is the same DOM in
-both: a grid whose areas change (`"left text right"` ⇄ `"text text" "left
-right"`), each part a framer `layout="position"` node and the card, halo and
-hairline `layout` nodes with `layoutDependency={folded}`, so they glide only
-when the fold flips (220 ms out, 160 ms back; instant under reduced motion),
-never while the text grows, and the textarea is never remounted. Focus inside
-the shell, or in a Radix menu it opened, keeps it open; a press on the card's
-own surface focuses the text; Esc in an empty bar folds it.
-`ChatSidebar` is memoized; the shell gives it stable callbacks from
-`useStableHandlers` and a memoized context-meter render prop. `requestPersist`
-is a debounced call, not state. A new piece of state that changes per keystroke
-or per token belongs in the store with selector readers, or below the shell —
-never in `useChatWorkspace`'s own state.
+**The one-row composer.** In a conversation and on the new chat alike, the
+composer is one row — "+" (and a mode chip), the text, Edits / effort, mic and
+send — while the text fits on that line; focus, menus, dictation and IME input
+never open it. It opens into two rows (the text above the controls) when the
+text wraps at the one-row width (measured before paint, not counted) or holds
+a newline, when there are attachments, or when a chip leaves too little room
+to type (a phone). Once open it stays open until the draft is empty and
+nothing is attached, so it never flips at the boundary
+(`features/chat/lib/composerLayout.ts`, `composerOpens`). One grid with the
+same columns in both states (`"left text right"` ⇄ `"text text text" "left .
+right"`): only the text's area moves; "+", Edits, mic and send keep their exact
+screen position, and the textarea is never remounted. The card is one box
+whose height follows its content on one clock (`hooks/useComposerHeight.ts`:
+200 ms ease-out growing, 160 ms shrinking, continuing from where it is when
+the text changes mid-way; instant under reduced motion), with fill, hairline
+and halo inset in it. This is a deliberate height animation: the card's height
+is layout, and the conversation above (pinned by `ChatBody`'s resize
+observer in the same frame) or the new chat's greeting must move with it — a
+transform-only version left them jumping on a second clock and showed a seam.
+The outer dock box animates its height only across a swap (chat ⇄ voice bar,
+a takeover). On the new chat the chat bar takes a negative top margin of the
+card's growth, so the bar grows upwards from its centred spot and its buttons
+stay put.
 
 **Data loading (Phase 5).** The `QueryClient` defaults to `staleTime: 30_000`,
 no refetch on window focus, `retry: 1`; the canvas's mutable queries opt back

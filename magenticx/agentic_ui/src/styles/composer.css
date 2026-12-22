@@ -51,6 +51,22 @@
   box-shadow: 0 1px 2px hsl(var(--foreground) / 0.05);
 }
 
+/* The chat composer's card, split from its content: .composer-card is the
+   fill behind (inset in the shell, whose height follows the content on one
+   clock: useComposerHeight), .composer-content the text and controls over it. */
+.composer-card {
+  position: absolute;
+  inset: 0;
+  border-radius: 1.75rem;
+  background: hsl(var(--card));
+  box-shadow: 0 1px 2px hsl(var(--foreground) / 0.05);
+}
+
+.composer-content {
+  position: relative;
+  z-index: 2;
+}
+
 /* The two still frames. A size container, so the turning square inside can be
    sized from the frame's own box. */
 .composer-glow,

@@ -1,70 +1,63 @@
 // @vitest-environment happy-dom
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { useRef, useState } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 /**
- * The composer folding into one row (Claude.ai / ChatGPT style).
+ * The composer's one row and two rows (Claude.ai / ChatGPT style), in a
+ * conversation and on the new chat's centred composer alike.
  *
- * Pinned: it folds only when the draft is empty, nothing is attached, no mode
- * chip is on, nothing is queued, it is not focused, no menu is open, no
- * dictation or IME composition is running, and it is not the new chat's
- * centred composer; folded, one row holds "+", the text and mic + send, and
- * the approval / effort controls wait for two rows; focus opens it with the
- * same textarea (never remounted, its label kept); Esc on an empty bar folds
- * it again.
+ * Pinned: focus and a short text keep one row ("+", the text, Edits, mic and
+ * send); a text that wraps at the one-row width, or holds a newline, opens two
+ * rows; once open it stays open while there is text (no flip-flop at the
+ * boundary, where the wider two-row text fits on one line again); an empty
+ * draft folds it back; an attachment, or a chip that leaves no room to type,
+ * opens it. The textarea is never remounted, and the controls are in both.
  */
 
 import { ChatInputBar } from "@/features/chat/components/ChatInputBar";
-import { composerFolds, type ComposerFoldState } from "@/features/chat/lib/composerLayout";
-import type { ComposerAgentMode } from "@/shared/lib/types";
+import { composerOpens, type ComposerRowsState } from "@/features/chat/lib/composerLayout";
 import { Textarea } from "@/shared/ui/textarea";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/shared/ui/tooltip";
 
-const IDLE: ComposerFoldState = {
-  draft: "",
-  attachmentCount: 0,
-  hasModeChip: false,
-  hasQueued: false,
-  focused: false,
-  menuOpen: false,
-  dictating: false,
-  composing: false,
-  isNewChat: false,
-};
+const REST: ComposerRowsState = { draft: "", attachmentCount: 0, wrapsInOneRow: false, crowded: false, open: false };
 
-describe("when the composer folds", () => {
-  it("folds only when empty, unfocused and with nothing on it", () => {
-    expect(composerFolds(IDLE)).toBe(true);
+describe("when the composer takes two rows", () => {
+  it("keeps one row for a short text", () => {
+    expect(composerOpens(REST)).toBe(false);
+    expect(composerOpens({ ...REST, draft: "hello" })).toBe(false);
   });
 
-  it.each([
-    ["text in the draft", { draft: "h" }],
-    ["only spaces typed", { draft: "  " }],
-    ["an attachment", { attachmentCount: 1 }],
-    ["a mode chip (Deep research)", { hasModeChip: true }],
-    ["a queued message", { hasQueued: true }],
-    ["focus", { focused: true }],
-    ["the + or slash menu open", { menuOpen: true }],
-    ["dictation running", { dictating: true }],
-    ["an IME composition", { composing: true }],
-    ["the new chat's centred composer", { isNewChat: true }],
-  ] as const)("stays in two rows with %s", (_, change) => {
-    expect(composerFolds({ ...IDLE, ...change })).toBe(false);
+  it("opens when the text wraps at the one-row width, or holds a newline", () => {
+    expect(composerOpens({ ...REST, draft: "a long line", wrapsInOneRow: true })).toBe(true);
+    expect(composerOpens({ ...REST, draft: "one\ntwo" })).toBe(true);
+  });
+
+  it("stays open while there is text, even where it would fit one row again", () => {
+    expect(composerOpens({ ...REST, draft: "fits again", open: true, wrapsInOneRow: false })).toBe(true);
+  });
+
+  it("folds when the draft is empty", () => {
+    expect(composerOpens({ ...REST, draft: "", open: true })).toBe(false);
+  });
+
+  it("opens for an attachment, and for a chip that leaves no room to type", () => {
+    expect(composerOpens({ ...REST, attachmentCount: 1 })).toBe(true);
+    expect(composerOpens({ ...REST, crowded: true })).toBe(true);
   });
 });
 
-function Bar({ agentMode = null, attachments = [] }: { agentMode?: ComposerAgentMode | null; attachments?: unknown[] }) {
+function Bar({ newChat = false, attachments = [] }: { newChat?: boolean; attachments?: unknown[] }) {
   const [draft, setDraft] = useState("");
   const fileInputRef = useRef<HTMLInputElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   return (
     <TooltipProvider>
-      <button type="button">elsewhere</button>
       <ChatInputBar
         attachments={attachments}
         isPrivateMode={false}
-        isMessagesEmpty={false}
+        isMessagesEmpty={newChat}
+        liftY={newChat ? -200 : null}
         currentMessage={draft}
         setCurrentMessage={setDraft}
         handlePaste={() => {}}
@@ -83,64 +76,59 @@ function Bar({ agentMode = null, attachments = [] }: { agentMode?: ComposerAgent
         TooltipContent={TooltipContent}
         Textarea={Textarea}
         currentAgent={{ name: "Omni" }}
-        agentMode={agentMode}
         runSettingsControl={<button type="button">Edits</button>}
       />
     </TooltipProvider>
   );
 }
 
-const shell = () => screen.getByTestId("composer-shell");
+const rows = () => screen.getByTestId("composer-shell").getAttribute("data-rows");
 const textarea = () => screen.getByRole("textbox");
+const type = (value: string) => fireEvent.change(textarea(), { target: { value } });
 
-describe("the folding composer", () => {
-  it("is one row at rest: +, the text, mic and send; Edits waits for two rows", () => {
-    render(<Bar />);
-    expect(shell()).toHaveAttribute("data-folded", "true");
-    expect(screen.getByRole("button", { name: "Add files and more" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Start voice dictation" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Voice mode" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Edits" })).toBeNull();
-    expect(screen.getByTestId("composer-grid").style.gridTemplateAreas).toContain("left text right");
-  });
+afterEach(() => vi.restoreAllMocks());
 
-  it("opens on focus with the same textarea, and folds again on blur when empty", () => {
-    render(<Bar />);
+describe.each([
+  ["in a conversation", false],
+  ["on the new chat", true],
+])("the composer %s", (_, newChat) => {
+  it("is one row at rest and while focused with a short text, with every control in it", () => {
+    render(<Bar newChat={newChat} />);
+    expect(rows()).toBe("1");
     const before = textarea();
     act(() => before.focus());
-    expect(shell()).toHaveAttribute("data-folded", "false");
-    // The same element, still focused and still named: nothing was remounted.
+    type("hello");
+    expect(rows()).toBe("1");
     expect(textarea()).toBe(before);
     expect(document.activeElement).toBe(before);
-    expect(screen.getByRole("button", { name: "Edits" })).toBeInTheDocument();
-    act(() => screen.getByRole("button", { name: "elsewhere" }).focus());
-    expect(shell()).toHaveAttribute("data-folded", "true");
+    for (const name of ["Add files and more", "Edits", "Start voice dictation", "Send message"]) {
+      expect(screen.getByRole("button", { name })).toBeInTheDocument();
+    }
+    expect(screen.getByTestId("composer-grid").style.gridTemplateAreas).toBe('"left text right"');
   });
 
-  it("stays open while there is text, even without focus", () => {
-    render(<Bar />);
-    act(() => textarea().focus());
-    fireEvent.change(textarea(), { target: { value: "hello" } });
-    act(() => screen.getByRole("button", { name: "elsewhere" }).focus());
-    expect(shell()).toHaveAttribute("data-folded", "false");
+  it("opens on a newline, stays open while there is text, folds when empty", () => {
+    render(<Bar newChat={newChat} />);
+    type("one\ntwo");
+    expect(rows()).toBe("2");
+    expect(screen.getByTestId("composer-grid").style.gridTemplateAreas).toBe('"text text text" "left . right"');
+    // Back to text that fits one line: still two rows (no flip-flop).
+    type("one");
+    expect(rows()).toBe("2");
+    type("");
+    expect(rows()).toBe("1");
   });
 
-  it("stays open with a mode chip or an attachment", () => {
-    const mode = { id: "research", label: "Research", icon: () => null, onExit: vi.fn() } as unknown as ComposerAgentMode;
-    const { unmount } = render(<Bar agentMode={mode} />);
-    expect(shell()).toHaveAttribute("data-folded", "false");
-    unmount();
-    render(<Bar attachments={[{ name: "a.txt", type: "text/plain" }]} />);
-    expect(shell()).toHaveAttribute("data-folded", "false");
+  it("opens when the text wraps at the one-row width", () => {
+    render(<Bar newChat={newChat} />);
+    // happy-dom lays nothing out: the one-row textarea reports two lines of text.
+    vi.spyOn(HTMLTextAreaElement.prototype, "scrollHeight", "get").mockReturnValue(72);
+    type("a sentence long enough to wrap in the one row");
+    expect(rows()).toBe("2");
   });
 
-  it("folds on Esc in an empty bar", () => {
-    render(<Bar />);
-    act(() => textarea().focus());
-    expect(shell()).toHaveAttribute("data-folded", "false");
-    act(() => {
-      fireEvent.keyDown(textarea(), { key: "Escape" });
-    });
-    expect(shell()).toHaveAttribute("data-folded", "true");
+  it("opens for an attachment", () => {
+    render(<Bar newChat={newChat} attachments={[{ name: "a.txt", type: "text/plain" }]} />);
+    expect(rows()).toBe("2");
   });
 });

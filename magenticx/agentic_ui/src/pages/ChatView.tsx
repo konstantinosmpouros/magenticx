@@ -437,7 +437,6 @@ export default function ChatView() {
             handleSendMessage={handleSendMessage}
             handleStopStreaming={handleStopStreaming}
             canQueueWhileStreaming={canQueueSend}
-            hasQueuedMessage={queuedMessages.length > 0}
             composerNotices={
               <>
                 {providerGate.block ? (

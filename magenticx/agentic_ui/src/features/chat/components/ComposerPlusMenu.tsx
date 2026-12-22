@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type RefObject } from "react";
+import { useRef, useState, type RefObject } from "react";
 import { Check, Plus } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
@@ -30,19 +30,13 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/shared/ui/tooltip";
 export function ComposerPlusMenu({
   items,
   composerRef,
-  onOpenChange,
 }: {
   items: ComposerMenuItem[];
   /** Where focus goes after a row that hands over to the text (Workflow, Commands). */
   composerRef: RefObject<HTMLTextAreaElement>;
-  /** The menu opened or closed (the composer stays in two rows while it is open). */
-  onOpenChange?: (open: boolean) => void;
 }) {
   const { t } = useTranslation("chat");
   const [open, setOpen] = useState(false);
-  const onOpenChangeRef = useRef(onOpenChange);
-  onOpenChangeRef.current = onOpenChange;
-  useEffect(() => onOpenChangeRef.current?.(open), [open]);
   const touchMenuTrigger = useTouchMenuTrigger();
   // Set by a row that hands focus to the composer, read when the menu closes.
   const focusComposerRef = useRef(false);
