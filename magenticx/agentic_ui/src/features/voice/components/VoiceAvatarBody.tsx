@@ -8,7 +8,16 @@
  * the switch). If the chunk does not arrive, the section says so and offers to
  * try again; the call goes on.
  */
-import { lazy, Suspense, useCallback, useEffect, useRef, useState, type RefObject } from "react";
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ComponentProps,
+  type RefObject,
+} from "react";
 import { useReducedMotion } from "framer-motion";
 import { useTranslation } from "react-i18next";
 
@@ -19,8 +28,6 @@ import { loadAvatarSpace } from "@/features/voice/lib/loadAvatarSpace";
 import { avatarStateForVoice } from "@/features/voice/lib/voiceAvatar";
 import type { VoiceModeStatus } from "@/shared/lib/types";
 import { SectionBoundary } from "@/shared/ui/SectionBoundary";
-
-const AvatarSpace = lazy(loadAvatarSpace);
 
 type VoiceAvatarBodyProps = {
   status: VoiceModeStatus;
@@ -51,17 +58,31 @@ export function VoiceAvatarBody(props: VoiceAvatarBodyProps) {
   return (
     <div ref={rootRef} className="absolute inset-0 bg-background">
       <SectionBoundary label={t("face.avatar")}>
-        <Suspense fallback={null}>
-          <AvatarSpace
-            state={avatarStateForVoice(status, muted)}
-            level={level}
-            saying={saying}
-            heard={heard}
-            under={under}
-          />
-        </Suspense>
+        <LoadedSpace
+          state={avatarStateForVoice(status, muted)}
+          level={level}
+          saying={saying}
+          heard={heard}
+          under={under}
+        />
       </SectionBoundary>
     </div>
+  );
+}
+
+/**
+ * The space, once its chunk is here. `lazy` keeps a failed load for good, so
+ * each mount gets its own and the section's "Try again" asks for the chunk
+ * anew. (Chromium itself remembers a file that failed until the page reloads.)
+ */
+function LoadedSpace(
+  props: ComponentProps<Awaited<ReturnType<typeof loadAvatarSpace>>["default"]>,
+) {
+  const [AvatarSpace] = useState(() => lazy(loadAvatarSpace));
+  return (
+    <Suspense fallback={null}>
+      <AvatarSpace {...props} />
+    </Suspense>
   );
 }
 

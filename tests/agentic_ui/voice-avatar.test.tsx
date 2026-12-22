@@ -34,6 +34,15 @@ vi.mock("@/features/avatar/lib/engine/stage", () => ({
   },
 }));
 
+const network = vi.hoisted(() => ({ down: false }));
+vi.mock("@/features/voice/lib/loadAvatarSpace", async (original) => {
+  const real = await original<typeof import("@/features/voice/lib/loadAvatarSpace")>();
+  return {
+    loadAvatarSpace: () =>
+      network.down ? Promise.reject(new Error("offline")) : real.loadAvatarSpace(),
+  };
+});
+
 const called = (name: string) => stage.calls.filter(([n]) => n === name).map(([, arg]) => arg);
 const body = (over: Partial<Parameters<typeof VoiceAvatarBody>[0]> = {}) => (
   <TooltipProvider>
@@ -114,6 +123,17 @@ describe("the avatar in a call", () => {
     await act(async () => fireEvent.click(screen.getByRole("radio", { name: "Petro" })));
     expect(called("character")).toContain("petro");
     expect(JSON.parse(localStorage.getItem("mx_avatar")!).character).toBe("petro");
+  });
+
+  it("can be asked for again when it did not arrive", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    network.down = true;
+    render(body());
+    const again = await screen.findByRole("button", { name: "Try again" });
+    network.down = false;
+    fireEvent.click(again);
+    expect(await screen.findByRole("img", { name: "Nubo in its space" })).toBeTruthy();
+    vi.restoreAllMocks();
   });
 
   it("shows a picture where there is no 3D", async () => {

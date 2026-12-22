@@ -184,7 +184,7 @@ The voice button always opens the same session. A **Voice / Avatar** switch at t
 
 **The words follow the voice by time.** Neither voice says where in the text it is, so `createCaptionTrack()` (`features/voice/lib/captions.ts`) works it out: each piece starts when its sound does and its letters are spread over its length. That length is the audio file's (standard voice) or the realtime model's own count of audio tokens in `response.done` (one token is 50 ms); until it is known, a usual reading speed stands in, and a length that cannot be right is ignored. The cloud is hidden from screen readers: the answer is already spoken and written in the chat.
 
-The space and three.js are a chunk of their own (about 230 KB compressed), asked for when the pointer reaches the switch, or when a session opens on the avatar. If it cannot load, that section says so and offers to try again; the call goes on. Without WebGL a picture of the character stands in; under reduced motion it holds still.
+The space and three.js are a chunk of their own (about 230 KB compressed), asked for when the pointer reaches the switch, or when a session opens on the avatar. If it cannot load, that section says so and offers to try again; the call goes on. (Chromium remembers a script that failed until the page is reloaded, so there only a reload helps.) Without WebGL a picture of the character stands in; under reduced motion it holds still.
 
 ### The voice body: the pet
 
