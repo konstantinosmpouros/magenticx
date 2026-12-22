@@ -12,7 +12,9 @@ same idea as the checkpointer forking from a checkpoint.
 Rows written before branches existed belong to the **legacy** branch ``''``.
 The first time a branch touches its files they are copied into it once
 (rows only), and ``conversation_file_branches`` records that the branch has
-its files; a branch made by a fork is recorded by the fork instead.
+its files; a branch made by a fork is recorded by the fork instead. A browser
+with the canvas open can touch a new branch before its run has forked it, so
+the fork takes such a branch over (``forked``) instead of leaving it empty.
 
 The tables, so that a byte is stored once however many paths name it, plus the
 canvas documents' history (plan 44) that names the same blobs:
@@ -29,7 +31,7 @@ canvas documents' history (plan 44) that names the same blobs:
   answer message that made it (``message_id``). What a fork reads to give the
   new branch each file as it was at the fork point.
 * ``conversation_file_branches`` — the branches whose files are set up (from
-  the legacy rows or from a fork).
+  the legacy rows or, with ``forked``, from a fork).
 * ``conversation_file_versions`` — the append-only versions of a canvas
   document (a presented ``.md`` under ``/conversation/output/``), each naming
   a blob. The logic lives in :mod:`.versions`; the DDL is here because a
@@ -160,6 +162,9 @@ _DDL = (
     )
     """,
     "CREATE INDEX IF NOT EXISTS conversation_file_branches_user_idx ON conversation_file_branches (user_id)",
+    # Whether a fork gave the branch its files. False: only a first touch did,
+    # which a fork that arrives later still completes.
+    "ALTER TABLE conversation_file_branches ADD COLUMN IF NOT EXISTS forked boolean NOT NULL DEFAULT false",
     # A canvas document's versions (plan 44 §4). Append-only: a row is never
     # updated, and only a reap or a purge deletes one.
     """
@@ -291,6 +296,8 @@ _COMMENTS = (
     "'Every write of a conversation file, append-only, with the answer message that made it; forks read it.'",
     "COMMENT ON TABLE conversation_file_branches IS "
     "'The conversation branches whose files are set up (from the legacy rows, or by a fork).'",
+    "COMMENT ON COLUMN conversation_file_branches.forked IS "
+    "'A fork gave the branch its files; false when only a first touch set it up, which a fork still completes.'",
     "COMMENT ON COLUMN conversation_files.agent_slug IS "
     "'The agent that last wrote the file. Provenance only; files belong to the conversation.'",
     "COMMENT ON COLUMN conversation_file_blobs.cipher IS "
@@ -577,8 +584,11 @@ class ConversationFileStore:
         made by those answers come too, with the comments, the suggestions and
         the seen markers on them.
 
-        Rows only, no bytes. Idempotent: a branch whose files are already set
-        up (a retried seed) is left alone. Returns the number of files copied.
+        Rows only, no bytes. Idempotent: a branch already forked (a retried
+        seed) is left alone. A branch only a first touch set up — the open
+        canvas reads the new answer's documents before its run gets here — is
+        still forked, or it would stay without the source's files for good.
+        Returns the number of files copied.
         """
         if self._branch in (None, LEGACY_BRANCH) or source_branch == self._branch:
             raise BranchRequired("A fork copies into a branch of its own.")
@@ -588,7 +598,7 @@ class ConversationFileStore:
             # branches began still has them only as legacy rows.
             if source_branch != LEGACY_BRANCH:
                 await self._set_up_branch(conn, user_id, conversation_id, source_branch)
-            if not await self._claim_branch(conn, user_id, conversation_id, self._branch):
+            if not await self._claim_fork(conn, user_id, conversation_id):
                 return 0
             copied = await self._copy_rows(
                 conn, user_id, source=(conversation_id, source_branch),
@@ -629,6 +639,38 @@ class ConversationFileStore:
             {"conversation_id": conversation_id, "target": branch, "user_id": user_id},
         )
         return await cur.fetchone() is not None
+
+    async def _claim_fork(self, conn: _BranchConnection, user_id: str, conversation_id: str) -> bool:
+        """Record that this store's branch gets its files from a fork. False when one already gave them.
+
+        Takes over a branch a first touch set up (the upsert waits for one still
+        in flight). What that touch copied are the legacy files as they are
+        now, not as of the fork point, so they go before the fork's copy —
+        unless an answer or a save already wrote on the branch, which is kept.
+        """
+        cur = await conn.execute(
+            "INSERT INTO conversation_file_branches AS b (conversation_id, branch_thread_id, user_id, forked) "
+            "VALUES (%(conversation_id)s, %(branch)s, %(user_id)s, true) "
+            "ON CONFLICT (conversation_id, branch_thread_id) DO UPDATE SET forked = true "
+            "WHERE NOT b.forked AND b.user_id = EXCLUDED.user_id RETURNING (xmax <> 0) AS taken_over",
+            _scope(user_id, conversation_id),
+        )
+        row = await cur.fetchone()
+        if row is None:
+            return False
+        if row["taken_over"]:
+            cur = await conn.execute(
+                f"SELECT 1 FROM conversation_file_writes WHERE {_SCOPE} AND message_id IS NOT NULL LIMIT 1",  # nosec B608
+                _scope(user_id, conversation_id),
+            )
+            if await cur.fetchone() is None:
+                # What hangs off a version first, then the versions and files.
+                for table in ("conversation_file_suggestions", "conversation_file_comments",
+                              "conversation_file_seen", "conversation_file_versions",
+                              "conversation_file_writes", "conversation_files"):
+                    await conn.execute(f"DELETE FROM {table} WHERE {_SCOPE}",  # nosec B608
+                                       _scope(user_id, conversation_id))
+        return True
 
     async def _copy_rows(
         self, conn: _BranchConnection, user_id: str, *,

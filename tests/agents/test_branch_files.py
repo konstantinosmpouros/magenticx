@@ -140,10 +140,57 @@ async def test_a_fork_is_set_up_once(files):
     await files("b1", "a1").create("u1", "c1", REPORT, b"v1", agent_slug="omni")
 
     assert await files("b2").copy_branch("u1", "c1", "b1", ["a1"]) == 1
+    # A retried seed changes nothing, not even after the branch moved on.
+    await files("b2", "a3").replace("u1", "c1", REPORT, b"b2's", agent_slug="omni")
     assert await files("b2").copy_branch("u1", "c1", "b1", ["a1"]) == 0
-    # A branch that already has its files is not forked into later.
-    await files("b3").list_files("u1", "c1", "/")
-    assert await files("b3").copy_branch("u1", "c1", "b1", ["a1"]) == 0
+    assert await files("b2").read("u1", "c1", REPORT) == b"b2's"
+
+
+async def test_a_read_before_the_fork_does_not_leave_the_branch_empty(files, stores):
+    """The open canvas asks for the new branch's documents before the run forks it."""
+    suggestions_cls = _mod("suggestions").DocumentSuggestionStore
+    source = files("b1", "a1")
+    await source.create("u1", "c1", REPORT, b"v1", agent_slug="omni")
+    await source.capture("u1", "c1", [REPORT], run_id="a1")
+    await stores(suggestions_cls, "b1").put("u1", "c1", REPORT, base_version=1, content="v1, better")
+
+    assert await _paths(files("b2")) == []
+    assert await files("b2").copy_branch("u1", "c1", "b1", ["a1"]) == 1
+
+    assert (await files("b2").latest("u1", "c1", REPORT)).content == "v1"
+    assert (await stores(suggestions_cls, "b2").get("u1", "c1", REPORT)).content == "v1, better"
+    assert await files("b2").copy_branch("u1", "c1", "b1", ["a1"]) == 0
+
+
+async def test_reads_racing_the_fork_never_lose_the_files(files):
+    await files("b1", "a1").create("u1", "c1", REPORT, b"v1", agent_slug="omni")
+
+    for n in range(10):
+        branch = f"race-{n}"
+        await asyncio.gather(
+            files(branch).list_files("u1", "c1", "/"),
+            files(branch).copy_branch("u1", "c1", "b1", ["a1"]),
+            files(branch).read("u1", "c1", REPORT),
+        )
+        assert await files(branch).read("u1", "c1", REPORT) == b"v1"
+
+
+async def test_a_fork_replaces_the_legacy_files_a_read_brought(files):
+    await files("").create("u1", "c1", REPORT, b"from before", agent_slug="omni")
+    await files("b1", "a1").replace("u1", "c1", REPORT, b"b1's", agent_slug="omni")
+
+    assert await files("b2").read("u1", "c1", REPORT) == b"from before"
+    await files("b2").copy_branch("u1", "c1", "b1", ["a1"])
+    assert await files("b2").read("u1", "c1", REPORT) == b"b1's"
+
+
+async def test_a_fork_keeps_what_was_already_written_on_the_branch(files):
+    await files("b1", "a1").create("u1", "c1", REPORT, b"v1", agent_slug="omni")
+    await files("b2", "a3").create("u1", "c1", LATER, b"saved first", agent_slug="omni")
+
+    await files("b2").copy_branch("u1", "c1", "b1", ["a1"])
+    assert await _paths(files("b2")) == [LATER, REPORT]
+    assert await files("b2").read("u1", "c1", LATER) == b"saved first"
 
 
 # ---------------------------------------------------------------------------
