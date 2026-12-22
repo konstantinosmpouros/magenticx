@@ -214,7 +214,7 @@ Groups (env alias → default):
 - **HTTP timeouts** — per-upstream `httpx.Timeout` (inference read/write 180s; generation 120s; voice 75s), passed per call as `peer_client(timeout)`; the pooled client itself has none.
 - **Voice** — `default_realtime_voice`→alloy, the voice frozenset, `VOICE_MODE_DEFAULT_LANGUAGES`, `VOICE_SPEAK_MAX_CHARS`.
 - **Proxy** — `TRUSTED_PROXY_HEADER_NAME`→`X-Internal-Proxy-Secret`, `TRUSTED_PROXY_SECRET` → `proxy.secret` (file-backed; edge-proxy marker, trusts the forwarded client IP only), `INTERNAL_SERVICE_SECRET` → `proxy.internal_secret` (file-backed; the service credential).
-- **Redis** — `REDIS_URL`→`redis://redis:6379/0`, `REDIS_PASSWORD[_FILE]`, `REDIS_STREAM_MAXLEN`→20000, `REDIS_STREAM_TERMINAL_TTL_SECONDS`→3600, `REDIS_STREAM_READ_BLOCK_MS`→30000, skills-cache TTLs 86400/7200/7200.
+- **Redis** — `REDIS_URL`→`redis://redis:6379/0`, `REDIS_PASSWORD[_FILE]`, `REDIS_STREAM_MAXLEN`→20000, `REDIS_STREAM_MAX_BYTES`→8 MiB, `REDIS_STREAM_TERMINAL_TTL_SECONDS`→3600, `REDIS_STREAM_READ_BLOCK_MS`→30000, skills-cache TTLs 86400/7200/7200.
 - **Rate limit** — auth 4/60, inference 10/60, **per-user 300/60** (app-wide), `INFERENCE_MAX_ACTIVE_RUNS_PER_USER`→5; workflows (per user, 60 s windows) `WORKFLOW_READ_RATE_LIMIT_*`→60, `WORKFLOW_MUTATE_RATE_LIMIT_*`→20, `WORKFLOW_BUILDER_RATE_LIMIT_*`→120 (catalog + tools + validate, keyed on the session), `WORKFLOW_RUN_RATE_LIMIT_*`→6 (start, test-run start + resume); MCP servers (plan 46; the table in §9): `MCP_READ_`→60/60s, `MCP_ADD_`→20/3600s, `MCP_UPDATE_`→60/3600s, `MCP_REMOVE_`→20/3600s, `MCP_TEST_`→10/60s + `MCP_TEST_HOURLY_RATE_LIMIT_MAX_ATTEMPTS`→60/hour, `MCP_PREVIEW_`→30/60s, `MCP_APPLY_`→20/3600s, `MCP_OAUTH_START_`→10/60s, and per client IP `MCP_OAUTH_CALLBACK_`→20/60s, `MCP_CLIENT_METADATA_`→60/60s (each `…_RATE_LIMIT_MAX_ATTEMPTS` / `…_RATE_LIMIT_WINDOW_SECONDS`).
 - **Workflows** (`WorkflowSettings`, plan 38) — `WORKFLOW_APPROVAL_TTL_HOURS`→24, `WORKFLOW_RUN_STREAM_IDLE_TIMEOUT_SECONDS`→900 (also the leg's read timeout), `WORKFLOW_RUN_STREAM_MAX_SECONDS`→3600 (wall clock per leg), `WORKFLOW_RUN_WATCHDOG_INTERVAL_SECONDS`→60, `WORKFLOW_MAX_RUNS_PER_WORKFLOW`→200 (per mode: live and test runs are pruned apart), `WORKFLOW_MAX_ACTIVE_RUNS_PER_USER`→5 (live + test), `WORKFLOW_RUN_MAX_EVENTS`→20000, `WORKFLOW_RUN_MAX_EVENT_BYTES`→65536, `WORKFLOW_RUN_MAX_INPUT_BYTES`→65536, `WORKFLOW_MAX_SPEC_BYTES`→524288, `WORKFLOW_RUN_PERSIST_BATCH`→50, `WORKFLOW_RUN_PERSIST_INTERVAL_MS`→250, `WORKFLOW_RUNS_PAGE_SIZE`→20, `WORKFLOW_RUN_STREAM_HEARTBEAT_SECONDS`→15.
 - **User secrets** (`UserSecretsSettings`, `settings.user_secrets`, plan 46 Part A; read only by `engine/account/user_secrets.py` and `step_up.py`) — `USER_SECRETS_KMS_KEY_ID`→`""` (the OCI KMS key `DenisUserSecretsKey`; `dev` locally = the file backend on `KMS_DEV_KEY`; **empty: the bridge still boots, every secret write and open fails closed with 503 `secrets_unavailable`**), `USER_SECRETS_KMS_KEY_VERSION`→`1` (the label stored with each wrapped data key; on Dennis the key's current version OCID — after a rotation set the new one and release, the re-wrap loop follows), `USER_SECRETS_OPEN_LIMIT_PER_PURPOSE`→60, `_PER_USER`→300, `_GLOBAL`→1000 (opens per minute), `USER_SECRETS_ANOMALY_DISTINCT_USERS`→20, `USER_SECRETS_STEP_UP_WINDOW_SECONDS`→600 (60–3600), `USER_SECRETS_STEP_UP_STARTS_PER_HOUR`→10, `USER_SECRETS_REWRAP_BATCH`→500, `USER_SECRETS_USAGE_RETENTION_DAYS`→90. The file KMS backend is refused at use (not at boot) unless `APP_ENV` is development/test.
@@ -310,6 +310,7 @@ The `conversations ↔ messages` cross-FK cycle is resolved via `use_alter` in t
 | `0081_agents_hidden` | Plan 50 R10: `agents.hidden` Boolean NOT NULL, server default false — synced from the manifest's `hidden`; a hidden agent (the Workflow builder) is left out of `GET /v1/agents` and never becomes `conversation.agent` |
 | `0082`–`0085` | See [database-schema](../architecture/database-schema.md) (`0085_user_identity_issuer`: `users.oidc_issuer`, unique `(oidc_issuer, oidc_subject)`, plan 55). |
 | `0086_user_identities` | Plan 55: `user_identities` (linked sign-in methods; unique `(issuer, subject)` and `(user_id, provider)`, index `user_id`, FK `users.id` CASCADE). New empty table, additive; downgrade drops every linked method. |
+| `0087_revoked_sessions` | `revoked_sessions` (`sid` PK, `revoked_at` indexed): logouts kept in Postgres as well as Redis; index on `users.sessions_revoked_at`. New empty table, additive; downgrade drops it. |
 
 Partial/`postgresql_where` and pgvector-opclass indexes are always hand-written (autogenerate blind spots). **No inference-run table exists** — the run is the `messages.streaming_*` columns, present since the baseline.
 
@@ -339,7 +340,7 @@ Partial/`postgresql_where` and pgvector-opclass indexes are always hand-written 
 
 **Refresh** (`POST /v1/auth/session/refresh`, CSRF-gated): `require_refresh_session` verifies the refresh cookie; `refresh_guard.status(sid,jti)=="reuse"` → revoke the whole session + 401 (replay defense); else `rotate_session` mints a new pair reusing the original `sid`, `refresh_guard.rotate` advances the `jti` and graces the old one for `JWT_REFRESH_REUSE_GRACE_SECONDS`; re-issue cookies. Stateless — no DB write.
 
-**Logout** (`POST /v1/auth/logout`, CSRF-gated): reads access-then-refresh token, denylists its `sid` in Redis for the full refresh TTL (so a token stolen before logout is rejected on the next request), clears cookies. No per-user session cap (stateless tokens carry no server-side roster).
+**Logout** (`POST /v1/auth/logout`, CSRF-gated): reads access-then-refresh token, denylists its `sid` in Redis for the full refresh TTL (so a token stolen before logout is rejected on the next request) and records it in `revoked_sessions` (what refresh and account switch read, copied back into Redis every 60 s by `run_revocation_sync`), clears cookies. No per-user session cap (stateless tokens carry no server-side roster).
 
 **Cookies:** access + refresh (HTTP-only) + CSRF (readable). `__Host-` prefix when `SESSION_COOKIE_SECURE=true` and no domain (drops the domain attribute).
 
@@ -508,7 +509,7 @@ The detached task produces into Redis whether or not any browser is attached —
 **`engine/inference/event_log.py` — `RedisEventLog`:**
 
 - Stream key `inference:run:{run_id}:events`.
-- `append(run_id, event)` → `XADD key {"payload": json} MAXLEN ~ 20000` (approximate trim); returns the entry_id (the `seq` cursor).
+- `append(run_id, event)` → `XADD key {"payload": json} MAXLEN ~ 20000` (approximate trim; fewer once the stream passes `REDIS_STREAM_MAX_BYTES`, `core/cache/stream_budget.py`); returns the entry_id (the `seq` cursor).
 - Two frame shapes: **`events` delta** `{"type":"events","run":{...,"pendingInterrupts":N},"events":[<seq-stamped>...]}` (O(chunk), never cumulative), and **terminal snapshot** `{"type":"terminal","run":<InferenceRunOut>,"message":<MessageOut>,"summary":<ConversationSummary>}`.
 - `read_since(since, ...)` → `XREAD BLOCK 30000` from `since` (or `"0"` for full backlog); returns when a terminal-status frame is seen, `cancel_event` set, or `on_idle()` true (escape hatch for a terminal-in-DB run whose terminal frame never reached this consumer).
 - `mark_terminal(run_id)` → `EXPIRE key 3600` (replay window after the run ends; after expiry the durable record is the `messages` row).
@@ -663,7 +664,7 @@ Queue-based structured logging (mirrors the agents service): a non-blocking `Que
 - **One active stream per conversation** is enforced by a partial unique index; per-user active runs capped at 5.
 - **Startup reaps orphaned runs** — a restart mid-stream can't resume (the in-memory task/runtime is gone), so those flip to `failed`.
 - **Blobs are in Postgres** (`blobs.data`), no object storage. Embeddings are bridge-stored but **agents-computed** (bridge has no OpenAI key).
-- **Auth is stateless** — no session table (dropped in 0008); logout relies on a fail-open Redis `sid` denylist; refresh rotates with replay detection.
+- **Auth is stateless** — no session table (dropped in 0008); logout relies on a fail-open Redis `sid` denylist backed by the durable `revoked_sessions` table (0087); refresh rotates with replay detection.
 - **`/v1/internal/*` is defense-in-depth** — internal secret + nginx edge deny; exempt from the per-user rate limiter.
 - **Cost is priced at finish and stored** (`utils/pricing.py`, micro-USD `BIGINT`); a price change never re-prices old answers, and an invalid `MODEL_PRICES_JSON` aborts startup. The answer's `first_token_ms` is the bridge's own measurement, not an agents field.
 - **Alembic runs in a subprocess** (in-process deadlocks); a failed migration crashes startup unless `RUN_MIGRATIONS_ON_STARTUP=false`.

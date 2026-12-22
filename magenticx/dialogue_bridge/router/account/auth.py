@@ -31,19 +31,18 @@ from core.auth.session import (
     build_auth_response,
     clear_session_cookies,
     issue_session_cookies,
-    logout_denylist,
     is_stale,
     refresh_guard,
     require_csrf_protection,
     require_refresh_session,
     require_session,
-    revoke_current_session,
     rotate_session,
 )
 from core.auth.parked import (
     ParkedSessionError,
     parked_sessions,
 )
+from engine.account.session_revocations import end_request_session, is_session_revoked, revoke_session
 from engine.account.status import open_deletion, pending_deletion_summary
 from engine.account.auth import (
     account_exists,
@@ -111,12 +110,12 @@ async def refresh_session(
     ctx: AuthContext = Depends(require_refresh_session),
     db: AsyncSession = Depends(get_db),
 ) -> AuthResponse:
-    # Refresh-token reuse detection FIRST — a replayed old refresh token must not
-    # even touch the DB. An old jti presented past the grace window means the
+    # Refresh-token reuse detection FIRST — a replayed old refresh token never
+    # reaches the account. An old jti presented past the grace window means the
     # token was stolen/replayed → revoke the whole session so neither the
     # attacker's nor the victim's copy survives; both are forced to re-authenticate.
     if await refresh_guard.status(ctx.id, ctx.jti) == "reuse":
-        await logout_denylist.revoke(ctx.id, settings.jwt.refresh_absolute_ttl_seconds)
+        await revoke_session(db, ctx.id)
         clear_session_cookies(response)
         logger.warning(
             "refresh_token_reuse_detected",
@@ -146,6 +145,14 @@ async def refresh_session(
         )
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Authentication required.")
 
+    # The same strictness for a plain logout: Redis may have forgotten it (it was
+    # restarted, or evicted the entry when full), and a renewed token would
+    # outlive the logout by weeks.
+    if await is_session_revoked(db, ctx.id):
+        clear_session_cookies(response)
+        logger.info("refresh_revoked_by_logout", "Refresh rejected: the session was logged out")
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Authentication required.")
+
     # Re-read on every rotation: a deletion requested or cancelled since the
     # last refresh adds or drops the session's pending-deletion marker here.
     deletion = await open_deletion(db, user.id)
@@ -168,8 +175,9 @@ async def logout(
     request: Request,
     response: Response,
     _: None = Depends(require_csrf_protection),
+    db: AsyncSession = Depends(get_db),
 ) -> Response:
-    revoked = await revoke_current_session(request)
+    revoked = await end_request_session(db, request)
     sid, revoked_user_id = revoked if revoked else (None, None)
     clear_session_cookies(response)
     # Logging out of the active account must also forget it as a *parked* one, or
@@ -361,6 +369,17 @@ async def switch_account(
     if target is None or not target.is_active:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="User access has been disabled.")
 
+    # A parked session is renewed here just as in a refresh, so it answers to the
+    # same durable records: logged out, or ended by "log out of all devices".
+    if await is_session_revoked(db, parked_ctx.id) or is_stale(
+        {"iat": parked_ctx.issued_at}, revocation_watermark(target)
+    ):
+        logger.info("account_switch_revoked", "Switch rejected: the parked session was logged out")
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="That session has expired. Please sign in again.",
+        )
+
     # Mint the incoming session, preserving its sid so the denylist and the
     # absolute refresh cap keep applying to the original login.
     target_deletion = await open_deletion(db, target.id)
@@ -424,6 +443,7 @@ async def logout_account(
     response: Response,
     _: None = Depends(require_csrf_protection),
     ctx: AuthContext = Depends(require_session),
+    db: AsyncSession = Depends(get_db),
 ) -> Response:
     """Sign out of one specific account on this browser.
 
@@ -444,7 +464,7 @@ async def logout_account(
     device_id = get_device_id(request)
 
     if target_user_id == ctx.user_id:
-        revoked = await revoke_current_session(request)
+        revoked = await end_request_session(db, request)
         clear_session_cookies(response)
         if device_id:
             await parked_sessions.drop(device_id, target_user_id)
@@ -479,7 +499,7 @@ async def logout_account(
         response.status_code = status.HTTP_204_NO_CONTENT
         return response
 
-    await logout_denylist.revoke(parked_ctx.id, settings.jwt.refresh_absolute_ttl_seconds)
+    await revoke_session(db, parked_ctx.id)
     logger.info(
         "account_logout_parked",
         "Signed out of a parked account",
@@ -495,6 +515,7 @@ async def logout_all_accounts(
     response: Response,
     _: None = Depends(require_csrf_protection),
     ctx: AuthContext = Depends(require_session),
+    db: AsyncSession = Depends(get_db),
 ) -> Response:
     """Sign out of every account on this browser.
 
@@ -508,7 +529,7 @@ async def logout_all_accounts(
         # Dropping the entries discards the parked tokens themselves, so those
         # sessions become unusable even though their sids live inside the tokens.
         removed = len(await parked_sessions.clear(device_id))
-    await revoke_current_session(request)
+    await end_request_session(db, request)
     clear_session_cookies(response)
     clear_device_cookie(response)
     logger.info(

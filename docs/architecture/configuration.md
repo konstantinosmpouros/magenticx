@@ -276,6 +276,7 @@ The Usage tab's cost figures (plan 41, see [usage-analytics](../flows/usage-anal
 | `REDIS_URL` | `redis://redis:6379/0` | Stream backend (prod uses `rediss://`). |
 | `REDIS_PASSWORD` | (secret) | Redis AUTH password. |
 | `REDIS_STREAM_MAXLEN` | `20000` | Max entries per per-run event stream (approx-trimmed). |
+| `REDIS_STREAM_MAX_BYTES` | `8388608` | Max bytes one run's stream holds; past it the oldest entries go first. `MAXLEN` counts entries, and one entry can carry a whole tool result. |
 | `REDIS_STREAM_TERMINAL_TTL_SECONDS` | `3600` | TTL on a stream after the run reaches a terminal state. |
 | `REDIS_STREAM_READ_BLOCK_MS` | `30000` | Blocking-read timeout when tailing a stream. |
 
@@ -710,7 +711,7 @@ Runs once per deploy as `admin` and exits: creates the per-service roles `bridge
 
 ### redis (`redis:7.4-alpine`)
 
-Configured entirely by **command flags**, no env vars: password from `/run/secrets/redis_password`, `--tls-port 6379` (plain port disabled), `--tls-auth-clients no` (password-over-TLS, not mTLS), `--maxmemory 256mb`, `--maxmemory-policy allkeys-lru`, `--save "" --appendonly no` (ephemeral — streams only). TLS is hardwired in the command, so there is no `REQUIRE_TLS` toggle here.
+Configured entirely by **command flags**, no env vars: password from `/run/secrets/redis_password`, `--tls-port 6379` (plain port disabled), `--tls-auth-clients no` (password-over-TLS, not mTLS), `--maxmemory 256mb`, `--maxmemory-policy allkeys-lru`, `--save "" --appendonly no` (ephemeral). Redis holds the run and task streams plus the logout list, sign-in state and rate-limit counters, and at the limit it may evict any of them. So logouts are also recorded in Postgres (`revoked_sessions`) and copied back every 60 s, and each stream has a byte limit. `volatile-ttl` was measured and rejected: it kept every logout but evicted all in-flight sign-ins and rate-limit counters. TLS is hardwired in the command, so there is no `REQUIRE_TLS` toggle here.
 
 ### agentic_ui (nginx)
 

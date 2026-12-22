@@ -1782,6 +1782,10 @@ class RedisSettings(BaseSettings):
     url: str = Field("redis://redis:6379/0", validation_alias="REDIS_URL")
     password: SecretStr = Field(default_factory=lambda: SecretStr(""))
     stream_maxlen: int = Field(20000, validation_alias="REDIS_STREAM_MAXLEN")
+    # Bytes one run's stream may hold (the entry count above does not bound size:
+    # one entry can carry a whole tool result). The largest real runs are far
+    # below it; past it the oldest entries go first.
+    stream_max_bytes: int = Field(8 * 1024 * 1024, ge=64 * 1024, validation_alias="REDIS_STREAM_MAX_BYTES")
     terminal_ttl_seconds: int = Field(3600, validation_alias="REDIS_STREAM_TERMINAL_TTL_SECONDS")
     read_block_ms: int = Field(30000, validation_alias="REDIS_STREAM_READ_BLOCK_MS")
 

@@ -361,7 +361,7 @@ Unchanged. `require_csrf_protection` runs on every state-mutating endpoint: it c
 
 ## Phase 6 — Token Refresh (stateless)
 
-Access tokens expire after 8 hours. The browser calls `POST /v1/auth/session/refresh` with the refresh cookie (CSRF-protected). `require_refresh_session` verifies the refresh JWT (`typ=refresh`) and checks the denylist.
+Access tokens expire after 8 hours. The browser calls `POST /v1/auth/session/refresh` with the refresh cookie (CSRF-protected). `require_refresh_session` verifies the refresh JWT (`typ=refresh`) and checks the denylist. The handler then checks the two durable records in Postgres, `users.sessions_revoked_at` and `revoked_sessions`, so a session that was logged out is never renewed even if Redis has forgotten the logout.
 
 **Refresh-token rotation + reuse detection.** Every refresh rotates the refresh token (fresh `jti`); the `RefreshTokenGuard` tracks the single currently-valid `jti` per `sid` in Redis. On refresh the presented `jti` is classified: the current one — or the just-rotated-from one inside a short grace window that tolerates a legitimate concurrent/retried refresh — is **ok**; an older, already-rotated `jti` replayed past the grace is **reuse** (a stolen refresh token replayed after the real client already rotated). Reuse **revokes the whole session** (denylist the `sid`) so neither the attacker's nor the victim's copy survives — both must re-authenticate. The guard **fails open** on a Redis error (degrades to no reuse detection, never a lockout), consistent with the logout denylist.
 
@@ -388,7 +388,16 @@ sequenceDiagram
 1. **Cookie clear** — `clear_session_cookies()` deletes all three cookies, so that device immediately has no token. This alone logs the device out, with **zero server state**.
 2. **Denylist (theft defense)** — `revoke_current_session()` reads the caller's token, extracts its `sid`, and writes it to the Redis denylist for the full refresh lifetime. This kills any **copy** of the token (e.g. one exfiltrated before logout) instantly, on every VM.
 
-Logout always succeeds from the browser's perspective even if no valid token is present or Redis is unavailable (the denylist write is best-effort).
+3. **Durable record** — `end_request_session()` (`engine/account/session_revocations.py`) also writes the `sid` to `revoked_sessions` in Postgres. Redis has no persistence and evicts keys at its 256 MB limit, and a forgotten logout raises no error: the stolen copy would simply work again.
+
+Logout always succeeds from the browser's perspective even if no valid token is present, or Redis or Postgres is unavailable (both writes are best-effort).
+
+**When Redis forgets.** `run_revocation_sync()` copies the logouts and log-outs-everywhere of the last access-token lifetime (8 h) from Postgres into Redis at boot and every 60 s, and prunes rows older than the refresh lifetime.
+
+| Token, after Redis lost the logout | Checked against | Refused |
+| --- | --- | --- |
+| Access | Redis only | within one sync pass (60 s) |
+| Refresh, or a switch to a parked account | Postgres | at once |
 
 `revoke_current_session()` returns `(sid, user_id)` — the id comes from whichever token verified, **not** from a fresh `require_session`, because a logout commonly arrives with an already-expired access token. With multi-account enabled that identity is used to drop the account from the browser's parked index, so a signed-out account is never left listed as something to switch back into.
 
@@ -681,7 +690,7 @@ holding dormant logins.
 
 - **No database session state.** There is no `sessions` table lookup on any request, which is what makes the bridge horizontally scalable behind a gateway — any instance validates any token on its own. Moving a user between VMs never logs them out.
 
-- **Instant logout requires shared state, by design.** A stateless token cannot be "un-issued", so per-device logout clears the cookie (zero state) and, for theft defense, denylists the `sid` in Redis. The denylist is checked per request (one O(1) `EXISTS`), **fails open** (Redis down → request still served on a valid signature; a *new* logout just isn't enforced until Redis recovers), and is empty in the common case.
+- **Instant logout requires shared state, by design.** A stateless token cannot be "un-issued", so per-device logout clears the cookie (zero state) and, for theft defense, denylists the `sid` in Redis. The denylist is checked per request (one O(1) `EXISTS`), **fails open** (Redis down → request still served on a valid signature; a *new* logout isn't enforced on access tokens until Redis recovers), and is empty in the common case. It is only the fast copy: the record is `revoked_sessions` in Postgres (Phase 7).
 
 - **`SHA_256_RSA_PKCS1_V1_5` is load-bearing.** RS256 *is* PKCS#1 v1.5. Any PSS algorithm would produce PS256 tokens that fail `algorithms=["RS256"]` verification — and the keyring's self-check would refuse to issue them.
 
@@ -713,6 +722,7 @@ holding dormant logins.
 | JWT mint / verify | [magenticx/dialogue_bridge/core/auth/tokens.py](../../magenticx/dialogue_bridge/core/auth/tokens.py) | `mint_tokens()`, `verify()`, claim model |
 | Session deps + cookies | [magenticx/dialogue_bridge/core/auth/session.py](../../magenticx/dialogue_bridge/core/auth/session.py) | `require_session`, `require_current_user`, `require_refresh_session`, `require_csrf_protection`, `issue_session_cookies`, `revoke_current_session` |
 | Instant-logout denylist | [magenticx/dialogue_bridge/core/auth/session.py](../../magenticx/dialogue_bridge/core/auth/session.py) | `LogoutDenylist` (fail-open) |
+| Durable logout record + Redis sync | [magenticx/dialogue_bridge/engine/account/session_revocations.py](../../magenticx/dialogue_bridge/engine/account/session_revocations.py) | `end_request_session`, `revoke_session`, `is_session_revoked`, `sync_revocations`, `run_revocation_sync` |
 | Auth endpoints | [magenticx/dialogue_bridge/router/account/auth.py](../../magenticx/dialogue_bridge/router/account/auth.py) | `session_me`, `refresh_session`, `logout`, `auth_config`, `oidc_login`, `oidc_callback`, `_finish_link`, `_link_landing` |
 | Sign-in methods (routes) | [magenticx/dialogue_bridge/router/account/sign_in_methods.py](../../magenticx/dialogue_bridge/router/account/sign_in_methods.py) | `list_sign_in_methods`, `start_link`, `remove_sign_in_method` |
 | Sign-in methods (logic) | [magenticx/dialogue_bridge/engine/account/sign_in_methods.py](../../magenticx/dialogue_bridge/engine/account/sign_in_methods.py) | `configured_providers`, `primary_provider`, `list_methods`, `check_can_link`, `complete_link`, `unlink`, `MAX_LINKED_METHODS` |
@@ -774,7 +784,8 @@ service, so it stays fail-open exactly like the denylist beside it.
 The refresh path already loads the user row to check `is_active`, so reading the
 durable watermark there is free — and it is what bounds the damage: during a
 Redis outage a stolen access token survives **at most its remaining 8 hours** and
-can never be renewed past that.
+can never be renewed past that. If Redis is up but lost the key, the revocation
+sync (Phase 7) puts it back within 60 s.
 
 ### Sharp edges
 
@@ -793,7 +804,8 @@ can never be renewed past that.
 - **Parked accounts are a second home for a session.** `core/auth/parked.py`
   holds AES-GCM encrypted refresh tokens for multi-account sign-in, and
   `resolve_parked_refresh` checks the watermark too — otherwise the account
-  switcher could restore a session that was just ended. The endpoint drops
+  switcher could restore a session that was just ended. The switch also checks
+  the durable column and `revoked_sessions`, like a refresh. The endpoint drops
   **this user's** parked entry on this device; other users parked in the same
   browser are untouched, because the watermark is keyed on the user.
 - **`sessions_revoked_at` moves only on an explicit revoke.** If a login wrote

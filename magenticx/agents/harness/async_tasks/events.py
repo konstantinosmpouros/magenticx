@@ -29,6 +29,7 @@ from redis.exceptions import RedisError
 
 from core.logging import get_logger
 from core.settings import settings
+from harness.async_tasks.stream_budget import StreamByteBudget
 
 logger = get_logger(__name__)
 
@@ -83,17 +84,21 @@ class TaskStreamPublisher:
 
     def __init__(self, client: aioredis.Redis | None = None) -> None:
         self._client = client
+        self._budget = StreamByteBudget()
 
     def _redis(self) -> aioredis.Redis:
         if self._client is None:
             self._client = create_redis_client()
         return self._client
 
-    async def _xadd(self, key: str, data: Any, maxlen: int, *, log_event: str, **log_fields: Any) -> None:
+    async def _xadd(
+        self, key: str, data: Any, maxlen: int, *, log_event: str, max_bytes: int | None = None, **log_fields: Any
+    ) -> None:
+        payload = json.dumps(data, default=_json_default, separators=(",", ":"))
+        if max_bytes is not None:
+            maxlen = self._budget.admit(key, len(payload.encode("utf-8")), max_entries=maxlen, max_bytes=max_bytes)
         try:
-            await self._redis().xadd(
-                key, {_FIELD: json.dumps(data, default=_json_default, separators=(",", ":"))}, maxlen=maxlen, approximate=True
-            )
+            await self._redis().xadd(key, {_FIELD: payload}, maxlen=maxlen, approximate=True)
         except (RedisError, OSError) as exc:
             logger.warning(log_event, "Could not write a task stream entry", error_type=type(exc).__name__, **log_fields)
 
@@ -101,11 +106,12 @@ class TaskStreamPublisher:
         """Append one AG-UI event to the task's own stream."""
         await self._xadd(
             task_events_key(task_id), event, settings.async_tasks.events_maxlen,
-            log_event="task_event_write_failed", task_id=task_id,
+            log_event="task_event_write_failed", max_bytes=settings.async_tasks.events_max_bytes, task_id=task_id,
         )
 
     async def expire_events(self, task_id: str) -> None:
         """Let a settled task's event stream expire (the bridge has copied it by then)."""
+        self._budget.forget(task_events_key(task_id))
         try:
             await self._redis().expire(task_events_key(task_id), settings.async_tasks.events_ttl_seconds)
         except (RedisError, OSError) as exc:

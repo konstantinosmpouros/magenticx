@@ -678,6 +678,17 @@ A settled task's spend is booked by the bridge (`book_task_usage`) as a `message
 
 ---
 
+### `revoked_sessions`
+
+Sessions that were **logged out** (migration `0087`): the durable half of the Redis logout denylist, which a restart or an eviction can lose. Refresh and account switch read it; `run_revocation_sync()` copies recent rows into Redis every 60 s and prunes rows older than the refresh lifetime ([authentication-and-session](../flows/authentication-and-session.md)).
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| `sid` | `String(64)` PK | The session id both JWTs of a login carry |
+| `revoked_at` | `DateTime` NOT NULL, indexed | When it was logged out (UTC) |
+
+It has no user reference: a random session id alone identifies nobody, so the account purge has nothing to remove here. The same migration indexes `users.sessions_revoked_at`, which the loop also reads.
+
 ### `pending_runtime_reaps`
 
 The outbox that guarantees a deleted conversation's agents-service state goes too (migration `0042`, `engine/conversations/runtime_reaps.py`). Written in the transaction that deletes the conversation; removed once the agents service confirms `POST /users/{uid}/conversations/{cid}/reap`. Drained after each delete and at bridge startup — no loop, no TTL.

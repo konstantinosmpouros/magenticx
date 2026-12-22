@@ -172,7 +172,7 @@ class UserTable(Base):
     # the epoch* — and keeps the comparison honest for accounts that have never
     # used the feature. Moved ONLY by an explicit revoke: if a login wrote it,
     # every sign-in would log the user out everywhere else.
-    sessions_revoked_at = Column(DateTime, nullable=True)
+    sessions_revoked_at = Column(DateTime, nullable=True, index=True)
 
     @property
     def shown_name(self) -> str | None:
@@ -203,6 +203,24 @@ class UserTable(Base):
         cascade="all, delete-orphan",
         passive_deletes=True,
     )
+
+
+class RevokedSessionTable(Base):
+    """A session that was logged out (0087) — the durable half of the Redis denylist.
+
+    Redis has no persistence and evicts keys when full, so a logout kept only
+    there could be forgotten. The refresh path reads this row; a loop copies
+    recent rows back into Redis (engine/account/session_revocations.py) and
+    prunes the ones whose tokens have all expired.
+
+    No user reference on purpose: a random session id alone identifies nobody,
+    so an account purge has nothing to remove here.
+    """
+
+    __tablename__ = "revoked_sessions"
+
+    sid = Column(String(64), primary_key=True)
+    revoked_at = Column(DateTime, nullable=False, index=True)
 
 
 class UserIdentityTable(Base):

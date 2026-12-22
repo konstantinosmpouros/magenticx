@@ -929,6 +929,8 @@ class AsyncTasksSettings(BaseSettings):
     self_url: str = Field("http://agents.internal", validation_alias="ASYNC_TASKS_SELF_URL")
     # task:{id}:events — entries kept (approximate), and seconds kept after settle.
     events_maxlen: int = Field(20000, ge=100, validation_alias="ASYNC_TASKS_EVENTS_MAXLEN")
+    # Bytes one task's event stream may hold; past it the oldest entries go first.
+    events_max_bytes: int = Field(8 * 1024 * 1024, ge=64 * 1024, validation_alias="ASYNC_TASKS_EVENTS_MAX_BYTES")
     events_ttl_seconds: int = Field(3600, ge=60, validation_alias="ASYNC_TASKS_EVENTS_TTL_SECONDS")
     # tasks:status / tasks:outbox — entries kept (approximate).
     streams_maxlen: int = Field(10000, ge=100, validation_alias="ASYNC_TASKS_STREAMS_MAXLEN")

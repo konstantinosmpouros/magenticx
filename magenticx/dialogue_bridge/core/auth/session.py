@@ -3,11 +3,13 @@ from __future__ import annotations
 import asyncio
 import re
 import secrets
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Optional
 
 import redis.asyncio as aioredis
+from redis.exceptions import RedisError
 from fastapi import Depends, HTTPException, Request, Response, status
 from core.logging import get_logger, set_context
 
@@ -38,6 +40,11 @@ class LogoutDenylist:
     out when a request lands on a different VM. Both operations fail SAFE:
     ``is_revoked`` fails OPEN (Redis down → request still served on a valid
     signature) and ``revoke`` is best-effort (logout already cleared the cookies).
+
+    Redis may also simply forget an entry (a restart, or an eviction when it is
+    full), which no error reveals. The durable record is ``revoked_sessions`` in
+    Postgres, read by the refresh path and copied back here by
+    ``engine.account.session_revocations``.
     """
 
     def __init__(self) -> None:
@@ -63,6 +70,24 @@ class LogoutDenylist:
                 "logout_denylist_write_failed",
                 "Could not record logout in the denylist; cookies were still cleared",
             )
+
+    async def restore(self, sids: Iterable[str], ttl_seconds: int) -> None:
+        """Write already-recorded logouts back, in one round trip. Best-effort.
+
+        Rewriting an entry that is still there also marks it recently used, so
+        Redis picks it last when it has to evict.
+        """
+        sids = list(sids)
+        if not sids or ttl_seconds <= 0:
+            return
+        try:
+            client = await self._get_client()
+            async with client.pipeline(transaction=False) as pipe:
+                for sid in sids:
+                    pipe.set(f"{_LOGOUT_KEY_PREFIX}{sid}", "1", ex=ttl_seconds)
+                await pipe.execute()
+        except (RedisError, OSError):
+            logger.warning("logout_denylist_restore_failed", "Could not copy recent logouts into the denylist")
 
     async def is_revoked(self, sid: str) -> bool:
         if not sid:
@@ -134,6 +159,23 @@ class SessionRevocation:
                 "revoke_all_cache_write_failed",
                 "Could not cache the revoke-all watermark; the database row still holds it",
             )
+
+    async def restore(self, watermarks: Mapping[str, datetime], ttl_seconds: int) -> None:
+        """Write back the watermarks Redis no longer holds. Best-effort.
+
+        Only where the key is missing: a revoke that lands while the caller was
+        reading Postgres has written a newer instant, which must not be undone.
+        """
+        if not watermarks or ttl_seconds <= 0:
+            return
+        try:
+            client = await self._get_client()
+            async with client.pipeline(transaction=False) as pipe:
+                for user_id, at in watermarks.items():
+                    pipe.set(f"{_REVOKE_ALL_KEY_PREFIX}{user_id}", str(int(at.timestamp())), ex=ttl_seconds, nx=True)
+                await pipe.execute()
+        except (RedisError, OSError):
+            logger.warning("revoke_all_cache_restore_failed", "Could not copy recent revoke-all watermarks into Redis")
 
     async def revoked_at(self, user_id: str) -> int | None:
         """The cached watermark as an epoch int, or ``None``.
@@ -638,7 +680,9 @@ async def require_refresh_session(request: Request) -> AuthContext:
 async def revoke_current_session(request: Request) -> tuple[str, str | None] | None:
     """Instant logout: read the caller's access (or refresh) token, and denylist
     its sid for the full refresh lifetime so neither token survives — including a
-    copy exfiltrated before logout. Best-effort.
+    copy exfiltrated before logout. Best-effort, and Redis only: a route calls
+    ``engine.account.session_revocations.end_request_session``, which also writes
+    the durable record.
 
     Returns ``(sid, user_id)`` so the caller can also forget this account as a
     *parked* one. The user id comes from whichever token verified, which matters
