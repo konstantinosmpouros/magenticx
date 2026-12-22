@@ -13,7 +13,7 @@ type VoiceFaceSwitchProps = { face: VoiceFace; onChange: (face: VoiceFace) => vo
 export function VoiceFaceSwitch({ face, onChange }: VoiceFaceSwitchProps) {
   const { t } = useTranslation("voice");
   return (
-    <div className="mx-auto w-60 rounded-xl bg-background/85 shadow-soft backdrop-blur-md">
+    <div className="pointer-events-auto mx-auto w-60 rounded-xl bg-background/85 shadow-soft backdrop-blur-md">
       <Segmented<VoiceFace>
         ariaLabel={t("face.label")}
         value={face}

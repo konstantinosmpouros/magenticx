@@ -1,8 +1,8 @@
 /**
  * The avatar's files, as hashed URLs: the models are fetched when a character
  * first appears, the pictures when a menu shows them. Nothing here is in the
- * first download. The models are made in Blender (see
- * docs/development/avatar.md); no image or script is inside them.
+ * first download. The models are our own, sculpted in
+ * Blender; no image or script is inside them.
  */
 import type { CharacterId } from "@/features/avatar/lib/engine/avatar";
 import type { SpaceId, Time } from "@/features/avatar/lib/engine/spaces";

@@ -433,7 +433,7 @@ export default function ChatView() {
             {bodyTransition.current === "voice" ? (
               <motion.div
                 key="face"
-                className="absolute inset-x-0 top-1.5 z-20 px-3 sm:top-3"
+                className="pointer-events-none absolute inset-x-0 top-1.5 z-20 px-3 sm:top-3"
                 variants={FADE_FACE}
                 initial="hidden"
                 animate="shown"

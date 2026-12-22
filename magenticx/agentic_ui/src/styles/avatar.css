@@ -92,6 +92,12 @@
 .avatar-bar > button {
   width: 2.15rem;
 }
+/* The switch itself sits a little lower from this window width on. */
+@media (min-width: 640px) {
+  .avatar-head {
+    padding-top: 3.75rem;
+  }
+}
 @container avatar (min-width: 386px) {
   .avatar-bar > button {
     width: 2.5rem;

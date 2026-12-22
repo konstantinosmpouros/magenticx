@@ -1460,4 +1460,5 @@ export const ITEMS = {
 export type ItemKind = keyof typeof ITEMS;
 export const ITEM_KINDS = Object.keys(ITEMS) as ItemKind[];
 export const itemDef = (kind: ItemKind): ItemDef => ITEMS[kind];
-export const isItem = (kind: string): kind is ItemKind => kind in ITEMS;
+export const isItem = (kind: string): kind is ItemKind =>
+  Object.prototype.hasOwnProperty.call(ITEMS, kind);
