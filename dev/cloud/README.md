@@ -61,17 +61,21 @@ Google sends no groups, so access is by **verified** email or `@domain`. It reje
    OIDC_ORACLE_DOMAIN_URL=https://idcs-<id>.identity.oraclecloud.com
    OIDC_ORACLE_CLIENT_ID=<client id>
    OIDC_ORACLE_CLIENT_SECRET=<client secret>
+   IDENTITY_PROVIDERS=entra,oracle
    ```
+
+Oracle needs no override: the main local compose passes these values, so a plain
+`docker-compose … up -d --build --no-deps dialogue_bridge` keeps the button.
 
 Every domain names the one issuer `https://identity.oraclecloud.com/` and serves discovery on its
 own host, hence `OIDC_ORACLE_DISCOVERY_URL`. The bridge refuses two IdPs with the same issuer.
 
-## Start the bridge with them
+## Start the bridge with Google or AWS
 
 List only the IdPs you have set up; a listed IdP without its values stops the bridge from booting.
 
 ```bash
-CLOUD_IDPS=entra,google,aws,oracle docker-compose -p magenticx \
+IDENTITY_PROVIDERS=entra,oracle,google,aws docker-compose -p magenticx \
   -f magenticx/docker-compose.yaml -f dev/cloud/docker-compose.cloud.yaml \
   up -d --no-deps dialogue_bridge
 ```

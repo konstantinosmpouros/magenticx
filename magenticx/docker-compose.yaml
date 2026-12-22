@@ -219,14 +219,23 @@ services:
       - INTERNAL_SERVICE_SECRET=${INTERNAL_SERVICE_SECRET}
       - LOG_FORMAT=${LOG_FORMAT:-console}
       - REDIS_PASSWORD=${REDIS_PASSWORD:-magenticx-dev-redis}
-      # Sign-in: Microsoft Entra (the default IDENTITY_PROVIDERS). Other IdPs come
-      # with an override that sets IDENTITY_PROVIDERS and their OIDC_<ID>_*
-      # (../dev/idp, ../dev/cloud).
+      # Sign-in, in login-button order: Microsoft Entra, and Oracle when .env lists
+      # it (IDENTITY_PROVIDERS=entra,oracle), as on Dennis. A listed IdP without
+      # its values stops the bridge from booting. Others: ../dev/idp, ../dev/cloud.
+      - IDENTITY_PROVIDERS=${IDENTITY_PROVIDERS:-entra}
       - ENTRA_TENANT_ID=${ENTRA_TENANT_ID:-}
       - ENTRA_CLIENT_ID=${ENTRA_CLIENT_ID:-}
       - ENTRA_CLIENT_SECRET=${ENTRA_CLIENT_SECRET:-}
       - ENTRA_REDIRECT_URI=${ENTRA_REDIRECT_URI:-}
       - ENTRA_ALLOWED_GROUP_IDS=${ENTRA_ALLOWED_GROUP_IDS:-}
+      # Oracle: an OCI Identity Domain names the one global issuer and serves
+      # discovery on its own host. Oracle decides who signs in (the app's users).
+      - OIDC_ORACLE_LABEL=Oracle
+      - OIDC_ORACLE_ISSUER=https://identity.oraclecloud.com/
+      - OIDC_ORACLE_DISCOVERY_URL=${OIDC_ORACLE_DOMAIN_URL:-https://unset.invalid}/.well-known/openid-configuration
+      - OIDC_ORACLE_CLIENT_ID=${OIDC_ORACLE_CLIENT_ID:-}
+      - OIDC_ORACLE_CLIENT_SECRET=${OIDC_ORACLE_CLIENT_SECRET:-}
+      - OIDC_ORACLE_ACCESS_BY_IDP=true
       # A laptop cannot reach OCI KMS: sign sessions with the .env key (§ Keys).
       - SESSION_SIGNING_BACKEND=file
       - SESSION_SIGNING_PRIVATE_KEY=${SESSION_SIGNING_PRIVATE_KEY:-}

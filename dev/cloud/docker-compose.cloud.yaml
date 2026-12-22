@@ -1,14 +1,13 @@
-# Sign in through the cloud IdPs: Google, AWS (Cognito) and Oracle (OCI Identity
-# Domains). Their client ids and secrets go in magenticx/.env (see README.md);
-# CLOUD_IDPS lists only the ones you have set up, or the bridge refuses to boot.
+# Sign in through more cloud IdPs: Google and AWS (Cognito). Oracle is in the main
+# compose. Their client ids and secrets go in magenticx/.env (see README.md);
+# IDENTITY_PROVIDERS lists only the ones you have set up, or the bridge refuses to boot.
 #
-#   CLOUD_IDPS=entra,google,aws,oracle docker-compose -p magenticx \
+#   IDENTITY_PROVIDERS=entra,oracle,google,aws docker-compose -p magenticx \
 #     -f magenticx/docker-compose.yaml -f dev/cloud/docker-compose.cloud.yaml \
 #     up -d --no-deps dialogue_bridge
 services:
   dialogue_bridge:
     environment:
-      - IDENTITY_PROVIDERS=${CLOUD_IDPS:-entra}
       # --- Google: no groups claim, so access is by verified email or @domain.
       # Google rejects prompt=login: a re-authentication sends max_age alone.
       - OIDC_GOOGLE_LABEL=Google
@@ -24,12 +23,3 @@ services:
       - OIDC_AWS_CLIENT_SECRET=${OIDC_AWS_CLIENT_SECRET:-}
       - OIDC_AWS_GROUPS_CLAIM=cognito:groups
       - OIDC_AWS_ALLOWED_GROUPS=magenticx-users
-      # --- Oracle: an OCI Identity Domain. Every domain names the one global
-      # issuer and serves discovery on its own host.
-      - OIDC_ORACLE_LABEL=Oracle
-      - OIDC_ORACLE_ISSUER=https://identity.oraclecloud.com/
-      - OIDC_ORACLE_DISCOVERY_URL=${OIDC_ORACLE_DOMAIN_URL:-https://unset.invalid}/.well-known/openid-configuration
-      - OIDC_ORACLE_CLIENT_ID=${OIDC_ORACLE_CLIENT_ID:-}
-      - OIDC_ORACLE_CLIENT_SECRET=${OIDC_ORACLE_CLIENT_SECRET:-}
-      # Oracle decides who signs in (the users assigned to the app), as on Dennis.
-      - OIDC_ORACLE_ACCESS_BY_IDP=true
