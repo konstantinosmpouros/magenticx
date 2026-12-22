@@ -8,7 +8,7 @@
     "add": "Adicionar outra conta"
   },
   "login": {
-    "documentTitle": "Entrar · mAgenticX",
+    "documentTitle": "Entrar · magenticX",
     "tagline": "O espaço de trabalho onde agentes de IA planejam, delegam e entregam.",
     "highlights": {
       "plansTitle": "Planos que você pode acompanhar",
@@ -27,7 +27,7 @@
     "ssoTitle": "Login da Microsoft",
     "sso": {
       "failed": "O login da Microsoft não foi concluído. Tente novamente.",
-      "denied": "Esta conta Microsoft não tem autorização para acessar o mAgenticX. Contate um administrador para solicitar acesso.",
+      "denied": "Esta conta Microsoft não tem autorização para acessar o magenticX. Contate um administrador para solicitar acesso.",
       "conflict": "Esta conta Microsoft corresponde a uma conta existente que ainda não foi vinculada. Contate um administrador.",
       "disabled": "Sua conta está desativada. Contate um administrador.",
       "unknown": "Não foi possível concluir o login."
@@ -60,7 +60,7 @@
     "ssoTitleNeutral": "Login",
     "ssoNeutral": {
       "failed": "O login não foi concluído. Tente novamente.",
-      "denied": "Esta conta não tem autorização para acessar o mAgenticX. Contate um administrador para solicitar acesso.",
+      "denied": "Esta conta não tem autorização para acessar o magenticX. Contate um administrador para solicitar acesso.",
       "conflict": "Esta conta corresponde a uma conta existente que ainda não foi vinculada. Contate um administrador."
     }
   },

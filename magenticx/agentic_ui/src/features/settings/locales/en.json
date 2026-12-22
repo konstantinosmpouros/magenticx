@@ -375,7 +375,7 @@
       "linkFailedTitle": "Sign-in method not connected",
       "linkFailedReason": {
         "denied": "That account isn't allowed to sign in here.",
-        "inUse": "That account already belongs to another mAgenticX account.",
+        "inUse": "That account already belongs to another magenticX account.",
         "already": "That sign-in method is already connected to your account.",
         "mismatch": "You were signed out or switched accounts before connecting finished.",
         "failed": "Connecting didn't finish. Please try again."

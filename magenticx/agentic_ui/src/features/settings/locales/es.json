@@ -388,7 +388,7 @@
       "linkFailedTitle": "Método de inicio de sesión no conectado",
       "linkFailedReason": {
         "denied": "Esa cuenta no tiene permiso para iniciar sesión aquí.",
-        "inUse": "Esa cuenta ya pertenece a otra cuenta de mAgenticX.",
+        "inUse": "Esa cuenta ya pertenece a otra cuenta de magenticX.",
         "already": "Ese método de inicio de sesión ya está conectado a tu cuenta.",
         "mismatch": "Se cerró tu sesión o cambiaste de cuenta antes de terminar la conexión.",
         "failed": "La conexión no terminó. Inténtalo de nuevo."

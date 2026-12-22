@@ -388,7 +388,7 @@
       "linkFailedTitle": "Metodo di accesso non collegato",
       "linkFailedReason": {
         "denied": "Quell'account non è autorizzato ad accedere qui.",
-        "inUse": "Quell'account appartiene già a un altro account mAgenticX.",
+        "inUse": "Quell'account appartiene già a un altro account magenticX.",
         "already": "Questo metodo di accesso è già collegato al tuo account.",
         "mismatch": "Sei stato disconnesso o hai cambiato account prima che il collegamento terminasse.",
         "failed": "Il collegamento non è stato completato. Riprova."

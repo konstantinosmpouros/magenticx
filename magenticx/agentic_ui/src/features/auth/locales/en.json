@@ -7,7 +7,7 @@
     "add": "Add another account"
   },
   "login": {
-    "documentTitle": "Sign in · mAgenticX",
+    "documentTitle": "Sign in · magenticX",
     "tagline": "The workspace where AI agents plan, delegate and deliver.",
     "highlights": {
       "plansTitle": "Plans you can follow",
@@ -26,7 +26,7 @@
     "ssoTitle": "Microsoft sign-in",
     "sso": {
       "failed": "Microsoft sign-in did not complete. Please try again.",
-      "denied": "This Microsoft account isn't authorized to access mAgenticX. Contact an administrator to request access.",
+      "denied": "This Microsoft account isn't authorized to access magenticX. Contact an administrator to request access.",
       "conflict": "This Microsoft account matches an existing account that hasn't been linked yet. Contact an administrator.",
       "disabled": "Your account is disabled. Contact an administrator.",
       "unknown": "Sign-in could not be completed."
@@ -59,7 +59,7 @@
     "ssoTitleNeutral": "Sign-in",
     "ssoNeutral": {
       "failed": "Sign-in did not complete. Please try again.",
-      "denied": "This account isn't authorized to access mAgenticX. Contact an administrator to request access.",
+      "denied": "This account isn't authorized to access magenticX. Contact an administrator to request access.",
       "conflict": "This account matches an existing account that hasn't been linked yet. Contact an administrator."
     }
   },

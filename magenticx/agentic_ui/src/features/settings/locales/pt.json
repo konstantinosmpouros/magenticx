@@ -388,7 +388,7 @@
       "linkFailedTitle": "Método de entrada não conectado",
       "linkFailedReason": {
         "denied": "Essa conta não tem permissão para entrar aqui.",
-        "inUse": "Essa conta já pertence a outra conta do mAgenticX.",
+        "inUse": "Essa conta já pertence a outra conta do magenticX.",
         "already": "Esse método de entrada já está conectado à sua conta.",
         "mismatch": "Você saiu ou trocou de conta antes de a conexão terminar.",
         "failed": "A conexão não terminou. Tente novamente."

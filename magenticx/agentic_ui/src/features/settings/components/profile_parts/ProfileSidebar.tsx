@@ -212,15 +212,12 @@ export default function ProfileSidebar({ normalizedActiveTab, setActiveTab }: Pr
                 (4rem − 2.5rem logo box)/2 — so the mark is frozen in place AND
                 centered when the rail collapses; only the text fades out. */}
       <div className="mb-3 flex shrink-0 items-center gap-3 pl-0.5 max-[639px]:hidden">
-        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-white/15 bg-gradient-to-br from-white/10 via-transparent to-transparent">
-          {/* The settings shell is dark in every theme (PremiumModalShell). */}
-          <BrandLogo
-            on="dark"
-            animated="gentle"
-            label={t("panel.brandMark", { product: PRODUCT_NAME })}
-            className="h-7 w-7 drop-shadow-[0_4px_12px_rgba(255,0,123,0.45)]"
-          />
-        </div>
+        {/* The settings shell is dark in every theme (PremiumModalShell). */}
+        <BrandLogo
+          on="dark"
+          label={t("panel.brandMark", { product: PRODUCT_NAME })}
+          className="h-10 w-10"
+        />
         <div
           className={cn(
             "min-w-0 overflow-hidden transition-opacity duration-200",
@@ -228,7 +225,7 @@ export default function ProfileSidebar({ normalizedActiveTab, setActiveTab }: Pr
           )}
         >
           <h2 className="truncate text-sm font-semibold tracking-tight text-white">{t("panel.title")}</h2>
-          <p className="whitespace-nowrap text-[10px] uppercase tracking-[0.2em] text-white/40">
+          <p className="whitespace-nowrap text-[11px] text-white/40">
             {PRODUCT_NAME}
           </p>
         </div>

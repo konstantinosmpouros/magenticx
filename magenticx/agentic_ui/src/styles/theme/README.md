@@ -11,8 +11,8 @@ colors, so changing a palette or adding a theme only touches these files.
 | `daylight.css`, `aurora.css`, `sunset.css`, `sage.css`, `citrus.css` | One light theme each: only its roles (primary, glow, gradient, surface tint, orb halo). Daylight is also the default (`:root`). |
 | `light.css` / `obsidian.css` (file marks) | `--file-word`, `--file-pdf`, `--file-mark-fg`: the colours Word and PDF files are known by, for `FileTypeIcon`; the same in every light theme. |
 | `carbon.css` | The second dark theme: Obsidian's tokens (it carries the `dark` class) with lighter neutral greys, Claude-like, and its own `--app-frame`. Imported after `obsidian.css`. |
-| `obsidian.css` | The dark theme (Midnight's violet, glows, orb and logo on true black and grey surfaces; it replaced Midnight), in full; also the always-dark scope (`.dark`). |
-| `themes.ts` | The list of themes (id, label, tagline, light or dark, picker colors, optional `logo`, `orb` and `mark`), `themeFor`, `logoFor`, `orbFor`, `markFor`. |
+| `obsidian.css` | The dark theme (Midnight's violet, glows and orb on true black and grey surfaces; it replaced Midnight), in full; also the always-dark scope (`.dark`). |
+| `themes.ts` | The list of themes (id, label, tagline, light or dark, picker colors, optional `orb` and `mark`), the logo's two inks (`BRAND_LOGOS`), `themeFor`, `brandLogoFor`, `orbFor`, `markFor`. |
 
 ## Swatches and the primary color
 
@@ -59,19 +59,26 @@ Each theme file says which swatch it uses and why. The orb's halo uses
 5. Add its id to `THEMES` in `public/theme-init.js`, and to `DARK_THEMES` there
    if it is dark.
 
-## A per-theme logo, orb or brand mark
+## The logo
 
-All three are optional fields of the theme's `THEMES` entry; without them a
-theme gets the default (`DEFAULT_LOGOS[mode]`, `DEFAULT_ORB` (the Daylight
-orb), `DEFAULT_MARK` (the Daylight mark)).
-Every theme has its own orb today (cybermem-gov's Fluid Orb, the same files:
-`public/brand/logos/fluid-orb/<id>-mark.webp`; full-size sources in
+The logo (a black and white magnet in a rounded tile) is the same in every
+theme. It has two inks, `BRAND_LOGOS` in `themes.ts`: the black tile on light
+backgrounds, the white tile on dark ones. `BrandLogo`
+(`src/shared/ui/brand-logo.tsx`) takes the ink for the active theme, or for `on`
+when it sits on a surface with its own colour. The files are in
+`public/brand/logos/magnet/`, with the tab and home-screen icons that
+`index.html` names. Each SVG also holds a bolder cut, which it draws by itself
+at 32px and below.
+
+## A per-theme orb or brand mark
+
+Both are optional fields of the theme's `THEMES` entry; without them a theme
+gets the default (`DEFAULT_ORB` (the Daylight orb), `DEFAULT_MARK` (the Daylight
+mark)). Every theme has its own orb today (cybermem-gov's Fluid Orb, the same
+files: `public/brand/logos/fluid-orb/<id>-mark.webp`; full-size sources in
 `brand-sources/fluid-orb/`) and its own mark
-(`public/brand/logos/soft-node/<id>-mark.webp`); the logo is still the shared
-one per mode.
+(`public/brand/logos/soft-node/<id>-mark.webp`).
 
-- Logo: put the file in `public/` and set `logo: "/<file>"`. The sidebar and the
-  theme's card in Settings → General use it (`logoFor`).
 - Orb: put a square WebP (512px, transparent background, lossy ~q86 / alpha
   ~q95; the full-size PNG goes in `brand-sources/fluid-orb/`) in `public/` and set
   `orb: "/<file>.webp"`. 512px covers the largest orb on a 3x screen, and a

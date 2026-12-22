@@ -357,7 +357,7 @@ Per-user MCP servers (plan 46 Part D): the registry, test connection, OAuth and 
 | `MCP_MAX_SERVERS_PER_USER` | `20` | Servers one user may have, built-in included (1–100). |
 | `MCP_MAX_TOOLS_PER_SERVER` | `100` | A test that lists more fails with `too_many_tools` (1–1000). |
 | `MCP_OAUTH_REDIRECT_URI` | `""` | The OAuth callback. Empty: derived from the first listed identity provider's redirect URI (`ENTRA_REDIRECT_URI`, `OIDC_REDIRECT_URI` or `OIDC_<ID>_REDIRECT_URI`; same origin and API prefix, `…/api/v1/plugins/oauth/callback`), so neither compose sets it. |
-| `MCP_OAUTH_CLIENT_NAME` | `mAgenticX` | `client_name` of our client metadata document and DCR registrations (1–80 characters). |
+| `MCP_OAUTH_CLIENT_NAME` | `magenticX` | `client_name` of our client metadata document and DCR registrations (1–80 characters). |
 | `MCP_OAUTH_CLIENTS` / `MCP_OAUTH_CLIENTS_FILE` | `{}` | Pre-registered OAuth clients per catalogue entry, a JSON object `{"<catalogue_id>": {"client_id": "…", "client_secret": "…"}}` — for providers with neither CIMD nor DCR (Slack, Google; GitHub OAuth). File-backed like other secrets; not a JSON object → startup error. Empty today. |
 | `MCP_OAUTH_STATE_TTL_SECONDS` | `600` | A started OAuth connection must come back within this (60–3600). |
 | `MCP_OAUTH_REFRESH_LEEWAY_SECONDS` | `300` | An access token with less than this left is refreshed before a run or test uses it; the sweep refreshes at twice this (30–3600). |

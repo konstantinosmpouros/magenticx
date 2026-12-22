@@ -8,7 +8,7 @@
     "add": "Aggiungi un altro account"
   },
   "login": {
-    "documentTitle": "Accedi · mAgenticX",
+    "documentTitle": "Accedi · magenticX",
     "tagline": "Lo spazio di lavoro dove gli agenti IA pianificano, delegano e consegnano.",
     "highlights": {
       "plansTitle": "Piani che puoi seguire",
@@ -27,7 +27,7 @@
     "ssoTitle": "Accesso Microsoft",
     "sso": {
       "failed": "L'accesso Microsoft non è stato completato. Riprova.",
-      "denied": "Questo account Microsoft non è autorizzato ad accedere a mAgenticX. Contatta un amministratore per richiedere l'accesso.",
+      "denied": "Questo account Microsoft non è autorizzato ad accedere a magenticX. Contatta un amministratore per richiedere l'accesso.",
       "conflict": "Questo account Microsoft corrisponde a un account esistente non ancora collegato. Contatta un amministratore.",
       "disabled": "Il tuo account è disattivato. Contatta un amministratore.",
       "unknown": "Impossibile completare l'accesso."
@@ -60,7 +60,7 @@
     "ssoTitleNeutral": "Accesso",
     "ssoNeutral": {
       "failed": "L'accesso non è stato completato. Riprova.",
-      "denied": "Questo account non è autorizzato ad accedere a mAgenticX. Contatta un amministratore per richiedere l'accesso.",
+      "denied": "Questo account non è autorizzato ad accedere a magenticX. Contatta un amministratore per richiedere l'accesso.",
       "conflict": "Questo account corrisponde a un account esistente non ancora collegato. Contatta un amministratore."
     }
   },

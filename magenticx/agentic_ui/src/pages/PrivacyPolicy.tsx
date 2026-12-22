@@ -37,7 +37,7 @@ const sections: LegalSection[] = [
   },
   {
     title: "Third-Party Services",
-    body: "mAgenticX integrates with third-party services including OpenAI for AI inference, Microsoft Office Online for previewing Office documents (Word, Excel, and PowerPoint attachments are transmitted to Microsoft's viewer service to render an in-app preview), and optionally MCP-compatible tools (such as Tavily for web search). These services operate under their own privacy policies and terms of service. We encourage you to review those policies before using features that depend on these integrations.",
+    body: "magenticX integrates with third-party services including OpenAI for AI inference, Microsoft Office Online for previewing Office documents (Word, Excel, and PowerPoint attachments are transmitted to Microsoft's viewer service to render an in-app preview), and optionally MCP-compatible tools (such as Tavily for web search). These services operate under their own privacy policies and terms of service. We encourage you to review those policies before using features that depend on these integrations.",
   },
   {
     title: "Changes to This Policy",
@@ -52,7 +52,7 @@ export default function PrivacyPolicy() {
       title="Privacy Policy"
       heading="Your Privacy"
       intro={
-        "This Privacy Policy describes how mAgenticX collects, uses, and protects your personal information. We are committed to handling your data responsibly and transparently."
+        "This Privacy Policy describes how magenticX collects, uses, and protects your personal information. We are committed to handling your data responsibly and transparently."
       }
       lastUpdated="June 2026"
       version="v1.1"

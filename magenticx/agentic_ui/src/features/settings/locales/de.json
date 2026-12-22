@@ -375,7 +375,7 @@
       "linkFailedTitle": "Anmeldemethode nicht verbunden",
       "linkFailedReason": {
         "denied": "Dieses Konto darf sich hier nicht anmelden.",
-        "inUse": "Dieses Konto gehört bereits zu einem anderen mAgenticX-Konto.",
+        "inUse": "Dieses Konto gehört bereits zu einem anderen magenticX-Konto.",
         "already": "Diese Anmeldemethode ist bereits mit deinem Konto verbunden.",
         "mismatch": "Du wurdest abgemeldet oder hast das Konto gewechselt, bevor das Verbinden abgeschlossen war.",
         "failed": "Das Verbinden wurde nicht abgeschlossen. Bitte versuche es erneut."

@@ -330,7 +330,7 @@ describe("coming back from linking", () => {
     await waitFor(() => expect(toast).toHaveBeenCalledTimes(1));
     expect(toast.mock.calls[0][0]).toEqual({
       title: "Sign-in method not connected",
-      description: "That account already belongs to another mAgenticX account.",
+      description: "That account already belongs to another magenticX account.",
       variant: "destructive",
     });
   });

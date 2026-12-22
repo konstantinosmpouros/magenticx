@@ -1,7 +1,7 @@
 {
   "sidebar": {
     "home": "Go to workspace",
-    "logo": "mAgenticX logo",
+    "logo": "magenticX logo",
     "workspace": "Workspace",
     "newChat": "New chat",
     "search": "Search",
@@ -1269,7 +1269,7 @@
   "misc": {
     "reasoning": "Reasoning...",
     "unknownAgent": "Unknown agent",
-    "disclaimer": "mAgenticX is an AI and can make mistakes.",
+    "disclaimer": "magenticX is an AI and can make mistakes.",
     "flowA11yDefault": "Press Enter to open a sub-agent, or to frame an answer's branch.",
     "flowA11yKeyboardDisabled": "Press Enter to open a sub-agent.",
     "zoomControls": "Zoom controls"

@@ -1,7 +1,7 @@
 {
   "sidebar": {
     "home": "Zum Arbeitsbereich",
-    "logo": "mAgenticX-Logo",
+    "logo": "magenticX-Logo",
     "workspace": "Arbeitsbereich",
     "newChat": "Neuer Chat",
     "search": "Suchen",
@@ -1269,7 +1269,7 @@
   "misc": {
     "reasoning": "Denkt nach...",
     "unknownAgent": "Unbekannter Agent",
-    "disclaimer": "mAgenticX ist eine KI und kann Fehler machen.",
+    "disclaimer": "magenticX ist eine KI und kann Fehler machen.",
     "flowA11yDefault": "Drücke Enter, um einen Subagent zu öffnen oder den Zweig einer Antwort einzurahmen.",
     "flowA11yKeyboardDisabled": "Drücke Enter, um einen Subagent zu öffnen.",
     "zoomControls": "Zoom-Steuerung"

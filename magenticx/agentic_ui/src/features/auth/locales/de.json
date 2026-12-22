@@ -7,7 +7,7 @@
     "add": "Weiteres Konto hinzufügen"
   },
   "login": {
-    "documentTitle": "Anmelden · mAgenticX",
+    "documentTitle": "Anmelden · magenticX",
     "tagline": "Der Arbeitsbereich, in dem KI-Agents planen, delegieren und liefern.",
     "highlights": {
       "plansTitle": "Pläne, denen du folgen kannst",
@@ -26,7 +26,7 @@
     "ssoTitle": "Microsoft-Anmeldung",
     "sso": {
       "failed": "Die Microsoft-Anmeldung wurde nicht abgeschlossen. Bitte versuch es erneut.",
-      "denied": "Dieses Microsoft-Konto hat keinen Zugriff auf mAgenticX. Wende dich an einen Administrator, um Zugriff anzufragen.",
+      "denied": "Dieses Microsoft-Konto hat keinen Zugriff auf magenticX. Wende dich an einen Administrator, um Zugriff anzufragen.",
       "conflict": "Dieses Microsoft-Konto passt zu einem bestehenden Konto, das noch nicht verknüpft ist. Wende dich an einen Administrator.",
       "disabled": "Dein Konto ist deaktiviert. Wende dich an einen Administrator.",
       "unknown": "Die Anmeldung konnte nicht abgeschlossen werden."
@@ -59,7 +59,7 @@
     "ssoTitleNeutral": "Anmeldung",
     "ssoNeutral": {
       "failed": "Die Anmeldung wurde nicht abgeschlossen. Bitte versuch es erneut.",
-      "denied": "Dieses Konto hat keinen Zugriff auf mAgenticX. Wende dich an einen Administrator, um Zugriff anzufragen.",
+      "denied": "Dieses Konto hat keinen Zugriff auf magenticX. Wende dich an einen Administrator, um Zugriff anzufragen.",
       "conflict": "Dieses Konto passt zu einem bestehenden Konto, das noch nicht verknüpft ist. Wende dich an einen Administrator."
     }
   },

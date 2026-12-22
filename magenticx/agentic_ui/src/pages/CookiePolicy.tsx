@@ -13,7 +13,7 @@ import { LegalPage, type LegalSection } from "@/shared/ui/legal-page";
 const sections: LegalSection[] = [
   {
     title: "What This Policy Covers",
-    body: "Cookies are small files a website stores in your browser. This policy lists every cookie mAgenticX sets, what each one is for and how long it lasts, together with the information the app keeps in your browser's local storage. mAgenticX uses only what it needs to sign you in, keep you signed in safely and remember how you like the interface. There are no analytics, advertising or tracking cookies, and nothing is used to follow you across other websites.",
+    body: "Cookies are small files a website stores in your browser. This policy lists every cookie magenticX sets, what each one is for and how long it lasts, together with the information the app keeps in your browser's local storage. magenticX uses only what it needs to sign you in, keep you signed in safely and remember how you like the interface. There are no analytics, advertising or tracking cookies, and nothing is used to follow you across other websites.",
   },
   {
     title: "Strictly Necessary Cookies",
@@ -46,11 +46,11 @@ const sections: LegalSection[] = [
   },
   {
     title: "Third-Party Cookies",
-    body: "mAgenticX itself sets no third-party cookies. Some services the platform relies on may set their own, under their own policies: Microsoft sets cookies on its own sign-in pages when you sign in with your organization's Microsoft account, and Microsoft's Office Online viewer may do so when you preview a Word, Excel or PowerPoint file. Cloudflare, which delivers the site, may set strictly necessary security cookies (such as __cf_bm) to protect it from automated abuse. These cookies are governed by Microsoft's and Cloudflare's privacy statements.",
+    body: "magenticX itself sets no third-party cookies. Some services the platform relies on may set their own, under their own policies: Microsoft sets cookies on its own sign-in pages when you sign in with your organization's Microsoft account, and Microsoft's Office Online viewer may do so when you preview a Word, Excel or PowerPoint file. Cloudflare, which delivers the site, may set strictly necessary security cookies (such as __cf_bm) to protect it from automated abuse. These cookies are governed by Microsoft's and Cloudflare's privacy statements.",
   },
   {
     title: "Managing Cookies",
-    body: "You can see, block or delete cookies in your browser's settings. Because every mAgenticX cookie is strictly necessary, blocking them prevents you from signing in. Signing out removes the session cookies straight away; “Log out of all accounts” also removes the device cookie. Clearing your browser's site data removes everything listed on this page.",
+    body: "You can see, block or delete cookies in your browser's settings. Because every magenticX cookie is strictly necessary, blocking them prevents you from signing in. Signing out removes the session cookies straight away; “Log out of all accounts” also removes the device cookie. Clearing your browser's site data removes everything listed on this page.",
   },
   {
     title: "Changes to This Policy",
@@ -64,7 +64,7 @@ export default function CookiePolicy() {
       icon={<Cookie size={18} />}
       title="Cookie Policy"
       heading="Cookie Policy"
-      intro="Which cookies mAgenticX uses, what each one does and how long it lasts. Only what is needed to sign you in, keep you safe and remember your preferences: no tracking."
+      intro="Which cookies magenticX uses, what each one does and how long it lasts. Only what is needed to sign you in, keep you safe and remember your preferences: no tracking."
       lastUpdated="November 2026"
       version="v1.0"
       idPrefix="cp"

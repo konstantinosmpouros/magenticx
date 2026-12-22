@@ -1,7 +1,7 @@
 {
   "sidebar": {
     "home": "Ir para o espaço de trabalho",
-    "logo": "Logo do mAgenticX",
+    "logo": "Logo do magenticX",
     "workspace": "Espaço de trabalho",
     "newChat": "Nova conversa",
     "search": "Pesquisar",
@@ -1314,7 +1314,7 @@
   "misc": {
     "reasoning": "Raciocinando...",
     "unknownAgent": "Agente desconhecido",
-    "disclaimer": "O mAgenticX é uma IA e pode cometer erros.",
+    "disclaimer": "O magenticX é uma IA e pode cometer erros.",
     "flowA11yDefault": "Pressione Enter para abrir um subagente ou enquadrar o ramo de uma resposta.",
     "flowA11yKeyboardDisabled": "Pressione Enter para abrir um subagente.",
     "zoomControls": "Controles de zoom"

@@ -236,9 +236,8 @@ function ShareConversationCard({
         {/* The card is dark in every theme; the mark is shown as designed, never mirrored. */}
         <BrandLogo
           on="dark"
-          animated="gentle"
           label={t("dialog.logo", { product: PRODUCT_NAME })}
-          className="h-9 w-9 opacity-95 md:h-10 md:w-10"
+          className="h-9 w-9 md:h-10 md:w-10"
         />
       </div>
     </Card>

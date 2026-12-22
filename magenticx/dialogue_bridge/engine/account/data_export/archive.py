@@ -28,9 +28,9 @@ _FLUSH_BYTES = 256 * 1024
 class ExportAborted(RuntimeError):
     """The export cannot finish. The stream is cut; the zip is left invalid."""
 
-_README = """# Your mAgenticX data
+_README = """# Your magenticX data
 
-This archive holds everything mAgenticX stores about your account, as of the
+This archive holds everything magenticX stores about your account, as of the
 moment it was created. All times are UTC.
 
 | Path | What it is |

@@ -1,5 +1,5 @@
 /**
- * The marks of the identity providers (IdPs) mAgenticX supports, for their sign-in
+ * The marks of the identity providers (IdPs) magenticX supports, for their sign-in
  * buttons and the sign-in methods in Settings → Security.
  *
  * Written here rather than taken from Lucide, which carries no brand logos.

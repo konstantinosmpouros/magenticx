@@ -3,15 +3,11 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 import {
-  BRAND_LOGO_LAYERS,
   BRAND_LOGOS,
-  DEFAULT_LOGOS,
   THEME_ATTRIBUTE_VALUES,
   THEME_IDS,
   THEMES,
   brandLogoFor,
-  brandLogoLayersFor,
-  logoFor,
   markFor,
   orbFor,
   resolveStoredTheme,
@@ -90,15 +86,9 @@ describe("theme registry", () => {
     for (const id of THEME_IDS) expect(run(id, false).stored).toBe(id);
   });
 
-  it("gives every theme a logo and an orb", () => {
-    // Each theme draws the mAgenticX cubes in its own colours.
+  it("gives every theme an orb", () => {
     // Obsidian keeps the artwork of Midnight, the theme it replaced; Carbon shares it.
     const art = (id: string) => (id === "obsidian" || id === "carbon" ? "midnight" : id);
-    for (const theme of THEMES) {
-      expect(logoFor(theme.id)).toBe(`/brand/logos/magenticx/${art(theme.id)}-mark.webp`);
-    }
-    expect(logoFor("dark")).toBe(logoFor("obsidian"));
-    expect(DEFAULT_LOGOS.dark).toBe("/brand/logos/magenticx/midnight-mark.webp");
     expect(orbFor("daylight")).toBe("/brand/logos/fluid-orb/daylight-mark.webp");
     expect(orbFor("dark")).toBe("/brand/logos/fluid-orb/midnight-mark.webp");
     for (const theme of THEMES) {
@@ -107,31 +97,19 @@ describe("theme registry", () => {
     }
   });
 
-  it("draws the mAgenticX logo from the one registry, the theme's own on any background", () => {
-    // The glass reads on light and dark alike, so `on` never swaps a theme's own logo.
-    expect(brandLogoFor("mark", "sage")).toBe(logoFor("sage"));
-    expect(brandLogoFor("mark", "daylight", "dark")).toBe(logoFor("daylight"));
-    expect(brandLogoFor("full", "obsidian", "light")).toBe(logoFor("obsidian"));
-    // The sidebar's logo and the slot's mark are the same artwork.
-    for (const theme of THEMES) expect(brandLogoFor("mark", theme.id)).toBe(logoFor(theme.id));
-    // Every path it names — the themes' own and the fallbacks — ships in public/.
-    const files = [
-      ...THEMES.map((theme) => theme.logo!),
-      ...Object.values(BRAND_LOGOS).flatMap((inks) => Object.values(inks)),
-    ];
-    for (const file of files) {
-      expect(() => readFileSync(path.join(UI, "public", file))).not.toThrow();
-    }
+  it("draws the one black and white logo, in the ink for the background it sits on", () => {
+    for (const theme of THEMES) expect(brandLogoFor(theme.id)).toBe(BRAND_LOGOS[theme.mode]);
+    expect(BRAND_LOGOS.light).not.toBe(BRAND_LOGOS.dark);
+    // A surface that is dark in every theme keeps the logo for dark backgrounds.
+    expect(brandLogoFor("daylight", "dark")).toBe(BRAND_LOGOS.dark);
+    expect(brandLogoFor("obsidian", "light")).toBe(BRAND_LOGOS.light);
   });
 
-  it("splits every theme's logo into the layers the animated logo moves, shipped in public/", () => {
-    expect(BRAND_LOGO_LAYERS).toEqual(["base", "cube1", "cube2", "cube3"]);
-    expect(brandLogoLayersFor("dark")).toEqual(brandLogoLayersFor("obsidian"));
-    for (const theme of THEMES) {
-      const layers = brandLogoLayersFor(theme.id)!;
-      const art = theme.id === "obsidian" || theme.id === "carbon" ? "midnight" : theme.id;
-      expect(layers).toEqual(BRAND_LOGO_LAYERS.map((part) => `/brand/logos/magenticx/layers/${art}-${part}.webp`));
-      for (const file of layers) expect(() => readFileSync(path.join(UI, "public", file))).not.toThrow();
+  it("ships the logo and every icon index.html names", () => {
+    const icons = [...read("index.html").matchAll(/<link rel="(?:icon|apple-touch-icon)"[^>]*href="([^"]+)"/g)].map((m) => m[1]);
+    expect(icons).toHaveLength(3);
+    for (const file of [...Object.values(BRAND_LOGOS), ...icons]) {
+      expect(() => readFileSync(path.join(UI, "public", file))).not.toThrow();
     }
   });
 

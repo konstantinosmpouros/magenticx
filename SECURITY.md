@@ -2,7 +2,7 @@
 
 ## Reporting a Vulnerability
 
-If you discover a security issue in mAgenticX, report it privately by email instead of opening a public GitHub issue.
+If you discover a security issue in magenticX, report it privately by email instead of opening a public GitHub issue.
 
 Report vulnerabilities by email:
 
@@ -10,7 +10,7 @@ Report vulnerabilities by email:
 
 Use a clear subject line such as:
 
-- `mAgenticX security report: <short summary>`
+- `magenticX security report: <short summary>`
 
 ## What to Include
 

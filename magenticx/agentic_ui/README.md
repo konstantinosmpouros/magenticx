@@ -1,6 +1,6 @@
 # Agentic UI
 
-`agentic_ui` is the browser-facing frontend for mAgenticX. It is a React 18 + Vite single-page application, built into static files and served by nginx. It renders the chat workspace and the pages around it (agents, automations, workflows, artifacts, plugins), signs users in through the dialogue bridge, and follows each run's AG-UI events over a resumable Server-Sent Events (SSE) stream, folding them into a timeline of thinking, tool calls, plans, sub-agents and approvals.
+`agentic_ui` is the browser-facing frontend for magenticX. It is a React 18 + Vite single-page application, built into static files and served by nginx. It renders the chat workspace and the pages around it (agents, automations, workflows, artifacts, plugins), signs users in through the dialogue bridge, and follows each run's AG-UI events over a resumable Server-Sent Events (SSE) stream, folding them into a timeline of thinking, tool calls, plans, sub-agents and approvals.
 
 The UI does not call the agents service, the RAG service, Chroma, Redis or Postgres directly. Every backend request goes through the dialogue bridge under `/api/v1/*`, with nginx inside the UI container acting as the reverse proxy.
 

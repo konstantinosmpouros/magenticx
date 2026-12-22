@@ -1,11 +1,11 @@
 <p align="center">
     <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="magenticx/agentic_ui/public/brand/logos/magenticx/midnight-mark.webp" />
-        <img src="magenticx/agentic_ui/public/brand/logos/magenticx/daylight-mark.webp" alt="mAgenticX logo" width="120" />
+        <source media="(prefers-color-scheme: dark)" srcset="magenticx/agentic_ui/public/brand/logos/magnet/logo-on-dark.svg" />
+        <img src="magenticx/agentic_ui/public/brand/logos/magnet/logo-on-light.svg" alt="magenticX logo" width="120" />
     </picture>
 </p>
 
-<h1 align="center">mAgenticX</h1>
+<h1 align="center">magenticX</h1>
 
 <p align="center">
     A production-shaped agentic platform — multi-agent orchestration, retrieval, tool use, and a full chat workspace with observable reasoning.
@@ -26,7 +26,7 @@ flowchart TB
         Browser["End user browser"]
     end
 
-    subgraph Platform["mAgenticX Platform"]
+    subgraph Platform["magenticX Platform"]
         UI["agentic_ui<br/>(served by nginx)"]
         Bridge["dialogue_bridge<br/>(FastAPI BFF)"]
         Agents["agents<br/>(LangGraph + deep agents)"]
@@ -74,15 +74,15 @@ flowchart TB
     Admin -->|"DB tooling"| PG
 ```
 
-## What mAgenticX Is
+## What magenticX Is
 
-mAgenticX is a full-stack agentic system built around a browser chat experience, an authenticated backend-for-frontend, a streaming agent runtime, and a dedicated retrieval layer. It is designed for environments where you need more than plain chat: tool execution, retrieval grounding, attachments, voice, observability, and visible reasoning artifacts such as plans, sub-agent activity, and tool traces.
+magenticX is a full-stack agentic system built around a browser chat experience, an authenticated backend-for-frontend, a streaming agent runtime, and a dedicated retrieval layer. It is designed for environments where you need more than plain chat: tool execution, retrieval grounding, attachments, voice, observability, and visible reasoning artifacts such as plans, sub-agent activity, and tool traces.
 
 The repository is split into focused services, each with its own implementation README. This root document is the landing page for the project: it explains how the platform fits together, where to start, and where to go next. It runs in production at [agents.magenticx.com](https://agents.magenticx.com).
 
 ## Table of Contents
 
-- [What mAgenticX Is](#what-magenticx-is)
+- [What magenticX Is](#what-magenticx-is)
 - [Why It Exists](#why-it-exists)
 - [Features](#features)
 - [Architecture at a Glance](#architecture-at-a-glance)
@@ -158,7 +158,7 @@ flowchart LR
 
 `mcp_gateway` is part of this stack: an egress proxy ([Smokescreen](https://github.com/stripe/smokescreen)) that is the only way out for MCP traffic and refuses every non-public address. It runs no MCP server itself; every server is a remote URL a user adds.
 
-The sandbox runner, the Langfuse tracing stack and the monitoring stack are separate projects ([sandbox](https://github.com/konstantinosmpouros/sandbox), [langfuse](https://github.com/konstantinosmpouros/langfuse), [monitoring](https://github.com/konstantinosmpouros/monitoring)). mAgenticX boots and runs without them: no `execute`, no traces, no dashboards.
+The sandbox runner, the Langfuse tracing stack and the monitoring stack are separate projects ([sandbox](https://github.com/konstantinosmpouros/sandbox), [langfuse](https://github.com/konstantinosmpouros/langfuse), [monitoring](https://github.com/konstantinosmpouros/monitoring)). magenticX boots and runs without them: no `execute`, no traces, no dashboards.
 
 ## Core Flows
 
@@ -347,7 +347,7 @@ Each is its own repository, started from its own folder after this stack:
 | [langfuse](https://github.com/konstantinosmpouros/langfuse) | Agent traces: prompts, tool calls, tokens, cost (shares the `langfuse` network) | Start it; the compose reads its project keys. Down or not set up = no traces |
 | [monitoring](https://github.com/konstantinosmpouros/monitoring) | Grafana, Prometheus, Loki on `http://localhost:3000` | `LOG_FORMAT=json` in `magenticx/.env` (for the log panels) |
 
-Without them mAgenticX runs normally, with no `execute`, no traces and no dashboards.
+Without them magenticX runs normally, with no `execute`, no traces and no dashboards.
 
 ### Main URLs
 

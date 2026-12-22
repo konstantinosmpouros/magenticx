@@ -46,4 +46,4 @@ export function isUiLanguage(value: unknown): value is UiLanguage {
  * § Glossary), so translated components render it from here instead of as
  * JSX text, which the i18n lint ratchet would flag.
  */
-export const PRODUCT_NAME = "mAgenticX";
+export const PRODUCT_NAME = "magenticX";

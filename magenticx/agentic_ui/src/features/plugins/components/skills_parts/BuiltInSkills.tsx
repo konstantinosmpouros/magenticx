@@ -15,7 +15,7 @@ import { PRODUCT_NAME } from "@/shared/lib/consts/languages";
 
 /**
  * The built-in skills (plan 44), folded at the foot of your skills list: the
- * skills that ship with mAgenticX and are on for every deep agent.
+ * skills that ship with magenticX and are on for every deep agent.
  *
  * One list item that folds — "Built-in skills · N · always on" — closed by
  * default, so your own skills stay the page. The fold and each row open

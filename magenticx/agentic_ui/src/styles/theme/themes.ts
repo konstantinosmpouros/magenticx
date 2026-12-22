@@ -24,12 +24,6 @@ export type ThemeDefinition = {
   /** Colors for the theme's card in Settings → General: background, surface, accent. */
   preview: { background: string; surface: string; accent: string };
   /**
-   * The mAgenticX logo (the liquid-glass cubes) in this theme's colours — a
-   * square WebP under `public/brand/logos/magenticx/`. Optional: without one
-   * the theme gets the default logo for its mode (DEFAULT_LOGOS).
-   */
-  logo?: string;
-  /**
    * The orb artwork for this theme (a square WebP under `public/`). Optional:
    * without one the theme gets DEFAULT_ORB. Retune the theme's --orb-glow-*
    * (its CSS file) to a new artwork's colours.
@@ -44,38 +38,22 @@ export type ThemeDefinition = {
 };
 
 /**
- * The mAgenticX logo: the ONE place its artwork is named. Every logo in the
+ * The magenticX logo: the ONE place its artwork is named. Every logo in the
  * app (the sidebar, the sign-in page, the share and report panels, the
- * settings rail, the shared-conversation header, the theme cards) draws it
- * through `BrandLogo` (src/shared/ui/brand-logo.tsx), which reads it here.
+ * settings rail, the shared-conversation header) draws it through `BrandLogo`
+ * (src/shared/ui/brand-logo.tsx), which reads it here.
  *
- * The logo is the liquid-glass cubes, drawn once per theme in its colours
- * (`public/brand/logos/magenticx/<theme>-mark.webp`, 512px; full-size sources
- * in `brand-sources/magenticx/`). Each theme names its own as `logo`; the
- * entries below are the fallbacks for a theme without one. The glass glows on
- * light and dark backgrounds alike, so one artwork serves both inks.
- *
- * - `mark`: the symbol on its own (every place today).
- * - `full`: the symbol with a "mAgenticX" wordmark — there is no wordmark
- *   artwork yet, so it is the mark (the sign-in page sets the name as text).
- *
- * The favicon is made from the Daylight cubes (index.html → favicon-64.png).
+ * The logo is a magnet drawing in a ball, black and white, centred in a
+ * rounded tile. It is the same in every theme and only turns with the
+ * background it sits on: the white tile on dark, the black tile on light.
+ * Colour belongs to the orb. The tab and home-screen icons (index.html) live in
+ * the same folder. `public/` files are cached for a day under their URL, so a
+ * new logo needs new file names.
  */
-export type BrandLogoVariant = "mark" | "full";
-
-export const BRAND_LOGOS: Record<BrandLogoVariant, Record<ThemeMode, string>> = {
-  mark: {
-    light: "/brand/logos/magenticx/daylight-mark.webp",
-    dark: "/brand/logos/magenticx/midnight-mark.webp",
-  },
-  full: {
-    light: "/brand/logos/magenticx/daylight-mark.webp",
-    dark: "/brand/logos/magenticx/midnight-mark.webp",
-  },
+export const BRAND_LOGOS: Record<ThemeMode, string> = {
+  light: "/brand/logos/magnet/logo-on-light.svg",
+  dark: "/brand/logos/magnet/logo-on-dark.svg",
 };
-
-/** The logo a theme without its own `logo` gets: the mark, in the ink for its mode. */
-export const DEFAULT_LOGOS: Record<ThemeMode, string> = BRAND_LOGOS.mark;
 
 /** The orb a theme without its own `orb` gets (the Daylight artwork). */
 export const DEFAULT_ORB = "/brand/logos/fluid-orb/daylight-mark.webp";
@@ -94,7 +72,6 @@ export const THEMES: readonly ThemeDefinition[] = [
     mode: "light",
     preview: { background: "#f1f8fd", surface: "#dcebf7", accent: "#0277cd" },
     orb: "/brand/logos/fluid-orb/daylight-mark.webp",
-    logo: "/brand/logos/magenticx/daylight-mark.webp",
     mark: "/brand/logos/soft-node/daylight-mark.webp",
   },
   {
@@ -105,7 +82,6 @@ export const THEMES: readonly ThemeDefinition[] = [
     preview: { background: "#0a0a0a", surface: "#161616", accent: "#a576fa" },
     // Midnight's artwork, unchanged: Obsidian replaced Midnight's navy, not its orb, logo or mark.
     orb: "/brand/logos/fluid-orb/midnight-mark.webp",
-    logo: "/brand/logos/magenticx/midnight-mark.webp",
     mark: "/brand/logos/soft-node/midnight-mark.webp",
   },
   {
@@ -116,7 +92,6 @@ export const THEMES: readonly ThemeDefinition[] = [
     preview: { background: "#1a1a1a", surface: "#2e2e2e", accent: "#a576fa" },
     // Obsidian's violet set on lighter greys: the same Midnight artwork.
     orb: "/brand/logos/fluid-orb/midnight-mark.webp",
-    logo: "/brand/logos/magenticx/midnight-mark.webp",
     mark: "/brand/logos/soft-node/midnight-mark.webp",
   },
   {
@@ -126,7 +101,6 @@ export const THEMES: readonly ThemeDefinition[] = [
     mode: "light",
     preview: { background: "#f0f6fd", surface: "#dde9f8", accent: "#8a45f6" },
     orb: "/brand/logos/fluid-orb/aurora-mark.webp",
-    logo: "/brand/logos/magenticx/aurora-mark.webp",
     mark: "/brand/logos/soft-node/aurora-mark.webp",
   },
   {
@@ -136,7 +110,6 @@ export const THEMES: readonly ThemeDefinition[] = [
     mode: "light",
     preview: { background: "#faf7f8", surface: "#f1e6ea", accent: "#dd0374" },
     orb: "/brand/logos/fluid-orb/sunset-mark.webp",
-    logo: "/brand/logos/magenticx/sunset-mark.webp",
     mark: "/brand/logos/soft-node/sunset-mark.webp",
   },
   {
@@ -146,7 +119,6 @@ export const THEMES: readonly ThemeDefinition[] = [
     mode: "light",
     preview: { background: "#f1f9f9", surface: "#dcefef", accent: "#024d58" },
     orb: "/brand/logos/fluid-orb/sage-mark.webp",
-    logo: "/brand/logos/magenticx/sage-mark.webp",
     mark: "/brand/logos/soft-node/sage-mark.webp",
   },
   {
@@ -156,7 +128,6 @@ export const THEMES: readonly ThemeDefinition[] = [
     mode: "light",
     preview: { background: "#f9f8f7", surface: "#efebe6", accent: "#c74b05" },
     orb: "/brand/logos/fluid-orb/citrus-mark.webp",
-    logo: "/brand/logos/magenticx/citrus-mark.webp",
     mark: "/brand/logos/soft-node/citrus-mark.webp",
   },
 ];
@@ -198,41 +169,9 @@ export function themeFor(name: string | undefined | null): ThemeDefinition {
   return THEMES.find((theme) => theme.id === id) ?? THEMES[0];
 }
 
-/** The sidebar logo for a theme name: its own, or the default for its mode. */
-export function logoFor(name: string | undefined | null): string {
-  const theme = themeFor(name);
-  return theme.logo ?? DEFAULT_LOGOS[theme.mode];
-}
-
-/** The parts the animated logo moves: the cluster, then the three small cubes top to bottom. */
-export const BRAND_LOGO_LAYERS = ["base", "cube1", "cube2", "cube3"] as const;
-
-/**
- * The theme's logo split into those parts (`public/brand/logos/magenticx/layers/`,
- * each a full 512px canvas, transparent outside its part; stacked they are the
- * logo exactly), or null when the theme has no split logo of its own.
- */
-export function brandLogoLayersFor(name: string | undefined | null): string[] | null {
-  const theme = themeFor(name);
-  // The layers are named after the logo's artwork (Obsidian draws Midnight's).
-  const artwork = /^\/brand\/logos\/magenticx\/([a-z]+)-mark\.webp$/.exec(theme.logo ?? "")?.[1];
-  if (!artwork) return null;
-  return BRAND_LOGO_LAYERS.map((part) => `/brand/logos/magenticx/layers/${artwork}-${part}.webp`);
-}
-
-/**
- * The mAgenticX logo to draw: the theme's own `logo` (its cubes read on any
- * background, so `on` does not override it), else the registry's artwork for
- * the variant, in the ink for `on` — the background it sits on — or, without
- * one, for the theme's mode.
- */
-export function brandLogoFor(
-  variant: BrandLogoVariant,
-  name: string | undefined | null,
-  on?: ThemeMode,
-): string {
-  const theme = themeFor(name);
-  return theme.logo ?? BRAND_LOGOS[variant][on ?? theme.mode];
+/** The logo to draw on `on`, or on the theme's own background without one. */
+export function brandLogoFor(name: string | undefined | null, on?: ThemeMode): string {
+  return BRAND_LOGOS[on ?? themeFor(name).mode];
 }
 
 /** The orb artwork for a theme name: its own, or the default. */

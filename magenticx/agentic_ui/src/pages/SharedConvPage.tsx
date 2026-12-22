@@ -208,10 +208,8 @@ export default function SharedConversationPage() {
       <header className="shrink-0 border-b border-white/10 bg-background/85 backdrop-blur-xl">
         <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-4 px-4 md:px-6">
           <div className="flex min-w-0 items-center gap-3">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-white/[0.04]">
-              {/* The header is the theme's background: the logo takes its ink. */}
-              <BrandLogo label={PRODUCT_NAME} animated="gentle" className="h-6 w-6" />
-            </div>
+            {/* The header is the theme's background: the logo takes its ink. */}
+            <BrandLogo label={PRODUCT_NAME} className="h-9 w-9" />
             <div className="min-w-0">
               <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
                 <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" />
