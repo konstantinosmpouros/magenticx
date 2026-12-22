@@ -28,8 +28,10 @@ egress proxy. Logs carry counts only — never a query or a URL.
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Callable, Iterable, Mapping
 from typing import Any
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
@@ -60,6 +62,14 @@ NATIVE_SEARCH_DESCRIPTION = (
 )
 
 
+#: An inline link an OpenAI answer writes at a citation: ``([site](url))`` or ``[site](url)``.
+_INLINE_LINK = re.compile(r"\(?\[[^\]]*\]\([^)\s]*\)\)?")
+#: The same, one or more, at the end of a text (with the punctuation after them).
+_TRAILING_LINKS = re.compile(rf"(?:{_INLINE_LINK.pattern}[\s,;.]*)+$")
+#: Bullets and punctuation a claim cut out of a line may start or end with.
+_CLAIM_EDGES = " \t-*•,;"
+
+
 class NativeSearchInput(BaseModel):
     query: str = Field(min_length=1, max_length=400, description="What to search the web for.")
 
@@ -69,9 +79,36 @@ def _blocks(message: AIMessage) -> list[Mapping[str, Any]]:
     return [block for block in content if isinstance(block, Mapping)] if isinstance(content, list) else []
 
 
+def _page_url(url: str) -> str:
+    """``url`` without the ``utm_source=openai`` OpenAI adds to the pages it cites."""
+    parts = urlsplit(url)
+    query = parse_qsl(parts.query, keep_blank_values=True)
+    kept = [pair for pair in query if pair != ("utm_source", "openai")]
+    return url if len(kept) == len(query) else urlunsplit(parts._replace(query=urlencode(kept)))
+
+
+def _cited_claim(text: str, start: int, end: int) -> str:
+    """What the answer says at an OpenAI citation.
+
+    The cited span, when it is words. Usually it is only the inline link the
+    answer wrote after a claim (``([python.org](https://…))``), which tells the
+    research nothing: then the words before that link, back to the previous
+    link or line. Links side by side share the claim they follow, and a link on
+    a line of its own belongs to the line above.
+    """
+    span = _INLINE_LINK.sub("", text[start:end]).strip()
+    if any(char.isalnum() for char in span):
+        return span
+    before = _TRAILING_LINKS.sub("", text[:start]).rstrip()
+    claim = before[before.rfind("\n") + 1:]
+    links = list(_INLINE_LINK.finditer(claim))
+    return (claim[links[-1].end():] if links else claim).replace("**", "").strip(_CLAIM_EDGES)
+
+
 def _add(found: dict[str, dict[str, str]], url: Any, title: Any, snippet: Any = "") -> None:
     if not isinstance(url, str) or not url.startswith(("http://", "https://")):
         return
+    url = _page_url(url)
     page = found.setdefault(url, {"url": url, "title": "", "content": ""})
     if isinstance(title, str) and title.strip() and not page["title"]:
         page["title"] = " ".join(title.split())
@@ -88,7 +125,7 @@ def cited_pages(message: AIMessage) -> list[dict[str, str]]:
 
     * OpenAI (Responses API): a text block's ``annotations`` of type
       ``url_citation`` (``url``, ``title``, ``start_index``, ``end_index``) —
-      the snippet is the cited span of the text;
+      the snippet is the claim the citation follows (:func:`_cited_claim`);
     * Anthropic: a text block's ``citations`` of type
       ``web_search_result_location`` (``url``, ``title``, ``cited_text``), and
       the pages listed in its ``web_search_tool_result`` blocks;
@@ -104,7 +141,7 @@ def cited_pages(message: AIMessage) -> list[dict[str, str]]:
             kind = note.get("type")
             if kind == "url_citation":
                 start, end = note.get("start_index"), note.get("end_index")
-                span = text[start:end] if isinstance(start, int) and isinstance(end, int) else ""
+                span = _cited_claim(text, start, end) if isinstance(start, int) and isinstance(end, int) else ""
                 _add(found, note.get("url"), note.get("title"), span)
             elif kind in ("web_search_result_location", "citation"):
                 _add(found, note.get("url"), note.get("title"), note.get("cited_text"))

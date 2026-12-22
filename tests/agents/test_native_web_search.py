@@ -122,6 +122,27 @@ def test_openai_url_citations_become_pages(m):
     assert "Fines reach 7%" in pages[0]["content"]
 
 
+def test_an_openai_link_citation_carries_the_claim_it_follows(m):
+    """What OpenAI really sends: the span is the inline link, not the words it backs."""
+    def link(host):
+        return f"([{host}](https://{host}/p?utm_source=openai))"
+
+    text = (
+        f"- **Python 3.15** came out in October. {link('a.org')} It drops the GIL. {link('b.org')} {link('c.org')}\n"
+        f"Support ends in 2031.\n{link('d.org')}"
+    )
+    notes = []
+    for host in ("a.org", "b.org", "c.org", "d.org"):
+        start = text.index(link(host))
+        notes.append({"type": "url_citation", "url": f"https://{host}/p?utm_source=openai&x=1", "title": host,
+                      "start_index": start, "end_index": start + len(link(host))})
+    pages = m.native.cited_pages(AIMessage(content=[{"type": "text", "text": text, "annotations": notes}]))
+    assert [p["url"] for p in pages] == [f"https://{h}/p?x=1" for h in ("a.org", "b.org", "c.org", "d.org")]
+    assert [p["content"] for p in pages] == [
+        "Python 3.15 came out in October.", "It drops the GIL.", "It drops the GIL.", "Support ends in 2031.",
+    ]
+
+
 def test_anthropic_citations_and_results_become_pages(m):
     reply = AIMessage(content=[
         {"type": "server_tool_use", "id": "srv1", "name": "web_search", "input": {"query": "ai act"}},
