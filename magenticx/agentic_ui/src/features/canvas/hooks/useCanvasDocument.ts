@@ -19,6 +19,18 @@ const isNotFound = (error: unknown): boolean => error instanceof ApiError && err
 const retryUnlessGone = (failures: number, error: unknown): boolean =>
   !isNotFound(error) && failures < 2;
 
+/** Tries at "not yet" while a run's documents may still be on their way (about 8 s in all). */
+const PENDING_TRIES = 10;
+
+/**
+ * While a run is live or has just ended, a document it wrote may not be
+ * recorded yet: a 404 then means "not yet", so ask again (the skeleton stays
+ * up) instead of saying the document is gone.
+ */
+const retryWhilePending = (failures: number, error: unknown): boolean =>
+  isNotFound(error) ? failures < PENDING_TRIES : failures < 2;
+const pendingDelay = (failures: number): number => Math.min(400 * (failures + 1), 1200);
+
 /**
  * The data behind the canvas (plan 44, Phases 4.1–4.2): the open document's
  * latest version (always read: the editor is based on it, and a newer one
@@ -31,12 +43,18 @@ const retryUnlessGone = (failures: number, error: unknown): boolean =>
  * run that finishes rewrites the agent's file, so the canvas re-reads instead
  * of showing a stale text. Picking another document goes back to its latest
  * version.
+ *
+ * `capturePending` (a run is live or just ended: `useCanvasRunSync`) turns a
+ * 404 for the list or the latest version into a short retry with the
+ * skeleton up — Open right after a research report must show it, never
+ * "no longer available".
  */
 export function useCanvasDocument(
   userId: string,
   conversationId: string,
   path: string,
   revision: string,
+  capturePending = false,
 ) {
   const messageId = useCanvasBranchMessage();
   const queryClient = useQueryClient();
@@ -67,7 +85,8 @@ export function useCanvasDocument(
   const documents = useQuery({
     queryKey: canvasListKey(userId, conversationId, messageId),
     queryFn: ({ signal }) => listConversationDocuments(userId, conversationId, messageId, signal),
-    retry: retryUnlessGone,
+    retry: capturePending ? retryWhilePending : retryUnlessGone,
+    ...(capturePending ? { retryDelay: pendingDelay } : null),
     staleTime: 0,
     // A new message (or another branch) is a new key: keep the shown list meanwhile.
     placeholderData: (previous) => previous,
@@ -76,7 +95,8 @@ export function useCanvasDocument(
   const latest = useQuery({
     queryKey: canvasContentKey(userId, conversationId, messageId, path, "latest"),
     queryFn: ({ signal }) => getLatestDocument(userId, conversationId, messageId, path, signal),
-    retry: retryUnlessGone,
+    retry: capturePending ? retryWhilePending : retryUnlessGone,
+    ...(capturePending ? { retryDelay: pendingDelay } : null),
     staleTime: 0,
     // Each turn moves the branch's message, so the key: the editor keeps the
     // document it shows until the read for the new key lands.

@@ -14,8 +14,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
  * save status once saved, no Find and no history button (Find is in the
  * document row, history opens from the byline's version chip); an earlier
  * version read from the history panel, read-only, with a way back; a 404
- * says the document is gone and offers the file's normal preview; any other
- * failure offers Retry. Saving itself is pinned in `canvas-editing.test.tsx`.
+ * says the document is gone and offers the file's normal preview — unless a
+ * run is live or just ended (`capturePending`), when it is "not yet" and read
+ * again with the skeleton up; any other failure offers Retry. Saving itself is pinned in `canvas-editing.test.tsx`.
  */
 
 const { api } = vi.hoisted(() => ({
@@ -218,6 +219,23 @@ describe("document canvas", () => {
     expect(screen.queryByRole("toolbar", { name: "Formatting" })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Show the latest" }));
     expect(await screen.findByRole("heading", { level: 1, name: "The brief" })).toBeInTheDocument();
+  });
+
+  it("opens right after RESEARCH_REPORT without a reload: a not-yet-recorded report is waited for, not gone", async () => {
+    // The run that wrote the report is live or has just ended: its capture may
+    // not be committed when Open reads the document.
+    api.getLatestDocument
+      .mockRejectedValueOnce(new ApiError("Not found", { status: 404 }))
+      .mockRejectedValueOnce(new ApiError("Not found", { status: 404 }))
+      .mockResolvedValue(version());
+    renderCanvas({ capturePending: true });
+
+    expect(screen.getByLabelText("Loading the document")).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "The brief" }, { timeout: 4000 }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("This document is no longer available")).toBeNull();
+    expect(api.getLatestDocument).toHaveBeenCalledTimes(3);
   });
 
   it("says a 404 document is gone and offers the file's preview", async () => {

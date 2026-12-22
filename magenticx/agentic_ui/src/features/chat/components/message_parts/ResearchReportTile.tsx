@@ -13,9 +13,11 @@
  *
  * It reads as one of the chat's files: the thumbnail wears the presented
  * file tile's preview box (`ArtifactCard`: rounded, hairline border, muted
- * wash). That tile is a 150px column made to be clicked whole, so it does
- * not fit a row with two actions; this one is built on the command-card
- * shell the running row morphs from.
+ * wash), and like that tile it is clicked whole: the tile is one button
+ * ("Open report: <title>") laid under its content, with Details a sibling
+ * button over it (never a button inside a button), so the tile is one tab
+ * stop and Details another. Open stays on the row as the visual cue. Built on
+ * the command-card shell the running row morphs from.
  */
 import { useTranslation } from "react-i18next";
 import type { MouseEvent } from "react";
@@ -29,7 +31,8 @@ import {
   researchModeLabel,
   type ResearchCardStatus,
 } from "@/features/chat/lib/researchView";
-import { CommandCardButton, CommandCardSurface } from "./command_card/CommandCard";
+import { CommandCardSurface } from "./command_card/CommandCard";
+import { OPEN_SURFACE, OpenCue } from "./command_card/OpenSurface";
 
 /** A page in miniature: an accent title stroke over three muted lines. */
 function DocumentThumb() {
@@ -80,10 +83,22 @@ export function ResearchReportTile({
         title: report.title,
         status: researchStatusLabel(status),
       })}
+      className="relative"
       data-testid="research-report-tile"
       data-status={status}
     >
-      <div className="flex items-center gap-3 py-2.5 pl-2.5 pr-2">
+      {onOpenReport ? (
+        // The whole tile opens the report: one button under the content
+        // (which lets clicks through), Details a sibling over it.
+        <button
+          type="button"
+          onClick={onOpenReport}
+          aria-label={t("research.openReportAria", { title: report.title })}
+          className={OPEN_SURFACE}
+          data-testid="research-open-surface"
+        />
+      ) : null}
+      <div className="pointer-events-none relative flex items-center gap-3 py-2.5 pl-2.5 pr-2">
         <DocumentThumb />
         <div className="min-w-0 flex-1">
           <p className="line-clamp-2 text-[14px] font-medium leading-5 text-foreground" data-testid="research-title">
@@ -109,21 +124,12 @@ export function ResearchReportTile({
             ) : null}
           </p>
         </div>
-        {onOpenReport ? (
-          <CommandCardButton
-            variant="secondary"
-            onClick={onOpenReport}
-            className="h-8 px-3.5 font-medium"
-            aria-label={t("research.openReportAria", { title: report.title })}
-          >
-            {t("research.open")}
-          </CommandCardButton>
-        ) : null}
+        {onOpenReport ? <OpenCue className="h-8 px-3.5">{t("research.open")}</OpenCue> : null}
         <button
           type="button"
           onClick={onDetails}
           aria-label={t("research.detailsAria", { title: report.title })}
-          className="touch-hit relative inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-[hsl(var(--hover-surface))] hover:text-foreground focus-ring"
+          className="touch-hit pointer-events-auto relative inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-[hsl(var(--hover-surface))] hover:text-foreground focus-ring"
         >
           <PanelRightOpen className="h-4 w-4" aria-hidden />
         </button>

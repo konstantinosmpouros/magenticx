@@ -48,6 +48,7 @@ import {
   type ResearchRunStatus,
 } from "@/features/chat/lib/researchView";
 import { CommandCardButton, CommandCardSurface } from "./command_card/CommandCard";
+import { OPEN_SURFACE, OpenCue } from "./command_card/OpenSurface";
 import { ResearchDetails } from "./ResearchDetails";
 import { ResearchReportTile } from "./ResearchReportTile";
 
@@ -112,6 +113,7 @@ function ResearchRow({
   const reduce = useReducedMotion() ?? false;
   const going = phase === "running";
   const kept = Boolean(block.documentPath);
+  const openDraft = phase === "stopped" && kept ? onOpenDraft : null;
   const status: ResearchCardStatus =
     phase === "running" ? (updating ? "updating" : "running") : phase;
   const line =
@@ -133,11 +135,22 @@ function ResearchRow({
         status: researchStatusLabel(status),
       })}
       aria-busy={phase === "running"}
+      className={openDraft ? "relative" : undefined}
       data-testid="research-card"
       data-phase={phase}
       data-stage={block.stage}
     >
-      <div className="relative flex items-center gap-3 py-2.5 pl-3 pr-2">
+      {openDraft ? (
+        // Stopped with a draft kept: the whole row opens it (Details stays its own button over it).
+        <button
+          type="button"
+          onClick={openDraft}
+          aria-label={t("research.openDraftAria", { title })}
+          className={OPEN_SURFACE}
+          data-testid="research-open-surface"
+        />
+      ) : null}
+      <div className={cn("relative flex items-center gap-3 py-2.5 pl-3 pr-2", openDraft && "pointer-events-none")}>
         <span
           className={cn(
             "grid h-9 w-9 shrink-0 place-items-center rounded-xl",
@@ -158,12 +171,16 @@ function ResearchRow({
             <Square className="h-3.5 w-3.5" aria-hidden />
           </button>
         ) : null}
-        {phase === "stopped" && kept && onOpenDraft ? (
-          <CommandCardButton quiet onClick={onOpenDraft} className="h-8 px-3">
+        {openDraft ? (
+          <OpenCue quiet className="h-8 px-3">
             {t("research.openDraft")}
-          </CommandCardButton>
+          </OpenCue>
         ) : null}
-        <CommandCardButton quiet onClick={onDetails} className="h-8 px-3 text-primary hover:text-primary">
+        <CommandCardButton
+          quiet
+          onClick={onDetails}
+          className="pointer-events-auto h-8 px-3 text-primary hover:text-primary"
+        >
           {t("research.detailsButton")}
         </CommandCardButton>
       </div>

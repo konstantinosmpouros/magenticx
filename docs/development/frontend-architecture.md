@@ -178,7 +178,8 @@ src/
                    #   at the file's message (`/c/:id?message=`, chat/hooks/useMessageDeepLink) are in ⋯
     canvas/        # the document canvas (plan 44, Phases 4.1–4.6 + v2): CanvasDock (docks the
                    #   canvas beside the chat at ~55%, resizable; covers the chat full screen, on a
-                   #   phone and below a 760px card), DocumentCanvas (the panel, lazy-loaded so
+                   #   phone and below a 760px card), DocumentCanvas (the panel, its own chunk —
+                   #   documentCanvasModule, warmed while idle, never suspending — so
                    #   Plate and the diff stay out of the main chunk; one session per document,
                    #   keyed by path), canvas_parts/* (CanvasHeader: the ▾ document switcher,
                    #   the save status (nothing once saved), Export, full screen, close;

@@ -158,6 +158,11 @@ export interface DocumentCanvasProps {
   runBlockedReason?: string | null;
   /** The run is writing this document now (its `edit_file` / `write_file` call). */
   agentWriting?: CanvasAgentWriting | null;
+  /**
+   * A run is live or just ended, so the document may not be recorded yet: a
+   * "not found" is retried with the skeleton up (`useCanvasRunSync`).
+   */
+  capturePending?: boolean;
 }
 
 export default function DocumentCanvas(props: DocumentCanvasProps) {
@@ -186,8 +191,9 @@ function DocumentSession({
   runActive = false,
   runBlockedReason = null,
   agentWriting = null,
+  capturePending = false,
 }: DocumentCanvasProps) {
-  const data = useCanvasDocument(userId, conversationId, path, revision);
+  const data = useCanvasDocument(userId, conversationId, path, revision, capturePending);
   const [findOpen, setFindOpen] = useState(false);
   const [outlineOpen, setOutlineOpen] = useState(false);
   // The side slot beside the document (a sheet on a phone): the history.

@@ -1411,7 +1411,8 @@
       "deep": "Rapport de recherche approfondie"
     },
     "open": "Ouvrir",
-    "openReportAria": "Ouvrir le rapport « {{title}} »",
+    "openReportAria": "Ouvrir le rapport : {{title}}",
+    "openDraftAria": "Ouvrir le brouillon : {{title}}",
     "detailsAria": "Détails de « {{title}} »",
     "flag": {
       "partial": "Partiel",

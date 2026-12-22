@@ -1411,7 +1411,8 @@
       "deep": "Informe de investigación a fondo"
     },
     "open": "Abrir",
-    "openReportAria": "Abrir el informe «{{title}}»",
+    "openReportAria": "Abrir informe: {{title}}",
+    "openDraftAria": "Abrir borrador: {{title}}",
     "detailsAria": "Detalles de «{{title}}»",
     "flag": {
       "partial": "Parcial",

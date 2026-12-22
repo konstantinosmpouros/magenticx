@@ -1363,7 +1363,8 @@
       "deep": "Tiefenrecherche-Bericht"
     },
     "open": "Öffnen",
-    "openReportAria": "Bericht „{{title}}“ öffnen",
+    "openReportAria": "Bericht öffnen: {{title}}",
+    "openDraftAria": "Entwurf öffnen: {{title}}",
     "detailsAria": "Details zu „{{title}}“",
     "flag": {
       "partial": "Teilweise",

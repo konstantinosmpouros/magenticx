@@ -250,7 +250,7 @@ describe("the research card", () => {
     expect(within(tile).queryByTestId("research-flag")).toBeNull();
     // The gist and the open questions are the sheet's, not the tile's.
     expect(within(tile).queryByText("Most SME obligations start in August 2026.")).toBeNull();
-    fireEvent.click(within(tile).getByRole("button", { name: "Open the report “EU AI Act for SMEs”" }));
+    fireEvent.click(within(tile).getByRole("button", { name: "Open report: EU AI Act for SMEs" }));
     expect(opener).toHaveBeenCalledWith("/conversation/output/eu-ai-act.md", expect.any(HTMLElement));
   });
 
@@ -269,7 +269,46 @@ describe("the research card", () => {
     expect(within(card).getByTestId("research-line")).toHaveTextContent("Stopped · draft kept");
     expect(within(card).queryByRole("progressbar")).toBeNull();
     expect(within(card).queryByRole("button", { name: "Stop the research" })).toBeNull();
-    fireEvent.click(within(card).getByRole("button", { name: "Open draft" }));
+    fireEvent.click(within(card).getByRole("button", { name: "Open draft: EU AI Act for SMEs" }));
+    expect(opener).toHaveBeenCalledOnce();
+  });
+
+  it("opens the report from anywhere on the tile; Details stays its own button", () => {
+    const { opener } = renderCard([...RUNNING, REPORT], "completed");
+    const tile = screen.getByTestId("research-report-tile");
+    const open = within(tile).getByRole("button", { name: "Open report: EU AI Act for SMEs" });
+    const details = within(tile).getByRole("button", { name: "Details of “EU AI Act for SMEs”" });
+    // Two tab stops, siblings: never a button inside a button.
+    expect(within(tile).getAllByRole("button")).toEqual([open, details]);
+    expect(open.contains(details) || details.contains(open)).toBe(false);
+    // Open is only the visual cue now: the tile is the button.
+    expect(within(tile).getByText("Open")).toHaveAttribute("aria-hidden", "true");
+    // The content lets a click on the title, the subline or the thumbnail through to the tile.
+    expect(within(tile).getByTestId("research-title").closest(".pointer-events-none")).not.toBeNull();
+    // A native button: focusable (one stop), Enter and Space press it.
+    open.focus();
+    expect(document.activeElement).toBe(open);
+    expect(open.tagName).toBe("BUTTON");
+    fireEvent.click(open);
+    expect(opener).toHaveBeenCalledWith("/conversation/output/eu-ai-act.md", open);
+    // Details opens its sheet, not the canvas.
+    opener.mockClear();
+    fireEvent.click(details);
+    expect(opener).not.toHaveBeenCalled();
+  });
+
+  it("opens the kept draft from anywhere on a stopped row", () => {
+    const { opener } = renderCard(RUNNING, "cancelled");
+    const card = screen.getByTestId("research-card");
+    const open = within(card).getByRole("button", { name: "Open draft: EU AI Act for SMEs" });
+    expect(within(card).getAllByRole("button").map((b) => b.getAttribute("aria-label") ?? b.textContent)).toEqual([
+      "Open draft: EU AI Act for SMEs",
+      "Details",
+    ]);
+    expect(within(card).getByText("Open draft")).toHaveAttribute("aria-hidden", "true");
+    fireEvent.click(within(card).getByRole("button", { name: "Details" }));
+    expect(opener).not.toHaveBeenCalled();
+    fireEvent.click(open);
     expect(opener).toHaveBeenCalledOnce();
   });
 

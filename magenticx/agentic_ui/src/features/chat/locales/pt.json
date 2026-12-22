@@ -1411,7 +1411,8 @@
       "deep": "Relatório de pesquisa aprofundada"
     },
     "open": "Abrir",
-    "openReportAria": "Abrir o relatório «{{title}}»",
+    "openReportAria": "Abrir relatório: {{title}}",
+    "openDraftAria": "Abrir rascunho: {{title}}",
     "detailsAria": "Detalhes de «{{title}}»",
     "flag": {
       "partial": "Parcial",

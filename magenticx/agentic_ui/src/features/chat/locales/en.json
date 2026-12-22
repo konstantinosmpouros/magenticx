@@ -1363,7 +1363,8 @@
       "deep": "Deep research report"
     },
     "open": "Open",
-    "openReportAria": "Open the report “{{title}}”",
+    "openReportAria": "Open report: {{title}}",
+    "openDraftAria": "Open draft: {{title}}",
     "detailsAria": "Details of “{{title}}”",
     "flag": {
       "partial": "Partial",

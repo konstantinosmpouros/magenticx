@@ -1363,7 +1363,8 @@
       "deep": "Αναφορά βαθιάς έρευνας"
     },
     "open": "Άνοιγμα",
-    "openReportAria": "Άνοιγμα της αναφοράς «{{title}}»",
+    "openReportAria": "Άνοιγμα αναφοράς: {{title}}",
+    "openDraftAria": "Άνοιγμα προσχεδίου: {{title}}",
     "detailsAria": "Λεπτομέρειες για «{{title}}»",
     "flag": {
       "partial": "Μερική",

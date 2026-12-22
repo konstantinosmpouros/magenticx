@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { startTransition, useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { CanvasDockAside } from "@/features/canvas/components/CanvasDock";
@@ -19,6 +19,12 @@ function chatColumn(): HTMLElement | null {
  *
  * `conversationKey` closes the panel when the conversation changes: its
  * content belongs to a message of the one that was open.
+ *
+ * A handover (canvas → panel, panel → canvas) must land in one commit, or the
+ * slot empties for a frame between the two and the chat widens and narrows
+ * again. The canvas lives in the URL, and the router applies a URL change as
+ * a transition; so the panel's side of a handover is a transition too, and
+ * React commits the two together.
  */
 export function useChatSideDock({
   conversationKey,
@@ -36,7 +42,7 @@ export function useChatSideDock({
     (id: string, anchor?: HTMLElement | null) =>
       keepInView(anchor, () => {
         closeCanvas();
-        setOpenId(id);
+        startTransition(() => setOpenId(id));
       }),
     [closeCanvas],
   );
@@ -50,8 +56,8 @@ export function useChatSideDock({
     [openId, t, onOpen, onClose],
   );
 
-  /** Run before the canvas opens: the canvas takes the slot. */
-  const yieldToCanvas = useCallback(() => setOpenId(null), []);
+  /** Run before the canvas opens: the canvas takes the slot (in the URL change's commit). */
+  const yieldToCanvas = useCallback(() => startTransition(() => setOpenId(null)), []);
   /** Closes the canvas, keeping the line being read in place as the chat widens. */
   const closeCanvasInPlace = useCallback(() => keepInView(readingAnchor(chatColumn()), closeCanvas), [closeCanvas]);
 

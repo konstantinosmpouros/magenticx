@@ -27,6 +27,7 @@ import { approvalResumeFields } from "@/features/chat/lib/approvalActions";
 import { CanvasOpenerContext, type CanvasOpener } from "@/features/chat/lib/canvasOpener";
 import { keepInView } from "@/features/chat/lib/keepInView";
 import { researchBlockOf } from "@/features/chat/lib/researchRuns";
+import { useCanvasRunSync } from "@/features/canvas/hooks/useCanvasRunSync";
 import { researchModeLabel } from "@/features/chat/lib/researchView";
 import { useChatSideDock } from "@/features/chat/hooks/useChatSideDock";
 import { useMcpToolOrigins } from "@/features/chat/hooks/useMcpToolOrigins";
@@ -230,6 +231,23 @@ export default function ChatView() {
     () => (canvasPath ? findCanvasFile(conversationMessages, canvasPath) : null),
     [conversationMessages, canvasPath],
   );
+  // The documents the live run presented (a research report, a presented .md):
+  // when one appears or the run ends, the canvas re-reads (`useCanvasRunSync`).
+  const runTimeline = activeConversationRun?.timeline ?? null;
+  const presentedPaths = useMemo(() => {
+    const paths: string[] = [];
+    for (const block of runTimeline?.blocks ?? []) {
+      if (block.kind === "artifact") paths.push(block.path);
+      if (block.kind === "research") paths.push(block.report?.documentPath ?? block.documentPath ?? "");
+    }
+    return paths.join("\n");
+  }, [runTimeline]);
+  const { capturePending } = useCanvasRunSync({
+    userId: userId || null,
+    conversationId: canvasConversationId,
+    busy: isCurrentConversationBusy,
+    documentPaths: presentedPaths,
+  });
   const { openFilePreview } = attachmentPreview;
   // The run writing the open document right now (plan 44 v2): its own
   // edit_file / write_file call on that path, from the live timeline. Kept
@@ -286,6 +304,7 @@ export default function ChatView() {
                 onAskAgent:
                   currentConversation?.id === canvasConversationId ? handleSendCanvasEdit : null,
                 runActive: isCurrentConversationBusy,
+                capturePending,
                 runBlockedReason,
                 agentWriting,
                 onSelectPath: canvas.switchTo,

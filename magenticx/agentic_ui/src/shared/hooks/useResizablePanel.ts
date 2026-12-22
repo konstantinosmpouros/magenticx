@@ -18,6 +18,14 @@ export interface ResizablePanelOptions {
   dockMinArea: number;
   /** The separator's accessible name. */
   label: string;
+  /**
+   * A width the panel shows instead of its own for now (px), e.g. the room it
+   * took over from another panel in the same slot; null for its own. A
+   * resize starts from it, and `onResize` tells the owner to let it go.
+   */
+  heldWidth?: number | null;
+  /** The user resized the panel (drag, keys, double-click). */
+  onResize?: () => void;
 }
 
 const KEY_STEP = 16;
@@ -42,7 +50,7 @@ function storedWidth(storageKey: string): number | null {
  * double-click to reset).
  */
 export function useResizablePanel(options: ResizablePanelOptions) {
-  const { storageKey, min, max: maxWidth, defaultWidth, siblingMin, dockMinArea, label } = options;
+  const { storageKey, min, max: maxWidth, defaultWidth, siblingMin, dockMinArea, label, heldWidth = null, onResize } = options;
   const areaRef = React.useRef<HTMLDivElement>(null);
   const [areaWidth, setAreaWidth] = React.useState<number | null>(null);
   // null: never dragged on this device, so the default applies.
@@ -66,7 +74,7 @@ export function useResizablePanel(options: ResizablePanelOptions) {
   );
   const fallback =
     typeof defaultWidth === "function" ? defaultWidth(areaWidth ?? maxWidth) : defaultWidth;
-  const width = clamp(preferred ?? fallback);
+  const width = clamp(heldWidth ?? preferred ?? fallback);
   const layout: ResizablePanelLayout =
     areaWidth !== null && areaWidth < dockMinArea ? "drawer" : "docked";
 
@@ -74,6 +82,7 @@ export function useResizablePanel(options: ResizablePanelOptions) {
     (value: number | null) => {
       const next = value === null ? null : clamp(value);
       setPreferred(next);
+      onResize?.();
       try {
         if (next === null) window.localStorage.removeItem(storageKey);
         else window.localStorage.setItem(storageKey, String(next));
@@ -81,7 +90,7 @@ export function useResizablePanel(options: ResizablePanelOptions) {
         // Storage off (private mode, quota): the width just isn't remembered.
       }
     },
-    [clamp, storageKey],
+    [clamp, storageKey, onResize],
   );
 
   // While dragging, the whole page shows the resize cursor and nothing gets text-selected.
@@ -114,7 +123,9 @@ export function useResizablePanel(options: ResizablePanelOptions) {
     onPointerMove: (event: React.PointerEvent<HTMLDivElement>) => {
       const start = drag.current;
       // The panel sits on the right: dragging its edge left widens it.
-      if (start) setPreferred(clamp(start.startWidth + start.startX - event.clientX));
+      if (!start) return;
+      setPreferred(clamp(start.startWidth + start.startX - event.clientX));
+      onResize?.();
     },
     onPointerUp: (event: React.PointerEvent<HTMLDivElement>) => {
       const start = drag.current;
