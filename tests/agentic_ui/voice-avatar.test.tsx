@@ -124,6 +124,9 @@ describe("the avatar in a call", () => {
     await act(async () => fireEvent.click(screen.getByRole("radio", { name: "Gala" })));
     expect(called("character")).toContain("gala");
     expect(JSON.parse(localStorage.getItem("mx_avatar")!).character).toBe("gala");
+    // no room beside the one on stage: the menu went away to show it
+    expect(screen.queryByRole("radio", { name: "Gala" })).toBeNull();
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Character: Gala. Change it" })));
     // the arrows choose the next one, as in any radio group
     await act(async () => fireEvent.keyDown(screen.getByRole("radio", { name: "Gala" }), { key: "ArrowRight" }));
     expect(screen.getByRole("radio", { name: "Pino" }).getAttribute("aria-checked")).toBe("true");
