@@ -98,6 +98,8 @@ _PROGRESS = {"searching": 0.12, "reading": 0.12, "writing": 0.85, "done": 1.0, "
 _READ_WORDS = ("extract", "crawl", "fetch", "read", "scrape", "map", "browse", "content", "page")
 _QUERY_KEYS = ("query", "q", "search_query", "queries", "question", "prompt", "text")
 _URL_KEYS = ("url", "urls", "link", "links", "href", "page", "website")
+#: Searches in a row the user's search server may leave unanswered before the run stops asking it.
+SEARCH_FAILURES_BEFORE_SWITCH = 2
 
 
 def gathering_kind(tool_name: str) -> str:
@@ -106,14 +108,14 @@ def gathering_kind(tool_name: str) -> str:
     return "read" if any(word in lowered for word in _READ_WORDS) else "search"
 
 
-def call_query(args: Mapping[str, Any]) -> str:
-    """The search text a call names (first query-like argument), cut for a log line."""
+def call_query(args: Mapping[str, Any], limit: int = 120) -> str:
+    """The search text a call names (first query-like argument), cut to ``limit`` (a log line by default)."""
     for key in _QUERY_KEYS:
         value = args.get(key)
         if isinstance(value, list):
             value = next((item for item in value if isinstance(item, str)), None)
         if isinstance(value, str) and value.strip():
-            return " ".join(value.split())[:120]
+            return " ".join(value.split())[:limit]
     return ""
 
 
@@ -161,6 +163,10 @@ class ResearchSession(BudgetedBuild):
     command: str = ""
     #: What the run searches with (``{kind: mcp | native, name}``), set by the agent; on the card.
     search_source: dict[str, str] | None = None
+    #: Searches in a row the user's server did not answer and the provider did (``SearchFallbackMiddleware``).
+    search_failures: int = 0
+    #: The run gave up on that server: every search goes to the provider's own search.
+    search_switched: bool = False
     #: ``research`` or ``deep``: the run's budget, from its command (``presets``).
     mode: str = DEFAULT_MODE
     max_sources: int = 25
@@ -300,6 +306,20 @@ class ResearchSession(BudgetedBuild):
             if new_sources and results:
                 text += f" · {new_sources} new"
         self.emit(stage if self.exhausted_by is None else "writing", text, kind=kind)
+
+    def search_answered(self) -> None:
+        """The user's search server answered: earlier failures were not its limit."""
+        self.search_failures = 0
+
+    def search_replaced(self, provider: str) -> None:
+        """The provider answered a search the user's server did not; past the limit, switch to it for good."""
+        self.search_failures += 1
+        if self.search_switched or self.search_failures < SEARCH_FAILURES_BEFORE_SWITCH:
+            return
+        server = (self.search_source or {}).get("name") or "The search server"
+        self.search_switched = True
+        self.search_source = {"kind": "native", "name": provider[:80]}
+        self.emit(text=f"{server} stopped answering · searching with {provider} from now on", force=True)
 
     # -- the plan ----------------------------------------------------------------
     def set_plan(self, title: str, questions: list[str], note: str = "") -> None:
@@ -572,6 +592,7 @@ __all__ = [
     "MAX_SESSIONS",
     "NOTE_TOOL_NAME",
     "PLAN_TOOL_NAME",
+    "SEARCH_FAILURES_BEFORE_SWITCH",
     "TERMINAL_TOOL_NAMES",
     "THROTTLE_SECONDS",
     "LedgerSource",

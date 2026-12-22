@@ -13,8 +13,10 @@ What it has, on purpose, is small:
   they have one; otherwise, when the run's model comes from a provider with a
   web search of its own (``native_search_adapter``: OpenAI, Anthropic), that
   provider's search as one ``web_search`` tool
-  (``harness.tools.native_web_search``). Never the model's choice and never
-  a message's. Bound with no approval gate: starting the plan is what
+  (``harness.tools.native_web_search``). When the user's server stops
+  answering mid-run, that same provider search takes over
+  (``harness.middlewares.search_fallback``). Never the model's choice and
+  never a message's. Bound with no approval gate: starting the plan is what
   approves the run's searches (plan 06 §12 Q3);
 * **its four card tools** (``harness.tools.deep_research``):
   ``research_clarify``, ``research_plan``, ``research_note``,
@@ -49,6 +51,7 @@ from harness.abstractions import DeepAgent
 from harness.filesystem.middleware import PlatformFilesystemMiddleware
 from harness.middlewares.build_budget import BuildBudgetMiddleware
 from harness.middlewares.research import ResearchLedgerMiddleware
+from harness.middlewares.search_fallback import SearchFallbackMiddleware
 from harness.models.errors import ProviderKeyMissing
 from harness.models.slots import ModelSlot
 from harness.models.providers import native_search_adapter
@@ -110,7 +113,7 @@ class DeepResearchAgent(DeepAgent):
         super().__init__(config=config)
         # Research keeps no memory of its own: every run starts from the question.
         self.use_memory = False
-        # The provider's own search, built once when the run has no MCP search (search_tools).
+        # The provider's own search, built once: the run's search, or the fallback of an MCP one.
         self._native_search: Any | None = None
 
     # -- models -------------------------------------------------------------
@@ -134,8 +137,10 @@ class DeepResearchAgent(DeepAgent):
 
     def native_search_tool(self) -> Any | None:
         """The provider's own ``web_search`` when the run has no MCP search and its model's provider has one."""
-        if self.mcp_search_tools():
-            return None
+        return None if self.mcp_search_tools() else self._provider_search()
+
+    def _provider_search(self) -> Any | None:
+        """The ``web_search`` of the run's model provider, whatever else the run has; ``None`` without one."""
         adapter = native_search_adapter(main_spec(self.model_overrides))
         if adapter is None:
             return None
@@ -166,6 +171,14 @@ class DeepResearchAgent(DeepAgent):
         adapter = native_search_adapter(main_spec(self.model_overrides)) if self.native_search_tool() else None
         return search_source(provider_name=adapter.name if adapter else None)
 
+    def search_fallback(self, session: ResearchSession) -> list[SearchFallbackMiddleware]:
+        """What takes over when the user's search server stops: the provider's search, if it has one."""
+        provider_search = self._provider_search() if self.mcp_search_tools() else None
+        if provider_search is None:
+            return []
+        adapter = native_search_adapter(main_spec(self.model_overrides))
+        return [SearchFallbackMiddleware(session, provider_search, adapter.name)]
+
     def research_session(self) -> ResearchSession:
         """The run's research session, bound to this run's search tools and files."""
         session = research_session_for(
@@ -176,7 +189,8 @@ class DeepResearchAgent(DeepAgent):
         # Only a run someone watches can pause on questions; a task never asks.
         session.can_ask = bool(self.interactive) and not self.async_task_id
         session.read_report = report_reader(self.conversation_files)
-        session.search_source = self.search_source()
+        if not session.search_switched:  # a later leg keeps the source the run moved to
+            session.search_source = self.search_source()
         return session
 
     # -- build ----------------------------------------------------------------
@@ -206,6 +220,7 @@ class DeepResearchAgent(DeepAgent):
         # _run_middleware puts before ToolErrorMiddleware); the budget is innermost, as for the builder.
         stack = self._run_middleware([
             files, ResearchLedgerMiddleware(session), self.tool_error_middleware(),
+            *self.search_fallback(session),
             summarizer,
             BuildBudgetMiddleware(session),
         ])

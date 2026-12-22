@@ -45,6 +45,8 @@ logger = get_logger(__name__)
 
 #: The tool's name: the one the research prompt and the citation reader know.
 NATIVE_SEARCH_TOOL_NAME = "web_search"
+#: Longest query one search takes.
+MAX_QUERY_CHARS = 400
 #: Most pages one search returns to the model.
 MAX_RESULTS = 10
 #: Longest snippet kept for one page (what the answer said about it).
@@ -71,7 +73,7 @@ _CLAIM_EDGES = " \t-*•,;"
 
 
 class NativeSearchInput(BaseModel):
-    query: str = Field(min_length=1, max_length=400, description="What to search the web for.")
+    query: str = Field(min_length=1, max_length=MAX_QUERY_CHARS, description="What to search the web for.")
 
 
 def _blocks(message: AIMessage) -> list[Mapping[str, Any]]:
@@ -207,6 +209,7 @@ def search_source(provider_name: str | None = None, mcp_servers: Iterable[str] =
 
 
 __all__ = [
+    "MAX_QUERY_CHARS",
     "MAX_RESULTS",
     "NATIVE_SEARCH_DESCRIPTION",
     "NATIVE_SEARCH_TOOL_NAME",
