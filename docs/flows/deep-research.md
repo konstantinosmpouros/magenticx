@@ -71,7 +71,7 @@ The two commands live in `magenticx/agents/harness/commands/builtin/research/COM
 
 ## Phase 2 — Before the research: the topic, questions if needed, a plan confirm
 
-Until the user starts a plan this is an ordinary conversation, over as many turns as it needs: **no card events** (`ResearchSession.quiet` until `plan_started`), no "Worked for" grouping of the questions (each `ask_user` record is its own block, kept in view by `workedRow`), no budget and no run counted. The pauses are ordinary `ask_user` interrupts (no new HITL type), raised by **session card tools**, so the plan confirm is machine-readable and never the model's. None asks about depth or the report's shape: the mode sets the budget, and the report follows what the user asked.
+Until the user starts a plan this is an ordinary conversation, over as many turns as it needs: **no card events** (`ResearchSession.quiet` until `plan_started`), a question still waiting shows on its own, and once answered, skipped or expired it is one of the answer's steps inside its "Worked for …" row, in its place in time (`workedRow`: a finished answer keeps no loose question rows; an answer that only asked gets one row with its questions in it), no budget and no run counted. The pauses are ordinary `ask_user` interrupts (no new HITL type), raised by **session card tools**, so the plan confirm is machine-readable and never the model's. None asks about depth or the report's shape: the mode sets the budget, and the report follows what the user asked.
 
 | Step | Tool | What the user sees | Who decides |
 | --- | --- | --- | --- |

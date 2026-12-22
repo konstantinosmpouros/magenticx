@@ -15,6 +15,7 @@ import {
   foldedDeliverables,
   formatWorkedDuration,
   groupHasRunningTask,
+  hasRowContent,
   groupWorkedDurationMs,
   splitWholeBlocks,
   splitWorkedBlocks,
@@ -619,5 +620,43 @@ describe("one row per answer group", () => {
       renderMember(head, { workedGroup: view });
       expect(screen.getByRole("button", { name: /Worked for 24s · Cancelled/ })).toBeInTheDocument();
     });
+  });
+});
+
+describe("the agent's questions and the Worked for row", () => {
+  // One `ask_user` question (or the research plan's Start / Narrow it / Change direction).
+  const asked = (status: "pending" | "approved" | "rejected") => ({
+    kind: "thinking" as const,
+    items: [{ kind: "hitl", status, questions: [{ id: "q1", question: "Start this research plan?" }] }],
+  });
+  const work = { kind: "thinking" as const, items: [{ kind: "tool" }] };
+  const answerText = { kind: "content" as const };
+  const report = { kind: "research" as const };
+
+  it("folds an answered or skipped question into the row, in its place in time", () => {
+    for (const status of ["approved", "rejected"] as const) {
+      const split = splitWorkedBlocks([work, asked(status), work, report, answerText], true);
+      expect(split).toEqual({ steps: [0, 1, 2], final: [3, 4] });
+    }
+  });
+
+  it("keeps only a question still waiting outside the row, until it is answered", () => {
+    const live = splitWorkedBlocks([work, asked("pending")]);
+    expect(live).toEqual({ steps: [0], final: [1] });
+    expect(splitWorkedBlocks([work, asked("approved"), work])).toEqual({ steps: [0, 1, 2], final: [] });
+  });
+
+  it("folds a question whose wait expired (the run ended) like an answered one", () => {
+    expect(splitWorkedBlocks([work, asked("pending"), answerText], true)).toEqual({ steps: [0, 1], final: [2] });
+  });
+
+  it("gives an answer that only asked one row with the question in it", () => {
+    expect(splitWorkedBlocks([asked("approved"), answerText], true)).toEqual({ steps: [0], final: [1] });
+  });
+
+  it("leaves no question standing alone between the work stretches of a folded answer", () => {
+    expect(splitWholeBlocks([asked("approved"), answerText], true).final).toEqual([]);
+    expect(hasRowContent([asked("approved"), answerText], false)).toBe(true);
+    expect(foldedDeliverables([work, asked("approved"), report, answerText], true)).toEqual([2]);
   });
 });

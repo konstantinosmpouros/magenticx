@@ -181,9 +181,16 @@ export function TimelineSequence({
   }, [renderBlocks]);
 
   const splits = Boolean(stepsFrame) || only !== undefined;
+  // Ended (or its pause expired): no question of it can still be waiting.
+  const settled = Boolean(timeline.terminalStatus) || timeline.pauseExpiredAfter !== undefined;
   const split = useMemo(
-    () => (!splits ? null : whole ? splitWholeBlocks(renderBlocks) : splitWorkedBlocks(renderBlocks)),
-    [splits, whole, renderBlocks],
+    () =>
+      !splits
+        ? null
+        : whole
+          ? splitWholeBlocks(renderBlocks, settled)
+          : splitWorkedBlocks(renderBlocks, settled),
+    [splits, whole, renderBlocks, settled],
   );
 
   let subagentIndex = -1;

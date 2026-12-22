@@ -40,24 +40,29 @@ const DELIVERABLE_KINDS: ReadonlySet<TimelineBlock["kind"]> = new Set([
 type SplitBlock = Pick<TimelineBlock, "kind"> & { items?: readonly unknown[] };
 
 /**
- * A block that is only the agent's questions to the user (`ask_user`) and
- * their answers: that is the conversation, not the agent's work, so it stays
- * in view like a deliverable and is never folded into the row.
+ * A block that is only questions to the user (`ask_user`, the research plan's
+ * Start / Narrow it / Change direction) still waiting for an answer: the user
+ * has to see it, so it stays in view. Answered, skipped or expired, it is one
+ * of the run's steps again and folds into the "Worked for …" row in its place
+ * in time — a finished answer keeps no loose question rows.
  */
-const isQuestionsOnly = (block: SplitBlock): boolean =>
+const isWaitingQuestion = (block: SplitBlock): boolean =>
   block.kind === "thinking" &&
   Boolean(block.items?.length) &&
   block.items!.every((item) => {
-    const entry = item as { kind?: string; questions?: unknown };
-    return entry.kind === "hitl" && Boolean(entry.questions);
+    const entry = item as { kind?: string; questions?: unknown; status?: string };
+    return entry.kind === "hitl" && Boolean(entry.questions) && entry.status === "pending";
   });
 
-/** Shown outside the row: what the run made, and its questions to the user. */
-const staysInView = (block: SplitBlock): boolean => DELIVERABLE_KINDS.has(block.kind) || isQuestionsOnly(block);
+/** Shown outside the row: what the run made, and a question still waiting for the user. */
+const staysInView = (block: SplitBlock, settled: boolean): boolean =>
+  DELIVERABLE_KINDS.has(block.kind) || (!settled && isWaitingQuestion(block));
 
-/** A thinking block with nothing in it shows nothing, so it is no step; nor is one of questions only. */
-const isStep = (block: SplitBlock): boolean =>
-  STEP_KINDS.has(block.kind) && !(block.kind === "thinking" && !block.items?.length) && !isQuestionsOnly(block);
+/** A thinking block with nothing in it shows nothing, so it is no step; nor is a waiting question. */
+const isStep = (block: SplitBlock, settled: boolean): boolean =>
+  STEP_KINDS.has(block.kind) &&
+  !(block.kind === "thinking" && !block.items?.length) &&
+  !(!settled && isWaitingQuestion(block));
 
 export type WorkedSplit = {
   /** Indexes of the blocks inside the row, in order. */
@@ -73,10 +78,10 @@ export type WorkedSplit = {
  * before the last step are lifted out, ahead of the answer, in their order.
  * Null when the answer has no step (no row).
  */
-export function splitWorkedBlocks(blocks: readonly SplitBlock[]): WorkedSplit | null {
+export function splitWorkedBlocks(blocks: readonly SplitBlock[], settled = false): WorkedSplit | null {
   let lastStep = -1;
   for (let i = blocks.length - 1; i >= 0; i -= 1) {
-    if (isStep(blocks[i])) {
+    if (isStep(blocks[i], settled)) {
       lastStep = i;
       break;
     }
@@ -85,7 +90,7 @@ export function splitWorkedBlocks(blocks: readonly SplitBlock[]): WorkedSplit | 
   const steps: number[] = [];
   const lifted: number[] = [];
   for (let i = 0; i <= lastStep; i += 1) {
-    (staysInView(blocks[i]) ? lifted : steps).push(i);
+    (staysInView(blocks[i], settled) ? lifted : steps).push(i);
   }
   const after = blocks.map((_, i) => i).slice(lastStep + 1);
   return { steps, final: [...lifted, ...after] };
@@ -95,10 +100,10 @@ export function splitWorkedBlocks(blocks: readonly SplitBlock[]): WorkedSplit | 
  * The split for a group member before the last one: all of it is progress
  * notes, so every block goes inside the row except its deliverables.
  */
-export function splitWholeBlocks(blocks: readonly SplitBlock[]): WorkedSplit {
+export function splitWholeBlocks(blocks: readonly SplitBlock[], settled = false): WorkedSplit {
   const steps: number[] = [];
   const final: number[] = [];
-  blocks.forEach((block, index) => (staysInView(block) ? final : steps).push(index));
+  blocks.forEach((block, index) => (staysInView(block, settled) ? final : steps).push(index));
   return { steps, final };
 }
 
@@ -113,12 +118,12 @@ export function splitWholeBlocks(blocks: readonly SplitBlock[]): WorkedSplit {
  * `blocks`, in order.
  */
 export function foldedDeliverables(blocks: readonly SplitBlock[], isTail: boolean): number[] {
-  if (!isTail) return splitWholeBlocks(blocks).final;
-  const split = splitWorkedBlocks(blocks);
+  if (!isTail) return splitWholeBlocks(blocks, true).final;
+  const split = splitWorkedBlocks(blocks, true);
   const shown = split ? split.final : blocks.map((_, index) => index);
   const leading: number[] = [];
   for (const index of shown) {
-    if (!staysInView(blocks[index])) break;
+    if (!staysInView(blocks[index], true)) break;
     leading.push(index);
   }
   return leading;
@@ -130,8 +135,8 @@ export function foldedDeliverables(blocks: readonly SplitBlock[], isTail: boolea
  */
 export function hasRowContent(blocks: readonly SplitBlock[], isTail: boolean): boolean {
   return isTail
-    ? splitWorkedBlocks(blocks) !== null
-    : blocks.some((block) => !staysInView(block));
+    ? splitWorkedBlocks(blocks, true) !== null
+    : blocks.some((block) => !staysInView(block, true));
 }
 
 export type WorkedDurationInput = {
