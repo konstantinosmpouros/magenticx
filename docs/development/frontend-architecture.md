@@ -804,6 +804,10 @@ passes it: [voice-mode.md](../flows/voice-mode.md#the-voice-body-the-avatar).
 
 The engine's own colours (fur, wood, sky) are artwork and stay in the engine; the
 theme gives the primary colour, the orb and light or dark (`stageColors.ts`).
+Once the chosen character is on stage, the other three are loaded and their
+materials built one by one while the page is idle, so changing character does not
+make it stand still. The bodies do not share every joint (Umbro has no mouth):
+`avatar-characters.test.ts` takes each real model through every state.
 A `Stage` is disposed with its canvas and gives its WebGL context back at once,
 since a browser keeps only a few. The models are our own, sculpted in Blender:
 joints and named materials only, no texture, animation or script inside. A new

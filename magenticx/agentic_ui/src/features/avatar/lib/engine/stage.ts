@@ -6,7 +6,7 @@
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 
-import { Avatar, type CharacterId } from "./avatar";
+import { Avatar, CHARACTERS, type CharacterId } from "./avatar";
 import type { EffectColors } from "./effects";
 import type { ItemKind } from "./items";
 import { artwork, type OrbArt } from "./materials";
@@ -58,6 +58,7 @@ export class Stage {
   private camera = new THREE.PerspectiveCamera(30, 1, 0.1, 60);
   private timer = new THREE.Timer();
   private cast = new Map<CharacterId, Promise<Avatar>>();
+  private gone = false;
   private wanted: CharacterId = "nubo";
   private looks: Partial<Record<CharacterId, Look>> = {};
   private art: OrbArt;
@@ -144,23 +145,54 @@ export class Stage {
     this.stop.push(() => cancelAnimationFrame(id));
   }
 
+  /** A character ready to be drawn, loaded once. One that failed is tried again the next time it is asked for. */
+  private bring(id: CharacterId): Promise<Avatar> {
+    const known = this.cast.get(id);
+    if (known) return known;
+    Avatar.layers = window.matchMedia("(pointer: coarse)").matches ? 20 : 32;
+    const coming = new Avatar(id, this.options.colors.effects)
+      .load(this.options.models[id], this.art)
+      .then(async (a) => {
+        a.wear(this.looks[id] ?? PLAIN);
+        await this.prepare(a);
+        return a;
+      });
+    this.cast.set(id, coming);
+    coming.catch(() => this.cast.delete(id));
+    return coming;
+  }
+  /**
+   * The graphics card builds the character's materials before it is shown;
+   * left to its first frame, the whole page would stand still meanwhile.
+   * (three's own compileAsync cannot be called off when the stage goes.)
+   */
+  private async prepare(a: Avatar) {
+    if (this.gone) return;
+    this.renderer.compile(a.group, this.camera, this.scene);
+    // `isReady` is three's own, only missing from its types
+    const made = [...(this.renderer.info.programs ?? [])] as unknown as { isReady(): boolean }[];
+    while (!this.gone && !made.every((program) => program.isReady()))
+      await new Promise((next) => window.setTimeout(next, 16));
+  }
+  /** The other characters, one by one while nothing else goes on: choosing one of them is then immediate. */
+  private async warm() {
+    for (const id of CHARACTERS) {
+      await new Promise<void>((next) => {
+        if (window.requestIdleCallback) window.requestIdleCallback(() => next(), { timeout: 2000 });
+        else window.setTimeout(next, 300);
+      });
+      if (this.gone) return;
+      await this.bring(id).catch(() => undefined);
+    }
+  }
+
   // -- the page's controls: the character
   async character(id: CharacterId) {
     this.wanted = id;
-    Avatar.layers = window.matchMedia("(pointer: coarse)").matches ? 20 : 32;
-    if (!this.cast.has(id))
-      this.cast.set(
-        id,
-        new Avatar(id, this.options.colors.effects)
-          .load(this.options.models[id], this.art)
-          .then((a) => {
-            a.wear(this.looks[id] ?? PLAIN);
-            return a;
-          }),
-      );
-    const next = await this.cast.get(id)!;
-    if (this.wanted !== id || this.avatar === next) return;
+    const next = await this.bring(id);
+    if (this.gone || this.wanted !== id || this.avatar === next) return;
     const old = this.avatar;
+    if (!old) void this.warm();
     if (old) {
       old.held = null;
       next.group.position.set(old.group.position.x, 0, old.group.position.z);
@@ -371,6 +403,7 @@ export class Stage {
   }
 
   dispose() {
+    this.gone = true;
     this.stop.forEach((f) => f());
     this.sounds.close();
     this.renderer.dispose();
