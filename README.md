@@ -118,7 +118,7 @@ The repository is split into focused services, each with its own implementation 
 | Code execution | `execute` in a throwaway gVisor box, approved per call (needs the sandbox sibling) | [sandboxed execution](docs/flows/sandboxed-execution.md) |
 | Automations | Scheduled tasks and workflows | [scheduled tasks](docs/flows/scheduled-tasks.md), [workflows](docs/flows/workflows.md) |
 | Memory | Per-(user, agent) memory with an inspector | [agent memory](docs/flows/agent-memory.md) |
-| Voice | Dictation, read aloud and realtime voice mode | [voice mode](docs/flows/voice-mode.md) |
+| Voice | Dictation, read aloud and realtime voice mode, with a pet or a 3D avatar in its own space | [voice mode](docs/flows/voice-mode.md) |
 | Sharing | Shared conversation snapshots and PDF export | [sharing](docs/flows/conversation-sharing.md) |
 | Account | Microsoft sign-in with account switching, a first-visit welcome and tour, preferences, usage analytics, data export, account deletion | [auth](docs/flows/authentication-and-session.md), [usage](docs/flows/usage-analytics.md), [export](docs/flows/data-export.md), [deletion](docs/flows/account-deletion.md) |
 

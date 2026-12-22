@@ -167,9 +167,28 @@ stateDiagram-v2
     error --> closed : close()
 ```
 
+### Two faces: Voice and Avatar
+
+The voice button always opens the same session. A **Voice / Avatar** switch at the top of the conversation area (`VoiceFaceSwitch`, in `ChatView`) changes only what the user sees while they talk: the session, the microphone, the run and the voice bar go on untouched. The choice is kept in this browser (`mx_voice_face`, `voiceFaceStorage.ts`) and the next session opens on it.
+
+### The voice body: the avatar
+
+`VoiceAvatarBody` shows a 3D character in its own space (`features/avatar`, see [frontend-architecture.md § The avatar](../development/frontend-architecture.md#the-avatar)). The space fills the area below the header and goes on behind the voice bar; it is told how much the bar covers, so the character stands above it. What the session tells it:
+
+| From the session | What the avatar does |
+| --- | --- |
+| `status`, `muted` (`avatarStateForVoice()`) | connecting: wakes up · listening: comes to the front and listens · thinking · speaking · error: sad · muted: left to itself (it strolls, sits, plays) |
+| the live level (`useVoiceLevel`'s `onLevel`) | its mouth, eyes or orb follow the reply; its ears the microphone |
+| `readCaption()` (`useSpokenCaption`) | the words being said, a line or two at a time, in a cloud over its head |
+| `heard` | what the user last said, shown while it answers |
+
+**The words follow the voice by time.** Neither voice says where in the text it is, so `createCaptionTrack()` (`features/voice/lib/captions.ts`) works it out: each piece starts when its sound does and its letters are spread over its length. That length is the audio file's (standard voice) or the realtime model's own count of audio tokens in `response.done` (one token is 50 ms); until it is known, a usual reading speed stands in, and a length that cannot be right is ignored. The cloud is hidden from screen readers: the answer is already spoken and written in the chat.
+
+The space and three.js are a chunk of their own (about 230 KB compressed), asked for when the pointer reaches the switch, or when a session opens on the avatar. If it cannot load, that section says so and offers to try again; the call goes on. Without WebGL a picture of the character stands in; under reduced motion it holds still.
+
 ### The voice body: the pet
 
-While voice mode is open, the conversation area shows `VoiceModeBody`: the assistant's pet (`shared/ui/companion.tsx`, the Fluid Orb with a face, its liquid calmed behind the face) with its halo, then the status, the agent's name and its description.
+On the Voice face, the conversation area shows `VoiceModeBody`: the assistant's pet (`shared/ui/companion.tsx`, the Fluid Orb with a face, its liquid calmed behind the face) with its halo, then the status, the agent's name and its description.
 
 | Session | Pet state | What it does |
 | --- | --- | --- |
@@ -308,6 +327,9 @@ Dictation, read-aloud and voice mode's hearing and speaking run on the **user's 
 | Voice mode routes (bridge) | [magenticx/dialogue_bridge/router/inference/voice_agent.py](../../magenticx/dialogue_bridge/router/inference/voice_agent.py), [engine/inference/voice_agent.py](../../magenticx/dialogue_bridge/engine/inference/voice_agent.py) | `transcribeVoiceTurn()`, `speakVoiceAnswer()`; `transcribe_turn()`, `speak()` |
 | Voice body (the pet) | [magenticx/agentic_ui/src/features/voice/components/VoiceModeBody.tsx](../../magenticx/agentic_ui/src/features/voice/components/VoiceModeBody.tsx) | `VoiceModeBody` |
 | Pet state for a session status | [magenticx/agentic_ui/src/features/voice/lib/voicePet.ts](../../magenticx/agentic_ui/src/features/voice/lib/voicePet.ts) | `petStateForVoice()` |
+| Voice / Avatar switch | [magenticx/agentic_ui/src/features/voice/components/VoiceFaceSwitch.tsx](../../magenticx/agentic_ui/src/features/voice/components/VoiceFaceSwitch.tsx) | `VoiceFaceSwitch`, `useVoiceFace()`, `voiceFaceStorage.ts` |
+| Voice body (the avatar) | [magenticx/agentic_ui/src/features/voice/components/VoiceAvatarBody.tsx](../../magenticx/agentic_ui/src/features/voice/components/VoiceAvatarBody.tsx) | `VoiceAvatarBody`, `avatarStateForVoice()` |
+| The words being said | [magenticx/agentic_ui/src/features/voice/lib/captions.ts](../../magenticx/agentic_ui/src/features/voice/lib/captions.ts) | `createCaptionTrack()`, `captionLines()` |
 | Live sound level | [magenticx/agentic_ui/src/features/voice/hooks/useVoiceLevel.ts](../../magenticx/agentic_ui/src/features/voice/hooks/useVoiceLevel.ts) | `useVoiceLevel()` |
 | Voice mode chat hook | [magenticx/agentic_ui/src/features/voice/hooks/useChatVoiceMode.ts](../../magenticx/agentic_ui/src/features/voice/hooks/useChatVoiceMode.ts) | `handleStartVoiceMode()` |
 | Voice mode status type | [magenticx/agentic_ui/src/shared/lib/types/](../../magenticx/agentic_ui/src/shared/lib/types/) | `VoiceModeStatus` |
