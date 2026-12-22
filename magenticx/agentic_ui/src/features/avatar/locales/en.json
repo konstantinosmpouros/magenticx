@@ -1,0 +1,105 @@
+{
+  "stage": {
+    "label": "{{name}} in its space",
+    "no3d": "This device can't show 3D, so here is a picture."
+  },
+  "character": {
+    "label": "Character",
+    "wardrobe": "Wardrobe"
+  },
+  "wardrobe": {
+    "hat": "Hat",
+    "glasses": "Glasses",
+    "color": "Color",
+    "colorNumber": "Color {{number}}",
+    "hats": {
+      "none": "None",
+      "cap": "Cap",
+      "beanie": "Beanie",
+      "top": "Top hat"
+    },
+    "glassesKinds": {
+      "none": "None",
+      "round": "Round",
+      "sun": "Sunglasses"
+    }
+  },
+  "space": {
+    "pick": "Places",
+    "build": "Arrange the space",
+    "toNight": "Make it night",
+    "toDay": "Make it day",
+    "names": {
+      "room": "Room",
+      "garden": "Garden",
+      "beach": "Beach",
+      "snow": "Snow",
+      "space": "Space",
+      "sea": "Seabed",
+      "roof": "Rooftop",
+      "study": "Study"
+    }
+  },
+  "moves": {
+    "label": "Moves",
+    "wave": "Wave",
+    "yes": "Nod yes",
+    "no": "Shake its head",
+    "happy": "Be happy",
+    "thinking": "Think",
+    "sad": "Be sad",
+    "dance": "Dance",
+    "sleeping": "Rest"
+  },
+  "sound": {
+    "on": "Sounds are on",
+    "off": "Sounds are off"
+  },
+  "build": {
+    "hint": "Tap to add, drag to move",
+    "reset": "Start over",
+    "done": "Done",
+    "add": "Add: {{item}}",
+    "turnLeft": "Turn left",
+    "turnRight": "Turn right",
+    "smaller": "Smaller",
+    "bigger": "Bigger",
+    "remove": "Remove: {{item}}"
+  },
+  "items": {
+    "pouf": "Pouf",
+    "sofa": "Sofa",
+    "lamp": "Lamp",
+    "plant": "Plant",
+    "radio": "Radio",
+    "ball": "Ball",
+    "bench": "Bench",
+    "tree": "Tree",
+    "fire": "Campfire",
+    "flowers": "Flowers",
+    "log": "Log",
+    "palm": "Palm tree",
+    "umbrella": "Umbrella",
+    "deckchair": "Deckchair",
+    "castle": "Sandcastle",
+    "beachball": "Beach ball",
+    "rocket": "Rocket",
+    "flag": "Flag",
+    "crystal": "Crystal",
+    "pine": "Fir tree",
+    "gift": "Gift",
+    "igloo": "Igloo",
+    "snowball": "Snowball",
+    "sled": "Sled",
+    "coral": "Coral",
+    "seaweed": "Seaweed",
+    "shell": "Shell",
+    "chest": "Treasure",
+    "neon": "Neon sign",
+    "telescope": "Telescope",
+    "bulbs": "String lights",
+    "desk": "Desk",
+    "shelf": "Bookcase",
+    "armchair": "Armchair"
+  }
+}

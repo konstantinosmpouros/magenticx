@@ -48,7 +48,8 @@ export function put(
 ) {
   const m = new THREE.Mesh(geo, typeof mat === "string" ? skin(mat) : mat);
   m.position.set(...at);
-  typeof size === "number" ? m.scale.setScalar(size) : m.scale.set(...size);
+  if (typeof size === "number") m.scale.setScalar(size);
+  else m.scale.set(...size);
   m.rotation.set(...turn);
   m.castShadow = m.receiveShadow = true;
   parent.add(m);
@@ -101,7 +102,8 @@ export function star(points: number, r0: number, r1: number) {
   for (let i = 0; i < points * 2; i++) {
     const a = (i / (points * 2)) * Math.PI * 2 + Math.PI / 2,
       r = i % 2 ? r1 : r0;
-    i ? s.lineTo(Math.cos(a) * r, Math.sin(a) * r) : s.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+    if (i) s.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+    else s.moveTo(Math.cos(a) * r, Math.sin(a) * r);
   }
   s.closePath();
   return s;

@@ -1,0 +1,105 @@
+{
+  "stage": {
+    "label": "{{name}} in seinem Raum",
+    "no3d": "Dieses Gerät kann kein 3D anzeigen, daher sehen Sie ein Bild."
+  },
+  "character": {
+    "label": "Figur",
+    "wardrobe": "Garderobe"
+  },
+  "wardrobe": {
+    "hat": "Hut",
+    "glasses": "Brille",
+    "color": "Farbe",
+    "colorNumber": "Farbe {{number}}",
+    "hats": {
+      "none": "Keiner",
+      "cap": "Kappe",
+      "beanie": "Mütze",
+      "top": "Zylinder"
+    },
+    "glassesKinds": {
+      "none": "Keine",
+      "round": "Rund",
+      "sun": "Sonnenbrille"
+    }
+  },
+  "space": {
+    "pick": "Orte",
+    "build": "Raum einrichten",
+    "toNight": "Nacht werden lassen",
+    "toDay": "Tag werden lassen",
+    "names": {
+      "room": "Zimmer",
+      "garden": "Garten",
+      "beach": "Strand",
+      "snow": "Schnee",
+      "space": "Weltraum",
+      "sea": "Meeresgrund",
+      "roof": "Dachterrasse",
+      "study": "Arbeitszimmer"
+    }
+  },
+  "moves": {
+    "label": "Bewegungen",
+    "wave": "Winken",
+    "yes": "Nicken",
+    "no": "Kopf schütteln",
+    "happy": "Sich freuen",
+    "thinking": "Nachdenken",
+    "sad": "Traurig sein",
+    "dance": "Tanzen",
+    "sleeping": "Ausruhen"
+  },
+  "sound": {
+    "on": "Geräusche sind an",
+    "off": "Geräusche sind aus"
+  },
+  "build": {
+    "hint": "Tippen zum Hinzufügen, ziehen zum Verschieben",
+    "reset": "Von vorn beginnen",
+    "done": "Fertig",
+    "add": "Hinzufügen: {{item}}",
+    "turnLeft": "Nach links drehen",
+    "turnRight": "Nach rechts drehen",
+    "smaller": "Kleiner",
+    "bigger": "Größer",
+    "remove": "Entfernen: {{item}}"
+  },
+  "items": {
+    "pouf": "Sitzkissen",
+    "sofa": "Sofa",
+    "lamp": "Lampe",
+    "plant": "Pflanze",
+    "radio": "Radio",
+    "ball": "Ball",
+    "bench": "Bank",
+    "tree": "Baum",
+    "fire": "Lagerfeuer",
+    "flowers": "Blumen",
+    "log": "Baumstamm",
+    "palm": "Palme",
+    "umbrella": "Sonnenschirm",
+    "deckchair": "Liegestuhl",
+    "castle": "Sandburg",
+    "beachball": "Strandball",
+    "rocket": "Rakete",
+    "flag": "Flagge",
+    "crystal": "Kristall",
+    "pine": "Tanne",
+    "gift": "Geschenk",
+    "igloo": "Iglu",
+    "snowball": "Schneeball",
+    "sled": "Schlitten",
+    "coral": "Koralle",
+    "seaweed": "Seegras",
+    "shell": "Muschel",
+    "chest": "Schatz",
+    "neon": "Leuchtschild",
+    "telescope": "Teleskop",
+    "bulbs": "Lichterkette",
+    "desk": "Schreibtisch",
+    "shelf": "Bücherregal",
+    "armchair": "Sessel"
+  }
+}

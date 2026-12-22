@@ -45,6 +45,7 @@
 @import "./styles/premium-surface.css";
 @import "./styles/base.css";
 @import "./styles/voice-transitions.css";
+@import "./styles/avatar.css";
 @import "./styles/skeleton.css";
 @import "./styles/toast.css";
 @import "./styles/markdown.css";

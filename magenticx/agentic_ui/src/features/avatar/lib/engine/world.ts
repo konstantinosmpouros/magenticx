@@ -39,7 +39,8 @@ export type Item = {
 
 const damp = THREE.MathUtils.damp;
 const WALK = FLOOR - 0.75;
-const MAX = 22;
+/** The most things a space holds. */
+export const MAX_ITEMS = 22;
 
 export class World {
   readonly group = new THREE.Group();
@@ -234,7 +235,7 @@ export class World {
     return it;
   }
   get full() {
-    return this.items.length >= MAX;
+    return this.items.length >= MAX_ITEMS;
   }
   add(kind: ItemKind) {
     if (this.full) return null;

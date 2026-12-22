@@ -18,6 +18,7 @@ import { World, type Item, type RoomColors } from "./world";
 
 const damp = THREE.MathUtils.damp;
 const NAP_AFTER = 60; // seconds alone before it falls asleep
+const WAKE_LEVEL = 0.2; // how loud a voice wakes it
 /** The character hangs with its middle under the pointer. */
 const WAIST = 1.1;
 const UP = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
@@ -63,6 +64,10 @@ export class Stage {
   private orbUrl: string;
 
   private asked: AvatarState = "idle"; // the page's state
+  /** Nothing it has to say or work out: it may play. */
+  private get free() {
+    return this.asked === "idle" || this.asked === "listening";
+  }
   private act: { state: AvatarState; until: number } | null = null; // its own, only while idle
   private level = 0;
   private pretend = false;
@@ -183,7 +188,7 @@ export class Stage {
       });
     };
     this.sounds.play("pop");
-    if (this.asked === "idle") this.emote("wave");
+    if (this.free) this.emote("wave");
   }
   wear(id: CharacterId, look: Look) {
     this.looks[id] = look;
@@ -453,7 +458,9 @@ export class Stage {
       a.setState("carried");
       return;
     }
-    if (this.asked !== "idle") {
+    // Answering comes before anything else. Listening does not: through most of a call it
+    // listens, and it still plays when the user touches something or asks for a move.
+    if (this.asked !== "idle" && !this.free) {
       a.setState(this.asked);
       return;
     }
@@ -463,11 +470,13 @@ export class Stage {
       a.setState(this.act.state);
       return;
     }
+    if (this.asleep && this.asked === "listening" && this.level > WAKE_LEVEL) this.asleep = false;
     if (this.asleep) {
       a.setState("sleeping");
       return;
     }
-    a.setState("idle");
+    a.setState(this.asked);
+    if (this.asked === "listening" && !this.chasing) return;
     this.alone += dt;
     if (this.chasing) {
       this.follow(a);
@@ -619,7 +628,7 @@ export class Stage {
         d = Math.hypot(dx, dz) || 1,
         need = a.radius * 0.8 + r;
       if (d > need || b.y > a.top) continue;
-      const c = this.chasing?.ball === it && this.asked === "idle" ? this.chasing : null;
+      const c = this.chasing?.ball === it && this.free ? this.chasing : null;
       const force = c ? 3.6 : a.walk > 0.2 ? 1.5 : 0.6;
       // a kick goes roughly back to the middle, so the game stays on the ground
       const way = Math.atan2(dx, dz),
@@ -647,7 +656,7 @@ export class Stage {
     if (p?.moved && p.what && p.what !== "avatar")
       return this.watch.copy(p.what.root.position).setY(p.what.root.position.y + 0.5);
     if (this.chasing) return this.chasing.ball.root.position;
-    if (this.gazeAt && this.now < this.gazeAt.until && this.asked === "idle")
+    if (this.gazeAt && this.now < this.gazeAt.until && this.free)
       return this.watch.copy(this.gazeAt.item.root.position).setY(1);
     if (a.walk > 0.25) return null;
     if (this.selected) return this.watch.copy(this.selected.root.position).setY(0.6);
@@ -854,8 +863,7 @@ export class Stage {
       else v.set(0, 0, 0);
       this.world.drop(it, v);
       this.sounds.play(it.def.roll ? "whoosh" : "land");
-      if (it.def.roll && !this.editing && v.length() > 1.4 && this.asked === "idle")
-        this.chase(it, 1);
+      if (it.def.roll && !this.editing && v.length() > 1.4 && this.free) this.chase(it, 1);
       return;
     }
     const a = this.avatar!,
@@ -902,7 +910,7 @@ export class Stage {
       this.asleep = false;
       this.chasing = null;
       // a touch gets a small answer: a look, a nod, a greeting
-      if (this.asked === "idle")
+      if (this.free)
         this.act = {
           state: (["yes", "happy", "wave"] as const)[this.pokes++ % 3],
           until: this.now + 1.6,
@@ -917,7 +925,7 @@ export class Stage {
         const away = what.root.position.clone().sub(this.camera.position).setY(0).normalize();
         what.v.set(away.x * 3 + (Math.random() - 0.5) * 2, 2.4, away.z * 3);
       }
-      if (this.asked === "idle") {
+      if (this.free) {
         this.act = null;
         this.use(what, true);
       }

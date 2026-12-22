@@ -1,0 +1,105 @@
+{
+  "stage": {
+    "label": "{{name}} no seu espaço",
+    "no3d": "Este dispositivo não consegue mostrar 3D, então aqui está uma imagem."
+  },
+  "character": {
+    "label": "Personagem",
+    "wardrobe": "Guarda-roupa"
+  },
+  "wardrobe": {
+    "hat": "Chapéu",
+    "glasses": "Óculos",
+    "color": "Cor",
+    "colorNumber": "Cor {{number}}",
+    "hats": {
+      "none": "Nenhum",
+      "cap": "Boné",
+      "beanie": "Gorro",
+      "top": "Cartola"
+    },
+    "glassesKinds": {
+      "none": "Nenhum",
+      "round": "Redondos",
+      "sun": "De sol"
+    }
+  },
+  "space": {
+    "pick": "Lugares",
+    "build": "Organizar o espaço",
+    "toNight": "Fazer anoitecer",
+    "toDay": "Fazer amanhecer",
+    "names": {
+      "room": "Quarto",
+      "garden": "Jardim",
+      "beach": "Praia",
+      "snow": "Neve",
+      "space": "Espaço",
+      "sea": "Fundo do mar",
+      "roof": "Terraço",
+      "study": "Escritório"
+    }
+  },
+  "moves": {
+    "label": "Movimentos",
+    "wave": "Acenar",
+    "yes": "Dizer que sim",
+    "no": "Dizer que não",
+    "happy": "Alegrar-se",
+    "thinking": "Pensar",
+    "sad": "Ficar triste",
+    "dance": "Dançar",
+    "sleeping": "Descansar"
+  },
+  "sound": {
+    "on": "Os sons estão ativados",
+    "off": "Os sons estão desativados"
+  },
+  "build": {
+    "hint": "Toque para adicionar, arraste para mover",
+    "reset": "Recomeçar",
+    "done": "Concluir",
+    "add": "Adicionar: {{item}}",
+    "turnLeft": "Girar para a esquerda",
+    "turnRight": "Girar para a direita",
+    "smaller": "Menor",
+    "bigger": "Maior",
+    "remove": "Remover: {{item}}"
+  },
+  "items": {
+    "pouf": "Pufe",
+    "sofa": "Sofá",
+    "lamp": "Luminária",
+    "plant": "Planta",
+    "radio": "Rádio",
+    "ball": "Bola",
+    "bench": "Banco",
+    "tree": "Árvore",
+    "fire": "Fogueira",
+    "flowers": "Flores",
+    "log": "Tronco",
+    "palm": "Palmeira",
+    "umbrella": "Guarda-sol",
+    "deckchair": "Espreguiçadeira",
+    "castle": "Castelo de areia",
+    "beachball": "Bola de praia",
+    "rocket": "Foguete",
+    "flag": "Bandeira",
+    "crystal": "Cristal",
+    "pine": "Pinheiro",
+    "gift": "Presente",
+    "igloo": "Iglu",
+    "snowball": "Bola de neve",
+    "sled": "Trenó",
+    "coral": "Coral",
+    "seaweed": "Algas",
+    "shell": "Concha",
+    "chest": "Tesouro",
+    "neon": "Letreiro luminoso",
+    "telescope": "Telescópio",
+    "bulbs": "Cordão de luzes",
+    "desk": "Escrivaninha",
+    "shelf": "Estante",
+    "armchair": "Poltrona"
+  }
+}

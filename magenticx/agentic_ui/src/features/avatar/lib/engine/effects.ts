@@ -212,7 +212,8 @@ function letterZ() {
     [0.38, 0.62],
     [-1, 0.62],
   ].entries())
-    i ? s.lineTo(x * 0.1, y * 0.12) : s.moveTo(x * 0.1, y * 0.12);
+    if (i) s.lineTo(x * 0.1, y * 0.12);
+    else s.moveTo(x * 0.1, y * 0.12);
   s.closePath();
   const g = new THREE.ExtrudeGeometry(s, {
     depth: 0.02,
