@@ -38,7 +38,9 @@ import type {
   TooltipTrigger as TooltipTriggerComponent,
 } from "@/shared/ui/tooltip";
 import type { Textarea as TextareaComponent } from "@/shared/ui/textarea";
-import { usePanelMotion } from "@/shared/lib/motion/panels";
+import { EASE_ENTER, EASE_EXIT, usePanelMotion } from "@/shared/lib/motion/panels";
+import { composerFolds } from "@/features/chat/lib/composerLayout";
+import { cn } from "@/shared/lib/utils";
 export type { DictationStatus };
 export type ChatInputMode = "chat" | "voice";
 
@@ -109,6 +111,8 @@ export type ChatInputBarProps = {
    * background task's approval prompt (plan 41).
    */
   composerNotices?: React.ReactNode;
+  /** A message is queued behind the running answer: the composer stays open (two rows). */
+  hasQueuedMessage?: boolean;
   /**
    * Why the agent cannot run on the user's providers (plan 47), or null: a
    * draft is kept but not sent (button and Enter); the banner in
@@ -200,6 +204,7 @@ export function ChatInputBar(props: ChatInputBarProps) {
     handleStopStreaming,
     canQueueWhileStreaming = false,
     composerNotices = null,
+    hasQueuedMessage = false,
     sendBlockedReason = null,
     dictationUnavailableReason = null,
     voiceUnavailableReason = null,
@@ -707,6 +712,64 @@ export function ChatInputBar(props: ChatInputBarProps) {
     if (value) setWaveForeground(value);
   }, [isInDictationMode]);
 
+  // One row or two (`composerFolds`): idle, the composer is "+", the
+  // placeholder and mic + send on one line; focus, text, an attachment, a mode
+  // chip, a queued message, an open menu or dictation give it today's two rows.
+  // The same elements move between the two (a grid whose areas change, each
+  // part a framer `layout` node), so focus and the textarea are never remounted.
+  const composerShellRef = React.useRef<HTMLDivElement>(null);
+  const [composerFocused, setComposerFocused] = React.useState(false);
+  const [imeComposing, setImeComposing] = React.useState(false);
+  const [plusMenuOpen, setPlusMenuOpen] = React.useState(false);
+  React.useEffect(() => {
+    // Focus inside the composer, or in a menu or popover it opened (Radix
+    // renders those in a portal), keeps it open; focus anywhere else folds it.
+    const onFocusIn = (event: FocusEvent) => {
+      const target = event.target instanceof Element ? event.target : null;
+      if (target && composerShellRef.current?.contains(target)) setComposerFocused(true);
+      else if (!target?.closest("[data-radix-popper-content-wrapper]")) setComposerFocused(false);
+    };
+    const onFocusOut = (event: FocusEvent) => {
+      // Focus going nowhere (a click on the page): fold, unless it stays inside.
+      if (event.relatedTarget === null && composerShellRef.current?.contains(event.target as Node)) {
+        setComposerFocused(false);
+      }
+    };
+    document.addEventListener("focusin", onFocusIn);
+    document.addEventListener("focusout", onFocusOut);
+    return () => {
+      document.removeEventListener("focusin", onFocusIn);
+      document.removeEventListener("focusout", onFocusOut);
+    };
+  }, []);
+  const folded = composerFolds({
+    draft: currentMessage,
+    attachmentCount: attachments.length,
+    hasModeChip: Boolean(agentMode),
+    hasQueued: hasQueuedMessage,
+    focused: composerFocused,
+    menuOpen: plusMenuOpen || Boolean(slash?.open),
+    dictating: dictationStatus !== "idle",
+    composing: imeComposing,
+    isNewChat: isMessagesEmpty,
+  });
+  // ~220 ms out, quicker back in; reduced motion: an instant switch.
+  const foldTransition: Transition = prefersReducedMotion
+    ? { duration: 0 }
+    : folded
+      ? { duration: 0.16, ease: EASE_EXIT }
+      : { duration: 0.22, ease: EASE_ENTER };
+  const foldLayout = prefersReducedMotion ? false : true;
+  // Folded, the text is one line (a long placeholder is cut, never wrapped);
+  // open, it wraps again: size the textarea to what it now holds.
+  React.useLayoutEffect(() => {
+    const textarea = textareaRef.current;
+    if (!textarea) return;
+    textarea.style.height = "auto";
+    const nextHeight = Math.min(textarea.scrollHeight, textareaMaxHeight);
+    textarea.style.height = `${Math.max(nextHeight, MIN_TEXTAREA_HEIGHT)}px`;
+  }, [folded, textareaRef, textareaMaxHeight]);
+
   const isCancelDisabled = isDictationSubmitting;
   const confirmButtonDisabled = (!isRecordingInProgress && !recordedBlob) || isDictationSubmitting;
 
@@ -966,14 +1029,48 @@ export function ChatInputBar(props: ChatInputBarProps) {
                       busy and private states for the moving light
                       (styles/composer.css). */}
                   <div
+                    ref={composerShellRef}
                     className="composer-shell z-20"
                     data-tour="composer"
                     data-busy={Boolean(isStreaming || thinkingActive)}
                     data-private={isPrivateMode}
+                    data-folded={folded}
+                    data-testid="composer-shell"
                   >
-                  <div aria-hidden className="composer-glow" />
-                  <div aria-hidden className="composer-ring" />
-                  <div ref={composerSurfaceRef} className="composer-surface px-3 pt-3 pb-1">
+                  {/* The card, its halo and its hairline change size together
+                      (framer `layout`: a transform, only when the fold flips). */}
+                  <motion.div
+                    aria-hidden
+                    className="composer-glow"
+                    layout={foldLayout}
+                    layoutDependency={folded}
+                    transition={foldTransition}
+                    style={{ borderRadius: 28 }}
+                  />
+                  <motion.div
+                    aria-hidden
+                    className="composer-ring"
+                    layout={foldLayout}
+                    layoutDependency={folded}
+                    transition={foldTransition}
+                    style={{ borderRadius: 28 }}
+                  />
+                  <motion.div
+                    ref={composerSurfaceRef}
+                    className={cn("composer-surface", folded ? "px-2 py-1" : "px-3 pt-3 pb-1")}
+                    layout={foldLayout}
+                    layoutDependency={folded}
+                    transition={foldTransition}
+                    style={{ borderRadius: 28 }}
+                    onMouseDown={(event) => {
+                      // A press on the card's own surface (not a control) goes to the
+                      // text, as on Claude.ai: the bar opens instead of losing focus.
+                      const target = event.target as HTMLElement;
+                      if (target.closest("button, a, input, textarea, [role='button'], [role='menu']")) return;
+                      event.preventDefault();
+                      textareaRef.current?.focus();
+                    }}
+                  >
                     <div className="flex flex-col">
                       <div
                         className={`transition-all duration-200 overflow-hidden ${attachments.length ? "mb-4 opacity-100" : "mb-0 opacity-0"}`}
@@ -1050,8 +1147,34 @@ export function ChatInputBar(props: ChatInputBarProps) {
                         )}
                       </div>
 
+                      {/* One row (folded): "+", the text, mic + send. Two rows: the
+                          text on top, the controls under it. The same three parts
+                          in a grid whose areas change; each glides to its place. */}
+                      <div
+                        className="grid items-center"
+                        data-testid="composer-grid"
+                        style={
+                          folded
+                            ? {
+                                gridTemplateColumns: "auto minmax(0, 1fr) auto",
+                                gridTemplateAreas: '"left text right"',
+                                columnGap: 4,
+                              }
+                            : {
+                                gridTemplateColumns: "minmax(0, 1fr) auto",
+                                gridTemplateAreas: '"text text" "left right"',
+                                columnGap: 12,
+                              }
+                        }
+                      >
                       {/* Text Input Area */}
-                      <div className="relative w-full">
+                      <motion.div
+                        className="relative w-full min-w-0"
+                        style={{ gridArea: "text" }}
+                        layout={foldLayout ? "position" : false}
+                        layoutDependency={folded}
+                        transition={foldTransition}
+                      >
                         {draftCommand && dictationStatus === "idle" ? (
                           <DraftHighlight
                             ref={draftMirrorRef}
@@ -1080,8 +1203,21 @@ export function ChatInputBar(props: ChatInputBarProps) {
                             placeholder={messagePlaceholder}
                             aria-expanded={slash?.open ?? undefined}
                             aria-controls={slash?.open ? "slash-command-menu" : undefined}
+                            onCompositionStart={() => setImeComposing(true)}
+                            onCompositionEnd={() => setImeComposing(false)}
                             onKeyDown={(e: any) => {
                               if (slash?.onKeyDown(e)) return;
+                              // Esc on an empty bar puts it away: blurred, it folds to one row.
+                              if (
+                                e.key === "Escape" &&
+                                !currentMessage &&
+                                attachments.length === 0 &&
+                                !agentMode &&
+                                !isMessagesEmpty
+                              ) {
+                                e.currentTarget.blur();
+                                return;
+                              }
                               // Backspace with nothing left to delete leaves the agent mode,
                               // as it removes ChatGPT's Deep Research chip.
                               if (
@@ -1119,7 +1255,9 @@ export function ChatInputBar(props: ChatInputBarProps) {
                                 submitDraft();
                               }
                             }}
-                            className={`relative bg-transparent border-0 focus:ring-0 focus-visible:ring-0 focus-visible:ring-offset-0 focus:outline-none min-h-[48px] text-base px-4 py-3 resize-none overflow-y-auto placeholder:text-muted-foreground w-full ${
+                            className={`relative bg-transparent border-0 focus:ring-0 focus-visible:ring-0 focus-visible:ring-offset-0 focus:outline-none min-h-[48px] text-base py-3 resize-none overflow-y-auto placeholder:text-muted-foreground w-full ${
+                              folded ? "overflow-hidden whitespace-nowrap px-2 placeholder:text-ellipsis" : "px-4"
+                            } ${
                               // With a command present the mirror below draws the text;
                               // the textarea keeps the caret and the selection.
                               draftCommand ? "text-transparent caret-foreground" : "text-foreground"
@@ -1146,26 +1284,44 @@ export function ChatInputBar(props: ChatInputBarProps) {
                             />
                           </div>
                         )}
-                      </div>
+                      </motion.div>
 
                       {/* Action Buttons. The right group (effort, mic, send) never
                           shrinks, so the send button stays on screen; on a phone the
                           left tools scroll sideways if they do not fit. The padding
                           keeps their focus rings and press scale inside the scroll box. */}
-                      <div className="flex items-center justify-between gap-2 sm:gap-3 [&>*:not(:first-child)]:shrink-0">
-                        <div className="scrollbar-none -m-1 flex min-w-0 items-center gap-1 overflow-x-auto overflow-y-hidden p-1">
-                          <ComposerPlusMenu items={plusMenuItems} composerRef={textareaRef} />
+                      <div className="contents">
+                        <motion.div
+                          className="scrollbar-none -m-1 flex min-w-0 items-center gap-1 overflow-x-auto overflow-y-hidden p-1"
+                          style={{ gridArea: "left" }}
+                          layout={foldLayout ? "position" : false}
+                          layoutDependency={folded}
+                          transition={foldTransition}
+                        >
+                          <ComposerPlusMenu
+                            items={plusMenuItems}
+                            composerRef={textareaRef}
+                            onOpenChange={setPlusMenuOpen}
+                          />
                           <ComposerModeChip
                             mode={agentMode}
                             onExited={() => textareaRef.current?.focus()}
                           />
-                          {agentMapControl}
-                          {planControl}
-                        </div>
+                          {/* One row holds "+" only: the agent map and the plan wait for two. */}
+                          {folded ? null : agentMapControl}
+                          {folded ? null : planControl}
+                        </motion.div>
 
                         {dictationStatus === "idle" ? (
-                          <div className="flex items-center gap-2">
-                            {runSettingsControl}
+                          <motion.div
+                            className="flex shrink-0 items-center gap-2"
+                            style={{ gridArea: "right" }}
+                            layout={foldLayout ? "position" : false}
+                            layoutDependency={folded}
+                            transition={foldTransition}
+                          >
+                            {/* Approval mode and effort sit in the two-row bar only. */}
+                            {folded ? null : runSettingsControl}
                             <Tooltip delayDuration={0}>
                               <TooltipTrigger asChild>
                                 <button
@@ -1273,9 +1429,9 @@ export function ChatInputBar(props: ChatInputBarProps) {
                                 </TooltipContent>
                               ) : null}
                             </Tooltip>
-                          </div>
+                          </motion.div>
                         ) : (
-                          <div className="flex items-center gap-2">
+                          <div className="flex shrink-0 items-center gap-2" style={{ gridArea: "right" }}>
                             <Tooltip delayDuration={0}>
                               <TooltipTrigger asChild>
                                 <button
@@ -1315,8 +1471,9 @@ export function ChatInputBar(props: ChatInputBarProps) {
                           </div>
                         )}
                       </div>
+                      </div>
                     </div>
-                  </div>
+                  </motion.div>
                   </div>
 
                   <input

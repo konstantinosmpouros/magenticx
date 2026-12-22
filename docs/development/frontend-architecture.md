@@ -599,6 +599,22 @@ the shell) reads only `draftIsEmpty` and hands out `getCurrentMessage()` for
 handlers to read when they run; `DraftComposer` is the one component subscribed
 to the text (with the slash menu), and the textarea's auto-grow lives in
 `ChatInputBar` with it. A keystroke therefore re-renders the input bar only.
+
+**The folding composer.** In a conversation the composer rests as one row —
+"+", the placeholder (one line, cut, never wrapped), mic and send — and opens
+into today's two rows (the text on top, "+", chips, Edits / effort, mic and
+send under it) on focus, text, an attachment, a mode chip, a queued message,
+an open "+" or slash menu, dictation or an IME composition
+(`features/chat/lib/composerLayout.ts`, `composerFolds`). The new chat's
+centred composer never folds. The agent map, the plan button and the run
+settings (Edits, effort) show in the two-row bar only. It is the same DOM in
+both: a grid whose areas change (`"left text right"` ⇄ `"text text" "left
+right"`), each part a framer `layout="position"` node and the card, halo and
+hairline `layout` nodes with `layoutDependency={folded}`, so they glide only
+when the fold flips (220 ms out, 160 ms back; instant under reduced motion),
+never while the text grows, and the textarea is never remounted. Focus inside
+the shell, or in a Radix menu it opened, keeps it open; a press on the card's
+own surface focuses the text; Esc in an empty bar folds it.
 `ChatSidebar` is memoized; the shell gives it stable callbacks from
 `useStableHandlers` and a memoized context-meter render prop. `requestPersist`
 is a debounced call, not state. A new piece of state that changes per keystroke
