@@ -6,11 +6,12 @@
  */
 import { useId } from "react";
 
-import { PET_SEEDS } from "@/shared/lib/pet-motion";
+import { PET_SEEDS, PET_SPARKS } from "@/shared/lib/pet-motion";
 
 const glow = (n: 1 | 2 | 3, a = 1) => `hsl(var(--orb-glow-${n}) / ${a})`;
 const light = (a = 1) => `hsl(var(--pet-light) / ${a})`;
 const edge = (a = 1) => `hsl(var(--pet-edge) / ${a})`;
+const ink = (a = 1) => `hsl(var(--pet-ink) / ${a})`;
 const SPARK = "M0 -10 C1.7 -1.7 1.7 -1.7 10 0 C1.7 1.7 1.7 1.7 0 10 C-1.7 1.7 -1.7 1.7 -10 0 C-1.7 -1.7 -1.7 -1.7 0 -10 Z";
 const STAR = "M0 -10 L2.6 -3.6 L9.5 -3.1 L4.2 1.4 L5.9 8.1 L0 4.4 L-5.9 8.1 L-4.2 1.4 L-9.5 -3.1 L-2.6 -3.6 Z";
 
@@ -165,6 +166,81 @@ function Seed() {
   );
 }
 
+/** A light bulb with rays, for an idea. */
+function Bulb() {
+  const id = useId().replace(/:/g, "");
+  return (
+    <svg viewBox="0 0 100 120">
+      <defs>
+        <radialGradient id={`${id}h`} cx="50%" cy="50%" r="50%">
+          <stop offset="0%" style={{ stopColor: glow(3, 0.75) }} />
+          <stop offset="100%" style={{ stopColor: glow(3, 0) }} />
+        </radialGradient>
+        <radialGradient id={`${id}g`} cx="42%" cy="35%" r="70%">
+          <stop offset="0%" style={{ stopColor: light() }} />
+          <stop offset="60%" style={{ stopColor: light(0.95) }} />
+          <stop offset="100%" style={{ stopColor: glow(3, 0.9) }} />
+        </radialGradient>
+      </defs>
+      <circle cx="50" cy="46" r="44" fill={`url(#${id}h)`} />
+      <g className="pet-rays" stroke={glow(3)} strokeWidth="4.5" strokeLinecap="round">
+        {Array.from({ length: 8 }, (_, i) => {
+          const a = (i / 8) * Math.PI * 2;
+          return <line key={i} x1={50 + Math.cos(a) * 34} y1={46 + Math.sin(a) * 34} x2={50 + Math.cos(a) * 44} y2={46 + Math.sin(a) * 44} />;
+        })}
+      </g>
+      <path
+        d="M 35 60 C 24 52 24 22 50 22 C 76 22 76 52 65 60 C 61 64 60 67 60 72 L 40 72 C 40 67 39 64 35 60 Z"
+        fill={`url(#${id}g)`}
+        stroke={edge(0.45)}
+        strokeWidth="1.6"
+      />
+      <path d="M 44 70 L 44 58 L 47 50 L 50 57 L 53 50 L 56 58 L 56 70" fill="none" stroke={glow(3)} strokeWidth="2.6" strokeLinejoin="round" strokeLinecap="round" />
+      <path d="M 37 36 Q 39 28 46 26" fill="none" stroke={light(0.95)} strokeWidth="3" strokeLinecap="round" />
+      <path d="M 42 72 H 58 Q 61 72 61 75 V 80 Q 61 83 58 83 H 56 L 53 87 H 47 L 44 83 H 42 Q 39 83 39 80 V 75 Q 39 72 42 72 Z" fill={ink(0.85)} stroke={edge(0.35)} strokeWidth="1" />
+      <path d="M 40 76.5 H 60 M 40 80 H 60" stroke={light(0.4)} strokeWidth="1.2" />
+    </svg>
+  );
+}
+
+/** A firefly: a glowing tail, beating wings, two feelers. */
+function Firefly() {
+  return (
+    <svg viewBox="-20 -20 40 40">
+      <circle className="pet-ff-halo" r="14" fill={glow(3, 0.35)} />
+      <ellipse className="pet-wing pet-wing-l" cx="-5" cy="-6" rx="6.5" ry="3.6" fill={light(0.8)} stroke={edge(0.35)} strokeWidth="0.6" />
+      <ellipse className="pet-wing pet-wing-r" cx="5" cy="-6" rx="6.5" ry="3.6" fill={light(0.8)} stroke={edge(0.35)} strokeWidth="0.6" />
+      <ellipse cx="0" cy="-1" rx="3.4" ry="4.2" fill={ink(0.9)} stroke={edge(0.4)} strokeWidth="0.5" />
+      <circle cx="0" cy="4.6" r="4" fill={glow(3)} />
+      <circle cx="-1.2" cy="3.4" r="1.4" fill={light(0.95)} />
+      <path d="M -1.2 -4.8 Q -3 -9 -4.6 -9.6 M 1.2 -4.8 Q 3 -9 4.6 -9.6" stroke={edge(0.8)} strokeWidth="0.8" fill="none" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+/** A paper plane, nose to the right (it turns to face its way). */
+function Plane() {
+  return (
+    <svg viewBox="-24 -14 48 28">
+      <path d="M 22 0 L -20 -11 L -9 0 Z" fill={light(0.98)} stroke={ink(0.5)} strokeWidth="0.9" strokeLinejoin="round" />
+      <path d="M 22 0 L -20 11 L -9 0 Z" fill={light(0.88)} stroke={ink(0.5)} strokeWidth="0.9" strokeLinejoin="round" />
+      <path d="M 22 0 L -9 0 L -13 5 Z" fill={ink(0.16)} stroke={ink(0.5)} strokeWidth="0.9" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+/** The plane unfolded: a note with three lines and a heart. */
+function Note() {
+  return (
+    <svg viewBox="0 0 60 46">
+      <rect x="1" y="1" width="58" height="44" rx="4" fill={light(0.98)} stroke={ink(0.35)} strokeWidth="1" />
+      <path d="M 1 16 H 59 M 1 31 H 59" stroke={ink(0.08)} strokeWidth="1" />
+      <path d="M 8 10 H 40 M 8 20 H 50 M 8 30 H 30" stroke={ink(0.55)} strokeWidth="2.4" strokeLinecap="round" />
+      <path d="M 45 33 C 45 29 50 28 51.5 31.5 C 53 28 58 29 58 33 C 58 37 51.5 41 51.5 41 C 51.5 41 45 37 45 33 Z" fill={glow(3)} />
+    </svg>
+  );
+}
+
 /**
  * The stage's props, hidden until a scene places them (by their centre, in
  * stage px), plus the sparkles that orbit the pet while it is hovered. Every
@@ -200,6 +276,25 @@ export function PetProps() {
       <div className="pet-prop" data-pet-prop="dandelion">
         <Dandelion />
       </div>
+      <div className="pet-prop" data-pet-prop="bulb">
+        <Bulb />
+      </div>
+      <div className="pet-prop" data-pet-prop="firefly">
+        <Firefly />
+      </div>
+      <div className="pet-prop" data-pet-prop="plane">
+        <Plane />
+      </div>
+      <div className="pet-prop" data-pet-prop="note">
+        <Note />
+      </div>
+      {Array.from({ length: PET_SPARKS }, (_, i) => (
+        <div key={i} className="pet-prop" data-pet-prop={`spark-${i}`}>
+          <svg viewBox="-12 -12 24 24">
+            <Sparkle hue={i === 1 ? 2 : 3} />
+          </svg>
+        </div>
+      ))}
       {Array.from({ length: PET_SEEDS }, (_, i) => (
         <div key={i} className="pet-prop" data-pet-prop={`seed-${i}`}>
           <Seed />

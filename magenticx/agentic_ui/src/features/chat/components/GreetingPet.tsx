@@ -25,6 +25,8 @@ type GreetingPetProps = {
   headlineRef: RefObject<HTMLElement | null>;
   /** The composer's card: the pet hides behind it. */
   composerRef: RefObject<HTMLElement | null>;
+  /** The suggestions under the composer, when it has any: the pet peeks out from behind one. */
+  chipsRef?: RefObject<HTMLElement | null>;
   /**
    * A private chat's persona (usePrivatePersona), null outside one: the pet
    * wears its disguise and acts the part instead of playing its scenes.
@@ -39,8 +41,10 @@ type GreetingPetProps = {
  * with its eyes, reads along while the user types and thinks during a run;
  * when the user is idle it plays a little scene now and then (a bubble, a
  * falling star, peekaboo behind the composer, a game with the headline's
- * letters…), and after a long while it nods off. Hovered, it leans in and
- * sparkles; clicked, it giggles.
+ * letters, a peek from behind a suggestion…), and after a long while it nods
+ * off. In between it notices the page: the suggestion under the pointer, the
+ * send button, the headline, the caret. Hovered, it leans in and sparkles;
+ * clicked, it giggles.
  *
  * In a private chat it goes undercover as the chat's persona: the disguise
  * is drawn in the Companion's overlay slots (private_pet_parts/), and the
@@ -57,10 +61,10 @@ type GreetingPetProps = {
  * hidden (its layout box kept, so the flight can aim at it), then shows on
  * the spot the flying pet lands on.
  */
-export function GreetingPet({ busy, typing, headlineRef, composerRef, persona = null, className }: GreetingPetProps) {
+export function GreetingPet({ busy, typing, headlineRef, composerRef, chipsRef, persona = null, className }: GreetingPetProps) {
   const stageRef = useRef<HTMLDivElement>(null);
-  const targets = useCallback(() => ({ headline: headlineRef.current, composer: composerRef.current }), [headlineRef, composerRef]);
-  const pet = usePetStage({ stageRef, scenes: persona ? NO_SCENES : GREETING_SCENES, filler: lookAround, targets, busy, typing });
+  const targets = useCallback(() => ({ headline: headlineRef.current, composer: composerRef.current, chips: chipsRef?.current ?? null }), [headlineRef, composerRef, chipsRef]);
+  const pet = usePetStage({ stageRef, scenes: persona ? NO_SCENES : GREETING_SCENES, filler: lookAround, targets, busy, typing, aware: !persona });
   const acting = usePersonaActing({ persona, quiet: busy || typing });
 
   const present = useIsPresent();

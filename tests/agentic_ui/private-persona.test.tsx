@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
  * The private-mode personas: in a private chat the new chat's pet wears one
- * of five disguises (features/chat/lib/privatePersona.ts, hooks/
+ * of seven disguises (features/chat/lib/privatePersona.ts, hooks/
  * usePrivatePersona.ts, hooks/usePersonaActing.ts, GreetingPet).
  *
  * Pinned: a new private chat never repeats the last one's persona; the
@@ -48,7 +48,8 @@ describe("the random pick", () => {
   });
 
   it("reaches every other persona, and any persona when there is no last one", () => {
-    const seen = new Set(Array.from({ length: 4 }, (_, i) => pickPrivatePersona("club", () => (i + 0.5) / 4)));
+    const others = PRIVATE_PERSONA_IDS.length - 1;
+    const seen = new Set(Array.from({ length: others }, (_, i) => pickPrivatePersona("club", () => (i + 0.5) / others)));
     expect(seen).toEqual(new Set(PRIVATE_PERSONA_IDS.filter((id) => id !== "club")));
     expect(pickPrivatePersona(null, () => 0)).toBe(PRIVATE_PERSONA_IDS[0]);
   });
@@ -100,10 +101,19 @@ describe("quotes", () => {
     expect(paired.bag).not.toContain("personaLines.sayNoMore");
   });
 
-  it("gives every persona at least six short lines and an arrival line", () => {
+  it("has seven personas, the Don and the Masked Incognito among them", () => {
+    expect([...PRIVATE_PERSONA_IDS].sort()).toEqual(["club", "consigliere", "don", "informant", "lookout", "masked", "phantom"]);
+  });
+
+  it("gives every persona at least twelve short lines of its own and three arrival lines", () => {
+    const owner = new Map<string, string>();
     for (const persona of Object.values(PRIVATE_PERSONAS)) {
-      expect(persona.quotes.length).toBeGreaterThanOrEqual(6);
-      for (const line of [...persona.quotes, persona.arrival]) {
+      expect(persona.quotes.length).toBeGreaterThanOrEqual(12);
+      expect(persona.arrivals.length).toBe(3);
+      expect(new Set(persona.quotes).size).toBe(persona.quotes.length);
+      for (const line of [...persona.quotes, ...persona.arrivals]) {
+        expect(owner.get(line) ?? persona.id, line).toBe(persona.id);
+        owner.set(line, persona.id);
         expect(i18n.t(`chat:${line as PersonaLineKey}`).split(/\s+/).length).toBeLessThanOrEqual(6);
       }
     }
@@ -139,12 +149,12 @@ describe("usePrivatePersona", () => {
 });
 
 describe("usePersonaActing", () => {
-  it("acts the entrance and whispers its arrival line", () => {
+  it("acts the entrance and whispers one of its arrival lines", () => {
     vi.useFakeTimers();
     const { result } = renderHook(() => usePersonaActing({ persona: "lookout", quiet: false }));
     expect(result.current.worn).toBe("lookout");
     act(() => vi.advanceTimersByTime(PERSONA_TIMING.entrance + PERSONA_TIMING.arrivalLine[0] + 10));
-    expect(result.current.line).toBe(PRIVATE_PERSONAS.lookout.arrival);
+    expect(PRIVATE_PERSONAS.lookout.arrivals).toContain(result.current.line);
     expect(result.current.act).toBe("enter");
   });
 

@@ -320,6 +320,8 @@ export function ChatInputBar(props: ChatInputBarProps) {
   };
   // The greeting's headline and the composer's card: the pet plays with them.
   const greetingHeadlineRef = React.useRef<HTMLDivElement>(null);
+  // The suggestions under the composer: the greeting pet peeks out from behind one.
+  const starterChipsRef = React.useRef<HTMLDivElement>(null);
   // A private chat's persona: picked when the chat starts (Private mode
   // switched on), kept for that chat. Here, not in the greeting, because the
   // composer stays mounted while the greeting comes and goes.
@@ -1028,6 +1030,7 @@ export function ChatInputBar(props: ChatInputBarProps) {
                         typing={hasDraft}
                         headlineRef={greetingHeadlineRef}
                         composerRef={composerSurfaceRef}
+                        chipsRef={starterChipsRef}
                         persona={privatePersona}
                         className="mx-auto -mb-1 size-20 md:size-36 [@media(max-height:520px)]:hidden"
                       />
@@ -1429,6 +1432,7 @@ export function ChatInputBar(props: ChatInputBarProps) {
                                   // can say why and what to do.
                                   aria-disabled={voiceUnavailable || sendUnavailable ? true : undefined}
                                   data-unavailable={voiceUnavailable || sendUnavailable ? "true" : undefined}
+                                  data-pet-send=""
                                 >
                                   {queueOnSend ? (
                                     <HiArrowUp size={18} />
@@ -1530,7 +1534,7 @@ export function ChatInputBar(props: ChatInputBarProps) {
             transition={{ duration: rm ? 0 : 0.32, ease: [0.22, 1, 0.36, 1] }}
             className="mx-auto max-w-3xl overflow-hidden pointer-events-auto [@media(max-height:480px)]:hidden"
           >
-            <div className="flex flex-wrap justify-center gap-2 px-1 pb-1 pt-4">
+            <div ref={starterChipsRef} className="flex flex-wrap justify-center gap-2 px-1 pb-1 pt-4">
               {starterSuggestions.map((suggestion, index) => (
                 <motion.button
                   key={suggestion}

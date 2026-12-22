@@ -57,6 +57,8 @@
 .pet-stage {
   --pet-light: 0 0% 100%;
   --pet-edge: var(--foreground);
+  /* Ink on paper and on small dark parts: dark in every theme, paper stays white. */
+  --pet-ink: 234 55% 18%;
   position: relative;
   pointer-events: auto;
   /* Above the greeting's text, below the composer (it hides behind it). */
@@ -124,8 +126,86 @@
   width: 13%;
   aspect-ratio: 20 / 26;
 }
+.pet-prop[data-pet-prop^="spark-"] {
+  width: 21%;
+  aspect-ratio: 1;
+}
+.pet-prop[data-pet-prop="bulb"] {
+  width: 48%;
+  aspect-ratio: 5 / 6;
+}
+.pet-prop[data-pet-prop="firefly"] {
+  width: 25%;
+  aspect-ratio: 1;
+}
+.pet-prop[data-pet-prop="plane"] {
+  width: 30%;
+  aspect-ratio: 48 / 28;
+}
+.pet-prop[data-pet-prop="note"] {
+  width: 46%;
+  aspect-ratio: 60 / 46;
+}
+/* Paper casts a small shadow on whatever it is over. */
+.pet-prop[data-pet-prop="plane"],
+.pet-prop[data-pet-prop="note"] {
+  filter: drop-shadow(0 2px 2.5px hsl(var(--pet-ink) / 0.3));
+}
+/* Small loops inside a prop run only while its scene plays (the rig names it on the stage). */
+.pet-rays {
+  transform-box: view-box;
+  transform-origin: 50px 46px;
+}
+.pet-stage[data-pet-playing="idea"] .pet-rays {
+  animation: pet-rays 3.2s linear infinite;
+}
+.pet-stage[data-pet-playing="idea"] .pet-rays line,
+.pet-stage[data-pet-playing="firefly"] .pet-ff-halo {
+  animation: pet-ray 0.8s ease-in-out infinite alternate;
+}
+.pet-stage[data-pet-playing="idea"] .pet-rays line:nth-child(2n) {
+  animation-delay: -0.4s;
+}
+.pet-wing {
+  transform-box: fill-box;
+}
+.pet-wing-l {
+  transform-origin: 100% 100%;
+}
+.pet-wing-r {
+  transform-origin: 0% 100%;
+}
+.pet-stage[data-pet-playing="firefly"] .pet-wing {
+  animation: pet-flap 0.12s ease-in-out infinite alternate;
+}
+.pet-stage[data-pet-playing="firefly"] .pet-wing-r {
+  animation-direction: alternate-reverse;
+}
+@keyframes pet-rays {
+  to {
+    transform: rotate(45deg);
+  }
+}
+@keyframes pet-ray {
+  from {
+    opacity: 0.45;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes pet-flap {
+  from {
+    transform: rotate(-18deg) scaleY(0.6);
+  }
+  to {
+    transform: rotate(14deg) scaleY(1);
+  }
+}
 /* Glowing props get a soft halo of their own glow and a faint edge shadow. */
 .pet-prop[data-pet-prop="twinkles"],
+.pet-prop[data-pet-prop^="spark-"],
+.pet-prop[data-pet-prop="firefly"],
 .pet-prop[data-pet-prop="pop"],
 .pet-orbit-spark {
   filter: drop-shadow(0 0 2px hsl(var(--orb-glow-3) / 0.8)) drop-shadow(0 0.5px 0.6px hsl(var(--pet-edge) / 0.35));

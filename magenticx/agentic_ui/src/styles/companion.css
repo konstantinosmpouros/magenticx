@@ -852,9 +852,20 @@
 .pet-stage[data-pet-face~="sleepy"] .companion-eye-shape {
   transform: translateY(1.8px) scale(1, 0.4);
 }
+/* Cross-eyed: each eye turns in and up, at something on its head. */
+.pet-stage[data-pet-face~="cross"] .companion-eye-l .companion-eye-shape {
+  transform: translate(4.2px, -4px) scale(0.8, 0.78);
+}
+.pet-stage[data-pet-face~="cross"] .companion-eye-r .companion-eye-shape {
+  transform: translate(-4.2px, -4px) scale(0.8, 0.78);
+}
 .pet-stage[data-pet-face~="smile"] .companion-mouth-smile {
   opacity: 1;
   transform: scale(1);
+}
+.pet-stage[data-pet-face~="grin"] .companion-mouth-smile {
+  opacity: 1;
+  transform: scale(1.25, 1.45);
 }
 .pet-stage[data-pet-face~="tiny"] .companion-mouth-smile {
   opacity: 0.85;

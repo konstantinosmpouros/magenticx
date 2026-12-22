@@ -35,6 +35,27 @@ export const sendJump: PetScene = {
   }),
 };
 
+/** A little hop of interest: something caught its eye. */
+export const perk: PetScene = {
+  id: "perk",
+  label: "Perk up",
+  make: () => ({
+    ms: 620,
+    body: keys([
+      [0, {}],
+      [110, { sx: 1.06, sy: 0.94 }, ease.out],
+      [250, { y: -8, sx: 0.95, sy: 1.06 }, ease.out3],
+      [360, { y: -9, sx: 1, sy: 1 }, ease.out],
+      [470, { y: 0, sx: 1.05, sy: 0.95 }, ease.in],
+      [620, { y: 0, sx: 1, sy: 1 }, ease.settle],
+    ]),
+    cues: [
+      { at: 0, face: "wide" },
+      { at: 600, face: "base" },
+    ],
+  }),
+};
+
 /** Dozing off: the head sinks, a jerk awake, sinking again (it then sleeps). */
 export const nodOff: PetScene = {
   id: "nod-off",

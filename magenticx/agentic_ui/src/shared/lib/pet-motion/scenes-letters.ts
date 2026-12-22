@@ -1,10 +1,11 @@
 /**
  * Letter games with the greeting's headline: tipping its first letter over
- * and pushing it back up, and juggling its full stop. Only the characters'
+ * and pushing it back up, and juggling its full stop (or, when it has none,
+ * its last letter). Only the characters'
  * transforms move (SplitText's `[data-split-char]` spans, whose text and
  * aria-label stay untouched), and every inline style a scene borrows is put
  * back when it ends or is cancelled, so the headline always ends exactly as
- * it started. Skipped without a headline (and without a final full stop).
+ * it started. Skipped without a headline.
  */
 import type { PetKey, PetLeg, PetPoint, PetScene } from "@/shared/lib/types/petMotion";
 
@@ -82,20 +83,21 @@ export const tipLetter: PetScene = {
   },
 };
 
-/** Catches the headline's full stop, keeps it up on its head four times, heads it back into place. */
+/** Catches the headline's full stop (or its last letter), keeps it up on its head four times, heads it back into place. */
 export const juggleStop: PetScene = {
   id: "juggle-stop",
   label: "Juggle the full stop",
   make: (env) => {
     const chars = headlineChars(env);
     const el = chars[chars.length - 1];
-    if (!el || el.textContent !== ".") return null;
+    if (!el) return null;
+    const isStop = el.textContent === ".";
     const S = env.S;
     const g = env.geometry;
     const MS = 4200;
     const word = el.parentElement ? [...el.parentElement.querySelectorAll<HTMLElement>("[data-split-char]")] : [el];
     const r = el.getBoundingClientRect();
-    const home = env.toStage(r.left + r.width / 2, r.bottom - 0.28 * r.height);
+    const home = env.toStage(r.left + r.width / 2, r.bottom - (isStop ? 0.28 : 0.5) * r.height);
     // It flies over the pet: lifted above the stage while it plays.
     const restore = borrowStyles([[el, { transformOrigin: "50% 80%", position: "relative", zIndex: "4" }], ...unclipHeadline(env, el)]);
     const BOPS = [1100, 1560, 2020, 2480];
@@ -119,8 +121,8 @@ export const juggleStop: PetScene = {
       if (t < HOME_AT) return arc(head(BOPS[BOPS.length - 1]), home, seg(t, BOPS[BOPS.length - 1], HOME_AT), 0.5 * S);
       return home;
     };
-    // A full stop is tiny: it grows into a ball while it is up with the pet.
-    const big = (t: number) => 1 + 1.6 * (t < 600 ? 0 : t < BOPS[0] ? seg(t, 600, BOPS[0], ease.out) : t < 2480 ? 1 : 1 - seg(t, 2480, HOME_AT, ease.in));
+    // A full stop is tiny: it grows into a ball while it is up with the pet. A letter only a little.
+    const big = (t: number) => 1 + (isStop ? 1.6 : 0.35) * (t < 600 ? 0 : t < BOPS[0] ? seg(t, 600, BOPS[0], ease.out) : t < 2480 ? 1 : 1 - seg(t, 2480, HOME_AT, ease.in));
     return {
       ms: MS,
       cleanup: restore,

@@ -1,15 +1,17 @@
 /**
- * Hide-and-seek scenes behind the composer: peekaboo (dives behind its top
- * edge, peeks out, pops back home) and Boo! (lurks with its eyes on the
- * pointer and pops up when the pointer comes near). The composer's card is
- * opaque and stacked above the greeting, so it hides whatever goes below its
- * edge. Both are skipped when there is no composer.
+ * Hide-and-seek scenes behind the composer and the suggestions under it:
+ * peekaboo (dives behind the composer's top edge, peeks out, pops back home),
+ * Boo! (lurks with its eyes on the pointer and pops up when the pointer comes
+ * near) and peeking out from behind a suggestion chip. The composer's card is
+ * opaque and stacked above the greeting; a chip is lifted above it for its
+ * scene. So they hide whatever goes behind them. Skipped without a composer
+ * (or without chips, for the chip).
  */
 import type { PetLeg, PetScene } from "@/shared/lib/types/petMotion";
 
-import { addPose, ease, feetAt, gazeAt, hopSquash, hopper, jelly, keys, lerp, osc, seg } from "./math";
+import { addPose, clamp, ease, feetAt, gazeAt, hopSquash, hopper, jelly, keys, lerp, osc, sample, seg } from "./math";
 import { pointerNow, pointerWithin } from "./pointer";
-import { box, groundShadow, travelTrack, visibleBetween } from "./scene-kit";
+import { borrowStyles, box, clipBelow, groundShadow, travelTrack, visibleBetween } from "./scene-kit";
 
 /** Peekaboo: hops behind the composer's top edge, peeks over it left and right, pops back home. */
 export const peekaboo: PetScene = {
@@ -136,6 +138,75 @@ export const boo: PetScene = {
         { at: 1650, face: "wide O", fx: "burst", gaze: [0, 0] },
         { at: 2050, face: "smile blush", fx: null },
         { at: MS - 20, face: "base", gaze: "base", fx: "base" },
+      ],
+    };
+  },
+};
+
+/** Dives past the composer behind the first suggestion, which wiggles; peeks out of its side, slips out, hops home. */
+export const peekChip: PetScene = {
+  id: "peek-chip",
+  label: "Behind a chip",
+  make: (env) => {
+    const { composer, chips } = env.targets;
+    const all = chips ? [...chips.querySelectorAll<HTMLElement>("button")] : [];
+    if (!composer || !all.length) return null;
+    const S = env.S;
+    const g = env.geometry;
+    const MS = 5400;
+    const cb = box(env, composer);
+    // The first chip: the free space on its left is where it peeks out.
+    const chip = all.map((el) => ({ el, b: box(env, el) })).sort((a, b) => a.b.top - b.b.top || a.b.left - b.b.left)[0];
+    const c = chip.b;
+    // Small enough to fit between the composer (which covers it above) and the chip's bottom.
+    const s = clamp((c.bottom - cb.bottom - 3) / (g.size * S), 0.3, 0.56);
+    const width = g.size * S * s;
+    // No room to come out beside it, or the chip is off the screen.
+    if (c.page.left < 1.2 * width || c.page.bottom > window.innerHeight - 8) return null;
+    const off = (x: number, y: number) => ({ x: x - 0.5 * S, y: y - (g.top + g.size / 2) * S });
+    const y = cb.bottom + 1 + width / 2;
+    const hideX = c.left + Math.min(c.w * 0.4, 70);
+    const outX = c.left - 0.62 * width;
+    const L1: PetLeg = { t0: 350, t1: 1250, to: off(hideX, y), h: 0.9 * S, s };
+    const L2: PetLeg = { t0: 1750, t1: 2050, to: off(c.left - 0.08 * width, y), h: 0 };
+    const L3: PetLeg = { t0: 2850, t1: 3000, to: off(hideX - 0.2 * width, y), h: 0 };
+    const L4: PetLeg = { t0: 3150, t1: 3500, to: off(outX, y), h: 0 };
+    const L5: PetLeg = { t0: 3550, t1: 3800, to: off(outX, y), h: 0.25 * width };
+    const L6: PetLeg = { t0: 3950, t1: 4800, to: { x: 0, y: 0 }, h: 0.6 * S, s: 1 };
+    const pos = hopper({ x: 0, y: 0 }, [L1, L2, L3, L4, L5, L6]);
+    const squash = hopSquash([L1, L5, L6]);
+    // In front of the pet, and opaque (its own fill lets a little through), while it hides there.
+    const restore = borrowStyles([[chip.el, { position: "relative", zIndex: "21", backgroundColor: "hsl(var(--card))" }]]);
+    return {
+      ms: MS,
+      cleanup: restore,
+      body: (t) =>
+        addPose(
+          keys([[0, {}], [1750, {}], [2050, { r: -12, x: -3 }, ease.out3], [2850, { r: -12, x: -3 }], [3000, { r: 0, x: 0 }, ease.out], [MS, {}]])(t),
+          squash(t),
+        ),
+      glow: (t) => -(seg(t, 900, 1150) - seg(t, 3400, 3600)),
+      shadow: groundShadow(pos, (t) => visibleBetween(t, 380, 4800)),
+      tracks: [
+        travelTrack(env, MS, pos),
+        clipBelow(env, c.bottom),
+        {
+          el: chip.el,
+          frames: sample(MS, (t) => ({
+            transform: `rotate(${osc(t, 1300, 450, 3, 5, 1.5)}deg) translateY(${-Math.abs(osc(t, 1300, 450, 1.5, 5, 1.5))}px)`,
+          })),
+        },
+      ],
+      cues: [
+        { at: 0, face: "squint tiny", gaze: gazeAt(S, g, hideX, c.cy) },
+        { at: 800, face: "closed", gaze: [0, 0] },
+        { at: 2050, face: "wide", gaze: [-0.9, -0.2] },
+        { at: 2400, blink: true },
+        { at: 2490, blink: false, gaze: [-0.3, -0.6], face: "wide tiny" },
+        { at: 3500, face: "smile blush" },
+        { at: 3780, fx: "sparkle" },
+        { at: 5000, fx: "base" },
+        { at: MS - 20, face: "base", gaze: "base" },
       ],
     };
   },

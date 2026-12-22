@@ -9,14 +9,18 @@ import type { PetScene } from "@/shared/lib/types/petMotion";
 
 import { lookAround } from "./acts";
 import { balloonRide, bubble, bubbleTrampoline, catchStar, dandelion, wish } from "./scenes-objects";
-import { boo, peekaboo } from "./scenes-hiding";
+import { hideAndSeek, hopWords, letterPlay, peekHeadline } from "./scenes-headline";
+import { boo, peekChip, peekaboo } from "./scenes-hiding";
 import { juggleStop, tipLetter } from "./scenes-letters";
+import { firefly, idea, juggleSparkles, paperPlane } from "./scenes-play";
 
 export { PetRig } from "./rig";
+export { PetAwareness } from "./awareness";
 export { PetScheduler } from "./scheduler";
 export { trackPointer } from "./pointer";
-export { giggle, hoverLeave, lookAround, nodOff, sendJump, wake } from "./acts";
+export { giggle, hoverLeave, lookAround, nodOff, perk, sendJump, wake } from "./acts";
 export { PET_SEEDS } from "./scenes-objects";
+export { PET_SPARKS } from "./scenes-play";
 export { hoverLean } from "./math";
 
 /**
@@ -35,5 +39,14 @@ export const GREETING_SCENES: PetScene[] = [
   tipLetter,
   juggleStop,
   balloonRide,
+  juggleSparkles,
+  idea,
+  firefly,
+  paperPlane,
+  peekHeadline,
+  hideAndSeek,
+  hopWords,
+  letterPlay,
+  peekChip,
   lookAround,
 ];

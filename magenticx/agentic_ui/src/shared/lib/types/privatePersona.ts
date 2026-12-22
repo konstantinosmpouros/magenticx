@@ -1,6 +1,6 @@
 /**
  * The private-mode personas' contract: in a private chat the new chat's pet
- * (features/chat/components/GreetingPet.tsx) goes undercover as one of five
+ * (features/chat/components/GreetingPet.tsx) goes undercover as one of seven
  * personas, picked at random for each new private chat
  * (features/chat/lib/privatePersona.ts). A persona is a disguise drawn over
  * the real Companion (its overlay slots, `CompanionOverlay`), an entrance, an
@@ -9,8 +9,8 @@
 import type { ReactNode } from "react";
 import type { TargetAndTransition } from "framer-motion";
 
-/** The five personas, in the order they were designed (G, I, F, C, B). */
-export type PrivatePersonaId = "club" | "phantom" | "lookout" | "consigliere" | "informant";
+/** The personas a private chat may draw. */
+export type PrivatePersonaId = "club" | "phantom" | "lookout" | "consigliere" | "informant" | "don" | "masked";
 
 /** Where an act sends the pet's eyes (null: back to its own gaze). */
 export type PersonaGlance = "l" | "r" | "up" | "down";
@@ -46,10 +46,10 @@ export type PrivatePersona = {
   face?: PersonaFaceMode;
   /** Its hat lands on the head: the pet squashes a little when it does. */
   land: boolean;
-  /** Glances right after it arrives (it says its arrival line meanwhile). */
+  /** Glances right after it arrives (it says an arrival line meanwhile). */
   entrance: PersonaAct;
-  /** The line it whispers on arriving. */
-  arrival: string;
+  /** What it whispers on arriving: one of these, at random. */
+  arrivals: string[];
   /** The lines it whispers while idle, one per act, none repeated until all are said. */
   quotes: string[];
   /** Its idle acts: one now and then while the chat is idle. */

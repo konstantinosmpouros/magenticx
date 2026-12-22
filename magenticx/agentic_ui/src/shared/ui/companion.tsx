@@ -179,7 +179,7 @@ export function Companion({
           <div className="companion-hop companion-layer">
             <div className="companion-talk companion-layer">
               <div className="companion-sway companion-layer">
-                <div className="companion-jolt companion-layer">
+                <div className="companion-jolt companion-layer" data-pet-part="jolt">
                   <div className="companion-breathe companion-layer" data-voice-level="">
                     {/* data-pet-vars: a pet stage's rig writes the head lean here. */}
                     <div className="companion-pose" data-pet-vars="">

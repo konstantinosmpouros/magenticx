@@ -37,6 +37,29 @@ export function capLine(env: PetEnv, chars: HTMLElement[]) {
   return { y: top + 0.14 * h, stand: top - 0.02 * h, boxes };
 }
 
+/**
+ * The headline's first line: its characters and words with the line's cap
+ * height, or null without a headline. A long greeting wraps on a phone; the
+ * pet stands on the line it can reach.
+ */
+export function headlineTopLine(env: PetEnv) {
+  const all = headlineChars(env);
+  if (!all.length) return null;
+  const top = Math.min(...all.map((c) => box(env, c).top));
+  const chars = all.filter((c) => {
+    const b = box(env, c);
+    return b.top <= top + b.h / 2;
+  });
+  const words = [...new Set(chars.map((c) => c.parentElement))].filter((w): w is HTMLElement => !!w);
+  return { chars, words, ...capLine(env, chars) };
+}
+
+/** Cuts the stage off below a line (stage px): whatever goes under it is behind something. */
+export function clipBelow(env: PetEnv, y: number): PetTrack {
+  const clipPath = `inset(-2000px -2000px ${env.S - y}px -2000px)`;
+  return { el: env.root, frames: [{ clipPath }, { clipPath }] };
+}
+
 /** The travel wrapper's track: the whole pet (body, halo, shadow) moved and scaled. */
 export function travelTrack(env: PetEnv, ms: number, pos: (t: number) => PetPoint & { s: number }): PetTrack {
   return {

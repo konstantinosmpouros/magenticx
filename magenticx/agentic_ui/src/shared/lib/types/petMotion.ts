@@ -66,6 +66,9 @@ export type PetHold = {
   until: () => boolean;
   /** Where the eyes look while waiting. */
   gaze?: () => [number, number] | null;
+  /** The wait began, and ended (released, timed out or cancelled): something to show meanwhile. */
+  start?: () => void;
+  stop?: () => void;
 };
 
 /** One act or scene, laid out against the live page. */
@@ -94,6 +97,8 @@ export type PetTargets = {
   headline: HTMLElement | null;
   /** The composer's card: the pet hides behind it. */
   composer: HTMLElement | null;
+  /** The suggestions under the composer (their buttons), when it shows any. */
+  chips?: HTMLElement | null;
 };
 
 /** Where the body sits in the stage box, as fractions of the box (the Companion: 15%, 14%, 70%). */
@@ -127,6 +132,9 @@ export type PetChannels = {
   state: CompanionState | null;
   still: boolean;
 };
+
+/** What the resting pet attends to: the channels its awareness drives (null = the pet's own). */
+export type PetAttention = Pick<PetChannels, "face" | "gaze" | "head">;
 
 /** The scheduler's timings, in ms (shared/lib/consts/petMotion.ts holds the defaults). */
 export type PetScheduleConfig = {
@@ -191,6 +199,8 @@ export type PetStageOptions = {
   busy: boolean;
   /** The user is typing or has a draft. */
   typing: boolean;
+  /** Notices the page between scenes: suggestions, the send button, the headline, the caret, the pointer. */
+  aware?: boolean;
 };
 
 /** What the stage hook gives back: the state override, hover, the stage's pointer handlers, a way to react. */

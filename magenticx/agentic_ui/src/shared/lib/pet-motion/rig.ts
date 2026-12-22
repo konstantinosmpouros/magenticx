@@ -254,6 +254,7 @@ export class PetRig {
   };
 
   private endHold() {
+    this.holding?.hold.stop?.();
     this.holding = null;
   }
 
@@ -278,6 +279,7 @@ export class PetRig {
       a.currentTime = hold.at;
     }
     this.holding = { hold, since: performance.now() };
+    hold.start?.();
   }
 
   /** The base channels with the running plan's cues laid over them, at the clock's time. */
@@ -338,6 +340,7 @@ export class PetRig {
   private apply() {
     this.runHolds();
     const ch = this.channels();
+    this.set("data-pet-playing", this.current?.id ?? null);
     this.set("data-pet-face", ch.face);
     this.set("data-pet-fx", ch.fx);
     this.set("data-pet-blink", ch.blink ? "" : null);

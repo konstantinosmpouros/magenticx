@@ -3,7 +3,7 @@
  *
  * - Wearing: when a persona is put on, its disguise arrives (each part's
  *   entrance), the pet squashes as a hat lands, the lenses glint, then it
- *   glances around and whispers its arrival line. Taken off, the disguise's
+ *   glances around and whispers one of its arrival lines. Taken off, the disguise's
  *   own exit plays. From one persona straight to another, the old one leaves
  *   first, a puff covers the change (`beat`), then the new one arrives.
  * - Idle acting: while the chat is idle (`quiet` false: nobody typing, no
@@ -39,6 +39,9 @@ type PersonaActing = {
 
 /** A random delay in [min, max) ms. */
 const between = ([min, max]: readonly [number, number]) => min + Math.random() * (max - min);
+
+/** One of a list, at random. */
+const anyOf = <T,>(list: readonly T[]): T => list[Math.floor(Math.random() * list.length)];
 
 export function usePersonaActing({ persona, quiet }: { persona: PrivatePersonaId | null; quiet: boolean }): PersonaActing {
   const reduce = useReducedMotion() ?? false;
@@ -114,7 +117,7 @@ export function usePersonaActing({ persona, quiet }: { persona: PrivatePersonaId
       }, PERSONA_TIMING.land);
     }
     later(() => setAct("glint"), PERSONA_TIMING.glint);
-    later(() => play(persona.entrance, persona.arrival, PERSONA_TIMING.arrivalLine), PERSONA_TIMING.entrance);
+    later(() => play(persona.entrance, anyOf(persona.arrivals), PERSONA_TIMING.arrivalLine), PERSONA_TIMING.entrance);
   }, [worn, reduce, clearTimers, later, play, petControls]);
 
   // The beat of a change: the pet ducks into the puff.

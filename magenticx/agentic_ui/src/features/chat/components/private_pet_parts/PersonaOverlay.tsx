@@ -9,8 +9,10 @@ import { AnimatePresence } from "framer-motion";
 
 import { ClubOwnerBody, ClubOwnerFace } from "@/features/chat/components/private_pet_parts/ClubOwnerDisguise";
 import { ConsigliereBody, ConsigliereFace } from "@/features/chat/components/private_pet_parts/ConsigliereDisguise";
+import { DonBody, DonFace } from "@/features/chat/components/private_pet_parts/DonDisguise";
 import { InformantBody } from "@/features/chat/components/private_pet_parts/InformantDisguise";
 import { LookoutBody, LookoutFace } from "@/features/chat/components/private_pet_parts/LookoutDisguise";
+import { MaskedBody, MaskedFace } from "@/features/chat/components/private_pet_parts/MaskedDisguise";
 import { PhantomBossBody, PhantomBossUnder } from "@/features/chat/components/private_pet_parts/PhantomBossDisguise";
 import type { PrivatePersonaId } from "@/shared/lib/types";
 
@@ -30,7 +32,7 @@ export function PersonaUnder({ persona, act, reduce, uid }: PersonaSlotProps) {
   return <AnimatePresence>{persona === "phantom" ? <PhantomBossUnder key="phantom" {...art} /> : null}</AnimatePresence>;
 }
 
-/** On the face, riding with the eyes: glasses, brows, the newspaper, the gold tooth. */
+/** On the face, riding with the eyes: glasses, brows, the newspaper, the gold tooth, the eye-mask. */
 export function PersonaFace({ persona, act, reduce, uid }: PersonaSlotProps) {
   const art = { act, reduce, uid: `${uid}-${persona}-face` };
   return (
@@ -38,11 +40,13 @@ export function PersonaFace({ persona, act, reduce, uid }: PersonaSlotProps) {
       {persona === "club" ? <ClubOwnerFace key="club" {...art} /> : null}
       {persona === "lookout" ? <LookoutFace key="lookout" {...art} /> : null}
       {persona === "consigliere" ? <ConsigliereFace key="consigliere" {...art} /> : null}
+      {persona === "don" ? <DonFace key="don" {...art} /> : null}
+      {persona === "masked" ? <MaskedFace key="masked" {...art} /> : null}
     </AnimatePresence>
   );
 }
 
-/** Over the face: hats, collars, the scarf, the bow tie. */
+/** Over the face: hats, collars, the scarf, the bow tie, the rose. */
 export function PersonaBody({ persona, act, reduce, uid }: PersonaSlotProps) {
   const art = { act, reduce, uid: `${uid}-${persona}-body` };
   return (
@@ -52,6 +56,8 @@ export function PersonaBody({ persona, act, reduce, uid }: PersonaSlotProps) {
       {persona === "lookout" ? <LookoutBody key="lookout" {...art} /> : null}
       {persona === "consigliere" ? <ConsigliereBody key="consigliere" {...art} /> : null}
       {persona === "informant" ? <InformantBody key="informant" {...art} /> : null}
+      {persona === "don" ? <DonBody key="don" {...art} /> : null}
+      {persona === "masked" ? <MaskedBody key="masked" {...art} /> : null}
     </AnimatePresence>
   );
 }

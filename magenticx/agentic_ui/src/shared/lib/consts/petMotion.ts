@@ -19,6 +19,20 @@ export const PET_SCHEDULE: PetScheduleConfig = {
   fillerQuiet: 4000,
 };
 
+/**
+ * What the resting pet notices (shared/lib/pet-motion/awareness.ts), in ms:
+ * how long a pointer move or a key keeps its attention, how long the pointer
+ * lingers close by before it gets curious, and the least time between perks.
+ * `nearStages`: how close is close, in stage widths from its middle.
+ */
+export const PET_AWARE = {
+  pointerFresh: 3500,
+  typingFresh: 1500,
+  curiousAfter: 700,
+  perkEvery: 700,
+  nearStages: 1.25,
+};
+
 /** How often the scheduler looks at the clock. */
 export const PET_TICK_MS = 250;
 

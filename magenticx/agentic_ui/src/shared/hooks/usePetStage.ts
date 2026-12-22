@@ -1,6 +1,7 @@
 /**
  * Brings a pet stage (shared/ui/pet-stage.tsx) to life: a rig that plays on
- * it, a scheduler that picks scenes and sleep, the page's input and the
+ * it, a scheduler that picks scenes and sleep, what it notices on the page
+ * (`aware`: shared/lib/pet-motion/awareness.ts), the page's input and the
  * pointer on the pet. The pet renders whatever state this returns (asleep, a
  * scene's cue) over its own.
  *
@@ -22,15 +23,16 @@ import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as
 import { useReducedMotion } from "framer-motion";
 
 import { COMPANION_PET_GEOMETRY, PET_MOVE_THRESHOLD_PX, PET_SCHEDULE, PET_TICK_MS } from "@/shared/lib/consts";
-import { PetRig, PetScheduler, giggle, hoverLean, hoverLeave, nodOff, trackPointer, wake } from "@/shared/lib/pet-motion";
+import { PetAwareness, PetRig, PetScheduler, giggle, hoverLean, hoverLeave, nodOff, trackPointer, wake } from "@/shared/lib/pet-motion";
 import type { CompanionState, PetEnv, PetRun, PetScene, PetStageHandle, PetStageOptions } from "@/shared/lib/types";
 
-export function usePetStage({ stageRef, scenes, filler, targets, busy, typing }: PetStageOptions): PetStageHandle {
+export function usePetStage({ stageRef, scenes, filler, targets, busy, typing, aware = false }: PetStageOptions): PetStageHandle {
   const reduceMotion = useReducedMotion() ?? false;
   const [state, setState] = useState<CompanionState | null>(null);
   const [hover, setHover] = useState(false);
   const rigRef = useRef<PetRig | null>(null);
   const schedulerRef = useRef<PetScheduler | null>(null);
+  const awareRef = useRef<PetAwareness | null>(null);
   const hoverRef = useRef(false);
   // Whether the pointer is on the pet and where, so a hover that waited for a
   // scene can start when it ends without another pointer event.
@@ -60,6 +62,11 @@ export function usePetStage({ stageRef, scenes, filler, targets, busy, typing }:
       };
     };
     const rig = new PetRig(stage, env, setState, reduceMotion);
+    // Only the resting pet notices the page: a run, sleep and the pointer on it come first.
+    const awareness =
+      aware && !reduceMotion
+        ? new PetAwareness(rig, env, () => scheduler.isAsleep || latest.current.busy || pointerRef.current.over || !stage.offsetWidth)
+        : null;
     // A hover that waited for what was playing starts once nothing plays.
     const resumeHover = () => {
       const p = pointerRef.current;
@@ -81,13 +88,19 @@ export function usePetStage({ stageRef, scenes, filler, targets, busy, typing }:
       now: now(),
       handlers: {
         // A stage the layout hides (the greeting on a short window) plays nothing.
-        play: (scene) => (stage.offsetWidth ? started(rig.start(scene)) : false),
+        play: (scene) => {
+          if (!stage.offsetWidth) return false;
+          // Its lean would fight the scene's own cues.
+          awareness?.rest();
+          return started(rig.start(scene));
+        },
         cancel: () => rig.cancel(),
         sleep: () => {
           if (reduceMotion) {
             rig.base = { ...rig.base, state: "sleeping" };
             return;
           }
+          awareness?.rest();
           void rig.play(nodOff).then(() => {
             if (scheduler.isAsleep) rig.base = { ...rig.base, state: "sleeping" };
           });
@@ -101,12 +114,24 @@ export function usePetStage({ stageRef, scenes, filler, targets, busy, typing }:
     scheduler.setConditions(now(), { busy: latest.current.busy, typing: latest.current.typing, hidden: document.hidden });
     rigRef.current = rig;
     schedulerRef.current = scheduler;
+    awareRef.current = awareness;
 
     let last = { x: Number.NaN, y: Number.NaN };
     const onMove = (e: PointerEvent) => {
       if (Math.hypot(e.clientX - last.x, e.clientY - last.y) < PET_MOVE_THRESHOLD_PX) return;
       last = { x: e.clientX, y: e.clientY };
       scheduler.input(now(), "move");
+      if (e.pointerType !== "touch") awareness?.move(now(), e.clientX, e.clientY, e.target);
+    };
+    // The composer's text field, wherever it is in the card right now.
+    const field = (target: EventTarget | null) =>
+      target instanceof HTMLTextAreaElement && latest.current.targets().composer?.contains(target) ? target : null;
+    const onType = (e: Event) => {
+      const el = field(e.target);
+      if (el) awareness?.typed(now(), el);
+    };
+    const onFocus = (e: FocusEvent) => {
+      if (field(e.target)) awareness?.focused(now());
     };
     const onPress = () => scheduler.input(now(), "press");
     const onKey = () => scheduler.input(now(), "key");
@@ -115,12 +140,17 @@ export function usePetStage({ stageRef, scenes, filler, targets, busy, typing }:
     window.addEventListener("pointerdown", onPress, { passive: true });
     window.addEventListener("wheel", onPress, { passive: true });
     window.addEventListener("keydown", onKey);
+    if (awareness) {
+      document.addEventListener("input", onType, { passive: true });
+      document.addEventListener("focusin", onFocus);
+    }
     document.addEventListener("visibilitychange", onVisibility);
     // The tick also starts a waiting hover after an act the scheduler didn't
     // start (the leave wobble, a persona's act).
     const timer = window.setInterval(() => {
       scheduler.tick(now());
       resumeHover();
+      awareness?.update(now());
     }, PET_TICK_MS);
     // The headline re-renders (its quote rotates): a scene playing with its old
     // letters eases home instead of juggling nothing.
@@ -134,13 +164,17 @@ export function usePetStage({ stageRef, scenes, filler, targets, busy, typing }:
       window.removeEventListener("pointerdown", onPress);
       window.removeEventListener("wheel", onPress);
       window.removeEventListener("keydown", onKey);
+      document.removeEventListener("input", onType);
+      document.removeEventListener("focusin", onFocus);
       document.removeEventListener("visibilitychange", onVisibility);
       observer.disconnect();
+      awareness?.destroy();
       rig.destroy();
       rigRef.current = null;
       schedulerRef.current = null;
+      awareRef.current = null;
     };
-  }, [stageRef, scenes, filler, reduceMotion]);
+  }, [stageRef, scenes, filler, reduceMotion, aware]);
 
   useEffect(() => {
     schedulerRef.current?.setConditions(performance.now(), { busy, typing });
@@ -154,6 +188,7 @@ export function usePetStage({ stageRef, scenes, filler, targets, busy, typing }:
       if (!rig || !stage || rig.busy) return;
       hoverRef.current = true;
       setHover(true);
+      awareRef.current?.rest();
       rig.base = { ...rig.base, face: "smile blush", head: reduceMotion ? null : hoverLean(stage.getBoundingClientRect(), x, y) };
     },
     [stageRef, reduceMotion],
@@ -199,6 +234,7 @@ export function usePetStage({ stageRef, scenes, filler, targets, busy, typing }:
   );
 
   const react = useCallback((scene: PetScene) => {
+    awareRef.current?.rest();
     void rigRef.current?.play(scene);
   }, []);
 
