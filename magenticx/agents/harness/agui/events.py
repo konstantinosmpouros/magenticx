@@ -466,6 +466,13 @@ class ResearchLimits(_CardModel):
     output_tokens: int = Field(alias="outputTokens", ge=1)
 
 
+class ResearchSearchSource(_CardModel):
+    """Where a research's searches run (plan 06): an MCP server the user added, or the provider's own search."""
+
+    kind: Literal["mcp", "native"]
+    name: str = Field(min_length=1, max_length=80)
+
+
 class ResearchProgressEvent(_CardModel):
     """The research card's progress (``RESEARCH_PROGRESS``).
 
@@ -485,6 +492,8 @@ class ResearchProgressEvent(_CardModel):
     counters: ResearchCounters
     limits: ResearchLimits
     mode: ResearchMode
+    #: What the run searches with: the user's web search MCP server, or the model provider's own search.
+    search_source: Optional[ResearchSearchSource] = Field(default=None, alias="searchSource")
     exhausted_by: Optional[ResearchExhaustedBy] = Field(default=None, alias="exhaustedBy")
     progress: float = Field(ge=0.0, le=1.0)
 

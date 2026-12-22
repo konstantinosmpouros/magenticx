@@ -23,6 +23,12 @@ BUILTIN_PROVIDERS: tuple[tuple[str, str], ...] = (
     ("xai", "xAI"),
 )
 ENDPOINT_PREFIX = "endpoint:"
+#: The built-in providers whose own web search serves Deep Research when the user
+#: has no web search MCP server (plan 06): their answers cite each page's URL.
+#: The agents' adapters say the same (``ProviderAdapter.native_web_search``); a
+#: test there pins the two lists together. Google and xAI are not here: see their
+#: adapters for why. Admin endpoints and custom servers never search natively.
+NATIVE_WEB_SEARCH_PROVIDERS: frozenset[str] = frozenset(("openai", "anthropic"))
 
 @dataclass(frozen=True)
 class ProviderInfo:

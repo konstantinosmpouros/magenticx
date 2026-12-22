@@ -8,6 +8,14 @@ which effort levels it takes, image and PDF input. Those facts are the
 Effort is sent per call as ``effort`` (LangChain maps it to ``output_config.effort``
 and turns on adaptive thinking with summarized display).
 
+**Web search.** The server-side ``web_search_20250305`` tool (basic search,
+called directly: no dynamic filtering, which would run code execution), with
+``max_uses: 1`` so one bound call is one search. Results come back as
+``web_search_tool_result`` blocks (``url``, ``title``) and the answer's text
+cites them (``web_search_result_location``: ``url``, ``title``,
+``cited_text``): Deep Research's search when the user has no web search MCP
+server (plan 06).
+
 A key scoped to more than one workspace must name one: the user's
 ``workspace_id`` option (``X-Provider-Options``) is sent as the
 ``anthropic-workspace-id`` header on the list call and on every chat call.
@@ -81,6 +89,12 @@ class AnthropicProvider(ProviderAdapter):
     id = "anthropic"
     name = "Anthropic"
     langchain_profiles = ANTHROPIC_PROFILES
+
+    native_web_search = True
+
+    def native_web_search_tool(self) -> dict[str, Any]:
+        """The server-side basic web search tool, one search per call."""
+        return {"type": "web_search_20250305", "name": "web_search", "max_uses": 1}
 
     def build(self, model: str, api_key: SecretStr | None, facts: ModelFacts | None, **kwargs: Any) -> BaseChatModel:
         return ChatAnthropic(model=model, api_key=api_key, **self.common_kwargs(facts), **kwargs)

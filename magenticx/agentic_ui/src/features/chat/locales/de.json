@@ -126,8 +126,8 @@
       "commandsAria": "Slash-Befehle",
       "notOffered": "Für diesen Agent nicht angeboten",
       "notAvailable": "Gerade nicht verfügbar",
-      "needsWebSearch": "Verbinde unter Plugins einen Websuche-Server",
-      "connectWebSearchAria": "{{label}}: Verbinde unter Plugins einen Websuche-Server",
+      "needsWebSearch": "Verbinde einen Websuch-Server in Plugins oder wähle ein Modell, dessen Anbieter Websuche bietet",
+      "connectWebSearchAria": "{{label}}: Verbinde einen Websuch-Server in Plugins oder wähle ein Modell, dessen Anbieter Websuche bietet",
       "noCommands": "Keine Befehle für diesen Agent",
       "unavailable": "{{label}}: {{reason}}",
       "deepResearchAria": "Tiefenrecherche"
@@ -1348,7 +1348,9 @@
       "tabsLabel": "Details der Recherche",
       "sources": "Quellen",
       "citedAs": "Im Bericht als [{{number}}] zitiert",
-      "mode": "Modus"
+      "mode": "Modus",
+      "webSearch": "Websuche",
+      "webSearchLine": "Websuche: {{source}}"
     },
     "line": {
       "stoppedKept": "Gestoppt · Entwurf behalten",
@@ -1370,6 +1372,9 @@
     "mode": {
       "research": "Recherche",
       "deep": "Tiefenrecherche"
+    },
+    "searchSource": {
+      "mcp": "{{name}} (MCP)"
     }
   },
   "sideDock": {

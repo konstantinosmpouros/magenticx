@@ -126,8 +126,8 @@
       "commandsAria": "Commandes slash",
       "notOffered": "Non proposé pour cet agent",
       "notAvailable": "Indisponible pour le moment",
-      "needsWebSearch": "Connectez un serveur de recherche web dans Plugins",
-      "connectWebSearchAria": "{{label}} : connectez un serveur de recherche web dans Plugins",
+      "needsWebSearch": "Connectez un serveur de recherche web dans Plugins, ou choisissez un modèle dont le fournisseur propose la recherche web",
+      "connectWebSearchAria": "{{label}} : connectez un serveur de recherche web dans Plugins, ou choisissez un modèle dont le fournisseur propose la recherche web",
       "noCommands": "Aucune commande pour cet agent",
       "unavailable": "{{label}} : {{reason}}",
       "deepResearchAria": "Recherche approfondie"
@@ -1396,7 +1396,9 @@
       "tabsLabel": "Détails de la recherche",
       "sources": "Sources",
       "citedAs": "Cité comme [{{number}}] dans le rapport",
-      "mode": "Mode"
+      "mode": "Mode",
+      "webSearch": "Recherche web",
+      "webSearchLine": "Recherche web : {{source}}"
     },
     "line": {
       "stoppedKept": "Arrêtée · brouillon conservé",
@@ -1418,6 +1420,9 @@
     "mode": {
       "research": "Recherche",
       "deep": "Recherche approfondie"
+    },
+    "searchSource": {
+      "mcp": "{{name}} (MCP)"
     }
   },
   "sideDock": {

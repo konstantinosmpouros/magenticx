@@ -22,6 +22,12 @@ no shared or cached client.
 
 OpenAI's own list (``GET /v1/models``) gives only ids, so for OpenAI the
 catalogue alone describes a model.
+
+**Web search.** The Responses API's hosted ``web_search`` tool (not the legacy
+``web_search_preview``), capped at one call per request (``max_tool_calls``).
+Its answer cites each page as a ``url_citation`` annotation (``url``,
+``title``, ``start_index``, ``end_index``): Deep Research's search when the user
+has no web search MCP server (plan 06).
 """
 from __future__ import annotations
 
@@ -79,6 +85,16 @@ class OpenAIProvider(ProviderAdapter):
     id = "openai"
     name = "OpenAI"
     langchain_profiles = OPENAI_PROFILES
+
+    native_web_search = True
+
+    def native_web_search_tool(self) -> dict[str, Any]:
+        """The Responses API's hosted ``web_search`` tool."""
+        return {"type": "web_search"}
+
+    def native_search_bind_kwargs(self) -> dict[str, Any]:
+        """One hosted tool call per request: one search, as the research budget counts it."""
+        return {"max_tool_calls": 1}
 
     def build(self, model: str, api_key: SecretStr | None, facts: ModelFacts | None, **kwargs: Any) -> BaseChatModel:
         """``ChatOpenAI`` on the Responses API (deepagents' default for OpenAI), with the summary when it reasons."""

@@ -30,7 +30,7 @@ _REASONS = {
     "deep_agent": "This agent can't run this command.",
     "memory": "Memory is turned off in your settings.",
     "past_conversations": "Searching past conversations is turned off in your settings.",
-    "web_search": "Connect a web search server in Plugins to use this.",
+    "web_search": "Connect a web search server in Plugins, or pick a model whose provider offers web search.",
 }
 
 
@@ -45,7 +45,8 @@ class AgentFacts:
     deep_agent: bool
     memory: bool
     past_conversations: bool
-    #: The user has at least one web search MCP server the run can open (plan 06).
+    #: The run can search the web (plan 06): a web search MCP server it can open,
+    #: or a model whose provider has its own search (``native_search_adapter``).
     web_search: bool = False
 
     @classmethod

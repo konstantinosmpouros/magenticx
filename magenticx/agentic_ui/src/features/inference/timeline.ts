@@ -531,6 +531,7 @@ function researchBlockForWrite(session: Session, researchId: string, ts?: number
     counters: null,
     limits: null,
     mode: null,
+    searchSource: null,
     exhaustedBy: null,
     report: null,
   };
@@ -556,6 +557,7 @@ function foldResearchProgress(session: Session, event: RawEvent): void {
   if (data.documentPath) block.documentPath = data.documentPath;
   if (data.title) block.title = data.title;
   if (data.mode) block.mode = data.mode;
+  if (data.searchSource) block.searchSource = { kind: data.searchSource.kind, name: data.searchSource.name };
   if (data.exhaustedBy) block.exhaustedBy = data.exhaustedBy;
   if (data.log) {
     block.log.push({ ts: data.log.ts, text: data.log.text, kind: data.log.kind ?? "note" });

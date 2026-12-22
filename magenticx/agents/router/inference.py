@@ -10,6 +10,8 @@ from harness.agui.keepalive import with_keepalive
 from harness.async_tasks.notification import normalize_payload_messages
 from harness.checkpointer import has_checkpointer_initialized
 from harness.models.credentials import ProviderCredentials, key_missing_error, require_provider_credentials
+from harness.models.providers import native_search_adapter
+from harness.models.slots import parse_model_overrides
 from harness.checkpointer.fork import copy_branch_files, seed_thread_from_checkpoint
 from harness.filesystem.scratch_backend import resolve_branch_thread_id
 from harness.commands import AgentFacts, CommandRefused, apply_command, resolve_invocation
@@ -147,8 +149,11 @@ async def stream_agent(
                 context_data.get("command"),
                 AgentFacts.for_run(
                     definition.manifest.get("type"), context_data,
-                    # A web search server in this run's own bundle (plan 06), never the client's word.
-                    web_search=bool(mcp_access and any(server.web_search for server in mcp_access.servers)),
+                    # A web search server in this run's own bundle, or the run's own model's
+                    # provider search (plan 06) — never the client's word, never a message's.
+                    web_search=bool(mcp_access and any(server.web_search for server in mcp_access.servers))
+                    or native_search_adapter(
+                        parse_model_overrides(context_data.get("model_overrides")).get("main")) is not None,
                 ),
                 # An agent command runs only on the platform agent it names,
                 # never on a user's agent that happens to share the slug.

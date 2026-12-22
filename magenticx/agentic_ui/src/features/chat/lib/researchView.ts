@@ -23,6 +23,7 @@ import type {
   ResearchBlock,
   ResearchExhaustedBy,
   ResearchMode,
+  ResearchSearchSource,
   ResearchStage,
   RunTimeline,
   ThinkingBlock,
@@ -117,6 +118,10 @@ export function exhaustedLabel(by: ResearchExhaustedBy): string {
 export const RESEARCH_MODE_ICONS: Record<ResearchMode, LucideIcon> = { research: Search, deep: Telescope };
 
 /** "Research" or "Deep research": the mode a research ran in (its command), Research when unknown. */
+/** "Tavily (MCP)" for the user's server, "OpenAI" for the provider's own search. */
+export const researchSearchSourceLabel = (source: ResearchSearchSource): string =>
+  source.kind === "mcp" ? i18n.t("chat:research.searchSource.mcp", { name: source.name }) : source.name;
+
 export const researchModeLabel = (mode: ResearchMode | null | undefined): string =>
   i18n.t(mode === "deep" ? "chat:research.mode.deep" : "chat:research.mode.research");
 

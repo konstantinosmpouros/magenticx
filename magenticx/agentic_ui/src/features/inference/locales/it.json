@@ -47,8 +47,8 @@
       "description_other": "Puoi avviare fino a {{count}} ricerche di questo tipo all'ora. Riprova {{when}}."
     },
     "researchNoWebSearch": {
-      "title": "Collega un server di ricerca web",
-      "description": "La ricerca cerca sul web tramite il tuo server di ricerca. Aggiungine uno in Plugin, poi invia di nuovo."
+      "title": "Nessuna ricerca web disponibile",
+      "description": "La ricerca richiede un server di ricerca web in Plugin o un modello il cui fornitore offre la ricerca web (OpenAI o Anthropic). Configurane uno e invia di nuovo."
     },
     "builderWrongPlace": {
       "title": "Il builder di workflow non può rispondere qui",

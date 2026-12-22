@@ -35,6 +35,7 @@ import { SourcesList } from "./SourcesList";
 import {
   answerSources,
   researchModeLabel,
+  researchSearchSourceLabel,
   exhaustedLabel,
   reportCountsLabel,
   researchMeters,
@@ -121,6 +122,16 @@ export function ResearchDetails({
               title={t("research.details.mode")}
               control={<span className="text-[13px]">{researchModeLabel(block.mode)}</span>}
             />
+            {block.searchSource ? (
+              <Row
+                title={t("research.details.webSearch")}
+                control={
+                  <span className="text-[13px]" data-testid="research-search-source">
+                    {researchSearchSourceLabel(block.searchSource)}
+                  </span>
+                }
+              />
+            ) : null}
             <Row
               title={t("research.details.sources")}
               control={
@@ -185,6 +196,11 @@ export function ResearchDetails({
   } else if (tab === "activity") {
     panel = (
       <>
+        {block.searchSource ? (
+          <p className="px-1 text-[12px] text-muted-foreground" data-testid="research-activity-source">
+            {t("research.details.webSearchLine", { source: researchSearchSourceLabel(block.searchSource) })}
+          </p>
+        ) : null}
         <PanelSection label={t("research.details.steps")}>
           {steps.length ? (
             <div className="space-y-3" data-testid="research-activity-steps">

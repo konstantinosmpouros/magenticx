@@ -15,11 +15,16 @@ answers its turn; the start flow runs that one turn on it
 (``engine.agents.command_agents``) — the slug comes from the catalog, never
 from the client and never hardcoded here.
 
-A command may require a web search server among the user's MCP servers
-(plan 06: ``/research``). The catalog is asked with ``web_search`` = whether
-the user has one a run could open (``engine.agents.mcp_access``); a message
-whose command lacks it is a 409 ``<command>_no_web_search`` the UI can point
-at Plugins.
+A command may require web search (plan 06: ``/research``). The catalog is
+asked with ``web_search`` = whether the user has a web search MCP server a run
+could open (``engine.agents.mcp_access``). Without one, an agent command that
+lacks only that is still available when the model its agent would run on —
+the user's override for that agent, else their default chat model — comes
+from a provider with a web search of its own and that provider is active
+(:func:`_with_native_search`; ``offering.NATIVE_WEB_SEARCH_PROVIDERS``). A
+message whose command has neither is a 409 ``<command>_no_web_search`` the UI
+can point at Plugins. The agents service checks the same again at run time,
+from its own bundle and the run's model.
 
 An ``action`` (``/compact``, ``/new`` …) never reaches here as a message: the UI
 calls that action's own endpoint.
@@ -42,6 +47,10 @@ from core.settings import settings
 from schema import CommandInvocation, CommandListResponse, CommandOut
 from engine.agents.service_urls import build_agent_commands_url
 from engine.agents.catalog import get_agent_by_id
+from engine.account.providers import offering as provider_offering
+from engine.account.providers.access import ProviderAccessError
+from engine.agents import model_availability
+from engine.agents.catalog import get_platform_agent_by_slug
 from engine.agents.mcp_access import has_web_search_server
 
 logger = get_logger(__name__)
@@ -69,12 +78,50 @@ async def _preference_flags(db: AsyncSession, user_id: str) -> tuple[bool, bool]
     return (bool(row.use_memory) if row else True, bool(row.search_past_convs) if row else False)
 
 
+async def native_search_provider(db: AsyncSession, user_id: str, agent_slug: str) -> str | None:
+    """The provider whose own web search a run of ``agent_slug`` would use for this user, or ``None``.
+
+    The run's main model as the start flow resolves it (the user's override
+    for that agent, else their default chat model), its provider active and
+    one of :data:`offering.NATIVE_WEB_SEARCH_PROVIDERS`. Read from the user's
+    settings only — never from a message.
+    """
+    agent = await get_platform_agent_by_slug(agent_slug)
+    if agent is None:
+        return None
+    try:
+        models = await model_availability.resolve_run_models(db, user_id, agent)
+    except (ProviderAccessError, HTTPException):
+        # No usable model, or the agents service could not list its slots: no native search
+        # (the row keeps its reason; the menu itself still answers).
+        return None
+    provider = provider_offering.provider_of_spec(models.effective.get("main"))
+    return provider if provider in provider_offering.NATIVE_WEB_SEARCH_PROVIDERS else None
+
+
+async def _with_native_search(db: AsyncSession, user_id: str, commands: list[CommandOut]) -> list[CommandOut]:
+    """``commands`` with each agent command that lacks only web search made available when its
+    agent's model searches natively (no MCP server needed). One lookup per agent."""
+    providers: dict[str, str | None] = {}
+    out: list[CommandOut] = []
+    for command in commands:
+        if not command.available and command.unavailableCode == "web_search" and command.agent:
+            if command.agent not in providers:
+                providers[command.agent] = await native_search_provider(db, user_id, command.agent)
+            if providers[command.agent]:
+                command = command.model_copy(update={
+                    "available": True, "unavailableReason": None, "unavailableCode": None,
+                })
+        out.append(command)
+    return out
+
+
 async def _fetch_catalog(db: AsyncSession, user_id: str, agent: AgentTable) -> list[CommandOut]:
     """The agents service's catalog for this (user, agent). 503 when it cannot answer."""
     use_memory, search_past_convs = await _preference_flags(db, user_id)
+    web_search = await has_web_search_server(db, user_id)
     params: dict[str, Any] = {
-        "use_memory": use_memory, "search_past_convs": search_past_convs,
-        "web_search": await has_web_search_server(db, user_id),
+        "use_memory": use_memory, "search_past_convs": search_past_convs, "web_search": web_search,
     }
     if getattr(agent, "owner_user_id", None):
         params["agent_owner_id"] = str(agent.owner_user_id)
@@ -86,11 +133,12 @@ async def _fetch_catalog(db: AsyncSession, user_id: str, agent: AgentTable) -> l
                 headers=internal_service_headers(get_context().get("request_id")),
             )
         response.raise_for_status()
-        return CommandListResponse.model_validate(response.json()).commands
+        commands = CommandListResponse.model_validate(response.json()).commands
     except (httpx.HTTPError, ValueError, ValidationError) as exc:
         logger.warning("command_catalog_unavailable", "Could not read the agent's commands",
                        agent_id=agent.id, error_type=type(exc).__name__)
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_UNAVAILABLE) from exc
+    return commands if web_search else await _with_native_search(db, user_id, commands)
 
 
 def _usable_agent(agent: AgentTable | None, user_id: str) -> AgentTable:
@@ -128,7 +176,8 @@ async def check_invocation(
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail={"code": f"{command.name}_no_web_search",
-                    "message": command.unavailableReason or "Connect a web search server in Plugins first."},
+                    "message": command.unavailableReason or (
+                        "Connect a web search server in Plugins, or pick a model whose provider offers web search.")},
         )
     if not command.available:
         raise HTTPException(

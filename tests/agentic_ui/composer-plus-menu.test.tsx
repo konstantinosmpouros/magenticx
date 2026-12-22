@@ -318,7 +318,7 @@ describe("Research and Deep research", () => {
     await catalogLoaded();
     await openMenu();
     await waitFor(() => expect(researchRow()).toHaveAttribute("aria-disabled", "true"));
-    expect(researchRow()).toHaveTextContent("Connect a web search server in Plugins");
+    expect(researchRow()).toHaveTextContent("Connect a web search server in Plugins, or pick a model whose provider offers web search");
     expect(deepRow()).toHaveAttribute("aria-disabled", "true");
     expect(workflowRow()).not.toHaveAttribute("aria-disabled");
   });
@@ -339,10 +339,16 @@ describe("Research and Deep research", () => {
     render(<Shell onOpenPlugins={onOpenPlugins} />);
     await catalogLoaded();
     await openMenu();
-    const row = await screen.findByRole("menuitem", { name: "Research: connect a web search server in Plugins" });
-    expect(screen.getByRole("menuitem", { name: "Deep research: connect a web search server in Plugins" })).toBeInTheDocument();
+    const row = await screen.findByRole("menuitem", {
+      name: "Research: connect a web search server in Plugins, or pick a model whose provider offers web search",
+    });
+    expect(
+      screen.getByRole("menuitem", {
+        name: "Deep research: connect a web search server in Plugins, or pick a model whose provider offers web search",
+      }),
+    ).toBeInTheDocument();
     await waitFor(() => expect(row).not.toHaveAttribute("aria-disabled"));
-    expect(row).toHaveTextContent("Connect a web search server in Plugins");
+    expect(row).toHaveTextContent("Connect a web search server in Plugins, or pick a model whose provider offers web search");
     await act(async () => fireEvent.click(row));
     expect(onOpenPlugins).toHaveBeenCalledOnce();
     // It led away: the mode was not switched on.

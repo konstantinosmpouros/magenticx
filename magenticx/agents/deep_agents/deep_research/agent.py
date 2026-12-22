@@ -8,9 +8,14 @@ conversation's agent. The command sets the run's mode, and so its budget.
 
 What it has, on purpose, is small:
 
-* **the user's web search tools only** — the MCP tools of servers flagged
-  ``web_search`` (search and page reads), bound with no approval gate:
-  starting the plan is what approves the run's searches (plan 06 §12 Q3);
+* **one source of web search, chosen by the server per run** — the MCP tools
+  of the user's servers flagged ``web_search`` (search and page reads) when
+  they have one; otherwise, when the run's model comes from a provider with a
+  web search of its own (``native_search_adapter``: OpenAI, Anthropic), that
+  provider's search as one ``web_search`` tool
+  (``harness.tools.native_web_search``). Never the model's choice and never
+  a message's. Bound with no approval gate: starting the plan is what
+  approves the run's searches (plan 06 §12 Q3);
 * **its four card tools** (``harness.tools.deep_research``):
   ``research_clarify``, ``research_plan``, ``research_note``,
   ``research_finish``;
@@ -46,6 +51,7 @@ from harness.middlewares.build_budget import BuildBudgetMiddleware
 from harness.middlewares.research import ResearchLedgerMiddleware
 from harness.models.errors import ProviderKeyMissing
 from harness.models.slots import ModelSlot
+from harness.models.providers import native_search_adapter
 from harness.models.spec import provider_of
 from harness.tools.deep_research.starts import research_start_counter
 from harness.tools.deep_research import (
@@ -54,7 +60,8 @@ from harness.tools.deep_research import (
     build_research_tools,
     research_session_for,
 )
-from utils.mcp_sessions import META_WEB_SEARCH
+from harness.tools.native_web_search import NATIVE_SEARCH_TOOL_NAME, build_native_search_tool, search_source
+from utils.mcp_sessions import META_SERVER, META_WEB_SEARCH
 
 logger = get_logger(__name__)
 
@@ -103,6 +110,8 @@ class DeepResearchAgent(DeepAgent):
         super().__init__(config=config)
         # Research keeps no memory of its own: every run starts from the question.
         self.use_memory = False
+        # The provider's own search, built once when the run has no MCP search (search_tools).
+        self._native_search: Any | None = None
 
     # -- models -------------------------------------------------------------
     def model_slots(self) -> list[ModelSlot]:
@@ -119,9 +128,43 @@ class DeepResearchAgent(DeepAgent):
         """Bind the user's web search tools only; every other MCP tool is left out."""
         self._apply_live_tools([tool for tool in live_tools if is_search_tool(tool)])
 
+    def mcp_search_tools(self) -> list[Any]:
+        """The user's web search MCP tools this run has (possibly none)."""
+        return [tool for tool in self.tools if super().is_web_search_tool(getattr(tool, "name", None))]
+
+    def native_search_tool(self) -> Any | None:
+        """The provider's own ``web_search`` when the run has no MCP search and its model's provider has one."""
+        if self.mcp_search_tools():
+            return None
+        adapter = native_search_adapter(main_spec(self.model_overrides))
+        if adapter is None:
+            return None
+        if self._native_search is None:
+            spec = main_spec(self.model_overrides)
+            self._native_search = build_native_search_tool(adapter, lambda: self._resolve_model(spec))
+        return self._native_search
+
     def search_tools(self) -> list[Any]:
-        """This run's web search tools (the gathering calls the budget counts)."""
-        return [tool for tool in self.tools if self.is_web_search_tool(getattr(tool, "name", None))]
+        """This run's web search tools (the gathering calls the budget counts): MCP first, else the provider's."""
+        mcp = self.mcp_search_tools()
+        if mcp:
+            return mcp
+        native = self.native_search_tool()
+        return [native] if native is not None else []
+
+    def is_web_search_tool(self, name: object) -> bool:
+        """An MCP web search tool, or the provider's ``web_search`` when this run uses it (its pages are cited)."""
+        if super().is_web_search_tool(name):
+            return True
+        return name == NATIVE_SEARCH_TOOL_NAME and self.native_search_tool() is not None
+
+    def search_source(self) -> dict[str, str] | None:
+        """What this run searches with, for the card: ``{kind: mcp | native, name}``."""
+        servers = [str((getattr(tool, "metadata", None) or {}).get(META_SERVER) or "") for tool in self.mcp_search_tools()]
+        if any(servers):
+            return search_source(mcp_servers=servers)
+        adapter = native_search_adapter(main_spec(self.model_overrides)) if self.native_search_tool() else None
+        return search_source(provider_name=adapter.name if adapter else None)
 
     def research_session(self) -> ResearchSession:
         """The run's research session, bound to this run's search tools and files."""
@@ -133,6 +176,7 @@ class DeepResearchAgent(DeepAgent):
         # Only a run someone watches can pause on questions; a task never asks.
         session.can_ask = bool(self.interactive) and not self.async_task_id
         session.read_report = report_reader(self.conversation_files)
+        session.search_source = self.search_source()
         return session
 
     # -- build ----------------------------------------------------------------
@@ -173,7 +217,8 @@ class DeepResearchAgent(DeepAgent):
                                              command=session.command)
         tools = [*build_research_tools(session, files=self.conversation_files, count_start=count_start), *search]
         logger.info("deep_research_built", "Deep Research assembled", research_id=session.research_id,
-                    search_tools=len(search), can_ask=session.can_ask, mode=session.mode,
+                    search_tools=len(search), search_kind=(session.search_source or {}).get("kind"),
+                    can_ask=session.can_ask, mode=session.mode,
                     has_target=session.target_path is not None)
         return create_agent(
             model=model,

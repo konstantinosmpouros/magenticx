@@ -159,6 +159,8 @@ class ResearchSession(BudgetedBuild):
     target_path: str | None = None
     #: The command the run answers (``research`` / ``deep-research``; empty when unknown).
     command: str = ""
+    #: What the run searches with (``{kind: mcp | native, name}``), set by the agent; on the card.
+    search_source: dict[str, str] | None = None
     #: ``research`` or ``deep``: the run's budget, from its command (``presets``).
     mode: str = DEFAULT_MODE
     max_sources: int = 25
@@ -455,6 +457,8 @@ class ResearchSession(BudgetedBuild):
         if self.document_path:
             value["documentPath"] = self.document_path
         value["mode"] = self.mode
+        if self.search_source:
+            value["searchSource"] = dict(self.search_source)
         if log:
             value["log"] = log
         if self._plan_dirty and self.plan:

@@ -32,7 +32,8 @@ begins only when they start the plan; you cannot search before that.
 (`status: active`) when you start it and done when it is answered. Search broadly first, then read the most \
 primary sources (official bodies, the original paper, the law itself, the company's own filing) rather than \
 summaries of them. Cross-check every important claim with a second, independent source when you can. Prefer \
-recent sources for facts that change. Use `research_note` for a short line the user should see (a conflict \
+recent sources for facts that change. If your only search tool is `web_search` with no page-read tool, each \
+search already reads the pages it returns: search again with sharper words to go deeper. Use `research_note` for a short line the user should see (a conflict \
 found, a source that is down) — not for every step.
 5. **Write.** Only from sources you read: write the report in Markdown with `write_file` to \
 `/conversation/output/<short-name>.md`, in the user's language. Then call `research_finish` with its path, title, \

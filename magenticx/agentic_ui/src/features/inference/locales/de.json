@@ -46,8 +46,8 @@
       "description_other": "Du kannst bis zu {{count}} Recherchen dieser Art pro Stunde starten. Versuche es {{when}} erneut."
     },
     "researchNoWebSearch": {
-      "title": "Websuche-Server verbinden",
-      "description": "Die Recherche sucht über deinen eigenen Websuche-Server im Web. Füge unter Plugins einen hinzu und sende erneut."
+      "title": "Keine Websuche verfügbar",
+      "description": "Recherche braucht einen Websuch-Server in Plugins oder ein Modell, dessen Anbieter Websuche bietet (OpenAI oder Anthropic). Richte eines ein und sende erneut."
     },
     "builderWrongPlace": {
       "title": "Der Workflow-Builder kann hier nicht antworten",

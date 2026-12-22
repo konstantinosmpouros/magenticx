@@ -47,8 +47,8 @@
       "description_other": "Pode iniciar até {{count}} pesquisas deste tipo por hora. Tente novamente {{when}}."
     },
     "researchNoWebSearch": {
-      "title": "Ligue um servidor de pesquisa na web",
-      "description": "A pesquisa pesquisa a web através do seu próprio servidor de pesquisa. Adicione um em Plugins e envie novamente."
+      "title": "Sem pesquisa web disponível",
+      "description": "A pesquisa precisa de um servidor de pesquisa web em Plugins ou de um modelo cujo fornecedor ofereça pesquisa web (OpenAI ou Anthropic). Configure um e envie novamente."
     },
     "builderWrongPlace": {
       "title": "O Workflow builder não pode responder aqui",

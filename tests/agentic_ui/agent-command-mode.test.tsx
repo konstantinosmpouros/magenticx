@@ -223,12 +223,13 @@ describe("start errors of the agent commands", () => {
       detailObject: { code: "research_no_web_search", message: "No web search server." },
     });
     expect(getInferenceStartErrorCopy(missing, fallback)).toEqual({
-      title: "Connect a web search server",
-      description: "Research searches the web through your own web search server. Add one in Plugins, then send again.",
+      title: "No web search available",
+      description:
+        "Research needs a web search server in Plugins, or a model whose provider offers web search (OpenAI or Anthropic). Set one up, then send again.",
     });
     const deepMissing = new ApiError("No web search", {
       status: 409, detailObject: { code: "deep-research_no_web_search", message: "No web search server." },
     });
-    expect(getInferenceStartErrorCopy(deepMissing, fallback).title).toBe("Connect a web search server");
+    expect(getInferenceStartErrorCopy(deepMissing, fallback).title).toBe("No web search available");
   });
 });

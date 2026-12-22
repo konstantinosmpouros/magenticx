@@ -414,6 +414,84 @@ async def test_a_command_needing_web_search_is_409_without_a_server(
     assert await _count(session_factory) == 0
 
 
+# ---------------------------------------------------------------------------
+# Web search: the user's MCP server, or the model provider's own (plan 06, 2026-12-22)
+# ---------------------------------------------------------------------------
+_NO_SEARCH = "Connect a web search server in Plugins, or pick a model whose provider offers web search."
+
+
+def _research_row(available: bool) -> dict:
+    return {"name": "research", "kind": "agent", "description": "Research", "agent": BUILDER_SLUG,
+            "agentName": "Deep research", "available": available,
+            "unavailableReason": None if available else _NO_SEARCH,
+            "unavailableCode": None if available else "web_search", "runsPerHour": 5, "countsOn": "start"}
+
+
+@pytest.fixture
+def search_world(monkeypatch, agents_service, seeded_agent, builder, seeded_user):
+    """The catalog as the agents service answers it, the user's MCP servers and the research model."""
+    state = {"mcp": False, "main": "openai:gpt-x", "inactive": False, "lookups": 0}
+
+    def catalog(request: httpx.Request) -> httpx.Response:
+        web_search = request.url.params.get("web_search") == "true"
+        return httpx.Response(200, json={"agentSlug": seeded_agent.slug, "commands": [_research_row(web_search)]})
+
+    agents_service.on("GET", f"/commands/{seeded_user.id}/{seeded_agent.slug}", catalog)
+
+    async def has_server(db, user_id):
+        return state["mcp"]
+
+    async def platform_by_slug(slug):
+        return builder if slug == BUILDER_SLUG else None
+
+    async def run_models(db, user_id, agent, **kwargs):
+        state["lookups"] += 1
+        if state["inactive"]:
+            raise model_availability.provider_access.ProviderAccessError("provider_inactive")
+        return model_availability.RunModels(effective={"main": state["main"]})
+
+    monkeypatch.setattr(commands_mod, "has_web_search_server", has_server)
+    monkeypatch.setattr(commands_mod, "get_platform_agent_by_slug", platform_by_slug)
+    monkeypatch.setattr(model_availability, "resolve_run_models", run_models)
+    return state
+
+
+async def _research_command(session_factory, user, agent) -> CommandOut:
+    async with session_factory() as db:
+        (row,) = await commands_mod._fetch_catalog(db, user.id, agent)
+    return row
+
+
+@pytest.mark.parametrize("mcp, main, inactive, available", [
+    (True, "google:gemini-x", False, True),       # the MCP server: no model lookup needed
+    (False, "openai:gpt-x", False, True),          # OpenAI searches natively
+    (False, "anthropic:claude-x", False, True),    # so does Anthropic
+    (False, "google:gemini-x", False, False),      # Google is not one (see its adapter)
+    (False, "xai:grok-x", False, False),
+    (False, "endpoint:custom-ab12cd:m", False, False),  # a custom server never is
+    (False, "openai:gpt-x", True, False),          # the provider is not active
+])
+async def test_research_is_available_with_mcp_or_a_native_provider(
+    search_world, session_factory, seeded_user, seeded_agent, mcp, main, inactive, available,
+):
+    search_world.update(mcp=mcp, main=main, inactive=inactive)
+    row = await _research_command(session_factory, seeded_user, seeded_agent)
+    assert row.available is available
+    assert row.unavailableCode == (None if available else "web_search")
+    assert row.unavailableReason == (None if available else _NO_SEARCH)
+    assert search_world["lookups"] == (0 if mcp else 1)
+
+
+async def test_no_web_search_at_all_is_409_with_the_new_reason(search_world, session_factory, seeded_user, seeded_agent):
+    search_world.update(mcp=False, main="google:gemini-x")
+    async with session_factory() as db:
+        with pytest.raises(HTTPException) as refused:
+            await commands_mod.check_invocation(db, seeded_user.id, seeded_agent,
+                                                commands_mod.CommandInvocation(name="research"))
+    assert refused.value.status_code == 409
+    assert refused.value.detail == {"code": "research_no_web_search", "message": _NO_SEARCH}
+
+
 def test_a_research_answer_names_its_report_as_the_follow_up_target():
     """Plan 06: a follow-up to a research answer continues the same report document."""
     events = [

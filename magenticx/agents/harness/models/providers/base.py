@@ -231,6 +231,25 @@ class ProviderAdapter(ABC):
     #: The installed LangChain package's profile table (offline fallback facts).
     langchain_profiles: Mapping[str, Mapping[str, Any]] = {}
 
+    #: The provider runs its own web search on the user's key and answers with
+    #: citations that carry each page's URL and title (plan 06: Deep Research's
+    #: search when the user has no web search MCP server). The bridge keeps the
+    #: same list (``engine.account.providers.offering.NATIVE_WEB_SEARCH_PROVIDERS``);
+    #: a test pins the two together.
+    native_web_search: bool = False
+
+    def native_web_search_tool(self) -> dict[str, Any] | None:
+        """The provider's own web search tool, as bound to its chat model; ``None`` without one.
+
+        One bound call runs at most one search where the provider lets that be
+        said (the research budget counts each call as one search).
+        """
+        return None
+
+    def native_search_bind_kwargs(self) -> dict[str, Any]:
+        """Call settings that go with :meth:`native_web_search_tool` (a cap on its uses)."""
+        return {}
+
     def langchain_layer(self, model: str) -> dict[str, Any]:
         """What the installed LangChain package knows about ``model`` (possibly stale)."""
         return layer_from_langchain_profile(self.langchain_profiles.get(model))

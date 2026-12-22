@@ -47,8 +47,8 @@
       "description_other": "Vous pouvez lancer jusqu'à {{count}} recherches de ce type par heure. Réessayez {{when}}."
     },
     "researchNoWebSearch": {
-      "title": "Connectez un serveur de recherche web",
-      "description": "La recherche interroge le web via votre propre serveur de recherche. Ajoutez-en un dans Plugins, puis renvoyez."
+      "title": "Aucune recherche web disponible",
+      "description": "La recherche a besoin d'un serveur de recherche web dans Plugins, ou d'un modèle dont le fournisseur propose la recherche web (OpenAI ou Anthropic). Configurez-en un, puis renvoyez."
     },
     "builderWrongPlace": {
       "title": "Le créateur de workflows ne peut pas répondre ici",

@@ -46,8 +46,8 @@
       "description_other": "You can start up to {{count}} research runs of this kind an hour. Try again {{when}}."
     },
     "researchNoWebSearch": {
-      "title": "Connect a web search server",
-      "description": "Research searches the web through your own web search server. Add one in Plugins, then send again."
+      "title": "No web search available",
+      "description": "Research needs a web search server in Plugins, or a model whose provider offers web search (OpenAI or Anthropic). Set one up, then send again."
     },
     "builderWrongPlace": {
       "title": "The Workflow builder can't answer here",

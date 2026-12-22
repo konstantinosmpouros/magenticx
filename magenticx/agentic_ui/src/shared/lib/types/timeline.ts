@@ -413,6 +413,8 @@ export type ResearchStage =
 export type ResearchLogKind = "plan" | "search" | "read" | "note" | "write" | "budget" | "error";
 /** Research (the standard budget) or Deep research (the larger one): set by the run's command. */
 export type ResearchMode = "research" | "deep";
+/** Where a research's searches run: the user's web search MCP server, or the model provider's own search. */
+export type ResearchSearchSource = { kind: "mcp" | "native"; name: string };
 /** Which budget ended the gathering (the report is then `partial`). */
 export type ResearchExhaustedBy = "sources" | "tool_calls" | "time" | "tokens";
 
@@ -467,6 +469,8 @@ export type ResearchBlock = {
   limits: ResearchLimits | null;
   /** The run's mode, from its command (null until the first event names it). */
   mode: ResearchMode | null;
+  /** What the run searches with (`RESEARCH_PROGRESS.searchSource`): an MCP server, or the provider's own search. */
+  searchSource: ResearchSearchSource | null;
   exhaustedBy: ResearchExhaustedBy | null;
   report: ResearchReport | null;
 };

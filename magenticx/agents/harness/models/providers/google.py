@@ -6,6 +6,14 @@ sent in the ``x-goog-api-key`` header, never in the URL, so it cannot end up
 in an access log. Effort is Gemini's ``thinking_level``, per call. Gemini's
 embedding models (``gemini-embedding-001``…) run through
 ``GoogleGenerativeAIEmbeddings`` on the caller's key.
+
+**No native web search for Deep Research** (``native_web_search`` stays off).
+Grounding with Google Search exists, but on ``generateContent`` — the API
+``langchain-google-genai`` calls — a grounding chunk is documented only as a
+"URI reference" and a title (its ``domain`` "is not supported in Gemini
+API"), not as the page's own URL; the ``url_citation`` annotations with page
+URLs belong to the Interactions API, which the package does not use. Without
+verifiable page URLs a citation cannot be checked, so research does not use it.
 """
 from __future__ import annotations
 

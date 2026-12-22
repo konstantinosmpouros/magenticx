@@ -18,13 +18,25 @@ from harness.models.providers.endpoint import EndpointProvider
 from harness.models.providers.google import GoogleProvider
 from harness.models.providers.openai import OpenAIProvider
 from harness.models.providers.xai import XAIProvider
-from harness.models.spec import ENDPOINT_PREFIX, is_custom_provider_id
+from harness.models.spec import ENDPOINT_PREFIX, is_custom_provider_id, provider_of
 
 #: In ``BUILTIN_PROVIDERS`` order, which is the side-call order (plan 47 §5).
 _BUILTIN: dict[str, ProviderAdapter] = {
     adapter.id: adapter
     for adapter in (OpenAIProvider(), AnthropicProvider(), GoogleProvider(), XAIProvider())
 }
+
+
+def native_search_adapter(spec: str | None) -> ProviderAdapter | None:
+    """The built-in provider of ``spec`` when its own web search can serve research, else ``None``.
+
+    Only a built-in adapter can say so: an admin endpoint or a user's custom
+    model server has no web search of its own. The choice comes from the
+    model the run is on, never from a message.
+    """
+    provider = provider_of(spec) if spec else None
+    adapter = _BUILTIN.get(provider) if provider else None
+    return adapter if adapter is not None and adapter.native_web_search else None
 
 
 def provider_adapter(provider_id: str, credentials: ProviderCredentials | None = None) -> ProviderAdapter:
@@ -56,4 +68,4 @@ def all_adapters() -> list[ProviderAdapter]:
     return [*_BUILTIN.values(), *(EndpointProvider(endpoint) for endpoint in settings.model_catalog.endpoints)]
 
 
-__all__ = ["KeyCheck", "ProviderAdapter", "all_adapters", "provider_adapter"]
+__all__ = ["KeyCheck", "ProviderAdapter", "all_adapters", "native_search_adapter", "provider_adapter"]

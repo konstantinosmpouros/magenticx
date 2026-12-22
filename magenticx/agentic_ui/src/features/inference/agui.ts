@@ -373,6 +373,8 @@ export const ResearchProgressPayloadSchema = z.object({
   counters: ResearchCountersSchema,
   limits: ResearchLimitsSchema,
   mode: z.enum(RESEARCH_MODES).nullish(),
+  /** What the run searches with: the user's web search MCP server, or the model provider's own search. */
+  searchSource: z.object({ kind: z.enum(["mcp", "native"]), name: z.string().min(1).max(80) }).nullish(),
   exhaustedBy: z.enum(RESEARCH_EXHAUSTED_BY).nullish(),
   progress: z.number().min(0).max(1),
 });

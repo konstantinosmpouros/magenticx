@@ -126,8 +126,8 @@
       "commandsAria": "Slash commands",
       "notOffered": "Not offered for this agent",
       "notAvailable": "Not available right now",
-      "needsWebSearch": "Connect a web search server in Plugins",
-      "connectWebSearchAria": "{{label}}: connect a web search server in Plugins",
+      "needsWebSearch": "Connect a web search server in Plugins, or pick a model whose provider offers web search",
+      "connectWebSearchAria": "{{label}}: connect a web search server in Plugins, or pick a model whose provider offers web search",
       "noCommands": "No commands for this agent",
       "unavailable": "{{label}}: {{reason}}",
       "deepResearchAria": "Deep research"
@@ -1348,7 +1348,9 @@
       "tabsLabel": "Research details",
       "sources": "Sources",
       "citedAs": "Cited as [{{number}}] in the report",
-      "mode": "Mode"
+      "mode": "Mode",
+      "webSearch": "Web search",
+      "webSearchLine": "Web search: {{source}}"
     },
     "line": {
       "stoppedKept": "Stopped · draft kept",
@@ -1370,6 +1372,9 @@
     "mode": {
       "research": "Research",
       "deep": "Deep research"
+    },
+    "searchSource": {
+      "mcp": "{{name}} (MCP)"
     }
   },
   "sideDock": {

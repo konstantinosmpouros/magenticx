@@ -784,6 +784,17 @@
           "title": "Mode",
           "type": "string"
         },
+        "searchSource": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ResearchSearchSource"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "exhaustedBy": {
           "anyOf": [
             {
@@ -909,6 +920,32 @@
         "status"
       ],
       "title": "ResearchReportEvent",
+      "type": "object"
+    },
+    "ResearchSearchSource": {
+      "additionalProperties": false,
+      "description": "Where a research's searches run (plan 06): an MCP server the user added, or the provider's own search.",
+      "properties": {
+        "kind": {
+          "enum": [
+            "mcp",
+            "native"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 80,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "name"
+      ],
+      "title": "ResearchSearchSource",
       "type": "object"
     },
     "Source": {

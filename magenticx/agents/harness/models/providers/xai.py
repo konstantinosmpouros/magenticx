@@ -2,6 +2,10 @@
 
 xAI's ``GET /v1/models`` is OpenAI-shaped and gives ids only, so models.dev
 describes the models. Effort is ``reasoning_effort``, per call.
+
+**No native web search for Deep Research** (``native_web_search`` stays off):
+xAI's ``web_search`` tool is served on its Responses API and SDK, while
+``langchain-xai`` calls the chat completions API.
 """
 from __future__ import annotations
 

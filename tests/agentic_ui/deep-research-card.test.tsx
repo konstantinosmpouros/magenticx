@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 /**
@@ -291,6 +291,23 @@ describe("the details sheet", () => {
     // The Overview names the mode; there is no depth or format any more.
     expect(within(sheet).getByText("Mode").closest("div")?.parentElement).toHaveTextContent("Research");
     expect(within(sheet).queryByText("Format")).toBeNull();
+    // No source named by the run, no line.
+    expect(within(sheet).queryByTestId("research-search-source")).toBeNull();
+  });
+
+  it("names the web search the run used, in the Overview and the Activity", async () => {
+    for (const [source, label] of [
+      [{ kind: "native", name: "OpenAI" }, "OpenAI"],
+      [{ kind: "mcp", name: "tavily" }, "tavily (MCP)"],
+    ] as const) {
+      renderCard([progress({ stage: "searching", title: "EU AI Act", mode: "research", searchSource: source })], "live");
+      await act(async () => fireEvent.click(screen.getByRole("button", { name: "Details" })));
+      const sheet = await screen.findByTestId("research-details");
+      expect(within(sheet).getByTestId("research-search-source")).toHaveTextContent(label);
+      await act(async () => fireEvent.click(within(sheet).getByRole("tab", { name: /Activity/ })));
+      expect(within(sheet).getByTestId("research-activity-source")).toHaveTextContent(`Web search: ${label}`);
+      cleanup();
+    }
   });
 
   it("lists the sources as the answer's Sources panel does, cited first with their number, then the log", async () => {

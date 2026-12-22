@@ -268,6 +268,20 @@ sequenceDiagram
 
 ---
 
+## Provider capabilities — native web search
+
+Deep Research (plan 06) searches with the user's web search MCP server when they have one; otherwise with the research model's provider's own web search, on the user's key. Which providers can is a capability of their adapter, `ProviderAdapter.native_web_search` (`agents/harness/models/providers/`), mirrored for the bridge's availability check in `engine/account/providers/offering.py` `NATIVE_WEB_SEARCH_PROVIDERS` (a test pins the two):
+
+| Provider | Native search | Tool bound per search call | Citations used |
+| --- | --- | --- | --- |
+| OpenAI | yes | Responses API `{"type": "web_search"}`, `max_tool_calls: 1` | `url_citation` annotations (`url`, `title`, `start_index`, `end_index`) |
+| Anthropic | yes | `{"type": "web_search_20250305", "name": "web_search", "max_uses": 1}` (basic search, no dynamic filtering) | `web_search_result_location` (`url`, `title`, `cited_text`) and `web_search_tool_result` pages |
+| Google | no | — | Gemini `generateContent` grounding chunks carry a "URI reference" and a title, not the page URL |
+| xAI | no | — | its `web_search` is on the Responses API; `langchain-xai` calls chat completions |
+| Admin endpoints, custom servers | no | — | — |
+
+The search costs the user's own provider usage (a search fee plus tokens), like every call on their key. See [deep-research § Gathering](deep-research.md).
+
 ## Sharp edges
 
 - **428 vs 409.** `provider_key_missing` is answered only when nothing is active **and** none of the providers the call needs is even configured; a configured provider that is merely off is `provider_inactive` ("OpenAI is off"), which says what to turn on.
