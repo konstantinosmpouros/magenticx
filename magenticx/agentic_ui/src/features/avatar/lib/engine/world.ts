@@ -156,6 +156,10 @@ export class World {
     this.stand.scale.setScalar(calm ? 1 : 0.82);
     this.light(1);
   }
+  /** Whether there is a space at all yet. */
+  get entered() {
+    return this.ground !== null;
+  }
   setTime(time: Time) {
     this.time = time;
   }

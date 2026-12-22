@@ -8,11 +8,11 @@ import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment
 
 import { Avatar, CHARACTERS, type CharacterId } from "./avatar";
 import type { EffectColors } from "./effects";
-import type { ItemKind } from "./items";
+import { itemDef, type ItemKind } from "./items";
 import { artwork, type OrbArt } from "./materials";
 import { clamp, EMOTE_SECONDS, type AvatarState, type Emote, type Tone } from "./poses";
 import { Sounds } from "./sounds";
-import { FLOOR, type Placed, type SpaceId, type Time } from "./spaces";
+import { FLOOR, SPACE_IDS, SPACES, type Placed, type SpaceId, type Time } from "./spaces";
 import { PLAIN, type Look } from "./wardrobe";
 import { World, type Item, type RoomColors } from "./world";
 
@@ -59,6 +59,8 @@ export class Stage {
   private timer = new THREE.Timer();
   private cast = new Map<CharacterId, Promise<Avatar>>();
   private gone = false;
+  private heading: SpaceId | null = null;
+  private furnished = new Map<SpaceId, Promise<void>>();
   private wanted: CharacterId = "nubo";
   private looks: Partial<Record<CharacterId, Look>> = {};
   private art: OrbArt;
@@ -154,7 +156,7 @@ export class Stage {
       .load(this.options.models[id], this.art)
       .then(async (a) => {
         a.wear(this.looks[id] ?? PLAIN);
-        await this.prepare(a);
+        await this.prepare(a.group);
         return a;
       });
     this.cast.set(id, coming);
@@ -162,27 +164,42 @@ export class Stage {
     return coming;
   }
   /**
-   * The graphics card builds the character's materials before it is shown;
+   * The graphics card builds the materials of something before it is shown;
    * left to its first frame, the whole page would stand still meanwhile.
    * (three's own compileAsync cannot be called off when the stage goes.)
    */
-  private async prepare(a: Avatar) {
+  private async prepare(o: THREE.Object3D) {
     if (this.gone) return;
-    this.renderer.compile(a.group, this.camera, this.scene);
+    this.renderer.compile(o, this.camera, this.scene);
     // `isReady` is three's own, only missing from its types
     const made = [...(this.renderer.info.programs ?? [])] as unknown as { isReady(): boolean }[];
     while (!this.gone && !made.every((program) => program.isReady()))
       await new Promise((next) => window.setTimeout(next, 16));
   }
-  /** The other characters, one by one while nothing else goes on: choosing one of them is then immediate. */
+  /** The materials of a space and of what comes in it, built once from a sample that is never drawn. */
+  private furnish(id: SpaceId): Promise<void> {
+    const known = this.furnished.get(id);
+    if (known) return known;
+    const sample = new THREE.Group();
+    sample.add(SPACES[id].ground().root);
+    for (const { kind } of SPACES[id].layout) sample.add(itemDef(kind).make().root);
+    const ready = this.prepare(sample);
+    this.furnished.set(id, ready);
+    return ready;
+  }
+  /** The other characters and spaces, one by one while nothing else goes on: choosing one is then immediate. */
   private async warm() {
-    for (const id of CHARACTERS) {
+    const jobs = [
+      ...CHARACTERS.map((id) => () => this.bring(id).then(() => undefined)),
+      ...SPACE_IDS.map((id) => () => this.furnish(id)),
+    ];
+    for (const job of jobs) {
       await new Promise<void>((next) => {
         if (window.requestIdleCallback) window.requestIdleCallback(() => next(), { timeout: 2000 });
         else window.setTimeout(next, 300);
       });
       if (this.gone) return;
-      await this.bring(id).catch(() => undefined);
+      await job().catch(() => undefined);
     }
   }
 
@@ -287,7 +304,13 @@ export class Stage {
   }
 
   // -- the page's controls: the space
-  enter(space: SpaceId, layout: Placed[] | null) {
+  async enter(space: SpaceId, layout: Placed[] | null) {
+    this.heading = space;
+    // The first space has nothing before it to stay in meanwhile.
+    if (this.world.entered) await this.furnish(space);
+    if (!this.gone && this.heading === space) this.arrive(space, layout);
+  }
+  private arrive(space: SpaceId, layout: Placed[] | null) {
     this.leaveSeat();
     this.chasing = null;
     this.gazeAt = null;
@@ -313,7 +336,7 @@ export class Stage {
   }
   resetSpace() {
     const id = this.world.id;
-    this.enter(id, null);
+    this.arrive(id, null);
     this.world.onChange?.();
   }
   edit(on: boolean) {
