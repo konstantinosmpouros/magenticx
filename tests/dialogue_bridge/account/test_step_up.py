@@ -174,7 +174,7 @@ async def test_if_the_window_cannot_be_recorded_the_popup_says_so(client, sso_lo
 def captured_begin(monkeypatch):
     seen: dict = {}
 
-    async def begin_login(_redirect_uri, *, binding, provider=None, park=False, reauth_user_id=None, reauth_purpose=None):
+    async def begin_login(_redirect_uri, *, binding, park=False, reauth_user_id=None, reauth_purpose=None, **_):
         seen.update(reauth_user_id=reauth_user_id, reauth_purpose=reauth_purpose)
         return "https://login.example/authorize"
 

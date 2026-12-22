@@ -53,15 +53,19 @@ from engine.account.auth import (
     guard_add_account,
     load_user,
     oidc_redirect_uri,
+    renew_session,
     require_multi_account,
 )
+from core.auth.app_sign_in import AppCodeError, issue_app_code
 from core.auth.oidc import (
     OIDC_FLOW_TTL_SECONDS,
+    AppLogin,
     CompletedLogin,
     LinkRedeemError,
     ReauthPurpose,
     begin_login,
     complete_login,
+    consume_app_login,
     consume_login_binding,
     consume_park_intent,
     consume_reauth_intent,
@@ -110,60 +114,11 @@ async def refresh_session(
     ctx: AuthContext = Depends(require_refresh_session),
     db: AsyncSession = Depends(get_db),
 ) -> AuthResponse:
-    # Refresh-token reuse detection FIRST — a replayed old refresh token never
-    # reaches the account. An old jti presented past the grace window means the
-    # token was stolen/replayed → revoke the whole session so neither the
-    # attacker's nor the victim's copy survives; both are forced to re-authenticate.
-    if await refresh_guard.status(ctx.id, ctx.jti) == "reuse":
-        await revoke_session(db, ctx.id)
+    try:
+        user, issued, deletion = await renew_session(db, ctx)
+    except HTTPException:
         clear_session_cookies(response)
-        logger.warning(
-            "refresh_token_reuse_detected",
-            "Refresh token reuse detected — session revoked",
-            failure_reason="refresh_token_reuse",
-        )
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Authentication required.")
-
-    user = await load_user(db, ctx.user_id)
-    if user is None or not user.is_active:
-        clear_session_cookies(response)
-        logger.warning("refresh_user_invalid", "Refresh belongs to a missing or inactive user")
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Authentication required.")
-
-    # Revoke-all, read from the DURABLE column rather than the cache. The row is
-    # already loaded, so this costs nothing — and it is what makes a Redis outage
-    # bound a stolen token to its remaining access lifetime instead of letting it
-    # renew indefinitely. The access path is fail-open by necessity (no DB
-    # session on that hot path); this one is not.
-    if ctx.issued_at is not None and is_stale(
-        {"iat": ctx.issued_at}, revocation_watermark(user)
-    ):
-        clear_session_cookies(response)
-        logger.info(
-            "refresh_revoked_by_logout_all",
-            "Refresh rejected: the session predates a log-out-everywhere",
-        )
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Authentication required.")
-
-    # The same strictness for a plain logout: Redis may have forgotten it (it was
-    # restarted, or evicted the entry when full), and a renewed token would
-    # outlive the logout by weeks.
-    if await is_session_revoked(db, ctx.id):
-        clear_session_cookies(response)
-        logger.info("refresh_revoked_by_logout", "Refresh rejected: the session was logged out")
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Authentication required.")
-
-    # Re-read on every rotation: a deletion requested or cancelled since the
-    # last refresh adds or drops the session's pending-deletion marker here.
-    deletion = await open_deletion(db, user.id)
-    issued = await rotate_session(ctx, is_active=user.is_active, pending_deletion=deletion is not None)
-    # Advance the tracked jti to the freshly-minted one and grace the old jti, so a
-    # legitimate concurrent/retried refresh in flight isn't misread as reuse.
-    await refresh_guard.rotate(
-        ctx.id, ctx.jti, issued.refresh_jti,
-        settings.jwt.refresh_absolute_ttl_seconds,
-        settings.jwt.refresh_reuse_grace_seconds,
-    )
+        raise
     set_context(user_id=user.id, session_id=issued.session_id)
     issue_session_cookies(response, issued)
     logger.info("session_refresh_succeeded", "Session refresh succeeded")
@@ -602,6 +557,8 @@ async def oidc_login(
     purpose: Literal["secrets"] | None = None,
     popup: bool = False,
     provider: str | None = Query(None, pattern=SIGN_IN_PROVIDER_PATTERN),
+    app: str | None = Query(None, pattern=r"^[a-z][a-z0-9-]{0,31}$"),
+    challenge: str | None = Query(None, pattern=r"^[A-Za-z0-9_-]{43}$"),
     db: AsyncSession = Depends(get_db),
 ) -> RedirectResponse:
     """Begin the auth-code flow — 302 the browser to the identity provider.
@@ -624,6 +581,10 @@ async def oidc_login(
     opening tab and closes; without it the browser lands back on Plugins → MCP.
     At most ``USER_SECRETS_STEP_UP_STARTS_PER_HOUR`` such starts per user.
 
+    ``?app=<name>&challenge=<S256>`` is a sign-in the mobile app opened in the
+    phone's browser: it ends on that app's configured address with a one-time
+    code instead of cookies (``core.auth.app_sign_in``).
+
     Every sign-in is bound to this browser (login-CSRF defence): a random binding
     goes in an httpOnly cookie, its hash with the flow. A browser that already
     holds one (a second tab signing in) reuses it, so both tabs' callbacks match.
@@ -634,6 +595,15 @@ async def oidc_login(
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="A purpose needs reauth=true.")
     if provider is not None and provider not in settings.identity.provider_ids:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Unknown sign-in provider.")
+    app_login: AppLogin | None = None
+    if app is not None or challenge is not None:
+        if app is None or challenge is None or park or reauth:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST, detail="An app sign-in needs app and challenge, and nothing else."
+            )
+        if app not in settings.identity.app_returns:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Unknown app.")
+        app_login = AppLogin(app=app, challenge=challenge)
     reauth_user_id: str | None = None
     reauth_purpose: ReauthPurpose | None = None
     if reauth:
@@ -659,6 +629,7 @@ async def oidc_login(
             park=park and not reauth,
             reauth_user_id=reauth_user_id,
             reauth_purpose=reauth_purpose,
+            app_login=app_login,
         )
     except IdentityError as exc:
         logger.error(
@@ -710,8 +681,11 @@ async def _complete_oidc_callback(request: Request, db: AsyncSession) -> Redirec
     reauth_purpose = await consume_reauth_purpose(request.query_params.get("state"))
     if reauth_user_id is None:
         reauth_purpose = None
+    app_login = await consume_app_login(request.query_params.get("state"))
 
     def _deny(reason: str) -> RedirectResponse:
+        if app_login is not None:
+            return _app_landing(app_login, {"error": reason})
         if reauth_purpose is not None:
             return RedirectResponse(
                 _step_up_landing(reauth_purpose, ok=False, reason=reason), status_code=status.HTTP_302_FOUND
@@ -808,6 +782,17 @@ async def _complete_oidc_callback(request: Request, db: AsyncSession) -> Redirec
     await db.commit()
     await db.refresh(user)
 
+    if app_login is not None:
+        # The session is minted when the app collects it, and this browser keeps
+        # whatever session it already had: no cookie is set or replaced here.
+        try:
+            code = await issue_app_code(user.id, app_login)
+        except AppCodeError:
+            return _deny("failed")
+        logger.info("oidc_app_login_ready", "Sign-in done in the browser, handing it to the app",
+                    new_account=is_new_account)
+        return _app_landing(app_login, {"code": code})
+
     # Honour "add another account" (read above) so the session already in the
     # browser is parked instead of replaced. The shared finaliser owns the
     # cookies, the device cookie and the refresh-guard registration, so the
@@ -846,6 +831,21 @@ async def _complete_oidc_callback(request: Request, db: AsyncSession) -> Redirec
         new_account=is_new_account,
     )
     return redirect
+
+
+def _app_landing(app_login: AppLogin, query: dict) -> RedirectResponse:
+    """Open the app that started the sign-in, on its configured address, with a code or an error.
+
+    The app is unknown only if its entry was removed while the person was
+    signing in; then the browser is left on our own login page.
+    """
+    address = settings.identity.app_returns.get(app_login.app)
+    if address is None:
+        return RedirectResponse(settings.identity.login_error_redirect, status_code=status.HTTP_302_FOUND)
+    # deepcode ignore OR: an address of APP_SIGN_IN_RETURNS, never one from the request
+    return RedirectResponse(
+        _with_query(address, query), status_code=status.HTTP_302_FOUND, headers={"Cache-Control": "no-store"}
+    )
 
 
 def _link_landing(outcome: str, reason: str | None = None) -> RedirectResponse:
