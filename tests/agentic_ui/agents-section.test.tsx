@@ -46,7 +46,7 @@ import {
   searchPickerAgents,
 } from "@/features/chat/lib/agentPicker";
 import { AgentSearchDialog } from "@/features/chat/components/AgentSearchDialog";
-import ChatHeader from "@/features/chat/components/ChatHeader";
+import { ComposerAgent } from "@/features/chat/components/ComposerAgent";
 import { SidebarProvider } from "@/shared/ui/sidebar";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { TooltipProvider } from "@/shared/ui/tooltip";
@@ -335,16 +335,13 @@ describe("chat picker", () => {
     render(
       <SidebarProvider>
         <TooltipProvider>
-          <ChatHeader
+          <ComposerAgent
             agents={[platform, mine, ...many]}
-            selectedAgent="p1"
-            onAgentChange={onAgentChange}
-            agentPickerOpen
-            onAgentPickerOpenChange={onOpenChange}
-            showPrivateToggle={false}
-            isPrivateMode={false}
-            onTogglePrivate={() => {}}
-            onManageAgents={onManageAgents}
+            selectedId="p1"
+            onPick={onAgentChange}
+            open
+            onOpenChange={onOpenChange}
+            onBrowseAll={onManageAgents}
           />
         </TooltipProvider>
       </SidebarProvider>,

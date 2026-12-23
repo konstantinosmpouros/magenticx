@@ -34,7 +34,7 @@ export const TOUR_STEPS: TourStep[] = [
     get body() {
       return i18n.t("onboarding:tour.agent.body");
     },
-    side: "bottom",
+    side: "top",
     pet: "listening",
     radius: 14,
     sidebar: false,
@@ -48,7 +48,7 @@ export const TOUR_STEPS: TourStep[] = [
     get body() {
       return i18n.t("onboarding:tour.approval.body");
     },
-    side: "bottom",
+    side: "top",
     pet: "thinking",
     radius: 12,
   },

@@ -1,7 +1,5 @@
 ﻿import { Tooltip, TooltipContent, TooltipTrigger } from "@/shared/ui/tooltip";
-import { Archive, BookmarkPlus, Flag, Trash2, MoreHorizontal, HelpCircle, Loader2, X } from "lucide-react";
-import { AgentPicker } from "@/features/chat/components/AgentPicker";
-import type { Agent } from "@/shared/lib/types";
+import { Archive, BookmarkPlus, Flag, Trash2, MoreHorizontal, Loader2, X } from "lucide-react";
 import React from "react";
 import { useTranslation } from "react-i18next";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
@@ -21,13 +19,6 @@ const TAP_PULSE_TRANSITION: Transition = { duration: 0.36, ease: [0.34, 1.56, 0.
 // with a short fade-and-scale; reduced motion keeps only the fade.
 const PRIVATE_SWAP: Transition = { duration: 0.24, ease: [0.22, 1, 0.36, 1] };
 type ChatHeaderProps = {
-  agents: Agent[];
-  inactiveAgent?: Agent | null;
-  selectedAgent: string;
-  onAgentChange: (id: string) => void;
-  agentTriggerRef?: React.Ref<HTMLButtonElement>;
-  agentPickerOpen?: boolean;
-  onAgentPickerOpenChange?: (open: boolean) => void;
   /** Private mode can be switched here (a new chat, before its first message). */
   showPrivateToggle: boolean;
   isPrivateMode: boolean;
@@ -49,20 +40,9 @@ type ChatHeaderProps = {
   canShareConversation?: boolean;
   onNewChat?: () => void;
   isStreaming?: boolean;
-  /** Adds "Browse all agents" at the bottom of the picker, opening the Agents section. */
-  onManageAgents?: () => void;
-  /** The selected agent's reasoning effort, shown and chosen in the agent picker. */
-  agentEffort?: React.ComponentProps<typeof AgentPicker>["effort"];
 };
 
 export default function ChatHeader({
-  agents,
-  inactiveAgent = null,
-  selectedAgent,
-  onAgentChange,
-  agentTriggerRef,
-  agentPickerOpen = false,
-  onAgentPickerOpenChange,
   showPrivateToggle,
   isPrivateMode,
   onTogglePrivate,
@@ -81,8 +61,6 @@ export default function ChatHeader({
   canShareConversation = false,
   onNewChat,
   isStreaming = false,
-  onManageAgents,
-  agentEffort,
 }: ChatHeaderProps) {
 
   const { t } = useTranslation(["chat", "common"]);
@@ -102,23 +80,6 @@ export default function ChatHeader({
       setSaving(false);
     }
   };
-
-  const displayAgents = React.useMemo(() => {
-    if (inactiveAgent && !agents.some((agent) => agent.id === inactiveAgent.id)) {
-      return [...agents, inactiveAgent];
-    }
-    return agents;
-  }, [agents, inactiveAgent]);
-
-  const selected = React.useMemo(
-    () => displayAgents.find((a) => a.id === selectedAgent),
-    [displayAgents, selectedAgent],
-  );
-  // Keyed to the agent currently *shown in the picker*, not to the conversation's
-  // agent: the warning sits next to the trigger and describes what it displays,
-  // so deriving it from `inactiveAgent` left it stuck on after switching to a
-  // healthy agent.
-  const showInactiveIndicator = selected?.isActive === false;
 
   // A private ("incognito") conversation is deliberately kept out of the
   // conversation list, so the actions that would publish it (Share) or manage
@@ -146,34 +107,6 @@ export default function ChatHeader({
           aria-label={t("header.toggleSidebar")}
           className="inline-flex h-10 w-10 rounded-xl bg-transparent text-foreground transition-colors hover:bg-[hsl(var(--hover-surface))] hover:text-foreground active:bg-[hsl(var(--hover-surface-strong))] focus-visible:ring-2 focus-visible:ring-ring md:hidden [&_svg]:size-5"
         />
-        {/* Takes the header's free width, so the agent's name shows whole
-            and is cut only where the actions on the right need the room. */}
-        <div className="flex min-w-0 flex-1 items-center gap-2">
-          <AgentPicker
-            agents={displayAgents}
-            selectedId={selectedAgent}
-            onPick={onAgentChange}
-            onBrowseAll={onManageAgents}
-            effort={agentEffort}
-            open={agentPickerOpen}
-            onOpenChange={onAgentPickerOpenChange}
-            triggerRef={agentTriggerRef}
-          />
-
-          {showInactiveIndicator && (
-            <Tooltip delayDuration={0}>
-              <TooltipTrigger asChild>
-                <span className="inline-flex h-6 w-6 items-center justify-center rounded-full text-amber-500">
-                  <HelpCircle size={16} />
-                </span>
-              </TooltipTrigger>
-              <TooltipContent side="bottom" align="start">
-                <p>{t("header.inactive")}</p>
-              </TooltipContent>
-            </Tooltip>
-          )}
-        </div>
-
         <div className="ml-auto flex items-center gap-0.5 md:gap-1">
           <AnimatePresence initial={false} mode="popLayout">
             {isPrivateMode && (

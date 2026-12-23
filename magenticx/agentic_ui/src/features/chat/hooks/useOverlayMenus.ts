@@ -24,6 +24,8 @@ export function useOverlayMenus({ agentTriggerRef }: UseOverlayMenusOptions) {
 
   /** Keyboard-shortcut entry point: toggles, and focuses the trigger on open. */
   const openAgentPicker = useCallback(() => {
+    // Voice mode has no picker to open: it would pop up later, on the way back.
+    if (!agentTriggerRef.current) return;
     setIsAgentPickerOpen((prevOpen) => {
       const nextOpen = !prevOpen;
       if (nextOpen) {

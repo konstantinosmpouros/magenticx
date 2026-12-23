@@ -2,7 +2,7 @@
 // the agent picker (EffortScale), next to the agent it belongs to.
 import { useTranslation } from "react-i18next";
 import * as React from "react";
-import { Hand, ListChecks, PenLine, SlidersHorizontal, Zap, type LucideIcon } from "lucide-react";
+import { Hand, ListChecks, PenLine, Zap, type LucideIcon } from "lucide-react";
 
 import { Popover, PopoverContent, PopoverTrigger } from "@/shared/ui/popover";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/shared/ui/tooltip";
@@ -14,6 +14,7 @@ import {
 } from "@/shared/lib/consts";
 import type { ApprovalMode } from "@/shared/lib/types";
 import { cn } from "@/shared/lib/utils";
+import { FOOTER_BUTTON } from "@/features/chat/lib/footerButton";
 
 const MODE_ICONS: Record<ApprovalMode, LucideIcon> = {
   always_ask: Hand,
@@ -28,8 +29,9 @@ type RunSettingsPickerProps = {
 };
 
 /**
- * The composer's approval mode, just before dictation: a quiet button reading
- * "⚙ Auto" (the icon alone on a phone), amber while nothing asks. It opens a
+ * The composer's approval mode, in the row under it: the mode's own icon, amber
+ * while nothing asks, and its word where there is room (a narrow chat shows the
+ * icon alone; the tooltip names the mode). It opens a
  * small panel with the four modes as icon tabs and the chosen one's line under
  * them. A change applies from the agent's next step; Shift+Tab in the composer
  * still cycles the mode without opening it.
@@ -38,6 +40,7 @@ export function RunSettingsPicker({ mode, onModeChange }: RunSettingsPickerProps
   const { t } = useTranslation("chat");
   const [open, setOpen] = React.useState(false);
   const autopilot = mode === "autopilot";
+  const ModeIcon = MODE_ICONS[mode];
   const label = t("runSettings.label", { mode: APPROVAL_MODE_LABELS[mode] });
 
   return (
@@ -49,20 +52,18 @@ export function RunSettingsPicker({ mode, onModeChange }: RunSettingsPickerProps
               type="button"
               data-tour="approval"
               aria-label={label}
-              className={cn(
-                "flex h-10 min-w-10 shrink-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-[13px] font-semibold text-muted-foreground transition-[background-color,color,transform] duration-150 hover:bg-[hsl(var(--hover-surface))] hover:text-foreground active:scale-[0.94] focus-visible:bg-[hsl(var(--hover-surface-strong))] focus-ring data-[state=open]:bg-[hsl(var(--hover-surface))] motion-reduce:active:scale-100",
-              )}
+              className={cn(FOOTER_BUTTON, "shrink-0 gap-1.5 whitespace-nowrap px-2")}
             >
-              <SlidersHorizontal aria-hidden className={cn("h-3.5 w-3.5 shrink-0", autopilot && "text-warning")} />
-              {/* Words only where there is room; a phone shows the icon alone. */}
-              <span className={cn("hidden sm:inline", autopilot && "text-warning")}>
+              <ModeIcon aria-hidden className={cn("size-4 shrink-0", autopilot && "text-warning")} />
+              <span className={cn("composer-footer-word", autopilot && "text-warning")}>
                 {APPROVAL_MODE_SHORT_LABELS[mode]}
               </span>
             </button>
           </PopoverTrigger>
         </TooltipTrigger>
         <TooltipContent side="top" align="center" hidden={open}>
-          <p>{t("runSettings.tooltip")}</p>
+          <p className="font-medium">{APPROVAL_MODE_LABELS[mode]}</p>
+          <p className="text-muted-foreground">{t("runSettings.tooltip")}</p>
         </TooltipContent>
       </Tooltip>
       <PopoverContent side="top" align="end" sideOffset={10} collisionPadding={16} className="w-[min(20rem,calc(100vw-2rem))] rounded-2xl p-3">

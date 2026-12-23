@@ -1,28 +1,27 @@
 import { useFormatters } from "@/shared/hooks/useFormatters";
 import { useTranslation } from "react-i18next";
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { Loader2, Shrink } from "lucide-react";
 
 import { Button } from "@/shared/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/shared/ui/dialog";
+import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/shared/ui/hover-card";
 import { cn, formatCompactTokens, formatModelTime } from "@/shared/lib/utils";
 import type {
   ContextCompactionControl,
   ConversationStats,
   RunContextUsage,
 } from "@/shared/lib/types";
+import { FOOTER_BUTTON } from "@/features/chat/lib/footerButton";
 import { contextLevel } from "@/features/chat/lib/contextUsage";
 import { ContextBar, ContextBreakdown, ContextGlance } from "@/features/chat/components/ContextBreakdown";
 
-// The conversation's context gauge, in the sidebar just above the profile.
-// The ring and the percentage under it show how full the model's window is on
-// the conversation's latest call; the sidebar draws the row around them like
-// its other rows (`renderTrigger`: the icon pinned at the same place on the
-// collapsed rail and the open sidebar, which adds "Context" and the tokens).
+// The conversation's context gauge, at the right of the composer's footer: a
+// ring that shows how full the model's window is on the conversation's latest
+// call.
 //
-// Hovering the row shows a glance (`glance`, the sidebar's hover card): the
-// tokens, the bar of what fills them and the three group totals. A click
-// opens a small, compact panel:
+// Hovering it shows a glance: the tokens and the percentage, the bar of what
+// fills them and the three group totals. A click opens a small, compact panel:
 //
 //   Context window            Omni · gpt-5   ← who sent the call, on what model
 //   43%  117K of 272K       compacts at 92%
@@ -58,11 +57,11 @@ function ContextRing({
   return (
     <svg
       viewBox="0 0 24 24"
-      className={cn("h-[18px] w-[18px] shrink-0 -rotate-90", pulsing && "animate-pulse motion-reduce:animate-none")}
+      className={cn("size-4 shrink-0 -rotate-90", pulsing && "animate-pulse motion-reduce:animate-none")}
       aria-hidden
     >
       {/* The track: a faded muted-foreground, not `muted`, which is nearly the
-          hover surface's colour and vanished when the sidebar row was hovered. */}
+          hover surface's colour and vanished when the button was hovered. */}
       <circle
         cx="12"
         cy="12"
@@ -113,58 +112,24 @@ function CompactButton({ compaction }: { compaction: ContextCompactionControl })
   );
 }
 
-/** What the sidebar needs to draw the gauge's row like its other rows. */
-export type ContextTrigger = {
-  /** The ring with the percentage under it: the row's 36px icon. */
-  icon: ReactNode;
-  /** "Context", or "Compacting…" while it runs. */
-  title: string;
-  /** "117K / 272K tokens". */
-  detail: string;
-  /** The accessible name: how full it is, and whether it is compacting. */
-  ariaLabel: string;
-  busy: boolean;
-  /** Opens the panel. */
-  onOpen: () => void;
-  /** The hover card's content; null while the panel is open (nothing to glance at). */
-  glance: ReactNode | null;
-};
-
-export type RenderContextTrigger = (trigger: ContextTrigger) => ReactNode;
-
-/** Without a sidebar to draw it (tests, a page of its own): a plain button. */
-const defaultTrigger: RenderContextTrigger = ({ icon, title, detail, ariaLabel, busy, onOpen }) => (
-  <button
-    type="button"
-    aria-label={ariaLabel}
-    aria-busy={busy || undefined}
-    aria-haspopup="dialog"
-    onClick={onOpen}
-    className="flex items-center gap-2 rounded-xl px-1.5 text-left text-muted-foreground focus-ring"
-  >
-    {icon}
-    <span className="flex min-w-0 flex-col leading-tight">
-      <span className="truncate text-sm text-foreground">{title}</span>
-      <span className="truncate text-xs tabular-nums">{detail}</span>
-    </span>
-  </button>
-);
-
+/**
+ * The conversation's context gauge, in the composer's footer: the ring alone,
+ * filled as far as the model's window is on the latest call. Hovering it shows
+ * the glance, a click opens the panel.
+ */
 export function ContextMeter({
   context,
   stats = null,
   compaction = null,
-  renderTrigger = defaultTrigger,
 }: {
   context: RunContextUsage | null;
   stats?: ConversationStats | null;
   compaction?: ContextCompactionControl | null;
-  /** Draws the row that opens the panel; the sidebar passes its own. */
-  renderTrigger?: RenderContextTrigger;
 }) {
   const { t } = useTranslation("chat");
   const format = useFormatters();
   const [open, setOpen] = useState(false);
+  const [hovering, setHovering] = useState(false);
   if (!context) return null;
   const percent = context.percent;
   const known = typeof percent === "number";
@@ -176,38 +141,27 @@ export function ContextMeter({
     : t("context.usageTokens", { tokens: format.number(context.tokens) });
   const compacting = compaction?.status === "compacting";
   const label = compacting ? t("context.usageCompacting", { usage }) : usage;
-  const tokensLine = window
-    ? t("context.tokensOf", { used: formatCompactTokens(context.tokens), window: formatCompactTokens(window) })
-    : t("context.tokens", { value: formatCompactTokens(context.tokens) });
 
   return (
     <>
-      {renderTrigger({
-        icon: (
-          // A 36px box like every sidebar icon, so the row pins it in place:
-          // the ring, the percentage under it.
-          <span className="grid size-9 shrink-0 place-items-center">
-            <span className="flex flex-col items-center gap-px">
-              <ContextRing filled={filled} level={level} pulsing={compacting} />
-              {known ? (
-                <span
-                  className={cn(
-                    "text-[10px] font-semibold leading-none tabular-nums",
-                    LEVEL_TEXT[level],
-                  )}
-                >
-                  {Math.round(percent)}%
-                </span>
-              ) : null}
-            </span>
-          </span>
-        ),
-        title: compacting ? t("context.titleCompacting") : t("context.title"),
-        detail: tokensLine,
-        ariaLabel: label,
-        busy: compacting,
-        onOpen: () => setOpen(true),
-        glance: open ? null : (
+      {/* The card stays shut while the panel is open: nothing left to glance at. */}
+      <HoverCard open={hovering && !open} onOpenChange={setHovering} openDelay={200} closeDelay={100}>
+        <HoverCardTrigger asChild>
+          <button
+            type="button"
+            aria-label={label}
+            aria-busy={compacting || undefined}
+            aria-haspopup="dialog"
+            onClick={() => {
+              setHovering(false);
+              setOpen(true);
+            }}
+            className={FOOTER_BUTTON}
+          >
+            <ContextRing filled={filled} level={level} pulsing={compacting} />
+          </button>
+        </HoverCardTrigger>
+        <HoverCardContent side="top" align="end" sideOffset={10} collisionPadding={16} className="w-64 rounded-xl p-3">
           <div className="text-xs">
             <div className="flex items-baseline gap-1.5">
               <span className="font-semibold tabular-nums text-foreground">{formatCompactTokens(context.tokens)}</span>
@@ -225,8 +179,8 @@ export function ContextMeter({
               ) : null}
             </p>
           </div>
-        ),
-      })}
+        </HoverCardContent>
+      </HoverCard>
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-w-[22rem] grid-cols-[minmax(0,1fr)] gap-0 overflow-hidden p-0">

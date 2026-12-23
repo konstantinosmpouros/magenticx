@@ -133,7 +133,7 @@ export const LESSONS: Lesson[] = [
         get body() {
           return i18n.t("onboarding:lessons.chat.steps.chat-agent.body");
         },
-        side: "bottom",
+        side: "top",
         pet: "listening",
         radius: 14,
       },
@@ -147,7 +147,7 @@ export const LESSONS: Lesson[] = [
         get body() {
           return i18n.t("onboarding:lessons.chat.steps.chat-approval.body");
         },
-        side: "bottom",
+        side: "top",
         pet: "thinking",
         radius: 12,
       },

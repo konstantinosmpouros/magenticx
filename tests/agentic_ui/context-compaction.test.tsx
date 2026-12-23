@@ -20,7 +20,7 @@ vi.mock("@/shared/lib/api", () => ({
 }));
 
 import { compactConversation } from "@/shared/lib/api";
-import { ContextMeter, type ContextTrigger } from "@/features/chat/components/ContextMeter";
+import { ContextMeter } from "@/features/chat/components/ContextMeter";
 import { CompactionMarker } from "@/features/chat/components/message_parts/ConversationMarkers";
 import { useConversationCompaction } from "@/features/chat/hooks/useConversationCompaction";
 import { selectConversationContext, selectConversationStats } from "@/features/chat/lib/contextUsage";
@@ -132,20 +132,6 @@ describe("the context gauge", () => {
   it("is busy while compacting", () => {
     render(<ContextMeter context={context} compaction={control({ status: "compacting", disabledReason: "Compacting…" })} />);
     expect(screen.getByRole("button", { name: /Compacting the conversation/ }).getAttribute("aria-busy")).toBe("true");
-  });
-
-  it("hands the sidebar its row: the ring with the percentage, the title, the tokens", () => {
-    const renderTrigger = vi.fn((_trigger: ContextTrigger) => null);
-    render(<ContextMeter context={context} renderTrigger={renderTrigger} />);
-    const trigger = renderTrigger.mock.calls[0][0];
-    expect(trigger).toMatchObject({
-      title: "Context",
-      detail: "110K / 272K tokens",
-      ariaLabel: "Context window: 40% used",
-      busy: false,
-    });
-    render(<>{trigger.icon}</>);
-    expect(screen.getByText("40%")).toBeTruthy();
   });
 });
 

@@ -87,9 +87,6 @@ const wrap = (node: JSX.Element) => (
 const header = (props: Partial<Parameters<typeof ChatHeader>[0]>) =>
   wrap(
     <ChatHeader
-      agents={[agent]}
-      selectedAgent="a1"
-      onAgentChange={() => {}}
       showPrivateToggle={false}
       isPrivateMode={false}
       onTogglePrivate={() => {}}

@@ -9,10 +9,10 @@ compaction as one private key in the branch's LangGraph checkpoint,
 
 Plan 34 makes compaction something the user can trigger and see:
 
-- **Manual.** The context gauge sits in the sidebar, just above the profile,
-  drawn like the other rows: its icon (the ring, the percentage under it)
-  stays pinned at the same place on the collapsed rail and the open sidebar,
-  which adds "Context" and the tokens. Clicking it only opens a small centred
+- **Manual.** The context gauge is a ring at the right of the row under the
+  composer (`ComposerFooter`), after the approval mode: it fills as the window
+  does. Hovering it shows a glance (the tokens, the percentage, the three
+  groups). Clicking it only opens a small centred
   panel (the window, the conversation's spend, the model); the panel's
   **Compact** button, beside the reason it cannot compact yet (e.g. "past 5%"),
   is the one control that compacts — or the `/compact` slash command. It

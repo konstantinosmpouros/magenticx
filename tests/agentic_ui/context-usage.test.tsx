@@ -16,7 +16,7 @@ import { describe, expect, it } from "vitest";
  * it, part by part — a breakdown kept to the known parts, dropped once the
  * answer was compacted.
  */
-import { ContextMeter, type ContextTrigger } from "@/features/chat/components/ContextMeter";
+import { ContextMeter } from "@/features/chat/components/ContextMeter";
 import { MessageUsage } from "@/features/chat/components/message_parts/MessageUsage";
 import { contextLevel, selectConversationContext, selectConversationStats } from "@/features/chat/lib/contextUsage";
 import { formatModelTime } from "@/shared/lib/utils";
@@ -122,14 +122,17 @@ describe("transformMessage", () => {
 });
 
 describe("ContextMeter", () => {
-  it("shows the percentage and says what it measures", () => {
+  it("is the ring alone, and says how full the window is", () => {
     render(
       <TooltipProvider>
         <ContextMeter context={{ model: "gpt-5", tokens: 117_000, window: 272_000, percent: 43, compactionPercent: 92 }} />
       </TooltipProvider>,
     );
-    expect(screen.getByRole("button", { name: "Context window: 43% used" })).toBeTruthy();
-    expect(screen.getByText("43%")).toBeTruthy();
+    const button = screen.getByRole("button", { name: "Context window: 43% used" });
+    expect(button.textContent).toBe("");
+    const [, filled] = button.querySelectorAll("circle");
+    const whole = Number(filled.getAttribute("stroke-dasharray"));
+    expect(1 - Number(filled.getAttribute("stroke-dashoffset")) / whole).toBeCloseTo(0.43);
   });
 
   it("shows what fills the context, part by part, and who sent it", () => {
@@ -158,8 +161,7 @@ describe("ContextMeter", () => {
     expect(system.getAttribute("aria-pressed")).toBe("false");
   });
 
-  it("hands the sidebar a glance of the groups for its hover card, none while the panel is open", () => {
-    let trigger: ContextTrigger | null = null;
+  it("shows a glance of the groups on hover, and none while the panel is open", async () => {
     render(
       <TooltipProvider>
         <ContextMeter
@@ -167,21 +169,16 @@ describe("ContextMeter", () => {
             model: "gpt-5", tokens: 40_000, agent: "Omni", window: 272_000, percent: 14.7, compactionPercent: 92,
             breakdown: [{ part: "instructions", tokens: 4_000 }, { part: "mcp", tokens: 16_000 }, { part: "messages", tokens: 20_000 }],
           }}
-          renderTrigger={(t) => {
-            trigger = t;
-            return <button type="button" onClick={t.onOpen}>{t.title}</button>;
-          }}
         />
       </TooltipProvider>,
     );
-    const glance = render(<>{trigger!.glance}</>);
-    expect(glance.container.textContent).toContain("System");
-    expect(glance.container.textContent).toContain("Messages");
-    expect(glance.container.textContent).toContain("7.4%");
-    expect(glance.container.textContent).toContain("compacts at 92%");
-    glance.unmount();
-    fireEvent.click(screen.getByRole("button", { name: "Context" }));
-    expect(trigger!.glance).toBeNull();
+    const button = screen.getByRole("button", { name: "Context window: 14.7% used" });
+    fireEvent.pointerEnter(button);
+    const glance = (await screen.findByText("Click for details")).closest(".text-xs")!;
+    for (const said of ["System", "Messages", "7.4%", "compacts at 92%"]) expect(glance.textContent).toContain(said);
+    fireEvent.click(button);
+    expect(screen.queryByText("Click for details")).toBeNull();
+    expect(screen.getByRole("dialog")).toBeTruthy();
   });
 
   it("renders nothing without a context", () => {

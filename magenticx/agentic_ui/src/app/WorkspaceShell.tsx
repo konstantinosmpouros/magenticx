@@ -4,7 +4,6 @@ import {
   useEffect,
   useMemo,
   useState,
-  type ComponentProps,
   type ReactNode,
 } from "react";
 import { AnimatePresence, motion } from "framer-motion";
@@ -17,7 +16,6 @@ import { ChatWorkspaceProvider } from "@/app/workspaceContext";
 import SwitchingAccounts from "@/features/auth/components/SwitchingAccounts";
 import AccountLimitDialog from "@/features/auth/components/AccountLimitDialog";
 import ChatSidebar from "@/features/chat/components/ChatSidebar";
-import { ContextMeter } from "@/features/chat/components/ContextMeter";
 import { useSidebarInteractionEffect } from "@/features/chat/hooks/useChatEffects";
 import { useChatKeyboardShortcuts } from "@/features/chat/hooks/useKeyboardShortcuts";
 import { BackgroundTasksContext, HitlProvider } from "@/features/inference";
@@ -68,9 +66,6 @@ type WorkspaceShellProps = ChatWorkspaceOptions & { children?: ReactNode };
 /** How long the leaving view stays for the swap: the chat holds under the
  *  Automations or Agents page until it has fully faded in (their PAGE). */
 const ROUTE_SWAP_HOLD_S = 0.42;
-
-/** The sidebar's context-meter slot: a render prop given the row's trigger. */
-type SidebarContextControl = NonNullable<ComponentProps<typeof ChatSidebar>["contextControl"]>;
 
 // Settings is the largest panel (usage charts, skills, agents) and most visits
 // never open it, so it is its own chunk (plan 45), mounted on first open.
@@ -301,22 +296,6 @@ export function WorkspaceShell({ children, ...props }: WorkspaceShellProps = {})
     onLogout: handleLogout,
     onFloatingUiStateChange: overlayMenus.setIsSidebarFloatingUiOpen,
   });
-  const { conversationContext, conversationStats, conversationCompaction } = ws;
-  const sidebarContextControl = useMemo(
-    () =>
-      isOverChatPage
-        ? null
-        : (renderTrigger: Parameters<SidebarContextControl>[0]) => (
-            <ContextMeter
-              renderTrigger={renderTrigger}
-              context={conversationContext}
-              stats={conversationStats}
-              compaction={conversationCompaction}
-            />
-          ),
-    [isOverChatPage, conversationContext, conversationStats, conversationCompaction],
-  );
-
   const hitlValue = useMemo(
     () => ({ resumeRun: resumeInferenceRunHandler, isDecisionInFlight }),
     [resumeInferenceRunHandler, isDecisionInFlight],
@@ -430,7 +409,6 @@ export function WorkspaceShell({ children, ...props }: WorkspaceShellProps = {})
           onOpenLanguage={sidebarHandlers.onOpenLanguage}
           onLogout={sidebarHandlers.onLogout}
           userProfile={userProfile}
-          contextControl={sidebarContextControl}
           getStarted={<GetStartedCard signals={getStartedSignals} />}
           dismissFloatingUiSignal={overlayMenus.sidebarDismissFloatingUiSignal}
           onFloatingUiStateChange={sidebarHandlers.onFloatingUiStateChange}

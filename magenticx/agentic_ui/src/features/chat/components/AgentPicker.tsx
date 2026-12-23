@@ -4,7 +4,6 @@ import { Command as CommandPrimitive } from "cmdk";
 import { useTranslation } from "react-i18next";
 
 import { cn } from "@/shared/lib/utils";
-import { INTERACTIVE_SURFACE } from "@/shared/lib/consts";
 import { EFFORT_LABELS, EFFORT_SHORT_LABELS } from "@/shared/lib/consts";
 import type { Agent, EffortLevel } from "@/shared/lib/types";
 import { AgentsIcon } from "@/shared/ui/agents-icon";
@@ -12,6 +11,7 @@ import { Command, CommandInput, CommandItem, CommandSeparator } from "@/shared/u
 import { Popover, PopoverContent, PopoverTrigger } from "@/shared/ui/popover";
 import { AgentSearchDialog } from "@/features/chat/components/AgentSearchDialog";
 import { EffortScale } from "@/features/chat/components/EffortScale";
+import { FOOTER_BUTTON } from "@/features/chat/lib/footerButton";
 import {
   PICKER_LIMIT,
   pickerDefaults,
@@ -125,30 +125,33 @@ export function AgentPicker({
             // Width hugs the agent name: the trigger is followed by the "might be
             // inactive" indicator, which must sit next to the chevron.
             className={cn(
-              // Hugs the name, up to the header's free width (its group
-              // grows; min-w-0 lets it give way before the actions do).
-              "flex h-11 w-auto min-w-0 max-w-full items-center gap-2 rounded-xl px-3 text-foreground focus-ring md:max-w-[22rem]",
-              INTERACTIVE_SURFACE,
+              // Hugs the name, up to the room its side of the row has.
+              FOOTER_BUTTON,
+              "min-w-0 max-w-full justify-start gap-1.5 px-2",
             )}
           >
             <span
               className={cn(
-                "min-w-0 truncate text-lg",
+                "min-w-0 truncate",
                 selected ? "text-foreground" : "text-muted-foreground",
               )}
             >
               {selected ? selected.name : t("agentPicker.select")}
             </span>
-            {/* The effort in a word, quieter than the name; a phone keeps the name alone. */}
+            {/* The effort in a word, quieter than the name; a narrow chat keeps the name alone. */}
             {level ? (
-              <span className="hidden shrink-0 text-sm text-muted-foreground sm:inline">
+              <span className="composer-footer-word shrink-0 font-normal text-muted-foreground">
                 {EFFORT_SHORT_LABELS[level]}
               </span>
             ) : null}
-            <ChevronDown className="h-4 w-4 shrink-0 opacity-50" aria-hidden />
+            <ChevronDown className="h-3.5 w-3.5 shrink-0 opacity-50" aria-hidden />
           </button>
         </PopoverTrigger>
         <PopoverContent
+          side="top"
+          align="start"
+          sideOffset={10}
+          collisionPadding={12}
           className="w-[19rem] p-0"
           onOpenAutoFocus={(event) => event.preventDefault()}
         >

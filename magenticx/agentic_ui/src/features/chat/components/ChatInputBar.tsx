@@ -88,8 +88,8 @@ export type ChatInputBarProps = {
   isStreaming?: boolean;
   // Slash commands (plan 35): the menu, and the command highlighted in the draft.
   slash?: SlashComposer | null;
-  /** The run settings (approval mode + reasoning effort), placed left of the dictation button. */
-  runSettingsControl?: React.ReactNode;
+  /** The row under the card (ComposerFooter): the agent, the approval mode, the context. Not in voice mode. */
+  footer?: React.ReactNode;
   /** The agent-map button, placed right of the attach button. */
   agentMapControl?: React.ReactNode;
   /** The plan button, placed right of the agent-map button. */
@@ -193,7 +193,7 @@ export function ChatInputBar(props: ChatInputBarProps) {
     thinkingActive,
     isStreaming = false,
     slash = null,
-    runSettingsControl = null,
+    footer = null,
     agentMapControl = null,
     planControl = null,
     onCycleApprovalMode,
@@ -1355,8 +1355,6 @@ export function ChatInputBar(props: ChatInputBarProps) {
                             className="flex shrink-0 items-center gap-2"
                             style={{ gridArea: "right" }}
                           >
-                            {/* Approval mode and effort: inline in both rows (an icon on a phone). */}
-                            {runSettingsControl}
                             <Tooltip delayDuration={0}>
                               <TooltipTrigger asChild>
                                 <button
@@ -1527,6 +1525,11 @@ export function ChatInputBar(props: ChatInputBarProps) {
               </motion.div>
             ) : null}
           </AnimatePresence>
+          {/* One row for the chat bar and for an approval in its place, so who
+              answers and what waits for an OK stay put while they swap. */}
+          {footer && mode === "chat" && chatBarVisible ? (
+            <div className="pointer-events-auto mx-auto max-w-3xl">{footer}</div>
+          ) : null}
         </div>
       </motion.div>
 

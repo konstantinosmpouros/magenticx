@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { useRef, useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -16,6 +16,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
  */
 
 import { ChatInputBar } from "@/features/chat/components/ChatInputBar";
+import { ComposerFooter } from "@/features/chat/components/ComposerFooter";
 import { composerOpens, type ComposerRowsState } from "@/features/chat/lib/composerLayout";
 import type { ComposerAgentMode } from "@/shared/lib/types";
 import { ComposerModeChip } from "@/shared/ui/composer-mode-chip";
@@ -49,7 +50,15 @@ describe("when the composer takes two rows", () => {
   });
 });
 
-function Bar({ newChat = false, attachments = [] }: { newChat?: boolean; attachments?: unknown[] }) {
+function Bar({
+  newChat = false,
+  attachments = [],
+  mode = "chat",
+}: {
+  newChat?: boolean;
+  attachments?: unknown[];
+  mode?: "chat" | "voice";
+}) {
   const [draft, setDraft] = useState("");
   const fileInputRef = useRef<HTMLInputElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -78,7 +87,8 @@ function Bar({ newChat = false, attachments = [] }: { newChat?: boolean; attachm
         TooltipContent={TooltipContent}
         Textarea={Textarea}
         currentAgent={{ name: "Omni" }}
-        runSettingsControl={<button type="button">Edits</button>}
+        footer={<ComposerFooter agent={<button type="button">Omni</button>} controls={<button type="button">Edits</button>} />}
+        mode={mode}
       />
     </TooltipProvider>
   );
@@ -107,6 +117,15 @@ describe.each([
       expect(screen.getByRole("button", { name })).toBeInTheDocument();
     }
     expect(screen.getByTestId("composer-grid").style.gridTemplateAreas).toBe('"left text right"');
+  });
+
+  it("has its footer under the card: the agent, then the approval mode; none in voice mode", () => {
+    const { rerender } = render(<Bar newChat={newChat} />);
+    const footer = screen.getByTestId("composer-footer");
+    expect(within(footer).getAllByRole("button").map((b) => b.textContent)).toEqual(["Omni", "Edits"]);
+    expect(screen.getByTestId("composer-shell").contains(footer)).toBe(false);
+    rerender(<Bar newChat={newChat} mode="voice" />);
+    expect(screen.queryByTestId("composer-footer")).toBeNull();
   });
 
   it("opens on a newline, stays open while there is text, folds when empty", () => {

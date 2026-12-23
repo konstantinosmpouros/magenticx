@@ -1,4 +1,4 @@
-// The Get started checklist, at the sidebar's foot under the Context row and
+// The Get started checklist, at the sidebar's foot,
 // just above the profile button: one short pet-led lesson per part of the app
 // (lib/lessons). The pattern comes from the owner's Odrion ("Getting
 // started"); the chrome is the sidebar's own — the profile card's rounded

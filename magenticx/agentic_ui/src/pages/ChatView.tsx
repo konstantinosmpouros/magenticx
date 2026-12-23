@@ -8,6 +8,9 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/shared/ui/tooltip";
 import ChatHeader from "@/features/chat/components/ChatHeader";
 import { DraftComposer } from "@/features/chat/components/DraftComposer";
 import { ChatDisclaimer } from "@/features/chat/components/ChatDisclaimer";
+import { ComposerAgent } from "@/features/chat/components/ComposerAgent";
+import { ComposerFooter } from "@/features/chat/components/ComposerFooter";
+import { ContextMeter } from "@/features/chat/components/ContextMeter";
 import { HitlInputTakeover } from "@/features/chat/components/HitlInputTakeover";
 import { ComposerTaskNotices } from "@/features/chat/components/ComposerTaskNotices";
 import { AskUserTakeover } from "@/features/chat/components/AskUserTakeover";
@@ -128,6 +131,8 @@ export default function ChatView() {
     handleCancelQueuedMessage,
     canShowStarterSuggestions,
     handleStarterSuggestionSelect,
+    conversationContext,
+    conversationStats,
     conversationCompaction,
     agentMap,
     agentMapAgentName,
@@ -337,18 +342,6 @@ export default function ChatView() {
       >
         {/* Header */}
         <ChatHeader
-          agents={agents}
-          inactiveAgent={inactiveAgentFallback}
-          selectedAgent={selectedAgent}
-          onAgentChange={handleAgentChange}
-          agentTriggerRef={agentTriggerRef}
-          agentPickerOpen={overlayMenus.isAgentPickerOpen}
-          onAgentPickerOpenChange={overlayMenus.setIsAgentPickerOpen}
-          agentEffort={{
-            efforts: agentEffort.efforts,
-            effort: agentEffort.effort,
-            onChange: agentEffort.setEffort,
-          }}
           // Private mode is chosen before the first message; a stored private
           // chat offers "Save chat" instead (one-way: it becomes a normal chat).
           showPrivateToggle={(currentConversation?.messages?.length ?? 0) === 0}
@@ -373,7 +366,6 @@ export default function ChatView() {
           canShareConversation={canShareFullConversation}
           onNewChat={handleNewChat}
           isStreaming={isCurrentConversationBusy}
-          onManageAgents={() => navigate(AGENTS_PATH)}
         />
 
         {/* Region below the header — the flex column for the body + composer, and
@@ -466,10 +458,38 @@ export default function ChatView() {
             slashOptions={slashOptions}
             slashEnabled={!voiceSession.isActive}
             onCycleApprovalMode={approvalMode.cycle}
-            runSettingsControl={
-              <RunSettingsPicker
-                mode={approvalMode.mode}
-                onModeChange={approvalMode.setMode}
+            footer={
+              <ComposerFooter
+                agent={
+                  <ComposerAgent
+                    agents={agents}
+                    inactiveAgent={inactiveAgentFallback}
+                    selectedId={selectedAgent}
+                    onPick={handleAgentChange}
+                    onBrowseAll={() => navigate(AGENTS_PATH)}
+                    open={overlayMenus.isAgentPickerOpen}
+                    onOpenChange={overlayMenus.setIsAgentPickerOpen}
+                    triggerRef={agentTriggerRef}
+                    effort={{
+                      efforts: agentEffort.efforts,
+                      effort: agentEffort.effort,
+                      onChange: agentEffort.setEffort,
+                    }}
+                  />
+                }
+                controls={
+                  <>
+                    <RunSettingsPicker
+                      mode={approvalMode.mode}
+                      onModeChange={approvalMode.setMode}
+                    />
+                    <ContextMeter
+                      context={conversationContext}
+                      stats={conversationStats}
+                      compaction={conversationCompaction}
+                    />
+                  </>
+                }
               />
             }
             agentMapControl={
@@ -588,9 +608,14 @@ export default function ChatView() {
             onStarterSuggestionSelect={handleStarterSuggestionSelect}
           />
 
-          {/* The card's footer: under the composer in a conversation, at the
-            bottom edge while the empty screen lifts the composer. */}
-          <ChatDisclaimer className={showsAvatar ? "avatar-disclaimer" : undefined} />
+          {/* The card's foot: the disclaimer on the new chat (the composer is
+            lifted) and in voice mode. Inside a conversation the composer's own
+            row of controls is the last one, and only its margin is left. */}
+          {composer.isMessagesEmpty || voiceSession.isActive ? (
+            <ChatDisclaimer className={showsAvatar ? "avatar-disclaimer" : undefined} />
+          ) : (
+            <div aria-hidden className="shrink-0 pb-[max(0.625rem,env(safe-area-inset-bottom))]" />
+          )}
         </div>
 
         {loadingConversation && (

@@ -63,6 +63,10 @@ src/
       components/  #   ChatBody, ChatMessage, ChatInputBar (+ GreetingPet: the new chat's pet, § The pet's scenes;
                    #   private_pet_parts/*: a private chat's persona disguises, § The private personas), ChatHeader, ChatSidebar,
                    #   AgentRunTimeline, ApprovalCard, HitlInputTakeover, ComposerTaskNotices,
+                   #   ComposerFooter (the row under the composer: ComposerAgent at the left; RunSettingsPicker and
+                   #   ContextMeter's ring at the right; words give way to icons by the chat's own width, a container
+                   #   query in styles/composer.css; none in voice mode. ChatDisclaimer shows on the new chat
+                   #   and in voice mode, not inside a conversation),
                    #   ComposerPlusMenu (the composer's "+" menu; its rows are data, lib/composerMenu.ts),
                    #   message_parts/* (incl. the async-task parts: TaskTreeCards,
                    #   TaskRefBlockView, TaskSettledMarker, TaskNoticeRow, MessageTaskTree,
@@ -842,7 +846,7 @@ Reduced motion: no falling stars, no dust, no flight path (a 200 ms move), plain
 
 ### Get started checklist
 
-After the welcome, a **Get started** card sits at the sidebar's foot, under the Context row and just above the profile button (pattern from Odrion's "Getting started"). It holds seven short pet-led lessons, run on the **same tour engine** as the welcome: `components/GuidedTour.tsx` (spotlight, card, keys, missing-target skip, goodbye); `TourLayer` is the welcome's thin wrapper over it, `LessonTour` the lessons'.
+After the welcome, a **Get started** card sits at the sidebar's foot, just above the profile button (pattern from Odrion's "Getting started"). It holds seven short pet-led lessons, run on the **same tour engine** as the welcome: `components/GuidedTour.tsx` (spotlight, card, keys, missing-target skip, goodbye); `TourLayer` is the welcome's thin wrapper over it, `LessonTour` the lessons'.
 
 | Piece | Where | What it does |
 | --- | --- | --- |
