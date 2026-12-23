@@ -29,7 +29,7 @@
     "next": "Próximo",
     "back": "Voltar",
     "close": "Fechar tour",
-    "companion": "Seu companheiro",
+    "companion": "{{pet}}, seu companheiro",
     "stepOf": "Etapa {{current}} de {{total}}"
   },
   "lessons": {

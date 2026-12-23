@@ -795,7 +795,7 @@ passes it: [voice-mode.md](../flows/voice-mode.md#the-voice-body-the-avatar).
 
 | Piece | Where | What it does |
 | --- | --- | --- |
-| Engine | `lib/engine/` | Plain three.js, no React, so the mobile app can take the same files. `stage.ts` runs the scene: camera, light, day and night, the character's own mind (strolling, sitting, playing, sleeping) and the pointer. `fluffs.ts` says who there is: a name, one of six shapes and one of sixteen coats; `shapes.ts` finds each shape's skin and where its face, arms and hat go; `fur.ts` grows the fur (the skin drawn 32 times, 20 on a phone, in one call) and `trail.ts` makes it lag behind the movement; `body.ts` puts fur, feet, arms and face on joints; `avatar.ts` moves those toward a pose; `poses.ts` holds the poses, the same names as the Companion's states; `world.ts` holds the things and their physics; `spaces.ts` and `items.ts` the eight spaces and what can stand in them; `wardrobe.ts` hats and glasses; `sounds.ts` small noises made in the browser, off until asked for |
+| Engine | `lib/engine/` | Plain three.js, no React, so the mobile app can take the same files. `stage.ts` runs the scene: camera, light, day and night, the character's own mind (strolling, sitting, playing, sleeping) and the pointer. `fluffs.ts` says who there is: a name, one of six shapes and one of sixteen coats; `shapes.ts` finds each shape's skin and where its face, arms and hat go; `fur.ts` grows the fur (the skin drawn up to 32 times, 20 on a phone, fewer when it is small on the screen, in one call) and `trail.ts` makes it lag behind the movement; `body.ts` puts fur, feet, arms and face on joints; `avatar.ts` moves those toward a pose; `poses.ts` holds the poses, the same names as the Companion's states; `world.ts` holds the things and their physics; `spaces.ts` and `items.ts` the eight spaces and what can stand in them; `wardrobe.ts` hats and glasses; `sounds.ts` small noises made in the browser, off until asked for |
 | Screen | `components/AvatarSpace.tsx`, `AvatarStage.tsx`, `avatar_parts/` | The canvas with the cloud over the character's head (placed every frame, outside React), and the bars: who (`CharacterPicker`: a button that opens onto all the portraits, a radio group), what it wears, where, the moves, the building tray |
 | Styles | `styles/avatar.css` | Container queries on the space's own width, not the window's: beside the sidebar or the canvas it is narrow on a wide screen too |
 | Memory | `lib/avatarStorage.ts` | Character, clothes, space, arrangements and sound in this browser (`mx_avatar`), each field checked when read |
@@ -807,6 +807,10 @@ have no model files: their bodies are made in code, so choosing one downloads
 nothing. All of them share one fur program, and those of one shape share its
 skin, so the other shapes and the materials of every space are made ready one by
 one while the page is idle and changing either does not make the page stand still.
+What a thing or a ground never moves is drawn as one mesh per material (`settle.ts`),
+so a part its own `tick` or `tap` moves must be marked `loose`, or it stands still;
+`avatar-settle.test.ts` uses every thing and fails on a forgotten one. Lamps are
+worked out only where they reach. The clothes and things are pictured one at a time.
 A star has no arms of its own (its side points are its arms), so
 `avatar-characters.test.ts` takes every character through every state. A `Stage`
 is disposed with its canvas and gives its WebGL context back at once, since a

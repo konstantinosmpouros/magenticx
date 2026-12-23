@@ -6,7 +6,7 @@ import type { Variants } from "framer-motion";
 import { Companion } from "@/shared/ui/companion";
 import { useVoiceLevel } from "@/features/voice/hooks/useVoiceLevel";
 import { petStateForVoice } from "@/features/voice/lib/voicePet";
-import { REALTIME_VOICES, type RealtimeVoice } from "@/shared/lib/consts";
+import { PET_NAME, REALTIME_VOICES, type RealtimeVoice } from "@/shared/lib/consts";
 import type { Agent, VoiceModeStatus } from "@/shared/lib/types";
 
 type VoiceModeBodyProps = {
@@ -126,7 +126,11 @@ export default function VoiceModeBody({
           />
         </motion.div>
 
-        <div className="mt-1 space-y-1.5">
+        <motion.p variants={item} className="text-sm font-medium text-muted-foreground">
+          {PET_NAME}
+        </motion.p>
+
+        <div className="mt-2 space-y-1.5">
           <motion.div
             variants={item}
             className="inline-flex items-center gap-2 rounded-full border border-border/60 bg-background/70 px-3 py-1 text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground"

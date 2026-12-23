@@ -24,6 +24,7 @@ import { usePersonaActing } from "@/features/chat/hooks/usePersonaActing";
 import { usePrivatePersona } from "@/features/chat/hooks/usePrivatePersona";
 import { drawQuote, endPrivatePersona, pickPrivatePersona, resumePrivatePersona, startPrivatePersona } from "@/features/chat/lib/privatePersona";
 import { PERSONA_TIMING, PRIVATE_PERSONA_IDS, PRIVATE_PERSONAS, type PersonaLineKey } from "@/features/chat/lib/privatePersonas";
+import { PET_NAME } from "@/shared/lib/consts";
 import { Companion } from "@/shared/ui/companion";
 import { i18n } from "@/shared/lib/i18n";
 
@@ -200,5 +201,13 @@ describe("outside private mode", () => {
     const { container } = render(<GreetingPet busy={false} typing={false} {...refs()} persona="informant" className="size-36" />);
     expect(container.querySelector("[data-persona='informant']")).not.toBeNull();
     expect(container.querySelectorAll(".companion-overlay").length).toBeGreaterThan(0);
+  });
+
+  it("says its name under it, except while it is disguised", () => {
+    const pet = (persona: "informant" | null) => <GreetingPet busy={false} typing={false} {...refs()} persona={persona} named />;
+    const { getByText, rerender } = render(pet(null));
+    expect(getByText(PET_NAME).getAttribute("aria-hidden")).toBeNull();
+    rerender(pet("informant"));
+    expect(getByText(PET_NAME).getAttribute("aria-hidden")).toBe("true");
   });
 });

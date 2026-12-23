@@ -188,7 +188,7 @@ The space and three.js are a chunk of their own (about 230 KB compressed), asked
 
 ### The voice body: the pet
 
-On the Voice face, the conversation area shows `VoiceModeBody`: the assistant's pet (`shared/ui/companion.tsx`, the Fluid Orb with a face, its liquid calmed behind the face) with its halo, then the status, the agent's name and its description.
+On the Voice face, the conversation area shows `VoiceModeBody`: the assistant's pet (`shared/ui/companion.tsx`, the Fluid Orb with a face, its liquid calmed behind the face) with its halo, then its name (Orbi, `PET_NAME`), the status, the agent's name and its description.
 
 | Session | Pet state | What it does |
 | --- | --- | --- |

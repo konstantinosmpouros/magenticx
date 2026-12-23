@@ -6,6 +6,7 @@ import { PersonaPuff } from "@/features/chat/components/private_pet_parts/Person
 import { PersonaWhisper } from "@/features/chat/components/private_pet_parts/PersonaWhisper";
 import { usePersonaActing } from "@/features/chat/hooks/usePersonaActing";
 import { usePetStage } from "@/shared/hooks/usePetStage";
+import { PET_NAME } from "@/shared/lib/consts";
 import { GREETING_SCENES, lookAround, sendJump } from "@/shared/lib/pet-motion";
 import type { PetScene, PrivatePersonaId } from "@/shared/lib/types";
 import { cn } from "@/shared/lib/utils";
@@ -32,6 +33,8 @@ type GreetingPetProps = {
    * wears its disguise and acts the part instead of playing its scenes.
    */
   persona?: PrivatePersonaId | null;
+  /** Its name stands under it; not while it is disguised. */
+  named?: boolean;
   /** Sizes the pet (its box); the pet fills it. */
   className?: string;
 };
@@ -61,7 +64,7 @@ type GreetingPetProps = {
  * hidden (its layout box kept, so the flight can aim at it), then shows on
  * the spot the flying pet lands on.
  */
-export function GreetingPet({ busy, typing, headlineRef, composerRef, chipsRef, persona = null, className }: GreetingPetProps) {
+export function GreetingPet({ busy, typing, headlineRef, composerRef, chipsRef, persona = null, named = false, className }: GreetingPetProps) {
   const stageRef = useRef<HTMLDivElement>(null);
   const targets = useCallback(() => ({ headline: headlineRef.current, composer: composerRef.current, chips: chipsRef?.current ?? null }), [headlineRef, composerRef, chipsRef]);
   const pet = usePetStage({ stageRef, scenes: persona ? NO_SCENES : GREETING_SCENES, filler: lookAround, targets, busy, typing, aware: !persona });
@@ -105,6 +108,17 @@ export function GreetingPet({ busy, typing, headlineRef, composerRef, chipsRef, 
           }
         />
       </PetStage>
+      {named ? (
+        <span
+          className={cn(
+            "absolute inset-x-0 top-full text-xs font-medium text-muted-foreground transition-opacity duration-200",
+            persona && "opacity-0",
+          )}
+          aria-hidden={persona ? true : undefined}
+        >
+          {PET_NAME}
+        </span>
+      ) : null}
       {acting.beat ? <PersonaPuff key={acting.beat} /> : null}
       {disguised ? <PersonaWhisper line={acting.line} reduce={acting.reduce} /> : null}
     </motion.div>

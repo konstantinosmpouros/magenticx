@@ -29,7 +29,7 @@
     "next": "Siguiente",
     "back": "Atrás",
     "close": "Cerrar recorrido",
-    "companion": "Tu compañero",
+    "companion": "{{pet}}, tu compañero",
     "stepOf": "Paso {{current}} de {{total}}"
   },
   "lessons": {
