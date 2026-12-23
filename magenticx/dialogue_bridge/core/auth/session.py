@@ -502,7 +502,7 @@ def _parse_bearer_token(request: Request) -> Optional[str]:
     return token.strip() or None
 
 
-def _get_access_token_from_request(request: Request) -> Optional[str]:
+def access_token_from_request(request: Request) -> Optional[str]:
     bearer = _parse_bearer_token(request)
     if bearer:
         return bearer
@@ -601,7 +601,7 @@ def access_ttl_for_session(ctx: AuthContext) -> int:
 
 async def require_session(request: Request) -> AuthContext:
     try:
-        ctx = await _resolve(request, _get_access_token_from_request(request), ACCESS_TYPE)
+        ctx = await _resolve(request, access_token_from_request(request), ACCESS_TYPE)
     except SessionAuthenticationError as exc:
         logger.warning("access_session_invalid", "Access session validation failed", error=str(exc), failure_reason="access_session_invalid")
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Authentication required.") from exc
@@ -665,8 +665,22 @@ async def require_bound_user_id_even_if_pending(
 
 
 async def require_refresh_session(request: Request) -> AuthContext:
+    """The session of the refresh cookie (the web)."""
+    return await _require_refresh(request, _get_refresh_token_from_request(request))
+
+
+async def require_bearer_refresh_session(request: Request) -> AuthContext:
+    """The session of the refresh token in the ``Authorization`` header (the mobile app).
+
+    The header only, never the cookie: a route that accepted both would let a
+    cross-site request spend the cookie without a CSRF token.
+    """
+    return await _require_refresh(request, _parse_bearer_token(request))
+
+
+async def _require_refresh(request: Request, token: str | None) -> AuthContext:
     try:
-        ctx = await _resolve(request, _get_refresh_token_from_request(request), REFRESH_TYPE)
+        ctx = await _resolve(request, token, REFRESH_TYPE)
     except SessionAuthenticationError as exc:
         logger.warning("refresh_session_invalid", "Refresh session validation failed", error=str(exc), failure_reason="refresh_session_invalid")
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Authentication required.") from exc
@@ -689,7 +703,9 @@ async def revoke_current_session(request: Request) -> tuple[str, str | None] | N
     because a logout often arrives with an already-expired access token — reading
     the identity from the access token alone would silently skip the cleanup."""
     for getter, token_type in (
-        (_get_access_token_from_request, ACCESS_TYPE),
+        (access_token_from_request, ACCESS_TYPE),
+        # The mobile app may only have its refresh token left to show.
+        (_parse_bearer_token, REFRESH_TYPE),
         (_get_refresh_token_from_request, REFRESH_TYPE),
     ):
         token = getter(request)

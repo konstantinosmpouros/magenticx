@@ -325,7 +325,7 @@ flowchart TD
 | `mx_device` (or `__Host-mx_device`) | Yes | absolute refresh TTL (20 d) | opaque id indexing this browser's *parked* sessions — only issued when multi-account is enabled (Phase 10) |
 | `mx_oidc` (or `__Host-mx_oidc`) | Yes | 10 min (one sign-in round-trip) | **login-CSRF binding**: set by `/oidc/login` (`issue_oidc_binding_cookie`), cleared by the callback; always `SameSite=Lax` so it survives Microsoft's redirect |
 
-`__Host-` prefixing applies when `SESSION_COOKIE_SECURE=true` and no `SESSION_COOKIE_DOMAIN` is set. The access JWT lives in an HttpOnly cookie — JavaScript cannot read it (XSS-safe), and it is still verified with **zero** server state.
+`__Host-` prefixing applies when `SESSION_COOKIE_SECURE=true` and no `SESSION_COOKIE_DOMAIN` is set. In development `mx_oidc` never gets it: the local stack is plain http, and Chrome on Android drops a `__Host-` cookie there, so every sign-in would end as `login_binding_mismatch`. The access JWT lives in an HttpOnly cookie — JavaScript cannot read it (XSS-safe), and it is still verified with **zero** server state.
 
 ---
 
@@ -681,6 +681,40 @@ holding dormant logins.
   on the switch/logout routes — and that a matching one gets through.
 
 ---
+
+## Phase 11 — The mobile app
+
+The app (`magenticx-mobile`) signs in through the phone's own browser, because identity providers refuse embedded web views. The browser's cookies are not the app's, so the sign-in ends by handing the app a one-time code (RFC 8252, PKCE).
+
+```mermaid
+sequenceDiagram
+    participant A as App
+    participant B as Phone's browser
+    participant D as dialogue_bridge
+    participant I as Identity provider
+    A->>A: make a random verifier, keep it
+    A->>B: /oidc/login?app=<name>&challenge=<SHA-256 of the verifier>
+    B->>D: start (browser binding cookie, as on the web)
+    D->>I: the same sign-in as on the web
+    I-->>D: callback: same checks, same account resolution
+    D-->>B: open the app with ?code= (no session cookie)
+    B-->>A: code
+    A->>D: POST /app/token (code + verifier)
+    D-->>A: access and refresh token
+```
+
+| Guarantee | How |
+| --- | --- |
+| A caught code is worthless | It needs the verifier, works once, lives 60 seconds, and a wrong guess ends it |
+| The code goes only to our app | The address is one of `APP_SIGN_IN_RETURNS`, never from the request; outside development it must be a verified `https` link |
+| No token in a URL, a log or Redis | Redis holds the code's hash, the user id and the challenge; the session is minted at `/app/token` |
+| The phone's browser gains nothing | The callback sets no session cookie and leaves one that is already there alone |
+| One set of session rules | `renew_session` serves both refresh routes: rotation, reuse detection, logout and "log out everywhere" are the same |
+| The cookie cannot be spent here | `/app/refresh` reads the `Authorization` header only |
+
+`POST /logout` accepts the app's access **or** refresh token as a bearer, so signing out works after the access token has expired. The per-user request budget reads the same header.
+
+Not for the app: re-authentication for secrets, linking a sign-in method, several accounts.
 
 ## Sharp Edges and Behavioral Notes
 

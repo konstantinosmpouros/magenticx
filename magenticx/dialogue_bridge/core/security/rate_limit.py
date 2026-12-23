@@ -26,6 +26,7 @@ from __future__ import annotations
 from fastapi import Request
 from redis_fastapi import rate_limit
 
+from core.auth.session import access_token_from_request
 from core.auth.tokens import ACCESS_TYPE, TokenError, verify
 from core.security.internal_trust import resolve_client_ip
 from core.settings import settings
@@ -52,11 +53,13 @@ async def verified_identity(request: Request) -> str:
 
     This is the *same* verification the auth dependency runs (RS256 against
     a public key loaded at boot — no network call on the hot path), so
-    the bucket key can't be forged onto another user. Any failure (no cookie,
+    the bucket key can't be forged onto another user. The token is read the
+    way that dependency reads it (the mobile app's header, then the web's
+    cookie), so phones behind one address do not share one budget. Any failure (no token,
     expired, tampered) falls back to the IP bucket; the request then proceeds
     to normal auth, which rejects it there if it is actually invalid.
     """
-    token = request.cookies.get(settings.session.access_cookie_name)
+    token = access_token_from_request(request)
     if token:
         try:
             claims = await verify(token, ACCESS_TYPE)

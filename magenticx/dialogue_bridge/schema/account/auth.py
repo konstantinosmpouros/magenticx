@@ -46,6 +46,27 @@ class AuthResponse(BaseModel):
     pendingDeletion: Optional[PendingDeletion] = None
 
 
+class AppTokenRequest(BaseModel):
+    """What the mobile app brings back from the browser, and the secret it kept (PKCE, RFC 7636)."""
+    model_config = ConfigDict(extra="forbid")
+
+    code: str = Field(..., pattern=r"^[A-Za-z0-9_-]{43}$")
+    verifier: str = Field(..., pattern=r"^[A-Za-z0-9._~-]{43,128}$")
+
+
+class AppSessionResponse(BaseModel):
+    """The mobile app's session. The only answer of the API that carries tokens."""
+    token_type: str = "Bearer"
+    access_token: str
+    refresh_token: str
+    #: Seconds each token still lives.
+    expires_in: int
+    refresh_expires_in: int
+    user: UserProfile
+    # Set while the account awaits deletion, as in AuthResponse.
+    pendingDeletion: Optional[PendingDeletion] = None
+
+
 class AccountSummary(BaseModel):
     """One account the browser is signed in to, for the switcher.
 

@@ -34,6 +34,10 @@ only ever redeemed where it was issued). A **link** — a signed-in person addin
 another sign-in method to their account — rides in the flow record too, so it
 fails closed with it: a callback whose record is gone is refused, never
 completed as an ordinary sign-in.
+
+A sign-in may be started by the **mobile app** (:class:`AppLogin`). It runs the
+same way, and the callback then opens the app instead of setting cookies
+(``core.auth.app_sign_in``).
 """
 from __future__ import annotations
 
@@ -66,6 +70,8 @@ _REAUTH_PURPOSE_KEY_PREFIX = "auth:oidc:reauth_purpose:"
 #: Purposes a re-authentication may name. Anything else is refused at the start
 #: and ignored if it were ever read back.
 REAUTH_PURPOSES = frozenset({"secrets"})
+# Which app a sign-in was started from, and its PKCE challenge, keyed by the flow state.
+_APP_KEY_PREFIX = "auth:oidc:app:"
 # The SHA-256 of the browser binding a sign-in was started with, keyed by the flow state.
 _BIND_KEY_PREFIX = "auth:oidc:bind:"
 #: How long a started sign-in (and its browser binding cookie) stays valid.
@@ -115,6 +121,19 @@ class ReauthPurpose:
     popup: bool = False
 
 
+@dataclass(frozen=True)
+class AppLogin:
+    """A sign-in started by the mobile app.
+
+    ``app`` names one of the configured return addresses
+    (``APP_SIGN_IN_RETURNS``), never an address itself. ``challenge`` is the
+    SHA-256 of the app's own secret, which it shows when it collects the session.
+    """
+
+    app: str
+    challenge: str
+
+
 # ---------------------------------------------------------------------------
 # Redis-backed single-use flow store
 # ---------------------------------------------------------------------------
@@ -132,6 +151,11 @@ async def _get_redis() -> aioredis.Redis:
     return _redis
 
 
+async def get_flow_redis() -> aioredis.Redis:
+    """The flow store's client, for the app's one-time codes (``core.auth.app_sign_in``)."""
+    return await _get_redis()
+
+
 # ---------------------------------------------------------------------------
 # Flow
 # ---------------------------------------------------------------------------
@@ -144,6 +168,7 @@ async def begin_login(
     reauth_user_id: str | None = None,
     reauth_purpose: ReauthPurpose | None = None,
     link_user_id: str | None = None,
+    app_login: AppLogin | None = None,
 ) -> str:
     """Start the auth-code flow: build the IdP's authorize URL, persist the flow
     (state/nonce/PKCE) single-use in Redis, and return the URL to redirect to.
@@ -165,13 +190,19 @@ async def begin_login(
     ``link_user_id`` makes it a link: the signed-in account adds this IdP
     identity as another sign-in method. The IdP is asked for fresh credentials,
     so a silent single sign-on can never link an account the person did not
-    pick on purpose."""
+    pick on purpose.
+
+    ``app_login`` marks a sign-in the mobile app started
+    (:func:`consume_app_login`). It stands alone: the app has one account and
+    no browser session to add to, prove again or link."""
     if not binding:
         raise IdentityError("A sign-in must be bound to the browser that starts it.")
     if reauth_purpose is not None and (not reauth_user_id or reauth_purpose.purpose not in REAUTH_PURPOSES):
         raise IdentityError("Only a re-authentication may name a purpose, and only a known one.")
     if link_user_id and (reauth_user_id or park):
         raise IdentityError("A link is neither a re-authentication nor an added account.")
+    if app_login is not None and (reauth_user_id or park or link_user_id):
+        raise IdentityError("An app sign-in is only a sign-in.")
     idp = identity_factory.get_identity_provider(provider)
     request = await idp.authorization_request(redirect_uri, force_login=bool(reauth_user_id or link_user_id))
     state = request.state
@@ -179,6 +210,12 @@ async def begin_login(
     client = await _get_redis()
     await client.set(f"{_FLOW_KEY_PREFIX}{state}", json.dumps(record), ex=_FLOW_TTL_SECONDS)
     await client.set(f"{_BIND_KEY_PREFIX}{state}", _binding_digest(binding), ex=_FLOW_TTL_SECONDS)
+    if app_login is not None:
+        await client.set(
+            f"{_APP_KEY_PREFIX}{state}",
+            json.dumps({"app": app_login.app, "challenge": app_login.challenge}),
+            ex=_FLOW_TTL_SECONDS,
+        )
     if reauth_user_id:
         await client.set(f"{_REAUTH_KEY_PREFIX}{state}", reauth_user_id, ex=_FLOW_TTL_SECONDS)
         if reauth_purpose is not None:
@@ -220,6 +257,25 @@ async def consume_login_binding(state: str | None, binding: str | None) -> bool:
         return False
     expected = stored.decode() if isinstance(stored, bytes) else str(stored)
     return hmac.compare_digest(expected, _binding_digest(binding))
+
+
+async def consume_app_login(state: str | None) -> AppLogin | None:
+    """The app a sign-in was started from, or ``None``. Single use.
+
+    A Redis error answers ``None``, as for the other intents: the same outage
+    also hides the browser binding, so the callback refuses the sign-in.
+    """
+    if not state:
+        return None
+    try:
+        raw = await (await _get_redis()).getdel(f"{_APP_KEY_PREFIX}{state}")
+    except (RedisError, OSError):
+        logger.warning("oidc_app_login_unavailable", "Could not read which app started the sign-in")
+        return None
+    if raw is None:
+        return None
+    record = json.loads(raw)
+    return AppLogin(app=record["app"], challenge=record["challenge"])
 
 
 async def consume_reauth_intent(state: str | None) -> str | None:

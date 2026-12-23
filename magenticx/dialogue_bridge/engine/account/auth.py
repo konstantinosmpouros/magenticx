@@ -25,7 +25,9 @@ from core.auth.parked import (
     parked_sessions,
 )
 from core.auth.session import (
+    AuthContext,
     get_device_id,
+    is_stale,
     session_revocation,
     issue_device_cookie,
     issue_session_cookies,
@@ -34,10 +36,13 @@ from core.auth.session import (
     require_refresh_session,
     rotate_session,
 )
-from core.database import SessionLocal, UserTable
+from core.auth.tokens import IssuedTokens
+from core.database import AccountDeletionTable, SessionLocal, UserTable
 from core.database.models import identity_owner_id
 from core.settings import settings
 from core.logging import get_logger, set_context
+from engine.account.session_revocations import is_session_revoked, revoke_session
+from engine.account.status import open_deletion
 from schema import AccountSummary
 
 logger = get_logger(__name__)
@@ -106,10 +111,7 @@ async def finalize_login(
     marks the new session as frozen: signing in during a deletion's grace period
     is how a user cancels it, and that is all the session may do (plan 32).
     """
-    issued = await mint_login_session(user, pending_deletion=pending_deletion)
-    await refresh_guard.register(
-        issued.session_id, issued.refresh_jti, settings.jwt.refresh_absolute_ttl_seconds
-    )
+    issued = await start_session(user, pending_deletion=pending_deletion)
 
     if settings.session.multi_account_enabled:
         device_id = get_device_id(request) or new_device_id()
@@ -159,6 +161,76 @@ async def finalize_login(
     set_context(user_id=user.id, session_id=issued.session_id)
     issue_session_cookies(response, issued)
     return issued
+
+
+async def start_session(user: UserTable, *, pending_deletion: bool) -> IssuedTokens:
+    """A brand-new session, known to the refresh guard. Where its tokens go is the caller's matter."""
+    issued = await mint_login_session(user, pending_deletion=pending_deletion)
+    await refresh_guard.register(
+        issued.session_id, issued.refresh_jti, settings.jwt.refresh_absolute_ttl_seconds
+    )
+    return issued
+
+
+async def renew_session(
+    db: AsyncSession, ctx: AuthContext
+) -> tuple[UserTable, IssuedTokens, AccountDeletionTable | None]:
+    """A new token pair for a verified refresh token: one set of rules for the web and the app.
+
+    Returns the account, the pair, and the account's open deletion if it has one.
+    Raises 401 for a token that was replayed, or a session or account that ended.
+    """
+    # Refresh-token reuse detection FIRST — a replayed old refresh token never
+    # reaches the account. An old jti presented past the grace window means the
+    # token was stolen/replayed → revoke the whole session so neither the
+    # attacker's nor the victim's copy survives; both are forced to re-authenticate.
+    if await refresh_guard.status(ctx.id, ctx.jti) == "reuse":
+        await revoke_session(db, ctx.id)
+        logger.warning(
+            "refresh_token_reuse_detected",
+            "Refresh token reuse detected — session revoked",
+            failure_reason="refresh_token_reuse",
+        )
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Authentication required.")
+
+    user = await load_user(db, ctx.user_id)
+    if user is None or not user.is_active:
+        logger.warning("refresh_user_invalid", "Refresh belongs to a missing or inactive user")
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Authentication required.")
+
+    # Revoke-all, read from the DURABLE column rather than the cache. The row is
+    # already loaded, so this costs nothing — and it is what makes a Redis outage
+    # bound a stolen token to its remaining access lifetime instead of letting it
+    # renew indefinitely. The access path is fail-open by necessity (no DB
+    # session on that hot path); this one is not.
+    if ctx.issued_at is not None and is_stale(
+        {"iat": ctx.issued_at}, revocation_watermark(user)
+    ):
+        logger.info(
+            "refresh_revoked_by_logout_all",
+            "Refresh rejected: the session predates a log-out-everywhere",
+        )
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Authentication required.")
+
+    # The same strictness for a plain logout: Redis may have forgotten it (it was
+    # restarted, or evicted the entry when full), and a renewed token would
+    # outlive the logout by weeks.
+    if await is_session_revoked(db, ctx.id):
+        logger.info("refresh_revoked_by_logout", "Refresh rejected: the session was logged out")
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Authentication required.")
+
+    # Re-read on every rotation: a deletion requested or cancelled since the
+    # last refresh adds or drops the session's pending-deletion marker here.
+    deletion = await open_deletion(db, user.id)
+    issued = await rotate_session(ctx, is_active=user.is_active, pending_deletion=deletion is not None)
+    # Advance the tracked jti to the freshly-minted one and grace the old jti, so a
+    # legitimate concurrent/retried refresh in flight isn't misread as reuse.
+    await refresh_guard.rotate(
+        ctx.id, ctx.jti, issued.refresh_jti,
+        settings.jwt.refresh_absolute_ttl_seconds,
+        settings.jwt.refresh_reuse_grace_seconds,
+    )
+    return user, issued, deletion
 
 
 async def load_user_active(user_id: str) -> bool:
@@ -223,7 +295,9 @@ __all__ = [
     "load_user",
     "load_user_active",
     "oidc_redirect_uri",
+    "renew_session",
     "require_multi_account",
+    "start_session",
 ]
 
 

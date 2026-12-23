@@ -111,6 +111,7 @@ Who signs session JWTs and which public keys verify them. Production signs with 
 | `IDENTITY_PROVIDERS` | `entra` | Comma-separated provider ids, in login-button order; the first is the default (a sign-in that names none). Ids match `^[a-z][a-z0-9_]{0,31}$`, at most 8, no duplicates — anything else refuses to start. Replaces `IDENTITY_PROVIDER` (plan 55). |
 | `LOGIN_POST_REDIRECT` | `/` | SPA path to land on after a successful sign-in. Was `ENTRA_POST_LOGIN_REDIRECT`. |
 | `LOGIN_WELCOME_REDIRECT` | `/login?welcome=1` | SPA path a brand-new account lands on after the sign-in that created it (the first-visit welcome, plan 49). Re-authentication, step-up and "add another account" keep their own landings. Was `ENTRA_WELCOME_REDIRECT`. |
+| `APP_SIGN_IN_RETURNS` | development/test: `dev=magenticx-dev://sign-in`, `expo-go=exp://127.0.0.1:8081/--/sign-in`, `web=http://localhost:8081/sign-in`; anywhere else: empty | Where the browser is sent to open the **mobile app** after an app sign-in, as `name=address` pairs (CSV). The app names its entry and never brings an address. Empty = app sign-in is off. Outside development/test only `https` on public hosts (a verified app link): any app can claim a custom scheme, so one there stops the bridge from starting. |
 | `LOGIN_ERROR_REDIRECT` | `/login` | SPA path (with an `?sso=<reason>` query) to bounce to when sign-in is denied/fails. Was `ENTRA_LOGIN_ERROR_REDIRECT`. |
 
 #### Microsoft Entra ID (`EntraSettings`, provider id `entra`)
@@ -480,7 +481,7 @@ Per-destination `httpx` timeouts, in seconds. Each destination has four knobs: `
 
 | Env var | Default | What it does |
 | --- | --- | --- |
-| `CORS_ALLOWED_ORIGINS` | `localhost:8080/8050` + `127.0.0.1:8080/8050` (CSV, or a JSON list; the `CORS_*` tuples are `NoDecode`, so a plain origin is not JSON-parsed) | Allowed browser origins for CORS (which also keeps a foreign origin from reading the SSE streams). **Cannot contain `*` while credentials are on**, and outside `APP_ENV=development`/`test` only `https` origins on public hosts (the localhost defaults raise at startup). Dennis sets `https://agents.magenticx.com`. |
+| `CORS_ALLOWED_ORIGINS` | `localhost:8080/8050` + `127.0.0.1:8080/8050` + `localhost:8081` (the mobile app opened in a browser) (CSV, or a JSON list; the `CORS_*` tuples are `NoDecode`, so a plain origin is not JSON-parsed) | Allowed browser origins for CORS (which also keeps a foreign origin from reading the SSE streams). **Cannot contain `*` while credentials are on**, and outside `APP_ENV=development`/`test` only `https` origins on public hosts (the localhost defaults raise at startup). Dennis sets `https://agents.magenticx.com`. |
 | `CORS_ALLOW_CREDENTIALS` | `true` | Allow cookies on cross-origin requests. |
 | `CORS_ALLOW_METHODS` | `GET,POST,PUT,PATCH,DELETE` (CSV) | Allowed methods. |
 | `CORS_ALLOW_HEADERS` | auto | Defaults to `Accept, Content-Type, Authorization, Range, If-Range, <csrf header>` if unset. |

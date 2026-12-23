@@ -10,13 +10,15 @@ import pytest
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 from fastapi.testclient import TestClient
-from pydantic import ValidationError
+from pydantic import SecretStr, ValidationError
 
 import core.settings as settings_module
 from utils.validators import validate_userId
 from core.settings import (
     AppSettings,
+    IdentitySettings,
     CorsSettings,
+    SessionSettings,
     Settings,
     SigningSettings,
     _is_public_https_origin,
@@ -95,6 +97,30 @@ def test_production_refuses_the_localhost_defaults(tmp_path):
         )
 
 
+def _in_production(tmp_path, returns: str | None) -> Settings:
+    identity = IdentitySettings()
+    object.__setattr__(identity, "app_returns_raw", returns)
+    return Settings(
+        app=AppSettings(_env_file=None, APP_ENV="production"),
+        signing=_kms_signing(tmp_path),
+        cors=CorsSettings(_env_file=None, CORS_ALLOWED_ORIGINS="https://agents.magenticx.com"),
+        identity=identity,
+    )
+
+
+@pytest.mark.parametrize("address", ["magenticx://sign-in", "http://localhost:8081/sign-in", "http://a.example/x"])
+def test_production_opens_the_app_only_through_https(tmp_path, address):
+    # Any app on a phone can claim a custom scheme and be handed the code.
+    with pytest.raises(ValidationError, match="APP_SIGN_IN_RETURNS must list only https"):
+        _in_production(tmp_path, f"mobile={address}")
+
+
+def test_app_sign_in_is_off_in_production_until_an_address_is_set(tmp_path):
+    assert _in_production(tmp_path, None).identity.app_returns == {}
+    link = "https://agents.magenticx.com/app/sign-in"
+    assert _in_production(tmp_path, f"mobile={link}").identity.app_returns == {"mobile": link}
+
+
 @pytest.mark.parametrize("raw, expected", [
     ("https://agents.magenticx.com", ("https://agents.magenticx.com",)),  # what Dennis sets
     ("https://a.example, https://b.example", ("https://a.example", "https://b.example")),
@@ -113,6 +139,24 @@ def test_cors_origins_are_read_from_the_environment(monkeypatch, raw, expected):
 def test_development_keeps_the_localhost_defaults():
     assert settings_module.settings.app.env in {"development", "test"}
     assert "http://localhost:8050" in CorsSettings(_env_file=None).allowed_origins
+
+
+def test_the_sign_in_cookie_is_host_locked_everywhere_but_in_development(tmp_path):
+    # Local sign-ins run over plain http, where Chrome on Android drops a `__Host-` cookie.
+    session = SessionSettings(_env_file=None, SESSION_COOKIE_SECURE=True)
+    assert session.oidc_binding_cookie_name == "__Host-mx_oidc"
+    production = Settings(
+        app=AppSettings(_env_file=None, APP_ENV="production"),
+        signing=_kms_signing(tmp_path),
+        cors=CorsSettings(_env_file=None, CORS_ALLOWED_ORIGINS="https://agents.magenticx.com"),
+        session=session.model_copy(update={"token_secret": SecretStr("x" * 32)}),
+    )
+    assert production.session.oidc_binding_cookie_name == "__Host-mx_oidc"
+
+    local = Settings(app=AppSettings(_env_file=None, APP_ENV="development"), session=session.model_copy())
+    assert local.session.oidc_binding_cookie_name == "mx_oidc"
+    # Only this one: the session's own cookies keep the prefix.
+    assert local.session.access_cookie_name == "__Host-mx_session"
 
 
 def test_dennis_trusts_only_the_app_origin():

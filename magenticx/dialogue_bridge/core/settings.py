@@ -61,6 +61,26 @@ def _split_csv(raw: object) -> tuple[str, ...]:
     return tuple(items)
 
 
+#: Where a sign-in returns on a developer's own machine: the development build of
+#: the app, Expo Go, and the app opened in a browser to look at it.
+_DEVELOPMENT_APP_RETURNS = (
+    "dev=magenticx-dev://sign-in,"
+    "expo-go=exp://127.0.0.1:8081/--/sign-in,"
+    "web=http://localhost:8081/sign-in"
+)
+
+
+def _app_return(entry: str) -> tuple[str, str]:
+    """One ``name=address`` of ``APP_SIGN_IN_RETURNS``. Raises on anything else."""
+    name, _, address = entry.partition("=")
+    parsed = urlsplit(address)
+    if not re.fullmatch(r"[a-z][a-z0-9-]{0,31}", name) or not parsed.scheme or not parsed.netloc:
+        raise ValueError(f"APP_SIGN_IN_RETURNS: {entry!r} is not name=address.")
+    if parsed.query or parsed.fragment:
+        raise ValueError(f"APP_SIGN_IN_RETURNS: the address of {name!r} takes no query or fragment.")
+    return name, address
+
+
 def _is_public_https_origin(origin: str) -> bool:
     """``https://host[:port]`` on a host that is not loopback."""
     parsed = urlsplit(origin.strip())
@@ -760,6 +780,17 @@ class IdentitySettings(BaseSettings):
     #: The named generic IdPs (every listed id but ``entra`` and ``oidc``), by id.
     #: Filled from ``OIDC_<ID>_*`` by the validator below unless given.
     named_oidc: dict[str, OidcSettings] = Field(default_factory=dict)
+
+    #: Where the browser is sent to open the mobile app after an app sign-in, by
+    #: name: ``name=address`` pairs, comma separated. The app names its entry and
+    #: can never bring an address of its own. None listed = app sign-in is off,
+    #: which is the default outside development.
+    app_returns_raw: str | None = Field(None, validation_alias="APP_SIGN_IN_RETURNS")
+
+    @property
+    def app_returns(self) -> dict[str, str]:
+        """The configured return addresses, by app name."""
+        return dict(_app_return(entry) for entry in _split_csv(self.app_returns_raw))
 
     @property
     def provider_ids(self) -> tuple[str, ...]:
@@ -2154,6 +2185,8 @@ class CorsSettings(BaseSettings):
             "http://127.0.0.1:8080",
             "http://localhost:8050",
             "http://127.0.0.1:8050",
+            # The mobile app opened in a browser (Expo's own port), to look at it.
+            "http://localhost:8081",
         ),
         validation_alias="CORS_ALLOWED_ORIGINS",
     )
@@ -2278,6 +2311,23 @@ class Settings(BaseSettings):
                     f"CORS_ALLOWED_ORIGINS must list only https origins on public hosts when APP_ENV={self.app.env!r}; "
                     f"refusing {local}."
                 )
+
+        # Where an app sign-in may return. Any app on a phone can claim a custom
+        # scheme, so outside development only a verified https link will do.
+        in_development = self.app.env in {"development", "test"}
+        if self.identity.app_returns_raw is None and in_development:
+            object.__setattr__(self.identity, "app_returns_raw", _DEVELOPMENT_APP_RETURNS)
+        # The local stack is reached over plain http, where a browser may refuse the
+        # `__Host-` prefix even on localhost (Chrome on Android does): without this
+        # cookie every sign-in there ends as a binding mismatch.
+        if in_development and self.session.oidc_binding_cookie_name == "__Host-mx_oidc":
+            object.__setattr__(self.session, "oidc_binding_cookie_name", "mx_oidc")
+        unverified = [name for name, address in self.identity.app_returns.items() if not _is_public_https_origin(address)]
+        if unverified and not in_development:
+            raise ValueError(
+                f"APP_SIGN_IN_RETURNS must list only https addresses on public hosts when APP_ENV={self.app.env!r}; "
+                f"refusing {unverified}."
+            )
 
         if not self.session.token_secret.get_secret_value():
             if self.app.env not in {"development", "test"}:

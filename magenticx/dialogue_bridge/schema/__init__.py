@@ -58,6 +58,8 @@ from schema.conversations.attachments import (
 from schema.account.auth import (
     AccountListResponse,
     AccountSummary,
+    AppSessionResponse,
+    AppTokenRequest,
     AuthResponse,
     SwitchAccountRequest,
     UserProfile,
@@ -440,6 +442,8 @@ __all__ = [
     "AttachmentOut",
     "REMOTE_IMAGE_URL_MAX",
     "RemoteImageSaveIn",
+    "AppSessionResponse",
+    "AppTokenRequest",
     "AuthResponse",
     "BlobOut",
     "CompactConversationIn",
