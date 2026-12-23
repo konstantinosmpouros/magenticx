@@ -1,5 +1,6 @@
-/* The two pages that end a sign-in popup (step-up-done.html, mcp-oauth-done.html).
-   They show one line for the moment before the window closes itself. Plain
+/* The pages that end a sign-in outside the app: the two popups (step-up-done.html,
+   mcp-oauth-done.html), one line for the moment before the window closes itself, and
+   the mobile app's (app-sign-in.html), with a button when the phone stayed here. Plain
    system colours so they read in light and dark without the app's stylesheet. */
 :root {
   color-scheme: light dark;
@@ -17,4 +18,20 @@ main {
   max-width: 22rem;
   padding: 1.5rem;
   text-align: center;
+}
+main p {
+  margin: 0;
+}
+.action {
+  display: inline-block;
+  margin-top: 1.25rem;
+  padding: 0.75rem 1.5rem;
+  border-radius: 999px;
+  background: CanvasText;
+  color: Canvas;
+  font-weight: 600;
+  text-decoration: none;
+}
+.action[hidden] {
+  display: none;
 }

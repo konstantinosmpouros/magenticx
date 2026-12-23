@@ -273,6 +273,24 @@ server {
     try_files $uri =404;
   }
 
+  # Which Android apps may open this site's addresses. The phone fetches it when
+  # the app is installed and takes no redirect, and a missing file is a real 404,
+  # never index.html.
+  location = /.well-known/assetlinks.json {
+    include /etc/nginx/snippets/security-headers.conf;
+    add_header Cache-Control "public, max-age=3600";
+    default_type application/json;
+    try_files $uri =404;
+  }
+
+  # Where a sign-in goes back to the mobile app (APP_SIGN_IN_RETURNS). The phone
+  # opens the app instead; the page is for a browser that kept the address.
+  location ~ ^/app/(preview/)?sign-in$ {
+    include /etc/nginx/snippets/security-headers.conf;
+    add_header Cache-Control "no-store" always;
+    try_files /app-sign-in.html =404;
+  }
+
   # Single Page App routing: client routes fall back to the app shell.
   location / {
     try_files $uri $uri/ /index.html;

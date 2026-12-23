@@ -714,6 +714,16 @@ sequenceDiagram
 
 `POST /logout` accepts the app's access **or** refresh token as a bearer, so signing out works after the access token has expired. The per-user request budget reads the same header.
 
+### The verified link (Android)
+
+| Part | Where |
+| --- | --- |
+| The address the browser ends on | `APP_SIGN_IN_RETURNS` on the bridge: `https://agents.magenticx.com/app/preview/sign-in` for the preview build, `/app/sign-in` for the store's |
+| Which app may open it | `/.well-known/assetlinks.json` (`agentic_ui/public/.well-known/`): the package name and the SHA-256 of the certificate that signs it. Android reads it when the app is installed |
+| When the browser keeps the address | `app-sign-in.html`, whose button opens our package by name. The code leaves the address bar |
+
+Turn an app on only together with its entry in `assetlinks.json`: without it the phone asks which app should open the link, or none does.
+
 Not for the app: re-authentication for secrets, linking a sign-in method, several accounts.
 
 ## Sharp Edges and Behavioral Notes
