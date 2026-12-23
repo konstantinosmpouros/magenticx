@@ -2,7 +2,7 @@
 
 This is an exhaustive, replicate-from-scratch reference for the **`agents`** service (`magenticx/agents/`) — the inference and orchestration layer of mAgenticX. It is written so you can lift the whole service into another project and modify it with full understanding of every moving part. Everything here reflects the current code; the service's `README.md` is the shorter entry point.
 
-**Stack:** Python 3.12 · FastAPI `0.135.3` · uvicorn `0.32.0` · LangGraph `1.2.20` · LangChain `1.4.9` · deepagents `0.7.34` · port **8003** · runs as non-root `1000:1000`.
+**Stack:** Python 3.12 · FastAPI `0.135.3` · uvicorn `0.32.1` · LangGraph `1.2.20` · LangChain `1.4.9` · deepagents `0.7.34` · port **8003** · runs as non-root `1000:1000`.
 
 ---
 

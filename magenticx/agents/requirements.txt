@@ -15,7 +15,7 @@ pydantic==2.12.5  # google-genai (via deepagents -> langchain-google-genai) need
 pydantic-settings>=2.10.1,<3.0.0
 pytrends==4.9.2
 fastapi==0.135.3
-uvicorn==0.32.0
+uvicorn==0.32.1  # not 0.32.0: it hides a client that left, so a stopped answer runs to its end (tests/agents/test_stream_stop.py)
 httpx==0.28.1
 ag-ui-protocol==0.1.14
 python-multipart==0.0.31
