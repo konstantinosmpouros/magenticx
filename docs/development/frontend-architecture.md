@@ -757,9 +757,8 @@ agent's dot pet will play the same scenes later.
 The send jump: `ChatInputBar` marks a send from the new chat (`greetingSent`) and hands it to the greeting's `AnimatePresence` as `custom`. The greeting then waits 0.75 s before it fades, and `GreetingPet` reads that through `usePresenceData` and jumps. The letter games move only the transforms of SplitText's `[data-split-char]` spans, so the text and its `aria-label` never change. Every inline style a scene borrows (a transform origin, a stacking order, the headline's `overflow`) is returned when the scene ends or is cancelled (`pet-headline.test.ts`). If the quote rotates mid-scene, the rig sees its letters leave the page and eases home.
 
 Its name is Orbi (`PET_NAME`). It introduces itself (`common:pet.hello`) in a bubble beside its head
-(`shared/ui/pet-bubble.tsx`, `shared/hooks/usePetName.ts`): once, shortly after it
-appears in the new chat or on the Voice face, and whenever it is hovered or tapped;
-never while it is disguised.
+(`shared/ui/pet-bubble.tsx`, `shared/hooks/usePetHello.ts`): once a visit (`mx_pet_hello` in
+sessionStorage), the first time the new chat's pet appears; never while it is disguised.
 
 ### The private personas
 

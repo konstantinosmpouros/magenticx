@@ -5,7 +5,7 @@ import { PersonaBody, PersonaFace, PersonaUnder } from "@/features/chat/componen
 import { PersonaPuff } from "@/features/chat/components/private_pet_parts/PersonaPuff";
 import { PersonaWhisper } from "@/features/chat/components/private_pet_parts/PersonaWhisper";
 import { usePersonaActing } from "@/features/chat/hooks/usePersonaActing";
-import { usePetName } from "@/shared/hooks/usePetName";
+import { usePetHello } from "@/shared/hooks/usePetHello";
 import { usePetStage } from "@/shared/hooks/usePetStage";
 import { PET_NAME } from "@/shared/lib/consts";
 import { GREETING_SCENES, lookAround, sendJump } from "@/shared/lib/pet-motion";
@@ -35,7 +35,7 @@ type GreetingPetProps = {
    * wears its disguise and acts the part instead of playing its scenes.
    */
   persona?: PrivatePersonaId | null;
-  /** It is the platform's own pet and introduces itself (usePetName); not while it is disguised. */
+  /** It is the platform's own pet and introduces itself once a visit (usePetHello); not while it is disguised. */
   named?: boolean;
   /** Sizes the pet (its box); the pet fills it. */
   className?: string;
@@ -86,7 +86,7 @@ export function GreetingPet({ busy, typing, headlineRef, composerRef, chipsRef, 
   const uid = `persona-${useId().replace(/:/g, "")}`;
   const slot = { persona: acting.worn, act: acting.act, reduce: acting.reduce, uid };
   const welcomeLanding = useWelcomeStore((s) => s.phase === "flying");
-  const name = usePetName(!named || Boolean(persona) || welcomeLanding);
+  const hello = usePetHello(!named || Boolean(persona) || welcomeLanding);
 
   return (
     <motion.div
@@ -94,7 +94,6 @@ export function GreetingPet({ busy, typing, headlineRef, composerRef, chipsRef, 
       className={cn("relative", welcomeLanding && "invisible", className)}
       animate={acting.petControls}
       style={{ transformOrigin: "50% 85%" }}
-      {...name.handlers}
       data-persona={acting.worn ?? undefined}
       data-persona-glance={acting.glance ?? undefined}
       data-persona-face={acting.face ?? undefined}
@@ -115,7 +114,7 @@ export function GreetingPet({ busy, typing, headlineRef, composerRef, chipsRef, 
       </PetStage>
       {acting.beat ? <PersonaPuff key={acting.beat} /> : null}
       {disguised ? <PersonaWhisper line={acting.line} reduce={acting.reduce} /> : null}
-      {named ? <PetBubble line={name.line} reduce={acting.reduce} /> : null}
+      {named ? <PetBubble line={hello} reduce={acting.reduce} /> : null}
     </motion.div>
   );
 }

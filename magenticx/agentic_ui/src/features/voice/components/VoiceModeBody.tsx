@@ -3,9 +3,7 @@ import { Radio } from "lucide-react";
 import { motion, useReducedMotion } from "framer-motion";
 import { useTranslation } from "react-i18next";
 import type { Variants } from "framer-motion";
-import { usePetName } from "@/shared/hooks/usePetName";
 import { Companion } from "@/shared/ui/companion";
-import { PetBubble } from "@/shared/ui/pet-bubble";
 import { useVoiceLevel } from "@/features/voice/hooks/useVoiceLevel";
 import { petStateForVoice } from "@/features/voice/lib/voicePet";
 import { PET_NAME, REALTIME_VOICES, type RealtimeVoice } from "@/shared/lib/consts";
@@ -81,7 +79,6 @@ export default function VoiceModeBody({
       : baseStatusLabel;
   const rm = useReducedMotion() ?? false;
   const item = rm ? fadeVariants : textVariants;
-  const name = usePetName();
 
   // The pet follows the voices: its mouth with the reply, its arcs with the
   // user's microphone, its halo with both (written to --voice-level here).
@@ -119,7 +116,7 @@ export default function VoiceModeBody({
         variants={rm ? undefined : stackVariants}
         className="flex w-full max-w-2xl flex-col items-center text-center"
       >
-        <motion.div ref={levelRef} variants={rm ? fadeVariants : petVariants} className="relative" {...name.handlers}>
+        <motion.div ref={levelRef} variants={rm ? fadeVariants : petVariants}>
           <Companion
             state={petState}
             voice={voice}
@@ -128,7 +125,6 @@ export default function VoiceModeBody({
             label={PET_NAME}
             className="size-[clamp(11rem,min(44vw,36vh),18rem)]"
           />
-          <PetBubble line={name.line} reduce={rm} />
         </motion.div>
 
         <div className="mt-1 space-y-1.5">
