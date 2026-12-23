@@ -251,10 +251,13 @@ export type McpJsonCheck =
 /** The `mcp.json` view's step: reading, editing, or reviewing an edit. */
 export type McpJsonMode = "view" | "edit" | "review";
 
-/** The Plugins page's tabs, in order; `?tab=` in the URL (plan 51). */
-export type PluginsTab = "browse" | "installed";
+/**
+ * What the Plugins filter shows of a kind (`?show=`): everything, with what is
+ * installed marked; only what is installed; or only the rest.
+ */
+export type PluginsShow = "all" | "installed" | "new";
 
-/** The kind tabs on Browse and Installed: MCP servers, skills, connectors (`?kind=`). */
+/** The Plugins page's kind tabs: MCP servers, skills, connectors (`?kind=`). */
 export type PluginsKind = "mcp" | "skill" | "connector";
 
 /** What adding a catalogue item asks of the user: nothing, an API key, or a sign-in. */
@@ -272,20 +275,14 @@ export type SkillSection = "new" | "developer" | "ai" | "business" | "productivi
 /** A Browse section (`?section=`): the MCP tab's "New & noteworthy" or a group, or a Skills-tab section. */
 export type PluginsSection = "featured" | PluginsGroup | SkillSection;
 
-/** Browse's Filter menu: what adding asks for, and hiding what is added (both in the URL). */
+/** The Filter menu: what adding asks for, and what to show of the kind (both in the URL). */
 export type PluginsFilter = {
   need: PluginsNeed | "any";
-  hideAdded: boolean;
+  show: PluginsShow;
 };
 
 /**
- * Why an added server needs the user ("N need you" on Installed): a tool
+ * Why an added server needs the user ("N need you"): a tool
  * change to review, a sign-in or key, an address refused, or never tested.
  */
 export type McpAttention = "review" | "sign_in" | "blocked" | "untested";
-
-/** One tab of the Plugins page's tab row. */
-export type PluginsTabItem = {
-  id: PluginsTab;
-  label: string;
-};

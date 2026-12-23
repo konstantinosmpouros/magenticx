@@ -152,8 +152,8 @@
     "plugin": {
       "steps": {
         "plugin-tabs": {
-          "title": "Browse and Installed",
-          "body": "Browse finds skills and MCP servers; Installed holds what you added."
+          "title": "Three kinds of plugins",
+          "body": "MCP servers, skills and connectors, one tab each. What you installed is marked, and the filter can show only that."
         },
         "plugin-search": {
           "title": "Find one",

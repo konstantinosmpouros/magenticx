@@ -1,38 +1,43 @@
 import type {
   CatalogueSkill,
   McpCatalogueEntry,
+  McpServer,
   PluginsFilter,
   PluginsKind,
   PluginsNeed,
   PluginsSection,
+  PluginsShow,
   SkillSection,
+  UserSkill,
 } from "@/shared/lib/types";
 import { i18n } from "@/shared/lib/i18n";
 import { FEATURED_SERVERS, PLUGINS_GROUPS, SKILL_SECTIONS, groupOf } from "./groups";
 import { categoryLabel } from "./mcpServers";
+import { SHOW_PARAM } from "./routes";
+import { isPluginsShow } from "./showStorage";
 
 /**
- * Browse (plan 51, v4 layout): three kind tabs — MCP servers, skills,
+ * The Plugins list (plan 51, v4 layout): three kind tabs — MCP servers, skills,
  * connectors — each a run of sections of compact rows, a section's › opening
  * its full list. The MCP catalogue is a short list the bridge sends whole, so
  * it is matched here; skills are searched on the server (`useCatalogueSearch`)
- * with the same words.
+ * with the same words. What the user installed is not a page of its own but a
+ * filter (`show`) that stays on across the kinds.
  */
 
-export const NO_FILTER: PluginsFilter = { need: "any", hideAdded: false };
+export const NO_FILTER: PluginsFilter = { need: "any", show: "all" };
 
-/** The URL parameters Browse keeps its state in (replaced, never pushed, as the user types). */
+/** The URL parameters the list keeps its state in (replaced, never pushed, as the user types). */
 export const BROWSE_PARAMS = {
   query: "q",
   kind: "kind",
   section: "section",
   need: "need",
-  hide: "hide",
+  show: SHOW_PARAM,
   page: "page",
 } as const;
 
-/** The kind tabs, in order; the first is the default and keeps the bare URL. */
-/** Each tab's label is the "plugins" key `kinds.<id>`. */
+/** The kind tabs, in order; the first is the default and keeps the bare URL. Each label is the "plugins" key `kinds.<id>`. */
 export const KIND_TABS: readonly { id: PluginsKind }[] = [{ id: "mcp" }, { id: "skill" }, { id: "connector" }];
 
 /** Rows a section shows before its › (three per column on a wide screen). */
@@ -103,30 +108,52 @@ export const parseSection = (params: URLSearchParams): PluginsSection | null => 
   return SECTIONS.has(section) ? (section as PluginsSection) : null;
 };
 
-/** Browse's filter read from the URL; anything unknown reads as "any". */
-export const parseFilter = (params: URLSearchParams): PluginsFilter => {
+/**
+ * The filter read from the URL; an unknown need reads as "any". A URL that
+ * does not say what to show uses `remembered`, the choice the user left on.
+ */
+export const parseFilter = (params: URLSearchParams, remembered: PluginsShow = "all"): PluginsFilter => {
   const need = params.get(BROWSE_PARAMS.need) ?? "";
+  const show = params.get(BROWSE_PARAMS.show);
   return {
     need: NEEDS.has(need) ? (need as PluginsNeed) : "any",
-    hideAdded: params.get(BROWSE_PARAMS.hide) === "1",
+    show: isPluginsShow(show) ? show : remembered,
   };
 };
 
-/** Write Browse's filter into the URL in place (a default choice leaves its parameter out). */
-export const writeFilter = (params: URLSearchParams, filter: PluginsFilter): void => {
+/**
+ * Write the filter into the URL in place. A default choice leaves its
+ * parameter out, except "all" while another choice is remembered: the bare
+ * URL would mean that one.
+ */
+export const writeFilter = (
+  params: URLSearchParams,
+  filter: PluginsFilter,
+  remembered: PluginsShow = "all",
+): void => {
   if (filter.need === "any") params.delete(BROWSE_PARAMS.need);
   else params.set(BROWSE_PARAMS.need, filter.need);
-  if (filter.hideAdded) params.set(BROWSE_PARAMS.hide, "1");
-  else params.delete(BROWSE_PARAMS.hide);
+  if (filter.show === "all" && remembered === "all") params.delete(BROWSE_PARAMS.show);
+  else params.set(BROWSE_PARAMS.show, filter.show);
 };
 
 /** How many Filter-menu choices are on. */
 export const filterCount = (filter: PluginsFilter): number =>
-  (filter.need !== "any" ? 1 : 0) + (filter.hideAdded ? 1 : 0);
+  (filter.need !== "any" ? 1 : 0) + (filter.show !== "all" ? 1 : 0);
 
 /** What adding a catalogue server asks for: an OAuth sign-in, a required key, or nothing (an optional key is free). */
 export const entryNeed = (entry: McpCatalogueEntry): PluginsNeed =>
   entry.authType === "oauth" ? "sign_in" : entry.authType === "token" && !entry.key?.optional ? "key" : "free";
+
+/**
+ * What a server the user has asks for: its catalogue entry's answer (an
+ * optional key is free), else how the server itself signs in.
+ */
+export const serverNeed = (server: McpServer, catalogue: readonly McpCatalogueEntry[]): PluginsNeed => {
+  const entry = server.catalogueId ? catalogue.find((row) => row.id === server.catalogueId) : undefined;
+  if (entry) return entryNeed(entry);
+  return server.authType === "oauth" ? "sign_in" : server.authType === "none" ? "free" : "key";
+};
 
 const matches = (needle: string, fields: readonly string[]): boolean =>
   !needle || fields.some((field) => field.toLowerCase().includes(needle));
@@ -141,10 +168,45 @@ export const filterEntries = (
   return entries.filter(
     (entry) =>
       (filter.need === "any" || filter.need === entryNeed(entry)) &&
-      (!filter.hideAdded || !entry.added) &&
+      (filter.show === "all" || (filter.show === "installed") === entry.added) &&
       matches(needle, [entry.name, entry.id, entry.description, categoryLabel(entry.category), ...entry.toolsHint]),
   );
 };
+
+/** The user's servers a search and the Needs choice keep, in their own order. */
+export const filterServers = (
+  servers: readonly McpServer[],
+  catalogue: readonly McpCatalogueEntry[],
+  query: string,
+  need: PluginsFilter["need"],
+): McpServer[] => {
+  const needle = query.trim().toLowerCase();
+  return servers.filter(
+    (server) =>
+      (need === "any" || need === serverNeed(server, catalogue)) &&
+      matches(needle, [server.name, server.id, server.url ?? "", ...server.tools.map((tool) => tool.name)]),
+  );
+};
+
+/** The servers the user added by their URL: the catalogue does not list them, so the list adds them itself. */
+export const ownServers = (servers: readonly McpServer[]): McpServer[] =>
+  servers.filter((server) => server.kind === "remote");
+
+/** The user's skills a search and the Needs choice keep. */
+export const filterMySkills = (
+  skills: readonly UserSkill[],
+  query: string,
+  need: PluginsFilter["need"],
+): UserSkill[] => {
+  const needle = query.trim().toLowerCase();
+  return need === "any" || need === "free"
+    ? skills.filter((skill) => matches(needle, [skill.name, skill.description, skill.category]))
+    : [];
+};
+
+/** The skills the user made: like `ownServers`, only the list itself can show them. */
+export const ownSkills = (skills: readonly UserSkill[]): UserSkill[] =>
+  skills.filter((skill) => skill.type === "custom");
 
 /** One Browse section of MCP servers: its id, its title and its servers. */
 export type McpSection = { id: PluginsSection; title: string; entries: McpCatalogueEntry[] };
@@ -184,12 +246,43 @@ export const filterSkills = (
   filter: PluginsFilter,
   added: ReadonlySet<string>,
 ): CatalogueSkill[] =>
-  skillsMeetNeed(filter) ? skills.filter((skill) => !filter.hideAdded || !added.has(skill.skillId)) : [];
+  skillsMeetNeed(filter)
+    ? skills.filter((skill) => filter.show === "all" || (filter.show === "installed") === added.has(skill.skillId))
+    : [];
 
-/** The counts beside each Needs row on the MCP tab: what picking it would show. */
-export const needCounts =
-  (entries: readonly McpCatalogueEntry[]) =>
-  (need: PluginsNeed | "any"): number =>
-    need === "any" ? entries.length : entries.filter((entry) => entryNeed(entry) === need).length;
+/** What each Filter-menu row would show if picked; undefined where it is not known (the skill catalogue is on the server). */
+export type FilterCounts = {
+  show: (show: PluginsShow) => number | undefined;
+  need: (need: PluginsNeed | "any") => number | undefined;
+};
 
-export type NeedCounts = ReturnType<typeof needCounts>;
+/** The Filter menu's counts on a kind tab, for the search and the filter as they are. */
+export const filterCounts = ({
+  kind,
+  catalogue,
+  servers,
+  mySkills,
+  query,
+  filter,
+}: {
+  kind: PluginsKind;
+  catalogue: readonly McpCatalogueEntry[];
+  servers: readonly McpServer[];
+  mySkills: readonly UserSkill[];
+  query: string;
+  filter: PluginsFilter;
+}): FilterCounts => {
+  if (kind === "mcp") {
+    const count = (show: PluginsShow, need: PluginsNeed | "any"): number =>
+      show === "installed"
+        ? filterServers(servers, catalogue, query, need).length
+        : filterEntries(catalogue, query, { need, show }).length +
+          (show === "all" ? filterServers(ownServers(servers), catalogue, query, need).length : 0);
+    return { show: (show) => count(show, filter.need), need: (need) => count(filter.show, need) };
+  }
+  return {
+    show: (show) =>
+      kind === "skill" && show === "installed" ? filterMySkills(mySkills, query, filter.need).length : undefined,
+    need: () => undefined,
+  };
+};

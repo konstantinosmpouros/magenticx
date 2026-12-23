@@ -107,10 +107,6 @@
     "blocked": "Il suo indirizzo non è consentito",
     "untested": "Non ancora verificato: testalo perché gli agenti possano usarlo"
   },
-  "tabs": {
-    "browse": "Sfoglia",
-    "installed": "Installati"
-  },
   "groups": {
     "featured": "Novità e in evidenza",
     "knowledge": "Ricerca e documenti",
@@ -337,22 +333,24 @@
     "skillsLoadFailed": "Impossibile caricare il catalogo delle skill.",
     "loadingSkills": "Caricamento delle skill",
     "skillsSearchFailed": "Impossibile cercare nel catalogo delle skill.",
-    "nameAdded": "{{name}} aggiunto",
-    "added": "Aggiunto"
+    "installed": "Installato",
+    "own": "Aggiunti da te",
+    "showNeeds": "Mostra",
+    "needsYou": "Richiede te"
   },
   "installed": {
     "custom": "Personalizzati",
     "catalogue": "Catalogo",
     "empty": {
-      "mcp": "Ancora nessun server MCP aggiunto",
-      "skill": "Ancora nessuna skill aggiunta",
-      "connector": "Ancora nessun connettore aggiunto"
+      "mcp": "Ancora nessun server MCP installato",
+      "skill": "Ancora nessuna skill installata",
+      "connector": "Ancora nessun connettore installato"
     },
-    "emptyBody": "Aggiungili da Sfoglia; i tuoi agenti scelgono tra ciò che è qui.",
+    "emptyBody": "Mostra l’elenco completo e aggiungine uno; i tuoi agenti scelgono tra ciò che è qui.",
     "browse": {
-      "mcp": "Sfoglia server MCP",
-      "skill": "Sfoglia skill",
-      "connector": "Sfoglia connettori"
+      "mcp": "Mostra tutti i server MCP",
+      "skill": "Mostra tutte le skill",
+      "connector": "Mostra tutti i connettori"
     },
     "newSkill": "Nuova skill",
     "loadingSkills": "Caricamento delle tue skill",
@@ -401,12 +399,17 @@
     "labelOn_one": "Filtro, {{count}} attivo",
     "labelOn_many": "Filtro, {{count}} attivi",
     "labelOn_other": "Filtro, {{count}} attivi",
+    "show": "Mostra",
     "needs": "Richiede",
-    "hideAdded": "Nascondi aggiunti",
     "clear": "Cancella",
     "tokens": "Filtri attivi",
     "tokenName": "{{name}}:",
     "removeToken": "Rimuovi {{name}}"
+  },
+  "shows": {
+    "all": "Tutti",
+    "installed": "Installati",
+    "new": "Non installati"
   },
   "newServer": {
     "auth": {

@@ -107,10 +107,6 @@
     "blocked": "Son adresse n’est pas autorisée",
     "untested": "Pas encore vérifié : testez-le pour que les agents puissent l’utiliser"
   },
-  "tabs": {
-    "browse": "Parcourir",
-    "installed": "Installés"
-  },
   "groups": {
     "featured": "Nouveautés à la une",
     "knowledge": "Recherche et docs",
@@ -337,22 +333,24 @@
     "skillsLoadFailed": "Impossible de charger le catalogue de compétences.",
     "loadingSkills": "Chargement des compétences",
     "skillsSearchFailed": "Impossible de rechercher dans le catalogue de compétences.",
-    "nameAdded": "{{name}} ajouté",
-    "added": "Ajouté"
+    "installed": "Installé",
+    "own": "Ajoutés par vous",
+    "showNeeds": "Afficher",
+    "needsYou": "Action requise"
   },
   "installed": {
     "custom": "Personnalisés",
     "catalogue": "Catalogue",
     "empty": {
-      "mcp": "Aucun serveur MCP ajouté pour l’instant",
-      "skill": "Aucune compétence ajoutée pour l’instant",
-      "connector": "Aucun connecteur ajouté pour l’instant"
+      "mcp": "Aucun serveur MCP installé pour l’instant",
+      "skill": "Aucune compétence installée pour l’instant",
+      "connector": "Aucun connecteur installé pour l’instant"
     },
-    "emptyBody": "Ajoutez-en depuis Parcourir ; vos agents choisissent parmi ce qui se trouve ici.",
+    "emptyBody": "Affichez toute la liste et ajoutez-en ; vos agents choisissent parmi ce qui se trouve ici.",
     "browse": {
-      "mcp": "Parcourir les serveurs MCP",
-      "skill": "Parcourir les compétences",
-      "connector": "Parcourir les connecteurs"
+      "mcp": "Afficher tous les serveurs MCP",
+      "skill": "Afficher toutes les compétences",
+      "connector": "Afficher tous les connecteurs"
     },
     "newSkill": "Nouvelle compétence",
     "loadingSkills": "Chargement de vos compétences",
@@ -401,12 +399,17 @@
     "labelOn_one": "Filtrer, {{count}} actif",
     "labelOn_many": "Filtrer, {{count}} actifs",
     "labelOn_other": "Filtrer, {{count}} actifs",
+    "show": "Afficher",
     "needs": "Nécessite",
-    "hideAdded": "Masquer les ajoutés",
     "clear": "Effacer",
     "tokens": "Filtres actifs",
     "tokenName": "{{name}} :",
     "removeToken": "Retirer {{name}}"
+  },
+  "shows": {
+    "all": "Tous",
+    "installed": "Installés",
+    "new": "Non installés"
   },
   "newServer": {
     "auth": {

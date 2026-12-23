@@ -1,19 +1,20 @@
-import type { PluginsKind, PluginsTab, SkillsSubView } from "@/shared/lib/types";
+import type { PluginsKind, PluginsShow, SkillsSubView } from "@/shared/lib/types";
 
 /**
  * The Plugins page's URL (plans 39 and 51), in one place.
  *
- *   /plugins                   Browse: the one catalogue (skills and MCP servers)
- *   /plugins?tab=installed     Installed: what the user added, what needs them first
+ *   /plugins                   the list: one kind at a time, filtered as last left
+ *   /plugins?show=installed    only what the user installed, what needs them first
+ *                              (`all`: everything, `new`: only what is not installed)
  *   /plugins?view=create       the skill builder ("+ New → Skill")
  *   /plugins/mcp/:serverId     one MCP server's page (a catalogue id or `r-<slug>`)
  *   /plugins/skill/:skillId    one skill's page: yours by name, or a catalogue
  *                              skill not added yet with `?source=<sourceId>`
  *
  * The kind tab, the open section, the search and the filter live in the URL
- * too (`kind`, `section`, `q`, `need`, `hide`, `page`; see `browse.ts`). Links made before plan 51 keep working:
- * `?tab=mcp` and `?tab=skills` open Installed, `?view=catalogue` opens Browse
- * on skills (`legacyRedirect`).
+ * too (`kind`, `section`, `q`, `need`, `show`, `page`; see `browse.ts`). Links from when Browse and
+ * Installed were tabs keep working, the bridge's sign-in returns
+ * (`?tab=installed&reauth=done`) among them (`legacyRedirect`).
  */
 
 export const PLUGINS_PATH = "/plugins";
@@ -27,25 +28,32 @@ export const SKILL_ROUTE = `${PLUGINS_PATH}/skill/:skillId`;
 /** The query parameter naming a catalogue skill's source on its page. */
 export const SOURCE_PARAM = "source";
 
-/** The query parameter that holds the open tab. */
-export const TAB_PARAM = "tab";
+/** The query parameter that holds what the filter shows. */
+export const SHOW_PARAM = "show";
+
+/** The parameter of the Browse / Installed tabs the filter replaced; only read, never written. */
+const OLD_TAB_PARAM = "tab";
+
+/** The parameter of the old "Hide added" choice; only read, never written. */
+const OLD_HIDE_PARAM = "hide";
 
 /** The query parameter that holds the skill builder (`create`). */
 export const VIEW_PARAM = "view";
 
 const CREATE_SLUG = "create";
 
-/** The tabs, in order. The first is the default and keeps the bare path. */
-export const PLUGINS_TABS = ["browse", "installed"] as const satisfies readonly PluginsTab[];
-
 /** Whether a pathname is the Plugins page or one of its inner pages. */
 export const isPluginsPath = (pathname: string): boolean =>
   pathname === PLUGINS_PATH || pathname.startsWith(`${PLUGINS_PATH}/`);
 
-/** The page on one tab and kind tab; Browse and MCP servers keep the bare path. */
-export const pluginsPath = (tab?: PluginsTab | null, kind?: PluginsKind | null): string => {
+/**
+ * The page showing one part of one kind. A link that names what it shows says
+ * so in the URL, `all` too, so the user's remembered filter does not change
+ * what the link opens; the bare path keeps that filter.
+ */
+export const pluginsPath = (show?: PluginsShow | null, kind?: PluginsKind | null): string => {
   const params = new URLSearchParams();
-  if (tab && tab !== PLUGINS_TABS[0]) params.set(TAB_PARAM, tab);
+  if (show) params.set(SHOW_PARAM, show);
   if (kind && kind !== "mcp") params.set("kind", kind);
   const query = params.toString();
   return query ? `${PLUGINS_PATH}?${query}` : PLUGINS_PATH;
@@ -61,10 +69,6 @@ export const skillPath = (skillId: string, sourceId?: string | null): string => 
   return sourceId ? `${path}?${SOURCE_PARAM}=${encodeURIComponent(sourceId)}` : path;
 };
 
-/** `?tab=` read against the tabs; missing or misspelt opens Browse. */
-export const parsePluginsTab = (raw: string | null): PluginsTab =>
-  raw && (PLUGINS_TABS as readonly string[]).includes(raw) ? (raw as PluginsTab) : PLUGINS_TABS[0];
-
 /** `?view=` read: the skill builder, or none. */
 export const parseSkillsView = (raw: string | null): SkillsSubView =>
   raw === CREATE_SLUG ? "create" : "list";
@@ -73,22 +77,27 @@ export const parseSkillsView = (raw: string | null): SkillsSubView =>
 export const SKILL_BUILDER_VIEW = CREATE_SLUG;
 
 /**
- * Where a link made before plan 51 now lands, as the query to replace the
- * current one with; null when the query is already current. `?tab=mcp` and
- * `?tab=skills` were the two tabs (now Installed); `?view=catalogue` was the
- * skills catalogue (now Browse on skills).
+ * Where an older link now lands, as the query to replace the current one
+ * with; null when the query is already current. `?tab=installed`, and
+ * `?tab=mcp` and `?tab=skills` before it, are the Installed filter;
+ * `?hide=1` was "Hide added"; `?view=catalogue` was the skills catalogue.
  */
 export const legacyRedirect = (params: URLSearchParams): URLSearchParams | null => {
-  const tab = params.get(TAB_PARAM);
-  const view = params.get(VIEW_PARAM);
-  if (tab !== "mcp" && tab !== "skills" && view !== "catalogue") return null;
+  const tab = params.get(OLD_TAB_PARAM);
+  const catalogue = params.get(VIEW_PARAM) === "catalogue";
+  const hide = params.has(OLD_HIDE_PARAM);
+  if (tab === null && !hide && !catalogue) return null;
   const out = new URLSearchParams(params);
-  if (view === "catalogue") {
+  out.delete(OLD_TAB_PARAM);
+  out.delete(OLD_HIDE_PARAM);
+  if (catalogue) {
     out.delete(VIEW_PARAM);
-    out.delete(TAB_PARAM);
     out.set("kind", "skill");
-    return out;
+    out.set(SHOW_PARAM, "all");
+  } else if (tab === "installed" || tab === "mcp" || tab === "skills") {
+    out.set(SHOW_PARAM, "installed");
+  } else if (params.get(OLD_HIDE_PARAM) === "1") {
+    out.set(SHOW_PARAM, "new");
   }
-  out.set(TAB_PARAM, "installed");
   return out;
 };

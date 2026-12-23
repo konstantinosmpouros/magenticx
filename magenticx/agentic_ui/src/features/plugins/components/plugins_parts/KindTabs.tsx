@@ -2,11 +2,13 @@ import type { PluginsKind } from "@/shared/lib/types";
 import { useTranslation } from "react-i18next";
 import { UnderlineTabs } from "@/shared/ui/underline-tabs";
 import { KIND_TABS } from "@/features/plugins/lib/browse";
+import { PLUGINS_PANEL_ID, kindTabId } from "@/features/plugins/lib/tabs";
 
 /**
- * The kind tabs on Browse and Installed alike (plan 51, v4): MCP servers ·
- * Skills · Connectors, on the app's UnderlineTabs. `counts` puts a number
- * beside each (what a search matches on Browse, what is added on Installed);
+ * The Plugins page's one row of tabs (plan 51, v4): MCP servers · Skills ·
+ * Connectors, on the app's UnderlineTabs, held at the top while the list
+ * scrolls under it. `counts` puts a number beside each (what a search
+ * matches, or what is installed while the filter shows only that);
  * `attention` a warning dot on a kind with something that needs the user.
  */
 export function KindTabs({
@@ -37,7 +39,10 @@ export function KindTabs({
       value={value}
       onChange={onChange}
       label={t("kindTabs.label")}
-      className="-mx-4 px-4 sm:mx-0 sm:px-0"
+      panelId={PLUGINS_PANEL_ID}
+      tabIdFor={kindTabId}
+      data-tour="plugins-tabs"
+      className="sticky top-0 z-20 -mx-4 bg-background px-4 sm:mx-0 sm:px-0"
     />
   );
 }

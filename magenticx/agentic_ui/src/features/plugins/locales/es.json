@@ -107,10 +107,6 @@
     "blocked": "Su dirección no está permitida",
     "untested": "Aún sin comprobar: pruébalo para que los agentes puedan usarlo"
   },
-  "tabs": {
-    "browse": "Explorar",
-    "installed": "Instalados"
-  },
   "groups": {
     "featured": "Novedades destacadas",
     "knowledge": "Búsqueda y documentación",
@@ -337,22 +333,24 @@
     "skillsLoadFailed": "No se ha podido cargar el catálogo de habilidades.",
     "loadingSkills": "Cargando habilidades",
     "skillsSearchFailed": "No se ha podido buscar en el catálogo de habilidades.",
-    "nameAdded": "{{name}} añadido",
-    "added": "Añadido"
+    "installed": "Instalado",
+    "own": "Añadidos por ti",
+    "showNeeds": "Mostrar",
+    "needsYou": "Te necesita"
   },
   "installed": {
     "custom": "Personalizados",
     "catalogue": "Catálogo",
     "empty": {
-      "mcp": "Aún no has añadido servidores MCP",
-      "skill": "Aún no has añadido habilidades",
-      "connector": "Aún no has añadido conectores"
+      "mcp": "Aún no has instalado servidores MCP",
+      "skill": "Aún no has instalado habilidades",
+      "connector": "Aún no has instalado conectores"
     },
-    "emptyBody": "Añádelos desde Explorar; tus agentes eligen entre lo que hay aquí.",
+    "emptyBody": "Muestra la lista completa y añade alguno; tus agentes eligen entre lo que hay aquí.",
     "browse": {
-      "mcp": "Explorar servidores MCP",
-      "skill": "Explorar habilidades",
-      "connector": "Explorar conectores"
+      "mcp": "Mostrar todos los servidores MCP",
+      "skill": "Mostrar todas las habilidades",
+      "connector": "Mostrar todos los conectores"
     },
     "newSkill": "Nueva habilidad",
     "loadingSkills": "Cargando tus habilidades",
@@ -401,12 +399,17 @@
     "labelOn_one": "Filtro, {{count}} activo",
     "labelOn_many": "Filtro, {{count}} activos",
     "labelOn_other": "Filtro, {{count}} activos",
+    "show": "Mostrar",
     "needs": "Requiere",
-    "hideAdded": "Ocultar añadidos",
     "clear": "Borrar",
     "tokens": "Filtros activos",
     "tokenName": "{{name}}:",
     "removeToken": "Quitar {{name}}"
+  },
+  "shows": {
+    "all": "Todos",
+    "installed": "Instalados",
+    "new": "No instalados"
   },
   "newServer": {
     "auth": {

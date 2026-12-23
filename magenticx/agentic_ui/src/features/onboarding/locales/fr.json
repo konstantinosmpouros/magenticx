@@ -152,8 +152,8 @@
     "plugin": {
       "steps": {
         "plugin-tabs": {
-          "title": "Parcourir et Installés",
-          "body": "Parcourir trouve des compétences et des serveurs MCP ; Installés contient ce que vous avez ajouté."
+          "title": "Trois types de plugins",
+          "body": "Serveurs MCP, compétences et connecteurs, chacun dans son onglet. Ce que vous avez installé est signalé, et le filtre peut n’afficher que cela."
         },
         "plugin-search": {
           "title": "Trouvez-en un",

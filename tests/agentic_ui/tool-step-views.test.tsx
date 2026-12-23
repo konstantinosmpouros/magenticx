@@ -248,7 +248,7 @@ describe("the step views", () => {
       }),
     ]);
     expect(screen.getByText("Linear needs reconnecting")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Reconnect" })).toHaveAttribute("href", "/plugins?tab=installed");
+    expect(screen.getByRole("link", { name: "Reconnect" })).toHaveAttribute("href", "/plugins?show=installed");
     expect(container.textContent).not.toContain("McpError");
   });
 

@@ -13,7 +13,8 @@ import {
 } from "@/shared/ui/dropdown-menu";
 import { Sheet, SheetContent, SheetTitle } from "@/shared/ui/sheet";
 import type { PluginsFilter } from "@/shared/lib/types";
-import { NEED_OPTIONS, filterCount, type NeedCounts } from "@/features/plugins/lib/browse";
+import { NEED_OPTIONS, NO_FILTER, filterCount, type FilterCounts } from "@/features/plugins/lib/browse";
+import { SHOW_OPTIONS } from "@/features/plugins/lib/showStorage";
 
 /** A dense menu row, with the check in a left gutter and a count on the right. */
 const ROW = "min-h-9 gap-2.5 rounded-lg px-2 text-[13px] [@media(pointer:coarse)]:min-h-11";
@@ -22,20 +23,20 @@ const LABEL = "px-2 pb-1 pt-1.5 text-[11px] font-medium text-muted-foreground";
 type Props = {
   filter: PluginsFilter;
   onChange: (filter: PluginsFilter) => void;
-  /** The count each Needs row would show; null on a tab where it means nothing (skills are all free). */
-  counts: NeedCounts | null;
+  /** The count each row would show, where it is known. */
+  counts: FilterCounts;
   /** Phone layout: the same rows in a bottom sheet. */
   compact: boolean;
 };
 
 /**
  * The Plugins header's Filter (plan 51, Linear style): an icon button (a dot
- * on it while a choice is on) opens one flat panel — a "Needs" label over its
- * four choices (a check on the one picked, the count each would show on the
- * MCP tab), a separator, then Hide added. Every choice
- * applies at once and brings Browse forward; what is on shows as tokens under
- * the kind tabs (`FilterTokens`). On a phone the same rows open as a bottom
- * sheet.
+ * on it while a choice is on) opens one flat panel — "Show" over all,
+ * installed and not installed, then "Needs" over its four choices, a check on
+ * the one picked in each and the count each would show. A choice applies at
+ * once; what is on shows as tokens under the kind tabs (`FilterTokens`), and
+ * Show stays on across the kinds and between visits. On a phone the same rows
+ * open as a bottom sheet.
  */
 export function FilterControl({ filter, onChange, counts, compact }: Props) {
   const { t } = useTranslation("plugins");
@@ -67,6 +68,19 @@ export function FilterControl({ filter, onChange, counts, compact }: Props) {
     <DropdownMenu open={open} onOpenChange={setOpen}>
       <DropdownMenuTrigger asChild>{trigger}</DropdownMenuTrigger>
       <DropdownMenuContent align="end" sideOffset={6} className="w-56 rounded-xl p-1">
+        <DropdownMenuGroup aria-label={t("filter.show")}>
+          <DropdownMenuLabel className={LABEL}>{t("filter.show")}</DropdownMenuLabel>
+          {SHOW_OPTIONS.map((show) => (
+            <MenuRow
+              key={show}
+              checked={filter.show === show}
+              label={t(`shows.${show}`)}
+              count={counts.show(show)}
+              onSelect={() => onChange({ ...filter, show })}
+            />
+          ))}
+        </DropdownMenuGroup>
+        <DropdownMenuSeparator className="mx-1" />
         <DropdownMenuGroup aria-label={t("filter.needs")}>
           <DropdownMenuLabel className={LABEL}>{t("filter.needs")}</DropdownMenuLabel>
           {NEED_OPTIONS.map((option) => (
@@ -74,27 +88,11 @@ export function FilterControl({ filter, onChange, counts, compact }: Props) {
               key={option.id}
               checked={filter.need === option.id}
               label={t(`needs.${option.id}.label`)}
-              count={counts?.(option.id)}
+              count={counts.need(option.id)}
               onSelect={() => onChange({ ...filter, need: option.id })}
             />
           ))}
         </DropdownMenuGroup>
-        <DropdownMenuSeparator className="mx-1" />
-        <DropdownMenuItem
-          role="menuitemcheckbox"
-          aria-checked={filter.hideAdded}
-          // The menu stays open: hiding added items is a toggle, not a pick.
-          onSelect={(event) => {
-            event.preventDefault();
-            onChange({ ...filter, hideAdded: !filter.hideAdded });
-          }}
-          className={ROW}
-        >
-          <span className="grid w-4 shrink-0 place-items-center">
-            {filter.hideAdded ? <Check className="h-3.5 w-3.5" aria-hidden /> : null}
-          </span>
-          <span className="flex-1">{t("filter.hideAdded")}</span>
-        </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
   );
@@ -127,18 +125,16 @@ function SheetRow({
   label,
   count,
   onPick,
-  role,
 }: {
   checked: boolean;
   label: string;
   count?: number;
   onPick: () => void;
-  role: "menuitemradio" | "menuitemcheckbox";
 }) {
   return (
     <button
       type="button"
-      role={role}
+      role="menuitemradio"
       aria-checked={checked}
       onClick={onPick}
       className="flex min-h-11 w-full items-center gap-2.5 rounded-lg px-2 text-left text-[14px] text-foreground transition-colors focus-ring active:bg-[hsl(var(--hover-surface))]"
@@ -163,8 +159,7 @@ function FilterSheet({
   onOpenChange: (open: boolean) => void;
   filter: PluginsFilter;
   onChange: (filter: PluginsFilter) => void;
-  /** The count each Needs row would show; null on a tab where it means nothing (skills are all free). */
-  counts: NeedCounts | null;
+  counts: FilterCounts;
 }) {
   const { t } = useTranslation("plugins");
   return (
@@ -182,33 +177,36 @@ function FilterSheet({
           {filterCount(filter) ? (
             <button
               type="button"
-              onClick={() => onChange({ need: "any", hideAdded: false })}
+              onClick={() => onChange(NO_FILTER)}
               className="relative rounded-md px-1.5 py-1 text-xs font-medium text-muted-foreground focus-ring after:absolute after:-inset-2 after:content-['']"
             >
               {t("filter.clear")}
             </button>
           ) : null}
         </div>
-        <div role="menu" aria-label={t("filter.needs")}>
+        <div role="menu" aria-label={t("filter.show")}>
+          <p className={LABEL}>{t("filter.show")}</p>
+          {SHOW_OPTIONS.map((show) => (
+            <SheetRow
+              key={show}
+              checked={filter.show === show}
+              label={t(`shows.${show}`)}
+              count={counts.show(show)}
+              onPick={() => onChange({ ...filter, show })}
+            />
+          ))}
+        </div>
+        <div role="menu" aria-label={t("filter.needs")} className="mt-1 border-t border-border/50 pt-1.5">
           <p className={LABEL}>{t("filter.needs")}</p>
           {NEED_OPTIONS.map((option) => (
             <SheetRow
               key={option.id}
-              role="menuitemradio"
               checked={filter.need === option.id}
               label={t(`needs.${option.id}.label`)}
-              count={counts?.(option.id)}
+              count={counts.need(option.id)}
               onPick={() => onChange({ ...filter, need: option.id })}
             />
           ))}
-        </div>
-        <div role="menu" aria-label={t("browse.added")} className="mt-1 border-t border-border/50 pt-1">
-          <SheetRow
-            role="menuitemcheckbox"
-            checked={filter.hideAdded}
-            label={t("filter.hideAdded")}
-            onPick={() => onChange({ ...filter, hideAdded: !filter.hideAdded })}
-          />
         </div>
       </SheetContent>
     </Sheet>

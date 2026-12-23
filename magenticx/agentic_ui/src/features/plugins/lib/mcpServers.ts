@@ -204,6 +204,13 @@ export function serverAttention(server: McpServer): McpAttention | null {
   return null;
 }
 
+/** The servers that need the user, each with why. */
+export const serversNeedingYou = (servers: readonly McpServer[]): { server: McpServer; attention: McpAttention }[] =>
+  servers.flatMap((server) => {
+    const attention = serverAttention(server);
+    return attention ? [{ server, attention }] : [];
+  });
+
 /** How many of a server's tools are on for agents (not switched off on its page). */
 export const toolsOn = (server: McpServer): number =>
   server.tools.filter((tool) => !server.disabledTools.includes(tool.name)).length;

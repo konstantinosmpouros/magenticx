@@ -3,7 +3,7 @@ import { motion, type MotionProps } from "framer-motion";
 
 import { cn } from "@/shared/lib/utils";
 
-/** The two-column list the compact rows sit in, on Browse and Installed. */
+/** The two-column list the compact rows sit in. */
 export function RowGrid({ label, children }: { label: string; children: ReactNode }) {
   return (
     <ul aria-label={label} className="grid gap-x-8 gap-y-0.5 sm:grid-cols-2">
@@ -14,7 +14,7 @@ export function RowGrid({ label, children }: { label: string; children: ReactNod
 
 /**
  * One compact row (plan 51, v4): a logo, the name over one line, and what
- * sits at its end (Browse: a quiet + or ✓; Installed: a switch and ›). The
+ * sits at its end (a quiet + or the installed mark; filtered to Installed, a switch and ›). The
  * name is the row's one link, stretched over the whole row; the end sits
  * above it, so its controls stay their own targets.
  */

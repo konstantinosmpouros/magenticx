@@ -12,7 +12,7 @@ import type {
   ConversationDetail,
   ConversationSummary,
   InferenceRun,
-  PluginsTab,
+  PluginsShow,
   SharedConversationDetail,
 } from "@/shared/lib/types";
 import { usePreferencesHandlers } from "@/features/settings/handlers/preferences";
@@ -557,7 +557,7 @@ export function useChatWorkspace({
   // active tab into the persisted UI snapshot. Skills, MCP servers and the old
   // Plugins stub moved to the Plugins page: their tab ids open it instead.
   const openPluginsPage = useCallback(
-    (tab: PluginsTab) => navigate(pluginsPath(tab)),
+    (show: PluginsShow) => navigate(pluginsPath(show)),
     [navigate],
   );
   const settingsPanels = useSettingsPanels({

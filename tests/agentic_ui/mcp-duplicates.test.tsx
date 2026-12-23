@@ -155,7 +155,7 @@ describe("a server the user already has", () => {
     });
     renderAt("/plugins", list);
     const card = await findRow("Weather");
-    expect(within(card).getByRole("img", { name: "Weather added by URL" })).toBeTruthy();
+    expect(within(card).getByTitle("Weather added by URL").textContent).toBe("Installed");
     expect(within(card).queryByRole("button", { name: "Add Weather" })).toBeNull();
     fireEvent.click(within(card).getByRole("button", { name: "Weather" }));
     fireEvent.click(await screen.findByRole("button", { name: "Use the catalogue version" }));

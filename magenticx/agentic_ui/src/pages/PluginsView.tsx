@@ -3,21 +3,17 @@ import { motion, type Variants } from "framer-motion";
 import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 
 import PluginsPage, { type PluginsSkills } from "@/features/plugins/components/PluginsPage";
-import { parseKind } from "@/features/plugins/lib/browse";
 import {
   PLUGINS_PATH,
   SKILL_BUILDER_VIEW,
   SOURCE_PARAM,
-  TAB_PARAM,
   VIEW_PARAM,
   legacyRedirect,
   mcpServerPath,
-  parsePluginsTab,
   parseSkillsView,
-  pluginsPath,
   skillPath,
 } from "@/features/plugins/lib/routes";
-import type { AgentSkillAssignments, PluginsTab } from "@/shared/lib/types";
+import type { AgentSkillAssignments } from "@/shared/lib/types";
 import { useWorkspaceStore } from "@/shared/stores/workspaceStore";
 
 import { useChatWorkspaceContext } from "@/app/workspaceContext";
@@ -42,16 +38,18 @@ const PAGE_FADE: Variants = {
 /**
  * The Plugins page for the "/plugins", "/plugins/mcp/:serverId" and
  * "/plugins/skill/:skillId" routes (plans 39 and 51): fills the shell's content area (the sidebar stays) and
- * slides in over the chat, like AutomationsView. It wires routing — `?tab=`
- * is the open tab, `?view=create` the skill builder, the path's server id an
- * MCP server's page and its skill id a skill's page, each a new history entry so the browser's Back and
- * Forward move between them; a link made before plan 51 is rewritten in
- * place — and hands the page the shell's skill library and the per-agent
- * skill assignments, the same state an agent's Skills tab reads.
+ * slides in over the chat, like AutomationsView. It wires routing — the list's
+ * kind, search and filter are in its URL (`useBrowseState`), `?view=create` is
+ * the skill builder, the path's server id an MCP server's page and its skill id
+ * a skill's page, each a new history entry so the browser's Back and Forward
+ * move between them; an older link is rewritten in place — and hands the page
+ * the shell's skill library and the per-agent skill assignments, the same state
+ * an agent's Skills tab reads.
  */
 
-/** History state of an inner page: which tab opened it, so its Back can step back there. */
-type FromTab = { pluginsFrom?: PluginsTab } | null;
+/** History state of an inner page opened from the list, so its Back can step back there. */
+type FromList = { pluginsFrom?: boolean } | null;
+const FROM_LIST = { state: { pluginsFrom: true } } as const;
 
 export default function PluginsView() {
   const ws = useChatWorkspaceContext();
@@ -92,37 +90,29 @@ export default function PluginsView() {
   const { serverId = null, skillId = null } = useParams<{ serverId?: string; skillId?: string }>();
   const location = useLocation();
   const navigate = useNavigate();
-  const tab = parsePluginsTab(searchParams.get(TAB_PARAM));
   const view = serverId || skillId ? "list" : parseSkillsView(searchParams.get(VIEW_PARAM));
   const skillSource = skillId ? searchParams.get(SOURCE_PARAM) : null;
-  const kind = parseKind(searchParams);
-  const from = (location.state as FromTab)?.pluginsFrom ?? null;
+  const from = (location.state as FromList)?.pluginsFrom ?? false;
 
-  // A link made before plan 51 (`?tab=mcp`, `?view=catalogue`) lands where its content lives now.
+  // An older link (`?tab=installed`, `?view=catalogue`) lands where its content lives now.
   useEffect(() => {
     const next = legacyRedirect(searchParams);
     if (next) setSearchParams(next, { replace: true });
   }, [searchParams, setSearchParams]);
 
-  // A tab is a page of its own: switching pushes, keeps the kind tab and leaves Browse's search behind.
-  const setTab = useCallback(
-    (next: PluginsTab) => navigate(pluginsPath(next, kind)),
-    [navigate, kind],
-  );
-
   const openServer = useCallback(
-    (id: string) => navigate(mcpServerPath(id), { state: { pluginsFrom: tab } }),
-    [navigate, tab],
+    (id: string) => navigate(mcpServerPath(id), FROM_LIST),
+    [navigate],
   );
 
   const openSkill = useCallback(
-    (id: string, sourceId?: string) => navigate(skillPath(id, sourceId), { state: { pluginsFrom: tab } }),
-    [navigate, tab],
+    (id: string, sourceId?: string) => navigate(skillPath(id, sourceId), FROM_LIST),
+    [navigate],
   );
 
   const openBuilder = useCallback(
-    () => navigate(`${PLUGINS_PATH}?${VIEW_PARAM}=${SKILL_BUILDER_VIEW}`, { state: { pluginsFrom: tab } }),
-    [navigate, tab],
+    () => navigate(`${PLUGINS_PATH}?${VIEW_PARAM}=${SKILL_BUILDER_VIEW}`, FROM_LIST),
+    [navigate],
   );
 
   // An inner page's Back is the browser's Back when the page that opened it
@@ -172,13 +162,10 @@ export default function PluginsView() {
       exit="exit"
     >
       <PluginsPage
-        tab={tab}
-        onTabChange={setTab}
         view={view}
         serverId={serverId}
         skillId={skillId}
         skillSource={skillSource}
-        from={from}
         onOpenServer={openServer}
         onOpenSkill={openSkill}
         onOpenBuilder={openBuilder}

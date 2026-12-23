@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import type { PluginsFilter } from "@/shared/lib/types";
 import { NEED_OPTIONS } from "@/features/plugins/lib/browse";
 
-/** What the Filter menu has on, as Linear-style tokens under the kind tabs ("Needs: Key ×"). */
+/** What the Filter menu has on, as Linear-style tokens under the kind tabs ("Installed ×", "Needs: Key ×"). */
 export function FilterTokens({
   filter,
   onChange,
@@ -14,6 +14,9 @@ export function FilterTokens({
 }) {
   const { t } = useTranslation("plugins");
   const items = [
+    ...(filter.show !== "all"
+      ? [{ key: "show", name: "", value: t(`shows.${filter.show}`), remove: () => onChange({ ...filter, show: "all" }) }]
+      : []),
     ...(filter.need !== "any"
       ? [
           {
@@ -24,13 +27,10 @@ export function FilterTokens({
           },
         ]
       : []),
-    ...(filter.hideAdded
-      ? [{ key: "hide", name: "", value: t("filter.hideAdded"), remove: () => onChange({ ...filter, hideAdded: false }) }]
-      : []),
   ];
   if (!items.length) return null;
   return (
-    <ul className="flex flex-wrap gap-1.5 pt-2.5" aria-label={t("filter.tokens")}>
+    <ul className="mb-5 flex flex-wrap gap-1.5" aria-label={t("filter.tokens")}>
       {items.map((item) => (
         <li
           key={item.key}
@@ -39,9 +39,9 @@ export function FilterTokens({
           {item.name ? (
             <span className="pl-2.5 pr-1 text-muted-foreground">{t("filter.tokenName", { name: item.name })}</span>
           ) : (
-            <span className="pl-1.5" />
+            <span className="pl-2.5" />
           )}
-          <span className="pr-1.5 font-medium text-foreground">{item.value}</span>
+          <span className="pr-2 font-medium text-foreground">{item.value}</span>
           <button
             type="button"
             onClick={item.remove}

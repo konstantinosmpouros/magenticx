@@ -152,8 +152,8 @@
     "plugin": {
       "steps": {
         "plugin-tabs": {
-          "title": "Entdecken und Installiert",
-          "body": "Entdecken findet Skills und MCP-Server; Installiert enthält, was du hinzugefügt hast."
+          "title": "Drei Arten von Plugins",
+          "body": "MCP-Server, Skills und Konnektoren, je ein Tab. Was du installiert hast, ist markiert, und der Filter zeigt auf Wunsch nur das."
         },
         "plugin-search": {
           "title": "Eins finden",

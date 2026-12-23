@@ -4,7 +4,7 @@ import { ArrowLeft, ChevronRight, Plus } from "lucide-react";
 
 import { Button } from "@/shared/ui/button";
 import { McpServerTile } from "@/shared/ui/McpServerTile";
-import type { CatalogueSkill, McpCatalogueEntry } from "@/shared/lib/types";
+import type { CatalogueSkill, McpCatalogueEntry, McpServer, UserSkill } from "@/shared/lib/types";
 import { useBrowseState } from "@/features/plugins/hooks/useBrowseState";
 import { useCatalogueSearch } from "@/features/plugins/hooks/useCatalogueSearch";
 import { useSkillSections } from "@/features/plugins/hooks/useSkillSections";
@@ -16,18 +16,26 @@ import {
   SECTION_ROWS,
   filterCount,
   filterEntries,
+  filterMySkills,
+  filterServers,
   filterSkills,
   mcpSections,
+  ownServers,
+  ownSkills,
   pageCountOf,
   sectionTitle,
   skillSectionTitle,
   skillsMeetNeed,
 } from "@/features/plugins/lib/browse";
 import { catalogueKey } from "@/features/plugins/lib/catalogue";
+import { serversNeedingYou } from "@/features/plugins/lib/mcpServers";
+import { PLUGINS_PANEL_ID, kindTabId } from "@/features/plugins/lib/tabs";
 import { AddMark } from "./browse_parts/AddMark";
 import { BrowsePager } from "./browse_parts/BrowsePager";
 import { FilterTokens } from "./browse_parts/FilterTokens";
 import { FitFrame } from "./browse_parts/FitFrame";
+import { InstalledMark } from "./browse_parts/InstalledMark";
+import { NeedsLine } from "./browse_parts/NeedsLine";
 import { RowSkeletons } from "./browse_parts/RowSkeletons";
 import { McpServersError } from "./mcp_parts/McpServersStates";
 import { ConnectorsSoon } from "./plugins_parts/ConnectorsSoon";
@@ -36,36 +44,43 @@ import { PluginRow, RowGrid } from "./plugins_parts/PluginRow";
 import { SkillTile } from "./plugins_parts/SkillTile";
 
 /**
- * Plugins → Browse (plan 51, v4): the kind tabs (MCP servers · Skills ·
- * Connectors), and under MCP servers a run of sections — "New & noteworthy",
- * then one per group — each a two-column list of compact rows (logo, name,
- * one line, a quiet + or ✓). A section's › opens its full list; the header's
- * search and filter narrow the tab into one result list. A full list is paged
+ * The Plugins list with everything in it (or only what is not installed):
+ * the kind tabs (MCP servers · Skills · Connectors), and under MCP servers a
+ * run of sections — "New & noteworthy", then one per group — each a
+ * two-column list of compact rows (logo, name, one line, and a quiet + or
+ * "✓ Installed"). What the user added that no catalogue lists (a server by
+ * its URL, a skill of their own) leads as "Added by you", and one line says
+ * when an installed server needs them. A section's › opens its full list; the
+ * header's search narrows the tab into one result list. A full list is paged
  * to fit the screen: it fills the space above a pinned page row, a page holds
  * the rows that fit, and the page is in the URL. Skills are a server-side
  * search of over a thousand: their tab is sections too (the server decides
  * each skill's section, `useSkillSections`), a section's › pages that section
  * on the server, and a search or a filter narrows the tab to one paged list.
- * A row opens the server's or the skill's own page.
+ * A row opens the server's or the skill's own page. With the filter on
+ * Installed the page shows `InstalledView` instead.
  */
 export default function BrowseView({
   pmcp,
   compact,
-  mySkillIds,
+  mySkills,
   onAddSkill,
   onOpenServer,
   onOpenSkill,
+  onOpenMySkill,
   onNewServer,
   onCreateSkill,
 }: {
   pmcp: PluginsMcp;
   compact: boolean;
-  /** The ids of the skills already in the user's list. */
-  mySkillIds: ReadonlySet<string>;
+  /** The user's skills, to mark what is installed and to list their own. */
+  mySkills: readonly UserSkill[];
   /** Resolves true when the skill landed in the list. */
   onAddSkill?: (sourceId: string, skillId: string) => Promise<boolean>;
   onOpenServer: (serverId: string) => void;
   onOpenSkill: (skill: CatalogueSkill) => void;
+  /** Open one of the user's skills by its name. */
+  onOpenMySkill: (name: string) => void;
   onNewServer: () => void;
   /** Open the skill builder with this name filled in. */
   onCreateSkill: (name: string) => void;
@@ -75,6 +90,7 @@ export default function BrowseView({
     useBrowseState();
   const rowMotion = useRowMotion(0.025);
   const [addingSkills, setAddingSkills] = useState<ReadonlySet<string>>(new Set());
+  const mySkillIds = useMemo(() => new Set(mySkills.map((skill) => skill.name)), [mySkills]);
   // Only a search swaps the sections for one results list. A filter keeps the
   // sectioned layout and just thins each section (an emptied section drops out).
   const narrowed = Boolean(query.trim());
@@ -82,6 +98,9 @@ export default function BrowseView({
   const entries = useMemo(() => pmcp.mcp.data?.catalogue ?? [], [pmcp.mcp.data]);
   const servers = useMemo(() => filterEntries(entries, query, filter), [entries, query, filter]);
   const sections = useMemo(() => mcpSections(filterEntries(entries, "", filter)), [entries, filter]);
+  const installed = useMemo(() => pmcp.mcp.data?.servers ?? [], [pmcp.mcp.data]);
+  const needing = useMemo(() => serversNeedingYou(installed).map((item) => item.server), [installed]);
+  const needsYou = (serverId: string | null) => needing.some((server) => server.id === serverId || server.catalogueId === serverId);
   const openSection = narrowed ? null : (sections.find((item) => item.id === section) ?? null);
   // The MCP servers listed whole: a search's or filter's results, or one section's.
   const mcpList = kind !== "mcp" ? null : narrowed ? servers : (openSection?.entries ?? null);
@@ -110,6 +129,18 @@ export default function BrowseView({
     () => filterSkills(catalog.results, filter, mySkillIds),
     [catalog.results, filter, mySkillIds],
   );
+
+  // What the user added themselves, which no catalogue lists; not while one section is open.
+  const showOwn = filter.show === "all" && !openSection && !skillSection;
+  const myServers = showOwn && kind === "mcp" ? filterServers(ownServers(installed), entries, query, filter.need) : [];
+  const madeSkills = showOwn && kind === "skill" ? filterMySkills(ownSkills(mySkills), query, filter.need) : [];
+  // The kind tabs' match counts while searching: each kind's own part, whichever tab is open.
+  const ownMatches = filter.show === "all" ? filterServers(ownServers(installed), entries, query, filter.need).length : 0;
+  const ownSkillMatches = filter.show === "all" ? filterMySkills(ownSkills(mySkills), query, filter.need).length : 0;
+  const hasOwn = myServers.length + madeSkills.length > 0;
+  // Only the user's own matched the search: it stands alone, with no empty result list under it.
+  const ownOnly = hasOwn && narrowed;
+  const showInstalled = () => setFilter({ ...filter, show: "installed" });
 
   const pageCount = skillList
     ? pageCountOf(skillTotal, size)
@@ -150,18 +181,22 @@ export default function BrowseView({
       onOpen={() => onOpenServer(entry.id)}
       motionProps={rowMotion(index)}
       end={
-        <AddMark
-          name={entry.name}
-          added={entry.added}
-          addedLabel={entry.addedByUrl ? t("browse.addedByUrl", { name: entry.name }) : undefined}
-          busy={pmcp.catalogueAdd.addingId === entry.id || pmcp.isConnecting(entry.id)}
-          label={
-            entry.authType === "oauth"
-              ? t("browse.connectName", { name: entry.name })
-              : t("browse.addName", { name: entry.name })
-          }
-          onAdd={() => pmcp.addEntry(entry)}
-        />
+        entry.added ? (
+          <InstalledMark
+            needsYou={needsYou(entry.addedServerId ?? entry.id)}
+            title={entry.addedByUrl ? t("browse.addedByUrl", { name: entry.name }) : undefined}
+          />
+        ) : (
+          <AddMark
+            busy={pmcp.catalogueAdd.addingId === entry.id || pmcp.isConnecting(entry.id)}
+            label={
+              entry.authType === "oauth"
+                ? t("browse.connectName", { name: entry.name })
+                : t("browse.addName", { name: entry.name })
+            }
+            onAdd={() => pmcp.addEntry(entry)}
+          />
+        )
       }
     />
   );
@@ -175,16 +210,40 @@ export default function BrowseView({
       onOpen={() => onOpenSkill(skill)}
       motionProps={rowMotion(index)}
       end={
-        onAddSkill ? (
+        mySkillIds.has(skill.skillId) ? (
+          <InstalledMark />
+        ) : onAddSkill ? (
           <AddMark
-            name={skill.name}
-            added={mySkillIds.has(skill.skillId)}
             busy={addingSkills.has(catalogueKey(skill))}
             label={t("browse.addName", { name: skill.name })}
             onAdd={() => void addSkill(skill)}
           />
         ) : null
       }
+    />
+  );
+
+  const ownServerRow = (server: McpServer, index: number) => (
+    <PluginRow
+      key={server.id}
+      tile={<McpServerTile host={server.logoHost} name={server.name} size="lg" />}
+      name={server.name}
+      line={server.url}
+      onOpen={() => onOpenServer(server.id)}
+      motionProps={rowMotion(index)}
+      end={<InstalledMark needsYou={needsYou(server.id)} />}
+    />
+  );
+
+  const ownSkillRow = (skill: UserSkill, index: number) => (
+    <PluginRow
+      key={skill.name}
+      tile={<SkillTile />}
+      name={skill.name}
+      line={skill.description}
+      onOpen={() => onOpenMySkill(skill.name)}
+      motionProps={rowMotion(index)}
+      end={<InstalledMark />}
     />
   );
 
@@ -266,6 +325,7 @@ export default function BrowseView({
       );
     }
     if (mcpList) {
+      if (ownOnly && !mcpList.length) return null;
       const label = narrowed ? t("browse.results") : sectionTitle(openSection?.id ?? "featured");
       return (
         <section aria-label={label}>
@@ -358,6 +418,7 @@ export default function BrowseView({
       );
     }
     const firstLoad = catalog.loading && !skills.length;
+    if (ownOnly && !firstLoad && !skills.length) return null;
     return (
       <section aria-label={sectionLabel ?? t("kinds.skill")}>
         {listHeading(title, firstLoad ? null : skillTotal, back)}
@@ -368,15 +429,40 @@ export default function BrowseView({
     );
   };
 
+  /** "Added by you": the first rows, and a › to everything installed when there are more. */
+  const ownSection = () => {
+    if (!hasOwn) return null;
+    const title = t("browse.own");
+    const more = myServers.length + madeSkills.length > SECTION_ROWS;
+    return (
+      <section aria-label={title} className="mb-9">
+        {more ? (
+          sectionHeading(title, showInstalled)
+        ) : (
+          <h2 className="mb-2 text-[17px] font-semibold tracking-tight text-foreground">{title}</h2>
+        )}
+        <RowGrid label={title}>
+          {myServers.slice(0, SECTION_ROWS).map(ownServerRow)}
+          {madeSkills.slice(0, SECTION_ROWS).map(ownSkillRow)}
+        </RowGrid>
+      </section>
+    );
+  };
+
   return (
     <div>
       <KindTabs
         value={kind}
-        counts={narrowed ? { mcp: servers.length, skill: skillTotal, connector: 0 } : null}
+        counts={narrowed ? { mcp: servers.length + ownMatches, skill: skillTotal + ownSkillMatches, connector: 0 } : null}
+        attention={{ mcp: needing.length }}
         onChange={setKind}
       />
-      <FilterTokens filter={filter} onChange={setFilter} />
-      <div className="pt-6">
+      <div id={PLUGINS_PANEL_ID} role="tabpanel" aria-labelledby={kindTabId(kind)} className="pt-6">
+        <FilterTokens filter={filter} onChange={setFilter} />
+        {kind === "mcp" && needing.length && filterCount(filter) === 0 && !narrowed && !openSection ? (
+          <NeedsLine servers={needing} onShow={showInstalled} />
+        ) : null}
+        {ownSection()}
         {kind === "mcp" ? mcpBody() : kind === "skill" ? skillBody() : <ConnectorsSoon />}
       </div>
     </div>

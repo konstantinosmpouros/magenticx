@@ -236,7 +236,7 @@ export default function AgentPage() {
                   agentName={agent.name}
                   mySkills={mySkills}
                   assignments={skills}
-                  pluginsHref={pluginsPath("browse", "skill")}
+                  pluginsHref={pluginsPath("all", "skill")}
                   definitionSkillCount={summary?.skillCount ?? null}
                 />
               ) : null

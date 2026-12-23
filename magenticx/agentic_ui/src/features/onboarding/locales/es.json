@@ -152,8 +152,8 @@
     "plugin": {
       "steps": {
         "plugin-tabs": {
-          "title": "Explorar e Instalados",
-          "body": "Explorar encuentra habilidades y servidores MCP; Instalados guarda lo que has añadido."
+          "title": "Tres tipos de plugins",
+          "body": "Servidores MCP, habilidades y conectores, cada uno en su pestaña. Lo que has instalado está marcado, y el filtro puede mostrar solo eso."
         },
         "plugin-search": {
           "title": "Encuentra uno",

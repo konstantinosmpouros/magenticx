@@ -11,8 +11,11 @@ import type { PluginsKind, UserSkill } from "@/shared/lib/types";
 import { useBrowseState } from "@/features/plugins/hooks/useBrowseState";
 import type { PluginsMcp } from "@/features/plugins/hooks/usePluginsMcp";
 import { useRowMotion } from "@/features/plugins/hooks/useRowMotion";
-import { serverAttention } from "@/features/plugins/lib/mcpServers";
+import { filterMySkills, filterServers } from "@/features/plugins/lib/browse";
+import { serversNeedingYou } from "@/features/plugins/lib/mcpServers";
 import { TOOLBAR_PILL, TOUCH_HIT_SM } from "@/features/plugins/lib/styles";
+import { PLUGINS_PANEL_ID, kindTabId } from "@/features/plugins/lib/tabs";
+import { FilterTokens } from "./browse_parts/FilterTokens";
 import { RowSkeletons } from "./browse_parts/RowSkeletons";
 import { InstalledServerRow } from "./installed_parts/InstalledServerRow";
 import { NeedsYou, type NeedsYouItem } from "./installed_parts/NeedsYou";
@@ -44,13 +47,13 @@ const skillLine = (skill: UserSkill, t: TFunction<"plugins">): string =>
     .join(" · ");
 
 /**
- * Plugins → Installed (plan 51, v4): what the user added, under the same kind
- * tabs as Browse (the chosen tab carries over). Each tab lists its own kind in
- * compact rows. On MCP servers what needs the user ("N need you": a tool
- * change to review, a sign-in, a key, a test) leads, its tab carries a
- * warning dot, every row has its on/off switch and opens the server's page,
- * and the `mcp.json` view sits above them. On Skills each row opens the
- * skill's page, the built-in skills folded below.
+ * The Plugins list with its filter on Installed (plan 51, v4): only what the
+ * user added, under the same kind tabs; the search and the Needs choice
+ * narrow it like the full list. On MCP servers what needs the user ("N need
+ * you": a tool change to review, a sign-in, a key, a test) leads, its tab
+ * carries a warning dot, every row has its on/off switch and opens the
+ * server's page, and the `mcp.json` view sits above them. On Skills each row
+ * opens the skill's page, the built-in skills folded below.
  */
 export default function InstalledView({
   pmcp,
@@ -58,7 +61,6 @@ export default function InstalledView({
   skills,
   onOpenServer,
   onOpenSkill,
-  onBrowse,
   onNewSkill,
 }: {
   pmcp: PluginsMcp;
@@ -67,26 +69,26 @@ export default function InstalledView({
   onOpenServer: (serverId: string) => void;
   /** Open one of the user's skills by its name. */
   onOpenSkill: (skillName: string) => void;
-  /** Browse the open kind. */
-  onBrowse: () => void;
   onNewSkill: () => void;
 }) {
   const { t } = useTranslation("plugins");
-  const { kind, setKind } = useBrowseState();
+  const { kind, setKind, query, filter, setFilter, clearAll } = useBrowseState();
   const rowMotion = useRowMotion(0.025);
   const [jsonOpen, setJsonOpen] = useState(false);
   const platform = usePlatformSkills();
   const { mcp } = pmcp;
   const servers = useMemo(() => mcp.data?.servers ?? [], [mcp.data]);
   const catalogue = useMemo(() => mcp.data?.catalogue ?? [], [mcp.data]);
-  const needs = useMemo(
-    () =>
-      servers.flatMap((server): NeedsYouItem[] => {
-        const attention = serverAttention(server);
-        return attention ? [{ server, attention }] : [];
-      }),
-    [servers],
+  const shownServers = useMemo(
+    () => filterServers(servers, catalogue, query, filter.need),
+    [servers, catalogue, query, filter.need],
   );
+  const shownSkills = useMemo(
+    () => filterMySkills(skills.mySkills, query, filter.need),
+    [skills.mySkills, query, filter.need],
+  );
+  const needs = useMemo(() => serversNeedingYou(shownServers), [shownServers]);
+  const narrowed = Boolean(query.trim()) || filter.need !== "any";
 
   const act = ({ server, attention }: NeedsYouItem) => {
     if (attention === "untested") {
@@ -106,8 +108,8 @@ export default function InstalledView({
   };
 
   const counts: Partial<Record<PluginsKind, number>> = {
-    ...(mcp.data ? { mcp: servers.length } : {}),
-    ...(skills.loading && !skills.mySkills.length ? {} : { skill: skills.mySkills.length }),
+    ...(mcp.data ? { mcp: shownServers.length } : {}),
+    ...(skills.loading && !skills.mySkills.length ? {} : { skill: shownSkills.length }),
     connector: 0,
   };
 
@@ -118,7 +120,7 @@ export default function InstalledView({
         {t("installed.emptyBody")}
       </p>
       <div className="mt-4 flex flex-wrap justify-center gap-2">
-        <Button type="button" onClick={onBrowse} className="h-9 gap-1.5 rounded-full px-4 text-[13px] font-semibold">
+        <Button type="button" onClick={() => setFilter({ ...filter, show: "all" })} className="h-9 gap-1.5 rounded-full px-4 text-[13px] font-semibold">
           <Search aria-hidden />
           {t(`installed.browse.${kind}`)}
         </Button>
@@ -137,6 +139,22 @@ export default function InstalledView({
     </div>
   );
 
+  // Something is installed, but the words or the Needs choice leave none of it.
+  const nothing = (
+    <div className="rounded-[1.4rem] border border-dashed border-border/70 px-6 py-14 text-center">
+      <p className="text-sm font-semibold text-foreground">{t("browse.nothingTitle")}</p>
+      <p className="mx-auto mt-1 max-w-sm text-[13px] text-muted-foreground">{t("browse.nothing")}</p>
+      <Button
+        type="button"
+        variant="outline"
+        onClick={clearAll}
+        className="mt-4 h-9 rounded-full px-4 text-[13px] font-semibold"
+      >
+        {t("browse.clearAll")}
+      </Button>
+    </div>
+  );
+
   const mcpBody = () => {
     if (!mcp.data) {
       return mcp.loading ? (
@@ -148,6 +166,7 @@ export default function InstalledView({
       );
     }
     if (!servers.length) return empty;
+    if (!shownServers.length) return nothing;
     return (
       <div className="space-y-5">
         {needs.length ? (
@@ -169,7 +188,7 @@ export default function InstalledView({
           </button>
         </div>
         <RowGrid label={t("kinds.mcp")}>
-          {servers.map((server, index) => (
+          {shownServers.map((server, index) => (
             <InstalledServerRow
               key={server.id}
               server={server}
@@ -194,9 +213,9 @@ export default function InstalledView({
     }
     return (
       <div className="space-y-6">
-        {skills.mySkills.length ? (
+        {shownSkills.length ? (
           <RowGrid label={t("installed.yourSkills")}>
-            {skills.mySkills.map((skill, index) => (
+            {shownSkills.map((skill, index) => (
               <PluginRow
                 key={skill.name}
                 tile={<SkillTile />}
@@ -213,10 +232,12 @@ export default function InstalledView({
               />
             ))}
           </RowGrid>
+        ) : skills.mySkills.length ? (
+          nothing
         ) : (
           empty
         )}
-        {platform.loading || platform.error || platform.skills.length ? (
+        {!narrowed && (platform.loading || platform.error || platform.skills.length) ? (
           <PluginsList label={t("installed.builtIn")}>
             <BuiltInSkills platform={platform} />
           </PluginsList>
@@ -228,7 +249,8 @@ export default function InstalledView({
   return (
     <div>
       <KindTabs value={kind} counts={counts} attention={{ mcp: needs.length }} onChange={setKind} />
-      <div className="pt-6">
+      <div id={PLUGINS_PANEL_ID} role="tabpanel" aria-labelledby={kindTabId(kind)} className="pt-6">
+        <FilterTokens filter={filter} onChange={setFilter} />
         {kind === "mcp" ? mcpBody() : kind === "skill" ? skillBody() : <ConnectorsSoon />}
       </div>
 

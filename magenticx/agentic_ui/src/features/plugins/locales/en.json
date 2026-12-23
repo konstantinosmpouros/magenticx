@@ -105,10 +105,6 @@
     "blocked": "Its address is not allowed",
     "untested": "Not checked yet: test it so agents can use it"
   },
-  "tabs": {
-    "browse": "Browse",
-    "installed": "Installed"
-  },
   "groups": {
     "featured": "New & noteworthy",
     "knowledge": "Search & docs",
@@ -332,22 +328,24 @@
     "skillsLoadFailed": "Couldn't load the skill catalogue.",
     "loadingSkills": "Loading skills",
     "skillsSearchFailed": "Couldn't search the skill catalogue.",
-    "nameAdded": "{{name}} added",
-    "added": "Added"
+    "installed": "Installed",
+    "own": "Added by you",
+    "showNeeds": "Show",
+    "needsYou": "Needs you"
   },
   "installed": {
     "custom": "Custom",
     "catalogue": "Catalogue",
     "empty": {
-      "mcp": "No MCP servers added yet",
-      "skill": "No skills added yet",
-      "connector": "No connectors added yet"
+      "mcp": "No MCP servers installed yet",
+      "skill": "No skills installed yet",
+      "connector": "No connectors installed yet"
     },
-    "emptyBody": "Add them from Browse; your agents pick from what is here.",
+    "emptyBody": "Show the full list and add one; your agents pick from what is here.",
     "browse": {
-      "mcp": "Browse MCP servers",
-      "skill": "Browse skills",
-      "connector": "Browse connectors"
+      "mcp": "Show all MCP servers",
+      "skill": "Show all skills",
+      "connector": "Show all connectors"
     },
     "newSkill": "New skill",
     "loadingSkills": "Loading your skills",
@@ -393,12 +391,17 @@
     "label": "Filter",
     "labelOn_one": "Filter, {{count}} on",
     "labelOn_other": "Filter, {{count}} on",
+    "show": "Show",
     "needs": "Needs",
-    "hideAdded": "Hide added",
     "clear": "Clear",
     "tokens": "Filters on",
     "tokenName": "{{name}}:",
     "removeToken": "Remove {{name}}"
+  },
+  "shows": {
+    "all": "All",
+    "installed": "Installed",
+    "new": "Not installed"
   },
   "newServer": {
     "auth": {

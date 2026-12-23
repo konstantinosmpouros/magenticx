@@ -43,7 +43,7 @@ import { ApiError } from "@/shared/lib/http";
 import type { McpServersResponse, McpTestResult } from "@/shared/lib/types";
 import { CATALOGUE_CATEGORIES } from "@/features/plugins/lib/mcpServers";
 import { PLUGINS_GROUPS, groupOf } from "@/features/plugins/lib/groups";
-import { NO_FILTER, filterEntries, needCounts, parseFilter, writeFilter } from "@/features/plugins/lib/browse";
+import { NO_FILTER, filterEntries, filterCounts, parseFilter, writeFilter } from "@/features/plugins/lib/browse";
 import { catalogueEntry, mcpList, myTools, notion, server, tool } from "./fixtures/mcpServers";
 import { findRow, getRow, queryRow, renderPluginsPage } from "./fixtures/pluginsPage";
 
@@ -101,6 +101,7 @@ let openSpy: ReturnType<typeof vi.spyOn>;
 beforeEach(() => {
   Object.values(api).forEach((fn) => fn.mockReset());
   toast.mockReset();
+  localStorage.clear();
   api.getPlatformSkills.mockResolvedValue([]);
   api.searchCatalogue.mockResolvedValue({ results: [], total: 0, limit: 6, offset: 0, remoteEnabled: true });
   api.testNewMcpServer.mockResolvedValue(checked({ ok: true, transport: "streamable_http", authHint: "none" }));
@@ -112,15 +113,15 @@ afterEach(() => {
   openSpy.mockRestore();
 });
 
-describe("the catalogue on Browse", () => {
-  it("lists each server in its sections, a sign-in one to connect, the ones you have with a check", async () => {
+describe("the catalogue", () => {
+  it("lists each server in its sections, a sign-in one to connect, the ones you have marked", async () => {
     renderAt("/plugins");
     expect(await screen.findByRole("region", { name: "New & noteworthy" })).toBeTruthy();
     const github = await findRow("GitHub");
     expect(within(github).getByRole("button", { name: "Connect GitHub" })).toBeTruthy();
     expect(within(getRow("Linear")).getByRole("button", { name: "Add Linear" })).toBeTruthy();
     const added = getRow("Notion");
-    expect(within(added).getByRole("img", { name: "Notion added" })).toBeTruthy();
+    expect(within(added).getByText("Needs you")).toBeTruthy();
     expect(within(added).queryByRole("button", { name: "Add Notion" })).toBeNull();
   });
 
@@ -161,28 +162,37 @@ describe("the catalogue on Browse", () => {
   });
 
   it("keeps the filter in the URL both ways, unknown values reading as any", () => {
-    const filter = { need: "key", hideAdded: true } as const;
+    const filter = { need: "key", show: "new" } as const;
     const params = new URLSearchParams("q=x");
     writeFilter(params, filter);
-    expect(params.toString()).toBe("q=x&need=key&hide=1");
+    expect(params.toString()).toBe("q=x&need=key&show=new");
     expect(parseFilter(params)).toEqual(filter);
-    expect(parseFilter(new URLSearchParams("need=y&hide=yes"))).toEqual(NO_FILTER);
+    expect(parseFilter(new URLSearchParams("need=y&show=yes"))).toEqual(NO_FILTER);
     writeFilter(params, NO_FILTER);
     expect(params.toString()).toBe("q=x");
+    // With another choice remembered, "all" has to be said.
+    writeFilter(params, NO_FILTER, "installed");
+    expect(params.toString()).toBe("q=x&show=all");
   });
 
   it("filters the servers and counts what each choice would show", () => {
     const entries = mcpList().catalogue;
     expect(filterEntries(entries, "", { ...NO_FILTER, need: "sign_in" }).map((e) => e.id)).toEqual(["notion", "github"]);
-    expect(filterEntries(entries, "", { ...NO_FILTER, hideAdded: true }).map((e) => e.id)).toEqual([
+    expect(filterEntries(entries, "", { ...NO_FILTER, show: "new" }).map((e) => e.id)).toEqual([
       "github",
       "linear",
       "weather",
     ]);
-    const counts = needCounts(entries);
-    expect(counts("any")).toBe(4);
-    expect(counts("free")).toBe(1);
-    expect(counts("key")).toBe(1);
+    const list = { kind: "mcp", catalogue: entries, servers: mcpList().servers, mySkills: [], query: "" } as const;
+    const counts = filterCounts({ ...list, filter: NO_FILTER });
+    // Four in the catalogue and two added by URL; three installed, Notion being in both.
+    expect((["all", "installed", "new"] as const).map(counts.show)).toEqual([6, 3, 3]);
+    expect(counts.need("any")).toBe(6);
+    expect(counts.need("sign_in")).toBe(2);
+    expect(filterCounts({ ...list, filter: { need: "any", show: "installed" } }).need("sign_in")).toBe(1);
+    // The skill catalogue is searched on the server: only the installed count is known here.
+    const skills = filterCounts({ ...list, kind: "skill", filter: NO_FILTER });
+    expect((["all", "installed", "new"] as const).map(skills.show)).toEqual([undefined, 0, undefined]);
   });
 
   it("adds a keyless server in one step", async () => {

@@ -152,8 +152,8 @@
     "plugin": {
       "steps": {
         "plugin-tabs": {
-          "title": "Sfoglia e Installati",
-          "body": "Sfoglia trova skill e server MCP; Installati contiene ciò che hai aggiunto."
+          "title": "Tre tipi di plugin",
+          "body": "Server MCP, skill e connettori, ognuno nella sua scheda. Ciò che hai installato è segnalato, e il filtro può mostrare solo quello."
         },
         "plugin-search": {
           "title": "Trovane uno",

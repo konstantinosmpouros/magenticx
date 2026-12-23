@@ -1,5 +1,5 @@
 import { NAV_ITEMS } from "@/features/settings/components/profile_parts/ProfileSidebar";
-import type { PluginsTab } from "@/shared/lib/types";
+import type { PluginsShow } from "@/shared/lib/types";
 
 /** Pre-taxonomy tab ids (persisted in UI snapshots) → their new section. */
 export const LEGACY_TAB_MAP: Record<string, string> = {
@@ -16,23 +16,23 @@ export const LEGACY_TAB_MAP: Record<string, string> = {
 };
 
 /**
- * Settings tabs that left the panel for the Plugins page (plan 39), and the
- * Plugins tab each one became. Opening Settings on one of these ids goes to
- * `/plugins?tab=…` instead (useSettingsPanels), so an old link, a `/skills`
+ * Settings tabs that left the panel for the Plugins page (plan 39), and what
+ * the page shows for each. Opening Settings on one of these ids goes to
+ * `/plugins?show=…` instead (useSettingsPanels), so an old link, a `/skills`
  * command or a stored id still lands where that content lives now.
  */
-export const PLUGINS_TAB_FOR_SETTINGS_TAB: Readonly<Record<string, PluginsTab>> = {
-  // The user's own skills and servers are on Installed (plan 51).
+export const PLUGINS_SHOW_FOR_SETTINGS_TAB: Readonly<Record<string, PluginsShow>> = {
+  // The user's own skills and servers: the Installed filter.
   skills: "installed",
   mcp: "installed",
   // The old "coming soon" stub promised connectors: the catalogue is the place.
-  plugins: "browse",
+  plugins: "all",
 };
 
-/** The Plugins tab an old Settings tab id now lives on, or null if it is still a Settings section. */
-export const pluginsTabForSettingsTab = (tab: string): PluginsTab | null =>
-  Object.prototype.hasOwnProperty.call(PLUGINS_TAB_FOR_SETTINGS_TAB, tab)
-    ? PLUGINS_TAB_FOR_SETTINGS_TAB[tab]
+/** What the Plugins page shows for an old Settings tab id, or null if it is still a Settings section. */
+export const pluginsShowForSettingsTab = (tab: string): PluginsShow | null =>
+  Object.prototype.hasOwnProperty.call(PLUGINS_SHOW_FOR_SETTINGS_TAB, tab)
+    ? PLUGINS_SHOW_FOR_SETTINGS_TAB[tab]
     : null;
 
 const VALID_SECTION_IDS = new Set<string>(NAV_ITEMS.map((item) => item.id));
