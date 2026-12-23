@@ -1033,7 +1033,7 @@ export function ChatInputBar(props: ChatInputBarProps) {
                         chipsRef={starterChipsRef}
                         persona={privatePersona}
                         named
-                        className="mx-auto mb-4 size-20 md:size-36 [@media(max-height:520px)]:hidden"
+                        className="mx-auto -mb-1 size-20 md:size-36 [@media(max-height:520px)]:hidden"
                       />
 
                       {/* Random welcome quote: room for two lines, so a longer

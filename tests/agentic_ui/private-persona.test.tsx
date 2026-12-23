@@ -24,6 +24,7 @@ import { usePersonaActing } from "@/features/chat/hooks/usePersonaActing";
 import { usePrivatePersona } from "@/features/chat/hooks/usePrivatePersona";
 import { drawQuote, endPrivatePersona, pickPrivatePersona, resumePrivatePersona, startPrivatePersona } from "@/features/chat/lib/privatePersona";
 import { PERSONA_TIMING, PRIVATE_PERSONA_IDS, PRIVATE_PERSONAS, type PersonaLineKey } from "@/features/chat/lib/privatePersonas";
+import { usePetName } from "@/shared/hooks/usePetName";
 import { PET_NAME } from "@/shared/lib/consts";
 import { Companion } from "@/shared/ui/companion";
 import { i18n } from "@/shared/lib/i18n";
@@ -203,11 +204,27 @@ describe("outside private mode", () => {
     expect(container.querySelectorAll(".companion-overlay").length).toBeGreaterThan(0);
   });
 
-  it("says its name under it, except while it is disguised", () => {
-    const pet = (persona: "informant" | null) => <GreetingPet busy={false} typing={false} {...refs()} persona={persona} named />;
-    const { getByText, rerender } = render(pet(null));
-    expect(getByText(PET_NAME).getAttribute("aria-hidden")).toBeNull();
-    rerender(pet("informant"));
-    expect(getByText(PET_NAME).getAttribute("aria-hidden")).toBe("true");
+  it("introduces itself when it appears and when hovered, never while it is disguised", () => {
+    vi.useFakeTimers();
+    const { result, rerender } = renderHook(({ quiet }) => usePetName(quiet), { initialProps: { quiet: false } });
+    const wait = (ms: number) => act(() => void vi.advanceTimersByTime(ms));
+    const hello = `Hi, I'm ${PET_NAME}!`;
+    expect(result.current.line).toBeNull();
+    wait(1000);
+    expect(result.current.line).toBe(hello);
+    wait(4000);
+    expect(result.current.line).toBeNull();
+    act(() => result.current.handlers.onPointerEnter());
+    wait(9000);
+    expect(result.current.line).toBe(hello);
+    rerender({ quiet: true });
+    expect(result.current.line).toBeNull();
+  });
+
+  it("the greeting pet shows it beside its head", () => {
+    vi.useFakeTimers();
+    const { queryByText } = render(<GreetingPet busy={false} typing={false} {...refs()} named />);
+    act(() => void vi.advanceTimersByTime(1000));
+    expect(queryByText(`Hi, I'm ${PET_NAME}!`)).not.toBeNull();
   });
 });

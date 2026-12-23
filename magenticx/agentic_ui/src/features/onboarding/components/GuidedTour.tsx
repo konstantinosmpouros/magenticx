@@ -253,9 +253,6 @@ export function GuidedTour({
               <div className="flex items-start gap-3">
                 <div className="-ml-1 -mt-0.5 shrink-0">
                   <Companion state={shown.pet ?? "idle"} size={phone ? 52 : 60} glow={false} reactive label={t("guide.companion", { pet: PET_NAME })} />
-                  <p className="-mt-0.5 text-center text-[11px] font-medium text-muted-foreground" aria-hidden="true">
-                    {PET_NAME}
-                  </p>
                 </div>
                 <div className="min-w-0 flex-1 pt-1">
                   {eyebrow ? (

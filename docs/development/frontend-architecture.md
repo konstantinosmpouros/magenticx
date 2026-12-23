@@ -756,6 +756,11 @@ agent's dot pet will play the same scenes later.
 
 The send jump: `ChatInputBar` marks a send from the new chat (`greetingSent`) and hands it to the greeting's `AnimatePresence` as `custom`. The greeting then waits 0.75 s before it fades, and `GreetingPet` reads that through `usePresenceData` and jumps. The letter games move only the transforms of SplitText's `[data-split-char]` spans, so the text and its `aria-label` never change. Every inline style a scene borrows (a transform origin, a stacking order, the headline's `overflow`) is returned when the scene ends or is cancelled (`pet-headline.test.ts`). If the quote rotates mid-scene, the rig sees its letters leave the page and eases home.
 
+Its name is Orbi (`PET_NAME`). It introduces itself (`common:pet.hello`) in a bubble beside its head
+(`shared/ui/pet-bubble.tsx`, `shared/hooks/usePetName.ts`): once, shortly after it
+appears in the new chat or on the Voice face, and whenever it is hovered or tapped;
+never while it is disguised.
+
 ### The private personas
 
 In a private chat the greeting pet goes undercover: it wears one of seven persona disguises and acts the part. Each new private chat (Private mode switched on over a new chat) picks one **at random, never the one the last private chat wore**. The pick holds for that chat: a re-render or a remount of the composer (a page over the chat, a reload) shows the same persona. Switching Private mode off (or leaving the chat, which turns it off) plays the disguise's exit back to the plain pet. Outside a private chat nothing of it renders. Only the greeting pet wears it; the compact waiting pet in a private chat's replies stays plain (a disguise at 32 px would not read).

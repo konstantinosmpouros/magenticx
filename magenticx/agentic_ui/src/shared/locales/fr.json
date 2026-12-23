@@ -1,4 +1,7 @@
 {
+  "pet": {
+    "hello": "Bonjour, moi c’est {{pet}} !"
+  },
   "actions": {
     "archive": "Archiver",
     "back": "Retour",

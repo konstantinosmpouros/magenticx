@@ -1,4 +1,7 @@
 {
+  "pet": {
+    "hello": "Oi, eu sou {{pet}}!"
+  },
   "actions": {
     "archive": "Arquivar",
     "back": "Voltar",
