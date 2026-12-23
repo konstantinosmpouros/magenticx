@@ -29,7 +29,7 @@
     "next": "Επόμενο",
     "back": "Πίσω",
     "close": "Κλείσιμο ξενάγησης",
-    "companion": "Ο σύντροφός σας",
+    "companion": "{{pet}}, ο σύντροφός σας",
     "stepOf": "Βήμα {{current}} από {{total}}"
   },
   "lessons": {

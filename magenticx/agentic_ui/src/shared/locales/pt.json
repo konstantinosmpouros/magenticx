@@ -1,4 +1,7 @@
 {
+  "pet": {
+    "hello": "Oi, eu sou {{pet}}!"
+  },
   "actions": {
     "archive": "Arquivar",
     "back": "Voltar",
@@ -719,6 +722,10 @@
             "title": "Enviar mensagem",
             "description": "Enviar pela caixa de mensagem principal ou pela área de edição na mensagem."
           },
+          "stop": {
+            "title": "Parar a resposta",
+            "description": "Para a resposta em curso enquanto o cursor está no campo de mensagem. Se houver um menu aberto, fecha-se primeiro."
+          },
           "newline": {
             "title": "Inserir nova linha",
             "description": "Inserir uma nova linha em vez de enviar, na caixa de mensagem principal ou na área de edição na mensagem."
@@ -757,7 +764,7 @@
         "ui": {
           "escape": {
             "title": "Fechar a interface ativa",
-            "description": "Fechar a caixa de diálogo, o menu, o painel ou a visualização que estiver por cima, ou tirar o foco do controle ativo. As páginas continuam abertas e a inferência continua em execução."
+            "description": "Fechar a caixa de diálogo, o menu, o painel ou a visualização que estiver por cima, ou tirar o foco do controle ativo. As páginas continuam abertas."
           }
         },
         "voice": {

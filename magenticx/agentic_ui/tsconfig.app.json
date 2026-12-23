@@ -42,6 +42,8 @@
       // The canvas's selection bar / caret orb tests run on a real Plate editor.
       "platejs": ["./node_modules/platejs"],
       "platejs/react": ["./node_modules/platejs/dist/react/index.d.ts"],
+      // The avatar's characters are tested on their real model files.
+      "three": ["./node_modules/@types/three"],
       // A test that drives a hook through its own state (`useState`).
       "react": ["./node_modules/@types/react"],
       // Point at the TYPE declarations, not the .js: mapping these to the

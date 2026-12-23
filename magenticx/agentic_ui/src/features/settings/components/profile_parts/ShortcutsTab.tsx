@@ -47,6 +47,7 @@ const ROWS: Record<ShortcutId, RowMeta> = {
   "agentPicker.open": { name: "shortcuts.rows.agentPicker", section: "composer" },
   "private.toggle": { name: "shortcuts.rows.private", section: "composer" },
   "composer.send": { name: "shortcuts.rows.send", section: "composer" },
+  "composer.stop": { name: "shortcuts.rows.stop", section: "composer" },
   "composer.newline": { name: "shortcuts.rows.newline", section: "composer" },
   "composer.approvalMode": { name: "shortcuts.rows.approvals", section: "composer" },
 };

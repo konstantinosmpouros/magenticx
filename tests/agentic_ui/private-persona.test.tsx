@@ -24,6 +24,8 @@ import { usePersonaActing } from "@/features/chat/hooks/usePersonaActing";
 import { usePrivatePersona } from "@/features/chat/hooks/usePrivatePersona";
 import { drawQuote, endPrivatePersona, pickPrivatePersona, resumePrivatePersona, startPrivatePersona } from "@/features/chat/lib/privatePersona";
 import { PERSONA_TIMING, PRIVATE_PERSONA_IDS, PRIVATE_PERSONAS, type PersonaLineKey } from "@/features/chat/lib/privatePersonas";
+import { usePetName } from "@/shared/hooks/usePetName";
+import { PET_NAME } from "@/shared/lib/consts";
 import { Companion } from "@/shared/ui/companion";
 import { i18n } from "@/shared/lib/i18n";
 
@@ -200,5 +202,29 @@ describe("outside private mode", () => {
     const { container } = render(<GreetingPet busy={false} typing={false} {...refs()} persona="informant" className="size-36" />);
     expect(container.querySelector("[data-persona='informant']")).not.toBeNull();
     expect(container.querySelectorAll(".companion-overlay").length).toBeGreaterThan(0);
+  });
+
+  it("introduces itself when it appears and when hovered, never while it is disguised", () => {
+    vi.useFakeTimers();
+    const { result, rerender } = renderHook(({ quiet }) => usePetName(quiet), { initialProps: { quiet: false } });
+    const wait = (ms: number) => act(() => void vi.advanceTimersByTime(ms));
+    const hello = `Hi, I'm ${PET_NAME}!`;
+    expect(result.current.line).toBeNull();
+    wait(1000);
+    expect(result.current.line).toBe(hello);
+    wait(4000);
+    expect(result.current.line).toBeNull();
+    act(() => result.current.handlers.onPointerEnter());
+    wait(9000);
+    expect(result.current.line).toBe(hello);
+    rerender({ quiet: true });
+    expect(result.current.line).toBeNull();
+  });
+
+  it("the greeting pet shows it beside its head", () => {
+    vi.useFakeTimers();
+    const { queryByText } = render(<GreetingPet busy={false} typing={false} {...refs()} named />);
+    act(() => void vi.advanceTimersByTime(1000));
+    expect(queryByText(`Hi, I'm ${PET_NAME}!`)).not.toBeNull();
   });
 });

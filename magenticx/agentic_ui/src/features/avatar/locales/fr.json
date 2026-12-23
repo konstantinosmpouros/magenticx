@@ -1,0 +1,104 @@
+{
+  "stage": {
+    "label": "{{name}} dans son espace",
+    "no3d": "Cet appareil ne peut pas afficher la 3D, voici donc une image."
+  },
+  "character": {
+    "label": "Personnage",
+    "change": "Personnage : {{name}}. Changer",
+    "wardrobe": "Garde-robe"
+  },
+  "wardrobe": {
+    "hat": "Chapeau",
+    "glasses": "Lunettes",
+    "hats": {
+      "none": "Aucun",
+      "cap": "Casquette",
+      "beanie": "Bonnet",
+      "top": "Haut-de-forme"
+    },
+    "glassesKinds": {
+      "none": "Aucunes",
+      "round": "Rondes",
+      "sun": "De soleil"
+    }
+  },
+  "space": {
+    "pick": "Lieux",
+    "build": "Aménager l'espace",
+    "toNight": "Faire la nuit",
+    "toDay": "Faire le jour",
+    "names": {
+      "room": "Chambre",
+      "garden": "Jardin",
+      "beach": "Plage",
+      "snow": "Neige",
+      "space": "Espace",
+      "sea": "Fond marin",
+      "roof": "Toit-terrasse",
+      "study": "Bureau"
+    }
+  },
+  "moves": {
+    "label": "Mouvements",
+    "wave": "Saluer",
+    "yes": "Dire oui",
+    "no": "Dire non",
+    "happy": "Se réjouir",
+    "thinking": "Réfléchir",
+    "sad": "Être triste",
+    "dance": "Danser",
+    "sleeping": "Se reposer"
+  },
+  "sound": {
+    "on": "Les sons sont activés",
+    "off": "Les sons sont désactivés"
+  },
+  "build": {
+    "hint": "Touchez pour ajouter, faites glisser pour déplacer",
+    "reset": "Recommencer",
+    "done": "Terminé",
+    "add": "Ajouter : {{item}}",
+    "turnLeft": "Tourner à gauche",
+    "turnRight": "Tourner à droite",
+    "smaller": "Plus petit",
+    "bigger": "Plus grand",
+    "remove": "Retirer : {{item}}"
+  },
+  "items": {
+    "pouf": "Pouf",
+    "sofa": "Canapé",
+    "lamp": "Lampe",
+    "plant": "Plante",
+    "radio": "Radio",
+    "ball": "Ballon",
+    "bench": "Banc",
+    "tree": "Arbre",
+    "fire": "Feu de camp",
+    "flowers": "Fleurs",
+    "log": "Rondin",
+    "palm": "Palmier",
+    "umbrella": "Parasol",
+    "deckchair": "Chaise longue",
+    "castle": "Château de sable",
+    "beachball": "Ballon de plage",
+    "rocket": "Fusée",
+    "flag": "Drapeau",
+    "crystal": "Cristal",
+    "pine": "Sapin",
+    "gift": "Cadeau",
+    "igloo": "Igloo",
+    "snowball": "Boule de neige",
+    "sled": "Luge",
+    "coral": "Corail",
+    "seaweed": "Algues",
+    "shell": "Coquillage",
+    "chest": "Trésor",
+    "neon": "Enseigne lumineuse",
+    "telescope": "Télescope",
+    "bulbs": "Guirlande lumineuse",
+    "desk": "Bureau",
+    "shelf": "Bibliothèque",
+    "armchair": "Fauteuil"
+  }
+}

@@ -1,4 +1,7 @@
 {
+  "pet": {
+    "hello": "Bonjour, moi c’est {{pet}} !"
+  },
   "actions": {
     "archive": "Archiver",
     "back": "Retour",
@@ -719,6 +722,10 @@
             "title": "Envoyer le message",
             "description": "Envoyer depuis la zone de saisie principale ou la zone de modification en ligne."
           },
+          "stop": {
+            "title": "Arrêter la réponse",
+            "description": "Arrête la réponse en cours quand le curseur est dans le champ de message. Un menu ouvert se ferme d’abord."
+          },
           "newline": {
             "title": "Insérer un saut de ligne",
             "description": "Insérer un saut de ligne au lieu d’envoyer, dans la zone de saisie principale ou la zone de modification en ligne."
@@ -757,7 +764,7 @@
         "ui": {
           "escape": {
             "title": "Fermer l’élément actif",
-            "description": "Fermer la boîte de dialogue, le menu, le panneau ou l’aperçu au premier plan, ou retirer le focus du contrôle actif. Les pages restent ouvertes et l’exécution continue."
+            "description": "Fermer la boîte de dialogue, le menu, le panneau ou l’aperçu au premier plan, ou retirer le focus du contrôle actif. Les pages restent ouvertes."
           }
         },
         "voice": {

@@ -1,6 +1,6 @@
 import { useCallback, useMemo } from "react";
 import { useParams } from "react-router-dom";
-import { motion, useReducedMotion } from "framer-motion";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import type { Variants } from "framer-motion";
 import { Textarea } from "@/shared/ui/textarea";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/shared/ui/tooltip";
@@ -34,6 +34,10 @@ import { useMcpToolOrigins } from "@/features/chat/hooks/useMcpToolOrigins";
 import { McpToolOriginContext } from "@/features/chat/lib/mcpToolOriginContext";
 import { RemoteImageSaverContext } from "@/features/chat/lib/remoteImageSaver";
 
+import { VoiceAvatarBody } from "@/features/voice/components/VoiceAvatarBody";
+import { VoiceFaceSwitch } from "@/features/voice/components/VoiceFaceSwitch";
+import { useVoiceFace } from "@/features/voice/hooks/useVoiceFace";
+import { loadAvatarSpace } from "@/features/voice/lib/loadAvatarSpace";
 import { AGENTS_PATH, agentPath } from "@/features/agents/lib/routes";
 import { PLUGINS_PATH } from "@/features/plugins/lib/routes";
 import { useChatWorkspaceContext } from "@/app/workspaceContext";
@@ -64,6 +68,12 @@ const FADE_PANEL: Variants = {
   hidden: { opacity: 0 },
   shown: { opacity: 1, transition: { duration: 0.15 } },
   exit: { opacity: 0, transition: { duration: 0.12 } },
+};
+/** The avatar and the Voice / Avatar switch, over the voice body: they only fade. */
+const FADE_FACE: Variants = {
+  hidden: { opacity: 0 },
+  shown: { opacity: 1, transition: { duration: 0.3, ease: "easeOut" } },
+  exit: { opacity: 0, transition: { duration: 0.2, ease: "easeIn" } },
 };
 const BODY_MODES = ["chat", "voice"] as const;
 
@@ -280,6 +290,12 @@ export default function ChatView() {
   // RunBlockContext. Voice, dictation and read-aloud also need OpenAI on.
   const voiceOff = runBlockedReason ?? speechOffReason;
 
+  // Voice mode's face: the pet (VoiceModeBody, in the panel below) or the
+  // avatar, whose space is larger than the panel: it goes on behind the voice
+  // bar, down to the card's edge.
+  const [voiceFace, setVoiceFace] = useVoiceFace();
+  const showsAvatar = voiceFace === "avatar" && bodyTransition.current === "voice";
+
   return (
     <CanvasOpenerContext.Provider value={canvasConversationId ? openCanvas : null}>
     <SpeechCapabilityContext.Provider value={providerGate.speech}>
@@ -387,11 +403,48 @@ export default function ChatView() {
                   initial={mode === "chat" && !bodyTransition.exiting ? false : "hidden"}
                   animate={leaving ? "exit" : "shown"}
                 >
-                  {renderConversationBody(mode)}
+                  {mode === "voice" && voiceFace === "avatar" ? null : renderConversationBody(mode)}
                 </motion.div>
               );
             })}
           </div>
+
+          <AnimatePresence>
+            {showsAvatar ? (
+              <motion.div
+                key="avatar"
+                className="absolute inset-0 z-10"
+                variants={FADE_FACE}
+                initial="hidden"
+                animate="shown"
+                exit="exit"
+              >
+                <VoiceAvatarBody
+                  status={voiceSession.status}
+                  muted={voiceSession.muted}
+                  micStream={voiceSession.micStream}
+                  replyStream={voiceSession.replyStream}
+                  readCaption={voiceSession.readCaption}
+                  heard={voiceSession.heard}
+                  bar={composer.composerContainerEl}
+                />
+              </motion.div>
+            ) : null}
+            {bodyTransition.current === "voice" ? (
+              <motion.div
+                key="face"
+                className="pointer-events-none absolute inset-x-0 top-1.5 z-20 px-3 sm:top-3"
+                variants={FADE_FACE}
+                initial="hidden"
+                animate="shown"
+                exit="exit"
+                // The avatar's code is on its way before the press.
+                onPointerEnter={() => void loadAvatarSpace().catch(() => undefined)}
+              >
+                <VoiceFaceSwitch face={voiceFace} onChange={setVoiceFace} />
+              </motion.div>
+            ) : null}
+          </AnimatePresence>
 
           {/* Input Area */}
           <DraftComposer
@@ -537,7 +590,7 @@ export default function ChatView() {
 
           {/* The card's footer: under the composer in a conversation, at the
             bottom edge while the empty screen lifts the composer. */}
-          <ChatDisclaimer />
+          <ChatDisclaimer className={showsAvatar ? "avatar-disclaimer" : undefined} />
         </div>
 
         {loadingConversation && (

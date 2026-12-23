@@ -29,7 +29,7 @@
     "next": "Next",
     "back": "Back",
     "close": "Close tour",
-    "companion": "Your companion",
+    "companion": "{{pet}}, your companion",
     "stepOf": "Step {{current}} of {{total}}"
   },
   "lessons": {

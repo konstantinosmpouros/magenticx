@@ -16,6 +16,7 @@ import { useTranslation } from "react-i18next";
 import { useTourTarget } from "@/features/onboarding/hooks/useTourTarget";
 import { holeAround, placeCard, SCREEN_EDGE } from "@/features/onboarding/lib/tourGeometry";
 import { useViewportWidth } from "@/shared/hooks/useViewportWidth";
+import { PET_NAME } from "@/shared/lib/consts";
 import type { TourStep } from "@/shared/lib/types";
 import { cn } from "@/shared/lib/utils";
 import { Button } from "@/shared/ui/button";
@@ -251,7 +252,7 @@ export function GuidedTour({
             >
               <div className="flex items-start gap-3">
                 <div className="-ml-1 -mt-0.5 shrink-0">
-                  <Companion state={shown.pet ?? "idle"} size={phone ? 52 : 60} glow={false} reactive label={t("guide.companion")} />
+                  <Companion state={shown.pet ?? "idle"} size={phone ? 52 : 60} glow={false} reactive label={t("guide.companion", { pet: PET_NAME })} />
                 </div>
                 <div className="min-w-0 flex-1 pt-1">
                   {eyebrow ? (
@@ -361,7 +362,7 @@ export function GuidedTour({
             transition={glide}
           >
             <div className="flex items-center gap-3 rounded-full border border-border bg-card py-2 pl-2 pr-5 text-card-foreground shadow-xl">
-              <Companion state="happy" size={44} glow={false} label={t("guide.companion")} />
+              <Companion state="happy" size={44} glow={false} label={t("guide.companion", { pet: PET_NAME })} />
               <span className="text-sm font-medium">{goodbye}</span>
             </div>
           </motion.div>

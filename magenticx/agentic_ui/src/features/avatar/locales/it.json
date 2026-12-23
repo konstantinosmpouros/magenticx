@@ -1,0 +1,104 @@
+{
+  "stage": {
+    "label": "{{name}} nel suo spazio",
+    "no3d": "Questo dispositivo non può mostrare il 3D, quindi ecco un'immagine."
+  },
+  "character": {
+    "label": "Personaggio",
+    "change": "Personaggio: {{name}}. Cambia",
+    "wardrobe": "Guardaroba"
+  },
+  "wardrobe": {
+    "hat": "Cappello",
+    "glasses": "Occhiali",
+    "hats": {
+      "none": "Nessuno",
+      "cap": "Berretto",
+      "beanie": "Cuffia",
+      "top": "Cilindro"
+    },
+    "glassesKinds": {
+      "none": "Nessuno",
+      "round": "Tondi",
+      "sun": "Da sole"
+    }
+  },
+  "space": {
+    "pick": "Luoghi",
+    "build": "Sistema lo spazio",
+    "toNight": "Fai notte",
+    "toDay": "Fai giorno",
+    "names": {
+      "room": "Stanza",
+      "garden": "Giardino",
+      "beach": "Spiaggia",
+      "snow": "Neve",
+      "space": "Spazio",
+      "sea": "Fondale marino",
+      "roof": "Terrazza",
+      "study": "Studio"
+    }
+  },
+  "moves": {
+    "label": "Movimenti",
+    "wave": "Saluta",
+    "yes": "Fa sì con la testa",
+    "no": "Fa no con la testa",
+    "happy": "È felice",
+    "thinking": "Pensa",
+    "sad": "È triste",
+    "dance": "Balla",
+    "sleeping": "Riposa"
+  },
+  "sound": {
+    "on": "I suoni sono attivi",
+    "off": "I suoni sono disattivati"
+  },
+  "build": {
+    "hint": "Tocca per aggiungere, trascina per spostare",
+    "reset": "Ricomincia",
+    "done": "Fatto",
+    "add": "Aggiungi: {{item}}",
+    "turnLeft": "Gira a sinistra",
+    "turnRight": "Gira a destra",
+    "smaller": "Più piccolo",
+    "bigger": "Più grande",
+    "remove": "Rimuovi: {{item}}"
+  },
+  "items": {
+    "pouf": "Pouf",
+    "sofa": "Divano",
+    "lamp": "Lampada",
+    "plant": "Pianta",
+    "radio": "Radio",
+    "ball": "Palla",
+    "bench": "Panchina",
+    "tree": "Albero",
+    "fire": "Falò",
+    "flowers": "Fiori",
+    "log": "Tronco",
+    "palm": "Palma",
+    "umbrella": "Ombrellone",
+    "deckchair": "Sdraio",
+    "castle": "Castello di sabbia",
+    "beachball": "Pallone da spiaggia",
+    "rocket": "Razzo",
+    "flag": "Bandiera",
+    "crystal": "Cristallo",
+    "pine": "Abete",
+    "gift": "Regalo",
+    "igloo": "Igloo",
+    "snowball": "Palla di neve",
+    "sled": "Slitta",
+    "coral": "Corallo",
+    "seaweed": "Alghe",
+    "shell": "Conchiglia",
+    "chest": "Tesoro",
+    "neon": "Insegna luminosa",
+    "telescope": "Telescopio",
+    "bulbs": "Filo di luci",
+    "desk": "Scrivania",
+    "shelf": "Libreria",
+    "armchair": "Poltrona"
+  }
+}

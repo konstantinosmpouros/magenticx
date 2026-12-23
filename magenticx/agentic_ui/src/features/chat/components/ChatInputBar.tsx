@@ -1032,6 +1032,7 @@ export function ChatInputBar(props: ChatInputBarProps) {
                         composerRef={composerSurfaceRef}
                         chipsRef={starterChipsRef}
                         persona={privatePersona}
+                        named
                         className="mx-auto -mb-1 size-20 md:size-36 [@media(max-height:520px)]:hidden"
                       />
 
@@ -1245,6 +1246,18 @@ export function ChatInputBar(props: ChatInputBarProps) {
                             aria-controls={slash?.open ? "slash-command-menu" : undefined}
                             onKeyDown={(e: any) => {
                               if (slash?.onKeyDown(e)) return;
+                              // Esc stops the answer being written, like the Stop button.
+                              // An open menu or dialog has already taken the key for itself.
+                              if (
+                                e.key === "Escape" &&
+                                isStreaming &&
+                                !e.defaultPrevented &&
+                                !e.nativeEvent.isComposing
+                              ) {
+                                e.preventDefault();
+                                handleStopStreaming?.();
+                                return;
+                              }
                               // Backspace with nothing left to delete leaves the agent mode,
                               // as it removes ChatGPT's Deep Research chip.
                               if (

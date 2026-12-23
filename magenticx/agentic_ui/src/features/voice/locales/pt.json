@@ -14,6 +14,11 @@
     "unavailable": "A voz em tempo real não está disponível agora.",
     "hint": "Fale naturalmente. O assistente vai ouvir, pensar e responder em voz alta."
   },
+  "face": {
+    "label": "O que você vê enquanto fala",
+    "voice": "Voz",
+    "avatar": "Avatar"
+  },
   "toasts": {
     "unavailable": {
       "title": "Modo de voz indisponível",

@@ -22,7 +22,7 @@ import { hubLayout, storyStage } from "@/features/auth/lib/welcomeHub";
 import { useViewportHeight } from "@/shared/hooks/useViewportHeight";
 import { useViewportWidth } from "@/shared/hooks/useViewportWidth";
 import { saveWelcomeInterests } from "@/shared/lib/api";
-import { PRODUCT_NAME } from "@/shared/lib/consts";
+import { PET_NAME, PRODUCT_NAME } from "@/shared/lib/consts";
 import { loadSession } from "@/shared/lib/authStorage";
 import type { CompanionState, WelcomeScene } from "@/shared/lib/types";
 import { cn } from "@/shared/lib/utils";
@@ -253,7 +253,7 @@ export default function WelcomeStory() {
       <>
         <p className="max-w-md text-balance text-base leading-relaxed text-white/70 sm:text-lg">
           <Words
-            text={t("welcome.helloBody")}
+            text={t("welcome.helloBody", { pet: PET_NAME })}
             delay={1.5}
           />
         </p>
@@ -529,7 +529,7 @@ export default function WelcomeStory() {
             height: flyFrom.height,
           }}
         >
-          <Companion state="happy" size={flyFrom.width} glow={false} label={t("welcome.companion")} />
+          <Companion state="happy" size={flyFrom.width} glow={false} label={t("welcome.companion", { pet: PET_NAME })} />
         </div>
       ) : null}
     </div>

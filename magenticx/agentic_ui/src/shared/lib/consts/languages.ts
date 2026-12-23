@@ -47,3 +47,6 @@ export function isUiLanguage(value: unknown): value is UiLanguage {
  * JSX text, which the i18n lint ratchet would flag.
  */
 export const PRODUCT_NAME = "magenticX";
+
+/** The platform's own pet, the orb with a face (shared/ui/companion.tsx): a name, never translated. */
+export const PET_NAME = "Orbi";

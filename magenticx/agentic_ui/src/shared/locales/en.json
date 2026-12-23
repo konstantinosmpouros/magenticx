@@ -1,4 +1,7 @@
 {
+  "pet": {
+    "hello": "Hi, I'm {{pet}}!"
+  },
   "actions": {
     "archive": "Archive",
     "back": "Back",
@@ -713,6 +716,10 @@
             "title": "Send message",
             "description": "Send from the main composer or the inline edit textarea."
           },
+          "stop": {
+            "title": "Stop the answer",
+            "description": "Stop the answer being written while the cursor is in the message box. An open menu closes first."
+          },
           "newline": {
             "title": "Insert newline",
             "description": "Insert a newline instead of sending from the main composer or the inline edit textarea."
@@ -751,7 +758,7 @@
         "ui": {
           "escape": {
             "title": "Dismiss active UI",
-            "description": "Close the top-most dialog, menu, panel or preview, or blur the active control. Pages stay open, and inference keeps running."
+            "description": "Close the top-most dialog, menu, panel or preview, or blur the active control. Pages stay open."
           }
         },
         "voice": {

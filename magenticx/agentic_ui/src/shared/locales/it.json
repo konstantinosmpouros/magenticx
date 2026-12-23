@@ -1,4 +1,7 @@
 {
+  "pet": {
+    "hello": "Ciao, sono {{pet}}!"
+  },
   "actions": {
     "archive": "Archivia",
     "back": "Indietro",
@@ -719,6 +722,10 @@
             "title": "Invia messaggio",
             "description": "Invia dall'editor principale o dall'area di modifica in linea."
           },
+          "stop": {
+            "title": "Ferma la risposta",
+            "description": "Ferma la risposta in corso mentre il cursore è nel campo del messaggio. Se c’è un menu aperto, si chiude prima quello."
+          },
           "newline": {
             "title": "Inserisci nuova riga",
             "description": "Inserisci una nuova riga invece di inviare dall'editor principale o dall'area di modifica in linea."
@@ -757,7 +764,7 @@
         "ui": {
           "escape": {
             "title": "Chiudi l'elemento attivo",
-            "description": "Chiudi la finestra, il menu, il pannello o l'anteprima in primo piano, oppure togli il focus dal controllo attivo. Le pagine restano aperte e l'esecuzione continua."
+            "description": "Chiudi la finestra, il menu, il pannello o l'anteprima in primo piano, oppure togli il focus dal controllo attivo. Le pagine restano aperte."
           }
         },
         "voice": {

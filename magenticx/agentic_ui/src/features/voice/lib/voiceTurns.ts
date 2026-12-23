@@ -194,7 +194,7 @@ const SENTENCE_END = /[.!?;…:](?=\s)|\n/g;
 const FIRST_PHRASE_END = /[.!?;…:,](?=\s)|\n/g;
 
 /** Split text at word boundaries into pieces of at most `max` characters. */
-function splitLong(text: string, max: number): string[] {
+export function splitLong(text: string, max: number): string[] {
   const pieces: string[] = [];
   let rest = text.trim();
   while (rest.length > max) {

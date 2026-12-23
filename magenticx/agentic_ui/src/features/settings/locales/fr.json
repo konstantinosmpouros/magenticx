@@ -259,6 +259,7 @@
       "agentPicker": "Choisir un agent",
       "private": "Chat privé",
       "send": "Envoyer",
+      "stop": "Arrêter la réponse",
       "newline": "Nouvelle ligne",
       "approvals": "Changer d’approbation"
     },

@@ -246,6 +246,7 @@
       "agentPicker": "Pick an agent",
       "private": "Private chat",
       "send": "Send",
+      "stop": "Stop the answer",
       "newline": "New line",
       "approvals": "Switch approvals"
     },

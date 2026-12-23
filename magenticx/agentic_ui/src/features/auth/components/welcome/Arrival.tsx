@@ -5,6 +5,7 @@ import { motion, useReducedMotion } from "framer-motion";
 import { useTranslation } from "react-i18next";
 
 import type { CompanionState } from "@/shared/lib/types";
+import { PET_NAME } from "@/shared/lib/consts";
 import { Companion } from "@/shared/ui/companion";
 
 /** How long the arriving star falls before the pet appears. */
@@ -53,7 +54,7 @@ export function Arrival({ size, state }: { size: number; state: CompanionState }
         animate={landed ? { scale: 1, opacity: 1 } : { scale: 0.15, opacity: 0 }}
         transition={{ type: "spring", stiffness: 220, damping: 14 }}
       >
-        <Companion state={landed ? state : "waking"} size={size} glow reactive label={t("welcome.companion")} />
+        <Companion state={landed ? state : "waking"} size={size} glow reactive label={t("welcome.companion", { pet: PET_NAME })} />
       </motion.div>
     </div>
   );
