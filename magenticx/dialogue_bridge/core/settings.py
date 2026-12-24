@@ -1309,7 +1309,8 @@ class McpSettings(BaseSettings):
     @classmethod
     def _load_oauth_clients(cls, value: object) -> object:
         """``MCP_OAUTH_CLIENTS`` (or its ``_FILE``) as a JSON object; empty when unset."""
-        if isinstance(value, dict):
+        # An empty object is only the field's default: the file still has to be looked at.
+        if isinstance(value, dict) and value:
             return value
         raw = value if isinstance(value, str) and value.strip() else _resolve_file_backed_secret("MCP_OAUTH_CLIENTS")
         if not raw:
