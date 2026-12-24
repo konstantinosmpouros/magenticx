@@ -50,7 +50,7 @@ export async function fetchAttachmentBlob({
   });
 }
 
-export function getAttachmentPreviewUrl({
+function getAttachmentPreviewUrl({
   userId,
   conversationId,
   messageId,
@@ -178,7 +178,7 @@ export async function fetchDocxPreviewToken({
   });
 }
 
-export type ListUserFilesParams = {
+type ListUserFilesParams = {
   kind?: UserFileKind | null;
   type?: UserFileType | null;
   q?: string | null;

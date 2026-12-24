@@ -68,19 +68,16 @@ def require_internal_caller(request: Request) -> None:
         )
 
 
-def internal_service_headers(
-    request_id: str | None = None, session_id: str | None = None, user_id: str | None = None
-) -> dict[str, str]:
+def internal_service_headers(request_id: str | None = None, user_id: str | None = None) -> dict[str, str]:
     headers: dict[str, str] = {
         TRUSTED_PROXY_HEADER_NAME: settings.proxy.internal_secret.get_secret_value(),
     }
     if request_id:
         headers["X-Request-ID"] = request_id
     # Forward the RAW session/user ids so every internal hop logs them identically
-    # and they correlate with the database. Auto-derived from the request context
-    # when the caller omits them, so all hops carry them — not just inference.
-    if session_id is None:
-        session_id = get_context().get("session_id")
+    # and they correlate with the database. Both come from the request context
+    # (the user id unless the caller passes it), so all hops carry them.
+    session_id = get_context().get("session_id")
     if session_id and session_id != "no-session":
         headers["X-Session-Id"] = session_id
     if user_id is None:

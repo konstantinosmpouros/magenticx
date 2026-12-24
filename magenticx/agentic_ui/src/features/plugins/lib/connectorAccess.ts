@@ -12,7 +12,7 @@ export const accountLabel = (server: McpServer, state: string): string =>
   [server.oauth?.account || state, server.oauth?.access ? accessLabel(server.oauth.access) : null].filter(Boolean).join(" · ");
 
 /** How a tool is treated: our rule where we reviewed it, else what its server says it does. */
-export const ruleOf = (tool: McpServerTool): McpToolRule => tool.rule ?? (changesData(tool) ? "write" : "read");
+const ruleOf = (tool: McpServerTool): McpToolRule => tool.rule ?? (changesData(tool) ? "write" : "read");
 
 /** The tools an access level covers: read only leaves out everything that changes something. */
 export const toolsFor = (tools: readonly McpServerTool[], access: ConnectorAccess | null): McpServerTool[] =>

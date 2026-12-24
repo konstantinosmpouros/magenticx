@@ -48,7 +48,7 @@ export function isTaskSettled(status: AsyncTaskStatus): boolean {
 }
 
 /** The run-terminal status a settled task's timeline is closed with. */
-export function taskTerminalStatus(status: AsyncTaskStatus): TimelineTerminalStatus | null {
+function taskTerminalStatus(status: AsyncTaskStatus): TimelineTerminalStatus | null {
   if (status === "success") return "completed";
   if (status === "error") return "failed";
   if (status === "cancelled") return "cancelled";

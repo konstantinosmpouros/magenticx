@@ -3,7 +3,7 @@ import { subagentBlockToItem } from "@/features/inference";
 import type { SubagentBlock, SubagentItem, SubagentRunStatus } from "@/shared/lib/types";
 import { SubagentCard } from "./SubagentContainer";
 
-export type SubagentTreeCardProps = {
+type SubagentTreeCardProps = {
   block: SubagentBlock;
   index: number;
   /** The block's own sub-agents (`subagentTree(timeline).childrenOf`). */

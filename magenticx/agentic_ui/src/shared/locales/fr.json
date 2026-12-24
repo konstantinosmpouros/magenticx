@@ -7,12 +7,10 @@
     "back": "Retour",
     "cancel": "Annuler",
     "close": "Fermer",
-    "confirm": "Confirmer",
     "copy": "Copier",
     "delete": "Supprimer",
     "done": "Terminé",
     "edit": "Modifier",
-    "more": "Plus",
     "open": "Ouvrir",
     "pin": "Épingler",
     "remove": "Retirer",
@@ -20,11 +18,9 @@
     "report": "Signaler",
     "retry": "Réessayer",
     "save": "Enregistrer",
-    "search": "Rechercher",
     "unpin": "Désépingler"
   },
   "status": {
-    "beta": "Bêta",
     "loading": "Chargement...",
     "loadingShort": "Chargement"
   },
@@ -670,23 +666,11 @@
     },
     "shortcuts": {
       "or": " ou ",
-      "categories": {
-        "Workspace": "Espace de travail",
-        "Chat": "Chat",
-        "Composer": "Zone de saisie",
-        "Dismiss": "Fermer"
-      },
-      "scopes": {
-        "Global": "Global",
-        "Contextual": "Contextuel",
-        "Composer": "Zone de saisie"
-      },
       "items": {
         "sidebar": {
           "toggle": {
             "title": "Afficher/masquer la barre latérale",
-            "description": "Ouvrir ou replier la barre latérale principale des conversations.",
-            "note": "Dans Firefox, Alt+B ouvre aussi le menu Marque-pages."
+            "description": "Ouvrir ou replier la barre latérale principale des conversations."
           }
         },
         "chat": {
@@ -738,8 +722,7 @@
         "attachments": {
           "open": {
             "title": "Ouvrir le sélecteur de fichiers",
-            "description": "Ouvrir l’explorateur de fichiers pour joindre des fichiers et des photos.",
-            "note": "Uniquement lorsque la zone de message du chat est à l’écran ; ailleurs, Ctrl+U appartient au navigateur."
+            "description": "Ouvrir l’explorateur de fichiers pour joindre des fichiers et des photos."
           }
         },
         "dictation": {
@@ -757,8 +740,7 @@
         "private": {
           "toggle": {
             "title": "Activer/désactiver le mode privé",
-            "description": "Activer ou désactiver le mode chat privé lorsque le fil actuel le permet.",
-            "note": "Disponible uniquement lorsque l’interrupteur privé est visible."
+            "description": "Activer ou désactiver le mode chat privé lorsque le fil actuel le permet."
           }
         },
         "ui": {

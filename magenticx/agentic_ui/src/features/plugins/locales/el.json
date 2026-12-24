@@ -29,7 +29,6 @@
     "clear": "Διαγραφή"
   },
   "server": {
-    "checked": "Ελέγχθηκε {{when}}",
     "remoteDescription": "Ένας απομακρυσμένος διακομιστής MCP που προσθέσατε με τη διεύθυνση URL του.",
     "auth": {
       "oauth": "Σύνδεση OAuth",
@@ -431,8 +430,6 @@
     "addAndSignIn": "Προσθήκη και σύνδεση"
   },
   "states": {
-    "loadingServers": "Φόρτωση διακομιστών MCP",
-    "servers": "Διακομιστές MCP",
     "loadingJson": "Φόρτωση του mcp.json",
     "loadFailed": "Δεν ήταν δυνατή η φόρτωση των διακομιστών MCP."
   },

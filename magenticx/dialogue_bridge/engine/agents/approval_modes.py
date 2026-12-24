@@ -20,16 +20,14 @@ A conversation runs in one of four modes, most careful first:
 """
 from __future__ import annotations
 
-import asyncio
 import json
 from typing import Any, Mapping, Optional
 
-import redis.asyncio as aioredis
 from redis.exceptions import RedisError
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from core.cache import create_redis_client
+from core.cache import LazyRedis
 from core.database import AgentTable, ConversationTable, ScheduledTaskTable, UserPreferencesTable
 from core.logging import get_logger
 from engine.agents import tool_prefs as agent_tool_prefs
@@ -55,24 +53,12 @@ def redis_key(conversation_id: str) -> str:
     return f"approval:{conversation_id}"
 
 
-class LiveApprovalPolicy:
+class LiveApprovalPolicy(LazyRedis):
     """The ``approval:{conversation_id}`` keys. Every method is best effort and never raises.
 
     A holder with a lazily opened client, like the steering doorbell, so tests
     point it at their in-process Redis the same way.
     """
-
-    def __init__(self) -> None:
-        self._client: aioredis.Redis | None = None
-        self._lock = asyncio.Lock()
-
-    async def _get_client(self) -> aioredis.Redis:
-        if self._client is not None:
-            return self._client
-        async with self._lock:
-            if self._client is None:
-                self._client = create_redis_client()
-        return self._client
 
     async def publish(
         self, conversation_id: str, mode: str, gates: Optional[Mapping[str, bool]] = None

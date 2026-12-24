@@ -131,7 +131,7 @@ export async function cancelInferenceRun(userId: string, runId: string): Promise
   return transformInferenceRun(data);
 }
 
-export type ResumeActionDecision = {
+type ResumeActionDecision = {
   decision: "approve" | "reject";
   reason?: string;
 };

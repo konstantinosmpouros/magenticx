@@ -58,7 +58,6 @@ USER = "u-1"
 CONVERSATION = "c-1"
 BRANCH = "branch-1"
 SLUG = "async-tree-test"
-SETTLED = {"success", "error", "cancelled"}
 
 
 # ---------------------------------------------------------------------------

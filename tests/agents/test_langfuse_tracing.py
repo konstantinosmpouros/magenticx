@@ -103,7 +103,7 @@ def test_init_without_configuration_stays_off(lf, agents_service, monkeypatch):
     _configure(agents_service.settings_module.settings, url="")
     monkeypatch.setattr(lf, "Langfuse", pytest.fail)  # must never be constructed
     lf.init_langfuse()
-    assert not lf.tracing_enabled()
+    assert lf._client is None
 
 
 def test_a_client_that_cannot_start_leaves_tracing_off(lf, agents_service, monkeypatch):
@@ -114,12 +114,12 @@ def test_a_client_that_cannot_start_leaves_tracing_off(lf, agents_service, monke
 
     monkeypatch.setattr(lf, "Langfuse", _boom)
     lf.init_langfuse()
-    assert not lf.tracing_enabled()
+    assert lf._client is None
 
 
 def test_shutdown_without_a_client_is_a_no_op(lf):
     lf.shutdown_langfuse()
-    assert not lf.tracing_enabled()
+    assert lf._client is None
 
 
 # ---------------------------------------------------------------------------
@@ -258,7 +258,7 @@ async def test_an_unreachable_langfuse_never_fails_or_blocks_a_run(lf, agents_se
     settings.langfuse.timeout_seconds = 1
     lf.init_langfuse()
     try:
-        assert lf.tracing_enabled()
+        assert lf._client is not None
         model = FakeListChatModel(responses=["fine"])
         config = lf.trace_run_config({}, kind="chat", name="probe", session_id="c1", user_id="u1")
         started = time.monotonic()
@@ -269,11 +269,11 @@ async def test_an_unreachable_langfuse_never_fails_or_blocks_a_run(lf, agents_se
         started = time.monotonic()
         lf.shutdown_langfuse()
         assert time.monotonic() - started < 30  # the flush is bounded
-    assert not lf.tracing_enabled()
+    assert lf._client is None
 
 
 def test_shutdown_survives_a_failing_flush(lf, monkeypatch):
     client = types.SimpleNamespace(shutdown=lambda: (_ for _ in ()).throw(RuntimeError("export failed")))
     monkeypatch.setattr(lf, "_client", client)
     lf.shutdown_langfuse()
-    assert not lf.tracing_enabled()
+    assert lf._client is None

@@ -257,7 +257,7 @@ def require_multi_account() -> None:
         )
 
 
-def account_summary(user: UserTable, *, current: bool, expired: bool = False) -> AccountSummary:
+def account_summary(user: UserTable, *, current: bool) -> AccountSummary:
     return AccountSummary(
         id=user.id,
         username=user.username,
@@ -267,7 +267,6 @@ def account_summary(user: UserTable, *, current: bool, expired: bool = False) ->
         avatar_updated_at=getattr(user, "avatar_updated_at", None),
         is_active=user.is_active,
         current=current,
-        expired=expired,
     )
 
 

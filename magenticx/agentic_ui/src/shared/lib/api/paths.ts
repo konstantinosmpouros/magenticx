@@ -6,7 +6,7 @@
  * which is what would create an import cycle through the folder barrel.
  */
 
-export const API_BASE_PATH = "/api/v1";
+const API_BASE_PATH = "/api/v1";
 export const AUTH_BASE_PATH = `${API_BASE_PATH}/auth`;
 export const CATALOG_BASE_PATH = `${API_BASE_PATH}/catalog`;
 export const AGENTS_BASE_PATH = `${API_BASE_PATH}/agents`;

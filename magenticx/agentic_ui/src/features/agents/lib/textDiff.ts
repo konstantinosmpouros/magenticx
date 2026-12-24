@@ -9,7 +9,7 @@
  * instead of freezing the tab.
  */
 
-export type DiffLineKind = "same" | "added" | "removed";
+type DiffLineKind = "same" | "added" | "removed";
 
 export type DiffLine = {
   kind: DiffLineKind;
@@ -20,17 +20,17 @@ export type DiffLine = {
   newNo?: number;
 };
 
-export type TextDiff =
+type TextDiff =
   { tooLarge: true } | { tooLarge: false; lines: DiffLine[]; added: number; removed: number };
 
 /** A run of unchanged lines folded away, or one line to show. */
-export type DiffSegment = { type: "line"; line: DiffLine } | { type: "skip"; count: number };
+type DiffSegment = { type: "line"; line: DiffLine } | { type: "skip"; count: number };
 
 /** The most LCS table cells (changed old lines × changed new lines) we compute. */
-export const MAX_DIFF_CELLS = 1_000_000;
+const MAX_DIFF_CELLS = 1_000_000;
 
 /** Unchanged lines kept on each side of a change when the rest is collapsed. */
-export const DIFF_CONTEXT = 3;
+const DIFF_CONTEXT = 3;
 
 /**
  * A text as lines. CRLF and lone CR are read as LF, and one trailing newline

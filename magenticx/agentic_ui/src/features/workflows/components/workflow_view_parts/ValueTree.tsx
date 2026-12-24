@@ -63,7 +63,7 @@ function LongText({ text }: { text: string }) {
 }
 
 /** One plain value, by its type. */
-export function TreeLeaf({ value }: { value: unknown }) {
+function TreeLeaf({ value }: { value: unknown }) {
   if (value === null || value === undefined) {
     // eslint-disable-next-line no-restricted-syntax -- the JSON literal, not UI copy
     return <span className="font-mono text-xs italic leading-5 text-muted-foreground/80">null</span>;

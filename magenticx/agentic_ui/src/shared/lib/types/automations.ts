@@ -76,7 +76,6 @@ export type AutomationSort = "next_run" | "newest" | "name";
 export type AutomationTemplate = {
   id: string;
   kind: AutomationKind;
-  icon: LucideIcon;
   label: string;
   /** One-liner for the card. */
   description: string;
@@ -87,7 +86,6 @@ export type AutomationTemplate = {
   /** Human cadence, e.g. "Daily at 8:00 AM". */
   scheduleLabel: string;
   targetMode: TaskTargetMode;
-  category: string;
 };
 
 /** The colour family of an Automations row's status chip (semantic tokens, mapped in the row). */

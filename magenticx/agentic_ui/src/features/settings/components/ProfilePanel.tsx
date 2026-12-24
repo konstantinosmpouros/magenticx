@@ -312,7 +312,7 @@ export default function ProfilePanel({
                     ) : null}
 
                     {normalizedActiveTab === "account" ? (
-                      <AccountTab user={user} userPreferences={userPreferences} />
+                      <AccountTab user={user} />
                     ) : null}
 
                     {normalizedActiveTab === "data-controls" ? (

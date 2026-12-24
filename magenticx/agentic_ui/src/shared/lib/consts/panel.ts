@@ -7,7 +7,6 @@
  * Import this leaf directly (`@/shared/lib/consts/panel`): the names are short
  * and generic, so they stay out of the `consts` barrel.
  */
-import { cn } from "../utils";
 
 /** The app's text input. */
 export const INPUT =
@@ -21,25 +20,14 @@ export const SMALL_BUTTON =
 export const ICON_BUTTON =
   "flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-[hsl(var(--hover-surface))] hover:text-foreground focus-ring [@media(pointer:coarse)]:size-11";
 
-/** A multi-line or chip field in the input's look. */
-export const FIELD_BOX = cn(
-  INPUT,
-  "min-h-9 focus-within:border-primary/50 focus-within:ring-2 focus-within:ring-primary/25",
-);
-
 /** A panel header's close / back button (an invisible 44px hit area on touch screens). */
 export const PANEL_ICON_BUTTON =
   "touch-hit relative flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-[hsl(var(--hover-surface))] hover:text-foreground focus-ring";
 
 export const BTN_PRIMARY =
   "inline-flex h-9 items-center justify-center gap-1.5 rounded-xl bg-primary px-3.5 text-[13px] font-medium text-primary-foreground transition-colors hover:bg-primary/90 focus-ring disabled:pointer-events-none disabled:opacity-50";
-export const BTN_SECONDARY =
-  "inline-flex h-9 items-center justify-center gap-1.5 rounded-xl border border-border/70 bg-background/70 px-3.5 text-[13px] font-medium text-foreground transition-colors hover:bg-[hsl(var(--hover-surface))] focus-ring disabled:pointer-events-none disabled:opacity-50";
 export const BTN_GHOST =
   "inline-flex h-8 items-center justify-center gap-1.5 rounded-lg px-2.5 text-[13px] font-medium text-muted-foreground transition-colors hover:bg-[hsl(var(--hover-surface))] hover:text-foreground focus-ring";
-
-/** A plain list inside a row (arguments, results): hairlines, no box. */
-export const PLAIN_LIST = "divide-y divide-border/40";
 
 /**
  * The light scrim behind the pattern's centre panel and sheets: the canvas

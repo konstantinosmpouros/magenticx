@@ -58,7 +58,6 @@ from harness.conversation_files.paths import (
 logger = get_logger(__name__)
 
 _MAX_TITLE = 120
-_MAX_SUMMARY = 300
 
 
 class _PresentArtifactArgs(BaseModel):

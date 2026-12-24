@@ -74,7 +74,6 @@ def test_run_start_with_writer_returns_none(agents_service):
 @pytest.mark.parametrize(
     "method, kwargs, expected",
     [
-        ("run_end", {"thread_id": "t2", "run_id": "r2"}, {"type": "RUN_FINISHED", "threadId": "t2", "runId": "r2"}),
         ("thinking_start", {}, {"type": "THINKING_START"}),
         ("thinking_end", {}, {"type": "THINKING_END"}),
         ("response_start", {"message_id": "m1"}, {"type": "TEXT_MESSAGE_START", "messageId": "m1"}),

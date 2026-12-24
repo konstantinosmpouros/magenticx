@@ -16,7 +16,7 @@ import {
 } from "@/shared/lib/shortcuts";
 import type { ConnectorSwitch, ComposerMenuItem, ComposerModeToggle, SlashCommand } from "@/shared/lib/types";
 
-export type ComposerMenuOptions = {
+type ComposerMenuOptions = {
   /** The composer's translator: the rows are built at render, in the language on screen. */
   t: TFunction<"chat">;
   platform: ShortcutPlatform;

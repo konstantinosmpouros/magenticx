@@ -9,7 +9,7 @@
  */
 
 /** The folding sections: the chat lists, and the Get started card's lesson list. */
-export type SidebarSection = "workflows" | "pinned" | "chats" | "getStarted";
+type SidebarSection = "workflows" | "pinned" | "chats" | "getStarted";
 
 const sectionKey = (section: SidebarSection) => `mx_sidebar_${section}_open`;
 

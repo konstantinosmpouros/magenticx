@@ -19,7 +19,7 @@ import { i18n } from "../i18n";
 
 export type UsageRange = "7d" | "30d" | "90d" | "all";
 export type UsageConversationSort = "tokens" | "recent" | "context";
-export type UsageAgentKindFilter = "all" | "platform" | "custom" | "deleted";
+type UsageAgentKindFilter = "all" | "platform" | "custom" | "deleted";
 
 const userBase = (userId: string) => `${USAGE_BASE_PATH}/${encodeURIComponent(userId)}`;
 

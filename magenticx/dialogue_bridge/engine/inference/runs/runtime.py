@@ -7,12 +7,9 @@ import time
 from copy import deepcopy
 from typing import Any
 from core.settings import settings
-from core.logging import get_logger
 from engine.inference.output_capture import DOCUMENT_SUFFIX, OUTPUT_PREFIX, SOURCE_PATH_MAX_CHARS
 from schema.base import CONTEXT_PARTS
 from utils.pricing import call_cost_micros
-
-logger = get_logger(__name__)
 
 
 def _as_int(value: Any) -> int:

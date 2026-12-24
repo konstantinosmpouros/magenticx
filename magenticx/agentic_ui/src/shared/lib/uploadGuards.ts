@@ -1,5 +1,5 @@
-export const MAX_SINGLE_FILE_MB = 25;
-export const MAX_TOTAL_FILES_MB = 25;
+const MAX_SINGLE_FILE_MB = 25;
+const MAX_TOTAL_FILES_MB = 25;
 export const PROXY_LIMIT_MB = 50; // must match nginx client_max_body_size
 const B = 1024 * 1024;
 const inflateBase64 = (bytes: number) => Math.ceil((bytes * 4) / 3);

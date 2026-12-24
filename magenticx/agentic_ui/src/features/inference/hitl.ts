@@ -1,8 +1,6 @@
 import type {
   AskUserAnswer,
   AskUserQuestion,
-  ParsedHitlAction,
-  ParsedHitlRequest,
 } from "@/shared/lib/types";
 
 import { AskUserAnswerSchema, AskUserPayloadSchema, AskUserQuestionSchema } from "./agui";
@@ -56,42 +54,13 @@ export const hitlActionRequests = (content: unknown): HitlActionRequest[] => {
   return Array.isArray(requests) ? requests.map(readActionRequest) : [];
 };
 
-const toParsedAction = ({ toolName, args, description }: HitlActionRequest): ParsedHitlAction => {
-  let argsText: string | undefined;
-  if (args !== undefined && args !== null) {
-    try {
-      argsText = typeof args === "string" ? args : JSON.stringify(args, null, 2);
-    } catch {
-      argsText = String(args);
-    }
-  }
-  return { toolName, description, argsText };
-};
-
-// Parse a LangChain HITL interrupt payload into its parts. `raw` always carries
-// the full payload. The approval UI presents actions through
-// `features/chat/lib/approvalPresentation.ts`; this shape serves the timeline,
-// which only needs each action's tool name.
-export const parseHitlInterrupt = (content: unknown): ParsedHitlRequest => {
-  let raw: string;
-  try {
-    raw = typeof content === "string" ? content : JSON.stringify(content, null, 2);
-  } catch {
-    raw = String(content);
-  }
-  const requests = hitlActionRequests(content);
-  if (requests.length === 0) return { actions: [], requestCount: 0, raw };
-  const actions = requests.map(toParsedAction);
-  return { ...actions[0], actions, requestCount: requests.length, raw };
-};
-
 // ------------------------------------------------------
 // ask_user — the agent's clarifying questions
 // ------------------------------------------------------
 
 /** At most this many questions (Deep research asks up to 3 of its own plus depth and format, plan 06), and this many suggested answers per question. */
-export const ASK_USER_MAX_QUESTIONS = 5;
-export const ASK_USER_MAX_OPTIONS = 6;
+const ASK_USER_MAX_QUESTIONS = 5;
+const ASK_USER_MAX_OPTIONS = 6;
 
 // The interrupt's value: `content` is the wrapped interrupt {id, value}, or the
 // value itself.

@@ -2126,15 +2126,6 @@ def identity_clause(identity: AuthIdentity):
     return exact
 
 
-def identity_matches(user: UserTable, identity: AuthIdentity) -> bool:
-    """Whether ``identity`` is ``user``'s own (primary) identity (same rule as ``identity_clause``)."""
-    if user.oidc_subject != identity.subject:
-        return False
-    if user.oidc_issuer is None:
-        return identity.provider == "entra"
-    return user.oidc_issuer == identity.issuer
-
-
 async def linked_identity(session: AsyncSession, identity: AuthIdentity) -> UserIdentityTable | None:
     """The linked sign-in method ``identity`` is, if any (by ``(issuer, subject)``)."""
     return await session.scalar(

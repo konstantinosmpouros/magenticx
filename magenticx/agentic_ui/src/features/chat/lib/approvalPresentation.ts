@@ -84,7 +84,7 @@ const isPrimitive = (value: unknown): value is string | number | boolean =>
  * One argument as a field: short values inline, long text as a block, nested
  * data as JSON. `null` for an empty value — an unset option says nothing.
  */
-export const argField = (key: string, value: unknown): ApprovalField | null => {
+const argField = (key: string, value: unknown): ApprovalField | null => {
   if (isEmpty(value)) return null;
   const label = humaniseName(key);
   if (typeof value === "string") {
@@ -289,7 +289,7 @@ export const presentInterrupt = (content: unknown): ApprovalSummary[] => {
  * an interrupt: "Asked: <first question>", each question (with its suggested
  * answers) as a field. The questions themselves are asked by AskUserTakeover.
  */
-export const presentAskUser = (content: unknown): ApprovalSummary => {
+const presentAskUser = (content: unknown): ApprovalSummary => {
   const questions = askUserQuestions(content);
   if (!questions.length) return { title: i18n.t("chat:approvalSummary.askedQuestion"), fields: [] };
   const asked = i18n.t("chat:approvalSummary.asked", { question: clip(questions[0].question, 80) });

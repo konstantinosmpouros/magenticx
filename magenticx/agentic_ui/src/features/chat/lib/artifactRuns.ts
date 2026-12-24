@@ -7,7 +7,7 @@
  */
 import type { TimelineBlock } from "@/shared/lib/types";
 
-export type BlockRun<T> = { kind: "artifacts"; items: T[] } | { kind: "single"; item: T };
+type BlockRun<T> = { kind: "artifacts"; items: T[] } | { kind: "single"; item: T };
 
 export function artifactRuns<T>(items: readonly T[], blockOf: (item: T) => Pick<TimelineBlock, "kind">): BlockRun<T>[] {
   const runs: BlockRun<T>[] = [];

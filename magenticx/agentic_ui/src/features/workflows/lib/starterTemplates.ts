@@ -368,7 +368,7 @@ function starterText(path: string, fallback: string): string {
  * Prompts and tool arguments stay as written: they are the model's
  * instructions, which the user edits. Called at render, never at load.
  */
-export function localizeWorkflowTemplate(template: WorkflowStarterTemplate): WorkflowStarterTemplate {
+function localizeWorkflowTemplate(template: WorkflowStarterTemplate): WorkflowStarterTemplate {
   const id = template.id;
   const spec = structuredClone(template.spec);
   return {

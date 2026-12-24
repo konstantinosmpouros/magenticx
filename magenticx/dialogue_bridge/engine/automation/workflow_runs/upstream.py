@@ -88,13 +88,6 @@ async def leg_inputs(
     return LegInputs(headers=headers, agent_steps=agents.targets)
 
 
-async def leg_provider_headers(
-    user_id: str, workflow_id: str, version_no: int | None, run_id: str, *, snapshot_id: str | None = None
-) -> dict[str, str]:
-    """The provider headers for one leg of a workflow run (:func:`leg_inputs`), or ``{}``."""
-    return (await leg_inputs(user_id, workflow_id, version_no, run_id, snapshot_id=snapshot_id)).headers
-
-
 async def _read_stream(
     body: dict[str, Any], user_id: str, queue: asyncio.Queue[Any], provider_headers: dict[str, str] | None = None
 ) -> None:

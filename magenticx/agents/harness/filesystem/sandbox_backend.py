@@ -72,7 +72,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from core.logging import get_logger
 from core.security.internal_trust import internal_service_headers
-from core.security.tls import get_httpx_client_cert, get_httpx_verify
+from core.security.tls import get_httpx_verify
 from core.http.peers import PeerClient, peer_client
 from core.settings import settings
 from harness.conversation_files import ConversationFiles, ConversationFilesBackend, InputsUnavailable
@@ -363,7 +363,6 @@ class RemoteSandboxBackend(BranchScratchBackend, SandboxBackendProtocol):
             with httpx.Client(
                 timeout=http_timeout,
                 verify=get_httpx_verify(),
-                cert=get_httpx_client_cert(),
                 transport=self._transport,
             ) as client:
                 response = client.post(self._exec_url, json=payload, headers=self._headers())

@@ -22,15 +22,13 @@ it, and the trial start imports the run module.
 """
 from __future__ import annotations
 
-import asyncio
 import json
 from dataclasses import dataclass, field
 from typing import Any
 
-from redis import asyncio as aioredis
 from redis.exceptions import RedisError
 
-from core.cache import create_redis_client
+from core.cache import LazyRedis
 from core.logging import get_logger
 from core.settings import settings
 
@@ -170,20 +168,8 @@ def overlay_tools(tool_config: dict[str, Any], tools: dict[str, bool]) -> dict[s
     return {**tool_config, "enabled": sorted(enabled), "disabled": sorted(disabled)}
 
 
-class TrialDraftStore:
+class TrialDraftStore(LazyRedis):
     """``trial:draft:{run_id}`` on one lazily created client."""
-
-    def __init__(self) -> None:
-        self._client: aioredis.Redis | None = None
-        self._guard = asyncio.Lock()
-
-    async def _get_client(self) -> aioredis.Redis:
-        if self._client is not None:
-            return self._client
-        async with self._guard:
-            if self._client is None:
-                self._client = create_redis_client()
-        return self._client
 
     async def put(self, run_id: str, draft: TrialDraft) -> None:
         """Stash the draft for the run. Redis errors propagate: a trial run

@@ -44,8 +44,8 @@ def _width_array(font: _UnicodeFont, cids: list[int]) -> str:
     return " ".join(f"{cid} [{font.width_for_cid(cid)}]" for cid in cids)
 
 
-def _stream_object(data: bytes, extra: bytes = b"") -> bytes:
-    return b"<< /Length " + str(len(data)).encode("ascii") + extra + b" >>\nstream\n" + data + b"\nendstream"
+def _stream_object(data: bytes) -> bytes:
+    return b"<< /Length " + str(len(data)).encode("ascii") + b" >>\nstream\n" + data + b"\nendstream"
 
 
 def _build_pdf(

@@ -24,7 +24,7 @@ import { HEADER_HANDLE_TOP, NODE_CARD, branchHandleTop } from "./nodeCard";
 export type LayoutPoint = { x: number; y: number };
 export type LayoutBox = LayoutPoint & { width: number; height: number };
 
-export type WorkflowLayout = {
+type WorkflowLayout = {
   positions: Record<string, LayoutPoint>;
   /** Ids of the edges that close a loop (drawn as an arc under the cards). */
   backEdges: Set<string>;
@@ -111,7 +111,6 @@ type Ranked = {
   columns: string[][];
   rank: Map<string, number>;
   incoming: Map<string, LayoutEdge[]>;
-  outgoing: Map<string, LayoutEdge[]>;
   backEdges: Set<string>;
 };
 
@@ -193,7 +192,7 @@ function rankAndOrder(
   }
   // End going forward, so each column follows the branch order of the one before.
   forwardSweep();
-  return { columns, rank, incoming, outgoing, backEdges };
+  return { columns, rank, incoming, backEdges };
 }
 
 const mean = (values: number[]) =>
@@ -260,7 +259,7 @@ export const LAYOUT_GAP_TB = { x: 24, y: 64 } as const;
  */
 export const TB_MAX_WIDTH = 430;
 
-export type WorkflowLayoutTB = WorkflowLayout & {
+type WorkflowLayoutTB = WorkflowLayout & {
   /** Each card's width (a crowded row narrows its cards to fit `maxWidth`). */
   widths: Record<string, number>;
 };
@@ -617,7 +616,7 @@ export const cardHandleTop = (branches: ReadonlyArray<string>, branch: string | 
 };
 
 /** How far a back-edge's arc swings out past its two handles before turning (px). */
-export const BACK_EDGE_SWING = 56;
+const BACK_EDGE_SWING = 56;
 
 /**
  * A back-edge's path: out of the source's right handle, round and down under

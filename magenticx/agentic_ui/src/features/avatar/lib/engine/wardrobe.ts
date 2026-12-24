@@ -8,8 +8,8 @@ import { accent, ball, group, lathe, pill, put, ring, rod, skin, tube } from "./
 
 export const HATS = ["none", "cap", "beanie", "top"] as const;
 export const GLASSES = ["none", "round", "sun"] as const;
-export type HatId = (typeof HATS)[number];
-export type GlassesId = (typeof GLASSES)[number];
+type HatId = (typeof HATS)[number];
+type GlassesId = (typeof GLASSES)[number];
 export type Look = { hat: HatId; glasses: GlassesId };
 export const PLAIN: Look = { hat: "none", glasses: "none" };
 

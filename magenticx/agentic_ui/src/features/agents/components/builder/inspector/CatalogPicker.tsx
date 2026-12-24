@@ -23,7 +23,7 @@ import { SMALL_BUTTON } from "@/shared/lib/consts/panel";
  * added shows a check and can be picked again to take it off.
  */
 
-export type PickerItem = {
+type PickerItem = {
   key: string;
   title: string;
   subtitle?: string;
@@ -32,7 +32,7 @@ export type PickerItem = {
   badge?: ReactNode;
 };
 
-export type PickerGroup = { heading: string; items: PickerItem[] };
+type PickerGroup = { heading: string; items: PickerItem[] };
 
 export function CatalogPicker({
   label,

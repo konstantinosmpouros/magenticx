@@ -57,7 +57,7 @@ export function pdfDocumentParams(data: Uint8Array): DocumentInitParameters {
 }
 
 /** An opened PDF and the way to let it go (stops the worker's parse too). */
-export type PdfHandle = {
+type PdfHandle = {
   promise: Promise<PDFDocumentProxy>;
   destroy: () => void;
 };

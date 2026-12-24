@@ -8,7 +8,7 @@ error mapping run without a network call.
 The file-backend ciphertext format and AAD are shared byte for byte with the
 agents and rag_service copies of ``core.vendors.keys``; the interop tests pin
 them, and ``test_vendor_keys_copies`` keeps the three copies identical. The
-Azure backend has its own module, ``test_azure_keys``.
+Azure backend has its own module, ``test_vendor_azure``.
 """
 from __future__ import annotations
 

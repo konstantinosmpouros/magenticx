@@ -45,7 +45,7 @@ sequenceDiagram
 
     EP->>EP: take_mcp_access() — the bundle out of the request
     alt MCP on
-        EP->>MCP: open_mcp_sessions(bundle) — one session per server, in parallel
+        EP->>MCP: open_mcp_sessions(bundle, owner, can_ask) — one session per server, in parallel
         MCP-->>EP: each server's tools (a failed server costs only its own)
     else MCP off (MCP_GATEWAY_URL empty)
         Note over EP: no tools, no connection — the run goes on with the agent's own tools
@@ -115,7 +115,7 @@ The constructor then reads the rest of the run off `self.context`:
 
 ### Tool Attachment
 
-`attach_tools(live_tools)` is called once per request after the run's MCP sessions open (`open_mcp_sessions(bundle)`, one per server of the run's MCP access bundle; an empty list when MCP is off, and a server that can't be reached costs only its own tools — the run is never failed for lack of MCP):
+`attach_tools(live_tools)` is called once per request after the run's MCP sessions open (`open_mcp_sessions(bundle, owner=…, can_ask=…)`, one per server of the run's MCP access bundle; an empty list when MCP is off, and a server that can't be reached costs only its own tools — the run is never failed for lack of MCP):
 
 1. `_filter_live_tools(live_tools)` — keeps only tools whose cache key is in `(config_tool_names ∪ tool_config.enabled) − tool_config.disabled`. Logs a WARNING (`agent_tools_missing`) for any configured key that has no matching live tool — unless MCP is off on the deployment, where it returns `[]` with one INFO `agent_tools_mcp_disabled` instead.
 2. `_apply_live_tools(filtered)` — extends `self.tools`, updates `self.tools_names`, and records which of them are web search tools for `is_web_search_tool(name)` (per run, read from `tool.metadata["mcp_web_search"]`: the tool's MCP server is flagged `web_search`). Only those tools' results are cited (`SourcesMiddleware`, the citations prompt). A deep agent first drops any tool whose name a prebuilt tool owns (`strip_reserved_names`, see [§ Reserved tool names](#8-reserved-tool-names)). When tools were added, `reset_build()` drops an already compiled runnable so the next run rebuilds with them.
@@ -316,7 +316,7 @@ class MyDeepAgent(DeepAgent):
         )
 ```
 
-`register_agent()` is the only abstract hook. Declare `hitl_gates` as a class attribute: `build_deep_agent` reads `self.hitl_gates` when `register_agent` passes no `interrupt_on`, and `DeepAgent` defines no default for it; the Agents tab also reads it off the class to list the agent's gated tools. Always go through `build_deep_agent`: it injects the workspace backend, memory, skills, the builtins, the platform middleware, the composed prompt, the approval gates — and the model.
+`register_agent()` is the only abstract hook. Declare `hitl_gates` as a class attribute: `build_deep_agent` reads `self.hitl_gates` (empty by default) when `register_agent` passes no `interrupt_on`, and the Agents tab also reads it off the class to list the agent's gated tools. Always go through `build_deep_agent`: it injects the workspace backend, memory, skills, the builtins, the platform middleware, the composed prompt, the approval gates — and the model.
 
 ##### Models: always on the user's own key (plan 47)
 
@@ -510,13 +510,13 @@ subagents:
 
 **What every level gets** (`DeepAgent._build_task_node` in `deep_agent/build.py`, the build of a background task's node). Each node is built as a deep agent of its own — `TodoListMiddleware` and our filesystem middleware with the workspace's `workspace_write_deny` (+ slash-command) rules (`ensure_planning_and_filesystem`, `deep_agent/middleware.py`), our summarizer, the spec's own middleware, and its own `AsyncTaskMiddleware` if it has sub-agents. At **every** depth (the general-purpose sub-agent included):
 
-- the platform middleware — `ToolErrorMiddleware`, `ToolMetricsMiddleware`, `RetryOnRateLimitMiddleware`, `UsageMetricsMiddleware` (`_ensure_platform_middleware`), plus the run's `SourcesMiddleware`, `ToolImagesMiddleware` and effort (`_run_middleware`); the first-token callback rides the run config;
+- the platform middleware — `ToolErrorMiddleware`, `ToolMetricsMiddleware`, `RetryOnRateLimitMiddleware`, `ExecuteStreamMiddleware`, `UsageMetricsMiddleware` (`_ensure_platform_middleware`), plus the run's `SourcesMiddleware`, `ToolImagesMiddleware`, effort and `StaleThinkingMiddleware` (`_run_middleware`); the first-token callback rides the run config;
 - the run's approval mode (`ApprovalModeMiddleware`, `_approval_wiring`) and gates: `interrupt_on` re-resolved through `resolve_interrupt_on` for that node's tools (builtin defaults → the agent's `hitl`/`hitl_gates` → a code spec's own `interrupt_on` → the user's choices → locked gates last), so a spec can add a gate but never clear `execute`; the builtin `start_async_task` gate means each nested delegation pauses for approval too unless the agent clears it;
 - **never `ask_user`**: inheriting tool lists drop it and explicit ones are filtered (the tool also refuses a task run's call, by the `async_task_id` context marker);
 - every node gets the task sections (`compose_task_prompt`): how to work in the sub-agent wording (its brief is its goal; it cannot ask the user), citations, file work and narration for its task panel;
 - a node that has sub-agents also gets `DELEGATING_SUBAGENT_PROMPT` (`harness/prompt_engineering/prompts/capabilities_prompt.py`), beside the task tools' own descriptions: when to delegate, what a brief carries, do not poll, fold the results into its single reply, pass on file paths.
 
-**Streaming.** A deep agent streams `["messages", "updates"]`; nothing runs nested in its graph. Each task streams its own run into `task:{id}:events`, the bridge mirrors the tree, and the UI draws it (inline cards nest children inside the parent's card, the sub-agents panel and the agent map show the same tree) — see [async-subagents](../flows/async-subagents.md).
+**Streaming.** A deep agent streams `["messages", "updates", "custom"]`; nothing runs nested in its graph. Each task streams its own run into `task:{id}:events`, the bridge mirrors the tree, and the UI draws it (inline cards nest children inside the parent's card, the sub-agents panel and the agent map show the same tree) — see [async-subagents](../flows/async-subagents.md).
 
 #### 6. The workspace
 
@@ -547,7 +547,7 @@ Nothing a run writes lands on the container's disk; `FilesystemBackend` is used 
 | `prompt_context(...)` | every flag read from what the run really has | Suppress or alter a prompt section for one agent |
 | `reference_dir` / `default_skills_dir` (properties) | `None` | Mount a read-only image folder at `/reference/` / `/default_skills/` |
 
-Whatever the stack, `build_deep_agent` guarantees `ToolErrorMiddleware`, `ToolMetricsMiddleware`, `RetryOnRateLimitMiddleware`, `UsageMetricsMiddleware`, `SourcesMiddleware` and `ToolImagesMiddleware` (plus `EffortMiddleware` when the user picked an effort, `SteeringMiddleware` on an interactive run, and `ApprovalModeMiddleware`).
+Whatever the stack, `build_deep_agent` guarantees `ToolErrorMiddleware`, `ToolMetricsMiddleware`, `RetryOnRateLimitMiddleware`, `ExecuteStreamMiddleware`, `UsageMetricsMiddleware`, `SourcesMiddleware`, `ToolImagesMiddleware` and `StaleThinkingMiddleware` (plus `EffortMiddleware` when the user picked an effort, `SteeringMiddleware` on an interactive run, and `ApprovalModeMiddleware`).
 
 #### 7b. Customize the middleware stack
 
@@ -559,8 +559,12 @@ Deep-agent middleware lives in [`magenticx/agents/harness/middlewares/`](../../m
 - `sources.py` — `SourcesMiddleware`: keeps the sources a web search tool returned, for citations (plan 42).
 - `tool_images.py` — `ToolImagesMiddleware`: a tool result shows the model at most `TOOL_RESULT_INLINE_IMAGES` images; the rest are saved to the conversation's files for `view_image`.
 - `steering.py` — `SteeringMiddleware`: reads a message the user sends while the main agent works (interactive runs only).
+- `execute_stream.py` — `ExecuteStreamMiddleware`: binds an `execute` call to the stream writer, so its output streams live.
+- `stale_thinking.py` — `StaleThinkingMiddleware`: Claude's thinking blocks are signed over what came before them, so a chat whose tools or instructions changed can be refused with a 400. The refused call is repeated once without the thinking that no longer fits (`ProviderAdapter.stale_thinking_settings` says which error it is and what to send), and the run's later calls ask for it at once. Innermost, so the repeat keeps the run's effort; nothing streamed before the refusal, so nothing repeats in the chat.
+- `build_budget.py` — `BuildBudgetMiddleware`: a budget (tool calls, questions, time, output tokens) for an agent that builds one result; the Workflow builder and Deep Research add it themselves.
+- `research.py`, `search_fallback.py` — Deep Research only: the source ledger and the switch to the provider's own search ([deep-research](../flows/deep-research.md)).
 - `first_token.py` — `FirstTokenCallback`: a run-config callback (not a middleware) that lets `UsageMetricsMiddleware` report time to first token.
-- `usage_metrics.py` — `UsageMetricsMiddleware`: wraps every model call and stamps the model, latency and context occupancy (provider-reported prompt tokens over the model's `max_input_tokens`; a dated snapshot falls back to its base model's profile) on the reply, for the `TOKEN_USAGE` event. Guaranteed on the main agent and every task node by `_ensure_usage_metrics_middleware`; its compaction marker is set only when our summarizer is in the stack. LangGraph agents do not use LangChain middleware; they report the same usage through `harness/agui/usage_callback.py` — `UsageMetricsCallback`, attached by `LangGraphAgent._stream_config()` to the run config (so it reaches every chain a node invokes) and drained as `TOKEN_USAGE` frames by `_pending_frames()` between stream chunks. Model and latency per call, no context occupancy (a pipeline has no single growing window).
+- `usage_metrics.py` — `UsageMetricsMiddleware`: wraps every model call and stamps the model, latency and context occupancy (provider-reported prompt tokens over the model's `max_input_tokens`; a dated snapshot falls back to its base model's profile) on the reply, for the `TOKEN_USAGE` event. Guaranteed on the main agent and every task node by `_ensure_usage_metrics_middleware`; its compaction marker is set only when our summarizer is in the stack. `context_breakdown.py` (a helper, not a middleware) measures what fills that context, part by part. LangGraph agents do not use LangChain middleware; they report the same usage through `harness/agui/usage_callback.py` — `UsageMetricsCallback`, attached by `LangGraphAgent._stream_config()` to the run config (so it reaches every chain a node invokes) and drained as `TOKEN_USAGE` frames by `_pending_frames()` between stream chunks. Model and latency per call, no context occupancy (a pipeline has no single growing window).
 - `summarization.py` — `ConfigurableSummarizationMiddleware` + `build_summarization_middleware()` + `exclude_stock_summarization()`. The subclass cuts every compaction at the latest question (`summary_cutoff`), its summary reads all of what it folds (deepagents reads the newest 4000 tokens), and it stamps an automatic compaction on the reply it ran in front of (`response_metadata["mx_compaction"]`, read by the normalizer for `CONTEXT_COMPACTION`). `DeepAgent.summarizer` is the built stack's instance (`None` without one). See [context-compaction](../flows/context-compaction.md).
 
 The stack is **per implementation**. The base `build_deep_agent()` uses `self.default_middleware(model, backend)` unless you pass an explicit `middleware=[...]`, so a concrete agent customizes the stack by overriding `default_middleware` or by passing a list:
@@ -804,7 +808,7 @@ The `stream_mode` class attribute controls what LangGraph emits:
 | Value | Use when |
 | --- | --- |
 | `"custom"` (default for LangGraph) | Nodes emit events manually via `get_stream_writer()` and the emitter |
-| `["messages", "updates"]` (default for Deep) | Let the normalizer synthesize all events from raw LangGraph chunks |
+| `["messages", "updates", "custom"]` (default for Deep) | Let the normalizer synthesize all events from raw LangGraph chunks; from `custom` it reads only a running command's output and card events |
 
 Custom mode gives full control over every event. Messages+updates mode is automatic but requires the normalizer to correctly classify chunks.
 
@@ -827,9 +831,9 @@ async def my_node(state, config):
     send(writer, agui.thinking_end())
 
     # Tool call
-    send(writer, [agui.tool_call_start("tc_001", "my_tool"), agui.tool_call_args("tc_001", "my_tool", {"query": "..."})])
+    send(writer, [agui.tool_call_start("tc_001", "my_tool"), agui.tool_call_args("tc_001", {"query": "..."}), agui.tool_call_end("tc_001")])
     result = await run_tool(...)
-    send(writer, [agui.tool_call_result("tc_001", result, thread_id=thread_id), agui.tool_call_end("tc_001")])
+    send(writer, agui.tool_call_result("tc_001", result, thread_id=thread_id))
 
     # Text response
     send(writer, agui.response_start(thread_id))
@@ -986,7 +990,7 @@ flowchart TD
 
 **User-authored agents** are never in `AGENT_REGISTRY`: `resolve_agent_definition(slug, owner_user_id)` reads them from `agent_runtime` per request (memoised by `(user_id, slug)` and `updated_at`), so a user's slug can never shadow a platform agent.
 
-**Hidden agents** (plan 50 R10) — `hidden = True` on the class puts `hidden: true` in the manifest. The bridge never lists such an agent; it runs only through the slash command that names it (`kind: agent`, `agent: <slug>` in `COMMAND.md`) or on a reply to one of its answers. The Workflow builder (`deep_agents/workflow_builder/`) is the first: a `DeepAgent` subclass whose `register_agent()` calls langchain's `create_agent` directly (no `build_deep_agent`, so no sub-agents, filesystem or `execute`) with native tools registered `auto_attach=False` and `BuildBudgetMiddleware`. Code under `harness/` that needs an agent lookup imports `harness/agent_registry/lookup.py`, never `utils.agents` (that would be an import cycle once `deep_agents` imports it).
+**Hidden agents** (plan 50 R10) — `hidden = True` on the class puts `hidden: true` in the manifest. The bridge never lists such an agent; it runs only through the slash command that names it (`kind: agent`, `agent: <slug>` in `COMMAND.md`) or on a reply to one of its answers. Two ship: Deep Research (`deep_agents/deep_research/`) and the Workflow builder (`deep_agents/workflow_builder/`), a `DeepAgent` subclass whose `register_agent()` calls langchain's `create_agent` directly (no `build_deep_agent`, so no sub-agents, filesystem or `execute`) with native tools registered `auto_attach=False` and `BuildBudgetMiddleware`. Code under `harness/` that needs an agent lookup imports `harness/agent_registry/lookup.py`, never `utils.agents` (that would be an import cycle once `deep_agents` imports it).
 
 **Disabling agents** — set `DISABLED_AGENT_SLUGS=my-agent,other-agent` in the environment. Slugs are case-insensitive. Disabled agents do not appear in `GET /agents` and return `404` from the stream endpoint.
 
@@ -1115,8 +1119,8 @@ Each lifecycle hook runs once per build. Exceptions in `register_agent()` propag
 | Conversation files | [magenticx/agents/harness/conversation_files/](../../magenticx/agents/harness/conversation_files/) | `ConversationFilesBackend` behind `/conversation/`, `/large_tool_results/`, `/conversation_history/`; `/conversation/input/` read from the bridge. Files live as long as their conversation — no TTL (plan 36) |
 | Memory store (rows + the `/memories/` view) | [magenticx/agents/harness/memory/store.py](../../magenticx/agents/harness/memory/store.py), [index.py](../../magenticx/agents/harness/memory/index.py) | `AgentMemoryStore` (`upsert()`, `list_pair()`, `read_entry()`, `delete_entry()`), `build_index()`, `index_line()` |
 | Memory inspector endpoints | [magenticx/agents/router/memories.py](../../magenticx/agents/router/memories.py) → bridge [magenticx/dialogue_bridge/router/agents/memories.py](../../magenticx/dialogue_bridge/router/agents/memories.py) (`/v1/memories`) → UI [AgentMemory.tsx](../../magenticx/agentic_ui/src/features/agents/components/detail/AgentMemory.tsx) + [useMemories.ts](../../magenticx/agentic_ui/src/features/agents/hooks/useMemories.ts) | list / preview / delete a (user, agent)'s memories |
-| Agent middleware | [magenticx/agents/harness/middlewares/](../../magenticx/agents/harness/middlewares/) | `tool_error.py`, `tool_metrics.py`, `rate_limit.py`, `sources.py`, `tool_images.py`, `steering.py`, `first_token.py`, `usage_metrics.py`, `summarization.py` (`ConfigurableSummarizationMiddleware`, `build_summarization_middleware()`, `exclude_stock_summarization()`) |
-| Native tools | [magenticx/agents/harness/tools/](../../magenticx/agents/harness/tools/) | `registry.py` (`build_auto_attach_tools()`, the always-on builtins `build_deep_agent` adds), one folder per tool: `remember/`, `forget/`, `memory_search/` (`search_past_conversations`), `ask_user/`, `view_image/`, … |
+| Agent middleware | [magenticx/agents/harness/middlewares/](../../magenticx/agents/harness/middlewares/) | `tool_error.py`, `tool_metrics.py`, `rate_limit.py`, `sources.py`, `tool_images.py`, `steering.py`, `first_token.py`, `usage_metrics.py`, `execute_stream.py`, `stale_thinking.py`, `build_budget.py`, `summarization.py` (`ConfigurableSummarizationMiddleware`, `build_summarization_middleware()`, `exclude_stock_summarization()`) |
+| Native tools | [magenticx/agents/harness/tools/](../../magenticx/agents/harness/tools/) | `registry.py` (`build_auto_attach_tools()`, the always-on builtins), one folder per tool: `remember/`, `forget/`, `memory_search/` (`search_past_conversations`), `ask_user/`, `view_image/`, … |
 | Summarization settings | [magenticx/agents/core/settings.py](../../magenticx/agents/core/settings.py) | `SummarizationSettings` — `SUMMARIZATION_TRIGGER_FRACTION`, `SUMMARIZATION_KEEP_FRACTION`, `SUMMARIZATION_TRIGGER_TOKENS`, `SUMMARIZATION_KEEP_MESSAGES`, `SUMMARIZATION_MANUAL_MIN_FRACTION` |
 | Durable checkpointer accessor | [magenticx/agents/harness/checkpointer/store.py](../../magenticx/agents/harness/checkpointer/store.py) | `set_checkpointer()`, `get_checkpointer()`, `has_checkpointer_initialized()` |
 | Copy-on-fork seeding | [magenticx/agents/harness/checkpointer/fork.py](../../magenticx/agents/harness/checkpointer/fork.py) | `seed_thread_from_checkpoint()` |
@@ -1126,7 +1130,7 @@ Each lifecycle hook runs once per build. Exceptions in `register_agent()` propag
 | Agent discovery | [magenticx/agents/utils/agents.py](../../magenticx/agents/utils/agents.py) | `_discover_python_agents()`, `_scan_yaml_agents()`, `_build_registry()`, `AGENT_REGISTRY`, `resolve_agent_definition()` |
 | Agent definition | [magenticx/agents/schema/catalog.py](../../magenticx/agents/schema/catalog.py) | `AgentDefinition` — `build(config)` (`factory` or `cls`) |
 | Tool cache key logic | [magenticx/agents/utils/mcp_tools.py](../../magenticx/agents/utils/mcp_tools.py) | `build_tool_cache_key()`, `get_tool_cache_key()` |
-| Per-run MCP sessions | [magenticx/agents/utils/mcp_sessions.py](../../magenticx/agents/utils/mcp_sessions.py) | `open_mcp_sessions()`, `McpRunTools`, `META_KEY` / `META_SERVER` / `META_KIND` / `META_WEB_SEARCH` |
+| Per-run MCP sessions | [magenticx/agents/utils/mcp_sessions.py](../../magenticx/agents/utils/mcp_sessions.py) | `open_mcp_sessions()`, `McpRunTools`, `META_KEY` / `META_SERVER` / `META_KIND` / `META_WEB_SEARCH` / `META_RULE`, `is_guarded()` |
 | AG-UI event emitter | [magenticx/agents/harness/agui/emitter.py](../../magenticx/agents/harness/agui/emitter.py) | `AGUIEmitter` — all emit methods |
 | AG-UI normalizer | [magenticx/agents/harness/agui/normalizer.py](../../magenticx/agents/harness/agui/normalizer.py) | `AGUIStreamNormalizer.handle_chunk()` |
 | Custom event types | [magenticx/agents/harness/agui/events.py](../../magenticx/agents/harness/agui/events.py) | `PlanItem`, `PlanSnapshot`, `HITLInterruptEvent`, `TaskLaunchedEvent`, `TaskSettledInlineEvent`, `TokenUsageEvent`, `ToolUsageEvent`, `CheckpointCommittedEvent` |
@@ -1134,7 +1138,7 @@ Each lifecycle hook runs once per build. Exceptions in `register_agent()` propag
 | Resume command | [magenticx/agents/utils/hitl_resume.py](../../magenticx/agents/utils/hitl_resume.py) | `build_resume_command()`, `approval_resume()`, `ask_user_resume()` |
 | Agent settings | [magenticx/agents/core/settings.py](../../magenticx/agents/core/settings.py) | `AgentRegistrySettings.disabled_agent_slugs`, `McpSettings`, `OmniDeepAgentSettings` (`OMNI_*_MODEL`) |
 | LangGraph agent package | [magenticx/agents/langgraph_agents/\_\_init\_\_.py](../../magenticx/agents/langgraph_agents/__init__.py) | the classes imported here are discovered (none today) |
-| Deep agent package | [magenticx/agents/deep_agents/\_\_init\_\_.py](../../magenticx/agents/deep_agents/__init__.py) | the classes imported here are discovered (`OmniAgent`) |
+| Deep agent package | [magenticx/agents/deep_agents/\_\_init\_\_.py](../../magenticx/agents/deep_agents/__init__.py) | the classes imported here are discovered (`OmniAgent`, and the hidden `DeepResearchAgent`, `WorkflowBuilderAgent`) |
 
 ---
 

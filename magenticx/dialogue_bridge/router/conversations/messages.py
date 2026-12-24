@@ -59,9 +59,7 @@ async def addMessageToConversation(
     async with logged_db_operation(
         logger=logger,
         db=db,
-        success_event=None,
         failure_event="message_create_failed",
-        success_message="Message added to conversation",
         failure_message="Message creation failed",
         parent_message_id=parent_message_id,
         sender=payload.sender,
@@ -120,9 +118,7 @@ async def updateMessageInConversation(
     async with logged_db_operation(
         logger=logger,
         db=db,
-        success_event=None,
         failure_event="message_update_failed",
-        success_message="AI message updated",
         failure_message="AI message update failed",
         message_id=message_id,
         raw_event_count=len(payload.rawEvents),

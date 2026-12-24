@@ -54,21 +54,15 @@ import {
  * it, which keeps the library itself in the graph's lazy chunk).
  */
 
-/** The card's width and its height with no branches (the spec's positions are top-left corners). */
-export const WORKFLOW_NODE_SIZE = {
-  width: NODE_CARD.width,
-  height: NODE_CARD.headerHeight,
-} as const;
-
 export type WorkflowFlowNode = Node<WorkflowNodeCardData, typeof WORKFLOW_NODE_TYPE>;
 export type WorkflowFlowEdge = Edge<WorkflowEdgeData, typeof WORKFLOW_EDGE_TYPE>;
 
-export type WorkflowFlow = { nodes: WorkflowFlowNode[]; edges: WorkflowFlowEdge[] };
+type WorkflowFlow = { nodes: WorkflowFlowNode[]; edges: WorkflowFlowEdge[] };
 /** A sticky note on the builder's canvas (its own node type; never connectable). */
 export type WorkflowNoteFlowNode = Node<WorkflowNoteCardData, typeof NOTE_NODE_TYPE>;
 
 /** A node's executions in this run (empty before it runs, or with no run). */
-export const nodeExecutions = (view: WorkflowRunView | null, nodeId: string): WorkflowExecution[] =>
+const nodeExecutions = (view: WorkflowRunView | null, nodeId: string): WorkflowExecution[] =>
   view?.byNode[nodeId] ?? [];
 
 /** The latest execution of a node — what clicking the node selects. */
@@ -111,7 +105,7 @@ function lastFinished(view: WorkflowRunView | null, nodeId: string): WorkflowExe
  * right (no overlaps, no curve through a card), else the auto-layout. `spec`
  * and `auto` force one or the other.
  */
-export type WorkflowLayoutMode = "smart" | "spec" | "auto";
+type WorkflowLayoutMode = "smart" | "spec" | "auto";
 
 export function buildWorkflowFlow({
   spec,

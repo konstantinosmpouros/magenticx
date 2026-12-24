@@ -1,6 +1,6 @@
 # Database Schema
 
-This document describes the bridge's **`chat_db`** database (the render + relational store), accessed through an async SQLAlchemy engine backed by asyncpg. Its schema is defined in `magenticx/dialogue_bridge/core/database/models.py` via SQLAlchemy ORM models and **versioned with Alembic** — migration files live in `magenticx/dialogue_bridge/core/database/migrations/versions/` (`0001_baseline` → `0086_user_identities`), applied via `alembic upgrade head` automatically on bridge startup (see the CLAUDE.md schema-change workflow). A separate **`agent_runtime`** database on the same Postgres instance is owned by the agents service and holds five things: LangGraph `AsyncPostgresSaver` checkpoints, **`agent_memories`** (per-(user, agent) long-term memory — see [agent-memory](../flows/agent-memory.md)), the **skill tables** (`skill_pool`, `skill_files`, `agent_skills`, plus the remote-skill catalogue `skill_catalogue`, `remote_skill_manifest`, `remote_skill_files` and `remote_skill_sources` — see [remote-skills](../flows/remote-skills.md)), the **agent-definition tables** (`agent_definitions`, `agent_definition_files`, and their version history `agent_definition_versions` — see [agent-version-history](../flows/agent-version-history.md)), every conversation's files, kept per branch (**`conversation_files`** + **`conversation_file_blobs`**, plan 36, with the write log **`conversation_file_writes`** and **`conversation_file_branches`**) and its canvas documents' versions (**`conversation_file_versions`**, plan 44) with what the agent last saw of each (**`conversation_file_seen`**, plan 44 Phase 4.3) the user's comments on them (**`conversation_file_comments`**, plan 44 Phase 4.4) and the user's pending suggestions on them (**`conversation_file_suggestions`**, plan 44 Phase 4.6), every conversation's citable sources (**`conversation_sources`**, plan 42), each branch's shared scratch files (**`branch_scratch_files`**, plan 41, with the write log **`branch_scratch_writes`**), the **workflow tables** (`workflow_definitions`, `workflow_versions`, `workflow_persisted_state`, plan 38, and the test-run tables `workflow_test_snapshots`, `workflow_pins`, plan 50 R7 — see [workflows](../flows/workflows.md)), and the **background-task tables** (`async_tasks`, `async_task_runs`, plan 41 — see [async-subagents](../flows/async-subagents.md)). None of them is part of these ORM models; that database has no alembic chain and its tables are created by `setup()` calls on boot.
+This document describes the bridge's **`chat_db`** database (the render + relational store), accessed through an async SQLAlchemy engine backed by asyncpg. Its schema is defined in `magenticx/dialogue_bridge/core/database/models.py` via SQLAlchemy ORM models and **versioned with Alembic** — migration files live in `magenticx/dialogue_bridge/core/database/migrations/versions/` (`0001_baseline` → `0089_connector_tool_previews`), applied via `alembic upgrade head` automatically on bridge startup (see the CLAUDE.md schema-change workflow). A separate **`agent_runtime`** database on the same Postgres instance is owned by the agents service and holds five things: LangGraph `AsyncPostgresSaver` checkpoints, **`agent_memories`** (per-(user, agent) long-term memory — see [agent-memory](../flows/agent-memory.md)), the **skill tables** (`skill_pool`, `skill_files`, `agent_skills`, plus the remote-skill catalogue `skill_catalogue`, `remote_skill_manifest`, `remote_skill_files` and `remote_skill_sources` — see [remote-skills](../flows/remote-skills.md)), the **agent-definition tables** (`agent_definitions`, `agent_definition_files`, and their version history `agent_definition_versions` — see [agent-version-history](../flows/agent-version-history.md)), every conversation's files, kept per branch (**`conversation_files`** + **`conversation_file_blobs`**, plan 36, with the write log **`conversation_file_writes`** and **`conversation_file_branches`**) and its canvas documents' versions (**`conversation_file_versions`**, plan 44) with what the agent last saw of each (**`conversation_file_seen`**, plan 44 Phase 4.3) the user's comments on them (**`conversation_file_comments`**, plan 44 Phase 4.4) and the user's pending suggestions on them (**`conversation_file_suggestions`**, plan 44 Phase 4.6), every conversation's citable sources (**`conversation_sources`**, plan 42), each branch's shared scratch files (**`branch_scratch_files`**, plan 41, with the write log **`branch_scratch_writes`**), the **workflow tables** (`workflow_definitions`, `workflow_versions`, `workflow_persisted_state`, plan 38, and the test-run tables `workflow_test_snapshots`, `workflow_pins`, plan 50 R7 — see [workflows](../flows/workflows.md)), and the **background-task tables** (`async_tasks`, `async_task_runs`, plan 41 — see [async-subagents](../flows/async-subagents.md)). None of them is part of these ORM models; that database has no alembic chain and its tables are created by `setup()` calls on boot.
 
 **Why those live there and not here.** The consumer owns the store. The agent reads its memory and its skills on *every run*, so putting them in the agents service's own database makes the hot path a local read and leaves the rare path — the Memories and Skills tabs — as an HTTP call the bridge already makes. Skills previously existed **twice**, as rows here and as directories on the agents volume, reconciled by a 900-second per-user pass that read and hashed every user's entire tree whether or not anything had changed — `O(content × users)`, which does not degrade gracefully. Migration `0024` dropped the four `chat_db` skill tables; there is now one copy and nothing to reconcile. The trade is that these tables have no FK to `users` (deleting a user does not cascade) and no versioned migration history. All primary keys are UUIDs generated by a server-side `gen_uuid()` helper. All timestamps are timezone-naive UTC. `updated_at` columns are maintained via SQLAlchemy's `onupdate=func.now()`.
 
@@ -335,7 +335,7 @@ The identity record for every person who has signed in. Created on a person's fi
 | `id` | `String` | No | `gen_uuid()` | PK |
 | `username` | `String` | No | — | UNIQUE, INDEXED — the Entra `preferred_username` at first sign-in (pre-plan-29 rows: the Vault username). A first sign-in that would collide is refused (`?sso=conflict`). |
 | `vault_user_id` | `String` | Yes | `NULL` | UNIQUE, INDEXED — **historical, unread.** The Vault `entity_id` from before plan 29 removed username/password login. Kept deliberately as the record of which row belonged to which Vault account; dropping it would be a destructive migration for no gain. |
-| `oidc_issuer` | `String(512)` | Yes | `NULL` | The identity provider's `iss` (migration `0085`, plan 55). With `oidc_subject` it is **the only key a sign-in is resolved by** — UNIQUE together (`uq_users_oidc_issuer_subject`). `NULL` on rows created before `0085`: every one of them came from Entra, and the first Entra sign-in of such a row fills it in (no backfill); no other IdP can ever claim a row whose issuer is `NULL` (`identity_clause` / `identity_matches`). |
+| `oidc_issuer` | `String(512)` | Yes | `NULL` | The identity provider's `iss` (migration `0085`, plan 55). With `oidc_subject` it is **the only key a sign-in is resolved by** — UNIQUE together (`uq_users_oidc_issuer_subject`). `NULL` on rows created before `0085`: every one of them came from Entra, and the first Entra sign-in of such a row fills it in (no backfill); no other IdP can ever claim a row whose issuer is `NULL` (`identity_clause`). |
 | `oidc_subject` | `String` | Yes | `NULL` | INDEXED (not unique on its own since `0085`) — the subject within the issuer: Entra's `oid`, any other IdP's `sub`. Pre-plan-29 rows were linked to theirs before password login was removed. |
 | `auth_providers` | `String` | Yes | `NULL` | Comma-separated set of provider ids (`IDENTITY_PROVIDERS`: `entra`, `oidc`, `keycloak`, …) the account has signed in or linked with — observability only (a provider stays listed after its method is removed). A linked pre-plan-29 row also reads `vault`. |
 | `email` | `String` | Yes | `NULL` | UNIQUE, INDEXED — **not a lookup key** (`upsert_user_from_identity` resolves by `(oidc_issuer, oidc_subject)` only). A first sign-in whose email already belongs to another row is refused; a missing email is backfilled when free. Until plan 29 it linked Vault-era rows to their Entra logins. May be `NULL` when no email is known. |
@@ -438,7 +438,8 @@ One row per user, created on first access. Tool enablement is **not** stored her
 | `custom_instructions` | `JSON` | No | `{}` | User-authored custom instructions — `{enabled, nickname, occupation, traits, about}`. Injected into deep-agent system prompts (via `context.personalization`) only while `enabled` is true. Migration `0015`. |
 | `voice_mode_voice` | `String` | No | `"alloy"` | Selected TTS voice |
 | `onboarding` | `JSONB` (JSON on sqlite) | No | `{}` | The "Get started" checklist: `{"lessons": {id: "done" \| "skipped"}, "hidden": bool}`; `{}` = a newcomer, card shown. Kept out of the full-replace `PUT /v1/preferences/{uid}`; written only by `PATCH /v1/preferences/{uid}/onboarding` (`engine/account/onboarding.py`). Migration `0072_user_onboarding` marked every user existing at the release `{"lessons": {}, "hidden": true}` (inserting a row for users without one), so only new accounts see the card. Included in the data export. See [user-preferences § Get started checklist](../flows/user-preferences.md#get-started-checklist-onboarding) |
-| `ui_language` | `String(16)` | Yes | `NULL` | The interface language (plan 54): a code from the bridge's `UI_LANGUAGES` (`en`, `el`); `NULL` = "Auto (browser)". Written only by `PUT /v1/preferences/{uid}/ui-language`; the full `PUT` keeps it. An unshipped stored code reads as `NULL`. Included in the data export. Migration `0083_user_ui_language`. See [user-preferences § Interface language](../flows/user-preferences.md#interface-language) |
+| `last_approval_mode` | `String` | Yes | `NULL` | The approval mode a new chat starts with: the one the user last chose (`NULL` = `ask_changes`). `ck_user_preferences_last_approval_mode`. Kept out of the full `PUT`. Migration `0054` |
+| `ui_language` | `String(16)` | Yes | `NULL` | The interface language (plan 54): a code from the bridge's `UI_LANGUAGES` (`en`, `el`, `de`, `es`, `fr`, `it`, `pt`); `NULL` = "Auto (browser)". Written only by `PUT /v1/preferences/{uid}/ui-language`; the full `PUT` keeps it. An unshipped stored code reads as `NULL`. Included in the data export. Migration `0083_user_ui_language`. See [user-preferences § Interface language](../flows/user-preferences.md#interface-language) |
 | `updated_at` | `DateTime` | No | `func.now()` | `onupdate=func.now()` |
 
 **Table constraint:** `UniqueConstraint("user_id", name="uq_user_preferences_user_id")`.
@@ -476,6 +477,7 @@ The top-level container for a message thread. A conversation belongs to one user
 | `usage_truncated_calls` | `Integer` | No | `0` | Running count of model calls cut off at the output-token limit. Migration `0041`. |
 | `last_context_tokens` / `last_context_window` | `Integer` | Yes | `NULL` | The latest answer's main-agent context — the Usage list's fill bar and its *Fullest context* sort. Migration `0033`. |
 | `usage_updated_at` | `DateTime` | Yes | `NULL` | When an answer last added to the totals — the *Most recent* sort and the range filter. Migration `0033`. |
+| `approval_mode` | `String` | Yes | `NULL` | How the chat's agents ask before tools: `always_ask`, `ask_changes`, `ask_selected` or `autopilot` (`engine/agents/approval_modes.py`); `NULL` = the default. `ck_conversations_approval_mode`. Migration `0054` |
 | `queued_messages` | `JSONB` | Yes | `NULL` | The composer's **queued messages** (plan 41 §3.6): a JSON list, oldest first, of `{id, content, command, effort, agent_id, queued_at, after_run_id}` — each a `send` that arrived while the conversation had an active run, with `queue_if_busy`. A new send is appended, up to `INFERENCE_QUEUE_MAX_MESSAGES` (default 5). When the run a message waits for (`after_run_id`) ends, the leading batch goes out stacked on that run's leaf and the rest wait for the answer it starts; `DELETE …/queued-messages/{message_id}` removes one message. Text, a slash command and a reasoning effort only — never attachment bytes. `after_run_id` is internal (never in the API). An empty queue is SQL `NULL`. Added by migration `0046` as `queued_message` (one object); `0053_queued_messages_list` renames it and wraps a stored object in a one-item list with a new `id` (its downgrade keeps only the oldest message of each queue). See [async-subagents](../flows/async-subagents.md). |
 | `created_at` | `DateTime` | No | `func.now()` | — |
 | `updated_at` | `DateTime` | No | `func.now()` | `onupdate=func.now()` |
@@ -760,7 +762,7 @@ A user-owned recurring or one-off agent job the bridge's in-process scheduler fi
 | `conversation_id` | `String` | Yes | `NULL` | FK → `conversations.id` SET NULL, INDEXED — `bound` mode only: the dedicated conversation each fire appends to (minted on first fire). SET NULL so deleting it pauses the task instead of deleting it. |
 | `title` | `String` | Yes | `NULL` | Human label |
 | `prompt` | `Text` | No | — | The instruction fed to the agent every fire (the synthetic user turn) |
-| `is_private` | `Boolean` | No | `false` | Carried into the conversation a fire creates |
+| `approval_mode` | `String` | No | `ask_changes` | The approval mode a fire runs in, same values as `conversations.approval_mode` (`ck_scheduled_tasks_approval_mode`). Migration `0054` |
 | `target_mode` | `String` | No | `fresh` | `fresh` = new conversation each fire (isolated); `bound` = one dedicated conversation, append each fire (cross-fire memory via the durable checkpointer) |
 | `schedule_kind` | `String` | No | — | `one_off` \| `interval` \| `cron` |
 | `schedule_spec` | `JSON` | No | `{}` | Kind params: `{run_at}` / `{interval_seconds}` / `{cron_expr}` |
@@ -904,7 +906,7 @@ Constraint `uq_schedule_fires_slot` is `UNIQUE (kind, schedule_id, scheduled_for
 
 One tool the user configured for a specific agent (the Agents tab). Added in `0021`; the approval axis in `0022`.
 
-An agent declares a baseline tool set and the always-on native builtins sit on top; the effective set at build time is `(declared ∪ user_enabled) − user_disabled`. These overrides used to live only in `<agent_root>/tool_prefs.json` on the agents-service volume, which has no backup — losing it silently reverted every user's tool choices to the declared baseline.
+An agent declares a baseline tool set and the always-on native builtins sit on top; the effective set at build time is `(declared ∪ user_enabled) − user_disabled`.
 
 | Column | Type | Null | Default | Notes |
 | --- | --- | --- | --- | --- |
@@ -912,7 +914,7 @@ An agent declares a baseline tool set and the always-on native builtins sit on t
 | `user_id` | `String` | No | — | FK → `users.id` CASCADE, indexed |
 | `agent_slug` | `String` | No | — | The agent **slug**, indexed — the pairing is meaningful for platform agents too |
 | `tool_key` | `String` | No | — | Canonical tool-cache-key: `<server>/<tool>` for MCP, the bare name for native. Stored **verbatim** — the runtime matches it against live tools by this exact string, so normalising it differently would silently stop matching |
-| `state` | `String` | **Yes** | — | **MCP tools only.** `'disabled'` (turned OFF a declared tool), `'enabled'` (turned ON an MCP tool the agent did not declare), or `NULL` — no on/off opinion |
+| `state` | `String` | **Yes** | — | **MCP tools only.** `'disabled'` (turned OFF a tool that is on by default: one the agent declares, or a connector's), `'enabled'` (turned ON any other), or `NULL` — no on/off opinion |
 | `requires_approval` | `Boolean` | **Yes** | — | Tri-state: `NULL` follows the baseline, `true` gates, `false` clears a gate the baseline sets |
 | `updated_at` | `DateTime` | No | `func.now()` | `onupdate=func.now()` |
 
@@ -930,7 +932,7 @@ An agent declares a baseline tool set and the always-on native builtins sit on t
 
 **A `server_default` of the *string* `"false"` is a trap** (removed in `0023`, worth remembering): it is emitted as a quoted literal, which Postgres casts to a boolean but SQLite stores as the **text** `'false'` — truthy on read, so a freshly inserted row came back gated. The test suite runs on SQLite, so the difference is not theoretical.
 
-**One row per override, not a JSON document.** The file stored two arrays, which made one toggle a read-modify-write of the whole thing and "who disabled this tool" unanswerable.
+**One row per override, not a JSON document.** One toggle writes one row, never a read-modify-write of the whole set.
 
 **No tombstone.** Clearing an override is a genuine delete — unlike `skill_pool`, there is no second copy for a tombstone to disambiguate against. Nothing is materialised on the volume: the override reaches the agent on the run config, the way `use_memory` and `personalization` already do.
 
@@ -975,7 +977,7 @@ The MCP servers the platform offers to add (plan 46 Part D, migration `0058`). S
 
 Slack and Google Workspace came with `0088` (`gmail`, `google-drive`, `google-calendar`, `slack`): each works once the owner has registered an OAuth app there (`MCP_OAUTH_CLIENTS`). Downgrading `0059` deletes the users' servers added from these entries first (they reference them), then the entries.
 
-**Web search (`0060_mcp_web_search_flag`).** Adds `web_search` (`NOT NULL DEFAULT false`) here and on [`user_mcp_servers`](#user_mcp_servers), and sets it on `tavily` (no such entry exists, so it matches no row); the vendor entries stay false. Downgrade drops both columns.
+**Web search (`0060_mcp_web_search_flag`).** Adds `web_search` (`NOT NULL DEFAULT false`) here and on [`user_mcp_servers`](#user_mcp_servers); the entries of `0059` stay false. Downgrade drops both columns.
 
 ### `user_mcp_servers`
 
@@ -1064,7 +1066,7 @@ A model provider a user configured (plan 47, migration `0065`): OpenAI, Anthropi
 | `enabled` | `Boolean` | No | `false` | The user's switch |
 | `validation` | `String(16)` | No | `unchecked` | `unchecked`, `passed` or `failed_auth` (`ck_user_providers_validation`) |
 | `validated_at` / `last_checked_at` / `broken_at` / `disabled_at` | `DateTime` | Yes | — | Naive UTC |
-| `broken_reason` | `String(32)` | Yes | — | Coarse: `provider_401`, `provider_403`, `revoked`; never provider text |
+| `broken_reason` | `String(32)` | Yes | — | Coarse: `provider_401` or `provider_refused`; never provider text |
 | `models` | `JSONB` | Yes | — | The model ids the provider listed for this key at the last check; their facts come from `agent_runtime.model_catalog` |
 | `models_fetched_at` | `DateTime` | Yes | — | Refreshed by the daily check |
 | `embedding_model` | `String` | Yes | — | The user's chosen embedding model spec (migration `0068_user_embedding_model`), on the row of its provider — so removing the provider removes the choice. Written only with a model the provider offers as `kind = embedding`. See [conversation-embeddings](../flows/conversation-embeddings.md) |
@@ -1258,7 +1260,7 @@ One "delete my account" request (plan 32): the purge's state machine **and** the
 
 | Constraint name | Table | Rule |
 | --- | --- | --- |
-| `ck_user_secrets_purpose_scope` | `user_secrets` | `purpose` starts with `mcp_server:` or `llm_provider:` (`substr`, not `LIKE`) |
+| `ck_user_secrets_purpose_scope` | `user_secrets` | `purpose` starts with `mcp_server:`, `llm_provider:` or `workflow_header:` (`substr`, not `LIKE`) |
 | `ck_mcp_catalogue_entries_kind` | `mcp_catalogue_entries` | `kind IN ('vendor_remote')` |
 | `ck_mcp_catalogue_entries_auth_type` | `mcp_catalogue_entries` | `auth_type IN ('none', 'token', 'oauth')` |
 | `ck_mcp_catalogue_entries_category` | `mcp_catalogue_entries` | `category IN ('docs', 'search', 'dev', 'data', 'observability', 'productivity', 'comms', 'content', 'image', 'video', 'audio', '3d', 'finance', 'automation', 'maps')` (migration `0076`) |
@@ -1284,6 +1286,10 @@ One "delete my account" request (plan 32): the purge's state machine **and** the
 | `user_preferences.user_id` | `users.id` | CASCADE |
 | `user_avatars.user_id` | `users.id` | CASCADE |
 | `user_identities.user_id` | `users.id` | CASCADE — the account purge removes the linked sign-in methods with the user row |
+| `agents.owner_user_id` | `users.id` | CASCADE — a user's own agents go with the account |
+| `user_agent_tool_prefs.user_id` | `users.id` | CASCADE |
+| `conversation_tasks.conversation_id` / `.user_id` | `conversations.id` / `users.id` | CASCADE |
+| `pending_runtime_reaps.user_id` | `users.id` | CASCADE |
 | `conversations.user_id` | `users.id` | CASCADE |
 | `conversations.agent_id` | `agents.id` | CASCADE |
 | `conversations.forked_parent_id` | `conversations.id` | SET NULL |
@@ -1325,7 +1331,7 @@ One "delete my account" request (plan 32): the purge's state machine **and** the
 | `scheduled_tasks.conversation_id` | `conversations.id` | SET NULL |
 | `workflow_runs.user_id` | `users.id` | CASCADE (the purge also deletes runs and events explicitly) |
 | `workflow_run_events.run_id` | `workflow_runs.id` | CASCADE (deletes are explicit, events first) |
-| `workflow_schedules.user_id` | `users.id` | CASCADE (the purge also deletes it explicitly) |
+| `workflow_schedules.user_id` / `workflow_triggers.user_id` | `users.id` | CASCADE (the purge also deletes them explicitly) |
 | `schedule_fires.user_id` | `users.id` | CASCADE (the purge also deletes it explicitly). `schedule_fires.schedule_id` has no FK — it names a task or a workflow schedule; their deletes remove its rows in the same commit |
 
 **SET NULL semantics** — foreign keys that SET NULL on delete preserve referential history without blocking the delete. For example, deleting a message sets `messages.parent_message_id = NULL` on its children (orphaning their branch chain) and sets `conversations.forked_message_id = NULL` (the fork record survives, but the origin marker is cleared).
@@ -1374,15 +1380,14 @@ These rules are enforced by Pydantic schemas, not database constraints:
 | Conversation title max length | 200 characters (truncated) |
 | Report reason max length | 120 characters (truncated) |
 | Report details max length | 2000 characters (truncated) |
-| Tool preference list | Deduplicated by `(server_id, tool_name)` before write |
 
 ---
 
 ## Sharp Edges and Behavioral Notes
 
-- **Schema changes go through Alembic migrations.** Edit the ORM model in `core/database/models.py`, then autogenerate + hand-review a migration in `core/database/migrations/versions/` (the ordered chain `0001_baseline` → `0080_workflow_triggers`). `alembic upgrade head` runs automatically on bridge startup. Never use `metadata.create_all`. See the CLAUDE.md "Schema Changes — Migration Workflow" section.
+- **Schema changes go through Alembic migrations.** Edit the ORM model in `core/database/models.py`, then autogenerate + hand-review a migration in `core/database/migrations/versions/` (the ordered chain `0001_baseline` → `0089_connector_tool_previews`). `alembic upgrade head` runs automatically on bridge startup. Never use `metadata.create_all`. See the CLAUDE.md "Schema Changes — Migration Workflow" section.
 
-- **Tool enablement left this database in `0016`.** Migration `0016_retire_enabled_tools` (down_revision `0015_personalization`) dropped `user_preferences.tools`, `messages.streaming_enabled_tools`, and `scheduled_tasks.enabled_tools` in one step. The global "enabled tools" model is gone entirely — tools are declared per agent (`agent.yaml`) and disabled per (user, agent) on the agents service (`tool_prefs.json`). Nothing in `chat_db` records tool enablement anymore.
+- **There is no global tool switch since `0016`.** Migration `0016_retire_enabled_tools` (down_revision `0015_personalization`) dropped `user_preferences.tools`, `messages.streaming_enabled_tools`, and `scheduled_tasks.enabled_tools` in one step. Tools are declared per agent (`agent.yaml`); what is stored here is only each user's choice per agent, in [`user_agent_tool_prefs`](#user_agent_tool_prefs).
 
 - **All IDs are UUIDs stored as `String`, not the native Postgres `UUID` type.** This avoids a SQLAlchemy/asyncpg type handling quirk but means the database does not reject malformed IDs at the storage layer — only application code validates UUID format.
 
@@ -1407,7 +1412,7 @@ These rules are enforced by Pydantic schemas, not database constraints:
 | All ORM model definitions | [magenticx/dialogue_bridge/core/database/models.py](../../magenticx/dialogue_bridge/core/database/models.py) | All `Table` classes, `__table_args__`, relationships |
 | Partial indexes on `messages` | [magenticx/dialogue_bridge/core/database/models.py](../../magenticx/dialogue_bridge/core/database/models.py) | `Index("uq_messages_one_active_stream_per_conversation", ..., postgresql_where=...)`, `Index("ix_messages_streaming_status", ...)` |
 | Pydantic request/response schemas | [magenticx/dialogue_bridge/schema/](../../magenticx/dialogue_bridge/schema/) | All `BaseModel` subclasses, attachment limits, enum literals |
-| User resolution on sign-in | [magenticx/dialogue_bridge/core/database/models.py](../../magenticx/dialogue_bridge/core/database/models.py) | `upsert_user_from_identity()`, `identity_clause()`, `identity_matches()` (by issuer + subject; legacy Entra rows adopted), `linked_identity()`, `identity_owner_id()` (primary first, then `user_identities`), `IdentityConflictError`; migrations `0085_user_identity_issuer.py`, `0086_user_identities.py` |
+| User resolution on sign-in | [magenticx/dialogue_bridge/core/database/models.py](../../magenticx/dialogue_bridge/core/database/models.py) | `upsert_user_from_identity()`, `identity_clause()` (by issuer + subject; legacy Entra rows adopted), `linked_identity()`, `identity_owner_id()` (primary first, then `user_identities`), `IdentityConflictError`; migrations `0085_user_identity_issuer.py`, `0086_user_identities.py` |
 | Linked sign-in methods | [magenticx/dialogue_bridge/engine/account/sign_in_methods.py](../../magenticx/dialogue_bridge/engine/account/sign_in_methods.py) | `list_methods`, `check_can_link`, `complete_link`, `unlink`, `MAX_LINKED_METHODS` |
 | Active run status set | [magenticx/dialogue_bridge/engine/inference/runs/state.py](../../magenticx/dialogue_bridge/engine/inference/runs/state.py) | `ACTIVE_RUN_STATUSES` |
 | The firing ledger | [magenticx/dialogue_bridge/engine/automation/schedule_fires.py](../../magenticx/dialogue_bridge/engine/automation/schedule_fires.py), [0056_schedule_fires.py](../../magenticx/dialogue_bridge/core/database/migrations/versions/0056_schedule_fires.py) | `insert_claimed_fire`, `execute_claim`, `sweep_stale_fires`, `prune_old_fires` |
@@ -1416,7 +1421,7 @@ These rules are enforced by Pydantic schemas, not database constraints:
 | Stateless session JWTs | [magenticx/dialogue_bridge/core/auth/tokens.py](../../magenticx/dialogue_bridge/core/auth/tokens.py) | `mint_tokens()`, `verify()` |
 | Async engine and session factory | [magenticx/dialogue_bridge/core/database/engine.py](../../magenticx/dialogue_bridge/core/database/engine.py) | `engine`, `SessionLocal`, `get_db()` |
 | Conversation access control | [magenticx/dialogue_bridge/router/conversations/conversations.py](../../magenticx/dialogue_bridge/router/conversations/conversations.py) | `validate_convId_full()` — user\_id + conversation\_id filter |
-| Share snapshot write | [magenticx/dialogue_bridge/engine/conversations/share_pdf/](../../magenticx/dialogue_bridge/engine/conversations/share_pdf/) | `build_snapshot_json()` |
+| Share snapshot write | [magenticx/dialogue_bridge/engine/conversations/conversations.py](../../magenticx/dialogue_bridge/engine/conversations/conversations.py) | `build_share_snapshot()` |
 
 ---
 

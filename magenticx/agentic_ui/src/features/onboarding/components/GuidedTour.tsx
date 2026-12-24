@@ -34,7 +34,7 @@ const GOODBYE_MS = 2600;
 const SPRING = { type: "spring", stiffness: 260, damping: 32, mass: 0.9 } as const;
 const INSTANT = { duration: 0 } as const;
 
-export type GuidedTourProps = {
+type GuidedTourProps = {
   steps: TourStep[];
   /** A `data-tour` value the tour waits for before its first step (the chat's composer). */
   readyTarget?: string;

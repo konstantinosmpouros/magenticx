@@ -69,16 +69,15 @@ async def test_the_borrowers_timeout_rides_every_request(peers, seen_timeouts):
     try:
         async with peers.peer_client("bridge", TIMEOUT) as client:
             await client.get("https://bridge.test/x")
-            await client.request("PUT", "https://bridge.test/x")
+            await client.post("https://bridge.test/x")
             async with client.stream("POST", "https://bridge.test/x") as response:
                 await response.aread()
-            await client.send(client.build_request("DELETE", "https://bridge.test/x"))
             await client.get("https://bridge.test/x", timeout=httpx.Timeout(1.0))
     finally:
         await peers.close_peer_pools()
     expected = TIMEOUT.as_dict()
-    assert seen_timeouts[:4] == [expected] * 4
-    assert seen_timeouts[4] == httpx.Timeout(1.0).as_dict()
+    assert seen_timeouts[:3] == [expected] * 3
+    assert seen_timeouts[3] == httpx.Timeout(1.0).as_dict()
 
 
 async def test_closed_pools_fall_back_to_a_per_call_client(peers, monkeypatch):
@@ -98,7 +97,7 @@ async def test_closed_pools_fall_back_to_a_per_call_client(peers, monkeypatch):
     monkeypatch.setattr(httpx, "AsyncClient", _Recording)
     async with peers.peer_client("bridge", TIMEOUT) as client:
         assert isinstance(client, real)
-    assert built == [{"timeout": TIMEOUT, "verify": marker, "cert": None}]
+    assert built == [{"timeout": TIMEOUT, "verify": marker}]
     assert clients[0].is_closed
 
 

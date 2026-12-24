@@ -3,14 +3,12 @@
 Native tools are Python tools that ship in the image (as opposed to MCP tools,
 which come from the remote MCP servers a user adds, reached through the
 ``mcp_gateway`` egress proxy). This registry is their single
-source of truth: each tool registers its **metadata** (description, the AG-UI
-events it emits, whether it is HITL-gated by default) plus a **builder** that
-produces the per-run, context-bound LangChain tool. It exists so that
+source of truth: each tool registers its **description** plus a **builder**
+that produces the per-run, context-bound LangChain tool (its group, category and
+default approval live in ``harness.tools.builtins``). It exists so that
 
 * a declarative ``agent.yaml`` can select a native tool **by name**
   (``{native: <name>}``) — resolved via :func:`resolve_native_tool`;
-* the platform can present a **read-only catalog** of what tools exist
-  (:func:`native_catalog`) without duplicating anything into YAML;
 * the ``AgentSpec`` loader can validate ``{native: ...}`` refs
   (:func:`is_known_native_tool`);
 * ``DeepAgent._builtin_tools`` can attach the always-on builtins from one place
@@ -26,7 +24,6 @@ from typing import Any, Callable, Optional
 
 from harness.conversation_files import ConversationFiles
 from harness.tools.ask_user import build_ask_user_tool
-from harness.tools.builtins import builtin_hitl_defaults
 from harness.tools.canvas_comments import (
     ADD_TOOL_NAME,
     LIST_TOOL_NAME,
@@ -108,16 +105,13 @@ class NativeToolDef:
     name: str
     description: str
     builder: Callable[[NativeToolContext], Optional[Any]]
-    emits: tuple[str, ...] = ()
-    hitl_default: bool = False
     # Auto-attach tools are given to every deep agent (subject to their gate),
     # not selected in `agent.yaml`. Non-auto tools are opt-in via `{native: ...}`.
     auto_attach: bool = False
 
 
 # Registration order is preserved (dict insertion order) and is the order
-# auto-attach tools are appended to a deep agent — kept identical to the old
-# hand-written `_builtin_tools` (remember → search → present_artifact).
+# auto-attach tools are appended to a deep agent.
 NATIVE_TOOLS: dict[str, NativeToolDef] = {}
 
 
@@ -130,7 +124,7 @@ def register_native_tool(defn: NativeToolDef) -> NativeToolDef:
 
 
 # --- Built-in native tools --------------------------------------------------
-# Gate logic mirrors the previous DeepAgent._builtin_tools exactly:
+# When each one is attached (its builder returns None otherwise):
 #   remember               → attached when use_memory is on
 #   forget                 → same gate; HITL-gated (a delete has no undo)
 #   search_past_conversations → attached when the user opted into search_past_convs
@@ -175,7 +169,6 @@ register_native_tool(
         name="forget",
         description="Delete one memory from this (user, agent)'s long-term memory.",
         auto_attach=True,
-        hitl_default=True,
         builder=lambda ctx: (
             build_forget_tool(user_id=ctx.user_id, agent_slug=ctx.agent_slug)
             if ctx.use_memory
@@ -246,7 +239,6 @@ register_native_tool(
         # workspace, and the platform's stance on agent-initiated writes is
         # fail-closed. Relaxing this later is one flag; discovering it should
         # not have been open is not recoverable.
-        hitl_default=True,
         builder=lambda ctx: build_create_skill_tool(
             user_id=ctx.user_id,
             agent_slug=ctx.agent_slug,
@@ -363,40 +355,12 @@ def build_auto_attach_tools(ctx: NativeToolContext) -> list[Any]:
     return tools
 
 
-def native_hitl_defaults() -> dict[str, bool]:
-    """Approval gates every deep agent starts with.
-
-    Delegates to the builtin roster so the defaults and the catalog cannot
-    disagree; the framework tools have no entry here at all.
-    """
-    return builtin_hitl_defaults()
-
-
-def native_catalog() -> list[dict[str, Any]]:
-    """Read-only listing of every native tool for the inspection UI / catalog.
-
-    Metadata only — never builders. Paired with the live MCP manifest by the
-    bridge to form the full tool catalog."""
-    return [
-        {
-            "name": d.name,
-            "description": d.description,
-            "emits": list(d.emits),
-            "hitlDefault": d.hitl_default,
-            "autoAttach": d.auto_attach,
-            "source": "native",
-        }
-        for d in NATIVE_TOOLS.values()
-    ]
-
-
 __all__ = [
     "NATIVE_TOOLS",
     "NativeToolContext",
     "NativeToolDef",
     "build_auto_attach_tools",
     "is_known_native_tool",
-    "native_catalog",
     "register_native_tool",
     "resolve_native_tool",
 ]

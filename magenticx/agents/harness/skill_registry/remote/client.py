@@ -24,7 +24,6 @@ from urllib.parse import quote, urljoin
 
 import httpx
 
-from core.logging import get_logger
 from core.settings import settings
 from harness.skill_registry.remote.sources import (
     MAX_REFS_BYTES,
@@ -32,7 +31,6 @@ from harness.skill_registry.remote.sources import (
     is_allowed_url,
 )
 
-logger = get_logger(__name__)
 
 _USER_AGENT = "magenticx-skill-sync"
 _MAX_REDIRECTS = 3

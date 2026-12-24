@@ -13,7 +13,7 @@ import type { AsyncTaskStatus, CitationSource, ContextPart, PlanSnapshot, ToolRe
 export type { ToolResultImage } from "../schemas";
 import type { MessageOut } from "./messages";
 
-export type ToolExecutionState =
+type ToolExecutionState =
   "input-streaming" | "input-available" | "output-available" | "output-error";
 
 export type TimelineThought = {
@@ -27,24 +27,6 @@ export type TimelineThought = {
 export type TimelineHitlActionOutcome = {
   status: "approved" | "rejected";
   reason?: string | null;
-};
-
-// Parsed, human-readable view of a LangChain HITL interrupt payload, produced
-// by parseHitlInterrupt in runtime/hitl.ts. `raw` always carries the full
-// payload; the other fields are best-effort because interrupt shapes vary.
-export type ParsedHitlAction = {
-  toolName?: string;
-  description?: string;
-  argsText?: string;
-};
-
-export type ParsedHitlRequest = ParsedHitlAction & {
-  // Every action_request in the (possibly batched) interrupt, in order. The
-  // top-level toolName/description/argsText mirror actions[0] for callers that
-  // only need the first (back-compat). requestCount === actions.length.
-  actions: ParsedHitlAction[];
-  requestCount: number;
-  raw: string;
 };
 
 /**
@@ -249,7 +231,7 @@ export type ArtifactBlock = {
 // Colors are deliberately absent. ChartCard assigns them from the theme
 // palette (--chart-1..5) by series index, so the same chart is readable in
 // light and dark mode and no agent can pin a failing contrast.
-export type ChartType =
+type ChartType =
   "bar" | "line" | "area" | "pie" | "radar" | "radial" | "scatter" | "composed";
 
 export type ChartSeries = {
@@ -361,7 +343,7 @@ export type WorkflowBuildGraph = {
 export type WorkflowBuildLogLine = { ts: number; text: string; stage: WorkflowBuildStage };
 
 /** A strict-validation issue left on the draft (the builder's issues pill reads the same). */
-export type WorkflowDraftIssue = {
+type WorkflowDraftIssue = {
   nodeId?: string;
   path?: string;
   message: string;
@@ -419,17 +401,17 @@ export type ResearchSearchSource = { kind: "mcp" | "native"; name: string };
 export type ResearchExhaustedBy = "sources" | "tool_calls" | "time" | "tokens";
 
 /** One line of the research's activity log. */
-export type ResearchLogLine = { ts: number; text: string; kind: ResearchLogKind };
+type ResearchLogLine = { ts: number; text: string; kind: ResearchLogKind };
 
 /** One question of the research plan and how far it got. */
-export type ResearchPlanQuestion = { id: string; text: string; status: "pending" | "active" | "done" | "skipped" };
+type ResearchPlanQuestion = { id: string; text: string; status: "pending" | "active" | "done" | "skipped" };
 
 /** The plan as last sent (an event without one leaves it unchanged), with the user's note on it. */
-export type ResearchPlan = { questions: ResearchPlanQuestion[]; note: string | null };
+type ResearchPlan = { questions: ResearchPlanQuestion[]; note: string | null };
 
 /** What the research spent so far, and its budget (set by the session from the depth). */
-export type ResearchCounters = { sources: number; toolCalls: number; elapsedS: number; outputTokens: number };
-export type ResearchLimits = { sources: number; toolCalls: number; seconds: number; outputTokens: number };
+type ResearchCounters = { sources: number; toolCalls: number; elapsedS: number; outputTokens: number };
+type ResearchLimits = { sources: number; toolCalls: number; seconds: number; outputTokens: number };
 
 /** The research's outcome (`RESEARCH_REPORT`): the tile. */
 export type ResearchReport = {

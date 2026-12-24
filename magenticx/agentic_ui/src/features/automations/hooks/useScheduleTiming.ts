@@ -32,7 +32,7 @@ import {
 } from "@/shared/lib/schedule";
 import { cronOf, isCalendarRepeat, scheduleKindOf, timingFromInitial } from "@/features/automations/lib/timing";
 
-export type TimingErrors = Partial<Record<"interval" | "cron" | "timezone" | "runAt", string>>;
+type TimingErrors = Partial<Record<"interval" | "cron" | "timezone" | "runAt", string>>;
 
 export function useScheduleTiming(init: ScheduleFormInitial | undefined, now: Date) {
   const { t } = useTranslation("automations");

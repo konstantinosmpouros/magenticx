@@ -40,7 +40,6 @@ Never logged: a token, a code, a verifier, a client secret, a full URL.
 """
 from __future__ import annotations
 
-import asyncio
 import base64
 import hashlib
 import json
@@ -51,11 +50,10 @@ from typing import Any
 from urllib.parse import urlencode, urlsplit, urlunsplit
 
 import httpx
-from redis import asyncio as aioredis
 from redis.exceptions import RedisError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from core.cache import create_redis_client
+from core.cache import LazyRedis
 from core.database import McpCatalogueEntryTable, UserMcpServerTable
 from core.logging import get_logger, hash_identifier
 from core.security.mcp_egress import McpEgressRefused, McpEgressUnavailable, mcp_http_client
@@ -129,20 +127,8 @@ def client_metadata_document() -> dict[str, Any]:
 # ---------------------------------------------------------------------------
 # The single-use state (Redis)
 # ---------------------------------------------------------------------------
-class McpOAuthStateStore:
+class McpOAuthStateStore(LazyRedis):
     """``mcp:oauth:state:<state>`` → the started connection, read once."""
-
-    def __init__(self) -> None:
-        self._client: aioredis.Redis | None = None
-        self._lock = asyncio.Lock()
-
-    async def _get_client(self) -> aioredis.Redis:
-        if self._client is not None:
-            return self._client
-        async with self._lock:
-            if self._client is None:
-                self._client = create_redis_client()
-        return self._client
 
     async def put(self, state: str, data: dict[str, Any]) -> None:
         client = await self._get_client()

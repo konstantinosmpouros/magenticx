@@ -2,7 +2,7 @@
 
 The platform has three audio features that share infrastructure: **dictation** (speech-to-text for composing messages), **read-aloud** (text-to-speech playback of AI responses), and **voice mode** (a spoken conversation with the agent). All three funnel through the dialogue bridge and then to the agents service, which makes the provider calls on the user's own OpenAI key.
 
-> **Voice mode runs the real agent** (see [Voice mode: the agent, spoken](#voice-mode-the-agent-spoken) right below). Every spoken turn is an ordinary message of the conversation, answered by the agent with its tools, memory, skills and approvals, and the answer is read out as it streams. It replaced an OpenAI Realtime session that answered on its own, with nothing saved; that session and its routes are gone.
+> **Voice mode runs the real agent** (see [Voice mode: the agent, spoken](#voice-mode-the-agent-spoken) right below). Every spoken turn is an ordinary message of the conversation, answered by the agent with its tools, memory, skills and approvals, and the answer is read out as it streams.
 
 > **Voice mode is URL-less.** It is in-component session state (`useChatVoiceMode`) layered over whatever conversation is current — it never has its own route. Any navigation (selecting another conversation, New chat, or opening the `/automations` page) **force-closes** the session, so the microphone is always released rather than left running behind another view. See the routing model in [conversation-management.md](conversation-management.md).
 
@@ -70,7 +70,7 @@ flowchart LR
 
     Browser -->|"FormData audio blob"| Bridge
     Bridge -->|"POST /dictate/transcribe"| Agents
-    Agents -->|"Whisper API"| OpenAI
+    Agents -->|"speech-to-text API"| OpenAI
 
     Browser -->|"POST /speech/read-aloud"| Bridge
     Bridge -->|"POST /speech/read-aloud"| Agents
@@ -88,27 +88,27 @@ flowchart LR
 
 ## Phase 1 — Dictation (Speech-to-Text)
 
-Dictation converts a short audio recording into text that is inserted into the message composer. The browser records a blob, sends it to the bridge, and receives a plain text string back.
+Dictation converts a short audio recording into text that is added to the draft in the message composer. The browser records a blob, sends it to the bridge, and receives a plain text string back.
 
 ```mermaid
 flowchart TD
-    A["User holds record button"] --> B["Browser captures audio blob"]
+    A["User starts dictation, then accepts the recording"] --> B["Browser captures audio blob"]
     B --> C["POST /api/v1/speech/dictation/{userId}<br/>FormData {audio: Blob}"]
     C --> D["Bridge: proxy to agents<br/>POST /dictate/transcribe"]
-    D --> E["Agents: OpenAI Whisper<br/>audio.transcriptions.create()"]
+    D --> E["Agents: OpenAI speech-to-text<br/>audio.transcriptions.create()"]
     E --> F["TranscriptionResponse {text}"]
     F --> G["DictationResponse {text}"]
-    G --> H["Frontend: append transcript to currentMessage"]
+    G --> H["Frontend: append the transcript to the draft"]
     H --> I["Focus textarea"]
 ```
 
-**Bridge endpoint:** `POST /v1/speech/dictation/{user_id}` — reads multipart audio, proxies with a 120 s read timeout (Whisper can be slow for longer recordings), returns `DictationResponse { text }`.
+**Bridge endpoint:** `POST /v1/speech/dictation/{user_id}` — reads multipart audio, proxies with a 120 s read timeout (`HTTP_GENERATION_READ_SECONDS`; a long recording takes a while), returns `DictationResponse { text }`.
 
 **Agents endpoint:** `POST /dictate/transcribe` (requires `require_internal_caller()`) — reads the file bytes, calls `sdk_client(key).audio.transcriptions.create(model=settings.runtime_models.dictation)` (`harness/models/providers/openai.py`, one client per request on the caller's `openai` key from `X-Provider-Credentials`), returns `TranscriptionResponse { text }`.
 
-**Frontend:** `handleDictationSubmit(audioBlob)` calls `transcribeDictation(userId, audioBlob, filename)`, trims the transcript, then calls the normal `handleSendMessage()` flow. Dictation is therefore a voice-entry shortcut for the text composer — it does not bypass the inference pipeline.
+**Frontend:** `handleDictationSubmit(audioBlob)` calls `transcribeDictation(userId, audioBlob, filename)`, trims the transcript, appends it to whatever is already in the draft and focuses the textarea. Nothing is sent until the user sends it. An edited message has its own dictation (`useEditDictation`).
 
-`DictationStatus` states: `"idle"` → `"submitting"` → `"idle"` (or error toast on failure).
+`DictationStatus` states: `"idle"` → `"recording"` → `"review"` → `"submitting"` → `"idle"` (or error toast on failure).
 
 ---
 
@@ -225,11 +225,11 @@ The mapping is `petStateForVoice()` (`features/voice/lib/voicePet.ts`).
 
 Under reduced motion, or without WebAudio, there is no live level, and the pet keeps its own still or looping cues.
 
-**`interrupt()`** — sends `{ type: "response.cancel" }` over the data channel, asking OpenAI to stop the current response mid-speech. Status returns to `"listening"` or `"muted"`.
+**`interrupt()`** — the same as speaking over the answer: the audio stops, the queued pieces are dropped and the run is stopped. Status returns to `"listening"` or `"muted"`.
 
-**`sendText(text)`** — sends a `conversation.item.create` followed by `response.create` over the data channel, setting status to `"thinking"`. Used when the user types a message while in voice mode.
+**`sendText(text)`** — sends a message typed in voice mode as a turn of the conversation, interrupting an answer still being spoken, and sets status to `"thinking"`. Its answer is spoken like any turn's.
 
-**`toggleMute()`** — disables or enables all local `MediaStreamTrack` objects. OpenAI continues receiving the audio stream, but silence causes server VAD not to fire turn-detection events.
+**`toggleMute()`** — disables or enables the microphone's local `MediaStreamTrack` objects and drops the turn being heard. An answer already playing goes on.
 
 ---
 
@@ -267,20 +267,17 @@ Under reduced motion, or without WebAudio, there is no live level, and the pet k
 
 Default: `"alloy"`. Invalid values are silently normalized to the default by both `normalizeRealtimeVoice()` (frontend) and `normalize_realtime_voice()` (backend).
 
-> **There is no separate read-aloud voice catalog.** Read-aloud once had its own
-> list and a `readAloudVoice` preference; both were collapsed into `voiceModeVoice`,
-> and the bridge resolves the TTS voice server-side through the realtime allow-list
-> above (`normalize_realtime_voice`). The single picker in Settings → Voice drives
-> live voice mode and read-aloud alike — its per-voice preview button even calls the
-> read-aloud endpoint. An earlier revision of this doc described a `READ_ALOUD_VOICES`
-> superset containing `fable`/`nova`/`onyx`; that constant had already been orphaned
-> when this page was written and has since been deleted.
+> **There is no separate read-aloud voice catalog.** The one preference is
+> `voiceModeVoice`, and the bridge resolves the TTS voice server-side through the
+> allow-list above (`normalize_realtime_voice`). The single picker in Settings → Voice
+> drives voice mode and read-aloud alike; its per-voice preview button calls the
+> read-aloud endpoint.
 
 ### Languages
 
-There is no language setting. `LANGUAGE_NAMES` in `engine/inference/voice_languages.py` lists the 18 languages voice mode knows by name (ISO 639-1 code → English name); each turn's transcription is hinted with the one or two of them the user likely speaks: the open conversation's script first, then the last-message previews of the user's 8 latest conversations (`recent_history_texts`, so someone who writes Greek elsewhere is heard in Greek in a new or Latin-only conversation, whatever the browser says), then the browser's languages, then `VOICE_MODE_DEFAULT_LANGUAGES` and English. They reach speech-to-text twice: as the `prompt` sentence and, for a `gpt-transcribe` model, as the `languages` codes. Adding one is a line in that table, plus a script pattern if it has its own script. The old `user_preferences.voice_mode_language` column was dropped by migration `0075_drop_voice_mode_language`.
+There is no language setting. `LANGUAGE_NAMES` in `engine/inference/voice_languages.py` lists the 18 languages voice mode knows by name (ISO 639-1 code → English name); each turn's transcription is hinted with the one or two of them the user likely speaks: the open conversation's script first, then the last-message previews of the user's 8 latest conversations (`recent_history_texts`, so someone who writes Greek elsewhere is heard in Greek in a new or Latin-only conversation, whatever the browser says), then the browser's languages, then `VOICE_MODE_DEFAULT_LANGUAGES` and English. They reach speech-to-text twice: as the `prompt` sentence and, for a `gpt-transcribe` model, as the `languages` codes. Adding one is a line in that table, plus a script pattern if it has its own script.
 
-**Why the languages are named, not detected freely.** Speech-to-text picking among ~100 languages from a short or noisy turn can write Greek down as Spanish (five shared vowels, a syllable-timed rhythm) — the OpenAI Realtime session voice mode used to be did, and answered in Spanish. Narrowed to "Greek or English?", the choice is easy: `transcription_prompt()` hints every turn's transcription with the likely languages (`"The speaker speaks Greek or English."`), without a `language` lock, so speech in another language is still transcribed. The agent then answers in the language of the message, as in a typed chat.
+**Why the languages are named, not detected freely.** Speech-to-text picking among ~100 languages from a short or noisy turn can write Greek down as Spanish (five shared vowels, a syllable-timed rhythm). Narrowed to "Greek or English?", the choice is easy: `transcription_prompt()` hints every turn's transcription with the likely languages (`"The speaker speaks Greek or English."`), without a `language` lock, so speech in another language is still transcribed. The agent then answers in the language of the message, as in a typed chat.
 
 **How they are inferred** (`engine/inference/voice_languages.py`, `likely_languages()`), up to two, the most likely first:
 

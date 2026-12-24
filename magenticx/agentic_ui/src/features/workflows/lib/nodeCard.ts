@@ -137,7 +137,7 @@ export const edgeTone = (flags: {
 };
 
 /** Px the text must gain back before a card shows more of it again (no flicker at the edge). */
-export const ICON_ONLY_HYSTERESIS_PX = 4;
+const ICON_ONLY_HYSTERESIS_PX = 4;
 
 /** How much of its text a card shows: kind + title, the title alone, or none (icon-only). */
 export type CardTextFit = "full" | "title" | "icon";

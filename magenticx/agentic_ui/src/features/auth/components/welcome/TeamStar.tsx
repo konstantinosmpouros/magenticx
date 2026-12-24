@@ -34,7 +34,7 @@ export function StarOrb({ area, open, size = "md" }: { area: WelcomeArea; open: 
 }
 
 /** The "For you" mark beside a name, in the welcome's cyan. */
-export function ForYouMark() {
+function ForYouMark() {
   const { t } = useTranslation("auth");
   return (
     <span className="whitespace-nowrap rounded-full bg-[hsl(var(--welcome-for-you)/0.18)] px-[7px] py-px text-[9.5px] font-bold uppercase leading-4 tracking-[0.06em] text-[hsl(var(--welcome-for-you-ink))]">

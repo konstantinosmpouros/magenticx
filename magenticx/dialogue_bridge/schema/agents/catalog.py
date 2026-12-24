@@ -2,28 +2,6 @@
 from typing import Literal, Optional
 from pydantic import AliasChoices, BaseModel, ConfigDict, Field, field_validator
 from schema.agents.icons import coerce_agent_icon
-from schema.base import UTCDateTime
-
-
-class AgentFull(BaseModel):
-    model_config = ConfigDict(from_attributes=True, populate_by_name=True)
-
-    id: str
-    slug: str
-    name: str
-    description: str
-    icon: str
-    version: Optional[str] = None
-    type: str = "langgraph agent"
-    is_active: bool
-    created_at: UTCDateTime
-    updated_at: UTCDateTime
-
-    @field_validator("icon", mode="before")
-    @classmethod
-    def _coerce_icon(cls, icon: object) -> str:
-        """A read: a stored icon that is not a Lucide name is served as ``"bot"``."""
-        return coerce_agent_icon(icon)
 
 
 class AgentPublic(BaseModel):

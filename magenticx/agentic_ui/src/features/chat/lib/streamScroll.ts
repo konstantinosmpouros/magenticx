@@ -4,9 +4,9 @@ import type { MessageOut } from "@/shared/lib/types";
 // from the component so the rules can be tested without a layout engine.
 
 // Gap kept above the question while it sits anchored at the top during streaming.
-export const SCROLL_PADDING_TOP = 24;
+const SCROLL_PADDING_TOP = 24;
 // Gap kept below the newest line so it never butts against the composer.
-export const BOTTOM_BREATHING_ROOM = 48;
+const BOTTOM_BREATHING_ROOM = 48;
 
 /**
  * Where the view should sit while a reply streams, and how much room the spacer

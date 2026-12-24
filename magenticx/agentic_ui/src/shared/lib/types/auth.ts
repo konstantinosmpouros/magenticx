@@ -10,7 +10,6 @@ export type {
   AuthConfig,
   SignInMethod,
   SignInMethods,
-  SignInProvider,
 } from "../schemas";
 import type { PendingDeletion } from "../schemas";
 

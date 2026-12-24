@@ -49,7 +49,7 @@ export function providerRowActions(
 }
 
 /** "1 model", "42 models". */
-export function modelCountLabel(count: number): string {
+function modelCountLabel(count: number): string {
   return i18n.t("settings:providers.modelCount", { count });
 }
 

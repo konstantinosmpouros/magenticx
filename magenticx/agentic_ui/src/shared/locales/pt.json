@@ -7,12 +7,10 @@
     "back": "Voltar",
     "cancel": "Cancelar",
     "close": "Fechar",
-    "confirm": "Confirmar",
     "copy": "Copiar",
     "delete": "Excluir",
     "done": "Concluído",
     "edit": "Editar",
-    "more": "Mais",
     "open": "Abrir",
     "pin": "Fixar",
     "remove": "Remover",
@@ -20,11 +18,9 @@
     "report": "Denunciar",
     "retry": "Tentar novamente",
     "save": "Salvar",
-    "search": "Pesquisar",
     "unpin": "Desafixar"
   },
   "status": {
-    "beta": "Beta",
     "loading": "Carregando...",
     "loadingShort": "Carregando"
   },
@@ -670,23 +666,11 @@
     },
     "shortcuts": {
       "or": " ou ",
-      "categories": {
-        "Workspace": "Espaço de trabalho",
-        "Chat": "Chat",
-        "Composer": "Caixa de mensagem",
-        "Dismiss": "Fechar"
-      },
-      "scopes": {
-        "Global": "Global",
-        "Contextual": "Contextual",
-        "Composer": "Caixa de mensagem"
-      },
       "items": {
         "sidebar": {
           "toggle": {
             "title": "Alternar barra lateral",
-            "description": "Abrir ou recolher a barra lateral principal de conversas.",
-            "note": "No Firefox, Alt+B também abre o menu de favoritos."
+            "description": "Abrir ou recolher a barra lateral principal de conversas."
           }
         },
         "chat": {
@@ -738,8 +722,7 @@
         "attachments": {
           "open": {
             "title": "Abrir seletor de arquivos",
-            "description": "Abrir o navegador de arquivos para anexar arquivos e fotos.",
-            "note": "Só enquanto a caixa de mensagem do chat estiver na tela; em outros lugares, Ctrl+U é do navegador."
+            "description": "Abrir o navegador de arquivos para anexar arquivos e fotos."
           }
         },
         "dictation": {
@@ -757,8 +740,7 @@
         "private": {
           "toggle": {
             "title": "Alternar modo privado",
-            "description": "Ativar ou desativar o modo de chat privado quando a conversa atual permitir.",
-            "note": "Disponível apenas quando o botão de modo privado estiver visível."
+            "description": "Ativar ou desativar o modo de chat privado quando a conversa atual permitir."
           }
         },
         "ui": {

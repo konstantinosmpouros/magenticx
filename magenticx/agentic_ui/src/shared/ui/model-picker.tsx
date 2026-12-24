@@ -52,7 +52,7 @@ import type { ModelPickerGroup, Provider } from "@/shared/lib/types";
 /** Radix and cmdk reject "", so "inherit the model above" is this value inside the picker only. */
 const INHERIT = "__inherit__";
 
-export type ModelPickerProps = {
+type ModelPickerProps = {
   id?: string;
   /** A model spec, or "" to inherit (only with `inheritLabel`) / nothing chosen. */
   value: string;

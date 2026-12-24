@@ -43,7 +43,7 @@ export function isTemplateValue(value: string): boolean {
  * the server has not moved yet — never shown either way), `template` (plain
  * text, rendered at run time) or `empty`.
  */
-export type SecretHeaderState = "saved" | "template" | "empty";
+type SecretHeaderState = "saved" | "template" | "empty";
 
 export function secretHeaderState(value: unknown): SecretHeaderState {
   if (typeof value !== "string" || !value.trim()) return "empty";
@@ -52,7 +52,7 @@ export function secretHeaderState(value: unknown): SecretHeaderState {
 }
 
 /** The saved workflow the builder edits, and how to save its draft now: what a write-only field needs. */
-export type WorkflowDraftHandle = {
+type WorkflowDraftHandle = {
   workflowId: string | null;
   flush: () => Promise<boolean>;
 };

@@ -76,8 +76,6 @@ MAX_HEADER_BYTES = 12 * 1024
 SECRET_NAME_PARTS = ("authorization", "cookie", "token", "secret", "key", "password", "passwd", "auth", "session", "credential", "signature")
 _MAX_KEY_LENGTH = 95
 _PLAIN_HEADER = re.compile(r"^[a-z0-9_.-]{1,64}$")
-#: A header name the fetch step accepts.
-HEADER_NAME = re.compile(r"^[A-Za-z0-9!#$%&'*+.^_`|~-]{1,64}$")
 
 
 def is_secret_name(name: str) -> bool:
@@ -319,7 +317,6 @@ async def leg_header(user_id: str, workflow_id: str, spec: Any, run_id: str) -> 
 
 __all__ = [
     "HEADER",
-    "HEADER_NAME",
     "MASK",
     "MAX_VALUE_CHARS",
     "SECRET_REF",

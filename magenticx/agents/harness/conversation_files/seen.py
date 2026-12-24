@@ -28,10 +28,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
-from core.logging import get_logger
 from harness.conversation_files.versions import DocumentVersionStore
 
-logger = get_logger(__name__)
 
 #: How many documents one turn looks at — a conversation rarely has more than
 #: a handful, and the note is capped far below what this many could fill.

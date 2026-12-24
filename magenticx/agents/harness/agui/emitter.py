@@ -15,7 +15,6 @@ from ag_ui.core import (
     BaseEvent,
     CustomEvent,
     EventType,
-    RunFinishedEvent,
     RunStartedEvent,
     TextMessageChunkEvent,
     TextMessageContentEvent,
@@ -67,7 +66,7 @@ from harness.agui.previews import image_previews, shrink_image_blocks
 #: One AG-UI event, ready for ``json.dumps``.
 Event = dict[str, Any]
 
-#: The call metrics ``UsageMetricsMiddleware`` / ``ModelTimingCallback`` stamp
+#: The call metrics ``UsageMetricsMiddleware`` / ``UsageMetricsCallback`` stamp
 #: that a ``TOKEN_USAGE`` event carries beside the token counts.
 _TOKEN_USAGE_METRICS = (
     "model", "latency_ms", "context_window", "context_tokens", "context_breakdown", "context_percent",
@@ -142,9 +141,6 @@ class AGUIEmitter:
     # ---- run, thinking, text -------------------------------------------------
     def run_start(self, thread_id: str, run_id: str, namespace: str | None = None) -> Event:
         return self.event(RunStartedEvent(type=EventType.RUN_STARTED, thread_id=thread_id, run_id=run_id), namespace)
-
-    def run_end(self, thread_id: str, run_id: str, namespace: str | None = None) -> Event:
-        return self.event(RunFinishedEvent(type=EventType.RUN_FINISHED, thread_id=thread_id, run_id=run_id), namespace)
 
     def thinking_start(self, namespace: str | None = None) -> Event:
         return self.event(ThinkingStartEvent(type=EventType.THINKING_START), namespace)

@@ -492,12 +492,6 @@
     "version": "Version {{n}}",
     "versions": "Versions"
   },
-  "ids": {
-    "empty": "L’identifiant ne peut pas être vide.",
-    "pattern": "Commencez par une lettre ; puis lettres, chiffres, _ ou - (64 au maximum).",
-    "reserved": "« {{id}} » est réservé.",
-    "taken": "Un autre nœud s’appelle déjà « {{id}} »."
-  },
   "inputs": {
     "array": "Saisissez un tableau JSON.",
     "json": "JSON non valide.",
@@ -940,10 +934,8 @@
     "valuePlaceholder": "valeur ou {{template}}"
   },
   "sections": {
-    "canvas": "canevas",
     "details": "détails",
     "graph": "graphe",
-    "inspector": "inspecteur",
     "result": "résultat",
     "run": "exécution",
     "runPanel": "Exécution",
@@ -1256,9 +1248,7 @@
   },
   "test": {
     "noFinishedRun": "Exécuter à partir d’ici poursuit une exécution terminée, et ce workflow n’en a pas encore. Lancez d’abord un test.",
-    "pinInvalid": "JSON pas encore valide.",
     "pinTooLarge": "Trop volumineux pour être épinglé : {{size}} Kio de JSON, {{max}} Kio au maximum.",
-    "pinType": "Saisissez la sortie en JSON (null est accepté).",
     "sample": {
       "fromRun": "De l’exécution {{when}}",
       "fromTestRun": "De l’exécution de test {{when}}",

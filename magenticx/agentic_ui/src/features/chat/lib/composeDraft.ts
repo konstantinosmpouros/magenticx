@@ -7,7 +7,7 @@
  */
 
 /** The route state that carries the draft. */
-export type ComposeDraftState = { composeDraft: string };
+type ComposeDraftState = { composeDraft: string };
 
 /** The draft a route state carries, or null. */
 export function composeDraftOf(state: unknown): string | null {

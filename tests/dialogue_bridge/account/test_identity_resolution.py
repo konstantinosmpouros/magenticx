@@ -12,7 +12,7 @@ import pytest
 from sqlalchemy import select
 
 from core.database import UserTable
-from core.database.models import IdentityConflictError, identity_matches, upsert_user_from_identity
+from core.database.models import IdentityConflictError, upsert_user_from_identity
 from core.vendors.identity.base import AuthIdentity
 
 ENTRA_ISSUER = "https://login.microsoftonline.com/test-tenant/v2.0"
@@ -79,18 +79,3 @@ async def test_an_identity_without_an_issuer_is_refused(session_factory):
     async with session_factory() as db:
         with pytest.raises(ValueError):
             await upsert_user_from_identity(db, identity=_identity(issuer=""))
-
-
-@pytest.mark.parametrize(
-    ("row_issuer", "identity", "expected"),
-    [
-        (ENTRA_ISSUER, _identity(), True),
-        (ENTRA_ISSUER, _identity(issuer=OTHER_ISSUER, provider="oidc"), False),
-        (None, _identity(), True),
-        (None, _identity(issuer=OTHER_ISSUER, provider="oidc"), False),
-        (ENTRA_ISSUER, _identity("oid-2"), False),
-    ],
-)
-def test_identity_matches_follows_the_same_rule(row_issuer, identity, expected):
-    row = UserTable(username="x", oidc_subject="oid-1", oidc_issuer=row_issuer)
-    assert identity_matches(row, identity) is expected

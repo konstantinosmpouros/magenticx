@@ -41,7 +41,7 @@ export const MANUAL_TRIGGER_KIND = "trigger.manual";
 
 const SCHEDULE_KINDS: readonly ScheduleKind[] = ["one_off", "interval", "cron"];
 /** The `schedule_spec` field each kind requires — and the only one it allows. */
-export const SCHEDULE_SPEC_FIELD: Record<ScheduleKind, keyof WorkflowScheduleSpec> = {
+const SCHEDULE_SPEC_FIELD: Record<ScheduleKind, keyof WorkflowScheduleSpec> = {
   one_off: "run_at",
   interval: "interval_seconds",
   cron: "cron_expr",
@@ -57,7 +57,7 @@ const KIND_WORDS: Record<ScheduleKind, WorkflowsKey> = {
 /** A new schedule trigger's cadence: once a day. */
 export const DEFAULT_INTERVAL_SECONDS = 86400;
 /** The cron a "Custom" schedule starts from: every day at 08:00. */
-export const DEFAULT_CRON_EXPR = "0 8 * * *";
+const DEFAULT_CRON_EXPR = "0 8 * * *";
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   Boolean(value) && typeof value === "object" && !Array.isArray(value);
@@ -89,7 +89,7 @@ export const SCHEDULE_MISSED_OPTIONS: ReadonlyArray<{ id: WorkflowScheduleMissed
 ];
 
 /** A kind's starting spec: a one-off an hour from now (to the minute), a daily repeat, 08:00 daily. */
-export function defaultScheduleSpec(
+function defaultScheduleSpec(
   kind: ScheduleKind,
   now: Date = new Date(),
 ): WorkflowScheduleSpec {
@@ -267,7 +267,7 @@ export function scheduleConfigPreview(
 }
 
 /** Whether the saved schedule is the one this config describes (same kind, spec and zone). */
-export function savedScheduleMatches(
+function savedScheduleMatches(
   saved: WorkflowSchedule,
   config: WorkflowScheduleConfig,
 ): boolean {

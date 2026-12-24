@@ -135,7 +135,7 @@ export type WorkflowKindSettingsSupport = {
 export type WorkflowOrigin = "user" | "template" | "agent";
 
 /** The row's own status (plan 50 R10): an agent's draft is `draft` until the user Saves it. */
-export type WorkflowRowStatus = "draft" | "active" | "archived";
+type WorkflowRowStatus = "draft" | "active" | "archived";
 
 /** "Notify me" (plan 50 D6: stored only; delivery is plan 04's). */
 export type WorkflowNotifyMode = "never" | "needs_me" | "every_run";
@@ -191,7 +191,7 @@ export type WorkflowLastRun = {
   trigger: string;
 };
 
-export type WorkflowScheduleStatus = "active" | "paused" | "finished";
+type WorkflowScheduleStatus = "active" | "paused" | "finished";
 
 /** A scheduled workflow's timing, as the Automations page's workflow card reads it. */
 export type WorkflowSchedule = {

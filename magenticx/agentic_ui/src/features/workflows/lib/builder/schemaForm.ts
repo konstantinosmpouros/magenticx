@@ -46,7 +46,7 @@ export const isUnaryOp = (op: string): boolean =>
   RULE_OPS.some((entry) => entry.op === op && entry.unary);
 
 /** A rule path: a bare dotted path (no braces), as the engine's `Rule.path`. */
-export const RULE_PATH_PATTERN = /^[A-Za-z0-9_.-]{1,512}$/;
+const RULE_PATH_PATTERN = /^[A-Za-z0-9_.-]{1,512}$/;
 
 const isRecord = (value: unknown): value is Schema =>
   Boolean(value) && typeof value === "object" && !Array.isArray(value);

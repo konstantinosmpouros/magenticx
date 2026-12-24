@@ -166,7 +166,6 @@ def test_excel_preview_uses_office_online_viewer_not_exceljs():
     xlsx_block_end = registry_source.index("};", xlsx_block_start)
     xlsx_block = registry_source[xlsx_block_start:xlsx_block_end]
 
-    assert "requiresBlob: false" in xlsx_block
     assert "usesDerivedPdf" not in xlsx_block
     assert "fetchDocxPreviewToken" in panel_source
     assert "view.officeapps.live.com" in panel_source

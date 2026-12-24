@@ -1,14 +1,7 @@
 import { useCallback } from "react";
 
 import { useSkills } from "@/features/plugins/hooks/useSkills";
-import type { CustomSkillCreatePayload, UserSkill } from "@/shared/lib/types";
-
-type ToastFn = (opts: {
-  title: string;
-  description?: string;
-  variant?: string;
-  duration?: number;
-}) => void;
+import type { CustomSkillCreatePayload, ToastFn, UserSkill } from "@/shared/lib/types";
 
 type UseSkillLibraryCtx = {
   userId: string | null;

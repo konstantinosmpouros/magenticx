@@ -15,17 +15,11 @@ import { kindView, nodeLabel } from "@/shared/lib/workflowKinds";
  */
 
 /** Deeper nesting than this shares the last lane: the rows stay readable on a phone. */
-export const MAX_TIMELINE_DEPTH = 4;
+const MAX_TIMELINE_DEPTH = 4;
 
 /** The executions ordered by when they started. */
-export const orderedExecutions = (view: WorkflowRunView | null): WorkflowExecution[] =>
+const orderedExecutions = (view: WorkflowRunView | null): WorkflowExecution[] =>
   view ? [...view.executions].sort((a, b) => a.startSeq - b.startSeq) : [];
-
-/** The execution that started last — what the view follows while a run is live. */
-export function newestExecution(view: WorkflowRunView | null): WorkflowExecution | null {
-  const ordered = orderedExecutions(view);
-  return ordered.length ? ordered[ordered.length - 1] : null;
-}
 
 export function buildTimelineRows(
   view: WorkflowRunView | null,

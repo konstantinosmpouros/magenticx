@@ -136,14 +136,6 @@ def resolve_invocation(raw: Any, facts: AgentFacts, *, agent_slug: str | None = 
     return CommandInvocation(spec=spec, args=args)
 
 
-def agent_command_for(agent_slug: str) -> CommandSpec | None:
-    """The ``agent`` command whose turn ``agent_slug`` answers, or ``None``."""
-    return next(
-        (spec for spec in builtin_commands().values() if spec.kind == "agent" and spec.agent == agent_slug),
-        None,
-    )
-
-
 def lookup_command(raw: Any) -> CommandSpec | None:
     """The spec a run context names, without re-checking it — for the agent build,
     after the stream route has already resolved the invocation."""

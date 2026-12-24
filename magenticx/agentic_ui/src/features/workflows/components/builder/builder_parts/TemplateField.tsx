@@ -16,7 +16,7 @@ import { TemplateInput, type TemplateInputHandle } from "./TemplateInput";
 import { useTranslation } from "react-i18next";
 
 /** A source's small icon tile: the step's kind glyph in its accent, or the inputs / variables glyph. */
-export function TemplateSourceIcon({ source, className }: { source: Pick<WorkflowTemplateSource, "group" | "kind">; className?: string }) {
+function TemplateSourceIcon({ source, className }: { source: Pick<WorkflowTemplateSource, "group" | "kind">; className?: string }) {
   if (source.group === "node" && source.kind) {
     const meta = kindMeta(source.kind);
     const Glyph = meta.icon;

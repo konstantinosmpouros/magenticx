@@ -65,7 +65,7 @@ export function FilterSummary({ words, count, onClear }: { words: string[]; coun
   );
 }
 
-export type GroupSwitchState = "on" | "some" | "off";
+type GroupSwitchState = "on" | "some" | "off";
 
 /** One source's card: its header, and its rows when open. */
 export function ToolGroupCard({
@@ -335,7 +335,7 @@ function Highlight({ text, query }: { text: string; query: string }): ReactNode 
 }
 
 /** One built-in tool in the folded card: its name and what it does. */
-export type BuiltinToolLine = { name: string; description: string };
+type BuiltinToolLine = { name: string; description: string };
 
 /**
  * The built-ins, folded into one card: every agent has them, so there is

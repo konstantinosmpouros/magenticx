@@ -95,7 +95,7 @@ export function matchesStatusFilter(
 }
 
 /** Case-insensitive match on what a card shows: title, instruction, agent. */
-export function matchesQuery(item: ScheduleAutomationItem, query: string): boolean {
+function matchesQuery(item: ScheduleAutomationItem, query: string): boolean {
   const q = query.trim().toLowerCase();
   if (!q) return true;
   const { task } = item;
@@ -132,7 +132,7 @@ export const filterAutomations = (
   items.filter((item) => matchesStatusFilter(item, filter) && matchesQuery(item, query));
 
 /** Case-insensitive match on what a workflow card shows: name and description. */
-export function matchesWorkflowQuery(item: WorkflowAutomationItem, query: string): boolean {
+function matchesWorkflowQuery(item: WorkflowAutomationItem, query: string): boolean {
   const q = query.trim().toLowerCase();
   if (!q) return true;
   const { workflow } = item;

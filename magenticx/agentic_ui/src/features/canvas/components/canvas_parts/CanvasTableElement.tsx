@@ -95,7 +95,7 @@ const Group = ({ label, children }: { label: string; children: ReactNode }) => (
 
 const Divider = () => <span aria-hidden="true" className="mx-1 h-5 w-px shrink-0 bg-border" />;
 
-export function CanvasTableToolbar() {
+function CanvasTableToolbar() {
   const { t } = useTranslation("canvas");
   return (
     <div

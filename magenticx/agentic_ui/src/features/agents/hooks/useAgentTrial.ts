@@ -38,8 +38,8 @@ import type {
 /** Delay before following a run again after its socket closed while it still ran. */
 const REOBSERVE_DELAY_MS = 1000;
 
-export type TrialSendInput = Omit<AgentTrialStartRequest, "conversationId">;
-export type TrialSendResult = { ok: true } | { ok: false; error: unknown };
+type TrialSendInput = Omit<AgentTrialStartRequest, "conversationId">;
+type TrialSendResult = { ok: true } | { ok: false; error: unknown };
 
 export type AgentTrial = {
   /** The trial conversation, once the first message started it. */

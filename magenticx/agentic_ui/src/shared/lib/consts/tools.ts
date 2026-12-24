@@ -30,7 +30,7 @@ import { i18n } from "../i18n";
  * Keyed by the tool name the agents service emits, so an unlisted tool keeps
  * the generic treatment and nothing has to be registered here to work.
  */
-export type ToolPresentation = {
+type ToolPresentation = {
   /** Shown instead of the raw tool name. Omit to keep the name as-is. */
   label?: string;
   /**

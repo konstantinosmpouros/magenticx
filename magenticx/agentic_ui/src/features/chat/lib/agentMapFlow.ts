@@ -62,7 +62,7 @@ export type LayoutTree = {
   children: LayoutTree[];
 };
 
-export type LayoutBox = { x: number; y: number; width: number; height: number; depth: number };
+type LayoutBox = { x: number; y: number; width: number; height: number; depth: number };
 
 /**
  * A layered tree layout, top-down and deterministic. Every row (depth) starts
@@ -134,14 +134,13 @@ export function layoutTree(
 // The map as React Flow nodes and edges
 // ------------------------------------------------------
 
-export type AgentFlowRootData = {
+type AgentFlowRootData = {
   agentName: string;
   subagentCount: number;
-  answerCount: number;
   runningCount: number;
 };
-export type AgentFlowAnswerData = { answer: AgentMapAnswer };
-export type AgentFlowSubagentData = { node: AgentMapNode };
+type AgentFlowAnswerData = { answer: AgentMapAnswer };
+type AgentFlowSubagentData = { node: AgentMapNode };
 
 export type AgentFlowRootNode = Node<AgentFlowRootData, "agentRoot">;
 export type AgentFlowAnswerNode = Node<AgentFlowAnswerData, "agentAnswer">;
@@ -149,8 +148,8 @@ export type AgentFlowSubagentNode = Node<AgentFlowSubagentData, "agentSubagent">
 export type AgentFlowNode = AgentFlowRootNode | AgentFlowAnswerNode | AgentFlowSubagentNode;
 
 /** How an edge reads: by the sub-agent (or answer) it leads into. */
-export type AgentFlowEdgeTone = "running" | "done" | "failed" | "idle";
-export type AgentFlowEdgeData = {
+type AgentFlowEdgeTone = "running" | "done" | "failed" | "idle";
+type AgentFlowEdgeData = {
   tone: AgentFlowEdgeTone;
   /** The parent's bottom centre and the child's top centre, from the layout. */
   from: { x: number; y: number };
@@ -164,7 +163,7 @@ export type AgentFlowEdgeData = {
  */
 export type AgentFlowEdge = Edge<AgentFlowEdgeData, "agentEdge">;
 
-export type AgentMapFlow = { nodes: AgentFlowNode[]; edges: AgentFlowEdge[] };
+type AgentMapFlow = { nodes: AgentFlowNode[]; edges: AgentFlowEdge[] };
 
 /** The flow view's pan and zoom, and how many nodes it showed then. */
 export type AgentFlowSavedView = { x: number; y: number; zoom: number; count: number };
@@ -247,7 +246,6 @@ export function buildAgentMapFlow(
       data: {
         agentName: options.agentName,
         subagentCount: map.subagentCount,
-        answerCount: map.answers.length,
         runningCount: map.runningCount,
       },
     },
@@ -332,7 +330,7 @@ export function answerFlowNodeIds(answer: AgentMapAnswer): string[] {
 // ------------------------------------------------------
 
 /** Below this zoom a card's text is too small to read. */
-export const READABLE_ZOOM = 0.72;
+const READABLE_ZOOM = 0.72;
 
 type Box = { x: number; y: number; width: number; height: number };
 
@@ -355,7 +353,7 @@ function boundsOf(
 }
 
 /** The zoom that fits these nodes in a viewport (React Flow's fitView arithmetic). */
-export function zoomToFit(
+function zoomToFit(
   nodes: AgentFlowNode[],
   viewport: { width: number; height: number },
   padding: number,

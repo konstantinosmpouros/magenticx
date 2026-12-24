@@ -456,9 +456,9 @@ def test_the_async_task_tools_are_reserved_names(builtins):
         "cancel_async_task",
         "list_async_tasks",
     ):
-        assert builtins.is_builtin(name)
+        assert name in builtins.BUILTIN_BY_NAME
     # The blocking `task` tool is gone: no run has it, so it reserves nothing.
-    assert not builtins.is_builtin("task")
+    assert "task" not in builtins.BUILTIN_BY_NAME
 
 
 def test_the_builder_lists_the_async_delegation_tools(builtins):

@@ -601,13 +601,10 @@ class FilesystemSettings(BaseSettings):
     # --- Sandbox-execution kill switch (fail-closed) ------------------------
     # Gates the workspace's ability to run commands at all: deepagents exposes
     # its `execute` tool exactly when the composite default backend implements
-    # SandboxBackendProtocol. Today that default is StateBackend (no execution
-    # path), but that safety is an accident of defaults — this flag turns it
-    # into a verified invariant: while False, workspace assembly REFUSES to
-    # mint a sandbox-capable default backend (see harness/filesystem/
-    # workspace.py). Flipping this to True is reserved for the future
-    # sandboxed-execution rollout and must never happen before a real
-    # isolation kernel (gVisor-class) is in place.
+    # SandboxBackendProtocol. While this is False, workspace assembly REFUSES
+    # to mint a sandbox-capable default backend (see harness/filesystem/
+    # workspace.py). True only together with the ../sandbox runner, which runs
+    # every command in a throwaway gVisor box.
     sandbox_execution_enabled: bool = Field(False, validation_alias="SANDBOX_EXECUTION_ENABLED")
 
     # The sandbox runner (plan 11) that `execute` calls: an internal service
@@ -818,9 +815,8 @@ class RedisSettings(BaseSettings):
 
     Mirrors the bridge's ``RedisSettings``: the same ``REDIS_URL`` and the same
     file-backed ``REDIS_PASSWORD`` secret. ``rediss://`` (Dennis) verifies the
-    server against the internal CA; plain ``redis://`` is local dev. The client
-    is opened only when async sub-agents are on, so a deployment with the flag
-    off never connects.
+    server against the internal CA; plain ``redis://`` is local dev. The steering
+    doorbell and the live approval mode are read from it too.
     """
     model_config = _BASE_MODEL_CONFIG
 

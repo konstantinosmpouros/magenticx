@@ -6,7 +6,7 @@ from pydantic import AliasChoices, BaseModel, ConfigDict, Field, StrictBool, fie
 
 
 # Personality presets recognised by the agents service (its registry lives in
-# agents `harness/personalization.py`). Kept in lockstep manually; the agents
+# agents `harness/personalization/personalization.py`). Kept in lockstep manually; the agents
 # side is fail-closed, so an id it doesn't know collapses to "default" there
 # instead of erroring — drift degrades gracefully.
 PERSONALITY_IDS = frozenset(

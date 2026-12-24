@@ -86,7 +86,7 @@ export type AgentMapAnswerInput = {
 export const AGENT_MAP_ROOT_ID = "root";
 export const answerItemId = (answer: Pick<AgentMapAnswer, "id">) => `answer:${answer.id}`;
 
-export const EMPTY_AGENT_MAP: AgentMap = { answers: [], subagentCount: 0, runningCount: 0 };
+const EMPTY_AGENT_MAP: AgentMap = { answers: [], subagentCount: 0, runningCount: 0 };
 
 const SETTLED = new Set<SubagentRunStatus>(["done", "failed", "cancelled"]);
 
@@ -372,7 +372,7 @@ export function agentNodeDuration(node: AgentMapNode, now: number): string | nul
 // One sub-agent as a conversation (the detail view)
 // ------------------------------------------------------
 
-export type AgentTranscript = {
+type AgentTranscript = {
   /** What the agent that delegated asked it to do, in full. */
   instruction: string;
   /**

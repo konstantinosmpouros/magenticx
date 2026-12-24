@@ -7,12 +7,10 @@
     "back": "Indietro",
     "cancel": "Annulla",
     "close": "Chiudi",
-    "confirm": "Conferma",
     "copy": "Copia",
     "delete": "Elimina",
     "done": "Fatto",
     "edit": "Modifica",
-    "more": "Altro",
     "open": "Apri",
     "pin": "Fissa",
     "remove": "Rimuovi",
@@ -20,11 +18,9 @@
     "report": "Segnala",
     "retry": "Riprova",
     "save": "Salva",
-    "search": "Cerca",
     "unpin": "Sblocca"
   },
   "status": {
-    "beta": "Beta",
     "loading": "Caricamento...",
     "loadingShort": "Caricamento"
   },
@@ -670,23 +666,11 @@
     },
     "shortcuts": {
       "or": " o ",
-      "categories": {
-        "Workspace": "Spazio di lavoro",
-        "Chat": "Chat",
-        "Composer": "Editor messaggi",
-        "Dismiss": "Chiudi"
-      },
-      "scopes": {
-        "Global": "Globale",
-        "Contextual": "Contestuale",
-        "Composer": "Editor messaggi"
-      },
       "items": {
         "sidebar": {
           "toggle": {
             "title": "Mostra/nascondi barra laterale",
-            "description": "Apri o comprimi la barra laterale principale delle conversazioni.",
-            "note": "In Firefox, Alt+B apre anche il menu Segnalibri."
+            "description": "Apri o comprimi la barra laterale principale delle conversazioni."
           }
         },
         "chat": {
@@ -738,8 +722,7 @@
         "attachments": {
           "open": {
             "title": "Apri il selettore file",
-            "description": "Apri il browser dei file per allegare file e foto.",
-            "note": "Solo mentre la casella del messaggio della chat è sullo schermo; altrove Ctrl+U è la scorciatoia del browser."
+            "description": "Apri il browser dei file per allegare file e foto."
           }
         },
         "dictation": {
@@ -757,8 +740,7 @@
         "private": {
           "toggle": {
             "title": "Attiva/disattiva modalità privata",
-            "description": "Attiva o disattiva la chat privata quando il thread corrente lo consente.",
-            "note": "Disponibile solo quando l'interruttore privato è visibile."
+            "description": "Attiva o disattiva la chat privata quando il thread corrente lo consente."
           }
         },
         "ui": {

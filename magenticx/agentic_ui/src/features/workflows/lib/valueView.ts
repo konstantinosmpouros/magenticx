@@ -9,7 +9,7 @@ import { formatNumber as formatLocaleNumber } from "@/shared/lib/i18n/format";
 
 import { wt } from "@/features/workflows/lib/i18n";
 
-export type ValueShape =
+type ValueShape =
   | "empty"
   | "boolean"
   | "number"

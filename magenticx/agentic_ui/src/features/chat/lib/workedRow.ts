@@ -64,7 +64,7 @@ const isStep = (block: SplitBlock, settled: boolean): boolean =>
   !(block.kind === "thinking" && !block.items?.length) &&
   !(!settled && isWaitingQuestion(block));
 
-export type WorkedSplit = {
+type WorkedSplit = {
   /** Indexes of the blocks inside the row, in order. */
   steps: number[];
   /** Indexes of the blocks shown under it: deliverables lifted out, then the answer. */
@@ -139,7 +139,7 @@ export function hasRowContent(blocks: readonly SplitBlock[], isTail: boolean): b
     : blocks.some((block) => !staysInView(block, true));
 }
 
-export type WorkedDurationInput = {
+type WorkedDurationInput = {
   /** The run's start and end as the bridge recorded them, when it did. */
   startedAt?: Date | null;
   completedAt?: Date | null;

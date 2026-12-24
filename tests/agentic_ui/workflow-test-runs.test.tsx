@@ -38,7 +38,6 @@ import {
   MAX_PIN_BYTES,
   isPinnableKind,
   latestFinishedRun,
-  parsePinText,
   pinSizeError,
   testRunErrorOf,
   testRunWhat,
@@ -115,13 +114,9 @@ describe("a test run's refusal", () => {
 });
 
 describe("pins: the pure part", () => {
-  it("caps a pin at 64 KiB of JSON and reads a typed one", () => {
+  it("caps a pin at 64 KiB of JSON", () => {
     expect(pinSizeError({ ok: true })).toBeNull();
     expect(pinSizeError("x".repeat(MAX_PIN_BYTES))).toMatch(/Too large to pin/);
-    expect(parsePinText("null")).toEqual({ ok: true, value: null });
-    expect(parsePinText('{"a": 1}')).toEqual({ ok: true, value: { a: 1 } });
-    expect(parsePinText("{oops")).toEqual({ ok: false, message: "Not valid JSON yet." });
-    expect(parsePinText("  ").ok).toBe(false);
   });
 
   it("knows which kinds can be pinned (the catalogue's word first)", () => {

@@ -11,7 +11,6 @@ import type { WorkflowsKey } from "@/features/workflows/lib/i18n";
  *
  * - `chip`  — the pill (background + text) next to a name.
  * - `text`  — the icon colour on its own (timeline dot, picker row).
- * - `ring`  — the graph node's border + ring while it shows this status.
  * - `dot`   — the timeline lane dot's fill.
  * - `spin`  — the icon turns (only with motion allowed: `motion-safe:`).
  *
@@ -23,7 +22,6 @@ export type WorkflowStatusMeta = {
   icon: LucideIcon;
   chip: string;
   text: string;
-  ring: string;
   dot: string;
   spin?: boolean;
 };
@@ -34,7 +32,6 @@ export const EXECUTION_STATUS_META: Record<WorkflowExecutionStatus, WorkflowStat
     icon: Loader2,
     chip: "bg-[hsl(var(--subagent-active)/0.12)] text-[hsl(var(--subagent-active))]",
     text: "text-[hsl(var(--subagent-active))]",
-    ring: "border-[hsl(var(--subagent-active))] ring-2 ring-[hsl(var(--subagent-active)/0.25)]",
     dot: "bg-[hsl(var(--subagent-active))]",
     spin: true,
   },
@@ -43,7 +40,6 @@ export const EXECUTION_STATUS_META: Record<WorkflowExecutionStatus, WorkflowStat
     icon: Pause,
     chip: "bg-warning/15 text-warning",
     text: "text-warning",
-    ring: "border-warning/80 ring-2 ring-warning/20",
     dot: "bg-warning",
   },
   succeeded: {
@@ -51,7 +47,6 @@ export const EXECUTION_STATUS_META: Record<WorkflowExecutionStatus, WorkflowStat
     icon: Check,
     chip: "bg-success/15 text-success",
     text: "text-success",
-    ring: "border-success/60",
     dot: "bg-success",
   },
   failed: {
@@ -59,7 +54,6 @@ export const EXECUTION_STATUS_META: Record<WorkflowExecutionStatus, WorkflowStat
     icon: X,
     chip: "bg-destructive/[0.12] text-destructive",
     text: "text-destructive",
-    ring: "border-destructive/70 ring-2 ring-destructive/15",
     dot: "bg-destructive",
   },
   cancelled: {
@@ -67,7 +61,6 @@ export const EXECUTION_STATUS_META: Record<WorkflowExecutionStatus, WorkflowStat
     icon: CircleSlash,
     chip: "bg-muted text-muted-foreground",
     text: "text-muted-foreground",
-    ring: "border-border",
     dot: "bg-muted-foreground/60",
   },
   // A turned-off step (plan 50 R6): the run passed straight through it.
@@ -76,7 +69,6 @@ export const EXECUTION_STATUS_META: Record<WorkflowExecutionStatus, WorkflowStat
     icon: Power,
     chip: "bg-muted text-muted-foreground",
     text: "text-muted-foreground",
-    ring: "border-dashed border-border",
     dot: "bg-muted-foreground/40",
   },
   // A test run used the step's pinned output instead of running it (plan 50 R7).
@@ -85,7 +77,6 @@ export const EXECUTION_STATUS_META: Record<WorkflowExecutionStatus, WorkflowStat
     icon: Pin,
     chip: "bg-primary/10 text-primary",
     text: "text-primary",
-    ring: "border-primary/50",
     dot: "bg-primary",
   },
 };
@@ -96,7 +87,6 @@ export const RUN_STATUS_META: Record<WorkflowRunStatus, WorkflowStatusMeta> = {
     icon: CircleDashed,
     chip: "bg-muted text-muted-foreground",
     text: "text-muted-foreground",
-    ring: "border-border",
     dot: "bg-muted-foreground/60",
   },
   running: EXECUTION_STATUS_META.running,

@@ -3,7 +3,7 @@
 // only, instant under reduced motion.
 
 /** A gentle spring for list rows sliding to a new place (a pin, a new chat on top). */
-export const ROW_SPRING = { type: "spring", stiffness: 520, damping: 42, mass: 0.8 } as const;
+const ROW_SPRING = { type: "spring", stiffness: 520, damping: 42, mass: 0.8 } as const;
 
 /** Fade-and-drop for a section's list (Workflows, Pinned, Chats). */
 export const sectionListMotion = (reduceMotion: boolean | null) => ({

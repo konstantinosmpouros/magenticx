@@ -13,11 +13,6 @@ from __future__ import annotations
 
 from typing import Any
 
-#: Why a version exists. ``baseline`` is the agent as it stood before history
-#: began: recorded on the first save after the feature shipped, so that save's
-#: own changes can be compared and undone.
-KINDS = ("created", "saved", "restored", "baseline")
-
 #: The parts of an agent, in the order the History tab lists them.
 CHANGE_ORDER = ("details", "instructions", "model", "tools", "skills", "team", "files", "settings")
 
@@ -94,4 +89,4 @@ def describe_changes(
     return [part for part in CHANGE_ORDER if found[part]]
 
 
-__all__ = ["CHANGE_ORDER", "KINDS", "describe_changes"]
+__all__ = ["CHANGE_ORDER", "describe_changes"]

@@ -161,7 +161,7 @@ export type ResearchMeter = {
 };
 
 /** "3:10" from seconds. */
-export function clockLabel(seconds: number): string {
+function clockLabel(seconds: number): string {
   const whole = Math.max(0, Math.round(seconds));
   const minutes = Math.floor(whole / 60);
   return `${minutes}:${String(whole % 60).padStart(2, "0")}`;
@@ -216,7 +216,7 @@ export function answerSources(timeline: Pick<RunTimeline, "sources"> | null | un
 }
 
 /** One source on the Sources tab: when the report cites it, its number there. */
-export type ResearchSourceRow = { source: CitationSource; number: number | null };
+type ResearchSourceRow = { source: CitationSource; number: number | null };
 
 /**
  * The Sources tab: the sources the report cites first, by their number

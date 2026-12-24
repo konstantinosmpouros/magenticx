@@ -21,13 +21,13 @@ revisited as a deliberate decision rather than inherited silently.
 
 Two writes, in order, reusing the same primitives the Settings UI calls:
 
-1. :func:`add_custom_to_user` creates the skill folder in the user's pool
-   (``users/<user>/skills/custom/<name>/``) and adds its manifest entry.
-2. :func:`assign_user_skill_to_agent` copies that folder into the calling
-   agent's per-(user, agent) skills directory so it is available to this agent.
+1. :func:`add_custom_to_user` creates the skill in the user's pool
+   (rows in ``skill_pool`` and ``skill_files``).
+2. :func:`assign_user_skill_to_agent` switches it on for the calling agent
+   (a row in ``agent_skills``), so the agent's ``/skills/`` mount lists it.
 
 Step 2 writes the **user-managed** tier, deliberately — not the read-only tier
-that ``sync_agent_default_skills`` fills from an agent's declared ``skills:``.
+an agent's declared ``skills:`` are served from.
 A skill the agent invented must remain something the user can disable in
 Settings → Agents; a skill written to the declared tier could not be removed.
 

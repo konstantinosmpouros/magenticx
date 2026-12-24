@@ -17,7 +17,7 @@ export const trialDraftKey = (
   body: Pick<AgentTrialStartRequest, "draft" | "approvals" | "tools">,
 ): string => JSON.stringify({ draft: body.draft, approvals: body.approvals, tools: body.tools });
 
-export type TrialRefusal = {
+type TrialRefusal = {
   /** The server's one-line reason. */
   message: string;
   issues: AgentIssue[];

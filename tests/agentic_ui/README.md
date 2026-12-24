@@ -24,12 +24,16 @@ Two conventions keep these from breaking on unrelated changes:
 
 ## `*.test.ts` — Vitest
 
-Behavioural tests for the logic with the most invariants and the least visibility:
-the run-timeline reducer, the wire→app transforms, and session/consent storage.
+Behavioural tests, in two kinds:
+
+- **Pure logic**, in the default `node` environment: the run-timeline reducer, the
+  wire→app transforms, storage, the workflow and agent rules, catalogue parity.
+- **Components and hooks**, with React Testing Library in `happy-dom`. A file opts in
+  with `// @vitest-environment happy-dom` on its first line.
 
 ```bash
 cd magenticx/agentic_ui
-npm run test            # once
+npm run test            # once; `npx vitest run <name>` for one file
 npm run test:watch      # watch mode
 npm run test:coverage    # v8 coverage, scoped to the modules under test
 ```
@@ -44,10 +48,17 @@ covers them. That is load-bearing for at least one test: `session.test.ts` asser
 that `isSessionValid` *narrows* its argument, which is a compile-time claim — it
 would still pass at runtime if the predicate regressed to a plain `boolean`.
 
-### Component tests
+### Setup and helpers
 
-Not present yet, and the jsdom + React Testing Library packages are deliberately
-not installed — nothing imports them. They land with the ChatPage / workspace-bundle
-restructure, which is the work that actually needs them. `setup.ts` documents the
-four steps to turn them on. Note jsdom requires Node >= 22 (on Node 20 it fails at
-import with `ERR_REQUIRE_ESM` from its CSS parser); CI and the Docker image are on 22.
+| File | What it gives a test |
+| --- | --- |
+| `setup.ts` | Runs before every file: jest-dom matchers, the browser APIs happy-dom lacks, i18next in English with every catalogue bundled |
+| `i18n-test-utils.tsx` | `renderWithI18n(ui, { language })`: render in another interface language |
+| `templateField.ts` | Typing into the workflow builder's template fields |
+| `workflowFixture.ts`, `fixtures/workflow-catalog*.json` | A workflow's later fields and the node catalogue |
+| `fixtures/mcpServers.ts`, `fixtures/pluginsPage.tsx` | MCP servers, connectors and catalogue entries; the Plugins page rendered around them |
+| `fixtures/canvas/`, `fixtures/agent-tree-cases.json` | Canvas documents; sub-agent trees the agents service checks the same way |
+
+A package a test imports directly needs an alias in `vitest.config.ts` (and a path in
+`tsconfig.app.json`): the tests sit above the package, so Node never finds its
+`node_modules`.

@@ -65,7 +65,7 @@ from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from core.cache import create_redis_client
+from core.cache import LazyRedis
 from core.database import (
     USER_SECRET_SCOPES,
     SessionLocal,
@@ -354,7 +354,7 @@ async def _kms_call(operation: str, func_: Any, *args: Any) -> Any:
 # ---------------------------------------------------------------------------
 # Open limits (Redis)
 # ---------------------------------------------------------------------------
-class OpenLimiter:
+class OpenLimiter(LazyRedis):
     """Fixed one-minute windows on opens: per (user, purpose), per user, global.
 
     Plus a count of distinct users opening in the minute: more than
@@ -373,18 +373,6 @@ class OpenLimiter:
 
     _PREFIX = "secrets:open:"
     _TTL_SECONDS = 120
-
-    def __init__(self) -> None:
-        self._client: aioredis.Redis | None = None
-        self._lock = asyncio.Lock()
-
-    async def _get_client(self) -> aioredis.Redis:
-        if self._client is not None:
-            return self._client
-        async with self._lock:
-            if self._client is None:
-                self._client = create_redis_client()
-        return self._client
 
     @staticmethod
     def _digest(*parts: str) -> str:

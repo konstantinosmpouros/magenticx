@@ -13,7 +13,6 @@ from typing import Any, Literal
 from pydantic import BaseModel, Field
 
 TaskStatus = Literal["pending", "running", "waiting_children", "waiting", "success", "error", "cancelled"]
-TaskStatusEvent = Literal["TASK_STARTED", "TASK_STATUS", "TASK_SETTLED"]
 
 _ID = Field(min_length=1, max_length=256)
 
@@ -117,7 +116,6 @@ __all__ = [
     "TaskResumeDecision",
     "TaskResumeIn",
     "TaskStatus",
-    "TaskStatusEvent",
     "TaskUsage",
     "TaskUserIn",
 ]

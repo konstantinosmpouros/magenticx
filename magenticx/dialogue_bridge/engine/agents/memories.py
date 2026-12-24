@@ -19,7 +19,7 @@ from core.error_handling import upstream_error_handler
 from core.security.internal_trust import internal_service_headers
 from core.http.peers import peer_client
 from core.settings import settings
-from engine.agents.catalog import get_usable_agent
+from engine.agents.catalog import usable_agent_slug
 
 logger = get_logger(__name__)
 
@@ -38,22 +38,9 @@ def _default_timeout() -> httpx.Timeout:
     return settings.http.skills_timeout
 
 
-async def _resolve_agent_slug(user_id: str, agent_id: str) -> str:
-    """Translate the catalog UUID into the slug the agents service expects,
-    for an agent this user may use (a platform agent or their own)."""
-    agent = await get_usable_agent(None, user_id, agent_id)
-    slug = getattr(agent, "slug", None)
-    if not slug:
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Agent configuration is incomplete (missing slug).",
-        )
-    return slug
-
-
 async def list_agent_memories(*, user_id: str, agent_id: str) -> List[Dict[str, Any]]:
     """Return this (user, agent)'s saved memories (metadata only), sorted by name."""
-    agent_slug = await _resolve_agent_slug(user_id, agent_id)
+    agent_slug = await usable_agent_slug(None, user_id, agent_id)
     headers = internal_service_headers(get_context().get("request_id"))
     try:
         async with peer_client(_default_timeout()) as client:
@@ -93,7 +80,7 @@ async def list_agent_memories(*, user_id: str, agent_id: str) -> List[Dict[str, 
 
 async def get_agent_memory_detail(*, user_id: str, agent_id: str, name: str) -> Dict[str, Any]:
     """Return one saved memory with its full content (click-to-preview)."""
-    agent_slug = await _resolve_agent_slug(user_id, agent_id)
+    agent_slug = await usable_agent_slug(None, user_id, agent_id)
     headers = internal_service_headers(get_context().get("request_id"))
     try:
         async with peer_client(_default_timeout()) as client:
@@ -129,7 +116,7 @@ async def get_agent_memory_detail(*, user_id: str, agent_id: str, name: str) -> 
 
 async def delete_agent_memory(*, user_id: str, agent_id: str, name: str) -> None:
     """Delete one memory (removes its yml + AGENTS.md row upstream). Idempotent."""
-    agent_slug = await _resolve_agent_slug(user_id, agent_id)
+    agent_slug = await usable_agent_slug(None, user_id, agent_id)
     url = _memory_item_url(agent_slug, user_id, name)
     headers = internal_service_headers(get_context().get("request_id"))
     try:

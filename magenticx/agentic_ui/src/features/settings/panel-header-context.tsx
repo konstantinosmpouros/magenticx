@@ -46,7 +46,7 @@ export type PanelHeader = {
   };
 };
 
-export type PanelHeaderStore = {
+type PanelHeaderStore = {
   setHeader: (header: PanelHeader | null) => void;
 };
 

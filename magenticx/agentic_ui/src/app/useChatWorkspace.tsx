@@ -764,7 +764,7 @@ export function useChatWorkspace({
     refreshAgentCatalog,
   });
 
-  // Keep ChatPage's myRegistrySkills mirrored from the hook so the snapshot
+  // Keep the store's myRegistrySkills mirrored from the hook so the snapshot
   // persistence path sees the live pool. The hook is the source of truth;
   // this useEffect is a one-way sync.
   useEffect(() => {

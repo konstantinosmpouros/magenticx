@@ -23,17 +23,17 @@ export const MAX_SUBAGENT_DEPTH = 3;
 export const MAX_NAME_CHARS = 80;
 export const MAX_DESCRIPTION_CHARS = 50;
 export const MAX_SUBAGENT_NAME_CHARS = 48;
-export const MAX_SUBAGENT_DESCRIPTION_CHARS = 1000;
+const MAX_SUBAGENT_DESCRIPTION_CHARS = 1000;
 /** The user's own reference files; the generated prompts don't count against it. */
 export const MAX_FILES = 20;
 /** The hard ceiling on everything a save stores, the prompts included. */
-export const MAX_STORED_FILES = 100;
+const MAX_STORED_FILES = 100;
 export const MAX_FILE_BYTES = 256 * 1024;
 export const MAX_PROMPT_BYTES = 64 * 1024;
 export const MAX_TOTAL_BYTES = 1024 * 1024;
 export const MAX_PATH_DEPTH = 3;
 export const FILE_EXTENSIONS = [".md", ".txt", ".yaml", ".yml"] as const;
-export const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 /**
  * One problem, from either checker. `required` marks a field that is merely
@@ -45,7 +45,7 @@ export type DraftIssue = AgentIssue & {
   required?: boolean;
 };
 
-export type RuleContext = {
+type RuleContext = {
   /** Create or edit: the slug can only collide (and must follow the name) on create. */
   mode: "create" | "edit";
   /** Slugs of the agents this user already has, the one being edited excluded. */
@@ -77,7 +77,7 @@ export function* walkSubagents(
 }
 
 /** Every file a save writes: the generated prompts, at every depth, then the user's own. */
-export const draftFiles = (draft: AgentDraft): Array<{ path: string; content: string; owner: string }> => {
+const draftFiles = (draft: AgentDraft): Array<{ path: string; content: string; owner: string }> => {
   const files = [{ path: PROMPT_FILE, content: draft.prompt, owner: "prompt" }];
   const seen = new Set([PROMPT_FILE]);
   for (const { node, path, names } of walkSubagents(draft.subagents)) {
@@ -281,7 +281,7 @@ export const normaliseFilePath = (raw: string): string | null => {
   return parts.join("/");
 };
 
-export const extensionOf = (path: string): string => {
+const extensionOf = (path: string): string => {
   const base = path.split("/").pop() ?? path;
   const dot = base.lastIndexOf(".");
   return dot >= 0 ? base.slice(dot).toLowerCase() : "";

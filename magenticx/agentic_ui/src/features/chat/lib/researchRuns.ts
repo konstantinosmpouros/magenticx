@@ -15,7 +15,7 @@ import { researchModeLabel } from "@/features/chat/lib/researchView";
 import type { MessageOut, ResearchBlock, ResearchCardRef, ResearchMode, RunTimeline } from "@/shared/lib/types";
 
 /** Each mode's command (the catalogue's built-ins, plan 06). */
-export const RESEARCH_COMMANDS: Record<ResearchMode, string> = { research: "research", deep: "deep-research" };
+const RESEARCH_COMMANDS: Record<ResearchMode, string> = { research: "research", deep: "deep-research" };
 
 const CARD_EVENTS = new Set<string>([RESEARCH_PROGRESS_EVENT_TYPE, RESEARCH_REPORT_EVENT_TYPE]);
 

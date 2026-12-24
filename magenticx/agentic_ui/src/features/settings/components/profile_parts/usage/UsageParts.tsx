@@ -133,7 +133,7 @@ export function Share({ fraction }: { fraction: number }) {
 }
 
 /** What a ShowAll row counts: its "Show all N …" sentence is one key per noun. */
-export type ShowAllNoun = "agents" | "tools" | "models" | "conversations" | "answers";
+type ShowAllNoun = "agents" | "tools" | "models" | "conversations" | "answers";
 
 /** The row at the foot of a short list that opens it in full (and closes it again). */
 export function ShowAll({

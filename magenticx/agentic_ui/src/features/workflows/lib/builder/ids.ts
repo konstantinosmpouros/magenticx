@@ -2,16 +2,11 @@
  * The builder's names and ids, checked the way the engine checks them
  * (`agents/harness/workflows/spec.py`), so a bad one is caught as it is typed.
  */
-import { wt } from "@/features/workflows/lib/i18n";
 
 /** A node id: a letter first, then letters, digits, `_` or `-` (≤ 64). No dots: templates split on them. */
 export const NODE_ID_PATTERN = /^[A-Za-z][A-Za-z0-9_-]{0,63}$/;
-/** An edge id. */
-export const EDGE_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$/;
 /** An input or variable name: an identifier (≤ 64). */
 export const FIELD_NAME_PATTERN = /^[A-Za-z_][A-Za-z0-9_]{0,63}$/;
-/** A branch (a router case's name): lower-case identifier (≤ 32). */
-export const BRANCH_PATTERN = /^[a-z][a-z0-9_]{0,31}$/;
 /** Names the engine keeps for itself (its state channels): no input or node may take one. */
 export const RESERVED_NAMES: ReadonlySet<string> = new Set([
   "input",
@@ -25,21 +20,8 @@ export const RESERVED_NAMES: ReadonlySet<string> = new Set([
   "conversations",
 ]);
 
-export const isValidNodeId = (id: string): boolean => NODE_ID_PATTERN.test(id);
-
-/** Why a node id cannot be used, or null when it can. `taken` excludes the node's own id. */
-export function nodeIdProblem(id: string, taken: ReadonlySet<string>): string | null {
-  if (!id) return wt("ids.empty");
-  if (!NODE_ID_PATTERN.test(id)) {
-    return wt("ids.pattern");
-  }
-  if (RESERVED_NAMES.has(id)) return wt("ids.reserved", { id });
-  if (taken.has(id)) return wt("ids.taken", { id });
-  return null;
-}
-
 /** The id stem a new node of `kind` starts from: `trigger.manual` → `trigger`, `fetch` → `fetch`. */
-export function idStem(kind: string): string {
+function idStem(kind: string): string {
   const head = kind.split(".")[0] ?? "";
   const cleaned = head.replace(/[^A-Za-z0-9_-]/g, "");
   const stem = /^[A-Za-z]/.test(cleaned) ? cleaned : `node${cleaned}`;
@@ -47,7 +29,7 @@ export function idStem(kind: string): string {
 }
 
 /** The first free id from `stem`: `fetch`, then `fetch_2`, `fetch_3`, … */
-export function uniqueId(stem: string, taken: ReadonlySet<string>): string {
+function uniqueId(stem: string, taken: ReadonlySet<string>): string {
   if (!taken.has(stem) && !RESERVED_NAMES.has(stem)) return stem;
   for (let n = 2; ; n += 1) {
     const candidate = `${stem}_${n}`;

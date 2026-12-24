@@ -1,26 +1,24 @@
 """Which languages a voice-mode user is likely to speak, inferred — never picked.
 
-Voice mode (OpenAI Realtime) hears and answers in one step, with no separate
-language-identification stage. Left to pick among ~100 languages from a short
-or noisy utterance, it can mishear Greek as Spanish — the two share five vowels
-and a syllable-timed rhythm — and answer in Spanish. A settings picker did not
-help: it only chose the opening language.
+The speech-to-text model picks among ~100 languages. From a short or noisy
+utterance it can mishear Greek as Spanish — the two share five vowels and a
+syllable-timed rhythm — and write the turn down in Spanish.
 
-So the session is given the **one or two languages this user is likely to
-speak**, and the instruction keeps it to them (see ``voice.build_voice_instructions``).
-That turns an open 100-way guess into "Greek or English?", which is easy. The
-likely languages come from, in order:
+So each spoken turn is transcribed with the **one or two languages this user is
+likely to speak** as its hint (see ``voice.transcription_prompt``). That turns
+an open 100-way guess into "Greek or English?", which is easy. The likely
+languages come from, in order:
 
 1. **The conversation's recent messages**, by script: Greek letters mean Greek,
    Cyrillic Russian, and so on. A Latin-script message is ambiguous (English?
    Spanish?), so it adds nothing — a wrong guess there is the very bug.
-2. **The browser's languages** (``navigator.languages``, sent with the session
-   request), by their primary subtag.
+2. **The browser's languages** (``navigator.languages``, sent with the turn),
+   by their primary subtag.
 3. The configured default (``VOICE_MODE_DEFAULT_LANGUAGES``), to fill up to two.
 
 Only languages in :data:`LANGUAGE_NAMES` are ever used: the names are
-interpolated into the model's instruction and the transcription hint, so
-nothing the client sends reaches them as text.
+interpolated into the transcription hint, so nothing the client sends reaches
+it as text.
 """
 from __future__ import annotations
 

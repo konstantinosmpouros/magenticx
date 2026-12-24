@@ -8,7 +8,7 @@ import { toastError } from "@/shared/lib/toast";
 import { toast } from "@/shared/hooks/use-toast";
 
 /** One query per user, so switching accounts never shows the previous one's methods. */
-export const signInMethodsKey = (userId: string | null) => ["auth", "identities", userId] as const;
+const signInMethodsKey = (userId: string | null) => ["auth", "identities", userId] as const;
 
 // Only http(s) leaves the app: the URL comes from our own bridge, but a value
 // that is not a web address is never handed to the browser (fail closed).

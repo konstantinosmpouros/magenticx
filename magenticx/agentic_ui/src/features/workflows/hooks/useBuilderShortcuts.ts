@@ -1,7 +1,7 @@
 import * as React from "react";
 
 /** What the builder's keys do (each is a no-op when it has nothing to act on). */
-export type BuilderShortcutActions = {
+type BuilderShortcutActions = {
   save: () => void;
   undo: () => void;
   redo: () => void;

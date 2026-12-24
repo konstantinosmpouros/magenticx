@@ -46,7 +46,7 @@ export const holdsSecret = (server: McpServer): boolean =>
   server.secret?.state === "saved" || server.oauth?.state === "connected";
 
 /** The friendly line for each reason a connection test can fail. */
-export const TEST_ERROR_TEXT = {
+const TEST_ERROR_TEXT = {
   unreachable: "testErrors.unreachable",
   address_not_allowed: "testErrors.address_not_allowed",
   sign_in_failed: "testErrors.sign_in_failed",
@@ -78,12 +78,6 @@ export function secretLine(secret: McpSecretInfo | null, now: Date = new Date())
       parts.push(i18n.t("plugins:secret.lastUsed", { when: formatRelativeTime(used, now) }));
   }
   return parts.join(" · ");
-}
-
-/** "Checked 5 min ago", or null when the server was never checked. */
-export function lastCheckedLine(iso: string | null, now: Date = new Date()): string | null {
-  const when = lastCheckedWhen(iso, now);
-  return when === null ? null : i18n.t("plugins:server.checked", { when });
 }
 
 /** When the server was last checked ("5 minutes ago"), or null when never. */

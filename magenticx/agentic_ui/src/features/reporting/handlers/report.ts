@@ -176,8 +176,6 @@ export function createReportHandlers(ctx: ReportHandlersCtx) {
 
   return {
     closeReportDialog,
-    openReportDialog,
-    submitConversationReport,
     handleReportConversationFromSidebar,
     handleReportCurrentConversation,
     handleReportAiMessage,

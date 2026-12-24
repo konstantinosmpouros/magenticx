@@ -22,7 +22,7 @@ type IconGroupId =
   | "arts";
 
 /** `labelKey` is the chip's `agents` catalogue key, resolved where it is drawn. */
-export type IconGroup = { id: IconGroupId; labelKey: `icons.groups.${IconGroupId}` };
+type IconGroup = { id: IconGroupId; labelKey: `icons.groups.${IconGroupId}` };
 
 /**
  * The chips, in order; bit `i` of an entry's mask is `ICON_GROUPS[i]`. The ids

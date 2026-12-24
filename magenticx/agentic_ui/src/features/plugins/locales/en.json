@@ -29,7 +29,6 @@
     "clear": "Clear"
   },
   "server": {
-    "checked": "Checked {{when}}",
     "remoteDescription": "A remote MCP server you added by its URL.",
     "auth": {
       "oauth": "OAuth sign-in",
@@ -431,8 +430,6 @@
     "addAndSignIn": "Add and sign in"
   },
   "states": {
-    "loadingServers": "Loading MCP servers",
-    "servers": "MCP servers",
     "loadingJson": "Loading mcp.json",
     "loadFailed": "Couldn't load the MCP servers."
   },

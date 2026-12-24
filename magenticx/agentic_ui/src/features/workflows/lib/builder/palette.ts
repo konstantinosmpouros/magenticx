@@ -3,7 +3,7 @@ import { PALETTE_GROUPS } from "./consts";
 import { humanize } from "./schemaForm";
 import { wt } from "@/features/workflows/lib/i18n";
 
-export type PaletteGroup = { id: string; label: string; items: WorkflowNodeKindInfo[] };
+type PaletteGroup = { id: string; label: string; items: WorkflowNodeKindInfo[] };
 
 /**
  * The palette's groups, in `PALETTE_GROUPS` order (a group the catalogue grows

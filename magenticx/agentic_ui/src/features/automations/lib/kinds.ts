@@ -62,9 +62,6 @@ export const AUTOMATION_AREAS: { id: AutomationsArea; kind: AutomationKind }[] =
   { id: "workflows", kind: "workflow" },
 ];
 
-/** The area shown when the URL names none (or one that does not exist). */
-export const DEFAULT_AUTOMATIONS_AREA: AutomationsArea = "schedules";
-
 /** The kind an area holds. */
 export const areaKind = (area: AutomationsArea): AutomationKind =>
   AUTOMATION_AREAS.find((entry) => entry.id === area)?.kind ?? "schedule";

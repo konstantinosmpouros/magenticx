@@ -86,7 +86,7 @@ export function isCustomised(field: WorkflowFormField, config: Record<string, un
   return !(field.hasDefault && JSON.stringify(value) === JSON.stringify(field.default));
 }
 
-export type InspectorFields = {
+type InspectorFields = {
   header: WorkflowFormField | null;
   main: WorkflowFormField[];
   more: WorkflowFormField[];

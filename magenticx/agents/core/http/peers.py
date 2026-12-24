@@ -31,7 +31,7 @@ from typing import Any, Literal, TypeAlias
 import httpx
 
 from core.logging import get_logger
-from core.security.tls import get_httpx_client_cert, get_httpx_verify
+from core.security.tls import get_httpx_verify
 from core.settings import settings
 
 logger = get_logger(__name__)
@@ -64,34 +64,15 @@ class PooledPeerClient:
         kwargs.setdefault("timeout", self._timeout)
         return kwargs
 
-    async def request(self, method: str, url: httpx.URL | str, **kwargs: Any) -> httpx.Response:
-        return await self._client.request(method, url, **self._with_timeout(kwargs))
-
     async def get(self, url: httpx.URL | str, **kwargs: Any) -> httpx.Response:
         return await self._client.get(url, **self._with_timeout(kwargs))
 
     async def post(self, url: httpx.URL | str, **kwargs: Any) -> httpx.Response:
         return await self._client.post(url, **self._with_timeout(kwargs))
 
-    async def put(self, url: httpx.URL | str, **kwargs: Any) -> httpx.Response:
-        return await self._client.put(url, **self._with_timeout(kwargs))
-
-    async def patch(self, url: httpx.URL | str, **kwargs: Any) -> httpx.Response:
-        return await self._client.patch(url, **self._with_timeout(kwargs))
-
-    async def delete(self, url: httpx.URL | str, **kwargs: Any) -> httpx.Response:
-        return await self._client.delete(url, **self._with_timeout(kwargs))
-
     def stream(self, method: str, url: httpx.URL | str, **kwargs: Any) -> Any:
         """``AsyncClient.stream`` (an async context manager) with the timeout added."""
         return self._client.stream(method, url, **self._with_timeout(kwargs))
-
-    def build_request(self, method: str, url: httpx.URL | str, **kwargs: Any) -> httpx.Request:
-        return self._client.build_request(method, url, **self._with_timeout(kwargs))
-
-    async def send(self, request: httpx.Request, **kwargs: Any) -> httpx.Response:
-        """Send a request built by :meth:`build_request` (its timeout rides on it)."""
-        return await self._client.send(request, **kwargs)
 
 
 PeerClient: TypeAlias = httpx.AsyncClient | PooledPeerClient
@@ -148,7 +129,7 @@ async def peer_client(
     """A client for one call (or one exchange) with ``peer``.
 
     The pooled view while the pools are open; otherwise a per-call client with
-    the same ``timeout``, ``verify`` and ``cert`` the call sites always used. A
+    the same ``timeout`` and ``verify``. A
     ``transport`` (tests mount an ``httpx.MockTransport``) always gets its own
     per-call client: the shared one cannot change transport per call.
     """
@@ -156,7 +137,7 @@ async def peer_client(
     if shared is not None:
         yield PooledPeerClient(shared, timeout)
         return
-    kwargs: dict[str, Any] = {"timeout": timeout, "verify": get_httpx_verify(), "cert": get_httpx_client_cert()}
+    kwargs: dict[str, Any] = {"timeout": timeout, "verify": get_httpx_verify()}
     if transport is not None:
         kwargs["transport"] = transport
     async with httpx.AsyncClient(**kwargs) as client:

@@ -125,13 +125,3 @@ export type MessageIn = {
   /** Ask agent on a canvas selection (plan 44, Phase 4.3); `content` is its instruction. */
   canvasEdit?: CanvasEditRef;
 };
-
-// Message update payload (used to finalise AI placeholders)
-export type MessageUpdate = {
-  content: string;
-  thinking?: string[];
-  thinkingTime?: number;
-  error?: boolean;
-  errorMessage?: string;
-  rawEvents?: Record<string, any>[]; // defaults to [] on the backend
-};

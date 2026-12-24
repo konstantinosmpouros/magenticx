@@ -7,7 +7,6 @@ The middlewares around them live in ``harness.middlewares.research``.
 """
 from harness.tools.deep_research.presets import (
     DEFAULT_MODE,
-    MODES,
     research_budget,
 )
 from harness.tools.deep_research.session import (
@@ -31,7 +30,6 @@ __all__ = [
     "FINISH_TOOL_NAME",
     "NOTE_TOOL_NAME",
     "PLAN_TOOL_NAME",
-    "MODES",
     "ResearchSession",
     "build_research_tools",
     "forget_research_session",

@@ -1,6 +1,6 @@
 # Delete Account
 
-A user can permanently delete their account — every conversation, message, attachment, embedding, share, scheduled task, workflow and workflow run, preference, custom agent, skill, memory and checkpoint, across `chat_db` and the agents service's `agent_runtime` database — from Settings → Account (its Danger zone, at the end). The mental model is **request, grace, purge**. A request needs a fresh Microsoft sign-in and the account's email typed back; it signs every device out at once and freezes the account for 14 days, during which signing in can cancel it. When the grace period ends, a background job in the **dialogue_bridge** removes everything in small, resumable, rate-limited steps, asking the **agents** service to remove its part, and leaves only a non-identifying record that it happened. Nothing is deleted at request time; nothing about the user survives the purge. `ACCOUNT_DELETION_ENABLED` (on by default) is the kill switch.
+A user can permanently delete their account — every conversation, message, attachment, embedding, share, scheduled task, workflow and workflow run, preference, custom agent, skill, memory and checkpoint, across `chat_db` and the agents service's `agent_runtime` database — from Settings → Account (its Danger zone, at the end). The mental model is **request, grace, purge**. A request needs a fresh sign-in at the identity provider and the account's email typed back; it signs every device out at once and freezes the account for 14 days, during which signing in can cancel it. When the grace period ends, a background job in the **dialogue_bridge** removes everything in small, resumable, rate-limited steps, asking the **agents** service to remove its part, and leaves only a non-identifying record that it happened. Nothing is deleted at request time; nothing about the user survives the purge. `ACCOUNT_DELETION_ENABLED` (on by default) is the kill switch.
 
 ---
 
@@ -8,7 +8,7 @@ A user can permanently delete their account — every conversation, message, att
 
 ```mermaid
 flowchart LR
-    UI["agentic_ui<br/>Account · pending screen"] -->|"request / cancel (CSRF)<br/>re-auth via Entra"| B["dialogue_bridge<br/>owns the deletion"]
+    UI["agentic_ui<br/>Account · pending screen"] -->|"request / cancel (CSRF)<br/>re-auth via the IdP"| B["dialogue_bridge<br/>owns the deletion"]
     B -->|"account_deletions<br/>+ the user's rows"| PG[("chat_db")]
     B -->|"POST /users/{id}/purge/threads<br/>DELETE /users/{id}"| A["agents"]
     A --> AR[("agent_runtime<br/>rows + checkpoints")]
@@ -40,7 +40,7 @@ One table, `account_deletions`, is both the state machine and the record (see [d
 sequenceDiagram
     participant UI as Browser
     participant B as dialogue_bridge
-    participant E as Microsoft Entra
+    participant E as Identity provider
 
     UI->>B: GET /v1/account/{id}/deletion
     B-->>UI: {reauthRequired, confirmWith, graceDays}
@@ -55,7 +55,7 @@ sequenceDiagram
     B-->>UI: 202, cookies cleared → /login?deletion=scheduled&on=…
 ```
 
-- **Fresh sign-in.** The session's `lat` (sign-in time, on every token since plan 32) must be at most `ACCOUNT_DELETION_REAUTH_MAX_AGE_SECONDS` (10 min) old. A token without `lat` counts as too old. Re-authentication goes through Entra with `prompt=login`, so Microsoft asks for the credentials again; the callback compares the returned `oid` with the session's user **before** the user table is touched, so a re-authentication can neither switch accounts nor create one.
+- **Fresh sign-in.** The session's `lat` (sign-in time, on every token since plan 32) must be at most `ACCOUNT_DELETION_REAUTH_MAX_AGE_SECONDS` (10 min) old. A token without `lat` counts as too old. Re-authentication goes to the identity provider with `prompt=login`, so it asks for the credentials again; the callback compares the returned identity with the session's user **before** the user table is touched, so a re-authentication can neither switch accounts nor create one.
 - **Typed confirmation.** The account's email (or username, without one) — trimmed, case-insensitive, compared in constant time on the server.
 - **Effects, in one transaction:** the `account_deletions` row (`scheduled_for = now + ACCOUNT_DELETION_GRACE_DAYS`) and `users.sessions_revoked_at = now` — every device is signed out, this one included ([authentication-and-session](authentication-and-session.md), *Log out of all devices*). A run already in flight finishes on its own; nothing it writes survives the purge.
 - **Guards:** CSRF, a per-user rate limit (`ACCOUNT_DELETION_RATE_LIMIT_*`, after auth), 409 if a request is already open.
@@ -89,11 +89,12 @@ Nothing is deleted; everything is **gated**, so a cancel restores the account ex
 | --- | --- | --- |
 | `sessions` | set the watermark again — the purge does not rely on the request having done it | — |
 | `user_secrets` (plan 46) | first revoke every MCP server's OAuth tokens at its provider (`mcp_oauth.revoke_all_for_user`: RFC 7009, through the `mcp_gateway` egress proxy, best effort — a provider that is down or refuses never blocks the purge; counted as `mcp_oauth_revoked`), then delete every `user_secrets` row with its daily use counts (`user_secrets.purge_user`; counted as `user_secrets`). Deleting a row deletes its wrapped data key, so the value is unrecoverable from live data at once ([secrets](../architecture/secrets.md)) | one transaction |
+| `agent_tasks` (plan 41) | agents `POST /tasks/cancel-scope`: stop every background task still running | one call |
 | `agent_threads` | per page of conversations, the distinct `checkpoint_thread_id`s, then every workflow run's `thread_id` (`workflow_runs`, plan 38) → agents `POST /users/{id}/purge/threads` | 200 ids / call |
 | `agent_runtime` | agents `DELETE /users/{id}`: memories, skill pool + files + assignments, custom agent definitions + files + version history (`agent_definition_versions`), every conversation file and its blobs (by `user_id`, plan 36), workflow definitions + versions + persisted state (plan 38, counted as `workflows` / `workflow_versions`), and the per-user agent cache | one transaction per store |
 | `workflow_runs` | per 25 runs: each run's `workflow_run_events` in batches, then the runs (plan 38; counted as `workflow_run_events` / `workflow_runs`). A deletion recorded before this step existed resumes by step name and runs it too | 1000 events per transaction |
 | `conversations` | per 25 conversations: attachment blobs, remaining attachments, messages + embeddings + their `message_usage` rows, reports, shares, then the conversations | ≤ 20 blobs **and** ≤ 64 MiB per transaction, ≤ 32 MiB/s; 1000 messages per transaction |
-| `user` | **stop** if another user's conversation uses one of this user's custom agents; else a safety-net purge of `user_secrets` (a deletion that resumed past the `user_secrets` step because it was recorded before the step existed, or a secret saved since), preferences, tool prefs, the scheduler's firing ledger (`schedule_fires`), tasks, workflow schedules (`workflow_schedules`, plan 38 §3.9), reports, shares, the usage rollups (`usage_daily`, `usage_daily_groups` — they outlive deleted conversations by design, so only this step removes them), custom agents and the user row — with the step recorded in the same transaction | one transaction |
+| `user` | **stop** if another user's conversation uses one of this user's custom agents; else a safety-net purge of `user_secrets` (a deletion that resumed past the `user_secrets` step because it was recorded before the step existed, or a secret saved since), preferences, tool prefs, the scheduler's firing ledger (`schedule_fires`), tasks, model providers and choices, MCP servers, workflow schedules and triggers (`workflow_schedules`, `workflow_triggers`), reports, shares, the usage rollups (`usage_daily`, `usage_daily_groups`, `tool_usage_daily` — they outlive deleted conversations by design, so only this step removes them), custom agents and the user row — with the step recorded in the same transaction | one transaction |
 
 Then the record is closed: `completed_at`, `counts` (rows and bytes removed per store), and an `account_purged` log line with the hashed id.
 
@@ -123,7 +124,7 @@ The `account_deletions` row, with `user_id` set to `NULL` by the delete itself a
 
 ## Sharp Edges and Behavioral Notes
 
-- **Deletion is not a ban.** Signing in again after the purge creates a new, empty account (an unknown Entra `oid` makes a new row). To keep someone out, remove them from the Entra group.
+- **Deletion is not a ban.** Signing in again after the purge creates a new, empty account (an unknown identity makes a new row). To keep someone out, remove their access at the identity provider (for Entra, the allowed group).
 - **Other users' copies stay.** A conversation someone imported from a share is theirs. Continuing a share made with a **private** custom agent is refused, and a run on someone else's private agent is refused at `create_inference_run_record` — before plan 32 both were possible, and deleting the agent's owner would have cascaded into the importer's conversation. The purge still checks and **fails closed** (`CrossUserReferenceError`) if such a conversation exists.
 - **Backups.** There are no automated backups today. When there are, deleted data persists in them until they rotate out — say so in any privacy notice.
 - **The record outlives the user**, deliberately (`ON DELETE SET NULL`).
@@ -135,7 +136,7 @@ The `account_deletions` row, with `user_id` set to `NULL` by the delete itself a
 
 | Concern | File | What to look for |
 | --- | --- | --- |
-| Request, cancel, status, the purge | [magenticx/dialogue_bridge/engine/account/deletion.py](../../magenticx/dialogue_bridge/engine/account/deletion.py) | `request_deletion`, `cancel_deletion`, `STEPS`, `_pace`, `run_account_purger` |
+| Request, cancel, status, the purge | [magenticx/dialogue_bridge/engine/account/deletion.py](../../magenticx/dialogue_bridge/engine/account/deletion.py) | `request_deletion`, `cancel_deletion`, `STEPS`, `pace_bytes`, `run_account_purger` |
 | "Is a deletion open?" | [magenticx/dialogue_bridge/engine/account/status.py](../../magenticx/dialogue_bridge/engine/account/status.py) | `open_deletion`, `open_deletion_exists_for` |
 | Routes | [magenticx/dialogue_bridge/router/account/account.py](../../magenticx/dialogue_bridge/router/account/account.py) | status, request, cancel |
 | Gating | [magenticx/dialogue_bridge/core/auth/session.py](../../magenticx/dialogue_bridge/core/auth/session.py) | `pending_deletion`, `require_current_user_even_if_pending` |

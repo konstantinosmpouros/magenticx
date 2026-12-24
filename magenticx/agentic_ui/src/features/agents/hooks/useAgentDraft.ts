@@ -22,8 +22,8 @@ import { MAX_SUBAGENT_DEPTH } from "@/features/agents/lib/agentRules";
  * so removing a tool from a node removes it from every node below it.
  */
 
-export type SubagentPatch = Partial<Pick<AgentDraftSubAgent, "name" | "description" | "prompt" | "model">>;
-export type RootField = "description" | "icon" | "model" | "prompt" | "memory";
+type SubagentPatch = Partial<Pick<AgentDraftSubAgent, "name" | "description" | "prompt" | "model">>;
+type RootField = "description" | "icon" | "model" | "prompt" | "memory";
 
 export type DraftAction =
   | { type: "replace"; draft: AgentDraft }
@@ -46,7 +46,7 @@ export type DraftAction =
   | { type: "remove-node"; uid: string };
 
 /** Where a node sits: its index path, depth (1–3) and the uids above it. */
-export type NodeLocation = {
+type NodeLocation = {
   node: AgentDraftSubAgent;
   path: number[];
   depth: number;
@@ -105,7 +105,7 @@ function updateAt(
  * Keep every node's tools inside what the agent above it has, top to bottom.
  * A node that lists none inherits, so it passes its parent's set on down.
  */
-export function clampTools(nodes: AgentDraftSubAgent[], allowed: string[]): AgentDraftSubAgent[] {
+function clampTools(nodes: AgentDraftSubAgent[], allowed: string[]): AgentDraftSubAgent[] {
   let changed = false;
   const next = nodes.map((node) => {
     const tools = node.tools.filter((key) => allowed.includes(key));

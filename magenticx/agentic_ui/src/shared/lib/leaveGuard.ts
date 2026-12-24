@@ -9,7 +9,7 @@
  * without saving?" dialog. The browser's reload and tab close are the page's
  * own `beforeunload`; its Back button is covered by the builder's autosave.
  */
-export type LeaveGuard = (proceed: () => void) => boolean;
+type LeaveGuard = (proceed: () => void) => boolean;
 
 let active: LeaveGuard | null = null;
 

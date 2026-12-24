@@ -26,7 +26,6 @@ type ThemeChoice = {
   preview: ThemeDefinition["preview"];
   /** The card's preview: the theme's background lit by two of its swatches. */
   background: string;
-  swatches: string[];
 };
 
 type SettingsKey = ParseKeys<"settings">;
@@ -35,8 +34,7 @@ type SettingsKey = ParseKeys<"settings">;
 const themeNameKey = (id: string) => `general.themes.${id}.name` as SettingsKey;
 const themeDescriptionKey = (id: string) => `general.themes.${id}.description` as SettingsKey;
 
-const swatch = (id: string, n: number, alpha?: number) =>
-  `hsl(var(--${id}-${n})${alpha === undefined ? "" : ` / ${alpha}`})`;
+const swatch = (id: string, n: number, alpha: number) => `hsl(var(--${id}-${n}) / ${alpha})`;
 
 const THEME_CHOICES: ThemeChoice[] = THEMES.map((theme) => ({
   id: theme.id,
@@ -49,7 +47,6 @@ const THEME_CHOICES: ThemeChoice[] = THEMES.map((theme) => ({
     `radial-gradient(circle at 18% 88%, ${swatch(theme.id, 1, 0.28)}, transparent 50%)`,
     theme.preview.background,
   ].join(", "),
-  swatches: [1, 2, 3, 4].map((n) => swatch(theme.id, n)),
 }));
 
 /**

@@ -70,8 +70,6 @@ MIME_BY_SUFFIX: dict[str, str] = {
     ".webp": "image/webp",
 }
 
-SUPPORTED_MIMES: frozenset[str] = frozenset(MIME_BY_SUFFIX.values())
-
 #: A crop is scaled up to at least this edge. Cropping is how the model reads
 #: small text, and a tight crop is by definition few pixels — handing it back
 #: at native size wastes the round trip.
@@ -327,4 +325,4 @@ def build_view_image_tool(*, files: ConversationFiles) -> StructuredTool:
     )
 
 
-__all__ = ["MIME_BY_SUFFIX", "SUPPORTED_MIMES", "build_view_image_tool", "clamp_region"]
+__all__ = ["MIME_BY_SUFFIX", "build_view_image_tool", "clamp_region"]

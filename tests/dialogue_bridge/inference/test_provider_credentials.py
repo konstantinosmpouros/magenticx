@@ -572,5 +572,5 @@ async def test_a_workflow_leg_carries_its_llm_nodes_keys(run_env, seeded_user):
     run_env.agents.on("GET", f"/workflows/{uid}/wf-1/versions/3", httpx.Response(200, json={
         "version_no": 3, "created_at": "2026-12-01T00:00:00Z", "created_by": "user",
         "spec": {"nodes": [{"kind": "llm", "config": {"model": "openai:gpt-6"}}]}}))
-    headers = await run_upstream.leg_provider_headers(uid, "wf-1", 3, "wr-1")
+    headers = (await run_upstream.leg_inputs(uid, "wf-1", 3, "wr-1")).headers
     assert json.loads(headers["X-Provider-Credentials"]) == {"openai": OPENAI_KEY}

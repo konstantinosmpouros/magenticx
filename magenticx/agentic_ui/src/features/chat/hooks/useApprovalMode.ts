@@ -10,7 +10,7 @@ import { nextApprovalMode } from "@/features/chat/lib/approvalMode";
 /** The new-chat composer's key in the per-chat picks. */
 const NEW_CHAT = "__new__";
 
-export type ApprovalModeState = {
+type ApprovalModeState = {
   /** The mode the next tool call of this chat follows. */
   mode: ApprovalMode;
   setMode: (mode: ApprovalMode) => void;

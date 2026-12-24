@@ -43,16 +43,15 @@ import { isTurnedOff } from "./stepSettings";
 import { ERROR_BRANCH } from "@/shared/lib/workflowStepSettings";
 
 /**
- * The builder's spec ↔ React Flow. `specToFlow` draws the draft with the
+ * The builder's spec → React Flow. `specToFlow` draws the draft with the
  * shared card and edge in edit mode — at the spec's own positions (the
  * builder never re-lays the graph by itself), each edge from its branch's
  * handle, loop-closing edges as arcs under the cards, the selection and each
- * node's issue count on top. `flowToSpec` reads positions and edges back,
- * the branch from an edge's source handle. `layoutSpec` is the "Tidy up"
- * button: the view's auto-layout (lib/layout), snapped to the grid.
+ * node's issue count on top. `layoutSpec` is the "Tidy up" button: the view's
+ * auto-layout (lib/layout), snapped to the grid.
  */
 
-export type BuilderFlowOptions = {
+type BuilderFlowOptions = {
   catalog: readonly WorkflowNodeKindInfo[];
   issueCounts?: ReadonlyMap<string, number>;
   errorNodes?: ReadonlySet<string>;
@@ -283,7 +282,7 @@ export function reuseUnchangedFlow(
 }
 
 /** A note's React Flow id (prefixed: never a step's), and back. */
-export const noteFlowId = (noteId: string) => `${NOTE_FLOW_PREFIX}${noteId}`;
+const noteFlowId = (noteId: string) => `${NOTE_FLOW_PREFIX}${noteId}`;
 export const noteIdOf = (flowId: string): string | null =>
   flowId.startsWith(NOTE_FLOW_PREFIX) ? flowId.slice(NOTE_FLOW_PREFIX.length) : null;
 
@@ -347,39 +346,6 @@ export function phoneNotePositions(
   return Object.fromEntries(
     notes.map((note, index) => [note.id, { x: left, y: top - (notes.length - index) * 150 }]),
   );
-}
-
-/** The spec with the flow's positions and edges (branch = the edge's source handle); notes' positions too. */
-export function flowToSpec(
-  spec: WorkflowSpec,
-  nodes: ReadonlyArray<Pick<WorkflowFlowNode, "id" | "position">>,
-  edges: ReadonlyArray<Pick<WorkflowFlowEdge, "id" | "source" | "target" | "sourceHandle">>,
-): WorkflowSpec {
-  const positions = new Map(nodes.map((node) => [node.id, node.position]));
-  const notePosition = (noteId: string) => positions.get(noteFlowId(noteId));
-  return {
-    ...spec,
-    ...(spec.notes
-      ? {
-          notes: spec.notes.map((note) => {
-            const position = notePosition(note.id);
-            return position ? { ...note, position: { x: position.x, y: position.y } } : note;
-          }),
-        }
-      : {}),
-    nodes: spec.nodes.map((node) => {
-      const position = positions.get(node.id);
-      return position ? { ...node, position: { x: position.x, y: position.y } } : node;
-    }),
-    edges: edges.map(
-      (edge): WorkflowEdgeDef => ({
-        id: edge.id,
-        source: edge.source,
-        target: edge.target,
-        branch: edge.sourceHandle || null,
-      }),
-    ),
-  };
 }
 
 /**

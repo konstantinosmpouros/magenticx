@@ -7,7 +7,7 @@ import { toWorkflowValidationIssues } from "@/shared/lib/schemas";
 import type { Workflow, WorkflowValidationIssue } from "@/shared/lib/types";
 import { isStaleDraft } from "@/features/workflows/hooks/useDraftAutosave";
 
-export type WorkflowPublishResult =
+type WorkflowPublishResult =
   | { ok: true; workflow: Workflow }
   /** 422 `publish_invalid`: the strict check's issues, for the issues pill. */
   | { ok: false; kind: "invalid"; issues: WorkflowValidationIssue[]; message: string }

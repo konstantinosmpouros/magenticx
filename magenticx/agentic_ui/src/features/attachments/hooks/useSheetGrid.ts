@@ -9,7 +9,7 @@ import {
 import { cellKey, type SheetModel } from "@/features/attachments/lib/workbookModel";
 
 /** The column-letter header's height and the row-number gutter's least width, in px. */
-export const SHEET_HEADER_PX = 24;
+const SHEET_HEADER_PX = 24;
 const GUTTER_MIN_PX = 40;
 
 /**

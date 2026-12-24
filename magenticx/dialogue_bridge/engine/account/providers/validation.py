@@ -19,7 +19,6 @@ from core.logging import get_context, get_logger, hash_identifier
 from core.security.internal_trust import internal_service_headers
 from core.settings import settings
 from engine.account import model_servers
-from engine.account.providers.access import BROKEN_REASONS
 from engine.account.providers.delivery import ProviderKeys, credentials_header
 from engine.agents.service_urls import AGENTS_SERVICE_URL
 
@@ -125,18 +124,13 @@ def _probe(server: UserModelServerTable | None) -> dict[str, Any] | None:
     return model_servers.endpoint_wire(server, models=()) if server is not None else None
 
 
-def _broken_reason(reason: str) -> str:
-    """A known coarse reason (``BROKEN_REASONS``); anything else is recorded as ``provider_401``."""
-    return reason if reason in BROKEN_REASONS else "provider_401"
-
-
 def _apply_rejection(row: UserProviderTable, result: Validation, now: datetime, *, user_id: str,
                      source: str) -> None:
     """A stored key the provider refused at a test (``auth`` / ``refused``): the row turns ``broken``."""
     reason = "provider_401" if result.reason == "auth" else "provider_refused"
     row.validation = "failed_auth"
     row.broken_at = now
-    row.broken_reason = _broken_reason(reason)
+    row.broken_reason = reason
     row.last_checked_at = now
     row.updated_at = now
     logger.warning("provider_broken", "A provider rejected a stored key", provider=row.provider_id,

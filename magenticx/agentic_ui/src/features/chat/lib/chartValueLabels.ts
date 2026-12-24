@@ -7,7 +7,7 @@ type RectViewBox = {
   height?: number | string;
 };
 
-export type StackedBarLabelLayout = {
+type StackedBarLabelLayout = {
   text: string;
   x: number;
   y: number;
@@ -23,7 +23,7 @@ const SEGMENT_PADDING = 4;
 const APPROXIMATE_CHARACTER_WIDTH = 6;
 
 export type ChartMarkKind = "bar" | "line" | "area";
-export type ChartValueLabelMode = "above" | "inside-if-fits" | "tooltip-only";
+type ChartValueLabelMode = "above" | "inside-if-fits" | "tooltip-only";
 
 export const getChartValueLabelMode = (
   stacked: boolean | undefined,

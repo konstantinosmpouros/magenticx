@@ -26,8 +26,8 @@ import {
 import { loose, settle } from "./settle";
 
 /** What a tap makes the character do. */
-export type Draw = "sit" | "kick" | "dance" | "cheer" | "startle" | "look" | "warm";
-export type Burst = { colors: string[]; count: number; y: number; force: number };
+type Draw = "sit" | "kick" | "dance" | "cheer" | "startle" | "look" | "warm";
+type Burst = { colors: string[]; count: number; y: number; force: number };
 
 export type Made = {
   root: THREE.Group;

@@ -49,7 +49,6 @@ import {
 import { PageFallback } from "@/shared/ui/page-fallback";
 import { ImageLightbox } from "@/shared/ui/ImageLightbox";
 
-import { OVERLAY_HOST_ID } from "@/shared/lib/overlay-host";
 import { OPEN_SETTINGS_EVENT, type OpenSettingsDetail } from "@/shared/lib/consts";
 import { CitationSourcesContext } from "@/shared/lib/citations-context";
 import { guarded } from "@/shared/lib/leaveGuard";
@@ -445,13 +444,10 @@ export function WorkspaceShell({ children, ...props }: WorkspaceShellProps = {})
                   No entrance animation: the shell mounts on every page load, so
                   a fade-and-rise here replayed on each refresh as a washed-out
                   page sliding up into place. */}
-                  <div
-                    id={OVERLAY_HOST_ID}
-                    className="relative flex h-svh flex-col overflow-hidden transition-slow md:h-full"
-                  >
+                  <div className="relative flex h-svh flex-col overflow-hidden transition-slow md:h-full">
                     {/* The routed view: ChatView ("/", "/c/:id"), AutomationsView ("/automations")
-                  or AgentsView ("/agents…"), or `children` when ChatShell is used
-                  directly (shared conversation). */}
+                  or AgentsView ("/agents…"), or `children` for StandaloneWorkspace
+                  (shared conversation). */}
                     <ChatWorkspaceProvider value={ws}>
                       {children ?? (
                         // Chat <-> Automations <-> Agents: the view that leaves stays

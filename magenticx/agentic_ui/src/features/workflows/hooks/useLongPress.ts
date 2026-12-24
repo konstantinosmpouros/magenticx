@@ -3,7 +3,7 @@ import * as React from "react";
 import { LONG_PRESS_MS, LONG_PRESS_TOLERANCE_PX } from "@/features/workflows/lib/builder/consts";
 
 /** Where a long press happened: the client point, the element pressed and the pointer. */
-export type LongPressStart = { x: number; y: number; target: Element | null; pointerId: number };
+type LongPressStart = { x: number; y: number; target: Element | null; pointerId: number };
 
 /**
  * A touch long press: `start(event)` from a `pointerdown`; `onLongPress`

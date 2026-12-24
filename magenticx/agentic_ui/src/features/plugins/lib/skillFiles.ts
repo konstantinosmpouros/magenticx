@@ -7,7 +7,7 @@ import { classifyAttachmentPreview } from "@/features/attachments/components/att
  * here as it does attached in a chat; images and everything else without a
  * text body are this viewer's own.
  */
-export type SkillFileView =
+type SkillFileView =
   | { kind: "markdown" }
   | { kind: "code"; language: string }
   | { kind: "csv" }

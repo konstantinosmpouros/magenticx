@@ -7,7 +7,7 @@ We monkeypatch ``engine.agents.skills.httpx.AsyncClient`` with a fake client who
 or raise an httpx transport error. Nothing is cached any more — the bundled
 catalogue and its Redis cache were removed by plan 30 — so every test is about
 what is forwarded and how upstream answers are mapped.
-``engine.agents.skills.get_usable_agent`` is patched directly to control slug resolution.
+``engine.agents.catalog.get_usable_agent`` is patched directly to control slug resolution.
 """
 from __future__ import annotations
 
@@ -17,6 +17,7 @@ import httpx
 import pytest
 import pytest_asyncio
 
+import engine.agents.catalog as catalog_mod
 import engine.agents.skills as skills_mod
 from schema import UserSkill, UserSkillDetail
 from engine.agents.skills import (
@@ -29,7 +30,6 @@ from engine.agents.skills import (
     list_user_skills,
     remove_skill_from_user_pool,
     search_catalogue,
-    _resolve_agent_slug,
 )
 
 
@@ -118,12 +118,12 @@ async def db(session_factory):
 
 @pytest.fixture
 def patch_slug(monkeypatch):
-    """Make ``_resolve_agent_slug`` return a fixed slug for any agent_id."""
+    """Make ``usable_agent_slug`` return a fixed slug for any agent_id."""
 
     async def fake_get_usable_agent(db, user_id, agent_id):
         return SimpleNamespace(id=agent_id, slug="test-slug")
 
-    monkeypatch.setattr(skills_mod, "get_usable_agent", fake_get_usable_agent)
+    monkeypatch.setattr(catalog_mod, "get_usable_agent", fake_get_usable_agent)
 
 
 # ---------------------------------------------------------------------------
@@ -377,15 +377,15 @@ async def test_remove_skill_error(monkeypatch, reply, expected_status):
 
 
 # ---------------------------------------------------------------------------
-# _resolve_agent_slug
+# usable_agent_slug
 # ---------------------------------------------------------------------------
-async def test_resolve_agent_slug_500_when_no_slug(monkeypatch):
+async def test_usable_agent_slug_500_when_no_slug(monkeypatch):
     async def fake_get_usable_agent(db, user_id, agent_id):
         return SimpleNamespace(id=agent_id, slug=None)
 
-    monkeypatch.setattr(skills_mod, "get_usable_agent", fake_get_usable_agent)
+    monkeypatch.setattr(catalog_mod, "get_usable_agent", fake_get_usable_agent)
     with pytest.raises(Exception) as exc:
-        await _resolve_agent_slug("u1", "agent-noslug")
+        await catalog_mod.usable_agent_slug(None, "u1", "agent-noslug")
     assert getattr(exc.value, "status_code", None) == 500
 
 

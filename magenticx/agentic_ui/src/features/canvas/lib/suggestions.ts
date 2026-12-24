@@ -191,13 +191,13 @@ function resolveBlocks(blocks: TElement[], side: Side): TElement[] {
 const EMPTY: Value = [{ type: "p", children: [{ text: "" }] }];
 
 /** The value with every suggestion accepted, or every one rejected. */
-export function resolveValue(value: Value, side: Side): Value {
+function resolveValue(value: Value, side: Side): Value {
   const out = resolveBlocks(value as TElement[], side);
   return out.length > 0 ? out : structuredClone(EMPTY);
 }
 
 /** Whether any node of the value carries a suggestion. */
-export function hasSuggestions(value: Value): boolean {
+function hasSuggestions(value: Value): boolean {
   const walk = (nodes: Descendant[]): boolean =>
     nodes.some(
       (node) =>

@@ -21,9 +21,9 @@ import type { InferenceRun } from "@/shared/lib/types";
 // Turn detection
 // ---------------------------------------------------------------------------
 
-export type TurnEvent = "start" | "end" | "discard";
+type TurnEvent = "start" | "end" | "discard";
 
-export type TurnDetectorOptions = {
+type TurnDetectorOptions = {
   /** Loudness above the noise floor that counts as speech, as a multiple of the floor. */
   ratio?: number;
   /** The quietest loudness that can ever count as speech (RMS). */
@@ -114,7 +114,7 @@ export function rms(samples: Float32Array): number {
 // ---------------------------------------------------------------------------
 
 /** The speech-to-text rate: plenty for a voice, a third of the bytes of 48 kHz. */
-export const WAV_RATE = 16_000;
+const WAV_RATE = 16_000;
 
 /**
  * Frames recorded at `inputRate` as one 16-bit mono WAV at 16 kHz, averaging
@@ -180,12 +180,12 @@ export function answerText(run: Pick<InferenceRun, "timeline" | "content"> | nul
 }
 
 /** A piece's size: the first one as soon as a sentence ends, later ones fuller. */
-export const FIRST_PIECE_MIN = 1;
+const FIRST_PIECE_MIN = 1;
 /** The first piece may end at a comma once it is this long (a clause, not "Yes,"). */
-export const FIRST_CLAUSE_MIN = 24;
-export const PIECE_MIN_CHARS = 180;
+const FIRST_CLAUSE_MIN = 24;
+const PIECE_MIN_CHARS = 180;
 /** Under the bridge's VOICE_SPEAK_MAX_CHARS (600). */
-export const PIECE_MAX_CHARS = 500;
+const PIECE_MAX_CHARS = 500;
 
 // A sentence ends at punctuation FOLLOWED by a space (a streamed "3." may yet
 // become "3.14"), or at a line break.

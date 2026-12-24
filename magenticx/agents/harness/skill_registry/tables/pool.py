@@ -13,7 +13,6 @@ from harness.skill_registry.tables.remote_copies import insert_remote_copy
 from harness.skill_registry.tables.rows import (
     POOL_COLUMNS,
     POOL_TYPE_CUSTOM,
-    POOL_TYPE_GLOBAL,
     POOL_TYPE_REMOTE,
     pool_row,
 )
@@ -46,20 +45,6 @@ class SkillPoolMixin:
             )
             row = await cur.fetchone()
         return None if row is None else pool_row(row)
-
-    async def add_global(
-        self, user_id: str, skill_name: str, *, category: str, description: str = ""
-    ) -> None:
-        """Reference a catalogue skill. No content is copied — that is the point."""
-        async with self._pool.connection() as conn:
-            await conn.execute(
-                "INSERT INTO skill_pool (user_id, skill_name, type, category, description, "
-                "added_at, deleted_at) VALUES (%s, %s, %s, %s, %s, now(), NULL) "
-                "ON CONFLICT (user_id, skill_name) DO UPDATE SET "
-                "type = EXCLUDED.type, category = EXCLUDED.category, "
-                "description = EXCLUDED.description, deleted_at = NULL",
-                (user_id, skill_name, POOL_TYPE_GLOBAL, category, description),
-            )
 
     async def add_custom(
         self,

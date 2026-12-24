@@ -14,7 +14,7 @@ import type {
   WorkflowStepSettings,
 } from "@/shared/lib/types";
 
-export const ON_ERROR_MODES: readonly WorkflowOnError[] = ["stop", "continue", "error_path"];
+const ON_ERROR_MODES: readonly WorkflowOnError[] = ["stop", "continue", "error_path"];
 /** Tries in all (the first one included). */
 export const RETRY_ATTEMPTS = { min: 1, max: 5 } as const;
 /** Seconds waited before each new try. */

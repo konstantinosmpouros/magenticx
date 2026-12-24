@@ -54,14 +54,14 @@ import type {
 import { wt } from "@/features/workflows/lib/i18n";
 
 /** Custom event names the reducer reads (engine + bridge). */
-export const NODE_INPUT_EVENT = "workflow.node_input";
-export const NODE_OUTPUT_EVENT = "workflow.node_output";
-export const NODE_RETRY_EVENT = "workflow.node_retry";
-export const HITL_INTERRUPT_EVENT = "HITL_INTERRUPT";
-export const APPROVAL_DECISION_EVENT = "bridge.approval_decision";
+const NODE_INPUT_EVENT = "workflow.node_input";
+const NODE_OUTPUT_EVENT = "workflow.node_output";
+const NODE_RETRY_EVENT = "workflow.node_retry";
+const HITL_INTERRUPT_EVENT = "HITL_INTERRUPT";
+const APPROVAL_DECISION_EVENT = "bridge.approval_decision";
 
 /** The `executionId` suffix of an agent step's own (nested) events. */
-export const AGENT_EXECUTION_SUFFIX = "/agent";
+const AGENT_EXECUTION_SUFFIX = "/agent";
 /** `value.type` of the interrupt an agent step pauses on. */
 export const AGENT_APPROVAL_TYPE = "workflow.agent_approval";
 

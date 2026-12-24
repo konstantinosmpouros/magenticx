@@ -12,7 +12,7 @@ import { i18n } from "../i18n";
 
 // Personality presets for agent responses (Settings → Personalization),
 // mirroring ChatGPT's taxonomy. Ids must match the bridge registry
-// (schemas.PERSONALITY_IDS) and the agents runtime/personalization.py —
+// (schema PERSONALITY_IDS) and agents harness/personalization/personalization.py —
 // both fail closed to "default" on an unknown id, so drift degrades safely.
 const PERSONALITY_IDS = [
   "default",

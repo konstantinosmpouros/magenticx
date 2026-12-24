@@ -12,12 +12,10 @@ and compaction imports the run module's status constants.
 """
 from __future__ import annotations
 
-import asyncio
 
-from redis import asyncio as aioredis
 from redis.exceptions import RedisError
 
-from core.cache import create_redis_client
+from core.cache import LazyRedis
 from core.logging import get_logger
 
 logger = get_logger(__name__)
@@ -31,20 +29,8 @@ def _key(conversation_id: str) -> str:
     return f"compaction:{conversation_id}"
 
 
-class CompactionLocks:
+class CompactionLocks(LazyRedis):
     """SET NX locks keyed by conversation, on one lazily created client."""
-
-    def __init__(self) -> None:
-        self._client: aioredis.Redis | None = None
-        self._guard = asyncio.Lock()
-
-    async def _get_client(self) -> aioredis.Redis:
-        if self._client is not None:
-            return self._client
-        async with self._guard:
-            if self._client is None:
-                self._client = create_redis_client()
-        return self._client
 
     async def acquire(self, conversation_id: str) -> bool:
         """Take the lock; False when another compaction holds it. Redis errors

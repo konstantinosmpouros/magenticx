@@ -1,6 +1,6 @@
 # Observability — Logging, Redaction, and the Traceability Roadmap
 
-Every mAgenticX service emits **structured, event-oriented logs** through an in-house `core/logging/` package that is intentionally near-identical across `dialogue_bridge`, `agents`, and `rag_service`. Each log line is a single JSON object (or a human-readable console line in dev) carrying a stable `event` name, the request context (`request_id`, **raw** `user_id`/`session_id` that match the database, `conversation_id`, …), and an arbitrary `fields` payload that is **sanitized before it is written** — secrets redacted, content omitted, and the **client IP** HMAC-hashed. Logs go to stdout only; on the production VM Docker's `json-file` driver rotates them on disk. This document is the authoritative reference for what each service logs today, how PII is kept out of the logs, and the phased plan to layer full OpenTelemetry traces + metrics on top of the existing Grafana/Prometheus stack so that one user action can be followed end-to-end. **Phases 0 and 1 of that plan are implemented; Phases 2–7 are the roadmap.**
+Every mAgenticX service emits **structured, event-oriented logs** through an in-house `core/logging/` package that is intentionally near-identical across `dialogue_bridge`, `agents`, and `rag_service`. Each log line is a single JSON object (or a human-readable console line in dev) carrying a stable `event` name, the request context (`request_id`, **raw** `user_id`/`session_id` that match the database, `conversation_id`, …), and an arbitrary `fields` payload that is **sanitized before it is written** — secrets redacted, content omitted, and the **client IP** HMAC-hashed. Logs go to stdout only; on the production VM Docker's `json-file` driver rotates them on disk. This document is the authoritative reference for what each service logs today, how PII is kept out of the logs, and the phased plan to layer full OpenTelemetry traces + metrics on top of the existing Grafana/Prometheus stack so that one user action can be followed end-to-end. **Phases 0 and 1 of that plan are implemented; Phases 2–7 are the roadmap.** What the *agents* do inside a run is traced separately, in Langfuse ([§ Agent traces](#agent-traces--langfuse-a-sibling-project-opt-in)).
 
 ---
 
@@ -86,7 +86,7 @@ sequenceDiagram
 
 > **Both identities are logged raw — by design, so logs join to the database.** `user_id` and `session_id` are the two correlation identities and are written **verbatim** (the exact value stored in Postgres), so any log line pivots straight to its DB row. **`client_ip` is the only context identifier still HMAC-hashed** to `h:<16hex>`. `anonymous`/`no-session` are the blank sentinels (logged as-is). Filter "everything for a user" with `user_id="<uuid>"`, "everything for a session" with `session_id="<uuid>"`. (Earlier revisions hashed both ids; that was reversed so the *User flow* and *Users & Sessions* dashboards can be keyed by the real DB id. The human-readable `username` is still **dropped** entirely — only the opaque id is logged.)
 
-**Cross-service `X-Request-ID` propagation** is the correlation seam, and as of the correlation fix it is **end-to-end**: one id, originated at the browser, flows through every hop so a single `X-Request-ID` traces a whole request `agentic_ui → dialogue_bridge → agents → rag_service`. The id is **untrusted input** — every service validates it via `sanitize_request_id()` (charset `[A-Za-z0-9._-]`, ≤128 chars) and regenerates a server-side UUID if it's missing or malformed, so a forged/oversized value cannot inject into the logs. It is correlation-only, never an auth input.
+**Cross-service `X-Request-ID` propagation** is the correlation seam, and as of the correlation fix it is **end-to-end**: one id, originated at the browser, flows through every hop so a single `X-Request-ID` traces a whole request `agentic_ui → dialogue_bridge → agents` (and `rag_service`, once something calls it). The id is **untrusted input** — every service validates it via `sanitize_request_id()` (charset `[A-Za-z0-9._-]`, ≤128 chars) and regenerates a server-side UUID if it's missing or malformed, so a forged/oversized value cannot inject into the logs. It is correlation-only, never an auth input.
 
 | Hop | Propagated? | How |
 | --- | --- | --- |
@@ -95,7 +95,7 @@ sequenceDiagram
 | `dialogue_bridge` agent-sync / runtime reap / fork copy / presented-file read → `agents` | ✅ | passes `get_context().get("request_id")` |
 | `dialogue_bridge` → `agents` `/embed` (sweeper, memory search) | ✅ | `internal_service_headers` carries the request id when there is one |
 
-**Cross-service `session_id` AND `user_id` propagation** mirrors it, so a single `session_id="<uuid>"` (or `user_id="<uuid>"`) traces the whole flow too. The bridge resolves the session/user from the auth cookie and forwards them **raw** as `X-Session-Id` / `X-User-Id` headers (`bridge → agents → rag`); agents/rag set them in context at request start, so every line (access + business) carries both. The forwarding is automatic: `internal_service_headers()` auto-derives session + user from the current request context, so **every** internal hop carries them (inference, title generation, catalog/agent sync, tools/skills fetch, voice, suggestions, and any rag retrieval) — not just inference. **One exception:** the unauthenticated global skills catalog endpoint `GET /api/v1/skills` (`get_skills`) has no auth dependency, so it has no session/user in context and its `skills_listed`/`skills_list_cache_hit` lines log `no-session`/`anonymous`. These headers are honored **only** from callers that clear the internal-proxy-secret gate (`require_internal_caller`), and the ids are server-issued (JWT `sub`/`sid`, DB UUIDs) — so logging them verbatim is safe and joins straight to the database; they are correlation/audit context, never an authorization input. The bridge's own `http_request_started` line is the one exception (logged pre-auth → `no-session`); its paired `completed` line carries the session via `request.state`.
+**Cross-service `session_id` AND `user_id` propagation** mirrors it, so a single `session_id="<uuid>"` (or `user_id="<uuid>"`) traces the whole flow too. The bridge resolves the session/user from the auth cookie and forwards them **raw** as `X-Session-Id` / `X-User-Id` headers (`bridge → agents → rag`); agents/rag set them in context at request start, so every line (access + business) carries both. The forwarding is automatic: `internal_service_headers()` auto-derives session + user from the current request context, so **every** internal hop carries them (inference, title generation, catalog/agent sync, tools/skills fetch, voice, suggestions) — not just inference. These headers are honored **only** from callers that clear the internal-proxy-secret gate (`require_internal_caller`), and the ids are server-issued (JWT `sub`/`sid`, DB UUIDs) — so logging them verbatim is safe and joins straight to the database; they are correlation/audit context, never an authorization input. The bridge's own `http_request_started` line is the one exception (logged pre-auth → `no-session`); its paired `completed` line carries the session via `request.state`.
 
 > A single inference now carries the same `request_id`, `session_id`, **and** `user_id` across both `dialogue_bridge` (`/start` + access line) and `agents` (`/stream` lifecycle) — all three written raw, so the chain joins directly to the DB conversation/session rows. The remaining step — upgrading these `X-Request-ID` / `X-Session-Id` headers to a W3C `traceparent` so the flow also draws a span tree in Tempo — is **Phase 3**.
 
@@ -127,7 +127,7 @@ Every event name below is a stable string emitted via `EventLogger`. The `http_r
 | SDK `ratelimit_backend` warnings | WARN | Redis unreachable → decision degraded + **failed open**; watch for sustained bursts (limits silently unenforced) |
 | `upstream_request_retrying` | WARN | `UpstreamErrorHandler`, `upstream_service`, `operation`, `attempt`, `failure_reason` |
 | `blob_download_completed` / `_aborted` / `_error` | INFO/WARN | from `StreamMetrics`: `chunk_count`, `bytes_forwarded`, `first_byte_latency_ms`, `total_stream_duration_ms`, `served_bytes`, `partial` |
-| `logged_db_operation` success/failure events | INFO/ERROR | per-call `success_event`/`failure_event`, `duration_ms`, auto-rollback on failure |
+| `logged_db_operation` failure events | ERROR | per-call `failure_event`, `duration_ms`, `error`; rolls back and re-raises. Success is logged by the caller |
 | `inference_run_persisted` | INFO | the end-of-run save (`engine/inference/runs/finish.py`: answer, usage breakdown, presented files and canvas captures, one transaction) committed: **`persist_ms`** (int, load → commit), `run_id`, `conversation_id`, `outcome` (`completed` / `cancelled` / `failed`) — no content. Not logged when the run was already terminal |
 | `favicon_lookup` | INFO | one per served site-icon lookup: `source` (`memory` / `redis` = cached icon or remembered miss, `fetch` = fetched and found, `miss` = fetched, none), `found`, **`fetch_ms`** (fetches only). **Never the hostname** — it would tell what the user's agent read |
 | `presented_files_captured` / `output_capture_batch_failed` | INFO / WARN | run-end snapshot of the files the agent presented: `captured`, `skipped`; a failed fetch: `files`, `error_type` (fail-open) |
@@ -136,9 +136,10 @@ Every event name below is a stable string emitted via `EventLogger`. The `http_r
 | `conversation_reap_outbox_failed` | WARN | the outbox itself could not be read or updated (`error_type`); rows stay for the next drain |
 | `conversation_files_copy_failed` | WARN | a fork could not be given its source's agent files (`error_type`); the fork works without them |
 
-### dialogue_bridge — secrets, fresh sign-in and MCP servers (plan 46)
+### dialogue_bridge — secrets, fresh sign-in, MCP servers and connectors (plan 46)
 
-Audit-grade events: ids are keyed hashes (`user_ref`, `secret_ref`, `server_ref` = hash of `user_id:server_id`, `host_ref`, `run_ref`, `session_ref`); never a value, a hint, a token, a code, a full URL or a header. A secret's purpose is logged as its `scope` only (`mcp_server` / `llm_provider`).
+A connector is an MCP server the user signs in to, so it logs the same events.
+Audit-grade events: ids are keyed hashes (`user_ref`, `secret_ref`, `server_ref` = hash of `user_id:server_id`, `host_ref`, `run_ref`, `session_ref`); never a value, a hint, a token, a code, a full URL or a header. A secret's purpose is logged as its `scope` only (`mcp_server` / `llm_provider` / `workflow_header`).
 
 | Event | Level | Notes |
 | --- | --- | --- |
@@ -166,7 +167,8 @@ Audit-grade events: ids are keyed hashes (`user_ref`, `secret_ref`, `server_ref`
 | `mcp_oauth_refresh_unavailable` / `mcp_oauth_revoke_failed` / `mcp_oauth_state_unavailable` | WARN | a refresh that could not run; a best-effort revocation that failed (`exception_type`); Redis down for the OAuth state (the callback is refused) |
 | `mcp_tools_changed` | WARN | a test, re-list or OAuth connect found a tool list different from the approved one: health `changed`, held as pending (`added`, `removed`, `changed` counts) |
 | `mcp_server_skipped` | INFO / WARN | a server left out of a run's bundle: `reason=credentials_missing`, or its secret could not be opened (`reason` = the store's error code) |
-| `mcp_access_unavailable` | WARN | the run's bundle could not be built (DB error): built-in servers only |
+| `mcp_access_unavailable` | WARN | the run's bundle could not be built (DB error): the run opens no MCP server |
+| `mcp_warm_failed` | INFO | sessions could not be opened ahead of a run (`error_type`); the next run opens them itself |
 | `mcp_credentials_issued` / `mcp_credentials_refused` | INFO | `POST /v1/internal/credentials` answered (`kind`, `servers`) or refused (not live, not that user's) |
 | `mcp_sweep_pass` | INFO | the background sweep did work (`refreshed`, `rechecked`) |
 | `mcp_sweep_refresh_skipped` / `mcp_sweep_recheck_skipped` / `mcp_sweep_db_failed` / `mcp_sweep_unexpected_error` | WARN / WARN / WARN / ERROR | one server skipped (its secret could not be used); a failed pass |
@@ -207,25 +209,22 @@ In JSON logs (`LOG_FORMAT=json`) the fields sit under `fields`, e.g. `{"event": 
 | `agent_stream_request_received` | INFO | `agent_slug`, `input_messages` |
 | `agent_initialization_started` / `_completed` / `_failed` | INFO/WARN | per-run agent build |
 | `agent_stream_started` / `agent_stream_completed` | INFO | run lifecycle |
+| `agent_stream_cancelled` | INFO | the run was stopped |
 | `agent_stream_failed` | ERROR | traceback |
 | `mcp_tools_loaded`, `agent_tools_attached` | INFO | tool wiring: `live_tool_count`, `mcp_available` (false = run went ahead without MCP tools), `attached_tool_count` |
 | `mcp_disabled` | INFO | MCP is off (`MCP_GATEWAY_URL` empty) — no MCP connection is made; the run uses the agent's own tools |
 | `mcp_sessions_ready` | INFO | the run's MCP sessions (plan 46): `server_count`, `open_count`, `tool_count` |
 | `mcp_session_unavailable` | WARN | one server of the run could not be opened (refused by the proxy, unreachable, timed out, not MCP): `server_id`, `server_kind`, `outcome`. The run continues **without that server's** tools — a burst across every server means `mcp_gateway` is down |
 | `mcp_session_lost` | WARN | a session ended during the run: `server_id`, `server_kind`, `exception_type` |
-| `mcp_server_skipped` | INFO / WARN | a bundle entry not opened: `reason=not_configured` (a built-in server without its URL or key here) or `url_refused` (not https:443, userinfo) |
+| `mcp_server_skipped` | WARN | a bundle entry not opened: `reason=url_refused` (not https:443, userinfo) |
 | `mcp_tools_changed` | WARN | the served tool list's `tools_hash` differs from the one the user approved: that server's tools are dropped for this run (`server_id`, `server_kind`) |
 | `mcp_server_too_many_tools` / `mcp_run_too_many_tools` | WARN | more than 100 tools on one server (the server is dropped) / past 300 tools in the run (this server's are dropped): `limit` |
 | `mcp_tool_dropped` | WARN | one tool refused by the hygiene rules (name, schema size or depth): `reason` |
 | `mcp_tool_name_collision` | WARN | a tool's name was still taken after prefixing; the tool is dropped |
 | `mcp_access_in_context` | WARN | an `mcp_access` bundle arrived inside `config.context`; it was moved out before the agent was built |
-| `mcp_credentials_unavailable` | INFO / WARN | a background task or workflow run got no MCP access from the bridge (`reason=not_found` / `fetch_failed`): built-in servers only |
-| `agent_tools_mcp_disabled` | INFO | MCP off, so the agent's declared/enabled MCP tools are skipped (`skipped_tools`) — replaces the `agent_tools_missing` WARN in that case |
+| `mcp_credentials_unavailable` | INFO / WARN | a background task or workflow run got no MCP access from the bridge (`reason=not_found` / `fetch_failed`): it runs without MCP tools |
+| `agent_tools_mcp_disabled` | INFO | MCP off, so the agent's declared/enabled MCP tools are skipped (`skipped_tools`) |
 | `agent_tools_missing` | WARN | MCP on, but declared tools are absent from the run's live MCP tools: `missing_tools` |
-| `tools_mcp_disabled` | INFO | `GET /tools` served an empty catalog because MCP is off (200, no MCP call) |
-| `tools_refresh_failed`, `agent_tools_catalog_warm_failed` | WARN | MCP on, the built-in servers could not be read for the catalog (`GET /tools` → 502; the Agents tab lists no built-in MCP tools) |
-| `mcp_tools_fetch_failed` / `mcp_tools_fetch_skipped` | WARN / INFO | a built-in catalogue fetch failed (`failure_reason=servers_unavailable`, `retry_after_seconds`=30); fetches within the next 30 s are skipped and fail fast |
-| `checkpoint_committed` | INFO | durable LangGraph head (`thread_id`, `checkpoint_id`) |
 | `checkpoint_commit_emit_failed`, `checkpoint_interrupt_probe_failed`, `checkpoint_release_failed` | WARN | checkpointer edge cases |
 | `tool_call_error` | WARN | tool raised → encoded as `ToolMessage(status=error)`, `exception_type` |
 | `model_call_rate_limited` | WARN | `RetryOnRateLimitMiddleware` hit a provider 429 and will wait, then retry: `attempt`, `max_attempts`, `delay_seconds`, `exception_type`. Bursts mean a per-minute token quota is too small for the load; never logged for `insufficient_quota` (raised at once) |
@@ -295,29 +294,24 @@ flowchart TD
 
 | Key fact | Value / detail |
 | --- | --- |
-| Shared key | Since plan 48 R1: one fresh key, wrapped by the OCI KMS HSM key `DenisLogRedactionKey` (purpose `log_redaction_key`), as `LOG_REDACTION_SECRET_WRAPPED` in the compose env of all 3 services. Each unwraps it once at boot with its own OCI principal (Decrypt only, only from Dennis), so all three hash with the same key. Before R1: the `magenticx_log_redaction_secret` Swarm secret (`LOG_REDACTION_SECRET_FILE`), no longer mounted since R2 |
+| Shared key | One key, wrapped by the OCI KMS HSM key `DenisLogRedactionKey` (purpose `log_redaction_key`), as `LOG_REDACTION_SECRET_WRAPPED` in the compose env of all 3 services. Each unwraps it once at boot with its own OCI principal (Decrypt only, only from Dennis), so all three hash with the same key (plan 48) |
 | Resolution | each `core/settings.py` `LoggingSettings.redaction_secret`: `LOG_REDACTION_SECRET_WRAPPED` (KMS unwrap; a failed unwrap **stops the boot**) → `LOG_REDACTION_SECRET_FILE` → env `LOG_REDACTION_SECRET` → a **random per-process key** (one-way; correlation disabled). Dennis sets only the wrapped form; the file and env forms are for local dev |
-| Hashes reset at R1 | the KMS key is a new value, so `client_ip` hashes logged after R1 do not match those before it (accepted). The sandbox runner still hashes with its copy of the old secret, so its hashes no longer match mAgenticX's |
-| Local dev | set `LOG_REDACTION_SECRET` in `magenticx/.env` to make the `client_ip` hash correlate across the three local containers (optional) |
+| The sandbox runner | hashes with a key of its own, so its `client_ip` hashes do not match mAgenticX's |
+| Local dev | a random key per process; set `LOG_REDACTION_SECRET_WRAPPED` in `magenticx/.env` (a key wrapped with `KMS_DEV_KEY`) to make the `client_ip` hash correlate across the three local containers (optional) |
 | Content stance | LLM prompts/completions and retrieved documents are **never** logged — the drop set blocks the field names and the upstream services don't pass raw content as log fields |
 
 ---
 
 ## Phase 0 — Deploy safety (implemented)
 
-**Goal:** make every subsequent observability rollout downtime-free on the single-replica Swarm services before changing anything else.
-
-`rag_service`, `agents`, and `dialogue_bridge` had **no `deploy:` block**, so Swarm used the default `stop-first` update order — the old task is killed before the new one is healthy, a real gap on `replicas: 1`. Phase 0 adds a start-first update policy that **pauses** (not rolls back) on failure. These services publish no host ports, so start-first cannot cause a port collision, and Swarm ignores the (now redundant) `container_name`/`restart` keys.
-
-**Why `failure_action: pause`, not `rollback`.** Swarm's automatic rollback acts on a *single service in isolation*. For a lockstep multi-service deploy (e.g. a bridge↔agents protocol change), if one service's new task fails its health window while the others go healthy, auto-rollback would revert just that one — leaving the stack in a split state (`agents=new`, `bridge=old`) that is *more* broken than a clean halt. `pause` stops the rollout with the previous version still serving and surfaces it to the operator, who then makes a coordinated fix-forward or whole-stack rollback decision deliberately. Rollback stays a human, all-or-nothing action.
+**Goal:** make every subsequent observability rollout downtime-free on the single-replica Swarm services. Swarm's default is `stop-first` (the old task is killed before the new one is healthy), so every long-running application service has a start-first update policy instead. None publishes a host port, so the two tasks cannot collide. CD deploys unattended, so a new task that never turns healthy **rolls back** by itself rather than waiting for an operator (it was `pause` while deploys were manual).
 
 | Key fact | Value / detail |
 | --- | --- |
 | File | [magenticx/docker-compose-denis.yaml](../../magenticx/docker-compose-denis.yaml) |
-| Added per service | `deploy.update_config.order: start-first`, `monitor: 30s`, `failure_action: pause` |
-| Services | `rag_service`, `agents`, `dialogue_bridge` |
-| On a bad rollout | the update **pauses**, old version keeps serving; operator decides fix-forward vs a coordinated manual rollback |
-| Risk | none — additive, no port conflict, no automatic version skew, reversible by removing the block |
+| Per service | `deploy.update_config`: `order: start-first`, `monitor: 30s`, `failure_action: rollback`; `rollback_config.order: start-first` |
+| Services | `rag_service`, `agents`, `dialogue_bridge`, `mcp_gateway`, `agentic_ui` |
+| Limit | Swarm rolls back one service on its own: a change that needs two services in step must also work with either one still on the previous image |
 
 ---
 
@@ -328,23 +322,21 @@ flowchart TD
 Three defects were closed:
 
 1. **`rag_service` had no redaction at all** — it logged `event_data` verbatim. Phase 1 ports `redaction.py` into it and routes both the JSON and console formatters through `sanitize_for_logging()`.
-2. **The HMAC key diverged across services** — `agents` used a random per-process key, `dialogue_bridge` fell back to the session-token secret, `rag_service` had none — so the same user hashed to three different tokens (or none). Phase 1 introduces a shared `magenticx_log_redaction_secret`, mounted as `LOG_REDACTION_SECRET_FILE` on all three, read by each `LoggingSettings`. With it provisioned, the hashed identifier(s) hash identically everywhere (verified: same secret → identical `h:…`, divergent random keys → different). (At the time Phase 1 hashed `user_id`/`session_id`/`client_ip`; those first two were later **unmasked** — only `client_ip` is hashed today, so the shared secret now governs `client_ip` correlation alone. See Phase D.)
-3. **`rag_service` retrieval had no timing** — Chroma and DuckDB latency were invisible. Phase 1 adds `duration_ms` to `retrieval_completed`/`sql_query_completed` (and the failure paths) via a backported `elapsed_ms`/`logged_operation` helper.
+2. **The HMAC key diverged across services** — `agents` used a random per-process key, `dialogue_bridge` fell back to the session-token secret, `rag_service` had none — so the same user hashed to three different tokens (or none). Phase 1 introduces one shared key, read by each `LoggingSettings`. With it provisioned, the hashed identifier(s) hash identically everywhere (verified: same secret → identical `h:…`, divergent random keys → different). (At the time Phase 1 hashed `user_id`/`session_id`/`client_ip`; those first two were later **unmasked** — only `client_ip` is hashed today, so the shared secret now governs `client_ip` correlation alone. See Phase D.)
+3. **`rag_service` retrieval had no timing** — Chroma and DuckDB latency were invisible. Phase 1 adds `duration_ms` to `retrieval_completed`/`sql_query_completed` (and the failure paths) via an `elapsed_ms` helper.
 
 The content drop-set was also expanded in all three services to cover LLM/RAG content keys (`prompt, completion, query, answer, text, input, output, delta, chunk, sql, page_content, documents`).
 
 | Concept | File | Change |
 | --- | --- | --- |
 | rag redaction (new) | [magenticx/rag_service/core/logging/redaction.py](../../magenticx/rag_service/core/logging/redaction.py) | ported `sanitize_for_logging` / `sanitize_context_value` |
-| rag operations (new) | [magenticx/rag_service/core/logging/operations.py](../../magenticx/rag_service/core/logging/operations.py) | `elapsed_ms`, `logged_operation` |
+| rag operations (new) | [magenticx/rag_service/core/logging/operations.py](../../magenticx/rag_service/core/logging/operations.py) | `elapsed_ms` |
 | rag formatters | [magenticx/rag_service/core/logging/formatters.py](../../magenticx/rag_service/core/logging/formatters.py) | sanitize `event_data` in JSON + console |
 | rag settings | [magenticx/rag_service/core/settings.py](../../magenticx/rag_service/core/settings.py) | `LoggingSettings.redaction_secret` + random-fallback hardening |
 | rag retrieval/SQL timing | [magenticx/rag_service/main.py](../../magenticx/rag_service/main.py) | `duration_ms` on retrieval + DuckDB events |
-| bridge secret resolution | [magenticx/dialogue_bridge/core/settings.py](../../magenticx/dialogue_bridge/core/settings.py) | `_load_redaction_secret` reads `LOG_REDACTION_SECRET_FILE` |
+| bridge secret resolution | [magenticx/dialogue_bridge/core/settings.py](../../magenticx/dialogue_bridge/core/settings.py) | `_load_redaction_secret` |
 | drop-set expansion | [magenticx/dialogue_bridge/core/logging/redaction.py](../../magenticx/dialogue_bridge/core/logging/redaction.py), [magenticx/agents/core/logging/redaction.py](../../magenticx/agents/core/logging/redaction.py) | content keys added |
-| compose wiring | [magenticx/docker-compose-denis.yaml](../../magenticx/docker-compose-denis.yaml) | `LOG_REDACTION_SECRET_FILE` env + `log_redaction_secret` secret on all 3 (since plan 48 only `LOG_REDACTION_SECRET_WRAPPED`; the file and secret were dropped in R2) |
-
-> **Operator step (historical):** create the Swarm secret `magenticx_log_redaction_secret` (32-byte hex) in Portainer **before** deploying this stack revision, exactly like the other `magenticx_*` secrets. Superseded by plan 48: the key is now KMS-wrapped in the compose, and the secret was retired in R2.
+| compose wiring | [magenticx/docker-compose-denis.yaml](../../magenticx/docker-compose-denis.yaml) | `LOG_REDACTION_SECRET_WRAPPED` on all 3 |
 
 ---
 

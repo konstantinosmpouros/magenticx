@@ -5,7 +5,7 @@ import { i18n } from "@/shared/lib/i18n";
 import type { UserFile } from "@/shared/lib/types";
 import { FILES_PAGE_SIZE, type KindFilter, type TypeFilter } from "@/features/artifacts/lib/fileFilters";
 
-export type UserFilesFilters = {
+type UserFilesFilters = {
   kind: KindFilter;
   type: TypeFilter;
   /** Already debounced by the caller; trimmed here. */

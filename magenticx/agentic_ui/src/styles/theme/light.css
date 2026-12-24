@@ -122,8 +122,6 @@
     /* Chat bubbles: the user's bubble is dark in every theme. */
     --chat-user: var(--tint-line) 14%;
     --chat-user-foreground: 0 0% 97%;
-    --chat-agent: var(--tint) 96%;
-    --chat-agent-foreground: var(--brand-ink);
 
     --gradient-card: linear-gradient(135deg, hsl(0 0% 100%) 0%, hsl(var(--tint) 97%) 100%);
     --gradient-primary: var(--theme-gradient);

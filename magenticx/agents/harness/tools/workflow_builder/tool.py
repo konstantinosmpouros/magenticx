@@ -61,7 +61,6 @@ from pydantic import BaseModel, Field, ValidationError
 
 from core.logging import get_logger
 from harness.agui.cards import register_card_tools
-from harness.agui.events import WORKFLOW_BUILD_EVENT_TYPE, WORKFLOW_DRAFT_EVENT_TYPE
 from harness.tools.registry import NativeToolDef, register_native_tool
 from harness.tools.workflow_builder.examples import NODE_EXAMPLES, NODE_WIRING
 from harness.tools.workflow_builder.ops import MAX_OPS, PATCH_OPS, PatchRefused, apply_ops
@@ -598,7 +597,6 @@ def _register() -> None:
         register_native_tool(NativeToolDef(
             name=name,
             description=_DESCRIPTIONS[name],
-            emits=(WORKFLOW_BUILD_EVENT_TYPE, WORKFLOW_DRAFT_EVENT_TYPE),
             auto_attach=False,
             builder=lambda ctx, _name=name: workflow_builder_tool(ctx.workflow_build, _name),
         ))

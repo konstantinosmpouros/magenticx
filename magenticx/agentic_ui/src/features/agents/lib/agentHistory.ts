@@ -20,7 +20,7 @@ import { modelLabel, PROMPT_FILE, SUBAGENT_DIR } from "@/features/agents/lib/age
  */
 
 /** Label keys ("agents" namespace) for a version's `changes` values; an unknown one shows as is. */
-export const CHANGE_LABEL_KEYS = {
+const CHANGE_LABEL_KEYS = {
   details: "history.changes.details",
   instructions: "history.changes.instructions",
   model: "history.changes.model",
@@ -31,7 +31,7 @@ export const CHANGE_LABEL_KEYS = {
   settings: "history.changes.settings",
 } as const;
 
-export const changeLabel = (change: string): string =>
+const changeLabel = (change: string): string =>
   change in CHANGE_LABEL_KEYS
     ? i18n.t(`agents:${CHANGE_LABEL_KEYS[change as keyof typeof CHANGE_LABEL_KEYS]}`)
     : change.charAt(0).toUpperCase() + change.slice(1);
@@ -77,10 +77,10 @@ export const currentVersion = (
 ): AgentVersionSummary | null => versions?.find((v) => v.current) ?? versions?.[0] ?? null;
 
 /** One item of a list field, keyed for comparison and labelled for display. */
-export type ListItem = { key: string; label: string };
+type ListItem = { key: string; label: string };
 
-export type FieldChange = { label: string; before: string; after: string };
-export type ListChange = { label: string; added: ListItem[]; removed: ListItem[] };
+type FieldChange = { label: string; before: string; after: string };
+type ListChange = { label: string; added: ListItem[]; removed: ListItem[] };
 export type FileChange = {
   path: string;
   status: "added" | "removed" | "changed";
@@ -173,7 +173,7 @@ const listChange = (label: string, before: ListItem[], after: ListItem[]): ListC
 const fileRank = (path: string) =>
   path === PROMPT_FILE ? 0 : path.startsWith(`${SUBAGENT_DIR}/`) ? 1 : 2;
 
-export const compareFilePaths = (a: string, b: string) =>
+const compareFilePaths = (a: string, b: string) =>
   fileRank(a) - fileRank(b) || a.localeCompare(b);
 
 /** What `after` changed relative to `before` (the version kept just before it). */

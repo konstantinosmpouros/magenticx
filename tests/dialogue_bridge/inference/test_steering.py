@@ -26,7 +26,7 @@ from core.settings import settings
 from engine.conversations.search import search_workspace_data
 from engine.inference.channel import channel_key, conversation_channel
 from engine.inference.history import serialise_message_with_images_for_agent, stacked_user_turn, with_interjections
-from engine.inference.steering import carry_interjections, interjections_by_answer, steer_doorbell, steerable
+from engine.inference.steering import carry_interjections, interjections_by_answer, steer_doorbell, steer_key, steerable
 
 pytestmark = pytest.mark.timeout(30)
 
@@ -95,6 +95,11 @@ async def _channel(conversation_id: str) -> list[dict[str, Any]]:
     return [json.loads(fields["payload"]) for _id, fields in entries]
 
 
+async def _doorbell_rung(run_id: str) -> bool:
+    """Whether a message waits for the run, read where the agent reads it."""
+    return bool(await steer_doorbell._client.exists(steer_key(run_id)))
+
+
 def _claim_url(conversation_id: str) -> str:
     return f"/v1/internal/conversations/{conversation_id}/interjection/claim"
 
@@ -114,7 +119,7 @@ async def test_a_plain_message_queued_behind_a_run_rings_its_doorbell(
     })
 
     assert queued.status_code == 202
-    assert await steer_doorbell.is_rung(ids["run"])
+    assert await _doorbell_rung(ids["run"])
 
 
 async def test_only_plain_text_for_the_running_agent_is_steerable(session_factory, seeded_user, seeded_agent):
@@ -144,7 +149,7 @@ async def test_the_run_claims_the_message_exactly_once(
     assert claimed["content"] == "focus on Y instead"
     assert claimed["queued_at"]
     assert await _slot(session_factory, ids["conversation_id"]) is None
-    assert not await steer_doorbell.is_rung(ids["run"])
+    assert not await _doorbell_rung(ids["run"])
     # The composer's chip goes away: the message now belongs to the run.
     assert (await _channel(ids["conversation_id"]))[-1] == {"type": "queue", "queued_messages": []}
 
@@ -184,7 +189,7 @@ async def test_what_the_run_may_not_read_stays_for_the_run_end(
     assert response.status_code == 204
     assert (await _slot(session_factory, ids["conversation_id"]))[0]["content"] == "focus on Y instead"
     # A doorbell with nothing behind it is cleared, so the run stops asking.
-    assert not await steer_doorbell.is_rung(ids["run"])
+    assert not await _doorbell_rung(ids["run"])
 
 
 async def test_the_claim_is_internal_and_owner_checked(
@@ -219,7 +224,7 @@ async def test_cancelling_the_queued_message_clears_the_doorbell(
     cancel = await client.delete(f"/v1/conversations/{seeded_user.id}/{ids['conversation_id']}/queued-messages/q1")
 
     assert cancel.status_code == 204
-    assert not await steer_doorbell.is_rung(ids["run"])
+    assert not await _doorbell_rung(ids["run"])
 
 
 async def test_the_run_end_send_clears_the_doorbell(session_factory, seeded_user, seeded_agent, monkeypatch):
@@ -231,7 +236,7 @@ async def test_the_run_end_send_clears_the_doorbell(session_factory, seeded_user
         taken = await composer_queue._claim_all(s, ids["conversation_id"])
 
     assert taken is not None and taken[1][0]["content"] == "focus on Y instead"
-    assert not await steer_doorbell.is_rung(ids["run"])
+    assert not await _doorbell_rung(ids["run"])
 
 
 # ---------------------------------------------------------------------------

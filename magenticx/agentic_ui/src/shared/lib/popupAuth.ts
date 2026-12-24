@@ -23,10 +23,10 @@
 import { ApiError } from "./http";
 
 /** The same-origin channel the popup-ending pages also post on (see above). */
-export const POPUP_CHANNEL = "magenticx:popup";
+const POPUP_CHANNEL = "magenticx:popup";
 
 /** How long to wait for a popup's answer before giving up. */
-export const POPUP_TIMEOUT_MS = 5 * 60 * 1000;
+const POPUP_TIMEOUT_MS = 5 * 60 * 1000;
 
 /**
  * Once the app has focus again, how long an answer may still take to arrive

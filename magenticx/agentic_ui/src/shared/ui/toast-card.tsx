@@ -33,7 +33,7 @@ export interface ToastAction {
   onClick: () => void;
 }
 
-export interface ToastCardProps {
+interface ToastCardProps {
   /** Sonner's toast id — used by the close button to dismiss this toast. */
   id: string | number;
   variant: ToastVariant;

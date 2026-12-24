@@ -94,8 +94,7 @@ async def delete_user_agent_memory(agent_slug: str, user_id: str, name: str) -> 
     """Delete one memory. Idempotent — deleting one already gone is a no-op 204.
 
     One row, one delete. The ``AGENTS.md`` index the agent sees is derived from
-    the remaining rows, so it cannot be left referencing a memory that is gone —
-    which the previous two-file version had to keep in step by hand.
+    the remaining rows, so it cannot be left referencing a memory that is gone.
     """
     store = AgentMemoryStore(get_memory_pool())
     await store.delete_entry(user_id, agent_slug, name)

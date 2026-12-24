@@ -74,7 +74,7 @@ function refocus(editor: SlateEditor) {
  * action. `leading` rows (the pill's ⋯ menu: lists, code block) come first,
  * above a separator, in the main view only.
  */
-export function CanvasBlockMenuItems({ leading }: { leading?: ReactNode }) {
+function CanvasBlockMenuItems({ leading }: { leading?: ReactNode }) {
   const { t } = useTranslation("canvas");
   const editor = useEditorRef();
   const [{ ids, asBlocks }] = useState(() => {

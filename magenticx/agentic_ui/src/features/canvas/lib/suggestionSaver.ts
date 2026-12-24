@@ -25,7 +25,7 @@ import type { CanvasDocumentSuggestion, CanvasSuggestionSaveState } from "@/shar
 
 import { DIRTY_CHECK_DELAY_MS } from "./saveController";
 
-export interface SuggestionSaverOptions {
+interface SuggestionSaverOptions {
   /** PUT the set; null when the server found nothing suggested (204). Throws on failure. */
   put: (proposed: string, baseVersion: number) => Promise<CanvasDocumentSuggestion | null>;
   /** DELETE the set (idempotent). Throws on failure. */

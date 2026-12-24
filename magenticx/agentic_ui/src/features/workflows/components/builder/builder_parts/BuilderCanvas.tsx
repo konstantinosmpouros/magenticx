@@ -115,7 +115,7 @@ export type BuilderCanvasApi = {
   zoomToNodes: (nodeIds: string[]) => void;
 };
 
-export type BuilderCanvasProps = {
+type BuilderCanvasProps = {
   spec: WorkflowSpec;
   catalog: readonly WorkflowNodeKindInfo[];
   issueCounts: ReadonlyMap<string, number>;

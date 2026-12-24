@@ -28,7 +28,7 @@ import { Command, CommandItem, CommandList } from "@/shared/ui/command";
 import { Popover, PopoverAnchor } from "@/shared/ui/popover";
 import { PickerContent } from "@/shared/ui/picker-trigger";
 
-export type AutocompleteInputProps = Omit<
+type AutocompleteInputProps = Omit<
   React.InputHTMLAttributes<HTMLInputElement>,
   "value" | "onChange" | "list" | "role"
 > & {

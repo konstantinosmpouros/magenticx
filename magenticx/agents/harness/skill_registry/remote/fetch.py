@@ -28,7 +28,6 @@ import tarfile
 import zlib
 from typing import Any
 
-from core.logging import get_logger
 from core.settings import settings
 from harness.skill_registry.remote.client import RemoteFetchError, RemoteSkillClient
 from harness.skill_registry.remote.sources import (
@@ -43,7 +42,6 @@ from harness.skill_registry.remote.sources import (
 from harness.skill_registry.remote.sync import content_ref_for, git_blob_sha
 from harness.skill_registry.store import SkillStore
 
-logger = get_logger(__name__)
 
 #: Slack over the content cap for tar headers and padding (512 B each per file).
 _TAR_OVERHEAD = 1024 * 1024

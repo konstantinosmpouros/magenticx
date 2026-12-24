@@ -10,8 +10,7 @@
     "failedBody": "Check your connection and try again.",
     "searchPlaceholder": "Search languages…",
     "searchAria": "Search languages",
-    "noMatch": "No language matches “{{query}}”.",
-    "current": "Current"
+    "noMatch": "No language matches “{{query}}”."
   },
   "editProfile": {
     "title": "Edit profile",
@@ -126,7 +125,6 @@
     "removeProviderBody": "Your {{name}} key is deleted. Agents and workflows that use its models stop until you set it up again or pick other models."
   },
   "searchModel": {
-    "providersLink": "Settings → Providers",
     "none": "Turn on OpenAI or Google in <link>Settings → Providers</link> to choose one.",
     "choose": "Choose a model to turn on conversation search.",
     "providerOff": "{{name}} is off — turn it on in <link>Settings → Providers</link>.",

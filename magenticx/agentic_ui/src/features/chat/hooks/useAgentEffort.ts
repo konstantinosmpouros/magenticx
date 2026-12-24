@@ -8,7 +8,7 @@ import { resolveEffort } from "@/features/chat/lib/effort";
 
 const NO_EFFORTS: readonly EffortLevel[] = [];
 
-export type AgentEffortState = {
+type AgentEffortState = {
   /** The levels the agent's model takes, in the server's order; empty → no picker. */
   efforts: readonly EffortLevel[];
   /** The level in use for this agent, or null when it takes none. */

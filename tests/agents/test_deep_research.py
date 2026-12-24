@@ -140,7 +140,6 @@ def _cards(events, name=None):
 @pytest.mark.parametrize("name", ["research", "deep-research"])
 def test_both_modes_are_agent_commands_that_need_web_search(m, name):
     spec = m.commands.builtin_commands()[name]
-    assert m.commands.agent_command_for("deep-research-v1").name in ("research", "deep-research")
     assert spec.kind == "agent" and spec.agent == "deep-research-v1"
     assert spec.requires == frozenset({"web_search"})
     assert spec.runs_per_hour == 5 and spec.pause_minutes == 30

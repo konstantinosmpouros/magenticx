@@ -24,7 +24,7 @@ import { i18n } from "@/shared/lib/i18n";
 
 import { speakableText } from "./voiceTurns";
 
-export type RealtimeSpeakerOptions = {
+type RealtimeSpeakerOptions = {
   /** The audio context of the voice session: the silent outgoing track comes from it. */
   context: AudioContext;
   /** Trade the browser's SDP offer for OpenAI's answer (the bridge). */

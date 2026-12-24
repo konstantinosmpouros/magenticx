@@ -55,11 +55,6 @@ logger = get_logger(__name__)
 TRANSPORT_STREAMABLE = "streamable_http"
 TRANSPORT_SSE = "sse"
 
-#: Error codes the Plugins page words (contract §4 ``TestResult``).
-ERROR_CODES = frozenset({
-    "unreachable", "address_not_allowed", "sign_in_failed", "oauth_required",
-    "not_mcp", "too_many_tools", "bad_tool_names", "timeout",
-})
 _FALLBACK_STATUSES = frozenset({400, 404, 405, 406, 415})
 _MAX_PREFLIGHT_BYTES = 256 * 1024
 _MAX_LIST_PAGES = 5
@@ -312,7 +307,6 @@ async def probe_server(url: str, headers: dict[str, str] | None = None) -> Probe
 
 
 __all__ = [
-    "ERROR_CODES",
     "TRANSPORT_SSE",
     "TRANSPORT_STREAMABLE",
     "ProbeResult",

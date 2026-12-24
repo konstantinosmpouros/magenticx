@@ -10,9 +10,7 @@
 
 **This package deliberately re-exports nothing.** Import from the owning
 subpackage (``from harness.abstractions import DeepAgent``) so each symbol has
-exactly one path. It previously re-exported the two agent base classes as a
-shorthand, which left the same domain reachable two ways — and forced anything
-needing both a base class and a spec to import from two levels at once. Keeping
-the init import-free also stops it from pulling ``abstractions`` (and through it
-``utils``) into every unrelated ``runtime.*`` import.
+exactly one path. Keeping the init import-free also stops it from pulling
+``abstractions`` (and through it ``utils``) into every unrelated ``harness.*``
+import.
 """

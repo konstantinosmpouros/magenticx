@@ -17,7 +17,7 @@ import { useId } from "react";
 
 import { cn } from "@/shared/lib/utils";
 
-export type FileTypeKind = "docx" | "pdf" | "md";
+type FileTypeKind = "docx" | "pdf" | "md";
 
 /** The W, drawn on a 24-unit grid (x 2.6–21.4, y 4.5–19.5). */
 const W_PATH =

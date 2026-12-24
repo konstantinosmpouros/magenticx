@@ -1,5 +1,5 @@
-/* The theme palettes: one per theme, four swatches each. They also feed the
-   theme cards in Settings → General (`hsl(var(--<id>-1..4))`).
+/* The theme palettes: one per theme, four swatches each. The first and
+   third also light the theme cards in Settings → General.
 
    Swatches are for decoration (logos, gradients, highlights). Text and buttons
    use each theme's `--theme-primary`, a deeper shade chosen for contrast

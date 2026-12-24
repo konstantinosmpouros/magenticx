@@ -21,7 +21,7 @@ import { plainSnippet } from "@/shared/lib/citations";
 
 export type JsonRecord = Record<string, unknown>;
 
-export type ParsedJsonResult = {
+type ParsedJsonResult = {
   value: unknown;
   /** The text was cut: the unfinished tail was dropped to read the rest. */
   repaired: boolean;
@@ -159,7 +159,7 @@ export const findRecordList = (value: unknown, cut = false): RecordList | null =
 // One record as a row
 // ---------------------------------------------------------------------------
 
-export type RecordRow = {
+type RecordRow = {
   title: string;
   /** Where the record lives on the web (not yet checked as http(s)). */
   href: string | null;
@@ -216,7 +216,7 @@ const personName = (value: unknown): string | null => {
 };
 
 /** `2026-12-03T06:04:21Z` → `3 Dec 2026`; null when it is not a date. */
-export const formatResultDate = (value: unknown): string | null => {
+const formatResultDate = (value: unknown): string | null => {
   if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}/.test(value)) return null;
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return null;

@@ -340,7 +340,7 @@ async def test_the_client_uses_the_internal_tls_context(agents_service, monkeypa
     monkeypatch.setattr(sandbox.httpx, "AsyncClient", _Recording)
     await _backend(agents_service, _Runner()).aexecute("true")
     assert seen["verify"] is marker
-    assert seen["cert"] is None
+    assert "cert" not in seen
 
 
 @pytest.mark.parametrize(
@@ -479,7 +479,7 @@ def _definition_files():
 
 def test_a_user_definition_cannot_switch_execute_approval_off(agents_service):
     spec, issues = agents_service.user_agents.validate_definition(
-        "user-1", _definition(hitl={"execute": False}), _definition_files(),
+        _definition(hitl={"execute": False}), _definition_files(),
         reserved_slugs=frozenset(), known_skills=frozenset(),
     )
     assert spec is None
@@ -490,7 +490,7 @@ def test_a_user_definition_cannot_switch_execute_approval_off(agents_service):
 
 def test_a_user_definition_may_say_execute_true(agents_service):
     spec, issues = agents_service.user_agents.validate_definition(
-        "user-1", _definition(hitl={"execute": True}), _definition_files(),
+        _definition(hitl={"execute": True}), _definition_files(),
         reserved_slugs=frozenset(), known_skills=frozenset(),
     )
     assert spec is not None, issues

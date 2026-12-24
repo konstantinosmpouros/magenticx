@@ -62,11 +62,7 @@ class MiddlewareStackMixin:
     # Middleware exposed on the instance so a subclass composes its stack via self
     # (no imports). build_summarization_middleware is the configured factory.
     tool_error_middleware = ToolErrorMiddleware
-    summarization_middleware = ConfigurableSummarizationMiddleware
     build_summarization_middleware = staticmethod(build_summarization_middleware)
-    usage_metrics_middleware = UsageMetricsMiddleware
-    rate_limit_middleware = RetryOnRateLimitMiddleware
-    tool_metrics_middleware = ToolMetricsMiddleware
 
 
     def default_middleware(self, model: Any, backend: Any) -> list[Any]:

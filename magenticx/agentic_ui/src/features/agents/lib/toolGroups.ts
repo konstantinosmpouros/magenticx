@@ -1,7 +1,7 @@
 /**
  * One shape for the builder's two tool lists — Tools (may the agent use it?)
  * and Approvals (does it ask first?) — so both tabs render the same cards,
- * rows, search and filter (`components/builder/inspector/ToolGroupList.tsx`).
+ * rows, search and filter (`components/tools/ToolGroupList.tsx`).
  * Each list maps its own model onto it: the builder's Tools from the user's
  * MCP servers and the picks (`builderMcpTools.ts`), its Approvals from
  * `approvalRows`; the agent page's Tools from its live tool rows, its
@@ -59,7 +59,7 @@ export type VisibleGroup = ToolGroup & {
 };
 
 /** Case-insensitive match on a tool's name or description. */
-export const rowMatches = (row: ToolGroupRow, query: string): boolean => {
+const rowMatches = (row: ToolGroupRow, query: string): boolean => {
   const q = query.trim().toLowerCase();
   return !q || row.name.toLowerCase().includes(q) || row.description.toLowerCase().includes(q);
 };

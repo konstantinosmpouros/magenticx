@@ -71,7 +71,7 @@ export function stepWizardSteps(kind: string): WizardStepDef<StepWizardStepId>[]
 }
 
 /** The step that holds config field `key` of a `kind` node (`""`: the node itself — its name, its edges). */
-export function wizardStepOfKey(kind: string, key: string): StepWizardStepId {
+function wizardStepOfKey(kind: string, key: string): StepWizardStepId {
   if (isTrigger(kind)) {
     const detail = triggerDetail(kind);
     return detail && key ? detail.id : "starts";

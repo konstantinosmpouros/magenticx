@@ -49,6 +49,7 @@ import type {
   InferenceStartResponse,
   MessageOut,
   ThinkingState,
+  ToastFn,
 } from "@/shared/lib/types";
 
 /** A conversation summary from a run frame, with the run's live flags applied. */
@@ -62,12 +63,7 @@ type UseInferenceRunsOptions = {
   setCurrentConversation: Dispatch<SetStateAction<ConversationDetail | null>>;
   setThinkingState: (updater: any) => void;
   setShowAiTransition?: (value: boolean) => void;
-  toast: (opts: {
-    title: string;
-    description?: string;
-    variant?: string;
-    duration?: number;
-  }) => void;
+  toast: ToastFn;
 };
 
 export function useInferenceRuns({
@@ -711,7 +707,6 @@ export function useInferenceRuns({
   );
 
   return {
-    runsByConversation,
     beginRun,
     beginOrQueueRun,
     attachRun,

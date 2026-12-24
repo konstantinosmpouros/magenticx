@@ -181,7 +181,7 @@ export const entryNeed = (entry: McpCatalogueEntry): PluginsNeed =>
  * What a server the user has asks for: its catalogue entry's answer (an
  * optional key is free), else how the server itself signs in.
  */
-export const serverNeed = (server: McpServer, catalogue: readonly McpCatalogueEntry[]): PluginsNeed => {
+const serverNeed = (server: McpServer, catalogue: readonly McpCatalogueEntry[]): PluginsNeed => {
   const entry = server.catalogueId ? catalogue.find((row) => row.id === server.catalogueId) : undefined;
   if (entry) return entryNeed(entry);
   return server.authType === "oauth" ? "sign_in" : server.authType === "none" ? "free" : "key";
@@ -244,7 +244,7 @@ type McpSectionId = "featured" | PluginsGroup;
 type ConnectorSectionId = "popular" | "featured" | ConnectorGroup;
 
 /** One section of MCP servers or connectors: its id and its servers. */
-export type McpSection = { id: McpSectionId | ConnectorSectionId; entries: McpCatalogueEntry[] };
+type McpSection = { id: McpSectionId | ConnectorSectionId; entries: McpCatalogueEntry[] };
 
 /** The MCP tab's sections, in order: "New & noteworthy", then each group that has servers. */
 export const mcpSections = (entries: readonly McpCatalogueEntry[]): McpSection[] => {

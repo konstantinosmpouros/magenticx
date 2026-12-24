@@ -29,7 +29,6 @@ class RequestLoggingMiddleware(BaseHTTPMiddleware):
             http_method=request.method,
             http_path=request.url.path,
         )
-        request.state.request_id = request_id
         started_at = time.perf_counter()
         logger.info("http_request_started")
 

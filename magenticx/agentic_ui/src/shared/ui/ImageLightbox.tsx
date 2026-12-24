@@ -22,7 +22,7 @@ import { usePanelMotion } from "@/shared/lib/motion/panels";
  * with the shared panel motion (shared/lib/motion/panels), the image staying
  * on screen while it fades out.
  */
-export type ImageLightboxProps = {
+type ImageLightboxProps = {
   /** The image to show; null or empty closes the lightbox. */
   src: string | null | undefined;
   /** Suggested download name. Extension is derived from the data when absent. */

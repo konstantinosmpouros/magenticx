@@ -205,5 +205,4 @@ def test_scrub_and_blank_keep_references_and_templates(wf):
     spec = _spec(wf, dict(headers))
     assert wf.hs.blank_literal_secrets(spec) == [("get", "Authorization")]
     assert spec["nodes"][1]["config"]["headers"]["Authorization"] == ""
-    assert wf.hs.stored_headers(spec) == [("get", "X-Api-Key")]
     assert wf.hs.scrub_spec(None) is None and wf.hs.scrub_spec({"name": "x"}) == {"name": "x"}

@@ -1,8 +1,8 @@
 # Dialogue Bridge Service
 
-The `dialogue_bridge` service is the backend-for-frontend layer for the Agentic UI. The browser talks only to the bridge; the bridge talks to the `agents` service, Postgres, Redis, Microsoft Entra ID and OCI KMS. It owns:
+The `dialogue_bridge` service is the backend-for-frontend layer for the Agentic UI. The browser talks only to the bridge; the bridge talks to the `agents` service, Postgres, Redis, the identity providers and OCI KMS. It owns:
 
-- user sign-in through Microsoft Entra ID (OIDC) — the only way in
+- user sign-in through an OpenID Connect identity provider — the only way in
 - stateless, KMS-signed session cookies, parked sessions (other signed-in accounts) and CSRF protection
 - Postgres persistence for users, conversations, messages, attachments, blobs, preferences, usage and the per-user MCP registry
 - the agent catalog cache, custom agents and the agents-service proxies (tools, skills, memories, commands)
@@ -14,7 +14,7 @@ This README is an overview of the current implementation under `magenticx/dialog
 
 | Area | What the bridge does | Doc |
 | --- | --- | --- |
-| Authentication and sessions | Entra sign-in, KMS-signed JWTs, parked accounts, logout denylist, CSRF | [authentication-and-session.md](../../docs/flows/authentication-and-session.md) |
+| Authentication and sessions | OIDC sign-in, KMS-signed JWTs, parked accounts, logout denylist, CSRF | [authentication-and-session.md](../../docs/flows/authentication-and-session.md) |
 | Authorization | User-scoped validation of every path `user_id` and owned resource | — |
 | Chat persistence | Conversations, the message tree, attachments and blobs in `chat_db` | [conversation-management.md](../../docs/flows/conversation-management.md), [attachments.md](../../docs/flows/attachments.md) |
 | Inference runs | Detached runs, Redis Streams event log, SSE observers, cancel, HITL resume, composer queue and steering | [inference-streaming.md](../../docs/flows/inference-streaming.md) |
@@ -26,7 +26,7 @@ This README is an overview of the current implementation under `magenticx/dialog
 | Canvas documents | Documents, comments and suggestions on a conversation | [canvas.md](../../docs/flows/canvas.md) |
 | Account | Profile, preferences, data export, account deletion, usage analytics | [data-export.md](../../docs/flows/data-export.md), [account-deletion.md](../../docs/flows/account-deletion.md), [usage-analytics.md](../../docs/flows/usage-analytics.md) |
 | Conversation features | Sharing, search, embeddings (pgvector), compaction, slash commands | [conversation-sharing.md](../../docs/flows/conversation-sharing.md), [conversation-embeddings.md](../../docs/flows/conversation-embeddings.md), [context-compaction.md](../../docs/flows/context-compaction.md), [slash-commands.md](../../docs/flows/slash-commands.md) |
-| Speech and voice | Dictation and read-aloud proxies, realtime voice sessions | [voice-mode.md](../../docs/flows/voice-mode.md) |
+| Speech and voice | Dictation, read-aloud and voice mode's audio calls | [voice-mode.md](../../docs/flows/voice-mode.md) |
 | Browser-facing safety | CSRF, CORS, rate limiting, proxy-aware client IP | — |
 
 It does not:
@@ -40,7 +40,7 @@ It does not:
 ```mermaid
 flowchart LR
     UI[agentic_ui] --> BRIDGE[dialogue_bridge]
-    BRIDGE --> ENTRA[Microsoft Entra ID]
+    BRIDGE --> ENTRA[Identity providers]
     BRIDGE --> KMS[OCI KMS]
     BRIDGE --> PG[(Postgres chat_db)]
     BRIDGE --> REDIS[(Redis)]
@@ -57,8 +57,8 @@ flowchart LR
 
 ### 3.1 Authentication
 
-- runs the Microsoft Entra ID sign-in (MSAL auth-code + PKCE) — there is no username/password login and no Vault
-- resolves the user row by the Entra `oid`, never by email
+- runs the sign-in of every listed identity provider: Microsoft Entra ID (MSAL) or any OIDC IdP, auth-code + PKCE — there is no username/password login
+- resolves the user row by the identity's `(issuer, subject)`, never by email
 - mints stateless access + refresh JWTs (RS256): on Dennis signed by the OCI KMS HSM key `DenisSessionSigningKey`, locally by `SESSION_SIGNING_PRIVATE_KEY` from `.env`
 - issues HTTP-only cookies plus a CSRF cookie
 - keeps parked sessions so one browser can switch between several signed-in accounts
@@ -72,7 +72,7 @@ flowchart LR
 ### 3.3 Capability proxying
 
 - caches active platform agent manifests from the `agents` service
-- proxies models, built-in tools, skills, memories and slash commands from the `agents` service
+- proxies built-in tools, skills, memories and slash commands from the `agents` service
 - proxies dictation uploads to the `agents` speech-to-text endpoint
 - owns detached inference runs and exposes SSE observer streams to the browser
 
@@ -85,7 +85,7 @@ flowchart LR
 ```mermaid
 flowchart TD
     A[Browser request] --> B{Bridge router}
-    B -->|auth| C[Entra sign-in + KMS-signed JWTs]
+    B -->|auth| C[OIDC sign-in + KMS-signed JWTs]
     B -->|catalog| D[Agent cache + agents service]
     B -->|conversations/messages| E[Postgres via SQLAlchemy]
     B -->|inference| F[Start run + AI placeholder]
@@ -103,7 +103,7 @@ flowchart TD
 1. builds the session-signing keyring (`get_keyring()`) — a missing or malformed key stops the container before anything else
 2. runs `alembic upgrade head` as an isolated subprocess (unless `RUN_MIGRATIONS_ON_STARTUP=false`, see [§7.3](#73-schema-migrations-alembic))
 3. calls `cleanup_orphaned_inference_runs()` and `cleanup_orphaned_workflow_runs()` to fail runs a restart interrupted
-4. starts the background loops: scheduled-tasks scheduler, sub-agent task consumers, embedding sweeper, account purger, runtime reaps, agent-trial sweeper, workflow watchdog, user-secrets maintenance, the MCP sweep (OAuth refresh + daily tool re-check) and the provider daily check (`run_provider_daily_check`: re-tests every active provider key once a day)
+4. starts the background loops: scheduled-tasks scheduler, sub-agent task consumers, embedding sweeper, account purger, runtime reaps, agent-trial sweeper, workflow watchdog, user-secrets maintenance, the MCP sweep (OAuth refresh + daily tool re-check) the provider daily check (`run_provider_daily_check`: re-tests every active provider key once a day) and the logout sync (recent logouts from Postgres back into Redis every 60 s)
 
 Middleware: CORS, the fastapi-redis-sdk integration (global per-identity rate-limit budget, pool, DI cache), request logging, pagination. `GET /health` returns `{"status": "ok", "version": <APP_VERSION>}`; CD polls it to confirm a release. The OpenAPI docs exist only when `APP_ENV` is `development` or `test`.
 
@@ -141,7 +141,7 @@ Middleware: CORS, the fastapi-redis-sdk integration (global per-identity rate-li
 
 ## 6. Authentication and Session Model
 
-An OpenID Connect identity provider proves who the user is — Microsoft Entra ID on Dennis, or any OIDC IdP; `IDENTITY_PROVIDERS` lists one or several (`entra`, `oidc`, or a named id reading `OIDC_<ID>_*`), one login button each, and a signed-in person may link another of them to their account (Settings → Security → Sign-in methods; never a merge by email). The bridge then mints its own session JWTs. Username/password login and HashiCorp Vault were removed in plan 29. The full flow is in [docs/flows/authentication-and-session.md](../../docs/flows/authentication-and-session.md).
+An OpenID Connect identity provider proves who the user is — Microsoft Entra ID, or any OIDC IdP; `IDENTITY_PROVIDERS` lists one or several (`entra`, `oidc`, or a named id reading `OIDC_<ID>_*`), one login button each (`entra,oracle` on Dennis), and a signed-in person may link another of them to their account (Settings → Security → Sign-in methods; never a merge by email). The bridge then mints its own session JWTs. The full flow is in [docs/flows/authentication-and-session.md](../../docs/flows/authentication-and-session.md).
 
 ### 6.1 Login flow
 
@@ -164,7 +164,7 @@ sequenceDiagram
     Bridge-->>Browser: access cookie + refresh cookie + csrf cookie, 302 to /
 ```
 
-The diagram shows Dennis (Entra, `SESSION_SIGNING_BACKEND=oci`); `azure` signs in Azure Key Vault instead. Locally the KMS step is replaced by the file key from `.env` (`SESSION_SIGNING_BACKEND=file`, refused outside `development` / `test`).
+The diagram shows an Entra sign-in on Dennis (`SESSION_SIGNING_BACKEND=oci`); `azure` signs in Azure Key Vault instead. Locally the KMS step is replaced by the file key from `.env` (`SESSION_SIGNING_BACKEND=file`, refused outside `development` / `test`).
 
 ### 6.2 Session model
 
@@ -209,6 +209,7 @@ State-changing requests require CSRF validation unless the client is using beare
 | `/v1/auth/accounts/switch` | `POST` | switch to a parked account |
 | `/v1/auth/accounts/{target_user_id}/logout` | `POST` | sign one parked account out |
 | `/v1/auth/accounts/logout-all` | `POST` | sign every account on this browser out |
+| `/v1/auth/app/token`, `/v1/auth/app/refresh` | `POST` | the mobile app: exchange its sign-in code, renew its session |
 
 ### 6.5 Revocation and parked sessions
 
@@ -245,20 +246,21 @@ erDiagram
 
 | Table | Purpose |
 | --- | --- |
-| `users` | user records, resolved on sign-in by the Entra `oid` (`oidc_subject`) |
+| `users` | user records, resolved on sign-in by `(oidc_issuer, oidc_subject)` |
+| `user_identities` | linked sign-in methods (other IdPs of the same account) |
 | `user_preferences` | the user's preferences ([§13](#13-preferences-model)) |
 | `user_avatars` | the uploaded profile photo |
 | `agents` | platform agent manifests synced from the agents service, plus user-authored agents (`owner_user_id`) |
 | `user_agent_tool_prefs` | per-(user, agent) tool on/off and approval choices |
 | `conversations` | conversation shell and sidebar metadata; `active_assistant_message_id` points to the AI message currently being streamed; `queued_messages` holds the composer queue |
 | `messages` | user and AI messages, reactions, reasoning, plan, subagent state, plus `streaming_*` columns that drive the inference-run lifecycle. A partial unique index on `conversation_id WHERE streaming_status IN ('queued','running','cancelling')` ensures at most one active run per conversation. |
-| `attachments`, `blobs`, `attachment_pdf_previews` | uploaded file metadata, raw bytes, rendered previews |
+| `attachments`, `blobs`, `attachment_pdf_previews`, `attachment_thumbnails` | file metadata, raw bytes, rendered previews and thumbnails |
 | `conversation_shares`, `conversation_reports` | public share snapshots, reported conversations |
 | `conversation_tasks` | background sub-agent tasks of a conversation (plan 41) |
 | `message_embeddings` | pgvector embeddings for semantic conversation search |
 | `message_usage`, `tool_usage`, `usage_daily`, `usage_daily_groups`, `tool_usage_daily` | usage analytics and daily rollups |
 | `scheduled_tasks`, `schedule_fires` | scheduled tasks and their fires |
-| `workflow_runs`, `workflow_run_events`, `workflow_schedules` | workflow runs, their AG-UI events `(run_id, seq)`, schedules (plan 38) |
+| `workflow_runs`, `workflow_run_events`, `workflow_schedules`, `workflow_triggers` | workflow runs, their AG-UI events `(run_id, seq)`, schedules, workflow-to-workflow triggers |
 | `user_mcp_servers`, `mcp_catalogue_entries` | the per-user MCP server registry and the catalogue (plan 46) |
 | `user_secrets`, `user_secret_usage` | KMS-envelope-encrypted per-user secrets (MCP tokens, model-provider keys) and their use counts |
 | `user_providers`, `user_agent_model_overrides`, `user_model_servers` | each user's provider states and search model, their model per agent slot, their own custom model servers (plan 47) |
@@ -619,7 +621,7 @@ Default limits (`ATTACHMENT_*` settings):
 | `/v1/attachments/download/{user_id}/{conversation_id}/{message_id}/{blob_id}` | stream non-image blobs with byte-range support |
 | `/v1/attachments/preview/{user_id}/{conversation_id}/{message_id}/{blob_id}` | inline preview |
 | `/v1/attachments/{user_id}/{attachment_id}/preview.pdf` | rendered PDF preview |
-| `/v1/attachments/thumbnail/{user_id}/{attachment_id}` | image thumbnail |
+| `/v1/attachments/thumbnail/{user_id}/{attachment_id}` | card preview: a picture, or the first lines of a text file |
 | `/v1/attachments/preview-token/…` and `/v1/attachments/public/{token}` | short-lived HMAC token for the Office Online viewer |
 | `/v1/attachments/images/{user_id}` | paginated base64 image retrieval |
 | `/v1/attachments/files/{user_id}` | the user's files (Artifacts view) |
@@ -638,10 +640,12 @@ The preferences surface is:
 - `GET /v1/preferences/{user_id}`
 - `PUT /v1/preferences/{user_id}`
 - `GET` / `PUT /v1/preferences/{user_id}/approval-mode`
+- `GET` / `PUT /v1/preferences/{user_id}/ui-language`
+- `GET` / `PATCH /v1/preferences/{user_id}/onboarding`
 
-Current payload fields: `suggestionsEnabled`, `showMessageTokenUsage`, `searchPastConvs`, `useMemory`, `improveModel`, `personality`, `customInstructions`, `voiceModeVoice`.
+Current payload fields: `suggestionsEnabled`, `showMessageTokenUsage`, `searchPastConvs`, `useMemory`, `improveModel`, `personality`, `customInstructions`, `voiceModeVoice`; `uiLanguage` is returned here but written only by its own route.
 
-Tool control is not a global preference. It is a per-(user, agent) choice in `user_agent_tool_prefs` (Settings → Agents); the old `user_preferences.tools` column was dropped in migration `0016_retire_enabled_tools`. Full flow: [docs/flows/user-preferences.md](../../docs/flows/user-preferences.md).
+Tool control is not a global preference. It is a per-(user, agent) choice in `user_agent_tool_prefs` (Settings → Agents). Full flow: [docs/flows/user-preferences.md](../../docs/flows/user-preferences.md).
 
 ## 14. Request Models and Limits
 
@@ -754,9 +758,9 @@ Background tasks: [§11.9](#119-background-sub-agent-tasks).
 
 | Endpoint | Method |
 | --- | --- |
-| `/v1/voice/realtime/{user_id}/session` | `POST` |
-| `/v1/voice/realtime/{user_id}/conversation-event` | `POST` |
-| `/v1/voice/realtime/{user_id}/end` | `POST` |
+| `/v1/voice/agent/{user_id}/transcribe` | `POST` |
+| `/v1/voice/agent/{user_id}/speak` | `POST` |
+| `/v1/voice/agent/{user_id}/speaker` | `POST` |
 
 ### 15.9 Shared Conversations
 
@@ -784,8 +788,12 @@ See [§12.3](#123-download-endpoints).
 | `/v1/agents/{user_id}/custom/import` | `POST` | Multipart `yaml` + `files`, or one `.zip`; saves nothing |
 | `/v1/agents/{user_id}/custom/{agent_id}` | `GET` / `PUT` / `DELETE` | Owned agents only |
 | `/v1/agents/{user_id}/custom/{agent_id}/export` | `GET` | `.zip` |
+| `/v1/agents/{user_id}/custom/render` | `POST` | The draft as YAML |
+| `/v1/agents/{user_id}/custom/try` | `POST` | Chat with a draft; `DELETE …/try/{conversation_id}` resets it |
+| `/v1/agents/{user_id}/custom/{agent_id}/versions`, `/versions/{version_no}`, `…/restore` | `GET` / `GET` / `POST` | Version history |
+| `/v1/agents/{user_id}/{agent_id}/model` | `GET` / `PUT` | The model per slot |
 | `/v1/agents/{user_id}/{agent_id}/tools` | `GET` | |
-| `/v1/agents/{user_id}/{agent_id}/tools/enabled` | `POST` | One MCP tool on/off |
+| `/v1/agents/{user_id}/{agent_id}/tools/enabled` | `POST` / `PUT` | One MCP tool on/off / a batch |
 | `/v1/agents/{user_id}/{agent_id}/tools/approval` | `POST` | One approval gate |
 | `/v1/agents/{user_id}/{agent_id}/tools/approvals` | `PUT` | Every approval choice, one transaction |
 
@@ -795,10 +803,14 @@ Definitions are proxied to the agents service as the session's user; runs are th
 
 | Endpoint | Method | Notes |
 | --- | --- | --- |
-| `/v1/workflows/catalog` | `GET` | Node kinds + config schemas |
+| `/v1/workflows/catalog`, `/v1/workflows/tools` | `GET` | Node kinds + config schemas; the tools a step can call |
 | `/v1/workflows/validate` | `POST` | Dry run; CSRF |
 | `/v1/workflows/{user_id}` | `GET` / `POST` | List / create; create is CSRF |
-| `/v1/workflows/{user_id}/{workflow_id}` | `GET` / `PUT` / `DELETE` | Writes CSRF; delete also removes the run history |
+| `/v1/workflows/{user_id}/{workflow_id}` | `GET` / `DELETE` | Delete also removes the run history |
+| `…/{workflow_id}/draft`, `/draft/reset`, `/publish`, `/save`, `/discard` | `PUT` / `POST` | The draft, and making it live |
+| `…/{workflow_id}/versions`, `/versions/{version_no}`, `…/restore` | `GET` / `GET` / `POST` | Published versions |
+| `…/{workflow_id}/notify`, `/header-secrets`, `/schedule/pause`, `/schedule/resume` | `PUT` / `POST` | Settings |
+| `…/{workflow_id}/test-runs`, `/test-snapshots/{snapshot_id}`, `/pins` | `POST` / `GET` | Test runs and pinned step outputs |
 | `/v1/workflows/{user_id}/{workflow_id}/runs` | `POST` / `GET` | Start (202 `{runId}`; 409 live run, 429 cap) / list runs (`?cursor=`) |
 | `/v1/workflow-runs/{user_id}/{run_id}` | `GET` | Run + inputs + events (`?after_seq=`, ≤ 5000 per page) |
 | `/v1/workflow-runs/{user_id}/{run_id}/events/stream` | `GET` | SSE: history, then live; `Last-Event-ID` resumes |
@@ -830,20 +842,14 @@ It logs:
 - DB operations
 - auth outcomes
 - agent sync and tool fetch outcomes
-- inference stream metrics
+- inference run outcomes
 - blob download metrics
 
 Secrets, tokens and user content are redacted; log fields named like content (`output`, `text`, `input`) are dropped.
 
 ### 16.2 Stream metrics
 
-Inference and blob streaming are instrumented with:
-
-- chunk count
-- forwarded bytes
-- first-byte latency
-- total stream duration
-- SSE event counts where applicable
+Blob downloads are instrumented with chunk count, forwarded bytes, first-byte latency and total duration.
 
 ### 16.3 Proxy awareness
 
@@ -941,7 +947,7 @@ Keys, principals, policies and rotation: [docs/architecture/secrets.md](../../do
 
 ### 17.7 CORS variables
 
-Defaults allow local origins around ports `8080` and `8050`. See `core/settings.py` (`CorsSettings`) for the authoritative list and override behavior.
+Defaults allow local origins on ports `8080`, `8050` and `8081` (the mobile app in a browser). See `core/settings.py` (`CorsSettings`) for the authoritative list and override behavior.
 
 ## 18. Directory Map
 
@@ -953,47 +959,50 @@ magenticx/dialogue_bridge/
 │   ├── settings.py                Environment-driven settings (pydantic-settings)
 │   ├── error_handling.py          Exception handlers + upstream-retry helper
 │   ├── auth/                      oidc.py (the provider-neutral sign-in flow), tokens.py (RS256 JWTs), signing.py (keyring),
-│   │                              session.py (cookies, CSRF, denylist, auth deps), parked.py
+│   │                              session.py (cookies, CSRF, denylist, auth deps), parked.py, app_sign_in.py
 │   ├── security/                  internal_trust.py (internal caller, client IP), rate_limit.py, tls.py (mTLS), mcp_egress.py
 │   ├── vendors/                   one interface per vendor capability; vendor SDKs imported only here (plan 55):
 │   │                              keys/ (KMS_BACKEND oci|azure|file), signing/ (SESSION_SIGNING_BACKEND oci|azure|file),
 │   │                              identity/ (IDENTITY_PROVIDERS: entra + any OIDC IdPs; AuthIdentity)
 │   ├── database/                  engine.py, models.py (ORM), migrations/ (env.py + versions/)
-│   ├── cache/                     client.py (Redis client), integration.py (fastapi-redis-sdk)
+│   ├── cache/                     client.py (Redis client, LazyRedis bases), integration.py (fastapi-redis-sdk), stream_budget.py
+│   ├── http/                      peers.py (the one pooled client for agents-service calls)
 │   └── logging/                   Structured logging, redaction, request middleware, stream metrics
 ├── router/                        Thin HTTP layer, router/<domain>/<resource>.py; calls engine/
-│   ├── account/                   auth, sign_in_methods, account, preferences, usage, export, providers
+│   ├── account/                   auth, app_sign_in, sign_in_methods, account, preferences, usage, export, providers
 │   ├── agents/                    catalog, user_agents, tools, skills, memories, commands, mcp_servers, mcp_oauth,
 │   │                              model_choice
 │   ├── conversations/             conversations, messages, attachments, search, sharing, favicons, remote_images
 │   ├── documents/                 documents, comments, suggestions (canvas)
-│   ├── inference/                 runs, tasks, voice, speech
+│   ├── inference/                 runs, tasks, voice_agent, speech
 │   ├── automation/                scheduled_tasks, workflows
-│   └── internal/                  conversations, credentials, memory (agents service only)
+│   └── internal/                  conversations, credentials, memory, agent_commands (agents service only)
 ├── schema/                        Pydantic request/response models, schema/<domain>/ + base.py
 ├── engine/                        The logic: DB queries, flows, agents-service calls, background loops
 │   ├── account/                   auth, sign_in_methods, profile, status, step_up, deletion, data_export, usage, usage_rollups,
-│   │                              preferences, user_secrets, providers, model_servers, custom_servers,
-│   │                              embedding_model
+│   │                              preferences, onboarding, session_revocations, user_secrets, providers, model_servers,
+│   │                              custom_servers, embedding_model
 │   ├── agents/                    catalog (cache, sync, get_usable_agent), tools, tool_prefs, service_urls,
 │   │                              user_agents, agent_import, trials, trial_drafts, approval_modes, skills,
-│   │                              memories, commands, model_availability, mcp_* (registry, servers, oauth,
-│   │                              access, probe, sweep, …)
+│   │                              memories, commands, command_agents, model_availability, connectors,
+│   │                              connector_profiles, mcp_* (registry, servers, oauth, access, probe, sweep, …)
 │   ├── conversations/             conversations, messages, attachments, sharing, share_pdf, search, titles,
-│   │                              suggestions, embeddings, compaction, sources, user_files, thumbnails, …
+│   │                              suggestions, embeddings, compaction, sources, user_files, file_branches,
+│   │                              thumbnails, remote_images, favicons, …
 │   ├── documents/                 documents, comments, suggestions, export, canvas_edit
 │   ├── inference/
 │   │   ├── start.py               Backend-owned inference start orchestration
 │   │   ├── history.py             Branch resolution and agent payload serialization
 │   │   ├── event_log.py           RedisEventLog: append / read_since / mark_terminal
 │   │   ├── runs/                  The run engine: state, runtime, decisions, payloads, finish,
-│   │   │                          manager (InferenceRunManager), stream (SSE), records
+│   │   │                          run_request, legs, manager (InferenceRunManager), stream (SSE), records
 │   │   ├── tasks/                 Background sub-agent tasks: tasks, consumers, streams, wakeups
 │   │   └── …                      composer_queue, steering, channel, hitl, effort, credentials,
-│   │                              activity, output_capture, speech, voice, spoken_answer, local_time
-│   └── automation/                scheduled_tasks, schedule_fires, workflows, workflow_runs, workflow_schedules
+│   │                              activity, output_capture, speech, voice, voice_agent, spoken_answer, local_time
+│   └── automation/                scheduled_tasks, schedule_fires, workflows, workflow_runs, workflow_schedules,
+│                                  workflow_triggers, workflow_agents, workflow_header_secrets
 ├── utils/                         Generic helpers only, no feature knowledge:
-│                                  validators, citations, pricing, zip_stream, sse, json_lines, http
+│                                  validators, citations, pricing, zip_stream, sse, json_lines, http, keyset, public_url
 ├── requirements.txt
 └── Dockerfile
 ```
@@ -1031,21 +1040,21 @@ The image:
 ### Local compose (`magenticx/docker-compose.yaml`)
 
 - runs as `1000:1000` with `no-new-privileges`
-- depends on `agents`, `chat_postgres` (`pgvector/pgvector:pg16`) and `redis` (`redis:7.4-alpine`)
+- depends on `agents`, `setup` (the one-shot database roles job), `chat_postgres` (`pgvector/pgvector:pg16`) and `redis` (`redis:7.4-alpine`)
 - publishes `8002:8002` (debugging only)
 - networks: `backend`, `frontend`, `mcp_net`
-- environment: `DATABASE_URL=postgresql+asyncpg://admin:admin@chat_postgres:5432/chat_db`, `AGENTS_SERVICE_URL=http://agents:8003`, `IDENTITY_PROVIDERS` with the `ENTRA_*` (and/or `OIDC_*`, `OIDC_LABEL`) values, `SESSION_SIGNING_BACKEND=file` + `SESSION_SIGNING_PRIVATE_KEY`, `KMS_BACKEND=file` + `KMS_DEV_KEY`, the shared secrets from `.env`, `REDIS_URL` + `REDIS_PASSWORD`, `MCP_GATEWAY_URL=http://mcp_gateway:4750`
+- environment: `DATABASE_URL` (role `bridge_app`, password `BRIDGE_DB_PASSWORD`), `AGENTS_SERVICE_URL=http://agents:8003`, `IDENTITY_PROVIDERS` with the `ENTRA_*` and `OIDC_ORACLE_*` values, `SESSION_SIGNING_BACKEND=file` + `SESSION_SIGNING_PRIVATE_KEY`, `KMS_BACKEND=file` + `KMS_DEV_KEY`, the shared secrets from `.env`, `REDIS_URL` + `REDIS_PASSWORD`, `MCP_GATEWAY_URL=http://mcp_gateway:4750`
 
 ### Dennis
 
-Releases go through GitHub CI/CD → GHCR (private images) → the Portainer webhook of the Git-based `magenticx` Swarm stack. The image tag in `magenticx/docker-compose-denis.yaml` **is** the release (patch bumps only); never build or push images by hand, and Docker Hub is retired. On Dennis the bridge uses internal TLS / mTLS, Swarm secrets under `/run/secrets/`, OCI KMS for signing and key unwrap, and the `bridge_egress` network for Entra and KMS. Details: [docs/architecture/deployment.md](../../docs/architecture/deployment.md) and `magenticx/CLAUDE.md` § Deployment.
+Releases go through GitHub CI/CD → GHCR (private images) → the Portainer webhook of the Git-based `magenticx` Swarm stack. The image tag in `magenticx/docker-compose-denis.yaml` **is** the release (patch bumps only); never build or push images by hand, and Docker Hub is retired. On Dennis the bridge uses internal TLS / mTLS, Swarm secrets under `/run/secrets/`, OCI KMS for signing and key unwrap, and the `bridge_egress` network for the identity providers and KMS. Details: [docs/architecture/deployment.md](../../docs/architecture/deployment.md) and `magenticx/CLAUDE.md` § Deployment.
 
 ## 21. Known Behavioral Notes
 
 - Database schema migrations run automatically on startup via `alembic upgrade head` (see [§7.3](#73-schema-migrations-alembic)). There is no `Base.metadata.create_all` path.
 - Platform agent manifests are synchronized on demand, not during startup.
 - `get_agent_by_id` reads the in-memory cache (platform agents only) and falls back to the database, so user-authored agents and agents added since boot resolve too. It does not check ownership; user-facing paths use `get_usable_agent` instead.
-- Microsoft Entra ID is the only way to sign in; there is no password route.
+- An identity provider is the only way to sign in; there is no password route.
 - The bridge stores raw binary blobs in Postgres, not in external object storage.
 - Image attachments are returned as base64 in the image pagination endpoint.
 - Inference runs survive browser disconnects. The background task continues whether or not any observer is connected. A reconnecting SSE client sends its last event id (`?since=` or `Last-Event-ID`); the bridge replays missed events from the run's Redis Stream and then live-tails. A fresh subscribe to a run that already ended gets a Postgres-backed snapshot and the terminal event.

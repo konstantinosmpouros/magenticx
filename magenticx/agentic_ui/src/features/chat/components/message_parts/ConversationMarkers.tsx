@@ -94,7 +94,7 @@ const HEADLINE_ACTIVE = "hover:text-foreground";
 
 // --- Compaction ------------------------------------------------------------------
 
-export type CompactionMarkerProps = {
+type CompactionMarkerProps = {
   trigger: "manual" | "auto";
   status: "running" | "done";
   freed?: number;
@@ -192,7 +192,7 @@ function taskOutcome(status: AsyncTaskStatus): { label: string; icon?: ReactNode
   return { label: i18n.t("chat:markers.working") };
 }
 
-export type TaskMarkerProps = {
+type TaskMarkerProps = {
   status: AsyncTaskStatus;
   /** "General Purpose finished · 22s" — the headline above the rule. */
   text: string;

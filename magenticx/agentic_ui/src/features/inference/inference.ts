@@ -17,6 +17,7 @@ import type {
   InferenceStartRequest,
   InferenceStartResponse,
   QueuedMessage,
+  ToastFn,
 } from "@/shared/lib/types";
 import type { MutableRefObject, Dispatch, SetStateAction } from "react";
 import { updateSession } from "@/shared/lib/authStorage";
@@ -80,12 +81,7 @@ type InferenceCtx = {
   setIsSendingMessage: (v: boolean) => void;
   setCurrentConversation: Dispatch<SetStateAction<ConversationDetail | null>>;
   setConversations: (updater: (prev: any[]) => any[]) => void;
-  toast: (opts: {
-    title: string;
-    description?: string;
-    variant?: string;
-    duration?: number;
-  }) => void;
+  toast: ToastFn;
 
   // thinking
   setThinkingState: (updater: any) => void;
@@ -113,12 +109,7 @@ type MessageEditHandlersCtx = {
   setConversationMessages: SetConversationMessages;
   setCurrentConversation: (updater: any) => void;
   setConversations: (updater: (prev: any[]) => any[]) => void;
-  toast: (opts: {
-    title: string;
-    description?: string;
-    variant?: string;
-    duration?: number;
-  }) => void;
+  toast: ToastFn;
   setThinkingState: (updater: any) => void;
   setShowAiTransition?: (v: boolean) => void;
   streamAbortRef: MutableRefObject<AbortController | null>;
@@ -140,12 +131,7 @@ type RetryHandlersCtx = {
   setConversationMessages: SetConversationMessages;
   setCurrentConversation: (updater: any) => void;
   setConversations: (updater: (prev: any[]) => any[]) => void;
-  toast: (opts: {
-    title: string;
-    description?: string;
-    variant?: string;
-    duration?: number;
-  }) => void;
+  toast: ToastFn;
   setThinkingState: (updater: any) => void;
   setShowAiTransition?: (v: boolean) => void;
   streamAbortRef: MutableRefObject<AbortController | null>;

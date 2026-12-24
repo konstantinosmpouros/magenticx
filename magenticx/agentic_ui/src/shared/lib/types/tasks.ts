@@ -6,7 +6,7 @@ import type { InferenceRunStatus } from "./inference";
 
 export type ScheduleKind = "one_off" | "interval" | "cron";
 export type TaskTargetMode = "fresh" | "bound";
-export type ScheduledTaskStatus = "active" | "paused" | "completed" | "failed";
+type ScheduledTaskStatus = "active" | "paused" | "completed" | "failed";
 
 export type ScheduledTask = {
   id: string;

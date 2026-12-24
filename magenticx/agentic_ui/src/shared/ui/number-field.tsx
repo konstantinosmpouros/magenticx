@@ -25,7 +25,7 @@ import { useTranslation } from "react-i18next";
 
 import { cn, stepNumber } from "@/shared/lib/utils";
 
-export type NumberFieldProps = Omit<
+type NumberFieldProps = Omit<
   React.InputHTMLAttributes<HTMLInputElement>,
   "type" | "value" | "onChange" | "min" | "max" | "step" | "size"
 > & {

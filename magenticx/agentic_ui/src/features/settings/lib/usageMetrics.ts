@@ -35,23 +35,9 @@ export const timePerCall = (w: Detailed) => ratio(w.modelMs, w.modelCalls);
 export const callsPerAnswer = (w: Detailed) => ratio(w.modelCalls, w.detailedAnswers);
 export const toolsPerAnswer = (w: Detailed) => ratio(w.toolCalls, w.detailedAnswers);
 
-// Plan 41's measures follow the same rule, each with its own denominator: an
-// answer's first-token wait over the answers that measured one, a call's over
-// the calls that streamed, output speed over the time those calls generated.
-
 /** Average wait from an answer's start to its first words, in ms. */
 export const firstTokenPerAnswer = (w: Pick<UsageWindow, "firstTokenMs" | "firstTokenAnswers">) =>
   ratio(w.firstTokenMs, w.firstTokenAnswers);
-
-type CallSpeed = { ttftMs: number; ttftCalls: number; genMs: number; genOutputTokens: number };
-
-/** Average time to first token per model call, in ms. */
-export const avgTimeToFirstToken = (m: CallSpeed) => ratio(m.ttftMs, m.ttftCalls);
-/** Output tokens per second while generating (after the first token). */
-export const tokensPerSecond = (m: CallSpeed) => {
-  const perMs = ratio(m.genOutputTokens, m.genMs);
-  return perMs === null ? null : perMs * 1000;
-};
 
 /**
  * Share of model calls cut off at the output limit. `modelCalls` is the best
@@ -120,7 +106,7 @@ export const engineLabel = (engine: string | null) =>
 export const contextFill = (tokens: number | null, window: number | null) =>
   tokens !== null && window ? Math.min(tokens / window, 1) : null;
 
-export type DailyBar = {
+type DailyBar = {
   date: string;
   label: string;
   cached: number;

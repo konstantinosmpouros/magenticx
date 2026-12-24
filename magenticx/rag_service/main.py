@@ -179,7 +179,7 @@ async def get_schema(table: str):
 async def query_sql(body: ExcelSQLQuery, table: str):
     """Run arbitrary SQL and return result rows as JSON. The SQL *must* reference the table name provided in the path parameter."""
     logger.info("sql_query_started", "DuckDB SQL query started", table=table, sql_length=len(body.sql))
-    if table not in TABLES.keys():
+    if table not in TABLES:
         logger.warning("sql_table_not_found", "SQL query requested for unknown table", table=table)
         raise HTTPException(status_code=404, detail="Table not found.")
     sql = _validate_read_only_sql(body.sql)

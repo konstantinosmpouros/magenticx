@@ -30,7 +30,6 @@
     "clear": "Effacer"
   },
   "server": {
-    "checked": "Vérifié {{when}}",
     "remoteDescription": "Un serveur MCP distant que vous avez ajouté par son URL.",
     "auth": {
       "oauth": "Connexion OAuth",
@@ -440,8 +439,6 @@
     "addAndSignIn": "Ajouter et se connecter"
   },
   "states": {
-    "loadingServers": "Chargement des serveurs MCP",
-    "servers": "Serveurs MCP",
     "loadingJson": "Chargement de mcp.json",
     "loadFailed": "Impossible de charger les serveurs MCP."
   },

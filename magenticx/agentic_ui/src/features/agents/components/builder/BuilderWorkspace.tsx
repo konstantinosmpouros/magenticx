@@ -636,7 +636,6 @@ export function BuilderWorkspace({
     mode: savedRef.current?.created ? "edit" : mode,
     catalogs,
     mySkills,
-    liveRows,
     approvalRows,
     mcp: {
       servers: mcpServers,

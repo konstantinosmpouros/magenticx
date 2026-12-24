@@ -55,7 +55,7 @@ function valueTokens(value: string): YamlToken[] {
 }
 
 /** One line's tokens. Inside a block scalar (`prompt: |`), every line is plain text. */
-export function tokenizeYamlLine(line: string, inBlock = false): YamlToken[] {
+function tokenizeYamlLine(line: string, inBlock = false): YamlToken[] {
   if (inBlock) return [{ text: line, kind: "string" }];
   if (/^\s*#/.test(line)) return [{ text: line, kind: "comment" }];
   const tokens: YamlToken[] = [];

@@ -20,7 +20,7 @@ import {
 import { HEADER_HANDLE_TOP, branchHandleTop, cardTextFit, nodeBranches } from "@/features/workflows/lib/nodeCard";
 import fetchLoopApproval from "../agents/fixtures/workflows/fetch_loop_approval.json";
 import { buildRunInputs, initialInputDraft } from "@/features/workflows/lib/inputs";
-import { buildTimelineRows, newestExecution } from "@/features/workflows/lib/timeline";
+import { buildTimelineRows } from "@/features/workflows/lib/timeline";
 import { formatDuration, toPatchOps, toTimelineTool } from "@/features/workflows/lib/format";
 import type {
   Workflow,
@@ -772,7 +772,6 @@ describe("timeline", () => {
     expect(rows.map((row) => row.depth)).toEqual([0, 0, 1, 1, 1, 0, 0]);
     expect(rows[2]).toMatchObject({ label: "Poll API", kindLabel: "HTTP fetch", rails: [0, 1], passes: 3 });
     expect(rows[0].passes).toBe(1);
-    expect(newestExecution(view)?.executionId).toBe("approve#1");
   });
 
   it("renders one option per execution in order, selects on click, and offers to follow again", () => {

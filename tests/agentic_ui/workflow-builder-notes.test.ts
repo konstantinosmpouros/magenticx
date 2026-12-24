@@ -6,10 +6,8 @@ import type { WorkflowNodeDef, WorkflowNodeKindInfo, WorkflowSpec } from "@/shar
 import { WorkflowSchema } from "@/shared/lib/schemas";
 import { createNode, draftReducer, newNoteId, normalizeSpec } from "@/features/workflows/lib/builder/draft";
 import {
-  flowToSpec,
   layoutSpec,
   nextNodePosition,
-  noteFlowId,
   noteIdOf,
   notesToFlow,
   phoneNotePositions,
@@ -91,7 +89,7 @@ describe("notes and orientation on the wire", () => {
     expect(withNote.layout).toEqual({ direction: "TB" });
   });
 
-  it("notes go to the canvas as `note:` nodes behind the steps and come back with their moves", () => {
+  it("notes go to the canvas as `note:` nodes behind the steps", () => {
     const spec: WorkflowSpec = {
       ...example(),
       notes: [
@@ -107,7 +105,7 @@ describe("notes and orientation on the wire", () => {
     expect(noteIdOf("note:note-2")).toBe("note-2");
     expect(noteIdOf("fetch")).toBeNull();
 
-    const { nodes, edges } = specToFlow(spec, {
+    const { nodes } = specToFlow(spec, {
       catalog,
       issueCounts: new Map(),
       errorNodes: new Set(),
@@ -115,14 +113,8 @@ describe("notes and orientation on the wire", () => {
       onDeleteNode: vi.fn(),
       onDeleteEdge: vi.fn(),
     } as unknown as Parameters<typeof specToFlow>[1]);
-    const moved = [
-      ...nodes,
-      ...notes.map((node) => (node.id === noteFlowId("note-1") ? { ...node, position: { x: 48, y: -208 } } : node)),
-    ];
-    const back = flowToSpec(spec, moved, edges);
-    expect(back.notes?.[0]?.position).toEqual({ x: 48, y: -208 });
-    expect(back.notes?.[1]).toEqual(spec.notes?.[1]);
-    expect(back.nodes).toEqual(spec.nodes);
+    // Notes are drawn by `notesToFlow` alone: the steps' flow never holds one.
+    expect(nodes.map((node) => node.id)).toEqual(spec.nodes.map((node) => node.id));
   });
 
   it("a phone stacks the notes above its graph, read only", () => {

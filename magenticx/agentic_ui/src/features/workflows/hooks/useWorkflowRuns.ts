@@ -21,10 +21,10 @@ function mergeRuns(fresh: WorkflowRun[], known: WorkflowRun[]): WorkflowRun[] {
  * One workflow's runs for the run picker: newest first, paged (`loadMore`),
  * and `startRun` to launch a new one.
  *
- * `refresh` re-reads the first page and merges it over what is loaded (older
- * pages stay). While any loaded run is still live (queued, running or waiting
- * for an approval) the first page is re-read every few seconds, so statuses in
- * the picker follow along; once all are over the polling stops.
+ * While any loaded run is still live (queued, running or waiting for an
+ * approval) the first page is re-read every few seconds and merged over what is
+ * loaded (older pages stay), so statuses in the picker follow along; once all
+ * are over the polling stops.
  *
  * `startRun` resolves to the new run's id (the list is refreshed behind it).
  * A 409 — the workflow already has a live run — and every other failure reject
@@ -37,7 +37,6 @@ export function useWorkflowRuns(workflowId: string): {
   hasMore: boolean;
   loadMore: () => void;
   isLoading: boolean;
-  refresh: () => void;
   startRun: (inputs: Record<string, unknown>) => Promise<string>;
   startTestRun: (inputs: Record<string, unknown>) => Promise<string>;
 } {
@@ -111,10 +110,6 @@ export function useWorkflowRuns(workflowId: string): {
       });
   }, [userId, workflowId, nextCursor]);
 
-  const refresh = useCallback(() => {
-    void refreshFirstPage();
-  }, [refreshFirstPage]);
-
   const startRun = useCallback(
     async (inputs: Record<string, unknown>): Promise<string> => {
       if (!userId) throw new Error(i18n.t("workflows:errors.signInToRun"));
@@ -149,5 +144,5 @@ export function useWorkflowRuns(workflowId: string): {
     [userId, workflowId, refreshFirstPage],
   );
 
-  return { runs, hasMore: nextCursor !== null, loadMore, isLoading, refresh, startRun, startTestRun };
+  return { runs, hasMore: nextCursor !== null, loadMore, isLoading, startRun, startTestRun };
 }

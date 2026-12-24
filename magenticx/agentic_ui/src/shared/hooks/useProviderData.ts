@@ -17,11 +17,11 @@ import type { ModelSlotStatus } from "@/shared/lib/types";
 export const PROVIDER_STALE_MS = 60_000;
 
 export const providersKey = (userId: string | null) => ["providers", "list", userId] as const;
-export const providerModelsKey = (userId: string | null) => ["providers", "models", userId] as const;
+const providerModelsKey = (userId: string | null) => ["providers", "models", userId] as const;
 /** The search model (Settings → Personalization): a provider change can choose, move or pause it. */
 export const embeddingModelKey = (userId: string | null) => ["providers", "embedding-model", userId] as const;
 /** Every agent's model choice for a user shares this prefix, so one write can refresh them all. */
-export const agentModelChoicePrefix = (userId: string | null) => ["providers", "agent-model", userId] as const;
+const agentModelChoicePrefix = (userId: string | null) => ["providers", "agent-model", userId] as const;
 export const agentModelChoiceKey = (userId: string | null, agentId: string | null) =>
   [...agentModelChoicePrefix(userId), agentId] as const;
 

@@ -23,7 +23,7 @@ import {
   ownFailureSentence,
 } from "@/features/chat/lib/toolOutcome";
 
-export function ErrorLine({
+function ErrorLine({
   lead,
   reason,
   tone = "error",

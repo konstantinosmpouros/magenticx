@@ -58,7 +58,7 @@ export type Pose = {
   legs: number;
 };
 
-export type Look = { pose: Partial<Pose>; eyes: EyeShape; mouth: MouthShape };
+type Look = { pose: Partial<Pose>; eyes: EyeShape; mouth: MouthShape };
 
 export const REST: Pose = {
   hop: 0,
@@ -90,9 +90,9 @@ export const ease = (x: number) => {
   const c = clamp(x);
   return c * c * (3 - 2 * c);
 };
-export const osc = (t: number, cycles: number, phase = 0) =>
+const osc = (t: number, cycles: number, phase = 0) =>
   Math.sin(2 * Math.PI * (cycles * t + phase));
-export const bump = (t: number, start: number, end: number, soft = 0.06) =>
+const bump = (t: number, start: number, end: number, soft = 0.06) =>
   ease((t - start) / soft) * ease((end - t) / soft);
 const blinks = (t: number, ...at: number[]) =>
   1 - 0.93 * Math.max(0, ...at.map((a) => 1 - Math.min(1, Math.abs(t - a) / 0.022)));

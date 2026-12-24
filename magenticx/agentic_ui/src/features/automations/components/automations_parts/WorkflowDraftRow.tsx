@@ -22,7 +22,7 @@ import { RowStatusChip } from "@/features/automations/components/automations_par
 import { automationKind } from "@/features/automations/lib/kinds";
 import { draftStatus, workflowDraftMeta } from "@/features/automations/lib/rows";
 
-export type WorkflowDraftRowProps = {
+type WorkflowDraftRowProps = {
   item: WorkflowAutomationItem;
   now: Date;
   index: number;

@@ -13,7 +13,8 @@
 # readable, uvicorn is told to require + verify a client certificate signed by
 # the internal CA (--ssl-cert-reqs 2 = ssl.CERT_REQUIRED). Every caller of this
 # service must then present its client cert (nginx via proxy_ssl_certificate,
-# peer services via httpx cert=, the container healthcheck via load_cert_chain).
+# peer services via an ssl.SSLContext with their cert, the container
+# healthcheck via load_cert_chain).
 # A missing/unreadable CA under REQUIRE_MTLS=true is fatal — same fail-closed
 # stance as REQUIRE_TLS. Set REQUIRE_MTLS=false to fall back to one-way TLS
 # (server-auth only); this is the lever for the zero-downtime rollout (deploy

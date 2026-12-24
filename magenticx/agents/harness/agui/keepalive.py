@@ -5,7 +5,7 @@ The bridge reads a run's stream with a read timeout (``HTTP_INFERENCE_READ_SECON
 silent longer than that while it is still working: a reasoning model thinking
 before a long tool call, a tool that takes minutes. The stream then sends
 ``: keepalive`` every ``KEEPALIVE_SECONDS`` of silence — an SSE comment, which
-every SSE reader (the bridge's ``_parse_sse_bytes`` included) skips — so the
+every SSE reader (the bridge's ``parse_sse_bytes`` included) skips — so the
 connection stays alive for as long as the agent works, and only a dead agent
 times out.
 
@@ -25,7 +25,7 @@ from contextlib import suppress
 KEEPALIVE_SECONDS = 15.0
 #: The SSE comment sent meanwhile.
 KEEPALIVE_FRAME = b": keepalive\n\n"
-#: Frames buffered ahead of the reader (the agent waits beyond it, as before).
+#: Frames buffered ahead of the reader (the agent waits beyond it).
 _BUFFER = 256
 
 

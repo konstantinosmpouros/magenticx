@@ -819,7 +819,7 @@ async def _seed_running_run(session_factory, seeded_user, seeded_agent):
 
 
 def _patch_read_since(monkeypatch, events):
-    async def fake_read_since(run_id, cursor, *, terminal_statuses, cancel_event=None, on_idle=None):
+    async def fake_read_since(run_id, cursor, *, terminal_statuses, on_idle=None):
         for idx, event in enumerate(events):
             yield (str(idx), event)
 

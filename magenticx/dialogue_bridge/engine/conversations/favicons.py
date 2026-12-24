@@ -45,11 +45,10 @@ from dataclasses import dataclass
 from http.cookiejar import CookieJar, DefaultCookiePolicy
 
 import httpx
-import redis.asyncio as aioredis
 from PIL import Image, UnidentifiedImageError
 from redis.exceptions import RedisError
 
-from core.cache.client import create_redis_client
+from core.cache import LazyRedis
 from core.logging import get_logger
 from core.settings import settings
 
@@ -102,20 +101,8 @@ def _key(host: str) -> str:
     return f"favicon:v2:{host}"
 
 
-class FaviconCache:
+class FaviconCache(LazyRedis):
     """``favicon:{host}`` on one lazily created client."""
-
-    def __init__(self) -> None:
-        self._client: aioredis.Redis | None = None
-        self._guard = asyncio.Lock()
-
-    async def _get_client(self) -> aioredis.Redis:
-        if self._client is not None:
-            return self._client
-        async with self._guard:
-            if self._client is None:
-                self._client = create_redis_client()
-        return self._client
 
     async def get(self, host: str) -> Favicon | None | bool:
         """The cached icon, ``False`` for a remembered miss, ``None`` when unknown."""

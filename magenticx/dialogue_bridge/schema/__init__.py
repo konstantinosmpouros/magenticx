@@ -71,7 +71,6 @@ from schema.base import (
     UTCDateTime,
 )
 from schema.agents.catalog import (
-    AgentFull,
     AgentPublic,
     BuiltinToolInfo,
     ModelChoice,
@@ -175,7 +174,6 @@ from schema.automation.scheduled_tasks import (
     ScheduledTaskCreate,
     ScheduledTaskOut,
     ScheduledTaskUpdate,
-    TaskStatus,
     TaskTargetMode,
 )
 from schema.inference.tasks import (
@@ -432,7 +430,6 @@ __all__ = [
     "AgentCompactionUsage",
     "AgentFile",
     "AgentTrialStart",
-    "AgentFull",
     "AgentPublic",
     "AgentToolRow",
     "AgentToolsResponse",
@@ -518,7 +515,6 @@ __all__ = [
     "SkillFile",
     "SuggestionsOut",
     "SwitchAccountRequest",
-    "TaskStatus",
     "TaskTargetMode",
     "TitleOut",
     "ToolApprovalRequest",

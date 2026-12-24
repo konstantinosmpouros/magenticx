@@ -28,7 +28,7 @@ class PermanentStreamError extends Error {
   }
 }
 
-export type ReconnectingStreamHandlers = {
+type ReconnectingStreamHandlers = {
   /**
    * The cursor to resume after, read on every (re)connect. Omit it for a
    * stream that always starts from "now".

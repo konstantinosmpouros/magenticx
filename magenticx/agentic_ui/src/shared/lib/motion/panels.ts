@@ -56,20 +56,20 @@ export const PANEL_TIMING = {
 
 type Kind = keyof typeof PANEL_TIMING;
 
-export type MotionPreset = {
+type MotionPreset = {
   initial: TargetAndTransition;
   animate: TargetAndTransition;
   exit: TargetAndTransition;
 };
 
-export type PanelPresets = {
+type PanelPresets = {
   /** The dimming layer behind a panel or sheet. */
   backdrop: MotionPreset;
   /** The panel itself. */
   content: MotionPreset;
 };
 
-export type SheetSide = "top" | "right" | "bottom" | "left";
+type SheetSide = "top" | "right" | "bottom" | "left";
 
 function enter(kind: Kind): Transition {
   return { duration: PANEL_TIMING[kind].enter, ease: EASE_ENTER };
@@ -140,7 +140,7 @@ export function popoverMotion(reduce: boolean): MotionPreset {
 }
 
 /** The composer's in-place bars (chat, voice, HITL takeover). */
-export function dockMotion(reduce: boolean): MotionPreset {
+function dockMotion(reduce: boolean): MotionPreset {
   if (reduce) return FADE;
   return {
     initial: { opacity: 0, y: 10 },
@@ -150,7 +150,7 @@ export function dockMotion(reduce: boolean): MotionPreset {
 }
 
 /** One view handing over to the next inside a panel (Settings sections, their titles). */
-export function swapMotion(reduce: boolean): MotionPreset {
+function swapMotion(reduce: boolean): MotionPreset {
   if (reduce) return FADE;
   return {
     initial: { opacity: 0, y: 8 },

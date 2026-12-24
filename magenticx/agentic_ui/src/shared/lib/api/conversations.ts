@@ -42,7 +42,7 @@ export async function getConversations(
 const PINNED_PAGE_SIZE = 100;
 
 // Fetch every pinned conversation for a user, newest pin first.
-export async function getPinnedConversations(userId: string): Promise<ConversationSummary[]> {
+async function getPinnedConversations(userId: string): Promise<ConversationSummary[]> {
   const data = await requestJson(
     `${CONVERSATIONS_BASE_PATH}/${userId}/pinned?page=1&size=${PINNED_PAGE_SIZE}`,
     {

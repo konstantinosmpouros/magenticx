@@ -3,7 +3,7 @@
 Real self-hosted IdPs on a laptop, to prove the generic OIDC provider (plan 55,
 `core/vendors/identity/oidc.py`) end to end: discovery, authorization code + PKCE, id_token
 validation, the `(issuer, subject)` account, the group gate, re-authentication and linking a
-second IdP to the same account. Local development only; Dennis signs in with Entra alone.
+second IdP to the same account. Local development only; Dennis signs in with Entra and Oracle ([`../cloud`](../cloud/README.md)).
 
 Each IdP is a compose profile of `docker-compose.idp.yaml`. Each one serves https on its own
 port under one throwaway CA. The browser reaches `https://<idp>.localhost:<port>` on 127.0.0.1;
@@ -37,8 +37,8 @@ DEV_IDPS=entra,keycloak,authentik,zitadel,authelia $C up -d --no-deps dialogue_b
 
 `DEV_IDPS` becomes `IDENTITY_PROVIDERS`: list only the IdPs you started. Entra stays first, so
 the `ENTRA_*` values in `magenticx/.env` must be set (every listed IdP is required at boot).
-Open `http://localhost:8050`: the login page offers one button per IdP, each with its own mark. The browser warns about
-the certificate once per host (or import `.local/ca.pem`).
+Open `http://localhost:8050`: the login page offers one button per IdP, each with its own mark.
+The browser warns about the certificate once per host (or import `.local/ca.pem`).
 
 ## What was checked (2026-12-21)
 

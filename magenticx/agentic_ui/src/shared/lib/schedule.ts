@@ -76,7 +76,7 @@ export const formatRelative = (date: Date, now: Date = new Date()): string => {
 };
 
 /** 3600 → "hour", 7200 → "2 hours". */
-export const humanizeSeconds = (seconds: number): string => {
+const humanizeSeconds = (seconds: number): string => {
   if (seconds > 0 && seconds % 86400 === 0) {
     return i18n.t("common:schedule.span.day", { count: seconds / 86400 });
   }
@@ -180,7 +180,7 @@ function parseField(
 }
 
 /** Parse a five-field cron expression (or an @macro); null when it isn't one. */
-export function parseCron(expr: string): CronFields | null {
+function parseCron(expr: string): CronFields | null {
   const trimmed = expr.trim().toLowerCase();
   const source = MACROS[trimmed] ?? trimmed;
   const parts = source.split(/\s+/);

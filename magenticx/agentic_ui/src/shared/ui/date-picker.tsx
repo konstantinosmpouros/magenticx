@@ -25,7 +25,7 @@ import { Calendar } from "@/shared/ui/calendar";
 import { Popover, PopoverTrigger } from "@/shared/ui/popover";
 import { PickerContent, PickerTrigger } from "@/shared/ui/picker-trigger";
 
-export type DatePickerProps = {
+type DatePickerProps = {
   id?: string;
   /** `"YYYY-MM-DD"`, or `""` for none. */
   value: string;

@@ -237,7 +237,7 @@ async def test_embed_texts_sends_the_model_in_the_body_and_the_key_in_the_header
 async def test_a_rejected_key_marks_the_provider_broken(agents_service, seeded_user, monkeypatch):
     broken: list[str] = []
 
-    async def mark_broken(user_id, provider_id, *, reason="provider_401", source="call"):
+    async def mark_broken(user_id, provider_id, *, source="call"):
         broken.append(provider_id)
         return True
 

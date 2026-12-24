@@ -4,7 +4,7 @@
  */
 import * as THREE from "three";
 
-export type TrailUniforms = {
+type TrailUniforms = {
   uWind: { value: THREE.Vector3 };
   uSpin: { value: number };
   uTime: { value: number };

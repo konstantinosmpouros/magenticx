@@ -6,16 +6,15 @@ import {
   getMyAgentDetail,
   getMyAgents,
   updateMyAgent,
-  validateMyAgent,
 } from "@/shared/lib/api";
 import { i18n } from "@/shared/lib/i18n";
 import { toastError } from "@/shared/lib/toast";
 import type {
   Agent,
   CustomAgentDetail,
-  CustomAgentValidation,
   CustomAgentWritePayload,
   MyAgent,
+  ToastFn,
 } from "@/shared/lib/types";
 
 /**
@@ -35,19 +34,10 @@ import type {
  */
 const NO_SUMMARY = { model: null, toolCount: null, skillCount: null, subagentCount: null };
 
-type ToastFn = (opts: {
-  title: string;
-  description?: string;
-  variant?: string;
-  duration?: number;
-}) => void;
-
 export type UserAgentsHandlers = {
   myAgents: MyAgent[];
-  loadingMyAgents: boolean;
   refreshMyAgents: () => Promise<void>;
   getAgentDefinition: (agentId: string) => Promise<CustomAgentDetail | null>;
-  validateAgent: (payload: CustomAgentWritePayload) => Promise<CustomAgentValidation | null>;
   createAgent: (payload: CustomAgentWritePayload, options?: WriteOptions) => Promise<Agent | null>;
   updateAgent: (
     agentId: string,
@@ -63,7 +53,7 @@ export type UserAgentsHandlers = {
  * builder lands on the agent's page with its own "Created" notice). Failures
  * are always toasted.
  */
-export type WriteOptions = { quiet?: boolean };
+type WriteOptions = { quiet?: boolean };
 
 type UserAgentsCtx = {
   userId: string | null;
@@ -89,7 +79,6 @@ export function useUserAgents({
   refreshAgentCatalog,
 }: UserAgentsCtx): UserAgentsHandlers {
   const [myAgents, setMyAgents] = useState<MyAgent[]>([]);
-  const [loadingMyAgents, setLoadingMyAgents] = useState(false);
   const [busyAgentId, setBusyAgentId] = useState<string | null>(null);
 
   // Flush per-user state on login/logout so a previous session's agents are
@@ -106,14 +95,11 @@ export function useUserAgents({
       setMyAgents([]);
       return;
     }
-    setLoadingMyAgents(true);
     try {
       setMyAgents(await getMyAgents(userId, { summary: true }));
     } catch {
       // A background refresh must not nag: the list simply stays as it was.
       // Explicit actions below surface their own failures.
-    } finally {
-      setLoadingMyAgents(false);
     }
   }, [userId, authResolved]);
 
@@ -140,24 +126,6 @@ export function useUserAgents({
         return await getMyAgentDetail(userId, agentId);
       } catch (error) {
         toastError(toast, i18n.t("agents:toast.openFailed"), error, {
-          description: error instanceof Error ? error.message : i18n.t("agents:toast.tryAgain"),
-        });
-        return null;
-      }
-    },
-    [requireUser, userId, toast],
-  );
-
-  // Returns the validation result so the builder can render field errors. A
-  // transport failure returns null — distinct from "valid: false", which is a
-  // real answer from the server.
-  const validateAgent = useCallback(
-    async (payload: CustomAgentWritePayload): Promise<CustomAgentValidation | null> => {
-      if (!requireUser() || !userId) return null;
-      try {
-        return await validateMyAgent(userId, payload);
-      } catch (error) {
-        toastError(toast, i18n.t("agents:toast.validateFailed"), error, {
           description: error instanceof Error ? error.message : i18n.t("agents:toast.tryAgain"),
         });
         return null;
@@ -264,10 +232,8 @@ export function useUserAgents({
 
   return {
     myAgents,
-    loadingMyAgents,
     refreshMyAgents,
     getAgentDefinition,
-    validateAgent,
     createAgent,
     updateAgent,
     deleteAgent,

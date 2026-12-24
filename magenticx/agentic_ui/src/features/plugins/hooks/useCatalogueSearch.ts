@@ -17,7 +17,7 @@ import type { CatalogueSkill } from "@/shared/lib/types";
 // - failures surface as an inline error with a retry, never as a toast per
 //   keystroke.
 
-export type CatalogueSearchState = {
+type CatalogueSearchState = {
   results: CatalogueSkill[];
   /** Matches for the current query (all of them, not just this page). */
   total: number;

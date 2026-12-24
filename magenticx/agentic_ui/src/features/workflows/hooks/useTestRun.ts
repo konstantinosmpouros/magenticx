@@ -79,7 +79,7 @@ export function useTestRun({
   return { start, runFrom, starting };
 }
 
-export type TestRunner = ReturnType<typeof useTestRun>;
+type TestRunner = ReturnType<typeof useTestRun>;
 
 const IDLE: WorkflowStepExecuteState = { runId: null, error: null, starting: false };
 

@@ -23,14 +23,14 @@ import { agentsT, type AgentsT } from "./i18n";
 // chunk.
 
 /** Each node's box. The main agent's card is the larger one. */
-export const BUILDER_NODE_SIZE = {
+const BUILDER_NODE_SIZE = {
   root: { width: 276, height: 76 },
   subagent: { width: 212, height: 66 },
   ghost: { width: 204, height: 54 },
 } as const;
 
 /** Wider rows than the agent map's: each card carries a + under it. */
-export const BUILDER_LAYOUT: LayoutOptions = { siblingGap: 22, groupGap: 30, levelGap: 60 };
+const BUILDER_LAYOUT: LayoutOptions = { siblingGap: 22, groupGap: 30, levelGap: 60 };
 
 /** The ghost "Add a sub-agent" node shown under an agent with no team. */
 export const GHOST_ID = "ghost";
@@ -59,7 +59,7 @@ export type BuilderNodeData = {
   icon?: string;
 };
 
-export type BuilderGhostData = { parentUid: string };
+type BuilderGhostData = { parentUid: string };
 
 export type BuilderRootNode = Node<BuilderNodeData, "builderRoot">;
 export type BuilderSubagentNode = Node<BuilderNodeData, "builderSubagent">;
@@ -69,7 +69,6 @@ export type BuilderFlowNode = BuilderRootNode | BuilderSubagentNode | BuilderGho
 export type BuilderEdgeData = {
   from: { x: number; y: number };
   to: { x: number; y: number };
-  ghost: boolean;
 };
 /**
  * A smooth-step edge drawn between the layout's own anchors, not React Flow's
@@ -78,9 +77,9 @@ export type BuilderEdgeData = {
  */
 export type BuilderFlowEdge = Edge<BuilderEdgeData, "builderEdge">;
 
-export type BuilderFlow = { nodes: BuilderFlowNode[]; edges: BuilderFlowEdge[] };
+type BuilderFlow = { nodes: BuilderFlowNode[]; edges: BuilderFlowEdge[] };
 
-export type BuilderFlowOptions = {
+type BuilderFlowOptions = {
   /** A model id as a label. */
   modelLabel: (id: string) => string;
   /** The "agents" translator for the nodes' accessible names (the language on screen by default). */
@@ -93,7 +92,7 @@ export type BuilderFlowOptions = {
 };
 
 /** What a screen reader hears for a node: its name, place and state. */
-export function nodeAriaLabel(data: BuilderNodeData, t: AgentsT = agentsT()): string {
+function nodeAriaLabel(data: BuilderNodeData, t: AgentsT = agentsT()): string {
   const name =
     data.name.trim() || (data.depth ? t("builder.unnamedSubagent") : t("builder.untitledAgent"));
   const where = data.depth ? t("canvas.aria.level", { level: data.depth, max: 3 }) : t("canvas.aria.main");
@@ -192,7 +191,6 @@ export function buildBuilderFlow(draft: AgentDraft, options: BuilderFlowOptions)
         from,
         // Within a pixel of straight under its parent (rounding): straight.
         to: { x: Math.abs(childX - from.x) < 1 ? from.x : childX, y: child?.y ?? 0 },
-        ghost: isGhost,
       },
     };
   };

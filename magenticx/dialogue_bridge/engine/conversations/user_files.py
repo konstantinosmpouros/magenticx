@@ -30,19 +30,16 @@ disagrees with the label it shows.
 """
 from __future__ import annotations
 
-import base64
-import binascii
-import json
-import re
 from datetime import datetime
 from typing import Any, Optional
 
-from fastapi import HTTPException, status
 from sqlalchemy import ColumnElement, and_, false, func, not_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.database import AttachmentTable, ConversationTable, MessageTable
 from schema import UserFileOut, UserFilesPage
+from engine.conversations.search import build_like_pattern
+from utils.keyset import decode_cursor, encode_cursor, invalid_cursor
 
 # Which file types exist, and in which order a file is tested against them: the
 # first rule that matches names it ("text/csv" is a sheet, not text). "other"
@@ -92,11 +89,7 @@ _TYPE_RULES: dict[str, tuple[frozenset[str], tuple[str, ...], frozenset[str]]] =
     ),
 }
 
-KINDS: tuple[str, ...] = ("input", "output")
 _ORIGIN_BY_KIND = {"input": "upload", "output": "generated"}
-
-_ROW_ID = re.compile(r"^[A-Za-z0-9-]{1,64}$")
-_MAX_CURSOR_LENGTH = 512
 
 
 def _extension(file_name: str) -> str:
@@ -141,43 +134,16 @@ def _type_filter(file_type: str) -> ColumnElement[bool]:
     return and_(match, not_(or_(*(_rule_matches(t) for t in earlier))))
 
 
-def _invalid_cursor() -> HTTPException:
-    return HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid cursor.")
-
-
-def _encode_cursor(created_at: datetime, row_id: str) -> str:
-    raw = json.dumps({"t": created_at.isoformat(), "i": row_id}, separators=(",", ":")).encode()
-    return base64.urlsafe_b64encode(raw).decode().rstrip("=")
-
-
 def _decode_cursor(cursor: str) -> tuple[datetime, str]:
-    """An opaque keyset cursor back into (created_at, attachment id).
-
-    Not signed: it only narrows the caller's own, already-scoped rows, so a
-    forged one can do no more than page their own list oddly. Every field is
-    still validated, so a malformed cursor is a 400, never a query error.
-    """
-    if len(cursor) > _MAX_CURSOR_LENGTH:
-        raise _invalid_cursor()
-    try:
-        data = json.loads(base64.urlsafe_b64decode(cursor + "=" * (-len(cursor) % 4)))
-    except (binascii.Error, ValueError) as exc:
-        raise _invalid_cursor() from exc
-    if not isinstance(data, dict):
-        raise _invalid_cursor()
-    stamp, row_id = data.get("t"), data.get("i")
-    if not isinstance(row_id, str) or not _ROW_ID.match(row_id) or not isinstance(stamp, str):
-        raise _invalid_cursor()
+    """The list's keyset cursor back into (created_at, attachment id)."""
+    row_id, data = decode_cursor(cursor)
+    stamp = data.get("t")
+    if not isinstance(stamp, str):
+        raise invalid_cursor()
     try:
         return datetime.fromisoformat(stamp), row_id
     except ValueError as exc:
-        raise _invalid_cursor() from exc
-
-
-def _like_pattern(query: str) -> str:
-    """A case-insensitive substring pattern with LIKE's wildcards escaped."""
-    escaped = query.lower().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-    return f"%{escaped}%"
+        raise invalid_cursor() from exc
 
 
 async def list_user_files(
@@ -229,7 +195,7 @@ async def list_user_files(
     if file_type:
         stmt = stmt.where(_type_filter(file_type))
     if query:
-        stmt = stmt.where(func.lower(att.file_name).like(_like_pattern(query), escape="\\"))
+        stmt = stmt.where(func.lower(att.file_name).like(build_like_pattern(query.lower()), escape="\\"))
     if cursor:
         after_at, after_id = _decode_cursor(cursor)
         stmt = stmt.where(
@@ -241,7 +207,7 @@ async def list_user_files(
     has_more = len(rows) > limit
     rows = rows[:limit]
     items = [_row_to_item(r) for r in rows]
-    next_cursor = _encode_cursor(rows[-1].created_at, rows[-1].id) if has_more and rows else None
+    next_cursor = encode_cursor(rows[-1].id, t=rows[-1].created_at.isoformat()) if has_more and rows else None
     return UserFilesPage(items=items, nextCursor=next_cursor)
 
 

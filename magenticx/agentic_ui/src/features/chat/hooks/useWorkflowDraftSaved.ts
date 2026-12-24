@@ -21,9 +21,9 @@ import { getWorkflow } from "@/shared/lib/api";
 import type { Workflow } from "@/shared/lib/types";
 import { isUnsavedAgentDraft } from "@/features/workflows/lib/drafts";
 
-export type WorkflowDraftServerState = "draft" | "saved" | "gone" | null;
+type WorkflowDraftServerState = "draft" | "saved" | "gone" | null;
 
-export type WorkflowDraftServer = {
+type WorkflowDraftServer = {
   state: WorkflowDraftServerState;
   workflow: Workflow | null;
   adopt: (workflow: Workflow) => void;

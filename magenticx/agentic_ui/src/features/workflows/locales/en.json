@@ -477,12 +477,6 @@
     "version": "Version {{n}}",
     "versions": "Versions"
   },
-  "ids": {
-    "empty": "The id can't be empty.",
-    "pattern": "Start with a letter; then letters, digits, _ or - (up to 64).",
-    "reserved": "'{{id}}' is reserved.",
-    "taken": "Another node is already called '{{id}}'."
-  },
   "inputs": {
     "array": "Enter a JSON array.",
     "json": "Not valid JSON.",
@@ -912,10 +906,8 @@
     "valuePlaceholder": "value or {{template}}"
   },
   "sections": {
-    "canvas": "canvas",
     "details": "details",
     "graph": "graph",
-    "inspector": "inspector",
     "result": "result",
     "run": "run",
     "runPanel": "Run",
@@ -1222,9 +1214,7 @@
   },
   "test": {
     "noFinishedRun": "Run from here continues a finished run, and this workflow has none yet. Run a test first.",
-    "pinInvalid": "Not valid JSON yet.",
     "pinTooLarge": "Too large to pin: {{size}} KiB of JSON, at most {{max}} KiB.",
-    "pinType": "Type the output as JSON (null is fine).",
     "sample": {
       "fromRun": "From the run {{when}}",
       "fromTestRun": "From the test run {{when}}",

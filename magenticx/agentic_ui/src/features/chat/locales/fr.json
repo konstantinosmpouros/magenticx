@@ -593,7 +593,6 @@
     "subagents_many": "{{count}} sous-agents",
     "subagents_other": "{{count}} sous-agents",
     "rootAria": "{{agent}}, agent principal, {{subagents}}",
-    "nodeAria": "{{title}}",
     "nodeAriaStatus": "{{title}}, {{status}}",
     "withTask": "{{label}} : {{task}}",
     "answerAria": "Question {{number}} : {{question}}, {{subagents}}",
@@ -905,8 +904,7 @@
     "back": "Retour",
     "allowed": "Autorisé",
     "denied": "Refusé",
-    "decisionSent": "Décision envoyée",
-    "receiptLine": "{{label}} · {{text}}"
+    "decisionSent": "Décision envoyée"
   },
   "askUser": {
     "fallback": "L’agent a besoin d’un peu plus d’informations de votre part pour continuer.",
@@ -989,8 +987,7 @@
     "modelCalls_other": " · {{count}} appels de modèle",
     "breakdown": {
       "title": "Ce qu’il contient",
-      "tiny": "<0,1 %",
-      "note": "Le total est le décompte exact du fournisseur ; la répartition est estimée."
+      "tiny": "<0,1 %"
     },
     "groups": {
       "system": "Système",

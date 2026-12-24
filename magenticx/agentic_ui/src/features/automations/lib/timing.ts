@@ -35,7 +35,7 @@ export const WEEK_DAYS: readonly number[] = [1, 2, 3, 4, 5, 6, 0];
 export const DEFAULT_CRON = "0 8 * * 1-5";
 
 /** Where the Timing step opens. */
-export type TimingStart = {
+type TimingStart = {
   repeat: ScheduleRepeat;
   /** True: the raw cron field shows instead of the simple controls. */
   cronMode: boolean;

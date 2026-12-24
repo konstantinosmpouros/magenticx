@@ -16,7 +16,7 @@ from pydantic import ValidationError
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 
-from core.database import AgentTable, AttachmentTable, BlobTable, ConversationTable, MessageTable
+from core.database import AttachmentTable, BlobTable, ConversationTable, MessageTable
 from schema import InferenceStartPayload, MessageIn
 import engine.inference.start as inference_start_module
 from engine.inference.start import start_inference_flow

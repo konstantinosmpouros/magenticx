@@ -80,7 +80,6 @@ async def validate_agent_payload(
     the user's skill pool and whether MCP is on. Every write runs it, and so
     does a trial run (``router.inference``), so a draft is held to the same rules."""
     return validate_definition(
-        user_id,
         spec,
         files,
         reserved_slugs=_reserved_slugs(),

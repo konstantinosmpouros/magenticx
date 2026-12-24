@@ -13,7 +13,7 @@ import { PluginsIcon } from "@/shared/ui/plugins-icon";
  */
 
 /** A key of the "auth" catalogue: labels below are stored as keys, never as text. */
-export type AuthKey = ParseKeys<"auth">;
+type AuthKey = ParseKeys<"auth">;
 
 /** A theme's name in the interface language (the registry's label is the fallback). */
 export const themeNameKey = (themeId: string) => `welcome.themes.${themeId}` as AuthKey;
@@ -51,7 +51,7 @@ export const landAt = (i: number) => launchAt(i) + STAR_FALL_S;
 /** How long a star's line to the pet takes to draw, once the star has landed. */
 export const LINE_DRAW_S = 0.6;
 /** The stars of the last chapter: Omni, your agents & knowledge, automations, plugins, voice. */
-export const AREA_COUNT = 5;
+const AREA_COUNT = 5;
 /** When the whole constellation is drawn: the last star landed and its line in. */
 export const CONSTELLATION_DRAWN_S = landAt(AREA_COUNT - 1) + LINE_DRAW_S;
 
@@ -106,12 +106,12 @@ const matches = (agent: Agent, keywords: string[]) => {
 };
 
 /** The platform agents Omni is looked for in: active, not the user's own. */
-export function platformAgents(agents: Agent[]): Agent[] {
+function platformAgents(agents: Agent[]): Agent[] {
   return agents.filter((agent) => agent.isActive && agent.kind !== "custom");
 }
 
 /** The agent for everyday asks: the one the catalogue calls general, else the first. */
-export function everydayAgent(agents: Agent[]): Agent | null {
+function everydayAgent(agents: Agent[]): Agent | null {
   return agents.find((agent) => matches(agent, EVERYDAY_KEYWORDS)) ?? agents[0] ?? null;
 }
 

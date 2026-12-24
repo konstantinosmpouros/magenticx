@@ -22,7 +22,7 @@ import type { PickerSurface } from "@/shared/lib/types";
 import { cn, pickerSurfaceStyle } from "@/shared/lib/utils";
 import { PopoverContent } from "@/shared/ui/popover";
 
-export type PickerTriggerProps = Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, "children"> & {
+type PickerTriggerProps = Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, "children"> & {
   /** The leading icon (CalendarDays, Clock). */
   icon: LucideIcon;
   /** The value as people read it; "" shows the placeholder. */
@@ -63,7 +63,7 @@ export const PickerTrigger = React.forwardRef<HTMLButtonElement, PickerTriggerPr
   );
 });
 
-export type PickerContentProps = React.ComponentPropsWithoutRef<typeof PopoverContent> & {
+type PickerContentProps = React.ComponentPropsWithoutRef<typeof PopoverContent> & {
   /** The host's palette; omitted, the app tokens apply. */
   surface?: Partial<PickerSurface>;
 };

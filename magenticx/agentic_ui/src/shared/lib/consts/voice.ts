@@ -2,12 +2,10 @@
  * Voice catalogs — the realtime voices and the languages voice mode can be
  * driven in.
  *
- * There is deliberately no separate read-aloud catalog. Read-aloud once had its
- * own voice list and `readAloudVoice` preference; both were collapsed into the
- * single `voiceModeVoice` preference, and the bridge now resolves the TTS voice
- * server-side through the realtime allow-list. One catalog drives live voice
- * mode and read-aloud alike (see VoiceTab, whose per-voice preview button calls
- * the read-aloud endpoint).
+ * There is deliberately no separate read-aloud catalog: one preference,
+ * `voiceModeVoice`, drives voice mode and read-aloud alike, and the bridge
+ * resolves the TTS voice through the same allow-list (see VoiceTab, whose
+ * per-voice preview button calls the read-aloud endpoint).
  *
  * Deliberately a LEAF except for the i18n engine: `types/preferences.ts` and
  * `types/voice.ts` import `RealtimeVoice` from here directly rather than

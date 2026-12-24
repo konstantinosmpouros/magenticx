@@ -1,4 +1,5 @@
 import type {
+  ToastFn,
   UserPreferences,
   UserProfile,
   UserSkill,
@@ -33,12 +34,7 @@ export type AuthCtx = {
   setShowUserProfile: (v: boolean) => void;
   clearChatAndStopThinking: () => void;
   persistUIState: () => void;
-  toast: (opts: {
-    title: string;
-    description?: string;
-    variant?: string;
-    duration?: number;
-  }) => void;
+  toast: ToastFn;
   onLoggedOut?: () => void;
   onClearUISnapshot?: (userId: string) => void;
   /** Drives the full-screen switch interstitial owned by the shell. */

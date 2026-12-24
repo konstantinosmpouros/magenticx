@@ -2,7 +2,7 @@
 // Conversation Schemas from Backend
 // ------------------------------------------------------
 import type { Agent } from "./agents";
-import type { MessageIn, MessageOut } from "./messages";
+import type { MessageOut } from "./messages";
 
 /** Which tool calls ask first (plan 39), most careful first. */
 export type ApprovalMode = "always_ask" | "ask_changes" | "ask_selected" | "autopilot";
@@ -65,27 +65,4 @@ export type ConversationReportPayload = {
   reason: string;
   details?: string;
   messageId?: string | null;
-};
-
-// ------------------------------------------------------
-// API Request Schemas (for creating conversations)
-// ------------------------------------------------------
-// Conversation creation payload
-export type ConversationIn = {
-  agentId: string;
-  isPrivate: boolean;
-  title?: string;
-  firstMessage: MessageIn;
-};
-
-// Response from createConversation API
-export type CreateConversationResponse = {
-  detail: ConversationDetail;
-  summary: ConversationSummary;
-};
-
-// Response from addMessageToConversation API
-export type UpdateConversationResponse = {
-  message: MessageOut;
-  summary: ConversationSummary;
 };

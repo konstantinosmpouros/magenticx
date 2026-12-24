@@ -6,7 +6,7 @@ import { transcribeDictation } from "@/shared/lib/api";
 import { toastError } from "@/shared/lib/toast";
 import { useWorkspaceStore } from "@/shared/stores/workspaceStore";
 
-export type EditDictationStatus = "idle" | "recording" | "transcribing";
+type EditDictationStatus = "idle" | "recording" | "transcribing";
 
 /**
  * Dictation for the message editor: press to record, press again to stop,

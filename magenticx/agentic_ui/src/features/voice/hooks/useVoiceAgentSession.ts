@@ -11,7 +11,7 @@ import {
 } from "@/shared/lib/consts";
 import { i18n } from "@/shared/lib/i18n";
 import { toastError } from "@/shared/lib/toast";
-import type { InferenceRun, MessageOut, VoiceModeStatus } from "@/shared/lib/types";
+import type { InferenceRun, MessageOut, ToastFn, VoiceModeStatus } from "@/shared/lib/types";
 import { isActiveRun } from "@/features/inference/runState";
 import { createCaptionTrack } from "@/features/voice/lib/captions";
 import {
@@ -48,8 +48,6 @@ import {
  * characters, then "the rest is in the chat".
  */
 
-type ToastFn = (opts: { title: string; description?: string; variant?: string; duration?: number }) => void;
-
 type UseVoiceAgentSessionArgs = {
   toast: ToastFn;
   /** The open conversation's run, if any: its answer is what gets spoken. */
@@ -74,7 +72,7 @@ type StartArgs = {
 };
 
 /** How much of one answer is read out before "the rest is in the chat". */
-export const SPOKEN_BUDGET = 1500;
+const SPOKEN_BUDGET = 1500;
 /** Audio kept from just before a turn starts, so its first syllable is not cut. */
 const PRE_ROLL_FRAMES = 8;
 const FRAME_SIZE = 2048;

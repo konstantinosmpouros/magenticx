@@ -15,9 +15,9 @@ const FOLLOW_FRAMES = 45;
  */
 const LONG_FOLLOW_FRAMES = 150;
 /** A step whose target has not appeared by then is reported missing (and skipped). */
-export const TOUR_MISSING_MS = 500;
+const TOUR_MISSING_MS = 500;
 /** The same for a step that first opens Settings, a page or a dialog. */
-export const TOUR_SETTINGS_MISSING_MS = 4000;
+const TOUR_SETTINGS_MISSING_MS = 4000;
 
 /** Whether the browser is on `route` (its path and query, as a step names it). */
 const isOn = (route: string) => `${window.location.pathname}${window.location.search}` === route;

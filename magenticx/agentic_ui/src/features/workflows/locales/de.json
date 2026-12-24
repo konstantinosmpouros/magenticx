@@ -477,12 +477,6 @@
     "version": "Version {{n}}",
     "versions": "Versionen"
   },
-  "ids": {
-    "empty": "Die ID darf nicht leer sein.",
-    "pattern": "Beginne mit einem Buchstaben; dann Buchstaben, Ziffern, _ oder - (bis zu 64).",
-    "reserved": "'{{id}}' ist reserviert.",
-    "taken": "Ein anderer Knoten heißt bereits '{{id}}'."
-  },
   "inputs": {
     "array": "Gib ein JSON-Array ein.",
     "json": "Kein gültiges JSON.",
@@ -912,10 +906,8 @@
     "valuePlaceholder": "Wert oder {{template}}"
   },
   "sections": {
-    "canvas": "Canvas",
     "details": "Details",
     "graph": "Graph",
-    "inspector": "Inspektor",
     "result": "Ergebnis",
     "run": "Ausführung",
     "runPanel": "Ausführung",
@@ -1222,9 +1214,7 @@
   },
   "test": {
     "noFinishedRun": "„Ab hier ausführen“ setzt eine beendete Ausführung fort, und dieser Workflow hat noch keine. Führe zuerst einen Test aus.",
-    "pinInvalid": "Noch kein gültiges JSON.",
     "pinTooLarge": "Zu groß zum Anheften: {{size}} KiB JSON, höchstens {{max}} KiB.",
-    "pinType": "Gib die Ausgabe als JSON ein (null ist in Ordnung).",
     "sample": {
       "fromRun": "Aus der Ausführung {{when}}",
       "fromTestRun": "Aus der Testausführung {{when}}",

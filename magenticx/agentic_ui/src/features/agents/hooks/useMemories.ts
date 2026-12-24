@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { deleteAgentMemory, getAgentMemory, listAgentMemories } from "@/shared/lib/api";
 import { i18n } from "@/shared/lib/i18n";
 import { toastError } from "@/shared/lib/toast";
-import type { MemoryDetail, MemorySummary } from "@/shared/lib/types";
+import type { MemoryDetail, MemorySummary, ToastFn } from "@/shared/lib/types";
 
 // Owns the read + delete state for an agent page's Memory section. Memory is
 // per-(user, agent) in Postgres; the bridge proxies. The agent owns *writes*
@@ -14,14 +14,7 @@ import type { MemoryDetail, MemorySummary } from "@/shared/lib/types";
 // and there is no event telling us so. A cache here bought one saved request
 // and cost a Refresh button plus a reconciliation pass to make that button
 // honest — both now gone.
-type ToastFn = (opts: {
-  title: string;
-  description?: string;
-  variant?: string;
-  duration?: number;
-}) => void;
-
-export type MemoriesHandlers = {
+type MemoriesHandlers = {
   memories: Record<string, MemorySummary[]>;
   isAgentLoading: (agentId: string) => boolean;
   loadAgent: (agentId: string) => Promise<void>;

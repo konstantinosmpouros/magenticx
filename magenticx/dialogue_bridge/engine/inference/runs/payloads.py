@@ -11,11 +11,8 @@ from core.database import (
     ConversationTable,
     MessageTable,
 )
-from core.logging import get_logger
 from schema import ConversationSummary, InferenceRunOut, MessageOut
 from engine.conversations.titles import settle_pending_title
-
-logger = get_logger(__name__)
 
 
 async def _load_run(db: AsyncSession, run_id: str) -> MessageTable | None:

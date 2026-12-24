@@ -30,7 +30,6 @@ from harness.conversation_files.cipher import get_file_cipher
 #: Task statuses (§14.1). The last three are settled.
 ACTIVE_STATUSES = ("pending", "running", "waiting_children")
 SETTLED_STATUSES = ("success", "error", "cancelled")
-TASK_STATUSES = (*ACTIVE_STATUSES, "waiting", *SETTLED_STATUSES)
 
 #: Run statuses, in the Agent Protocol's words. ``interrupted`` is a run that
 #: was cancelled or replaced; ``timeout`` one the watchdog stopped.
@@ -445,7 +444,6 @@ __all__ = [
     "ACTIVE_STATUSES",
     "RUN_FINAL_STATUSES",
     "SETTLED_STATUSES",
-    "TASK_STATUSES",
     "AsyncTaskStore",
     "encode_context",
     "now",

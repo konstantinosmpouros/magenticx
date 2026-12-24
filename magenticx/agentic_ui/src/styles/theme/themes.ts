@@ -56,10 +56,10 @@ export const BRAND_LOGOS: Record<ThemeMode, string> = {
 };
 
 /** The orb a theme without its own `orb` gets (the Daylight artwork). */
-export const DEFAULT_ORB = "/brand/logos/fluid-orb/daylight-mark.webp";
+const DEFAULT_ORB = "/brand/logos/fluid-orb/daylight-mark.webp";
 
 /** The brand mark a theme without its own `mark` gets (the Daylight artwork). */
-export const DEFAULT_MARK = "/brand/logos/soft-node/daylight-mark.webp";
+const DEFAULT_MARK = "/brand/logos/soft-node/daylight-mark.webp";
 
 // The labels and descriptions below are the English defaults only: every
 // screen shows them through `settings:general.themes.<id>` / `auth:` keys.
@@ -133,8 +133,8 @@ export const THEMES: readonly ThemeDefinition[] = [
 ];
 /* eslint-enable no-restricted-syntax */
 
-export const DEFAULT_LIGHT_THEME = "daylight";
-export const DEFAULT_DARK_THEME = "obsidian";
+const DEFAULT_LIGHT_THEME = "daylight";
+const DEFAULT_DARK_THEME = "obsidian";
 
 export const THEME_IDS: string[] = THEMES.map((theme) => theme.id);
 
@@ -143,7 +143,7 @@ export const THEME_IDS: string[] = THEMES.map((theme) => theme.id);
  * Obsidian replaced), with the theme each one means. `public/theme-init.js` rewrites a stored legacy name once; this map
  * covers the rest.
  */
-export const LEGACY_THEME_ALIASES: Record<string, string> = {
+const LEGACY_THEME_ALIASES: Record<string, string> = {
   light: DEFAULT_LIGHT_THEME,
   dark: DEFAULT_DARK_THEME,
   // Obsidian replaced Midnight as the dark theme.

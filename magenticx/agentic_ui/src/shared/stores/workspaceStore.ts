@@ -35,7 +35,7 @@ type SetStateArg<T> = T | ((prev: T) => T);
 const resolve = <T>(arg: SetStateArg<T>, prev: T): T =>
   typeof arg === "function" ? (arg as (p: T) => T)(prev) : arg;
 
-export type WorkspaceState = {
+type WorkspaceState = {
   // Auth / user
   userId: string | null;
   isLoggedIn: boolean;
@@ -131,9 +131,9 @@ export type WorkspaceState = {
   setActiveProfileTab: (v: SetStateArg<string>) => void;
 };
 
-// Self-seed auth/user from the persisted session (mirrors the old
-// useInitialSessionState: userId + profile from localStorage, logged-in stays
-// false until the rehydrate effect confirms the session).
+// Self-seed auth/user from the persisted session: userId + profile come from
+// localStorage, logged-in stays false until the rehydrate effect confirms the
+// session.
 const initialSession = typeof window !== "undefined" ? loadSession() : null;
 
 export const useWorkspaceStore = create<WorkspaceState>((set) => ({

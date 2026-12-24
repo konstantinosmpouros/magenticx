@@ -19,9 +19,6 @@ import jwt
 from core.settings import KID_MAX, KID_MIN, settings
 from core.auth.signing import get_keyring
 from core.vendors.signing.base import SigningConfigError, SigningError
-from core.logging import get_logger
-
-logger = get_logger(__name__)
 
 ACCESS_TYPE = "access"
 REFRESH_TYPE = "refresh"

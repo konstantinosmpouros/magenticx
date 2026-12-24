@@ -22,16 +22,14 @@ Redis (``tests/dialogue_bridge/conftest.py`` ``_REDIS_HOLDERS``).
 """
 from __future__ import annotations
 
-import asyncio
 import hashlib
 import time
 
 from fastapi import Depends, HTTPException, status
-from redis import asyncio as aioredis
 from redis.exceptions import RedisError
 
 from core.auth.session import AuthContext, require_session
-from core.cache import create_redis_client
+from core.cache import LazyRedis
 from core.logging import get_logger, hash_identifier
 from core.settings import settings
 
@@ -54,23 +52,11 @@ def _session_digest(session_id: str) -> str:
     return hashlib.sha256(session_id.encode("utf-8")).hexdigest()
 
 
-class StepUpStore:
+class StepUpStore(LazyRedis):
     """The ``stepup:secrets:<sha256(sid)>`` windows and the per-user start counters."""
 
     _WINDOW_PREFIX = "stepup:secrets:"
     _STARTS_PREFIX = "stepup:starts:"
-
-    def __init__(self) -> None:
-        self._client: aioredis.Redis | None = None
-        self._lock = asyncio.Lock()
-
-    async def _get_client(self) -> aioredis.Redis:
-        if self._client is not None:
-            return self._client
-        async with self._lock:
-            if self._client is None:
-                self._client = create_redis_client()
-        return self._client
 
     async def grant(self, session_id: str) -> None:
         """Open (or restart) the session's window for ``USER_SECRETS_STEP_UP_WINDOW_SECONDS``."""

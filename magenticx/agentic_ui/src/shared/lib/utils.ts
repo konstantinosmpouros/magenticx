@@ -114,7 +114,7 @@ function getCookieValue(name: string): string | null {
   return match ? decodeURIComponent(match[1]) : null;
 }
 
-export function getCsrfToken(): string | null {
+function getCsrfToken(): string | null {
   for (const name of CSRF_COOKIE_CANDIDATES) {
     const value = getCookieValue(name);
     if (value) return value;
@@ -284,43 +284,6 @@ export function sortByUpdatedAtDesc<T extends WithUpdatedAt>(items: T[]): T[] {
 export const safeText = (value?: string | null) =>
   value && String(value).trim().length > 0 ? String(value).trim() : NA;
 
-export const fmtDateTime = (value?: Date | string | null) => {
-  if (!value) return NA;
-  const date = typeof value === "string" ? new Date(value) : value;
-  return Number.isNaN(date.getTime()) ? NA : date.toLocaleString();
-};
-
-export const fmtDate = (value?: Date | string | null) => {
-  if (!value) return NA;
-  const date = typeof value === "string" ? new Date(value) : value;
-  return Number.isNaN(date.getTime()) ? NA : date.toLocaleDateString();
-};
-
-export const fmtBoolean = (value?: boolean) => {
-  if (typeof value !== "boolean") return NA;
-  return value ? "Enabled" : "Disabled";
-};
-
-// Skill search is intentionally simple: tokenize on whitespace, normalize away
-// separators (-, _, ., /) so "gws admin" matches "gws-admin-reports", and
-// require every token to appear somewhere in name/description/category.
-export const tokenizeSkillQuery = (query: string): string[] =>
-  query
-    .trim()
-    .toLowerCase()
-    .split(/\s+/)
-    .map((tok) => tok.replace(/[-_./]/g, ""))
-    .filter(Boolean);
-
-export const skillMatchesTokens = (
-  s: { name: string; description: string; category: string },
-  tokens: string[],
-): boolean => {
-  if (tokens.length === 0) return true;
-  const haystack = `${s.name} ${s.description} ${s.category}`.toLowerCase().replace(/[-_./]/g, "");
-  return tokens.every((tok) => haystack.includes(tok));
-};
-
 // Compact token count for dense UI chips: 1234 → "1.2K", 1_050_000 → "1.05M".
 // Millions keep two decimals: at one, a 1,050,000-token window read "1.1M".
 export const formatCompactTokens = (value: number): string => {
@@ -463,10 +426,6 @@ export function parseDateValue(value: string | null | undefined): Date | undefin
   const date = new Date(year, month, day);
   return date.getFullYear() === year && date.getMonth() === month && date.getDate() === day ? date : undefined;
 }
-
-/** A day the way the date picker shows it: "Mon, Dec 1, 2026". */
-export const formatDateLabel = (date: Date): string =>
-  date.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric" });
 
 /** A strict `"HH:MM"` value (00:00–23:59) as its parts, or null when it is not one. */
 export function parseTimeValue(value: string | null | undefined): TimeParts | null {

@@ -2,7 +2,7 @@
 
 Every deep agent keeps **per-(user, agent) long-term memory** — durable facts it learns about a user (preferences, ongoing projects, key people, decisions, dates) that persist across conversations and are injected into its context at the start of each new chat. Memory is scoped to the **(user, agent) pair**: one agent's memory never bleeds into another's, mirroring how skills are scoped.
 
-The shape follows the skills progressive-disclosure pattern: a compact **`AGENTS.md` index** (one summary line per memory) is always injected, and the full body of each memory lives in an **`entries/<name>.yml`** detail file the agent reads on demand. The agent **writes** memory through its built-in `remember` tool and **deletes** one through `forget`; the **user** inspects and deletes through the ProfilePanel **Memories** tab. There is no user-facing create/update — writes are the agent's job.
+The shape follows the skills progressive-disclosure pattern: a compact **`AGENTS.md` index** (one summary line per memory) is always injected, and the full body of each memory lives in an **`entries/<name>.yml`** detail file the agent reads on demand. The agent **writes** memory through its built-in `remember` tool and **deletes** one through `forget`; the **user** inspects and deletes on the agent's own page, in its **Memory** section. There is no user-facing create/update — writes are the agent's job.
 
 Two independent preference gates govern memory (see [user-preferences](user-preferences.md#agent-memory)):
 
@@ -18,9 +18,7 @@ the agent reads `AGENTS.md` and `entries/<name>.yml` exactly as it would real
 files, but there is no directory behind them — every read and write is a query
 against the `agent_memories` table.
 
-Memory used to live only on the agents-service volume, which has no backup:
-losing it destroyed everything every agent had learned about every user. It sits
-in `agent_runtime` rather than `chat_db` because the **agent** writes it, mid-run,
+It sits in `agent_runtime` rather than `chat_db` because the **agent** writes it, mid-run,
 with no browser request to hang persistence off — and that is the database this
 service already owns and creates. One consequence: the bridge holds no
 connection to it, so the agent page's Memory section is served by the agents service (below).
@@ -117,13 +115,11 @@ checkpoints at super-step boundaries, so a node re-entered after an approval
 pause, a tool retry, or a container restart runs this again. Keying on the name
 and preserving `created_at` makes the second write produce the same row.
 
-It no longer maintains the index — that was two writes that could disagree.
-
-Attached only when `use_memory` is on (gated in `DeepAgent._builtin_tools`), and
-listed in `RESERVED_DEEPAGENT_TOOL_NAMES` so an MCP tool cannot shadow it.
+Attached only when `use_memory` is on (gated in `DeepAgent._builtin_tools`). Its
+name is in the builtin roster, so an MCP tool cannot shadow it
+(`strip_reserved_names`).
 
 ---
-
 
 ## Delete path — the `forget` tool
 
@@ -134,8 +130,8 @@ its own copy — the slug *is* the key, so two implementations would let the pai
 disagree about which memory they meant.
 
 **Approval-gated by default** (`hitl_default=True` in the builtin roster). There
-is no tombstone and no second copy, so the user cannot undo it from the Memories
-tab either — there is nothing left to restore. It is not *locked*, so a user who
+is no tombstone and no second copy, so the user cannot undo it from the Memory
+section either — there is nothing left to restore. It is not *locked*, so a user who
 wants it ungated can say so under Agents → Approvals.
 
 Sharp edges:
@@ -176,9 +172,9 @@ flowchart LR
 | Preview | `GET /users/{user_id}/agents/{agent_id}/{name}` | `GET /agents/{slug}/users/{user_id}/memories/{name}` | `read_entry` (full content) |
 | Delete | `DELETE /users/{user_id}/agents/{agent_id}/{name}` (+ CSRF) | `DELETE /agents/{slug}/users/{user_id}/memories/{name}` | `delete_entry` (one row) |
 
-**UI** — the **Memory** section of an agent's own page (`features/agents/components/detail/AgentMemory.tsx`, fed by the `useMemories` hook; it used to be a Settings tab that listed every agent first) shows that agent's memories **sorted by name**, read fresh each time the section opens, each clickable to lazily load and preview its content, with a **delete** button behind an inline confirm step. Optimistic delete drops the row immediately and restores it on failure.
+**UI** — the **Memory** section of an agent's own page (`features/agents/components/detail/AgentMemory.tsx`, fed by the `useMemories` hook) shows that agent's memories **sorted by name**, read fresh each time the section opens, each clickable to lazily load and preview its content, with a **delete** button behind an inline confirm step. Optimistic delete drops the row immediately and restores it on failure.
 
-**Two caches, and Refresh has to reconcile both.** The list carries name + summary only; the body comes from a second per-memory fetch cached under `${agentId}::${name}`. Refreshing only the list is what made an agent-rewritten memory show its **new summary above its old content** — the body cache was never invalidated, and since `ensureDetail` fires only on expand, an already-open row could never re-request. `refreshAgent` now compares each cached body's `updatedAt` against the freshly listed row: bodies whose row vanished are dropped, bodies whose timestamp moved are re-fetched in place (so an open row updates without being collapsed), and unchanged bodies are left alone. A missing timestamp on either side counts as stale — it cannot prove the body is current. `updated_at` is `NOT NULL` and set to `now()` by the store's `ON CONFLICT DO UPDATE`, so it is a reliable signal.
+**Nothing is cached in the browser.** The list is read when the section opens and a memory's body each time its row is expanded, because the writer is an agent running in the background: a held copy could already be wrong, and no event would say so.
 
 ---
 
@@ -187,11 +183,9 @@ flowchart LR
 - **Mid-conversation saves apply on the *next* conversation.** `AGENTS.md` is injected into context at build time (start of a conversation). A `remember` commits immediately, but the agent only *reads it as always-on context* next time. Within the same chat it can still `read_file /memories/AGENTS.md` — and because the index is derived, that read reflects the save straight away.
 - **60-entry hard cap per (user, agent).** New saves beyond `MEMORY_MAX_ENTRIES` are refused (updates still allowed), so the index stays context-cheap. Counted in rows. There is no automatic eviction/decay yet (tracked under *Memory lifecycle* in `magenticx/TODO`).
 - **Delete is one row.** The index is derived from what remains, so it can never
-  be left pointing at a memory that is gone — which the previous two-file version
-  had to keep in step by hand. Idempotent.
-- **The agent cannot edit `AGENTS.md`.** Writes to it are accepted and ignored.
-  This closes a bypass (the index could previously be edited out of step with the
-  entries), but it *is* a behaviour change from the on-disk version.
+  be left pointing at a memory that is gone. Idempotent.
+- **The agent cannot edit `AGENTS.md`.** Writes to it are accepted and ignored, so
+  the index can never be edited out of step with the entries.
 - **`batch()` bridges onto the event loop.** deepagents' `StoreBackend.ls()` is
   synchronous and the protocol layer runs it via `asyncio.to_thread`, so
   `ls`/`glob`/`grep` arrive on a worker thread rather than through `abatch`. The
@@ -201,7 +195,7 @@ flowchart LR
   a user does **not** cascade to their memories; that needs an explicit sweep.
 - **Per-(user, agent) isolation.** Memory is keyed by agent slug — switching agents shows a different memory set. The workspace-scoped tier is future work (see *Projects / Workspaces* in `magenticx/TODO`).
 - **No create/update endpoint by design.** The user can only inspect and delete; the agent owns writes via `remember`.
-- **`use_memory` off ⇒ nothing.** Mount dropped, `AGENTS.md` not injected, `remember` not attached — and the system prompt's memory instructions are omitted, so the agent won't claim a memory it doesn't have.
+- **`use_memory` off ⇒ nothing.** Mount dropped, `AGENTS.md` not injected, `remember` and `forget` not attached — and the system prompt's memory instructions are omitted, so the agent won't claim a memory it doesn't have.
 
 ---
 

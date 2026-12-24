@@ -10,8 +10,7 @@
     "failedBody": "Verifique sua conexão e tente novamente.",
     "searchPlaceholder": "Pesquisar idiomas…",
     "searchAria": "Pesquisar idiomas",
-    "noMatch": "Nenhum idioma corresponde a “{{query}}”.",
-    "current": "Atual"
+    "noMatch": "Nenhum idioma corresponde a “{{query}}”."
   },
   "editProfile": {
     "title": "Editar perfil",
@@ -133,7 +132,6 @@
     "removeProviderBody": "Sua chave de {{name}} é excluída. Agentes e fluxos de trabalho que usam os modelos dele param até você configurá-lo de novo ou escolher outros modelos."
   },
   "searchModel": {
-    "providersLink": "Configurações → Provedores",
     "none": "Ative OpenAI ou Google em <link>Configurações → Provedores</link> para escolher um.",
     "choose": "Escolha um modelo para ativar a pesquisa de conversas.",
     "providerOff": "{{name}} está desativado — ative-o em <link>Configurações → Provedores</link>.",

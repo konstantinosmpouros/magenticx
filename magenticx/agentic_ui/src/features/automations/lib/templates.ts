@@ -1,13 +1,3 @@
-import {
-  Activity,
-  BookOpen,
-  ClipboardList,
-  Moon,
-  Newspaper,
-  Sunrise,
-  Telescope,
-  TrendingUp,
-} from "lucide-react";
 
 import type { AutomationTemplate } from "@/shared/lib/types";
 import { i18n } from "@/shared/lib/i18n";
@@ -31,7 +21,7 @@ function template(
   id: TemplateId,
   fields: Omit<
     AutomationTemplate,
-    "id" | "kind" | "label" | "description" | "instructions" | "scheduleLabel" | "category"
+    "id" | "kind" | "label" | "description" | "instructions" | "scheduleLabel"
   >,
 ): AutomationTemplate {
   return {
@@ -50,7 +40,6 @@ function template(
     get scheduleLabel() {
       return i18n.t(`automations:templates.items.${id}.schedule`);
     },
-    category: "System",
   };
 }
 
@@ -62,49 +51,41 @@ function template(
  */
 export const AUTOMATION_TEMPLATES: AutomationTemplate[] = [
   template("daily-briefing", {
-    icon: Sunrise,
     scheduleKind: "cron",
     scheduleSpec: { cron_expr: "0 8 * * *" },
     targetMode: "bound",
   }),
   template("weekday-standup", {
-    icon: ClipboardList,
     scheduleKind: "cron",
     scheduleSpec: { cron_expr: "0 9 * * 1-5" },
     targetMode: "bound",
   }),
   template("end-of-day-recap", {
-    icon: Moon,
     scheduleKind: "cron",
     scheduleSpec: { cron_expr: "0 18 * * 1-5" },
     targetMode: "fresh",
   }),
   template("research-watch", {
-    icon: Telescope,
     scheduleKind: "cron",
     scheduleSpec: { cron_expr: "0 9 * * *" },
     targetMode: "fresh",
   }),
   template("news-digest", {
-    icon: Newspaper,
     scheduleKind: "cron",
     scheduleSpec: { cron_expr: "0 7 * * *" },
     targetMode: "fresh",
   }),
   template("weekly-report", {
-    icon: TrendingUp,
     scheduleKind: "cron",
     scheduleSpec: { cron_expr: "0 9 * * 1" },
     targetMode: "bound",
   }),
   template("knowledge-refresh", {
-    icon: BookOpen,
     scheduleKind: "cron",
     scheduleSpec: { cron_expr: "0 10 * * 5" },
     targetMode: "fresh",
   }),
   template("periodic-monitor", {
-    icon: Activity,
     scheduleKind: "interval",
     scheduleSpec: { interval_seconds: 21600 },
     targetMode: "bound",

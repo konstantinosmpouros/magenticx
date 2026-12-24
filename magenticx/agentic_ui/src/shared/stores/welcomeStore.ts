@@ -16,7 +16,7 @@ import type { ScreenRect, WelcomePhase } from "@/shared/lib/types";
  * away, or the welcome must not continue). Out-of-order calls are ignored, so
  * a double click or a late timer can never move the welcome backwards.
  */
-export type WelcomeState = {
+type WelcomeState = {
   phase: WelcomePhase;
   /** The interests picked in the story ("What brings you here?"), by id. */
   interests: string[];

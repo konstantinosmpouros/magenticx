@@ -181,36 +181,44 @@ async def test_scheduled_task_util_checks_the_task_owner(agent_rows, session_fac
 
 
 # ---------------------------------------------------------------------------
-# Slug resolution: skills, memories and per-agent tools
+# Slug resolution (skills, memories and per-agent tools)
 # ---------------------------------------------------------------------------
 _EXPECTED_SLUG = {"platform": "test-agent", "own": "my-bot"}
 
 
-@pytest.mark.parametrize("module", [skills_mod, memories_mod], ids=["skills", "memories"])
+@pytest.mark.parametrize("request_session", [True, False], ids=["request session", "own session"])
 @pytest.mark.parametrize("which", ["platform", "own", "foreign"])
-async def test_skills_and_memories_resolve_only_usable_agents(
-    agent_rows, own_sessions, seeded_user, module, which
+async def test_a_slug_resolves_only_for_a_usable_agent(
+    agent_rows, own_sessions, session_factory, seeded_user, which, request_session
 ):
     agents = await agent_rows()
-    if which == "foreign":
-        with pytest.raises(HTTPException) as exc:
-            await module._resolve_agent_slug(seeded_user.id, agents[which].id)
-        assert exc.value.status_code == 404
-    else:
-        assert await module._resolve_agent_slug(seeded_user.id, agents[which].id) == _EXPECTED_SLUG[which]
-
-
-@pytest.mark.parametrize("which", ["platform", "own", "foreign"])
-async def test_agent_tools_resolve_only_usable_agents(agent_rows, session_factory, seeded_user, which):
-    agents = await agent_rows()
     async with session_factory() as session:
+        db = session if request_session else None
         if which == "foreign":
             with pytest.raises(HTTPException) as exc:
-                await agent_tools_mod._resolve_agent_slug(session, seeded_user.id, agents[which].id)
+                await agents_util.usable_agent_slug(db, seeded_user.id, agents[which].id)
             assert exc.value.status_code == 404
         else:
-            slug = await agent_tools_mod._resolve_agent_slug(session, seeded_user.id, agents[which].id)
-            assert slug == _EXPECTED_SLUG[which]
+            assert await agents_util.usable_agent_slug(db, seeded_user.id, agents[which].id) == _EXPECTED_SLUG[which]
+
+
+@pytest.mark.parametrize("read", [
+    lambda user_id, agent_id: skills_mod.get_user_agent_skills(user_id=user_id, agent_id=agent_id),
+    lambda user_id, agent_id: memories_mod.list_agent_memories(user_id=user_id, agent_id=agent_id),
+], ids=["skills", "memories"])
+async def test_skills_and_memories_refuse_a_foreign_agent(agent_rows, own_sessions, seeded_user, read):
+    agents = await agent_rows()
+    with pytest.raises(HTTPException) as exc:
+        await read(seeded_user.id, agents["foreign"].id)
+    assert exc.value.status_code == 404
+
+
+async def test_agent_tools_refuse_a_foreign_agent(agent_rows, session_factory, seeded_user):
+    agents = await agent_rows()
+    async with session_factory() as session:
+        with pytest.raises(HTTPException) as exc:
+            await agent_tools_mod.fetch_agent_tools(session, seeded_user.id, agents["foreign"].id)
+    assert exc.value.status_code == 404
 
 
 async def test_the_tools_route_refuses_another_users_agent_before_upstream(

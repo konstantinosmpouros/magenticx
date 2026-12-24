@@ -30,7 +30,6 @@
     "clear": "Cancella"
   },
   "server": {
-    "checked": "Verificato {{when}}",
     "remoteDescription": "Un server MCP remoto che hai aggiunto tramite URL.",
     "auth": {
       "oauth": "Accesso OAuth",
@@ -440,8 +439,6 @@
     "addAndSignIn": "Aggiungi e accedi"
   },
   "states": {
-    "loadingServers": "Caricamento dei server MCP",
-    "servers": "Server MCP",
     "loadingJson": "Caricamento di mcp.json",
     "loadFailed": "Impossibile caricare i server MCP."
   },

@@ -25,7 +25,7 @@ import {
 import type { McpToolOriginOf } from "@/features/chat/lib/mcpToolDirectory";
 import { useRunBlockedReason } from "@/features/chat/lib/runBlockContext";
 
-export type ApprovalCardProps = {
+type ApprovalCardProps = {
   interrupt: HitlInterrupt;
   // One decision per action_request, in order. A single-action interrupt sends
   // a one-element list; a batched interrupt sends one entry per gated tool call.

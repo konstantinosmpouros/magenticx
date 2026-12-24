@@ -3,7 +3,7 @@
  * space (features/avatar). A small choice read on the first render, so it is
  * kept outside the IndexedDB UI snapshot, like `sidebarStorage.ts`.
  */
-export const VOICE_FACES = ["voice", "avatar"] as const;
+const VOICE_FACES = ["voice", "avatar"] as const;
 export type VoiceFace = (typeof VOICE_FACES)[number];
 
 const STORAGE_KEY = "mx_voice_face";

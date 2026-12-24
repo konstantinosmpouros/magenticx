@@ -23,7 +23,7 @@ import { CanvasHint } from "./CanvasHint";
 /** Keeps the editor's focus and selection when a menu button is pressed. */
 const holdFocus = (event: React.PointerEvent | React.MouseEvent) => event.preventDefault();
 
-export function CanvasAskPresets({
+function CanvasAskPresets({
   onPick,
   disabledReason = null,
   className,
@@ -61,7 +61,7 @@ export function CanvasAskPresets({
   );
 }
 
-export function CanvasAskForm({
+function CanvasAskForm({
   onSubmit,
   onClose,
   className,

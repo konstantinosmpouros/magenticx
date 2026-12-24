@@ -7,12 +7,10 @@
     "back": "Atrás",
     "cancel": "Cancelar",
     "close": "Cerrar",
-    "confirm": "Confirmar",
     "copy": "Copiar",
     "delete": "Eliminar",
     "done": "Hecho",
     "edit": "Editar",
-    "more": "Más",
     "open": "Abrir",
     "pin": "Fijar",
     "remove": "Quitar",
@@ -20,11 +18,9 @@
     "report": "Denunciar",
     "retry": "Reintentar",
     "save": "Guardar",
-    "search": "Buscar",
     "unpin": "Desfijar"
   },
   "status": {
-    "beta": "Beta",
     "loading": "Cargando...",
     "loadingShort": "Cargando"
   },
@@ -670,23 +666,11 @@
     },
     "shortcuts": {
       "or": " o ",
-      "categories": {
-        "Workspace": "Espacio de trabajo",
-        "Chat": "Chat",
-        "Composer": "Redactor",
-        "Dismiss": "Cerrar"
-      },
-      "scopes": {
-        "Global": "Global",
-        "Contextual": "Contextual",
-        "Composer": "Redactor"
-      },
       "items": {
         "sidebar": {
           "toggle": {
             "title": "Mostrar u ocultar la barra lateral",
-            "description": "Abre o contrae la barra lateral principal de conversaciones.",
-            "note": "En Firefox, Alt+B también abre el menú Marcadores."
+            "description": "Abre o contrae la barra lateral principal de conversaciones."
           }
         },
         "chat": {
@@ -738,8 +722,7 @@
         "attachments": {
           "open": {
             "title": "Abrir el selector de archivos",
-            "description": "Abre el explorador de archivos para adjuntar archivos y fotos.",
-            "note": "Solo mientras el cuadro de mensaje del chat está en pantalla; en otros sitios, Ctrl+U es del navegador."
+            "description": "Abre el explorador de archivos para adjuntar archivos y fotos."
           }
         },
         "dictation": {
@@ -757,8 +740,7 @@
         "private": {
           "toggle": {
             "title": "Activar o desactivar el modo privado",
-            "description": "Activa o desactiva el modo de chat privado cuando el hilo actual lo permite.",
-            "note": "Solo disponible cuando el interruptor de modo privado está visible."
+            "description": "Activa o desactiva el modo de chat privado cuando el hilo actual lo permite."
           }
         },
         "ui": {

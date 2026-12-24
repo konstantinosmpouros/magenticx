@@ -1,7 +1,7 @@
 """ChromaDB client configuration for the vector store connection.
 
 The REST client settings point at the ``vectordb`` service; consumed by
-``main.py`` when constructing the Chroma HTTP client at startup.
+``main.py`` when it builds the Chroma HTTP client of a ``/retrieve`` request.
 """
 from chromadb.config import Settings as ChromaSettings
 

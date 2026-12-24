@@ -316,6 +316,19 @@ async def get_usable_agent(
     raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Agent not found.")
 
 
+async def usable_agent_slug(db: AsyncSession | None, user_id: str, agent_id: str) -> str:
+    """The slug the agents service knows ``agent_id`` by, for an agent this user may use
+    (:func:`get_usable_agent`)."""
+    agent = await get_usable_agent(db, user_id, agent_id)
+    slug = getattr(agent, "slug", None)
+    if not slug:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Agent configuration is incomplete (missing slug).",
+        )
+    return slug
+
+
 async def _fetch_catalog_list(
     endpoint: str,
     *,

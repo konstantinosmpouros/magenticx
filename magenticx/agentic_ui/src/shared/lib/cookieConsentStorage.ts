@@ -30,7 +30,7 @@ export function saveCookieConsent(): void {
   }
 }
 
-export function loadCookieConsent(): CookieConsentData | null {
+function loadCookieConsent(): CookieConsentData | null {
   try {
     const raw = localStorage.getItem(CONSENT_KEY);
     if (!raw) return null;
@@ -44,12 +44,4 @@ export function hasCookieConsent(): boolean {
   if (inMemoryConsent) return true;
   const data = loadCookieConsent();
   return data !== null && data.accepted === true && data.version === CONSENT_VERSION;
-}
-
-export function clearCookieConsent(): void {
-  try {
-    localStorage.removeItem(CONSENT_KEY);
-  } catch {
-    // localStorage unavailable — silently ignore
-  }
 }

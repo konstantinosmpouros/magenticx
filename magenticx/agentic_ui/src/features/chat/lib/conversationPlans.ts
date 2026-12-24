@@ -5,7 +5,7 @@ import {
   planStepKeys,
   type FoldedPlan,
 } from "@/features/inference/planTiming";
-import type { PlanItemStatus, PlanSnapshot } from "@/features/inference/agui";
+import type { PlanSnapshot } from "@/features/inference/agui";
 import type { MessageOut, PlanStepTiming, RunTimeline } from "@/shared/lib/types";
 
 // The plan panel (composer button → panel): the checklist the deep agent keeps
@@ -32,7 +32,6 @@ export type PlanStep = {
   /** Stable across rewrites of the plan (its text), for list keys. */
   key: string;
   content: string;
-  status: PlanItemStatus;
   state: PlanStepState;
   /** How long it took, once done and both ends are known; else null. */
   durationMs: number | null;
@@ -59,7 +58,7 @@ export type ConversationPlans = {
   current: PlanAnswer | null;
 };
 
-export type PlanAnswerInput = {
+type PlanAnswerInput = {
   messageId: string;
   number: number;
   question: string;
@@ -90,7 +89,6 @@ export function buildPlanAnswer(input: PlanAnswerInput): PlanAnswer | null {
     return {
       key: keys[index],
       content: item.content,
-      status: item.status,
       state,
       durationMs: state === "done" ? planStepDurationMs(timings[index]) : null,
     };
@@ -118,7 +116,7 @@ const answerCache = new WeakMap<FoldedPlan, { key: string; answer: PlanAnswer | 
  * a step); any other change — a step added, removed, reworded or moved — makes
  * it another plan.
  */
-export function planIdentity(answer: Pick<PlanAnswer, "steps">): string {
+function planIdentity(answer: Pick<PlanAnswer, "steps">): string {
   return answer.steps.map((step) => oneLine(step.content).toLowerCase()).join("␞");
 }
 

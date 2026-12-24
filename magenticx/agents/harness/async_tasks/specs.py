@@ -185,15 +185,6 @@ def async_subagent_specs(
     ]
 
 
-def parse_graph_id(graph_id: str) -> tuple[str, str, list[str]] | None:
-    """``(slug, version, path)`` of a graph id, or ``None`` when malformed."""
-    head, sep, tail = graph_id.partition(":")
-    slug, at, version = head.partition("@")
-    if not sep or not at or not slug or not version or not tail:
-        return None
-    return slug, version, decode_path(tail)
-
-
 __all__ = [
     "GENERAL_PURPOSE_NAME",
     "PROTOCOL_PREFIX",
@@ -206,7 +197,6 @@ __all__ = [
     "encode_path",
     "general_purpose_spec",
     "graph_id_for",
-    "parse_graph_id",
     "protocol_url",
     "resolve_chain",
     "top_level",

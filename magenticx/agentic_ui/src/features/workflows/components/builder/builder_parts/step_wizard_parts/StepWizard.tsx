@@ -34,7 +34,7 @@ const NAV_BUTTON =
   "flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-[hsl(var(--hover-surface))] hover:text-foreground focus-ring [@media(pointer:coarse)]:size-9";
 
 /** Moving to the previous / next step of the workflow without closing. */
-export type StepWizardNav = { index: number; total: number; prev: () => void; next: () => void };
+type StepWizardNav = { index: number; total: number; prev: () => void; next: () => void };
 
 /**
  * The step editor (plan 50 §3.3): a wizard over one step, in the builder's

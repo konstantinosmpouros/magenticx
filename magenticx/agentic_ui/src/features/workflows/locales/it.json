@@ -492,12 +492,6 @@
     "version": "Versione {{n}}",
     "versions": "Versioni"
   },
-  "ids": {
-    "empty": "L'id non può essere vuoto.",
-    "pattern": "Inizia con una lettera; poi lettere, cifre, _ o - (fino a 64).",
-    "reserved": "'{{id}}' è riservato.",
-    "taken": "Un altro nodo si chiama già '{{id}}'."
-  },
   "inputs": {
     "array": "Inserisci un array JSON.",
     "json": "JSON non valido.",
@@ -940,10 +934,8 @@
     "valuePlaceholder": "valore o {{template}}"
   },
   "sections": {
-    "canvas": "canvas",
     "details": "dettagli",
     "graph": "grafo",
-    "inspector": "ispettore",
     "result": "risultato",
     "run": "esecuzione",
     "runPanel": "Esecuzione",
@@ -1256,9 +1248,7 @@
   },
   "test": {
     "noFinishedRun": "Esegui da qui continua un'esecuzione terminata, e questo workflow non ne ha ancora. Esegui prima un test.",
-    "pinInvalid": "JSON non ancora valido.",
     "pinTooLarge": "Troppo grande da fissare: {{size}} KiB di JSON, al massimo {{max}} KiB.",
-    "pinType": "Scrivi l'output come JSON (null va bene).",
     "sample": {
       "fromRun": "Dall'esecuzione {{when}}",
       "fromTestRun": "Dall'esecuzione di prova {{when}}",

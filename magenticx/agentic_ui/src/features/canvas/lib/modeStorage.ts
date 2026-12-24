@@ -12,7 +12,7 @@ import type { CanvasMode } from "@/shared/lib/types";
 
 const MODES: readonly CanvasMode[] = ["editing", "suggesting", "viewing"];
 
-export type CanvasLayout = "desktop" | "phone";
+type CanvasLayout = "desktop" | "phone";
 
 const modeKey = (userId: string, layout: CanvasLayout) => `mx_canvas_mode:${userId}:${layout}`;
 

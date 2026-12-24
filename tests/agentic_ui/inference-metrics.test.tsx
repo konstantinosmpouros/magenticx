@@ -30,9 +30,7 @@ import { MessageUsage } from "@/features/chat/components/message_parts/MessageUs
 import { UsageConversationDetail } from "@/features/settings/components/profile_parts/usage/UsageConversationDetail";
 import { UsageOverview } from "@/features/settings/components/profile_parts/usage/UsageOverview";
 import {
-  avgTimeToFirstToken,
   firstTokenPerAnswer,
-  tokensPerSecond,
   toolAvgDuration,
   toolAvgOutput,
   toolErrorRate,
@@ -100,12 +98,6 @@ describe("the ratios", () => {
     expect(firstTokenPerAnswer({ firstTokenMs: 3_000, firstTokenAnswers: 2 })).toBe(1_500);
     // Answers from before the metric add nothing to either side.
     expect(firstTokenPerAnswer({ firstTokenMs: 0, firstTokenAnswers: 0 })).toBeNull();
-
-    const speed = { ttftMs: 1_200, ttftCalls: 3, genMs: 10_000, genOutputTokens: 500 };
-    expect(avgTimeToFirstToken(speed)).toBe(400);
-    expect(tokensPerSecond(speed)).toBe(50);
-    expect(avgTimeToFirstToken({ ...speed, ttftCalls: 0 })).toBeNull();
-    expect(tokensPerSecond({ ...speed, genMs: 0 })).toBeNull();
 
     expect(truncationRate({ truncatedCalls: 1, modelCalls: 4 })).toBe(0.25);
     expect(truncationRate({ truncatedCalls: 0, modelCalls: 0 })).toBeNull();

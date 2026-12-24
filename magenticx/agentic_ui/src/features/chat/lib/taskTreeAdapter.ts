@@ -132,7 +132,7 @@ export function taskToSubagentBlock(
 }
 
 /** The card's view model: the block's, plus the task's model, usage and time. */
-export function taskSubagentItem(task: AsyncTask, block: SubagentBlock, now: number): SubagentItem {
+function taskSubagentItem(task: AsyncTask, block: SubagentBlock, now: number): SubagentItem {
   const item = subagentBlockToItem(block);
   const usage = taskUsageLabel(task.usage);
   const elapsed = taskElapsedLabel(task, now);
@@ -196,7 +196,7 @@ const outcomeKey = (status: AsyncTaskStatus): "failed" | "stopped" | "finished" 
   status === "error" ? "failed" : status === "cancelled" ? "stopped" : status === "success" ? "finished" : "working";
 
 /** How a settled task's end reads in a sentence ("researcher finished"). */
-export function taskOutcomeVerb(status: AsyncTaskStatus): string {
+function taskOutcomeVerb(status: AsyncTaskStatus): string {
   return i18n.t(`chat:taskTree.outcome.${outcomeKey(status)}`);
 }
 

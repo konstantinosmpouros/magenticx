@@ -7,7 +7,7 @@ import type { ScreenRect, TourSide, TourStep } from "@/shared/lib/types";
  */
 
 /** The gap between the lit box and the card. */
-export const CARD_GAP = 16;
+const CARD_GAP = 16;
 /** The card never comes closer than this to the window's edge. */
 export const SCREEN_EDGE = 16;
 /** The cut-out stays this far inside the window, so a target on the edge (the sidebar) shows its whole ring. */

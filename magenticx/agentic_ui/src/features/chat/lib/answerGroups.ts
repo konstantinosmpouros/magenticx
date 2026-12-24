@@ -24,7 +24,7 @@ import type {
 } from "@/shared/lib/types";
 import { citationsToPlainText } from "./citationText";
 
-export type AnswerGroup = {
+type AnswerGroup = {
   /** The first assistant message: what "Try again" regenerates. */
   head: MessageOut;
   /** Every assistant message in the group, in display order. */

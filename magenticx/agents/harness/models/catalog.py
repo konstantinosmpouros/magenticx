@@ -295,7 +295,7 @@ class ModelCatalog:
         self._merge(self._provider, layers, fetched_at)
 
     def invalidate(self) -> None:
-        """Forget the merged facts, so the next read merges again (after an override changed)."""
+        """Forget the merged facts, so the next read merges again (tests: overrides never change in a running service)."""
         self._cache.clear()
 
     def is_empty(self) -> bool:

@@ -1,6 +1,6 @@
 import { createContext, useContext, type Dispatch } from "react";
 
-import type { AgentDraft, AgentToolRow, UserSkill } from "@/shared/lib/types";
+import type { AgentDraft, UserSkill } from "@/shared/lib/types";
 import type { AgentCatalogs } from "@/features/agents/hooks/useAgentCatalogs";
 import type { DraftAction } from "@/features/agents/hooks/useAgentDraft";
 import type { IssueField, PlacedIssue } from "@/features/agents/lib/agentIssues";
@@ -11,7 +11,7 @@ import type { McpServerPicks } from "@/features/agents/lib/builderMcpTools";
  * The Tools tab's MCP side: the user's servers with each tool's state, and the
  * way to switch them. Builder state, not the draft (`builderMcpTools.ts`).
  */
-export type BuilderMcpTools = {
+type BuilderMcpTools = {
   servers: McpServerPicks[];
   loading: boolean;
   failed: boolean;
@@ -41,8 +41,6 @@ export type BuilderContextValue = {
   mode: "create" | "edit";
   catalogs: AgentCatalogs;
   mySkills: UserSkill[];
-  /** The edited agent's live tool rows (the Approvals baselines); null for a new agent. */
-  liveRows: AgentToolRow[] | null;
   approvalRows: ApprovalRow[];
   mcp: BuilderMcpTools;
   /** The visible issues on one field of one node. */

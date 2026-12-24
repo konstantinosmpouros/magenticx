@@ -17,7 +17,7 @@ import type {
 } from "@/shared/lib/types";
 
 /** Unchanged lines kept on each side of a change when the rest folds. */
-export const DIFF_CONTEXT = 2;
+const DIFF_CONTEXT = 2;
 
 /** Above this many characters per side, word refinement is skipped (lines only). */
 const WORD_DIFF_MAX_CHARS = 20_000;

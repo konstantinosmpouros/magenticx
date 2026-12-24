@@ -1,16 +1,9 @@
 import { useCallback } from "react";
 import { useTranslation } from "react-i18next";
 import type { RealtimeVoice } from "@/shared/lib/consts";
-import type { InferenceRun, MessageOut } from "@/shared/lib/types";
+import type { InferenceRun, MessageOut, ToastFn } from "@/shared/lib/types";
 import { createVoiceModeHandlers } from "@/features/voice/handlers/voice";
 import { useVoiceAgentSession } from "@/features/voice/hooks/useVoiceAgentSession";
-
-type ToastFn = (opts: {
-  title: string;
-  description?: string;
-  variant?: string;
-  duration?: number;
-}) => void;
 
 type UseChatVoiceModeArgs = {
   toast: ToastFn;

@@ -4,11 +4,9 @@ from typing import Any, cast
 
 from fastapi import HTTPException, status
 from pydantic import ValidationError
-from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import selectinload
 
-from core.database import AgentTable, AttachmentTable, ConversationTable, MessageTable, UserTable
+from core.database import AgentTable, ConversationTable, MessageTable, UserTable
 from core.settings import settings
 from schema import (
     CommandInvocation,
@@ -36,7 +34,7 @@ from engine.conversations.conversations import (
     load_kept_uploads,
 )
 from engine.inference.history import resolve_inference_message_path
-from engine.inference.runs.payloads import build_run_out_from_message
+from engine.inference.runs.payloads import _load_message, build_run_out_from_message
 from engine.inference.runs.records import create_inference_run_record
 from engine.inference.steering import carry_interjections
 from engine.conversations.sharing import (
@@ -61,15 +59,6 @@ def _message_by_id(messages: list[MessageTable], message_id: str, *, detail: str
     if not match:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=detail)
     return match
-
-
-async def _load_message(db: AsyncSession, message_id: str) -> MessageTable | None:
-    result = await db.execute(
-        select(MessageTable)
-        .options(selectinload(MessageTable.attachments).selectinload(AttachmentTable.blob))
-        .where(MessageTable.id == message_id)
-    )
-    return result.scalar_one_or_none()
 
 
 async def _resolve_agent_or_400(agent_id: str | None, *, fallback_id: str | None = None) -> AgentTable:

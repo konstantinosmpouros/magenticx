@@ -24,7 +24,7 @@ import type {
 /** The run the card belongs to: still going, or how it ended (unknown on an old answer). */
 export type BuildRunStatus = "live" | TimelineTerminalStatus | undefined;
 
-export type BuildCardPhase =
+type BuildCardPhase =
   /** The run is going and no draft yet: the build card. */
   | "building"
   /** The builder asked its questions and waits for the answers (paused, or live). */
@@ -104,9 +104,9 @@ export function stageLabel(stage: WorkflowBuildStage): string {
 }
 
 /** How many log lines the card shows; "Open details" shows them all. */
-export const CARD_LOG_LINES = 3;
+const CARD_LOG_LINES = 3;
 
-export type CardLogLine = WorkflowBuildLogLine & { key: string; finished: boolean };
+type CardLogLine = WorkflowBuildLogLine & { key: string; finished: boolean };
 
 /**
  * The card's activity log: the newest `CARD_LOG_LINES` lines, each finished
@@ -118,13 +118,6 @@ export function recentLog(block: WorkflowBuildBlock, running: boolean, size = CA
     const index = start + offset;
     return { ...line, key: `${index}:${line.ts}`, finished: !running || index < block.log.length - 1 };
   });
-}
-
-/** The draft's issues by severity: errors block Publish, warnings do not. */
-export function issueCounts(block: WorkflowBuildBlock): { errors: number; warnings: number } {
-  const issues = block.draft?.issues ?? [];
-  const errors = issues.filter((issue) => issue.severity === "error").length;
-  return { errors, warnings: issues.length - errors };
 }
 
 /** "1 issue to fix" / "3 issues to fix"; null when there are none. */

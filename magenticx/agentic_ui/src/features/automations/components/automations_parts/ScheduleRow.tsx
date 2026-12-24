@@ -25,7 +25,7 @@ import {
 import { RowStatusChip } from "@/features/automations/components/automations_parts/RowStatusChip";
 import { scheduleName, scheduleRowMeta, scheduleRowStatus } from "@/features/automations/lib/rows";
 
-export type ScheduleRowProps = {
+type ScheduleRowProps = {
   item: ScheduleAutomationItem;
   agents: Agent[];
   now: Date;

@@ -10,7 +10,7 @@
  */
 
 /** Where the agent's deliverables live in its filesystem. */
-export const CANVAS_OUTPUT_DIR = "/conversation/output/";
+const CANVAS_OUTPUT_DIR = "/conversation/output/";
 
 /** The search parameter that holds the open document's path. */
 export const CANVAS_DOC_PARAM = "doc";
@@ -53,10 +53,4 @@ export function canvasDocumentHref(conversationId: string, path: string): string
 export function canvasDocumentTitle(path: string): string {
   const name = path.slice(path.lastIndexOf("/") + 1);
   return name.replace(/\.md$/i, "") || name;
-}
-
-/** The first ~60 characters of a passage, on one line, for a chip (plan 44, Phase 4.3). */
-export function canvasPassageExcerpt(text: string, max = 60): string {
-  const line = text.replace(/\s+/g, " ").trim();
-  return line.length > max ? `${line.slice(0, max).trimEnd()}…` : line;
 }

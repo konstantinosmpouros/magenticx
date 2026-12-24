@@ -44,7 +44,7 @@ export type Ground = {
   tick?: (dt: number, time: number, night: number) => void;
 };
 export type SpaceId = "room" | "garden" | "beach" | "snow" | "space" | "sea" | "roof" | "study";
-export type Space = {
+type Space = {
   /** 1 on earth; less makes jumps higher and falls slower. */
   gravity: number;
   day: Mood;

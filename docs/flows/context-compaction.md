@@ -38,7 +38,7 @@ sub-agents) and *Messages* (your messages, agent replies, tool results,
 summary of earlier turns) — one open at a time, System first, with its parts
 listed under it. Every percentage is of the whole window, like the gauge,
 so the parts add up to its reading. Then one line of what the conversation spent and the
-**Compact** button. Hovering the sidebar row shows a glance (a hover card with
+**Compact** button. Hovering the ring shows a glance (a hover card with
 the bar and the three group totals). The parts come from
 `messages.context_breakdown`: the agents service sorts the call's
 final payload — read in `on_chat_model_start`, after every middleware, so
@@ -66,7 +66,7 @@ own usage scope, `compaction`.
 
 ```mermaid
 flowchart LR
-    UI["agentic_ui<br/>ContextMeter (sidebar gauge + panel)<br/>CompactionMarker"] -->|"POST /v1/conversations/{user}/{conv}/compact[/undo]"| BR["dialogue_bridge<br/>engine/conversations/compaction.py<br/>Redis lock compaction:{conv}"]
+    UI["agentic_ui<br/>ContextMeter (composer ring + panel)<br/>CompactionMarker"] -->|"POST /v1/conversations/{user}/{conv}/compact[/undo]"| BR["dialogue_bridge<br/>engine/conversations/compaction.py<br/>Redis lock compaction:{conv}"]
     BR -->|"POST /agents/{slug}/compact[/undo]"| AG["agents<br/>harness/checkpointer/compaction.py"]
     AG -->|"read head · write _summarization_event"| CK[("agent_runtime<br/>LangGraph checkpoints")]
     AG -->|"/conversation_history/{thread}.md"| FS[("conversation volume")]
@@ -183,7 +183,7 @@ See [keys-and-providers](keys-and-providers.md).
 | Bridge flow, lock | `magenticx/dialogue_bridge/engine/conversations/compaction.py`, `engine/conversations/compaction_lock.py` |
 | Bridge routes, DTOs | `magenticx/dialogue_bridge/router/conversations/conversations.py`, `schema/conversations/compaction.py`, `schema/conversations/messages.py` (`MessageCompactionOut`) |
 | Column | `messages.compaction`, migration `0035_message_compaction` |
-| Sidebar gauge, panel | `magenticx/agentic_ui/src/features/chat/components/ContextMeter.tsx` (rendered by `ChatSidebar`'s `contextControl`, wired in `app/WorkspaceShell.tsx`) |
+| Ring, glance, panel | `magenticx/agentic_ui/src/features/chat/components/ContextMeter.tsx`, `ContextBreakdown.tsx` (rendered in the composer's footer by `pages/ChatView.tsx`) |
 | Marker | `…/chat/components/message_parts/ConversationMarkers.tsx` (`CompactionMarker`), `ChatBody.tsx`, `block-registry.tsx` |
-| Hook | `…/chat/hooks/useConversationCompaction.ts`, `useCanHover.ts` |
+| Hook | `…/chat/hooks/useConversationCompaction.ts` |
 | Timeline | `magenticx/agentic_ui/src/features/inference/timeline.ts` (`foldCompaction`), `agui.ts` |

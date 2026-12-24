@@ -35,7 +35,7 @@ export function initialInputDraft(defs: WorkflowInputDef[]): WorkflowInputDraft 
   return Object.fromEntries(defs.map((def) => [def.name, draftValue(def)]));
 }
 
-export type BuiltRunInputs = { inputs: Record<string, unknown>; errors: WorkflowInputErrors };
+type BuiltRunInputs = { inputs: Record<string, unknown>; errors: WorkflowInputErrors };
 
 export function buildRunInputs(
   defs: WorkflowInputDef[],

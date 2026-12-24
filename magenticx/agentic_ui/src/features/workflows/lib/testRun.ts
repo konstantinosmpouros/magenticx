@@ -35,7 +35,7 @@ export function isPinnableKind(kind: string, info: WorkflowNodeKindInfo | null |
 export const MAX_PIN_BYTES = 64 * 1024;
 
 /** The UTF-8 size of `value` as JSON (what the bridge measures). */
-export function pinBytes(value: unknown): number {
+function pinBytes(value: unknown): number {
   const text = JSON.stringify(value === undefined ? null : value) ?? "null";
   return new TextEncoder().encode(text).length;
 }
@@ -46,28 +46,6 @@ export function pinSizeError(value: unknown): string | null {
   if (bytes <= MAX_PIN_BYTES) return null;
   return wt("test.pinTooLarge", { size: Math.ceil(bytes / 1024), max: 64 });
 }
-
-/** A typed pin (D7): the text as JSON, at most 64 KiB, or why not. */
-export function parsePinText(text: string): { ok: true; value: unknown } | { ok: false; message: string } {
-  if (!text.trim()) return { ok: false, message: wt("test.pinType") };
-  let value: unknown;
-  try {
-    value = JSON.parse(text);
-  } catch {
-    return { ok: false, message: wt("test.pinInvalid") };
-  }
-  const tooLarge = pinSizeError(value);
-  return tooLarge ? { ok: false, message: tooLarge } : { ok: true, value };
-}
-
-/** A value as the pin editor shows it. */
-export const pinText = (value: unknown): string => {
-  try {
-    return JSON.stringify(value === undefined ? null : value, null, 2) ?? "null";
-  } catch {
-    return "null";
-  }
-};
 
 const stringList = (value: unknown): string[] =>
   Array.isArray(value) ? value.filter((item): item is string => typeof item === "string" && Boolean(item)) : [];

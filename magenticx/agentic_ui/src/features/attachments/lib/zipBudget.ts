@@ -11,9 +11,9 @@
  */
 
 /** The most an archive may inflate to, in bytes. */
-export const MAX_INFLATED_BYTES = 400 * 1024 * 1024;
+const MAX_INFLATED_BYTES = 400 * 1024 * 1024;
 /** The most entries an archive may hold (a workbook has tens, rarely hundreds). */
-export const MAX_ZIP_ENTRIES = 5_000;
+const MAX_ZIP_ENTRIES = 5_000;
 
 const EOCD_SIGNATURE = 0x06054b50;
 const CENTRAL_SIGNATURE = 0x02014b50;

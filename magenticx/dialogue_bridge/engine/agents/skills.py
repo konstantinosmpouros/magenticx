@@ -35,7 +35,7 @@ from core.settings import settings
 from core.http.peers import peer_client
 from core.error_handling import upstream_error_handler
 
-from engine.agents.catalog import get_usable_agent
+from engine.agents.catalog import usable_agent_slug
 
 logger = get_logger(__name__)
 
@@ -71,19 +71,6 @@ def _user_agent_skill_item_url(agent_slug: str, user_id: str, skill_name: str) -
 
 def _default_timeout() -> httpx.Timeout:
     return settings.http.skills_timeout
-
-
-async def _resolve_agent_slug(user_id: str, agent_id: str) -> str:
-    """Translate the catalog UUID into the slug the agents service expects,
-    for an agent this user may use (a platform agent or their own)."""
-    agent = await get_usable_agent(None, user_id, agent_id)
-    slug = getattr(agent, "slug", None)
-    if not slug:
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Agent configuration is incomplete (missing slug).",
-        )
-    return slug
 
 
 async def search_catalogue(
@@ -632,7 +619,7 @@ async def get_user_agent_skills(
     agents by id while the agents service addresses them by slug — the one piece
     of translation this proxy still does.
     """
-    agent_slug = await _resolve_agent_slug(user_id, agent_id)
+    agent_slug = await usable_agent_slug(None, user_id, agent_id)
     timeout = _default_timeout()
     upstream_headers = internal_service_headers(get_context().get("request_id"))
     url = _user_agent_skills_url(agent_slug, user_id)
@@ -678,10 +665,9 @@ async def _proxy_skill_mutation(
     agent_id: str,
     skill_name: str,
     event_prefix: str,
-    enabled: bool,
 ) -> None:
     """Shared PUT / DELETE proxy logic — both endpoints differ only in HTTP verb."""
-    agent_slug = await _resolve_agent_slug(user_id, agent_id)
+    agent_slug = await usable_agent_slug(None, user_id, agent_id)
     url = _user_agent_skill_item_url(agent_slug, user_id, skill_name)
     timeout = _default_timeout()
     request_id = get_context().get("request_id")
@@ -743,7 +729,6 @@ async def enable_user_agent_skill(
         agent_id=agent_id,
         skill_name=skill_name,
         event_prefix="user_agent_skill_enable",
-        enabled=True,
     )
 
 
@@ -757,5 +742,4 @@ async def disable_user_agent_skill(
         agent_id=agent_id,
         skill_name=skill_name,
         event_prefix="user_agent_skill_disable",
-        enabled=False,
     )

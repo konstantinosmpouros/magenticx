@@ -27,8 +27,8 @@ from core.settings import settings
 from harness.models import default_effort, supported_efforts
 from harness.models.slots import ModelSlot
 from harness.tools.approval_policy import category_from_hints
-from harness.tools.builtins import BUILTIN_TOOLS, resolve_availability
-from harness.tools.registry import NATIVE_TOOLS, native_hitl_defaults
+from harness.tools.builtins import BUILTIN_TOOLS, builtin_hitl_defaults, resolve_availability
+from harness.tools.registry import NATIVE_TOOLS
 from schema import AgentModelResponse, AgentToolRow
 from utils.agents import resolve_agent_definition
 from utils.mcp_tools import build_tool_cache_key
@@ -61,7 +61,7 @@ def baseline_gates(definition) -> Set[str]:
     Read from the agent *class*, never a built instance — building one needs a
     model and the full mount stack.
     """
-    gates = set(native_hitl_defaults())
+    gates = set(builtin_hitl_defaults())
     cls = getattr(definition, "cls", None)
     if cls is not None:
         gates.update(n for n, on in (getattr(cls, "hitl_gates", None) or {}).items() if on)

@@ -8,9 +8,8 @@ request config into ``self.context`` — so it can never write into another
 Writes a row in ``agent_memories`` (``harness/memory/``). There is no file I/O:
 ``/memories/`` is a virtual route over that table, so the entry the agent reads
 back and the ``AGENTS.md`` index it always sees are both served from the row.
-The index in particular is *derived*, which is why this tool no longer maintains
-it — the old version wrote the entry and patched the index, and the two could
-disagree.
+The index in particular is *derived*, so this tool writes only the entry and the
+two cannot disagree.
 
 Idempotent by name: re-saving the same name updates in place. That is not a
 convenience — LangGraph checkpoints at super-step boundaries, so a node re-entered

@@ -181,11 +181,11 @@ def test_a_user_agent_prompt_reference_is_checked_at_every_depth(agents_service,
     ).model_dump()
     payload["prompt"] = "./AGENT.md"
     files = [schema.AgentFile(path="AGENT.md", content="x"), schema.AgentFile(path="subagents/researcher.md", content="x")]
-    spec, errors = user_agents.validate_write(
-        "u1", payload, files, reserved_slugs=frozenset(), known_skills=frozenset()
+    spec, issues = user_agents.validate_definition(
+        payload, files, reserved_slugs=frozenset(), known_skills=frozenset()
     )
     assert spec is None
-    assert errors == [
+    assert user_agents.errors_of(issues) == [
         "The sub-agent 'researcher > checker' prompt points at 'subagents/checker.md', "
         "which is not among the uploaded files."
     ]
@@ -203,11 +203,11 @@ def test_a_user_agent_prompt_is_at_most_64_kib_at_every_depth(agents_service, sp
         schema.AgentFile(path="subagents/researcher.md", content="x" * (64 * 1024 + 1)),
         schema.AgentFile(path="guides/long.md", content="x" * (200 * 1024)),
     ]
-    spec, errors = user_agents.validate_write(
-        "u1", payload, files, reserved_slugs=frozenset(), known_skills=frozenset()
+    spec, issues = user_agents.validate_definition(
+        payload, files, reserved_slugs=frozenset(), known_skills=frozenset()
     )
     assert spec is None
-    assert errors == [
+    assert user_agents.errors_of(issues) == [
         "The sub-agent 'researcher' prompt is over 64 KiB; move reference material into a file of its own."
     ]
 

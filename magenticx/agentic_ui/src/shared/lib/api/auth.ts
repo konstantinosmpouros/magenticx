@@ -21,7 +21,7 @@ import { i18n } from "../i18n";
 
 // Get current session info (used for session restoration and auth checks). A 401
 // here is an expected "not signed in" answer, not an event-worthy expiry.
-export async function getSessionMe(): Promise<AuthResponse> {
+async function getSessionMe(): Promise<AuthResponse> {
   const data = await requestJson(`${AUTH_BASE_PATH}/session`, {
     emitOn401: false,
     // restoreSession() owns the 401→refresh fallback here; don't double-refresh.

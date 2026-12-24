@@ -13,6 +13,7 @@ import {
 import { toastError } from "@/shared/lib/toast";
 import type {
   CustomSkillCreatePayload,
+  ToastFn,
   UserAgentSkillSelection,
   UserSkill,
   UserSkillDetail,
@@ -32,14 +33,7 @@ import type {
 //
 // The hook does not own the catalogue: that is a server-side search the
 // Skills tab runs itself (useCatalogueSearch).
-type ToastFn = (opts: {
-  title: string;
-  description?: string;
-  variant?: string;
-  duration?: number;
-}) => void;
-
-export type SkillsHandlers = {
+type SkillsHandlers = {
   // Per-(user, agent) selection
   selections: UserAgentSkillSelection;
   isLoading: (agentId: string) => boolean;
@@ -49,7 +43,6 @@ export type SkillsHandlers = {
 
   // User pool ("My skills")
   mySkills: UserSkill[];
-  setMySkills: React.Dispatch<React.SetStateAction<UserSkill[]>>;
   loadingMySkills: boolean;
   refreshMySkills: () => Promise<void>;
   /** Resolves true when the skill landed in the pool, false when it did not. */
@@ -61,11 +54,6 @@ export type SkillsHandlers = {
   skillDetail: Record<string, UserSkillDetail>;
   loadingSkillDetail: (skillName: string) => boolean;
   ensureSkillDetail: (skillName: string) => Promise<void>;
-
-  // Cascade hook for callers that need to mirror server-side cascade locally
-  // (e.g. remove an assignment-cache entry when the underlying skill is
-  // dropped from the pool).
-  pruneSkillFromAssignments: (skillName: string) => void;
 };
 
 type SkillsCtx = {
@@ -416,7 +404,6 @@ export function useSkills(ctx: SkillsCtx): SkillsHandlers {
     toggleSkill,
     isToggling,
     mySkills,
-    setMySkills,
     loadingMySkills,
     refreshMySkills,
     addRemoteToPool,
@@ -425,6 +412,5 @@ export function useSkills(ctx: SkillsCtx): SkillsHandlers {
     skillDetail,
     loadingSkillDetail,
     ensureSkillDetail,
-    pruneSkillFromAssignments,
   };
 }

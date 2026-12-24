@@ -102,7 +102,7 @@ The list is the cached platform agents plus the caller's own agents (read per re
 
 ### Frontend: icon mapping and state
 
-`getAgents()` in `api.ts` maps each response item to the frontend `Agent` type. The critical transformation is `icon`: the backend sends a Lucide icon name string — kebab-case (`"brain-circuit"`) for agents saved from the full-set icon picker, PascalCase (`"BrainCircuit"`) for platform agents and older ones; the frontend calls `mapIcon()` to resolve it to the actual React component. The most used icons are drawn at once; any other is fetched as its own chunk on first draw (`shared/lib/lucideIcons.ts`, over lucide-react's `dynamicIconImports`), so the full set never joins the first download. This is why the frontend `Agent` type holds a `LucideIcon` component reference rather than a string.
+`getAgents()` in `shared/lib/api/agents.ts` maps each response item to the frontend `Agent` type. The critical transformation is `icon`: the backend sends a Lucide icon name string — kebab-case (`"brain-circuit"`) for agents saved from the full-set icon picker, PascalCase (`"BrainCircuit"`) for platform agents and older ones; the frontend calls `mapIcon()` to resolve it to the actual React component. The most used icons are drawn at once; any other is fetched as its own chunk on first draw (`shared/lib/lucideIcons.ts`, over lucide-react's `dynamicIconImports`), so the full set never joins the first download. This is why the frontend `Agent` type holds a `LucideIcon` component reference rather than a string.
 
 ```typescript
 type Agent = {
@@ -154,7 +154,7 @@ Since plan 46 the Plugins page's list comes from the **bridge**: `GET /v1/plugin
 
 | Part | Source |
 | --- | --- |
-| `catalogue` | `chat_db.mcp_catalogue_entries` (enabled rows), each with `added` for the entries the user already has. Seeded and changed only by migrations (`0059`: the vendor remote servers GitHub, Notion, Linear, Atlassian, Sentry and Stripe) |
+| `catalogue` | `chat_db.mcp_catalogue_entries` (enabled rows), each with `added` for the entries the user already has. Seeded and changed only by migrations (`0059`, `0062`, `0076`, `0088`) |
 | `servers` | the user's rows of `chat_db.user_mcp_servers` (catalogue picks and their own `r-…` servers), joined with the catalogue. A vendor or custom server's tools come from the row's stored, sanitised tool snapshot |
 | `secrets_window` | whether this session is inside the fresh-sign-in window ([authentication-and-session.md](authentication-and-session.md)) |
 
@@ -166,12 +166,10 @@ An agent's **Tools** tab (`GET /v1/agents/{userId}/{agentId}/tools`) lists the a
 
 | Kind | Where | Changed by |
 | --- | --- | --- |
-| Vendor remote (GitHub, Notion, Linear, Atlassian, Sentry, Stripe) | `mcp_catalogue_entries` rows with `kind = 'vendor_remote'` (URL, `auth_type`, `oauth` registration order and scopes) | a reviewed migration (`0059`) |
+| Vendor remote (GitHub, Notion, Tavily, Gmail, …) | `mcp_catalogue_entries` rows with `kind = 'vendor_remote'` (URL, `auth_type`, `oauth` registration order and scopes) | a reviewed migration |
 | A user's own server | that user's `user_mcp_servers` row (`kind = 'remote'`, id `r-<slug>`) | the user, in Plugins |
 
-There are no built-in MCP servers and the platform holds no MCP keys: nothing is registered in the agents service. A user who wants Tavily adds it as their own server with their own key, or picks it from the catalogue if the catalogue lists it.
-
-The retired Docker MCP Gateway sibling (docker-in-docker, its `mcp_catalog.yaml` and `mcp_secret.env`) no longer serves any tool. arXiv was dropped with it: migration `0058` deleted its `user_mcp_servers` rows and every `arxiv/…` tool pref. A user who wants arXiv adds a remote arXiv server as their own.
+There are no built-in MCP servers and the platform holds no MCP keys: nothing is registered in the agents service. A user who wants Tavily picks it from the catalogue and adds their own key.
 
 ---
 
@@ -320,7 +318,7 @@ Edit, retry, and shared conversation continuation use the same `/start` endpoint
 
 - **Tool enablement is not in the request path at all.** No `enabledTools` list is computed by the frontend or sent to the bridge; the agents service resolves an agent's tools from its `agent.yaml` declaration minus the per-(user, agent) disabled set. Each run filters the declared tools against what its own MCP sessions serve (one session per server of the run's bundle, [mcp-servers.md](mcp-servers.md)): a declared tool no session serves is dropped (`agent_tools_missing`), a server that cannot be opened costs only its own tools, and with MCP off the run gets no MCP tools at all and carries on with the agent's own tools — never a failed run. The catalog is not a pre-flight availability check.
 
-- **A conversation is permanently bound to an agent UUID.** The `agentId` is written to the `conversations` table at creation time and never changes. If the agent is later removed from the service and deactivated, the conversation record still references it. The inference flow will fail for that conversation until a different agent is selected.
+- **A conversation keeps the last agent used in it, not a fixed one.** `conversations.agent_id` moves with every run; each answer records its own agent (`messages.agent_id`, `agent_name`), so an answer keeps its label after that agent is gone. An agent that was deactivated cannot run: the next message needs another one ([conversation-management](conversation-management.md)).
 
 ---
 
@@ -329,10 +327,10 @@ Edit, retry, and shared conversation continuation use the same `/start` endpoint
 | Concept | File | What to look for |
 | --- | --- | --- |
 | Catalog endpoints | [magenticx/dialogue_bridge/router/agents/catalog.py](../../magenticx/dialogue_bridge/router/agents/catalog.py) | `GET /agents`, `GET /models`, `GET /builtin-tools`, `GET /{userId}/suggestions` handlers |
-| Agent sync + cache | [magenticx/dialogue_bridge/engine/agents/catalog.py](../../magenticx/dialogue_bridge/engine/agents/catalog.py) | `_AGENT_CACHE`, `get_cached_agents()`, `sync_agents_with_service()`, `prime_agent_cache()`, `get_usable_agent()` |
+| Agent sync + cache | [magenticx/dialogue_bridge/engine/agents/catalog.py](../../magenticx/dialogue_bridge/engine/agents/catalog.py) | `_AGENT_CACHE`, `get_cached_agents()`, `sync_agents_with_service()`, `prime_agent_cache()`, `get_usable_agent()`, `usable_agent_slug()` |
 | Agent DB table | [magenticx/dialogue_bridge/core/database/models.py](../../magenticx/dialogue_bridge/core/database/models.py) | `AgentTable`, `is_active` column |
 | Pydantic schemas | [magenticx/dialogue_bridge/schema/agents/catalog.py](../../magenticx/dialogue_bridge/schema/agents/catalog.py) | `AgentPublic`, `ModelChoice`, `BuiltinToolInfo` |
-| Suggestion generation | [magenticx/dialogue_bridge/engine/conversations/conversations.py](../../magenticx/dialogue_bridge/engine/conversations/conversations.py) | `generate_conversation_suggestions()` |
+| Suggestion generation | [magenticx/dialogue_bridge/engine/conversations/suggestions.py](../../magenticx/dialogue_bridge/engine/conversations/suggestions.py) | `generate_conversation_suggestions()` |
 | MCP tool keys (agents) | [magenticx/agents/utils/mcp_tools.py](../../magenticx/agents/utils/mcp_tools.py) | `build_tool_cache_key()`, `get_tool_cache_key()` |
 | Agent Tools tab rows (agents) | [magenticx/agents/utils/agent_tools.py](../../magenticx/agents/utils/agent_tools.py) | `_mcp_rows()` — the declared MCP tools only |
 | Plugins list (bridge) | [magenticx/dialogue_bridge/engine/agents/mcp_servers.py](../../magenticx/dialogue_bridge/engine/agents/mcp_servers.py) | `list_mcp_servers()`, `server_view()` |

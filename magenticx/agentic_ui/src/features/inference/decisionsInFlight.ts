@@ -27,7 +27,7 @@ export type DecisionsInFlight = ReadonlyMap<string, number>;
 
 const SEPARATOR = ":";
 
-export const decisionKey = (runId: string, interruptId: string): string =>
+const decisionKey = (runId: string, interruptId: string): string =>
   `${runId}${SEPARATOR}${interruptId}`;
 
 const keyBelongsToRun = (key: string, runId: string): boolean =>
@@ -72,7 +72,7 @@ export function isDecisionInFlight(
   return deadline !== undefined && deadline > now;
 }
 
-export type RunProgress = {
+type RunProgress = {
   runId: string;
   /** The run is still queued/running/cancelling. */
   active: boolean;

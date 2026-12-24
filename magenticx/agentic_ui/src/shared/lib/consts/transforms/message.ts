@@ -6,7 +6,7 @@ import { toDate, toOptionalDate, toOptionalNumber, toOptionalString } from "./ba
 
 // A manual compaction on an answer (plan 34), or null for anything that is not
 // one. Field-whitelisted like the rest of this module.
-export const transformCompaction = (value: unknown): MessageCompaction | null => {
+const transformCompaction = (value: unknown): MessageCompaction | null => {
   if (!value || typeof value !== "object") return null;
   const record = value as Record<string, unknown>;
   if (record.trigger !== "manual") return null;

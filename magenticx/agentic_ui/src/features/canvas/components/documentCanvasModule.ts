@@ -26,7 +26,7 @@ let loading: Promise<CanvasComponent> | null = null;
 let loaded: CanvasComponent | null = null;
 
 /** Loads the canvas chunk once (a failed load is tried again next time). */
-export function loadDocumentCanvas(): Promise<CanvasComponent> {
+function loadDocumentCanvas(): Promise<CanvasComponent> {
   loading ??= import("./DocumentCanvas").then(
     (module) => (loaded = module.default),
     (error: unknown) => {

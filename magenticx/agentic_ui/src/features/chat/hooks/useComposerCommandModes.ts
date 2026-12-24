@@ -9,7 +9,7 @@ import { useResearchMode } from "@/features/chat/hooks/useResearchMode";
 import { useWorkflowBuilder, type WorkflowBuilderMode } from "@/features/chat/hooks/useWorkflowBuilder";
 import type { CommandRef, ComposerAgentMode, ComposerModeToggle } from "@/shared/lib/types";
 
-export type ComposerCommandModes = {
+type ComposerCommandModes = {
   workflowBuilder: WorkflowBuilderMode;
   research: AgentCommandMode;
   deepResearch: AgentCommandMode;

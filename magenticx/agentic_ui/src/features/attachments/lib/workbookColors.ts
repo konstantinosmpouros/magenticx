@@ -63,7 +63,7 @@ export function hexToRgb(hex: string): Rgb {
   return [0, 2, 4].map((i) => parseInt(clean.slice(i, i + 2), 16)) as Rgb;
 }
 
-export function rgbToHex([r, g, b]: Rgb): string {
+function rgbToHex([r, g, b]: Rgb): string {
   return `#${[r, g, b].map((v) => Math.round(Math.min(255, Math.max(0, v))).toString(16).padStart(2, "0")).join("")}`;
 }
 
@@ -128,7 +128,7 @@ function channel(v: number): number {
 }
 
 /** WCAG relative luminance of an `[r, g, b]` colour. */
-export function luminance(rgb: Rgb): number {
+function luminance(rgb: Rgb): number {
   return 0.2126 * channel(rgb[0]) + 0.7152 * channel(rgb[1]) + 0.0722 * channel(rgb[2]);
 }
 

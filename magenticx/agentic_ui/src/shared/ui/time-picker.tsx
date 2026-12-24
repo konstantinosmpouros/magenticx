@@ -33,7 +33,7 @@ import { Popover, PopoverTrigger } from "@/shared/ui/popover";
 import { PickerContent, PickerTrigger } from "@/shared/ui/picker-trigger";
 import { ScrollArea } from "@/shared/ui/scroll-area";
 
-export type TimePickerProps = {
+type TimePickerProps = {
   id?: string;
   /** `"HH:MM"` (24-hour), or `""` for none. */
   value: string;

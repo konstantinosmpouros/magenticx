@@ -15,7 +15,7 @@ import type {
 import { useWorkspaceStore } from "@/shared/stores/workspaceStore";
 
 /** The query key of a user's Get started progress. */
-export const onboardingKey = (userId: string | null) => ["preferences", "onboarding", userId] as const;
+const onboardingKey = (userId: string | null) => ["preferences", "onboarding", userId] as const;
 const WRITE_KEY = ["preferences", "onboarding", "write"] as const;
 
 /**
@@ -74,16 +74,6 @@ export function useOnboarding() {
     [mutate, queryClient, key, userId],
   );
 
-  /** Hide the card (or show it again, from the profile menu). */
-  const setHidden = useCallback(
-    (hidden: boolean) => {
-      const now = queryClient.getQueryData<OnboardingState>(key);
-      if (!now || !userId || now.hidden === hidden) return;
-      mutate({ hidden });
-    },
-    [mutate, queryClient, key, userId],
-  );
-
   const state = query.data;
   return useMemo(
     () => ({
@@ -92,8 +82,7 @@ export function useOnboarding() {
       state,
       settled: state ? settledCount(state) : 0,
       settle,
-      setHidden,
     }),
-    [query.isSuccess, state, settle, setHidden],
+    [query.isSuccess, state, settle],
   );
 }

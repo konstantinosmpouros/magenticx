@@ -9,17 +9,17 @@
 import type { MCP_CATALOGUE_CATEGORIES, MCP_TEST_ERROR_CODES } from "../schemas";
 
 /** Where a server came from: a catalogue vendor, or the user's own URL. Every server is one the user added. */
-export type McpServerKind = "catalogue" | "remote";
+type McpServerKind = "catalogue" | "remote";
 
 /** How a server signs in, as the bridge derived it from what the user gave. */
-export type McpAuthType = "none" | "token" | "header" | "oauth";
+type McpAuthType = "none" | "token" | "header" | "oauth";
 
-export type McpTransport = "streamable_http" | "sse";
+type McpTransport = "streamable_http" | "sse";
 
 /** The bridge's last word on a server: tested fine, needs a sign-in, out of reach, refused, or its tools changed. */
-export type McpHealth = "unknown" | "ok" | "auth_required" | "unreachable" | "blocked" | "changed";
+type McpHealth = "unknown" | "ok" | "auth_required" | "unreachable" | "blocked" | "changed";
 
-export type McpOAuthState = "connected" | "connect_needed" | "reconnect_needed";
+type McpOAuthState = "connected" | "connect_needed" | "reconnect_needed";
 
 /** One tool a server serves, with its access as the server declares it. */
 export type McpServerTool = {
@@ -151,7 +151,7 @@ export type McpDuplicate = {
 };
 
 /** What a replace did with the server added by URL it removed. */
-export type McpReplaced = {
+type McpReplaced = {
   serverId: string;
   /** Its key now belongs to the catalogue server. */
   keyCarried: boolean;
@@ -224,7 +224,7 @@ export type McpTestResult = {
 export type McpAuthHint = "none" | "oauth" | "key";
 
 /** One `${VARIABLE}` of the `mcp.json` view and whether its value is saved. */
-export type McpConfigVariable = {
+type McpConfigVariable = {
   name: string;
   serverId: string;
   state: "saved" | "missing";

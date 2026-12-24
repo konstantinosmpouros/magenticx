@@ -30,7 +30,7 @@ import { Skeleton } from "@/shared/ui/skeleton";
 
 import { formatVersionMoment } from "../../lib/dates";
 
-export interface CanvasHistoryProps {
+interface CanvasHistoryProps {
   open: boolean;
   /** Phone layout: a bottom sheet instead of the side panel. */
   compact: boolean;

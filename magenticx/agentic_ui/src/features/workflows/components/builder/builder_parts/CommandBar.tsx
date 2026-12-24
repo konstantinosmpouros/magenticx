@@ -18,7 +18,7 @@ import { kindInfoOf } from "@/features/workflows/lib/builder/graph";
 import { KindTile } from "../../workflow_parts/KindTile";
 import { useTranslation } from "react-i18next";
 
-export type CommandBarActions = {
+type CommandBarActions = {
   addStep: () => void;
   /** Null: no more notes (the cap) or a phone. */
   addNote: (() => void) | null;

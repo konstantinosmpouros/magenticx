@@ -58,7 +58,7 @@ function blockPathOf(editor: SlateEditor, path: Path): Path {
  * (a blank line between top-level blocks, one newline between a table's
  * cells or a code block's lines), marks and links as their plain text.
  */
-export function rangeText(editor: SlateEditor, range: TRange): string {
+function rangeText(editor: SlateEditor, range: TRange): string {
   const [start, end] = RangeApi.edges(range);
   let text = "";
   let previous: Path | null = null;

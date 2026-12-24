@@ -19,7 +19,6 @@ import type { TargetAndTransition, Variants } from "framer-motion";
 export const INK = "hsl(var(--companion-ink))";
 export const CALM = "hsl(var(--companion-calm))";
 export const EYE = "hsl(var(--companion-eye))";
-export const FG = "hsl(var(--foreground))";
 export const HAT_TOP = "color-mix(in oklab, hsl(var(--companion-ink)), hsl(var(--foreground)) 16%)";
 export const HAT_LOW = "hsl(var(--companion-calm))";
 export const RIM = "hsl(var(--primary) / 0.5)";

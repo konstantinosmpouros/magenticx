@@ -10,13 +10,15 @@ Notebook experiments act as a proving ground for ideas that later move into the 
 
 ## Contents
 
-- `Agents.ipynb` - experiments with LangGraph orchestration, prompt templates, and tool routing for the OrthodoxAI, HR, and Retail agents.
-- `RAG.ipynb` - retrieval evaluations, collection curation, and sanity checks for the Chroma-backed knowledge base.
+- `Agents.ipynb` - the OpenAI API, LangChain chains and roles, and LangGraph agents (ReAct, supervisor, swarm).
+- `DeepAgents.ipynb` - deep agents with sub-agents and human approval, and the first AG-UI stream normalizer.
+- `RAG.ipynb` - Chroma collections with OpenAI and Ollama embeddings, hybrid search, and the HR-policy vector stores.
 - `STT_Analysis.ipynb` - comparisons of transcription providers (OpenAI Whisper, ElevenLabs, etc.) plus audio preparation utilities.
 - `Tools.ipynb` - prototyping of utility functions later wrapped as LangChain tools (financial data, search APIs, document processing).
-- `knowledge_base/` - curated data sources used when building RAG collections (HR policy revisions, Orthodox resources, etc.).
-- `vectorstore/` - scratch space for local Chroma indexes generated during notebook runs.
-- `logs/` - captured metrics and intermediate JSON dumps from experiments.
+- `stt.py` - `WhisperTranscriber`, the local Whisper wrapper `STT_Analysis.ipynb` uses.
+- `data/deep_agents_agui/` - recorded deep-agent streams used to build the normalizer.
+- `logs/` - transcription logs.
+- `knowledge_base/`, `vectorstore/` - source documents and local Chroma indexes; gitignored, so you create them yourself.
 - `utils.py` - helper functions shared across notebooks (audio discovery, duration calculation, theme extraction).
 
 ## Getting Started

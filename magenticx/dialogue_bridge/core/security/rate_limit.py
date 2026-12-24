@@ -83,7 +83,7 @@ def user_path_identity(request: Request) -> str:
 
 
 def _per_user(name: str, scope: str):
-    """A per-path-user limit from ``RATE_LIMIT_SETTINGS.<name>_max_attempts / _window_seconds``."""
+    """A per-path-user limit from ``settings.rate_limit.<name>_max_attempts / _window_seconds``."""
     return rate_limit(
         (getattr(settings.rate_limit, f"{name}_max_attempts"), getattr(settings.rate_limit, f"{name}_window_seconds")),
         scope=scope,

@@ -13,7 +13,7 @@ import { ValueTree } from "./ValueTree";
 import { useTranslation } from "react-i18next";
 
 /** The exact payload, pretty-printed in the chat's code style (shiki, light and dark). */
-export function RawJson({ value }: { value: unknown }) {
+function RawJson({ value }: { value: unknown }) {
   const code = React.useMemo(() => toPrettyJson(value), [value]);
   return (
     <div className="slim-scrollbar max-h-[28rem] min-w-0 overflow-auto overscroll-contain rounded-xl border border-border/60">

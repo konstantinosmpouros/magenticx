@@ -57,7 +57,7 @@ export function AutomationList({
   );
 }
 
-export type AutomationRowFrameProps = {
+type AutomationRowFrameProps = {
   kind: AutomationKind;
   index: number;
   reduceMotion: boolean;

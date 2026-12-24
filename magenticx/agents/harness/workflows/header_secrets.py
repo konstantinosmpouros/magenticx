@@ -72,18 +72,6 @@ def secret_key(node_id: str, header: str) -> str:
     return f"{node_id}:{lowered}"
 
 
-def stored_headers(spec: Mapping[str, Any]) -> list[tuple[str, str]]:
-    """Every ``(step id, header name)`` of a spec whose value is :data:`SECRET_REF`."""
-    found: list[tuple[str, str]] = []
-    for node in spec.get("nodes") or ():
-        if not isinstance(node, Mapping) or node.get("kind") != "fetch":
-            continue
-        headers = (node.get("config") or {}).get("headers") if isinstance(node.get("config"), Mapping) else None
-        if isinstance(headers, Mapping):
-            found += [(str(node.get("id")), str(name)) for name, value in headers.items() if value == SECRET_REF]
-    return found
-
-
 def scrub_spec(spec: Any, *, replacement: str = SECRET_REF) -> Any:
     """A copy of ``spec`` with every literal secret header value of a ``fetch``
     step replaced (a legacy value, from before R11); :data:`SECRET_REF` and
@@ -225,5 +213,4 @@ __all__ = [
     "resolve",
     "scrub_spec",
     "secret_key",
-    "stored_headers",
 ]

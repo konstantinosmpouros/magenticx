@@ -128,7 +128,6 @@ async def stream_blob_response(
     range_header: str | None,
     db: AsyncSession,
     disposition: str,
-    require_pdf: bool = False,
 ):
     set_context(user_id=user_id, conversation_id=conversation_id, message_id=message_id)
     request_context = get_context()
@@ -151,9 +150,6 @@ async def stream_blob_response(
     # generated chart or an edited photo can be downloaded like any file.
     if mime and mime.startswith("image/") and disposition != "attachment":
         raise HTTPException(status_code=400, detail="Images are not served by this endpoint.")
-
-    if require_pdf and mime != "application/pdf":
-        raise HTTPException(status_code=400, detail="Only PDFs are served by this preview endpoint.")
 
     if file_size is None:
         logger.error(
@@ -222,7 +218,7 @@ async def stream_blob_response(
                 served_bytes=metrics.bytes_forwarded,
                 chunk_count=metrics.chunk_count,
                 first_byte_latency_ms=metrics.first_byte_latency_ms,
-                total_stream_duration_ms=metrics.snapshot()["total_stream_duration_ms"],
+                total_stream_duration_ms=metrics.duration_ms(),
                 disposition=disposition,
             )
             if completed:

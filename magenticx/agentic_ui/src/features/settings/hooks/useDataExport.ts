@@ -13,7 +13,7 @@ import type { ExportStatus } from "@/shared/lib/types";
 //
 // After a start, the status is re-read so the row shows the cooldown.
 
-export type DataExportState = {
+type DataExportState = {
   status: ExportStatus | null;
   loading: boolean;
   /** Which export is being prepared, while its token is being minted. */

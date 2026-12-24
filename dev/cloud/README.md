@@ -26,6 +26,9 @@ or a file under git. The redirect URI to register everywhere is
 Google sends no groups, so access is by **verified** email or `@domain`. It rejects
 `prompt=login`, so a re-authentication sends `max_age` alone (`OIDC_GOOGLE_REAUTH_PROMPT=omit`).
 
+This client is for signing in to mAgenticX. The Gmail, Drive and Calendar connectors use another
+one, `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` ([connectors.md](../../docs/flows/connectors.md#setting-up-the-google-app)).
+
 ## AWS (Cognito)
 
 1. AWS console → **Cognito** → *Create user pool* → **Traditional web application**, sign-in with

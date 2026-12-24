@@ -20,10 +20,6 @@ export type ShortcutId =
 
 export type ShortcutPlatform = "mac" | "win";
 
-export type ShortcutCategory = "Workspace" | "Chat" | "Composer" | "Dismiss";
-
-export type ShortcutScope = "Global" | "Contextual" | "Composer";
-
 export type ShortcutCombo = {
   key: string;
   code?: string;
@@ -37,8 +33,6 @@ export type ShortcutDefinition = {
   id: ShortcutId;
   title: string;
   description: string;
-  category: ShortcutCategory;
-  scope: ShortcutScope;
   implementation: "global" | "local";
   allowInEditable?: boolean;
   /**
@@ -56,7 +50,6 @@ export type ShortcutDefinition = {
     mac: string;
     win: string;
   };
-  availabilityNote?: string;
 };
 
 export type ShortcutRuntimeContext = {
@@ -73,15 +66,13 @@ export type ShortcutRuntimeContext = {
 export type ShortcutActionMap = Partial<Record<ShortcutId, () => void>>;
 
 /**
- * The shortcuts as data. Their words (title, description, note) live in the
+ * The shortcuts as data. Their words (title, description) live in the
  * `common` catalogue (`lib.shortcuts.items.<id>`); `SHORTCUTS` below serves
  * them in the interface language.
  */
-const SHORTCUT_DATA: Omit<ShortcutDefinition, "title" | "description" | "availabilityNote">[] = [
+const SHORTCUT_DATA: Omit<ShortcutDefinition, "title" | "description">[] = [
   {
     id: "sidebar.toggle",
-    category: "Workspace",
-    scope: "Global",
     implementation: "global",
     allowInEditable: true,
     combos: {
@@ -98,8 +89,6 @@ const SHORTCUT_DATA: Omit<ShortcutDefinition, "title" | "description" | "availab
   },
   {
     id: "chat.new",
-    category: "Workspace",
-    scope: "Global",
     implementation: "global",
     allowInEditable: true,
     combos: {
@@ -113,8 +102,6 @@ const SHORTCUT_DATA: Omit<ShortcutDefinition, "title" | "description" | "availab
   },
   {
     id: "search.open",
-    category: "Workspace",
-    scope: "Global",
     implementation: "global",
     allowInEditable: true,
     combos: {
@@ -128,8 +115,6 @@ const SHORTCUT_DATA: Omit<ShortcutDefinition, "title" | "description" | "availab
   },
   {
     id: "profile.open",
-    category: "Workspace",
-    scope: "Global",
     implementation: "global",
     allowInEditable: true,
     combos: {
@@ -149,8 +134,6 @@ const SHORTCUT_DATA: Omit<ShortcutDefinition, "title" | "description" | "availab
   },
   {
     id: "shortcuts.open",
-    category: "Workspace",
-    scope: "Global",
     implementation: "global",
     allowInEditable: true,
     combos: {
@@ -164,8 +147,6 @@ const SHORTCUT_DATA: Omit<ShortcutDefinition, "title" | "description" | "availab
   },
   {
     id: "composer.focus",
-    category: "Chat",
-    scope: "Global",
     implementation: "global",
     allowInEditable: true,
     combos: {
@@ -179,8 +160,6 @@ const SHORTCUT_DATA: Omit<ShortcutDefinition, "title" | "description" | "availab
   },
   {
     id: "attachments.open",
-    category: "Chat",
-    scope: "Global",
     implementation: "global",
     allowInEditable: true,
     combos: {
@@ -206,8 +185,6 @@ const SHORTCUT_DATA: Omit<ShortcutDefinition, "title" | "description" | "availab
   },
   {
     id: "dictation.start",
-    category: "Chat",
-    scope: "Global",
     implementation: "global",
     allowInEditable: true,
     combos: {
@@ -221,8 +198,6 @@ const SHORTCUT_DATA: Omit<ShortcutDefinition, "title" | "description" | "availab
   },
   {
     id: "agentPicker.open",
-    category: "Chat",
-    scope: "Global",
     implementation: "global",
     allowInEditable: true,
     combos: {
@@ -236,8 +211,6 @@ const SHORTCUT_DATA: Omit<ShortcutDefinition, "title" | "description" | "availab
   },
   {
     id: "private.toggle",
-    category: "Chat",
-    scope: "Contextual",
     implementation: "global",
     allowInEditable: true,
     combos: {
@@ -259,8 +232,6 @@ const SHORTCUT_DATA: Omit<ShortcutDefinition, "title" | "description" | "availab
   // sidebar or Back.
   {
     id: "ui.escape",
-    category: "Dismiss",
-    scope: "Contextual",
     implementation: "global",
     allowInEditable: true,
     yieldsToFocusedUi: true,
@@ -275,8 +246,6 @@ const SHORTCUT_DATA: Omit<ShortcutDefinition, "title" | "description" | "availab
   },
   {
     id: "voice.mode",
-    category: "Chat",
-    scope: "Global",
     implementation: "global",
     allowInEditable: true,
     combos: {
@@ -290,8 +259,6 @@ const SHORTCUT_DATA: Omit<ShortcutDefinition, "title" | "description" | "availab
   },
   {
     id: "composer.send",
-    category: "Composer",
-    scope: "Composer",
     implementation: "local",
     combos: {
       mac: [{ key: "enter" }, { key: "enter", meta: true }],
@@ -306,8 +273,6 @@ const SHORTCUT_DATA: Omit<ShortcutDefinition, "title" | "description" | "availab
   // (ChatInputBar); with nothing to stop it falls through to "ui.escape".
   {
     id: "composer.stop",
-    category: "Composer",
-    scope: "Composer",
     implementation: "local",
     combos: {
       mac: [{ key: "escape" }],
@@ -320,8 +285,6 @@ const SHORTCUT_DATA: Omit<ShortcutDefinition, "title" | "description" | "availab
   },
   {
     id: "composer.newline",
-    category: "Composer",
-    scope: "Composer",
     implementation: "local",
     combos: {
       mac: [{ key: "enter", shift: true }],
@@ -334,8 +297,6 @@ const SHORTCUT_DATA: Omit<ShortcutDefinition, "title" | "description" | "availab
   },
   {
     id: "composer.approvalMode",
-    category: "Composer",
-    scope: "Composer",
     implementation: "local",
     combos: {
       mac: [{ key: "tab", shift: true }],
@@ -348,29 +309,15 @@ const SHORTCUT_DATA: Omit<ShortcutDefinition, "title" | "description" | "availab
   },
 ];
 
-/** The notes some shortcuts carry, by id: their catalogue keys. */
-const SHORTCUT_NOTES: Partial<Record<ShortcutId, () => string>> = {
-  "sidebar.toggle": () => i18n.t("common:lib.shortcuts.items.sidebar.toggle.note"),
-  "attachments.open": () => i18n.t("common:lib.shortcuts.items.attachments.open.note"),
-  "private.toggle": () => i18n.t("common:lib.shortcuts.items.private.toggle.note"),
-};
-
-export const SHORTCUTS: ShortcutDefinition[] = SHORTCUT_DATA.map((definition) => {
-  const note = SHORTCUT_NOTES[definition.id];
-  const translated: ShortcutDefinition = {
-    ...definition,
-    get title() {
-      return i18n.t(`common:lib.shortcuts.items.${definition.id}.title`);
-    },
-    get description() {
-      return i18n.t(`common:lib.shortcuts.items.${definition.id}.description`);
-    },
-  };
-  if (note) {
-    Object.defineProperty(translated, "availabilityNote", { enumerable: true, get: note });
-  }
-  return translated;
-});
+export const SHORTCUTS: ShortcutDefinition[] = SHORTCUT_DATA.map((definition) => ({
+  ...definition,
+  get title() {
+    return i18n.t(`common:lib.shortcuts.items.${definition.id}.title`);
+  },
+  get description() {
+    return i18n.t(`common:lib.shortcuts.items.${definition.id}.description`);
+  },
+}));
 
 export function detectShortcutPlatform(): ShortcutPlatform {
   if (typeof navigator === "undefined") {

@@ -183,5 +183,3 @@ export function useDraftAutosave({
     stop,
   };
 }
-
-export type DraftAutosave = ReturnType<typeof useDraftAutosave>;

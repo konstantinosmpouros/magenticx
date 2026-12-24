@@ -442,7 +442,6 @@ services:
       # MCP test connection and OAuth (plan 46) go out through the egress proxy
       # only (mcp_net); bridge_egress stays for Entra and KMS.
       - MCP_GATEWAY_URL=http://mcp_gateway:4750
-      # The admin's endpoints (plan 47), the same JSON the agents service reads.
     secrets:
       - trusted_proxy_secret
       - internal_service_secret

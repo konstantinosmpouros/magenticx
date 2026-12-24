@@ -5,10 +5,10 @@ import { edgeIdAt, isOnCanvas } from "@/features/workflows/lib/builder/canvasTar
 import { useLongPress } from "./useLongPress";
 
 /** A step being carried from the picker: its kind and where the pointer is (client px). */
-export type StepCarry = { kind: string; x: number; y: number };
+type StepCarry = { kind: string; x: number; y: number };
 
 /** Where a carried step was let go: on an edge (insert), on the canvas, or neither (dropped nowhere). */
-export type StepDrop = { kind: string; x: number; y: number; edgeId: string | null; onCanvas: boolean };
+type StepDrop = { kind: string; x: number; y: number; edgeId: string | null; onCanvas: boolean };
 
 /**
  * Dragging a step from the picker onto the canvas, with a mouse or a finger,
@@ -17,8 +17,7 @@ export type StepDrop = { kind: string; x: number; y: number; edgeId: string | nu
  * first holds still for the long press (so the list still scrolls), then the
  * step follows it and the page stops scrolling. While it is carried the edge
  * under the pointer is reported (`onHoverEdge`, the canvas highlights it);
- * letting go reports the drop. A click after a drag is swallowed, so the
- * drop does not also add the step by click.
+ * letting go reports the drop.
  */
 export function useStepDrag({
   onLift,
@@ -33,7 +32,6 @@ export function useStepDrag({
   const [carry, setCarry] = React.useState<StepCarry | null>(null);
   const handlers = React.useRef({ onLift, onHoverEdge, onDrop });
   handlers.current = { onLift, onHoverEdge, onDrop };
-  const swallowClick = React.useRef(false);
   const stop = React.useRef<(() => void) | null>(null);
 
   /** Carry `kind` with this pointer until it is let go. */
@@ -59,10 +57,6 @@ export function useStepDrag({
       setCarry(null);
       handlers.current.onHoverEdge(null);
       if (!event) return;
-      swallowClick.current = true;
-      window.setTimeout(() => {
-        swallowClick.current = false;
-      }, 0);
       const element = at(event);
       handlers.current.onDrop({
         kind,
@@ -133,8 +127,5 @@ export function useStepDrag({
     [lift, longPress],
   );
 
-  /** Whether a click on a row should be ignored (it ended a drag). */
-  const clickIsDrop = React.useCallback(() => swallowClick.current, []);
-
-  return { carry, onPointerDown, clickIsDrop };
+  return { carry, onPointerDown };
 }

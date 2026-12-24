@@ -22,7 +22,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.auth.session import AuthUser, require_csrf_protection
 from core.database import get_db
-from core.logging import get_logger, set_context
+from core.logging import set_context
 from core.security.rate_limit import agent_import_rate_limit, agent_trial_rate_limit
 from schema import (
     AgentPublic,
@@ -57,7 +57,6 @@ from engine.agents.user_agents import (
 )
 
 router = APIRouter()
-logger = get_logger(__name__)
 
 
 @router.get(

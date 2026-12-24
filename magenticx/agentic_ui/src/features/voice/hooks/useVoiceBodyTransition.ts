@@ -24,8 +24,8 @@ type UseVoiceBodyTransitionOptions = {
  * of derived state that must not be flipped independently, which is why they all
  * live here rather than beside their consumers.
  *
- * Extracted from ChatPage: as inline state it could only be exercised by
- * rendering the whole workspace, so the enter/exit staging had no test at all.
+ * A hook of its own so the enter/exit staging can be tested without rendering
+ * the whole workspace.
  */
 export function useVoiceBodyTransition({
   voiceActive,

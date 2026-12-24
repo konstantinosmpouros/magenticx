@@ -1,10 +1,10 @@
 import * as React from "react";
 
 /** How a resizable side panel sits in its area. */
-export type ResizablePanelLayout = "docked" | "drawer";
+type ResizablePanelLayout = "docked" | "drawer";
 
 /** The sizing rules of one resizable side panel. */
-export interface ResizablePanelOptions {
+interface ResizablePanelOptions {
   /** localStorage key the dragged width is remembered under, on this device. */
   storageKey: string;
   /** The panel's narrowest and widest docked width, in px. */

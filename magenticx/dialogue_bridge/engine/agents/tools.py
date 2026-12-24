@@ -17,7 +17,7 @@ from core.security.internal_trust import internal_service_headers
 from core.error_handling import upstream_error_handler
 from schema import AgentModelResponse
 from engine.agents.service_urls import AGENTS_SERVICE_URL
-from engine.agents.catalog import get_usable_agent
+from engine.agents.catalog import usable_agent_slug
 from engine.agents import connector_profiles, mcp_registry
 from engine.agents.mcp_servers import filter_tool_rows, installed_server_ids
 
@@ -27,7 +27,7 @@ logger = get_logger(__name__)
 async def _memory_prefs(db: AsyncSession, user_id: str) -> Dict[str, str]:
     """The two preference flags that decide whether the memory builtins exist.
 
-    The agents service cannot see them β€” they live here β€” so they are passed on
+    The agents service cannot see them — they live here — so they are passed on
     the catalog request rather than guessed at on the far side.
     """
     row = (
@@ -46,27 +46,14 @@ def _agent_tools_url(user_id: str, agent_slug: str) -> str:
     return f"{base}/agents/{user_id}/{agent_slug}/tools"
 
 
-async def _resolve_agent_slug(db: AsyncSession, user_id: str, agent_id: str) -> str:
-    """Translate the catalog agent id (what the UI holds) into the slug the
-    agents-service registry is keyed by, for an agent this user may use."""
-    agent = await get_usable_agent(db, user_id, agent_id)
-    slug = getattr(agent, "slug", None)
-    if not slug:
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Agent configuration is incomplete (missing slug).",
-        )
-    return slug
-
-
 async def fetch_agent_tools(
     db: AsyncSession, user_id: str, agent_id: str
 ) -> Dict[str, Any]:
     """The tools this agent can use, with the user's overrides applied.
 
     Split ownership, deliberately: the agents service still answers *which tools
-    exist* β€” the manifest, the MCP catalogue, whether the agent declared each one
-    β€” because only it can see them. The user's on/off choices come from
+    exist* — the manifest, the MCP catalogue, whether the agent declared each one
+    — because only it can see them. The user's on/off choices come from
     ``chat_db`` and are overlaid here, so a slow agents service can no longer
     make a user's settings look reset. The tools of an MCP server the user has
     not installed are left out unless the agent declares them (plan 39 B3, Q6;
@@ -75,7 +62,7 @@ async def fetch_agent_tools(
     ``agent_id`` is the catalog id from the UI, resolved here to the slug the
     agents registry and the override rows both key on.
     """
-    slug = await _resolve_agent_slug(db, user_id, agent_id)
+    slug = await usable_agent_slug(db, user_id, agent_id)
     payload = await _fetch_tool_manifest(db, user_id, slug)
     disabled, enabled, approvals = await agent_tool_prefs.read_prefs(db, user_id, slug)
     payload["tools"] = agent_tool_prefs.apply_to_rows(
@@ -228,7 +215,7 @@ async def fetch_agent_model(db: AsyncSession, user_id: str, agent_id: str) -> Ag
     as a platform agent first, then as this user's own. The caller validates
     the body against ``schema.AgentModelResponse``.
     """
-    slug = await _resolve_agent_slug(db, user_id, agent_id)
+    slug = await usable_agent_slug(db, user_id, agent_id)
     timeout = settings.http.agents_timeout
     upstream_headers = internal_service_headers(get_context().get("request_id"))
     url = _agent_model_url(user_id, slug)
@@ -281,11 +268,11 @@ async def fetch_agent_model(db: AsyncSession, user_id: str, agent_id: str) -> Ag
 async def _write_and_refresh(db: AsyncSession, user_id: str, agent_id: str, tool_key: str, write):
     """Locate the row, let ``write`` record the choice, return refreshed rows.
 
-    Both setters share this because the sequence β€” resolve the slug, read the
-    manifest to learn what the tool *is*, write, re-overlay β€” is the same, and
+    Both setters share this because the sequence — resolve the slug, read the
+    manifest to learn what the tool *is*, write, re-overlay — is the same, and
     only the decision in the middle differs.
     """
-    slug = await _resolve_agent_slug(db, user_id, agent_id)
+    slug = await usable_agent_slug(db, user_id, agent_id)
     current = await fetch_agent_tools(db, user_id, agent_id)
     row = next(
         (r for r in (current.get("tools") or []) if str(r.get("key")) == tool_key),
@@ -351,7 +338,7 @@ async def set_agent_tools_enabled(
     which is all ``set_enabled`` needs to decide whether the choice is an
     override or a return to the default.
     """
-    slug = await _resolve_agent_slug(db, user_id, agent_id)
+    slug = await usable_agent_slug(db, user_id, agent_id)
     manifest = await _fetch_tool_manifest(db, user_id, slug)
     rows = {str(r.get("key")): r for r in (manifest.get("tools") or [])}
 
@@ -435,7 +422,7 @@ async def set_agent_tool_approvals(
     rows *before* the user's choices are applied, so a choice that matches the
     agent's default stores nothing.
     """
-    slug = await _resolve_agent_slug(db, user_id, agent_id)
+    slug = await usable_agent_slug(db, user_id, agent_id)
     manifest = await _fetch_tool_manifest(db, user_id, slug)
     rows = {str(r.get("key")): r for r in (manifest.get("tools") or [])}
 

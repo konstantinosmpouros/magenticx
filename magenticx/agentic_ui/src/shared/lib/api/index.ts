@@ -118,7 +118,7 @@ export {
   getUsageAgents,
   getUsageAgent,
 } from "./usage";
-export type { UsageRange, UsageConversationSort, UsageAgentKindFilter } from "./usage";
+export type { UsageRange, UsageConversationSort } from "./usage";
 
 export {
   getConversations,
@@ -127,7 +127,6 @@ export {
   deleteConversation,
   archiveConversation,
   unarchiveConversation,
-  getPinnedConversations,
   getSidebarConversations,
   setConversationPinned,
   saveConversation,
@@ -160,7 +159,6 @@ export {
   fetchDocxPreviewToken,
   listUserFiles,
 } from "./attachments";
-export type { ListUserFilesParams } from "./attachments";
 
 export {
   generateMessageReadAloudAudio,

@@ -50,7 +50,7 @@ function stepArgs(argsText: string): Record<string, unknown> | null {
  * A line of markdown as it reads: no heading, quote or list markers, no
  * emphasis or code marks, links as their text, no table pipes.
  */
-export function readableLine(line: string): string {
+function readableLine(line: string): string {
   return line
     .replace(/^\s{0,3}(#{1,6}\s+|>\s?)+/, "")
     .replace(/^\s*([-*+]|\d+[.)])\s+(\[[ xX]\]\s+)?/, "")

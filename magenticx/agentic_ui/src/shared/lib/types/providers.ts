@@ -11,12 +11,8 @@ import type { ModelSlotReason, PROVIDER_BLOCK_CODES, ProviderState } from "../sc
 export type {
   AgentModelChoice,
   AgentModelSlot,
-  ContextSource,
   CustomServerModel,
   EmbeddingModelChoice,
-  EmbeddingModelGroup,
-  EmbeddingModelOption,
-  EmbeddingModelState,
   ModelSlotReason,
   Provider,
   ProviderModel,
@@ -25,7 +21,7 @@ export type {
 } from "../schemas";
 
 /** Why a run was refused before it started (409 / 428 on a model-backed route). */
-export type ProviderBlockCode = (typeof PROVIDER_BLOCK_CODES)[number];
+type ProviderBlockCode = (typeof PROVIDER_BLOCK_CODES)[number];
 
 /**
  * A run (or a trial) that cannot start because a provider its models need is
@@ -51,7 +47,7 @@ export type ProviderBlockCopy = { title: string; description: string; providers:
  * shows beside the name — its context window and whether it reasons, or, for
  * an embedding model, the length of its vectors.
  */
-export type ModelPickerModel = {
+type ModelPickerModel = {
   spec: string;
   name: string;
   contextWindow?: number | null;

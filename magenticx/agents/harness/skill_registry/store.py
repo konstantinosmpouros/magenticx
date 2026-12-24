@@ -15,15 +15,14 @@ opens it. Keeping them in this service's own database makes the hot path a local
 read and leaves the rare path as the HTTP call the bridge already makes — the
 exact shape ``/memories/`` has, mirrored rather than reinvented.
 
-**This store is also the resolver.** A pool entry is one of two kinds and only
-one of them has rows here:
+**This store is also the resolver.** A pool entry is one of three kinds and only
+one of them keeps its files in rows of its own:
 
 * ``custom`` — the user authored it; the bytes are in ``skill_files``.
 * ``global`` — **legacy**: a *reference* into the bundled catalogue plan 30
   deleted from the image. No rows, no copy; reads are still served from
   ``global/skills/<category>/<name>/`` on the volume so an entry a user holds
   keeps working until it is pruned. Nothing creates one any more.
-
 * ``remote`` — added from a remote source (plan 30). Also a pointer, into a
   **shared, immutable** copy in ``remote_skill_files`` keyed by the skill's
   content, so a skill a hundred users add is stored once and never changes

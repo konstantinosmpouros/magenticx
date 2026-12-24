@@ -34,6 +34,7 @@ import type {
   ConversationChannelFrame,
   InferenceRun,
   QueuedMessage,
+  ToastFn,
 } from "@/shared/lib/types";
 import {
   applyTaskFrame,
@@ -45,13 +46,6 @@ import {
   requestTaskStop,
   STOP_GRACE_MS,
 } from "./taskTree";
-
-type ToastFn = (opts: {
-  title: string;
-  description?: string;
-  variant?: string;
-  duration?: number;
-}) => void;
 
 type UseBackgroundTasksOptions = {
   userId: string | null;

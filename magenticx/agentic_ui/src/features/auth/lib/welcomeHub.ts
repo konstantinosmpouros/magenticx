@@ -12,7 +12,7 @@
 export type HubPoint = { x: number; y: number };
 
 /** One star's place: its centre, and how wide its label column under it may be. */
-export type HubNode = HubPoint & { width: number };
+type HubNode = HubPoint & { width: number };
 
 /** The constellation laid out for one window width. */
 export type HubLayout = {
@@ -29,7 +29,7 @@ const DESIGN_WIDTH = 1280;
 /** A star's radius (the star is 50px round). */
 export const STAR_RADIUS = 25;
 /** The gap between a star and the label under it. */
-export const LABEL_GAP = 10;
+const LABEL_GAP = 10;
 /** A label column's widest (the mock-up's node). */
 const LABEL_MAX = 230;
 /** The space kept between two labels side by side on the bottom row. */
@@ -66,7 +66,7 @@ const DETAIL_BETWEEN = 4;
 const GLOW_ROOM = 14;
 
 /** A star's text, as far as its room goes: its one line and the lines it unfolds. */
-export type HubText = { line: string; lines: string[]; quoted?: boolean };
+type HubText = { line: string; lines: string[]; quoted?: boolean };
 
 /**
  * The stars in landing order, at full size: Omni upper left, your agents &
@@ -83,7 +83,7 @@ const SPOTS: (HubPoint & { bottom?: boolean; under?: number })[] = [
 ];
 
 /** The scale for a window this wide: 1 from the mock-up's 1280px up, smaller below it. */
-export function hubScale(viewportWidth: number): number {
+function hubScale(viewportWidth: number): number {
   return Math.min(1, viewportWidth / DESIGN_WIDTH);
 }
 
@@ -152,7 +152,7 @@ export function hubLayout(viewportWidth: number, petSize: number, texts: HubText
 }
 
 /** Below this window width the chapter is a column instead (a phone). */
-export const HUB_MIN_VIEWPORT = 640;
+const HUB_MIN_VIEWPORT = 640;
 
 /**
  * Where the story pins its pet: one spot for every chapter, so the pet never
@@ -168,7 +168,7 @@ export const HUB_MIN_VIEWPORT = 640;
  * lay out around the same spot. On a phone the pet sits at the top centre
  * and everything runs below it.
  */
-export type StoryStage = {
+type StoryStage = {
   /** The pet's centre, from the top of the story's scroll area (px). */
   petY: number;
   /** The story's least height: the window's, or what the constellation needs. */
@@ -182,12 +182,12 @@ export type StoryStage = {
 const TITLE_TOP = 48;
 const TITLE_HEIGHT = 81;
 /** The title band: the title and a gap under it. */
-export const TITLE_BAND = TITLE_TOP + TITLE_HEIGHT + 12;
+const TITLE_BAND = TITLE_TOP + TITLE_HEIGHT + 12;
 /** The last chapter's foot: the hint and the button, held this far off the bottom (over the dots). */
 const FOOT_HEIGHT = 78;
 const FOOT_BOTTOM = 44;
 /** The foot band: the foot, the dots under it and a gap over it (clear of an unfolded bottom star). */
-export const FOOT_BAND = FOOT_BOTTOM + FOOT_HEIGHT + 24;
+const FOOT_BAND = FOOT_BOTTOM + FOOT_HEIGHT + 24;
 /** The most room kept between the constellation and the title over it, or the hint under it. */
 const MAX_GAP = 112;
 /** On a phone: the pet's top edge (clear of "Skip intro"). */

@@ -5,7 +5,6 @@ import { Button } from "@/shared/ui/button";
 import { Skeleton } from "@/shared/ui/skeleton";
 import { cn } from "@/shared/lib/utils";
 import { TOUCH_HIT } from "@/features/plugins/lib/styles";
-import { PluginsList } from "../plugins_parts/PluginsList";
 
 /**
  * The MCP servers tab's non-list states: the first load (skeleton rows in the
@@ -13,26 +12,6 @@ import { PluginsList } from "../plugins_parts/PluginsList";
  * (with Try again; never the raw backend text), and no servers yet (with the
  * one action that fixes it).
  */
-
-export function McpServersSkeleton() {
-  const { t } = useTranslation("plugins");
-  return (
-    <div aria-busy="true" aria-label={t("states.loadingServers")}>
-      <PluginsList label={t("states.servers")}>
-        {[0, 1].map((row) => (
-          <li key={row} className="flex items-center gap-3 px-5 py-4">
-            <Skeleton className="h-9 w-9 shrink-0 rounded-[10px]" />
-            <div className="min-w-0 flex-1 space-y-2">
-              <Skeleton className="h-3.5 w-36" />
-              <Skeleton className="h-3 w-2/3" />
-            </div>
-            <Skeleton className="h-5 w-9 shrink-0 rounded-full" />
-          </li>
-        ))}
-      </PluginsList>
-    </div>
-  );
-}
 
 /** The JSON view's first load: a code block's shape. */
 export function McpJsonSkeleton() {

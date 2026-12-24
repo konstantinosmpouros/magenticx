@@ -17,7 +17,7 @@ const PAD_X_PX = 4;
 type Rgb = [number, number, number];
 
 /** The fill a cell is drawn with on this surface (see `fillOnSurface`), if any. */
-export function cellFill(style: SheetCellStyle | undefined, surface: Rgb | null) {
+function cellFill(style: SheetCellStyle | undefined, surface: Rgb | null) {
   return style?.fill && style.fill !== "surface" ? fillOnSurface(style.fill, surface) : undefined;
 }
 

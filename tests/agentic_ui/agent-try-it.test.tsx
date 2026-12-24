@@ -129,10 +129,8 @@ const detail = {
 
 const userAgents = (over: Partial<UserAgentsHandlers> = {}): UserAgentsHandlers => ({
   myAgents: [],
-  loadingMyAgents: false,
   refreshMyAgents: vi.fn(async () => {}),
   getAgentDefinition: vi.fn(async () => null),
-  validateAgent: vi.fn(async () => ({ valid: true, errors: [], issues: [] })),
   createAgent: vi.fn(async () => saved),
   updateAgent: vi.fn(async () => saved),
   deleteAgent: vi.fn(async () => true),

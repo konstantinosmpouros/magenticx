@@ -23,11 +23,9 @@ from langchain.agents.middleware.types import AgentMiddleware, ToolCallRequest
 from langchain_core.messages import ToolMessage
 from langgraph.types import Command
 
-from core.logging import get_logger
 from harness.middlewares.sources import SOURCES_KEY
 from harness.tools.deep_research.session import ResearchSession, gathering_kind
 
-logger = get_logger(__name__)
 
 #: deepagents' file tools that change the report (their path argument is ``file_path``).
 _WRITE_TOOLS = frozenset({"write_file", "edit_file"})

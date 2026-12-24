@@ -528,9 +528,6 @@ class AgentMemoryStore(BaseStore):
             row = await cur.fetchone()
         return int(row["n"]) if row else 0
 
-    async def pairs_with_memory(self) -> list[tuple[str, str]]:
-        return [tuple(ns) for ns in await self._list_namespaces(ListNamespacesOp(()))]  # type: ignore[arg-type]
-
 
 # ---------------------------------------------------------------------------
 # helpers

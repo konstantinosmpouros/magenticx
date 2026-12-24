@@ -572,7 +572,6 @@
     "subagents_one": "{{count}} Subagent",
     "subagents_other": "{{count}} Subagents",
     "rootAria": "{{agent}}, Hauptagent, {{subagents}}",
-    "nodeAria": "{{title}}",
     "nodeAriaStatus": "{{title}}, {{status}}",
     "withTask": "{{label}}: {{task}}",
     "answerAria": "Frage {{number}}: {{question}}, {{subagents}}",
@@ -876,8 +875,7 @@
     "back": "Zurück",
     "allowed": "Erlaubt",
     "denied": "Abgelehnt",
-    "decisionSent": "Entscheidung gesendet",
-    "receiptLine": "{{label}} · {{text}}"
+    "decisionSent": "Entscheidung gesendet"
   },
   "askUser": {
     "fallback": "Der Agent braucht noch etwas von dir, um weiterzumachen.",
@@ -956,8 +954,7 @@
     "modelCalls_other": " · {{count}} Modellaufrufe",
     "breakdown": {
       "title": "Was drin ist",
-      "tiny": "<0,1 %",
-      "note": "Die Summe ist die genaue Zählung des Anbieters; die Aufteilung ist geschätzt."
+      "tiny": "<0,1 %"
     },
     "groups": {
       "system": "System",

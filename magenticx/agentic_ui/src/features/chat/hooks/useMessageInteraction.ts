@@ -11,7 +11,7 @@ import type { ConversationDetail, EditAttachments, ThinkingState } from "@/share
 export const ROOT_BRANCH_KEY = "__root__";
 
 /** No edit open: nothing kept, nothing added. One object, so the state starts stable. */
-export const NO_EDIT_ATTACHMENTS: EditAttachments = { keptIds: [], files: [] };
+const NO_EDIT_ATTACHMENTS: EditAttachments = { keptIds: [], files: [] };
 
 type UseMessageInteractionOptions = {
   currentConversation: ConversationDetail | null;

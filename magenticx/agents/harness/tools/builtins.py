@@ -162,11 +162,6 @@ BUILTIN_TOOLS: tuple[BuiltinTool, ...] = (
 BUILTIN_BY_NAME: dict[str, BuiltinTool] = {t.name: t for t in BUILTIN_TOOLS}
 
 
-def is_builtin(name: str) -> bool:
-    """Whether ``name`` is a prebuilt tool rather than an MCP one."""
-    return name in BUILTIN_BY_NAME
-
-
 def builtin_hitl_defaults() -> dict[str, bool]:
     """Approval gates every deep agent starts with, before any user choice."""
     return {t.name: True for t in BUILTIN_TOOLS if t.hitl_default or t.locked}
@@ -243,7 +238,6 @@ __all__ = [
     "ToolCategory",
     "builtin_hitl_defaults",
     "builtin_tool_catalog",
-    "is_builtin",
     "locked_gates",
     "resolve_availability",
     "ungateable_tools",

@@ -28,10 +28,10 @@ import { wt } from "@/features/workflows/lib/i18n";
 /** One item of a list change, keyed for comparison and labelled for display. */
 export type WorkflowChangeItem = { key: string; label: string; detail?: string };
 
-export type WorkflowFieldChange = { label: string; before: string; after: string };
+type WorkflowFieldChange = { label: string; before: string; after: string };
 
 /** A step whose settings changed: which ones, before → after (shortened). */
-export type WorkflowStepChange = {
+type WorkflowStepChange = {
   id: string;
   label: string;
   kind: string;
@@ -39,7 +39,7 @@ export type WorkflowStepChange = {
 };
 
 /** The same step under a new name or a new id. */
-export type WorkflowStepRename = { id: string; from: string; to: string };
+type WorkflowStepRename = { id: string; from: string; to: string };
 
 /** One part of a changed definition ("default"), before → after. */
 export type WorkflowChangedPart = { key: string; label: string; before: string; after: string };
@@ -48,7 +48,7 @@ export type WorkflowChangedPart = { key: string; label: string; before: string; 
  * An input or variable whose definition changed, before → after (the whole
  * definition as one line), and `parts`: only what changed in it.
  */
-export type WorkflowChangedItem = {
+type WorkflowChangedItem = {
   key: string;
   label: string;
   before: string;

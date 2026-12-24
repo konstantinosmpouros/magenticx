@@ -36,7 +36,7 @@ import { safeHttpUrl } from "@/features/chat/lib/mcpToolPresentation";
 const PANE = cn("min-w-0 rounded-md bg-muted/50 text-foreground text-xs", PAYLOAD_PANE);
 
 /** An outbound link to untrusted content: http(s) only, isolated from this page. */
-export const SafeLink = ({ href, children, className }: { href: string | null; children: ReactNode; className?: string }) =>
+const SafeLink = ({ href, children, className }: { href: string | null; children: ReactNode; className?: string }) =>
   href ? (
     <a
       href={href}
@@ -65,7 +65,7 @@ const COMPACT_MARKDOWN = cn(
 );
 
 /** Markdown from the web or a third-party server: no raw HTML, no images, safe links. */
-export const UntrustedMarkdown = ({ content }: { content: string }) => (
+const UntrustedMarkdown = ({ content }: { content: string }) => (
   <div className={COMPACT_MARKDOWN}>
     <ReactMarkdown
       remarkPlugins={[remarkGfm]}
@@ -82,7 +82,7 @@ export const UntrustedMarkdown = ({ content }: { content: string }) => (
 );
 
 /** Any JSON as a readable tree: labels and values, nested lists numbered. */
-export const JsonTree = ({ value, depth = 0 }: { value: unknown; depth?: number }) => {
+const JsonTree = ({ value, depth = 0 }: { value: unknown; depth?: number }) => {
   const { t } = useTranslation("chat");
   if (value === null || typeof value !== "object") {
     return <span className="whitespace-pre-wrap break-words [overflow-wrap:anywhere]">{String(value)}</span>;
@@ -191,7 +191,7 @@ const RecordListView = ({ list }: { list: RecordList }) => {
  * A parsed JSON result: rows for a list of records, a tree for anything else.
  * `cut` says the text was cut for display (by the bridge, or repaired here).
  */
-export function JsonResultView({ value, cut }: { value: unknown; cut?: boolean }) {
+function JsonResultView({ value, cut }: { value: unknown; cut?: boolean }) {
   const { t } = useTranslation("chat");
   const list = findRecordList(value, cut);
   return (

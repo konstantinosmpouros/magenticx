@@ -1,10 +1,10 @@
 # User Preferences
 
-User preferences capture per-user settings that persist across sessions: whether suggestions are shown, how agents are personalized (personality preset + custom instructions), whether agent memory and cross-conversation recall are active, and which voice voice mode and read-aloud speak in. The source of truth is a single row in the `user_preferences` PostgreSQL table, one per user. The frontend caches preferences in IndexedDB for instant rehydration on page load, applies them optimistically in React state, and writes changes back to the database via a single `PUT` endpoint. The backend reads preferences directly from the database for any server-side decisions (voice session config, voice language, per-run personalization, the memory gates).
+User preferences capture per-user settings that persist across sessions: whether suggestions are shown, how agents are personalized (personality preset + custom instructions), whether agent memory and cross-conversation recall are active, and which voice voice mode and read-aloud speak in. The source of truth is a single row in the `user_preferences` PostgreSQL table, one per user. The frontend caches preferences in IndexedDB for instant rehydration on page load, applies them optimistically in React state, and writes changes back to the database via a single `PUT` endpoint. The backend reads preferences directly from the database for any server-side decisions (the voice, per-run personalization, the memory gates).
 
 **Tool enablement is NOT a user preference.** There is no global "enabled tools" set here anymore. Tools are declared **per agent** (in the agent's `agent.yaml`), and a user switches MCP tools **per (user, agent)** on the agent's page; those choices live in `chat_db.user_agent_tool_prefs`, not in `user_preferences`. See [§ Tool control moved to the Agents tab](#tool-control-moved-to-the-agents-tab) below and [catalog.md](catalog.md).
 
-**Where preferences surface in the UI.** The settings modal (`ProfilePanel`, opened from the sidebar profile menu) mirrors ChatGPT's section taxonomy: theme, follow-up suggestions, and per-message token usage live under **General**; the style controls — **Custom instructions** (opened in its own dialog) and the **Personality** preset select — plus the agent-memory (`useMemory`) and reference-chat-history (`searchPastConvs`) toggles and the **Search model** (the embedding model conversation search runs on, [conversation-embeddings](conversation-embeddings.md)) under **Personalization**; the realtime voice + spoken language under **Voice**; per-(user, agent) tool disabling on each agent's page (Agents → an agent → Tools). The old Workspace group (Skills, MCP Servers) and the Plugins stub left Settings for the **Plugins page** (`/plugins`, plans 39 and 51): one catalogue of skills and MCP servers (Browse) and what you added (Installed). Sections mirrored from ChatGPT that aren't built yet render a "Not implemented yet" placeholder. Legacy persisted tab ids (`profile`/`appearance`/`archived`) are remapped to `account`/`personalization`/`data-controls` on load; `skills`, `mcp` and `plugins` open `/plugins?tab=installed` (`skills`, `mcp`) or `/plugins` (`plugins`) instead of the panel.
+**Where preferences surface in the UI.** The settings modal (`ProfilePanel`, opened from the sidebar profile menu) mirrors ChatGPT's section taxonomy: theme, follow-up suggestions, and per-message token usage live under **General**; the style controls — **Custom instructions** (opened in its own dialog) and the **Personality** preset select — plus the agent-memory (`useMemory`) and reference-chat-history (`searchPastConvs`) toggles and the **Search model** (the embedding model conversation search runs on, [conversation-embeddings](conversation-embeddings.md)) under **Personalization**; the voice under **Voice**; per-(user, agent) tool disabling on each agent's page (Agents → an agent → Tools). The old Workspace group (Skills, MCP Servers) and the Plugins stub left Settings for the **Plugins page** (`/plugins`, plans 39 and 51): one catalogue of skills and MCP servers (Browse) and what you added (Installed). Sections mirrored from ChatGPT that aren't built yet render a "Not implemented yet" placeholder. Legacy persisted tab ids (`profile`/`appearance`/`archived`) are remapped to `account`/`personalization`/`data-controls` on load; `skills`, `mcp` and `plugins` open `/plugins?tab=installed` (`skills`, `mcp`) or `/plugins` (`plugins`) instead of the panel.
 
 ---
 
@@ -76,19 +76,19 @@ The `user_preferences` table has a one-to-one relationship with `users`. A row i
 | `improve_model` | Boolean | `false` | Opt-in: whether the user allows their conversations to be used to improve future models (Settings → Data controls). Stored only — nothing reads it yet. Migration `0027`. |
 | `personality` | String | `"default"` | Personality preset id for agent responses (`default` = no injected directive). Fail-closed against the preset registry. Migration `0015`. |
 | `custom_instructions` | JSON | `{}` | `{enabled, nickname, occupation, traits, about}` — user-authored instructions injected into deep-agent prompts while `enabled`. Migration `0015`. |
-| `voice_mode_voice` | String | `"alloy"` | OpenAI Realtime voice identity |
+| `voice_mode_voice` | String | `"alloy"` | The voice of voice mode and read-aloud |
+| `last_approval_mode` | String | `null` | The approval mode a new chat starts with; written only by the `…/approval-mode` routes. Migration `0054`. |
+| `ui_language` | String(16) | `null` | The interface language ([below](#interface-language)); written only by the `…/ui-language` routes. Migration `0083`. |
 | `onboarding` | JSONB | `{}` | The "Get started" checklist: `{"lessons": {id: "done" \| "skipped"}, "hidden": bool}`. Kept **out** of the `PUT` payload; written only by the onboarding routes. Migration `0072`. See [Get started checklist](#get-started-checklist-onboarding). |
 | `updated_at` | DateTime | `func.now()` | Auto-updated on every write |
 
 All boolean columns use explicit `bool()` coercion on insert/update to guard against string values arriving from JSON.
 
-> The old `tools` JSON column (the global `{disabled: [{serverId, toolName}]}` blob) was **dropped** in migration `0016_retire_enabled_tools`. Global tool enablement no longer exists; tool control is per (user, agent) and lives on the agents service (see below).
-
 ---
 
 ## Phase 2 — API Endpoints
 
-Both endpoints live under `/v1/preferences/{user_id}` in `dialogue_bridge`.
+The endpoints live under `/v1/preferences/{user_id}` in `dialogue_bridge`.
 
 ### GET — Fetch Preferences
 
@@ -105,9 +105,10 @@ class UserPreferences(BaseModel):
     personality: str                   # default: "default" (fail-closed to preset registry)
     customInstructions: CustomInstructions  # {enabled, nickname, occupation, traits, about}
     voiceModeVoice: str                # default: "alloy"
+    uiLanguage: str | None             # read-only here; None = follow the browser
 ```
 
-Voice and language values are normalized before return — invalid DB values are silently corrected to defaults (see Phase 4).
+The voice, the personality and the interface language are normalized before return — invalid DB values are silently corrected to defaults (see Phase 4).
 
 ### PUT — Upsert Preferences
 
@@ -116,7 +117,7 @@ Writes the complete preferences object for the user. If a row exists, all fields
 - **Auth required:** valid `user_id` (session-validated) + CSRF token
 - **Returns:** the normalized, persisted `UserPreferences` object
 
-The `PUT` is always a full replacement — there is no partial `PATCH`. The frontend always sends the full current state of preferences. Two columns sit outside this document and are never touched by the `PUT`: `last_approval_mode` (the `…/approval-mode` routes) and `onboarding` (the `…/onboarding` routes below).
+The `PUT` is always a full replacement — there is no partial `PATCH`. The frontend always sends the full current state of preferences. Three columns are never touched by the `PUT`: `last_approval_mode` (the `…/approval-mode` routes), `ui_language` (the `…/ui-language` routes) and `onboarding` (the `…/onboarding` routes below).
 
 ### Get started checklist (onboarding)
 
@@ -142,7 +143,7 @@ A new user sees a "Get started" card of short lessons, in this order: `provider`
 
 ### Suggestions
 
-`suggestionsEnabled` is a boolean flag. When `false`, the frontend hides the starter suggestion chips that appear in empty conversations. The backend catalog suggestions endpoint (`GET /v1/catalog/suggestions`) is still called — the frontend simply does not render the result.
+`suggestionsEnabled` is a boolean flag. When `false`, the frontend hides the starter suggestion chips that appear in empty conversations. It then does not ask for suggestions either (`GET /v1/catalog/{user_id}/suggestions`), so nothing is generated.
 
 ### Search Past Conversations
 
@@ -163,7 +164,7 @@ Both are applied **server-side per run** — see Phase 6. Instruction content is
 
 ### Voice Mode Voice
 
-The voice used for OpenAI Realtime API sessions. The set of valid voices is controlled by the `REALTIME_SUPPORTED_VOICES` environment variable (comma-separated), which defaults to:
+The voice of voice mode's answers and of read-aloud. The set of valid voices is controlled by the `REALTIME_SUPPORTED_VOICES` environment variable (comma-separated), which defaults to:
 
 `alloy`, `ash`, `ballad`, `cedar`, `coral`, `echo`, `marin`, `sage`, `shimmer`, `verse`
 
@@ -172,10 +173,8 @@ The frontend renders each voice with a label, gender, and description sourced fr
 ### Voice Mode Language
 
 There is none. Voice mode infers the one or two languages the user likely
-speaks from the conversation's script and the browser's languages, per session,
-and keeps the model to them — see [voice-mode § Voice Instructions](voice-mode.md#voice-instructions).
-
-The language controls the text injected by the voice instruction builder, not any transcription model. The Realtime session pins no transcription locale, and Whisper-based dictation uses its own language detection independently.
+speaks from the conversation's script and the browser's languages, per turn,
+and gives them to the transcription as a hint — see [voice-mode § Languages](voice-mode.md#languages).
 
 ### Interface language
 
@@ -187,10 +186,10 @@ nullable; `NULL` = "Auto (browser)", migration `0083_user_ui_language`).
 
 | Route | What |
 | --- | --- |
-| `GET /v1/preferences/{uid}/ui-language` | `{"uiLanguage": "el" \| "en" \| null}`; owner only; `ui_language_read_rate_limit` |
-| `PUT /v1/preferences/{uid}/ui-language` | Body `{"uiLanguage": "el" \| "en" \| null}` (required key, extra keys refused, unknown code 422); CSRF; owner only; `ui_language_write_rate_limit`; logs `ui_language=<code\|auto>` |
+| `GET /v1/preferences/{uid}/ui-language` | `{"uiLanguage": <code> \| null}`; owner only; `ui_language_read_rate_limit` |
+| `PUT /v1/preferences/{uid}/ui-language` | Body `{"uiLanguage": <code> \| null}` (required key, extra keys refused, unknown code 422); CSRF; owner only; `ui_language_write_rate_limit`; logs `ui_language=<code\|auto>` |
 
-The allowed codes are `UI_LANGUAGES` in `schema/account/preferences.py`, kept
+The allowed codes are `UI_LANGUAGES` (`en`, `el`, `de`, `es`, `fr`, `it`, `pt`) in `schema/account/preferences.py`, kept
 equal to the UI's registry by `tests/agentic_ui/i18n-registry.test.ts`. A
 stored code that is no longer shipped reads back as `null` (Auto), never an
 error. The full `GET /v1/preferences/{uid}` also returns `uiLanguage`, but the
@@ -218,25 +217,22 @@ prompt cache holds. Details:
 
 Per-**agent** tool overrides live in `chat_db.user_agent_tool_prefs` (bridge-owned)
 and ride the run config beside `use_memory` and `personalization` — see
-[tool-harness](../development/tool-harness.md). What follows concerns the retired
-*global* tool preference, which was a different thing.
+[tool-harness](../development/tool-harness.md). No inference request carries a tool list.
 
-Tool enablement used to be a global user preference: the frontend subtracted a global `tools.disabled` set from the full catalog, computed an `enabledTools` list, and sent it on every inference request. **That model is fully retired.** `user_preferences.tools` no longer exists, the request no longer carries `enabledTools`, and the bridge no longer forwards a `config["tools"]` list to the agents service.
-
-Tools are now owned by the agents service:
+Tools are resolved by the agents service:
 
 - **Declared per agent.** A deep agent declares its tool set (native + MCP) in its `agent.yaml` `tools:` list. A `YamlDeepAgent` resolves those tools from its spec at build time, independently of any request — the client no longer tells the agent which tools to attach.
-- **Switched per (user, agent).** On the agent's page (**Tools**), a user can disable a declared MCP tool or enable another MCP tool for that agent. The bridge stores the choice in `chat_db.user_agent_tool_prefs`, not in `user_preferences`, and sends it on the run config. The agent's effective MCP set is `(declared ∪ enabled) − disabled` (`BaseAgent._filter_live_tools`).
-- **Only enabled servers' tools (plan 39 B3, plan 46).** The user adds MCP servers to their library on the Plugins page (`chat_db.user_mcp_servers`) and can switch each on or off. For the built-in server (Tavily) plan 39's rule still holds: the bridge hides an undeclared tool of a server that is not added (or is switched off) from the agent's Tools rows and drops its key from the run's `tool_config.enabled` (`filter_tool_config`); a tool the agent declares always loads (Q6). Removing the built-in server keeps its per-tool choices for when it is added back. See [tool-harness § The user's servers](../development/tool-harness.md#the-users-servers--the-plugins-library-plan-39-b3-plan-46).
-- **MCP servers are added in Plugins, switched per agent.** **Plugins** lists the catalogue with the user's own servers marked (its filter shows only those), each with its own page (add, sign in, test, edit, switch single tools off, remove) and the `mcp.json` view ([mcp-servers.md](mcp-servers.md)). An added server's tools appear on each agent's Tools tab, where they are switched on or off. A built-in server an agent's own definition lists loads even when not added, and its Tools tab says so on the server's card ("not in your Plugins, this agent lists it").
-- **MCP can be switched off.** With `MCP_GATEWAY_URL` empty no MCP connection is made at all: the built-in catalogue is empty, the Agents tab offers no Tavily tools to add, and an agent's declared MCP tools still list, but as unavailable ("MCP is not enabled on this deployment"). The bridge sends no MCP access bundle, so runs use the agent's own tools only. See [catalog.md § Phase 2](catalog.md#phase-2--tool-catalog).
+- **Switched per (user, agent).** On the agent's page (**Tools**), a user can disable a declared MCP tool or enable another MCP tool for that agent. The bridge stores the choice in `chat_db.user_agent_tool_prefs`, not in `user_preferences`, and sends it on the run config. A connector's tools are on without a choice ([connectors.md](connectors.md)). The agent's effective MCP set is `(declared ∪ enabled) − disabled` (`BaseAgent._filter_live_tools`).
+- **Only enabled servers' tools.** The user adds MCP servers on the Plugins page (`chat_db.user_mcp_servers`) and can switch each on or off. A tool of a server that is not added, or is switched off, is left out of the agent's Tools rows (one the agent itself declares stays listed, `serverInstalled: false`, but nothing opens its server) and dropped from the run's `tool_config.enabled` (`filter_tool_config`).
+- **MCP servers are added in Plugins, switched per agent.** **Plugins** lists the catalogue with the user's own servers marked (its filter shows only those), each with its own page (add, sign in, test, edit, switch single tools off, remove) and the `mcp.json` view ([mcp-servers.md](mcp-servers.md)). An added server's tools appear on each agent's Tools tab, where they are switched on or off.
+- **MCP can be switched off.** With `MCP_GATEWAY_URL` empty no MCP connection is made at all, and an agent's declared MCP tools still list, but as unavailable ("MCP is not enabled on this deployment"). The bridge sends no MCP access bundle, so runs use the agent's own tools only. See [catalog.md § Phase 2](catalog.md#phase-2--tool-catalog).
 - **LangGraph agents are unaffected.** A LangGraph agent (none ships today) reaches RAG through a graph **node** that calls `rag_service` over HTTP — retrieval is never a bound tool — so it has no tool set to disable and an empty request tool list changes nothing for it.
 
 Because none of this is a `user_preferences` field, none of the mutation/normalization/IndexedDB flow below applies to tool control.
 
 ### User-server tools (plan 46)
 
-The tools of a server the user added themselves — a vendor catalogue server (GitHub, Notion, …) or their own `r-…` server — are not known to the agents service's catalogue (it is process-wide and lists built-in tools only). The bridge adds their rows to an agent's Tools tab from each server's approved tool snapshot (`engine/agents/tools.py` `user_server_tool_rows`, appended after the agents service's rows):
+The tools of a server the user added themselves — a vendor catalogue server (GitHub, Notion, …) or their own `r-…` server — are not known to the agents service, which keeps no MCP catalogue. The bridge adds their rows to an agent's Tools tab from each server's approved tool snapshot (`engine/agents/tools.py` `user_server_tool_rows`, appended after the agents service's rows):
 
 | Row field | Value for a user-server tool |
 | --- | --- |
@@ -253,15 +249,15 @@ The tools of a server the user added themselves — a vendor catalogue server (G
 
 Only enabled servers contribute rows; a switched-off server's tools disappear from every agent until it is switched on again.
 
-**Ask first by default, at run time.** The agents gate only the keys `tool_config.approvals` names, so the bridge writes the default into the run: `default_ask_first` (`engine/agents/mcp_access.py`) sets `approvals[key] = true` for every approved tool key of the user's non-built-in servers that has no explicit choice. An explicit choice either way wins. These switches count only in "Ask for selected tools": in "Ask before changes" every MCP tool asks whatever its switch says, in Autopilot none does (`ApprovalPolicy.decide`). A reviewed connector's reads get no such default (`ask_first_tool_keys`), and its guarded tools ask whatever the switch says.
+**Ask first by default, at run time.** The agents gate only the keys `tool_config.approvals` names, so the bridge writes the default into the run: `default_ask_first` (`engine/agents/mcp_access.py`) sets `approvals[key] = true` for every approved tool key of the user's servers that has no explicit choice. An explicit choice either way wins. These switches count only in "Ask for selected tools": in "Ask before changes" every MCP tool asks whatever its switch says, in Autopilot none does (`ApprovalPolicy.decide`). A reviewed connector's reads get no such default (`ask_first_tool_keys`), and its guarded tools ask whatever the switch says.
 
-**Removing a server** deletes its `<server_id>/…` rows from `user_agent_tool_prefs` (not the built-in server's, which are kept for when it is added back), its stored keys and OAuth tokens. Migration `0058` deleted every `arxiv/…` pref when arXiv was dropped.
+**Removing a server** deletes its `<server_id>/…` rows from `user_agent_tool_prefs`, its stored keys and OAuth tokens.
 
 ---
 
 ## Phase 4 — Normalization and Fallback
 
-Both the GET and PUT handlers normalize voice and language values before storing or returning them. This guarantees the API always returns a valid, usable preference regardless of what is in the database.
+Both the GET and PUT handlers normalize the voice before storing or returning it. This guarantees the API always returns a valid, usable preference regardless of what is in the database.
 
 ```mermaid
 flowchart TD
@@ -273,9 +269,9 @@ flowchart TD
     C --> E
 ```
 
-The same pattern applies to language: if the value is missing or not in `{"english", "greek"}`, it falls back to `"english"`.
+The personality (unknown → `default`) and the interface language (unknown → `null`, follow the browser) follow the same rule.
 
-**Fallback chain (voice session):**
+**Fallback chain (voice):**
 
 ```text
 1. Value from request payload (per-request override)
@@ -283,7 +279,7 @@ The same pattern applies to language: if the value is missing or not in `{"engli
 3. REALTIME_DEFAULT_VOICE env var
 ```
 
-The voice.py utility `preferred_realtime_voice` implements this chain (voice mode has no language preference); voice mode's speak route and the read-aloud routes call it.
+`preferred_realtime_voice` (`engine/inference/voice.py`) implements this chain; voice mode's speak route and the read-aloud routes call it.
 
 ---
 
@@ -329,7 +325,7 @@ There is no real-time cross-tab sync. If preferences are changed in a second tab
 
 ## Phase 6 — Backend Application of Preferences
 
-Preferences are read server-side for voice mode's spoken answers and read-aloud, for the memory-tool gate (`search_past_convs`), and for the agent-memory gate (`use_memory`). Suggestions gating is managed entirely by the frontend. Tool enablement is not a preference at all — it is resolved by the agents service from the agent's declared set minus the per-(user, agent) disabled set (see [§ Tool control moved to the Agents tab](#tool-control-moved-to-the-agents-tab)).
+Preferences are read server-side for voice mode's spoken answers and read-aloud, for the memory-tool gate (`search_past_convs`), and for the agent-memory gate (`use_memory`). Suggestions gating is managed entirely by the frontend. Tool enablement is not a preference at all — it is resolved by the agents service from the agent's declared set plus and minus the per-(user, agent) choices (see [§ Tool control moved to the Agents tab](#tool-control-moved-to-the-agents-tab)).
 
 ### Voice
 
@@ -341,7 +337,7 @@ Preferences are read server-side for voice mode's spoken answers and read-aloud,
 
 ### Agent-Memory Gate
 
-`use_memory` is loaded from the same preference row in `engine.inference.runs.manager.InferenceRunManager._run` and included as `context.use_memory` (default `true` when no row exists). `BaseAgent.__init__` parses it into `self.use_memory`; the deep agent's build reads that flag to include or omit its per-(user, agent) memory wiring — the `/memories/` mount (`AGENTS.md` index + `entries/*.yml`) and the `remember` write tool. Also read **per run**, so turning memory off applies on the next message. No `_WORKSPACE_WRITE_DENY` rule targets `/memories/`, so dropping that mount needs no permission change.
+`use_memory` is loaded from the same preference row in `engine.inference.runs.manager.InferenceRunManager._run` and included as `context.use_memory` (default `true` when no row exists). `BaseAgent.__init__` parses it into `self.use_memory`; the deep agent's build reads that flag to include or omit its per-(user, agent) memory wiring — the `/memories/` mount (`AGENTS.md` index + `entries/*.yml`) and the `remember` write tool. Also read **per run**, so turning memory off applies on the next message. No `WORKSPACE_WRITE_DENY` rule targets `/memories/`, so dropping that mount needs no permission change.
 
 ### Personalization (Personality + Custom Instructions)
 
@@ -365,9 +361,7 @@ On the agents side the main logic lives in [`harness/personalization/personaliza
 
 - **Custom-instruction content is PII by policy.** No layer logs the text: the bridge logs only `personality` + `custom_instructions_enabled`, the agents service logs only the preset id and a has-instructions boolean.
 
-- **No partial PATCH.** There is no `PATCH` endpoint. Every update is a full write. The frontend always sends all fields, so this is safe in practice — but any external client that sends partial payloads will lose fields not included.
-
-- **`prefersAgenticChat` is gone.** It was always a no-op — stored and returned, but never consumed by inference routing or UI rendering — so it was removed from the API schema, the router, the frontend type, the settings screens and the database (migration `0018_retire_prefers_agentic_chat`).
+- **No partial PATCH.** The preferences document has no `PATCH`. Every update is a full write. The frontend always sends all fields, so this is safe in practice — but any external client that sends partial payloads will lose fields not included.
 
 - **CSRF required on PUT.** The update endpoint requires a valid CSRF token in addition to session authentication. Requests without it receive a 403 even with a valid session cookie.
 
@@ -384,15 +378,15 @@ On the agents side the main logic lives in [`harness/personalization/personaliza
 | Concept | File | What to look for |
 | --- | --- | --- |
 | DB table definition | [magenticx/dialogue_bridge/core/database/models.py](../../magenticx/dialogue_bridge/core/database/models.py) | `UserPreferencesTable` class, column defaults |
-| Pydantic schemas | [magenticx/dialogue_bridge/schema/account/preferences.py](../../magenticx/dialogue_bridge/schema/account/preferences.py) | `UserPreferences`, `CustomInstructions` (the `ToolsPreferences`/`ToolPreference` schemas were deleted) |
+| Pydantic schemas | [magenticx/dialogue_bridge/schema/account/preferences.py](../../magenticx/dialogue_bridge/schema/account/preferences.py) | `UserPreferences`, `CustomInstructions` |
 | Preferences router | [magenticx/dialogue_bridge/router/account/preferences.py](../../magenticx/dialogue_bridge/router/account/preferences.py) | GET and PUT handlers, upsert logic; the onboarding GET/PATCH |
 | Interface language | [magenticx/dialogue_bridge/engine/account/preferences.py](../../magenticx/dialogue_bridge/engine/account/preferences.py), [router](../../magenticx/dialogue_bridge/router/account/preferences.py) | `load_ui_language()`, `set_ui_language()`; `UiLanguageIn`/`UiLanguageOut`, `UI_LANGUAGES`, `normalize_ui_language()` in the schema; UI: `shared/lib/i18n/`, `shared/hooks/useUiLanguage*.ts`, `features/settings/components/LanguageDialog.tsx` |
 | Get started checklist | [magenticx/dialogue_bridge/engine/account/onboarding.py](../../magenticx/dialogue_bridge/engine/account/onboarding.py) | `load_onboarding()`, `apply_onboarding_patch()`, `read_stored()` (lenient read), `merge_patch()` (done never downgraded) |
 | Voice normalization | [magenticx/dialogue_bridge/engine/inference/voice.py](../../magenticx/dialogue_bridge/engine/inference/voice.py) | `preferred_realtime_voice()`, `normalize_realtime_voice()` |
-| Voice router (preference lookup) | [magenticx/dialogue_bridge/router/inference/voice.py](../../magenticx/dialogue_bridge/router/inference/voice.py) | Session config construction, preference resolution |
+| Voice router | [magenticx/dialogue_bridge/router/inference/voice_agent.py](../../magenticx/dialogue_bridge/router/inference/voice_agent.py) | the speak route resolves the preferred voice |
 | Backend settings (voice) | [magenticx/dialogue_bridge/core/settings.py](../../magenticx/dialogue_bridge/core/settings.py) | `VoiceSettings`, `REALTIME_SUPPORTED_VOICES`, `REALTIME_DEFAULT_VOICE` |
-| TypeScript types | [magenticx/agentic_ui/src/shared/lib/types/](../../magenticx/agentic_ui/src/shared/lib/types/) | `UserPreferences`, `RealtimeVoice`, `VoiceModeLanguage` (the `ToolPreference` type was deleted) |
-| Per-(user, agent) tool disabling | [magenticx/dialogue_bridge/engine/agents/tool_prefs.py](../../magenticx/dialogue_bridge/engine/agents/tool_prefs.py) | `read_config`, `set_enabled`, `set_approval` — the replacement for the old global tool preference |
+| TypeScript types | [magenticx/agentic_ui/src/shared/lib/types/](../../magenticx/agentic_ui/src/shared/lib/types/) | `UserPreferences`, `RealtimeVoice` |
+| Per-(user, agent) tool disabling | [magenticx/dialogue_bridge/engine/agents/tool_prefs.py](../../magenticx/dialogue_bridge/engine/agents/tool_prefs.py) | `read_config`, `set_enabled`, `set_approval` |
 | User-server tool rows | [magenticx/dialogue_bridge/engine/agents/tools.py](../../magenticx/dialogue_bridge/engine/agents/tools.py) | `user_server_tool_rows()`, `_tool_category()` |
 | Ask-first default, plan 39 filter | [magenticx/dialogue_bridge/engine/agents/mcp_access.py](../../magenticx/dialogue_bridge/engine/agents/mcp_access.py), [mcp_servers.py](../../magenticx/dialogue_bridge/engine/agents/mcp_servers.py) | `default_ask_first()`, `user_server_tool_keys()`; `filter_tool_rows()`, `filter_tool_config()`, `delete_server()` |
 | API calls | [magenticx/agentic_ui/src/shared/lib/api/](../../magenticx/agentic_ui/src/shared/lib/api/) | `getUserPreferences()`, `updateUserPreferences()` |

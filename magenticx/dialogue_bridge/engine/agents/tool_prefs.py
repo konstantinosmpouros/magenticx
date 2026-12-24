@@ -24,9 +24,6 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.database import UserAgentToolPrefTable
-from core.logging import get_logger
-
-logger = get_logger(__name__)
 
 STATE_DISABLED = "disabled"
 STATE_ENABLED = "enabled"

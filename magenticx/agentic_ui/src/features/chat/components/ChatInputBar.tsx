@@ -3,7 +3,6 @@ import { Mic, MicOff, PhoneOff, FileText, Check, Sparkles, X } from "lucide-reac
 import { HiArrowUp } from "react-icons/hi";
 import { VscMicFilled } from "react-icons/vsc";
 import { FaStop } from "react-icons/fa6";
-// import { RiVoiceprintLine } from "react-icons/ri";
 import { PiWaveformBold } from "react-icons/pi";
 import { AnimatePresence, motion, useAnimationControls, useMotionValue, useMotionValueEvent, useReducedMotion, useTransform } from "framer-motion";
 import { useTranslation } from "react-i18next";
@@ -23,7 +22,7 @@ import StarBorder from "@/shared/ui/react_bits/star_border";
 import { useVoiceVisualizer, VoiceVisualizer } from "react-voice-visualizer";
 import { Loader } from "@/shared/ui/shadcn-io/loader";
 
-import type { ComposerAgentMode, ComposerModeToggle, DictationStatus } from "@/shared/lib/types";
+import type { ComposerAgentMode, ComposerModeToggle, DictationStatus, ToastFn } from "@/shared/lib/types";
 import { ComposerModeChip } from "@/shared/ui/composer-mode-chip";
 import { ComposerPlusMenu } from "@/features/chat/components/ComposerPlusMenu";
 import { composerMenuItems } from "@/features/chat/lib/composerMenu";
@@ -47,7 +46,7 @@ import { usePanelMotion } from "@/shared/lib/motion/panels";
 import { composerOpens, MIN_ONE_ROW_TEXT_WIDTH } from "@/features/chat/lib/composerLayout";
 import { useComposerHeight } from "@/features/chat/hooks/useComposerHeight";
 export type { DictationStatus };
-export type ChatInputMode = "chat" | "voice";
+type ChatInputMode = "chat" | "voice";
 
 export type ChatInputBarProps = {
   /** Replace "top-1/2 -translate-y-1/2" with anything you want */
@@ -156,7 +155,7 @@ export type ChatInputBarProps = {
   TooltipContent: typeof TooltipContentComponent;
 
   // Optional extras available in your page
-  toast?: (opts: { title: string; description?: string; duration?: number }) => void;
+  toast?: ToastFn;
   onVoiceMode?: () => void;
   voiceStatus?: string;
   voiceMuted?: boolean;

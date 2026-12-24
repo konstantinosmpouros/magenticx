@@ -33,7 +33,7 @@ import type {
  */
 export const DIRTY_CHECK_DELAY_MS = 250;
 
-export interface SaveControllerOptions {
+interface SaveControllerOptions {
   /** Send one save; resolves to the new version or a conflict, throws on any other failure. */
   save: (content: string, baseVersion: number) => Promise<CanvasSaveResult>;
   /** The base text as the editor would write it (markdown → editor → markdown). */

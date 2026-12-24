@@ -43,7 +43,7 @@ const CHIP_TONE: Record<McpServerStatus["tone"], StatusChipTone> = {
 
 const MENU_ITEM = "min-h-9 gap-2.5 [@media(pointer:coarse)]:min-h-11";
 
-export type ServerHeroActions = {
+type ServerHeroActions = {
   /** Add a catalogue server (at once, by its key or its sign-in). */
   onAdd: () => void;
   /** Open the key dialog (add with a key, or replace the saved one). */

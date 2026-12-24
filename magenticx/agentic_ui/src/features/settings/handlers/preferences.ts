@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { updateUserPreferences } from "@/shared/lib/api";
 import { i18n } from "@/shared/lib/i18n";
 import { toastError } from "@/shared/lib/toast";
-import type { CustomInstructions, UserPreferences } from "@/shared/lib/types";
+import type { CustomInstructions, ToastFn, UserPreferences } from "@/shared/lib/types";
 import {
   DEFAULT_PERSONALITY,
   DEFAULT_REALTIME_VOICE,
@@ -16,14 +16,7 @@ import {
 } from "@/shared/lib/utils";
 
 // Preferences handlers derive the tool toggle model shown in settings and persist changes optimistically.
-type ToastFn = (opts: {
-  title: string;
-  description?: string;
-  variant?: string;
-  duration?: number;
-}) => void;
-
-export type PreferencesHandlers = {
+type PreferencesHandlers = {
   resolvedPreferences: UserPreferences;
   handleToggleSuggestionsEnabled: () => Promise<void>;
   handleToggleShowMessageTokenUsage: () => Promise<void>;

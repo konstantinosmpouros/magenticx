@@ -13,7 +13,7 @@ import { ToastCard, type ToastAction, type ToastVariant } from "@/shared/ui/toas
  * stacking / fold / swipe / hover-pause while we own the look and the countdown
  * bar. See shared/ui/sonner (the portal) and shared/ui/toast-card (the surface).
  */
-export interface ToastOptions {
+interface ToastOptions {
   title?: ReactNode;
   description?: ReactNode;
   /**

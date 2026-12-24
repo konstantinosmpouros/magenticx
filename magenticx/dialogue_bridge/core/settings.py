@@ -1274,7 +1274,7 @@ class McpSettings(BaseSettings):
     (``{"<catalogue_id>": {"client_id": "…", "client_secret": "…"}}``), for
     the providers that offer neither a Client ID Metadata Document nor Dynamic
     Client Registration (Slack, Google). File-backed like other secrets
-    (``MCP_OAUTH_CLIENTS_FILE``); empty today.
+    (``MCP_OAUTH_CLIENTS_FILE``).
     """
     model_config = _BASE_MODEL_CONFIG
 
@@ -1597,8 +1597,6 @@ class EmbeddingsSettings(BaseSettings):
     # Pause between passes — short when a pass found work, longer when idle.
     sweeper_active_seconds: float = Field(0.75, validation_alias="EMBEDDINGS_SWEEPER_ACTIVE_SECONDS")
     sweeper_idle_seconds: float = Field(8.0, validation_alias="EMBEDDINGS_SWEEPER_IDLE_SECONDS")
-    # Semantic search: default + max conversations returned, and how many
-    # nearest messages to scan before rolling up to distinct conversations.
     # Per-message content cap returned to the agent's memory-search tool (chars).
     tool_message_max_chars: int = Field(800, validation_alias="EMBEDDINGS_TOOL_MESSAGE_MAX_CHARS")
     # Max messages the agent's memory-search tool may request in one call.
@@ -1626,11 +1624,6 @@ class HttpTimeoutSettings(BaseSettings):
     # before it answers (plan 30) — the agents service caps that at 60 s, so
     # this read timeout sits just above it rather than at the 15 s default.
     skills_remote_add_read_seconds: float = Field(75.0, validation_alias="HTTP_SKILLS_REMOTE_ADD_READ_SECONDS")
-
-    voice_connect_seconds: float = Field(15.0, validation_alias="HTTP_VOICE_CONNECT_SECONDS")
-    voice_read_seconds: float = Field(75.0, validation_alias="HTTP_VOICE_READ_SECONDS")
-    voice_write_seconds: float = Field(75.0, validation_alias="HTTP_VOICE_WRITE_SECONDS")
-    voice_pool_seconds: float = Field(15.0, validation_alias="HTTP_VOICE_POOL_SECONDS")
 
     inference_connect_seconds: float = Field(30.0, validation_alias="HTTP_INFERENCE_CONNECT_SECONDS")
     inference_read_seconds: float = Field(180.0, validation_alias="HTTP_INFERENCE_READ_SECONDS")
@@ -1684,15 +1677,6 @@ class HttpTimeoutSettings(BaseSettings):
             read=self.skills_remote_add_read_seconds,
             write=self.skills_write_seconds,
             pool=self.skills_pool_seconds,
-        )
-
-    @property
-    def voice_timeout(self) -> httpx.Timeout:
-        return httpx.Timeout(
-            connect=self.voice_connect_seconds,
-            read=self.voice_read_seconds,
-            write=self.voice_write_seconds,
-            pool=self.voice_pool_seconds,
         )
 
     @property

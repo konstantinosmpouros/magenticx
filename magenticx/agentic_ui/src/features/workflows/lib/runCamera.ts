@@ -91,7 +91,7 @@ export function stepCamera(
 }
 
 /** Where a card sits on screen at `viewport`. */
-export function screenRect(box: CameraBox, viewport: CameraViewport) {
+function screenRect(box: CameraBox, viewport: CameraViewport) {
   const left = box.x * viewport.zoom + viewport.x;
   const top = box.y * viewport.zoom + viewport.y;
   return {
@@ -106,7 +106,7 @@ export function screenRect(box: CameraBox, viewport: CameraViewport) {
 const visibleHeight = (frame: CameraFrame) => frame.height - Math.max(0, frame.bottomInset ?? 0);
 
 /** Whether a card is already well in view (inside the canvas with `margin` around it). */
-export function wellInView(
+function wellInView(
   box: CameraBox,
   viewport: CameraViewport,
   frame: CameraFrame,
@@ -122,7 +122,7 @@ export function wellInView(
 }
 
 /** The graph's extent in flow coordinates. */
-export function graphBounds(boxes: readonly CameraBox[]) {
+function graphBounds(boxes: readonly CameraBox[]) {
   let minX = Infinity;
   let minY = Infinity;
   let maxX = -Infinity;
@@ -137,7 +137,7 @@ export function graphBounds(boxes: readonly CameraBox[]) {
 }
 
 /** Top → bottom: the zoom that fits the graph's width, and the x that centres it (never change while following). */
-export function fitWidthTB(boxes: readonly CameraBox[], frame: CameraFrame): { x: number; zoom: number } {
+function fitWidthTB(boxes: readonly CameraBox[], frame: CameraFrame): { x: number; zoom: number } {
   const b = graphBounds(boxes);
   if (!Number.isFinite(b.minX)) return { x: 0, zoom: 1 };
   const zoom = Math.min(1, (frame.width - 16) / (b.maxX - b.minX + 48));

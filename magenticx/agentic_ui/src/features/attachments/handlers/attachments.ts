@@ -2,19 +2,14 @@ import { validateAdd } from "@/shared/lib/uploadGuards";
 import { downloadAttachment, fetchAttachmentBlob } from "@/shared/lib/api";
 import { i18n } from "@/shared/lib/i18n";
 import { toastError } from "@/shared/lib/toast";
-import type { MessageOut } from "@/shared/lib/types";
+import type { MessageOut, ToastFn } from "@/shared/lib/types";
 
 // Attachment handlers centralize the file lifecycle for the composer:
 // validate pending files, derive previews, and fetch persisted blobs.
 type AttachmentsCtx = {
   attachments: File[];
   setAttachments: (updater: (prev: File[]) => File[]) => void;
-  toast: (opts: {
-    title: string;
-    description?: string;
-    variant?: string;
-    duration?: number;
-  }) => void;
+  toast: ToastFn;
   userId?: string | null;
   /** The open conversation's id: the only thing the handlers read from it. An
    * id rather than the conversation object, which changes on every streamed

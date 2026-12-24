@@ -17,7 +17,6 @@ import { nodeBranches, nodeHasPlainOut } from "@/features/workflows/lib/nodeCard
 
 export const LOOP_KIND = "loop";
 export const END_KIND = "end";
-export const ROUTER_KIND = "router";
 /** The single-model-call step (its JSON mode needs a schema). */
 export const LLM_KIND = "llm";
 /** The sandboxed snippet step (its context arrives as `steps`, a key its inputs can't use). */
@@ -40,7 +39,7 @@ export const isTriggerKind = (catalog: readonly WorkflowNodeKindInfo[], kind: st
   kindInfoOf(catalog, kind)?.isTrigger ?? kind.startsWith("trigger.");
 
 /** Edges as `source → [(target, branch)]`. */
-export function adjacencyOf(edges: readonly WorkflowEdgeDef[]): Map<string, Array<{ target: string; branch: string | null }>> {
+function adjacencyOf(edges: readonly WorkflowEdgeDef[]): Map<string, Array<{ target: string; branch: string | null }>> {
   const adjacency = new Map<string, Array<{ target: string; branch: string | null }>>();
   for (const edge of edges) {
     const list = adjacency.get(edge.source) ?? [];

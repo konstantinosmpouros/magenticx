@@ -4,7 +4,7 @@ import type { PDFDocumentProxy } from "pdfjs-dist";
 import { i18n } from "@/shared/lib/i18n";
 import { openPdfDocument } from "@/features/attachments/lib/pdfjs";
 
-export type PdfDocumentState =
+type PdfDocumentState =
   | { status: "loading" }
   | { status: "error"; error: string }
   | {

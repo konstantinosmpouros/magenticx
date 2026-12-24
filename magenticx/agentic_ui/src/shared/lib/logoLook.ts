@@ -79,6 +79,3 @@ export function readLogoLook(host: string, image: HTMLImageElement): LogoLook {
   looks.set(host, look);
   return look;
 }
-
-/** Forget every look (tests). */
-export const resetLogoLooks = (): void => looks.clear();

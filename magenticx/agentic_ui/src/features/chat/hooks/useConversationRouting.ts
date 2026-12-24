@@ -16,14 +16,8 @@ import type {
   ConversationDetail,
   SharedConversationDetail,
   ThinkingState,
+  ToastFn,
 } from "@/shared/lib/types";
-
-type ToastFn = (opts: {
-  title: string;
-  description?: string;
-  variant?: string;
-  duration?: number;
-}) => void;
 
 /** Store setters accept a value or an updater, like `useState`. */
 type SetStateArg<T> = T | ((prev: T) => T);

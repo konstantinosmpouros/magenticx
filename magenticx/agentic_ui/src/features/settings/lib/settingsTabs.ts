@@ -2,7 +2,7 @@ import { NAV_ITEMS } from "@/features/settings/components/profile_parts/ProfileS
 import type { PluginsShow } from "@/shared/lib/types";
 
 /** Pre-taxonomy tab ids (persisted in UI snapshots) → their new section. */
-export const LEGACY_TAB_MAP: Record<string, string> = {
+const LEGACY_TAB_MAP: Record<string, string> = {
   profile: "account",
   appearance: "personalization",
   archived: "data-controls",
@@ -21,7 +21,7 @@ export const LEGACY_TAB_MAP: Record<string, string> = {
  * `/plugins?show=…` instead (useSettingsPanels), so an old link, a `/skills`
  * command or a stored id still lands where that content lives now.
  */
-export const PLUGINS_SHOW_FOR_SETTINGS_TAB: Readonly<Record<string, PluginsShow>> = {
+const PLUGINS_SHOW_FOR_SETTINGS_TAB: Readonly<Record<string, PluginsShow>> = {
   // The user's own skills and servers: the Installed filter.
   skills: "installed",
   mcp: "installed",

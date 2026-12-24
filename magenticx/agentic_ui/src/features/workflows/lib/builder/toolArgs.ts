@@ -79,7 +79,7 @@ export const serverStatusText = (status: string | null): string | null =>
   !status || status === "ok" ? null : wt(SERVER_STATUS_WORDS[status] ?? "tools.server.unavailable");
 
 /** Whether a tool matches a search: every word in its name, server or description. */
-export function toolMatches(tool: WorkflowToolInfo, query: string): boolean {
+function toolMatches(tool: WorkflowToolInfo, query: string): boolean {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   if (!words.length) return true;
   const haystack = `${tool.name} ${toolGroupLabel(tool)} ${tool.description}`.toLowerCase();
@@ -227,7 +227,7 @@ export function argFromText(type: WorkflowToolArgType, text: string): unknown {
   return text;
 }
 
-export type ToolArgProblem = { field: string; message: string };
+type ToolArgProblem = { field: string; message: string };
 
 const isBlank = (value: unknown): boolean =>
   value === undefined || value === null || (typeof value === "string" && !value.trim());

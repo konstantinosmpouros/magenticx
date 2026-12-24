@@ -1,7 +1,7 @@
 /**
  * Typed HTTP transport for the backend API.
  *
- * Every endpoint in `api.ts` shares the same envelope: attach credentials + a
+ * Every endpoint in `shared/lib/api/` shares the same envelope: attach credentials + a
  * CSRF token + a correlation id (`withSessionRequest`), fire the request, and on
  * a non-2xx response emit the global unauthorized event on 401, pull `detail`
  * out of the JSON error body, and throw an `Error` carrying the status. That
@@ -17,8 +17,8 @@
  * field, so in practice only a catastrophic shape error — an array where an
  * object was expected — ever fails the parse.
  *
- * This module is a transport primitive, not an endpoint layer: `api.ts` remains
- * the single place that declares the actual API calls (per the frontend house
+ * This module is a transport primitive, not an endpoint layer: `shared/lib/api/`
+ * remains the single place that declares the actual API calls (per the frontend house
  * rules); it just builds on `requestJson`/`requestVoid`/`requestBlob` instead of
  * hand-rolling `fetch`.
  */
@@ -69,7 +69,7 @@ export class ApiError extends Error {
   }
 }
 
-export type ApiRequestOptions = {
+type ApiRequestOptions = {
   method?: string;
   /**
    * Request payload. A plain object/array is JSON-serialized (and a JSON

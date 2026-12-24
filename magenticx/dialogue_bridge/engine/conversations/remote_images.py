@@ -38,7 +38,6 @@ sent to the agents service, not an upload, and not listed as a file.
 """
 from __future__ import annotations
 
-import asyncio
 import base64
 import hashlib
 import json
@@ -47,7 +46,6 @@ from dataclasses import dataclass
 from urllib.parse import unquote, urlsplit
 
 import httpx
-import redis.asyncio as aioredis
 from fastapi import HTTPException, status
 from redis.exceptions import RedisError
 from sqlalchemy import func, select
@@ -55,7 +53,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from core.cache.client import create_redis_client
+from core.cache import LazyRedis
 from core.database import AttachmentTable, BlobTable, ConversationTable, MessageTable
 from core.logging import get_logger, set_context
 from core.security.mcp_egress import McpEgressRefused, McpEgressUnavailable, check_mcp_url, mcp_http_client
@@ -101,20 +99,8 @@ def _key(url: str) -> str:
     return "remote_image:" + hashlib.sha256(url.encode("utf-8")).hexdigest()
 
 
-class RemoteImageCache:
+class RemoteImageCache(LazyRedis):
     """``remote_image:{sha256(url)}`` on one lazily created client."""
-
-    def __init__(self) -> None:
-        self._client: aioredis.Redis | None = None
-        self._guard = asyncio.Lock()
-
-    async def _get_client(self) -> aioredis.Redis:
-        if self._client is not None:
-            return self._client
-        async with self._guard:
-            if self._client is None:
-                self._client = create_redis_client()
-        return self._client
 
     async def get(self, url: str) -> RemoteImage | None | bool:
         """The cached image, ``False`` for a remembered miss, ``None`` when unknown."""

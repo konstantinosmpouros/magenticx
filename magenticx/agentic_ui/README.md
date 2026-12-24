@@ -8,12 +8,12 @@ The authoritative reference for the code layout is [docs/development/frontend-ar
 
 ## Responsibilities
 
-- Sign users in with Microsoft Entra ID through the bridge and keep the bridge-issued session cookies fresh (silent refresh, account switching).
+- Sign users in through the bridge (Microsoft Entra ID by default, or the other identity providers it lists) and keep the bridge-issued session cookies fresh (silent refresh, account switching).
 - Render the chat: agent selection, conversation history, message editing, branching, private mode, slash commands, queued messages.
 - Fold AG-UI run events into visible answers, thinking, tool activity, plan snapshots, sub-agent traces, approvals (HITL), citations, charts and artifacts.
 - Follow server-owned runs that survive navigation and refresh: hydrate active runs on load and resume each SSE stream from the last seen event (`since=<seq>`) without restarting the run.
 - Follow async sub-agent tasks (plan 41) on the conversation's own event channel.
-- Host the pages around the chat: the agents gallery, agent page and builder, Automations (schedules + workflows), the workflow builder, Artifacts, Plugins (skills + MCP servers).
+- Host the pages around the chat: the agents gallery, agent page and builder, Automations (schedules + workflows), the workflow builder, Artifacts, Plugins (skills, MCP servers, connectors).
 - Host the document canvas, voice mode, dictation, sharing, reporting, search and the settings panel (model providers, usage, data export, account deletion).
 - Validate files before upload and hand attachment persistence to the bridge.
 - Cache lightweight UI state locally so reloads feel faster, without storing whole transcripts in the browser.
@@ -27,8 +27,7 @@ flowchart LR
     Nginx["nginx\nstatic hosting + /api proxy"]
     Bridge["Dialogue Bridge\nFastAPI BFF"]
     Agents["Agents Service"]
-    RAG["RAG Service"]
-    Entra["Microsoft Entra ID"]
+    Entra["Identity provider\n(Microsoft Entra ID, ...)"]
     PG["Postgres"]
     Redis["Redis\nrun event log"]
 
@@ -39,7 +38,6 @@ flowchart LR
     Bridge --> PG
     Bridge --> Redis
     Bridge --> Agents
-    Agents --> RAG
 ```
 
 ## Runtime Architecture
@@ -80,8 +78,8 @@ Dependencies run one way: `app`/`pages` → `features` → `shared`. `shared/` n
 | `/workflows/new`, `/workflows/:id/edit` | `WorkflowBuilderView` | |
 | `/workflows/:id`, `/workflows/:id/runs/:runId` | `WorkflowView` | A workflow's latest run, or one run |
 | `/artifacts` | `ArtifactsView` | Every file of the user's, across conversations |
-| `/plugins` | `PluginsView` | `?tab=skills\|mcp` |
-| `/login` | `Login` | "Sign in with Microsoft" |
+| `/plugins`, `/plugins/mcp/:serverId`, `/plugins/skill/:skillId` | `PluginsView` | The catalogue, one kind at a time (`?kind=`), filtered with `?show=installed\|new\|all`; a server's, connector's or skill's own page |
+| `/login` | `Login` | One sign-in button per identity provider the bridge lists |
 | `/share/:token` | `SharedConvPage` | Public read-only snapshot, optional signed-in continuation |
 | `/terms`, `/privacy`, `/cookies` | Legal pages | Reachable before cookie consent |
 | anything else | `NotFound` | |
@@ -101,27 +99,28 @@ Each feature owns its `components/`, `hooks/`, `handlers/` and `lib/` under `src
 | `workflows` | Workflow builder and run view | [workflows](../../docs/flows/workflows.md) |
 | `artifacts` | The Artifacts page: every file, grid or list | [attachments](../../docs/flows/attachments.md) |
 | `canvas` | The document canvas for `.md` files: edit, comments, suggestions, versions, export, Ask agent | [canvas](../../docs/flows/canvas.md) |
-| `plugins` | The Plugins page: your skills and your MCP servers | [remote-skills](../../docs/flows/remote-skills.md), [mcp-servers](../../docs/flows/mcp-servers.md) |
+| `plugins` | The Plugins page: skills, MCP servers and connectors | [remote-skills](../../docs/flows/remote-skills.md), [mcp-servers](../../docs/flows/mcp-servers.md), [connectors](../../docs/flows/connectors.md) |
 | `settings` | Settings panel (General, Notifications, Personalization with the search model, Voice, Usage, Data controls, Storage, Safety, Security, Providers, Account), shortcuts and help panels | [keys-and-providers](../../docs/flows/keys-and-providers.md), [usage-analytics](../../docs/flows/usage-analytics.md), [data-export](../../docs/flows/data-export.md), [account-deletion](../../docs/flows/account-deletion.md), [user-preferences](../../docs/flows/user-preferences.md) |
-| `voice` | Voice mode (realtime, over WebRTC) | [voice-mode](../../docs/flows/voice-mode.md) |
+| `voice` | Voice mode: the agent answers by voice, with the pet or the avatar on screen | [voice-mode](../../docs/flows/voice-mode.md) |
+| `avatar` | The 3D character voice mode can show | [frontend-architecture § The avatar](../../docs/development/frontend-architecture.md#the-avatar) |
 | `sharing` | Share panel | [conversation-sharing](../../docs/flows/conversation-sharing.md) |
 | `auth` | Session effects, account switching, sign-in sky, the first-visit welcome story (plan 49) | [authentication-and-session](../../docs/flows/authentication-and-session.md) |
-| `onboarding` | The pet-led tour after the welcome (plan 49) | |
+| `onboarding` | The pet-led tour after the welcome and the Get started lessons (plan 49) | [frontend-architecture § Get started checklist](../../docs/development/frontend-architecture.md#get-started-checklist) |
 | `attachments` | Attachment preview panel and attachment handler | [attachments](../../docs/flows/attachments.md) |
 | `reporting`, `search`, `catalog` | Report panel, search panel, agent and tool discovery | [catalog](../../docs/flows/catalog.md) |
 
 ### MCP servers
 
-There are no built-in MCP tools and no tool catalogue picker in the settings. Each user adds their own remote MCP servers on **Plugins → MCP servers** (a catalogue vendor server or a custom URL), connects OAuth where needed, and switches servers and tools on per agent. Writing a secret asks for a fresh Microsoft sign-in in a popup (step-up). The stack's own `mcp_gateway` is only an egress proxy the backend uses; the UI never talks to it. See [mcp-servers.md](../../docs/flows/mcp-servers.md) and [frontend-architecture § The Plugins page](../../docs/development/frontend-architecture.md#the-plugins-page-plan-39).
+There are no built-in MCP tools and no tool catalogue picker in the settings. Each user adds their own remote MCP servers on **Plugins → MCP servers** (a catalogue vendor server or a custom URL), connects OAuth where needed, and switches servers and tools on per agent. A catalogue service the user signs in to with their own account is a **connector**: on or off for every agent on its page, and per chat from the composer's "+" menu. Writing a secret asks for a fresh sign-in in a popup (step-up). The stack's own `mcp_gateway` is only an egress proxy the backend uses; the UI never talks to it. See [mcp-servers.md](../../docs/flows/mcp-servers.md) and [frontend-architecture § The Plugins page](../../docs/development/frontend-architecture.md#the-plugins-page-plans-39-and-51).
 
 ## Authentication and Session Model
 
-Microsoft Entra ID is the only way in (plan 29): there is no username/password login. The bridge is the sole auth surface and the UI never holds a token.
+Sign-in is OIDC only: Microsoft Entra ID by default, or any identity provider the bridge lists (plan 55); there is no username/password login. The bridge is the sole auth surface and the UI never holds a token.
 
-- "Sign in with Microsoft" navigates to `/api/v1/auth/oidc/login`; the bridge runs the OIDC round trip and sets HttpOnly session and refresh cookies plus a readable CSRF cookie (double-submit).
+- The sign-in page draws a button per provider from the bridge's `/auth/config` (`features/auth/lib/signInOptions.ts`). A button navigates to `/api/v1/auth/oidc/login`; the bridge runs the OIDC round trip and sets HttpOnly session and refresh cookies plus a readable CSRF cookie (double-submit).
 - `GET /api/v1/auth/session` restores browser state; `POST /api/v1/auth/session/refresh` renews it, both before expiry (a timer in `useSessionEffects`) and on the first 401 (`shared/lib/http.ts` → `shared/lib/sessionRefresh.ts`, single-flight across tabs).
 - Several accounts can be signed in on one browser: the others are parked server-side and the account menu switches between them (`features/auth/hooks/useAccountSwitching.ts`).
-- Writing a secret (an MCP server key) can require a fresh sign-in popup (`shared/hooks/useStepUp.ts`).
+- Writing a secret (a provider key, an MCP server key) can require a fresh sign-in popup (`shared/hooks/useStepUp.ts`).
 - An account awaiting deletion signs in to a frozen session that shows `PendingDeletionScreen`.
 - `localStorage` keeps only a lightweight session snapshot for UX continuity (`shared/lib/authStorage.ts`, key `mx_auth_session`); the bridge session is authoritative.
 
@@ -130,12 +129,12 @@ sequenceDiagram
     participant U as User
     participant UI as Agentic UI
     participant B as Dialogue Bridge
-    participant E as Microsoft Entra
+    participant E as Identity provider
 
-    U->>UI: Click "Sign in with Microsoft"
+    U->>UI: Click "Sign in with ..."
     UI->>B: navigate to /api/v1/auth/oidc/login
-    B-->>U: 302 to Microsoft
-    U->>E: sign in (password, MFA — at Microsoft)
+    B-->>U: 302 to the provider
+    U->>E: sign in (password, MFA — at the provider)
     E-->>B: 302 to /api/v1/auth/oidc/callback
     B-->>UI: Set session, refresh and CSRF cookies, 302 to /
     UI->>B: GET /api/v1/auth/session
@@ -191,7 +190,8 @@ The UI expects the backend under `/api/v1`. Main groups:
 | Async sub-agent tasks (SSE via `reconnecting-stream.ts`) | `/tasks`, `/conversations/{user}/{conv}/events` | `asyncTasks.ts` |
 | Skills, plugins (MCP servers), memories, slash commands | `/skills`, `/plugins`, `/memories`, `/commands` | `skills.ts`, `plugins.ts`, `memories.ts`, `commands.ts` |
 | Schedules, workflows | `/scheduled-tasks`, `/workflows`, `/workflow-runs` | `tasks.ts`, `workflows.ts` |
-| Preferences, usage, export | `/preferences`, `/usage`, `/export` | `preferences.ts`, `usage.ts`, `export.ts` |
+| Model providers and keys, custom model servers | `/providers` | `providers.ts` |
+| Preferences, onboarding, usage, export | `/preferences`, `/usage`, `/export` | `preferences.ts`, `onboarding.ts`, `usage.ts`, `export.ts` |
 | Search, speech, voice, favicons | `/search`, `/speech`, `/voice`, `/favicons` | `search.ts`, `voice.ts`, `favicons.ts` |
 
 The bridge side of every route: [dialogue-bridge-reference.md](../../docs/development/dialogue-bridge-reference.md).
@@ -243,6 +243,9 @@ The UI shows agentic traces, not just text. `features/inference/timeline.ts` fol
 | `HITL_INTERRUPT` | The approval card or an `ask_user` question in the composer's slot |
 | `SOURCES` | Search step chips and inline citations |
 | `PRESENT_ARTIFACT`, `RENDER_CHART` | File cards (a `.md` opens in the canvas) and charts |
+| `TOOL_OUTPUT_DELTA` | A running tool's output as it arrives |
+| `RESEARCH_PROGRESS`, `RESEARCH_REPORT` | The Deep research card, then its report tile |
+| `WORKFLOW_BUILD`, `WORKFLOW_DRAFT` | The Workflow builder's card, then its draft tile |
 | `TOKEN_USAGE`, `CONTEXT_COMPACTION`, `USER_INTERJECTION` | Usage, compaction marker, a message queued during the answer |
 
 The protocol itself: [agui-protocol.md](../../docs/development/agui-protocol.md).
@@ -284,7 +287,7 @@ flowchart LR
 ## Dictation and Voice Mode
 
 - **Dictation**: the composer records audio with `react-voice-visualizer`, posts it to the bridge's `/speech/dictation/{userId}` endpoint and inserts the returned transcript into the draft.
-- **Voice mode**: a realtime voice conversation. The UI asks the bridge for a session (`/voice/realtime/{userId}/session`) and connects over WebRTC (`features/voice/hooks/useRealtimeVoiceSession.ts`); the pet shows the voice state. See [voice-mode.md](../../docs/flows/voice-mode.md).
+- **Voice mode**: a spoken conversation with the chat's own agent (`features/voice/hooks/useVoiceAgentSession.ts`): each spoken turn is transcribed and sent as a normal message, and the run's answer is read aloud as it streams. The pet or the avatar shows the voice state. See [voice-mode.md](../../docs/flows/voice-mode.md).
 
 The browser never sends audio to the agents service. Dictation, read-aloud and voice mode need the user's OpenAI provider turned on; otherwise their controls are disabled with the reason.
 
@@ -292,7 +295,7 @@ The browser never sends audio to the agents service. Dictation, read-aloud and v
 
 Shortcuts are defined once in `src/shared/lib/shortcuts.ts`. The global listener is `features/chat/hooks/useKeyboardShortcuts.ts`, the mapping onto page actions is `features/chat/handlers/shortcuts.ts`, and composer-local keys are handled in the composer and inline edit textareas. The Shortcuts panel renders from the same registry.
 
-Global shortcuts use `Alt` (`Option` on macOS), which browsers do not reserve:
+Global shortcuts use `Alt` (`Option` on macOS), which browsers do not reserve; the file picker also takes `Ctrl/Cmd+U`:
 
 | Keys | Action |
 | --- | --- |
@@ -302,7 +305,7 @@ Global shortcuts use `Alt` (`Option` on macOS), which browsers do not reserve:
 | `Alt+,` or `Alt+.` | Open settings |
 | `Alt+/` | Open shortcuts help |
 | `Alt+L` | Focus composer |
-| `Alt+A` | Open file picker |
+| `Ctrl/Cmd+U` or `Alt+A` | Open file picker |
 | `Alt+J` | Start dictation |
 | `Alt+M` | Voice mode |
 | `Alt+G` | Open agent picker |
@@ -381,14 +384,15 @@ src/
   main.tsx  App.tsx  error_boundary.tsx   composition root (routes + providers)
   app/        WorkspaceShell, useChatWorkspace, workspaceContext, routeLoaders, WelcomeOverlay
   pages/      one file per route (thin)
-  features/   agents, artifacts, attachments, auth, automations, canvas, catalog, chat,
+  features/   agents, artifacts, attachments, auth, automations, avatar, canvas, catalog, chat,
               inference, onboarding, plugins, reporting, search, settings, sharing, voice, workflows
   shared/
     ui/       design system (shadcn base, ai-elements, ...)
     lib/      http.ts, schemas.ts, utils.ts, *Storage.ts, shortcuts.ts, uploadGuards.ts,
               api/ (endpoints), types/ (contracts), consts/
-    stores/   workspaceStore, welcomeStore (Zustand)
-    hooks/    framework-generic hooks
+    stores/   workspaceStore, welcomeStore, providerBlockStore (Zustand)
+    hooks/    hooks more than one feature uses
+    locales/  the `common` catalogue; each feature and app/ has its own locales/
   index.css   ordered @import list only
   styles/     the CSS, split by domain; theme/ holds the design tokens
 nginx.conf.template, security-headers.conf, Dockerfile
@@ -406,7 +410,7 @@ From the repository root, after a change, rebuild just this service and hard-ref
 docker-compose -p magenticx -f magenticx/docker-compose.yaml up -d --build --no-deps agentic_ui
 ```
 
-`--no-deps` is mandatory: without it Compose also rebuilds and recreates the bridge, agents and Redis, which cuts in-flight runs. Starting the whole stack, `.env` and Entra setup: [CLAUDE.md § Local Development Setup](../../CLAUDE.md#local-development-setup).
+`--no-deps` is mandatory: without it Compose also rebuilds and recreates the bridge, agents and Redis, which cuts in-flight runs. Starting the whole stack and filling in `.env`: the [repository README](../../README.md).
 
 ## Checks
 
@@ -428,6 +432,7 @@ Releases go through GitHub CI/CD: the pipeline tests, builds and scans the image
 
 - New backend endpoint: a function in `src/shared/lib/api/<domain>.ts`, its Zod schema in `shared/lib/schemas.ts`, its type in `shared/lib/types/`.
 - New AG-UI event: its schema in `features/inference/agui.ts`, its fold in `features/inference/timeline.ts`, its view in `features/chat/components/message_parts/`.
+- New text people read: a key in the folder's `locales/*.json` (all seven languages), rendered with `t()`. See [i18n.md](../../docs/development/i18n.md).
 - New page: a thin view in `pages/`, a lazy loader in `app/routeLoaders.ts`, the route in `App.tsx`, the logic in its own `features/<feature>/`.
 - A long-lived bridge stream needs its own nginx location: the generic `/api/` block times out at 300 s and does not pass `X-Accel-Buffering` on to the proxy in front.
 - Persist only lightweight metadata to IndexedDB unless there is a strong reason to widen the browser cache.

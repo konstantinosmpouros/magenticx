@@ -16,7 +16,7 @@ import { z } from "zod";
 export * from "@ag-ui/core";
 
 export const HITL_INTERRUPT_EVENT_TYPE = "HITL_INTERRUPT" as const;
-export const PLAN_SNAPSHOT_EVENT_TYPE = "PLAN_SNAPSHOT" as const;
+const PLAN_SNAPSHOT_EVENT_TYPE = "PLAN_SNAPSHOT" as const;
 export const TASK_SUBAGENT_EVENT_TYPE = "TASK_SUBAGENT" as const;
 export const SUBAGENT_EVENT_TYPE = "SUBAGENT_EVENT" as const;
 export const SUBAGENT_COMPLETED_EVENT_TYPE = "SUBAGENT_COMPLETED" as const;
@@ -42,7 +42,7 @@ export const TASK_INPUT_EVENT_TYPE = "TASK_INPUT" as const;
 // read by the run at its next step.
 export const USER_INTERJECTION_EVENT_TYPE = "USER_INTERJECTION" as const;
 // Inline citations (plan 42): the sources one search-tool call returned.
-export const SOURCES_EVENT_TYPE = "SOURCES" as const;
+const SOURCES_EVENT_TYPE = "SOURCES" as const;
 export const SOURCES_EVENT_NAMES = [SOURCES_EVENT_TYPE, "sources"] as const;
 // A running `execute` call's output, live only (the bridge never stores it):
 // `{toolCallId, stream: "stdout" | "stderr", text}`, replaced by the call's result.
@@ -72,7 +72,7 @@ export const HITLInterruptPayloadSchema = z.object({
 // model wrote these, so `features/inference/hitl.ts` trims, drops and caps
 // rather than rejecting the whole interrupt over one bad entry.
 // ------------------------------------------------------
-export const ASK_USER_INTERRUPT_TYPE = "ask_user" as const;
+const ASK_USER_INTERRUPT_TYPE = "ask_user" as const;
 
 export const AskUserPayloadSchema = z.object({
   type: z.literal(ASK_USER_INTERRUPT_TYPE),
@@ -101,11 +101,8 @@ export const AskUserAnswerSchema = z.object({
 // name PlanSnapshot without importing from features/. Re-exported here so the
 // AG-UI consumers keep one import site for event payloads.
 export {
-  PlanItemStatusSchema,
-  PlanItemSchema,
   PlanSnapshotSchema,
   type PlanItemStatus,
-  type PlanItem,
   type PlanSnapshot,
 } from "@/shared/lib/schemas";
 
@@ -161,14 +158,6 @@ export const TaskSettledInlinePayloadSchema = z.object({
   task_id: z.string().min(1),
   name: z.string().nullish(),
   status: z.string().nullish(),
-});
-
-// ------------------------------------------------------
-// Before Agent
-// ------------------------------------------------------
-export const BeforeAgentPayloadSchema = z.object({
-  message: z.string(),
-  metadata: MetadataSchema.nullish(),
 });
 
 // ------------------------------------------------------
@@ -243,7 +232,7 @@ export const SourcesPayloadSchema = z.object({
 // bounded, numerically coerced, and projected to xKey + the series keys — so
 // this contract validates the shape rather than re-parsing the data. A row
 // value is number | null (a null is a real gap) or a string (the category).
-export const ChartSeriesSchema = z.object({
+const ChartSeriesSchema = z.object({
   key: z.string(),
   label: z.string(),
   // Composed charts only; absent elsewhere, hence nullish rather than required.
@@ -271,9 +260,9 @@ export const RenderChartPayloadSchema = z.object({
 // ------------------------------------------------------
 // Card events are camelCase with nulls dropped (the agents service's
 // `card_value`), so absent fields are optional; nullish still accepts a null.
-export const WORKFLOW_BUILD_STAGES = ["asking", "planning", "building", "checking", "done", "failed"] as const;
+const WORKFLOW_BUILD_STAGES = ["asking", "planning", "building", "checking", "done", "failed"] as const;
 
-export const WorkflowBuildGraphSchema = z.object({
+const WorkflowBuildGraphSchema = z.object({
   nodes: z
     .array(z.object({ id: z.string(), kind: z.string(), label: z.string().nullish() }))
     .max(200),
@@ -322,17 +311,17 @@ export const WorkflowDraftPayloadSchema = z.object({
 // Workflow builder's card. Nullish everywhere a field may be absent; a
 // malformed event is skipped whole by the fold, never half-applied.
 /** The card's stages: it exists only from the research's start (the plan started) on. */
-export const RESEARCH_STAGES = [
+const RESEARCH_STAGES = [
   "searching",
   "reading",
   "writing",
   "done",
   "failed",
 ] as const;
-export const RESEARCH_LOG_KINDS = ["plan", "search", "read", "note", "write", "budget", "error"] as const;
+const RESEARCH_LOG_KINDS = ["plan", "search", "read", "note", "write", "budget", "error"] as const;
 /** Research (the standard budget) or Deep research (the larger one): set by the run's command. */
-export const RESEARCH_MODES = ["research", "deep"] as const;
-export const RESEARCH_EXHAUSTED_BY = ["sources", "tool_calls", "time", "tokens"] as const;
+const RESEARCH_MODES = ["research", "deep"] as const;
+const RESEARCH_EXHAUSTED_BY = ["sources", "tool_calls", "time", "tokens"] as const;
 
 const ResearchCountersSchema = z.object({
   sources: z.number().int().min(0),

@@ -5,7 +5,7 @@
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 
-export type V3 = [number, number, number];
+type V3 = [number, number, number];
 type Skin = THREE.Material | string;
 
 /** Quieter than written: less saturated, a touch deeper. Whites and greys stay as they are. */

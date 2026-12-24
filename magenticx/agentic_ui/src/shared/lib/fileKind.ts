@@ -45,7 +45,7 @@ export function fileExtension(fileName: string): string {
 }
 
 /** A text file that is code or data (JSON, YAML, a script) rather than prose. */
-export const isCode = (type: UserFileType, fileName: string) =>
+const isCode = (type: UserFileType, fileName: string) =>
   type === "text" && CODE_EXTENSIONS.has(fileExtension(fileName).toLowerCase());
 
 /** The file's icon: the type's, except code and data files read as code. */

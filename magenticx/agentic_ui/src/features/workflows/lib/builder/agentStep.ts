@@ -9,11 +9,10 @@ import { wt, type WorkflowsKey } from "@/features/workflows/lib/i18n";
  * engine's default. Pure: no React.
  */
 
-export const AGENT_KIND = "agent";
 const APPROVAL_KIND = "approval";
 
 /** A picker group; `label` is a "workflows" key, resolved with `t()` at render. */
-export type AgentGroup = { id: "custom" | "platform"; label: WorkflowsKey; agents: Agent[] };
+type AgentGroup = { id: "custom" | "platform"; label: WorkflowsKey; agents: Agent[] };
 
 /** The picker's groups: the user's own agents first, then the platform's; inactive agents are left out. */
 export function agentGroups(agents: readonly Agent[]): AgentGroup[] {

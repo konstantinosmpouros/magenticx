@@ -32,7 +32,7 @@ export type CronFields = {
 export type ScheduleIntervalUnit = "minutes" | "hours" | "days";
 
 /** The schedule form's calendar cadences; "custom" leaves the expression as typed. */
-export type CronPreset = "daily" | "weekdays" | "weekly" | "monthly" | "custom";
+type CronPreset = "daily" | "weekdays" | "weekly" | "monthly" | "custom";
 
 /** The schedule form's calendar builder: a cadence, a time, and its days. */
 export type CronBuilder = {

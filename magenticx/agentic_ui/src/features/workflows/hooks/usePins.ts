@@ -82,5 +82,3 @@ export function usePins(workflowId: string | null) {
 
   return { pins, pin, unpin, busy, reload };
 }
-
-export type PinsState = ReturnType<typeof usePins>;

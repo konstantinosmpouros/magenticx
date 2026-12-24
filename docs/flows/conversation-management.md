@@ -1,6 +1,6 @@
 # Conversation Management
 
-A conversation is the top-level container for every chat session — it owns a message tree, belongs to one user and one agent, and carries metadata for sidebar display, privacy, pinning, archiving, sharing, and reporting. The message tree is a self-referencing structure (each message has a `parent_message_id`) that supports branching: editing a user message or retrying an AI response creates a sibling rather than overwriting the existing row. All CRUD, branching, sharing, and export operations are served by the dialogue bridge; the UI aggregates state across the sidebar's Pinned and Chats sections and the archived and shared lists.
+A conversation is the top-level container for every chat session — it owns a message tree, belongs to one user, remembers the agent last used in it, and carries metadata for sidebar display, privacy, pinning, archiving, sharing, and reporting. The message tree is a self-referencing structure (each message has a `parent_message_id`) that supports branching: editing a user message or retrying an AI response creates a sibling rather than overwriting the existing row. All CRUD, branching, sharing, and export operations are served by the dialogue bridge; the UI aggregates state across the sidebar's Pinned and Chats sections and the archived and shared lists.
 
 ---
 
@@ -37,7 +37,7 @@ flowchart LR
     Browser["Browser"]
     Bridge["dialogue_bridge<br/>(:8002)"]
     PG["Postgres"]
-    Agents["agents service<br/>(:8001)"]
+    Agents["agents service<br/>(:8003)"]
 
     Browser -->|"REST + CSRF"| Bridge
     Bridge -->|"SQLAlchemy async"| PG
@@ -323,7 +323,7 @@ The share URL is `/share/{token}`. Accessing it calls `GET /v1/shared-conversati
 - Image attachments embedded inline
 - Page numbers in the footer
 
-The response carries `Content-Disposition: attachment; filename="{sanitized_title}_{mode}.pdf"` and `Cache-Control: no-store`.
+The response carries `Content-Disposition: attachment; filename="<title>_<mode>.pdf"` and `Cache-Control: no-store`.
 
 ---
 
@@ -404,7 +404,7 @@ Suggestions are **starter prompts for a new chat**, not follow-ups to an answer.
 | --- | --- | --- |
 | Conversation CRUD endpoints | [magenticx/dialogue_bridge/router/conversations/conversations.py](../../magenticx/dialogue_bridge/router/conversations/conversations.py) | All route handlers |
 | Conversation logic | [magenticx/dialogue_bridge/engine/conversations/conversations.py](../../magenticx/dialogue_bridge/engine/conversations/conversations.py), [utils/validators.py](../../magenticx/dialogue_bridge/utils/validators.py) | `init_conv()`, `init_message()`, `copy_uploads()`, `save_private_conversation()`; `validate_convId_full()` |
-| Message CRUD endpoints | [magenticx/dialogue_bridge/router/conversations/messages.py](../../magenticx/dialogue_bridge/router/conversations/messages.py) | `addMessage`, `updateMessage`, `likeMessage`, `dislikeMessage` |
+| Message CRUD endpoints | [magenticx/dialogue_bridge/router/conversations/messages.py](../../magenticx/dialogue_bridge/router/conversations/messages.py) | `addMessageToConversation`, `updateMessageInConversation`, `likeMessage`, `dislikeMessage` |
 | Share snapshot, scope and PDF | [magenticx/dialogue_bridge/engine/conversations/conversations.py](../../magenticx/dialogue_bridge/engine/conversations/conversations.py), [engine/conversations/sharing.py](../../magenticx/dialogue_bridge/engine/conversations/sharing.py), [engine/conversations/share_pdf/scope.py](../../magenticx/dialogue_bridge/engine/conversations/share_pdf/scope.py), [document.py](../../magenticx/dialogue_bridge/engine/conversations/share_pdf/document.py) | `build_share_snapshot()`; the share row and token; `select_scoped_messages()`, `render_conversation_pdf()` |
 | Message lineage builder | [magenticx/dialogue_bridge/engine/conversations/conversations.py](../../magenticx/dialogue_bridge/engine/conversations/conversations.py) | `build_message_lineage()`, `clone_branch_to_conversation()` |
 | Titles + retitle from the branch | [magenticx/dialogue_bridge/engine/conversations/titles.py](../../magenticx/dialogue_bridge/engine/conversations/titles.py) | `resolve_conversation_title`, `generate_conversation_title` (first title on the main model); `branch_messages`, `branch_excerpt`, `retitle_conversation` (`POST …/title/generate`) |

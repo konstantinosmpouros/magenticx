@@ -26,7 +26,7 @@ import { SiteIcon } from "@/shared/ui/site-icon";
 const MORE_VISIBLE = 8;
 
 /** Extra metadata for a row, after its host (research: "· [1]"); null for none. */
-export type SourceRowMeta = (source: CitationSource) => ReactNode;
+type SourceRowMeta = (source: CitationSource) => ReactNode;
 
 export function SourcesList({ sources, meta }: { sources: AnswerSources; meta?: SourceRowMeta }) {
   const { t } = useTranslation("chat");

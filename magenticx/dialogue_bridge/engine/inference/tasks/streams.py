@@ -17,16 +17,13 @@ settings. Entry ids and field names are decoded whether the client returns
 """
 from __future__ import annotations
 
-import asyncio
 import json
 import socket
 from typing import Any, Optional
 
-import redis.asyncio as aioredis
 from redis.exceptions import ResponseError
 
-from core.cache import create_redis_client
-from core.cache.client import STREAM_READ_TIMEOUT_MARGIN_SECONDS
+from core.cache import LazyRedisStreams
 from core.settings import settings
 
 STATUS_STREAM = "tasks:status"
@@ -69,34 +66,11 @@ def _parse_entries(entries: Any) -> list[StreamEntry]:
     return parsed
 
 
-class TaskStreams:
-    """The bridge's Redis access to the task streams.
+class TaskStreams(LazyRedisStreams):
+    """The bridge's Redis access to the task streams."""
 
-    Two pools, created lazily: ordinary commands, and blocking reads (whose
-    socket timeout outlasts the block time).
-    """
-
-    def __init__(self) -> None:
-        self._client: aioredis.Redis | None = None
-        self._reader: aioredis.Redis | None = None
-        self._lock = asyncio.Lock()
-
-    async def _get_client(self) -> aioredis.Redis:
-        if self._client is not None:
-            return self._client
-        async with self._lock:
-            if self._client is None:
-                self._client = create_redis_client()
-        return self._client
-
-    async def _get_reader(self) -> aioredis.Redis:
-        if self._reader is not None:
-            return self._reader
-        async with self._lock:
-            if self._reader is None:
-                block_ms = max(settings.async_tasks.read_block_ms, settings.async_tasks.task_stream_block_ms)
-                self._reader = create_redis_client(socket_timeout=block_ms / 1000 + STREAM_READ_TIMEOUT_MARGIN_SECONDS)
-        return self._reader
+    def _read_block_ms(self) -> int:
+        return max(settings.async_tasks.read_block_ms, settings.async_tasks.task_stream_block_ms)
 
     async def ensure_group(self, stream: str) -> None:
         """Create the ``bridge`` group (from the stream's start, so a first

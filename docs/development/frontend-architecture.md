@@ -3,10 +3,7 @@
 `agentic_ui` is organised **feature-first**: code is grouped by *what it does for
 the user* (a feature/domain), not by *what kind of file it is*. A feature owns its
 components, hooks, and handlers together; only genuinely cross-cutting code lives
-in a shared layer. This replaced the earlier layer-first layout (`components/`,
-`hooks/`, `handlers/`, `runtime/`), where a single `components/chat/` folder had
-become a catch-all for ~10 unrelated features and nothing told you, per page,
-what belonged to it.
+in a shared layer.
 
 The organising rule — and the answer to "shared or dedicated?":
 
@@ -29,24 +26,35 @@ src/
     companion.css                         #   the pet (shared/ui/companion.tsx): voice mode (a way per voice), reply transition + panel headers (compact thinking), Plan + Agent map; maps the pet-motion channels onto its face
     pet-motion.css                        #   the pet stage (shared/ui/pet-stage.tsx): travel wrapper, scene props, the hover orbit
     private-pet.css                       #   a private chat's persona on the greeting pet: eye glances and face modes (§ The private personas)
-    skeleton.css  toast.css  markdown.css scrollbars.css  misc.css
+    private.css                           #   the private chat's always-violet card
+    avatar.css                            #   the avatar's space (§ The avatar)
+    agent-map.css  plan.css  subagent.css #   the agent map's tree; the plan checklist; the live border of running work
+    login.css  welcome.css  brand-mark.css  #   the sign-in sky; the first-visit welcome; the soft-node mark
+    motion.css                            #   Radix panels' open / close, mirrors shared/lib/motion/panels.ts
+    pickers.css  premium-surface.css      #   the pickers' surface tokens; menus opened from the Settings panel
+    skeleton.css  toast.css  markdown.css  scrollbars.css  misc.css
+    agent-map-flow.css  agent-builder-flow.css  workflow-flow.css  #   the React Flow canvases; imported by their lazy chunks, not index.css
 
   app/                       # the persistent workspace shell (App.tsx's layout route)
     WorkspaceShell.tsx       #   sidebar, search, profile/dialog modals, the <Outlet/> slot; the welcome tour
     WelcomeOverlay.tsx       #   the first-visit story, above the routes (App.tsx)
+    routeLoaders.ts          #   one lazy loader per page + the idle prefetch (§ Code splitting and delivery)
     useChatWorkspace.tsx     #   builds the workspace bundle once per render
     workspaceContext.ts      #   the route views' accessor for that bundle (a React context)
-    useIncognitoCard.ts
+    useIncognitoCard.ts      #   the chat card's private look
+    locales/                 #   the `app` catalogue; every feature and shared/ has one too (§ Interface language)
 
   pages/                     # one file per route — composes a feature, wires routing
     ChatView.tsx             #   "/" and "/c/:id"
     AutomationsView.tsx      #   "/automations" (?agent= / ?template= open the New schedule panel)
     LegacyTasksRedirect.tsx  #   "/tasks" → "/automations", query kept (one release)
     AgentsView.tsx           #   "/agents…" — layout over the chat; the agents pages render in its outlet
+    WorkflowBuilderView.tsx  #   "/workflows/new", "/workflows/:workflowId/edit"
+    WorkflowView.tsx         #   "/workflows/:workflowId", "/workflows/:workflowId/runs/:runId"
     ArtifactsView.tsx        #   "/artifacts" — every file of the user's, across conversations (plan 44)
     PluginsView.tsx          #   "/plugins", "/plugins/mcp/:serverId", "/plugins/skill/:skillId" — kind tabs, `?show=` filter (plans 39, 51)
     Login.tsx  SharedConvPage.tsx
-    TermsAndConditions.tsx  PrivacyPolicy.tsx
+    TermsAndConditions.tsx  PrivacyPolicy.tsx  CookiePolicy.tsx
     NotFound.tsx  ErrorPage.tsx
 
   features/                  # one folder per feature; owns components/ hooks/ handlers/
@@ -114,7 +122,8 @@ src/
                    #   streams + composer queue), backgroundTasks-context
     automations/   # the Automations page (plan 38): AutomationsPage, automations_parts/*
                    #   (AutomationRow — the list + row anatomy both tabs share; ScheduleRow,
-                   #   WorkflowRow, WorkflowsArea; ScheduleDialog — the New / Edit schedule panel,
+                   #   WorkflowRow, WorkflowDraftRow, WorkflowsArea; RowStatusChip, RunStrip,
+                   #   RowActionSheet; ScheduleDialog — the New / Edit schedule panel,
                    #   a centred dialog, a bottom sheet on a phone; ScheduleForm — its four steps;
                    #   ScheduleTimingStep — the Repeats choice, summary, cron link;
                    #   ApprovalRadioList; AutomationToolbar; TemplateSection,
@@ -122,12 +131,19 @@ src/
                    #   hooks/useScheduleTiming (Timing state → interval / cron / runAt),
                    #   lib/ (kinds registry, rows — each row's chip and meta line, timing —
                    #   the Repeats options and their mapping onto the stored kinds, filters,
-                   #   templates, task status, routes, styles)
+                   #   templates, task status, runStrip, routes, styles)
+    workflows/     # the workflow builder and run view (flow: docs/flows/workflows.md): pages/
+                   #   (WorkflowStartPage), components/ (WorkflowViewPage; builder/ — the builder's
+                   #   workspace, builder_parts/*, step_wizard_parts/*; workflow_parts/* — the node card
+                   #   and edge both canvases draw; workflow_view_parts/* — a run's graph, timeline and
+                   #   details; workflow_start_parts/*), hooks (useWorkflowDraft, useDraftAutosave,
+                   #   useWorkflowRun, useTestRun, …), lib/ (runReducer, layout, nodeCard, routes,
+                   #   starterTemplates, …) and lib/builder/ (draft, validate, templates, schemaForm, …)
     settings/      # ProfilePanel (ChatGPT-taxonomy settings modal on the premium dark
                    #   shell), EditProfileDialog, ShortcutsPanel + HelpPanel (dedicated
                    #   modals, not settings tabs), profile_parts/* (General/Personalization
-                   #   (+CustomInstructionsDialog)/Voice/Usage/Security/DataControls/Account
-                   #   real tabs + ComingSoon stubs), useSettingsPanels, useUsageSummary,
+                   #   (+CustomInstructionsDialog)/Voice/Usage/Security/Providers/DataControls/Account
+                   #   real tabs + ComingSoon stubs), LanguageDialog, useSettingsPanels, useUsageSummary,
                    #   preferences handler; lib/settingsTabs (legacy tab ids; `skills`, `mcp`,
                    #   `plugins` open /plugins (filtered to Installed, or all) instead of the panel)
     plugins/       # the Plugins page (plans 39, 51, v4 layout): PluginsPage (one header line —
@@ -136,16 +152,16 @@ src/
                    #   full list: KindTabs, FilterTokens, NeedsLine, "Added by you", MCP sections of
                    #   PluginRow rows with AddMark or InstalledMark, a section's or a search's full list in
                    #   FitFrame + BrowsePager, the Skills tab's sections and paged lists, ConnectorsLater), ConnectorPage,
-                   #   InstalledView (the list filtered to Installed: KindTabs, NeedsYou, InstalledServerRow, the mcp.json
+                   #   InstalledView (the list filtered to Installed: KindTabs, NeedsYou, InstalledServerRow, ConnectorRow, the mcp.json
                    #   dialog, your skills as rows, BuiltInSkills folded below), McpServerPage
                    #   (server_parts/*: ServerHero, PageChip, ServerTools — a switch per tool —
-                   #   ServerAside, AsideRows), SkillPage (skills_parts/*: SkillHero,
+                   #   ConnectorTools, AccessChoice, ServerAside, AsideRows), SkillPage (skills_parts/*: SkillHero,
                    #   SkillInside, SkillAside, SkillAgents), plugins_parts/* (
                    #   KindTabs, PluginRow + RowGrid, SkillTile, SearchField, AddMenu,
-                   #   ConnectorsSoon, PluginsList, PluginsChip, RowChevron, ExpandPanel,
+                   #   ConnectorsLater, PluginsList, PluginsChip, RowChevron, ExpandPanel,
                    #   UnfoldText, PluginsBreadcrumb), skills_parts/* also (BuiltInSkills,
                    #   SkillBuilder, SkillFilesViewer, SkillProvenance), mcp_parts/*
-                   #   (McpServerDialog, NewServerForm, ConnectKeyModal, McpServerForm (Edit),
+                   #   (McpServerDialog, NewServerForm, ConnectDialog, ConnectKeyModal, McpServerForm (Edit),
                    #   McpSecretField, McpKeyLink, McpTestResult, McpToolChangeBanner,
                    #   McpDuplicateNotice, McpServersStates, McpJsonPanel, McpJsonView,
                    #   McpJsonEditor, McpJsonReview; McpServerTile, McpStatusDot and
@@ -160,7 +176,7 @@ src/
                    #   PLUGINS_PATH, MCP_SERVER_ROUTE, SKILL_ROUTE, `?show=`, legacyRedirect; showStorage;
                    #   tabs; groups (sections, FEATURED_SERVERS); browse — kind tabs, filter,
                    #   URL params, sections, paging; skillPage; serverPage; categoryIcons;
-                   #   mcpServers — counts, attention, optimistic patch; mcpJson)
+                   #   mcpServers — counts, attention, optimistic patch; connectorAccess; mcpJson)
     sharing/       # SharePanel + share handler
     reporting/     # ReportPanel + report handler
     search/        # SearchPanel + search handler
@@ -269,7 +285,9 @@ src/
                    #   commentAgentContext; shortcuts; queryKeys; editorKit (with Plate's BlockSelection
                    #   and SuggestionPlugin, plus Enter in a heading as a suggested line break),
                    #   canvasView, outline, find, documentTitle, dates, bylineContext, canvasFile)
-    auth/          # useSessionEffects + auth handler (Login page stays in pages/); LoginSky;
+    auth/          # useSessionEffects + auth handler (Login page stays in pages/); LoginSky,
+                   #   NightSky, SignInButton + lib/signInOptions (a button per identity provider),
+                   #   AccountMenu + useAccountSwitching;
                    #   welcome/* — the first-visit story (plan 49, § The first-visit welcome),
                    #   hooks/useWelcomeTeam + usePetFlight, lib/welcome (copy, interests, team)
                    #   + lib/themeTransition (the View Transition theme switch)
@@ -290,7 +308,7 @@ src/
                              #   file's lazy preview — an image's bridge thumbnail, a text file's
                              #   first lines — for the Artifacts page and the chat's artifact tiles;
                              #   panel/: the one side-panel pattern, see § Shared vs dedicated)
-    lib/                     # api, http, schemas, types, consts, utils + persistence
+    lib/                     # api, http, schemas, types, consts, i18n, motion, utils + persistence
                              #   (authStorage, uiStateStorage, cookieConsentStorage), shortcuts,
                              #   schedule + workflowSchedule (schedule wording / preview shared
                              #   by Automations → Schedules and the workflow builder),
@@ -307,9 +325,11 @@ src/
                              #   kind — `fileTypeOf` mirrors the bridge's rules), canvasDocuments
                              #   (which files are canvas documents: `sourcePath ?? "/conversation/
                              #   output/" + name`, `.md` only; the `?doc=` URL; a document's
-                             #   title and a passage's chip excerpt), pet-motion/ (the pet's
+                             #   title), connectors (which servers are connectors), logoLook (how a
+                             #   server's logo sits on its tile), pet-motion/ (the pet's
                              #   scenes engine, see § The pet's scenes)
-    stores/                  # workspaceStore (Zustand); welcomeStore (the first-visit welcome's phase, plan 49)
+    stores/                  # workspaceStore (Zustand); welcomeStore (the first-visit welcome's phase, plan 49);
+                             #   providerBlockStore (a provider refusal the composer shows, plan 47)
     hooks/                   # use-mobile, use-toast (framework-generic), useSessionUserId,
                              #   usePlatformSkills (Plugins, filtered to Installed, and an agent's Skills tab),
                              #   useResizablePanel (a dockable right-hand panel's width: the agent
@@ -321,8 +341,8 @@ src/
                              #   object URL: ArtifactCard's lightbox, MarkdownImage), useMessageImages,
                              #   useThumbnailStore (one view's ThumbnailStore: the Artifacts page's,
                              #   a chat body's) + useLazyThumbnail (IntersectionObserver on the
-                             #   store's scroll box, 320px margin)
-
+                             #   store's scroll box, 320px margin), useProviderData, useMcpServerList,
+                             #   useStepUp, useFormatters, useUiLanguage, useVirtualList, usePageEntrance, …
 ```
 
 ## Layering rules
@@ -347,30 +367,29 @@ src/
    A module *within* one of those folders must import its sibling directly
    (`from "./agents"`), never `from "."` — a barrel self-import is a real cycle.
    Same rule across folders: `types/preferences.ts` reaches into
-   `consts/personalization` (a leaf), not the `consts` barrel. This is what
-   dissolved the pre-existing `types ↔ consts` cycle, which had been survivable
-   only because both directions happened to be type-only and got erased.
+   `consts/personalization` (a leaf), not the `consts` barrel, so `types` and
+   `consts` never form a cycle.
 
 ## Shared vs dedicated (the current verdict)
 
 - **Shared** (`shared/`): the design system (`shared/ui`), the data-contract +
   transport layer (`shared/lib`: `api`/`http`/`schemas`/`types`), utils/consts,
-  persistence, `workspaceStore`, and the framework-generic hooks (`use-mobile`,
-  `use-toast`). The one cross-feature *component* dependency is the chat message
-  renderer (`features/chat/components/message_parts/Content`), consumed by
-  `features/sharing` (SharePanel) and the public-share page.
-- **Dedicated**: everything under a `features/<feature>/` folder is used by exactly
+  persistence, the stores, and the hooks more than one feature uses. Where one
+  feature shows another's surface it imports that component rather than a copy: the
+  chat's message renderer on a share and in the agent builder's Try it, its tool step
+  views in a workflow run, the attachment preview on Artifacts and Plugins, the
+  canvas beside the chat, the avatar in voice mode.
+- **Dedicated**: everything else under a `features/<feature>/` folder is used by exactly
   that feature. This is what makes "what does `/automations` own?" answerable — it's
   `features/automations/`, nothing else.
 - **Settings-style surfaces** (`shared/ui/surfaces.tsx`: `InfoCard`, `SoftPanel`,
-  `ToggleSwitch`, `DangerButton`; `shared/ui/coming-soon.tsx`) moved out of
-  `features/settings` once the Agents and Plugins pages used them too.
+  `ToggleSwitch`, `DangerButton`; `shared/ui/coming-soon.tsx`) serve Settings, the Agents pages and Plugins.
 - **One panel pattern** ("Option A", the Profile / Settings dialog's look; plan 50 §3.3):
   every panel is built from `shared/ui/panel/` — `PanelHeader`, `PanelBody`,
-  `PanelSection`, `Group`, `Row`, `PanelFooter`, `PanelColumns`, and the containers
+  `PanelSection`, `Group`, `Row`, and the containers
   `DockedPanel`, `CenterPanel`, `BottomSheet`, plus `Wizard` + `Stepper`. Class names
   (`INPUT`, `SMALL_BUTTON`, `ICON_BUTTON`, `BTN_*`, `PANEL_SCRIM`) are in
-  `shared/lib/consts/panel.ts` (the agent inspector's field chrome moved there).
+  `shared/lib/consts/panel.ts`.
   1. **Container.** Docked right, 420px, full height, `border-l border-border/60`,
      `bg-card` (`DockedPanel`, not modal); an editor is a `CenterPanel` (680px, as tall
      as its content up to 80vh, 9vh from the top, light scrim, Radix Dialog for focus and
@@ -415,7 +434,7 @@ src/
   `WorkflowBuildsContext`). Its plan rows use AI Elements `Task`, adapted in
   `shared/ui/ai-elements/task.tsx`.
 - **Sign-in popups** (`shared/hooks/useStepUp.ts`, `shared/lib/popupAuth.ts`):
-  the fresh Microsoft sign-in before a secret write and an MCP server's OAuth
+  the fresh sign-in before a secret write and an MCP server's OAuth
   connect; shared with plan 47's provider keys.
 - **One tab bar.** Every tab row uses `shared/ui/underline-tabs.tsx`
   (`UnderlineTabs`): quiet text tabs on a hairline, a `tablist` with arrow / Home /
@@ -487,22 +506,17 @@ the chat:
 | Transform | `shared/lib/consts/transforms/message.ts` (`transformAttachment`) | Whitelists `origin` (`upload` / `generated` / `remote_image`, anything else `upload`) and carries `sourceUrl` (`sourceUrl ?? source_url`) |
 | Not a file | `message_parts/MessageAttachments.tsx` | Leaves `remote_image` rows out of the message's file stack (as it does `generated` ones); `ArtifactCard` and `findCanvasFile` read `generated` rows only; the Artifacts page's listing comes from the bridge, which leaves them out |
 
-## Known transitional state
+## The workspace shell
 
-The former `pages/ChatPage.tsx` shell is gone: `App.tsx` mounts
+`App.tsx` mounts
 `app/WorkspaceShell` as a layout route around `/`, `/c/:id`, `/automations`,
 `/agents…`, `/workflows/…`, `/artifacts` and `/plugins`, so the shell never unmounts while the URL picks the view in its
 `<Outlet/>`. The workspace bundle reaches the views through a React context
 (`app/workspaceContext.ts`), not a store slice — the file's header explains why.
 
-The former `src/handlers/index.ts` aggregator is **gone**. It re-exported the
-feature handler modules so the shell could keep a single `@/handlers` import;
-the shell now imports each handler from the feature that owns it, which is what
-makes the dependency direction visible at the import site.
-
-Also pending (low priority): per-feature `index.ts` **barrels** as the public
-import surface, then routing cross-feature imports through them instead of deep
-paths.
+There is no handler aggregator: the shell imports each handler from the feature
+that owns it, so the dependency direction is visible at the import site. Only
+`features/inference` has an `index.ts` barrel; other features are imported by path.
 
 ## The Plugins page (plans 39 and 51)
 
@@ -518,7 +532,7 @@ servers left Settings for it; plan 51 merged them into one catalogue.
 | A skill's page | `SkillPage`, `skills_parts/{SkillHero,SkillInside,SkillAside,SkillAgents}`, `hooks/useSkillPage.ts`, `lib/skillPage.ts` | The MCP server page's frame for a skill: `SkillHero` (tile, name, its upstream or "Custom", chips Skill · folder · Verified or Only you; **Add skill** before it is added, a ⋯ menu with Download SKILL.md and Remove), Overview and "When the agent uses it", What's inside (SKILL.md rendered without its frontmatter and folding, then `SkillFilesViewer`), and the aside: Details (Enabled on N of M agents, source, pinned commit, licence, size), Agents (`SkillAgents`: "Enabled on N of M agents", a switch per deep agent on the same assignment calls as the agent's Skills tab — optimistic, rolled back with a toast — five to a page with a ‹ 1 / 4 › pager and a search icon in the card's header, the enabled first), Security and Remove (confirmed). `useSkillPage` finds the skill in your list by name (its detail through the shell's cache) or in the catalogue by `?source=` (read-only; opening never adds). No new backend: there is no update or edit call for a skill, so neither is offered |
 | An MCP server's page | `McpServerPage`, `server_parts/*`, `lib/serverPage.ts` | The same page for a catalogue server not added yet and for an added one: `ServerHero` (logo, name, status, site, chips; Add / Sign in / Add with API key, or Test connection / Sign in again and a ⋯ menu: Add or Replace key, Edit, Turn off, Remove), the tool-change banner, Overview, `ServerTools` and `ServerAside` (status, last checked, response time, connection, what keeps it safe, Remove). Before adding, the tools are the list the server itself gives without a sign-in (`toolsPreview`, migration 0078), else its tool names; once added, each approved tool has a switch that takes it out of every agent (`disabledTools`, sent whole per write, serialized per server, rolled back on failure), on hold while a tool change waits |
 | Skill library | `features/plugins/hooks/useSkillLibrary.ts` → `useSkills.ts` | One instance in `app/useChatWorkspace`: the pool (Plugins, filtered to Installed) and the per-agent assignments (an agent's Skills tab, through `AgentsPageContext.skills`), so a change on one shows on the other |
-| MCP servers (plan 46) | `shared/lib/api/plugins.ts` (`getMcpServers`, `addMcpServer`, `updateMcpServer`, `deleteMcpServer`, `testNewMcpServer`, `testMcpServer`, `getMcpConfig`, `previewMcpConfig`, `applyMcpConfig`, `startMcpOAuth`), `McpServersResponseSchema`, `hooks/usePluginsMcp.ts` | The user's own registry: catalogue vendor servers and their own servers, every one added by the user (no server is built in) — the flow end to end is [mcp-servers.md](../flows/mcp-servers.md). **+ New → MCP server** (`McpServerDialog` → `NewServerForm`) asks for the URL; leaving the field runs a credential-less check whose `authHint` picks Sign in / API key / None ("Detected"; the user's choice wins), the name defaults to the host, a key field shows only for an API-key server, a custom header and "Searches the web" sit under Advanced; a sign-in server is added and its OAuth popup opens in the same click. A catalogue server's key goes through `ConnectKeyModal`; Edit keeps `McpServerForm`. On/off and the tool switches are optimistic, rolled back with a toast. Secrets are write-only (`McpSecretField`: "Saved · ends in abcd · last used …" only inside the fresh-sign-in window). Logos come through our icon proxy (`McpServerTile`), never a third-party favicon service. The step-up notice is the shared `shared/ui/step-up-notice.tsx` (Settings → Providers shows it too) |
+| MCP servers (plan 46) | `shared/lib/api/plugins.ts` (`getMcpServers`, `addMcpServer`, `updateMcpServer`, `deleteMcpServer`, `testNewMcpServer`, `testMcpServer`, `getMcpConfig`, `previewMcpConfig`, `applyMcpConfig`, `startMcpOAuth`), `McpServersResponseWireSchema`, `hooks/usePluginsMcp.ts` | The user's own registry: catalogue vendor servers and their own servers, every one added by the user (no server is built in) — the flow end to end is [mcp-servers.md](../flows/mcp-servers.md). **+ New → MCP server** (`McpServerDialog` → `NewServerForm`) asks for the URL; leaving the field runs a credential-less check whose `authHint` picks Sign in / API key / None ("Detected"; the user's choice wins), the name defaults to the host, a key field shows only for an API-key server, a custom header and "Searches the web" sit under Advanced; a sign-in server is added and its OAuth popup opens in the same click. A catalogue server's key goes through `ConnectKeyModal`; Edit keeps `McpServerForm`. On/off and the tool switches are optimistic, rolled back with a toast. Secrets are write-only (`McpSecretField`: "Saved · ends in abcd · last used …" only inside the fresh-sign-in window). Logos come through our icon proxy (`McpServerTile`), never a third-party favicon service. The step-up notice is the shared `shared/ui/step-up-notice.tsx` (Settings → Providers shows it too) |
 | mcp.json | `McpJsonPanel`, `McpJsonView`, `McpJsonEditor`, `McpJsonReview`, `features/plugins/hooks/useMcpConfigJson.ts`, `features/plugins/lib/mcpJson.ts` | **Edit as JSON** (MCP servers, filtered to Installed) opens the universal `mcp.json` in a dialog (a bottom sheet on a phone; closing it drops a draft): a file window, read-only and highlighted (`shared/ui/code-view.tsx`), with Copy (`shared/ui/copy-button.tsx`), Download and Edit in its title bar, the Variables as chips; **Edit JSON** → **Review changes** (the bridge's per-server review, per-line errors, write-only fields for missing `${VARIABLE}`s) → **Apply** |
 | Fresh sign-in (step-up) | `shared/hooks/useStepUp.ts`, `shared/lib/popupAuth.ts`, `secretsStepUpUrl` in `shared/lib/api/auth.ts`, `public/step-up-done.html` + `.js`, `public/mcp-oauth-done.html` + `.js`, `public/popup-done.css` | A secret write that answers `403 step_up_required` opens the Microsoft re-authentication (`/api/v1/auth/oidc/login?reauth=true&purpose=secrets&popup=1`) in a popup and retries once on its answer. The popup's last page is a static file (the CSP allows no inline script) that posts `{type: "magenticx:step-up", ok}` to `window.opener` **and** on `BroadcastChannel("magenticx:popup")`, because `Cross-Origin-Opener-Policy: same-origin` severs the opener after the trip to Microsoft — so there is no "popup closed" polling; the wait ends on the answer, Cancel or a 5-minute timeout. Popups blocked → the whole page goes to the sign-in and comes back to `/plugins?tab=installed&reauth=done\|failed` (rewritten to `show=installed`). An MCP server's OAuth popup ends the same way on `mcp-oauth-done.html` (full-page fallback: `?tab=installed&oauth=done\|failed`). Shared with plan 47 |
 | Agent side | `AgentToolRow.serverInstalled` (`null` for built-ins and from an older bridge), `serverId`, `serverKind`, `features/agents/components/detail/ToolList.tsx`, `AgentSkills.tsx` | A server the agent's definition lists loads even when not installed (Q6): its card says "not in your Plugins, this agent lists it"; the Tools tabs link to Plugins filtered to Installed, the Skills tab to all skills. A user-added server's tools are listed under it, off until switched on, Ask first on — an ordinary switch (a server's Trusted flag plays no part in approvals). A tool switched off on the server's page is not offered at all |
@@ -535,18 +549,18 @@ left in the nearest Radix viewport.
 
 ## Model providers and per-user keys (plan 47)
 
-Every model runs on the user's own key. The bridge → UI contracts are fixed in
-[plan 47 §5](../../plans/done/47-llm-providers-and-user-keys.md); the bridge speaks
+Every model runs on the user's own key (the flow end to end:
+[keys-and-providers.md](../flows/keys-and-providers.md)). The bridge speaks
 camelCase on this edge, so the Zod schemas are the app shapes.
 
 | Piece | File | Role |
 | --- | --- | --- |
-| Contracts + calls | `shared/lib/schemas.ts` (`ProviderSchema`, `ProviderModelSchema`, `AgentModelChoiceSchema`, `ProviderBlockDetailSchema`, `EFFORT_LEVELS`), `shared/lib/types/providers.ts`, `shared/lib/api/providers.ts` | `getProviders`, `saveProviderKey`, `testProvider`, `setProviderEnabled`, `removeProvider`, `getProviderModels` (the picker list), `getAgentModelChoice` / `setAgentModelChoice` (per-slot models, `{slots}` or `{all}`). The old allowlist read (`getAgentModels`) and the effort-only `getAgentModelInfo` are gone |
+| Contracts + calls | `shared/lib/schemas.ts` (`ProviderSchema`, `ProviderModelSchema`, `AgentModelChoiceSchema`, `ProviderBlockDetailSchema`, `EFFORT_LEVELS`), `shared/lib/types/providers.ts`, `shared/lib/api/providers.ts` | `getProviders`, `saveProviderKey`, `testProvider`, `setProviderEnabled`, `removeProvider`, `getProviderModels` (the picker list), `getAgentModelChoice` / `setAgentModelChoice` (per-slot models, `{slots}` or `{all}`) |
 | Shared queries | `shared/hooks/useProviderData.ts` | One TanStack query each: `useProviderList`, `useProviderModels`, `useAgentModelChoice`, `useModelSpecStatus`; `useInvalidateProviderData` refetches all three after a provider write |
 | Words and chips | `shared/lib/providers.ts`, `shared/ui/status-chip.tsx` | State chips (Not set up · Saved, not tested · Validated 3 Dec · Active · Off · Key rejected), `specStatus` / `slotStatus` / `agentModelStatus` ("Needs OpenAI · off", "· key rejected", "Choose a model to use this agent" for a platform agent on an off default), `providerBlockFrom` + `describeProviderBlock` (409/428 refusals), `speechCapability` (voice, dictation and read-aloud need OpenAI active) |
 | Settings → Providers | `features/settings/components/profile_parts/ProvidersTab.tsx`, `ProviderRow.tsx`, `ProviderKeyForm.tsx`, `CustomServerDialog.tsx`, `CustomServerModels.tsx`, `features/settings/hooks/useProviders.ts`, `useCustomServers.ts`, `useBusyIds.ts`, `useProviderListCache.ts`, `features/settings/lib/providerRows.ts` | Nav item `providers` ("Providers", icon `Cable`) after Security (`ProfileSidebar` `NAV_ITEMS`; `PROVIDERS_TAB` in `shared/lib/consts/settings-events.ts`). Two cards only — Model providers and Custom servers. A row per provider (logo from `shared/ui/provider-logo.tsx`) with only the actions its state allows; the write-only key form `ProviderKeyForm` (component state, cleared on submit; Anthropic's adds an optional Workspace ID; a refused key shows the provider's own message); `useBusyIds` lets one write per row run at a time, and `useProviderListCache` writes the bridge's answer into the cached list before the refetch; Save and Remove run through `useStepUp` (popup first when the window is known closed: a saved key without its hint); on/off optimistic; the broken banner. No embedding-model section: the search model lives in Personalization (below) |
 | Settings → Personalization → Memory | `profile_parts/PersonalizationTab.tsx`, `SearchModelRow.tsx`, `features/settings/hooks/useEmbeddingModel.ts`, `features/settings/lib/searchModel.ts` | Agent memory, Reference chat history and the **Search model** row (each agent's memories are on its page). The status line under the row shows only when there is something to know (indexing, paused, no option); it is hidden once everything is indexed. The row is the shared `ModelPicker` (menus portal with `menuClassName="dark"`, the Settings shell being dark) fed by `GET /v1/providers/{uid}/embedding-model`; a pick goes through `ConfirmDialog` before `PUT`. The query key `embeddingModelKey` lives in `shared/hooks/useProviderData.ts`, so `useInvalidateProviderData` refreshes it after any provider change. Reference chat history uses `PrefToggleRow`'s `disabledReason` (aria-disabled, focusable, tooltip) without a search model |
-| The picker rule | `shared/ui/model-picker.tsx` | Popover + Command, grouped by provider, context window / reasoning per model (an embedding model: "1,536 dimensions"), "Same as above" or "Default" entries, the empty state "Turn on a provider to choose a model" linking to Settings, and the chip on a saved spec that is no longer offered. Used by the builder's `ModelSelect` (`useAgentCatalogs(userId)` reads `useProviderModels`), the agent page a workflow LLM step's header (`LlmModelPicker`; the canvas card shows `NodeModelStatus`) and the Personalization Search model row |
+| The picker rule | `shared/ui/model-picker.tsx` | Popover + Command, grouped by provider, context window / reasoning per model (an embedding model: "1,536 dimensions"), "Same as above" or "Default" entries, the empty state "Turn on a provider to choose a model" linking to Settings, and the chip on a saved spec that is no longer offered. Used by the builder's `ModelSelect` (`useAgentCatalogs(userId)` reads `useProviderModels`), the agent page, a workflow LLM step's header (`LlmModelPicker`; the canvas card shows `NodeModelStatus`) and the Personalization Search model row |
 | Agent page | `features/agents/components/detail/AgentModelSection.tsx`, `features/agents/hooks/useAgentModelSlots.ts`, `components/gallery/AgentModelChip.tsx` | The Overview's Model section for every agent: a picker per slot, "Use one model for all", "Back to default", the blocked callout; the header and the gallery card wear the chip |
 | Composer and Try it | `features/chat/hooks/useComposerProviderGate.ts` (called once in `app/useChatWorkspace.tsx`, so the shortcuts and the retry / edit handlers share it), `features/chat/lib/runBlockContext.ts` (`RunBlockContext`: the hint for Try again and the edit's Send deep in the message list), `shared/ui/provider-block-banner.tsx` (`ProviderBlockBanner`, one `block` prop: the copy, every provider it names — their marks fanned like playing cards, at most four then "+N" — and `action`, the hint a disabled control shows), `shared/stores/providerBlockStore.ts`, `reportProviderBlock` in `features/inference/inferenceErrors.ts`, `shared/lib/speech-context.ts`, `features/agents/lib/modelAvailability.ts` | Blocked before sending (the agent's `runnable`, or a draft's models for Try it) or after a refusal the send handlers report: the banner "OpenAI is off. Turn it on or pick another model" with Providers and the agent's model choice. Everything that starts a run is then `aria-disabled` with the hint ("Turn on OpenAI in Settings → Providers") as its tooltip: Send and Enter (typing stays allowed), dictation and Alt+J, voice mode and Alt+M, Try again, and an edit's Send and Enter — for a new chat and for a past conversation of that agent alike; the workspace handlers refuse too. Dictation, voice mode and read-aloud are also `aria-disabled` with their reason when OpenAI is not active. The run settings' effort levels are the main model's `effortLevels` / `defaultEffort` (`useAgentEffort`), hidden without known levels |
 | Opening Settings from a feature | `shared/lib/consts/settings-events.ts`, `app/WorkspaceShell.tsx` | `requestOpenSettings(tab)` raises `mx:open-settings`; the shell opens the panel (features may not import the shell) |
@@ -830,7 +844,7 @@ form and a plan in `shapes.ts`.
 
 ## The first-visit welcome (plan 49)
 
-A brand-new account comes back from Microsoft to `/login?welcome=1`. The sign-in page restores the session as always but does **not** hard-reload into the app: it pauses, turns its card to stardust and starts a short story on the sign-in sky, then opens the chat with a client-side navigation and the story's pet flies onto the chat's greeting pet; a pet-led tour follows. The welcome plays once, for that first sign-in; there is no replay. Every other sign-in reloads exactly as before.
+A brand-new account comes back from its identity provider to `/login?welcome=1`. The sign-in page restores the session as always but does **not** hard-reload into the app: it pauses, turns its card to stardust and starts a short story on the sign-in sky, then opens the chat with a client-side navigation and the story's pet flies onto the chat's greeting pet; a pet-led tour follows. The welcome plays once, for that first sign-in; there is no replay. Every other sign-in reloads exactly as before.
 
 | Piece | Where | What it does |
 | --- | --- | --- |
@@ -843,7 +857,7 @@ A brand-new account comes back from Microsoft to `/login?welcome=1`. The sign-in
 | Flight | `features/auth/hooks/usePetFlight.ts` | Waits for `[data-tour="composer"]` and `[data-tour="greeting-pet"]` (2 s for the pet, then lands over the composer; 10 s and it gives up), then moves the flying copy every frame toward the greeting pet's live box (`offsetWidth`: the pet is still growing in). `GreetingPet` hides itself while the phase is `flying`; landing calls `land()`. |
 | Tour | `features/onboarding/` | `TourLayer` (lazy chunk `loadTourLayer`, mounted by `WorkspaceShell` while the phase is `tour`), started from shadcn-tour (MIT). Steps in `lib/tourSteps.ts` target `data-tour` values on the real components: `composer`, `agent`, `approval`, `voice`, `private`, `history`, `workspace`, `agents`, `menu` (phone), `profile`, `providers`. The last step goes a bit inside: it opens Settings on Providers (`requestOpenSettings`), lights the provider list (above the Settings panel: the tour is `z-[110]`, Settings `z-[60]`) and asks for a key ("Got it" finishes; no Back, Settings stays open). It is left out while the user has an active provider (`useProviderList`). A step whose target does not appear within 500 ms (4 s for a Settings step) is skipped in the direction of travel (`useTourTarget`). Esc closes only the tour. |
 
-Reduced motion: no falling stars, no dust, no flight path (a 200 ms move), plain fades. The welcome copy is English only, in `lib/welcome.ts` and `lib/tourSteps.ts`.
+Reduced motion: no falling stars, no dust, no flight path (a 200 ms move), plain fades. The copy comes from the `auth` and `onboarding` catalogues.
 
 ### Get started checklist
 
@@ -856,7 +870,6 @@ After the welcome, a **Get started** card sits at the sidebar's foot, just above
 | State | `hooks/useOnboarding.ts` → `shared/lib/api/onboarding.ts` | TanStack query of `GET /preferences/{user}/onboarding`; optimistic `PATCH` (rolled back with a toast). `lib/progress.ts` merges like the bridge (a done lesson stays done). |
 | Run | `hooks/useLessonRun.ts` | Zustand: the running lesson; the shell mounts `LessonTour` (lazy chunk `loadLessonTour`) while one runs. "Skip lesson" on the first step marks it skipped; finishing a `tour` lesson marks it done. |
 | Done detection | `hooks/useLessonSignals.ts` | From data the app already loads, no new polling: an active provider (`useProviderList`), any conversation, a custom agent in the catalogue, a schedule or workflow and a pool skill (the shell's lists, passed as `signals`), an MCP server (`useMcpServerList`), being on `/artifacts`. Each detected lesson is PATCHed done once per visit. `personalize` is done when its tour is finished. |
-| Way back | `ChatSidebar` profile menu | "Get started" appears while the card is hidden and PATCHes `hidden: false`. |
 
 Existing accounts start with the card hidden (migration `0072_user_onboarding`, see `docs/flows/user-preferences.md`). A step's tour layer takes the pointer back from a Radix dialog it opened (`pointer-events-auto`, presses stopped before the dialog's outside-press dismiss), so a lesson can walk through the schedule dialog.
 
@@ -870,20 +883,21 @@ central edit, and each file is its own lazy chunk. `shared/lib/i18n/` holds the
 engine (`initI18n` runs in `main.tsx` before the first render), device storage,
 detection, the pseudo-locale and the `Intl` formatters (`useFormatters()` in
 `shared/hooks/`). `App.tsx` wraps the tree in `UiDirectionProvider`
-(`shared/ui/ui-direction-provider.tsx`) so Radix follows `<html dir>`. Translated
-files are listed in `eslint.i18n-ratchet.js` and may not gain a hard-coded
-string. Conventions, the migration recipe and the Greek glossary:
+(`shared/ui/ui-direction-provider.tsx`) so Radix follows `<html dir>`. ESLint
+fails on a hard-coded string anywhere in `src/` (`eslint.i18n-ratchet.js`; only the
+legal pages are exempt). Conventions, the migration recipe and the Greek glossary:
 [i18n.md](i18n.md).
 
 ## Adding to the frontend
 
-- New endpoint/contract → `shared/lib/` (`api.ts` + a schema in `schemas.ts`). See
-  [dialogue-bridge-reference.md] and the API-contract notes.
-- New feature → create `features/<feature>/{components,hooks,handlers}/`, keep it
+- New endpoint/contract → a function in `shared/lib/api/<domain>.ts`, its schema in
+  `shared/lib/schemas.ts`, its type in `shared/lib/types/`. The bridge side:
+  [dialogue-bridge-reference.md](dialogue-bridge-reference.md).
+- New feature → create `features/<feature>/{components,hooks,handlers,lib,locales}/`, keep it
   self-contained, and only reach into `shared/` (or another feature's public
   surface) — never the reverse.
 - New shared primitive → `shared/ui` (shadcn) via `npx shadcn@latest add` (the
   `components.json` aliases point `ui`/`lib`/`utils`/`hooks` at `shared/`).
 - A component/hook/handler used by a second feature → move it to `shared/`.
-- New user-visible text → a key in the folder's `locales/en.json` + `el.json`,
+- New user-visible text → a key in every language of the folder's `locales/`,
   rendered with `t()`; never a literal ([i18n.md](i18n.md)).

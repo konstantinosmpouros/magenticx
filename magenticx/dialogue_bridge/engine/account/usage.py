@@ -26,9 +26,6 @@ the day buckets are UTC days.
 """
 from __future__ import annotations
 
-import base64
-import binascii
-import json
 import re
 from collections import defaultdict
 from datetime import date, datetime, time, timedelta, timezone
@@ -66,7 +63,9 @@ from schema import (
     UsageToolBreakdown,
     UsageWindow,
 )
+from engine.conversations.search import build_like_pattern
 from engine.inference.activity import count_run_activity
+from utils.keyset import decode_cursor, encode_cursor, invalid_cursor
 
 # Rankings stay short: the Overview shows a top list, not an export.
 MAX_AGENT_ROWS = 12
@@ -94,9 +93,7 @@ RANGE_DAYS: dict[str, Optional[int]] = {"7d": 7, "30d": 30, "90d": 90, "all": No
 # Conversation ids are UUIDs; agent ids are UUIDs for custom agents but the
 # manifest's own ids for platform ones ("Omni-Agent v1"). Both only ever
 # reach SQL as bound parameters — these checks keep junk out, not injection.
-_ROW_ID = re.compile(r"^[A-Za-z0-9-]{1,64}$")
 _AGENT_ID = re.compile(r"^[^\x00-\x1f/\\]{1,128}$")
-_MAX_CURSOR_LENGTH = 512
 _NAME_KEY_PREFIX = "name:"
 _UNKNOWN_AGENT = "Unknown agent"
 
@@ -319,33 +316,12 @@ async def compute_usage_summary(db: AsyncSession, user_id: str) -> UsageSummary:
 # ---------------------------------------------------------------------------
 # Conversations
 # ---------------------------------------------------------------------------
-def _encode_cursor(sort: str, value: Any, row_id: str) -> str:
-    raw = json.dumps({"s": sort, "v": value, "i": row_id}, separators=(",", ":")).encode()
-    return base64.urlsafe_b64encode(raw).decode().rstrip("=")
-
-
-def _invalid_cursor() -> HTTPException:
-    return HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid cursor.")
-
-
 def _decode_cursor(cursor: str, sort: str) -> tuple[Any, str]:
-    """An opaque keyset cursor back into (sort value, id) — strictly typed.
-
-    Not signed: it only narrows the caller's own, already-scoped rows, so a
-    forged one can do no more than page their own list oddly. Every field is
-    still validated so a malformed one is a 400, never a query error.
-    """
-    if len(cursor) > _MAX_CURSOR_LENGTH:
-        raise _invalid_cursor()
-    try:
-        data = json.loads(base64.urlsafe_b64decode(cursor + "=" * (-len(cursor) % 4)))
-    except (binascii.Error, ValueError) as exc:
-        raise _invalid_cursor() from exc
-    if not isinstance(data, dict) or data.get("s") != sort:
-        raise _invalid_cursor()
-    value, row_id = data.get("v"), data.get("i")
-    if not isinstance(row_id, str) or not _ROW_ID.match(row_id):
-        raise _invalid_cursor()
+    """The list's keyset cursor back into (sort value, id) — strictly typed."""
+    row_id, data = decode_cursor(cursor)
+    if data.get("s") != sort:
+        raise invalid_cursor()
+    value = data.get("v")
     if sort == "tokens" and isinstance(value, int) and not isinstance(value, bool):
         return value, row_id
     if sort == "context" and isinstance(value, (int, float)) and not isinstance(value, bool):
@@ -354,13 +330,8 @@ def _decode_cursor(cursor: str, sort: str) -> tuple[Any, str]:
         try:
             return datetime.fromisoformat(value), row_id
         except ValueError as exc:
-            raise _invalid_cursor() from exc
-    raise _invalid_cursor()
-
-
-def _like_pattern(query: str) -> str:
-    escaped = query.lower().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-    return f"%{escaped}%"
+            raise invalid_cursor() from exc
+    raise invalid_cursor()
 
 
 async def list_usage_conversations(
@@ -400,7 +371,7 @@ async def list_usage_conversations(
     if agent_id:
         stmt = stmt.where(conv.agent_id == agent_id)
     if query:
-        stmt = stmt.where(func.lower(conv.title).like(_like_pattern(query), escape="\\"))
+        stmt = stmt.where(func.lower(conv.title).like(build_like_pattern(query.lower()), escape="\\"))
 
     if sort == "tokens":
         key_column = conv.usage_total_tokens
@@ -439,7 +410,7 @@ async def list_usage_conversations(
             "recent": last.usage_updated_at.isoformat() if last.usage_updated_at else None,
             "context": float(last.fill) if last.fill is not None else None,
         }[sort]
-        next_cursor = _encode_cursor(sort, value, last.id)
+        next_cursor = encode_cursor(last.id, s=sort, v=value)
 
     private = None
     if cursor is None and not agent_id and not query:

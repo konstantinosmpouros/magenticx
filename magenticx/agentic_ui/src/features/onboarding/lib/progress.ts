@@ -19,6 +19,3 @@ export function mergeOnboarding(state: OnboardingState, patch: OnboardingPatch):
 /** How many lessons are done or skipped. */
 export const settledCount = (state: OnboardingState): number =>
   LESSONS.filter((lesson) => state.lessons[lesson.id]).length;
-
-/** Every lesson is done or skipped. */
-export const allSettled = (state: OnboardingState): boolean => settledCount(state) === LESSONS.length;

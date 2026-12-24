@@ -13,12 +13,11 @@ import { loginUrlAfterDeletion } from "@/features/settings/lib/accountDeletion";
 // out on the server, this one included, so the hook leaves the app for the
 // login page, which explains what happens next.
 
-export type AccountDeletionState = {
+type AccountDeletionState = {
   status: AccountDeletionStatus | null;
   loading: boolean;
   submitting: boolean;
   error: string | null;
-  refresh: () => Promise<void>;
   request: (confirm: string) => Promise<void>;
 };
 
@@ -68,5 +67,5 @@ export function useAccountDeletion(userId: string | null | undefined): AccountDe
     [userId, submitting, refresh],
   );
 
-  return { status, loading, submitting, error: requestError ?? loadError, refresh, request };
+  return { status, loading, submitting, error: requestError ?? loadError, request };
 }

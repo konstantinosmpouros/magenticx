@@ -229,7 +229,7 @@ sequenceDiagram
 | Types | by extension first, else a canonical stored MIME: `docx`, `xlsx`, `pptx`, `odt`, `ods`, `odp`. Anything else (legacy `.doc/.xls/.ppt`, `.xlsm`, …) is `415` and keeps the existing preview |
 | Size | the source ≤ `ATTACHMENT_PDF_PREVIEW_MAX_SOURCE_BYTES` (20 MiB, the runner's input cap) else `413`; the PDF ≤ `ATTACHMENT_PDF_PREVIEW_MAX_BYTES` (30 MiB) |
 | Cache | `chat_db.attachment_pdf_previews` (migration `0051`): one row per attachment it was rendered for, looked up by `source_sha256` (the attachment's `content_sha256`, or the bytes' hash for older uploads) **within the user's own attachments** — a re-upload or a forked copy hits it, another user's identical file never does. `ON DELETE CASCADE` from the attachment, so a deleted message, conversation or account takes it along. Stored like the blobs themselves (bytea in `chat_db`, not app-encrypted). A failed or non-PDF render is never cached |
-| Rate limit | `OFFICE_PREVIEW` 30/60 s per user, after auth |
+| Rate limit | `office_preview_rate_limit`, 30/60 s per user, after auth |
 | Response | `inline` disposition (`<name>.pdf`), `nosniff`, `Content-Security-Policy: sandbox; default-src 'none'`, `Cache-Control: private, max-age=ATTACHMENT_INLINE_CACHE_MAX_AGE_SECONDS` |
 | Errors | `503 {"detail": {"code": "sandbox_unavailable", "message"}}` when the box cannot run (execution off, no runner locally, runner down or busy) — the UI then falls back to its old preview; `504` `conversion_timeout`; `502` `conversion_failed` (e.g. a corrupt file) |
 
@@ -241,7 +241,7 @@ The frontend classifies each attachment by MIME type and file extension, then ro
 
 ### Preview Registry
 
-`attachment_preview/registry.ts` maps MIME types and extensions to preview kinds:
+`features/attachments/components/attachment_preview_parts/registry.ts` maps MIME types and extensions to preview kinds:
 
 | File Type | Extensions | Preview Kind | Size Limit | Renderer |
 | --- | --- | --- | --- | --- |
@@ -261,7 +261,7 @@ Files that don't match any known type are shown as an unsupported preview with a
 ### Render Flow
 
 1. `AttachmentPreviewPanel.tsx` opens when a user clicks a non-image attachment
-2. Registry determines `previewKind` and size limit
+2. The registry gives the preview kind and the size limit
 3. If file exceeds the size limit for its kind, shows "File too large to preview" with a download button
 4. For text kinds: `fetchAttachmentPreviewBlob()` fetches the blob, decodes as UTF-8, passes to the appropriate renderer
 5. For PDF: `fetchAttachmentPreviewBlob()` fetches the bytes, wraps them in a Blob whose MIME is **forced** to `application/pdf`, and hands that Blob to `PdfPreview` — the app's own pdf.js viewer (`features/attachments/lib/pdfjs.ts`). pdf.js parses the bytes as data (`getDocument({ data })`, XFA off, no scripting sandbox loaded; pdf.js 6 has no `eval` path left) and draws the pages on canvases; the bytes are never an object URL or an `<iframe>` document, so a blob whose stored bytes are HTML/SVG can never run in the app's origin — the stored-XSS guard. pdf.js (~500 KB) and its worker (~1.3 MB) are dynamic imports, fetched the first time a PDF opens; the worker is published as `.js` (`vite.config.ts` `assetFileNames`) because nginx's stock `mime.types` has no `mjs` and a module worker must be served as JavaScript. The viewer stacks the pages on a quiet backdrop, fitted to the width, draws only the pages near the view (and frees far ones), and floats a page / zoom pill at the bottom.
@@ -546,7 +546,7 @@ The read transaction ends before the fetch (no pooled connection waits in a tran
 | Frontend API calls | [magenticx/agentic_ui/src/shared/lib/api/](../../magenticx/agentic_ui/src/shared/lib/api/) | `downloadAttachment()`, `fetchAttachmentBlob()`, `fetchAttachmentPreviewBlob()`, `getAttachmentPreviewUrl()`, `fetchDocxPreviewToken()`, `listUserFiles()` |
 | Frontend types | [magenticx/agentic_ui/src/shared/lib/types/](../../magenticx/agentic_ui/src/shared/lib/types/) | `AttachmentIn`, `AttachmentOut` |
 | Upload validation | [magenticx/agentic_ui/src/shared/lib/uploadGuards.ts](../../magenticx/agentic_ui/src/shared/lib/uploadGuards.ts) | size limits, count limits, base64 inflation check |
-| Upload handlers | [magenticx/agentic_ui/src/features/attachments/handlers/attachments.ts](../../magenticx/agentic_ui/src/features/attachments/handlers/attachments.ts) | `handleFileUpload()`, `handlePaste()`, `fileToAttachmentIn()` |
+| Upload handlers | [magenticx/agentic_ui/src/features/attachments/handlers/attachments.ts](../../magenticx/agentic_ui/src/features/attachments/handlers/attachments.ts), [utils.ts](../../magenticx/agentic_ui/src/shared/lib/utils.ts) | `handleFileUpload()`, `handlePaste()`, `fileToAttachmentIn()` |
 | Preview registry | [magenticx/agentic_ui/src/features/attachments/components/attachment_preview_parts/registry.ts](../../magenticx/agentic_ui/src/features/attachments/components/attachment_preview_parts/registry.ts) | MIME → preview kind mapping, size limits per type |
 | Preview panel | [magenticx/agentic_ui/src/features/attachments/components/AttachmentPreviewPanel.tsx](../../magenticx/agentic_ui/src/features/attachments/components/AttachmentPreviewPanel.tsx) | per-type renderer dispatch |
 | Message attachment display | [magenticx/agentic_ui/src/features/chat/components/message_parts/MessageAttachments.tsx](../../magenticx/agentic_ui/src/features/chat/components/message_parts/MessageAttachments.tsx) | inline chat attachment UI, image lightbox |

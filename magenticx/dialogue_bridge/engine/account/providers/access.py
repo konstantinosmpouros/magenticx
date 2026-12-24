@@ -26,8 +26,6 @@ CODE_OPTION_UNSUPPORTED = "provider_option_unsupported"
 #: The codes that block a model call before it starts.
 PROVIDER_BLOCK_CODES = frozenset({CODE_INACTIVE, CODE_INVALID, CODE_MISSING})
 
-#: Coarse reasons a provider turned ``broken`` — never the provider's text.
-BROKEN_REASONS = frozenset({"provider_401", "provider_403", "provider_refused", "revoked"})
 
 def block_code(exc: Exception) -> str | None:
     """The provider code (``PROVIDER_BLOCK_CODES``) of a start refused for a provider, else None.

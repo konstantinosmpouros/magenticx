@@ -19,7 +19,7 @@ from engine.conversations.share_pdf.markdown import (
     _wrap_text,
 )
 from engine.conversations.share_pdf.png import _load_logo, _PngImage
-from engine.conversations.share_pdf.scope import PdfExportMode, _Turn, conversation_turns
+from engine.conversations.share_pdf.scope import _Turn, conversation_turns
 from engine.conversations.share_pdf.writer import _build_pdf
 from schema import ConversationSource
 from utils.citations import number_citations
@@ -36,7 +36,6 @@ _DARK_MAGENTA = (122, 31, 92)
 def render_conversation_pdf(
     conversation: ConversationTable,
     messages: list[MessageTable],
-    mode: PdfExportMode,
     sources: Mapping[str, ConversationSource] | None = None,
 ) -> bytes:
     """Render the scoped messages as a PDF. Citation markers become numbered
@@ -54,8 +53,8 @@ def render_conversation_pdf(
     if not turns:
         writer.add_paragraph("No messages were available for this export.", size=11, color=_INK_SOFT)
     texts, cited = number_citations([turn.content for turn in turns], sources or {})
-    for index, (turn, text) in enumerate(zip(turns, texts), start=1):
-        writer.add_message(index, turn, content=text)
+    for turn, text in zip(turns, texts):
+        writer.add_message(turn, content=text)
     if cited:
         writer.add_rule()
         writer.add_paragraph("Sources", size=11, color=_DARK_MAGENTA)
@@ -72,7 +71,6 @@ class _PdfDocument:
     page_height = 792
     margin_x = 56
     margin_bottom = 60
-    header_band = 56
     content_top = page_height - 78
     leading = 14
 
@@ -157,7 +155,6 @@ class _PdfDocument:
         size: float,
         *,
         color: tuple[int, int, int] = _INK,
-        bold: bool = False,
     ) -> None:
         r, g, b = (component / 255 for component in color)
         cursor_x = x
@@ -171,7 +168,7 @@ class _PdfDocument:
         lines = _wrap_text(_clean_text(title), 50)
         for line in lines[:3]:
             self._ensure_space(26)
-            self._text(line, self.margin_x, self.y, 22, color=_INK, bold=True)
+            self._text(line, self.margin_x, self.y, 22, color=_INK)
             self.y -= 26
         self.y -= 4
 
@@ -192,7 +189,7 @@ class _PdfDocument:
             self._text(line, self.margin_x, self.y, size, color=color)
             self.y -= self.leading
 
-    def add_message(self, index: int, message: _Turn, *, content: str | None = None) -> None:
+    def add_message(self, message: _Turn, *, content: str | None = None) -> None:
         is_ai = message.sender == "ai"
         sender = "Assistant" if is_ai else "You"
         role_color = _DARK_MAGENTA if is_ai else _INK
@@ -253,7 +250,7 @@ class _PdfDocument:
             line_step = size + 5
             for line in _wrap_text(block.text, 70):
                 self._ensure_space(line_step + 4)
-                self._text(line, self.margin_x, self.y, size, color=_INK, bold=True)
+                self._text(line, self.margin_x, self.y, size, color=_INK)
                 self.y -= line_step
             self.y -= 4
             return

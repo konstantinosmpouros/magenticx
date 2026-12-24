@@ -1,8 +1,8 @@
 """Single source of truth for the bridge's async Redis client construction.
 
-Every raw-Redis consumer — the inference event log (``engine.inference.event_log``), the
-logout denylist (``core.auth.session``) and the OIDC state store
-(``core.auth.oidc``) — opens its pool through this factory so the connection
+Every raw-Redis consumer (the inference event log, the logout denylist, the
+OIDC state store, …) opens its pool through this factory, most of them by
+extending :class:`LazyRedis` or :class:`LazyRedisStreams`, so the connection
 configuration (credentials, encoding, and especially TLS trust) can never
 drift: a prior divergence left a cache client without the internal CA, so it
 failed every ``rediss://`` handshake with CERTIFICATE_VERIFY_FAILED while the
@@ -51,8 +51,8 @@ def redis_tls_kwargs() -> dict[str, Any]:
 STREAM_READ_TIMEOUT_MARGIN_SECONDS = 5.0
 
 
-def stream_read_socket_timeout() -> float:
-    """The socket timeout of the client that blocks on ``XREAD BLOCK``.
+def stream_read_socket_timeout(block_ms: int) -> float:
+    """The socket timeout of a client that blocks on ``XREAD BLOCK`` for ``block_ms``.
 
     redis-py (8.x) gives every client ``socket_timeout=5`` by default, and the
     event log blocks for ``REDIS_STREAM_READ_BLOCK_MS`` (30 s): every idle read
@@ -60,7 +60,7 @@ def stream_read_socket_timeout() -> float:
     (every ~5 s). The reading socket has to outlast the
     block time, with a margin for the server's reply.
     """
-    return settings.redis.read_block_ms / 1000 + STREAM_READ_TIMEOUT_MARGIN_SECONDS
+    return block_ms / 1000 + STREAM_READ_TIMEOUT_MARGIN_SECONDS
 
 
 def create_redis_client(*, socket_timeout: float | None = None) -> aioredis.Redis:
@@ -82,3 +82,42 @@ def create_redis_client(*, socket_timeout: float | None = None) -> aioredis.Redi
     if socket_timeout is not None:
         connect_kwargs["socket_timeout"] = socket_timeout
     return aioredis.from_url(settings.redis.url, **connect_kwargs)
+
+
+class LazyRedis:
+    """Base of the module singletons that keep something in Redis.
+
+    One client per singleton, created on first use: importing the module opens
+    nothing, and tests set ``_client`` to their in-process Redis. Creating a
+    client neither awaits nor connects, so two callers cannot race here.
+    """
+
+    def __init__(self) -> None:
+        self._client: aioredis.Redis | None = None
+
+    async def _get_client(self) -> aioredis.Redis:
+        if self._client is None:
+            self._client = create_redis_client()
+        return self._client
+
+
+class LazyRedisStreams(LazyRedis):
+    """A :class:`LazyRedis` that also tails a stream with blocking reads.
+
+    The reads get a second client whose socket timeout outlasts the block time
+    (see :func:`stream_read_socket_timeout`), so ordinary commands still fail
+    fast on a stuck server.
+    """
+
+    def __init__(self) -> None:
+        super().__init__()
+        self._reader: aioredis.Redis | None = None
+
+    def _read_block_ms(self) -> int:
+        """The longest ``XREAD BLOCK`` this consumer uses."""
+        return settings.redis.read_block_ms
+
+    async def _get_reader(self) -> aioredis.Redis:
+        if self._reader is None:
+            self._reader = create_redis_client(socket_timeout=stream_read_socket_timeout(self._read_block_ms()))
+        return self._reader

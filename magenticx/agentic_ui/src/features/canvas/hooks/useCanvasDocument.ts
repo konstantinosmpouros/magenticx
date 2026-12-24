@@ -170,7 +170,6 @@ export function useCanvasDocument(
         : null,
     retry: () => void content.refetch(),
     isLatest,
-    pickedVersion: isLatest ? null : pickedVersion,
     versions: versions.data ?? null,
     versionsLoading: versions.isFetching,
     loadVersions,

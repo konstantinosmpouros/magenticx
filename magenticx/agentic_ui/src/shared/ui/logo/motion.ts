@@ -83,7 +83,7 @@ export const MARK_MOTION: MotionPreset = { ...STILL, period: 15, flow: 0.014, sw
  */
 export type LiquidMode = "idle" | "thinking" | "listening" | "speaking" | "asleep";
 
-export type LiquidLevels = { speed: number; flow: number; swirl: number; breath: number };
+type LiquidLevels = { speed: number; flow: number; swirl: number; breath: number };
 
 export const LIQUID_MODES: Record<LiquidMode, LiquidLevels> = {
   /** The calm flow everywhere the AI is not busy. */

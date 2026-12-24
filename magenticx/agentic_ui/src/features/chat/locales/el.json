@@ -572,7 +572,6 @@
     "subagents_one": "{{count}} υποπράκτορας",
     "subagents_other": "{{count}} υποπράκτορες",
     "rootAria": "{{agent}}, κύριος πράκτορας, {{subagents}}",
-    "nodeAria": "{{title}}",
     "nodeAriaStatus": "{{title}}, {{status}}",
     "withTask": "{{label}}: {{task}}",
     "answerAria": "Ερώτηση {{number}}: {{question}}, {{subagents}}",
@@ -876,8 +875,7 @@
     "back": "Πίσω",
     "allowed": "Εγκρίθηκε",
     "denied": "Απορρίφθηκε",
-    "decisionSent": "Η απόφαση στάλθηκε",
-    "receiptLine": "{{label}} · {{text}}"
+    "decisionSent": "Η απόφαση στάλθηκε"
   },
   "askUser": {
     "fallback": "Ο πράκτορας χρειάζεται λίγες ακόμη πληροφορίες από εσάς για να συνεχίσει.",
@@ -956,8 +954,7 @@
     "modelCalls_other": " · {{count}} κλήσεις μοντέλου",
     "breakdown": {
       "title": "Τι περιέχει",
-      "tiny": "<0,1%",
-      "note": "Το σύνολο είναι η ακριβής μέτρηση του provider· ο διαχωρισμός ανά κομμάτι είναι εκτίμηση."
+      "tiny": "<0,1%"
     },
     "groups": {
       "system": "Σύστημα",

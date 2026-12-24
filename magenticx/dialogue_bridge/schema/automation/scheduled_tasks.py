@@ -26,9 +26,6 @@ ScheduleKind = Literal["one_off", "interval", "cron"]
 TaskTargetMode = Literal["fresh", "bound"]
 
 
-TaskStatus = Literal["active", "paused", "completed", "failed"]
-
-
 def _to_naive_utc(value: datetime) -> datetime:
     """Normalize an inbound datetime to naive-UTC (the storage convention).
 

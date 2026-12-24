@@ -22,7 +22,6 @@ export type PlatformSkillsState = {
   retry: () => void;
   details: Record<string, PlatformSkillDetail>;
   detailErrors: Record<string, string>;
-  isDetailLoading: (name: string) => boolean;
   loadDetail: (name: string) => void;
 };
 
@@ -33,7 +32,6 @@ export function usePlatformSkills(): PlatformSkillsState {
   const [attempt, setAttempt] = useState(0);
   const [details, setDetails] = useState<Record<string, PlatformSkillDetail>>({});
   const [detailErrors, setDetailErrors] = useState<Record<string, string>>({});
-  const [loadingDetails, setLoadingDetails] = useState<Set<string>>(new Set());
   // Synchronous guard so two quick opens of one card fetch once.
   const inFlightRef = useRef<Set<string>>(new Set());
   const detailsRef = useRef<Record<string, PlatformSkillDetail>>({});
@@ -63,7 +61,6 @@ export function usePlatformSkills(): PlatformSkillsState {
   const loadDetail = useCallback((name: string) => {
     if (detailsRef.current[name] || inFlightRef.current.has(name)) return;
     inFlightRef.current.add(name);
-    setLoadingDetails(new Set(inFlightRef.current));
     setDetailErrors((prev) => {
       if (!(name in prev)) return prev;
       const { [name]: _cleared, ...rest } = prev;
@@ -82,11 +79,8 @@ export function usePlatformSkills(): PlatformSkillsState {
       })
       .finally(() => {
         inFlightRef.current.delete(name);
-        setLoadingDetails(new Set(inFlightRef.current));
       });
   }, []);
 
-  const isDetailLoading = useCallback((name: string) => loadingDetails.has(name), [loadingDetails]);
-
-  return { skills, loading, error, retry, details, detailErrors, isDetailLoading, loadDetail };
+  return { skills, loading, error, retry, details, detailErrors, loadDetail };
 }

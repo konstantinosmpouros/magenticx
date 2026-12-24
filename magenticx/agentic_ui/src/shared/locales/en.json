@@ -7,12 +7,10 @@
     "back": "Back",
     "cancel": "Cancel",
     "close": "Close",
-    "confirm": "Confirm",
     "copy": "Copy",
     "delete": "Delete",
     "done": "Done",
     "edit": "Edit",
-    "more": "More",
     "open": "Open",
     "pin": "Pin",
     "remove": "Remove",
@@ -20,11 +18,9 @@
     "report": "Report",
     "retry": "Try again",
     "save": "Save",
-    "search": "Search",
     "unpin": "Unpin"
   },
   "status": {
-    "beta": "Beta",
     "loading": "Loading...",
     "loadingShort": "Loading"
   },
@@ -664,23 +660,11 @@
     },
     "shortcuts": {
       "or": " or ",
-      "categories": {
-        "Workspace": "Workspace",
-        "Chat": "Chat",
-        "Composer": "Composer",
-        "Dismiss": "Dismiss"
-      },
-      "scopes": {
-        "Global": "Global",
-        "Contextual": "Contextual",
-        "Composer": "Composer"
-      },
       "items": {
         "sidebar": {
           "toggle": {
             "title": "Toggle sidebar",
-            "description": "Open or collapse the main conversation sidebar.",
-            "note": "In Firefox, Alt+B also opens the Bookmarks menu."
+            "description": "Open or collapse the main conversation sidebar."
           }
         },
         "chat": {
@@ -732,8 +716,7 @@
         "attachments": {
           "open": {
             "title": "Open file picker",
-            "description": "Open the file browser for attaching files and photos.",
-            "note": "Only while the chat's message box is on screen; elsewhere Ctrl+U is the browser's."
+            "description": "Open the file browser for attaching files and photos."
           }
         },
         "dictation": {
@@ -751,8 +734,7 @@
         "private": {
           "toggle": {
             "title": "Toggle private mode",
-            "description": "Enable or disable private chat mode when the current thread allows it.",
-            "note": "Available only when the private toggle is visible."
+            "description": "Enable or disable private chat mode when the current thread allows it."
           }
         },
         "ui": {

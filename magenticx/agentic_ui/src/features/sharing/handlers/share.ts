@@ -12,15 +12,9 @@ import type {
   ConversationShareListItem,
   ConversationShareMode,
   MessageOut,
+  ToastFn,
 } from "@/shared/lib/types";
 import type { Dispatch, SetStateAction } from "react";
-
-type ToastHandler = (opts: {
-  title: string;
-  description?: string;
-  variant?: string;
-  duration?: number;
-}) => void;
 
 export const defaultShareExpiresAt = () => {
   const date = new Date();
@@ -48,7 +42,7 @@ type ShareConversationHandlersCtx = {
   setIsCreatingShareLink: Dispatch<SetStateAction<boolean>>;
   setIsExportingSharePdf: Dispatch<SetStateAction<boolean>>;
   setIsShareCopyPulse: Dispatch<SetStateAction<boolean>>;
-  toast: ToastHandler;
+  toast: ToastFn;
   onShareCreated?: (shareUrl: string) => void;
 };
 
@@ -302,7 +296,6 @@ export function createShareConversationHandlers(ctx: ShareConversationHandlersCt
 
   return {
     exportConversationPdf,
-    handleShareConversation,
     closeShareDialog,
     copyShareDialogUrl,
     openShareDialog,
@@ -332,7 +325,7 @@ type SharedConversationHandlersCtx = {
   setExpandedThinking: (value: Record<string, boolean>) => void;
   setAttachments: (value: File[] | ((prev: File[]) => File[])) => void;
   setCurrentMessage: (value: string) => void;
-  toast: ToastHandler;
+  toast: ToastFn;
   persistUIState: () => void;
 };
 

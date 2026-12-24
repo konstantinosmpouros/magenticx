@@ -1,9 +1,4 @@
-import type { ComponentType, SVGProps } from "react";
-import { Cable, Palette, Shapes, Workflow } from "lucide-react";
 
-import { AgentsIcon } from "@/shared/ui/agents-icon";
-import { NewChatIcon } from "@/shared/ui/new-chat-icon";
-import { PluginsIcon } from "@/shared/ui/plugins-icon";
 
 import { PROVIDERS_TAB } from "@/shared/lib/consts";
 import type { OnboardingLessonId, TourStep } from "@/shared/lib/types";
@@ -29,8 +24,6 @@ export type Lesson = {
   title: string;
   /** One line under the title in the popover list. */
   about: string;
-  /** The app's own icon for the lesson's area (the sidebar's, or Settings' tab's), never a new one. */
-  icon: ComponentType<SVGProps<SVGSVGElement>>;
   doneBy: "data" | "tour";
   steps: TourStep[];
 };
@@ -45,7 +38,6 @@ export const LESSONS: Lesson[] = [
     get about() {
       return i18n.t("onboarding:lessons.provider.about");
     },
-    icon: Cable,
     doneBy: "data",
     steps: [
       {
@@ -106,7 +98,6 @@ export const LESSONS: Lesson[] = [
     get about() {
       return i18n.t("onboarding:lessons.chat.about");
     },
-    icon: NewChatIcon,
     doneBy: "data",
     steps: [
       {
@@ -178,7 +169,6 @@ export const LESSONS: Lesson[] = [
     get about() {
       return i18n.t("onboarding:lessons.agent.about");
     },
-    icon: AgentsIcon,
     doneBy: "data",
     steps: [
       {
@@ -293,7 +283,6 @@ export const LESSONS: Lesson[] = [
     get about() {
       return i18n.t("onboarding:lessons.automation.about");
     },
-    icon: Workflow,
     doneBy: "data",
     steps: [
       {
@@ -438,7 +427,6 @@ export const LESSONS: Lesson[] = [
     get about() {
       return i18n.t("onboarding:lessons.plugin.about");
     },
-    icon: PluginsIcon,
     doneBy: "data",
     steps: [
       {
@@ -496,7 +484,6 @@ export const LESSONS: Lesson[] = [
     get about() {
       return i18n.t("onboarding:lessons.files.about");
     },
-    icon: Shapes,
     doneBy: "data",
     steps: [
       {
@@ -540,7 +527,6 @@ export const LESSONS: Lesson[] = [
     get about() {
       return i18n.t("onboarding:lessons.personalize.about");
     },
-    icon: Palette,
     doneBy: "tour",
     steps: [
       {

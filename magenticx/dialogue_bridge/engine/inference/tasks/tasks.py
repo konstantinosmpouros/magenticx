@@ -168,25 +168,6 @@ async def agents_mark_notified(task_id: str, user_id: str) -> bool:
     return response.status_code in (status.HTTP_200_OK, status.HTTP_204_NO_CONTENT, status.HTTP_404_NOT_FOUND)
 
 
-async def agents_cancel_scope(user_id: str, conversation_id: Optional[str] = None) -> int:
-    """``POST /tasks/cancel-scope`` — stop every task of a conversation, or of
-    the whole account when ``conversation_id`` is None. A 404 (an agents
-    service without the task API) means there is nothing to stop."""
-    body: dict[str, Any] = {"user_id": user_id}
-    if conversation_id is not None:
-        body["conversation_id"] = conversation_id
-    response = await _call("POST", _tasks_url("/cancel-scope"), json=body)
-    if response.status_code == status.HTTP_404_NOT_FOUND:
-        return 0
-    if response.status_code != status.HTTP_200_OK:
-        raise AgentsTaskError(f"agents service answered {response.status_code}")
-    try:
-        cancelled = response.json().get("cancelled", 0)
-    except (ValueError, AttributeError):
-        cancelled = 0
-    return int(cancelled) if isinstance(cancelled, int) else 0
-
-
 # ---------------------------------------------------------------------------
 # The mirror
 # ---------------------------------------------------------------------------

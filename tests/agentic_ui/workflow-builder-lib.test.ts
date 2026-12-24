@@ -4,9 +4,9 @@ import catalogJson from "./fixtures/workflow-catalog.json";
 import type { WorkflowNodeKindInfo, WorkflowSpec } from "@/shared/lib/types";
 import { defaultStepSettings } from "@/shared/lib/workflowStepSettings";
 import { draftReducer, newWorkflowSpec, normalizeSpec, sameSpec } from "@/features/workflows/lib/builder/draft";
-import { flowToSpec, layoutSpec, specToFlow } from "@/features/workflows/lib/builder/flow";
+import { layoutSpec, specToFlow } from "@/features/workflows/lib/builder/flow";
 import { canConnect, findCycle } from "@/features/workflows/lib/builder/graph";
-import { newEdgeId, newNodeId, nodeIdProblem } from "@/features/workflows/lib/builder/ids";
+import { newEdgeId, newNodeId } from "@/features/workflows/lib/builder/ids";
 import { configProblems, defaultConfig, fieldsFromSchema } from "@/features/workflows/lib/builder/schemaForm";
 import {
   describeTemplateRef,
@@ -72,8 +72,8 @@ const messages = (spec: WorkflowSpec) => checkSpec(spec, catalog).map((issue) =>
 const errors = (spec: WorkflowSpec) =>
   checkSpec(spec, catalog).filter((issue) => issue.severity === "error");
 
-describe("spec ↔ flow", () => {
-  it("round-trips positions and edges, branches through the source handles", () => {
+describe("spec → flow", () => {
+  it("keeps positions and edges, branches through the source handles", () => {
     const spec = example();
     const flow = specToFlow(spec, { catalog });
     expect(flow.nodes.map((node) => [node.id, node.position])).toEqual(
@@ -81,7 +81,9 @@ describe("spec ↔ flow", () => {
     );
     expect(flow.edges.find((edge) => edge.id === "e3")?.sourceHandle).toBe("true");
     expect(flow.edges.find((edge) => edge.id === "e1")?.sourceHandle ?? null).toBeNull();
-    expect(flowToSpec(spec, flow.nodes, flow.edges)).toEqual(spec);
+    expect(flow.edges.map((edge) => [edge.id, edge.source, edge.target])).toEqual(
+      spec.edges.map((edge) => [edge.id, edge.source, edge.target]),
+    );
   });
 
   it("draws in edit mode: issue counts, selection, a delete on every step (the trigger too), loop edges as arcs", () => {
@@ -104,15 +106,6 @@ describe("spec ↔ flow", () => {
     expect(back.data).toMatchObject({ mode: "edit", branch: "continue", back: true });
     expect(typeof back.data?.floorY).toBe("number");
     expect(flow.edges.find((edge) => edge.id === "e2")?.selected).toBe(true);
-  });
-
-  it("moves a flow edit back into the spec", () => {
-    const spec = example();
-    const flow = specToFlow(spec, { catalog });
-    const moved = flow.nodes.map((node) => (node.id === "poll" ? { ...node, position: { x: 400, y: 48 } } : node));
-    const next = flowToSpec(spec, moved, flow.edges.filter((edge) => edge.id !== "e7"));
-    expect(next.nodes.find((node) => node.id === "poll")?.position).toEqual({ x: 400, y: 48 });
-    expect(next.edges.map((edge) => edge.id)).not.toContain("e7");
   });
 
   it("tidies with room to breathe: no overlaps, columns and rows clearly apart", () => {
@@ -478,15 +471,11 @@ describe("draft, ids, templates and values", () => {
     expect(next.edges.map((edge) => edge.id)).toEqual(["e2", "e3", "e7"]);
   });
 
-  it("makes free ids and checks them", () => {
+  it("makes free ids", () => {
     const taken = new Set(["fetch", "fetch_2", "e1"]);
     expect(newNodeId("fetch", taken)).toBe("fetch_3");
     expect(newNodeId("trigger.manual", taken)).toBe("trigger");
     expect(newEdgeId(new Set(["e1", "e2"]))).toBe("e3");
-    expect(nodeIdProblem("9lives", new Set())).toMatch(/Start with a letter/);
-    expect(nodeIdProblem("state", new Set())).toBe("'state' is reserved.");
-    expect(nodeIdProblem("poll", new Set(["poll"]))).toMatch(/already called/);
-    expect(nodeIdProblem("poll_2", new Set(["poll"]))).toBeNull();
   });
 
   it("offers inputs, every variable and upstream outputs only", () => {
@@ -648,11 +637,10 @@ describe("variables and loop runs", () => {
     ]);
   });
 
-  it("lets a variable share a step's name (variables live under state.*), but no step take 'vars'", () => {
+  it("lets a variable share a step's name (variables live under state.*)", () => {
     const spec = withVariables();
     spec.nodes = spec.nodes.map((node) => (node.id === "tally" ? { ...node, config: { values: { poll: "1" } } } : node));
     expect(errors(spec).filter((issue) => issue.field === "id")).toEqual([]);
-    expect(nodeIdProblem("vars", new Set())).toBe("'vars' is reserved.");
   });
 
   it("reads the End step's keep as its own widget, and never sends state or assign", () => {

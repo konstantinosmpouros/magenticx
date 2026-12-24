@@ -26,7 +26,7 @@ import type {
 
 // Conversation handlers own chat navigation and sidebar state:
 // selecting threads, clearing the current chat, pagination, and row-level mutations.
-export type ConversationMessagesUpdater = MessageOut[] | ((prev: MessageOut[]) => MessageOut[]);
+type ConversationMessagesUpdater = MessageOut[] | ((prev: MessageOut[]) => MessageOut[]);
 
 export type SetConversationMessages = (updater: ConversationMessagesUpdater) => void;
 
@@ -85,8 +85,8 @@ type ConversationsCtx = {
   currentConversation: ConversationDetail | null;
   // The URL is the single source of truth for which conversation is shown.
   // Selecting / creating / clearing a conversation only changes the route;
-  // a generation-guarded effect in ChatPage loads the conversation for the
-  // current route. Never block navigation on in-flight loads or animations.
+  // a generation-guarded effect in useConversationRouting loads the conversation
+  // for the current route. Never block navigation on in-flight loads or animations.
   navigate: (to: string) => void;
 
   convPage: number;
@@ -175,8 +175,8 @@ export function createConversationHandlers(ctx: ConversationsCtx) {
   } = ctx;
 
   // Going back to the empty new-chat state is just navigating to root. The
-  // URL-driven load effect in ChatPage erases conversation state when there is
-  // no :conversationId in the route — no timers, no animation gating.
+  // URL-driven load effect in useConversationRouting erases conversation state
+  // when there is no :conversationId in the route — no timers, no animation gating.
   const clearChatAndStopThinking = () => {
     navigate("/");
   };
@@ -192,7 +192,7 @@ export function createConversationHandlers(ctx: ConversationsCtx) {
   };
 
   // Selecting a conversation only changes the URL. The generation-guarded load
-  // effect in ChatPage fetches it; the latest navigation always wins, so this
+  // effect in useConversationRouting fetches it; the latest navigation always wins, so this
   // is safe to call rapidly / mid-animation (the bug that caused the prior
   // revert was a blocking `if (loadingConversation) return` guard here).
   const handleConversationSelect = (conversation: ConversationSummary) => {
@@ -650,7 +650,6 @@ export function createConversationHandlers(ctx: ConversationsCtx) {
     handleUnarchiveCurrentConversation,
     handleOpenSearch,
     handleForkConversation,
-    loadArchivedConversationPage,
     refreshArchivedConversations,
     handleLoadMoreArchivedConversations,
   };

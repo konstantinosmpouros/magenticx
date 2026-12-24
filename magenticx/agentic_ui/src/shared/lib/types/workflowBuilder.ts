@@ -61,7 +61,7 @@ export type WorkflowConnectCheck = { ok: true } | { ok: false; reason: string };
 
 // ---------- Schema-generated forms ----------
 
-export type WorkflowFormWidget =
+type WorkflowFormWidget =
   | "text"
   | "textarea"
   | "number"
@@ -237,7 +237,7 @@ export type WorkflowTemplateRefLabel = { source: string; label: string; valid: b
 
 // ---------- Draft ----------
 
-export type WorkflowNodePatch = {
+type WorkflowNodePatch = {
   label?: string | null;
   config?: Record<string, unknown>;
   /** "When it runs" (plan 50 R6): the whole settings object. */
@@ -360,7 +360,7 @@ export type WorkflowBuilderPageProps = {
 // ---------- The new-workflow start page (`/workflows/new`) ----------
 
 /** The groups the start page's templates are filed under (the card's eyebrow). */
-export type WorkflowTemplateCategory = "Support" | "Research" | "Engineering" | "Personal";
+type WorkflowTemplateCategory = "Support" | "Research" | "Engineering" | "Personal";
 
 /**
  * A starter workflow on the start page: a ready-made spec the builder opens
@@ -383,7 +383,7 @@ export type WorkflowNewStart =
   | { kind: "template"; templateId: string };
 
 /** One tile of a template's miniature graph: its kind and where it sits (0–1 of the box). */
-export type WorkflowMiniGraphTile = { id: string; kind: string; x: number; y: number; column: number };
+type WorkflowMiniGraphTile = { id: string; kind: string; x: number; y: number; column: number };
 
 /** A template's miniature graph: tiles, links between tile indexes, and the box's shape. */
 export type WorkflowMiniGraph = {
@@ -437,13 +437,10 @@ export type WorkflowPlacement =
   | { type: "edge"; edgeId: string }
   | { type: "canvas"; at: { x: number; y: number } };
 
-/** The step picker's request: where the picked step goes (null: after the selection, or loose). */
-export type WorkflowPickerRequest = { placement: WorkflowPlacement | null };
-
 // ---------- Tool step: the tools a workflow may call ----------
 
 /** Where a tool comes from: the agents' own (`native`) or the MCP gateway. */
-export type WorkflowToolSource = "native" | "mcp";
+type WorkflowToolSource = "native" | "mcp";
 
 /** A tool step's `config.tool`. */
 export type WorkflowToolRef = { source: WorkflowToolSource; name: string };

@@ -110,10 +110,6 @@ class TaskRunner(TaskLaunchMixin, TaskExecutionMixin, TaskSettlementMixin, TaskC
             lock = self._locks[task_id] = asyncio.Lock()
         return lock
 
-    def is_active(self, task_id: str) -> bool:
-        """Whether the task has a run this process is executing."""
-        return task_id in self._active
-
     async def idle(self) -> None:
         """Wait until no run is executing (tests, shutdown)."""
         while self._jobs:

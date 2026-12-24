@@ -21,7 +21,7 @@ const CARET_ANCHOR = String.fromCharCode(0x200b);
 const ANCHOR_RE = new RegExp(CARET_ANCHOR, "g");
 
 /** How a chip's path reads, from the field's offered paths. */
-export type DescribeRef = (path: string) => WorkflowTemplateRefLabel;
+type DescribeRef = (path: string) => WorkflowTemplateRefLabel;
 
 const isChip = (node: Node): node is HTMLElement =>
   node.nodeType === Node.ELEMENT_NODE && (node as HTMLElement).dataset.raw !== undefined;
@@ -120,7 +120,7 @@ function chipAround(node: Node, root: HTMLElement): HTMLElement | null {
 }
 
 /** The value offset of a DOM point inside `root` (a point inside a chip counts as after it). */
-export function pointToOffset(root: HTMLElement, container: Node, offset: number): number {
+function pointToOffset(root: HTMLElement, container: Node, offset: number): number {
   const range = root.ownerDocument.createRange();
   range.setStart(root, 0);
   const chip = chipAround(container, root);

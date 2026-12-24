@@ -12,10 +12,10 @@ import type { SlashCommand } from "@/shared/lib/types";
  * The actions this app knows how to run. A catalog action the app does not
  * know (`/files` until its panel exists) is not offered — never a dead item.
  */
-export const CLIENT_ACTIONS = ["compact", "new", "memories", "skills", "rename", "share", "export", "usage"] as const;
+const CLIENT_ACTIONS = ["compact", "new", "memories", "skills", "rename", "share", "export", "usage"] as const;
 export type ClientAction = (typeof CLIENT_ACTIONS)[number];
 
-export const isClientAction = (name: string): name is ClientAction =>
+const isClientAction = (name: string): name is ClientAction =>
   (CLIENT_ACTIONS as readonly string[]).includes(name);
 
 /**
@@ -23,7 +23,7 @@ export const isClientAction = (name: string): name is ClientAction =>
  * `/workflow` → the Workflow builder. In the composer it behaves exactly like
  * a prompt command — it stays in the text and travels as `message.command`.
  */
-export const isAgentCommand = (command: SlashCommand): boolean => command.kind === "agent";
+const isAgentCommand = (command: SlashCommand): boolean => command.kind === "agent";
 
 /** The commands the composer can offer: every prompt and agent command, and the actions it can run. */
 export function offeredCommands(catalog: SlashCommand[]): SlashCommand[] {
@@ -38,7 +38,7 @@ export const takesText = (command: SlashCommand): boolean =>
   command.kind === "prompt" || isAgentCommand(command) || Boolean(command.argumentHint);
 
 /** A `/word` being typed at the caret: where it sits in the draft, and the word. */
-export type CaretToken = { start: number; end: number; query: string };
+type CaretToken = { start: number; end: number; query: string };
 
 /**
  * The `/word` the caret is in or right after, when that `/` starts a word (the

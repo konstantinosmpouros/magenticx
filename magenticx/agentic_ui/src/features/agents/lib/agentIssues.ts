@@ -33,7 +33,7 @@ export type IssueField =
   | "approvals"
   | "subagents";
 
-export type IssueTarget = {
+type IssueTarget = {
   uid: string;
   field: IssueField;
   /** The main agent's tab that holds the field; null on a sub-agent (one form). */

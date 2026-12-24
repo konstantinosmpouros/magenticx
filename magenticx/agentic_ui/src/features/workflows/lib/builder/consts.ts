@@ -52,13 +52,6 @@ export const BAR_SECONDARY =
  */
 export const PALETTE_TILE = WORKFLOW_KIND_TILE;
 
-/** The step picker's motion (a group folding). */
-export const PALETTE_MOTION = {
-  durationMs: 240,
-  ease: [0.22, 1, 0.36, 1] as const,
-  cssEase: "cubic-bezier(0.22, 1, 0.36, 1)",
-};
-
 /**
  * The step picker's groups, in order, with their headings (a group the
  * catalogue grows later goes last). `label` is a "workflows" key (plan 54).
@@ -148,9 +141,6 @@ export const MEMORY_CHOICES: ReadonlyArray<{ value: WorkflowMemoryMode; label: W
 /** "Share with: This step only" — a select can't hold an empty value, so the empty thread goes by this. */
 export const OWN_THREAD = "__own__";
 
-/** A conversation id (`thread`): the engine's pattern and length. */
-export const THREAD_PATTERN = /^[A-Za-z0-9_-]*$/;
-export const THREAD_MAX = 64;
 
 /** The structured-output builder's property types. */
 export const SCHEMA_FIELD_TYPES: ReadonlyArray<WorkflowSchemaFieldType> = [

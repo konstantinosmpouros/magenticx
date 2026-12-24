@@ -1,6 +1,6 @@
 """Sharing DTOs: share links, public shared view, PDF export."""
-from typing import List, Literal, Optional
-from pydantic import BaseModel, Field, field_validator, model_validator
+from typing import Annotated, Any, List, Literal, Optional
+from pydantic import BaseModel, BeforeValidator, Field, field_validator, model_validator
 from datetime import datetime
 from schema.base import UTCDateTime
 from schema.agents.catalog import AgentPublic
@@ -8,22 +8,23 @@ from schema.conversations.messages import MessageOut
 from schema.conversations.sources import ConversationSource, keep_valid_sources
 
 
+def _clean_branch_path(value: Any) -> list[str] | None:
+    """Blank ids dropped; nothing usable (or not a list) means "no path"."""
+    if not isinstance(value, list):
+        return None
+    return [str(item).strip() for item in value if str(item).strip()] or None
+
+
+#: The message ids of the branch being shared or exported, root first.
+BranchPath = Annotated[Optional[list[str]], BeforeValidator(_clean_branch_path)]
+
+
 class ConversationShareIn(BaseModel):
     """Create a read-only share snapshot ending at a selected AI message."""
     messageId: str
     mode: Literal["full", "branch", "message"] = "branch"
-    branchPath: Optional[list[str]] = None
+    branchPath: BranchPath = None
     expiresAt: Optional[UTCDateTime] = None
-
-    @field_validator("branchPath", mode="before")
-    @classmethod
-    def _normalize_branch_path(cls, value):
-        if value is None:
-            return None
-        if not isinstance(value, list):
-            return None
-        normalized = [str(item).strip() for item in value if str(item).strip()]
-        return normalized or None
 
     @model_validator(mode="after")
     def _validate_expiration(self):
@@ -40,17 +41,7 @@ class ConversationPdfExportIn(BaseModel):
     """Export a conversation scope as a transient PDF attachment."""
     messageId: str
     mode: Literal["full", "branch", "message"] = "full"
-    branchPath: Optional[list[str]] = None
-
-    @field_validator("branchPath", mode="before")
-    @classmethod
-    def _normalize_branch_path(cls, value):
-        if value is None:
-            return None
-        if not isinstance(value, list):
-            return None
-        normalized = [str(item).strip() for item in value if str(item).strip()]
-        return normalized or None
+    branchPath: BranchPath = None
 
 
 class ConversationShareResponse(BaseModel):

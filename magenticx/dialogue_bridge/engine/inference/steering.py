@@ -36,17 +36,15 @@ messages are sent when the run ends, which is the old behaviour.
 """
 from __future__ import annotations
 
-import asyncio
 from typing import Optional
 
-import redis.asyncio as aioredis
 from fastapi import HTTPException, status
 from redis.exceptions import RedisError
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from core.cache import create_redis_client
+from core.cache import LazyRedis
 from core.database import ConversationTable, MessageTable
 from core.logging import get_logger
 from core.settings import settings
@@ -72,24 +70,12 @@ def steer_key(run_id: str) -> str:
     return f"run:{run_id}:steer"
 
 
-class SteerDoorbell:
+class SteerDoorbell(LazyRedis):
     """The ``run:{id}:steer`` keys. Every method is best effort and never raises.
 
     A holder with a lazily opened client, like the event log and the channel,
     so tests point it at their in-process Redis the same way.
     """
-
-    def __init__(self) -> None:
-        self._client: aioredis.Redis | None = None
-        self._lock = asyncio.Lock()
-
-    async def _get_client(self) -> aioredis.Redis:
-        if self._client is not None:
-            return self._client
-        async with self._lock:
-            if self._client is None:
-                self._client = create_redis_client()
-        return self._client
 
     async def ring(self, run_id: str) -> None:
         """Tell ``run_id`` a message waits for it."""
@@ -110,14 +96,6 @@ class SteerDoorbell:
         except (RedisError, OSError) as exc:
             logger.warning("steer_doorbell_clear_failed", "Could not clear the run's doorbell",
                            run_id=run_id, error_type=type(exc).__name__)
-
-    async def is_rung(self, run_id: str) -> bool:
-        """Whether a message waits for ``run_id`` (False when Redis cannot say)."""
-        try:
-            client = await self._get_client()
-            return bool(await client.exists(steer_key(run_id)))
-        except (RedisError, OSError):
-            return False
 
 
 steer_doorbell = SteerDoorbell()

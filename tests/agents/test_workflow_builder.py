@@ -217,8 +217,6 @@ GOOD_OPS = [
 def test_the_workflow_command_is_an_agent_command(m):
     spec = m.commands.builtin_commands()["workflow"]
     assert spec.kind == "agent" and spec.agent == "workflow-builder-v1" and spec.instruction
-    assert m.commands.agent_command_for("workflow-builder-v1") is spec
-    assert m.commands.agent_command_for("omni-agent-v1") is None
     assert m.commands.lookup_command({"name": "workflow"}) is spec
 
 

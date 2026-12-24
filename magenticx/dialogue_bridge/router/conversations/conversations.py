@@ -117,9 +117,7 @@ async def createConversation(
     async with logged_db_operation(
         logger=logger,
         db=db,
-        success_event=None,
         failure_event="conversation_create_failed",
-        success_message="Conversation created",
         failure_message="Conversation creation failed",
         agent_id=payload.agentId,
         is_private=payload.isPrivate,
@@ -174,9 +172,7 @@ async def forkConversation(
     async with logged_db_operation(
         logger=logger,
         db=db,
-        success_event=None,
         failure_event="conversation_fork_failed",
-        success_message="Conversation forked",
         failure_message="Conversation fork failed",
         source_conversation_id=conversation_id,
         forked_message_id=payload.messageId,
@@ -239,9 +235,7 @@ async def shareConversation(
     async with logged_db_operation(
         logger=logger,
         db=db,
-        success_event=None,
         failure_event="conversation_share_failed",
-        success_message="Conversation share created",
         failure_message="Conversation share failed",
         source_conversation_id=conversation_id,
         shared_message_id=payload.messageId,
@@ -308,7 +302,7 @@ async def exportConversationPdf(
     )
     # CPU-heavy and synchronous: on the event loop it would stall every other
     # user's streams and requests while it renders.
-    pdf_bytes = await asyncio.to_thread(render_conversation_pdf, current_conv, messages, payload.mode, sources)
+    pdf_bytes = await asyncio.to_thread(render_conversation_pdf, current_conv, messages, sources)
     filename = conversation_pdf_filename(current_conv, payload.mode)
     logger.info(
         "conversation_pdf_exported",

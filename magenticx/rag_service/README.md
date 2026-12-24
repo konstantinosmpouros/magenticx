@@ -1,6 +1,6 @@
 # RAG Service
 
-The `rag_service` is the project's retrieval and tabular analytics backend. It exposes a small internal FastAPI API for internal callers (nothing calls it today: the three LangGraph agents that did were deleted by plan 47, and the RAG is rebuilt in a future plan) for:
+The `rag_service` is the project's retrieval and tabular analytics backend. It exposes a small FastAPI API to the stack's own services (nothing calls it today; the RAG is rebuilt in a future plan) for:
 
 - semantic retrieval from Chroma collections
 - schema inspection for Excel-backed tables
@@ -34,7 +34,7 @@ flowchart LR
 ```
 
 - `rag_service` and `vectordb` are internal only: no host port is published locally, and neither is reachable from the internet on Dennis.
-- `rag_service` makes no outbound mTLS calls; it only terminates mTLS from `agents`.
+- `rag_service` makes no outbound mTLS calls; it only terminates mTLS from its internal callers.
 
 ## 3. Service Responsibilities
 
@@ -87,9 +87,10 @@ flowchart TD
 | `main.py` | FastAPI app, endpoints, and the read-only SQL validation (`_validate_read_only_sql`, `_validate_sql_references_table`) |
 | `core/settings.py` | Environment-driven settings (pydantic-settings) |
 | `core/clients/chroma.py` | Chroma REST client settings (`chroma_settings`) |
-| `core/clients/openai.py` | Per-request `OpenAIEmbeddings` from the caller's `openai` key in `X-Provider-Credentials` |
+| `core/clients/openai.py` | `embeddings_for`: `OpenAIEmbeddings` built per request on the caller's key |
 | `core/database/duck_db.py` | Excel loading, locked-down in-memory DuckDB, `TABLES` allowlist |
 | `core/security/internal_trust.py` | `require_internal_caller` (internal-caller shared-secret check) |
+| `core/security/provider_credentials.py` | `openai_key`: the caller's key from `X-Provider-Credentials` (428 / 422) |
 | `core/vendors/keys/` | Boot unwrap of the KMS-wrapped log-redaction key (plans 48 and 55; `KMS_BACKEND` `oci`, `azure` or `file`; identical to the bridge's copy) |
 | `core/error_handling.py` | Exception handlers and `rag_operation_error_handler` (public-safe 400/503 details) |
 | `core/logging/` | Structured logging, redaction, request context middleware |
@@ -113,7 +114,7 @@ flowchart TD
     H -->|No| I[Log warning and skip workbook]
     H -->|Yes| J[Sanitize file stem to table name]
     J --> K[Register DataFrame in DuckDB]
-    K --> L[Store schema metadata in TABLES]
+    K --> L[Add the table name to TABLES]
     I --> E
     L --> E
     E --> M{Any tables loaded?}
@@ -139,12 +140,7 @@ Financial Sample.xlsx -> financial_sample
 
 ### 5.2 In-memory table registry
 
-Loaded tables are tracked in `TABLES`, keyed by sanitized table name. It is the allowlist the Excel endpoints check the path `{table}` against.
-
-Each entry currently stores:
-
-- `table_name`
-- `schema` as `{column_name: pandas_dtype}`
+Loaded tables are tracked in `TABLES`, a set of sanitized table names. It is the allowlist the Excel endpoints check the path `{table}` against.
 
 ### 5.3 DuckDB lock-down
 
@@ -206,7 +202,7 @@ Successful response shape:
 
 ```mermaid
 sequenceDiagram
-    participant Client as agents
+    participant Client as internal caller
     participant API as FastAPI
     participant Config as core/clients
     participant Chroma as Chroma REST
@@ -228,7 +224,8 @@ sequenceDiagram
 - The embeddings client is built per request in `core/clients/openai.py`: `OpenAIEmbeddings(model="text-embedding-3-large")` on the caller's `openai` key from `X-Provider-Credentials` (the collections were embedded with that model). No key in the header → `428 provider_key_missing`. The service holds no key and has no import-time client.
 - Retrieval uses `vectordb.as_retriever(search_kwargs={"k": request.k})`.
 - If no documents are found, the endpoint returns `404`.
-- If Chroma or the embeddings call fails, the endpoint returns `503` with a generic message; the cause is logged, not returned.
+- If OpenAI refuses the caller's key, the endpoint returns `401 provider_key_invalid`.
+- If Chroma or the embeddings call fails otherwise, the endpoint returns `503` with a generic message; the cause is logged, not returned.
 
 ## 7. Excel and SQL API Surface
 
@@ -321,11 +318,11 @@ Even if a workbook contains multiple sheets, only `sheet_name=0` is loaded.
 
 ### 8.5 Retrieval assumes Chroma is already populated
 
-This service queries Chroma collections but does not create or ingest them. Collections are populated externally and referenced by name in the agent settings.
+This service queries Chroma collections but does not create or ingest them. Collections are populated externally and referenced by name in the request path.
 
 ### 8.6 Retrieval needs the caller's OpenAI key
 
-The service boots with no model key. Each `/retrieve` call must carry the caller's `openai` key in `X-Provider-Credentials`; without it the route answers `428 provider_key_missing`, and an invalid key shows up as the call's `503`. `/excel/*` needs no key.
+The service boots with no model key. Each `/retrieve` call must carry the caller's `openai` key in `X-Provider-Credentials`; without it the route answers `428 provider_key_missing`, and `401 provider_key_invalid` when OpenAI refuses it. A malformed header is `422 provider_credentials_invalid`, never echoed. `/excel/*` needs no key.
 
 ## 9. Observability
 
@@ -383,7 +380,7 @@ Configuration comes from environment variables (`core/settings.py`, plus `core/v
 ### 10.2 Inter-service auth and TLS
 
 - Every endpoint except `/health` depends on `require_internal_caller` (`core/security/internal_trust.py`), which compares the `X-Internal-Proxy-Secret` header with `INTERNAL_SERVICE_SECRET` in constant time and answers `403` otherwise.
-- On Dennis, uvicorn is started through a TLS entrypoint and the `agents` → `rag_service` hop is mTLS: `REQUIRE_MTLS` defaults to `true`, so a CA-signed client certificate is required. See [configuration.md § Deploy-time safety toggles](../../docs/architecture/configuration.md#deploy-time-safety-toggles-cross-service).
+- On Dennis, uvicorn is started through a TLS entrypoint and the hop to `rag_service` is mTLS: `REQUIRE_MTLS` defaults to `true`, so a CA-signed client certificate is required. See [configuration.md § Deploy-time safety toggles](../../docs/architecture/configuration.md#deploy-time-safety-toggles-cross-service).
 - Locally the hop is plain HTTP on the Docker network; the shared secret still applies.
 
 ### 10.3 Where the secrets come from
@@ -391,9 +388,9 @@ Configuration comes from environment variables (`core/settings.py`, plus `core/v
 | Secret | Local | Dennis |
 | --- | --- | --- |
 | `INTERNAL_SERVICE_SECRET` | `magenticx/.env` | Swarm secret (`INTERNAL_SERVICE_SECRET_FILE`) |
-| Log-redaction key | `magenticx/.env` (`KMS_BACKEND=file`) | KMS-wrapped in `LOG_REDACTION_SECRET_WRAPPED`, unwrapped at boot with OCI KMS (`KMS_BACKEND=oci`) using the service's own API key (principal `DenisRagKeyUser`, Decrypt only) |
+| Log-redaction key | random per process, or `LOG_REDACTION_SECRET_WRAPPED` in `magenticx/.env` (`KMS_BACKEND=file`) | KMS-wrapped in `LOG_REDACTION_SECRET_WRAPPED`, unwrapped at boot with OCI KMS (`KMS_BACKEND=oci`) using the service's own API key (principal `DenisRagKeyUser`, Decrypt only) |
 
-There is no `secrets/` folder and no Vault. Since plan 48 the boot depends on OCI KMS and on Dennis's egress IP; see [secrets.md](../../docs/architecture/secrets.md).
+On Dennis the boot depends on OCI KMS and on the VM's egress IP; see [secrets.md](../../docs/architecture/secrets.md).
 
 ### 10.4 Local filesystem requirements
 
@@ -407,7 +404,7 @@ All endpoints except `/health` return `403` without a valid `X-Internal-Proxy-Se
 | Endpoint | Method | Request body | Success | Failure cases |
 | --- | --- | --- | --- | --- |
 | `/health` | `GET` | none | `{"status": "ok"}` | none |
-| `/retrieve/{collection_name}` | `POST` | `{"query": str, "k": int = 10}` | matched documents | `404` no docs found, `503` Chroma/embeddings failure |
+| `/retrieve/{collection_name}` | `POST` | `{"query": str, "k": int = 10}` | matched documents | `428` no OpenAI key, `422` malformed key header, `401` key refused by OpenAI, `404` no docs found, `503` Chroma/embeddings failure |
 | `/excel/{table}/schema` | `GET` | none | column/type list | `404` table unknown |
 | `/excel/{table}/query/sql` | `POST` | `{"sql": str}` | `row_count` + `data` | `404` table unknown, `400` rejected SQL or execution error |
 
@@ -431,7 +428,8 @@ magenticx/rag_service/
 │   │   └── duck_db.py      Excel loading, locked-down DuckDB, TABLES allowlist
 │   ├── logging/            Structured logging, redaction, middleware, handlers
 │   ├── security/
-│   │   └── internal_trust.py  Internal-caller shared-secret gate
+│   │   ├── internal_trust.py        Internal-caller shared-secret gate
+│   │   └── provider_credentials.py  The caller's OpenAI key from its header
 │   └── vendors/keys/       Boot unwrap of KMS-wrapped keys: oci, azure, file (plans 48 and 55)
 ├── data/                   Excel workbooks loaded into DuckDB at startup
 ├── requirements.txt        Python dependencies
@@ -485,7 +483,7 @@ The sibling `vectordb` service runs `chromadb/chroma:0.6.3` (internal only, on `
 
 ### Releases
 
-GitHub CI/CD builds the image and pushes it to GHCR (private); the CD job then calls the Portainer webhook and Swarm redeploys. The image tag in `magenticx/docker-compose-denis.yaml` is the release (patch bumps only). Docker Hub is no longer used. `rag_service` is internal, so the rollout is guarded by its Swarm healthcheck and automatic rollback. Details: [docs/architecture/deployment.md](../../docs/architecture/deployment.md).
+GitHub CI/CD builds the image and pushes it to GHCR (private); the CD job then calls the Portainer webhook and Swarm redeploys. The image tag in `magenticx/docker-compose-denis.yaml` is the release (patch bumps only). `rag_service` is internal, so the rollout is guarded by its Swarm healthcheck and automatic rollback. Details: [docs/architecture/deployment.md](../../docs/architecture/deployment.md).
 
 ## 15. Dependency Summary
 
@@ -536,6 +534,7 @@ Never loosen the existing checks.
 - `core/database/duck_db.py`: startup-time Excel loading, DuckDB lock-down, `TABLES`
 - `core/settings.py`: authoritative environment variable map
 - `core/security/internal_trust.py`: `require_internal_caller`
+- `core/security/provider_credentials.py`: `openai_key`
 - `core/vendors/keys/`: KMS unwrap at boot
 - `core/error_handling.py`: API error behavior
 - `core/logging/middleware.py`: request ID propagation

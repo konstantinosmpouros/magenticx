@@ -9,7 +9,7 @@ WORKDIR /app
 
 # System packages.
 #  - fonts-dejavu-core: Unicode-capable TrueType font used by the conversation
-#    PDF exporter (utils/share_export.py). The slim base image ships with no
+#    PDF exporter (engine/conversations/share_pdf/). The slim base image ships with no
 #    fonts at all, so the exporter's _FontRegistry.load() raises
 #    "No Unicode-capable TrueType font found for PDF export." without this.
 #    DejaVu Sans covers Latin (incl. extended), Greek, and Cyrillic — enough

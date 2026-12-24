@@ -10,7 +10,7 @@ import type { Workflow, WorkflowVersionDetail, WorkflowVersionSummary } from "@/
 import { useWorkflowUserId } from "@/features/workflows/hooks/useWorkflowUserId";
 
 /** Why a restore was refused, with the server's issues when it sent them (a 422). */
-export type WorkflowRestoreFailure = { versionNo: number; message: string; issues: string[] };
+type WorkflowRestoreFailure = { versionNo: number; message: string; issues: string[] };
 
 export type WorkflowHistoryHandlers = {
   /** The kept versions loaded so far, newest first; null until the first page answers. */

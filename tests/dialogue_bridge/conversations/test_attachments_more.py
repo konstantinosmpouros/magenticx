@@ -4,7 +4,7 @@ Targets the paths the route-level tests don't reach:
 - ``validate_docx_preview_token`` TTL expiry (vs. the existing tamper / wrong
   secret cases).
 - ``encode_disposition`` filename sanitisation + ASCII fallback.
-- ``stream_blob_response`` direct calls: ``require_pdf`` rejection, the
+- ``stream_blob_response`` direct calls: an inline PDF, the
   ``blob_size_unavailable`` 500, partial and open-ended range body assembly,
   and the invalid-range 416 — all driven against a real (sqlite) ``AsyncSession`` so
   the streaming generator body actually executes.
@@ -13,7 +13,6 @@ from __future__ import annotations
 
 import time
 
-import pytest
 from fastapi.responses import StreamingResponse
 
 from core.database import AttachmentTable, BlobTable, ConversationTable, MessageTable
@@ -117,34 +116,7 @@ def test_encode_disposition_unicode_falls_back_to_ascii_then_encodes():
     assert "%C3%A9" in header  # é
 
 
-# ---------------------------------------------------------------------------
-# stream_blob_response — require_pdf rejection
-# ---------------------------------------------------------------------------
-async def test_stream_blob_require_pdf_rejects_non_pdf(session_factory, seeded_user, seeded_agent):
-    seed = await _seed_blob(
-        session_factory=session_factory,
-        seeded_user=seeded_user,
-        seeded_agent=seeded_agent,
-        file_name="notes.txt",
-        mime_type="text/plain",
-        data=b"hello",
-    )
-    async with session_factory() as session:
-        with pytest.raises(Exception) as exc:
-            await stream_blob_response(
-                user_id=seeded_user.id,
-                conversation_id=seed["conversation_id"],
-                message_id=seed["message_id"],
-                blob_id=seed["blob_id"],
-                range_header=None,
-                db=session,
-                disposition="inline",
-                require_pdf=True,
-            )
-        assert getattr(exc.value, "status_code", None) == 400
-
-
-async def test_stream_blob_require_pdf_allows_pdf(session_factory, seeded_user, seeded_agent):
+async def test_stream_blob_serves_an_inline_pdf(session_factory, seeded_user, seeded_agent):
     seed = await _seed_blob(
         session_factory=session_factory,
         seeded_user=seeded_user,
@@ -162,7 +134,6 @@ async def test_stream_blob_require_pdf_allows_pdf(session_factory, seeded_user, 
             range_header=None,
             db=session,
             disposition="inline",
-            require_pdf=True,
         )
         assert response.status_code == 200
         body = await _drain(response)

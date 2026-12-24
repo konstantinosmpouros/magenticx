@@ -3,14 +3,9 @@ import { useTranslation } from "react-i18next";
 import { NA } from "@/shared/lib/consts";
 import { useFormatters } from "@/shared/hooks/useFormatters";
 import { safeText } from "@/shared/lib/utils";
-import type { UserPreferences, UserProfile } from "@/shared/lib/types";
+import type { UserProfile } from "@/shared/lib/types";
 import { SoftPanel } from "@/shared/ui/surfaces";
 import { DeleteAccountCard } from "./DeleteAccountCard";
-
-type AccountTabProps = {
-  user: UserProfile | null;
-  userPreferences: UserPreferences;
-};
 
 /**
  * AccountTab — who the person is signed in as, kept minimal like the other
@@ -18,7 +13,7 @@ type AccountTabProps = {
  * (empty fields are left out, never shown as "N/A"), and the danger zone
  * (Delete account) at the end, where account actions belong.
  */
-export default function AccountTab({ user }: AccountTabProps) {
+export default function AccountTab({ user }: { user: UserProfile | null }) {
   const { t } = useTranslation("settings");
   const format = useFormatters();
   const known = (value: string | null | undefined) => {

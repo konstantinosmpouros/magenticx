@@ -44,9 +44,9 @@ import { variableNames } from "./variables";
  * fields by `placeServerIssues`.
  */
 
-export const MAX_NODES = 50;
-export const MAX_EDGES = 200;
-export const MAX_FIELDS = 32;
+const MAX_NODES = 50;
+const MAX_EDGES = 200;
+const MAX_FIELDS = 32;
 
 const VALUE_TYPES = new Set(["string", "number", "boolean", "object", "array"]);
 

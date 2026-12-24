@@ -5,11 +5,6 @@ The counterpart to ``builtins.py`` (what the prebuilt tools *are*) and
 made *about* a tool set at build time — resolving the user's choices, merging
 the approval layers, and keeping MCP tools out of names the framework reserves.
 
-It lived on ``DeepAgent`` and ``BaseAgent`` before. That put four layers of
-approval policy inside a 100-line assembler, where the ordering that makes a
-locked gate un-clearable was a comment in the middle of a method rather than a
-named function anyone could find or test on its own.
-
 Nothing here touches an agent instance: every function takes what it needs and
 returns a value, so the rules can be driven directly.
 """

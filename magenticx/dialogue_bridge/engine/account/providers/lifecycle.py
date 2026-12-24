@@ -41,7 +41,6 @@ from engine.account.providers.records import (
 from engine.account.providers.validation import (
     _apply_pass,
     _apply_rejection,
-    _broken_reason,
     _probe,
     _validate_with_agents,
     reset_to_untested,
@@ -202,7 +201,7 @@ async def remove_provider(db: AsyncSession, user_id: str, provider_id: str) -> N
                 user_ref=hash_identifier(user_id))
 
 
-async def mark_broken(user_id: str, provider_id: str, *, reason: str = "provider_401", source: str = "call") -> bool:
+async def mark_broken(user_id: str, provider_id: str, *, source: str = "call") -> bool:
     """A provider refused the user's key during a call: mark it ``broken`` (own session).
 
     Only a ``passed`` row moves (an untested one stays as it is); ``enabled``
@@ -222,7 +221,7 @@ async def mark_broken(user_id: str, provider_id: str, *, reason: str = "provider
                     UserProviderTable.validation == "passed",
                 )
                 .values(validation="failed_auth", broken_at=now, last_checked_at=now, updated_at=now,
-                        broken_reason=_broken_reason(reason))
+                        broken_reason="provider_401")
             )
             await db.commit()
     except SQLAlchemyError as exc:
@@ -231,7 +230,7 @@ async def mark_broken(user_id: str, provider_id: str, *, reason: str = "provider
         return False
     if result.rowcount:
         logger.warning("provider_broken", "A provider rejected the user's key", provider=provider_id,
-                       reason=reason, source=source, user_ref=hash_identifier(user_id))
+                       reason="provider_401", source=source, user_ref=hash_identifier(user_id))
     return bool(result.rowcount)
 
 

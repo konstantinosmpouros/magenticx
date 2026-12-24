@@ -15,7 +15,7 @@
  * `[src:900f595c-4da0-…]`) is still taken for a marker, so it is dropped like an
  * unknown id instead of showing as raw text.
  */
-export const CITATION_MARKER_SOURCE = String.raw`\[src:([^\]\n]{1,200})\]`;
+const CITATION_MARKER_SOURCE = String.raw`\[src:([^\]\n]{1,200})\]`;
 
 /** A source id of the contract: 6 hex characters, 8 when two clash (plan 42 §3.2). */
 const SOURCE_ID = /^[0-9a-f]{6,8}$/;

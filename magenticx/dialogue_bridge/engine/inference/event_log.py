@@ -15,14 +15,10 @@ key prefix (``workflow:run:{run_id}:events``) for their live fan-out.
 
 from __future__ import annotations
 
-import asyncio
 import json
 from typing import Any, AsyncIterator, Awaitable, Callable
 
-import redis.asyncio as aioredis
-
-from core.cache import create_redis_client
-from core.cache.client import stream_read_socket_timeout
+from core.cache import LazyRedisStreams
 from core.cache.stream_budget import StreamByteBudget
 from core.settings import settings
 from core.logging import get_logger
@@ -38,41 +34,18 @@ def _stream_key(run_id: str, prefix: str = _INFERENCE_KEY_PREFIX) -> str:
     return f"{prefix}:{run_id}:events"
 
 
-class RedisEventLog:
+class RedisEventLog(LazyRedisStreams):
     """Thin wrapper over Redis Streams for inference run events.
 
-    Two connection pools per process, created lazily on first use: one for
-    ordinary commands (append, expire, range — redis-py's default 5 s socket
-    timeout, so a stuck server fails a publish fast instead of stalling the
-    run), and one for the blocking ``XREAD`` of the live tail, whose socket
-    timeout outlasts the block time (see
-    :func:`core.cache.client.stream_read_socket_timeout`). With the default
-    timeout every idle read died after 5 s and dropped the live stream.
+    Two clients per process (:class:`~core.cache.client.LazyRedisStreams`): a
+    stuck server fails a publish fast instead of stalling the run, while the
+    live tail may sit in ``XREAD`` for its whole block time.
     """
 
     def __init__(self, key_prefix: str = _INFERENCE_KEY_PREFIX) -> None:
+        super().__init__()
         self._key_prefix = key_prefix
-        self._client: aioredis.Redis | None = None
-        self._reader: aioredis.Redis | None = None
-        self._lock = asyncio.Lock()
         self._budget = StreamByteBudget()
-
-    async def _get_client(self) -> aioredis.Redis:
-        if self._client is not None:
-            return self._client
-        async with self._lock:
-            if self._client is None:
-                self._client = create_redis_client()
-        return self._client
-
-    async def _get_reader(self) -> aioredis.Redis:
-        """The client for blocking stream reads only."""
-        if self._reader is not None:
-            return self._reader
-        async with self._lock:
-            if self._reader is None:
-                self._reader = create_redis_client(socket_timeout=stream_read_socket_timeout())
-        return self._reader
 
     async def append(self, run_id: str, event: dict[str, Any]) -> str:
         """Append an event to the run's stream. Returns the Redis entry ID
@@ -102,7 +75,6 @@ class RedisEventLog:
         since: str | None,
         *,
         terminal_statuses: set[str],
-        cancel_event: asyncio.Event | None = None,
         on_idle: Callable[[], Awaitable[bool]] | None = None,
     ) -> AsyncIterator[tuple[str, dict[str, Any]]]:
         """Yield ``(entry_id, event)`` pairs from the run's stream.
@@ -110,25 +82,23 @@ class RedisEventLog:
         - ``since`` is the last-seen entry ID. ``None`` or empty starts from
           the beginning of the stream (replay full backlog).
         - Blocks on ``XREAD BLOCK`` waiting for new events. Returns when a
-          terminal event is seen (status in ``terminal_statuses``), when
-          ``cancel_event`` is set, or when ``on_idle`` returns True after an
-          XREAD timeout — the escape hatch for a run that went terminal
-          without its terminal frame reaching this consumer (publish racing
-          the subscribe, trimmed stream). Without it the loop blocks forever.
+          terminal event is seen (status in ``terminal_statuses``) or when
+          ``on_idle`` returns True after an XREAD timeout — the escape hatch
+          for a run that went terminal without its terminal frame reaching
+          this consumer (publish racing the subscribe, trimmed stream).
+          Without it the loop blocks forever.
         """
         client = await self._get_reader()
         key = _stream_key(run_id, self._key_prefix)
         cursor = since if since else "0"
         while True:
-            if cancel_event is not None and cancel_event.is_set():
-                return
             result = await client.xread(
                 {key: cursor},
                 count=100,
                 block=settings.redis.read_block_ms,
             )
             if not result:
-                # XREAD timed out without new events; loop and check cancel.
+                # XREAD timed out without new events; loop and check on_idle.
                 if on_idle is not None and await on_idle():
                     return
                 continue

@@ -9,9 +9,7 @@ import type { ConversationShareMode, MessageOut } from "@/shared/lib/types";
  * Deliberately state-only: the behaviour lives in `createShareConversationHandlers`,
  * which needs the current conversation, the active branch path and the message
  * list to build a link — none of which belong to a dialog. This hook owns the
- * values and setters that factory reads and writes, so ChatPage no longer
- * carries eight loose `useState` calls whose only relationship is that they are
- * all consumed by one dialog.
+ * values and setters that factory reads and writes, all consumed by one dialog.
  */
 export function useShareDialogState() {
   const [shareDialogUrl, setShareDialogUrl] = useState<string | null>(null);

@@ -56,7 +56,7 @@ import { ROOT_UID } from "@/features/agents/lib/agentIssues";
 const FIT_VIEW = { padding: 0.1, minZoom: 0.3, maxZoom: 1 };
 const FIT_DURATION = 360;
 
-export type BuilderCanvasProps = {
+type BuilderCanvasProps = {
   draft: AgentDraft;
   selectedUid: string;
   /** A model id as a label. */

@@ -3,19 +3,19 @@ import { providerBlockFrom } from "@/shared/lib/providers";
 import { toastError } from "@/shared/lib/toast";
 import { useProviderBlockStore } from "@/shared/stores/providerBlockStore";
 
-export type ApiErrorLike = Error & {
+type ApiErrorLike = Error & {
   status?: number;
   detail?: string;
   retryAfterSeconds?: number;
   detailObject?: Record<string, unknown>;
 };
 
-export function isInferenceRateLimitError(error: unknown): boolean {
+function isInferenceRateLimitError(error: unknown): boolean {
   return typeof error === "object" && error !== null && (error as ApiErrorLike).status === 429;
 }
 
 /** "in 12 minutes" / "in a minute" / "in a moment": when a refused build may try again. */
-export function retryAfterPhrase(seconds: number | undefined): string {
+function retryAfterPhrase(seconds: number | undefined): string {
   if (!seconds || !Number.isFinite(seconds) || seconds <= 0) return i18n.t("inference:retryAfter.moment");
   if (seconds < 60) return i18n.t("inference:retryAfter.minute");
   const minutes = Math.ceil(seconds / 60);
@@ -57,7 +57,7 @@ function commandLimitCopy(error: ApiErrorLike): StartErrorCopy | null {
  * (409 `research_no_web_search` / `deep-research_no_web_search`), worded to send the user to Plugins. Null
  * for anything else.
  */
-export function researchErrorCopy(error: ApiErrorLike): StartErrorCopy | null {
+function researchErrorCopy(error: ApiErrorLike): StartErrorCopy | null {
   const code = codeOf(error);
   if (error.status === 409 && (code === "research_no_web_search" || code === "deep-research_no_web_search")) {
     return {

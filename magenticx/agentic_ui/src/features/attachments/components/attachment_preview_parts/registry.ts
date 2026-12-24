@@ -1,7 +1,7 @@
 import { i18n } from "@/shared/lib/i18n";
 import { formatNumber } from "@/shared/lib/i18n/format";
 
-export type AttachmentPreviewKind =
+type AttachmentPreviewKind =
   "pdf" | "docx" | "xlsx" | "pptx" | "markdown" | "json" | "csv" | "code" | "text" | "unsupported";
 
 export type AttachmentPreviewMeta = {
@@ -20,11 +20,10 @@ export type AttachmentPreviewDescriptor = {
   label: string;
   language?: string;
   reason?: string;
-  requiresBlob: boolean;
 };
 
-export const TEXT_PREVIEW_LIMIT_BYTES = 5 * 1024 * 1024;
-export const OFFICE_PREVIEW_LIMIT_BYTES = 25 * 1024 * 1024;
+const TEXT_PREVIEW_LIMIT_BYTES = 5 * 1024 * 1024;
+const OFFICE_PREVIEW_LIMIT_BYTES = 25 * 1024 * 1024;
 
 const extensionOf = (name: string) => {
   const match = /\.([^.]+)$/.exec(name.trim().toLowerCase());
@@ -77,7 +76,6 @@ function tooLarge(
     previewable: false,
     label,
     reason: i18n.t("attachments:reasons.tooLarge", { size: Math.round(limit / 1024 / 1024) }),
-    requiresBlob: false,
   };
 }
 
@@ -93,12 +91,11 @@ export function classifyAttachmentPreview(
       previewable: false,
       label: i18n.t("attachments:kinds.image"),
       reason: i18n.t("attachments:reasons.imageViewer"),
-      requiresBlob: false,
     };
   }
 
   if (mime === "application/pdf" || ext === "pdf") {
-    return { kind: "pdf", previewable: true, label: "PDF", requiresBlob: false };
+    return { kind: "pdf", previewable: true, label: "PDF" };
   }
 
   if (
@@ -110,7 +107,6 @@ export function classifyAttachmentPreview(
         kind: "docx",
         previewable: true,
         label: i18n.t("attachments:kinds.word"),
-        requiresBlob: false,
       }
     );
   }
@@ -126,7 +122,6 @@ export function classifyAttachmentPreview(
         kind: "xlsx",
         previewable: true,
         label: i18n.t("attachments:kinds.excel"),
-        requiresBlob: false,
       }
     );
   }
@@ -142,7 +137,6 @@ export function classifyAttachmentPreview(
         kind: "pptx",
         previewable: true,
         label: i18n.t("attachments:kinds.powerpoint"),
-        requiresBlob: false,
       }
     );
   }
@@ -153,7 +147,6 @@ export function classifyAttachmentPreview(
       previewable: false,
       label: i18n.t("attachments:kinds.legacyOffice"),
       reason: i18n.t("attachments:reasons.legacyOffice"),
-      requiresBlob: false,
     };
   }
 
@@ -163,7 +156,6 @@ export function classifyAttachmentPreview(
         kind: "csv",
         previewable: true,
         label: "CSV",
-        requiresBlob: true,
       }
     );
   }
@@ -175,7 +167,6 @@ export function classifyAttachmentPreview(
         previewable: true,
         label: "JSON",
         language: "json",
-        requiresBlob: true,
       }
     );
   }
@@ -187,7 +178,6 @@ export function classifyAttachmentPreview(
         previewable: true,
         label: "Markdown",
         language: "markdown",
-        requiresBlob: true,
       }
     );
   }
@@ -199,7 +189,6 @@ export function classifyAttachmentPreview(
         previewable: true,
         label: i18n.t("attachments:kinds.code"),
         language: codeLanguages[ext],
-        requiresBlob: true,
       }
     );
   }
@@ -210,7 +199,6 @@ export function classifyAttachmentPreview(
         kind: "text",
         previewable: true,
         label: i18n.t("attachments:kinds.text"),
-        requiresBlob: true,
       }
     );
   }
@@ -220,12 +208,7 @@ export function classifyAttachmentPreview(
     previewable: false,
     label: i18n.t("attachments:kinds.file"),
     reason: i18n.t("attachments:reasons.unsupported"),
-    requiresBlob: false,
   };
-}
-
-export function isAttachmentPreviewable(meta: AttachmentPreviewMeta): boolean {
-  return classifyAttachmentPreview(meta).previewable;
 }
 
 /** One decimal in the interface language's separators: "2.0" / "2,0". */

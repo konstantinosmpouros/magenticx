@@ -29,7 +29,7 @@ db = duckdb.connect(
 # lock_configuration must come last — once set, no further SET is permitted.
 db.execute("SET disabled_filesystems='LocalFileSystem'")
 db.execute("SET lock_configuration=true")
-TABLES: dict[str, dict] = {}
+TABLES: set[str] = set()
 
 if not DATA_DIR.exists():
     raise FileNotFoundError(f"DATA_DIR '{DATA_DIR}' does not exist – create it and add Excel files.")
@@ -45,10 +45,7 @@ for file_path in DATA_DIR.iterdir():
             continue
 
         db.register(safe_name, df)
-        TABLES[safe_name] = {
-            "table_name": safe_name,
-            "schema": {col: str(dtype) for col, dtype in df.dtypes.items()},
-        }
+        TABLES.add(safe_name)
         logger.info("workbook_loaded", "Workbook registered in DuckDB", workbook_name=file_path.name, table_name=safe_name, column_count=len(df.columns), row_count=len(df))
 
 if not TABLES:

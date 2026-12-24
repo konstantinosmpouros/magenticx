@@ -12,7 +12,7 @@ This is an exhaustive, replicate-from-scratch reference for the **`agents`** ser
 2. [Directory structure (actual)](#2-directory-structure-actual)
 3. [Bootstrap & lifecycle (`main.py`)](#3-bootstrap--lifecycle-mainpy)
 4. [Configuration (`core/settings.py`)](#4-configuration-coresettingspy)
-5. [HTTP API — all 24 endpoints](#5-http-api--all-24-endpoints)
+5. [HTTP API](#5-http-api)
 6. [The streaming inference endpoint in depth](#6-the-streaming-inference-endpoint-in-depth)
 7. [Runtime engine — base classes](#7-runtime-engine--base-classes)
 8. [AG-UI streaming protocol](#8-ag-ui-streaming-protocol)
@@ -23,12 +23,12 @@ This is an exhaustive, replicate-from-scratch reference for the **`agents`** ser
 13. [Filesystem / workspace model](#13-filesystem--workspace-model)
 14. [Skills & memory systems](#14-skills--memory-systems)
 15. [Middlewares](#15-middlewares)
-16. [Observability](#16-observability)
-17. [Error handling](#17-error-handling)
+16. [Observability (`core/logging/`)](#16-observability-corelogging)
+17. [Error handling (`core/error_handling.py`)](#17-error-handling-coreerror_handlingpy)
 18. [Security posture](#18-security-posture)
 19. [Integration points](#19-integration-points)
 20. [Deployment (Docker, TLS, compose)](#20-deployment-docker-tls-compose)
-21. [Schemas reference](#21-schemas-reference)
+21. [Schemas reference (`schema/`)](#21-schemas-reference-schema)
 22. [Replication checklist & sharp edges](#22-replication-checklist--sharp-edges)
 
 ---
@@ -61,154 +61,79 @@ flowchart LR
 
 ```text
 magenticx/agents/
-├── main.py                     App factory, lifespan, durable checkpointer, /health, router registration
-├── schema/                     one module per concept (inference, embeddings, generation, voice, catalog, skills, user_agents, memories, agent_tools) + re-exporting __init__.py
-├── Dockerfile                  python:3.12-slim image; plain uvicorn CMD on :8003
-├── requirements.txt            Pinned deps
-├── .dockerignore               Excludes secrets/TLS; KEEPS *.md + skills_registry (runtime-discovered)
+├── main.py                     app factory, lifespan, /health, router registration
+├── Dockerfile · requirements.txt · .dockerignore
 ├── core/
-│   ├── settings.py             Pydantic-settings; every env var; two boot validators
-│   ├── error_handling.py       HTTP/provider/stream error handlers (RUN_ERROR frame encoder)
-│   ├── logging/                Structured logging / observability package
-│   ├── http/                   peers.py: one pooled mTLS httpx client per internal peer (bridge, sandbox runner), opened by the lifespan
-│   ├── security/               internal_trust.py (trusted-proxy gate, client IP, internal headers) + tls.py (outbound mTLS SSLContext) + mcp_egress.py (the MCP httpx client: mcp_gateway proxy, https/443 only, no redirects)
-├── harness/
-│   ├── __init__.py             re-exports LangGraphAgent, DeepAgent
-│   ├── abstractions/           ★ what an agent IS: base classes + configurable kinds
-│   │   ├── base_agent.py       BaseAgent: identity, config validation, tool selection, manifest, error encoding
-│   │   ├── langgraph_agent.py  LangGraphAgent(BaseAgent, ABC): StateGraph build/compile/astream (stream_mode="custom")
-│   │   ├── deep_agent/         DeepAgent, one module per part (the package re-exports DeepAgent)
-│   │   │   ├── agent.py        DeepAgent: identity, run facts, model slots, the lifecycle (ensure_built → hooks → register_agent),
-│   │   │   │                     assembled from the parts below (one mixin each)
-│   │   │   ├── build.py        build_deep_agent + _build_task_node — the one create_deep_agent call
-│   │   │   ├── mounts.py       workspace backend, conversation files, /reference/, skill sources, memory index
-│   │   │   ├── middleware.py   default_middleware + every platform guarantee, ensure_planning_and_filesystem
-│   │   │   ├── tools.py        built-in tools, live-tool name filter, approval wiring, task-node gates
-│   │   │   ├── prompt.py       prompt_context + the <context> clock line on the run's input (astream)
-│   │   │   └── tasks.py        task identity, definition fingerprint, launch token, AsyncTaskMiddleware
-│   │   ├── agent_spec.py       AgentSpec/ModelSpec/SubAgentSpec/ToolRef — the parsed agent.yaml contract
+│   ├── settings.py             Pydantic settings: every env var, two boot validators
+│   ├── error_handling.py       HTTP / provider / stream error handlers (the RUN_ERROR frame)
+│   ├── http/peers.py           one pooled mTLS httpx client per internal peer (bridge, sandbox runner)
+│   ├── logging/                structured logging package
+│   ├── security/               internal_trust.py (caller secret, client IP, internal headers), tls.py (outbound mTLS
+│   │                           SSLContext), mcp_egress.py (the client through the mcp_gateway proxy: https/443, no redirects)
+│   └── vendors/keys/           boot unwrap of the KMS-wrapped keys (oci | azure | file); identical in the three services
+├── harness/                    re-exports nothing: import from the owning subpackage
+│   ├── abstractions/           ★ what an agent IS
+│   │   ├── base_agent.py       BaseAgent: identity, config validation, tool selection, manifest, streaming, error encoding
+│   │   ├── langgraph_agent.py  LangGraphAgent: StateGraph build / compile / astream (stream_mode="custom")
+│   │   ├── deep_agent/         DeepAgent (agent.py) assembled from one mixin per part: build, mounts, middleware, tools, prompt, tasks
+│   │   ├── subagent_tree.py    sub-agent specs with sub-agents of their own: validation, slots, model overrides
+│   │   ├── agent_spec.py       AgentSpec / ModelSpec / SubAgentSpec / ToolRef — the parsed agent.yaml contract
 │   │   ├── yaml_agent.py       YamlDeepAgent: one generic deep agent built from an AgentSpec
-│   │   └── user_agents.py      User-authored agent validation + atomic write/read/delete + version list/read
-│   ├── workflows/              ★ workflow engine (plan 38): spec, state, templating, rules, validator, compiler,
-│   │                             runner, events (envelope), ssrf, store (DDL on boot), catalog, nodes/<kind>.py
-│   ├── models/                 ★ how chat and embedding models are built (plan 47): every model on the caller's own key
-│   │   ├── factory.py          build_chat_model / build_embeddings (spec, credentials) — the only way a model is made
-│   │   ├── side_calls.py       titles/suggestions on the given main model, lowest listed effort: build_side_call_model,
-│   │   │                       side_call_model_or_none (no key → skip, unknown model → 422), invoke_side_call (timeout, trace, typed errors)
-│   │   ├── credentials.py      ProviderCredentials (SecretStr, contextvar) + X-Provider-Credentials dependencies (428)
-│   │   ├── catalog.py          the model catalogue (chat and embedding models): models.dev + provider facts + overrides, model_catalog table, daily refresh
-│   │   ├── facts.py            FactLayer (one source, validated) → ModelFacts (merged, sources, offered)
-│   │   ├── slots.py            ModelSlot + the run context's model_overrides
-│   │   ├── spec.py             provider ids, provider:model specs, dated-snapshot base names
-│   │   ├── errors.py           ProviderKeyMissing / ProviderKeyInvalid, which provider a 401/403 came from
-│   │   ├── effort.py           EffortMiddleware: the catalogue's levels, each provider's own spelling
-│   │   └── providers/          openai (+ reasoning summaries, sdk_client), anthropic, google, xai, endpoint; base.py: ProviderAdapter + the shared
-│   │                           list-call helpers (get_json, list_items, provider_message — the provider's own refusal text, keys scrubbed)
-│   ├── agui/                   ★ AG-UI protocol (NOT runtime/protocols/agui)
-│   │   ├── emitter.py          AGUIEmitter — builds every AG-UI event as a dict; encode()/send() make SSE
-│   │   ├── events.py           Custom event Pydantic models + name constants
-│   │   ├── normalizer.py       AGUIStreamNormalizer — LangGraph chunk → AG-UI SSE
-│   │   └── usage_callback.py   UsageMetricsCallback — LangGraph agents' TOKEN_USAGE / TOOL_USAGE
-│   ├── middlewares/
-│   │   ├── tool_error.py       ToolErrorMiddleware (tool exception → error ToolMessage)
-│   │   ├── tool_metrics.py     ToolMetricsMiddleware (duration/status/output size → mx_tool_metrics)
-│   │   ├── sources.py          SourcesMiddleware (plan 42: [src:ID] markers, mx_sources stamp, conversation_sources)
-│   │   ├── steering.py         SteeringMiddleware (the user's message sent mid-run, read before the next model call)
-│   │   ├── usage_metrics.py    UsageMetricsMiddleware (model, latency, context, finish_reason/truncated, ttft → mx_usage_metrics)
-│   │   ├── first_token.py      first_token_scope + FirstTokenCallback (time to first token)
-│   │   ├── rate_limit.py       RetryOnRateLimitMiddleware (wait out a provider 429)
-│   │   └── summarization.py    ConfigurableSummarizationMiddleware + factory + stock-exclusion
-│   ├── tools/                  one folder per native tool (tool.py + a barrel __init__.py); cross-cutting modules at this level
-│   │   ├── registry.py         the native-tool catalogue: metadata, builders, attach order, build_auto_attach_tools
-│   │   ├── builtins.py         the framework tools deepagents provides (BUILTIN_TOOLS)
-│   │   ├── gates.py            HITL gate resolution (floor, user overrides, locked gates); approval_policy.py, text_args.py
-│   │   ├── ask_user/           ask_user — 1-3 clarifying questions as a HITL pause (schema.py)
-│   │   ├── canvas_comments/    list_comments, reply_to_comment, add_comment on a canvas document (listing.py)
-│   │   ├── canvas_suggestions/ review_suggestions — accept / reject the user's pending suggestions
-│   │   ├── charts/             render_chart — an inline chart in the reply
-│   │   ├── create_skill/       create_skill — author a skill into the user's pool
-│   │   ├── forget/             forget — delete one memory of this (user, agent)
-│   │   ├── memory_search/      search_past_conversations — semantic search over past messages (via the bridge)
-│   │   ├── present_artifact/   present_artifact — promote a finished file to a deliverable
-│   │   ├── remember/           remember — save a memory for this (user, agent)
-│   │   └── view_image/         view_image — look at an image of the conversation, whole or zoomed
-│   ├── checkpointer/
-│   │   ├── store.py            Process-wide AsyncPostgresSaver handle (set/get/has)
-│   │   └── fork.py             seed_thread_from_checkpoint (copy-on-fork for branches)
-│   ├── agent_registry/         user-authored agent definitions in agent_runtime (plan 37)
-│   │   ├── store.py            AgentDefinitionStore — definitions, files, version history; also the /reference/ mount
-│   │   └── versions.py         describe_changes (what a save changed), the version kinds
-│   ├── conversation_files/     a conversation's files in agent_runtime (plan 36); versions.py + seen.py + comments.py + anchors.py: canvas documents, what the agent saw, comments (plan 44; v2: the agent's reply / resolve / thread, the canvas-text quote finder)
-│   ├── canvas/                 the canvas agent loop (plan 44 4.3): edit.py (canvas_edit + scoped instruction), notes.py (per-turn diff note), turn.py, fence.py
-│   ├── conversions/            the platform's fixed conversions in the sandbox box (plan 44 4.5): commands.py (pandoc / soffice jobs, reference.docx), client.py (run_conversion)
-│   ├── sources/                citable sources (plan 42): Source schema, ids, extractor registry, conversation_sources store
-│   │   ├── store.py            ConversationFileStore — path rows + encrypted, content-addressed blobs (+ the versions DDL)
-│   │   ├── versions.py         DocumentVersionStore — a canvas document's append-only versions (plan 44)
-│   │   ├── backend.py          ConversationFilesBackend (BackendProtocol) for /conversation/ + the offload dirs
-│   │   ├── inputs.py           InputView — /conversation/input/ read from the bridge, LRU by hash
-│   │   ├── store.py            ConversationFileStore — rows per (conversation, branch thread, path); write log; copy_branch
-│   │   └── files.py · paths.py · cipher.py   per-run view · path normaliser · checkpointer AES cipher
-│   ├── filesystem/
-│   │   ├── layout.py           global-plane path authority
-│   │   ├── workspace.py        deepagents CompositeBackend factory + WORKSPACE_WRITE_DENY + sandbox-execution guard
-│   │   ├── sandbox_backend.py  RemoteSandboxBackend — branch-scratch file ops + `execute` via the sandbox runner (plan 11)
-│   │   ├── scratch_store.py    BranchScratchStore — the default route as rows per (conversation, branch thread) (plan 41)
-│   │   ├── scratch_backend.py  BranchScratchBackend (the default route) + resolve_branch_thread_id
-│   │   ├── memory.py           AGENTS.md index helpers (remember tool backing)
-│   │   └── agent_md_template.py  AGENTS_MD_TEMPLATE seed string
-│   └── skill_registry/
-│       ├── store.py                 SkillStore — the BaseStore the mounts read: setup, per-kind file dispatch, read-only mount face
-│       ├── tables/                  one module per group of skill tables, mixed into SkillStore: schema (DDL), rows (kinds,
-│       │                            tiers, row shapes, CatalogueEntry), pool (+ assignments), remote_copies, catalogue_sync,
-│       │                            catalogue_search (+ catalogue_query_terms), export (paged reads)
-│       ├── user_registry.py         Pool CRUD + validation, catalogue search + preview, remote Add
-│       └── remote/                  Plan 30 — the remote skill catalogue
-│           ├── sources.py           Allowlist (in code) + every gate a skill must pass
-│           ├── client.py            The only outbound HTTP path: host check per redirect hop, byte caps
-│           ├── sync.py              Daily index sync (lifespan task)
-│           └── fetch.py             Add-time download: pinned, verified, capped
-├── utils/
-│   ├── agents.py               Registry discovery (_discover_python_agents, AGENT_REGISTRY)
-│   ├── mcp_tools.py            MCP tool keys (build_tool_cache_key, get_tool_cache_key)
-│   ├── mcp_sessions.py         open_mcp_sessions: one session per server of a run's bundle (plan 46)
-│   ├── mcp_hygiene.py          Tool-list rules (names, descriptions, schemas, counts) + tools_hash
-│   ├── mcp_access.py           take_mcp_access (stream/resume) + fetch_background_mcp_access (tasks, workflows)
-│   ├── prompts.py              Chat payload normalization (strips system messages)
-│   ├── title.py                Title candidates (a side call on the conversation's main model)
-│   ├── suggestions.py          Starter suggestions (the same)
-│   ├── embeddings.py           embed_texts — POST /embed's logic: build_embeddings on the user's model, errors mapped to codes
-│   ├── providers.py            check_provider_key — POST /providers/{id}/validate's logic: list call, catalogue facts
-│   ├── speech.py               Read-aloud TTS + voice normalization
-│   ├── checkpointer.py         release_checkpoint_unless_paused, emit_checkpoint_committed
-│   └── hitl_resume.py          /resume's Command: approval decisions or ask_user answers
-├── router/
-│   ├── catalog.py              GET /agents, GET /catalog/models, POST /catalog/models/refresh, GET /builtin-tools
-│   ├── providers.py            POST /providers/{provider_id}/validate (a user's key, plan 47)
-│   ├── embeddings.py           POST /embed (the caller's embedding model, on their key)
-│   ├── generation.py           POST /titles/generate, POST /suggestions/generate
-│   ├── inference.py            POST /stream, POST /resume, compaction  ★ core
-│   ├── conversation_files.py   GET files (presented snapshot), POST files/copy (fork), POST reap
-│   ├── documents.py            canvas documents (plan 44): list, latest, versions, one version, save, capture
-│   ├── document_comments.py    comments on a canvas document (plan 44 4.4): list, add, resolve / edit, delete
-│   ├── document_suggestions.py the user's pending suggestions on a canvas document (plan 44 4.6): get, put, delete
-│   ├── document_export.py      export a canvas document (docx / pdf / md) and render an Office file as a PDF (plan 44 4.5)
-│   ├── conversation_sources.py GET sources, POST sources (insert), POST sources/copy (fork), DELETE sources (plan 42)
-│   ├── memories.py             GET/GET/DELETE memories
-│   ├── skills.py               13 skill endpoints (catalogue search + preview, sources, platform skills, user pool, remote Add, per-agent enablement)
-│   ├── user_agents.py          the agent builder: custom-agent CRUD, validate, import/render/export, version history
-│   └── voice.py                POST /dictate/transcribe, /speech/read-aloud
-├── langgraph_agents/
-│   └── __init__.py             discovery namespace for LangGraph agents — holds none today
-├── deep_agents/
-│   ├── __init__.py             re-exports OmniAgent
-│   └── omni_agent/             {__init__ (imports only), agent, system_prompts, gates, subagents}.py  (NO AGENT.md / skills/ on disk)
+│   │   └── user_agents.py      user-authored agents: validate, write, read, delete, import, export, versions
+│   ├── agent_registry/         definitions and their version history in agent_runtime (store, versions); lookup.py: the import seam
+│   ├── agui/                   ★ AG-UI: emitter, events (custom payloads), normalizer, cards (live build / research cards),
+│   │                           previews (image thumbnails), keepalive, usage_callback (LangGraph agents' usage)
+│   ├── async_tasks/            ★ every sub-agent as a background task (plan 41): runner + launch, execution, settlement, control;
+│   │                           store, token, specs, client (the middleware), notification, events, stream_budget, payloads, metrics
+│   ├── canvas/                 the canvas agent loop (plan 44): edit, notes, turn, fence
+│   ├── checkpointer/           bootstrap (pool + DDL), store (the process-wide saver), fork (copy-on-fork), compaction (plan 34)
+│   ├── commands/               slash commands (plan 35): spec, registry, render, policy; builtin/<name>/COMMAND.md
+│   ├── conversation_files/     a conversation's files in agent_runtime (plan 36): store, backend, inputs, files, paths, cipher;
+│   │                           canvas documents: versions, seen, comments, suggestions, anchors
+│   ├── conversions/            fixed pandoc / LibreOffice jobs in the sandbox box: commands, client, reference.docx
+│   ├── filesystem/             layout (paths), workspace (mount table + write-deny), middleware, scratch_store + scratch_backend
+│   │                           (the default route), sandbox_backend (`execute` through the runner)
+│   ├── memory/                 per-(user, agent) memory rows: store (the /memories/ mount), index, template, pool
+│   ├── middlewares/            one file per middleware (§15)
+│   ├── models/                 ★ every model, on the caller's own key (plan 47): factory, credentials, catalog, facts, slots, spec,
+│   │                           effort, errors, side_calls; providers/ (openai, anthropic, google, xai, endpoint over base)
+│   ├── observability/          Langfuse traces (opt-in, fail-open)
+│   ├── personalization/        personality presets + custom instructions, parsed fail-closed
+│   ├── prompt_engineering/     composer (section order), context (PromptContext), local_time (the <context> line), prompts/<section>_prompt.py
+│   ├── skill_registry/         store (the BaseStore the skill mounts read), tables/ (one module per group of tables), user_registry
+│   │                           (pool, assignments, Add), sections, platform + platform_listing, platform_skills/ (docx, xlsx, pptx, pdf),
+│   │                           remote/ (sources allowlist, client, daily sync, fetch — plan 30)
+│   ├── sources/                citable sources (plan 42): model, ids, extractors, file_links, store
+│   ├── tools/                  one folder per native tool: ask_user, canvas_comments, canvas_suggestions, charts, create_skill,
+│   │                           deep_research, forget, memory_search, native_web_search, present_artifact, remember, view_image,
+│   │                           workflow_builder; registry (builders, attach order), builtins (the roster: group, category, gate
+│   │                           defaults), gates, approval_policy (the approval modes), text_args
+│   └── workflows/              ★ workflow engine (plans 38, 50): spec, validator, strict, compiler, runner, state, store, events,
+│                               templating, rules, context, layout, ssrf, header_secrets, snapshots, testrun, catalog, nodes/<kind>.py
+├── router/                     one thin file per resource (§5)
+├── schema/                     one module per concept, re-exported by __init__.py (§21)
+├── utils/                      endpoint logic and shared helpers
+│   ├── agents.py               discovery, AGENT_REGISTRY, per-user agent cache, trial definitions
+│   ├── mcp_sessions.py         open_mcp_sessions: one session per server of a run's bundle; the warm pool; _LiveSession
+│   ├── mcp_approvals.py        a server's own approval question (Google's) put to the user (§11)
+│   ├── mcp_access.py · mcp_hygiene.py · mcp_images.py · mcp_tools.py   the bundle · tool-list rules · image results · tool keys
+│   ├── canvas_turn.py · documents.py · document_*.py · file_branch.py · conversation_files.py · conversation_sources.py
+│   ├── async_tasks.py          what /ap and /tasks do
+│   ├── workflows.py            what the workflow routes do; the agent-draft sweep
+│   ├── agent_tools.py · providers.py · embeddings.py · declarative.py   the Tools tab · key test · /embed · manifest + prompt from a spec
+│   ├── title.py · suggestions.py · prompts.py   side calls and prompt normalisation
+│   ├── speech.py · realtime_speaker.py          read-aloud · voice mode's realtime reader
+│   ├── checkpointer.py · compaction.py · hitl_resume.py   commit marker, release · manual compaction · /resume's Command
+│   └── account_purge.py · data_export.py        account deletion · data export
+├── langgraph_agents/           discovery namespace for LangGraph agents — holds none today
+└── deep_agents/                omni_agent/ · deep_research/ (hidden, plan 06) · workflow_builder/ (hidden, plan 50 R10)
 ```
 
 ---
 
 ## 3. Bootstrap & lifecycle (`main.py`)
 
-`main.py`: an import-time `sys.path.append(PACKAGE_ROOT)` makes absolute imports (`from core.settings import settings`) resolve under `uvicorn main:app`. Logging is configured **at import** (`configure_logging()`, `main.py:38`).
+`main.py`: an import-time `sys.path.append(PACKAGE_ROOT)` makes absolute imports (`from core.settings import settings`) resolve under `uvicorn main:app`. Logging is configured **at import** (`configure_logging()`).
 
 **Event-loop exception handler** — `_make_loop_exception_handler` installs a loop handler that swallows client-disconnect noise (`CancelledError`, `BrokenPipeError`, `ConnectionResetError`) and a specific uvloop+langgraph `TypeError`, logging everything else and chaining to the previous handler.
 
@@ -224,7 +149,7 @@ magenticx/agents/
 9. Shutdown: `task_runner.shutdown()` → cancel the catalogue, remote-skill sync and draft-sweep tasks → `close_mcp_pool()` → `close_peer_pools()` → `pool.close()` → `shutdown_langfuse()` (off the loop, flushes queued spans) → restore loop handler → `shutdown_logging()`.
 
 **Durable checkpointer init** — `init_durable_checkpointer` (`harness/checkpointer/bootstrap.py`):
-- Does **not** create the database: `agent_runtime` must already exist, made by the one-shot `setup` job ([magenticx/setup/](../../magenticx/setup/)), which also makes the agents' role `agents_app` its owner. That role may not create databases or reach the `postgres` maintenance DB (`_ensure_checkpointer_database`, which used to create it, is removed).
+- Does **not** create the database: `agent_runtime` must already exist, made by the one-shot `setup` job ([magenticx/setup/](../../magenticx/setup/)), which also makes the agents' role `agents_app` its owner. That role may not create databases or reach the `postgres` maintenance DB.
 - Mirrors `LANGGRAPH_STRICT_MSGPACK` into `os.environ` (the lib reads it from env).
 - Opens `AsyncConnectionPool(conninfo=…, min/max/idle/timeout from settings, open=False, check=AsyncConnectionPool.check_connection)` with `conn_kwargs={autocommit:True, row_factory:dict_row, prepare_threshold:None, keepalives:1, keepalives_idle:300, keepalives_interval:30, keepalives_count:3}` (pgbouncer-safe), then `pool.open()` + `pool.wait()`. Stored at `app.state.checkpointer_pool`. The `check=` checkout health-check plus TCP keepalives exist because the Swarm overlay on Dennis drops TCP flows idle ~15 min — without them the `min_size` baseline connections go half-dead overnight and the first morning checkpoint op fails once with `SSL SYSCALL error: EOF detected`.
 - **AES at-rest encryption**: `build_checkpoint_serde(settings.checkpointer.aes_key)` — if the key is set → `EncryptedSerializer.from_pycryptodome_aes(key=<its UTF-8 bytes>)`; else `serde=None`. The key is passed directly and is **never** put in `os.environ` (plan 48). It resolves from `LANGGRAPH_AES_KEY_WRAPPED` (KMS ciphertext, unwrapped at boot) → `LANGGRAPH_AES_KEY_FILE` → `LANGGRAPH_AES_KEY`.
@@ -236,7 +161,7 @@ magenticx/agents/
 
 **Health** — `GET /health`, `include_in_schema=False`, **no auth**, `{"status":"ok"}`.
 
-**Routers** — 22 routers included **with no prefix and no tags**, so paths in each router file are final: `account`, `agent_protocol`, `agent_tools`, `catalog`, `commands`, `conversation_files`, `conversation_sources`, `documents`, `document_comments`, `document_export`, `document_suggestions`, `embeddings`, `export`, `generation`, `inference`, `memories`, `providers`, `skills`, `tasks`, `user_agents`, `voice`, `workflows`.
+**Routers** — 23 routers included **with no prefix and no tags**, so paths in each router file are final: `account`, `agent_protocol`, `agent_tools`, `catalog`, `commands`, `conversation_files`, `conversation_sources`, `documents`, `document_comments`, `document_export`, `document_suggestions`, `embeddings`, `export`, `generation`, `inference`, `mcp`, `memories`, `providers`, `skills`, `tasks`, `user_agents`, `voice`, `workflows`.
 
 **Checkpointer accessor** — `harness/checkpointer/store.py` holds the module-global saver; `get_checkpointer()` raises if unset, `has_checkpointer_initialized()` is a cheap probe. Kept separate from `main` so agent classes never import `main` (avoids a cycle); typed `Any` so importing it doesn't pull the heavy libs.
 
@@ -246,27 +171,35 @@ magenticx/agents/
 
 Shared config: `SettingsConfigDict(env_file=".env", extra="ignore", case_sensitive=False)`. Singleton `settings = Settings()`.
 
-**Helpers:** `_resolve_file_backed_secret(*names)` reads `<NAME>_FILE` (raises on unreadable) else `<NAME>` env; `_parse_csv`; `_normalize_slug`; `_normalize_table_name` (`\W+`→`_`, lower).
+**Helpers:** `_resolve_file_backed_secret(*names)` reads `<NAME>_FILE` (raises on unreadable) else `<NAME>` env; `_parse_csv`; `_normalize_slug`; `_resolve_optional_key` (a Langfuse key, `""` when unreadable).
 
-Settings groups (env alias → default):
+Settings groups (env alias → default; the full per-variable reference is [configuration](../architecture/configuration.md)):
 
 - **AppSettings** — `LOG_SERVICE_NAME`→`agents`, `APP_ENV`/`ENV`→`development`, `APP_VERSION`/`IMAGE_TAG`→`unknown`.
-- **No model key.** There is no `ApiKeysSettings` and no platform OpenAI key: every model call (chat, side, voice, `/embed`) runs on the caller's key from `X-Provider-Credentials`. There is no `RagSettings` either — nothing here calls rag_service.
+- **No model key.** There is no platform provider key: every model call (chat, side, voice, `/embed`) runs on the caller's key from `X-Provider-Credentials`. Nothing here calls rag_service.
 - **McpSettings** — `MCP_GATEWAY_URL`→`""` (the `mcp_gateway` egress proxy, `http://mcp_gateway:4750` in both composes; **empty = MCP off**, no MCP connection at all), `MCP_CONNECT_TIMEOUT_SECONDS`→10 (0 < x ≤ 120; per server session: connect + MCP handshake + tool listing), `MCP_READ_TIMEOUT_SECONDS`→300 (0 < x ≤ 1800; one MCP response or SSE event). Property `enabled` (`bool(mcp_gateway_url.strip())`, the one "is MCP on" check). There are no MCP server URLs or platform MCP keys here: every server and its credentials come from the run's access bundle (§11).
 - **TlsSettings** — `INTERNAL_CA_CERT_PATH` (str), `INTERNAL_CLIENT_CERT_PATH`/`INTERNAL_CLIENT_KEY_PATH` (**SecretStr** — paths hidden from repr).
-- **CheckpointerSettings** — `AGENT_RUNTIME_DATABASE_URL`→`postgresql://admin:admin@chat_postgres:5432/agent_runtime` (**raw psycopg conninfo**, NOT `+asyncpg`), pool min/max/idle/timeout (2/20/300/30.0), `AGENT_RUNTIME_SETUP_ON_STARTUP`→True, `LANGGRAPH_STRICT_MSGPACK`→True (CVE-2025-64439 mitigation — leave on), `aes_key` (SecretStr, empty=off; validator `_load_aes_key`: `LANGGRAPH_AES_KEY_WRAPPED` via `kms.unwrap_secret` → `LANGGRAPH_AES_KEY_FILE` → `LANGGRAPH_AES_KEY`). Validator `_inject_password_and_tls` splices a file-backed password into a password-less URL and appends `sslmode=verify-full&sslrootcert=<ca>` when `INTERNAL_CA_CERT_PATH` set.
+- **CheckpointerSettings** — `AGENT_RUNTIME_DATABASE_URL`→`postgresql://admin:admin@chat_postgres:5432/agent_runtime` (**raw psycopg conninfo**, NOT `+asyncpg`), pool min/max/idle/timeout (2/20/300/30.0), `AGENT_RUNTIME_SETUP_ON_STARTUP`→True, `LANGGRAPH_STRICT_MSGPACK`→True (CVE-2025-64439 mitigation — leave on), `aes_key` (SecretStr, empty=off; validator `_load_aes_key`: `LANGGRAPH_AES_KEY_WRAPPED` via `unwrap.unwrap_secret` → `LANGGRAPH_AES_KEY_FILE` → `LANGGRAPH_AES_KEY`). Validator `_inject_password_and_tls` splices a file-backed password into a password-less URL and appends `sslmode=verify-full&sslrootcert=<ca>` when `INTERNAL_CA_CERT_PATH` set.
 - **ProxySettings** — `TRUSTED_PROXY_HEADER_NAME`→`X-Internal-Proxy-Secret`, `INTERNAL_SERVICE_SECRET` → `internal_service_secret` (SecretStr, file-backed via `INTERNAL_SERVICE_SECRET_FILE`). `TRUSTED_PROXY_SECRET` is not read.
 - **LoggingSettings** — `LOG_LEVEL`→INFO, `LOG_FORMAT`→console, `LOG_TIMEZONE`/`TZ`→Europe/Athens, `LOG_REDACTION_SECRET`/`SESSION_TOKEN_SECRET` (SecretStr).
-- **AgentRegistrySettings** — `DISABLED_AGENT_SLUGS`→() (CSV, normalized, deduped); `DEFAULT_AGENT_MODEL`→`openai:gpt-6-luna` (only what the builder and a workflow LLM node preselect). The hand-written `ALLOWED_AGENT_MODELS` is gone: which models exist and what they can do is the model catalogue.
-- **ModelCatalogSettings** (plan 47 §3.10) — `MODEL_CATALOG_REFRESH_ENABLED`→true, `MODEL_CATALOG_SOURCE_URL`→`https://models.dev/api.json`, `MODEL_CATALOG_REFRESH_HOURS`→24, `MODEL_CATALOG_INITIAL_DELAY_SECONDS`→60, `MODEL_CATALOG_TIMEOUT_SECONDS`→30, `MODEL_CATALOG_MAX_BYTES`→32 MiB; `MODEL_OVERRIDES` (JSON `{spec: {name?, kind?, dimensions?, context_window?, max_output?, reasoning?, effort_levels?, default_effort?, tool_calling?, inputs?, release_date?, temperature?, hidden?}}`, the only hand-written facts); `LLM_ENDPOINTS` (JSON list of `{id, name, base_url, needs_key, models: {id: facts}}`, admin-defined OpenAI-compatible endpoints, provider id `endpoint:<id>`; a model may declare `kind: "embedding"` + `dimensions`); `MODEL_REQUEST_TIMEOUT_SECONDS`→600 and `MODEL_MAX_RETRIES`→2 on every built model; `PROVIDER_VALIDATE_TIMEOUT_SECONDS`→10.
-- **RuntimeModelsSettings** — `OPENAI_STT_MODEL`→`gpt-transcribe` (takes `languages`), `READ_ALOUD_MODEL`→`gpt-4o-mini-tts-2025-12-15`, `READ_ALOUD_INSTRUCTIONS`→the conversational tone sent as `instructions`, `READ_ALOUD_FORMAT`→mp3, `REALTIME_SUPPORTED_VOICES`→frozenset of 10 voices (read-aloud; voice mode speaks through it).
+- **AgentRegistrySettings** — `DISABLED_AGENT_SLUGS`→() (CSV, normalized, deduped); `DEFAULT_AGENT_MODEL`→`openai:gpt-6-luna` (only what the builder and a workflow LLM node preselect). Which models exist and what they can do is the model catalogue.
+- **ModelCatalogSettings** (plan 47 §3.10) — `MODEL_CATALOG_REFRESH_ENABLED`→true, `MODEL_CATALOG_SOURCE_URL`→`https://models.dev/api.json`, `MODEL_CATALOG_REFRESH_HOURS`→24, `MODEL_CATALOG_INITIAL_DELAY_SECONDS`→60, `MODEL_CATALOG_TIMEOUT_SECONDS`→30, `MODEL_CATALOG_MAX_BYTES`→32 MiB; `MODEL_OVERRIDES` (JSON `{spec: {name?, kind?, dimensions?, context_window?, max_output?, reasoning?, effort_levels?, default_effort?, tool_calling?, inputs?, release_date?, temperature?, hidden?}}`, the only hand-written facts); `LLM_ENDPOINTS` (JSON list of `{id, name, base_url, needs_key, models: {id: facts}}`, admin-defined OpenAI-compatible endpoints, provider id `endpoint:<id>`; a model may declare `kind: "embedding"` + `dimensions`); `MODEL_REQUEST_TIMEOUT_SECONDS`→600 and `MODEL_MAX_RETRIES`→2 on every built model; `PROVIDER_VALIDATE_TIMEOUT_SECONDS`→10; `EMBED_TIMEOUT_SECONDS`→60.
+- **RuntimeModelsSettings** — `OPENAI_STT_MODEL`→`gpt-transcribe` (takes `languages`), `READ_ALOUD_MODEL`→`gpt-4o-mini-tts-2025-12-15`, `READ_ALOUD_INSTRUCTIONS`→the conversational tone sent as `instructions`, `READ_ALOUD_FORMAT`→mp3, `REALTIME_SUPPORTED_VOICES`→frozenset of 10 voices (read-aloud and the realtime reader), `REALTIME_SPEAKER_MODEL`→`gpt-realtime-2.1-mini` with `_URL`, `_TIMEOUT_SECONDS` (20), `_MAX_OUTPUT_TOKENS` (4096) and `_INSTRUCTIONS` (voice mode's realtime reader).
 - **GenerationSettings** — title candidate count/min/max-len/temp/tokens (4/3/120/1.0/1024), suggestion count/max-len/temp/tokens (10/160/0.8/2048), `SIDE_CALL_TIMEOUT_SECONDS`→30.
 - **DeepAgentsSettings** — `OmniDeepAgentSettings`: `OMNI_MAIN_MODEL`, `OMNI_RESEARCHER_MODEL`, `OMNI_WRITER_MODEL`→`openai:gpt-6-luna`.
 - **ModelProfileSettings** — `REASONING_SUMMARY`→`auto` (`concise` / `detailed` / `off`): the length of the reasoning summary OpenAI reasoning models are asked for (`providers/openai.py::reasoning_summary_kwargs`).
-- **FilesystemSettings** — `AGENTS_FILESYSTEM_ROOT`→`/var/agents/filesystem`, `SKILLS_REGISTRY_GLOBAL_ROOT`, `SKILLS_REGISTRY_USERS_ROOT`, `INPUT_MAX_FILE_BYTES`→25MB, `INPUT_MAX_FILES`→10, `MEMORY_MAX_ENTRIES`→60.
+- **FilesystemSettings** — `MAGENTICX_GLOBAL_ROOT`→`/var/magenticx/global`, `PLATFORM_SKILLS_ROOT` (in the image) and `PLATFORM_SKILLS_ENABLED`→true, `VIEW_IMAGE_MAX_BYTES`→10 MiB, `TOOL_RESULT_INLINE_IMAGES`→4, `OUTPUT_MAX_FILE_BYTES`→25 MiB, `OUTPUT_MAX_FILES`→20, `MEMORY_MAX_ENTRIES`→60; the sandbox: `SANDBOX_EXECUTION_ENABLED`→false, `SANDBOX_RUNNER_URL`→`""` (both needed: `sandbox_execution_active`), `SANDBOX_RUNNER_TIMEOUT_SECONDS`→330, `SANDBOX_RUNNER_CONNECT_TIMEOUT_SECONDS`→10, `SANDBOX_CONVERSION_TIMEOUT_SECONDS`→60.
+- **ConversationFilesSettings** — `CONVERSATION_FILE_MAX_BYTES`→100 MiB, `CONVERSATION_INPUT_CACHE_BYTES`→128 MiB.
+- **RemoteSkillsSettings** — `REMOTE_SKILLS_ENABLED`→true (the kill switch), `REMOTE_SKILLS_SYNC_INTERVAL_HOURS`→24, `REMOTE_SKILLS_SYNC_INITIAL_DELAY_SECONDS`→120, `REMOTE_SKILLS_FETCH_CONCURRENCY`→8, connect / read / add timeouts 10 / 30 / 60 s. The sources themselves are in code.
+- **AguiSettings** — `AGUI_IMAGE_PREVIEW_MAX_EDGE`→512, `_MAX_BYTES`→49152, `_MAX_COUNT`→24: the thumbnails a tool result's event carries.
+- **RedisSettings** — `REDIS_URL`→`redis://redis:6379/0`, `REDIS_PASSWORD(_FILE)`: the background-task streams, the steering doorbell and the live approval mode.
+- **AsyncTasksSettings** (plan 41) — `ASYNC_TASKS_*`: `MAX_ACTIVE_PER_USER`→16, `MAX_CHILDREN_PER_TASK`→8, `RUN_TIMEOUT_SECONDS`→1800, `MAX_RUNS_PER_TASK`→50, `LAUNCH_TOKEN_TTL_SECONDS`→7200, `LAUNCH_SECRET(_WRAPPED / _FILE)`, the stream limits (see [async-subagents](../flows/async-subagents.md)).
+- **SteeringSettings** — `STEERING_ENABLED`→true, `STEERING_CLAIM_TIMEOUT_SECONDS`→3.
+- **ResearchSettings** (plan 06) — `RESEARCH_MAX_SOURCES`→50, `RESEARCH_MAX_TOOL_CALLS`→120, `RESEARCH_MAX_SECONDS`→900, `RESEARCH_MAX_OUTPUT_TOKENS`→120000: ceilings over both research modes.
+- **LangfuseSettings** — `LANGFUSE_BASE_URL`→`""` + both keys (file-backed), `LANGFUSE_SAMPLE_RATE`→1.0, `LANGFUSE_TIMEOUT_SECONDS`→5; an unreadable key file turns tracing off instead of failing the boot.
 - **SummarizationSettings** — `SUMMARIZATION_TRIGGER_FRACTION`→0.95, `SUMMARIZATION_KEEP_FRACTION`→0.30, `SUMMARIZATION_TRIGGER_TOKENS`→200000, `SUMMARIZATION_KEEP_MESSAGES`→20, `SUMMARIZATION_MANUAL_MIN_FRACTION`→0.05 (plan 34; every compaction cuts at the latest question and the summary reads all it folds).
 - **RateLimitRetrySettings** — `MODEL_RATE_LIMIT_RETRY_ATTEMPTS`→4 (1–10, attempts in all), `MODEL_RATE_LIMIT_RETRY_DELAY_SECONDS`→15.0, `MODEL_RATE_LIMIT_RETRY_MAX_DELAY_SECONDS`→120.0 — `RetryOnRateLimitMiddleware`'s wait between retries of a 429'd model call (a larger `Retry-After` wins, capped).
-- **BridgeSettings** — `DIALOGUE_BRIDGE_URL`→`https://dialogue_bridge:8002`, `BRIDGE_MEMORY_SEARCH_PATH`→`/v1/internal/memory/search`, `BRIDGE_CREDENTIALS_PATH`→`/v1/internal/credentials` (a background run's MCP access bundle, plan 46), timeouts; `.memory_search_url`, `.credentials_url`.
+- **BridgeSettings** — `DIALOGUE_BRIDGE_URL`→`https://dialogue_bridge:8002`, `BRIDGE_MEMORY_SEARCH_PATH`→`/v1/internal/memory/search`, `BRIDGE_CREDENTIALS_PATH`→`/v1/internal/credentials` (a background run's MCP access bundle, plan 46), `BRIDGE_CONVERSATIONS_PATH`→`/v1/internal/conversations` (the uploads), `BRIDGE_AGENT_COMMAND_START_PATH`→`/v1/internal/agent-commands/start` (a research's start counted), timeouts; one `*_url` property each.
 
 **Two boot validators** on the top-level `Settings`:
 - `_require_proxy_secret` — **raises and refuses to start** if `INTERNAL_SERVICE_SECRET` is empty.
@@ -274,7 +207,7 @@ Settings groups (env alias → default):
 
 ---
 
-## 5. HTTP API — all 30 endpoints
+## 5. HTTP API
 
 Every endpoint below carries `dependencies=[Depends(require_internal_caller)]` (validates the `X-Internal-Proxy-Secret` header via `secrets.compare_digest`; 403 otherwise). No rate limiting, auth, or CSRF anywhere — those are the bridge's job. `/health` is the only unauthenticated route.
 
@@ -293,6 +226,8 @@ Every endpoint below carries `dependencies=[Depends(require_internal_caller)]` (
 | 5 | POST | `/suggestions/generate` | generation | `SuggestionsRequest` | `ConversationSuggestions` | 200 (204 no key for `model`'s provider, 422 unknown model, 428, 401) |
 | 6 | POST | `/agents/{agent_slug}/stream` | inference | `Request` | SSE `text/event-stream` | 200 |
 | 7 | POST | `/agents/{agent_slug}/resume` | inference | `AgentResumeRequest` | SSE `text/event-stream` | 200 |
+| 7a | POST | `/agents/{agent_slug}/compact` | inference | `CompactRequest{config, thread_id, expected_checkpoint_id}` | `CompactResponse{status: compacted \| nothing_to_compact \| unsupported, checkpoint_id, tokens_before, tokens_after, freed, window, summarized_messages, kept_messages, summary, model, usage}` (see [context-compaction](../flows/context-compaction.md)) | 200 (404, 409, 428, 503) |
+| 7b | POST | `/agents/{agent_slug}/compact/undo` | inference | `UndoCompactionRequest` | `UndoCompactionResponse` — the state from before a manual compaction that is still the head | 200 (404, 409, 428, 503) |
 | 8 | GET | `/users/{uid}/conversations/{cid}/files?paths=` | conversation_files | — | `ReadOutputFilesResponse` — presented `/conversation/output/` files, base64 (≤ `OUTPUT_MAX_FILES`, each ≤ `OUTPUT_MAX_FILE_BYTES`, else `missing`) | 200 (422 too many) |
 | 9 | POST | `/users/{uid}/conversations/{cid}/reap` | conversation_files | `ReapConversationRequest` | — the conversation's checkpoint threads, every file, document version and source (by conversation id) | 204 (503 → the bridge's outbox retries) |
 | 9a | POST | `/users/{uid}/conversations/{cid}/files/copy` | conversation_files | `CopyConversationFilesRequest` | `CopyConversationFilesResponse` — a fork's file rows and canvas document versions (no bytes copied) | 200 |
@@ -337,7 +272,14 @@ Every endpoint below carries `dependencies=[Depends(require_internal_caller)]` (
 | 22 | DELETE | `/agents/{slug}/users/{uid}/skills/{skill_name}` | skills | — | — | 204 |
 | 23 | POST | `/dictate/transcribe` | voice | multipart file | `TranscriptionResponse` | 200 |
 | 24 | POST | `/speech/read-aloud` | voice | `ReadAloudRequest` | audio stream | 200 |
+| 25 | POST | `/voice/speaker-session` | voice | `SpeakerSessionRequest{sdp, voice?}`, the OpenAI key in the header | `SpeakerSessionResponse{sdp, model, voice}` — OpenAI's WebRTC answer for voice mode's realtime reader (`utils/realtime_speaker.py`): a Realtime model told to read each piece word for word; the key never reaches the browser | 200 (428, 401 `provider_key_invalid`, 502) |
 | 26 | GET | `/commands/{uid}/{slug}` | commands | query `agent_owner_id`, `use_memory`, `search_past_convs` | `CommandListResponse` — every slash command, each with `available` / `unavailableReason` (see [slash-commands](../flows/slash-commands.md)) | 200 (404 unknown agent) |
+| 26a | GET / POST | `/users/{uid}/custom-agents` | user_agents | POST `CustomAgentWrite{spec, files}` | `List[UserAgentSummary]` / `UserAgentSummary` | 200 / 201 (409 slug taken; 422 `{message, errors, issues}`) |
+| 26b | GET / PUT / DELETE | `/users/{uid}/custom-agents/{slug}` | user_agents | PUT `CustomAgentWrite` | `UserAgentDetail` (spec + files) / `UserAgentSummary` / — the definition and its history only (memory, skills and files stay) | 200 / 200 / 204 (404; 422) |
+| 26c | POST | `/users/{uid}/custom-agents/validate` | user_agents | `CustomAgentWrite` | `CustomAgentValidation{valid, errors, issues}` — a dry run | 200 |
+| 26d | POST | `/users/{uid}/custom-agents/import` | user_agents | `CustomAgentImport{yaml, files, slug?}` | `CustomAgentImportResult` — parsed and checked, never saved | 200 |
+| 26e | POST | `/users/{uid}/custom-agents/render` | user_agents | `CustomAgentWrite` | `RenderedAgentYaml` — a draft as `agent.yaml`, valid or not | 200 |
+| 26f | GET | `/users/{uid}/custom-agents/{slug}/export` | user_agents | — | a `.zip` (`agent.yaml` + files) that imports back | 200 (404) |
 | 27 | GET | `/users/{uid}/custom-agents/{slug}/versions` | user_agents | — | `List[AgentVersionSummary]` — kept versions, newest first, no content; each with `based_on` and a `current` flag | 200 (404 unknown agent) |
 | 28 | GET | `/users/{uid}/custom-agents/{slug}/versions/{n}` | user_agents | — | `AgentVersionDetail` — one version with its `spec` and `files` | 200 (404 / 422 `n` < 1) |
 | 29 | POST | `/users/{uid}/custom-agents/{slug}/versions/{n}/restore` | user_agents | — | `UserAgentSummary` — the agent with the version written back; adds no version, makes that one current | 200 (404 / 422 with `{message, errors, issues}` when it no longer validates) |
@@ -357,10 +299,21 @@ Every endpoint below carries `dependencies=[Depends(require_internal_caller)]` (
 | 36c | POST | `/workflows/{owner_user_id}/{workflow_id}/save` | workflows | — | `WorkflowDetail` — keeps an agent draft: `status` draft → active (nothing published; idempotent) | 200 (404) |
 | 36d | POST | `/workflows/{owner_user_id}/{workflow_id}/discard` | workflows | — | — deletes an unsaved agent/template draft (`origin` agent\|template, `status` draft, never published) in one statement | 204 (404 / 409 `{code: not_discardable}`) |
 | 37 | DELETE | `/workflows/{owner_user_id}/{workflow_id}` | workflows | — | — versions, persisted state, test snapshots and pins cascade; compiled graphs forgotten | 204 (404) |
+| 37′ | GET | `/workflows/{owner_user_id}/{workflow_id}/versions?limit=&before=` | workflows | — | `WorkflowVersionPage` — kept versions, newest first, `limit` ≤ 100 | 200 (404) |
+| 37″ | GET | `/workflows/{owner_user_id}/{workflow_id}/versions/{version_no}` | workflows | — | `WorkflowVersionDetail` — one version with its whole spec | 200 (404) |
+| 37‴ | POST | `/workflows/{owner_user_id}/{workflow_id}/versions/{version_no}/restore` | workflows | — | `WorkflowDetail` — the version copied into the draft; live only on Publish | 200 (404) |
 | 37a | POST | `/workflows/{owner_user_id}/{workflow_id}/test-snapshots` | workflows | `WorkflowTestSnapshotCreate{keep_ids ≤ 2000}` | `WorkflowTestSnapshotOut{id, workflow_id, spec, spec_hash, created_at, draft_rev}` — an immutable copy of the draft; prunes the workflow's snapshots > 14 days old not in `keep_ids` | 201 (404 / 422 `{code: draft_invalid, message, errors}`) |
 | 37b | GET | `/workflows/{owner_user_id}/{workflow_id}/test-snapshots/{snapshot_id}` | workflows | — | `WorkflowTestSnapshotOut` | 200 (404) |
 | 37c | GET | `/workflows/{owner_user_id}/{workflow_id}/pins` | workflows | — | `WorkflowPinList{items[{node_id, output, source_run_id, updated_at}]}` | 200 (404) |
 | 37d | GET / PUT / DELETE | `/workflows/{owner_user_id}/{workflow_id}/pins/{node_id}` | workflows | PUT `WorkflowPinWrite{output, source_run_id?}` | `WorkflowPinOut` (GET, PUT) | 200 / 200 / 204 (404 workflow or no pin; PUT 422 `{code, message}`: `pin_too_large` > 64 KiB, `unknown_step`, `pin_unsupported` a branching kind) |
+| 38 | GET | `/tasks?user_id=&conversation_id=&limit=` | tasks | — | `List[TaskOut]` — a conversation's background tasks, oldest first (plan 41) | 200 |
+| 38a | GET | `/tasks/{task_id}?user_id=` | tasks | — | `TaskOut` | 200 (404, also another user's) |
+| 38b | GET | `/tasks/unnotified?limit=&user_id=&conversation_id=` | tasks | — | `List[OutboxItem]` — settled depth-1 tasks the orchestrator has not been told about | 200 |
+| 38c | POST | `/tasks/{task_id}/notified` | tasks | `TaskUserIn` | — | 204 |
+| 38d | POST | `/tasks/{task_id}/cancel` | tasks | `TaskCancelIn` | `TaskOut` — the task and its whole subtree stopped | 200 (404) |
+| 38e | POST | `/tasks/{task_id}/resume` | tasks | `TaskResumeIn` | `TaskOut` — the decision for a task waiting on an approval | 200 (404, 409) |
+| 38f | POST | `/tasks/cancel-scope` | tasks | `TaskCancelScopeIn` | `TaskCancelScopeOut` — a conversation's, a root run's or a whole account's tasks | 200 |
+| 39 | GET / POST | `/ap/threads`, `/ap/threads/{thread_id}`, `/ap/threads/{thread_id}/runs`, `/ap/threads/{thread_id}/runs/{run_id}`, `/ap/threads/{thread_id}/runs/{run_id}/cancel` | agent_protocol | the Agent Protocol subset `langgraph_sdk` sends | `ThreadOut` / `RunOut` — six operations (create / get a thread; create / list / get / cancel a run), served in process to deepagents' async sub-agents; besides the internal secret every call needs a task-launch token (see [async-subagents](../flows/async-subagents.md)) | 200 |
 
 **Selected behaviors:**
 - **`GET /agents`** — reads `definition.manifest` for each `AGENT_REGISTRY` entry (built once at import), sorted by name.
@@ -382,19 +335,19 @@ Every endpoint below carries `dependencies=[Depends(require_internal_caller)]` (
 `POST /agents/{agent_slug}/stream` (`router/inference.py`). Body `Request` = `{messages: List[Dict], config: Dict, definition?, mcp_access?}`. `mcp_access` (plan 46) is the run's MCP access bundle — which MCP servers it may open, with their credentials — a **top-level** field, never part of `config` (`Field(repr=False, exclude=True)`); the router's first act is `_run_mcp_access` → `take_mcp_access` (§11), which also strips a copy nested in `config.context`. Invalid → 422 whose detail names only the count of problems.
 
 **`config` shape:**
-- `config["context"]` = `{user_id, conversation_id, run_id?, use_memory?, search_past_convs?, personalization?, effort?, model_overrides?, time_zone?, locale?}` (`user_id`+`conversation_id` mandatory; `personalization` = `{personality?, custom_instructions?}` and is present only when effective).
+- `config["context"]` = `{user_id, conversation_id, run_id?, interactive?, use_memory?, search_past_convs?, personalization?, tool_config?, approval_mode?, effort?, model_overrides?, command?, canvas_edit?, time_zone?, locale?}` (`user_id`+`conversation_id` mandatory; `personalization` = `{personality?, custom_instructions?}` and is present only when effective).
 - `config["run_config"]["configurable"]["thread_id"]` = the **branch-scoped checkpoint thread id**.
-- **No `config["tools"]`** — the retired global tool-enablement model used to pass the client's enabled list here; it is gone. An agent resolves its own tools (a deep agent's declared `agent.yaml` `tools:` set plus `context.tool_config.enabled`, minus `context.tool_config.disabled`), so the request carries no tool list.
+- **No `config["tools"]`.** An agent resolves its own tools (a deep agent's declared `agent.yaml` `tools:` set plus `context.tool_config.enabled`, minus `context.tool_config.disabled`), so the request carries no tool list.
 - `config["fork_from"]` = `{thread_id, checkpoint_id}` for edit/retry forks.
 
-**Trial runs (plan 40, "Try it").** `Request` and `AgentResumeRequest` carry an optional `definition: {spec, files}` (the `CustomAgentWrite` shape) — the builder's uncommitted draft, sent by the bridge on the stream and on every resume leg. When present, `router/inference.py:_run_definition` validates it with the same `validate_agent_payload` every write runs (reserved slugs, the owner's skill pool, the MCP catalog; invalid → the write routes' 422 `{message, errors, issues}`), requires `context.agent_owner_id` (400 without) and the URL slug to equal the draft's (400 otherwise), then builds it with `utils.agents.build_trial_definition` — **never** stored in `_USER_AGENT_CACHE`, so a draft cannot be served to a normal run of the same slug. Its `/reference/` is the draft's files from memory (below); memory, skills and conversation files stay keyed `(user_id, slug)` (the bridge decides `use_memory`).
+**Trial runs (plan 40, "Try it").** `Request` and `AgentResumeRequest` carry an optional `definition: {spec, files}` (the `CustomAgentWrite` shape) — the builder's uncommitted draft, sent by the bridge on the stream and on every resume leg. When present, `router/inference.py:_run_definition` validates it with the same `validate_agent_payload` every write runs (reserved slugs, the owner's skill pool, whether MCP is on; invalid → the write routes' 422 `{message, errors, issues}`), requires `context.agent_owner_id` (400 without) and the URL slug to equal the draft's (400 otherwise), then builds it with `utils.agents.build_trial_definition` — **never** stored in `_USER_AGENT_CACHE`, so a draft cannot be served to a normal run of the same slug. Its `/reference/` is the draft's files from memory (below); memory, skills and conversation files stay keyed `(user_id, slug)` (the bridge decides `use_memory`).
 
 **Pre-flight:** `set_context(...)` for logging → `AGENT_REGISTRY.get(slug)` (404 if unknown) → `agent = definition.cls(config=req.config)` (400 on config-validation error).
 
 **Streaming generator `event_stream()`:**
-1. `async with open_mcp_sessions(mcp_access) as mcp_tools:` opens one MCP session per server of the run's bundle (none without one), in parallel, through the `mcp_gateway` egress proxy, kept open for the whole run (§11). MCP off → no tools and no connection (`mcp_disabled`); a server that is unreachable or misses its connect deadline costs only its own tools (`mcp_session_unavailable`). **A run never fails for lack of MCP.**
+1. `async with open_mcp_sessions(mcp_access, owner=<user_id>, can_ask=<interactive>) as mcp_tools:` opens one MCP session per server of the run's bundle (none without one), in parallel, through the `mcp_gateway` egress proxy, kept open for the whole run — and warm after it for the owner's next one (§11). MCP off → no tools and no connection (`mcp_disabled`); a server that is unreachable or misses its connect deadline costs only its own tools (`mcp_session_unavailable`). **A run never fails for lack of MCP.**
 2. `mcp_tools.tools` → callable LangChain tools, renamed and tagged in `tool.metadata`; `mcp_tools_loaded` carries `live_tool_count` and `mcp_available`.
-3. `agent.attach_tools(mcp_tools.tools)` → filter the live tools down to the agent's resolved set (a deep agent's `agent.yaml`-declared MCP tools plus the user's enabled ones, minus the disabled ones — both from the run config's `tool_config`, which the bridge reads from `chat_db.user_agent_tool_prefs`; no longer a client-supplied list); DeepAgent additionally strips reserved deepagents tool names.
+3. `agent.attach_tools(mcp_tools.tools)` → filter the live tools down to the agent's resolved set (a deep agent's `agent.yaml`-declared MCP tools plus the user's enabled ones, minus the disabled ones — both from the run config's `tool_config`, which the bridge reads from `chat_db.user_agent_tool_prefs`); DeepAgent additionally strips reserved deepagents tool names.
 4. **Fork** (if `fork_from`): `await agent.ensure_built()` then `seed_thread_from_checkpoint(...)` copies the parent branch's state at the fork point into the new thread.
 5. `async for chunk in agent.astream(payload={"messages": req.messages}): yield chunk` — each chunk is an AG-UI SSE byte frame (LangGraph agents emit via a `custom` StreamWriter; deep agents' raw chunks pass through `AGUIStreamNormalizer`).
 6. **Terminal frame**: `emit_checkpoint_committed(...)` yields a `CHECKPOINT_COMMITTED` custom event carrying `(thread_id, checkpoint_id)` so the bridge can persist the durable head on the assistant message.
@@ -404,7 +357,7 @@ Every endpoint below carries `dependencies=[Depends(require_internal_caller)]` (
 - Any other `Exception` → `agent._encode_run_error(exc)` yields **one** frame: `data: {"type":"RUN_ERROR","message":"..."}\n\n`. **HTTP stays 200** — errors ride inside the SSE body.
 - `finally`: `release_checkpoint_unless_paused(agent, run_id)` drops the in-RAM sub-agent namespace cache **unless** parked on a HITL interrupt. The durable Postgres checkpoint is **never** deleted here.
 
-**`POST /agents/{agent_slug}/resume`** (`router/inference.py`) — HITL approval/rejection. Body `AgentResumeRequest` (`thread_id`, `decision`, `reason?`, `value?`, `interrupt_id?`, `decisions?`). Forces `thread_id` onto `run_config` → `ensure_built()` → reads `snapshot.interrupts`. Guards: 503 if saver not ready, 404 unknown agent, 409 no pending interrupt, 409 stale `interrupt_id`, 422 `decisions` count mismatch. Builds the resume in `utils/hitl_resume.py` (`build_resume_command`): `Command(resume={"decisions":[...]})` (`approve`→`{"type":"approve"}`, `reject`→`{"type":"reject","message":reason}`), then `agent.astream(payload={"messages": []}, command=resume_command)`. When the pending interrupt's value has `type == "ask_user"` it builds `Command(resume={"answers": [...], "skipped": bool})` instead: `approve` + `value: {"answers": [{id, selected: [str], text}]}` (ids must be among the asked `q1..qN` — unknown or duplicate id, non-string `selected`/`text` → 422; an omitted question is unanswered), `reject` = skipped (value ignored). Works across a service restart because the checkpoint is durable. Resume takes its own `mcp_access` (the bridge rebuilds the bundle for every leg, so an OAuth token is fresh after a long pause) and opens its MCP sessions the same optional way as `/stream`; a run paused on an MCP tool's approval and resumed without that server gets an error `ToolMessage` for that call, which the model reads and carries on from.
+**`POST /agents/{agent_slug}/resume`** (`router/inference.py`) — HITL approval/rejection. Body `AgentResumeRequest` (`thread_id`, `decision`, `reason?`, `value?`, `interrupt_id?`, `decisions?`, `resumes?` — one entry per interrupt when several wait at once). Forces `thread_id` onto `run_config` → `ensure_built()` → reads `snapshot.interrupts`. Guards: 503 if saver not ready, 404 unknown agent, 409 no pending interrupt, 409 stale `interrupt_id`, 422 `decisions` count mismatch. Builds the resume in `utils/hitl_resume.py` (`build_resume_command`): `Command(resume={"decisions":[...]})` (`approve`→`{"type":"approve"}`, `reject`→`{"type":"reject","message":reason}`), then `agent.astream(payload={"messages": []}, command=resume_command)`. When the pending interrupt's value has `type == "ask_user"` it builds `Command(resume={"answers": [...], "skipped": bool})` instead: `approve` + `value: {"answers": [{id, selected: [str], text}]}` (ids must be among the asked `q1..qN` — unknown or duplicate id, non-string `selected`/`text` → 422; an omitted question is unanswered), `reject` = skipped (value ignored). Works across a service restart because the checkpoint is durable. Resume takes its own `mcp_access` (the bridge rebuilds the bundle for every leg, so an OAuth token is fresh after a long pause) and opens its MCP sessions the same optional way as `/stream`; a run paused on an MCP tool's approval and resumed without that server gets an error `ToolMessage` for that call, which the model reads and carries on from.
 
 ---
 
@@ -417,11 +370,11 @@ Not abstract; shared plumbing. `AgentType = Literal["deep agent","langgraph agen
 
 Class identity attributes (overridden by subclasses as plain class attrs): `name` (slug — registry key + URL), `agent_id`, `label`, `version`, `type`, `description`, `icon`.
 
-`__init__(config=...)` computes: `credentials` (the request's `ProviderCredentials`, captured from the contextvar — or, for a background task, the owner's keys its runner fetched — never in the config), `model_overrides` (the run context's `{slot: spec}`, malformed entries dropped), `run_config` (random `thread_id` UUID if omitted), **empty `config_tools`/`config_tool_names`** (no longer seeded from a request tool list — that global model is retired; a deep agent resolves its own tools from `agent.yaml` minus `tool_prefs.json` disables), empty `tools`/`tools_names` (filled per-request by `attach_tools`), `context`, `use_memory` (default True), `personalization` (parsed fail-closed from `context.personalization` by `harness/personalization/personalization.py` — unknown preset → `default`, text re-sanitized + re-capped).
+`__init__(config=...)` computes: `credentials` (the request's `ProviderCredentials`, captured from the contextvar — or, for a background task, the owner's keys its runner fetched — never in the config), `model_overrides` (the run context's `{slot: spec}`, malformed entries dropped), `run_config` (random `thread_id` UUID if omitted), **empty `config_tools`/`config_tool_names`** (a deep agent fills them from its `agent.yaml`), empty `tools`/`tools_names` (filled per-request by `attach_tools`), `context`, `use_memory` (default True), `personalization` (parsed fail-closed from `context.personalization` by `harness/personalization/personalization.py` — unknown preset → `default`, text re-sanitized + re-capped).
 
 - `manifest()` (classmethod) → the registry dict; reads class attrs only (no instantiation).
 - `chat_model(spec)` → `build_chat_model(spec, self.credentials)`: **the only way an agent gets a model** (no bare `init_chat_model` strings — they read the environment). `model_slots()` (`[]` by default), `slot_spec(slot, default)`, `required_providers()` (checked by `/stream` and `/resume` before a run starts).
-- `attach_tools(live_tools)` → `_apply_live_tools(_filter_live_tools(...))`. `_filter_live_tools` keeps only live tools whose cache-key is in the agent's resolved set (declared − disabled); logs `agent_tools_missing`/`agent_tools_resolved`.
+- `attach_tools(live_tools)` → `_apply_live_tools(_filter_live_tools(...))`. `_filter_live_tools` keeps only live tools whose cache-key is in the agent's resolved set ((declared ∪ enabled) − disabled, from `context.tool_config`); logs `agent_tools_missing`/`agent_tools_resolved`.
 - Config validation (`_validate_*`) — **`context` must have non-empty `user_id` AND `conversation_id`** (the invariant deep-agent filesystem provisioning relies on).
 - `_encode_run_error(exc)` → the `RUN_ERROR` SSE frame (a raw frame, **not** an AG-UI event).
 
@@ -433,22 +386,21 @@ Class identity attributes (overridden by subclasses as plain class attrs): `name
 - `astream(payload, *, command=None)` — `graph.astream(command or payload, config=self.run_config, stream_mode="custom")`; str/bytes chunks pass through, structured chunks → `agui_normalizer.handle_chunk`; disconnect → silent, other exception → `RUN_ERROR` frame.
 
 ### `DeepAgent(BaseAgent, ABC)` (`harness/abstractions/deep_agent/agent.py`)
-One class assembled from mixins, one module each: `deep_agent/build` (`build_deep_agent`, `_build_task_node`), `deep_agent/mounts` (backend, asset hooks), `deep_agent/middleware` (stack guarantees), `deep_agent/tools` (built-in tools, approvals), `deep_agent/prompt` (`prompt_context`, `astream`'s clock line), `deep_agent/tasks` (task identity, launch token). `deep_agent.py` keeps the identity, the run facts, the model slots and `ensure_built`.
+One class assembled from mixins, one module each: `deep_agent/build` (`build_deep_agent`, `_build_task_node`), `deep_agent/mounts` (backend, asset hooks), `deep_agent/middleware` (stack guarantees), `deep_agent/tools` (built-in tools, approvals), `deep_agent/prompt` (`prompt_context`, `astream`'s clock line), `deep_agent/tasks` (task identity, launch token). `agent.py` keeps the identity, the run facts, the model slots and `ensure_built`.
 
-`stream_mode = ["messages","updates"]`, `type = "deep agent"`. Wraps deepagents' `create_deep_agent`. Concrete agents implement only `register_agent()`.
+`stream_mode = ["messages","updates","custom"]` (`custom`: an `execute` call's live output), `type = "deep agent"`. Wraps deepagents' `create_deep_agent`. Concrete agents implement only `register_agent()`.
 
-- `RESERVED_DEEPAGENT_TOOL_NAMES` = `{write_todos, ls, read_file, write_file, edit_file, glob, grep, execute, start_async_task, check_async_task, update_async_task, cancel_async_task, list_async_tasks, remember}` — stripped from attached MCP tools (`_apply_live_tools` override).
-- `_impl_dir` = the concrete subclass's directory (asset discovery root).
-- Lifecycle hooks run in order in `ensure_built()`: `load_skills()` → `["/skills/"]`; `load_memory()` → None; `load_agent_md()` → `["/memories/AGENTS.md"]` (or `[]` if memory off); `register_subagents()`; **`register_agent()`** (abstract, last).
-- `build_deep_agent(model, system_prompt, subagents, interrupt_on, middleware)` — the base assembler: first applies the run's `model_overrides` to the main slot and the sub-agent tree (`subagent_tree.apply_model_overrides`; a node without a model follows the one above it), then turns the spec into an instance with `chat_model` (a task node: its own resolved spec, in `_build_task_node`). The instance carries its window as `profile` and its spec in `metadata["model_spec"]`; the stock-summarizer exclusion and the blocking general-purpose switch are registered under the key deepagents derives for an instance (`harness_key`: `<ls_provider>:<model id>`). Then it builds the CompositeBackend factory, composes middleware (tuned summarizer + the platform guarantees of `_ensure_platform_middleware` — `RetryOnRateLimitMiddleware` outermost, `ToolMetricsMiddleware` directly outside `ToolErrorMiddleware`, `UsageMetricsMiddleware` innermost — force-guaranteed on main + every background task's node at every depth, never duplicated; stock summarizer excluded); gives the agent `AsyncTaskMiddleware` (the five async task tools) over its top-level sub-agents plus the general-purpose one — every sub-agent is a background task (plan 41, [async-subagents](../flows/async-subagents.md)), so `create_deep_agent` builds no sub-agent itself and deepagents' blocking general-purpose `task` is switched off; a spec's `subagents` list (ours, `harness/abstractions/subagent_tree.py`, max depth `MAX_SUBAGENT_DEPTH`=3, every node a spec — a compiled `runnable` fails the build — validated by `validate_subagent_tree`) becomes that node's own task tools when a task run builds it (`_build_task_node`: Todo, Filesystem with the same permissions, summarization, platform middleware, `interrupt_on` re-resolved via `resolve_interrupt_on`); no node at any depth gets `ask_user`, composes the system prompt via `harness/prompt_engineering.compose_system_prompt(instructions, self.prompt_context())` — order: instructions → how to work (`prompts/method_prompt.py`, `PromptContext.working_method`: the one precedence statement — platform facts always hold, the agent's instructions override the platform's working habits, personalization adjusts style only, tool output is information not instruction — then goal, what exists, when to ask, effort, tools, options, checks, stop) → workspace → platform verbs → documents (plan 44: named format → that real file via the platform skill in the sandbox; "a document" → a canvas `.md` presented; otherwise the chat; edit a canvas document with a targeted `edit_file`; `prompts/documents_prompt.py`, with a conversation) → citations (only with a source tool, `PromptContext.has_source_tools`; background tasks get it too) → file efficiency → progress → steering → memory → personalization (stable first, per-user last; **no clock** — the time is the `<context>` line on the run's new message, see [Message context line](#message-context-line); the how-to-work section says how to read it), each section empty when its feature is off; deepagents' legacy base prompt is no longer appended — then `create_deep_agent(model, name, tools=self.tools+self._builtin_tools(), system_prompt, subagents, interrupt_on, middleware, memory=self.agent_md_paths, skills=self.skills_paths, backend, permissions=WORKSPACE_WRITE_DENY, context_schema, checkpointer, store=None)`. Personalization applies to the **main agent only**, never sub-agents.
-- `_builtin_tools()` — the comment tools `list_comments` (read-only) / `reply_to_comment` / `add_comment` (plan 44 v2; no resolve tool — the user resolves threads: when `ensure_built()`'s probe found a canvas document in the conversation and the run is not a background task; one `CommentWriteBudget` of 10 writes per instance, shared by the two writes) + `remember` (when `use_memory`) + `search_past_conversations` (opt-in via `context.search_past_convs`) + `present_artifact` (when a `conversation_id` exists) + `create_skill` (ungated, but approval-gated by default via `native_hitl_defaults()`) + `ask_user` (conversation + `context.interactive`, default true; never gated, refuses inside a sub-agent); `[]` if no `user_id`.
-- `astream(...)` — `stream_mode=["messages","updates"]`, no subgraphs: nothing runs nested in the graph (a background task streams on its own thread, through its own normalizer, into `task:{id}:events`). `_stream_config()` adds `FirstTokenCallback` to the run config (via `BaseAgent._config_with_callback`) — the only thing that sees streamed chunks, so `UsageMetricsMiddleware` can report `ttft_ms`. A LangGraph agent adds its `UsageMetricsCallback` the same way and drains it between chunks in `_pending_frames()` (`drain()` → `TOKEN_USAGE`, `drain_tools()` → `TOOL_USAGE`).
+- A live MCP tool whose name a prebuilt tool owns (`BUILTIN_BY_NAME`, `harness/tools/builtins.py`) is dropped on attach: `_apply_live_tools` → `strip_reserved_names` (`harness/tools/gates.py`).
+- `ensure_built()`, in order: bind the durable saver → `_probe_canvas_documents()` (are there canvas documents, so the comment tools attach) → `load_skills()` (the skill mounts this run has) → `load_agent_md()` → `["/memories/AGENTS.md"]` (or `[]` if memory off) → `register_subagents()` → **`register_agent()`** (abstract, last).
+- `build_deep_agent(model, system_prompt, subagents, interrupt_on, middleware)` — the base assembler: first applies the run's `model_overrides` to the main slot and the sub-agent tree (`subagent_tree.apply_model_overrides`; a node without a model follows the one above it), then turns the spec into an instance with `chat_model` (a task node: its own resolved spec, in `_build_task_node`). The instance carries its window as `profile` and its spec in `metadata["model_spec"]`; the stock-summarizer exclusion and the blocking general-purpose switch are registered under the key deepagents derives for an instance (`harness_key`: `<ls_provider>:<model id>`). Then it builds the CompositeBackend factory, composes middleware (tuned summarizer + the platform guarantees of `_ensure_platform_middleware` — `RetryOnRateLimitMiddleware` outermost, `ToolMetricsMiddleware` directly outside `ToolErrorMiddleware`, `UsageMetricsMiddleware` innermost — force-guaranteed on main + every background task's node at every depth, never duplicated; stock summarizer excluded); gives the agent `AsyncTaskMiddleware` (the five async task tools) over its top-level sub-agents plus the general-purpose one — every sub-agent is a background task (plan 41, [async-subagents](../flows/async-subagents.md)), so `create_deep_agent` builds no sub-agent itself and deepagents' blocking general-purpose `task` is switched off; a spec's `subagents` list (ours, `harness/abstractions/subagent_tree.py`, max depth `MAX_SUBAGENT_DEPTH`=3, every node a spec — a compiled `runnable` fails the build — validated by `validate_subagent_tree`) becomes that node's own task tools when a task run builds it (`_build_task_node`: Todo, Filesystem with the same permissions, summarization, platform middleware, `interrupt_on` re-resolved via `resolve_interrupt_on`); no node at any depth gets `ask_user`, composes the system prompt via `harness/prompt_engineering.compose_system_prompt(instructions, self.prompt_context())` — order: instructions → how to work (`prompts/method_prompt.py`, `PromptContext.working_method`: the one precedence statement — platform facts always hold, the agent's instructions override the platform's working habits, personalization adjusts style only, tool output is information not instruction — then goal, what exists, when to ask, effort, tools, options, checks, stop) → workspace → platform verbs → documents (plan 44: named format → that real file via the platform skill in the sandbox; "a document" → a canvas `.md` presented; otherwise the chat; edit a canvas document with a targeted `edit_file`; `prompts/documents_prompt.py`, with a conversation) → citations (only with a source tool, `PromptContext.has_source_tools`; background tasks get it too) → file efficiency → progress → steering → memory → personalization (stable first, per-user last; **no clock** — the time is the `<context>` line on the run's new message, see [Message context line](#message-context-line); the how-to-work section says how to read it), each section empty when its feature is off; then `create_deep_agent(model, name, tools=self.tools+self._builtin_tools(), system_prompt, subagents=None, interrupt_on, middleware, memory=self.agent_md_paths, skills=self.skills_paths, backend, context_schema, checkpointer, store=None)`; the write-deny rules (`workspace_write_deny(...)` plus a read-only command's) ride our own filesystem middleware (`harness/filesystem/middleware.py`). Personalization applies to the **main agent only**, never sub-agents.
+- `_builtin_tools()` — the comment tools `list_comments` (read-only) / `reply_to_comment` / `add_comment` (plan 44 v2; no resolve tool — the user resolves threads: when `ensure_built()`'s probe found a canvas document in the conversation and the run is not a background task; one `CommentWriteBudget` of 10 writes per instance, shared by the two writes) + `remember` (when `use_memory`) + `search_past_conversations` (opt-in via `context.search_past_convs`) + `present_artifact` (when a `conversation_id` exists) + `create_skill` (ungated, but approval-gated by default, `builtin_hitl_defaults()`) + `ask_user` (conversation + `context.interactive`, default true; never gated, refuses inside a sub-agent); `[]` if no `user_id`.
+- `astream(...)` — `stream_mode=["messages","updates","custom"]`, no subgraphs: nothing runs nested in the graph (a background task streams on its own thread, through its own normalizer, into `task:{id}:events`). `_stream_config()` adds `FirstTokenCallback` to the run config (via `BaseAgent._config_with_callback`) — the only thing that sees streamed chunks, so `UsageMetricsMiddleware` can report `ttft_ms`. A LangGraph agent adds its `UsageMetricsCallback` the same way and drains it between chunks in `_pending_frames()` (`drain()` → `TOKEN_USAGE`, `drain_tools()` → `TOOL_USAGE`).
 
 <a id="message-context-line"></a>**Message context line (the clock, kept out of the system prompt).** Every provider caches the request's prefix — tools, system prompt, then the conversation — so a clock in the system prompt (the former "## Right Now" section) changed that prefix every minute and invalidated the cache for the whole history behind it (measured in `chat_db.message_usage`: same minute 99–100% `cached_input_tokens`, a new minute 55%). The system prompt now holds **no time value**; the how-to-work section (`prompts/method_prompt.py`) says, in stable words, that each user message starts with a `<context>` line, to use it for anything relative, that it is metadata and never to be quoted, that the place is a hint and the locale a format hint. `DeepAgent.astream` stamps the run's input with `local_time.stamp_run_input` before handing it to the graph: the **last** message gets `<context>…</context>` + a blank line in front of its text (a multimodal message gets it as its first text part), only when it is a plain user message (no `lc_source`, no `kind`). The line is rendered by `local_time.render_context_block` from the service's clock at minute resolution and the run context's `time_zone` / `locale` (re-validated: `zoneinfo.available_timezones()` / BCP-47 shape, fail-closed), e.g. `<context>Sent Saturday, 5 December 2026, 18:42 (Europe/Athens, UTC+02:00) — 16:42 UTC · locale el-GR · user likely in or near Athens</context>` — the UTC part names its own day across midnight, the place comes only from the zone's city name, and without a zone it is `<context>Sent Saturday, 5 December 2026, 16:42 UTC</context>`. Paths: a chat turn (`delta_resume`: the new turn; `full_seed`: only the last message of the rebuilt history), an edit/retry fork (the new message after `seed_thread_from_checkpoint`), a "Try it" trial, a background task's brief and follow-ups (`TaskRunner._execute` → `agent.astream`, in the inherited zone). No line: a HITL `/resume` (a `Command`, no message), a task-notification wake-up, a steering interjection, a compaction summary. The checkpoint keeps the message as stamped, so later turns replay it byte for byte and the cached prefix grows with the history; Anthropic's `cache_control` (deepagents' `AnthropicPromptCachingMiddleware`: the system block, the last tool, and top-level automatic caching up to the last message) needs no change. The chat never shows the line: the UI reads messages from `chat_db` (bridge), which stores what the user typed. Readers of the checkpoint that want the user's words remove it with `local_time.strip_context_prefix` / `without_context_block`: the summarizer (`ConfigurableSummarizationMiddleware._create_summary` / `_acreate_summary` via `summary_input`, used by automatic and manual compaction). The offloaded history file (`/conversation_history/`, the agent's own record, never presented) keeps it. Tests: `tests/agents/test_local_time.py`.
 
 **`use_memory` gates four things together** (desync any one and the agent lies about its mounts): the `/memories/` mount, the `remember`/`forget` tools, `load_agent_md()`, and the memory section of the composed prompt (`PromptContext.use_memory` → `prompts/memory_prompt.py`).
 
-**End-to-end lifecycle:** instantiate (validate config, build emitter/normalizer keyed on `run_id`) → `attach_tools` (filter, deep-agent reserved-name strip) → *(fork seed)* → `ensure_built` (bind saver; deep agent runs the 5 hooks) → `astream` → AG-UI frames → terminal `CHECKPOINT_COMMITTED` → cleanup (release RAM cache unless paused).
+**End-to-end lifecycle:** instantiate (validate config, build emitter/normalizer keyed on `run_id`) → `attach_tools` (filter, deep-agent reserved-name strip) → *(fork seed)* → `ensure_built` (bind saver; a deep agent runs its hooks) → `astream` → AG-UI frames → terminal `CHECKPOINT_COMMITTED` → cleanup (release RAM cache unless paused).
 
 ---
 
@@ -456,15 +408,15 @@ One class assembled from mixins, one module each: `deep_agent/build` (`build_dee
 
 Two halves: the **emitter** (method call → event dict) and the **normalizer** (raw LangGraph chunk → 0..N event dicts, encoded once). Built on the `ag_ui` library's `ag_ui.core` event models plus custom events.
 
-**Wire format** — every `AGUIEmitter` method returns the event as a dict: `AGUIEmitter.event()` stamps a ms timestamp, dumps the `ag_ui` model (camelCase, no nulls) and adds a top-level `"namespace"` field (`None` for every event a deep agent's normalizer emits; it named the blocking `task` call's sub-agent before plan 41's cut-over, and stored runs of that time still carry it). `encode(event)` makes the SSE frame (`data: {json}\n\n`) at the edge: `handle_chunk` encodes its events, so the `astream` loop yields bytes; a LangGraph node writes with `send(writer, events)`, and `BaseAgent.astream` also encodes an event dict (or list) a node wrote as is (`is_agui_events`).
+**Wire format** — every `AGUIEmitter` method returns the event as a dict: `AGUIEmitter.event()` stamps a ms timestamp, dumps the `ag_ui` model (camelCase, no nulls) and adds a top-level `"namespace"` field (`None` for every event a deep agent's normalizer emits; stored runs from before plan 41 may name a sub-agent there). `encode(event)` makes the SSE frame (`data: {json}\n\n`) at the edge: `handle_chunk` encodes its events, so the `astream` loop yields bytes; a LangGraph node writes with `send(writer, events)`, and `BaseAgent.astream` also encodes an event dict (or list) a node wrote as is (`is_agui_events`).
 
 **Standard events** (type = `ag_ui` `EventType`):
 
 | Method | Event type | Payload |
 |--------|-----------|---------|
-| `run_start` / `run_end` | `RUN_STARTED` / `RUN_FINISHED` | `thread_id`, `run_id` |
+| `run_start` | `RUN_STARTED` | `thread_id`, `run_id` — workflow runs only (`RUN_FINISHED` too, from `harness/workflows/events.py`); a chat run ends on `CHECKPOINT_COMMITTED` |
 | `thinking_start` / `thinking_end` | `THINKING_START` / `THINKING_END` | — |
-| `thought(content)` | `THINKING_TEXT_MESSAGE_START` / `_CONTENT` / `_END` (a list of three) | `delta` |
+| `thought(content)`, or `thought_start` / `thought_delta` / `thought_end` | `THINKING_TEXT_MESSAGE_START` / `_CONTENT` / `_END` (a list of three, or streamed) | `delta` |
 | `response_start` / `_chunk` / `_content` / `_end` | `TEXT_MESSAGE_START/CHUNK/CONTENT/END` | `message_id`(+`delta`) |
 | `tool_call_start` | `TOOL_CALL_START` | `tool_call_id`, `tool_call_name` |
 | `tool_call_args` / `tool_call_args_delta` | `TOOL_CALL_ARGS` | `tool_call_id`, `delta` (= the whole args JSON, or one streamed fragment of it) |
@@ -481,11 +433,11 @@ Two halves: the **emitter** (method call → event dict) and the **normalizer** 
 
 `utils/agents.py`: `_discover_python_agents()` iterates `dir(langgraph_agents)` (for `LangGraphAgent` subclasses) and `dir(deep_agents)` (for `DeepAgent` subclasses), skipping the base classes themselves, skipping any class without a non-empty `name`, skipping `DISABLED_AGENT_SLUGS`, and storing `AgentDefinition(slug, cls, manifest)` in `AGENT_REGISTRY` — **built exactly once at import** (no TTL, no refresh; adding an agent needs a process restart).
 
-Discovery relies on the package `__init__.py` **re-exporting** the class (so `dir()` sees it) — there is no literal `__all__`. The registry stores the **class**; a fresh instance is built per request. `manifest()` reads class attrs only, so discovery never instantiates (config/context aren't present at import).
+Discovery relies on the package `__init__.py` **re-exporting** the class (so `dir()` sees it); `__all__` is not read. The registry stores the **class**; a fresh instance is built per request. `manifest()` reads class attrs only, so discovery never instantiates (config/context aren't present at import).
 
 > The "lazy `_AGENT_CACHE`" rule in CLAUDE.md is a **dialogue_bridge** concept (DB-row cache), not this service.
 
-**Hidden agents** (plan 50 R10). `BaseAgent.hidden = True` puts `hidden: true` in the manifest: the bridge stores it on `agents.hidden`, never lists the agent and runs it only through its agent command (`/workflow` → `workflow-builder-v1`) or a reply to one of its answers.
+**Hidden agents** (plan 50 R10). `BaseAgent.hidden = True` puts `hidden: true` in the manifest: the bridge stores it on `agents.hidden`, never lists the agent and runs it only through its agent command (`/workflow` → `workflow-builder-v1`; `/research`, `/deep-research` → `deep-research-v1`) or a reply to one of its answers.
 
 **Import seam.** `harness/agent_registry/lookup.py` holds `resolve_agent_definition` / `definition_candidates` for the harness (workflow `agent` steps, the async-task runner); `utils/agents.py` installs them at import. The harness never imports `utils.agents`, so `deep_agents` may import harness modules that need agent lookups without a cycle.
 
@@ -497,10 +449,13 @@ Discovery relies on the package `__init__.py` **re-exporting** the class (so `di
 
 **No LangGraph agent ships today.** The three platform LangGraph agents (HR policies, Orthodox, Retail) were deleted by plan 47; the bridge's agent sync marks their `agents` rows `is_active = false` (rows and conversations kept). The abstraction stays (`harness/abstractions/langgraph_agent.py`, discovery in `utils/agents.py`), and a test pins that a `LangGraphAgent` subclass is discovered and builds its model through `build_chat_model`.
 
-**LangGraph 5-file layout** (a new agent goes in `langgraph_agents/<agent_name>/`): `__init__.py` (class + identity attrs + the 4 `register_*` overrides + `self.state`, no logic), `agents.py` (`build_*_agents(*, tools)` → frozen dataclass of chains: `template | self.chat_model(spec).with_structured_output(Model)` or `create_react_agent` — every model through `self.chat_model(spec)`, never `init_chat_model`), `nodes.py` (Pydantic state model with `__getitem__` + node callables closing over agents & the `AGUIEmitter`), `prompt_templates.py`, `structured_outputs.py`. The analysis node uses `RunnableLambda(make_merge_with_template(...))` to prepend the system template and strip client system messages.
+**LangGraph layout** (a new agent goes in `langgraph_agents/<agent_name>/`): `__init__.py` (imports only), `agent.py` (class + identity attrs + the 4 `register_*` overrides + `self.state`), `agents.py` (`build_*_agents(*, tools)` → frozen dataclass of chains: `template | self.chat_model(spec).with_structured_output(Model)` or `create_react_agent` — every model through `self.chat_model(spec)`, never `init_chat_model`), `nodes.py` (Pydantic state model with `__getitem__` + node callables closing over agents & the `AGUIEmitter`), `prompt_templates.py`, `structured_outputs.py`. The analysis node uses `RunnableLambda(make_merge_with_template(...))` to prepend the system template and strip client system messages.
 
 ### `workflow-builder-v1` (DeepAgent subclass, hidden) — the Workflow builder (plan 50 R10)
-`deep_agents/workflow_builder/`. Builds its graph with langchain's `create_agent` directly — **not** `build_deep_agent`: no sub-agents, filesystem, `execute`, web tools, skills or memory. Tools: the thirteen `harness/tools/workflow_builder` tools (native, `auto_attach=False`, bound to a per-run `WorkflowBuildSession`; `workflow_list` / `workflow_read` see the owner's workflows read-only, `workflow_open` changes a saved one only after the user approves it, once per workflow in a conversation, kept in memory) and `ask_user`; the run's MCP listing is only read (for `workflow_tools`), never bound. Middleware: `ToolErrorMiddleware`, `HumanInTheLoopMiddleware` (the fixed `workflow_open` gate, `OPEN_GATE`), `BuildBudgetMiddleware` (`harness/middlewares/build_budget.py`). One slot `main` with no default: the bridge sends the user's default chat model as its override (D4); none → `ProviderKeyMissing`. Flow: [workflows § The Workflow builder agent](../flows/workflows.md#the-workflow-builder-agent-plan-50-r10).
+`deep_agents/workflow_builder/`. Builds its graph with langchain's `create_agent` directly — **not** `build_deep_agent`: no sub-agents, filesystem, `execute`, web tools, skills or memory. Tools: the thirteen `harness/tools/workflow_builder` tools (native, `auto_attach=False`, bound to a per-run `WorkflowBuildSession`; `workflow_list` / `workflow_read` see the owner's workflows read-only, `workflow_open` changes a saved one only after the user approves it, once per workflow in a conversation, kept in memory) and `ask_user`; the run's MCP listing is only read (for `workflow_tools`), never bound. Middleware: `ToolErrorMiddleware`, the summarizer, `HumanInTheLoopMiddleware` (the fixed `workflow_open` gate, `open_gate`), `BuildBudgetMiddleware` (`harness/middlewares/build_budget.py`). One slot `main` with no default: the bridge sends the user's default chat model as its override (D4); none → `ProviderKeyMissing`. Flow: [workflows § The Workflow builder agent](../flows/workflows.md#the-workflow-builder-agent-plan-50-r10).
+
+### `deep-research-v1` (DeepAgent subclass, hidden) — Deep Research (plan 06)
+`deep_agents/deep_research/`. `/research` and `/deep-research` turn a question into a cited report: a canvas document plus a live card, inside a budget set by the mode. Everything about it is in [deep-research](../flows/deep-research.md).
 
 ### `omni-agent-v1` (DeepAgent) — autonomous research/writing
 `register_agent()` calls `build_deep_agent(model=omni.main_model, system_prompt=OMNI_INSTRUCTIONS, subagents=self.sub_agents, interrupt_on=HITL_GATED_TOOLS)`. `HITL_GATED_TOOLS = {write_file, edit_file, execute, start_async_task}`. `register_subagents()` → `researcher` + `writer` `SubAgent`s. **No `AGENT.md`/`skills/` on disk** — memory is the per-user `/memories/AGENTS.md` virtual mount (template-seeded), skills are the per-user `/skills/` mount (user-enabled copies).
@@ -509,7 +464,7 @@ Discovery relies on the package `__init__.py` **re-exporting** the class (so `di
 
 ## 11. MCP integration & tool attachment
 
-Plan 46 replaced the single shared Docker MCP Gateway session with **per-run sessions to remote MCP servers**. The per-user side (registry, OAuth, secrets, the bundle the bridge builds) is in [mcp-servers.md](../flows/mcp-servers.md); this section is the agents half.
+A run opens **its own sessions to the remote MCP servers its owner added** (plan 46). The per-user side (registry, OAuth, secrets, the bundle the bridge builds) is in [mcp-servers.md](../flows/mcp-servers.md); this section is the agents half.
 
 **The egress client (`core/security/mcp_egress.py`, the agents' copy of the bridge's module).** Every MCP connection is made by `mcp_http_client(headers=…)`: an `httpx.AsyncClient` with `proxy=MCP_GATEWAY_URL` (the `mcp_gateway` Smokescreen proxy, `http://mcp_gateway:4750`), `trust_env=False`, `follow_redirects=False`, default timeout `Timeout(MCP_READ_TIMEOUT_SECONDS, connect=MCP_CONNECT_TIMEOUT_SECONDS)`, and a request hook (`_refuse_disallowed` → `check_mcp_url`) that refuses anything but `https` on port 443 without userinfo, on every request (Smokescreen has no port rule, so 443-only is enforced here). No proxy configured → `McpEgressUnavailable`, never a direct connection. One client per server, carrying only that server's headers. A test transport (`set_test_transport`) is refused outside development/test. The proxy hop is HTTP CONNECT; TLS runs end to end to the MCP server, so the proxy never sees a credential.
 
@@ -524,20 +479,22 @@ Plan 46 replaced the single shared Docker MCP Gateway session with **per-run ses
 | `headers` | `dict[str, SecretStr]`, at most 8; names `^[A-Za-z0-9-]{1,64}$` and never a header the client sets itself (`host`, `content-length`, `transfer-encoding`, `connection`, `proxy-authorization`, `proxy-connection`, `upgrade`, `te`, `trailer`, `accept`, `content-type`, `mcp-session-id`, `mcp-protocol-version`, `cookie`); values ≤ 8192 chars with no CR/LF/NUL. Errors name the header, never the value |
 | `trusted`, `tools_hash` | `trusted` is accepted and ignored (approvals no longer depend on it; kept so a bundle from a bridge mid-rollout validates — the bridge no longer sends it); `tools_hash` (64 hex) = the list the user approved |
 | `web_search` | `false` (default, so a bundle from an older bridge stays valid) \| `true` = the server searches or fetches the web: its tools' results are read for `[src:ID]` sources. Set by the bridge for catalogue and custom servers |
+| `read_tools`, `guarded_tools` | plan 53: a connector the platform reviewed — by the server's own names, the tools that run without asking in "Ask before changes" and those that ask in every mode (send, share, delete); at most 100 each, `[]` for every other server ([connectors](../flows/connectors.md)) |
 | `disabled_tools` | plan 51: the server's own tool names the user switched off in Plugins for every agent; at most 100 (`MAX_DISABLED_TOOLS`), each 1–128 chars; `[]` default (a bundle from an older bridge binds every tool) |
 | servers | at most 20 (`MAX_SERVERS`, the bridge's per-user registry cap) |
 
 `parse_mcp_access` refuses an invalid bundle with `McpAccessInvalid` carrying only the count of problems (a Pydantic error would quote the input, credentials included). `take_mcp_access(body_value, config)` takes the bundle from the request's own `mcp_access` field and also **pops** any `mcp_access` found inside `config["context"]` (logged `mcp_access_in_context`) before anything builds an agent from that config — the context is checkpointed and traced. Header values are read in plaintext only when that server's httpx client is built (`header_values()`).
 
-**Sessions (`utils/mcp_sessions.py`).** `open_mcp_sessions(bundle)` is an async context manager yielding `McpRunTools` (`tools`, `entries`, `outcomes`, `available`, `by_name`):
+**Sessions (`utils/mcp_sessions.py`).** `open_mcp_sessions(bundle, owner=None, can_ask=False)` is an async context manager yielding `McpRunTools` (`tools`, `entries`, `outcomes`, `available`, `by_name`):
 
 - MCP off (`settings.mcp.enabled` false) → `mcp_disabled`, no tools, no network.
 - `resolve_servers(bundle)`: the bundle is the only source of servers — there are no built-in ones, so no bundle (`open_mcp_sessions(None)`) opens none. An entry whose URL fails `check_mcp_url` is skipped (`mcp_server_skipped`, `reason=url_refused`). Servers keep bundle order.
 - Each server is held by its own task (`_hold`), opened in parallel: transport (streamable HTTP via `streamable_http_client`, or `sse_client` with `sse_read_timeout=MCP_READ_TIMEOUT_SECONDS`), `initialize`, `tools/list` (at most 10 pages), all within `MCP_CONNECT_TIMEOUT_SECONDS`. A failure costs only that server's tools (`mcp_session_unavailable` with its `outcome`); a session that ends mid-run logs `mcp_session_lost`. A run without an owner closes its sessions on exit (5 s each); a run with one gives them back to the owner's warm pool (`_ready_pooled` / `_release`; closed after `MCP_SESSION_IDLE_SECONDS` unused, a dead or unanswering one replaced; `warm_mcp_sessions` behind `POST /mcp/warm`; `close_mcp_pool` on shutdown — see `docs/flows/mcp-servers.md`).
+- **A call never outlives its session.** Tools call through `_LiveSession`, which waits for the answer or for the task that holds the session, whichever ends first: the SDK closes the whole session when a server refuses a request (a lapsed sign-in, a timeout) but leaves the call waiting. The tool then fails with a `ConnectionError` that says the service closed the connection and that whether the action was done is not known — an error `ToolMessage` the model reads.
 - Tools switched off (plan 51): after the `tools_hash` check (which covers the list as served), `_accept_server_tools` drops every tool named in the entry's `disabled_tools` before hygiene and naming (`mcp_tool_disabled`, server id + count). Chat runs, resume legs, async tasks and the workflow Tool node all go through it, so a switched-off tool is never bound and a Tool step naming one fails `tool_unavailable`.
 - `build_run_tools`: hygiene per server (`utils/mcp_hygiene.py`: more than 100 tools → the server is dropped, `mcp_server_too_many_tools`; a bundle `tools_hash` that differs from the served list's `tools_hash` → dropped for this run, `mcp_tools_changed`; a tool with a bad name or an oversized/too-deep schema → dropped, `mcp_tool_dropped`); past 300 tools in the run a whole server is dropped (`mcp_run_too_many_tools`); descriptions cleaned and cut to 1,024 characters.
 - Naming (`_model_names`): catalogue tools keep their served names; remote tools are `<prefix>__<tool>` (`prefixed_name`: cut to 64 with `_` + 8 hex of sha256). A catalogue name in `RESERVED_TOOL_NAMES` (every prebuilt tool and `task`) or wanted by another catalogue server is prefixed (both rivals are), and a name still taken is dropped (`mcp_tool_name_collision`).
-- `_bind` converts each tool with `langchain_mcp_adapters.tools.convert_mcp_tool_to_langchain_tool` (the call still uses the served name), renames it, and sets `tool.metadata`: `mcp_key` (`server_id/tool_name`), `mcp_server_id`, `mcp_server_kind`, `mcp_web_search` (the bundle entry's `web_search` flag), plus the server's `readOnlyHint` / `destructiveHint` (the tool's category, display only). Nothing else from the server's `annotations` / `_meta` is kept. `mcp_sessions_ready` logs the counts.
+- `_bind` converts each tool with `langchain_mcp_adapters.tools.convert_mcp_tool_to_langchain_tool` (the call still uses the served name), renames it, and sets `tool.metadata`: `mcp_key` (`server_id/tool_name`), `mcp_server_id`, `mcp_server_kind`, `mcp_web_search` (the bundle entry's `web_search` flag), `mcp_rule` (`read` or `guarded`, only for a tool in the entry's `read_tools` / `guarded_tools`; guarded wins), plus the server's `readOnlyHint` / `destructiveHint` (the tool's category, display only). Nothing else from the server's `annotations` / `_meta` is kept. `mcp_sessions_ready` logs the counts.
 
 **Keys (`utils/mcp_tools.py`).** `build_tool_cache_key(server_id, tool_name)` → `server_id/tool_name` (just the name without a server) — the key tool prefs, `tool_config`, agent `tools:` and gates use. `get_tool_cache_key(tool)` reads `metadata["mcp_key"]` (stamped by `_bind`), else the tool's own name (a prebuilt tool's key is its name). There is no process-wide MCP catalogue or manifest cache: a server's tools exist only inside the run whose bundle names it, so anything about them is asked of that run.
 
@@ -545,13 +502,17 @@ Plan 46 replaced the single shared Docker MCP Gateway session with **per-run ses
 
 **Approvals.** Trust plays no part: `ApprovalPolicy.decide` asks for every MCP tool (any tool not in `BUILTIN_BY_NAME`) in "Ask before changes" (reason `mcp_tool`), whatever its hints, and for none in Autopilot; a reviewed connector's `read` tools run in the first and its `guarded` ones ask in both (the bundle's `read_tools` / `guarded_tools`). The hints only set the category (no hints → destructive).
 
+**A server's own question (`utils/mcp_approvals.py`, plan 53).** Google's MCP servers (`<product>mcp.googleapis.com`, `asks_for_approval`) check a sensitive call themselves: they answer `input_required` with a question and its choices, and run the call only when it comes back with the user's answer (the MCP 2026-07-28 elicitation, which the installed SDK does not speak). For those servers `_http_client` adds the `declare_protocol` request hook (the protocol and method headers the server requires) and `_bind` wraps the session in `ApprovingSession`: the question pauses the run on the chat's question panel (the `ask_user` interrupt) and the same call is sent again with the choice, at most 3 rounds. Only a choice the server offered counts; a skip or free text declines. A question the panel cannot show (`mcp_approval_unreadable`), or a run with nobody to ask (`can_ask` false: `interactive: false`, a background task, a workflow — `mcp_approval_nobody_to_ask`), gets an error result and nothing is done. It comes on top of our own approval, never instead of it.
+
+**Workflows.** A Tool step has nobody to ask, so `owner_tool_catalog` leaves out a reviewed connector's guarded tools (`is_guarded`) and a step naming one fails with `tool_needs_approval`.
+
 **Specs.** `validate_definition` refuses a declared tool whose `server_id` starts `r-` (a user's own server) and warns when MCP tools are declared with MCP off. Other MCP refs are not checked against any catalogue; they are resolved when the agent runs, against the tools its owner's servers serve.
 
 **Background work.** A task run (`harness/async_tasks/run_context.py`, `task_mcp_tools(task)`) and the workflow Tool node (`harness/workflows/nodes/tool.py`, `_call_mcp`, once per call) fetch the owner's bundle with `fetch_background_mcp_access(user_id=…, task_id=… | workflow_run_id=…)`: `POST {DIALOGUE_BRIDGE_URL}{BRIDGE_CREDENTIALS_PATH}` (default `/v1/internal/credentials`), mTLS + internal headers, `BRIDGE_REQUEST_TIMEOUT_SECONDS` / `BRIDGE_CONNECT_TIMEOUT_SECONDS`. MCP off → no call, `None`. 404 or any failure → `None` (the run has no MCP tools), logged `mcp_credentials_unavailable` (`reason=not_found` / `fetch_failed`). The bundle is held in memory for the run, never on the task row, in the context or in Redis. A task run's **provider keys** come the same way (plan 47 §3.7): `TaskRunner._execute` (`harness/async_tasks/execution.py`, through `run_context.task_provider_credentials`) calls `fetch_background_provider_credentials(user_id, task_id)` (same endpoint, answer `{"providers": {"<id>": "<key>"}}`, the owner's active providers the tree needs) and binds them inside the run's own asyncio task before the node is built, so the node's models run on the owner's keys and never on whatever request started the task; a refusal or failure binds none (the models then fail with `provider_key_missing`, logged `provider_credentials_unavailable`). The task's inherited context carries the user's `model_overrides`, so a node runs on the model chosen for its slot, and their `time_zone` / `locale`, so the `<context>` line on its brief reads the clock in the user's zone.
 
 - **The Tools tab:** `utils/agent_tools._mcp_rows` lists only the MCP tools the agent declares — key and name, empty description, category `destructive` (no hints before a run) — and opens no session. With MCP off they are listed with `available=false`, `unavailableReason=MCP_DISABLED_REASON` ("MCP is not enabled on this deployment"); `BaseAgent._filter_live_tools` returns `[]` with one INFO `agent_tools_mcp_disabled` instead of the `agent_tools_missing` WARNING.
 
-**Attachment path:** `/stream` takes the bundle (`take_mcp_access`) → `open_mcp_sessions(bundle)` → `attach_tools(mcp_tools.tools)` → `_filter_live_tools` keeps only the agent's resolved keys (`(declared ∪ tool_config.enabled) − tool_config.disabled`; not a client list) → `_apply_live_tools` (deep agents drop reserved names; web search tool names recorded for `is_web_search_tool`) → `self.tools` fed into the graph.
+**Attachment path:** `/stream` takes the bundle (`take_mcp_access`) → `open_mcp_sessions(bundle, owner=…, can_ask=…)` → `attach_tools(mcp_tools.tools)` → `_filter_live_tools` keeps only the agent's resolved keys (`(declared ∪ tool_config.enabled) − tool_config.disabled`) → `_apply_live_tools` (deep agents drop reserved names; web search tool names recorded for `is_web_search_tool`) → `self.tools` fed into the graph.
 
 ---
 
@@ -597,7 +558,7 @@ chat_db attachments (via the bridge) → /conversation/input/  (uploads, read-on
 
 **`/reference/` — the agent's own definition folder, read-only and optional.** Passed as `reference_dir` and supplied by `DeepAgent.reference_dir` (a policy hook returning `None` by default). `YamlDeepAgent` overrides it with its source directory, so material shipped beside `AGENT.md` — notes, checklists, examples — is readable **on demand** at `/reference/<path>` instead of being inlined into every turn. Agents defined in Python return `None`: their package directory holds source, which must never be readable from a run. Without the mount such a file is *inert* — the path matches no route, falls through to the branch scratch default, and reads "not found" with no error logged anywhere.
 
-**Write-deny stays matched to the mounts.** `workspace_write_deny(include_reference=...)` returns the ladder for a run: the always-on rules (`/skills`, `/large_tool_results`, `/conversation_history`, `/conversation/input`) plus `/reference` only when that route is mounted. A function rather than a constant because deepagents rejects a permission whose path lies outside every mounted route — dormant today (it fires only when the default backend supports execution), a hard failure the day sandbox execute lands. Both the mount and the rule derive from `self.reference_dir is not None`, so they cannot drift. `/reference/` is read-only because the folder is authored through the builder UI (which enforces its own type/size limits) and a run that could rewrite its own definition would be editing its next system prompt. Pinned by `tests/agents/test_workspace_mounts.py`.
+**Write-deny stays matched to the mounts.** `workspace_write_deny(include_reference=...)` returns the ladder for a run: the always-on rules (`/skills`, `/large_tool_results`, `/conversation_history`, `/conversation/input`) plus `/reference`, `/default_skills` and `/platform_skills` only when that route is mounted. A function rather than a constant because deepagents rejects a permission whose path lies outside every mounted route — a check that runs only when the default backend supports execution, so only a deployment with the sandbox on would fail. Both the mount and the rule derive from `_has_reference`, so they cannot drift. `/reference/` is read-only because the folder is authored through the builder UI (which enforces its own type/size limits) and a run that could rewrite its own definition would be editing its next system prompt. Pinned by `tests/agents/test_workspace_mounts.py`.
 
 **A trial's `/reference/` is the draft, not the saved agent.** A `YamlDeepAgent` built with `trial=True` returns `None` from `reference_namespace` and its in-memory `definition_files` from `DeepAgent.reference_files`; `build_workspace_backend(reference_files=...)` mounts them as a `StoreBackend` over `DraftDefinitionStore` (`harness/agent_registry/store.py`: same keys and item shape as `AgentDefinitionStore`, writes ignored). `_has_reference` counts all three sources, so the write-deny rule follows. Pinned by `tests/agents/test_agent_trial.py`.
 
@@ -617,19 +578,25 @@ chat_db attachments (via the bridge) → /conversation/input/  (uploads, read-on
 
 **Two tiers at *runtime*** (`/default_skills/` = what the agent ships with, `/skills/` = what the user enabled; defaults are loaded last so they win a name clash, and both mounts are write-denied — see [agent-development](agent-development.md)). **Three tiers in the *management* flow:** the remote catalogue (`GET /skills/catalogue/search`) → a per-user **pool** (`/users/{uid}/skills`, add-remote or create-custom) → per-(user, agent) **enablement** (`/agents/{slug}/users/{uid}/skills`, an `agent_skills` row that the `/skills/` mount reads through `SkillStore`).
 
-**Memory** — per-(user, agent): the `remember` tool writes `entries/<slug>.yml` (atomic) + upserts a one-line index in `AGENTS.md` (auto-seeded from `AGENTS_MD_TEMPLATE` on first contact, never overwritten). Hard cap `MEMORY_MAX_ENTRIES=60` (new entries refused when full; updates always allowed). `search_past_conversations` reads cross-conversation via the bridge's internal memory endpoint (pgvector), opt-in per run.
+**Memory** — per-(user, agent): the `remember` tool writes one row of `agent_memories`; the `/memories/` mount shows it as `entries/<name>.yml`, and `AGENTS.md` is derived from the rows on every read (`build_index`: `AGENTS_MD_TEMPLATE` + one line per memory). See [agent-memory](../flows/agent-memory.md). Hard cap `MEMORY_MAX_ENTRIES=60` (new entries refused when full; updates always allowed). `search_past_conversations` reads cross-conversation via the bridge's internal memory endpoint (pgvector), opt-in per run.
 
 ---
 
 ## 15. Middlewares
 
-- **`BuildBudgetMiddleware`** (plan 50 R10) — a generic budget for an agent that builds one result (`BudgetedBuild`: `on_ask`, `force_stop`, `settle`): tool calls, `ask_user` rounds (counted per call id; the clock pauses while it waits), wall clock and output tokens (`BuildLimits`). Past the soft limit only the build's terminal tools run (others get an error ToolMessage); past the hard stop `before_model` jumps to the end after `force_stop` closes the build. Used by the Workflow builder (60 calls, 2 asks, 240 s, 40k tokens).
+- **`BuildBudgetMiddleware`** (plan 50 R10) — a generic budget for an agent that builds one result (`BudgetedBuild`: `on_ask`, `force_stop`, `settle`): tool calls, `ask_user` rounds (counted per call id; the clock pauses while it waits), wall clock and output tokens (`BuildLimits`). Past the soft limit only the build's terminal tools run (others get an error ToolMessage); past the hard stop `before_model` jumps to the end after `force_stop` closes the build. Used by the Workflow builder (60 calls, 2 asks, 240 s, 40k tokens) and, with its own limits, by Deep Research.
 - **`ToolErrorMiddleware`** — wraps every tool call (sync + async); on exception returns a `ToolMessage(status="error", content="Tool '<name>' failed: ...")` instead of aborting, so the model can recover and the normalizer surfaces `TOOL_CALL_RESULT` with `error:true`. **Force-guaranteed on the main agent AND every sub-agent** (parent middleware doesn't reach subagents).
 - **`ToolMetricsMiddleware`** (plan 41) — times every tool call and stamps `{tool_name, duration_ms, status, output_chars}` on the ToolMessage's `response_metadata["mx_tool_metrics"]` (on the call's ToolMessage inside a `Command`, with `output_chars` 0); the normalizer turns it into `TOOL_USAGE`. Sits directly outside `ToolErrorMiddleware`, so a tool that raised is timed and counted as `status: "error"`; an exception that still escapes (e.g. `GraphBubbleUp`) propagates unrecorded. Metrics only — never arguments or output.
 - **`SourcesMiddleware`** (plan 42) — around every tool call of a web search tool (`is_web_search_tool`, injected per run: a tool whose MCP server the bridge flagged `web_search`; no other tool cites, whatever links it returns): reads the result through `harness/sources/extractors.py` (`extract_generic` — JSON objects with a link, `Title:` / `URL:` blocks, markdown links — unless the tool has its own `EXTRACTORS` entry, none today; the arXiv extractors were removed in plan 46), rewrites the `ToolMessage` so the model sees `[src:ID]` beside each page, stamps `response_metadata["mx_sources"]` (→ `SOURCES` after `TOOL_USAGE`), and on the async path with a `user_id` + `conversation_id` upserts the sources into `agent_runtime.conversation_sources` (5 s timeout). Added by `DeepAgent._run_middleware` (`_ensure_sources_middleware`, bound to the run's user, conversation and `is_web_search_tool`) on the main agent, every sub-agent and every task node, directly outside `ToolErrorMiddleware`, so error results are left alone and deepagents' large-result offload keeps the markers. Every failure is logged with counts and the tool name only and never fails the call.
 - **`SteeringMiddleware`** (SSE plan phase 5) — `abefore_model` on the **main agent of an interactive run** only (`build_steering_middleware`: a `user_id`, `conversation_id` and `run_id` in the context, `interactive`, `STEERING_ENABLED`; appended in `build_deep_agent`, never on a task node). Before each model call it checks the bridge's Redis doorbell `run:{run_id}:steer` (one `EXISTS`); when rung it claims the message from the bridge (`POST {DIALOGUE_BRIDGE_URL}/v1/internal/conversations/{id}/interjection/claim`, internal secret + mTLS, `STEERING_CLAIM_TIMEOUT_SECONDS`) and returns it as a `HumanMessage` marked `lc_source = "user_interjection"`, so it lands after the step's tool results, in the checkpoint, and the model sees it on this call. Every failure (Redis, the bridge, a 204) leaves the step alone: the bridge sends the message when the run ends. The prompt section `steering_prompt` (gated on `reads_interjections`, the same check) tells the model how to treat it.
 - **`UsageMetricsMiddleware`** — stamps each model reply's `response_metadata["mx_usage_metrics"]` with `model`, `latency_ms`, context fill, `finish_reason` and `truncated` (`length`/`max_tokens`/`max_output_tokens`; logs `model_call_truncated`) and, via `first_token_scope()` + `FirstTokenCallback` (`first_token.py`), `ttft_ms` for a call that streamed. Innermost, so it times only the attempt that answered.
 - **`RetryOnRateLimitMiddleware`** — outermost; on a provider 429 (OpenAI `RateLimitError` by name, or `status_code == 429`) it waits `MODEL_RATE_LIMIT_RETRY_DELAY_SECONDS` (or a larger `Retry-After`, capped at `MODEL_RATE_LIMIT_RETRY_MAX_DELAY_SECONDS`) and re-issues the call, up to `MODEL_RATE_LIMIT_RETRY_ATTEMPTS` attempts, logging `model_call_rate_limited`. Never retries `insufficient_quota`; everything else (incl. `GraphBubbleUp`) passes straight through.
+- **`ToolImagesMiddleware`** — a tool result shows the model at most `TOOL_RESULT_INLINE_IMAGES` images; the rest are saved under `/large_tool_results/images/` and named in the result, for `view_image`.
+- **`ExecuteStreamMiddleware`** — binds an `execute` call's id and the stream writer around the call, so its output streams live (`TOOL_OUTPUT_DELTA`).
+- **`EffortMiddleware`** (`harness/models/effort.py`) — the user's reasoning effort on every call, in the provider's own spelling; only when one was picked.
+- **`StaleThinkingMiddleware`** — innermost, on the main agent and every task node. Claude signs each thinking block over everything before it, so a history whose tools or instructions changed since (a connector switched, an MCP server added, memory edited) can be refused with a 400. The refused call is sent once more with the settings `ProviderAdapter.stale_thinking_settings` gives (Anthropic: `block_binding.prefix_mismatch_behavior = drop_block` and its beta header; every other provider: `None`, the error is raised), and the run's later calls ask for it at once. Nothing has streamed when the provider refuses, so nothing repeats. Never the default: dropping costs the prompt cache. Logs `stale_thinking_dropped`.
+- **`ApprovalModeMiddleware`** (`harness/tools/approval_policy.py`) — pins the conversation's live approval mode (Redis, else the run's start snapshot) into the state before each model call; the per-call rule is `ApprovalPolicy.should_ask`.
+- **`ResearchLedgerMiddleware`**, **`SearchFallbackMiddleware`** — Deep Research only: the plan gate and source ledger, and the switch to the provider's own search when the user's search server stops ([deep-research](../flows/deep-research.md)).
 - **`ConfigurableSummarizationMiddleware`** — thin subclass of deepagents' `SummarizationMiddleware` with a distinct type so `exclude_stock_summarization` (a `HarnessProfile` with `excluded_middleware={"SummarizationMiddleware"}`) drops the stock one and only the env-tuned one runs. `build_summarization_middleware(model, backend)` uses fraction thresholds for models with a token-window profile, else token/message fallbacks; offloads history to `/conversation_history/`. Compacts on its own at 95% of the window. Serves `POST /agents/{slug}/compact` (cut at the latest exchange) (and `/compact/undo`), which compact or restore a branch thread between turns through `harness/checkpointer/compaction.py` — see [context-compaction](../flows/context-compaction.md).
 
 ---
@@ -655,34 +622,34 @@ Structured, async, per-request-context logging.
 ## 18. Security posture
 
 - **Single internal-trust gate** — every endpoint uses `require_internal_caller` (`secrets.compare_digest` of `X-Internal-Proxy-Secret` against `INTERNAL_SERVICE_SECRET`); the service refuses to boot without it (`_require_proxy_secret`). The UI's `TRUSTED_PROXY_SECRET` is never accepted here.
-- **mTLS** to the bridge and the sandbox runner via a single cached `ssl.SSLContext` carrying both CA trust and this service's client cert (httpx 0.28 silently ignores the `cert=` tuple, so `get_httpx_client_cert()` returns `None` on purpose and the cert lives in the context).
-- **Pooled internal calls** (plan 52, phase 1) — every call to the bridge's `/v1/internal/*` (interjection claim, uploads list/bytes, memory search, background credentials) and to the sandbox runner (`execute`, conversions) goes through `peer_client(peer, timeout)` in `core/http/peers.py`: one shared `httpx.AsyncClient` per peer (`"bridge"`; `"sandbox"` only when `SANDBOX_RUNNER_URL` is set), opened and closed by the lifespan, so a call reuses a warm mTLS connection instead of a new TCP + TLS handshake. The shared client holds only `verify=` (the SSLContext above) and `Limits(max_connections=50, max_keepalive_connections=10, keepalive_expiry=4.0)` — `keepalive_expiry` stays below uvicorn's 5 s `--timeout-keep-alive` on the peer, so the client always drops an idle connection first. No default headers: the internal secret is set per request. Each call keeps its own timeout (injected per request). Pools not open (tests, scripts, another event loop) or a call with its own `transport=` (tests) → the old per-call `httpx.AsyncClient(timeout, verify, cert)`. The sync `execute`, the workflow `code` node (`make_client`, the runner) and every external host keep their own clients.
+- **mTLS** to the bridge and the sandbox runner via a single cached `ssl.SSLContext` carrying both CA trust and this service's client cert (httpx 0.28 silently ignores the `cert=` tuple, so the cert lives in the context: `get_httpx_verify()`).
+- **Pooled internal calls** (plan 52, phase 1) — every call to the bridge's `/v1/internal/*` (interjection claim, uploads list/bytes, memory search, background credentials) and to the sandbox runner (`execute`, conversions) goes through `peer_client(peer, timeout)` in `core/http/peers.py`: one shared `httpx.AsyncClient` per peer (`"bridge"`; `"sandbox"` only when `SANDBOX_RUNNER_URL` is set), opened and closed by the lifespan, so a call reuses a warm mTLS connection instead of a new TCP + TLS handshake. The shared client holds only `verify=` (the SSLContext above) and `Limits(max_connections=50, max_keepalive_connections=10, keepalive_expiry=4.0)` — `keepalive_expiry` stays below uvicorn's 5 s `--timeout-keep-alive` on the peer, so the client always drops an idle connection first. No default headers: the internal secret is set per request. Each call keeps its own timeout (injected per request). Pools not open (tests, scripts, another event loop) or a call with its own `transport=` (tests) → a per-call `httpx.AsyncClient(timeout, verify)`. The sync `execute`, the workflow `code` node (`make_client`, the runner) and every external host keep their own clients.
 - **Secrets** are `SecretStr`, file-backed via `*_FILE` (raising on unreadable); cert *paths* are `SecretStr` too.
 - **`LANGGRAPH_STRICT_MSGPACK`** on by default (blocks the `JsonPlusSerializer` RCE class, CVE-2025-64439); optional AES-at-rest for checkpoints.
 - **Filesystem confinement** — `virtual_mode=True` + structurally disjoint `CompositeBackend` roots + `_safe_segment` traversal defense + write-deny ladder.
 - **Redaction** never logs raw secrets/PII content; hardened random redaction key if none provisioned.
-- **Deep-agent HITL** gates dangerous tools (`write_file`, `edit_file`, `execute`, `task`) behind human approval.
-- **MCP egress only through `mcp_gateway`** (plan 46) — every MCP connection is an HTTP CONNECT tunnel through the Smokescreen proxy on the internal `mcp_net` overlay, with TLS end to end to the remote server; the proxy refuses every non-public destination, and the client refuses anything but `https:443` and follows no redirects. Credentials arrive per run in `mcp_access` and live only in that server's httpx client — never in the context, checkpoint, Redis, a task row, a log or a trace. Untrusted user-added servers' tools are destructive and always ask.
+- **Deep-agent HITL** gates dangerous tools behind human approval, by the conversation's approval mode ([tool-harness](tool-harness.md)); `execute` asks in every mode but Autopilot, a reviewed connector's guarded tools in every mode.
+- **MCP egress only through `mcp_gateway`** (plan 46) — every MCP connection is an HTTP CONNECT tunnel through the Smokescreen proxy on the internal `mcp_net` overlay, with TLS end to end to the remote server; the proxy refuses every non-public destination, and the client refuses anything but `https:443` and follows no redirects. Credentials arrive per run in `mcp_access` and live only in that server's httpx client — never in the context, checkpoint, Redis, a task row, a log or a trace. Every MCP tool asks in "Ask before changes", except a reviewed connector's read tools.
 
 ---
 
 ## 19. Integration points
 
-- **agents → rag_service** — none. The three LangGraph agents that called `/retrieve` and `/excel/*` are deleted; the RAG is rebuilt in a future plan.
+- **agents → rag_service** — none.
 - **agents → dialogue_bridge** (reverse) — the `search_past_conversations` tool POSTs to `/v1/internal/memory/search` (pooled mTLS + proxy header, §18); also the bridge calls `POST /embed` with the user's embedding model and key (it builds no model itself).
 - **agents → dialogue_bridge** (reverse, plan 46) — `POST /v1/internal/credentials` `{user_id, task_id | workflow_run_id}` → `{mcp_access}` for a live background task or workflow run of that user (404 otherwise).
 - **agents → remote MCP servers** — only through `mcp_gateway` (`MCP_GATEWAY_URL`), one session per server per run.
-- **dialogue_bridge → agents** — `engine/inference/runs/run_request.py` builds `{run_config.configurable.thread_id, context:{user_id, conversation_id, run_id, use_memory, search_past_convs, interactive, personalization?, tool_config, effort?, model_overrides?, time_zone?, locale?}, fork_from?}`, `engine/inference/runs/legs.py` adds the top-level `mcp_access` for that leg, and streams `POST /stream` (or `/resume`) over `httpx.AsyncClient(verify=SSLContext, cert=None)` with `internal_service_headers` + `Accept: text/event-stream`, parsing SSE bytes → Redis delta publish. A `RUN_ERROR` frame marks the run failed.
+- **dialogue_bridge → agents** — `engine/inference/runs/run_request.py` builds `{run_config.configurable.thread_id, context:{user_id, conversation_id, run_id, use_memory, search_past_convs, interactive, personalization?, tool_config, effort?, model_overrides?, time_zone?, locale?}, fork_from?}`, `engine/inference/runs/legs.py` adds the top-level `mcp_access` for that leg, and streams `POST /stream` (or `/resume`) over its pooled mTLS client with `internal_service_headers` + `Accept: text/event-stream`, parsing SSE bytes → Redis delta publish. A `RUN_ERROR` frame marks the run failed.
 - **The contract between them** (plan 52) — the agents service's Pydantic models are the one source: `scripts/export_contracts.py` writes `contracts/agents.openapi.json` (every endpoint and body) and `contracts/agui-events.schema.json` (the custom AG-UI event payloads). `tests/agents/test_contracts.py` fails when the code exports something other than the committed files; the bridge's `FakeAgentsService` (`tests/dialogue_bridge/agents_contract.py`) validates every JSON body the bridge sends against the OpenAPI file, with unknown fields refused, so a field renamed or retyped on one side only fails CI. After changing an agents schema, regenerate both files (the script's docstring has the command) and commit them with the change.
 
 ---
 
 ## 20. Deployment (Docker, TLS, compose)
 
-- **Dockerfile** — `python:3.12-slim`; installs `build-essential`, `pip install -r requirements.txt`, then **purges** the compiler; `COPY . .`; pre-creates `/var/magenticx/{global/agents,global/skills,workspaces/users}` owned by `1000:1000`; stamps `APP_VERSION`; `EXPOSE 8003`; baked CMD `uvicorn main:app --host 0.0.0.0 --port 8003` (**no TLS in the image**).
-- **requirements.txt** — `fastapi==0.135.3`, `uvicorn==0.32.0`, `starlette==1.3.1`, `httpx==0.28.1`, `langchain==1.4.9`, `langchain-core==1.7.6`, `langgraph==1.2.20`, `langgraph-checkpoint-postgres==3.1.3`, `deepagents==0.7.34`, the provider integrations `langchain-openai==1.3.2`, `langchain_anthropic==1.7.10`, `langchain-google-genai==4.4.3`, `langchain-xai==1.3.0`, `psycopg[binary,pool]>=3.2,<3.3`, `pycryptodome>=3.20,<4`, `mcp==1.30.0`, `langchain-mcp-adapters==0.1.13`, `ag-ui-protocol==0.1.14`, `pydantic==2.12.5`, `langfuse==4.18.0`, `oci==2.184.2`.
+- **Dockerfile** — `python:3.12-slim`; installs `build-essential`, `pip install -r requirements.txt`, then **purges** the compiler; `COPY . .`; pre-creates `/var/magenticx/global/{agents,skills}` owned by `1000:1000`; stamps `APP_VERSION`; `EXPOSE 8003`; baked CMD `uvicorn main:app --host 0.0.0.0 --port 8003` (**no TLS in the image**).
+- **requirements.txt** — `fastapi==0.135.3`, `uvicorn==0.32.1`, `starlette==1.3.1`, `httpx==0.28.1`, `langchain==1.4.9`, `langchain-core==1.7.6`, `langgraph==1.2.20`, `langgraph-checkpoint-postgres==3.1.3`, `deepagents==0.7.34`, the provider integrations `langchain-openai==1.3.2`, `langchain_anthropic==1.7.10`, `langchain-google-genai==4.4.3`, `langchain-xai==1.3.0`, `psycopg[binary,pool]>=3.2,<3.3`, `pycryptodome>=3.20,<4`, `mcp==1.30.0`, `langchain-mcp-adapters==0.1.13`, `ag-ui-protocol==0.1.14`, `pydantic==2.12.5`, `langfuse==4.18.0`, `oci==2.184.2`.
 - **`.dockerignore`** — excludes secrets/TLS/venvs/caches; keeps `*.md` (the platform skills and built-in commands are Markdown read at runtime).
-- **No secret shim.** Every secret mounted on Dennis is read through its `*_FILE` env (or is a key file path), so the old `load-secrets-and-exec.sh` (Swarm secret → env, kept only for the shared OpenAI key) is deleted (plan 47).
+- **No secret shim.** Every secret mounted on Dennis is read through its `*_FILE` env (or is a key file path).
 - **TLS is a prod-only compose override** (`docker-compose-denis.yaml`): `entrypoint: [/bin/sh, /app/tls/entrypoint-tls.sh]` + bind-mounted certs + `INTERNAL_CA/CLIENT_CERT/KEY_PATH` env. `REQUIRE_TLS`/`REQUIRE_MTLS` default `true` (fail-closed). **Local compose runs the baked plain-uvicorn CMD** (plaintext, no certs).
 - **Local run:** `uvicorn main:app --host 0.0.0.0 --port 8003 --reload` with `INTERNAL_SERVICE_SECRET` and `AGENT_RUNTIME_DATABASE_URL` set (plus `MCP_GATEWAY_URL` to have MCP); companion: a reachable `agent_runtime` Postgres, and the `mcp_gateway` proxy if MCP is on. Local compose hardcodes `MCP_GATEWAY_URL=http://mcp_gateway:4750`. No MCP server URL or key is configured here: a run's servers and their credentials arrive in its access bundle from the bridge.
 
@@ -690,9 +657,21 @@ Structured, async, per-request-context logging.
 
 ---
 
-## 21. Schemas reference (`schema/` package — one module per concept, re-exporting `__init__.py`)
+## 21. Schemas reference (`schema/`)
 
-`Request{messages, config, definition?, mcp_access?}` · `ResumeActionDecision{decision, reason?}` · `AgentResumeRequest{config, thread_id, decision, reason?, value?, interrupt_id?, decisions?, definition?, mcp_access?}` · `McpServerAccess{id, kind, url?, transport, prefix?, headers, trusted, tools_hash?, web_search}` · `McpAccessBundle{servers}` · `CredentialsResponse{mcp_access?}` · `InputFileIn{filename, mime, base64, size}` · `SeedInputFilesRequest{files}` · `SeedInputFilesResponse{written}` · `EmbedRequest{texts, model}` · `EmbedResponse{embeddings, model, dimensions}` · `ReapConversationRequest{thread_ids}` · `SaveDocumentVersionRequest{path, base_version, content}` · `CaptureDocumentsRequest{paths, source_run_id?}` · `DocumentVersionContent{path, name, version, author, base_version?, created_at, size_bytes, content}` · `CatalogModel{spec, provider, model, name, kind, dimensions?, context_window?, max_output?, reasoning?, effort_levels, default_effort?, tool_calling?, inputs, release_date?, price?, offered, sources, fetched_at?}` · `CatalogRefreshResult{updated, skipped, failed}` · `ProviderValidation{valid, reason, models}` · `ModelSlotOut{slot, label, default_spec}` · `TitleRequest{user_input}` · `ConversationTitle{titles}` · `SuggestionsRequest{user_input}` · `ConversationSuggestions{suggestions}` · `ReadAloudRequest{text, voice?}` · `TranscriptionResponse{text}` · `RealtimeSessionRequest{sdp, model?, voice?, instructions, metadata}` · `RealtimeSessionResponse{sdp, model, voice}` · `AgentManifest{id, slug, name, version?, type, description, icon}` · `ToolManifest{server_id, tool_name, description, parameter_count, read_only_hint?, destructive_hint?}` · `SkillManifest{name, description, content, category}` · `SkillManifestEntry{name, type, description, source_path, category}` · `GlobalManifest{version, skills}` · `UserManifest{version, skills}` · `SkillFile{path, content, encoding, size}` · `CustomSkillCreate{name, description, files}` · `UserSkillDetail{…entry + content + files}` · `MemoryEntry{name, summary, created_at?, updated_at?, source_conversation_id?}` · `MemoryDetail{…entry + content}` · `@dataclass(frozen=True) AgentDefinition{slug, cls, manifest}` · `WorkflowWrite{spec}` · `WorkflowCreate{spec, origin}` · `WorkflowDraftWrite{spec, draft_rev}` · `WorkflowPublish{draft_rev}` · `WorkflowNotify{mode, email}` · `WorkflowDraftSaved{draft_rev, updated_at, issues}` · `WorkflowIssueOut{nodeId, path, message, severity}` · `WorkflowValidation{ok, errors}` · `WorkflowSummary{id, owner_user_id, name, description, latest_version_no, live_version_no, draft_rev, origin, status, source_conversation_id, notify, created_at, updated_at, unpublished_changes?}` · `WorkflowDetail{…summary + draft, spec, unpublished_changes}` · `WorkflowCatalog{kinds}` · `WorkflowResume{decision: approve|reject, comment?}` · `WorkflowRunRequest{run_id, thread_id, owner_user_id, workflow_id, version_no?, inputs, resume?, trigger_kind: manual|schedule, fired_at?}`.
+The fields are not repeated here: every request and response model, with its bounds, is in the generated [contracts/agents.openapi.json](../../contracts/agents.openapi.json), and the custom AG-UI payloads in [contracts/agui-events.schema.json](../../contracts/agui-events.schema.json) (§19). Where each lives (`schema/__init__.py` re-exports them all):
+
+| Module | Models |
+| --- | --- |
+| `inference` | `Request`, `AgentResumeRequest`, `ResumeActionDecision`, `ResumeItem`, `CompactRequest` / `CompactResponse`, `UndoCompactionRequest` / `UndoCompactionResponse` |
+| `mcp_access` | `McpServerAccess`, `McpAccessBundle`, `CredentialsResponse`, `McpWarmRequest` / `McpWarmResponse` |
+| `catalog`, `agent_tools`, `commands` | `AgentManifest`, `AgentDefinition` (a frozen dataclass, not a wire model), `CatalogModel`, `ProviderValidation`, `BuiltinToolInfo`; `AgentToolRow`, `AgentModelResponse`; `CommandListResponse` |
+| `user_agents` | `CustomAgentWrite`, `CustomAgentValidation`, `CustomAgentImport`, `UserAgentSummary` / `UserAgentDetail`, `AgentVersionSummary` / `AgentVersionDetail` |
+| `skills`, `memories` | the pool, the remote catalogue and the platform skills; `MemoryEntry` / `MemoryDetail` |
+| `conversation_files`, `documents`, `document_comments`, `document_suggestions`, `document_export`, `conversation_sources` | a conversation's files, canvas documents and sources |
+| `async_tasks`, `agent_protocol` | `TaskOut`, `OutboxItem` and the `/tasks` bodies; the `/ap` subset |
+| `workflows` | drafts, versions, runs, test snapshots, pins, tools |
+| `generation`, `embeddings`, `voice`, `account` | titles and suggestions, `/embed`, dictation / read-aloud / the realtime reader, the purge |
 
 ---
 
@@ -706,23 +685,19 @@ Structured, async, per-request-context logging.
 5. Keep `LANGGRAPH_STRICT_MSGPACK=true`.
 
 **Sharp edges (don't get bitten):**
-- **`stream_mode` differs by base class** — `"custom"` (LangGraph, writer-emitted bytes) vs `["messages","updates"]` (Deep, normalizer-driven). Wrong mode = no UI events.
+- **`stream_mode` differs by base class** — `"custom"` (LangGraph, writer-emitted bytes) vs `["messages","updates","custom"]` (Deep, normalizer-driven). Wrong mode = no UI events.
 - **normalizer/message_id keyed on `run_id`**, not the branch-scoped `thread_id`.
-- **Two module-level caches assume a single worker**: `checkpointer.store._checkpointer` and `normalizer._RUNS`. Multiple uvicorn workers would each hold their own — fine for the durable saver (shared DB) but the namespace cache is per-process, so pin sticky routing or a single worker for HITL correctness.
+- **Module-level state assumes a single worker**: `checkpointer.store._checkpointer`, `normalizer._RUNS`, the warm MCP sessions, the task runner and the builders' sessions. Multiple uvicorn workers would each hold their own — fine for the durable saver (shared DB), not for the rest, so run one worker.
 - **`ToolErrorMiddleware` must be on the main agent AND every subagent** — a tool exception must degrade to a `ToolMessage`, never abort. The same holds for the rate-limit retry and both metrics middlewares (`_ensure_platform_middleware`).
-- **deepagents' built-in `general-purpose` sub-agent is declared by `build_deep_agent`** (same name, prompt, model and skills) so it carries the platform middleware and no `ask_user`; deepagents skips its own auto-added one when a spec of that name exists.
+- **The general-purpose sub-agent is ours** (`general_purpose_spec`, `harness/async_tasks/specs.py`), offered as a background task; deepagents' own blocking one is switched off per model (`disable_blocking_general_purpose`).
 - **Stock deepagents summarizer must be excluded** per model (by `harness_key`, the instance's `<ls_provider>:<model id>`) or its lower threshold wins.
 - **Never build a model from a bare string.** `build_chat_model` / `BaseAgent.chat_model` only: a string resolved by LangChain or deepagents reads a provider key from the environment (a shared key, which no container has), and skips the catalogue's window and reasoning summary.
-- **`RESERVED_DEEPAGENT_TOOL_NAMES`** must be stripped from attached MCP tools.
+- **A prebuilt tool's name** must never reach the graph twice: `strip_reserved_names` drops an MCP tool that carries one.
 - **`use_memory` gates four things together** — desync one and the agent advertises a mount it lacks.
-- **`FilesystemBackend(virtual_mode=True)` + disjoint CompositeBackend roots** are the confinement model; permission rules must target a mounted route, which is why routes + permissions live together in `workspace.py` and why the conditional `/reference/` rule comes from `workspace_write_deny(include_reference=...)` rather than a bare constant. deepagents' own check on this (`_all_paths_scoped_to_routes`) is **dormant** — it runs only when the default backend supports execution — so an unmounted-route rule fails nothing today and everything once sandbox execute lands.
+- **`FilesystemBackend(virtual_mode=True)` + disjoint CompositeBackend roots** are the confinement model; permission rules must target a mounted route, which is why routes + permissions live together in `workspace.py` and why the conditional `/reference/` rule comes from `workspace_write_deny(include_reference=...)` rather than a bare constant. deepagents' own check on this (`_all_paths_scoped_to_routes`) runs only when the default backend supports execution, so an unmounted-route rule breaks only deployments with the sandbox on.
 - **`_encode_run_error` emits a raw `RUN_ERROR` frame, not an AG-UI event** — the consumer must handle both.
 - **MCP egress goes through `mcp_gateway` only** — no direct fallback when the proxy is unset or down; bridge/sandbox hops use mTLS + the proxy secret.
 - **`mcp_access` never enters `config`.** It is a top-level body field taken out first (`take_mcp_access`); a copy in `config.context` is removed. Don't copy it into the context, the run config, a task row or a log.
 - **MCP is optional, and degrades rather than fails.** Unset `MCP_GATEWAY_URL` = off; a server (or the proxy) that is down costs each run up to `MCP_CONNECT_TIMEOUT_SECONDS` for that server only (sessions open in parallel) before it proceeds without its tools (logged `mcp_session_unavailable`). Don't reintroduce a hard dependency, a shared session or a direct route by opening sessions outside `open_mcp_sessions()` / `mcp_http_client()`.
 - **No process-wide MCP catalogue.** Every MCP server belongs to one user's registry; never put a server's tools in a process-wide structure; ask the run (`is_web_search_tool`, its attached tools' `tool.metadata`).
 - **The durable checkpoint is never deleted on run end** — only the RAM namespace cache is released (and only when not paused); deletion happens exclusively via the reap endpoint.
-
----
-
-*Generated from a full read of the current `magenticx/agents/` source. All `file:line` references are accurate as of this writing; verify against the tree before relying on exact line numbers.*

@@ -6,9 +6,6 @@ from typing import Any
 from core.database import (
     MessageTable,
 )
-from core.logging import get_logger
-
-logger = get_logger(__name__)
 
 
 def run_is_interactive(run: MessageTable) -> bool:

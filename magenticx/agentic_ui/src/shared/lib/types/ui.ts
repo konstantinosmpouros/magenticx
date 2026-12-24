@@ -12,6 +12,19 @@ import type { ReactNode } from "react";
 export type CodeTokenKind = "key" | "string" | "scalar" | "comment" | "punct" | "text";
 export type CodeToken = { text: string; kind: CodeTokenKind };
 
+/**
+ * The `toast` function as handlers and hooks receive it. Narrower than
+ * `useToast()`'s own options on purpose (`title` required, plain strings):
+ * parameters are contravariant, so the richer real toast fits this slot, and a
+ * handler that only passes text promises no more than it uses.
+ */
+export type ToastFn = (options: {
+  title: string;
+  description?: string;
+  variant?: string;
+  duration?: number;
+}) => void;
+
 // Thinking state type used in the application
 export type ThinkingState = {
   messageId: string;

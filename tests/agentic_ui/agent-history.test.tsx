@@ -54,10 +54,8 @@ const mine = agent({ id: "c1", name: "My Researcher", kind: "custom" });
 
 const userAgents = (): UserAgentsHandlers => ({
   myAgents: [],
-  loadingMyAgents: false,
   refreshMyAgents: vi.fn(async () => {}),
   getAgentDefinition: vi.fn(async () => null),
-  validateAgent: vi.fn(async () => ({ valid: true, errors: [], issues: [] })),
   createAgent: vi.fn(async () => null),
   updateAgent: vi.fn(async () => null),
   deleteAgent: vi.fn(async () => true),

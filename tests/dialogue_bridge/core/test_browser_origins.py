@@ -22,7 +22,6 @@ from core.settings import (
     Settings,
     SigningSettings,
     _is_public_https_origin,
-    settings,
 )
 
 REPO_ROOT = Path(__file__).resolve().parents[3]

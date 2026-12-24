@@ -385,7 +385,7 @@ def test_render_conversation_pdf_all_markdown_branches():
     )
     user = _msg(sender="user", content="Please summarize.", message_id="u1", parent_message_id=None)
     ai = _msg(sender="ai", content=rich, message_id="a1", parent_message_id="u1")
-    pdf = render_conversation_pdf(conv, [user, ai], "full")
+    pdf = render_conversation_pdf(conv, [user, ai])
     _assert_pdf(pdf)
 
 
@@ -393,7 +393,7 @@ def test_render_conversation_pdf_pagination_long_content():
     conv = _conv(title="Long")
     long_text = "\n\n".join(f"Paragraph {i}: " + ("word " * 40) for i in range(120))
     ai = _msg(sender="ai", content=long_text, message_id="a1")
-    pdf = render_conversation_pdf(conv, [ai], "full")
+    pdf = render_conversation_pdf(conv, [ai])
     _assert_pdf(pdf)
     # Multi-page document: more than one /Type /Page object
     assert pdf.count(b"/Type /Page") >= 2
@@ -401,14 +401,14 @@ def test_render_conversation_pdf_pagination_long_content():
 
 def test_render_conversation_pdf_empty_messages():
     conv = _conv()
-    pdf = render_conversation_pdf(conv, [], "full")
+    pdf = render_conversation_pdf(conv, [])
     _assert_pdf(pdf)
 
 
 def test_render_conversation_pdf_empty_message_content():
     conv = _conv()
     ai = _msg(sender="ai", content="", message_id="a1")
-    pdf = render_conversation_pdf(conv, [ai], "message")
+    pdf = render_conversation_pdf(conv, [ai])
     _assert_pdf(pdf)
 
 
@@ -416,7 +416,7 @@ def test_render_conversation_pdf_none_content():
     conv = _conv()
     ai = _msg(sender="ai", content=None, message_id="a1")
     ai.created_at = None
-    pdf = render_conversation_pdf(conv, [ai], "message")
+    pdf = render_conversation_pdf(conv, [ai])
     _assert_pdf(pdf)
 
 
@@ -431,7 +431,7 @@ def test_render_conversation_pdf_with_attachments():
             AttachmentTable(file_name="image.png", mime_type="image/png"),
         ],
     )
-    pdf = render_conversation_pdf(conv, [ai], "full")
+    pdf = render_conversation_pdf(conv, [ai])
     _assert_pdf(pdf)
 
 
@@ -439,7 +439,7 @@ def test_render_conversation_pdf_with_agent_relationship():
     conv = _conv(title=None, agent_name=None)
     conv.agent = AgentTable(slug="linked-agent", name="Linked Agent")
     ai = _msg(sender="ai", content="Answer body", message_id="a1")
-    pdf = render_conversation_pdf(conv, [ai], "full")
+    pdf = render_conversation_pdf(conv, [ai])
     _assert_pdf(pdf)
 
 
@@ -450,7 +450,7 @@ def test_render_conversation_pdf_unicode_and_fallback_glyphs():
         content="Mixed scripts: café, naïve, 日本語, emoji 😀, math ∑∞, check ✓ box □",
         message_id="a1",
     )
-    pdf = render_conversation_pdf(conv, [ai], "full")
+    pdf = render_conversation_pdf(conv, [ai])
     _assert_pdf(pdf)
 
 
@@ -458,7 +458,7 @@ def test_render_conversation_pdf_without_logo(monkeypatch):
     monkeypatch.setattr(share_pdf_document, "_load_logo", lambda: None)
     conv = _conv()
     ai = _msg(sender="ai", content="No logo path exercised.", message_id="a1")
-    pdf = render_conversation_pdf(conv, [ai], "full")
+    pdf = render_conversation_pdf(conv, [ai])
     _assert_pdf(pdf)
 
 
@@ -466,7 +466,7 @@ def test_render_conversation_pdf_empty_table_rows():
     conv = _conv()
     only_header = "| H1 | H2 |\n| --- | --- |\n"
     ai = _msg(sender="ai", content=only_header, message_id="a1")
-    pdf = render_conversation_pdf(conv, [ai], "full")
+    pdf = render_conversation_pdf(conv, [ai])
     _assert_pdf(pdf)
 
 

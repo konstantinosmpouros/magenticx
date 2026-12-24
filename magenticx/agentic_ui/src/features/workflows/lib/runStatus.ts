@@ -1,5 +1,5 @@
 /**
- * Run-status sets, mirroring the bridge (`dialogue_bridge/utils/workflow_runs.py`):
+ * Run-status sets, mirroring the bridge (`dialogue_bridge/engine/automation/workflow_runs/state.py`):
  *
  * - **active** — a leg is (or is about to be) streaming: follow the event stream;
  * - **live** — not over yet: active, or paused on an approval (`waiting`);
@@ -8,8 +8,8 @@
 import { i18n } from "@/shared/lib/i18n";
 import type { WorkflowRunStatus } from "@/shared/lib/types";
 
-export const ACTIVE_RUN_STATUSES: ReadonlySet<WorkflowRunStatus> = new Set(["queued", "running"]);
-export const LIVE_RUN_STATUSES: ReadonlySet<WorkflowRunStatus> = new Set([
+const ACTIVE_RUN_STATUSES: ReadonlySet<WorkflowRunStatus> = new Set(["queued", "running"]);
+const LIVE_RUN_STATUSES: ReadonlySet<WorkflowRunStatus> = new Set([
   "queued",
   "running",
   "waiting",

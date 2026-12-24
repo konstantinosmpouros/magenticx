@@ -40,7 +40,7 @@ import {
   ResearchProgressPayloadSchema,
   ResearchReportPayloadSchema,
 } from "./agui";
-import { askUserAnswers, askUserQuestions, isAskUserInterrupt, parseHitlInterrupt } from "./hitl";
+import { askUserAnswers, askUserQuestions, hitlActionRequests, isAskUserInterrupt } from "./hitl";
 import { advancePlanTimings, planSnapshotTime } from "./planTiming";
 import { advanceRunTiming, createRunTiming } from "./runTiming";
 import type {
@@ -937,8 +937,8 @@ function bindInterruptToTool(block: ThinkingBlock, approval: TimelineHitlApprova
   // action names to match it would otherwise latch onto whatever tool is
   // still running.
   if (approval.questions) return false;
-  const parsed = parseHitlInterrupt(approval.content);
-  const actions = parsed.actions.length ? parsed.actions : [{ toolName: parsed.toolName }];
+  const requests = hitlActionRequests(approval.content);
+  const actions = requests.length ? requests : [{ toolName: undefined }];
 
   // Bindable steps: resultless, not-yet-approval-bound tool items, in forward
   // (call) order — which matches action_requests order.
@@ -1875,10 +1875,7 @@ function applyEvent(session: Session, event: RawEvent): void {
       const approval = pushInterrupt(session, event.value);
       // The orchestrator's `task` call gated before it ran: its (unspawned)
       // sub-agent card waits on this approval.
-      if (
-        approval &&
-        parseHitlInterrupt(approval.content).actions.some((action) => action.toolName === "task")
-      ) {
+      if (approval && hitlActionRequests(approval.content).some((action) => action.toolName === "task")) {
         session.state.blocks.forEach((block, index) => {
           if (block.kind === "subagent" && !block.spawned && block.status === "pending") {
             blockForWrite<SubagentBlock>(session, index).status = "awaiting_approval";
@@ -2161,7 +2158,7 @@ export function resolveSubagentParents(blocks: SubagentBlock[]): number[] {
   return parents;
 }
 
-export type SubagentTree = {
+type SubagentTree = {
   /** The sub-agent blocks with no parent among the timeline's blocks. */
   roots: SubagentBlock[];
   /** Each block's own sub-agents, in the order they appear. */
@@ -2202,7 +2199,7 @@ export function subagentTree(timeline: Pick<RunTimeline, "blocks">): SubagentTre
   };
 }
 
-export const TERMINAL_TIMELINE_STATUSES = new Set(["completed", "cancelled", "failed"]);
+const TERMINAL_TIMELINE_STATUSES = new Set(["completed", "cancelled", "failed"]);
 
 function asTerminalStatus(status?: string | null): TimelineTerminalStatus | null {
   return status && TERMINAL_TIMELINE_STATUSES.has(status)

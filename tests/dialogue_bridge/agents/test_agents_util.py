@@ -306,7 +306,7 @@ async def tool_rows(monkeypatch):
         return "omni"
 
     monkeypatch.setattr(agent_tools_mod, "fetch_agent_tools", fake_fetch)
-    monkeypatch.setattr(agent_tools_mod, "_resolve_agent_slug", fake_slug)
+    monkeypatch.setattr(agent_tools_mod, "usable_agent_slug", fake_slug)
     return rows
 
 

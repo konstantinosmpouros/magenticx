@@ -59,7 +59,7 @@ export type ComposerModeToggle = {
  * menu, `toggle` flips a state shown with a check, `submenu` opens `items`
  * to its side (Connectors).
  */
-export type ComposerMenuItemKind = "action" | "toggle" | "submenu";
+type ComposerMenuItemKind = "action" | "toggle" | "submenu";
 
 /**
  * One row of the composer's "+" menu, as data: the menu renders whatever

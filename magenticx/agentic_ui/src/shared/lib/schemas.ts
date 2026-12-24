@@ -10,16 +10,15 @@
  * the network — and, for the simpler shapes, are the source the TypeScript types
  * are *inferred* from (`z.infer`), so the contract is declared exactly once.
  *
- * This module is deliberately a LEAF: it imports only `zod`. Nothing app-level is
- * imported here, so `types.ts` can safely `z.infer` from these schemas without a
- * circular import (`types → schemas`, never the reverse).
+ * This module is deliberately near the bottom: it imports only `zod` and a few
+ * leaf helpers, never `types/`, so `types/` can safely `z.infer` from these
+ * schemas without a circular import (`types → schemas`, never the reverse).
  *
  * Two tiers of schema live here:
  *   1. Fully-inferred contracts (Skill, Tool, Memory, …) — the schema `.transform`s
  *      the raw wire object into the exact app shape, and the app type is
- *      `z.infer<typeof …Schema>`. These replace the old hand-written `raw: any`
- *      mappers in `api.ts`. The `.transform` style (rather than `z.object` with
- *      per-field `.catch`) is used on purpose: it yields REQUIRED output keys,
+ *      `z.infer<typeof …Schema>`. The `.transform` style (rather than `z.object`
+ *      with per-field `.catch`) is used on purpose: it yields REQUIRED output keys,
  *      whereas a `.catch`-ed object field is inferred as an OPTIONAL key.
  *   2. Loose gates (`WireObjectSchema`, `WireObjectArraySchema`) — used for the
  *      complex domain objects (messages, conversations, runs, tasks) whose
@@ -78,15 +77,14 @@ export const WirePageItemsSchema = z
 // ---------------------------------------------------------------------------
 const PlanMetadataSchema = z.record(z.string(), z.any());
 
-export const PlanItemStatusSchema = z.enum(["pending", "in_progress", "completed"]);
+const PlanItemStatusSchema = z.enum(["pending", "in_progress", "completed"]);
 export type PlanItemStatus = z.infer<typeof PlanItemStatusSchema>;
 
-export const PlanItemSchema = z.object({
+const PlanItemSchema = z.object({
   content: z.string(),
   status: PlanItemStatusSchema,
   metadata: PlanMetadataSchema.nullish(),
 });
-export type PlanItem = z.infer<typeof PlanItemSchema>;
 
 export const PlanSnapshotSchema = z.object({
   items: z.array(PlanItemSchema),
@@ -136,7 +134,6 @@ const toRemoteProvenance = (
     upstreamUrl: safeHttpsUrl(r.upstream_url),
   };
 };
-export type RemoteProvenance = NonNullable<ReturnType<typeof toRemoteProvenance>>;
 
 // `type` keeps the three server kinds; anything unknown reads as "global" (the
 // legacy catalogue reference) rather than being promoted to something it is
@@ -171,7 +168,7 @@ const toSkillFile = (
   encoding: raw.encoding === "base64" ? "base64" : "utf-8",
   size: typeof raw.size === "number" ? raw.size : undefined,
 });
-export const SkillFileSchema = z.record(z.string(), z.unknown()).transform(toSkillFile);
+const SkillFileSchema = z.record(z.string(), z.unknown()).transform(toSkillFile);
 export type SkillFile = z.infer<typeof SkillFileSchema>;
 
 // User-pool entry joined with its file inventory. `content` is the SKILL.md body
@@ -297,7 +294,7 @@ const toAgentFile = (
   encoding: raw.encoding === "base64" ? "base64" : "utf-8",
   size: typeof raw.size === "number" ? raw.size : undefined,
 });
-export const AgentFileSchema = z.record(z.string(), z.unknown()).transform(toAgentFile);
+const AgentFileSchema = z.record(z.string(), z.unknown()).transform(toAgentFile);
 export type AgentFile = z.infer<typeof AgentFileSchema>;
 
 // ---------------------------------------------------------------------------
@@ -350,16 +347,15 @@ const specMap = <T extends z.ZodTypeAny>(value: T) =>
 
 // One entry of a `tools` list: an MCP tool (`server_id` + `tool_name`) or a
 // native one (`native`). Which form it is stays the server's check.
-export const AgentToolRefSchema = z
+const AgentToolRefSchema = z
   .object({ server_id: specText, tool_name: specText, native: specText })
   .passthrough();
 export type AgentToolRef = z.infer<typeof AgentToolRefSchema>;
 
 // `model`: the main model plus an older spec's per-sub-agent overrides by name.
-export const AgentModelSpecSchema = z
+const AgentModelSpecSchema = z
   .object({ main: specText, subagents: specMap(z.string()) })
   .passthrough();
-export type AgentModelSpec = z.infer<typeof AgentModelSpecSchema>;
 
 // A sub-agent, recursively. Declared by hand because a `z.lazy` self-reference
 // cannot be inferred; the index signature is what `.passthrough()` keeps.
@@ -372,7 +368,7 @@ export type AgentSubAgentSpec = {
   subagents?: AgentSubAgentSpec[];
   [key: string]: unknown;
 };
-export const AgentSubAgentSpecSchema: z.ZodType<AgentSubAgentSpec, unknown> = z
+const AgentSubAgentSpecSchema: z.ZodType<AgentSubAgentSpec, unknown> = z
   .object({
     name: specText,
     description: specText,
@@ -409,7 +405,6 @@ const AgentSpecObjectSchema = z
 
 // A spec that is not an object at all reads as an empty one.
 export const AgentSpecSchema = AgentSpecObjectSchema.catch({});
-export type AgentSpec = z.infer<typeof AgentSpecSchema>;
 
 // A user-authored agent's full definition. `spec` is the agent.yaml document,
 // typed by `AgentSpecSchema` (fail-open, unknown keys kept).
@@ -434,8 +429,8 @@ export type CustomAgentDetail = z.infer<typeof CustomAgentDetailSchema>;
 // began. `changes` names the areas that save touched (details, instructions,
 // model, tools, skills, team, files, settings). A row without a number is
 // dropped: it could be neither shown in order nor opened.
-export const AGENT_VERSION_KINDS = ["created", "saved", "restored", "baseline"] as const;
-export type AgentVersionKind = (typeof AGENT_VERSION_KINDS)[number];
+const AGENT_VERSION_KINDS = ["created", "saved", "restored", "baseline"] as const;
+type AgentVersionKind = (typeof AGENT_VERSION_KINDS)[number];
 
 const toAgentVersionSummary = (raw: Record<string, unknown>) => {
   const no = raw.versionNo ?? raw.version_no;
@@ -482,7 +477,7 @@ export type AgentVersionDetail = z.infer<typeof AgentVersionDetailSchema>;
 // One problem with a definition, pinned to where it is: a dotted path into the
 // spec (`subagents.0.subagents.1.name`), a file (`files[AGENT.md]`), or "" for
 // the definition as a whole. A warning never blocks a save.
-export const AgentIssueSchema = z.object({
+const AgentIssueSchema = z.object({
   path: z.string().catch(""),
   message: z.string().catch(""),
   severity: z.enum(["error", "warning"]).catch("error"),
@@ -527,12 +522,12 @@ export type AgentModelOption = { id: string; label: string; default: boolean };
 // (only the top-level agent has it).
 // What a tool does, as the approval modes see it (plan 39). Unknown → the
 // cautious answer, as the agents service gives a tool with no hints.
-export const ToolCategorySchema = z
+const ToolCategorySchema = z
   .enum(["read", "change", "destructive", "execute", "ux"])
   .catch("destructive");
 export type ToolCategory = z.infer<typeof ToolCategorySchema>;
 
-export const BuiltinToolInfoSchema = z.object({
+const BuiltinToolInfoSchema = z.object({
   name: z.string(),
   description: z.string().catch(""),
   group: z.string().catch(""),
@@ -557,7 +552,7 @@ const toMemorySummary = (raw: Record<string, unknown>) => ({
     string | null,
 });
 
-export const MemorySummarySchema = z.record(z.string(), z.unknown()).transform(toMemorySummary);
+const MemorySummarySchema = z.record(z.string(), z.unknown()).transform(toMemorySummary);
 export const MemorySummaryListSchema = z
   .array(z.unknown())
   .catch([])
@@ -637,9 +632,9 @@ const keepParsed = <T extends z.ZodTypeAny>(item: T) =>
 const nullableString = z.string().nullable().catch(null);
 const stringList = keepParsed(z.string());
 
-export const McpTransportWireSchema = z.enum(["streamable_http", "sse"]).nullable().catch(null);
+const McpTransportWireSchema = z.enum(["streamable_http", "sse"]).nullable().catch(null);
 
-export const McpToolWireSchema = z.object({
+const McpToolWireSchema = z.object({
   name: z.string().min(1),
   description: z.string().catch(""),
   read_only: z.boolean().catch(false),
@@ -738,7 +733,7 @@ export const MCP_CATALOGUE_CATEGORIES = [
   "maps",
 ] as const;
 
-export const McpCatalogueEntryWireSchema = z.object({
+const McpCatalogueEntryWireSchema = z.object({
   id: z.string().min(1),
   kind: z.literal("vendor_remote").catch("vendor_remote"),
   name: z.string().catch(""),
@@ -772,7 +767,6 @@ export const McpServersResponseWireSchema = z.object({
   // Whether the fresh-sign-in window is open (hints and dates are sent only then).
   secrets_window: z.boolean().catch(false),
 });
-export type McpServersResponseWire = z.output<typeof McpServersResponseWireSchema>;
 
 export const MCP_TEST_ERROR_CODES = [
   "unreachable",
@@ -796,7 +790,6 @@ export const McpTestResultWireSchema = z.object({
   latency_ms: z.number().int().nonnegative().nullable().catch(null),
   auth_hint: z.enum(["none", "oauth", "key"]).nullable().catch(null),
 });
-export type McpTestResultWire = z.output<typeof McpTestResultWireSchema>;
 
 export const McpConfigViewWireSchema = z.object({
   json: z.string(),
@@ -810,7 +803,6 @@ export const McpConfigViewWireSchema = z.object({
     }),
   ),
 });
-export type McpConfigViewWire = z.output<typeof McpConfigViewWireSchema>;
 
 export const McpConfigPreviewWireSchema = z.object({
   changes: keepParsed(
@@ -829,14 +821,12 @@ export const McpConfigPreviewWireSchema = z.object({
   needs_variables: stringList,
   needs_step_up: z.boolean().catch(false),
 });
-export type McpConfigPreviewWire = z.output<typeof McpConfigPreviewWireSchema>;
 
 export const McpOAuthStartWireSchema = z.object({
   // Only an https URL may become a popup's location: a `javascript:` value from
   // a compromised response must never be navigated to.
   authorize_url: z.string().regex(/^https:\/\/[^\s]+$/),
 });
-export type McpOAuthStartWire = z.output<typeof McpOAuthStartWireSchema>;
 
 // ---------------------------------------------------------------------------
 // The browser's clock context, sent with every run start: its IANA time zone
@@ -859,8 +849,8 @@ export type ClientClock = z.infer<typeof ClientClockSchema>;
 // ---------------------------------------------------------------------------
 // Every level any provider names today (models.dev's vocabulary): "none" turns
 // reasoning off on the models that allow it, "max" is Anthropic's top level.
-export const EFFORT_LEVELS = ["none", "minimal", "low", "medium", "high", "xhigh", "max"] as const;
-export const EffortLevelSchema = z.enum(EFFORT_LEVELS);
+const EFFORT_LEVELS = ["none", "minimal", "low", "medium", "high", "xhigh", "max"] as const;
+const EffortLevelSchema = z.enum(EFFORT_LEVELS);
 export type EffortLevel = z.infer<typeof EffortLevelSchema>;
 
 /** A known effort level, or null for anything else (an unknown level is dropped, never sent). */
@@ -885,7 +875,7 @@ const toEffortLevels = (value: unknown): EffortLevel[] => {
 // No response ever carries a key: `keyHint` is at most its last characters,
 // and only inside the fresh-sign-in window.
 // ---------------------------------------------------------------------------
-export const PROVIDER_STATES = [
+const PROVIDER_STATES = [
   "not_configured",
   "configured",
   "validated",
@@ -899,12 +889,11 @@ const nullableText = z.string().nullable().catch(null);
 
 // Where a custom server's model got its context window: the server's own
 // `/models` answer, a models.dev match on the model id, or the user's entry.
-export const CONTEXT_SOURCES = ["server", "models.dev", "user"] as const;
-export type ContextSource = (typeof CONTEXT_SOURCES)[number];
+const CONTEXT_SOURCES = ["server", "models.dev", "user"] as const;
 
 // One model a user's custom server listed at its last test (plan 47 §3.12). A
 // model without a known context window is not offered until the user enters one.
-export const CustomServerModelSchema = z.object({
+const CustomServerModelSchema = z.object({
   id: z.string().min(1),
   contextWindow: z.number().int().positive().nullable().catch(null),
   contextSource: z.enum(CONTEXT_SOURCES).nullable().catch(null),
@@ -982,7 +971,7 @@ const toProviderModel = (raw: Record<string, unknown>) => {
 export const ProviderModelSchema = z.record(z.string(), z.unknown()).transform(toProviderModel);
 export type ProviderModel = z.output<typeof ProviderModelSchema>;
 
-export const ProviderModelGroupSchema = z.object({
+const ProviderModelGroupSchema = z.object({
   id: z.string().min(1),
   name: z.string().catch(""),
   // A model without a spec cannot be picked or saved: dropped here.
@@ -1000,24 +989,22 @@ export const ProviderModelsResponseSchema = z.object({
 // The user's embedding model for conversation search (plan 47 phase 4):
 // chosen by the bridge when OpenAI or Google turns on, changeable in Settings
 // → Personalization → Memory. `providers` are the models it can be changed to.
-export const EMBEDDING_MODEL_STATES = [
+const EMBEDDING_MODEL_STATES = [
   "unset",
   "ready",
   "provider_inactive",
   "provider_broken",
   "model_unavailable",
 ] as const;
-export type EmbeddingModelState = (typeof EMBEDDING_MODEL_STATES)[number];
 
-export const EmbeddingModelOptionSchema = z.object({
+const EmbeddingModelOptionSchema = z.object({
   spec: z.string().min(1),
   name: z.string().catch(""),
   dimensions: z.unknown().transform(toPositiveCount),
   releaseDate: nullableText,
 });
-export type EmbeddingModelOption = z.output<typeof EmbeddingModelOptionSchema>;
 
-export const EmbeddingModelGroupSchema = z.object({
+const EmbeddingModelGroupSchema = z.object({
   id: z.string().min(1),
   name: z.string().catch(""),
   // A malformed option is dropped, never the whole group.
@@ -1031,7 +1018,6 @@ export const EmbeddingModelGroupSchema = z.object({
       }),
     ),
 });
-export type EmbeddingModelGroup = z.output<typeof EmbeddingModelGroupSchema>;
 
 export const EmbeddingModelChoiceSchema = z.object({
   spec: nullableText,
@@ -1045,10 +1031,10 @@ export const EmbeddingModelChoiceSchema = z.object({
 });
 export type EmbeddingModelChoice = z.output<typeof EmbeddingModelChoiceSchema>;
 
-export const MODEL_SLOT_REASONS = ["provider_inactive", "provider_broken", "model_unavailable"] as const;
+const MODEL_SLOT_REASONS = ["provider_inactive", "provider_broken", "model_unavailable"] as const;
 export type ModelSlotReason = (typeof MODEL_SLOT_REASONS)[number];
 
-export const AgentModelSlotSchema = z.object({
+const AgentModelSlotSchema = z.object({
   slot: z.string().min(1),
   label: z.string().catch(""),
   defaultSpec: nullableText,
@@ -1115,8 +1101,8 @@ export type DocxPreviewTokenResponse = z.infer<typeof DocxPreviewTokenSchema>;
 // routes need (attachment, blob, conversation, message) is dropped, not shown
 // broken.
 // ---------------------------------------------------------------------------
-export const USER_FILE_KINDS = ["input", "output"] as const;
-export const USER_FILE_TYPES = ["pdf", "doc", "sheet", "slides", "image", "text", "other"] as const;
+const USER_FILE_KINDS = ["input", "output"] as const;
+const USER_FILE_TYPES = ["pdf", "doc", "sheet", "slides", "image", "text", "other"] as const;
 export type UserFileKind = (typeof USER_FILE_KINDS)[number];
 export type UserFileType = (typeof USER_FILE_TYPES)[number];
 
@@ -1175,7 +1161,7 @@ export type SheetGrid = z.infer<typeof SheetGridSchema>;
 // or its number is a contract break: it fails loudly in development (and in
 // CI) rather than opening an empty document.
 // ---------------------------------------------------------------------------
-export const CANVAS_DOCUMENT_AUTHORS = ["agent", "user"] as const;
+const CANVAS_DOCUMENT_AUTHORS = ["agent", "user"] as const;
 export type CanvasDocumentAuthor = (typeof CANVAS_DOCUMENT_AUTHORS)[number];
 
 /** A wire field under its snake_case name, or its camelCase alias. */
@@ -1429,7 +1415,6 @@ const toWorkspaceSearchResult = (raw: Record<string, unknown>): WorkspaceSearchR
   snippet: (raw.snippet ?? null) as string | null,
   updatedAt: (raw.updatedAt ?? raw.updated_at ?? null) as string | Date | null,
 });
-export const WorkspaceSearchResultSchema = z.record(z.string(), z.unknown()).transform(toWorkspaceSearchResult);
 export const WorkspaceSearchResultListSchema = z
   .array(z.unknown())
   .catch([])
@@ -1564,8 +1549,6 @@ const toUsageSummary = (raw: Record<string, unknown>) => ({
 
 export const UsageSummarySchema = z.record(z.string(), z.unknown()).transform(toUsageSummary);
 export type UsageSummary = z.infer<typeof UsageSummarySchema>;
-export type UsageAgentBreakdown = UsageSummary["perAgent"][number];
-export type UsageModelBreakdown = UsageSummary["perModel"][number];
 export type UsageDailyPoint = UsageSummary["daily"][number];
 
 const toUsageConversationRow = (record: Record<string, unknown>) => ({
@@ -1670,7 +1653,7 @@ export const UsageConversationDetailSchema = z.record(z.string(), z.unknown()).t
   })),
   branchTruncated: raw.branchTruncated === true,
 }));
-export type UsageConversationDetail = z.infer<typeof UsageConversationDetailSchema>;
+type UsageConversationDetail = z.infer<typeof UsageConversationDetailSchema>;
 export type UsageAnswerPoint = UsageConversationDetail["branch"][number];
 
 const USAGE_AGENT_KINDS = ["platform", "custom", "deleted"] as const;
@@ -1714,7 +1697,6 @@ export type UsageAgentEntity = ReturnType<typeof toUsageAgentEntity>;
 export const UsageAgentListSchema = z.record(z.string(), z.unknown()).transform((raw) => ({
   items: toUsageList(raw.items).map(toUsageAgentEntity).filter((agent) => agent.key),
 }));
-export type UsageAgentList = z.infer<typeof UsageAgentListSchema>;
 
 export const UsageAgentDetailSchema = z.record(z.string(), z.unknown()).transform((raw) => ({
   agent: toUsageAgentEntity(toUsageRecord(raw.agent)),
@@ -1733,13 +1715,12 @@ export const UsageAgentDetailSchema = z.record(z.string(), z.unknown()).transfor
     }))
     .filter((conversation) => conversation.id),
 }));
-export type UsageAgentDetail = z.infer<typeof UsageAgentDetailSchema>;
 
 // One account this browser is signed in to. The backend never sends a token —
 // the parked credential stays server-side — so there is nothing sensitive here.
 // `current` marks the active account; `expired` a parked session whose refresh
 // token aged out (still listed, because vanishing silently reads as a bug).
-export const AccountSummarySchema = z.record(z.string(), z.unknown()).transform((raw) => ({
+const AccountSummarySchema = z.record(z.string(), z.unknown()).transform((raw) => ({
   id: typeof raw.id === "string" ? raw.id : "",
   username: typeof raw.username === "string" ? raw.username : "",
   email: typeof raw.email === "string" ? raw.email : undefined,
@@ -1791,7 +1772,7 @@ const SIGN_IN_BRANDS = [
 const signInBrand = (value: unknown): (typeof SIGN_IN_BRANDS)[number] | null =>
   (SIGN_IN_BRANDS as readonly unknown[]).includes(value) ? (value as (typeof SIGN_IN_BRANDS)[number]) : null;
 
-export const SignInProviderSchema = z.record(z.string(), z.unknown()).transform((raw) => {
+const SignInProviderSchema = z.record(z.string(), z.unknown()).transform((raw) => {
   const id = typeof raw.id === "string" ? raw.id : "";
   return {
     id,
@@ -1800,7 +1781,7 @@ export const SignInProviderSchema = z.record(z.string(), z.unknown()).transform(
     brand: signInBrand(raw.brand),
   };
 });
-export type SignInProvider = z.infer<typeof SignInProviderSchema>;
+type SignInProvider = z.infer<typeof SignInProviderSchema>;
 
 // A list of providers; a malformed entry, or one without an id (nothing to
 // send the bridge), is skipped rather than failing the whole answer.
@@ -1820,7 +1801,7 @@ export const AuthConfigSchema = z.record(z.string(), z.unknown()).transform((raw
 }));
 export type AuthConfig = z.infer<typeof AuthConfigSchema>;
 
-export const SignInMethodSchema = z.record(z.string(), z.unknown()).transform((raw) => {
+const SignInMethodSchema = z.record(z.string(), z.unknown()).transform((raw) => {
   const provider = typeof raw.provider === "string" ? raw.provider : "";
   return {
     // Null for the primary method: it is the account's own identity, not a link.
@@ -1864,7 +1845,7 @@ export const SignInLinkStartSchema = z.object({ url: z.string().min(1) });
 // before emitting — the model still gets the full image — so what arrives here
 // is `preview_base64` plus the original size, or `omitted` when it could not be
 // shrunk. The raw `base64` key never reaches the client.
-export const ToolResultImageSchema = z.object({
+const ToolResultImageSchema = z.object({
   type: z.literal("image"),
   mime_type: z.string().catch("image/png"),
   preview_base64: z.string().optional(),
@@ -2270,7 +2251,7 @@ export const WorkflowRunPageSchema = z.record(z.string(), z.unknown()).transform
 }));
 
 /** One persisted run event; null when it has no usable `seq` (dropped by callers). */
-export const toWorkflowRunEvent = (raw: unknown) => {
+const toWorkflowRunEvent = (raw: unknown) => {
   const event = wfRecord(raw);
   if (typeof event.seq !== "number" || !Number.isInteger(event.seq)) return null;
   return {
@@ -2393,7 +2374,7 @@ export const SETTLED_ASYNC_TASK_STATUSES: readonly AsyncTaskStatus[] = [
   "error",
   "cancelled",
 ];
-export const ASYNC_TASK_FRAME_EVENTS = ["TASK_STARTED", "TASK_STATUS", "TASK_SETTLED"] as const;
+const ASYNC_TASK_FRAME_EVENTS = ["TASK_STARTED", "TASK_STATUS", "TASK_SETTLED"] as const;
 export type AsyncTaskFrameEvent = (typeof ASYNC_TASK_FRAME_EVENTS)[number];
 
 // The first of `keys` the object carries (snake first, camel second).
@@ -2479,14 +2460,14 @@ const toQueuedMessageFields = (raw: Record<string, unknown>) => ({
   commandName: wfNullableString(wfRecord(raw.command).name),
   queuedAt: atEpochMs(atField(raw, "queued_at", "queuedAt", "created_at", "createdAt")),
 });
-export const toQueuedMessage = (raw: unknown) =>
+const toQueuedMessage = (raw: unknown) =>
   raw && typeof raw === "object" && !Array.isArray(raw)
     ? toQueuedMessageFields(raw as Record<string, unknown>)
     : null;
 export type QueuedMessage = NonNullable<ReturnType<typeof toQueuedMessage>>;
 
 /** The whole queue, oldest first; anything that is not a list reads as empty. */
-export const toQueuedMessages = (raw: unknown): QueuedMessage[] =>
+const toQueuedMessages = (raw: unknown): QueuedMessage[] =>
   Array.isArray(raw)
     ? raw.map(toQueuedMessage).filter((message): message is QueuedMessage => message !== null)
     : [];
@@ -2513,7 +2494,7 @@ export const InferenceStartOrQueueSchema = z.record(z.string(), z.unknown()).tra
  * `commentId` (plan 44 v2) is the comment thread an `@agent` comment sent it
  * from — always the thread, never a reply; absent for a plain Ask agent.
  */
-export const CANVAS_EDIT_PRESETS = ["shorter", "longer", "formal", "simpler", "polish"] as const;
+const CANVAS_EDIT_PRESETS = ["shorter", "longer", "formal", "simpler", "polish"] as const;
 export type CanvasEditPreset = (typeof CANVAS_EDIT_PRESETS)[number];
 /** A canonical UUID (a comment thread's id), as the bridge validates `canvasEdit.commentId`. */
 const CANVAS_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -2574,7 +2555,7 @@ export type CanvasEditRef = NonNullable<ReturnType<typeof toCanvasEdit>>;
  * says — which task, how it ended, how long it took. Null for anything else.
  */
 /** The parts an answer's context is sorted into (agents' `context_breakdown.PARTS`), in display order. */
-export const CONTEXT_PARTS = [
+const CONTEXT_PARTS = [
   "instructions",
   "platform",
   "personalization",
@@ -2719,7 +2700,7 @@ export type TaskSocketFrame = NonNullable<ReturnType<typeof toTaskSocketFrame>>;
 // and the strings are capped and stripped of control characters. They are
 // only ever rendered as plain text.
 // ---------------------------------------------------------------------------
-export const CITATION_SOURCE_ID_PATTERN = /^[0-9a-f]{6,8}$/;
+const CITATION_SOURCE_ID_PATTERN = /^[0-9a-f]{6,8}$/;
 const CITATION_URL_MAX = 2048;
 
 /** True for an absolute http(s) URL — the only kind a citation may link to. */

@@ -25,17 +25,6 @@ import { sortByUpdatedAtDesc } from "@/shared/lib/utils";
 import { i18n } from "@/shared/lib/i18n";
 import { CONV_INITIAL_PAGE_SIZE } from "@/shared/lib/consts";
 
-// ---------------------------------------------------------------------------
-// Initial session state helper
-// ---------------------------------------------------------------------------
-export function useInitialSessionState() {
-  const initialSession = typeof window !== "undefined" ? loadSession() : null;
-  const initialUserId = initialSession?.userId ?? null;
-  const initialUserProfile = initialSession?.user ?? null;
-  const initialLoggedIn = false;
-  return { initialUserId, initialUserProfile, initialLoggedIn };
-}
-
 /**
  * Read a user's IndexedDB UI snapshot, never rejecting: a broken or blocked
  * store only means the first frame paints without it (the bootstrap fetches
@@ -338,7 +327,7 @@ export function useUISnapshotPersistence(params: {
       sidebarOpen,
       activeProfileTab,
       lastConversationId: currentConversationId,
-        myRegistrySkills: myRegistrySkills ?? [],
+      myRegistrySkills: myRegistrySkills ?? [],
       agents,
       conversations,
       userPreferences,
@@ -409,7 +398,7 @@ export function useUISnapshotPersistence(params: {
     };
   }, [persistNow]);
 
-  return { uiSnapshot, requestPersist };
+  return { requestPersist };
 }
 
 // ---------------------------------------------------------------------------

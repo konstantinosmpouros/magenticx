@@ -26,7 +26,7 @@ import type {
 } from "./types";
 
 /** The provider that serves voice, dictation and read-aloud today (plan 47 §3.6). */
-export const SPEECH_PROVIDER_ID = "openai";
+const SPEECH_PROVIDER_ID = "openai";
 
 /** "3 Dec": a short date for a state line, or null when the value is not a date. */
 export function shortDate(iso: string | null): string | null {
@@ -108,10 +108,10 @@ export function providerRejectionMessage(error: unknown): string | null {
 }
 
 /** The provider-id prefix of a server the user added themselves (plan 47 §3.12). */
-export const CUSTOM_PROVIDER_PREFIX = "endpoint:custom-";
+const CUSTOM_PROVIDER_PREFIX = "endpoint:custom-";
 
 /** Whether a provider id (or a spec) is one of the user's own custom servers. */
-export function isCustomProviderId(id: string): boolean {
+function isCustomProviderId(id: string): boolean {
   return id.startsWith(CUSTOM_PROVIDER_PREFIX);
 }
 

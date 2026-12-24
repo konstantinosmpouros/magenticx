@@ -572,7 +572,6 @@
     "subagents_one": "{{count}} sub-agent",
     "subagents_other": "{{count}} sub-agents",
     "rootAria": "{{agent}}, main agent, {{subagents}}",
-    "nodeAria": "{{title}}",
     "nodeAriaStatus": "{{title}}, {{status}}",
     "withTask": "{{label}}: {{task}}",
     "answerAria": "Question {{number}}: {{question}}, {{subagents}}",
@@ -876,8 +875,7 @@
     "back": "Back",
     "allowed": "Allowed",
     "denied": "Denied",
-    "decisionSent": "Decision sent",
-    "receiptLine": "{{label}} · {{text}}"
+    "decisionSent": "Decision sent"
   },
   "askUser": {
     "fallback": "The agent needs a little more from you to continue.",
@@ -956,8 +954,7 @@
     "modelCalls_other": " · {{count}} model calls",
     "breakdown": {
       "title": "What's in it",
-      "tiny": "<0.1%",
-      "note": "The total is the provider's exact count; the split between parts is estimated."
+      "tiny": "<0.1%"
     },
     "groups": {
       "system": "System",

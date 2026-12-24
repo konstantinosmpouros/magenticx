@@ -16,7 +16,7 @@ export function matchUiLanguage(tags: readonly string[]): UiLanguage | null {
 }
 
 /** The browser's preferred languages, most preferred first. */
-export function browserLanguageTags(): readonly string[] {
+function browserLanguageTags(): readonly string[] {
   try {
     if (typeof navigator === "undefined") return [];
     return navigator.languages?.length

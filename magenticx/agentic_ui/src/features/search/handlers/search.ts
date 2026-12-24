@@ -125,7 +125,7 @@ export function createSearchResultHandlers({
       agent,
       title: result.title,
       // Safe to hardcode: workspace search filters `is_private == False` at the
-      // query level (dialogue_bridge/utils/search.py), so a private conversation
+      // query level (dialogue_bridge/engine/conversations/search.py), so a private conversation
       // can never surface as a search result in the first place.
       isPrivate: false,
       isArchived: false,

@@ -47,9 +47,3 @@ export function restoreSelection(editor: SlateEditor): void {
   if (!fits(editor, range.anchor) || !fits(editor, range.focus)) return;
   editor.tf.select(range);
 }
-
-/** Restore, then run a toolbar command. */
-export function withRestoredSelection(editor: SlateEditor, command: () => void): void {
-  restoreSelection(editor);
-  command();
-}

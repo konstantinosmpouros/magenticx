@@ -33,7 +33,7 @@ def _files(subagents: int, own: int) -> list:
 
 def _file_errors(agents_service, subagents: int, own: int) -> list:
     _, issues = agents_service.user_agents.validate_definition(
-        "user-1", _definition(subagents), _files(subagents, own),
+        _definition(subagents), _files(subagents, own),
         reserved_slugs=frozenset(), known_skills=frozenset(),
     )
     return [i for i in issues if i.path == "files" and i.severity == "error"]

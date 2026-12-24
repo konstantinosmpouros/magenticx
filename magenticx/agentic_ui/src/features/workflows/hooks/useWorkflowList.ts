@@ -82,7 +82,7 @@ export function resetWorkflowList() {
   for (const listener of listeners) listener();
 }
 
-export type WorkflowListState = {
+type WorkflowListState = {
   workflows: Workflow[] | null;
   isLoading: boolean;
   error: string | null;

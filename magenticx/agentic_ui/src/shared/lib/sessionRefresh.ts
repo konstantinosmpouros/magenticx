@@ -12,7 +12,7 @@
  *   2. the 401 interceptor in `http.ts` (refresh + retry when a request is the
  *      first to notice the access token went stale — e.g. after device sleep).
  *
- * Why its own bare `fetch` instead of `api.ts`/`http.ts`: this primitive sits
+ * Why its own bare `fetch` instead of `api/`/`http.ts`: this primitive sits
  * BELOW the 401 interceptor. Routing the refresh call back through `requestRaw`
  * would let a failed refresh (itself a 401) trigger another refresh, recursing.
  * So the refresh POST is issued directly here, and never participates in the
@@ -48,7 +48,7 @@ const DEFAULT_TTL_MS = 60 * 60 * 1000;
 // If more than this remains on the local access-token marker when we acquire the
 // refresh lock, another tab (or the timer) just refreshed — skip the network call
 // and reuse the already-rotated cookie the browser now shares with us.
-export const SESSION_FRESH_THRESHOLD_MS = 10 * 60 * 1000;
+const SESSION_FRESH_THRESHOLD_MS = 10 * 60 * 1000;
 
 // Refresh-endpoint statuses that are an answer about the session itself: 401 —
 // the refresh token is missing, expired or revoked; 403 — the CSRF double-submit
@@ -109,7 +109,7 @@ export function waitForSessionRetry(delayMs: number, signal?: AbortSignal): Prom
   });
 }
 
-export type EnsureFreshResult =
+type EnsureFreshResult =
   | { status: "refreshed"; user: UserProfile | null }
   | { status: "already-fresh" }
   | { status: "unavailable" }

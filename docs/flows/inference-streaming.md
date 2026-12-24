@@ -28,7 +28,7 @@ flowchart LR
     Agents -->|"AG-UI SSE frames"| Bridge
 ```
 
-The event log is durable across container restarts (Redis is its own service) but ephemeral by design: stream keys get a 1 h `EXPIRE` applied on terminal status so reconnecting clients within that window can still replay missed events. The authoritative record of completed runs lives on the assistant `MessageTable` row — there is no separate `inference_runs` table; the row's `streaming_*` columns carry the lifecycle (`streaming_status`, `streaming_started_at`, `streaming_completed_at`, `streaming_message_path`, `streaming_cancel_requested_at`) and the standard `content`/`raw_events`/`plan`/`subagents`/`reasoning_steps` columns carry the final accumulated state. (The `streaming_enabled_tools` column was dropped in migration `0016_retire_enabled_tools` — a run no longer snapshots a tool list; the agent resolves its own tools.)
+The event log is durable across container restarts (Redis is its own service) but ephemeral by design: stream keys get a 1 h `EXPIRE` applied on terminal status so reconnecting clients within that window can still replay missed events. The authoritative record of completed runs lives on the assistant `MessageTable` row — there is no separate `inference_runs` table; the row's `streaming_*` columns carry the lifecycle (`streaming_status`, `streaming_started_at`, `streaming_completed_at`, `streaming_message_path`, `streaming_cancel_requested_at`) and the standard `content`/`raw_events`/`reasoning_steps` columns carry the final accumulated state.
 
 ---
 
@@ -193,7 +193,7 @@ sequenceDiagram
     end
 
     loop Every AG-UI stream chunk
-        Task->>Task: Accumulate content/thinking/rawEvents/plan/subagents in memory
+        Task->>Task: Accumulate content/thinking/rawEvents in memory
         Task->>Redis: XADD inference:run:{id}:events MAXLEN~20000 payload=<json>
         Redis-->>H: replay frame to every connected observer
         H-->>UI: event: event (id = stream id)
@@ -203,7 +203,7 @@ sequenceDiagram
     rect rgb(55, 40, 35)
         Note over Task,PG: Terminal finalization
         Task->>PG: SELECT AI message + attachments/blobs
-        Task->>PG: UPDATE AI message: content / reasoning_steps / reasoning_time_seconds / raw_events / plan / subagents / error fields / streaming_status / streaming_completed_at
+        Task->>PG: UPDATE AI message: content / reasoning_steps / reasoning_time_seconds / raw_events / error fields / streaming_status / streaming_completed_at
         Task->>PG: SELECT conversation by id
         Task->>PG: CLEAR conversation.active_assistant_message_id (if pointing at this message)
         Task->>PG: UPDATE conversation preview/timestamps
@@ -313,7 +313,7 @@ Which MCP servers a run may open, and the credentials for them, travel beside th
 | --- | --- |
 | Rebuilt for every leg | `_do_stream` and `_do_resume` each build it just before their request, so a resume after a long HITL pause carries a fresh OAuth token. An access token with less than `MCP_OAUTH_REFRESH_LEEWAY_SECONDS` (300 s) left is refreshed while the bundle is built |
 | One request body only | Added to the outgoing body, never to `request_payload`, the run config (`configurable` / `context` are checkpointed), Redis, the event log or a log line |
-| Absent when there is nothing to send | MCP off on the bridge (`MCP_GATEWAY_URL` empty) → no field. The registry unreadable (`SQLAlchemyError`) → no field, logged `mcp_access_unavailable`. Without the field the agents open their built-in servers only |
+| Absent when there is nothing to send | MCP off on the bridge (`MCP_GATEWAY_URL` empty) → no field. The registry unreadable (`SQLAlchemyError`) → no field, logged `mcp_access_unavailable`. Without the field the run has no MCP tools |
 | A server, never the run | A server whose secret cannot be opened (KMS down, rate-limited) or that has no saved credential is left out, logged `mcp_server_skipped`; the run goes on without its tools |
 | Stripped on arrival | The agents take it out of the request before anything reads the config (`utils/mcp_access.py` `take_mcp_access`); a copy a caller put inside `config.context` is removed (`mcp_access_in_context`). An invalid bundle is a 422 that never echoes its content |
 
@@ -360,12 +360,12 @@ Appending coalesces consecutive delta events so the stored log stays block-lossl
 - `TOOL_CALL_ARGS` with the same `toolCallId` merge the same way. The agents service streams a call's arguments as fragments while the model writes them (coalesced there to one event per ~80 ms or 2 KB — see [agui-protocol.md § Streamed tool-call arguments](../development/agui-protocol.md#streamed-tool-call-arguments)); the live relay passes every fragment through as it came, and the stored log keeps one event per call. Parallel calls whose fragments interleave stay separate entries, joined per `toolCallId` by the UI.
 - The UI timeline concatenates a call's `TOOL_CALL_ARGS` deltas into `argsText` (the arguments' JSON) and reads it leniently while it streams (`shared/lib/partialToolArgs.ts`): `write_file` shows its file pane with the newest lines, `execute` its command typing in, `edit_file` its diff building, an MCP tool its argument rows. A stored run's single `{"name", "args"}` delta is unwrapped on fold.
 - `SUBAGENT_EVENT` envelopes merge one level down when they share a `task_id` and carry mergeable inner deltas. The agents service no longer emits them (every sub-agent is a background task since plan 41's cut-over); the rule stays for the legacy streams of older answers.
-- `THINKING_TEXT_MESSAGE_CONTENT` is **deliberately never coalesced** — each thinking event is a discrete thought step emitted by the agent, and merging them would collapse steps on hydration that the live stream rendered separately.
+- `THINKING_TEXT_MESSAGE_CONTENT` pieces merge the same way: every thought is bracketed by its START and END, so consecutive pieces are always one thought, and hydration shows the steps the live stream did.
 - `TOOL_CALL_RESULT` content (top-level and SUBAGENT_EVENT-wrapped) is truncated at `settings.inference.tool_result_max_chars` (default 16000) with a `"truncated": true` flag; the agent saw the full output, only the stored/streamed copy is cut.
 - CUSTOM `TOOL_OUTPUT_DELTA` (a running `execute` call's output, see [sandboxed-execution.md § Live output](sandboxed-execution.md#live-output)) is relayed live but **never stored** — not in `raw_events`, not in a task's captured log (`LIVE_ONLY_EVENTS` in `append_coalesced`, top level or inside `SUBAGENT_EVENT`): the call's `TOOL_CALL_RESULT` replaces it. A reload mid-command shows the output from then on.
 - Every other event passes through unchanged. In particular the citation event of plan 42 — CUSTOM `SOURCES`, value `{"tool_call_id", "sources": [{id, url, title, snippet, tool}]}`, emitted right after its tool card — has no coalesce key and is not a tool result, so it is stored, streamed, snapshotted and persisted to `messages.raw_events` exactly as the agents service sent it (two consecutive `SOURCES` events stay two entries). A background task's captured log (`conversation_tasks.raw_events`) keeps it the same way. The logs are capped by event count, not bytes (`REDIS_STREAM_MAXLEN` for the stream, `ASYNC_TASKS_RAW_EVENTS_MAX` for a task's log, whose oldest events are dropped past it), so a ~15 KB `SOURCES` event is never cut; a task log trimmed past its cap can lose an old one, which is why the sources are also stored per conversation and read through `GET /v1/conversations/{uid}/{cid}/sources` (see [conversation-management.md](conversation-management.md)).
 
-Alongside the log, `apply_event` still maintains flat aggregates — `content`, `thoughts`, `plan`, `subagents` (`tasks`/`interrupts`/`beforeAgent`; the heavyweight `events` key is no longer accumulated), `pending_interrupts` — but these serve previews, search, voice read-aloud, export, and the HITL pause decision only. **They are never the source of the rendered timeline**; that is always a fold over `raw_events`.
+Alongside the log, `apply_event` maintains flat aggregates — `content`, `thoughts`, the usage totals, `pending_interrupts` — for previews, search, voice read-aloud, export, usage and the HITL pause decision only. **They are never the source of the rendered timeline**; that is always a fold over `raw_events`, plans and sub-agents included.
 
 After each upstream chunk the task publishes one delta frame to the Redis stream:
 
@@ -373,13 +373,13 @@ After each upstream chunk the task publishes one delta frame to the Redis stream
 {"type": "events", "run": {"<slim run meta>": "...", "pendingInterrupts": 0, "updatedAt": "..."}, "events": ["<the chunk's seq-stamped AG-UI events>"]}
 ```
 
-Frames are O(chunk), not O(run) — the old cumulative `update` snapshots are gone. `RUN_ERROR` is appended to the log, then the run is marked failed and the terminal snapshot published.
+Frames are O(chunk), not O(run). `RUN_ERROR` is appended to the log, then the run is marked failed and the terminal snapshot published.
 
 ---
 
 ## Phase 4 - Observation (SSE)
 
-A run is observed over **Server-Sent Events**: `GET /v1/inference/runs/{user_id}/{run_id}/events` (`text/event-stream`, `router/inference/runs.py` `stream_inference_run_events`). The frames are a snapshot on a fresh subscribe, one event per Redis stream entry with its `seq`, then the DB-built terminal state. The body is `stream_run_sse` (`engine/inference/runs/stream.py`), which frames the output of `stream_run_events` below. SSE replaced the browser WebSocket (SSE plan phase 3); the frames did not change.
+A run is observed over **Server-Sent Events**: `GET /v1/inference/runs/{user_id}/{run_id}/events` (`text/event-stream`, `router/inference/runs.py` `stream_inference_run_events`). The frames are a snapshot on a fresh subscribe, one event per Redis stream entry with its `seq`, then the DB-built terminal state. The body is `stream_run_sse` (`engine/inference/runs/stream.py`), which frames the output of `stream_run_events` below.
 
 ```text
 event: snapshot                       ← fresh subscribe only; no id (the sentinel is never a cursor)
@@ -453,7 +453,7 @@ Multiple observers per run are supported natively — Redis Streams fan out read
 
 `_finish_run()` is the only durable Postgres write after start. In one transaction it updates:
 
-- AI `MessageTable` row: `content`, `reasoning_steps`, `reasoning_time_seconds`, `raw_events`, `plan`, `subagents`, `is_error`, `error_message`, `streaming_status`, `streaming_completed_at`, and `checkpoint_id` (the durable checkpoint head captured from the terminal `CHECKPOINT_COMMITTED` event; `checkpoint_thread_id` was already stamped at run creation)
+- AI `MessageTable` row: `content`, `reasoning_steps`, `reasoning_time_seconds`, `raw_events`, `is_error`, `error_message`, `streaming_status`, `streaming_completed_at`, and `checkpoint_id` (the durable checkpoint head captured from the terminal `CHECKPOINT_COMMITTED` event; `checkpoint_thread_id` was already stamped at run creation)
 - `ConversationTable`: clears `active_assistant_message_id` (if pointing at this message), updates `last_message_preview` and `last_message_at`
 
 After commit, the task emits one final terminal event to the Redis stream and applies `EXPIRE` with `terminal_ttl_seconds` (default 3600). Then it runs the **run-finished hooks** (`register_run_finished_hook`, called with the run id once the terminal frame is out): plan 41's hook (`engine/inference/tasks/wakeups.on_run_finished`) sends the conversation's **queued messages first** (the next batch, stacked), and only when nothing was queued (or the batch could not be sent) wakes the orchestrator **once** for a background task whose settle is still unhandled — the safety net for the window "last model call done, slot not yet freed". See [async-subagents](async-subagents.md). Connected SSE observers receive the terminal frame and the response ends. Late reconnects within the TTL window can still replay the full backlog from Redis; reconnects after expiry get a one-shot Postgres snapshot from `stream_run_events`. The UI treats terminal `streaming_status` as authoritative and clears `activeRunId`/`isStreaming` even if an older summary still contains active flags.
@@ -534,7 +534,7 @@ sequenceDiagram
     Task->>Agents: POST /agents/{slug}/resume<br/>AgentResumeRequest{thread_id, interrupt_id, decision, value, reason}
     Agents->>Agents: compile against shared AsyncPostgresSaver; select thread_id
     Agents->>Agents: aget_state → verify pending interrupt id matches request
-    Agents->>Agents: build Command(resume={"decisions": [...]})
+    Agents->>Agents: build Command(resume={interrupt_id: {"decisions": [...]}})
     Agents->>Agents: graph.astream(command, config)
     Agents-->>Task: AG-UI SSE frames (resumed run)
     Task->>Redis: XADD inference:run:{id}:events
@@ -553,7 +553,7 @@ The agents service compiles every `/stream` and `/resume` request against **one 
 
 ### Decision payload shape
 
-LangChain's `HumanInTheLoopMiddleware` expects `Command(resume={"decisions": [...]})` where the decisions list has one entry per pending tool call (the middleware validates the count). The agents-side `/resume` endpoint reads the pending interrupt's `action_requests` length from the checkpoint snapshot and replicates the user's single decision N times. Per-decision shape:
+LangChain's `HumanInTheLoopMiddleware` expects `Command(resume={"decisions": [...]})` where the decisions list has one entry per pending tool call (the middleware validates the count). The agents-side `/resume` endpoint reads the pending interrupt's `action_requests` from the checkpoint snapshot: `decisions` gives one per action, a single `decision` is replicated N times. Per-decision shape:
 
 | User intent | Decision dict | Effect inside LangChain middleware |
 | --- | --- | --- |
@@ -578,9 +578,9 @@ After the send the card collapses to one line (`Allowed · …` / `Denied · …
 
 Every `HITL_INTERRUPT` event carries `value.interrupt.id` — the LangGraph interrupt's unique id, captured in [`normalizer.py`](../../magenticx/agents/harness/agui/normalizer.py). The full chain uses this id, **not** `thread_id`, for dedup and resolution tracking:
 
-- UI: the timeline reducer ([`lib/timeline.ts`](../../magenticx/agentic_ui/src/features/inference/timeline.ts)) dedupes interrupts on `interrupt.id` and flips their status when the `BRIDGE_HITL_RESOLVED` marker arrives; `useInferenceRuns.resolvedInterrupts` (keyed `${runId}:${interruptId}`) is the instant client-side overlay for the round-trip window between the resume HTTP response and the marker frame.
-- Bridge → agents: `ResumeInferenceRunBody.interruptId` (`api.ts`) → `InferenceRunResumeIn.interruptId` → `_do_resume` body field `interrupt_id` → `AgentResumeRequest.interrupt_id`.
-- Agents: [`main.py`](../../magenticx/agents/main.py) compares `req.interrupt_id` against `snapshot.interrupts[0].id` and returns 409 if the user's clicked card is no longer pending (e.g., a duplicate click after the run advanced).
+- UI: the timeline reducer ([`lib/timeline.ts`](../../magenticx/agentic_ui/src/features/inference/timeline.ts)) dedupes interrupts on `interrupt.id` and flips their status when the `BRIDGE_HITL_RESOLVED` marker arrives; `isDecisionInFlight(runId, interruptId)` (`useInferenceRuns`, shared through `useHitl()`) covers the window between the accepted resume and the marker frame: the card says "Decision sent", and only the marker settles it.
+- Bridge → agents: `ResumeInferenceRunBody.interruptId` (`shared/lib/api/inference.ts`) → `InferenceRunResumeIn.interruptId` → `_do_resume` body field `interrupt_id` → `AgentResumeRequest.interrupt_id`.
+- Agents: `build_resume_command` ([`utils/hitl_resume.py`](../../magenticx/agents/utils/hitl_resume.py)) looks the id up among the pending interrupts and answers 409, listing the stale and the pending ids, when it is not one of them (e.g., a duplicate click after the run advanced).
 
 Why this matters: every HITL within a single run shares that run's checkpoint `thread_id` (now the branch-scoped `checkpoint_thread_id`). Deduping on `thread_id` would silently drop every interrupt after the first in a multi-interrupt run — exactly the "second HITL never shows" bug.
 
@@ -590,7 +590,7 @@ Why this matters: every HITL within a single run shares that run's checkpoint `t
 - **Pause past its limit** (plan 06) — a run of a hidden agent whose command sets `pause-minutes` (the catalog's `pauseSeconds`; `/research`: 30 min) waits on the user at most that long, counted from the start of the pause. The wait then times out: the manager appends `CUSTOM BRIDGE_RUN_EXPIRED {reason: "pause_timeout", seconds}` to the answer and ends the run `cancelled`, which frees the conversation's slot. The limit is read once per run (`command_agents.pause_limit_seconds`); every other agent waits as long as it takes, and a catalog outage applies no limit (fail-open). In process: a bridge restart ends the run anyway.
 - **No paused task on the bridge** (e.g., bridge process restart, run already terminated) — `request_resume` returns False, route returns 409.
 - **No pending interrupt on the agents service** — if `aget_state` finds no parked interrupt for the thread (e.g. already drained), `/agents/{slug}/resume` returns 409; `_do_resume` catches it and marks the run failed.
-- **Stale interrupt click** — agents `/resume` returns 409 ("targeted interrupt is no longer pending") if `req.interrupt_id` doesn't match `snapshot.interrupts[0].id`.
+- **Stale interrupt click** — agents `/resume` returns 409 ("targeted interrupt is no longer pending") if `req.interrupt_id` is not one of the pending interrupts.
 - **Multiple interrupts in one run** — the loop in `_run` simply runs again. Each resume call decrements the counter and re-enters `_do_resume`. The UI surfaces the next card because dedup is by `interruptId`, not `threadId`.
 - **Reject is non-terminal** — after `_do_resume` returns "completed" following a reject, `_run` checks `pending_interrupts`. If the agent emitted another HITL in response to the rejection it loops; otherwise it falls into normal terminal completion.
 
@@ -644,7 +644,7 @@ The collapsed chain of thought's peek keeps its tallest height while it shows (a
 
 ### Re-entering a mid-stream conversation
 
-`MessageTable.content` / `raw_events` / `plan` / `subagents` are written to the DB only inside `_finish_run`. A `getConversationDetail` fetched while a run is mid-stream therefore returns the empty placeholder row. The placeholder is mounted as-is: the streaming assistant message renders from the **live run timeline** (`runsByConversation[conversationId].timeline`), which `useInferenceRuns` folds incrementally from SSE frames — and which the fresh-subscribe snapshot frame fully reconstructs the moment the observer attaches, including for a HITL-paused run where no further delta is coming. There is no message-overlay step anymore; the live state never flows through `ConversationDetail`.
+`MessageTable.content` / `raw_events` are written to the DB only inside `_finish_run`. A `getConversationDetail` fetched while a run is mid-stream therefore returns the empty placeholder row. The placeholder is mounted as-is: the streaming assistant message renders from the **live run timeline** (`runsByConversation[conversationId].timeline`), which `useInferenceRuns` folds incrementally from SSE frames — and which the fresh-subscribe snapshot frame fully reconstructs the moment the observer attaches, including for a HITL-paused run where no further delta is coming. There is no message-overlay step anymore; the live state never flows through `ConversationDetail`.
 
 One helper still bridges branching:
 
@@ -704,7 +704,7 @@ See [keys-and-providers](keys-and-providers.md).
 
 ## Sharp Edges and Behavioral Notes
 
-- **A silent agent sends keepalives.** The bridge reads the agents stream with a 180 s read timeout (`HTTP_INFERENCE_READ_SECONDS`) and fails the run with `httpx.ReadTimeout` when no byte arrives for that long. A working agent can be silent longer — a reasoning model thinking before a long tool call, a slow tool — so `/stream`, `/resume` and the workflow stream go through `with_keepalive()` (`harness/agui/keepalive.py`): after every 15 s of silence it sends `: keepalive`, an SSE comment `_parse_sse_bytes` skips. Only an agent that is truly gone times out. The stream runs in one task of its own (the MCP session's anyio scopes and the context variables need that), feeding a queue the response reads; a client that goes away cancels it.
+- **A silent agent sends keepalives.** The bridge reads the agents stream with a 180 s read timeout (`HTTP_INFERENCE_READ_SECONDS`) and fails the run with `httpx.ReadTimeout` when no byte arrives for that long. A working agent can be silent longer — a reasoning model thinking before a long tool call, a slow tool — so `/stream`, `/resume` and the workflow stream go through `with_keepalive()` (`harness/agui/keepalive.py`): after every 15 s of silence it sends `: keepalive`, an SSE comment `parse_sse_bytes` skips. Only an agent that is truly gone times out. The stream runs in one task of its own (the MCP session's anyio scopes and the context variables need that), feeding a queue the response reads; a client that goes away cancels it.
 - **MCP credentials ride the leg, not the run.** The `mcp_access` bundle is rebuilt for each `/stream` and `/resume` request and lives only in that request body; nothing about it is in the run config, the checkpoint, Redis or the event log. A server dropped from one leg's bundle (a secret that would not open) can be back on the next.
 - **Start is atomic; launch is not part of the DB transaction.** The AI placeholder commits before `launch()`. If launch fails, the bridge marks the message `streaming_status='failed'` so the conversation is not left active.
 - **The run id is the assistant message id.** There is no separate `inference_runs` table — every reference to `run_id` in URLs, SSE frames, Redis stream keys, and runtime caches is the AI `messages.id`. The LangGraph checkpoint key is a **different** id — the branch-scoped `checkpoint_thread_id` — shared across a branch's runs.
@@ -741,13 +741,13 @@ See [keys-and-providers](keys-and-providers.md).
 | Cancel path | [magenticx/dialogue_bridge/engine/inference/runs/](../../magenticx/dialogue_bridge/engine/inference/runs/) | `request_run_cancel()`, `InferenceRunManager.publish_run_status()` |
 | HITL resume path | [magenticx/dialogue_bridge/engine/inference/runs/](../../magenticx/dialogue_bridge/engine/inference/runs/) | `InferenceRunRuntime.pending_interrupts`, `InferenceRunManager.request_resume()`, `_do_resume()`, `request_run_resume()` |
 | Bridge resume route | [magenticx/dialogue_bridge/router/inference/runs.py](../../magenticx/dialogue_bridge/router/inference/runs.py) | `resumeInferenceRun()` route |
-| Agents resume endpoint | [magenticx/agents/main.py](../../magenticx/agents/main.py) | `resume_agent()` route |
+| Agents resume endpoint | [magenticx/agents/router/inference.py](../../magenticx/agents/router/inference.py), [utils/hitl_resume.py](../../magenticx/agents/utils/hitl_resume.py) | `resume_agent()` route, `build_resume_command()` |
 | Durable checkpointer accessor | [magenticx/agents/harness/checkpointer/store.py](../../magenticx/agents/harness/checkpointer/store.py) | `set_checkpointer()`, `get_checkpointer()`, `has_checkpointer_initialized()` — single process-wide `AsyncPostgresSaver` |
 | Copy-on-fork seeding | [magenticx/agents/harness/checkpointer/fork.py](../../magenticx/agents/harness/checkpointer/fork.py) | `seed_thread_from_checkpoint()` (used by `/stream` on `fork_from`) |
 | Run-memory release | [magenticx/agents/utils/checkpointer.py](../../magenticx/agents/utils/checkpointer.py) | `release_checkpoint_unless_paused()` — drops the normalizer's per-`run_id` run memory only; never deletes Postgres |
 | Payload-mode decision + thread allocation | [magenticx/dialogue_bridge/engine/inference/runs/](../../magenticx/dialogue_bridge/engine/inference/runs/) | `_run()` (delta_resume / delta_fork / full_seed), `create_inference_run_record(mode=...)` |
 | Committed-ancestor lookup | [magenticx/dialogue_bridge/engine/inference/history.py](../../magenticx/dialogue_bridge/engine/inference/history.py) | `nearest_committed_ai()`, `prepare_inference_history()` |
-| Conversation reap (checkpoints + filesystem) | [magenticx/agents/main.py](../../magenticx/agents/main.py) | `reap_conversation()` route |
+| Conversation reap (checkpoints + files) | [magenticx/agents/router/conversation_files.py](../../magenticx/agents/router/conversation_files.py) | `reap_deleted_conversation()` route |
 | Run shape builder | [magenticx/dialogue_bridge/engine/inference/runs/payloads.py](../../magenticx/dialogue_bridge/engine/inference/runs/payloads.py) | `build_run_out_from_message()` |
 | Run-finished hooks | [magenticx/dialogue_bridge/engine/inference/runs/](../../magenticx/dialogue_bridge/engine/inference/runs/) | `register_run_finished_hook()`, `_run_finished()` (called from `_publish_snapshot(..., "terminal")`) |
 | Steering: doorbell + claim | [magenticx/dialogue_bridge/engine/inference/steering.py](../../magenticx/dialogue_bridge/engine/inference/steering.py), [magenticx/agents/harness/middlewares/steering.py](../../magenticx/agents/harness/middlewares/steering.py) | `ring_doorbell()`, `claim_interjection()`, `SteeringMiddleware` |
@@ -767,8 +767,8 @@ See [keys-and-providers](keys-and-providers.md).
 | Frontend stream client (SSE) | [magenticx/agentic_ui/src/shared/lib/api/](../../magenticx/agentic_ui/src/shared/lib/api/) | `connectInferenceStream()` (`inference-stream.ts`), `lastSeenInferenceSeq`, `PermanentInferenceStreamError`; `sse.ts` `readSseStream`; `reconnecting-stream.ts` for the channel and task streams |
 | Frontend API calls | [magenticx/agentic_ui/src/shared/lib/api/](../../magenticx/agentic_ui/src/shared/lib/api/) | `startInference()`, `getActiveInferenceRuns()`, `resumeInferenceRun()` |
 | Frontend HITL UI | [magenticx/agentic_ui/src/features/chat/components/ApprovalCard.tsx](../../magenticx/agentic_ui/src/features/chat/components/ApprovalCard.tsx) + [HitlInputTakeover.tsx](../../magenticx/agentic_ui/src/features/chat/components/HitlInputTakeover.tsx) + [message_parts/TaskApprovals.tsx](../../magenticx/agentic_ui/src/features/chat/components/message_parts/TaskApprovals.tsx) | `<ApprovalCard>` the one approval card: in the composer's slot via `<HitlInputTakeover>` (see below), inline in a sub-agent task via `<TaskApprovals>` |
-| Frontend HITL context | [magenticx/agentic_ui/src/features/inference/hitl-context.tsx](../../magenticx/agentic_ui/src/features/inference/hitl-context.tsx) | `<HitlProvider>`, `useHitl()` — shares `resumeRun` + `isInterruptResolved` |
-| Agent run timeline | [magenticx/agentic_ui/src/features/chat/components/AgentRunTimeline.tsx](../../magenticx/agentic_ui/src/features/chat/components/AgentRunTimeline.tsx) + [message_parts/TimelineBlocks.tsx](../../magenticx/agentic_ui/src/features/chat/components/message_parts/TimelineSequence.tsx) | block sequence renderer: Thinking/Content/Subagent blocks, Done sentinel |
+| Frontend HITL context | [magenticx/agentic_ui/src/features/inference/hitl-context.tsx](../../magenticx/agentic_ui/src/features/inference/hitl-context.tsx) | `<HitlProvider>`, `useHitl()` — shares `resumeRun` + `isDecisionInFlight` |
+| Agent run timeline | [magenticx/agentic_ui/src/features/chat/components/AgentRunTimeline.tsx](../../magenticx/agentic_ui/src/features/chat/components/AgentRunTimeline.tsx) + [message_parts/TimelineSequence.tsx](../../magenticx/agentic_ui/src/features/chat/components/message_parts/TimelineSequence.tsx) | block sequence renderer: Thinking/Content/Subagent blocks, Done sentinel |
 | Post-run side panels | [magenticx/agentic_ui/src/features/chat/components/message_parts/RunSidePanels.tsx](../../magenticx/agentic_ui/src/features/chat/components/message_parts/RunSidePanels.tsx) | `<PlanSidePanel>`, `<SubagentsSidePanel>` behind the AI action-bar buttons |
 | Nginx stream locations | [magenticx/agentic_ui/nginx.conf.template](../../magenticx/agentic_ui/nginx.conf.template) | `^~ /api/v1/inference/runs/` and `~ ^/api/v1/(conversations\|tasks)/[^/]+/[^/]+/events$` — unbuffered, `gzip off`, 3600 s timeouts |
 | UI snapshot storage | [magenticx/agentic_ui/src/shared/lib/uiStateStorage.ts](../../magenticx/agentic_ui/src/shared/lib/uiStateStorage.ts) | transient run flags are stripped |

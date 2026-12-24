@@ -35,7 +35,7 @@ export type PetLeg = { t0: number; t1: number; to: PetPoint; h: number; s?: numb
 export type PetHead = { x: number; y: number; r: number; sx: number; sy: number };
 
 /** A cue's value, or "base": hand the channel back to whatever drives it outside the act. */
-export type PetBase<T> = T | "base";
+type PetBase<T> = T | "base";
 
 /**
  * A timed change of the pet's channels during a plan. `face` and `fx` are
@@ -92,7 +92,7 @@ export type PetPlan = {
 };
 
 /** Page elements a scene may play with; a scene that needs a missing one is skipped. */
-export type PetTargets = {
+type PetTargets = {
   /** The greeting's headline: its characters are `[data-split-char]` spans. */
   headline: HTMLElement | null;
   /** The composer's card: the pet hides behind it. */
@@ -165,7 +165,7 @@ export type PetInput = "move" | "press" | "key";
 export type PetRun = { done: Promise<boolean> };
 
 /** What the scheduler asks its owner to do. `play` returns false when the scene can't play (skipped). */
-export type PetSchedulerHandlers = {
+type PetSchedulerHandlers = {
   play: (scene: PetScene) => boolean;
   cancel: () => void;
   sleep: () => void;

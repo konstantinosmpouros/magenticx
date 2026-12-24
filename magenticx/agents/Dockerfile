@@ -20,7 +20,7 @@ COPY . .
 # Docker named volumes inherit permissions the non-root container user can
 # write to. Without this, Docker creates the directory as root and the
 # UID-1000 process can't write into the volume.
-RUN mkdir -p /var/magenticx/global/agents /var/magenticx/global/skills /var/magenticx/workspaces/users \
+RUN mkdir -p /var/magenticx/global/agents /var/magenticx/global/skills \
     && chown -R 1000:1000 /var/magenticx
 
 # The release tag, passed in by CD (`--build-arg APP_VERSION=v1.21.14`). Read by

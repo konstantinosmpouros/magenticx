@@ -49,7 +49,7 @@ const FORMATS: {
 /** How long a finished row keeps its check. */
 const DONE_MS = 2200;
 
-export interface CanvasExportPanelProps {
+interface CanvasExportPanelProps {
   title: string;
   /** No document loaded yet. */
   disabled: boolean;

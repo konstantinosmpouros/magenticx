@@ -23,7 +23,7 @@ import type { ConversationDetail } from "@/shared/lib/types";
  */
 
 /** How long an entry may be painted at once on reopen, without the loading overlay. */
-export const CONVERSATION_DETAIL_STALE_MS = 30_000;
+const CONVERSATION_DETAIL_STALE_MS = 30_000;
 /** A painted entry younger than this is not asked for again (a hover just fetched it). */
 export const CONVERSATION_DETAIL_REVALIDATE_MS = 5_000;
 /** How long an unused entry is kept at all. Details can be large, so not long. */
@@ -49,7 +49,7 @@ const detailQuery = (userId: string, conversationId: string, staleTime: number) 
  * A hover over many rows would otherwise hold every one of them for a minute.
  * A request still in flight is never dropped (its caller is waiting on it).
  */
-export function trimConversationDetailCache(
+function trimConversationDetailCache(
   queryClient: QueryClient,
   userId: string,
   max: number = CONVERSATION_DETAIL_CACHE_MAX,

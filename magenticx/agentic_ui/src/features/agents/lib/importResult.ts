@@ -24,7 +24,7 @@ export type ImportOutcome =
       summary: ImportSummary;
     };
 
-export type ImportSummary = {
+type ImportSummary = {
   name: string;
   description: string;
   model: string;

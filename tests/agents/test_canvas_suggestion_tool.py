@@ -101,7 +101,6 @@ async def test_it_is_a_canvas_builtin_and_not_gated(agents_service):
     entry = builtins_mod.BUILTIN_BY_NAME[NAME]
     assert (entry.group, entry.hitl_default, entry.locked) == ("Canvas", False, False)
     assert NAME not in builtins_mod.builtin_hitl_defaults()
-    assert importlib.import_module("harness.tools.registry").NATIVE_TOOLS[NAME].hitl_default is False
 
 
 async def test_its_scope_is_the_runs_files_never_an_argument(agents_service, tool_mod):

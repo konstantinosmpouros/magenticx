@@ -10,7 +10,7 @@ import { i18n } from "@/shared/lib/i18n";
  * step whose target is not on screen is skipped (TourLayer), so a missing
  * button never strands the tour.
  */
-export const TOUR_STEPS: TourStep[] = [
+const TOUR_STEPS: TourStep[] = [
   {
     id: "composer",
     target: "composer",

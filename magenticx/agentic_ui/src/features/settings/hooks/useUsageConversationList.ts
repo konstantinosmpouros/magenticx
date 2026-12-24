@@ -8,7 +8,7 @@ import type { UsageConversationPage, UsageConversationRow } from "@/shared/lib/t
 
 const PAGE_SIZE = 25;
 
-export type UsageConversationFilters = {
+type UsageConversationFilters = {
   sort: UsageConversationSort;
   range: UsageRange;
   agentId: string | null;

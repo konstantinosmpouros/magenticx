@@ -5,7 +5,6 @@ from harness.observability.langfuse import (
     mask,
     shutdown_langfuse,
     trace_run_config,
-    tracing_enabled,
 )
 
 __all__ = [
@@ -13,5 +12,4 @@ __all__ = [
     "mask",
     "shutdown_langfuse",
     "trace_run_config",
-    "tracing_enabled",
 ]

@@ -1,7 +1,7 @@
 """Fail when ruff findings rise above the agreed ceiling.
 
 The backend's counterpart to the frontend's `npm run lint:ceiling`. The point is
-not to reach zero in one sweep — 1,200 of the current findings are typing
+not to reach zero in one sweep — many of the current findings are typing
 modernisation (`UP006`/`UP045`) that belongs in its own reviewed change. The
 point is that the number can only go **down**: a new finding fails the check,
 and whenever the count drops the ceiling is lowered to lock the gain in.
@@ -81,7 +81,7 @@ def main() -> int:
     if current > CEILING:
         sys.stderr.write(
             f"ruff: {current} findings, ceiling is {CEILING} — {current - CEILING} new.\n"
-            "Run `ruff check src tests` to see them.\n"
+            "Run `ruff check magenticx tests` to see them.\n"
         )
         return 1
     if current < CEILING:

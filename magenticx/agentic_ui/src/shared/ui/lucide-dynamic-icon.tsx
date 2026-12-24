@@ -12,7 +12,7 @@ import type { LucideIcon, LucideProps } from "lucide-react";
 
 import { loadLucideIcon, peekLucideIcon } from "@/shared/lib/lucideIcons";
 
-export type LucideDynamicIconProps = Omit<LucideProps, "ref"> & {
+type LucideDynamicIconProps = Omit<LucideProps, "ref"> & {
   /** The icon's kebab-case Lucide name. */
   name: string;
   /** Drawn when Lucide has no icon by that name. */

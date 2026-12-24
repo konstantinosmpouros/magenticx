@@ -77,7 +77,7 @@ const EDGE_TYPES: EdgeTypes = { [WORKFLOW_EDGE_TYPE]: WorkflowEdge };
 const NO_SELECTION: WorkflowBuilderSelection = { nodes: [], edges: [] };
 
 
-export type WorkflowGraphProps = {
+type WorkflowGraphProps = {
   spec: WorkflowSpec;
   view: WorkflowRunView | null;
   catalog: WorkflowNodeKindInfo[];

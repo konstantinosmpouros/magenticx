@@ -1,6 +1,6 @@
 # Connectors
 
-A **connector** is a service the user signs in to with their own account (Notion, Linear, Stripe), which agents may then work in as that user. It is not a second kind of integration: underneath, a connector is an MCP server of the reviewed catalogue, with the same registry row, OAuth client, encrypted tokens, tool-change review and egress proxy as any other ([mcp-servers.md](mcp-servers.md)). What makes it a connector is one fact, **its access is the user's own sign-in**, and two consequences: its tools are **on for every agent** without choosing them one by one. A server that takes a key or nothing (Exa, Tavily, Context7), and any server the user adds by its URL, is an **MCP server**. A service is on one of the two Plugins tabs, never both: it is the same server, so listing it twice would offer the same tools twice. The **dialogue_bridge** draws the line and builds each run accordingly; the **agents** service receives a bundle and a tool config as for any run, plus, for a connector we reviewed, which of its tools only read and which must always ask.
+A **connector** is a service the user signs in to with their own account (Notion, Linear, Stripe), which agents may then work in as that user. It is not a second kind of integration: underneath, a connector is an MCP server of the reviewed catalogue, with the same registry row, OAuth client, encrypted tokens, tool-change review and egress proxy as any other ([mcp-servers.md](mcp-servers.md)). What makes it a connector is one fact, **its access is the user's own sign-in**, and one consequence: its tools are **on for every agent** without choosing them one by one. A server that takes a key or nothing (Exa, Tavily, Context7), and any server the user adds by its URL, is an **MCP server**. A service is on one of the two Plugins tabs, never both: it is the same server, so listing it twice would offer the same tools twice. The **dialogue_bridge** draws the line and builds each run accordingly; the **agents** service receives a bundle and a tool config as for any run, plus, for a connector we reviewed, which of its tools only read and which must always ask.
 
 ---
 
@@ -91,7 +91,7 @@ Guarded tools ask even on Autopilot because what they do reaches other people or
 
 **The service's own question.** Google checks a sensitive call itself: instead of running it, its server answers `input_required` with a question and its choices ("Allow once", "Don't allow", sometimes "Always allow for this recipient"). `utils/mcp_approvals.py` shows it on the chat's question panel (the `ask_user` interrupt) and sends the same call again with the user's choice; a skip or free text is a refusal. The model never answers it, and where nobody can (a workflow, a scheduled run, a background sub-agent: `open_mcp_sessions(can_ask=False)`) the call is not made. For a personal `@gmail.com` account Google asks only for what reaches others or goes to the Trash: reads and drafts run. It comes on top of our own approval, so sending an email asks twice, once by us and once by Google.
 
-**Whose account. Google's `id_token` and Slack's `team` name who signed in; the page and the row show "maria@example.com · Read only". A permission the user unticked on Google's page fails the connection (`permissions_missing`) rather than leaving tools that fail one by one.
+**Whose account.** Google's `id_token` and Slack's `team` name who signed in; the page and the row show "maria@example.com · Read only". A permission the user unticked on Google's page fails the connection (`permissions_missing`) rather than leaving tools that fail one by one.
 
 **Our own app.** Google and Slack issue no client by themselves, so the platform needs an app there: `MCP_OAUTH_CLIENTS`, keys `google` (one app for all three) and `slack`. Without it the entry is `available: false`: its page shows the tools, the tab lists it under "Coming later", and adding it is a 422 `not_available`.
 
@@ -125,7 +125,7 @@ A connector is on or off, `user_mcp_servers.enabled`, and there is one switch fo
 
 ## Phase 5 — Disconnect
 
-Disconnect is the server's `DELETE`: the tokens are revoked at the provider (best effort), every stored secret, per-agent choice and the row are deleted, behind the fresh sign-in. Google revokes the user's whole grant to our app whichever token is sent, so while another Google connector of the same account is connected only our copy is deleted, and the last one revokes the grant (deleting the mAgenticX account always does). Slack's metadata names no revocation, so the profile does (`auth.revoke`).
+Disconnect is the server's `DELETE`: the tokens are revoked at the provider (best effort), every stored secret, per-agent choice and the row are deleted, behind the fresh sign-in. Google revokes the user's whole grant to our app whichever token is sent, so while another Google connector of the same account is connected only our copy is deleted, and the last one revokes the grant (deleting the mAgenticX account always does). Slack's metadata names no revocation, so the profile does (`revoke_url`).
 
 ---
 
@@ -145,9 +145,9 @@ Disconnect is the server's `DELETE`: the tokens are revoked at the provider (bes
 
 | Concept | File | What to look for |
 | --- | --- | --- |
-| The rule | [mcp_registry.py](../../magenticx/dialogue_bridge/engine/agents/mcp_registry.py), [connectors.ts](../../magenticx/agentic_ui/src/shared/lib/connectors.ts) | `is_connector`, `isConnector`, `isConnectorReady` |
+| The rule | [mcp_registry.py](../../magenticx/dialogue_bridge/engine/agents/mcp_registry.py), [connectors.ts](../../magenticx/agentic_ui/src/shared/lib/connectors.ts) | `is_connector`, `isConnector`, `isConnectorSignedIn` |
 | What every agent gets | [connectors.py](../../magenticx/dialogue_bridge/engine/agents/connectors.py) | `connector_tool_keys`, `switch_on` |
-| A chat whose tools changed | [stale_thinking.py](../../magenticx/agents/harness/middlewares/stale_thinking.py) | `StaleThinkingMiddleware`, `AnthropicProvider.stale_thinking_settings` |
+| A chat whose tools changed | [stale_thinking.py](../../magenticx/agents/harness/middlewares/stale_thinking.py), [anthropic.py](../../magenticx/agents/harness/models/providers/anthropic.py) | `StaleThinkingMiddleware`, `AnthropicProvider.stale_thinking_settings` |
 | A run's bundle | [mcp_access.py](../../magenticx/dialogue_bridge/engine/agents/mcp_access.py) | `build_bundle` |
 | Columns | migrations `0088_google_slack_connectors`, `0089_connector_tool_previews` | `mcp_catalogue_entries.connector`, `tools_preview` |
 | Reviewed profiles | [connector_profiles.py](../../magenticx/dialogue_bridge/engine/agents/connector_profiles.py) | `profile_of`, `ConnectorProfile.rule`, `levels_of`, `access_of`, `withheld_tools`, `is_available` |

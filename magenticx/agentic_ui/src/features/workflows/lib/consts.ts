@@ -16,7 +16,7 @@ export const DETAIL_TABS: ReadonlyArray<{ id: WorkflowDetailTab; label: Workflow
 ];
 
 /** Room kept round the graph when it is framed (px): clear of the corner buttons. */
-export const GRAPH_FIT_PADDING = 56;
+const GRAPH_FIT_PADDING = 56;
 
 /** The framing's room at the bottom (px): clear of the zoom pill in its corner (36px, 16px up) and a gap. */
 export const GRAPH_FIT_BOTTOM = 64;
@@ -32,7 +32,7 @@ export const CANVAS_MIN_WIDTH = 420;
  * Never framed smaller than this: a big graph overflows (and pans) rather
  * than shrinking its cards past reading.
  */
-export const GRAPH_FIT_MIN_ZOOM = 0.5;
+const GRAPH_FIT_MIN_ZOOM = 0.5;
 
 type FitPadding = `${number}px`;
 

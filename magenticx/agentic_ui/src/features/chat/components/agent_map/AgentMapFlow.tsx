@@ -310,7 +310,7 @@ function FlowTip({ anchor, content }: { anchor: DOMRect; content: FlowTipContent
 }
 
 
-export type AgentMapFlowProps = {
+type AgentMapFlowProps = {
   map: AgentMap;
   agentName: string;
   /** The answers shown (the latest ones; earlier ones behind "Show earlier"). */

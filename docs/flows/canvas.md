@@ -262,7 +262,7 @@ An Ask agent edit is an `edit_file`, not a new presentation, so the run-end capt
 
 ### The routing prompt
 
-`harness/prompt_engineering/prompts/documents_prompt.py` ("## Documents, Files and the Chat", after the platform verbs, only with a conversation) is the one statement of plan 44 §3's rule; the old "Make a file only when the user asks" bullet of the platform verbs moved into it. A named format (Word / Excel / PowerPoint / PDF) → that real file in the sandbox, with the platform skill when `/platform_skills/` is mounted, checked and presented (without a sandbox: say so and offer a canvas document); "a document / doc / draft / in a canvas" → a canvas `.md` in `/conversation/output/`, presented; anything else → the chat, never a file or a document on the agent's own initiative; editing a canvas document → a targeted `edit_file`, the user's edits kept, no re-presenting.
+`harness/prompt_engineering/prompts/documents_prompt.py` ("## Documents, Files and the Chat", after the platform verbs, only with a conversation) is the one statement of plan 44 §3's rule. A named format (Word / Excel / PowerPoint / PDF) → that real file in the sandbox, with the platform skill when `/platform_skills/` is mounted, checked and presented (without a sandbox: say so and offer a canvas document); "a document / doc / draft / in a canvas" → a canvas `.md` in `/conversation/output/`, presented; anything else → the chat, never a file or a document on the agent's own initiative; editing a canvas document → a targeted `edit_file`, the user's edits kept, no re-presenting.
 
 ### Ask agent in the canvas (the UI)
 
@@ -335,7 +335,7 @@ The user marks a passage and comments on it — a **thread** — and may reply u
 | --- | --- |
 | Owner check | `validate_userId` + `validate_convId` (someone else's conversation or a trial: 404, no upstream call); every agents-service statement filters on `user_id` and `conversation_id` |
 | CSRF | every write |
-| Rate limits | reads `DOCUMENT_READ` (120/60 s); writes their own `DOCUMENT_COMMENT` bucket, `DOCUMENT_COMMENT_RATE_LIMIT_MAX_ATTEMPTS` / `_WINDOW_SECONDS` (60/60 s) |
+| Rate limits | reads `document_read_rate_limit` (120/60 s); writes their own bucket, `document_comment_rate_limit`, `DOCUMENT_COMMENT_RATE_LIMIT_MAX_ATTEMPTS` / `_WINDOW_SECONDS` (60/60 s) |
 | Bounds | body 1–4000 characters (not blank), `quote` 1–2000, `prefix` / `suffix` ≤ 200, `resolutionNote` ≤ 1000 |
 | Limits | 200 threads per document (open or resolved), 50 replies per thread, checked under a per-document advisory lock |
 | 404 | the version (or the document) is not in the conversation — the foreign key to `conversation_file_versions`; the reply's thread or the comment id is not in it |
@@ -405,7 +405,7 @@ sequenceDiagram
 | Rule | Value |
 | --- | --- |
 | Owner check | `validate_userId` + `validate_convId` (someone else's conversation or a trial: 404, no upstream call) |
-| CSRF / rate limit | CSRF (a POST); `DOCUMENT_EXPORT` 10/60 s per user (`DOCUMENT_EXPORT_RATE_LIMIT_MAX_ATTEMPTS` / `_WINDOW_SECONDS`) |
+| CSRF / rate limit | CSRF (a POST); `document_export_rate_limit` 10/60 s per user (`DOCUMENT_EXPORT_RATE_LIMIT_MAX_ATTEMPTS` / `_WINDOW_SECONDS`) |
 | The command | `harness/conversions/commands.py`: string constants plus a value from a closed set (`docx` / `pdf`). The document reaches the box only as the content of `input/document.md`; its path, title and text never appear in the command (pinned by tests) |
 | docx | `pandoc --from=gfm --to=docx --reference-doc=/conversation/input/reference.docx --output=/conversation/output/document.docx /conversation/input/document.md` |
 | pdf | the same pandoc to `/tmp/document.docx`, then `soffice --headless --norestore --convert-to pdf --outdir /conversation/output /tmp/document.docx`, so the PDF is the only new output |
@@ -599,7 +599,7 @@ The agents service validates `comment_id` again (`harness/canvas/edit.py`, canon
 
 ### The comment tools
 
-`harness/tools/canvas_comments/` registers two native tools (`registry.py`, auto-attach, group **Canvas** in the builtin roster). There is **no resolve tool**: resolving a thread is the user's call.
+`harness/tools/canvas_comments/` registers three native tools (`registry.py`, auto-attach, group **Canvas** in the builtin roster). There is **no resolve tool**: resolving a thread is the user's call.
 
 | Tool | Args | Does |
 | --- | --- | --- |
@@ -638,8 +638,6 @@ Canvas note from the platform: The open comment threads on canvas documents foll
 The system prompt's documents section adds a **Comments on canvas documents** block when the tools are attached (`PromptContext.has_canvas_comments`, the same gate): a comment is the user's instruction on a passage; act on it and answer with `reply_to_comment`; the agent never resolves a thread — the user does, and there is no tool for it; use `add_comment` sparingly for an assumption or a question about one passage, quoting the words as they read — never to chat; at most 10 comment writes per turn.
 
 The UI refetches a document's comments when a run of the conversation ends, so the agent's replies and threads appear without a reload; they come back from the existing `GET …/documents/comments` with `author: "agent"`. `resolvedBy: "agent"` appears only on threads an agent resolved before it lost that tool; the schema still allows it, so they read as before.
-
----
 
 ---
 
@@ -748,7 +746,6 @@ Logs carry the decision and the outcome only (`canvas_suggestions_reviewed`, `ca
 - **The agent never resolves a comment thread** — it has no tool for it; the scoped instruction and the prompt tell it to reply and leave resolving to the user.
 - **The 10-write cap is per agent build** — a HITL `/resume` builds a fresh agent and so a fresh budget; the cap bounds a runaway loop, not a conversation. A failed write that reached the store still counts.
 - **`add_comment` records the agent's draft as a version** — it runs the run-end capture's step early for that one document (idempotent), so a quote from text written this run is in the latest version.
-- **A comment-started edit needs both services at v2** — a plain Ask agent edit keeps v1's run-context shape; the old agents service refuses the new `comment_id` key.
 
 ---
 

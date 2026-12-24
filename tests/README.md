@@ -4,12 +4,11 @@ This repository keeps tests in an outer-layer `tests/` tree, grouped by service.
 
 Current structure:
 
-- `tests/dialogue_bridge`
-- `tests/rag_service`
+- `tests/dialogue_bridge`: one folder per bridge domain (`account`, `agents`, `conversations`, `documents`, `inference`, `automation`, `core`); `core` also pins the compose files
+- `tests/integration`: multi-route bridge flows, run with the bridge suite
 - `tests/agents`
-- `tests/mcp_gateway`
-- `tests/agentic_ui`
-- `tests/integration`
+- `tests/rag_service`
+- `tests/agentic_ui`: Vitest suites plus static contract tests in pytest ([README](agentic_ui/README.md))
 
 Why this layout:
 
@@ -19,57 +18,41 @@ Why this layout:
 
 ## Setup
 
-Install the Python test dependencies with:
+One Python 3.12 virtual environment per service, as CI does, so the services' pins cannot mask each other (on Windows the interpreter is `.venv/<service>/Scripts/python`):
 
 ```bash
-python -m pip install -r tests/requirements.txt
-python -m pip install -r magenticx/dialogue_bridge/requirements.txt
-python -m pip install -r magenticx/rag_service/requirements.txt
-python -m pip install -r magenticx/agents/requirements.txt
+python -m venv .venv/dialogue_bridge
+.venv/dialogue_bridge/bin/python -m pip install -r tests/requirements.txt -r magenticx/dialogue_bridge/requirements.txt
 ```
+
+The same for `agents` and `rag_service`.
 
 ## Run
 
-Run all tests:
+From the repository root, each suite with its own environment:
 
 ```bash
-python -m pytest
+.venv/dialogue_bridge/bin/python -m pytest tests/dialogue_bridge tests/integration -q
+.venv/agents/bin/python -m pytest tests/agents -q
+.venv/rag_service/bin/python -m pytest tests/rag_service -q
 ```
 
-Run only the dialogue bridge tests:
+A single file:
 
 ```bash
-python -m pytest tests/dialogue_bridge -q
+.venv/dialogue_bridge/bin/python -m pytest tests/dialogue_bridge/conversations/test_conversations.py -q
 ```
 
-Run only the RAG service tests:
+The frontend, from `magenticx/agentic_ui`:
 
 ```bash
-python -m pytest tests/rag_service -q
-```
-
-Run only the agents service tests:
-
-```bash
-python -m pytest tests/agents -q
-```
-
-Run only backend integration flows:
-
-```bash
-python -m pytest tests/integration -q
-```
-
-Run a single test file:
-
-```bash
-python -m pytest tests/dialogue_bridge/conversations/test_conversations.py -q
+npm run typecheck && npm run lint:ceiling && npm run test
 ```
 
 ## Notes
 
 - `pytest.ini` stays at the repository root because it is project-level test runner configuration.
-- The current `dialogue_bridge` tests use an isolated async SQLite database and dependency overrides for auth/CSRF so they can validate API behavior without booting the full production stack.
-- `tests/rag_service` and `tests/agents` use service-specific import isolation so all suites can run in one pytest process without `main` / `schemas` / `utils` module collisions.
-- `tests/integration` covers multi-route backend flows using deterministic service doubles. Browser-level E2E tests should live under `tests/agentic_ui/e2e` when a browser runner is added.
-- Frontend coverage currently includes static contract tests for the Vite app/API layer plus normal `npm run lint` / `npm run build` checks.
+- The `dialogue_bridge` tests use an isolated async SQLite database and dependency overrides for auth/CSRF so they can validate API behavior without booting the full production stack.
+- Each service's `conftest.py` drops the other services' modules on import, since they share names such as `main`, `core` and `utils`.
+- `tests/integration` covers multi-route backend flows using deterministic service doubles.
+- `pytest.ini` fails any single test that runs longer than 60 s.

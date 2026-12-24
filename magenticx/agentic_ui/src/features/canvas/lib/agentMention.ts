@@ -16,7 +16,7 @@ export const AGENT_MENTION = "@agent";
 export const MENTION_TOKEN = "rounded-[5px] bg-primary/12 text-primary";
 
 /** What the agent is asked when the comment is only the token. */
-export const EMPTY_MENTION_INSTRUCTION = "Address this comment.";
+const EMPTY_MENTION_INSTRUCTION = "Address this comment.";
 
 /** `@agent` as a word: not after a word character or `@`, not before a word character. */
 const MENTION = /(?<![\w@])@agent(?![\w-])/gi;

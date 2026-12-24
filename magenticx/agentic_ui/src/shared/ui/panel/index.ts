@@ -10,8 +10,6 @@ export {
   PanelSection,
   Group,
   Row,
-  PanelFooter,
-  PanelColumns,
 } from "./layout";
 export { Stepper } from "./Stepper";
 export { Wizard } from "./Wizard";

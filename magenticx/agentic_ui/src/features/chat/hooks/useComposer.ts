@@ -4,15 +4,8 @@ import { createAttachmentHandlers } from "@/features/attachments/handlers/attach
 import { type DictationStatus } from "@/features/chat/components/ChatInputBar";
 import { useCenteredComposerLayout } from "@/features/chat/hooks/useChatEffects";
 import { createVoiceDictationHandlers } from "@/features/voice/handlers/voice";
-import type { CommandRef, ConversationDetail } from "@/shared/lib/types";
+import type { CommandRef, ConversationDetail, ToastFn } from "@/shared/lib/types";
 import { useWorkspaceStore } from "@/shared/stores/workspaceStore";
-
-type ToastFn = (opts: {
-  title: string;
-  description?: string;
-  variant?: string;
-  duration?: number;
-}) => void;
 
 type UseComposerOptions = {
   userId: string | null;

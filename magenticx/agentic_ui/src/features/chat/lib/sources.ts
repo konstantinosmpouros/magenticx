@@ -55,13 +55,13 @@ export function messageSources(message: MessageOut): Record<string, CitationSour
 }
 
 /** The sources a folded timeline gathered (live run or background task). */
-export function timelineSources(
+function timelineSources(
   timeline: Pick<RunTimeline, "sources"> | null | undefined,
 ): Record<string, CitationSource> {
   return timeline?.sources ?? {};
 }
 
-export type SourceRegistryInput = {
+type SourceRegistryInput = {
   durable?: readonly CitationSource[] | null;
   messages?: readonly MessageOut[] | null;
   /** Folded timelines whose sources count too: background tasks, then the live run. */

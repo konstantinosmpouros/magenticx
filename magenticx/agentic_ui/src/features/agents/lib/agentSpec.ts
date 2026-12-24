@@ -67,9 +67,6 @@ export const toSubagentName = (value: string): string =>
     .replace(/^-+/, "")
     .slice(0, 48);
 
-export const subagentPromptPath = (name: string) =>
-  `${SUBAGENT_DIR}/${slugify(name) || "subagent"}.md`;
-
 /**
  * A sub-agent's prompt file, named by its path of names
  * (`subagents/researcher--fact-checker.md`). A slug never holds `--`, so two

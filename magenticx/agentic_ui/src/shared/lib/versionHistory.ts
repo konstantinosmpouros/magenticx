@@ -40,7 +40,7 @@ export type GraphRow = {
   down: boolean;
 };
 
-export type VersionGraph = { rows: GraphRow[]; lanes: number };
+type VersionGraph = { rows: GraphRow[]; lanes: number };
 
 /**
  * The version a row leads down to: its `basedOn` while that is kept; a row

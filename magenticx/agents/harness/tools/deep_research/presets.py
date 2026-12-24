@@ -26,14 +26,13 @@ bookkeeping, bounded separately (:data:`MAX_TOTAL_CALLS_FACTOR`).
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Literal, get_args
+from typing import Literal
 
 from core.settings import settings
 from harness.middlewares.build_budget import BuildLimits
 
 Mode = Literal["research", "deep"]
 
-MODES: tuple[str, ...] = get_args(Mode)
 DEFAULT_MODE: Mode = "research"
 
 #: The command a run came from → its mode (the agent's own two commands).
@@ -103,7 +102,6 @@ __all__ = [
     "DEFAULT_MODE",
     "MAX_ASK_ROUNDS",
     "MAX_TOTAL_CALLS_FACTOR",
-    "MODES",
     "MODE_BY_COMMAND",
     "PRESETS",
     "TOTAL_CALLS_HEADROOM",

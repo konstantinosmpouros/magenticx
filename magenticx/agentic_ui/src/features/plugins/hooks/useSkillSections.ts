@@ -7,9 +7,9 @@ import { SKILL_SECTIONS } from "@/features/plugins/lib/groups";
 
 /** One Skills-tab section on the main view: its first rows and how many it holds. */
 /** A section's rows; its title is the "plugins" key `skillSections.<id>`, resolved at render. */
-export type SkillSectionRows = { id: SkillSection; skills: CatalogueSkill[]; total: number };
+type SkillSectionRows = { id: SkillSection; skills: CatalogueSkill[]; };
 
-export type SkillSectionsState = {
+type SkillSectionsState = {
   /** The sections that hold skills, in order; null while the first load runs. */
   sections: SkillSectionRows[] | null;
   error: string | null;
@@ -46,7 +46,6 @@ export function useSkillSections(enabled: boolean, rows: number): SkillSectionsS
           SKILL_SECTIONS.map((section, index) => ({
             ...section,
             skills: pages[index]!.results,
-            total: pages[index]!.total,
           })).filter((section) => section.skills.length > 0),
         );
         setError(null);

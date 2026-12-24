@@ -11,7 +11,7 @@ import { cn } from "@/shared/lib/utils";
 type Offset = { x: number; y: number };
 
 /** A shooting star from `from` (px, relative to where it lands) to its spot; the tail trails back along the path. */
-export function ShootingStar({ from, delay }: { from: Offset; delay: number }) {
+function ShootingStar({ from, delay }: { from: Offset; delay: number }) {
   const angle = (Math.atan2(from.y, from.x) * 180) / Math.PI;
   return (
     <motion.span

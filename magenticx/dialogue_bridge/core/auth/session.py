@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import asyncio
 import re
 import secrets
 from collections.abc import Iterable, Mapping
@@ -8,12 +7,11 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Optional
 
-import redis.asyncio as aioredis
 from redis.exceptions import RedisError
 from fastapi import Depends, HTTPException, Request, Response, status
 from core.logging import get_logger, set_context
 
-from core.cache import create_redis_client
+from core.cache import LazyRedis
 from core.settings import settings
 from core.auth.tokens import (
     ACCESS_TYPE,
@@ -30,7 +28,7 @@ logger = get_logger(__name__)
 _LOGOUT_KEY_PREFIX = "auth:logout:sid:"
 
 
-class LogoutDenylist:
+class LogoutDenylist(LazyRedis):
     """Redis-backed instant-logout list keyed by session id (``sid``).
 
     Stateless auth verifies a JWT by signature alone, so to make logout — and a
@@ -46,18 +44,6 @@ class LogoutDenylist:
     Postgres, read by the refresh path and copied back here by
     ``engine.account.session_revocations``.
     """
-
-    def __init__(self) -> None:
-        self._client: aioredis.Redis | None = None
-        self._lock = asyncio.Lock()
-
-    async def _get_client(self) -> aioredis.Redis:
-        if self._client is not None:
-            return self._client
-        async with self._lock:
-            if self._client is None:
-                self._client = create_redis_client()
-        return self._client
 
     async def revoke(self, sid: str, ttl_seconds: int) -> None:
         if not sid or ttl_seconds <= 0:
@@ -109,7 +95,7 @@ logout_denylist = LogoutDenylist()
 _REVOKE_ALL_KEY_PREFIX = "auth:revoke_all:user:"
 
 
-class SessionRevocation:
+class SessionRevocation(LazyRedis):
     """Redis-backed "log out of all devices", keyed by user id (``sub``).
 
     :class:`LogoutDenylist` retires one ``sid``. This retires **every** session a
@@ -133,18 +119,6 @@ class SessionRevocation:
     treating an unreadable cache as revoked, so an outage bounds a stolen token
     to its remaining access lifetime instead of granting it a renewable one.
     """
-
-    def __init__(self) -> None:
-        self._client: aioredis.Redis | None = None
-        self._lock = asyncio.Lock()
-
-    async def _get_client(self) -> aioredis.Redis:
-        if self._client is not None:
-            return self._client
-        async with self._lock:
-            if self._client is None:
-                self._client = create_redis_client()
-        return self._client
 
     async def revoke_all(self, user_id: str, at: datetime) -> None:
         """Publish the watermark. Best-effort — Postgres is the durable half."""
@@ -235,7 +209,7 @@ _REFRESH_CUR_PREFIX = "auth:refresh:cur:sid:"
 _REFRESH_USED_PREFIX = "auth:refresh:used:"
 
 
-class RefreshTokenGuard:
+class RefreshTokenGuard(LazyRedis):
     """Redis-backed refresh-token rotation + reuse detection.
 
     Every refresh rotates the refresh token (new ``jti``); this tracks the single
@@ -248,18 +222,6 @@ class RefreshTokenGuard:
     OPEN on a Redis error (same stance as the logout denylist) — it degrades to
     "no reuse detection", never to a lockout.
     """
-
-    def __init__(self) -> None:
-        self._client: aioredis.Redis | None = None
-        self._lock = asyncio.Lock()
-
-    async def _get_client(self) -> aioredis.Redis:
-        if self._client is not None:
-            return self._client
-        async with self._lock:
-            if self._client is None:
-                self._client = create_redis_client()
-        return self._client
 
     async def register(self, sid: str, jti: str, ttl_seconds: int) -> None:
         """Record ``jti`` as the current valid refresh token for ``sid`` (at login)."""
@@ -565,7 +527,7 @@ async def resolve_parked_refresh(token: str) -> AuthContext:
     )
 
 
-async def _resolve(request: Request, token: str | None, expected_type: str) -> AuthContext:
+async def _resolve(token: str | None, expected_type: str) -> AuthContext:
     if not token:
         raise SessionAuthenticationError("Missing token.")
     try:
@@ -601,7 +563,7 @@ def access_ttl_for_session(ctx: AuthContext) -> int:
 
 async def require_session(request: Request) -> AuthContext:
     try:
-        ctx = await _resolve(request, access_token_from_request(request), ACCESS_TYPE)
+        ctx = await _resolve(access_token_from_request(request), ACCESS_TYPE)
     except SessionAuthenticationError as exc:
         logger.warning("access_session_invalid", "Access session validation failed", error=str(exc), failure_reason="access_session_invalid")
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Authentication required.") from exc
@@ -680,7 +642,7 @@ async def require_bearer_refresh_session(request: Request) -> AuthContext:
 
 async def _require_refresh(request: Request, token: str | None) -> AuthContext:
     try:
-        ctx = await _resolve(request, token, REFRESH_TYPE)
+        ctx = await _resolve(token, REFRESH_TYPE)
     except SessionAuthenticationError as exc:
         logger.warning("refresh_session_invalid", "Refresh session validation failed", error=str(exc), failure_reason="refresh_session_invalid")
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Authentication required.") from exc

@@ -10,8 +10,7 @@
     "failedBody": "Vérifiez votre connexion et réessayez.",
     "searchPlaceholder": "Rechercher une langue…",
     "searchAria": "Rechercher une langue",
-    "noMatch": "Aucune langue ne correspond à « {{query}} ».",
-    "current": "Actuelle"
+    "noMatch": "Aucune langue ne correspond à « {{query}} »."
   },
   "editProfile": {
     "title": "Modifier le profil",
@@ -133,7 +132,6 @@
     "removeProviderBody": "Votre clé {{name}} est supprimée. Les agents et workflows qui utilisent ses modèles s’arrêtent jusqu’à ce que vous le reconfiguriez ou choisissiez d’autres modèles."
   },
   "searchModel": {
-    "providersLink": "Paramètres → Fournisseurs",
     "none": "Activez OpenAI ou Google dans <link>Paramètres → Fournisseurs</link> pour en choisir un.",
     "choose": "Choisissez un modèle pour activer la recherche dans les conversations.",
     "providerOff": "{{name}} est désactivé — activez-le dans <link>Paramètres → Fournisseurs</link>.",

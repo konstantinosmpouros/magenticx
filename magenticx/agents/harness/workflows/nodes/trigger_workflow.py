@@ -29,8 +29,6 @@ from pydantic import Field
 from harness.workflows.nodes.base import NodeConfig, NodeContext, NodeResult, WorkflowNode
 
 KIND = "trigger.workflow"
-#: When a source run fires the dependent.
-FIRE_ON = ("succeeded", "failed", "either")
 WORKFLOW_ID_PATTERN = r"^[A-Za-z0-9_-]{1,128}$"
 
 
@@ -91,4 +89,4 @@ class WorkflowTriggerNode(WorkflowNode):
         )
 
 
-__all__ = ["FIRE_ON", "KIND", "WorkflowTriggerConfig", "WorkflowTriggerNode"]
+__all__ = ["KIND", "WorkflowTriggerConfig", "WorkflowTriggerNode"]

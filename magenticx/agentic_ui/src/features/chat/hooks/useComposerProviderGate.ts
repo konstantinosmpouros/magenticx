@@ -9,7 +9,7 @@ import { choiceProviderBlock, describeProviderBlock, speechCapability } from "@/
 import { useProviderBlockStore } from "@/shared/stores/providerBlockStore";
 import type { ProviderBlockCopy, ProviderCapability } from "@/shared/lib/types";
 
-export type ComposerProviderGate = {
+type ComposerProviderGate = {
   /**
    * The banner's words when the next message cannot run, else null. Its
    * `action` is the hint every control that would start a run shows while

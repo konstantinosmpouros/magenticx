@@ -129,9 +129,8 @@ class BaseAgent:
         )
 
         # Configured tool selectors. Tools are declared per agent, not per request:
-        # a deep agent overrides these from its spec (see YamlDeepAgent), and the
-        # platform no longer accepts a per-request tool list. The base therefore
-        # seeds them empty instead of reading config["tools"].
+        # a deep agent overrides these from its spec (see YamlDeepAgent), so the
+        # base seeds them empty and never reads config["tools"].
         self.config_tools: Sequence[Mapping[str, Any]] = []
         self.config_tool_names: List[str] = []
 
@@ -353,11 +352,8 @@ class BaseAgent:
     def _validate_config(self, config: Mapping[str, Any]) -> Dict[str, Any]:
         """Validate and normalise a config mapping coming from the UI/backend.
 
-        Returns a new dict. It used to assign into ``config`` and hand the same
-        object back — which contradicts the ``Mapping`` in its own signature
-        (read-only), worked only because every caller happened to pass a
-        ``dict``, and silently mutated the caller's object on the way through.
-        A ``MappingProxyType`` would have raised ``TypeError``.
+        Returns a new dict: ``config`` is a read-only ``Mapping`` and stays the
+        caller's own.
         """
         normalised = dict(config)
 
@@ -403,9 +399,8 @@ class BaseAgent:
     # Build + streaming, shared by both agent families
     # ---------------------------------------------------------------------
     #: Prefix for this family's execution log events. Per-family because the
-    #: names are queried telemetry — ``deep_agent_execution_started`` and
-    #: ``langgraph_execution_started`` predate this shared implementation and
-    #: must keep their spellings.
+    #: names are queried telemetry: ``deep_agent_execution_started`` and
+    #: ``langgraph_execution_started`` must keep their spellings.
     _log_domain: str = "agent"
 
 

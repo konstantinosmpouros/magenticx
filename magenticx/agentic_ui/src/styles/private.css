@@ -82,8 +82,6 @@
 
   --chat-user: 266 32% 17%;
   --chat-user-foreground: 268 60% 96%;
-  --chat-agent: 266 30% 14%;
-  --chat-agent-foreground: 268 60% 96%;
 
   --gradient-card: linear-gradient(135deg, hsl(266 32% 12%) 0%, hsl(266 32% 15%) 100%);
   --gradient-primary: linear-gradient(135deg, hsl(248 85% 66%) 0%, hsl(265 92% 70%) 55%, hsl(292 90% 74%) 100%);

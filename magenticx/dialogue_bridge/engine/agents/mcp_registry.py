@@ -127,12 +127,6 @@ def oauth_purpose(server_id: str, name: str) -> str:
     return f"{SCOPE}:{server_id}:{name}"
 
 
-def owner_of_purpose(purpose: str) -> str | None:
-    """The server id a ``mcp_server:`` purpose belongs to."""
-    parts = purpose.split(":", 2)
-    return parts[1] if len(parts) == 3 and parts[0] == SCOPE else None
-
-
 # ---------------------------------------------------------------------------
 # Reads
 # ---------------------------------------------------------------------------
@@ -394,7 +388,6 @@ __all__ = [
     "iso",
     "not_found",
     "oauth_purpose",
-    "owner_of_purpose",
     "pending_change",
     "prune_disabled",
     "record_probe",

@@ -79,7 +79,6 @@ function CopyableContentBox({
 }: {
   content: string;
   children: React.ReactNode;
-  tone?: "body" | "code";
   size?: "sm" | "md" | "lg" | "xl";
 }) {
   const { t } = useTranslation("chat");
@@ -258,7 +257,7 @@ function ToolCallItem({
                 </span>
               </DisclosureButton>
               <Reveal open={argsExpanded}>
-                <CopyableContentBox content={toolCall.args} tone="code" size="sm">
+                <CopyableContentBox content={toolCall.args} size="sm">
                   <pre className="whitespace-pre-wrap [overflow-wrap:anywhere] font-mono text-[11px] leading-6 text-zinc-100">
                     {toolCall.args}
                   </pre>
@@ -280,7 +279,7 @@ function ToolCallItem({
                 </span>
               </DisclosureButton>
               <Reveal open={resultExpanded}>
-                <CopyableContentBox content={toolCall.result} tone="code" size="md">
+                <CopyableContentBox content={toolCall.result} size="md">
                   <pre className="whitespace-pre-wrap [overflow-wrap:anywhere] font-mono text-[11px] leading-6 text-zinc-100">
                     {toolCall.result}
                   </pre>
@@ -308,7 +307,7 @@ function formatSubagentDuration(startedAt?: number, endedAt?: number): string | 
 
 const normalizeName = (value: string) => value.toLowerCase().replace(/[-_\s]+/g, "");
 
-export type SubagentCardProps = {
+type SubagentCardProps = {
   subagent: SubagentItem;
   index?: number;
   /** Where it is in its work (`subagentRunStatus`); no chip and no ring when absent. */

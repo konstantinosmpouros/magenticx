@@ -29,7 +29,7 @@ import { agentsT, type AgentsT } from "./i18n";
 export type McpPicks = Readonly<Record<string, boolean>>;
 
 /** An MCP tool's key in the agent's tool rows and prefs: `server_id/tool_name`. */
-export const mcpToolKey = (serverId: string, toolName: string): string => `${serverId}/${toolName}`;
+const mcpToolKey = (serverId: string, toolName: string): string => `${serverId}/${toolName}`;
 
 /** The saved agent's MCP tools that are on now (empty for a new agent). */
 export function enabledBaseline(liveRows: AgentToolRow[] | null): Map<string, boolean> {
@@ -41,7 +41,7 @@ export function enabledBaseline(liveRows: AgentToolRow[] | null): Map<string, bo
 }
 
 /** Whether a tool is on for the agent: the user's pick, else the baseline, else off. */
-export const isMcpToolOn = (key: string, picks: McpPicks, baseline: ReadonlyMap<string, boolean>): boolean =>
+const isMcpToolOn = (key: string, picks: McpPicks, baseline: ReadonlyMap<string, boolean>): boolean =>
   picks[key] ?? baseline.get(key) ?? false;
 
 /**

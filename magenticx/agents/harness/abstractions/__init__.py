@@ -12,7 +12,7 @@ checkpointing, filesystem, tools):
   that makes an agent *configurable* rather than coded.
 * :class:`YamlDeepAgent` — one generic deep agent driven entirely by an
   ``AgentSpec``, so a folder of config is a working agent.
-* the user-agent authoring surface (``validate_write`` / ``write_user_agent`` /
+* the user-agent authoring surface (``write_user_agent`` /
   ``list_user_agents`` / ``get_user_agent`` / ``delete_user_agent``) — the same
   spec, authored per user through the builder UI.
 
@@ -30,7 +30,6 @@ from harness.abstractions.user_agents import (
     delete_user_agent,
     get_user_agent,
     list_user_agents,
-    validate_write,
     write_user_agent,
 )
 
@@ -48,6 +47,5 @@ __all__ = [
     "delete_user_agent",
     "get_user_agent",
     "list_user_agents",
-    "validate_write",
     "write_user_agent",
 ]

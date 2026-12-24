@@ -8,7 +8,7 @@
  * so the request is both kept (taken by a canvas that mounts for that path)
  * and announced (heard by one already open). Whoever handles it first clears it.
  */
-export interface CanvasThreadRequest {
+interface CanvasThreadRequest {
   path: string;
   /** The comment thread to open. */
   commentId: string;

@@ -26,7 +26,7 @@ import {
 import { createJavaScriptRegexEngine } from "shiki/engine/javascript";
 
 /** The themes every code view uses: light, plus the dark one read through `--shiki-dark`. */
-export const CODE_THEMES = { light: "github-light", dark: "github-dark" } as const;
+const CODE_THEMES = { light: "github-light", dark: "github-dark" } as const;
 
 /** A highlighted text: lines of tokens plus the theme's own foreground and background. */
 export interface TokenizedCode {
@@ -62,7 +62,7 @@ function getHighlighter(): Promise<Highlighter> {
 }
 
 /** Whether shiki ships a grammar for `language` (its names and aliases). */
-export function isSupportedLanguage(language: string | undefined): language is BundledLanguage {
+function isSupportedLanguage(language: string | undefined): language is BundledLanguage {
   return (
     language !== undefined && Object.prototype.hasOwnProperty.call(bundledLanguages, language)
   );

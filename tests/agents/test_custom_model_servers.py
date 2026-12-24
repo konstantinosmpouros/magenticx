@@ -17,7 +17,6 @@ import pytest
 from pydantic import ValidationError
 
 CUSTOM = "endpoint:custom-0123456789abcdef"
-OTHER = "endpoint:custom-fedcba9876543210"
 BASE = "https://llm.example.com/v1"
 KEYS_HEADER = "X-Provider-Credentials"
 ENDPOINTS_HEADER = "X-Provider-Endpoints"

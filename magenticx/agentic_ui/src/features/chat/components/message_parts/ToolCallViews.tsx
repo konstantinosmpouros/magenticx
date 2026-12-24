@@ -125,7 +125,7 @@ const Preparing = () => {
   );
 };
 
-export type ToolStepBodyProps = {
+type ToolStepBodyProps = {
   tool: TimelineToolExecution;
   args: unknown;
   /** While the arguments stream: the string values written so far (`partialToolArgs`). */

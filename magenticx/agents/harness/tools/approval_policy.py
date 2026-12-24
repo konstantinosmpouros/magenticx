@@ -105,9 +105,6 @@ class ApprovalMode(str, Enum):
         return None
 
 
-#: Modes in which the person's per-tool "Ask first" gates count: only "ask for selected tools".
-GATED_MODES = frozenset({ApprovalMode.ASK_SELECTED})
-
 #: Categories that ask in ``ask_changes``.
 _CHANGES = frozenset({ToolCategory.CHANGE, ToolCategory.DESTRUCTIVE, ToolCategory.EXECUTE})
 
@@ -401,7 +398,6 @@ class ApprovalModeMiddleware(AgentMiddleware):
 
 
 __all__ = [
-    "GATED_MODES",
     "SNAPSHOT_KEY",
     "ApprovalMode",
     "ApprovalModeMiddleware",

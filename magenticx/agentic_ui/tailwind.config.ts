@@ -6,12 +6,7 @@ export default {
 	// `hover:` only on devices that can hover: on a touch screen a tap would
 	// otherwise leave the button painted "hovered" until the next tap elsewhere.
 	future: { hoverOnlyWhenSupported: true },
-content: [
-		"./pages/**/*.{ts,tsx}",
-		"./components/**/*.{ts,tsx}",
-		"./app/**/*.{ts,tsx}",
-		"./src/**/*.{ts,tsx}",
-	],
+	content: ["./src/**/*.{ts,tsx}"],
 	prefix: "",
 	theme: {
     	container: {
@@ -28,11 +23,9 @@ content: [
     		opacity: {
     			'8': '0.08',
     			'12': '0.12',
-    			'18': '0.18',
     			'24': '0.24',
     			'48': '0.48',
     			'62': '0.62',
-    			'78': '0.78',
     			'88': '0.88',
     			'92': '0.92'
     		},
@@ -45,8 +38,7 @@ content: [
     			foreground: 'hsl(var(--foreground))',
     			primary: {
     				DEFAULT: 'hsl(var(--primary))',
-    				foreground: 'hsl(var(--primary-foreground))',
-    				glow: 'hsl(var(--primary-glow))'
+    				foreground: 'hsl(var(--primary-foreground))'
     			},
     			secondary: {
     				DEFAULT: 'hsl(var(--secondary))',
@@ -120,9 +112,7 @@ content: [
     			},
     			chat: {
     				user: 'hsl(var(--chat-user))',
-    				'user-foreground': 'hsl(var(--chat-user-foreground))',
-    				agent: 'hsl(var(--chat-agent))',
-    				'agent-foreground': 'hsl(var(--chat-agent-foreground))'
+    				'user-foreground': 'hsl(var(--chat-user-foreground))'
     			},
     			sidebar: {
     				DEFAULT: 'hsl(var(--sidebar-background))',
@@ -142,15 +132,11 @@ content: [
     		},
     		backgroundImage: {
     			'gradient-card': 'var(--gradient-card)',
-    			'gradient-primary': 'var(--gradient-primary)',
     		},
     		boxShadow: {
     			elegant: 'var(--shadow-elegant)',
     			soft: 'var(--shadow-soft)',
     			card: 'var(--shadow-card)'
-    		},
-    		transitionTimingFunction: {
-    			smooth: 'var(--transition-smooth)'
     		},
     		keyframes: {
     			// The sidebar's labels and chat list as the rail opens: they wait for the
@@ -196,16 +182,6 @@ content: [
     					transform: 'translateY(0)'
     				}
     			},
-    			'pulse-scale': {
-    				'0%, 100%': {
-    					opacity: '1',
-    					transform: 'scale(1)'
-    				},
-    				'50%': {
-    					opacity: '.9',
-    					transform: 'scale(1.35)'
-    				}
-    			},
     			'star-movement-bottom': {
     				'0%': {
     					transform: 'translate(0%, 0%)',
@@ -248,7 +224,6 @@ content: [
     			// Message rows: a gentle, steady rise that decelerates to a settle, tuned to
     			// feel coordinated with the ~420ms scroll-anchor glide rather than a fast pop.
     			'message-in': 'message-in 0.32s cubic-bezier(0.22, 1, 0.36, 1)',
-    			'pulse-scale': 'pulse-scale 1.3s ease-in-out infinite',
     			'star-movement-bottom': 'star-movement-bottom linear infinite alternate',
     			'star-movement-top': 'star-movement-top linear infinite alternate'
     		}

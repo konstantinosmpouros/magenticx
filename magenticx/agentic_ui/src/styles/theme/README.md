@@ -6,12 +6,11 @@ colors, so changing a palette or adding a theme only touches these files.
 
 | File | Holds |
 |---|---|
-| `palette.css` | The six palettes, four swatches each (`--daylight-1` ... `--citrus-4`), and the shared ink. |
-| `light.css` | The tokens every light theme shares, written in terms of each theme's roles. |
+| `palette.css` | The six palettes, four swatches each (`--daylight-1` ... `--citrus-4`), and the shared ink. Carbon has none: it takes Obsidian's. |
+| `light.css` | The tokens every light theme shares, written in terms of each theme's roles, and the file marks (`--file-word`, `--file-pdf`, `--file-mark-fg`, ...): the colours Word, PDF and other files are known by, for `FileTypeIcon`; the same in every light theme. |
 | `daylight.css`, `aurora.css`, `sunset.css`, `sage.css`, `citrus.css` | One light theme each: only its roles (primary, glow, gradient, surface tint, orb halo). Daylight is also the default (`:root`). |
-| `light.css` / `obsidian.css` (file marks) | `--file-word`, `--file-pdf`, `--file-mark-fg`: the colours Word and PDF files are known by, for `FileTypeIcon`; the same in every light theme. |
 | `carbon.css` | The second dark theme: Obsidian's tokens (it carries the `dark` class) with lighter neutral greys, Claude-like, and its own `--app-frame`. Imported after `obsidian.css`. |
-| `obsidian.css` | The dark theme (Midnight's violet, glows and orb on true black and grey surfaces; it replaced Midnight), in full; also the always-dark scope (`.dark`). |
+| `obsidian.css` | The dark theme (Midnight's violet, glows and orb on true black and grey surfaces), in full; also the always-dark scope (`.dark`). |
 | `themes.ts` | The list of themes (id, label, tagline, light or dark, picker colors, optional `orb` and `mark`), the logo's two inks (`BRAND_LOGOS`), `themeFor`, `brandLogoFor`, `orbFor`, `markFor`. |
 
 ## Swatches and the primary color
@@ -48,14 +47,16 @@ Each theme file says which swatch it uses and why. The orb's halo uses
 
 ## Adding a palette
 
-1. Add its four swatches to `palette.css` (`--<id>-1` ... `--<id>-4`; the
-   picker card reads them).
+1. Add its four swatches to `palette.css` (`--<id>-1` ... `--<id>-4`; its card in
+   Settings reads the first and third).
 2. A light theme: copy `aurora.css` to `<id>.css` and set its roles and its
    `--orb-glow-*`. A dark theme: copy `obsidian.css` and set its tokens.
 3. Import it in `src/index.css`, with the other themes (before `obsidian.css`).
 4. Add it to `THEMES` in `themes.ts` (label, tagline, mode, preview colors,
    and its `orb` and `mark` artwork — see below).
-   Settings → General lists it from there.
+   Settings → General lists it from there; its name and words go in the `settings`
+   catalogue (`general.themes.<id>`) in every language, the English ones here being
+   the fallback.
 5. Add its id to `THEMES` in `public/theme-init.js`, and to `DARK_THEMES` there
    if it is dark.
 

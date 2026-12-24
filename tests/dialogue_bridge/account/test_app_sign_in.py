@@ -14,7 +14,6 @@ import json
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
-from pydantic import ValidationError
 from sqlalchemy import update
 
 import core.auth.app_sign_in as app_codes

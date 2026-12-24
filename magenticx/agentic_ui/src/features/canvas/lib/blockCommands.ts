@@ -387,7 +387,7 @@ export function insertCanvasTable(editor: SlateEditor, rows = 3, cols = 3): void
 }
 
 /** The top-level index of the table holding the caret, if any. */
-export function tableAtSelection(editor: SlateEditor): number | null {
+function tableAtSelection(editor: SlateEditor): number | null {
   const entry = editor.api.above({ match: { type: KEYS.table } });
   return entry ? entry[1][0] : null;
 }

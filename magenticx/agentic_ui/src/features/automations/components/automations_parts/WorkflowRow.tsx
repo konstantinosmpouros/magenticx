@@ -32,7 +32,7 @@ import { automationKind } from "@/features/automations/lib/kinds";
 import { workflowRowMeta, workflowRunStatus } from "@/features/automations/lib/rows";
 import { hasUnpublishedChanges } from "@/features/workflows/lib/drafts";
 
-export type WorkflowRowProps = {
+type WorkflowRowProps = {
   item: WorkflowAutomationItem;
   now: Date;
   index: number;

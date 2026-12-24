@@ -444,7 +444,6 @@ def _file_issues(files: List[AgentFile]) -> Tuple[Dict[str, bytes], List[AgentIs
 
 
 def validate_definition(
-    user_id: str,
     payload_spec: Dict[str, Any],
     files: List[AgentFile],
     *,
@@ -545,29 +544,6 @@ def definition_texts(files: List[AgentFile]) -> Dict[str, str]:
 def errors_of(issues: List[AgentIssue]) -> List[str]:
     """The messages of the issues that block a save."""
     return [i.message for i in issues if i.severity == "error"]
-
-
-def validate_write(
-    user_id: str,
-    payload_spec: Dict[str, Any],
-    files: List[AgentFile],
-    *,
-    reserved_slugs: frozenset[str],
-    known_skills: frozenset[str],
-    existing_slug: Optional[str] = None,
-) -> Tuple[Optional[AgentSpec], List[str]]:
-    """:func:`validate_definition` with the blocking messages only, for callers
-    that predate issues."""
-    spec, issues = validate_definition(
-        user_id,
-        payload_spec,
-        files,
-        reserved_slugs=reserved_slugs,
-        known_skills=known_skills,
-        existing_slug=existing_slug,
-        mcp_enabled=True,
-    )
-    return spec, errors_of(issues)
 
 
 # ---------------------------------------------------------------------------
@@ -932,7 +908,6 @@ __all__ = [
     "render_agent_yaml",
     "slugify",
     "validate_definition",
-    "validate_write",
     "walk_indexed",
     "write_user_agent",
 ]

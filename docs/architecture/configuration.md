@@ -1,6 +1,6 @@
 # Configuration — Every Environment Variable, Per Service
 
-Each Python service is configured entirely through environment variables read by **Pydantic `BaseSettings`** classes in its `core/settings.py`; the infrastructure services (Postgres, Redis, Chroma, nginx, the `mcp_gateway` egress proxy) are configured by image env vars, command flags or a baked-in config file. The sibling projects — the sandbox runner and the monitoring stack — are configured in their own repositories. This document is the exhaustive reference for *how much you can tune each service without touching code* — every var, its default, and what it does. For the inverse — the short list of *what each service cannot boot without* — see its companion, [service-startup.md](service-startup.md). Defaults shown are the **in-code defaults**; the production compose overrides only a handful (mostly URLs, TLS paths, `LOG_FORMAT=json`, and `*_FILE` secret pointers). Settings are **case-insensitive**, load from `magenticx/.env` in local dev, and ignore unknown vars (`extra="ignore"`). Anything backed by a secret follows the `<NAME>_FILE` indirection documented in [secrets.md](secrets.md).
+Each Python service is configured entirely through environment variables read by **Pydantic `BaseSettings`** classes in its `core/settings.py`; the infrastructure services (Postgres, Redis, Chroma, nginx, the `mcp_gateway` egress proxy) are configured by image env vars, command flags or a baked-in config file. The sibling projects — the sandbox runner, Langfuse and the monitoring stack — are configured in their own repositories. This document is the exhaustive reference for *how much you can tune each service without touching code* — every var, its default, and what it does. For the inverse — the short list of *what each service cannot boot without* — see its companion, [service-startup.md](service-startup.md). Defaults shown are the **in-code defaults**; the production compose overrides only a handful (mostly URLs, TLS paths, `LOG_FORMAT=json`, and `*_FILE` secret pointers). Settings are **case-insensitive**, load from `magenticx/.env` in local dev, and ignore unknown vars (`extra="ignore"`). Anything backed by a secret follows the `<NAME>_FILE` indirection documented in [secrets.md](secrets.md).
 
 ---
 
@@ -27,7 +27,7 @@ flowchart LR
 
 ## dialogue_bridge
 
-The BFF. The richest configuration surface — 21 settings groups.
+The BFF, and the richest configuration surface.
 
 ### App & lifecycle
 
@@ -42,8 +42,8 @@ The BFF. The richest configuration surface — 21 settings groups.
 
 | Env var | Default | What it does |
 | --- | --- | --- |
-| `DATABASE_URL` | — | `postgresql+asyncpg://…` URL. Password may be omitted and spliced in from the secret. The user is the bridge's own role `bridge_app` (made by [`setup`](#setup-one-shot-job)): locally now, on Dennis from per-service DB roles R2 (until then `admin`). |
-| `DATABASE_PASSWORD_FILE` | (secret) | File-backed DB password, spliced into a password-less `DATABASE_URL`. An inline password in the URL always wins (local dev: `bridge_app:${BRIDGE_DB_PASSWORD}`). On Dennis `postgres_password` until R2, then `bridge_db_password`. |
+| `DATABASE_URL` | — | `postgresql+asyncpg://…` URL. Password may be omitted and spliced in from the secret. The user is the bridge's own role `bridge_app` (made by [`setup`](#setup-one-shot-job)), locally and on Dennis. |
+| `DATABASE_PASSWORD_FILE` | (secret) | File-backed DB password, spliced into a password-less `DATABASE_URL`. An inline password in the URL always wins (local dev: `bridge_app:${BRIDGE_DB_PASSWORD}`). On Dennis the `bridge_db_password` secret. |
 | `DATABASE_ECHO` | `false` | SQLAlchemy statement echo. |
 | `DATABASE_POOL_PRE_PING` | `true` | Validate pooled connections before use. |
 | `DATABASE_POOL_RECYCLE` | `1800` | Recycle connections older than N seconds. |
@@ -60,6 +60,7 @@ The BFF. The richest configuration surface — 21 settings groups.
 | `SESSION_COOKIE_NAME` | auto | Access-cookie name; defaults to `__Host-mx_session` (host-locked) or `mx_session`. |
 | `SESSION_REFRESH_COOKIE_NAME` | auto | Refresh-cookie name; `__Host-mx_refresh` / `mx_refresh`. |
 | `SESSION_CSRF_COOKIE_NAME` | auto | CSRF-cookie name; `__Host-mx_csrf` / `mx_csrf`. |
+| `SESSION_OIDC_BINDING_COOKIE_NAME` | auto | Name of the cookie that ties a sign-in to the browser that started it (login-CSRF defence); same `__Host-` rule. |
 | `SESSION_CSRF_HEADER_NAME` | `X-CSRF-Token` | Header the SPA echoes the CSRF token in. |
 | `SESSION_TOKEN_SECRET` | (secret) | General-purpose HMAC key (DOCX-preview tokens). Required outside dev/test; dev generates a random one. |
 
@@ -74,7 +75,7 @@ Who signs session JWTs and which public keys verify them. Production signs with 
 | `SESSION_SIGNING_KEYS` | `None` | `kid:key_version,…` — the HSM key versions the bridge may sign with: the key version OCID on `oci`, the full versioned Key Vault key URL on `azure` (`100:https://<vault>.vault.azure.net/keys/<name>/<version>`, split at the first colon). Must include the active kid. Required for `oci` and `azure`. |
 | `SESSION_SIGNING_LEGACY_KIDS` | `None` | Comma list of **verify-only** kids: public keys of a retired signing key whose private half is no longer reachable, so tokens it signed keep verifying until they age out. Each needs its `<kid>.pem`; none may be the active kid or a `SESSION_SIGNING_KEYS` kid. Unset on Dennis — its last use, the pre-plan-29 key `1`, was removed on 2026-10-10. |
 | `SESSION_SIGNING_PUBLIC_KEYS_DIR` | `/app/signing_keys` | Directory of `<kid>.pem` public keys; every accepted kid needs one. Bind-mounted on Dennis from `/opt/magenticx/dialogue_bridge/signing_keys/`. |
-| `SESSION_SIGNING_PRIVATE_KEY_FILE` | (secret) | `file` backend only: the unencrypted PEM private key. |
+| `SESSION_SIGNING_PRIVATE_KEY` / `SESSION_SIGNING_PRIVATE_KEY_FILE` | (secret) | `file` backend only: the unencrypted PEM private key (in `.env` one line, `\n` for the line breaks). |
 | `OCI_KMS_CRYPTO_ENDPOINT` | `None` | The crypto endpoint of the OCI KMS "vault" holding the key (`https://…-crypto.kms.<region>.oraclecloud.com`). Must be `https://`. OCI calls a KMS key container a *vault* — unrelated to the HashiCorp Vault this platform no longer uses. |
 | `OCI_KMS_KEY_ID` | `None` | OCID of the HSM signing key. |
 | `OCI_USER_OCID` / `OCI_TENANCY_OCID` / `OCI_API_KEY_FINGERPRINT` / `OCI_REGION` | `None` | Identity of the dedicated signing principal. |
@@ -108,11 +109,11 @@ Who signs session JWTs and which public keys verify them. Production signs with 
 
 | Env var | Default | What it does |
 | --- | --- | --- |
-| `IDENTITY_PROVIDERS` | `entra` | Comma-separated provider ids, in login-button order; the first is the default (a sign-in that names none). Ids match `^[a-z][a-z0-9_]{0,31}$`, at most 8, no duplicates — anything else refuses to start. Replaces `IDENTITY_PROVIDER` (plan 55). |
-| `LOGIN_POST_REDIRECT` | `/` | SPA path to land on after a successful sign-in. Was `ENTRA_POST_LOGIN_REDIRECT`. |
-| `LOGIN_WELCOME_REDIRECT` | `/login?welcome=1` | SPA path a brand-new account lands on after the sign-in that created it (the first-visit welcome, plan 49). Re-authentication, step-up and "add another account" keep their own landings. Was `ENTRA_WELCOME_REDIRECT`. |
+| `IDENTITY_PROVIDERS` | `entra` | Comma-separated provider ids, in login-button order; the first is the default (a sign-in that names none). Ids match `^[a-z][a-z0-9_]{0,31}$`, at most 8, no duplicates — anything else refuses to start. Dennis sets `entra,oracle`. |
+| `LOGIN_POST_REDIRECT` | `/` | SPA path to land on after a successful sign-in. |
+| `LOGIN_WELCOME_REDIRECT` | `/login?welcome=1` | SPA path a brand-new account lands on after the sign-in that created it (the first-visit welcome, plan 49). Re-authentication, step-up and "add another account" keep their own landings. |
 | `APP_SIGN_IN_RETURNS` | development/test: `dev=magenticx-dev://sign-in`, `expo-go=exp://127.0.0.1:8081/--/sign-in`, `web=http://localhost:8081/sign-in`; anywhere else: empty | Where the browser is sent to open the **mobile app** after an app sign-in, as `name=address` pairs (CSV). The app names its entry and never brings an address. Empty = app sign-in is off. Outside development/test only `https` on public hosts (a verified app link): any app can claim a custom scheme, so one there stops the bridge from starting. |
-| `LOGIN_ERROR_REDIRECT` | `/login` | SPA path (with an `?sso=<reason>` query) to bounce to when sign-in is denied/fails. Was `ENTRA_LOGIN_ERROR_REDIRECT`. |
+| `LOGIN_ERROR_REDIRECT` | `/login` | SPA path (with an `?sso=<reason>` query) to bounce to when sign-in is denied/fails. |
 
 #### Microsoft Entra ID (`EntraSettings`, provider id `entra`)
 
@@ -168,7 +169,8 @@ Required: `OIDC_ISSUER` + `OIDC_CLIENT_ID` + `OIDC_CLIENT_SECRET` for `oidc`; fo
 | `INFERENCE_QUEUE_MAX_MESSAGES` | `5` | Composer queue: the most messages a conversation holds while an answer runs (1–20). One more queued send is a 409 and its text stays in the composer. |
 | `INFERENCE_STEER_DOORBELL_TTL_SECONDS` | `86400` | Steering: the longest the Redis doorbell `run:{id}:steer` outlives a run that never cleared it (60 s – 7 days). Only a cap — a claim, the run-end send or a cancel clears it. |
 | `INFERENCE_SSE_HEARTBEAT_SECONDS` | `15.0` | A run's SSE stream sends a `: ping` comment after this long without a frame, so idle proxies (Cloudflare ~100 s) keep it open (1–60). |
-| `AUTH_RATE_LIMIT_MAX_ATTEMPTS` | `15` | Login attempts per window (per resolved client IP). Covers `POST /login` (including `?park=true`, the add-account path) and `GET /oidc/login`, so a single user adding an account spends more than one attempt; shared NAT/proxy egress IPs spend several. |
+| `INFERENCE_BATCH_HITL_RESUME` | `true` | Several approvals pending at once and answered together go to the agents service in one resume. `false`: one resume per decision, in order (slower, nothing lost). |
+| `AUTH_RATE_LIMIT_MAX_ATTEMPTS` | `15` | Started sign-ins per window (per resolved client IP): `GET /oidc/login`, adding an account (`?park=true`) and a fresh sign-in for secrets included. People behind one NAT share the budget. |
 | `AUTH_RATE_LIMIT_WINDOW_SECONDS` | `60` | Auth rate-limit window. |
 | `INFERENCE_RATE_LIMIT_MAX_ATTEMPTS` | `10` | Inference starts per window (per user). |
 | `INFERENCE_RATE_LIMIT_WINDOW_SECONDS` | `60` | Inference rate-limit window. |
@@ -219,18 +221,21 @@ Required: `OIDC_ISSUER` + `OIDC_CLIENT_ID` + `OIDC_CLIENT_SECRET` for `oidc`; fo
 | `USAGE_ANALYTICS_RATE_LIMIT_MAX_ATTEMPTS` / `_WINDOW_SECONDS` | `60` / `60` | Every Settings → Usage read (plan 33), per user, after auth. Generous for browsing; one conversation's page can count older answers from their event logs. |
 | `FILES_LIST_RATE_LIMIT_MAX_ATTEMPTS` / `_WINDOW_SECONDS` | `120` / `60` | The Artifacts page's file listing (`GET /v1/attachments/files/{user_id}`, plan 44), per user, after auth. Metadata only, but each page (search, filters, load more) joins across all of the user's files. |
 | `REFRESH_RATE_LIMIT_MAX_ATTEMPTS` / `_WINDOW_SECONDS` | `10` / `60` | Session refresh (OCI KMS mint) per client IP. |
-| `STREAM_CONNECT_RATE_LIMIT_MAX_ATTEMPTS` / `_WINDOW_SECONDS` | `20` / `60` | Connects to the live SSE streams per user — the run stream, the conversation channel and the task drill-down share one budget (`stream_connect_rate_limit`, `429`). Replaces `WS_CONNECT_RATE_LIMIT_*`. |
+| `STREAM_CONNECT_RATE_LIMIT_MAX_ATTEMPTS` / `_WINDOW_SECONDS` | `20` / `60` | Connects to the live SSE streams per user — the run stream, the conversation channel and the task drill-down share one budget (`stream_connect_rate_limit`, `429`). |
 | `MCP_READ_RATE_LIMIT_MAX_ATTEMPTS` / `_WINDOW_SECONDS` | `60` / `60` | Plugins MCP servers (plan 46), per user: the server list and the `mcp.json` view. |
 | `MCP_ADD_RATE_LIMIT_MAX_ATTEMPTS` / `_WINDOW_SECONDS` | `20` / `3600` | Adding an MCP server (`POST …/mcp-servers` and the catalogue shortcut `PUT …/mcp-servers/{id}`), per user — each may test a server or save a secret. |
 | `MCP_UPDATE_RATE_LIMIT_MAX_ATTEMPTS` / `_WINDOW_SECONDS` | `60` / `3600` | Changing a server (`PATCH`), per user. |
 | `MCP_REMOVE_RATE_LIMIT_MAX_ATTEMPTS` / `_WINDOW_SECONDS` | `20` / `3600` | Removing a server (`DELETE`), per user. |
 | `MCP_TEST_RATE_LIMIT_MAX_ATTEMPTS` / `_WINDOW_SECONDS` | `10` / `60` | Connection tests (unsaved form or saved server), per user — each is an outbound call through `mcp_gateway`. |
 | `MCP_TEST_HOURLY_RATE_LIMIT_MAX_ATTEMPTS` | `60` | The same tests' hourly ceiling (window fixed at 3600 s). |
+| `MCP_WARM_RATE_LIMIT_MAX_ATTEMPTS` / `_WINDOW_SECONDS` | `10` / `60` | Opening the user's MCP sessions ahead of a run (`POST /v1/inference/runs/{uid}/warm`), per user. |
 | `MCP_PREVIEW_RATE_LIMIT_MAX_ATTEMPTS` / `_WINDOW_SECONDS` | `30` / `60` | Reviewing an edited `mcp.json` (`POST …/config/preview`), per user. |
 | `MCP_APPLY_RATE_LIMIT_MAX_ATTEMPTS` / `_WINDOW_SECONDS` | `20` / `3600` | Applying an edited `mcp.json` (`PUT …/config`), per user. |
 | `MCP_OAUTH_START_RATE_LIMIT_MAX_ATTEMPTS` / `_WINDOW_SECONDS` | `10` / `60` | Starting an MCP OAuth connection, per user. |
 | `MCP_OAUTH_CALLBACK_RATE_LIMIT_MAX_ATTEMPTS` / `_WINDOW_SECONDS` | `20` / `60` | The public OAuth callback (`GET /v1/plugins/oauth/callback`), **per client IP** (no session to key on). |
 | `MCP_CLIENT_METADATA_RATE_LIMIT_MAX_ATTEMPTS` / `_WINDOW_SECONDS` | `60` / `60` | Our public OAuth client metadata document (`GET /v1/plugins/oauth/client-metadata.json`), **per client IP**. |
+| `TASK_READ_RATE_LIMIT_MAX_ATTEMPTS` / `_WINDOW_SECONDS` | `120` / `60` | Reading a conversation's background tasks (plan 41), per user. |
+| `TASK_MUTATE_RATE_LIMIT_MAX_ATTEMPTS` / `_WINDOW_SECONDS` | `30` / `60` | Stopping or answering a background task, or cancelling the queued message, per user. |
 | `PROVIDER_READ_RATE_LIMIT_MAX_ATTEMPTS` / `_WINDOW_SECONDS` | `60` / `60` | Settings → Providers (plan 47), per user: the provider list and the picker list (`GET /v1/providers/{uid}`, `…/models`). |
 | `PROVIDER_KEY_RATE_LIMIT_MAX_ATTEMPTS` / `_WINDOW_SECONDS` | `10` / `3600` | Saving a provider key (`PUT …/{provider}/key`), per user — each seals a secret and makes an outbound test call. |
 | `PROVIDER_TEST_RATE_LIMIT_MAX_ATTEMPTS` / `_WINDOW_SECONDS` | `20` / `3600` | Re-testing a provider (`POST …/{provider}/test`), per user. |
@@ -312,10 +317,12 @@ See [account-deletion](../flows/account-deletion.md). The batch and rate bounds 
 | `ACCOUNT_PURGE_MESSAGE_BATCH` | `1000` | Messages per delete transaction. |
 | `ACCOUNT_PURGE_BLOB_BATCH` / `_BLOB_BATCH_BYTES` | `20` / `67108864` | Attachment blobs per transaction — at most this many and this many bytes (always at least one). |
 | `ACCOUNT_PURGE_MAX_BYTES_PER_SECOND` | `33554432` | Ceiling on attachment bytes deleted per second — and so on the WAL written (1 MiB – 1 GiB). |
+| `ACCOUNT_PURGE_THREAD_BATCH` | `200` | Checkpoint thread ids per call to the agents service. |
+| `ACCOUNT_PURGE_RETRY_MAX_SECONDS` | `3600` | Ceiling for the back-off after a failed purge step. |
 
 ### User secrets (`UserSecretsSettings`)
 
-The per-user secrets store (plan 46 Part A): MCP tokens, custom-header keys, OAuth tokens, later provider keys. Read only by `engine/account/user_secrets.py` and `engine/account/step_up.py`. Design, rotation and residuals: [secrets.md](secrets.md).
+The per-user secrets store (plan 46 Part A): MCP tokens, custom-header keys, OAuth tokens, model-provider keys, workflow header values. Read only by `engine/account/user_secrets.py` and `engine/account/step_up.py`. Design, rotation and residuals: [secrets.md](secrets.md).
 
 | Env var | Default | What it does |
 | --- | --- | --- |
@@ -349,26 +356,24 @@ Each user's own model providers and keys (plan 47). See [keys-and-providers](../
 
 ### MCP servers (`McpSettings`)
 
-Per-user MCP servers (plan 46 Part D): the registry, test connection, OAuth and the background sweep. See [mcp-servers](../flows/mcp-servers.md). Rate limits are in the table above (`MCP_*_RATE_LIMIT_*`).
+Per-user MCP servers and connectors (plan 46 Part D): the registry, test connection, OAuth and the background sweep. See [mcp-servers](../flows/mcp-servers.md) and [connectors](../flows/connectors.md). Rate limits are in the table above (`MCP_*_RATE_LIMIT_*`).
 
 | Env var | Default | What it does |
 | --- | --- | --- |
 | `MCP_GATEWAY_URL` | `""` (MCP off) | The `mcp_gateway` egress proxy, `http://mcp_gateway:4750` in both composes. Every connection to a user's server or an OAuth endpoint goes through it, with no direct fallback. Empty: no remote MCP call, routes that need one answer 503 `mcp_unavailable`, servers are saved untested, and runs carry no `mcp_access` (the run opens no MCP server). |
 | `MCP_PROBE_TIMEOUT_SECONDS` | `10.0` | The whole connection test, both transports (0 < x ≤ 60). |
 | `MCP_OAUTH_HTTP_TIMEOUT_SECONDS` | `10.0` | One OAuth HTTP call: discovery, token, refresh, revoke (0 < x ≤ 60). |
-| `MCP_MAX_SERVERS_PER_USER` | `20` | Servers one user may have, built-in included (1–100). |
+| `MCP_MAX_SERVERS_PER_USER` | `20` | Servers one user may have, connectors included (1–100). |
 | `MCP_MAX_TOOLS_PER_SERVER` | `100` | A test that lists more fails with `too_many_tools` (1–1000). |
 | `MCP_OAUTH_REDIRECT_URI` | `""` | The OAuth callback. Empty: derived from the first listed identity provider's redirect URI (`ENTRA_REDIRECT_URI`, `OIDC_REDIRECT_URI` or `OIDC_<ID>_REDIRECT_URI`; same origin and API prefix, `…/api/v1/plugins/oauth/callback`), so neither compose sets it. |
 | `MCP_OAUTH_CLIENT_NAME` | `magenticX` | `client_name` of our client metadata document and DCR registrations (1–80 characters). |
-| `MCP_OAUTH_CLIENTS` / `MCP_OAUTH_CLIENTS_FILE` | `{}` | Our own OAuth apps at the providers, a JSON object `{"<key>": {"client_id": "…", "client_secret": "…"}}`; the key is a catalogue id or the one its connector profile names (`google` for Gmail, Drive and Calendar; `slack`). Locally the compose builds it from `GOOGLE_CLIENT_ID` / `_SECRET` and `SLACK_CLIENT_ID` / `_SECRET` in `.env`; an empty id = that app is not set up — for providers with neither CIMD nor DCR (Slack, Google; GitHub OAuth). File-backed like other secrets; not a JSON object → startup error. Not set on Dennis yet. |
+| `MCP_OAUTH_CLIENTS` / `MCP_OAUTH_CLIENTS_FILE` | `{}` | Our own OAuth apps at the providers that issue no client by themselves (neither CIMD nor DCR: Google, Slack), a JSON object `{"<key>": {"client_id": "…", "client_secret": "…"}}`. The key is a catalogue id, or the one its connector profile names (`google` for Gmail, Drive and Calendar; `slack`). An empty `client_id` = that app is not set up, and its connectors stay under "Coming later". Locally the compose builds it from `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` and `SLACK_CLIENT_ID` / `SLACK_CLIENT_SECRET` in `.env` ([setup steps](../flows/connectors.md#setting-up-the-google-app)). Not set on Dennis yet; there it will be a Swarm secret read through `MCP_OAUTH_CLIENTS_FILE`. Anything but a JSON object is a startup error. |
 | `MCP_OAUTH_STATE_TTL_SECONDS` | `600` | A started OAuth connection must come back within this (60–3600). |
 | `MCP_OAUTH_REFRESH_LEEWAY_SECONDS` | `300` | An access token with less than this left is refreshed before a run or test uses it; the sweep refreshes at twice this (30–3600). |
 | `MCP_SWEEP_INTERVAL_SECONDS` | `300` | The background sweep's cadence (30–86400). |
 | `MCP_SWEEP_BATCH_SIZE` | `50` | Servers re-listed per sweep pass (1–1000). |
 | `MCP_TOOLS_RECHECK_HOURS` | `24` | A server last checked longer ago than this is re-listed by the sweep (the rug-pull check; 1–720). |
 | `MCP_CREDENTIALS_TASK_WAIT_SECONDS` | `3.0` | `POST /v1/internal/credentials` waits up to this for a new background task's mirror row before answering 404 (0–30). |
-| `ACCOUNT_PURGE_THREAD_BATCH` | `200` | Checkpoint thread ids per call to the agents service. |
-| `ACCOUNT_PURGE_RETRY_MAX_SECONDS` | `3600` | Ceiling for the back-off after a failed purge step. |
 
 ### Attachments, speech, share, generation
 
@@ -437,6 +442,59 @@ Plan 38, Step 1: the bridge's side of running a workflow (the agents service own
 | `WORKFLOW_RUN_PERSIST_INTERVAL_MS` | `250` | Longest an event waits in the buffer before it is persisted and published live. |
 | `WORKFLOW_RUNS_PAGE_SIZE` | `20` | Runs per page of the run list. |
 | `WORKFLOW_RUN_STREAM_HEARTBEAT_SECONDS` | `15` | Keep-alive comment on an idle live event stream. |
+| `WORKFLOW_TRIGGER_MAX_DEPENDENTS` | `5` (1–50) | Workflows one source workflow may start when it finishes; refused at Publish past it. |
+| `WORKFLOW_TRIGGER_MAX_CHAIN` | `10` (1–100) | A triggered fire whose chain of source runs is this long is refused (behind Publish's cycle check). |
+
+### Scheduler (`SchedulerSettings`)
+
+Scheduled tasks and workflow schedules, fired by one loop in the bridge. See [scheduled-tasks](../flows/scheduled-tasks.md).
+
+| Env var | Default | What it does |
+| --- | --- | --- |
+| `SCHEDULER_ENABLED` | `true` | `false`: the bridge serves traffic but fires nothing. |
+| `SCHEDULER_POLL_INTERVAL_SECONDS` | `30` | The loop's tick. |
+| `SCHEDULER_CLAIM_BATCH_SIZE` | `10` | Due schedules one tick claims and fires. |
+| `SCHEDULER_RUN_TIMEOUT_SECONDS` | `600` | A fired run past this is cancelled and its fire marked failed. |
+| `SCHEDULER_MAX_TASKS_PER_USER` | `50` | Scheduled tasks one user may have. |
+| `SCHEDULER_MIN_INTERVAL_SECONDS` | `300` | Shortest recurring cadence. |
+| `SCHEDULER_MISSED_GRACE_SECONDS` | `300` (30–86400) | How late a workflow schedule with `missed: skip` may still fire a slot. |
+| `SCHEDULER_FIRE_CLAIM_TIMEOUT_SECONDS` | `120` (≥ 30) | A claim not started after this is fired again by the sweeper. |
+| `SCHEDULER_FIRE_MAX_ATTEMPTS` | `3` (1–10) | Attempts a claim gets, the first included, before it is `abandoned`. |
+| `SCHEDULER_DRAIN_TIMEOUT_SECONDS` | `20` (1–120) | On shutdown, how long claimed fires may finish. Keep it well under `stop_grace_period` (60 s on Dennis). |
+| `SCHEDULER_FIRE_RETENTION_DAYS` / `SCHEDULER_FIRE_FAILURE_RETENTION_DAYS` | `30` / `90` | How long finished, and failed or abandoned, fires stay in the ledger. |
+
+### Background sub-agent tasks (`AsyncTaskSettings`)
+
+The bridge's half of async sub-agents: mirroring tasks, relaying their events, waking the parent. The agents service has its own `ASYNC_TASKS_*` limits ([below](#async-sub-agents-and-redis-asynctaskssettings-redissettings)). See [async-subagents](../flows/async-subagents.md).
+
+| Env var | Default | What it does |
+| --- | --- | --- |
+| `ASYNC_TASKS_BRIDGE_ENABLED` | `true` | Kill switch of the Redis consumers and the reconcile loop: no wake-ups and no live task frames; the routes stay. |
+| `ASYNC_TASKS_CONSUMER_NAME` | `""` (the host name) | This process's name in the Redis consumer group. |
+| `ASYNC_TASKS_READ_BLOCK_MS` / `ASYNC_TASKS_READ_COUNT` | `5000` / `50` | How long one group read blocks, and how many entries it takes. |
+| `ASYNC_TASKS_CLAIM_IDLE_MS` | `60000` | An entry another consumer left pending this long is taken over. |
+| `ASYNC_TASKS_RECONCILE_INTERVAL_SECONDS` | `60` (5–3600) | The safety-net loop's cadence. |
+| `ASYNC_TASKS_UNNOTIFIED_LIMIT` | `100` | Settled tasks not yet announced, read per pass. |
+| `ASYNC_TASKS_QUEUE_SWEEP_AFTER_SECONDS` | `15` | A queued message older than this with no active run is sent by the loop. |
+| `ASYNC_TASKS_WAKE_RETRY_ATTEMPTS` / `ASYNC_TASKS_WAKE_RETRY_BASE_SECONDS` | `3` / `2.0` | Retries of a wake-up refused with 429, waiting base × 2ⁿ seconds. |
+| `ASYNC_TASKS_WAKE_CONCURRENCY` | `4` (1–64) | Wake-ups handled at once. |
+| `ASYNC_TASKS_RAW_EVENTS_MAX` | `5000` | Events stored per task; past it the oldest are dropped behind a marker. |
+| `ASYNC_TASKS_CHANNEL_MAXLEN` / `ASYNC_TASKS_CHANNEL_TTL_SECONDS` | `500` / `86400` | Entries in, and idle life of, a conversation's Redis channel. |
+| `ASYNC_TASKS_TASK_STREAM_BLOCK_MS` | `5000` | How often a quiet task stream checks whether its task settled. |
+| `ASYNC_TASKS_LIST_LIMIT_MAX` | `500` | Tasks one list request returns at most. |
+
+### Conversation embeddings (`EmbeddingsSettings`)
+
+The background sweeper and search behind [conversation-embeddings](../flows/conversation-embeddings.md).
+
+| Env var | Default | What it does |
+| --- | --- | --- |
+| `EMBEDDINGS_ENABLED` | `true` | Master switch of the sweeper and semantic search. |
+| `EMBEDDINGS_EMBED_PATH` | `/embed` | The agents-service route that returns the vectors. |
+| `EMBEDDINGS_MAX_CHARS_PER_MESSAGE` | `8000` | Characters of one message that are embedded. |
+| `EMBEDDINGS_SWEEPER_BATCH_SIZE` | `64` | Messages of one owner embedded per pass. |
+| `EMBEDDINGS_SWEEPER_ACTIVE_SECONDS` / `EMBEDDINGS_SWEEPER_IDLE_SECONDS` | `0.75` / `8.0` | Pause after a pass that found work / found none. |
+| `EMBEDDINGS_TOOL_MESSAGE_MAX_CHARS` / `EMBEDDINGS_TOOL_MAX_LIMIT` | `800` / `20` | Characters per message, and messages per call, the agent's memory search returns at most. |
 
 ### Voice (`VoiceSettings`)
 
@@ -456,8 +514,8 @@ Per-destination `httpx` timeouts, in seconds. Each destination has four knobs: `
 | `HTTP_AGENTS_` | 10 / 30 / 30 / 10 |
 | `HTTP_GENERATION_` | 10 / 120 / 120 / 10 |
 | `HTTP_SKILLS_` | 10 / 15 / 10 / 10 |
-| `HTTP_VOICE_` | 15 / 75 / 75 / 15 |
 | `HTTP_INFERENCE_` | 30 / 180 / 180 / 30 |
+| `HTTP_EMBEDDINGS_` | 10 / 60 / 30 / 10 |
 
 `HTTP_COMPACTION_READ_SECONDS` (default `240`) is the read timeout of a manual compaction (plan 34): one summary call over most of the conversation while the user waits, bounded below nginx's 300 s on `/api/` so the browser always gets the bridge's own answer. Connect/write/pool follow `HTTP_INFERENCE_`.
 
@@ -506,11 +564,39 @@ LangGraph + DeepAgents runtime. Configuration splits into runtime infra, the dur
 | `MCP_READ_TIMEOUT_SECONDS` | `300` | How long one MCP response (a tool call, an SSE event) may take to arrive (0 < x ≤ 1800). |
 | `MCP_SESSION_IDLE_SECONDS` | `600` | How long an unused MCP session stays open for its owner's next run (0 ≤ x ≤ 3600; `0` closes every session at the end of its run). |
 | `MCP_SESSION_PING_SECONDS` | `2` | A reused MCP session must answer a ping within this, or it is replaced (0 < x ≤ 30). |
-| `BRIDGE_CREDENTIALS_PATH` | `/v1/internal/credentials` | The bridge route (on `DIALOGUE_BRIDGE_URL`) async tasks and the workflow Tool node call for their owner's MCP access bundle. |
-| `LANGFUSE_BASE_URL` | `""` (tracing off) | Langfuse's internal URL, `http://langfuse-web:3000` on the `langfuse` network — never the public host. Tracing is on only with this **and** both keys set. Both composes set it (local: `${LANGFUSE_BASE_URL:-http://langfuse-web:3000}`, so `LANGFUSE_BASE_URL=` in `.env` turns it off). See [observability.md § Agent traces](../development/observability.md#agent-traces--langfuse-a-sibling-project-opt-in). |
+| `LANGFUSE_BASE_URL` | `""` (tracing off) | Langfuse's internal URL, `http://langfuse-web:3000` on the `langfuse` network — never the public host. Tracing is on only with this **and** both keys set. Both composes set it; locally, stopping the Langfuse project is how you turn traces off. See [observability.md § Agent traces](../development/observability.md#agent-traces--langfuse-a-sibling-project-opt-in). |
 | `LANGFUSE_PUBLIC_KEY` / `LANGFUSE_SECRET_KEY` | (secret, optional) | Keys of the Langfuse project `magenticx`, via `*_FILE`. An unreadable key file turns tracing off instead of stopping the service. |
 | `LANGFUSE_SAMPLE_RATE` | `1.0` | Share of runs traced (0–1). |
 | `LANGFUSE_TIMEOUT_SECONDS` | `5` | Per export request (1–30); exports run in a background thread either way. |
+
+### Calls to the bridge (`BridgeSettings`)
+
+| Env var | Default | What it does |
+| --- | --- | --- |
+| `DIALOGUE_BRIDGE_URL` | `https://dialogue_bridge:8002` | The bridge's internal base URL (locally `http://`). |
+| `BRIDGE_MEMORY_SEARCH_PATH` | `/v1/internal/memory/search` | Semantic search over past conversations. |
+| `BRIDGE_CONVERSATIONS_PATH` | `/v1/internal/conversations` | The user's uploads behind `/conversation/input/`, and the steering claim. |
+| `BRIDGE_CREDENTIALS_PATH` | `/v1/internal/credentials` | The owner's MCP access and provider keys for a background task, and the MCP access of a workflow run's Tool node. |
+| `BRIDGE_AGENT_COMMAND_START_PATH` | `/v1/internal/agent-commands/start` | Counts a research's start against its command's hourly limit. |
+| `BRIDGE_REQUEST_TIMEOUT_SECONDS` / `BRIDGE_CONNECT_TIMEOUT_SECONDS` | `20.0` / `10.0` | Timeouts of these calls. |
+
+### Async sub-agents and Redis (`AsyncTasksSettings`, `RedisSettings`)
+
+Every sub-agent runs as a background task ([async-subagents](../flows/async-subagents.md)); the caps fail closed (a refused start is a tool error the model reads).
+
+| Env var | Default | What it does |
+| --- | --- | --- |
+| `REDIS_URL` / `REDIS_PASSWORD(_FILE)` | `redis://redis:6379/0` / (secret) | The stack's Redis, for the task streams the bridge reads. `rediss://` on Dennis. |
+| `ASYNC_TASKS_MAX_ACTIVE_PER_USER` | `16` | Unsettled tasks per user. |
+| `ASYNC_TASKS_MAX_CHILDREN_PER_TASK` | `8` | Unsettled children of one parent. |
+| `ASYNC_TASKS_RUN_TIMEOUT_SECONDS` | `1800` (10–86400) | One run past this is stopped and its task errors. |
+| `ASYNC_TASKS_MAX_RUNS_PER_TASK` | `50` | Runs one task may have in all. |
+| `ASYNC_TASKS_LAUNCH_TOKEN_TTL_SECONDS` | `7200` (60–86400) | Lifetime of a launch token; it must outlive the longest run. |
+| `ASYNC_TASKS_LAUNCH_SECRET` | (secret, optional) | Signs that token — see [§ Encryption keys in OCI KMS](#encryption-keys-in-oci-kms-cross-service-plan-48). |
+| `ASYNC_TASKS_SELF_URL` | `http://agents.internal` | A name only: these requests are served in process. |
+| `ASYNC_TASKS_EVENTS_MAXLEN` / `ASYNC_TASKS_EVENTS_MAX_BYTES` / `ASYNC_TASKS_EVENTS_TTL_SECONDS` | `20000` / `8388608` / `3600` | Entries, bytes and life after settling of one task's event stream. |
+| `ASYNC_TASKS_STREAMS_MAXLEN` | `10000` | Entries kept in the shared status and outbox streams. |
+| `ASYNC_TASKS_RESULT_PREVIEW_CHARS` | `2000` | Characters of a result kept as its preview. |
 
 ### Internal TLS client
 
@@ -524,8 +610,8 @@ LangGraph + DeepAgents runtime. Configuration splits into runtime infra, the dur
 
 | Env var | Default | What it does |
 | --- | --- | --- |
-| `AGENT_RUNTIME_DATABASE_URL` | `postgresql://admin:admin@chat_postgres:5432/agent_runtime` | psycopg3 conninfo for the LangGraph `AsyncPostgresSaver`. **Raw `postgresql://` (not `+asyncpg`).** TLS is auto-appended (`sslmode=verify-full&sslrootcert=…`) when `INTERNAL_CA_CERT_PATH` is set and the URL has no `sslmode`. The compose sets the user to the agents' own role `agents_app` (made by [`setup`](#setup-one-shot-job)): locally now, on Dennis from per-service DB roles R2 (until then `admin`). The database must already exist: `setup` creates it, the service does not. |
-| `AGENT_RUNTIME_DATABASE_PASSWORD_FILE` | (secret) | Password spliced into a password-less conninfo (prod: `postgres_password` until R2, then `agents_db_password`). An inline password (dev: `agents_app:${AGENTS_DB_PASSWORD}`) wins. |
+| `AGENT_RUNTIME_DATABASE_URL` | `postgresql://admin:admin@chat_postgres:5432/agent_runtime` | psycopg3 conninfo for the LangGraph `AsyncPostgresSaver`. **Raw `postgresql://` (not `+asyncpg`).** TLS is auto-appended (`sslmode=verify-full&sslrootcert=…`) when `INTERNAL_CA_CERT_PATH` is set and the URL has no `sslmode`. Both composes set the user to the agents' own role `agents_app` (made by [`setup`](#setup-one-shot-job)). The database must already exist: `setup` creates it, the service does not. |
+| `AGENT_RUNTIME_DATABASE_PASSWORD_FILE` | (secret) | Password spliced into a password-less conninfo (prod: the `agents_db_password` secret). An inline password (dev: `agents_app:${AGENTS_DB_PASSWORD}`) wins. |
 | `AGENT_RUNTIME_POOL_MIN_SIZE` | `2` | Min checkpointer pool connections. |
 | `AGENT_RUNTIME_POOL_MAX_SIZE` | `20` | Max checkpointer pool connections. |
 | `AGENT_RUNTIME_POOL_MAX_IDLE` | `300` | Idle-connection reap (seconds). |
@@ -552,6 +638,14 @@ LangGraph + DeepAgents runtime. Configuration splits into runtime infra, the dur
 | `DISABLED_AGENT_SLUGS` | (empty, CSV) | Agent slugs to hide from discovery (normalized lowercase, de-duped). |
 | `MODEL_OVERRIDES` | `{}` | Admin overrides on the collected model catalogue (plan 47 §3.10), JSON: per `provider:model` spec, any fact (context window, efforts, …, also `kind` — `chat` / `embedding` / `other` — and an embedding model's `dimensions`) or `{"hidden": true}`. The only hand-written part of the model list — see **Models** below. Empty = none. |
 | `LLM_ENDPOINTS` | `[]` | Admin-defined OpenAI-compatible endpoints as a JSON list of `{id, name, base_url, needs_key, models}`, e.g. a local vLLM inside the stack's network, reached directly. A model may declare its facts, including `kind: "embedding"` and `dimensions` for an embedding model. Ids starting with `custom-` are refused (users' own servers, which arrive per request in `X-Provider-Endpoints` and always go through the egress proxy). The bridge reads the same variable for the public facts (§ Model providers); not wired into the composes or `.env.example` (set at deploy time when wanted). |
+| `DEFAULT_AGENT_MODEL` | `openai:gpt-6-luna` | The model the agent builder and a workflow LLM node preselect; only a starting suggestion. |
+| `MODEL_CATALOG_REFRESH_ENABLED` | `true` | The daily catalogue refresh from models.dev. |
+| `MODEL_CATALOG_SOURCE_URL` | `https://models.dev/api.json` | Where it reads (no key, no user data sent). |
+| `MODEL_CATALOG_REFRESH_HOURS` / `MODEL_CATALOG_INITIAL_DELAY_SECONDS` | `24` / `60` | Cadence, and the wait after a boot that already has rows (an empty table refreshes at once). |
+| `MODEL_CATALOG_TIMEOUT_SECONDS` / `MODEL_CATALOG_MAX_BYTES` | `30` / `33554432` | Bounds on that download; a larger response is refused whole. |
+| `MODEL_REQUEST_TIMEOUT_SECONDS` / `MODEL_MAX_RETRIES` | `600` / `2` | One chat-model HTTP call to a provider, and the client's own retries. |
+| `EMBED_TIMEOUT_SECONDS` | `60` | One embedding call (a batch) to a provider. |
+| `PROVIDER_VALIDATE_TIMEOUT_SECONDS` | `10` | The test call that validates a user's key (0 < x ≤ 60). The bridge has its own, longer value under the same name. |
 | `TITLE_CANDIDATE_COUNT` | `4` | Title candidates generated. |
 | `TITLE_MIN_CANDIDATES` | `3` | Min acceptable title candidates. |
 | `TITLE_MAX_LEN` | `120` | Max title length. |
@@ -580,11 +674,9 @@ LangGraph + DeepAgents runtime. Configuration splits into runtime infra, the dur
 
 ### Agent models
 
-The three LangGraph workflow agents (HR, Orthodox, Retail) and their `HR_*` / `ORTHODOX_*` / `RETAIL_*` settings are gone (plan 47); no LangGraph agent ships today.
-
 **Omni deep agent** (`OMNI_*`): `OMNI_MAIN_MODEL`, `OMNI_RESEARCHER_MODEL` and `OMNI_WRITER_MODEL` all default to `openai:gpt-6-luna`.
 
-**Models** (plan 47 §3.10): `ALLOWED_AGENT_MODELS` is **removed**. Which models exist and what each can do is **collected**, never hand-written: the provider's own list (called with the user's key) says which models a user can pick, and the `model_catalog` table in `agent_runtime` — refreshed daily from models.dev and the providers' own facts — says what each can do (context window, max output, reasoning, effort levels, tool calling, inputs, release date, price as an estimate). Merge per model: `MODEL_OVERRIDES` → the provider's facts → models.dev → the installed LangChain profile → unknown. Each row has a `kind` — `chat`, `embedding` or `other` (models.dev's `type`; Google's `supportedGenerationMethods`, where `embedContent` without `generateContent` means embedding; or an override / endpoint declaration) — and, for an embedding model, `dimensions` (models.dev's `limit.output` when > 1, an override, or learned from the first vector). **Offered** is per kind: a chat model when it has a known context window, can call tools and is not hidden; an embedding model when it is not hidden. The chat pickers show only `chat`, the bridge's embedding-model choice only `embedding`. The bridge reads the catalogue through `GET /catalog/models` (the picker rule, [keys-and-providers](../flows/keys-and-providers.md)); the agents harness reads it directly for windows, efforts and the reasoning-summary switch. The exact shapes of `MODEL_OVERRIDES` and `LLM_ENDPOINTS` are in `agents/core/settings.py`.
+**Models** (plan 47 §3.10): which models exist and what each can do is **collected**, never hand-written: the provider's own list (called with the user's key) says which models a user can pick, and the `model_catalog` table in `agent_runtime` — refreshed daily from models.dev and the providers' own facts — says what each can do (context window, max output, reasoning, effort levels, tool calling, inputs, release date, price as an estimate). Merge per model: `MODEL_OVERRIDES` → the provider's facts → models.dev → the installed LangChain profile → unknown. Each row has a `kind` — `chat`, `embedding` or `other` (models.dev's `type`; Google's `supportedGenerationMethods`, where `embedContent` without `generateContent` means embedding; or an override / endpoint declaration) — and, for an embedding model, `dimensions` (models.dev's `limit.output` when > 1, an override, or learned from the first vector). **Offered** is per kind: a chat model when it has a known context window, can call tools and is not hidden; an embedding model when it is not hidden. The chat pickers show only `chat`, the bridge's embedding-model choice only `embedding`. The bridge reads the catalogue through `GET /catalog/models` (the picker rule, [keys-and-providers](../flows/keys-and-providers.md)); the agents harness reads it directly for windows, efforts and the reasoning-summary switch. The exact shapes of `MODEL_OVERRIDES` and `LLM_ENDPOINTS` are in `agents/core/settings.py`.
 
 **Reasoning summaries** (`REASONING_SUMMARY`, default `auto`; `concise` / `detailed` / `off`): every OpenAI reasoning model is built asking for its summary of its reasoning (`reasoning_summary_kwargs`), which streams into the chat's CoT as thoughts and shows in Langfuse. `off` asks for none — OpenAI may require a verified organization for summaries. Which models reason: their `reasoning` in the model catalogue (see **Models** above). See `harness/models/providers/openai.py`.
 
@@ -599,13 +691,13 @@ The three LangGraph workflow agents (HR, Orthodox, Retail) and their `HR_*` / `O
 | `PLATFORM_SKILLS_ROOT` | `harness/skill_registry/platform_skills` (in the image) | Where the platform skills are read from. Tests point it elsewhere; leave it in deployments. |
 | `CONVERSATION_FILE_MAX_BYTES` | `104857600` (100 MB) | Largest single conversation file (plan 36). A technical safety limit — one file is held in memory to encrypt and write it — not a quota: there is none, and no TTL. An over-cap `write_file`/`edit_file` returns an error the model can act on. |
 | `CONVERSATION_INPUT_CACHE_BYTES` | `134217728` (128 MB) | Process-wide cache of upload bytes read from the bridge for `/conversation/input/`, keyed by content hash. `0` disables it. |
-| `BRIDGE_CONVERSATIONS_PATH` | `/v1/internal/conversations` | The bridge's internal conversation routes: the uploads behind `/conversation/input/` and the steering claim (on `DIALOGUE_BRIDGE_URL`). |
 | `STEERING_ENABLED` | `true` | Steering: the main agent of an interactive run reads a message the user sent while it worked, before its next model call. Off: the message is sent when the run ends, as before. |
 | `STEERING_CLAIM_TIMEOUT_SECONDS` | `3.0` | Timeout of the steering claim call to the bridge (0 < x ≤ 30). It sits in front of a model call, so it gives up fast; a missed message is read at the next step or sent at the run end. |
 | `TOOL_RESULT_INLINE_IMAGES` | `4` | Images of one tool result the model is shown at once (`ToolImagesMiddleware`); every image is saved under `/large_tool_results/images/` for `view_image`. 0–20 |
+| `MEMORY_MAX_ENTRIES` | `60` | Saved memories per (user, agent); past it `remember` refuses new ones. |
 | `VIEW_IMAGE_MAX_BYTES` | `10485760` (10 MB) | Largest image `view_image` will hand to the model. Unlike the AG-UI preview bounds this caps the **model's** copy, so it guards context cost rather than display size. |
 | `OUTPUT_MAX_FILE_BYTES` / `OUTPUT_MAX_FILES` | `26214400` (25 MB) / `20` | Caps on the presented-file read the bridge snapshots at run end: larger files are reported missing, more paths per request is a 422. |
-| `SANDBOX_EXECUTION_ENABLED` | `false` | Fail-closed kill switch for sandboxed command execution: while false, workspace assembly refuses to mint a sandbox-capable default backend, which is exactly what would make deepagents expose its `execute` tool. Both composes turn it on (local `${SANDBOX_EXECUTION_ENABLED:-true}`, Dennis `true`); set it `false` and release to remove `execute`. See [sandboxed-execution.md](../flows/sandboxed-execution.md). |
+| `SANDBOX_EXECUTION_ENABLED` | `false` | Fail-closed kill switch for sandboxed command execution: while false, workspace assembly refuses to mint a sandbox-capable default backend, which is exactly what would make deepagents expose its `execute` tool. Both composes set it `true`; on Dennis, set it `false` and release to remove `execute`. See [sandboxed-execution.md](../flows/sandboxed-execution.md). |
 | `SANDBOX_RUNNER_URL` | `""` (no `execute`) | The sandbox runner's base URL (sibling project [sandbox](https://github.com/konstantinosmpouros/sandbox)). `execute` exists only when this is set **and** `SANDBOX_EXECUTION_ENABLED` is true. Locally `${SANDBOX_RUNNER_URL:-}`; set `http://sandbox_runner:8090` in `magenticx/.env` when the runner runs. `docker-compose-denis.yaml` sets `https://sandbox_runner:8090` (mTLS over the `sandbox` overlay). |
 | `SANDBOX_RUNNER_TIMEOUT_SECONDS` | `330` | HTTP read timeout for one `execute` call (0 < x ≤ 3600). Must exceed the runner's own 300 s wall-clock kill, so a slow command comes back as the runner's `timeout` result rather than a client error. |
 | `SANDBOX_RUNNER_CONNECT_TIMEOUT_SECONDS` | `10` | Connect timeout to the runner (0 < x ≤ 120). |
@@ -685,14 +777,16 @@ These have no `settings.py`; they are configured by image env vars and command f
 | `PERSIST_DIRECTORY` | `/chroma/chroma` | On-disk path. |
 | `ANONYMIZED_TELEMETRY` | `FALSE` | Disable Chroma telemetry. |
 
-The `command:` references `CHROMA_WORKERS`, `CHROMA_HOST_ADDR`, `CHROMA_HOST_PORT`, `CHROMA_LOG_CONFIG`, `CHROMA_TIMEOUT_KEEP_ALIVE` — these are **chroma-image env vars defaulted by the image** (passed literally via `$$`), not values we set.
+On Dennis the `command:` references `CHROMA_WORKERS`, `CHROMA_HOST_ADDR`, `CHROMA_HOST_PORT`, `CHROMA_LOG_CONFIG`, `CHROMA_TIMEOUT_KEEP_ALIVE` — these are **chroma-image env vars defaulted by the image** (passed literally via `$$`), not values we set.
 
-### chat_postgres (`postgres:16.3`)
+### chat_postgres (`pgvector/pgvector:pg16`)
+
+Pinned by digest in both composes.
 
 | Env var | Value | What it does |
 | --- | --- | --- |
 | `POSTGRES_USER` | `admin` | Superuser created on first init. |
-| `POSTGRES_PASSWORD_FILE` | `/run/secrets/postgres_password` | Password (first-init only — see [secrets.md](secrets.md)). |
+| `POSTGRES_PASSWORD(_FILE)` | Dennis: `/run/secrets/postgres_password`; local `admin` | Password (first-init only — see [secrets.md](secrets.md)). |
 | `POSTGRES_DB` | `chat_db` | Initial database (the bridge's). The agents' `agent_runtime` DB on the same instance is created by `setup` (below). |
 
 TLS is added by `entrypoint-postgres-tls.sh` (honors `REQUIRE_TLS`).
@@ -713,7 +807,7 @@ Runs once per deploy as `admin` and exits: creates the per-service roles `bridge
 
 ### redis (`redis:7.4-alpine`)
 
-Configured entirely by **command flags**, no env vars: password from `/run/secrets/redis_password`, `--tls-port 6379` (plain port disabled), `--tls-auth-clients no` (password-over-TLS, not mTLS), `--maxmemory 256mb`, `--maxmemory-policy allkeys-lru`, `--save "" --appendonly no` (ephemeral). Redis holds the run and task streams plus the logout list, sign-in state and rate-limit counters, and at the limit it may evict any of them. So logouts are also recorded in Postgres (`revoked_sessions`) and copied back every 60 s, and each stream has a byte limit. `volatile-ttl` was measured and rejected: it kept every logout but evicted all in-flight sign-ins and rate-limit counters. TLS is hardwired in the command, so there is no `REQUIRE_TLS` toggle here.
+Configured entirely by **command flags**, no env vars. On Dennis: password from `/run/secrets/redis_password`, `--tls-port 6379` (plain port disabled), `--tls-auth-clients no` (password-over-TLS, not mTLS), `--maxmemory 256mb`, `--maxmemory-policy allkeys-lru`, `--save "" --appendonly no` (ephemeral). Redis holds the run and task streams plus the logout list, sign-in state and rate-limit counters, and at the limit it may evict any of them. So logouts are also recorded in Postgres (`revoked_sessions`) and copied back every 60 s, and each stream has a byte limit. `volatile-ttl` was measured and rejected: it kept every logout but evicted all in-flight sign-ins and rate-limit counters. TLS is hardwired in the command, so there is no `REQUIRE_TLS` toggle here.
 
 ### agentic_ui (nginx)
 
@@ -725,19 +819,19 @@ Configured entirely by **command flags**, no env vars: password from `/run/secre
 
 ### mcp_gateway (Smokescreen)
 
-No env vars: configured by the baked-in [smokescreen.yaml](../../magenticx/mcp_gateway/smokescreen.yaml) (listen `0.0.0.0:4750`, the `deny_ranges` / `deny_addresses` list, `allow_self_connections: false`, `connect_timeout` 10 s, `dns_timeout` 5 s, `read_header_timeout` 10 s, `idle_timeout` 900 s, `exit_timeout` 8 s, at most 500 concurrent tunnels and 200 concurrent requests). Unknown fields are rejected at start. Changing it is a code change and an image release. The Smokescreen version and commit are build args of its `Dockerfile` (`SMOKESCREEN_VERSION`, `SMOKESCREEN_COMMIT`, bumped together).
+No env vars: configured by the baked-in [smokescreen.yaml](../../magenticx/mcp_gateway/smokescreen.yaml); the local compose mounts [smokescreen.local.yaml](../../magenticx/mcp_gateway/smokescreen.local.yaml) instead, which also allows the RFC 1918 ranges for a model server on the laptop or LAN (listen `0.0.0.0:4750`, the `deny_ranges` / `deny_addresses` list, `allow_self_connections: false`, `connect_timeout` 10 s, `dns_timeout` 5 s, `read_header_timeout` 10 s, `idle_timeout` 900 s, `exit_timeout` 8 s, at most 500 concurrent tunnels and 200 concurrent requests). Unknown fields are rejected at start. Changing it is a code change and an image release. The Smokescreen version and commit are build args of its `Dockerfile` (`SMOKESCREEN_VERSION`, `SMOKESCREEN_COMMIT`, bumped together).
 
 ### Sibling projects
 
-The sandbox runner and the monitoring stack are separate repositories and are configured there: [sandbox](https://github.com/konstantinosmpouros/sandbox), [monitoring](https://github.com/konstantinosmpouros/monitoring). mAgenticX only points at the first, through `SANDBOX_RUNNER_URL` on agents (above). Monitoring needs nothing from it except `LOG_FORMAT=json`. The Docker MCP Gateway sibling is retired (plan 46): MCP traffic goes through the `mcp_gateway` service above.
+The sandbox runner, Langfuse and the monitoring stack are separate repositories and are configured there: [sandbox](https://github.com/konstantinosmpouros/sandbox), [langfuse](https://github.com/konstantinosmpouros/langfuse), [monitoring](https://github.com/konstantinosmpouros/monitoring). mAgenticX only points at the first two, through `SANDBOX_RUNNER_URL` and `LANGFUSE_*` on agents (above). Monitoring needs nothing from it except `LOG_FORMAT=json`.
 
 ### Local compose and `.env.example` — only the big settings
 
-The local `docker-compose.yaml` passes a service only what differs from its `core/settings.py` default or has no safe default: secrets and keys, the database URLs, the local plain-HTTP peer URLs (the defaults are Dennis' `https://`), the key and signing backends, the Entra and Oracle sign-in values, the sandbox runner URL and `LOG_FORMAT`. Everything else (ports, Redis URL, limits, timeouts, `LANGGRAPH_STRICT_MSGPACK`, …) is the settings default. `magenticx/.env.example` lists exactly what the compose reads from `.env`, one section per concern (Secrets, Database, Redis, Keys, Sign-in, Sibling services, Logging).
+The local `docker-compose.yaml` passes a service only what differs from its `core/settings.py` default or has no safe default: secrets and keys, the database URLs, the local plain-HTTP peer URLs (the defaults are Dennis' `https://`), the key and signing backends, the Entra and Oracle sign-in values, our own OAuth apps for the connectors, the sandbox runner URL and `LOG_FORMAT`. Everything else (ports, Redis URL, limits, timeouts, `LANGGRAPH_STRICT_MSGPACK`, …) is the settings default. `magenticx/.env.example` lists exactly what the compose reads from `.env`, one section per concern (Secrets, Database, Redis, Keys, Sign-in, Sibling services, Connectors, Logging).
 
 - **No key ids locally.** With `KMS_BACKEND=file` an unset `<NAME>_KMS_KEY_ID`, `PARKED_TOKEN_KMS_KEY_ID` or `USER_SECRETS_KMS_KEY_ID` means the one dev key (`core/vendors/keys/config.py` → `key_id()`, `dev`): that backend ignores ids. Any other backend still refuses an unset id.
 - **Entra by default, Oracle by `.env`.** The base compose passes `ENTRA_*`, `OIDC_ORACLE_*` and `IDENTITY_PROVIDERS` (default `entra`); `IDENTITY_PROVIDERS=entra,oracle` in `.env` adds the Oracle button, as on Dennis. Other IdPs come with an override that adds their `OIDC_<ID>_*` (`dev/idp/`, `dev/cloud/`).
-- **No MCP value.** There are no built-in MCP servers, so the platform has no MCP key; the compose sets `MCP_GATEWAY_URL=http://mcp_gateway:4750` itself.
+- **MCP: only our own OAuth apps.** There are no built-in MCP servers, so the platform holds no MCP key, and the compose sets `MCP_GATEWAY_URL=http://mcp_gateway:4750` itself. The optional `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` and `SLACK_CLIENT_ID` / `SLACK_CLIENT_SECRET` become the bridge's `MCP_OAUTH_CLIENTS`; empty leaves those connectors under "Coming later".
 - **Dennis** follows the same rule: `docker-compose-denis.yaml` drops values equal to the defaults (`RAG_HOST`, `RAG_PORT`, `LANGGRAPH_STRICT_MSGPACK`, `SESSION_SIGNING_ACTIVE_KID`, `SESSION_SIGNING_PUBLIC_KEYS_DIR`) but keeps `SESSION_SIGNING_BACKEND=oci` explicit, pinned by a test.
 
 ---
@@ -786,7 +880,7 @@ These flip behavior at boot; all are **fail-closed by default** (secure unless e
 - **The redaction secret only affects `client_ip`** now (`user_id`/`session_id` are logged raw to match the DB — see [observability.md](../development/observability.md)). Without the shared secret, `client_ip` correlation degrades to per-process; it never leaks the raw IP.
 - **JWT TTLs and CORS are validated.** Out-of-range JWT durations raise; `CORS_ALLOWED_ORIGINS` containing `*` with credentials on raises, and so does a non-`https` or loopback origin outside development/test. These are startup failures, not silent clamps.
 - **Cookie names auto-prefix `__Host-`** when `SESSION_COOKIE_SECURE=true` and no `SESSION_COOKIE_DOMAIN` is set. Set a domain only if you genuinely need cross-subdomain cookies — it drops the `__Host-` hardening.
-- **agents reads two databases.** `DATABASE_*` (bridge) and `AGENT_RUNTIME_DATABASE_*` (agents checkpointer) are different DBs on the same Postgres instance, and the latter is a **raw psycopg** conninfo (`postgresql://`), not the bridge's `postgresql+asyncpg://`.
+- **Two databases, two settings.** `DATABASE_*` (bridge) and `AGENT_RUNTIME_DATABASE_*` (agents checkpointer) are different DBs on the same Postgres instance, and the latter is a **raw psycopg** conninfo (`postgresql://`), not the bridge's `postgresql+asyncpg://`.
 - **A bad `MODEL_PRICES_JSON` is a start failure**, not a silent fallback to the defaults: the bridge refuses to boot rather than price every answer wrong.
 - **rag_service is the odd one out** — it uses `ENVIRONMENT` (not `APP_ENV`/`ENV`) and keeps `LOG_LEVEL`/`LOG_FORMAT` on `AppSettings`, while the bridge/agents keep them on a `LoggingSettings` group. Same vars, slightly different internal shape.
 
@@ -797,7 +891,7 @@ These flip behavior at boot; all are **fail-closed by default** (secure unless e
 | Concept | File | What to look for |
 | --- | --- | --- |
 | bridge settings | [magenticx/dialogue_bridge/core/settings.py](../../magenticx/dialogue_bridge/core/settings.py) | every `*Settings` class + `validation_alias` |
-| agents settings | [magenticx/agents/core/settings.py](../../magenticx/agents/core/settings.py) | checkpointer, workflows, deep-agents, filesystem, `RateLimitRetrySettings` |
+| agents settings | [magenticx/agents/core/settings.py](../../magenticx/agents/core/settings.py) | checkpointer, model catalogue, deep agents, filesystem, async tasks, `RateLimitRetrySettings` |
 | model price table | [magenticx/dialogue_bridge/utils/pricing.py](../../magenticx/dialogue_bridge/utils/pricing.py) | `DEFAULT_PRICES`, `parse_price_table()`, `call_cost_micros()` |
 | rag settings | [magenticx/rag_service/core/settings.py](../../magenticx/rag_service/core/settings.py) | `AppSettings`, `RagSettings`, `ProxySettings` |
 | vendor backends (keys, signing, identity) | [magenticx/dialogue_bridge/core/vendors/](../../magenticx/dialogue_bridge/core/vendors/) | each capability's `factory.py` (which env var picks the vendor) and `config.py` (the keys env readers) |
@@ -813,17 +907,17 @@ These flip behavior at boot; all are **fail-closed by default** (secure unless e
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `MULTI_ACCOUNT_ENABLED` | `true` | Master switch for several signed-in accounts per browser. Set `false` to remove the surface entirely — every `/v1/auth/accounts*` route then 404s. It does keep more live refresh tokens in one browser (blast radius of a stolen session goes from one account to N), bounded by the cap, at-rest encryption and per-switch rotation. |
-| `PARKED_TOKEN_KMS_KEY_ID` | — (needed to park) | Since plan 48 each parked refresh token is sealed under its own KMS data key generated with this key (`DenisBridgeKey` on Dennis; unset locally = the dev key under `KMS_BACKEND=file`). Without it, or without a working `KMS_BACKEND`, parking fails closed. This v2 format is the only one: a stored value in the pre-plan-48 v1 format is dropped unread (that account signs in again). There is no app-held parked key (`PARKED_TOKEN_KEY` and its HKDF fallback are gone). |
+| `PARKED_TOKEN_KMS_KEY_ID` | — (needed to park) | Since plan 48 each parked refresh token is sealed under its own KMS data key generated with this key (`DenisBridgeKey` on Dennis; unset locally = the dev key under `KMS_BACKEND=file`). Without it, or without a working `KMS_BACKEND`, parking fails closed. This v2 format is the only one: a stored value in the pre-plan-48 v1 format is dropped unread (that account signs in again). There is no app-held parked key. |
 | `MAX_PARKED_ACCOUNTS` | `2` | Hard ceiling on accounts signed in **in total** (the active one plus the parked ones). A security bound, not a UI limit — each parked entry is a live bearer credential. Checked *before* authenticating on the add-account path; asking for one more surfaces the "log out of one to continue" dialog. |
 | `SESSION_DEVICE_COOKIE_NAME` | `__Host-mx_device` / `mx_device` | Cookie holding the opaque parked-session index id. Follows the same `__Host-` rule as the session cookies. |
 
 See [authentication-and-session § Phase 10](../flows/authentication-and-session.md) for the flow and threat model.
 
-### AG-UI image previews (`agents`)
+### Images in the event stream
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `AGUI_IMAGE_PREVIEW_MAX_EDGE` | `512` | Longest edge, in px, of the thumbnail that replaces an image in a tool result |
+| `AGUI_IMAGE_PREVIEW_MAX_EDGE` | `512` | **Agents**, like every `AGUI_*` here. Longest edge, in px, of the thumbnail that replaces an image in a tool result |
 | `AGUI_IMAGE_PREVIEW_MAX_BYTES` | `49152` | Hard ceiling on the encoded thumbnail; over it the image is reported as omitted rather than shipped |
 | `REMOTE_IMAGES_ENABLED` / `REMOTE_IMAGE_MAX_BYTES` / `REMOTE_IMAGE_TIMEOUT_SECONDS` | `true` / `5242880` / `8` | **Bridge.** Images from other sites in an answer, fetched through the egress proxy for the chat (`/v1/remote-images`). `REMOTE_IMAGE_USER_AGENT` (names the platform only; sites like Wikimedia refuse an anonymous client) · `REMOTE_IMAGE_CACHE_MAX_BYTES` (1.5 MB) / `_CACHE_TTL_SECONDS` (1 day) / `_MISS_TTL_SECONDS` (1 h) bound the Redis cache; `REMOTE_IMAGE_RATE_LIMIT_MAX_ATTEMPTS` (120) per `_WINDOW_SECONDS` (60) per user (the display `GET` and the save `POST` share the bucket); `REMOTE_IMAGE_PER_MESSAGE_MAX` (20, ≥ 1) is the most images one answer keeps saved (`origin = "remote_image"`, each inline in the conversation's messages) |
 | `AGUI_IMAGE_PREVIEW_MAX_COUNT` | `24` | Thumbnails one tool result's event carries (its `images` field). 1–64 |

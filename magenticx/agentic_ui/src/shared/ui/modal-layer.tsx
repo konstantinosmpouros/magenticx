@@ -22,7 +22,7 @@ type CardProps = Pick<
   "role" | "aria-modal" | "aria-label" | "aria-labelledby" | "tabIndex" | "onClick"
 >;
 
-export type ModalLayerProps = {
+type ModalLayerProps = {
   open: boolean;
   /** Called on a click on the backdrop. Omit to make the backdrop inert. */
   onBackdropClick?: () => void;

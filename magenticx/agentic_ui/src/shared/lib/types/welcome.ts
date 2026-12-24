@@ -38,13 +38,13 @@ export type WelcomeInterest = {
  * `LucideIcon`: the app's own marks (AgentsIcon, PluginsIcon) and the
  * composer's voice-mode waveform (react-icons) are drawn there too.
  */
-export type WelcomeIcon = ComponentType<{ className?: string }>;
+type WelcomeIcon = ComponentType<{ className?: string }>;
 
 /**
  * What a tapped star of the welcome's last chapter unfolds under its line:
  * two short lines — prompts to try (`quoted`, Omni's) or what you can do there.
  */
-export type WelcomeDetail = {
+type WelcomeDetail = {
   lines: string[];
   quoted?: boolean;
 };
@@ -68,7 +68,7 @@ export type WelcomeArea = WelcomeDetail & {
 export type TourSide = "top" | "bottom" | "left" | "right";
 
 /** A row of a tour card's list body (the workspace step). */
-export type TourBodyRow = { icon: LucideIcon; name: string; what: string };
+type TourBodyRow = { icon: LucideIcon; name: string; what: string };
 
 /** One step of the pet-led tour. */
 export type TourStep = {

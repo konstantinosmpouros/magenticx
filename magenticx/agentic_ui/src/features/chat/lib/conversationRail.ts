@@ -22,7 +22,7 @@ export const MAX_PREVIEW_PROMPTS = 2;
 /** Assistant lines shown in one card. */
 export const MAX_PREVIEW_REPLIES = 2;
 
-export type RailEntry = {
+type RailEntry = {
   /**
    * Where the tick jumps to — the **first** message of the group, not the first
    * one previewed.

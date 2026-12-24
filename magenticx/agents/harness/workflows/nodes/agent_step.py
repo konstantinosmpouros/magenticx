@@ -102,7 +102,6 @@ KIND = "agent"
 #: ``value.type`` of the interrupt an agent step pauses the run with.
 AGENT_APPROVAL_INTERRUPT_TYPE = "workflow.agent_approval"
 DECISIONS = ("approve", "reject")
-APPROVAL_MODES = ("always_ask", "ask_changes", "ask_selected", "autopilot")
 DEFAULT_APPROVAL_MODE = "ask_changes"
 MAX_PROMPT_CHARS = 20000
 DEFAULT_TIMEOUT_SECONDS = 300.0

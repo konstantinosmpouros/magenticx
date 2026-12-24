@@ -1,6 +1,6 @@
 # Tool Harness
 
-This document describes every tool a **deep agent** can call: where each tool comes from, how they are assembled at build time, how MCP tools are injected at stream time from the run's own MCP sessions (one per server in the run's MCP access bundle, plan 46), and what a user can switch off. The tool *manifest* — which tools exist and which the agent declared — lives entirely in the **agents** service (`harness/`). The user's per-agent on/off **choices** are owned by **dialogue_bridge** in `chat_db` and reach the agent on the run config; the Agents tab in **agentic_ui** is their UI. The mental model to hold throughout: tools are declared **per agent** (in `agent.yaml`), never per request — the old client-computed `enabledTools` list was retired in migration `0016` (see [conversation → inference](../flows/inference-streaming.md)). Per agent, a user can disable an MCP tool the agent declares or enable another tool from the servers they added on the Plugins page (the platform runs no MCP server of its own), and choose which tools ask for approval; no choice can remove a builtin. The per-user MCP flow end to end (registry, OAuth, the bundle, the `mcp_gateway` egress proxy) is in [mcp-servers.md](../flows/mcp-servers.md).
+This document describes every tool a **deep agent** can call: where each tool comes from, how they are assembled at build time, how MCP tools are injected at stream time from the run's own MCP sessions (one per server in the run's MCP access bundle, plan 46), and what a user can switch off. The tool *manifest* — which tools exist and which the agent declared — lives entirely in the **agents** service (`harness/`). The user's per-agent on/off **choices** are owned by **dialogue_bridge** in `chat_db` and reach the agent on the run config; the Agents tab in **agentic_ui** is their UI. The mental model to hold throughout: tools are declared **per agent** (in `agent.yaml` or the agent's class), never per request. Per agent, a user can disable an MCP tool the agent declares or enable another tool from the servers they added on the Plugins page (the platform runs no MCP server of its own), and choose which tools ask for approval; no choice can remove a builtin. The per-user MCP flow end to end (registry, OAuth, the bundle, the `mcp_gateway` egress proxy) is in [mcp-servers.md](../flows/mcp-servers.md).
 
 The single assembly line, in `DeepAgent.build_deep_agent()`:
 
@@ -27,16 +27,14 @@ flowchart LR
 
 ## The four classes of tool
 
-A deep agent's live toolset is drawn from four distinct sources. Only one class is code we authored; the rest are the framework's or external.
+A deep agent's live toolset is drawn from four distinct sources. The native ones are code we authored; the rest are the framework's or external.
 
 | Class | Examples | Origin | How it attaches | Disable-able |
 | --- | --- | --- | --- | --- |
 | **framework** | `write_todos`, `ls`, `read_file`, `write_file`, `edit_file`, and for delegation (plan 41) `start_async_task`, `check_async_task`, `update_async_task`, `cancel_async_task`, `list_async_tasks` | Provided by the **deepagents** library — not our code. | Added inside `create_deep_agent(...)` (the async ones by `AsyncTaskMiddleware`). Names are *reserved* — a colliding MCP tool is dropped. | No — always present |
-| **native · auto-attach** | `remember`, `search_past_conversations`, `render_chart`, `present_artifact`, `create_skill`, `ask_user`, `list_comments`, `reply_to_comment`, `add_comment`, `review_suggestions` | **Custom-made, platform-owned.** Registered in `harness/tools/registry.py` with `auto_attach=True`. | Given to every deep agent via `_builtin_tools()`, each behind a gate. | No via the Agents tab — `remember`/`search_past_conversations` follow the Personalization prefs; `render_chart`, `present_artifact` and `create_skill` are always on |
-| **native · opt-in** | *(slot exists; none shipped — the three above are all auto-attach)* | Same registry, `auto_attach=False`. | Declared in `agent.yaml` as `{ native: <name> }`, resolved by `resolve_native_tool()`. | No via the Agents tab (as above) |
+| **native · auto-attach** | `remember`, `forget`, `search_past_conversations`, `render_chart`, `view_image`, `present_artifact`, `create_skill`, `ask_user`, `list_comments`, `reply_to_comment`, `add_comment`, `review_suggestions` | **Custom-made, platform-owned.** Registered in `harness/tools/registry.py` with `auto_attach=True`. | Given to every deep agent via `_builtin_tools()`, each behind a gate. | No via the Agents tab — `remember`/`search_past_conversations` follow the Personalization prefs; `render_chart`, `present_artifact` and `create_skill` are always on |
+| **native · opt-in** | the Workflow builder's thirteen tools (`harness/tools/workflow_builder`); none for an ordinary agent | Same registry, `auto_attach=False`. | By name (`{ native: <name> }` in `agent.yaml`, `resolve_native_tool()`); the Workflow builder's own are gated on a build session, so no other agent can get them. Deep Research binds its card tools and the provider's own `web_search` itself, outside the registry. | No via the Agents tab (as above) |
 | **MCP** | `github/search_issues`, `notion/…`, `r-my-tools/search` | Remote MCP servers opened per run — the user's catalogue (vendor) servers and their own (`r-…`) servers; there are no built-in ones. A **live manifest**, not code. | Declared in `agent.yaml` (`tool_name` + `server_id`, catalogue servers only — a declared `r-…` key is a spec error); or **enabled per agent** from the user's servers (Agents tab; a user-added server's tools start **off**, with Ask first on). Filtered from the run's live tools at stream time. | Yes — per (user, agent): disable a declared one, or enable any tool of the user's servers |
-
-The three native builtins are the only tools we wrote and ship in the image. Everything else is either the framework's or an external MCP server's.
 
 ---
 
@@ -69,7 +67,7 @@ flowchart TD
 
 ## Phase 2 — MCP injection at stream time
 
-The inference request carries **no tool list**, but it does carry the run's **MCP access bundle**: the top-level `mcp_access` field of the `/stream` and `/resume` bodies, built by the bridge for every leg from the run owner's registry and secrets (never inside `config`, which is checkpointed). On every `/stream` (and `/resume`), the router takes the bundle out of the request (`utils/mcp_access.take_mcp_access`, which also strips a copy a caller nested in `config.context`) and opens the run's sessions with `open_mcp_sessions(bundle)` (`utils/mcp_sessions.py`): **one MCP session per server** in the bundle, opened in parallel, each with its own deadline (`MCP_CONNECT_TIMEOUT_SECONDS`), over streamable HTTP or SSE, and every one through the `mcp_gateway` egress proxy (`core/security/mcp_egress.py`). The bundle is the only source of servers: no bundle (an old bridge, MCP off at the bridge) opens none. MCP off here (`MCP_GATEWAY_URL` empty) means no MCP connection at all — there is no direct route to fall back to. A server that fails, times out, serves a bad tool list or changed since the user approved it costs only its own tools (`mcp_session_unavailable`, `mcp_tools_changed`); the run never fails for lack of MCP. A run paused on an MCP tool's approval and resumed without that server gets an error `ToolMessage` for that call, which the model reads. The agent keeps only the tools whose canonical cache key it resolved — for a `YamlDeepAgent`, the declared keys are seeded in `__init__` from its `agent.yaml`, and the user's per-agent choices arrive as `tool_config`. This is identical across the send / edit / retry / resume flows; the mode only changes which history and checkpoint are fed, never the tools.
+The inference request carries **no tool list**, but it does carry the run's **MCP access bundle**: the top-level `mcp_access` field of the `/stream` and `/resume` bodies, built by the bridge for every leg from the run owner's registry and secrets (never inside `config`, which is checkpointed). On every `/stream` (and `/resume`), the router takes the bundle out of the request (`utils/mcp_access.take_mcp_access`, which also strips a copy a caller nested in `config.context`) and opens the run's sessions with `open_mcp_sessions(bundle, owner=…, can_ask=…)` (`utils/mcp_sessions.py`): **one MCP session per server** in the bundle, opened in parallel, each with its own deadline (`MCP_CONNECT_TIMEOUT_SECONDS`), over streamable HTTP or SSE, and every one through the `mcp_gateway` egress proxy (`core/security/mcp_egress.py`). The bundle is the only source of servers: no bundle (an old bridge, MCP off at the bridge) opens none. MCP off here (`MCP_GATEWAY_URL` empty) means no MCP connection at all — there is no direct route to fall back to. A server that fails, times out, serves a bad tool list or changed since the user approved it costs only its own tools (`mcp_session_unavailable`, `mcp_tools_changed`); the run never fails for lack of MCP. A call whose session ends under it (a lapsed sign-in, a dropped connection) fails at once with an error `ToolMessage` instead of hanging (`_LiveSession`). A run paused on an MCP tool's approval and resumed without that server gets an error `ToolMessage` for that call, which the model reads. The agent keeps only the tools whose canonical cache key it resolved — for a `YamlDeepAgent`, the declared keys are seeded in `__init__` from its `agent.yaml`, and the user's per-agent choices arrive as `tool_config`. This is identical across the send / edit / retry / resume flows; the mode only changes which history and checkpoint are fed, never the tools.
 
 ```mermaid
 flowchart LR
@@ -90,6 +88,8 @@ flowchart LR
 | Tool key | read from `tool.metadata["mcp_key"]` (`server_id/tool_name`, stamped by `utils/mcp_sessions.py`) by `get_tool_cache_key`; a tool without one is keyed by its own name |
 | Model-facing name | catalogue tools keep their served names (prefixed only when one collides with another server's tool or a reserved name); a user's remote server's tools are `<prefix>__<tool>` (cut to 64 characters with an 8-hex sha256 suffix) |
 | Filter key | `config_tool_names` (spec-derived for YAML agents; empty for base/LangGraph) plus `tool_config` |
+| Reviewed connectors | the bundle entry's `read_tools` / `guarded_tools` become `tool.metadata["mcp_rule"]` (`read` / `guarded`), which the approval modes read (below) |
+| A server that asks the user itself | Google's MCP servers answer a sensitive call with a question; `utils/mcp_approvals.py` shows it on the chat's question panel and sends the call again with the answer. Where nobody can be asked (`can_ask` false) the call is refused. See [agents-service-reference § 11](agents-service-reference.md#11-mcp-integration--tool-attachment) |
 | Which tools cite | `BaseAgent.is_web_search_tool(name)` — per run, from the attached tools' metadata (`mcp_web_search`: the server is flagged `web_search`); never a process-wide cache. No other tool's result is read for sources |
 | Base agent default | `BaseAgent.__init__` leaves `config_tools` / `config_tool_names` empty — nothing tool-related rides on the request |
 
@@ -115,28 +115,20 @@ Each auto-attach builtin's `builder(ctx)` returns the tool **or** `None` when it
 
 **The comment tools (plan 44 v2).** One read, two writes. Gate: `NativeToolContext.comments_available` — a `user_id` and `conversation_id`, `has_canvas_documents`, a write budget, and no `async_task_id`. `has_canvas_documents` is probed by `DeepAgent.ensure_built()` before the graph is assembled (`_probe_canvas_documents`: one `DocumentVersionStore.document_paths(limit=1)` — the same version rows the per-turn canvas note reads; fail-open to *no tools* on any error) because the registry's builders are synchronous. Scope comes from the run config, never from a tool argument; every store statement filters on user and conversation, so another conversation's thread id is "not found". **Not HITL-gated** (a comment is not a document edit and nothing leaves the conversation) but **bounded**: a `CommentWriteBudget` the agent instance owns (one per run — a `/stream` or a `/resume` builds its own) gives the two write tools **10 writes per run** together (`list_comments` only reads and spends none); an attempt that reaches the store spends one, the 11th returns `Could not …: you have made the 10 comment changes allowed in one turn…`. Every refusal is a `Could not reply|comment|list comments: …` string (no such thread in this conversation, already resolved, a reply id, the quote is not in the document, the document's 200 threads / the thread's 50 replies, too long); only an unexpected database error reaches `ToolErrorMiddleware`. The prompt explains them in `documents_prompt.py` (`PromptContext.has_canvas_comments`, the same gate). Writes go through `DocumentCommentStore.agent_reply / agent_thread`, under the per-document advisory lock and the store's encryption.
 
-Registration order in `registry.py` is the attach order: `remember → search_past_conversations → render_chart → view_image → present_artifact → create_skill → ask_user → list_comments → reply_to_comment → add_comment → review_suggestions`. These are **not** toggled in the Agents tab: `remember` and `search_past_conversations` follow the Personalization prefs above, while `render_chart`, `present_artifact` and `create_skill` are always on.
+Registration order in `registry.py` is the attach order: `remember → forget → search_past_conversations → render_chart → view_image → present_artifact → create_skill → ask_user → list_comments → reply_to_comment → add_comment → review_suggestions`. These are **not** toggled in the Agents tab: `remember` and `search_past_conversations` follow the Personalization prefs above, while `render_chart`, `present_artifact` and `create_skill` are always on.
 
 ---
 
 ### Provenance on agent-authored skills
 
 `create_skill` passes `created_by_agent=<slug>` into `add_custom_to_user`, which
-stamps three fields on the manifest entry (`schema/skills.py`):
+stamps three fields on the pool entry (`SkillManifestEntry`, `schema/skills.py`):
 
 | Field | Value for an agent-authored skill | Value for a user upload |
 | --- | --- | --- |
 | `origin` | `"agent"` | `"user"` (the default) |
 | `created_by_agent` | the authoring agent's slug | `None` |
-| `created_at` | ISO-8601 UTC | `None` for entries predating provenance |
-
-All three default, so **every manifest written before this deserialises
-unchanged** and reads as user-authored — which is true. `UserManifest.version`
-stays `1`: nothing is breaking, and bumping it would imply a migration branch
-that does not exist. `reconcile_user_manifest` carries surviving entries through
-by reference, so healing a manifest cannot silently erase provenance; only an
-adopted orphan folder gets a fresh entry, correctly defaulting to `"user"` since
-its author is genuinely unknown.
+| `created_at` | ISO-8601 UTC | the same |
 
 The fields stop at the agents service for now — the bridge contracts and
 `toUserSkill` in `shared/lib/schemas.ts` are field-whitelisted, so surfacing an
@@ -144,27 +136,13 @@ The fields stop at the agents service for now — the bridge contracts and
 
 ### The delegation gate: `start_async_task` (plan 41)
 
-Every sub-agent is a background task, so delegation is `start_async_task`, a `hitl_default=True` builtin; `check_async_task`, `update_async_task`, `cancel_async_task` and `list_async_tasks` are not gated by default (the user drives them through the orchestrator). The blocking `task` tool is gone (plan 41 cut-over), and with it the delegation mode switch and the gate aliases between the two names.
+Every sub-agent is a background task, so delegation is `start_async_task`, a builtin gated by default; `check_async_task`, `update_async_task`, `cancel_async_task` and `list_async_tasks` are not gated by default (the user drives them through the orchestrator). There is no blocking `task` tool.
 
-One trace of the old name stays on purpose: `AgentSpec` still reads a stored definition's `hitl.task` and rewrites it to `hitl.start_async_task` on load (`DEPRECATED_GATE_KEYS`; the new key wins when both are stated), because dropping it would silently remove a gate from an older definition. Users' stored per-tool choices were migrated by the bridge (migration `0046`). The `omni` agents (code and seed YAML) declare `start_async_task`.
+One trace of that old name stays on purpose: `AgentSpec` still reads a stored definition's `hitl.task` and rewrites it to `hitl.start_async_task` on load (`DEPRECATED_GATE_KEYS`; the new key wins when both are stated), because dropping it would silently remove a gate from an older definition. Users' stored per-tool choices were migrated by the bridge (migration `0046`).
 
-### `hitl_default` is now enforced, not just advertised
+### Default gates
 
-`NativeToolDef.hitl_default` used to be catalog metadata only — it appeared in
-`native_catalog()` and gated nothing. `build_deep_agent` now merges
-`native_hitl_defaults()` **under** the agent's own `interrupt_on`:
-
-```python
-resolved_interrupt_on = {**native_hitl_defaults(), **(interrupt_on or {})}
-```
-
-So a native tool that declares itself dangerous is approval-gated by default for
-every deep agent, while a spec can still speak for itself. `create_skill` is the
-first tool to use it. Like every default gate except `execute` (locked), the
-user may turn it off for an agent: the agent builder saves that choice as the
-user's approval preference, and `validate_definition`
-(`harness/abstractions/user_agents.py`) only refuses a spec gate that names a
-tool the agent lacks, gates `ask_user`, or clears `execute`.
+`BuiltinTool.hitl_default` (`harness/tools/builtins.py`) marks the tools that ask by default, and `builtin_hitl_defaults()` feeds them **under** the agent's own gates (the merge is in *Approval: four layers* below). `create_skill` is one. Like every default gate except `execute` (locked), the user may turn it off for an agent: the agent builder saves that choice as the user's approval preference, and `validate_definition` (`harness/abstractions/user_agents.py`) only refuses a spec gate that names a tool the agent lacks, gates `ask_user`, or clears `execute`.
 
 ## Phase 4 — What a user can change, and how
 
@@ -199,9 +177,8 @@ Each user has their own set of MCP servers (`chat_db.user_mcp_servers`, the regi
 - **Q6 — an agent-declared server always loads.** Declared tools come from `agent.yaml`, not from `enabled`, so the run filter never touches them; the Tools tab shows them with `serverInstalled: false` so it can say the server is not in the user's Plugins. Only catalogue servers can be declared: a declared `r-…` key is a spec error (`validate_definition`), so a shared or imported agent can never point at someone's private server.
 - **A hidden row is an unknown tool.** Because the filter runs where the manifest is fetched (`_fetch_tool_manifest`), `POST`/`PUT …/tools/enabled` and `PUT …/tools/approvals` on an undeclared tool of an uninstalled server are a 404, like any unknown key.
 - **Off by default, Ask first on.** A user-added server's tools arrive switched off on every agent; turning one on is a per-agent choice on the Tools tab. A **connector's** (a catalogue service the user signs in to, [connectors.md](../flows/connectors.md)) are the exception: on for every agent (`onByDefault` on the row, `connectors.switch_on` on the run), Ask first all the same.
-- **Trust plays no part.** Every server's hints become its tools' category (display only); no row is locked for an untrusted server, and in every mode the mode alone decides (`ask_changes` asks every MCP tool, `autopilot` none).
+- **Trust plays no part.** Every server's hints become its tools' category (display only); no row is locked for an untrusted server, and the mode alone decides (`ask_changes` asks every MCP tool, `autopilot` none), except for a reviewed connector's own rules (below).
 - **Removing a server deletes its choices** — every `<server_id>/…` row of `user_agent_tool_prefs`.
-- **Tavily and arXiv are gone.** Migration `0058` deleted the `tavily` and `arxiv` rows of `user_mcp_servers` and every `tavily/…` and `arxiv/…` key of `user_agent_tool_prefs`; a user who wants either adds it as their own server, with their own key.
 
 ---
 
@@ -242,8 +219,6 @@ The agent's own definition folder is additionally mounted read-only at `/referen
 
 Approval gates are **never set per sub-agent**, so each one — at every depth — inherits the agent's resolved `interrupt_on` (re-resolved for its own tools, locked gates last) — giving a sub-agent a tool cannot route around that tool's gate.
 
-> Until plan 20 (2026-09-27) a sub-agent always received an explicit list: an empty one meant *no* tools, and MCP refs were ignored with `yaml_subagent_mcp_tools_ignored`. Existing sub-agents that declared none now inherit their parent's tools.
-
 ---
 
 ## Where skills come from
@@ -261,11 +236,7 @@ Skills reach an agent through two mounts, and the split is by *when the content 
 
 Both database-backed mounts are one `StoreBackend` over one `SkillStore`, namespaced `(user_id, agent_slug, tier)`; only the tier keeps them apart. The store dispatches **per skill**: a `custom` pool entry reads its `skill_files` rows, a `global` one reads the shared catalogue on the volume. Doing that inside the store is what lets the mount stay a plain `StoreBackend` and inherit its directory synthesis — `ls` splits keys on `/` and reports the first segment as a directory, which is exactly what `SkillsMiddleware` discovery needs.
 
-### What this replaced
-
-Skills used to exist twice — as rows in `chat_db` and as directories copied per (user, agent) on the agents volume — with a 900-second pass reconciling both for every user whether or not anything had changed. That is `O(content × users)`, so it degrades linearly with signups. Enabling a skill copied a folder; saving an agent resolved its `skills:` into another folder; removing one cascaded `rmtree` across every agent. All of it is gone: there is one copy, so there is nothing to copy and nothing to compare.
-
-The bridge keeps proxying the Skills tab upstream (it already did for writes; now for reads too). One behaviour change follows: those reads **fail when the agents service is down**, where they used to serve a possibly-stale local row. Deliberate — a stale answer about which skills an agent is running with is worse than no answer.
+The bridge proxies the Skills tab to this service, so those reads **fail when the agents service is down**. Deliberate — a stale answer about which skills an agent is running with is worse than no answer.
 
 See [database-schema](../architecture/database-schema.md#agent_runtime-tables) for the three tables.
 
@@ -351,11 +322,10 @@ See [database-schema](../architecture/database-schema.md#agent_runtime-tables) f
 - **MCP off: declared MCP tools list as unavailable.** With `MCP_GATEWAY_URL` empty each declared MCP ref is listed with `available=false`, `unavailableReason="MCP is not enabled on this deployment"` (`MCP_DISABLED_REASON`) — the same fields a builtin without its sandbox gets. At run time `_filter_live_tools` returns `[]` with one INFO `agent_tools_mcp_disabled` rather than the `agent_tools_missing` WARNING.
 - **Overrides are fail-open.** A run config that carries no override fields, or junk in them, coerces to two empty sets (`key_set` in `harness/tools/gates.py`) — never a silently emptied tool set. The safe default is the agent's declared baseline.
 - **One UI boolean means two opposite things.** For a tool the agent *declares* (on by default) "off" is a stored row and "on" is the absence of one; for an undeclared MCP tool it is mirrored. Writing back-to-default as a deleted row is what keeps the table proportional to real choices instead of accumulating rows meaning "normal".
-- **`tool_prefs.json` is gone.** No file, no reader, no migration path. `list_agent_tools` reports the **baseline only** — declared MCP tools on, everything else off — and the bridge overlays the user's rows. The agents service holds no opinion about what the user chose, so there is no second copy to disagree with.
-- **The lazy adoption that briefly existed was removed rather than fixed.** It read the old file on a pair's first tab load and marked the pair done. An MCP outage made the catalog come back empty, so it adopted nothing and still marked the pair — permanently burning the one chance to migrate. With a single real override in existence, re-toggling it once was cheaper and safer than a mechanism whose failure mode is silent data loss.
+- **One owner for the choices.** `list_agent_tools` reports the **baseline only** — declared MCP tools on, everything else off — and the bridge overlays the user's rows. The agents service holds no opinion about what the user chose, so there is no second copy to disagree with.
 - **Reserved names win over MCP.** `utils/mcp_sessions.py` never lets an MCP tool take a prebuilt tool's name or `task` (it is prefixed, or dropped with `mcp_tool_name_collision`), and `DeepAgent._apply_live_tools` still drops any live MCP tool whose name collides with a reserved deepagents builtin, so a rogue server can't shadow `read_file`.
-- **The request never carries tools.** Since migration `0016`, `config["tools"]` is not sent by the bridge and not read by `BaseAgent`. A `YamlDeepAgent` is the only thing that populates `config_tool_names`, from its spec; the user's choices arrive separately as `tool_config`.
-- **LangGraph agents are unaffected by all of this.** Their RAG retrieval is a graph *node* calling `rag_service` over HTTP, not a bound tool — an empty tool list changes nothing for them. This is why retiring the global tool list was safe.
+- **The request never carries tools.** `config["tools"]` is not sent by the bridge and not read by `BaseAgent`. A `YamlDeepAgent` is the only thing that populates `config_tool_names`, from its spec; the user's choices arrive separately as `tool_config`.
+- **LangGraph agents are unaffected by all of this.** They bind their own tools inside their nodes; none ships today.
 - **A user agent can never shadow a platform one.** Resolution checks the platform cache *first*, and creation rejects a reserved platform slug outright — so the per-agent tools endpoint is never ambiguous about which agent it is configuring.
 - **Python deep agents declare no MCP tools.** Without an `agent.yaml` spec, `config_tool_names` is empty, so a Python deep agent gets framework + native builtins only.
 
@@ -368,7 +338,7 @@ A **web search tool**'s results are **citable**: the agent ends a sentence with 
 | Piece | File | What it does |
 | --- | --- | --- |
 | Generic reader | `harness/sources/extractors.py` `extract_generic` | Reads every web search tool's result (Tavily's included), so a newly flagged search server cites with no code: JSON objects carrying a link (`url` / `link` / `href` / …, title from `title` / `name` / …, snippet from `content` / `raw_content` / …; each gets `"cite": "[src:ID]"` first — Tavily's MCP server answers `{"results": [{url, title, content \| raw_content}], "request_id": …}`, and its `request_id` is never a source), then `Title:` / `URL:` / `Content:` blocks (Tavily's older answer; each `Title:` line becomes `[src:ID] Title: …`), then markdown links. `extract_sources(name, content, web_search=…)` / `has_extractor(name, web_search=…)`: no flag, no sources |
-| Extractor registry | `harness/sources/extractors.py` | `EXTRACTORS`: web search tool name → its own `extractor(content) → (list[Source], rewritten content)`, for a server whose answer the generic reader misses. Empty today. An entry never makes a tool cite — only the flag does. (The arXiv extractors `search_papers` / `read_paper` were removed with arXiv, plan 46.) |
+| Extractor registry | `harness/sources/extractors.py` | `EXTRACTORS`: web search tool name → its own `extractor(content) → (list[Source], rewritten content)`, for a server whose answer the generic reader misses. Empty today. An entry never makes a tool cite — only the flag does. |
 | Ids | `harness/sources/ids.py` | `source_id(url)` = first 6 hex of `sha256(normalised URL)`; normalising lowercases scheme and host, drops `www.`, the fragment, `utm_*` and a trailing `/` (not the root's). Two pages that clash on 6 inside one result both get 8. `id_matches_url(id, url)` checks a source that arrives from outside a tool call (a share snapshot's, inserted into a continued conversation) |
 | Schema | `harness/sources/model.py` | `Source{id, url, title, snippet, tool}` — `url` http(s) only, ≤ 2048, no credentials, `utm_*` stripped; `title`/`snippet` ≤ 300, control/bidi characters stripped, whitespace collapsed; `tool` ≤ 100. A page whose URL fails is dropped (its title stays unmarked) |
 | Middleware | `harness/middlewares/sources.py` | `SourcesMiddleware(is_web_search_tool=…)`: runs the tool, extracts (a web search tool's result only; without the injected check nothing cites), rewrites the `ToolMessage` the model sees, stamps `response_metadata["mx_sources"]` (→ the `SOURCES` AG-UI event) and, on the async path with a user + conversation, upserts into `agent_runtime.conversation_sources`. Guaranteed by `DeepAgent._run_middleware` on the main agent, every sub-agent and every task node, directly outside `ToolErrorMiddleware` |
@@ -389,9 +359,9 @@ A **web search tool**'s results are **citable**: the agent ends a sentence with 
 
 | Concept | File | What to look for |
 | --- | --- | --- |
-| Native-tool registry + builtins + gates | [magenticx/agents/harness/tools/registry.py](../../magenticx/agents/harness/tools/registry.py) | `NATIVE_TOOLS`, `build_auto_attach_tools`, `resolve_native_tool`, `native_catalog` |
+| Native-tool registry + builtins + gates | [magenticx/agents/harness/tools/registry.py](../../magenticx/agents/harness/tools/registry.py) | `NATIVE_TOOLS`, `NativeToolDef`, `build_auto_attach_tools`, `resolve_native_tool` |
 | Gate + selection rules | [magenticx/agents/harness/tools/gates.py](../../magenticx/agents/harness/tools/gates.py) | `resolve_interrupt_on` (the four-layer merge, locked last), `user_gates` (cache key → tool name), `strip_reserved_names` (an MCP tool may not shadow a prebuilt one), `trust_level`, `key_set`/`approval_map` |
-| Builtin implementations | [magenticx/agents/harness/tools/](../../magenticx/agents/harness/tools/) | One folder per tool — `<name>/tool.py` plus a barrel fixing `harness.tools.<name>` as the import path: `remember/`, `forget/`, `memory_search/`, `charts/`, `view_image/`, `present_artifact/`, `create_skill/`, `ask_user/`, `canvas_comments/` (three tools — `tool.py` the two writes and their budget, `listing.py` the read), `canvas_suggestions/` (`review_suggestions`). The two cross-cutting modules stay at the package level: `builtins.py` and `registry.py`. |
+| Builtin implementations | [magenticx/agents/harness/tools/](../../magenticx/agents/harness/tools/) | One folder per tool — `<name>/tool.py` plus a barrel fixing `harness.tools.<name>` as the import path: `remember/`, `forget/`, `memory_search/`, `charts/`, `view_image/`, `present_artifact/`, `create_skill/`, `ask_user/`, `canvas_comments/` (three tools — `tool.py` the two writes and their budget, `listing.py` the read), `canvas_suggestions/` (`review_suggestions`), `native_web_search/`, `deep_research/`, `workflow_builder/`. The cross-cutting modules stay at the package level: `builtins.py`, `registry.py`, `gates.py`, `approval_policy.py`, `text_args.py`. |
 | Assembly + builtins | [deep_agent/build.py](../../magenticx/agents/harness/abstractions/deep_agent/build.py), [deep_agent/tools.py](../../magenticx/agents/harness/abstractions/deep_agent/tools.py) | `build_deep_agent`; `_builtin_tools`, `unique_by_name`, `_apply_live_tools` |
 | MCP filter (`attach_tools`, cache keys, user choices) | [magenticx/agents/harness/abstractions/base_agent.py](../../magenticx/agents/harness/abstractions/base_agent.py) | `ToolConfig`, `attach_tools`, `_filter_live_tools`, `_build_tool_key_from_config` |
 | YAML → spec tools (native + MCP) | [magenticx/agents/harness/abstractions/yaml_agent.py](../../magenticx/agents/harness/abstractions/yaml_agent.py) | `config_tool_names` seed, `_resolve_native_tools` |
@@ -399,6 +369,7 @@ A **web search tool**'s results are **citable**: the agent ends a sentence with 
 | Baseline tool rows | [magenticx/agents/utils/agent_tools.py](../../magenticx/agents/utils/agent_tools.py) · [router/agent_tools.py](../../magenticx/agents/router/agent_tools.py) | `list_agent_tools`, `baseline_gates` |
 | Per-run MCP sessions | [magenticx/agents/utils/mcp_sessions.py](../../magenticx/agents/utils/mcp_sessions.py) · [router/inference.py](../../magenticx/agents/router/inference.py) | `open_mcp_sessions`, `resolve_servers`, `build_run_tools`, `_model_names`, `_bind`, `META_*`; the `attach_tools(mcp_tools.tools)` call |
 | MCP tool hygiene + rug-pull hash | [magenticx/agents/utils/mcp_hygiene.py](../../magenticx/agents/utils/mcp_hygiene.py) | `TOOL_NAME`, `MAX_TOOLS_PER_SERVER`, `MAX_TOOLS_PER_RUN`, `sanitized`, `prefixed_name`, `tools_hash` |
+| A server's own approval question | [magenticx/agents/utils/mcp_approvals.py](../../magenticx/agents/utils/mcp_approvals.py) | `asks_for_approval`, `ApprovingSession`, `declare_protocol`, `NOBODY_TO_ASK` |
 | Tool keys | [magenticx/agents/utils/mcp_tools.py](../../magenticx/agents/utils/mcp_tools.py) | `build_tool_cache_key`, `get_tool_cache_key` |
 | User-server tool rows, Ask-first default | [magenticx/dialogue_bridge/engine/agents/tools.py](../../magenticx/dialogue_bridge/engine/agents/tools.py) · [engine/agents/mcp_access.py](../../magenticx/dialogue_bridge/engine/agents/mcp_access.py) | `user_server_tool_rows`, `_tool_category`; `default_ask_first` |
 | Bridge proxy | [magenticx/dialogue_bridge/router/agents/tools.py](../../magenticx/dialogue_bridge/router/agents/tools.py) | GET list, POST `tools/enabled` + `tools/approval`, PUT `tools/enabled` + `tools/approvals` (batches; CSRF) |
@@ -415,26 +386,26 @@ what is configurable:
 
 | Kind | Members | Enable | Approval |
 | --- | --- | --- | --- |
-| `builtin` | **framework (9)** `write_todos` `ls` `read_file` `write_file` `edit_file` `glob` `grep` `execute` `task` — **native (12)** `remember` `forget` `search_past_conversations` `render_chart` `view_image` `present_artifact` `create_skill` `ask_user` `list_comments` `reply_to_comment` `add_comment` `review_suggestions` | never | configurable (fixed off for `ask_user`) |
-| `mcp` | the tools of the run's MCP servers (the user's catalogue and own servers) | configurable | configurable (counts in "Ask for selected tools"; every MCP tool asks in "Ask before changes", none in Autopilot) |
+| `builtin` | **framework (13)** `write_todos` `ls` `read_file` `write_file` `edit_file` `glob` `grep` `execute` and the five async-task tools — **native (12)** `remember` `forget` `search_past_conversations` `render_chart` `view_image` `present_artifact` `create_skill` `ask_user` `list_comments` `reply_to_comment` `add_comment` `review_suggestions` | never | configurable (fixed off for `ask_user`) |
+| `mcp` | the tools of the run's MCP servers (the user's catalogue and own servers) | configurable | configurable (counts in "Ask for selected tools"; every MCP tool asks in "Ask before changes", none in Autopilot, save a reviewed connector's own rules) |
 
-**A builtin can never be enable-configured**, and not by policy. The framework
-nine are constructed *inside* `create_deep_agent`, downstream of the `tools=`
-list we hand it — we never hold them, so nothing stored could filter one. The
-native five are ours, but their presence follows the Personalization prefs, not
-this tab. `harness/tools/builtins.py` is the roster: one entry per tool with its
+**A builtin can never be enable-configured**, and not by policy. The framework's
+are added by its middleware *inside* `create_deep_agent`, downstream of the
+`tools=` list we hand it — we never hold them, so nothing stored could filter one.
+The native ones are ours, but their presence follows the Personalization prefs
+and the conversation, not this tab. `harness/tools/builtins.py` is the roster: one entry per tool with its
 group, default gate, lock, and what its availability depends on.
 
 ### Availability is derived
 
-Four builtins are conditionally present, and the catalog reports that rather
+Some builtins are conditionally present, and the catalog reports that rather
 than dropping the row — a tool that silently disappears reads as a bug:
 
 | Tool | Present when |
 | --- | --- |
-| `remember` | `use_memory` |
+| `remember`, `forget` | `use_memory` |
 | `search_past_conversations` | `search_past_convs` |
-| `present_artifact` | a conversation exists |
+| `present_artifact`, `view_image`, `render_chart` | a conversation exists |
 | `ask_user` | a conversation exists (and, per run, an interactive one) |
 | `list_comments` · `reply_to_comment` · `add_comment` · `review_suggestions` (group **Canvas**) | a conversation exists — per run, only when it has a canvas document and the run is not a background task |
 | `execute` | `SANDBOX_EXECUTION_ENABLED` (**default false**) **and** `SANDBOX_RUNNER_URL` set — then the workspace default is `RemoteSandboxBackend` and deepagents adds the tool (plan 11). Its args are deepagents' `command` and `timeout` plus an optional `description` (a few words on the command's purpose, the chat's step title), added by `PlatformFilesystemMiddleware` wrapping the stock tool; it never reaches the shell |
@@ -450,15 +421,12 @@ the bridge passes them on the catalog request rather than the far side guessing.
 (declared ∪ user-enabled) − user-disabled
 ```
 
-It lives on the base, not on `YamlDeepAgent`. While it did, a **code-defined**
-deep agent (`OmniAgent`) ignored the user's choices entirely: `config_tool_names`
-stayed empty, the filter short-circuited to `[]`, and the agent ran with no MCP
-tools while the tab showed them switched on — the bridge computes that display
-from the stored rows and cannot see whether the runtime honours them.
+It lives on the base, not on `YamlDeepAgent`, so a **code-defined** deep agent
+(`OmniAgent`) honours the user's choices too: the bridge computes the tab from the
+stored rows and cannot see whether the runtime follows them.
 
 Builtins are out of reach here **structurally**: only the run's live MCP tools are
-considered, so the old "never subtract a native" guard is gone rather than
-reimplemented.
+considered.
 
 ## Approval: four layers, locked last
 
@@ -472,9 +440,7 @@ resolved.update(locked_gates())
 `agent_own` is `DeepAgent.hitl_gates` (code-defined) or `AgentSpec.hitl`
 (spec-driven). The user layer is a **map**, not a set: a prebuilt tool can
 default to gated, so `False` has to mean "clear that default". `locked_gates()`
-is applied last, which is the enforcement point for `execute` — it replaced a
-save-time floor check whose client-side copy drifted and broke every agent save
-twice.
+is applied last, which is the enforcement point for `execute`.
 
 This merge is now the **fallback**: what a run gates when no approval mode
 reached it (a bridge from before modes). With a mode, the decision is made at
@@ -493,10 +459,10 @@ A conversation runs in one of four modes (`context.approval_mode`, live in Redis
 | `ask_selected` | only the tools gated "Ask first" (the person's switches in Approvals), plus `execute` always |
 | `autopilot` | nothing — not `execute`, not any MCP tool — except a reviewed connector's guarded tools |
 
-A connector the platform reviewed ([connectors](../flows/connectors.md)) carries our rule per tool, not its server's claim: a `read` runs in `ask_changes`, a `guarded` one (send, share, delete) asks in every mode and no choice clears it.
+A connector the platform reviewed ([connectors](../flows/connectors.md)) carries our rule per tool (`tool.metadata["mcp_rule"]`, read by `build_policy` into `ApprovalPolicy.rules`), not its server's claim: a `read` runs in `ask_changes`, a `guarded` one (send, share, delete) asks in every mode and no choice clears it.
 
-A server's **Trusted** flag plays no part in any mode (plan 46's trust rule was
-removed: the `trusted` column and API field remain, unused for approvals).
+A server's **Trusted** flag plays no part in any mode (the `trusted` column and
+API field remain, unused for approvals).
 
 - **Categories** (`BuiltinTool.category`, `ToolCategory`): read · change ·
   destructive · execute · ux. MCP tools take theirs from the server's hints
@@ -533,11 +499,10 @@ removed: the `trusted` column and API field remain, unused for approvals).
   therefore resolved against the *live tools*, never parsed; builtin names are
   their own key and pass through.
 
-- **A code-defined agent must declare its gates as a class attribute.** They
-  used to be an `interrupt_on=` argument inside `register_agent()`, invisible to
-  any catalog listing that does not build the agent — so the tab reported four
-  of Omni's five gates as ungated and configurable while every call paused.
-  `DeepAgent.hitl_gates` is the declarative form.
+- **A code-defined agent must declare its gates as a class attribute**
+  (`DeepAgent.hitl_gates`). The Agents tab reads them without building the
+  agent, so gates passed only as `interrupt_on=` inside `register_agent()` would
+  not show there.
 
 - **An MCP tool may not shadow a builtin name.** `_apply_live_tools` filters
   live tools against the roster (and `utils/mcp_sessions.py` already prefixes or

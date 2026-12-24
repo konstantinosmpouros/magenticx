@@ -29,10 +29,6 @@ class FileCipher:
     def __init__(self, cipher: CipherProtocol | None) -> None:
         self._cipher = cipher
 
-    @property
-    def encrypted(self) -> bool:
-        return self._cipher is not None
-
     def encrypt(self, data: bytes) -> tuple[str, bytes]:
         """``(cipher name, stored bytes)`` — the name is kept beside the bytes."""
         if self._cipher is None:

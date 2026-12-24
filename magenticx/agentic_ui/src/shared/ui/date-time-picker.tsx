@@ -18,7 +18,7 @@ import { cn, joinDateTimeValue, splitDateTimeValue, toDateValue } from "@/shared
 import { DatePicker } from "@/shared/ui/date-picker";
 import { TimePicker } from "@/shared/ui/time-picker";
 
-export type DateTimePickerProps = {
+type DateTimePickerProps = {
   /** The date trigger's id (a `<label htmlFor>` points at it); the time trigger gets `${id}-time`. */
   id?: string;
   /** `"YYYY-MM-DDTHH:MM"`, or `""` for none. */

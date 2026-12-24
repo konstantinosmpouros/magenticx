@@ -21,7 +21,7 @@ export type ConversationShareResponse = {
   createdAt: Date;
 };
 
-export type ConversationShareStatus = "active" | "expired" | "revoked";
+type ConversationShareStatus = "active" | "expired" | "revoked";
 
 export type ConversationShareListItem = {
   id: string;

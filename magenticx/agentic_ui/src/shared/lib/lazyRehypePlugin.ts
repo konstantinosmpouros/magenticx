@@ -15,7 +15,7 @@
 /** A unified attacher: options in, transform (or nothing) out. */
 type Attacher<Options> = (options?: Options) => unknown;
 
-export interface LazyRehypePlugin<Options> {
+interface LazyRehypePlugin<Options> {
   /** The attacher Streamdown calls: the real one once loaded, else a no-op transform. */
   plugin: (options?: Options) => unknown;
   /** Whether the real plugin has loaded. */

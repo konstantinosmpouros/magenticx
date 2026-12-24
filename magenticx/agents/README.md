@@ -36,7 +36,7 @@ flowchart LR
     AGENTS --> LLM[model providers on the user's key: OpenAI, Anthropic, Google, xAI, admin endpoints]
     GW --> CS[the user's own OpenAI-compatible servers]
     AGENTS --> PG[(agent_runtime: Postgres pgvector pg16)]
-    AGENTS --> REDIS[(Redis: task streams)]
+    AGENTS --> REDIS[(Redis: task streams, steering, approval mode)]
     AGENTS -.->|optional, per run| GW[mcp_gateway egress proxy]
     GW --> MCP[remote MCP servers: the user's own]
     AGENTS -.->|optional: execute| SBX[../sandbox runner, gVisor]
@@ -62,7 +62,7 @@ The sandbox runner and Langfuse are sibling projects in the workspace; mAgenticX
 ### Async sub-agents
 
 - Every sub-agent is a background task on its own thread; there is no blocking `task` tool. A deep agent launches one with `start_async_task`, and the result comes back to the parent as a task notification.
-- `harness/async_tasks/` runs them (`TaskRunner`, started in the lifespan); task rows live in `agent_runtime`, and Redis carries only the event streams the bridge reads (the service's only use of Redis).
+- `harness/async_tasks/` runs them (`TaskRunner`, started in the lifespan); task rows live in `agent_runtime`, and Redis carries only the event streams the bridge reads. (The service's other uses of Redis are two small reads before a model call: the steering doorbell and the conversation's live approval mode.)
 - `/ap` serves the Agent Protocol endpoints deepagents' async sub-agents call (in process, launch token + task-row authorisation); `/tasks` is the bridge's internal task API.
 - Full flow: [async-subagents](../../docs/flows/async-subagents.md).
 
@@ -73,7 +73,7 @@ The sandbox runner and Langfuse are sibling projects in the workspace; mAgenticX
 
 ### Sandboxed `execute`
 
-- `execute` runs code in the sibling `../sandbox` runner (one gVisor box per call). It exists only when `SANDBOX_EXECUTION_ENABLED` is true **and** `SANDBOX_RUNNER_URL` is set, and every call needs the user's approval. See [sandboxed-execution](../../docs/flows/sandboxed-execution.md).
+- `execute` runs code in the sibling `../sandbox` runner (one gVisor box per call). It exists only when `SANDBOX_EXECUTION_ENABLED` is true **and** `SANDBOX_RUNNER_URL` is set, and every call needs the user's approval, in every approval mode but Autopilot. See [sandboxed-execution](../../docs/flows/sandboxed-execution.md).
 
 ### Skills and memory
 
@@ -168,9 +168,9 @@ sequenceDiagram
 ### 4.4 Important runtime behavior
 
 - Checkpoints are durable: one process-wide `AsyncPostgresSaver` over the `agent_runtime` database, keyed by a branch-scoped `thread_id` from `config.run_config.configurable.thread_id`. Edit/retry forks a new thread from the parent checkpoint (copy-on-fork). Threads have no TTL; they are deleted with the conversation or the account.
-- MCP tools are attached only when MCP is on, their server is in the run's MCP access bundle, and the agent declares them in its spec (or the user enabled them in Settings → Agents) and they match live tool identities. The request carries no tool list; the bundle is held in memory for the run and never copied into the run config.
+- MCP tools are attached only when MCP is on, their server is in the run's MCP access bundle, and the agent declares them in its spec (or the user enabled them in Settings → Agents) and they match live tool identities; a reviewed connector's tools are on by default ([connectors](../../docs/flows/connectors.md)). The request carries no tool list; the bundle is held in memory and never copied into the run config.
 - Deep agents drop any MCP tool whose name collides with a built-in tool (`write_todos`, `read_file`, `execute`, `start_async_task`, …; the roster is `harness/tools/builtins.py`), so an approval gate keyed on that name can't point at the wrong tool.
-- Gated tools (file writes, `execute`, `start_async_task`, …) pause the run with a HITL interrupt; `execute` is always gated.
+- Which tool calls pause for the user is decided at every call by the conversation's approval mode (`harness/tools/approval_policy.py`); a reviewed connector's guarded tools (send, share, delete) ask in every mode.
 - Stream failures are converted into a `RUN_ERROR` SSE payload instead of a partially broken HTTP response.
 
 ## 5. Request and Response Contracts
@@ -204,7 +204,7 @@ sequenceDiagram
 ```
 
 - `context` also carries the run's flags (memory, past-conversation search, interactive, personalization, tool config); the bridge builds it.
-- `mcp_access` is the run's MCP access bundle (plan 46): each server's URL, transport, headers (credentials), trust flag and approved `tools_hash`. It is never part of `config`, never logged and never checkpointed. Omitted = no MCP tools.
+- `mcp_access` is the run's MCP access bundle (plan 46): each server's URL, transport, headers (credentials), approved `tools_hash`, switched-off tools and, for a reviewed connector, which tools only read and which are guarded. It is never part of `config`, never logged and never checkpointed. Omitted = no MCP tools.
 - `definition` (optional) is a Try-it draft of a user agent, built without saving it.
 
 The schemas are in `schema/inference.py` and `schema/mcp_access.py`.
@@ -223,7 +223,7 @@ System messages supplied by clients are stripped during normalization because ea
 
 ### 5.3 Endpoint surface
 
-One router file per resource under `router/`; the full per-endpoint table is in [agents-service-reference § 5](../../docs/development/agents-service-reference.md#5-http-api--all-30-endpoints).
+One router file per resource under `router/`; the full per-endpoint table is in [agents-service-reference § 5](../../docs/development/agents-service-reference.md#5-http-api).
 
 | Router | Main paths | Purpose |
 | --- | --- | --- |
@@ -239,7 +239,8 @@ One router file per resource under `router/`; the full per-endpoint table is in 
 | `agent_protocol.py` | `/ap/threads/...` | Agent Protocol for async sub-agents (in process) |
 | `tasks.py` | `/tasks/...` | The bridge's background-task API (get, list, cancel, resume, notified) |
 | `workflows.py` | `/workflows/...` | Workflow catalogue, validate, CRUD, versions, run stream |
-| `voice.py` | `/dictate/transcribe`, `/speech/read-aloud` | STT (with voice mode's language hint), TTS |
+| `mcp.py` | `/mcp/warm` | Open a user's MCP sessions ahead of a run (voice mode starting) |
+| `voice.py` | `/dictate/transcribe`, `/speech/read-aloud`, `/voice/speaker-session` | STT (with voice mode's language hint), TTS, voice mode's realtime reader |
 | `generation.py`, `embeddings.py` | `/titles/generate`, `/suggestions/generate`, `/embed` | Titles and starter suggestions on the conversation's main model (`harness/models/side_calls.py`), embeddings for the bridge (`utils/embeddings.py::embed_texts`: `{texts, model}` on the caller's key → `{embeddings, model, dimensions}`) |
 | `account.py`, `export.py` | `/users/{user_id}`, `/users/{user_id}/purge/threads`, `/users/{user_id}/export` | Account deletion and data export |
 
@@ -295,11 +296,13 @@ The registry (`utils/agents.py`) is built from:
 - the imports in `langgraph_agents/__init__.py` and `deep_agents/__init__.py` (Python-class agents, at import)
 - user-authored agent definitions in `agent_runtime` (`harness/agent_registry/`), resolved per user on demand
 
-Platform agents (no LangGraph agent ships today: the HR policies, Orthodox and Retail ones were deleted by plan 47; `langgraph_agents/` stays as the discovery namespace):
+Platform agents (no LangGraph agent ships today; `langgraph_agents/` is the discovery namespace for one). The two hidden ones are never listed: they answer only their slash command and replies to their answers.
 
 | Slug | Runtime | Purpose | Main downstream dependency |
 | --- | --- | --- | --- |
 | `omni-agent-v1` | DeepAgent | General-purpose autonomous research, writing and file agent | Deep-agent harness, the user's MCP tools, sandbox |
+| `deep-research-v1` (hidden) | DeepAgent | `/research`, `/deep-research`: a cited report ([deep-research](../../docs/flows/deep-research.md)) | The user's web search server, or the model provider's own search |
+| `workflow-builder-v1` (hidden) | DeepAgent | `/workflow`: builds a workflow draft ([workflows](../../docs/flows/workflows.md)) | The workflow store |
 
 ## 8. Concrete Agent Workflows
 
@@ -329,8 +332,8 @@ Sub-agents (each a background task; each can hand work to a `helper`, which can 
 
 Implementation notes:
 
-- The main runtime is built via `build_deep_agent(...)` (`harness/abstractions/deep_agent/agent.py`) on top of `create_deep_agent`.
-- `hitl_gates` always gates `write_file`, `edit_file`, `execute` and `start_async_task`.
+- The main runtime is built via `build_deep_agent(...)` (`harness/abstractions/deep_agent/build.py`) on top of `create_deep_agent`.
+- `hitl_gates` asks before `write_file`, `edit_file`, `execute` and `start_async_task` by default.
 - Every sub-agent runs as a background task on its own thread (plan 41); its events reach the UI through the task drill-down, not the orchestrator's stream.
 
 ## 9. Tool Loading and MCP Integration
@@ -356,8 +359,9 @@ flowchart LR
 - There are no built-in servers and no platform MCP keys: every server, URL and header comes from the run's bundle (a user who wants a search server adds it with their own key).
 - A user's remote server's tools are named `<prefix>__<tool>` (64 characters at most); a catalogue tool keeps its name unless it collides.
 - Tool names must match `^[A-Za-z0-9_-]{1,64}$`; descriptions are cleaned and capped at 1,024 characters; schemas over 32 KB or depth 8 are dropped; at most 100 tools per server and 300 per run (`utils/mcp_hygiene.py`).
-- An untrusted server's hints are ignored (its tools are destructive and ask even in Autopilot); a live tool list whose hash differs from the approved one drops that server for the run (`mcp_tools_changed`).
-- Runs open their own sessions; nothing about a user's MCP tools is kept process-wide.
+- A server's hints never decide an approval: in "Ask before changes" every MCP tool asks, except the read tools of a connector the platform reviewed, whose guarded tools ask in every mode (`mcp_rule` in `tool.metadata`). A live tool list whose hash differs from the approved one drops that server for the run (`mcp_tools_changed`).
+- A run borrows its owner's open sessions and leaves them warm for `MCP_SESSION_IDLE_SECONDS` (one owner, one exact configuration, so never another user's). A call never outlives its session: when a server drops it, the call fails at once (`_LiveSession`).
+- A server that asks the user itself before a sensitive call (Google's) has its question shown on the chat's question panel; where nobody can be asked the call is refused (`utils/mcp_approvals.py`).
 - Connecting, the MCP handshake and the tool listing share one deadline per server, `MCP_CONNECT_TIMEOUT_SECONDS`. A server that misses it or refuses logs `mcp_session_unavailable` and the run continues without its tools.
 - Background tasks and workflow runs fetch their owner's bundle from the bridge (`POST /v1/internal/credentials`, mTLS + the internal header); a refusal means no MCP tools.
 - A server the bridge flags `web_search` has its results read for citable sources (`[src:ID]`, plan 42); no other tool cites.
@@ -419,7 +423,7 @@ Configuration is loaded from environment variables in `core/settings.py` (pydant
 | `LLM_ENDPOINTS` | empty | JSON list of admin-defined OpenAI-compatible endpoints `{id, name, base_url, needs_key, models}`; a model may declare `kind: "embedding"` + `dimensions`. The bridge reads it too |
 | `DIALOGUE_BRIDGE_URL` | `https://dialogue_bridge:8002` | Reverse hop to the bridge: memory search, MCP credentials, steering |
 | `AGENT_RUNTIME_DATABASE_URL` | required | The `agent_runtime` Postgres database (checkpointer, files, memory, skills, agents, tasks, workflows) |
-| `REDIS_URL` / `REDIS_PASSWORD` | `redis://redis:6379/0` | Background-task event streams only |
+| `REDIS_URL` / `REDIS_PASSWORD` | `redis://redis:6379/0` | Background-task event streams, the steering doorbell, the live approval mode |
 | `MCP_GATEWAY_URL` | empty (MCP off) | The `mcp_gateway` egress proxy every MCP session goes through, `http://mcp_gateway:4750`. Empty = MCP off: no MCP connection at all, runs use the agent's own tools |
 | `MCP_CONNECT_TIMEOUT_SECONDS` | `10` | Deadline (0 < x ≤ 120) per server for connect + handshake + tool listing; past it the run continues without that server's tools |
 | `MCP_READ_TIMEOUT_SECONDS` | `300` | How long one MCP response (a tool call, an SSE event) may take |
@@ -447,8 +451,9 @@ Locally every key comes from `magenticx/.env`. On Dennis the three keys above ar
 | Variable | Default |
 | --- | --- |
 | `DEFAULT_AGENT_MODEL` | `openai:gpt-6-luna` |
-| `OPENAI_STT_MODEL` | `gpt-4o-transcribe` |
-| `READ_ALOUD_MODEL` | `gpt-4o-mini-tts` |
+| `OPENAI_STT_MODEL` | `gpt-transcribe` |
+| `READ_ALOUD_MODEL` | `gpt-4o-mini-tts-2025-12-15` |
+| `REALTIME_SPEAKER_MODEL` | `gpt-realtime-2.1-mini` |
 
 Titles and suggestions run on the conversation agent's own main model (sent by the bridge as `model`, at the lowest effort it lists, bounded by `SIDE_CALL_TIMEOUT_SECONDS`); the embedding model is each user's own (the bridge chooses it from their active providers), sent with each `/embed` call.
 
@@ -460,13 +465,13 @@ Titles and suggestions run on the conversation agent's own main model (sent by t
 | `LOG_FORMAT` | `console` | `console` or `json` |
 | `LOG_TIMEZONE` | `Europe/Athens` | Formatter timezone |
 
-### 11.5 Workflow-specific namespaces
+### 11.5 Tuning namespaces
 
 The service also supports many tuning variables. The naming is consistent:
 
 - `OMNI_*` for deep-agent model choices
 - `MODEL_CATALOG_*`, `MODEL_REQUEST_TIMEOUT_SECONDS`, `MODEL_MAX_RETRIES` for the model catalogue and built models
-- `ASYNC_TASKS_*`, `SUMMARIZATION_*`, `AGENT_RUNTIME_POOL_*`, `SANDBOX_RUNNER_*`, `REMOTE_SKILLS_*` for the harness
+- `ASYNC_TASKS_*`, `SUMMARIZATION_*`, `AGENT_RUNTIME_POOL_*`, `SANDBOX_RUNNER_*`, `REMOTE_SKILLS_*`, `RESEARCH_MAX_*`, `STEERING_*`, `MODEL_RATE_LIMIT_RETRY_*` for the harness
 
 ## 12. Directory Map
 
@@ -499,14 +504,15 @@ magenticx/agents/
 │   └── canvas/ conversions/ personalization/
 ├── core/
 │   ├── settings.py         Every env var this service reads
+│   ├── http/               One pooled mTLS client per internal peer
 │   ├── logging/            Structured logging, request middleware, redaction
 │   ├── security/           Internal trust gate, outbound mTLS, MCP egress
 │   ├── vendors/keys/       KMS unwrap at boot: KMS_BACKEND oci|azure|file (identical to the bridge's copy)
 │   └── error_handling.py   Provider and stream error handling
-├── utils/                  Registry discovery, MCP sessions/hygiene/access, endpoint helpers
+├── utils/                  Registry discovery, MCP sessions/hygiene/access/approvals, endpoint helpers
 │                           (embeddings.py: /embed, providers.py: key validation, title.py, suggestions.py)
 ├── langgraph_agents/       Discovery namespace for LangGraph agents (none today)
-├── deep_agents/            omni_agent
+├── deep_agents/            omni_agent, deep_research, workflow_builder
 ├── requirements.txt
 └── Dockerfile
 ```
@@ -578,7 +584,7 @@ These are implementation facts worth knowing before extending the service:
 - `/health` is unauthenticated (returns `{"status": "ok"}`), excluded from the request access log, and exists only for the container healthcheck.
 - Startup fails fast if the `agent_runtime` database is unreachable: cross-turn resume depends on the checkpointer.
 - Python-class registry discovery happens at import time; user agents are loaded per user on demand.
-- MCP tools are loaded for each run from its own sessions; nothing caches them.
+- MCP tools reach a run only from its own bundle's servers; their open sessions are pooled per owner, never shared.
 - MCP is optional: a missing proxy or an unreachable server costs a run that server's tools, never the run.
 - Checkpoints are durable and kept until the conversation or account is deleted.
 - Redis is the doorbell, never the record: task rows in `agent_runtime` are authoritative.
@@ -590,7 +596,7 @@ Step-by-step guide: [agent-development](../../docs/development/agent-development
 
 ### To add a new LangGraph agent
 
-1. Create a new package under `langgraph_agents/<your_agent>/` (`__init__.py` class only, `agents.py` chains, `nodes.py` nodes, `prompt_templates.py`, `structured_outputs.py`). Build every model with `self.chat_model(spec)`, never `init_chat_model`.
+1. Create a new package under `langgraph_agents/<your_agent>/` (`__init__.py` imports only, `agent.py` the class, `agents.py` chains, `nodes.py` nodes, `prompt_templates.py`, `structured_outputs.py`). Build every model with `self.chat_model(spec)`, never `init_chat_model`.
 2. Create a class that subclasses `LangGraphAgent` and builds the graph only in `register_graph_nodes()` / `register_graph_edges()`.
 3. Export that class from `langgraph_agents/__init__.py`.
 4. Ensure the class declares:
@@ -605,7 +611,7 @@ Step-by-step guide: [agent-development](../../docs/development/agent-development
 
 Most new agents are user-authored in the agent builder and need no code. For a platform deep agent:
 
-1. Create a package under `deep_agents/<your_agent>/` (`__init__.py` class only, `system_prompts.py` prompt strings).
+1. Create a package under `deep_agents/<your_agent>/` (`__init__.py` imports only, `agent.py` the class, `system_prompts.py` prompt strings).
 2. Subclass `DeepAgent`, set `instructions` and, if needed, `hitl_gates`.
 3. Implement `register_agent()` (call `self.build_deep_agent(...)`) and optionally `register_subagents()`.
 4. Export the class from `deep_agents/__init__.py`.
@@ -613,7 +619,7 @@ Most new agents are user-authored in the agent builder and need no code. For a p
 ### To add a built-in tool
 
 1. Give it its own folder `harness/tools/<name>/` (a `tool.py` plus a barrel) and register it in `harness/tools/registry.py`.
-2. A tool that cites sources gets an extractor in `harness/sources/extractors.py`.
+2. Add its row to the roster in `harness/tools/builtins.py` (group, category, whether it asks by default).
 
 ### To expose a new MCP tool to the UI
 
@@ -627,9 +633,9 @@ Most new agents are user-authored in the agent builder and need no code. For a p
 - `utils/agents.py`: registry discovery, user agents, disabled-slug filtering
 - `harness/abstractions/base_agent.py`: config validation, tool filtering, manifest metadata
 - `harness/abstractions/langgraph_agent.py`: graph build and LangGraph streaming
-- `harness/abstractions/deep_agent/agent.py`: deep-agent build lifecycle, middleware and streaming
+- `harness/abstractions/deep_agent/`: deep-agent build lifecycle, mounts, middleware, tools, prompt
 - `harness/agui/normalizer.py`: the key translation layer from runtime chunks to UI events
 - `harness/async_tasks/runner.py`: background sub-agent runs
 - `harness/checkpointer/`: durable saver, fork, compaction
-- `utils/mcp_sessions.py`: per-run MCP sessions
+- `utils/mcp_sessions.py`: per-run MCP sessions and the owner's warm pool
 - `core/settings.py`: authoritative environment variable map

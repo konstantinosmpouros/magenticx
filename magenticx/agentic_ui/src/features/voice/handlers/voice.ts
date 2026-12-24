@@ -1,11 +1,11 @@
 import { transcribeDictation } from "@/shared/lib/api";
 import { i18n } from "@/shared/lib/i18n";
 import { toastError } from "@/shared/lib/toast";
-import type { DictationStatus } from "@/shared/lib/types";
+import type { DictationStatus, ToastFn } from "@/shared/lib/types";
 import type { Dispatch, MutableRefObject, SetStateAction } from "react";
 
 type VoiceModeCtx = {
-  toast: (opts: { title: string; description?: string; duration?: number }) => void;
+  toast: ToastFn;
   onStartVoiceMode?: () => void | Promise<void>;
 };
 
@@ -14,12 +14,7 @@ type VoiceDictationCtx = {
   setCurrentMessage: Dispatch<SetStateAction<string>>;
   setDictationStatus: Dispatch<SetStateAction<DictationStatus>>;
   textareaRef?: MutableRefObject<HTMLTextAreaElement | null>;
-  toast: (opts: {
-    title: string;
-    description?: string;
-    variant?: string;
-    duration?: number;
-  }) => void;
+  toast: ToastFn;
 };
 
 export function createVoiceModeHandlers(ctx: VoiceModeCtx) {

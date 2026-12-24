@@ -27,7 +27,7 @@ import { newEdgeId } from "./ids";
  *   move right to make room when there is none.
  */
 
-export type PlacementResult =
+type PlacementResult =
   | { ok: true; action: WorkflowDraftAction; node: WorkflowNodeDef; edgeIds: string[] }
   | { ok: false; reason: string };
 

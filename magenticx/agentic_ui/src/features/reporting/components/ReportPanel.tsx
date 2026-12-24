@@ -19,7 +19,7 @@ import {
 } from "lucide-react";
 
 /** The reasons a report can give: the value is what the API stores, the key its label (reporting namespace). */
-export const REPORT_REASONS = [
+const REPORT_REASONS = [
   { value: "Unsafe", labelKey: "reasons.unsafe" },
   { value: "Wrong", labelKey: "reasons.wrong" },
   { value: "Policy", labelKey: "reasons.policy" },

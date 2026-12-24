@@ -123,7 +123,7 @@ async def test_the_cipher_uses_the_checkpointer_key(agents_service, monkeypatch)
     checkpointer = agents_service.settings_module.settings.checkpointer
     monkeypatch.setattr(checkpointer, "aes_key", SecretStr(KEY.decode()))
     module.get_file_cipher.cache_clear()
-    assert module.get_file_cipher().encrypted
+    assert module.get_file_cipher().encrypt(b"x")[0] != module.PLAINTEXT
     monkeypatch.setattr(checkpointer, "aes_key", SecretStr("too-short"))
     module.get_file_cipher.cache_clear()
     with pytest.raises(ValueError, match="16, 24, or 32"):

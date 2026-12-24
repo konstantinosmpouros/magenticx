@@ -11,9 +11,7 @@ To be correct across httpx versions we build a single ``ssl.SSLContext`` that
 carries BOTH the CA trust (for server verification, with hostname checking) AND
 this service's client certificate, and pass it via ``verify=``. Loading the
 client cert into the context works on every httpx version; the ``cert=`` tuple
-does not. ``get_httpx_client_cert`` therefore returns ``None`` — the client cert
-now lives in the context — so existing ``cert=get_httpx_client_cert()`` call
-sites stay valid (``cert=None`` is a no-op).
+does not, so no call site passes one.
 
 In local dev the cert paths are unset, so ``get_httpx_verify`` falls back to
 ``True`` (system trust, no client cert), httpx's default.
@@ -56,11 +54,3 @@ def get_httpx_verify() -> ssl.SSLContext | bool:
     trust, no client cert) in local dev."""
     ctx = _internal_ssl_context()
     return ctx if ctx is not None else True
-
-
-def get_httpx_client_cert() -> None:
-    """Deprecated. The client certificate now lives in the ``SSLContext`` returned
-    by :func:`get_httpx_verify`; this returns ``None`` so existing
-    ``cert=get_httpx_client_cert()`` call sites remain valid (``cert=None`` is a
-    no-op). Passing ``cert=`` to httpx 0.28 would be silently ignored anyway."""
-    return None

@@ -5,6 +5,7 @@ import type {
   ConversationDetail,
   EditAttachments,
   ThinkingState,
+  ToastFn,
 } from "@/shared/lib/types";
 import {
   likeMessage as apiLikeMessage,
@@ -393,12 +394,7 @@ export function useBranchingHandlers({
 // UI Handlers (copy + image preview)
 // ------------------------------------------------------------------------------
 type UIHandlersCtx = {
-  toast: (opts: {
-    title: string;
-    description?: string;
-    variant?: string;
-    duration?: number;
-  }) => void;
+  toast: ToastFn;
   setCopiedId: (id: string | null) => void;
   setSelectedImage?: (value: string | null) => void;
 };

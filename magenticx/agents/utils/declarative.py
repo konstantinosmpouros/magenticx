@@ -65,7 +65,7 @@ def resolve_prompt(value: str, files: Mapping[str, str]) -> str:
     agent's own files, so there is no parent directory to escape into and no
     traversal guard to get wrong. A reference to a file that is not there raises,
     because an agent whose system prompt silently resolved to an empty string is
-    far worse than one that fails to build — and ``validate_write`` already
+    far worse than one that fails to build — and ``validate_definition`` already
     refuses a spec whose prompt is not among the uploaded files.
     """
     candidate = value.strip()

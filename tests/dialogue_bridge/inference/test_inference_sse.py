@@ -79,7 +79,7 @@ def _patch_read_since(monkeypatch, entries):
     """The Redis live tail: ``(entry_id, event)`` pairs, then the end of the run."""
     seen: dict = {}
 
-    async def fake_read_since(run_id, cursor, *, terminal_statuses, cancel_event=None, on_idle=None):
+    async def fake_read_since(run_id, cursor, *, terminal_statuses, on_idle=None):
         seen["cursor"] = cursor
         for entry in entries:
             yield entry

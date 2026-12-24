@@ -435,8 +435,8 @@ async def run_embedding_sweeper(stop_event: asyncio.Event) -> None:
     logger.info("embedding_sweeper_stopped", "Embedding sweeper stopped")
 
 
-def _search_off(code: str, message: str, http_status: int = status.HTTP_409_CONFLICT) -> HTTPException:
-    return HTTPException(status_code=http_status, detail={"code": code, "message": message})
+def _search_off(code: str, message: str) -> HTTPException:
+    return HTTPException(status_code=status.HTTP_409_CONFLICT, detail={"code": code, "message": message})
 
 
 async def _query_vector(db: AsyncSession, user_id: str, query: str) -> tuple[list[float], int, str]:

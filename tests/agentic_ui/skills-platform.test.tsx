@@ -175,7 +175,6 @@ describe("BuiltInSkills", () => {
     retry: vi.fn(),
     details: {},
     detailErrors: {},
-    isDetailLoading: () => false,
     loadDetail: vi.fn(),
     ...overrides,
   });

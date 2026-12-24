@@ -22,8 +22,6 @@ import {
   WORKFLOW_DRAFT_EVENT_TYPE,
 } from "@/features/inference/agui";
 import {
-  agentCommandFollowUpTarget,
-  agentCommandTurns,
   type AgentCommandSpec,
   type AgentCommandTarget,
   type AgentCommandTurn,
@@ -31,7 +29,7 @@ import {
 import type { MessageOut, RunTimeline, WorkflowBuildBlock, WorkflowDraftTileState } from "@/shared/lib/types";
 
 /** The `/workflow` command's name (the catalogue's built-in, plan 50 R10). */
-export const WORKFLOW_COMMAND = "workflow";
+const WORKFLOW_COMMAND = "workflow";
 
 const CARD_EVENTS = new Set<string>([WORKFLOW_BUILD_EVENT_TYPE, WORKFLOW_DRAFT_EVENT_TYPE]);
 
@@ -92,8 +90,6 @@ export type WorkflowBuildTurn = {
   supersededBy: "updating" | "updated" | null;
 };
 
-type Build = WorkflowBuildBlock | null;
-
 /** A shared turn in the builder's words (its draft name). */
 export const workflowTurnOf = (turn: AgentCommandTurn): WorkflowBuildTurn => ({
   followUp: turn.followUp,
@@ -108,32 +104,6 @@ export const workflowTargetOf = (target: AgentCommandTarget): WorkflowFollowUpTa
   agentName: target.agentName,
   draftName: target.title,
 });
-
-/**
- * Every builder answer's turn state on the branch on screen, by message id
- * (`agentCommandTurns` with the builder's spec).
- */
-export function workflowBuildTurns(
-  messages: MessageOut[],
-  builds: Build[],
-  liveMessageId: string | null,
-): Map<string, WorkflowBuildTurn> {
-  const turns = agentCommandTurns(messages, builds, liveMessageId, WORKFLOW_COMMAND_SPEC);
-  return new Map([...turns].map(([id, turn]) => [id, workflowTurnOf(turn)]));
-}
-
-/**
- * The builder turn that builder mode follows up — null when there is none,
- * and when the user left builder mode for it (`agentCommandFollowUpTarget`).
- */
-export function workflowFollowUpTarget(
-  messages: MessageOut[],
-  builds: Build[],
-  opts: { busy: boolean; leftFor: string | null },
-): WorkflowFollowUpTarget | null {
-  const target = agentCommandFollowUpTarget(messages, builds, opts, WORKFLOW_COMMAND_SPEC);
-  return target ? workflowTargetOf(target) : null;
-}
 
 // Drafts discarded (or found gone) in this tab: a tile mounted again later
 // (scrolling, a branch switch) still knows, without asking the server.

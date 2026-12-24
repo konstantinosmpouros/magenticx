@@ -10,7 +10,7 @@ import { noteIdOf } from "./flow";
  */
 
 /** The canvas's root element (BuilderCanvas sets this test id). */
-export const CANVAS_SELECTOR = '[data-testid="workflow-canvas"]';
+const CANVAS_SELECTOR = '[data-testid="workflow-canvas"]';
 
 /** The edge under `element`, if any. */
 export function edgeIdAt(element: Element | null): string | null {
@@ -51,10 +51,10 @@ export function canvasTargetAt(
 }
 
 /** A press that travels farther than this (px) before its click was a drag, not a click. */
-export const CLICK_STILL_PX = 6;
+const CLICK_STILL_PX = 6;
 
 /** What decides whether a click on a step card opens its editor. */
-export type StepClick = {
+type StepClick = {
   /**
    * How far (client px) the pointer travelled between going down and the
    * click: the press's own path, not the click's point (a phone's browser

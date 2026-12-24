@@ -55,17 +55,15 @@ no answer of the agent's above     no target: a new draft
 """
 from __future__ import annotations
 
-import asyncio
 import hashlib
 import time
 from typing import Any, Iterable
 
 from fastapi import HTTPException, status
-from redis import asyncio as aioredis
 from redis.exceptions import RedisError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from core.cache import create_redis_client
+from core.cache import LazyRedis
 from core.database import AgentTable, MessageTable
 from core.logging import get_logger, hash_identifier
 from engine.agents import model_availability
@@ -101,7 +99,7 @@ _UNAVAILABLE = "This command is unavailable right now."
 _LIMIT_UNAVAILABLE = "Builds can't be started right now. Try again in a moment."
 
 
-class BuildLimiter:
+class BuildLimiter(LazyRedis):
     """Fixed hourly windows per user and command (``agentcmd:<command>:<user hash>:<hour>``).
 
     A holder with a lazily opened client, so tests point it at their in-process
@@ -109,18 +107,6 @@ class BuildLimiter:
     """
 
     _PREFIX = "agentcmd:"
-
-    def __init__(self) -> None:
-        self._client: aioredis.Redis | None = None
-        self._lock = asyncio.Lock()
-
-    async def _get_client(self) -> aioredis.Redis:
-        if self._client is not None:
-            return self._client
-        async with self._lock:
-            if self._client is None:
-                self._client = create_redis_client()
-        return self._client
 
     async def hit(self, user_id: str, *, command: str, limit: int = BUILDS_PER_HOUR) -> None:
         """Count one run of ``command``; 429 (``Retry-After``) past ``limit``, 503 without Redis."""

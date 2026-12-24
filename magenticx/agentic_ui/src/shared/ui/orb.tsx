@@ -13,7 +13,7 @@ import { orbFor } from "@/styles/theme/themes";
  * `speaking` swells in a speech-like rhythm with the liquid churning; `asleep`
  * (voice muted, or the session dropped) dims and the liquid all but stops.
  */
-export type OrbState = LiquidMode;
+type OrbState = LiquidMode;
 
 type OrbProps = {
   state?: OrbState;

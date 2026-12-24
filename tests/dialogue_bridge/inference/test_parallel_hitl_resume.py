@@ -396,7 +396,7 @@ async def test_a_single_decision_keeps_the_one_at_a_time_shape(captured_resume_b
 # Redis: the blocking stream read outlasts its block time
 # ---------------------------------------------------------------------------
 def test_the_stream_reader_socket_outlasts_the_xread_block():
-    timeout = cache_client.stream_read_socket_timeout()
+    timeout = cache_client.stream_read_socket_timeout(settings.redis.read_block_ms)
     assert timeout == settings.redis.read_block_ms / 1000 + cache_client.STREAM_READ_TIMEOUT_MARGIN_SECONDS
     assert timeout > settings.redis.read_block_ms / 1000
     reader = cache_client.create_redis_client(socket_timeout=timeout)
@@ -415,11 +415,11 @@ async def test_the_event_log_reads_on_its_own_long_timeout_client(monkeypatch):
         made.append(kwargs)
         return object()
 
-    monkeypatch.setattr(event_log_module, "create_redis_client", factory)
+    monkeypatch.setattr(cache_client, "create_redis_client", factory)
     log = event_log_module.RedisEventLog()
     await log._get_client()
     await log._get_reader()
-    assert made == [{}, {"socket_timeout": cache_client.stream_read_socket_timeout()}]
+    assert made == [{}, {"socket_timeout": cache_client.stream_read_socket_timeout(settings.redis.read_block_ms)}]
 
 
 # ---------------------------------------------------------------------------

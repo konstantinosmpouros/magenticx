@@ -31,7 +31,7 @@ import type { WorkflowNodeDef, WorkflowNodeKindInfo } from "@/shared/lib/types";
  */
 
 /** The families a node kind falls into on the canvas (icon + accent colour). */
-export type WorkflowKindCategory =
+type WorkflowKindCategory =
   | "trigger"
   | "schedule"
   | "after"
@@ -56,14 +56,14 @@ export type WorkflowKindCategory =
  * expression from the theme's tokens (`var(--info)`), used as
  * `hsl(var(--wf-accent) / α)` so it follows every theme, light or dark.
  */
-export type WorkflowKindMeta = {
+type WorkflowKindMeta = {
   category: WorkflowKindCategory;
   icon: LucideIcon;
   accent: string;
 };
 
 /** Icon + accent per family. Tokens only, so a theme change recolours the canvas. */
-export const KIND_META: Record<WorkflowKindCategory, Omit<WorkflowKindMeta, "category">> = {
+const KIND_META: Record<WorkflowKindCategory, Omit<WorkflowKindMeta, "category">> = {
   trigger: { icon: Play, accent: "var(--primary)" },
   // The schedule trigger: a calendar clock in the info accent, so a workflow
   // that runs on its own reads apart from a manual start at a glance.
@@ -122,7 +122,7 @@ export const kindMeta = (kind: string): WorkflowKindMeta => {
   return { category, ...KIND_META[category] };
 };
 
-export const kindIcon = (kind: string): LucideIcon => kindMeta(kind).icon;
+const kindIcon = (kind: string): LucideIcon => kindMeta(kind).icon;
 
 /**
  * A few words per kind for the palette row. The catalogue's description is
@@ -157,7 +157,7 @@ export const humanizeKind = (kind: string): string => {
   return words ? words.charAt(0).toUpperCase() + words.slice(1) : "Node";
 };
 
-export type WorkflowKindView = { label: string; group: string; icon: LucideIcon };
+type WorkflowKindView = { label: string; group: string; icon: LucideIcon };
 
 /** A kind's label, group and icon, from the catalogue when it lists it. */
 export function kindView(catalog: WorkflowNodeKindInfo[], kind: string): WorkflowKindView {

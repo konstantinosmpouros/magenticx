@@ -1,19 +1,17 @@
 """Agent discovery / registry.
 
 Builds ``AGENT_REGISTRY`` — slug → :class:`~schemas.AgentDefinition` — from two
-sources, hybrid during the migration to declarative agents:
+sources:
 
-1. **Python-class agents** (legacy) — subclasses of ``LangGraphAgent`` /
+1. **Python-class agents** — every platform agent today: subclasses of ``LangGraphAgent`` /
    ``DeepAgent`` reachable from the ``langgraph_agents`` / ``deep_agents``
    packages. Discovered at import.
 2. **Declarative (YAML) agents** — ``<global_root>/agents/<slug>/agent.yaml``
    parsed into an :class:`~harness.abstractions.agent_spec.AgentSpec` and served
    by a shared :class:`~harness.abstractions.yaml_agent.YamlDeepAgent`. A YAML
-   agent **overrides** a
-   Python-class agent with the same slug (the migration direction).
+   agent **overrides** a Python-class agent with the same slug.
 
-No platform agent ships in YAML form any more (the image's ``agents_seed/``
-and its boot-time copy are gone); the scan stays for a folder placed on the
+No platform agent ships in YAML form; the scan is for a folder placed on the
 volume out of band.
 """
 import hashlib
@@ -173,9 +171,6 @@ AGENT_REGISTRY: Dict[str, AgentDefinition] = _build_registry()
 # another. They are resolved on demand and memoised by (user_id, slug) together
 # with the definition's `updated_at` — a save moves the timestamp, so an edit
 # invalidates the entry naturally with no explicit cache-busting to forget.
-#
-# That used to be the manifest file's mtime. Same property, different clock: the
-# definition no longer has a file to stat.
 _USER_AGENT_CACHE: Dict[tuple[str, str], tuple[Any, AgentDefinition]] = {}
 
 # Trial drafts ("Try it", plan 40) recently run in this process, so a task tree

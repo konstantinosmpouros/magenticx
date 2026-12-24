@@ -265,7 +265,7 @@ async def _parse_server(
     return desired
 
 
-def _match(plan: Plan, parsed: ParsedJson, rows: list[UserMcpServerTable]) -> None:
+def _match(plan: Plan, rows: list[UserMcpServerTable]) -> None:
     """Pair each wanted server with the row it is (by catalogue id, id, name, then URL for a rename)."""
     by_id = {row.server_id: row for row in rows}
     remote = [row for row in rows if row.kind == registry.KIND_REMOTE]
@@ -303,7 +303,7 @@ def _match(plan: Plan, parsed: ParsedJson, rows: list[UserMcpServerTable]) -> No
 
 
 def _slot_notes(
-    plan: Plan, desired: Desired, slot: Slot | None, variable: str, saved: bool, provided: set[str], notes: list[str],
+    plan: Plan, slot: Slot | None, variable: str, saved: bool, provided: set[str], notes: list[str],
 ) -> None:
     """The review lines (and needed variables) of one credential slot."""
     if slot is None:
@@ -336,7 +336,7 @@ def _review(plan: Plan, entries: dict[str, McpCatalogueEntryTable],
         notes: list[str] = []
         token_var = registry.token_variable(desired.server_id)
         token_saved = registry.var_purpose(desired.server_id, token_var) in metas if row is not None else False
-        _slot_notes(plan, desired, desired.token, token_var, token_saved, provided, notes)
+        _slot_notes(plan, desired.token, token_var, token_saved, provided, notes)
         old_header = row.auth_header if row is not None else None
         new_header = desired.header.header if desired.header is not None else None
         if old_header and old_header != new_header:
@@ -347,7 +347,7 @@ def _review(plan: Plan, entries: dict[str, McpCatalogueEntryTable],
         if desired.header is not None:
             variable = registry.header_variable(desired.server_id, desired.header.header or "")
             saved = row is not None and old_header == new_header and registry.var_purpose(desired.server_id, variable) in metas
-            _slot_notes(plan, desired, desired.header, variable, saved, provided, notes)
+            _slot_notes(plan, desired.header, variable, saved, provided, notes)
         if row is None:
             vendor = entries.get(desired.catalogue_id or "")
             notes.insert(0, (f"Adds {vendor.display_name} from the catalogue." if vendor else "Adds this server.")
@@ -416,7 +416,7 @@ async def plan_config(db: AsyncSession, user_id: str, text: str, provided: set[s
             plan.desired.append(desired)
     if plan.errors:
         return plan
-    _match(plan, parsed, rows)
+    _match(plan, rows)
     if plan.errors:
         return plan
     metas = {m.purpose: m for m in await user_secrets.list_meta(db, user_id=user_id, purpose_prefix=f"{registry.SCOPE}:")}

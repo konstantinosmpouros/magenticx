@@ -7,12 +7,10 @@
     "back": "Zurück",
     "cancel": "Abbrechen",
     "close": "Schließen",
-    "confirm": "Bestätigen",
     "copy": "Kopieren",
     "delete": "Löschen",
     "done": "Fertig",
     "edit": "Bearbeiten",
-    "more": "Mehr",
     "open": "Öffnen",
     "pin": "Anheften",
     "remove": "Entfernen",
@@ -20,11 +18,9 @@
     "report": "Melden",
     "retry": "Erneut versuchen",
     "save": "Speichern",
-    "search": "Suchen",
     "unpin": "Lösen"
   },
   "status": {
-    "beta": "Beta",
     "loading": "Wird geladen...",
     "loadingShort": "Lädt"
   },
@@ -662,23 +658,11 @@
     },
     "shortcuts": {
       "or": " oder ",
-      "categories": {
-        "Workspace": "Arbeitsbereich",
-        "Chat": "Chat",
-        "Composer": "Eingabefeld",
-        "Dismiss": "Schließen"
-      },
-      "scopes": {
-        "Global": "Global",
-        "Contextual": "Kontextabhängig",
-        "Composer": "Eingabefeld"
-      },
       "items": {
         "sidebar": {
           "toggle": {
             "title": "Seitenleiste umschalten",
-            "description": "Die Seitenleiste mit den Unterhaltungen öffnen oder einklappen.",
-            "note": "In Firefox öffnet Alt+B auch das Lesezeichen-Menü."
+            "description": "Die Seitenleiste mit den Unterhaltungen öffnen oder einklappen."
           }
         },
         "chat": {
@@ -730,8 +714,7 @@
         "attachments": {
           "open": {
             "title": "Dateiauswahl öffnen",
-            "description": "Den Datei-Browser öffnen, um Dateien und Fotos anzuhängen.",
-            "note": "Nur solange das Nachrichtenfeld des Chats sichtbar ist; anderswo gehört Ctrl+U dem Browser."
+            "description": "Den Datei-Browser öffnen, um Dateien und Fotos anzuhängen."
           }
         },
         "dictation": {
@@ -749,8 +732,7 @@
         "private": {
           "toggle": {
             "title": "Privaten Modus umschalten",
-            "description": "Den privaten Chat-Modus ein- oder ausschalten, wenn der aktuelle Thread es erlaubt.",
-            "note": "Nur verfügbar, wenn der Schalter für den privaten Modus sichtbar ist."
+            "description": "Den privaten Chat-Modus ein- oder ausschalten, wenn der aktuelle Thread es erlaubt."
           }
         },
         "ui": {

@@ -88,7 +88,7 @@ os.environ.setdefault("USER_RATE_LIMIT_MAX_CALLS", "1000000")
 os.environ.setdefault("AUTH_RATE_LIMIT_MAX_ATTEMPTS", "1000000")
 os.environ.setdefault("INFERENCE_RATE_LIMIT_MAX_ATTEMPTS", "1000000")
 os.environ.setdefault("SPEECH_RATE_LIMIT_MAX_ATTEMPTS", "1000000")
-os.environ.setdefault("VOICE_SESSION_RATE_LIMIT_MAX_ATTEMPTS", "1000000")
+os.environ.setdefault("VOICE_TURN_RATE_LIMIT_MAX_ATTEMPTS", "1000000")
 os.environ.setdefault("EXPORT_PDF_RATE_LIMIT_MAX_ATTEMPTS", "1000000")
 os.environ.setdefault("SHARE_CREATE_RATE_LIMIT_MAX_ATTEMPTS", "1000000")
 os.environ.setdefault("SKILL_UPLOAD_RATE_LIMIT_MAX_ATTEMPTS", "1000000")
@@ -297,9 +297,6 @@ def _providers_open(request, monkeypatch):
     async def all_active_credentials(user_id, *, run_id, needed=None):
         return provider_delivery.ProviderKeys()
 
-    async def leg_provider_headers(user_id, workflow_id, version_no, run_id, *, snapshot_id=None):
-        return {}
-
     async def leg_inputs(user_id, workflow_id, version_no, run_id, *, snapshot_id=None):
         return run_upstream.LegInputs()
 
@@ -311,7 +308,6 @@ def _providers_open(request, monkeypatch):
     monkeypatch.setattr(provider_delivery, "credentials_for", credentials_for)
     monkeypatch.setattr(provider_delivery, "side_call_credentials", side_call_credentials)
     monkeypatch.setattr(provider_delivery, "all_active_credentials", all_active_credentials)
-    monkeypatch.setattr(run_upstream, "leg_provider_headers", leg_provider_headers)
     monkeypatch.setattr(run_upstream, "leg_inputs", leg_inputs)
     yield
 

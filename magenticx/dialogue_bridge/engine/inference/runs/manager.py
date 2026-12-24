@@ -260,8 +260,8 @@ class InferenceRunManager(RunLegs):
                 # command sets it); None = as long as it takes.
                 pause_limit = await pause_limit_seconds(db, str(user_id), agent)
                 # Deep agents have a per-conversation filesystem; LangGraph
-                # agents do not. Only deep agents get files seeded into input/
-                # and the input/ path references in serialised attachments.
+                # agents do not, so only deep agents get the input/ path
+                # references in serialised attachments.
                 is_deep_agent = getattr(agent, "type", "") == "deep agent"
 
                 # Plan 47: the providers of every effective model slot (the

@@ -593,7 +593,6 @@
     "subagents_many": "{{count}} subagentes",
     "subagents_other": "{{count}} subagentes",
     "rootAria": "{{agent}}, agente principal, {{subagents}}",
-    "nodeAria": "{{title}}",
     "nodeAriaStatus": "{{title}}, {{status}}",
     "withTask": "{{label}}: {{task}}",
     "answerAria": "Pregunta {{number}}: {{question}}, {{subagents}}",
@@ -905,8 +904,7 @@
     "back": "Atrás",
     "allowed": "Permitido",
     "denied": "Denegado",
-    "decisionSent": "Decisión enviada",
-    "receiptLine": "{{label}} · {{text}}"
+    "decisionSent": "Decisión enviada"
   },
   "askUser": {
     "fallback": "El agente necesita un poco más de información para continuar.",
@@ -989,8 +987,7 @@
     "modelCalls_other": " · {{count}} llamadas al modelo",
     "breakdown": {
       "title": "Qué contiene",
-      "tiny": "<0,1 %",
-      "note": "El total es el recuento exacto del proveedor; el reparto entre partes es estimado."
+      "tiny": "<0,1 %"
     },
     "groups": {
       "system": "Sistema",

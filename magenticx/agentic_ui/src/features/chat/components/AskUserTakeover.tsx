@@ -16,7 +16,7 @@ import { Orb } from "@/shared/ui/orb";
  * question, in order — an unanswered one has nothing selected and no text), or
  * a skip that lets the agent decide on its own.
  */
-export type AskUserResolution =
+type AskUserResolution =
   { decision: "approve"; value: { answers: AskUserAnswer[] } } | { decision: "reject" };
 
 type AskUserTakeoverProps = {

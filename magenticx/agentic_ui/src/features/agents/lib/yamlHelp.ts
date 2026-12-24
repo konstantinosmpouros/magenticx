@@ -66,7 +66,7 @@ hitl:                            # ask before these run (true) or not (false)
 `;
 
 /** A field of the reference: its anchor, whether it must be there, and what it means. */
-export type HelpField = {
+type HelpField = {
   id: string;
   /** As written in the YAML. */
   label: string;
@@ -267,7 +267,7 @@ export const fileRules = (t: AgentsT = agentsT()): string[] => [
  */
 export const commonErrors = (
   t: AgentsT = agentsT(),
-): Array<{ message: string; fix: string; field?: string }> => [
+): Array<{ message: string; fix: string }> => [
   {
     message: "The YAML doesn't parse (line 12, column 3): …",
     fix: t("yamlHelp.errors.parse"),
@@ -275,42 +275,34 @@ export const commonErrors = (
   {
     message: "'openai:…' is not a model agents can use here.",
     fix: t("yamlHelp.errors.model"),
-    field: "model",
   },
   {
     message: "Lists tools the agent does not have: …",
     fix: t("yamlHelp.errors.tools"),
-    field: "subagents.tools",
   },
   {
     message: "Sub-agent '… > …' is 4 levels below the agent; at most 3 are allowed.",
     fix: t("yamlHelp.errors.depth"),
-    field: "subagents",
   },
   {
     message: "A sub-agent needs a description: it is how its agent decides to use it.",
     fix: t("yamlHelp.errors.description"),
-    field: "subagents.description",
   },
   {
     message: "The prompt points at '…', which is not among the uploaded files.",
     fix: t("yamlHelp.errors.promptFile"),
-    field: "prompt",
   },
   {
     message: "Sub-agent name '…' must be lowercase words joined by hyphens.",
     fix: t("yamlHelp.errors.subName"),
-    field: "subagents.name",
   },
   {
     message: "Skill '…' is not in your skill pool.",
     fix: t("yamlHelp.errors.skill"),
-    field: "skills",
   },
   {
     message: "…/… isn't offered by the MCP gateway.",
     fix: t("yamlHelp.errors.gateway"),
-    field: "tools",
   },
 ];
 

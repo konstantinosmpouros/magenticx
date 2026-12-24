@@ -73,7 +73,7 @@ import type {
 // approval lifecycle), and resolved HITL records — ending in the Done sentinel
 // once the run is terminal.
 
-export const formatThinkingDuration = (seconds?: number | null) => {
+const formatThinkingDuration = (seconds?: number | null) => {
   if (typeof seconds !== "number" || Number.isNaN(seconds) || seconds < 0) {
     return null;
   }
@@ -426,7 +426,7 @@ const AskUserAnswerView = ({ answer }: { answer: AskUserAnswer | undefined }) =>
   );
 };
 
-export const AskUserList = ({
+const AskUserList = ({
   questions,
   answers,
   skipped,

@@ -47,16 +47,17 @@ import { findCommand, offeredCommands, takesText } from "@/features/chat/lib/sla
 import {
   buildCardPhase,
   cardStatusLabel,
-  issueCounts,
   issuesLabel,
   recentLog,
 } from "@/features/chat/lib/workflowBuildView";
 import {
   lastBuildBlock,
   messageBuild,
-  workflowBuildTurns,
-  workflowFollowUpTarget,
+  WORKFLOW_COMMAND_SPEC,
+  workflowTargetOf,
+  workflowTurnOf,
 } from "@/features/chat/lib/workflowBuilds";
+import { agentCommandFollowUpTarget, agentCommandTurns } from "@/features/chat/lib/agentCommandTurns";
 import { WorkflowBuildsContext, type WorkflowBuildsContextValue } from "@/features/chat/lib/workflowBuildContext";
 import { WorkflowBuildCard } from "@/features/chat/components/message_parts/WorkflowBuildCard";
 import { BuilderBanners } from "@/features/workflows/components/builder/builder_parts/BuilderBanners";
@@ -185,7 +186,6 @@ describe("the reducer", () => {
       { nodeId: "post", message: "Pick a channel.", severity: "error" },
       { message: "Asks no one", severity: "warning" },
     ]);
-    expect(issueCounts(card)).toEqual({ errors: 1, warnings: 1 });
   });
 
   it("opens a new card for a follow-up's build, and replays a stored answer the same", () => {
@@ -266,6 +266,16 @@ const msg = (id: string, sender: "user" | "ai", extra: Partial<MessageOut> = {})
   ({ id, sender, content: "", attachments: [], created_at: "2026-12-14T09:00:00Z", ...extra }) as unknown as MessageOut;
 
 describe("the conversation rules", () => {
+  // The shared agent-command rules with the builder's spec, in the builder's words.
+  type Builds = (WorkflowBuildBlock | null)[];
+  const workflowBuildTurns = (messages: MessageOut[], builds: Builds, liveId: string | null) =>
+    new Map(
+      [...agentCommandTurns(messages, builds, liveId, WORKFLOW_COMMAND_SPEC)].map(([id, turn]) => [id, workflowTurnOf(turn)]),
+    );
+  const workflowFollowUpTarget = (messages: MessageOut[], builds: Builds, opts: { busy: boolean; leftFor: string | null }) => {
+    const target = agentCommandFollowUpTarget(messages, builds, opts, WORKFLOW_COMMAND_SPEC);
+    return target && workflowTargetOf(target);
+  };
   const tile = blockOf([...FIRST_BUILD, draftEvent(DRAFT)]);
   const followUp = blockOf([build({ buildId: "b2", workflowId: "wf_1", stage: "building", progress: 0.5 })]);
   const messages = [

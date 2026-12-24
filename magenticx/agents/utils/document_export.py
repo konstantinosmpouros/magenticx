@@ -37,7 +37,7 @@ from harness.conversions import (
     office_preview_job,
     run_conversion,
 )
-from harness.memory import get_memory_pool
+from utils.file_branch import FileBranch
 
 logger = get_logger(__name__)
 

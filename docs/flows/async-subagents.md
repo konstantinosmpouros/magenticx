@@ -1,6 +1,6 @@
 # Async Sub-agents
 
-Since plan 41 every sub-agent runs as a **background task**. The orchestrator calls `start_async_task`, gets a task id back in about a second, and its run ends; the task keeps working in the agents service on its own LangGraph thread, inside our own harness, while the user keeps chatting. A task can start tasks of its own, down to depth 3. When a depth-1 task's whole subtree has settled, the orchestrator is **woken** with a notification and reports the result. The agents service owns the tasks (`agent_runtime.async_tasks`) and runs them; the **dialogue bridge** mirrors them for the UI (`chat_db.conversation_tasks`), relays their events, wakes the orchestrator, holds the composer's queued messages, and fans everything a watching browser needs out on a per-conversation channel. This document is written in two halves: the bridge (Phases 1–6) and the agents service (the three "Agents half" sections).
+Every sub-agent runs as a **background task** (plan 41). The orchestrator calls `start_async_task`, gets a task id back in about a second, and its run ends; the task keeps working in the agents service on its own LangGraph thread, inside our own harness, while the user keeps chatting. A task can start tasks of its own, down to depth 3. When a depth-1 task's whole subtree has settled, the orchestrator is **woken** with a notification and reports the result. The agents service owns the tasks (`agent_runtime.async_tasks`) and runs them; the **dialogue bridge** mirrors them for the UI (`chat_db.conversation_tasks`), relays their events, wakes the orchestrator, holds the composer's queued messages, and fans everything a watching browser needs out on a per-conversation channel. This document is written in two halves: the bridge (Phases 1–6) and the agents service (the three "Agents half" sections).
 
 ---
 
@@ -120,7 +120,7 @@ While the conversation has an active run (usually a wake-up run reporting result
 
 **Drill-down** — `GET /v1/tasks/{user_id}/{task_id}/events` (SSE): `snapshot` (the task; `events` only when it carries the full stored log — a settled task with no `since` — then `terminal` at once; without `events` the UI keeps what it has already folded), then one `event` frame per entry of `task:{id}:events` (`seq` = the Redis entry id), then `terminal {status}` once the task has settled and the stream is drained.
 
-Both streams are Server-Sent Events (they replaced the WebSockets, SSE plan phase 3). Each frame is one event (`utils/sse.frames_to_sse`) — `event:` the frame's `type`, `id:` its `seq`, `data:` the frame unchanged — resumed with `?since=` or `Last-Event-ID`. The normal HTTP dependencies run before the stream opens: the session cookie bound to the path's `{user_id}` (`401`), `stream_connect_rate_limit` (`429`), ownership (`404`) and the cursor (`400`, `validate_stream_cursor`). A `: ping` every `INFERENCE_SSE_HEARTBEAT_SECONDS` keeps a quiet channel open; the drill-down checks for a settled task every `ASYNC_TASKS_TASK_STREAM_BLOCK_MS` (5000) while its event stream is quiet.
+Both streams are Server-Sent Events. Each frame is one event (`utils/sse.frames_to_sse`) — `event:` the frame's `type`, `id:` its `seq`, `data:` the frame unchanged — resumed with `?since=` or `Last-Event-ID`. The normal HTTP dependencies run before the stream opens: the session cookie bound to the path's `{user_id}` (`401`), `stream_connect_rate_limit` (`429`), ownership (`404`) and the cursor (`400`, `validate_stream_cursor`). A `: ping` every `INFERENCE_SSE_HEARTBEAT_SECONDS` keeps a quiet channel open; the drill-down checks for a settled task every `ASYNC_TASKS_TASK_STREAM_BLOCK_MS` (5000) while its event stream is quiet.
 
 | Route (bridge) | Purpose | Limits |
 | --- | --- | --- |
@@ -147,7 +147,7 @@ A task not yet in the mirror (its `TASK_STARTED` not consumed yet) is authorised
 
 ## Agents half — the TaskRunner and `/ap`
 
-Background tasks are the **only** way a sub-agent runs: the blocking `task` tool, its in-graph sub-agents and the `ASYNC_SUBAGENTS_ENABLED` switch were removed at the plan's cut-over. `DeepAgent.build_deep_agent` gives the orchestrator `AsyncTaskMiddleware` — deepagents' `AsyncSubAgentMiddleware` with its five tools (`start_async_task`, `check_async_task`, `update_async_task`, `cancel_async_task`, `list_async_tasks`). Every top-level sub-agent, the general-purpose one included, is one `AsyncSubAgent` spec; deepagents' auto-added blocking general-purpose sub-agent (and its `task` tool) is switched off through the model's harness profile, and `create_deep_agent` is never given a sub-agent of its own to build. A run with no user, conversation or branch thread to bind tasks to gets no task tools at all (logged `async_tasks_no_identity`; every chat, task and compaction run has them).
+Background tasks are the **only** way a sub-agent runs; there is no blocking `task` tool and no switch. `DeepAgent.build_deep_agent` gives the orchestrator `AsyncTaskMiddleware` — deepagents' `AsyncSubAgentMiddleware` with its five tools (`start_async_task`, `check_async_task`, `update_async_task`, `cancel_async_task`, `list_async_tasks`). Every top-level sub-agent, the general-purpose one included, is one `AsyncSubAgent` spec; deepagents' auto-added blocking general-purpose sub-agent (and its `task` tool) is switched off through the model's harness profile, and `create_deep_agent` is never given a sub-agent of its own to build. A run with no user, conversation or branch thread to bind tasks to gets no task tools at all (logged `async_tasks_no_identity`; every chat, task and compaction run has them).
 
 | Tree rule (`validate_subagent_tree`, `AgentSpec`) | Why |
 | --- | --- |
@@ -156,7 +156,7 @@ Background tasks are the **only** way a sub-agent runs: the blocking `task` tool
 
 **"Try it" trials** (plan 40) run an unsaved draft, which is in no store a task run could rebuild from. The agents service therefore **remembers the drafts it ran** (`utils.agents._TRIAL_DRAFTS`): `build_trial_definition` records each one, keyed by owner, slug and content digest, at most 64, oldest dropped first (a trial resends its draft on every turn, which keeps a draft in use at the newest end). `definition_candidates` yields them, for the owner only, after the current definition and before the kept versions, and the runner keeps the first whose fingerprint is the task's pinned `definition_version` — the same rule as for any tree. The memory is per process and lost on restart, as the task runs themselves are: a follow-up to a forgotten draft's task fails closed ("definition unavailable"), it never runs a different agent. Account deletion drops a user's remembered drafts (`forget_user_agents`).
 
-**Runs and conversations from before the cut-over.** No new event of the blocking path is produced: an orchestrator's stream is `["messages", "updates"]` without `subgraphs`, so nothing nested is streamed and no `TASK_SUBAGENT` / `SUBAGENT_EVENT` / `SUBAGENT_COMPLETED` / `BEFORE_AGENT_EVENT` is emitted. What older data needs:
+**Runs and conversations from before the cut-over.** No new event of the blocking path is produced: an orchestrator's stream runs without `subgraphs`, so nothing nested is streamed and no `TASK_SUBAGENT` / `SUBAGENT_EVENT` / `SUBAGENT_COMPLETED` / `BEFORE_AGENT_EVENT` is emitted. What older data needs:
 
 | Old data | What happens |
 | --- | --- |
@@ -215,11 +215,11 @@ sequenceDiagram
 | --- | --- | --- |
 | Mirror row in `conversation_tasks`, same user, not settled | `200 {"mcp_access": {...}, "providers", "endpoints", "options"}`, the bundle built like a chat leg's (`build_bundle`), `Cache-Control: no-store`, logged `mcp_credentials_issued` | opens one session per server, as a chat run does |
 | No mirror row yet (the `tasks:status` mirror lags the task's first request) | looked up again every 0.25 s for up to `MCP_CREDENTIALS_TASK_WAIT_SECONDS` (3 s), then as below | — |
-| Unknown, settled or another user's task | `404` (one answer for all, so an id reveals nothing), logged `mcp_credentials_refused` | built-in servers only, logged `mcp_credentials_unavailable` (`reason=not_found`) |
-| MCP off on the bridge | `200` with `"mcp_access": null` | built-in servers only |
-| Bridge unreachable or a bad answer | — | built-in servers only, `mcp_credentials_unavailable` (`reason=fetch_failed`) |
+| Unknown, settled or another user's task | `404` (one answer for all, so an id reveals nothing), logged `mcp_credentials_refused` | no MCP tools, logged `mcp_credentials_unavailable` (`reason=not_found`) |
+| MCP off on the bridge | `200` with `"mcp_access": null` | no MCP tools |
+| Bridge unreachable or a bad answer | — | no MCP tools, `mcp_credentials_unavailable` (`reason=fetch_failed`) |
 
-With MCP off on the agents service no MCP request is made (the provider-key request below still is). The bundle lives in memory for that run only; each run of the task (start, update, resume, wake) fetches it again. See [mcp-servers.md § Phase 9](mcp-servers.md).
+Nobody can answer a question inside a task's MCP call: a server that asks for its own confirmation (`utils/mcp_approvals.py`) is refused there. With MCP off on the agents service no MCP request is made (the provider-key request below still is). The bundle lives in memory for that run only; each run of the task (start, update, resume, wake) fetches it again. See [mcp-servers.md § Phase 9](mcp-servers.md).
 
 **`agent_runtime` tables** (`harness/async_tasks/store.py`, DDL on boot like the other stores): `async_tasks` (identity, tree position, `definition_version`, `subagent_path`, encrypted `context` and `result`, `status`, `name`, `description`, `model`, `result_preview`, `error`, `cancel_reason`, `settled_at`, `parent_notified_at`) and `async_task_runs` (`kind` start / update / resume / wake, `multitask_strategy`, `status` pending / running / success / error / interrupted / timeout, `waiting`, `error`, `usage`). The runner starts with the service (`main.py` lifespan) and is the only one; before it is up, the task routes answer 503.
 
@@ -307,7 +307,7 @@ The answer is held in memory for that task run only and never written to the tas
 - **Raw events are captured at settle only.** A live node is read from Redis; if the bridge first sees a settle after the agents service's stream TTL (3600 s after settle) the mirror has no `raw_events`. A task settling more than once (re-opened) is captured again.
 - **Interactive comes from the root run's `scheduled_task_id`.** An outbox item with `interactive=false` whose root run carries no scheduled task is woken interactively and logged (`task_wake_interactive_unknown`).
 - **Usage is booked on the answer that launched the tree**, not on the wake-up answer, and adds no answer to `usage_answers`.
-- **A task's MCP tools depend on the bridge at run start.** A task run whose credentials request is refused or fails still runs, with the built-in servers only: tools of the user's own servers that its parent had are then missing for that run (logged `mcp_credentials_unavailable`). A task that settled is never given credentials again until it is reopened (its mirror row is live again).
+- **A task's MCP tools depend on the bridge at run start.** A task run whose credentials request is refused or fails still runs, without MCP tools: those of the user's servers that its parent had are missing for that run (logged `mcp_credentials_unavailable`). A task that settled is never given credentials again until it is reopened (its mirror row is live again).
 
 ---
 

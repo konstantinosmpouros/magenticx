@@ -122,8 +122,7 @@ export function hasContent(value: unknown): boolean {
 
 /**
  * A workflow tool call in the chat timeline's shape, so the chat's own
- * argument/result views (`ToolCallArgsView` / `ToolCallResultView`) draw it the
- * way a chat draws the same tool.
+ * tool step (`ToolStepBody`) draws it the way a chat draws the same tool.
  */
 export function toTimelineTool(call: WorkflowToolCall): TimelineToolExecution {
   const hasResult = call.result !== null && call.result !== undefined;

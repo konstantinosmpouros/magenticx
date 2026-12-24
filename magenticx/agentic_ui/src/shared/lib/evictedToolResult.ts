@@ -8,7 +8,7 @@
  * instead. Anything that does not match the note exactly is left alone.
  */
 
-export type EvictedToolResult = {
+type EvictedToolResult = {
   /** Where the full result lives in the agent's files. */
   path: string;
   /** The head and tail of the result, as the model saw them. Empty when absent. */

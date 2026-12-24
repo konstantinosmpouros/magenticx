@@ -50,7 +50,7 @@ export function contextStepOptions(spec: Pick<WorkflowSpec, "nodes" | "edges">, 
 }
 
 /** The steps with a connection straight into `nodeId` (one of them ran just before it). */
-export function previousSteps(spec: Pick<WorkflowSpec, "nodes" | "edges">, nodeId: string): WorkflowStepOption[] {
+function previousSteps(spec: Pick<WorkflowSpec, "nodes" | "edges">, nodeId: string): WorkflowStepOption[] {
   const sources = new Set(spec.edges.filter((edge) => edge.target === nodeId).map((edge) => edge.source));
   return spec.nodes.filter((node) => sources.has(node.id) && node.id !== nodeId).map(optionOf);
 }
@@ -93,7 +93,7 @@ export function contextPreview(
 }
 
 /** The conversation an llm step talks in: its `thread`, else its own. */
-export const conversationOf = (node: Pick<WorkflowNodeDef, "id" | "config">): string => {
+const conversationOf = (node: Pick<WorkflowNodeDef, "id" | "config">): string => {
   const thread = node.config.thread;
   return typeof thread === "string" && thread ? thread : node.id;
 };

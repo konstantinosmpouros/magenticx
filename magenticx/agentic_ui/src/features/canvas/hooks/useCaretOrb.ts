@@ -6,7 +6,7 @@ import { caretBlockIndex } from "../lib/askAgent";
 import { caretLineCenter } from "../lib/caretOrb";
 
 /** How long the caret rests before the orb fades in (Claude's spark waits too). */
-export const CARET_ORB_IDLE_MS = 400;
+const CARET_ORB_IDLE_MS = 400;
 
 /** Where the orb shows: the caret's block, and its line's centre from the column's top. */
 export interface CaretOrbSpot {

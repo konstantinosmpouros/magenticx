@@ -65,9 +65,9 @@ export default defineConfig({
     },
   },
   test: {
-    // `node`: the suite is pure logic and needs no DOM, so it runs fast and on
-    // any Node version. Component tests (and the jsdom + RTL packages they
-    // need) are deliberately deferred — see tests/agentic_ui/setup.ts.
+    // `node` by default: pure logic needs no DOM and runs faster without one. A
+    // component test opts into happy-dom on its first line — see
+    // tests/agentic_ui/setup.ts.
     environment: "node",
     globals: true,
     root: __dirname,

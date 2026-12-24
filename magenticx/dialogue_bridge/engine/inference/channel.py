@@ -21,15 +21,12 @@ status update, wake-up or run start that produced it.
 """
 from __future__ import annotations
 
-import asyncio
 import json
 from typing import Any, AsyncIterator, Optional
 
-import redis.asyncio as aioredis
 from redis.exceptions import RedisError
 
-from core.cache import create_redis_client
-from core.cache.client import STREAM_READ_TIMEOUT_MARGIN_SECONDS
+from core.cache import LazyRedisStreams
 from core.logging import get_logger
 from core.settings import settings
 from schema import InferenceRunOut, QueuedMessageOut, QueueFrame, RunStartedFrame, TaskFrame, TaskOut
@@ -48,36 +45,11 @@ def _decode(value: Any) -> Any:
     return value.decode() if isinstance(value, bytes) else value
 
 
-class ConversationChannel:
-    """Append to and tail the per-conversation stream.
+class ConversationChannel(LazyRedisStreams):
+    """Append to and tail the per-conversation stream."""
 
-    Two pools, created lazily, like the run event log: one for ordinary
-    commands and one for the blocking tail, whose socket timeout outlasts its
-    block time.
-    """
-
-    def __init__(self) -> None:
-        self._client: aioredis.Redis | None = None
-        self._reader: aioredis.Redis | None = None
-        self._lock = asyncio.Lock()
-
-    async def _get_client(self) -> aioredis.Redis:
-        if self._client is not None:
-            return self._client
-        async with self._lock:
-            if self._client is None:
-                self._client = create_redis_client()
-        return self._client
-
-    async def _get_reader(self) -> aioredis.Redis:
-        if self._reader is not None:
-            return self._reader
-        async with self._lock:
-            if self._reader is None:
-                self._reader = create_redis_client(
-                    socket_timeout=settings.async_tasks.read_block_ms / 1000 + STREAM_READ_TIMEOUT_MARGIN_SECONDS
-                )
-        return self._reader
+    def _read_block_ms(self) -> int:
+        return settings.async_tasks.read_block_ms
 
     async def publish(self, conversation_id: str, frame: dict[str, Any]) -> Optional[str]:
         """Append one frame; returns its entry id, or None when Redis failed."""

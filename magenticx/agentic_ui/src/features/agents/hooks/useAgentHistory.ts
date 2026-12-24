@@ -8,7 +8,7 @@ import { toast } from "@/shared/hooks/use-toast";
 import type { AgentVersionDetail, AgentVersionSummary } from "@/shared/lib/types";
 
 /** Why a restore was refused, with the server's issues when it sent them (a 422). */
-export type RestoreFailure = { versionNo: number; message: string; issues: string[] };
+type RestoreFailure = { versionNo: number; message: string; issues: string[] };
 
 export type AgentHistoryHandlers = {
   /** The kept versions, newest first; null until the first load answers. */
@@ -19,7 +19,6 @@ export type AgentHistoryHandlers = {
   reload: () => Promise<void>;
 
   details: Record<number, AgentVersionDetail>;
-  isVersionLoading: (versionNo: number) => boolean;
   /** Versions whose detail failed to load, so the tab can offer a retry. */
   failedVersions: ReadonlySet<number>;
   loadVersion: (versionNo: number) => Promise<void>;
@@ -75,7 +74,6 @@ export function useAgentHistory({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [details, setDetails] = useState<Record<number, AgentVersionDetail>>({});
-  const [loadingVersions, setLoadingVersions] = useState<Set<number>>(new Set());
   const [failedVersions, setFailedVersions] = useState<Set<number>>(new Set());
   const [restoringVersion, setRestoringVersion] = useState<number | null>(null);
   const [restoreFailure, setRestoreFailure] = useState<RestoreFailure | null>(null);
@@ -113,7 +111,6 @@ export function useAgentHistory({
     setVersions(null);
     setError(null);
     setDetails({});
-    setLoadingVersions(new Set());
     setFailedVersions(new Set());
     setRestoringVersion(null);
     setRestoreFailure(null);
@@ -122,18 +119,12 @@ export function useAgentHistory({
     void reload();
   }, [reload, userId, agentId]);
 
-  const isVersionLoading = useCallback(
-    (versionNo: number) => loadingVersions.has(versionNo),
-    [loadingVersions],
-  );
-
   const loadVersion = useCallback(
     async (versionNo: number) => {
       if (!enabled || !userId || !agentId) return;
       if (details[versionNo] || detailsInFlight.current.has(versionNo)) return;
       const mine = `${userId}::${agentId}`;
       detailsInFlight.current.add(versionNo);
-      setLoadingVersions((prev) => new Set(prev).add(versionNo));
       setFailedVersions((prev) => {
         if (!prev.has(versionNo)) return prev;
         const next = new Set(prev);
@@ -150,13 +141,6 @@ export function useAgentHistory({
         toastError(toast, i18n.t("agents:history.toast.loadVersionFailed", { version: versionNo }), err);
       } finally {
         detailsInFlight.current.delete(versionNo);
-        if (scope.current === mine) {
-          setLoadingVersions((prev) => {
-            const next = new Set(prev);
-            next.delete(versionNo);
-            return next;
-          });
-        }
       }
     },
     [enabled, userId, agentId, details],
@@ -206,7 +190,6 @@ export function useAgentHistory({
     error,
     reload,
     details,
-    isVersionLoading,
     failedVersions,
     loadVersion,
     restoringVersion,

@@ -13,7 +13,7 @@ import type { UiLanguage } from "../types/i18n";
 export const UI_LANGUAGE_STORAGE_KEY = "mx_ui_language";
 
 /** A stored choice: a shipped language, or the dev-only pseudo-locale. */
-export type StoredUiLanguage = UiLanguage | typeof PSEUDO_LANGUAGE;
+type StoredUiLanguage = UiLanguage | typeof PSEUDO_LANGUAGE;
 
 const listeners = new Set<() => void>();
 

@@ -136,11 +136,6 @@ def shutdown_langfuse() -> None:
         logger.warning("langfuse_shutdown_failed", "Langfuse flush on shutdown failed", exc_info=True)
 
 
-def tracing_enabled() -> bool:
-    """True while a client is live — the check every call site makes."""
-    return _client is not None
-
-
 def trace_run_config(
     config: Mapping[str, Any],
     *,
