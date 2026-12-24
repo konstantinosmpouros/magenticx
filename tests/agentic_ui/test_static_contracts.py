@@ -98,7 +98,7 @@ def test_frontend_api_sends_csrf_for_mutating_requests():
         "revokeSharedConversationLink",
         "likeMessage",
         "dislikeMessage",
-        "generateMessageReadAloudAudio",
+        "openMessageReadAloud",
         "transcribeDictation",
         "transcribeVoiceTurn",
         "speakVoiceText",
