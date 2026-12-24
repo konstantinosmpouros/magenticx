@@ -285,6 +285,22 @@ The release that ships plan 55 moves every cloud and identity vendor behind `cor
 
 ---
 
+## After a reboot of Dennis
+
+Unattended upgrades reboot the VM by themselves when a kernel update needs it. Docker then starts containers before Swarm's overlay networks are ready, and two kinds never recover alone: a Swarm task that came up without its network (Swarm sees it running) and a plain-compose container that failed to start (Docker does not retry it). On 2026-12-24 that took down `nginx_npm`, so every site, and `langfuse-web`.
+
+`deploy/boot-check/dennis-boot-check.sh` runs once per boot, from `dennis-boot-check.service`. It waits for Docker, gives the services 90 seconds, then checks that the proxy gets through to a site and that every container of the `langfuse` and `sandbox` projects runs. It restarts only what fails, up to three rounds. It never reboots the VM.
+
+| Do | Command on Dennis |
+| --- | --- |
+| Look without changing anything | `sudo /opt/deploy/dennis-boot-check.sh --check` |
+| What it did at the last boot | `sudo journalctl -u dennis-boot-check` |
+| Stop it from running | `sudo systemctl disable dennis-boot-check` |
+
+It is installed by hand, not by CD: after a change here, copy the script to `/opt/deploy/` (root, `0755`) and the unit to `/etc/systemd/system/`, then `sudo systemctl daemon-reload`. On a rebuilt VM add `sudo systemctl enable dennis-boot-check`.
+
+---
+
 ## Sharp Edges and Behavioral Notes
 
 - **No tag bump, no release** — a code change without a tag bump is never built (the existing tag is skipped). A Run workflow then only redeploys what is already there. Bump the tag in the same change as the code.
@@ -317,6 +333,7 @@ The release that ships plan 55 moves every cloud and identity vendor behind `cor
 | Version baked into images | `magenticx/<service>/Dockerfile` | `ARG APP_VERSION` |
 | Bridge version on `/health` | [magenticx/dialogue_bridge/main.py](../../magenticx/dialogue_bridge/main.py) | `health()` |
 | UI version file | [magenticx/agentic_ui/Dockerfile](../../magenticx/agentic_ui/Dockerfile) | `/usr/share/nginx/html/version.txt` |
+| The check after a reboot | [deploy/boot-check/](../../deploy/boot-check/) | `proxy_ok`, `broken_containers`, `recreate`; installed on Dennis by hand |
 | Deployment credentials | [docs/architecture/secrets.md](secrets.md) | § Deployment credentials |
 | KMS wiring per service | [magenticx/docker-compose-denis.yaml](../../magenticx/docker-compose-denis.yaml) | `KMS_BACKEND`, `SESSION_SIGNING_BACKEND=oci`, `OCI_*`, `*_KMS_KEY_ID`, `*_WRAPPED`, `agents_oci_key` / `rag_oci_key`, `USER_SECRETS_KMS_KEY_ID` / `_VERSION` |
 | The MCP egress proxy image | [magenticx/mcp_gateway/Dockerfile](../../magenticx/mcp_gateway/Dockerfile) | `SMOKESCREEN_VERSION` / `SMOKESCREEN_COMMIT` (bump together), distroless base digest |

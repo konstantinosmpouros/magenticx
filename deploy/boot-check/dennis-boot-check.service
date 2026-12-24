@@ -1,0 +1,13 @@
+[Unit]
+Description=Bring back what a reboot left down (proxy, Langfuse, sandbox)
+After=docker.service network-online.target
+Wants=network-online.target
+Requires=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/opt/deploy/dennis-boot-check.sh
+TimeoutStartSec=20min
+
+[Install]
+WantedBy=multi-user.target
