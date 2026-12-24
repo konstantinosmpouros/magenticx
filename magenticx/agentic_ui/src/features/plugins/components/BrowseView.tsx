@@ -14,6 +14,9 @@ import { useRowMotion } from "@/features/plugins/hooks/useRowMotion";
 import {
   PAGED_ROWS,
   SECTION_ROWS,
+  connectorSections,
+  entriesOfKind,
+  laterEntries,
   filterCount,
   filterEntries,
   filterMySkills,
@@ -24,6 +27,7 @@ import {
   ownSkills,
   pageCountOf,
   sectionTitle,
+  serversOfKind,
   skillSectionTitle,
   skillsMeetNeed,
 } from "@/features/plugins/lib/browse";
@@ -38,7 +42,8 @@ import { InstalledMark } from "./browse_parts/InstalledMark";
 import { NeedsLine } from "./browse_parts/NeedsLine";
 import { RowSkeletons } from "./browse_parts/RowSkeletons";
 import { McpServersError } from "./mcp_parts/McpServersStates";
-import { ConnectorsSoon } from "./plugins_parts/ConnectorsSoon";
+import { ConnectorRow } from "./installed_parts/ConnectorRow";
+import { ConnectorsLater } from "./plugins_parts/ConnectorsLater";
 import { KindTabs } from "./plugins_parts/KindTabs";
 import { PluginRow, RowGrid } from "./plugins_parts/PluginRow";
 import { SkillTile } from "./plugins_parts/SkillTile";
@@ -50,7 +55,9 @@ import { SkillTile } from "./plugins_parts/SkillTile";
  * two-column list of compact rows (logo, name, one line, and a quiet + or
  * "✓ Installed"). What the user added that no catalogue lists (a server by
  * its URL, a skill of their own) leads as "Added by you", and one line says
- * when an installed server needs them. A section's › opens its full list; the
+ * when an installed server needs them. The Connectors tab is drawn the same way
+ * from the services signed in to with an account (plan 53), led by "Your
+ * accounts" with a switch each. A section's › opens its full list; the
  * header's search narrows the tab into one result list. A full list is paged
  * to fit the screen: it fills the space above a pinned page row, a page holds
  * the rows that fit, and the page is in the URL. Skills are a server-side
@@ -95,15 +102,21 @@ export default function BrowseView({
   // sectioned layout and just thins each section (an emptied section drops out).
   const narrowed = Boolean(query.trim());
 
-  const entries = useMemo(() => pmcp.mcp.data?.catalogue ?? [], [pmcp.mcp.data]);
+  const catalogue = useMemo(() => pmcp.mcp.data?.catalogue ?? [], [pmcp.mcp.data]);
+  // MCP servers and connectors are drawn alike, from the open tab's part of the catalogue.
+  const entries = useMemo(() => entriesOfKind(catalogue, kind), [catalogue, kind]);
   const servers = useMemo(() => filterEntries(entries, query, filter), [entries, query, filter]);
-  const sections = useMemo(() => mcpSections(filterEntries(entries, "", filter)), [entries, filter]);
+  const sections = useMemo(
+    () => (kind === "connector" ? connectorSections : mcpSections)(filterEntries(entries, "", filter)),
+    [entries, filter, kind],
+  );
   const installed = useMemo(() => pmcp.mcp.data?.servers ?? [], [pmcp.mcp.data]);
   const needing = useMemo(() => serversNeedingYou(installed).map((item) => item.server), [installed]);
+  const needingMcp = useMemo(() => serversOfKind(needing, "mcp"), [needing]);
   const needsYou = (serverId: string | null) => needing.some((server) => server.id === serverId || server.catalogueId === serverId);
   const openSection = narrowed ? null : (sections.find((item) => item.id === section) ?? null);
-  // The MCP servers listed whole: a search's or filter's results, or one section's.
-  const mcpList = kind !== "mcp" ? null : narrowed ? servers : (openSection?.entries ?? null);
+  // The servers listed whole: a search's or filter's results, or one section's.
+  const mcpList = kind === "skill" ? null : narrowed ? servers : (openSection?.entries ?? null);
 
   const fit = useFitPageSize<HTMLDivElement>(
     PAGED_ROWS.rowHeight,
@@ -133,9 +146,12 @@ export default function BrowseView({
   // What the user added themselves, which no catalogue lists; not while one section is open.
   const showOwn = filter.show === "all" && !openSection && !skillSection;
   const myServers = showOwn && kind === "mcp" ? filterServers(ownServers(installed), entries, query, filter.need) : [];
+  // A connector's account; a search marks the connected ones in its results instead.
+  const accounts = showOwn && kind === "connector" && !narrowed ? serversOfKind(installed, "connector") : [];
   const madeSkills = showOwn && kind === "skill" ? filterMySkills(ownSkills(mySkills), query, filter.need) : [];
   // The kind tabs' match counts while searching: each kind's own part, whichever tab is open.
-  const ownMatches = filter.show === "all" ? filterServers(ownServers(installed), entries, query, filter.need).length : 0;
+  const matchesOf = (of: "mcp" | "connector") => filterEntries(entriesOfKind(catalogue, of), query, filter).length;
+  const ownMatches = filter.show === "all" ? filterServers(ownServers(installed), catalogue, query, filter.need).length : 0;
   const ownSkillMatches = filter.show === "all" ? filterMySkills(ownSkills(mySkills), query, filter.need).length : 0;
   const hasOwn = myServers.length + madeSkills.length > 0;
   // Only the user's own matched the search: it stands alone, with no empty result list under it.
@@ -144,7 +160,7 @@ export default function BrowseView({
 
   const pageCount = skillList
     ? pageCountOf(skillTotal, size)
-    : kind === "mcp" && mcpList
+    : mcpList
       ? pageCountOf(mcpList.length, size)
       : 1;
 
@@ -183,6 +199,7 @@ export default function BrowseView({
       end={
         entry.added ? (
           <InstalledMark
+            connected={kind === "connector"}
             needsYou={needsYou(entry.addedServerId ?? entry.id)}
             title={entry.addedByUrl ? t("browse.addedByUrl", { name: entry.name }) : undefined}
           />
@@ -326,7 +343,7 @@ export default function BrowseView({
     }
     if (mcpList) {
       if (ownOnly && !mcpList.length) return null;
-      const label = narrowed ? t("browse.results") : sectionTitle(openSection?.id ?? "featured");
+      const label = narrowed ? t("browse.results") : sectionTitle(kind, openSection?.id ?? "featured");
       return (
         <section aria-label={label}>
           {listHeading(narrowed ? resultsTitle : label, mcpList.length, !narrowed)}
@@ -340,7 +357,7 @@ export default function BrowseView({
     return (
       <div className="space-y-9">
         {sections.map((item) => {
-          const title = sectionTitle(item.id);
+          const title = sectionTitle(kind, item.id);
           return (
             <section key={item.id} aria-label={title}>
               {sectionHeading(title, () => setSection(item.id))}
@@ -449,21 +466,52 @@ export default function BrowseView({
     );
   };
 
+  /** "Your accounts": every connector the user signed in to, each with its switch. */
+  const accountsSection = () => {
+    if (!accounts.length) return null;
+    const title = t("connectors.accounts");
+    return (
+      <section aria-label={title} className="mb-9">
+        <h2 className="mb-2 text-[17px] font-semibold tracking-tight text-foreground">{title}</h2>
+        <RowGrid label={title}>
+          {accounts.map((server, index) => (
+            <ConnectorRow
+              key={server.id}
+              server={server}
+              onOpen={() => onOpenServer(server.id)}
+              motionProps={rowMotion(index)}
+            />
+          ))}
+        </RowGrid>
+      </section>
+    );
+  };
+
   return (
     <div>
       <KindTabs
         value={kind}
-        counts={narrowed ? { mcp: servers.length + ownMatches, skill: skillTotal + ownSkillMatches, connector: 0 } : null}
-        attention={{ mcp: needing.length }}
+        counts={
+          narrowed
+            ? {
+                mcp: matchesOf("mcp") + ownMatches,
+                skill: skillTotal + ownSkillMatches,
+                connector: matchesOf("connector"),
+              }
+            : null
+        }
+        attention={{ mcp: needingMcp.length, connector: needing.length - needingMcp.length }}
         onChange={setKind}
       />
       <div id={PLUGINS_PANEL_ID} role="tabpanel" aria-labelledby={kindTabId(kind)} className="pt-6">
         <FilterTokens filter={filter} onChange={setFilter} />
-        {kind === "mcp" && needing.length && filterCount(filter) === 0 && !narrowed && !openSection ? (
-          <NeedsLine servers={needing} onShow={showInstalled} />
+        {kind === "mcp" && needingMcp.length && filterCount(filter) === 0 && !narrowed && !openSection ? (
+          <NeedsLine servers={needingMcp} onShow={showInstalled} />
         ) : null}
         {ownSection()}
-        {kind === "mcp" ? mcpBody() : kind === "skill" ? skillBody() : <ConnectorsSoon />}
+        {accountsSection()}
+        {kind === "skill" ? skillBody() : mcpBody()}
+        {kind === "connector" && !narrowed && !openSection && pmcp.mcp.data ? <ConnectorsLater entries={laterEntries(catalogue)} onOpen={onOpenServer} /> : null}
       </div>
     </div>
   );

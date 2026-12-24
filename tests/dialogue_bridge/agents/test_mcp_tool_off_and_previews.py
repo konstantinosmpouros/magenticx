@@ -197,7 +197,7 @@ async def test_a_catalogue_entry_serves_its_preview_and_skips_malformed_items(
         await db.commit()
     entries = {e["id"]: e for e in (await client.get(_base(seeded_user.id))).json()["catalogue"]}
     assert entries["docsy"]["tools_preview"] == [
-        {"name": "search", "description": "Search.", "read_only": True, "destructive": False}]
+        {"name": "search", "description": "Search.", "read_only": True, "destructive": False, "rule": None}]
     assert all(e["tools_preview"] == [] for key, e in entries.items() if key != "docsy")
 
 

@@ -245,7 +245,8 @@
     "testFailed": "Impossibile testare {{name}}",
     "removeFailed": "Impossibile rimuovere {{name}}",
     "removed": "{{name}} rimosso",
-    "toolsChangeFailed": "Impossibile modificare gli strumenti di {{name}}"
+    "toolsChangeFailed": "Impossibile modificare gli strumenti di {{name}}",
+    "accessChangeFailed": "Impossibile cambiare l’accesso di {{name}}"
   },
   "oauth": {
     "connected": "Connesso",
@@ -259,7 +260,8 @@
       "generic": "L'accesso non è stato completato. Riprova.",
       "access_denied": "Hai rifiutato l'accesso.",
       "state_mismatch": "L'accesso è scaduto. Riprova.",
-      "token_exchange_failed": "Il provider non ha completato l'accesso. Riprova."
+      "token_exchange_failed": "Il provider non ha completato l'accesso. Riprova.",
+      "permissions_missing": "Mancano alcune autorizzazioni. Selezionale tutte nella pagina di accesso e riprova."
     },
     "connectFailedServer": "Impossibile connettere il server",
     "finishSigningIn": "Completa l'accesso a {{name}} nella finestra che si è aperta."
@@ -357,10 +359,14 @@
     "yourSkills": "Le tue skill",
     "builtIn": "Skill integrate",
     "jsonDescription": "I tuoi server nel file che ogni client MCP legge: Claude Code, Cursor, VS Code…",
-    "toolsOn_one": "{{on}} di {{count}} strumento attivo",
-    "toolsOn_many": "{{on}} di {{count}} strumenti attivi",
-    "toolsOn_other": "{{on}} di {{count}} strumenti attivi",
-    "onForAgents": "{{name}} attivo per gli agenti"
+    "count_one": "{{count}} installato",
+    "count_other": "{{count}} installati",
+    "showAll": "Mostra tutto",
+    "editJson": "Modifica come JSON",
+    "toolsPartly_one": "{{on}} di {{count}} strumento",
+    "toolsPartly_other": "{{on}} di {{count}} strumenti",
+    "count_many": "{{count}} installati",
+    "toolsPartly_many": "{{on}} di {{count}} strumenti"
   },
   "page": {
     "backToPlugins": "Torna ai plugin",
@@ -463,8 +469,57 @@
     "newSkill": "Nuova skill"
   },
   "connectors": {
-    "soonTitle": "In arrivo: Gmail, Drive, calendari…",
-    "soonBody": "I connettori collegano i tuoi account, così gli agenti possono leggerli e agire con il tuo permesso."
+    "accounts": "I tuoi account",
+    "connected": "Connesso",
+    "connect": "Connetti",
+    "later": "In arrivo",
+    "onInChats": "{{name}} attivo nelle tue chat",
+    "whatItDoes": "Che cosa fa",
+    "asksTitle": "Chiede prima di agire",
+    "asksText": "Secondo la tua modalità di approvazione: solo il Pilota automatico agisce senza chiedere.",
+    "scopeTitle": "Scegli tu che cosa può vedere",
+    "scopeText": "Sulla pagina di {{name}}, quando accedi. Gli agenti non vedono mai più di te.",
+    "included": "Che cosa include",
+    "includedText": "Per tutti gli agenti. Ciò che disattivi qui è disattivato ovunque; per un solo agente usa la sua pagina.",
+    "showAll": "Mostra tutti e {{count}}",
+    "someOff_one": "{{count}} strumento è disattivato.",
+    "someOff_other": "{{count}} strumenti sono disattivati.",
+    "someOff_many": "{{count}} strumenti sono disattivati.",
+    "turnAllOn": "Attiva tutti",
+    "account": "Account",
+    "otherAccount": "Usa un altro account",
+    "encryptedTitle": "Il tuo accesso resta cifrato",
+    "encryptedText": "Nessun agente o modello lo vede.",
+    "endsTitle": "La disconnessione è immediata",
+    "endsText": "Annulliamo l’accesso su {{name}} ed eliminiamo le credenziali.",
+    "disconnect": "Disconnetti",
+    "disconnectNamed": "Disconnetti {{name}}",
+    "disconnectTitle": "Disconnettere {{name}}?",
+    "disconnectBody": "Gli agenti perdono subito l’accesso, in ogni chat. Annulliamo l’accesso su {{name}} e lo eliminiamo.",
+    "access": {
+      "read": "Sola lettura",
+      "write": "Lettura e modifiche"
+    },
+    "rules": {
+      "read": "Legge, senza chiedere",
+      "write": "Modifica, secondo la modalità di approvazione",
+      "guarded": "Chiede sempre prima"
+    },
+    "asksReviewed": "La lettura non chiede. Le modifiche seguono la modalità di approvazione. Inviare, condividere ed eliminare chiedono sempre, anche con il Pilota automatico.",
+    "scopeLevels": "Sola lettura o anche modifiche. Puoi cambiare quando vuoi.",
+    "readOnlyNow": "Sola lettura: gli agenti non possono modificare nulla.",
+    "signedInAs": "Accesso come",
+    "accessLabel": "Autorizzazione",
+    "toolsLater": "L’elenco completo arriva dal servizio dopo l’accesso. Per esempio:",
+    "includedDocs": "Dalla documentazione del servizio. L’elenco esatto arriva con l’accesso.",
+    "showMore": "Mostra altro",
+    "plainRules": {
+      "read": "Legge",
+      "write": "Modifica"
+    },
+    "notYet": "Non ancora disponibile",
+    "accessSignIn": "La modifica riapre l’accesso a {{name}}.",
+    "nothingRead": "{{name}} non segnala nessuno strumento come di sola lettura, quindi non resta nulla. Scegli lettura e modifiche per usarlo."
   },
   "kindTabs": {
     "label": "Tipo"
@@ -676,5 +731,31 @@
     "dropHint": "Trascina i file su una cartella (o ovunque per la radice) oppure usa il pulsante di caricamento.",
     "creating": "Creazione…",
     "create": "Crea skill"
+  },
+  "connectorSections": {
+    "popular": "I più popolari",
+    "featured": "Novità da scoprire",
+    "mail": "Posta, calendario e riunioni",
+    "work": "Lavoro e note",
+    "dev": "Strumenti per sviluppatori",
+    "data": "Dati e ricerca",
+    "creative": "Studio creativo",
+    "business": "Attività e pagamenti"
+  },
+  "connect": {
+    "title": "Connetti {{name}}",
+    "description": "I tuoi agenti lavorano in {{name}} a tuo nome. Scegli che cosa consentire sulla sua pagina.",
+    "asks": "Gli agenti chiedono prima di usarlo, secondo la tua modalità di approvazione.",
+    "encrypted": "Il tuo accesso è cifrato. Nessun agente o modello lo vede.",
+    "disconnect": "Disconnettilo quando vuoi.",
+    "continueTo": "Continua su {{name}}",
+    "descriptionLevels": "I tuoi agenti lavorano in {{name}} a tuo nome. Scegli che cosa possono fare.",
+    "accessTitle": "Cosa possono fare i tuoi agenti?",
+    "accessText": {
+      "read": "Possono guardare, non toccare.",
+      "write": "Possono anche fare modifiche per te."
+    },
+    "asksReviewed": "Leggere non chiede mai. Inviare, condividere ed eliminare chiedono sempre.",
+    "readByService": "«Sola lettura» mantiene solo gli strumenti che {{name}} segnala come di lettura."
   }
 }

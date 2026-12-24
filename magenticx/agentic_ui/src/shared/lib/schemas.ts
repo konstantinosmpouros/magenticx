@@ -645,6 +645,8 @@ export const McpToolWireSchema = z.object({
   read_only: z.boolean().catch(false),
   // Unknown → destructive: the cautious reading of a tool's access.
   destructive: z.boolean().catch(true),
+  // Our rule for a reviewed connector's tool; missing or unknown reads as not reviewed.
+  rule: z.enum(["read", "write", "guarded"]).nullable().catch(null),
 });
 export type McpToolWire = z.output<typeof McpToolWireSchema>;
 
@@ -689,6 +691,8 @@ export const McpServerWireSchema = z.object({
   oauth: z
     .object({
       state: z.enum(["connected", "connect_needed", "reconnect_needed"]).catch("connect_needed"),
+      account: nullableString,
+      access: z.enum(["read", "write"]).nullable().catch(null),
     })
     .nullable()
     .catch(null),
@@ -755,6 +759,10 @@ export const McpCatalogueEntryWireSchema = z.object({
   // Plan 51: the tools the server lists before it is added (seeded from its
   // own keyless list, never from a user's server); empty when unknown.
   tools_preview: keepParsed(McpToolWireSchema),
+  // Plan 53: the access levels a connector offers, and whether it can be connected here.
+  access_levels: z.array(z.enum(["read", "write"])).catch([]),
+  access_by_sign_in: z.boolean().catch(false),
+  available: z.boolean().catch(true),
 });
 export type McpCatalogueEntryWire = z.output<typeof McpCatalogueEntryWireSchema>;
 

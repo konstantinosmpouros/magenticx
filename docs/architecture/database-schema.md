@@ -272,6 +272,7 @@ erDiagram
         jsonb oauth
         jsonb tools_hint
         jsonb tools_preview
+        jsonb connector
         boolean enabled
         boolean web_search
         string key_header
@@ -950,7 +951,8 @@ The MCP servers the platform offers to add (plan 46 Part D, migration `0058`). S
 | `auth_type` | `String(16)` | No | `'none'` | What the entry expects: `none`, `token`, `oauth`. `ck_mcp_catalogue_entries_auth_type` |
 | `oauth` | `JSONB` | Yes | — | `{"registration": [...], "scopes": [...]}` — the client-registration order to try (`preregistered`, `cimd`, `dcr`) and the scopes (empty = what the server advertises). Never a secret |
 | `tools_hint` | `JSONB` | Yes | — | A few tool names for the card before anything is connected |
-| `tools_preview` | `JSONB` | Yes | — | Plan 51: `[{name, description, read_only, destructive}]`, the tools the server lists, shown on its Plugins page before it is added. Set only by migrations from the server's own keyless `tools/list` (never from a user's server); `NULL` = not known (the OAuth entries, Tavily). Migration `0078` |
+| `tools_preview` | `JSONB` | Yes | — | Plan 51: `[{name, description, read_only, destructive}]`, the tools the server lists, shown on its Plugins page before it is added. Set only by migrations from the server's own keyless `tools/list` (never from a user's server); `NULL` = not known. The connectors list theirs only after a sign-in, so `0089` gives 46 of them the main tools their vendor's documentation names. Migrations `0078`, `0088`, `0089` |
+| `connector` | `JSONB` | Yes | — | What we reviewed about a connector: `{client, scopes: {read, write}, tools: {read, guarded, blocked, others}, authorize, auth_method, revoke_url, account}`; `NULL` = not reviewed. Never a secret. See [connectors](../flows/connectors.md). Migration `0088` |
 | `enabled` | `Boolean` | No | `true` | Only enabled entries are offered or join runs |
 | `web_search` | `Boolean` | No | `false` | A web search server: only such servers' tool results get source citations (`[src:ID]`) in answers. Authoritative for every user's server added from the entry (the row's own column is ignored). Migration `0060` |
 | `key_header` | `String(64)` | Yes | — | A `token` entry's key header: `NULL` = `Authorization: Bearer`, else the vendor's own (`x-api-key` for `exa`). A user's server then holds the key as `auth_type='header'` with this `auth_header`. Migration `0062` |
@@ -971,7 +973,7 @@ The MCP servers the platform offers to add (plan 46 Part D, migration `0058`). S
 | `sentry` | `https://mcp.sentry.dev/mcp` | `oauth` | same |
 | `stripe` | `https://mcp.stripe.com` | `oauth` | same |
 
-Slack and Google Workspace are left out: they need an OAuth app the owner registers first (`MCP_OAUTH_CLIENTS`). Downgrading `0059` deletes the users' servers added from these entries first (they reference them), then the entries.
+Slack and Google Workspace came with `0088` (`gmail`, `google-drive`, `google-calendar`, `slack`): each works once the owner has registered an OAuth app there (`MCP_OAUTH_CLIENTS`). Downgrading `0059` deletes the users' servers added from these entries first (they reference them), then the entries.
 
 **Web search (`0060_mcp_web_search_flag`).** Adds `web_search` (`NOT NULL DEFAULT false`) here and on [`user_mcp_servers`](#user_mcp_servers), and sets it on `tavily` (no such entry exists, so it matches no row); the vendor entries stay false. Downgrade drops both columns.
 

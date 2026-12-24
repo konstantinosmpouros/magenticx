@@ -250,6 +250,16 @@ async def close_favicon_client() -> None:
     await _icon_client.aclose()
 
 
+_GOOGLE_ICONS = "https://ssl.gstatic.com/images/branding/product/2x"
+#: Google's products, whose sites all answer with the same "G": each one's own icon, from Google.
+_PRODUCT_ICONS: dict[str, str] = {
+    "gmail.com": f"{_GOOGLE_ICONS}/gmail_2020q4_48dp.png",
+    "mail.google.com": f"{_GOOGLE_ICONS}/gmail_2020q4_48dp.png",
+    "drive.google.com": f"{_GOOGLE_ICONS}/drive_2020q4_48dp.png",
+    "calendar.google.com": f"{_GOOGLE_ICONS}/calendar_2020q4_48dp.png",
+}
+
+
 def _candidates(host: str) -> list[str]:
     """The hosts to ask about: as given, then its ``www.`` twin (icon services
     often know only one of the two)."""
@@ -286,13 +296,15 @@ async def _fetch(host: str) -> Favicon | None:
     are read in preference order (service order, host before twin), so the
     choice is the one-by-one walk's. A preferred answer returns as soon as it
     and those before it are in; the rest are cancelled. The configured timeout
-    bounds the whole lookup: an attempt not back by then counts as no icon.
+    bounds the whole lookup (a product with an icon of its own asks for that first): an attempt not back by then counts as no icon.
     """
     services = [url.strip() for url in settings.favicons.service_urls.split(",") if url.strip()]
     attempts = [
         [asyncio.create_task(_fetch_one(service.format(host=candidate))) for candidate in _candidates(host)]
         for service in services
     ]
+    if host in _PRODUCT_ICONS:
+        attempts.insert(0, [asyncio.create_task(_fetch_one(_PRODUCT_ICONS[host]))])
     loop = asyncio.get_running_loop()
     deadline = loop.time() + settings.favicons.timeout_seconds
     fallback: Favicon | None = None

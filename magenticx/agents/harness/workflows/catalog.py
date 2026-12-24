@@ -31,7 +31,7 @@ from harness.tools.registry import NATIVE_TOOLS, NativeToolContext
 from harness.workflows.nodes import NODE_KINDS
 from harness.workflows.nodes.tool import WORKFLOW_NATIVE_TOOLS
 from schema.mcp_access import McpAccessBundle
-from utils.mcp_sessions import McpBoundTool, open_mcp_sessions
+from utils.mcp_sessions import McpBoundTool, is_guarded, open_mcp_sessions
 
 #: Most MCP tools one catalogue lists (the bundle's servers together).
 MAX_MCP_TOOLS = 500
@@ -111,7 +111,9 @@ def tool_catalog() -> dict[str, Any]:
 
 async def owner_tool_catalog(owner_user_id: str, bundle: McpAccessBundle | None) -> dict[str, Any]:
     """The tools a ``tool`` step of this owner may call: the native allowlist
-    plus every tool of the owner's MCP servers (``bundle``, from the bridge).
+    plus every tool of the owner's MCP servers (``bundle``, from the bridge),
+    except a reviewed connector's guarded ones: those always ask, and a Tool
+    step has nobody to ask (plan 53).
 
     Opening a server that is down costs only that server's tools (its status
     says so); MCP off on this deployment, or no bundle, lists the native tools
@@ -121,7 +123,7 @@ async def owner_tool_catalog(owner_user_id: str, bundle: McpAccessBundle | None)
     if bundle is None or not bundle.servers:
         return {"mcpAvailable": False, "tools": native, "servers": []}
     async with open_mcp_sessions(bundle, owner=owner_user_id) as mcp_tools:
-        listed = [_mcp_entry(entry) for entry in mcp_tools.entries[:MAX_MCP_TOOLS]]
+        listed = [_mcp_entry(entry) for entry in mcp_tools.entries if not is_guarded(entry.tool)][:MAX_MCP_TOOLS]
         servers = [{"id": server_id, "status": outcome} for server_id, outcome in mcp_tools.outcomes.items()]
         available = mcp_tools.available
     return {"mcpAvailable": available, "tools": native + listed, "servers": servers}

@@ -531,7 +531,7 @@
       "autopilot": {
         "label": "Pilote automatique",
         "short": "Auto",
-        "hint": "Ne demande jamais, même pour le code"
+        "hint": "Exécute tout, même le code. Les connecteurs demandent encore avant d’envoyer, partager ou supprimer."
       }
     },
     "effort": {

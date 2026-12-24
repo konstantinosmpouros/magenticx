@@ -82,6 +82,19 @@ async def test_the_www_twin_and_the_next_service_are_tried(monkeypatch):
     ]
 
 
+async def test_a_google_product_gets_its_own_icon_and_falls_back_to_the_site(monkeypatch):
+    own = {url: Favicon("image/png", url.encode()) for url in favicons._PRODUCT_ICONS.values()}
+
+    async def one(url: str):
+        return own.get(url) or Favicon("image/x-icon", b"G")
+
+    monkeypatch.setattr(favicons, "_fetch_one", one)
+    icons = {host: (await get_favicon(host)).data for host in ("gmail.com", "drive.google.com", "calendar.google.com")}
+    assert len(set(icons.values())) == 3 and b"G" not in icons.values()
+    own.clear()
+    assert (await get_favicon("mail.google.com")).data == b"G"
+
+
 def _png(colour: tuple[int, int, int, int]) -> bytes:
     """A 16x16 PNG of one colour, with a transparent corner like a real icon."""
     image = Image.new("RGBA", (16, 16), colour)

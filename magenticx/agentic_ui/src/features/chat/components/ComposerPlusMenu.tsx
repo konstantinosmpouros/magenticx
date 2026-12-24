@@ -15,6 +15,7 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/shared/ui/dropdown-menu";
+import { McpServerTile } from "@/shared/ui/McpServerTile";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/shared/ui/tooltip";
 
 /**
@@ -107,10 +108,14 @@ function RowBody({ item }: { item: ComposerMenuItem }) {
   const on = item.kind === "toggle" && item.checked;
   return (
     <>
-      <item.icon
-        aria-hidden
-        className={cn("h-4 w-4 shrink-0", on ? "text-primary" : "text-muted-foreground")}
-      />
+      {item.logo ? (
+        <McpServerTile host={item.logo.host} name={item.logo.name} size="sm" className="-mx-0.5" />
+      ) : (
+        <item.icon
+          aria-hidden
+          className={cn("h-4 w-4 shrink-0", on ? "text-primary" : "text-muted-foreground")}
+        />
+      )}
       <span className="min-w-0 flex-1">
         <span className={cn("block truncate", on && "font-medium text-primary")}>{item.label}</span>
         {item.disabledReason ? (
@@ -174,7 +179,10 @@ function MenuRow({
       // Radix's "menuitem".
       {...(toggle ? { role: "menuitemcheckbox", "aria-checked": Boolean(item.checked) } : {})}
       data-menu-item={item.id}
-      onSelect={() => onChoose(item)}
+      onSelect={(event) => {
+        if (item.keepOpen) event.preventDefault();
+        onChoose(item);
+      }}
     >
       <RowBody item={item} />
       {toggle ? (

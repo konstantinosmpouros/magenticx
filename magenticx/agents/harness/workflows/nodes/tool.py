@@ -45,7 +45,7 @@ from harness.workflows.nodes.base import (
     WorkflowNode,
 )
 from utils.mcp_access import fetch_background_mcp_access
-from utils.mcp_sessions import open_mcp_sessions
+from utils.mcp_sessions import is_guarded, open_mcp_sessions
 
 #: Native tools a workflow may call (see the module docstring for why so few).
 WORKFLOW_NATIVE_TOOLS = frozenset({"search_past_conversations"})
@@ -186,4 +186,9 @@ class ToolNode(WorkflowNode):
             entry = mcp_tools.by_name(name)
             if entry is None:
                 raise NodeExecutionError(f"MCP tool '{name}' is not available to this run.", code="tool_unavailable")
+            if is_guarded(entry.tool):
+                raise NodeExecutionError(
+                    f"'{name}' always asks before it runs, and a Tool step cannot ask. Use an Agent step.",
+                    code="tool_needs_approval",
+                )
             return await entry.tool.ainvoke(args)

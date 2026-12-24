@@ -313,7 +313,9 @@
     "addRemove": "Añade o quita servidores en <plugins>Complementos</plugins>.",
     "offInPlugins": "Desactivado en Complementos",
     "unavailable": "No disponible",
-    "declaredNotInstalled": "{{on}} de {{total}} activadas · no está en tus Complementos, este agente lo incluye"
+    "declaredNotInstalled": "{{on}} de {{total}} activadas · no está en tus Complementos, este agente lo incluye",
+    "connectors": "Conectores",
+    "connectorsNote": "Desactiva aquí una herramienta solo para este agente. Lo que se desactiva en <plugins>Complementos</plugins> o en el menú + de un chat queda desactivado para todos."
   },
   "tryIt": {
     "errors": {

@@ -25,6 +25,8 @@ type Props = {
   onChange: (filter: PluginsFilter) => void;
   /** The count each row would show, where it is known. */
   counts: FilterCounts;
+  /** Whether adding asks for different things on this tab; every connector asks for a sign-in. */
+  needs: boolean;
   /** Phone layout: the same rows in a bottom sheet. */
   compact: boolean;
 };
@@ -38,7 +40,7 @@ type Props = {
  * Show stays on across the kinds and between visits. On a phone the same rows
  * open as a bottom sheet.
  */
-export function FilterControl({ filter, onChange, counts, compact }: Props) {
+export function FilterControl({ filter, onChange, counts, needs, compact }: Props) {
   const { t } = useTranslation("plugins");
   const [open, setOpen] = useState(false);
   const count = filterCount(filter);
@@ -59,7 +61,7 @@ export function FilterControl({ filter, onChange, counts, compact }: Props) {
     return (
       <>
         {trigger}
-        <FilterSheet open={open} onOpenChange={setOpen} filter={filter} onChange={onChange} counts={counts} />
+        <FilterSheet open={open} onOpenChange={setOpen} filter={filter} onChange={onChange} counts={counts} needs={needs} />
       </>
     );
   }
@@ -80,19 +82,23 @@ export function FilterControl({ filter, onChange, counts, compact }: Props) {
             />
           ))}
         </DropdownMenuGroup>
-        <DropdownMenuSeparator className="mx-1" />
-        <DropdownMenuGroup aria-label={t("filter.needs")}>
-          <DropdownMenuLabel className={LABEL}>{t("filter.needs")}</DropdownMenuLabel>
-          {NEED_OPTIONS.map((option) => (
-            <MenuRow
-              key={option.id}
-              checked={filter.need === option.id}
-              label={t(`needs.${option.id}.label`)}
-              count={counts.need(option.id)}
-              onSelect={() => onChange({ ...filter, need: option.id })}
-            />
-          ))}
-        </DropdownMenuGroup>
+        {needs ? (
+          <>
+            <DropdownMenuSeparator className="mx-1" />
+            <DropdownMenuGroup aria-label={t("filter.needs")}>
+              <DropdownMenuLabel className={LABEL}>{t("filter.needs")}</DropdownMenuLabel>
+              {NEED_OPTIONS.map((option) => (
+                <MenuRow
+                  key={option.id}
+                  checked={filter.need === option.id}
+                  label={t(`needs.${option.id}.label`)}
+                  count={counts.need(option.id)}
+                  onSelect={() => onChange({ ...filter, need: option.id })}
+                />
+              ))}
+            </DropdownMenuGroup>
+          </>
+        ) : null}
       </DropdownMenuContent>
     </DropdownMenu>
   );
@@ -154,12 +160,14 @@ function FilterSheet({
   filter,
   onChange,
   counts,
+  needs,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   filter: PluginsFilter;
   onChange: (filter: PluginsFilter) => void;
   counts: FilterCounts;
+  needs: boolean;
 }) {
   const { t } = useTranslation("plugins");
   return (
@@ -196,18 +204,20 @@ function FilterSheet({
             />
           ))}
         </div>
-        <div role="menu" aria-label={t("filter.needs")} className="mt-1 border-t border-border/50 pt-1.5">
-          <p className={LABEL}>{t("filter.needs")}</p>
-          {NEED_OPTIONS.map((option) => (
-            <SheetRow
-              key={option.id}
-              checked={filter.need === option.id}
-              label={t(`needs.${option.id}.label`)}
-              count={counts.need(option.id)}
-              onPick={() => onChange({ ...filter, need: option.id })}
-            />
-          ))}
-        </div>
+        {needs ? (
+          <div role="menu" aria-label={t("filter.needs")} className="mt-1 border-t border-border/50 pt-1.5">
+            <p className={LABEL}>{t("filter.needs")}</p>
+            {NEED_OPTIONS.map((option) => (
+              <SheetRow
+                key={option.id}
+                checked={filter.need === option.id}
+                label={t(`needs.${option.id}.label`)}
+                count={counts.need(option.id)}
+                onPick={() => onChange({ ...filter, need: option.id })}
+              />
+            ))}
+          </div>
+        ) : null}
       </SheetContent>
     </Sheet>
   );

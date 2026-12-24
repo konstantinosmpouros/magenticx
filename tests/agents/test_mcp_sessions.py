@@ -535,7 +535,7 @@ async def test_the_bundle_never_reaches_the_run_config(client, agents_service, i
     opened: list = []
 
     @asynccontextmanager
-    async def fake_open(bundle, *, owner=None):
+    async def fake_open(bundle, *, owner=None, can_ask=False):
         opened.append(bundle)
         yield SimpleNamespace(tools=[], entries=[], available=True)
 
@@ -733,3 +733,34 @@ def test_types_tool_round_trip_keeps_the_served_name(m):
     served = types.Tool(name="lookup", description="<b>x</b>", inputSchema={"type": "object"})
     clean = m.hygiene.sanitized(served, name="mine__lookup")
     assert (clean.name, clean.description, served.name) == ("mine__lookup", "x", "lookup")
+
+
+async def test_a_call_ends_when_its_session_does(m):
+    """A refused request (a lapsed sign-in) closes the session: the call must fail, not wait for ever."""
+    lost = asyncio.Event()
+
+    class Silent:
+        async def call_tool(self, *_args, **_kwargs):
+            lost.set()  # the server refuses: the holder leaves, no answer ever comes
+            await asyncio.Event().wait()
+
+        async def send_request(self, *_args, **_kwargs):
+            return "answer"
+
+    holder = asyncio.create_task(lost.wait())
+    session = m.sessions._LiveSession(Silent(), holder)
+    assert await session.send_request() == "answer"
+    with pytest.raises(ConnectionError, match="sign in"):
+        await asyncio.wait_for(session.call_tool("x"), 2)
+
+
+async def test_an_open_session_still_pings_and_lists_its_tools(m, serve):
+    """The pool swallows a failed ping or re-read, so a missing method would only show as a slower run."""
+    serve(github=hostile.build_server("github", [hostile.tool("search")]))
+    held = m.sessions._start(m.sessions.resolve_servers(_bundle(m, _catalogue("github")))[0])
+    try:
+        session, _ = await m.sessions._await_ready(held)
+        assert await m.sessions._still_answers(session)
+        assert [tool.name for tool in await m.sessions._list_tools(session)] == ["search"]
+    finally:
+        await m.sessions._close_all([held])

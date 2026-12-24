@@ -59,6 +59,7 @@
     "sessionExpired": "Η συνεδρία έληξε",
     "sessionExpiredBody": "Συνδεθείτε ξανά για να συνεχίσετε.",
     "unknownAgent": "Άγνωστος πράκτορας",
-    "mainAgent": "Κύριος πράκτορας"
+    "mainAgent": "Κύριος πράκτορας",
+    "connectorSwitchFailed": "Δεν ήταν δυνατή η αλλαγή της σύνδεσης"
   }
 }

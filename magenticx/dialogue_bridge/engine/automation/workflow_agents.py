@@ -31,7 +31,8 @@ from core.logging import get_logger
 from engine.agents import model_availability
 from engine.agents import tool_prefs as agent_tool_prefs
 from engine.agents.catalog import get_usable_agent
-from engine.agents.mcp_access import default_ask_first, user_server_tool_keys
+from engine.agents import connectors
+from engine.agents.mcp_access import ask_first_tool_keys, default_ask_first
 from engine.agents.mcp_servers import filter_tool_config, installed_server_ids
 
 logger = get_logger(__name__)
@@ -79,7 +80,8 @@ async def _tool_config(db: AsyncSession, user_id: str, slug: str) -> dict[str, A
     """The owner's tool choices for this agent, as a chat run of it gets them."""
     config = await agent_tool_prefs.read_config(db, user_id, slug)
     config = filter_tool_config(config, await installed_server_ids(db, user_id))
-    return default_ask_first(config, await user_server_tool_keys(db, user_id))
+    config = connectors.switch_on(config, await connectors.connector_tool_keys(db, user_id))
+    return default_ask_first(config, await ask_first_tool_keys(db, user_id))
 
 
 async def resolve_agent_steps(db: AsyncSession, user_id: str, spec: dict[str, Any] | None) -> AgentSteps:

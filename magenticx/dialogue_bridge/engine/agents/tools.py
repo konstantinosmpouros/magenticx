@@ -18,7 +18,7 @@ from core.error_handling import upstream_error_handler
 from schema import AgentModelResponse
 from engine.agents.service_urls import AGENTS_SERVICE_URL
 from engine.agents.catalog import get_usable_agent
-from engine.agents import mcp_registry
+from engine.agents import connector_profiles, mcp_registry
 from engine.agents.mcp_servers import filter_tool_rows, installed_server_ids
 
 logger = get_logger(__name__)
@@ -161,7 +161,9 @@ async def user_server_tool_rows(db: AsyncSession, user_id: str) -> list[dict[str
 
     Plan 46: off on every agent until switched on (never declared: an agent
     may not name a user's server) and Ask first on by default, an ordinary
-    switch the user can turn off. Whether the server is marked Trusted plays
+    switch the user can turn off. A connector's tools (plan 53) are the
+    exception: those its page leaves on are on for every agent until one agent
+    switches them off. Whether the server is marked Trusted plays
     no part in approvals: the row carries ``trusted`` for display only, and
     its gate is never locked. The agents service
     cannot list these: only the bridge holds the snapshot, and the agents'
@@ -175,10 +177,16 @@ async def user_server_tool_rows(db: AsyncSession, user_id: str) -> list[dict[str
         entry = entries.get(server.catalogue_id or "")
         if not server.enabled:
             continue
+        connector = mcp_registry.is_connector(server)
         server_reason = _UNAVAILABLE_REASONS.get(server.health)
         off = set(mcp_registry.disabled_tools(server))
         group = server.display_name or (entry.display_name if entry is not None else server.server_id)
+        profile = connector_profiles.profile_of(entry)
+        withheld = connector_profiles.withheld_tools(server, entry, mcp_registry.approved_tools(server))
         for tool in mcp_registry.approved_tools(server):
+            if tool["name"] in withheld:
+                continue
+            rule = profile.rule(tool["name"]) if profile is not None else None
             reason = server_reason or (_TOOL_OFF_REASON if tool["name"] in off else None)
             rows.append({
                 "key": f"{server.server_id}/{tool['name']}",
@@ -186,13 +194,15 @@ async def user_server_tool_rows(db: AsyncSession, user_id: str) -> list[dict[str
                 "description": tool.get("description") or "",
                 "kind": "mcp",
                 "group": group,
-                "category": _tool_category(tool),
+                # A reviewed connector's reads are ours to call reads; every other category is the server's claim.
+                "category": "read" if rule == connector_profiles.RULE_READ else _tool_category(tool),
                 "declared": False,
+                "onByDefault": connector,
                 "available": reason is None,
                 "unavailableReason": reason,
-                "enabled": False,
-                "approval": True,
-                "approvalLocked": False,
+                "enabled": connector,
+                "approval": rule != connector_profiles.RULE_READ,
+                "approvalLocked": rule == connector_profiles.RULE_GUARDED,
                 "serverId": server.server_id,
                 "serverKind": server.kind,
                 "trusted": bool(server.trusted),
@@ -297,6 +307,15 @@ async def _write_and_refresh(db: AsyncSession, user_id: str, agent_id: str, tool
     return current
 
 
+def _refuse_fixed(row: Dict[str, Any]) -> None:
+    """400 for a tool no agent can switch: a prebuilt one."""
+    if row.get("kind") == "builtin":
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Built-in tools are always available and cannot be switched off.",
+        )
+
+
 async def set_agent_tool_enabled(
     db: AsyncSession, user_id: str, agent_id: str, tool_key: str, enabled: bool
 ) -> Dict[str, Any]:
@@ -308,14 +327,10 @@ async def set_agent_tool_enabled(
     """
 
     async def write(slug: str, row: Dict[str, Any]) -> None:
-        if row.get("kind") == "builtin":
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Built-in tools are always available and cannot be switched off.",
-            )
+        _refuse_fixed(row)
         await agent_tool_prefs.set_enabled(
             db, user_id, slug, tool_key,
-            enabled=enabled, declared=bool(row.get("declared", True)),
+            enabled=enabled, default_on=agent_tool_prefs.on_by_default(row),
         )
 
     return await _write_and_refresh(db, user_id, agent_id, tool_key, write)
@@ -332,9 +347,9 @@ async def set_agent_tools_enabled(
 
     All or nothing. Every key is checked against the agent's tool rows before
     anything is written, with the single-row route's refusals: an unknown key
-    is a 404 and a builtin a 400. ``declared`` comes from the agents service's
-    manifest rows, which is all ``set_enabled`` needs to decide whether the
-    choice is an override or a return to the default.
+    is a 404 and a builtin a 400. The row says whether the tool is on by default,
+    which is all ``set_enabled`` needs to decide whether the choice is an
+    override or a return to the default.
     """
     slug = await _resolve_agent_slug(db, user_id, agent_id)
     manifest = await _fetch_tool_manifest(db, user_id, slug)
@@ -348,17 +363,13 @@ async def set_agent_tools_enabled(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail="That tool is not available for this agent.",
             )
-        if row.get("kind") == "builtin":
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Built-in tools are always available and cannot be switched off.",
-            )
-        writes.append((tool_key, bool(row.get("declared", True))))
+        _refuse_fixed(row)
+        writes.append((tool_key, agent_tool_prefs.on_by_default(row)))
 
     try:
-        for tool_key, declared in writes:
+        for tool_key, default_on in writes:
             await agent_tool_prefs.set_enabled(
-                db, user_id, slug, tool_key, enabled=enabled, declared=declared
+                db, user_id, slug, tool_key, enabled=enabled, default_on=default_on
             )
         await db.commit()
     except Exception:

@@ -1,0 +1,159 @@
+# Connectors
+
+A **connector** is a service the user signs in to with their own account (Notion, Linear, Stripe), which agents may then work in as that user. It is not a second kind of integration: underneath, a connector is an MCP server of the reviewed catalogue, with the same registry row, OAuth client, encrypted tokens, tool-change review and egress proxy as any other ([mcp-servers.md](mcp-servers.md)). What makes it a connector is one fact, **its access is the user's own sign-in**, and two consequences: its tools are **on for every agent** without choosing them one by one. A server that takes a key or nothing (Exa, Tavily, Context7), and any server the user adds by its URL, is an **MCP server**. A service is on one of the two Plugins tabs, never both: it is the same server, so listing it twice would offer the same tools twice. The **dialogue_bridge** draws the line and builds each run accordingly; the **agents** service receives a bundle and a tool config as for any run, plus, for a connector we reviewed, which of its tools only read and which must always ask.
+
+---
+
+## Services Involved
+
+```mermaid
+flowchart LR
+    UI["agentic_ui<br/>Plugins → Connectors<br/>the chat's + menu"] -->|"connect, on/off"| BR["dialogue_bridge<br/>registry, OAuth client,<br/>engine/agents/connectors.py"]
+    BR --> PG[("chat_db<br/>user_mcp_servers")]
+    BR -->|"mcp_access + tool_config<br/>per leg"| AG["agents<br/>one MCP session per server"]
+    AG --> GW["mcp_gateway"] --> V["the service's own<br/>MCP server"]
+```
+
+---
+
+## From Connect to an answer — Full Sequence
+
+```mermaid
+sequenceDiagram
+    participant U as User
+    participant UI as agentic_ui
+    participant BR as dialogue_bridge
+    participant P as Provider
+    participant AG as agents
+
+    U->>UI: + on Notion: sees its tools (and picks the access, where there is a choice), then Continue
+    UI->>BR: fresh sign-in if needed, POST mcp-servers {catalogue_id}
+    UI->>BR: POST mcp-servers/notion/oauth/start
+    BR-->>UI: the provider's authorize URL (popup)
+    U->>P: signs in, chooses what to allow
+    P->>BR: GET /plugins/oauth/callback (code, state)
+    BR->>P: token, tools/list
+    Note over BR: tokens encrypted, tool list approved
+    U->>UI: a message in a chat
+    UI->>BR: start a run
+    BR->>BR: the connectors that are on
+    BR->>AG: mcp_access (Notion) + tool_config.enabled (all its tools)
+    AG-->>U: asks first, then answers
+```
+
+---
+
+## Phase 1 — What is a connector
+
+The rule is derived, not stored: `mcp_registry.is_connector(row)` is `kind = 'catalogue'` and `auth_type = 'oauth'`, and the UI's `shared/lib/connectors.ts` asks the same of a catalogue entry and of a server. So a catalogue migration that adds an OAuth entry adds a connector, and one that adds a token entry adds an MCP server, with nothing else to set. A server added by its URL is never a connector even when it signs in with OAuth: nobody reviewed it, so its tools must stay off until the user switches them on.
+
+| Service | Where | Why |
+| --- | --- | --- |
+| Notion, Linear, Stripe, … (56 entries) | Connectors | the user's own sign-in |
+| Gmail, Google Drive, Google Calendar, Slack | Connectors, once this installation has its own app there | the user's own sign-in, with a reviewed profile (Phase 3) |
+| GitHub | MCP servers, for now | its entry takes a token; it becomes a connector once the platform has its own GitHub app |
+| Exa, Tavily, Context7, … | MCP servers | a key, or nothing |
+| A server added by its URL | MCP servers | not reviewed |
+
+---
+
+## Phase 2 — Two levels, from the top down
+
+| Where | What is decided | For whom |
+| --- | --- | --- |
+| The connector's page (Plugins); a chat's **+** menu has its on/off | the whole connector on or off, its access (Read only / Read & write), each tool on or off | every agent |
+| An agent's page, Tools | any of the tools left on above, taken away | that agent |
+
+A user connects a service, not eleven tools, so what the connector's page leaves on is **on for every agent** as soon as it is connected: `connectors.connector_tool_keys` is that list (approved, minus withheld, minus `user_mcp_servers.disabled_tools`), `switch_on` writes it into the run's `tool_config.enabled`, and `user_server_tool_rows` marks the rows `onByDefault`. An agent that gives one up stores a `disabled` choice (`user_agent_tool_prefs`), which the agents service subtracts last. A tool off on the connector's page is a locked "Off in Plugins" row on every agent's.
+
+**Access, for every connector.** `Read only` / `Read & write` is chosen in the Connect dialog (Read only preselected) and changed on the page; `user_mcp_servers.oauth.access` keeps it, and an account connected before the choice existed reads as Read & write. What stands behind it differs (`connector_profiles.access_needs_sign_in`, `accessBySignIn` in the UI): for a reviewed connector (Phase 3) the provider grants it by scopes, so a change is a new sign-in; for the other 56 the sign-in gives everything and Read only is ours to keep, so it changes at once (`PATCH …/mcp-servers/{id}` `{"access"}`). There the read tools are the ones the service itself marks `readOnlyHint`; one it says nothing about counts as a change and is withheld. That word only ever takes tools away: it never lets one run unasked. A service that marks nothing has no tools under Read only, and the page says so.
+
+Approvals follow the chat's mode: every tool of a server the user added asks first by default, and in "Ask before changes" every MCP tool asks, because the only word on what a tool does is its server's own. The exception is a connector whose tools we reviewed.
+
+---
+
+## Phase 3 — A reviewed connector
+
+`mcp_catalogue_entries.connector` (migration `0088`) holds what we reviewed about a service; `engine/agents/connector_profiles.py` reads it. `NULL` means nothing was reviewed. Four entries have one: Gmail, Google Drive, Google Calendar and Slack.
+
+**Access levels.** Here the level (Phase 2) decides the OAuth scopes asked for, and under Read only every tool that is not a read by our own list is withheld as well, so neither the token nor the tool list allows a change. The level is stored on the user's row (`user_mcp_servers.oauth.access`) only when the sign-in completes: an abandoned "Allow changes" leaves the account as it was. Changing it is a new sign-in.
+
+**Tool rules.** By the server's own tool names, set by us; the server's hints change nothing.
+
+| Rule | Ask before changes | Autopilot | Gmail's |
+| --- | --- | --- | --- |
+| `read` | runs | runs | search, read, list |
+| `write` (any tool we did not list) | asks | runs | drafts, labels |
+| `guarded` | asks | **asks** | send, reply, forward, trash, spam |
+| `blocked` | never offered | never offered | `create_filter`: it would forward or hide mail long after the chat ended |
+
+Guarded tools ask even on Autopilot because what they do reaches other people or throws something away, and the text that asks for it may come from an email the agent just read. Creating or changing a calendar event counts: it writes to the guests. Slack documents no names for its tools, so there `others: "guarded"` makes every name we do not know ask always. The bridge sends the two lists in the bundle (`read_tools`, `guarded_tools`), `utils.mcp_sessions` stamps the rule on the tool and `ApprovalPolicy.decide` applies it. A workflow's Tool step cannot ask, so it neither lists nor calls a guarded tool (`tool_needs_approval`); an Agent step can.
+
+**The service's own question.** Google checks a sensitive call itself: instead of running it, its server answers `input_required` with a question and its choices ("Allow once", "Don't allow", sometimes "Always allow for this recipient"). `utils/mcp_approvals.py` shows it on the chat's question panel (the `ask_user` interrupt) and sends the same call again with the user's choice; a skip or free text is a refusal. The model never answers it, and where nobody can (a workflow, a scheduled run, a background sub-agent: `open_mcp_sessions(can_ask=False)`) the call is not made. For a personal `@gmail.com` account Google asks only for what reaches others or goes to the Trash: reads and drafts run. It comes on top of our own approval, so sending an email asks twice, once by us and once by Google.
+
+**Whose account. Google's `id_token` and Slack's `team` name who signed in; the page and the row show "maria@example.com · Read only". A permission the user unticked on Google's page fails the connection (`permissions_missing`) rather than leaving tools that fail one by one.
+
+**Our own app.** Google and Slack issue no client by themselves, so the platform needs an app there: `MCP_OAUTH_CLIENTS`, keys `google` (one app for all three) and `slack`. Without it the entry is `available: false`: its page shows the tools, the tab lists it under "Coming later", and adding it is a 422 `not_available`.
+
+### Setting up the Google app
+
+For yourself alone, Google's **Personal** mode needs no test users and no verification, and its sign-in does not expire after 7 days:
+
+1. With the Google account that will connect, open `https://console.cloud.google.com/auth/overview/personal?apis=ws,wsmcp,tasksmcp&clientType=web&isAgent=true` and create a **new** project.
+2. Client type **Web application**; under *Authorized redirect URIs* add `http://localhost:8050/api/v1/plugins/oauth/callback` (and the public one, `https://<host>/api/v1/plugins/oauth/callback`).
+3. Keep **Use this client for an AI-powered agent** ticked: without it Google's MCP servers refuse the token. (Signing in to mAgenticX with Google is another purpose and needs a client of its own.)
+4. Put the id and secret in `magenticx/.env`: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and recreate `dialogue_bridge`.
+
+Only the account that made a Personal app can sign in to it. For more people the app is **External**: in *Testing* it takes 100 named test users whose sign-in lapses after 7 days; published but unverified it shows a warning and takes 100 people in all; Gmail and Drive reading are restricted scopes, so beyond that Google must verify it.
+
+### Setting up the Slack app
+
+1. `https://api.slack.com/apps?new_app=1`, in the workspace it is for: an app that is not in Slack's Marketplace works only there.
+2. **Agents** → turn on **Slack Model Context Protocol (MCP) Server**.
+3. **OAuth & Permissions**: add the redirect URL and the **user** token scopes the profile asks for (`0088`), leave PKCE off (turning it on makes the app a public client, for good), install.
+4. `SLACK_CLIENT_ID`, `SLACK_CLIENT_SECRET` in `magenticx/.env`.
+
+---
+
+## Phase 4 — One switch
+
+A connector is on or off, `user_mcp_servers.enabled`, and there is one switch for it wherever it is drawn: on its page in Plugins and in the composer's **+** menu (`useConnectorSwitches`), which send the same `PATCH …/mcp-servers/{id}` `{"enabled": bool}`. Off is off for every agent, chat, background task, workflow and scheduled run: `registry.runnable` leaves it out before its sign-in is read. The menu lists the connectors that are signed in, the ones switched off too, so one can be switched back on from there. A running answer keeps the servers its leg opened; a switch applies from the next leg.
+
+**A switch in the middle of a chat changes the tools under it.** Claude signs its earlier thinking over the tools it had, and the newer models refuse the whole request once those change. `StaleThinkingMiddleware` (agents) then sends the call again asking to leave that thinking out, so the chat goes on; the same covers an added MCP server or an edited agent.
+
+---
+
+## Phase 5 — Disconnect
+
+Disconnect is the server's `DELETE`: the tokens are revoked at the provider (best effort), every stored secret, per-agent choice and the row are deleted, behind the fresh sign-in. Google revokes the user's whole grant to our app whichever token is sent, so while another Google connector of the same account is connected only our copy is deleted, and the last one revokes the grant (deleting the mAgenticX account always does). Slack's metadata names no revocation, so the profile does (`auth.revoke`).
+
+---
+
+## Known sharp edges
+
+- **Connecting switches a service on for every agent at once.** That is why the default "Ask first" matters: only Autopilot, or a user who cleared a gate, lets a connector act without asking.
+- **The account's name is known only with a profile.** Other providers do not say who signed in, so those connectors show "Connected", not an address.
+- **Before the sign-in, the tools shown are not the server's answer.** Google's servers list theirs without a sign-in (read into `0088`); for the rest the page shows what the vendor's documentation names, uncounted, or says the list comes with the sign-in.
+- **Read only is not a second wall on Slack.** Slack adds up the scopes of every sign-in, so going back to Read only withholds the tools but leaves the token as wide as before; disconnect first to narrow it.
+- **No real Google or Slack sign-in has been run yet** (2026-12-23): the flow is tested against a local authorization server. Slack's read tools are named from outside its documentation; a wrong name only makes that tool ask.
+- **Three providers need a public address to sign in** (PagerDuty, ElevenLabs, Leonardo.Ai): they accept only a client-metadata URL on https, so they connect on Dennis and not on a local stack.
+- **A "Needs" filter means nothing here.** Every connector asks for a sign-in, so the tab hides that part of the Filter and ignores a need kept from another tab.
+
+---
+
+## File map
+
+| Concept | File | What to look for |
+| --- | --- | --- |
+| The rule | [mcp_registry.py](../../magenticx/dialogue_bridge/engine/agents/mcp_registry.py), [connectors.ts](../../magenticx/agentic_ui/src/shared/lib/connectors.ts) | `is_connector`, `isConnector`, `isConnectorReady` |
+| What every agent gets | [connectors.py](../../magenticx/dialogue_bridge/engine/agents/connectors.py) | `connector_tool_keys`, `switch_on` |
+| A chat whose tools changed | [stale_thinking.py](../../magenticx/agents/harness/middlewares/stale_thinking.py) | `StaleThinkingMiddleware`, `AnthropicProvider.stale_thinking_settings` |
+| A run's bundle | [mcp_access.py](../../magenticx/dialogue_bridge/engine/agents/mcp_access.py) | `build_bundle` |
+| Columns | migrations `0088_google_slack_connectors`, `0089_connector_tool_previews` | `mcp_catalogue_entries.connector`, `tools_preview` |
+| Reviewed profiles | [connector_profiles.py](../../magenticx/dialogue_bridge/engine/agents/connector_profiles.py) | `profile_of`, `ConnectorProfile.rule`, `levels_of`, `access_of`, `withheld_tools`, `is_available` |
+| The sign-in | [mcp_oauth.py](../../magenticx/dialogue_bridge/engine/agents/mcp_oauth.py) | `start(access=…)`, `_scopes_refused`, `_account`, `_shares_grant` |
+| Google's own question | [mcp_approvals.py](../../magenticx/agents/utils/mcp_approvals.py) | `ApprovingSession`, `asks_for_approval`, `declare_protocol` |
+| The rule in a run | [approval_policy.py](../../magenticx/agents/harness/tools/approval_policy.py), [mcp_sessions.py](../../magenticx/agents/utils/mcp_sessions.py) | reasons `reviewed_read`, `guarded`; `META_RULE`, `is_guarded` |
+| Plugins tab | [BrowseView.tsx](../../magenticx/agentic_ui/src/features/plugins/components/BrowseView.tsx), [ConnectorPage.tsx](../../magenticx/agentic_ui/src/features/plugins/components/ConnectorPage.tsx), `mcp_parts/ConnectDialog.tsx`, `server_parts/ConnectorTools.tsx`, `server_parts/AccessChoice.tsx`, `installed_parts/ConnectorRow.tsx` | sections in `lib/browse.ts` `connectorSections`, `lib/groups.ts` |
+| Chat menu | [useConnectorSwitches.ts](../../magenticx/agentic_ui/src/features/chat/hooks/useConnectorSwitches.ts), [composerMenu.ts](../../magenticx/agentic_ui/src/features/chat/lib/composerMenu.ts) | `connectorRows` |
+| Tests | `tests/dialogue_bridge/agents/test_connectors.py`, `test_connector_profiles.py`, `tests/agents/test_connector_rules.py`, `test_mcp_approvals.py`, `tests/agentic_ui/connectors.test.tsx` | |

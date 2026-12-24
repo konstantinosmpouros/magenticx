@@ -8672,6 +8672,26 @@
             "type": "array",
             "maxItems": 100,
             "title": "Disabled Tools"
+          },
+          "read_tools": {
+            "items": {
+              "type": "string",
+              "maxLength": 128,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 100,
+            "title": "Read Tools"
+          },
+          "guarded_tools": {
+            "items": {
+              "type": "string",
+              "maxLength": 128,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 100,
+            "title": "Guarded Tools"
           }
         },
         "additionalProperties": false,

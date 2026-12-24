@@ -543,7 +543,7 @@ Plan 46 replaced the single shared Docker MCP Gateway session with **per-run ses
 
 **Only web search tools cite, per run.** A tool hands out `[src:ID]` sources only when its server is flagged `web_search` (`metadata["mcp_web_search"]`): a catalogue or custom server when the bridge flags it. `BaseAgent._apply_live_tools` records the attached tools so flagged; `is_web_search_tool(name)` answers from that set and is injected into `SourcesMiddleware` and the citations prompt gate. Never a process-wide lookup. Any other server's tools (GitHub, Notion, Linear, …) are never read for sources, whatever links their answers hold — they return the user's own data, not web pages the agent looked up.
 
-**Approvals.** Trust plays no part: `ApprovalPolicy.decide` asks for every MCP tool (any tool not in `BUILTIN_BY_NAME`) in "Ask before changes" (reason `mcp_tool`), whatever its hints, and for none in Autopilot. The hints only set the category (no hints → destructive).
+**Approvals.** Trust plays no part: `ApprovalPolicy.decide` asks for every MCP tool (any tool not in `BUILTIN_BY_NAME`) in "Ask before changes" (reason `mcp_tool`), whatever its hints, and for none in Autopilot; a reviewed connector's `read` tools run in the first and its `guarded` ones ask in both (the bundle's `read_tools` / `guarded_tools`). The hints only set the category (no hints → destructive).
 
 **Specs.** `validate_definition` refuses a declared tool whose `server_id` starts `r-` (a user's own server) and warns when MCP tools are declared with MCP off. Other MCP refs are not checked against any catalogue; they are resolved when the agent runs, against the tools its owner's servers serve.
 

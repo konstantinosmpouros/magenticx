@@ -313,7 +313,9 @@
     "addRemove": "Aggiungi o rimuovi server in <plugins>Plugin</plugins>.",
     "offInPlugins": "Disattivato in Plugin",
     "unavailable": "Non disponibile",
-    "declaredNotInstalled": "{{on}} di {{total}} attivi · non è nei tuoi plugin, questo agente lo elenca"
+    "declaredNotInstalled": "{{on}} di {{total}} attivi · non è nei tuoi plugin, questo agente lo elenca",
+    "connectors": "Connettori",
+    "connectorsNote": "Disattiva qui uno strumento solo per questo agente. Ciò che è disattivato in <plugins>Plugin</plugins> o nel menu + di una chat lo è per tutti."
   },
   "tryIt": {
     "errors": {

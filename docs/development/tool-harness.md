@@ -194,11 +194,11 @@ Each user has their own set of MCP servers (`chat_db.user_mcp_servers`, the regi
 | Where | Rule |
 | --- | --- |
 | The agent's tool rows (`GET …/tools`, `_fetch_tool_manifest`) | The agents service's baseline rows (the prebuilt tools and the agent's declared MCP tools) pass plan 39's filter, which marks each declared MCP row with whether its server is installed (`serverInstalled`). The bridge then appends one row per **approved** tool of each enabled server (`user_server_tool_rows`): `enabled: false`, `approval: true`, `declared: false`, `serverId`, `serverKind` (`catalogue` \| `remote`), `trusted` (mirrored, unused for approvals). Every row's `category` comes from its server's hints (display only) and its gate is never locked. A server whose health is `changed`, `blocked` or `auth_required` lists its tools as unavailable with the reason |
-| The run's `context.tool_config` (run manager, at run start) | `enabled` keys whose server is not installed are dropped (plan 39; `disabled` and `approvals` untouched). Then `default_ask_first` writes `approvals[key] = true` for every tool of a user-added server the user has not chosen for — Ask first is on by default; an explicit choice wins |
+| The run's `context.tool_config` (run manager, at run start) | `enabled` keys whose server is not installed are dropped (plan 39; `disabled` and `approvals` untouched). Then `connectors.switch_on` adds every tool the user's connectors leave on ([connectors.md](../flows/connectors.md)), and `default_ask_first` writes `approvals[key] = true` for every tool of a user-added server the user has not chosen for — Ask first is on by default; an explicit choice wins |
 
 - **Q6 — an agent-declared server always loads.** Declared tools come from `agent.yaml`, not from `enabled`, so the run filter never touches them; the Tools tab shows them with `serverInstalled: false` so it can say the server is not in the user's Plugins. Only catalogue servers can be declared: a declared `r-…` key is a spec error (`validate_definition`), so a shared or imported agent can never point at someone's private server.
 - **A hidden row is an unknown tool.** Because the filter runs where the manifest is fetched (`_fetch_tool_manifest`), `POST`/`PUT …/tools/enabled` and `PUT …/tools/approvals` on an undeclared tool of an uninstalled server are a 404, like any unknown key.
-- **Off by default, Ask first on.** A user-added server's tools arrive switched off on every agent; turning one on is a per-agent choice on the Tools tab.
+- **Off by default, Ask first on.** A user-added server's tools arrive switched off on every agent; turning one on is a per-agent choice on the Tools tab. A **connector's** (a catalogue service the user signs in to, [connectors.md](../flows/connectors.md)) are the exception: on for every agent (`onByDefault` on the row, `connectors.switch_on` on the run), Ask first all the same.
 - **Trust plays no part.** Every server's hints become its tools' category (display only); no row is locked for an untrusted server, and in every mode the mode alone decides (`ask_changes` asks every MCP tool, `autopilot` none).
 - **Removing a server deletes its choices** — every `<server_id>/…` row of `user_agent_tool_prefs`.
 - **Tavily and arXiv are gone.** Migration `0058` deleted the `tavily` and `arxiv` rows of `user_mcp_servers` and every `tavily/…` and `arxiv/…` key of `user_agent_tool_prefs`; a user who wants either adds it as their own server, with their own key.
@@ -491,7 +491,9 @@ A conversation runs in one of four modes (`context.approval_mode`, live in Redis
 | `always_ask` | every tool call, except the UX tools (a question can't need approval) |
 | `ask_changes` | the built-ins that change something (`write_file`, `edit_file`, `execute`, `remember`, `forget`, `create_skill`, the async-task writes) plus **every MCP tool**, whatever its hints (reason `mcp_tool`); read-only built-ins run. The mode alone decides: "Ask first" gates do not count |
 | `ask_selected` | only the tools gated "Ask first" (the person's switches in Approvals), plus `execute` always |
-| `autopilot` | nothing — not `execute`, not any MCP tool |
+| `autopilot` | nothing — not `execute`, not any MCP tool — except a reviewed connector's guarded tools |
+
+A connector the platform reviewed ([connectors](../flows/connectors.md)) carries our rule per tool, not its server's claim: a `read` runs in `ask_changes`, a `guarded` one (send, share, delete) asks in every mode and no choice clears it.
 
 A server's **Trusted** flag plays no part in any mode (plan 46's trust rule was
 removed: the `trusted` column and API field remain, unused for approvals).

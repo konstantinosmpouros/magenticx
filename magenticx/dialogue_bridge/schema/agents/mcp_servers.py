@@ -48,6 +48,9 @@ class McpToolOut(BaseModel):
     description: str = ""
     read_only: bool = False
     destructive: bool = True
+    #: A reviewed connector's rule for it: ``read`` (runs without asking), ``write`` (asks by the
+    #: approval mode), ``guarded`` (always asks). None where we reviewed nothing.
+    rule: Literal["read", "write", "guarded"] | None = None
 
 
 class McpSecretOut(BaseModel):
@@ -64,6 +67,10 @@ class McpOAuthOut(BaseModel):
     """An OAuth server's connection state."""
 
     state: Literal["connected", "connect_needed", "reconnect_needed"]
+    #: Who signed in, as the provider named them; None when it does not say.
+    account: str | None = None
+    #: The access the user gave a connector with levels; None where there are none.
+    access: Literal["read", "write"] | None = None
 
 
 class McpPendingToolChange(BaseModel):
@@ -176,6 +183,12 @@ class McpCatalogueEntryOut(BaseModel):
     added_server_id: str | None = None
     #: ``added`` because a custom server lives at the entry's URL ("Added by URL").
     added_by_url: bool = False
+    #: Plan 53: the access levels a connector offers; empty for every other server.
+    access_levels: list[Literal["read", "write"]] = Field(default_factory=list)
+    #: Whether changing the access is a new sign-in (the provider grants it) or ours alone.
+    access_by_sign_in: bool = False
+    #: False while it needs the platform's own app at the provider and none is configured.
+    available: bool = True
 
 
 class McpServersResponse(BaseModel):
@@ -251,6 +264,8 @@ class McpPatchBody(BaseModel):
     trusted: bool | None = None
     web_search: StrictBool | None = None
     accept_tool_change: Literal[True] | None = None
+    #: Plan 53: a connector whose access is ours to keep; one the provider grants takes a sign-in.
+    access: Literal["read", "write"] | None = None
     #: Plan 51: the server's own tool names to switch off for every agent (``[]`` = all on).
     #: Each must be in the approved tool list; checked in the engine.
     disabled_tools: list[Annotated[str, Field(min_length=1, max_length=MAX_TOOL_NAME_CHARS)]] | None = Field(

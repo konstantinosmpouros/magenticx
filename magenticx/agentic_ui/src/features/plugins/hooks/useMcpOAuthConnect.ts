@@ -12,14 +12,15 @@ import {
   waitForPopupMessage,
 } from "@/shared/lib/popupAuth";
 import { toastError } from "@/shared/lib/toast";
-import type { McpServer } from "@/shared/lib/types";
+import type { ConnectorAccess, McpServer } from "@/shared/lib/types";
 
 /** The OAuth popup's window name. */
 const OAUTH_WINDOW = "magenticx-mcp-oauth";
 
 /** The friendly line for an OAuth failure the callback reported. */
-const OAUTH_ERROR_TEXT: Record<string, "oauth.errors.access_denied" | "oauth.errors.state_mismatch" | "oauth.errors.token_exchange_failed"> = {
+const OAUTH_ERROR_TEXT: Record<string, "oauth.errors.access_denied" | "oauth.errors.permissions_missing" | "oauth.errors.state_mismatch" | "oauth.errors.token_exchange_failed"> = {
   access_denied: "oauth.errors.access_denied",
+  permissions_missing: "oauth.errors.permissions_missing",
   state_mismatch: "oauth.errors.state_mismatch",
   token_exchange_failed: "oauth.errors.token_exchange_failed",
 };
@@ -88,9 +89,9 @@ export function useMcpOAuthConnect({
 
   /** Ask for the authorize URL, passing through the fresh sign-in if the bridge wants it. */
   const authorizeUrl = useCallback(
-    async (serverId: string, popup: boolean): Promise<string> => {
+    async (serverId: string, popup: boolean, access?: ConnectorAccess): Promise<string> => {
       if (!userId) throw new Error(i18n.t("plugins:errors.notSignedIn"));
-      return stepUp.run(() => startMcpOAuth(userId, serverId, { popup }));
+      return stepUp.run(() => startMcpOAuth(userId, serverId, { popup, ...(access ? { access } : {}) }));
     },
     [userId, stepUp],
   );
@@ -99,11 +100,14 @@ export function useMcpOAuthConnect({
     async ({
       server,
       add,
+      access,
       secretsWindow,
     }: {
       /** The server to connect; or `add` it first (a new server whose test asked for OAuth). */
       server?: McpServer;
       add?: () => Promise<McpServer>;
+      /** What to allow, for a connector that offers the choice; left out, it stays as it was. */
+      access?: ConnectorAccess;
       /** The fresh-sign-in window is open; when it is not, that sign-in comes first. */
       secretsWindow: boolean;
     }) => {
@@ -132,7 +136,7 @@ export function useMcpOAuthConnect({
         if (!target) return;
         setPending({ serverId: target.id, serverName: target.name });
 
-        const url = await authorizeUrl(target.id, popup !== null);
+        const url = await authorizeUrl(target.id, popup !== null, access);
         if (popup === null) {
           window.location.assign(url);
           throw new PopupRedirectedError();

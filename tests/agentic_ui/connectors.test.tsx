@@ -1,0 +1,343 @@
+// @vitest-environment happy-dom
+import { act, fireEvent, renderHook, screen, waitFor, within } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { createElement, type ReactNode } from "react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+/**
+ * Connectors (plan 53): the services the user signs in to with their own
+ * account, on their own Plugins tab and never also under MCP servers. Pinned:
+ * - the tab: "Your accounts", the sections, connected ones marked, and no
+ *   Needs filter;
+ * - a connector's page: its tools before and after connecting, the access and
+ *   the switches that hold for every agent, and a confirmed Disconnect;
+ * - the chat's "+" menu: the same one switch per connector, rolled back when a
+ *   save fails.
+ */
+
+const { api, toast, ws } = vi.hoisted(() => ({
+  api: {
+    getMcpServers: vi.fn(),
+    addMcpServer: vi.fn(),
+    startMcpOAuth: vi.fn(),
+    updateMcpServer: vi.fn(),
+    deleteMcpServer: vi.fn(),
+    getPlatformSkills: vi.fn(),
+    searchCatalogue: vi.fn(),
+  },
+  toast: vi.fn(),
+  ws: { current: {} as Record<string, unknown> },
+}));
+vi.mock("@/shared/lib/api", () => api);
+vi.mock("@/shared/hooks/use-toast", () => ({ toast, useToast: () => ({ toast, dismiss: vi.fn() }) }));
+vi.mock("@/app/workspaceContext", () => ({ useChatWorkspaceContext: () => ws.current }));
+
+import { useConnectorSwitches } from "@/features/chat/hooks/useConnectorSwitches";
+import { composerMenuItems } from "@/features/chat/lib/composerMenu";
+import { connectorSections, entriesOfKind, serversOfKind } from "@/features/plugins/lib/browse";
+import { CATALOGUE_CATEGORIES } from "@/features/plugins/lib/mcpServers";
+import { CONNECTOR_GROUPS } from "@/features/plugins/lib/groups";
+import { isConnector, isConnectorSignedIn } from "@/shared/lib/connectors";
+import { i18n } from "@/shared/lib/i18n";
+import type { ComposerMenuItem, McpCatalogueEntry, McpServer } from "@/shared/lib/types";
+import { catalogueEntry, mcpList, myTools, notion, server, tavily, tool } from "./fixtures/mcpServers";
+import { findRow, getRow, queryRow, renderPluginsPage } from "./fixtures/pluginsPage";
+
+const connected = (over: Partial<McpServer> = {}) =>
+  notion({ health: "ok", oauth: { state: "connected" }, tools: [tool("search"), tool("write")], ...over });
+/** A connector with a reviewed profile: a choice of access, and our rule for each of its tools. */
+const GMAIL_TOOLS = [
+  tool("search_threads", { description: "Search your email.", rule: "read" }),
+  // The server calls it a read; our rule wins.
+  tool("create_draft", { description: "Write a draft.", readOnly: true, destructive: false, rule: "write" }),
+  tool("send_message", { description: "Send an email.", rule: "guarded" }),
+];
+const gmailEntry = (over: Partial<McpCatalogueEntry> = {}) =>
+  catalogueEntry({ id: "gmail", name: "Gmail", authType: "oauth", category: "comms", accessLevels: ["read", "write"], accessBySignIn: true, toolsPreview: GMAIL_TOOLS, ...over });
+const gmail = (access: "read" | "write", over: Partial<McpServer> = {}) =>
+  connected({
+    id: "gmail", catalogueId: "gmail", name: "Gmail",
+    oauth: { state: "connected", account: "maria@example.com", access },
+    tools: access === "read" ? GMAIL_TOOLS.slice(0, 1) : GMAIL_TOOLS, ...over,
+  });
+const linear = (over: Partial<McpServer> = {}) =>
+  connected({ id: "linear", catalogueId: "linear", name: "Linear", url: "https://mcp.linear.app/mcp", ...over });
+
+const renderPlugins = (path: string) => renderPluginsPage(path, ws);
+const where = () => screen.getByTestId("where").textContent;
+
+beforeEach(() => {
+  Object.values(api).forEach((fn) => fn.mockReset());
+  toast.mockReset();
+  localStorage.clear();
+  api.getPlatformSkills.mockResolvedValue([]);
+  api.searchCatalogue.mockResolvedValue({ results: [], total: 0, limit: 6, offset: 0, remoteEnabled: true });
+  api.getMcpServers.mockResolvedValue(mcpList({ servers: [tavily(), myTools(), connected()] }));
+});
+
+describe("what a connector is", () => {
+  it("is a catalogue service with a sign-in: a key, a free one or a URL of yours is an MCP server", () => {
+    expect(isConnector(connected())).toBe(true);
+    expect(isConnector(tavily())).toBe(false);
+    expect(isConnector(server({ id: "r-own", authType: "oauth" }))).toBe(false);
+    const { servers, catalogue } = mcpList();
+    expect(serversOfKind(servers, "connector").map((row) => row.id)).toEqual(["notion"]);
+    expect(serversOfKind(servers, "mcp").map((row) => row.id)).toEqual(["r-tavily", "r-my-tools"]);
+    // Every entry is on exactly one of the two tabs: nothing is offered twice.
+    const [accounts, plain] = [entriesOfKind(catalogue, "connector"), entriesOfKind(catalogue, "mcp")];
+    expect(accounts.map((entry) => entry.id)).toEqual(["notion", "stripe"]);
+    expect(accounts.length + plain.length).toBe(catalogue.length);
+  });
+
+  it("is in the chat's menu while it is signed in and not waiting for a review, on or off", () => {
+    expect(isConnectorSignedIn(connected())).toBe(true);
+    expect(isConnectorSignedIn(connected({ enabled: false }))).toBe(true);
+    expect(isConnectorSignedIn(notion())).toBe(false);
+    expect(isConnectorSignedIn(connected({ health: "changed" }))).toBe(false);
+  });
+
+
+  it("folds every catalogue category into exactly one section", () => {
+    for (const { kind } of CATALOGUE_CATEGORIES) {
+      expect(CONNECTOR_GROUPS.filter((group) => group.categories.includes(kind))).toHaveLength(1);
+    }
+    const ids = connectorSections(entriesOfKind(mcpList().catalogue, "connector")).map((section) => section.id);
+    expect(ids).toEqual(["popular", "work", "business"]);
+  });
+});
+
+describe("the Connectors tab", () => {
+  it("leads with your accounts, then the sections", async () => {
+    renderPlugins("/plugins?kind=connector");
+    const accounts = await screen.findByRole("region", { name: "Your accounts" });
+    const row = within(accounts).getByRole("article", { name: "Notion" });
+    expect(within(row).getByText("Connected")).toBeTruthy();
+    expect(within(row).queryByRole("switch")).toBeNull();
+
+    const popular = screen.getByRole("region", { name: "Most popular" });
+    expect(within(within(popular).getByRole("article", { name: "Notion" })).getByText("Connected")).toBeTruthy();
+    expect(within(within(popular).getByRole("article", { name: "Notion" })).queryByRole("switch")).toBeNull();
+    expect(within(popular).getByRole("button", { name: "Connect Stripe" })).toBeTruthy();
+    expect(queryRow("GitHub")).toBeNull();
+    expect(queryRow("Tavily")).toBeNull();
+  });
+
+  it("shows only your accounts with the Installed filter, and offers no Needs", async () => {
+    renderPlugins("/plugins?kind=connector&show=installed&need=key");
+    // Every connector asks for a sign-in: a need left on from another tab hides nothing here.
+    expect(await findRow("Notion")).toBeTruthy();
+    expect(queryRow("Stripe")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Edit as JSON" })).toBeNull();
+    fireEvent.keyDown(screen.getByRole("button", { name: /^Filter/ }), { key: "Enter" });
+    const menu = await screen.findByRole("menu");
+    expect(within(menu).getByRole("menuitemradio", { name: /^Installed/ })).toBeTruthy();
+    expect(within(menu).queryByRole("menuitemradio", { name: /^An API key/ })).toBeNull();
+  });
+
+  it("marks a sign-in that lapsed, on the tab and on the row", async () => {
+    api.getMcpServers.mockResolvedValue(mcpList({ servers: [connected({ oauth: { state: "reconnect_needed" }, health: "auth_required" })] }));
+    renderPlugins("/plugins?kind=connector");
+    expect(within(await findRow("Notion")).getByText("Reconnect needed")).toBeTruthy();
+    expect(within(screen.getByRole("tab", { name: /^Connectors/ })).getByRole("img", { name: "1 needs you" })).toBeTruthy();
+    expect(within(screen.getByRole("tab", { name: /^MCP servers/ })).queryByRole("img")).toBeNull();
+  });
+
+  it("finds a connector by a search, counted on its own tab", async () => {
+    renderPlugins("/plugins?kind=connector&q=payments");
+    expect(await findRow("Stripe")).toBeTruthy();
+    expect(queryRow("Notion")).toBeNull();
+    expect(screen.getByRole("tab", { name: /^Connectors/ }).textContent).toContain("1");
+    expect(screen.getByRole("tab", { name: /^MCP servers/ }).textContent).toContain("0");
+  });
+});
+
+describe("a connector's page", () => {
+  it("switches the whole of it, and any one tool, for every agent", async () => {
+    api.updateMcpServer.mockResolvedValue(connected({ disabledTools: ["write"] }));
+    renderPlugins("/plugins/mcp/notion");
+    expect(await screen.findByRole("heading", { level: 2, name: "Notion" })).toBeTruthy();
+    const crumbs = within(screen.getByRole("navigation", { name: "Breadcrumb" }));
+    expect(crumbs.getByRole("button", { name: "Connectors" })).toBeTruthy();
+    const included = screen.getByRole("group", { name: "Notion tools" });
+    expect(within(included).getAllByRole("listitem")).toHaveLength(2);
+    // Nobody reviewed Notion's tools: the page never says they run without asking.
+    expect(within(included).queryByText(/without asking/)).toBeNull();
+    fireEvent.click(within(included).getByRole("switch", { name: "write on for agents" }));
+    await waitFor(() => expect(api.updateMcpServer).toHaveBeenCalledWith("u1", "notion", { disabledTools: ["write"] }));
+  });
+
+  it("goes to read only at once where that is ours to keep, with no sign-in", async () => {
+    const entry = catalogueEntry({ id: "notion", name: "Notion", authType: "oauth", added: true, accessLevels: ["read", "write"] });
+    const at = (access: "read" | "write", tools = [tool("search"), tool("write")]) =>
+      connected({ oauth: { state: "connected", access }, tools });
+    api.getMcpServers.mockResolvedValue(mcpList({ servers: [at("write")], catalogue: [entry] }));
+    api.updateMcpServer.mockResolvedValue(at("read", [tool("search")]));
+    renderPlugins("/plugins/mcp/notion");
+    expect(await screen.findByText("Connected · Read & write")).toBeTruthy();
+    fireEvent.click(screen.getByRole("radio", { name: /^Read only/ }));
+    await waitFor(() => expect(api.updateMcpServer).toHaveBeenCalledWith("u1", "notion", { access: "read" }));
+    expect(await screen.findByText("Connected · Read only")).toBeTruthy();
+    expect(api.startMcpOAuth).not.toHaveBeenCalled();
+    expect(within(screen.getByRole("group", { name: "Notion tools" })).getAllByRole("listitem")).toHaveLength(1);
+  });
+
+
+  it("says when tools were switched off before, and turns them all on", async () => {
+    api.getMcpServers.mockResolvedValue(mcpList({ servers: [connected({ disabledTools: ["write"] })] }));
+    api.updateMcpServer.mockResolvedValue(connected());
+    renderPlugins("/plugins/mcp/notion");
+    expect(await screen.findByText(/1 tool is switched off/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Turn all on" }));
+    await waitFor(() => expect(api.updateMcpServer).toHaveBeenCalledWith("u1", "notion", { disabledTools: [] }));
+    await waitFor(() => expect(screen.queryByText(/switched off/)).toBeNull());
+  });
+
+  it("turns the whole of it off for every chat", async () => {
+    api.updateMcpServer.mockResolvedValue(connected({ enabled: false }));
+    renderPlugins("/plugins/mcp/notion");
+    fireEvent.click(await screen.findByRole("switch", { name: "Notion on in your chats" }));
+    await waitFor(() => expect(api.updateMcpServer).toHaveBeenCalledWith("u1", "notion", { enabled: false }));
+  });
+
+  it("asks before it disconnects", async () => {
+    api.getMcpServers.mockResolvedValue(mcpList({ servers: [connected()], secretsWindow: true }));
+    api.deleteMcpServer.mockResolvedValue(undefined);
+    renderPlugins("/plugins/mcp/notion");
+    fireEvent.click(await screen.findByRole("button", { name: "Disconnect Notion" }));
+    const confirm = await screen.findByRole("dialog", { name: "Disconnect Notion?" });
+    expect(api.deleteMcpServer).not.toHaveBeenCalled();
+    fireEvent.click(within(confirm).getByRole("button", { name: "Disconnect" }));
+    await waitFor(() => expect(api.deleteMcpServer).toHaveBeenCalledWith("u1", "notion"));
+  });
+
+  it("before it is connected, offers Connect", async () => {
+    renderPlugins("/plugins/mcp/stripe");
+    fireEvent.click(await screen.findByRole("button", { name: "Connect" }));
+    expect(await screen.findByRole("dialog", { name: "Connect Stripe" })).toBeTruthy();
+    expect(where()).toBe("/plugins/mcp/stripe");
+    expect(getRow).toBeTypeOf("function");
+  });
+});
+
+describe("a connector with a choice of access", () => {
+  const group = (name: RegExp) => screen.getByRole("region", { name });
+
+  beforeEach(() => {
+    api.addMcpServer.mockResolvedValue(gmail("read", { oauth: { state: "connect_needed" } }));
+    api.startMcpOAuth.mockResolvedValue("https://accounts.google.com/o/oauth2/v2/auth?x=1");
+    vi.stubGlobal("open", vi.fn(() => ({ location: { href: "" }, close: vi.fn(), closed: false, focus: vi.fn() })));
+  });
+
+  it("shows its tools before connecting, by our rules and not the server's claim", async () => {
+    api.getMcpServers.mockResolvedValue(mcpList({ servers: [], catalogue: [gmailEntry()] }));
+    renderPlugins("/plugins/mcp/gmail");
+    expect(await screen.findByRole("heading", { level: 2, name: "Gmail" })).toBeTruthy();
+    expect(within(group(/^Reads/)).getByText("Search your email.")).toBeTruthy();
+    expect(within(group(/^Changes/)).getByText("Write a draft.")).toBeTruthy();
+    expect(within(group(/^Always asks/)).getByText("Send an email.")).toBeTruthy();
+  });
+
+  it("starts at read only, lists what each choice covers, and asks the provider for the chosen one", async () => {
+    api.getMcpServers.mockResolvedValue(mcpList({ servers: [], catalogue: [gmailEntry()], secretsWindow: true }));
+    renderPlugins("/plugins/mcp/gmail");
+    fireEvent.click(await screen.findByRole("button", { name: "Connect" }));
+    const dialog = await screen.findByRole("dialog", { name: "Connect Gmail" });
+    expect((within(dialog).getByRole("radio", { name: /^Read only/ }) as HTMLInputElement).checked).toBe(true);
+    expect(within(dialog).queryByText("Send an email.")).toBeNull();
+    fireEvent.click(within(dialog).getByRole("radio", { name: /^Read & write/ }));
+    expect(within(dialog).getByText("Send an email.")).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Continue to Gmail" }));
+    await waitFor(() => expect(api.startMcpOAuth).toHaveBeenCalledWith("u1", "gmail", { popup: true, access: "write" }));
+  });
+
+  it("says whose account it is and what it may do, and widens it on request", async () => {
+    api.getMcpServers.mockResolvedValue(mcpList({ servers: [gmail("read")], catalogue: [gmailEntry({ added: true })], secretsWindow: true }));
+    renderPlugins("/plugins/mcp/gmail");
+    expect(await screen.findByText("maria@example.com · Read only")).toBeTruthy();
+    fireEvent.click(screen.getByRole("radio", { name: /^Read & write/ }));
+    await waitFor(() => expect(api.startMcpOAuth).toHaveBeenCalledWith("u1", "gmail", { popup: true, access: "write" }));
+  });
+
+  it("shows the access it has once changes are allowed", async () => {
+    api.getMcpServers.mockResolvedValue(mcpList({ servers: [gmail("write")], catalogue: [gmailEntry({ added: true })] }));
+    renderPlugins("/plugins/mcp/gmail");
+    expect(await screen.findByText("maria@example.com · Read & write")).toBeTruthy();
+    expect((screen.getByRole("radio", { name: /^Read & write/ }) as HTMLInputElement).checked).toBe(true);
+  });
+});
+
+describe("connectors in the chat's menu", () => {
+  function wrapper({ children }: { children: ReactNode }) {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    return createElement(QueryClientProvider, { client }, children);
+  }
+  const setup = async () => {
+    const onError = vi.fn();
+    const hook = renderHook(() => useConnectorSwitches("u1", onError), { wrapper });
+    await waitFor(() => expect(hook.result.current.connectors).toHaveLength(2));
+    return { ...hook, onError };
+  };
+  const states = (result: { current: ReturnType<typeof useConnectorSwitches> }) =>
+    result.current.connectors.map(({ id, on }) => [id, on]);
+
+  beforeEach(() => {
+    api.getMcpServers.mockResolvedValue(mcpList({ servers: [tavily(), connected(), linear({ enabled: false })] }));
+  });
+
+  it("has the switch of the connector's own page: the same request, off for everything", async () => {
+    api.updateMcpServer.mockResolvedValue(connected({ enabled: false }));
+    const { result } = await setup();
+    // One switched off stays in the list, or it could never be switched back on from here.
+    expect(states(result)).toEqual([["notion", true], ["linear", false]]);
+    act(() => result.current.toggle("notion"));
+    await waitFor(() => expect(states(result)).toEqual([["notion", false], ["linear", false]]));
+    expect(api.updateMcpServer).toHaveBeenCalledWith("u1", "notion", { enabled: false });
+  });
+
+  it("puts back only the switch whose save failed", async () => {
+    let fail!: (error: Error) => void;
+    api.updateMcpServer.mockReturnValueOnce(new Promise((_, reject) => (fail = reject))).mockResolvedValue(linear());
+    const { result, onError } = await setup();
+    act(() => result.current.toggle("notion"));
+    act(() => result.current.toggle("linear"));
+    await waitFor(() => expect(states(result)).toEqual([["notion", false], ["linear", true]]));
+    await act(async () => fail(new Error("down")));
+    await waitFor(() => expect(states(result)).toEqual([["notion", true], ["linear", true]]));
+    expect(onError).toHaveBeenCalledTimes(1);
+  });
+
+  it("are a submenu of switches that keep the menu open, and sit in the menu itself on a phone", () => {
+    const onToggleConnector = vi.fn();
+    const onManageConnectors = vi.fn();
+    const rows = (connectors: Parameters<typeof composerMenuItems>[0]["connectors"], compact = false) =>
+      composerMenuItems({
+        t: i18n.getFixedT(null, "chat"),
+        platform: "win",
+        onUpload: vi.fn(),
+        connectors,
+        onToggleConnector,
+        onManageConnectors,
+        compact,
+        modes: [],
+        commands: null,
+        onCommands: vi.fn(),
+      });
+    const list = [
+      { id: "notion", name: "Notion", logoHost: "notion.com", on: true },
+      { id: "linear", name: "Linear", logoHost: null, on: false },
+    ];
+    const submenu = rows(list).find((item) => item.id === "connectors") as ComposerMenuItem;
+    expect(submenu.items?.map((item) => [item.label, item.checked, item.keepOpen])).toEqual([
+      ["Notion", true, true],
+      ["Linear", false, true],
+      ["Manage connectors", undefined, undefined],
+    ]);
+    submenu.items?.[1].onSelect();
+    expect(onToggleConnector).toHaveBeenCalledWith("linear");
+    expect(rows(list, true).map((item) => item.label)).toEqual(["Upload files", "Notion", "Linear", "Commands"]);
+    // None connected yet: one row that leads to where they are. No menu to offer them: none.
+    rows([]).find((item) => item.label === "Connectors")?.onSelect();
+    expect(onManageConnectors).toHaveBeenCalledTimes(1);
+    expect(rows(null).map((item) => item.label)).toEqual(["Upload files", "Commands"]);
+  });
+});

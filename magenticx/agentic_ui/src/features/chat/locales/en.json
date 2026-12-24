@@ -130,7 +130,11 @@
       "connectWebSearchAria": "{{label}}: connect a web search server in Plugins, or pick a model whose provider offers web search",
       "noCommands": "No commands for this agent",
       "unavailable": "{{label}}: {{reason}}",
-      "deepResearchAria": "Deep research"
+      "deepResearchAria": "Deep research",
+      "connectors": "Connectors",
+      "connectorsAria": "Connectors",
+      "connectorAria": "{{name}} on for your agents",
+      "manageConnectors": "Manage connectors"
     }
   },
   "agent": {

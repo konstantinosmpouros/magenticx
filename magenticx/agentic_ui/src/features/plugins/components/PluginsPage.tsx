@@ -10,6 +10,7 @@ import { SidebarTrigger } from "@/shared/ui/sidebar";
 import { StepUpNotice } from "@/shared/ui/step-up-notice";
 import { useIsMobile } from "@/shared/hooks/use-mobile";
 import { PRODUCT_NAME } from "@/shared/lib/consts/languages";
+import { isConnector, isConnectorEntry } from "@/shared/lib/connectors";
 import { cn } from "@/shared/lib/utils";
 import type {
   Agent,
@@ -27,9 +28,11 @@ import { filterCounts } from "@/features/plugins/lib/browse";
 import { serverPageModel } from "@/features/plugins/lib/serverPage";
 import BrowseView from "./BrowseView";
 import InstalledView, { type InstalledSkills } from "./InstalledView";
+import ConnectorPage from "./ConnectorPage";
 import McpServerPage from "./McpServerPage";
 import SkillPage from "./SkillPage";
 import { FilterControl } from "./browse_parts/FilterControl";
+import { ConnectDialog } from "./mcp_parts/ConnectDialog";
 import { ConnectKeyModal } from "./mcp_parts/ConnectKeyModal";
 import { McpServerDialog, type McpServerDialogMode } from "./mcp_parts/McpServerDialog";
 import { AddMenu } from "./plugins_parts/AddMenu";
@@ -121,6 +124,7 @@ export default function PluginsPage({
 
   const servers = useMemo(() => mcp.data?.servers ?? [], [mcp.data]);
   const serverModel = serverId && mcp.data ? serverPageModel(serverId, servers, mcp.data.catalogue) : null;
+  const connectorPage = Boolean(serverModel?.entry && isConnectorEntry(serverModel.entry));
   const innerName = serverId ? (serverModel?.name ?? serverId) : (skillPage.model?.name ?? skillId ?? "");
   const counts = useMemo(
     () => filterCounts({ kind, catalogue: mcp.data?.catalogue ?? [], servers, mySkills: skills.mySkills, query, filter }),
@@ -149,8 +153,9 @@ export default function PluginsPage({
     if (pmcp.dialog) setLastDialog(pmcp.dialog);
   }, [pmcp.dialog]);
   const dialogMode: McpServerDialogMode =
-    lastDialog && lastDialog.kind !== "key" ? lastDialog : NO_DIALOG;
+    lastDialog && lastDialog.kind !== "key" && lastDialog.kind !== "connect" ? lastDialog : NO_DIALOG;
   const keyDialog = lastDialog?.kind === "key" ? lastDialog : null;
+  const connectDialog = lastDialog?.kind === "connect" ? lastDialog : null;
   const replacement =
     dialogMode.kind === "duplicate" && dialogMode.duplicate.existingKind === "remote" && dialogMode.duplicate.catalogueId
       ? (mcp.data?.catalogue.find((entry) => entry.id === dialogMode.duplicate.catalogueId) ?? null)
@@ -190,7 +195,7 @@ export default function PluginsPage({
           />
           {inner ? (
             <PluginsBreadcrumb
-              from={inner === "builder" ? null : t(serverId ? "kinds.mcp" : "kinds.skill")}
+              from={inner === "builder" ? null : t(serverId ? (connectorPage ? "kinds.connector" : "kinds.mcp") : "kinds.skill")}
               current={inner === "builder" ? t("installed.newSkill") : innerName}
               onBack={onBack}
             />
@@ -215,7 +220,7 @@ export default function PluginsPage({
               ) : (
                 <SearchField value={query} onChange={setQuery} className="w-64 lg:w-72" />
               )}
-              <FilterControl filter={filter} onChange={setFilter} counts={counts} compact={compact} />
+              <FilterControl filter={filter} onChange={setFilter} counts={counts} needs={kind !== "connector"} compact={compact} />
               <AddMenu onNewServer={() => pmcp.setDialog({ kind: "new" })} onNewSkill={() => openBuilder()} />
             </>
           )}
@@ -240,7 +245,9 @@ export default function PluginsPage({
             {oauth.stepUpPending ? <StepUpNotice onCancel={oauth.cancel} className="mb-5" /> : null}
             <AnimatePresence mode="wait" initial={false}>
               <motion.div key={viewKey} {...fade}>
-                {inner === "server" && serverId ? (
+                {inner === "server" && serverModel && connectorPage ? (
+                  <ConnectorPage model={serverModel} pmcp={pmcp} />
+                ) : inner === "server" && serverId ? (
                   <McpServerPage serverId={serverId} pmcp={pmcp} onBack={onBack} />
                 ) : inner === "skill" ? (
                   <SkillPage
@@ -294,7 +301,7 @@ export default function PluginsPage({
       </ScrollArea>
 
       <McpServerDialog
-        open={pmcp.dialog !== null && pmcp.dialog.kind !== "key"}
+        open={pmcp.dialog !== null && pmcp.dialog.kind !== "key" && pmcp.dialog.kind !== "connect"}
         mode={dialogMode}
         onOpenChange={closeDialog}
         compact={compact}
@@ -326,14 +333,28 @@ export default function PluginsPage({
         />
       ) : null}
 
+      {connectDialog ? (
+        <ConnectDialog
+          open={pmcp.dialog?.kind === "connect"}
+          onOpenChange={closeDialog}
+          compact={compact}
+          entry={connectDialog.entry}
+          onContinue={(access) => pmcp.connectEntry(connectDialog.entry, access)}
+        />
+      ) : null}
+
       <ConfirmDialog
         open={removing !== null}
         onOpenChange={(open) => (open ? undefined : pmcp.setRemoving(null))}
-        title={removing ? t("remove.titleNamed", { name: removing.name }) : t("remove.title")}
-        confirmLabel={t("common:actions.remove")}
+        title={
+          removing
+            ? t(isConnector(removing) ? "connectors.disconnectTitle" : "remove.titleNamed", { name: removing.name })
+            : t("remove.title")
+        }
+        confirmLabel={removing && isConnector(removing) ? t("connectors.disconnect") : t("common:actions.remove")}
         description={
           <>
-            {t("remove.body")}
+            {removing && isConnector(removing) ? t("connectors.disconnectBody", { name: removing.name }) : t("remove.body")}
             {mcp.stepUp.pending ? <StepUpNotice onCancel={mcp.stepUp.cancel} className="mt-3" /> : null}
           </>
         }

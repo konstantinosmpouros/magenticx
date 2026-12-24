@@ -130,7 +130,11 @@
       "connectWebSearchAria": "{{label}} : connectez un serveur de recherche web dans Plugins, ou choisissez un modèle dont le fournisseur propose la recherche web",
       "noCommands": "Aucune commande pour cet agent",
       "unavailable": "{{label}} : {{reason}}",
-      "deepResearchAria": "Recherche approfondie"
+      "deepResearchAria": "Recherche approfondie",
+      "connectors": "Connecteurs",
+      "connectorsAria": "Connecteurs",
+      "connectorAria": "{{name}} actif pour vos agents",
+      "manageConnectors": "Gérer les connecteurs"
     }
   },
   "agent": {

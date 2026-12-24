@@ -240,7 +240,8 @@
     "testFailed": "{{name}} konnte nicht getestet werden",
     "removeFailed": "{{name}} konnte nicht entfernt werden",
     "removed": "{{name}} entfernt",
-    "toolsChangeFailed": "Tools von {{name}} konnten nicht geändert werden"
+    "toolsChangeFailed": "Tools von {{name}} konnten nicht geändert werden",
+    "accessChangeFailed": "Der Zugriff von {{name}} wurde nicht geändert"
   },
   "oauth": {
     "connected": "Verbunden",
@@ -254,7 +255,8 @@
       "generic": "Die Anmeldung wurde nicht abgeschlossen. Bitte versuche es erneut.",
       "access_denied": "Du hast die Anmeldung abgelehnt.",
       "state_mismatch": "Die Anmeldung ist abgelaufen. Bitte versuche es erneut.",
-      "token_exchange_failed": "Der Anbieter hat die Anmeldung nicht abgeschlossen. Bitte versuche es erneut."
+      "token_exchange_failed": "Der Anbieter hat die Anmeldung nicht abgeschlossen. Bitte versuche es erneut.",
+      "permissions_missing": "Einige Berechtigungen fehlen. Kreuze auf der Anmeldeseite alle an und versuche es erneut."
     },
     "connectFailedServer": "Verbindung mit dem Server fehlgeschlagen",
     "finishSigningIn": "Schließe die Anmeldung bei {{name}} im geöffneten Fenster ab."
@@ -352,9 +354,12 @@
     "yourSkills": "Deine Skills",
     "builtIn": "Integrierte Skills",
     "jsonDescription": "Deine Server in der Datei, die jeder MCP-Client liest: Claude Code, Cursor, VS Code…",
-    "toolsOn_one": "{{on}} von {{count}} Tool an",
-    "toolsOn_other": "{{on}} von {{count}} Tools an",
-    "onForAgents": "{{name}} für Agents an"
+    "count_one": "{{count}} installiert",
+    "count_other": "{{count}} installiert",
+    "showAll": "Alle anzeigen",
+    "editJson": "Als JSON bearbeiten",
+    "toolsPartly_one": "{{on}} von {{count}} Tool",
+    "toolsPartly_other": "{{on}} von {{count}} Tools"
   },
   "page": {
     "backToPlugins": "Zurück zu Plugins",
@@ -455,8 +460,56 @@
     "newSkill": "Neuer Skill"
   },
   "connectors": {
-    "soonTitle": "Demnächst: Gmail, Drive, Kalender…",
-    "soonBody": "Konnektoren verknüpfen deine eigenen Konten, sodass Agents mit deiner Erlaubnis darin lesen und handeln können."
+    "accounts": "Deine Konten",
+    "connected": "Verbunden",
+    "connect": "Verbinden",
+    "later": "Kommt später",
+    "onInChats": "{{name}} in deinen Chats aktiv",
+    "whatItDoes": "Was er macht",
+    "asksTitle": "Fragt, bevor er handelt",
+    "asksText": "Nach deinem Freigabemodus: Nur der Autopilot führt ohne Rückfrage aus.",
+    "scopeTitle": "Du bestimmst, was sichtbar ist",
+    "scopeText": "Auf der Seite von {{name}}, wenn du dich anmeldest. Agents sehen nie mehr als du.",
+    "included": "Was enthalten ist",
+    "includedText": "Für jeden Agent. Was du hier ausschaltest, ist überall aus; für einen einzelnen Agent nutze dessen Seite.",
+    "showAll": "Alle {{count}} anzeigen",
+    "someOff_one": "{{count}} Tool ist ausgeschaltet.",
+    "someOff_other": "{{count}} Tools sind ausgeschaltet.",
+    "turnAllOn": "Alle einschalten",
+    "account": "Konto",
+    "otherAccount": "Anderes Konto verwenden",
+    "encryptedTitle": "Deine Anmeldung bleibt verschlüsselt",
+    "encryptedText": "Kein Agent und kein Modell sieht sie.",
+    "endsTitle": "Trennen wirkt sofort",
+    "endsText": "Wir beenden den Zugriff bei {{name}} und löschen die Anmeldung.",
+    "disconnect": "Trennen",
+    "disconnectNamed": "{{name}} trennen",
+    "disconnectTitle": "{{name}} trennen?",
+    "disconnectBody": "Agents verlieren sofort den Zugriff, in jedem Chat. Wir beenden die Anmeldung bei {{name}} und löschen sie.",
+    "access": {
+      "read": "Nur lesen",
+      "write": "Lesen und ändern"
+    },
+    "rules": {
+      "read": "Liest, ohne zu fragen",
+      "write": "Ändert, je nach Freigabemodus",
+      "guarded": "Fragt immer zuerst"
+    },
+    "asksReviewed": "Lesen läuft ohne Rückfrage. Änderungen folgen deinem Freigabemodus. Senden, Teilen und Löschen fragen immer, auch im Autopilot.",
+    "scopeLevels": "Nur lesen oder auch ändern. Du kannst jederzeit wechseln.",
+    "readOnlyNow": "Nur lesen: Agents können nichts ändern.",
+    "signedInAs": "Angemeldet als",
+    "accessLabel": "Zugriff",
+    "toolsLater": "Die vollständige Liste kommt vom Dienst, sobald du dich anmeldest. Zum Beispiel:",
+    "includedDocs": "Aus der Dokumentation des Dienstes. Die genaue Liste kommt, wenn du dich anmeldest.",
+    "showMore": "Mehr anzeigen",
+    "plainRules": {
+      "read": "Liest",
+      "write": "Ändert"
+    },
+    "notYet": "Noch nicht verfügbar",
+    "accessSignIn": "Eine Änderung öffnet die Anmeldung bei {{name}} erneut.",
+    "nothingRead": "{{name}} kennzeichnet keines seiner Tools als nur lesend, daher bleibt nichts übrig. Wähle „Lesen und ändern“, um es zu nutzen."
   },
   "kindTabs": {
     "label": "Art"
@@ -661,5 +714,31 @@
     "dropHint": "Zieh Dateien auf einen Ordner (oder irgendwohin für die Wurzel) oder nutze den Upload-Button.",
     "creating": "Wird erstellt…",
     "create": "Skill erstellen"
+  },
+  "connectorSections": {
+    "popular": "Am beliebtesten",
+    "featured": "Neu und beachtenswert",
+    "mail": "Mail, Kalender und Meetings",
+    "work": "Arbeit und Notizen",
+    "dev": "Entwicklertools",
+    "data": "Daten und Recherche",
+    "creative": "Kreativstudio",
+    "business": "Geschäft und Zahlungen"
+  },
+  "connect": {
+    "title": "{{name}} verbinden",
+    "description": "Deine Agents arbeiten in {{name}} in deinem Namen. Was erlaubt ist, wählst du auf der Seite des Anbieters.",
+    "asks": "Agents fragen vor der Nutzung, nach deinem Freigabemodus.",
+    "encrypted": "Deine Anmeldung ist verschlüsselt. Kein Agent und kein Modell sieht sie.",
+    "disconnect": "Trenne die Verbindung, wann du willst.",
+    "continueTo": "Weiter zu {{name}}",
+    "descriptionLevels": "Deine Agents arbeiten in {{name}} in deinem Namen. Wähle, was sie dürfen.",
+    "accessTitle": "Was dürfen deine Agents?",
+    "accessText": {
+      "read": "Sie sehen nach und ändern nichts.",
+      "write": "Sie nehmen auch Änderungen für dich vor."
+    },
+    "asksReviewed": "Lesen fragt nie. Senden, Teilen und Löschen fragen immer.",
+    "readByService": "„Nur lesen“ behält nur die Tools, die {{name}} selbst als lesend kennzeichnet."
   }
 }

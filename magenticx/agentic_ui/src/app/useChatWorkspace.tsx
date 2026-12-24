@@ -35,6 +35,7 @@ import { useOverlayMenus } from "@/features/chat/hooks/useOverlayMenus";
 import { useComposer } from "@/features/chat/hooks/useComposer";
 import { useAgentEffort } from "@/features/chat/hooks/useAgentEffort";
 import { useApprovalMode } from "@/features/chat/hooks/useApprovalMode";
+import { useConnectorSwitches } from "@/features/chat/hooks/useConnectorSwitches";
 import { useComposerProviderGate } from "@/features/chat/hooks/useComposerProviderGate";
 import { MESSAGE_PARAM } from "@/features/chat/hooks/useMessageDeepLink";
 import { toastError } from "@/shared/lib/toast";
@@ -1015,6 +1016,13 @@ export function useChatWorkspace({
     onError: (error) => toastError(toastWrapper, t("workspace.approvalModeFailed"), error),
   });
 
+  // The user's connectors, for the "+" menu (plan 53).
+  const reportConnectorError = useCallback(
+    (error: unknown) => toastError(toastWrapper, t("workspace.connectorSwitchFailed"), error),
+    [toastWrapper, t],
+  );
+  const connectorSwitches = useConnectorSwitches(userId, reportConnectorError);
+
   // Message edit handlers
   const { handleConfirmEditMessage } = createMessageEditHandlers({
     userId,
@@ -1860,6 +1868,7 @@ export function useChatWorkspace({
     commandModes,
     agentEffort,
     approvalMode,
+    connectorSwitches,
     settledVoiceActive,
     isCurrentConversationBusy,
     canShareFullConversation,

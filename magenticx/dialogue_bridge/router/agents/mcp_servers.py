@@ -12,7 +12,7 @@ from the fields sent. ``/config`` and ``/test`` are declared before
 can never be server ids). Thin: the logic is in ``engine.agents.mcp_servers``
 and ``engine.agents.mcp_config_json``.
 """
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Path, Query, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -217,11 +217,16 @@ async def post_mcp_oauth_start(
     user_id: str,
     server_id: ServerId,
     popup: Annotated[int, Query(ge=0, le=1)] = 0,
+    access: Annotated[Literal["read", "write"] | None, Query()] = None,
     _: AuthUser = Depends(validate_userId),
     _rl0: None = Depends(mcp_oauth_start_rate_limit),
     ctx: AuthContext = Depends(require_secrets_window),
     db: AsyncSession = Depends(get_db),
 ) -> McpOAuthStartOut:
-    """Start connecting a server with your account there: the provider's sign-in URL."""
+    """Start connecting a server with your account there: the provider's sign-in URL.
+
+    ``access`` is the level to connect a connector with levels at (plan 53);
+    starting again with another level changes it once that sign-in completes.
+    """
     set_context(user_id=user_id)
-    return McpOAuthStartOut(authorize_url=await start_server_oauth(db, user_id, ctx, server_id, popup=bool(popup)))
+    return McpOAuthStartOut(authorize_url=await start_server_oauth(db, user_id, ctx, server_id, popup=bool(popup), access=access))

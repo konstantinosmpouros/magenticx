@@ -31,8 +31,12 @@ export function useBrowseState() {
   const [params, setParams] = useSearchParams();
   const query = params.get(BROWSE_PARAMS.query) ?? "";
   const remembered = useSyncExternalStore(subscribePluginsShow, loadPluginsShow);
-  const filter = useMemo(() => parseFilter(params, remembered), [params, remembered]);
   const kind = parseKind(params);
+  const filter = useMemo(() => {
+    const parsed = parseFilter(params, remembered);
+    // Every connector asks for the same thing, a sign-in: a need picked on another tab means nothing here.
+    return kind === "connector" ? { ...parsed, need: "any" as const } : parsed;
+  }, [params, remembered, kind]);
   const section = parseSection(params);
   const page = parsePage(params);
 

@@ -21,6 +21,7 @@ from harness.middlewares import (
     ExecuteStreamMiddleware,
     RetryOnRateLimitMiddleware,
     SourcesMiddleware,
+    StaleThinkingMiddleware,
     ToolErrorMiddleware,
     ToolImagesMiddleware,
     ToolMetricsMiddleware,
@@ -122,13 +123,18 @@ class MiddlewareStackMixin:
         and the user's reasoning effort, when they picked one. Used for the main
         agent and every task node, so the whole tree marks the
         pages it searched and thinks as hard as asked; a model that takes no
-        effort is left untouched (``harness.models.effort``)."""
+        effort is left untouched (``harness.models.effort``). Last, the repeat that
+        keeps a chat alive when its tools or instructions changed under it
+        (``StaleThinkingMiddleware``)."""
         items = self._ensure_tool_images_middleware(
             self._ensure_sources_middleware(self._ensure_platform_middleware(stack))
         )
         effort = self.effort
         if effort is not None and not any(isinstance(m, EffortMiddleware) for m in items):
             items.append(EffortMiddleware(effort))
+        # Innermost: a call refused for its stale thinking is repeated with the effort it already has.
+        if not any(isinstance(m, StaleThinkingMiddleware) for m in items):
+            items.append(StaleThinkingMiddleware())
         return items
 
 

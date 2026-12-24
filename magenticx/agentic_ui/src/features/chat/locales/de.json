@@ -130,7 +130,11 @@
       "connectWebSearchAria": "{{label}}: Verbinde einen Websuch-Server in Plugins oder wähle ein Modell, dessen Anbieter Websuche bietet",
       "noCommands": "Keine Befehle für diesen Agent",
       "unavailable": "{{label}}: {{reason}}",
-      "deepResearchAria": "Tiefenrecherche"
+      "deepResearchAria": "Tiefenrecherche",
+      "connectors": "Konnektoren",
+      "connectorsAria": "Konnektoren",
+      "connectorAria": "{{name}} an für deine Agents",
+      "manageConnectors": "Konnektoren verwalten"
     }
   },
   "agent": {

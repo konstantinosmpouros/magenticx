@@ -200,9 +200,17 @@ describe("MCP sections", () => {
 });
 
 describe("the Connectors tab", () => {
-  it("says what is coming, with nothing to add yet", async () => {
+  it("ends with what is coming: a name, or a page to read where only our app is missing", async () => {
+    const list = mcpList();
+    const gmail = catalogueEntry({ id: "gmail", name: "Gmail", authType: "oauth", category: "comms", available: false });
+    api.getMcpServers.mockResolvedValue({ ...list, catalogue: [...list.catalogue, gmail] });
     renderPluginsPage("/plugins?kind=connector", ws);
-    expect(await screen.findByText("Coming soon: Gmail, Drive, calendars…")).toBeTruthy();
+    const later = await screen.findByRole("region", { name: "Coming later" });
+    expect(within(later).getAllByRole("listitem").map((item) => item.textContent)).toEqual([expect.stringContaining("Gmail"), "Outlook"]);
+    expect(screen.queryByRole("article", { name: "Gmail" })).toBeNull();
+    fireEvent.click(within(later).getByRole("button", { name: /Gmail/ }));
+    expect(await screen.findByRole("heading", { level: 2, name: "Gmail" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Connect" })).toBeNull();
   });
 });
 

@@ -59,7 +59,7 @@ def callback_session(monkeypatch, mcp_session):
 
 async def _add_and_start(client, mcp_session, user_id: str, *, popup: bool = True) -> dict:
     added = await client.post(_base(user_id), json={"name": "Docs", "url": MCP_URL})
-    assert added.status_code == 201 and added.json()["oauth"] == {"state": "connect_needed"}
+    assert added.status_code == 201 and added.json()["oauth"]["state"] == "connect_needed"
     await mcp_session.window()
     started = await client.post(f"{_base(user_id)}/r-docs/oauth/start", params={"popup": 1 if popup else 0})
     assert started.status_code == 200, started.text
@@ -99,7 +99,7 @@ async def test_connect_with_dcr_pkce_resource_and_iss(
     assert exchange["resource"] == MCP_URL and exchange["code_verifier"]
 
     row = (await client.get(_base(seeded_user.id))).json()["servers"][0]
-    assert row["oauth"] == {"state": "connected"} and row["health"] == "ok"
+    assert row["oauth"]["state"] == "connected" and row["health"] == "ok"
     assert [t["name"] for t in row["tools"]] == ["find"]
     assert await _purposes(session_factory, seeded_user.id) == [
         "mcp_server:r-docs:oauth_access_token", "mcp_server:r-docs:oauth_client_id",
@@ -245,7 +245,7 @@ async def test_a_refused_refresh_marks_reconnect_needed_and_leaves_the_server_ou
     # The old token still works for its last seconds; the server says Reconnect.
     assert next(s for s in bundle.servers if s.id == "r-docs").headers == {"Authorization": "Bearer at-1"}
     row = (await client.get(_base(seeded_user.id))).json()["servers"][0]
-    assert row["oauth"] == {"state": "reconnect_needed"}
+    assert row["oauth"]["state"] == "reconnect_needed"
 
 
 async def test_the_sweep_refreshes_tokens_about_to_expire(
@@ -307,14 +307,15 @@ async def test_a_catalogue_oauth_server_connects(
                            oauth_metadata="https://mcp.notion.com/.well-known/oauth-protected-resource/mcp")
     mcp_net.add("mcp.notion.com", protected_resource_handler(server, auth, resource))
     added = await client.post(_base(seeded_user.id), json={"catalogue_id": "notion"})
-    assert added.json()["oauth"] == {"state": "connect_needed"}
+    assert added.json()["oauth"]["state"] == "connect_needed"
     await mcp_session.window()
-    started = await client.post(f"{_base(seeded_user.id)}/notion/oauth/start", params={"popup": 1})
+    # No levels of Notion's own: the choice made in the dialog is ours to keep.
+    started = await client.post(f"{_base(seeded_user.id)}/notion/oauth/start", params={"popup": 1, "access": "read"})
     query = {k: v[0] for k, v in parse_qs(urlsplit(started.json()["authorize_url"]).query).items()}
     done = await client.get("/v1/plugins/oauth/callback",
                             params={"state": query["state"], "code": _authorize(auth, query), "iss": auth.issuer})
     assert "ok=1" in done.headers["location"]
     async with session_factory() as db:
         row = await db.get(UserMcpServerTable, {"user_id": seeded_user.id, "server_id": "notion"})
-    assert row.health == "ok" and row.oauth["issuer"] == auth.issuer
+    assert row.health == "ok" and row.oauth["issuer"] == auth.issuer and row.oauth["access"] == "read"
     assert mcp_oauth.redirect_uri() == REDIRECT

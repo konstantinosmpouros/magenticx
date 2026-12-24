@@ -303,7 +303,9 @@
     "addRemove": "Add or remove servers in <plugins>Plugins</plugins>.",
     "offInPlugins": "Off in Plugins",
     "unavailable": "Unavailable",
-    "declaredNotInstalled": "{{on}} of {{total}} on · not in your Plugins, this agent lists it"
+    "declaredNotInstalled": "{{on}} of {{total}} on · not in your Plugins, this agent lists it",
+    "connectors": "Connectors",
+    "connectorsNote": "Switch one off here for this agent only. What is off in <plugins>Plugins</plugins> or in a chat's + menu is off for every agent."
   },
   "tryIt": {
     "errors": {

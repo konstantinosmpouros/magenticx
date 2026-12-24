@@ -63,7 +63,7 @@ async def test_a_pair_with_no_choices_reads_empty(db):
 
 @pytest.mark.asyncio
 async def test_the_run_config_is_sorted_and_complete(db):
-    await prefs.set_enabled(db, "u1", "omni", "rag/sql_query", enabled=False, declared=True)
+    await prefs.set_enabled(db, "u1", "omni", "rag/sql_query", enabled=False, default_on=True)
     await prefs.set_approval(db, "u1", "omni", "write_file", required=False, baseline=True)
     await db.commit()
 
@@ -77,7 +77,7 @@ async def test_the_run_config_is_sorted_and_complete(db):
 @pytest.mark.asyncio
 async def test_choices_do_not_leak_across_agents_or_users(db):
     # The pairing is the unit.
-    await prefs.set_enabled(db, "u1", "omni", "rag/sql_query", enabled=False, declared=True)
+    await prefs.set_enabled(db, "u1", "omni", "rag/sql_query", enabled=False, default_on=True)
     await prefs.set_approval(db, "u1", "omni", "write_file", required=False, baseline=True)
     await db.commit()
 
@@ -90,7 +90,7 @@ async def test_choices_do_not_leak_across_agents_or_users(db):
 # ---------------------------------------------------------------------------
 @pytest.mark.asyncio
 async def test_turning_a_declared_tool_off_stores_an_override(db):
-    await prefs.set_enabled(db, "u1", "omni", "rag/sql_query", enabled=False, declared=True)
+    await prefs.set_enabled(db, "u1", "omni", "rag/sql_query", enabled=False, default_on=True)
     await db.commit()
     assert (await prefs.read_prefs(db, "u1", "omni"))[0] == {"rag/sql_query"}
 
@@ -98,23 +98,23 @@ async def test_turning_a_declared_tool_off_stores_an_override(db):
 @pytest.mark.asyncio
 async def test_turning_a_declared_tool_back_on_clears_it(db):
     # Back-to-default is a deleted row, not a stored opposite.
-    await prefs.set_enabled(db, "u1", "omni", "rag/sql_query", enabled=False, declared=True)
-    await prefs.set_enabled(db, "u1", "omni", "rag/sql_query", enabled=True, declared=True)
+    await prefs.set_enabled(db, "u1", "omni", "rag/sql_query", enabled=False, default_on=True)
+    await prefs.set_enabled(db, "u1", "omni", "rag/sql_query", enabled=True, default_on=True)
     await db.commit()
     assert await prefs.read_prefs(db, "u1", "omni") == (set(), set(), {})
 
 
 @pytest.mark.asyncio
 async def test_turning_an_undeclared_tool_on_stores_an_override(db):
-    await prefs.set_enabled(db, "u1", "omni", "arxiv/download_paper", enabled=True, declared=False)
+    await prefs.set_enabled(db, "u1", "omni", "arxiv/download_paper", enabled=True, default_on=False)
     await db.commit()
     assert (await prefs.read_prefs(db, "u1", "omni"))[1] == {"arxiv/download_paper"}
 
 
 @pytest.mark.asyncio
 async def test_turning_an_undeclared_tool_off_clears_it(db):
-    await prefs.set_enabled(db, "u1", "omni", "arxiv/download_paper", enabled=True, declared=False)
-    await prefs.set_enabled(db, "u1", "omni", "arxiv/download_paper", enabled=False, declared=False)
+    await prefs.set_enabled(db, "u1", "omni", "arxiv/download_paper", enabled=True, default_on=False)
+    await prefs.set_enabled(db, "u1", "omni", "arxiv/download_paper", enabled=False, default_on=False)
     await db.commit()
     assert await prefs.read_prefs(db, "u1", "omni") == (set(), set(), {})
 
@@ -157,9 +157,9 @@ async def test_returning_to_the_baseline_deletes_the_row(db):
 @pytest.mark.asyncio
 async def test_the_two_axes_survive_each_other(db):
     # Turning the tool back on must not silently drop its approval gate.
-    await prefs.set_enabled(db, "u1", "omni", "rag/sql_query", enabled=False, declared=True)
+    await prefs.set_enabled(db, "u1", "omni", "rag/sql_query", enabled=False, default_on=True)
     await prefs.set_approval(db, "u1", "omni", "rag/sql_query", required=True, baseline=False)
-    await prefs.set_enabled(db, "u1", "omni", "rag/sql_query", enabled=True, declared=True)
+    await prefs.set_enabled(db, "u1", "omni", "rag/sql_query", enabled=True, default_on=True)
     await db.commit()
 
     disabled, _, approvals = await prefs.read_prefs(db, "u1", "omni")
@@ -191,7 +191,7 @@ async def test_the_baseline_passes_through_untouched(db, rows):
 async def test_a_builtin_stays_enabled_whatever_is_stored(db, rows):
     # Enablement is MCP-only; a stray row naming a builtin must not switch it
     # off, since nothing downstream could honour that anyway.
-    await prefs.set_enabled(db, "u1", "omni", "write_file", enabled=False, declared=True)
+    await prefs.set_enabled(db, "u1", "omni", "write_file", enabled=False, default_on=True)
     await db.commit()
     assert _by_key(await _apply(db, rows), "enabled")["write_file"] is True
 
@@ -233,7 +233,7 @@ async def test_a_locked_off_row_is_reported_off_whatever_is_stored(db, rows):
 async def test_a_choice_for_a_tool_that_no_longer_exists_is_ignored(db, rows):
     # An MCP server can disappear from the gateway. The stale row stays — it
     # costs nothing and the tool may come back — but must not invent a row.
-    await prefs.set_enabled(db, "u1", "omni", "gone/vanished", enabled=True, declared=False)
+    await prefs.set_enabled(db, "u1", "omni", "gone/vanished", enabled=True, default_on=False)
     await db.commit()
     applied = await _apply(db, rows)
     assert [r["key"] for r in applied] == [r["key"] for r in rows]

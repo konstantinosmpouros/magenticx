@@ -195,7 +195,7 @@ async def test_a_keyless_server_needs_no_window_and_oauth_servers_arrive_connect
     oauth = await client.post(_base(seeded_user.id), json={"name": "Docs", "url": "https://oauth.example.com/mcp"})
     assert open_.status_code == 201 and open_.json()["auth_type"] == "none" and open_.json()["secret"] is None
     assert oauth.status_code == 201
-    assert oauth.json()["auth_type"] == "oauth" and oauth.json()["oauth"] == {"state": "connect_needed"}
+    assert oauth.json()["auth_type"] == "oauth" and oauth.json()["oauth"]["state"] == "connect_needed"
     assert oauth.json()["health"] == "auth_required"
 
 

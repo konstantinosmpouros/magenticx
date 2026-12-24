@@ -20,7 +20,8 @@ from engine.agents import tool_prefs as agent_tool_prefs
 from engine.agents.approval_modes import live_policy, run_mode
 from engine.agents.command_agents import command_agent_context
 from engine.agents.commands import command_context
-from engine.agents.mcp_access import default_ask_first, user_server_tool_keys
+from engine.agents import connectors
+from engine.agents.mcp_access import ask_first_tool_keys, default_ask_first
 from engine.agents.mcp_servers import filter_tool_config, installed_server_ids
 from engine.agents.model_availability import RunModels
 from engine.agents.trial_drafts import TrialAgent, TrialDraft, overlay_approvals, overlay_tools
@@ -237,9 +238,12 @@ async def build_request_config(
     tool_config = filter_tool_config(
         tool_config, await installed_server_ids(db, str(user_id))
     )
+    # Plan 53: what a connector's own page leaves on is on for every agent,
+    # except the tools this agent gave up.
+    tool_config = connectors.switch_on(tool_config, await connectors.connector_tool_keys(db, str(user_id)))
     # Plan 46: "Ask first" is on by default for the tools of a
     # server the user added; an explicit choice wins.
-    tool_config = default_ask_first(tool_config, await user_server_tool_keys(db, str(user_id)))
+    tool_config = default_ask_first(tool_config, await ask_first_tool_keys(db, str(user_id)))
     if trial_draft is not None:
         # The draft's Approvals choices, for this run only.
         tool_config = overlay_approvals(tool_config, trial_draft.approvals)

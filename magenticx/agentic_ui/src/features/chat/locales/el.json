@@ -130,7 +130,11 @@
       "connectWebSearchAria": "{{label}}: συνδέστε διακομιστή αναζήτησης ιστού στα Πρόσθετα ή επιλέξτε μοντέλο με αναζήτηση ιστού από τον πάροχό του",
       "noCommands": "Δεν υπάρχουν εντολές για αυτόν τον πράκτορα",
       "unavailable": "{{label}}: {{reason}}",
-      "deepResearchAria": "Βαθιά έρευνα"
+      "deepResearchAria": "Βαθιά έρευνα",
+      "connectors": "Συνδέσεις",
+      "connectorsAria": "Συνδέσεις",
+      "connectorAria": "{{name}} ενεργό για τους πράκτορές σας",
+      "manageConnectors": "Διαχείριση συνδέσεων"
     }
   },
   "agent": {

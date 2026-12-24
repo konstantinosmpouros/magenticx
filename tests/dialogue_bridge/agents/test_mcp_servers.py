@@ -93,7 +93,7 @@ async def test_the_list_shows_a_catalogue_server_from_its_entry_without_asking_t
     assert (github["id"], github["kind"], github["catalogue_id"], github["url"]) == (
         "github", "catalogue", "github", "https://api.githubcopilot.com/mcp/")
     assert github["tools"] == [{"name": "search_code", "description": "Search code.",
-                                "read_only": True, "destructive": False}]
+                                "read_only": True, "destructive": False, "rule": None}]
     assert {entry["id"]: (entry["kind"], entry["added"]) for entry in body["catalogue"]} == {
         "github": ("vendor_remote", True), "notion": ("vendor_remote", False)}
     assert agents_service.calls == []

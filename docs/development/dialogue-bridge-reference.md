@@ -311,6 +311,8 @@ The `conversations ↔ messages` cross-FK cycle is resolved via `use_alter` in t
 | `0082`–`0085` | See [database-schema](../architecture/database-schema.md) (`0085_user_identity_issuer`: `users.oidc_issuer`, unique `(oidc_issuer, oidc_subject)`, plan 55). |
 | `0086_user_identities` | Plan 55: `user_identities` (linked sign-in methods; unique `(issuer, subject)` and `(user_id, provider)`, index `user_id`, FK `users.id` CASCADE). New empty table, additive; downgrade drops every linked method. |
 | `0087_revoked_sessions` | `revoked_sessions` (`sid` PK, `revoked_at` indexed): logouts kept in Postgres as well as Redis; index on `users.sessions_revoked_at`. New empty table, additive; downgrade drops it. |
+| `0088_google_slack_connectors` | `mcp_catalogue_entries.connector` (JSONB, NULL): what we reviewed about a connector; Gmail, Google Drive, Google Calendar and Slack ([connectors.md](../flows/connectors.md)) |
+| `0089_connector_tool_previews` | Data only: `tools_preview` of 46 connectors, from their vendors' documentation |
 
 Partial/`postgresql_where` and pgvector-opclass indexes are always hand-written (autogenerate blind spots). **No inference-run table exists** — the run is the `messages.streaming_*` columns, present since the baseline.
 

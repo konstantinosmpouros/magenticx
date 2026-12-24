@@ -531,7 +531,7 @@
       "autopilot": {
         "label": "Piloto automático",
         "short": "Auto",
-        "hint": "Nunca pergunta, nem para código"
+        "hint": "Executa tudo, até código. Os conectores ainda perguntam antes de enviar, compartilhar ou excluir."
       }
     },
     "effort": {

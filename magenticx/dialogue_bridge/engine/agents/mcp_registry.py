@@ -343,6 +343,15 @@ def accept_pending(row: UserMcpServerTable) -> bool:
     return True
 
 
+def is_connector(row: UserMcpServerTable) -> bool:
+    """Whether a server is a connector: a catalogue service the user signs in to with their account (plan 53).
+
+    A server added by its URL is an MCP server however it signs in: nobody
+    reviewed it, so its tools stay off until the user switches them on.
+    """
+    return row.kind == KIND_CATALOGUE and row.auth_type == AUTH_OAUTH
+
+
 def runnable(row: UserMcpServerTable) -> bool:
     """Whether a server may join a run: enabled, checked, not refused, no pending change.
 
@@ -381,6 +390,7 @@ __all__ = [
     "error",
     "get_row",
     "header_variable",
+    "is_connector",
     "iso",
     "not_found",
     "oauth_purpose",

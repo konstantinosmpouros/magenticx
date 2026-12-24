@@ -2,6 +2,7 @@ import { useState } from "react";
 
 import { faviconUrl } from "@/shared/lib/api";
 import { useSessionUserId } from "@/shared/hooks/useSessionUserId";
+import { knownLogoLook, readLogoLook, type LogoLook } from "@/shared/lib/logoLook";
 import { markSiteIconFailed, siteIconFailed, siteInitial } from "@/shared/lib/siteIcons";
 import { cn } from "@/shared/lib/utils";
 
@@ -15,9 +16,9 @@ import { cn } from "@/shared/lib/utils";
  * the bridge fetches and caches it, no third party sees the user), sent with
  * no referrer, and a host whose icon failed is not asked again this session.
  *
- * Behind a logo the tile is the logo plate (white in every theme, as on the
- * approval card): vendor logos are drawn for a light page, and a dark one
- * (GitHub, Notion) vanishes on a dark tile.
+ * How the logo sits is read from its own pixels (`logoLook`): a finished app
+ * icon fills the tile, a bare mark sits on a quiet one, and only a logo we
+ * cannot place gets the white plate every vendor logo is drawn for.
  * Decorative: the server's name beside it says which one it is.
  */
 export function McpServerTile({
@@ -34,7 +35,9 @@ export function McpServerTile({
 }) {
   const userId = useSessionUserId();
   const [failed, setFailed] = useState<string | null>(null);
+  const [read, setRead] = useState<{ host: string; look: LogoLook } | null>(null);
   const showLogo = Boolean(userId && host && failed !== host && !siteIconFailed(host));
+  const look = host ? (read?.host === host ? read.look : knownLogoLook(host)) : undefined;
   const box =
     size === "xl"
       ? "h-14 w-14 rounded-2xl"
@@ -50,7 +53,9 @@ export function McpServerTile({
       className={cn(
         "flex shrink-0 items-center justify-center overflow-hidden",
         box,
-        showLogo ? "bg-logo-plate ring-1 ring-inset ring-border/70" : "bg-muted text-muted-foreground",
+        !showLogo || look !== "plate" ? "bg-muted text-muted-foreground" : "bg-logo-plate ring-1 ring-inset ring-border/70",
+        // A hairline over a filling icon, so a white one still has an edge on a white page.
+        showLogo && look === "fill" && "relative after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:ring-1 after:ring-inset after:ring-foreground/10 after:content-['']",
         className,
       )}
     >
@@ -58,15 +63,21 @@ export function McpServerTile({
         <img
           src={faviconUrl(userId, host)}
           alt=""
-          className={
-            size === "xl"
-              ? "h-8 w-8 object-contain"
-              : size === "lg"
-                ? "h-6 w-6 object-contain"
-                : size === "sm"
-                  ? "h-3.5 w-3.5 object-contain"
-                  : "h-5 w-5 object-contain"
-          }
+          className={cn(
+            look === "fill"
+              ? "h-full w-full object-cover"
+              : size === "xl"
+                ? "h-9 w-9 object-contain"
+                : size === "lg"
+                  ? "h-6 w-6 object-contain"
+                  : size === "sm"
+                    ? "h-3.5 w-3.5 object-contain"
+                    : "h-5 w-5 object-contain",
+            look === "ink" && "dark:invert",
+            // Not shown until we know how it sits, or a white box would flash first.
+            !look && "opacity-0",
+          )}
+          onLoad={(event) => setRead({ host, look: readLogoLook(host, event.currentTarget) })}
           loading="lazy"
           decoding="async"
           referrerPolicy="no-referrer"

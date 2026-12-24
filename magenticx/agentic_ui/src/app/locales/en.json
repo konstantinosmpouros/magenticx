@@ -59,6 +59,7 @@
     "sessionExpired": "Session expired",
     "sessionExpiredBody": "Please sign in again to continue.",
     "unknownAgent": "Unknown agent",
-    "mainAgent": "Main agent"
+    "mainAgent": "Main agent",
+    "connectorSwitchFailed": "Could not switch the connector"
   }
 }

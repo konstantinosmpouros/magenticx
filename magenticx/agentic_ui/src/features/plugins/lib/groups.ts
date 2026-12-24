@@ -1,4 +1,4 @@
-import type { McpCatalogueCategory, PluginsGroup, SkillSection } from "@/shared/lib/types";
+import type { ConnectorGroup, McpCatalogueCategory, PluginsGroup, SkillSection } from "@/shared/lib/types";
 
 /**
  * Browse's MCP sections (plan 51): the fifteen MCP categories (migration
@@ -44,16 +44,44 @@ export const SKILL_SECTIONS: readonly { id: SkillSection }[] = [
 ];
 
 export const FEATURED_SERVERS: readonly string[] = [
-  "notion",
   "github",
-  "linear",
-  "context7",
   "exa",
-  "perplexity",
-  "stripe",
-  "sentry",
-  "huggingface",
-  "atlassian",
-  "firecrawl",
   "tavily",
+  "context7",
+  "huggingface",
+  "firecrawl",
 ];
+
+/**
+ * The Connectors tab's sections (plan 53): the same fifteen categories folded
+ * by what an account holds. Each title is the "plugins" key
+ * `connectorSections.<id>`; an empty section drops out.
+ */
+export const CONNECTOR_GROUPS: readonly {
+  id: ConnectorGroup;
+  categories: readonly McpCatalogueCategory[];
+}[] = [
+  { id: "mail", categories: ["comms"] },
+  { id: "work", categories: ["productivity"] },
+  { id: "dev", categories: ["dev", "observability"] },
+  { id: "data", categories: ["data", "search", "docs", "maps"] },
+  { id: "creative", categories: ["content", "image", "video", "audio", "3d"] },
+  { id: "business", categories: ["finance", "automation"] },
+];
+
+/** "Most popular": the connectors most people look for, in this order. */
+export const POPULAR_CONNECTORS: readonly string[] = [
+  "gmail",
+  "google-drive",
+  "slack",
+  "notion",
+  "google-calendar",
+  "linear",
+  "atlassian",
+  "stripe",
+  "miro",
+  "calendly",
+];
+
+/** The Connectors tab's "New & noteworthy". */
+export const FEATURED_CONNECTORS: readonly string[] = ["granola", "gamma", "supabase", "todoist", "perplexity", "airtable"];

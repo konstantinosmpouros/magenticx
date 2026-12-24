@@ -129,10 +129,8 @@ describe("the Plugins page", () => {
 
   it("with everything shown, marks what is installed and lists the servers added by URL first", async () => {
     renderPlugins("/plugins");
-    // Notion is in the catalogue and waits for its sign-in; GitHub is not installed.
-    expect(within(await findRow("Notion")).getByText("Needs you")).toBeTruthy();
-    expect(within(getRow("GitHub")).queryByText("Installed")).toBeNull();
-    expect(within(getRow("GitHub")).getByRole("button", { name: "Connect GitHub" })).toBeTruthy();
+    expect(within(await findRow("GitHub")).queryByText("Installed")).toBeNull();
+    expect(within(getRow("GitHub")).getByRole("button", { name: "Add GitHub" })).toBeTruthy();
     const own = screen.getByRole("region", { name: "Added by you" });
     expect(within(own).getAllByRole("article").map((row) => row.getAttribute("aria-label"))).toEqual(["Tavily", "My tools"]);
     expect(within(own).getAllByText("Installed")).toHaveLength(2);
@@ -140,8 +138,9 @@ describe("the Plugins page", () => {
   });
 
   it("says in one line that an installed server needs you, and Show filters to it", async () => {
+    api.getMcpServers.mockResolvedValue(mcpList({ servers: [tavily(), myTools({ health: "unknown" })] }));
     renderPlugins("/plugins");
-    const line = await screen.findByRole("button", { name: /1 needs you · Notion/ });
+    const line = await screen.findByRole("button", { name: /1 needs you · My tools/ });
     expect(within(kindTabs().getByRole("tab", { name: /^MCP servers/ })).getByRole("img", { name: "1 needs you" })).toBeTruthy();
     fireEvent.click(line);
     expect(where()).toBe("/plugins?show=installed");
@@ -154,9 +153,10 @@ describe("the Plugins page", () => {
     await pickFilter(/^Installed/);
     expect(where()).toBe("/plugins?show=installed");
     expect(queryRow("GitHub")).toBeNull();
-    expect(within(getRow("My tools")).getByRole("switch")).toBeTruthy();
-    expect(kindTabs().getByRole("tab", { name: /^MCP servers/ }).textContent).toContain("3");
-    expect(within(screen.getByRole("list", { name: "Filters on" })).getByText("Installed")).toBeTruthy();
+    // Drawn like the full list, so no row carries a switch: those are on the server's page.
+    expect(within(getRow("My tools")).queryByRole("switch")).toBeNull();
+    expect(kindTabs().getByRole("tab", { name: /^MCP servers/ }).textContent).toContain("2");
+    expect(screen.getByText("2 installed")).toBeTruthy();
 
     fireEvent.click(kindTabs().getByRole("tab", { name: /^Skills/ }));
     expect(where()).toBe("/plugins?show=installed&kind=skill");
@@ -170,7 +170,7 @@ describe("the Plugins page", () => {
     const second = renderPlugins("/plugins");
     await waitFor(() => expect(getRow("My tools")).toBeTruthy());
     expect(queryRow("GitHub")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Remove Installed" }));
+    fireEvent.click(screen.getByRole("button", { name: "Show all" }));
     expect(await findRow("GitHub")).toBeTruthy();
     expect(where()).toBe("/plugins");
     second.unmount();
@@ -184,7 +184,6 @@ describe("the Plugins page", () => {
     await pickFilter(/^Not installed/);
     expect(where()).toBe("/plugins?show=new");
     expect(getRow("GitHub")).toBeTruthy();
-    expect(queryRow("Notion")).toBeNull();
     expect(queryRow("My tools")).toBeNull();
   });
 
@@ -207,8 +206,8 @@ describe("the Plugins page", () => {
     savePluginsShow("installed");
     renderPlugins(pluginsPath("all"));
     expect(await findRow("GitHub")).toBeTruthy();
-    await pickFilter(/^A sign-in/);
-    expect(where()).toBe("/plugins?show=all&need=sign_in");
+    await pickFilter(/^An API key/);
+    expect(where()).toBe("/plugins?show=all&need=key");
     expect(loadPluginsShow()).toBe("installed");
   });
 
@@ -434,13 +433,20 @@ describe("a skill's page", () => {
 describe("your MCP servers, filtered to Installed", () => {
   const rowOf = (name: string) => findRow(name);
 
-  it("lists your servers with how many tools are on, and opens a server's page", async () => {
+  it("says what each server is for, more only where there is more to say, and opens its page", async () => {
     api.getMcpServers.mockResolvedValue(
-      mcpList({ servers: [tavily({ disabledTools: ["extract"] }), myTools(), notion()] }),
+      mcpList({
+        servers: [tavily({ disabledTools: ["extract"] }), myTools(), server({ id: "github", kind: "catalogue", catalogueId: "github", name: "GitHub", enabled: false })],
+      }),
     );
     renderPlugins("/plugins?show=installed");
     const tavilyRow = await rowOf("Tavily");
-    expect(within(tavilyRow).getByText(/1 of 2 tools on/)).toBeTruthy();
+    expect(within(tavilyRow).getByText("1 of 2 tools")).toBeTruthy();
+    // By its URL: no catalogue line, so its address. Every tool on, so no count.
+    expect(within(getRow("My tools")).getByText("tools.example.com")).toBeTruthy();
+    expect(within(getRow("My tools")).queryByText(/of \d+ tools?/)).toBeNull();
+    expect(within(getRow("GitHub")).getByText("Repos, issues and pull requests")).toBeTruthy();
+    expect(within(getRow("GitHub")).getByText("Off")).toBeTruthy();
     expect(toolSummary([])).toBe("0 tools");
     expect(toolSummary([{ name: "a" } as never])).toBe("1 tool");
 
@@ -457,7 +463,7 @@ describe("your MCP servers, filtered to Installed", () => {
       mcpList({
         servers: [
           myTools({ health: "changed", pendingToolChange: { added: ["wipe"], removed: [], changed: [] } }),
-          notion(),
+          server({ id: "r-key", name: "Keyed", authType: "token", secret: { state: "missing", hint: null, createdAt: null, lastUsedAt: null, usesToday: null } }),
           server({ id: "r-new", name: "Fresh", health: "unknown" }),
           tavily(),
         ],
@@ -467,7 +473,7 @@ describe("your MCP servers, filtered to Installed", () => {
     const needs = await screen.findByRole("region", { name: "Needs you" });
     expect(within(needs).getByText("3 need you")).toBeTruthy();
     expect(within(needs).getByRole("button", { name: /My tools.*Review/ })).toBeTruthy();
-    expect(within(needs).getByRole("button", { name: /Notion.*Sign in/ })).toBeTruthy();
+    expect(within(needs).getByRole("button", { name: /Keyed.*Add key/ })).toBeTruthy();
     expect(within(needs).queryByText("Tavily")).toBeNull();
 
     api.testMcpServer.mockResolvedValue({ ok: true, errorCode: null, transport: "streamable_http", tools: [], latencyMs: 80, authHint: null });
@@ -495,7 +501,7 @@ describe("your MCP servers, filtered to Installed", () => {
   it("turns a server off at once, and rolls it back with a toast when the write fails", async () => {
     let fail!: (error: Error) => void;
     api.updateMcpServer.mockReturnValue(new Promise((_, reject) => (fail = reject)));
-    renderPlugins("/plugins?show=installed");
+    renderPlugins("/plugins/mcp/r-my-tools");
     const toggle = await screen.findByRole("switch", { name: "My tools on for agents" });
     expect(toggle).toHaveAttribute("aria-checked", "true");
     fireEvent.click(toggle);
@@ -518,12 +524,11 @@ describe("your MCP servers, filtered to Installed", () => {
 
   it("keeps the saved switch state from the bridge's answer", async () => {
     api.updateMcpServer.mockResolvedValue(myTools({ enabled: false }));
-    renderPlugins("/plugins?show=installed");
+    renderPlugins("/plugins/mcp/r-my-tools");
     fireEvent.click(await screen.findByRole("switch", { name: "My tools on for agents" }));
     const off = screen.getByRole("switch", { name: "My tools on for agents" });
     await waitFor(() => expect(off).not.toBeDisabled());
     expect(off).toHaveAttribute("aria-checked", "false");
-    expect(within(await rowOf("My tools")).getByText(/^Off/)).toBeTruthy();
   });
 
   it("says when the list can't load, and tries again", async () => {
@@ -555,7 +560,7 @@ describe("your MCP servers, filtered to Installed", () => {
     expect(parsed.servers[0].kind).toBe("remote");
     // Unknown access reads as the cautious one.
     expect(parsed.servers[0].tools).toEqual([
-      { name: "n", description: "", read_only: false, destructive: true },
+      { name: "n", description: "", read_only: false, destructive: true, rule: null },
     ]);
     expect(parsed.servers[0].last_latency_ms).toBeNull();
     expect(parsed.catalogue).toHaveLength(1);
@@ -673,7 +678,7 @@ describe("an MCP server's page", () => {
       mcpList({
         catalogue: [
           {
-            ...mcpList().catalogue[3],
+            ...mcpList().catalogue.find((entry) => entry.id === "weather")!,
             toolsPreview: [{ name: "forecast", description: "Seven days.", readOnly: true, destructive: false }],
           },
         ],
@@ -733,10 +738,10 @@ describe("the full list", () => {
     fireEvent.click(screen.getByRole("button", { name: "Clear all" }));
     await waitFor(() => expect(where()).toBe("/plugins"));
 
-    fireEvent.click(screen.getByRole("button", { name: "Work & communication" }));
-    await waitFor(() => expect(where()).toBe("/plugins?section=work"));
-    expect(getRow("Notion")).toBeTruthy();
-    expect(queryRow("GitHub")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Developer tools" }));
+    await waitFor(() => expect(where()).toBe("/plugins?section=dev"));
+    expect(getRow("Weather")).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "Added by you" })).toBeNull();
   });
 });
 

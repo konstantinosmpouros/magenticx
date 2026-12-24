@@ -80,6 +80,7 @@ from core.settings import settings
 from harness.tools.builtins import BUILTIN_BY_NAME
 from schema.mcp_access import McpAccessBundle, McpServerAccess
 from harness.agui.previews import image_previews, image_source
+from utils.mcp_approvals import ApprovingSession, asks_for_approval, declare_protocol
 from utils.mcp_images import model_image_blocks
 from utils.mcp_hygiene import (
     MAX_TOOLS_PER_RUN,
@@ -101,6 +102,10 @@ META_SERVER = "mcp_server_id"
 META_KIND = "mcp_server_kind"
 #: Whether the tool's server searches / fetches the web (its results are cited).
 META_WEB_SEARCH = "mcp_web_search"
+#: The platform's own rule for a reviewed connector's tool: ``read`` or ``guarded`` (plan 53); absent otherwise.
+META_RULE = "mcp_rule"
+RULE_READ = "read"
+RULE_GUARDED = "guarded"
 #: Pages of ``tools/list`` read at most (a server cannot keep a run listing).
 _MAX_LIST_PAGES = 10
 #: How long closing one session (its DELETE, the transport's teardown) may take.
@@ -122,6 +127,9 @@ class _Server:
     web_search: bool = False
     #: The server's own tool names switched off in Plugins (plan 51): never bound.
     disabled_tools: frozenset[str] = frozenset()
+    #: A reviewed connector's tools that run without asking, and those that always ask (plan 53).
+    read_tools: frozenset[str] = frozenset()
+    guarded_tools: frozenset[str] = frozenset()
 
 
 @dataclass(frozen=True)
@@ -190,6 +198,7 @@ def _user_entry(server: McpServerAccess) -> _Server | None:
         prefix=server.prefix or server.id, headers=server.header_values(),
         tools_hash=server.tools_hash, web_search=server.web_search,
         disabled_tools=frozenset(server.disabled_tools),
+        read_tools=frozenset(server.read_tools), guarded_tools=frozenset(server.guarded_tools),
     )
 
 
@@ -206,9 +215,17 @@ class _Held:
     """
 
     server: _Server
-    ready: asyncio.Future[tuple[mcp.ClientSession, list[types.Tool]]]
+    ready: asyncio.Future[tuple[_LiveSession, list[types.Tool]]]
     close: asyncio.Event = field(default_factory=asyncio.Event)
     task: asyncio.Task[None] | None = None
+
+
+def _http_client(server: _Server) -> httpx.AsyncClient:
+    """``server``'s own proxied client; one that asks its own questions also gets the headers they need."""
+    client = mcp_http_client(headers=server.headers)
+    if asks_for_approval(server.url):
+        client.event_hooks = {**client.event_hooks, "request": [*client.event_hooks["request"], declare_protocol]}
+    return client
 
 
 @contextlib.asynccontextmanager
@@ -228,13 +245,13 @@ async def _transport(server: _Server) -> AsyncIterator[tuple[Any, Any]]:
             yield read_stream, write_stream
         return
     async with (
-        mcp_http_client(headers=server.headers) as client,
+        _http_client(server) as client,
         streamable_http_client(server.url, http_client=client) as (read_stream, write_stream, _session_id),
     ):
         yield read_stream, write_stream
 
 
-async def _list_tools(session: mcp.ClientSession) -> list[types.Tool]:
+async def _list_tools(session: mcp.ClientSession | _LiveSession) -> list[types.Tool]:
     """Every tool the server serves, following pagination a bounded number of pages."""
     tools: list[types.Tool] = []
     cursor: str | None = None
@@ -245,6 +262,50 @@ async def _list_tools(session: mcp.ClientSession) -> list[types.Tool]:
             break
         cursor = page.nextCursor
     return tools
+
+
+class _LiveSession:
+    """An open session's calls, each ended when the session itself ends.
+
+    When a server refuses a request (a 401 once the user's sign-in lapsed, a
+    timeout, a dropped connection) the SDK closes the whole session but leaves
+    the call waiting for an answer that cannot come, and the run with it. So a
+    call waits for its answer or for ``holder``, the task that holds the
+    session open, whichever is first.
+    """
+
+    def __init__(self, session: mcp.ClientSession, holder: asyncio.Task[Any]) -> None:
+        self._session = session
+        self._holder = holder
+
+    async def _until_lost(self, call: Awaitable[Any]) -> Any:
+        waiting = asyncio.ensure_future(call)
+        try:
+            await asyncio.wait({waiting, self._holder}, return_when=asyncio.FIRST_COMPLETED)
+            if waiting.done():
+                return waiting.result()
+        finally:
+            waiting.cancel()
+        raise ConnectionError(
+            "the service closed the connection before it answered. It may be unreachable, or the user may need to "
+            "sign in to it again in Plugins. Whether the action was done is not known."
+        )
+
+    async def call_tool(self, *args: Any, **kwargs: Any) -> Any:
+        """``ClientSession.call_tool``, never outliving the session."""
+        return await self._until_lost(self._session.call_tool(*args, **kwargs))
+
+    async def send_request(self, *args: Any, **kwargs: Any) -> Any:
+        """``ClientSession.send_request``, never outliving the session."""
+        return await self._until_lost(self._session.send_request(*args, **kwargs))
+
+    async def list_tools(self, *args: Any, **kwargs: Any) -> Any:
+        """``ClientSession.list_tools``, never outliving the session."""
+        return await self._until_lost(self._session.list_tools(*args, **kwargs))
+
+    async def send_ping(self) -> Any:
+        """``ClientSession.send_ping``, never outliving the session."""
+        return await self._until_lost(self._session.send_ping())
 
 
 async def _hold(held: _Held) -> None:
@@ -263,7 +324,9 @@ async def _hold(held: _Held) -> None:
         ):
             await session.initialize()
             served = await _list_tools(session)
-            held.ready.set_result((session, served))
+            holder = asyncio.current_task()
+            assert holder is not None  # a coroutine always runs in a task
+            held.ready.set_result((_LiveSession(session, holder), served))
             await held.close.wait()
     except asyncio.CancelledError:
         if not held.ready.done():
@@ -281,7 +344,7 @@ async def _hold(held: _Held) -> None:
                            exception_type=type(exc).__name__)
 
 
-async def _await_ready(held: _Held) -> tuple[mcp.ClientSession, list[types.Tool]] | str:
+async def _await_ready(held: _Held) -> tuple[_LiveSession, list[types.Tool]] | str:
     """The session and its tool list, or why it is not available (an outcome)."""
     try:
         return await asyncio.wait_for(asyncio.shield(held.ready), settings.mcp.connect_timeout_seconds)
@@ -307,7 +370,7 @@ async def _await_ready(held: _Held) -> tuple[mcp.ClientSession, list[types.Tool]
 @dataclass(frozen=True)
 class _Candidate:
     server: _Server
-    session: mcp.ClientSession
+    session: _LiveSession
     served: types.Tool
 
 
@@ -435,7 +498,7 @@ def _with_readable_result(call: Callable[..., Awaitable[tuple[Any, Any]]]) -> Ca
     return wrapped
 
 
-def _bind(candidate: _Candidate, name: str) -> McpBoundTool:
+def _bind(candidate: _Candidate, name: str, *, can_ask: bool = False) -> McpBoundTool:
     """The LangChain tool for one candidate, renamed and tagged.
 
     The adapter's call closes over the SERVED tool, so the session still calls
@@ -448,7 +511,9 @@ def _bind(candidate: _Candidate, name: str) -> McpBoundTool:
     server = candidate.server
     definition = sanitized(candidate.served, name=name)
     clean_served = candidate.served.model_copy(update={"description": definition.description})
-    tool = convert_mcp_tool_to_langchain_tool(candidate.session, clean_served, server_name=server.id)
+    # A server that asks the user itself before a sensitive call (Google's) needs its question shown.
+    session = ApprovingSession(candidate.session, server.id, can_ask=can_ask) if asks_for_approval(server.url) else candidate.session
+    tool = convert_mcp_tool_to_langchain_tool(session, clean_served, server_name=server.id)
     tool.name = name
     if getattr(tool, "coroutine", None) is not None:
         tool.coroutine = _with_readable_result(tool.coroutine)
@@ -458,6 +523,11 @@ def _bind(candidate: _Candidate, name: str) -> McpBoundTool:
         META_KIND: server.kind,
         META_WEB_SEARCH: server.web_search,
     }
+    # Guarded first: a name in both lists by mistake gets the careful answer.
+    if candidate.served.name in server.guarded_tools:
+        metadata[META_RULE] = RULE_GUARDED
+    elif candidate.served.name in server.read_tools:
+        metadata[META_RULE] = RULE_READ
     annotations = candidate.served.annotations
     if annotations is not None:
         for hint in ("readOnlyHint", "destructiveHint"):
@@ -471,8 +541,14 @@ def _bind(candidate: _Candidate, name: str) -> McpBoundTool:
     )
 
 
-def build_run_tools(opened: Sequence[tuple[_Server, mcp.ClientSession, list[types.Tool]]],
-                    outcomes: dict[str, str]) -> McpRunTools:
+def is_guarded(tool: Any) -> bool:
+    """Whether a run's MCP tool always asks first (a reviewed connector's send, share or delete)."""
+    metadata = getattr(tool, "metadata", None)
+    return isinstance(metadata, dict) and metadata.get(META_RULE) == RULE_GUARDED
+
+
+def build_run_tools(opened: Sequence[tuple[_Server, _LiveSession, list[types.Tool]]],
+                    outcomes: dict[str, str], *, can_ask: bool = False) -> McpRunTools:
     """Turn each opened session's tool list into the run's named, tagged tools."""
     candidates: list[_Candidate] = []
     for server, session, served in opened:
@@ -486,7 +562,7 @@ def build_run_tools(opened: Sequence[tuple[_Server, mcp.ClientSession, list[type
             continue
         candidates.extend(_Candidate(server=server, session=session, served=tool) for tool in accepted)
     entries = [
-        _bind(candidate, name)
+        _bind(candidate, name, can_ask=can_ask)
         for candidate, name in zip(candidates, _model_names(candidates))
         if name is not None
     ]
@@ -622,7 +698,7 @@ async def _reap() -> None:
                     _evict(key)
 
 
-async def _still_answers(session: mcp.ClientSession) -> bool:
+async def _still_answers(session: _LiveSession) -> bool:
     """Whether a reused session answers a ping (a server may have expired it)."""
     try:
         await asyncio.wait_for(session.send_ping(), settings.mcp.session_ping_seconds)
@@ -634,7 +710,7 @@ async def _still_answers(session: mcp.ClientSession) -> bool:
     return True
 
 
-async def _ready_pooled(owner: str, server: _Server) -> tuple[str, _Pooled, tuple[mcp.ClientSession, list[types.Tool]] | str]:
+async def _ready_pooled(owner: str, server: _Server) -> tuple[str, _Pooled, tuple[_LiveSession, list[types.Tool]] | str]:
     """The owner's session to ``server``, ready for a run: reused if it still answers, else new."""
     key, pooled, reused = _acquire(owner, server)
     result = await _await_ready(pooled.held)
@@ -702,11 +778,11 @@ async def close_mcp_pool() -> None:
 # ---------------------------------------------------------------------------
 # The run's sessions
 # ---------------------------------------------------------------------------
-def _report(servers: Sequence[_Server], results: Sequence[tuple[mcp.ClientSession, list[types.Tool]] | str],
-            reused: int = 0) -> McpRunTools:
+def _report(servers: Sequence[_Server], results: Sequence[tuple[_LiveSession, list[types.Tool]] | str],
+            reused: int = 0, *, can_ask: bool = False) -> McpRunTools:
     """The run's tools from each server's session (or why it has none)."""
     outcomes: dict[str, str] = {}
-    opened: list[tuple[_Server, mcp.ClientSession, list[types.Tool]]] = []
+    opened: list[tuple[_Server, _LiveSession, list[types.Tool]]] = []
     for server, result in zip(servers, results):
         if isinstance(result, str):
             outcomes[server.id] = result
@@ -716,7 +792,7 @@ def _report(servers: Sequence[_Server], results: Sequence[tuple[mcp.ClientSessio
         session, served = result
         outcomes[server.id] = "ok"
         opened.append((server, session, served))
-    run_tools = build_run_tools(opened, outcomes)
+    run_tools = build_run_tools(opened, outcomes, can_ask=can_ask)
     logger.info("mcp_sessions_ready", "MCP sessions opened for the run",
                 server_count=len(servers), open_count=len(opened), reused_count=reused,
                 tool_count=len(run_tools.entries))
@@ -724,7 +800,9 @@ def _report(servers: Sequence[_Server], results: Sequence[tuple[mcp.ClientSessio
 
 
 @contextlib.asynccontextmanager
-async def open_mcp_sessions(bundle: McpAccessBundle | None, *, owner: str | None = None) -> AsyncIterator[McpRunTools]:
+async def open_mcp_sessions(
+    bundle: McpAccessBundle | None, *, owner: str | None = None, can_ask: bool = False,
+) -> AsyncIterator[McpRunTools]:
     """Open the run's MCP sessions and yield its tools; close (or pool) them on exit.
 
     MCP off (no ``MCP_GATEWAY_URL``) yields no tools without touching the
@@ -735,6 +813,9 @@ async def open_mcp_sessions(bundle: McpAccessBundle | None, *, owner: str | None
     the sessions come from (and go back to) the owner's warm pool; without
     one they are opened for this run and closed after it. Anything the
     caller's own work raises inside the block propagates unchanged.
+
+    ``can_ask``: the user is in the chat to answer a server's own question
+    (``utils.mcp_approvals``); without them such a call is refused.
     """
     if not settings.mcp.enabled:
         logger.info("mcp_disabled", "MCP egress proxy not configured; running without MCP tools")
@@ -745,7 +826,7 @@ async def open_mcp_sessions(bundle: McpAccessBundle | None, *, owner: str | None
         borrowed = await asyncio.gather(*(_ready_pooled(owner, server) for server in servers))
         try:
             reused = sum(1 for _key, pooled, _result in borrowed if pooled.idle_since > 0)
-            yield _report(servers, [result for _key, _pooled, result in borrowed], reused)
+            yield _report(servers, [result for _key, _pooled, result in borrowed], reused, can_ask=can_ask)
         finally:
             for key, pooled, result in borrowed:
                 _release(key, pooled, ok=not isinstance(result, str))
@@ -753,7 +834,7 @@ async def open_mcp_sessions(bundle: McpAccessBundle | None, *, owner: str | None
     holders = [_start(server) for server in servers]
     try:
         results = await asyncio.gather(*(_await_ready(held) for held in holders))
-        yield _report(servers, results)
+        yield _report(servers, results, can_ask=can_ask)
     finally:
         await _close_all(holders)
 
@@ -778,14 +859,18 @@ async def _close_all(holders: Sequence[_Held]) -> None:
 __all__ = [
     "META_KEY",
     "META_KIND",
+    "META_RULE",
     "META_SERVER",
     "META_WEB_SEARCH",
+    "RULE_GUARDED",
+    "RULE_READ",
     "RESERVED_TOOL_NAMES",
     "McpBoundTool",
     "McpEgressUnavailable",
     "McpRunTools",
     "build_run_tools",
     "close_mcp_pool",
+    "is_guarded",
     "open_mcp_sessions",
     "warm_mcp_sessions",
     "resolve_servers",

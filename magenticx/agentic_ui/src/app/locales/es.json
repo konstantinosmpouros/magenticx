@@ -59,6 +59,7 @@
     "sessionExpired": "Sesión caducada",
     "sessionExpiredBody": "Vuelve a iniciar sesión para continuar.",
     "unknownAgent": "Agente desconocido",
-    "mainAgent": "Agente principal"
+    "mainAgent": "Agente principal",
+    "connectorSwitchFailed": "No se pudo cambiar el conector"
   }
 }

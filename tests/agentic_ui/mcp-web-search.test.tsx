@@ -147,6 +147,7 @@ describe("editing", () => {
     list.servers = list.servers.map((s) =>
       s.id === "notion" ? { ...s, authType: "token", oauth: null, health: "ok" } : s,
     );
+    list.catalogue = list.catalogue.map((e) => (e.id === "notion" ? { ...e, authType: "token" } : e));
     renderAt("/plugins/mcp/notion", list);
     const dialog = await openEdit("Notion", { catalogue: true });
     expect(within(dialog).queryByRole("switch", { name: "Searches the web" })).toBeNull();

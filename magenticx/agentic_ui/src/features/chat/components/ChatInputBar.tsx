@@ -15,6 +15,7 @@ const TAP_PULSE: TargetAndTransition = { scale: [1, 1.28, 1] };
 const TAP_PULSE_TRANSITION: Transition = { duration: 0.36, ease: [0.34, 1.56, 0.64, 1] };
 // No mode rows: one shared empty list, so the "+" menu's rows memo stays put.
 const NO_MODES: ComposerModeToggle[] = [];
+const NO_ACTION = () => undefined;
 // The gap between the composer's three columns ("+" and chips, the text, Edits/mic/send), px.
 const COMPOSER_COLUMN_GAP = 4;
 import SplitText from "@/shared/ui/react_bits/split_text";
@@ -26,6 +27,8 @@ import type { ComposerAgentMode, ComposerModeToggle, DictationStatus } from "@/s
 import { ComposerModeChip } from "@/shared/ui/composer-mode-chip";
 import { ComposerPlusMenu } from "@/features/chat/components/ComposerPlusMenu";
 import { composerMenuItems } from "@/features/chat/lib/composerMenu";
+import type { ConnectorSwitches } from "@/features/chat/hooks/useConnectorSwitches";
+import { useIsMobile } from "@/shared/hooks/use-mobile";
 import { detectShortcutPlatform } from "@/shared/lib/shortcuts";
 import { DraftHighlight } from "@/features/chat/components/DraftHighlight";
 import { SlashCommandMenu } from "@/features/chat/components/SlashCommandMenu";
@@ -67,6 +70,9 @@ export type ChatInputBarProps = {
    * search server to run it on (plan 06). No link when absent.
    */
   onOpenPlugins?: (() => void) | null;
+  /** The user's connectors with their switch (plan 53), and the way to manage them. */
+  connectorSwitches?: ConnectorSwitches | null;
+  onManageConnectors?: () => void;
   /**
    * Gate the voice-bar mount even when mode === "voice". Used by the empty-conversation
    * sequencing so the persona is fully animated in before the voice-bar slides up at
@@ -185,6 +191,8 @@ export function ChatInputBar(props: ChatInputBarProps) {
     agentMode = null,
     commandModes = NO_MODES,
     onOpenPlugins = null,
+    connectorSwitches = null,
+    onManageConnectors = NO_ACTION,
     voiceBarVisible = true,
     chatBarVisible = true,
     isMessagesEmpty = false,
@@ -339,8 +347,11 @@ export function ChatInputBar(props: ChatInputBarProps) {
 
   const draftCommand = slash?.found ?? null;
 
-  // The "+" menu's rows (Upload, Workflow, Commands), rebuilt only when what
+  // The "+" menu's rows (Upload, Connectors, Workflow, Commands), rebuilt only when what
   // they show changes — not on every keystroke.
+  const isMobile = useIsMobile();
+  const connectorList = connectorSwitches?.connectors ?? null;
+  const toggleConnector = connectorSwitches?.toggle ?? NO_ACTION;
   const shortcutPlatform = React.useMemo(() => detectShortcutPlatform(), []);
   const slashCommands = slash ? slash.commands : null;
   // `openMenu` changes with the draft; read it when the row is chosen.
@@ -352,12 +363,27 @@ export function ChatInputBar(props: ChatInputBarProps) {
         t,
         platform: shortcutPlatform,
         onUpload: () => fileInputRef.current?.click(),
+        connectors: connectorList,
+        onToggleConnector: toggleConnector,
+        onManageConnectors,
+        compact: isMobile,
         modes: commandModes,
         commands: slashCommands,
         onCommands: () => slashRef.current?.openMenu(),
         onConnectWebSearch: onOpenPlugins,
       }),
-    [t, shortcutPlatform, fileInputRef, commandModes, slashCommands, onOpenPlugins],
+    [
+      t,
+      shortcutPlatform,
+      fileInputRef,
+      commandModes,
+      slashCommands,
+      onOpenPlugins,
+      connectorList,
+      toggleConnector,
+      onManageConnectors,
+      isMobile,
+    ],
   );
   const draftMirrorRef = React.useRef<HTMLDivElement>(null);
   const [draftScrollbarWidth, setDraftScrollbarWidth] = React.useState(0);

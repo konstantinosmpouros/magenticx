@@ -10,13 +10,22 @@ hands-off:
                    asks, whatever its server's hints say.
 ``ask_selected``   Only the tools the person switched on in Approvals (their
                    per-tool gates) ask, plus ``execute`` always.
-``autopilot``      Nothing asks — not ``execute``, not any MCP tool.
+``autopilot``      Nothing asks — not ``execute``, not any MCP tool, except a
+                   reviewed connector's guarded ones.
 =================  ==========================================================
 
 **MCP tools in ``ask_changes``.** A server's ``readOnlyHint`` /
 ``destructiveHint`` are its own claims, and nothing on our side checks them,
 so they never relax an approval: in "Ask before changes" every MCP tool asks.
 The hints still set the tool's category (shown in the UI), nothing more.
+
+**A reviewed connector** (plan 53) is the one exception, in both directions.
+The platform, not the server, named which of its tools only read and which
+send, share or delete (the bridge puts both lists in the access bundle, and
+``utils.mcp_sessions`` stamps the rule on each tool): its reads run in
+"Ask before changes", and its **guarded** tools ask in every mode, Autopilot
+included — an email sent or a file shared cannot be taken back, and the text
+that asks for it may come from an email or a file the agent just read.
 
 **No trust.** Whether a person marked a server Trusted (the ``trusted``
 column the bridge keeps) plays no part here, in any mode: the mode alone
@@ -72,6 +81,7 @@ from harness.tools.builtins import (
     ToolCategory,
 )
 from utils import get_tool_cache_key
+from utils.mcp_sessions import META_RULE, RULE_GUARDED, RULE_READ
 
 logger = get_logger(__name__)
 
@@ -196,6 +206,8 @@ class ApprovalPolicy:
     author_gates: Mapping[str, bool]
     legacy_gated: frozenset[str]
     start: Snapshot
+    #: A reviewed connector's tools by name → their rule (``read`` / ``guarded``).
+    rules: Mapping[str, str] = field(default_factory=dict)
 
     def gate(self, name: str, snapshot: Snapshot) -> bool:
         """Whether "Ask first" is on for ``name``: the person's choice, else the author's."""
@@ -209,6 +221,9 @@ class ApprovalPolicy:
         category = self.categories.get(name, ToolCategory.DESTRUCTIVE)
         if category is ToolCategory.UX:
             return False, "ux_tool"
+        rule = self.rules.get(name)
+        if rule == RULE_GUARDED:
+            return True, "guarded"
         mode = snapshot.mode
         if mode is None:
             return name in self.legacy_gated, "legacy"
@@ -222,6 +237,8 @@ class ApprovalPolicy:
             # An MCP tool's hints are the server's own unchecked claims: in
             # this mode every MCP tool asks, whatever they say.
             if name not in BUILTIN_BY_NAME:
+                if rule == RULE_READ:
+                    return False, "reviewed_read"
                 return True, "mcp_tool"
             return category in _CHANGES, "mode"
         # ask_selected: only the selected tools ("Ask first" on) ask.
@@ -273,12 +290,16 @@ def build_policy(
     """
     key_of: dict[str, str] = {}
     categories: dict[str, ToolCategory] = {}
+    rules: dict[str, str] = {}
     for tool in tools:
         name = getattr(tool, "name", None)
         if not isinstance(name, str) or not name:
             continue
         key_of[name] = name if name in BUILTIN_BY_NAME else get_tool_cache_key(tool)
         categories[name] = category_of(name, tool)
+        metadata = getattr(tool, "metadata", None)
+        if name not in BUILTIN_BY_NAME and isinstance(metadata, Mapping) and metadata.get(META_RULE):
+            rules[name] = str(metadata[META_RULE])
     for name in builtin_names:
         key_of.setdefault(name, name)
         categories.setdefault(name, category_of(name))
@@ -295,6 +316,7 @@ def build_policy(
         author_gates=author,
         legacy_gated=frozenset(name for name, wanted in legacy_gated.items() if wanted),
         start=start,
+        rules=rules,
     )
 
 

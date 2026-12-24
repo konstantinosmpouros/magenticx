@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import type { ReactElement } from "react";
 import { describe, expect, it, vi } from "vitest";
@@ -130,4 +130,18 @@ describe("ToolList", () => {
     fireEvent.click(screen.getByRole("switch", { name: "search_papers: on for this agent" }));
     expect(onToggle).toHaveBeenCalledWith(expect.objectContaining({ key: "arxiv/search_papers" }));
   });
+
+  it("gives connectors a section of their own, whose tools this agent can give up", () => {
+    const gmail: McpServer = { ...exa, id: "gmail", catalogueId: "gmail", name: "Gmail", authType: "oauth", enabled: true, webSearch: false, oauth: { state: "connected" } };
+    const mail = [tool({ key: "gmail/search_threads", serverId: "gmail", declared: false }), tool({ key: "gmail/get_thread", serverId: "gmail", declared: false })];
+    const onToggle = vi.fn();
+    renderList(<ToolList tools={[...rows, ...mail]} servers={[gmail]} onToggle={onToggle} pluginsHref="/plugins" />);
+    const section = screen.getByRole("region", { name: "Connectors" });
+    expect(within(section).getByText(/2 of 2 on/)).toBeTruthy();
+    expect(within(screen.getByRole("region", { name: "MCP servers" })).queryByText("Gmail")).toBeNull();
+    fireEvent.click(within(section).getByRole("button", { name: "Show Gmail's tools" }));
+    fireEvent.click(within(section).getByRole("switch", { name: /get_thread/ }));
+    expect(onToggle).toHaveBeenCalledWith(mail[1]);
+  });
+
 });

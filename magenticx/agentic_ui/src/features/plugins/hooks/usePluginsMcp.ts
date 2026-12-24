@@ -3,7 +3,8 @@ import { i18n } from "@/shared/lib/i18n";
 
 import { toast } from "@/shared/hooks/use-toast";
 import { useStepUpReturn } from "@/shared/hooks/useStepUp";
-import type { McpCatalogueEntry, McpDuplicate, McpServer } from "@/shared/lib/types";
+import { isConnectorEntry } from "@/shared/lib/connectors";
+import type { ConnectorAccess, McpCatalogueEntry, McpDuplicate, McpServer } from "@/shared/lib/types";
 import { useMcpCatalogueAdd } from "@/features/plugins/hooks/useMcpCatalogueAdd";
 import { useMcpOAuthConnect } from "@/features/plugins/hooks/useMcpOAuthConnect";
 import { useMcpServers } from "@/features/plugins/hooks/useMcpServers";
@@ -14,6 +15,8 @@ export type McpDialog =
   | { kind: "new" }
   | { kind: "edit"; server: McpServer }
   | { kind: "key"; entry: McpCatalogueEntry; server: McpServer | null }
+  /** A connector's Connect: what it will do, before the provider's own sign-in. */
+  | { kind: "connect"; entry: McpCatalogueEntry }
   | { kind: "duplicate"; duplicate: McpDuplicate };
 
 /**
@@ -76,9 +79,9 @@ export function usePluginsMcp(userId: string | null) {
         });
         return;
       }
-      if (entry.added) return;
-      if (entry.authType === "oauth") {
-        void oauth.connect({ add: () => catalogueAdd.addOnly(entry), secretsWindow });
+      if (entry.added || !entry.available) return;
+      if (isConnectorEntry(entry)) {
+        setDialog({ kind: "connect", entry });
         return;
       }
       if (entry.authType === "token" && !entry.key?.optional) {
@@ -87,7 +90,16 @@ export function usePluginsMcp(userId: string | null) {
       }
       void catalogueAdd.add(entry);
     },
-    [oauth, catalogueAdd, secretsWindow, showDuplicate],
+    [catalogueAdd, showDuplicate],
+  );
+
+  /** Continue in the Connect dialog: add the connector and open the provider's sign-in, in the same click. */
+  const connectEntry = useCallback(
+    (entry: McpCatalogueEntry, access?: ConnectorAccess) => {
+      setDialog(null);
+      void oauth.connect({ add: () => catalogueAdd.addOnly(entry), access, secretsWindow });
+    },
+    [oauth, catalogueAdd, secretsWindow],
   );
 
   /** Test a saved server; the answer is a toast and the list is refetched. */
@@ -114,7 +126,7 @@ export function usePluginsMcp(userId: string | null) {
   );
 
   const connect = useCallback(
-    (server: McpServer) => void oauth.connect({ server, secretsWindow }),
+    (server: McpServer, access?: ConnectorAccess) => void oauth.connect({ server, access, secretsWindow }),
     [oauth, secretsWindow],
   );
 
@@ -129,6 +141,7 @@ export function usePluginsMcp(userId: string | null) {
     removing,
     setRemoving,
     addEntry,
+    connectEntry,
     test,
     connect,
     /** Whether this server's (or entry's) OAuth sign-in is running. */

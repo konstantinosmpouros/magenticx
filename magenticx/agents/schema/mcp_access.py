@@ -71,6 +71,13 @@ class McpServerAccess(BaseModel):
     #: every agent; never bound. Default empty keeps an older bridge's bundle valid.
     disabled_tools: list[Annotated[str, Field(min_length=1, max_length=128)]] = Field(
         default_factory=list, max_length=MAX_DISABLED_TOOLS)
+    #: Plan 53: tools of a connector the platform reviewed. ``read_tools`` run without asking in
+    #: "Ask before changes"; ``guarded_tools`` (send, share, delete) ask in every mode. By the
+    #: server's own names; both empty for every server nobody reviewed.
+    read_tools: list[Annotated[str, Field(min_length=1, max_length=128)]] = Field(
+        default_factory=list, max_length=MAX_DISABLED_TOOLS)
+    guarded_tools: list[Annotated[str, Field(min_length=1, max_length=128)]] = Field(
+        default_factory=list, max_length=MAX_DISABLED_TOOLS)
 
     @field_validator("headers")
     @classmethod

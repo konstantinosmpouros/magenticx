@@ -61,6 +61,7 @@ from core.logging import get_logger, hash_identifier
 from core.security.mcp_egress import McpEgressRefused, McpEgressUnavailable, mcp_http_client
 from core.settings import settings
 from engine.account import user_secrets
+from engine.agents import connector_profiles as profiles
 from engine.agents import mcp_registry as registry
 from engine.agents.mcp_probe import probe_server
 from engine.agents.mcp_url_guard import McpUrlError, check_url, check_url_static
@@ -393,11 +394,12 @@ async def _register(
 ) -> Client:
     for step in _registration_order(entry):
         if step == "preregistered" and entry is not None:
-            configured = settings.mcp.oauth_clients.get(entry.id) or {}
+            configured = settings.mcp.oauth_clients.get(profiles.client_key(entry)) or {}
             if configured.get("client_id"):
                 secret = configured.get("client_secret") or None
-                return Client(configured["client_id"], secret, "preregistered",
-                              _secret_method(server) if secret else "none")
+                profile = profiles.profile_of(entry)
+                method = (profile.auth_method if profile else None) or _secret_method(server)
+                return Client(configured["client_id"], secret, "preregistered", method if secret else "none")
         elif step == "cimd" and server.cimd_supported and client_metadata_url().startswith("https://"):
             return Client(client_metadata_url(), None, "cimd", "none")
         elif step == "dcr" and server.registration_endpoint:
@@ -409,7 +411,8 @@ async def _client_secret(db: AsyncSession, user_id: str, row: UserMcpServerTable
                          reason: str) -> str | None:
     """The client secret for a token call: the platform's (pre-registered) or the DCR one."""
     if registration == "preregistered" and row.catalogue_id:
-        return (settings.mcp.oauth_clients.get(row.catalogue_id) or {}).get("client_secret") or None
+        key = (row.oauth or {}).get("client_key") or row.catalogue_id
+        return (settings.mcp.oauth_clients.get(key) or {}).get("client_secret") or None
     if registration == "dcr":
         return await user_secrets.read_for_call(
             db, user_id=user_id, purpose=registry.oauth_purpose(row.server_id, registry.OAUTH_CLIENT_SECRET),
@@ -437,7 +440,11 @@ def _pkce() -> tuple[str, str]:
     return verifier, challenge
 
 
-def _scopes(entry: McpCatalogueEntryTable | None, discovery: Discovery) -> str:
+def _scopes(entry: McpCatalogueEntryTable | None, discovery: Discovery, access: str | None) -> str:
+    """The scopes to ask for: the chosen access level's, else the entry's, else what the server names."""
+    profile = profiles.profile_of(entry)
+    if profile is not None and access is not None:
+        return " ".join(profile.scopes[access])
     configured = (entry.oauth or {}).get("scopes") if entry is not None and isinstance(entry.oauth, dict) else None
     scopes = [s for s in configured if isinstance(s, str)] if isinstance(configured, list) and configured else []
     return " ".join(scopes or discovery.scopes)
@@ -445,9 +452,13 @@ def _scopes(entry: McpCatalogueEntryTable | None, discovery: Discovery) -> str:
 
 async def start(
     db: AsyncSession, *, user_id: str, session_id: str, row: UserMcpServerTable,
-    entry: McpCatalogueEntryTable | None, server_url: str, popup: bool,
+    entry: McpCatalogueEntryTable | None, server_url: str, popup: bool, access: str | None = None,
 ) -> str:
     """Discover, register and park the flow; the authorize URL to send the browser to.
+
+    ``access`` is the level a connector with levels is connected at; unnamed, a
+    sign-in again keeps the level it has and a new one gets the least. It is written on the row only when the sign-in
+    completes, so an abandoned "Allow changes" leaves the account as it was.
 
     The caller commits (a DCR registration stores its client id and secret).
     """
@@ -456,22 +467,35 @@ async def start(
     client = await _register(db, user_id, row, entry, server)
     verifier, challenge = _pkce()
     state = secrets.token_urlsafe(32)
-    scope = _scopes(entry, discovery)
+    previous = row.oauth if isinstance(row.oauth, dict) else {}
+    profile = profiles.profile_of(entry)
+    levels = profile.levels if profile is not None else []
+    current = previous.get("access")
+    level = next((name for name in (access, current) if name in levels), levels[0]) if levels else None
+    # Without levels of the provider's own, the choice is only ours to keep: it changes no scope.
+    choice = access if entry is not None and access in profiles.levels_of(entry) else current
+    scope = _scopes(entry, discovery, level)
+    revocation_endpoint = server.revocation_endpoint or (profile.revoke_url if profile is not None else None)
     await state_store.put(state, {
         "user_id": user_id, "server_id": row.server_id, "sid": session_digest(session_id), "popup": popup,
         "verifier": verifier, "issuer": server.issuer, "iss_required": server.iss_required,
-        "token_endpoint": server.token_endpoint, "revocation_endpoint": server.revocation_endpoint,
+        "token_endpoint": server.token_endpoint, "revocation_endpoint": revocation_endpoint,
         "registration": client.registration, "client_id": client.client_id, "auth_method": client.auth_method,
-        "resource": discovery.resource, "scope": scope, "server_url": server_url,
+        "resource": discovery.resource, "scope": scope, "server_url": server_url, "access": level or choice,
+        "granted_by_scope": level is not None,
+        "account": profile.account if profile is not None else None,
     })
     row.oauth = {
+        **{key: previous[key] for key in ("access", "account", "connected_at") if key in previous},
         "issuer": server.issuer, "token_endpoint": server.token_endpoint,
-        "revocation_endpoint": server.revocation_endpoint, "registration": client.registration,
+        "revocation_endpoint": revocation_endpoint, "registration": client.registration,
         "auth_method": client.auth_method, "resource": discovery.resource,
         **({"client_id": client.client_id} if client.registration != "dcr" else {}),
+        **({"client_key": profiles.client_key(entry)} if client.registration == "preregistered" and entry else {}),
     }
     row.updated_at = registry.utcnow()
     params = {
+        **(profile.authorize if profile is not None else {}),
         "response_type": "code", "client_id": client.client_id, "redirect_uri": redirect_uri(),
         "code_challenge": challenge, "code_challenge_method": "S256", "state": state,
         "resource": discovery.resource,
@@ -496,7 +520,8 @@ async def _store_tokens(db: AsyncSession, user_id: str, server_id: str, issuer: 
                         payload: dict[str, Any]) -> str:
     """Save an access token (and a refresh token, when given); the access token is returned."""
     access = _token(payload.get("access_token"))
-    if access is None or str(payload.get("token_type") or "bearer").lower() != "bearer":
+    # "user" is Slack's word for a bearer token that acts as the user.
+    if access is None or str(payload.get("token_type") or "bearer").lower() not in ("bearer", "user"):
         raise McpOAuthError("token_exchange_failed")
     expires_in = payload.get("expires_in")
     expires_at = (
@@ -510,6 +535,47 @@ async def _store_tokens(db: AsyncSession, user_id: str, server_id: str, issuer: 
         await user_secrets.put(db, user_id=user_id, purpose=registry.oauth_purpose(server_id, registry.OAUTH_REFRESH),
                                value=refresh, hint=False, issuer=issuer)
     return access
+
+
+#: Identity scopes: only there to name the account, and answered under other names.
+_IDENTITY_SCOPES = frozenset({"openid", "email"})
+
+
+def _scopes_refused(payload: dict[str, Any], asked: str) -> bool:
+    """Whether the user left out a permission the chosen access level needs.
+
+    Google lets people untick single permissions and still answers with a
+    token, which would be a connector whose tools fail one by one. A server
+    that does not say what it granted granted what was asked (RFC 6749 §5.1).
+    """
+    granted = payload.get("scope")
+    if not isinstance(granted, str) or not granted.strip():
+        return False
+    return bool(set(asked.split()) - _IDENTITY_SCOPES - set(granted.replace(",", " ").split()))
+
+
+def _account(payload: dict[str, Any], source: str | None) -> str | None:
+    """Who signed in, read from the token answer where the profile says it is.
+
+    ``id_token``: the ``email`` claim of an OpenID token. It comes straight from
+    the token endpoint over TLS, which is what vouches for it (OpenID Connect
+    Core 3.1.3.7), and it is only ever shown, never used to decide anything.
+    ``team``: the workspace's name (Slack).
+    """
+    value: Any = None
+    if source == "id_token" and isinstance(payload.get("id_token"), str):
+        parts = payload["id_token"].split(".")
+        if len(parts) == 3 and len(parts[1]) <= _MAX_TOKEN_CHARS:
+            try:
+                claims = json.loads(base64.urlsafe_b64decode(parts[1] + "=" * (-len(parts[1]) % 4)))
+            except (ValueError, UnicodeDecodeError):
+                claims = None
+            value = claims.get("email") if isinstance(claims, dict) else None
+    elif source == "team" and isinstance(payload.get("team"), dict):
+        value = payload["team"].get("name")
+    if not isinstance(value, str):
+        return None
+    return "".join(ch for ch in value if ch.isprintable()).strip()[:120] or None
 
 
 @dataclass(frozen=True)
@@ -582,13 +648,21 @@ async def complete(
             return failed("token_exchange_failed")
         if not isinstance(payload, dict):
             return failed("token_exchange_failed")
+        # Only for our own access levels: elsewhere the provider's page decides.
+        if data.get("granted_by_scope") and _scopes_refused(payload, str(data.get("scope") or "")):
+            return failed("permissions_missing")
         access = await _store_tokens(db, user_id, server_id, str(data["issuer"]), payload)
     except McpOAuthError as exc:
         return failed(exc.code)
     except (user_secrets.UserSecretsError, McpUrlError, McpEgressRefused, McpEgressUnavailable, httpx.HTTPError):
         return failed("token_exchange_failed")
 
-    row.oauth = {**(row.oauth or {}), "issuer": str(data["issuer"]), "connected_at": registry.iso(registry.utcnow())}
+    kept = {k: v for k, v in (row.oauth or {}).items() if k not in ("access", "account")}
+    account = _account(payload, data.get("account"))
+    row.oauth = {
+        **kept, "issuer": str(data["issuer"]), "connected_at": registry.iso(registry.utcnow()),
+        **({"access": data["access"]} if data.get("access") else {}), **({"account": account} if account else {}),
+    }
     row.auth_type = registry.AUTH_OAUTH
     result = await probe_server(str(data.get("server_url") or data["resource"]),
                                 {"Authorization": f"Bearer {access}"})
@@ -693,13 +767,41 @@ async def refresh_if_due(db: AsyncSession, user_id: str, row: UserMcpServerTable
     return True
 
 
-async def revoke(db: AsyncSession, user_id: str, row: UserMcpServerTable) -> None:
-    """Revoke the server's tokens at the provider (RFC 7009), best effort; never raises for the provider."""
+async def _shares_grant(db: AsyncSession, user_id: str, row: UserMcpServerTable) -> bool:
+    """Whether another connected server of the user holds the same grant: the same shared app, the same account."""
+    oauth = row.oauth if isinstance(row.oauth, dict) else {}
+    key = oauth.get("client_key")
+    if not key or key == row.catalogue_id:
+        return False
+    return any(
+        other.server_id != row.server_id
+        and isinstance(other.oauth, dict)
+        and other.oauth.get("client_key") == key
+        and other.oauth.get("connected_at")
+        # Another account is another grant; an unnamed one may be this one.
+        and (other.oauth.get("account") or oauth.get("account")) == (oauth.get("account") or other.oauth.get("account"))
+        for other in await registry.user_rows(db, user_id)
+    )
+
+
+async def revoke(db: AsyncSession, user_id: str, row: UserMcpServerTable, *, all_connections: bool = False) -> None:
+    """Revoke the server's tokens at the provider (RFC 7009), best effort; never raises for the provider.
+
+    ``all_connections``: every connection of the user goes (the account purge),
+    so a grant shared with another of them is revoked too.
+    """
     oauth = row.oauth if isinstance(row.oauth, dict) else {}
     endpoint = oauth.get("revocation_endpoint")
     if not endpoint or not settings.mcp.enabled:
         return
     server_ref = hash_identifier(f"{user_id}:{row.server_id}")
+    if not all_connections and await _shares_grant(db, user_id, row):
+        # Google revokes the user's whole grant to our app, whichever token is
+        # sent: disconnecting Gmail would cut Drive too. The tokens are deleted
+        # here all the same, and the last account of the app revokes the grant.
+        logger.info("mcp_oauth_revoke_skipped", "Kept a provider grant other connected accounts use",
+                    server_ref=server_ref)
+        return
     try:
         client_id = oauth.get("client_id") or await user_secrets.read_for_call(
             db, user_id=user_id, purpose=registry.oauth_purpose(row.server_id, registry.OAUTH_CLIENT_ID),
@@ -725,7 +827,7 @@ async def revoke_all_for_user(db: AsyncSession, user_id: str) -> int:
     count = 0
     for row in await registry.user_rows(db, user_id):
         if isinstance(row.oauth, dict) and row.oauth.get("revocation_endpoint"):
-            await revoke(db, user_id, row)
+            await revoke(db, user_id, row, all_connections=True)
             count += 1
     return count
 

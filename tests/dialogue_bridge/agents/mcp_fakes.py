@@ -114,6 +114,9 @@ class FakeAuthServer:
     token_requests: list[dict[str, str]] = field(default_factory=list)
     revoked: list[str] = field(default_factory=list)
     refuse_refresh: bool = False
+    #: More members of the token answer (an ``id_token``, ``scope``, Slack's ``team``).
+    extra: dict[str, Any] = field(default_factory=dict)
+    revocation: bool = True
 
     def __post_init__(self) -> None:
         self.issuer = self.issuer or f"https://{self.host}"
@@ -128,6 +131,8 @@ class FakeAuthServer:
             "token_endpoint_auth_methods_supported": ["none", "client_secret_post"],
             "authorization_response_iss_parameter_supported": self.iss_param,
         }
+        if not self.revocation:
+            del doc["revocation_endpoint"]
         if self.dcr:
             doc["registration_endpoint"] = f"https://{self.host}/register"
         if self.cimd:
@@ -159,7 +164,8 @@ class FakeAuthServer:
                         or form.get("resource") != self.resource or issued["redirect_uri"] != form.get("redirect_uri")):
                     return httpx.Response(400, json={"error": "invalid_grant"})
                 return httpx.Response(200, json={"access_token": self.access_token, "token_type": "Bearer",
-                                                 "expires_in": self.expires_in, "refresh_token": self.refresh_token})
+                                                 "expires_in": self.expires_in, "refresh_token": self.refresh_token,
+                                                 **self.extra})
             if form.get("grant_type") == "refresh_token":
                 if self.refuse_refresh or form.get("refresh_token") != self.refresh_token:
                     return httpx.Response(400, json={"error": "invalid_grant"})

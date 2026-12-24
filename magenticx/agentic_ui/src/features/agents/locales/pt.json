@@ -313,7 +313,9 @@
     "addRemove": "Adicione ou remova servidores em <plugins>Plugins</plugins>.",
     "offInPlugins": "Desativado em Plugins",
     "unavailable": "Indisponível",
-    "declaredNotInstalled": "{{on}} de {{total}} ativas · não está nos seus plugins, este agente o lista"
+    "declaredNotInstalled": "{{on}} de {{total}} ativas · não está nos seus plugins, este agente o lista",
+    "connectors": "Conectores",
+    "connectorsNote": "Desative aqui uma ferramenta só para este agente. O que está desativado em <plugins>Plugins</plugins> ou no menu + de uma conversa está desativado para todos."
   },
   "tryIt": {
     "errors": {

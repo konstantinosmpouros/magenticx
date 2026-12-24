@@ -42,7 +42,7 @@ import { VoiceFaceSwitch } from "@/features/voice/components/VoiceFaceSwitch";
 import { useVoiceFace } from "@/features/voice/hooks/useVoiceFace";
 import { loadAvatarSpace } from "@/features/voice/lib/loadAvatarSpace";
 import { AGENTS_PATH, agentPath } from "@/features/agents/lib/routes";
-import { PLUGINS_PATH } from "@/features/plugins/lib/routes";
+import { PLUGINS_PATH, pluginsPath } from "@/features/plugins/lib/routes";
 import { useChatWorkspaceContext } from "@/app/workspaceContext";
 import { useWorkspaceStore } from "@/shared/stores/workspaceStore";
 import { RunBlockContext, SpeechOffContext } from "@/features/chat/lib/runBlockContext";
@@ -122,6 +122,7 @@ export default function ChatView() {
     inputBarAgent,
     agentEffort,
     approvalMode,
+    connectorSwitches,
     activeHitlInterrupt,
     activeConversationRun,
     pendingRunInterrupts,
@@ -160,6 +161,7 @@ export default function ChatView() {
   const mcpToolOrigin = useMcpToolOrigins();
   // Deep research needs a web search server: its "+" row leads to Plugins (plan 06).
   const openPlugins = useCallback(() => navigate(PLUGINS_PATH), [navigate]);
+  const openConnectors = useCallback(() => navigate(pluginsPath("all", "connector")), [navigate]);
   const currentConversation = useWorkspaceStore((s) => s.currentConversation);
   const inactiveAgentFallback = useWorkspaceStore((s) => s.inactiveAgentFallback);
   const isPrivateMode = useWorkspaceStore((s) => s.isPrivateMode);
@@ -563,6 +565,8 @@ export default function ChatView() {
             agentMode={commandModes.composerMode}
             commandModes={commandModes.toggles}
             onOpenPlugins={openPlugins}
+            connectorSwitches={connectorSwitches}
+            onManageConnectors={openConnectors}
             Textarea={Textarea}
             hitlTakeover={
               activeHitlInterrupt && activeConversationRun && activeHitlIsQuestion ? (

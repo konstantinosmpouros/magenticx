@@ -92,7 +92,7 @@ export const catalogueEntry = (over: Partial<McpCatalogueEntry> & { id: string }
   description: `${over.id} tools`,
   logo: null,
   url: `https://mcp.${over.id}.com/mcp`,
-  authType: "oauth",
+  authType: "none",
   toolsHint: [],
   webSearch: false,
   key: null,
@@ -102,14 +102,19 @@ export const catalogueEntry = (over: Partial<McpCatalogueEntry> & { id: string }
   addedServerId: null,
   addedByUrl: false,
   toolsPreview: [],
+  accessLevels: [],
+  accessBySignIn: false,
+  available: true,
   ...over,
 });
 
 export const mcpList = (over: Partial<McpServersResponse> = {}): McpServersResponse => ({
   servers: [tavily(), myTools(), notion()],
   catalogue: [
-    catalogueEntry({ id: "notion", name: "Notion", added: true, category: "productivity" }),
-    catalogueEntry({ id: "github", name: "GitHub", description: "Repos, issues and pull requests" }),
+    // Signed in to with an account: connectors (plan 53), never listed as MCP servers.
+    catalogueEntry({ id: "notion", name: "Notion", authType: "oauth", added: true, category: "productivity" }),
+    catalogueEntry({ id: "stripe", name: "Stripe", authType: "oauth", description: "Payments", category: "finance" }),
+    catalogueEntry({ id: "github", name: "GitHub", authType: "token", description: "Repos, issues and pull requests" }),
     catalogueEntry({ id: "linear", name: "Linear", authType: "token", description: "Issues and projects" }),
     catalogueEntry({ id: "weather", name: "Weather", authType: "none", description: "Forecasts" }),
   ],

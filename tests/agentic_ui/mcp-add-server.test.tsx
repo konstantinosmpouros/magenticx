@@ -114,22 +114,21 @@ afterEach(() => {
 });
 
 describe("the catalogue", () => {
-  it("lists each server in its sections, a sign-in one to connect, the ones you have marked", async () => {
+  it("lists each server in its sections, and no service you sign in to: those are connectors", async () => {
     renderAt("/plugins");
     expect(await screen.findByRole("region", { name: "New & noteworthy" })).toBeTruthy();
     const github = await findRow("GitHub");
-    expect(within(github).getByRole("button", { name: "Connect GitHub" })).toBeTruthy();
+    expect(within(github).getByRole("button", { name: "Add GitHub" })).toBeTruthy();
     expect(within(getRow("Linear")).getByRole("button", { name: "Add Linear" })).toBeTruthy();
-    const added = getRow("Notion");
-    expect(within(added).getByText("Needs you")).toBeTruthy();
-    expect(within(added).queryByRole("button", { name: "Add Notion" })).toBeNull();
+    expect(queryRow("Notion")).toBeNull();
+    expect(queryRow("Stripe")).toBeNull();
   });
 
   it("opens a section's full list from its heading, and comes back", async () => {
     renderAt("/plugins");
-    fireEvent.click(await screen.findByRole("button", { name: "Work & communication" }));
-    expect(screen.getByTestId("where").textContent).toBe("/plugins?section=work");
-    expect(await screen.findByRole("heading", { name: "Work & communication" })).toBeTruthy();
+    fireEvent.click(await screen.findByRole("button", { name: "Developer tools" }));
+    expect(screen.getByTestId("where").textContent).toBe("/plugins?section=dev");
+    expect(await screen.findByRole("heading", { name: "Developer tools" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Back to all sections" }));
     expect(screen.getByTestId("where").textContent).toBe("/plugins");
   });
@@ -177,19 +176,23 @@ describe("the catalogue", () => {
 
   it("filters the servers and counts what each choice would show", () => {
     const entries = mcpList().catalogue;
-    expect(filterEntries(entries, "", { ...NO_FILTER, need: "sign_in" }).map((e) => e.id)).toEqual(["notion", "github"]);
+    expect(filterEntries(entries, "", { ...NO_FILTER, need: "sign_in" }).map((e) => e.id)).toEqual(["notion", "stripe"]);
     expect(filterEntries(entries, "", { ...NO_FILTER, show: "new" }).map((e) => e.id)).toEqual([
+      "stripe",
       "github",
       "linear",
       "weather",
     ]);
     const list = { kind: "mcp", catalogue: entries, servers: mcpList().servers, mySkills: [], query: "" } as const;
     const counts = filterCounts({ ...list, filter: NO_FILTER });
-    // Four in the catalogue and two added by URL; three installed, Notion being in both.
-    expect((["all", "installed", "new"] as const).map(counts.show)).toEqual([6, 3, 3]);
-    expect(counts.need("any")).toBe(6);
-    expect(counts.need("sign_in")).toBe(2);
-    expect(filterCounts({ ...list, filter: { need: "any", show: "installed" } }).need("sign_in")).toBe(1);
+    // Three in the catalogue, none added, and two servers added by URL.
+    expect((["all", "installed", "new"] as const).map(counts.show)).toEqual([5, 2, 3]);
+    expect(counts.need("any")).toBe(5);
+    expect(counts.need("key")).toBe(4);
+    expect(filterCounts({ ...list, filter: { need: "any", show: "installed" } }).need("key")).toBe(2);
+    // The connectors are counted on their own tab: Notion, connected, and Stripe.
+    const accounts = filterCounts({ ...list, kind: "connector", filter: NO_FILTER });
+    expect((["all", "installed", "new"] as const).map(accounts.show)).toEqual([2, 1, 1]);
     // The skill catalogue is searched on the server: only the installed count is known here.
     const skills = filterCounts({ ...list, kind: "skill", filter: NO_FILTER });
     expect((["all", "installed", "new"] as const).map(skills.show)).toEqual([undefined, 0, undefined]);
@@ -228,21 +231,27 @@ describe("the catalogue", () => {
     );
   });
 
-  it("connects an OAuth vendor: adds it and opens the provider in the popup of the same click", async () => {
-    const github = notion({ id: "github", catalogueId: "github", name: "GitHub" });
-    api.addMcpServer.mockResolvedValue(github);
-    api.startMcpOAuth.mockResolvedValue("https://github.com/login/oauth/authorize?x=1");
-    renderAt("/plugins", mcpList({ secretsWindow: true }));
-    fireEvent.click(within(await findRow("GitHub")).getByRole("button", { name: "Connect GitHub" }));
+  it("connects a connector from its dialog: adds it and opens the provider in the popup of the same click", async () => {
+    const stripe = notion({ id: "stripe", catalogueId: "stripe", name: "Stripe" });
+    api.addMcpServer.mockResolvedValue(stripe);
+    api.startMcpOAuth.mockResolvedValue("https://connect.stripe.com/oauth?x=1");
+    renderAt("/plugins?kind=connector", mcpList({ secretsWindow: true }));
+    fireEvent.click(within(await findRow("Stripe")).getByRole("button", { name: "Connect Stripe" }));
+    // First what it will do; nothing is added and no window opens until Continue.
+    const dialog = await screen.findByRole("dialog", { name: "Connect Stripe" });
+    expect(within(dialog).getByText("Agents ask before they use it, by your approval mode.")).toBeTruthy();
+    expect(openSpy).not.toHaveBeenCalled();
+    expect(api.addMcpServer).not.toHaveBeenCalled();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Continue to Stripe" }));
     const popup = openSpy.mock.results[0]?.value as Window;
     expect(openSpy).toHaveBeenCalledWith("about:blank", "magenticx-mcp-oauth", expect.any(String));
-    await waitFor(() => expect(api.startMcpOAuth).toHaveBeenCalledWith("u1", "github", { popup: true }));
-    await waitFor(() => expect(popup.location.href).toBe("https://github.com/login/oauth/authorize?x=1"));
-    expect(await screen.findByText("Finish signing in to GitHub in the window that opened.")).toBeTruthy();
+    await waitFor(() => expect(api.startMcpOAuth).toHaveBeenCalledWith("u1", "stripe", { popup: true }));
+    await waitFor(() => expect(popup.location.href).toBe("https://connect.stripe.com/oauth?x=1"));
+    expect(await screen.findByText("Finish signing in to Stripe in the window that opened.")).toBeTruthy();
 
-    answer({ type: "magenticx:mcp-oauth", server_id: "github", ok: true, error_code: null });
+    answer({ type: "magenticx:mcp-oauth", server_id: "stripe", ok: true, error_code: null });
     await waitFor(() =>
-      expect(toast).toHaveBeenCalledWith(expect.objectContaining({ title: "Connected to GitHub" })),
+      expect(toast).toHaveBeenCalledWith(expect.objectContaining({ title: "Connected to Stripe" })),
     );
   });
 });

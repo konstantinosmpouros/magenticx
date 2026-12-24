@@ -20,7 +20,7 @@
 
 ## Agents
 
-- Build Connectors on the Plugins page for other systems (Gmail, Google Drive, calendars, …), signed in per user.
+- Connectors (plan 53). Done: the Connectors tab with every catalogue service that signs in with your account, with Read only / Read & write, tools on or off for every agent or for one, and one switch in Plugins and the chat's + menu. Gmail works with a real account (reading). Remaining: a public Google app, so every user can connect; try sending, Drive, Calendar and Slack (needs its own app); GitHub with its own app; Outlook; the activity list.
 - Update the retrieval process and the whole RAG pipelines so that it will be like an mcp tool calling. Migrate the chromadb also in the mcp gateway service and add auth and authorization to it. The agents will be able to call the mcp gateway and then the mcp gateway will call the vectordb service and return the results to the agents. Also try to enhance the authorization with the mcp gateway service.
   - Check the Deepgram SDK (streaming speech-to-text and text-to-speech) as the voice pipeline, so voice turns run through our own agent instead of the browser's peer-to-peer OpenAI Realtime session.
 

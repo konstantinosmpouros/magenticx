@@ -240,7 +240,8 @@
     "testFailed": "Could not test {{name}}",
     "removeFailed": "Could not remove {{name}}",
     "removed": "{{name}} removed",
-    "toolsChangeFailed": "Could not change {{name}}'s tools"
+    "toolsChangeFailed": "Could not change {{name}}'s tools",
+    "accessChangeFailed": "Couldn't change what {{name}} may do"
   },
   "oauth": {
     "connected": "Connected",
@@ -254,7 +255,8 @@
       "generic": "The sign-in didn't complete. Please try again.",
       "access_denied": "You declined the sign-in.",
       "state_mismatch": "The sign-in expired. Please try again.",
-      "token_exchange_failed": "The provider didn't finish the sign-in. Please try again."
+      "token_exchange_failed": "The provider didn't finish the sign-in. Please try again.",
+      "permissions_missing": "Some permissions were left out. Tick them all on the sign-in page and try again."
     },
     "connectFailedServer": "Couldn't connect the server",
     "finishSigningIn": "Finish signing in to {{name}} in the window that opened."
@@ -352,9 +354,12 @@
     "yourSkills": "Your skills",
     "builtIn": "Built-in skills",
     "jsonDescription": "Your servers in the file every MCP client reads: Claude Code, Cursor, VS Code…",
-    "toolsOn_one": "{{on}} of {{count}} tool on",
-    "toolsOn_other": "{{on}} of {{count}} tools on",
-    "onForAgents": "{{name}} on for agents"
+    "count_one": "{{count}} installed",
+    "count_other": "{{count}} installed",
+    "showAll": "Show all",
+    "editJson": "Edit as JSON",
+    "toolsPartly_one": "{{on}} of {{count}} tool",
+    "toolsPartly_other": "{{on}} of {{count}} tools"
   },
   "page": {
     "backToPlugins": "Back to Plugins",
@@ -455,8 +460,56 @@
     "newSkill": "New skill"
   },
   "connectors": {
-    "soonTitle": "Coming soon: Gmail, Drive, calendars…",
-    "soonBody": "Connectors link your own accounts, so agents can read and act in them with your permission."
+    "accounts": "Your accounts",
+    "connected": "Connected",
+    "connect": "Connect",
+    "later": "Coming later",
+    "onInChats": "{{name}} on in your chats",
+    "whatItDoes": "What it does",
+    "asksTitle": "Asks before it acts",
+    "asksText": "By your approval mode: only Autopilot runs it without asking.",
+    "scopeTitle": "You choose what it may see",
+    "scopeText": "On {{name}}'s own page, when you sign in. Agents never see more than you can.",
+    "included": "What's included",
+    "includedText": "For every agent. What you switch off here is off everywhere; to take a tool from one agent only, use that agent's page.",
+    "showAll": "Show all {{count}}",
+    "someOff_one": "{{count}} tool is switched off.",
+    "someOff_other": "{{count}} tools are switched off.",
+    "turnAllOn": "Turn all on",
+    "account": "Account",
+    "otherAccount": "Use another account",
+    "encryptedTitle": "Your sign-in stays encrypted",
+    "encryptedText": "No agent or model ever sees it.",
+    "endsTitle": "Disconnect ends it at once",
+    "endsText": "We cancel the access at {{name}} and delete the sign-in.",
+    "disconnect": "Disconnect",
+    "disconnectNamed": "Disconnect {{name}}",
+    "disconnectTitle": "Disconnect {{name}}?",
+    "disconnectBody": "Agents lose access at once, in every chat. We cancel the sign-in at {{name}} and delete it.",
+    "access": {
+      "read": "Read only",
+      "write": "Read & write"
+    },
+    "rules": {
+      "read": "Reads, without asking",
+      "write": "Changes, by your approval mode",
+      "guarded": "Always asks first"
+    },
+    "asksReviewed": "Reading runs on its own. Changes follow your approval mode. Sending, sharing and deleting always ask, even on Autopilot.",
+    "scopeLevels": "Read only, or changes too. You can switch at any time.",
+    "readOnlyNow": "Read only: agents can't change anything.",
+    "signedInAs": "Signed in as",
+    "accessLabel": "Access",
+    "toolsLater": "Its full tool list comes from the service once you sign in. For example:",
+    "includedDocs": "From the service's own documentation. The exact list comes when you sign in.",
+    "showMore": "Show more",
+    "plainRules": {
+      "read": "Reads",
+      "write": "Changes"
+    },
+    "notYet": "Not available yet",
+    "accessSignIn": "Changing this opens {{name}}'s sign-in again.",
+    "nothingRead": "{{name}} marks none of its tools as reading only, so read only leaves nothing. Choose read & write to use it."
   },
   "kindTabs": {
     "label": "Kind"
@@ -661,5 +714,31 @@
     "dropHint": "Drop files onto a folder (or anywhere for root), or use the upload button.",
     "creating": "Creating…",
     "create": "Create skill"
+  },
+  "connectorSections": {
+    "popular": "Most popular",
+    "featured": "New & noteworthy",
+    "mail": "Mail, calendar & meetings",
+    "work": "Work & notes",
+    "dev": "Developer tools",
+    "data": "Data & research",
+    "creative": "Creative studio",
+    "business": "Business & payments"
+  },
+  "connect": {
+    "title": "Connect {{name}}",
+    "description": "Your agents work in {{name}} as you. You choose what to allow on its own page.",
+    "asks": "Agents ask before they use it, by your approval mode.",
+    "encrypted": "Your sign-in is encrypted. No agent or model sees it.",
+    "disconnect": "Disconnect whenever you want.",
+    "continueTo": "Continue to {{name}}",
+    "descriptionLevels": "Your agents work in {{name}} as you. Choose what they may do.",
+    "accessTitle": "What may your agents do?",
+    "accessText": {
+      "read": "They can look, not touch.",
+      "write": "They can also make changes for you."
+    },
+    "asksReviewed": "Reading never asks. Sending, sharing and deleting always do.",
+    "readByService": "Read only keeps just the tools {{name}} itself marks as reading."
   }
 }

@@ -59,6 +59,7 @@
     "sessionExpired": "Sitzung abgelaufen",
     "sessionExpiredBody": "Bitte melde dich erneut an, um fortzufahren.",
     "unknownAgent": "Unbekannter Agent",
-    "mainAgent": "Hauptagent"
+    "mainAgent": "Hauptagent",
+    "connectorSwitchFailed": "Der Konnektor konnte nicht umgeschaltet werden"
   }
 }

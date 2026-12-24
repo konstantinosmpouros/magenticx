@@ -45,6 +45,10 @@ API_BASE = "https://api.anthropic.com/v1"
 API_VERSION = "2023-06-01"
 #: The header that names the workspace a multi-workspace key acts in.
 WORKSPACE_HEADER = "anthropic-workspace-id"
+#: The one stable part of the 400 for thinking that no longer fits its conversation. It has no code of
+#: its own, so Anthropic's documentation says to match exactly this ("Handle the error in code").
+_STALE_THINKING = "The block is bound to a different conversation"
+_THINKING_CONTROLS_BETA = "thinking-binding-controls-2026-08-01"
 
 
 def _workspace_headers(options: Mapping[str, str] | None) -> dict[str, str]:
@@ -129,6 +133,22 @@ class AnthropicProvider(ProviderAdapter):
                 break
             params = {"limit": "1000", "after_id": last}
         return KeyCheck(valid=True, reason="ok", models=sorted(set(models)), facts=facts)
+
+    def stale_thinking_settings(self, current: Mapping[str, Any], exc: Exception) -> dict[str, Any] | None:
+        """Ask the API to drop the thinking blocks that fail its prefix check.
+
+        ``thinking`` is given whole because a call's own value replaces the
+        model's: adaptive is what these models do anyway, and the summary is
+        what LangChain asks for beside an effort.
+        """
+        if _STALE_THINKING not in str(exc):
+            return None
+        thinking = current.get("thinking") if isinstance(current.get("thinking"), Mapping) else {}
+        return {
+            "thinking": {"display": "summarized", **thinking, "type": "adaptive",
+                         "block_binding": {"prefix_mismatch_behavior": "drop_block"}},
+            "betas": [*(current.get("betas") or []), _THINKING_CONTROLS_BETA],
+        }
 
     def effort_settings(self, model: Any, current: Mapping[str, Any], effort: EffortLevel) -> dict[str, Any]:
         return {"effort": effort}

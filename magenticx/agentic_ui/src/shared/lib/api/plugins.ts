@@ -13,6 +13,7 @@
  * carries one back.
  */
 import type {
+  ConnectorAccess,
   McpAddServerBody,
   McpCatalogueEntry,
   McpConfigPreview,
@@ -62,6 +63,7 @@ const toTool = (tool: McpToolWire): McpServerTool => ({
   description: tool.description,
   readOnly: tool.read_only,
   destructive: tool.destructive,
+  rule: tool.rule,
 });
 
 const toServer = (server: McpServerWire): McpServer => ({
@@ -90,7 +92,9 @@ const toServer = (server: McpServerWire): McpServer => ({
         usesToday: server.secret.uses_today,
       }
     : null,
-  oauth: server.oauth ? { state: server.oauth.state } : null,
+  oauth: server.oauth
+    ? { state: server.oauth.state, account: server.oauth.account, access: server.oauth.access }
+    : null,
   pendingToolChange: server.pending_tool_change
     ? {
         added: server.pending_tool_change.added,
@@ -144,6 +148,9 @@ const toCatalogueEntry = (entry: McpCatalogueEntryWire): McpCatalogueEntry => ({
   addedServerId: entry.added_server_id,
   addedByUrl: entry.added_by_url,
   toolsPreview: entry.tools_preview.map(toTool),
+  accessLevels: entry.access_levels,
+  accessBySignIn: entry.access_by_sign_in,
+  available: entry.available,
 });
 
 /** The body of an add (and of a test of an unsaved server), in the wire's words. */
@@ -210,6 +217,7 @@ export async function updateMcpServer(
       ...(body.webSearch !== undefined ? { web_search: body.webSearch } : {}),
       ...(body.acceptToolChange ? { accept_tool_change: true } : {}),
       ...(body.disabledTools !== undefined ? { disabled_tools: body.disabledTools } : {}),
+      ...(body.access !== undefined ? { access: body.access } : {}),
     },
     schema: McpServerWireSchema,
     errorMessages: SECRET_ERRORS,
@@ -342,13 +350,15 @@ export async function applyMcpConfig(
  * Start an OAuth connection: the provider's authorize URL. `popup` tells the
  * bridge how the sign-in ends: on a page that answers this window and closes
  * (`/mcp-oauth-done.html`), or, in this window, back on the Plugins page.
+ * `access` is what the user allows, for a connector that offers the choice.
  */
 export async function startMcpOAuth(
   userId: string,
   serverId: string,
-  { popup }: { popup: boolean },
+  { popup, access }: { popup: boolean; access?: ConnectorAccess },
 ): Promise<string> {
-  const query = popup ? "?popup=1" : "";
+  const params = new URLSearchParams({ ...(popup ? { popup: "1" } : {}), ...(access ? { access } : {}) });
+  const query = params.size ? `?${params}` : "";
   const wire = await requestJson(`${mcpServersUrl(userId, serverId, "oauth", "start")}${query}`, {
     method: "POST",
     csrf: true,

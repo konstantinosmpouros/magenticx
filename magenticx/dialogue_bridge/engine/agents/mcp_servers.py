@@ -63,6 +63,7 @@ from core.security.mcp_egress import McpEgressUnavailable
 from core.settings import settings
 from engine.account import user_secrets
 from engine.account.step_up import STEP_UP_REQUIRED, has_secrets_window
+from engine.agents import connector_profiles as profiles
 from engine.agents import mcp_oauth
 from engine.agents.mcp_duplicates import Duplicate, address_key, duplicate_error, find_duplicate
 from engine.agents import mcp_registry as registry
@@ -159,14 +160,14 @@ def _secret_view(row: UserMcpServerTable, metas: dict[str, user_secrets.UserSecr
                         last_used_at=registry.iso(last_used), uses_today=sum(m.uses_today for m in found))
 
 
-def _oauth_view(row: UserMcpServerTable, metas: dict[str, user_secrets.UserSecretMeta]) -> McpOAuthOut | None:
+def _oauth_view(row: UserMcpServerTable, entry: McpCatalogueEntryTable | None,
+                metas: dict[str, user_secrets.UserSecretMeta]) -> McpOAuthOut | None:
     if row.auth_type != registry.AUTH_OAUTH:
         return None
     if registry.oauth_purpose(row.server_id, registry.OAUTH_ACCESS) not in metas:
         return McpOAuthOut(state="connect_needed")
-    if row.health == "auth_required":
-        return McpOAuthOut(state="reconnect_needed")
-    return McpOAuthOut(state="connected")
+    state = "reconnect_needed" if row.health == "auth_required" else "connected"
+    return McpOAuthOut(state=state, account=profiles.account_of(row), access=profiles.access_of(row, entry))
 
 
 def key_view(entry: McpCatalogueEntryTable | None) -> McpKeyOut | None:
@@ -184,10 +185,14 @@ def server_view(
     window: bool,
 ) -> McpServerOut:
     """One server as the Plugins page shows it (contract §4 ``McpServer``)."""
+    approved = registry.approved_tools(row)
+    withheld = profiles.withheld_tools(row, entry, approved)
+    profile = profiles.profile_of(entry)
     tools = [
         McpToolOut(name=t["name"], description=t.get("description") or "",
-                   read_only=bool(t.get("read_only")), destructive=bool(t.get("destructive", True)))
-        for t in registry.approved_tools(row)
+                   read_only=bool(t.get("read_only")), destructive=bool(t.get("destructive", True)),
+                   rule=profile.rule(t["name"]) if profile is not None else None)
+        for t in approved if t["name"] not in withheld
     ]
     pending = registry.pending_change(row)
     name = row.display_name or (entry.display_name if entry is not None else row.server_id)
@@ -208,7 +213,7 @@ def server_view(
         last_error_code=row.last_error_code,
         tools=tools,
         secret=_secret_view(row, metas, window),
-        oauth=_oauth_view(row, metas),
+        oauth=_oauth_view(row, entry, metas),
         pending_tool_change=McpPendingToolChange(**pending) if pending else None,
         key=key_view(entry) if row.kind == registry.KIND_CATALOGUE else None,
         logo_host=registry.logo_host(row, entry),
@@ -220,11 +225,14 @@ def server_view(
 def tools_preview_view(entry: McpCatalogueEntryTable) -> list[McpToolOut]:
     """A catalogue entry's curated tool preview (plan 51); malformed items are skipped."""
     value = entry.tools_preview if isinstance(entry.tools_preview, list) else []
+    profile = profiles.profile_of(entry)
     return [
         McpToolOut(name=str(item["name"]), description=str(item.get("description") or ""),
-                   read_only=bool(item.get("read_only")), destructive=bool(item.get("destructive", True)))
+                   read_only=bool(item.get("read_only")), destructive=bool(item.get("destructive", True)),
+                   rule=profile.rule(str(item["name"])) if profile is not None else None)
         for item in value
         if isinstance(item, dict) and item.get("name")
+        and not (profile is not None and str(item["name"]) in profile.blocked_tools)
     ]
 
 
@@ -261,6 +269,9 @@ async def list_mcp_servers(db: AsyncSession, user_id: str, session_id: str) -> M
             logo_host=entry.site, category=entry.category or "dev",
             added=entry.id in added or by_url is not None,
             added_server_id=entry.id if entry.id in added else by_url, added_by_url=by_url is not None,
+            access_levels=profiles.levels_of(entry),
+            access_by_sign_in=profiles.access_needs_sign_in(entry),
+            available=profiles.is_available(entry),
         ))
     return McpServersResponse(
         servers=[server_view(r, entries.get(r.catalogue_id or ""), metas, window=window) for r in rows],
@@ -375,6 +386,9 @@ async def _add_catalogue(
     entry = entries.get(catalogue_id)
     if entry is None:
         raise registry.error(status.HTTP_404_NOT_FOUND, "not_found", "That server is not in the catalogue.")
+    if not profiles.is_available(entry):
+        raise registry.error(status.HTTP_422_UNPROCESSABLE_CONTENT, "not_available",
+                             f"{entry.display_name} can't be connected here yet.")
     existing = await db.get(UserMcpServerTable, {"user_id": user_id, "server_id": entry.id})
     if existing is not None:
         if replacing is not None:
@@ -597,6 +611,14 @@ async def update_server(
     if "authorization_token" in fields and not remote and not registry.takes_key(entry):
         raise registry.error(status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_request",
                              "This server takes no key.")
+
+    if body.access is not None:
+        if not registry.is_connector(row) or profiles.access_needs_sign_in(entry):
+            raise registry.error(status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_request",
+                                 "This server's access changes with a new sign-in.")
+        row.oauth = {**(row.oauth if isinstance(row.oauth, dict) else {}), "access": body.access}
+        logger.info("connector_access_changed", "Changed what a connector may be used for", access=body.access,
+                    server_ref=hash_identifier(f"{user_id}:{row.server_id}"))
 
     url_changed = False
     if body.name is not None and body.name.strip() != (row.display_name or ""):
@@ -851,7 +873,8 @@ _OAUTH_ERROR_MESSAGES = {
 
 
 async def start_server_oauth(
-    db: AsyncSession, user_id: str, ctx: AuthContext, server_id: str, *, popup: bool
+    db: AsyncSession, user_id: str, ctx: AuthContext, server_id: str, *, popup: bool,
+    access: profiles.Access | None = None,
 ) -> str:
     """``POST /mcp-servers/{server_id}/oauth/start``: the provider's authorize URL.
 
@@ -870,7 +893,7 @@ async def start_server_oauth(
         raise mcp_unavailable()
     try:
         authorize_url = await mcp_oauth.start(
-            db, user_id=user_id, session_id=ctx.id, row=row, entry=entry, server_url=url, popup=popup)
+            db, user_id=user_id, session_id=ctx.id, row=row, entry=entry, server_url=url, popup=popup, access=access)
     except mcp_oauth.McpOAuthError as exc:
         await db.rollback()
         logger.warning("mcp_oauth_failed", "Could not start an MCP OAuth connection", reason=exc.code,

@@ -89,7 +89,7 @@ function renderTab(list: McpServersResponse = mcpList({ secretsWindow: true })) 
 }
 
 async function openJson() {
-  fireEvent.click(await screen.findByRole("button", { name: "mcp.json" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Edit as JSON" }));
   return screen.findByLabelText("mcp.json", { selector: "pre" });
 }
 
@@ -117,7 +117,7 @@ afterEach(() => {
 });
 
 describe("the JSON view", () => {
-  it("opens the servers as mcp.json in a dialog from Installed's mcp.json button", async () => {
+  it("opens the servers as mcp.json in a dialog from Installed's Edit as JSON", async () => {
     renderTab();
     expect(screen.queryByRole("dialog")).toBeNull();
     const code = await openJson();
@@ -167,7 +167,7 @@ describe("the JSON view", () => {
     let fail!: (error: Error) => void;
     api.getMcpConfig.mockReturnValue(new Promise((_, reject) => (fail = reject)));
     renderTab();
-    fireEvent.click(await screen.findByRole("button", { name: "mcp.json" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Edit as JSON" }));
     expect(await screen.findByLabelText("Loading mcp.json")).toBeTruthy();
     await act(async () => fail(new Error("boom")));
     expect(await screen.findByText("Couldn't load mcp.json.")).toBeTruthy();

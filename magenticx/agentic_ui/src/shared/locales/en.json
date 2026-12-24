@@ -526,7 +526,7 @@
       "autopilot": {
         "label": "Autopilot",
         "short": "Auto",
-        "hint": "Never asks, not even for code"
+        "hint": "Runs everything, even code. Connectors still ask to send, share or delete."
       }
     },
     "effort": {

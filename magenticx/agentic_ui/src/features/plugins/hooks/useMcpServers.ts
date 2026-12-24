@@ -8,7 +8,7 @@ import { toast } from "@/shared/hooks/use-toast";
 import { useStepUp } from "@/shared/hooks/useStepUp";
 import { isQuietPopupOutcome } from "@/shared/lib/popupAuth";
 import { toastError } from "@/shared/lib/toast";
-import type { McpServer, McpServersResponse, McpTestResult } from "@/shared/lib/types";
+import type { ConnectorAccess, McpServer, McpServersResponse, McpTestResult } from "@/shared/lib/types";
 import {
   holdsSecret,
   withServer,
@@ -138,6 +138,22 @@ export function useMcpServers(userId: string | null) {
     [userId, withBusy, setList],
   );
 
+  /** What a connector may be used for, where that is ours to keep: its tools change with it, so the saved server is shown. */
+  const setAccess = useCallback(
+    async (server: McpServer, access: ConnectorAccess) => {
+      if (!userId) return;
+      await withBusy(server.id, async () => {
+        try {
+          const saved = await updateMcpServer(userId, server.id, { access });
+          setList((prev) => withServer(prev, saved));
+        } catch (error) {
+          toastError(toast, i18n.t("plugins:toasts.accessChangeFailed", { name: server.name }), error);
+        }
+      });
+    },
+    [userId, withBusy, setList],
+  );
+
   /** Test a saved server again; the list is refetched for its new health and tools. */
   const test = useCallback(
     async (server: McpServer): Promise<McpTestResult | null> => {
@@ -194,12 +210,13 @@ export function useMcpServers(userId: string | null) {
   // run started from.
   const toolWrites = useRef<Map<string, { chain: Promise<void>; queued: number; before: string[] }>>(new Map());
   const setToolEnabled = useCallback(
-    (server: McpServer, toolName: string, on: boolean) => {
+    (server: McpServer, toolNames: string | readonly string[], on: boolean) => {
       if (!userId) return;
       const disabledOf = (list: McpServersResponse | undefined) =>
         list?.servers.find((row) => row.id === server.id)?.disabledTools ?? server.disabledTools;
       const current = disabledOf(queryClient.getQueryData<McpServersResponse>(mcpServersKey(userId)));
-      const next = on ? current.filter((name) => name !== toolName) : [...new Set([...current, toolName])];
+      const names = typeof toolNames === "string" ? [toolNames] : toolNames;
+      const next = on ? current.filter((name) => !names.includes(name)) : [...new Set([...current, ...names])];
       const entry = toolWrites.current.get(server.id) ?? { chain: Promise.resolve(), queued: 0, before: current };
       if (entry.queued === 0) entry.before = current;
       entry.queued += 1;
@@ -243,6 +260,7 @@ export function useMcpServers(userId: string | null) {
     refresh,
     setEnabled,
     setToolEnabled,
+    setAccess,
     acceptToolChange,
     test,
     remove,

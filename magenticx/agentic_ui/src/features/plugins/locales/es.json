@@ -245,7 +245,8 @@
     "testFailed": "No se ha podido probar {{name}}",
     "removeFailed": "No se ha podido quitar {{name}}",
     "removed": "{{name}} quitado",
-    "toolsChangeFailed": "No se han podido cambiar las herramientas de {{name}}"
+    "toolsChangeFailed": "No se han podido cambiar las herramientas de {{name}}",
+    "accessChangeFailed": "No se pudo cambiar el acceso de {{name}}"
   },
   "oauth": {
     "connected": "Conectado",
@@ -259,7 +260,8 @@
       "generic": "El inicio de sesión no se ha completado. Vuelve a intentarlo.",
       "access_denied": "Has rechazado el inicio de sesión.",
       "state_mismatch": "El inicio de sesión ha caducado. Vuelve a intentarlo.",
-      "token_exchange_failed": "El proveedor no ha terminado el inicio de sesión. Vuelve a intentarlo."
+      "token_exchange_failed": "El proveedor no ha terminado el inicio de sesión. Vuelve a intentarlo.",
+      "permissions_missing": "Faltan algunos permisos. Márcalos todos en la página de inicio de sesión e inténtalo de nuevo."
     },
     "connectFailedServer": "No se ha podido conectar el servidor",
     "finishSigningIn": "Termina de iniciar sesión en {{name}} en la ventana que se ha abierto."
@@ -357,10 +359,14 @@
     "yourSkills": "Tus habilidades",
     "builtIn": "Habilidades integradas",
     "jsonDescription": "Tus servidores en el archivo que lee cualquier cliente MCP: Claude Code, Cursor, VS Code…",
-    "toolsOn_one": "{{on}} de {{count}} herramienta activada",
-    "toolsOn_many": "{{on}} de {{count}} herramientas activadas",
-    "toolsOn_other": "{{on}} de {{count}} herramientas activadas",
-    "onForAgents": "{{name}} activado para los agentes"
+    "count_one": "{{count}} instalado",
+    "count_other": "{{count}} instalados",
+    "showAll": "Mostrar todo",
+    "editJson": "Editar como JSON",
+    "toolsPartly_one": "{{on}} de {{count}} herramienta",
+    "toolsPartly_other": "{{on}} de {{count}} herramientas",
+    "count_many": "{{count}} instalados",
+    "toolsPartly_many": "{{on}} de {{count}} herramientas"
   },
   "page": {
     "backToPlugins": "Volver a Complementos",
@@ -463,8 +469,57 @@
     "newSkill": "Nueva habilidad"
   },
   "connectors": {
-    "soonTitle": "Próximamente: Gmail, Drive, calendarios…",
-    "soonBody": "Los conectores enlazan tus propias cuentas para que los agentes puedan leer y actuar en ellas con tu permiso."
+    "accounts": "Tus cuentas",
+    "connected": "Conectado",
+    "connect": "Conectar",
+    "later": "Próximamente",
+    "onInChats": "{{name}} activo en tus chats",
+    "whatItDoes": "Qué hace",
+    "asksTitle": "Pregunta antes de actuar",
+    "asksText": "Según tu modo de aprobación: solo Piloto automático lo ejecuta sin preguntar.",
+    "scopeTitle": "Tú eliges qué puede ver",
+    "scopeText": "En la página de {{name}}, al iniciar sesión. Los agentes nunca ven más que tú.",
+    "included": "Qué incluye",
+    "includedText": "Para todos los agentes. Lo que desactives aquí queda desactivado en todas partes; para un solo agente, usa su página.",
+    "showAll": "Mostrar los {{count}}",
+    "someOff_one": "{{count}} herramienta está desactivada.",
+    "someOff_other": "{{count}} herramientas están desactivadas.",
+    "someOff_many": "{{count}} herramientas están desactivadas.",
+    "turnAllOn": "Activar todas",
+    "account": "Cuenta",
+    "otherAccount": "Usar otra cuenta",
+    "encryptedTitle": "Tu inicio de sesión queda cifrado",
+    "encryptedText": "Ningún agente ni modelo lo ve.",
+    "endsTitle": "Desconectar surte efecto al instante",
+    "endsText": "Cancelamos el acceso en {{name}} y borramos el inicio de sesión.",
+    "disconnect": "Desconectar",
+    "disconnectNamed": "Desconectar {{name}}",
+    "disconnectTitle": "¿Desconectar {{name}}?",
+    "disconnectBody": "Los agentes pierden el acceso al instante, en todos los chats. Cancelamos el inicio de sesión en {{name}} y lo borramos.",
+    "access": {
+      "read": "Solo lectura",
+      "write": "Lectura y cambios"
+    },
+    "rules": {
+      "read": "Lee, sin preguntar",
+      "write": "Hace cambios, según tu modo de aprobación",
+      "guarded": "Siempre pregunta antes"
+    },
+    "asksReviewed": "La lectura no pregunta. Los cambios siguen tu modo de aprobación. Enviar, compartir y eliminar siempre preguntan, incluso en Piloto automático.",
+    "scopeLevels": "Solo lectura o también cambios. Puedes cambiarlo cuando quieras.",
+    "readOnlyNow": "Solo lectura: los agentes no pueden cambiar nada.",
+    "signedInAs": "Sesión iniciada como",
+    "accessLabel": "Acceso",
+    "toolsLater": "La lista completa llega del servicio cuando inicias sesión. Por ejemplo:",
+    "includedDocs": "De la documentación del servicio. La lista exacta llega al iniciar sesión.",
+    "showMore": "Mostrar más",
+    "plainRules": {
+      "read": "Lee",
+      "write": "Hace cambios"
+    },
+    "notYet": "Aún no disponible",
+    "accessSignIn": "Cambiarlo vuelve a abrir el inicio de sesión de {{name}}.",
+    "nothingRead": "{{name}} no marca ninguna herramienta como de solo lectura, así que no queda nada. Elige lectura y cambios para usarlo."
   },
   "kindTabs": {
     "label": "Tipo"
@@ -676,5 +731,31 @@
     "dropHint": "Suelta archivos sobre una carpeta (o en cualquier sitio para la raíz), o usa el botón de subir.",
     "creating": "Creando…",
     "create": "Crear habilidad"
+  },
+  "connectorSections": {
+    "popular": "Los más populares",
+    "featured": "Nuevos y destacados",
+    "mail": "Correo, calendario y reuniones",
+    "work": "Trabajo y notas",
+    "dev": "Herramientas para desarrolladores",
+    "data": "Datos e investigación",
+    "creative": "Estudio creativo",
+    "business": "Negocio y pagos"
+  },
+  "connect": {
+    "title": "Conectar {{name}}",
+    "description": "Tus agentes trabajan en {{name}} en tu nombre. Eliges qué permitir en su propia página.",
+    "asks": "Los agentes preguntan antes de usarlo, según tu modo de aprobación.",
+    "encrypted": "Tu inicio de sesión está cifrado. Ningún agente ni modelo lo ve.",
+    "disconnect": "Desconéctalo cuando quieras.",
+    "continueTo": "Continuar a {{name}}",
+    "descriptionLevels": "Tus agentes trabajan en {{name}} en tu nombre. Elige qué pueden hacer.",
+    "accessTitle": "¿Qué pueden hacer tus agentes?",
+    "accessText": {
+      "read": "Pueden mirar, no tocar.",
+      "write": "También pueden hacer cambios por ti."
+    },
+    "asksReviewed": "Leer nunca pregunta. Enviar, compartir y eliminar siempre preguntan.",
+    "readByService": "«Solo lectura» conserva solo las herramientas que {{name}} marca como de lectura."
   }
 }

@@ -59,6 +59,7 @@
     "sessionExpired": "Sessão expirada",
     "sessionExpiredBody": "Entre novamente para continuar.",
     "unknownAgent": "Agente desconhecido",
-    "mainAgent": "Agente principal"
+    "mainAgent": "Agente principal",
+    "connectorSwitchFailed": "Não foi possível alternar o conector"
   }
 }

@@ -524,7 +524,7 @@
       "autopilot": {
         "label": "Autopilot",
         "short": "Auto",
-        "hint": "Fragt nie, auch nicht bei Code"
+        "hint": "Führt alles aus, auch Code. Konnektoren fragen weiter vor Senden, Teilen oder Löschen."
       }
     },
     "effort": {

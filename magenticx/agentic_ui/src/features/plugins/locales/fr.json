@@ -245,7 +245,8 @@
     "testFailed": "Impossible de tester {{name}}",
     "removeFailed": "Impossible de supprimer {{name}}",
     "removed": "{{name}} supprimé",
-    "toolsChangeFailed": "Impossible de modifier les outils de {{name}}"
+    "toolsChangeFailed": "Impossible de modifier les outils de {{name}}",
+    "accessChangeFailed": "Impossible de modifier l’accès de {{name}}"
   },
   "oauth": {
     "connected": "Connecté",
@@ -259,7 +260,8 @@
       "generic": "La connexion n’a pas abouti. Veuillez réessayer.",
       "access_denied": "Vous avez refusé la connexion.",
       "state_mismatch": "La connexion a expiré. Veuillez réessayer.",
-      "token_exchange_failed": "Le fournisseur n’a pas terminé la connexion. Veuillez réessayer."
+      "token_exchange_failed": "Le fournisseur n’a pas terminé la connexion. Veuillez réessayer.",
+      "permissions_missing": "Des autorisations manquent. Cochez-les toutes sur la page de connexion et réessayez."
     },
     "connectFailedServer": "Impossible de connecter le serveur",
     "finishSigningIn": "Terminez la connexion à {{name}} dans la fenêtre qui s’est ouverte."
@@ -357,10 +359,14 @@
     "yourSkills": "Vos compétences",
     "builtIn": "Compétences intégrées",
     "jsonDescription": "Vos serveurs dans le fichier que lit chaque client MCP : Claude Code, Cursor, VS Code…",
-    "toolsOn_one": "{{on}} outil activé sur {{count}}",
-    "toolsOn_many": "{{on}} outils activés sur {{count}}",
-    "toolsOn_other": "{{on}} outils activés sur {{count}}",
-    "onForAgents": "{{name}} activé pour les agents"
+    "count_one": "{{count}} installé",
+    "count_other": "{{count}} installés",
+    "showAll": "Tout afficher",
+    "editJson": "Modifier en JSON",
+    "toolsPartly_one": "{{on}} sur {{count}} outil",
+    "toolsPartly_other": "{{on}} sur {{count}} outils",
+    "count_many": "{{count}} installés",
+    "toolsPartly_many": "{{on}} sur {{count}} outils"
   },
   "page": {
     "backToPlugins": "Retour aux plugins",
@@ -463,8 +469,57 @@
     "newSkill": "Nouvelle compétence"
   },
   "connectors": {
-    "soonTitle": "Bientôt : Gmail, Drive, agendas…",
-    "soonBody": "Les connecteurs relient vos propres comptes, pour que les agents puissent y lire et agir avec votre autorisation."
+    "accounts": "Vos comptes",
+    "connected": "Connecté",
+    "connect": "Connecter",
+    "later": "Bientôt disponibles",
+    "onInChats": "{{name}} actif dans vos discussions",
+    "whatItDoes": "Ce qu’il fait",
+    "asksTitle": "Demande avant d’agir",
+    "asksText": "Selon votre mode d’approbation : seul le Pilote automatique agit sans demander.",
+    "scopeTitle": "Vous choisissez ce qu’il peut voir",
+    "scopeText": "Sur la page de {{name}}, à la connexion. Les agents ne voient jamais plus que vous.",
+    "included": "Ce qui est inclus",
+    "includedText": "Pour tous les agents. Ce que vous désactivez ici l’est partout ; pour un seul agent, utilisez sa page.",
+    "showAll": "Afficher les {{count}}",
+    "someOff_one": "{{count}} outil est désactivé.",
+    "someOff_other": "{{count}} outils sont désactivés.",
+    "someOff_many": "{{count}} outils sont désactivés.",
+    "turnAllOn": "Tout activer",
+    "account": "Compte",
+    "otherAccount": "Utiliser un autre compte",
+    "encryptedTitle": "Votre connexion reste chiffrée",
+    "encryptedText": "Aucun agent ni modèle ne la voit.",
+    "endsTitle": "La déconnexion est immédiate",
+    "endsText": "Nous révoquons l’accès chez {{name}} et supprimons la connexion.",
+    "disconnect": "Déconnecter",
+    "disconnectNamed": "Déconnecter {{name}}",
+    "disconnectTitle": "Déconnecter {{name}} ?",
+    "disconnectBody": "Les agents perdent l’accès aussitôt, dans toutes les discussions. Nous révoquons la connexion chez {{name}} et la supprimons.",
+    "access": {
+      "read": "Lecture seule",
+      "write": "Lecture et modification"
+    },
+    "rules": {
+      "read": "Lit, sans demander",
+      "write": "Modifie, selon votre mode d’approbation",
+      "guarded": "Demande toujours d’abord"
+    },
+    "asksReviewed": "La lecture se fait sans demander. Les modifications suivent votre mode d’approbation. Envoyer, partager et supprimer demandent toujours, même en Pilote automatique.",
+    "scopeLevels": "Lecture seule, ou modifications aussi. Vous pouvez changer à tout moment.",
+    "readOnlyNow": "Lecture seule : les agents ne peuvent rien modifier.",
+    "signedInAs": "Connecté en tant que",
+    "accessLabel": "Accès",
+    "toolsLater": "La liste complète vient du service une fois connecté. Par exemple :",
+    "includedDocs": "D’après la documentation du service. La liste exacte arrive à la connexion.",
+    "showMore": "Afficher plus",
+    "plainRules": {
+      "read": "Lit",
+      "write": "Modifie"
+    },
+    "notYet": "Pas encore disponible",
+    "accessSignIn": "Ce changement rouvre la connexion à {{name}}.",
+    "nothingRead": "{{name}} ne signale aucun outil en lecture seule, il ne reste donc rien. Choisissez lecture et modification pour l’utiliser."
   },
   "kindTabs": {
     "label": "Type"
@@ -676,5 +731,31 @@
     "dropHint": "Déposez des fichiers sur un dossier (ou n’importe où pour la racine), ou utilisez le bouton d’import.",
     "creating": "Création…",
     "create": "Créer la compétence"
+  },
+  "connectorSections": {
+    "popular": "Les plus populaires",
+    "featured": "Nouveautés à découvrir",
+    "mail": "E-mail, agenda et réunions",
+    "work": "Travail et notes",
+    "dev": "Outils de développement",
+    "data": "Données et recherche",
+    "creative": "Studio créatif",
+    "business": "Entreprise et paiements"
+  },
+  "connect": {
+    "title": "Connecter {{name}}",
+    "description": "Vos agents travaillent dans {{name}} en votre nom. Vous choisissez quoi autoriser sur sa propre page.",
+    "asks": "Les agents demandent avant de l’utiliser, selon votre mode d’approbation.",
+    "encrypted": "Votre connexion est chiffrée. Aucun agent ni modèle ne la voit.",
+    "disconnect": "Déconnectez-le quand vous voulez.",
+    "continueTo": "Continuer vers {{name}}",
+    "descriptionLevels": "Vos agents travaillent dans {{name}} en votre nom. Choisissez ce qu’ils peuvent faire.",
+    "accessTitle": "Que peuvent faire vos agents ?",
+    "accessText": {
+      "read": "Ils consultent, sans rien modifier.",
+      "write": "Ils peuvent aussi modifier pour vous."
+    },
+    "asksReviewed": "La lecture ne demande jamais. Envoyer, partager et supprimer demandent toujours.",
+    "readByService": "« Lecture seule » ne garde que les outils que {{name}} signale comme de lecture."
   }
 }

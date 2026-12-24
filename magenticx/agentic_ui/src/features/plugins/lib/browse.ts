@@ -1,8 +1,10 @@
 import type {
   CatalogueSkill,
+  ConnectorGroup,
   McpCatalogueEntry,
   McpServer,
   PluginsFilter,
+  PluginsGroup,
   PluginsKind,
   PluginsNeed,
   PluginsSection,
@@ -11,7 +13,16 @@ import type {
   UserSkill,
 } from "@/shared/lib/types";
 import { i18n } from "@/shared/lib/i18n";
-import { FEATURED_SERVERS, PLUGINS_GROUPS, SKILL_SECTIONS, groupOf } from "./groups";
+import { isConnector, isConnectorEntry } from "@/shared/lib/connectors";
+import {
+  CONNECTOR_GROUPS,
+  FEATURED_CONNECTORS,
+  FEATURED_SERVERS,
+  PLUGINS_GROUPS,
+  POPULAR_CONNECTORS,
+  SKILL_SECTIONS,
+  groupOf,
+} from "./groups";
 import { categoryLabel } from "./mcpServers";
 import { SHOW_PARAM } from "./routes";
 import { isPluginsShow } from "./showStorage";
@@ -91,7 +102,9 @@ export const NEED_OPTIONS: readonly { id: PluginsNeed | "any" }[] = [
 const KINDS = new Set<string>(KIND_TABS.map((tab) => tab.id));
 const NEEDS = new Set<string>(["free", "key", "sign_in"]);
 const SECTIONS = new Set<string>([
+  "popular",
   "featured",
+  ...CONNECTOR_GROUPS.map((group) => group.id),
   ...PLUGINS_GROUPS.map((group) => group.id),
   ...SKILL_SECTIONS.map((section) => section.id),
 ]);
@@ -140,6 +153,25 @@ export const writeFilter = (
 /** How many Filter-menu choices are on. */
 export const filterCount = (filter: PluginsFilter): number =>
   (filter.need !== "any" ? 1 : 0) + (filter.show !== "all" ? 1 : 0);
+
+/**
+ * The catalogue entries of a kind tab. A service signed in to with the user's
+ * account is a connector and never also an MCP server: it is the same server,
+ * so listing it twice would offer the same tools twice (plan 53). One that
+ * can't be connected here yet is not listed: `laterEntries` names it.
+ */
+export const entriesOfKind = (entries: readonly McpCatalogueEntry[], kind: PluginsKind): McpCatalogueEntry[] =>
+  kind === "skill" ? [] : entries.filter(
+        (entry) => isConnectorEntry(entry) === (kind === "connector") && (entry.available || entry.added),
+      );
+
+/** The connectors that can't be connected here yet: the tab's last line, each opening its page. */
+export const laterEntries = (entries: readonly McpCatalogueEntry[]): McpCatalogueEntry[] =>
+  entries.filter((entry) => isConnectorEntry(entry) && !entry.available && !entry.added);
+
+/** The user's servers of a kind tab, split the same way. */
+export const serversOfKind = (servers: readonly McpServer[], kind: PluginsKind): McpServer[] =>
+  kind === "skill" ? [] : servers.filter((server) => isConnector(server) === (kind === "connector"));
 
 /** What adding a catalogue server asks for: an OAuth sign-in, a required key, or nothing (an optional key is free). */
 export const entryNeed = (entry: McpCatalogueEntry): PluginsNeed =>
@@ -208,28 +240,42 @@ export const filterMySkills = (
 export const ownSkills = (skills: readonly UserSkill[]): UserSkill[] =>
   skills.filter((skill) => skill.type === "custom");
 
-/** One Browse section of MCP servers: its id, its title and its servers. */
-export type McpSection = { id: PluginsSection; title: string; entries: McpCatalogueEntry[] };
+type McpSectionId = "featured" | PluginsGroup;
+type ConnectorSectionId = "popular" | "featured" | ConnectorGroup;
+
+/** One section of MCP servers or connectors: its id and its servers. */
+export type McpSection = { id: McpSectionId | ConnectorSectionId; entries: McpCatalogueEntry[] };
 
 /** The MCP tab's sections, in order: "New & noteworthy", then each group that has servers. */
 export const mcpSections = (entries: readonly McpCatalogueEntry[]): McpSection[] => {
   const featured = FEATURED_SERVERS.flatMap((id) => entries.filter((entry) => entry.id === id));
   return [
-    { id: "featured" as const, title: i18n.t("plugins:groups.featured"), entries: featured },
+    { id: "featured" as const, entries: featured },
     ...PLUGINS_GROUPS.map((group) => ({
       id: group.id,
-      title: i18n.t(`plugins:groups.${group.id}`),
       entries: entries.filter((entry) => groupOf(entry.category) === group.id),
     })),
   ].filter((section) => section.entries.length > 0);
 };
 
-/** A section's title (for the heading and the page row's label). */
-export const sectionTitle = (section: PluginsSection): string => {
-  if (section === "featured") return i18n.t("plugins:groups.featured");
-  const group = PLUGINS_GROUPS.find((item) => item.id === section);
-  return group ? i18n.t(`plugins:groups.${group.id}`) : section;
+/** The Connectors tab's sections, in order: the two shelves, then each group that has connectors. */
+export const connectorSections = (entries: readonly McpCatalogueEntry[]): McpSection[] => {
+  const shelf = (ids: readonly string[]) => ids.flatMap((id) => entries.filter((entry) => entry.id === id));
+  return [
+    { id: "popular" as const, entries: shelf(POPULAR_CONNECTORS) },
+    { id: "featured" as const, entries: shelf(FEATURED_CONNECTORS) },
+    ...CONNECTOR_GROUPS.map((group) => ({
+      id: group.id,
+      entries: entries.filter((entry) => group.categories.includes(entry.category)),
+    })),
+  ].filter((section) => section.entries.length > 0);
 };
+
+/** A section's title on its tab, in the language on screen. */
+export const sectionTitle = (kind: PluginsKind, section: PluginsSection): string =>
+  kind === "connector"
+    ? i18n.t(`plugins:connectorSections.${section as ConnectorSectionId}`)
+    : i18n.t(`plugins:groups.${section as McpSectionId}`);
 
 /** A Skills-tab section's title, or null for an id that is not one. */
 export const skillSectionTitle = (section: string | null): string | null =>
@@ -259,8 +305,8 @@ export type FilterCounts = {
 /** The Filter menu's counts on a kind tab, for the search and the filter as they are. */
 export const filterCounts = ({
   kind,
-  catalogue,
-  servers,
+  catalogue: allEntries,
+  servers: allServers,
   mySkills,
   query,
   filter,
@@ -272,7 +318,9 @@ export const filterCounts = ({
   query: string;
   filter: PluginsFilter;
 }): FilterCounts => {
-  if (kind === "mcp") {
+  if (kind !== "skill") {
+    const catalogue = entriesOfKind(allEntries, kind);
+    const servers = serversOfKind(allServers, kind);
     const count = (show: PluginsShow, need: PluginsNeed | "any"): number =>
       show === "installed"
         ? filterServers(servers, catalogue, query, need).length
@@ -282,7 +330,7 @@ export const filterCounts = ({
   }
   return {
     show: (show) =>
-      kind === "skill" && show === "installed" ? filterMySkills(mySkills, query, filter.need).length : undefined,
+      show === "installed" ? filterMySkills(mySkills, query, filter.need).length : undefined,
     need: () => undefined,
   };
 };

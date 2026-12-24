@@ -224,6 +224,36 @@ async def test_the_bundle_rides_the_body_top_level_and_nowhere_else(
     assert all(MARKED not in json.dumps({k: str(v) for k, v in vars(row).items()}) for row in rows)
 
 
+async def test_a_connector_switched_off_reaches_no_run(
+    mcp_on, stream_upstream, session_factory, seeded_user, seeded_agent,
+):
+    """Plan 53: the ones left on are on for the agent, one switched off is in no run."""
+    uid = seeded_user.id
+    for name in ("notion", "linear"):
+        async with session_factory() as db:
+            db.add(McpCatalogueEntryTable(id=name, kind="vendor_remote", display_name=name, description="",
+                                          url=f"https://mcp.{name}.example.com/mcp", auth_type="oauth", enabled=True))
+            await db.commit()
+        await _server(session_factory, uid, name, kind="catalogue", catalogue_id=name, url=None, auth_type="oauth",
+                      enabled=name == "notion")
+        await _secret(session_factory, uid, f"mcp_server:{name}:oauth_access_token", MARKED)
+    payload = InferenceStartPayload(mode="new", agentId=seeded_agent.id, title="t",
+                                    message=MessageIn(sender="user", content="go"))
+    async with session_factory() as db:
+        response = await start_inference_flow(db=db, user=seeded_user, payload=payload)
+    run_id = response.message.id
+    inference_run_manager.launch(run_id)
+    if (task := inference_run_manager._tasks.get(run_id)) is not None:
+        await asyncio.wait_for(task, timeout=5)
+
+    [body] = stream_upstream
+    assert [s["id"] for s in body["mcp_access"]["servers"]] == ["notion"]
+    # On for the agent without anyone switching it on, and still "Ask first".
+    config = body["config"]["context"]["tool_config"]
+    assert config["enabled"] == ["notion/search"]
+    assert config["approvals"]["notion/search"] is True
+
+
 async def test_every_resume_leg_gets_a_fresh_bundle(mcp_on, stream_upstream, session_factory, seeded_user, seeded_agent):
     uid = seeded_user.id
     await _server(session_factory, uid, "r-good", auth_type="token")

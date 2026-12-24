@@ -7,6 +7,7 @@ from harness.middlewares.execute_stream import (
 from harness.middlewares.first_token import FirstTokenCallback
 from harness.middlewares.rate_limit import RetryOnRateLimitMiddleware
 from harness.middlewares.sources import SOURCES_KEY, SourcesMiddleware
+from harness.middlewares.stale_thinking import StaleThinkingMiddleware
 from harness.middlewares.steering import (
     INTERJECTION_DATA_KEY,
     INTERJECTION_SOURCE,
@@ -47,6 +48,7 @@ __all__ = [
     "FirstTokenCallback",
     "RetryOnRateLimitMiddleware",
     "SourcesMiddleware",
+    "StaleThinkingMiddleware",
     "SteeringMiddleware",
     "ToolErrorMiddleware",
     "ToolImagesMiddleware",

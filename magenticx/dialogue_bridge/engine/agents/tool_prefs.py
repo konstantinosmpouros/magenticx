@@ -89,16 +89,16 @@ async def _drop_if_empty(db: AsyncSession, row: UserAgentToolPrefTable) -> None:
 
 
 async def set_enabled(
-    db: AsyncSession, user_id: str, agent_slug: str, tool_key: str, *, enabled: bool, declared: bool
+    db: AsyncSession, user_id: str, agent_slug: str, tool_key: str, *, enabled: bool, default_on: bool
 ) -> None:
     """Record one MCP on/off choice, or clear it when it matches the default.
 
-    What the choice *means* depends on the tool's default: turning a declared
-    tool off is a stored override and turning it back on is the absence of one;
-    for an undeclared gateway tool it is the mirror image. Writing
+    What the choice *means* depends on the tool's default (:func:`on_by_default`):
+    turning off a tool that is on by default is a stored override and turning it
+    back on is the absence of one; for any other tool it is the mirror image. Writing
     back-to-default as a deleted row is what keeps the table proportional.
     """
-    wants_override = (not enabled) if declared else enabled
+    wants_override = (not enabled) if default_on else enabled
     if not wants_override:
         row = await _row_for(db, user_id, agent_slug, tool_key)
         if row is None:
@@ -107,7 +107,7 @@ async def set_enabled(
         await _drop_if_empty(db, row)
         return
 
-    state = STATE_DISABLED if declared else STATE_ENABLED
+    state = STATE_DISABLED if default_on else STATE_ENABLED
     row = await _row_for(db, user_id, agent_slug, tool_key)
     if row is None:
         db.add(
@@ -164,6 +164,11 @@ async def set_approval(
     await _drop_if_empty(db, row)
 
 
+def on_by_default(row: Dict[str, Any]) -> bool:
+    """Whether a tool is on before the user chooses: the agent declares it, or it is a connector's (plan 53)."""
+    return bool(row.get("onByDefault", False)) or bool(row.get("declared", True))
+
+
 def apply_to_rows(
     rows: List[Dict[str, Any]], disabled: Set[str], enabled: Set[str], approvals: Dict[str, bool]
 ) -> List[Dict[str, Any]]:
@@ -179,7 +184,7 @@ def apply_to_rows(
         is_builtin = row.get("kind") == "builtin"
         if is_builtin:
             row_enabled = True
-        elif row.get("declared", True):
+        elif on_by_default(row):
             row_enabled = key not in disabled
         else:
             row_enabled = key in enabled
@@ -203,6 +208,7 @@ __all__ = [
     "STATE_DISABLED",
     "STATE_ENABLED",
     "apply_to_rows",
+    "on_by_default",
     "read_config",
     "read_prefs",
     "set_approval",

@@ -295,6 +295,14 @@ class ProviderAdapter(ABC):
         """:meth:`build` with this provider's options applied (none by default: only Anthropic has any)."""
         return self.build(model, api_key, facts, **kwargs)
 
+    def stale_thinking_settings(self, current: Mapping[str, Any], exc: Exception) -> dict[str, Any] | None:
+        """The call settings that get past ``exc`` when it refuses the history's earlier thinking.
+
+        ``None`` for any other error, and for a provider whose thinking is not
+        tied to what came before it (the default).
+        """
+        return None
+
     def effort_settings(self, model: Any, current: Mapping[str, Any], effort: EffortLevel) -> dict[str, Any]:
         """The call settings that make ``model`` think at ``effort`` (the level is known to be listed)."""
         return {"reasoning_effort": effort}

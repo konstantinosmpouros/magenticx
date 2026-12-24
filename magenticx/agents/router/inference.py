@@ -226,7 +226,9 @@ async def stream_agent(
             # MCP is optional: one session per server of the run's bundle;
             # MCP off, or a server down, means a run without those tools,
             # never a failed run.
-            async with open_mcp_sessions(mcp_access, owner=_owner(context_data)) as mcp_tools:
+            async with open_mcp_sessions(
+                mcp_access, owner=_owner(context_data), can_ask=context_data.get("interactive", True) is not False
+            ) as mcp_tools:
                 agent_logger.info("mcp_tools_loaded", "Loaded live MCP tools for agent stream", context=request_context, live_tool_count=len(mcp_tools.entries), mcp_available=mcp_tools.available)
                 agent.attach_tools(mcp_tools.tools)
                 agent_logger.info("agent_tools_attached", "Agent tools attached for stream", context=request_context, attached_tool_count=len(getattr(agent, "tools_names", [])))
@@ -416,7 +418,9 @@ async def resume_agent(
     async def event_stream():
         try:
             agent_logger.info("agent_resume_started", "Agent resume execution started", context=request_context)
-            async with open_mcp_sessions(mcp_access, owner=_owner(context_data)) as mcp_tools:
+            async with open_mcp_sessions(
+                mcp_access, owner=_owner(context_data), can_ask=context_data.get("interactive", True) is not False
+            ) as mcp_tools:
                 agent.attach_tools(mcp_tools.tools)
                 async for chunk in agent.astream(payload={"messages": []}, command=resume_command):
                     yield chunk

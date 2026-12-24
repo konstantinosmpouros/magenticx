@@ -1550,6 +1550,8 @@ class McpCatalogueEntryTable(Base):
     tools_hint = Column(_nullable_jsonb(), nullable=True)
     #: Plan 51: curated ``[{name, description, read_only, destructive}]`` from the vendor's own docs.
     tools_preview = Column(_nullable_jsonb(), nullable=True)
+    #: Plan 53: a connector's reviewed profile (access levels, tool rules, sign-in); see engine.agents.connector_profiles.
+    connector = Column(_nullable_jsonb(), nullable=True)
     enabled = Column(Boolean, nullable=False, server_default=text("true"))
     web_search = Column(Boolean, nullable=False, server_default=text("false"))
     key_header = Column(String(64), nullable=True)

@@ -8,7 +8,7 @@ import { PREMIUM_MENU_CLASS } from "@/shared/ui/premium-modal-shell";
 import { Skeleton } from "@/shared/ui/skeleton";
 import type { AgentDraftSubAgent } from "@/shared/lib/types";
 import { ROOT_UID, fieldId } from "@/features/agents/lib/agentIssues";
-import { toolsTabGroups } from "@/features/agents/lib/toolGroups";
+import { isConnectorGroup, toolsTabGroups, type VisibleGroup } from "@/features/agents/lib/toolGroups";
 import { useToolGroupFilter } from "@/features/agents/hooks/useToolGroupFilter";
 import { useBuilder } from "../builderContext";
 import { EmptyNote, FieldIssues } from "./fields";
@@ -51,6 +51,38 @@ export function ToolsSection() {
   // The "Plugins" link inside a translated sentence (`<plugins>…</plugins>`).
   const pluginsTag = (
     <a href={mcp.pluginsHref} onClick={openPlugins} className="font-medium text-primary hover:underline focus-ring" />
+  );
+
+  // The user's connectors have a section of their own, below their MCP servers (plan 53).
+  const own = filter.shown.filter((group) => !isConnectorGroup(group));
+  const connected = filter.shown.filter(isConnectorGroup);
+  const ownCount = groups.filter((group) => !isConnectorGroup(group)).length;
+  const cards = (list: VisibleGroup[]) => (
+    <ul className="flex flex-col gap-2">
+      {list.map((group) => (
+        <ToolGroupCard
+          key={group.id}
+          group={group}
+          query={filter.query}
+          open={filter.isOpen(group)}
+          onToggleOpen={() => filter.toggleOpen(group.id)}
+          word="on"
+          rowLabel={(row) =>
+            row.on
+              ? t("tools.rowOnForAgent", { name: row.name })
+              : t("tools.rowOffForAgent", { name: row.name })
+          }
+          groupLabel={(state) =>
+            state === "on"
+              ? t("tools.switchAllOff", { name: group.name })
+              : t("tools.switchAllOn", { name: group.name })
+          }
+          onSetRows={mcp.setToolsOn}
+          pluginsHref={mcp.pluginsHref}
+          onOpenPlugins={openPlugins}
+        />
+      ))}
+    </ul>
   );
 
   return (
@@ -123,7 +155,7 @@ export function ToolsSection() {
       <section aria-label={t("tools.mcpServers")} className="flex flex-col gap-2">
         <Eyebrow
           title={t("tools.mcpServers")}
-          aside={groups.length ? t("tools.addedCount", { count: groups.length }) : null}
+          aside={ownCount ? t("tools.addedCount", { count: ownCount }) : null}
         />
         {mcp.loading ? (
           <div className="flex flex-col gap-2" aria-busy="true" aria-label={t("inspector.tools.loadingServers")}>
@@ -138,44 +170,30 @@ export function ToolsSection() {
               {t("inspector.tryAgain")}
             </button>
           </EmptyNote>
-        ) : !groups.length ? (
+        ) : !ownCount ? (
           <EmptyNote>
             <Trans t={t} i18nKey="tools.noServers" components={{ plugins: pluginsTag }} />
           </EmptyNote>
-        ) : !filter.shown.length ? (
+        ) : !own.length ? (
           <EmptyNote>
             {filter.query.trim()
               ? t("tools.noMatch", { query: filter.query.trim() })
               : t("tools.noFilterMatch")}
           </EmptyNote>
         ) : (
-          <ul className="flex flex-col gap-2">
-            {filter.shown.map((group) => (
-              <ToolGroupCard
-                key={group.id}
-                group={group}
-                query={filter.query}
-                open={filter.isOpen(group)}
-                onToggleOpen={() => filter.toggleOpen(group.id)}
-                word="on"
-                rowLabel={(row) =>
-                  row.on
-                    ? t("tools.rowOnForAgent", { name: row.name })
-                    : t("tools.rowOffForAgent", { name: row.name })
-                }
-                groupLabel={(state) =>
-                  state === "on"
-                    ? t("tools.switchAllOff", { name: group.name })
-                    : t("tools.switchAllOn", { name: group.name })
-                }
-                onSetRows={mcp.setToolsOn}
-                pluginsHref={mcp.pluginsHref}
-                onOpenPlugins={openPlugins}
-              />
-            ))}
-          </ul>
+          cards(own)
         )}
       </section>
+
+      {connected.length ? (
+        <section aria-label={t("tools.connectors")} className="flex flex-col gap-2">
+          <Eyebrow title={t("tools.connectors")} />
+          {cards(connected)}
+          <p className="px-1 text-xs leading-relaxed text-muted-foreground">
+            <Trans t={t} i18nKey="tools.connectorsNote" components={{ plugins: pluginsTag }} />
+          </p>
+        </section>
+      ) : null}
 
       {draft.tools.length ? (
         <DeclaredTools

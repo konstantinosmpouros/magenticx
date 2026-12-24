@@ -40,6 +40,7 @@ from core.database import McpCatalogueEntryTable, UserMcpServerTable
 from core.logging import get_logger, hash_identifier
 from core.settings import settings
 from engine.account import user_secrets
+from engine.agents import connector_profiles as profiles
 from engine.agents import mcp_oauth
 from engine.agents import mcp_registry as registry
 
@@ -59,6 +60,9 @@ class ServerAccess:
     tools_hash: str | None = None
     web_search: bool = False
     disabled_tools: list[str] = field(default_factory=list)
+    #: A reviewed connector's tools that run without asking, and those that always ask (plan 53).
+    read_tools: list[str] = field(default_factory=list)
+    guarded_tools: list[str] = field(default_factory=list)
 
     def __repr__(self) -> str:
         return f"ServerAccess(id={self.id!r}, kind={self.kind!r}, headers=<{len(self.headers)} hidden>)"
@@ -70,6 +74,9 @@ class ServerAccess:
             "transport": self.transport, "prefix": self.prefix,
             "headers": dict(self.headers), "tools_hash": self.tools_hash,
             "web_search": self.web_search, "disabled_tools": list(self.disabled_tools),
+            # Only when there are any: an agents service from before them refuses an unknown field.
+            **({"read_tools": list(self.read_tools)} if self.read_tools else {}),
+            **({"guarded_tools": list(self.guarded_tools)} if self.guarded_tools else {}),
         }
 
 
@@ -132,7 +139,9 @@ def web_search_of(row: UserMcpServerTable, entry: McpCatalogueEntryTable | None)
     return bool(row.web_search)
 
 
-async def build_bundle(db: AsyncSession, user_id: str, *, run_id: str | None = None) -> AccessBundle | None:
+async def build_bundle(
+    db: AsyncSession, user_id: str, *, run_id: str | None = None,
+) -> AccessBundle | None:
     """The run owner's MCP access bundle (see the module doc).
 
     ``None`` when MCP is off on this bridge (no egress proxy): the run then
@@ -163,6 +172,9 @@ async def build_bundle(db: AsyncSession, user_id: str, *, run_id: str | None = N
                            server_ref=server_ref, reason=exc.code,
                            run_ref=hash_identifier(run_id) if run_id else None)
             continue
+        names = [str(tool["name"]) for tool in registry.approved_tools(row)]
+        withheld = profiles.withheld_tools(row, entry, registry.approved_tools(row))
+        profile = profiles.profile_of(entry)
         bundle.servers.append(ServerAccess(
             id=row.server_id,
             kind=row.kind,
@@ -172,7 +184,9 @@ async def build_bundle(db: AsyncSession, user_id: str, *, run_id: str | None = N
             headers=headers,
             tools_hash=row.tools_hash,
             web_search=web_search_of(row, entry),
-            disabled_tools=registry.disabled_tools(row),
+            disabled_tools=sorted(withheld.union(registry.disabled_tools(row))),
+            read_tools=[name for name in names if profile and profile.rule(name) == profiles.RULE_READ],
+            guarded_tools=[name for name in names if profile and profile.rule(name) == profiles.RULE_GUARDED],
         ))
     # A refresh at run start saved new tokens (or marked a server to reconnect).
     await db.commit()
@@ -205,6 +219,19 @@ async def user_server_tool_keys(db: AsyncSession, user_id: str) -> dict[str, lis
     return out
 
 
+async def ask_first_tool_keys(db: AsyncSession, user_id: str) -> dict[str, list[str]]:
+    """:func:`user_server_tool_keys` without the reads of a reviewed connector: "Ask first" is off for those."""
+    entries = await registry.catalogue(db)
+    out: dict[str, list[str]] = {}
+    for row in await registry.user_rows(db, user_id):
+        profile = profiles.profile_of(entries.get(row.catalogue_id or "")) if row.catalogue_id else None
+        out[row.server_id] = [
+            f"{row.server_id}/{tool['name']}" for tool in registry.approved_tools(row)
+            if profile is None or profile.rule(str(tool["name"])) != profiles.RULE_READ
+        ]
+    return out
+
+
 def default_ask_first(tool_config: dict[str, Any], user_tool_keys: dict[str, list[str]]) -> dict[str, Any]:
     """``tool_config`` with "Ask first" on for every user-server tool the user has not chosen for.
 
@@ -223,6 +250,7 @@ __all__ = [
     "AccessBundle",
     "CredentialsMissing",
     "ServerAccess",
+    "ask_first_tool_keys",
     "build_bundle",
     "default_ask_first",
     "has_web_search_server",

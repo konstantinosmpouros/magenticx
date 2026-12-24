@@ -4,7 +4,7 @@ import { Trans, useTranslation } from "react-i18next";
 
 import type { AgentToolRow, McpServer } from "@/shared/lib/types";
 import { Skeleton } from "@/shared/ui/skeleton";
-import { agentToolGroups, sourceBusyKey } from "@/features/agents/lib/toolGroups";
+import { agentToolGroups, isConnectorGroup, sourceBusyKey, type VisibleGroup } from "@/features/agents/lib/toolGroups";
 import { useToolGroupFilter } from "@/features/agents/hooks/useToolGroupFilter";
 import { EmptyNote } from "@/features/agents/components/builder/inspector/fields";
 import {
@@ -23,7 +23,9 @@ import { ToolsSearchBar } from "@/features/agents/components/tools/ToolsFilter";
  * 46 on", a switch for the whole server — one batch request — and an arrow that
  * opens its tools), then any server only the agent's definition names. A server
  * that is off, needs a sign-in or a key, or can't be reached says so, links to
- * Plugins and can't be switched. Search and filter A sit in one bar. The
+ * Plugins and can't be switched. The user's connectors follow in
+ * a section of their own, with the tools their own page leaves on: on for
+ * every agent until switched off here for this one (plan 53). Search and filter A sit in one bar. The
  * built-ins are always on, so they are one folded card for reference. Every
  * switch applies at once (`useAgentTools`); the one being saved goes busy.
  */
@@ -84,6 +86,45 @@ export function ToolList({
     <span />
   );
 
+  // The user's connectors have a section of their own, below their MCP servers (plan 53).
+  const own = filter.shown.filter((group) => !isConnectorGroup(group));
+  const connected = filter.shown.filter(isConnectorGroup);
+  const ownCount = groups.filter((group) => !isConnectorGroup(group)).length;
+  const cards = (list: VisibleGroup[]) => (
+    <ul className="flex flex-col gap-2">
+      {list.map((group) => (
+        <ToolGroupCard
+          key={group.id}
+          group={group}
+          query={filter.query}
+          open={filter.isOpen(group)}
+          onToggleOpen={() => filter.toggleOpen(group.id)}
+          word="on"
+          rowLabel={(row) =>
+            row.on
+              ? t("tools.rowOnForAgent", { name: row.name })
+              : t("tools.rowOffForAgent", { name: row.name })
+          }
+          groupLabel={(state) =>
+            state === "on"
+              ? t("tools.switchAllOff", { name: group.name })
+              : t("tools.switchAllOn", { name: group.name })
+          }
+          onSetRows={setRow}
+          onSetGroup={setGroup(group.id)}
+          busyRowKey={togglingKey}
+          busy={togglingKey === sourceBusyKey(group.id)}
+          pluginsHref={pluginsHref}
+          onOpenPlugins={(event) => {
+            if (!pluginsHref) return;
+            event.preventDefault();
+            navigate(pluginsHref);
+          }}
+        />
+      ))}
+    </ul>
+  );
+
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-4">
       <div>
@@ -116,9 +157,9 @@ export function ToolList({
       <section aria-label={t("tools.mcpServers")} className="flex flex-col gap-2">
         <Eyebrow
           title={t("tools.mcpServers")}
-          aside={groups.length ? t("tools.addedCount", { count: groups.length }) : null}
+          aside={ownCount ? t("tools.addedCount", { count: ownCount }) : null}
         />
-        {!groups.length ? (
+        {!ownCount ? (
           <EmptyNote>
             <Trans
               t={t}
@@ -126,47 +167,26 @@ export function ToolList({
               components={{ plugins: pluginsTag }}
             />
           </EmptyNote>
-        ) : !filter.shown.length ? (
+        ) : !own.length ? (
           <EmptyNote>
             {filter.query.trim()
               ? t("tools.noMatch", { query: filter.query.trim() })
               : t("tools.noFilterMatch")}
           </EmptyNote>
         ) : (
-          <ul className="flex flex-col gap-2">
-            {filter.shown.map((group) => (
-              <ToolGroupCard
-                key={group.id}
-                group={group}
-                query={filter.query}
-                open={filter.isOpen(group)}
-                onToggleOpen={() => filter.toggleOpen(group.id)}
-                word="on"
-                rowLabel={(row) =>
-                  row.on
-                    ? t("tools.rowOnForAgent", { name: row.name })
-                    : t("tools.rowOffForAgent", { name: row.name })
-                }
-                groupLabel={(state) =>
-                  state === "on"
-                    ? t("tools.switchAllOff", { name: group.name })
-                    : t("tools.switchAllOn", { name: group.name })
-                }
-                onSetRows={setRow}
-                onSetGroup={setGroup(group.id)}
-                busyRowKey={togglingKey}
-                busy={togglingKey === sourceBusyKey(group.id)}
-                pluginsHref={pluginsHref}
-                onOpenPlugins={(event) => {
-                  if (!pluginsHref) return;
-                  event.preventDefault();
-                  navigate(pluginsHref);
-                }}
-              />
-            ))}
-          </ul>
+          cards(own)
         )}
       </section>
+
+      {connected.length ? (
+        <section aria-label={t("tools.connectors")} className="flex flex-col gap-2">
+          <Eyebrow title={t("tools.connectors")} />
+          {cards(connected)}
+          <p className="px-1 text-xs leading-relaxed text-muted-foreground">
+            <Trans t={t} i18nKey="tools.connectorsNote" components={{ plugins: pluginsTag }} />
+          </p>
+        </section>
+      ) : null}
 
       {builtins.length ? (
         <section aria-label={t("approvals.builtInTools")} className="flex flex-col gap-2">

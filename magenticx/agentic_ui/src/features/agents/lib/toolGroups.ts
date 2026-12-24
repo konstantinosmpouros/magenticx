@@ -7,6 +7,7 @@
  * `approvalRows`; the agent page's Tools from its live tool rows, its
  * Approvals from `gateRowsFromTools`. The agent page draws the same cards.
  */
+import { isConnector } from "@/shared/lib/connectors";
 import type { AgentToolRow, McpServer } from "@/shared/lib/types";
 import { serverHost } from "@/shared/lib/mcpStatus";
 import type { ApprovalRow } from "./agentApprovals";
@@ -215,6 +216,9 @@ export const gateTabGroups = (rows: GateRow[], servers: McpServer[], t: AgentsT 
     servers,
     t,
   );
+
+/** Whether a card is a connector's: an account the user signed in to, not a server they added (plan 53). */
+export const isConnectorGroup = (group: ToolGroup): boolean => Boolean(group.server && isConnector(group.server));
 
 /**
  * The agent page's Tools cards: every MCP server the user has, in their

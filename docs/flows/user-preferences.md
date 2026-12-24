@@ -242,7 +242,8 @@ The tools of a server the user added themselves — a vendor catalogue server (G
 | --- | --- |
 | `key` | `<server_id>/<tool name>` (e.g. `r-my-tools/search`, `notion/search`) |
 | `declared` | always `false`: an agent definition may never name a user's own server (a declared `r-…` key is rejected at save), so these tools are **off on every agent** until the user switches them on |
-| `enabled` | `false` in the row; the user's choice in `user_agent_tool_prefs` applies over it like any MCP tool |
+| `onByDefault` | `true` for a connector's tools ([connectors.md](connectors.md)): on for every agent until switched off, so here it is the *off* that is stored |
+| `enabled` | `onByDefault`'s value in the row; the user's choice in `user_agent_tool_prefs` applies over it like any MCP tool |
 | `approval` | `true`: **Ask first** is on by default |
 | `category` | from the server's `readOnlyHint` / `destructiveHint` (no hint: `destructive`), for display only — no approval mode relaxes on it |
 | `approvalLocked` | `false`: an ordinary switch the user can turn off, whether or not the server is marked Trusted (trust plays no part in approvals). The only locked gates left are `execute` (on) and the UX tools (off) |
@@ -252,7 +253,7 @@ The tools of a server the user added themselves — a vendor catalogue server (G
 
 Only enabled servers contribute rows; a switched-off server's tools disappear from every agent until it is switched on again.
 
-**Ask first by default, at run time.** The agents gate only the keys `tool_config.approvals` names, so the bridge writes the default into the run: `default_ask_first` (`engine/agents/mcp_access.py`) sets `approvals[key] = true` for every approved tool key of the user's non-built-in servers that has no explicit choice. An explicit choice either way wins. These switches count only in "Ask for selected tools": in "Ask before changes" every MCP tool asks whatever its switch says, in Autopilot none does (`ApprovalPolicy.decide`).
+**Ask first by default, at run time.** The agents gate only the keys `tool_config.approvals` names, so the bridge writes the default into the run: `default_ask_first` (`engine/agents/mcp_access.py`) sets `approvals[key] = true` for every approved tool key of the user's non-built-in servers that has no explicit choice. An explicit choice either way wins. These switches count only in "Ask for selected tools": in "Ask before changes" every MCP tool asks whatever its switch says, in Autopilot none does (`ApprovalPolicy.decide`). A reviewed connector's reads get no such default (`ask_first_tool_keys`), and its guarded tools ask whatever the switch says.
 
 **Removing a server** deletes its `<server_id>/…` rows from `user_agent_tool_prefs` (not the built-in server's, which are kept for when it is added back), its stored keys and OAuth tokens. Migration `0058` deleted every `arxiv/…` pref when arXiv was dropped.
 

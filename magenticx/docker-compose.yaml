@@ -248,6 +248,9 @@ services:
       - SESSION_TOKEN_SECRET_WRAPPED=${SESSION_TOKEN_SECRET_WRAPPED:-}
       - LOG_REDACTION_SECRET_WRAPPED=${LOG_REDACTION_SECRET_WRAPPED:-}
       - MCP_GATEWAY_URL=http://mcp_gateway:4750
+      # Our own apps at the providers that need one (.env § Connectors); an empty
+      # id leaves that provider's connectors under "Coming later".
+      - 'MCP_OAUTH_CLIENTS={"google":{"client_id":"${GOOGLE_CLIENT_ID:-}","client_secret":"${GOOGLE_CLIENT_SECRET:-}"},"slack":{"client_id":"${SLACK_CLIENT_ID:-}","client_secret":"${SLACK_CLIENT_SECRET:-}"}}'
     depends_on:
       agents:
         condition: service_started

@@ -303,7 +303,9 @@
     "addRemove": "Server fügst du unter <plugins>Plugins</plugins> hinzu oder entfernst sie dort.",
     "offInPlugins": "In Plugins aus",
     "unavailable": "Nicht verfügbar",
-    "declaredNotInstalled": "{{on}} von {{total}} an · nicht in deinen Plugins, dieser Agent führt es auf"
+    "declaredNotInstalled": "{{on}} von {{total}} an · nicht in deinen Plugins, dieser Agent führt es auf",
+    "connectors": "Konnektoren",
+    "connectorsNote": "Schalte hier ein Tool nur für diesen Agent aus. Was unter <plugins>Plugins</plugins> oder im +-Menü eines Chats aus ist, ist für alle Agents aus."
   },
   "tryIt": {
     "errors": {
