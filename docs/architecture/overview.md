@@ -476,7 +476,7 @@ The ones that shape the deployment; every variable is in [configuration.md](conf
 | `MCP_GATEWAY_URL` | agents, dialogue_bridge | The `mcp_gateway` egress proxy, `http://mcp_gateway:4750` in both composes; empty = MCP off (no MCP connection at all) |
 | `MCP_CONNECT_TIMEOUT_SECONDS` / `MCP_READ_TIMEOUT_SECONDS` | agents | Per-server session deadline for connect + handshake + tool listing (default 10) and one MCP response (default 300); a server past it costs only its tools |
 | `USER_SECRETS_KMS_KEY_ID` / `USER_SECRETS_KMS_KEY_VERSION` | dialogue_bridge | The KMS key of the per-user secrets store (`DenisUserSecretsKey`) and its version label; unset = secrets fail closed — see [secrets](secrets.md) |
-| `MCP_OAUTH_CLIENTS(_FILE)` | dialogue_bridge | Our own Google and Slack OAuth apps for the connectors (locally built from `GOOGLE_CLIENT_*` / `SLACK_CLIENT_*` in `.env`; not set on Dennis yet) — see [connectors](../flows/connectors.md) |
+| `MCP_OAUTH_CLIENTS(_FILE)` | dialogue_bridge | Our own Google and Slack OAuth apps for the connectors (locally built from `GOOGLE_CLIENT_*` / `SLACK_CLIENT_*` in `.env`; on Dennis the Swarm secret `magenticx_mcp_oauth_clients`, Google only) — see [connectors](../flows/connectors.md) |
 | `MCP_*` (registry, OAuth, sweep, rate limits) | dialogue_bridge | Per-user MCP servers — see [configuration](configuration.md) |
 | `SANDBOX_EXECUTION_ENABLED` / `SANDBOX_RUNNER_URL` | agents | `execute` exists only when the flag is true **and** the URL is set. Dennis: `true` + `https://sandbox_runner:8090`; locally the compose sets the flag `true` and the URL is empty unless `.env` sets it |
 | `SANDBOX_RUNNER_TIMEOUT_SECONDS` | agents | Read timeout for one `execute` call (default 330, above the runner's 300 s wall clock) |

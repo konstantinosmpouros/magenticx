@@ -441,6 +441,8 @@ services:
       - USER_SECRETS_KMS_KEY_VERSION=ocid1.keyversion.oc1.uk-london-1.ervlqqtqaaalk.bwignmg5cnaaa.abwgiljs4f7qwe4bth6gdntbzejb4opkmecks2piwgmumwdjn4uqsleolabq
       # MCP test connection and OAuth (plan 46) go out through the egress proxy
       # only (mcp_net); bridge_egress stays for Entra and KMS.
+      # Gmail, Google Drive and Google Calendar (connectors): our own Google app.
+      - MCP_OAUTH_CLIENTS_FILE=/run/secrets/mcp_oauth_clients
       - MCP_GATEWAY_URL=http://mcp_gateway:4750
     secrets:
       - trusted_proxy_secret
@@ -449,6 +451,7 @@ services:
       - bridge_db_password
       - entra_client_secret
       - oracle_client_secret
+      - mcp_oauth_clients
       - oci_signer_key
     depends_on:
       - agents
@@ -659,6 +662,11 @@ secrets:
   oracle_client_secret:
     external: true
     name: magenticx_oracle_client_secret
+  # Our own OAuth apps for the connectors that need one (Google today; Slack goes in the same JSON):
+  # {"google":{"client_id":"…","client_secret":"…"}}. Create it in Portainer BEFORE the release that adds it.
+  mcp_oauth_clients:
+    external: true
+    name: magenticx_mcp_oauth_clients
   # API key of the OCI principal allowed only to `use keys` on the one signing
   # key, and only from Dennis (IAM network source). Plan 29 Phase B0.
   oci_signer_key:
