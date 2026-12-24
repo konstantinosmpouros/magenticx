@@ -1,32 +1,48 @@
-# Run the bridge on Azure Key Vault instead of the local file keys: session
-# tokens signed in Key Vault, parked tokens and per-user secrets wrapped by it,
-# and SESSION_TOKEN_SECRET unwrapped from it at boot. Run azure_kv.py first.
+# Run the whole app on Azure Key Vault instead of the local file keys: session
+# tokens signed in the vault, parked tokens and per-user secrets wrapped by it,
+# and every service's own keys unwrapped from it at boot. Run azure_kv.py first.
 #
 #   docker-compose -p magenticx --env-file magenticx/.env --env-file dev/cloud/.local/azure.env \
 #     -f magenticx/docker-compose.yaml -f dev/cloud/docker-compose.azure-kv.yaml \
-#     up -d --no-deps dialogue_bridge
+#     up -d --no-deps rag_service agents dialogue_bridge
 #
-# The second --env-file brings AZURE_SESSION_TOKEN_SECRET_WRAPPED. It cannot come
-# through env_file: the base compose sets SESSION_TOKEN_SECRET_WRAPPED from
-# magenticx/.env (the file backend's value), and `environment` beats `env_file`.
+# The second --env-file brings the AZURE_*_WRAPPED values. They cannot come
+# through env_file: the base compose sets the same names from magenticx/.env (the
+# file backend's values), and `environment` beats `env_file`.
 #
 # While it runs, the provider keys saved under the file backend do not open
 # (they were wrapped by KMS_DEV_KEY); drop this file and they work again.
+
+# One Entra application for everything: people's sign-in and the vault.
+x-azure-kv: &azure-kv
+  KMS_BACKEND: azure
+  AZURE_TENANT_ID: ${ENTRA_TENANT_ID:-}
+  AZURE_CLIENT_ID: ${ENTRA_CLIENT_ID:-}
+  AZURE_CLIENT_SECRET: ${ENTRA_CLIENT_SECRET:-}
+  # The one key all three services share.
+  LOG_REDACTION_SECRET_KMS_KEY_ID: ${AZURE_LOG_REDACTION_KEY_ID:-}
+  LOG_REDACTION_SECRET_WRAPPED: ${AZURE_LOG_REDACTION_SECRET_WRAPPED:?run dev/cloud/azure_kv.py and pass its azure.env with --env-file}
+
 services:
+  rag_service:
+    environment:
+      <<: *azure-kv
+
+  agents:
+    environment:
+      <<: *azure-kv
+      ASYNC_TASKS_LAUNCH_SECRET_KMS_KEY_ID: ${AZURE_AGENT_RUNTIME_KEY_ID:-}
+      ASYNC_TASKS_LAUNCH_SECRET_WRAPPED: ${AZURE_ASYNC_TASKS_LAUNCH_SECRET_WRAPPED:-}
+
   dialogue_bridge:
     environment:
-      - SESSION_SIGNING_BACKEND=azure
-      - SESSION_SIGNING_KEYS=100:${AZURE_SIGNING_KEY_ID:-}
-      - SESSION_SIGNING_PUBLIC_KEYS_DIR=/run/azure/signing_keys
-      - AZURE_TENANT_ID=${AZURE_TENANT_ID:-}
-      - AZURE_CLIENT_ID=${AZURE_CLIENT_ID:-}
-      - AZURE_CLIENT_SECRET=${AZURE_CLIENT_SECRET:-}
-      - KMS_BACKEND=azure
-      - PARKED_TOKEN_KMS_KEY_ID=${AZURE_WRAP_KEY_ID:-}
-      - USER_SECRETS_KMS_KEY_ID=${AZURE_WRAP_KEY_ID:-}
-      - SESSION_TOKEN_SECRET_KMS_KEY_ID=${AZURE_WRAP_KEY_ID:-}
-      - SESSION_TOKEN_SECRET_WRAPPED=${AZURE_SESSION_TOKEN_SECRET_WRAPPED:?run dev/cloud/azure_kv.py and pass its azure.env with --env-file}
-      # Shared with agents and rag_service, which stay on the file backend here.
-      - LOG_REDACTION_SECRET_WRAPPED=
+      <<: *azure-kv
+      SESSION_SIGNING_BACKEND: azure
+      SESSION_SIGNING_KEYS: 100:${AZURE_SIGNING_KEY_ID:-}
+      SESSION_SIGNING_PUBLIC_KEYS_DIR: /run/azure/signing_keys
+      PARKED_TOKEN_KMS_KEY_ID: ${AZURE_BRIDGE_KEY_ID:-}
+      USER_SECRETS_KMS_KEY_ID: ${AZURE_USER_SECRETS_KEY_ID:-}
+      SESSION_TOKEN_SECRET_KMS_KEY_ID: ${AZURE_BRIDGE_KEY_ID:-}
+      SESSION_TOKEN_SECRET_WRAPPED: ${AZURE_SESSION_TOKEN_SECRET_WRAPPED:-}
     volumes:
       - ../dev/cloud/.local:/run/azure:ro

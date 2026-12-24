@@ -85,46 +85,54 @@ IDENTITY_PROVIDERS=entra,oracle,google,aws docker-compose -p magenticx \
 
 ## Azure Key Vault
 
-Needs an Azure subscription in your Entra tenant (a few cents of operations).
+Needs an Azure subscription in your Entra tenant. There is one vault and one Entra application,
+the same one people sign in with: no separate dev copies.
 
-1. Portal → **Key vaults** → *Create*: Standard tier, permission model **Azure RBAC**. Give
-   yourself **Key Vault Crypto Officer** on it (to create keys).
-2. **Keys** → *Generate*: `magenticx-session-signing` (RSA 2048) and `magenticx-bridge`
-   (RSA 2048). Open each key's current version and copy its **Key Identifier** (the URL that
+1. Portal → **Key vaults** → *Create*: permission model **Azure RBAC**, and under *Networking* only the
+   addresses that need it. Premium keeps the keys in an HSM ($1 a month for each key used in the
+   last 30 days); Standard costs cents. Give yourself **Key Vault Crypto Officer** on it (to create keys).
+2. **Keys** → *Generate*, RSA 2048: `magenticx-session-signing`, `magenticx-bridge`,
+   `magenticx-agent-runtime`, `magenticx-log-redaction` and `magenticx-user-secrets`. Open each key's current version and copy its **Key Identifier** (the URL that
    ends in the version).
-3. **Entra ID → App registrations** → *New*: `magenticx-kv-dev` → *Certificates & secrets* → a
-   client secret.
-4. The vault → **Access control (IAM)** → *Add role assignment* → **Key Vault Crypto User** →
-   `magenticx-kv-dev`.
-5. In `.env`:
+3. The vault → **Access control (IAM)** → *Add role assignment* → **Key Vault Crypto User** →
+   the sign-in application (`ENTRA_CLIENT_ID`).
+4. In `.env`, beside the `ENTRA_*` values that are already there:
 
    ```dotenv
-   AZURE_TENANT_ID=<tenant id>
-   AZURE_CLIENT_ID=<magenticx-kv-dev client id>
-   AZURE_CLIENT_SECRET=<its secret>
    AZURE_SIGNING_KEY_ID=https://<vault>.vault.azure.net/keys/magenticx-session-signing/<version>
-   AZURE_WRAP_KEY_ID=https://<vault>.vault.azure.net/keys/magenticx-bridge/<version>
+   AZURE_BRIDGE_KEY_ID=https://<vault>.vault.azure.net/keys/magenticx-bridge/<version>
+   AZURE_AGENT_RUNTIME_KEY_ID=https://<vault>.vault.azure.net/keys/magenticx-agent-runtime/<version>
+   AZURE_LOG_REDACTION_KEY_ID=https://<vault>.vault.azure.net/keys/magenticx-log-redaction/<version>
+   AZURE_USER_SECRETS_KEY_ID=https://<vault>.vault.azure.net/keys/magenticx-user-secrets/<version>
    ```
 
-6. Check the vault and write the local files (public key, wrapped session secret):
+5. Check the vault and write the local files (public key, wrapped boot keys):
 
    ```bash
    PYTHONPATH=magenticx/dialogue_bridge .venv/dialogue_bridge/Scripts/python dev/cloud/azure_kv.py
    ```
 
-7. Start the bridge on it; every login is then signed in the vault:
+6. Start the app on it; every login is then signed in the vault:
 
    ```bash
    docker-compose -p magenticx --env-file magenticx/.env --env-file dev/cloud/.local/azure.env \
      -f magenticx/docker-compose.yaml -f dev/cloud/docker-compose.azure-kv.yaml \
-     up -d --no-deps dialogue_bridge
+     up -d --no-deps rag_service agents dialogue_bridge
    ```
 
-   Both `--env-file` flags are needed: the second adds the vault-wrapped session secret,
+   Both `--env-file` flags are needed: the second adds the vault-wrapped boot keys,
    and naming any env file stops compose from reading `magenticx/.env` by itself.
 
-While the bridge runs on the vault, provider keys saved before do not open (they were wrapped
+While the app runs on the vault, provider keys saved before do not open (they were wrapped
 by `KMS_DEV_KEY`). Start it without the override and they work again.
+
+**One key service at a time.** The same holds between Oracle and Azure: the code runs on either by
+configuration, but what one wrapped the other cannot open. Moving a deployment that has data means
+wrapping its boot keys with the new vendor (`LANGGRAPH_AES_KEY` with the same value) and moving the
+stored user secrets once, which nothing does yet; without that people save their keys again.
+
+**Oracle KMS from a laptop** is refused by design: every policy there admits only Dennis' address
+(network source `DenisEgress`), and the principals' API keys live only on Dennis.
 
 ## Status
 
@@ -133,4 +141,4 @@ by `KMS_DEV_KEY`). Start it without the override and they work again.
 | Google | Set up here, not yet run end to end |
 | AWS Cognito | Set up here, not yet run end to end |
 | OCI Identity Domains | ✅ 2026-12-21: sign-in for two users, linking to a Microsoft account (Free domain *Default*, app `mAgenticX`). Email comes from UserInfo: the id_token has none |
-| Azure Key Vault | ✅ 2026-12-21: signing (sessions and refresh tokens, kid 100, RS256 verified with the vault's public key), boot unwrap of `SESSION_TOKEN_SECRET`, refresh, logout — Keycloak login on a Standard vault (North Europe; West Europe takes no new customers). Parked tokens and saved provider keys: their data keys wrapped and opened by the vault, another user's open refused |
+| Azure Key Vault | ✅ 2026-12-21: signing (sessions and refresh tokens, kid 100, RS256 verified with the vault's public key), boot unwrap of `SESSION_TOKEN_SECRET`, refresh, logout — Keycloak login on a Standard vault (North Europe; West Europe takes no new customers). Parked tokens and saved provider keys: their data keys wrapped and opened by the vault, another user's open refused. The vault and application of that run were replaced on 2026-12-24 by the real ones; on those, all five keys sign or wrap, and the bridge, agents and rag_service boot on them (a real login was not repeated) |
