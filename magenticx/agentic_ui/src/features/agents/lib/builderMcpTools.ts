@@ -16,12 +16,14 @@
  *
  * Each tool has three values, like an approval (`agentApprovals.ts`):
  * - its **baseline**: on a saved agent its current row's `enabled`; on a new
- *   one off (every MCP tool starts off on every agent);
+ *   one off, except what a connector's page leaves on, which is on for every
+ *   agent (plan 53);
  * - its **pick**: what the user switched here, if anything;
  * - its **value**: the pick, else the baseline.
  * A save sends only the tools whose value differs from the baseline.
  */
-import type { AgentToolRow, McpServer, McpServerTool } from "@/shared/lib/types";
+import type { AgentToolRow, McpServer, McpServerTool, McpToolRule } from "@/shared/lib/types";
+import { isConnector } from "@/shared/lib/connectors";
 import { serverStatus, type McpServerStatus } from "@/shared/lib/mcpStatus";
 import { agentsT, type AgentsT } from "./i18n";
 
@@ -31,9 +33,19 @@ export type McpPicks = Readonly<Record<string, boolean>>;
 /** An MCP tool's key in the agent's tool rows and prefs: `server_id/tool_name`. */
 const mcpToolKey = (serverId: string, toolName: string): string => `${serverId}/${toolName}`;
 
-/** The saved agent's MCP tools that are on now (empty for a new agent). */
-export function enabledBaseline(liveRows: AgentToolRow[] | null): Map<string, boolean> {
+/**
+ * The MCP tools that are on before anyone picks: the working connectors' own
+ * (the bridge's `connector_tool_keys`), then a saved agent's current rows,
+ * which know what this agent gave up.
+ */
+export function enabledBaseline(liveRows: AgentToolRow[] | null, servers: McpServer[]): Map<string, boolean> {
   const baseline = new Map<string, boolean>();
+  for (const server of servers) {
+    if (!isConnector(server) || serverBlock(server)) continue;
+    for (const tool of server.tools) {
+      if (!server.disabledTools.includes(tool.name)) baseline.set(mcpToolKey(server.id, tool.name), true);
+    }
+  }
   for (const row of liveRows ?? []) {
     if (row.kind !== "builtin") baseline.set(row.key, row.enabled);
   }
@@ -130,6 +142,8 @@ export type PickedMcpTool = {
   description: string;
   serverId: string;
   serverName: string;
+  /** Our rule for a reviewed connector's tool, which sets how its "Ask first" starts. */
+  rule: McpToolRule | null;
 };
 
 export const pickedMcpTools = (entries: McpServerPicks[]): PickedMcpTool[] =>
@@ -142,5 +156,6 @@ export const pickedMcpTools = (entries: McpServerPicks[]): PickedMcpTool[] =>
         description: entry.tool.description,
         serverId: server.id,
         serverName: server.name,
+        rule: entry.tool.rule ?? null,
       })),
   );

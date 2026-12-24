@@ -284,10 +284,10 @@ export function BuilderWorkspace({
   // ---- MCP tools -------------------------------------------------------------
   const mcpQuery = useMcpServerList(userId);
   const toolBaseline = React.useMemo(() => {
-    const baseline = enabledBaseline(liveRows);
+    const baseline = enabledBaseline(liveRows, mcpQuery.data?.servers ?? []);
     for (const [key, on] of Object.entries(appliedTools)) baseline.set(key, on);
     return baseline;
-  }, [liveRows, appliedTools]);
+  }, [liveRows, mcpQuery.data, appliedTools]);
   const mcpServers = React.useMemo(
     () => serverPicks(mcpQuery.data?.servers ?? [], mcpPicks, toolBaseline),
     [mcpQuery.data, mcpPicks, toolBaseline],

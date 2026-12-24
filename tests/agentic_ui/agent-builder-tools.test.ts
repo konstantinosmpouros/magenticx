@@ -5,7 +5,10 @@ import {
   buildAgentPayload,
   draftFromDetail,
 } from "@/features/agents/lib/agentSpec";
-import type { AgentDraft, CustomAgentDetail } from "@/shared/lib/types";
+import { approvalRows } from "@/features/agents/lib/agentApprovals";
+import { enabledBaseline, pickedMcpTools, serverPicks, toolEnableChanges } from "@/features/agents/lib/builderMcpTools";
+import type { AgentDraft, AgentToolRow, CustomAgentDetail } from "@/shared/lib/types";
+import { notion, tavily, tool } from "./fixtures/mcpServers";
 
 /**
  * The builder's tool list crosses a shape boundary and must round-trip.
@@ -102,5 +105,42 @@ describe("round trip", () => {
     const rehydrated = draftFromDetail(detail(saved.spec));
     expect(rehydrated.tools).toEqual(tools);
     expect(specTools(rehydrated)).toEqual(specTools(draft({ tools })));
+  });
+});
+
+/**
+ * A connector is on for every agent (plan 53), so a new agent's form has to
+ * start there: shown off, switching one off would send nothing and leave it on.
+ */
+describe("connector tools in a new agent", () => {
+  const connector = notion({
+    health: "ok",
+    oauth: { state: "connected" },
+    disabledTools: ["hidden"],
+    tools: [tool("find", { rule: "read" }), tool("edit", { rule: "write" }), tool("send", { rule: "guarded" }), tool("hidden")],
+  });
+  const servers = [connector, tavily()];
+
+  it("start on, except what its page switched off; an MCP server's start off", () => {
+    const baseline = enabledBaseline(null, servers);
+    expect([...baseline.keys()]).toEqual(["notion/find", "notion/edit", "notion/send"]);
+    expect(toolEnableChanges({ "notion/edit": false, "notion/find": true }, baseline)).toEqual({ on: [], off: ["notion/edit"] });
+  });
+
+  it("start off when the connector cannot be used, and follow a saved agent's own rows", () => {
+    expect(enabledBaseline(null, [{ ...connector, enabled: false }]).size).toBe(0);
+    expect(enabledBaseline(null, [notion({ tools: connector.tools })]).size).toBe(0);
+    const row = { key: "notion/find", kind: "mcp", enabled: false } as AgentToolRow;
+    expect(enabledBaseline([row], servers).get("notion/find")).toBe(false);
+  });
+
+  it("ask as they really will: a read does not, a guarded one always does", () => {
+    const mcpTools = pickedMcpTools(serverPicks(servers, {}, enabledBaseline(null, servers)));
+    const rows = approvalRows({ draft: draft(), builtins: [], liveRows: null, mcpTools });
+    expect(rows.map(({ name, value, locked }) => [name, value, locked])).toEqual([
+      ["edit", true, false],
+      ["find", false, false],
+      ["send", true, true],
+    ]);
   });
 });

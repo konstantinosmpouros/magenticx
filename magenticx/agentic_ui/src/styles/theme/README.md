@@ -6,7 +6,7 @@ colors, so changing a palette or adding a theme only touches these files.
 
 | File | Holds |
 |---|---|
-| `palette.css` | The six palettes, four swatches each (`--daylight-1` ... `--citrus-4`), and the shared ink. Carbon has none: it takes Obsidian's. |
+| `palette.css` | The six palettes, four swatches each (`--daylight-1` ... `--citrus-4`), and the shared ink. Carbon's are Obsidian's. |
 | `light.css` | The tokens every light theme shares, written in terms of each theme's roles, and the file marks (`--file-word`, `--file-pdf`, `--file-mark-fg`, ...): the colours Word, PDF and other files are known by, for `FileTypeIcon`; the same in every light theme. |
 | `daylight.css`, `aurora.css`, `sunset.css`, `sage.css`, `citrus.css` | One light theme each: only its roles (primary, glow, gradient, surface tint, orb halo). Daylight is also the default (`:root`). |
 | `carbon.css` | The second dark theme: Obsidian's tokens (it carries the `dark` class) with lighter neutral greys, Claude-like, and its own `--app-frame`. Imported after `obsidian.css`. |

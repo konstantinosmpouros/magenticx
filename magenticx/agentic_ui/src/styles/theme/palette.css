@@ -25,6 +25,10 @@
     --obsidian-3: 262 94% 60%; /* #7d37f9 violet */
     --obsidian-4: 305 98% 77%; /* #fe8af4 pink */
 
+    /* Carbon: Obsidian's, for its card in Settings. */
+    --carbon-1: var(--obsidian-1);
+    --carbon-3: var(--obsidian-3);
+
     /* Aurora: bold, dynamic, inspiring. */
     --aurora-1: 187 98% 48%; /* #02d6f2 cyan */
     --aurora-2: 171 71% 51%; /* #29dbbf teal */

@@ -127,7 +127,7 @@ export function useMcpConfigJson({
           title: i18n.t("plugins:json.applied"),
           description:
             [
-              counts.add ? i18n.t("plugins:json.countAdded_one", { count: counts.add }) : null,
+              counts.add ? i18n.t("plugins:json.countAdded", { count: counts.add }) : null,
               counts.change ? i18n.t("plugins:json.countChanged", { count: counts.change }) : null,
               counts.remove ? i18n.t("plugins:json.countRemoved", { count: counts.remove }) : null,
             ]

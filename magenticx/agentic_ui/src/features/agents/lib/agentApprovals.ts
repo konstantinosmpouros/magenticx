@@ -54,7 +54,9 @@ export type ApprovalRow = {
  * A tool of a server the user added asks first by default (the bridge's
  * `default_ask_first`), so its default is on — which also makes a switch back
  * to "asks" send `null` (follow the default) rather than pin it. Its switch
- * is an ordinary one: whether the server is marked Trusted plays no part.
+ * is an ordinary one: whether the server is marked Trusted plays no part. Only
+ * a reviewed connector's tool differs: its reads do not ask, and a guarded one
+ * (sending an email) always does.
  */
 export function approvalRows({
   draft,
@@ -117,9 +119,9 @@ export function approvalRows({
     group: tool.serverName || tool.serverId.replace(/^r-/, ""),
     serverId: tool.serverId,
     builtin: false,
-    locked: false,
+    locked: tool.rule === "guarded",
     gateable: true,
-    defaultValue: hitl[tool.name] ?? true,
+    defaultValue: tool.rule === "guarded" || (hitl[tool.name] ?? tool.rule !== "read"),
   });
 
   const declaredRows = draft.tools.map((key) => {
