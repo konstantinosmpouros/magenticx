@@ -8,6 +8,7 @@ import {
   rms,
   speakableText,
   spokenLanguageOf,
+  withoutBlocks,
 } from "@/features/voice/lib/voiceTurns";
 import type { InferenceRun } from "@/shared/lib/types";
 
@@ -133,5 +134,31 @@ describe("the realtime voice's text", () => {
       speakableText("See **the docs** at https://example.com and [the guide](https://x.io/a) [src:ab12cd]."),
     ).toBe("See the docs at and the guide.");
     expect(speakableText("# Title\n> quoted `code`")).toBe("Title\nquoted code");
+  });
+
+  it("passes over what is made for the eye, like the bridge", () => {
+    const answer =
+      "## The plan 🚀\n\n- **First** the *setup* of my_file_name\n- [x] Done[^1]\n\n" +
+      "```mermaid\ngraph TD; A-->B\n```\n\nThen this:\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\n---\n\n" +
+      "  ~~~python\nprint('```')\n  ~~~\nWhere $$E=mc^2$$ costs $5.<br>\n$$\n\\frac{a}{b}\n$$\nThe end.";
+    expect(speakableText(answer)).toBe(
+      "The plan\n\nFirst the setup of my_file_name\nDone\n\nThen this:\n\nWhere E=mc^2 costs $5.\n\nThe end.",
+    );
+    expect(speakableText("Το *σχέδιο* και το _τέλος_")).toBe("Το σχέδιο και το τέλος");
+    expect(speakableText("```npm i``` installs it")).toBe("npm i installs it");
+  });
+
+  it("never takes back what a streaming answer already said", () => {
+    const answer = "Look. \n```js\nlet a. b\n```\nNext. \n| a. | b |\n|---|---|\nMath $$a. b$$ ends. \nDone.";
+    let spoken = 0;
+    let said = "";
+    for (let end = 1; end <= answer.length; end += 1) {
+      const text = withoutBlocks(answer.slice(0, end));
+      // A block dropped at the very end takes its line break with it, until more text follows.
+      expect(text.startsWith(said.trimEnd())).toBe(true);
+      spoken = nextSpokenPieces(text, spoken, { final: false, first: true }).spokenUpTo;
+      said = text.slice(0, spoken);
+    }
+    expect(said).toBe("Look. \nNext. \nMath a. b ends. \n");
   });
 });

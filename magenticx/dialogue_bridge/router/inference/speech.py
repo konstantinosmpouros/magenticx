@@ -1,21 +1,26 @@
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
 from core.logging import get_logger, set_context
+from fastapi.responses import StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.auth.session import AuthUser, require_csrf_protection
 from core.database import ConversationTable, get_db
 from core.security.rate_limit import speech_rate_limit
+from core.settings import settings
 from schema import DictationResponse, ReadAloudPreviewRequest
 from engine.conversations.messages import get_owned_message
 from engine.inference.speech import (
-    generate_read_aloud_audio,
+    SPEECH_MEDIA_TYPE,
+    SPEECH_STREAM_HEADERS,
+    open_speech,
     read_aloud_response,
     read_capped_dictation_audio,
+    speech_audio,
     transcribe_dictation_audio,
 )
 from engine.inference.voice import normalize_realtime_voice, preferred_realtime_voice
 from utils.validators import validate_convId, validate_userId
-from engine.inference.spoken_answer import answer_text, speakable
+from engine.inference.spoken_answer import answer_text, capped, speakable
 
 
 # Every speech endpoint proxies a paid OpenAI audio API — one per-user ceiling
@@ -73,7 +78,7 @@ async def transcribe_dictation(
 @router.post(
     "/read-aloud/{user_id}/{conversation_id}/{message_id}",
     status_code=status.HTTP_200_OK,
-    summary="Generate read-aloud audio for an AI message",
+    summary="Read an AI message aloud (streamed 24 kHz PCM)",
 )
 async def readMessageAloud(
     user_id: str,
@@ -96,18 +101,14 @@ async def readMessageAloud(
     voice = await preferred_realtime_voice(db, user_id, None)
 
     # The answer as the chat shows it (not the notes folded into "Worked for …"),
-    # with no URL read out.
-    spoken = speakable(answer_text(msg.raw_events, msg.content))
-    audio, content_type = await generate_read_aloud_audio(spoken, voice, user_id=user_id)
-    logger.info(
-        "message_read_aloud_generated",
-        "Read-aloud audio generated for message",
-        audio_bytes=len(audio),
-        content_type=content_type,
-        voice_mode_voice=voice,
-    )
-    extension = "mp3" if content_type == "audio/mpeg" else content_type.split("/")[-1]
-    return read_aloud_response(audio, content_type, f"read-aloud-{message_id}.{extension}")
+    # without what only makes sense to the eye: links, code, diagrams, tables.
+    spoken = capped(speakable(answer_text(msg.raw_events, msg.content)), settings.speech.read_aloud_max_chars)
+    # Nothing else is read on this session: give its connection back before a
+    # stream that stays open for as long as the user listens.
+    await db.close()
+    sound = await open_speech(spoken, voice, user_id=user_id)
+    logger.info("message_read_aloud_started", "Reading a message aloud", text_length=len(spoken), voice_mode_voice=voice)
+    return StreamingResponse(sound, media_type=SPEECH_MEDIA_TYPE, headers=SPEECH_STREAM_HEADERS)
 
 
 @router.post(
@@ -124,7 +125,7 @@ async def previewReadAloudVoice(
 ):
     set_context(user_id=user_id)
     voice = normalize_realtime_voice(payload.voice)
-    audio, content_type = await generate_read_aloud_audio(payload.text, voice, user_id=user_id)
+    audio, content_type = await speech_audio(payload.text, voice, user_id=user_id)
     logger.info(
         "read_aloud_preview_generated",
         "Read-aloud preview audio generated",
@@ -132,5 +133,4 @@ async def previewReadAloudVoice(
         content_type=content_type,
         voice_mode_voice=voice,
     )
-    extension = "mp3" if content_type == "audio/mpeg" else content_type.split("/")[-1]
-    return read_aloud_response(audio, content_type, f"read-aloud-preview-{voice}.{extension}")
+    return read_aloud_response(audio, content_type, f"read-aloud-preview-{voice}.wav")

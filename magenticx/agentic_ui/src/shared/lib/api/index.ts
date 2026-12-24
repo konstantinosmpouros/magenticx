@@ -161,7 +161,7 @@ export {
 } from "./attachments";
 
 export {
-  generateMessageReadAloudAudio,
+  openMessageReadAloud,
   generateReadAloudPreviewAudio,
   transcribeDictation,
   transcribeVoiceTurn,

@@ -192,10 +192,10 @@
     "unavailable": "Lettura ad alta voce non disponibile",
     "unavailableBody": "Apri una conversazione salvata prima di leggere le risposte ad alta voce.",
     "nothing": "Niente da leggere",
-    "nothingBody": "Questa risposta non contiene testo leggibile.",
+    "nothingBody": "Qui c'è solo codice, un diagramma o una tabella, niente da leggere ad alta voce.",
     "generateFailed": "Impossibile generare l'audio per questa risposta.",
     "failed": "Lettura ad alta voce non riuscita",
-    "playFailed": "Impossibile riprodurre l'audio generato."
+    "playFailed": "L'audio si è interrotto prima della fine. Riprova."
   },
   "copyFailed": "Copia non riuscita",
   "commands": {

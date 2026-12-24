@@ -1,6 +1,17 @@
+"""The bridge's audio calls, on the user's own OpenAI key (plan 47 §3.6).
+
+Dictation goes out as one upload and comes back as text. Speech comes back as a
+stream of samples, as the model makes them: :func:`open_speech` passes them on
+(Read aloud), :func:`speech_audio` gathers them into one WAV file for the short
+texts whose player wants a whole file (a voice preview, a piece of an answer in
+voice mode).
+"""
 from __future__ import annotations
 
 import io
+import wave
+from collections.abc import AsyncIterator
+from contextlib import aclosing
 
 import httpx
 from fastapi import HTTPException, UploadFile, status
@@ -24,11 +35,14 @@ DICTATION_TOO_LARGE_DETAIL = (
 )
 DICTATION_UNSUPPORTED_MEDIA_DETAIL = "Unsupported audio format. Please record an audio clip."
 _READ_ALOUD_ENDPOINT = f"{settings.upstream.agents_service_url.rstrip('/')}/speech/read-aloud"
-MAX_READ_ALOUD_TEXT_CHARS = settings.speech.read_aloud_max_chars
-READ_ALOUD_TEXT_TOO_LONG_DETAIL = (
-    f"This message is too long to read aloud. Please choose a shorter message "
-    f"({MAX_READ_ALOUD_TEXT_CHARS:,} characters or fewer)."
-)
+#: What the agents service streams: 16-bit mono samples at 24 kHz.
+_SAMPLE_RATE = 24_000
+SPEECH_MEDIA_TYPE = f"audio/pcm;rate={_SAMPLE_RATE};channels=1"
+SPEECH_STREAM_HEADERS = {
+    "Cache-Control": "no-store, no-transform",
+    # Any nginx on the way passes the sound on as it comes, like the SSE streams.
+    "X-Accel-Buffering": "no",
+}
 
 
 def read_aloud_response(audio: bytes, content_type: str, filename: str) -> StreamingResponse:
@@ -176,38 +190,25 @@ async def transcribe_dictation_audio(
     return result
 
 
-async def generate_read_aloud_audio(text: str, voice: str | None = None, *, user_id: str) -> tuple[bytes, str]:
-    """Speech for ``text`` on the user's own OpenAI key (plan 47 §3.6)."""
-    readable_text = (text or "").strip()
-    if not readable_text:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Message does not contain readable text.",
-        )
-    if len(readable_text) > MAX_READ_ALOUD_TEXT_CHARS:
-        raise HTTPException(
-            status_code=status.HTTP_413_CONTENT_TOO_LARGE,
-            detail=READ_ALOUD_TEXT_TOO_LONG_DETAIL,
-        )
+async def _speech(text: str, voice: str | None, user_id: str) -> AsyncIterator[bytes]:
+    """The samples of ``text`` from the agents service, for as long as somebody reads them.
 
-    payload = {"text": readable_text, "voice": (voice or "").strip() or None}
-
-    request_id = get_context().get("request_id")
-    headers = internal_service_headers(request_id)
+    Not retried here: the agents service opens a broken session again itself,
+    and each try is paid by the user.
+    """
+    headers = internal_service_headers(get_context().get("request_id"))
     headers.update(await provider_delivery.required_headers(user_id, ["openai"], kind="read_aloud"))
     try:
         async with peer_client(settings.http.generation_timeout) as client:
-            response = await upstream_error_handler.run_with_retries(
-                logger,
-                lambda: client.post(
-                    _READ_ALOUD_ENDPOINT,
-                    json=payload,
-                    headers=headers,
-                ),
-                upstream_service="agents",
-                operation="read_aloud",
-            )
-            response.raise_for_status()
+            async with client.stream(
+                "POST", _READ_ALOUD_ENDPOINT, json={"text": text, "voice": voice}, headers=headers,
+            ) as response:
+                if response.is_error:
+                    await response.aread()  # the body says whether the key was refused
+                response.raise_for_status()
+                async for chunk in response.aiter_bytes():
+                    if chunk:
+                        yield chunk
     except httpx.HTTPStatusError as exc:
         await provider_lifecycle.raise_if_key_rejected(user_id, exc.response, source="read_aloud")
         upstream_error_handler.raise_http_error(
@@ -230,8 +231,19 @@ async def generate_read_aloud_audio(text: str, voice: str | None = None, *, user
             operation="read_aloud",
         )
 
-    audio = response.content
-    if not audio:
+
+async def open_speech(text: str, voice: str | None = None, *, user_id: str) -> AsyncIterator[bytes]:
+    """``text`` spoken on the user's own OpenAI key: its samples, as they are made.
+
+    Returns once the first sound is there, so a refused key or a service that is
+    down is still an ordinary error response rather than a broken stream.
+    """
+    readable = (text or "").strip()
+    if not readable:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Message does not contain readable text.")
+    sound = _speech(readable, (voice or "").strip() or None, user_id)
+    first = await anext(sound, None)
+    if first is None:
         upstream_error_handler.raise_invalid_response(
             logger,
             event="read_aloud_empty_audio",
@@ -241,11 +253,22 @@ async def generate_read_aloud_audio(text: str, voice: str | None = None, *, user
             operation="read_aloud",
         )
 
-    content_type = response.headers.get("content-type", "audio/mpeg").split(";")[0].strip() or "audio/mpeg"
-    logger.info(
-        "read_aloud_audio_received",
-        "Read-aloud audio received from agents service",
-        audio_bytes=len(audio),
-        content_type=content_type,
-    )
-    return audio, content_type
+    async def body() -> AsyncIterator[bytes]:
+        async with aclosing(sound):
+            yield first
+            async for chunk in sound:
+                yield chunk
+
+    return body()
+
+
+async def speech_audio(text: str, voice: str | None = None, *, user_id: str) -> tuple[bytes, str]:
+    """A short text spoken, as one WAV file and its content type."""
+    samples = b"".join([chunk async for chunk in await open_speech(text, voice, user_id=user_id)])
+    file = io.BytesIO()
+    with wave.open(file, "wb") as out:
+        out.setnchannels(1)
+        out.setsampwidth(2)
+        out.setframerate(_SAMPLE_RATE)
+        out.writeframes(samples)
+    return file.getvalue(), "audio/wav"

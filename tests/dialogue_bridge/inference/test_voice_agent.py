@@ -78,25 +78,25 @@ async def test_the_answer_is_spoken_without_its_addresses(client, seeded_user, m
 
     async def fake_speech(text, voice, *, user_id):
         seen.update(text=text, voice=voice)
-        return b"ID3audio", "audio/mpeg"
+        return b"RIFFaudio", "audio/wav"
 
-    monkeypatch.setattr(voice_agent, "generate_read_aloud_audio", fake_speech)
+    monkeypatch.setattr(voice_agent, "speech_audio", fake_speech)
     response = await client.post(
         f"/v1/voice/agent/{seeded_user.id}/speak",
         json={"text": "See **the docs** at https://example.com [src:ab12cd].", "voice": "coral"},
     )
     assert response.status_code == 200
-    assert response.headers["content-type"] == "audio/mpeg"
-    assert response.content == b"ID3audio"
+    assert response.headers["content-type"] == "audio/wav"
+    assert response.content == b"RIFFaudio"
     assert "https://" not in seen["text"] and "**" not in seen["text"] and "[src:" not in seen["text"]
     assert seen["voice"] == "coral"
 
 
 async def test_speaking_refuses_too_long_or_unspeakable_text(client, seeded_user, monkeypatch):
     async def fake_speech(text, voice, *, user_id):
-        return b"ID3audio", "audio/mpeg"
+        return b"RIFFaudio", "audio/wav"
 
-    monkeypatch.setattr(voice_agent, "generate_read_aloud_audio", fake_speech)
+    monkeypatch.setattr(voice_agent, "speech_audio", fake_speech)
     too_long = await client.post(f"/v1/voice/agent/{seeded_user.id}/speak", json={"text": "a" * 601})
     assert too_long.status_code == 413
     nothing = await client.post(f"/v1/voice/agent/{seeded_user.id}/speak", json={"text": "https://example.com"})

@@ -5,7 +5,7 @@ from pydantic import BaseModel, Field
 
 class ReadAloudRequest(BaseModel):
     """Structured payload for generating spoken audio from AI response text."""
-    text: str
+    text: str = Field(max_length=50_000)
     voice: Optional[str] = Field(default=None, min_length=1)
 
 

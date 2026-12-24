@@ -30,8 +30,8 @@ sequenceDiagram
         B->>Br: POST /v1/voice/agent/{uid}/speak (a sentence or a few)
         Br->>Br: speakable(): no address, citation marker or Markdown read out
         Br->>A: POST /speech/read-aloud
-        A->>O: TTS (gpt-4o-mini-tts-2025-12-15, instructions)
-        O-->>B: audio/mpeg, played in order
+        A->>O: the same Realtime model, over a WebSocket
+        O-->>B: audio/wav, played in order
     end
 ```
 
@@ -39,13 +39,13 @@ sequenceDiagram
 
 **The turn is a message.** `useChatWorkspace` gives voice mode `handleSendMessage(text)` — the composer's own send path with the text in place of the draft (the draft, command and attachments are left alone) — so the turn branches or starts a new conversation exactly as a typed one would, and the agent the composer shows answers it. A spoken turn runs with **reasoning off** (`effort: "none"`, `VOICE_EFFORT`; a model without it runs on its lowest level) so the answer starts quickly. A new conversation's title is written in the background, so the first answer does not wait for it. The conversation voice mode creates on "/" being put in the URL (`/c/<id>`) is not a navigation away: voice mode stays on. The provider gate applies as for typing (`runBlockedReason`), plus OpenAI for the voice itself.
 
-**The answer is spoken as it streams.** Voice mode follows the conversation's run (`getRunForConversation`): `answerText()` is the main agent's own text, block after block (tool and sub-agent output is not read; the notes between steps are — "let me look that up" is what a person would say). `nextSpokenPieces()` takes the first sentence as soon as it is complete (or, for the first piece only, a clause of 24+ characters up to a comma), then pieces of ~180–500 characters at sentence ends (a period counts only before a space, so a streaming "3." is not cut from "3.14"), and the rest when the run ends. A run leaves the run map the moment it ends, so its end is noticed by its absence and the last words are read from the message it was saved as (`assistantMessageId`). A turn whose run never appears listens again after 20 s. Each piece's audio is fetched as soon as it is queued, while the one before plays. An answer is spoken up to 1,500 characters, then "the rest of the answer is in the chat". A pending approval is announced ("I need your approval to continue — check the card in the chat"), in Greek after a Greek turn.
+**The answer is spoken as it streams.** Voice mode follows the conversation's run (`getRunForConversation`): `answerText()` is the main agent's own text, block after block, without code, diagrams and tables (`withoutBlocks`, see [Phase 2](#phase-2--read-aloud-text-to-speech)) (tool and sub-agent output is not read; the notes between steps are — "let me look that up" is what a person would say). `nextSpokenPieces()` takes the first sentence as soon as it is complete (or, for the first piece only, a clause of 24+ characters up to a comma), then pieces of ~180–500 characters at sentence ends (a period counts only before a space, so a streaming "3." is not cut from "3.14"), and the rest when the run ends. A run leaves the run map the moment it ends, so its end is noticed by its absence and the last words are read from the message it was saved as (`assistantMessageId`). A turn whose run never appears listens again after 20 s. Each piece's audio is fetched as soon as it is queued, while the one before plays. An answer is spoken up to 1,500 characters, then "the rest of the answer is in the chat". A pending approval is announced ("I need your approval to continue — check the card in the chat"), in Greek after a Greek turn.
 
 **Speaking over the answer** stops the audio, drops the queued pieces and stops the run (`handleStopStreaming`); the new turn is heard as usual. A new turn while the agent is still working on the last one (nothing spoken yet) replaces it the same way: that run stops and the new turn is sent. **Mute** stops listening; the answer still plays.
 
 **The voice is a Realtime model that only reads** (`features/voice/lib/realtimeSpeaker.ts`). One WebRTC session per voice session with `gpt-realtime-2.1-mini` (`REALTIME_SPEAKER_MODEL`), used only as a reader: the browser's offer goes to `POST /v1/voice/agent/{uid}/speaker` → agents `POST /voice/speaker-session` → OpenAI's `/v1/realtime/calls` on the user's own key (the key never reaches the browser); the audio then flows OpenAI → browser, streamed as it is made, so the first words are heard well before a whole piece could be synthesised. The session never listens (the browser sends silence; no turn detection) and keeps no conversation: each piece is an out-of-band `response.create` with `conversation: "none"` and the piece as its only input, read word for word in a warm conversational voice by the session's instructions (`REALTIME_SPEAKER_INSTRUCTIONS`). The text is made speakable in the browser first (`speakableText`, the bridge's `speakable` ported). One response at a time; the next piece is sent when the last is done, while its audio still plays. Speaking over it sends `response.cancel` + `output_audio_buffer.clear`.
 
-**Fallback.** If the realtime voice cannot connect, or fails mid-session, voice mode says so once and the standard voice speaks instead: each piece through `POST /v1/voice/agent/{uid}/speak` (the Speech API, `READ_ALOUD_MODEL` with `READ_ALOUD_INSTRUCTIONS`, the same model as the messages' Read aloud), its whole audio fetched, then played.
+**Fallback.** If the realtime voice cannot connect, or fails mid-session, voice mode says so once and the standard voice speaks instead: each piece through `POST /v1/voice/agent/{uid}/speak` (the same model, opened by the agents service over a WebSocket as for Read aloud), its whole audio fetched as one WAV file, then played.
 
 **Warm MCP sessions.** As voice mode starts, the UI calls `POST /v1/inference/runs/{user_id}/warm` (also called when a conversation opens, see `mcp-servers.md`): the user's MCP sessions open while the microphone does, so the first spoken turn does not wait for them.
 
@@ -55,7 +55,7 @@ sequenceDiagram
 | --- | --- |
 | `POST /v1/voice/agent/{user_id}/transcribe` | multipart `audio` (any `audio/*`, the dictation size cap), optional `conversationId` (must be the user's) and `browserLanguages` (comma-separated, ≤ 8) → `{text}` |
 | `POST /v1/voice/agent/{user_id}/speaker` | The realtime voice: `{sdp (≤ 20,000), voice?}` (the browser's WebRTC offer) → `{sdp, model, voice}` (OpenAI's answer); not retried (each try would open a paid session) |
-| `POST /v1/voice/agent/{user_id}/speak` | (the fallback voice) `{text (≤ 600 after the schema's 4,000), voice?}` → `audio/mpeg`; 400 when nothing speakable is left, 413 over the limit |
+| `POST /v1/voice/agent/{user_id}/speak` | (the fallback voice) `{text (≤ 600 after the schema's 4,000), voice?}` → `audio/wav`; 400 when nothing speakable is left, 413 over the limit |
 
 ---
 
@@ -66,7 +66,7 @@ flowchart LR
     Browser["Browser<br/>MediaDevices / Web Audio"]
     Bridge["dialogue_bridge<br/>(:8002)"]
     Agents["agents service<br/>(:8001)"]
-    OpenAI["OpenAI<br/>speech-to-text / TTS"]
+    OpenAI["OpenAI<br/>speech-to-text / Realtime voice"]
 
     Browser -->|"FormData audio blob"| Bridge
     Bridge -->|"POST /dictate/transcribe"| Agents
@@ -74,10 +74,10 @@ flowchart LR
 
     Browser -->|"POST /speech/read-aloud"| Bridge
     Bridge -->|"POST /speech/read-aloud"| Agents
-    Agents -->|"TTS API"| OpenAI
-    OpenAI -->|"MP3 stream"| Agents
+    Agents -->|"Realtime API (WebSocket)"| OpenAI
+    OpenAI -->|"PCM chunks"| Agents
     Agents -->|"StreamingResponse"| Bridge
-    Bridge -->|"audio Blob"| Browser
+    Bridge -->|"PCM stream"| Browser
 
     Browser -->|"a spoken turn (WAV)"| Bridge
     Bridge -->|"POST /dictate/transcribe + language hint"| Agents
@@ -114,29 +114,46 @@ flowchart TD
 
 ## Phase 2 — Read-Aloud (Text-to-Speech)
 
-Read-aloud converts an AI message's text content into streamed MP3 audio. A preview endpoint exists for testing a voice without selecting a real message.
+Read aloud says a finished answer. It starts about a second and a half after the click, whatever the answer's length: the sound is played while it is still being made.
 
 ```mermaid
-flowchart TD
-    A["User clicks play on AI message"] --> B["POST /api/v1/speech/read-aloud<br/>/{userId}/{conversationId}/{messageId}"]
-    B --> C["Bridge: validate user owns conversation<br/>validate message.sender == 'ai'"]
-    C --> D["Load user voice preference<br/>from UserPreferencesTable"]
-    D --> E["Agents: POST /speech/read-aloud<br/>{text, voice}"]
-    E --> F["OpenAI TTS audio.speech.create()"]
-    F --> G["StreamingResponse audio/mpeg"]
-    G --> H["Bridge streams to browser"]
-    H --> I["Browser: Blob URL → Audio.play()"]
+sequenceDiagram
+    participant B as Browser (streamedSound.ts)
+    participant Br as dialogue_bridge
+    participant A as agents service
+    participant O as OpenAI Realtime
+
+    B->>Br: POST /v1/speech/read-aloud/{uid}/{cid}/{mid}
+    Br->>Br: answer_text → speakable → capped (what is read)
+    Br->>A: POST /speech/read-aloud {text, voice}
+    A->>O: WebSocket, a session that only reads
+    loop each piece (whole sentences, ≤ 450 characters)
+        A->>O: response.create (conversation: none)
+        O-->>A: response.output_audio.delta …
+        A-->>B: samples, passed on as they come
+        A->>A: wait while more than 40 s are still unheard
+    end
 ```
 
-**Bridge endpoint:** `POST /v1/speech/read-aloud/{user_id}/{conversation_id}/{message_id}` — validates that the message exists and `sender == "ai"`, loads `user.preferences.voice_mode_voice`, proxies to agents, streams back with `Content-Disposition: inline; filename="read-aloud.mp3"`.
+**What is read** (`engine/inference/spoken_answer.py`), in three steps:
 
-**What is read** (`engine/inference/spoken_answer.py`): the answer as the chat shows it, not all of `messages.content`. `answer_text` takes the top-level text after the run's last step (a thought or a tool call) from `messages.raw_events` — the same split as the chat's "Worked for …" row (`splitWorkedBlocks`), so the progress notes the agent wrote between steps are not read; a plain reply is all its text, and a row without events falls back to `content`. `speakable` then removes every address: a link reads as its text, an image as its description, and bare URLs, `<…>` autolinks, citation markers (`[src:…]`) and Markdown marks are dropped.
+1. `answer_text` — the answer as the chat shows it, not all of `messages.content`: the top-level text after the run's last step (a thought or a tool call) from `messages.raw_events`, the same split as the chat's "Worked for …" row (`splitWorkedBlocks`). A plain reply is all its text; a row without events falls back to `content`.
+2. `speakable` — what only makes sense to the eye is passed over and the reading goes on after it: fenced blocks (code, Mermaid diagrams, charts), tables, display formulas (a short plain one such as `E=mc^2` is said), rules, HTML tags, emoji. A link reads as its text and an image as its description; bare URLs, citation markers and Markdown marks are dropped. An answer of only such blocks is a `400` before anything is paid, shown as "Nothing to read".
+3. `capped` — at most `SPEECH_READ_ALOUD_MAX_CHARS` (20,000), ended at a sentence, then "the rest of the answer is in the chat" (Greek after Greek text).
 
-**Bridge endpoint (preview):** `POST /v1/speech/read-aloud-preview/{user_id}` — accepts `{ voice, text }` (text max 120 chars, default `"Hey! I am your AI speaker."`). Used by the voice selector UI to play a short sample without a real conversation.
+Voice mode has the same rules in the browser (`voiceTurns.ts`: `withoutBlocks`, `speakableText`), since there the text goes to the voice without passing the bridge. **Change both together**; both test suites hold the same example.
 
-**Agents endpoint:** `POST /speech/read-aloud` — strips and normalizes the voice string, calls `sdk_client(key).audio.speech.create()` on the caller's `openai` key with the model from `settings.runtime_models.read_aloud` (`READ_ALOUD_MODEL`), returns a `StreamingResponse` with audio bytes.
+**The voice** (`agents/utils/speech.py`). OpenAI's text-to-speech endpoint loses its last models on 2027-01-06; the successor speaks only through the Realtime API. The agents service opens one WebSocket session per reading, with the model, voice and "word for word" instructions voice mode uses (`speaker_session_config`), on the caller's key. Each piece is a response outside any conversation, so the model has nothing to start answering from. The sound is 16-bit mono PCM at 24 kHz (`audio/pcm;rate=24000;channels=1`): the API offers nothing compressed, so a minute is about 2.9 MB.
 
-**Frontend:** `generateMessageReadAloudAudio(userId, conversationId, messageId)` returns a `Blob`. `generateReadAloudPreviewAudio(userId, voice, text?)` also returns a `Blob`. Both are played via a temporary `Audio` element created by the UI.
+**Only what is listened to is paid for.** The model speaks several times faster than it is heard, so the next piece waits while more than 40 s of sound is unheard. Stopping (or leaving the page) aborts the request; that closes the bridge's stream, the agents service's, and the session.
+
+**When something breaks.** Every hop returns its response only once the first sound is there, so a refused key (`401 provider_key_invalid`) or a service that is down is an ordinary error. A session that drops between two pieces is opened again, once; one that drops in the middle of a piece ends the stream, since starting the piece over would say its beginning twice, and the UI says the sound stopped before the end. The bridge never retries: each try is paid by the user.
+
+**Frontend.** `createReadAloudHandlers` (`features/chat/handlers/messages.tsx`) opens the stream with `openMessageReadAloud` and hands it to `createStreamedSound` (`features/chat/lib/streamedSound.ts`), which schedules each batch of samples exactly where the last one ends. The player is made in the click itself: a browser lets a page make sound only from a gesture.
+
+**Buffering.** The response carries `X-Accel-Buffering: no`, and `agentic_ui`'s nginx passes it on, so Nginx Proxy Manager does not hold the sound back.
+
+**Preview:** `POST /v1/speech/read-aloud-preview/{user_id}` — `{ voice, text }` (text max 120 characters). The same voice, gathered into one WAV file (`speech_audio`); Settings → Voice plays it with an `Audio` element.
 
 ---
 
@@ -242,6 +259,8 @@ Under reduced motion, or without WebAudio, there is no live level, and the pet k
 | Browser (`VOICE_TEXT_MAX_CHARS`) | A message typed in voice mode is cut at **4,000** characters | Bounded like any input |
 | Browser (`SPOKEN_BUDGET`) | An answer is spoken up to **1,500** characters, then "the rest of the answer is in the chat" | Long answers belong on screen |
 | Browser (turn detector) | A turn of **60 s** is ended anyway; one under ~0.35 s is discarded | Bounds an upload; ignores clicks |
+| Bridge (`SPEECH_READ_ALOUD_MAX_CHARS`) | An answer is read aloud up to **20,000** characters (about 20 minutes), then "the rest of the answer is in the chat" | Bounds a forgotten tab |
+| Agents (`_AHEAD_SECONDS`) | At most about **40 s** of sound is made ahead of the listener | The user pays only for what is heard |
 | Bridge (`VOICE_SPEAK_MAX_CHARS`) | A spoken piece ≤ **600** characters (413 above) | Each is a paid TTS call |
 | Bridge (dictation cap) | A turn's audio ≤ `SPEECH_DICTATION_MAX_BYTES` (25 MB), `audio/*` only | Same cap as dictation |
 | Bridge (`VOICE_TURN_RATE_LIMIT_*`) | **120** voice calls a minute per user (transcribe + speak) | Each is a paid call |
@@ -303,7 +322,7 @@ Dictation, read-aloud and voice mode's hearing and speaking run on the **user's 
 
 - **Voice preference is resolved per spoken piece.** Changing the voice in Settings takes effect on the next piece.
 
-- **Read-aloud is only available for AI messages.** The bridge validates `message.sender == "ai"` before proxying to TTS. Attempting to read a user message returns a `400`.
+- **Read-aloud is only available for AI messages.** The bridge validates `message.sender == "ai"` before any speech request. Attempting to read a user message returns a `400`.
 
 - **The `voice_mode_voice` preference stored in the DB is not enforced to be a valid voice.** `normalize_realtime_voice()` is called on any stored value before use, so an unknown one falls back to the default.
 
@@ -317,7 +336,10 @@ Dictation, read-aloud and voice mode's hearing and speaking run on the **user's 
 | Likely languages | [magenticx/dialogue_bridge/engine/inference/voice_languages.py](../../magenticx/dialogue_bridge/engine/inference/voice_languages.py) | `likely_languages()`, `LANGUAGE_NAMES`, `script_language()`, `tag_language()` |
 | Read-aloud endpoints (bridge) | [magenticx/dialogue_bridge/router/inference/speech.py](../../magenticx/dialogue_bridge/router/inference/speech.py) | `readMessageAloud()`, `previewReadAloudVoice()` |
 | Dictation endpoint (bridge) | [magenticx/dialogue_bridge/router/inference/speech.py](../../magenticx/dialogue_bridge/router/inference/speech.py) | `transcribe_dictation()` |
-| TTS endpoint (agents) | [magenticx/agents/router/voice.py](../../magenticx/agents/router/voice.py) | `generate_read_aloud_speech()` |
+| What is read | [magenticx/dialogue_bridge/engine/inference/spoken_answer.py](../../magenticx/dialogue_bridge/engine/inference/spoken_answer.py) | `answer_text()`, `speakable()`, `capped()` |
+| The bridge's speech stream | [magenticx/dialogue_bridge/engine/inference/speech.py](../../magenticx/dialogue_bridge/engine/inference/speech.py) | `open_speech()`, `speech_audio()` |
+| The voice (agents) | [magenticx/agents/utils/speech.py](../../magenticx/agents/utils/speech.py) | `open_read_aloud()`, `spoken_pieces()`; the route is `generate_read_aloud_speech()` in `router/voice.py` |
+| The streamed player | [magenticx/agentic_ui/src/features/chat/lib/streamedSound.ts](../../magenticx/agentic_ui/src/features/chat/lib/streamedSound.ts) | `createStreamedSound()` |
 | Speech-to-text endpoint (agents) | [magenticx/agents/router/voice.py](../../magenticx/agents/router/voice.py) | `transcribe_audio()` (takes voice mode's `prompt` hint) |
 | Voice mode hook | [magenticx/agentic_ui/src/features/voice/hooks/useVoiceAgentSession.ts](../../magenticx/agentic_ui/src/features/voice/hooks/useVoiceAgentSession.ts) | `start()`, `close()`, `toggleMute()`, `interrupt()`, `sendText()`: listening, the turn as a message, the answer spoken |
 | Voice mode's pure pieces | [magenticx/agentic_ui/src/features/voice/lib/voiceTurns.ts](../../magenticx/agentic_ui/src/features/voice/lib/voiceTurns.ts) | `createTurnDetector()`, `encodeWav()`, `answerText()`, `nextSpokenPieces()` |

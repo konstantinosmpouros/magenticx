@@ -1,21 +1,24 @@
-"""Voice mode's experimental realtime reader: a Realtime-API model that only speaks.
+"""The Realtime model that only reads: its session, and voice mode's way into it.
 
-Voice mode runs the real agent: the agent writes the answer, and something has
-to say it. The standard way is the Speech API (``utils.speech``), one request
-per piece, the whole piece's audio before it plays. This is the other way, tried
-side by side: one WebRTC session per voice session with a Realtime model
-(``REALTIME_SPEAKER_MODEL``, ``gpt-realtime-2.1-mini``) told to read every piece
-it gets word for word, its audio streamed to the browser as it is made.
+Speech comes from one Realtime-API model (``REALTIME_SPEAKER_MODEL``,
+``gpt-realtime-2.1-mini``) told to read every piece it gets word for word. The
+session is described here once (:func:`speaker_session_config`) and used two ways:
+
+* **Read aloud** (``utils.speech``) opens it over a WebSocket from this service.
+* **Voice mode** opens it from the browser over WebRTC, one session per voice
+  session, for the shortest way from the model to the ear.
+  :func:`open_speaker_session` only trades the browser's SDP offer for OpenAI's
+  answer (the unified ``/v1/realtime/calls`` interface) on the caller's own
+  OpenAI key, so the key never reaches the browser.
 
 The model never hears the user (no turn detection; the browser sends it silence)
-and never answers on its own: the browser sends each piece as an out-of-band
-response with no conversation. :func:`open_speaker_session` only trades the
-browser's SDP offer for OpenAI's answer (the unified ``/v1/realtime/calls``
-interface) on the caller's own OpenAI key, so the key never reaches the browser.
+and never answers on its own: each piece is an out-of-band response with no
+conversation.
 """
 from __future__ import annotations
 
 import json
+from typing import Any
 
 import httpx
 from pydantic import SecretStr
@@ -25,7 +28,6 @@ from core.logging import get_logger
 from core.settings import settings
 from harness.models.errors import key_invalid_error
 from schema import SpeakerSessionResponse
-from utils.speech import normalize_realtime_voice
 
 logger = get_logger(__name__)
 
@@ -33,7 +35,18 @@ logger = get_logger(__name__)
 _ERROR_BODY_MAX_CHARS = 500
 
 
-def speaker_session_config(voice: str) -> dict:
+#: Last-resort voice. A constant, not a setting: the bridge resolves the voice
+#: from the user's ``voice_mode_voice`` preference and always passes one.
+_FALLBACK_VOICE = "alloy"
+
+
+def normalize_realtime_voice(voice: str | None) -> str:
+    """``voice`` if the Realtime API has it, else the fallback."""
+    selected = (voice or _FALLBACK_VOICE).strip().lower()
+    return selected if selected in settings.runtime_models.realtime_voices else _FALLBACK_VOICE
+
+
+def speaker_session_config(voice: str) -> dict[str, Any]:
     """The Realtime session that reads: audio out only, no turn detection, the reader's instructions."""
     models = settings.runtime_models
     return {
@@ -41,6 +54,8 @@ def speaker_session_config(voice: str) -> dict:
         "model": models.realtime_speaker,
         "instructions": models.realtime_speaker_instructions,
         "output_modalities": ["audio"],
+        # There is nothing to think about in reading: it starts sooner and strays less.
+        "reasoning": {"effort": "minimal"},
         "max_output_tokens": models.realtime_speaker_max_output_tokens,
         "audio": {
             # It never listens: the browser sends silence and asks for each piece itself.
@@ -97,4 +112,4 @@ async def open_speaker_session(sdp: str, voice: str | None, api_key: SecretStr) 
     return SpeakerSessionResponse(sdp=response.text, model=models.realtime_speaker, voice=resolved_voice)
 
 
-__all__ = ["open_speaker_session", "speaker_session_config"]
+__all__ = ["normalize_realtime_voice", "open_speaker_session", "speaker_session_config"]

@@ -423,7 +423,7 @@ Switching a server on or off, Trusted, web search and accepting a tool change ne
 
 **Account** `/v1/account/{uid}`: `PATCH /profile`, `GET|PUT|DELETE /avatar`, `PUT /interests`, `GET|POST|DELETE /deletion`. **Export** `/v1/export/{uid}`: `GET /status`, `POST /token`, `GET /download`. **Providers** `/v1/providers/{uid}`: see [keys-and-providers](../flows/keys-and-providers.md). **Tasks** `/v1/tasks/{uid}`: `GET /active-conversations`, `GET /{task_id}/events` (SSE), `POST /{task_id}/cancel` · `/resume`. **Commands** `GET /v1/commands/{uid}/{agent_id}`. **Favicons** `GET /v1/favicons/{uid}?host=`. **Remote images** `GET /v1/remote-images/{uid}`, `POST /v1/remote-images/{uid}/messages/{cid}/{mid}`.
 
-**Speech** `/v1/speech`: `POST /dictation/{uid}` (multipart), `POST /read-aloud/{uid}/{cid}/{mid}`, `POST /read-aloud-preview/{uid}`.
+**Speech** `/v1/speech`: `POST /dictation/{uid}` (multipart), `POST /read-aloud/{uid}/{cid}/{mid}` (streams `audio/pcm`), `POST /read-aloud-preview/{uid}` (a WAV file).
 
 **Voice** `/v1/voice`: `POST /agent/{uid}/transcribe` (a spoken turn → text, language-hinted), `POST /agent/{uid}/speak` (a piece of the answer → audio/mpeg) and `POST /agent/{uid}/speaker` (the experimental realtime voice: a WebRTC offer for a model that reads each piece aloud) — voice mode running the real agent (`router/inference/voice_agent.py` → `engine/inference/voice_agent.py`, `voice-turn` rate limit).
 

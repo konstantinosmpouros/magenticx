@@ -7,15 +7,23 @@ by monkeypatching ``<module>.httpx.AsyncClient`` with a fake client.
 """
 from __future__ import annotations
 
+import io
+import json
+import wave
+from contextlib import asynccontextmanager
+from types import SimpleNamespace
+
 import httpx
 import pytest
+from fastapi import HTTPException
 
 import engine.inference.speech as speech_mod
 from core.database import UserPreferencesTable
 from schema import DictationResponse
 from engine.inference.speech import (
-    generate_read_aloud_audio,
+    open_speech,
     read_aloud_response,
+    speech_audio,
     transcribe_dictation_audio,
 )
 from engine.inference.voice import (
@@ -197,9 +205,9 @@ async def test_transcribe_dictation_forwards_the_language_hint_and_dictation_sen
 # speech.read_aloud_response
 # ---------------------------------------------------------------------------
 async def test_read_aloud_response_streams_with_headers():
-    response = read_aloud_response(b"audio-bytes", "audio/mpeg", "out.mp3")
-    assert response.media_type == "audio/mpeg"
-    assert response.headers["content-disposition"] == 'inline; filename="out.mp3"'
+    response = read_aloud_response(b"audio-bytes", "audio/wav", "out.wav")
+    assert response.media_type == "audio/wav"
+    assert response.headers["content-disposition"] == 'inline; filename="out.wav"'
     assert response.headers["cache-control"] == "no-store"
 
 
@@ -241,46 +249,91 @@ async def test_transcribe_dictation_upstream_failure(monkeypatch, make_reply, ex
 
 
 # ---------------------------------------------------------------------------
-# speech.generate_read_aloud_audio (httpx)
+# speech.open_speech / speech_audio (httpx, streamed)
 # ---------------------------------------------------------------------------
-async def test_generate_read_aloud_empty_text_400():
-    with pytest.raises(Exception) as exc:
-        await generate_read_aloud_audio(user_id="u1", text="   ", voice="shimmer")
-    assert getattr(exc.value, "status_code", None) == 400
+@pytest.fixture
+def agents(monkeypatch):
+    """The agents service behind the bridge's client: set ``agents.reply`` and read ``agents.asked``."""
+    state = SimpleNamespace(asked=[], reply=lambda request: httpx.Response(200, content=b"\x00\x01"))
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        state.asked.append(json.loads(request.content))
+        return state.reply(request)
+
+    @asynccontextmanager
+    async def client(_timeout):
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handle)) as fake:
+            yield fake
+
+    monkeypatch.setattr(speech_mod, "peer_client", client)
+    return state
 
 
-async def test_generate_read_aloud_success(monkeypatch):
-    install_fake_client(
-        speech_mod,
-        monkeypatch,
-        lambda url, k: FakeResponse(content=b"mp3-bytes", headers={"content-type": "audio/mpeg; charset=x"}),
-    )
-    audio, content_type = await generate_read_aloud_audio(user_id="u1", text="Hello", voice="shimmer")
-    assert audio == b"mp3-bytes"
-    assert content_type == "audio/mpeg"
+async def test_speech_is_passed_on_while_it_is_still_being_made(agents):
+    made: list[int] = []
+
+    async def sound():
+        for n in range(3):
+            made.append(n)
+            yield b"\x00\x01"
+
+    agents.reply = lambda request: httpx.Response(200, content=sound())
+    stream = await open_speech(" Hello ", " shimmer ", user_id="u1")
+    assert made == [0]  # returned at the first sound, not at the last
+    assert [chunk async for chunk in stream] == [b"\x00\x01"] * 3
+    assert agents.asked == [{"text": "Hello", "voice": "shimmer"}]
 
 
-async def test_generate_read_aloud_defaults_content_type(monkeypatch):
-    install_fake_client(
-        speech_mod,
-        monkeypatch,
-        lambda url, k: FakeResponse(content=b"x", headers={}),
-    )
-    audio, content_type = await generate_read_aloud_audio(user_id="u1", text="Hello", voice=None)
-    assert content_type == "audio/mpeg"
+async def test_leaving_the_speech_leaves_the_agents_service(agents):
+    left: list[bool] = []
+
+    class Sound(httpx.AsyncByteStream):
+        async def __aiter__(self):
+            while True:
+                yield b"\x00\x01"
+
+        async def aclose(self):
+            left.append(True)
+
+    agents.reply = lambda request: httpx.Response(200, stream=Sound())
+    stream = await open_speech("Hello", user_id="u1")
+    await anext(stream)
+    await stream.aclose()
+    assert left == [True]
+
+
+async def test_a_short_text_is_one_wav_file(agents):
+    agents.reply = lambda request: httpx.Response(200, content=b"\x01\x00" * 24_000)
+    audio, content_type = await speech_audio("Hello", None, user_id="u1")
+    assert content_type == "audio/wav"
+    with wave.open(io.BytesIO(audio)) as file:
+        assert (file.getframerate(), file.getnchannels(), file.getsampwidth()) == (24_000, 1, 2)
+        assert file.getnframes() == 24_000
+
+
+async def test_nothing_to_say_asks_nobody(agents):
+    with pytest.raises(HTTPException) as empty:
+        await open_speech("   ", "shimmer", user_id="u1")
+    assert empty.value.status_code == 400
+    assert agents.asked == []
+
+
+def _unreachable(request):
+    raise httpx.ConnectError("x", request=request)
 
 
 @pytest.mark.parametrize(
-    ("make_reply", "expected_status"),
+    ("reply", "expected_status"),
     [
-        (lambda: FakeResponse(content=b"", headers={}), 502),
-        (lambda: FakeResponse(status_code=500, raise_status=True), 502),
-        (lambda: httpx.ConnectError("x", request=httpx.Request("POST", "http://agents.test")), 503),
+        (lambda request: httpx.Response(200, content=b""), 502),
+        (lambda request: httpx.Response(500, json={"detail": "x"}), 502),
+        (_unreachable, 503),
     ],
-    ids=["empty-audio", "http-error", "request-error"],
+    ids=["silence", "http-error", "request-error"],
 )
-async def test_generate_read_aloud_upstream_failure(monkeypatch, make_reply, expected_status):
-    install_fake_client(speech_mod, monkeypatch, lambda url, k: make_reply())
-    with pytest.raises(Exception) as exc:
-        await generate_read_aloud_audio(user_id="u1", text="Hello", voice="shimmer")
-    assert getattr(exc.value, "status_code", None) == expected_status
+async def test_speech_that_cannot_start_is_an_ordinary_error(agents, reply, expected_status):
+    agents.reply = reply
+    with pytest.raises(HTTPException) as failed:
+        await open_speech("Hello", "shimmer", user_id="u1")
+    assert failed.value.status_code == expected_status
+    assert len(agents.asked) == 1  # each try is paid: never repeated from here

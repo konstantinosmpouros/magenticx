@@ -3,7 +3,6 @@ from __future__ import annotations
 from types import SimpleNamespace
 
 from router.inference import speech as speech_router
-from engine.inference.speech import MAX_READ_ALOUD_TEXT_CHARS, READ_ALOUD_TEXT_TOO_LONG_DETAIL
 
 
 async def test_dictation_route_returns_transcript(client, seeded_user, monkeypatch):
@@ -28,12 +27,12 @@ async def test_read_aloud_preview_route_streams_sample_audio(client, seeded_user
     # `shimmer` has to be a voice in settings.voice.supported_realtime_voices —
     # the route clamps anything else to the default, so an unsupported value here
     # would assert the fallback rather than the pass-through this test is about.
-    async def fake_generate_read_aloud_audio(text, voice, **_):
+    async def fake_speech_audio(text, voice, **_):
         assert text == "Hey! I am your AI speaker."
         assert voice == "shimmer"
-        return b"preview-audio", "audio/mpeg"
+        return b"preview-audio", "audio/wav"
 
-    monkeypatch.setattr(speech_router, "generate_read_aloud_audio", fake_generate_read_aloud_audio)
+    monkeypatch.setattr(speech_router, "speech_audio", fake_speech_audio)
 
     response = await client.post(
         f"/v1/speech/read-aloud-preview/{seeded_user.id}",
@@ -44,17 +43,3 @@ async def test_read_aloud_preview_route_streams_sample_audio(client, seeded_user
     assert response.content == b"preview-audio"
     assert response.headers["content-type"].startswith("audio/")
     assert "read-aloud-preview-shimmer" in response.headers["content-disposition"]
-
-
-async def test_read_aloud_route_rejects_oversized_message(client, seeded_user, conversation_factory):
-    conversation = await conversation_factory(
-        title="Long read aloud",
-        messages=[{"sender": "ai", "type": "text", "content": "x" * (MAX_READ_ALOUD_TEXT_CHARS + 1)}],
-    )
-
-    response = await client.post(
-        f"/v1/speech/read-aloud/{seeded_user.id}/{conversation['conversation_id']}/{conversation['message_ids'][0]}",
-    )
-
-    assert response.status_code == 413
-    assert response.json()["detail"] == READ_ALOUD_TEXT_TOO_LONG_DETAIL

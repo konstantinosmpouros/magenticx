@@ -372,8 +372,8 @@ sequenceDiagram
     D-->>B: the answer streams (SSE)
     B->>D: POST /v1/voice/agent/{uid}/speak (a few sentences at a time)
     D->>A: POST /speech/read-aloud
-    A->>O: TTS
-    O-->>B: audio/mpeg
+    A->>O: Realtime model (reads word for word)
+    O-->>B: audio/wav
 ```
 
 ---

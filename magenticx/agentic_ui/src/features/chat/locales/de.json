@@ -192,10 +192,10 @@
     "unavailable": "Vorlesen nicht verfügbar",
     "unavailableBody": "Öffne eine gespeicherte Unterhaltung, um Antworten vorlesen zu lassen.",
     "nothing": "Nichts zum Vorlesen",
-    "nothingBody": "Diese Antwort enthält keinen lesbaren Text.",
+    "nothingBody": "Hier gibt es nur Code, ein Diagramm oder eine Tabelle, nichts zum Vorlesen.",
     "generateFailed": "Für diese Antwort konnte kein Audio erzeugt werden.",
     "failed": "Vorlesen fehlgeschlagen",
-    "playFailed": "Das erzeugte Audio konnte nicht abgespielt werden."
+    "playFailed": "Der Ton brach vor dem Ende ab. Versuche es erneut."
   },
   "copyFailed": "Kopieren fehlgeschlagen",
   "commands": {

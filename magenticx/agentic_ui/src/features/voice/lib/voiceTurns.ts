@@ -167,14 +167,16 @@ export function encodeWav(frames: Float32Array[], inputRate: number, outputRate 
  * What the run has said so far, as a voice would say it: the main agent's own
  * text, block after block (sub-agents' and tools' output are not read out).
  * The notes it writes between its steps are included — in a conversation,
- * "let me look that up" is what a person would say too.
+ * "let me look that up" is what a person would say too. What only makes sense to
+ * the eye (code, diagrams, tables) is left out here, on the whole text, since a
+ * block may span several spoken pieces.
  */
 export function answerText(run: Pick<InferenceRun, "timeline" | "content"> | null | undefined): string {
   const blocks = run?.timeline?.blocks;
-  if (!blocks) return run?.content ?? "";
+  if (!blocks) return withoutBlocks(run?.content ?? "");
   return blocks
     .filter((block): block is Extract<typeof block, { kind: "content" }> => block.kind === "content")
-    .map((block) => block.text)
+    .map((block) => withoutBlocks(block.text))
     .filter(Boolean)
     .join("\n\n");
 }
@@ -249,29 +251,73 @@ export function nextSpokenPieces(
 // Speakable text (the realtime voice reads straight from the browser)
 // ---------------------------------------------------------------------------
 
+const FENCE = /^[\s>]*(`{3,}|~{3,})(.*)$/;
+const TABLE_ROW = /^[\s>]*\|/;
+const RULE = /^\s*([-*_])(?:\s*\1){2,}\s*$/;
+const MATH = /\$\$([\s\S]*?)\$\$|\$\$[\s\S]*$|\\\[[\s\S]*?\\\]|\\\([\s\S]*?\\\)/g;
+/** A formula this short with nothing but plain symbols can be said ("E = mc^2"). */
+const SAYABLE_MATH = /^[^\\{}\n]{1,40}$/;
+
 const IMAGE = /!\[([^\]]*)\]\([^)]*\)/g;
 const LINK = /\[([^\]]+)\]\((?:[^()]|\([^)]*\))*\)/g;
 const AUTOLINK = /<https?:\/\/[^>\s]+>/g;
 const URL_TEXT = /\b(?:https?:\/\/|www\.)[^\s<>()[\]]+/gi;
-const CITATION = /\[src:[^\]]*\]/g;
-const MARKS = /(\*\*|__|`+|^#{1,6}\s+|^\s*>\s?)/gm;
+const CITATION = /\[(?:src:|\^)[^\]]*\]/g;
+const HTML = /<!--[\s\S]*?-->|<\/?[a-z][^<>]*>/gi;
+const BULLET = /^([ \t]*)(?:[-*+•][ \t]+)?(?:\[[ xX]\][ \t]+)?/gm;
+const MARKS = /(\*\*|__|~~|`+|^#{1,6}\s+|^\s*>\s?)/gm;
+const STARS = /(^|[^\p{L}\p{N}_*])\*([^\s*][^*\n]*)\*(?![\p{L}\p{N}_*])/gmu;
+const UNDERSCORES = /(^|[^\p{L}\p{N}_])_([^\s_][^_\n]*)_(?![\p{L}\p{N}_])/gmu;
+const EMOJI = /[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}]|\uFE0F|\u200D|\u20E3/gu;
+
+/**
+ * `text` without what nobody can listen to: fenced blocks (code, diagrams,
+ * charts), tables, display formulas and rules. Safe on a streaming answer: an
+ * unfinished block is left out to its end, so what was already returned never
+ * changes as more arrives.
+ */
+export function withoutBlocks(text: string): string {
+  const kept: string[] = [];
+  let fence: string | null = null;
+  for (const line of (text || "").split("\n")) {
+    const mark = FENCE.exec(line);
+    if (fence !== null) {
+      if (mark && mark[1]!.startsWith(fence) && !mark[2]!.trim()) fence = null;
+      continue;
+    }
+    // "```npm i``` installs it" is inline code on one line, not a block.
+    if (mark && !(mark[1]!.startsWith("`") && mark[2]!.includes("`"))) fence = mark[1]!;
+    else if (!TABLE_ROW.test(line) && !RULE.test(line)) kept.push(line);
+  }
+  return kept.join("\n").replace(MATH, (_m, formula?: string) => {
+    const plain = (formula ?? "").trim();
+    return SAYABLE_MATH.test(plain) ? plain : "";
+  });
+}
 
 /**
  * `text` as it should be said: the bridge's `spoken_answer.speakable`, in the
- * browser. The realtime voice reads straight from here (the standard
- * fallback gets it from the bridge's speak route), so it must never be handed
- * an address, a citation marker or Markdown punctuation either.
+ * browser (change them together). The realtime voice reads straight from here
+ * (the standard fallback gets it from the bridge's speak route), so it must
+ * never be handed an address, a citation marker or Markdown punctuation either.
  */
 export function speakableText(text: string): string {
-  return (text || "")
+  return withoutBlocks(text)
     .replace(IMAGE, (_m, alt: string) => alt.trim())
     .replace(LINK, (_m, label: string) => label)
     .replace(AUTOLINK, "")
     .replace(URL_TEXT, "")
     .replace(CITATION, "")
+    .replace(HTML, "")
+    .replace(BULLET, "$1")
     .replace(MARKS, "")
+    .replace(STARS, "$1$2")
+    .replace(UNDERSCORES, "$1$2")
+    .replace(EMOJI, "")
+    .replace(/\(\s*\)/g, "")
     .replace(/[ \t]{2,}/g, " ")
     .replace(/[ \t]+([.,;:!?])/g, "$1")
+    .replace(/[ \t]+$/gm, "")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
 }

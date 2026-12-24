@@ -192,10 +192,10 @@
     "unavailable": "Read aloud is unavailable",
     "unavailableBody": "Open a saved conversation before reading responses aloud.",
     "nothing": "Nothing to read",
-    "nothingBody": "This response does not contain readable text.",
+    "nothingBody": "There is only code, a diagram or a table here, nothing to say aloud.",
     "generateFailed": "Audio could not be generated for this response.",
     "failed": "Read aloud failed",
-    "playFailed": "The generated audio could not be played."
+    "playFailed": "The sound stopped before the end. Try again."
   },
   "copyFailed": "Copy failed",
   "commands": {

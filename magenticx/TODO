@@ -22,7 +22,7 @@
 
 - Connectors, what is left of plan 53: a public Google app so every user can connect Gmail, Drive and Calendar (and its keys on Dennis); a Slack app; GitHub with Read only / Read & write through its own app; Outlook; the activity list. Not tried yet with a real account: sending email, Drive, Calendar, Slack.
 - Update the retrieval process and the whole RAG pipelines so that it will be like an mcp tool calling. Migrate the chromadb also in the mcp gateway service and add auth and authorization to it. The agents will be able to call the mcp gateway and then the mcp gateway will call the vectordb service and return the results to the agents. Also try to enhance the authorization with the mcp gateway service.
-  - Check the Deepgram SDK (streaming speech-to-text and text-to-speech) as another voice provider beside OpenAI.
+  - Other voice providers beside OpenAI: check the Deepgram SDK (streaming speech-to-text and text-to-speech) and Azure.
 
 ## Agentic UI
 

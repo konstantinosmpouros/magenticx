@@ -10,8 +10,10 @@ import type {
 import {
   likeMessage as apiLikeMessage,
   dislikeMessage as apiDislikeMessage,
-  generateMessageReadAloudAudio,
+  openMessageReadAloud,
 } from "@/shared/lib/api";
+import { createStreamedSound, type StreamedSound } from "@/features/chat/lib/streamedSound";
+import { ApiError } from "@/shared/lib/http";
 import { i18n } from "@/shared/lib/i18n";
 import { toastError } from "@/shared/lib/toast";
 
@@ -176,33 +178,25 @@ type ReadAloudHandlersCtx = {
   toast?: ToastHandler;
 };
 
-let activeSpeechMessageId: string | null = null;
-let activeAudio: HTMLAudioElement | null = null;
-let activeAudioUrl: string | null = null;
-let readAloudRequestId = 0;
+/** The one message being read, if any: stopping it silences the sound and drops the request. */
+type Reading = { messageId: string; sound: StreamedSound; request: AbortController };
+let reading: Reading | null = null;
 
 export function createReadAloudHandlers(ctx: ReadAloudHandlersCtx) {
   const { userId, conversationId, setSpeakingMessageId, toast } = ctx;
 
-  const setActiveSpeechMessage = (messageId: string | null) => {
-    activeSpeechMessageId = messageId;
-    setSpeakingMessageId(messageId);
-  };
-
-  const clearActiveAudio = () => {
-    activeAudio?.pause();
-    activeAudio = null;
-    if (activeAudioUrl) {
-      URL.revokeObjectURL(activeAudioUrl);
-      activeAudioUrl = null;
-    }
-  };
-
   const stopReadAloud = () => {
-    readAloudRequestId += 1;
-    clearActiveAudio();
-    setActiveSpeechMessage(null);
+    reading?.request.abort();
+    reading?.sound.stop();
+    reading = null;
+    setSpeakingMessageId(null);
   };
+
+  const nothingToRead = () =>
+    toast?.({
+      title: i18n.t("chat:readAloud.nothing"),
+      description: i18n.t("chat:readAloud.nothingBody"),
+    });
 
   const handleReadAloud = async (message: MessageOut) => {
     if (!userId || !conversationId) {
@@ -214,78 +208,51 @@ export function createReadAloudHandlers(ctx: ReadAloudHandlersCtx) {
       return;
     }
 
-    if (activeSpeechMessageId === message.id) {
+    if (reading?.messageId === message.id) {
       stopReadAloud();
       return;
     }
 
     if (!(message.content ?? "").trim()) {
-      toast?.({
-        title: i18n.t("chat:readAloud.nothing"),
-        description: i18n.t("chat:readAloud.nothingBody"),
-      });
+      nothingToRead();
       return;
     }
 
-    const requestId = readAloudRequestId + 1;
-    readAloudRequestId = requestId;
-    clearActiveAudio();
-    setActiveSpeechMessage(message.id);
+    stopReadAloud();
+    const mine: Reading = {
+      messageId: message.id,
+      // Made in the click, before anything is awaited: later the browser would keep it silent.
+      sound: createStreamedSound(),
+      request: new AbortController(),
+    };
+    reading = mine;
+    setSpeakingMessageId(message.id);
 
-    let audioBlob: Blob;
+    let started = false;
     try {
-      audioBlob = await generateMessageReadAloudAudio(userId, conversationId, message.id);
+      const stream = await openMessageReadAloud(
+        userId,
+        conversationId,
+        message.id,
+        mine.request.signal,
+      );
+      started = true;
+      await mine.sound.play(stream);
+      if (reading === mine) stopReadAloud();
     } catch (error) {
-      const description =
-        error instanceof Error && error.message
-          ? error.message
-          : i18n.t("chat:readAloud.generateFailed");
-      if (readAloudRequestId === requestId) {
-        clearActiveAudio();
-        setActiveSpeechMessage(null);
-        if (toast) {
-          toastError(toast, i18n.t("chat:readAloud.failed"), error, { description });
-        }
-      }
-      return;
-    }
-
-    try {
-      if (readAloudRequestId !== requestId) return;
-
-      const audioUrl = URL.createObjectURL(audioBlob);
-      const audio = new Audio(audioUrl);
-      activeAudioUrl = audioUrl;
-      activeAudio = audio;
-
-      audio.onended = () => {
-        if (readAloudRequestId === requestId && activeSpeechMessageId === message.id) {
-          clearActiveAudio();
-          setActiveSpeechMessage(null);
-        }
-      };
-      audio.onerror = () => {
-        if (readAloudRequestId === requestId && activeSpeechMessageId === message.id) {
-          clearActiveAudio();
-          setActiveSpeechMessage(null);
-          toast?.({
-            title: i18n.t("chat:readAloud.failed"),
-            description: i18n.t("chat:readAloud.playFailed"),
-            variant: "destructive",
-          });
-        }
-      };
-
-      await audio.play();
-    } catch (error) {
-      if (readAloudRequestId === requestId) {
-        clearActiveAudio();
-        setActiveSpeechMessage(null);
-        if (toast) {
-          toastError(toast, i18n.t("chat:readAloud.failed"), error, {
-            description: i18n.t("chat:readAloud.playFailed"),
-          });
-        }
+      // Stopped, or another message took over: whatever failed was already unwanted.
+      if (reading !== mine) return;
+      stopReadAloud();
+      // Only code, a diagram or a table: nothing in it can be said.
+      if (error instanceof ApiError && error.status === 400) nothingToRead();
+      else if (toast) {
+        toastError(toast, i18n.t("chat:readAloud.failed"), error, {
+          description: started
+            ? i18n.t("chat:readAloud.playFailed")
+            : error instanceof Error && error.message
+              ? error.message
+              : i18n.t("chat:readAloud.generateFailed"),
+        });
       }
     }
   };

@@ -15,6 +15,7 @@ pydantic-settings>=2.10.1,<3.0.0
 fastapi==0.135.3
 uvicorn==0.32.1  # not 0.32.0: it hides a client that left, so a stopped answer runs to its end (tests/agents/test_stream_stop.py)
 httpx==0.28.1
+websockets==16.1.1  # read aloud's Realtime session (utils/speech.py); also pulled in by langgraph-sdk
 ag-ui-protocol==0.1.14
 python-multipart==0.0.31
 mcp==1.30.0

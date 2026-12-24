@@ -15,7 +15,7 @@ calls, on the user's own OpenAI key (plan 47 §3.6):
   heard before the agent has finished. The text is made speakable first
   (``spoken_answer.speakable``: no address read out, no Markdown punctuation).
 
-* :func:`open_speaker` — the experimental realtime voice: instead of one
+* :func:`open_speaker` — the realtime voice: instead of one
   :func:`speak` call per piece, the browser opens one WebRTC session with a
   Realtime model that reads each piece aloud, its audio streamed as it is made.
   Only the SDP offer and answer pass through here (to the agents service, on
@@ -40,7 +40,7 @@ from core.settings import settings
 from engine.account.providers import delivery as provider_delivery
 from engine.account.providers import lifecycle as provider_lifecycle
 from engine.inference import voice_languages
-from engine.inference.speech import generate_read_aloud_audio, transcribe_dictation_audio
+from engine.inference.speech import speech_audio, transcribe_dictation_audio
 from engine.inference.spoken_answer import speakable
 from engine.inference.voice import (
     load_owned_voice_conversation,
@@ -97,7 +97,7 @@ async def speak(text: str, voice: str, *, user_id: str) -> tuple[bytes, str]:
     spoken = speakable(text).strip()
     if not spoken:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Nothing to say in this text.")
-    return await generate_read_aloud_audio(spoken, voice, user_id=user_id)
+    return await speech_audio(spoken, voice, user_id=user_id)
 
 
 logger = get_logger(__name__)

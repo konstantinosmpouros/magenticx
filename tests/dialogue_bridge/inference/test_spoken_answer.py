@@ -10,7 +10,7 @@ markers and Markdown marks left out.
 from __future__ import annotations
 
 import router.inference.speech as speech_router
-from engine.inference.spoken_answer import answer_text, speakable
+from engine.inference.spoken_answer import answer_text, capped, speakable
 
 
 def _text(delta, **extra):
@@ -53,14 +53,43 @@ def test_no_address_is_ever_read_out():
     assert "Bold and code." in said
 
 
-async def test_the_route_speaks_the_cleaned_answer(client, seeded_user, conversation_factory, monkeypatch):
+def test_what_is_made_for_the_eye_is_passed_over():
+    said = speakable(
+        "## The plan 🚀\n\n- **First** the *setup* of my_file_name\n- [x] Done[^1]\n\n"
+        "```mermaid\ngraph TD; A-->B\n```\n\nThen this:\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\n---\n\n"
+        "  ~~~python\nprint('```')\n  ~~~\nWhere $$E=mc^2$$ costs $5.<br>\n$$\n\\frac{a}{b}\n$$\nThe end."
+    )
+    assert said == (
+        "The plan\n\nFirst the setup of my_file_name\nDone\n\nThen this:\n\nWhere E=mc^2 costs $5.\n\nThe end."
+    )
+
+
+def test_a_block_that_never_closes_and_an_answer_of_only_code():
+    assert speakable("Look:\n```python\nx = 1") == "Look:"
+    assert speakable("```\nx = 1\n```") == ""
+    assert speakable("```npm i``` installs it") == "npm i installs it"
+
+
+def test_a_very_long_answer_ends_at_a_sentence_and_says_where_the_rest_is():
+    assert capped("Short.", 500) == "Short."
+    said = capped("One sentence here. " * 100, 500)
+    assert said.endswith("One sentence here.\nThe rest of the answer is in the chat.")
+    assert len(said) < 560
+    assert "συζήτηση" in capped("Μία πρόταση εδώ. " * 100, 500)
+
+
+async def test_the_route_streams_the_cleaned_answer(client, seeded_user, conversation_factory, monkeypatch):
     spoken: list[str] = []
 
-    async def fake(text, voice, **_):
-        spoken.append(text)
-        return b"audio", "audio/mpeg"
+    async def sound():
+        yield b"\x00\x01"
+        yield b"\x02\x03"
 
-    monkeypatch.setattr(speech_router, "generate_read_aloud_audio", fake)
+    async def fake(text, voice, *, user_id):
+        spoken.append(text)
+        return sound()
+
+    monkeypatch.setattr(speech_router, "open_speech", fake)
     conversation = await conversation_factory(
         title="Read aloud",
         messages=[{"sender": "ai", "type": "text", "content": "Working notes. See https://a.example/x for more."}],
@@ -69,4 +98,17 @@ async def test_the_route_speaks_the_cleaned_answer(client, seeded_user, conversa
         f"/v1/speech/read-aloud/{seeded_user.id}/{conversation['conversation_id']}/{conversation['message_ids'][0]}",
     )
     assert response.status_code == 200
+    assert response.content == b"\x00\x01\x02\x03"
+    assert response.headers["content-type"].startswith("audio/pcm")
+    assert response.headers["x-accel-buffering"] == "no"
     assert spoken == ["Working notes. See for more."]
+
+
+async def test_an_answer_with_nothing_to_say_is_refused_before_anything_is_paid(client, seeded_user, conversation_factory):
+    conversation = await conversation_factory(
+        title="Only code", messages=[{"sender": "ai", "type": "text", "content": "```\nx = 1\n```"}],
+    )
+    response = await client.post(
+        f"/v1/speech/read-aloud/{seeded_user.id}/{conversation['conversation_id']}/{conversation['message_ids'][0]}",
+    )
+    assert response.status_code == 400

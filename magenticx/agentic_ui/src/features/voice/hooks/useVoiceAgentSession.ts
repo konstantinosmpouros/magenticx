@@ -21,6 +21,7 @@ import {
   nextSpokenPieces,
   rms,
   speakableText,
+  withoutBlocks,
   spokenLanguageOf,
   VOICE_PHRASES,
 } from "@/features/voice/lib/voiceTurns";
@@ -271,7 +272,7 @@ export function useVoiceAgentSession({ toast, run, messages, sendTurn, stopRun }
     const final = !live || !isActiveRun(live);
     let text = live ? answerText(live) : bound.text;
     if (final) {
-      const saved = messages.find((message) => message.id === bound.messageId)?.content ?? "";
+      const saved = withoutBlocks(messages.find((message) => message.id === bound.messageId)?.content ?? "");
       if (saved.length >= text.length && saved.startsWith(text.slice(0, bound.spokenUpTo))) text = saved;
     }
     bound.text = text;

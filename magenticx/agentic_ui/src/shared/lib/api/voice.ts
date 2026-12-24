@@ -2,24 +2,31 @@
  * Voice API — read-aloud TTS, dictation transcription, and voice mode's turns
  * (a spoken turn transcribed, a piece of the answer spoken).
  */
-import { requestBlob, requestJson } from "../http";
+import { requestBlob, requestJson, requestRaw } from "../http";
 import { normalizeRealtimeVoice } from "../utils";
 import { type RealtimeVoice } from "../consts";
 import { SPEECH_BASE_PATH, VOICE_BASE_PATH } from "./paths";
 import { i18n } from "../i18n";
 
-// Generate read-aloud audio for an AI message
-export async function generateMessageReadAloudAudio(
+/** An AI message read aloud: its sound as it is made (16-bit mono samples at 24 kHz). */
+export async function openMessageReadAloud(
   userId: string,
   conversationId: string,
   messageId: string,
-): Promise<Blob> {
-  return requestBlob(`${SPEECH_BASE_PATH}/read-aloud/${userId}/${conversationId}/${messageId}`, {
-    method: "POST",
-    csrf: true,
-    accept: "audio/mpeg,audio/*",
-    fallbackMessage: i18n.t("common:errors.api.failedGenerateReadAloudAudio"),
-  });
+  signal: AbortSignal,
+): Promise<ReadableStream<Uint8Array>> {
+  const response = await requestRaw(
+    `${SPEECH_BASE_PATH}/read-aloud/${userId}/${conversationId}/${messageId}`,
+    {
+      method: "POST",
+      csrf: true,
+      accept: "audio/*",
+      signal,
+      fallbackMessage: i18n.t("common:errors.api.failedGenerateReadAloudAudio"),
+    },
+  );
+  if (!response.body) throw new Error(i18n.t("common:errors.api.failedGenerateReadAloudAudio"));
+  return response.body;
 }
 
 // Generate a short read-aloud preview for a selected voice
@@ -31,7 +38,7 @@ export async function generateReadAloudPreviewAudio(
   return requestBlob(`${SPEECH_BASE_PATH}/read-aloud-preview/${userId}`, {
     method: "POST",
     csrf: true,
-    accept: "audio/mpeg,audio/*",
+    accept: "audio/*",
     body: { voice: normalizeRealtimeVoice(voice), text },
     fallbackMessage: i18n.t("common:errors.api.failedGenerateReadAloudPreview"),
   });
@@ -89,7 +96,7 @@ export async function transcribeVoiceTurn(
 }
 
 /**
- * Voice mode's experimental realtime voice: the browser's WebRTC offer for a
+ * Voice mode's realtime voice: the browser's WebRTC offer for a
  * Realtime model that reads the answer aloud, answered with OpenAI's SDP (the
  * bridge opens it on the user's own key; the key never reaches the browser).
  */
@@ -106,12 +113,12 @@ export async function openVoiceSpeaker(userId: string, sdp: string, voice?: Real
   return (data as { sdp: string }).sdp;
 }
 
-/** Voice mode: one piece of the streaming answer, spoken in the user's voice (audio/mpeg). */
+/** Voice mode: one piece of the streaming answer, spoken in the user's voice (a WAV file). */
 export async function speakVoiceText(userId: string, text: string, voice?: RealtimeVoice): Promise<Blob> {
   return requestBlob(`${VOICE_BASE_PATH}/agent/${userId}/speak`, {
     method: "POST",
     csrf: true,
-    accept: "audio/mpeg,audio/*",
+    accept: "audio/*",
     body: voice ? { text, voice: normalizeRealtimeVoice(voice) } : { text },
     fallbackMessage: i18n.t("common:errors.api.failedSpeakAnswer"),
   });

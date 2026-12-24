@@ -19,8 +19,8 @@ from schema import (
     SpeakerSessionResponse,
     TranscriptionResponse,
 )
-from utils import generate_read_aloud_audio
 from utils.realtime_speaker import open_speaker_session
+from utils.speech import PCM_MEDIA_TYPE, open_read_aloud
 
 logger = get_logger(__name__)
 
@@ -161,16 +161,11 @@ async def generate_read_aloud_speech(
     req: ReadAloudRequest,
     credentials: ProviderCredentials = Depends(require_provider_credentials),
 ):
-    """Generate spoken audio for an AI response, on the caller's OpenAI key."""
-    audio = await generate_read_aloud_audio(req, openai_key(credentials))
-    audio_format = settings.runtime_models.read_aloud_format
-    media_type = "audio/mpeg" if audio_format == "mp3" else f"audio/{audio_format}"
+    """An answer spoken on the caller's OpenAI key: raw samples, streamed as the model makes them."""
     return StreamingResponse(
-        io.BytesIO(audio),
-        media_type=media_type,
-        headers={
-            "Content-Disposition": f'inline; filename="read-aloud.{audio_format}"',
-        },
+        await open_read_aloud(req, openai_key(credentials)),
+        media_type=PCM_MEDIA_TYPE,
+        headers={"Cache-Control": "no-store"},
     )
 
 

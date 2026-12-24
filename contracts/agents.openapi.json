@@ -4866,7 +4866,7 @@
     "/speech/read-aloud": {
       "post": {
         "summary": "Generate Read Aloud Speech",
-        "description": "Generate spoken audio for an AI response, on the caller's OpenAI key.",
+        "description": "An answer spoken on the caller's OpenAI key: raw samples, streamed as the model makes them.",
         "operationId": "generate_read_aloud_speech_speech_read_aloud_post",
         "requestBody": {
           "content": {
@@ -9353,6 +9353,7 @@
         "properties": {
           "text": {
             "type": "string",
+            "maxLength": 50000,
             "title": "Text"
           },
           "voice": {

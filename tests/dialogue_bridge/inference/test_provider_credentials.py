@@ -60,7 +60,7 @@ from engine.agents import model_availability
 from engine.inference.event_log import event_log
 from engine.inference.runs.manager import inference_run_manager
 from engine.inference.runs.runtime import InferenceRunRuntime
-from engine.inference.speech import generate_read_aloud_audio, transcribe_dictation_audio
+from engine.inference.speech import speech_audio, transcribe_dictation_audio
 from engine.inference.start import start_inference_flow
 from schema import InferenceStartPayload, MessageIn
 
@@ -512,9 +512,9 @@ async def test_speech_and_voice_mode_use_openai_only(run_env, seeded_user):
     run_env.agents.on("POST", "/dictate/transcribe",
                       lambda r: (seen.append(r), httpx.Response(200, json={"text": "hello"}))[1])
     run_env.agents.on("POST", "/speech/read-aloud", lambda r: (seen.append(r), httpx.Response(
-        200, content=b"ID3audio", headers={"content-type": "audio/mpeg"}))[1])
+        200, content=b"\x00\x01", headers={"content-type": "audio/pcm"}))[1])
     await transcribe_dictation_audio(b"wave", user_id=uid, filename="x.wav", content_type="audio/wav")
-    await generate_read_aloud_audio("Hello", "shimmer", user_id=uid)
+    await speech_audio("Hello", "shimmer", user_id=uid)
     assert [_creds(r) for r in seen] == [{"openai": OPENAI_KEY}] * 2
 
 
@@ -525,7 +525,7 @@ async def test_voice_is_refused_without_openai_active(run_env, seeded_user, stat
     await run_env.activate(uid, "anthropic", ANTHROPIC_KEY, models=["claude-opus-5"])
     for call in (
         transcribe_dictation_audio(b"wave", user_id=uid, filename="x.wav", content_type="audio/wav"),
-        generate_read_aloud_audio("Hello", None, user_id=uid),
+        speech_audio("Hello", None, user_id=uid),
     ):
         with pytest.raises(HTTPException) as refused:
             await call

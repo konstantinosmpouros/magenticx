@@ -240,7 +240,7 @@ One router file per resource under `router/`; the full per-endpoint table is in 
 | `tasks.py` | `/tasks/...` | The bridge's background-task API (get, list, cancel, resume, notified) |
 | `workflows.py` | `/workflows/...` | Workflow catalogue, validate, CRUD, versions, run stream |
 | `mcp.py` | `/mcp/warm` | Open a user's MCP sessions ahead of a run (voice mode starting) |
-| `voice.py` | `/dictate/transcribe`, `/speech/read-aloud`, `/voice/speaker-session` | STT (with voice mode's language hint), TTS, voice mode's realtime reader |
+| `voice.py` | `/dictate/transcribe`, `/speech/read-aloud`, `/voice/speaker-session` | STT (with voice mode's language hint), read aloud (streamed), voice mode's realtime reader |
 | `generation.py`, `embeddings.py` | `/titles/generate`, `/suggestions/generate`, `/embed` | Titles and starter suggestions on the conversation's main model (`harness/models/side_calls.py`), embeddings for the bridge (`utils/embeddings.py::embed_texts`: `{texts, model}` on the caller's key → `{embeddings, model, dimensions}`) |
 | `account.py`, `export.py` | `/users/{user_id}`, `/users/{user_id}/purge/threads`, `/users/{user_id}/export` | Account deletion and data export |
 
@@ -452,7 +452,6 @@ Locally every key comes from `magenticx/.env`. On Dennis the three keys above ar
 | --- | --- |
 | `DEFAULT_AGENT_MODEL` | `openai:gpt-6-luna` |
 | `OPENAI_STT_MODEL` | `gpt-transcribe` |
-| `READ_ALOUD_MODEL` | `gpt-4o-mini-tts-2025-12-15` |
 | `REALTIME_SPEAKER_MODEL` | `gpt-realtime-2.1-mini` |
 
 Titles and suggestions run on the conversation agent's own main model (sent by the bridge as `model`, at the lowest effort it lists, bounded by `SIDE_CALL_TIMEOUT_SECONDS`); the embedding model is each user's own (the bridge chooses it from their active providers), sent with each `/embed` call.

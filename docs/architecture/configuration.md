@@ -399,7 +399,7 @@ Per-user MCP servers and connectors (plan 46 Part D): the registry, test connect
 | `OUTPUT_CAPTURE_BATCH_FILES` | `20` | Presented files fetched per request for the run-end snapshot (≤ 20, the agents service's per-request cap). |
 | `SPEECH_DICTATION_MAX_BYTES` | `26214400` (25 MB) | Max dictation upload. |
 | `SPEECH_DICTATION_READ_CHUNK_BYTES` | `1048576` (1 MB) | Read-chunk size for dictation. |
-| `SPEECH_READ_ALOUD_MAX_CHARS` | `2000` | Max characters per read-aloud request. |
+| `SPEECH_READ_ALOUD_MAX_CHARS` | `20000` | The most of an answer that is read aloud (500–50,000; about 20 minutes of sound). A longer one ends at a sentence with "the rest of the answer is in the chat". |
 | `MAX_PINNED_CONVERSATIONS` | `30` | Pins per user (1–100). The UI loads every pin in one page, whose ceiling is 100. |
 | `SHARE_DEFAULT_TTL_DAYS` | `30` | Default share-link lifetime. |
 | `SHARE_MAX_TTL_DAYS` | `365` | Max share-link lifetime. |
@@ -662,14 +662,12 @@ Every sub-agent runs as a background task ([async-subagents](../flows/async-suba
 | Env var | Default | What it does |
 | --- | --- | --- |
 | `OPENAI_STT_MODEL` | `gpt-transcribe` | Dictation and voice-mode speech-to-text model. A `gpt-transcribe*` model also gets the speaker's likely languages as `languages`; older ones only the `prompt` hint. (`gpt-4o-transcribe` shuts down 2027-02-26.) |
-| `READ_ALOUD_MODEL` | `gpt-4o-mini-tts-2025-12-15` | Read-aloud and voice-mode TTS model. The `gpt-4o-mini-tts` family shuts down 2027-01-06; its successor is a Realtime-API model (not on `/v1/audio/speech`). |
-| `REALTIME_SPEAKER_MODEL` | `gpt-realtime-2.1-mini` | Voice mode's voice: the Realtime model used only to read the agent's answer aloud (the Speech API is its fallback). |
+| `REALTIME_SPEAKER_MODEL` | `gpt-realtime-2.1-mini` | The voice of read aloud and voice mode: a Realtime model used only to read. (OpenAI's text-to-speech endpoint has no model left after 2027-01-06.) |
+| `REALTIME_SPEAKER_WS_URL` | `wss://api.openai.com/v1/realtime` | Read aloud's way in: the WebSocket the agents service opens (`wss://` only). |
 | `REALTIME_SPEAKER_URL` | `https://api.openai.com/v1/realtime/calls` | Where the browser's WebRTC offer is sent (OpenAI's unified interface). |
-| `REALTIME_SPEAKER_TIMEOUT_SECONDS` | `20` | Deadline for that SDP exchange (0 < x ≤ 120). |
-| `REALTIME_SPEAKER_MAX_OUTPUT_TOKENS` | `4096` | Ceiling per spoken piece (256–16,384), so a runaway reply is cut on the user's key. |
+| `REALTIME_SPEAKER_TIMEOUT_SECONDS` | `20` | Deadline for opening either session (0 < x ≤ 120). |
+| `REALTIME_SPEAKER_MAX_OUTPUT_TOKENS` | `4096` | Ceiling per spoken piece (256–4,096, the API's own maximum), so a runaway reply is cut on the user's key. |
 | `REALTIME_SPEAKER_INSTRUCTIONS` | read every message aloud word for word, never answer it, in a warm conversational voice with a native accent | The reader's session instructions (≤ 2,000 characters). |
-| `READ_ALOUD_INSTRUCTIONS` | a warm, lively, conversational tone with emotion that follows the meaning and a native accent | How the voice speaks, sent as `instructions` to every TTS call on a model that takes them (not `tts-1*`). Empty sends none. |
-| `READ_ALOUD_FORMAT` | `mp3` | Read-aloud audio format. |
 | `REALTIME_SUPPORTED_VOICES` | `alloy,ash,ballad,coral,echo,sage,shimmer,verse,marin,cedar` (CSV) | Voice allow-list for read-aloud (voice mode speaks through it). |
 
 ### Agent models

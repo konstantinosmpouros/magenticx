@@ -958,7 +958,10 @@ class SpeechSettings(BaseSettings):
 
     dictation_max_bytes: int = Field(25 * 1024 * 1024, validation_alias="SPEECH_DICTATION_MAX_BYTES")
     dictation_read_chunk_bytes: int = Field(1024 * 1024, validation_alias="SPEECH_DICTATION_READ_CHUNK_BYTES")
-    read_aloud_max_chars: int = Field(2000, validation_alias="SPEECH_READ_ALOUD_MAX_CHARS")
+    # The most of an answer that is read aloud (about 20 minutes of sound); the
+    # rest is left in the chat. The sound is streamed and made only as it is
+    # listened to, so this bounds a forgotten tab, not the wait.
+    read_aloud_max_chars: int = Field(20_000, ge=500, le=50_000, validation_alias="SPEECH_READ_ALOUD_MAX_CHARS")
 
 
 class AttachmentSettings(BaseSettings):

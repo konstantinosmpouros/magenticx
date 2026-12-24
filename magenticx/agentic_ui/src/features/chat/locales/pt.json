@@ -192,10 +192,10 @@
     "unavailable": "Leitura em voz alta indisponível",
     "unavailableBody": "Abra uma conversa salva antes de ouvir as respostas em voz alta.",
     "nothing": "Nada para ler",
-    "nothingBody": "Esta resposta não contém texto legível.",
+    "nothingBody": "Aqui só há código, um diagrama ou uma tabela, nada para ler em voz alta.",
     "generateFailed": "Não foi possível gerar o áudio desta resposta.",
     "failed": "Falha na leitura em voz alta",
-    "playFailed": "Não foi possível reproduzir o áudio gerado."
+    "playFailed": "O som parou antes do fim. Tente novamente."
   },
   "copyFailed": "Falha ao copiar",
   "commands": {

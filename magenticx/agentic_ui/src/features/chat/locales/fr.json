@@ -192,10 +192,10 @@
     "unavailable": "Lecture à voix haute indisponible",
     "unavailableBody": "Ouvrez une conversation enregistrée avant de lire des réponses à voix haute.",
     "nothing": "Rien à lire",
-    "nothingBody": "Cette réponse ne contient aucun texte lisible.",
+    "nothingBody": "Il n'y a ici que du code, un diagramme ou un tableau, rien à lire à voix haute.",
     "generateFailed": "L’audio n’a pas pu être généré pour cette réponse.",
     "failed": "Échec de la lecture à voix haute",
-    "playFailed": "L’audio généré n’a pas pu être lu."
+    "playFailed": "Le son s'est arrêté avant la fin. Réessayez."
   },
   "copyFailed": "Échec de la copie",
   "commands": {

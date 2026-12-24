@@ -455,29 +455,18 @@ class RuntimeModelsSettings(BaseSettings):
     # that takes the speaker's likely languages as codes (``languages``);
     # gpt-4o-transcribe shuts down on 2027-02-26.
     dictation: str = Field("gpt-transcribe", validation_alias="OPENAI_STT_MODEL")
-    # The newest Speech-API voice snapshot (fewer word errors than the first
-    # gpt-4o-mini-tts). The whole gpt-4o-mini-tts family shuts down on
-    # 2027-01-06; its successor is a Realtime-API model.
-    read_aloud: str = Field("gpt-4o-mini-tts-2025-12-15", validation_alias="READ_ALOUD_MODEL")
-    # How the voice speaks (tone, emotion, pace): sent with every read-aloud call
-    # to a model that takes instructions (not tts-1 / tts-1-hd). Empty sends none.
-    read_aloud_instructions: str = Field(
-        "Speak like a warm, lively person in a natural conversation, not like a narrator. "
-        "Let the meaning carry the emotion: friendly and upbeat by default, gentle for bad news, "
-        "excited for good news, playful for a joke. Keep a brisk conversational pace with natural pauses. "
-        "Speak the text's own language with a native accent; Greek with a natural native Greek accent.",
-        max_length=1000,
-        validation_alias="READ_ALOUD_INSTRUCTIONS",
-    )
-    read_aloud_format: str = Field("mp3", validation_alias="READ_ALOUD_FORMAT")
-    # Voice mode's experimental "realtime" voice: a Realtime-API model used only
-    # as a reader (the agent writes the answer; this model says it, streamed).
+    # The voice: a Realtime-API model used only as a reader (the agent writes the
+    # answer; this model says it, streamed). Read aloud and voice mode share it.
     realtime_speaker: str = Field("gpt-realtime-2.1-mini", validation_alias="REALTIME_SPEAKER_MODEL")
+    # Read aloud's way in (a WebSocket from this service) and voice mode's (the
+    # browser's WebRTC offer).
+    realtime_speaker_ws_url: str = Field("wss://api.openai.com/v1/realtime", pattern=r"^wss://",
+                                         validation_alias="REALTIME_SPEAKER_WS_URL")
     realtime_speaker_url: str = Field("https://api.openai.com/v1/realtime/calls", validation_alias="REALTIME_SPEAKER_URL")
     realtime_speaker_timeout_seconds: float = Field(20.0, gt=0, le=120, validation_alias="REALTIME_SPEAKER_TIMEOUT_SECONDS")
     # A ceiling per spoken piece (audio tokens), so a runaway reply is cut short
     # on the user's own key. A 500-character piece is well under it.
-    realtime_speaker_max_output_tokens: int = Field(4096, ge=256, le=16384,
+    realtime_speaker_max_output_tokens: int = Field(4096, ge=256, le=4096,
                                                     validation_alias="REALTIME_SPEAKER_MAX_OUTPUT_TOKENS")
     # What makes a conversational model a reader: the text, word for word.
     realtime_speaker_instructions: str = Field(

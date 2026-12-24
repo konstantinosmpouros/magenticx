@@ -16,9 +16,9 @@ the model was built with, so the summary asked for at build time is carried over
 token-length pre-check is off (it would fetch a tokenizer file at runtime), the
 bridge caps each text instead.
 
-**Voice.** Dictation and read-aloud (voice mode hears and speaks through them) use the OpenAI SDK
-directly (:func:`sdk_client`), one client per request on the caller's key —
-no shared or cached client.
+**Voice.** Dictation (voice mode hears through it) uses the OpenAI SDK directly
+(:func:`sdk_client`), one client per request on the caller's key — no shared or
+cached client. Speaking goes through the Realtime API (``utils/speech.py``).
 
 OpenAI's own list (``GET /v1/models``) gives only ids, so for OpenAI the
 catalogue alone describes a model.
@@ -71,7 +71,7 @@ async def check_bearer_key(api_base: str, api_key: SecretStr | None) -> KeyCheck
 
 
 def sdk_client(api_key: SecretStr) -> OpenAI:
-    """A plain OpenAI SDK client on ``api_key`` for one request (voice, speech)."""
+    """A plain OpenAI SDK client on ``api_key`` for one request (dictation)."""
     return OpenAI(
         api_key=api_key.get_secret_value(),
         timeout=settings.model_catalog.request_timeout_seconds,

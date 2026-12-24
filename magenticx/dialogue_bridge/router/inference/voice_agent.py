@@ -3,8 +3,8 @@
 ``POST /v1/voice/agent/{user_id}/transcribe`` — one spoken turn (multipart
 ``audio``, the open ``conversationId`` and the browser's languages) to text.
 ``POST /v1/voice/agent/{user_id}/speak`` — one piece of the streaming answer to
-speech (audio/mpeg). ``POST /v1/voice/agent/{user_id}/speaker`` — the
-experimental realtime voice: the browser's WebRTC offer for a Realtime model
+speech (audio/wav). ``POST /v1/voice/agent/{user_id}/speaker`` — the
+realtime voice: the browser's WebRTC offer for a Realtime model
 that reads every piece aloud, answered with OpenAI's SDP. The turn itself is sent as an ordinary message through the
 inference routes, so the agent runs it with its tools, memory and checkpoint.
 
@@ -78,13 +78,12 @@ async def speakVoiceAnswer(
     _rate_limited: None = Depends(voice_turn_rate_limit),
     db: AsyncSession = Depends(get_db),
 ):
-    """Speech (audio/mpeg) for the text, in the user's voice."""
+    """Speech (audio/wav) for the text, in the user's voice."""
     set_context(user_id=user_id)
     voice = await preferred_realtime_voice(db, user_id, payload.voice)
     audio, content_type = await speak(payload.text, voice, user_id=user_id)
     logger.info("voice_answer_spoken", "Voice answer piece spoken", text_length=len(payload.text), audio_bytes=len(audio))
-    extension = "mp3" if content_type == "audio/mpeg" else content_type.split("/")[-1]
-    return read_aloud_response(audio, content_type, f"voice.{extension}")
+    return read_aloud_response(audio, content_type, "voice.wav")
 
 
 @router.post(

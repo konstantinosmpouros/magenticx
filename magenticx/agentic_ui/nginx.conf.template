@@ -225,6 +225,10 @@ server {
 
     gzip off;  # or ensure octet-stream isn't in gzip_types
 
+    # Let the bridge's `X-Accel-Buffering: no` (a message read aloud, streamed)
+    # reach Nginx Proxy Manager, as in the event-stream locations above.
+    proxy_pass_header X-Accel-Buffering;
+
     # Avoid premature timeouts while backend reads/processes big bodies
     proxy_read_timeout 300s;
     proxy_send_timeout 300s;
