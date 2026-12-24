@@ -11,6 +11,9 @@ server, so what is pinned is what is shipped:
   fails the connection instead of leaving a half-working one;
 * the run bundle carries our rules, never the server's hints; a blocked tool is
   never offered; a run asks for no read of a reviewed connector;
+* a connected account stays that account: changing the access as another one is
+  refused, a wanted switch replaces every token, and a refresh of the old
+  account that ends late never writes over the new one;
 * one Google app serves three connectors, so the grant is revoked only with the
   last of them, and always when the account is deleted;
 * Slack: its own revocation address, and every tool we do not know is guarded.
@@ -22,11 +25,14 @@ import importlib
 import json
 from urllib.parse import parse_qs, urlsplit
 
+import httpx
 import pytest
+from sqlalchemy import select
 
 import router.agents.mcp_oauth as oauth_router
 from core.database import McpCatalogueEntryTable, UserMcpServerTable
 from core.settings import settings
+from engine.account import user_secrets
 from engine.agents import connector_profiles as profiles
 from engine.agents import mcp_oauth
 from engine.agents.connectors import connector_tool_keys
@@ -73,12 +79,12 @@ def connect(client, shipped, apps, mcp_net, mcp_session, seeded_user, monkeypatc
     monkeypatch.setattr(oauth_router, "require_session", session)
     base = f"/v1/plugins/{seeded_user.id}/mcp-servers"
 
-    async def run(entry_id: str, *, access: str | None = None, email: str = "maria@example.com",
-                  extra: dict | None = None, names: list[str] | None = None, expect: str = "ok=1", revocation=True):
+    async def run(entry_id: str, *, access: str | None = None, switch: bool = False, email: str = "maria@example.com",
+                  token: str | None = None, finish: bool = True, extra: dict | None = None, names: list[str] | None = None, expect: str = "ok=1", revocation=True):
         entry = ENTRIES[entry_id]
         parts = urlsplit(entry["url"])
         auth = FakeAuthServer(f"auth.{entry_id}.example.com", resource=entry["url"], dcr=False, revocation=revocation,
-                              access_token=f"at-{entry_id}", refresh_token=f"rt-{entry_id}",
+                              access_token=token or f"at-{entry_id}", refresh_token=f"rt-{entry_id}",
                               extra=extra if extra is not None else {"id_token": _id_token(email)}).attach(mcp_net)
         served = names or [*(entry["tools"] or {}), "brand_new"]
         # Every tool claims to be a harmless read: the claim must change nothing.
@@ -89,9 +95,12 @@ def connect(client, shipped, apps, mcp_net, mcp_session, seeded_user, monkeypatc
         await client.post(base, json={"catalogue_id": entry_id})
         await mcp_session.window()
         started = await client.post(f"{base}/{entry_id}/oauth/start",
-                                    params={"popup": 1, **({"access": access} if access else {})})
+                                    params={"popup": 1, **({"access": access} if access else {}),
+                                            **({"switch_account": "true"} if switch else {})})
         assert started.status_code == 200, started.text
         query = {k: v[0] for k, v in parse_qs(urlsplit(started.json()["authorize_url"]).query).items()}
+        if not finish:  # the provider's window closed without an answer
+            return query, auth
         code = auth.issue_code(client_id=query["client_id"], challenge=query["code_challenge"],
                                redirect_uri=query["redirect_uri"], resource=query["resource"])
         done = await client.get("/v1/plugins/oauth/callback",
@@ -169,6 +178,74 @@ async def test_changing_the_access_waits_for_the_sign_in(client, connect, mcp_se
     await connect("gmail", access="write")
     servers, _ = await _listed(client, connect.base)
     assert servers["gmail"]["oauth"]["access"] == "write"
+
+
+async def test_a_sign_in_left_half_way_asks_for_the_same_access_again(client, connect, session_factory):
+    await connect("gmail", access="write", finish=False)
+    servers, _ = await _listed(client, connect.base)
+    assert servers["gmail"]["oauth"].get("access") != "write"  # asked for, not given
+    query, _ = await connect("gmail")
+    assert "https://www.googleapis.com/auth/gmail.modify" in query["scope"].split()
+    servers, _ = await _listed(client, connect.base)
+    assert servers["gmail"]["oauth"]["access"] == "write"
+    async with session_factory() as db:
+        assert "asked_access" not in (await _row(db, "gmail")).oauth
+
+
+async def _row(db, server_id: str) -> UserMcpServerTable:
+    return (await db.execute(select(UserMcpServerTable).where(UserMcpServerTable.server_id == server_id))).scalar_one()
+
+
+async def _token(session_factory, user_id: str, name: str) -> str | None:
+    async with session_factory() as db:
+        return await user_secrets.read_for_call(
+            db, user_id=user_id, purpose=f"mcp_server:gmail:{name}", reason="test")
+
+
+async def test_changing_the_access_never_changes_the_account(client, connect, session_factory, seeded_user):
+    await connect("gmail")
+    query, _ = await connect("gmail", access="write", email="other@example.com", token="at-other",
+                             expect="error_code=account_mismatch")
+    assert query["login_hint"] == "maria@example.com"
+    servers, _ = await _listed(client, connect.base)
+    assert servers["gmail"]["oauth"] == {"state": "connected", "account": "maria@example.com", "access": "read"}
+    assert await _token(session_factory, seeded_user.id, "oauth_access_token") == "at-gmail"
+
+
+async def test_a_wanted_switch_replaces_every_token(client, connect, session_factory, seeded_user):
+    await connect("gmail")
+    # The new account's answer has no refresh token: the old account's must not stay behind it.
+    query, _ = await connect("gmail", switch=True, token="at-other",
+                             extra={"id_token": _id_token("other@example.com"), "refresh_token": None})
+    assert "login_hint" not in query
+    servers, _ = await _listed(client, connect.base)
+    assert servers["gmail"]["oauth"]["account"] == "other@example.com"
+    assert await _token(session_factory, seeded_user.id, "oauth_access_token") == "at-other"
+    assert await _token(session_factory, seeded_user.id, "oauth_refresh_token") is None
+
+
+async def test_a_late_refresh_of_the_old_account_is_dropped(connect, session_factory, seeded_user, monkeypatch):
+    await connect("gmail")
+    real = mcp_oauth._post_form
+
+    async def slow(url, form, *, basic=None):
+        """The old account's refresh is answered only after another account signed in."""
+        if form.get("grant_type") != "refresh_token":
+            return await real(url, form, basic=basic)
+        monkeypatch.setattr(mcp_oauth, "_post_form", real)
+        answer = httpx.Response(200, json={"access_token": "at-old-renewed", "token_type": "Bearer", "expires_in": 3600})
+        await connect("gmail", switch=True, email="other@example.com", token="at-other")
+        return answer
+
+    async with session_factory() as db:
+        row = await _row(db, "gmail")
+        # The clock of `connected_at` counts seconds.
+        row.oauth = {**row.oauth, "connected_at": "2026-01-01T00:00:00Z"}
+        await db.commit()
+        monkeypatch.setattr(mcp_oauth, "_post_form", slow)
+        assert await mcp_oauth.refresh(db, seeded_user.id, row) == "at-other"
+        await db.commit()
+    assert await _token(session_factory, seeded_user.id, "oauth_access_token") == "at-other"
 
 
 async def test_an_unticked_permission_fails_the_connection(client, connect):

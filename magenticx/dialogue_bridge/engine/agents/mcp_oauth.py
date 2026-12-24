@@ -51,6 +51,7 @@ from urllib.parse import urlencode, urlsplit, urlunsplit
 
 import httpx
 from redis.exceptions import RedisError
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.cache import LazyRedis
@@ -439,12 +440,18 @@ def _scopes(entry: McpCatalogueEntryTable | None, discovery: Discovery, access: 
 async def start(
     db: AsyncSession, *, user_id: str, session_id: str, row: UserMcpServerTable,
     entry: McpCatalogueEntryTable | None, server_url: str, popup: bool, access: str | None = None,
+    switch_account: bool = False,
 ) -> str:
     """Discover, register and park the flow; the authorize URL to send the browser to.
 
     ``access`` is the level a connector with levels is connected at; unnamed, a
-    sign-in again keeps the level it has and a new one gets the least. It is written on the row only when the sign-in
-    completes, so an abandoned "Allow changes" leaves the account as it was.
+    sign-in again keeps the level it has, and a new one the level last asked for
+    or else the least. It becomes the account's only when the sign-in completes,
+    so an abandoned "Allow changes" leaves a connected account as it was; before
+    the first one it is kept as ``asked_access``, so trying again asks the same.
+
+    A connected account stays that account: unless ``switch_account``, the
+    sign-in must come back as the one already there (see :func:`complete`).
 
     The caller commits (a DCR registration stores its client id and secret).
     """
@@ -456,23 +463,27 @@ async def start(
     previous = row.oauth if isinstance(row.oauth, dict) else {}
     profile = profiles.profile_of(entry)
     levels = profile.levels if profile is not None else []
-    current = previous.get("access")
+    current = previous.get("access") or previous.get("asked_access")
     level = next((name for name in (access, current) if name in levels), levels[0]) if levels else None
     # Without levels of the provider's own, the choice is only ours to keep: it changes no scope.
     choice = access if entry is not None and access in profiles.levels_of(entry) else current
     scope = _scopes(entry, discovery, level)
+    asked = level or choice
+    account = previous.get("account") if previous.get("connected_at") and not switch_account else None
     revocation_endpoint = server.revocation_endpoint or (profile.revoke_url if profile is not None else None)
     await state_store.put(state, {
         "user_id": user_id, "server_id": row.server_id, "sid": session_digest(session_id), "popup": popup,
         "verifier": verifier, "issuer": server.issuer, "iss_required": server.iss_required,
         "token_endpoint": server.token_endpoint, "revocation_endpoint": revocation_endpoint,
         "registration": client.registration, "client_id": client.client_id, "auth_method": client.auth_method,
-        "resource": discovery.resource, "scope": scope, "server_url": server_url, "access": level or choice,
+        "resource": discovery.resource, "scope": scope, "server_url": server_url, "access": asked,
         "granted_by_scope": level is not None,
         "account": profile.account if profile is not None else None,
+        "expected_account": account,
     })
     row.oauth = {
         **{key: previous[key] for key in ("access", "account", "connected_at") if key in previous},
+        **({"asked_access": asked} if asked and not previous.get("connected_at") else {}),
         "issuer": server.issuer, "token_endpoint": server.token_endpoint,
         "revocation_endpoint": revocation_endpoint, "registration": client.registration,
         "auth_method": client.auth_method, "resource": discovery.resource,
@@ -486,6 +497,8 @@ async def start(
         "code_challenge": challenge, "code_challenge_method": "S256", "state": state,
         "resource": discovery.resource,
         **({"scope": scope} if scope else {}),
+        # Points the provider's page at the account this one is (OpenID Connect Core 3.1.2.1); checked on the way back.
+        **({"login_hint": account} if account and profile is not None and profile.account == "id_token" else {}),
     }
     logger.info("mcp_oauth_started", "Started an MCP OAuth connection",
                 server_ref=hash_identifier(f"{user_id}:{row.server_id}"), registration=client.registration)
@@ -502,9 +515,30 @@ def _token(value: Any) -> str | None:
     return None if any(ch in value for ch in "\r\n\x00") else value
 
 
+async def _current_connection(db: AsyncSession, user_id: str, server_id: str) -> dict[str, Any] | None:
+    """The row's OAuth facts as committed now, the row held until this transaction ends; None once it is gone.
+
+    A sign-in and a refresh of the old token may run at the same time. Both pass
+    here before they write a token, so one waits for the other and sees its result.
+    """
+    row = (await db.execute(
+        select(UserMcpServerTable.oauth)
+        .where(UserMcpServerTable.user_id == user_id, UserMcpServerTable.server_id == server_id)
+        .with_for_update()
+    )).first()
+    if row is None:
+        return None
+    return row[0] if isinstance(row[0], dict) else {}
+
+
 async def _store_tokens(db: AsyncSession, user_id: str, server_id: str, issuer: str,
-                        payload: dict[str, Any]) -> str:
-    """Save an access token (and a refresh token, when given); the access token is returned."""
+                        payload: dict[str, Any], *, new_grant: bool = False) -> str:
+    """Save an access token (and a refresh token, when given); the access token is returned.
+
+    ``new_grant``: a sign-in, not a refresh. A refresh token already there then
+    belongs to the sign-in before it, perhaps another account's, so without a new
+    one it goes: using it later would bring that account back.
+    """
     access = _token(payload.get("access_token"))
     # "user" is Slack's word for a bearer token that acts as the user.
     if access is None or str(payload.get("token_type") or "bearer").lower() not in ("bearer", "user"):
@@ -520,6 +554,8 @@ async def _store_tokens(db: AsyncSession, user_id: str, server_id: str, issuer: 
     if refresh is not None:
         await user_secrets.put(db, user_id=user_id, purpose=registry.oauth_purpose(server_id, registry.OAUTH_REFRESH),
                                value=refresh, hint=False, issuer=issuer)
+    elif new_grant:
+        await user_secrets.remove(db, user_id=user_id, purpose=registry.oauth_purpose(server_id, registry.OAUTH_REFRESH))
     return access
 
 
@@ -545,7 +581,8 @@ def _account(payload: dict[str, Any], source: str | None) -> str | None:
 
     ``id_token``: the ``email`` claim of an OpenID token. It comes straight from
     the token endpoint over TLS, which is what vouches for it (OpenID Connect
-    Core 3.1.3.7), and it is only ever shown, never used to decide anything.
+    Core 3.1.3.7). It is shown, and compared with the account already connected;
+    it never gives anyone access to anything.
     ``team``: the workspace's name (Slack).
     """
     value: Any = None
@@ -637,14 +674,19 @@ async def complete(
         # Only for our own access levels: elsewhere the provider's page decides.
         if data.get("granted_by_scope") and _scopes_refused(payload, str(data.get("scope") or "")):
             return failed("permissions_missing")
-        access = await _store_tokens(db, user_id, server_id, str(data["issuer"]), payload)
+        account = _account(payload, data.get("account"))
+        expected = data.get("expected_account")
+        if expected and (account or "").casefold() != str(expected).casefold():
+            return failed("account_mismatch")
+        if await _current_connection(db, user_id, server_id) is None:
+            return failed("state_mismatch")
+        access = await _store_tokens(db, user_id, server_id, str(data["issuer"]), payload, new_grant=True)
     except McpOAuthError as exc:
         return failed(exc.code)
     except (user_secrets.UserSecretsError, McpUrlError, McpEgressRefused, McpEgressUnavailable, httpx.HTTPError):
         return failed("token_exchange_failed")
 
-    kept = {k: v for k, v in (row.oauth or {}).items() if k not in ("access", "account")}
-    account = _account(payload, data.get("account"))
+    kept = {k: v for k, v in (row.oauth or {}).items() if k not in ("access", "asked_access", "account")}
     row.oauth = {
         **kept, "issuer": str(data["issuer"]), "connected_at": registry.iso(registry.utcnow()),
         **({"access": data["access"]} if data.get("access") else {}), **({"account": account} if account else {}),
@@ -669,7 +711,9 @@ async def refresh(db: AsyncSession, user_id: str, row: UserMcpServerTable) -> st
     """Refresh the server's access token; the new one, or None (the caller commits).
 
     A refusal from the server (``400``/``401``) marks the server "Reconnect
-    needed"; a network failure changes nothing (the next try may succeed).
+    needed"; a network failure changes nothing (the next try may succeed). When a
+    new sign-in completed in the meantime, the answer is about the one before it:
+    it is dropped, and the new sign-in's token is returned.
     """
     oauth = row.oauth if isinstance(row.oauth, dict) else {}
     token_endpoint, issuer = oauth.get("token_endpoint"), oauth.get("issuer")
@@ -701,6 +745,15 @@ async def refresh(db: AsyncSession, user_id: str, row: UserMcpServerTable) -> st
         logger.warning("mcp_oauth_refresh_unavailable", "Could not reach the token endpoint to refresh",
                        server_ref=server_ref, exception_type=type(exc).__name__)
         return None
+    current = await _current_connection(db, user_id, row.server_id)
+    if current is None:
+        return None
+    if current.get("connected_at") != oauth.get("connected_at"):
+        logger.info("mcp_oauth_refresh_superseded", "Dropped a refresh: the server was signed in to again meanwhile",
+                    server_ref=server_ref)
+        return await user_secrets.read_for_call(
+            db, user_id=user_id, purpose=registry.oauth_purpose(row.server_id, registry.OAUTH_ACCESS),
+            reason="oauth_refresh")
     if response.status_code != 200:
         if response.status_code in (400, 401):
             _mark_reconnect(row)

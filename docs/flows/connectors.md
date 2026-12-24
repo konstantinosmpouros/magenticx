@@ -76,7 +76,7 @@ Approvals follow the chat's mode: every tool of a server the user added asks fir
 
 `mcp_catalogue_entries.connector` (migration `0088`) holds what we reviewed about a service; `engine/agents/connector_profiles.py` reads it. `NULL` means nothing was reviewed. Four entries have one: Gmail, Google Drive, Google Calendar and Slack.
 
-**Access levels.** Here the level (Phase 2) decides the OAuth scopes asked for, and under Read only every tool that is not a read by our own list is withheld as well, so neither the token nor the tool list allows a change. The level is stored on the user's row (`user_mcp_servers.oauth.access`) only when the sign-in completes: an abandoned "Allow changes" leaves the account as it was. Changing it is a new sign-in.
+**Access levels.** Here the level (Phase 2) decides the OAuth scopes asked for, and under Read only every tool that is not a read by our own list is withheld as well, so neither the token nor the tool list allows a change. The level is stored on the user's row (`user_mcp_servers.oauth.access`) only when the sign-in completes: an abandoned "Allow changes" leaves the account as it was. Before the first sign-in the level asked for waits as `oauth.asked_access`, so trying again asks for the same. Changing it is a new sign-in.
 
 **Tool rules.** By the server's own tool names, set by us; the server's hints change nothing.
 
@@ -92,6 +92,16 @@ Guarded tools ask even on Autopilot because what they do reaches other people or
 **The service's own question.** Google checks a sensitive call itself: instead of running it, its server answers `input_required` with a question and its choices ("Allow once", "Don't allow", sometimes "Always allow for this recipient"). `utils/mcp_approvals.py` shows it on the chat's question panel (the `ask_user` interrupt) and sends the same call again with the user's choice; a skip or free text is a refusal. The model never answers it, and where nobody can (a workflow, a scheduled run, a background sub-agent: `open_mcp_sessions(can_ask=False)`) the call is not made. For a personal `@gmail.com` account Google asks only for what reaches others or goes to the Trash: reads and drafts run. It comes on top of our own approval, so sending an email asks twice, once by us and once by Google.
 
 **Whose account.** Google's `id_token` and Slack's `team` name who signed in; the page and the row show "maria@example.com · Read only". A permission the user unticked on Google's page fails the connection (`permissions_missing`) rather than leaving tools that fail one by one.
+
+**Accounts never mix.** Between users: a started sign-in is a single-use `state` bound to the user, the server and the login session that asked (`complete` refuses any other), every token is encrypted for one user and one server, a run's bundle is built from its owner's rows alone, and a warm session in the agents service belongs to one owner and one exact token. Between one user's own accounts:
+
+| When | What happens |
+| --- | --- |
+| The access is changed, or a lapsed sign-in renewed, as another account | Refused (`account_mismatch`): nothing is stored, the connected account goes on. Google's page is pointed at the right one (`login_hint`) |
+| **Use another account** (`oauth/start?switch_account=true`) | The one way to change it: every token of the old account is replaced, and its refresh token deleted when the new answer has none |
+| A refresh of the old account ends after the new sign-in | Its answer is dropped: both take the row's lock before writing, and a refresh compares `connected_at` first |
+
+Different connectors may use different accounts (Gmail as one, Drive as another); each page names its own. A provider that does not say who signed in cannot be compared, so there the first row does not apply.
 
 **Our own app.** Google and Slack issue no client by themselves, so the platform needs an app there: `MCP_OAUTH_CLIENTS`, keys `google` (one app for all three) and `slack`. Without it the entry is `available: false`: its page shows the tools, the tab lists it under "Coming later", and adding it is a 422 `not_available`.
 
@@ -132,10 +142,11 @@ Disconnect is the server's `DELETE`: the tokens are revoked at the provider (bes
 ## Known sharp edges
 
 - **Connecting switches a service on for every agent at once.** That is why the default "Ask first" matters: only Autopilot, or a user who cleared a gate, lets a connector act without asking.
+- **A sign-in left half-way adds the connector.** Its page then says "Connect needed" and lists what it will do, from the catalogue; trying again asks for the access chosen the first time.
 - **The account's name is known only with a profile.** Other providers do not say who signed in, so those connectors show "Connected", not an address.
 - **Before the sign-in, the tools shown are not the server's answer.** Google's servers list theirs without a sign-in (read into `0088`); for the rest the page shows what the vendor's documentation names, uncounted, or says the list comes with the sign-in.
 - **Read only is not a second wall on Slack.** Slack adds up the scopes of every sign-in, so going back to Read only withholds the tools but leaves the token as wide as before; disconnect first to narrow it.
-- **No real Google or Slack sign-in has been run yet** (2026-12-23): the flow is tested against a local authorization server. Slack's read tools are named from outside its documentation; a wrong name only makes that tool ask.
+- **Google runs with a real account since 2026-12-24** (Dennis: sign-in, both access levels, reading from all three, sending an email); changing a file or an event has not been tried. Slack has not been signed in to yet, only tested against a local authorization server. Slack's read tools are named from outside its documentation; a wrong name only makes that tool ask.
 - **Three providers need a public address to sign in** (PagerDuty, ElevenLabs, Leonardo.Ai): they accept only a client-metadata URL on https, so they connect on Dennis and not on a local stack.
 - **A "Needs" filter means nothing here.** Every connector asks for a sign-in, so the tab hides that part of the Filter and ignores a need kept from another tab.
 
@@ -151,7 +162,7 @@ Disconnect is the server's `DELETE`: the tokens are revoked at the provider (bes
 | A run's bundle | [mcp_access.py](../../magenticx/dialogue_bridge/engine/agents/mcp_access.py) | `build_bundle` |
 | Columns | migrations `0088_google_slack_connectors`, `0089_connector_tool_previews` | `mcp_catalogue_entries.connector`, `tools_preview` |
 | Reviewed profiles | [connector_profiles.py](../../magenticx/dialogue_bridge/engine/agents/connector_profiles.py) | `profile_of`, `ConnectorProfile.rule`, `levels_of`, `access_of`, `withheld_tools`, `is_available` |
-| The sign-in | [mcp_oauth.py](../../magenticx/dialogue_bridge/engine/agents/mcp_oauth.py) | `start(access=…)`, `_scopes_refused`, `_account`, `_shares_grant` |
+| The sign-in | [mcp_oauth.py](../../magenticx/dialogue_bridge/engine/agents/mcp_oauth.py) | `start(access=…, switch_account=…)`, `complete`, `_current_connection`, `_scopes_refused`, `_account`, `_shares_grant` |
 | Google's own question | [mcp_approvals.py](../../magenticx/agents/utils/mcp_approvals.py) | `ApprovingSession`, `asks_for_approval`, `declare_protocol` |
 | The rule in a run | [approval_policy.py](../../magenticx/agents/harness/tools/approval_policy.py), [mcp_sessions.py](../../magenticx/agents/utils/mcp_sessions.py) | reasons `reviewed_read`, `guarded`; `META_RULE`, `is_guarded` |
 | Plugins tab | [BrowseView.tsx](../../magenticx/agentic_ui/src/features/plugins/components/BrowseView.tsx), [ConnectorPage.tsx](../../magenticx/agentic_ui/src/features/plugins/components/ConnectorPage.tsx), `mcp_parts/ConnectDialog.tsx`, `server_parts/ConnectorTools.tsx`, `server_parts/AccessChoice.tsx`, `installed_parts/ConnectorRow.tsx` | sections in `lib/browse.ts` `connectorSections`, `lib/groups.ts` |

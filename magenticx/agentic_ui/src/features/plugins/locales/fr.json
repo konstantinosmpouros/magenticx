@@ -258,6 +258,7 @@
     "errors": {
       "generic": "La connexion n’a pas abouti. Veuillez réessayer.",
       "access_denied": "Vous avez refusé la connexion.",
+      "account_mismatch": "Ce compte n'est pas celui qui est connecté. Choisissez le même ou « Utiliser un autre compte » dans le menu.",
       "state_mismatch": "La connexion a expiré. Veuillez réessayer.",
       "token_exchange_failed": "Le fournisseur n’a pas terminé la connexion. Veuillez réessayer.",
       "permissions_missing": "Des autorisations manquent. Cochez-les toutes sur la page de connexion et réessayez."

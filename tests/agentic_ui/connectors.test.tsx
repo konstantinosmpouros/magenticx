@@ -258,6 +258,23 @@ describe("a connector with a choice of access", () => {
     await waitFor(() => expect(api.startMcpOAuth).toHaveBeenCalledWith("u1", "gmail", { popup: true, access: "write" }));
   });
 
+  it("takes another account only when that is asked for", async () => {
+    api.getMcpServers.mockResolvedValue(mcpList({ servers: [gmail("read")], catalogue: [gmailEntry({ added: true })], secretsWindow: true }));
+    renderPlugins("/plugins/mcp/gmail");
+    fireEvent.keyDown(await screen.findByRole("button", { name: /^More/ }), { key: "Enter" });
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Use another account" }));
+    await waitFor(() => expect(api.startMcpOAuth).toHaveBeenCalledWith("u1", "gmail", { popup: true, switchAccount: true }));
+  });
+
+  it("still says what it will do after a sign-in left half-way", async () => {
+    const half = gmail("read", { health: "auth_required", oauth: { state: "connect_needed" }, tools: [] });
+    api.getMcpServers.mockResolvedValue(mcpList({ servers: [half], catalogue: [gmailEntry({ added: true })], secretsWindow: true }));
+    renderPlugins("/plugins/mcp/gmail");
+    expect(await screen.findByText("Send an email.")).toBeTruthy();
+    expect(screen.queryByText(/For example:/)).toBeNull();
+    expect(within(screen.getByRole("group", { name: "Gmail tools" })).queryByRole("switch")).toBeNull();
+  });
+
   it("shows the access it has once changes are allowed", async () => {
     api.getMcpServers.mockResolvedValue(mcpList({ servers: [gmail("write")], catalogue: [gmailEntry({ added: true })] }));
     renderPlugins("/plugins/mcp/gmail");

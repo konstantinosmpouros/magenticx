@@ -163,7 +163,7 @@ Audit-grade events: ids are keyed hashes (`user_ref`, `secret_ref`, `server_ref`
 | `mcp_user_server_added` / `_updated` / `_removed` / `_enabled` / `_disabled` / `_trusted` | INFO | registry changes (`kind`, `auth_type`, `health`, the PATCH's `fields`, `trusted`) |
 | `mcp_config_applied` | INFO | an edited `mcp.json` applied (`added`, `changed`, `removed`) |
 | `mcp_oauth_started` / `mcp_oauth_connected` / `mcp_oauth_refreshed` / `mcp_oauth_revoked` | INFO | OAuth connection lifecycle (`registration`, `tools_ok`) |
-| `mcp_oauth_failed` | WARN | a callback refused (`reason`: `state_mismatch`, `issuer_mismatch`, `access_denied`, `token_exchange_failed`, …) |
+| `mcp_oauth_failed` | WARN | a callback refused (`reason`: `state_mismatch`, `issuer_mismatch`, `account_mismatch`, `access_denied`, `token_exchange_failed`, …) |
 | `mcp_oauth_refresh_unavailable` / `mcp_oauth_revoke_failed` / `mcp_oauth_state_unavailable` | WARN | a refresh that could not run; a best-effort revocation that failed (`exception_type`); Redis down for the OAuth state (the callback is refused) |
 | `mcp_tools_changed` | WARN | a test, re-list or OAuth connect found a tool list different from the approved one: health `changed`, held as pending (`added`, `removed`, `changed` counts) |
 | `mcp_server_skipped` | INFO / WARN | a server left out of a run's bundle: `reason=credentials_missing`, or its secret could not be opened (`reason` = the store's error code) |

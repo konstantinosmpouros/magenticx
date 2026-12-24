@@ -126,7 +126,8 @@ export function usePluginsMcp(userId: string | null) {
   );
 
   const connect = useCallback(
-    (server: McpServer, access?: ConnectorAccess) => void oauth.connect({ server, access, secretsWindow }),
+    (server: McpServer, access?: ConnectorAccess, switchAccount?: boolean) =>
+      void oauth.connect({ server, access, switchAccount, secretsWindow }),
     [oauth, secretsWindow],
   );
 

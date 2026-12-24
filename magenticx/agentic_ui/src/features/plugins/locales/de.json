@@ -253,6 +253,7 @@
     "errors": {
       "generic": "Die Anmeldung wurde nicht abgeschlossen. Bitte versuche es erneut.",
       "access_denied": "Du hast die Anmeldung abgelehnt.",
+      "account_mismatch": "Das ist ein anderes Konto als das verbundene. Wähle dasselbe oder im Menü „Anderes Konto verwenden“.",
       "state_mismatch": "Die Anmeldung ist abgelaufen. Bitte versuche es erneut.",
       "token_exchange_failed": "Der Anbieter hat die Anmeldung nicht abgeschlossen. Bitte versuche es erneut.",
       "permissions_missing": "Einige Berechtigungen fehlen. Kreuze auf der Anmeldeseite alle an und versuche es erneut."

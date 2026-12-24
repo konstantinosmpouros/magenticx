@@ -874,7 +874,7 @@ _OAUTH_ERROR_MESSAGES = {
 
 async def start_server_oauth(
     db: AsyncSession, user_id: str, ctx: AuthContext, server_id: str, *, popup: bool,
-    access: profiles.Access | None = None,
+    access: profiles.Access | None = None, switch_account: bool = False,
 ) -> str:
     """``POST /mcp-servers/{server_id}/oauth/start``: the provider's authorize URL.
 
@@ -893,7 +893,8 @@ async def start_server_oauth(
         raise mcp_unavailable()
     try:
         authorize_url = await mcp_oauth.start(
-            db, user_id=user_id, session_id=ctx.id, row=row, entry=entry, server_url=url, popup=popup, access=access)
+            db, user_id=user_id, session_id=ctx.id, row=row, entry=entry, server_url=url, popup=popup, access=access,
+            switch_account=switch_account)
     except mcp_oauth.McpOAuthError as exc:
         await db.rollback()
         logger.warning("mcp_oauth_failed", "Could not start an MCP OAuth connection", reason=exc.code,

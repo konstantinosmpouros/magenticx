@@ -253,6 +253,7 @@
     "errors": {
       "generic": "The sign-in didn't complete. Please try again.",
       "access_denied": "You declined the sign-in.",
+      "account_mismatch": "That's another account than the one connected. Pick the same one, or choose \"Use another account\" in the menu.",
       "state_mismatch": "The sign-in expired. Please try again.",
       "token_exchange_failed": "The provider didn't finish the sign-in. Please try again.",
       "permissions_missing": "Some permissions were left out. Tick them all on the sign-in page and try again."

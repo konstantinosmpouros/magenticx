@@ -19,7 +19,9 @@ export type ServerPageModel = {
   need: PluginsNeed;
   /** The tools to list: the approved list once added, else the entry's preview. */
   tools: McpServerTool[];
-  /** Tool names the entry gives before it is added, when it has no preview. */
+  /** The tools are the entry's preview: not added yet, or added and never signed in to. */
+  preview: boolean;
+  /** Tool names the entry gives until its own list is known, when it has no preview. */
   toolNames: string[];
 };
 
@@ -40,6 +42,8 @@ export function serverPageModel(
       : server?.authType === "token" || server?.authType === "header"
         ? "key"
         : "free";
+  // A sign-in left half-way adds the server with no tools yet: the page still says what they will be.
+  const preview = !server || (!!server.oauth && server.oauth.state !== "connected" && !server.tools.length);
   return {
     server,
     entry,
@@ -47,8 +51,9 @@ export function serverPageModel(
     host,
     description: entry?.description || i18n.t("plugins:server.remoteDescription"),
     need,
-    tools: server ? server.tools : (entry?.toolsPreview ?? []),
-    toolNames: !server && entry && !entry.toolsPreview.length ? entry.toolsHint : [],
+    preview,
+    tools: preview ? (entry?.toolsPreview ?? []) : (server?.tools ?? []),
+    toolNames: preview && entry && !entry.toolsPreview.length ? entry.toolsHint : [],
   };
 }
 

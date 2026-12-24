@@ -218,6 +218,7 @@ async def post_mcp_oauth_start(
     server_id: ServerId,
     popup: Annotated[int, Query(ge=0, le=1)] = 0,
     access: Annotated[Literal["read", "write"] | None, Query()] = None,
+    switch_account: Annotated[bool, Query()] = False,
     _: AuthUser = Depends(validate_userId),
     _rl0: None = Depends(mcp_oauth_start_rate_limit),
     ctx: AuthContext = Depends(require_secrets_window),
@@ -227,6 +228,9 @@ async def post_mcp_oauth_start(
 
     ``access`` is the level to connect a connector with levels at (plan 53);
     starting again with another level changes it once that sign-in completes.
+    A connected server must be signed in to as the same account, unless
+    ``switch_account`` says that another one is what the user wants.
     """
     set_context(user_id=user_id)
-    return McpOAuthStartOut(authorize_url=await start_server_oauth(db, user_id, ctx, server_id, popup=bool(popup), access=access))
+    return McpOAuthStartOut(authorize_url=await start_server_oauth(
+        db, user_id, ctx, server_id, popup=bool(popup), access=access, switch_account=switch_account))

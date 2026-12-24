@@ -18,8 +18,9 @@ import type { ConnectorAccess, McpServer } from "@/shared/lib/types";
 const OAUTH_WINDOW = "magenticx-mcp-oauth";
 
 /** The friendly line for an OAuth failure the callback reported. */
-const OAUTH_ERROR_TEXT: Record<string, "oauth.errors.access_denied" | "oauth.errors.permissions_missing" | "oauth.errors.state_mismatch" | "oauth.errors.token_exchange_failed"> = {
+const OAUTH_ERROR_TEXT: Record<string, "oauth.errors.access_denied" | "oauth.errors.account_mismatch" | "oauth.errors.permissions_missing" | "oauth.errors.state_mismatch" | "oauth.errors.token_exchange_failed"> = {
   access_denied: "oauth.errors.access_denied",
+  account_mismatch: "oauth.errors.account_mismatch",
   permissions_missing: "oauth.errors.permissions_missing",
   state_mismatch: "oauth.errors.state_mismatch",
   token_exchange_failed: "oauth.errors.token_exchange_failed",
@@ -89,9 +90,9 @@ export function useMcpOAuthConnect({
 
   /** Ask for the authorize URL, passing through the fresh sign-in if the bridge wants it. */
   const authorizeUrl = useCallback(
-    async (serverId: string, popup: boolean, access?: ConnectorAccess): Promise<string> => {
+    async (serverId: string, popup: boolean, access?: ConnectorAccess, switchAccount?: boolean): Promise<string> => {
       if (!userId) throw new Error(i18n.t("plugins:errors.notSignedIn"));
-      return stepUp.run(() => startMcpOAuth(userId, serverId, { popup, ...(access ? { access } : {}) }));
+      return stepUp.run(() => startMcpOAuth(userId, serverId, { popup, ...(access ? { access } : {}), ...(switchAccount ? { switchAccount } : {}) }));
     },
     [userId, stepUp],
   );
@@ -101,6 +102,7 @@ export function useMcpOAuthConnect({
       server,
       add,
       access,
+      switchAccount,
       secretsWindow,
     }: {
       /** The server to connect; or `add` it first (a new server whose test asked for OAuth). */
@@ -108,6 +110,8 @@ export function useMcpOAuthConnect({
       add?: () => Promise<McpServer>;
       /** What to allow, for a connector that offers the choice; left out, it stays as it was. */
       access?: ConnectorAccess;
+      /** Sign in as somebody else; without it only the connected account is taken back. */
+      switchAccount?: boolean;
       /** The fresh-sign-in window is open; when it is not, that sign-in comes first. */
       secretsWindow: boolean;
     }) => {
@@ -136,7 +140,7 @@ export function useMcpOAuthConnect({
         if (!target) return;
         setPending({ serverId: target.id, serverName: target.name });
 
-        const url = await authorizeUrl(target.id, popup !== null, access);
+        const url = await authorizeUrl(target.id, popup !== null, access, switchAccount);
         if (popup === null) {
           window.location.assign(url);
           throw new PopupRedirectedError();

@@ -351,13 +351,18 @@ export async function applyMcpConfig(
  * bridge how the sign-in ends: on a page that answers this window and closes
  * (`/mcp-oauth-done.html`), or, in this window, back on the Plugins page.
  * `access` is what the user allows, for a connector that offers the choice.
+ * A connected server only takes the same account back, unless `switchAccount`.
  */
 export async function startMcpOAuth(
   userId: string,
   serverId: string,
-  { popup, access }: { popup: boolean; access?: ConnectorAccess },
+  { popup, access, switchAccount }: { popup: boolean; access?: ConnectorAccess; switchAccount?: boolean },
 ): Promise<string> {
-  const params = new URLSearchParams({ ...(popup ? { popup: "1" } : {}), ...(access ? { access } : {}) });
+  const params = new URLSearchParams({
+    ...(popup ? { popup: "1" } : {}),
+    ...(access ? { access } : {}),
+    ...(switchAccount ? { switch_account: "true" } : {}),
+  });
   const query = params.size ? `?${params}` : "";
   const wire = await requestJson(`${mcpServersUrl(userId, serverId, "oauth", "start")}${query}`, {
     method: "POST",

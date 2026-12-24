@@ -258,6 +258,7 @@
     "errors": {
       "generic": "L'accesso non è stato completato. Riprova.",
       "access_denied": "Hai rifiutato l'accesso.",
+      "account_mismatch": "È un account diverso da quello collegato. Scegli lo stesso oppure «Usa un altro account» nel menu.",
       "state_mismatch": "L'accesso è scaduto. Riprova.",
       "token_exchange_failed": "Il provider non ha completato l'accesso. Riprova.",
       "permissions_missing": "Mancano alcune autorizzazioni. Selezionale tutte nella pagina di accesso e riprova."

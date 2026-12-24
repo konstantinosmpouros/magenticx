@@ -50,7 +50,7 @@ export default function ConnectorPage({ model, pmcp }: { model: ServerPageModel;
   const signedIn = server?.oauth?.state === "connected";
   const access = signedIn ? (server?.oauth?.access ?? null) : null;
   // Before the sign-in an unreviewed service's tools are the ones its documentation names: maybe not all, so not counted.
-  const documented = !server && !entry?.accessBySignIn;
+  const documented = model.preview && !entry?.accessBySignIn;
   const bySignIn = entry?.accessBySignIn ?? false;
   const switchedOff = new Set(server?.disabledTools ?? []);
   const off = tools.filter((tool) => switchedOff.has(tool.name)).map((tool) => tool.name);
@@ -104,7 +104,7 @@ export default function ConnectorPage({ model, pmcp }: { model: ServerPageModel;
                     {t("form.test")}
                   </DropdownMenuItem>
                   {reconnect ? null : (
-                    <DropdownMenuItem className={MENU_ITEM} onSelect={() => pmcp.connect(server)}>
+                    <DropdownMenuItem className={MENU_ITEM} onSelect={() => pmcp.connect(server, undefined, true)}>
                       <LogIn aria-hidden />
                       {t("connectors.otherAccount")}
                     </DropdownMenuItem>

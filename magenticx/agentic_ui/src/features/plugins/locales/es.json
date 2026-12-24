@@ -258,6 +258,7 @@
     "errors": {
       "generic": "El inicio de sesión no se ha completado. Vuelve a intentarlo.",
       "access_denied": "Has rechazado el inicio de sesión.",
+      "account_mismatch": "Es una cuenta distinta de la conectada. Elige la misma o usa «Usar otra cuenta» en el menú.",
       "state_mismatch": "El inicio de sesión ha caducado. Vuelve a intentarlo.",
       "token_exchange_failed": "El proveedor no ha terminado el inicio de sesión. Vuelve a intentarlo.",
       "permissions_missing": "Faltan algunos permisos. Márcalos todos en la página de inicio de sesión e inténtalo de nuevo."

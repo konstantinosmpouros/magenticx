@@ -258,6 +258,7 @@
     "errors": {
       "generic": "O login não foi concluído. Tente novamente.",
       "access_denied": "Você recusou o login.",
+      "account_mismatch": "Esta conta é diferente da que está ligada. Escolha a mesma ou use «Usar outra conta» no menu.",
       "state_mismatch": "O login expirou. Tente novamente.",
       "token_exchange_failed": "O provedor não concluiu o login. Tente novamente.",
       "permissions_missing": "Faltam algumas permissões. Marque todas na página de login e tente de novo."
