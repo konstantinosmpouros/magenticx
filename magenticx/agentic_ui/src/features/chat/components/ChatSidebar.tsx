@@ -1,7 +1,6 @@
 ﻿import * as React from "react";
 import {
   ArrowUpRight,
-  BookOpen,
   ChevronRight,
   ChevronsUpDown,
   Cookie,
@@ -21,7 +20,6 @@ import {
   Shapes,
   ShieldCheck,
   UserRound,
-  UserX,
   Workflow,
 } from "lucide-react";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
@@ -76,19 +74,17 @@ import {
 import { ConversationRow, type RowFocusHandoff } from "@/features/chat/components/ConversationRow";
 import { SelectedIndicator } from "@/shared/ui/selected-indicator";
 
-// The pages in the Help flyout. `/docs` is a static site beside the app, not one
-// of its routes, so all of them are plain links in a new tab.
+// The policies in the Help flyout. The documentation and the page about deleting
+// the account are only in the Help window.
 type HelpLink = {
   href: string;
-  labelKey: `accountMenu.${"documentation" | "terms" | "privacy" | "cookies" | "deleteAccount"}`;
+  labelKey: `accountMenu.${"terms" | "privacy" | "cookies"}`;
   Icon: LucideIcon;
 };
-const DOCUMENTATION: HelpLink = { href: "/docs", labelKey: "accountMenu.documentation", Icon: BookOpen };
 const LEGAL_LINKS: HelpLink[] = [
   { href: "/terms", labelKey: "accountMenu.terms", Icon: FileText },
   { href: "/privacy", labelKey: "accountMenu.privacy", Icon: ShieldCheck },
   { href: "/cookies", labelKey: "accountMenu.cookies", Icon: Cookie },
-  { href: "/delete-account", labelKey: "accountMenu.deleteAccount", Icon: UserX },
 ];
 
 type ChatSidebarProps = {
@@ -1056,7 +1052,6 @@ function ChatSidebar({
         </div>
         <span>{t("accountMenu.helpCenter")}</span>
       </DropdownMenu.Item>
-      {helpLink(DOCUMENTATION)}
       <DropdownMenu.Separator className="my-1 h-px bg-border/60" />
       {LEGAL_LINKS.map(helpLink)}
     </>
