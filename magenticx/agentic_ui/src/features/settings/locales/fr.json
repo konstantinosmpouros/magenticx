@@ -551,10 +551,7 @@
     "openLink": "Ouvrir le lien",
     "revokeShareLink": "Révoquer le lien de partage",
     "revoke": "Révoquer",
-    "sharedLoading": "Chargement des liens partagés…",
-    "privacy": "Confidentialité",
-    "improveModel": "Améliorer le modèle pour tous",
-    "improveModelHint": "Autoriser l’utilisation de vos chats pour entraîner de futurs modèles"
+    "sharedLoading": "Chargement des liens partagés…"
   },
   "customInstructions": {
     "close": "Fermer les instructions personnalisées",

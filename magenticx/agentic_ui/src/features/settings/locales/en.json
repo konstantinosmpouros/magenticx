@@ -538,10 +538,7 @@
     "openLink": "Open link",
     "revokeShareLink": "Revoke share link",
     "revoke": "Revoke",
-    "sharedLoading": "Loading shared links…",
-    "privacy": "Privacy",
-    "improveModel": "Improve the model for everyone",
-    "improveModelHint": "Let your chats be used to train future models"
+    "sharedLoading": "Loading shared links…"
   },
   "customInstructions": {
     "close": "Close custom instructions",

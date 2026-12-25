@@ -538,10 +538,7 @@
     "openLink": "Link öffnen",
     "revokeShareLink": "Freigabelink widerrufen",
     "revoke": "Widerrufen",
-    "sharedLoading": "Geteilte Links werden geladen…",
-    "privacy": "Datenschutz",
-    "improveModel": "Das Modell für alle verbessern",
-    "improveModelHint": "Deine Chats dürfen zum Training künftiger Modelle verwendet werden"
+    "sharedLoading": "Geteilte Links werden geladen…"
   },
   "customInstructions": {
     "close": "Eigene Anweisungen schließen",

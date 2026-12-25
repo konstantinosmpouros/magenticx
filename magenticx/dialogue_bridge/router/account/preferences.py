@@ -182,7 +182,6 @@ async def upsert_user_preferences(
         "preferences_updated",
         "Updated user preferences",
         suggestions_enabled=saved.suggestionsEnabled,
-        improve_model=saved.improveModel,
         personality=saved.personality,
         custom_instructions_enabled=saved.customInstructions.enabled,
         voice_mode_voice=saved.voiceModeVoice,

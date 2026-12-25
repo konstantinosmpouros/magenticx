@@ -41,8 +41,8 @@ _PROFILE = (
 _PREFERENCES = (
     UserPreferencesTable.suggestions_enabled, UserPreferencesTable.show_message_token_usage,
     UserPreferencesTable.search_past_convs, UserPreferencesTable.use_memory,
-    UserPreferencesTable.improve_model, UserPreferencesTable.personality,
-    UserPreferencesTable.custom_instructions, UserPreferencesTable.voice_mode_voice,
+    UserPreferencesTable.personality, UserPreferencesTable.custom_instructions,
+    UserPreferencesTable.voice_mode_voice,
     UserPreferencesTable.onboarding, UserPreferencesTable.ui_language,
     UserPreferencesTable.updated_at,
 )

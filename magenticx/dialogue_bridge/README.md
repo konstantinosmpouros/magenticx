@@ -645,7 +645,7 @@ The preferences surface is:
 - `GET` / `PUT /v1/preferences/{user_id}/ui-language`
 - `GET` / `PATCH /v1/preferences/{user_id}/onboarding`
 
-Current payload fields: `suggestionsEnabled`, `showMessageTokenUsage`, `searchPastConvs`, `useMemory`, `improveModel`, `personality`, `customInstructions`, `voiceModeVoice`; `uiLanguage` is returned here but written only by its own route.
+Current payload fields: `suggestionsEnabled`, `showMessageTokenUsage`, `searchPastConvs`, `useMemory`, `personality`, `customInstructions`, `voiceModeVoice`; `uiLanguage` is returned here but written only by its own route.
 
 Tool control is not a global preference. It is a per-(user, agent) choice in `user_agent_tool_prefs` (Settings → Agents). Full flow: [docs/flows/user-preferences.md](../../docs/flows/user-preferences.md).
 

@@ -6,8 +6,6 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/shared/ui/tooltip";
 import { useFormatters } from "@/shared/hooks/useFormatters";
 import { cn } from "@/shared/lib/utils";
 import type { ConversationShareListItem, ConversationSummary } from "@/shared/lib/types";
-import { PrefToggleRow } from "./shared";
-import { InfoCard, SoftPanel } from "@/shared/ui/surfaces";
 import { ExportDataCard } from "./ExportDataCard";
 
 type DataControlsTabProps = {
@@ -23,9 +21,6 @@ type DataControlsTabProps = {
   onLoadMoreSharedConversations?: () => void;
   onSelectSharedConversation?: (share: ConversationShareListItem) => void;
   onRevokeSharedConversation?: (share: ConversationShareListItem) => void;
-  improveModel?: boolean;
-  onToggleImproveModel?: () => void;
-  preferencesSaving?: boolean;
   userId?: string | null;
 };
 
@@ -65,9 +60,6 @@ export default function DataControlsTab({
   onLoadMoreSharedConversations,
   onSelectSharedConversation,
   onRevokeSharedConversation,
-  improveModel = false,
-  onToggleImproveModel,
-  preferencesSaving = false,
   userId = null,
 }: DataControlsTabProps) {
   const { t } = useTranslation("settings");
@@ -278,18 +270,6 @@ export default function DataControlsTab({
           ) : null}
         </div>
       </section>
-
-      <InfoCard title={t("dataControls.privacy")}>
-        <SoftPanel className="divide-y divide-border/40 overflow-hidden">
-          <PrefToggleRow
-            title={t("dataControls.improveModel")}
-            description={t("dataControls.improveModelHint")}
-            checked={improveModel}
-            disabled={preferencesSaving}
-            onToggle={onToggleImproveModel}
-          />
-        </SoftPanel>
-      </InfoCard>
 
       <ExportDataCard userId={userId} />
 
