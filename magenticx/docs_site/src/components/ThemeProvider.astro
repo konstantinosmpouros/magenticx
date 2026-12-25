@@ -1,0 +1,5 @@
+---
+/** Replaces Starlight's inline theme script with a file, which the site's CSP allows. */
+---
+
+<script is:inline src={`${import.meta.env.BASE_URL.replace(/\/$/, '')}/theme-init.js`}></script>

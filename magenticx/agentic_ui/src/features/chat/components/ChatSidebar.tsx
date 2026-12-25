@@ -1,6 +1,7 @@
 ﻿import * as React from "react";
 import {
   ArrowUpRight,
+  BookOpen,
   ChevronRight,
   ChevronsUpDown,
   Cookie,
@@ -10,6 +11,7 @@ import {
   Languages,
   LifeBuoy,
   LogOut,
+  type LucideIcon,
   MessageSquare,
   MoreHorizontal,
   Palette,
@@ -19,6 +21,7 @@ import {
   Shapes,
   ShieldCheck,
   UserRound,
+  UserX,
   Workflow,
 } from "lucide-react";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
@@ -72,6 +75,21 @@ import {
 } from "@/features/chat/components/SidebarListRow";
 import { ConversationRow, type RowFocusHandoff } from "@/features/chat/components/ConversationRow";
 import { SelectedIndicator } from "@/shared/ui/selected-indicator";
+
+// The pages in the Help flyout. `/docs` is a static site beside the app, not one
+// of its routes, so all of them are plain links in a new tab.
+type HelpLink = {
+  href: string;
+  labelKey: `accountMenu.${"documentation" | "terms" | "privacy" | "cookies" | "deleteAccount"}`;
+  Icon: LucideIcon;
+};
+const DOCUMENTATION: HelpLink = { href: "/docs", labelKey: "accountMenu.documentation", Icon: BookOpen };
+const LEGAL_LINKS: HelpLink[] = [
+  { href: "/terms", labelKey: "accountMenu.terms", Icon: FileText },
+  { href: "/privacy", labelKey: "accountMenu.privacy", Icon: ShieldCheck },
+  { href: "/cookies", labelKey: "accountMenu.cookies", Icon: Cookie },
+  { href: "/delete-account", labelKey: "accountMenu.deleteAccount", Icon: UserX },
+];
 
 type ChatSidebarProps = {
   conversations: ConversationSummary[];
@@ -1008,6 +1026,25 @@ function ChatSidebar({
       </DropdownMenu.Item>
   );
 
+  const helpLink = ({ href, labelKey, Icon }: HelpLink) => (
+    <DropdownMenu.Item key={href} asChild>
+      <a
+        href={href}
+        target="_blank"
+        rel="noreferrer"
+        className="flex cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1 transition-colors data-[highlighted]:bg-[hsl(var(--hover-surface))] focus-visible:outline-none data-[highlighted]:outline-none"
+      >
+        <div className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground">
+          <Icon size={16} />
+        </div>
+        <span>{t(labelKey)}</span>
+        {/* Opens in a new tab: say so, to the eye and to a screen reader. */}
+        <ArrowUpRight size={14} aria-hidden className="ml-auto text-muted-foreground" />
+        <span className="sr-only">{t("accountMenu.opensInNewTab")}</span>
+      </a>
+    </DropdownMenu.Item>
+  );
+
   const helpMenuItems = (
     <>
       <DropdownMenu.Item
@@ -1019,54 +1056,9 @@ function ChatSidebar({
         </div>
         <span>{t("accountMenu.helpCenter")}</span>
       </DropdownMenu.Item>
+      {helpLink(DOCUMENTATION)}
       <DropdownMenu.Separator className="my-1 h-px bg-border/60" />
-      <DropdownMenu.Item asChild>
-        <a
-          href="/terms"
-          target="_blank"
-          rel="noreferrer"
-          className="flex cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1 transition-colors data-[highlighted]:bg-[hsl(var(--hover-surface))] focus-visible:outline-none data-[highlighted]:outline-none"
-        >
-          <div className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground">
-            <FileText size={16} />
-          </div>
-          <span>{t("accountMenu.terms")}</span>
-          {/* Opens in a new tab: say so, to the eye and to a screen reader. */}
-          <ArrowUpRight size={14} aria-hidden className="ml-auto text-muted-foreground" />
-          <span className="sr-only">{t("accountMenu.opensInNewTab")}</span>
-        </a>
-      </DropdownMenu.Item>
-      <DropdownMenu.Item asChild>
-        <a
-          href="/privacy"
-          target="_blank"
-          rel="noreferrer"
-          className="flex cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1 transition-colors data-[highlighted]:bg-[hsl(var(--hover-surface))] focus-visible:outline-none data-[highlighted]:outline-none"
-        >
-          <div className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground">
-            <ShieldCheck size={16} />
-          </div>
-          <span>{t("accountMenu.privacy")}</span>
-          {/* Opens in a new tab: say so, to the eye and to a screen reader. */}
-          <ArrowUpRight size={14} aria-hidden className="ml-auto text-muted-foreground" />
-          <span className="sr-only">{t("accountMenu.opensInNewTab")}</span>
-        </a>
-      </DropdownMenu.Item>
-      <DropdownMenu.Item asChild>
-        <a
-          href="/cookies"
-          target="_blank"
-          rel="noreferrer"
-          className="flex cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1 transition-colors data-[highlighted]:bg-[hsl(var(--hover-surface))] focus-visible:outline-none data-[highlighted]:outline-none"
-        >
-          <div className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground">
-            <Cookie size={16} />
-          </div>
-          <span>{t("accountMenu.cookies")}</span>
-          <ArrowUpRight size={14} aria-hidden className="ml-auto text-muted-foreground" />
-          <span className="sr-only">{t("accountMenu.opensInNewTab")}</span>
-        </a>
-      </DropdownMenu.Item>
+      {LEGAL_LINKS.map(helpLink)}
     </>
   );
 

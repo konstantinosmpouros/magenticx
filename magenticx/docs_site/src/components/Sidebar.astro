@@ -1,0 +1,42 @@
+---
+/**
+ * The pages of the current tab, under their groups. Written here instead of using Starlight's: its
+ * version folds the groups and keeps their state with an inline script, which the CSP refuses.
+ */
+import Icon from './Icon.astro';
+import Logo from './Logo.astro';
+import SectionTabs from './SectionTabs.astro';
+
+const { sidebar } = Astro.locals.starlightRoute;
+const { t } = Astro.locals;
+---
+
+<div class="menu-top">
+  <Logo />
+  <button type="button" class="icon-button" popovertarget="docs-menu" popovertargetaction="hide" aria-label={t('docs.closeMenu')}>
+    <Icon name="x" size={18} />
+  </button>
+</div>
+<SectionTabs class="menu-tabs" />
+{
+  sidebar.map((group) =>
+    group.type === 'group' ? (
+      <section class="menu-group">
+        <h2>{group.label}</h2>
+        <ul>
+          {group.entries.map(
+            (page) =>
+              page.type === 'link' && (
+                <li>
+                  <a href={page.href} aria-current={page.isCurrent ? 'page' : undefined}>
+                    {page.label}
+                  </a>
+                </li>
+              )
+          )}
+        </ul>
+      </section>
+    ) : null
+  )
+}
+<a class="menu-app" href="/">{t('docs.openApp')}</a>

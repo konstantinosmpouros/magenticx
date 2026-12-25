@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import type { ParseKeys } from "i18next";
-import { ArrowUpRight, ChevronRight, Keyboard } from "lucide-react";
+import { ArrowUpRight, BookOpen, ChevronRight, Keyboard } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { PRODUCT_NAME } from "@/shared/lib/consts";
@@ -8,14 +8,15 @@ import { PRODUCT_NAME } from "@/shared/lib/consts";
 import { SoftPanel } from "@/shared/ui/surfaces";
 
 // The Help modal's content, kept minimal like Settings: the ways to get help
-// that actually lead somewhere (today the keyboard shortcuts; a support row
-// comes back once there is an address to write to), then the legal pages,
-// which open in a new tab.
+// that actually lead somewhere (the documentation and the keyboard shortcuts),
+// then the legal pages. The documentation and the legal pages open in a new tab.
 
 // The rows' words are "settings" keys; the legal pages themselves stay English.
 const LEGAL: { titleKey: ParseKeys<"settings">; hint: ParseKeys<"settings">; href: string }[] = [
   { titleKey: "helpTab.terms", hint: "helpTab.termsHint", href: "/terms" },
   { titleKey: "helpTab.privacy", hint: "helpTab.privacyHint", href: "/privacy" },
+  { titleKey: "helpTab.cookies", hint: "helpTab.cookiesHint", href: "/cookies" },
+  { titleKey: "helpTab.deleteAccount", hint: "helpTab.deleteAccountHint", href: "/delete-account" },
 ];
 
 const ROW =
@@ -36,6 +37,20 @@ export default function HelpTab({ onOpenShortcuts }: { onOpenShortcuts: () => vo
   return (
     <div className="space-y-6">
       <SoftPanel className="divide-y divide-border/40 overflow-hidden">
+        {/* A static site beside the app, not one of its routes: a plain link. */}
+        <a
+          href="/docs"
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={t("helpTab.newTab", { title: t("helpTab.documentation") })}
+          className={ROW}
+        >
+          <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-background/70 text-foreground">
+            <BookOpen className="size-4" aria-hidden />
+          </span>
+          <RowText title={t("helpTab.documentation")} hint={t("helpTab.documentationHint")} />
+          <ArrowUpRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+        </a>
         <button type="button" onClick={onOpenShortcuts} className={ROW}>
           <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-background/70 text-foreground">
             <Keyboard className="size-4" aria-hidden />

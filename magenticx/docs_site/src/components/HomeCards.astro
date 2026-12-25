@@ -1,0 +1,26 @@
+---
+/** The home page's cards: every page of every tab, from the same list as the menu. */
+import Icon from './Icon.astro';
+import { getSections, hrefOf } from '../docs';
+
+const sections = await getSections();
+const { t } = Astro.locals;
+---
+
+{
+  sections.map((section) => (
+    <section class="cards-section">
+      <h2 id={section.id}>{t(`docs.section.${section.id}`)}</h2>
+      <p>{t(`docs.section.${section.id}.line`)}</p>
+      <div class="cards">
+        {section.pages.map((page) => (
+          <a class="card" href={hrefOf(page.id)}>
+            <Icon name={page.data.icon ?? 'file-text'} size={20} />
+            <span class="card-title">{page.data.sidebar.label ?? page.data.title}</span>
+            <span class="card-line">{page.data.description}</span>
+          </a>
+        ))}
+      </div>
+    </section>
+  ))
+}

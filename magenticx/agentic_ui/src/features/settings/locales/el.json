@@ -329,6 +329,8 @@
     "lastSignIn": "Τελευταία σύνδεση"
   },
   "helpTab": {
+    "documentation": "Τεκμηρίωση",
+    "documentationHint": "Πώς χρησιμοποιείτε το {{product}}, στον browser και στο κινητό",
     "shortcuts": "Συντομεύσεις πληκτρολογίου",
     "shortcutsHint": "Alt+/ · όλες οι συντομεύσεις σε μία λίστα",
     "legal": "Νομικά",
@@ -336,6 +338,10 @@
     "termsHint": "Οι όροι χρήσης του {{product}}",
     "privacy": "Πολιτική απορρήτου",
     "privacyHint": "Τι συλλέγουμε και πώς το προστατεύουμε",
+    "cookies": "Πολιτική cookies",
+    "cookiesHint": "Τι αποθηκεύεται στον browser σας και για πόσο",
+    "deleteAccount": "Διαγραφή λογαριασμού",
+    "deleteAccountHint": "Τα βήματα, τι διαγράφεται και τι διατηρείται",
     "newTab": "{{title}} (ανοίγει σε νέα καρτέλα)"
   },
   "security": {

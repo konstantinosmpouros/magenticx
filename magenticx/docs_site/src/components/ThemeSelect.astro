@@ -1,0 +1,28 @@
+---
+/**
+ * Light or dark in one press, as the app's own switch. Replaces Starlight's native select list and
+ * its inline script. The choice is kept in this browser under `mx_docs_theme`.
+ */
+import Icon from './Icon.astro';
+
+const label = Astro.locals.t('docs.theme');
+---
+
+<button type="button" class="icon-button" data-theme-switch aria-label={label} title={label}>
+  <Icon name="sun" size={18} class="on-dark" />
+  <Icon name="moon" size={18} class="on-light" />
+</button>
+
+<script>
+  for (const button of document.querySelectorAll('[data-theme-switch]')) {
+    button.addEventListener('click', () => {
+      const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+      document.documentElement.dataset.theme = next;
+      try {
+        localStorage.setItem('mx_docs_theme', next);
+      } catch {
+        // Storage is blocked: the choice holds for this page only.
+      }
+    });
+  }
+</script>

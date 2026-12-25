@@ -1,0 +1,58 @@
+---
+/**
+ * Search in a window of its own, over an index made at build time (/docs/search-index.json).
+ * Written here because Starlight's search (Pagefind) runs on WebAssembly, which the CSP refuses.
+ * The searching itself is MiniSearch, in src/scripts/search.ts.
+ */
+import Icon from './Icon.astro';
+import { hrefOf } from '../docs';
+
+const { t } = Astro.locals;
+---
+
+<button type="button" class="search-open" data-search-open aria-keyshortcuts="Control+K Meta+K" aria-label={t('docs.search.open')}>
+  <Icon name="search" size={16} />
+  <span class="search-label">{t('docs.search.open')}</span>
+  <kbd data-search-keys>Ctrl K</kbd>
+</button>
+
+<dialog
+  class="search-dialog"
+  data-search
+  data-index={`${hrefOf('index')}/search-index.json`}
+  data-none={t('docs.search.none')}
+  data-failed={t('docs.search.failed')}
+  data-hint={t('docs.search.hint')}
+  aria-label={t('docs.search.open')}
+>
+  <div class="search-field">
+    <Icon name="search" size={18} />
+    <input
+      type="text"
+      role="combobox"
+      aria-expanded="false"
+      aria-controls="search-results"
+      aria-autocomplete="list"
+      aria-label={t('docs.search.placeholder')}
+      placeholder={t('docs.search.placeholder')}
+      autocomplete="off"
+      autocapitalize="off"
+      spellcheck="false"
+      enterkeyhint="go"
+    />
+    <button type="button" class="icon-button" data-search-close aria-label={t('docs.search.close')}>
+      <Icon name="x" size={18} />
+    </button>
+  </div>
+  <p class="search-message" role="status" data-search-message></p>
+  <ul id="search-results" role="listbox" aria-label={t('docs.search.results')}></ul>
+  <p class="search-keys" aria-hidden="true">
+    <span><kbd>↑</kbd><kbd>↓</kbd> {t('docs.search.move')}</span>
+    <span><kbd>Enter</kbd> {t('docs.search.select')}</span>
+    <span><kbd>Esc</kbd> {t('docs.search.dismiss')}</span>
+  </p>
+</dialog>
+
+<script>
+  import '../scripts/search';
+</script>

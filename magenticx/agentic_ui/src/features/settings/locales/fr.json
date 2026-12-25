@@ -342,6 +342,8 @@
     "lastSignIn": "Dernière connexion"
   },
   "helpTab": {
+    "documentation": "Documentation",
+    "documentationHint": "Comment utiliser {{product}}, sur le web et sur mobile",
     "shortcuts": "Raccourcis clavier",
     "shortcutsHint": "Alt+/ · tous les raccourcis dans une liste",
     "legal": "Mentions légales",
@@ -349,6 +351,10 @@
     "termsHint": "Les conditions d’utilisation de {{product}}",
     "privacy": "Politique de confidentialité",
     "privacyHint": "Ce que nous collectons, et comment nous le protégeons",
+    "cookies": "Politique relative aux cookies",
+    "cookiesHint": "Ce qui est conservé dans votre navigateur, et combien de temps",
+    "deleteAccount": "Supprimer le compte",
+    "deleteAccountHint": "Les étapes, ce qui est supprimé et ce qui est conservé",
     "newTab": "{{title}} (s’ouvre dans un nouvel onglet)"
   },
   "security": {

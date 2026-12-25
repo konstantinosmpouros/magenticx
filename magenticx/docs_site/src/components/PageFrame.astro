@@ -1,0 +1,14 @@
+---
+/**
+ * The page around the content: bar on top, menu on the left. On a phone the same menu is a popover
+ * that the browser opens and closes by itself (button, Escape, a press outside).
+ */
+---
+
+<header class="site-header"><slot name="header" /></header>
+<div class="shell">
+  <nav id="docs-menu" class="menu" popover="auto" aria-label={Astro.locals.t('sidebarNav.accessibleLabel')}>
+    <slot name="sidebar" />
+  </nav>
+  <div class="shell-main"><slot /></div>
+</div>

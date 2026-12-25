@@ -329,6 +329,8 @@
     "lastSignIn": "Last sign-in"
   },
   "helpTab": {
+    "documentation": "Documentation",
+    "documentationHint": "How to use {{product}}, on the web and on your phone",
     "shortcuts": "Keyboard shortcuts",
     "shortcutsHint": "Alt+/ · every shortcut in one list",
     "legal": "Legal",
@@ -336,6 +338,10 @@
     "termsHint": "The terms for using {{product}}",
     "privacy": "Privacy Policy",
     "privacyHint": "What we collect, and how we protect it",
+    "cookies": "Cookie Policy",
+    "cookiesHint": "What is kept in your browser, and for how long",
+    "deleteAccount": "Delete account",
+    "deleteAccountHint": "The steps, what is deleted and what is kept",
     "newTab": "{{title}} (opens in a new tab)"
   },
   "security": {

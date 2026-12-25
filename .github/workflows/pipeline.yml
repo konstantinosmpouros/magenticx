@@ -151,6 +151,15 @@ jobs:
         working-directory: magenticx/agentic_ui
         run: npm run build
 
+      # Types, build, then every link and the site's CSP in the built pages.
+      - name: docs_site — install, build, verify
+        if: ${{ !cancelled() }}
+        working-directory: magenticx/docs_site
+        run: |
+          npm ci
+          npm run build
+          npm run verify
+
       - name: agentic_ui — contract tests
         if: ${{ !cancelled() }}
         run: |

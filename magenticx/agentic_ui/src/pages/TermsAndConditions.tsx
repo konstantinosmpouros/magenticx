@@ -60,9 +60,7 @@ export default function TermsAndConditions() {
       sections={sections}
       footer={
         <>
-          Questions about these Terms? Contact us through the{" "}
-          <span className="font-semibold text-foreground">Support</span> section in the Help tab of
-          your profile settings, or at <LegalContactLink />.
+          Questions about these Terms? Write to <LegalContactLink />.
         </>
       }
     />

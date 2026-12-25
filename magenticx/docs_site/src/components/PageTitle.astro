@@ -1,0 +1,78 @@
+---
+/** Where the page belongs, its title and description, and the button that copies it as Markdown. */
+import Icon from './Icon.astro';
+import { isHome, markdownHrefOf } from '../docs';
+
+const { entry, toc } = Astro.locals.starlightRoute;
+const { t } = Astro.locals;
+const { title, description, group, version, updated, section } = entry.data;
+const isPage = Boolean(section) && !isHome(entry.id);
+---
+
+<div class:list={['page-title', { 'is-home': isHome(entry.id) }]}>
+  {isPage && group && <p class="eyebrow">{t(`docs.group.${group}`)}</p>}
+  <div class="title-row">
+    <h1 id="_top">{title}</h1>
+    {
+      isPage && (
+        <button
+          type="button"
+          class="copy-page"
+          data-copy-page={markdownHrefOf(entry.id)}
+          data-copied={t('docs.copied')}
+          data-failed={t('docs.copyFailed')}
+        >
+          <Icon name="copy" size={14} />
+          <span aria-live="polite">{t('docs.copyPage')}</span>
+        </button>
+      )
+    }
+  </div>
+  {description && <p class="lead">{description}</p>}
+  {
+    (version || updated) && (
+      <p class="edition">
+        {version && <span>{t('docs.version', { version })}</span>}
+        {updated && <span>{t('docs.updated', { date: updated })}</span>}
+      </p>
+    )
+  }
+  {
+    toc && toc.items.length > 2 && (
+      <details class="toc-inline">
+        <summary>
+          {t('tableOfContents.onThisPage')}
+          <Icon name="chevron-right" size={16} />
+        </summary>
+        <ul>
+          {toc.items.slice(1).map((item) => (
+            <li>
+              <a href={`#${item.slug}`}>{item.text}</a>
+            </li>
+          ))}
+        </ul>
+      </details>
+    )
+  }
+</div>
+
+<script>
+  const button = document.querySelector<HTMLButtonElement>('[data-copy-page]');
+  const label = button?.querySelector('span');
+  const idle = label?.textContent ?? '';
+  let timer: ReturnType<typeof setTimeout> | undefined;
+
+  button?.addEventListener('click', async () => {
+    if (!label) return;
+    try {
+      const response = await fetch(button.dataset.copyPage!);
+      if (!response.ok) throw new Error(String(response.status));
+      await navigator.clipboard.writeText(await response.text());
+      label.textContent = button.dataset.copied!;
+    } catch {
+      label.textContent = button.dataset.failed!;
+    }
+    clearTimeout(timer);
+    timer = setTimeout(() => (label.textContent = idle), 2000);
+  });
+</script>

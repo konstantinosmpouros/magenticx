@@ -89,6 +89,7 @@ The tag is baked in as `APP_VERSION`: the Python services stamp it on every log 
 | Scanner | `ghcr.io/aquasecurity/trivy:0.75.0`, pinned by digest; `--severity CRITICAL --ignore-unfixed` |
 | Actions | only GitHub's own (`checkout`, `setup-python`, `setup-node`, `upload-artifact`), each pinned to a commit SHA — everything else is the runner's own `docker`, `curl`, `python3` |
 | Images | six: `dialogue_bridge`, `agents`, `rag_service`, `agentic_ui`, `mcp_gateway` — the egress proxy, built from `magenticx/mcp_gateway/` like the others (`release_image.sh mcp_gateway`, ARM64, Trivy, in the private-image check). Its Dockerfile compiles Stripe Smokescreen v1.0.1 from a pinned commit (`SMOKESCREEN_COMMIT`, checked after the fetch, so a moved tag cannot change what is built) onto `distroless/static:nonroot` by digest; `APP_VERSION` is only a label there — and `setup`, the one-shot per-service Postgres roles job (Alpine + the psql client; `APP_VERSION` is a label; [§ Per-service DB roles](#per-service-db-roles--setup-r1--r2)) |
+| Documentation site | `agentic_ui`'s image also carries the public documentation ([`magenticx/docs_site`](../../magenticx/docs_site/README.md), static files). The folder is outside that service's build context, so every build of the image passes it as a second one, `--build-context docs_site=magenticx/docs_site` (`release_image.sh`, `security-snyk.yml`; `additional_contexts` in the local compose). nginx serves it at `/docs` to anyone, with the app's security headers and a 404 of its own. A change to the text alone is still a release: bump `agentic_ui`'s tag |
 
 ---
 
@@ -333,6 +334,7 @@ It is installed by hand, not by CD: after a change here, copy the script to `/op
 | Version baked into images | `magenticx/<service>/Dockerfile` | `ARG APP_VERSION` |
 | Bridge version on `/health` | [magenticx/dialogue_bridge/main.py](../../magenticx/dialogue_bridge/main.py) | `health()` |
 | UI version file | [magenticx/agentic_ui/Dockerfile](../../magenticx/agentic_ui/Dockerfile) | `/usr/share/nginx/html/version.txt` |
+| Documentation under `/docs` | [magenticx/agentic_ui/nginx.conf.template](../../magenticx/agentic_ui/nginx.conf.template) | `location = /docs`, `location ^~ /docs/`; the `docs` stage of the UI's Dockerfile |
 | The check after a reboot | [deploy/boot-check/](../../deploy/boot-check/) | `proxy_ok`, `broken_containers`, `recreate`; installed on Dennis by hand |
 | Deployment credentials | [docs/architecture/secrets.md](secrets.md) | § Deployment credentials |
 | KMS wiring per service | [magenticx/docker-compose-denis.yaml](../../magenticx/docker-compose-denis.yaml) | `KMS_BACKEND`, `SESSION_SIGNING_BACKEND=oci`, `OCI_*`, `*_KMS_KEY_ID`, `*_WRAPPED`, `agents_oci_key` / `rag_oci_key`, `USER_SECRETS_KMS_KEY_ID` / `_VERSION` |

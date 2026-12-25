@@ -1,0 +1,22 @@
+---
+/** The tabs: one link for each section, to its first page. Used in the bar and in the phone menu. */
+import { getSections, hrefOf, isHome } from '../docs';
+
+interface Props {
+  class?: string;
+}
+
+const { entry } = Astro.locals.starlightRoute;
+const sections = await getSections();
+const current = isHome(entry.id) ? undefined : entry.data.section;
+---
+
+<nav class:list={['tabs', Astro.props.class]} aria-label={Astro.locals.t('docs.sections')}>
+  {
+    sections.map((section) => (
+      <a href={hrefOf(section.pages[0]!.id)} aria-current={section.id === current ? 'true' : undefined}>
+        {Astro.locals.t(`docs.section.${section.id}`)}
+      </a>
+    ))
+  }
+</nav>
