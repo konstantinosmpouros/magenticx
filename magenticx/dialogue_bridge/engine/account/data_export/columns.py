@@ -27,7 +27,7 @@ from core.database import (
     WorkflowScheduleTable,
     WorkflowTriggerTable,
 )
-from core.database.models import UserIdentityTable
+from core.database.models import UserIdentityTable, UserSessionTable
 
 # Allowlists, not SELECT *: a column added to any of these tables later is NOT
 # exported until someone adds it here — so a future secret can never ship in an
@@ -198,6 +198,12 @@ _WORKFLOW_RUN_EVENTS = (
 _SIGN_IN_METHODS = (
     UserIdentityTable.id, UserIdentityTable.provider, UserIdentityTable.email,
     UserIdentityTable.created_at, UserIdentityTable.last_used_at,
+)
+
+#: The devices the account is signed in on. The session id stays out.
+_DEVICES = (
+    UserSessionTable.id, UserSessionTable.kind, UserSessionTable.device, UserSessionTable.system,
+    UserSessionTable.browser, UserSessionTable.created_at, UserSessionTable.last_seen_at,
 )
 
 #: The per-agent model choices (plan 47): which model the user runs each slot on.

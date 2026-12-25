@@ -8,6 +8,8 @@ export type {
   AccountList,
   AccountSummary,
   AuthConfig,
+  DeviceSession,
+  DeviceSessions,
   SignInMethod,
   SignInMethods,
 } from "../schemas";

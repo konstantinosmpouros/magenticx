@@ -502,6 +502,8 @@
       "failedLoadSignInMethods": "No se pudieron cargar los métodos de inicio de sesión",
       "failedLinkSignInMethod": "No se pudo empezar a vincular el método de inicio de sesión",
       "failedRemoveSignInMethod": "No se pudo quitar el método de inicio de sesión",
+      "failedLoadDevices": "No se pudieron cargar tus dispositivos",
+      "failedSignOutDevice": "No se pudo cerrar la sesión del dispositivo",
       "signInProviderUnavailable": "Ese proveedor de inicio de sesión ya no está disponible.",
       "signInMethodCannotLink": "Ese método de inicio de sesión ya está vinculado o has alcanzado el máximo."
     }

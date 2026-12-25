@@ -3,14 +3,15 @@
  *
  * Covers single sign-on through the bridge's identity providers (Microsoft
  * Entra and any OpenID Connect IdP, several at once) — the only way in —,
- * session read/refresh/logout, the per-browser account switcher, and the
- * sign-in methods linked to one account.
+ * session read/refresh/logout, the per-browser account switcher, the sign-in
+ * methods linked to one account, and the devices it is signed in on.
  */
-import type { AccountList, AuthConfig, AuthResponse, SignInMethods } from "../types";
+import type { AccountList, AuthConfig, AuthResponse, DeviceSessions, SignInMethods } from "../types";
 import { ApiError, requestJson, requestVoid } from "../http";
 import {
   AccountListSchema,
   AuthConfigSchema,
+  DeviceSessionsSchema,
   SignInLinkStartSchema,
   SignInMethodsSchema,
 } from "../schemas";
@@ -252,6 +253,27 @@ export async function removeSignInMethod(id: string): Promise<void> {
     ignoreStatuses: [404],
     errorMessages: { 429: i18n.t("common:errors.api.tooManyAttemptsPleaseTry") },
     fallbackMessage: i18n.t("common:errors.api.failedRemoveSignInMethod"),
+  });
+}
+
+// --- devices ---------------------------------------------------------------
+// Where this account is signed in: every browser and phone app with a live session.
+export async function getDeviceSessions(): Promise<DeviceSessions> {
+  return requestJson(`${AUTH_BASE_PATH}/sessions`, {
+    schema: DeviceSessionsSchema,
+    fallbackMessage: i18n.t("common:errors.api.failedLoadDevices"),
+  });
+}
+
+// Sign one other device out. A 404 means it is already gone — done. The bridge
+// refuses the current session (409): that one ends with `logoutSession`.
+export async function signOutDevice(id: string): Promise<void> {
+  await requestVoid(`${AUTH_BASE_PATH}/sessions/${encodeURIComponent(id)}`, {
+    method: "DELETE",
+    csrf: true,
+    ignoreStatuses: [404],
+    errorMessages: { 429: i18n.t("common:errors.api.tooManyAttemptsPleaseTry") },
+    fallbackMessage: i18n.t("common:errors.api.failedSignOutDevice"),
   });
 }
 

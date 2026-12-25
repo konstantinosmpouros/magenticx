@@ -40,8 +40,10 @@ from core.auth.session import (
 )
 from core.auth.parked import (
     ParkedSessionError,
+    ParkedSessionUnavailable,
     parked_sessions,
 )
+from engine.account.devices import device_of, remember_device
 from engine.account.session_revocations import end_request_session, is_session_revoked, revoke_session
 from engine.account.status import open_deletion, pending_deletion_summary
 from engine.account.auth import (
@@ -49,7 +51,9 @@ from engine.account.auth import (
     revocation_watermark,
     revoke_all_sessions,
     account_summary,
+    end_parked_session,
     finalize_login,
+    forget_parked_session,
     guard_add_account,
     load_user,
     oidc_redirect_uri,
@@ -88,6 +92,7 @@ logger = get_logger(__name__)
 
 @router.get("/session", response_model=AuthResponse, status_code=status.HTTP_200_OK)
 async def session_me(
+    request: Request,
     ctx: AuthContext = Depends(require_session),
     db: AsyncSession = Depends(get_db),
 ) -> AuthResponse:
@@ -96,6 +101,9 @@ async def session_me(
         logger.warning("session_me_user_invalid", "Session belongs to a missing or inactive user")
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Authentication required.")
     set_context(user_id=ctx.user_id, session_id=ctx.id)
+    await remember_device(
+        db, user_id=ctx.user_id, sid=ctx.id, device=device_of(request), login_at=ctx.login_at
+    )
     logger.debug("session_me", "Session introspection succeeded")
     deletion = pending_deletion_summary(await open_deletion(db, user.id))
     return AuthResponse(**build_auth_response(user, access_ttl_for_session(ctx), deletion))
@@ -109,13 +117,14 @@ async def session_me(
     dependencies=[Depends(refresh_rate_limit)],
 )
 async def refresh_session(
+    request: Request,
     response: Response,
     _: None = Depends(require_csrf_protection),
     ctx: AuthContext = Depends(require_refresh_session),
     db: AsyncSession = Depends(get_db),
 ) -> AuthResponse:
     try:
-        user, issued, deletion = await renew_session(db, ctx)
+        user, issued, deletion = await renew_session(db, ctx, device_of(request, "web"))
     except HTTPException:
         clear_session_cookies(response)
         raise
@@ -351,6 +360,11 @@ async def switch_account(
         settings.jwt.refresh_reuse_grace_seconds,
     )
 
+    await remember_device(
+        db, user_id=target.id, sid=issued.session_id, device=device_of(request, "web"),
+        login_at=parked_ctx.login_at,
+    )
+
     # Park the outgoing account with a rotated token of its own.
     outgoing = await load_user(db, ctx.user_id)
     if outgoing is not None:
@@ -383,6 +397,8 @@ async def switch_account(
                 "Switched accounts but could not park the previous one",
                 failure_reason="park_outgoing_failed",
             )
+            # Its cookies are about to be replaced: nobody holds this session any more.
+            await revoke_session(db, ctx.id)
 
     set_context(user_id=target.id, session_id=issued.session_id)
     issue_session_cookies(response, issued)
@@ -438,23 +454,20 @@ async def logout_account(
         )
 
     try:
-        parked_token = await parked_sessions.take(device_id, target_user_id)
-    except ParkedSessionError:
-        # Already gone: a logout of something absent is a success, not an error.
+        ended = await end_parked_session(db, device_id, target_user_id)
+    except ParkedSessionUnavailable as exc:
+        # Still parked, so still signed in: say so, and let them try again.
+        logger.warning("account_logout_unavailable", "Could not end a parked session; it was kept")
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="That account could not be signed out right now. Please try again.",
+        ) from exc
+    if not ended:
+        # Already gone, or expired: a logout of something absent is a success.
         logger.info("account_logout_absent", "Parked account was already signed out")
         response.status_code = status.HTTP_204_NO_CONTENT
         return response
 
-    try:
-        parked_ctx = await resolve_parked_refresh(parked_token)
-    except Exception:
-        # Unverifiable (expired, revoked, key rotated) — the entry is already
-        # deleted above, so the account is signed out either way.
-        logger.info("account_logout_unverifiable", "Dropped an unusable parked session")
-        response.status_code = status.HTTP_204_NO_CONTENT
-        return response
-
-    await revoke_session(db, parked_ctx.id)
     logger.info(
         "account_logout_parked",
         "Signed out of a parked account",
@@ -481,9 +494,11 @@ async def logout_all_accounts(
     device_id = get_device_id(request)
     removed = 0
     if device_id:
-        # Dropping the entries discards the parked tokens themselves, so those
-        # sessions become unusable even though their sids live inside the tokens.
-        removed = len(await parked_sessions.clear(device_id))
+        # Each session is ended, not only forgotten: its tokens would outlive the
+        # entry, and the device would stay on the account's list.
+        for user_id in await parked_sessions.list_user_ids(device_id):
+            removed += await forget_parked_session(db, device_id, user_id)
+        await parked_sessions.clear(device_id)
     await end_request_session(db, request)
     clear_session_cookies(response)
     clear_device_cookie(response)
@@ -809,6 +824,7 @@ async def _complete_oidc_callback(request: Request, db: AsyncSession) -> Redirec
         target = settings.identity.welcome_redirect
     redirect = RedirectResponse(target, status_code=status.HTTP_302_FOUND)
     issued = await finalize_login(
+        db,
         request,
         redirect,
         user,

@@ -724,6 +724,8 @@ sequenceDiagram
 
 Turn an app on only together with its entry in `assetlinks.json`: without it the phone asks which app should open the link, or none does.
 
+The store's app is listed with **three** certificates, all of them Google's: the classic key, the post-quantum one, and the first classic one, which older phones get. They are shown in the Play Console under app signing, and a change of key there adds a new one here first. The upload key is not among them: phones never install what it signs. A phone reads the file when it installs or updates the app (Android 15 and newer also now and then), so an app installed before its entry was live must be installed again.
+
 Not for the app: re-authentication for secrets, linking a sign-in method, several accounts.
 
 ## Sharp Edges and Behavioral Notes
@@ -771,6 +773,7 @@ Not for the app: re-authentication for secrets, linking a sign-in method, severa
 | Sign-in methods (routes) | [magenticx/dialogue_bridge/router/account/sign_in_methods.py](../../magenticx/dialogue_bridge/router/account/sign_in_methods.py) | `list_sign_in_methods`, `start_link`, `remove_sign_in_method` |
 | Sign-in methods (logic) | [magenticx/dialogue_bridge/engine/account/sign_in_methods.py](../../magenticx/dialogue_bridge/engine/account/sign_in_methods.py) | `configured_providers`, `primary_provider`, `list_methods`, `check_can_link`, `complete_link`, `unlink`, `MAX_LINKED_METHODS` |
 | Sign-in methods (schemas) | [magenticx/dialogue_bridge/schema/account/sign_in_methods.py](../../magenticx/dialogue_bridge/schema/account/sign_in_methods.py) | `SignInProviderOut`, `SignInMethodsResponse`, `LinkStart`, `LinkStartOut` |
+| Your devices | [magenticx/dialogue_bridge/engine/account/devices.py](../../magenticx/dialogue_bridge/engine/account/devices.py), [router/account/devices.py](../../magenticx/dialogue_bridge/router/account/devices.py), [tests](../../tests/dialogue_bridge/account/test_devices.py) | `device_of`, `remember_device`, `list_devices`, `end_device` |
 | Sign-in flow (provider-neutral) | [magenticx/dialogue_bridge/core/auth/oidc.py](../../magenticx/dialogue_bridge/core/auth/oidc.py) | `begin_login` (`provider`, `link_user_id`), `complete_login` → `CompletedLogin`, `LinkRedeemError`, `consume_login_binding`, `consume_reauth_intent` |
 | User resolution | [magenticx/dialogue_bridge/core/database/models.py](../../magenticx/dialogue_bridge/core/database/models.py) | `upsert_user_from_identity`, `identity_clause` (by issuer + subject; legacy Entra rows), `linked_identity`, `identity_owner_id`, `UserIdentityTable`, `IdentityConflictError` |
 | Settings | [magenticx/dialogue_bridge/core/settings.py](../../magenticx/dialogue_bridge/core/settings.py) | `JWTSettings`, `SigningSettings` (`oci` / `azure` / `file`, kids), `IdentitySettings` (`IDENTITY_PROVIDERS`, `provider_settings`, `provider_label`, landings) with `EntraSettings` / `OidcSettings` and `oidc_settings_for` (named IdPs), the identity boot guard in `Settings._finalize_secrets` |
@@ -786,6 +789,7 @@ Not for the app: re-authentication for secrets, linking a sign-in method, severa
 | Login / logout handlers | [magenticx/agentic_ui/src/features/auth/handlers/auth.ts](../../magenticx/agentic_ui/src/features/auth/handlers/auth.ts) | `createAuthHandlers` |
 | Sign-in buttons (one per provider) | [magenticx/agentic_ui/src/pages/Login.tsx](../../magenticx/agentic_ui/src/pages/Login.tsx), [features/auth/lib/signInOptions.ts](../../magenticx/agentic_ui/src/features/auth/lib/signInOptions.ts), [features/auth/components/SignInButton.tsx](../../magenticx/agentic_ui/src/features/auth/components/SignInButton.tsx) | `GET /auth/config` → `signInOptions()` (bridge order; no `providers` = the one Microsoft button), Microsoft's button for `entra`, a neutral one for `oidc`; texts name Microsoft only when it is the only provider; `beginSignIn({provider, park})` → `/oidc/login?provider=…[&park=true]` |
 | Linked sign-in methods (Settings → Security) | [magenticx/agentic_ui/src/features/settings/components/profile_parts/SignInMethodsCard.tsx](../../magenticx/agentic_ui/src/features/settings/components/profile_parts/SignInMethodsCard.tsx), [hooks/useSignInMethods.ts](../../magenticx/agentic_ui/src/features/settings/hooks/useSignInMethods.ts), [hooks/useSignInLinkReturn.ts](../../magenticx/agentic_ui/src/features/settings/hooks/useSignInLinkReturn.ts) | the list (Primary not removable), Remove behind a confirmation, Link → `POST /identities/link` → `location.assign(url)` (http(s) only); hidden with one provider and nothing linked, or on a 404; `/?link=done\|failed&reason=…` reopens Security with a toast |
+| Your devices (Settings → Security) | [magenticx/agentic_ui/src/features/settings/components/profile_parts/DevicesCard.tsx](../../magenticx/agentic_ui/src/features/settings/components/profile_parts/DevicesCard.tsx) | `DevicesCard`, `useDeviceSessions` |
 
 ---
 
@@ -855,6 +859,18 @@ sync (Phase 7) puts it back within 60 s.
 - **`sessions_revoked_at` moves only on an explicit revoke.** If a login wrote
   it, every sign-in would log the user out of every other device.
 
+### One device at a time: Your devices
+
+Settings → Security also lists where the account is signed in and signs one device out (`GET /v1/auth/sessions`, `DELETE /v1/auth/sessions/{id}`, `engine/account/devices.py`). A stateless session leaves nothing to list, so `user_sessions` (migration `0090`) keeps a row per session: `start_session` writes it, `renew_session` and `GET /session` move its `last_seen_at`, `record_logout` and `revoke_all_sessions` delete it.
+
+- **It decides nothing.** Signing a device out is `revoke_session(sid)`, the same as a logout: refused at once through Redis, never renewed because of `revoked_sessions`. A row that is missing or stale never lets anybody in or keeps anybody out, and a failed write never stops a sign-in. A stream already open on that device runs to its end: a session is checked when a stream opens.
+- **Names only.** The browser's User-Agent is read into "Chrome" and "Windows" and dropped. The mobile app sends `magenticX/<version> (<system>; <model>)`, since the User-Agent of its HTTP library says nothing. Neither is trusted for anything: a person sees only what their own devices said. No IP address is kept.
+- **Listed while it can be used.** `usable_session` is the one rule: used within the idle lifetime (12 days), and signed in within the absolute one (20 days) plus the life of the last access token (8 hours). The list, the limit below and the clean-up of old rows all follow it.
+- **The session id stays inside.** The list carries a row id of its own.
+- **This device** is refused with 409: it leaves through `/logout`, which clears its cookies too.
+- **One session per browser.** Signing in again (also a re-authentication) ends the session the browser already held, whoever's it was: its tokens were about to be overwritten and nobody would hold them. Only "add another account" keeps it, parked. Leaving a parked account ends its session as well (`end_parked_session`). When KMS cannot be reached its token cannot be read: signing out of that one account answers 503 and keeps it for another try, while a sign-in and "log out of all accounts" go on and forget it, its session alive until it expires (`forget_parked_session`). A refresh of the old session still on its way during a new sign-in can overwrite or clear the new cookies; that tab then signs in again.
+- **At most 20 devices per account** (`MAX_DEVICES_PER_ACCOUNT`). One more sign-in is never refused: the device unused the longest is signed out, by the same `revoke_session` (`end_surplus_devices`, after the web and the app sign-in). So the table cannot be filled by signing in over and over, and the list has no hidden rest.
+
 ### Not the same as `/v1/auth/accounts/logout-all`
 
 Two routes, orthogonal scopes, easy to confuse:
@@ -863,6 +879,7 @@ Two routes, orthogonal scopes, easy to confuse:
 | --- | --- |
 | `/v1/auth/accounts/logout-all` | every **account** on this **browser** |
 | `/v1/auth/sessions/revoke-all` | every **browser** for this **account** |
+| `DELETE /v1/auth/sessions/{id}` | one **browser or phone** of this **account** |
 
 ## Re-authentication and accounts awaiting deletion (plan 32)
 

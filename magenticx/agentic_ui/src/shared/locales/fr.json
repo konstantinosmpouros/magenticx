@@ -502,6 +502,8 @@
       "failedLoadSignInMethods": "Impossible de charger les méthodes de connexion",
       "failedLinkSignInMethod": "Impossible de commencer l’association de la méthode de connexion",
       "failedRemoveSignInMethod": "Impossible de retirer la méthode de connexion",
+      "failedLoadDevices": "Impossible de charger vos appareils",
+      "failedSignOutDevice": "Impossible de déconnecter l’appareil",
       "signInProviderUnavailable": "Ce fournisseur de connexion n’est plus disponible.",
       "signInMethodCannotLink": "Cette méthode de connexion est déjà associée, ou vous avez atteint le maximum."
     }

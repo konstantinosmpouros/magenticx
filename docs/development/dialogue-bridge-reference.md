@@ -94,7 +94,7 @@ magenticx/dialogue_bridge/
 │       ├── models.py           EVERY ORM table
 │       └── migrations/         env.py (sync-driver migrations) + versions/ 0001_baseline …
 ├── router/                     thin HTTP layer (auth deps, CSRF, rate limits, request/response) → calls engine/
-│   ├── account/                auth · app_sign_in (mobile app) · sign_in_methods (linked IdPs) · account · preferences · usage · export · providers
+│   ├── account/                auth · app_sign_in (mobile app) · sign_in_methods (linked IdPs) · devices (where the account is signed in) · account · preferences · usage · export · providers
 │   ├── agents/                 catalog · user_agents · tools (per-agent tools/model) · mcp_servers + mcp_oauth (Plugins, `/v1/plugins`) · skills · memories · commands · model_choice
 │   ├── conversations/          conversations · messages · attachments · search · sharing (share links) · favicons · remote_images
 │   ├── documents/              documents · comments · suggestions (canvas, plan 44)
@@ -107,7 +107,7 @@ magenticx/dialogue_bridge/
 │   ├── conversations/          … + sharing · sources · compaction
 │   └── inference/              runs · tasks · voice
 ├── engine/                     the logic: DB queries, flows, agents-service calls, background loops
-│   ├── account/                auth · sign_in_methods (link / list / remove IdP identities) · profile · preferences · onboarding · status ·
+│   ├── account/                auth · sign_in_methods (link / list / remove IdP identities) · devices (list / end sessions) · profile · preferences · onboarding · status ·
 │   │                           session_revocations (logouts kept in Postgres) · deletion (plan 32) · usage · model_servers +
 │   │                           custom_servers · embedding_model (plan 47) ·
 │   │                           usage_rollups (daily usage + tool rollups) · user_secrets (plan 46: the KMS-envelope
@@ -246,6 +246,7 @@ Async engine (`core/database/engine.py`): `create_async_engine(url, connect_args
 | **agents** | `id`, `slug`(unique), name/description/icon, `version`, `type`(server_default `"langgraph agent"`), `is_active`, `hidden`(0081, plan 50 R10: never listed, runs only through its agent command), timestamps. Cached manifests from the agents service. |
 | **users** | `id`, `username`(unique,idx), `vault_user_id`(unique,idx), `email`(unique,idx), display_name/avatar/full_name/department/role_title, `last_login_at`, `is_active`. `(oidc_issuer, oidc_subject)` (unique together, 0085) is the account's primary identity and the first key a sign-in resolves by (`upsert_user_from_identity`); `auth_providers` lists the provider ids used; `vault_user_id` is historical and unread. |
 | **user_identities** | 0086, plan 55. Linked sign-in methods: `id`, `user_id`(CASCADE, idx), `provider` `String(32)`, `issuer` `String(512)`, `subject` `String(255)`, `email` (display only), `created_at`, `last_used_at`. Unique `(issuer, subject)` and `(user_id, provider)`. A sign-in that matches no primary identity opens the account its row names; created only by an explicit link (`engine/account/sign_in_methods.py`), never by email. Exported as `account/sign_in_methods.ndjson`. |
+| **user_sessions** | 0090. Devices an account is signed in on: `id`, `sid`(unique, never sent out), `user_id`(CASCADE, idx), `kind` (`web`/`app`), `device`, `system`, `browser`, `created_at`, `last_seen_at`(idx). A list only, no authority. |
 | **user_preferences** | 1:1 with users (unique `user_id`). `suggestions_enabled`, `show_message_token_usage`(0006), `search_past_convs`(0011, gates cross-conv memory tool), `use_memory`(0012, gates persistent memory), `improve_model`(0027, opt-in, stored only), `personality`+`custom_instructions`(0015, threaded to runs as `context.personalization`), `voice_mode_voice`, `ui_language`(0083, NULL = Auto), `last_approval_mode`(0054), `onboarding`(0072, JSONB "Get started" checklist, outside the PUT payload; existing users marked hidden). (The `tools` JSON column was dropped in 0016 — tool enablement is per (user, agent), in `user_agent_tool_prefs`.) |
 | **conversations** | `user_id`, `agent_id`(last-used pointer; NULL only on a trial of a never-created draft — CHECK `ck_conversations_agent_or_trial`, 0043), `is_trial`(0043, builder "Try it" chat — always private, hidden from every conversation route), `forked_parent_id`/`forked_message_id`(self-ref fork lineage, SET NULL), `agent_name`, `title`, `is_private`, `is_archived`/`archived_at`, `is_reported`/`reported_at`, **`active_assistant_message_id`**(FK→messages SET NULL — the AI msg currently streaming; `post_update=True` to break the write cycle), `last_message_preview`/`last_message_at`. |
 | **messages** ★ | The append-only tree AND the run. `conversation_id`(CASCADE), **`parent_message_id`**(self-FK SET NULL — the tree edge; edits/retries are *sibling* rows, never overwrites), `sender`(`message_sender_enum` user/ai), `content`, `liked`, `reasoning_steps`/`reasoning_time_seconds`, `input_tokens`/`output_tokens`(0004), `is_error`/`error_message`, **`checkpoint_thread_id`**(0007, per-branch LangGraph thread), **`checkpoint_id`**(0007, durable head from `CHECKPOINT_COMMITTED`), `raw_events`(JSON, ordered AG-UI events), `agent_id`(SET NULL)/`agent_name`, **`streaming_status`**(queued/running/cancelling/completed/cancelled/failed), `streaming_message_path`(JSON), `streaming_started_at`/`_completed_at`/`_cancel_requested_at`, `scheduled_task_id`(0009, SET NULL). (`streaming_enabled_tools` dropped in 0016.) **Two partial indexes**: unique `WHERE streaming_status IN ('queued','running','cancelling')` (≤1 active stream per conversation) + `WHERE streaming_status IS NOT NULL`. |
@@ -324,6 +325,7 @@ The `conversations ↔ messages` cross-FK cycle is resolved via `use_alter` in t
 | `0087_revoked_sessions` | `revoked_sessions` (`sid` PK, `revoked_at` indexed): logouts kept in Postgres as well as Redis; index on `users.sessions_revoked_at`. New empty table, additive; downgrade drops it. |
 | `0088_google_slack_connectors` | `mcp_catalogue_entries.connector` (JSONB, NULL): what we reviewed about a connector; Gmail, Google Drive, Google Calendar and Slack ([connectors.md](../flows/connectors.md)) |
 | `0089_connector_tool_previews` | Data only: `tools_preview` of 46 connectors, from their vendors' documentation |
+| `0090_user_sessions` | `user_sessions`: the devices an account is signed in on (`sid` unique, `user_id` FK CASCADE, names, `created_at`, `last_seen_at`). New empty table, additive; a session that began earlier gets its row when it is next seen; downgrade drops it and ends no session. |
 
 Partial/`postgresql_where` and pgvector-opclass indexes are always hand-written (autogenerate blind spots). **No inference-run table exists** — the run is the `messages.streaming_*` columns, present since the baseline.
 
@@ -356,6 +358,8 @@ Partial/`postgresql_where` and pgvector-opclass indexes are always hand-written 
 **Refresh** (`POST /v1/auth/session/refresh`, CSRF-gated): `require_refresh_session` verifies the refresh cookie; `refresh_guard.status(sid,jti)=="reuse"` → revoke the whole session + 401 (replay defense); else `rotate_session` mints a new pair reusing the original `sid`, `refresh_guard.rotate` advances the `jti` and graces the old one for `JWT_REFRESH_REUSE_GRACE_SECONDS`; re-issue cookies. Stateless — no DB write.
 
 **Logout** (`POST /v1/auth/logout`, CSRF-gated): reads access-then-refresh token, denylists its `sid` in Redis for the full refresh TTL (so a token stolen before logout is rejected on the next request) and records it in `revoked_sessions` (what refresh and account switch read, copied back into Redis every 60 s by `run_revocation_sync`), clears cookies. No per-user session cap (stateless tokens carry no server-side roster).
+
+**Your devices** (`engine/account/devices.py`): `GET /v1/auth/sessions` lists the caller's sessions (this one first), `DELETE /v1/auth/sessions/{id}` (CSRF, sign-in rate limit) signs one other out through `revoke_session`: 404 for one that is gone or somebody else's, 409 for the caller's own. The names come from the browser's User-Agent, or from the app's own (`magenticX/<version> (<system>; <model>)`); only the names are stored. A browser that signs in again ends the session it held (`finalize_login`), and an account holds at most `MAX_DEVICES_PER_ACCOUNT` sessions: one more sign-in ends the longest unused (`end_surplus_devices`).
 
 **Cookies:** access + refresh (HTTP-only) + CSRF (readable). `__Host-` prefix when `SESSION_COOKIE_SECURE=true` and no domain (drops the domain attribute).
 
@@ -681,7 +685,7 @@ Queue-based structured logging (mirrors the agents service): a non-blocking `Que
 - **One active stream per conversation** is enforced by a partial unique index; per-user active runs capped at 5.
 - **Startup reaps orphaned runs** — a restart mid-stream can't resume (the in-memory task/runtime is gone), so those flip to `failed`.
 - **Blobs are in Postgres** (`blobs.data`), no object storage. Embeddings are bridge-stored but **agents-computed** (bridge has no OpenAI key).
-- **Auth is stateless** — no session table (dropped in 0008); logout relies on a fail-open Redis `sid` denylist backed by the durable `revoked_sessions` table (0087); refresh rotates with replay detection.
+- **Auth is stateless** — no session table decides anything (dropped in 0008; `user_sessions`, 0090, is only the list of devices a person sees); logout relies on a fail-open Redis `sid` denylist backed by the durable `revoked_sessions` table (0087); refresh rotates with replay detection.
 - **`/v1/internal/*` is defense-in-depth** — internal secret + nginx edge deny; exempt from the per-user rate limiter.
 - **Cost is priced at finish and stored** (`utils/pricing.py`, micro-USD `BIGINT`); a price change never re-prices old answers, and an invalid `MODEL_PRICES_JSON` aborts startup. The answer's `first_token_ms` is the bridge's own measurement, not an agents field.
 - **Alembic runs in a subprocess** (in-process deadlocks); a failed migration crashes startup unless `RUN_MIGRATIONS_ON_STARTUP=false`.

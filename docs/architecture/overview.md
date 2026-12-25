@@ -140,6 +140,7 @@ All routes are mounted under the `/v1/` prefix by FastAPI's app router.
 | --- | --- | --- |
 | `auth_router` | `/v1/auth` | `GET /config`, `GET /oidc/login`, `GET /oidc/callback`, `GET /session`, `POST /session/refresh`, `POST /logout`, the signed-in accounts (`/accounts…`) |
 | `sign_in_methods_router` | `/v1/auth` | linked sign-in methods |
+| `devices_router` | `/v1/auth` | the devices an account is signed in on |
 | `app_sign_in_router` | `/v1/auth/app` | the mobile app's sign-in |
 | `inference_router` | `/v1/inference` | start, observe (SSE), resume and cancel a run; open MCP sessions ahead of one |
 | `tasks_router` | `/v1/tasks` | background sub-agent tasks: event stream, stop, answer |

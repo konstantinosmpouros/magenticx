@@ -502,6 +502,8 @@
       "failedLoadSignInMethods": "Falha ao carregar os métodos de login",
       "failedLinkSignInMethod": "Falha ao iniciar a vinculação do método de login",
       "failedRemoveSignInMethod": "Falha ao remover o método de login",
+      "failedLoadDevices": "Falha ao carregar seus dispositivos",
+      "failedSignOutDevice": "Falha ao desconectar o dispositivo",
       "signInProviderUnavailable": "Esse provedor de login não está mais disponível.",
       "signInMethodCannotLink": "Esse método de login já está vinculado ou você atingiu o máximo."
     }

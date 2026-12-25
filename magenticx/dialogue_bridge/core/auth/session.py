@@ -468,13 +468,23 @@ def access_token_from_request(request: Request) -> Optional[str]:
     bearer = _parse_bearer_token(request)
     if bearer:
         return bearer
-    cookie_token = request.cookies.get(SESSION_ACCESS_COOKIE_NAME)
-    return cookie_token.strip() if cookie_token else None
+    return access_token_from_cookie(request)
+
+
+def access_token_from_cookie(request: Request) -> Optional[str]:
+    """The access token of the web's cookie, whatever the header carries."""
+    token = request.cookies.get(SESSION_ACCESS_COOKIE_NAME)
+    return token.strip() if token else None
 
 
 def _get_refresh_token_from_request(request: Request) -> Optional[str]:
     token = request.cookies.get(SESSION_REFRESH_COOKIE_NAME)
     return token.strip() if token else None
+
+
+def has_refresh_cookie(request: Request) -> bool:
+    """Whether the browser holds a refresh cookie at all, valid or not."""
+    return _get_refresh_token_from_request(request) is not None
 
 
 async def mint_login_session(user, *, pending_deletion: bool = False) -> IssuedTokens:

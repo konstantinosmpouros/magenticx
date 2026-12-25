@@ -495,6 +495,8 @@
       "failedLoadSignInMethods": "Αποτυχία φόρτωσης τρόπων σύνδεσης",
       "failedLinkSignInMethod": "Αποτυχία έναρξης προσθήκης του τρόπου σύνδεσης",
       "failedRemoveSignInMethod": "Αποτυχία αφαίρεσης του τρόπου σύνδεσης",
+      "failedLoadDevices": "Αποτυχία φόρτωσης των συσκευών σας",
+      "failedSignOutDevice": "Αποτυχία αποσύνδεσης της συσκευής",
       "signInProviderUnavailable": "Αυτός ο πάροχος σύνδεσης δεν είναι πλέον διαθέσιμος.",
       "signInMethodCannotLink": "Αυτός ο τρόπος σύνδεσης έχει ήδη προστεθεί ή έχετε φτάσει το όριο."
     }

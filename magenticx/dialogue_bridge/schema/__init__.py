@@ -55,6 +55,7 @@ from schema.conversations.attachments import (
     UserFileOut,
     UserFilesPage,
 )
+from schema.account.devices import DEVICE_ID_PATTERN, DeviceOut, DevicesResponse
 from schema.account.auth import (
     AccountListResponse,
     AccountSummary,
@@ -337,6 +338,9 @@ from schema.automation.workflows import (
 )
 
 __all__ = [
+    "DEVICE_ID_PATTERN",
+    "DeviceOut",
+    "DevicesResponse",
     "SIGN_IN_METHOD_ID_PATTERN",
     "SIGN_IN_PROVIDER_PATTERN",
     "LinkStart",

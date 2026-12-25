@@ -168,6 +168,12 @@ class SessionSettings(BaseSettings):
     # third surfaces the "log out of one to continue" dialog.
     max_parked_accounts: int = Field(2, ge=1, le=10, validation_alias="MAX_PARKED_ACCOUNTS")
 
+    # How many devices one account may be signed in on at once. One more sign-in
+    # is never refused: the device unused the longest is signed out instead
+    # (engine/account/devices.py). Bounds user_sessions, and keeps every live
+    # session visible in Settings → Security.
+    max_devices: int = Field(20, ge=2, le=200, validation_alias="MAX_DEVICES_PER_ACCOUNT")
+
     # General-purpose HMAC secret (used e.g. for short-lived DOCX-preview tokens);
     # no longer used for auth sessions, which are now stateless KMS-signed JWTs.
     token_secret: SecretStr = Field(default_factory=lambda: SecretStr(""))

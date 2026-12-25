@@ -495,6 +495,8 @@
       "failedLoadSignInMethods": "Anmeldemethoden konnten nicht geladen werden",
       "failedLinkSignInMethod": "Verknüpfen der Anmeldemethode konnte nicht gestartet werden",
       "failedRemoveSignInMethod": "Anmeldemethode konnte nicht entfernt werden",
+      "failedLoadDevices": "Deine Geräte konnten nicht geladen werden",
+      "failedSignOutDevice": "Gerät konnte nicht abgemeldet werden",
       "signInProviderUnavailable": "Dieser Anmeldeanbieter ist nicht mehr verfügbar.",
       "signInMethodCannotLink": "Diese Anmeldemethode ist bereits verknüpft, oder du hast das Maximum erreicht."
     }

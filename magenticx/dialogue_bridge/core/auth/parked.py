@@ -68,6 +68,10 @@ class ParkedSessionError(Exception):
     """A parked-session operation could not be completed safely."""
 
 
+class ParkedSessionUnavailable(ParkedSessionError):
+    """KMS or Redis cannot be reached: the entry was kept, and a retry may work."""
+
+
 class ParkedAccountLimit(ParkedSessionError):
     """The browser already holds the maximum number of parked accounts."""
 
@@ -255,7 +259,7 @@ class ParkedSessionStore:
                     "Could not reach KMS to restore a parked session; it was kept",
                     error_type=type(exc).__name__,
                 )
-                raise ParkedSessionError(
+                raise ParkedSessionUnavailable(
                     "That session cannot be restored right now. Please try again."
                 ) from exc
             removed = await client.hdel(key, user_id)
@@ -263,7 +267,7 @@ class ParkedSessionStore:
             raise
         except Exception as exc:
             logger.error("parked_take_failed", "Could not read a parked session", exc_info=True)
-            raise ParkedSessionError("Parked sessions are unavailable.") from exc
+            raise ParkedSessionUnavailable("Parked sessions are unavailable.") from exc
 
         if token is None:
             raise ParkedSessionError("That session could not be restored. Please sign in again.")
@@ -322,6 +326,7 @@ __all__ = [
     "ParkedAccountLimit",
     "ParkedSessionError",
     "ParkedSessionStore",
+    "ParkedSessionUnavailable",
     "new_device_id",
     "parked_sessions",
 ]

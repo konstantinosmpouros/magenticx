@@ -31,12 +31,13 @@ from core.database import (
     WorkflowScheduleTable,
     WorkflowTriggerTable,
 )
-from core.database.models import UserIdentityTable
+from core.database.models import UserIdentityTable, UserSessionTable
 from core.settings import settings
 from engine.account.data_export.columns import (
     _ATTACHMENTS,
     _CONVERSATION_TASKS,
     _CONVERSATIONS,
+    _DEVICES,
     _MCP_SERVERS,
     _MESSAGE_USAGE,
     _MESSAGES,
@@ -105,6 +106,12 @@ def _sign_in_method_rows(user_id: str) -> AsyncIterator[dict]:
     """The account's linked sign-in methods, keyset-paged on the primary key."""
     base = select(*_SIGN_IN_METHODS).where(UserIdentityTable.user_id == user_id)
     return _pages(_by_id(base, UserIdentityTable.id), lambda r: (r["id"],))
+
+
+def _device_rows(user_id: str) -> AsyncIterator[dict]:
+    """The devices the account is signed in on, keyset-paged on the primary key."""
+    base = select(*_DEVICES).where(UserSessionTable.user_id == user_id)
+    return _pages(_by_id(base, UserSessionTable.id), lambda r: (r["id"],))
 
 
 def _model_override_rows(user_id: str) -> AsyncIterator[dict]:

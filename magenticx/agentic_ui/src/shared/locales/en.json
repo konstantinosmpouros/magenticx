@@ -497,6 +497,8 @@
       "failedLoadSignInMethods": "Failed to load sign-in methods",
       "failedLinkSignInMethod": "Failed to start linking the sign-in method",
       "failedRemoveSignInMethod": "Failed to remove the sign-in method",
+      "failedLoadDevices": "Failed to load your devices",
+      "failedSignOutDevice": "Failed to log out the device",
       "signInProviderUnavailable": "That sign-in provider is no longer available.",
       "signInMethodCannotLink": "That sign-in method is already linked, or you've linked the most allowed."
     }

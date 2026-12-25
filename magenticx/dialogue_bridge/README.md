@@ -248,6 +248,7 @@ erDiagram
 | --- | --- |
 | `users` | user records, resolved on sign-in by `(oidc_issuer, oidc_subject)` |
 | `user_identities` | linked sign-in methods (other IdPs of the same account) |
+| `user_sessions` | the devices an account is signed in on (a list only: tokens decide who gets in) |
 | `user_preferences` | the user's preferences ([§13](#13-preferences-model)) |
 | `user_avatars` | the uploaded profile photo |
 | `agents` | platform agent manifests synced from the agents service, plus user-authored agents (`owner_user_id`) |
@@ -906,6 +907,7 @@ The bridge refuses to start without:
 | `JWT_REFRESH_ABSOLUTE_TTL_SECONDS` | `1728000` (20 days) |
 | `MULTI_ACCOUNT_ENABLED` | `true` |
 | `MAX_PARKED_ACCOUNTS` | `2` |
+| `MAX_DEVICES_PER_ACCOUNT` | `20` |
 
 ### 17.4 Rate limit variables
 

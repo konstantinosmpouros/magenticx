@@ -1837,6 +1837,38 @@ export type SignInMethods = z.infer<typeof SignInMethodsSchema>;
 // POST /auth/identities/link: where the browser goes to prove the new method.
 export const SignInLinkStartSchema = z.object({ url: z.string().min(1) });
 
+// One place the account is signed in: a browser, or the phone app. The names
+// come from what the device said about itself, so any of them may be missing.
+const DeviceSessionSchema = z
+  .object({ id: z.string().min(1) })
+  .passthrough()
+  .transform((raw) => {
+    const name = (value: unknown) => (typeof value === "string" && value.trim() ? value.trim() : null);
+    return {
+      id: raw.id,
+      kind: raw.kind === "app" ? ("app" as const) : ("web" as const),
+      device: name(raw.device),
+      system: name(raw.system),
+      browser: name(raw.browser),
+      current: raw.current === true,
+      createdAt: isoOrNull(raw.createdAt),
+      lastSeenAt: isoOrNull(raw.lastSeenAt),
+    };
+  });
+export type DeviceSession = z.infer<typeof DeviceSessionSchema>;
+
+// GET /auth/sessions, in the bridge's order (this one first, then the most
+// recently active). A row without an id is skipped: it could not be signed out.
+export const DeviceSessionsSchema = z.record(z.string(), z.unknown()).transform((raw) => ({
+  sessions: Array.isArray(raw.sessions)
+    ? raw.sessions.flatMap((row) => {
+        const parsed = DeviceSessionSchema.safeParse(row);
+        return parsed.success ? [parsed.data] : [];
+      })
+    : [],
+}));
+export type DeviceSessions = z.infer<typeof DeviceSessionsSchema>;
+
 // ---------------------------------------------------------------------------
 // Tool-result image blocks
 // ---------------------------------------------------------------------------

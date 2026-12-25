@@ -56,6 +56,7 @@ from router import (
     mcp_servers_router,
     app_sign_in_router,
     auth_router,
+    devices_router,
     sign_in_methods_router,
     catalog_router,
     inference_router,
@@ -305,6 +306,11 @@ app.include_router(
 )
 app.include_router(
     sign_in_methods_router,
+    prefix="/v1/auth",
+    tags=["Auth"],
+)
+app.include_router(
+    devices_router,
     prefix="/v1/auth",
     tags=["Auth"],
 )

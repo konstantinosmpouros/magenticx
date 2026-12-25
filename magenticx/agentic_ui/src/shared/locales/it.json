@@ -502,6 +502,8 @@
       "failedLoadSignInMethods": "Impossibile caricare i metodi di accesso",
       "failedLinkSignInMethod": "Impossibile avviare il collegamento del metodo di accesso",
       "failedRemoveSignInMethod": "Impossibile rimuovere il metodo di accesso",
+      "failedLoadDevices": "Impossibile caricare i tuoi dispositivi",
+      "failedSignOutDevice": "Impossibile disconnettere il dispositivo",
       "signInProviderUnavailable": "Quel provider di accesso non è più disponibile.",
       "signInMethodCannotLink": "Quel metodo di accesso è già collegato, oppure hai raggiunto il massimo."
     }

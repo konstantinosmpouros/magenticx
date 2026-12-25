@@ -119,11 +119,17 @@ export function useAccountSwitching({
         const outcome = await handleLogoutAccount(account.id, others);
         // "logged-out" already navigated to /login, so there is nothing to refresh.
         if (outcome === "removed" || outcome === "switched") refreshAccounts();
+      } catch (error) {
+        toastError(toast, i18n.t("auth:accountLimit.signOutFailed"), error, {
+          description: error instanceof Error ? error.message : i18n.t("auth:accountLimit.tryAgain"),
+        });
+        // The account is still signed in, and the switch away from it may already have happened.
+        refreshAccounts();
       } finally {
         setBusyAccountId(null);
       }
     },
-    [accounts, busyAccountId, handleLogoutAccount, refreshAccounts],
+    [accounts, busyAccountId, handleLogoutAccount, refreshAccounts, toast],
   );
 
   const onLogoutAllAccounts = useCallback(() => {

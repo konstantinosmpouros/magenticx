@@ -59,9 +59,12 @@ export function ConfirmDialog({
     try {
       await onConfirm();
       onOpenChange(false);
+    } catch (error) {
+      // The caller has surfaced the error; the dialog stays open so the user can
+      // retry rather than losing context. Ends here: nothing awaits this click,
+      // so a rethrow would only be an unhandled rejection.
+      if (import.meta.env.DEV) console.error("ConfirmDialog action failed:", error);
     } finally {
-      // Always clear: if the action threw, the caller surfaces the error and
-      // the dialog stays open so the user can retry rather than losing context.
       setBusy(false);
     }
   };

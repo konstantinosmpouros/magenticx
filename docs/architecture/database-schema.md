@@ -13,6 +13,7 @@ erDiagram
     users ||--o{ conversations : "owns"
     users ||--o| user_preferences : "has"
     users ||--o{ user_identities : "linked sign-in methods"
+    users ||--o{ user_sessions : "devices signed in on"
     users ||--o{ agents : "authors (owner_user_id)"
     users ||--o{ user_agent_tool_prefs : "overrides"
     users ||--o{ user_mcp_servers : "adds"
@@ -691,6 +692,24 @@ Sessions that were **logged out** (migration `0087`): the durable half of the Re
 | `revoked_at` | `DateTime` NOT NULL, indexed | When it was logged out (UTC) |
 
 It has no user reference: a random session id alone identifies nobody, so the account purge has nothing to remove here. The same migration indexes `users.sessions_revoked_at`, which the loop also reads.
+
+### `user_sessions`
+
+The **devices an account is signed in on** (migration `0090`, `engine/account/devices.py`), one row per session, for Settings → Security → Your devices. A list to look at, **never an authority**: a request is accepted or refused without reading it. Written at sign-in, touched at renewal and when the profile is read (at most once in 5 minutes), deleted at logout and at "log out of all devices", pruned by `run_revocation_sync()` once its tokens can no longer be valid: idle for longer than a refresh token lives, or about 20 days after the sign-in (`usable_session`). Bounded: a browser that signs in again replaces its row, and past `MAX_DEVICES_PER_ACCOUNT` (20) the longest unused session of the account is ended.
+
+| Column | Type | Null | Notes |
+| --- | --- | --- | --- |
+| `id` | `String` | No | PK: the id `DELETE /v1/auth/sessions/{id}` takes |
+| `sid` | `String(64)` | No | The tokens' session id, UNIQUE. Never leaves the server |
+| `user_id` | `String` | No | FK → `users.id` `ON DELETE CASCADE`, INDEXED |
+| `kind` | `String(8)` | No | `web` or `app` |
+| `device` | `String(64)` | Yes | The phone's model, as the app says it |
+| `system` | `String(64)` | Yes | `Windows`, `iPhone`, `Android 16`… |
+| `browser` | `String(64)` | Yes | `Chrome`, `Safari`… (web only) |
+| `created_at` | `DateTime` | No | When the session signed in |
+| `last_seen_at` | `DateTime` | No | INDEXED |
+
+Never the User-Agent itself, never an IP address. In the data export as `account/devices.ndjson`, without `sid`.
 
 ### `pending_runtime_reaps`
 

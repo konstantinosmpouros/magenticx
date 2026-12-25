@@ -25,6 +25,8 @@ export {
   getSignInMethods,
   startSignInLink,
   removeSignInMethod,
+  getDeviceSessions,
+  signOutDevice,
   secretsStepUpUrl,
 } from "./auth";
 

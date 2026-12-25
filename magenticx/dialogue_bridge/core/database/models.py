@@ -223,6 +223,29 @@ class RevokedSessionTable(Base):
     revoked_at = Column(DateTime, nullable=False, index=True)
 
 
+class UserSessionTable(Base):
+    """A device an account is signed in on (0090): one row per session, for Settings → Security.
+
+    A list to look at, never an authority: tokens are accepted or refused without
+    it. Written at sign-in and on renewal, deleted at logout, pruned once the
+    session can no longer be used (engine/account/devices.py,
+    session_revocations.py). Holds names only, never a User-Agent or an address.
+    """
+
+    __tablename__ = "user_sessions"
+
+    id = Column(String, primary_key=True, default=gen_uuid)
+    # The tokens' session id. It stays on the server; the UI gets ``id``.
+    sid = Column(String(64), nullable=False, unique=True, index=True)
+    user_id = Column(String, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    kind = Column(String(8), nullable=False)  # web | app
+    device = Column(String(64), nullable=True)  # the phone's model, from the app
+    system = Column(String(64), nullable=True)
+    browser = Column(String(64), nullable=True)
+    created_at = Column(DateTime, nullable=False)
+    last_seen_at = Column(DateTime, nullable=False, index=True)
+
+
 class UserIdentityTable(Base):
     """A sign-in method linked to an account, beyond the one it was created with.
 

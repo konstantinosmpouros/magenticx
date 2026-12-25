@@ -1,5 +1,6 @@
 from router.account.auth import router as auth_router
 from router.account.app_sign_in import router as app_sign_in_router
+from router.account.devices import router as devices_router
 from router.account.sign_in_methods import router as sign_in_methods_router
 from router.agents.catalog import router as catalog_router
 from router.agents.user_agents import router as user_agents_router
@@ -43,6 +44,7 @@ __all__ = [
     "agent_tools_router",
     "attachments_router",
     "auth_router",
+    "devices_router",
     "sign_in_methods_router",
     "catalog_router",
     "conversation_tasks_router",

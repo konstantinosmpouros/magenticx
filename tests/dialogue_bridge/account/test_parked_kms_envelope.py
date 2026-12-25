@@ -15,7 +15,7 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from fakeredis import aioredis as fake_aioredis
 
 import core.auth.parked as parked_mod
-from core.auth.parked import ParkedSessionError, ParkedSessionStore
+from core.auth.parked import ParkedSessionError, ParkedSessionStore, ParkedSessionUnavailable
 from core.vendors.keys import factory as key_factory
 from core.vendors.keys.base import KmsError, KmsUnavailableError
 from core.vendors.keys.file import FileKeyProvider
@@ -214,7 +214,7 @@ async def test_kms_unavailable_at_take_keeps_the_entry_for_a_retry(store, provid
     await store.park("device-1", "user-a", "refresh-token-a", 60)
     provider.error = KmsUnavailableError("down")
 
-    with pytest.raises(ParkedSessionError):
+    with pytest.raises(ParkedSessionUnavailable):
         await store.take("device-1", "user-a")
     assert (await redis.hget(_HASH, "user-a")).startswith("v2:")
 

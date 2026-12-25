@@ -13,7 +13,7 @@ from __future__ import annotations
 from datetime import UTC, datetime
 
 from fastapi import HTTPException, Request, Response, status
-from sqlalchemy import select, update
+from sqlalchemy import delete, select, update
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -21,12 +21,14 @@ from core.vendors.identity.base import AuthIdentity, IdentityError
 from core.auth.parked import (
     ParkedAccountLimit,
     ParkedSessionError,
+    ParkedSessionUnavailable,
     new_device_id,
     parked_sessions,
 )
 from core.auth.session import (
     AuthContext,
     get_device_id,
+    has_refresh_cookie,
     is_stale,
     session_revocation,
     issue_device_cookie,
@@ -34,13 +36,15 @@ from core.auth.session import (
     mint_login_session,
     refresh_guard,
     require_refresh_session,
+    resolve_parked_refresh,
     rotate_session,
 )
 from core.auth.tokens import IssuedTokens
-from core.database import AccountDeletionTable, SessionLocal, UserTable
+from core.database import AccountDeletionTable, SessionLocal, UserSessionTable, UserTable
 from core.database.models import identity_owner_id
 from core.settings import settings
 from core.logging import get_logger, set_context
+from engine.account.devices import Device, device_of, end_surplus_devices, remember_device
 from engine.account.session_revocations import is_session_revoked, revoke_session
 from engine.account.status import open_deletion
 from schema import AccountSummary
@@ -89,7 +93,99 @@ async def guard_add_account(request: Request) -> None:
         )
 
 
+async def _session_of_browser(request: Request) -> AuthContext | None:
+    """The live session a browser holds while it signs in again, if any."""
+    if not has_refresh_cookie(request):
+        return None
+    try:
+        return await require_refresh_session(request)
+    except HTTPException:
+        return None  # expired or already ended
+
+
+async def _park_session(device_id: str, previous: AuthContext) -> bool:
+    """Keep another account's session for the switcher. ``False`` if it could not be kept."""
+    try:
+        previous_user = await load_user_active(previous.user_id)
+        # No pending-deletion marker needed on a parked token:
+        # switching back to it re-reads that from the database.
+        rotated = await rotate_session(previous, is_active=previous_user)
+        await refresh_guard.rotate(
+            previous.id,
+            previous.jti,
+            rotated.refresh_jti,
+            settings.jwt.refresh_absolute_ttl_seconds,
+            settings.jwt.refresh_reuse_grace_seconds,
+        )
+        await parked_sessions.park(
+            device_id,
+            previous.user_id,
+            rotated.refresh_token,
+            settings.jwt.refresh_idle_ttl_seconds,
+        )
+    except ParkedAccountLimit as exc:
+        # Should be unreachable (guard_add_account ran first), but never
+        # silently drop the previous account: tell the caller instead.
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail=str(exc)
+        ) from exc
+    except (HTTPException, ParkedSessionError):
+        logger.warning(
+            "account_park_previous_failed",
+            "Could not park the previous account; it will need a fresh sign-in",
+            failure_reason="park_previous_failed",
+        )
+        return False
+    logger.info(
+        "account_parked",
+        "Parked the previous account while adding another",
+        previous_user_id=previous.user_id,
+    )
+    return True
+
+
+async def end_parked_session(db: AsyncSession, device_id: str, user_id: str) -> bool:
+    """Forget an account parked on this browser and end its session. ``False`` if none could be ended.
+
+    Discarding the stored copy alone would leave an exfiltrated one usable until
+    it expired, and the device on the account's list. So when it cannot be read
+    right now (:class:`ParkedSessionUnavailable`) it is kept, and the caller decides.
+    """
+    try:
+        token = await parked_sessions.take(device_id, user_id)
+    except ParkedSessionUnavailable:
+        raise
+    except ParkedSessionError:
+        # Absent, or unreadable for good: forget it.
+        await parked_sessions.drop(device_id, user_id)
+        return False
+    try:
+        parked = await resolve_parked_refresh(token)
+    except Exception:
+        # Expired, already ended, or its key is gone. The entry is deleted, and a
+        # sign-in in progress must not fail over an old session.
+        logger.info("parked_session_unverifiable", "Dropped an unusable parked session")
+        return False
+    await revoke_session(db, parked.id)
+    return True
+
+
+async def forget_parked_session(db: AsyncSession, device_id: str, user_id: str) -> bool:
+    """:func:`end_parked_session` for a caller that cannot wait: a sign-in, or leaving every account.
+
+    While KMS is away the entry is dropped with its session still alive, until it
+    expires or the account signs that device out from its list.
+    """
+    try:
+        return await end_parked_session(db, device_id, user_id)
+    except ParkedSessionUnavailable:
+        await parked_sessions.drop(device_id, user_id)
+        logger.warning("parked_session_left_alive", "Forgot a parked session that could not be ended")
+        return False
+
+
 async def finalize_login(
+    db: AsyncSession,
     request: Request,
     response: Response,
     user: UserTable,
@@ -99,10 +195,12 @@ async def finalize_login(
 ) -> "object":
     """Mint the session cookies for a successful login.
 
-    When ``park_previous`` is set (the "add another account" path) the session
-    that is *currently* active is rotated and parked before its cookies are
-    overwritten, so the user keeps both. The outgoing session is read from the
-    request, which still carries the old cookies at this point.
+    A browser holds one session. The one it already has is ended here, or its
+    tokens would live on for days with nobody holding them, and every sign-in
+    would add a device. The exception is ``park_previous`` (the "add another
+    account" path): another account's session is rotated and parked instead, so
+    the user keeps both. The outgoing session is read from the request, which
+    still carries the old cookies at this point.
 
     A device cookie is (re)issued whenever multi-account is enabled, so the very
     first login establishes the browser's parked-session index.
@@ -111,69 +209,50 @@ async def finalize_login(
     marks the new session as frozen: signing in during a deletion's grace period
     is how a user cancels it, and that is all the session may do (plan 32).
     """
-    issued = await start_session(user, pending_deletion=pending_deletion)
+    previous = await _session_of_browser(request)
+    # Before anything is ended: a sign-in that fails here signs nobody out.
+    issued = await start_session(
+        db, user, device=device_of(request, "web"), pending_deletion=pending_deletion
+    )
 
+    parked = False
     if settings.session.multi_account_enabled:
         device_id = get_device_id(request) or new_device_id()
-        if park_previous:
-            try:
-                previous = await require_refresh_session(request)
-                if previous.user_id != user.id:
-                    previous_user = await load_user_active(previous.user_id)
-                    # No pending-deletion marker needed on a parked token:
-                    # switching back to it re-reads that from the database.
-                    rotated = await rotate_session(previous, is_active=previous_user)
-                    await refresh_guard.rotate(
-                        previous.id,
-                        previous.jti,
-                        rotated.refresh_jti,
-                        settings.jwt.refresh_absolute_ttl_seconds,
-                        settings.jwt.refresh_reuse_grace_seconds,
-                    )
-                    await parked_sessions.park(
-                        device_id,
-                        previous.user_id,
-                        rotated.refresh_token,
-                        settings.jwt.refresh_idle_ttl_seconds,
-                    )
-                    logger.info(
-                        "account_parked",
-                        "Parked the previous account while adding another",
-                        previous_user_id=previous.user_id,
-                    )
-            except ParkedAccountLimit as exc:
-                # Should be unreachable (guard_add_account ran first), but never
-                # silently drop the previous account: tell the caller instead.
-                raise HTTPException(
-                    status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail=str(exc)
-                ) from exc
-            except (HTTPException, ParkedSessionError):
-                logger.warning(
-                    "account_park_previous_failed",
-                    "Could not park the previous account; it will need a fresh sign-in",
-                    failure_reason="park_previous_failed",
-                )
-        # Also drop any stale parked entry for the account we just signed into, so
-        # it is never listed as both active and switchable.
-        await parked_sessions.drop(device_id, user.id)
+        if park_previous and previous is not None and previous.user_id != user.id:
+            parked = await _park_session(device_id, previous)
+        # The account just signed into may also be parked here: end that session
+        # too, so it is never listed as both active and switchable.
+        await forget_parked_session(db, device_id, user.id)
         issue_device_cookie(response, device_id)
 
+    if previous is not None and not parked:
+        await revoke_session(db, previous.id)
+    await end_surplus_devices(db, user_id=user.id, keep=issued.session_id)
+
     set_context(user_id=user.id, session_id=issued.session_id)
+    # Reading the previous session left its owner here, and the access log believes this first.
+    request.state.user_id, request.state.session_id = user.id, issued.session_id
     issue_session_cookies(response, issued)
     return issued
 
 
-async def start_session(user: UserTable, *, pending_deletion: bool) -> IssuedTokens:
-    """A brand-new session, known to the refresh guard. Where its tokens go is the caller's matter."""
+async def start_session(
+    db: AsyncSession, user: UserTable, *, device: Device, pending_deletion: bool
+) -> IssuedTokens:
+    """A brand-new session, known to the refresh guard and listed among the user's devices.
+
+    Where its tokens go is the caller's matter.
+    """
     issued = await mint_login_session(user, pending_deletion=pending_deletion)
     await refresh_guard.register(
         issued.session_id, issued.refresh_jti, settings.jwt.refresh_absolute_ttl_seconds
     )
+    await remember_device(db, user_id=user.id, sid=issued.session_id, device=device)
     return issued
 
 
 async def renew_session(
-    db: AsyncSession, ctx: AuthContext
+    db: AsyncSession, ctx: AuthContext, device: Device
 ) -> tuple[UserTable, IssuedTokens, AccountDeletionTable | None]:
     """A new token pair for a verified refresh token: one set of rules for the web and the app.
 
@@ -230,6 +309,7 @@ async def renew_session(
         settings.jwt.refresh_absolute_ttl_seconds,
         settings.jwt.refresh_reuse_grace_seconds,
     )
+    await remember_device(db, user_id=user.id, sid=ctx.id, device=device, login_at=ctx.login_at)
     return user, issued, deletion
 
 
@@ -316,6 +396,7 @@ async def revoke_all_sessions(db: AsyncSession, user_id: str) -> datetime:
     await db.execute(
         update(UserTable).where(UserTable.id == user_id).values(sessions_revoked_at=at)
     )
+    await db.execute(delete(UserSessionTable).where(UserSessionTable.user_id == user_id))
     await db.commit()
     await session_revocation.revoke_all(user_id, at.replace(tzinfo=UTC))
     return at

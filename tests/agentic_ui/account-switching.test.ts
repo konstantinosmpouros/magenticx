@@ -43,7 +43,8 @@ const account = (over: Partial<AccountSummary> = {}) =>
     ...over,
   }) as AccountSummary;
 
-const authCtx = { toast: vi.fn() } as never;
+const toast = vi.fn();
+const authCtx = { toast } as never;
 
 const mount = (props: { isLoggedIn: boolean; userId: string | null }) =>
   renderHook(
@@ -114,6 +115,18 @@ describe("useAccountSwitching", () => {
     await act(async () => result.current.onSelectAccount(account({ current: true })));
 
     expect(handlers.handleSwitchAccount).not.toHaveBeenCalled();
+  });
+
+  it("says so when an account could not be signed out, and shows it is still there", async () => {
+    handlers.handleLogoutAccount.mockRejectedValueOnce(new Error("Please try again."));
+    const { result } = mount({ isLoggedIn: true, userId: "u1" });
+    await act(async () => {});
+
+    await act(async () => result.current.onLogoutAccount(account({ id: "a2" })));
+
+    expect(toast).toHaveBeenCalledWith(expect.objectContaining({ description: "Please try again." }));
+    expect(handlers.loadAccounts).toHaveBeenCalledTimes(2);
+    expect(result.current.busyAccountId).toBeNull();
   });
 
   it("opens the limit dialog instead of navigating when at the cap", async () => {

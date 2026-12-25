@@ -9,6 +9,7 @@ import { useFormatters } from "@/shared/hooks/useFormatters";
 import { useToast } from "@/shared/hooks/use-toast";
 
 import { DangerButton, InfoCard, SoftPanel } from "@/shared/ui/surfaces";
+import { DevicesCard } from "./DevicesCard";
 import { SignInMethodsCard } from "./SignInMethodsCard";
 
 /**
@@ -16,13 +17,14 @@ import { SignInMethodsCard } from "./SignInMethodsCard";
  * minimal like the other tabs: one Session card with the sign-in and its
  * lifetime (silent refresh keeps a session up to 20 days, 12 idle days sign
  * you out), Log out on this device (a calm button: nothing is lost), and Log
- * out everywhere (red, behind a confirmation). Below it, Sign-in methods: the
+ * out everywhere (red, behind a confirmation). Below it, Your devices: where the
+ * account is signed in, and signing one of them out. Then Sign-in methods: the
  * providers this one account can sign in with, and linking another (shown only
  * where there is something to link or remove).
  */
 type SecurityTabProps = {
   onLogout: () => void;
-  /** The signed-in user, whose sign-in methods the second card lists. */
+  /** The signed-in user, whose devices and sign-in methods the other cards list. */
   userId: string | null;
   /** When this session signed in (the account's last sign-in). */
   signedInAt?: Date | string | null;
@@ -95,6 +97,8 @@ export default function SecurityTab({ onLogout, userId, signedInAt = null }: Sec
           )}
         </SoftPanel>
       </InfoCard>
+
+      <DevicesCard userId={userId} />
 
       <SignInMethodsCard userId={userId} />
 

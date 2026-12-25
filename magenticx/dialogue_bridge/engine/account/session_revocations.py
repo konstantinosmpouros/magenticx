@@ -25,14 +25,14 @@ import asyncio
 from datetime import UTC, datetime, timedelta
 
 from fastapi import Request
-from sqlalchemy import delete, select
+from sqlalchemy import ColumnElement, and_, delete, not_, select
 from sqlalchemy.dialects.postgresql import insert as postgres_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.auth.session import logout_denylist, revoke_current_session, session_revocation
-from core.database import RevokedSessionTable, SessionLocal, UserTable
+from core.database import RevokedSessionTable, SessionLocal, UserSessionTable, UserTable
 from core.logging import get_logger
 from core.settings import settings
 
@@ -49,8 +49,22 @@ def _now() -> datetime:
     return datetime.now(UTC).replace(tzinfo=None)
 
 
+def usable_session(now: datetime) -> ColumnElement[bool]:
+    """Rows of ``user_sessions`` whose tokens can still be valid.
+
+    A session is renewed within the idle lifetime of its last use and the
+    absolute one of its sign-in. An access token minted just before that end
+    works for its own lifetime past it.
+    """
+    longest = settings.jwt.refresh_absolute_ttl_seconds + settings.jwt.access_ttl_seconds
+    return and_(
+        UserSessionTable.last_seen_at > now - timedelta(seconds=settings.jwt.refresh_idle_ttl_seconds),
+        UserSessionTable.created_at > now - timedelta(seconds=longest),
+    )
+
+
 async def record_logout(db: AsyncSession, sid: str) -> None:
-    """Write one ended session to the durable record.
+    """Write one ended session to the durable record, and take it off the user's list of devices.
 
     A database error is logged and swallowed: the cookies are already cleared
     and Redis already refuses the session, and a logout must never fail in the
@@ -58,14 +72,17 @@ async def record_logout(db: AsyncSession, sid: str) -> None:
     """
     insert = sqlite_insert if db.get_bind().dialect.name == "sqlite" else postgres_insert
     try:
-        await db.execute(
-            insert(RevokedSessionTable)
-            .values(sid=sid, revoked_at=_now())
-            .on_conflict_do_nothing(index_elements=["sid"])
-        )
+        # A savepoint: a failure here must not roll back, and so expire, what the
+        # caller has loaded. A sign-in goes on after ending the session it replaces.
+        async with db.begin_nested():
+            await db.execute(
+                insert(RevokedSessionTable)
+                .values(sid=sid, revoked_at=_now())
+                .on_conflict_do_nothing(index_elements=["sid"])
+            )
+            await db.execute(delete(UserSessionTable).where(UserSessionTable.sid == sid))
         await db.commit()
     except SQLAlchemyError as exc:
-        await db.rollback()
         logger.error(
             "logout_record_failed",
             "Could not record a logout in the database; only Redis holds it",
@@ -131,6 +148,8 @@ async def sync_revocations() -> int:
         await db.execute(
             delete(RevokedSessionTable).where(RevokedSessionTable.revoked_at < now - refresh_lifetime - leeway)
         )
+        # Unused for too long, or past the longest a sign-in lasts: signed out by itself.
+        await db.execute(delete(UserSessionTable).where(not_(usable_session(now - leeway))))
         await db.commit()
     ttl = settings.jwt.refresh_absolute_ttl_seconds
     await logout_denylist.restore(sids, ttl)
@@ -166,4 +185,5 @@ __all__ = [
     "revoke_session",
     "run_revocation_sync",
     "sync_revocations",
+    "usable_session",
 ]
