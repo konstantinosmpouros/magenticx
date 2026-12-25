@@ -1801,6 +1801,19 @@ export const AuthConfigSchema = z.record(z.string(), z.unknown()).transform((raw
 }));
 export type AuthConfig = z.infer<typeof AuthConfigSchema>;
 
+// GET /auth/oidc/choice (public): the account that is open at the provider, for
+// "this one, or another?". Without a name the provider would not say who it is.
+export const AccountChoiceSchema = z.record(z.string(), z.unknown()).transform((raw) => ({
+  label: typeof raw.label === "string" ? raw.label : "",
+  brand: signInBrand(raw.brand),
+  name: typeof raw.name === "string" && raw.name.trim() ? raw.name.trim() : null,
+  email: typeof raw.email === "string" && raw.email ? raw.email : null,
+  // False when the sign-in began in the mobile app or in Settings: closing the
+  // question must then lead back there, so anything unclear reads as false.
+  startedHere: raw.startedHere === true,
+}));
+export type AccountChoice = z.infer<typeof AccountChoiceSchema>;
+
 const SignInMethodSchema = z.record(z.string(), z.unknown()).transform((raw) => {
   const provider = typeof raw.provider === "string" ? raw.provider : "";
   return {

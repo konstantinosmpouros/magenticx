@@ -35,6 +35,11 @@ another sign-in method to their account — rides in the flow record too, so it
 fails closed with it: a callback whose record is gone is refused, never
 completed as an ordinary sign-in.
 
+Some IdPs have no account picker of their own (Oracle). A sign-in there takes
+**steps** (:data:`Step`), each its own flow with its own state: first it asks the
+IdP silently who is signed in, and only what the person then chooses leads on
+(``core.auth.account_choice``). A silent step never signs anyone in by itself.
+
 A sign-in may be started by the **mobile app** (:class:`AppLogin`). It runs the
 same way, and the callback then opens the app instead of setting cookies
 (``core.auth.app_sign_in``).
@@ -46,6 +51,7 @@ import hashlib
 import hmac
 import json
 from dataclasses import dataclass
+from typing import Literal
 
 import redis.asyncio as aioredis
 from redis.exceptions import RedisError
@@ -53,7 +59,7 @@ from redis.exceptions import RedisError
 from core.cache import create_redis_client
 from core.logging import get_logger
 from core.vendors.identity import factory as identity_factory
-from core.vendors.identity.base import AuthIdentity, IdentityAccessDeniedError, IdentityError
+from core.vendors.identity.base import AuthIdentity, IdentityAccessDeniedError, IdentityError, OpenSession
 
 logger = get_logger(__name__)
 
@@ -74,11 +80,16 @@ REAUTH_PURPOSES = frozenset({"secrets"})
 _APP_KEY_PREFIX = "auth:oidc:app:"
 # The SHA-256 of the browser binding a sign-in was started with, keyed by the flow state.
 _BIND_KEY_PREFIX = "auth:oidc:bind:"
+#: What one round trip to the IdP is for. ``form``: the person signs in there.
+#: The others are silent (``prompt=none``): ``check`` asks who is signed in,
+#: ``enter`` signs in the account the person chose, ``sign_out`` gets the
+#: id_token the IdP's sign-out needs.
+Step = Literal["form", "check", "enter", "sign_out"]
 #: How long a started sign-in (and its browser binding cookie) stays valid.
 OIDC_FLOW_TTL_SECONDS = _FLOW_TTL_SECONDS
 
 
-def _binding_digest(binding: str) -> str:
+def binding_digest(binding: str) -> str:
     return hashlib.sha256(binding.encode("utf-8")).hexdigest()
 
 
@@ -106,6 +117,21 @@ class CompletedLogin:
 
     identity: AuthIdentity
     provider: str
+    link_user_id: str | None = None
+
+
+@dataclass(frozen=True)
+class SilentAnswer:
+    """What a silent step found out. It signs nobody in.
+
+    ``session`` is ``None`` when nobody is signed in at the IdP. ``refused`` is set
+    when the IdP answered neither: a session may be open, but it will not say whose.
+    """
+
+    step: Step
+    provider: str
+    session: OpenSession | None = None
+    refused: bool = False
     link_user_id: str | None = None
 
 
@@ -169,6 +195,8 @@ async def begin_login(
     reauth_purpose: ReauthPurpose | None = None,
     link_user_id: str | None = None,
     app_login: AppLogin | None = None,
+    step: Step | None = None,
+    expected_subject: str | None = None,
 ) -> str:
     """Start the auth-code flow: build the IdP's authorize URL, persist the flow
     (state/nonce/PKCE) single-use in Redis, and return the URL to redirect to.
@@ -194,7 +222,12 @@ async def begin_login(
 
     ``app_login`` marks a sign-in the mobile app started
     (:func:`consume_app_login`). It stands alone: the app has one account and
-    no browser session to add to, prove again or link."""
+    no browser session to add to, prove again or link.
+
+    ``step`` is left out by whoever starts a sign-in: it begins with ``check``
+    at an IdP that offers the account choice, else with ``form``. A
+    re-authentication always goes to the form: it is for the same person.
+    ``expected_subject`` (``enter`` only) is the account that was chosen."""
     if not binding:
         raise IdentityError("A sign-in must be bound to the browser that starts it.")
     if reauth_purpose is not None and (not reauth_user_id or reauth_purpose.purpose not in REAUTH_PURPOSES):
@@ -203,13 +236,26 @@ async def begin_login(
         raise IdentityError("A link is neither a re-authentication nor an added account.")
     if app_login is not None and (reauth_user_id or park or link_user_id):
         raise IdentityError("An app sign-in is only a sign-in.")
+    if step == "enter" and (link_user_id or not expected_subject):
+        raise IdentityError("Entering silently needs the chosen account, and never links.")
     idp = identity_factory.get_identity_provider(provider)
-    request = await idp.authorization_request(redirect_uri, force_login=bool(reauth_user_id or link_user_id))
+    if step is None:
+        step = "check" if idp.offers_account_choice and not reauth_user_id else "form"
+    if step == "form":
+        request = await idp.authorization_request(redirect_uri, force_login=bool(reauth_user_id or link_user_id))
+    else:
+        request = await idp.authorization_request(redirect_uri, force_login=False, silent=True)
     state = request.state
-    record = {"provider": idp.name, "flow": request.flow, "link_user_id": link_user_id}
+    record = {
+        "provider": idp.name,
+        "flow": request.flow,
+        "link_user_id": link_user_id,
+        "step": step,
+        "expected_subject": expected_subject,
+    }
     client = await _get_redis()
     await client.set(f"{_FLOW_KEY_PREFIX}{state}", json.dumps(record), ex=_FLOW_TTL_SECONDS)
-    await client.set(f"{_BIND_KEY_PREFIX}{state}", _binding_digest(binding), ex=_FLOW_TTL_SECONDS)
+    await client.set(f"{_BIND_KEY_PREFIX}{state}", binding_digest(binding), ex=_FLOW_TTL_SECONDS)
     if app_login is not None:
         await client.set(
             f"{_APP_KEY_PREFIX}{state}",
@@ -256,7 +302,7 @@ async def consume_login_binding(state: str | None, binding: str | None) -> bool:
     if stored is None or not binding:
         return False
     expected = stored.decode() if isinstance(stored, bytes) else str(stored)
-    return hmac.compare_digest(expected, _binding_digest(binding))
+    return hmac.compare_digest(expected, binding_digest(binding))
 
 
 async def consume_app_login(state: str | None) -> AppLogin | None:
@@ -372,10 +418,13 @@ async def is_link_flow(state: str | None) -> bool:
     return isinstance(record, dict) and bool(record.get("link_user_id"))
 
 
-async def complete_login(auth_response: dict) -> CompletedLogin:
+async def complete_login(auth_response: dict) -> CompletedLogin | SilentAnswer:
     """Validate the callback: consume the stored flow by ``state`` and let the
     identity provider that issued it redeem the code and verify the
-    ``id_token`` (signature, iss, aud, nonce, exp) and group membership."""
+    ``id_token`` (signature, iss, aud, nonce, exp) and group membership.
+
+    A silent step answers :class:`SilentAnswer`. Only ``enter`` completes a
+    sign-in, and only when the IdP names exactly the account that was chosen."""
     state = auth_response.get("state")
     if not state:
         raise IdentityError("Callback is missing the state parameter.")
@@ -394,6 +443,9 @@ async def complete_login(auth_response: dict) -> CompletedLogin:
     raw_link = record.get("link_user_id")
     link_user_id = raw_link if isinstance(raw_link, str) and raw_link else None
     idp = identity_factory.get_identity_provider(record.get("provider"))
+    step = record.get("step") or "form"
+    if step != "form":
+        return await _complete_silent_step(idp, record, step, auth_response, link_user_id)
     try:
         identity = await idp.redeem(record["flow"], auth_response)
     except IdentityAccessDeniedError as exc:
@@ -405,3 +457,22 @@ async def complete_login(auth_response: dict) -> CompletedLogin:
             raise LinkRedeemError(str(exc), denied=False) from exc
         raise
     return CompletedLogin(identity=identity, provider=idp.name, link_user_id=link_user_id)
+
+
+async def _complete_silent_step(
+    idp: identity_factory.IdentityProvider, record: dict, step: Step, auth_response: dict, link_user_id: str | None
+) -> CompletedLogin | SilentAnswer:
+    """The callback of a silent step (:data:`Step`)."""
+    try:
+        session = await idp.open_session(record["flow"], auth_response)
+    except IdentityError as exc:
+        logger.warning(
+            "oidc_open_session_unknown", "The identity provider did not say who is signed in",
+            failure_reason="open_session_unknown", reason=str(exc)[:160],
+        )
+        return SilentAnswer(step=step, provider=idp.name, refused=True, link_user_id=link_user_id)
+    if step == "enter" and session is not None and session.identity.subject == record.get("expected_subject"):
+        if not session.allowed:
+            raise IdentityAccessDeniedError("User is not allowed to sign in here.")
+        return CompletedLogin(identity=session.identity, provider=idp.name)
+    return SilentAnswer(step=step, provider=idp.name, session=session, link_user_id=link_user_id)

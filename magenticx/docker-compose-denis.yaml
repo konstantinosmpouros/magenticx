@@ -345,7 +345,7 @@ services:
 
   dialogue_bridge: # 8002
     container_name: dialogue_bridge
-    image: ghcr.io/konstantinosmpouros/magenticx_dialogue_bridge:v2.21.34
+    image: ghcr.io/konstantinosmpouros/magenticx_dialogue_bridge:v2.21.35
     entrypoint: ["/bin/sh", "/app/tls/entrypoint-tls.sh"]
     # --timeout-graceful-shutdown: on SIGTERM uvicorn otherwise waits for every
     # open stream (SSE run streams can last minutes) before it runs the app's
@@ -401,6 +401,9 @@ services:
       # Always ask for the password: the Oracle Cloud console uses the same domain,
       # and an open console session would otherwise sign that person in at once.
       - OIDC_ORACLE_ALWAYS_ASK_LOGIN=true
+      # Ask which account to use when one is already open there. The address must be
+      # registered on the Oracle app as a post-logout redirect URL before a release.
+      - OIDC_ORACLE_POST_LOGOUT_REDIRECT_URI=https://agents.magenticx.com/api/v1/auth/oidc/signed-out
       # Without this the bridge runs as "development" (the default), and the
       # production-only boot checks — including refusing the dev file signer —
       # never run here.
@@ -554,7 +557,7 @@ services:
 
   agentic_ui: # 8050
     container_name: agentic_ui
-    image: ghcr.io/konstantinosmpouros/magenticx_agentic_ui:v1.3.66
+    image: ghcr.io/konstantinosmpouros/magenticx_agentic_ui:v1.3.67
     entrypoint: ["/usr/local/bin/load-secrets-and-exec.sh", "/bin/sh", "/etc/nginx/tls/entrypoint-nginx-tls.sh"]
     command: ["nginx", "-g", "daemon off;"]
     security_opt:

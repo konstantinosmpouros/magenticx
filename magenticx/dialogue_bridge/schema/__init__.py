@@ -252,6 +252,7 @@ from schema.account.providers import (
 from schema.account.sign_in_methods import (
     SIGN_IN_METHOD_ID_PATTERN,
     SIGN_IN_PROVIDER_PATTERN,
+    AccountChoiceOut,
     LinkStart,
     LinkStartOut,
     SignInMethodOut,
@@ -343,6 +344,7 @@ __all__ = [
     "DevicesResponse",
     "SIGN_IN_METHOD_ID_PATTERN",
     "SIGN_IN_PROVIDER_PATTERN",
+    "AccountChoiceOut",
     "LinkStart",
     "LinkStartOut",
     "SignInMethodOut",

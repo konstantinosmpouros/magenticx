@@ -6,9 +6,10 @@
  * session read/refresh/logout, the per-browser account switcher, the sign-in
  * methods linked to one account, and the devices it is signed in on.
  */
-import type { AccountList, AuthConfig, AuthResponse, DeviceSessions, SignInMethods } from "../types";
+import type { AccountChoice, AccountList, AuthConfig, AuthResponse, DeviceSessions, SignInMethods } from "../types";
 import { ApiError, requestJson, requestVoid } from "../http";
 import {
+  AccountChoiceSchema,
   AccountListSchema,
   AuthConfigSchema,
   DeviceSessionsSchema,
@@ -210,6 +211,28 @@ export function beginSignIn(options: { provider?: string | null; park?: boolean 
   if (options.park) query.set("park", "true");
   const qs = query.toString();
   window.location.href = `${AUTH_BASE_PATH}/oidc/login${qs ? `?${qs}` : ""}`;
+}
+
+/**
+ * The question a sign-in stopped at: an account is already open at the provider
+ * (`/login?choice=<id>`). Works only in the browser that started the sign-in,
+ * and fails once it is answered or has expired.
+ */
+export async function getAccountChoice(id: string): Promise<AccountChoice> {
+  return requestJson(`${AUTH_BASE_PATH}/oidc/choice?${new URLSearchParams({ id })}`, {
+    schema: AccountChoiceSchema,
+    emitOn401: false,
+    skipAuthRetry: true,
+    fallbackMessage: i18n.t("common:errors.api.failedLoadSignInOptions"),
+  });
+}
+
+/** How the question can be answered; `cancel` leads back to where the sign-in began. */
+export type AccountChoiceAnswer = "current" | "other" | "cancel";
+
+// Answer it. A navigation like `beginSignIn`: the browser goes on to the provider.
+export function answerAccountChoice(id: string, account: AccountChoiceAnswer): void {
+  window.location.href = `${AUTH_BASE_PATH}/oidc/choice/continue?${new URLSearchParams({ id, account })}`;
 }
 
 // --- linked sign-in methods ------------------------------------------------

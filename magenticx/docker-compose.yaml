@@ -239,6 +239,8 @@ services:
       # Always ask for the password: the Oracle Cloud console uses the same domain,
       # and an open console session would otherwise sign that person in at once.
       - OIDC_ORACLE_ALWAYS_ASK_LOGIN=true
+      # Set: ask which account to use when one is already open at Oracle.
+      - OIDC_ORACLE_POST_LOGOUT_REDIRECT_URI=${OIDC_ORACLE_POST_LOGOUT_REDIRECT_URI:-}
       # A laptop cannot reach OCI KMS: sign sessions with the .env key (§ Keys).
       - SESSION_SIGNING_BACKEND=file
       - SESSION_SIGNING_PRIVATE_KEY=${SESSION_SIGNING_PRIVATE_KEY:-}

@@ -29,6 +29,7 @@
       "denied": "Dieses Microsoft-Konto hat keinen Zugriff auf magenticX. Wende dich an einen Administrator, um Zugriff anzufragen.",
       "conflict": "Dieses Microsoft-Konto passt zu einem bestehenden Konto, das noch nicht verknüpft ist. Wende dich an einen Administrator.",
       "disabled": "Dein Konto ist deaktiviert. Wende dich an einen Administrator.",
+      "open_session": "Bei deinem Anmeldeanbieter ist eine Sitzung geöffnet, die wir von hier aus nicht beenden können. Melde dich zuerst dort ab und versuch es dann erneut.",
       "unknown": "Die Anmeldung konnte nicht abgeschlossen werden."
     },
     "deletion": {
@@ -57,6 +58,14 @@
     "subtitleAddNeutral": "Wähle das Konto, das du hinzufügen willst. Bei diesem bleibst du angemeldet.",
     "secureNeutral": "Sicheres Single Sign-on über deine Organisation",
     "ssoTitleNeutral": "Anmeldung",
+    "accountChoice": {
+      "title": "Mit welchem {{label}}-Konto möchtest du dich anmelden?",
+      "body": "In diesem Browser ist bereits eine {{label}}-Sitzung geöffnet.",
+      "current": "Mit dem aktuellen Konto fortfahren",
+      "open": "Offene Sitzung",
+      "other": "Anderes Konto",
+      "otherBody": "Du wirst bei {{label}} abgemeldet und gibst Benutzername und Passwort ein."
+    },
     "ssoNeutral": {
       "failed": "Die Anmeldung wurde nicht abgeschlossen. Bitte versuch es erneut.",
       "denied": "Dieses Konto hat keinen Zugriff auf magenticX. Wende dich an einen Administrator, um Zugriff anzufragen.",

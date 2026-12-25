@@ -434,7 +434,7 @@ def bind_sign_in(client):
     async def bind(state: str, binding: str = "b" * 43) -> str:
         await _app_redis.set(
             f"{oidc_module._BIND_KEY_PREFIX}{state}",
-            oidc_module._binding_digest(binding),
+            oidc_module.binding_digest(binding),
             ex=oidc_module.OIDC_FLOW_TTL_SECONDS,
         )
         client.cookies.set(OIDC_BINDING_COOKIE_NAME, binding)

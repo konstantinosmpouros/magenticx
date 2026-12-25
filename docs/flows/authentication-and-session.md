@@ -111,7 +111,7 @@ sequenceDiagram
 
 **A first sign-in lands on the welcome.** Just before the upsert (Phase 2) the callback asks `account_exists` (`engine/account/auth.py`, indexed lookups through `identity_owner_id`) whether this identity already opens an account — its own row or a linked sign-in method. When it has none — this sign-in creates the account — the browser lands on `LOGIN_WELCOME_REDIRECT` (`/login?welcome=1`, plan 49) instead of `/`; the sign-in page restores the session and plays the first-visit welcome. Re-authentication, step-up and "add another account" keep their own landings, and every later sign-in lands on `/`. Like every landing it is fixed config, never taken from the request. A tab closed mid-welcome is not shown it again: the row now exists.
 
-**Refusals** redirect to `/login?sso=<reason>` with no cookies set: `failed` (unknown/replayed state, a callback from a browser that did not start the sign-in, token exchange error), `denied` (group gate), `conflict` (Phase 2), `disabled` (`is_active=false`).
+**Refusals** redirect to `/login?sso=<reason>` with no cookies set: `failed` (unknown/replayed state, a callback from a browser that did not start the sign-in, token exchange error), `denied` (group gate), `conflict` (Phase 2), `disabled` (`is_active=false`), `open_session` (another account was chosen, but the IdP would not end the session open there — § [Which account?](#which-account-an-idp-with-a-session-already-open-oracle)).
 
 **A refused "add another account" keeps its context: `/login?sso=<reason>&add=1`.** The callback reads the add-account intent (`consume_park_intent`) *before* validating the sign-in, so a refusal can carry it. Without `add=1` the login page is not in add mode, finds the first account's session still valid, restores it and reloads into the app — which wiped the error toast within a few hundred milliseconds, so a refused second account looked like "add account" silently did nothing. The login page strips only `sso` from the URL after showing the message (never `add`), and add mode shows a **Cancel — back to my workspace** link, because the user is still signed in there and must never be stranded on the login screen.
 
@@ -145,11 +145,53 @@ mAgenticX supports the IdPs below: each was run end to end on the local stack (`
 
 Set up but not yet run end to end (needs the owner's accounts; [`dev/cloud/`](../../dev/cloud/README.md)): **Google** (`google`: no groups, so `OIDC_GOOGLE_ALLOWED_EMAILS`; rejects `prompt=login`, so `OIDC_GOOGLE_REAUTH_PROMPT=omit`), **AWS Cognito** (`aws`: `OIDC_<ID>_GROUPS_CLAIM=cognito:groups`). **OCI Identity Domains** (`oracle`) is verified ✅ (2026-12-21, a Free domain): sign-in for two users and linking to a Microsoft account. It uses the global issuer `https://identity.oraclecloud.com/` with discovery on the domain host (`OIDC_<ID>_DISCOVERY_URL`), and its id_token carries no email or groups: the bridge reads them from the UserInfo endpoint, with the access token and only when UserInfo's `sub` is the id_token's (`core/vendors/identity/oidc.py`). **Azure Key Vault** as the signing and key backend (`SESSION_SIGNING_BACKEND=azure`, `KMS_BACKEND=azure`) is verified ✅ (2026-12-21): a local bridge on a Standard vault signed every session and refresh token in the vault and unwrapped its `SESSION_TOKEN_SECRET` at boot; parked tokens and saved provider keys got their data keys from the vault and opened again, and a parked token opened as another user was refused.
 
+### Which account? An IdP with a session already open (Oracle)
+
+The Oracle Cloud console shares our app's identity domain, so a browser often has an Oracle session that was opened for something else. Left alone Oracle signs that person in without a word; with `prompt=login` it asks for a password but refuses anyone else's ("don't match the existing user session"); and it has no account picker (`prompt=select_account` answers `invalid_request`). So the bridge asks the question itself. **`OIDC_<ID>_POST_LOGOUT_REDIRECT_URI` turns it on** for that IdP (`offers_account_choice`); without it nothing below happens. Entra never needs it: Microsoft asks by itself.
+
+```mermaid
+sequenceDiagram
+    participant B as Browser
+    participant DB as dialogue_bridge
+    participant O as Oracle
+    B->>DB: GET /v1/auth/oidc/login?provider=oracle
+    DB-->>B: 302 → authorize, prompt=none (step check)
+    B->>O: who is signed in?
+    alt nobody (login_required)
+        O-->>DB: via the callback
+        DB-->>B: 302 → authorize, prompt=login (step form)
+    else an open session
+        O-->>DB: via the callback: code → id_token
+        DB->>DB: keep name, email, subject (10 min) — no token, no sign-in
+        DB-->>B: 302 → /login?choice=<id>
+        Note over B: "Which Oracle account?"
+        alt this account
+            B->>DB: GET /oidc/choice/continue?account=current
+            DB-->>B: 302 → authorize, prompt=none (step enter)
+            O-->>DB: same subject → signed in · Oracle's session stays
+        else another account
+            B->>DB: GET /oidc/choice/continue?account=other
+            DB-->>B: 302 → authorize, prompt=none (step sign_out)
+            O-->>DB: a fresh id_token, used at once
+            DB-->>B: 302 → Oracle's userlogout (id_token_hint)
+            O-->>B: 302 → /v1/auth/oidc/signed-out
+            DB-->>B: 302 → authorize, prompt=login (empty form)
+        end
+    end
+```
+
+- **Nobody enters on an open session without choosing it.** Each step is its own flow with its own `state`, and the step is stored in the flow record. A silent step never completes a sign-in, except `enter`, and that one only when the IdP names exactly the subject that was chosen; if another account is open by then, the question is asked again.
+- **The choice** (`auth:oidc:choice:<id>`, `core/auth/account_choice.py`) lives ten minutes, is answered once, and only in the browser that started the sign-in (the `mx_oidc` binding, compared constant-time). It holds no token. That is also why "another account" makes one more silent round trip: the id_token the sign-out needs is fetched when it is used.
+- **The return from the sign-out** is found by the browser's binding, not by a parameter: the address is registered at the IdP word for word. Opened without a waiting sign-in it only shows the login page.
+- **What the sign-in was for survives**: add an account, a link, the mobile app. The app needs nothing for it: its sign-in runs in the phone's browser, which shows the same question, and `AppLogin` (app and challenge) stays in Redis through every step, the sign-out included. Success, a refusal and closing the question (`error=cancelled`) all open the app on its configured address. A **link** always goes on to the form, also for the open account, since it needs fresh credentials. A **re-authentication** skips the question: it is for the same person.
+- **The IdP will not say who is signed in** (for example someone who is not assigned to the app): the question is asked without a name; "current" goes to the IdP's form, and "another account" ends on `/login?sso=open_session`, because Oracle signs nobody out and back without an id_token.
+- **Signing out there ends the whole session of that browser**, the Oracle Cloud console included. The panel says so before it happens.
+
 ### Group gate
 
 Each IdP's own allowed-groups list (`ENTRA_ALLOWED_GROUP_IDS`, comma-separated group Object IDs, or `OIDC_ALLOWED_GROUPS` / `OIDC_<ID>_ALLOWED_GROUPS`) restricts who may sign in through it — a link too. The callback requires the id_token `groups` claim to intersect the allowed set, **fail closed**; a groups "overage" (too many groups for Entra to inline) is denied. With no password fallback any more, an overage is a lockout for that user — use a small dedicated security group, or App Roles. Empty = no restriction for Entra.
 
-A generic OIDC IdP **must** have a rule: `OIDC_<ID>_ALLOWED_GROUPS`, `OIDC_<ID>_ALLOWED_EMAILS`, or both, or the bridge refuses to boot (an IdP like Google would otherwise let in every account it knows). The one alternative is an explicit `OIDC_<ID>_ACCESS_BY_IDP=true`: the IdP itself decides, issuing tokens only to the users assigned to the app — for an IdP whose directory is ours alone. Dennis signs in with Entra (by group) and Oracle (`IDENTITY_PROVIDERS=entra,oracle`; the OCI app `mAgenticX` has "Enforce grants as authorization" on, so only its assigned users get a token). Oracle also has `OIDC_ORACLE_ALWAYS_ASK_LOGIN=true`: the Oracle Cloud console uses the same identity domain, so without it an open console session would sign that person in without asking. One Oracle limit remains: with a session of one user open, it refuses the password of another ("don't match the existing user session") until that session is signed out. `ALLOWED_EMAILS` lists emails or `@domain`s and matches only an email the IdP marks verified (`email_verified` true, or Cognito's `"true"`); matching either rule lets the person in. Two IdPs naming the same issuer are refused at boot, since an account is found by `(issuer, subject)`.
+A generic OIDC IdP **must** have a rule: `OIDC_<ID>_ALLOWED_GROUPS`, `OIDC_<ID>_ALLOWED_EMAILS`, or both, or the bridge refuses to boot (an IdP like Google would otherwise let in every account it knows). The one alternative is an explicit `OIDC_<ID>_ACCESS_BY_IDP=true`: the IdP itself decides, issuing tokens only to the users assigned to the app — for an IdP whose directory is ours alone. Dennis signs in with Entra (by group) and Oracle (`IDENTITY_PROVIDERS=entra,oracle`; the OCI app `mAgenticX` has "Enforce grants as authorization" on, so only its assigned users get a token). Oracle also has `OIDC_ORACLE_ALWAYS_ASK_LOGIN=true`: the Oracle Cloud console uses the same identity domain, so without it an open console session would sign that person in without asking. With a session of one user open it still refuses the password of another, so the bridge asks first which account to use (§ [Which account?](#which-account-an-idp-with-a-session-already-open-oracle)). `ALLOWED_EMAILS` lists emails or `@domain`s and matches only an email the IdP marks verified (`email_verified` true, or Cognito's `"true"`); matching either rule lets the person in. Two IdPs naming the same issuer are refused at boot, since an account is found by `(issuer, subject)`.
 
 ### Security notes
 
@@ -229,6 +271,9 @@ A binding mismatch (the callback reached a browser that did not start the flow) 
 | --- | --- | --- |
 | `GET /v1/auth/config` | public | `providers: [{id, label, kind}]` in button order |
 | `GET /v1/auth/oidc/login?provider=<id>` | public (rate-limited) | start a sign-in at that IdP; 404 for an unlisted id |
+| `GET /v1/auth/oidc/choice?id=` | the browser that started the sign-in | the open account to choose or not: `{label, brand, name, email, startedHere}`; 404 when answered, expired or someone else's |
+| `GET /v1/auth/oidc/choice/continue?id=&account=current\|other\|cancel` | the same browser, once | go on with the answer (302) |
+| `GET /v1/auth/oidc/signed-out` | the same browser, once | back from the IdP's sign-out → its form (302) |
 | `GET /v1/auth/identities` | session | `methods` (primary first, `id` null, not removable; then linked ones with `email`, `createdAt`, `lastUsedAt`), `linkable` (configured IdPs not yet used), `maxLinked` |
 | `POST /v1/auth/identities/link` | session + CSRF + auth rate limit | `{provider}` → `{url}`; sets the binding cookie. 404 unknown provider; 409 already linked, the account's own provider, or the limit |
 | `DELETE /v1/auth/identities/{id}` | session + CSRF + auth rate limit | remove one of the account's own linked methods → 204; 404 otherwise (the primary has no id) |
@@ -769,7 +814,10 @@ Not for the app: re-authentication for secrets, linking a sign-in method, severa
 | Session deps + cookies | [magenticx/dialogue_bridge/core/auth/session.py](../../magenticx/dialogue_bridge/core/auth/session.py) | `require_session`, `require_current_user`, `require_refresh_session`, `require_csrf_protection`, `issue_session_cookies`, `revoke_current_session` |
 | Instant-logout denylist | [magenticx/dialogue_bridge/core/auth/session.py](../../magenticx/dialogue_bridge/core/auth/session.py) | `LogoutDenylist` (fail-open) |
 | Durable logout record + Redis sync | [magenticx/dialogue_bridge/engine/account/session_revocations.py](../../magenticx/dialogue_bridge/engine/account/session_revocations.py) | `end_request_session`, `revoke_session`, `is_session_revoked`, `sync_revocations`, `run_revocation_sync` |
-| Auth endpoints | [magenticx/dialogue_bridge/router/account/auth.py](../../magenticx/dialogue_bridge/router/account/auth.py) | `session_me`, `refresh_session`, `logout`, `auth_config`, `oidc_login`, `oidc_callback`, `_finish_link`, `_link_landing` |
+| Auth endpoints | [magenticx/dialogue_bridge/router/account/auth.py](../../magenticx/dialogue_bridge/router/account/auth.py) | `session_me`, `refresh_session`, `logout`, `auth_config`, `oidc_login`, `oidc_callback`, `_finish_link` |
+| Which account? (routes) | [magenticx/dialogue_bridge/router/account/account_choice.py](../../magenticx/dialogue_bridge/router/account/account_choice.py), [sign_in_landings.py](../../magenticx/dialogue_bridge/router/account/sign_in_landings.py) | `after_silent_step`, `account_choice`, `continue_with_account`, `signed_out`; `app_landing`, `link_landing` |
+| Which account? (state) | [magenticx/dialogue_bridge/core/auth/account_choice.py](../../magenticx/dialogue_bridge/core/auth/account_choice.py), [tests](../../tests/dialogue_bridge/account/test_account_choice.py) | `SignInIntent`, `Choice`, `ask_for_account`, `read_choice`, `expect_sign_out`, `consume_sign_out` |
+| Which account? (panel) | [magenticx/agentic_ui/src/features/auth/components/AccountChoiceDialog.tsx](../../magenticx/agentic_ui/src/features/auth/components/AccountChoiceDialog.tsx), [hooks/useAccountChoice.ts](../../magenticx/agentic_ui/src/features/auth/hooks/useAccountChoice.ts), [tests](../../tests/agentic_ui/account-choice.test.tsx) | `AccountChoiceDialog`, `useAccountChoice` |
 | Sign-in methods (routes) | [magenticx/dialogue_bridge/router/account/sign_in_methods.py](../../magenticx/dialogue_bridge/router/account/sign_in_methods.py) | `list_sign_in_methods`, `start_link`, `remove_sign_in_method` |
 | Sign-in methods (logic) | [magenticx/dialogue_bridge/engine/account/sign_in_methods.py](../../magenticx/dialogue_bridge/engine/account/sign_in_methods.py) | `configured_providers`, `primary_provider`, `list_methods`, `check_can_link`, `complete_link`, `unlink`, `MAX_LINKED_METHODS` |
 | Sign-in methods (schemas) | [magenticx/dialogue_bridge/schema/account/sign_in_methods.py](../../magenticx/dialogue_bridge/schema/account/sign_in_methods.py) | `SignInProviderOut`, `SignInMethodsResponse`, `LinkStart`, `LinkStartOut` |

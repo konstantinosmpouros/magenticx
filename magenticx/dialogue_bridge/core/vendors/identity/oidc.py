@@ -45,6 +45,7 @@ from core.vendors.identity.base import (
     IdentityAccessDeniedError,
     IdentityDisabledError,
     IdentityError,
+    OpenSession,
     enforce_groups,
 )
 
@@ -62,6 +63,8 @@ _METADATA_TTL_SECONDS = 3600
 _JWKS_REFETCH_FLOOR_SECONDS = 60
 #: The profile claims UserInfo may add; never protocol claims (iss, aud, nonce, …).
 _USERINFO_CLAIMS = ("email", "email_verified", "preferred_username", "name")
+#: How an IdP says that a silent request (``prompt=none``) found nobody signed in (OIDC Core 3.1.2.6).
+_NO_SESSION_ERRORS = frozenset({"login_required", "interaction_required", "account_selection_required"})
 
 
 def _b64url(raw: bytes) -> str:
@@ -85,6 +88,7 @@ class OidcProvider:
         #: The provider id from ``IDENTITY_PROVIDERS`` (``oidc``, ``keycloak``, …).
         self.name = name
         self.issuer = cfg.issuer or ""
+        self.offers_account_choice = cfg.post_logout_redirect_uri is not None
         self._cfg = cfg
         self._issuer = cfg.issuer or ""
         self._http = http or httpx.AsyncClient(timeout=cfg.timeout_seconds, follow_redirects=False)
@@ -142,7 +146,10 @@ class OidcProvider:
                 return matches[0]
         raise IdentityError("The id_token is signed with a key the identity provider does not publish.")
 
-    async def authorization_request(self, redirect_uri: str, *, force_login: bool) -> AuthorizationRequest:
+    async def authorization_request(
+        self, redirect_uri: str, *, force_login: bool, silent: bool = False
+    ) -> AuthorizationRequest:
+        """The authorization request. ``silent`` asks only about an open session: the IdP shows no page."""
         metadata = await self._discovery()
         state = secrets.token_urlsafe(32)
         nonce = secrets.token_urlsafe(32)
@@ -157,7 +164,9 @@ class OidcProvider:
             "code_challenge": _b64url(hashlib.sha256(verifier.encode("ascii")).digest()),
             "code_challenge_method": "S256",
         }
-        if force_login:
+        if silent:
+            params["prompt"] = "none"
+        elif force_login:
             # A re-authentication must prove the credentials again, not ride an
             # IdP session: prompt=login, and auth_time is checked on return.
             # max_age is our own freshness bound, not 0: Authelia never treats
@@ -167,8 +176,9 @@ class OidcProvider:
             params["max_age"] = str(REAUTH_MAX_AGE_SECONDS)
             if self._cfg.reauth_prompt == "login":
                 params["prompt"] = "login"
-        elif self._cfg.always_ask_login:
-            # A preference, not a proof: nothing checks auth_time on return.
+        elif self._cfg.always_ask_login or self.offers_account_choice:
+            # A preference, not a proof: nothing checks auth_time on return. With the
+            # account choice the form must really ask, even if a sign-out there failed.
             params["prompt"] = "login"
         endpoint = metadata["authorization_endpoint"]
         url = f"{endpoint}{'&' if '?' in endpoint else '?'}{urlencode(params)}"
@@ -340,7 +350,8 @@ class OidcProvider:
         )
         raise IdentityAccessDeniedError("User is not allowed to sign in here.")
 
-    async def redeem(self, flow: dict, callback: dict) -> AuthIdentity:
+    async def _redeem_claims(self, flow: dict, callback: dict) -> tuple[dict, str]:
+        """The verified claims of a callback, and the raw id_token they came in."""
         if callback.get("error"):
             # The IdP refused (user cancelled, consent denied, …): the code only.
             raise IdentityError(str(callback.get("error"))[:64])
@@ -359,9 +370,38 @@ class OidcProvider:
         claims = await self._verify(id_token, flow)
         if self._needs_userinfo(claims):
             claims = await self._with_userinfo(metadata, access_token, claims)
-        groups = self._groups(claims)
-        self._enforce_access(groups, claims)
+        return claims, id_token
 
+    async def redeem(self, flow: dict, callback: dict) -> AuthIdentity:
+        claims, _id_token = await self._redeem_claims(flow, callback)
+        self._enforce_access(self._groups(claims), claims)
+        return self._identity(claims)
+
+    async def open_session(self, flow: dict, callback: dict) -> OpenSession | None:
+        """Who is signed in at the IdP, from the callback of a silent request; ``None`` for nobody.
+
+        Someone who may not sign in here is still named (``allowed`` is false):
+        the person has to know which session stands in their way.
+        """
+        if callback.get("error") in _NO_SESSION_ERRORS:
+            return None
+        claims, id_token = await self._redeem_claims(flow, callback)
+        try:
+            self._enforce_access(self._groups(claims), claims)
+            allowed = True
+        except IdentityAccessDeniedError:
+            allowed = False
+        return OpenSession(identity=self._identity(claims), id_token=id_token, allowed=allowed)
+
+    async def sign_out_url(self, id_token: str) -> str:
+        """Where the browser ends its session at the IdP and comes back (RP-initiated logout)."""
+        endpoint = _https((await self._discovery()).get("end_session_endpoint"), "end_session_endpoint")
+        query = urlencode(
+            {"post_logout_redirect_uri": self._cfg.post_logout_redirect_uri or "", "id_token_hint": id_token}
+        )
+        return f"{endpoint}{'&' if '?' in endpoint else '?'}{query}"
+
+    def _identity(self, claims: dict) -> AuthIdentity:
         subject = claims["sub"]
         email = None
         if claims.get("email_verified") is not False:
@@ -372,6 +412,6 @@ class OidcProvider:
             username=claims.get("preferred_username") or email or subject,
             provider=self.name,
             email=email,
-            groups=groups,
+            groups=self._groups(claims),
             claims={"name": claims.get("name")},
         )

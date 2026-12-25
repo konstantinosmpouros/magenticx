@@ -372,6 +372,55 @@ async def test_an_ordinary_sign_in_asks_for_the_credentials_only_when_told_to(id
     assert asked["prompt"] == "login" and "max_age" not in asked
 
 
+# --------------------------------------------------------------------------
+# The account choice (test_account_choice.py walks through all of it)
+# --------------------------------------------------------------------------
+SIGNED_OUT = "https://agents.example.com/api/v1/auth/oidc/signed-out"
+
+
+async def test_a_silent_request_shows_no_page_and_the_form_always_asks(idp):
+    provider = _provider(idp, OIDC_POST_LOGOUT_REDIRECT_URI=SIGNED_OUT)
+    silent = await provider.authorization_request(REDIRECT, force_login=False, silent=True)
+    form = await provider.authorization_request(REDIRECT, force_login=False)
+    assert parse_qs(urlparse(silent.url).query)["prompt"] == ["none"]
+    assert parse_qs(urlparse(form.url).query)["prompt"] == ["login"]
+
+
+@pytest.mark.parametrize("error", ["login_required", "interaction_required", "account_selection_required"])
+async def test_nobody_signed_in_is_an_answer_and_any_other_error_is_not(idp, error):
+    provider = _provider(idp)
+    _request, flow = await _start(provider)
+    assert await provider.open_session(flow, {"state": flow["state"], "error": error}) is None
+    with pytest.raises(IdentityError):
+        await provider.open_session(flow, {"state": flow["state"], "error": "server_error"})
+
+
+@pytest.mark.parametrize(("groups", "allowed"), [(["staff"], True), (["others"], False)])
+async def test_an_open_session_is_named_even_without_access(idp, groups, allowed):
+    provider = _provider(idp)
+    _request, flow = await _start(provider)
+    idp.id_token = _sign(_claims(flow, groups=groups))
+    session = await provider.open_session(flow, {"state": flow["state"], "code": "c"})
+    assert (session.identity.subject, session.allowed) == ("f2b1c0de-subject", allowed)
+    # The token never shows up in a log line that prints the object.
+    assert idp.id_token not in repr(session)
+
+
+async def test_the_sign_out_address_names_the_session_and_the_way_back(idp):
+    idp.metadata["end_session_endpoint"] = f"{ISSUER}/userlogout"
+    url = await _provider(idp, OIDC_POST_LOGOUT_REDIRECT_URI=SIGNED_OUT).sign_out_url("the-token")
+    assert url.startswith(f"{ISSUER}/userlogout?")
+    assert parse_qs(urlparse(url).query) == {"post_logout_redirect_uri": [SIGNED_OUT], "id_token_hint": ["the-token"]}
+
+
+@pytest.mark.parametrize("endpoint", [None, "http://idp.example.com/logout"])
+async def test_a_provider_without_a_safe_sign_out_is_refused(idp, endpoint):
+    if endpoint:
+        idp.metadata["end_session_endpoint"] = endpoint
+    with pytest.raises(IdentityError):
+        await _provider(idp, OIDC_POST_LOGOUT_REDIRECT_URI=SIGNED_OUT).sign_out_url("the-token")
+
+
 async def test_a_fresh_reauthentication_is_accepted(idp):
     identity = await _sign_in(idp, _provider(idp), force_login=True, auth_time=int(time.time()) - 5)
     assert identity.subject == "f2b1c0de-subject"

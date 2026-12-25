@@ -30,6 +30,7 @@
       "denied": "Questo account Microsoft non è autorizzato ad accedere a magenticX. Contatta un amministratore per richiedere l'accesso.",
       "conflict": "Questo account Microsoft corrisponde a un account esistente non ancora collegato. Contatta un amministratore.",
       "disabled": "Il tuo account è disattivato. Contatta un amministratore.",
+      "open_session": "C'è una sessione aperta presso il tuo provider di accesso che non possiamo chiudere da qui. Esci prima da lì e riprova.",
       "unknown": "Impossibile completare l'accesso."
     },
     "deletion": {
@@ -58,6 +59,14 @@
     "subtitleAddNeutral": "Scegli l'account da aggiungere. Resterai connesso a questo.",
     "secureNeutral": "Single sign-on sicuro tramite la tua organizzazione",
     "ssoTitleNeutral": "Accesso",
+    "accountChoice": {
+      "title": "Con quale account {{label}} vuoi accedere?",
+      "body": "In questo browser c'è già una sessione {{label}} aperta.",
+      "current": "Continua con l'account attuale",
+      "open": "Sessione aperta",
+      "other": "Un altro account",
+      "otherBody": "Esci da {{label}} e inserisci nome utente e password."
+    },
     "ssoNeutral": {
       "failed": "L'accesso non è stato completato. Riprova.",
       "denied": "Questo account non è autorizzato ad accedere a magenticX. Contatta un amministratore per richiedere l'accesso.",

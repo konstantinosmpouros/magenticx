@@ -60,6 +60,7 @@ from engine.account.auth import (
     renew_session,
     require_multi_account,
 )
+from core.auth.account_choice import SignInIntent
 from core.auth.app_sign_in import AppCodeError, issue_app_code
 from core.auth.oidc import (
     OIDC_FLOW_TTL_SECONDS,
@@ -67,6 +68,7 @@ from core.auth.oidc import (
     CompletedLogin,
     LinkRedeemError,
     ReauthPurpose,
+    SilentAnswer,
     begin_login,
     complete_login,
     consume_app_login,
@@ -84,6 +86,8 @@ from engine.account.step_up import (
     grant_secrets_window,
     step_up_store,
 )
+from router.account.account_choice import NextStep, after_silent_step
+from router.account.sign_in_landings import app_landing, link_landing, with_query
 
 
 router = APIRouter()
@@ -535,11 +539,6 @@ async def auth_config() -> dict:
     }
 
 
-def _with_query(base: str, query: dict) -> str:
-    """Append a query string to a configured redirect, whether or not it has one."""
-    return f"{base}{'&' if '?' in base else '?'}{urlencode(query)}"
-
-
 #: Where a fresh sign-in for secrets lands (plan 46). Fixed paths on our own
 #: origin, never taken from the request: no open redirect. The popup page is a
 #: static file of the UI (no inline script — the CSP forbids it) that tells the
@@ -558,10 +557,10 @@ def _step_up_landing(purpose: ReauthPurpose, *, ok: bool, reason: str | None = N
         # `popup=1` tells the page to close itself rather than navigate back
         # to Plugins: COOP has usually severed `window.opener` by now.
         query = {"ok": "1", "popup": "1"} if ok else {"ok": "0", "reason": reason or "failed", "popup": "1"}
-        return _with_query(STEP_UP_POPUP_PATH, query)
+        return with_query(STEP_UP_POPUP_PATH, query)
     if ok:
         return STEP_UP_DONE_PATH
-    return _with_query(STEP_UP_FAILED_PATH, {"reason": reason or "failed"})
+    return with_query(STEP_UP_FAILED_PATH, {"reason": reason or "failed"})
 
 
 @router.get("/oidc/login", dependencies=[Depends(auth_rate_limit)])
@@ -599,6 +598,10 @@ async def oidc_login(
     ``?app=<name>&challenge=<S256>`` is a sign-in the mobile app opened in the
     phone's browser: it ends on that app's configured address with a one-time
     code instead of cookies (``core.auth.app_sign_in``).
+
+    At an IdP that offers the account choice (Oracle) all of these but a
+    re-authentication first ask it silently who is signed in there, and go on
+    in ``router.account.account_choice``.
 
     Every sign-in is bound to this browser (login-CSRF defence): a random binding
     goes in an httpOnly cookie, its hash with the flow. A browser that already
@@ -673,9 +676,11 @@ async def oidc_callback(
 
     On any failure we redirect back to the login screen with an ``sso`` reason
     query rather than leaking an error page — no session cookies are set. The
-    browser's sign-in binding is spent either way: its cookie is cleared."""
+    browser's sign-in binding is spent either way: its cookie is cleared. Only a
+    sign-in that goes on with another step (the account choice) keeps it."""
     response = await _complete_oidc_callback(request, db)
-    clear_oidc_binding_cookie(response)
+    if not isinstance(response, NextStep):
+        clear_oidc_binding_cookie(response)
     return response
 
 
@@ -700,7 +705,7 @@ async def _complete_oidc_callback(request: Request, db: AsyncSession) -> Redirec
 
     def _deny(reason: str) -> RedirectResponse:
         if app_login is not None:
-            return _app_landing(app_login, {"error": reason})
+            return app_landing(app_login, {"error": reason})
         if reauth_purpose is not None:
             return RedirectResponse(
                 _step_up_landing(reauth_purpose, ok=False, reason=reason), status_code=status.HTTP_302_FOUND
@@ -709,7 +714,7 @@ async def _complete_oidc_callback(request: Request, db: AsyncSession) -> Redirec
             # A failed re-authentication leaves the existing session untouched, so
             # the user is still signed in: land back in the app, not on login.
             return RedirectResponse(
-                _with_query(settings.identity.post_login_redirect, {"reauth": "failed", "reason": reason}),
+                with_query(settings.identity.post_login_redirect, {"reauth": "failed", "reason": reason}),
                 status_code=status.HTTP_302_FOUND,
             )
         query = {"sso": reason}
@@ -730,7 +735,7 @@ async def _complete_oidc_callback(request: Request, db: AsyncSession) -> Redirec
         )
         if await is_link_flow(request.query_params.get("state")):
             # The person is still signed in: say so in the app, not on the login page.
-            return _link_landing("failed", "failed")
+            return link_landing("failed", "failed")
         return _deny("failed")
 
     try:
@@ -741,7 +746,7 @@ async def _complete_oidc_callback(request: Request, db: AsyncSession) -> Redirec
             "sign_in_link_rejected", "A sign-in method could not be linked",
             failure_reason="link_rejected", reason=str(exc)[:160],
         )
-        return _link_landing("failed", "denied" if exc.denied else "failed")
+        return link_landing("failed", "denied" if exc.denied else "failed")
     except IdentityAccessDeniedError:
         # Authenticated fine, but not authorized (not in an allowed group) — a
         # deliberate access decision, not a transient failure.
@@ -753,6 +758,18 @@ async def _complete_oidc_callback(request: Request, db: AsyncSession) -> Redirec
             failure_reason="oidc_callback_rejected", reason=str(exc)[:160],
         )
         return _deny("failed")
+
+    if isinstance(completed, SilentAnswer):
+        return await after_silent_step(
+            request,
+            completed,
+            SignInIntent(
+                provider=completed.provider,
+                park=park_previous,
+                link_user_id=completed.link_user_id,
+                app_login=app_login,
+            ),
+        )
 
     identity = completed.identity
     if completed.link_user_id is not None:
@@ -806,7 +823,7 @@ async def _complete_oidc_callback(request: Request, db: AsyncSession) -> Redirec
             return _deny("failed")
         logger.info("oidc_app_login_ready", "Sign-in done in the browser, handing it to the app",
                     new_account=is_new_account)
-        return _app_landing(app_login, {"code": code})
+        return app_landing(app_login, {"code": code})
 
     # Honour "add another account" (read above) so the session already in the
     # browser is parked instead of replaced. The shared finaliser owns the
@@ -817,7 +834,7 @@ async def _complete_oidc_callback(request: Request, db: AsyncSession) -> Redirec
         target = _step_up_landing(reauth_purpose, ok=True)
     elif reauth_user_id is not None:
         # The SPA reopens the action that asked for the re-authentication.
-        target = _with_query(target, {"reauth": "done"})
+        target = with_query(target, {"reauth": "done"})
     elif is_new_account and not park_previous:
         # A brand-new account opens on the welcome. Fixed config, never from the
         # request. An added (parked) account keeps the usual landing.
@@ -849,31 +866,6 @@ async def _complete_oidc_callback(request: Request, db: AsyncSession) -> Redirec
     return redirect
 
 
-def _app_landing(app_login: AppLogin, query: dict) -> RedirectResponse:
-    """Open the app that started the sign-in, on its configured address, with a code or an error.
-
-    The app is unknown only if its entry was removed while the person was
-    signing in; then the browser is left on our own login page.
-    """
-    address = settings.identity.app_returns.get(app_login.app)
-    if address is None:
-        return RedirectResponse(settings.identity.login_error_redirect, status_code=status.HTTP_302_FOUND)
-    # deepcode ignore OR: an address of APP_SIGN_IN_RETURNS, never one from the request
-    return RedirectResponse(
-        _with_query(address, query), status_code=status.HTTP_302_FOUND, headers={"Cache-Control": "no-store"}
-    )
-
-
-def _link_landing(outcome: str, reason: str | None = None) -> RedirectResponse:
-    """Back into the app after a link (Settings → Security picks up ``?link=``).
-
-    The person is still signed in either way: a link never touches the session.
-    ``reason`` is one of the callback's fixed codes, never input.
-    """
-    query = {"link": "done"} if outcome == "done" else {"link": "failed", "reason": reason or "failed"}
-    return RedirectResponse(_with_query(settings.identity.post_login_redirect, query), status_code=status.HTTP_302_FOUND)
-
-
 async def _finish_link(request: Request, db: AsyncSession, completed: CompletedLogin) -> RedirectResponse:
     """Add the verified identity to the account that started the link.
 
@@ -884,9 +876,9 @@ async def _finish_link(request: Request, db: AsyncSession, completed: CompletedL
     try:
         current = await require_session(request)
     except HTTPException:
-        return _link_landing("failed", "mismatch")
+        return link_landing("failed", "mismatch")
     if current.user_id != completed.link_user_id:
         logger.warning("sign_in_link_mismatch", "A link finished in another account's session", failure_reason="link_mismatch")
-        return _link_landing("failed", "mismatch")
+        return link_landing("failed", "mismatch")
     outcome = await sign_in_methods.complete_link(db, current.user_id, completed.identity, completed.provider)
-    return _link_landing("done") if outcome == "done" else _link_landing("failed", outcome)
+    return link_landing("done") if outcome == "done" else link_landing("failed", outcome)

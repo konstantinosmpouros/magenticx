@@ -30,6 +30,7 @@
       "denied": "Esta conta Microsoft não tem autorização para acessar o magenticX. Contate um administrador para solicitar acesso.",
       "conflict": "Esta conta Microsoft corresponde a uma conta existente que ainda não foi vinculada. Contate um administrador.",
       "disabled": "Sua conta está desativada. Contate um administrador.",
+      "open_session": "Há uma sessão aberta no seu provedor de login que não podemos encerrar daqui. Saia por lá primeiro e tente novamente.",
       "unknown": "Não foi possível concluir o login."
     },
     "deletion": {
@@ -58,6 +59,14 @@
     "subtitleAddNeutral": "Escolha a conta que deseja adicionar. Você continuará conectado a esta.",
     "secureNeutral": "Login único seguro pela sua organização",
     "ssoTitleNeutral": "Login",
+    "accountChoice": {
+      "title": "Com qual conta {{label}} você quer entrar?",
+      "body": "Já existe uma sessão {{label}} aberta neste navegador.",
+      "current": "Continuar com a conta atual",
+      "open": "Sessão aberta",
+      "other": "Outra conta",
+      "otherBody": "Você sai da {{label}} e informa usuário e senha."
+    },
     "ssoNeutral": {
       "failed": "O login não foi concluído. Tente novamente.",
       "denied": "Esta conta não tem autorização para acessar o magenticX. Contate um administrador para solicitar acesso.",

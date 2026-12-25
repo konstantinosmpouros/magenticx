@@ -1,4 +1,5 @@
 from router.account.auth import router as auth_router
+from router.account.account_choice import router as account_choice_router
 from router.account.app_sign_in import router as app_sign_in_router
 from router.account.devices import router as devices_router
 from router.account.sign_in_methods import router as sign_in_methods_router
@@ -40,6 +41,7 @@ from router.internal.credentials import router as internal_credentials_router
 from router.internal.memory import router as internal_memory_router
 
 __all__ = [
+    "account_choice_router",
     "app_sign_in_router",
     "agent_tools_router",
     "attachments_router",

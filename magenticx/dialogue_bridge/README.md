@@ -198,6 +198,7 @@ State-changing requests require CSRF validation unless the client is using beare
 | `/v1/auth/config` | `GET` | public sign-in configuration for the login page, incl. `providers` (one per button) |
 | `/v1/auth/oidc/login` | `GET` | start a sign-in (302 to the IdP; `?provider=<id>` picks one, `?park=true` adds an account, `?reauth=true` re-authenticates) |
 | `/v1/auth/oidc/callback` | `GET` | finish a sign-in and set the session cookies — or finish a link (`/?link=…`, session untouched) |
+| `/v1/auth/oidc/choice`, `/v1/auth/oidc/choice/continue`, `/v1/auth/oidc/signed-out` | `GET` | "Which account?" when one is already open at the IdP (Oracle): the question, its answer, and the way back from the IdP's sign-out |
 | `/v1/auth/identities` | `GET` | the account's sign-in methods (primary + linked) and what it can still link |
 | `/v1/auth/identities/link` | `POST` | start linking another configured IdP → `{url}` (CSRF, rate-limited) |
 | `/v1/auth/identities/{id}` | `DELETE` | remove a linked sign-in method (CSRF, rate-limited; the primary is not removable) |

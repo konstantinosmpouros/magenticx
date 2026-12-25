@@ -59,6 +59,19 @@ class AuthIdentity:
 
 
 @dataclass(frozen=True)
+class OpenSession:
+    """The session a browser already has at the IdP, read without showing the person anything.
+
+    ``allowed`` is whether this identity may sign in here. ``id_token`` is only
+    the hint the IdP's sign-out needs: used at once, never stored.
+    """
+
+    identity: AuthIdentity
+    id_token: str = field(repr=False)
+    allowed: bool = True
+
+
+@dataclass(frozen=True)
 class AuthorizationRequest:
     """Where to send the browser, and the opaque flow to keep until the callback.
 
@@ -80,6 +93,10 @@ class IdentityProvider(Protocol):
     #: The issuer this IdP's identities carry — how an account's recorded
     #: issuer is mapped back to the IdP that signs it in again.
     issuer: str
+    #: Whether a sign-in first looks for an open session at the IdP and asks which
+    #: account to use (``core.auth.account_choice``). Such an IdP also implements
+    #: ``open_session`` and ``sign_out_url`` and takes ``silent=True`` below.
+    offers_account_choice: bool
 
     async def authorization_request(self, redirect_uri: str, *, force_login: bool) -> AuthorizationRequest:
         """Build the authorization request; ``force_login`` asks for fresh credentials."""

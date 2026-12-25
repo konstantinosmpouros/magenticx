@@ -30,6 +30,8 @@ class EntraProvider:
     """Microsoft Entra ID as the identity provider."""
 
     name = "entra"
+    #: Microsoft asks which account itself (``prompt=select_account``).
+    offers_account_choice = False
 
     def __init__(self, cfg: EntraSettings) -> None:
         if not cfg.enabled:

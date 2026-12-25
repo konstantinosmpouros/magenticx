@@ -618,8 +618,15 @@ class OidcSettings(BaseSettings):
     # for something else: the Oracle Cloud console shares our app's domain, so
     # without this the button signs in whoever has the console open.
     always_ask_login: bool = Field(False, validation_alias="OIDC_ALWAYS_ASK_LOGIN")
+    # Where the IdP sends the browser back after it signed the person out there,
+    # registered verbatim at the IdP (``…/api/v1/auth/oidc/signed-out``). Setting it
+    # turns the account choice on: a sign-in first looks for an open session at the
+    # IdP and, when there is one, asks whether to use that account or another
+    # (``core.auth.account_choice``). For an IdP that has no account picker of its
+    # own and refuses another person's password while a session is open (Oracle).
+    post_logout_redirect_uri: str | None = Field(None, validation_alias="OIDC_POST_LOGOUT_REDIRECT_URI")
 
-    @field_validator("brand", "discovery_url", "allowed_emails_raw", mode="before")
+    @field_validator("brand", "discovery_url", "allowed_emails_raw", "post_logout_redirect_uri", mode="before")
     @classmethod
     def _blank_is_none(cls, value: object) -> object:
         # An empty OIDC_*= (the compose passes it through) means "not set".
@@ -640,6 +647,14 @@ class OidcSettings(BaseSettings):
     def _discovery_url_is_https(cls, value: str | None) -> str | None:
         if value is not None and not value.startswith("https://"):
             raise ValueError("OIDC_DISCOVERY_URL must be an https:// URL.")
+        return value
+
+    @field_validator("post_logout_redirect_uri", mode="after")
+    @classmethod
+    def _post_logout_uri_is_absolute(cls, value: str | None) -> str | None:
+        # http too: localhost in development, like the callback URL.
+        if value is not None and not value.startswith(("https://", "http://")):
+            raise ValueError("OIDC_POST_LOGOUT_REDIRECT_URI must be an absolute URL.")
         return value
 
     @field_validator("allowed_emails_raw", mode="after")
@@ -716,6 +731,7 @@ _OIDC_ENV_SUFFIXES = {
     "allowed_emails_raw": "ALLOWED_EMAILS",
     "reauth_prompt": "REAUTH_PROMPT",
     "always_ask_login": "ALWAYS_ASK_LOGIN",
+    "post_logout_redirect_uri": "POST_LOGOUT_REDIRECT_URI",
     "access_by_idp": "ACCESS_BY_IDP",
 }
 #: A provider id: what ``IDENTITY_PROVIDERS`` lists, the env prefix of its

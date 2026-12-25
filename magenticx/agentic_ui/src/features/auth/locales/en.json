@@ -29,6 +29,7 @@
       "denied": "This Microsoft account isn't authorized to access magenticX. Contact an administrator to request access.",
       "conflict": "This Microsoft account matches an existing account that hasn't been linked yet. Contact an administrator.",
       "disabled": "Your account is disabled. Contact an administrator.",
+      "open_session": "There is an open session at your sign-in provider that we can't close from here. Sign out there first, then try again.",
       "unknown": "Sign-in could not be completed."
     },
     "deletion": {
@@ -57,6 +58,14 @@
     "subtitleAddNeutral": "Choose the account to add. You'll stay signed in to this one.",
     "secureNeutral": "Secure single sign-on through your organization",
     "ssoTitleNeutral": "Sign-in",
+    "accountChoice": {
+      "title": "Which {{label}} account would you like to use?",
+      "body": "There is already an open {{label}} session in this browser.",
+      "current": "Continue with the current account",
+      "open": "Open session",
+      "other": "Another account",
+      "otherBody": "You sign out of {{label}} and enter a username and password."
+    },
     "ssoNeutral": {
       "failed": "Sign-in did not complete. Please try again.",
       "denied": "This account isn't authorized to access magenticX. Contact an administrator to request access.",

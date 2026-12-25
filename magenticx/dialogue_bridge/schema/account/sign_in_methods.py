@@ -36,6 +36,23 @@ class SignInProviderOut(BaseModel):
     brand: Optional[ProviderBrandOut] = None
 
 
+class AccountChoiceOut(BaseModel):
+    """``GET /v1/auth/oidc/choice``: the account that is open at the provider, for "this one, or another?".
+
+    ``name`` and ``email`` are null when the provider would not say who it is.
+    ``startedHere`` is false when the sign-in began elsewhere (the mobile app, a link
+    from Settings), so closing the question has to lead back there.
+    """
+
+    model_config = ConfigDict(populate_by_name=True, serialize_by_alias=True)
+
+    label: str
+    brand: Optional[ProviderBrandOut] = None
+    name: Optional[str] = None
+    email: Optional[str] = None
+    started_here: bool = Field(alias="startedHere")
+
+
 class SignInMethodOut(BaseModel):
     """One way into the account."""
 

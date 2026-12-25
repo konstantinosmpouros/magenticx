@@ -7,6 +7,7 @@
 export type {
   AccountList,
   AccountSummary,
+  AccountChoice,
   AuthConfig,
   DeviceSession,
   DeviceSessions,

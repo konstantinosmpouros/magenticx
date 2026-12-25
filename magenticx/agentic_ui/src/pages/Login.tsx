@@ -22,8 +22,10 @@ import { useFormatters } from "@/shared/hooks/useFormatters";
 import { PRODUCT_NAME } from "@/shared/lib/consts";
 import { readDeletionNotice } from "@/features/settings/lib/accountDeletion";
 import LanguageDialog from "@/features/settings/components/LanguageDialog";
+import { AccountChoiceDialog } from "@/features/auth/components/AccountChoiceDialog";
 import { LoginSky } from "@/features/auth/components/LoginSky";
 import { SignInButton } from "@/features/auth/components/SignInButton";
+import { useAccountChoice } from "@/features/auth/hooks/useAccountChoice";
 import { useSignInOptions } from "@/features/auth/hooks/useSignInOptions";
 import {
   microsoftOnly,
@@ -37,9 +39,11 @@ import { useWelcomeStore } from "@/shared/stores/welcomeStore";
 // under `login.sso` in the auth catalogue. `conflict`: a first sign-in whose
 // username or email already belongs to another account. Accounts are matched
 // by the provider's account id only, never by email, so it needs an administrator
-// rather than a retry. Anything else reads as `unknown`. The first three name
-// Microsoft; `login.ssoNeutral` words them without it for the other providers.
-const SSO_REASONS = ["failed", "denied", "conflict", "disabled"] as const;
+// rather than a retry. `open_session`: "another account" was chosen, but the
+// provider would not end the session that is open there. Anything else reads as
+// `unknown`. The first three name Microsoft; `login.ssoNeutral` words them
+// without it for the other providers.
+const SSO_REASONS = ["failed", "denied", "conflict", "disabled", "open_session"] as const;
 type SsoReason = (typeof SSO_REASONS)[number] | "unknown";
 const NEUTRAL_SSO_REASONS: readonly SsoReason[] = ["failed", "denied", "conflict"];
 
@@ -115,6 +119,9 @@ type LoginProps = {
  * policy all happen at the provider; the bridge's callback mints the session
  * and lands the user back in the app.
  *
+ * A sign-in that found an account already open at the provider comes back to
+ * `/login?choice=<id>`: the page then asks which account to use, over the card.
+ *
  * It is always night here: the product's logo and a few lines on what it does
  * on one side (stacked above on narrow screens), light on the sky in every
  * theme, and the sign-in card, night-tinted glass rimmed and lit in the
@@ -152,6 +159,9 @@ export default function Login({ decorative = false }: LoginProps = {}) {
   useEffect(() => {
     reduceMotionRef.current = reduceMotion;
   }, [reduceMotion]);
+  // An account is already open at the provider: ask which one to use.
+  const accountChoice = useAccountChoice(!decorative);
+  const askingAccount = accountChoice.asking;
   // The sign-in buttons; null until the bridge has said which providers it runs.
   const { options: signInChoices } = useSignInOptions();
   // Name Microsoft in the texts only once it is known to be the only provider.
@@ -246,6 +256,11 @@ export default function Login({ decorative = false }: LoginProps = {}) {
       // the user straight back to the app instead of letting them add one.
       return;
     }
+    if (askingAccount) {
+      // The question comes first. A link from Settings asks it here too, with its
+      // session alive: restoring that one would leave before the answer.
+      return;
+    }
     const controller = new AbortController();
     let dissolveTimer = 0;
     const run = async () => {
@@ -317,7 +332,7 @@ export default function Login({ decorative = false }: LoginProps = {}) {
       controller.abort();
       window.clearTimeout(dissolveTimer);
     };
-  }, [navigate, addAccountMode, decorative, welcomeHint]);
+  }, [navigate, addAccountMode, askingAccount, decorative, welcomeHint]);
 
   const handleSignIn = (option: SignInOption) => {
     if (redirecting) return;
@@ -610,6 +625,13 @@ export default function Login({ decorative = false }: LoginProps = {}) {
       {decorative ? null : (
         <LanguageDialog open={languageOpen} onClose={() => setLanguageOpen(false)} userId={null} />
       )}
+      {accountChoice.choice ? (
+        <AccountChoiceDialog
+          choice={accountChoice.choice}
+          answered={accountChoice.answered}
+          onAnswer={accountChoice.answer}
+        />
+      ) : null}
     </div>
   );
 }

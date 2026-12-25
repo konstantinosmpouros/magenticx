@@ -52,7 +52,10 @@ one, `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` ([connectors.md](../../docs/flo
 2. **OAuth configuration** → *Configure this application as a client now*: grant types
    **Authorization code** and **Refresh token**, redirect URLs the URI above and
    `https://agents.magenticx.com/api/v1/auth/oidc/callback`, tick **Allow non-HTTPS URLs**
-   (for localhost). Submit, then **Actions → Activate**.
+   (for localhost). As **post-logout redirect URLs** add
+   `http://localhost:8050/api/v1/auth/oidc/signed-out` and
+   `https://agents.magenticx.com/api/v1/auth/oidc/signed-out`: without them "Another account" ends
+   on an Oracle error page. Submit, then **Actions → Activate**.
 3. The domain → **Settings → Domain settings** → tick **Configure client access** (*Access signing
    certificate*): without it the domain's public keys need a login and no token can be verified.
 4. The app → **Edit application** → tick **Enforce grants as authorization**, then
@@ -64,6 +67,8 @@ one, `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` ([connectors.md](../../docs/flo
    OIDC_ORACLE_DOMAIN_URL=https://idcs-<id>.identity.oraclecloud.com
    OIDC_ORACLE_CLIENT_ID=<client id>
    OIDC_ORACLE_CLIENT_SECRET=<client secret>
+   # Asks "Which account?" when one is already open at Oracle. Registered in step 2.
+   OIDC_ORACLE_POST_LOGOUT_REDIRECT_URI=http://localhost:8050/api/v1/auth/oidc/signed-out
    IDENTITY_PROVIDERS=entra,oracle
    ```
 

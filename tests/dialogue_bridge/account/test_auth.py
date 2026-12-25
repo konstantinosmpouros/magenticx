@@ -373,7 +373,7 @@ async def test_a_callback_from_a_browser_that_did_not_start_the_sign_in_is_refus
     # the state is real and unused, but the victim's browser has no binding.
     await oidc_module_for_tests._redis.set(
         f"{oidc_module_for_tests._BIND_KEY_PREFIX}attacker-state",
-        oidc_module_for_tests._binding_digest("a" * 43),
+        oidc_module_for_tests.binding_digest("a" * 43),
     )
     redeemed = []
 
