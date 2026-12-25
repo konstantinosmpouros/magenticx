@@ -40,6 +40,17 @@ describe("the end of a mobile sign-in, in the browser", () => {
     expect(window.location.search).toBe("");
   });
 
+  it("lets the store's app take the address, under every key Google signs it with", () => {
+    const [entry, ...others] = JSON.parse(readFileSync(join(PUBLIC, ".well-known/assetlinks.json"), "utf8"));
+    expect(others).toEqual([]);
+    expect(entry.relation).toEqual(["delegate_permission/common.handle_all_urls"]);
+    expect(entry.target).toMatchObject({ namespace: "android_app", package_name: "com.magenticx.app" });
+    expect(entry.target.sha256_cert_fingerprints).toHaveLength(3);
+    for (const print of entry.target.sha256_cert_fingerprints) {
+      expect(print).toMatch(/^([0-9A-F]{2}:){31}[0-9A-F]{2}$/);
+    }
+  });
+
   it("has nothing to open on a computer, or without a sign-in behind it", () => {
     expect(open("/app/sign-in?code=one-time", "Mozilla/5.0 (Windows NT 10.0)").hidden).toBe(true);
     expect(open("/app/sign-in").hidden).toBe(true);

@@ -1,0 +1,16 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.magenticx.app",
+      "sha256_cert_fingerprints": [
+        "D4:5D:D7:87:DD:19:21:5A:05:13:D7:2F:F8:EF:94:53:B4:7F:BE:61:B4:47:BD:E8:06:7F:B3:4C:AA:3A:E2:AB",
+        "14:BF:EB:7B:46:F8:FC:31:6F:90:2C:F7:C3:F7:84:32:21:1A:74:19:ED:6B:B3:97:5F:23:35:BE:C4:5A:F1:76",
+        "C2:9C:A1:7F:BF:58:5B:45:5D:E2:69:5C:54:E0:D9:E8:55:3B:3B:30:D2:AB:8B:93:5E:65:54:E1:27:D1:57:74"
+      ]
+    }
+  }
+]
