@@ -345,7 +345,7 @@ services:
 
   dialogue_bridge: # 8002
     container_name: dialogue_bridge
-    image: ghcr.io/konstantinosmpouros/magenticx_dialogue_bridge:v2.21.33
+    image: ghcr.io/konstantinosmpouros/magenticx_dialogue_bridge:v2.21.34
     entrypoint: ["/bin/sh", "/app/tls/entrypoint-tls.sh"]
     # --timeout-graceful-shutdown: on SIGTERM uvicorn otherwise waits for every
     # open stream (SSE run streams can last minutes) before it runs the app's
@@ -384,6 +384,9 @@ services:
       - ENTRA_ALLOWED_GROUP_IDS=47e15454-9ad3-45e7-aa02-2241b51f6238
       # Sign-in buttons, in this order (plan 55): Microsoft Entra, then Oracle.
       - IDENTITY_PROVIDERS=entra,oracle
+      # Where a sign-in goes back to the mobile app: the app of Google Play alone,
+      # which agentic_ui names in /.well-known/assetlinks.json.
+      - APP_SIGN_IN_RETURNS=app=https://agents.magenticx.com/app/sign-in
       # Oracle: the OCI Identity Domain "Default" (Free), app "mAgenticX". Every
       # domain names the one global issuer and serves discovery on its own host.
       # Oracle itself decides who may sign in: it issues tokens only to the users
@@ -551,7 +554,7 @@ services:
 
   agentic_ui: # 8050
     container_name: agentic_ui
-    image: ghcr.io/konstantinosmpouros/magenticx_agentic_ui:v1.3.65
+    image: ghcr.io/konstantinosmpouros/magenticx_agentic_ui:v1.3.66
     entrypoint: ["/usr/local/bin/load-secrets-and-exec.sh", "/bin/sh", "/etc/nginx/tls/entrypoint-nginx-tls.sh"]
     command: ["nginx", "-g", "daemon off;"]
     security_opt:
