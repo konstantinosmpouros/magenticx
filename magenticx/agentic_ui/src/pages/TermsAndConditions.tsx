@@ -1,6 +1,6 @@
 import { ScrollText } from "lucide-react";
 
-import { LegalPage, type LegalSection } from "@/shared/ui/legal-page";
+import { LegalContactLink, LegalPage, type LegalSection } from "@/shared/ui/legal-page";
 
 const sections: LegalSection[] = [
   {
@@ -62,7 +62,7 @@ export default function TermsAndConditions() {
         <>
           Questions about these Terms? Contact us through the{" "}
           <span className="font-semibold text-foreground">Support</span> section in the Help tab of
-          your profile settings.
+          your profile settings, or at <LegalContactLink />.
         </>
       }
     />

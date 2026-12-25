@@ -17,9 +17,26 @@ import { cn } from "@/shared/lib/utils";
 
 const ease: [number, number, number, number] = [0.22, 1, 0.36, 1];
 
+/** The public address for questions about privacy, terms and accounts. Google Play shows the same one. */
+const CONTACT_EMAIL = "kostasbouros@hotmail.gr";
+
+/** The contact address as a link, for the footers of the legal pages. */
+export function LegalContactLink() {
+  return (
+    <a
+      href={`mailto:${CONTACT_EMAIL}`}
+      className="font-semibold text-foreground underline underline-offset-2 focus-ring"
+    >
+      {CONTACT_EMAIL}
+    </a>
+  );
+}
+
 export type LegalSection = {
   title: string;
   body: string;
+  /** Optional numbered steps under the text, for a page that says how to do something. */
+  steps?: string[];
   /** An optional table under the text, e.g. the Cookie Policy's list of cookies. */
   table?: { columns: string[]; rows: string[][] };
 };
@@ -186,6 +203,15 @@ export function LegalPage({
                     <div className="min-w-0 flex-1">
                       <h2 className="text-base font-semibold text-foreground">{section.title}</h2>
                       <p className="mt-3 text-sm leading-7 text-muted-foreground">{section.body}</p>
+                      {section.steps ? (
+                        <ol className="mt-4 list-decimal space-y-2.5 pl-5 text-sm leading-6 text-foreground marker:font-semibold marker:text-primary">
+                          {section.steps.map((step) => (
+                            <li key={step} className="pl-1.5">
+                              {step}
+                            </li>
+                          ))}
+                        </ol>
+                      ) : null}
                       {section.table ? (
                         // Scrolls sideways on a phone rather than squeezing the columns.
                         <div className="mt-4 overflow-x-auto rounded-xl border border-border/60">

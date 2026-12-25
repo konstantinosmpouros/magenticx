@@ -23,6 +23,7 @@ export const loadSharedConversationPage = () => import("@/pages/SharedConvPage")
 export const loadTermsAndConditions = () => import("@/pages/TermsAndConditions");
 export const loadPrivacyPolicy = () => import("@/pages/PrivacyPolicy");
 export const loadCookiePolicy = () => import("@/pages/CookiePolicy");
+export const loadDeleteAccount = () => import("@/pages/DeleteAccount");
 export const loadNotFound = () => import("@/pages/NotFound");
 export const loadProfilePanel = () => import("@/features/settings/components/ProfilePanel");
 export const loadAttachmentPreviewPanel = () =>

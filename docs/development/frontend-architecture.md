@@ -54,7 +54,7 @@ src/
     ArtifactsView.tsx        #   "/artifacts" — every file of the user's, across conversations (plan 44)
     PluginsView.tsx          #   "/plugins", "/plugins/mcp/:serverId", "/plugins/skill/:skillId" — kind tabs, `?show=` filter (plans 39, 51)
     Login.tsx  SharedConvPage.tsx
-    TermsAndConditions.tsx  PrivacyPolicy.tsx  CookiePolicy.tsx
+    TermsAndConditions.tsx  PrivacyPolicy.tsx  CookiePolicy.tsx  DeleteAccount.tsx
     NotFound.tsx  ErrorPage.tsx
 
   features/                  # one folder per feature; owns components/ hooks/ handlers/

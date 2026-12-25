@@ -15,6 +15,7 @@ export const I18N_RATCHET = ["src/**/*.{ts,tsx}"];
  */
 export const I18N_EXEMPT = [
   "src/pages/CookiePolicy.tsx",
+  "src/pages/DeleteAccount.tsx",
   "src/pages/PrivacyPolicy.tsx",
   "src/pages/TermsAndConditions.tsx",
 ];

@@ -1,6 +1,6 @@
 import { Cookie } from "lucide-react";
 
-import { LegalPage, type LegalSection } from "@/shared/ui/legal-page";
+import { LegalContactLink, LegalPage, type LegalSection } from "@/shared/ui/legal-page";
 
 /**
  * The Cookie Policy (`/cookies`), opened from the Help menu in a new tab. It
@@ -73,7 +73,7 @@ export default function CookiePolicy() {
         <>
           Questions about cookies or your data? Contact us through the{" "}
           <span className="font-semibold text-foreground">Support</span> section in the Help tab of
-          your profile settings.
+          your profile settings, or at <LegalContactLink />.
         </>
       }
     />

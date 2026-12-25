@@ -23,6 +23,7 @@ import {
   loadPluginsView,
   loadPrivacyPolicy,
   loadCookiePolicy,
+  loadDeleteAccount,
   loadSharedConversationPage,
   loadTermsAndConditions,
   loadWorkflowBuilderView,
@@ -66,6 +67,7 @@ const SharedConversationPage = lazy(loadSharedConversationPage);
 const TermsAndConditions = lazy(loadTermsAndConditions);
 const PrivacyPolicy = lazy(loadPrivacyPolicy);
 const CookiePolicy = lazy(loadCookiePolicy);
+const DeleteAccount = lazy(loadDeleteAccount);
 const NotFound = lazy(loadNotFound);
 
 // The stored theme as an explicit choice (theme-init.js has normally done this
@@ -96,7 +98,7 @@ const App = () => {
         <UiDirectionProvider>
         <TooltipProvider>
           <Toaster />
-          {/* Login, Share, Terms, Privacy and Not found wait here for their
+          {/* Login, Share, the legal pages and Not found wait here for their
               chunk; the shell's pages wait inside the shell (WorkspaceShell),
               so the sidebar stays up while one loads. */}
           <Suspense fallback={<PageFallback />}>
@@ -144,6 +146,7 @@ const App = () => {
                 <Route path="/terms" element={<TermsAndConditions />} />
                 <Route path="/privacy" element={<PrivacyPolicy />} />
                 <Route path="/cookies" element={<CookiePolicy />} />
+                <Route path="/delete-account" element={<DeleteAccount />} />
                 {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
                 <Route path="*" element={<NotFound />} />
               </Routes>
@@ -152,6 +155,7 @@ const App = () => {
                 <Route path="/terms" element={<TermsAndConditions />} />
                 <Route path="/privacy" element={<PrivacyPolicy />} />
                 <Route path="/cookies" element={<CookiePolicy />} />
+                <Route path="/delete-account" element={<DeleteAccount />} />
                 <Route
                   path="*"
                   element={

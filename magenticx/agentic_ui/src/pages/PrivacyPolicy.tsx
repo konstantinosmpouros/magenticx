@@ -1,6 +1,6 @@
 import { ShieldCheck } from "lucide-react";
 
-import { LegalPage, type LegalSection } from "@/shared/ui/legal-page";
+import { LegalContactLink, LegalPage, type LegalSection } from "@/shared/ui/legal-page";
 
 // What the platform really does, in plain words. Keep it in step with the code:
 // the data export (`engine/account/data_export`) lists what is stored, and the
@@ -52,7 +52,7 @@ const sections: LegalSection[] = [
   },
   {
     title: "Deleting Your Account",
-    body: "You can delete your account in Settings → Account. You are signed out everywhere, and for 14 days you can sign in again to cancel or to download your data. After that your conversations, files, agents, keys and settings are deleted permanently. The technical records described above expire within 30 days of the activity they describe.",
+    body: "You can delete your account in Settings → Account; the steps are on a page of their own (/delete-account). You are signed out everywhere, and for 14 days you can sign in again to cancel or to download your data. After that your conversations, files, agents, keys and settings are deleted permanently. The technical records described above expire within 30 days of the activity they describe.",
   },
   {
     title: "Cookies and Session Data",
@@ -64,7 +64,7 @@ const sections: LegalSection[] = [
   },
   {
     title: "Your Rights",
-    body: "You can see and correct your profile in Settings → Account, download a copy of your data in Settings → Data controls, and delete conversations or your whole account yourself. You may also ask us for access, correction, deletion, or to object to a use of your data, through the administrator who gave you access. If you believe your data is not handled properly, you may complain to your data protection authority.",
+    body: "You can see and correct your profile in Settings → Account, download a copy of your data in Settings → Data controls, and delete conversations or your whole account yourself. You may also ask us for access, correction, deletion, or to object to a use of your data, at the email address at the end of this page. If you believe your data is not handled properly, you may complain to your data protection authority.",
   },
   {
     title: "Changes to This Policy",
@@ -87,8 +87,7 @@ export default function PrivacyPolicy() {
       sections={sections}
       footer={
         <>
-          Privacy questions or data requests? Contact the administrator who gave you access to
-          magenticX.
+          Privacy questions or data requests? Write to <LegalContactLink />.
         </>
       }
     />
