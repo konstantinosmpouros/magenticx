@@ -1,9 +1,19 @@
 /**
- * Who there is to choose from: small furry ones, six shapes in sixteen coats. Each is a name, a shape and
+ * Who there is to choose from: small furry ones, nine shapes in sixteen coats. Each is a name, a shape and
  * a coat; the body is grown from these in code (body.ts, fur.ts), so there is no model file to fetch.
  * The colours are theirs (artwork), not the theme's.
  */
-export const SHAPES = ["pom", "drop", "mag", "petal", "pad", "peak"] as const;
+export const SHAPES = [
+  "cloud",
+  "heart",
+  "clover",
+  "tulip",
+  "drop",
+  "mag",
+  "petal",
+  "pad",
+  "peak",
+] as const;
 export type ShapeId = (typeof SHAPES)[number];
 
 /** The fur by the feet, in the middle and at the crown, and the light in the eyes. */
@@ -57,25 +67,25 @@ export const CHARACTERS = [
 export type CharacterId = (typeof CHARACTERS)[number];
 
 export const FLUFFS: Record<CharacterId, { shape: ShapeId; coat: keyof typeof COATS }> = {
-  auri: { shape: "pom", coat: "aurora" },
+  auri: { shape: "cloud", coat: "aurora" },
   lio: { shape: "drop", coat: "sun" },
   rodi: { shape: "mag", coat: "peach" },
   asti: { shape: "petal", coat: "rose" },
   gala: { shape: "pad", coat: "sky" },
   pino: { shape: "peak", coat: "mint" },
-  flam: { shape: "pom", coat: "coral" },
+  flam: { shape: "heart", coat: "coral" },
   neri: { shape: "drop", coat: "sky" },
   vio: { shape: "mag", coat: "violet" },
   dili: { shape: "petal", coat: "dusk" },
   petri: { shape: "pad", coat: "smoke" },
   chio: { shape: "peak", coat: "snow" },
-  moso: { shape: "pom", coat: "lime" },
+  moso: { shape: "clover", coat: "lime" },
   rozi: { shape: "drop", coat: "rose" },
   thal: { shape: "mag", coat: "teal" },
   menta: { shape: "petal", coat: "mint" },
   vissi: { shape: "pad", coat: "berry" },
   levi: { shape: "peak", coat: "violet" },
-  koko: { shape: "pom", coat: "cocoa" },
+  koko: { shape: "tulip", coat: "cocoa" },
   nyx: { shape: "drop", coat: "ink" },
   kapno: { shape: "mag", coat: "smoke" },
   lina: { shape: "petal", coat: "sun" },

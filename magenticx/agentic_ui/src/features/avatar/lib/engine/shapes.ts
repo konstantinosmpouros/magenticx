@@ -1,5 +1,5 @@
 /**
- * The six silhouettes, as clay: distances to soft blended forms, and a surface found on them ray by ray.
+ * The nine silhouettes, as clay: distances to soft blended forms, and a surface found on them ray by ray.
  * The same forms as avatar-3d/src/fluffs.py, where their pictures are made. x is right, y up, z ahead.
  */
 import * as THREE from "three";
@@ -66,7 +66,32 @@ const slab: Form = (x, y, z) => {
 };
 
 const FORMS: Record<ShapeId, Form> = {
-  pom: join(0.05, egg(0, 0.47, 0.43, 0.41, 0.41), lick(0, 0.88)),
+  cloud: join(
+    0.07,
+    egg(0, 0.31, 0.36, 0.26, 0.36),
+    twin(egg(0.3, 0.34, 0.2, 0.21, 0.3)),
+    twin(egg(0.2, 0.62, 0.19, 0.19, 0.28)),
+    egg(0, 0.74, 0.19, 0.19, 0.28),
+    egg(0, 0.46, 0.34, 0.28, 0.41),
+  ),
+  heart: join(
+    0.07,
+    twin(egg(0.2, 0.65, 0.24, 0.25, 0.32)),
+    egg(0, 0.45, 0.37, 0.3, 0.36),
+    egg(0, 0.25, 0.31, 0.22, 0.33),
+  ),
+  clover: join(
+    0.09,
+    twin(egg(0.23, 0.67, 0.21, 0.21, 0.28)),
+    twin(egg(0.24, 0.26, 0.22, 0.21, 0.3)),
+    egg(0, 0.47, 0.36, 0.32, 0.41),
+  ),
+  tulip: join(
+    0.12,
+    egg(0, 0.41, 0.41, 0.36, 0.38),
+    rod([0, 0.7, 0.15], [0, 0.96, 0.05]),
+    twin(rod([0.24, 0.62, 0.14], [0.33, 0.87, 0.055])),
+  ),
   drop: join(
     0.16,
     egg(0, 0.43, 0.4, 0.37, 0.38),
@@ -108,13 +133,37 @@ export type Plan = {
   hat: { y: number; size: number; fold: boolean };
 };
 export const PLANS: Record<ShapeId, Plan> = {
-  pom: {
-    eyes: 0.53,
-    top: 0.97,
-    crown: { from: 0.86, side: 0 },
-    arm: { x: 0.36, y: 0.44 },
+  cloud: {
+    eyes: 0.47,
+    top: 0.94,
+    crown: { from: 0.72, side: 0 },
+    arm: { x: 0.38, y: 0.42 },
     arms: false,
-    hat: { y: 0.78, size: 0.6, fold: true },
+    hat: { y: 0.8, size: 0.44, fold: true },
+  },
+  heart: {
+    eyes: 0.53,
+    top: 0.91,
+    crown: { from: 0.72, side: 0.2 },
+    arm: { x: 0.36, y: 0.42 },
+    arms: false,
+    hat: { y: 0.9, size: 0.42, fold: false },
+  },
+  clover: {
+    eyes: 0.5,
+    top: 0.89,
+    crown: { from: 0.72, side: 0.22 },
+    arm: { x: 0.35, y: 0.45 },
+    arms: false,
+    hat: { y: 0.88, size: 0.42, fold: false },
+  },
+  tulip: {
+    eyes: 0.48,
+    top: 1.01,
+    crown: { from: 0.74, side: 0.28 },
+    arm: { x: 0.37, y: 0.4 },
+    arms: false,
+    hat: { y: 0.92, size: 0.38, fold: false },
   },
   drop: {
     eyes: 0.49,
