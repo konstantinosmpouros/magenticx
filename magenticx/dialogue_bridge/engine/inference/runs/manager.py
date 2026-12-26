@@ -8,9 +8,12 @@ legs to the agents service in :mod:`engine.inference.runs.legs`.
 
 import asyncio
 import time
+from collections.abc import Awaitable, Callable
 from copy import deepcopy
 from typing import Any
 from fastapi import HTTPException
+from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.ext.asyncio import AsyncSession
 from core.database import (
     ConversationTable,
     MessageTable,
@@ -53,6 +56,17 @@ from engine.notifications.produce import no_longer_waiting, notify_run_waiting
 from engine.inference.runs.run_request import build_request_config, plan_run_history
 
 logger = get_logger(__name__)
+
+
+async def _note_for_the_phone(run_id: str, write: Callable[[AsyncSession], Awaitable[None]]) -> None:
+    """Write what the phone should be told of a paused run. An extra: a failure is logged and the run goes on."""
+    try:
+        async with SessionLocal() as db:
+            await write(db)
+            await db.commit()
+    except (SQLAlchemyError, OSError):
+        logger.error("run_notification_failed", "Could not note a paused run for the phone", run_id=run_id,
+                     exc_info=True)
 
 
 class InferenceRunManager(RunLegs):
@@ -430,9 +444,9 @@ class InferenceRunManager(RunLegs):
                     paused_at = time.monotonic()
                     if not ready:
                         pauses += 1
-                        async with SessionLocal() as db:
-                            await notify_run_waiting(db, run_id, pause=pauses)
-                            await db.commit()
+                        await _note_for_the_phone(run_id, lambda db: notify_run_waiting(db, run_id, pause=pauses))
+                        # That write is an await: a decision may have come during it.
+                        ready = decision_queue.take_ready(runtime.pending_interrupt_ids, batch=batch)
                     while not ready:
                         resume_event.clear()
                         resume_waiter = asyncio.create_task(resume_event.wait())
@@ -458,10 +472,6 @@ class InferenceRunManager(RunLegs):
                             return
                         ready = decision_queue.take_ready(runtime.pending_interrupt_ids, batch=batch)
 
-                    async with SessionLocal() as db:
-                        await no_longer_waiting(db, "run", run_id)
-                        await db.commit()
-
                     # Resolve the identities we're now answering and kick off
                     # /resume — one leg for the whole batch.
                     resume_payloads = [payload for _token, payload in ready]
@@ -482,6 +492,7 @@ class InferenceRunManager(RunLegs):
                         if marker is not None:
                             markers.append(marker)
                     await self._publish_delta(run_id, run_meta, runtime, markers)
+                    await _note_for_the_phone(run_id, lambda db: no_longer_waiting(db, "run", run_id))
                     logger.info(
                         "inference_run_resume_dispatched",
                         "Dispatching resume to agents service",

@@ -21,6 +21,7 @@ from typing import Any
 import httpx
 import pytest
 import pytest_asyncio
+from sqlalchemy.exc import OperationalError
 
 import engine.inference.runs.state as run_state
 import engine.inference.runs.runtime as run_runtime
@@ -254,6 +255,38 @@ async def test_three_near_simultaneous_decisions_all_apply_in_the_order_the_run_
     assert fake_agents.legs == legs
     assert run.streaming_status == "completed"
     assert _resolved_ids(run) == list(IDS)
+
+
+async def test_a_decision_given_while_the_phone_is_being_told_is_not_lost(
+    seeded_run, fake_agents, session_factory, monkeypatch,
+):
+    # The notification is a database write between "paused" and the wait: a
+    # decision that came during it used to wake nobody, and the run hung.
+    async def answered_meanwhile(db, run_id, *, pause):
+        if pause == 1:
+            inference_run_manager.request_resume(run_id, _decision("int-helper-1"))
+
+    monkeypatch.setattr(run_manager, "notify_run_waiting", answered_meanwhile)
+    inference_run_manager.launch(seeded_run)
+    await _until(lambda: fake_agents.legs == [["int-helper-1"]])
+    for interrupt_id in ("int-helper-2", "int-helper-3"):
+        inference_run_manager.request_resume(seeded_run, _decision(interrupt_id))
+    assert (await _finished(seeded_run, session_factory)).streaming_status == "completed"
+
+
+async def test_a_notification_that_cannot_be_written_never_stops_the_run(
+    seeded_run, fake_agents, session_factory, monkeypatch,
+):
+    async def broken(*args, **kwargs):
+        raise OperationalError("insert", {}, Exception("the database went away"))
+
+    monkeypatch.setattr(run_manager, "notify_run_waiting", broken)
+    monkeypatch.setattr(run_manager, "no_longer_waiting", broken)
+    inference_run_manager.launch(seeded_run)
+    await _until(lambda: _paused_on_three(seeded_run))
+    for interrupt_id in IDS:
+        inference_run_manager.request_resume(seeded_run, _decision(interrupt_id))
+    assert (await _finished(seeded_run, session_factory)).streaming_status == "completed"
 
 
 @pytest.mark.parametrize("batch, legs", [
