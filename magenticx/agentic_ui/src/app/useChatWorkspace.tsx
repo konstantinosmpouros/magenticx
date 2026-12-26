@@ -65,6 +65,7 @@ import {
   useUISnapshotPersistence,
 } from "@/features/auth/hooks/useSessionEffects";
 import { useActiveRunBranchSnap } from "@/features/chat/hooks/useActiveRunBranchSnap";
+import { useScreenSync } from "@/features/chat/hooks/useScreenSync";
 import { useTaskBusySidebar } from "@/features/chat/hooks/useTaskBusySidebar";
 import { useConversationSources } from "@/features/chat/hooks/useConversationSources";
 import { useComposerCommandModes } from "@/features/chat/hooks/useComposerCommandModes";
@@ -108,7 +109,7 @@ import {
   pendingTimelineInterrupts,
   type BackgroundTasksContextValue,
 } from "@/features/inference";
-import { getAgents, getConversationDetail, getSuggestions, warmMcpSessions } from "@/shared/lib/api";
+import { getAgents, getSuggestions, warmMcpSessions } from "@/shared/lib/api";
 
 // The two conversation-body surfaces this hook renders via renderConversationBody.
 import ChatBody from "@/features/chat/components/ChatBody";
@@ -373,10 +374,24 @@ export function useChatWorkspace({
     [toast],
   );
 
+  // The open conversation when it is a stored one: a shared view
+  // (`shared:<token>`) and the unsaved new-chat shell have no tasks, no channel
+  // and nothing to re-read.
+  const storedConversationId =
+    currentConversation?.id && !currentConversation.id.startsWith("shared:")
+      ? currentConversation.id
+      : null;
+  const readConversationAgain = useScreenSync({
+    userId,
+    conversationId: storedConversationId,
+    setCurrentConversation,
+    setConversations,
+  });
+
   const {
     beginRun: beginInferenceRun,
     beginOrQueueRun,
-    attachRun,
+    startSettled,
     stopRun: stopInferenceRun,
     resumeRun: resumeInferenceRunHandler,
     isDecisionInFlight,
@@ -395,50 +410,30 @@ export function useChatWorkspace({
   });
 
   /**
-   * A run this client did not start (plan 41): a wake-up reporting a
-   * background task's result, the queued message going out, a scheduled run.
-   * Attach to it like a run the client started; and since its parent row (the
-   * notice row, or the queued message) was written by the bridge, re-read the
-   * conversation when that row is not here yet, or the reply has no parent to
-   * hang from.
+   * A run the conversation channel announced, whoever started it (this screen,
+   * another of the user's devices, a wake-up, the queue, a schedule). When its
+   * answer's row is not here, this screen lacks it: read the conversation again.
+   * That brings the messages and the active run, which `useInferenceRuns` then
+   * follows and `useActiveRunBranchSnap` shows.
    */
-  const handleBackgroundRunStarted = useCallback(
-    (run: InferenceRun) => {
-      attachRun(run);
+  const handleRunStarted = useCallback(
+    async (run: InferenceRun) => {
+      await startSettled();
       const open = useWorkspaceStore.getState().currentConversation;
-      if (!userId || !open || open.id !== run.conversationId) return;
-      const parentKnown =
-        !run.parentMessageId ||
-        (open.messages ?? []).some((message) => message.id === run.parentMessageId);
-      if (parentKnown) return;
-      void getConversationDetail(userId, run.conversationId)
-        .then((detail) => {
-          setCurrentConversation((prev) => {
-            if (!prev || prev.id !== detail.id) return prev;
-            const stored = new Set(detail.messages.map((message) => message.id));
-            // Keep rows only this client holds (an optimistic echo) after the
-            // stored ones; the run's own fields stay as the live run set them.
-            const localOnly = (prev.messages ?? []).filter((message) => !stored.has(message.id));
-            return { ...prev, title: detail.title, messages: [...detail.messages, ...localOnly] };
-          });
-        })
-        .catch((error: unknown) => {
-          if (import.meta.env.DEV) console.warn("Failed to re-read the conversation:", error);
-        });
+      if (open?.id !== run.conversationId) return;
+      if (!open.messages.some((message) => message.id === run.assistantMessageId)) {
+        readConversationAgain(true);
+      }
     },
-    [attachRun, setCurrentConversation, userId],
+    [readConversationAgain, startSettled],
   );
 
   // The background task tree and the composer queue of the open conversation.
-  // A shared view (`shared:<token>`) and the unsaved new-chat shell have none.
-  const taskConversationId =
-    currentConversation?.id && !currentConversation.id.startsWith("shared:")
-      ? currentConversation.id
-      : null;
   const backgroundTasks = useBackgroundTasks({
     userId,
-    conversationId: taskConversationId,
-    onRunStarted: handleBackgroundRunStarted,
+    conversationId: storedConversationId,
+    onRunStarted: handleRunStarted,
+    onChannelOpen: () => readConversationAgain(false),
     toast: toastWrapper,
   });
   const {
@@ -455,7 +450,7 @@ export function useChatWorkspace({
   } = backgroundTasks;
   const backgroundTasksContext = useMemo<BackgroundTasksContextValue | null>(
     () =>
-      taskConversationId
+      storedConversationId
         ? { tree: taskTree, openTaskId, openTask, viewTask, stopTask, resumeTask, isDecisionSent }
         : null,
     [
@@ -464,14 +459,14 @@ export function useChatWorkspace({
       openTaskId,
       resumeTask,
       stopTask,
-      taskConversationId,
+      storedConversationId,
       taskTree,
       viewTask,
     ],
   );
   // A message typed while the run streams is queued (plan 41 §3.6) — only in a
   // persisted conversation, the only kind that has a queue.
-  const canQueueSend = Boolean(taskConversationId);
+  const canQueueSend = Boolean(storedConversationId);
 
   const activeConversationRun = getRunForConversation(currentConversation?.id ?? null);
   const isCurrentConversationStreaming =
@@ -487,7 +482,7 @@ export function useChatWorkspace({
   );
   const citationSources = useConversationSources({
     userId,
-    conversationId: taskConversationId,
+    conversationId: storedConversationId,
     messages: activeMessages,
     liveTimeline: activeConversationRun?.timeline ?? null,
     runActive: isCurrentConversationStreaming,
@@ -537,7 +532,7 @@ export function useChatWorkspace({
     userId,
     conversations,
     setConversations,
-    currentConversationId: taskConversationId,
+    currentConversationId: storedConversationId,
     setCurrentConversation,
     taskTree,
   });

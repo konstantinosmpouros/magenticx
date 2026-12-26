@@ -87,6 +87,8 @@ export function useInferenceRuns({
   // not race React's async state updates.
   const runsRef = useRef<Record<string, InferenceRun>>({});
   const currentConversationIdRef = useRef<string | null | undefined>(currentConversationId);
+  // This screen's latest start, until its answer is taken in (`startSettled`).
+  const latestStartRef = useRef<Promise<unknown>>(Promise.resolve());
 
   useEffect(() => {
     currentConversationIdRef.current = currentConversationId;
@@ -561,9 +563,12 @@ export function useInferenceRuns({
       if (!userId) {
         throw new Error("Not authenticated.");
       }
-      const response = await startInference(userId, request);
-      adoptStartResponse(response);
-      return response;
+      const started = startInference(userId, request).then((response) => {
+        adoptStartResponse(response);
+        return response;
+      });
+      latestStartRef.current = started.catch(() => undefined);
+      return started;
     },
     [adoptStartResponse, userId],
   );
@@ -571,35 +576,29 @@ export function useInferenceRuns({
   /**
    * Send while the conversation may have a run going (plan 41 §3.6): the
    * bridge either starts the run (taken in exactly like `beginRun`) or holds
-   * the message as the conversation's one queued message.
+   * the message in the conversation's queue.
    */
   const beginOrQueueRun = useCallback(
     async (request: InferenceStartRequest): Promise<InferenceStartOutcome> => {
       if (!userId) {
         throw new Error("Not authenticated.");
       }
-      const outcome = await startInferenceOrQueue(userId, request);
-      if (!outcome.queued) adoptStartResponse(outcome.response);
-      return outcome;
+      const started = startInferenceOrQueue(userId, request).then((outcome) => {
+        if (!outcome.queued) adoptStartResponse(outcome.response);
+        return outcome;
+      });
+      latestStartRef.current = started.catch(() => undefined);
+      return started;
     },
     [adoptStartResponse, userId],
   );
 
   /**
-   * Follow a run this client did not start — a wake-up run reporting a
-   * background task's result, the queued message going out, a scheduled run —
-   * announced by the conversation channel's `run_started` frame. It is taken in
-   * exactly like a run the client started: its snapshot paints it, and the run
-   * socket follows it.
+   * Resolves once this screen's start on its way, if any, has been answered and
+   * its messages are in. The conversation channel announces this screen's own
+   * runs too, possibly before that answer.
    */
-  const attachRun = useCallback(
-    (run: InferenceRun) => {
-      if (!userId || !run.id || controllersRef.current[run.id]) return;
-      applyRunEvent({ type: "snapshot", run });
-      observeRun(run);
-    },
-    [applyRunEvent, observeRun, userId],
-  );
+  const startSettled = useCallback(() => latestStartRef.current, []);
 
   const stopRun = useCallback(
     async (runId?: string | null) => {
@@ -709,7 +708,7 @@ export function useInferenceRuns({
   return {
     beginRun,
     beginOrQueueRun,
-    attachRun,
+    startSettled,
     stopRun,
     resumeRun,
     isDecisionInFlight,

@@ -48,7 +48,8 @@ export function resetBranchEntryForTests(reload: boolean): void {
  * restore is covered: the detail can arrive before useInferenceRuns has
  * hydrated `runsByConversation`, so a later pass snaps once the run appears
  * (2 outranks 3 and 4, never 1). The once-per-run latch keeps the snap from
- * overriding the user's manual branch navigation.
+ * overriding the user's manual branch navigation. A run that starts after the
+ * entry, on this screen or on another device, always gets its own snap.
  */
 export function useActiveRunBranchSnap({
   currentConversation,
@@ -64,8 +65,10 @@ export function useActiveRunBranchSnap({
   const entryDoneRef = useRef(false);
   // This entry is the first conversation after a reload of the tab.
   const entryIsReloadRef = useRef(false);
-  // The entry's branch came from the reload: an active run must not move it.
-  const keepRestoredRef = useRef(false);
+  // The run already going when the entry's branch came from a reload or a link:
+  // it must not move that branch. A run that starts later does, or a message
+  // sent on another device would stay hidden here.
+  const heldRunIdRef = useRef<string | null>(null);
   // The previous conversation's selections, still in state for a render after
   // the switch: never remembered under the new conversation's id.
   const staleSelectionsRef = useRef<BranchSelections | null>(null);
@@ -77,7 +80,7 @@ export function useActiveRunBranchSnap({
       lastSnapConvIdRef.current = convId;
       snappedRunIdRef.current = null;
       entryDoneRef.current = false;
-      keepRestoredRef.current = false;
+      heldRunIdRef.current = null;
       staleSelectionsRef.current = branchSelections;
       entryIsReloadRef.current = Boolean(convId) && reloadRestorePending;
       if (convId) reloadRestorePending = false;
@@ -90,12 +93,13 @@ export function useActiveRunBranchSnap({
     const entering = !entryDoneRef.current && messages.length > 0;
     // What is in state now is about to be replaced by the entry's choice.
     if (entering) staleSelectionsRef.current = branchSelections;
+    const runAtEntry = activeConversationRun?.id ?? currentConversation.activeRunId ?? null;
 
     if (entering && deepLinkMessageId) {
       const linked = branchSelectionsForMessage(messages, deepLinkMessageId);
       if (linked) {
         entryDoneRef.current = true;
-        keepRestoredRef.current = true;
+        heldRunIdRef.current = runAtEntry;
         setBranchSelections(linked);
         return;
       }
@@ -105,15 +109,15 @@ export function useActiveRunBranchSnap({
       const stored = loadBranchSelections(convId);
       if (stored) {
         entryDoneRef.current = true;
-        keepRestoredRef.current = true;
+        heldRunIdRef.current = runAtEntry;
         setBranchSelections(reconcileBranchSelections(messages, stored));
         return;
       }
     }
 
     if (
-      !keepRestoredRef.current &&
       activeConversationRun &&
+      heldRunIdRef.current !== activeConversationRun.id &&
       snappedRunIdRef.current !== activeConversationRun.id
     ) {
       const derived = deriveBranchSelectionsForActiveRun(currentConversation);

@@ -99,7 +99,7 @@ export async function deleteQueuedMessage(
 
 /**
  * Follow the conversation channel until `signal` aborts: task tree changes,
- * runs this client did not start, and the queue. `onOpen` fires on every
+ * every run that starts, and the queue. `onOpen` fires on every
  * (re)connect — frames sent during a gap are not replayed, so the caller
  * re-reads the tree then.
  */

@@ -82,6 +82,20 @@ def build_path_to_message(messages: list[MessageTable], message_id: str) -> list
     return path
 
 
+def newest_message_below(messages: list[MessageTable], message_id: str) -> str:
+    """The end of the thread that continues from ``message_id``: its newest reply's
+    newest reply, and so on; the message itself when nothing follows it.
+
+    ``messages`` must be in the conversation's order (oldest first).
+    """
+    newest_child = {message.parent_message_id: message.id for message in messages}
+    seen = {message_id}
+    while (child := newest_child.get(message_id)) is not None and child not in seen:
+        seen.add(child)
+        message_id = child
+    return message_id
+
+
 def resolve_inference_message_path(
     messages: list[MessageTable],
     parent_message_id: str,

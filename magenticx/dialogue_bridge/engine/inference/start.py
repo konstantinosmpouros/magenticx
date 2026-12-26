@@ -33,7 +33,7 @@ from engine.conversations.conversations import (
     init_message,
     load_kept_uploads,
 )
-from engine.inference.history import resolve_inference_message_path
+from engine.inference.history import newest_message_below, resolve_inference_message_path
 from engine.inference.runs.payloads import _load_message, build_run_out_from_message
 from engine.inference.runs.records import create_inference_run_record
 from engine.inference.steering import carry_interjections
@@ -340,6 +340,19 @@ async def _append_user_message_start(
     user_id: str,
     payload: InferenceStartPayload,
 ) -> tuple[ConversationTable, str, AgentTable]:
+    """Add a ``send``'s user message at the end of the thread it was written in.
+
+    A screen sends from the last message it shows. When that message already
+    has replies, the screen was behind (another device continued the
+    conversation), so the message goes after the newest of them instead of
+    opening a branch nobody asked for. A branch the person chose to read is
+    kept: only what follows its own last message is looked at. Branching on
+    purpose is the ``edit`` and ``retry`` modes.
+
+    A follow-up to a hidden agent (a workflow draft, a research report) answers
+    that agent's own answer, so it stays under it when the conversation has gone
+    on with another agent.
+    """
     if not payload.conversationId:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="conversationId is required for send inference starts.")
     if not payload.parentMessageId:
@@ -351,7 +364,10 @@ async def _append_user_message_start(
     conversation = await validate_convId_full(user_id, payload.conversationId, db)
     _message_by_id(conversation.messages, payload.parentMessageId, detail="Parent message does not belong to this conversation.")
     resolve_inference_message_path(conversation.messages, payload.parentMessageId, payload.messagePath)
-    created = await init_message(db, conversation, message, parent_message_id=payload.parentMessageId)
+    parent_id = newest_message_below(conversation.messages, payload.parentMessageId)
+    if is_hidden_agent(agent) and _message_by_id(conversation.messages, parent_id).agent_id != agent.id:
+        parent_id = payload.parentMessageId
+    created = await init_message(db, conversation, message, parent_message_id=parent_id)
     _touch_conversation_from_user_message(conversation, message)
     await db.flush()
     db.expire(conversation, ["messages"])

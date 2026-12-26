@@ -353,12 +353,19 @@ describe("composer notices", () => {
 
 describe("useBackgroundTasks", () => {
   let channelFrame: (frame: ConversationChannelFrame) => void = () => {};
+  let channelOpened: () => void = () => {};
 
   beforeEach(() => {
     api.listConversationTasks.mockResolvedValue([task("root")]);
     api.connectConversationChannel.mockImplementation(
-      (_user: string, _conv: string, onFrame: (frame: ConversationChannelFrame) => void) => {
+      (
+        _user: string,
+        _conv: string,
+        onFrame: (frame: ConversationChannelFrame) => void,
+        options: { onOpen: () => void },
+      ) => {
         channelFrame = onFrame;
+        channelOpened = options.onOpen;
         return new Promise(() => {});
       },
     );
@@ -387,7 +394,22 @@ describe("useBackgroundTasks", () => {
     expect(result.current.tree.tasks.root.status).toBe("success");
   });
 
-  it("hands a run it did not start to onRunStarted, and a queued send's run clears the chip", async () => {
+  it("says when the channel opens, so the caller reads what was announced before", async () => {
+    const onChannelOpen = vi.fn();
+    renderHook(() =>
+      useBackgroundTasks({
+        userId: "u-1",
+        conversationId: CONV,
+        onRunStarted: vi.fn(),
+        onChannelOpen,
+        toast: vi.fn(),
+      }),
+    );
+    await act(async () => channelOpened());
+    expect(onChannelOpen).toHaveBeenCalledTimes(1);
+  });
+
+  it("hands an announced run to onRunStarted, and a queued send's run clears the chip", async () => {
     const { result, onRunStarted } = mount();
     await act(async () => {});
     act(() =>

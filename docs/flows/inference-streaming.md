@@ -660,9 +660,36 @@ The IndexedDB UI snapshot intentionally does not persist transient streaming sta
 
 ---
 
-## Runs Nobody's Client Started — the Conversation Channel
+## One Conversation on Every Screen — the Conversation Channel
 
-Since plan 41 a run can start without a client asking for it: a **wake-up run** (a background task's subtree settled; its input is a `kind = task_notification` notice row), the **queued composer messages** being sent, and a **scheduled fire**. Each is created through the same pipeline (`start_inference_flow` / `create_run_and_respond` → `inference_run_manager.launch`) and then announced as `{"type": "run_started", "run": InferenceRunOut}` on the **conversation channel** — a per-conversation Redis Stream (`conversation:{id}:channel`, capped, EXPIREd a day after its last frame) tailed by `GET /v1/conversations/{user_id}/{conversation_id}/events` (SSE). The UI attaches to the announced run through the ordinary run stream above. The same channel carries background-task frames (`task`) and the composer queue's state (`queue`). A stream rather than pub/sub so a reconnect with `since` loses nothing, and so no state lives in process memory. Details: [async-subagents](async-subagents.md).
+A user can have the same conversation open on the web and on the phone at once, and both show the same thing. Every run, whoever started it, is announced as `{"type": "run_started", "run": InferenceRunOut, "from_queue": bool}` on the **conversation channel**: a per-conversation Redis Stream (`conversation:{id}:channel`, capped, EXPIREd a day after its last frame) tailed by `GET /v1/conversations/{user_id}/{conversation_id}/events` (SSE). That covers a start a person makes on any device (`new`, `send`, `edit`, `retry`, `shared_continue`: `startInferenceFlow` publishes it right after the launch) and the runs the server starts itself (plan 41): a **wake-up run** (a background task's subtree settled; its input is a `kind = task_notification` notice row), the **queued composer messages** being sent, and a **scheduled fire**. A builder's "Try it" trial is not announced. The same channel carries background-task frames (`task`) and the composer queue's state (`queue`). A stream rather than pub/sub so a reconnect with `since` loses nothing, and so no state lives in process memory. Details: [async-subagents](async-subagents.md).
+
+The frame goes out after the start is committed, so the user message and the answer's placeholder can be read at once. What a screen does with it:
+
+```mermaid
+sequenceDiagram
+    participant A as Screen A (sends)
+    participant B as Bridge
+    participant S as Screen B (same conversation)
+    A->>B: POST …/start
+    B->>B: commit the message + placeholder, launch
+    B-->>A: run_started (it has the answer's row: nothing to do)
+    B-->>S: run_started
+    B-->>A: 201 detail + run
+    S->>B: GET the conversation (the answer's row is new here)
+    S->>B: GET …/runs/{run}/events
+    B-->>A: answer frames
+    B-->>S: the same answer frames
+```
+
+**One rule on every screen:** when the server says a run began, or the screen is back after not listening, it reads again what it lacks.
+
+- **A run began.** The screen looks for the answer's row in the open conversation. If it is there, there is nothing to do: that is the case for the screen that started the run, which first waits for its own start to be answered (`startSettled`), since the frame can come earlier. If it is missing, the conversation is read again. That brings the messages and `activeRunId`; the run is then followed through the ordinary run stream, and `useActiveRunBranchSnap` moves once to the branch that holds it, so an edit or a retry made elsewhere shows too.
+- **The screen is back.** Frames are not replayed to a client that gives no `since`, and the web gives none. When its tab comes back into view it reads the open conversation and the sidebar's first page again, so chats made, renamed or deleted elsewhere follow too; when the channel opens again, the conversation. At most once every 3 seconds (`useScreenSync`).
+
+The merge (`mergeStoredConversation`) keeps optimistic messages, rows that are newer on this screen and the branch the user is reading, and returns the same object when nothing changed.
+
+**Sending from a screen that is behind.** The web sends every message of a stored conversation with `queue_if_busy: true`, so a run it does not know of queues the message instead of refusing it (files and canvas edits keep the 409). When that run has already ended, `_append_user_message_start` puts the message after the newest one that follows the parent it named (`newest_message_below`) instead of opening a hidden branch. Only what follows that parent is looked at, so a send on an older branch the user chose stays on it; a follow-up to a hidden agent's answer (a workflow draft, a research report) stays under that answer when the conversation has moved on with another agent. The start's `detail` always says where the message went.
 
 **Tasks outlive runs.** A sub-agent is no longer part of the run that started it: the run ends right after `start_async_task` returns, while the task keeps running in the agents service. Its events are on its own stream (`task:{id}:events`, drill-down stream `/v1/tasks/{user_id}/{task_id}/events` (SSE)), its state in `conversation_tasks`.
 
@@ -754,6 +781,8 @@ See [keys-and-providers](keys-and-providers.md).
 | Queue on start / queued send | [magenticx/dialogue_bridge/engine/inference/composer_queue.py](../../magenticx/dialogue_bridge/engine/inference/composer_queue.py) | `queue_if_busy()`, `send_queued_messages()`, `next_batch()` |
 | Wake-up runs, run-end hook | [magenticx/dialogue_bridge/engine/inference/tasks/wakeups.py](../../magenticx/dialogue_bridge/engine/inference/tasks/wakeups.py) | `handle_outbox_item()`, `on_run_finished()` |
 | Conversation channel | [magenticx/dialogue_bridge/engine/inference/channel.py](../../magenticx/dialogue_bridge/engine/inference/channel.py) + [router/inference/tasks.py](../../magenticx/dialogue_bridge/router/inference/tasks.py) | `publish_run_started()`, `channel_frames()`, `conversation_events()` |
+| A send from a screen that is behind | [magenticx/dialogue_bridge/engine/inference/history.py](../../magenticx/dialogue_bridge/engine/inference/history.py) + [start.py](../../magenticx/dialogue_bridge/engine/inference/start.py) | `newest_message_below()`, `_append_user_message_start()` |
+| Catching up with the other screens (web) | [useScreenSync.ts](../../magenticx/agentic_ui/src/features/chat/hooks/useScreenSync.ts) | `useScreenSync()`, `mergeStoredConversation()`, `mergeSidebarPage()` |
 | Orphaned-run cleanup | [magenticx/dialogue_bridge/engine/inference/runs/records.py](../../magenticx/dialogue_bridge/engine/inference/runs/records.py) | `cleanup_orphaned_inference_runs()` |
 | Shared clone helper | [magenticx/dialogue_bridge/engine/conversations/sharing.py](../../magenticx/dialogue_bridge/engine/conversations/sharing.py) | `create_conversation_from_share_record()` |
 | Redis settings | [magenticx/dialogue_bridge/core/settings.py](../../magenticx/dialogue_bridge/core/settings.py) | `RedisSettings` — `url`, `password`, `stream_maxlen`, `terminal_ttl_seconds`, `read_block_ms` |

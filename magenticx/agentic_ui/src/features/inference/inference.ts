@@ -93,8 +93,9 @@ type InferenceCtx = {
   stopActiveInferenceRun?: () => void | Promise<void>;
   /**
    * Plan 41 §3.6: a run is going in this conversation, and a send is queued
-   * rather than refused. Only for a persisted conversation; the start goes
-   * through `queueInferenceSend`, and a 202 hands the held message to
+   * rather than refused. Only for a persisted conversation. Every send there
+   * goes through `queueInferenceSend`, since a run may be going that only
+   * another of the user's screens knows; a 202 hands the held message to
    * `onMessageQueued` (the composer's chip).
    */
   isConversationStreaming?: boolean;
@@ -463,7 +464,7 @@ export function createInferenceHandlers(ctx: InferenceCtx) {
           effort: effortFor(sendAgentId),
         });
 
-        await beginInferenceRun({
+        const request: InferenceStartRequest = {
           mode: "send",
           agentId: sendAgentId,
           conversationId: currentConversation.id,
@@ -473,7 +474,17 @@ export function createInferenceHandlers(ctx: InferenceCtx) {
             lastPersistedMessageId,
           ),
           message: messagePayload,
-        });
+        };
+        const outcome = queueInferenceSend ? await queueInferenceSend(request) : null;
+        if (!outcome) {
+          await beginInferenceRun(request);
+        } else if (outcome.queued) {
+          // Another of the user's screens has a run going here: the message
+          // waits in the queue, so its bubble and the dot under it go.
+          setMessages((prev) => prev.filter((m) => m.id !== tempId));
+          setShowAiTransition?.(false);
+          onMessageQueued?.(outcome.queuedMessages);
+        }
         persistUIState?.();
       }
     } catch (error) {

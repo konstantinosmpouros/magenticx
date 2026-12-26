@@ -26,6 +26,7 @@ from engine.inference.runs.records import (
 from engine.inference.runs.manager import inference_run_manager
 from engine.inference.runs.finish import mark_run_launch_failed
 from engine.inference.runs.stream import stream_run_sse
+from engine.inference.channel import publish_run_started
 from engine.inference.hitl import ResumeOutcome
 from engine.inference.composer_queue import queue_if_busy
 from engine.inference.local_time import remember_client_clock
@@ -60,6 +61,9 @@ async def startInferenceFlow(
     With ``queue_if_busy`` on a ``send`` to a conversation that has an active
     run, the message is queued instead (202, plan 41 §3.6) and sent when that
     run ends; without it, that case stays a 409.
+
+    A started run is announced on the conversation's channel, so the user's
+    other screens with this conversation open show it at once.
     """
     set_context(user_id=user_id, conversation_id=payload.conversationId)
     # First, so a queued send and the run it starts both read the zone it brings.
@@ -77,6 +81,7 @@ async def startInferenceFlow(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Inference run could not be launched.",
         ) from exc
+    await publish_run_started(started.run)
     return started
 
 

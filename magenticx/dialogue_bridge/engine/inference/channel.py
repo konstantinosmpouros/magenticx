@@ -1,9 +1,10 @@
 """The conversation channel (plan 41 §14.4): one Redis Stream per conversation.
 
-What a browser watching a conversation must learn without having started it:
-background-task frames (``{"type": "task", ...}``), runs the server launched
-on its own (``run_started`` — a wake-up, a queued send, a scheduled fire) and
-the composer queue's state (``queue``). The conversation's SSE
+What every screen that has a conversation open must learn, whichever of them
+(or the server) caused it: background-task frames (``{"type": "task", ...}``),
+every run that starts (``run_started`` — a message, edit or retry sent from any
+of the user's devices, a wake-up, a queued send, a scheduled fire) and the
+composer queue's state (``queue``). The conversation's SSE
 stream (``router/inference/tasks.py``) tails it.
 
 **Why a stream, not pub/sub.** A socket that drops for a moment reconnects with
@@ -113,9 +114,13 @@ async def publish_task_frame(event: str, task: TaskOut) -> None:
 
 
 async def publish_run_started(run: InferenceRunOut, *, from_queue: bool = False) -> None:
-    """A run the client did not start (wake-up, queued send, scheduled fire):
-    the UI attaches to it through the existing run socket. ``from_queue`` marks
-    the queued composer message being sent."""
+    """A run began: every screen with the conversation open attaches to it
+    through the existing run stream. Sent for each run, whoever started it (a
+    person on any device, a wake-up, a queued send, a scheduled fire), after its
+    rows are committed, so the message and the answer's placeholder can already
+    be read. The screen that started it gets the frame too and ignores it: it
+    knows its own run's id. ``from_queue`` marks the queued composer message
+    being sent."""
     frame = RunStartedFrame(run=run, from_queue=from_queue).model_dump(mode="json")
     await conversation_channel.publish(run.conversationId, frame)
 

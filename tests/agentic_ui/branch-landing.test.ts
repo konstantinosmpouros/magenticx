@@ -148,7 +148,11 @@ describe("branch landing", () => {
     resetBranchEntryForTests(true);
     const { result, rerender } = mount(
       {
-        currentConversation: conv("c", { hasActiveTasks: true, activeTaskMessageId: "a2" }),
+        currentConversation: conv("c", {
+          hasActiveTasks: true,
+          activeTaskMessageId: "a2",
+          activeRunId: "r1",
+        }),
         activeConversationRun: null,
       },
       { a1: 0 },
@@ -156,6 +160,13 @@ describe("branch landing", () => {
     expect(result.current.branchSelections).toEqual({ a1: 1 });
     // The run hydrates after the detail: it must not move the restored branch.
     rerender({ currentConversation: conv("c"), activeConversationRun: run("r1") });
+    expect(result.current.branchSelections).toEqual({ a1: 1 });
+    // A later run does (a message sent from the phone): it would stay hidden here.
+    rerender({ currentConversation: conv("c"), activeConversationRun: run("r2") });
+    expect(result.current.branchSelections).toEqual({ a1: 0 });
+    // Once: the user is then free to go back to the other branch.
+    act(() => result.current.setBranchSelections({ a1: 1 }));
+    rerender({ currentConversation: conv("c"), activeConversationRun: run("r2") });
     expect(result.current.branchSelections).toEqual({ a1: 1 });
   });
 

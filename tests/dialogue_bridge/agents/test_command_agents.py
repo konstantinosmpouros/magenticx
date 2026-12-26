@@ -191,8 +191,12 @@ async def test_a_follow_up_to_a_builder_answer_runs_on_the_builder(
     async with session_factory() as db:
         run = await db.get(MessageTable, response.message.id)
         conversation = await db.get(ConversationTable, conv_id)
+        prompt = await db.get(MessageTable, run.parent_message_id)
     assert run.agent_id == builder.id
     assert conversation.agent_id == seeded_agent.id
+    # The conversation went on with a plain turn (on another screen): the
+    # follow-up still belongs to the builder's answer, not after that turn.
+    assert prompt.parent_message_id == answer_id
 
 
 async def test_the_builder_elsewhere_in_the_tree_is_400(wired, session_factory, seeded_user, seeded_agent, builder):

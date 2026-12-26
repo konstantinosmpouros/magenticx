@@ -2413,7 +2413,7 @@ export const toWorkflowRunStreamFrame = (raw: unknown) => {
 // Async sub-agent tasks (plan 41 §14) — every sub-agent runs as a background
 // task with its own lifecycle, outliving the run that started it. The bridge
 // sends these over REST (`GET …/tasks`, cancel, resume) and over two sockets:
-// the conversation channel (tree changes, runs the client did not start, the
+// the conversation channel (tree changes, every run that starts, the
 // composer queue) and one socket per task (that node's live AG-UI events).
 // Read leniently and in either casing — the bridge's DTOs mix snake_case and
 // camelCase — and `.transform`, so every output key stays required.

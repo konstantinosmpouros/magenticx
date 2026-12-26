@@ -5,10 +5,9 @@
  * Owns three subscriptions and the state they feed:
  *   - the task tree: `GET …/tasks` on open and after every channel (re)connect,
  *     plus the conversation channel's `task` frames (folded by `taskTree.ts`);
- *   - the conversation channel's `run_started` frames — runs this client did
- *     not start (a wake-up reporting a result, the queued message going out, a
- *     scheduled run) — handed to `onRunStarted`, which attaches to them like a
- *     run the client started, and its `queue` frames (the queued chip);
+ *   - the conversation channel's `run_started` frames — every run of the
+ *     conversation, whichever screen or part of the server started it — handed
+ *     to `onRunStarted`, and its `queue` frames (the queued chip);
  *   - one task socket per node that needs live events: the node open in the
  *     drill-down, and every task waiting on an approval (the approval card
  *     needs the interrupt the task's events carry).
@@ -54,8 +53,10 @@ type UseBackgroundTasksOptions = {
    * a persisted conversation has tasks or a channel.
    */
   conversationId: string | null;
-  /** A run this client did not start began in the conversation. */
+  /** A run began in the conversation, this screen's own included. */
   onRunStarted: (run: InferenceRun, meta: { fromQueue: boolean }) => void;
+  /** The channel opened, first or again: what was announced before it did not arrive. */
+  onChannelOpen?: () => void;
   toast: ToastFn;
 };
 
@@ -91,6 +92,7 @@ export function useBackgroundTasks({
   userId,
   conversationId,
   onRunStarted,
+  onChannelOpen,
   toast,
 }: UseBackgroundTasksOptions): BackgroundTasks {
   const [tree, setTree] = useState<AsyncTaskTreeState>(() => createTaskTree(conversationId));
@@ -104,13 +106,15 @@ export function useBackgroundTasks({
   const queuedRef = useRef<QueuedMessage[]>([]);
   const [sentDecisions, setSentDecisions] = useState<ReadonlySet<string>>(() => new Set());
   const onRunStartedRef = useRef(onRunStarted);
+  const onChannelOpenRef = useRef(onChannelOpen);
   const lastHydrateRef = useRef(0);
   // Re-reads the open conversation's tree (set by the channel effect).
   const hydrateRef = useRef<((force: boolean) => void) | null>(null);
 
   useEffect(() => {
     onRunStartedRef.current = onRunStarted;
-  }, [onRunStarted]);
+    onChannelOpenRef.current = onChannelOpen;
+  }, [onChannelOpen, onRunStarted]);
 
   const update = useCallback((fold: (state: AsyncTaskTreeState) => AsyncTaskTreeState) => {
     const next = fold(treeRef.current);
@@ -176,7 +180,10 @@ export function useBackgroundTasks({
       signal: controller.signal,
       // Frames sent while the socket was down are not replayed: re-read the
       // tree on every reconnect (the first open is covered by the read above).
-      onOpen: () => hydrate(false),
+      onOpen: () => {
+        hydrate(false);
+        onChannelOpenRef.current?.();
+      },
     }).catch((error: unknown) => {
       // A refused channel (4403/4404 — e.g. a bridge without plan 41 yet) or an
       // ended session: the tree stays as hydrated, the chat works without it.

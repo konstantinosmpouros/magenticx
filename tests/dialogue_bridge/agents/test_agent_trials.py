@@ -45,6 +45,7 @@ from core.database import (
     UserMcpServerTable,
     UserTable,
 )
+from engine.inference.channel import channel_key, conversation_channel
 from engine.inference.runs.manager import inference_run_manager
 from engine.agents.trial_drafts import TrialDraft, overlay_approvals, overlay_tools, trial_drafts
 from engine.account.usage import compute_usage_summary, list_usage_conversations
@@ -170,6 +171,8 @@ async def test_a_new_draft_starts_a_private_trial_with_no_agent_row(
     body = response.json()
     run_id, conversation_id = body["run"]["id"], body["detail"]["id"]
     assert launched == [run_id]
+    # Only the builder's own panel shows a trial: it is not announced to other screens.
+    assert await conversation_channel._client.exists(channel_key(conversation_id)) == 0
     # The draft's name stands in for the agent no row describes.
     assert body["detail"]["agent"]["id"] == "" and body["detail"]["agent"]["name"] == "Draft Bot"
     assert body["message"]["agentId"] is None and body["message"]["agentName"] == "Draft Bot"

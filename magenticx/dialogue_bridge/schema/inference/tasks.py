@@ -210,6 +210,8 @@ class TaskFrame(BaseModel):
 
 
 class RunStartedFrame(BaseModel):
+    """A run began in the conversation, whoever started it: a person on any of
+    their devices, a wake-up, the queue or a schedule."""
     type: Literal["run_started"] = "run_started"
     run: InferenceRunOut
     # True when the run is the conversation's queued message being sent.
