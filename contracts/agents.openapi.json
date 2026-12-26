@@ -11310,7 +11310,7 @@
               "every_run"
             ],
             "title": "Mode",
-            "default": "never"
+            "default": "every_run"
           },
           "email": {
             "type": "boolean",
@@ -11321,7 +11321,7 @@
         "additionalProperties": false,
         "type": "object",
         "title": "WorkflowNotify",
-        "description": "The \"Notify me\" preference: never, when a run needs the owner, or every run; + email.\n\nStored only (delivery is plan 04's)."
+        "description": "The \"Notify me\" preference: never, when a run needs the owner, or every run; + email.\n\nThe bridge reads it when a run starts and tells the owner's phone. ``email``\nis stored only: nothing is mailed yet."
       },
       "WorkflowPinList": {
         "properties": {
