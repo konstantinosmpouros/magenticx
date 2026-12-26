@@ -295,7 +295,7 @@ server {
     try_files /app-sign-in.html =404;
   }
 
-  # The documentation (magenticx/docs_site): plain pages of its own, not part of
+  # The documentation (built from docs/): plain pages of its own, not part of
   # the app. A page is a folder with an index.html, answered without a trailing
   # slash and without nginx's own redirect, which would name the inner port. What
   # does not exist is a real 404 with the documentation's page, never the app.

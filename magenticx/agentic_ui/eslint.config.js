@@ -29,7 +29,7 @@ const I18N_SELECTORS = [
 ].map((selector) => ({ selector, message: UI_STRING_MESSAGE }));
 
 export default tseslint.config(
-  { ignores: ["dist"] },
+  { ignores: ["dist", "docs"] },
   {
     extends: [js.configs.recommended, ...tseslint.configs.recommended],
     files: ["**/*.{ts,tsx}"],

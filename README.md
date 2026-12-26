@@ -303,7 +303,7 @@ Representative use cases supported by the current codebase:
 ├── notebooks/               exploratory and analysis notebooks
 ├── tests/                   per-service test suites + integration tests
 └── magenticx/
-    ├── agentic_ui/          React SPA, nginx proxy, AG-UI rendering
+    ├── agentic_ui/          React SPA, nginx proxy, AG-UI rendering; the documentation site in docs/
     ├── dialogue_bridge/     FastAPI BFF, auth, persistence, detached inference runs
     ├── agents/              Agent runtime, deep agents, AG-UI event output
     ├── rag_service/         Retrieval and DuckDB-backed analytics

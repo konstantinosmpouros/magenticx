@@ -1,0 +1,72 @@
+---
+title: Built-in tools
+description: What every agent can do without adding anything, and which of it asks you first.
+section: reference
+group: lookup
+order: 4
+icon: wrench
+---
+
+These tools are in every agent. You do not switch them on. The last column is about the mode **Ask before changes**. The other modes are in [Approvals](/docs/guide/approvals#the-four-modes).
+
+## Files
+
+| Tool | What it does | Asks first |
+| --- | --- | --- |
+| `ls` | Lists the files of the conversation | No |
+| `read_file` | Reads a file: text, images, PDF | No |
+| `glob` | Finds files by name | No |
+| `grep` | Finds words in files | No |
+| `view_image` | Looks at an image | No |
+| `write_file` | Writes a new file | Yes |
+| `edit_file` | Changes a file it made | Yes |
+
+An agent sees the files of its conversation only.
+
+## Code
+
+| Tool | What it does | Asks first |
+| --- | --- | --- |
+| `execute` | Runs a command or a script | Yes |
+
+Code runs in a closed box made for that moment, without internet. A command has 60 seconds, or up to 5 minutes if the agent asks for more.
+
+The box has Python with the usual packages for data, charts, documents and images, Node.js, LibreOffice and pandoc. Nothing more can be installed.
+
+## Planning and questions
+
+| Tool | What it does | Asks first |
+| --- | --- | --- |
+| `write_todos` | Writes the plan you see in the chat | Never |
+| `ask_user` | Asks you up to three questions | Never |
+
+## Helpers
+
+| Tool | What it does | Asks first |
+| --- | --- | --- |
+| `start_async_task` | Gives a task to a helper | Yes |
+| `check_async_task`, `list_async_tasks` | Look at how the helpers are doing | No |
+| `update_async_task` | Sends a helper something more | Yes |
+| `cancel_async_task` | Stops a helper | Yes |
+
+## Memory
+
+| Tool | What it does | Asks first |
+| --- | --- | --- |
+| `remember` | Saves a fact about you | Yes |
+| `forget` | Deletes one | Yes |
+| `search_past_conversations` | Searches your earlier chats, if **Reference chat history** is on | No |
+
+## Results and documents
+
+| Tool | What it does | Asks first |
+| --- | --- | --- |
+| `render_chart` | Draws a chart in the answer | Never |
+| `present_artifact` | Shows you a finished file | Never |
+| `list_comments`, `add_comment`, `reply_to_comment` | Read and write comments in the canvas | Never |
+| `review_suggestions` | Accepts or rejects your suggestions, when you ask for it | Never |
+| `create_skill` | Saves a new skill | Yes |
+
+## What is not built in
+
+There is no web search in a normal chat until you add one. Add a search server in [Plugins](/docs/guide/mcp-servers). To send, post or change things in other services, add a [connector](/docs/guide/connectors).

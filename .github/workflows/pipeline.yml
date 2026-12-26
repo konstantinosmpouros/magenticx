@@ -88,7 +88,9 @@ jobs:
         with:
           node-version: "22"
           cache: npm
-          cache-dependency-path: magenticx/agentic_ui/package-lock.json
+          cache-dependency-path: |
+            magenticx/agentic_ui/package-lock.json
+            magenticx/agentic_ui/docs/package-lock.json
 
       # Each service gets its own venv so their pins can't mask each other.
       # `!cancelled()` runs every service even if an earlier one failed.
@@ -146,16 +148,14 @@ jobs:
         working-directory: magenticx/agentic_ui
         run: npm run test
 
+      # The app, then its documentation (docs/, a project with its own packages):
+      # types, build, and every link and the site's CSP in the built pages.
       - name: agentic_ui — build
         if: ${{ !cancelled() && steps.ui_install.outcome == 'success' }}
         working-directory: magenticx/agentic_ui
-        run: npm run build
-
-      # Types, build, then every link and the site's CSP in the built pages.
-      - name: docs_site — install, build, verify
-        if: ${{ !cancelled() }}
-        working-directory: magenticx/docs_site
         run: |
+          npm run build
+          cd docs
           npm ci
           npm run build
           npm run verify

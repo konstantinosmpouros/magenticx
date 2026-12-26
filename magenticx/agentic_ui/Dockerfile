@@ -18,8 +18,11 @@ RUN npm ci --no-audit --no-fund \
       --fetch-retry-mintimeout=20000 \
       --fetch-retry-maxtimeout=120000
 
-# Copy the rest of the source and build
-COPY . .
+# Copy what the bundle is made from, by name: the documentation (docs/) is a
+# project of its own, and a change there must not rebuild the app.
+COPY index.html vite.config.ts tailwind.config.ts postcss.config.js tsconfig*.json ./
+COPY public ./public
+COPY src ./src
 # Node sizes its heap from the machine's memory: on the 6 GB Docker of a laptop
 # that is 2 GB, too little for this bundle.
 RUN NODE_OPTIONS=--max-old-space-size=4096 npm run build -- --debug
@@ -32,15 +35,13 @@ RUN find dist -type f \( -name '*.js' -o -name '*.css' -o -name '*.svg' -o -name
       -size +1k -exec sh -c 'gzip -9 -c "$1" > "$1.gz"' _ {} \;
 
 
-# 2) Documentation stage: the static site served under /docs. Its source is the
-# sibling folder magenticx/docs_site, outside this build context, so the build
-# is given it as a second one: `--build-context docs_site=magenticx/docs_site`
-# (release_image.sh, security-snyk.yml; `additional_contexts` in the compose).
+# 2) Documentation stage: the static site served under /docs, from docs/, with
+# its own package files.
 FROM node:22-alpine AS docs
 
 WORKDIR /docs
 
-COPY --from=docs_site package*.json ./
+COPY docs/package*.json ./
 RUN npm ci --no-audit --no-fund \
       --maxsockets=3 \
       --fetch-timeout=600000 \
@@ -48,7 +49,7 @@ RUN npm ci --no-audit --no-fund \
       --fetch-retry-mintimeout=20000 \
       --fetch-retry-maxtimeout=120000
 
-COPY --from=docs_site . .
+COPY docs/ ./
 RUN npm run build && npm run verify
 
 RUN find dist -type f \( -name '*.js' -o -name '*.css' -o -name '*.svg' -o -name '*.html' -o -name '*.json' -o -name '*.txt' -o -name '*.md' \) \

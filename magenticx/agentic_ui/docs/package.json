@@ -1,0 +1,24 @@
+{
+  "name": "magenticx-docs",
+  "private": true,
+  "type": "module",
+  "version": "0.1.0",
+  "description": "The public documentation of magenticX, served at /docs by the agentic_ui image.",
+  "engines": { "node": ">=22.23.4" },
+  "scripts": {
+    "dev": "astro dev --port 8090",
+    "build": "astro check && astro build",
+    "verify": "node scripts/verify.mjs",
+    "preview": "node scripts/serve.mjs"
+  },
+  "dependencies": {
+    "@astrojs/markdown-remark": "7.3.10",
+    "@astrojs/starlight": "0.43.3",
+    "astro": "7.5.0",
+    "minisearch": "7.2.0"
+  },
+  "devDependencies": {
+    "@astrojs/check": "0.9.12",
+    "typescript": "6.0.3"
+  }
+}

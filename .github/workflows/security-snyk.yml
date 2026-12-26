@@ -110,7 +110,7 @@ jobs:
         run: docker build -t magenticx/rag_service:ci -f magenticx/rag_service/Dockerfile magenticx/rag_service
 
       - name: Build agentic_ui image
-        run: docker build --build-context docs_site=magenticx/docs_site -t magenticx/agentic_ui:ci -f magenticx/agentic_ui/Dockerfile magenticx/agentic_ui
+        run: docker build -t magenticx/agentic_ui:ci -f magenticx/agentic_ui/Dockerfile magenticx/agentic_ui
 
       - name: Snyk container monitor - agents
         run: snyk container monitor magenticx/agents:ci --file=magenticx/agents/Dockerfile

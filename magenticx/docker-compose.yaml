@@ -277,8 +277,6 @@ services:
     build:
       context: ./agentic_ui
       dockerfile: Dockerfile
-      additional_contexts:
-        docs_site: ./docs_site # the documentation, served under /docs
     security_opt:
       - no-new-privileges:true
     environment:

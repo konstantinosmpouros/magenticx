@@ -39,14 +39,8 @@ if ! printf '%s' "$out" | grep -qiE "manifest unknown|no such manifest|not found
 fi
 
 # --- build, scan, push -------------------------------------------------------
-# The UI image also carries the documentation site, a folder outside its context.
-contexts=()
-if [ "$service" = "agentic_ui" ]; then
-  contexts=(--build-context docs_site=magenticx/docs_site)
-fi
-
 echo "Building $image"
-docker build --pull --platform linux/arm64 "${contexts[@]}" \
+docker build --pull --platform linux/arm64 \
   --build-arg APP_VERSION="$tag" \
   --label org.opencontainers.image.source="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
   --label org.opencontainers.image.revision="$GITHUB_SHA" \
