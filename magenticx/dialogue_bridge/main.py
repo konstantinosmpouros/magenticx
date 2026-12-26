@@ -15,6 +15,7 @@ from fastapi_pagination import add_pagination
 from core.settings import settings
 from core.auth.signing import get_keyring
 from core.http.peers import close_peer_pool, open_peer_pool
+from core.vendors.push.factory import build_push_sender
 from engine.inference.runs.records import cleanup_orphaned_inference_runs
 from engine.automation.scheduled_tasks import scheduler
 from engine.account.deletion import run_account_purger
@@ -26,6 +27,7 @@ from engine.account.session_revocations import run_revocation_sync
 from engine.agents.trials import run_trial_sweeper
 from engine.conversations.embeddings import run_embedding_sweeper
 from engine.conversations.runtime_reaps import drain_runtime_reaps
+from engine.notifications.sender import run_notification_sender
 from engine.automation.workflow_runs.watchdog import (
     cleanup_orphaned_workflow_runs,
     run_workflow_watchdog,
@@ -58,6 +60,7 @@ from router import (
     app_sign_in_router,
     auth_router,
     devices_router,
+    notifications_router,
     sign_in_methods_router,
     catalog_router,
     inference_router,
@@ -152,6 +155,9 @@ async def lifespan(app: FastAPI):
     # only; an unreachable KMS does not block boot (signing fails closed per
     # request instead, and verification never needs KMS at all).
     get_keyring()
+    # The same for the key that signs for Google: a wrong one stops the boot,
+    # Google being away does not.
+    push_sender = build_push_sender(settings.push, settings.signing)
     # The one pooled agents-service client (plan 52): opened before anything
     # that may call agents (startup sweeps, background loops), so every call
     # reuses warm mTLS connections instead of a handshake per call.
@@ -222,6 +228,9 @@ async def lifespan(app: FastAPI):
     # Redis restart or eviction cannot bring a logged-out session back.
     revocation_stop_event = asyncio.Event()
     revocation_task = asyncio.create_task(run_revocation_sync(revocation_stop_event))
+    # Notifications on the phone: sends what the runs and tasks queued.
+    notification_stop_event = asyncio.Event()
+    notification_task = asyncio.create_task(run_notification_sender(notification_stop_event, push_sender))
     yield
     embedding_stop_event.set()
     purger_stop_event.set()
@@ -231,10 +240,11 @@ async def lifespan(app: FastAPI):
     mcp_stop_event.set()
     provider_stop_event.set()
     revocation_stop_event.set()
+    notification_stop_event.set()
     await scheduler.stop()
     await task_consumers.stop()
     for task in (embedding_task, purger_task, reap_task, trial_task, workflow_task, secrets_task, mcp_task,
-                 provider_task, revocation_task):
+                 provider_task, revocation_task, notification_task):
         try:
             await asyncio.wait_for(task, timeout=10)
         except asyncio.TimeoutError:
@@ -319,6 +329,11 @@ app.include_router(
     devices_router,
     prefix="/v1/auth",
     tags=["Auth"],
+)
+app.include_router(
+    notifications_router,
+    prefix="/v1/notifications",
+    tags=["Notifications"],
 )
 app.include_router(
     app_sign_in_router,

@@ -29,6 +29,7 @@ export async function createScheduledTask(
     prompt: payload.prompt,
     targetMode: payload.targetMode,
     approvalMode: payload.approvalMode,
+    notify: payload.notify,
     scheduleKind: payload.scheduleKind,
   };
   if (payload.title) body.title = payload.title;
@@ -61,6 +62,7 @@ export async function updateScheduledTask(
   if (payload.agentId) body.agentId = payload.agentId;
   if (payload.targetMode) body.targetMode = payload.targetMode;
   if (payload.approvalMode) body.approvalMode = payload.approvalMode;
+  if (typeof payload.notify === "boolean") body.notify = payload.notify;
   if (typeof payload.maxRuns === "number") body.maxRuns = payload.maxRuns;
   if (payload.expiresAt) body.expiresAt = payload.expiresAt;
   if (payload.scheduleKind) body.scheduleKind = payload.scheduleKind;

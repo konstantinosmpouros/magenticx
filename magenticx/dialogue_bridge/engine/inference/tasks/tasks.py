@@ -38,6 +38,7 @@ from core.database import (
     MessageTable,
     MessageUsageTable,
     SessionLocal,
+    gen_uuid,
 )
 from core.logging import get_context, get_logger
 from core.security.internal_trust import internal_service_headers
@@ -50,6 +51,7 @@ from engine.inference.runs.decisions import hitl_resolved_value, overall_hitl_de
 from utils.pricing import call_cost_micros
 from engine.inference.tasks.streams import task_streams
 from engine.account.usage_rollups import add_answer_to_rollups
+from engine.notifications.produce import no_longer_waiting, notify
 
 logger = get_logger(__name__)
 
@@ -449,6 +451,28 @@ async def book_task_usage(db: AsyncSession, row: ConversationTaskTable, task: Ta
     row.usage_booked = task.usage.model_dump()
 
 
+async def _tell_if_waiting(db: AsyncSession, task: TaskOut, previous: str | None) -> None:
+    """A background task that starts to wait tells the person on the phone; one that goes on takes it back.
+
+    Only on the change (``previous`` is the mirror's status until now), so an
+    entry read twice is told once.
+    """
+    if task.status != "waiting":
+        await no_longer_waiting(db, "task", task.task_id)
+        return
+    if previous == "waiting":
+        return
+    await notify(
+        db,
+        user_id=task.user_id,
+        kind="needs_you",
+        target_kind="task",
+        target_id=task.task_id,
+        conversation_id=task.conversation_id,
+        dedup_key=f"task:{task.task_id}:waits:{gen_uuid()}",
+    )
+
+
 async def apply_status_entry(
     entry: TaskStatusEntry, *, session_factory: Optional[Callable[[], AsyncSession]] = None
 ) -> Optional[TaskOut]:
@@ -462,6 +486,7 @@ async def apply_status_entry(
     task = entry.task
     events = await capture_task_events(task.task_id) if task.settled else None
     async with (session_factory or SessionLocal)() as db:
+        previous = await db.scalar(select(ConversationTaskTable.status).where(ConversationTaskTable.task_id == task.task_id))
         row = await upsert_task_mirror(db, task)
         if row is None:
             await db.rollback()
@@ -470,6 +495,7 @@ async def apply_status_entry(
             if events:
                 row.raw_events = events
             await book_task_usage(db, row, task)
+        await _tell_if_waiting(db, task, previous)
         await db.commit()
     await publish_task_frame(entry.event, task)
     return task

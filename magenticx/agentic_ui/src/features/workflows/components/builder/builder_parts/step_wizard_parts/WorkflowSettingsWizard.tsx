@@ -10,7 +10,6 @@ import type {
   WorkflowBuilderIssue,
   WorkflowDraftAction,
   WorkflowNotify,
-  WorkflowNotifyMode,
   WorkflowSpec,
 } from "@/shared/lib/types";
 import { END_KIND, SET_KIND } from "@/features/workflows/lib/builder/graph";
@@ -20,20 +19,9 @@ import { issueIsOn } from "@/features/workflows/lib/builder/validate";
 import { variableNames } from "@/features/workflows/lib/builder/variables";
 import { SETTINGS_WIZARD_STEPS, settingsStepOfIssue } from "@/features/workflows/lib/builder/wizardSteps";
 import { formatList } from "@/shared/lib/i18n/format";
-import type { WorkflowsKey } from "@/features/workflows/lib/i18n";
-import { ChoiceSelect } from "../Controls";
 import { FieldIssues } from "../FieldShell";
 import { InputsEditor } from "../FieldListEditors";
 import { useTranslation } from "react-i18next";
-
-/** "Notify me" (plan 50 R5, D6): stored on the workflow; delivery is plan 04's. */
-const NOTIFY_OPTIONS: Array<{ value: WorkflowNotifyMode; label: WorkflowsKey }> = [
-  { value: "never", label: "settings.notify.never" },
-  { value: "needs_me", label: "settings.notify.needsMe" },
-  { value: "every_run", label: "settings.notify.everyRun" },
-];
-const isNotifyMode = (value: string): value is WorkflowNotifyMode =>
-  NOTIFY_OPTIONS.some((option) => option.value === value);
 
 const keepOf = (config: Record<string, unknown>): string[] =>
   Array.isArray(config.keep) ? config.keep.filter((name): name is string => typeof name === "string") : [];
@@ -54,7 +42,7 @@ const settersOf = (spec: WorkflowSpec, name: string) =>
  * Notifications → Inputs (asked for when a run starts) → Variables (which
  * ones the next run keeps: every End step's `keep`). Edits go straight to the
  * draft. "Notify me" is the workflow's own setting, saved at once on its own
- * (`notify`, plan 50 D6: stored only); before the workflow exists (a new one
+ * (`notify`: whether its runs are told on the phone); before the workflow exists (a new one
  * is created by its first autosave) it is off and says so.
  */
 export function WorkflowSettingsWizard({
@@ -157,26 +145,15 @@ export function WorkflowSettingsWizard({
     notify: (
       <PanelSection label={t("wizard.settings.notify")}>
         <Group>
-          <Row title={t("settings.notifyMe")} description={t("settings.notifyMeHint")} stack>
-            <ChoiceSelect
-              value={notify?.mode ?? "never"}
-              options={NOTIFY_OPTIONS.map((option) => ({ ...option, label: t(option.label) }))}
-              onChange={(value) => {
-                if (notify && isNotifyMode(value)) onNotify({ ...notify, mode: value });
-              }}
-              ariaLabel={t("settings.notifyMe")}
-              disabled={!notify}
-            />
-          </Row>
           <Row
-            title={t("settings.email")}
-            description={t("settings.emailHint")}
+            title={t("settings.notifyMe")}
+            description={t("settings.notifyMeHint")}
             control={
               <ToggleSwitch
-                checked={notify?.email ?? false}
-                disabled={!notify || notify.mode === "never"}
-                onToggle={() => notify && onNotify({ ...notify, email: !notify.email })}
-                label={t("settings.email")}
+                checked={(notify?.mode ?? "every_run") !== "never"}
+                disabled={!notify}
+                onToggle={() => notify && onNotify({ ...notify, mode: notify.mode === "never" ? "every_run" : "never" })}
+                label={t("settings.notifyMe")}
               />
             }
           />

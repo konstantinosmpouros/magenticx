@@ -90,7 +90,20 @@ ALTER TABLE workflow_definitions ADD COLUMN IF NOT EXISTS origin text NOT NULL D
 ALTER TABLE workflow_definitions ADD COLUMN IF NOT EXISTS status text NOT NULL DEFAULT 'active';
 ALTER TABLE workflow_definitions ADD COLUMN IF NOT EXISTS source_conversation_id text;
 ALTER TABLE workflow_definitions ADD COLUMN IF NOT EXISTS notify jsonb NOT NULL
-    DEFAULT '{"mode": "never", "email": false}'::jsonb;
+    DEFAULT '{"mode": "every_run", "email": false}'::jsonb;
+
+-- "Notify me" used to start as "never" and did nothing. Now that it is sent, it
+-- starts as "every_run", once also for the workflows that have the old start.
+DO $$
+BEGIN
+    IF EXISTS (SELECT 1 FROM information_schema.columns
+               WHERE table_schema = current_schema() AND table_name = 'workflow_definitions'
+                 AND column_name = 'notify' AND column_default LIKE '%"never"%') THEN
+        ALTER TABLE workflow_definitions ALTER COLUMN notify SET DEFAULT '{"mode": "every_run", "email": false}'::jsonb;
+        UPDATE workflow_definitions SET notify = jsonb_set(notify, '{mode}', '"every_run"')
+            WHERE notify->>'mode' = 'never';
+    END IF;
+END $$;
 
 -- CHECKs: Postgres has no ADD CONSTRAINT IF NOT EXISTS, so each is guarded.
 DO $$
@@ -141,7 +154,7 @@ _SUMMARY_COLUMNS = (
 _SUMMARY_COLUMNS_D = ", ".join(f"d.{column.strip()}" for column in _SUMMARY_COLUMNS.split(","))
 
 #: "Notify me" when the row says nothing (the column default).
-DEFAULT_NOTIFY: dict[str, Any] = {"mode": "never", "email": False}
+DEFAULT_NOTIFY: dict[str, Any] = {"mode": "every_run", "email": False}
 #: Name of a workflow whose draft has none yet.
 UNTITLED = "Untitled workflow"
 _MAX_NAME = 120

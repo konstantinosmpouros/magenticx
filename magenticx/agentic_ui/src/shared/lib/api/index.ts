@@ -113,6 +113,7 @@ export { listAgentMemories, getAgentMemory, deleteAgentMemory } from "./memories
 
 export { searchWorkspace } from "./search";
 
+export { getNotificationSettings, markConversationSeen, saveNotificationSettings } from "./notifications";
 export { getUserPreferences, updateUserPreferences, getUiLanguage, setUiLanguage } from "./preferences";
 export { getOnboarding, updateOnboarding } from "./onboarding";
 

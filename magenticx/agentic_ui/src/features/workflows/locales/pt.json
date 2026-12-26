@@ -944,20 +944,13 @@
   "settings": {
     "close": "Fechar as configurações",
     "descriptionPlaceholder": "O que ele faz, para quem o executar",
-    "email": "Também por e-mail",
-    "emailHint": "Para o seu endereço de login",
     "inputsHint": "Solicitadas quando uma execução começa; as etapas as leem como {{example}}.",
     "inputsHintScheduled": "Solicitadas quando uma execução começa; as etapas as leem como {{example}}. Uma execução agendada usa o padrão de cada entrada.",
     "keepVar": "Manter {{name}} para a próxima execução",
     "namePlaceholder": "Dê um nome a este fluxo de trabalho",
-    "notify": {
-      "everyRun": "Toda execução",
-      "needsMe": "Quando algo precisar de mim",
-      "never": "Nunca"
-    },
     "notifyMe": "Notificar-me",
-    "notifyMeHint": "Para execuções que começam sozinhas",
-    "notifySaved": "Salvo com o fluxo de trabalho. Até as notificações serem enviadas, uma execução que precisa de você aparece na barra lateral e na página dela.",
+    "notifyMeHint": "Quando uma execução termina ou espera por você, no seu celular",
+    "notifySaved": "Salvo com o fluxo de trabalho. As opções para todos ficam em Configurações → Notificações.",
     "notifyUnsaved": "Disponível quando o fluxo de trabalho for salvo: faça uma primeira alteração e ele se salva sozinho.",
     "problem": {
       "attempts": "Tentativas: {{min}} a {{max}}.",

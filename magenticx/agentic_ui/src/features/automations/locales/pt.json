@@ -257,7 +257,9 @@
       "agent": "Escolha um agente.",
       "prompt": "Adicione uma instrução para criar o agendamento.",
       "approval": "Escolha quando uma execução pede aprovação antes."
-    }
+    },
+    "notifyMe": "Notificar-me",
+    "notifyMeHint": "Quando uma execução termina ou espera por você, no seu celular"
   },
   "timing": {
     "repeat": {

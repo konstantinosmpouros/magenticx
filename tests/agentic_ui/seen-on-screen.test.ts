@@ -1,0 +1,72 @@
+// @vitest-environment happy-dom
+import { act, renderHook } from "@testing-library/react";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+
+/** The phone stays quiet only about a chat somebody is really reading. */
+
+const { markConversationSeen } = vi.hoisted(() => ({ markConversationSeen: vi.fn() }));
+vi.mock("@/shared/lib/api", () => ({ markConversationSeen }));
+
+import { useSeenOnScreen } from "@/features/chat/hooks/useSeenOnScreen";
+
+const tab = (state: DocumentVisibilityState) => {
+  vi.spyOn(document, "visibilityState", "get").mockReturnValue(state);
+  act(() => void document.dispatchEvent(new Event("visibilitychange")));
+};
+const read = (chat: string | null = "c1") =>
+  renderHook(({ id, news }: { id: string | null; news: string }) => useSeenOnScreen("u", id, news), {
+    initialProps: { id: chat, news: "a1" },
+  });
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  markConversationSeen.mockReset().mockResolvedValue(undefined);
+  tab("visible");
+});
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.useRealTimers();
+});
+
+it("says it at once and once more, for each news", () => {
+  const { rerender } = read();
+  expect(markConversationSeen.mock.calls).toEqual([["u", "c1"]]);
+  vi.advanceTimersByTime(5_000);
+  expect(markConversationSeen).toHaveBeenCalledTimes(2);
+  rerender({ id: "c1", news: "a1" });
+  act(() => void window.dispatchEvent(new Event("pointermove")));
+  expect(markConversationSeen).toHaveBeenCalledTimes(2);
+  rerender({ id: "c1", news: "a2" });
+  expect(markConversationSeen).toHaveBeenCalledTimes(3);
+});
+
+it("says nothing without a chat, and speaks only of the one in front", () => {
+  const { rerender } = read(null);
+  expect(markConversationSeen).not.toHaveBeenCalled();
+  rerender({ id: "c2", news: "" });
+  expect(markConversationSeen.mock.calls).toEqual([["u", "c2"]]);
+});
+
+it("waits for a hidden tab to come back", () => {
+  tab("hidden");
+  read();
+  expect(markConversationSeen).not.toHaveBeenCalled();
+  tab("visible");
+  expect(markConversationSeen).toHaveBeenCalledTimes(1);
+});
+
+it("does not count a chat left open with nobody there, until something moves", () => {
+  const { rerender } = read();
+  vi.advanceTimersByTime(180_000);
+  markConversationSeen.mockClear();
+  rerender({ id: "c1", news: "a2" });
+  expect(markConversationSeen).not.toHaveBeenCalled();
+  act(() => void window.dispatchEvent(new Event("pointermove")));
+  expect(markConversationSeen).toHaveBeenCalledTimes(1);
+});
+
+it("counts a voice conversation as read: the person hears the answer", () => {
+  tab("hidden");
+  renderHook(() => useSeenOnScreen("u", "c1", "a1", true));
+  expect(markConversationSeen).toHaveBeenCalledTimes(1);
+});

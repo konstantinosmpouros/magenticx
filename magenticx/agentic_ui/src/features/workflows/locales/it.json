@@ -944,20 +944,13 @@
   "settings": {
     "close": "Chiudi le impostazioni",
     "descriptionPlaceholder": "Cosa fa, per chi lo esegue",
-    "email": "Anche via email",
-    "emailHint": "Al tuo indirizzo di accesso",
     "inputsHint": "Richiesti all'avvio di un'esecuzione; i passaggi li leggono come {{example}}.",
     "inputsHintScheduled": "Richiesti all'avvio di un'esecuzione; i passaggi li leggono come {{example}}. Un'esecuzione pianificata usa il valore predefinito di ogni input.",
     "keepVar": "Conserva {{name}} per la prossima esecuzione",
     "namePlaceholder": "Dai un nome a questo workflow",
-    "notify": {
-      "everyRun": "Ogni esecuzione",
-      "needsMe": "Quando serve il mio intervento",
-      "never": "Mai"
-    },
     "notifyMe": "Avvisami",
-    "notifyMeHint": "Per le esecuzioni che partono da sole",
-    "notifySaved": "Salvato con il workflow. Finché le notifiche non vengono inviate, un'esecuzione che richiede il tuo intervento compare nella barra laterale e nella sua pagina.",
+    "notifyMeHint": "Quando un'esecuzione termina o ti aspetta, sul tuo telefono",
+    "notifySaved": "Salvato con il workflow. Le scelte per tutti i workflow sono in Impostazioni → Notifiche.",
     "notifyUnsaved": "Disponibile dopo il salvataggio del workflow: fai una prima modifica e si salva da solo.",
     "problem": {
       "attempts": "Tentativi: da {{min}} a {{max}}.",

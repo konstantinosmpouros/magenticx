@@ -3,8 +3,6 @@ import { motion, useReducedMotion } from "framer-motion";
 import { Hourglass, type LucideProps } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
-import { SoftPanel } from "./surfaces";
-
 /**
  * ComingSoon — the "not implemented yet" settings surface.
  *
@@ -16,13 +14,10 @@ export default function ComingSoon({
   icon: Icon,
   title,
   description,
-  notes = [],
 }: {
   icon: ComponentType<LucideProps>;
   title: string;
   description: string;
-  /** Planned capabilities, listed so the empty state still informs. */
-  notes?: string[];
 }) {
   const { t } = useTranslation("common");
   const reduceMotion = useReducedMotion();
@@ -60,18 +55,6 @@ export default function ComingSoon({
           <Hourglass size={12} aria-hidden />
           {t("comingSoon.notImplemented")}
         </motion.span>
-
-        {notes.length > 0 ? (
-          <motion.div {...rise(0.24)} className="mt-6 w-full">
-            <SoftPanel className="divide-y divide-border/40 overflow-hidden text-left">
-              {notes.map((note) => (
-                <div key={note} className="px-4 py-3">
-                  <p className="text-xs leading-5 text-muted-foreground">{note}</p>
-                </div>
-              ))}
-            </SoftPanel>
-          </motion.div>
-        ) : null}
       </div>
     </div>
   );

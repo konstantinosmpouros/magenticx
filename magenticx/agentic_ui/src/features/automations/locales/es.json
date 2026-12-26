@@ -257,7 +257,9 @@
       "agent": "Elige un agente.",
       "prompt": "Añade una instrucción para crear la programación.",
       "approval": "Elige cuándo pregunta primero una ejecución."
-    }
+    },
+    "notifyMe": "Avisarme",
+    "notifyMeHint": "Cuando una ejecución termina o te espera, en tu teléfono"
   },
   "timing": {
     "repeat": {

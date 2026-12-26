@@ -505,7 +505,9 @@
       "failedLoadDevices": "No se pudieron cargar tus dispositivos",
       "failedSignOutDevice": "No se pudo cerrar la sesión del dispositivo",
       "signInProviderUnavailable": "Ese proveedor de inicio de sesión ya no está disponible.",
-      "signInMethodCannotLink": "Ese método de inicio de sesión ya está vinculado o has alcanzado el máximo."
+      "signInMethodCannotLink": "Ese método de inicio de sesión ya está vinculado o has alcanzado el máximo.",
+      "couldNotLoadNotifications": "No se pudieron cargar tus ajustes de notificaciones",
+      "couldNotSaveNotifications": "No se pudo guardar"
     }
   },
   "lib": {

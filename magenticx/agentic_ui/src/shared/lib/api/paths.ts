@@ -11,6 +11,7 @@ export const AUTH_BASE_PATH = `${API_BASE_PATH}/auth`;
 export const CATALOG_BASE_PATH = `${API_BASE_PATH}/catalog`;
 export const AGENTS_BASE_PATH = `${API_BASE_PATH}/agents`;
 export const PREFERENCES_BASE_PATH = `${API_BASE_PATH}/preferences`;
+export const NOTIFICATIONS_BASE_PATH = `${API_BASE_PATH}/notifications`;
 export const CONVERSATIONS_BASE_PATH = `${API_BASE_PATH}/conversations`;
 export const MESSAGES_BASE_PATH = `${API_BASE_PATH}/messages`;
 export const ATTACHMENTS_BASE_PATH = `${API_BASE_PATH}/attachments`;

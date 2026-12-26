@@ -1,6 +1,8 @@
-"""What a session-token signer is: the ``Signer`` interface and its errors.
+"""What a JWT signer is: the ``Signer`` interface and its errors.
 
-A signer turns the JWT signing input (``header.payload``) into a raw RS256
+It signs the bridge's own session tokens, and the token requests Google wants
+before it delivers a notification (``core.vendors.push.fcm``), each with a key
+of its own. A signer turns the JWT signing input (``header.payload``) into a raw RS256
 signature — RSASSA-PKCS1-v1_5 over SHA-256. The HSM backends hash locally and
 send only the 32-byte digest, so token claims (user ids, session ids) never
 leave our infrastructure.

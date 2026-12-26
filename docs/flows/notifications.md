@@ -1,0 +1,126 @@
+# Notifications on the phone
+
+When something happens that a person is waiting for, and they are not looking, their phone says so: an answer is ready, a schedule or a workflow has finished, or one of them has stopped for an approval or a question. The `dialogue_bridge` decides and sends; Google (Firebase Cloud Messaging, FCM) delivers to the mobile app. A notification is one row in `chat_db`, written in the same transaction as the event it is about, and a small loop sends it a moment later. So nothing is told that did not happen, and a restart loses nothing.
+
+---
+
+## Services Involved
+
+```mermaid
+flowchart LR
+    APP["mobile app"] -->|"its address, after sign-in"| DB["dialogue_bridge"]
+    WEB["agentic_ui"] -->|"the switches, what is on the screen"| DB
+    DB <-->|"push_devices, notifications"| PG["chat_postgres"]
+    DB -->|"sign the token request"| KMS["OCI KMS"]
+    DB -->|"message, by bridge_egress"| FCM["Google FCM"]
+    FCM --> APP
+```
+
+---
+
+## From an event to the phone
+
+```mermaid
+sequenceDiagram
+    participant E as Run / task / workflow
+    participant P as chat_postgres
+    participant S as Sender loop
+    participant G as Google FCM
+    participant A as Phone
+    E->>P: the run's new state + one pending row (same commit)
+    Note over P,S: a chat: 10 seconds, the rest at once
+    S->>P: claim the row (60 s lease)
+    S->>S: not answered or seen meanwhile?
+    S->>G: one message per phone
+    G->>A: notification
+    S->>P: sent / dropped / failed
+```
+
+## Phase 1: The phone gives its address
+
+After sign-in, on every start and when Google changes it, the app sends its FCM token with `PUT /v1/notifications/{user}/device`. The address is tied to the **session** (`push_devices.session_id`, cascading from `user_sessions`), so signing out, on the phone or from Your devices on the web, forgets it with no code of its own. An address that comes from a second account moves to it: one phone never tells two people's news.
+
+| Key fact | Value |
+| --- | --- |
+| Who may give one | An app session only (bearer). A browser gets 403 |
+| Shown back | Never. `GET /v1/notifications/{user}` returns device and system names |
+
+## Phase 2: What is told
+
+| Event | `kind` | Written by |
+| --- | --- | --- |
+| A chat's answer ended, well or badly | `answer` | `_mark_run_*` in `engine/inference/runs/finish.py`, and the restart cleanup |
+| A run stopped for an approval or a question | `needs_you` | `engine/inference/runs/manager.py`, once per pause |
+| A background task stopped for one | `needs_you` | `apply_status_entry` in `engine/inference/tasks/tasks.py` |
+| A schedule's run ended or stopped for one | `answer`, `needs_you` | The same two as a chat; a run given up after 10 minutes by `reap_timed_out_fires` |
+| A workflow's run ended, well or badly | `automation` | `_set_status` in `engine/automation/workflow_runs/transitions.py`, and the restart cleanup in `watchdog.py` |
+| A workflow's run stopped for an approval | `needs_you` | `_set_status` |
+
+Not told: what the person stopped, a "Try it" chat of the agent builder, a test run of a workflow, an account waiting to be deleted, someone with no phone. `dedup_key` is unique, so the same event is told once whatever is replayed. A schedule or workflow that could not start at all is **not told yet**.
+
+**Who decides.** The switch of its kind and the item's own, and both must agree (`_wanted` in `produce.py`):
+
+| Where | What it says |
+| --- | --- |
+| Settings → Notifications, **Questions and approvals** (`notify_questions`) | Everything that waits for the person (`needs_you`), in a chat, a background task, a schedule or a workflow |
+| Settings → Notifications, **Finished answers / Schedules / Workflows** (`notify_answers`, `notify_schedules`, `notify_workflows`) | What ended there, well or badly |
+| **Notify me** in the schedule's form (`scheduled_tasks.notify`) or the workflow's settings (`workflow_definitions.notify`, copied to `workflow_runs.notify` when a run starts) | That one: nothing of it is told when off |
+
+All of it is on until the person changes it. The workflow's stored `mode` is still three-way in the agents service; the screen writes `every_run` or `never`, and the bridge reads anything but `never` as on.
+
+## Phase 3: Told at once, or only when nobody is reading
+
+| What | When |
+| --- | --- |
+| A schedule, a workflow | At once, always. Nobody sits in front of those |
+| A chat: an answer, a question, an approval, a background task's | After 10 seconds (`DELAY`), unless it was seen or answered meanwhile |
+
+**Seen** is said by the screen, web or app: `POST /v1/notifications/{user}/seen` with the `conversation_id` takes back what is still pending of that chat (`seen`). The web (`useSeenOnScreen`) says it when the chat is the one open, its tab is visible **and** the mouse or the keyboard moved in the last two minutes: on opening it, on coming back to it, and whenever an answer ends or something starts to wait. So another chat, another page, a hidden tab or a computer nobody sits at leaves the phone to tell. A chat the person is in by voice counts as read: they hear the answer. The app says it for the chat in front while it is open, and besides hides by itself what it is already showing, except a schedule's (`scheduleId`).
+
+An open live stream is not the sign: the web follows every running answer of the account, whichever chat is in front. An answer to a question drops its row too (`no_longer_waiting`).
+
+## Phase 4: Sending
+
+Every replica runs the loop, and the claim (`FOR UPDATE SKIP LOCKED`, then a 60-second lease) gives each row to one. Google's answer decides:
+
+| Google says | Then |
+| --- | --- |
+| Accepted | `sent` |
+| The address is gone (`UNREGISTERED`, `SENDER_ID_MISMATCH`) | The address is deleted, the other phones are still told |
+| Busy or away | Again later, at most 6 times |
+| The message is wrong | `failed`, not repeated, the address stays |
+
+What is older than 24 hours is dropped. Rows are deleted after 30 days.
+
+**What it shows** (`engine/notifications/texts.py`): the conversation's title or the workflow's name, and under it a fixed sentence in the phone's language. Never a line of the chat. The title shows on a locked screen and passes through Google; that is the owner's choice (2026-12-26). It is read when the message leaves, cut to 80 characters and never stored in the row. A private chat, one without a title, or one still under the first words of its first message shows "magenticX"; a deleted chat or run is not told. Its `data` holds only `kind`, `targetKind` (`run`, `task`, `workflow`), `targetId`, `conversationId` or `workflowId`, `scheduleId` when a schedule wrote in that chat, and `tag`, for the tap and for replacing the one before. The Android channel is `conversations`, made by the app.
+
+## Phase 5: The key
+
+Google wants a token, and the token request is a JWT signed (RS256) by the service account's key. The bridge signs it with the same signers as the session tokens (`core/vendors/signing/`), on **a key of its own**: `FCM_PRIVATE_KEY` locally, an HSM key named by `FCM_KMS_KEY_ID` and `FCM_KMS_KEY_VERSION` on Dennis. The token serves its hour. Without `FCM_SERVICE_ACCOUNT` notifications are off and nothing is written; with half a setup the bridge refuses to start.
+
+---
+
+## Sharp Edges and Operational Notes
+
+- **At least once.** A bridge that dies between Google's yes and the commit sends again after the lease; the message's `tag` makes the second replace the first.
+- **The switches have their own route**, outside the full-replace `PUT /v1/preferences`: an older app that saves its preferences would otherwise put them back. `PUT /v1/notifications/{user}` changes only what it is given.
+- **Seen is the screen's word.** A call that fails costs one notification too many, never one too few. The web says it twice, two seconds apart: a question reaches the screen a moment before its row is saved.
+- **A title can be the person's own words.** When no model wrote one, a chat's title is the start of its first message (`_preview`). The sender compares the two and shows "magenticX" instead. A name the person gave themself does show.
+- **No phone in the logs.** Events carry ids and Google's error code, never the address.
+
+---
+
+## File Map
+
+| Concern | File | Key symbols |
+| --- | --- | --- |
+| What is queued | `magenticx/dialogue_bridge/engine/notifications/produce.py` | `notify`, `notify_run_ended`, `notify_run_waiting`, `notify_run_given_up`, `notify_workflow_run`, `no_longer_waiting` |
+| Seen on the screen | `magenticx/agentic_ui/src/features/chat/hooks/useSeenOnScreen.ts`, `router/account/notifications.py`, `produce.py` | `markConversationSeen`, `post_seen`, `seen` |
+| The loop | `engine/notifications/sender.py` | `run_notification_sender`, `send_due`, `prune` |
+| The sentences | `engine/notifications/texts.py` | `TEXTS`, `WORKFLOW_TEXTS`, `text_of`, `title_of` |
+| Phones and choices | `engine/notifications/phones.py`, `router/account/notifications.py` | `keep_address`, `load_settings`, `save_settings` |
+| Google | `core/vendors/push/` | `FcmSender`, `build_push_sender` |
+| Tables | `core/database/models.py`, migration `0092_push_notifications` | `PushDeviceTable`, `NotificationTable` |
+| Web page | `magenticx/agentic_ui/src/features/settings/components/profile_parts/NotificationsTab.tsx` | `useNotificationSettings` |
+| Notify me | `features/automations/components/automations_parts/ScheduleForm.tsx`, `features/workflows/…/WorkflowSettingsWizard.tsx` | |
+| Tests | `tests/dialogue_bridge/inference/test_notifications.py`, `core/test_push_fcm.py`, `tests/agentic_ui/notification-settings.test.tsx`, `seen-on-screen.test.ts` | |

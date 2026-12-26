@@ -46,6 +46,16 @@ def _resolve_file_backed_secret(*env_names: str) -> str | None:
     return None
 
 
+def _resolve_pem(name: str) -> str:
+    """A PEM from ``<name>_FILE`` or the variable, or ``""``.
+
+    ``.env`` keeps it on one line with literal ``\\n``s (a value there cannot
+    span lines); the line breaks are restored.
+    """
+    resolved = _resolve_file_backed_secret(name) or ""
+    return resolved if "\n" in resolved else resolved.replace("\\n", "\n")
+
+
 def _split_csv(raw: object) -> tuple[str, ...]:
     if raw is None:
         return ()
@@ -351,12 +361,7 @@ class SigningSettings(BaseSettings):
             return value
         if isinstance(value, str) and value:
             return value
-        resolved = _resolve_file_backed_secret("SESSION_SIGNING_PRIVATE_KEY") or ""
-        # Local dev keeps the PEM in `.env` on one line with literal `\n`s
-        # (a .env value can't span lines); restore the line breaks.
-        if "\\n" in resolved and "\n" not in resolved:
-            resolved = resolved.replace("\\n", "\n")
-        return resolved
+        return _resolve_pem("SESSION_SIGNING_PRIVATE_KEY")
 
     @field_validator("oci_api_key", mode="before")
     @classmethod
@@ -2059,6 +2064,14 @@ class RateLimitSettings(BaseSettings):
     ui_language_read_window_seconds: int = Field(60, validation_alias="UI_LANGUAGE_READ_RATE_LIMIT_WINDOW_SECONDS")
     ui_language_write_max_attempts: int = Field(30, validation_alias="UI_LANGUAGE_WRITE_RATE_LIMIT_MAX_ATTEMPTS")
     ui_language_write_window_seconds: int = Field(60, validation_alias="UI_LANGUAGE_WRITE_RATE_LIMIT_WINDOW_SECONDS")
+    # Notifications: the switch is read with Settings; the app gives its phone's
+    # address after sign-in and on every start.
+    notifications_read_max_attempts: int = Field(120, validation_alias="NOTIFICATIONS_READ_RATE_LIMIT_MAX_ATTEMPTS")
+    notifications_read_window_seconds: int = Field(60, validation_alias="NOTIFICATIONS_READ_RATE_LIMIT_WINDOW_SECONDS")
+    notifications_write_max_attempts: int = Field(30, validation_alias="NOTIFICATIONS_WRITE_RATE_LIMIT_MAX_ATTEMPTS")
+    notifications_write_window_seconds: int = Field(60, validation_alias="NOTIFICATIONS_WRITE_RATE_LIMIT_WINDOW_SECONDS")
+    notifications_seen_max_attempts: int = Field(120, validation_alias="NOTIFICATIONS_SEEN_RATE_LIMIT_MAX_ATTEMPTS")
+    notifications_seen_window_seconds: int = Field(60, validation_alias="NOTIFICATIONS_SEEN_RATE_LIMIT_WINDOW_SECONDS")
     thumbnail_max_attempts: int = Field(600, validation_alias="THUMBNAIL_RATE_LIMIT_MAX_ATTEMPTS")
     thumbnail_window_seconds: int = Field(60, validation_alias="THUMBNAIL_RATE_LIMIT_WINDOW_SECONDS")
 
@@ -2110,6 +2123,49 @@ class AsyncTaskSettings(BaseSettings):
     task_stream_block_ms: int = Field(5000, ge=100, le=60000, validation_alias="ASYNC_TASKS_TASK_STREAM_BLOCK_MS")
     # Tasks one GET /conversations/.../tasks returns at most.
     list_limit_max: int = Field(500, ge=1, le=5000, validation_alias="ASYNC_TASKS_LIST_LIMIT_MAX")
+
+
+class PushSettings(BaseSettings):
+    """Notifications on the phone, through Google (Firebase Cloud Messaging).
+
+    Off without ``FCM_SERVICE_ACCOUNT``. Its key signs one token request an
+    hour. On Dennis that is a key of its own in the session signer's HSM, whose
+    public certificate the Google service account holds; locally it is the
+    account's private key, from ``.env``.
+    """
+    model_config = _BASE_MODEL_CONFIG
+
+    # name@project.iam.gserviceaccount.com: not a secret, and it names the project.
+    service_account: str = Field("", validation_alias="FCM_SERVICE_ACCOUNT")
+    private_key: SecretStr = Field(default_factory=lambda: SecretStr(""))
+    # The HSM key: its OCID and its version's on OCI; on Azure only the version,
+    # a full key identifier.
+    kms_key_id: str = Field("", validation_alias="FCM_KMS_KEY_ID")
+    kms_key_version: str = Field("", validation_alias="FCM_KMS_KEY_VERSION")
+
+    @field_validator("private_key", mode="before")
+    @classmethod
+    def _load_private_key(cls, value: object) -> object:
+        if isinstance(value, SecretStr) and value.get_secret_value():
+            return value
+        if isinstance(value, str) and value:
+            return value
+        return _resolve_pem("FCM_PRIVATE_KEY")
+
+    @property
+    def enabled(self) -> bool:
+        """Whether this deployment sends push notifications at all."""
+        return bool(self.service_account)
+
+    @model_validator(mode="after")
+    def _require_a_key(self) -> PushSettings:
+        if not self.enabled:
+            return self
+        if not re.fullmatch(r"[a-z0-9-]+@[a-z0-9-]+\.iam\.gserviceaccount\.com", self.service_account):
+            raise ValueError("FCM_SERVICE_ACCOUNT is not a Google service account's address.")
+        if not self.private_key.get_secret_value() and not self.kms_key_version:
+            raise ValueError("FCM_SERVICE_ACCOUNT needs a key: FCM_KMS_KEY_VERSION, or FCM_PRIVATE_KEY locally.")
+        return self
 
 
 class SchedulerSettings(BaseSettings):
@@ -2268,6 +2324,7 @@ class Settings(BaseSettings):
     proxy: ProxySettings = Field(default_factory=ProxySettings)
     redis: RedisSettings = Field(default_factory=RedisSettings)
     rate_limit: RateLimitSettings = Field(default_factory=RateLimitSettings)
+    push: PushSettings = Field(default_factory=PushSettings)
     scheduler: SchedulerSettings = Field(default_factory=SchedulerSettings)
     async_tasks: AsyncTaskSettings = Field(default_factory=AsyncTaskSettings)
     logging: LoggingSettings = Field(default_factory=LoggingSettings)

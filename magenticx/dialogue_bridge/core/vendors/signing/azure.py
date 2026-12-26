@@ -41,12 +41,12 @@ class AzureKeyVaultSigner:
         except AzureError as exc:
             mapped = azure_keys.map_error("sign", exc)
             # The mapped message carries status and type only, never the service text.
-            event = "session_signing_kms_unreachable" if isinstance(mapped, KmsUnavailableError) else "session_signing_kms_rejected"
+            event = "signing_kms_unreachable" if isinstance(mapped, KmsUnavailableError) else "signing_kms_rejected"
             logger.error(
                 event,
-                "Azure Key Vault did not sign a session token",
+                "Azure Key Vault did not sign a token",
                 error_type=type(exc).__name__,
-                failure_reason=event.removeprefix("session_signing_"),
+                failure_reason=event.removeprefix("signing_"),
             )
             raise SigningError(str(mapped)) from exc
         signature = getattr(result, "signature", None)
@@ -55,8 +55,8 @@ class AzureKeyVaultSigner:
         return bytes(signature)
 
 
-def build_azure_signer(cfg: SigningSettings) -> AzureKeyVaultSigner:
-    """The Azure signer for the active kid's key version. Makes no network call."""
+def build_azure_signer(cfg: SigningSettings, *, key_version: str) -> AzureKeyVaultSigner:
+    """The Azure signer for one versioned key identifier. Makes no network call."""
     try:
         credential = azure_keys.make_credential(
             tenant_id=cfg.azure_tenant_id or "",
@@ -64,7 +64,7 @@ def build_azure_signer(cfg: SigningSettings) -> AzureKeyVaultSigner:
             client_secret=cfg.azure_client_secret.get_secret_value(),
         )
         client = azure_keys.make_crypto_client(
-            cfg.key_versions[cfg.active_kid],
+            key_version,
             credential,
             timeout=(cfg.azure_connect_timeout_seconds, cfg.azure_read_timeout_seconds),
         )

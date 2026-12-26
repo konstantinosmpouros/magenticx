@@ -87,6 +87,7 @@ from engine.inference.channel import publish_run_started
 from engine.inference.runs.state import ACTIVE_RUN_STATUSES
 from engine.inference.runs.manager import inference_run_manager
 from engine.inference.start import start_inference_flow
+from engine.notifications.produce import notify_run_given_up
 
 logger = get_logger(__name__)
 
@@ -191,6 +192,7 @@ async def create_scheduled_task(
         agent_slug=agent.slug,
         target_mode=create.targetMode,
         approval_mode=create.approvalMode,
+        notify=create.notify,
         title=create.title,
         prompt=create.prompt,
         schedule_kind=create.scheduleKind,
@@ -240,6 +242,8 @@ async def update_scheduled_task(
         task.agent_slug = agent.slug
     if update.approvalMode is not None:
         task.approval_mode = update.approvalMode
+    if update.notify is not None:
+        task.notify = update.notify
     if update.targetMode is not None:
         task.target_mode = update.targetMode
         # Switching back to 'fresh' drops the bound pointer so each fire mints its own conversation.
@@ -585,6 +589,7 @@ async def reap_timed_out_fires() -> int:
             inference_run_manager.request_cancel(task.last_run_message_id)
             task.last_run_status = "failed"
             task.last_error = _WATCHDOG_ERROR
+            await notify_run_given_up(db, task)
         failed = await fail_fires_of_runs(db, KIND_TASK, [t.last_run_message_id for t in tasks], _WATCHDOG_ERROR)
         await db.commit()
     return failed

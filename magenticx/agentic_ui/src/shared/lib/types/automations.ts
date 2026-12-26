@@ -55,6 +55,7 @@ export type ScheduleFormInitial = {
   targetMode?: TaskTargetMode | string;
   /** Unset for a new automation: the form asks you to pick one (plan 39). */
   approvalMode?: ApprovalMode | null;
+  notify?: boolean;
   scheduleKind?: ScheduleKind | string;
   scheduleSpec?: Record<string, unknown>;
   timezone?: string | null;

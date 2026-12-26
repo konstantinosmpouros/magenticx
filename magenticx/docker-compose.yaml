@@ -244,6 +244,9 @@ services:
       # A laptop cannot reach OCI KMS: sign sessions with the .env key (§ Keys).
       - SESSION_SIGNING_BACKEND=file
       - SESSION_SIGNING_PRIVATE_KEY=${SESSION_SIGNING_PRIVATE_KEY:-}
+      # Notifications on the phone (.env § Notifications); off while empty.
+      - FCM_SERVICE_ACCOUNT=${FCM_SERVICE_ACCOUNT:-}
+      - FCM_PRIVATE_KEY=${FCM_PRIVATE_KEY:-}
       # Keys from .env (§ Keys); the file backend needs no key ids.
       - KMS_BACKEND=${KMS_BACKEND:-file}
       - KMS_DEV_KEY=${KMS_DEV_KEY:-}

@@ -30,6 +30,7 @@ const task = (over: Partial<ScheduledTask> = {}): ScheduledTask => ({
   title: "Morning briefing",
   prompt: "Brief me",
   targetMode: "bound",
+  notify: false,
   approvalMode: "ask_selected",
   scheduleKind: "cron",
   scheduleSpec: { cron_expr: "0 9 * * 1-5" },
@@ -98,6 +99,7 @@ const base = {
   title: undefined,
   targetMode: "fresh",
   approvalMode: "autopilot",
+  notify: true,
 };
 
 afterEach(() => {
@@ -214,6 +216,7 @@ describe("Timing: an existing schedule round-trips", () => {
     title: "Morning briefing",
     targetMode: "bound",
     approvalMode: "ask_selected",
+    notify: false,
     scheduleKind: "cron",
     cronExpr: cron,
     timezone: "UTC",

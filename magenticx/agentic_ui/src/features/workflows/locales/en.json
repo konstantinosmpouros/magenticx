@@ -916,20 +916,13 @@
   "settings": {
     "close": "Close the settings",
     "descriptionPlaceholder": "What it does, for whoever runs it",
-    "email": "Also by email",
-    "emailHint": "To your sign-in address",
     "inputsHint": "Asked for when a run starts; steps read them as {{example}}.",
     "inputsHintScheduled": "Asked for when a run starts; steps read them as {{example}}. A scheduled run uses each input's default.",
     "keepVar": "Keep {{name}} for the next run",
     "namePlaceholder": "Name this workflow",
-    "notify": {
-      "everyRun": "Every run",
-      "needsMe": "When something needs me",
-      "never": "Never"
-    },
     "notifyMe": "Notify me",
-    "notifyMeHint": "For runs that start on their own",
-    "notifySaved": "Saved with the workflow. Until notifications are sent, a run that needs you shows in the sidebar and on its run page.",
+    "notifyMeHint": "When a run ends or waits for you, on your phone",
+    "notifySaved": "Saved with the workflow. Settings → Notifications has the choices for all workflows.",
     "notifyUnsaved": "Available once the workflow is saved: make a first change and it saves itself.",
     "problem": {
       "attempts": "Tries: {{min}} to {{max}}.",

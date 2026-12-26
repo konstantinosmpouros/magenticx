@@ -16,7 +16,7 @@ export const PrefToggleRow = ({
   tour,
 }: {
   title: string;
-  description: string;
+  description?: string;
   checked: boolean;
   disabled?: boolean;
   /**
@@ -47,7 +47,7 @@ export const PrefToggleRow = ({
       <div className="flex items-center justify-between gap-4">
         <div className="min-w-0">
           <p className="text-[13.5px] font-medium text-foreground">{title}</p>
-          <p className="mt-0.5 text-xs text-muted-foreground">{description}</p>
+          {description ? <p className="mt-0.5 text-xs text-muted-foreground">{description}</p> : null}
           {hint ? <div id={hintId}>{hint}</div> : null}
         </div>
         <div className="flex shrink-0 items-center gap-3">

@@ -667,7 +667,7 @@ describe("workflow builder page", () => {
     }
     // Notify me is shown, not stored yet.
     fireEvent.click(within(settings).getByRole("button", { name: /^Step 2: Notifications/ }));
-    expect(within(settings).getByRole("combobox", { name: "Notify me" })).toBeDisabled();
+    expect(within(settings).getByRole("switch", { name: "Notify me" })).toBeDisabled();
 
     await addFromPicker("Manual trigger");
     await waitFor(() => expect(settingsEl()).toBeNull());

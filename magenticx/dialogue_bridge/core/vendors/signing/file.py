@@ -9,8 +9,8 @@ from __future__ import annotations
 
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import padding, rsa
+from pydantic import SecretStr
 
-from core.settings import SigningSettings
 from core.vendors.signing.base import SigningConfigError
 
 #: Same floor as the Transit key this replaced.
@@ -28,15 +28,15 @@ class FileSigner:
         return self._key.sign(signing_input, padding.PKCS1v15(), hashes.SHA256())
 
 
-def build_file_signer(cfg: SigningSettings) -> tuple[FileSigner, rsa.RSAPublicKey]:
-    """The dev signer and its public half, which is derived so it can never drift."""
+def build_file_signer(pem: SecretStr, *, name: str) -> tuple[FileSigner, rsa.RSAPublicKey]:
+    """The signer of a PEM key and its public half, derived so it can never drift. ``name``: its setting."""
     try:
-        key = serialization.load_pem_private_key(cfg.private_key.get_secret_value().encode("utf-8"), password=None)
+        key = serialization.load_pem_private_key(pem.get_secret_value().encode("utf-8"), password=None)
     except (ValueError, TypeError) as exc:
         # TypeError covers a passphrase-protected key: the dev key must be unencrypted.
-        raise SigningConfigError("SESSION_SIGNING_PRIVATE_KEY is not an unencrypted PEM private key.") from exc
+        raise SigningConfigError(f"{name} is not an unencrypted PEM private key.") from exc
     if not isinstance(key, rsa.RSAPrivateKey):
-        raise SigningConfigError("SESSION_SIGNING_PRIVATE_KEY is not an RSA key; RS256 needs RSA.")
+        raise SigningConfigError(f"{name} is not an RSA key; RS256 needs RSA.")
     if key.key_size < MIN_RSA_KEY_BITS:
-        raise SigningConfigError(f"SESSION_SIGNING_PRIVATE_KEY must be at least {MIN_RSA_KEY_BITS} bits.")
+        raise SigningConfigError(f"{name} must be at least {MIN_RSA_KEY_BITS} bits.")
     return FileSigner(key), key.public_key()

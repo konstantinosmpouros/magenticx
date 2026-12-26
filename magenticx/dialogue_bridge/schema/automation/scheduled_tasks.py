@@ -103,6 +103,8 @@ class ScheduledTaskCreate(BaseModel):
     targetMode: TaskTargetMode = "fresh"
     # Plan 39: the approval mode every fire runs in (nobody is there to answer).
     approvalMode: Literal["always_ask", "ask_changes", "ask_selected", "autopilot"] = "ask_changes"
+    # "Notify me": tell the phone when a run of it ends or waits.
+    notify: bool = True
     scheduleKind: ScheduleKind
     runAt: Optional[datetime] = None
     intervalSeconds: Optional[int] = None
@@ -146,6 +148,7 @@ class ScheduledTaskUpdate(BaseModel):
     agentId: Optional[str] = None
     targetMode: Optional[TaskTargetMode] = None
     approvalMode: Optional[Literal["always_ask", "ask_changes", "ask_selected", "autopilot"]] = None
+    notify: Optional[bool] = None
     maxRuns: Optional[int] = Field(None, ge=1)
     expiresAt: Optional[datetime] = None
     scheduleKind: Optional[ScheduleKind] = None
@@ -198,6 +201,7 @@ class ScheduledTaskOut(BaseModel):
     prompt: str
     targetMode: str = Field("fresh", validation_alias="target_mode")
     approvalMode: str = Field("ask_changes", validation_alias="approval_mode")
+    notify: bool = True
     scheduleKind: str = Field(..., validation_alias="schedule_kind")
     scheduleSpec: dict = Field(default_factory=dict, validation_alias="schedule_spec")
     timezone: Optional[str] = None

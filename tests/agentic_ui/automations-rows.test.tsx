@@ -56,6 +56,7 @@ const task = (over: Partial<ScheduledTask> = {}): ScheduledTask => ({
   title: "Morning briefing",
   prompt: "Brief me",
   targetMode: "bound",
+  notify: true,
   approvalMode: "ask_selected",
   scheduleKind: "cron",
   scheduleSpec: { cron_expr: "0 9 * * 1-5" },

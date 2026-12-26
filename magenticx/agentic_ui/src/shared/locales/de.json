@@ -498,7 +498,9 @@
       "failedLoadDevices": "Deine Geräte konnten nicht geladen werden",
       "failedSignOutDevice": "Gerät konnte nicht abgemeldet werden",
       "signInProviderUnavailable": "Dieser Anmeldeanbieter ist nicht mehr verfügbar.",
-      "signInMethodCannotLink": "Diese Anmeldemethode ist bereits verknüpft, oder du hast das Maximum erreicht."
+      "signInMethodCannotLink": "Diese Anmeldemethode ist bereits verknüpft, oder du hast das Maximum erreicht.",
+      "couldNotLoadNotifications": "Deine Benachrichtigungseinstellungen konnten nicht geladen werden",
+      "couldNotSaveNotifications": "Speichern fehlgeschlagen"
     }
   },
   "lib": {

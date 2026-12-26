@@ -1,6 +1,6 @@
 # Database Schema
 
-This document describes the bridge's **`chat_db`** database (the render + relational store), accessed through an async SQLAlchemy engine backed by asyncpg. Its schema is defined in `magenticx/dialogue_bridge/core/database/models.py` via SQLAlchemy ORM models and **versioned with Alembic** — migration files live in `magenticx/dialogue_bridge/core/database/migrations/versions/` (`0001_baseline` → `0091_drop_improve_model`), applied via `alembic upgrade head` automatically on bridge startup (see the CLAUDE.md schema-change workflow). A separate **`agent_runtime`** database on the same Postgres instance is owned by the agents service and holds five things: LangGraph `AsyncPostgresSaver` checkpoints, **`agent_memories`** (per-(user, agent) long-term memory — see [agent-memory](../flows/agent-memory.md)), the **skill tables** (`skill_pool`, `skill_files`, `agent_skills`, plus the remote-skill catalogue `skill_catalogue`, `remote_skill_manifest`, `remote_skill_files` and `remote_skill_sources` — see [remote-skills](../flows/remote-skills.md)), the **agent-definition tables** (`agent_definitions`, `agent_definition_files`, and their version history `agent_definition_versions` — see [agent-version-history](../flows/agent-version-history.md)), every conversation's files, kept per branch (**`conversation_files`** + **`conversation_file_blobs`**, plan 36, with the write log **`conversation_file_writes`** and **`conversation_file_branches`**) and its canvas documents' versions (**`conversation_file_versions`**, plan 44) with what the agent last saw of each (**`conversation_file_seen`**, plan 44 Phase 4.3) the user's comments on them (**`conversation_file_comments`**, plan 44 Phase 4.4) and the user's pending suggestions on them (**`conversation_file_suggestions`**, plan 44 Phase 4.6), every conversation's citable sources (**`conversation_sources`**, plan 42), each branch's shared scratch files (**`branch_scratch_files`**, plan 41, with the write log **`branch_scratch_writes`**), the **workflow tables** (`workflow_definitions`, `workflow_versions`, `workflow_persisted_state`, plan 38, and the test-run tables `workflow_test_snapshots`, `workflow_pins`, plan 50 R7 — see [workflows](../flows/workflows.md)), and the **background-task tables** (`async_tasks`, `async_task_runs`, plan 41 — see [async-subagents](../flows/async-subagents.md)). None of them is part of these ORM models; that database has no alembic chain and its tables are created by `setup()` calls on boot.
+This document describes the bridge's **`chat_db`** database (the render + relational store), accessed through an async SQLAlchemy engine backed by asyncpg. Its schema is defined in `magenticx/dialogue_bridge/core/database/models.py` via SQLAlchemy ORM models and **versioned with Alembic** — migration files live in `magenticx/dialogue_bridge/core/database/migrations/versions/` (`0001_baseline` → `0092_push_notifications`), applied via `alembic upgrade head` automatically on bridge startup (see the CLAUDE.md schema-change workflow). A separate **`agent_runtime`** database on the same Postgres instance is owned by the agents service and holds five things: LangGraph `AsyncPostgresSaver` checkpoints, **`agent_memories`** (per-(user, agent) long-term memory — see [agent-memory](../flows/agent-memory.md)), the **skill tables** (`skill_pool`, `skill_files`, `agent_skills`, plus the remote-skill catalogue `skill_catalogue`, `remote_skill_manifest`, `remote_skill_files` and `remote_skill_sources` — see [remote-skills](../flows/remote-skills.md)), the **agent-definition tables** (`agent_definitions`, `agent_definition_files`, and their version history `agent_definition_versions` — see [agent-version-history](../flows/agent-version-history.md)), every conversation's files, kept per branch (**`conversation_files`** + **`conversation_file_blobs`**, plan 36, with the write log **`conversation_file_writes`** and **`conversation_file_branches`**) and its canvas documents' versions (**`conversation_file_versions`**, plan 44) with what the agent last saw of each (**`conversation_file_seen`**, plan 44 Phase 4.3) the user's comments on them (**`conversation_file_comments`**, plan 44 Phase 4.4) and the user's pending suggestions on them (**`conversation_file_suggestions`**, plan 44 Phase 4.6), every conversation's citable sources (**`conversation_sources`**, plan 42), each branch's shared scratch files (**`branch_scratch_files`**, plan 41, with the write log **`branch_scratch_writes`**), the **workflow tables** (`workflow_definitions`, `workflow_versions`, `workflow_persisted_state`, plan 38, and the test-run tables `workflow_test_snapshots`, `workflow_pins`, plan 50 R7 — see [workflows](../flows/workflows.md)), and the **background-task tables** (`async_tasks`, `async_task_runs`, plan 41 — see [async-subagents](../flows/async-subagents.md)). None of them is part of these ORM models; that database has no alembic chain and its tables are created by `setup()` calls on boot.
 
 **Why those live there and not here.** The consumer owns the store. The agent reads its memory and its skills on *every run*, so putting them in the agents service's own database makes the hot path a local read and leaves the rare path — the Memories and Skills tabs — as an HTTP call the bridge already makes. Skills previously existed **twice**, as rows here and as directories on the agents volume, reconciled by a 900-second per-user pass that read and hashed every user's entire tree whether or not anything had changed — `O(content × users)`, which does not degrade gracefully. Migration `0024` dropped the four `chat_db` skill tables; there is now one copy and nothing to reconcile. The trade is that these tables have no FK to `users` (deleting a user does not cascade) and no versioned migration history. All primary keys are UUIDs generated by a server-side `gen_uuid()` helper. All timestamps are timezone-naive UTC. `updated_at` columns are maintained via SQLAlchemy's `onupdate=func.now()`.
 
@@ -14,6 +14,8 @@ erDiagram
     users ||--o| user_preferences : "has"
     users ||--o{ user_identities : "linked sign-in methods"
     users ||--o{ user_sessions : "devices signed in on"
+    user_sessions ||--o| push_devices : "phone address"
+    users ||--o{ notifications : "told on the phone"
     users ||--o{ agents : "authors (owner_user_id)"
     users ||--o{ user_agent_tool_prefs : "overrides"
     users ||--o{ user_mcp_servers : "adds"
@@ -166,6 +168,10 @@ erDiagram
         string last_approval_mode
         jsonb onboarding
         string ui_language
+        boolean notify_answers
+        boolean notify_questions
+        boolean notify_schedules
+        boolean notify_workflows
         datetime updated_at
     }
 
@@ -439,6 +445,7 @@ One row per user, created on first access. Tool enablement is **not** stored her
 | `onboarding` | `JSONB` (JSON on sqlite) | No | `{}` | The "Get started" checklist: `{"lessons": {id: "done" \| "skipped"}, "hidden": bool}`; `{}` = a newcomer, card shown. Kept out of the full-replace `PUT /v1/preferences/{uid}`; written only by `PATCH /v1/preferences/{uid}/onboarding` (`engine/account/onboarding.py`). Migration `0072_user_onboarding` marked every user existing at the release `{"lessons": {}, "hidden": true}` (inserting a row for users without one), so only new accounts see the card. Included in the data export. See [user-preferences § Get started checklist](../flows/user-preferences.md#get-started-checklist-onboarding) |
 | `last_approval_mode` | `String` | Yes | `NULL` | The approval mode a new chat starts with: the one the user last chose (`NULL` = `ask_changes`). `ck_user_preferences_last_approval_mode`. Kept out of the full `PUT`. Migration `0054` |
 | `ui_language` | `String(16)` | Yes | `NULL` | The interface language (plan 54): a code from the bridge's `UI_LANGUAGES` (`en`, `el`, `de`, `es`, `fr`, `it`, `pt`); `NULL` = "Auto (browser)". Written only by `PUT /v1/preferences/{uid}/ui-language`; the full `PUT` keeps it. An unshipped stored code reads as `NULL`. Included in the data export. Migration `0083_user_ui_language`. See [user-preferences § Interface language](../flows/user-preferences.md#interface-language) |
+| `notify_answers`, `notify_questions`, `notify_schedules`, `notify_workflows` | `Boolean` | No | `true` | Settings → Notifications: what the account's phones are told. `notify_questions` is what waits for the person, wherever it waits. Their own route (`PUT /v1/notifications/{uid}`); the full `PUT` keeps them. Migration `0092` |
 | `updated_at` | `DateTime` | No | `func.now()` | `onupdate=func.now()` |
 
 **Table constraint:** `UniqueConstraint("user_id", name="uq_user_preferences_user_id")`.
@@ -709,6 +716,37 @@ The **devices an account is signed in on** (migration `0090`, `engine/account/de
 
 Never the User-Agent itself, never an IP address. In the data export as `account/devices.ndjson`, without `sid`.
 
+### `push_devices`
+
+Where Google reaches a phone (migration `0092`, [notifications](../flows/notifications.md)). It hangs on the session, so signing out removes it.
+
+| Column | Type | Null | Notes |
+| --- | --- | --- | --- |
+| `session_id` | `String` | No | PK, FK → `user_sessions.id` CASCADE |
+| `user_id` | `String` | No | FK → `users.id` CASCADE, INDEXED |
+| `token` | `String(1024)` | No | The FCM address, UNIQUE. Never returned, never logged |
+| `language` | `String(16)` | Yes | The language of the sentence; `NULL` = English |
+| `updated_at` | `DateTime` | No | |
+
+### `notifications`
+
+What is to be told and what was (migration `0092`): an outbox, written in the transaction of the event. Rows are deleted after 30 days.
+
+| Column | Type | Null | Notes |
+| --- | --- | --- | --- |
+| `id` | `String` | No | PK |
+| `user_id` | `String` | No | FK → `users.id` CASCADE, INDEXED |
+| `kind` | `String` | No | CHECK `needs_you` / `automation` / `answer` (`automation`: a workflow's run ended) |
+| `failed` | `Boolean` | No | It ended badly: another sentence |
+| `target_kind`, `target_id` | `String` | No | What it is about: `run`, `task` or `workflow`, and its id |
+| `conversation_id` | `String` | Yes | Where the tap leads |
+| `dedup_key` | `String` | No | UNIQUE: an event is told once |
+| `status` | `String` | No | CHECK `pending` / `sent` / `dropped` / `failed` |
+| `send_after` | `DateTime` | No | Due time, and the lease of whoever took it. Partial index `ix_notifications_due` on pending rows |
+| `attempts` | `Integer` | No | |
+| `error_code` | `String` | Yes | Google's code, or why it was dropped (`ANSWERED`, `WATCHED`, `TOO_LATE`, `NO_PHONE`, `DELETED`) |
+| `created_at` | `DateTime` | No | |
+
 ### `pending_runtime_reaps`
 
 The outbox that guarantees a deleted conversation's agents-service state goes too (migration `0042`, `engine/conversations/runtime_reaps.py`). Written in the transaction that deletes the conversation; removed once the agents service confirms `POST /users/{uid}/conversations/{cid}/reap`. Drained after each delete and at bridge startup — no loop, no TTL.
@@ -780,6 +818,7 @@ A user-owned recurring or one-off agent job the bridge's in-process scheduler fi
 | `title` | `String` | Yes | `NULL` | Human label |
 | `prompt` | `Text` | No | — | The instruction fed to the agent every fire (the synthetic user turn) |
 | `approval_mode` | `String` | No | `ask_changes` | The approval mode a fire runs in, same values as `conversations.approval_mode` (`ck_scheduled_tasks_approval_mode`). Migration `0054` |
+| `notify` | `Boolean` | No | `true` | "Notify me": off, its runs are never told on the phone. Migration `0092` |
 | `target_mode` | `String` | No | `fresh` | `fresh` = new conversation each fire (isolated); `bound` = one dedicated conversation, append each fire (cross-fire memory via the durable checkpointer) |
 | `schedule_kind` | `String` | No | — | `one_off` \| `interval` \| `cron` |
 | `schedule_spec` | `JSON` | No | `{}` | Kind params: `{run_at}` / `{interval_seconds}` / `{cron_expr}` |
@@ -814,6 +853,7 @@ One execution of a user's workflow (plan 38) — its own entity, never a convers
 | `trigger_kind` | `String` | No | `manual` | `manual` ("Run now"), `schedule` (a `workflow_schedules` fire) or `workflow` (another workflow's run finished — `workflow_triggers`, plan 50 R9). No CHECK |
 | `triggered_by_run_id` | `String` | Yes | `NULL` | A `workflow` fire: the source run (no FK — it may be pruned first). Unique with `workflow_id` (`uq_workflow_runs_triggered_by`, partial WHERE NOT NULL): a source run starts a dependent at most once. The chain guard walks it. Migration `0080` |
 | `mode` | `String` | No | `'live'` | `live` (the published `version_no`) or `test` (a draft snapshot, plan 50 R7; `version_no` NULL, always `manual`). CHECK `ck_workflow_runs_mode`. Migration `0079` |
+| `notify` | `Boolean` | No | `true` | The workflow's "Notify me" when the run started. Migration `0092` |
 | `test_snapshot_id` | `Uuid` | Yes | `NULL` | Test runs: the `agent_runtime.workflow_test_snapshots` id the run executes (no FK — another database). Migration `0079` |
 | `start_at` / `stop_at` | `Text` | Yes | `NULL` | Test runs: the step the run entered at / ended after (Execute step: both the same). Migration `0079` |
 | `forked_from_run_id` | `Uuid` | Yes | `NULL` | Test runs: the finished run "Run from here" continued (no FK: that run may be pruned later). Migration `0079` |
@@ -1402,7 +1442,7 @@ These rules are enforced by Pydantic schemas, not database constraints:
 
 ## Sharp Edges and Behavioral Notes
 
-- **Schema changes go through Alembic migrations.** Edit the ORM model in `core/database/models.py`, then autogenerate + hand-review a migration in `core/database/migrations/versions/` (the ordered chain `0001_baseline` → `0091_drop_improve_model`). `alembic upgrade head` runs automatically on bridge startup. Never use `metadata.create_all`. See the CLAUDE.md "Schema Changes — Migration Workflow" section.
+- **Schema changes go through Alembic migrations.** Edit the ORM model in `core/database/models.py`, then autogenerate + hand-review a migration in `core/database/migrations/versions/` (the ordered chain `0001_baseline` → `0092_push_notifications`). `alembic upgrade head` runs automatically on bridge startup. Never use `metadata.create_all`. See the CLAUDE.md "Schema Changes — Migration Workflow" section.
 
 - **There is no global tool switch since `0016`.** Migration `0016_retire_enabled_tools` (down_revision `0015_personalization`) dropped `user_preferences.tools`, `messages.streaming_enabled_tools`, and `scheduled_tasks.enabled_tools` in one step. Tools are declared per agent (`agent.yaml`); what is stored here is only each user's choice per agent, in [`user_agent_tool_prefs`](#user_agent_tool_prefs).
 

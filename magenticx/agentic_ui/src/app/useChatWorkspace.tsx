@@ -38,6 +38,7 @@ import { useApprovalMode } from "@/features/chat/hooks/useApprovalMode";
 import { useConnectorSwitches } from "@/features/chat/hooks/useConnectorSwitches";
 import { useComposerProviderGate } from "@/features/chat/hooks/useComposerProviderGate";
 import { MESSAGE_PARAM } from "@/features/chat/hooks/useMessageDeepLink";
+import { rememberReturnTo, takeReturnTo } from "@/shared/lib/returnTo";
 import { toastError } from "@/shared/lib/toast";
 import {
   useMessageInteraction,
@@ -1538,12 +1539,22 @@ export function useChatWorkspace({
     };
   }, [handleLogout, toast, t]);
 
-  // Redirect to login when session is missing/cleared
+  // Redirect to login when session is missing/cleared. Who opened a page while
+  // signed out gets it back after the sign-in; who signed out here does not:
+  // the next account in this tab must not land on their page.
+  const wasLoggedInRef = useRef(false);
   useEffect(() => {
-    if (authResolved && (!isLoggedIn || !userId)) {
+    if (!authResolved) return;
+    if (!isLoggedIn || !userId) {
+      if (!wasLoggedInRef.current) rememberReturnTo(location.pathname);
       navigate("/login", { replace: true });
+      return;
     }
-  }, [authResolved, isLoggedIn, userId, navigate]);
+    wasLoggedInRef.current = true;
+    if (location.pathname !== "/") return;
+    const page = takeReturnTo();
+    if (page) navigate(page, { replace: true });
+  }, [authResolved, isLoggedIn, userId, navigate, location.pathname]);
 
   // Feedback handlers
   const { handleLike, handleDislike } = createFeedbackHandlers({

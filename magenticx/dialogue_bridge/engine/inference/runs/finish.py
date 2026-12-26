@@ -22,6 +22,7 @@ from engine.conversations.conversations import _preview
 from engine.inference.output_capture import capture_canvas_documents, capture_presented_files
 from engine.inference.activity import RunActivity, count_run_activity
 from engine.account.usage_rollups import add_answer_to_rollups
+from engine.notifications.produce import notify_run_ended
 from engine.inference.runs.state import TERMINAL_RUN_STATUSES, _now
 from engine.inference.runs.runtime import InferenceRunRuntime, _GROUP_METRICS
 from engine.inference.runs.payloads import _load_run
@@ -272,6 +273,7 @@ async def _finish_run(run_id: str, runtime: InferenceRunRuntime, status_value: s
         # The canvas documents (plan 44) the run presented or changed, as the
         # agent's versions, and what the agent has now seen (4.3); fail-open.
         await capture_canvas_documents(db, run, conversation, runtime.presented_artifacts)
+        await notify_run_ended(db, run, conversation)
 
         await db.commit()
         logger.info(

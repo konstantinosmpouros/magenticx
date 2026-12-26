@@ -14,7 +14,7 @@ import { ContextMeter } from "@/features/chat/components/ContextMeter";
 import { HitlInputTakeover } from "@/features/chat/components/HitlInputTakeover";
 import { ComposerTaskNotices } from "@/features/chat/components/ComposerTaskNotices";
 import { AskUserTakeover } from "@/features/chat/components/AskUserTakeover";
-import { isAskUserInterrupt } from "@/features/inference";
+import { isAskUserInterrupt, useBackgroundTasksContext, waitingTasks } from "@/features/inference";
 import { AgentMapButton } from "@/features/chat/components/agent_map/AgentMapButton";
 import { PlanButton } from "@/features/chat/components/plan/PlanButton";
 import { RunSettingsPicker } from "@/features/chat/components/RunSettingsPicker";
@@ -33,6 +33,7 @@ import { researchBlockOf } from "@/features/chat/lib/researchRuns";
 import { useCanvasRunSync } from "@/features/canvas/hooks/useCanvasRunSync";
 import { researchModeLabel } from "@/features/chat/lib/researchView";
 import { useChatSideDock } from "@/features/chat/hooks/useChatSideDock";
+import { useSeenOnScreen } from "@/features/chat/hooks/useSeenOnScreen";
 import { useMcpToolOrigins } from "@/features/chat/hooks/useMcpToolOrigins";
 import { McpToolOriginContext } from "@/features/chat/lib/mcpToolOriginContext";
 import { RemoteImageSaverContext } from "@/features/chat/lib/remoteImageSaver";
@@ -48,6 +49,7 @@ import { useWorkspaceStore } from "@/shared/stores/workspaceStore";
 import { RunBlockContext, SpeechOffContext } from "@/features/chat/lib/runBlockContext";
 import { ProviderBlockBanner } from "@/shared/ui/provider-block-banner";
 import { SpeechCapabilityContext } from "@/shared/lib/speech-context";
+import type { MessageOut } from "@/shared/lib/types";
 import { PROVIDERS_TAB, requestOpenSettings } from "@/shared/lib/consts";
 
 // The chat <-> voice body swap. Both surfaces stay mounted for the exit beat
@@ -163,6 +165,23 @@ export default function ChatView() {
   const openPlugins = useCallback(() => navigate(PLUGINS_PATH), [navigate]);
   const openConnectors = useCallback(() => navigate(pluginsPath("all", "connector")), [navigate]);
   const currentConversation = useWorkspaceStore((s) => s.currentConversation);
+  // While the person reads this chat, their phone stays quiet about it: said again
+  // when an answer ends, and when a question or an approval appears.
+  const lastEnded = useMemo(
+    () =>
+      currentConversation?.messages?.reduce<MessageOut | null>(
+        (last, message) =>
+          message.completedAt && (!last?.completedAt || message.completedAt > last.completedAt) ? message : last,
+        null,
+      )?.id,
+    [currentConversation?.messages],
+  );
+  const taskTree = useBackgroundTasksContext()?.tree;
+  const waiting = [
+    ...pendingRunInterrupts.map((interrupt) => interrupt.id),
+    ...(taskTree ? waitingTasks(taskTree).map((task) => task.taskId) : []),
+  ];
+  useSeenOnScreen(userId, currentConversation?.id, [lastEnded, ...waiting].join("|"), voiceSession.isActive);
   const inactiveAgentFallback = useWorkspaceStore((s) => s.inactiveAgentFallback);
   const isPrivateMode = useWorkspaceStore((s) => s.isPrivateMode);
   const loadingConversation = useWorkspaceStore((s) => s.loadingConversation);

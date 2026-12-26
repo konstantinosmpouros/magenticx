@@ -11,7 +11,7 @@ import asyncio
 import contextlib
 from datetime import timedelta
 
-from sqlalchemy import select, update
+from sqlalchemy import select
 
 from core.database import SessionLocal, WorkflowRunTable
 from core.logging import get_logger
@@ -22,6 +22,7 @@ from core.settings import settings
 from engine.automation.workflow_runs import transitions as run_transitions
 from engine.automation.workflow_runs.manager import workflow_run_manager
 from engine.automation.workflow_runs.state import ACTIVE_STATUSES, _now
+from engine.notifications.produce import notify_workflow_run
 
 logger = get_logger(__name__)
 
@@ -88,11 +89,11 @@ async def cleanup_orphaned_workflow_runs() -> None:
     """
     now = _now()
     async with SessionLocal() as db:
-        await db.execute(
-            update(WorkflowRunTable)
-            .where(WorkflowRunTable.status.in_(ACTIVE_STATUSES))
-            .values(status="failed", error="The run was interrupted by a service restart.",
-                    finished_at=now, updated_at=now)
-        )
+        interrupted = await db.scalars(select(WorkflowRunTable).where(WorkflowRunTable.status.in_(ACTIVE_STATUSES)))
+        for run in interrupted.all():
+            run.status = "failed"
+            run.error = "The run was interrupted by a service restart."
+            run.finished_at = run.updated_at = now
+            await notify_workflow_run(db, run)
         await db.commit()
 

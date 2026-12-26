@@ -9,6 +9,7 @@ from fastapi import HTTPException, status
 from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import load_only
 from core.database import (
     AgentTable,
     ConversationTable,
@@ -27,6 +28,7 @@ from engine.inference.history import (
 )
 from engine.inference.runs.state import ACTIVE_RUN_STATUSES, _now
 from engine.inference.runs.manager import inference_run_manager
+from engine.notifications.produce import notify_run_ended
 
 logger = get_logger(__name__)
 
@@ -285,6 +287,15 @@ async def cleanup_orphaned_inference_runs() -> None:
     """
     async with SessionLocal() as db:
         now = _now()
+        interrupted = (
+            await db.execute(
+                select(MessageTable, ConversationTable)
+                .join(ConversationTable, ConversationTable.id == MessageTable.conversation_id)
+                .where(MessageTable.streaming_status.in_(ACTIVE_RUN_STATUSES))
+                .options(load_only(MessageTable.streaming_status, MessageTable.scheduled_task_id),
+                         load_only(ConversationTable.user_id))
+            )
+        ).all()
         await db.execute(
             update(MessageTable)
             .where(MessageTable.streaming_status.in_(ACTIVE_RUN_STATUSES))
@@ -301,4 +312,6 @@ async def cleanup_orphaned_inference_runs() -> None:
             .where(ConversationTable.active_assistant_message_id.is_not(None))
             .values(active_assistant_message_id=None)
         )
+        for run, conversation in interrupted:
+            await notify_run_ended(db, run, conversation)
         await db.commit()

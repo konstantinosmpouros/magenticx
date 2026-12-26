@@ -505,7 +505,9 @@
       "failedLoadDevices": "Falha ao carregar seus dispositivos",
       "failedSignOutDevice": "Falha ao desconectar o dispositivo",
       "signInProviderUnavailable": "Esse provedor de login não está mais disponível.",
-      "signInMethodCannotLink": "Esse método de login já está vinculado ou você atingiu o máximo."
+      "signInMethodCannotLink": "Esse método de login já está vinculado ou você atingiu o máximo.",
+      "couldNotLoadNotifications": "Não foi possível carregar suas configurações de notificações",
+      "couldNotSaveNotifications": "Não foi possível salvar"
     }
   },
   "lib": {

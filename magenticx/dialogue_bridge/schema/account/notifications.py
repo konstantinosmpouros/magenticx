@@ -1,0 +1,67 @@
+"""Notifications on the phone: the switches, and the address the app gives its phone.
+
+The address goes in and never comes out.
+"""
+from __future__ import annotations
+
+from typing import Optional
+
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, field_validator
+
+from schema.account.preferences import normalize_ui_language
+
+
+class PushAddressIn(BaseModel):
+    """``PUT /v1/notifications/{user_id}/device``: what Google gave this phone, and its language."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    # What Firebase hands out: letters, digits and a few signs, about 160 characters today.
+    token: str = Field(min_length=20, max_length=1024, pattern=r"^[A-Za-z0-9_:.\-]+$")
+    language: Optional[str] = Field(default=None, max_length=35)
+
+    @field_validator("language", mode="after")
+    @classmethod
+    def _known_language(cls, value: str | None) -> str | None:
+        """``pt-BR`` speaks ``pt``; a language the texts are not in is no language."""
+        return normalize_ui_language((value or "").partition("-")[0])
+
+
+class SeenIn(BaseModel):
+    """``POST /v1/notifications/{user_id}/seen``: the chat the person is reading."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    conversation_id: str = Field(min_length=1, max_length=64)
+
+
+class NotificationSettingsIn(BaseModel):
+    """``PUT /v1/notifications/{user_id}``: what is given changes, the rest stays."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    answers: Optional[StrictBool] = None
+    questions: Optional[StrictBool] = None
+    schedules: Optional[StrictBool] = None
+    workflows: Optional[StrictBool] = None
+
+
+class PhoneOut(BaseModel):
+    """A phone that gets the notifications, as the devices list names it."""
+
+    device: Optional[str] = None
+    system: Optional[str] = None
+
+
+class NotificationSettingsOut(BaseModel):
+    """``available``: whether this deployment sends notifications at all.
+
+    ``questions``: what waits for the person, in a chat, a schedule or a workflow.
+    """
+
+    available: bool
+    answers: bool
+    questions: bool
+    schedules: bool
+    workflows: bool
+    phones: list[PhoneOut]

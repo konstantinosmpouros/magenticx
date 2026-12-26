@@ -67,10 +67,11 @@ class WorkflowPublish(_Strict):
 class WorkflowNotify(_Strict):
     """The "Notify me" preference: never, when a run needs the owner, or every run; + email.
 
-    Stored only (delivery is plan 04's).
+    The bridge reads it when a run starts and tells the owner's phone. ``email``
+    is stored only: nothing is mailed yet.
     """
 
-    mode: Literal["never", "needs_me", "every_run"] = "never"
+    mode: Literal["never", "needs_me", "every_run"] = "every_run"
     email: StrictBool = False
 
 

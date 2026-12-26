@@ -257,7 +257,9 @@
       "agent": "Choisissez un agent.",
       "prompt": "Ajoutez une instruction pour créer le planning.",
       "approval": "Choisissez quand une exécution demande d’abord."
-    }
+    },
+    "notifyMe": "Me notifier",
+    "notifyMeHint": "Quand une exécution se termine ou vous attend, sur votre téléphone"
   },
   "timing": {
     "repeat": {

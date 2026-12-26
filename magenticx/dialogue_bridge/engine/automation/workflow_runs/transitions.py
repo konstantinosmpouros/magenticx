@@ -23,6 +23,7 @@ from engine.automation.workflow_runs.state import (
     _status_frame,
     workflow_event_log,
 )
+from engine.notifications.produce import notify_workflow_run
 
 logger = get_logger(__name__)
 
@@ -50,8 +51,10 @@ async def _set_status(
         if not result.rowcount:
             await db.rollback()
             return None
+        run = await db.get(WorkflowRunTable, run_id, populate_existing=True)
+        await notify_workflow_run(db, run)
         await db.commit()
-        return await db.get(WorkflowRunTable, run_id, populate_existing=True)
+        return run
 
 
 async def _announce(run: WorkflowRunTable) -> None:

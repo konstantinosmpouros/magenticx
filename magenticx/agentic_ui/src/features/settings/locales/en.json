@@ -267,7 +267,7 @@
     },
     "notifications": {
       "title": "Notifications",
-      "description": "How and where the workspace notifies you about finished work."
+      "description": "When agents let you know on your phone."
     },
     "personalization": {
       "title": "Personalization",
@@ -307,10 +307,6 @@
     }
   },
   "stubs": {
-    "notifications": {
-      "description": "Web push, email, and an in-app inbox for run completions, scheduled-task results, and approval requests.",
-      "note": "Scheduled-task results currently surface inside the app while it is open."
-    },
     "storage": {
       "description": "Quotas and cleanup for attachments, generated artifacts, and agent files."
     },
@@ -940,5 +936,21 @@
     "loadUsage": "Failed to load usage",
     "loadConversations": "Failed to load conversations",
     "loadMore": "Failed to load more"
+  },
+  "notifications": {
+    "hint": "A chat you are reading stays quiet. A notification shows the title or the name, never what is said inside.",
+    "phones": "Phones that are notified",
+    "noPhones": "None yet. Sign in to the magenticX app on your phone and allow notifications.",
+    "loading": "Loading your notification settings",
+    "loadFailed": "Could not load your notification settings.",
+    "unavailable": "Notifications are not set up here yet.",
+    "saveFailed": "Could not save",
+    "what": "Notify me about",
+    "kinds": {
+      "answers": "Finished answers",
+      "questions": "Questions and approvals",
+      "schedules": "Schedules",
+      "workflows": "Workflows"
+    }
   }
 }

@@ -52,8 +52,8 @@ class OciSigner:
             # Status and service code only: the service message can echo request
             # details, and nothing about a signing request belongs in a log line.
             logger.error(
-                "session_signing_kms_rejected",
-                "OCI KMS refused to sign a session token",
+                "signing_kms_rejected",
+                "OCI KMS refused to sign a token",
                 kms_status=exc.status,
                 kms_code=exc.code,
                 failure_reason="kms_service_error",
@@ -61,8 +61,8 @@ class OciSigner:
             raise SigningError(f"OCI KMS sign failed with status {exc.status}.") from exc
         except oci_keys.TRANSPORT_ERRORS as exc:
             logger.error(
-                "session_signing_kms_unreachable",
-                "Could not reach OCI KMS to sign a session token",
+                "signing_kms_unreachable",
+                "Could not reach OCI KMS to sign a token",
                 error_type=type(exc).__name__,
                 failure_reason="kms_unreachable",
             )
@@ -77,8 +77,8 @@ class OciSigner:
             raise SigningError("OCI KMS returned a malformed signature.") from exc
 
 
-def build_oci_signer(cfg: SigningSettings) -> OciSigner:
-    """The OCI signer for the active kid's key version. Makes no network call."""
+def build_oci_signer(cfg: SigningSettings, *, key_id: str, key_version: str) -> OciSigner:
+    """The OCI signer for one key version, as the bridge's signing principal. Makes no network call."""
     try:
         client = oci_keys.make_crypto_client(
             endpoint=cfg.oci_crypto_endpoint or "",
@@ -92,4 +92,4 @@ def build_oci_signer(cfg: SigningSettings) -> OciSigner:
         )
     except KmsConfigError as exc:
         raise SigningConfigError(str(exc)) from exc
-    return OciSigner(client, key_id=cfg.oci_key_id or "", key_version_id=cfg.key_versions[cfg.active_kid])
+    return OciSigner(client, key_id=key_id, key_version_id=key_version)

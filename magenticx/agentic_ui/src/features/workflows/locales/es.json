@@ -944,20 +944,13 @@
   "settings": {
     "close": "Cerrar la configuración",
     "descriptionPlaceholder": "Qué hace, para quien lo ejecute",
-    "email": "También por correo",
-    "emailHint": "A tu dirección de inicio de sesión",
     "inputsHint": "Se piden al iniciar una ejecución; los pasos las leen como {{example}}.",
     "inputsHintScheduled": "Se piden al iniciar una ejecución; los pasos las leen como {{example}}. Una ejecución programada usa el valor predeterminado de cada entrada.",
     "keepVar": "Conservar {{name}} para la siguiente ejecución",
     "namePlaceholder": "Ponle nombre a este flujo de trabajo",
-    "notify": {
-      "everyRun": "Cada ejecución",
-      "needsMe": "Cuando algo me necesite",
-      "never": "Nunca"
-    },
     "notifyMe": "Avisarme",
-    "notifyMeHint": "Para ejecuciones que se inician solas",
-    "notifySaved": "Se guarda con el flujo de trabajo. Hasta que se envíen notificaciones, una ejecución que te necesite aparece en la barra lateral y en su página de ejecución.",
+    "notifyMeHint": "Cuando una ejecución termina o te espera, en tu teléfono",
+    "notifySaved": "Se guarda con el flujo de trabajo. Las opciones para todos están en Ajustes → Notificaciones.",
     "notifyUnsaved": "Disponible cuando se guarde el flujo de trabajo: haz un primer cambio y se guarda solo.",
     "problem": {
       "attempts": "Intentos: de {{min}} a {{max}}.",

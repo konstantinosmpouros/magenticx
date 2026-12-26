@@ -1882,6 +1882,21 @@ export const DeviceSessionsSchema = z.record(z.string(), z.unknown()).transform(
 }));
 export type DeviceSessions = z.infer<typeof DeviceSessionsSchema>;
 
+// GET/PUT /notifications/{user}: what the phones are told, and which phones are.
+// "questions": what waits for the person, in a chat, a schedule or a workflow.
+export const NotificationSettingsSchema = z.object({
+  available: z.boolean(),
+  answers: z.boolean(),
+  questions: z.boolean(),
+  schedules: z.boolean(),
+  workflows: z.boolean(),
+  phones: z
+    .array(z.object({ device: z.string().nullable().catch(null), system: z.string().nullable().catch(null) }))
+    .catch([]),
+});
+export type NotificationSettings = z.infer<typeof NotificationSettingsSchema>;
+export type NotificationChoices = Omit<NotificationSettings, "available" | "phones">;
+
 // ---------------------------------------------------------------------------
 // Tool-result image blocks
 // ---------------------------------------------------------------------------

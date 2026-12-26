@@ -257,7 +257,9 @@
       "agent": "Wähle einen Agent.",
       "prompt": "Füge eine Anweisung hinzu, um den Zeitplan zu erstellen.",
       "approval": "Wähle, wann eine Ausführung zuerst nachfragt."
-    }
+    },
+    "notifyMe": "Benachrichtige mich",
+    "notifyMeHint": "Wenn eine Ausführung endet oder auf dich wartet, auf deinem Handy"
   },
   "timing": {
     "repeat": {

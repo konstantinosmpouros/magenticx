@@ -537,3 +537,9 @@ onboarding_write_rate_limit = _per_user("onboarding_write", "onboarding-write")
 # user picks one.
 ui_language_read_rate_limit = _per_user("ui_language_read", "ui-language-read")
 ui_language_write_rate_limit = _per_user("ui_language_write", "ui-language-write")
+
+# Notifications: the switch, and the address the app gives its phone.
+notifications_read_rate_limit = _per_user("notifications_read", "notifications-read")
+notifications_write_rate_limit = _per_user("notifications_write", "notifications-write")
+# A few requests for each chat that is opened or says something new on the screen.
+notifications_seen_rate_limit = _per_user("notifications_seen", "notifications-seen")

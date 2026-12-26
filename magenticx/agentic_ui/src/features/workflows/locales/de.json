@@ -916,20 +916,13 @@
   "settings": {
     "close": "Einstellungen schließen",
     "descriptionPlaceholder": "Was er macht, für alle, die ihn ausführen",
-    "email": "Auch per E-Mail",
-    "emailHint": "An deine Anmeldeadresse",
     "inputsHint": "Werden beim Start einer Ausführung abgefragt; Schritte lesen sie als {{example}}.",
     "inputsHintScheduled": "Werden beim Start einer Ausführung abgefragt; Schritte lesen sie als {{example}}. Eine geplante Ausführung nutzt den Standardwert jeder Eingabe.",
     "keepVar": "{{name}} für die nächste Ausführung behalten",
     "namePlaceholder": "Benenne diesen Workflow",
-    "notify": {
-      "everyRun": "Bei jeder Ausführung",
-      "needsMe": "Wenn etwas mich braucht",
-      "never": "Nie"
-    },
     "notifyMe": "Benachrichtige mich",
-    "notifyMeHint": "Für Ausführungen, die von selbst starten",
-    "notifySaved": "Mit dem Workflow gespeichert. Bis Benachrichtigungen verschickt werden, erscheint eine Ausführung, die dich braucht, in der Seitenleiste und auf ihrer Ausführungsseite.",
+    "notifyMeHint": "Wenn eine Ausführung endet oder auf dich wartet, auf deinem Handy",
+    "notifySaved": "Mit dem Workflow gespeichert. Die Auswahl für alle Workflows steht unter Einstellungen → Benachrichtigungen.",
     "notifyUnsaved": "Verfügbar, sobald der Workflow gespeichert ist: mach eine erste Änderung, dann speichert er sich selbst.",
     "problem": {
       "attempts": "Versuche: {{min}} bis {{max}}.",

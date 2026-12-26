@@ -11,6 +11,8 @@ export type {
   AuthConfig,
   DeviceSession,
   DeviceSessions,
+  NotificationChoices,
+  NotificationSettings,
   SignInMethod,
   SignInMethods,
 } from "../schemas";

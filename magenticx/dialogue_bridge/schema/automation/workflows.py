@@ -90,10 +90,10 @@ WorkflowNotifyMode = Literal["never", "needs_me", "every_run"]
 
 class WorkflowNotify(BaseModel):
     """The "Notify me" preference, in and out: never, when a run needs the owner,
-    or every run; plus email. Stored only — delivery is plan 04's."""
+    or every run (the default). ``email`` is stored only: nothing is mailed yet."""
     model_config = ConfigDict(extra="forbid")
 
-    mode: WorkflowNotifyMode = "never"
+    mode: WorkflowNotifyMode = "every_run"
     email: StrictBool = False
 
 

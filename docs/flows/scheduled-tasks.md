@@ -222,6 +222,6 @@ The same loop also fires **workflow schedules** (a workflow whose start node is 
 
 ## Limitations
 
-- **In-app poll only.** No web push / email — there is no notification system. The badge reflects *running* tasks via poll.
+- **The web page learns by poll.** The badge reflects *running* tasks. The phone is told when a fire ends or waits, unless the task's "Notify me" (`scheduled_tasks.notify`) is off: [notifications](./notifications.md). No email.
 - **Single replica.** The scheduler and `InferenceRunManager` both assume one bridge replica.
 - **Tools are the agent's, not the task's.** A task carries no tool list. Every fire runs with the agent's declared tools plus or minus the owner's per-(user, agent) choices (the agent's page → Tools) — the same resolution an interactive run uses. To change a scheduled agent's tools, change them there; there is no per-task tool picker.

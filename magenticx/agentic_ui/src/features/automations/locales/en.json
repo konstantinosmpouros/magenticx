@@ -257,7 +257,9 @@
       "agent": "Pick an agent.",
       "prompt": "Add an instruction to create the schedule.",
       "approval": "Choose when a run asks first."
-    }
+    },
+    "notifyMe": "Notify me",
+    "notifyMeHint": "When a run ends or waits for you, on your phone"
   },
   "timing": {
     "repeat": {

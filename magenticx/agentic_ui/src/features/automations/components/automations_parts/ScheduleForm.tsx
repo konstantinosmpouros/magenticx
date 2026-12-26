@@ -12,6 +12,7 @@ import type {
 import { cn } from "@/shared/lib/utils";
 import { Segmented } from "@/shared/ui/segmented";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shared/ui/select";
+import { ToggleSwitch } from "@/shared/ui/surfaces";
 import { ApprovalRadioList } from "@/features/automations/components/automations_parts/ApprovalRadioList";
 import { ScheduleTimingStep } from "@/features/automations/components/automations_parts/ScheduleTimingStep";
 import { useScheduleTiming } from "@/features/automations/hooks/useScheduleTiming";
@@ -119,7 +120,8 @@ type Errors = Partial<Record<"agent" | "prompt" | "approval", string>>;
 /**
  * The schedule form, in four numbered steps: Task (agent, instruction, an
  * optional name), Timing (one Repeats choice, its fields, a summary with the
- * next runs; ScheduleTimingStep), Results (where each run's answer lands) and
+ * next runs; ScheduleTimingStep), Results (where each run's answer lands, and
+ * whether the phone is told) and
  * Approvals. Shared by
  * create, edit and a template's pre-filled create; its footer (Cancel and
  * the submit) stays put while the steps scroll.
@@ -148,6 +150,7 @@ export default function ScheduleForm({
   // No default for a new automation: you decide which tool calls may pause a
   // run nobody is watching (plan 39). An edited one opens on its own.
   const [approvalMode, setApprovalMode] = React.useState<ApprovalMode | null>(init?.approvalMode ?? null);
+  const [notify, setNotify] = React.useState(init?.notify ?? true);
   const [attempted, setAttempted] = React.useState(false);
   // The summary's "now", refreshed every 30 s so the next runs stay true.
   const [now, setNow] = React.useState(() => new Date());
@@ -185,6 +188,7 @@ export default function ScheduleForm({
       title: title.trim() || undefined,
       targetMode,
       approvalMode: approvalMode ?? "ask_changes",
+      notify,
       ...timing.payloadFields(),
     });
   };
@@ -259,6 +263,13 @@ export default function ScheduleForm({
             options={TARGET_MODES.map((id) => ({ id, label: t(`target.${id}`) }))}
             onChange={setTargetMode}
           />
+          <div className="flex items-center justify-between gap-4">
+            <div className="min-w-0">
+              <p className="text-[13px] font-medium text-foreground">{t("form.notifyMe")}</p>
+              <p className="mt-0.5 text-xs text-muted-foreground">{t("form.notifyMeHint")}</p>
+            </div>
+            <ToggleSwitch checked={notify} onToggle={() => setNotify(!notify)} label={t("form.notifyMe")} />
+          </div>
         </Step>
 
         <Step step={4} title={t("form.steps.approvals")} state={approvalState}>

@@ -40,7 +40,7 @@ const sections: LegalSection[] = [
   },
   {
     title: "The Mobile App",
-    body: "The app for phones uses the same account and the same data as the website. It asks for the microphone, the camera or your photos only when you use a feature that needs them, and you can refuse. Your session is kept in the secure storage of the phone, and your choices, such as theme and language, stay on the phone. The app contains no advertising and no third-party analytics.",
+    body: "The app for phones uses the same account and the same data as the website. It asks for the microphone, the camera or your photos only when you use a feature that needs them, and you can refuse. Your session is kept in the secure storage of the phone, and your choices, such as theme and language, stay on the phone. If you allow notifications, they are delivered by Google (Firebase Cloud Messaging): a code that identifies your phone, the title of the conversation or the name of the workflow and a fixed sentence, such as “Your answer is ready”, pass through it. What is said in a conversation is never included, nor the title of a private one. You can turn them off in Settings → Notifications, and signing out removes the code. The app contains no advertising and no third-party analytics.",
   },
   {
     title: "Data Storage",
@@ -82,7 +82,7 @@ export default function PrivacyPolicy() {
         "This Privacy Policy describes how magenticX collects, uses, and protects your personal information. We are committed to handling your data responsibly and transparently."
       }
       lastUpdated="December 2026"
-      version="v1.2"
+      version="v1.3"
       idPrefix="pp"
       sections={sections}
       footer={

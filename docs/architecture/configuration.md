@@ -85,6 +85,16 @@ Who signs session JWTs and which public keys verify them. Production signs with 
 | `AZURE_CLIENT_SECRET` | (secret) | `azure` backend: that principal's secret (file-backed via `AZURE_CLIENT_SECRET_FILE`). Unset ⇒ managed identity. |
 | `AZURE_KEY_VAULT_CONNECT_TIMEOUT_SECONDS` / `AZURE_KEY_VAULT_READ_TIMEOUT_SECONDS` | `5.0` / `10.0` | Per-call Key Vault timeouts. SDK retries are off, like OCI. Only the digest is sent; RS256 over SHA-256. |
 
+### Notifications on the phone (`PushSettings`)
+
+Off while `FCM_SERVICE_ACCOUNT` is empty. With it, one of the two keys is mandatory or the bridge refuses to start. See [notifications](../flows/notifications.md).
+
+| Env var | Default | What it does |
+| --- | --- | --- |
+| `FCM_SERVICE_ACCOUNT` | (empty) | Email of the Google service account that sends (`…@<project>.iam.gserviceaccount.com`). Not a secret; the project is read from it. |
+| `FCM_PRIVATE_KEY` / `FCM_PRIVATE_KEY_FILE` | (secret) | Local dev: that account's private key, a PEM on one line with `\n`. Only the key, never Google's JSON. Wins over the HSM key. |
+| `FCM_KMS_KEY_ID` / `FCM_KMS_KEY_VERSION` | (empty) | Dennis: the HSM signing key and its version, in the service of `SESSION_SIGNING_BACKEND` and with its principal. On `azure` only the version, as the full versioned key URL. |
+
 ### JWT (`JWTSettings`)
 
 | Env var | Default | What it does | Bounds |

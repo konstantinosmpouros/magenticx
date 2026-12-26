@@ -56,6 +56,7 @@ from schema.conversations.attachments import (
     UserFilesPage,
 )
 from schema.account.devices import DEVICE_ID_PATTERN, DeviceOut, DevicesResponse
+from schema.account.notifications import NotificationSettingsIn, NotificationSettingsOut, PhoneOut, PushAddressIn, SeenIn
 from schema.account.auth import (
     AccountListResponse,
     AccountSummary,
@@ -342,6 +343,11 @@ __all__ = [
     "DEVICE_ID_PATTERN",
     "DeviceOut",
     "DevicesResponse",
+    "NotificationSettingsIn",
+    "NotificationSettingsOut",
+    "PhoneOut",
+    "PushAddressIn",
+    "SeenIn",
     "SIGN_IN_METHOD_ID_PATTERN",
     "SIGN_IN_PROVIDER_PATTERN",
     "AccountChoiceOut",

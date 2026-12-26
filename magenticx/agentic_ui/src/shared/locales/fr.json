@@ -505,7 +505,9 @@
       "failedLoadDevices": "Impossible de charger vos appareils",
       "failedSignOutDevice": "Impossible de déconnecter l’appareil",
       "signInProviderUnavailable": "Ce fournisseur de connexion n’est plus disponible.",
-      "signInMethodCannotLink": "Cette méthode de connexion est déjà associée, ou vous avez atteint le maximum."
+      "signInMethodCannotLink": "Cette méthode de connexion est déjà associée, ou vous avez atteint le maximum.",
+      "couldNotLoadNotifications": "Impossible de charger vos réglages de notifications",
+      "couldNotSaveNotifications": "Impossible d’enregistrer"
     }
   },
   "lib": {

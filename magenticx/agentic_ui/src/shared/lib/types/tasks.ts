@@ -19,6 +19,8 @@ export type ScheduledTask = {
   targetMode: TaskTargetMode | string;
   /** Which tool calls ask first on every fire (plan 39); nobody is there to answer. */
   approvalMode: ApprovalMode;
+  /** Tell the phone when a run of it ends or waits. */
+  notify: boolean;
   scheduleKind: ScheduleKind | string;
   scheduleSpec: Record<string, any>;
   timezone?: string | null;
@@ -45,6 +47,7 @@ export type ScheduledTaskCreatePayload = {
   title?: string;
   targetMode: TaskTargetMode;
   approvalMode: ApprovalMode;
+  notify: boolean;
   scheduleKind: ScheduleKind;
   runAt?: string; // ISO-8601 UTC (one_off)
   intervalSeconds?: number; // interval
@@ -61,6 +64,7 @@ export type ScheduledTaskUpdatePayload = {
   agentId?: string;
   targetMode?: TaskTargetMode;
   approvalMode?: ApprovalMode;
+  notify?: boolean;
   maxRuns?: number;
   expiresAt?: string; // ISO-8601 UTC
   scheduleKind?: ScheduleKind;

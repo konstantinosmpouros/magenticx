@@ -246,6 +246,62 @@ class UserSessionTable(Base):
     last_seen_at = Column(DateTime, nullable=False, index=True)
 
 
+class PushDeviceTable(Base):
+    """The address Google gave a phone, so a notification can reach it (0092).
+
+    One per signed-in session of the app, and gone with that session: signing the
+    phone out from anywhere deletes the ``user_sessions`` row, and this one with
+    it. The token is a secret of the phone: never logged, never returned.
+    """
+
+    __tablename__ = "push_devices"
+    # A phone has one address. Signed in as somebody else, the address moves.
+    __table_args__ = (UniqueConstraint("token", name="uq_push_devices_token"),)
+
+    session_id = Column(String, ForeignKey("user_sessions.id", ondelete="CASCADE"), primary_key=True)
+    user_id = Column(String, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    token = Column(String(1024), nullable=False)
+    # The phone's language, for an account that follows its device's.
+    language = Column(String(16), nullable=True)
+    updated_at = Column(DateTime, nullable=False)
+
+
+class NotificationTable(Base):
+    """One thing to tell a person (0092): an outbox row, sent by ``engine.notifications.sender``.
+
+    Written in the transaction that made the fact true. Ids only: what a
+    notification says is one of a few fixed sentences.
+    """
+
+    __tablename__ = "notifications"
+    __table_args__ = (
+        UniqueConstraint("dedup_key", name="uq_notifications_dedup_key"),
+        CheckConstraint("kind IN ('needs_you', 'automation', 'answer')", name="ck_notifications_kind"),
+        CheckConstraint("status IN ('pending', 'sent', 'dropped', 'failed')", name="ck_notifications_status"),
+        Index(
+            "ix_notifications_due",
+            "send_after",
+            postgresql_where=text("status = 'pending'"),
+            sqlite_where=text("status = 'pending'"),
+        ),
+    )
+
+    id = Column(String, primary_key=True, default=gen_uuid)
+    user_id = Column(String, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    kind = Column(String(16), nullable=False)
+    failed = Column(Boolean, nullable=False, server_default="false")  # it ended badly: other words
+    # What it is about, for the tap. No foreign keys: the target may be gone by then.
+    target_kind = Column(String(16), nullable=False)  # run | task | workflow
+    target_id = Column(String(64), nullable=False)
+    conversation_id = Column(String(64), nullable=True)
+    dedup_key = Column(String(200), nullable=False)
+    status = Column(String(8), nullable=False, server_default="pending")
+    send_after = Column(DateTime, nullable=False)
+    attempts = Column(Integer, nullable=False, server_default="0")
+    error_code = Column(String(64), nullable=True)
+    created_at = Column(DateTime, nullable=False, index=True)
+
+
 class UserIdentityTable(Base):
     """A sign-in method linked to an account, beyond the one it was created with.
 
@@ -328,6 +384,12 @@ class UserPreferencesTable(Base):
     # NULL. Kept out of the full-replace preferences payload; written by
     # ``PUT /v1/preferences/{uid}/ui-language`` only.
     ui_language = Column(String(16), nullable=True)
+    # Notifications on the phone (migration 0092). Kept out of the full-replace
+    # preferences payload; written by ``PUT /v1/notifications/{uid}`` only.
+    notify_answers = Column(Boolean, nullable=False, server_default="true")
+    notify_questions = Column(Boolean, nullable=False, server_default="true")
+    notify_schedules = Column(Boolean, nullable=False, server_default="true")
+    notify_workflows = Column(Boolean, nullable=False, server_default="true")
     updated_at = Column(DateTime, server_default=func.now(), onupdate=func.now(), nullable=False)
 
     user = relationship("UserTable", back_populates="preferences")
@@ -974,6 +1036,8 @@ class ScheduledTaskTable(Base):
     # The approval mode every fire runs in (plan 39), chosen in the task's form:
     # nobody is there to answer, so a call that still asks pauses the run.
     approval_mode = Column(String, nullable=False, server_default="ask_changes")
+    # "Notify me" in the task's form (0092): off, its runs are never told on the phone.
+    notify = Column(Boolean, nullable=False, server_default="true")
 
     # 'fresh' = new conversation each fire (isolated); 'bound' = one dedicated
     # conversation, append each fire (cross-fire memory via the durable checkpointer).
@@ -1198,6 +1262,8 @@ class WorkflowRunTable(Base):
     # key: the source may be pruned and the fork keeps its own history.
     forked_from_run_id = Column(Uuid(as_uuid=False), nullable=True)
     status = Column(String, nullable=False, server_default="queued")
+    # The workflow's "Notify me" when this run started (0092).
+    notify = Column(Boolean, nullable=False, server_default="true")
     inputs = Column(JSON, nullable=False, default=dict)
     # A short, user-facing reason for failed/cancelled runs — never a traceback.
     error = Column(Text, nullable=True)

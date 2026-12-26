@@ -498,7 +498,9 @@
       "failedLoadDevices": "Αποτυχία φόρτωσης των συσκευών σας",
       "failedSignOutDevice": "Αποτυχία αποσύνδεσης της συσκευής",
       "signInProviderUnavailable": "Αυτός ο πάροχος σύνδεσης δεν είναι πλέον διαθέσιμος.",
-      "signInMethodCannotLink": "Αυτός ο τρόπος σύνδεσης έχει ήδη προστεθεί ή έχετε φτάσει το όριο."
+      "signInMethodCannotLink": "Αυτός ο τρόπος σύνδεσης έχει ήδη προστεθεί ή έχετε φτάσει το όριο.",
+      "couldNotLoadNotifications": "Δεν ήταν δυνατή η φόρτωση των ρυθμίσεων ειδοποιήσεων",
+      "couldNotSaveNotifications": "Δεν ήταν δυνατή η αποθήκευση"
     }
   },
   "lib": {

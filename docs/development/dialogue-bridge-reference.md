@@ -87,6 +87,7 @@ magenticx/dialogue_bridge/
 │   ├── vendors/                every cloud / IdP vendor, one interface per capability (plan 55); SDKs imported only here
 │   │   ├── keys/               KMS_BACKEND oci|azure|file: unwrap of *_WRAPPED keys, data keys (same copy in agents, rag)
 │   │   ├── signing/            SESSION_SIGNING_BACKEND oci|azure|file: OciSigner, AzureKeyVaultSigner, FileSigner
+│   │   ├── push/               the phone's push service: PushSender, FcmSender (plain HTTPS, no SDK)
 │   │   └── identity/           IDENTITY_PROVIDERS (one or several: entra, oidc, named OIDC ids): AuthIdentity, EntraProvider (MSAL), OidcProvider
 │   ├── logging/                config, context, events, filters, formatters, middleware, redaction, stream_metrics, exception_handlers
 │   └── database/
@@ -94,7 +95,7 @@ magenticx/dialogue_bridge/
 │       ├── models.py           EVERY ORM table
 │       └── migrations/         env.py (sync-driver migrations) + versions/ 0001_baseline …
 ├── router/                     thin HTTP layer (auth deps, CSRF, rate limits, request/response) → calls engine/
-│   ├── account/                auth · app_sign_in (mobile app) · sign_in_methods (linked IdPs) · devices (where the account is signed in) · account · preferences · usage · export · providers
+│   ├── account/                auth · app_sign_in (mobile app) · sign_in_methods (linked IdPs) · devices (where the account is signed in) · notifications (phone address, choices) · account · preferences · usage · export · providers
 │   ├── agents/                 catalog · user_agents · tools (per-agent tools/model) · mcp_servers + mcp_oauth (Plugins, `/v1/plugins`) · skills · memories · commands · model_choice
 │   ├── conversations/          conversations · messages · attachments · search · sharing (share links) · favicons · remote_images
 │   ├── documents/              documents · comments · suggestions (canvas, plan 44)
@@ -107,6 +108,7 @@ magenticx/dialogue_bridge/
 │   ├── conversations/          … + sharing · sources · compaction
 │   └── inference/              runs · tasks · voice
 ├── engine/                     the logic: DB queries, flows, agents-service calls, background loops
+│   ├── notifications/          the phone's notifications: produce (what is queued, what was seen), sender (the loop), texts, phones
 │   ├── account/                auth · sign_in_methods (link / list / remove IdP identities) · devices (list / end sessions) · profile · preferences · onboarding · status ·
 │   │                           session_revocations (logouts kept in Postgres) · deletion (plan 32) · usage · model_servers +
 │   │                           custom_servers · embedding_model (plan 47) ·
@@ -190,7 +192,8 @@ Import-time `sys.path.append(PACKAGE_ROOT)` → absolute imports. `configure_log
 10. Launch `run_mcp_sweep(stop_event)` (`engine/agents/mcp_sweep.py`, plan 46) — every `MCP_SWEEP_INTERVAL_SECONDS` (300), when MCP is on: refreshes OAuth tokens expiring within twice `MCP_OAUTH_REFRESH_LEEWAY_SECONDS`, and re-lists the tools of enabled servers last checked more than `MCP_TOOLS_RECHECK_HOURS` (24) ago, `MCP_SWEEP_BATCH_SIZE` (50) at a time (a changed list → health `changed`, held as pending).
 11. Launch `run_provider_daily_check(stop_event)` (`engine/account/providers/daily_check.py`, plan 47) — re-tests every active provider key once a day.
 12. Launch `run_revocation_sync(stop_event)` (`engine/account/session_revocations.py`) — copies recent logouts from Postgres back into Redis every 60 s.
-13. `yield`. Shutdown: set the stop events → `scheduler.stop()` (a drain: no new claim, the claimed fires finish, up to `SCHEDULER_DRAIN_TIMEOUT_SECONDS`) → `task_consumers.stop()` → `await asyncio.wait_for(task, 10)` for each background task above (cancel on timeout) → `cancel_thumbnail_warmups()` → `drain_usage_writes()` (secret use counts still being written; 5 s, else `user_secret_usage_drain_timeout`) → the outbound HTTP clients last (`close_peer_pool()`, `close_favicon_client()`).
+13. Launch `run_notification_sender(stop_event, push_sender)` (`engine/notifications/sender.py`) — sends the due notifications to the phones, when FCM is set up.
+14. `yield`. Shutdown: set the stop events → `scheduler.stop()` (a drain: no new claim, the claimed fires finish, up to `SCHEDULER_DRAIN_TIMEOUT_SECONDS`) → `task_consumers.stop()` → `await asyncio.wait_for(task, 10)` for each background task above (cancel on timeout) → `cancel_thumbnail_warmups()` → `drain_usage_writes()` (secret use counts still being written; 5 s, else `user_secret_usage_drain_timeout`) → the outbound HTTP clients last (`close_peer_pool()`, `close_favicon_client()`).
 
 **App** — `FastAPI(title="Bridge Service", lifespan=lifespan)`, `register_exception_handlers(app)` (handles `HTTPException`, `RequestValidationError`, catch-all `Exception`; 429s are produced by fastapi-redis-sdk's own `RateLimitExceeded` handler, registered by `install_redis_sdk`).
 
@@ -327,6 +330,7 @@ The `conversations ↔ messages` cross-FK cycle is resolved via `use_alter` in t
 | `0089_connector_tool_previews` | Data only: `tools_preview` of 46 connectors, from their vendors' documentation |
 | `0090_user_sessions` | `user_sessions`: the devices an account is signed in on (`sid` unique, `user_id` FK CASCADE, names, `created_at`, `last_seen_at`). New empty table, additive; a session that began earlier gets its row when it is next seen; downgrade drops it and ends no session. |
 | `0091_drop_improve_model` | Drops `user_preferences.improve_model`, an opt-in to training that nothing read: magenticX trains no models. The answers go; downgrade restores the column, off for everybody. |
+| `0092_push_notifications` | `push_devices` (a phone's FCM address, by session), `notifications` (the outbox) `user_preferences.notify_answers` / `notify_questions` / `notify_schedules` / `notify_workflows`, `scheduled_tasks.notify` and `workflow_runs.notify` (all on). Additive; downgrade drops them |
 
 Partial/`postgresql_where` and pgvector-opclass indexes are always hand-written (autogenerate blind spots). **No inference-run table exists** — the run is the `messages.streaming_*` columns, present since the baseline.
 
@@ -359,6 +363,8 @@ Partial/`postgresql_where` and pgvector-opclass indexes are always hand-written 
 **Refresh** (`POST /v1/auth/session/refresh`, CSRF-gated): `require_refresh_session` verifies the refresh cookie; `refresh_guard.status(sid,jti)=="reuse"` → revoke the whole session + 401 (replay defense); else `rotate_session` mints a new pair reusing the original `sid`, `refresh_guard.rotate` advances the `jti` and graces the old one for `JWT_REFRESH_REUSE_GRACE_SECONDS`; re-issue cookies. Stateless — no DB write.
 
 **Logout** (`POST /v1/auth/logout`, CSRF-gated): reads access-then-refresh token, denylists its `sid` in Redis for the full refresh TTL (so a token stolen before logout is rejected on the next request) and records it in `revoked_sessions` (what refresh and account switch read, copied back into Redis every 60 s by `run_revocation_sync`), clears cookies. No per-user session cap (stateless tokens carry no server-side roster).
+
+**Notifications** `/v1/notifications` ([flow](../flows/notifications.md)): `GET|PUT /{uid}` the switches for answers, questions, schedules and workflows, and the phones told; `PUT|DELETE /{uid}/device` (app sessions only) the phone's FCM address; `POST /{uid}/seen` the chat its person is reading, which is then not told. Limits `NOTIFICATIONS_READ_` and `NOTIFICATIONS_SEEN_` 120/min, `NOTIFICATIONS_WRITE_` 30/min.
 
 **Your devices** (`engine/account/devices.py`): `GET /v1/auth/sessions` lists the caller's sessions (this one first), `DELETE /v1/auth/sessions/{id}` (CSRF, sign-in rate limit) signs one other out through `revoke_session`: 404 for one that is gone or somebody else's, 409 for the caller's own. The names come from the browser's User-Agent, or from the app's own (`magenticX/<version> (<system>; <model>)`); only the names are stored. A browser that signs in again ends the session it held (`finalize_login`), and an account holds at most `MAX_DEVICES_PER_ACCOUNT` sessions: one more sign-in ends the longest unused (`end_surplus_devices`).
 

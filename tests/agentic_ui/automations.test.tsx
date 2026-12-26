@@ -87,6 +87,7 @@ const task = (over: Partial<ScheduledTask> = {}): ScheduledTask => ({
   title: "Morning briefing",
   prompt: "Brief me",
   targetMode: "bound",
+  notify: true,
   approvalMode: "ask_selected",
   scheduleKind: "cron",
   scheduleSpec: { cron_expr: "0 9 * * 1-5" },
@@ -418,7 +419,7 @@ describe("AutomationsPage", () => {
     renderPage({ createFromTemplateId: "weekly-report" });
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).queryByText(/Private runs/)).not.toBeInTheDocument();
-    expect(within(dialog).queryByRole("switch")).not.toBeInTheDocument();
+    expect(within(dialog).getAllByRole("switch").map((control) => control.getAttribute("aria-label"))).toEqual(["Notify me"]);
   });
 
   it("opens nothing for an unknown template id, and still drops it", () => {
@@ -550,6 +551,7 @@ describe("AutomationsPage", () => {
     fireEvent.click(within(dialog).getByRole("radio", { name: "Hours" }));
     expect(dialog.querySelector('[data-step="1"]')).toHaveAttribute("data-state", "done");
     fireEvent.click(within(dialog).getByRole("radio", { name: /Ask for selected tools/ }));
+    fireEvent.click(within(dialog).getByRole("switch", { name: "Notify me" }));
     fireEvent.click(within(dialog).getByRole("button", { name: "Create schedule" }));
     await waitFor(() =>
       expect(h.onCreate).toHaveBeenCalledWith({
@@ -558,6 +560,7 @@ describe("AutomationsPage", () => {
         title: undefined,
         targetMode: "fresh",
         approvalMode: "ask_selected",
+        notify: false,
         scheduleKind: "interval",
         intervalSeconds: 7200,
       }),

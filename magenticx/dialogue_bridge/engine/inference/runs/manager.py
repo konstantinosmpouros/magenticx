@@ -49,6 +49,7 @@ from engine.inference.runs.finish import (
     _mark_run_failed,
     _run_finished,
 )
+from engine.notifications.produce import no_longer_waiting, notify_run_waiting
 from engine.inference.runs.run_request import build_request_config, plan_run_history
 
 logger = get_logger(__name__)
@@ -352,6 +353,7 @@ class InferenceRunManager(RunLegs):
             # The decisions of the resume leg in flight, kept until it ends: a
             # stale refusal puts the ones the agent can still take back.
             inflight: list[tuple[str, dict[str, Any]]] = []
+            pauses = 0
             try:
                 while True:
                     done, _ = await asyncio.wait(
@@ -426,6 +428,11 @@ class InferenceRunManager(RunLegs):
                     batch = settings.inference.batch_hitl_resume
                     ready = decision_queue.take_ready(runtime.pending_interrupt_ids, batch=batch)
                     paused_at = time.monotonic()
+                    if not ready:
+                        pauses += 1
+                        async with SessionLocal() as db:
+                            await notify_run_waiting(db, run_id, pause=pauses)
+                            await db.commit()
                     while not ready:
                         resume_event.clear()
                         resume_waiter = asyncio.create_task(resume_event.wait())
@@ -450,6 +457,10 @@ class InferenceRunManager(RunLegs):
                             await self._expire_pause(run_id, run_meta, runtime, pause_limit or 0.0)
                             return
                         ready = decision_queue.take_ready(runtime.pending_interrupt_ids, batch=batch)
+
+                    async with SessionLocal() as db:
+                        await no_longer_waiting(db, "run", run_id)
+                        await db.commit()
 
                     # Resolve the identities we're now answering and kick off
                     # /resume — one leg for the whole batch.

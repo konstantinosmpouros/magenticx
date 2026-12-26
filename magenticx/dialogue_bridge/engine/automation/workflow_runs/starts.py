@@ -47,6 +47,7 @@ from engine.automation.workflows import (
     create_test_snapshot,
     get_workflow,
 )
+from engine.notifications.produce import no_longer_waiting
 from schema import (
     WorkflowOut,
     WorkflowTriggerKind,
@@ -117,6 +118,7 @@ async def start_workflow_run(
         version_no=workflow.liveVersionNo,
         trigger_kind=trigger_kind,
         triggered_by_run_id=triggered_by_run_id,
+        notify=workflow.notify.mode != "never",
         status="queued",
         inputs=inputs,
         thread_id=str(uuid4()),
@@ -265,6 +267,7 @@ async def resume_workflow_run(
     if not result.rowcount:
         await db.rollback()
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="This run is not waiting for an approval.")
+    await no_longer_waiting(db, "workflow", run.id)
     await db.commit()
     await db.refresh(run)
     logger.info("workflow_run_resumed", "Workflow run resumed", run_id=run.id, decision=decision,

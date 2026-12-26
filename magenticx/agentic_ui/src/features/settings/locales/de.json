@@ -267,7 +267,7 @@
     },
     "notifications": {
       "title": "Benachrichtigungen",
-      "description": "Wie und wo dich der Arbeitsbereich über erledigte Arbeit informiert."
+      "description": "Wann dich Agenten auf deinem Handy benachrichtigen."
     },
     "personalization": {
       "title": "Personalisierung",
@@ -307,10 +307,6 @@
     }
   },
   "stubs": {
-    "notifications": {
-      "description": "Web-Push, E-Mail und ein In-App-Postfach für abgeschlossene Ausführungen, Ergebnisse geplanter Aufgaben und Freigabeanfragen.",
-      "note": "Ergebnisse geplanter Aufgaben erscheinen derzeit in der App, solange sie geöffnet ist."
-    },
     "storage": {
       "description": "Kontingente und Bereinigung für Anhänge, generierte Artefakte und Agent-Dateien."
     },
@@ -940,5 +936,21 @@
     "loadUsage": "Nutzung konnte nicht geladen werden",
     "loadConversations": "Unterhaltungen konnten nicht geladen werden",
     "loadMore": "Weitere konnten nicht geladen werden"
+  },
+  "notifications": {
+    "hint": "Der Chat, den du gerade liest, bleibt still. Gezeigt wird der Titel oder Name, nie der Inhalt.",
+    "phones": "Benachrichtigte Handys",
+    "noPhones": "Noch keine. Melde dich in der magenticX-App auf deinem Handy an und erlaube Benachrichtigungen.",
+    "loading": "Benachrichtigungseinstellungen werden geladen",
+    "loadFailed": "Deine Benachrichtigungseinstellungen konnten nicht geladen werden.",
+    "unavailable": "Benachrichtigungen sind hier noch nicht eingerichtet.",
+    "saveFailed": "Speichern fehlgeschlagen",
+    "what": "Benachrichtige mich über",
+    "kinds": {
+      "answers": "Fertige Antworten",
+      "questions": "Fragen und Freigaben",
+      "schedules": "Zeitpläne",
+      "workflows": "Workflows"
+    }
   }
 }

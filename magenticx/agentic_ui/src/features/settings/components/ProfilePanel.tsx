@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type ComponentType } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import type { ParseKeys } from "i18next";
-import { ArrowLeft, Bell, HardDrive, Shield, type LucideProps } from "lucide-react";
+import { ArrowLeft, HardDrive, Shield, type LucideProps } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { PanelHeaderContext, type PanelHeader } from "@/features/settings/panel-header-context";
@@ -26,6 +26,7 @@ import ProfileSidebar from "./profile_parts/ProfileSidebar";
 import { resolveSettingsTab } from "@/features/settings/lib/settingsTabs";
 import AccountTab from "./profile_parts/AccountTab";
 import GeneralTab from "./profile_parts/GeneralTab";
+import NotificationsTab from "./profile_parts/NotificationsTab";
 import PersonalizationTab from "./profile_parts/PersonalizationTab";
 import VoiceTab from "./profile_parts/VoiceTab";
 import SecurityTab from "./profile_parts/SecurityTab";
@@ -57,14 +58,8 @@ const SECTION_META: Record<string, { eyebrow?: SettingsKey; titleKey: SettingsKe
 /** Sections mirrored from the ChatGPT taxonomy that are not implemented yet. */
 const STUB_SECTIONS: Record<
   string,
-  { icon: ComponentType<LucideProps>; titleKey: SettingsKey; descriptionKey: SettingsKey; notes?: SettingsKey[] }
+  { icon: ComponentType<LucideProps>; titleKey: SettingsKey; descriptionKey: SettingsKey }
 > = {
-  notifications: {
-    icon: Bell,
-    titleKey: "sections.notifications.title",
-    descriptionKey: "stubs.notifications.description",
-    notes: ["stubs.notifications.note"],
-  },
   storage: {
     icon: HardDrive,
     titleKey: "sections.storage.title",
@@ -275,6 +270,10 @@ export default function ProfilePanel({
                       />
                     ) : null}
 
+                    {normalizedActiveTab === "notifications" ? (
+                      <NotificationsTab userId={user?.id ?? null} />
+                    ) : null}
+
                     {normalizedActiveTab === "personalization" ? (
                       <PersonalizationTab
                         userPreferences={userPreferences}
@@ -350,7 +349,6 @@ export default function ProfilePanel({
                         icon={stub.icon}
                         title={t(stub.titleKey)}
                         description={t(stub.descriptionKey)}
-                        notes={stub.notes?.map((note) => t(note))}
                       />
                     ) : null}
                   </motion.div>

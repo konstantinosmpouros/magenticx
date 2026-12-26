@@ -280,7 +280,7 @@
     },
     "notifications": {
       "title": "Notifications",
-      "description": "Comment et où l’espace de travail vous informe du travail terminé."
+      "description": "Quand les agents vous préviennent sur votre téléphone."
     },
     "personalization": {
       "title": "Personnalisation",
@@ -320,10 +320,6 @@
     }
   },
   "stubs": {
-    "notifications": {
-      "description": "Push web, e-mail et boîte de réception intégrée pour les fins d’exécution, les résultats des tâches planifiées et les demandes d’approbation.",
-      "note": "Les résultats des tâches planifiées s’affichent actuellement dans l’application lorsqu’elle est ouverte."
-    },
     "storage": {
       "description": "Quotas et nettoyage des pièces jointes, des artefacts générés et des fichiers des agents."
     },
@@ -966,5 +962,21 @@
     "loadUsage": "Échec du chargement de l’utilisation",
     "loadConversations": "Échec du chargement des conversations",
     "loadMore": "Échec du chargement de la suite"
+  },
+  "notifications": {
+    "hint": "La conversation que vous lisez reste silencieuse. La notification affiche le titre ou le nom, jamais le contenu.",
+    "phones": "Téléphones prévenus",
+    "noPhones": "Aucun pour l’instant. Connectez-vous à l’application magenticX sur votre téléphone et autorisez les notifications.",
+    "loading": "Chargement de vos réglages de notifications",
+    "loadFailed": "Impossible de charger vos réglages de notifications.",
+    "unavailable": "Les notifications ne sont pas encore configurées ici.",
+    "saveFailed": "Impossible d’enregistrer",
+    "what": "Me notifier pour",
+    "kinds": {
+      "answers": "Réponses terminées",
+      "questions": "Questions et approbations",
+      "schedules": "Planifications",
+      "workflows": "Workflows"
+    }
   }
 }

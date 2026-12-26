@@ -280,7 +280,7 @@
     },
     "notifications": {
       "title": "Notifiche",
-      "description": "Come e dove lo spazio di lavoro ti avvisa del lavoro completato."
+      "description": "Quando gli agenti ti avvisano sul telefono."
     },
     "personalization": {
       "title": "Personalizzazione",
@@ -320,10 +320,6 @@
     }
   },
   "stubs": {
-    "notifications": {
-      "description": "Notifiche push web, email e una casella nell'app per esecuzioni completate, risultati delle attività pianificate e richieste di approvazione.",
-      "note": "Al momento i risultati delle attività pianificate compaiono nell'app mentre è aperta."
-    },
     "storage": {
       "description": "Quote e pulizia per allegati, artefatti generati e file degli agenti."
     },
@@ -966,5 +962,21 @@
     "loadUsage": "Caricamento dell'utilizzo non riuscito",
     "loadConversations": "Caricamento delle conversazioni non riuscito",
     "loadMore": "Caricamento di altri elementi non riuscito"
+  },
+  "notifications": {
+    "hint": "La chat che stai leggendo non ti avvisa. L'avviso mostra il titolo o il nome, mai il contenuto.",
+    "phones": "Telefoni che ricevono gli avvisi",
+    "noPhones": "Ancora nessuno. Accedi all'app magenticX sul telefono e consenti le notifiche.",
+    "loading": "Caricamento delle impostazioni di notifica",
+    "loadFailed": "Impossibile caricare le impostazioni di notifica.",
+    "unavailable": "Le notifiche non sono ancora configurate qui.",
+    "saveFailed": "Impossibile salvare",
+    "what": "Avvisami per",
+    "kinds": {
+      "answers": "Risposte completate",
+      "questions": "Domande e approvazioni",
+      "schedules": "Pianificazioni",
+      "workflows": "Workflow"
+    }
   }
 }

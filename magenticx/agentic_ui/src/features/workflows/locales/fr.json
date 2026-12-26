@@ -944,20 +944,13 @@
   "settings": {
     "close": "Fermer les paramètres",
     "descriptionPlaceholder": "Ce qu’il fait, pour la personne qui l’exécute",
-    "email": "Aussi par e-mail",
-    "emailHint": "À votre adresse de connexion",
     "inputsHint": "Demandées au lancement d’une exécution ; les étapes les lisent sous la forme {{example}}.",
     "inputsHintScheduled": "Demandées au lancement d’une exécution ; les étapes les lisent sous la forme {{example}}. Une exécution planifiée utilise la valeur par défaut de chaque entrée.",
     "keepVar": "Conserver {{name}} pour la prochaine exécution",
     "namePlaceholder": "Nommez ce workflow",
-    "notify": {
-      "everyRun": "Chaque exécution",
-      "needsMe": "Quand j’ai à intervenir",
-      "never": "Jamais"
-    },
     "notifyMe": "Me notifier",
-    "notifyMeHint": "Pour les exécutions qui démarrent d’elles-mêmes",
-    "notifySaved": "Enregistré avec le workflow. Tant que les notifications ne sont pas envoyées, une exécution qui a besoin de vous s’affiche dans la barre latérale et sur sa page d’exécution.",
+    "notifyMeHint": "Quand une exécution se termine ou vous attend, sur votre téléphone",
+    "notifySaved": "Enregistré avec le workflow. Les choix pour tous les workflows sont dans Réglages → Notifications.",
     "notifyUnsaved": "Disponible une fois le workflow enregistré : faites une première modification et il s’enregistre de lui-même.",
     "problem": {
       "attempts": "Tentatives : de {{min}} à {{max}}.",

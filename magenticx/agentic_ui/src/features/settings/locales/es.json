@@ -280,7 +280,7 @@
     },
     "notifications": {
       "title": "Notificaciones",
-      "description": "Cómo y dónde te avisa el espacio de trabajo del trabajo terminado."
+      "description": "Cuándo te avisan los agentes en tu teléfono."
     },
     "personalization": {
       "title": "Personalización",
@@ -320,10 +320,6 @@
     }
   },
   "stubs": {
-    "notifications": {
-      "description": "Notificaciones push, correo y una bandeja de entrada en la aplicación para ejecuciones terminadas, resultados de tareas programadas y solicitudes de aprobación.",
-      "note": "Por ahora, los resultados de las tareas programadas se muestran dentro de la aplicación mientras está abierta."
-    },
     "storage": {
       "description": "Cuotas y limpieza de adjuntos, artefactos generados y archivos de agentes."
     },
@@ -966,5 +962,21 @@
     "loadUsage": "No se pudo cargar el uso",
     "loadConversations": "No se pudieron cargar las conversaciones",
     "loadMore": "No se pudo cargar más"
+  },
+  "notifications": {
+    "hint": "El chat que estás leyendo no te avisa. El aviso muestra el título o el nombre, nunca el contenido.",
+    "phones": "Teléfonos que reciben avisos",
+    "noPhones": "Ninguno todavía. Inicia sesión en la app de magenticX en tu teléfono y permite las notificaciones.",
+    "loading": "Cargando tus ajustes de notificaciones",
+    "loadFailed": "No se pudieron cargar tus ajustes de notificaciones.",
+    "unavailable": "Las notificaciones aún no están configuradas aquí.",
+    "saveFailed": "No se pudo guardar",
+    "what": "Avisarme de",
+    "kinds": {
+      "answers": "Respuestas terminadas",
+      "questions": "Preguntas y aprobaciones",
+      "schedules": "Programaciones",
+      "workflows": "Flujos de trabajo"
+    }
   }
 }
