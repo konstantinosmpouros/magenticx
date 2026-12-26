@@ -107,7 +107,7 @@ async def _task_providers(db: AsyncSession, user_id: str, task_id: str) -> list[
     if agent is None or not getattr(agent, "slug", None):
         return model_availability.specs_providers([row.model])
     try:
-        slots, overrides = await model_availability.slots_with_overrides(db, user_id, agent.slug)
+        slots, overrides = await model_availability.slots_with_overrides(db, user_id, agent)
     except HTTPException:
         return model_availability.specs_providers([row.model])
     specs = model_availability.effective_specs(slots, overrides).values()

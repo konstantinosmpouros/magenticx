@@ -53,6 +53,7 @@ type ModelPickerModel = {
   contextWindow?: number | null;
   reasoning?: boolean;
   dimensions?: number | null;
+  default?: boolean;
 };
 
 /** A provider's models in the picker. */

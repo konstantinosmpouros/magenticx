@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -17,6 +18,7 @@ import { typeTemplate } from "./templateField";
  */
 
 const api = vi.hoisted(() => ({
+  getProviderModels: vi.fn(async () => []),
   getWorkflowCatalog: vi.fn(),
   validateWorkflow: vi.fn(async () => ({ ok: true, errors: [] })),
   createWorkflow: vi.fn(),
@@ -128,28 +130,30 @@ const resizeAll = () => {
 
 function renderBuilder() {
   return render(
-    <MemoryRouter initialEntries={["/workflows/new"]}>
-      <TooltipProvider>
-        <SidebarProvider defaultOpen={false}>
-          <Routes>
-            <Route
-              path="/workflows/new"
-              element={
-                <WorkflowBuilderPage
-                  workflowId={null}
-                  onSaved={() => {}}
-                  onCreated={() => {}}
-                  onOpenView={() => {}}
-                  onOpenRun={() => {}}
-                  onDeleted={() => {}}
-                  onExit={() => {}}
-                />
-              }
-            />
-          </Routes>
-        </SidebarProvider>
-      </TooltipProvider>
-    </MemoryRouter>,
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <MemoryRouter initialEntries={["/workflows/new"]}>
+        <TooltipProvider>
+          <SidebarProvider defaultOpen={false}>
+            <Routes>
+              <Route
+                path="/workflows/new"
+                element={
+                  <WorkflowBuilderPage
+                    workflowId={null}
+                    onSaved={() => {}}
+                    onCreated={() => {}}
+                    onOpenView={() => {}}
+                    onOpenRun={() => {}}
+                    onDeleted={() => {}}
+                    onExit={() => {}}
+                  />
+                }
+              />
+            </Routes>
+          </SidebarProvider>
+        </TooltipProvider>
+      </MemoryRouter>
+    </QueryClientProvider>,
   );
 }
 

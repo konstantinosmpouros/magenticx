@@ -139,13 +139,14 @@ class OwnerAgent(BaseModel):
 
 
 class OwnerModel(BaseModel):
-    """One model an ``llm`` step may name (the owner's picker; empty = the default)."""
+    """One model an ``llm`` step may name (the owner's picker), and whether it is their default."""
 
     model_config = ConfigDict(extra="ignore")
 
     spec: str = Field(min_length=1, max_length=128)
     name: str = Field(default="", max_length=200)
     provider: str = Field(default="", max_length=64)
+    default: bool = False
 
 
 class OwnerCatalog(BaseModel):
@@ -155,6 +156,11 @@ class OwnerCatalog(BaseModel):
 
     agents: list[OwnerAgent] = Field(default_factory=list, max_length=100)
     models: list[OwnerModel] = Field(default_factory=list, max_length=100)
+
+    @property
+    def default_model(self) -> str | None:
+        """The owner's default model, which an ``llm`` step with none of its own is given."""
+        return next((model.spec for model in self.models if model.default), None)
 
     @classmethod
     def from_context(cls, raw: Any) -> "OwnerCatalog":

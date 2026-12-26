@@ -359,7 +359,12 @@ async def _owner_models(db: AsyncSession, user_id: str) -> list[dict[str, Any]]:
         choices = await model_availability.builder_model_choices(db, user_id)
     except HTTPException:
         return []  # the catalogue is down: the agent offers the default model only
-    return [{"spec": c["id"], "name": c["label"], "provider": c["provider"]} for c in choices][:MAX_CATALOG_MODELS]
+    # The default first, so the cap can never drop it.
+    choices = sorted(choices, key=lambda c: not c.get("default"))
+    return [
+        {"spec": c["id"], "name": c["label"], "provider": c["provider"], "default": bool(c.get("default"))}
+        for c in choices
+    ][:MAX_CATALOG_MODELS]
 
 
 async def command_agent_context(

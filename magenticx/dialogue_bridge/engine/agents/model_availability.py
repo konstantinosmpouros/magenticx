@@ -16,6 +16,12 @@ user typed) and grouped under the server's name. The same rule backs every picke
 **Model slots** (§3.5): ``GET /agents/{user_id}/{slug}/model-slots`` on the
 agents service lists every slot of an agent tree with its default spec; the
 user's ``user_agent_model_overrides`` replace a slot's default for them alone.
+
+**Claude by default**: while the user's Anthropic key is active, every slot of
+a platform agent defaults to :data:`PREFERRED_DEFAULT_MODEL`, and so does
+whatever starts from the user's default model (:func:`default_chat_model`: new
+agents, the agent and workflow templates, new LLM steps). Without Anthropic the
+agent's own default stands. A custom agent keeps the models it was saved with.
 A Try it draft has no slots upstream yet, so its slots are read from the
 draft itself (:func:`definition_slots`).
 
@@ -63,6 +69,11 @@ logger = get_logger(__name__)
 
 _CATALOG_URL = f"{AGENTS_SERVICE_URL.rstrip('/')}/catalog/models"
 CODE_MODEL_INACTIVE = "model_provider_inactive"
+#: The provider the platform's agents and templates run on by default when the
+#: user has it active, and the model picked there. A key that does not offer
+#: that model takes the newest one Anthropic lists for it.
+PREFERRED_DEFAULT_PROVIDER = "anthropic"
+PREFERRED_DEFAULT_MODEL = f"{PREFERRED_DEFAULT_PROVIDER}:claude-haiku-5-5"
 #: Most slots an agent tree can have (main, summarizer, sub-agents at depth ≤ 3).
 _MAX_SLOTS = 64
 
@@ -211,7 +222,18 @@ async def picker(db: AsyncSession, user_id: str) -> PickerResponse:
         rows = offered_rows(catalog, provider_id, listed, "chat")
         models = sorted((_picker_model(row) for row in rows), key=newest_first)
         groups.append(PickerProvider(id=provider_id, name=names.get(provider_id, provider_id), models=models))
+    _mark_default(groups)
     return PickerResponse(providers=groups)
+
+
+def _mark_default(groups: list[PickerProvider]) -> None:
+    """Mark the one model everything new starts on: the preferred Claude model, else the newest
+    Claude the key lists, else the first model of the first active provider."""
+    claude = [m for group in groups if group.id == PREFERRED_DEFAULT_PROVIDER for m in group.models]
+    candidates = claude or [m for group in groups for m in group.models]
+    default = next((m for m in candidates if m.spec == PREFERRED_DEFAULT_MODEL), candidates[0] if candidates else None)
+    if default is not None:
+        default.default = True
 
 
 async def offered_specs(db: AsyncSession, user_id: str) -> set[str]:
@@ -365,14 +387,65 @@ async def user_overrides(db: AsyncSession, user_id: str, slug: str) -> dict[str,
     return {slot: spec for slot, spec in rows.all()}
 
 
-async def slots_with_overrides(
-    db: AsyncSession, user_id: str, slug: str
-) -> tuple[list[dict[str, Any]], dict[str, str]]:
-    """An agent's slots (:func:`fetch_model_slots`) and the user's overrides of those that still exist."""
+async def _raw_slots(db: AsyncSession, user_id: str, slug: str) -> tuple[list[dict[str, Any]], dict[str, str]]:
+    """An agent's slots as it declares them, and the user's overrides of those that still exist."""
     slots = await fetch_model_slots(user_id, slug)
     known = {s["slot"] for s in slots}
     overrides = {k: v for k, v in (await user_overrides(db, user_id, slug)).items() if k in known}
     return slots, overrides
+
+
+def _parent_choice(slot: str, overrides: dict[str, str]) -> str | None:
+    """The user's choice for the nearest sub-agent above ``slot`` (``researcher`` for ``researcher/helper``)."""
+    while "/" in slot:
+        slot = slot.rpartition("/")[0]
+        if slot in overrides:
+            return overrides[slot]
+    return None
+
+
+async def _with_user_defaults(
+    db: AsyncSession, user_id: str, agent: Any, slots: list[dict[str, Any]], overrides: dict[str, str]
+) -> list[dict[str, Any]]:
+    """The slots with the user's own default model where it stands in for the agent's.
+
+    That is every slot of a platform agent when the default is a Claude model,
+    and always a slot that declares none (the Workflow builder's, plan 50 D4).
+    A helper follows the sub-agent above it when the user chose that one's model.
+    A slot changed here is marked ``filled``: the agents service does not know
+    its model, so a run must send it (:func:`run_overrides`).
+    """
+    claude = (
+        getattr(agent, "owner_user_id", None) is None
+        and PREFERRED_DEFAULT_PROVIDER in await provider_records.active_provider_models(db, user_id)
+    )
+    if not claude and all(s.get("default_spec") != "" for s in slots):
+        return slots  # nothing to stand in for: no need of the catalogue
+    default = await default_chat_model(db, user_id)
+    if default is None:
+        return slots
+    # Active, but its key lists no model we offer: the agent's own defaults stand.
+    claude = claude and provider_offering.provider_of_spec(default) == PREFERRED_DEFAULT_PROVIDER
+    return [
+        {**s, "default_spec": _parent_choice(s["slot"], overrides) or default, "filled": True}
+        if claude or s.get("default_spec") == "" else s
+        for s in slots
+    ]
+
+
+async def slots_with_overrides(
+    db: AsyncSession, user_id: str, agent: Any
+) -> tuple[list[dict[str, Any]], dict[str, str]]:
+    """An agent's slots with this user's defaults (:func:`_with_user_defaults`), and the overrides they chose."""
+    slots, overrides = await _raw_slots(db, user_id, getattr(agent, "slug", None) or "")
+    if any(s["slot"] not in overrides for s in slots):
+        slots = await _with_user_defaults(db, user_id, agent, slots, overrides)
+    return slots, overrides
+
+
+def run_overrides(slots: list[dict[str, Any]], overrides: dict[str, str]) -> dict[str, str]:
+    """The ``model_overrides`` a run sends: the user's choices, and every slot filled with their default."""
+    return {**{s["slot"]: s["default_spec"] for s in slots if s.get("filled")}, **overrides}
 
 
 def effective_specs(slots: list[dict[str, Any]], overrides: dict[str, str]) -> dict[str, str | None]:
@@ -381,17 +454,10 @@ def effective_specs(slots: list[dict[str, Any]], overrides: dict[str, str]) -> d
 
 
 async def default_chat_model(db: AsyncSession, user_id: str) -> str | None:
-    """The user's default chat model: the first model of their first active provider (the picker's
-    preselected one), or ``None`` when they have none."""
-    for group in (await picker(db, user_id)).providers:
-        for model in group.models:
-            return model.spec
-    return None
-
-
-def _unfilled(slots: list[dict[str, Any]], overrides: dict[str, str]) -> list[str]:
-    """Slots that take the user's default model (plan 50 D4): an empty default, no override."""
-    return [s["slot"] for s in slots if s.get("default_spec") == "" and not overrides.get(s["slot"])]
+    """The user's default chat model: the one the picker marks (:func:`_mark_default`), or ``None``
+    when they have none."""
+    models = (m for group in (await picker(db, user_id)).providers for m in group.models)
+    return next((m.spec for m in models if m.default), None)
 
 
 @dataclass(frozen=True)
@@ -410,25 +476,21 @@ async def resolve_run_models(
 
     ``definition`` is a Try it draft: its own slots, no overrides (the draft is
     what is being tried). Otherwise the agent's slots come from the agents
-    service and the user's overrides apply — only to slots that still exist.
+    service, with the user's default model where it stands in, and the user's
+    overrides apply — only to slots that still exist.
     """
     if definition is not None:
         slots, overrides = definition_slots(definition), {}
     else:
-        slots, overrides = await slots_with_overrides(db, user_id, getattr(agent, "slug", None) or "")
-    unfilled = _unfilled(slots, overrides)
-    if unfilled:
-        # A slot with no default of its own (the Workflow builder's, plan 50 D4)
-        # runs on the user's default chat model, sent as an override; no model
-        # at all is the usual "set up a provider" refusal.
-        default = await default_chat_model(db, user_id)
-        if default is None:
-            exc = provider_access.ProviderAccessError(provider_access.CODE_MISSING, agent_id=getattr(agent, "id", None))
-            logger.info("provider_run_blocked", "A run was blocked: no default model to run on",
-                        code=exc.code, user_ref=hash_identifier(user_id))
-            raise exc
-        overrides = {**overrides, **{slot: default for slot in unfilled}}
+        slots, overrides = await slots_with_overrides(db, user_id, agent)
     effective = effective_specs(slots, overrides)
+    if "" in effective.values():
+        # A slot with no default of its own and no model to stand in for it: the
+        # usual "set up a provider" refusal.
+        exc = provider_access.ProviderAccessError(provider_access.CODE_MISSING, agent_id=getattr(agent, "id", None))
+        logger.info("provider_run_blocked", "A run was blocked: no default model to run on",
+                    code=exc.code, user_ref=hash_identifier(user_id))
+        raise exc
     needed = specs_providers(effective.values())
     try:
         provider_access.check_states(needed, await provider_records.provider_states(db, user_id),
@@ -438,7 +500,7 @@ async def resolve_run_models(
         logger.info("provider_run_blocked", "A run was blocked: a provider it needs is not active",
                     code=exc.code, providers=exc.providers, user_ref=hash_identifier(user_id))
         raise
-    return RunModels(providers=tuple(needed), overrides=overrides, effective=effective)
+    return RunModels(providers=tuple(needed), overrides=run_overrides(slots, overrides), effective=effective)
 
 
 async def require_run_models(
@@ -458,18 +520,14 @@ async def require_run_models(
 
 
 async def main_model_spec(db: AsyncSession, user_id: str, agent: Any) -> str | None:
-    """The agent's effective main model for this user: their ``main`` override, else the default.
+    """The agent's effective main model for this user: their ``main`` override, else the slot's default.
 
     What a conversation's side calls (its title, ``/rename`` with no text,
     starter suggestions) run on (plan 47 §3.6). ``None`` when the agent has no
     main slot or no model there. Raises ``HTTPException(503)`` when the agents
     service cannot list the slots (:func:`fetch_model_slots`).
     """
-    slug = getattr(agent, "slug", None) or ""
-    main = next((s for s in await fetch_model_slots(user_id, slug) if s["slot"] == "main"), None)
-    if main is None:
-        return None
-    return (await user_overrides(db, user_id, slug)).get("main") or main.get("default_spec")
+    return effective_specs(*await slots_with_overrides(db, user_id, agent)).get("main")
 
 
 async def side_call_model(db: AsyncSession, user_id: str, agent: Any | None) -> str | None:
@@ -494,14 +552,13 @@ async def side_call_model(db: AsyncSession, user_id: str, agent: Any | None) -> 
 async def _choice(db: AsyncSession, user_id: str, agent: Any) -> AgentModelChoiceOut:
     """The route's answer: each slot with its default, the user's choice and whether it can run,
     plus the composer's effort fields for the effective main model."""
-    slots, overrides = await slots_with_overrides(db, user_id, agent.slug)
-    if _unfilled(slots, overrides):
-        # A slot that runs on the user's default model shows that model as its default.
-        try:
-            default = await default_chat_model(db, user_id)
-        except HTTPException:
-            default = None
-        slots = [{**s, "default_spec": default} if s.get("default_spec") == "" else s for s in slots]
+    slots, overrides = await _raw_slots(db, user_id, agent.slug)
+    try:
+        slots = await _with_user_defaults(db, user_id, agent, slots, overrides)
+    except HTTPException:
+        # The catalogue is down: show the agent's own defaults rather than nothing.
+        pass
+    slots = [{**s, "default_spec": s.get("default_spec") or None} for s in slots]
     states = await provider_records.provider_states(db, user_id)
     try:
         offered: set[str] | None = await offered_specs(db, user_id)
@@ -523,8 +580,9 @@ async def _choice(db: AsyncSession, user_id: str, agent: Any) -> AgentModelChoic
     base = await fetch_agent_model(db, user_id, agent.id)
     main = next((s for s in out if s.slot == "main"), None)
     model, efforts, default_effort = base.model, list(base.efforts), base.defaultEffort
-    if main is not None and main.spec and main.effectiveSpec != base.model:
-        # The user runs the main agent on another model: describe that one.
+    filled = any(s["slot"] == "main" and s.get("filled") for s in slots)
+    if main is not None and (main.spec or filled) and main.effectiveSpec != base.model:
+        # The main agent runs on another model for this user: describe that one.
         try:
             row = (await user_catalog(db, user_id)).get(main.effectiveSpec or "", {})
         except HTTPException:
@@ -587,13 +645,12 @@ async def put_model_choice(
 async def builder_model_choices(db: AsyncSession, user_id: str) -> list[dict[str, Any]]:
     """The picker list flattened for ``GET /v1/catalog/models``: ``{id, label, default, provider}``.
 
-    The first model of the first active provider is the preselected one.
+    The model the picker marks is the preselected one.
     """
-    choices: list[dict[str, Any]] = []
-    for group in (await picker(db, user_id)).providers:
-        for model in group.models:
-            choices.append({"id": model.spec, "label": model.name, "default": not choices, "provider": group.id})
-    return choices
+    return [
+        {"id": model.spec, "label": model.name, "default": model.default, "provider": group.id}
+        for group in (await picker(db, user_id)).providers for model in group.models
+    ]
 
 
 __all__ = [
@@ -623,6 +680,7 @@ __all__ = [
     "release_date",
     "require_run_models",
     "resolve_run_models",
+    "run_overrides",
     "side_call_model",
     "slots_with_overrides",
     "specs_providers",

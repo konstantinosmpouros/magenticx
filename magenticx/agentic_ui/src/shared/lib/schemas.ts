@@ -966,6 +966,8 @@ const toProviderModel = (raw: Record<string, unknown>) => {
       ? raw.inputs.filter((item): item is string => typeof item === "string")
       : [],
     releaseDate: typeof raw.releaseDate === "string" && raw.releaseDate ? raw.releaseDate : null,
+    // The one model everything new starts on (Claude when Anthropic is on): the bridge picks it.
+    default: raw.default === true,
   };
 };
 export const ProviderModelSchema = z.record(z.string(), z.unknown()).transform(toProviderModel);

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { getBuiltinTools } from "@/shared/lib/api";
 import { useProviderList, useProviderModels } from "@/shared/hooks/useProviderData";
+import { defaultModelSpec } from "@/shared/lib/providers";
 import { modelOptionsOf } from "@/features/agents/lib/modelAvailability";
 import type { AgentModelOption, BuiltinToolInfo, Provider, ProviderModelGroup } from "@/shared/lib/types";
 
@@ -12,7 +13,7 @@ export type AgentCatalogs = {
   modelGroups: ProviderModelGroup[];
   /** Every provider with the user's state, for the chip of a saved model whose provider is off. */
   providers: Provider[];
-  /** The model a new agent starts on: the newest model of the first active provider, or "" with none. */
+  /** The model a new agent or template starts on (`defaultModelSpec`), or "" with no active provider. */
   defaultModel: string;
   /** Every built-in tool with its approval rules; empty when the bridge predates the route. */
   builtins: BuiltinToolInfo[];
@@ -68,7 +69,7 @@ export function useAgentCatalogs(userId: string | null): AgentCatalogs {
     models,
     modelGroups,
     providers: providersQuery.data ?? [],
-    defaultModel: models[0]?.id ?? "",
+    defaultModel: defaultModelSpec(modelGroups),
     builtins: builtins.list,
     loaded: modelsLoaded && builtins.loaded,
     modelsLoaded,

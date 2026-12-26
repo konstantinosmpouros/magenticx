@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useNavigate, useParams } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -19,6 +20,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
  */
 
 const api = vi.hoisted(() => ({
+  getProviderModels: vi.fn(async () => []),
   getWorkflowCatalog: vi.fn(),
   validateWorkflow: vi.fn(async () => ({ ok: true, errors: [] })),
   getWorkflow: vi.fn(),
@@ -162,15 +164,17 @@ function Route_() {
 function renderAt(path: string) {
   window.history.replaceState(null, "", path);
   return render(
-    <MemoryRouter initialEntries={[path]}>
-      <TooltipProvider>
-        <SidebarProvider defaultOpen>
-          <Routes>
-            <Route path="/workflows/:workflowId/edit" element={<Route_ />} />
-          </Routes>
-        </SidebarProvider>
-      </TooltipProvider>
-    </MemoryRouter>,
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <MemoryRouter initialEntries={[path]}>
+        <TooltipProvider>
+          <SidebarProvider defaultOpen>
+            <Routes>
+              <Route path="/workflows/:workflowId/edit" element={<Route_ />} />
+            </Routes>
+          </SidebarProvider>
+        </TooltipProvider>
+      </MemoryRouter>
+    </QueryClientProvider>,
   );
 }
 

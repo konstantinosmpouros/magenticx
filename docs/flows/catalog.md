@@ -143,7 +143,7 @@ Two more lists for building agents (uncached, `require_current_user`):
 
 | Bridge | Agents service | Item |
 | --- | --- | --- |
-| `GET /v1/catalog/models` | — (built by the bridge: `model_availability.builder_model_choices`) | `{"id": "openai:gpt-6-luna", "label": "GPT-6 Luna", "default": true, "provider": "openai"}` — the offered models of the caller's **active** providers, newest first per provider ([keys-and-providers § picker rule](keys-and-providers.md#phase-2--the-picker-rule)); no UI screen reads it: the builder and every other picker use `GET /v1/providers/{uid}/models` |
+| `GET /v1/catalog/models` | — (built by the bridge: `model_availability.builder_model_choices`) | `{"id": "openai:gpt-6-luna", "label": "GPT-6 Luna", "default": true, "provider": "openai"}` — the offered models of the caller's **active** providers, newest first per provider, the one the user starts on marked `default` ([keys-and-providers § picker rule](keys-and-providers.md#phase-2--the-picker-rule)); no UI screen reads it: the builder and every other picker use `GET /v1/providers/{uid}/models` |
 | `GET /v1/catalog/builtin-tools` | `GET /builtin-tools` | `{"name", "description", "group", "hitlDefault", "locked", "gateable", "mainOnly"}` |
 
 A draft agent has no slug yet, so the per-agent `GET /v1/agents/{userId}/{agentId}/tools` cannot answer for it; `builtin-tools` can. An upstream 404 is returned as a 404 (not a 502), so the bridge can ship before the agents service serves these routes and the UI falls back to its own lists meanwhile. Other upstream failures follow the house errors (502 / 503).

@@ -91,6 +91,8 @@ def run_env(agents_service, providers_on, monkeypatch, session_factory, seeded_a
     monkeypatch.setattr(run_manager, "get_agent_by_id", agent_by_id)
     for module in (run_finish, run_manager, run_legs, run_records, run_stream):
         monkeypatch.setattr(module, "SessionLocal", session_factory)
+    # No model offered: the agent's own defaults stand (Claude by default is test_model_availability's).
+    agents_service.on("GET", "/catalog/models", httpx.Response(200, json=[]))
 
     def slots(user_id: str) -> None:
         agents_service.on("GET", f"/agents/{user_id}/{seeded_agent.slug}/model-slots", httpx.Response(200, json=[

@@ -140,6 +140,16 @@ export function findModel<G extends ModelPickerGroup>(
   return null;
 }
 
+/**
+ * The model a new agent, a template and a new LLM step start on: the one the
+ * bridge marked (Claude when the user's Anthropic is on), else the first; ""
+ * with no active provider.
+ */
+export function defaultModelSpec(groups: ReadonlyArray<{ models: ReadonlyArray<{ spec: string; default?: boolean }> }>): string {
+  const models = groups.flatMap((group) => group.models);
+  return (models.find((model) => model.default) ?? models[0])?.spec ?? "";
+}
+
 /** A model's readable name: the picker list's, else the spec without its provider. */
 export function modelName(groups: readonly ModelPickerGroup[], spec: string | null | undefined): string {
   if (!spec) return "";

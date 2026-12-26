@@ -180,6 +180,7 @@ class PickerModel(BaseModel):
     defaultEffort: Optional[str] = None
     inputs: list[str] = Field(default_factory=list)
     releaseDate: Optional[str] = None
+    default: bool = False  # the one model a new agent, a template and a new LLM step start on
 
 
 class PickerProvider(BaseModel):

@@ -1,4 +1,4 @@
-import { specsProviderBlock } from "@/shared/lib/providers";
+import { defaultModelSpec, specsProviderBlock } from "@/shared/lib/providers";
 import type {
   AgentDraft,
   AgentDraftSubAgent,
@@ -18,15 +18,12 @@ import type {
 
 /**
  * The picker list as one flat list, in its order (newest first within each
- * provider). The first model is the one a new agent starts on.
+ * provider), with the one a new agent starts on marked.
  */
 export function modelOptionsOf(groups: readonly ProviderModelGroup[]): AgentModelOption[] {
-  return groups.flatMap((group, groupIndex) =>
-    group.models.map((model, index) => ({
-      id: model.spec,
-      label: model.name,
-      default: groupIndex === 0 && index === 0,
-    })),
+  const start = defaultModelSpec(groups);
+  return groups.flatMap((group) =>
+    group.models.map((model) => ({ id: model.spec, label: model.name, default: model.spec === start })),
   );
 }
 

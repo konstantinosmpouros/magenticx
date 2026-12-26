@@ -562,7 +562,8 @@ async def test_a_builder_run_gets_the_owner_catalog_and_the_draft_it_continues(
     monkeypatch.setattr(command_agents, "get_cached_agents", lambda: [seeded_agent, builder])
 
     async def choices(db, user_id):
-        return [{"id": "openai:gpt-6", "label": "GPT-6", "provider": "openai"}]
+        return [{"id": "openai:gpt-6", "label": "GPT-6", "provider": "openai", "default": False},
+                {"id": "anthropic:claude", "label": "Claude", "provider": "anthropic", "default": True}]
 
     monkeypatch.setattr(model_availability, "builder_model_choices", choices)
     async with session_factory() as db:
@@ -579,7 +580,11 @@ async def test_a_builder_run_gets_the_owner_catalog_and_the_draft_it_continues(
     # The follow-up answers the command that started its answers (Deep Research's mode rides on it).
     assert context["agent_command"] == "workflow"
     assert [a["id"] for a in context["owner_catalog"]["agents"]] == [seeded_agent.id]
-    assert context["owner_catalog"]["models"] == [{"spec": "openai:gpt-6", "name": "GPT-6", "provider": "openai"}]
+    # The default leads, so the list's cap can never drop it.
+    assert context["owner_catalog"]["models"] == [
+        {"spec": "anthropic:claude", "name": "Claude", "provider": "anthropic", "default": True},
+        {"spec": "openai:gpt-6", "name": "GPT-6", "provider": "openai", "default": False},
+    ]
     assert "command_target" not in fresh
     assert plain == {}
 

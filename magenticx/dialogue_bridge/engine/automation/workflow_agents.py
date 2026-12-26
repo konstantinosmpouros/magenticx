@@ -105,14 +105,14 @@ async def resolve_agent_steps(db: AsyncSession, user_id: str, spec: dict[str, An
                 raise
             missing.append(agent_id)
             continue
-        slots, overrides = await model_availability.slots_with_overrides(db, user_id, agent.slug)
+        slots, overrides = await model_availability.slots_with_overrides(db, user_id, agent)
         specs.extend(s for s in model_availability.effective_specs(slots, overrides).values() if s)
         targets[agent_id] = {
             "slug": agent.slug,
             "kind": "platform" if agent.owner_user_id is None else "custom",
             "name": str(agent.name or agent.slug)[:200],
             "tool_config": await _tool_config(db, user_id, agent.slug),
-            "model_overrides": overrides,
+            "model_overrides": model_availability.run_overrides(slots, overrides),
         }
     if missing:
         logger.info("workflow_agents_unavailable", "A workflow names agents its owner can't use",

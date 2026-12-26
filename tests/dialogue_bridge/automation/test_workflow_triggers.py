@@ -397,9 +397,9 @@ async def test_agent_steps_resolve_for_the_owner_only(client, flows, seeded_user
         await db.commit()
         mine_id, theirs_id = mine.id, theirs.id
 
-    async def slots(db, user_id, slug):
+    async def slots(db, user_id, agent):
         return [{"slot": "main", "label": "Main", "default_spec": "anthropic:claude-x"}], (
-            {"main": "openai:gpt-6"} if slug == "mine" else {})
+            {"main": "openai:gpt-6"} if agent.slug == "mine" else {})
 
     monkeypatch.setattr(model_availability, "slots_with_overrides", slots)
     spec = _spec(None, _agent_node(mine_id), {**_agent_node(seeded_agent.id), "id": "ask2"},

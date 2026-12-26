@@ -28,7 +28,7 @@ from typing import Any
 import httpx
 import pytest
 from fastapi import HTTPException
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 
 import engine.automation.scheduled_tasks as scheduled_tasks
 import engine.inference.runs.finish as run_finish
@@ -39,6 +39,7 @@ import engine.inference.runs.stream as run_stream
 import engine.inference.start as inference_start
 from core.auth.session import require_current_user
 from core.database import (
+    AgentTable,
     MessageTable,
     ScheduledTaskTable,
     UserAgentModelOverrideTable,
@@ -108,7 +109,7 @@ async def test_the_picker_shows_only_offered_models_of_active_providers(
     gpt6 = groups[0]["models"][0]
     assert gpt6 == {"spec": "openai:gpt-6", "name": "GPT-6", "contextWindow": 400000, "maxOutput": 128000,
                     "reasoning": True, "effortLevels": ["low", "medium", "high"], "defaultEffort": "medium",
-                    "inputs": ["text", "image"], "releaseDate": "2026-08-01"}
+                    "inputs": ["text", "image"], "releaseDate": "2026-08-01", "default": True}
 
 
 async def test_no_active_provider_means_an_empty_picker_without_asking_the_catalogue(
@@ -235,7 +236,12 @@ async def test_a_run_is_blocked_before_any_row(
 async def test_no_fallback_to_another_active_provider(
     providers_on, agents_service, agent_lookup, session_factory, seeded_user, seeded_agent,
 ):
-    # Anthropic is on, but the agent's sub-agent needs OpenAI, which is off.
+    # Anthropic is on, but the user's own agent has a sub-agent on OpenAI, which is off.
+    async with session_factory() as db:
+        await db.execute(update(AgentTable).where(AgentTable.id == seeded_agent.id)
+                         .values(owner_user_id=seeded_user.id))
+        await db.commit()
+    seeded_agent.owner_user_id = seeded_user.id
     await providers_on(seeded_user.id, "anthropic", "sk-ant-0123456789ab", models=["claude-opus-5"])
     await providers_on(seeded_user.id, "openai", models=["gpt-6"], enabled=False)
     _slots(agents_service, seeded_user.id, seeded_agent.slug,
@@ -321,9 +327,13 @@ def agent_lookup_fn(agent):
 # ---------------------------------------------------------------------------
 # Platform agents: the per-user, per-slot choice
 # ---------------------------------------------------------------------------
-async def test_a_platform_agent_without_an_active_default_is_not_runnable_until_a_pick(
-    client, providers_on, catalog, seeded_user, seeded_agent,
+async def test_a_custom_agent_without_an_active_default_is_not_runnable_until_a_pick(
+    client, providers_on, catalog, seeded_user, seeded_agent, session_factory,
 ):
+    async with session_factory() as db:
+        await db.execute(update(AgentTable).where(AgentTable.id == seeded_agent.id)
+                         .values(owner_user_id=seeded_user.id))
+        await db.commit()
     uid, slug = seeded_user.id, seeded_agent.slug
     await providers_on(uid, "anthropic", "sk-ant-0123456789ab", models=["claude-opus-5"])
     _slots(catalog, uid, slug, ("main", "openai:gpt-6"), ("summarizer", "openai:gpt-5"))
@@ -394,3 +404,105 @@ async def test_an_override_moves_the_run_to_its_provider_and_rides_the_context(
     assert body["config"]["context"]["model_overrides"] == {"main": "anthropic:claude-opus-5"}
     # Only the provider the effective tree needs; OpenAI (the default's) is never sent.
     assert headers == [{"anthropic": "sk-ant-0123456789ab"}]
+
+
+# ---------------------------------------------------------------------------
+# Claude by default, while Anthropic is on
+# ---------------------------------------------------------------------------
+HAIKU = model_availability.PREFERRED_DEFAULT_MODEL
+CLAUDE_CATALOG = [
+    *CATALOG,
+    {"spec": HAIKU, "provider": "anthropic", "model": HAIKU.split(":")[1], "name": "Claude Haiku",
+     "context_window": 1000000, "effort_levels": ["low", "medium"], "default_effort": "medium",
+     "tool_calling": True, "release_date": "2026-09-01", "offered": True},
+]
+
+
+@pytest.fixture
+def claude_catalog(agents_service):
+    agents_service.on("GET", "/catalog/models", httpx.Response(200, json=CLAUDE_CATALOG))
+    return agents_service
+
+
+@pytest.mark.parametrize(("listed", "default"), [
+    (["claude-opus-5", "claude-haiku-5-5"], HAIKU),
+    (["claude-opus-5"], "anthropic:claude-opus-5"),  # the key does not offer the preferred one
+    ([], "openai:gpt-6"),  # Anthropic is on but lists nothing we offer
+    (None, "openai:gpt-6"),  # Anthropic is off
+])
+async def test_the_picker_marks_one_default_claude_when_anthropic_is_on(
+    client, providers_on, claude_catalog, seeded_user, listed, default,
+):
+    await providers_on(seeded_user.id, "openai", models=["gpt-5", "gpt-6"])
+    if listed is None:
+        await providers_on(seeded_user.id, "anthropic", "sk-ant-0123456789ab", models=["claude-haiku-5-5"], enabled=False)
+    else:
+        await providers_on(seeded_user.id, "anthropic", "sk-ant-0123456789ab", models=listed)
+    groups = (await client.get(f"/v1/providers/{seeded_user.id}/models")).json()["providers"]
+    assert [m["spec"] for g in groups for m in g["models"] if m["default"]] == [default]
+
+
+async def test_a_platform_agent_runs_on_claude_and_sends_it(
+    client, providers_on, claude_catalog, session_factory, seeded_user, seeded_agent,
+):
+    uid, slug = seeded_user.id, seeded_agent.slug
+    await providers_on(uid, "openai", models=["gpt-6"])
+    await providers_on(uid, "anthropic", "sk-ant-0123456789ab", models=["claude-opus-5", "claude-haiku-5-5"])
+    _slots(claude_catalog, uid, slug, ("main", "openai:gpt-6"), ("researcher", "openai:gpt-6"))
+    claude_catalog.on("GET", f"/agents/{uid}/{slug}/model", httpx.Response(200, json={
+        "agentSlug": slug, "model": "openai:gpt-6", "efforts": ["high"], "defaultEffort": "high"}))
+    async with session_factory() as db:
+        models = await model_availability.resolve_run_models(db, uid, seeded_agent)
+        assert (models.providers, models.overrides) == (("anthropic",), {"main": HAIKU, "researcher": HAIKU})
+        assert await model_availability.main_model_spec(db, uid, seeded_agent) == HAIKU
+        # The user's own choice stays on top, for its slot alone.
+        db.add(UserAgentModelOverrideTable(user_id=uid, agent_slug=slug, slot="main", model_spec="openai:gpt-6"))
+        await db.commit()
+        models = await model_availability.resolve_run_models(db, uid, seeded_agent)
+    assert models.overrides == {"main": "openai:gpt-6", "researcher": HAIKU}
+
+    await client.put(f"/v1/agents/{uid}/{seeded_agent.id}/model", json={"all": None})
+    body = (await client.get(f"/v1/agents/{uid}/{seeded_agent.id}/model")).json()
+    assert [(s["defaultSpec"], s["spec"], s["available"]) for s in body["slots"]] == [(HAIKU, None, True)] * 2
+    # The composer's efforts are the model's the user runs.
+    assert (body["model"], body["efforts"], body["defaultEffort"]) == (HAIKU, ["low", "medium"], "medium")
+
+
+async def test_a_helper_follows_the_choice_made_for_the_sub_agent_above_it(
+    providers_on, claude_catalog, session_factory, seeded_user, seeded_agent,
+):
+    uid, slug = seeded_user.id, seeded_agent.slug
+    await providers_on(uid, "openai", models=["gpt-6"])
+    await providers_on(uid, "anthropic", "sk-ant-0123456789ab", models=["claude-haiku-5-5"])
+    _slots(claude_catalog, uid, slug, *((s, "openai:gpt-6") for s in (
+        "main", "researcher", "researcher/helper", "researcher/helper/sub-helper", "writer/helper")))
+    async with session_factory() as db:
+        db.add(UserAgentModelOverrideTable(user_id=uid, agent_slug=slug, slot="researcher", model_spec="openai:gpt-6"))
+        await db.commit()
+        models = await model_availability.resolve_run_models(db, uid, seeded_agent)
+    assert models.overrides == {
+        "main": HAIKU, "researcher": "openai:gpt-6", "researcher/helper": "openai:gpt-6",
+        "researcher/helper/sub-helper": "openai:gpt-6", "writer/helper": HAIKU}
+
+
+async def test_without_anthropic_a_platform_agent_keeps_its_own_default(
+    providers_on, agents_service, session_factory, seeded_user, seeded_agent,
+):
+    await providers_on(seeded_user.id, "openai", models=["gpt-6"])
+    _slots(agents_service, seeded_user.id, seeded_agent.slug, ("main", "openai:gpt-6"))
+    async with session_factory() as db:
+        models = await model_availability.resolve_run_models(db, seeded_user.id, seeded_agent)
+    # Nothing sent, and the catalogue is not even asked.
+    assert (models.providers, models.overrides) == (("openai",), {})
+
+
+async def test_a_custom_agent_keeps_the_models_it_was_saved_with(
+    providers_on, claude_catalog, session_factory, seeded_user,
+):
+    await providers_on(seeded_user.id, "openai", models=["gpt-6"])
+    await providers_on(seeded_user.id, "anthropic", "sk-ant-0123456789ab", models=["claude-haiku-5-5"])
+    _slots(claude_catalog, seeded_user.id, "my-bot", ("main", "openai:gpt-6"))
+    mine = TrialAgent(slug="my-bot", name="My Bot", owner_user_id=seeded_user.id)
+    async with session_factory() as db:
+        models = await model_availability.resolve_run_models(db, seeded_user.id, mine)
+    assert (models.providers, models.overrides) == (("openai",), {})

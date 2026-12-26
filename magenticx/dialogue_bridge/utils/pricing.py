@@ -60,10 +60,15 @@ class ModelPrice:
 # against https://openai.com/api/pricing before relying on any figure:
 # - o4-mini and gpt-4.1-mini: from OpenAI's own model pages.
 # - every other model: from third-party price tables, not from OpenAI.
+# - claude-haiku-5-5: from Anthropic's pricing page (2026-12).
 # - gpt-6-luna: one source lists $0.20 input / $1.20 output instead of the
 #   $0.10 / $0.50 used here — the two conflict; verify before trusting it.
 # Override any of them without a release through MODEL_PRICES_JSON.
 DEFAULT_PRICES: dict[str, dict[str, Any]] = {
+    "claude-haiku-5-5": {
+        "input": 0.10, "cached_input": 0.01, "output": 0.50,
+        "long_context": {"above_input_tokens": 100_000, "input": 0.50, "cached_input": 0.05, "output": 2.50},
+    },
     "gpt-6-luna": {
         "input": 0.10, "cached_input": 0.01, "output": 0.50,
         "long_context": {"above_input_tokens": 272_000, "input": 0.20, "cached_input": 0.02, "output": 0.75},

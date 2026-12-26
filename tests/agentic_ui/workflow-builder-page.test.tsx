@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useLocation, useNavigate, useParams } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -28,6 +29,10 @@ const api = vi.hoisted(() => ({
   listWorkflowPins: vi.fn(async () => []),
   listWorkflowRuns: vi.fn(async () => ({ items: [], nextCursor: null })),
   startWorkflowTestRun: vi.fn(),
+  getProviderModels: vi.fn(async () => [
+    { id: "openai", name: "OpenAI", models: [{ spec: "openai:gpt-6", name: "GPT-6", default: false }] },
+    { id: "anthropic", name: "Anthropic", models: [{ spec: "anthropic:claude-sonnet-4-5", name: "Claude Sonnet", default: true }] },
+  ]),
 }));
 
 vi.mock("@/shared/lib/api", async (importOriginal) => ({
@@ -200,17 +205,19 @@ function Where() {
 
 function renderAt(path: string) {
   return render(
-    <MemoryRouter initialEntries={[path]}>
-      <TooltipProvider>
-        <SidebarProvider defaultOpen>
-          <Routes>
-            <Route path="/workflows/new" element={<Route_ />} />
-            <Route path="/workflows/:workflowId/edit" element={<Route_ />} />
-          </Routes>
-          <Where />
-        </SidebarProvider>
-      </TooltipProvider>
-    </MemoryRouter>,
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <MemoryRouter initialEntries={[path]}>
+        <TooltipProvider>
+          <SidebarProvider defaultOpen>
+            <Routes>
+              <Route path="/workflows/new" element={<Route_ />} />
+              <Route path="/workflows/:workflowId/edit" element={<Route_ />} />
+            </Routes>
+            <Where />
+          </SidebarProvider>
+        </TooltipProvider>
+      </MemoryRouter>
+    </QueryClientProvider>,
   );
 }
 
@@ -221,16 +228,18 @@ function SidebarState() {
 /** The builder beside a probe of the sidebar's state; `leave()` unmounts the builder alone. */
 function renderLeavable(sidebarOpen: boolean) {
   const tree = (builder: boolean) => (
-    <MemoryRouter initialEntries={["/workflows/new"]}>
-      <TooltipProvider>
-        <SidebarProvider defaultOpen={sidebarOpen}>
-          <Routes>
-            <Route path="/workflows/new" element={builder ? <Route_ /> : <p>left</p>} />
-          </Routes>
-          <SidebarState />
-        </SidebarProvider>
-      </TooltipProvider>
-    </MemoryRouter>
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <MemoryRouter initialEntries={["/workflows/new"]}>
+        <TooltipProvider>
+          <SidebarProvider defaultOpen={sidebarOpen}>
+            <Routes>
+              <Route path="/workflows/new" element={builder ? <Route_ /> : <p>left</p>} />
+            </Routes>
+            <SidebarState />
+          </SidebarProvider>
+        </TooltipProvider>
+      </MemoryRouter>
+    </QueryClientProvider>
   );
   const view = render(tree(true));
   return { leave: () => view.rerender(tree(false)) };
@@ -826,29 +835,31 @@ describe("workflow builder page", () => {
 describe("a new workflow seeded from a starter template (plan 50 R1)", () => {
   const renderSeeded = (seedSpec: WorkflowSpec) =>
     render(
-      <MemoryRouter initialEntries={["/workflows/new"]}>
-        <TooltipProvider>
-          <SidebarProvider defaultOpen>
-            <Routes>
-              <Route
-                path="/workflows/new"
-                element={
-                  <WorkflowBuilderPage
-                    workflowId={null}
-                    seedSpec={seedSpec}
-                    onSaved={spies.onSaved}
-                    onCreated={vi.fn()}
-                    onOpenView={spies.onOpenView}
-                    onOpenRun={spies.onOpenRun}
-                    onDeleted={spies.onDeleted}
-                    onExit={spies.onExit}
-                  />
-                }
-              />
-            </Routes>
-          </SidebarProvider>
-        </TooltipProvider>
-      </MemoryRouter>,
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <MemoryRouter initialEntries={["/workflows/new"]}>
+          <TooltipProvider>
+            <SidebarProvider defaultOpen>
+              <Routes>
+                <Route
+                  path="/workflows/new"
+                  element={
+                    <WorkflowBuilderPage
+                      workflowId={null}
+                      seedSpec={seedSpec}
+                      onSaved={spies.onSaved}
+                      onCreated={vi.fn()}
+                      onOpenView={spies.onOpenView}
+                      onOpenRun={spies.onOpenRun}
+                      onDeleted={spies.onDeleted}
+                      onExit={spies.onExit}
+                    />
+                  }
+                />
+              </Routes>
+            </SidebarProvider>
+          </TooltipProvider>
+        </MemoryRouter>
+      </QueryClientProvider>,
     );
 
   it("opens the builder on the template's steps with the draft banner; Publish creates it as a template's draft first", async () => {
@@ -872,6 +883,19 @@ describe("a new workflow seeded from a starter template (plan 50 R1)", () => {
     expect(sent.edges).toEqual(template.spec.edges);
     await waitFor(() => expect(api.publishWorkflow).toHaveBeenCalledWith("u1", "wf-9", 1));
     await waitFor(() => expect(screen.queryByTestId("workflow-draft-banner")).toBeNull());
+  });
+
+  it("starts a template's LLM steps on the user's default model", async () => {
+    // This template starts on a schedule: the catalogue with the schedule trigger.
+    api.getWorkflowCatalog.mockResolvedValue([...catalog, scheduleKind]);
+    renderSeeded(workflowTemplateSpec(findWorkflowTemplate("watch")!, null));
+    await canvas();
+    fireEvent.click(publishButton());
+    await waitFor(() => expect(api.createWorkflow).toHaveBeenCalledTimes(1));
+    const sent = api.createWorkflow.mock.calls[0][1] as WorkflowSpec;
+    const llm = sent.nodes.filter((n) => n.kind === "llm");
+    expect(llm.length).toBeGreaterThan(0);
+    expect(llm.map((n) => n.config.model)).toEqual(llm.map(() => "anthropic:claude-sonnet-4-5"));
   });
 
   it("leaves what only the user can say to the checks (a tool to pick)", async () => {

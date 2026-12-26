@@ -205,17 +205,18 @@ that replaces all three for a call whose own input exceeds it.
   272,000 input tokens 0.20 / 0.02 / 0.75), `gpt-5` 1.25 / 0.125 / 10.00,
   `gpt-4.1` 2.00 / 0.50 / 8.00, `gpt-4.1-mini` 0.40 / 0.10 / 1.60, `gpt-4o`
   2.50 / 1.25 / 10.00, `gpt-4o-mini` 0.15 / 0.075 / 0.60, `o4-mini`
-  1.10 / 0.275 / 4.40, `o3-mini` 1.10 / 0.55 / 4.40. Only OpenAI models have a
-  default price: a call on an Anthropic, Google, xAI or custom-server model is
-  unpriced until `MODEL_PRICES_JSON` adds it.
+  1.10 / 0.275 / 4.40, `o3-mini` 1.10 / 0.55 / 4.40, `claude-haiku-5-5`
+  0.10 / 0.01 / 0.50 (above 100,000 input tokens 0.50 / 0.05 / 2.50; Anthropic's
+  pricing page, 2026-12). A call on any other Anthropic model, or on a Google,
+  xAI or custom-server one, is unpriced until `MODEL_PRICES_JSON` adds it.
 - **Override:** `MODEL_PRICES_JSON` or `MODEL_PRICES_JSON_FILE` (see
   [configuration](../architecture/configuration.md)). An entry replaces a
   model's whole default, adds a model, or — with `null` — removes a price.
   Parsed when the module is imported: bad JSON or an unknown field stops the
   bridge at startup rather than pricing every answer wrong.
 
-> **Prices are estimates. Verify them against your invoice.** Only `o4-mini`
-> and `gpt-4.1-mini` come from OpenAI's own model pages; the rest are from
+> **Prices are estimates. Verify them against your invoice.** Of the OpenAI
+> prices only `o4-mini` and `gpt-4.1-mini` come from OpenAI's own model pages; the rest are from
 > third-party price tables. The `gpt-6-luna` sources conflict: one lists
 > $0.20 input / $1.20 output instead of the $0.10 / $0.50 used here. Correct any
 > figure through `MODEL_PRICES_JSON` without a release.

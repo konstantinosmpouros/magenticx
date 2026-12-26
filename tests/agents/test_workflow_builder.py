@@ -438,6 +438,24 @@ async def test_steps_may_only_name_the_owners_agents_models_tools_and_workflows(
         assert (await _call(tools, "draft_patch", ops=[{"op": "add_node", **node}]))["ok"] is True
 
 
+async def test_an_llm_step_without_a_model_gets_the_owners_default(m, fake_store):
+    models = [
+        {"spec": "openai:gpt-x", "name": "GPT X", "provider": "openai"},
+        {"spec": "anthropic:claude-x", "name": "Claude X", "provider": "anthropic", "default": True},
+    ]
+    session, _ = _session(m, fake_store, catalog={**CATALOG, "models": models})
+    result = await _call(_tools(m, session), "draft_patch", ops=[
+        *GOOD_OPS,
+        {"op": "add_node", "kind": "llm", "label": "Sum up", "config": {"prompt": "Go"}, "after": "set"},
+        {"op": "add_node", "kind": "llm", "label": "Chosen", "config": {"prompt": "Go", "model": "openai:gpt-x"},
+         "after": "set"},
+    ])
+    assert result["ok"] is True, result
+    [row] = fake_store.rows.values()
+    assert {n["label"]: n["config"]["model"] for n in row["draft"]["nodes"] if n["kind"] == "llm"} == {
+        "Sum up": "anthropic:claude-x", "Chosen": "openai:gpt-x"}
+
+
 async def test_a_follow_up_patches_its_own_draft_only(m, fake_store):
     mine = fake_store.seed(OWNER)
     session, _ = _session(m, fake_store, target=mine)

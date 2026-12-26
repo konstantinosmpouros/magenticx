@@ -196,7 +196,7 @@ The builder's `ModelSelect` (the main agent and each sub-agent; a sub-agent can 
 
 | Key fact | Value / detail |
 | --- | --- |
-| Preselected on a new draft | The first model of the first active provider (`useAgentCatalogs` → `defaultModel`) |
+| Preselected on a new draft | The model the picker list marks `default`, blank or from a template: Claude while the user's Anthropic is active, else the first model of the first active provider ([keys-and-providers § Claude by default](keys-and-providers.md#claude-by-default)); `useAgentCatalogs` → `defaultModel` |
 | No active provider | The list is empty; the picker says "Turn on a provider to choose a model" |
 | Saved model whose provider is off | Stays shown, with the chip that says why ("Needs OpenAI · off") |
 | Commit (create or update) | `check_definition_models`: a model outside the offered set → `422 {code: "model_provider_inactive", specs, providers, message}`, before anything reaches the agents service |

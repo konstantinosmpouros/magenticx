@@ -4,6 +4,7 @@ import type {
   WorkflowNodeKindInfo,
   WorkflowSpec,
 } from "@/shared/lib/types";
+import { LLM_KIND } from "./graph";
 import { newNodeId } from "./ids";
 import { SCHEDULE_TRIGGER_KIND, defaultScheduleConfig } from "./schedule";
 import { defaultConfig } from "./schemaForm";
@@ -54,6 +55,16 @@ export function createNode(
     position: snap(position),
     settings: defaultStepSettings(),
   };
+}
+
+/**
+ * The node with its model written in: an LLM step that names none gets
+ * `model`, the user's default. Left out, the step would run on the
+ * deployment's own default, whose provider the user may not have.
+ */
+export function withDefaultModel(node: WorkflowNodeDef, model: string): WorkflowNodeDef {
+  if (!model || node.kind !== LLM_KIND || node.config.model) return node;
+  return { ...node, config: { ...node.config, model } };
 }
 
 const snapValue = (value: number, step: number) => Math.round(value / step) * step;

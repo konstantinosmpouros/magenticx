@@ -4,9 +4,12 @@ import { Loader2 } from "lucide-react";
 import { TooltipProvider } from "@/shared/ui/tooltip";
 import type { Workflow, WorkflowBuilderPageProps, WorkflowSpec } from "@/shared/lib/types";
 import { useWorkflow } from "@/features/workflows/hooks/useWorkflow";
+import { useWorkflowUserId } from "@/features/workflows/hooks/useWorkflowUserId";
+import { useProviderModels } from "@/shared/hooks/useProviderData";
+import { defaultModelSpec } from "@/shared/lib/providers";
 import { useSidebarFocusMode } from "@/features/workflows/hooks/useSidebarFocusMode";
 import { useWorkflowCatalog } from "@/features/workflows/hooks/useWorkflowCatalog";
-import { newWorkflowSpec } from "@/features/workflows/lib/builder/draft";
+import { newWorkflowSpec, withDefaultModel } from "@/features/workflows/lib/builder/draft";
 import { WorkflowLoadError } from "../workflow_view_parts/ViewStates";
 import { WorkflowBuilderWorkspace } from "./WorkflowBuilderWorkspace";
 import { useTranslation } from "react-i18next";
@@ -49,8 +52,17 @@ export function WorkflowBuilderPage({
   const [created, setCreated] = React.useState<Workflow | null>(null);
   const continuing = Boolean(workflowId && created?.id === workflowId);
   const { workflow, isLoading, error } = useWorkflow(continuing ? "" : (workflowId ?? ""));
-  // Read once: the route remounts the page for another template.
-  const [fresh] = React.useState<WorkflowSpec>(() => seedSpec ?? newWorkflowSpec());
+  // A template's LLM steps start on the user's default model, so it waits for
+  // the model list (a list that can't be read leaves them as they are).
+  const userId = useWorkflowUserId();
+  const models = useProviderModels(userId);
+  const modelsReady = !userId || !models.isPending;
+  // Set once: the route remounts the page for another template.
+  const [fresh, setFresh] = React.useState<WorkflowSpec | null>(() => (seedSpec ? null : newWorkflowSpec()));
+  if (!fresh && seedSpec && modelsReady) {
+    const model = defaultModelSpec(models.data ?? []);
+    setFresh({ ...seedSpec, nodes: seedSpec.nodes.map((node) => withDefaultModel(node, model)) });
+  }
 
   const handleSaved = React.useCallback(
     (saved: Workflow | null) => {
@@ -66,6 +78,8 @@ export function WorkflowBuilderPage({
       return <WorkflowLoadError message={fromChat ? t("builderPage.draftGone", { days: 30 }) : error} />;
     if (isLoading || !workflow) return <PageLoading />;
   }
+
+  if (!fresh) return <PageLoading />;
 
   const editing = workflowId && !continuing ? workflow : null;
   const initialSpec: WorkflowSpec =

@@ -51,6 +51,7 @@ const model = (spec: string, name: string, extra: Partial<ProviderModel> = {}): 
   defaultEffort: null,
   inputs: ["text"],
   releaseDate: null,
+  default: false,
   ...extra,
 });
 

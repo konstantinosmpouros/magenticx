@@ -166,6 +166,22 @@ def _strip_positions(draft: dict[str, Any]) -> dict[str, Any]:
     return {**draft, "nodes": nodes, "notes": notes}
 
 
+def _fill_default_model(session: WorkflowBuildSession, draft: dict[str, Any], touched: set[str]) -> None:
+    """Write the owner's default model into each touched ``llm`` step that names none.
+
+    Left out, the step would run on the deployment's default, whose provider
+    the owner may not have.
+    """
+    default = session.catalog.default_model
+    if default is None:
+        return
+    for node in draft.get("nodes") or []:
+        if isinstance(node, dict) and node.get("id") in touched and node.get("kind") == "llm":
+            config = node.get("config") or {}
+            if not config.get("model"):
+                node["config"] = {**config, "model": default}
+
+
 async def _ref_error(session: WorkflowBuildSession, draft: dict[str, Any], touched: set[str]) -> str | None:
     """Owner scoping of the steps a patch added or changed, or ``None`` when every reference is the owner's."""
     agents = {agent.id for agent in session.catalog.agents}
@@ -433,6 +449,7 @@ def build_workflow_builder_tools(session: WorkflowBuildSession) -> list[Structur
                 except PatchRefused as exc:
                     return _dump({"ok": False, "error": f"Operation {exc.index + 1}: {exc.message}", "changed": False})
                 blanked = blank_literal_secrets(draft)
+                _fill_default_model(session, draft, touched)
                 problem = await _ref_error(session, draft, touched)
                 if problem is not None:
                     return _dump({"ok": False, "error": problem, "changed": False})

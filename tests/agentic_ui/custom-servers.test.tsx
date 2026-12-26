@@ -342,6 +342,7 @@ describe("the picker", () => {
             defaultEffort: null,
             inputs: ["text"],
             releaseDate: null,
+            default: false,
           },
         ],
       },

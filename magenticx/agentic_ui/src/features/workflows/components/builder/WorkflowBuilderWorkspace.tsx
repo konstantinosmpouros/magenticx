@@ -45,6 +45,8 @@ import { needsRunInputs } from "@/features/workflows/lib/inputs";
 import { isPinnableKind } from "@/features/workflows/lib/testRun";
 import { useWorkflowHistory } from "@/features/workflows/hooks/useWorkflowHistory";
 import { useWorkflowUserId } from "@/features/workflows/hooks/useWorkflowUserId";
+import { useProviderModels } from "@/shared/hooks/useProviderData";
+import { defaultModelSpec } from "@/shared/lib/providers";
 import { useWorkflowMutations } from "@/features/workflows/hooks/useWorkflowMutations";
 import { useWorkflowValidation } from "@/features/workflows/hooks/useWorkflowValidation";
 import { useWorkflowTools } from "@/features/workflows/hooks/useWorkflowTools";
@@ -57,7 +59,7 @@ import {
   NOTE_PLACEHOLDER,
   PICKER_WIDTH,
 } from "@/features/workflows/lib/builder/consts";
-import { createNode, newNoteId, normalizeSpec, sameSpec, snap } from "@/features/workflows/lib/builder/draft";
+import { createNode, newNoteId, normalizeSpec, sameSpec, snap, withDefaultModel } from "@/features/workflows/lib/builder/draft";
 import { offState, settingsChange, toggleOffAction } from "@/features/workflows/lib/builder/stepSettings";
 import { publishState } from "@/features/workflows/lib/builder/draftState";
 import { WorkflowDraftContext } from "@/features/workflows/lib/builder/secretHeaders";
@@ -302,6 +304,8 @@ export function WorkflowBuilderWorkspace({
 
   // ---- the draft autosave (on the server) and Publish ------------------------
   const userId = useWorkflowUserId();
+  const models = useProviderModels(userId);
+  const defaultModel = defaultModelSpec(models.data ?? []);
   const autosave = useDraftAutosave({
     userId,
     workflowId,
@@ -523,7 +527,7 @@ export function WorkflowBuilderWorkspace({
         });
         return;
       }
-      const node = createNode(spec, kind, info, { x: 0, y: 0 });
+      const node = withDefaultModel(createNode(spec, kind, info, { x: 0, y: 0 }), defaultModel);
       let where: WorkflowPlacement = placement ?? { type: "canvas", at: nextNodePosition(spec, null) };
       // A phone's points are in its own top → bottom layout: the step is saved
       // beside the desktop graph, and shown where it was put. Only a point the
@@ -556,7 +560,7 @@ export function WorkflowBuilderWorkspace({
         openEditor({ target: "node", start: null });
       }
     },
-    [catalog, spec, mobile, dispatch, changeSelection, openEditor, toast, t],
+    [catalog, spec, defaultModel, mobile, dispatch, changeSelection, openEditor, toast, t],
   );
 
   const connect = React.useCallback(

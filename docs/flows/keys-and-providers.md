@@ -110,7 +110,7 @@ The catalogue (`agent_runtime.model_catalog`) gives every model a `kind` — `ch
 
 | Where | Route |
 | --- | --- |
-| Settings, the agent page, the builder's `ModelSelect`, workflow LLM steps | `GET /v1/providers/{uid}/models` — `{providers: [{id, name, models: [{spec, name, contextWindow, maxOutput, reasoning, effortLevels, defaultEffort, inputs, releaseDate}]}]}` |
+| Settings, the agent page, the builder's `ModelSelect`, workflow LLM steps | `GET /v1/providers/{uid}/models` — `{providers: [{id, name, models: [{spec, name, contextWindow, maxOutput, reasoning, effortLevels, defaultEffort, inputs, releaseDate, default}]}]}`; `default` marks exactly one model ([Claude by default](#claude-by-default)) |
 | `GET /v1/catalog/models` | The same list flattened to `{id, label, default, provider}` (`builder_model_choices`); no UI screen reads it |
 | Saving a custom agent (create, update) or a workflow (create, update) | A model outside the offered set → `422 {code: "model_provider_inactive", specs, providers}` before anything is written upstream |
 
@@ -127,6 +127,18 @@ Every agent tree has model slots (`main`, each sub-agent path, `summarizer`), li
 | `reason` | `provider_inactive` (provider not active), `provider_broken`, `model_unavailable` (provider active, model not offered) |
 
 A run sends the overrides as `model_overrides` in the run context (next to `effort`); a Try it trial runs its draft as written, without them.
+
+### Claude by default
+
+While the user's Anthropic is **active**, everything that has no model of the user's choosing starts on Claude. One constant in `engine/agents/model_availability.py` names the model, `PREFERRED_DEFAULT_MODEL` (`anthropic:claude-haiku-5-5`); a key that does not list it takes the newest Claude it does list. Without an active Anthropic (or when its key lists no Claude we offer) the default is the first model of the first active provider.
+
+| What | How it gets the default |
+| --- | --- |
+| A platform agent's slots (Omni and its sub-agents, Deep research, Workflow builder) | `slots_with_overrides` replaces each slot's `defaultSpec` with the Claude model; the run sends it in `model_overrides` (`run_overrides`), since the agents service only knows its own defaults (`OMNI_*`). Without Anthropic those stand, and an inactive one blocks as before |
+| A new custom agent, blank or from a template | The builder preselects the picker's `default` |
+| A workflow LLM step: a new one, a starter template's, or one the Workflow builder adds without a model | The picker's `default` is written into the step's `config.model` |
+
+The user's own choice per slot always wins, and a sub-agent's helpers follow the choice made for it. Saved custom agents and saved workflow steps keep the model they were saved with: turning Anthropic on changes none of them.
 
 ---
 
