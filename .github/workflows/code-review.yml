@@ -42,18 +42,16 @@ jobs:
 
             - `magenticx/agentic_ui/`: React 18 + Vite + TypeScript frontend. Renders chat, AG-UI traces, branches, attachments, and dictation. All browser API traffic must go through the dialogue bridge under `/api/v1/*`.
             - `magenticx/dialogue_bridge/`: FastAPI backend-for-frontend. Owns Vault auth, bridge-managed sessions, CSRF, Postgres persistence, catalog proxying, and SSE proxying to the agents service.
-            - `magenticx/agents/`: FastAPI inference/orchestration service. Discovers `LangGraphAgent` and `DeepAgent` implementations, loads MCP tools, calls the RAG service, and streams normalized AG-UI SSE events.
-            - `magenticx/rag_service/`: FastAPI retrieval and Excel/DuckDB analytics service. Provides semantic retrieval over Chroma and read-only SQL over loaded workbook data.
+            - `magenticx/agents/`: FastAPI inference/orchestration service. Discovers `LangGraphAgent` and `DeepAgent` implementations, loads MCP tools, and streams normalized AG-UI SSE events.
             - Runtime is primarily Docker Compose based. Frontend uses npm/Vite, backend services use Python 3.11+, FastAPI, Pydantic v2, and async I/O.
 
             ## Review priorities
 
             Prioritize behavior, service boundaries, and production risks over style.
 
-            - Check that frontend changes still talk only to the dialogue bridge, not directly to agents, RAG, Postgres, Vault, or Chroma.
+            - Check that frontend changes still talk only to the dialogue bridge, not directly to agents, Postgres, or Redis.
             - Check that bridge changes preserve session, cookie, CSRF, authorization, and user-scoping behavior.
             - Check that agents changes preserve AG-UI event semantics, SSE framing, tool attachment rules, and stream error handling.
-            - Check that RAG changes preserve safe table/schema handling, correct query results, and startup behavior around workbook loading.
             - Flag regressions in conversation branching, attachment handling, dictation, tool catalogs, and streamed assistant persistence.
 
             ## Repo-specific patterns

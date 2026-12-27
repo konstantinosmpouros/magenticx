@@ -2,44 +2,6 @@ name: magenticx
 
 services:
 
-  vectordb: # 8000
-    image: chromadb/chroma:0.6.3
-    container_name: vectordb
-    environment:
-      - IS_PERSISTENT=TRUE
-      - PERSIST_DIRECTORY=/chroma/chroma
-      - ANONYMIZED_TELEMETRY=FALSE
-    volumes:
-      - vectorstore:/chroma/chroma
-    restart: unless-stopped
-    networks:
-      - backend
-
-
-  rag_service: # 8001
-    container_name: rag_service
-    image: rag_service
-    build:
-      context: ./rag_service
-      dockerfile: Dockerfile
-    user: "1000:1000"
-    security_opt:
-      - no-new-privileges:true
-    environment:
-      - INTERNAL_SERVICE_SECRET=${INTERNAL_SERVICE_SECRET}
-      - LOG_FORMAT=${LOG_FORMAT:-console}
-      # Keys from .env (§ Keys); the file backend needs no key ids.
-      - KMS_BACKEND=${KMS_BACKEND:-file}
-      - KMS_DEV_KEY=${KMS_DEV_KEY:-}
-      - LOG_REDACTION_SECRET_WRAPPED=${LOG_REDACTION_SECRET_WRAPPED:-}
-    depends_on:
-      - vectordb
-    restart: unless-stopped
-    networks:
-      - backend
-      - frontend
-
-
   agents: # 8003
     container_name: agents
     image: agents
@@ -332,13 +294,6 @@ secrets:
 
 
 volumes:
-  vectorstore:
-    driver: local
-    driver_opts:
-      type: none
-      o: bind
-      device: ./vectorstores/chroma_db_openai
-
   chat_convs:
 
   magenticx_data:

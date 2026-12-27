@@ -1,6 +1,6 @@
 # Observability — Logging, Redaction, and the Traceability Roadmap
 
-Every mAgenticX service emits **structured, event-oriented logs** through an in-house `core/logging/` package that is intentionally near-identical across `dialogue_bridge`, `agents`, and `rag_service`. Each log line is a single JSON object (or a human-readable console line in dev) carrying a stable `event` name, the request context (`request_id`, **raw** `user_id`/`session_id` that match the database, `conversation_id`, …), and an arbitrary `fields` payload that is **sanitized before it is written** — secrets redacted, content omitted, and the **client IP** HMAC-hashed. Logs go to stdout only; on the production VM Docker's `json-file` driver rotates them on disk. This document is the authoritative reference for what each service logs today, how PII is kept out of the logs, and the phased plan to layer full OpenTelemetry traces + metrics on top of the existing Grafana/Prometheus stack so that one user action can be followed end-to-end. **Phases 0 and 1 of that plan are implemented; Phases 2–7 are the roadmap.** What the *agents* do inside a run is traced separately, in Langfuse ([§ Agent traces](#agent-traces--langfuse-a-sibling-project-opt-in)).
+Every mAgenticX service emits **structured, event-oriented logs** through an in-house `core/logging/` package that is intentionally near-identical across `dialogue_bridge` and `agents`. Each log line is a single JSON object (or a human-readable console line in dev) carrying a stable `event` name, the request context (`request_id`, **raw** `user_id`/`session_id` that match the database, `conversation_id`, …), and an arbitrary `fields` payload that is **sanitized before it is written** — secrets redacted, content omitted, and the **client IP** HMAC-hashed. Logs go to stdout only; on the production VM Docker's `json-file` driver rotates them on disk. This document is the authoritative reference for what each service logs today, how PII is kept out of the logs, and the phased plan to layer full OpenTelemetry traces + metrics on top of the existing Grafana/Prometheus stack so that one user action can be followed end-to-end. **Phases 0 and 1 of that plan are implemented; Phases 2–7 are the roadmap.** What the *agents* do inside a run is traced separately, in Langfuse ([§ Agent traces](#agent-traces--langfuse-a-sibling-project-opt-in)).
 
 ---
 
@@ -11,18 +11,15 @@ flowchart LR
     UI["agentic_ui (nginx + React)<br/>console + error_boundary"]
     Bridge["dialogue_bridge<br/>core/logging/ (queue logger)"]
     Agents["agents<br/>core/logging/ (queue logger)"]
-    Rag["rag_service<br/>core/logging/ (stream logger)"]
     Docker["Docker json-file driver<br/>(20–50MB × 3–5, in production)"]
 
     UI -->|"X-Request-ID (partial today)"| Bridge
     Bridge -->|"X-Request-ID via internal_service_headers()"| Agents
-    Agents -->|"X-Request-ID via internal_service_headers()"| Rag
     Bridge -->|"stdout JSON"| Docker
     Agents -->|"stdout JSON"| Docker
-    Rag -->|"stdout JSON"| Docker
 ```
 
-The three Python services share the same package layout: `config.py` (handler/formatter wiring), `context.py` (a request-scoped `ContextVar`), `middleware.py` (`RequestLoggingMiddleware`), `events.py` (the `EventLogger` API), `filters.py` (`RequestContextFilter`, which binds context onto every record), `formatters.py` (JSON vs console), `redaction.py` (sanitization), and `exception_handlers.py`. `dialogue_bridge` and `agents` additionally use a queue-based async handler (`QueueHandler` → `SimpleQueue` → listener) so logging never blocks the event loop; `rag_service` uses a simpler direct `StreamHandler`. `dialogue_bridge` also has `stream_metrics.py` for streaming responses.
+The two Python services share the same package layout: `config.py` (handler/formatter wiring), `context.py` (a request-scoped `ContextVar`), `middleware.py` (`RequestLoggingMiddleware`), `events.py` (the `EventLogger` API), `filters.py` (`RequestContextFilter`, which binds context onto every record), `formatters.py` (JSON vs console), `redaction.py` (sanitization), and `exception_handlers.py`. Both use a queue-based async handler (`QueueHandler` → `SimpleQueue` → listener) so logging never blocks the event loop. `dialogue_bridge` also has `stream_metrics.py` for streaming responses.
 
 ---
 
@@ -48,7 +45,6 @@ flowchart TD
 | Level | `LOG_LEVEL` (default `INFO`); `uvicorn.access` and `httpx` pinned to `WARNING` |
 | Destination | stdout only — no file sink in app code; Docker captures it |
 | Bridge/agents | non-blocking `QueueHandler` + listener, flushed on shutdown via `shutdown_logging()` / `atexit` |
-| rag_service | direct `StreamHandler(sys.stdout)` (no queue) |
 
 ---
 
@@ -73,20 +69,20 @@ sequenceDiagram
 
 **Context fields by service** (defaults shown where the field is missing):
 
-| Field | dialogue_bridge | agents | rag_service |
-| --- | --- | --- | --- |
-| `request_id` | ✅ (header or UUID) | ✅ | ✅ |
-| `client_ip` | ✅ (hashed) | ✅ (hashed) | ❌ |
-| `http_method` / `http_path` | ✅ | ✅ | ✅ |
-| `user_id` | ✅ (raw, else `anonymous`) | ✅ (raw, from `X-User-Id`) | ✅ (raw, from `X-User-Id`) |
-| `session_id` | ✅ (raw, else `no-session`) | ✅ (raw, from `X-Session-Id`) | ✅ (raw, from `X-Session-Id`) |
-| `conversation_id` / `message_id` | ✅ | ✅ | ❌ |
-| `agent_slug` / `thread_id` | ❌ | ✅ | ❌ |
-| `status_code` | ✅ (post-response) | ✅ | ✅ |
+| Field | dialogue_bridge | agents |
+| --- | --- | --- |
+| `request_id` | ✅ (header or UUID) | ✅ |
+| `client_ip` | ✅ (hashed) | ✅ (hashed) |
+| `http_method` / `http_path` | ✅ | ✅ |
+| `user_id` | ✅ (raw, else `anonymous`) | ✅ (raw, from `X-User-Id`) |
+| `session_id` | ✅ (raw, else `no-session`) | ✅ (raw, from `X-Session-Id`) |
+| `conversation_id` / `message_id` | ✅ | ✅ |
+| `agent_slug` / `thread_id` | ❌ | ✅ |
+| `status_code` | ✅ (post-response) | ✅ |
 
 > **Both identities are logged raw — by design, so logs join to the database.** `user_id` and `session_id` are the two correlation identities and are written **verbatim** (the exact value stored in Postgres), so any log line pivots straight to its DB row. **`client_ip` is the only context identifier still HMAC-hashed** to `h:<16hex>`. `anonymous`/`no-session` are the blank sentinels (logged as-is). Filter "everything for a user" with `user_id="<uuid>"`, "everything for a session" with `session_id="<uuid>"`. (Earlier revisions hashed both ids; that was reversed so the *User flow* and *Users & Sessions* dashboards can be keyed by the real DB id. The human-readable `username` is still **dropped** entirely — only the opaque id is logged.)
 
-**Cross-service `X-Request-ID` propagation** is the correlation seam, and as of the correlation fix it is **end-to-end**: one id, originated at the browser, flows through every hop so a single `X-Request-ID` traces a whole request `agentic_ui → dialogue_bridge → agents` (and `rag_service`, once something calls it). The id is **untrusted input** — every service validates it via `sanitize_request_id()` (charset `[A-Za-z0-9._-]`, ≤128 chars) and regenerates a server-side UUID if it's missing or malformed, so a forged/oversized value cannot inject into the logs. It is correlation-only, never an auth input.
+**Cross-service `X-Request-ID` propagation** is the correlation seam, and as of the correlation fix it is **end-to-end**: one id, originated at the browser, flows through every hop so a single `X-Request-ID` traces a whole request `agentic_ui → dialogue_bridge → agents`. The id is **untrusted input** — every service validates it via `sanitize_request_id()` (charset `[A-Za-z0-9._-]`, ≤128 chars) and regenerates a server-side UUID if it's missing or malformed, so a forged/oversized value cannot inject into the logs. It is correlation-only, never an auth input.
 
 | Hop | Propagated? | How |
 | --- | --- | --- |
@@ -95,7 +91,7 @@ sequenceDiagram
 | `dialogue_bridge` agent-sync / runtime reap / fork copy / presented-file read → `agents` | ✅ | passes `get_context().get("request_id")` |
 | `dialogue_bridge` → `agents` `/embed` (sweeper, memory search) | ✅ | `internal_service_headers` carries the request id when there is one |
 
-**Cross-service `session_id` AND `user_id` propagation** mirrors it, so a single `session_id="<uuid>"` (or `user_id="<uuid>"`) traces the whole flow too. The bridge resolves the session/user from the auth cookie and forwards them **raw** as `X-Session-Id` / `X-User-Id` headers (`bridge → agents → rag`); agents/rag set them in context at request start, so every line (access + business) carries both. The forwarding is automatic: `internal_service_headers()` auto-derives session + user from the current request context, so **every** internal hop carries them (inference, title generation, catalog/agent sync, tools/skills fetch, voice, suggestions) — not just inference. These headers are honored **only** from callers that clear the internal-proxy-secret gate (`require_internal_caller`), and the ids are server-issued (JWT `sub`/`sid`, DB UUIDs) — so logging them verbatim is safe and joins straight to the database; they are correlation/audit context, never an authorization input. The bridge's own `http_request_started` line is the one exception (logged pre-auth → `no-session`); its paired `completed` line carries the session via `request.state`.
+**Cross-service `session_id` AND `user_id` propagation** mirrors it, so a single `session_id="<uuid>"` (or `user_id="<uuid>"`) traces the whole flow too. The bridge resolves the session/user from the auth cookie and forwards them **raw** as `X-Session-Id` / `X-User-Id` headers (`bridge → agents`); agents sets them in context at request start, so every line (access + business) carries both. The forwarding is automatic: `internal_service_headers()` auto-derives session + user from the current request context, so **every** internal hop carries them (inference, title generation, catalog/agent sync, tools/skills fetch, voice, suggestions) — not just inference. These headers are honored **only** from callers that clear the internal-proxy-secret gate (`require_internal_caller`), and the ids are server-issued (JWT `sub`/`sid`, DB UUIDs) — so logging them verbatim is safe and joins straight to the database; they are correlation/audit context, never an authorization input. The bridge's own `http_request_started` line is the one exception (logged pre-auth → `no-session`); its paired `completed` line carries the session via `request.state`.
 
 > A single inference now carries the same `request_id`, `session_id`, **and** `user_id` across both `dialogue_bridge` (`/start` + access line) and `agents` (`/stream` lifecycle) — all three written raw, so the chain joins directly to the DB conversation/session rows. The remaining step — upgrading these `X-Request-ID` / `X-Session-Id` headers to a W3C `traceparent` so the flow also draws a span tree in Tempo — is **Phase 3**.
 
@@ -103,7 +99,7 @@ sequenceDiagram
 
 ## Phase C — What each service logs (event catalog)
 
-Every event name below is a stable string emitted via `EventLogger`. The `http_request_*` triplet is common to all three (from `RequestLoggingMiddleware`); the rest are service-specific.
+Every event name below is a stable string emitted via `EventLogger`. The `http_request_*` triplet is common to both (from `RequestLoggingMiddleware`); the rest are service-specific.
 
 ### Common (all services) — `RequestLoggingMiddleware`
 
@@ -245,20 +241,6 @@ In JSON logs (`LOG_FORMAT=json`) the fields sit under `fields`, e.g. `{"event": 
 | `agent_run_error` | ERROR | encoded as SSE `RUN_ERROR` frame |
 | `event_loop_exception` | ERROR | non-cancellation loop errors (uvloop noise suppressed) |
 
-### rag_service
-
-| Event | Level | Key fields |
-| --- | --- | --- |
-| `service_startup` / `service_shutdown` | INFO | `loaded_tables` |
-| `retrieval_started` | INFO | `collection_name`, `k`, `query_length` |
-| `retrieval_completed` | INFO | `collection_name`, `k`, `document_count`, **`duration_ms`** (added in Phase 1) |
-| `retrieval_no_results` | WARN | `collection_name`, `k`, **`duration_ms`** |
-| `retrieval_failed` | WARN | `failure_reason=dependency_failed`, **`duration_ms`**, → 503 |
-| `schema_served` / `schema_table_not_found` | INFO/WARN | `table`, `column_count` |
-| `sql_query_started` | INFO | `table`, `sql_length` (never the SQL text) |
-| `sql_query_completed` | INFO | `table`, `row_count`, `column_count`, **`duration_ms`** (added in Phase 1) |
-| `sql_query_failed` / `sql_table_not_found` | WARN | `failure_reason=operation_failed`, **`duration_ms`**, → 400/404 |
-
 ### chat_postgres — slow queries
 
 Both composes start Postgres with `-c log_min_duration_statement=200 -c log_parameter_max_length=0`: a statement slower than 200 ms is logged (`duration: … ms  execute …: <SQL>`, stderr → Loki, `service="magenticx_chat_postgres"`), with the SQL text and its `$1, $2` placeholders but **never the bind values**, which are user data. `tests/dialogue_bridge/core/test_postgres_logging_compose.py` keeps the two settings together. Find them in Grafana with `{service="magenticx_chat_postgres"} |= "duration:"`. Changing the command recreates the Postgres task on Dennis (stop-first, a few seconds without a database; the bridge and agents reconnect).
@@ -294,7 +276,7 @@ flowchart TD
 
 | Key fact | Value / detail |
 | --- | --- |
-| Shared key | One key, wrapped by the OCI KMS HSM key `DenisLogRedactionKey` (purpose `log_redaction_key`), as `LOG_REDACTION_SECRET_WRAPPED` in the compose env of all 3 services. Each unwraps it once at boot with its own OCI principal (Decrypt only, only from Dennis), so all three hash with the same key (plan 48) |
+| Shared key | One key, wrapped by the OCI KMS HSM key `DenisLogRedactionKey` (purpose `log_redaction_key`), as `LOG_REDACTION_SECRET_WRAPPED` in the compose env of both services. Each unwraps it once at boot with its own OCI principal (Decrypt only, only from Dennis), so both hash with the same key (plan 48) |
 | Resolution | each `core/settings.py` `LoggingSettings.redaction_secret`: `LOG_REDACTION_SECRET_WRAPPED` (KMS unwrap; a failed unwrap **stops the boot**) → `LOG_REDACTION_SECRET_FILE` → env `LOG_REDACTION_SECRET` → a **random per-process key** (one-way; correlation disabled). Dennis sets only the wrapped form; the file and env forms are for local dev |
 | The sandbox runner | hashes with a key of its own, so its `client_ip` hashes do not match mAgenticX's |
 | Local dev | a random key per process; set `LOG_REDACTION_SECRET_WRAPPED` in `magenticx/.env` (a key wrapped with `KMS_DEV_KEY`) to make the `client_ip` hash correlate across the three local containers (optional) |
@@ -310,46 +292,36 @@ flowchart TD
 | --- | --- |
 | File | [magenticx/docker-compose-denis.yaml](../../magenticx/docker-compose-denis.yaml) |
 | Per service | `deploy.update_config`: `order: start-first`, `monitor: 30s`, `failure_action: rollback`; `rollback_config.order: start-first` |
-| Services | `rag_service`, `agents`, `dialogue_bridge`, `mcp_gateway`, `agentic_ui` |
+| Services | `agents`, `dialogue_bridge`, `mcp_gateway`, `agentic_ui` |
 | Limit | Swarm rolls back one service on its own: a change that needs two services in step must also work with either one still on the previous image |
 
 ---
 
 ## Phase 1 — Redaction parity & shared-secret correlation (implemented)
 
-**Goal — the hard gate before any log is centralized:** every service must redact identically and hash identifiers with the *same* key, or centralized logs would either leak PII (rag) or be impossible to correlate per user/session (random per-process keys).
+**Goal — the hard gate before any log is centralized:** every service must redact identically and hash identifiers with the *same* key, or centralized logs would either leak PII or be impossible to correlate per user/session (random per-process keys).
 
-Three defects were closed:
+The defect that was closed: **the HMAC key diverged across services** — `agents` used a random per-process key, `dialogue_bridge` fell back to the session-token secret — so the same user hashed to different tokens. Phase 1 introduces one shared key, read by each `LoggingSettings`. With it provisioned, the hashed identifier(s) hash identically everywhere (verified: same secret → identical `h:…`, divergent random keys → different). (At the time Phase 1 hashed `user_id`/`session_id`/`client_ip`; those first two were later **unmasked** — only `client_ip` is hashed today, so the shared secret now governs `client_ip` correlation alone. See Phase D.)
 
-1. **`rag_service` had no redaction at all** — it logged `event_data` verbatim. Phase 1 ports `redaction.py` into it and routes both the JSON and console formatters through `sanitize_for_logging()`.
-2. **The HMAC key diverged across services** — `agents` used a random per-process key, `dialogue_bridge` fell back to the session-token secret, `rag_service` had none — so the same user hashed to three different tokens (or none). Phase 1 introduces one shared key, read by each `LoggingSettings`. With it provisioned, the hashed identifier(s) hash identically everywhere (verified: same secret → identical `h:…`, divergent random keys → different). (At the time Phase 1 hashed `user_id`/`session_id`/`client_ip`; those first two were later **unmasked** — only `client_ip` is hashed today, so the shared secret now governs `client_ip` correlation alone. See Phase D.)
-3. **`rag_service` retrieval had no timing** — Chroma and DuckDB latency were invisible. Phase 1 adds `duration_ms` to `retrieval_completed`/`sql_query_completed` (and the failure paths) via an `elapsed_ms` helper.
-
-The content drop-set was also expanded in all three services to cover LLM/RAG content keys (`prompt, completion, query, answer, text, input, output, delta, chunk, sql, page_content, documents`).
+The content drop-set was also expanded in both services to cover LLM content keys (`prompt, completion, query, answer, text, input, output, delta, chunk, sql, page_content, documents`).
 
 | Concept | File | Change |
 | --- | --- | --- |
-| rag redaction (new) | [magenticx/rag_service/core/logging/redaction.py](../../magenticx/rag_service/core/logging/redaction.py) | ported `sanitize_for_logging` / `sanitize_context_value` |
-| rag operations (new) | [magenticx/rag_service/core/logging/operations.py](../../magenticx/rag_service/core/logging/operations.py) | `elapsed_ms` |
-| rag formatters | [magenticx/rag_service/core/logging/formatters.py](../../magenticx/rag_service/core/logging/formatters.py) | sanitize `event_data` in JSON + console |
-| rag settings | [magenticx/rag_service/core/settings.py](../../magenticx/rag_service/core/settings.py) | `LoggingSettings.redaction_secret` + random-fallback hardening |
-| rag retrieval/SQL timing | [magenticx/rag_service/main.py](../../magenticx/rag_service/main.py) | `duration_ms` on retrieval + DuckDB events |
 | bridge secret resolution | [magenticx/dialogue_bridge/core/settings.py](../../magenticx/dialogue_bridge/core/settings.py) | `_load_redaction_secret` |
 | drop-set expansion | [magenticx/dialogue_bridge/core/logging/redaction.py](../../magenticx/dialogue_bridge/core/logging/redaction.py), [magenticx/agents/core/logging/redaction.py](../../magenticx/agents/core/logging/redaction.py) | content keys added |
-| compose wiring | [magenticx/docker-compose-denis.yaml](../../magenticx/docker-compose-denis.yaml) | `LOG_REDACTION_SECRET_WRAPPED` on all 3 |
+| compose wiring | [magenticx/docker-compose-denis.yaml](../../magenticx/docker-compose-denis.yaml) | `LOG_REDACTION_SECRET_WRAPPED` on both |
 
 ---
 
 ## Roadmap — Phases 2–7 (target: full traceability)
 
-The end state pushes OpenTelemetry traces + metrics + logs from each service to an OTel Collector that fans out to **Tempo** (traces), **Loki** (logs), and the **existing Prometheus** (metrics), all visualized in the **existing Grafana**. From any alert, error, or metric spike you click straight to the distributed trace (UI → bridge → agents → LangGraph nodes → OpenAI/MCP/rag → Chroma/DuckDB → Postgres) and its correlated logs, filtered by `user_id`/`session_id`/`run_id`/`trace_id`.
+The end state pushes OpenTelemetry traces + metrics + logs from each service to an OTel Collector that fans out to **Tempo** (traces), **Loki** (logs), and the **existing Prometheus** (metrics), all visualized in the **existing Grafana**. From any alert, error, or metric spike you click straight to the distributed trace (UI → bridge → agents → LangGraph nodes → model providers/MCP → Postgres) and its correlated logs, filtered by `user_id`/`session_id`/`run_id`/`trace_id`.
 
 ```mermaid
 flowchart TD
     subgraph App["app stack (backend internal + observability overlay)"]
       B["dialogue_bridge<br/>OTel SDK"]
       A["agents<br/>OTel SDK"]
-      R["rag_service<br/>OTel SDK"]
     end
     subgraph Mon["monitoring stack (net + observability overlay + proxy)"]
       C["otel-collector<br/>redact · tail-sample · batch"]
@@ -391,7 +363,7 @@ It watches **both** app stacks that share Denis: mAgenticX (Swarm stack `magenti
 ```mermaid
 flowchart LR
   subgraph Host["Denis (one Docker host)"]
-    M["magenticx_*<br/>bridge · agents · rag · ui"]
+    M["magenticx_*<br/>bridge · agents · ui"]
     O["orthodoxai_*<br/>bridge · agents · ui"]
     Sock[("Docker socket<br/>+ cgroups")]
   end
@@ -441,7 +413,7 @@ Every panel counts an event the OrthodoxAI services actually emit (verified agai
 
 | Where | How |
 | --- | --- |
-| Locally | `docker compose up -d` from the monitoring project's folder (project `monitoring`, Grafana on `http://localhost:3000`) — see [monitoring](https://github.com/konstantinosmpouros/monitoring). The log panels need `LOG_FORMAT=json` in `magenticx/.env` and the app services recreated (`docker-compose -p magenticx -f magenticx/docker-compose.yaml up -d --no-deps dialogue_bridge agents rag_service`) |
+| Locally | `docker compose up -d` from the monitoring project's folder (project `monitoring`, Grafana on `http://localhost:3000`) — see [monitoring](https://github.com/konstantinosmpouros/monitoring). The log panels need `LOG_FORMAT=json` in `magenticx/.env` and the app services recreated (`docker-compose -p magenticx -f magenticx/docker-compose.yaml up -d --no-deps dialogue_bridge agents`) |
 | Denis | Portainer Swarm stack `monitoring`, released by the monitoring repo's own CD (GHCR + Portainer webhook). Every config is baked into its private `monitoring_*` GHCR images; only Grafana's TLS pair stays on the host, in `/opt/monitoring/tls/` — see [monitoring](https://github.com/konstantinosmpouros/monitoring) |
 
 ---
@@ -479,12 +451,11 @@ Later, with Phase 3's OTel SDK: create the app's `TracerProvider` **before** `in
 
 - **The redaction key must be provisioned in prod, or `client_ip` correlation silently degrades.** With neither `LOG_REDACTION_SECRET_WRAPPED` nor the file, each service hardens to a *random per-process* key — the `client_ip` hash no longer matches across services or survives a restart (`user_id`/`session_id` are unaffected — they are logged raw). This is fail-safe (never the reversible default), not fail-loud. With the wrapped value set (Dennis since plan 48 R1) it **is** fail-loud: a failed KMS unwrap stops the service at boot.
 - **MCP and secrets logs carry no values or URLs.** The bridge hashes every server, host, user, secret and run id in those events; the agents log the bundle's `server_id` (a catalogue id or `r-<slug>`) and kind, never its URL or headers. Only `mcp_gateway`'s Smokescreen lines name a host in clear.
-- **Change the redaction key in all three services in one release.** They must hash with the same key; a fresh wrapped key (see [secrets.md § Rotation](../architecture/secrets.md#rotation)) resets every `client_ip` hash, as R1 did.
+- **Change the redaction key in both services in one release.** They must hash with the same key; a fresh wrapped key (see [secrets.md § Rotation](../architecture/secrets.md#rotation)) resets every `client_ip` hash, as R1 did.
 - **The inference hop inherits the id from the request task, not an explicit hand-off.** `_run`/`_do_stream` run in `asyncio.create_task` children of the `/start` request, so they inherit a *copy* of its context (including `request_id`) — that's why `get_context().get("request_id")` returns the right id in the detached run even though it executes after `/start` has returned and the middleware cleared its own context. If a run were ever launched outside a request context, `get_context()` returns `{}` and `internal_service_headers(None)` falls back to agents minting its own id (graceful degradation, not a crash).
 - **The correlation id is untrusted and validated everywhere.** `sanitize_request_id()` rejects anything outside `[A-Za-z0-9._-]{1,128}` (newlines, the `|` console delimiter, oversized values) and regenerates a server-side UUID — verified: a request with `X-Request-ID: evil|injected …` is dropped and replaced, never written to the log. The id is for correlation only and is never consulted for auth.
-- **`query`, `sql`, and `text` are in the drop set.** rag only ever logs `query_length`/`sql_length`, so nothing useful is lost there; in the bridge, request query-params logged under `query` now show as `[OMITTED]`. This is deliberate — those fields can carry user content or preview tokens.
+- **`query`, `sql`, and `text` are in the drop set.** In the bridge, request query-params logged under `query` now show as `[OMITTED]`. This is deliberate — those fields can carry user content or preview tokens.
 - **Exact-match drop keys.** The drop set matches the *whole* lowercased key, so `output_tokens` or `input_size` are **not** dropped — only a field literally named `output`/`input` is. Redact tokens (`password`, `secret`, …) use *substring* match instead.
-- **rag_service uses a direct StreamHandler, not the queue.** Its log volume is low and it has no long-lived event loop pressure like the streaming services, so it skips the `QueueHandler` indirection that bridge/agents use.
 - **`/health` is never logged** in any service — healthchecks would otherwise dominate the log at 30s intervals.
 - **Locally, cAdvisor can't see individual containers when Docker Desktop stores images with containerd.** With `docker info` → *Storage Driver: overlayfs* (the containerd snapshotter), every cAdvisor release up to v0.52.1 fails with "failed to identify the read-write layer ID" and reports only the whole machine, so the per-service CPU/memory panels are empty; logs and all Loki panels still work. Unticking Docker Desktop → Settings → General → *Use containerd for pulling and storing images* switches to overlay2 and fixes it (images must then be rebuilt or re-pulled). Denis uses overlay2 and is unaffected.
 - **Docker `json-file` is the only sink the services write to.** Logs rotate at 20–50MB × 3–5 files in production; Alloy in the monitoring stack tails them from the Docker socket into Loki. Without the monitoring stack (e.g. locally), they live only in that rotating file.
@@ -516,10 +487,8 @@ Later, with Phase 3's OTel SDK: create the app's `TracerProvider` **before** `in
 | Cross-service headers | [magenticx/dialogue_bridge/core/security/internal_trust.py](../../magenticx/dialogue_bridge/core/security/internal_trust.py) | `internal_service_headers` (X-Request-ID injection) |
 | agents run-lifecycle logs | [magenticx/agents/router/inference.py](../../magenticx/agents/router/inference.py) | `agent_stream_*`, mcp + checkpoint events |
 | agents redaction | [magenticx/agents/core/logging/redaction.py](../../magenticx/agents/core/logging/redaction.py) | drop set, `_harden_redaction_secret` (settings) |
-| rag redaction (Phase 1) | [magenticx/rag_service/core/logging/redaction.py](../../magenticx/rag_service/core/logging/redaction.py) | ported sanitizer |
-| rag retrieval/SQL logging | [magenticx/rag_service/main.py](../../magenticx/rag_service/main.py) | `retrieval_*`, `sql_query_*`, `duration_ms` |
 | Redaction secret (all) | [magenticx/dialogue_bridge/core/settings.py](../../magenticx/dialogue_bridge/core/settings.py) | `LoggingSettings.redaction_secret` |
-| Redaction key unwrap (identical copy per service) | [magenticx/dialogue_bridge/core/vendors/keys/unwrap.py](../../magenticx/dialogue_bridge/core/vendors/keys/unwrap.py), [agents](../../magenticx/agents/core/vendors/keys/unwrap.py), [rag_service](../../magenticx/rag_service/core/vendors/keys/unwrap.py) | `unwrap_secret("LOG_REDACTION_SECRET", purpose="log_redaction_key", …)`; logs `kms_secret_unwrap_retry` / `kms_secret_unwrap_failed` / `kms_secret_unwrapped` |
+| Redaction key unwrap (identical copy per service) | [magenticx/dialogue_bridge/core/vendors/keys/unwrap.py](../../magenticx/dialogue_bridge/core/vendors/keys/unwrap.py), [agents](../../magenticx/agents/core/vendors/keys/unwrap.py) | `unwrap_secret("LOG_REDACTION_SECRET", purpose="log_redaction_key", …)`; logs `kms_secret_unwrap_retry` / `kms_secret_unwrap_failed` / `kms_secret_unwrapped` |
 | Deploy + secret wiring | [magenticx/docker-compose-denis.yaml](../../magenticx/docker-compose-denis.yaml) | `deploy.update_config`, `LOG_REDACTION_SECRET_WRAPPED` / `_KMS_KEY_ID` |
 | Monitoring project | [monitoring](https://github.com/konstantinosmpouros/monitoring) | layout, local run, Dennis release flow, adding an app |
 | Monitoring stack (Denis) | [monitoring/docker-compose-denis.yml](https://github.com/konstantinosmpouros/monitoring/blob/main/docker-compose-denis.yml) | Grafana, Prometheus, Loki, Alloy, cAdvisor, node-exporter, Alertmanager |

@@ -3,7 +3,7 @@
 ``TRUSTED_PROXY_SECRET`` is what the UI's nginx sends on every browser request:
 it only says "this came through the edge proxy", so the forwarded client IP can
 be trusted. ``INTERNAL_SERVICE_SECRET`` is the credential between services
-(bridge, agents, rag_service, the sandbox runner). The UI never holds it, so a
+(bridge, agents, the sandbox runner). The UI never holds it, so a
 browser request, or a compromised UI container, can never pass as a service.
 """
 
@@ -83,7 +83,7 @@ def test_the_bridge_refuses_to_start_without_a_separate_service_secret(monkeypat
 def _service_block(compose: str, name: str) -> str:
     start = compose.index(f"\n  {name}:")
     nxt = [compose.find(f"\n  {other}:", start + 1) for other in
-           ("vectordb", "rag_service", "agents", "chat_postgres", "redis", "dialogue_bridge", "agentic_ui", "backend")]
+           ("agents", "chat_postgres", "redis", "dialogue_bridge", "agentic_ui", "backend")]
     return compose[start:min(i for i in nxt if i > start)]
 
 
@@ -92,9 +92,8 @@ def test_the_ui_never_gets_the_service_secret_and_services_never_get_the_proxy_s
     compose = (REPO_ROOT / "magenticx" / compose_file).read_text(encoding="utf-8")
     ui = _service_block(compose, "agentic_ui")
     assert "INTERNAL_SERVICE_SECRET" not in ui and "internal_service_secret" not in ui
-    for service in ("agents", "rag_service"):
-        block = _service_block(compose, service)
-        assert "INTERNAL_SERVICE_SECRET" in block
-        assert "TRUSTED_PROXY_SECRET" not in block and "trusted_proxy_secret" not in block
+    agents = _service_block(compose, "agents")
+    assert "INTERNAL_SERVICE_SECRET" in agents
+    assert "TRUSTED_PROXY_SECRET" not in agents and "trusted_proxy_secret" not in agents
     bridge = _service_block(compose, "dialogue_bridge")
     assert "TRUSTED_PROXY_SECRET" in bridge and "INTERNAL_SERVICE_SECRET" in bridge

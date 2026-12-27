@@ -3,7 +3,7 @@
 **Why an SSLContext instead of ``verify=path`` + ``cert=tuple``:** httpx 0.28
 deprecated those arguments and, in 0.28.x, *silently stops applying* a
 ``cert=(cert, key)`` client certificate. That breaks mTLS to any peer that
-requires a client cert (e.g. ``agents -> rag`` and ``agents -> dialogue_bridge``):
+requires a client cert (e.g. ``agents -> dialogue_bridge`` and ``agents -> sandbox_runner``):
 the peer, running ``--ssl-cert-reqs CERT_REQUIRED``, drops the connection during
 the handshake, surfacing as ``RemoteProtocolError: Server disconnected``.
 

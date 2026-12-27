@@ -53,7 +53,7 @@ from core.security.mcp_egress import McpEgressRefused, check_endpoint_url
 from core.settings import LlmEndpointModel
 from harness.models.spec import ENDPOINT_PREFIX, is_custom_provider_id, is_model_id, is_provider_id
 
-#: The header the keys travel in, bridge → agents (and agents → rag later).
+#: The header the keys travel in, bridge → agents.
 PROVIDER_CREDENTIALS_HEADER = "X-Provider-Credentials"
 
 #: The header a user's custom servers travel in, bridge → agents (plan 47 §3.12).

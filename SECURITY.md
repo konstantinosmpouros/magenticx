@@ -43,7 +43,6 @@ This policy applies to vulnerabilities in this repository, including:
 - `magenticx/agentic_ui`
 - `magenticx/dialogue_bridge`
 - `magenticx/agents`
-- `magenticx/rag_service`
 - `magenticx/mcp_gateway`
 
 Third-party services, external MCP servers, and upstream dependencies may need to be fixed in their own projects even when they affect this stack.

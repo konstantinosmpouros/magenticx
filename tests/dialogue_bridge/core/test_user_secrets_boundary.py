@@ -4,7 +4,7 @@
 table, its ciphertext columns and the KMS key id ``USER_SECRETS_KMS_KEY_ID``.
 Every other module — every route, schema and engine module — must go through
 it, so no code path loads a ciphertext by accident and no response can carry
-one. The agents and rag services hold no reference to the key at all. Static:
+one. The agents service holds no reference to the key at all. Static:
 it reads the source files, so it needs no database and no app.
 """
 from __future__ import annotations
@@ -57,6 +57,5 @@ def test_only_the_store_reads_the_kms_key_id():
     assert _offenders(r"user_secrets\.kms_key_id", {STORE}) == []
 
 
-def test_the_other_services_hold_no_reference_to_the_key():
-    for service in ("agents", "rag_service"):
-        assert _offenders(r"USER_SECRETS_KMS_KEY_ID|DenisUserSecretsKey|user_secret_dek", set(), ROOT / service) == []
+def test_agents_holds_no_reference_to_the_key():
+    assert _offenders(r"USER_SECRETS_KMS_KEY_ID|DenisUserSecretsKey|user_secret_dek", set(), ROOT / "agents") == []

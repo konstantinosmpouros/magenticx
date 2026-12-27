@@ -73,7 +73,7 @@ def test_file_backend_round_trip(kms):
 
 def test_file_backend_format_is_the_shared_spec(kms):
     """base64(0x01 || nonce12 || AESGCM(ct||tag)) with the canonical JSON AAD —
-    the format the bridge and rag_service read too."""
+    the format the bridge reads too."""
     provider = kms.factory.get_key_provider()
     raw = base64.b64decode(provider.encrypt(key_id=KEY_ID, plaintext=b"abc", purpose="log_redaction_key"))
     assert raw[0] == 1

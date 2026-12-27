@@ -46,7 +46,6 @@ flowchart LR
     BRIDGE --> REDIS[(Redis)]
     BRIDGE --> AGENTS[agents service]
     BRIDGE -->|MCP test + OAuth| EGRESS[mcp_gateway egress proxy]
-    AGENTS --> RAG[rag_service]
     AGENTS -->|per-run MCP sessions| EGRESS
     EGRESS --> REMOTE[Users' remote MCP servers]
 ```
@@ -939,7 +938,7 @@ The bridge refuses to start without:
 
 ### 17.6 Encryption keys (plan 48)
 
-The bridge's encryption and MAC keys go through `core/vendors/keys/` (`KMS_BACKEND`: `oci`, `azure` or `file`; the same package as in `agents` and `rag_service`):
+The bridge's encryption and MAC keys go through `core/vendors/keys/` (`KMS_BACKEND`: `oci`, `azure` or `file`; the same package as in `agents`):
 
 | Where | How |
 | --- | --- |

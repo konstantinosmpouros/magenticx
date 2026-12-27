@@ -11,7 +11,7 @@ import ast
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-SERVICES = ("dialogue_bridge", "agents", "rag_service")
+SERVICES = ("dialogue_bridge", "agents")
 #: SDK top-level package → the vendor module name allowed to import it.
 VENDOR_SDKS = {"oci": "oci", "azure": "azure", "msal": "entra"}
 _SKIP_DIRS = {"__pycache__", ".venv", "node_modules", "migrations"}

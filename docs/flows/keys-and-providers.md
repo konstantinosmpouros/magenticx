@@ -186,7 +186,6 @@ At every call site the bridge opens the keys of exactly the providers the call n
 | Async tasks (plan 41) | Over `POST /v1/internal/credentials`: `{"providers": {…}}` for a live task owned by that user — the active providers of its root run's agent tree; for a workflow run, its LLM nodes' |
 | Embedding sweeper | The provider of the owner's chosen embedding model, on the **owner's** key, opened for that one `/embed` call |
 | `search_past_conversations` (`POST /v1/internal/memory/search`), the bridge's message search | The provider of the user's chosen embedding model, to embed the query |
-| rag_service `/retrieve/{collection}` | `openai` (per-request `OpenAIEmbeddings`; `428 provider_key_missing` without it). Nothing calls it today |
 
 The key is never in a request body, the run config, the checkpoint, the Redis event log, a Try it draft, a task row or a log (pinned by `tests/dialogue_bridge/inference/test_provider_credentials.py`).
 

@@ -88,14 +88,14 @@ The tag is baked in as `APP_VERSION`: the Python services stamp it on every log 
 | Labels | `org.opencontainers.image.source` (links the package to this repo), `.revision` (commit), `.version` (tag) |
 | Scanner | `ghcr.io/aquasecurity/trivy:0.75.0`, pinned by digest; `--severity CRITICAL --ignore-unfixed` |
 | Actions | only GitHub's own (`checkout`, `setup-python`, `setup-node`, `upload-artifact`), each pinned to a commit SHA — everything else is the runner's own `docker`, `curl`, `python3` |
-| Images | six: `dialogue_bridge`, `agents`, `rag_service`, `agentic_ui`, `mcp_gateway` — the egress proxy, built from `magenticx/mcp_gateway/` like the others (`release_image.sh mcp_gateway`, ARM64, Trivy, in the private-image check). Its Dockerfile compiles Stripe Smokescreen v1.0.1 from a pinned commit (`SMOKESCREEN_COMMIT`, checked after the fetch, so a moved tag cannot change what is built) onto `distroless/static:nonroot` by digest; `APP_VERSION` is only a label there — and `setup`, the one-shot per-service Postgres roles job (Alpine + the psql client; `APP_VERSION` is a label; [§ Per-service DB roles](#per-service-db-roles--setup-r1--r2)) |
+| Images | five: `dialogue_bridge`, `agents`, `agentic_ui`, `mcp_gateway` — the egress proxy, built from `magenticx/mcp_gateway/` like the others (`release_image.sh mcp_gateway`, ARM64, Trivy, in the private-image check). Its Dockerfile compiles Stripe Smokescreen v1.0.1 from a pinned commit (`SMOKESCREEN_COMMIT`, checked after the fetch, so a moved tag cannot change what is built) onto `distroless/static:nonroot` by digest; `APP_VERSION` is only a label there — and `setup`, the one-shot per-service Postgres roles job (Alpine + the psql client; `APP_VERSION` is a label; [§ Per-service DB roles](#per-service-db-roles--setup-r1--r2)) |
 | Documentation site | `agentic_ui`'s image also carries the public documentation ([`magenticx/agentic_ui/docs`](../../magenticx/agentic_ui/docs/README.md), static files), built in a stage of its own in the same Dockerfile. The app's stage copies its sources by name, so a change to the documentation does not rebuild the app. CI builds and verifies it in the step "agentic_ui — build". nginx serves it at `/docs` to anyone, with the app's security headers and a 404 of its own. A change to the text alone is still a release: bump `agentic_ui`'s tag |
 
 ---
 
 ## Phase 3 — Deploy and verify
 
-The `cd` job builds nothing: it runs in the `production` environment and POSTs the webhook stored there as the environment secret `PORTAINER_WEBHOOK_URL`. Portainer pulls `main` and redeploys; Swarm resolves each tag to its digest and only restarts services whose image or spec actually changed. The webhook returns before Swarm finishes, and the old tasks keep answering until the new ones are healthy, so a plain 200 proves nothing: the job polls `https://agents.magenticx.com/api/health` (`version`) and `/version.txt` until they equal the `dialogue_bridge` and `agentic_ui` tags in the compose file, for up to 15 minutes. `agents` and `rag_service` are internal and not reachable from outside; they are guarded by their Swarm healthchecks and the automatic rollback.
+The `cd` job builds nothing: it runs in the `production` environment and POSTs the webhook stored there as the environment secret `PORTAINER_WEBHOOK_URL`. Portainer pulls `main` and redeploys; Swarm resolves each tag to its digest and only restarts services whose image or spec actually changed. The webhook returns before Swarm finishes, and the old tasks keep answering until the new ones are healthy, so a plain 200 proves nothing: the job polls `https://agents.magenticx.com/api/health` (`version`) and `/version.txt` until they equal the `dialogue_bridge` and `agentic_ui` tags in the compose file, for up to 15 minutes. `agents` is internal and not reachable from outside; it is guarded by its Swarm healthcheck and the automatic rollback.
 
 | Key fact | Value / detail |
 | --- | --- |
@@ -143,7 +143,7 @@ The stack moved from Docker Hub to this flow once, in 2026; Docker Hub is no lon
 | Authentication | ☑ — Username `konstantinosmpouros`, Password = the token from step 3 |
 | | **Add registry** |
 
-**5. Portainer — the stack.** If a `magenticx` stack already exists, back up both databases first (on Dennis), then delete it and wait until its networks are gone (`sudo docker network ls | grep magenticx_` prints nothing — deploying earlier fails with "network already exists"). External secrets, external networks (`proxy`, `sandbox`) and named volumes (`chat_convs`, `vectorstore`, `magenticx_data`) stay. `mcp_net` and `mcp_egress_net` belong to the stack and are recreated with it.
+**5. Portainer — the stack.** If a `magenticx` stack already exists, back up both databases first (on Dennis), then delete it and wait until its networks are gone (`sudo docker network ls | grep magenticx_` prints nothing — deploying earlier fails with "network already exists"). External secrets, external networks (`proxy`, `sandbox`) and named volumes (`chat_convs`, `magenticx_data`) stay. `mcp_net` and `mcp_egress_net` belong to the stack and are recreated with it.
 
 ```bash
 PG=$(sudo docker ps -q -f name=magenticx_chat_postgres)
@@ -286,6 +286,21 @@ The release that ships plan 55 moves every cloud and identity vendor behind `cor
 
 ---
 
+## Removing `rag_service` and Chroma
+
+Nothing called `rag_service` or its Chroma server (`vectordb`), so both left the repository on 2026-12-27. The release that ships it is only the changed `docker-compose-denis.yaml`: no image is built. Afterwards, in this order:
+
+| # | Where | What |
+| --- | --- | --- |
+| 1 | Portainer → Services | Check that `magenticx_rag_service` and `magenticx_vectordb` are gone. A stack update may leave services that are no longer in the file; remove the two by hand if they still run |
+| 2 | Dennis | Only then: delete the volume `magenticx_vectorstore`, `/opt/magenticx/vectorstores` (the vectors) and `/opt/magenticx/rag_service` (its TLS files). `/opt/magenticx/data` is the agents' own data and **stays** |
+| 3 | Portainer → Secrets | Delete `magenticx_rag_oci_key` |
+| 4 | OCI | Delete the policy `DenisRagKeysPolicy`, the user `DenisRagKeyUser` with its API key, and the group `DenisRagKeyUsers`. The key `DenisLogRedactionKey` **stays**: the bridge and agents use it |
+
+Until step 2 a revert of the compose brings both services back with their data; after it the vectors can only be rebuilt from their source documents.
+
+---
+
 ## After a reboot of Dennis
 
 Unattended upgrades reboot the VM by themselves when a kernel update needs it. Docker then starts containers before Swarm's overlay networks are ready, and two kinds never recover alone: a Swarm task that came up without its network (Swarm sees it running) and a plain-compose container that failed to start (Docker does not retry it). On 2026-12-24 that took down `nginx_npm`, so every site, and `langfuse-web`.
@@ -315,7 +330,7 @@ It is installed by hand, not by CD: after a change here, copy the script to `/op
 - **Cloudflare sits in front of both calls** — the webhook (`portainer.magenticx.com`) and the smoke check (`agents.magenticx.com`) go through Cloudflare. If Bot Fight Mode or "Under Attack" is ever enabled, GitHub's runners get challenged and the job fails; add a WAF skip rule for the webhook path rather than turning the protection off.
 - **A leaked webhook URL** can only redeploy what `main` already holds. Still: regenerate it in Portainer (stack → GitOps → webhook) and update the `production` environment secret.
 - **Still manual** — mTLS entrypoint scripts (bind-mounted files, staged rollout in CLAUDE.md § Internal mTLS), creating or rotating Swarm secrets, and every OCI KMS object (keys, principals, policies, wrapped values — [secrets.md § Rotation](secrets.md#rotation)).
-- **A release needs KMS at boot** — since plan 48 `dialogue_bridge`, `agents` and `rag_service` unwrap their keys from OCI KMS when they start, only from `DenisPublicIP`. A KMS outage or a new egress IP during a release makes the new tasks exit after about 60 s of retries; `failure_action: rollback` keeps the old tasks serving.
+- **A release needs KMS at boot** — since plan 48 `dialogue_bridge` and `agents` unwrap their keys from OCI KMS when they start, only from `DenisPublicIP`. A KMS outage or a new egress IP during a release makes the new tasks exit after about 60 s of retries; `failure_action: rollback` keeps the old tasks serving.
 - **The siblings deploy themselves, from their own repositories.** Monitoring is the Swarm stack `monitoring`, released through its own Portainer webhook. The sandbox runner is a plain Docker Compose project (dind needs `privileged`, which Swarm ignores); its pipeline reaches Dennis over Tailscale with a forced-command SSH key that can only run that project's deploy script. Nothing in this repository deploys it. `mcp_gateway` is **not** a sibling any more: it is a service of this stack, released by this pipeline.
 - **The Google connectors run on our own Google app; Slack is off on Dennis.** The Swarm secret `magenticx_mcp_oauth_clients` (JSON) is mounted in `dialogue_bridge` and read through `MCP_OAUTH_CLIENTS_FILE`; `https://agents.magenticx.com/api/v1/plugins/oauth/callback` is registered in the app. It is a Personal app: only the Google account that made it can connect, Google refuses anyone else. Slack joins by a new version of the same secret ([connectors.md](../flows/connectors.md#setting-up-the-google-app)).
 - **MCP and `execute` are set in the compose file, not in Portainer** — the code defaults leave both off, and `docker-compose-denis.yaml` turns both on: `MCP_GATEWAY_URL=http://mcp_gateway:4750` on `agents` and `dialogue_bridge` (the egress proxy of this stack), and `SANDBOX_EXECUTION_ENABLED=true` + `SANDBOX_RUNNER_URL=https://sandbox_runner:8090` for [sandbox](https://github.com/konstantinosmpouros/sandbox) (see [sandboxed-execution.md](../flows/sandboxed-execution.md)). To run production without MCP, set both lines to `- MCP_GATEWAY_URL=` and release: no MCP connection at all, declared MCP tools listed unavailable, Plugins tests and OAuth answer 503. On but `mcp_gateway` (or one server) down: chats still run — each server's session waits up to `MCP_CONNECT_TIMEOUT_SECONDS` (default 10) and the run continues without those tools (`mcp_session_unavailable` in the agents logs). The external `sandbox` overlay stays required: it was created once by hand and is shared with the sibling's compose. To run production without `execute`, set `SANDBOX_EXECUTION_ENABLED=false` and release.
@@ -337,7 +352,7 @@ It is installed by hand, not by CD: after a change here, copy the script to `/op
 | Documentation under `/docs` | [magenticx/agentic_ui/nginx.conf.template](../../magenticx/agentic_ui/nginx.conf.template) | `location = /docs`, `location ^~ /docs/`; the `docs` stage of the UI's Dockerfile |
 | The check after a reboot | [deploy/boot-check/](../../deploy/boot-check/) | `proxy_ok`, `broken_containers`, `recreate`; installed on Dennis by hand |
 | Deployment credentials | [docs/architecture/secrets.md](secrets.md) | § Deployment credentials |
-| KMS wiring per service | [magenticx/docker-compose-denis.yaml](../../magenticx/docker-compose-denis.yaml) | `KMS_BACKEND`, `SESSION_SIGNING_BACKEND=oci`, `OCI_*`, `*_KMS_KEY_ID`, `*_WRAPPED`, `agents_oci_key` / `rag_oci_key`, `USER_SECRETS_KMS_KEY_ID` / `_VERSION` |
+| KMS wiring per service | [magenticx/docker-compose-denis.yaml](../../magenticx/docker-compose-denis.yaml) | `KMS_BACKEND`, `SESSION_SIGNING_BACKEND=oci`, `OCI_*`, `*_KMS_KEY_ID`, `*_WRAPPED`, `agents_oci_key`, `USER_SECRETS_KMS_KEY_ID` / `_VERSION` |
 | The MCP egress proxy image | [magenticx/mcp_gateway/Dockerfile](../../magenticx/mcp_gateway/Dockerfile) | `SMOKESCREEN_VERSION` / `SMOKESCREEN_COMMIT` (bump together), distroless base digest |
 | Per-service Postgres roles | [magenticx/setup/](../../magenticx/setup/) | `steps/10_db_roles.sh`, `sql/db_roles.sql`, `sql/own_objects.sql`; the `setup` service in both composes |
 | MCP networks on Dennis | [magenticx/docker-compose-denis.yaml](../../magenticx/docker-compose-denis.yaml) | `mcp_gateway` service, `mcp_net` (internal), `mcp_egress_net` |

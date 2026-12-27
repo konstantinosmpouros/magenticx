@@ -1,6 +1,6 @@
 # Configuration — Every Environment Variable, Per Service
 
-Each Python service is configured entirely through environment variables read by **Pydantic `BaseSettings`** classes in its `core/settings.py`; the infrastructure services (Postgres, Redis, Chroma, nginx, the `mcp_gateway` egress proxy) are configured by image env vars, command flags or a baked-in config file. The sibling projects — the sandbox runner, Langfuse and the monitoring stack — are configured in their own repositories. This document is the exhaustive reference for *how much you can tune each service without touching code* — every var, its default, and what it does. For the inverse — the short list of *what each service cannot boot without* — see its companion, [service-startup.md](service-startup.md). Defaults shown are the **in-code defaults**; the production compose overrides only a handful (mostly URLs, TLS paths, `LOG_FORMAT=json`, and `*_FILE` secret pointers). Settings are **case-insensitive**, load from `magenticx/.env` in local dev, and ignore unknown vars (`extra="ignore"`). Anything backed by a secret follows the `<NAME>_FILE` indirection documented in [secrets.md](secrets.md).
+Each Python service is configured entirely through environment variables read by **Pydantic `BaseSettings`** classes in its `core/settings.py`; the infrastructure services (Postgres, Redis, nginx, the `mcp_gateway` egress proxy) are configured by image env vars, command flags or a baked-in config file. The sibling projects — the sandbox runner, Langfuse and the monitoring stack — are configured in their own repositories. This document is the exhaustive reference for *how much you can tune each service without touching code* — every var, its default, and what it does. For the inverse — the short list of *what each service cannot boot without* — see its companion, [service-startup.md](service-startup.md). Defaults shown are the **in-code defaults**; the production compose overrides only a handful (mostly URLs, TLS paths, `LOG_FORMAT=json`, and `*_FILE` secret pointers). Settings are **case-insensitive**, load from `magenticx/.env` in local dev, and ignore unknown vars (`extra="ignore"`). Anything backed by a secret follows the `<NAME>_FILE` indirection documented in [secrets.md](secrets.md).
 
 ---
 
@@ -10,9 +10,8 @@ Each Python service is configured entirely through environment variables read by
 flowchart LR
     Env[".env / compose env / Swarm secret files"] --> S1["dialogue_bridge<br/>core/settings.py"]
     Env --> S2["agents<br/>core/settings.py"]
-    Env --> S3["rag_service<br/>core/settings.py"]
-    Env --> S4["infra: postgres · redis · chroma<br/>nginx"]
-    EP["entrypoint-*.sh"] -->|"REQUIRE_TLS / REQUIRE_MTLS"| S1 & S2 & S3 & S4
+    Env --> S4["infra: postgres · redis<br/>nginx"]
+    EP["entrypoint-*.sh"] -->|"REQUIRE_TLS / REQUIRE_MTLS"| S1 & S2 & S4
 ```
 
 ## How to read these tables
@@ -757,36 +756,9 @@ No GitHub token: the design spends at most four REST calls a day (the branch hea
 
 ---
 
-## rag_service
-
-The generic retrieval backend — the smallest surface. It holds **no model key** (plan 47): `/retrieve/{collection}` builds its `OpenAIEmbeddings` (`text-embedding-3-large`) per request from the caller's `openai` key in `X-Provider-Credentials` and answers `428 provider_key_missing` without it, so the service boots without a key. Nothing calls `/retrieve` today.
-
-| Env var | Default | What it does |
-| --- | --- | --- |
-| `ENVIRONMENT` | `development` | Environment name (note: this service uses `ENVIRONMENT`, not `APP_ENV`/`ENV`). |
-| `LOG_LEVEL` | `INFO` | Log level. |
-| `LOG_FORMAT` | `console` | `console` / `json` (production sets `json`). |
-| `LOG_REDACTION_SECRET` / `LOG_REDACTION_SECRET_FILE` | (secret) | `client_ip` hash key; random per-process fallback if unset. On Dennis it comes from `LOG_REDACTION_SECRET_WRAPPED` (plan 48). |
-| `RAG_HOST` | `vectordb` | ChromaDB host. |
-| `RAG_PORT` | `8000` | ChromaDB port. |
-| `TRUSTED_PROXY_HEADER_NAME` | `X-Internal-Proxy-Secret` | Internal-caller header. |
-| `INTERNAL_SERVICE_SECRET` / `INTERNAL_SERVICE_SECRET_FILE` | (secret) | **Required — refuses to start without it.** Checked on every route. `TRUSTED_PROXY_SECRET` is not read. |
-
----
-
 ## Infrastructure services
 
 These have no `settings.py`; they are configured by image env vars and command flags in the compose files.
-
-### vectordb (`chromadb/chroma:0.6.3`)
-
-| Env var | Value | What it does |
-| --- | --- | --- |
-| `IS_PERSISTENT` | `TRUE` | Persist to disk (the `vectorstore` volume). |
-| `PERSIST_DIRECTORY` | `/chroma/chroma` | On-disk path. |
-| `ANONYMIZED_TELEMETRY` | `FALSE` | Disable Chroma telemetry. |
-
-On Dennis the `command:` references `CHROMA_WORKERS`, `CHROMA_HOST_ADDR`, `CHROMA_HOST_PORT`, `CHROMA_LOG_CONFIG`, `CHROMA_TIMEOUT_KEEP_ALIVE` — these are **chroma-image env vars defaulted by the image** (passed literally via `$$`), not values we set.
 
 ### chat_postgres (`pgvector/pgvector:pg16`)
 
@@ -847,16 +819,16 @@ The local `docker-compose.yaml` passes a service only what differs from its `cor
 
 ## Encryption keys in OCI KMS (cross-service, plan 48)
 
-Read by `core/vendors/keys/` in `dialogue_bridge`, `agents` and `rag_service` (byte-identical copies, pinned by `tests/dialogue_bridge/core/test_vendor_keys_copies.py`). The package reads these straight from the environment, not from `core/settings.py`, because settings import it to unwrap keys at boot. Keys, principals and rotation: [secrets.md § Encryption keys in OCI KMS](secrets.md#encryption-keys-in-oci-kms-plan-48).
+Read by `core/vendors/keys/` in `dialogue_bridge` and `agents` (byte-identical copies, pinned by `tests/dialogue_bridge/core/test_vendor_keys_copies.py`). The package reads these straight from the environment, not from `core/settings.py`, because settings import it to unwrap keys at boot. Keys, principals and rotation: [secrets.md § Encryption keys in OCI KMS](secrets.md#encryption-keys-in-oci-kms-plan-48).
 
 | Env var | Default | Services | What it does |
 | --- | --- | --- | --- |
-| `KMS_BACKEND` | — | all three | `oci` (Dennis), `azure` (Azure Key Vault / Managed HSM) or `file` (local dev, `.env.example` sets it). Unset: any `*_WRAPPED` value, and parking a session, fails closed. |
-| `KMS_DEV_KEY` / `KMS_DEV_KEY_FILE` | — | all three | `file` backend only: base64 of 32 random bytes, the local stand-in for the HSM keys. |
-| `OCI_KMS_CRYPTO_ENDPOINT`, `OCI_USER_OCID`, `OCI_TENANCY_OCID`, `OCI_API_KEY_FINGERPRINT`, `OCI_REGION`, `OCI_API_PRIVATE_KEY_FILE` | — | all three | `oci` backend: the service's own OCI principal (the bridge shares them with its session signer). Identifiers, not secrets, except the API key file (a Swarm secret). The endpoint must be `https://`. |
-| `OCI_KMS_CONNECT_TIMEOUT_SECONDS` / `OCI_KMS_READ_TIMEOUT_SECONDS` | `5` / `10` | all three | Per-call timeouts. SDK retries are off; only the boot unwrap retries (5 attempts, about 60 s). |
-| `AZURE_TENANT_ID`, `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET` / `AZURE_CLIENT_SECRET_FILE` | — | all three | `azure` backend: the service principal allowed to wrap / unwrap with the key. No secret ⇒ the host's managed identity. The bridge shares them with its `azure` session signer. |
-| `AZURE_KEY_VAULT_CONNECT_TIMEOUT_SECONDS` / `AZURE_KEY_VAULT_READ_TIMEOUT_SECONDS` | `5` / `10` | all three | Per-call Key Vault timeouts; SDK retries are off. |
+| `KMS_BACKEND` | — | bridge, agents | `oci` (Dennis), `azure` (Azure Key Vault / Managed HSM) or `file` (local dev, `.env.example` sets it). Unset: any `*_WRAPPED` value, and parking a session, fails closed. |
+| `KMS_DEV_KEY` / `KMS_DEV_KEY_FILE` | — | bridge, agents | `file` backend only: base64 of 32 random bytes, the local stand-in for the HSM keys. |
+| `OCI_KMS_CRYPTO_ENDPOINT`, `OCI_USER_OCID`, `OCI_TENANCY_OCID`, `OCI_API_KEY_FINGERPRINT`, `OCI_REGION`, `OCI_API_PRIVATE_KEY_FILE` | — | bridge, agents | `oci` backend: the service's own OCI principal (the bridge shares them with its session signer). Identifiers, not secrets, except the API key file (a Swarm secret). The endpoint must be `https://`. |
+| `OCI_KMS_CONNECT_TIMEOUT_SECONDS` / `OCI_KMS_READ_TIMEOUT_SECONDS` | `5` / `10` | bridge, agents | Per-call timeouts. SDK retries are off; only the boot unwrap retries (5 attempts, about 60 s). |
+| `AZURE_TENANT_ID`, `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET` / `AZURE_CLIENT_SECRET_FILE` | — | bridge, agents | `azure` backend: the service principal allowed to wrap / unwrap with the key. No secret ⇒ the host's managed identity. The bridge shares them with its `azure` session signer. |
+| `AZURE_KEY_VAULT_CONNECT_TIMEOUT_SECONDS` / `AZURE_KEY_VAULT_READ_TIMEOUT_SECONDS` | `5` / `10` | bridge, agents | Per-call Key Vault timeouts; SDK retries are off. |
 | `<NAME>_WRAPPED` | — | per key | Base64 KMS ciphertext of the key; wins over `<NAME>_FILE` and `<NAME>`. Unwrapped once at boot; a failed unwrap stops the boot. Used for `SESSION_TOKEN_SECRET` (bridge), `LOG_REDACTION_SECRET` (all three), `ASYNC_TASKS_LAUNCH_SECRET` and `LANGGRAPH_AES_KEY` (agents). Dennis sets only this form for those keys (no `*_FILE`); the file and plain forms are for local dev. |
 | `<NAME>_KMS_KEY_ID` | — (`dev` under `file`) | per key | The KMS key that wrapped `<NAME>_WRAPPED`: an OCID on `oci`, the full versioned Key Vault key URL on `azure`. Required when the wrapped value is set, except under `KMS_BACKEND=file`. |
 | `PARKED_TOKEN_KMS_KEY_ID` | — | bridge | KMS key for the per-token data keys of parked sessions ([§ Multi-account sign-in](#multi-account-sign-in-dialogue_bridge)). |
@@ -871,8 +843,8 @@ These flip behavior at boot; all are **fail-closed by default** (secure unless e
 
 | Env var | Default | Services | Effect when `true` (default) | Set `false` to… |
 | --- | --- | --- | --- | --- |
-| `REQUIRE_TLS` | `true` | bridge, agents, rag, postgres, nginx | Refuse to start if cert/key (or CA for nginx) is missing/unreadable. | Allow plaintext fallback (emergency only). |
-| `REQUIRE_MTLS` | `true` | bridge, agents, rag (uvicorn) | Require + verify a CA-signed **client** cert (`--ssl-cert-reqs 2`). | One-way TLS (server-auth only) — the lever for the zero-downtime mTLS rollout. |
+| `REQUIRE_TLS` | `true` | bridge, agents, postgres, nginx | Refuse to start if cert/key (or CA for nginx) is missing/unreadable. | Allow plaintext fallback (emergency only). |
+| `REQUIRE_MTLS` | `true` | bridge, agents (uvicorn) | Require + verify a CA-signed **client** cert (`--ssl-cert-reqs 2`). | One-way TLS (server-auth only) — the lever for the zero-downtime mTLS rollout. |
 | `RUN_MIGRATIONS_ON_STARTUP` | `true` | bridge | Run `alembic upgrade head` before serving. | Boot without migrating (to run alembic by hand). |
 | `AGENT_RUNTIME_SETUP_ON_STARTUP` | `true` | agents | Run checkpointer `setup()` DDL on boot. | Skip DDL (DB already set up / debugging). |
 | `LANGGRAPH_STRICT_MSGPACK` | `true` | agents | Block the msgpack RCE deserialization class. | **Don't** — only to debug a serialization issue. |
@@ -882,16 +854,15 @@ These flip behavior at boot; all are **fail-closed by default** (secure unless e
 ## Sharp Edges and Behavioral Notes
 
 - **Prod must set `APP_ENV=production` explicitly.** The default is `development`, so leaving it unset does *not* mean production — it switches off every production-only check (mandatory `SESSION_TOKEN_SECRET`, refusing the dev file signer, no random dev-secret fallbacks). Dennis ran unset for a long time on the mistaken belief that unset meant "not development"; plan 29 added `APP_ENV=production` to its compose.
-- **`INTERNAL_SERVICE_SECRET` is a hard start gate** on all three Python services, and the bridge also requires `TRUSTED_PROXY_SECRET` — a `model_validator` raises if either is empty, or (bridge) if the two are equal. This is the single most common "service won't boot" cause after a secret rename.
+- **`INTERNAL_SERVICE_SECRET` is a hard start gate** on both Python services, and the bridge also requires `TRUSTED_PROXY_SECRET` — a `model_validator` raises if either is empty, or (bridge) if the two are equal. This is the single most common "service won't boot" cause after a secret rename.
 - **A shell variable overrides `.env`.** docker compose takes a Windows/shell environment variable over `magenticx/.env`; a stale `TRUSTED_PROXY_SECRET` in the shell equal to `INTERNAL_SERVICE_SECRET` makes the bridge refuse to start.
 - **`*_FILE` unreadable is fail-loud; `*_FILE` unset is a silent fallback.** A set-but-unreadable secret path raises at startup (so a permission slip is loud), but an *unset* `*_FILE` quietly falls back to the plain env var — which is exactly what local `.env` dev relies on.
-- **`LOG_FORMAT` defaults to `console`.** Prod must run `json` (the production compose sets it on all three) or Alloy can't extract the `level` label and the Loki dashboards/error alerts break.
+- **`LOG_FORMAT` defaults to `console`.** Prod must run `json` (the production compose sets it on both) or Alloy can't extract the `level` label and the Loki dashboards/error alerts break.
 - **The redaction secret only affects `client_ip`** now (`user_id`/`session_id` are logged raw to match the DB — see [observability.md](../development/observability.md)). Without the shared secret, `client_ip` correlation degrades to per-process; it never leaks the raw IP.
 - **JWT TTLs and CORS are validated.** Out-of-range JWT durations raise; `CORS_ALLOWED_ORIGINS` containing `*` with credentials on raises, and so does a non-`https` or loopback origin outside development/test. These are startup failures, not silent clamps.
 - **Cookie names auto-prefix `__Host-`** when `SESSION_COOKIE_SECURE=true` and no `SESSION_COOKIE_DOMAIN` is set. Set a domain only if you genuinely need cross-subdomain cookies — it drops the `__Host-` hardening.
 - **Two databases, two settings.** `DATABASE_*` (bridge) and `AGENT_RUNTIME_DATABASE_*` (agents checkpointer) are different DBs on the same Postgres instance, and the latter is a **raw psycopg** conninfo (`postgresql://`), not the bridge's `postgresql+asyncpg://`.
 - **A bad `MODEL_PRICES_JSON` is a start failure**, not a silent fallback to the defaults: the bridge refuses to boot rather than price every answer wrong.
-- **rag_service is the odd one out** — it uses `ENVIRONMENT` (not `APP_ENV`/`ENV`) and keeps `LOG_LEVEL`/`LOG_FORMAT` on `AppSettings`, while the bridge/agents keep them on a `LoggingSettings` group. Same vars, slightly different internal shape.
 
 ---
 
@@ -902,7 +873,6 @@ These flip behavior at boot; all are **fail-closed by default** (secure unless e
 | bridge settings | [magenticx/dialogue_bridge/core/settings.py](../../magenticx/dialogue_bridge/core/settings.py) | every `*Settings` class + `validation_alias` |
 | agents settings | [magenticx/agents/core/settings.py](../../magenticx/agents/core/settings.py) | checkpointer, model catalogue, deep agents, filesystem, async tasks, `RateLimitRetrySettings` |
 | model price table | [magenticx/dialogue_bridge/utils/pricing.py](../../magenticx/dialogue_bridge/utils/pricing.py) | `DEFAULT_PRICES`, `parse_price_table()`, `call_cost_micros()` |
-| rag settings | [magenticx/rag_service/core/settings.py](../../magenticx/rag_service/core/settings.py) | `AppSettings`, `RagSettings`, `ProxySettings` |
 | vendor backends (keys, signing, identity) | [magenticx/dialogue_bridge/core/vendors/](../../magenticx/dialogue_bridge/core/vendors/) | each capability's `factory.py` (which env var picks the vendor) and `config.py` (the keys env readers) |
 | TLS toggles | [magenticx/tls/entrypoint-tls.sh](../../magenticx/tls/entrypoint-tls.sh) | `REQUIRE_TLS`, `REQUIRE_MTLS` |
 | nginx env substitution | [magenticx/agentic_ui/nginx.conf.template](../../magenticx/agentic_ui/nginx.conf.template) | `BFF_BASE_URL`, `TRUSTED_PROXY_SECRET` (edge-proxy marker only) |

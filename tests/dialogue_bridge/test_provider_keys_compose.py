@@ -2,7 +2,7 @@
 
 Every model call runs on the user's own provider key, sent per request, so the
 retired shared OpenAI key must not come back: no ``openai_api_key`` Swarm
-secret and no ``OPENAI_API_KEY(_FILE)`` env on agents or rag_service, and the
+secret and no ``OPENAI_API_KEY(_FILE)`` env on agents, and the
 agents entrypoint no longer needs the secret-to-env shim that existed only for
 that key. The optional model settings (``LLM_ENDPOINTS``, ``MODEL_OVERRIDES``)
 stay out of the composes by the owner's decision: they are read from the
@@ -52,9 +52,8 @@ def _list(block: str, key: str) -> set[str]:
 
 
 @pytest.mark.parametrize("compose", sorted(COMPOSES))
-@pytest.mark.parametrize("service", ["agents", "rag_service"])
-def test_no_platform_openai_key(compose, service):
-    block = _services(COMPOSES[compose])[service]
+def test_no_platform_openai_key(compose):
+    block = _services(COMPOSES[compose])["agents"]
     assert "INTERNAL_SERVICE_SECRET" in block  # the block was really found
     assert not _env_names(block) & MODEL_KEY_ENV
     assert "openai_api_key" not in _list(block, "secrets")

@@ -1801,10 +1801,10 @@ class ProxySettings(BaseSettings):
     # edge proxy", so the forwarded client IP can be trusted. Never a service
     # credential: nginx and the UI container hold it.
     secret: SecretStr = Field(default_factory=lambda: SecretStr(""))
-    # The credential between services (dialogue_bridge, agents, rag_service, the
+    # The credential between services (dialogue_bridge, agents, the
     # sandbox runner), in the same header. The UI never holds it, so a browser
     # request can never pass as a service, and a compromised UI container
-    # cannot call the agents, rag_service or /v1/internal/*.
+    # cannot call the agents or /v1/internal/*.
     internal_secret: SecretStr = Field(default_factory=lambda: SecretStr(""))
 
     @field_validator("secret", mode="before")

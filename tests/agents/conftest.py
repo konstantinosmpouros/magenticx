@@ -70,7 +70,7 @@ def _load_agents_service(monkeypatch):
         stale = sys.modules.get(name)
         if stale is not None and stale not in _STALE_MODEL_STATE:
             _STALE_MODEL_STATE.append(stale)
-    _purge_modules_under_paths(ROOT / "magenticx" / "dialogue_bridge", ROOT / "magenticx" / "rag_service", ROOT / "magenticx" / "agents")
+    _purge_modules_under_paths(ROOT / "magenticx" / "dialogue_bridge", ROOT / "magenticx" / "agents")
 
     monkeypatch.syspath_prepend(str(SERVICE_ROOT))
 
@@ -240,8 +240,8 @@ def _reset_service_caches() -> None:
 def _service_is_live(service: SimpleNamespace) -> bool:
     """Whether the cached modules are still the ones an `import` would resolve to.
 
-    `tests/rag_service/conftest.py` purges `magenticx/agents` out of `sys.modules` when
-    it loads its own service, so a full-tree local run can evict what we cached.
+    A suite that loads another service in the same run may purge `magenticx/agents` out
+    of `sys.modules`, evicting what we cached.
     Anything imported lazily afterwards would then bind a *second* copy of
     `core.settings`, leaving us to snapshot a settings object that the code under
     test no longer reads. Detect the eviction and reload rather than silently

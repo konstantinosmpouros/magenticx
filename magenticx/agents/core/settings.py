@@ -211,7 +211,7 @@ class ProxySettings(BaseSettings):
     trusted_proxy_header_name: str = Field(
         "X-Internal-Proxy-Secret", validation_alias="TRUSTED_PROXY_HEADER_NAME"
     )
-    # The credential between services (dialogue_bridge, agents, rag_service, the
+    # The credential between services (dialogue_bridge, agents, the
     # sandbox runner), sent in the header above. The UI's nginx never holds it:
     # it has TRUSTED_PROXY_SECRET, which only the bridge reads.
     internal_service_secret: SecretStr = Field(default_factory=lambda: SecretStr(""))

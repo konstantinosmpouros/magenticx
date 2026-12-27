@@ -42,7 +42,7 @@ The BFF. The browser talks **only** to the bridge (via nginx). It owns:
 4. **Capability proxying** — agent catalog cache, tool catalog, skills, memories, dictation/TTS/voice mode's audio calls, title/suggestion generation.
 5. **Browser-facing safety** — CSRF, CORS, rate limiting, proxy-aware client IP.
 
-It does **not** run agent logic, retrieval, or SQL — those are the agents/rag services.
+It does **not** run agent logic, retrieval, or SQL — that is the agents service.
 
 ```mermaid
 flowchart LR
@@ -85,7 +85,7 @@ magenticx/dialogue_bridge/
 │   │   ├── mcp_egress.py       the one httpx client for MCP + MCP-OAuth calls: the mcp_gateway proxy, https/443, no redirects (plan 46)
 │   │   └── tls.py              httpx verify=/cert= mTLS helpers
 │   ├── vendors/                every cloud / IdP vendor, one interface per capability (plan 55); SDKs imported only here
-│   │   ├── keys/               KMS_BACKEND oci|azure|file: unwrap of *_WRAPPED keys, data keys (same copy in agents, rag)
+│   │   ├── keys/               KMS_BACKEND oci|azure|file: unwrap of *_WRAPPED keys, data keys (same copy in agents)
 │   │   ├── signing/            SESSION_SIGNING_BACKEND oci|azure|file: OciSigner, AzureKeyVaultSigner, FileSigner
 │   │   ├── push/               the phone's push service: PushSender, FcmSender (plain HTTPS, no SDK)
 │   │   └── identity/           IDENTITY_PROVIDERS (one or several: entra, oidc, named OIDC ids): AuthIdentity, EntraProvider (MSAL), OidcProvider
@@ -669,7 +669,7 @@ Queue-based structured logging (mirrors the agents service): a non-blocking `Que
 
 ## 20. Deployment
 
-- **Dockerfile** — `python:3.12-slim`, installs deps, copies app, uvicorn on **8002**. Runs as `1000:1000`; TLS is a prod-only compose override (`entrypoint-tls.sh`, like agents and rag_service; `REQUIRE_TLS`/`REQUIRE_MTLS` fail-closed). Every secret is read through its `*_FILE` env — no secret-to-env shim. Local compose runs plain uvicorn (HTTP).
+- **Dockerfile** — `python:3.12-slim`, installs deps, copies app, uvicorn on **8002**. Runs as `1000:1000`; TLS is a prod-only compose override (`entrypoint-tls.sh`, like agents; `REQUIRE_TLS`/`REQUIRE_MTLS` fail-closed). Every secret is read through its `*_FILE` env — no secret-to-env shim. Local compose runs plain uvicorn (HTTP).
 - **Dependencies (plan 46)** — `mcp==1.30.0` (the connection test's MCP client SDK, same pin as the agents), `httpx==0.28.1` (from 0.27.0; mcp 1.30 needs it), `idna==3.20` (IDNA host normalisation in the URL rules).
 - **Compose** — depends on `agents`, `chat_postgres`, `redis`; on the `backend`/`frontend` networks (+ `bridge_egress` on Dennis for Entra and KMS, + `mcp_net` for the `mcp_gateway` proxy, plan 46); env adds `USER_SECRETS_KMS_KEY_ID` / `USER_SECRETS_KMS_KEY_VERSION` and `MCP_GATEWAY_URL=http://mcp_gateway:4750`; env includes `DATABASE_URL`, `SESSION_TOKEN_SECRET`, `TRUSTED_PROXY_SECRET`, `INTERNAL_SERVICE_SECRET`, `REDIS_URL`(+password), the `ENTRA_*` sign-in config, and the session-signing config (`SESSION_SIGNING_*`: `file` backend locally with a mounted dev key).
 - **Postgres image must be `pgvector/pgvector:pg16`** (migration 0010 needs the `vector` extension). Migrations run automatically on startup (`alembic upgrade head` in the lifespan).

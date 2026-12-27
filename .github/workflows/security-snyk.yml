@@ -81,16 +81,12 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r magenticx/agents/requirements.txt
           pip install -r magenticx/dialogue_bridge/requirements.txt
-          pip install -r magenticx/rag_service/requirements.txt
 
       - name: Snyk monitor - agents requirements
         run: snyk monitor --file=magenticx/agents/requirements.txt --package-manager=pip --project-name=agents
 
       - name: Snyk monitor - dialogue_bridge requirements
         run: snyk monitor --file=magenticx/dialogue_bridge/requirements.txt --package-manager=pip --project-name=dialogue_bridge
-
-      - name: Snyk monitor - rag_service requirements
-        run: snyk monitor --file=magenticx/rag_service/requirements.txt --package-manager=pip --project-name=rag_service
 
 
       # ---------- IaC ----------
@@ -106,9 +102,6 @@ jobs:
       - name: Build dialogue_bridge image
         run: docker build -t magenticx/dialogue_bridge:ci -f magenticx/dialogue_bridge/Dockerfile magenticx/dialogue_bridge
 
-      - name: Build rag_service image
-        run: docker build -t magenticx/rag_service:ci -f magenticx/rag_service/Dockerfile magenticx/rag_service
-
       - name: Build agentic_ui image
         run: docker build -t magenticx/agentic_ui:ci -f magenticx/agentic_ui/Dockerfile magenticx/agentic_ui
 
@@ -117,9 +110,6 @@ jobs:
 
       - name: Snyk container monitor - dialogue_bridge
         run: snyk container monitor magenticx/dialogue_bridge:ci --file=magenticx/dialogue_bridge/Dockerfile
-
-      - name: Snyk container monitor - rag_service
-        run: snyk container monitor magenticx/rag_service:ci --file=magenticx/rag_service/Dockerfile
 
       - name: Snyk container monitor - agentic_ui
         run: snyk container monitor magenticx/agentic_ui:ci --file=magenticx/agentic_ui/Dockerfile

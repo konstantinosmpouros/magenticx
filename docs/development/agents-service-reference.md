@@ -70,7 +70,7 @@ magenticx/agents/
 │   ├── logging/                structured logging package
 │   ├── security/               internal_trust.py (caller secret, client IP, internal headers), tls.py (outbound mTLS
 │   │                           SSLContext), mcp_egress.py (the client through the mcp_gateway proxy: https/443, no redirects)
-│   └── vendors/keys/           boot unwrap of the KMS-wrapped keys (oci | azure | file); identical in the three services
+│   └── vendors/keys/           boot unwrap of the KMS-wrapped keys (oci | azure | file); identical in the bridge
 ├── harness/                    re-exports nothing: import from the owning subpackage
 │   ├── abstractions/           ★ what an agent IS
 │   │   ├── base_agent.py       BaseAgent: identity, config validation, tool selection, manifest, streaming, error encoding
@@ -176,7 +176,7 @@ Shared config: `SettingsConfigDict(env_file=".env", extra="ignore", case_sensiti
 Settings groups (env alias → default; the full per-variable reference is [configuration](../architecture/configuration.md)):
 
 - **AppSettings** — `LOG_SERVICE_NAME`→`agents`, `APP_ENV`/`ENV`→`development`, `APP_VERSION`/`IMAGE_TAG`→`unknown`.
-- **No model key.** There is no platform provider key: every model call (chat, side, voice, `/embed`) runs on the caller's key from `X-Provider-Credentials`. Nothing here calls rag_service.
+- **No model key.** There is no platform provider key: every model call (chat, side, voice, `/embed`) runs on the caller's key from `X-Provider-Credentials`.
 - **McpSettings** — `MCP_GATEWAY_URL`→`""` (the `mcp_gateway` egress proxy, `http://mcp_gateway:4750` in both composes; **empty = MCP off**, no MCP connection at all), `MCP_CONNECT_TIMEOUT_SECONDS`→10 (0 < x ≤ 120; per server session: connect + MCP handshake + tool listing), `MCP_READ_TIMEOUT_SECONDS`→300 (0 < x ≤ 1800; one MCP response or SSE event). Property `enabled` (`bool(mcp_gateway_url.strip())`, the one "is MCP on" check). There are no MCP server URLs or platform MCP keys here: every server and its credentials come from the run's access bundle (§11).
 - **TlsSettings** — `INTERNAL_CA_CERT_PATH` (str), `INTERNAL_CLIENT_CERT_PATH`/`INTERNAL_CLIENT_KEY_PATH` (**SecretStr** — paths hidden from repr).
 - **CheckpointerSettings** — `AGENT_RUNTIME_DATABASE_URL`→`postgresql://admin:admin@chat_postgres:5432/agent_runtime` (**raw psycopg conninfo**, NOT `+asyncpg`), pool min/max/idle/timeout (2/20/300/30.0), `AGENT_RUNTIME_SETUP_ON_STARTUP`→True, `LANGGRAPH_STRICT_MSGPACK`→True (CVE-2025-64439 mitigation — leave on), `aes_key` (SecretStr, empty=off; validator `_load_aes_key`: `LANGGRAPH_AES_KEY_WRAPPED` via `unwrap.unwrap_secret` → `LANGGRAPH_AES_KEY_FILE` → `LANGGRAPH_AES_KEY`). Validator `_inject_password_and_tls` splices a file-backed password into a password-less URL and appends `sslmode=verify-full&sslrootcert=<ca>` when `INTERNAL_CA_CERT_PATH` set.
@@ -635,7 +635,6 @@ Structured, async, per-request-context logging.
 
 ## 19. Integration points
 
-- **agents → rag_service** — none.
 - **agents → dialogue_bridge** (reverse) — the `search_past_conversations` tool POSTs to `/v1/internal/memory/search` (pooled mTLS + proxy header, §18); also the bridge calls `POST /embed` with the user's embedding model and key (it builds no model itself).
 - **agents → dialogue_bridge** (reverse, plan 46) — `POST /v1/internal/credentials` `{user_id, task_id | workflow_run_id}` → `{mcp_access}` for a live background task or workflow run of that user (404 otherwise).
 - **agents → remote MCP servers** — only through `mcp_gateway` (`MCP_GATEWAY_URL`), one session per server per run.
@@ -679,7 +678,7 @@ The fields are not repeated here: every request and response model, with its bou
 
 **To stand up a replica:**
 1. Copy the whole `magenticx/agents/` tree.
-2. Provision `INTERNAL_SERVICE_SECRET` (mandatory — won't boot without it; same value as the bridge, rag_service and the sandbox runner), `AGENT_RUNTIME_DATABASE_URL` (a reachable Postgres with an existing `agent_runtime` DB owned by the connecting role — the service creates tables, not the DB; `setup` does that in this stack), and `MCP_GATEWAY_URL` if you keep MCP (MCP is off when `MCP_GATEWAY_URL` is unset; run the `mcp_gateway` proxy with it).
+2. Provision `INTERNAL_SERVICE_SECRET` (mandatory — won't boot without it; same value as the bridge and the sandbox runner), `AGENT_RUNTIME_DATABASE_URL` (a reachable Postgres with an existing `agent_runtime` DB owned by the connecting role — the service creates tables, not the DB; `setup` does that in this stack), and `MCP_GATEWAY_URL` if you keep MCP (MCP is off when `MCP_GATEWAY_URL` is unset; run the `mcp_gateway` proxy with it).
 3. Model keys are not configuration: each request brings its own in `X-Provider-Credentials` (the bridge's plan 47 provider store); the service boots with no model key.
 4. For a fresh agent: subclass `LangGraphAgent`/`DeepAgent`, set identity attrs, re-export from the package `__init__.py`, restart.
 5. Keep `LANGGRAPH_STRICT_MSGPACK=true`.

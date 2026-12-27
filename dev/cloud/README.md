@@ -122,7 +122,7 @@ the same one people sign in with: no separate dev copies.
    ```bash
    docker-compose -p magenticx --env-file magenticx/.env --env-file dev/cloud/.local/azure.env \
      -f magenticx/docker-compose.yaml -f dev/cloud/docker-compose.azure-kv.yaml \
-     up -d --no-deps rag_service agents dialogue_bridge
+     up -d --no-deps agents dialogue_bridge
    ```
 
    Both `--env-file` flags are needed: the second adds the vault-wrapped boot keys,

@@ -4,7 +4,7 @@
 #
 #   docker-compose -p magenticx --env-file magenticx/.env --env-file dev/cloud/.local/azure.env \
 #     -f magenticx/docker-compose.yaml -f dev/cloud/docker-compose.azure-kv.yaml \
-#     up -d --no-deps rag_service agents dialogue_bridge
+#     up -d --no-deps agents dialogue_bridge
 #
 # The second --env-file brings the AZURE_*_WRAPPED values. They cannot come
 # through env_file: the base compose sets the same names from magenticx/.env (the
@@ -19,15 +19,11 @@ x-azure-kv: &azure-kv
   AZURE_TENANT_ID: ${ENTRA_TENANT_ID:-}
   AZURE_CLIENT_ID: ${ENTRA_CLIENT_ID:-}
   AZURE_CLIENT_SECRET: ${ENTRA_CLIENT_SECRET:-}
-  # The one key all three services share.
+  # The one key both services share.
   LOG_REDACTION_SECRET_KMS_KEY_ID: ${AZURE_LOG_REDACTION_KEY_ID:-}
   LOG_REDACTION_SECRET_WRAPPED: ${AZURE_LOG_REDACTION_SECRET_WRAPPED:?run dev/cloud/azure_kv.py and pass its azure.env with --env-file}
 
 services:
-  rag_service:
-    environment:
-      <<: *azure-kv
-
   agents:
     environment:
       <<: *azure-kv

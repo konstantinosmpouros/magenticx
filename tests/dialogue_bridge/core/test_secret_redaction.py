@@ -6,7 +6,7 @@ header, an MCP custom header value, mcp.json ``variables``) are redacted
 whatever their value, and credentials recognised by their shape (``sk-…``,
 ``sk-ant-…``, ``AIza…``, ``ghp_…``, ``github_pat_…``, ``xox…-``, ``tvly-…``,
 ``Bearer …``) are masked inside any logged string. The same cases run against
-the agents and rag services' copies of the module.
+the agents service's copy of the module.
 """
 from __future__ import annotations
 

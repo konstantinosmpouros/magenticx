@@ -81,7 +81,6 @@ jobs:
             tests/requirements.txt
             magenticx/dialogue_bridge/requirements.txt
             magenticx/agents/requirements.txt
-            magenticx/rag_service/requirements.txt
 
       - name: Set up Node
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
@@ -114,16 +113,6 @@ jobs:
           .venv/agents/bin/python -m pytest tests/agents \
             --cov=magenticx/agents --cov-report=term-missing \
             --cov-report=xml:coverage-agents.xml
-
-      - name: rag_service — install + test
-        if: ${{ !cancelled() }}
-        run: |
-          python -m venv .venv/rag_service
-          .venv/rag_service/bin/python -m pip install --upgrade pip
-          .venv/rag_service/bin/python -m pip install -r tests/requirements.txt -r magenticx/rag_service/requirements.txt
-          .venv/rag_service/bin/python -m pytest tests/rag_service \
-            --cov=magenticx/rag_service --cov-report=term-missing \
-            --cov-report=xml:coverage-rag_service.xml
 
       - name: agentic_ui — install
         id: ui_install
@@ -206,10 +195,6 @@ jobs:
         if: steps.release.outputs.images == 'true'
         run: bash .github/scripts/release_image.sh agents
 
-      - name: rag_service — build, scan, push image
-        if: steps.release.outputs.images == 'true'
-        run: bash .github/scripts/release_image.sh rag_service
-
       - name: agentic_ui — build, scan, push image
         if: steps.release.outputs.images == 'true'
         run: bash .github/scripts/release_image.sh agentic_ui
@@ -230,7 +215,7 @@ jobs:
         run: |
           anon=$(mktemp -d)
           failed=0
-          for svc in dialogue_bridge agents rag_service agentic_ui mcp_gateway setup; do
+          for svc in dialogue_bridge agents agentic_ui mcp_gateway setup; do
             image=$(grep -oE "ghcr\.io/[^/]+/magenticx_$svc:v[0-9]+\.[0-9]+\.[0-9]+" "$COMPOSE_FILE")
             if out=$(DOCKER_CONFIG="$anon" docker manifest inspect "$image" 2>&1); then
               echo "::error::$image can be pulled WITHOUT credentials — it is PUBLIC. Make it private: github.com/users/$GITHUB_REPOSITORY_OWNER/packages/container/magenticx_$svc/settings → Danger Zone → Change visibility."

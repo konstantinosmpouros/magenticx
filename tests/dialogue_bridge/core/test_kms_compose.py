@@ -1,8 +1,7 @@
 """Plan 48: the Dennis compose must keep every encryption key behind OCI KMS.
 
-Settings can't refuse the dev file backend by environment in agents and
-rag_service (``APP_ENV`` is unset there in production), so the compose itself is
-the guard: every service that unwraps a key pins ``KMS_BACKEND=oci``, names the
+Settings can't refuse the dev file backend by environment in agents (``APP_ENV``
+is unset there in production), so the compose itself is the guard: every service that unwraps a key pins ``KMS_BACKEND=oci``, names the
 KMS key for each wrapped value, and mounts only its own principal's API key.
 """
 from __future__ import annotations
@@ -19,9 +18,8 @@ COMPOSE = REPO_ROOT / "magenticx" / "docker-compose-denis.yaml"
 SERVICES = {
     "dialogue_bridge": ("oci_signer_key", ("SESSION_TOKEN_SECRET", "LOG_REDACTION_SECRET")),
     "agents": ("agents_oci_key", ("ASYNC_TASKS_LAUNCH_SECRET", "LOG_REDACTION_SECRET", "LANGGRAPH_AES_KEY")),
-    "rag_service": ("rag_oci_key", ("LOG_REDACTION_SECRET",)),
 }
-ALL_OCI_KEYS = {"oci_signer_key", "agents_oci_key", "rag_oci_key"}
+ALL_OCI_KEYS = {"oci_signer_key", "agents_oci_key"}
 
 
 def _services() -> dict[str, str]:

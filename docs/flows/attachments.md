@@ -353,16 +353,11 @@ When a recipient forks from a share (`/continue`), the base64 data is decoded an
 
 ---
 
-## Phase 6 — RAG and Attachments
+## Phase 6 — No Retrieval Index
 
-Attachments are **not indexed for retrieval**. Uploading a PDF or Excel file does not add its content to ChromaDB or make it queryable via the RAG endpoints. The `rag_service` has no knowledge of the `attachments` or `blobs` tables.
+Attachments are **not indexed for retrieval**: there is no document index or vector store of uploads today.
 
-The RAG system operates on two separate data sources:
-
-- ChromaDB collections populated out-of-band (not from user uploads)
-- Excel workbooks loaded from the `rag_service/data/` directory at startup
-
-Attachments still reach **deep agents** out-of-band of RAG — as read-only files in the agent's `/conversation/input/` (served from `chat_db`) and (for images) inline base64 in the message — never through ChromaDB. See Phase 7 below. Automatic file-to-text extraction / chunking into the vector store is not performed.
+Attachments reach **deep agents** directly — as read-only files in the agent's `/conversation/input/` (served from `chat_db`) and (for images) inline base64 in the message. See Phase 7 below.
 
 ---
 

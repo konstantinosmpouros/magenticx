@@ -1,6 +1,6 @@
-# Retrieval and Tools
+# MCP Tools and Tool Events
 
-The platform exposes two kinds of external capability to agents: **retrieval** (semantic search over a vector store and SQL queries over uploaded spreadsheets) and **tools** (arbitrary actions provided by MCP servers). Both are accessed through the same request path — the agent is loaded, MCP tools are attached, and the agent decides at runtime which tools to call. MCP is part of the core stack, but never required: each run opens one MCP session per server it may use — the remote servers the user added to their own registry (plan 46): [connectors](../flows/connectors.md) they signed in to, other catalogue picks and custom servers; there are no built-in servers — every one through the `mcp_gateway` egress proxy; with `MCP_GATEWAY_URL` empty no MCP connection is made at all, and a server that can't be reached costs only its own tools. The per-user side (registry, OAuth, the run's MCP access bundle) is in [mcp-servers.md](../flows/mcp-servers.md). The RAG service is a separate FastAPI process behind an internal endpoint; it never talks to the dialogue bridge directly. **Nothing calls it today;** the RAG is rebuilt in a future plan. Its embeddings run on the caller's own OpenAI key (Phase 3).
+Agents reach the outside world through **tools** served by MCP servers: the agent is loaded, MCP tools are attached, and the agent decides at runtime which tools to call. There is no document retrieval today: `rag_service` and Chroma were removed on 2026-12-27, and knowledge bases that users build and attach to agents are a future service. MCP is part of the core stack, but never required: each run opens one MCP session per server it may use — the remote servers the user added to their own registry (plan 46): [connectors](../flows/connectors.md) they signed in to, other catalogue picks and custom servers; there are no built-in servers — every one through the `mcp_gateway` egress proxy; with `MCP_GATEWAY_URL` empty no MCP connection is made at all, and a server that can't be reached costs only its own tools. The per-user side (registry, OAuth, the run's MCP access bundle) is in [mcp-servers.md](../flows/mcp-servers.md).
 
 ---
 
@@ -12,19 +12,13 @@ flowchart LR
     Agents["agents<br/>(:8003)"]
     GW["mcp_gateway<br/>egress proxy (:4750)"]
     MCP["remote MCP servers<br/>the user's: catalogue vendor or custom"]
-    RAG["rag_service<br/>(:8001)"]
-    Chroma["ChromaDB<br/>(:8000)"]
-    Duck["DuckDB<br/>(in-memory)"]
 
     Bridge -->|"POST /agents/{slug}/stream<br/>{messages, config, mcp_access}"| Agents
     Agents -.->|"one MCP session per server<br/>(HTTP CONNECT, TLS end to end)"| GW
     GW -.->|"public internet, port 443"| MCP
-    Agents -.->|"no caller today<br/>POST /retrieve/{collection}<br/>POST /excel/{table}/query/sql"| RAG
-    RAG --> Chroma
-    RAG --> Duck
 ```
 
-All calls between the stack's services carry an `X-Internal-Proxy-Secret` header validated by a `require_internal_caller()` dependency. Agents and the RAG service are never reachable from the public internet. MCP servers are always remote (public HTTPS on port 443): `mcp_gateway` refuses every non-public destination, so no MCP server can reach `rag_service` or anything else inside the stack.
+All calls between the stack's services carry an `X-Internal-Proxy-Secret` header validated by a `require_internal_caller()` dependency. The agents service is never reachable from the public internet. MCP servers are always remote (public HTTPS on port 443): `mcp_gateway` refuses every non-public destination, so no MCP server can reach anything inside the stack.
 
 ---
 
@@ -36,9 +30,6 @@ sequenceDiagram
     participant Bridge as dialogue_bridge
     participant Agents as agents service
     participant MCP as MCP servers (via mcp_gateway)
-    participant RAG as rag_service
-    participant Chroma as ChromaDB
-    participant Duck as DuckDB
 
     Browser->>Bridge: POST /v1/inference/runs/{user_id}/start {mode}
     Bridge-->>Browser: detail + summary + run + assistant placeholder
@@ -57,14 +48,9 @@ sequenceDiagram
     Agents-->>Bridge: ToolCallArgsEvent (SSE)
     Agents-->>Bridge: ToolCallEndEvent (SSE)
 
-    alt an MCP tool
+    opt an MCP tool
         Agents->>MCP: tools/call {name, args} on that server's session
         MCP-->>Agents: tool result
-    else a retrieval node (no agent has one today)
-        Agents->>RAG: POST /retrieve/{collection} or /excel/{table}/query/sql
-        RAG->>Chroma: vector similarity search (or DuckDB query)
-        Chroma-->>RAG: matching documents
-        RAG-->>Agents: {documents:[...]} or {data:[...]}
     end
 
     Agents-->>Bridge: ToolCallResultEvent (SSE)
@@ -145,91 +131,11 @@ The config structure the bridge sends carries no `tools` key (the MCP access bun
 }
 ```
 
-**LangGraph agents are unaffected.** A LangGraph agent's retrieval would be a graph **node** that calls `rag_service` over HTTP (Phase 3), never a bound tool, so it has no attachable tool set. None ships today.
+**LangGraph agents are unaffected.** A LangGraph agent works through graph **nodes**, never bound tools, so it has no attachable tool set. None ships today.
 
 ---
 
-## Phase 3 — Vector Retrieval (Chroma + OpenAI Embeddings)
-
-The RAG service exposes `POST /retrieve/{collection_name}` on the internal hop (MCP servers are remote and cannot reach it); no caller uses it today. The collection name maps to a Chroma collection pre-populated with embedded documents. There is no `OPENAI_API_KEY` setting and no import-time client: each request builds `OpenAIEmbeddings(model='text-embedding-3-large')` from the caller's `openai` key in `X-Provider-Credentials` (plan 47), and without it the route answers `428 provider_key_missing`. rag_service boots with no key; `/excel/*` needs none.
-
-```mermaid
-flowchart TD
-    A["POST /retrieve/{collection_name}"] --> B["require_internal_caller()"]
-    B --> K{"openai key in<br/>X-Provider-Credentials?"}
-    K -->|No| L["428 provider_key_missing"]
-    K -->|Yes| D["OpenAIEmbeddings(model='text-embedding-3-large', the caller's key), per request"]
-    D --> C["chromadb.HttpClient() + langchain_chroma.Chroma"]
-    C --> E
-    E["retriever.ainvoke(query, k=request.k)"]
-    E --> F{Results?}
-    F -->|None| G["404 Not Found"]
-    F -->|Some| H["Return documents list"]
-```
-
-**Request shape:**
-
-```json
-{ "query": "search text", "k": 10 }
-```
-
-**Response shape:**
-
-```json
-{
-  "query": "search text",
-  "k": 10,
-  "documents": [
-    { "content": "matched chunk text", "metadata": { "source": "...", ... } }
-  ]
-}
-```
-
-Errors from the Chroma HTTP client are caught and returned as `503 SERVICE_UNAVAILABLE` — the upstream is treated as a dependency that may be temporarily unavailable.
-
----
-
-## Phase 4 — Structured Data Queries (DuckDB)
-
-On startup the RAG service scans the `data/` directory for Excel files (`.xlsx`, `.xls`, `.xlsm`). Each file is loaded into an in-memory DuckDB instance via pandas `read_excel`. The table name is derived by lowercasing the filename and replacing non-word characters with underscores (e.g., `"Sales Report Q1.xlsx"` → `"sales_report_q1"`).
-
-Two endpoints serve structured data:
-
-**`GET /excel/{table}/schema`** — returns column names and DuckDB type strings. Used by agents to discover the shape of available data before writing queries.
-
-**`POST /excel/{table}/query/sql`** — executes an agent-supplied SQL query:
-
-```mermaid
-flowchart TD
-    A["POST /excel/{table}/query/sql"] --> B["require_internal_caller()"]
-    B --> C["_validate_read_only_sql(sql)<br/>_validate_sql_references_table(sql, table)"]
-    C --> D{Validation}
-    D -->|Multiple statements| E["400 — contains semicolons"]
-    D -->|Not SELECT/WITH| E
-    D -->|Forbidden token| E
-    D -->|Table not referenced| E
-    D -->|OK| F["db.execute(sql).fetch_df()"]
-    F --> G{Execution}
-    G -->|Exception| H["400 — sql_query_failed"]
-    G -->|Success| I["Return {row_count, data:[...]}"]
-```
-
-**SQL validation rules** (enforced in `_validate_read_only_sql`):
-
-| Check | Rejection reason |
-| --- | --- |
-| Contains a SQL comment (`--`, `/*`, `*/`) | Comment-based evasion of the forbidden-token denylist |
-| Contains `;` after stripping trailing | Multiple statements |
-| First token not `SELECT` or `WITH` | Non-read operation |
-| Contains `INSERT`, `UPDATE`, `DELETE`, `DROP`, `CREATE`, `ALTER`, `TRUNCATE`, `COPY`, `ATTACH`, `DETACH`, `PRAGMA`, `VACUUM`, `CALL`, or `EXECUTE` | Write/admin operation |
-| Contains `read_csv(_auto)`, `read_parquet`, `parquet_scan`, `read_text`, `read_blob`, `read_json(_auto)`, `glob`, `httpfs`, `install` or `load` | File, network or extension access |
-| `{table}` not referenced in query (`_validate_sql_references_table`) | Scope enforcement |
-
-The DuckDB instance is entirely in-memory — it persists only for the process lifetime. If the `data/` directory is missing or contains no loadable files, the service fails at startup. `TABLES` (a global set) is the allowlist of table names; each loaded workbook is logged (`workbook_loaded`).
-
----
-
-## Phase 5 — Tool Call Lifecycle Events
+## Phase 3 — Tool Call Lifecycle Events
 
 When an agent calls a tool, the `AGUIStreamNormalizer` translates LangGraph's raw chunk stream into a sequence of AG-UI events the UI and the dialogue bridge accumulate:
 
@@ -260,7 +166,7 @@ Deduplication is necessary because LangGraph may re-emit the same `AIMessage` ac
 
 ---
 
-## Phase 6 — Special Tool Handling
+## Phase 4 — Special Tool Handling
 
 Some tools have an event of their own instead of a tool card: `write_todos`, `present_artifact`, `render_chart`, `ask_user` and the two async-task tools ([agui-protocol.md](agui-protocol.md)). The two that shape a run most, and the interrupt:
 
@@ -301,7 +207,7 @@ The `thread_id` in `HITLInterruptEvent` is the graph's checkpointer thread. The 
 
 ---
 
-## Phase 7 — Message History Preparation
+## Phase 5 — Message History Preparation
 
 Before the dialogue bridge posts to the agents service, it serializes the conversation's message history. This includes multimodal content — images are fetched from storage, base64-encoded, and embedded as data URLs so the agent receives a self-contained payload with no external references:
 
@@ -330,7 +236,6 @@ The agents service never reads the blob tables: when an agent opens an upload un
 
 - **Tool attachment is a filter, not a lookup — and the filter source is the agent, not the request.** `attach_tools()` receives the run's MCP tools (every server of its bundle) and keeps only those in the agent's resolved set (`(agent.yaml declared ∪ enabled) − disabled`). If a declared tool matches no live tool, the mismatch is logged at WARNING (`agent_tools_missing`) and the agent runs without it — it does not error. With MCP off, the filter returns nothing and logs one INFO `agent_tools_mcp_disabled` instead.
 
-- **The DuckDB instance is per-process and in-memory.** Restarting the RAG service reloads all Excel files from disk into a fresh DuckDB instance. The workbooks load at import, before the port is bound, so no request can arrive before `TABLES` is complete.
 
 - **`write_todos` and `start_async_task` tool results are never forwarded to the client.** Their `ToolMessage` responses from LangGraph are consumed silently (`_silent_tools`, `_async_calls`). The agent graph still receives the result internally; the client only sees the `PLAN_SNAPSHOT` or `TASK_LAUNCHED` custom event.
 
@@ -338,9 +243,7 @@ The agents service never reads the blob tables: when an agent opens an upload un
 
 - **Plan snapshot deduplication uses JSON fingerprinting.** Because LangGraph may replay the same `AIMessage` across checkpointing boundaries, the normalizer compares a JSON hash of the todos list against `_last_plan`. The same plan items from two different chunks produces one `PLAN_SNAPSHOT` event. A plan with a single item changed produces a new event.
 
-- **SQL validation rejects comments outright; the DuckDB engine lock is the load-bearing control.** Comments (`--`, `/*`, `*/`) are rejected before any matching, closing the comment-splitting evasion (e.g. `read/**/_csv`) of the forbidden-token denylist. A sufficiently obfuscated query (e.g., hex-encoded string literals containing SQL keywords) could still in principle slip past the string-pattern denylist — but the DuckDB instance is configured `enable_external_access=false` + `disabled_filesystems` + `lock_configuration`, so even a bypassed query cannot reach the filesystem or escape the in-memory read-only Excel copies. No persistent writes are possible.
 
-- **`/retrieve` embeds on the caller's OpenAI key, per request.** The RAG service holds no model key; a caller must send its `openai` key in `X-Provider-Credentials` (`428 provider_key_missing` otherwise). The collections were embedded with `text-embedding-3-large`, so the query must use the same model.
 
 - **The bridge parses agent SSE into detached run state.** `InferenceRunManager` consumes upstream AG-UI frames, updates an in-memory accumulator, and appends each parsed event to the per-run Redis stream (`inference:run:{message_id}:events`). Browser observers connect over Server-Sent Events and replay from that stream. Encoding or framing errors now fail the run instead of being forwarded as opaque bytes.
 
@@ -350,14 +253,6 @@ The agents service never reads the blob tables: when an agent opens an upload un
 
 | Concept | File | What to look for |
 | --- | --- | --- |
-| RAG service entry & endpoints | [magenticx/rag_service/main.py](../../magenticx/rag_service/main.py) | `retrieve`, `get_schema`, `query_sql` route handlers |
-| Vector retrieval | [magenticx/rag_service/main.py](../../magenticx/rag_service/main.py) | `POST /retrieve/{collection_name}` handler |
-| Chroma configuration | [magenticx/rag_service/core/clients/chroma.py](../../magenticx/rag_service/core/clients/chroma.py) | `chroma_settings` |
-| OpenAI embeddings client | [magenticx/rag_service/core/clients/openai.py](../../magenticx/rag_service/core/clients/openai.py) | per-request `OpenAIEmbeddings` from the caller's `X-Provider-Credentials` |
-| DuckDB ingestion | [magenticx/rag_service/core/database/duck_db.py](../../magenticx/rag_service/core/database/duck_db.py) | `db`, `TABLES`, Excel loading loop |
-| SQL validation | [magenticx/rag_service/main.py](../../magenticx/rag_service/main.py) | `_validate_read_only_sql()`, `_validate_sql_references_table()` |
-| RAG service settings | [magenticx/rag_service/core/settings.py](../../magenticx/rag_service/core/settings.py) | `RagSettings` (Chroma host/port), `ProxySettings` |
-| RAG error handling | [magenticx/rag_service/core/error_handling.py](../../magenticx/rag_service/core/error_handling.py) | `RagOperationErrorHandler`, `RagServiceExceptionHandler` (registered in `core/logging/exception_handlers.py`) |
 | MCP tool keys | [magenticx/agents/utils/mcp_tools.py](../../magenticx/agents/utils/mcp_tools.py) | `build_tool_cache_key()`, `get_tool_cache_key()` |
 | MCP sessions per run | [magenticx/agents/utils/mcp_sessions.py](../../magenticx/agents/utils/mcp_sessions.py) | `open_mcp_sessions()`, `resolve_servers()`, `build_run_tools()` |
 | MCP egress client (proxy, 443, no redirects) | [magenticx/agents/core/security/mcp_egress.py](../../magenticx/agents/core/security/mcp_egress.py) | `mcp_http_client()`, `check_mcp_url()` |

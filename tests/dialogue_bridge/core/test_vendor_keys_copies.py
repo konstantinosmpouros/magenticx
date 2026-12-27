@@ -1,16 +1,16 @@
-"""The three services carry the same ``core/vendors/keys`` package, byte for byte.
+"""Both services carry the same ``core/vendors/keys`` package, byte for byte.
 
-dialogue_bridge, agents and rag_service each ship their own image, so the key
-package is copied rather than shared. A ciphertext wrapped by one service must
-open in another (the redaction key is shared by all three), and a fix to one
-backend must reach all of them: any drift fails here.
+dialogue_bridge and agents each ship their own image, so the key package is
+copied rather than shared. A ciphertext wrapped by one service must open in the
+other (they share the redaction key), and a fix to one backend must reach both:
+any drift fails here.
 """
 from __future__ import annotations
 
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-SERVICES = ("dialogue_bridge", "agents", "rag_service")
+SERVICES = ("dialogue_bridge", "agents")
 
 
 def _package(service: str) -> dict[str, bytes]:

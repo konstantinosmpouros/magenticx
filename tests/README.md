@@ -7,7 +7,6 @@ Current structure:
 - `tests/dialogue_bridge`: one folder per bridge domain (`account`, `agents`, `conversations`, `documents`, `inference`, `automation`, `core`); `core` also pins the compose files
 - `tests/integration`: multi-route bridge flows, run with the bridge suite
 - `tests/agents`
-- `tests/rag_service`
 - `tests/agentic_ui`: Vitest suites plus static contract tests in pytest ([README](agentic_ui/README.md))
 
 Why this layout:
@@ -25,7 +24,7 @@ python -m venv .venv/dialogue_bridge
 .venv/dialogue_bridge/bin/python -m pip install -r tests/requirements.txt -r magenticx/dialogue_bridge/requirements.txt
 ```
 
-The same for `agents` and `rag_service`.
+The same for `agents`.
 
 ## Run
 
@@ -34,7 +33,6 @@ From the repository root, each suite with its own environment:
 ```bash
 .venv/dialogue_bridge/bin/python -m pytest tests/dialogue_bridge tests/integration -q
 .venv/agents/bin/python -m pytest tests/agents -q
-.venv/rag_service/bin/python -m pytest tests/rag_service -q
 ```
 
 A single file:

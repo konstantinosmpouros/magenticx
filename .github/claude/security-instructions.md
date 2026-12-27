@@ -185,19 +185,18 @@ Your final reply must contain the markdown report written to `security-report.md
 
 ## System Context
 
-mAgenticX is a multi-service platform with a browser UI, an authenticated backend-for-frontend, an agent runtime, retrieval services, and an MCP tool gateway.
+mAgenticX is a multi-service platform with a browser UI, an authenticated backend-for-frontend, an agent runtime, and an MCP egress proxy.
 
 High-level communication:
 
 1. Browser -> `agentic_ui`
 2. `agentic_ui` / nginx -> `dialogue_bridge`
 3. `dialogue_bridge` -> Vault, Postgres, `agents`
-4. `agents` -> `rag_service`, `mcp_gateway`, model providers
-5. `rag_service` -> Chroma and DuckDB-backed local data
+4. `agents` -> Postgres, `mcp_gateway`, model providers
 
 Important context:
 
-- The browser does not directly call `agents`, `rag_service`, Chroma, or Postgres
+- The browser does not directly call `agents` or Postgres
 - Browser-facing API traffic primarily goes through `dialogue_bridge`
 - Agent output is streamed with SSE / AG-UI events
 - The repo includes cookies, tokens, CSRF, secrets, attachments, tool loading, and inter-service proxying
@@ -245,23 +244,8 @@ Key concepts:
 - Tool loading and MCP integration
 - Request context forwarded from upstream services
 - Calls to model providers
-- Retrieval and analytics calls into `rag_service`
 - Dictation and title-generation adjacent endpoints
 - Logging, redaction, and event emission
-
-### `magenticx/rag_service`
-
-Description:
-
-- Retrieval and tabular analytics backend
-
-Key concepts:
-
-- Chroma retrieval
-- DuckDB access over Excel-backed local data
-- SQL execution paths
-- Returned schemas, records, and data access behavior
-- Service-to-service calls from `agents`
 
 ### `magenticx/mcp_gateway`
 

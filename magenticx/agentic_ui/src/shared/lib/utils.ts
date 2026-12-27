@@ -131,7 +131,7 @@ export function withSessionRequest(
     const csrf = getCsrfToken();
     if (csrf) headers.set("X-CSRF-Token", csrf);
   }
-  // Correlation id for end-to-end tracing (UI → bridge → agents → rag). The
+  // Correlation id for end-to-end tracing (UI → bridge → agents). The
   // backend re-validates and regenerates if missing/malformed, so this is
   // best-effort origination, never trusted as-is.
   if (!headers.has("X-Request-ID")) {

@@ -17,7 +17,6 @@ whichever servers the gateway currently has open, owned by nothing here.
 | 2 | **`agent_runtime`** (Postgres) | Same instance, **different database** | LangGraph checkpoints — the agent's own memory of a thread — and every conversation's files (plan 36) |
 | 3 | **Agents volume** | `magenticx_data:/var/magenticx` | Agent definitions, skills, per-agent memory, tool prefs (conversation files moved to `agent_runtime`, plan 36) |
 | 4 | **Redis** | `redis` | Run event log (durable-ish), skill caches, logout denylist |
-| 5 | **Vectorstore** | `vectorstore` volume (Chroma) | RAG corpora — unrelated to a conversation's own state |
 
 Stores 1 and 3 are the two that hold user-created content. **Neither is a
 backup of the other**, and §6 is the list of things that live in exactly one.

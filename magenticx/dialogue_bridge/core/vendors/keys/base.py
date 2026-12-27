@@ -15,7 +15,7 @@ call binds ``associated_data(purpose)``, so a wrapped blob copied to another
 purpose fails to unwrap. The AAD never carries a user, session or device id:
 those must not reach a vendor. Per-item binding stays in the caller's own AEAD.
 
-**This package is the same in every Python service** (bridge, agents, rag — no
+**This package is the same in every Python service** (bridge, agents — no
 cross-service imports), and ``tests/dialogue_bridge/core/test_vendor_keys_copies.py`` fails if
 the copies drift. It deliberately imports neither ``core.settings`` (settings
 imports it to unwrap keys, so that would be a cycle) nor ``core.logging`` (which

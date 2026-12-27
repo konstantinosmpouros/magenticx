@@ -30,14 +30,12 @@ flowchart TB
         UI["agentic_ui<br/>(served by nginx)"]
         Bridge["dialogue_bridge<br/>(FastAPI BFF)"]
         Agents["agents<br/>(LangGraph + deep agents)"]
-        RAG["rag_service<br/>(retrieval and analytics)"]
         Egress["mcp_gateway<br/>(MCP egress proxy)"]
     end
 
     subgraph Stores["Data stores"]
         PG["chat_postgres<br/>(chat_db + agent_runtime, pgvector)"]
         Redis["redis<br/>(per-run event log Streams)"]
-        Chroma["vectordb Chroma<br/>(vector collections)"]
     end
 
     subgraph Siblings["Optional sibling projects"]
@@ -63,7 +61,6 @@ flowchart TB
     Agents -->|"background-task streams"| Redis
     Bridge -->|"Persist conversations"| PG
     Agents -->|"Checkpoints, files, tasks"| PG
-    Agents -.->|"retrieval (no caller today)"| RAG
     Agents -->|"model calls, user's key"| Providers
     Agents -->|"MCP sessions per run"| Egress
     Bridge -->|"MCP tests, connector sign-in"| Egress
@@ -71,8 +68,6 @@ flowchart TB
     Egress --> CustomLLM
     Agents -.->|"execute, approved per call"| Sandbox
     Agents -.->|"traces"| Langfuse
-    RAG -->|"Vector REST"| Chroma
-    RAG -.->|"query embeddings, caller's key"| Providers
     Admin -->|"DB tooling"| PG
 ```
 
@@ -137,13 +132,11 @@ flowchart LR
     Entra["Identity providers<br/>OpenID Connect"]
     KMS["OCI KMS<br/>HSM-held keys"]
     Agents["Agents Service<br/>LangGraph + deep agents"]
-    RAG["RAG Service<br/>Chroma + DuckDB access"]
     Egress["mcp_gateway<br/>egress proxy"]
     MCP["Connectors and<br/>remote MCP servers<br/>per user"]
     Sandbox["Sandbox runner (optional)<br/>gVisor execute"]
     PG["Postgres 16 + pgvector<br/>chat_db + agent_runtime"]
     Redis["Redis 7<br/>per-run AG-UI event Streams"]
-    Chroma["Chroma<br/>vector store"]
 
     User --> UI
     UI --> Bridge
@@ -154,12 +147,10 @@ flowchart LR
     Bridge --> Agents
     Agents --> PG
     Agents --> Redis
-    Agents -.-> RAG
     Agents --> Egress
     Bridge --> Egress
     Egress --> MCP
     Agents -.-> Sandbox
-    RAG --> Chroma
 ```
 
 `mcp_gateway` is part of this stack: an egress proxy ([Smokescreen](https://github.com/stripe/smokescreen)) that is the only way out for MCP traffic, connector sign-ins included, and refuses every non-public address (locally it also allows the LAN, for a model server of your own). It runs no MCP server itself; every server is a remote one.
@@ -277,9 +268,7 @@ Representative use cases supported by the current codebase:
 | `agentic_ui` | Browser chat app and reverse proxy entrypoint | `8050` | React 18, Vite 6, nginx | [UI README](magenticx/agentic_ui/README.md) |
 | `dialogue_bridge` | Authenticated BFF (OpenID Connect sign-in, KMS-signed sessions), persistence layer, detached run manager, per-user connectors, MCP servers and provider keys | `8002` | FastAPI, SQLAlchemy, Alembic, Postgres | [Bridge README](magenticx/dialogue_bridge/README.md) |
 | `agents` | Streaming agent runtime, async sub-agents and AG-UI normalization | `8003` | FastAPI, LangGraph, deepagents, LangChain provider integrations | [Agents README](magenticx/agents/README.md) |
-| `rag_service` | Retrieval and SQL over spreadsheet-backed data, kept for a future RAG plan (no caller today) | `8001` (internal) | FastAPI, Chroma, DuckDB | [RAG README](magenticx/rag_service/README.md) |
 | `mcp_gateway` | Egress proxy for all MCP traffic (public internet only) | `4750` (internal) | Smokescreen | [MCP servers](docs/flows/mcp-servers.md) |
-| `vectordb` | Persistent vector storage for retrieval | `8000` (internal) | Chroma 0.6.3 | integrated |
 | `setup` | One-shot job at every start: makes the per-service Postgres roles and the `agent_runtime` database, then exits | — | Alpine + psql | [deployment](docs/architecture/deployment.md#per-service-db-roles--setup-r1--r2) |
 | `chat_postgres` | `chat_db` (conversations, attachments, the `streaming_*` run lifecycle on `messages`, message embeddings) and the agents' `agent_runtime` database (checkpoints, files, tasks, skills, memory) | `5432` | PostgreSQL 16 + pgvector | [schema](docs/architecture/database-schema.md) |
 | `redis` | Per-run AG-UI event log (Redis Streams) behind the SSE stream's cursor-based replay; session denylist; background-task streams | `6379` (internal) | Redis 7.4 alpine | integrated |
@@ -306,11 +295,9 @@ Representative use cases supported by the current codebase:
     ├── agentic_ui/          React SPA, nginx proxy, AG-UI rendering; the documentation site in docs/
     ├── dialogue_bridge/     FastAPI BFF, auth, persistence, detached inference runs
     ├── agents/              Agent runtime, deep agents, AG-UI event output
-    ├── rag_service/         Retrieval and DuckDB-backed analytics
     ├── mcp_gateway/         Smokescreen egress proxy for MCP traffic
     ├── setup/               one-shot job: per-service Postgres roles
     ├── tls/                 Internal-CA cert generation + TLS entrypoints (Dennis)
-    ├── vectorstores/        Chroma persistence (gitignored)
     ├── .env.example         every local setting and key, with how to generate it
     ├── docker-compose.yaml        local stack, built from source
     └── docker-compose-denis.yaml  production Swarm stack (GHCR images, mTLS); its tags are the release
@@ -345,7 +332,7 @@ Representative use cases supported by the current codebase:
     docker compose -p magenticx -f magenticx/docker-compose.yaml up -d --build --no-deps <service>
     ```
 
-This core stack includes `agentic_ui`, `dialogue_bridge`, `agents`, `rag_service`, `mcp_gateway`, `vectordb`, `chat_postgres`, `redis` and the one-shot `setup`. Database migrations run automatically when the bridge starts.
+This core stack includes `agentic_ui`, `dialogue_bridge`, `agents`, `mcp_gateway`, `chat_postgres`, `redis` and the one-shot `setup`. Database migrations run automatically when the bridge starts.
 
 ### Optional Sibling Projects
 
@@ -367,8 +354,6 @@ When the default Compose setup is running (local hops are plain HTTP):
 - Dialogue Bridge: `http://localhost:8002` (debugging only)
 - Agents: `http://localhost:8003` (debugging only)
 - Postgres: `localhost:5432`
-- RAG Service: `http://rag_service:8001` (internal only — not host-bound)
-- Chroma: `http://vectordb:8000` (internal only — not host-bound)
 - Redis: `redis://redis:6379/0` (internal only — not host-bound)
 - MCP egress proxy: `http://mcp_gateway:4750` (internal only — reached by agents and the bridge on `mcp_net`)
 - Sandbox runner (when running): `http://sandbox_runner:8090` (internal only — reached by agents on `sandbox_net`)
@@ -386,7 +371,6 @@ For service-by-service detail, use the implementation READMEs:
 - [Agentic UI](magenticx/agentic_ui/README.md)
 - [Dialogue bridge](magenticx/dialogue_bridge/README.md)
 - [Agents](magenticx/agents/README.md)
-- [RAG service](magenticx/rag_service/README.md)
 
 ## Deployment
 
@@ -429,12 +413,10 @@ flowchart TD
     Agents -->|"HTTP :8002 (internal routes)"| Bridge
     Agents -->|"Postgres :5432 (agent_runtime)"| PG
     Agents -->|"Redis :6379 (task streams)"| Redis
-    Agents -.->|"HTTP :8001 (no caller today)"| RAG["rag_service :8001"]
     Agents & Bridge -->|"CONNECT :4750"| Egress["mcp_gateway :4750"]
     Egress -->|"HTTPS :443"| MCP["Remote MCP servers"]
     Agents -.->|"HTTP :8090 (optional)"| Sandbox["sandbox_runner :8090"]
-    RAG -->|"HTTP :8000"| Chroma["vectordb :8000"]
-    Agents & RAG -->|"HTTPS, the user's key"| Providers["Model providers"]
+    Agents -->|"HTTPS, the user's key"| Providers["Model providers"]
     Egress -->|"HTTP(S)"| Custom["Users' own model servers"]
 ```
 
@@ -516,9 +498,9 @@ sequenceDiagram
 
 Use the root README for orientation, then jump into the service manuals and the `docs/` reference (authoritative):
 
-- [Agentic UI](magenticx/agentic_ui/README.md), [Dialogue Bridge](magenticx/dialogue_bridge/README.md), [Agents Service](magenticx/agents/README.md), [RAG Service](magenticx/rag_service/README.md)
+- [Agentic UI](magenticx/agentic_ui/README.md), [Dialogue Bridge](magenticx/dialogue_bridge/README.md), [Agents Service](magenticx/agents/README.md)
 - Architecture: [overview](docs/architecture/overview.md), [database schema](docs/architecture/database-schema.md), [configuration](docs/architecture/configuration.md), [secrets](docs/architecture/secrets.md), [deployment](docs/architecture/deployment.md), [service startup](docs/architecture/service-startup.md)
-- Development: [frontend architecture](docs/development/frontend-architecture.md), [interface language](docs/development/i18n.md), [AG-UI protocol](docs/development/agui-protocol.md), [agent development](docs/development/agent-development.md), [tool harness](docs/development/tool-harness.md), [retrieval and tools](docs/development/retrieval-and-tools.md), [observability](docs/development/observability.md)
+- Development: [frontend architecture](docs/development/frontend-architecture.md), [interface language](docs/development/i18n.md), [AG-UI protocol](docs/development/agui-protocol.md), [agent development](docs/development/agent-development.md), [tool harness](docs/development/tool-harness.md), [tools](docs/development/retrieval-and-tools.md), [observability](docs/development/observability.md)
 - Flows: one doc per feature in [docs/flows/](docs/flows/) — see the [Features](#features) table
 - Sibling projects: [Sandbox runner](https://github.com/konstantinosmpouros/sandbox), [Langfuse](https://github.com/konstantinosmpouros/langfuse), [Monitoring](https://github.com/konstantinosmpouros/monitoring)
 
@@ -527,7 +509,6 @@ Use the root README for orientation, then jump into the service manuals and the 
 - If you are working on the browser experience, start with `magenticx/agentic_ui` and [frontend-architecture.md](docs/development/frontend-architecture.md).
 - If you are changing auth, sessions, chat persistence, connectors, the MCP server registry, or detached inference runs, start with `magenticx/dialogue_bridge`.
 - If you are changing agent workflows, tools, sub-agents, or AG-UI stream behavior, start with `magenticx/agents`.
-- If you are changing retrieval collections, Excel analytics, or DuckDB behavior, start with `magenticx/rag_service`.
 - If you are changing where MCP traffic may go, start with `magenticx/mcp_gateway/smokescreen.yaml`.
 - If you are changing the sandbox runner, work in the [sandbox](https://github.com/konstantinosmpouros/sandbox) repository.
 - A change to a documented flow updates its doc in `docs/` in the same change.

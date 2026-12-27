@@ -6,13 +6,11 @@
 - Make it a platform with org level and user-level permissions, so that users can have their own workspaces and agents, and orgs can have their own workspaces and agents along with admins.
 - Add Greek-and-English full-text search over messages: a `tsvector` column filled by a trigger, a per-user GIN index, and hybrid ranking with the pgvector search (research: `docs/draft/postgres/`).
 - Add a header button that opens a conversation overview panel: the files the agent produced (with previews), the files the user attached, and what the run used (web searches with their sources, memory reads, other tools), grouped and counted.
-- Replace the `vectordb` Chroma server (`chromadb/chroma:0.6.3`, in range of GHSA-36p7-vc44-83pf, GHSA-2wm9-hf6c-p5cr and GHSA-xph7-9rjv-w5fr) with a better, authenticated vector store.
-- Add a knowledge graph beside the vector store so users can build their own knowledge stores and attach them to their agents.
-- Retire `rag_service`: move DuckDB into its own service that the agents reach through MCP tools, or use a prebuilt DuckDB MCP server.
 - Move the internal TLS material off Dennis' disk: keys as Swarm secrets, certs, CA and entrypoints as versioned Swarm configs, then short-lived auto-renewed certs from an internal CA (e.g. smallstep step-ca).
 
 ## New Features
 
+- Knowledge bases (`knowledge_service`, a new service from scratch; the old `rag_service` and Chroma are gone): a user makes knowledge bases from their own files, with vector search and later a knowledge graph, and attaches them to their agents. The agents call it directly with their own built-in tools, not through `mcp_gateway`, which only goes out to the internet; each run carries its own access, so an agent reads only the bases its user gave it. An authenticated vector store in place of Chroma, and SQL over uploaded spreadsheets. Research: `docs/draft/knowledge-stores/`.
 - Projects / Workspaces: group related conversations, files, agents, tools, preferences, and instructions into persistent workspaces for long-running work. Each workspace/project carries **its own memory**, scoped per (user, workspace) — and later per (user, workspace, agent) — so a workspace's context never bleeds into another's. (This is the workspace tier of agent memory; the per-(user, agent) tier is already built — see Memory lifecycle.)
 - Tool RAG (dynamic tool selection): stop sending every tool schema into context as the MCP catalog grows. Embed the MCP manifests and native tool descriptions, retrieve only the top-k tools relevant to the current turn, and lazily expand when the agent asks for more. Hard constraint: the agent's declared tool set (its `agent.yaml` `tools:` minus the per-(user, agent) disabled set) stays the authoritative superset — retrieval narrows within it, never widens it.
 - Email integration: connect user mailboxes (IMAP/SMTP; OAuth from day one for Outlook/Office 365 and Gmail — password auth is a dead end there) and expose an email tool surface to agents: read, search, summarize, draft. Build triage policy-first, not vibes-first: declarative rules run before the LLM (VIP sender list → urgent, regex on subject → tag:finance), and the LLM only classifies the ambiguous remainder. Auto-summary and auto-tag run freely; auto-reply drafting is confidence-gated; an actual send always requires human confirmation — route it through the trust-tier confirmation gate above, since email send is the canonical irreversible-external call. Learn from corrections: a user re-tagging a message or deleting a draft is a labeled signal for future triage.
@@ -36,8 +34,7 @@
 ## Agents
 
 - Connectors, what is left of plan 53: a public Google app so every user can connect Gmail, Drive and Calendar (today only the owner's account can); a Slack app; GitHub with Read only / Read & write through its own app; Outlook; the activity list. Not tried yet with a real account: changing a Drive file or a Calendar event, Slack.
-- Update the retrieval process and the whole RAG pipelines so that it will be like an mcp tool calling. Migrate the chromadb also in the mcp gateway service and add auth and authorization to it. The agents will be able to call the mcp gateway and then the mcp gateway will call the vectordb service and return the results to the agents. Also try to enhance the authorization with the mcp gateway service.
-  - Other voice providers beside OpenAI: check the Deepgram SDK (streaming speech-to-text and text-to-speech) and Azure.
+- Other voice providers beside OpenAI: check the Deepgram SDK (streaming speech-to-text and text-to-speech) and Azure.
 
 ## Agentic UI
 
