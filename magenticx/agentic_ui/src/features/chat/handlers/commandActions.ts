@@ -14,6 +14,8 @@ type CommandActionsCtx = {
   handleRetitleConversation: (conversationId: string, leafMessageId: string) => void | Promise<void>;
   /** The tip of the branch on screen (its last saved message), or null before any. */
   branchLeafMessageId: string | null;
+  /** `/btw <question>`: answered on the side from the branch ending at this message. */
+  askSideQuestion: (leafMessageId: string, question: string) => void | Promise<void>;
   openFullConversationShareDialog: () => void;
   exportConversationPdf: () => void | Promise<void>;
   notify: (title: string, description?: string) => void;
@@ -47,6 +49,16 @@ export function createCommandActions(ctx: CommandActionsCtx) {
     usage: () => ctx.openProfilePanel("usage"),
     share: () => ctx.openFullConversationShareDialog(),
     export: () => void ctx.exportConversationPdf(),
+    btw: (text) => {
+      const id = ctx.conversationId;
+      if (!id || id.startsWith("shared:") || !ctx.branchLeafMessageId) {
+        ctx.notify(i18n.t("chat:commands.nothingToAsk"), i18n.t("chat:commands.sendFirst"));
+      } else if (!text) {
+        ctx.notify(i18n.t("chat:commands.writeQuestion"), i18n.t("chat:commands.writeQuestionBody"));
+      } else {
+        void ctx.askSideQuestion(ctx.branchLeafMessageId, text);
+      }
+    },
     rename: (text) => {
       const id = ctx.conversationId;
       if (!id || id.startsWith("shared:")) {

@@ -67,6 +67,8 @@ from schema.embeddings import EmbedRequest, EmbedResponse
 from schema.generation import (
     ConversationSuggestions,
     ConversationTitle,
+    SideAnswer,
+    SideQuestionRequest,
     SuggestionsRequest,
     TitleRequest,
 )
@@ -227,6 +229,8 @@ __all__ = [
     "ResumeActionDecision",
     "SkillFile",
     "SkillManifestEntry",
+    "SideAnswer",
+    "SideQuestionRequest",
     "SuggestionsRequest",
     "TitleRequest",
     "TranscriptionResponse",

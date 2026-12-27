@@ -409,6 +409,7 @@
       "failedRestoreVersion": "Échec de la restauration de cette version",
       "failedResumeInferenceRun": "Échec de la reprise de l’exécution",
       "failedRetitleConversation": "Échec du changement de titre de la conversation",
+      "failedSideQuestion": "Échec de la réponse à la question",
       "failedRevokeSharedConversation": "Échec de la révocation de la conversation partagée",
       "failedSaveApprovalChoices": "Échec de l’enregistrement des choix d’approbation",
       "failedSaveContextWindow": "Échec de l’enregistrement de la fenêtre de contexte",

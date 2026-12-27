@@ -50,10 +50,6 @@
       "message": "Se ha descargado el PDF de la respuesta seleccionada."
     },
     "pdfFailed": "No se pudo exportar el PDF",
-    "loadLinksFailed": {
-      "title": "No se pudieron cargar los enlaces compartidos",
-      "description": "Se ha producido un error al cargar las conversaciones compartidas. Inténtalo de nuevo."
-    },
     "openFailed": {
       "title": "No se pudo abrir la conversación",
       "description": "No se pudo cargar la conversación original."

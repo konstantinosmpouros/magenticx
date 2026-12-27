@@ -1,6 +1,6 @@
 """User preferences routes (``/v1/preferences``): the settings document, the
-last approval mode, the "Get started" checklist (onboarding) and the interface
-language (plan 54)."""
+last approval mode, the "Get started" checklist (onboarding), the interface
+language (plan 54) and when unused chats are archived."""
 from fastapi import APIRouter, Depends, status
 from core.logging import get_logger, set_context
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -16,6 +16,7 @@ from core.security.rate_limit import (
 from schema import (
     ApprovalModeIn,
     ApprovalModeOut,
+    AutoArchiveSetting,
     OnboardingPatch,
     OnboardingState,
     UiLanguageIn,
@@ -24,9 +25,11 @@ from schema import (
 )
 from engine.account.onboarding import apply_onboarding_patch, load_onboarding
 from engine.account.preferences import (
+    load_auto_archive,
     load_preferences,
     load_ui_language,
     save_preferences,
+    set_auto_archive,
     set_ui_language,
 )
 from engine.agents.approval_modes import last_mode, set_last_mode
@@ -141,6 +144,38 @@ async def put_ui_language(
     await db.commit()
     logger.info("ui_language_set", "Set the interface language", ui_language=stored or "auto")
     return UiLanguageOut(uiLanguage=stored)
+
+
+@router.get("/{user_id}/auto-archive", response_model=AutoArchiveSetting, status_code=status.HTTP_200_OK)
+async def get_auto_archive(
+    user_id: str,
+    _: AuthUser = Depends(validate_userId),
+    db: AsyncSession = Depends(get_db),
+) -> AutoArchiveSetting:
+    """After how many months with nothing new a chat is archived (0 = never)."""
+    set_context(user_id=user_id)
+    return AutoArchiveSetting(autoArchiveMonths=await load_auto_archive(db, user_id))
+
+
+@router.put(
+    "/{user_id}/auto-archive",
+    response_model=AutoArchiveSetting,
+    status_code=status.HTTP_200_OK,
+    dependencies=[Depends(require_csrf_protection)],
+)
+async def put_auto_archive(
+    user_id: str,
+    payload: AutoArchiveSetting,
+    _: AuthUser = Depends(validate_userId),
+    db: AsyncSession = Depends(get_db),
+) -> AutoArchiveSetting:
+    """Choose it; the next daily pass follows it. Its own route, like the interface
+    language, so the full-replace PUT of an older page can never reset it."""
+    set_context(user_id=user_id)
+    await set_auto_archive(db, user_id, payload.autoArchiveMonths)
+    await db.commit()
+    logger.info("auto_archive_set", "Set when unused chats are archived", months=payload.autoArchiveMonths)
+    return payload
 
 
 @router.get("/{user_id}", response_model=UserPreferences, status_code=status.HTTP_200_OK)

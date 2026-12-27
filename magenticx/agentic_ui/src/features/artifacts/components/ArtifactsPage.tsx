@@ -19,7 +19,7 @@ import { ArtifactsToolbar } from "@/features/artifacts/components/artifacts_part
 import { SegmentedToggle } from "@/features/artifacts/components/artifacts_parts/SegmentedToggle";
 import { useArtifactActions } from "@/features/artifacts/hooks/useArtifactActions";
 import { useArtifactsView } from "@/features/artifacts/hooks/useArtifactsView";
-import { useDebouncedValue } from "@/features/artifacts/hooks/useDebouncedValue";
+import { useDebouncedValue } from "@/shared/hooks/useDebouncedValue";
 import { useLoadMoreSentinel } from "@/features/artifacts/hooks/useLoadMoreSentinel";
 import { useThumbnailStore } from "@/shared/hooks/useThumbnailStore";
 import { useUserFiles } from "@/features/artifacts/hooks/useUserFiles";

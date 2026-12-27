@@ -50,10 +50,6 @@
       "message": "Das PDF der ausgewählten Antwort wurde heruntergeladen."
     },
     "pdfFailed": "PDF-Export fehlgeschlagen",
-    "loadLinksFailed": {
-      "title": "Geteilte Links konnten nicht geladen werden",
-      "description": "Beim Laden der geteilten Unterhaltungen ist ein Fehler aufgetreten. Bitte versuch es erneut."
-    },
     "openFailed": {
       "title": "Unterhaltung konnte nicht geöffnet werden",
       "description": "Die ursprüngliche Unterhaltung konnte nicht geladen werden."

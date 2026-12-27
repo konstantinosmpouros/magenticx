@@ -402,6 +402,7 @@
       "failedRestoreVersion": "Αποτυχία επαναφοράς αυτής της έκδοσης",
       "failedResumeInferenceRun": "Αποτυχία συνέχισης της εκτέλεσης",
       "failedRetitleConversation": "Αποτυχία αλλαγής τίτλου της συνομιλίας",
+      "failedSideQuestion": "Αποτυχία απάντησης στην ερώτηση",
       "failedRevokeSharedConversation": "Αποτυχία ανάκλησης της κοινοποιημένης συνομιλίας",
       "failedSaveApprovalChoices": "Αποτυχία αποθήκευσης των επιλογών έγκρισης",
       "failedSaveContextWindow": "Αποτυχία αποθήκευσης του παραθύρου πλαισίου",

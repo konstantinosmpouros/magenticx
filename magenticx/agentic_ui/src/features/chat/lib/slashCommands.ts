@@ -12,7 +12,7 @@ import type { SlashCommand } from "@/shared/lib/types";
  * The actions this app knows how to run. A catalog action the app does not
  * know (`/files` until its panel exists) is not offered — never a dead item.
  */
-const CLIENT_ACTIONS = ["compact", "new", "memories", "skills", "rename", "share", "export", "usage"] as const;
+const CLIENT_ACTIONS = ["compact", "new", "memories", "skills", "rename", "btw", "share", "export", "usage"] as const;
 export type ClientAction = (typeof CLIENT_ACTIONS)[number];
 
 const isClientAction = (name: string): name is ClientAction =>

@@ -179,6 +179,27 @@ class ConversationTitleGenerateIn(BaseModel):
     leafMessageId: str = Field(min_length=1, max_length=64)
 
 
+class SideQuestionIn(BaseModel):
+    """A ``/btw`` question about the branch ending at ``leafMessageId`` (it may be still being written)."""
+    leafMessageId: str = Field(min_length=1, max_length=64)
+    question: str = Field(min_length=1, max_length=4_000)
+
+
+class SideAnswerOut(BaseModel):
+    """The answer to a side question, in markdown: shown once, never stored."""
+    answer: str = Field(min_length=1)
+
+
+class RecapIn(BaseModel):
+    """Ask where the branch ending at ``leafMessageId`` was left."""
+    leafMessageId: str = Field(min_length=1, max_length=64)
+
+
+class RecapOut(BaseModel):
+    """The recap, or ``null`` when the conversation gets none."""
+    recap: str | None
+
+
 class ConversationTitleUpdate(BaseModel):
     """Payload to update the title of an existing conversation."""
     title: str

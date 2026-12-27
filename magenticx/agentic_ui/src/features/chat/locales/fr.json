@@ -180,9 +180,7 @@
     "saved": "Chat enregistré",
     "savedBody": "Il figure maintenant dans votre liste de chats, dans la recherche et dans la mémoire.",
     "searchSoon": "Recherche de conversations bientôt disponible",
-    "searchSoonBody": "Nous préparons une recherche plus intelligente.",
-    "archivedLoadFailed": "Échec du chargement des chats archivés",
-    "archivedLoadFailedBody": "Une erreur est survenue lors du chargement des conversations archivées. Veuillez réessayer."
+    "searchSoonBody": "Nous préparons une recherche plus intelligente."
   },
   "feedback": {
     "failed": "Impossible d’envoyer l’avis",
@@ -205,7 +203,21 @@
     "nothingToRename": "Rien à renommer pour l’instant",
     "openFirst": "Ouvrez d’abord l’une de vos conversations.",
     "nothingToTitle": "Rien à titrer pour l’instant",
-    "sendFirst": "Envoyez d’abord un message."
+    "sendFirst": "Envoyez d’abord un message.",
+    "nothingToAsk": "Rien à demander pour l’instant",
+    "writeQuestion": "Écrivez votre question",
+    "writeQuestionBody": "Par exemple : /btw qu’as-tu trouvé jusqu’ici ?"
+  },
+  "sideQuestion": {
+    "aria": "Réponse à part",
+    "close": "Fermer la réponse",
+    "answering": "Réponse en cours…",
+    "failed": "Impossible de répondre pour le moment. Réessayez.",
+    "tooMany": "Trop de questions à la fois. Réessayez dans une minute."
+  },
+  "recap": {
+    "title": "Où nous en étions",
+    "close": "Fermer le résumé"
   },
   "compaction": {
     "waitForAnswer": "Attendez la fin de la réponse pour compacter.",

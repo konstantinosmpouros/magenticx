@@ -288,10 +288,14 @@ The release that ships plan 55 moves every cloud and identity vendor behind `cor
 
 ## Removing `rag_service` and Chroma
 
-Nothing called `rag_service` or its Chroma server (`vectordb`), so both left the repository on 2026-12-27. The release that ships it is only the changed `docker-compose-denis.yaml`: no image is built. Afterwards, in this order:
+Nothing called `rag_service` or its Chroma server (`vectordb`), so both were removed on 2026-12-27. The release was only the changed `docker-compose-denis.yaml` (no image was built), and the Portainer stack update removed the two services by itself. Deleted afterwards, the same day:
 
-| # | Where | What |
-| --- | --- | --- |
+- Dennis: the volume `magenticx_vectorstore`, `/opt/magenticx/vectorstores` and `/opt/magenticx/rag_service`, and the Swarm secret `magenticx_rag_oci_key`.
+- OCI: the policy `DenisRagKeysPolicy`, the user `DenisRagKeyUser` with its API key, and the group `DenisRagKeyUsers`.
+
+`/opt/magenticx/data` (the agents' own data) and the key `DenisLogRedactionKey` (used by the bridge and agents) stayed. The vectors can only be rebuilt from their source documents.
+
+--- | --- | --- |
 | 1 | Portainer → Services | Check that `magenticx_rag_service` and `magenticx_vectordb` are gone. A stack update may leave services that are no longer in the file; remove the two by hand if they still run |
 | 2 | Dennis | Only then: delete the volume `magenticx_vectorstore`, `/opt/magenticx/vectorstores` (the vectors) and `/opt/magenticx/rag_service` (its TLS files). `/opt/magenticx/data` is the agents' own data and **stays** |
 | 3 | Portainer → Secrets | Delete `magenticx_rag_oci_key` |

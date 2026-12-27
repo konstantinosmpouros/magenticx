@@ -75,6 +75,26 @@ class ConversationShareListItem(BaseModel):
     createdAt: UTCDateTime
 
 
+class MonthCount(BaseModel):
+    """How many rows of a list belong to one month (``YYYY-MM``)."""
+    month: str
+    count: int
+
+
+class ArchivedMonthsOut(BaseModel):
+    """The Archived chats page before its rows: how many, and in which months."""
+    total: int
+    months: List[MonthCount]
+
+
+class ShareMonthsOut(BaseModel):
+    """The Shared links page before its rows: both tabs' months and totals."""
+    activeTotal: int
+    endedTotal: int
+    active: List[MonthCount]
+    ended: List[MonthCount]
+
+
 class SharedConversationDetail(BaseModel):
     """Public read-only shared conversation snapshot."""
     token: str

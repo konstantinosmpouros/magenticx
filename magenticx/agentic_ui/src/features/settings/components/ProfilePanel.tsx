@@ -85,18 +85,10 @@ type ProfilePanelProps = {
   /** Usage's "Manage in Agents": closes Settings and opens the Agents section. */
   onManageAgents?: () => void;
   userPreferences: UserPreferences;
-  archivedConversations: ConversationSummary[];
-  archivedConversationsLoading?: boolean;
-  archivedConversationsHasMore?: boolean;
-  onLoadMoreArchivedConversations?: () => void;
-  onSelectArchivedConversation?: (conversation: ConversationSummary) => void;
-  onUnarchiveConversation?: (conversation: ConversationSummary) => void;
-  sharedConversations?: ConversationShareListItem[];
-  sharedConversationsLoading?: boolean;
-  sharedConversationsHasMore?: boolean;
-  onLoadMoreSharedConversations?: () => void;
-  onSelectSharedConversation?: (share: ConversationShareListItem) => void;
-  onRevokeSharedConversation?: (share: ConversationShareListItem) => void;
+  onSelectArchivedConversation: (conversation: ConversationSummary) => void;
+  onUnarchiveConversation: (conversation: ConversationSummary) => Promise<void>;
+  onSelectSharedConversation: (share: ConversationShareListItem) => void;
+  onRevokeSharedConversation: (share: ConversationShareListItem) => Promise<void>;
   onToggleSuggestionsEnabled?: () => void;
   onToggleMessageTokenUsage?: () => void;
   onToggleSearchPastConvs?: () => void;
@@ -122,16 +114,8 @@ export default function ProfilePanel({
   onManageAgents,
   agents,
   userPreferences,
-  archivedConversations,
-  archivedConversationsLoading = false,
-  archivedConversationsHasMore = false,
-  onLoadMoreArchivedConversations,
   onSelectArchivedConversation,
   onUnarchiveConversation,
-  sharedConversations = [],
-  sharedConversationsLoading = false,
-  sharedConversationsHasMore = false,
-  onLoadMoreSharedConversations,
   onSelectSharedConversation,
   onRevokeSharedConversation,
   onToggleSuggestionsEnabled,
@@ -314,16 +298,8 @@ export default function ProfilePanel({
 
                     {normalizedActiveTab === "data-controls" ? (
                       <DataControlsTab
-                        archivedConversations={archivedConversations}
-                        archivedConversationsLoading={archivedConversationsLoading}
-                        archivedConversationsHasMore={archivedConversationsHasMore}
-                        onLoadMoreArchivedConversations={onLoadMoreArchivedConversations}
                         onSelectArchivedConversation={onSelectArchivedConversation}
                         onUnarchiveConversation={onUnarchiveConversation}
-                        sharedConversations={sharedConversations}
-                        sharedConversationsLoading={sharedConversationsLoading}
-                        sharedConversationsHasMore={sharedConversationsHasMore}
-                        onLoadMoreSharedConversations={onLoadMoreSharedConversations}
                         onSelectSharedConversation={onSelectSharedConversation}
                         onRevokeSharedConversation={onRevokeSharedConversation}
                         userId={user?.id ?? null}

@@ -5,7 +5,6 @@ import { CONV_FIRST_PAGE_INDEX } from "@/shared/lib/consts";
 import type {
   Agent,
   ConversationDetail,
-  ConversationShareListItem,
   ConversationSummary,
   PendingDeletion,
   UserPreferences,
@@ -72,14 +71,6 @@ type WorkspaceState = {
   convPage: number;
   convHasMore: boolean;
   convIsLoadingMore: boolean;
-  archivedConversations: ConversationSummary[];
-  archivedConvPage: number;
-  archivedConvHasMore: boolean;
-  archivedConvIsLoading: boolean;
-  sharedConversations: ConversationShareListItem[];
-  sharedConvPage: number;
-  sharedConvHasMore: boolean;
-  sharedConvIsLoading: boolean;
 
   // Misc shared UI
   starterSuggestions: string[];
@@ -117,14 +108,6 @@ type WorkspaceState = {
   setConvPage: (v: SetStateArg<number>) => void;
   setConvHasMore: (v: SetStateArg<boolean>) => void;
   setConvIsLoadingMore: (v: SetStateArg<boolean>) => void;
-  setArchivedConversations: (v: SetStateArg<ConversationSummary[]>) => void;
-  setArchivedConvPage: (v: SetStateArg<number>) => void;
-  setArchivedConvHasMore: (v: SetStateArg<boolean>) => void;
-  setArchivedConvIsLoading: (v: SetStateArg<boolean>) => void;
-  setSharedConversations: (v: SetStateArg<ConversationShareListItem[]>) => void;
-  setSharedConvPage: (v: SetStateArg<number>) => void;
-  setSharedConvHasMore: (v: SetStateArg<boolean>) => void;
-  setSharedConvIsLoading: (v: SetStateArg<boolean>) => void;
   setStarterSuggestions: (v: SetStateArg<string[]>) => void;
   setDraft: (v: SetStateArg<string>) => void;
   setSidebarOpen: (v: SetStateArg<boolean>) => void;
@@ -161,14 +144,6 @@ export const useWorkspaceStore = create<WorkspaceState>((set) => ({
   convPage: CONV_FIRST_PAGE_INDEX,
   convHasMore: true,
   convIsLoadingMore: false,
-  archivedConversations: [],
-  archivedConvPage: 1,
-  archivedConvHasMore: true,
-  archivedConvIsLoading: false,
-  sharedConversations: [],
-  sharedConvPage: 1,
-  sharedConvHasMore: true,
-  sharedConvIsLoading: false,
 
   starterSuggestions: [],
   draft: "",
@@ -207,14 +182,6 @@ export const useWorkspaceStore = create<WorkspaceState>((set) => ({
       convPage: CONV_FIRST_PAGE_INDEX,
       convHasMore: true,
       convIsLoadingMore: false,
-      archivedConversations: [],
-      archivedConvPage: 1,
-      archivedConvHasMore: true,
-      archivedConvIsLoading: false,
-      sharedConversations: [],
-      sharedConvPage: 1,
-      sharedConvHasMore: true,
-      sharedConvIsLoading: false,
       starterSuggestions: [],
       // Never carry one account's unsent words over to another.
       draft: "",
@@ -246,19 +213,6 @@ export const useWorkspaceStore = create<WorkspaceState>((set) => ({
   setConvPage: (v) => set((s) => ({ convPage: resolve(v, s.convPage) })),
   setConvHasMore: (v) => set((s) => ({ convHasMore: resolve(v, s.convHasMore) })),
   setConvIsLoadingMore: (v) => set((s) => ({ convIsLoadingMore: resolve(v, s.convIsLoadingMore) })),
-  setArchivedConversations: (v) =>
-    set((s) => ({ archivedConversations: resolve(v, s.archivedConversations) })),
-  setArchivedConvPage: (v) => set((s) => ({ archivedConvPage: resolve(v, s.archivedConvPage) })),
-  setArchivedConvHasMore: (v) =>
-    set((s) => ({ archivedConvHasMore: resolve(v, s.archivedConvHasMore) })),
-  setArchivedConvIsLoading: (v) =>
-    set((s) => ({ archivedConvIsLoading: resolve(v, s.archivedConvIsLoading) })),
-  setSharedConversations: (v) =>
-    set((s) => ({ sharedConversations: resolve(v, s.sharedConversations) })),
-  setSharedConvPage: (v) => set((s) => ({ sharedConvPage: resolve(v, s.sharedConvPage) })),
-  setSharedConvHasMore: (v) => set((s) => ({ sharedConvHasMore: resolve(v, s.sharedConvHasMore) })),
-  setSharedConvIsLoading: (v) =>
-    set((s) => ({ sharedConvIsLoading: resolve(v, s.sharedConvIsLoading) })),
   setStarterSuggestions: (v) =>
     set((s) => ({ starterSuggestions: resolve(v, s.starterSuggestions) })),
   setDraft: (v) => set((s) => ({ draft: resolve(v, s.draft) })),

@@ -193,7 +193,7 @@ src/
                    #   hooks (useUserFiles — keyset pages of GET /v1/attachments/files;
                    #   useArtifactActions — preview/download through features/attachments' panel +
                    #   ImageLightbox, which always fetches the full file; useArtifactsView — Grid /
-                   #   List, remembered, grid by default; useDebouncedValue,
+                   #   List, remembered, grid by default;
                    #   useLoadMoreSentinel), lib/ (routes: ARTIFACTS_PATH; fileFilters — origin
                    #   (Attached / Made by agent) and type filters and labels, date groups, ages;
                    #   fileView — one file's display fields (SVGs get no thumbnail)); the page's
@@ -331,7 +331,7 @@ src/
                              #   scenes engine, see § The pet's scenes)
     stores/                  # workspaceStore (Zustand); welcomeStore (the first-visit welcome's phase, plan 49);
                              #   providerBlockStore (a provider refusal the composer shows, plan 47)
-    hooks/                   # use-mobile, use-toast (framework-generic), useSessionUserId,
+    hooks/                   # use-mobile, use-toast (framework-generic), useDebouncedValue, useSessionUserId,
                              #   usePlatformSkills (Plugins, filtered to Installed, and an agent's Skills tab),
                              #   useResizablePanel (a dockable right-hand panel's width: the agent
                              #   builder's inspector and the document canvas), useTouchMenuTrigger

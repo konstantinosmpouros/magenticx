@@ -1,4 +1,4 @@
-"""The model a side call (a conversation title, starter suggestions) runs on.
+"""The model a side call (a conversation title, starter suggestions, a ``/btw`` answer) runs on.
 
 A side call runs on the **conversation agent's own main model** — the user's
 effective one, override included — which the bridge resolves and sends as the
@@ -59,7 +59,7 @@ def side_call_effort(spec: str, credentials: ProviderCredentials | None = None) 
 
 
 def build_side_call_model(
-    spec: str, credentials: ProviderCredentials, *, temperature: float, max_tokens: int
+    spec: str, credentials: ProviderCredentials, *, temperature: float | None = None, max_tokens: int
 ) -> SideCallModel:
     """``spec``'s chat model on the caller's key, set up for a short side call.
 
@@ -71,7 +71,7 @@ def build_side_call_model(
     """
     facts = model_facts(spec, credentials)
     kwargs: dict[str, Any] = {"max_tokens": max_tokens}
-    if facts is None or facts.temperature is not False:
+    if temperature is not None and (facts is None or facts.temperature is not False):
         kwargs["temperature"] = temperature
     model = build_chat_model(spec, credentials, **kwargs)
     effort = side_call_effort(spec, credentials)
@@ -80,7 +80,7 @@ def build_side_call_model(
 
 
 def side_call_model_or_none(
-    spec: str, credentials: ProviderCredentials, *, temperature: float, max_tokens: int
+    spec: str, credentials: ProviderCredentials, *, temperature: float | None = None, max_tokens: int
 ) -> SideCallModel | None:
     """:func:`build_side_call_model` for a route: ``None`` (skip) without a key, 422 for an unknown model.
 

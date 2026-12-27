@@ -13,6 +13,9 @@ import { ComposerFooter } from "@/features/chat/components/ComposerFooter";
 import { ContextMeter } from "@/features/chat/components/ContextMeter";
 import { HitlInputTakeover } from "@/features/chat/components/HitlInputTakeover";
 import { ComposerTaskNotices } from "@/features/chat/components/ComposerTaskNotices";
+import { ComposerNotes } from "@/features/chat/components/ComposerNotes";
+import { useRecap } from "@/features/chat/hooks/useRecap";
+import { useSideQuestion } from "@/features/chat/hooks/useSideQuestion";
 import { AskUserTakeover } from "@/features/chat/components/AskUserTakeover";
 import { isAskUserInterrupt, useBackgroundTasksContext, waitingTasks } from "@/features/inference";
 import { AgentMapButton } from "@/features/chat/components/agent_map/AgentMapButton";
@@ -200,6 +203,24 @@ export default function ChatView() {
     : (currentConversation?.messages?.find((m) => m.id === activeConversationRun?.assistantMessageId)?.agentName ??
       inputBarAgent?.name);
 
+  // `/btw`: a question answered over the composer, beside the conversation.
+  const sideQuestion = useSideQuestion(userId, currentConversation?.id ?? null, canvasBranchMessageId);
+  // "Where we left off", when an old conversation is opened again.
+  const recap = useRecap({
+    userId,
+    conversation: currentConversation,
+    leafMessageId: canvasBranchMessageId,
+    busy: isCurrentConversationBusy,
+    replaced: sideQuestion.current !== null,
+  });
+  // A message sent while an answer is written waits in the queue, so the branch
+  // on screen does not change yet: the answer on the side goes now.
+  const { dismissAnswered } = sideQuestion;
+  const sendMessage = useCallback(() => {
+    dismissAnswered();
+    void handleSendMessage();
+  }, [dismissAnswered, handleSendMessage]);
+
   // Slash commands (plan 35): the agent the next message goes to decides the
   // menu; each action calls what its button calls.
   const runCommandAction = useMemo(
@@ -214,6 +235,7 @@ export default function ChatView() {
         handleRenameConversation,
         handleRetitleConversation,
         branchLeafMessageId: canvasBranchMessageId,
+        askSideQuestion: sideQuestion.ask,
         openFullConversationShareDialog,
         exportConversationPdf,
         notify: (title, description) => toast({ title, description, variant: "destructive" }),
@@ -228,6 +250,7 @@ export default function ChatView() {
       handleRenameConversation,
       handleRetitleConversation,
       canvasBranchMessageId,
+      sideQuestion.ask,
       openFullConversationShareDialog,
       exportConversationPdf,
       toast,
@@ -528,7 +551,7 @@ export default function ChatView() {
               />
             }
             handlePaste={composer.handlePaste}
-            handleSendMessage={handleSendMessage}
+            handleSendMessage={sendMessage}
             handleStopStreaming={handleStopStreaming}
             canQueueWhileStreaming={canQueueSend}
             composerNotices={
@@ -544,6 +567,12 @@ export default function ChatView() {
                     chooseModelLabel="Agent's model"
                   />
                 ) : null}
+                <ComposerNotes
+                  side={sideQuestion.current}
+                  onCloseSide={sideQuestion.dismiss}
+                  recap={recap.current}
+                  onCloseRecap={recap.close}
+                />
                 <ComposerTaskNotices
                   queuedMessages={queuedMessages}
                   onCancelQueued={(messageId) => void handleCancelQueuedMessage(messageId)}

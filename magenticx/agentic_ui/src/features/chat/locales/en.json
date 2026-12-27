@@ -180,9 +180,7 @@
     "saved": "Chat saved",
     "savedBody": "It's in your chat list now, and in search and memory.",
     "searchSoon": "Conversation search coming soon",
-    "searchSoonBody": "We’re building a smarter search experience.",
-    "archivedLoadFailed": "Failed to load archived chats",
-    "archivedLoadFailedBody": "There was an error loading archived conversations. Please try again."
+    "searchSoonBody": "We’re building a smarter search experience."
   },
   "feedback": {
     "failed": "Could not send feedback",
@@ -205,7 +203,21 @@
     "nothingToRename": "Nothing to rename yet",
     "openFirst": "Open one of your conversations first.",
     "nothingToTitle": "Nothing to title yet",
-    "sendFirst": "Send a message first."
+    "sendFirst": "Send a message first.",
+    "nothingToAsk": "Nothing to ask about yet",
+    "writeQuestion": "Write your question",
+    "writeQuestionBody": "For example: /btw what have you found so far?"
+  },
+  "sideQuestion": {
+    "aria": "Answer on the side",
+    "close": "Close the answer",
+    "answering": "Answering…",
+    "failed": "Could not answer right now. Please try again.",
+    "tooMany": "Too many questions at once. Try again in a minute."
+  },
+  "recap": {
+    "title": "Where we left off",
+    "close": "Close the recap"
   },
   "compaction": {
     "waitForAnswer": "Wait for the answer to finish to compact.",

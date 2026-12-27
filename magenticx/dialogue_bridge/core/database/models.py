@@ -390,6 +390,10 @@ class UserPreferencesTable(Base):
     notify_questions = Column(Boolean, nullable=False, server_default="true")
     notify_schedules = Column(Boolean, nullable=False, server_default="true")
     notify_workflows = Column(Boolean, nullable=False, server_default="true")
+    # Archive a chat with nothing new in it after this many months (migration
+    # 0094): 1, 3 or 6; 0 = never. Kept out of the full-replace preferences
+    # payload; written by ``PUT /v1/preferences/{uid}/auto-archive`` only.
+    auto_archive_months = Column(Integer, nullable=False, default=1, server_default="1")
     updated_at = Column(DateTime, server_default=func.now(), onupdate=func.now(), nullable=False)
 
     user = relationship("UserTable", back_populates="preferences")
@@ -664,6 +668,10 @@ class MessageTable(Base):
     # back. NULL on every answer that was not compacted after. Checkpoint ids
     # stay in checkpoint_id — this never carries them.
     compaction = Column(JSON, nullable=True)
+    # "Where we left off" (migration 0093): the short recap shown when the
+    # conversation is opened again a day or more after this message, its last.
+    # NULL = none written; "" = the user closed it, so none is shown again.
+    recap = Column(Text, nullable=True)
     # The slash command a USER message ran (plan 35, migration 0040): {"name"}.
     # Its argument is the message content; the instruction lives in the agents
     # service. Retry re-runs it from here; the bubble shows it as a chip.

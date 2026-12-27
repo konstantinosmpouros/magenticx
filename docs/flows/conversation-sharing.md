@@ -201,7 +201,7 @@ Sets `is_active = false`, `revoked_at = now()`. Permanent — cannot be un-revok
 
 **`GET /v1/conversations/{userId}/shares`** — List owner's shares
 
-Paginated (`page`, `size` 1–50). Each item includes a computed `status` field:
+Paginated (`page`, `size` 1–50), newest first; `state=active|ended`, `month=YYYY-MM` (when the link was made, UTC) and `q` (title) narrow it. `GET …/shares/months?q=` counts the links of each month, active and ended apart: the groups of the Shared links page ([conversation-management](conversation-management.md#archived-chats-and-shared-links)). Each item includes a computed `status` field:
 - `"active"` — `is_active = true` and not expired
 - `"expired"` — `expires_at` is in the past
 - `"revoked"` — `is_active = false`
@@ -371,4 +371,4 @@ There are no endpoints to list or resolve reports via the public API. Report man
 | Frontend API calls | [magenticx/agentic_ui/src/shared/lib/api/](../../magenticx/agentic_ui/src/shared/lib/api/) | `shareConversation()`, `revokeSharedConversationLink()`, `getSharedConversation()`, `startInference()`, `downloadConversationPdfExport()` |
 | Frontend types | [magenticx/agentic_ui/src/shared/lib/types/](../../magenticx/agentic_ui/src/shared/lib/types/) | `ConversationShareMode`, `ConversationShareResponse`, `SharedConversationDetail` |
 | Citation sources on a share (plan 42) | [magenticx/agentic_ui/src/pages/SharedConvPage.tsx](../../magenticx/agentic_ui/src/pages/SharedConvPage.tsx), [features/chat/hooks/useConversationSources.ts](../../magenticx/agentic_ui/src/features/chat/hooks/useConversationSources.ts), [features/chat/lib/citationText.ts](../../magenticx/agentic_ui/src/features/chat/lib/citationText.ts) | `CitationSourcesContext` provider from `detail.sources`; Copy → numbered references |
-| Share UI handlers | [magenticx/agentic_ui/src/features/sharing/handlers/share.ts](../../magenticx/agentic_ui/src/features/sharing/handlers/share.ts) | `handleCreateShareLink()`, `handleRevokeSharedConversation()`, `loadSharedConversationPage()` |
+| Share UI handlers | [magenticx/agentic_ui/src/features/sharing/handlers/share.ts](../../magenticx/agentic_ui/src/features/sharing/handlers/share.ts) | `handleCreateShareLink()`, `handleRevokeSharedConversation()` |

@@ -33,7 +33,6 @@ type ReportHandlersCtx = {
   currentConversation: ConversationDetail | null;
   reportTargetConversationId: string | null;
   setConversations: Dispatch<SetStateAction<ConversationSummary[]>>;
-  setArchivedConversations: Dispatch<SetStateAction<ConversationSummary[]>>;
   setCurrentConversation: Dispatch<SetStateAction<ConversationDetail | null>>;
   setIsReportDialogOpen: Dispatch<SetStateAction<boolean>>;
   setReportTargetConversationId: Dispatch<SetStateAction<string | null>>;
@@ -52,7 +51,6 @@ export function createReportHandlers(ctx: ReportHandlersCtx) {
     currentConversation,
     reportTargetConversationId,
     setConversations,
-    setArchivedConversations,
     setCurrentConversation,
     setIsReportDialogOpen,
     setReportTargetConversationId,
@@ -104,7 +102,6 @@ export function createReportHandlers(ctx: ReportHandlersCtx) {
     try {
       const summary = await reportConversation(userId, conversationId, payload);
       setConversations((prev) => mergeConversationSummary(prev, summary));
-      setArchivedConversations((prev) => mergeConversationSummary(prev, summary));
       setCurrentConversation((prev) => {
         if (!prev || prev.id !== summary.id) return prev;
         return {

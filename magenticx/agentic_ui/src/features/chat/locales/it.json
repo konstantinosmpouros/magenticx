@@ -180,9 +180,7 @@
     "saved": "Chat salvata",
     "savedBody": "Ora è nell'elenco delle chat, nella ricerca e nella memoria.",
     "searchSoon": "Ricerca nelle conversazioni in arrivo",
-    "searchSoonBody": "Stiamo costruendo un'esperienza di ricerca più intelligente.",
-    "archivedLoadFailed": "Caricamento delle chat archiviate non riuscito",
-    "archivedLoadFailedBody": "Si è verificato un errore durante il caricamento delle conversazioni archiviate. Riprova."
+    "searchSoonBody": "Stiamo costruendo un'esperienza di ricerca più intelligente."
   },
   "feedback": {
     "failed": "Impossibile inviare il feedback",
@@ -205,7 +203,21 @@
     "nothingToRename": "Ancora niente da rinominare",
     "openFirst": "Apri prima una delle tue conversazioni.",
     "nothingToTitle": "Ancora niente a cui dare un titolo",
-    "sendFirst": "Invia prima un messaggio."
+    "sendFirst": "Invia prima un messaggio.",
+    "nothingToAsk": "Ancora niente su cui fare domande",
+    "writeQuestion": "Scrivi la tua domanda",
+    "writeQuestionBody": "Per esempio: /btw cosa hai trovato finora?"
+  },
+  "sideQuestion": {
+    "aria": "Risposta a parte",
+    "close": "Chiudi la risposta",
+    "answering": "Sta rispondendo…",
+    "failed": "Impossibile rispondere al momento. Riprova.",
+    "tooMany": "Troppe domande insieme. Riprova tra un minuto."
+  },
+  "recap": {
+    "title": "Dove eravamo rimasti",
+    "close": "Chiudi il riepilogo"
   },
   "compaction": {
     "waitForAnswer": "Attendi la fine della risposta per compattare.",

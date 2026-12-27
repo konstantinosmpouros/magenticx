@@ -8,7 +8,6 @@ import {
   archiveConversation,
   unarchiveConversation,
   setConversationPinned,
-  getArchivedConversations,
   forkConversation,
   saveConversation,
 } from "@/shared/lib/api";
@@ -96,14 +95,6 @@ type ConversationsCtx = {
   convIsLoadingMore: boolean;
   setConvIsLoadingMore: Dispatch<SetStateAction<boolean>>;
   pageSize: number;
-  setArchivedConversations: Dispatch<SetStateAction<ConversationSummary[]>>;
-  archivedConvPage: number;
-  setArchivedConvPage: Dispatch<SetStateAction<number>>;
-  archivedConvHasMore: boolean;
-  setArchivedConvHasMore: Dispatch<SetStateAction<boolean>>;
-  archivedConvIsLoading: boolean;
-  setArchivedConvIsLoading: Dispatch<SetStateAction<boolean>>;
-  archivedPageSize: number;
 
   setLoadingConversation: (v: boolean) => void;
   setSelectedAgent: (v: string) => void;
@@ -154,14 +145,6 @@ export function createConversationHandlers(ctx: ConversationsCtx) {
     convIsLoadingMore,
     setConvIsLoadingMore,
     pageSize,
-    setArchivedConversations,
-    archivedConvPage,
-    setArchivedConvPage,
-    archivedConvHasMore,
-    setArchivedConvHasMore,
-    archivedConvIsLoading,
-    setArchivedConvIsLoading,
-    archivedPageSize,
     setLoadingConversation,
     setSelectedAgent,
     setCurrentConversation,
@@ -419,12 +402,8 @@ export function createConversationHandlers(ctx: ConversationsCtx) {
       return;
     }
     try {
-      const summary = await archiveConversation(userId, conversationId);
+      await archiveConversation(userId, conversationId);
       setConversations((prev) => prev.filter((c) => c.id !== conversationId));
-      setArchivedConversations((prev) => {
-        const next = prev.filter((conversation) => conversation.id !== summary.id);
-        return [summary, ...next];
-      });
       if (conversationId === currentConversation?.id) {
         clearChatAndStopThinking();
       }
@@ -461,9 +440,6 @@ export function createConversationHandlers(ctx: ConversationsCtx) {
     }
     try {
       const summary = await unarchiveConversation(userId, conversationId);
-      setArchivedConversations((prev) =>
-        prev.filter((conversation) => conversation.id !== conversationId),
-      );
       setConversations((prev) => {
         const next = prev.filter((conversation) => conversation.id !== summary.id);
         return sortConversationSummaries([summary, ...next]);
@@ -588,50 +564,6 @@ export function createConversationHandlers(ctx: ConversationsCtx) {
     });
   };
 
-  const loadArchivedConversationPage = async (page: number, options?: { reset?: boolean }) => {
-    if (!userId || archivedConvIsLoading) {
-      return;
-    }
-
-    setArchivedConvIsLoading(true);
-    try {
-      const items = await getArchivedConversations(userId, page, archivedPageSize);
-      setArchivedConversations((prev) => {
-        const base = options?.reset ? [] : prev;
-        const seen = new Set(base.map((conversation) => conversation.id));
-        const nextItems = items.filter((conversation) => !seen.has(conversation.id));
-        return [...base, ...nextItems];
-      });
-      setArchivedConvPage(page);
-      setArchivedConvHasMore(items.length >= archivedPageSize);
-    } catch (error) {
-      toastError(toast, i18n.t("chat:conversationToasts.archivedLoadFailed"), error, {
-        description: i18n.t("chat:conversationToasts.archivedLoadFailedBody"),
-        duration: 3000,
-      });
-      if (options?.reset) {
-        setArchivedConversations([]);
-      }
-      setArchivedConvHasMore(false);
-    } finally {
-      setArchivedConvIsLoading(false);
-    }
-  };
-
-  const refreshArchivedConversations = async () => {
-    setArchivedConvPage(1);
-    setArchivedConvHasMore(true);
-    setArchivedConversations([]);
-    await loadArchivedConversationPage(1, { reset: true });
-  };
-
-  const handleLoadMoreArchivedConversations = async () => {
-    if (!archivedConvHasMore || archivedConvIsLoading) {
-      return;
-    }
-    await loadArchivedConversationPage(archivedConvPage + 1);
-  };
-
   return {
     handleConversationSelect,
     handleDeleteConversation,
@@ -650,7 +582,5 @@ export function createConversationHandlers(ctx: ConversationsCtx) {
     handleUnarchiveCurrentConversation,
     handleOpenSearch,
     handleForkConversation,
-    refreshArchivedConversations,
-    handleLoadMoreArchivedConversations,
   };
 }

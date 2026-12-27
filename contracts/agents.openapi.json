@@ -2591,6 +2591,48 @@
         }
       }
     },
+    "/side-questions/answer": {
+      "post": {
+        "summary": "Answer Conversation Side Question",
+        "description": "Answer a ``/btw`` question from the conversation alone: no tools, nothing saved (204 when skipped).\n\nA caller that hangs up stops the model call.",
+        "operationId": "answer_conversation_side_question_side_questions_answer_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SideQuestionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SideAnswer"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No key for the main model's provider; skipped"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/agents/{agent_slug}/stream": {
       "post": {
         "summary": "Stream Agent",
@@ -9942,6 +9984,51 @@
           "created_at"
         ],
         "title": "SaveDocumentVersionResponse"
+      },
+      "SideAnswer": {
+        "properties": {
+          "answer": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Answer"
+          }
+        },
+        "type": "object",
+        "required": [
+          "answer"
+        ],
+        "title": "SideAnswer",
+        "description": "Structured LLM response: the answer to a side question, in markdown."
+      },
+      "SideQuestionRequest": {
+        "properties": {
+          "question": {
+            "type": "string",
+            "maxLength": 4000,
+            "minLength": 1,
+            "title": "Question"
+          },
+          "conversation": {
+            "type": "string",
+            "maxLength": 100000,
+            "minLength": 1,
+            "title": "Conversation"
+          },
+          "model": {
+            "type": "string",
+            "maxLength": 256,
+            "minLength": 3,
+            "title": "Model"
+          }
+        },
+        "type": "object",
+        "required": [
+          "question",
+          "conversation",
+          "model"
+        ],
+        "title": "SideQuestionRequest",
+        "description": "A ``/btw`` question and the conversation, as text, to answer it from.\n\n``model`` is the conversation agent's effective main model for this user (plan 47 §3.6)."
       },
       "SkillFile": {
         "properties": {

@@ -6,10 +6,13 @@ import type {
   ConversationShareListItem,
   ConversationShareMode,
   ConversationShareResponse,
+  MonthPage,
+  ShareMonths,
+  ShareState,
   SharedConversationDetail,
 } from "../types";
 import { requestJson, requestRaw, requestVoid } from "../http";
-import { WireObjectArraySchema, WireObjectSchema } from "../schemas";
+import { ShareMonthsSchema, WireObjectArraySchema, WireObjectSchema } from "../schemas";
 import { transformSharedConversationDetail } from "../consts";
 import { getFilenameFromDisposition, triggerBrowserDownload } from "../download";
 import { CONVERSATIONS_BASE_PATH, SHARED_CONVERSATIONS_BASE_PATH } from "./paths";
@@ -85,13 +88,23 @@ export async function downloadConversationPdfExport(
   );
 }
 
+/** How many share links each month holds, active and ended; `query` narrows them by title. */
+export async function getShareMonths(userId: string, query: string): Promise<ShareMonths> {
+  return requestJson(`${CONVERSATIONS_BASE_PATH}/${userId}/shares/months${query ? `?q=${encodeURIComponent(query)}` : ""}`, {
+    schema: ShareMonthsSchema,
+    fallbackMessage: i18n.t("common:errors.api.failedFetchSharedConversations"),
+  });
+}
+
+/** A page of one month's links, newest first. */
 export async function getSharedConversationLinks(
   userId: string,
-  page: number = 1,
-  size: number = 10,
+  { state, month, query, page, size }: MonthPage & { state: ShareState },
 ): Promise<ConversationShareListItem[]> {
+  const params = new URLSearchParams({ state, month, page: String(page), size: String(size) });
+  if (query) params.set("q", query);
   const data = await requestJson(
-    `${CONVERSATIONS_BASE_PATH}/${userId}/shares?page=${page}&size=${size}`,
+    `${CONVERSATIONS_BASE_PATH}/${userId}/shares?${params}`,
     {
       schema: WireObjectArraySchema,
       fallbackMessage: i18n.t("common:errors.api.failedFetchSharedConversations"),

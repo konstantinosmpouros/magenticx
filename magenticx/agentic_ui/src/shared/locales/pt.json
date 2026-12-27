@@ -409,6 +409,7 @@
       "failedRestoreVersion": "Falha ao restaurar esta versão",
       "failedResumeInferenceRun": "Falha ao retomar a execução da inferência",
       "failedRetitleConversation": "Falha ao gerar novo título para a conversa",
+      "failedSideQuestion": "Falha ao responder à pergunta",
       "failedRevokeSharedConversation": "Falha ao revogar a conversa compartilhada",
       "failedSaveApprovalChoices": "Falha ao salvar as opções de aprovação",
       "failedSaveContextWindow": "Falha ao salvar a janela de contexto",

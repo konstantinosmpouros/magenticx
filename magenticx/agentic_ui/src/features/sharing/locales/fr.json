@@ -50,10 +50,6 @@
       "message": "Le PDF de la réponse sélectionnée a été téléchargé."
     },
     "pdfFailed": "Échec de l’export PDF",
-    "loadLinksFailed": {
-      "title": "Échec du chargement des liens partagés",
-      "description": "Une erreur est survenue lors du chargement des conversations partagées. Veuillez réessayer."
-    },
     "openFailed": {
       "title": "Impossible d’ouvrir la conversation",
       "description": "La conversation d’origine n’a pas pu être chargée."

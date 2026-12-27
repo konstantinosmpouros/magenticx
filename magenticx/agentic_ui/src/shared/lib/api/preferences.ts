@@ -1,8 +1,9 @@
 /**
  * User preferences API. (The Usage tab's calls live in `./usage`.)
  */
-import { requestJson } from "../http";
-import { UiLanguageStateSchema, WireObjectSchema } from "../schemas";
+import { requestJson, requestVoid } from "../http";
+import { AutoArchiveSchema, UiLanguageStateSchema, WireObjectSchema } from "../schemas";
+import type { AutoArchiveMonths } from "../schemas";
 import type { UiLanguage } from "../types/i18n";
 import {
   normalizeCustomInstructions,
@@ -82,4 +83,25 @@ export async function setUiLanguage(userId: string, uiLanguage: UiLanguage | nul
     fallbackMessage: i18n.t("common:errors.api.couldNotSaveLanguage"),
   });
   return data.uiLanguage ?? null;
+}
+
+// When unused chats are archived: its own route too, for the same reason.
+
+/** After how many months with nothing new a chat is archived (0 = never). */
+export async function getAutoArchive(userId: string): Promise<AutoArchiveMonths> {
+  const data = await requestJson(`${PREFERENCES_BASE_PATH}/${userId}/auto-archive`, {
+    schema: AutoArchiveSchema,
+    fallbackMessage: i18n.t("common:errors.api.failedFetchUserPreferences"),
+  });
+  return data.autoArchiveMonths;
+}
+
+/** Choose it; the bridge follows it on its next daily pass. */
+export async function saveAutoArchive(userId: string, autoArchiveMonths: AutoArchiveMonths): Promise<void> {
+  await requestVoid(`${PREFERENCES_BASE_PATH}/${userId}/auto-archive`, {
+    method: "PUT",
+    csrf: true,
+    body: { autoArchiveMonths },
+    fallbackMessage: i18n.t("common:errors.api.failedUpdateUserPreferences"),
+  });
 }

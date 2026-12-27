@@ -19,6 +19,7 @@ from core.vendors.push.factory import build_push_sender
 from engine.inference.runs.records import cleanup_orphaned_inference_runs
 from engine.automation.scheduled_tasks import scheduler
 from engine.account.deletion import run_account_purger
+from engine.conversations.auto_archive import run_auto_archive
 from engine.conversations.favicons import close_favicon_client
 from engine.account.user_secrets import drain_usage_writes, run_user_secrets_maintenance
 from engine.agents.mcp_sweep import run_mcp_sweep
@@ -231,6 +232,9 @@ async def lifespan(app: FastAPI):
     # Notifications on the phone: sends what the runs and tasks queued.
     notification_stop_event = asyncio.Event()
     notification_task = asyncio.create_task(run_notification_sender(notification_stop_event, push_sender))
+    # Auto-archive: once a day, chats left unused longer than their owner chose.
+    auto_archive_stop_event = asyncio.Event()
+    auto_archive_task = asyncio.create_task(run_auto_archive(auto_archive_stop_event))
     yield
     embedding_stop_event.set()
     purger_stop_event.set()
@@ -241,10 +245,11 @@ async def lifespan(app: FastAPI):
     provider_stop_event.set()
     revocation_stop_event.set()
     notification_stop_event.set()
+    auto_archive_stop_event.set()
     await scheduler.stop()
     await task_consumers.stop()
     for task in (embedding_task, purger_task, reap_task, trial_task, workflow_task, secrets_task, mcp_task,
-                 provider_task, revocation_task, notification_task):
+                 provider_task, revocation_task, notification_task, auto_archive_task):
         try:
             await asyncio.wait_for(task, timeout=10)
         except asyncio.TimeoutError:

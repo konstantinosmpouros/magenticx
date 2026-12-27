@@ -1,278 +1,176 @@
-import { useMemo, useState, type UIEvent } from "react";
-import { Check, Copy, ExternalLink, X } from "lucide-react";
+import { useState, type ReactNode } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { Archive, ChevronRight, Clock, Link2, type LucideIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/shared/ui/tooltip";
-import { useFormatters } from "@/shared/hooks/useFormatters";
-import { cn } from "@/shared/lib/utils";
-import type { ConversationShareListItem, ConversationSummary } from "@/shared/lib/types";
+import { getArchivedMonths, getShareMonths } from "@/shared/lib/api";
+import type { AutoArchiveMonths, ConversationShareListItem, ConversationSummary } from "@/shared/lib/types";
+import { usePanelHeader } from "@/features/settings/panel-header-context";
+import { useAutoArchive } from "@/features/settings/hooks/useAutoArchive";
+import { PREMIUM_MENU_CLASS } from "@/shared/ui/premium-modal-shell";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shared/ui/select";
+import { Skeleton } from "@/shared/ui/skeleton";
+import { InfoCard, SoftPanel } from "@/shared/ui/surfaces";
+import { ArchivedChatsPage } from "./data/ArchivedChatsPage";
+import { SharedLinksPage } from "./data/SharedLinksPage";
 import { ExportDataCard } from "./ExportDataCard";
 
 type DataControlsTabProps = {
-  archivedConversations: ConversationSummary[];
-  archivedConversationsLoading?: boolean;
-  archivedConversationsHasMore?: boolean;
-  onLoadMoreArchivedConversations?: () => void;
-  onSelectArchivedConversation?: (conversation: ConversationSummary) => void;
-  onUnarchiveConversation?: (conversation: ConversationSummary) => void;
-  sharedConversations?: ConversationShareListItem[];
-  sharedConversationsLoading?: boolean;
-  sharedConversationsHasMore?: boolean;
-  onLoadMoreSharedConversations?: () => void;
-  onSelectSharedConversation?: (share: ConversationShareListItem) => void;
-  onRevokeSharedConversation?: (share: ConversationShareListItem) => void;
   userId?: string | null;
+  onSelectArchivedConversation: (conversation: ConversationSummary) => void;
+  onUnarchiveConversation: (conversation: ConversationSummary) => Promise<void>;
+  onSelectSharedConversation: (share: ConversationShareListItem) => void;
+  onRevokeSharedConversation: (share: ConversationShareListItem) => Promise<void>;
 };
 
-/** A shared link's icon actions (copy, open, revoke): quiet squares with a 44px hit area on touch. */
-const ICON_BUTTON =
-  "relative grid size-8 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-[hsl(var(--hover-surface))] hover:text-foreground focus-ring disabled:pointer-events-none disabled:opacity-40 after:absolute after:-inset-1.5 after:content-[''] [@media(pointer:coarse)]:size-11";
+/** The choices of auto-archive, in months; 0 = never. */
+const AUTO_ARCHIVE_MONTHS: AutoArchiveMonths[] = [0, 1, 3, 6];
 
-const sharedTooltipClass =
-  "!opacity-100 bg-background text-foreground border border-border shadow-card px-2 py-1 rounded-md";
+const ROW = "flex w-full items-center gap-3 px-4 py-3 text-left";
 
-/** A list card: rows split by hairlines; a long list scrolls inside it (the app's scrollbar, styles/scrollbars.css). */
-const dataControlListClass =
-  "max-h-[22rem] divide-y divide-border/40 overflow-y-auto rounded-2xl bg-muted/25";
-
-/** A card's title with its count beside it (archived chats, active links). */
-function CountedTitle({ title, count }: { title: string; count: number }) {
+/** What a row of the Chats card says: an icon, its name and one line about it (a skeleton until known). */
+function RowText({ icon: Icon, title, detail }: { icon: LucideIcon; title: string; detail: ReactNode }) {
   return (
-    <h3 className="flex items-center gap-2 text-base font-semibold text-foreground">
-      {title}
-      <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-semibold tabular-nums text-muted-foreground">
-        {count}
+    <>
+      <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-xl bg-muted/60 text-muted-foreground">
+        <Icon className="size-[17px]" />
       </span>
-    </h3>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-[13.5px] font-medium text-foreground">{title}</span>
+        <span className="mt-0.5 block text-xs text-muted-foreground">
+          {detail ?? <Skeleton className="my-0.5 h-3 w-20" />}
+        </span>
+      </span>
+    </>
   );
 }
 
+function PageRow({ onClick, ...text }: { icon: LucideIcon; title: string; detail: ReactNode; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`${ROW} group transition-colors hover:bg-[hsl(var(--hover-surface))] focus-ring`}
+    >
+      <RowText {...text} />
+      <ChevronRight
+        aria-hidden
+        className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5"
+      />
+    </button>
+  );
+}
+
+function AutoArchiveRow({ userId }: { userId: string | null }) {
+  const { t } = useTranslation("settings");
+  const { months, saving, change } = useAutoArchive(userId);
+  const label = (value: AutoArchiveMonths) =>
+    value === 0 ? t("dataControls.autoArchiveNever") : t("dataControls.autoArchiveAfter", { count: value });
+  return (
+    <div className={ROW}>
+      <RowText icon={Clock} title={t("dataControls.autoArchive")} detail={t("dataControls.autoArchiveHint")} />
+      {months === undefined ? null : (
+        <Select
+          value={String(months)}
+          disabled={saving}
+          onValueChange={(next) => change(Number(next) as AutoArchiveMonths)}
+        >
+          <SelectTrigger
+            aria-label={t("dataControls.autoArchive")}
+            className="h-8 w-auto shrink-0 gap-1.5 rounded-full border-0 bg-muted px-3 text-xs font-medium [@media(pointer:coarse)]:h-11"
+          >
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent
+            className={`${PREMIUM_MENU_CLASS} z-[90] rounded-xl border border-border/60 bg-popover text-foreground shadow-lg`}
+          >
+            {AUTO_ARCHIVE_MONTHS.map((value) => (
+              <SelectItem key={value} value={String(value)} className="rounded-lg text-xs">
+                {label(value)}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Settings → Data controls: the archived chats and the shared links (each a page
+ * of its own, there may be hundreds), when unused chats are archived, and export.
+ */
 export default function DataControlsTab({
-  archivedConversations,
-  archivedConversationsLoading = false,
-  archivedConversationsHasMore = false,
-  onLoadMoreArchivedConversations,
+  userId = null,
   onSelectArchivedConversation,
   onUnarchiveConversation,
-  sharedConversations = [],
-  sharedConversationsLoading = false,
-  sharedConversationsHasMore = false,
-  onLoadMoreSharedConversations,
   onSelectSharedConversation,
   onRevokeSharedConversation,
-  userId = null,
 }: DataControlsTabProps) {
   const { t } = useTranslation("settings");
-  const format = useFormatters();
-  const [copiedShareId, setCopiedShareId] = useState<string | null>(null);
+  const [page, setPage] = useState<"archived" | "shared" | null>(null);
+  // Counted again each time the tab opens: chats are archived from the sidebar too.
+  const archived = useQuery({
+    queryKey: ["archived-chats", userId, "months", ""],
+    queryFn: () => getArchivedMonths(userId!, ""),
+    enabled: Boolean(userId),
+    refetchOnMount: "always",
+  });
+  const shared = useQuery({
+    queryKey: ["shared-links", userId, "months", ""],
+    queryFn: () => getShareMonths(userId!, ""),
+    enabled: Boolean(userId),
+    refetchOnMount: "always",
+  });
 
-  const activeSharedCount = useMemo(
-    () => sharedConversations.filter((share) => share.status === "active").length,
-    [sharedConversations],
+  usePanelHeader(
+    page === null
+      ? null
+      : {
+          title: page === "archived" ? t("dataControls.archived") : t("dataControls.shared"),
+          description:
+            page === "shared"
+              ? t("dataControls.sharedHint")
+              : t("dataControls.archivedHint", { count: archived.data?.total ?? 0 }),
+          backLabel: t("sections.dataControls.title"),
+          onBack: () => setPage(null),
+        },
   );
 
-  const handleArchivedScroll = (event: UIEvent<HTMLDivElement>) => {
-    if (!archivedConversationsHasMore || archivedConversationsLoading) {
-      return;
-    }
+  if (userId && page === "archived") {
+    return (
+      <ArchivedChatsPage userId={userId} onOpen={onSelectArchivedConversation} onUnarchive={onUnarchiveConversation} />
+    );
+  }
+  if (userId && page === "shared") {
+    return (
+      <SharedLinksPage userId={userId} onOpen={onSelectSharedConversation} onRevoke={onRevokeSharedConversation} />
+    );
+  }
 
-    const node = event.currentTarget;
-    if (node.scrollTop + node.clientHeight >= node.scrollHeight - 24) {
-      onLoadMoreArchivedConversations?.();
-    }
-  };
-
-  const handleSharedScroll = (event: UIEvent<HTMLDivElement>) => {
-    if (!sharedConversationsHasMore || sharedConversationsLoading) {
-      return;
-    }
-
-    const node = event.currentTarget;
-    if (node.scrollTop + node.clientHeight >= node.scrollHeight - 24) {
-      onLoadMoreSharedConversations?.();
-    }
-  };
-
-  const handleCopyShareLink = (share: ConversationShareListItem) => {
-    const url =
-      typeof window !== "undefined"
-        ? new URL(share.shareUrl, window.location.origin).toString()
-        : share.shareUrl;
-    void navigator.clipboard?.writeText(url);
-    setCopiedShareId(share.id);
-    window.setTimeout(() => setCopiedShareId(null), 1200);
-  };
-
+  // A count that could not be read is left out; its page says what went wrong.
+  const count = (query: { isError: boolean }, text: string | undefined) => text ?? (query.isError ? "" : undefined);
   return (
-    <div className="space-y-8 animate-fade-in">
-      <section className="space-y-4">
-        <CountedTitle title={t("dataControls.archived")} count={archivedConversations.length} />
-        <div className={dataControlListClass} onScroll={handleArchivedScroll}>
-          {archivedConversations.length === 0 && !archivedConversationsLoading ? (
-            <p className="px-4 py-4 text-[12.5px] text-muted-foreground">
-              {t("dataControls.archivedEmpty")}
-            </p>
-          ) : (
-            archivedConversations.map((conversation) => (
-              <div key={conversation.id} className="flex items-center gap-3 px-4 py-2.5">
-                <button
-                  type="button"
-                  onClick={() => onSelectArchivedConversation?.(conversation)}
-                  className="min-w-0 flex-1 rounded-lg text-left focus-ring"
-                >
-                  <span className="block truncate text-[13.5px] font-medium text-foreground">
-                    {conversation.title?.trim() || t("dataControls.untitled")}
-                  </span>
-                  <span className="mt-0.5 block truncate text-xs text-muted-foreground">
-                    {t("dataControls.archivedOn", {
-                      date: format.date(conversation.archivedAt ?? conversation.updated_at),
-                      agent: conversation.agent.name,
-                    })}
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onUnarchiveConversation?.(conversation)}
-                  className="relative shrink-0 rounded-full bg-muted px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-[hsl(var(--hover-surface-strong))] focus-ring after:absolute after:-inset-1.5 after:content-['']"
-                >
-                  {t("dataControls.unarchive")}
-                </button>
-              </div>
-            ))
-          )}
-          {archivedConversationsLoading ? (
-            <p className="px-4 py-3 text-xs text-muted-foreground">{t("dataControls.archivedLoading")}</p>
-          ) : null}
-        </div>
-      </section>
-
-      <section className="space-y-4">
-        <CountedTitle title={t("dataControls.shared")} count={activeSharedCount} />
-        <div className={dataControlListClass} onScroll={handleSharedScroll}>
-          {sharedConversations.length === 0 && !sharedConversationsLoading ? (
-            <p className="px-4 py-4 text-[12.5px] text-muted-foreground">
-              {t("dataControls.sharedEmpty")}
-            </p>
-          ) : (
-            sharedConversations.map((share) => {
-              const what =
-                share.shareMode === "message"
-                  ? t("dataControls.modeMessage")
-                  : share.shareMode === "branch"
-                    ? t("dataControls.modeBranch")
-                    : t("dataControls.modeFull");
-              const state =
-                share.status === "active"
-                  ? t("dataControls.expires", { date: share.expiresAt ? format.date(share.expiresAt) : "" })
-                  : share.status === "expired"
-                    ? t("dataControls.expired")
-                    : t("dataControls.revoked");
-              return (
-                <div key={share.id} className="flex items-center gap-1 px-4 py-2.5">
-                  <button
-                    type="button"
-                    onClick={() => onSelectSharedConversation?.(share)}
-                    className="mr-2 min-w-0 flex-1 rounded-lg text-left focus-ring"
-                  >
-                    <span
-                      className={cn(
-                        "block truncate text-[13.5px] font-medium",
-                        share.status === "active" ? "text-foreground" : "text-muted-foreground",
-                      )}
-                    >
-                      {share.title?.trim() || t("dataControls.untitled")}
-                    </span>
-                    <span className="mt-0.5 block truncate text-xs text-muted-foreground">
-                      {t("dataControls.sharedOn", { date: format.date(share.createdAt), what, state })}
-                    </span>
-                  </button>
-                  <Tooltip delayDuration={0}>
-                    <TooltipTrigger asChild>
-                      <button
-                        type="button"
-                        onMouseDown={(event) => event.preventDefault()}
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          handleCopyShareLink(share);
-                        }}
-                        className={ICON_BUTTON}
-                        aria-label={copiedShareId === share.id ? t("dataControls.copied") : t("dataControls.copyShareLink")}
-                      >
-                        <span className="relative inline-block size-4">
-                          <Copy
-                            className={cn(
-                              "absolute inset-0 size-4 transition-all duration-200",
-                              copiedShareId === share.id ? "scale-75 opacity-0" : "scale-100 opacity-100",
-                            )}
-                          />
-                          <Check
-                            className={cn(
-                              "absolute inset-0 size-4 transition-all duration-200",
-                              copiedShareId === share.id ? "scale-100 opacity-100" : "scale-75 opacity-0",
-                            )}
-                          />
-                        </span>
-                      </button>
-                    </TooltipTrigger>
-                    <TooltipContent side="bottom" className={sharedTooltipClass}>
-                      <p>{copiedShareId === share.id ? t("dataControls.copied") : t("dataControls.copyLink")}</p>
-                    </TooltipContent>
-                  </Tooltip>
-                  <Tooltip delayDuration={0}>
-                    <TooltipTrigger asChild>
-                      <button
-                        type="button"
-                        onMouseDown={(event) => event.preventDefault()}
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          window.open(
-                            new URL(share.shareUrl, window.location.origin).toString(),
-                            "_blank",
-                            "noopener,noreferrer",
-                          );
-                        }}
-                        className={ICON_BUTTON}
-                        aria-label={t("dataControls.openShareLink")}
-                      >
-                        <ExternalLink className="size-4" />
-                      </button>
-                    </TooltipTrigger>
-                    <TooltipContent side="bottom" className={sharedTooltipClass}>
-                      <p>{t("dataControls.openLink")}</p>
-                    </TooltipContent>
-                  </Tooltip>
-                  <Tooltip delayDuration={0}>
-                    <TooltipTrigger asChild>
-                      <button
-                        type="button"
-                        disabled={share.status !== "active"}
-                        onMouseDown={(event) => event.preventDefault()}
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          onRevokeSharedConversation?.(share);
-                        }}
-                        className={cn(ICON_BUTTON, "text-destructive/80 hover:text-destructive")}
-                        aria-label={t("dataControls.revokeShareLink")}
-                      >
-                        <X className="size-4" />
-                      </button>
-                    </TooltipTrigger>
-                    <TooltipContent side="bottom" className={sharedTooltipClass}>
-                      <p>{t("dataControls.revoke")}</p>
-                    </TooltipContent>
-                  </Tooltip>
-                </div>
-              );
-            })
-          )}
-          {sharedConversationsLoading ? (
-            <p className="px-4 py-3 text-xs text-muted-foreground">{t("dataControls.sharedLoading")}</p>
-          ) : null}
-        </div>
-      </section>
+    <div className="animate-fade-in space-y-8 motion-reduce:animate-none">
+      <InfoCard title={t("dataControls.chats")}>
+        <SoftPanel className="divide-y divide-border/40 overflow-hidden">
+          <PageRow
+            icon={Archive}
+            title={t("dataControls.archived")}
+            detail={count(archived, archived.data && t("dataControls.archivedCount", { count: archived.data.total }))}
+            onClick={() => setPage("archived")}
+          />
+          <PageRow
+            icon={Link2}
+            title={t("dataControls.shared")}
+            detail={count(shared, shared.data && t("dataControls.sharedCount", { count: shared.data.activeTotal }))}
+            onClick={() => setPage("shared")}
+          />
+          <AutoArchiveRow userId={userId} />
+        </SoftPanel>
+      </InfoCard>
 
       <ExportDataCard userId={userId} />
-
     </div>
   );
 }

@@ -1,7 +1,6 @@
 import {
   downloadConversationPdfExport,
   getConversationDetail,
-  getSharedConversationLinks,
   revokeSharedConversationLink,
   shareConversation,
 } from "@/shared/lib/api";
@@ -309,14 +308,6 @@ export function createShareConversationHandlers(ctx: ShareConversationHandlersCt
 
 type SharedConversationHandlersCtx = {
   userId: string | null;
-  sharedConversationsPage: number;
-  sharedConversationsHasMore: boolean;
-  sharedConversationsLoading: boolean;
-  pageSize: number;
-  setSharedConversations: Dispatch<SetStateAction<ConversationShareListItem[]>>;
-  setSharedConversationsPage: Dispatch<SetStateAction<number>>;
-  setSharedConversationsHasMore: Dispatch<SetStateAction<boolean>>;
-  setSharedConversationsLoading: Dispatch<SetStateAction<boolean>>;
   closeProfilePanel: () => void;
   setLoadingConversation: (value: boolean) => void;
   setSelectedAgent: (value: string) => void;
@@ -332,14 +323,6 @@ type SharedConversationHandlersCtx = {
 export function createSharedConversationHandlers(ctx: SharedConversationHandlersCtx) {
   const {
     userId,
-    sharedConversationsPage,
-    sharedConversationsHasMore,
-    sharedConversationsLoading,
-    pageSize,
-    setSharedConversations,
-    setSharedConversationsPage,
-    setSharedConversationsHasMore,
-    setSharedConversationsLoading,
     closeProfilePanel,
     setLoadingConversation,
     setSelectedAgent,
@@ -351,43 +334,6 @@ export function createSharedConversationHandlers(ctx: SharedConversationHandlers
     toast,
     persistUIState,
   } = ctx;
-
-  const loadSharedConversationPage = async (page: number, options?: { reset?: boolean }) => {
-    if (!userId || sharedConversationsLoading) return;
-
-    setSharedConversationsLoading(true);
-    try {
-      const items = await getSharedConversationLinks(userId, page, pageSize);
-      setSharedConversations((prev) => {
-        const base = options?.reset ? [] : prev;
-        const seen = new Set(base.map((share) => share.id));
-        return [...base, ...items.filter((share) => !seen.has(share.id))];
-      });
-      setSharedConversationsPage(page);
-      setSharedConversationsHasMore(items.length >= pageSize);
-    } catch (error) {
-      toastError(toast, i18n.t("sharing:toasts.loadLinksFailed.title"), error, {
-        description: i18n.t("sharing:toasts.loadLinksFailed.description"),
-        duration: 3000,
-      });
-      if (options?.reset) setSharedConversations([]);
-      setSharedConversationsHasMore(false);
-    } finally {
-      setSharedConversationsLoading(false);
-    }
-  };
-
-  const refreshSharedConversations = async () => {
-    setSharedConversationsPage(1);
-    setSharedConversationsHasMore(true);
-    setSharedConversations([]);
-    await loadSharedConversationPage(1, { reset: true });
-  };
-
-  const handleLoadMoreSharedConversations = async () => {
-    if (!sharedConversationsHasMore || sharedConversationsLoading) return;
-    await loadSharedConversationPage(sharedConversationsPage + 1);
-  };
 
   const handleOpenSharedConversation = async (share: ConversationShareListItem) => {
     if (!userId) return;
@@ -416,12 +362,6 @@ export function createSharedConversationHandlers(ctx: SharedConversationHandlers
     if (!userId || share.status !== "active") return;
     try {
       await revokeSharedConversationLink(userId, share.conversationId, share.id);
-      const revokedAt = new Date();
-      setSharedConversations((prev) =>
-        prev.map((item) =>
-          item.id === share.id ? { ...item, isActive: false, status: "revoked", revokedAt } : item,
-        ),
-      );
       toast({
         title: i18n.t("sharing:toasts.revoked.title"),
         description: i18n.t("sharing:toasts.revoked.description"),
@@ -437,8 +377,6 @@ export function createSharedConversationHandlers(ctx: SharedConversationHandlers
   };
 
   return {
-    refreshSharedConversations,
-    handleLoadMoreSharedConversations,
     handleOpenSharedConversation,
     handleRevokeSharedConversation,
   };

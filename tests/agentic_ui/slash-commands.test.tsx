@@ -160,7 +160,7 @@ describe("the actions", () => {
     conversationId: "c1", compaction: null, handleNewChat: vi.fn(), openProfilePanel: vi.fn(),
     openAgentMemory: vi.fn(), handleRenameConversation: vi.fn(), handleRetitleConversation: vi.fn(),
     branchLeafMessageId: "m9" as string | null, openFullConversationShareDialog: vi.fn(), exportConversationPdf: vi.fn(),
-    notify: vi.fn(), ...overrides,
+    askSideQuestion: vi.fn(), notify: vi.fn(), ...overrides,
   });
 
   it("call what their buttons call, with the same guards", () => {
@@ -176,6 +176,18 @@ describe("the actions", () => {
     run("rename", "New title");
     expect(c.handleRenameConversation).toHaveBeenCalledWith("c1", "New title");
     run("files", "");   // not offered yet: ignored
+  });
+
+  it("asks a /btw question about the branch on screen, and only with a question and a branch", () => {
+    const c = ctx();
+    createCommandActions(c)("btw", "what did you find?");
+    expect(c.askSideQuestion).toHaveBeenCalledWith("m9", "what did you find?");
+    createCommandActions(c)("btw", "");
+    expect(c.notify).toHaveBeenCalledWith("Write your question", expect.stringContaining("/btw"));
+    const empty = ctx({ branchLeafMessageId: null });
+    createCommandActions(empty)("btw", "hi");
+    expect(empty.notify).toHaveBeenCalledWith("Nothing to ask about yet", "Send a message first.");
+    expect(empty.askSideQuestion).not.toHaveBeenCalled();
   });
 
   it("asks for a message before retitling an empty branch", () => {

@@ -8,6 +8,8 @@
 import type { PersonalityId } from "../consts/personalization";
 import type { RealtimeVoice } from "../consts/voice";
 
+export type { AutoArchiveMonths } from "../schemas";
+
 // User-authored custom instructions injected into deep-agent system prompts
 // while `enabled` is true. Field lengths are capped by CUSTOM_INSTRUCTIONS_LIMITS
 // (mirroring the bridge schema).

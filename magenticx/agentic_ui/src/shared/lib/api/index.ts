@@ -114,7 +114,14 @@ export { listAgentMemories, getAgentMemory, deleteAgentMemory } from "./memories
 export { searchWorkspace } from "./search";
 
 export { getNotificationSettings, markConversationSeen, saveNotificationSettings } from "./notifications";
-export { getUserPreferences, updateUserPreferences, getUiLanguage, setUiLanguage } from "./preferences";
+export {
+  getAutoArchive,
+  getUserPreferences,
+  updateUserPreferences,
+  getUiLanguage,
+  saveAutoArchive,
+  setUiLanguage,
+} from "./preferences";
 export { getOnboarding, updateOnboarding } from "./onboarding";
 
 export {
@@ -129,6 +136,7 @@ export type { UsageRange, UsageConversationSort } from "./usage";
 export {
   getConversations,
   getArchivedConversations,
+  getArchivedMonths,
   getConversationDetail,
   deleteConversation,
   archiveConversation,
@@ -139,6 +147,9 @@ export {
   reportConversation,
   renameConversation,
   generateConversationTitle,
+  askSideQuestion,
+  fetchRecap,
+  closeRecap,
   forkConversation,
   compactConversation,
   undoCompaction,
@@ -147,6 +158,7 @@ export {
 export {
   shareConversation,
   downloadConversationPdfExport,
+  getShareMonths,
   getSharedConversationLinks,
   revokeSharedConversationLink,
   getSharedConversation,

@@ -1,5 +1,5 @@
-"""Generation DTOs: conversation titles and personalized new-chat suggestions
-produced by the generation router's structured-output LLM calls."""
+"""Generation DTOs: conversation titles, personalized new-chat suggestions and answers
+to side questions, produced by the generation router's structured-output LLM calls."""
 from typing import Any, Dict, List
 from pydantic import BaseModel, Field
 
@@ -33,3 +33,18 @@ class SuggestionsRequest(BaseModel):
 class ConversationSuggestions(BaseModel):
     """Structured LLM response carrying generated new-chat suggestions."""
     suggestions: List[str]
+
+
+class SideQuestionRequest(BaseModel):
+    """A ``/btw`` question and the conversation, as text, to answer it from.
+
+    ``model`` is the conversation agent's effective main model for this user (plan 47 §3.6).
+    """
+    question: str = Field(min_length=1, max_length=4_000)
+    conversation: str = Field(min_length=1, max_length=100_000)
+    model: str = Field(min_length=3, max_length=256)
+
+
+class SideAnswer(BaseModel):
+    """Structured LLM response: the answer to a side question, in markdown."""
+    answer: str = Field(min_length=1)

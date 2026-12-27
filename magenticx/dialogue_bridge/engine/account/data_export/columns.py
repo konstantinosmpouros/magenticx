@@ -44,6 +44,7 @@ _PREFERENCES = (
     UserPreferencesTable.personality, UserPreferencesTable.custom_instructions,
     UserPreferencesTable.voice_mode_voice,
     UserPreferencesTable.onboarding, UserPreferencesTable.ui_language,
+    UserPreferencesTable.auto_archive_months,
     UserPreferencesTable.updated_at,
 )
 _TOOL_PREFS = (
@@ -75,7 +76,7 @@ _MESSAGES = (
     MessageTable.input_tokens, MessageTable.output_tokens, MessageTable.cached_input_tokens,
     MessageTable.reasoning_tokens, MessageTable.model_latency_ms, MessageTable.context_tokens,
     MessageTable.context_window, MessageTable.model_name, MessageTable.model_calls,
-    MessageTable.tool_calls, MessageTable.compaction, MessageTable.command, MessageTable.effort,
+    MessageTable.tool_calls, MessageTable.compaction, MessageTable.recap, MessageTable.command, MessageTable.effort,
     # Plan 44 4.3: the canvas passage a user message asked the agent to change.
     MessageTable.canvas_edit,
     MessageTable.is_error, MessageTable.error_message, MessageTable.scheduled_task_id,

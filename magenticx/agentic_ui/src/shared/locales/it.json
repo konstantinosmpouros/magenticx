@@ -409,6 +409,7 @@
       "failedRestoreVersion": "Ripristino di questa versione non riuscito",
       "failedResumeInferenceRun": "Ripresa dell'esecuzione non riuscita",
       "failedRetitleConversation": "Impossibile cambiare il titolo della conversazione",
+      "failedSideQuestion": "Impossibile rispondere alla domanda",
       "failedRevokeSharedConversation": "Revoca della conversazione condivisa non riuscita",
       "failedSaveApprovalChoices": "Salvataggio delle scelte di approvazione non riuscito",
       "failedSaveContextWindow": "Salvataggio della finestra di contesto non riuscito",

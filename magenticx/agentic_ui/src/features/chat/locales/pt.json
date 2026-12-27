@@ -180,9 +180,7 @@
     "saved": "Conversa salva",
     "savedBody": "Agora ela está na sua lista de conversas, na pesquisa e na memória.",
     "searchSoon": "Pesquisa de conversas em breve",
-    "searchSoonBody": "Estamos criando uma experiência de pesquisa mais inteligente.",
-    "archivedLoadFailed": "Falha ao carregar as conversas arquivadas",
-    "archivedLoadFailedBody": "Ocorreu um erro ao carregar as conversas arquivadas. Tente novamente."
+    "searchSoonBody": "Estamos criando uma experiência de pesquisa mais inteligente."
   },
   "feedback": {
     "failed": "Não foi possível enviar o feedback",
@@ -205,7 +203,21 @@
     "nothingToRename": "Nada para renomear ainda",
     "openFirst": "Abra primeiro uma das suas conversas.",
     "nothingToTitle": "Nada para dar título ainda",
-    "sendFirst": "Envie uma mensagem primeiro."
+    "sendFirst": "Envie uma mensagem primeiro.",
+    "nothingToAsk": "Nada para perguntar ainda",
+    "writeQuestion": "Escreva a sua pergunta",
+    "writeQuestionBody": "Por exemplo: /btw o que você encontrou até agora?"
+  },
+  "sideQuestion": {
+    "aria": "Resposta à parte",
+    "close": "Fechar a resposta",
+    "answering": "Respondendo…",
+    "failed": "Não foi possível responder agora. Tente novamente.",
+    "tooMany": "Muitas perguntas de uma vez. Tente novamente em um minuto."
+  },
+  "recap": {
+    "title": "Onde ficamos",
+    "close": "Fechar o resumo"
   },
   "compaction": {
     "waitForAnswer": "Aguarde a resposta terminar para compactar.",

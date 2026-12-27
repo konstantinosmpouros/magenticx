@@ -155,6 +155,11 @@ class InferenceRunManager(RunLegs):
         task = self._tasks.get(run_id)
         return bool(task and not task.done())
 
+    def live_events(self, run_id: str) -> list[dict[str, Any]] | None:
+        """The coalesced events of a run going on in this process (read only), or None for any other."""
+        runtime = self._runtimes.get(run_id)
+        return runtime.raw_events if runtime is not None and self.has_live_task(run_id) else None
+
     def build_live_snapshot(self, run_id: str) -> dict[str, Any] | None:
         """Synthesize a snapshot frame for an in-flight run from the
         in-process runtime: full coalesced event log + current run meta.

@@ -1,6 +1,7 @@
 import asyncio
+from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from fastapi_pagination import Page
 from fastapi_pagination.ext.sqlalchemy import apaginate
 from core.logging import get_logger, logged_db_operation, set_context
@@ -8,9 +9,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from datetime import datetime, timezone
 
 from core.database import ConversationTable, get_db
+from core.http.disconnect import while_connected
 from schema import (
     ApprovalModeIn,
     ApprovalModeOut,
+    ArchivedMonthsOut,
     CompactConversationIn,
     CompactConversationOut,
     ConversationDetail,
@@ -28,12 +31,18 @@ from schema import (
     ConversationTitleUpdate,
     ConversationVisibilityUpdate,
     MessageOut,
+    RecapIn,
+    RecapOut,
+    ShareMonthsOut,
+    SideAnswerOut,
+    SideQuestionIn,
 )
 from core.auth.session import AuthUser, require_csrf_protection
 from core.security.rate_limit import (
     compaction_rate_limit,
     export_pdf_rate_limit,
     share_create_rate_limit,
+    side_question_rate_limit,
     sources_read_rate_limit,
     title_generate_rate_limit,
 )
@@ -64,8 +73,18 @@ from engine.conversations.conversations import (
     stage_conversation_report,
 )
 from engine.conversations.messages import get_owned_message
+from engine.conversations.month_lists import (
+    ShareState,
+    count_archived_months,
+    count_share_months,
+    in_month,
+    matches_title,
+    share_filters,
+)
 from engine.agents.catalog import get_usable_agent
 from engine.agents import model_availability
+from engine.conversations.recap import close_recap, recap_conversation
+from engine.conversations.side_questions import answer_side_question
 from engine.conversations.titles import resolve_conversation_title, retitle_conversation
 from utils.validators import validate_convId, validate_convId_full, validate_userId
 from engine.conversations.compaction import compact_conversation, undo_conversation_compaction
@@ -80,6 +99,10 @@ from engine.conversations.sharing import (
 
 router = APIRouter()
 logger = get_logger(__name__)
+
+# What the Archived chats and Shared links pages narrow their lists by.
+TitleQuery = Annotated[str | None, Query(alias="q", max_length=200)]
+MonthQuery = Annotated[str | None, Query(pattern=r"^(19|20|21)\d{2}-(0[1-9]|1[0-2])$")]
 
 
 @router.post(
@@ -380,16 +403,39 @@ async def getConvsSummary(
 )
 async def getArchivedConvsSummary(
     user_id: str,
+    month: MonthQuery = None,
+    query: TitleQuery = None,
     current_user: AuthUser = Depends(validate_userId),
     db: AsyncSession = Depends(get_db)
 ):
     """
-    Return a paginated archived conversation summary list for the user.
+    Return a paginated archived conversation summary list for the user, all of
+    them or those archived in one ``month`` and whose title holds ``q``.
     """
     set_context(user_id=user_id)
-    page = await apaginate(db, conversation_summaries_query(user_id, archived=True))
+    page = await apaginate(db, conversation_summaries_query(user_id, archived=True).where(
+        *in_month(ConversationTable.archived_at, month), *matches_title(ConversationTable.title, query)
+    ))
     logger.info("conversation_archived_summary_list_fetched", "Archived conversation summary list fetched", total=page.total, page=page.page, size=page.size)
     return page
+
+
+@router.get(
+    "/{user_id}/archived/months",
+    response_model=ArchivedMonthsOut,
+    status_code=status.HTTP_200_OK,
+    summary="Count the user's archived conversations per month",
+)
+async def getArchivedMonths(
+    user_id: str,
+    query: TitleQuery = None,
+    _: AuthUser = Depends(validate_userId),
+    db: AsyncSession = Depends(get_db),
+) -> ArchivedMonthsOut:
+    """The groups of the Archived chats page, newest month first."""
+    set_context(user_id=user_id)
+    months = await count_archived_months(db, user_id, query)
+    return ArchivedMonthsOut(total=sum(month.count for month in months), months=months)
 
 
 @router.get(
@@ -423,13 +469,18 @@ async def getConversationShares(
     user_id: str,
     page: int = Query(1, ge=1),
     size: int = Query(10, ge=1, le=50),
+    state: ShareState | None = None,
+    month: MonthQuery = None,
+    query: TitleQuery = None,
     current_user: AuthUser = Depends(validate_userId),
     db: AsyncSession = Depends(get_db),
 ):
-    """Return share links owned by the authenticated user."""
+    """Return share links owned by the authenticated user: all, or one group of the Shared links page."""
     set_context(user_id=user_id)
     now = datetime.now(timezone.utc).replace(tzinfo=None)
-    shares = await list_owned_shares(db, current_user.id, page, size)
+    shares = await list_owned_shares(
+        db, current_user.id, page, size, *share_filters(state, month, query, now)
+    )
     logger.info(
         "conversation_share_list_fetched",
         "Conversation share list fetched",
@@ -438,6 +489,31 @@ async def getConversationShares(
         size=size,
     )
     return [build_share_list_item(share, now) for share in shares]
+
+
+@router.get(
+    "/{user_id}/shares/months",
+    response_model=ShareMonthsOut,
+    status_code=status.HTTP_200_OK,
+    summary="Count the user's share links per month, active and ended",
+)
+async def getShareMonths(
+    user_id: str,
+    query: TitleQuery = None,
+    _: AuthUser = Depends(validate_userId),
+    db: AsyncSession = Depends(get_db),
+) -> ShareMonthsOut:
+    """The groups of both tabs of the Shared links page, newest month first."""
+    set_context(user_id=user_id)
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
+    active = await count_share_months(db, user_id, "active", query, now)
+    ended = await count_share_months(db, user_id, "ended", query, now)
+    return ShareMonthsOut(
+        activeTotal=sum(month.count for month in active),
+        endedTotal=sum(month.count for month in ended),
+        active=active,
+        ended=ended,
+    )
 
 
 @router.get(
@@ -559,6 +635,82 @@ async def generateConversationTitle(
     conversation = await validate_convId_full(current_user.id, conversation_id, db)
     conversation = await retitle_conversation(db, current_user.id, conversation, payload.leafMessageId)
     return ConversationSummary.model_validate(conversation)
+
+
+@router.post(
+    "/{user_id}/{conversation_id}/side-question",
+    response_model=SideAnswerOut,
+    status_code=status.HTTP_200_OK,
+    summary="Answer a quick question about a conversation, on the side",
+)
+async def askSideQuestion(
+    user_id: str,
+    conversation_id: str,
+    payload: SideQuestionIn,
+    request: Request,
+    current_user: AuthUser = Depends(validate_userId),
+    _: None = Depends(require_csrf_protection),
+    _rate_limited: None = Depends(side_question_rate_limit),
+    db: AsyncSession = Depends(get_db),
+):
+    """``/btw``: answered from the branch on screen, also while its answer is being written.
+
+    Owner only. No tools, nothing saved, the agent's run is not touched. The
+    provider refusals are those of ``/title/generate``; ``422`` when there is
+    nothing to ask about, ``502`` when no answer came back. A caller that
+    hangs up (the note closed, another conversation) stops the model call.
+    """
+    set_context(user_id=user_id, conversation_id=conversation_id)
+    conversation = await validate_convId_full(current_user.id, conversation_id, db)
+    answer = await while_connected(
+        request, answer_side_question(db, current_user.id, conversation, payload.leafMessageId, payload.question))
+    return SideAnswerOut(answer=answer)
+
+
+@router.post(
+    "/{user_id}/{conversation_id}/recap",
+    response_model=RecapOut,
+    status_code=status.HTTP_200_OK,
+    summary="Where an old conversation was left, when it is opened again",
+)
+async def recapConversation(
+    user_id: str,
+    conversation_id: str,
+    payload: RecapIn,
+    request: Request,
+    current_user: AuthUser = Depends(validate_userId),
+    _: None = Depends(require_csrf_protection),
+    _rate_limited: None = Depends(side_question_rate_limit),
+    db: AsyncSession = Depends(get_db),
+):
+    """The kept recap, else a new one when it is worth a model call; ``null`` otherwise. Owner only.
+
+    A caller that hangs up (another conversation opened) stops the model call.
+    """
+    set_context(user_id=user_id, conversation_id=conversation_id)
+    conversation = await validate_convId_full(current_user.id, conversation_id, db)
+    recap = await while_connected(
+        request, recap_conversation(db, current_user.id, conversation, payload.leafMessageId))
+    return RecapOut(recap=recap)
+
+
+@router.delete(
+    "/{user_id}/{conversation_id}/recap/{message_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Close a conversation's recap for good",
+)
+async def closeRecap(
+    user_id: str,
+    conversation_id: str,
+    message_id: str,
+    current_user: AuthUser = Depends(validate_userId),
+    _: None = Depends(require_csrf_protection),
+    db: AsyncSession = Depends(get_db),
+):
+    """The recap after ``message_id`` is not shown again, on any device. Owner only."""
+    set_context(user_id=user_id, conversation_id=conversation_id)
+    conversation = await validate_convId(current_user.id, conversation_id, db)
+    await close_recap(db, conversation.id, message_id)
 
 
 @router.put(

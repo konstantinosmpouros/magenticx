@@ -50,10 +50,6 @@
       "message": "The selected response PDF has been downloaded."
     },
     "pdfFailed": "PDF export failed",
-    "loadLinksFailed": {
-      "title": "Failed to load shared links",
-      "description": "There was an error loading shared conversations. Please try again."
-    },
     "openFailed": {
       "title": "Failed to open conversation",
       "description": "The original conversation could not be loaded."

@@ -37,12 +37,10 @@ from core.http.peers import peer_client
 from core.settings import settings
 from core.security.internal_trust import internal_service_headers
 from core.error_handling import upstream_error_handler
-from engine.account.providers import access as provider_access
 from engine.account.providers import delivery as provider_delivery
 from engine.account.providers import lifecycle as provider_lifecycle
-from engine.account.providers import offering as provider_offering
-from engine.agents import model_availability
 from engine.conversations.conversations import _preview
+from engine.conversations.side_calls import key_refused, main_model_access
 
 logger = get_logger(__name__)
 
@@ -421,24 +419,13 @@ async def retitle_conversation(
     if excerpt is None:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
                             detail={"code": "nothing_to_title", "message": "There is nothing to title yet."})
-    agent = conversation.agent
-    model = await model_availability.main_model_spec(db, user_id, agent) if agent is not None else None
-    provider_id = provider_offering.provider_of_spec(model)
-    if not model or provider_id is None:
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-                            detail={"code": "model_unavailable",
-                                    "message": "This conversation's agent has no model to write a title with."})
-    try:
-        credentials = await provider_delivery.credentials_for(user_id, [provider_id], kind="title", specs=[model])
-    except provider_access.ProviderAccessError as exc:
-        raise exc.to_http(agent_id=conversation.agent_id) from exc
+    model, credentials = await main_model_access(db, user_id, conversation, kind="title")
     user_input = [{"role": "user", "content": f"Conversation excerpt to title:\n\n{excerpt}"}]
     try:
         titles = await _request_titles(user_input, user_id=user_id, model=model, credentials=credentials)
     except TitleGenerationError as exc:
         if exc.provider is not None:
-            raise provider_access.ProviderAccessError(provider_access.CODE_INVALID, [exc.provider]).to_http(
-                agent_id=conversation.agent_id) from exc
+            raise key_refused(conversation, exc.provider) from exc
         raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY,
                             detail="Could not write a title right now. Please try again.") from exc
     title = _pick(titles)

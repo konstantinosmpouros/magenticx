@@ -22,7 +22,6 @@ vi.mock("@/shared/lib/api", () => ({
   archiveConversation: vi.fn(),
   unarchiveConversation: vi.fn(),
   setConversationPinned: vi.fn(),
-  getArchivedConversations: vi.fn(),
   forkConversation: vi.fn(),
 }));
 
@@ -189,14 +188,6 @@ describe("handleSaveCurrentConversation", () => {
       convIsLoadingMore: false,
       setConvIsLoadingMore: () => {},
       pageSize: 10,
-      setArchivedConversations: () => {},
-      archivedConvPage: 1,
-      setArchivedConvPage: () => {},
-      archivedConvHasMore: false,
-      setArchivedConvHasMore: () => {},
-      archivedConvIsLoading: false,
-      setArchivedConvIsLoading: () => {},
-      archivedPageSize: 10,
       setLoadingConversation: () => {},
       setSelectedAgent: () => {},
       setAttachments: () => {},

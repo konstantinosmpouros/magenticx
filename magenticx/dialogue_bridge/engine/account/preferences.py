@@ -14,7 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.database import UserPreferencesTable
 from engine.inference.voice import normalize_realtime_voice
-from schema import UserPreferences, normalize_ui_language
+from schema import AUTO_ARCHIVE_DEFAULT_MONTHS, UserPreferences, normalize_ui_language
 
 
 async def load_preferences(db: AsyncSession, user_id: str) -> UserPreferences | None:
@@ -108,3 +108,22 @@ async def set_ui_language(db: AsyncSession, user_id: str, code: str | None) -> s
     else:
         db.add(UserPreferencesTable(user_id=user_id, ui_language=stored))
     return stored
+
+
+async def load_auto_archive(db: AsyncSession, user_id: str) -> int:
+    """After how many months the user's unused chats are archived (0 = never)."""
+    result = await db.execute(
+        select(UserPreferencesTable.auto_archive_months).where(UserPreferencesTable.user_id == user_id)
+    )
+    stored = result.scalar_one_or_none()
+    return AUTO_ARCHIVE_DEFAULT_MONTHS if stored is None else stored
+
+
+async def set_auto_archive(db: AsyncSession, user_id: str, months: int) -> None:
+    """Stage when the user's unused chats are archived. Not committed: the route commits."""
+    result = await db.execute(select(UserPreferencesTable).where(UserPreferencesTable.user_id == user_id))
+    existing: UserPreferencesTable | None = result.scalar_one_or_none()
+    if existing:
+        existing.auto_archive_months = months
+    else:
+        db.add(UserPreferencesTable(user_id=user_id, auto_archive_months=months))

@@ -197,7 +197,14 @@ On a refresh the detail can arrive before `getActiveInferenceRuns` has filled `r
 
 ### Archive and Unarchive
 
-Archiving is a soft-delete — the conversation is hidden from the default list but not deleted. The bridge sets `is_archived=True` and `archived_at=now()` (unarchive reverses this). Archived conversations are served by a separate `GET /archived` endpoint and rendered in a distinct section of the sidebar.
+Archiving is a soft-delete — the conversation is hidden from the default list but not deleted. The bridge sets `is_archived=True` and `archived_at=now()` (unarchive reverses this). The archived ones are listed on their own page, Settings → Data controls → Archived chats ([below](#archived-chats-and-shared-links)).
+
+**Auto-archive.** Once a day the bridge archives every user's chats with nothing new in them for longer than that user chose (Settings → Data controls: never, or after 1, 3 or 6 months; 1 until they choose). One background loop for everybody (`run_auto_archive`, at boot and every 24 hours) sends one `UPDATE`; there is no job per user, and running it twice changes nothing.
+
+- **The clock is `updated_at`**: a new message, a rename or an unarchive counts as use; opening a chat only to read it does not. A month is 30 days.
+- **Left alone:** pinned, private and trial chats, one with an answer running or messages waiting in its queue, and one that an active or paused scheduled task belongs to.
+- **Archiving is not activity:** `updated_at` and `last_message_at` keep their values.
+- **Several bridge processes** may run a pass at the same time without harm: the second one finds nothing left.
 
 ### Pin and Unpin
 
@@ -230,6 +237,16 @@ Archiving is a soft-delete — the conversation is hidden from the default list 
 3. **The model.** The conversation agent's effective main model for this user (`model_availability.main_model_spec`: their `main` override, else the default). Its provider must be active — otherwise the plan 47 `409 provider_inactive` / `provider_key_invalid` (or `428 provider_key_missing`), the shape the composer's provider banner reads; no other provider is ever tried. No main model → `422 model_unavailable`.
 4. **The call.** The same `POST /titles/generate` as the first title (same prompt, same candidate cleaning, one candidate picked at random), with the excerpt as the user input, `model` in the body and only that provider's key. A key the provider rejects marks it `broken` and answers `409 provider_key_invalid`; any other failure is `502`.
 5. **Saved like a rename.** The `title` column (`updated_at` moves with it) and the `conversation_renamed` log event (`source="generated"`); the response is the `ConversationSummary`, as for `PATCH …/title`.
+
+### Where we left off
+
+Opening a conversation whose last message is a day old or more shows one or two sentences of where it was left, said by the agent's companion on the tray over the composer (`RecapCard` in the `ComposerNote` that `/btw` uses, state in `useRecap`).
+
+- **When.** The UI asks once per opening, after a second and a half in the conversation (passing by costs nothing), for the branch the conversation opens on: `POST /{user_id}/{conversation_id}/recap { leafMessageId }` (CSRF, owner only, the `/btw` limit `side_question_rate_limit`). It does not ask for a private chat, while an answer is being written, or when the last message is younger than 24 hours. The bridge decides again (`engine/conversations/recap.py`) and also skips a conversation under 1,500 characters, which is as quick to read as a recap.
+- **What it costs.** One side call on the user's own key, the same as a `/btw` question ([slash-commands](slash-commands.md#the-composer)) with the question fixed, from the last 24,000 characters of the branch. It runs outside the agent: no graph, no LangGraph thread, no checkpoint. The text is kept in `messages.recap` of the message it follows, so opening the conversation again shows it without a call.
+- **Left before it is written.** Opening another conversation or going on with this one drops the request, and the model call stops with it: `while_connected` (`core/http/disconnect.py`, in the bridge and in agents) cancels the work of a request whose caller hung up. What the model had already read is still billed by the provider. Nothing is kept, so the next opening asks again.
+- **When it goes.** With a new last message on screen (a message, a retry, an edit, another branch), when an answer starts, or when a `/btw` answer takes its place. Its ✕ or Escape closes it for good on every device: `DELETE …/recap/{message_id}` writes an empty `messages.recap`.
+- **Nobody asked for it, so it never fails:** a provider that is off or a failed call answers `{"recap": null}` and nothing is shown.
 
 ### Delete
 
@@ -329,9 +346,13 @@ The response carries `Content-Disposition: attachment; filename="<title>_<mode>.
 
 ## Phase 6 — Sidebar and Pagination
 
-The sidebar manages three independent paginated lists: active, archived, and shared conversations. Each uses a page size of 10 and loads more on scroll.
+The sidebar lists the active conversations: a first page of 40, then 10 more at a time on scroll.
 
 The active list shows as two sections, **Pinned** above **Chats**, each with a heading that folds it away (the open/closed state is remembered per browser in `shared/lib/sidebarStorage.ts`). The bridge serves them as disjoint lists — `GET /{user_id}/pinned` (newest pin first, one page at the pagination ceiling of 100, which the pin cap stays under) and `GET /{user_id}` (everything else) — and the first load fetches both in parallel (`getSidebarConversations`). The frontend keeps one `conversations` array and the sidebar derives the two sections from `isPinned`, so rename, delete, streaming and new-message updates reach a row in whichever section shows it. **The Pinned section is not rendered at all while nothing is pinned.** Only the lists scroll: the section headings stay put, the Pinned list is capped at 30% of the viewport height so it never pushes Chats off screen, and infinite scroll belongs to the Chats list alone (and pauses while Chats is folded).
+
+### Archived chats and Shared links
+
+Both can hold hundreds of rows, so each is a page of its own behind Settings → Data controls, grouped by month: `archived_at` for chats, `created_at` for links, in UTC. The page first asks only for the counts (`GET /{user_id}/archived/months`, `GET /{user_id}/shares/months`); a month loads its rows, 20 at a time, when it is unfolded (`GET /{user_id}/archived?month=2026-12`, `GET /{user_id}/shares?month=…&state=active|ended`). The newest month starts open. The search field narrows both the counts and the rows by title (`q`) and opens the first five months that match. The lists live in TanStack Query only (`archived-chats`, `shared-links` keys), never in the workspace store.
 
 Each row's actions — **Rename, Pin/Unpin, Archive, Report** (hidden once reported) **and Delete** — open from its `⋯` button and, on desktop, from a **right-click** (or Shift+F10 / the Menu key) at the pointer. Both menus render one item list (`ConversationActionItems`), so they cannot drift apart. The right-click menu (`shared/ui/context-menu.tsx`) follows the `⋯` menu's rules: it is off while the chat is streaming or has background sub-agents running (the row shows a spinner instead of `⋯`) and while the row is being renamed (the field keeps the browser's own menu). **A finger's long-press opens nothing**: Radix would open the menu mid-press and the lift's click would land through it (the tap-through `useTouchMenuTrigger` prevents for the dropdowns), so touch users use `⋯`. An open right-click menu counts as the sidebar's floating UI, and the shell's dismissal closes it.
 
@@ -403,6 +424,9 @@ Suggestions are **starter prompts for a new chat**, not follow-ups to an answer.
 | Concept | File | What to look for |
 | --- | --- | --- |
 | Conversation CRUD endpoints | [magenticx/dialogue_bridge/router/conversations/conversations.py](../../magenticx/dialogue_bridge/router/conversations/conversations.py) | All route handlers |
+| "Where we left off" | [recap.py](../../magenticx/dialogue_bridge/engine/conversations/recap.py), [useRecap.ts](../../magenticx/agentic_ui/src/features/chat/hooks/useRecap.ts), [RecapCard.tsx](../../magenticx/agentic_ui/src/features/chat/components/RecapCard.tsx) | when it is written, kept and closed |
+| Auto-archive | [engine/conversations/auto_archive.py](../../magenticx/dialogue_bridge/engine/conversations/auto_archive.py), [engine/account/preferences.py](../../magenticx/dialogue_bridge/engine/account/preferences.py) | `archive_unused_chats()`, `run_auto_archive()`; `load_auto_archive()`, `set_auto_archive()` |
+| Archived chats and Shared links by month | [engine/conversations/month_lists.py](../../magenticx/dialogue_bridge/engine/conversations/month_lists.py), [DataControlsTab.tsx](../../magenticx/agentic_ui/src/features/settings/components/profile_parts/DataControlsTab.tsx), [profile_parts/data/](../../magenticx/agentic_ui/src/features/settings/components/profile_parts/data/) | the counts and filters; the three rows; `ArchivedChatsPage`, `SharedLinksPage`, `MonthGroups` |
 | Conversation logic | [magenticx/dialogue_bridge/engine/conversations/conversations.py](../../magenticx/dialogue_bridge/engine/conversations/conversations.py), [utils/validators.py](../../magenticx/dialogue_bridge/utils/validators.py) | `init_conv()`, `init_message()`, `copy_uploads()`, `save_private_conversation()`; `validate_convId_full()` |
 | Message CRUD endpoints | [magenticx/dialogue_bridge/router/conversations/messages.py](../../magenticx/dialogue_bridge/router/conversations/messages.py) | `addMessageToConversation`, `updateMessageInConversation`, `likeMessage`, `dislikeMessage` |
 | Share snapshot, scope and PDF | [magenticx/dialogue_bridge/engine/conversations/conversations.py](../../magenticx/dialogue_bridge/engine/conversations/conversations.py), [engine/conversations/sharing.py](../../magenticx/dialogue_bridge/engine/conversations/sharing.py), [engine/conversations/share_pdf/scope.py](../../magenticx/dialogue_bridge/engine/conversations/share_pdf/scope.py), [document.py](../../magenticx/dialogue_bridge/engine/conversations/share_pdf/document.py) | `build_share_snapshot()`; the share row and token; `select_scoped_messages()`, `render_conversation_pdf()` |

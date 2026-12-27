@@ -402,6 +402,7 @@
       "failedRestoreVersion": "Diese Version konnte nicht wiederhergestellt werden",
       "failedResumeInferenceRun": "Ausführung konnte nicht fortgesetzt werden",
       "failedRetitleConversation": "Titel der Unterhaltung konnte nicht neu erstellt werden",
+      "failedSideQuestion": "Die Frage konnte nicht beantwortet werden",
       "failedRevokeSharedConversation": "Freigabe der Unterhaltung konnte nicht widerrufen werden",
       "failedSaveApprovalChoices": "Freigabe-Einstellungen konnten nicht gespeichert werden",
       "failedSaveContextWindow": "Kontextfenster konnte nicht gespeichert werden",

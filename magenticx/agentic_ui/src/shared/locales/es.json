@@ -409,6 +409,7 @@
       "failedRestoreVersion": "No se ha podido restaurar esta versión",
       "failedResumeInferenceRun": "No se ha podido reanudar la ejecución de inferencia",
       "failedRetitleConversation": "No se ha podido cambiar el título de la conversación",
+      "failedSideQuestion": "No se ha podido responder a la pregunta",
       "failedRevokeSharedConversation": "No se ha podido revocar la conversación compartida",
       "failedSaveApprovalChoices": "No se han podido guardar las opciones de aprobación",
       "failedSaveContextWindow": "No se ha podido guardar la ventana de contexto",

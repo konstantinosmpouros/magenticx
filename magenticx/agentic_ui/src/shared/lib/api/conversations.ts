@@ -3,15 +3,20 @@
  * lifecycle mutations (delete, archive, unarchive, pin, unpin, save, report, rename, retitle).
  */
 import type {
+  ArchivedMonths,
   CompactionOutcome,
   ConversationDetail,
   ConversationReportPayload,
   ConversationSummary,
   MessageOut,
+  MonthPage,
 } from "../types";
 import { requestJson, requestVoid } from "../http";
 import {
+  ArchivedMonthsSchema,
   CompactConversationResponseSchema,
+  RecapSchema,
+  SideAnswerSchema,
   WireObjectSchema,
   WirePageItemsSchema,
 } from "../schemas";
@@ -67,14 +72,23 @@ export async function getSidebarConversations(
   return [...pinned, ...recent];
 }
 
-// Fetch archived conversations for a user
+/** How many archived chats each month holds; `query` narrows them by title. */
+export async function getArchivedMonths(userId: string, query: string): Promise<ArchivedMonths> {
+  return requestJson(`${CONVERSATIONS_BASE_PATH}/${userId}/archived/months${query ? `?q=${encodeURIComponent(query)}` : ""}`, {
+    schema: ArchivedMonthsSchema,
+    fallbackMessage: i18n.t("common:errors.api.failedFetchArchivedConversations"),
+  });
+}
+
+/** A page of the chats archived in one month, newest first. */
 export async function getArchivedConversations(
   userId: string,
-  page: number = 1,
-  size: number = 10,
+  { month, query, page, size }: MonthPage,
 ): Promise<ConversationSummary[]> {
+  const params = new URLSearchParams({ month, page: String(page), size: String(size) });
+  if (query) params.set("q", query);
   const data = await requestJson(
-    `${CONVERSATIONS_BASE_PATH}/${userId}/archived?page=${page}&size=${size}`,
+    `${CONVERSATIONS_BASE_PATH}/${userId}/archived?${params}`,
     {
       schema: WirePageItemsSchema,
       fallbackMessage: i18n.t("common:errors.api.failedFetchArchivedConversations"),
@@ -223,6 +237,50 @@ export async function generateConversationTitle(
     fallbackMessage: i18n.t("common:errors.api.failedRetitleConversation"),
   });
   return transformConversationSummary(data);
+}
+
+// `/btw`: a quick question answered from the branch ending at `leafMessageId`,
+// also while that message is still being written. The answer is stored nowhere.
+export async function askSideQuestion(
+  userId: string,
+  conversationId: string,
+  ask: { leafMessageId: string; question: string },
+  signal?: AbortSignal,
+): Promise<string> {
+  const { answer } = await requestJson(`${CONVERSATIONS_BASE_PATH}/${userId}/${conversationId}/side-question`, {
+    method: "POST",
+    csrf: true,
+    body: ask,
+    schema: SideAnswerSchema,
+    fallbackMessage: i18n.t("common:errors.api.failedSideQuestion"),
+    signal,
+  });
+  return answer;
+}
+
+// Where an old conversation was left, up to `leafMessageId`; null when it gets no recap.
+export async function fetchRecap(
+  userId: string,
+  conversationId: string,
+  leafMessageId: string,
+  signal: AbortSignal,
+): Promise<string | null> {
+  const { recap } = await requestJson(`${CONVERSATIONS_BASE_PATH}/${userId}/${conversationId}/recap`, {
+    method: "POST",
+    csrf: true,
+    body: { leafMessageId },
+    signal,
+    schema: RecapSchema,
+  });
+  return recap;
+}
+
+// The recap after `messageId` was closed: it is not shown again.
+export async function closeRecap(userId: string, conversationId: string, messageId: string): Promise<void> {
+  await requestVoid(`${CONVERSATIONS_BASE_PATH}/${userId}/${conversationId}/recap/${messageId}`, {
+    method: "DELETE",
+    csrf: true,
+  });
 }
 
 // Fork the current branch ending at the selected AI message.

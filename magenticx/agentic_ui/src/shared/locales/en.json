@@ -404,6 +404,7 @@
       "failedRestoreVersion": "Failed to restore this version",
       "failedResumeInferenceRun": "Failed to resume inference run",
       "failedRetitleConversation": "Failed to retitle conversation",
+      "failedSideQuestion": "Failed to answer the question",
       "failedRevokeSharedConversation": "Failed to revoke shared conversation",
       "failedSaveApprovalChoices": "Failed to save the approval choices",
       "failedSaveContextWindow": "Failed to save the context window",

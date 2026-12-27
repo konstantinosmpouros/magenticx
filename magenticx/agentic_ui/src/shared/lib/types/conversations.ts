@@ -4,6 +4,8 @@
 import type { Agent } from "./agents";
 import type { MessageOut } from "./messages";
 
+export type { ArchivedMonths, MonthCount } from "../schemas";
+
 /** Which tool calls ask first (plan 39), most careful first. */
 export type ApprovalMode = "always_ask" | "ask_changes" | "ask_selected" | "autopilot";
 
@@ -66,3 +68,6 @@ export type ConversationReportPayload = {
   details?: string;
   messageId?: string | null;
 };
+
+/** A page of one month's rows on Archived chats or Shared links; `query` narrows them by title. */
+export type MonthPage = { month: string; query: string; page: number; size: number };

@@ -74,6 +74,20 @@ class UiLanguageOut(BaseModel):
     uiLanguage: UiLanguage | None = None
 
 
+# After how many months with nothing new a chat is archived; 0 = never.
+AutoArchiveMonths = Literal[0, 1, 3, 6]
+AUTO_ARCHIVE_MONTHS: tuple[int, ...] = get_args(AutoArchiveMonths)
+#: What a user who never chose gets (the column's default too).
+AUTO_ARCHIVE_DEFAULT_MONTHS = 1
+
+
+class AutoArchiveSetting(BaseModel):
+    """``GET|PUT /v1/preferences/{user_id}/auto-archive``: when unused chats are archived."""
+    model_config = ConfigDict(extra="forbid")
+
+    autoArchiveMonths: AutoArchiveMonths
+
+
 class UserPreferences(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 

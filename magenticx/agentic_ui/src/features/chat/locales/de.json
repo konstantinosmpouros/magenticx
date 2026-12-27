@@ -180,9 +180,7 @@
     "saved": "Chat gespeichert",
     "savedBody": "Er ist jetzt in deiner Chatliste, in der Suche und im Gedächtnis.",
     "searchSoon": "Suche in Unterhaltungen kommt bald",
-    "searchSoonBody": "Wir bauen eine intelligentere Suche.",
-    "archivedLoadFailed": "Archivierte Chats konnten nicht geladen werden",
-    "archivedLoadFailedBody": "Beim Laden der archivierten Unterhaltungen ist ein Fehler aufgetreten. Bitte versuch es erneut."
+    "searchSoonBody": "Wir bauen eine intelligentere Suche."
   },
   "feedback": {
     "failed": "Feedback konnte nicht gesendet werden",
@@ -205,7 +203,21 @@
     "nothingToRename": "Noch nichts umzubenennen",
     "openFirst": "Öffne zuerst eine deiner Unterhaltungen.",
     "nothingToTitle": "Noch nichts zu betiteln",
-    "sendFirst": "Sende zuerst eine Nachricht."
+    "sendFirst": "Sende zuerst eine Nachricht.",
+    "nothingToAsk": "Noch nichts, wozu du fragen kannst",
+    "writeQuestion": "Schreibe deine Frage",
+    "writeQuestionBody": "Zum Beispiel: /btw was hast du bisher gefunden?"
+  },
+  "sideQuestion": {
+    "aria": "Antwort nebenbei",
+    "close": "Antwort schließen",
+    "answering": "Antwortet…",
+    "failed": "Antwort gerade nicht möglich. Bitte versuche es erneut.",
+    "tooMany": "Zu viele Fragen auf einmal. Versuche es in einer Minute erneut."
+  },
+  "recap": {
+    "title": "Wo wir stehen geblieben sind",
+    "close": "Rückblick schließen"
   },
   "compaction": {
     "waitForAnswer": "Warte, bis die Antwort fertig ist, um zu komprimieren.",

@@ -5,7 +5,7 @@ from datetime import UTC, datetime, timezone
 from typing import Any, List, Optional
 
 from fastapi import HTTPException, status
-from sqlalchemy import Select, func, select, update
+from sqlalchemy import ColumnElement, Select, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -619,12 +619,12 @@ async def get_share_for_owner(
 
 
 async def list_owned_shares(
-    db: AsyncSession, owner_user_id: str, page: int, size: int
+    db: AsyncSession, owner_user_id: str, page: int, size: int, *filters: ColumnElement[bool]
 ) -> List[ConversationShareTable]:
-    """Return a page of share links owned by the user, newest first."""
+    """Return a page of share links owned by the user, newest first, narrowed by ``filters``."""
     result = await db.execute(
         select(ConversationShareTable)
-        .where(ConversationShareTable.owner_user_id == owner_user_id)
+        .where(ConversationShareTable.owner_user_id == owner_user_id, *filters)
         .order_by(ConversationShareTable.created_at.desc())
         .offset((page - 1) * size)
         .limit(size)

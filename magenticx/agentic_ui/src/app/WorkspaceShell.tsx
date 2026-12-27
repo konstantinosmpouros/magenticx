@@ -155,16 +155,8 @@ export function WorkspaceShell({ children, ...props }: WorkspaceShellProps = {})
     handleSetActiveProfileTab,
     handleLogout,
     resolvedPreferences,
-    archivedConversations,
-    archivedConvIsLoading,
-    archivedConvHasMore,
-    handleLoadMoreArchivedConversations,
     handleOpenArchivedConversation,
     handleUnarchiveConversation,
-    sharedConversations,
-    sharedConvIsLoading,
-    sharedConvHasMore,
-    handleLoadMoreSharedConversations,
     handleOpenSharedConversation,
     handleRevokeSharedConversation,
     handleToggleSuggestionsEnabled,
@@ -492,18 +484,8 @@ export function WorkspaceShell({ children, ...props }: WorkspaceShellProps = {})
                           }}
                           agents={agents}
                           userPreferences={resolvedPreferences}
-                          archivedConversations={archivedConversations}
-                          archivedConversationsLoading={archivedConvIsLoading}
-                          archivedConversationsHasMore={archivedConvHasMore}
-                          onLoadMoreArchivedConversations={handleLoadMoreArchivedConversations}
                           onSelectArchivedConversation={handleOpenArchivedConversation}
-                          onUnarchiveConversation={(conversation) =>
-                            void handleUnarchiveConversation(conversation.id)
-                          }
-                          sharedConversations={sharedConversations}
-                          sharedConversationsLoading={sharedConvIsLoading}
-                          sharedConversationsHasMore={sharedConvHasMore}
-                          onLoadMoreSharedConversations={handleLoadMoreSharedConversations}
+                          onUnarchiveConversation={(conversation) => handleUnarchiveConversation(conversation.id)}
                           onSelectSharedConversation={handleOpenSharedConversation}
                           onRevokeSharedConversation={handleRevokeSharedConversation}
                           onToggleSuggestionsEnabled={handleToggleSuggestionsEnabled}

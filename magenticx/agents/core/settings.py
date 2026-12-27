@@ -510,7 +510,7 @@ class GenerationSettings(BaseSettings):
     suggestion_max_len: int = Field(160, validation_alias="SUGGESTION_MAX_LEN")
     suggestion_temperature: float = Field(0.8, validation_alias="SUGGESTION_TEMPERATURE")
     suggestion_max_tokens: int = Field(2048, gt=0, le=8192, validation_alias="SUGGESTION_MAX_TOKENS")
-    # One side call (title or suggestions), retries included: short, so a slow
+    # One side call (title, suggestions or a side question), retries included: short, so a slow
     # main model never holds up a new conversation's first answer for long.
     side_call_timeout_seconds: float = Field(30.0, gt=0, le=120, validation_alias="SIDE_CALL_TIMEOUT_SECONDS")
 

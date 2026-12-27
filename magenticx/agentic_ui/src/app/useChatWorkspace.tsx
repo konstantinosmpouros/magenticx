@@ -184,14 +184,6 @@ export function useChatWorkspace({
   const convPage = useWorkspaceStore((s) => s.convPage);
   const convHasMore = useWorkspaceStore((s) => s.convHasMore);
   const convIsLoadingMore = useWorkspaceStore((s) => s.convIsLoadingMore);
-  const archivedConversations = useWorkspaceStore((s) => s.archivedConversations);
-  const archivedConvPage = useWorkspaceStore((s) => s.archivedConvPage);
-  const archivedConvHasMore = useWorkspaceStore((s) => s.archivedConvHasMore);
-  const archivedConvIsLoading = useWorkspaceStore((s) => s.archivedConvIsLoading);
-  const sharedConversations = useWorkspaceStore((s) => s.sharedConversations);
-  const sharedConvPage = useWorkspaceStore((s) => s.sharedConvPage);
-  const sharedConvHasMore = useWorkspaceStore((s) => s.sharedConvHasMore);
-  const sharedConvIsLoading = useWorkspaceStore((s) => s.sharedConvIsLoading);
   const userProfile = useWorkspaceStore((s) => s.userProfile);
   const isLoggedIn = useWorkspaceStore((s) => s.isLoggedIn);
   const userId = useWorkspaceStore((s) => s.userId);
@@ -216,14 +208,6 @@ export function useChatWorkspace({
     setConvPage,
     setConvHasMore,
     setConvIsLoadingMore,
-    setArchivedConversations,
-    setArchivedConvPage,
-    setArchivedConvHasMore,
-    setArchivedConvIsLoading,
-    setSharedConversations,
-    setSharedConvPage,
-    setSharedConvHasMore,
-    setSharedConvIsLoading,
     setUserProfile,
     setIsLoggedIn,
     setUserId,
@@ -241,8 +225,6 @@ export function useChatWorkspace({
   const queryClient = useQueryClient();
 
   // ── View-local state ────────────────────────────────────────────────────
-  const ARCHIVED_CONV_PAGE_SIZE = 10;
-  const SHARED_CONV_PAGE_SIZE = 10;
 
   // Branching, editing, and the transient per-message affordances. Declared
   // before the run machinery because that is handed `setThinkingState`,
@@ -945,7 +927,6 @@ export function useChatWorkspace({
     currentConversation,
     reportTargetConversationId,
     setConversations,
-    setArchivedConversations,
     setCurrentConversation,
     setIsReportDialogOpen,
     setReportTargetConversationId,
@@ -1360,8 +1341,6 @@ export function useChatWorkspace({
     handleUnarchiveCurrentConversation,
     handleOpenSearch,
     handleForkConversation,
-    refreshArchivedConversations,
-    handleLoadMoreArchivedConversations,
   } = createConversationHandlers({
     userId,
     setConversations,
@@ -1382,14 +1361,6 @@ export function useChatWorkspace({
     convIsLoadingMore,
     setConvIsLoadingMore,
     pageSize: CONV_PAGE_SIZE,
-    setArchivedConversations,
-    archivedConvPage,
-    setArchivedConvPage,
-    archivedConvHasMore,
-    setArchivedConvHasMore,
-    archivedConvIsLoading,
-    setArchivedConvIsLoading,
-    archivedPageSize: ARCHIVED_CONV_PAGE_SIZE,
     onSearch: openSearchPanel,
     persistUIState: requestPersist,
     // A deleted conversation must not be painted from the detail cache (back button).
@@ -1399,20 +1370,10 @@ export function useChatWorkspace({
   });
 
   const {
-    refreshSharedConversations,
-    handleLoadMoreSharedConversations,
     handleOpenSharedConversation,
     handleRevokeSharedConversation,
   } = createSharedConversationHandlers({
     userId,
-    sharedConversationsPage: sharedConvPage,
-    sharedConversationsHasMore: sharedConvHasMore,
-    sharedConversationsLoading: sharedConvIsLoading,
-    pageSize: SHARED_CONV_PAGE_SIZE,
-    setSharedConversations,
-    setSharedConversationsPage: setSharedConvPage,
-    setSharedConversationsHasMore: setSharedConvHasMore,
-    setSharedConversationsLoading: setSharedConvIsLoading,
     closeProfilePanel,
     setLoadingConversation,
     setSelectedAgent,
@@ -1424,20 +1385,6 @@ export function useChatWorkspace({
     toast: toastWrapper,
     persistUIState: requestPersist,
   });
-
-  useEffect(() => {
-    // "archived" is the pre-taxonomy id for the Data controls section; stale
-    // persisted snapshots may still carry it, so honor both.
-    if (
-      !showUserProfile ||
-      (activeProfileTab !== "data-controls" && activeProfileTab !== "archived")
-    ) {
-      return;
-    }
-
-    void refreshArchivedConversations();
-    void refreshSharedConversations();
-  }, [activeProfileTab, showUserProfile, userId]);
 
   const handleOpenArchivedConversation = useCallback(
     async (conversation: ConversationSummary) => {
@@ -1783,12 +1730,6 @@ export function useChatWorkspace({
     conversationsLoading,
     convHasMore,
     convIsLoadingMore,
-    archivedConversations,
-    archivedConvIsLoading,
-    archivedConvHasMore,
-    sharedConversations,
-    sharedConvIsLoading,
-    sharedConvHasMore,
     userProfile,
     activeProfileTab,
     sidebarOpen,
@@ -1919,10 +1860,8 @@ export function useChatWorkspace({
     handleStarterSuggestionSelect,
     handleSetActiveProfileTab,
     handleLogout,
-    handleLoadMoreArchivedConversations,
     handleOpenArchivedConversation,
     handleUnarchiveConversation,
-    handleLoadMoreSharedConversations,
     handleOpenSharedConversation,
     handleRevokeSharedConversation,
     handleToggleSuggestionsEnabled,

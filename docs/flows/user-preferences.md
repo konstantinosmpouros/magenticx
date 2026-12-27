@@ -78,6 +78,7 @@ The `user_preferences` table has a one-to-one relationship with `users`. A row i
 | `voice_mode_voice` | String | `"alloy"` | The voice of voice mode and read-aloud |
 | `last_approval_mode` | String | `null` | The approval mode a new chat starts with; written only by the `…/approval-mode` routes. Migration `0054`. |
 | `ui_language` | String(16) | `null` | The interface language ([below](#interface-language)); written only by the `…/ui-language` routes. Migration `0083`. |
+| `auto_archive_months` | Integer | `1` | After how many months with nothing new a chat is archived: `0` (never), `1`, `3` or `6` ([below](#auto-archive)); written only by the `…/auto-archive` routes. Migration `0094`. |
 | `onboarding` | JSONB | `{}` | The "Get started" checklist: `{"lessons": {id: "done" \| "skipped"}, "hidden": bool}`. Kept **out** of the `PUT` payload; written only by the onboarding routes. Migration `0072`. See [Get started checklist](#get-started-checklist-onboarding). |
 | `updated_at` | DateTime | `func.now()` | Auto-updated on every write |
 
@@ -115,7 +116,7 @@ Writes the complete preferences object for the user. If a row exists, all fields
 - **Auth required:** valid `user_id` (session-validated) + CSRF token
 - **Returns:** the normalized, persisted `UserPreferences` object
 
-The `PUT` is always a full replacement — there is no partial `PATCH`. The frontend always sends the full current state of preferences. Three columns are never touched by the `PUT`: `last_approval_mode` (the `…/approval-mode` routes), `ui_language` (the `…/ui-language` routes) and `onboarding` (the `…/onboarding` routes below).
+The `PUT` is always a full replacement — there is no partial `PATCH`. The frontend always sends the full current state of preferences. Four settings are never touched by the `PUT`: `last_approval_mode` (the `…/approval-mode` routes), `ui_language` (the `…/ui-language` routes), `auto_archive_months` (the `…/auto-archive` routes) and `onboarding` (the `…/onboarding` routes below).
 
 ### Get started checklist (onboarding)
 
@@ -198,6 +199,10 @@ The browser keeps its own copy (`localStorage` `mx_ui_language`) so the first
 frame is already in the right language, before sign-in too. After sign-in the
 UI reconciles the two: the account wins; an account with no value takes a pick
 made on the login page. Frontend side: [i18n](../development/i18n.md).
+
+### Auto-archive
+
+Settings → Data controls → **Auto-archive**: when an unused chat leaves the sidebar by itself. `GET /v1/preferences/{uid}/auto-archive` → `{"autoArchiveMonths": 0 | 1 | 3 | 6}`; `PUT` takes the same body (CSRF, owner only, other values and extra keys refused). Somebody with no row gets the default, 1 month. A new choice applies from the next daily pass; lowering it to "Never" does not bring back what is already archived. What the pass does: [conversation-management § Archive and Unarchive](conversation-management.md#archive-and-unarchive).
 
 ### Time Zone and Locale (not a preference)
 
