@@ -11,8 +11,8 @@ import { PREMIUM_MENU_CLASS } from "@/shared/ui/premium-modal-shell";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shared/ui/select";
 import { Skeleton } from "@/shared/ui/skeleton";
 import { InfoCard, SoftPanel } from "@/shared/ui/surfaces";
-import { ArchivedChatsPage } from "./data/ArchivedChatsPage";
-import { SharedLinksPage } from "./data/SharedLinksPage";
+import { ArchivedChatsPage } from "./data_controls/ArchivedChatsPage";
+import { SharedLinksPage } from "./data_controls/SharedLinksPage";
 import { ExportDataCard } from "./ExportDataCard";
 
 type DataControlsTabProps = {
