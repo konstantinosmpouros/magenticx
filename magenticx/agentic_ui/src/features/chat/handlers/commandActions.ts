@@ -14,8 +14,10 @@ type CommandActionsCtx = {
   handleRetitleConversation: (conversationId: string, leafMessageId: string) => void | Promise<void>;
   /** The tip of the branch on screen (its last saved message), or null before any. */
   branchLeafMessageId: string | null;
-  /** `/btw <question>`: answered on the side from the branch ending at this message. */
-  askSideQuestion: (leafMessageId: string, question: string) => void | Promise<void>;
+  /** The open conversation is itself nested under another. */
+  isNested: boolean;
+  /** `/btw <question>`: asked in a new conversation nested under this one, from this message on. */
+  askAside: (messageId: string, question: string) => void | Promise<void>;
   openFullConversationShareDialog: () => void;
   exportConversationPdf: () => void | Promise<void>;
   notify: (title: string, description?: string) => void;
@@ -53,10 +55,12 @@ export function createCommandActions(ctx: CommandActionsCtx) {
       const id = ctx.conversationId;
       if (!id || id.startsWith("shared:") || !ctx.branchLeafMessageId) {
         ctx.notify(i18n.t("chat:commands.nothingToAsk"), i18n.t("chat:commands.sendFirst"));
+      } else if (ctx.isNested) {
+        ctx.notify(i18n.t("chat:commands.alreadyAside"), i18n.t("chat:commands.alreadyAsideBody"));
       } else if (!text) {
         ctx.notify(i18n.t("chat:commands.writeQuestion"), i18n.t("chat:commands.writeQuestionBody"));
       } else {
-        void ctx.askSideQuestion(ctx.branchLeafMessageId, text);
+        void ctx.askAside(ctx.branchLeafMessageId, text);
       }
     },
     rename: (text) => {

@@ -241,7 +241,7 @@ One router file per resource under `router/`; the full per-endpoint table is in 
 | `workflows.py` | `/workflows/...` | Workflow catalogue, validate, CRUD, versions, run stream |
 | `mcp.py` | `/mcp/warm` | Open a user's MCP sessions ahead of a run (voice mode starting) |
 | `voice.py` | `/dictate/transcribe`, `/speech/read-aloud`, `/voice/speaker-session` | STT (with voice mode's language hint), read aloud (streamed), voice mode's realtime reader |
-| `generation.py`, `embeddings.py` | `/titles/generate`, `/suggestions/generate`, `/side-questions/answer`, `/embed` | Titles, starter suggestions and `/btw` answers on the conversation's main model (`harness/models/side_calls.py`), embeddings for the bridge (`utils/embeddings.py::embed_texts`: `{texts, model}` on the caller's key → `{embeddings, model, dimensions}`) |
+| `generation.py`, `embeddings.py` | `/titles/generate`, `/suggestions/generate`, `/side-questions/answer`, `/embed` | Titles, starter suggestions and recaps on the conversation's main model (`harness/models/side_calls.py`), embeddings for the bridge (`utils/embeddings.py::embed_texts`: `{texts, model}` on the caller's key → `{embeddings, model, dimensions}`) |
 | `account.py`, `export.py` | `/users/{user_id}`, `/users/{user_id}/purge/threads`, `/users/{user_id}/export` | Account deletion and data export |
 
 `/health` (in `main.py`) is unauthenticated and exists only for the container healthcheck.

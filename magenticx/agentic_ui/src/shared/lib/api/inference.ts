@@ -54,6 +54,7 @@ const toStartBody = (payload: InferenceStartRequest): InferenceStartBody => {
   if (payload.sharedConversationToken)
     body.sharedConversationToken = payload.sharedConversationToken;
   if (payload.conversationId) body.conversationId = payload.conversationId;
+  if (payload.nestedIn) body.nestedIn = payload.nestedIn;
   if (payload.parentMessageId) body.parentMessageId = payload.parentMessageId;
   if (payload.targetMessageId) body.targetMessageId = payload.targetMessageId;
   if (payload.messagePath?.length) body.messagePath = payload.messagePath;

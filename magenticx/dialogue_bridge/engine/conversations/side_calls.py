@@ -1,6 +1,6 @@
 """What every side call about a conversation needs first: the agent's main model and the key to run it.
 
-A side call (a title for the branch, the answer to a ``/btw`` question) runs
+A side call (a title for the branch, the recap of an old one) runs
 beside the conversation, on the model the user already chose for its agent,
 and never on another provider (plan 47 §3.6).
 """

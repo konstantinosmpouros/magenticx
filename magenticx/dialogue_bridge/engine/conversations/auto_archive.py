@@ -29,7 +29,8 @@ async def archive_unused_chats() -> int:
     """Archive every chat left alone longer than its owner chose; return how many.
 
     Left where they are: a pinned chat, one with an answer running or messages
-    waiting, and one a schedule still writes in. Unarchiving a chat counts as using
+    waiting, one a schedule still writes in, and a nested one (it is out of sight
+    with its parent, and using it counts as using that). Unarchiving a chat counts as using
     it (the ORM moves ``updated_at``), so it is not archived again the next day.
     """
     now = datetime.now(timezone.utc).replace(tzinfo=None)
@@ -50,6 +51,7 @@ async def archive_unused_chats() -> int:
             ConversationTable.is_private.is_(False),
             ConversationTable.is_trial.is_(False),
             ConversationTable.is_pinned.is_(False),
+            ConversationTable.nested_parent_id.is_(None),
             ConversationTable.active_assistant_message_id.is_(None),
             ConversationTable.queued_messages.is_(None),
             ~exists().where(

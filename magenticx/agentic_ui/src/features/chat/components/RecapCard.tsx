@@ -13,7 +13,6 @@ export function RecapCard({ recap, onClose }: { recap: Recap; onClose: () => voi
     <ComposerNote
       label={t("recap.title")}
       heading={`${t("recap.title")} · ${format.relative(recap.leftAt)}`}
-      mood="speaking"
       closeLabel={t("recap.close")}
       onClose={onClose}
     >

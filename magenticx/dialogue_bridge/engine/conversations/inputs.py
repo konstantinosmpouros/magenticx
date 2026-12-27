@@ -11,27 +11,31 @@ retry that leaves a file behind starts a branch whose agent cannot open it, and
 a file on a sibling branch is not there either — the agent sees the files the
 history it reads shows.
 
+A nested conversation (``nested.py``) also has the uploads of its parent's
+branch, up to the message it was opened at: its agent was given that history.
+
 Every query is scoped to the conversation *and* its owner, so a wrong id from
 the caller finds nothing rather than someone else's file.
 """
 from __future__ import annotations
 
-from sqlalchemy import Select, func, select
+from sqlalchemy import Select, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.database import AttachmentTable, BlobTable, ConversationTable, MessageTable
 
 
-def _branch_path(conversation_id: str, message_id: str):
+def _branch_path(conversation_id, message_id, name: str = "branch_path"):
     """The ids of ``message_id`` and every message above it, up to the root.
 
     A recursive walk up ``parent_message_id``, held to the conversation at
-    every step, so an id from another conversation yields nothing.
+    every step, so an id from another conversation yields nothing. Either may
+    be a scalar subquery; ``name`` tells two walks in one query apart.
     """
     path = (
         select(MessageTable.id, MessageTable.parent_message_id)
         .where(MessageTable.id == message_id, MessageTable.conversation_id == conversation_id)
-        .cte("branch_path", recursive=True)
+        .cte(name, recursive=True)
     )
     parent = select(MessageTable.id, MessageTable.parent_message_id).join(
         path, MessageTable.id == path.c.parent_message_id
@@ -40,12 +44,19 @@ def _branch_path(conversation_id: str, message_id: str):
 
 
 def _owned_uploads(conversation_id: str, user_id: str, message_id: str, *columns) -> Select:
-    """The uploads on ``message_id``'s branch of a conversation ``user_id`` owns.
+    """The uploads on ``message_id``'s branch of a conversation ``user_id`` owns,
+    and on the branch it was opened from when it is a nested one.
 
     Only real uploads that were given a name and a hash: the agent's own
     output is not an input.
     """
     path = _branch_path(conversation_id, message_id)
+    opened_at = select(ConversationTable).where(ConversationTable.id == conversation_id)
+    parent_path = _branch_path(
+        opened_at.with_only_columns(ConversationTable.nested_parent_id).scalar_subquery(),
+        opened_at.with_only_columns(ConversationTable.nested_message_id).scalar_subquery(),
+        name="parent_branch_path",
+    )
     return (
         select(*columns)
         .select_from(AttachmentTable)
@@ -53,12 +64,14 @@ def _owned_uploads(conversation_id: str, user_id: str, message_id: str, *columns
         .join(ConversationTable, MessageTable.conversation_id == ConversationTable.id)
         .join(BlobTable, AttachmentTable.blob_id == BlobTable.id)
         .where(
-            ConversationTable.id == conversation_id,
             ConversationTable.user_id == user_id,
             AttachmentTable.origin == "upload",
             AttachmentTable.workspace_name.is_not(None),
             AttachmentTable.content_sha256.is_not(None),
-            AttachmentTable.message_id.in_(select(path.c.id)),
+            or_(
+                AttachmentTable.message_id.in_(select(path.c.id)),
+                AttachmentTable.message_id.in_(select(parent_path.c.id)),
+            ),
         )
     )
 

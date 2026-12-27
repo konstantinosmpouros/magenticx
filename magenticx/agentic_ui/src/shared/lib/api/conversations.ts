@@ -16,7 +16,6 @@ import {
   ArchivedMonthsSchema,
   CompactConversationResponseSchema,
   RecapSchema,
-  SideAnswerSchema,
   WireObjectSchema,
   WirePageItemsSchema,
 } from "../schemas";
@@ -24,12 +23,14 @@ import {
   transformConversationDetail,
   transformConversationSummary,
   transformMessage,
+  transformSidebarRows,
 } from "../consts";
 import { CONVERSATIONS_BASE_PATH } from "./paths";
 import { i18n } from "../i18n";
 
 // Fetch conversations for a user. The bridge returns either a bare array or a
-// Page shape ({ items, total, page, size }); both are accepted.
+// Page shape ({ items, total, page, size }); both are accepted. Nested ones come
+// right after their parent (`nestedParentId`), outside the page's `size`.
 export async function getConversations(
   userId: string,
   page: number = 1,
@@ -39,7 +40,7 @@ export async function getConversations(
     schema: WirePageItemsSchema,
     fallbackMessage: i18n.t("common:errors.api.failedFetchConversations"),
   });
-  return data.map(transformConversationSummary);
+  return transformSidebarRows(data);
 }
 
 // The pagination ceiling. The bridge caps pins at or below it, so one request
@@ -55,7 +56,7 @@ async function getPinnedConversations(userId: string): Promise<ConversationSumma
       fallbackMessage: i18n.t("common:errors.api.failedFetchPinnedConversations"),
     },
   );
-  return data.map(transformConversationSummary);
+  return transformSidebarRows(data);
 }
 
 // The sidebar's first load: every pin plus the first page of Chats, fetched in
@@ -237,25 +238,6 @@ export async function generateConversationTitle(
     fallbackMessage: i18n.t("common:errors.api.failedRetitleConversation"),
   });
   return transformConversationSummary(data);
-}
-
-// `/btw`: a quick question answered from the branch ending at `leafMessageId`,
-// also while that message is still being written. The answer is stored nowhere.
-export async function askSideQuestion(
-  userId: string,
-  conversationId: string,
-  ask: { leafMessageId: string; question: string },
-  signal?: AbortSignal,
-): Promise<string> {
-  const { answer } = await requestJson(`${CONVERSATIONS_BASE_PATH}/${userId}/${conversationId}/side-question`, {
-    method: "POST",
-    csrf: true,
-    body: ask,
-    schema: SideAnswerSchema,
-    fallbackMessage: i18n.t("common:errors.api.failedSideQuestion"),
-    signal,
-  });
-  return answer;
 }
 
 // Where an old conversation was left, up to `leafMessageId`; null when it gets no recap.

@@ -42,8 +42,6 @@ import { ERROR_BRANCH, readSettingsSupport, readStepSettings } from "./workflowS
 // ---------------------------------------------------------------------------
 export const WireObjectSchema = z.record(z.string(), z.unknown());
 
-/** The answer to a `/btw` question. */
-export const SideAnswerSchema = z.object({ answer: z.string().min(1) });
 /** Where a conversation was left; null when it gets no recap. */
 export const RecapSchema = z.object({ recap: z.string().nullable() });
 export const WireObjectArraySchema = z.array(z.record(z.string(), z.unknown())).catch([]);

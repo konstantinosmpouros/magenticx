@@ -2594,7 +2594,7 @@
     "/side-questions/answer": {
       "post": {
         "summary": "Answer Conversation Side Question",
-        "description": "Answer a ``/btw`` question from the conversation alone: no tools, nothing saved (204 when skipped).\n\nA caller that hangs up stops the model call.",
+        "description": "Answer a question the bridge asks about a conversation (its recap) from its text alone: no tools, nothing saved (204 when skipped).\n\nA caller that hangs up stops the model call.",
         "operationId": "answer_conversation_side_question_side_questions_answer_post",
         "requestBody": {
           "content": {
@@ -10028,7 +10028,7 @@
           "model"
         ],
         "title": "SideQuestionRequest",
-        "description": "A ``/btw`` question and the conversation, as text, to answer it from.\n\n``model`` is the conversation agent's effective main model for this user (plan 47 §3.6)."
+        "description": "A question about a conversation (its recap) and the conversation, as text, to answer it from.\n\n``model`` is the conversation agent's effective main model for this user (plan 47 §3.6)."
       },
       "SkillFile": {
         "properties": {

@@ -103,6 +103,8 @@ class MessageOut(BaseModel):
     startedAt: Optional[UTCDateTime] = Field(None, validation_alias="streaming_started_at")
     completedAt: Optional[UTCDateTime] = Field(None, validation_alias="streaming_completed_at")
     rawEvents: List[dict] = Field(default_factory=list, validation_alias="raw_events")
+    # "Where we left off", written after this message: null when none is, "" when the user closed it.
+    recap: str | None = None
     compaction: Optional[MessageCompactionOut] = None
     # The slash command this user message ran (plan 35), e.g. {"name": "explain"};
     # the bubble shows it as a chip in front of the content.

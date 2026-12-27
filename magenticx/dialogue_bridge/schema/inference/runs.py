@@ -7,6 +7,15 @@ from schema.conversations.conversations import ConversationDetail, ConversationS
 from schema.conversations.messages import MessageIn, MessageOut
 
 
+class NestedIn(BaseModel):
+    """Where a nested conversation (``/btw``) is opened: the last message on screen of the conversation it is typed in.
+
+    That message may be an answer still being written.
+    """
+    conversationId: str = Field(min_length=1, max_length=64)
+    messageId: str = Field(min_length=1, max_length=64)
+
+
 class InferenceStartPayload(BaseModel):
     """Backend-owned inference start request for new/send/edit/retry flows."""
     mode: Literal["new", "send", "edit", "retry", "shared_continue"]
@@ -19,6 +28,9 @@ class InferenceStartPayload(BaseModel):
     targetMessageId: Optional[str] = None
     messagePath: list[str] | None = None
     message: Optional[MessageIn] = None
+    # `new` only: open the conversation nested under another one (`/btw`). It is
+    # private when that one is, whatever `isPrivate` says.
+    nestedIn: NestedIn | None = None
     # Composer queue (plan 41 §3.6, §14.4): on a `send` to a conversation that
     # already has an active run, hold this message as the conversation's one
     # queued message (202) instead of refusing it (409). Sent when the run ends.
@@ -55,6 +67,8 @@ class InferenceStartPayload(BaseModel):
     def _keep_only_on_edit(self):
         if self.keepAttachmentIds and self.mode != "edit":
             raise ValueError("keepAttachmentIds is only accepted on an edit.")
+        if self.nestedIn is not None and self.mode != "new":
+            raise ValueError("nestedIn is only accepted on a new conversation.")
         if self.effort is not None and self.mode != "retry":
             # Every other mode carries its effort on `message.effort`.
             raise ValueError("A top-level effort is only accepted on a retry.")

@@ -35,6 +35,7 @@ export { transformAgent } from "./transforms/agent";
 export { transformMessage } from "./transforms/message";
 export {
   transformConversationSummary,
+  transformSidebarRows,
   transformConversationDetail,
 } from "./transforms/conversation";
 export { transformSharedConversationDetail } from "./transforms/sharing";

@@ -212,7 +212,7 @@ Required: `OIDC_ISSUER` + `OIDC_CLIENT_ID` + `OIDC_CLIENT_SECRET` for `oidc`; fo
 | `MESSAGE_RATE_LIMIT_MAX_ATTEMPTS` / `_WINDOW_SECONDS` | `30` / `60` | Message creation (attachment/blob growth) per user. |
 | `SUGGESTIONS_RATE_LIMIT_MAX_ATTEMPTS` / `_WINDOW_SECONDS` | `10` / `60` | Starter-suggestion generation (LLM-backed) per user. |
 | `TITLE_GENERATE_RATE_LIMIT_MAX_ATTEMPTS` / `_WINDOW_SECONDS` | `10` / `60` | `/rename` with no text (`POST …/title/generate`, one main-model call) per user. |
-| `SIDE_QUESTION_RATE_LIMIT_MAX_ATTEMPTS` / `_WINDOW_SECONDS` | `20` / `60` | `/btw` (`POST …/side-question`) and the recap of an old conversation (`POST …/recap`), at most one main-model call each, per user together. |
+| `SIDE_QUESTION_RATE_LIMIT_MAX_ATTEMPTS` / `_WINDOW_SECONDS` | `20` / `60` | The recap of an old conversation (`POST …/recap`), at most one main-model call each, per user. |
 | `COMPACTION_RATE_LIMIT_MAX_ATTEMPTS` / `_WINDOW_SECONDS` | `10` / `600` | Compacting a conversation (the context panel's button or `/compact`), or undoing it (plan 34), per user, after auth — each compaction is a summary call over most of the conversation. |
 | `SOURCES_READ_RATE_LIMIT_MAX_ATTEMPTS` / `_WINDOW_SECONDS` | `120` / `60` | Reading a conversation's citation sources (`GET /v1/conversations/{user}/{conversation}/sources`, plan 42), per user, after auth — each read is one agents-service call. |
 | `DOCUMENT_READ_RATE_LIMIT_MAX_ATTEMPTS` / `_WINDOW_SECONDS` | `120` / `60` | Opening a canvas document, its history or one version (`GET /v1/conversations/{user}/{conversation}/documents…`, plan 44), per user, after auth — each read is one agents-service call. |
@@ -666,7 +666,7 @@ Every sub-agent runs as a background task ([async-subagents](../flows/async-suba
 | `SUGGESTION_MAX_LEN` | `160` | Max suggestion length. |
 | `SUGGESTION_TEMPERATURE` | `0.8` | Suggestion temperature. |
 | `SUGGESTION_MAX_TOKENS` | `2048` | Suggestion output cap (same reason). |
-| `SIDE_CALL_TIMEOUT_SECONDS` | `30` | Bound on one title, suggestions or `/btw` call, retries included. Side calls run on the agent's main model at the lowest effort it lists (`none`, else `minimal`, else `low`; none of them → no effort sent); there is no separate utility model. |
+| `SIDE_CALL_TIMEOUT_SECONDS` | `30` | Bound on one title, suggestions or recap call, retries included. Side calls run on the agent's main model at the lowest effort it lists (`none`, else `minimal`, else `low`; none of them → no effort sent); there is no separate utility model. |
 
 ### Runtime models & voices (`RuntimeModelsSettings`)
 

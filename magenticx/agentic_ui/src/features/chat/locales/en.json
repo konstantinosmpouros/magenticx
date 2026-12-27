@@ -45,7 +45,9 @@
     "streaming": "Conversation is streaming",
     "background": "Background sub-agents are working",
     "actions": "Conversation actions",
-    "actionsFor": "Actions for {{title}}"
+    "actionsFor": "Actions for {{title}}",
+    "showNested": "Show nested conversations",
+    "hideNested": "Hide nested conversations"
   },
   "composer": {
     "placeholder": {
@@ -206,14 +208,9 @@
     "sendFirst": "Send a message first.",
     "nothingToAsk": "Nothing to ask about yet",
     "writeQuestion": "Write your question",
-    "writeQuestionBody": "For example: /btw what have you found so far?"
-  },
-  "sideQuestion": {
-    "aria": "Answer on the side",
-    "close": "Close the answer",
-    "answering": "Answering…",
-    "failed": "Could not answer right now. Please try again.",
-    "tooMany": "Too many questions at once. Try again in a minute."
+    "writeQuestionBody": "For example: /btw what have you found so far?",
+    "alreadyAside": "You are already on the side",
+    "alreadyAsideBody": "Just write your question here."
   },
   "recap": {
     "title": "Where we left off",
@@ -792,7 +789,9 @@
     "shareAria": "Share full conversation",
     "share": "Share",
     "actions": "Conversation actions",
-    "unarchive": "Unarchive"
+    "unarchive": "Unarchive",
+    "parent": "Main conversation",
+    "backTo": "Back to “{{title}}”"
   },
   "agentPicker": {
     "triggerAria": "Agent: {{name}}",

@@ -579,7 +579,8 @@ async def _step_conversations(user_id: str, deletion_id: str, counts: dict[str, 
     """Delete every conversation, a batch at a time, until none is left.
 
     Always "the first batch still there" rather than a keyset: deleted rows
-    drop out, so a resumed purge simply continues with what remains.
+    drop out, so a resumed purge simply continues with what remains. Nested
+    ones first, so each is emptied by its own batch and none by its parent's cascade.
     """
     size = settings.account_deletion.conversation_batch
     while True:
@@ -589,7 +590,7 @@ async def _step_conversations(user_id: str, deletion_id: str, counts: dict[str, 
                     await session.execute(
                         select(ConversationTable.id)
                         .where(ConversationTable.user_id == user_id)
-                        .order_by(ConversationTable.id)
+                        .order_by(ConversationTable.nested_parent_id.is_(None), ConversationTable.id)
                         .limit(size)
                     )
                 ).scalars()

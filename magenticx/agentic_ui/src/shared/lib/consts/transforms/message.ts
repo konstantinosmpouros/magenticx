@@ -109,6 +109,7 @@ export const transformMessage = (message: Record<string, any>): MessageOut => ({
   // missing value into "now", and a made-up start would be a made-up duration.
   startedAt: toOptionalDate(message.startedAt),
   completedAt: toOptionalDate(message.completedAt),
+  recap: typeof message.recap === "string" ? message.recap : null,
   rawEvents: message.rawEvents ?? message.raw_events ?? [],
   compaction: transformCompaction(message.compaction),
   command: transformCommand(message.command),

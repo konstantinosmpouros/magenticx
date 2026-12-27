@@ -1,13 +1,10 @@
-"""``/btw``: a quick question about a conversation, answered on the side.
+"""A question the platform asks about a conversation, answered on the side.
 
-The question never becomes a message: the bridge writes the branch on screen
-as text (:func:`conversation_text`), with what the running answer has done so
-far, and asks the agents service for one side call on the conversation
-agent's own main model (``POST /side-questions/answer``). The run is not
-touched, the agent never sees the question, and nothing is stored.
+Today's one is the recap (``recap.py``). The bridge writes the branch as text
+(:func:`conversation_text`) and asks the agents service for one side call on
+the conversation agent's own main model (``POST /side-questions/answer``). It
+is no message of the conversation, and the agent never sees it.
 """
-from typing import Any
-
 import httpx
 from fastapi import HTTPException, status
 from pydantic import ValidationError
@@ -22,21 +19,14 @@ from core.settings import settings
 from engine.account.providers import delivery as provider_delivery
 from engine.account.providers import lifecycle as provider_lifecycle
 from engine.conversations.side_calls import key_refused, main_model_access
-from engine.conversations.titles import branch_messages
-from engine.inference.runs.manager import inference_run_manager
 from schema import SideAnswerOut
 
 logger = get_logger(__name__)
 
 _ENDPOINT = f"{settings.upstream.agents_service_url.rstrip('/')}/side-questions/answer"
 
-#: The most text one question is answered from: about 15,000 tokens on the user's key.
-CONVERSATION_MAX_CHARS = 60_000
 #: One message's share of it; a longer one is cut at its end.
 MESSAGE_MAX_CHARS = 12_000
-#: A running answer's tool calls: what it asked for, and the start of what came back.
-TOOL_ARGS_MAX_CHARS = 300
-TOOL_RESULT_MAX_CHARS = 1_500
 
 
 def _cut(text: str, limit: int) -> str:
@@ -61,44 +51,15 @@ def _message_text(message: MessageTable) -> str | None:
     return f"{'User' if message.sender == 'user' else 'Agent'}: {_cut(text, MESSAGE_MAX_CHARS)}"
 
 
-def progress_text(events: list[dict[str, Any]]) -> str:
-    """A running answer so far, in order: what the agent wrote and the tools it called.
+def conversation_text(branch: list[MessageTable], limit: int) -> str | None:
+    """The branch as text, newest messages first to be kept, within ``limit`` characters.
 
-    Only the main agent's own steps, its thoughts left out. The newest steps
-    are kept when it is too long: they are what "what are you doing?" asks about.
-    """
-    steps: list[str] = []
-    calls: dict[str, int] = {}
-    for event in events:
-        event_type = event.get("type")
-        call_id = str(event.get("toolCallId") or "")
-        if event_type in ("TEXT_MESSAGE_CONTENT", "TEXT_MESSAGE_CHUNK"):
-            steps.append(str(event.get("delta") or "").strip())
-        elif event_type == "TOOL_CALL_START":
-            calls[call_id] = len(steps)
-            steps.append(f"[used the tool {event.get('toolCallName') or 'tool'}]")
-        elif event_type == "TOOL_CALL_ARGS" and call_id in calls:
-            steps[calls[call_id]] += f" with {_cut(str(event.get('delta') or ''), TOOL_ARGS_MAX_CHARS)}"
-        elif event_type == "TOOL_CALL_RESULT" and call_id in calls:
-            steps[calls[call_id]] += f"\n→ {_cut(str(event.get('content') or ''), TOOL_RESULT_MAX_CHARS)}"
-    text = "\n".join(step for step in steps if step)
-    return text if len(text) <= MESSAGE_MAX_CHARS else "…" + text[-MESSAGE_MAX_CHARS:].lstrip()
-
-
-def conversation_text(branch: list[MessageTable], limit: int | None = None) -> str | None:
-    """The branch as text, newest messages first to be kept, within ``limit`` (``CONVERSATION_MAX_CHARS``).
-
-    A message still being written is read from the live run. ``None`` when
-    there is nothing to read.
+    ``None`` when there is nothing to read.
     """
     kept: list[str] = []
-    room = limit or CONVERSATION_MAX_CHARS
+    room = limit
     for message in reversed(branch):
-        live = inference_run_manager.live_events(message.id)
-        if live is not None:
-            text = f"Agent (still working, so far):\n{progress_text(live) or '(nothing yet)'}"
-        else:
-            text = _message_text(message)
+        text = _message_text(message)
         if text is None:
             continue
         if len(text) > room:
@@ -107,21 +68,6 @@ def conversation_text(branch: list[MessageTable], limit: int | None = None) -> s
         kept.append(text)
         room -= len(text)
     return "\n\n".join(reversed(kept)) or None
-
-
-async def answer_side_question(
-    db: AsyncSession, user_id: str, conversation: ConversationTable, leaf_message_id: str, question: str
-) -> str:
-    """The answer to ``question``, from the branch ending at ``leaf_message_id`` alone.
-
-    The conversation is the caller's own, loaded with its messages. ``422``
-    when there is nothing to answer from, and what :func:`ask_about` raises.
-    """
-    conversation_as_text = conversation_text(branch_messages(list(conversation.messages or []), leaf_message_id))
-    if conversation_as_text is None:
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-                            detail={"code": "nothing_to_answer_from", "message": "There is nothing to ask about yet."})
-    return await ask_about(db, user_id, conversation, conversation_as_text, question)
 
 
 async def ask_about(

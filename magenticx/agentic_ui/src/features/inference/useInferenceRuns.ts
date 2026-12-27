@@ -537,7 +537,11 @@ export function useInferenceRuns({
               conversation.id === response.summary.id ? response.summary : conversation,
             )
           : [response.summary, ...prev];
-        return sortByUpdatedAtDesc(next);
+        // A message in a nested conversation moves its parent up, as the bridge does.
+        const { nestedParentId, updated_at } = response.summary;
+        return sortByUpdatedAtDesc(
+          nestedParentId ? patchRowById(next, nestedParentId, { updated_at }) : next,
+        );
       });
       setCurrentConversation((prev) => {
         // Empty id = the optimistic conversation shell created by the send flow

@@ -13,6 +13,7 @@ import {
 } from "@/shared/lib/api";
 import { ApiError } from "@/shared/lib/http";
 import { reportProviderBlock } from "@/features/inference";
+import { rereadSidebar } from "@/features/chat/hooks/useScreenSync";
 import { i18n } from "@/shared/lib/i18n";
 import { toastError } from "@/shared/lib/toast";
 import type { Dispatch, SetStateAction } from "react";
@@ -132,6 +133,10 @@ const sortConversationSummaries = (items: ConversationSummary[]) =>
     (a, b) => getConversationUpdatedTime(b.updated_at) - getConversationUpdatedTime(a.updated_at),
   );
 
+/** The rows without this conversation and the ones nested under it: they go with it. */
+const withoutConversation = (rows: ConversationSummary[], id: string) =>
+  rows.filter((row) => row.id !== id && row.nestedParentId !== id);
+
 export function createConversationHandlers(ctx: ConversationsCtx) {
   const {
     userId,
@@ -162,6 +167,16 @@ export function createConversationHandlers(ctx: ConversationsCtx) {
   // when there is no :conversationId in the route — no timers, no animation gating.
   const clearChatAndStopThinking = () => {
     navigate("/");
+  };
+
+  // A conversation left the sidebar: if it (or one nested under it) is on
+  // screen, go back — to the parent from a nested one, else to a new chat.
+  const leaveIfGone = (goneId: string) => {
+    if (!currentConversation) return;
+    if (currentConversation.id === goneId && currentConversation.nestedParentId)
+      navigate("/c/" + currentConversation.nestedParentId);
+    else if (currentConversation.id === goneId || currentConversation.nestedParentId === goneId)
+      clearChatAndStopThinking();
   };
 
   const handleTitleClick = () => {
@@ -256,7 +271,8 @@ export function createConversationHandlers(ctx: ConversationsCtx) {
         });
         persistUIState();
         setConvPage(nextPage);
-        if (items.length < pageSize) {
+        // Nested rows come on top of the page's size.
+        if (items.filter((item) => !item.nestedParentId).length < pageSize) {
           setConvHasMore(false);
         }
       }
@@ -274,9 +290,9 @@ export function createConversationHandlers(ctx: ConversationsCtx) {
     try {
       await deleteConversation(userId, conversationId);
       // Remove the row locally as soon as the delete succeeds so sidebar and detail stay aligned.
-      setConversations((prev) => prev.filter((c) => c.id !== conversationId));
+      setConversations((prev) => withoutConversation(prev, conversationId));
       onConversationDeleted?.(conversationId);
-      if (conversationId === currentConversation?.id) clearChatAndStopThinking();
+      leaveIfGone(conversationId);
       toast({
         title: i18n.t("chat:conversationToasts.deleted"),
         description: i18n.t("chat:conversationToasts.deletedBody"),
@@ -403,10 +419,8 @@ export function createConversationHandlers(ctx: ConversationsCtx) {
     }
     try {
       await archiveConversation(userId, conversationId);
-      setConversations((prev) => prev.filter((c) => c.id !== conversationId));
-      if (conversationId === currentConversation?.id) {
-        clearChatAndStopThinking();
-      }
+      setConversations((prev) => withoutConversation(prev, conversationId));
+      leaveIfGone(conversationId);
       toast({
         title: i18n.t("chat:conversationToasts.archived"),
         description: i18n.t("chat:conversationToasts.archivedBody"),
@@ -455,6 +469,8 @@ export function createConversationHandlers(ctx: ConversationsCtx) {
           archivedAt: null,
         };
       });
+      // What comes back with it: the ones nested under it, or a nested one's parent.
+      void rereadSidebar(userId, setConversations);
       toast({
         title: i18n.t("chat:conversationToasts.unarchived"),
         description: i18n.t("chat:conversationToasts.unarchivedBody"),
@@ -531,6 +547,8 @@ export function createConversationHandlers(ctx: ConversationsCtx) {
         ? { ...prev, isPrivate: false, updated_at: new Date(summary.updated_at) }
         : prev,
     );
+    // The ones nested under it were saved with it.
+    void rereadSidebar(userId, setConversations);
     setIsPrivateMode(false);
     toast({
       title: i18n.t("chat:conversationToasts.saved"),

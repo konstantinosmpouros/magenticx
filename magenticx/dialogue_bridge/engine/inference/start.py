@@ -20,6 +20,7 @@ from schema import (
     MessageOut,
 )
 from engine.agents import model_availability
+from engine.conversations import nested
 from engine.agents.catalog import get_agent_by_id, is_hidden_agent
 from engine.agents.command_agents import chain_command_name, check_build_start, route_turn
 from engine.conversations.sources import insert_conversation_sources
@@ -140,9 +141,11 @@ async def start_inference_flow(
     # The turn's slash command as the catalog lists it (an agent command
     # hands the turn to its own agent, below).
     command: CommandOut | None = None
+    # Where a nested conversation (`/btw`) is opened, checked before it exists.
+    place = await nested.find_place(db, user_id, payload.nestedIn) if payload.nestedIn is not None else None
     if mode == "new":
         conversation, parent_message_id, agent, schedule_title = await _create_new_conversation_start(
-            db, user, payload
+            db, user, payload, place
         )
     elif mode == "send":
         conversation, parent_message_id, agent = await _append_user_message_start(db, user_id, payload)
@@ -217,6 +220,9 @@ async def start_inference_flow(
     )
     if schedule_title is not None:
         schedule_title()
+    if place is not None:
+        # Like the shared sources below: after the commit, before the run launches.
+        await nested.copy_parent_files(user_id, conversation_id, place)
     if shared_sources:
         # After the commit, so a start that failed leaves no sources behind;
         # before the run launches, so its first load already resolves the copied
@@ -269,6 +275,7 @@ async def create_run_and_respond(
     )
     conversation_id = conversation.id
     assistant_message_id = assistant_message.id
+    await nested.touch_parent(db, conversation)
     if before_commit is not None:
         await before_commit(assistant_message)
     await db.commit()
@@ -291,13 +298,15 @@ async def _create_new_conversation_start(
     db: AsyncSession,
     user: UserTable,
     payload: InferenceStartPayload,
+    place: nested.NestedPlace | None,
 ) -> tuple[ConversationTable, str, AgentTable, Callable[[], None] | None]:
     """Create the conversation and its first message for a ``new`` start.
 
     Its title is the one given, else the first message's words for now: the
     generated title is written in the background once the start commits (the
     returned callable schedules it; ``None`` when a title was given), so the
-    agent starts answering without waiting for the title call.
+    agent starts answering without waiting for the title call. ``place`` is
+    where it is nested, if it is.
     """
     if not payload.agentId:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="agentId is required for new inference starts.")
@@ -314,10 +323,14 @@ async def _create_new_conversation_start(
         db=db,
         user=user,
         agent=agent,
-        is_private=payload.isPrivate,
+        is_private=place.is_private if place else payload.isPrivate,
         title=title,
         first_message=first_message,
+        nested_parent_id=place.parent_id if place else None,
+        nested_message_id=place.message_id if place else None,
     )
+    if place is not None:
+        conversation.approval_mode = place.approval_mode
     await db.flush()
     db.expire(conversation, ["messages"])
     conversation = await validate_convId_full(user.id, conversation.id, db)

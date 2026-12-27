@@ -71,6 +71,8 @@ export type InferenceStartRequest = {
   title?: string;
   sharedConversationToken?: string;
   conversationId?: string;
+  /** New only: nest it under this conversation, which it knows up to `messageId` (`/btw`). */
+  nestedIn?: { conversationId: string; messageId: string };
   parentMessageId?: string;
   targetMessageId?: string;
   messagePath?: string[];

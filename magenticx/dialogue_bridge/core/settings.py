@@ -1955,7 +1955,7 @@ class RateLimitSettings(BaseSettings):
     # /rename with no text: one model call per request, so a small per-user ceiling.
     title_generate_max_attempts: int = Field(10, validation_alias="TITLE_GENERATE_RATE_LIMIT_MAX_ATTEMPTS")
     title_generate_window_seconds: int = Field(60, validation_alias="TITLE_GENERATE_RATE_LIMIT_WINDOW_SECONDS")
-    # /btw: one model call per question, on the user's key.
+    # The recap of an old conversation: one model call each, on the user's key.
     side_question_max_attempts: int = Field(20, validation_alias="SIDE_QUESTION_RATE_LIMIT_MAX_ATTEMPTS")
     side_question_window_seconds: int = Field(60, validation_alias="SIDE_QUESTION_RATE_LIMIT_WINDOW_SECONDS")
     mcp_warm_max_attempts: int = Field(10, validation_alias="MCP_WARM_RATE_LIMIT_MAX_ATTEMPTS")

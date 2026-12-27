@@ -5,7 +5,7 @@ from datetime import UTC, datetime, timezone
 from typing import Any, List, Optional
 
 from fastapi import HTTPException, status
-from sqlalchemy import ColumnElement, Select, func, select, update
+from sqlalchemy import ColumnElement, Select, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -33,7 +33,14 @@ async def init_conv(
     is_private: bool,
     title: Optional[str],
     first_message: MessageIn,
+    *,
+    nested_parent_id: str | None = None,
+    nested_message_id: str | None = None,
 ) -> ConversationTable:
+    """Add a conversation and its first message; ``nested_*`` is where it is nested, if it is.
+
+    Set before the message, whose uploads take names its parent's do not hold.
+    """
     if first_message.canvasEdit is not None:
         # A canvas edit (plan 44 4.3) names a document of an existing
         # conversation; a conversation being created holds none yet.
@@ -48,6 +55,8 @@ async def init_conv(
         agent_name=agent.name,
         is_private=is_private,
         title=title,
+        nested_parent_id=nested_parent_id,
+        nested_message_id=nested_message_id,
         last_message_preview=_preview(first_message.content)
         or (first_message.attachments[0].name if first_message.attachments else None),
     )
@@ -178,6 +187,14 @@ async def set_conversation_archive_state(
         # and stops counting against the pin cap. Unarchiving does not restore it.
         conv.is_pinned = False
         conv.pinned_at = None
+    elif conv.nested_parent_id is not None:
+        # Back in the sidebar means back under its parent, so that comes back too.
+        await db.execute(
+            update(ConversationTable)
+            .where(ConversationTable.id == conv.nested_parent_id, ConversationTable.is_archived.is_(True))
+            .values(is_archived=False, archived_at=None)
+            .execution_options(synchronize_session=False)
+        )
     await db.commit()
     await db.refresh(
         conv,
@@ -204,8 +221,9 @@ async def set_conversation_pin_state(
     Idempotent: asking for the state it is already in changes nothing, so a
     repeated pin keeps its place instead of jumping to the top.
 
-    Only conversations that appear in the sidebar can be pinned — private ones
-    never do, archived ones have left it — and a user holds at most
+    Only conversations with a row of their own in the sidebar can be pinned —
+    private ones never have, archived ones have left it, nested ones are under
+    their parent — and a user holds at most
     ``settings.conversations.max_pinned`` pins, which is what lets the UI load
     them all in one bounded request.
 
@@ -217,7 +235,7 @@ async def set_conversation_pin_state(
     if conv.is_pinned == pinned:
         return
     if pinned:
-        if conv.is_private or conv.is_archived:
+        if conv.is_private or conv.is_archived or conv.nested_parent_id is not None:
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
                 detail="Only conversations in your chat history can be pinned.",
@@ -288,23 +306,32 @@ async def save_private_conversation(db: AsyncSession, conv: ConversationTable) -
     embed them like any other conversation's, so memory search finds them.
     Their own ``updated_at`` is left as it was — this is bookkeeping, not an edit.
 
-    Returns the number of messages queued. 409 if the conversation is not private.
+    The conversations nested under it are saved with it, and only so.
+
+    Returns the number of messages queued. 409 if the conversation is not private
+    or is itself a nested one.
     """
     if not conv.is_private:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail="Conversation is already saved.",
         )
+    if conv.nested_parent_id is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="A nested conversation is saved with the one it belongs to.",
+        )
+    saved = or_(ConversationTable.id == conv.id, ConversationTable.nested_parent_id == conv.id)
     now = datetime.now(UTC).replace(tzinfo=None)
     await db.execute(
         update(ConversationTable)
-        .where(ConversationTable.id == conv.id, ConversationTable.is_private.is_(True))
+        .where(saved, ConversationTable.is_private.is_(True))
         .values(is_private=False, updated_at=now)
         .execution_options(synchronize_session=False)
     )
     queued = await db.execute(
         update(MessageTable)
-        .where(MessageTable.conversation_id == conv.id)
+        .where(MessageTable.conversation_id.in_(select(ConversationTable.id).where(saved)))
         .values(embedding_checked_at=None, updated_at=MessageTable.updated_at)
         .execution_options(synchronize_session=False)
     )
@@ -377,6 +404,9 @@ async def clone_branch_to_conversation(
         agent_id=source_conv.agent_id,
         forked_parent_id=source_conv.id,
         forked_message_id=forked_message_id,
+        # A fork of a nested conversation is nested too: it needs the same parent's context.
+        nested_parent_id=source_conv.nested_parent_id,
+        nested_message_id=source_conv.nested_message_id,
         agent_name=source_conv.agent_name,
         title=source_conv.title,
         is_private=source_conv.is_private,
@@ -571,6 +601,10 @@ def conversation_summaries_query(user_id: str, *, archived: bool = False, pinned
     first) and Chats (the rest, most recent first) — so a pinned conversation
     never appears twice. ``archived=True`` is the archive, where nothing is
     pinned (archiving clears the pin) and ``pinned`` is ignored.
+
+    A nested conversation is no row of the sidebar's lists: it comes with its
+    parent (``nested``). The archive lists those archived on their own; the
+    others are out of sight with their parent.
     """
     stmt = (
         select(ConversationTable)
@@ -588,7 +622,10 @@ def conversation_summaries_query(user_id: str, *, archived: bool = False, pinned
         return stmt.order_by(
             ConversationTable.archived_at.desc(), ConversationTable.updated_at.desc()
         )
-    stmt = stmt.where(ConversationTable.is_pinned == pinned)
+    stmt = stmt.where(ConversationTable.is_pinned == pinned, ConversationTable.nested_parent_id.is_(None)).options(
+        selectinload(ConversationTable.nested.and_(ConversationTable.is_archived.is_(False)))
+        .selectinload(ConversationTable.agent)
+    )
     if pinned:
         return stmt.order_by(ConversationTable.pinned_at.desc(), ConversationTable.updated_at.desc())
     return stmt.order_by(ConversationTable.updated_at.desc())

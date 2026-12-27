@@ -45,7 +45,9 @@
     "streaming": "La conversation est en cours de diffusion",
     "background": "Des sous-agents travaillent en arrière-plan",
     "actions": "Actions de la conversation",
-    "actionsFor": "Actions pour {{title}}"
+    "actionsFor": "Actions pour {{title}}",
+    "showNested": "Afficher les conversations imbriquées",
+    "hideNested": "Masquer les conversations imbriquées"
   },
   "composer": {
     "placeholder": {
@@ -206,14 +208,9 @@
     "sendFirst": "Envoyez d’abord un message.",
     "nothingToAsk": "Rien à demander pour l’instant",
     "writeQuestion": "Écrivez votre question",
-    "writeQuestionBody": "Par exemple : /btw qu’as-tu trouvé jusqu’ici ?"
-  },
-  "sideQuestion": {
-    "aria": "Réponse à part",
-    "close": "Fermer la réponse",
-    "answering": "Réponse en cours…",
-    "failed": "Impossible de répondre pour le moment. Réessayez.",
-    "tooMany": "Trop de questions à la fois. Réessayez dans une minute."
+    "writeQuestionBody": "Par exemple : /btw qu’as-tu trouvé jusqu’ici ?",
+    "alreadyAside": "Vous êtes déjà dans une conversation imbriquée",
+    "alreadyAsideBody": "Écrivez simplement votre question ici."
   },
   "recap": {
     "title": "Où nous en étions",
@@ -821,7 +818,9 @@
     "shareAria": "Partager la conversation complète",
     "share": "Partager",
     "actions": "Actions de la conversation",
-    "unarchive": "Désarchiver"
+    "unarchive": "Désarchiver",
+    "parent": "Conversation principale",
+    "backTo": "Retour à « {{title}} »"
   },
   "agentPicker": {
     "triggerAria": "Agent : {{name}}",

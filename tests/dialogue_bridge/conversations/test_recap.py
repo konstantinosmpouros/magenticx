@@ -58,6 +58,11 @@ async def old(client, run_env, session_factory, seeded_user, seeded_agent):  # n
             assert response.status_code == 200, response.text
             return response.json()["recap"]
 
+        async def opened(self):
+            """The recap that comes with the conversation itself."""
+            messages = (await client.get(self.url.removesuffix("/recap"))).json()["messages"]
+            return {message["id"]: message["recap"] for message in messages}[leaf_a]
+
     value = Old()
     # Written by hand: sqlite keeps the server default as the text 'false', which reads back true.
     await value.conversation(is_private=False)
@@ -67,14 +72,17 @@ async def old(client, run_env, session_factory, seeded_user, seeded_agent):  # n
 
 async def test_it_is_written_once_kept_and_closed_for_good(old, client):
     before = (await old.row()).updated_at
+    assert await old.opened() is None
     assert await old.ask() == "The plan is ready."
     assert await old.ask() == "The plan is ready."
     [call] = old.calls
     assert "Answer A" in call["conversation"] and "Answer B" not in call["conversation"]
     row = await old.row()
     assert row.recap == "The plan is ready." and row.updated_at == before
+    assert await old.opened() == "The plan is ready."
     assert (await client.delete(f"{old.url}/{old.leaf}")).status_code == 204
     assert await old.ask() is None
+    assert await old.opened() == ""
     assert len(old.calls) == 1
     assert (await client.delete(f"{old.url}/nope")).status_code == 404
     assert (await client.post(old.url, json={"leafMessageId": "nope"})).status_code == 404

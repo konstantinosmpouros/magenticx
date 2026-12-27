@@ -66,7 +66,8 @@ _CONVERSATIONS = (
     ConversationTable.id, ConversationTable.agent_id, ConversationTable.agent_name,
     ConversationTable.title, ConversationTable.is_private, ConversationTable.is_archived,
     ConversationTable.archived_at, ConversationTable.forked_parent_id,
-    ConversationTable.forked_message_id, ConversationTable.active_assistant_message_id,
+    ConversationTable.forked_message_id, ConversationTable.nested_parent_id,
+    ConversationTable.nested_message_id, ConversationTable.active_assistant_message_id,
     ConversationTable.created_at, ConversationTable.updated_at, ConversationTable.last_message_at,
 )
 _MESSAGES = (

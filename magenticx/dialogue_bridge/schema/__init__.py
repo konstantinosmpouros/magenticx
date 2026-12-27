@@ -88,7 +88,7 @@ from schema.conversations.conversations import (
     RecapIn,
     RecapOut,
     SideAnswerOut,
-    SideQuestionIn,
+    SidebarConversation,
     ConversationTitleUpdate,
     ConversationVisibilityUpdate,
     CreateConversationResponse,
@@ -103,6 +103,7 @@ from schema.inference.runs import (
     InferenceRunResumeIn,
     InferenceStartPayload,
     InferenceStartResponse,
+    NestedIn,
     ResumeActionDecisionIn,
 )
 from schema.internal.conversations import (
@@ -484,7 +485,7 @@ __all__ = [
     "RecapIn",
     "RecapOut",
     "SideAnswerOut",
-    "SideQuestionIn",
+    "SidebarConversation",
     "ConversationTitleUpdate",
     "ApprovalModeIn",
     "ApprovalModeOut",
@@ -514,6 +515,7 @@ __all__ = [
     "InferenceRunOut",
     "InferenceRunResumeIn",
     "InferenceStartPayload",
+    "NestedIn",
     "InferenceStartResponse",
     "MemoryDetail",
     "MemoryEntry",

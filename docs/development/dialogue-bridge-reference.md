@@ -78,7 +78,7 @@ magenticx/dialogue_bridge/
 │   │   ├── parked.py           parked sessions: the other accounts a browser is signed in to
 │   │   └── app_sign_in.py      the mobile app's sign-in: PKCE challenge, single-use code
 │   ├── http/
-│   │   ├── disconnect.py       while_connected: a request's work (`/btw`, the recap) stops when its caller hangs up
+│   │   ├── disconnect.py       while_connected: a request's work (the recap) stops when its caller hangs up
 │   │   └── peers.py            the one pooled httpx client for every agents-service call (plan 52); peer_client(timeout)
 │   ├── security/
 │   │   ├── internal_trust.py   require_internal_caller, internal_service_headers, client-IP resolution
@@ -336,6 +336,7 @@ The `conversations ↔ messages` cross-FK cycle is resolved via `use_alter` in t
 | `0092_push_notifications` | `push_devices` (a phone's FCM address, by session), `notifications` (the outbox) `user_preferences.notify_answers` / `notify_questions` / `notify_schedules` / `notify_workflows`, `scheduled_tasks.notify` and `workflow_runs.notify` (all on). Additive; downgrade drops them |
 | `0093_message_recap` | `messages.recap` ("where we left off", kept on the message it follows). Additive; downgrade drops it |
 | `0094_auto_archive` | `user_preferences.auto_archive_months`, 1 for everybody. Additive; downgrade drops it |
+| `0095_nested_conversations` | `conversations.nested_parent_id` / `nested_message_id`: a conversation nested under another (`/btw`) |
 
 Partial/`postgresql_where` and pgvector-opclass indexes are always hand-written (autogenerate blind spots). **No inference-run table exists** — the run is the `messages.streaming_*` columns, present since the baseline.
 
@@ -397,7 +398,7 @@ nginx strips `/api/`, so the browser calls `/api/v1/...` and FastAPI sees `/v1/.
 
 **Inference** `/v1/inference` — see §10–§12: `POST /runs/{user_id}/start`, `GET /runs/{user_id}` (`?status=active`), `POST /runs/{user_id}/warm` (opens the user's MCP sessions ahead of a run), `GET /runs/{user_id}/{run_id}/events` (SSE), `POST …/cancel`, `POST …/resume`.
 
-**Conversations** `/v1/conversations`: `POST /{uid}` (create), `POST /{uid}/{cid}/fork`, `POST …/share`, `POST …/share/export-pdf`, `DELETE …/share/{share_id}`, `GET /{uid}` + `/pinned` + `/archived` + `/shares` (the last two by `month` and `q`, their counts at `/archived/months` and `/shares/months`), `GET /{uid}/{cid}` (detail), `GET /{uid}/{cid}/sources` (citation sources, plan 42 — see §13), canvas documents `GET /{uid}/{cid}/documents` · `…/documents/latest?path=` · `…/documents/versions?path=` · `…/documents/versions/{n}?path=` and `POST …/documents/versions` (plan 44, `router/documents/documents.py` — see §13), canvas comments `GET …/documents/comments?path=` · `POST …/documents/comments` · `PATCH …/documents/comments/{id}` · `DELETE …/documents/comments/{id}` (plan 44 4.4, `router/documents/comments.py`), canvas suggestions `GET …/documents/suggestion?path=` · `PUT …/documents/suggestion` · `DELETE …/documents/suggestion?path=` (plan 44 4.6, `router/documents/suggestions.py`), canvas export `POST …/documents/export` (plan 44 4.5, `router/documents/documents.py`), `DELETE /{uid}/{cid}`, `PATCH …/title` · `POST …/title/generate` (`/rename` with no text: the branch to `leafMessageId` titled by the agent's main model) · `POST …/side-question` (`/btw`: answered from the branch, stored nowhere) · `POST …/recap` · `DELETE …/recap/{message_id}` ("where we left off": `engine/conversations/recap.py`) · `…/archive` · `…/unarchive` · `…/pin` · `…/unpin` · `…/visibility` (save a private chat), `PUT …/approval-mode`, `POST …/report`, `POST …/compact` · `…/compact/undo`, `DELETE …/queued-messages/{message_id}`, and the background-task routes `GET …/tasks` · `GET …/events` (SSE).
+**Conversations** `/v1/conversations`: `POST /{uid}` (create), `POST /{uid}/{cid}/fork`, `POST …/share`, `POST …/share/export-pdf`, `DELETE …/share/{share_id}`, `GET /{uid}` + `/pinned` (each row with its `nested` conversations, `engine/conversations/nested.py`) + `/archived` + `/shares` (the last two by `month` and `q`, their counts at `/archived/months` and `/shares/months`), `GET /{uid}/{cid}` (detail), `GET /{uid}/{cid}/sources` (citation sources, plan 42 — see §13), canvas documents `GET /{uid}/{cid}/documents` · `…/documents/latest?path=` · `…/documents/versions?path=` · `…/documents/versions/{n}?path=` and `POST …/documents/versions` (plan 44, `router/documents/documents.py` — see §13), canvas comments `GET …/documents/comments?path=` · `POST …/documents/comments` · `PATCH …/documents/comments/{id}` · `DELETE …/documents/comments/{id}` (plan 44 4.4, `router/documents/comments.py`), canvas suggestions `GET …/documents/suggestion?path=` · `PUT …/documents/suggestion` · `DELETE …/documents/suggestion?path=` (plan 44 4.6, `router/documents/suggestions.py`), canvas export `POST …/documents/export` (plan 44 4.5, `router/documents/documents.py`), `DELETE /{uid}/{cid}`, `PATCH …/title` · `POST …/title/generate` (`/rename` with no text: the branch to `leafMessageId` titled by the agent's main model) · `POST …/recap` · `DELETE …/recap/{message_id}` ("where we left off": `engine/conversations/recap.py`) · `…/archive` · `…/unarchive` · `…/pin` · `…/unpin` · `…/visibility` (save a private chat), `PUT …/approval-mode`, `POST …/report`, `POST …/compact` · `…/compact/undo`, `DELETE …/queued-messages/{message_id}`, and the background-task routes `GET …/tasks` · `GET …/events` (SSE).
 
 **Messages** `/v1/messages`: `POST /{uid}/{cid}` (append), `PATCH …/{mid}` (finalize AI placeholder), `POST …/{mid}/like` · `…/dislike`.
 
@@ -457,7 +458,7 @@ Schemas live in the `schema/` package — one module per concept, all re-exporte
 
 ### The 5 start modes — `POST /v1/inference/runs/{user_id}/start` → `start_inference_flow` (`engine/inference/start.py`)
 
-Body `InferenceStartPayload{mode, agentId?, isPrivate, title?, sharedConversationToken?, conversationId?, parentMessageId?, targetMessageId?, messagePath?, message?, keepAttachmentIds?, effort?}` (the `enabledTools` field was removed — the agent resolves its own tools). Deps: `validate_userId` + `require_csrf_protection` + rate limit. Dispatch by `mode`:
+Body `InferenceStartPayload{mode, agentId?, isPrivate, title?, sharedConversationToken?, conversationId?, parentMessageId?, targetMessageId?, messagePath?, message?, keepAttachmentIds?, effort?, nestedIn?}` (the `enabledTools` field was removed — the agent resolves its own tools). Deps: `validate_userId` + `require_csrf_protection` + rate limit. Dispatch by `mode`:
 
 - **`new`** — needs `agentId`+`message`; resolves a title (via agents), `init_conv` creates the conversation + first user message; parent = that message.
 - **`send`** — needs `conversationId`/`parentMessageId`/`agentId`/`message`; validates parent + `messagePath` lineage; `init_message` appends a user message under the parent.
@@ -490,7 +491,7 @@ Process-global manager with per-run dicts (`_tasks`, `_cancel_events`, `_runtime
 4. **Payload-mode decision** (re-derived from the tree via `nearest_committed_ai` — nearest AI ancestor carrying *both* `checkpoint_thread_id` and `checkpoint_id`):
    - **`delta_resume`** — committed ancestor on the *same* thread → send only the new user turn (the run's user message and any user messages stacked right above it, `history.stacked_user_turn`).
    - **`delta_fork`** — committed ancestor on a *different* thread (edit/retry) → send new message + `fork_from={thread_id, checkpoint_id}`.
-   - **`full_seed`** — no committed checkpoint → send the full reconstructed branch history (`prepare_inference_history`, strips a trailing empty AI placeholder), cold-seed a thread.
+   - **`full_seed`** — no committed checkpoint → send the full reconstructed branch history (`prepare_inference_history`, strips a trailing empty AI placeholder; a nested conversation's starts with its parent's branch, `nested.parent_history`), cold-seed a thread.
 5. Serialize history (`serialise_message_with_images_for_agent`): images inlined as base64 `data:` URLs; non-image attachments as text bullets (deep agents get `/conversation/input/<name>` references). Uploads are not pushed: a deep agent reads them through `/v1/internal/conversations/{cid}/input-files` (§14).
 6. Build the **config block** sent to both `/stream` and `/resume`:
 

@@ -38,7 +38,7 @@ The event log is durable across container restarts (Redis is its own service) bu
 
 | Mode | Backend action before run creation | Run parent |
 | --- | --- | --- |
-| `new` | Create conversation and first user message | New first user message |
+| `new` | Create conversation and first user message; with `nestedIn`, under another conversation ([nested conversations](conversation-management.md#nested-conversations)) | New first user message |
 | `send` | Append a user message to an existing conversation | New user message |
 | `edit` | Create an edited user-message sibling branch | New edited user message |
 | `retry` | Create no user message; retry an AI response | Original AI message's parent user message |
@@ -297,7 +297,7 @@ The agents service keeps a **durable LangGraph checkpoint** per branch (an `Asyn
 | --- | --- | --- |
 | `delta_resume` | `send` on a branch whose leaf AI ancestor already committed a checkpoint on the run's `checkpoint_thread_id` | **Only the new user turn** (the run's user message and any user messages stacked right above it, `history.stacked_user_turn`) + `configurable.thread_id = checkpoint_thread_id`; the agent resumes its durable checkpoint |
 | `delta_fork` | `edit`/`retry` where the parent branch has a committed checkpoint | The new message + `fork_from: {thread_id, checkpoint_id}`; `/stream` seeds the fresh thread from the parent's checkpoint (`seed_thread_from_checkpoint`) before running |
-| `full_seed` | No committed checkpoint to resume/fork from — new conversation, a pre-migration branch, `shared_continue`, or a never-committed fork target | The **full reconstructed history** (`prepare_inference_history`) as the cold seed; the branch becomes checkpoint-backed once this run commits |
+| `full_seed` | No committed checkpoint to resume/fork from — new conversation, a pre-migration branch, `shared_continue`, or a never-committed fork target | The **full reconstructed history** (`prepare_inference_history`; a nested conversation's begins with its parent's branch) as the cold seed; the branch becomes checkpoint-backed once this run commits |
 
 `prepare_inference_history` (full reconstruction) is now used **only** on the `full_seed` path — it is the cold-start fallback, not the every-turn default. The agents `/stream` endpoint no longer wipes the checkpoint at stream start (durable threads must survive a re-issued run).
 

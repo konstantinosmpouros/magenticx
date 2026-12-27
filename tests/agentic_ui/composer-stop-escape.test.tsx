@@ -91,3 +91,20 @@ describe("Esc in the message box", () => {
     expect(stop).not.toHaveBeenCalled();
   });
 });
+
+// The highlighted command is a copy of the draft under the text box: with other
+// side padding the caret stands a letter away from where it types.
+it("a highlighted command sits exactly under the text box's own text", () => {
+  const found = { start: 0, end: 4, command: { name: "next" } };
+  const { container } = render(
+    <Bar
+      busy={false}
+      onStop={vi.fn()}
+      slash={{ open: false, items: [], found, commands: [], onKeyDown: vi.fn(), onDraftChange: vi.fn(), onCaretMove: vi.fn() }}
+    />,
+  );
+  const sides = (element: Element) => [...element.classList].filter((name) => /^p[xlr]-/.test(name));
+  const copy = container.querySelector("mark")!.parentElement!;
+  expect(sides(copy)).toEqual(sides(box()));
+  expect(copy.style.paddingRight).toBe("");
+});

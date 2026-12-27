@@ -441,6 +441,12 @@ class ConversationTable(Base):
     agent_id = Column(String, ForeignKey("agents.id", ondelete="CASCADE"), nullable=True, index=True)
     forked_parent_id = Column(String, ForeignKey("conversations.id", ondelete="SET NULL"), nullable=True, index=True)
     forked_message_id = Column(String, ForeignKey("messages.id", ondelete="SET NULL"), nullable=True, index=True)
+    # A nested conversation (``/btw``, migration 0095): the conversation it was
+    # opened from, under which the sidebar lists it, and the message it was
+    # opened at — its agent knows that branch up to there
+    # (engine/conversations/nested.py). One level only; it goes with its parent.
+    nested_parent_id = Column(String, ForeignKey("conversations.id", ondelete="CASCADE"), nullable=True, index=True)
+    nested_message_id = Column(String, ForeignKey("messages.id", ondelete="SET NULL"), nullable=True, index=True)
 
     agent_name = Column(String, nullable=True)
     title = Column(String, nullable=True)
@@ -450,7 +456,8 @@ class ConversationTable(Base):
     # Reachable only through the trial routes; deleted by Reset or after a day.
     # A Python default for the same reason as is_pinned below.
     is_trial = Column(Boolean, nullable=False, default=False, server_default="false")
-    is_archived = Column(Boolean, nullable=False, server_default="false")
+    # A Python default for the same reason as is_pinned below.
+    is_archived = Column(Boolean, nullable=False, default=False, server_default="false")
     archived_at = Column(DateTime, nullable=True)
     # Pinned to the top of the sidebar. Archiving clears it and a fork starts
     # unpinned; pinned_at orders the Pinned section (newest pin first). The
@@ -540,6 +547,15 @@ class ConversationTable(Base):
             case((MessageTable.sender == "user", 0), else_=1).asc(),
             MessageTable.id.asc(),
         ),
+    )
+    # The conversations nested under this one, oldest first. Read by the
+    # sidebar's lists only, which load it themselves; the database cascades.
+    nested = relationship(
+        "ConversationTable",
+        foreign_keys=[nested_parent_id],
+        order_by=lambda: ConversationTable.created_at.asc(),
+        viewonly=True,
+        lazy="raise",
     )
     report = relationship(
         "ConversationReportTable",

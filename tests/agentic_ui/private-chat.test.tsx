@@ -18,6 +18,7 @@ vi.mock("@/shared/lib/api", () => ({
   getConversationDetail: vi.fn(),
   deleteConversation: vi.fn(),
   getConversations: vi.fn(),
+  getSidebarConversations: vi.fn(async () => []),
   renameConversation: vi.fn(),
   archiveConversation: vi.fn(),
   unarchiveConversation: vi.fn(),

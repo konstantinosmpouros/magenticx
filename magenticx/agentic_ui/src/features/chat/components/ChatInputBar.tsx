@@ -760,6 +760,8 @@ export function ChatInputBar(props: ChatInputBarProps) {
     open: openedByText,
   };
   const twoRows = composerOpens({ ...rowState, wrapsInOneRow: false });
+  /** The side padding of the draft and of what is drawn under it (placeholder, highlighted command). */
+  const draftPadding = twoRows ? "px-3" : "px-2";
   // Size the textarea to its text and, in one row, see whether the text needs
   // a second line there: measured at the one-row width, before paint, so the
   // one row never shows two lines.
@@ -1234,9 +1236,7 @@ export function ChatInputBar(props: ChatInputBarProps) {
                           <span
                             aria-hidden
                             data-testid="composer-placeholder"
-                            className={`pointer-events-none absolute inset-x-0 top-0 truncate py-3 text-base text-muted-foreground ${
-                              twoRows ? "px-3" : "px-2"
-                            }`}
+                            className={`pointer-events-none absolute inset-x-0 top-0 truncate py-3 text-base text-muted-foreground ${draftPadding}`}
                           >
                             {messagePlaceholder}
                           </span>
@@ -1247,7 +1247,7 @@ export function ChatInputBar(props: ChatInputBarProps) {
                             text={currentMessage}
                             found={draftCommand}
                             scrollbarWidth={draftScrollbarWidth}
-                            className="px-4 py-3 text-base text-foreground"
+                            className={`py-3 text-base text-foreground ${draftPadding}`}
                           />
                         ) : null}
                         {dictationStatus === "idle" ? (
@@ -1320,9 +1320,7 @@ export function ChatInputBar(props: ChatInputBarProps) {
                                 submitDraft();
                               }
                             }}
-                            className={`relative bg-transparent border-0 focus:ring-0 focus-visible:ring-0 focus-visible:ring-offset-0 focus:outline-none min-h-[48px] text-base py-3 resize-none overflow-y-auto placeholder:text-muted-foreground w-full ${
-                              twoRows ? "px-3" : "px-2"
-                            } ${
+                            className={`relative bg-transparent border-0 focus:ring-0 focus-visible:ring-0 focus-visible:ring-offset-0 focus:outline-none min-h-[48px] text-base py-3 resize-none overflow-y-auto placeholder:text-muted-foreground w-full ${draftPadding} ${
                               // An empty bar's placeholder is drawn by the line below (one line,
                               // ending in "…"); the textarea's own stays for assistive tech.
                               currentMessage ? "" : "overflow-hidden whitespace-nowrap placeholder:text-transparent"

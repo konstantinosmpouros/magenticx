@@ -61,7 +61,8 @@ export function mergeStoredConversation(
  * The sidebar's rows after its first page was read again: new and renamed chats
  * come in, and a chat gone from the server leaves. Gone means: the sidebar had it
  * when the read began (`before`) and the page, which reaches that far back, does
- * not. Whether a row's answer is streaming stays as this screen knows it.
+ * not. Whether a row's answer is streaming stays as this screen knows it. A nested
+ * row (`nestedParentId`) comes and goes with its parent.
  */
 export function mergeSidebarPage(
   rows: ConversationSummary[],
@@ -71,20 +72,41 @@ export function mergeSidebarPage(
 ): ConversationSummary[] {
   const held = new Map(rows.map((row) => [row.id, row]));
   const fresh = new Set(page.map((row) => row.id));
-  const recent = page.filter((row) => !row.isPinned);
+  const recent = page.filter((row) => !row.isPinned && !row.nestedParentId);
   const reach = recent.length < pageSize ? 0 : Math.min(...recent.map((row) => Date.parse(row.updated_at)));
+  const stays = (row: ConversationSummary): boolean => {
+    if (fresh.has(row.id)) return false;
+    if (!before.has(row.id)) return true;
+    if (row.nestedParentId) {
+      const parent = held.get(row.nestedParentId);
+      return parent !== undefined && stays(parent);
+    }
+    return !row.isPinned && Date.parse(row.updated_at) < reach;
+  };
   return sortByUpdatedAtDesc([
     ...page.map((row) => ({
       ...row,
       activeRunId: held.get(row.id)?.activeRunId ?? null,
       isStreaming: held.get(row.id)?.isStreaming ?? false,
     })),
-    ...rows.filter(
-      (row) =>
-        !fresh.has(row.id) &&
-        (!before.has(row.id) || (!row.isPinned && Date.parse(row.updated_at) < reach)),
-    ),
+    ...rows.filter(stays),
   ]);
+}
+
+/** Read the sidebar's first page again and take in what changed. A failure leaves it as it is. */
+export async function rereadSidebar(
+  userId: string,
+  setConversations: Dispatch<SetStateAction<ConversationSummary[]>>,
+): Promise<void> {
+  const before = new Set(useWorkspaceStore.getState().conversations.map((row) => row.id));
+  try {
+    const page = await getSidebarConversations(userId, CONV_INITIAL_PAGE_SIZE);
+    // The account may have been switched meanwhile.
+    if (useWorkspaceStore.getState().userId !== userId) return;
+    setConversations((rows) => mergeSidebarPage(rows, page, before, CONV_INITIAL_PAGE_SIZE));
+  } catch (error) {
+    if (import.meta.env.DEV) console.warn("Failed to re-read the sidebar:", error);
+  }
 }
 
 type UseScreenSyncOptions = {
@@ -133,26 +155,12 @@ export function useScreenSync({
     [conversationId, setCurrentConversation, userId],
   );
 
-  const readSidebar = useCallback(() => {
-    if (!userId) return;
-    const before = new Set(useWorkspaceStore.getState().conversations.map((row) => row.id));
-    getSidebarConversations(userId, CONV_INITIAL_PAGE_SIZE)
-      .then((page) => {
-        // The account may have been switched meanwhile.
-        if (useWorkspaceStore.getState().userId !== userId) return;
-        setConversations((rows) => mergeSidebarPage(rows, page, before, CONV_INITIAL_PAGE_SIZE));
-      })
-      .catch((error: unknown) => {
-        if (import.meta.env.DEV) console.warn("Failed to re-read the sidebar:", error);
-      });
-  }, [setConversations, userId]);
-
   useEffect(() => {
     const onReturn = () => {
       if (document.visibilityState !== "visible") return;
       if (Date.now() - lastReturnRef.current < MIN_INTERVAL_MS) return;
       lastReturnRef.current = Date.now();
-      readSidebar();
+      if (userId) void rereadSidebar(userId, setConversations);
       readConversation(false);
     };
     document.addEventListener("visibilitychange", onReturn);
@@ -161,7 +169,7 @@ export function useScreenSync({
       document.removeEventListener("visibilitychange", onReturn);
       window.removeEventListener("focus", onReturn);
     };
-  }, [readConversation, readSidebar]);
+  }, [readConversation, setConversations, userId]);
 
   return readConversation;
 }

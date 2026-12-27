@@ -65,7 +65,7 @@ async def enqueue_runtime_reap(db: AsyncSession, user_id: str, conversation_id: 
 
 
 async def delete_conversation(db: AsyncSession, user_id: str, conversation: ConversationTable) -> None:
-    """Delete a conversation and, once committed, its agents-service runtime.
+    """Delete a conversation, the ones nested under it and, once committed, their agents-service runtime.
 
     The one conversation delete: the conversation route, a "Try it" Reset and
     the trial sweeper (plan 40) all come through here. The reap is noted in
@@ -73,9 +73,15 @@ async def delete_conversation(db: AsyncSession, user_id: str, conversation: Conv
     are gone), then sent once committed; a failed send is retried later and
     never blocks the delete.
     """
-    await enqueue_runtime_reap(db, user_id, conversation.id)
-    await db.execute(delete(ConversationTaskTable).where(ConversationTaskTable.conversation_id == conversation.id))
-    await db.delete(conversation)
+    nested = list(await db.scalars(
+        select(ConversationTable).where(ConversationTable.nested_parent_id == conversation.id)
+    ))
+    for row in [*nested, conversation]:
+        await enqueue_runtime_reap(db, user_id, row.id)
+        await db.execute(delete(ConversationTaskTable).where(ConversationTaskTable.conversation_id == row.id))
+        await db.delete(row)
+        # Each on its own: the parent's delete would cascade to the others.
+        await db.flush()
     await db.commit()
     await drain_runtime_reaps()
 

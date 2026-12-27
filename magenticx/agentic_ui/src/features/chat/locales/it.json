@@ -45,7 +45,9 @@
     "streaming": "La conversazione è in corso",
     "background": "Sotto-agenti al lavoro in background",
     "actions": "Azioni della conversazione",
-    "actionsFor": "Azioni per {{title}}"
+    "actionsFor": "Azioni per {{title}}",
+    "showNested": "Mostra le conversazioni annidate",
+    "hideNested": "Nascondi le conversazioni annidate"
   },
   "composer": {
     "placeholder": {
@@ -206,14 +208,9 @@
     "sendFirst": "Invia prima un messaggio.",
     "nothingToAsk": "Ancora niente su cui fare domande",
     "writeQuestion": "Scrivi la tua domanda",
-    "writeQuestionBody": "Per esempio: /btw cosa hai trovato finora?"
-  },
-  "sideQuestion": {
-    "aria": "Risposta a parte",
-    "close": "Chiudi la risposta",
-    "answering": "Sta rispondendo…",
-    "failed": "Impossibile rispondere al momento. Riprova.",
-    "tooMany": "Troppe domande insieme. Riprova tra un minuto."
+    "writeQuestionBody": "Per esempio: /btw cosa hai trovato finora?",
+    "alreadyAside": "Sei già in una conversazione annidata",
+    "alreadyAsideBody": "Scrivi qui la tua domanda."
   },
   "recap": {
     "title": "Dove eravamo rimasti",
@@ -821,7 +818,9 @@
     "shareAria": "Condividi l'intera conversazione",
     "share": "Condividi",
     "actions": "Azioni della conversazione",
-    "unarchive": "Ripristina"
+    "unarchive": "Ripristina",
+    "parent": "Conversazione principale",
+    "backTo": "Torna a «{{title}}»"
   },
   "agentPicker": {
     "triggerAria": "Agente: {{name}}",

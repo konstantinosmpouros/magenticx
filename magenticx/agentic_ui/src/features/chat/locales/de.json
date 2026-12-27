@@ -45,7 +45,9 @@
     "streaming": "Unterhaltung wird gestreamt",
     "background": "Subagents arbeiten im Hintergrund",
     "actions": "Aktionen für die Unterhaltung",
-    "actionsFor": "Aktionen für {{title}}"
+    "actionsFor": "Aktionen für {{title}}",
+    "showNested": "Verschachtelte Unterhaltungen anzeigen",
+    "hideNested": "Verschachtelte Unterhaltungen ausblenden"
   },
   "composer": {
     "placeholder": {
@@ -206,14 +208,9 @@
     "sendFirst": "Sende zuerst eine Nachricht.",
     "nothingToAsk": "Noch nichts, wozu du fragen kannst",
     "writeQuestion": "Schreibe deine Frage",
-    "writeQuestionBody": "Zum Beispiel: /btw was hast du bisher gefunden?"
-  },
-  "sideQuestion": {
-    "aria": "Antwort nebenbei",
-    "close": "Antwort schließen",
-    "answering": "Antwortet…",
-    "failed": "Antwort gerade nicht möglich. Bitte versuche es erneut.",
-    "tooMany": "Zu viele Fragen auf einmal. Versuche es in einer Minute erneut."
+    "writeQuestionBody": "Zum Beispiel: /btw was hast du bisher gefunden?",
+    "alreadyAside": "Du bist schon in einem Nebengespräch",
+    "alreadyAsideBody": "Schreib deine Frage einfach hier."
   },
   "recap": {
     "title": "Wo wir stehen geblieben sind",
@@ -792,7 +789,9 @@
     "shareAria": "Ganze Unterhaltung teilen",
     "share": "Teilen",
     "actions": "Aktionen für die Unterhaltung",
-    "unarchive": "Wiederherstellen"
+    "unarchive": "Wiederherstellen",
+    "parent": "Hauptunterhaltung",
+    "backTo": "Zurück zu „{{title}}“"
   },
   "agentPicker": {
     "triggerAria": "Agent: {{name}}",

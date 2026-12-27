@@ -191,6 +191,15 @@ describe("mergeSidebarPage", () => {
     expect(merged([chat("b", 8), chat("old", 1)], [chat("b", 8)])).toEqual(["b"]);
   });
 
+  it("nested ones come and go with their parent, whatever their age", () => {
+    const nested = (id: string, minute: number, parent: string) => chat(id, minute, { nestedParentId: parent });
+    const rows = [chat("a", 9), nested("a1", 1, "a"), nested("a2", 2, "a"), chat("b", 8), chat("old", 1), nested("old1", 0, "old")];
+    // `a2` was deleted elsewhere, `a3` is new; `old` is past the page, so its nested one stays.
+    expect(merged(rows, [chat("a", 9), nested("a1", 1, "a"), nested("a3", 3, "a"), chat("b", 8)])).toEqual(["a", "b", "a3", "a1", "old", "old1"]);
+    // The parent is gone: so are they.
+    expect(merged([chat("a", 9), nested("a1", 1, "a"), chat("b", 8)], [chat("b", 8)])).toEqual(["b"]);
+  });
+
   it("takes the new title and leaves the row's live answer as this screen knows it", () => {
     const [row1] = mergeSidebarPage(
       [chat("b", 8, { isStreaming: true, activeRunId: "r" })],

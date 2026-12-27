@@ -1,4 +1,4 @@
-"""The model a side call (a conversation title, starter suggestions, a ``/btw`` answer) runs on.
+"""The model a side call (a conversation title, starter suggestions, the recap of an old one) runs on.
 
 A side call runs on the **conversation agent's own main model** — the user's
 effective one, override included — which the bridge resolves and sends as the

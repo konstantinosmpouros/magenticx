@@ -1,4 +1,4 @@
-"""``/btw``: a quick question about a conversation, answered on the side from what is already in it.
+"""A question about a conversation, answered on the side from what is already in it: its recap.
 
 One side call on the conversation agent's own main model (plan 47 §3.6), so
 it never touches the agent's run: no tools, no checkpoint, nothing saved. The

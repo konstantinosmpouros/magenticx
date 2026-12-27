@@ -12,8 +12,9 @@ import { cn } from "@/shared/lib/utils";
  * mirror: the same text, in the same box with the same font, padding and
  * wrapping, laid *under* the textarea, whose own text turns transparent while a
  * command is present (the caret and selection stay the textarea's). The parent
- * keeps the two scrolled together and passes the textarea's scrollbar width so
- * both wrap at the same column.
+ * keeps the two scrolled together, gives both the same padding (or the caret
+ * stands beside the letters) and passes the textarea's scrollbar width so both
+ * wrap at the same column.
  */
 export const DraftHighlight = forwardRef<
   HTMLDivElement,
@@ -24,7 +25,7 @@ export const DraftHighlight = forwardRef<
       ref={ref}
       aria-hidden
       className={cn("pointer-events-none absolute inset-0 overflow-hidden whitespace-pre-wrap break-words", className)}
-      style={{ paddingRight: `calc(1rem + ${scrollbarWidth}px)` }}
+      style={{ right: scrollbarWidth }}
     >
       {text.slice(0, found.start)}
       {/* Highlighted without padding or margin — anything that takes space

@@ -20,7 +20,7 @@ from __future__ import annotations
 
 import unicodedata
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.database import AttachmentTable, ConversationTable, MessageTable
@@ -52,7 +52,8 @@ class WorkspaceNames:
 
     @classmethod
     async def load(cls, db: AsyncSession, conversation_id: str) -> WorkspaceNames:
-        """The names already taken in ``conversation_id``, every branch included.
+        """The names already taken in ``conversation_id``, every branch included, and in
+        the conversation it is nested under (its agent sees those uploads too).
 
         Takes the conversation row ``FOR UPDATE`` first, so two messages posted
         at once cannot both claim the same free name.
@@ -64,7 +65,11 @@ class WorkspaceNames:
             select(AttachmentTable.workspace_name, AttachmentTable.content_sha256)
             .join(MessageTable, AttachmentTable.message_id == MessageTable.id)
             .where(
-                MessageTable.conversation_id == conversation_id,
+                or_(
+                    MessageTable.conversation_id == conversation_id,
+                    MessageTable.conversation_id == select(ConversationTable.nested_parent_id)
+                    .where(ConversationTable.id == conversation_id).scalar_subquery(),
+                ),
                 AttachmentTable.origin == "upload",
                 AttachmentTable.workspace_name.is_not(None),
             )

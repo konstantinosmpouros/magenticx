@@ -34,8 +34,7 @@ from schema import (
     RecapIn,
     RecapOut,
     ShareMonthsOut,
-    SideAnswerOut,
-    SideQuestionIn,
+    SidebarConversation,
 )
 from core.auth.session import AuthUser, require_csrf_protection
 from core.security.rate_limit import (
@@ -84,7 +83,6 @@ from engine.conversations.month_lists import (
 from engine.agents.catalog import get_usable_agent
 from engine.agents import model_availability
 from engine.conversations.recap import close_recap, recap_conversation
-from engine.conversations.side_questions import answer_side_question
 from engine.conversations.titles import resolve_conversation_title, retitle_conversation
 from utils.validators import validate_convId, validate_convId_full, validate_userId
 from engine.conversations.compaction import compact_conversation, undo_conversation_compaction
@@ -376,7 +374,7 @@ async def revokeConversationShare(
 
 @router.get(
     "/{user_id}",
-    response_model=Page[ConversationSummary],
+    response_model=Page[SidebarConversation],
     status_code=status.HTTP_200_OK,
     summary="Get paginated conversation summaries for the user",
 )
@@ -440,7 +438,7 @@ async def getArchivedMonths(
 
 @router.get(
     "/{user_id}/pinned",
-    response_model=Page[ConversationSummary],
+    response_model=Page[SidebarConversation],
     status_code=status.HTTP_200_OK,
     summary="Get paginated pinned conversation summaries for the user",
 )
@@ -573,7 +571,7 @@ async def deleteConversation(
     _: None = Depends(require_csrf_protection),
     db: AsyncSession = Depends(get_db),
 ):
-    """Delete a conversation entirely (cascades to messages & attachments rows)."""
+    """Delete a conversation entirely (cascades to messages & attachments rows), with the ones nested under it."""
     set_context(user_id=user_id, conversation_id=conversation_id)
     # The agents service's threads and files go too (engine/conversations/runtime_reaps.py).
     agent_id = current_conv.agent_id
@@ -635,36 +633,6 @@ async def generateConversationTitle(
     conversation = await validate_convId_full(current_user.id, conversation_id, db)
     conversation = await retitle_conversation(db, current_user.id, conversation, payload.leafMessageId)
     return ConversationSummary.model_validate(conversation)
-
-
-@router.post(
-    "/{user_id}/{conversation_id}/side-question",
-    response_model=SideAnswerOut,
-    status_code=status.HTTP_200_OK,
-    summary="Answer a quick question about a conversation, on the side",
-)
-async def askSideQuestion(
-    user_id: str,
-    conversation_id: str,
-    payload: SideQuestionIn,
-    request: Request,
-    current_user: AuthUser = Depends(validate_userId),
-    _: None = Depends(require_csrf_protection),
-    _rate_limited: None = Depends(side_question_rate_limit),
-    db: AsyncSession = Depends(get_db),
-):
-    """``/btw``: answered from the branch on screen, also while its answer is being written.
-
-    Owner only. No tools, nothing saved, the agent's run is not touched. The
-    provider refusals are those of ``/title/generate``; ``422`` when there is
-    nothing to ask about, ``502`` when no answer came back. A caller that
-    hangs up (the note closed, another conversation) stops the model call.
-    """
-    set_context(user_id=user_id, conversation_id=conversation_id)
-    conversation = await validate_convId_full(current_user.id, conversation_id, db)
-    answer = await while_connected(
-        request, answer_side_question(db, current_user.id, conversation, payload.leafMessageId, payload.question))
-    return SideAnswerOut(answer=answer)
 
 
 @router.post(

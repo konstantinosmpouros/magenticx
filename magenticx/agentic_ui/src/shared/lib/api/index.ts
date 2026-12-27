@@ -147,7 +147,6 @@ export {
   reportConversation,
   renameConversation,
   generateConversationTitle,
-  askSideQuestion,
   fetchRecap,
   closeRecap,
   forkConversation,

@@ -36,7 +36,7 @@ class ConversationSuggestions(BaseModel):
 
 
 class SideQuestionRequest(BaseModel):
-    """A ``/btw`` question and the conversation, as text, to answer it from.
+    """A question about a conversation (its recap) and the conversation, as text, to answer it from.
 
     ``model`` is the conversation agent's effective main model for this user (plan 47 §3.6).
     """

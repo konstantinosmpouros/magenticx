@@ -1,6 +1,6 @@
 # Database Schema
 
-This document describes the bridge's **`chat_db`** database (the render + relational store), accessed through an async SQLAlchemy engine backed by asyncpg. Its schema is defined in `magenticx/dialogue_bridge/core/database/models.py` via SQLAlchemy ORM models and **versioned with Alembic** — migration files live in `magenticx/dialogue_bridge/core/database/migrations/versions/` (`0001_baseline` → `0094_auto_archive`), applied via `alembic upgrade head` automatically on bridge startup (see the CLAUDE.md schema-change workflow). A separate **`agent_runtime`** database on the same Postgres instance is owned by the agents service and holds five things: LangGraph `AsyncPostgresSaver` checkpoints, **`agent_memories`** (per-(user, agent) long-term memory — see [agent-memory](../flows/agent-memory.md)), the **skill tables** (`skill_pool`, `skill_files`, `agent_skills`, plus the remote-skill catalogue `skill_catalogue`, `remote_skill_manifest`, `remote_skill_files` and `remote_skill_sources` — see [remote-skills](../flows/remote-skills.md)), the **agent-definition tables** (`agent_definitions`, `agent_definition_files`, and their version history `agent_definition_versions` — see [agent-version-history](../flows/agent-version-history.md)), every conversation's files, kept per branch (**`conversation_files`** + **`conversation_file_blobs`**, plan 36, with the write log **`conversation_file_writes`** and **`conversation_file_branches`**) and its canvas documents' versions (**`conversation_file_versions`**, plan 44) with what the agent last saw of each (**`conversation_file_seen`**, plan 44 Phase 4.3) the user's comments on them (**`conversation_file_comments`**, plan 44 Phase 4.4) and the user's pending suggestions on them (**`conversation_file_suggestions`**, plan 44 Phase 4.6), every conversation's citable sources (**`conversation_sources`**, plan 42), each branch's shared scratch files (**`branch_scratch_files`**, plan 41, with the write log **`branch_scratch_writes`**), the **workflow tables** (`workflow_definitions`, `workflow_versions`, `workflow_persisted_state`, plan 38, and the test-run tables `workflow_test_snapshots`, `workflow_pins`, plan 50 R7 — see [workflows](../flows/workflows.md)), and the **background-task tables** (`async_tasks`, `async_task_runs`, plan 41 — see [async-subagents](../flows/async-subagents.md)). None of them is part of these ORM models; that database has no alembic chain and its tables are created by `setup()` calls on boot.
+This document describes the bridge's **`chat_db`** database (the render + relational store), accessed through an async SQLAlchemy engine backed by asyncpg. Its schema is defined in `magenticx/dialogue_bridge/core/database/models.py` via SQLAlchemy ORM models and **versioned with Alembic** — migration files live in `magenticx/dialogue_bridge/core/database/migrations/versions/` (`0001_baseline` → `0095_nested_conversations`), applied via `alembic upgrade head` automatically on bridge startup (see the CLAUDE.md schema-change workflow). A separate **`agent_runtime`** database on the same Postgres instance is owned by the agents service and holds five things: LangGraph `AsyncPostgresSaver` checkpoints, **`agent_memories`** (per-(user, agent) long-term memory — see [agent-memory](../flows/agent-memory.md)), the **skill tables** (`skill_pool`, `skill_files`, `agent_skills`, plus the remote-skill catalogue `skill_catalogue`, `remote_skill_manifest`, `remote_skill_files` and `remote_skill_sources` — see [remote-skills](../flows/remote-skills.md)), the **agent-definition tables** (`agent_definitions`, `agent_definition_files`, and their version history `agent_definition_versions` — see [agent-version-history](../flows/agent-version-history.md)), every conversation's files, kept per branch (**`conversation_files`** + **`conversation_file_blobs`**, plan 36, with the write log **`conversation_file_writes`** and **`conversation_file_branches`**) and its canvas documents' versions (**`conversation_file_versions`**, plan 44) with what the agent last saw of each (**`conversation_file_seen`**, plan 44 Phase 4.3) the user's comments on them (**`conversation_file_comments`**, plan 44 Phase 4.4) and the user's pending suggestions on them (**`conversation_file_suggestions`**, plan 44 Phase 4.6), every conversation's citable sources (**`conversation_sources`**, plan 42), each branch's shared scratch files (**`branch_scratch_files`**, plan 41, with the write log **`branch_scratch_writes`**), the **workflow tables** (`workflow_definitions`, `workflow_versions`, `workflow_persisted_state`, plan 38, and the test-run tables `workflow_test_snapshots`, `workflow_pins`, plan 50 R7 — see [workflows](../flows/workflows.md)), and the **background-task tables** (`async_tasks`, `async_task_runs`, plan 41 — see [async-subagents](../flows/async-subagents.md)). None of them is part of these ORM models; that database has no alembic chain and its tables are created by `setup()` calls on boot.
 
 **Why those live there and not here.** The consumer owns the store. The agent reads its memory and its skills on *every run*, so putting them in the agents service's own database makes the hot path a local read and leaves the rare path — the Memories and Skills tabs — as an HTTP call the bridge already makes. Skills previously existed **twice**, as rows here and as directories on the agents volume, reconciled by a 900-second per-user pass that read and hashed every user's entire tree whether or not anything had changed — `O(content × users)`, which does not degrade gracefully. Migration `0024` dropped the four `chat_db` skill tables; there is now one copy and nothing to reconcile. The trade is that these tables have no FK to `users` (deleting a user does not cascade) and no versioned migration history. All primary keys are UUIDs generated by a server-side `gen_uuid()` helper. All timestamps are timezone-naive UTC. `updated_at` columns are maintained via SQLAlchemy's `onupdate=func.now()`.
 
@@ -39,6 +39,8 @@ erDiagram
     messages ||--o| message_embeddings : "embedded as"
     messages }o--o| conversations : "forked_message_id"
     conversations }o--o| conversations : "forked_parent_id"
+    conversations }o--o| conversations : "nested_parent_id"
+    messages }o--o| conversations : "nested_message_id"
     attachments ||--o| blobs : "stored in"
 
     users {
@@ -94,6 +96,8 @@ erDiagram
         string agent_id FK
         string forked_parent_id FK
         string forked_message_id FK
+        string nested_parent_id FK
+        string nested_message_id FK
         string active_assistant_message_id FK
         string agent_name
         string title
@@ -467,6 +471,8 @@ The top-level container for a message thread. A conversation belongs to one user
 | `agent_id` | `String` | Yes¹ | — | FK → `agents.id` CASCADE, INDEXED — **last-used pointer**: updated to the agent of each new run. Per-message attribution lives on `messages.agent_id`; this reflects the agent of the most recent message. ¹ `NULL` only on a "Try it" trial of a never-created draft (CHECK `ck_conversations_agent_or_trial`, migration `0043`) |
 | `forked_parent_id` | `String` | Yes | `NULL` | FK → `conversations.id` SET NULL, INDEXED — origin conversation when forked |
 | `forked_message_id` | `String` | Yes | `NULL` | FK → `messages.id` SET NULL, INDEXED — origin message when forked |
+| `nested_parent_id` | `String` | Yes | `NULL` | FK → `conversations.id` CASCADE, INDEXED — the conversation this one is nested under (`/btw`); one level. Migration `0095`. See [conversation-management § Nested conversations](../flows/conversation-management.md#nested-conversations) |
+| `nested_message_id` | `String` | Yes | `NULL` | FK → `messages.id` SET NULL, INDEXED — the parent's message it was opened at: the agent knows the parent up to there. Migration `0095` |
 | `active_assistant_message_id` | `String` | Yes | `NULL` | FK → `messages.id` SET NULL, INDEXED — points at the AI message that is currently being streamed; `post_update=True` to avoid the circular insert ordering with `messages` |
 | `agent_name` | `String` | Yes | `NULL` | Denormalized agent name at conversation creation time (survives agent renames) |
 | `title` | `String` | Yes | `NULL` | Auto-generated or user-set title; max 200 characters |
@@ -1354,6 +1360,8 @@ One "delete my account" request (plan 32): the purge's state machine **and** the
 | `conversations.agent_id` | `agents.id` | CASCADE |
 | `conversations.forked_parent_id` | `conversations.id` | SET NULL |
 | `conversations.forked_message_id` | `messages.id` | SET NULL |
+| `conversations.nested_parent_id` | `conversations.id` | CASCADE |
+| `conversations.nested_message_id` | `messages.id` | SET NULL |
 | `conversations.active_assistant_message_id` | `messages.id` | SET NULL |
 | `messages.conversation_id` | `conversations.id` | CASCADE |
 | `messages.parent_message_id` | `messages.id` | SET NULL |
@@ -1445,7 +1453,7 @@ These rules are enforced by Pydantic schemas, not database constraints:
 
 ## Sharp Edges and Behavioral Notes
 
-- **Schema changes go through Alembic migrations.** Edit the ORM model in `core/database/models.py`, then autogenerate + hand-review a migration in `core/database/migrations/versions/` (the ordered chain `0001_baseline` → `0094_auto_archive`). `alembic upgrade head` runs automatically on bridge startup. Never use `metadata.create_all`. See the CLAUDE.md "Schema Changes — Migration Workflow" section.
+- **Schema changes go through Alembic migrations.** Edit the ORM model in `core/database/models.py`, then autogenerate + hand-review a migration in `core/database/migrations/versions/` (the ordered chain `0001_baseline` → `0095_nested_conversations`). `alembic upgrade head` runs automatically on bridge startup. Never use `metadata.create_all`. See the CLAUDE.md "Schema Changes — Migration Workflow" section.
 
 - **There is no global tool switch since `0016`.** Migration `0016_retire_enabled_tools` (down_revision `0015_personalization`) dropped `user_preferences.tools`, `messages.streaming_enabled_tools`, and `scheduled_tasks.enabled_tools` in one step. Tools are declared per agent (`agent.yaml`); what is stored here is only each user's choice per agent, in [`user_agent_tool_prefs`](#user_agent_tool_prefs).
 

@@ -1,4 +1,4 @@
-"""Side calls beside a conversation: its title, the composer's starter suggestions and ``/btw`` answers.
+"""Side calls beside a conversation: its title, the composer's starter suggestions and its recap.
 
 They run on the conversation agent's own main model (plan 47 §3.6): the
 bridge resolves the user's effective main model, sends it as ``model`` and
@@ -73,7 +73,7 @@ async def answer_conversation_side_question(
     request: Request,
     credentials: ProviderCredentials = Depends(require_provider_credentials),
 ) -> SideAnswer | Response:
-    """Answer a ``/btw`` question from the conversation alone: no tools, nothing saved (204 when skipped).
+    """Answer a question the bridge asks about a conversation (its recap) from its text alone: no tools, nothing saved (204 when skipped).
 
     A caller that hangs up stops the model call.
     """

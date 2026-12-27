@@ -60,7 +60,12 @@ import { useTouchMenuTrigger } from "@/shared/hooks/useTouchMenuTrigger";
 import { useSidebarNavFit } from "@/features/chat/hooks/useSidebarNavFit";
 import { useStableHandlers } from "@/shared/hooks/useStableHandlers";
 import { useVirtualList } from "@/shared/hooks/useVirtualList";
-import { loadSidebarSectionOpen, saveSidebarSectionOpen } from "@/shared/lib/sidebarStorage";
+import {
+  loadFoldedChats,
+  loadSidebarSectionOpen,
+  saveFoldedChats,
+  saveSidebarSectionOpen,
+} from "@/shared/lib/sidebarStorage";
 import { RADIX_MOTION } from "@/shared/lib/motion/panels";
 import {
   rowMotion,
@@ -850,19 +855,56 @@ function ChatSidebar({
     [],
   );
 
+  // The conversations nested under others (`/btw`), oldest first. They are in the
+  // same list as the rest and show under their parent, whose chevron folds them.
+  const nestedByParent = React.useMemo(() => {
+    const byParent = new Map<string, ConversationSummary[]>();
+    for (const conversation of conversations) {
+      const parentId = conversation.nestedParentId;
+      if (parentId) byParent.set(parentId, [...(byParent.get(parentId) ?? []), conversation]);
+    }
+    for (const nested of byParent.values())
+      nested.sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at));
+    return byParent;
+  }, [conversations]);
+  const [foldedChats, setFoldedChats] = React.useState(loadFoldedChats);
+  React.useEffect(() => saveFoldedChats(foldedChats), [foldedChats]);
+  const handleToggleNested = React.useCallback(
+    (parentId: string) =>
+      setFoldedChats((folded) =>
+        folded.includes(parentId) ? folded.filter((id) => id !== parentId) : [...folded, parentId],
+      ),
+    [],
+  );
+  // Opening a nested conversation shows it, also when its parent was folded.
+  const openParentId = conversations.find((row) => row.id === currentConversationId)?.nestedParentId;
+  React.useEffect(() => {
+    if (openParentId) setFoldedChats((folded) => folded.filter((id) => id !== openParentId));
+  }, [currentConversationId, openParentId]);
+  const withNested = React.useCallback(
+    (rows: ConversationSummary[]) =>
+      rows.flatMap((row) =>
+        foldedChats.includes(row.id) ? [row] : [row, ...(nestedByParent.get(row.id) ?? [])],
+      ),
+    [foldedChats, nestedByParent],
+  );
+
   // Pinned and Chats are disjoint views over the one conversations list, so
   // every existing update (rename, delete, streaming, new message) reaches a
   // row in whichever section shows it. Pins sort newest-pinned first.
   const pinnedConversations = React.useMemo(
     () =>
-      conversations
-        .filter((conversation) => conversation.isPinned)
-        .sort((a, b) => pinnedTime(b) - pinnedTime(a)),
-    [conversations],
+      withNested(
+        conversations
+          .filter((conversation) => conversation.isPinned)
+          .sort((a, b) => pinnedTime(b) - pinnedTime(a)),
+      ),
+    [conversations, withNested],
   );
   const chatConversations = React.useMemo(
-    () => conversations.filter((conversation) => !conversation.isPinned),
-    [conversations],
+    () =>
+      withNested(conversations.filter((conversation) => !conversation.isPinned && !conversation.nestedParentId)),
+    [conversations, withNested],
   );
   const virtualizeChats = chatConversations.length > VIRTUALIZE_CHATS_AT;
   // Whether the Chats list was virtualized on the last commit: a list that
@@ -933,10 +975,14 @@ function ChatSidebar({
     measureRef?: (element: Element | null) => void,
   ) => {
     const isRenaming = renamingConversationId === conversation.id;
+    const siblings = conversation.nestedParentId ? nestedByParent.get(conversation.nestedParentId) : undefined;
     return (
       <ConversationRow
         key={conversation.id}
         conversation={conversation}
+        nestedOpen={nestedByParent.has(conversation.id) ? !foldedChats.includes(conversation.id) : undefined}
+        onToggleNested={handleToggleNested}
+        nestedPlace={siblings && (siblings[siblings.length - 1] === conversation ? "last" : "middle")}
         index={index}
         isActive={conversation.id === currentConversationId}
         isRenaming={isRenaming}

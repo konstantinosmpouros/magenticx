@@ -45,7 +45,9 @@
     "streaming": "La conversación se está generando",
     "background": "Hay subagentes trabajando en segundo plano",
     "actions": "Acciones de la conversación",
-    "actionsFor": "Acciones de {{title}}"
+    "actionsFor": "Acciones de {{title}}",
+    "showNested": "Mostrar conversaciones anidadas",
+    "hideNested": "Ocultar conversaciones anidadas"
   },
   "composer": {
     "placeholder": {
@@ -206,14 +208,9 @@
     "sendFirst": "Primero envía un mensaje.",
     "nothingToAsk": "Aún no hay nada sobre lo que preguntar",
     "writeQuestion": "Escribe tu pregunta",
-    "writeQuestionBody": "Por ejemplo: /btw ¿qué has encontrado hasta ahora?"
-  },
-  "sideQuestion": {
-    "aria": "Respuesta aparte",
-    "close": "Cerrar la respuesta",
-    "answering": "Respondiendo…",
-    "failed": "No se ha podido responder ahora. Inténtalo de nuevo.",
-    "tooMany": "Demasiadas preguntas a la vez. Inténtalo de nuevo en un minuto."
+    "writeQuestionBody": "Por ejemplo: /btw ¿qué has encontrado hasta ahora?",
+    "alreadyAside": "Ya estás en una conversación anidada",
+    "alreadyAsideBody": "Escribe tu pregunta aquí."
   },
   "recap": {
     "title": "Dónde lo dejamos",
@@ -821,7 +818,9 @@
     "shareAria": "Compartir la conversación completa",
     "share": "Compartir",
     "actions": "Acciones de la conversación",
-    "unarchive": "Desarchivar"
+    "unarchive": "Desarchivar",
+    "parent": "Conversación principal",
+    "backTo": "Volver a «{{title}}»"
   },
   "agentPicker": {
     "triggerAria": "Agente: {{name}}",

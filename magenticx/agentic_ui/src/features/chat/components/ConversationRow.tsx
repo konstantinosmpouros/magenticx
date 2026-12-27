@@ -2,6 +2,7 @@ import * as React from "react";
 import {
   Archive,
   ArrowRight,
+  ChevronDown,
   Flag,
   MoreHorizontal,
   Pencil,
@@ -36,7 +37,9 @@ import {
 /**
  * One conversation in the sidebar (Pinned and Chats): its title, the rename
  * field in place, the "⋯" menu, the right-click menu with the same actions,
- * and the spinner while it runs.
+ * and the spinner while it runs. A conversation with others nested under it
+ * (`/btw`) has a chevron after its title that folds them; a nested one is
+ * indented, on a curved line from its parent.
  *
  * Split out of ChatSidebar and memoized for plan 45 (Phase 6): with hundreds
  * of chats the Chats list is virtualized, and every scroll that moves the
@@ -88,7 +91,8 @@ function ConversationActionItems({
   }>;
   Separator: React.ComponentType<{ className?: string }>;
   onRename: () => void;
-  onTogglePin: () => void;
+  /** Absent on a nested conversation: it sits under its parent, wherever that is. */
+  onTogglePin?: () => void;
   onArchive: () => void;
   onReport: () => void;
   onDelete: () => void;
@@ -102,12 +106,14 @@ function ConversationActionItems({
         </div>
         <span>{t("actions.rename")}</span>
       </Item>
-      <Item onSelect={onTogglePin} className={ROW_MENU_ITEM}>
-        <div className={cn(ROW_MENU_ICON, "text-muted-foreground")}>
-          {isPinned ? <PinOff size={16} /> : <Pin size={16} />}
-        </div>
-        <span>{isPinned ? t("actions.unpin") : t("actions.pin")}</span>
-      </Item>
+      {onTogglePin && (
+        <Item onSelect={onTogglePin} className={ROW_MENU_ITEM}>
+          <div className={cn(ROW_MENU_ICON, "text-muted-foreground")}>
+            {isPinned ? <PinOff size={16} /> : <Pin size={16} />}
+          </div>
+          <span>{isPinned ? t("actions.unpin") : t("actions.pin")}</span>
+        </Item>
+      )}
       <Item onSelect={onArchive} className={ROW_MENU_ITEM}>
         <div className={cn(ROW_MENU_ICON, "text-muted-foreground")}>
           <Archive size={16} />
@@ -133,8 +139,27 @@ function ConversationActionItems({
   );
 }
 
+/**
+ * The line from the parent to a nested row: down the side and round into it, and
+ * on down when another nested row follows. In the row's own box, so it needs no
+ * measuring and works in the virtualized list.
+ */
+function NestedLine({ isLast }: { isLast: boolean }) {
+  return (
+    <span aria-hidden data-nested-line={isLast ? "last" : "middle"} className="pointer-events-none absolute inset-y-0 left-[14px] w-3">
+      <span className="absolute left-0 top-0 h-1/2 w-full rounded-bl-lg border-b-[1.5px] border-l-[1.5px] border-border" />
+      {!isLast && <span className="absolute inset-y-0 left-0 border-l-[1.5px] border-border" />}
+    </span>
+  );
+}
+
 type ConversationRowProps = {
   conversation: ConversationSummary;
+  /** Whether its nested conversations show; absent when it has none. */
+  nestedOpen?: boolean;
+  onToggleNested: (conversationId: string) => void;
+  /** Its place under its parent, for a nested conversation. */
+  nestedPlace?: "middle" | "last";
   /** Its place in its list: the entrance stagger, and `data-index` when virtualized. */
   index: number;
   isActive: boolean;
@@ -176,6 +201,9 @@ type ConversationRowProps = {
 
 function ConversationRowImpl({
   conversation,
+  nestedOpen,
+  onToggleNested,
+  nestedPlace,
   index,
   isActive,
   isRenaming,
@@ -264,12 +292,17 @@ function ConversationRowImpl({
     isPinned: Boolean(conversation.isPinned),
     isReported: Boolean(conversation.isReported),
     onRename: () => onStartRename(conversation.id, resolvedTitle),
-    onTogglePin: () => onTogglePin?.(conversation),
+    onTogglePin: nestedPlace ? undefined : () => onTogglePin?.(conversation),
     onArchive: () => onArchive?.(conversation.id),
     onReport: () => onReport?.(conversation.id),
     onDelete: () => onDelete(conversation.id),
   };
   const prefetch = onPrefetch ? () => onPrefetch(conversation.id) : undefined;
+  const toggleNested = (event: React.SyntheticEvent) => {
+    event.preventDefault();
+    event.stopPropagation();
+    onToggleNested(conversation.id);
+  };
 
   const content = (
     <ContextMenu
@@ -362,6 +395,26 @@ function ConversationRowImpl({
                   <Pin aria-hidden className="relative z-[1] !size-3 shrink-0 text-muted-foreground/80" />
                 ) : null}
                 <SidebarListRowTitle>{resolvedTitle}</SidebarListRowTitle>
+                {/* A span: the row is itself a button, and one cannot hold another. */}
+                {nestedOpen !== undefined && (
+                  <span
+                    role="button"
+                    tabIndex={0}
+                    data-sidebar="nested-toggle"
+                    aria-expanded={nestedOpen}
+                    aria-label={nestedOpen ? t("conversationRow.hideNested") : t("conversationRow.showNested")}
+                    onClick={toggleNested}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter" || event.key === " ") toggleNested(event);
+                    }}
+                    className="touch-hit relative z-[1] [--touch-hit-w:32px] -my-1 -ml-2.5 flex shrink-0 items-center justify-center rounded-md p-1.5 text-muted-foreground transition-colors hover:text-foreground focus-ring"
+                  >
+                    <ChevronDown
+                      aria-hidden
+                      className={cn("size-3.5 transition-transform duration-200 ease-out", !nestedOpen && "-rotate-90")}
+                    />
+                  </span>
+                )}
               </>
             )}
           </SidebarListRow>
@@ -445,10 +498,13 @@ function ConversationRowImpl({
     </ContextMenu>
   );
 
+  const line = nestedPlace && <NestedLine isLast={nestedPlace === "last"} />;
+  const indent = nestedPlace && "pl-[26px]";
   if (virtualOffset !== undefined) {
     return (
       <SidebarMenuItem
         ref={setItemRef}
+        className={indent}
         data-index={index}
         data-conversation-id={conversation.id}
         onPointerEnter={prefetch}
@@ -461,6 +517,7 @@ function ConversationRowImpl({
           transform: `translateY(${virtualOffset}px)`,
         }}
       >
+        {line}
         {content}
       </SidebarMenuItem>
     );
@@ -468,12 +525,14 @@ function ConversationRowImpl({
   return (
     <MotionMenuItem
       ref={setItemRef}
+      className={indent}
       data-motion="row"
       data-conversation-id={conversation.id}
       onPointerEnter={prefetch}
       onFocus={prefetch}
       {...rowMotion(reduceMotion, index)}
     >
+      {line}
       {content}
     </MotionMenuItem>
   );

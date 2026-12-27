@@ -28,6 +28,7 @@ export const transformConversationSummary = (summary: Record<string, any>): Conv
     }),
     forkedParentId: summary.forkedParentId ?? summary.forked_parent_id ?? null,
     forkedMessageId: summary.forkedMessageId ?? summary.forked_message_id ?? null,
+    nestedParentId: summary.nestedParentId ?? null,
     title: summary.title ?? undefined,
     // Accept both casings like every neighbouring field. The bridge serializes
     // this as camelCase today, but privacy is the one flag where a casing
@@ -50,6 +51,16 @@ export const transformConversationSummary = (summary: Record<string, any>): Conv
   };
 };
 
+/**
+ * A page of the sidebar as flat rows: each conversation, then the ones nested
+ * under it. One flat list, so a rename, a delete or a streaming answer reaches a
+ * nested row like any other; only the sidebar groups them (by `nestedParentId`).
+ */
+export const transformSidebarRows = (
+  rows: Parameters<typeof transformConversationSummary>[0][],
+): ConversationSummary[] =>
+  rows.flatMap((row) => [row, ...(row.nested ?? [])].map(transformConversationSummary));
+
 // Transform conversation detail object from backend to frontend type
 export const transformConversationDetail = (detail: Record<string, any>): ConversationDetail => {
   const archivedAt = detail.archivedAt ?? detail.archived_at;
@@ -65,6 +76,7 @@ export const transformConversationDetail = (detail: Record<string, any>): Conver
     }),
     forkedParentId: detail.forkedParentId ?? detail.forked_parent_id ?? null,
     forkedMessageId: detail.forkedMessageId ?? detail.forked_message_id ?? null,
+    nestedParentId: detail.nestedParentId ?? null,
     title: detail.title ?? "",
     // See transformConversationSummary — privacy must not hinge on key casing.
     isPrivate: Boolean(detail.isPrivate ?? detail.is_private),

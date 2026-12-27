@@ -13,9 +13,8 @@ import { ComposerFooter } from "@/features/chat/components/ComposerFooter";
 import { ContextMeter } from "@/features/chat/components/ContextMeter";
 import { HitlInputTakeover } from "@/features/chat/components/HitlInputTakeover";
 import { ComposerTaskNotices } from "@/features/chat/components/ComposerTaskNotices";
-import { ComposerNotes } from "@/features/chat/components/ComposerNotes";
+import { RecapCard } from "@/features/chat/components/RecapCard";
 import { useRecap } from "@/features/chat/hooks/useRecap";
-import { useSideQuestion } from "@/features/chat/hooks/useSideQuestion";
 import { AskUserTakeover } from "@/features/chat/components/AskUserTakeover";
 import { isAskUserInterrupt, useBackgroundTasksContext, waitingTasks } from "@/features/inference";
 import { AgentMapButton } from "@/features/chat/components/agent_map/AgentMapButton";
@@ -119,6 +118,7 @@ export default function ChatView() {
     thinkingState,
     composer,
     handleSendMessage,
+    handleAskAside,
     handleSendCanvasEdit,
     handleStopStreaming,
     handleImageClick,
@@ -203,24 +203,20 @@ export default function ChatView() {
     : (currentConversation?.messages?.find((m) => m.id === activeConversationRun?.assistantMessageId)?.agentName ??
       inputBarAgent?.name);
 
-  // `/btw`: a question answered over the composer, beside the conversation.
-  const sideQuestion = useSideQuestion(userId, currentConversation?.id ?? null, canvasBranchMessageId);
+  // A nested conversation (`/btw`) leads back to its parent from the header. One
+  // that is not in the sidebar (private, or not loaded) has no name to show.
+  const parentId = currentConversation?.nestedParentId ?? null;
+  const parentTitle = useWorkspaceStore((s) => {
+    return parentId ? s.conversations.find((row) => row.id === parentId)?.title?.trim() : undefined;
+  });
+  const openParent = useCallback(() => navigate("/c/" + parentId), [navigate, parentId]);
   // "Where we left off", when an old conversation is opened again.
   const recap = useRecap({
     userId,
     conversation: currentConversation,
     leafMessageId: canvasBranchMessageId,
     busy: isCurrentConversationBusy,
-    replaced: sideQuestion.current !== null,
   });
-  // A message sent while an answer is written waits in the queue, so the branch
-  // on screen does not change yet: the answer on the side goes now.
-  const { dismissAnswered } = sideQuestion;
-  const sendMessage = useCallback(() => {
-    dismissAnswered();
-    void handleSendMessage();
-  }, [dismissAnswered, handleSendMessage]);
-
   // Slash commands (plan 35): the agent the next message goes to decides the
   // menu; each action calls what its button calls.
   const runCommandAction = useMemo(
@@ -235,7 +231,8 @@ export default function ChatView() {
         handleRenameConversation,
         handleRetitleConversation,
         branchLeafMessageId: canvasBranchMessageId,
-        askSideQuestion: sideQuestion.ask,
+        isNested: Boolean(currentConversation?.nestedParentId),
+        askAside: handleAskAside,
         openFullConversationShareDialog,
         exportConversationPdf,
         notify: (title, description) => toast({ title, description, variant: "destructive" }),
@@ -250,7 +247,8 @@ export default function ChatView() {
       handleRenameConversation,
       handleRetitleConversation,
       canvasBranchMessageId,
-      sideQuestion.ask,
+      currentConversation?.nestedParentId,
+      handleAskAside,
       openFullConversationShareDialog,
       exportConversationPdf,
       toast,
@@ -386,13 +384,15 @@ export default function ChatView() {
       >
         {/* Header */}
         <ChatHeader
+          parentTitle={parentTitle}
+          onOpenParent={parentId ? openParent : undefined}
           // Private mode is chosen before the first message; a stored private
           // chat offers "Save chat" instead (one-way: it becomes a normal chat).
           showPrivateToggle={(currentConversation?.messages?.length ?? 0) === 0}
           isPrivateMode={isPrivateMode}
           onTogglePrivate={handleTogglePrivateMode}
           onSaveConversation={
-            currentConversation?.id && currentConversation.isPrivate
+            currentConversation?.id && currentConversation.isPrivate && !currentConversation.nestedParentId
               ? handleSaveCurrentConversation
               : undefined
           }
@@ -551,7 +551,7 @@ export default function ChatView() {
               />
             }
             handlePaste={composer.handlePaste}
-            handleSendMessage={sendMessage}
+            handleSendMessage={handleSendMessage}
             handleStopStreaming={handleStopStreaming}
             canQueueWhileStreaming={canQueueSend}
             composerNotices={
@@ -567,12 +567,9 @@ export default function ChatView() {
                     chooseModelLabel="Agent's model"
                   />
                 ) : null}
-                <ComposerNotes
-                  side={sideQuestion.current}
-                  onCloseSide={sideQuestion.dismiss}
-                  recap={recap.current}
-                  onCloseRecap={recap.close}
-                />
+                <AnimatePresence initial={false}>
+                  {recap.current ? <RecapCard key="recap" recap={recap.current} onClose={recap.close} /> : null}
+                </AnimatePresence>
                 <ComposerTaskNotices
                   queuedMessages={queuedMessages}
                   onCancelQueued={(messageId) => void handleCancelQueuedMessage(messageId)}

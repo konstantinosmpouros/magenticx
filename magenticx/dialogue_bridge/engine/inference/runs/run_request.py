@@ -25,6 +25,8 @@ from engine.agents.mcp_access import ask_first_tool_keys, default_ask_first
 from engine.agents.mcp_servers import filter_tool_config, installed_server_ids
 from engine.agents.model_availability import RunModels
 from engine.agents.trial_drafts import TrialAgent, TrialDraft, overlay_approvals, overlay_tools
+# The module, not the name: it loads the run manager, which loads this module.
+import engine.conversations.nested as nested
 from engine.documents.canvas_edit import canvas_edit_context
 from engine.inference.effort import effort_context
 from engine.inference.history import (
@@ -107,7 +109,8 @@ async def plan_run_history(
         conversation, pre-migration branch, shared_continue, or a
         fork target that never committed) → send the full
         reconstructed history, seeding a fresh checkpoint. The next
-        turn on this branch is then delta.
+        turn on this branch is then delta. A nested conversation's
+        starts with its parent's branch (engine/conversations/nested.py).
     thread_id is branch-scoped (shared across a branch's runs);
     run.id stays the per-run id (run_id below) the agents-service
     normalizer uses for AG-UI message_id + namespace bindings.
@@ -150,9 +153,10 @@ async def plan_run_history(
         )
         answer_ids = [m.id for m in history_messages if m.sender == "ai"]
         interjections = await interjections_by_answer(db, [*answer_ids, run.id])
-        history = with_interjections(
-            history_messages, history, interjections, include_input_paths=is_deep_agent
-        )
+        history = [
+            *await nested.parent_history(db, conversation, include_input_paths=is_deep_agent),
+            *with_interjections(history_messages, history, interjections, include_input_paths=is_deep_agent),
+        ]
     else:
         interjections = await interjections_by_answer(db, [run.id])
         history = [

@@ -84,6 +84,8 @@ export type MessageOut = {
    */
   startedAt?: Date | null;
   completedAt?: Date | null;
+  /** "Where we left off", kept after this message: null when none was written, "" when it was closed. */
+  recap?: string | null;
   rawEvents?: Record<string, any>[]; // defaults to [] on the backend
   compaction?: MessageCompaction | null;
   /** The slash command this user message ran (plan 35), shown as a chip. */

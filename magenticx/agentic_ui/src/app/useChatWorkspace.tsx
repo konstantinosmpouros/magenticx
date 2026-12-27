@@ -65,7 +65,7 @@ import {
   useUISnapshotPersistence,
 } from "@/features/auth/hooks/useSessionEffects";
 import { useActiveRunBranchSnap } from "@/features/chat/hooks/useActiveRunBranchSnap";
-import { useScreenSync } from "@/features/chat/hooks/useScreenSync";
+import { rereadSidebar, useScreenSync } from "@/features/chat/hooks/useScreenSync";
 import { useTaskBusySidebar } from "@/features/chat/hooks/useTaskBusySidebar";
 import { useConversationSources } from "@/features/chat/hooks/useConversationSources";
 import { useComposerCommandModes } from "@/features/chat/hooks/useComposerCommandModes";
@@ -1267,7 +1267,7 @@ export function useChatWorkspace({
   });
 
   // Inference handler
-  const { handleSendMessage, handleSendCanvasEdit, handleStopStreaming } = createInferenceHandlers({
+  const { handleSendMessage, handleSendCanvasEdit, handleAskAside, handleStopStreaming } = createInferenceHandlers({
     userId,
     selectedAgent,
     isPrivateMode,
@@ -1289,6 +1289,17 @@ export function useChatWorkspace({
     isConversationStreaming: isCurrentConversationStreaming,
     queueInferenceSend: canQueueSend ? beginOrQueueRun : undefined,
     onMessageQueued: holdQueuedMessages,
+    openStartedConversation: (detail) => {
+      // The one left behind may have changed here: never paint its older copy.
+      if (userId && currentConversation?.id) forgetConversationDetail(queryClient, userId, currentConversation.id);
+      // A parent the sidebar has not loaded: its message moved it to the first page.
+      const { nestedParentId } = detail;
+      if (userId && nestedParentId && !detail.isPrivate && !conversations.some((row) => row.id === nestedParentId))
+        void rereadSidebar(userId, setConversations);
+      setCurrentConversation(detail);
+      setBranchSelections({});
+      navigate("/c/" + detail.id);
+    },
     setMessages: setConversationMessages,
     setCurrentMessage,
     setPendingCommand: composer.setPendingCommand,
@@ -1855,6 +1866,7 @@ export function useChatWorkspace({
     handleToggleShowMessageTokenUsage,
     handleSendMessage,
     handleSendCanvasEdit,
+    handleAskAside,
     handleStopStreaming,
     handleImageClick,
     handleStarterSuggestionSelect,

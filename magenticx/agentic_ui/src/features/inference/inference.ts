@@ -99,6 +99,8 @@ type InferenceCtx = {
    * `onMessageQueued` (the composer's chip).
    */
   isConversationStreaming?: boolean;
+  /** Put a conversation that was just started on screen, at its own address. */
+  openStartedConversation?: (detail: ConversationDetail) => void;
   queueInferenceSend?: (request: InferenceStartRequest) => Promise<InferenceStartOutcome>;
   onMessageQueued?: (messages: QueuedMessage[]) => void;
 };
@@ -590,6 +592,37 @@ export function createInferenceHandlers(ctx: InferenceCtx) {
     }
   };
 
+  /**
+   * `/btw <question>`: starts a conversation nested under this one, which knows
+   * it up to `messageId` (also a half-written answer), and opens it. The run
+   * going here goes on.
+   */
+  const handleAskAside = async (messageId: string, question: string) => {
+    if (!userId || !currentConversation?.id) return;
+    const agentId = agents.find((a) => a.id === selectedAgent)?.id ?? currentConversation.agent.id;
+    try {
+      const { detail } = await beginInferenceRun({
+        mode: "new",
+        agentId,
+        nestedIn: { conversationId: currentConversation.id, messageId },
+        message: buildUserMessage({
+          parentMessageId: null,
+          content: question,
+          attachments: [],
+          effort: effortForAgent(ctx.effort, agentId),
+        }),
+      });
+      ctx.openStartedConversation?.(detail);
+      persistUIState?.();
+    } catch (error) {
+      setCurrentMessage((draft) => draft || `/btw ${question}`);
+      toastStartError(toast, error, {
+        title: i18n.t("inference:toasts.error"),
+        description: i18n.t("inference:toasts.askFailed"),
+      });
+    }
+  };
+
   // Handler to abort ongoing streaming
   const handleStopStreaming = () => {
     void stopActiveInferenceRun?.();
@@ -600,7 +633,7 @@ export function createInferenceHandlers(ctx: InferenceCtx) {
     if (setShowAiTransition) setShowAiTransition(false);
   };
 
-  return { handleSendMessage, handleSendCanvasEdit, handleStopStreaming };
+  return { handleSendMessage, handleSendCanvasEdit, handleAskAside, handleStopStreaming };
 }
 
 // Editing a user message creates a new user branch and immediately starts a fresh AI run beneath it.

@@ -1,5 +1,5 @@
 ﻿import { Tooltip, TooltipContent, TooltipTrigger } from "@/shared/ui/tooltip";
-import { Archive, BookmarkPlus, Flag, Trash2, MoreHorizontal, Loader2, X } from "lucide-react";
+import { Archive, BookmarkPlus, CornerLeftUp, Flag, Trash2, MoreHorizontal, Loader2, X } from "lucide-react";
 import React from "react";
 import { useTranslation } from "react-i18next";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
@@ -19,6 +19,10 @@ const TAP_PULSE_TRANSITION: Transition = { duration: 0.36, ease: [0.34, 1.56, 0.
 // with a short fade-and-scale; reduced motion keeps only the fade.
 const PRIVATE_SWAP: Transition = { duration: 0.24, ease: [0.22, 1, 0.36, 1] };
 type ChatHeaderProps = {
+  /** Goes back to the conversation this one is nested under; given only for a nested one. */
+  onOpenParent?: () => void;
+  /** That conversation's title, when it is known. */
+  parentTitle?: string;
   /** Private mode can be switched here (a new chat, before its first message). */
   showPrivateToggle: boolean;
   isPrivateMode: boolean;
@@ -43,6 +47,8 @@ type ChatHeaderProps = {
 };
 
 export default function ChatHeader({
+  onOpenParent,
+  parentTitle,
   showPrivateToggle,
   isPrivateMode,
   onTogglePrivate,
@@ -65,6 +71,7 @@ export default function ChatHeader({
 
   const { t } = useTranslation(["chat", "common"]);
   const privateHint = t("header.privateHint");
+  const parentName = parentTitle || t("header.parent");
   const moreMenuPulse = useAnimationControls();
   const reduceMotion = useReducedMotion() ?? false;
   const [saving, setSaving] = React.useState(false);
@@ -107,6 +114,17 @@ export default function ChatHeader({
           aria-label={t("header.toggleSidebar")}
           className="inline-flex h-10 w-10 rounded-xl bg-transparent text-foreground transition-colors hover:bg-[hsl(var(--hover-surface))] hover:text-foreground active:bg-[hsl(var(--hover-surface-strong))] focus-visible:ring-2 focus-visible:ring-ring md:hidden [&_svg]:size-5"
         />
+        {onOpenParent && (
+          <button
+            type="button"
+            onClick={onOpenParent}
+            aria-label={t("header.backTo", { title: parentName })}
+            className="inline-flex h-10 min-w-0 max-w-[16rem] items-center gap-2 rounded-xl px-2.5 text-sm text-muted-foreground transition-colors hover:bg-[hsl(var(--hover-surface))] hover:text-foreground active:bg-[hsl(var(--hover-surface-strong))] focus-ring"
+          >
+            <CornerLeftUp className="h-4 w-4 shrink-0" aria-hidden />
+            <span className="truncate">{parentName}</span>
+          </button>
+        )}
         <div className="ml-auto flex items-center gap-0.5 md:gap-1">
           <AnimatePresence initial={false} mode="popLayout">
             {isPrivateMode && (

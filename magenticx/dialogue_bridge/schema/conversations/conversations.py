@@ -52,6 +52,8 @@ class ConversationSummary(BaseModel):
     agent: AgentPublic = Field(..., validation_alias="agent")
     forkedParentId: Optional[str] = Field(None, validation_alias="forked_parent_id")
     forkedMessageId: Optional[str] = Field(None, validation_alias="forked_message_id")
+    # The conversation it is nested under (`/btw`); None for a top-level one.
+    nestedParentId: str | None = Field(None, validation_alias="nested_parent_id")
     title: Optional[str] = Field(None, validation_alias="title")
     isPrivate: bool = Field(..., validation_alias="is_private")
     isArchived: bool = Field(False, validation_alias="is_archived")
@@ -82,6 +84,12 @@ class ConversationSummary(BaseModel):
         return bool(self.activeRunId)
 
 
+class SidebarConversation(ConversationSummary):
+    """A row of the sidebar's lists, with the conversations nested under it, oldest first."""
+
+    nested: list[ConversationSummary] = Field(default_factory=list)
+
+
 class ConversationDetail(BaseModel):
     """
     Conversation DTO with all the info of a conversation.
@@ -93,6 +101,8 @@ class ConversationDetail(BaseModel):
     agent: AgentPublic = Field(..., validation_alias="agent")
     forkedParentId: Optional[str] = Field(None, validation_alias="forked_parent_id")
     forkedMessageId: Optional[str] = Field(None, validation_alias="forked_message_id")
+    # The conversation it is nested under (`/btw`); None for a top-level one.
+    nestedParentId: str | None = Field(None, validation_alias="nested_parent_id")
     title: Optional[str] = Field(None, validation_alias="title")
     isPrivate: bool = Field(..., validation_alias="is_private")
     isArchived: bool = Field(False, validation_alias="is_archived")
@@ -179,14 +189,8 @@ class ConversationTitleGenerateIn(BaseModel):
     leafMessageId: str = Field(min_length=1, max_length=64)
 
 
-class SideQuestionIn(BaseModel):
-    """A ``/btw`` question about the branch ending at ``leafMessageId`` (it may be still being written)."""
-    leafMessageId: str = Field(min_length=1, max_length=64)
-    question: str = Field(min_length=1, max_length=4_000)
-
-
 class SideAnswerOut(BaseModel):
-    """The answer to a side question, in markdown: shown once, never stored."""
+    """The agents service's answer to a question about a conversation, in markdown."""
     answer: str = Field(min_length=1)
 
 

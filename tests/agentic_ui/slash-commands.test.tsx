@@ -160,7 +160,7 @@ describe("the actions", () => {
     conversationId: "c1", compaction: null, handleNewChat: vi.fn(), openProfilePanel: vi.fn(),
     openAgentMemory: vi.fn(), handleRenameConversation: vi.fn(), handleRetitleConversation: vi.fn(),
     branchLeafMessageId: "m9" as string | null, openFullConversationShareDialog: vi.fn(), exportConversationPdf: vi.fn(),
-    askSideQuestion: vi.fn(), notify: vi.fn(), ...overrides,
+    isNested: false, askAside: vi.fn(), notify: vi.fn(), ...overrides,
   });
 
   it("call what their buttons call, with the same guards", () => {
@@ -181,13 +181,17 @@ describe("the actions", () => {
   it("asks a /btw question about the branch on screen, and only with a question and a branch", () => {
     const c = ctx();
     createCommandActions(c)("btw", "what did you find?");
-    expect(c.askSideQuestion).toHaveBeenCalledWith("m9", "what did you find?");
+    expect(c.askAside).toHaveBeenCalledWith("m9", "what did you find?");
     createCommandActions(c)("btw", "");
     expect(c.notify).toHaveBeenCalledWith("Write your question", expect.stringContaining("/btw"));
     const empty = ctx({ branchLeafMessageId: null });
     createCommandActions(empty)("btw", "hi");
     expect(empty.notify).toHaveBeenCalledWith("Nothing to ask about yet", "Send a message first.");
-    expect(empty.askSideQuestion).not.toHaveBeenCalled();
+    expect(empty.askAside).not.toHaveBeenCalled();
+    const nested = ctx({ isNested: true });
+    createCommandActions(nested)("btw", "hi");
+    expect(nested.notify).toHaveBeenCalledWith("You are already on the side", "Just write your question here.");
+    expect(nested.askAside).not.toHaveBeenCalled();
   });
 
   it("asks for a message before retitling an empty branch", () => {

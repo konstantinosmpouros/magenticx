@@ -1,6 +1,6 @@
 ---
 name: btw
-description: Ask a quick question on the side, even while the agent works
+description: Ask on the side, in a conversation nested under this one, even while the agent works
 kind: action
 argument-hint: "[your question]"
 requires: []
