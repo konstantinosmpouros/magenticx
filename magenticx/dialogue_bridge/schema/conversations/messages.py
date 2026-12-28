@@ -53,6 +53,8 @@ class TaskNoticeOut(BaseModel):
     status: str
     duration_ms: Optional[int] = None
     text: Optional[str] = None
+    #: A conversation the agent started that finished (plan 57), not a task.
+    conversation_id: Optional[str] = None
 
 
 class MessageOut(BaseModel):

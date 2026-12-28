@@ -2,17 +2,23 @@
  * The talk between agents one step apart (plan 56), as the conversation shows
  * it: which tool steps leave the chain of thought to become rows of their own
  * (a message sent, a look into a session), and what a look found, read from
- * the tool's plain text. Pure; the rows are `message_parts/AgentTalk.tsx`.
+ * the tool's plain text. A conversation the agent started (plan 57) leaves it the
+ * same way. Pure; the rows are `message_parts/AgentTalk.tsx` and
+ * `message_parts/StartedConversationRow.tsx`.
  */
 import { asToolArgs, parseToolArgs } from "@/features/chat/lib/toolPresentation";
 import type {
   TaskNotice, TaskRefBlock, TimelineBlock, TimelineToolExecution, ThinkingBlock,
 } from "@/shared/lib/types";
 
+import { parseStartedConversation, START_CONVERSATION_TOOL } from "./conversationTools";
 import { stepFailed } from "./toolOutcome";
 
 export const MESSAGE_AGENT_TOOL = "message_agent";
 export const CHECK_SESSION_TOOL = "check_session";
+
+const startedBy = (item: TimelineToolExecution) =>
+  item.name === START_CONVERSATION_TOOL ? parseStartedConversation(item.result) : null;
 
 /**
  * A step that reads as a row: it went through. One still being written, waiting
@@ -21,7 +27,7 @@ export const CHECK_SESSION_TOOL = "check_session";
  */
 const isTalkStep = (item: ThinkingBlock["items"][number]): item is TimelineToolExecution =>
   item.kind === "tool" &&
-  (item.name === MESSAGE_AGENT_TOOL || item.name === CHECK_SESSION_TOOL) &&
+  (item.name === MESSAGE_AGENT_TOOL || item.name === CHECK_SESSION_TOOL || Boolean(startedBy(item))) &&
   item.state === "output-available" &&
   (!item.approval || item.approval.status === "approved") &&
   !stepFailed(item);
@@ -49,7 +55,11 @@ function splitThinking(block: ThinkingBlock): TimelineBlock[] {
     }
     close(item.startedAt);
     startedAt = item.endedAt;
-    parts.push({ kind: "agent_talk", id: `talk:${item.id}`, tool: item });
+    parts.push(
+      startedBy(item)
+        ? { kind: "started_conversation", id: `started:${item.id}`, tool: item }
+        : { kind: "agent_talk", id: `talk:${item.id}`, tool: item },
+    );
   }
   close(block.endedAt);
   splitBlocks.set(block, parts);
@@ -68,7 +78,7 @@ function withoutWords(block: TaskRefBlock): TaskRefBlock {
   return bare;
 }
 
-/** An answer's blocks with the talk between agents taken out of the thinking blocks, in place. */
+/** An answer's blocks with those rows taken out of the thinking blocks, in place. */
 export function withAgentTalk(blocks: readonly TimelineBlock[]): TimelineBlock[] {
   const written = new Set<unknown>();
   return blocks.flatMap((block): TimelineBlock[] => {

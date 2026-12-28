@@ -7,7 +7,8 @@
  *     plus the conversation channel's `task` frames (folded by `taskTree.ts`);
  *   - the conversation channel's `run_started` frames — every run of the
  *     conversation, whichever screen or part of the server started it — handed
- *     to `onRunStarted`, and its `queue` frames (the queued chip);
+ *     to `onRunStarted`, its `queue` frames (the queued chip) and its
+ *     `conversations` frames (the agent started or changed some of the user's);
  *   - one task socket per node that needs live events: the node open in the
  *     drill-down, and every task waiting on an approval (the approval card
  *     needs the interrupt the task's events carry).
@@ -31,6 +32,7 @@ import { toastError } from "@/shared/lib/toast";
 import type {
   AsyncTaskTreeState,
   ConversationChannelFrame,
+  ConversationSummary,
   InferenceRun,
   QueuedMessage,
   ToastFn,
@@ -55,6 +57,8 @@ type UseBackgroundTasksOptions = {
   conversationId: string | null;
   /** A run began in the conversation, this screen's own included. */
   onRunStarted: (run: InferenceRun, meta: { fromQueue: boolean }) => void;
+  /** The agent started a conversation (`run`: its run), or renamed, pinned or archived some. */
+  onConversationsChanged: (changed: ConversationSummary[], run: InferenceRun | null) => void;
   /** The channel opened, first or again: what was announced before it did not arrive. */
   onChannelOpen?: () => void;
   toast: ToastFn;
@@ -92,6 +96,7 @@ export function useBackgroundTasks({
   userId,
   conversationId,
   onRunStarted,
+  onConversationsChanged,
   onChannelOpen,
   toast,
 }: UseBackgroundTasksOptions): BackgroundTasks {
@@ -106,6 +111,7 @@ export function useBackgroundTasks({
   const queuedRef = useRef<QueuedMessage[]>([]);
   const [sentDecisions, setSentDecisions] = useState<ReadonlySet<string>>(() => new Set());
   const onRunStartedRef = useRef(onRunStarted);
+  const onConversationsChangedRef = useRef(onConversationsChanged);
   const onChannelOpenRef = useRef(onChannelOpen);
   const lastHydrateRef = useRef(0);
   // Re-reads the open conversation's tree (set by the channel effect).
@@ -113,8 +119,9 @@ export function useBackgroundTasks({
 
   useEffect(() => {
     onRunStartedRef.current = onRunStarted;
+    onConversationsChangedRef.current = onConversationsChanged;
     onChannelOpenRef.current = onChannelOpen;
-  }, [onChannelOpen, onRunStarted]);
+  }, [onChannelOpen, onConversationsChanged, onRunStarted]);
 
   const update = useCallback((fold: (state: AsyncTaskTreeState) => AsyncTaskTreeState) => {
     const next = fold(treeRef.current);
@@ -166,6 +173,10 @@ export function useBackgroundTasks({
       }
       if (frame.type === "queue") {
         setQueued(frame.queuedMessages);
+        return;
+      }
+      if (frame.type === "conversations") {
+        onConversationsChangedRef.current(frame.conversations, frame.run);
         return;
       }
       // run_started from the queue: the `queue` frame published just before it

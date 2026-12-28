@@ -48,6 +48,14 @@ _BESIDE = (
     "</side_conversation>"
 )
 
+_STARTED = (
+    "<started_conversation>\n"
+    "Everything above is another conversation of ours, given to you as background. There you started this separate "
+    "conversation, to do on its own what the next message asks. It goes on there without you: do not continue its "
+    "other work. When you finish here, your answer is given back there once, so make it complete on its own.\n"
+    "</started_conversation>"
+)
+
 
 @dataclass(frozen=True)
 class NestedPlace:
@@ -156,4 +164,4 @@ async def parent_history(
     history = with_interjections(branch, history, interjections, include_input_paths=include_input_paths)
     # An answer that failed or was stopped before its first word says nothing.
     said = [entry for entry in history if entry["content"] or entry["role"] == "user"]
-    return [*said, {"role": "user", "content": _BESIDE}]
+    return [*said, {"role": "user", "content": _STARTED if conversation.started_by_message_id else _BESIDE}]

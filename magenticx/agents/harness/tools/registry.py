@@ -20,6 +20,7 @@ user upload (``docs/development/tool-harness.md``).
 from __future__ import annotations
 
 from dataclasses import dataclass
+from functools import cached_property
 from typing import Any, Callable, Optional
 
 from harness.conversation_files import ConversationFiles
@@ -35,6 +36,19 @@ from harness.tools.canvas_comments import (
 )
 from harness.tools.canvas_suggestions import REVIEW_TOOL_NAME, build_review_suggestions_tool
 from harness.tools.charts import build_render_chart_tool
+from harness.tools.conversations import (
+    ARCHIVE_TOOL_NAME,
+    LIST_TOOL_NAME as LIST_CONVERSATIONS_TOOL_NAME,
+    PIN_TOOL_NAME,
+    RENAME_TOOL_NAME,
+    START_TOOL_NAME,
+    build_archive_conversations_tool,
+    build_list_conversations_tool,
+    build_pin_conversations_tool,
+    build_rename_conversations_tool,
+    build_start_conversation_tool,
+)
+from harness.tools.conversations.client import ConversationCaller
 from harness.tools.create_skill import build_create_skill_tool
 from harness.tools.forget import build_forget_tool
 from harness.tools.memory_search import build_memory_search_tool
@@ -82,6 +96,10 @@ class NativeToolContext:
     # agent sets it, so the builder's tools (``harness.tools.workflow_builder``,
     # which registers them) exist for no other run.
     workflow_build: Any = None
+    # The bridge lets this run's agent start conversations and tidy the user's
+    # (plan 57): a chat with them, not private, not a trial. It checks again on
+    # every call.
+    manage_conversations: bool = False
 
     @property
     def comments_available(self) -> bool:
@@ -90,6 +108,15 @@ class NativeToolContext:
             self.user_id and self.conversation_id and self.has_canvas_documents
             and self.comment_writes is not None and not self.async_task_id
         )
+
+    @cached_property
+    def conversation_caller(self) -> ConversationCaller | None:
+        """What the conversation tools call the bridge with; None where the run may not have them."""
+        if not (self.manage_conversations and self.interactive and self.conversation_id and self.run_id):
+            return None
+        if self.async_task_id:
+            return None
+        return ConversationCaller(user_id=self.user_id, conversation_id=self.conversation_id, run_id=self.run_id)
 
 
 @dataclass(frozen=True)
@@ -143,6 +170,12 @@ def register_native_tool(defn: NativeToolDef) -> NativeToolDef:
 #   review_suggestions     → the same gate, plus the run's conversation files
 #                            (it writes the document file as the agent's edit);
 #                            not gated, not counted against the comment budget.
+#   start_conversation, list_conversations, rename_conversations,
+#   pin_conversations, archive_conversations
+#                          → attached where the bridge says so
+#                            (``manage_conversations``) and the run is not a
+#                            background task; all but the list are changes, so
+#                            the approval mode decides whether they ask.
 
 register_native_tool(
     NativeToolDef(
@@ -326,6 +359,26 @@ register_native_tool(
         ),
     )
 )
+
+# The user's conversations (plan 57): start one, and list, rename, pin and
+# archive them. One gate for the five.
+for _name, _description, _build in (
+    (START_TOOL_NAME, "Start a conversation nested under this one, at work on its own.", build_start_conversation_tool),
+    (LIST_CONVERSATIONS_TOOL_NAME, "List the user's conversations: titles and dates, never what was said.",
+     build_list_conversations_tool),
+    (RENAME_TOOL_NAME, "Give some of the user's conversations new titles.", build_rename_conversations_tool),
+    (PIN_TOOL_NAME, "Pin or unpin some of the user's conversations.", build_pin_conversations_tool),
+    (ARCHIVE_TOOL_NAME, "Archive some of the user's conversations, or bring them back.",
+     build_archive_conversations_tool),
+):
+    register_native_tool(
+        NativeToolDef(
+            name=_name,
+            description=_description,
+            auto_attach=True,
+            builder=lambda ctx, build=_build: build(ctx.conversation_caller) if ctx.conversation_caller else None,
+        )
+    )
 
 
 # --- Public API -------------------------------------------------------------

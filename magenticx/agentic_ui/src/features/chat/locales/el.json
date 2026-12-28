@@ -411,7 +411,9 @@
       "searchPast": "Δεν ήταν δυνατή η αναζήτηση στις προηγούμενες συνομιλίες",
       "failed": "{{title}}: αποτυχία",
       "messageAgent": "Δεν ήταν δυνατή η αποστολή του μηνύματος",
-      "checkSession": "Δεν ήταν δυνατός ο έλεγχος του session"
+      "checkSession": "Δεν ήταν δυνατός ο έλεγχος του session",
+      "startConversation": "Δεν ήταν δυνατή η έναρξη της συνομιλίας",
+      "changeConversations": "Δεν ήταν δυνατή η αλλαγή των συνομιλιών"
     },
     "timedOut": "έληξε ο χρόνος",
     "phrase": {
@@ -1120,7 +1122,13 @@
     "subagent": "Υποπράκτορας",
     "open": "Άνοιγμα {{title}}",
     "delegatedTo": "Ανατέθηκε σε {{title}}",
-    "thoughtFor": "σκέφτηκε για {{duration}}"
+    "thoughtFor": "σκέφτηκε για {{duration}}",
+    "waitingAnswer": "Αναμονή για την απάντησή σας...",
+    "waitingApproval": "Αναμονή για έγκριση...",
+    "asked_one": "Σας έκανε μια ερώτηση",
+    "asked_other": "Σας έκανε {{count}} ερωτήσεις",
+    "thoughtForTitle": "Σκέφτηκε για {{duration}}",
+    "reasoning": "Συλλογισμός"
   },
   "parts": {
     "attachedFiles": "Συνημμένα αρχεία",
@@ -1526,6 +1534,44 @@
     "chart_other": "σχεδίασε {{count}} γραφήματα",
     "tools_one": "χρησιμοποίησε {{count}} εργαλείο",
     "tools_other": "χρησιμοποίησε {{count}} εργαλεία",
-    "named": "χρησιμοποίησε {{names}}"
+    "named": "χρησιμοποίησε {{names}}",
+    "conversation_one": "ξεκίνησε {{count}} συνομιλία",
+    "conversation_other": "ξεκίνησε {{count}} συνομιλίες",
+    "tidy_one": "τακτοποίησε {{count}} συνομιλία",
+    "tidy_other": "τακτοποίησε {{count}} συνομιλίες"
+  },
+  "conversationTools": {
+    "start": "Νέα συνομιλία",
+    "opensUnder": "Ανοίγει κάτω από αυτήν",
+    "list": "Ματιά στις συνομιλίες σας",
+    "listArchived": "Ματιά στις αρχειοθετημένες συνομιλίες σας",
+    "listFor": "Αναζήτηση στις συνομιλίες σας για",
+    "quoted": "«{{title}}»",
+    "skipped": "Έμειναν όπως ήταν",
+    "doneOf": "{{done}} από {{total}}",
+    "status": {
+      "working": "Σε εξέλιξη",
+      "waiting": "Σας περιμένει",
+      "finished": "Ολοκληρώθηκε"
+    },
+    "one": {
+      "rename": "Αλλαγή τίτλου",
+      "pin": "Καρφίτσωμα",
+      "unpin": "Ξεκαρφίτσωμα",
+      "archive": "Αρχειοθέτηση",
+      "unarchive": "Επαναφορά από το αρχείο"
+    },
+    "many": {
+      "rename_one": "Αλλαγή τίτλου σε {{count}} συνομιλία",
+      "rename_other": "Αλλαγή τίτλου σε {{count}} συνομιλίες",
+      "pin_one": "Καρφίτσωμα {{count}} συνομιλίας",
+      "pin_other": "Καρφίτσωμα {{count}} συνομιλιών",
+      "unpin_one": "Ξεκαρφίτσωμα {{count}} συνομιλίας",
+      "unpin_other": "Ξεκαρφίτσωμα {{count}} συνομιλιών",
+      "archive_one": "Αρχειοθέτηση {{count}} συνομιλίας",
+      "archive_other": "Αρχειοθέτηση {{count}} συνομιλιών",
+      "unarchive_one": "Επαναφορά {{count}} συνομιλίας από το αρχείο",
+      "unarchive_other": "Επαναφορά {{count}} συνομιλιών από το αρχείο"
+    }
   }
 }

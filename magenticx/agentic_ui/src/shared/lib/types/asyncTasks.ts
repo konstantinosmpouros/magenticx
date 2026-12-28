@@ -6,6 +6,7 @@
 // a run's timeline.
 // ------------------------------------------------------
 import type { AsyncTask, AsyncTaskFrameEvent, AsyncTaskStatus, QueuedMessage } from "../schemas";
+import type { ConversationSummary } from "./conversations";
 import type { InferenceRun } from "./inference";
 import type { RunTimeline } from "./timeline";
 
@@ -27,7 +28,9 @@ export type {
 export type ConversationChannelFrame =
   | { type: "task"; event: AsyncTaskFrameEvent; task: AsyncTask }
   | { type: "run_started"; run: InferenceRun; fromQueue: boolean }
-  | { type: "queue"; queuedMessages: QueuedMessage[] };
+  | { type: "queue"; queuedMessages: QueuedMessage[] }
+  /** The agent started a conversation (`run`: its run), or renamed, pinned or archived some. */
+  | { type: "conversations"; conversations: ConversationSummary[]; run: InferenceRun | null };
 
 /**
  * One node's live view, fed by its own socket while it is open (drill-down)

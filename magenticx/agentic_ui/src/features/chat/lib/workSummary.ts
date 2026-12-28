@@ -9,13 +9,14 @@ import { i18n } from "@/shared/lib/i18n";
 import { isKnownTool } from "@/shared/lib/consts";
 import type { ThinkingBlockItem, TimelineBlock, TimelineToolExecution } from "@/shared/lib/types";
 
+import { isConversationChange, parseConversationChange } from "./conversationTools";
 import type { McpToolOriginOf } from "./mcpToolDirectory";
 import { stepFailed } from "./toolOutcome";
 import { asToolArgs, humaniseName, parseToolArgs, type ToolArgs } from "./toolPresentation";
 
 type WorkKind =
   | "read" | "write" | "edit" | "searchFiles" | "run" | "searchWeb"
-  | "start" | "message" | "look" | "remember" | "chart" | "tools" | "named";
+  | "start" | "conversation" | "tidy" | "message" | "look" | "remember" | "chart" | "tools" | "named";
 
 /**
  * How each of our tools counts. `by`: the argument that says what it was done
@@ -33,6 +34,7 @@ const TOOL_KINDS: Record<string, { kind: WorkKind; by?: string }> = {
   web_search: { kind: "searchWeb" },
   start_async_task: { kind: "start" },
   task: { kind: "start" },
+  start_conversation: { kind: "conversation" },
   message_agent: { kind: "message", by: "to" },
   update_async_task: { kind: "message", by: "task_id" },
   check_session: { kind: "look", by: "task_id" },
@@ -42,7 +44,7 @@ const TOOL_KINDS: Record<string, { kind: WorkKind; by?: string }> = {
 };
 
 /** The agent's own bookkeeping, and what already stands in the conversation itself (a question, a file shown). */
-const NOT_COUNTED = new Set(["write_todos", "list_async_tasks", "ask_user", "present_artifact"]);
+const NOT_COUNTED = new Set(["write_todos", "list_async_tasks", "list_conversations", "ask_user", "present_artifact"]);
 
 /** What was touched, by kind; a kind keeps the place it first came up at. */
 type Tally = Map<WorkKind, Set<string>>;
@@ -60,6 +62,11 @@ export const stepDone = (item: ThinkingBlockItem): item is TimelineToolExecution
 
 function countTool(tally: Tally, item: TimelineToolExecution, originOf?: McpToolOriginOf | null) {
   if (NOT_COUNTED.has(item.name)) return;
+  if (isConversationChange(item.name)) {
+    // One renamed, then pinned, is one conversation tidied.
+    parseConversationChange(item.result)?.done.forEach((row) => add(tally, "tidy", row.id));
+    return;
+  }
   const known = TOOL_KINDS[item.name];
   if (known) {
     const args: ToolArgs | null = known.by ? asToolArgs(parseToolArgs(item.argsText)) : null;

@@ -20,6 +20,7 @@ import type {
   WorkflowBuildBlock,
   ResearchBlock,
   RunTimeline,
+  StartedConversationBlock,
 } from "@/shared/lib/types";
 import { ArtifactCard } from "./ArtifactCard";
 import { CompactionMarker } from "./ConversationMarkers";
@@ -27,6 +28,7 @@ import { ContentBlockView } from "./Content";
 import { CoTBlock } from "./CoTBlock";
 import { SubagentTreeCard } from "./SubagentTreeCard";
 import { AgentMessageRow, AgentTalkRow } from "./AgentTalk";
+import { StartedConversationRow } from "./StartedConversationRow";
 import { TaskRefBlockView } from "./TaskRefBlockView";
 import { TaskSettledMarker } from "./TaskSettledMarker";
 import { UserInterjectionBlockView } from "./UserInterjectionBlockView";
@@ -148,6 +150,7 @@ export const BLOCK_REGISTRY: Record<
   // The talk between agents (plan 56): what this one read, wrote and looked into.
   agent_message: (block, ctx) => <AgentMessageRow block={block as AgentMessageBlock} ownerTaskId={ctx.ownerTaskId} />,
   agent_talk: (block, ctx) => <AgentTalkRow tool={(block as AgentTalkBlock).tool} ownerTaskId={ctx.ownerTaskId} />,
+  started_conversation: (block) => <StartedConversationRow tool={(block as StartedConversationBlock).tool} />,
   // The message that made a finished task go on: from the agent that started it.
   task_input: (block, ctx) => (
     <AgentMessageRow

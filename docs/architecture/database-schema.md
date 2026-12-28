@@ -41,6 +41,7 @@ erDiagram
     conversations }o--o| conversations : "forked_parent_id"
     conversations }o--o| conversations : "nested_parent_id"
     messages }o--o| conversations : "nested_message_id"
+    messages }o--o| conversations : "started_by_message_id"
     attachments ||--o| blobs : "stored in"
 
     users {
@@ -474,6 +475,8 @@ The top-level container for a message thread. A conversation belongs to one user
 | `forked_message_id` | `String` | Yes | `NULL` | FK → `messages.id` SET NULL, INDEXED — origin message when forked |
 | `nested_parent_id` | `String` | Yes | `NULL` | FK → `conversations.id` CASCADE, INDEXED — the conversation this one is nested under (`/btw`); one level. Migration `0095`. See [conversation-management § Nested conversations](../flows/conversation-management.md#nested-conversations) |
 | `nested_message_id` | `String` | Yes | `NULL` | FK → `messages.id` SET NULL, INDEXED — the parent's message it was opened at: the agent knows the parent up to there. Migration `0095` |
+| `started_by_message_id` | `String` | Yes | `NULL` | FK → `messages.id` SET NULL, INDEXED — the answer whose agent started this conversation (`start_conversation`, plan 57). Migration `0098`. See [conversation-management § A conversation the agent starts](../flows/conversation-management.md#a-conversation-the-agent-starts) |
+| `start_result_at` | `DateTime` | Yes | `NULL` | When its result went back to that agent; it goes back once. Migration `0098` |
 | `active_assistant_message_id` | `String` | Yes | `NULL` | FK → `messages.id` SET NULL, INDEXED — points at the AI message that is currently being streamed; `post_update=True` to avoid the circular insert ordering with `messages` |
 | `agent_name` | `String` | Yes | `NULL` | Denormalized agent name at conversation creation time (survives agent renames) |
 | `title` | `String` | Yes | `NULL` | Auto-generated or user-set title; max 200 characters |
@@ -1364,6 +1367,7 @@ One "delete my account" request (plan 32): the purge's state machine **and** the
 | `conversations.forked_message_id` | `messages.id` | SET NULL |
 | `conversations.nested_parent_id` | `conversations.id` | CASCADE |
 | `conversations.nested_message_id` | `messages.id` | SET NULL |
+| `conversations.started_by_message_id` | `messages.id` | SET NULL |
 | `conversations.active_assistant_message_id` | `messages.id` | SET NULL |
 | `messages.conversation_id` | `conversations.id` | CASCADE |
 | `messages.parent_message_id` | `messages.id` | SET NULL |

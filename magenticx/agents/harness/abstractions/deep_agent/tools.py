@@ -92,6 +92,9 @@ class ToolsMixin:
           the run's conversation files: it accepts (writes the document file
           as the agent's edit) or rejects the user's pending suggestion set,
           only when the user asks. Not counted against ``comment_writes``.
+        * the conversation tools (plan 57: start one, list, rename, pin,
+          archive) need ``manage_conversations`` in the context, which the
+          bridge sends only for a chat where the agent may act on them.
         """
         ctx = self.context or {}
         user_id = ctx.get("user_id")
@@ -117,6 +120,7 @@ class ToolsMixin:
                 async_task_id=self.async_task_id,
                 has_canvas_documents=self.has_canvas_documents,
                 comment_writes=self.comment_writes,
+                manage_conversations=ctx.get("manage_conversations") is True,
             )
         )
 

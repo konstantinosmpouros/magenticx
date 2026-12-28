@@ -7,7 +7,8 @@ call them. They back the agent's read-only ``/conversation/input/`` folder
 (plan 36): the uploads stay here, and the agent reads them on demand — only
 those on the branch of the message the run answers (``message_id``). And the
 steering claim (SSE plan, phase 5): a run takes the message the user sent
-while it worked.
+while it worked. And what an agent does with its user's conversations (plan 57):
+start one, list, rename, pin and archive them.
 """
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -15,8 +16,22 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from core.database import get_db
 from core.logging import get_logger, set_context
 from core.security.internal_trust import require_internal_caller
-from schema import InputFilesOut, InterjectionClaimIn, InterjectionsOut
+from schema import (
+    AgentConversationsIn,
+    AgentConversationsOut,
+    ConversationsChangeIn,
+    ConversationsChangeOut,
+    ConversationSummary,
+    InputFilesOut,
+    InterjectionClaimIn,
+    InterjectionsOut,
+    StartConversationIn,
+    StartedConversationOut,
+)
+from engine.inference.channel import publish_conversations
+from engine.inference.started_conversations import start_conversation
 from engine.inference.steering import claim_interjection
+from engine.conversations.manage import calling_run, change_for_agent, list_for_agent
 from engine.conversations.inputs import (
     conversation_is_owned,
     list_input_files,
@@ -82,3 +97,55 @@ async def claimInterjection(
     if not claimed:
         return Response(status_code=status.HTTP_204_NO_CONTENT)
     return InterjectionsOut(messages=claimed)
+
+
+@router.post(
+    "/{conversation_id}/start",
+    response_model=StartedConversationOut,
+    status_code=status.HTTP_201_CREATED,
+    summary="Internal: the agent starts a conversation nested under the one it answers in",
+)
+async def startConversationForAgent(
+    conversation_id: str,
+    body: StartConversationIn,
+    db: AsyncSession = Depends(get_db),
+) -> StartedConversationOut:
+    set_context(user_id=body.user_id, conversation_id=conversation_id)
+    return await start_conversation(db, conversation_id, body)
+
+
+@router.post(
+    "/{conversation_id}/list",
+    response_model=AgentConversationsOut,
+    summary="Internal: the agent lists its user's conversations (titles and dates, never content)",
+)
+async def listConversationsForAgent(
+    conversation_id: str,
+    body: AgentConversationsIn,
+    db: AsyncSession = Depends(get_db),
+) -> AgentConversationsOut:
+    set_context(user_id=body.user_id, conversation_id=conversation_id)
+    await calling_run(db, body.user_id, conversation_id, body.run_id)
+    return await list_for_agent(
+        db, body.user_id, conversation_id, words=body.words, archived=body.archived, page=body.page
+    )
+
+
+@router.post(
+    "/{conversation_id}/change",
+    response_model=ConversationsChangeOut,
+    summary="Internal: the agent renames, pins or archives some of its user's conversations",
+)
+async def changeConversationsForAgent(
+    conversation_id: str,
+    body: ConversationsChangeIn,
+    db: AsyncSession = Depends(get_db),
+) -> ConversationsChangeOut:
+    set_context(user_id=body.user_id, conversation_id=conversation_id)
+    await calling_run(db, body.user_id, conversation_id, body.run_id)
+    outcome, rows = await change_for_agent(db, body.user_id, conversation_id, body)
+    logger.info("conversations_changed_by_agent", "An agent changed its user's conversations",
+                action=body.action, changed=len(outcome.done), skipped=len(outcome.skipped))
+    if rows:
+        await publish_conversations(conversation_id, [ConversationSummary.model_validate(row) for row in rows])
+    return outcome

@@ -1,5 +1,7 @@
 import {
   Activity,
+  Archive,
+  ArchiveRestore,
   BookOpen,
   Bot,
   Boxes,
@@ -20,8 +22,11 @@ import {
   MessageSquarePlus,
   MessageSquareReply,
   MessagesSquare,
+  MessageSquareText,
   NotebookPen,
   Pencil,
+  Pin,
+  PinOff,
   Presentation,
   ScanSearch,
   Search,
@@ -90,6 +95,15 @@ export const TOOL_PRESENTATION = {
   task: { icon: Bot },
   update_async_task: { icon: Bot },
   check_async_task: { icon: Activity },
+  // The user's own conversations (plan 57): start one, or tidy them.
+  start_conversation: { icon: MessageSquarePlus },
+  list_conversations: { icon: MessageSquareText },
+  rename_conversations: { icon: Pencil },
+  pin_conversations: { icon: Pin, iconFor: (args) => (args?.pinned === false ? PinOff : Pin) },
+  archive_conversations: {
+    icon: Archive,
+    iconFor: (args) => (args?.archived === false ? ArchiveRestore : Archive),
+  },
   // Canvas comments (plan 44 v2): the one read, a reply under a thread, a new thread.
   list_comments: { icon: MessagesSquare },
   reply_to_comment: { icon: MessageSquareReply },

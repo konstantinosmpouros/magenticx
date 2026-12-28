@@ -65,7 +65,7 @@ import {
   useUISnapshotPersistence,
 } from "@/features/auth/hooks/useSessionEffects";
 import { useActiveRunBranchSnap } from "@/features/chat/hooks/useActiveRunBranchSnap";
-import { rereadSidebar, useScreenSync } from "@/features/chat/hooks/useScreenSync";
+import { mergeChangedConversations, rereadSidebar, useScreenSync } from "@/features/chat/hooks/useScreenSync";
 import { useTaskBusySidebar } from "@/features/chat/hooks/useTaskBusySidebar";
 import { useConversationSources } from "@/features/chat/hooks/useConversationSources";
 import { useComposerCommandModes } from "@/features/chat/hooks/useComposerCommandModes";
@@ -374,6 +374,7 @@ export function useChatWorkspace({
     beginRun: beginInferenceRun,
     beginOrQueueRun,
     startSettled,
+    followRun,
     stopRun: stopInferenceRun,
     resumeRun: resumeInferenceRunHandler,
     isDecisionInFlight,
@@ -410,11 +411,30 @@ export function useChatWorkspace({
     [readConversationAgain, startSettled],
   );
 
+  /** The agent started a conversation, or renamed, pinned or archived some: the sidebar and the open title follow. */
+  const handleConversationsChanged = useCallback(
+    (changed: ConversationSummary[], run: InferenceRun | null) => {
+      if (!userId) return;
+      const rows = mergeChangedConversations(useWorkspaceStore.getState().conversations, changed);
+      setConversations(rows);
+      const here = new Set(rows.map((row) => row.id));
+      if (changed.some((row) => !row.isArchived && !here.has(row.id))) void rereadSidebar(userId, setConversations);
+      for (const row of changed) forgetConversationDetail(queryClient, userId, row.id);
+      setCurrentConversation((open) => {
+        const mine = open && changed.find((row) => row.id === open.id);
+        return mine ? { ...open, title: mine.title, isPinned: mine.isPinned, pinnedAt: mine.pinnedAt } : open;
+      });
+      if (run) followRun(run);
+    },
+    [followRun, queryClient, setConversations, setCurrentConversation, userId],
+  );
+
   // The background task tree and the composer queue of the open conversation.
   const backgroundTasks = useBackgroundTasks({
     userId,
     conversationId: storedConversationId,
     onRunStarted: handleRunStarted,
+    onConversationsChanged: handleConversationsChanged,
     onChannelOpen: () => readConversationAgain(false),
     toast: toastWrapper,
   });

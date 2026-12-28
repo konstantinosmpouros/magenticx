@@ -14,6 +14,13 @@ import { partialToolArgs } from "@/shared/lib/partialToolArgs";
 import type { TimelineToolExecution } from "@/shared/lib/types";
 
 import {
+  ARCHIVE_CONVERSATIONS_TOOL,
+  conversationToolError,
+  PIN_CONVERSATIONS_TOOL,
+  RENAME_CONVERSATIONS_TOOL,
+  START_CONVERSATION_TOOL,
+} from "./conversationTools";
+import {
   basename,
   humaniseName,
   isCommentTool,
@@ -80,6 +87,11 @@ export function failureText(tool: TimelineToolExecution): string | null {
   if (tool.state === "output-error") return result || i18n.t("chat:toolOutcome.itFailed");
   if (tool.state !== "output-available") return null;
   switch (tool.name) {
+    case START_CONVERSATION_TOOL:
+    case RENAME_CONVERSATIONS_TOOL:
+    case PIN_CONVERSATIONS_TOOL:
+    case ARCHIVE_CONVERSATIONS_TOOL:
+      return conversationToolError(result);
     case "write_file":
     case "edit_file":
     case "remember":
@@ -198,6 +210,12 @@ export function failureLead(tool: TimelineToolExecution, args: ToolArgs | null, 
       return i18n.t("chat:toolOutcome.lead.startSubagent", {
         name: subagentName(str(args, "subagent_type") || "sub-agent"),
       });
+    case START_CONVERSATION_TOOL:
+      return i18n.t("chat:toolOutcome.lead.startConversation");
+    case RENAME_CONVERSATIONS_TOOL:
+    case PIN_CONVERSATIONS_TOOL:
+    case ARCHIVE_CONVERSATIONS_TOOL:
+      return i18n.t("chat:toolOutcome.lead.changeConversations");
     case "message_agent":
       return i18n.t("chat:toolOutcome.lead.messageAgent");
     case "check_session":

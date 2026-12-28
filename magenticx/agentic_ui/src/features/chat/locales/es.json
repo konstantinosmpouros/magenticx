@@ -418,7 +418,9 @@
       "searchPast": "No se ha podido buscar en chats anteriores",
       "failed": "{{title}} ha fallado",
       "messageAgent": "No se ha podido enviar el mensaje",
-      "checkSession": "No se ha podido consultar la sesión"
+      "checkSession": "No se ha podido consultar la sesión",
+      "startConversation": "No se ha podido iniciar la conversación",
+      "changeConversations": "No se han podido cambiar las conversaciones"
     },
     "timedOut": "se ha agotado el tiempo",
     "phrase": {
@@ -1156,7 +1158,14 @@
     "subagent": "Subagente",
     "open": "Abrir {{title}}",
     "delegatedTo": "Delegado a {{title}}",
-    "thoughtFor": "ha pensado durante {{duration}}"
+    "thoughtFor": "ha pensado durante {{duration}}",
+    "waitingAnswer": "Esperando tu respuesta...",
+    "waitingApproval": "Esperando aprobación...",
+    "asked_one": "Te ha hecho una pregunta",
+    "asked_many": "Te ha hecho {{count}} preguntas",
+    "asked_other": "Te ha hecho {{count}} preguntas",
+    "thoughtForTitle": "Ha pensado durante {{duration}}",
+    "reasoning": "Razonamiento"
   },
   "parts": {
     "attachedFiles": "Archivos adjuntos",
@@ -1588,6 +1597,51 @@
     "tools_one": "usó {{count}} herramienta",
     "tools_many": "usó {{count}} herramientas",
     "tools_other": "usó {{count}} herramientas",
-    "named": "usó {{names}}"
+    "named": "usó {{names}}",
+    "conversation_one": "inició {{count}} conversación",
+    "conversation_many": "inició {{count}} conversaciones",
+    "conversation_other": "inició {{count}} conversaciones",
+    "tidy_one": "ordenó {{count}} conversación",
+    "tidy_many": "ordenó {{count}} conversaciones",
+    "tidy_other": "ordenó {{count}} conversaciones"
+  },
+  "conversationTools": {
+    "start": "Nueva conversación",
+    "opensUnder": "Se abre debajo de esta",
+    "list": "Ver tus conversaciones",
+    "listArchived": "Ver tus conversaciones archivadas",
+    "listFor": "Buscar en tus conversaciones",
+    "quoted": "«{{title}}»",
+    "skipped": "Sin cambios",
+    "doneOf": "{{done}} de {{total}}",
+    "status": {
+      "working": "En curso",
+      "waiting": "Te espera",
+      "finished": "Terminada"
+    },
+    "one": {
+      "rename": "Cambiar el título de",
+      "pin": "Fijar",
+      "unpin": "Dejar de fijar",
+      "archive": "Archivar",
+      "unarchive": "Sacar del archivo"
+    },
+    "many": {
+      "rename_one": "Cambiar el título de {{count}} conversación",
+      "rename_many": "Cambiar el título de {{count}} conversaciones",
+      "rename_other": "Cambiar el título de {{count}} conversaciones",
+      "pin_one": "Fijar {{count}} conversación",
+      "pin_many": "Fijar {{count}} conversaciones",
+      "pin_other": "Fijar {{count}} conversaciones",
+      "unpin_one": "Dejar de fijar {{count}} conversación",
+      "unpin_many": "Dejar de fijar {{count}} conversaciones",
+      "unpin_other": "Dejar de fijar {{count}} conversaciones",
+      "archive_one": "Archivar {{count}} conversación",
+      "archive_many": "Archivar {{count}} conversaciones",
+      "archive_other": "Archivar {{count}} conversaciones",
+      "unarchive_one": "Sacar {{count}} conversación del archivo",
+      "unarchive_many": "Sacar {{count}} conversaciones del archivo",
+      "unarchive_other": "Sacar {{count}} conversaciones del archivo"
+    }
   }
 }

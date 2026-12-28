@@ -378,10 +378,11 @@ export function ApprovalCard({
           <div className="grid grid-cols-2 gap-2 border-t border-border/60 p-2.5 [@container(min-width:30rem)]:hidden">{singleButtons}</div>
         )
       ) : (
-        <div className="flex min-h-[52px] items-center gap-2 border-t border-border/60 px-2.5 py-2 [@container(min-width:30rem)]:px-3">
+        // Wraps: in a language with long words the buttons of a narrow card go under the count.
+        <div className="flex min-h-[52px] flex-wrap items-center justify-end gap-2 border-t border-border/60 px-2.5 py-2 [@container(min-width:30rem)]:px-3">
           {/* Where the batch stands: one dot per action, in its order. */}
-          <div className="flex min-w-0 flex-1 items-center gap-2.5 pl-1.5">
-            <span aria-hidden className="flex items-center gap-1">
+          <div className="flex min-w-fit flex-1 items-center gap-2.5 pl-1.5">
+            <span aria-hidden className="flex shrink-0 items-center gap-1">
               {decisions.map((d, i) => (
                 <span
                   key={i}

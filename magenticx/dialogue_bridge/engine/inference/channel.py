@@ -3,8 +3,9 @@
 What every screen that has a conversation open must learn, whichever of them
 (or the server) caused it: background-task frames (``{"type": "task", ...}``),
 every run that starts (``run_started`` — a message, edit or retry sent from any
-of the user's devices, a wake-up, a queued send, a scheduled fire) and the
-composer queue's state (``queue``). The conversation's SSE
+of the user's devices, a wake-up, a queued send, a scheduled fire), the
+composer queue's state (``queue``) and the conversations its agent started or
+changed (``conversations``). The conversation's SSE
 stream (``router/inference/tasks.py``) tails it.
 
 **Why a stream, not pub/sub.** A socket that drops for a moment reconnects with
@@ -30,7 +31,16 @@ from redis.exceptions import RedisError
 from core.cache import LazyRedisStreams
 from core.logging import get_logger
 from core.settings import settings
-from schema import InferenceRunOut, QueuedMessageOut, QueueFrame, RunStartedFrame, TaskFrame, TaskOut
+from schema import (
+    ConversationsFrame,
+    ConversationSummary,
+    InferenceRunOut,
+    QueuedMessageOut,
+    QueueFrame,
+    RunStartedFrame,
+    TaskFrame,
+    TaskOut,
+)
 
 logger = get_logger(__name__)
 
@@ -128,6 +138,14 @@ async def publish_run_started(run: InferenceRunOut, *, from_queue: bool = False)
 async def publish_queue(conversation_id: str, queued: list[QueuedMessageOut]) -> None:
     """The composer queue's new state: every queued message, oldest first (``[]`` = none)."""
     frame = QueueFrame(queued_messages=queued).model_dump(mode="json")
+    await conversation_channel.publish(conversation_id, frame)
+
+
+async def publish_conversations(
+    conversation_id: str, changed: list[ConversationSummary], run: InferenceRunOut | None = None
+) -> None:
+    """The agent of ``conversation_id`` started a conversation (``run``: its answer) or changed some."""
+    frame = ConversationsFrame(conversations=changed, run=run).model_dump(mode="json", exclude_none=True)
     await conversation_channel.publish(conversation_id, frame)
 
 

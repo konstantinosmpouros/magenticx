@@ -5,6 +5,16 @@ import { i18n } from "@/shared/lib/i18n";
 import { isKnownTool, toolLabel } from "@/shared/lib/consts";
 import type { SubagentRunStatus } from "@/shared/lib/types";
 
+import {
+  ARCHIVE_CONVERSATIONS_TOOL,
+  conversationToolTitle,
+  LIST_CONVERSATIONS_TOOL,
+  parseConversationChange,
+  parseConversationList,
+  PIN_CONVERSATIONS_TOOL,
+  RENAME_CONVERSATIONS_TOOL,
+  START_CONVERSATION_TOOL,
+} from "./conversationTools";
 import { mcpMeta, mcpToolTitle } from "./mcpToolPresentation";
 
 /**
@@ -63,7 +73,19 @@ export const isMcpTool = (name: string, serverId?: string): boolean =>
 // Titles
 // ---------------------------------------------------------------------------
 
+/** The tools for the user's conversations, each titled as its approval card asks it. */
+const CONVERSATION_TITLES = Object.fromEntries(
+  [
+    START_CONVERSATION_TOOL,
+    LIST_CONVERSATIONS_TOOL,
+    RENAME_CONVERSATIONS_TOOL,
+    PIN_CONVERSATIONS_TOOL,
+    ARCHIVE_CONVERSATIONS_TOOL,
+  ].map((name) => [name, (args: ToolArgs | null) => conversationToolTitle(name, args)]),
+);
+
 const TITLES: Record<string, (args: ToolArgs | null) => string | null> = {
+  ...CONVERSATION_TITLES,
   read_file: (a) =>
     str(a, "file_path") ? i18n.t("chat:toolTitle.read", { name: basename(str(a, "file_path")) }) : null,
   ls: (a) => i18n.t("chat:toolTitle.list", { name: displayDir(str(a, "path") || "/") }),
@@ -671,6 +693,19 @@ export const toolMeta = (
     case "search_past_conversations": {
       const hits = parsePastChats(result);
       return hits ? i18n.t("chat:toolMeta.matches", { count: hits.length }) : undefined;
+    }
+    case LIST_CONVERSATIONS_TOOL: {
+      const list = parseConversationList(result);
+      return list ? i18n.t("chat:toolMeta.items", { count: list.total }) : undefined;
+    }
+    // Said only when some were left alone: the title already counts them all.
+    case RENAME_CONVERSATIONS_TOOL:
+    case PIN_CONVERSATIONS_TOOL:
+    case ARCHIVE_CONVERSATIONS_TOOL: {
+      const change = parseConversationChange(result);
+      return change?.skipped.length
+        ? i18n.t("chat:conversationTools.doneOf", { done: change.done.length, total: change.done.length + change.skipped.length })
+        : undefined;
     }
     // The task's status shows once, as the icon beside its name.
     case "check_async_task":

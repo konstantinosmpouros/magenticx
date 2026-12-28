@@ -27,6 +27,7 @@ from engine.agents.model_availability import RunModels
 from engine.agents.trial_drafts import TrialAgent, TrialDraft, overlay_approvals, overlay_tools
 # The module, not the name: it loads the run manager, which loads this module.
 import engine.conversations.nested as nested
+from engine.conversations.manage import may_manage_conversations
 from engine.documents.canvas_edit import canvas_edit_context
 from engine.inference.effort import effort_context
 from engine.inference.history import (
@@ -281,6 +282,8 @@ async def build_request_config(
             # scheduled task's run has nobody to resume a pause,
             # so its agent never gets `ask_user`.
             "interactive": run_is_interactive(run),
+            # The agent may start conversations and tidy the user's (plan 57).
+            **({"manage_conversations": True} if may_manage_conversations(run, conversation, agent) else {}),
             # Which tool calls ask first (plan 39); the agent prefers
             # the live value in Redis, this is its fallback.
             "approval_mode": approval_mode,

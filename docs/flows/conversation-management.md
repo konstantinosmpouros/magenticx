@@ -319,6 +319,37 @@ A conversation can have others nested under it. `/btw <question>` ([slash-comman
 - **Lists.** `GET /{user_id}` and `/pinned` return only top-level conversations, each with `nested` (oldest first, archived ones left out, outside the page's size). Summary and detail carry `nestedParentId`.
 - **UI.** `transformSidebarRows` flattens a page: the store holds one flat list, so every update reaches a nested row like any other, and only the sidebar groups them (`nestedParentId`): under the parent, indented, on a curved line (`NestedLine` in `ConversationRow`). The chevron after the parent's title folds them (remembered per browser, `sidebarStorage.ts`); opening one unfolds its parent. In a nested conversation the header has a button with the parent's title that goes back to it.
 
+### A conversation the agent starts
+
+An agent with `start_conversation(title, message)` opens a conversation nested under the one it is in, by the same rules as `/btw`: it knows what was said up to there, and it is the user's own to open, stop and write in. `engine/inference/started_conversations.py` owns it.
+
+```mermaid
+sequenceDiagram
+    participant A as agent
+    participant BR as bridge
+    participant UI as agentic_ui
+    A->>UI: approval card (by the approval mode)
+    UI-->>A: Allow
+    A->>BR: POST /v1/internal/conversations/{id}/start
+    BR->>BR: nested conversation + its first run
+    BR-->>UI: conversations frame {row, run}
+    BR-->>A: started, and its answer goes on
+    Note over BR: the new conversation comes to rest
+    BR->>BR: notice row on the branch that started it, once
+    BR->>A: wake-up with the result
+```
+
+- **Where.** Under the conversation it was started from. From a nested one it goes beside it, under the same parent, since there is one level.
+- **Limits.** 3 for each message of the user, the answer's wake-ups included, in every approval mode. A conversation an agent opened cannot open more until the user writes in it.
+- **The result.** When it is at rest (no answer running, nothing queued, no background task) its newest answer goes back once, as a `task_notification` row whose `task_notice` carries `conversation_id`, and wakes the first agent ([async-subagents](async-subagents.md)). `start_result_at` marks it sent. While the first conversation is busy it waits; the reconcile loop also looks for one left behind. The text says it comes from the system and is never the user's approval.
+- **In the answer.** One row that stays under the "Worked for" row, with the title and where it stands (working, waiting for you, finished), read from the sidebar's own row; it opens the conversation. The notice row opens it too. In a shared view neither can be clicked.
+
+### The agent tidies the conversations
+
+`list_conversations` gives titles and dates, never what was said. `rename_conversations`, `pin_conversations` and `archive_conversations` (and their undoing) change up to 50 at a time, through `engine/conversations/manage.py`, which uses the same functions as the row's menu. Each conversation is named by id and present title; one that does not match, or that the change does not suit (a nested one cannot be pinned, the open one cannot be archived), is skipped with a reason the agent reads. Nothing deletes a conversation.
+
+The screens with that conversation open follow at once through the `conversations` frame of its channel (`mergeChangedConversations` in `useScreenSync.ts`); any other catches up when it comes back to the front.
+
 ## Phase 5 — Sharing and Export
 
 ### Creating a Share Link

@@ -1,6 +1,7 @@
 import { useMemo, useRef } from "react";
 import { settledTimeline, useBackgroundTasksContext } from "@/features/inference";
 import { workedGroupLayout, type AnswerGroupPlace } from "@/features/chat/lib/answerGroups";
+import { withAgentTalk } from "@/features/chat/lib/agentTalk";
 import { groupHasRunningTask, hasRowContent } from "@/features/chat/lib/workedRow";
 import type {
   MessageOut,
@@ -95,7 +96,7 @@ export function useWorkedGroups({
         !live &&
         memberIds.length > 1 &&
         segments.some(
-          (segment) => segment.kind === "member" && hasRowContent(segment.timeline.blocks, segment.isTail),
+          (segment) => segment.kind === "member" && hasRowContent(withAgentTalk(segment.timeline.blocks), segment.isTail),
         );
       const view: WorkedGroupView = { headId: layout.headId, memberIds, segments, latest: layout.latest, folded };
       const previous = previousRef.current.get(layout.headId);

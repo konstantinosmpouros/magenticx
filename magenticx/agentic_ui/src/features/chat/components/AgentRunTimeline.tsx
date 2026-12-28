@@ -6,6 +6,7 @@ import { DeliverableFlow, type DeliverableItem } from "@/features/chat/component
 import { WorkedRow } from "@/features/chat/components/message_parts/WorkedRow";
 import { useRunDuration } from "@/features/chat/hooks/useRunDuration";
 import { useMcpToolOriginOf } from "@/features/chat/lib/mcpToolOriginContext";
+import { withAgentTalk } from "@/features/chat/lib/agentTalk";
 import { foldedDeliverables, workedTitle } from "@/features/chat/lib/workedRow";
 import { answerSummary } from "@/features/chat/lib/workSummary";
 import { ShimmeringText } from "@/shared/ui/shadcn-io/shimmering-text";
@@ -127,22 +128,20 @@ export function AgentRunTimeline({
   // by different messages); a later member then leaves out the ones drawn there.
   const groupDeliverables = useMemo<DeliverableItem[]>(() => {
     if (!workedGroup?.folded) return [];
-    return workedGroup.segments.flatMap((segment) =>
-      segment.kind === "member"
-        ? foldedDeliverables(segment.timeline.blocks, segment.isTail).map((index) => ({
-            block: segment.timeline.blocks[index],
-            message: segment.message,
-          }))
-        : [],
-    );
+    return workedGroup.segments.flatMap((segment) => {
+      if (segment.kind !== "member") return [];
+      const blocks = withAgentTalk(segment.timeline.blocks);
+      return foldedDeliverables(blocks, segment.isTail).map((index) => ({
+        block: blocks[index],
+        message: segment.message,
+      }));
+    });
   }, [workedGroup]);
-  const drawnByHead = useMemo(
-    () =>
-      foldedInto
-        ? new Set(foldedDeliverables(timeline.blocks, foldedInto === "tail").map((index) => timeline.blocks[index].id))
-        : undefined,
-    [foldedInto, timeline],
-  );
+  const drawnByHead = useMemo(() => {
+    if (!foldedInto) return undefined;
+    const blocks = withAgentTalk(timeline.blocks);
+    return new Set(foldedDeliverables(blocks, foldedInto === "tail").map((index) => blocks[index].id));
+  }, [foldedInto, timeline]);
 
   const sequenceProps = {
     expandedThinking,

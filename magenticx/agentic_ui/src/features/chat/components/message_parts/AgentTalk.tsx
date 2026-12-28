@@ -25,7 +25,7 @@ import { Expandable } from "./tool_views/FileParts";
 // A custom component because no prebuilt one draws a two-way message log
 // inline with a chain of thought; its glyph and line follow the CoT steps'.
 
-function TalkRow({ icon: Icon, incoming = false, children }: { icon: LucideIcon; incoming?: boolean; children: ReactNode }) {
+export function TalkRow({ icon: Icon, incoming = false, children }: { icon: LucideIcon; incoming?: boolean; children: ReactNode }) {
   return (
     <div className="agent-talk-row relative flex w-full min-w-0 gap-3">
       <span
@@ -44,7 +44,7 @@ function TalkRow({ icon: Icon, incoming = false, children }: { icon: LucideIcon;
   );
 }
 
-const HEAD = "text-[13px] leading-5 text-muted-foreground";
+export const HEAD = "text-[13px] leading-5 text-muted-foreground";
 /** Who a row is about: said whole on one line, the rest of the row takes what is left. */
 const WHO = "max-w-[calc(100%-2rem)] shrink-0 whitespace-nowrap [overflow-clip-margin:4px] [overflow-x:clip]";
 /** How much of a closed message its line can show; the width clips it sooner. */

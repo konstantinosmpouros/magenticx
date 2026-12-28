@@ -25,6 +25,13 @@ import { COMPACT_MARKDOWN } from "@/shared/lib/consts";
 import { cn } from "@/shared/lib/utils";
 import type { TimelineToolExecution } from "@/shared/lib/types";
 import {
+  ARCHIVE_CONVERSATIONS_TOOL,
+  LIST_CONVERSATIONS_TOOL,
+  PIN_CONVERSATIONS_TOOL,
+  RENAME_CONVERSATIONS_TOOL,
+  START_CONVERSATION_TOOL,
+} from "@/features/chat/lib/conversationTools";
+import {
   asToolArgs,
   isCommentTool,
   LIST_COMMENTS_TOOL,
@@ -39,6 +46,7 @@ import {
   CommentToolResultView,
   SuggestionReviewResultView,
 } from "./CommentToolViews";
+import { ConversationChangeView, ConversationListView } from "./tool_views/ConversationToolViews";
 import { ResultImageTiles } from "./ResultImageTiles";
 import { SourceCards } from "./SourceCards";
 import { DiffView, GrepView, ListView, StreamingWrite, WriteView } from "./tool_views/FileToolViews";
@@ -213,6 +221,18 @@ export function ToolStepBody({ tool, args: rawArgs, liveArgs, isMcp, hasMeta }: 
       break;
     case "list_async_tasks":
       body = failed ? null : <TaskListView tool={tool} />;
+      break;
+    // One that went through is a row of the conversation; here, waiting, refused or failed: its message.
+    case START_CONVERSATION_TOOL:
+      body = text(a, "message") ? <Prose content={text(a, "message")} /> : null;
+      break;
+    case RENAME_CONVERSATIONS_TOOL:
+    case PIN_CONVERSATIONS_TOOL:
+    case ARCHIVE_CONVERSATIONS_TOOL:
+      body = <ConversationChangeView tool={tool} args={a} />;
+      break;
+    case LIST_CONVERSATIONS_TOOL:
+      body = failed ? null : <ConversationListView tool={tool} />;
       break;
     case "search_past_conversations":
       body = failed ? null : <PastChatsView tool={tool} />;

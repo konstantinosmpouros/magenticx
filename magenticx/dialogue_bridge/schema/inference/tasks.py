@@ -19,6 +19,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 
 from schema.base import EffortLevel, UTCDateTime
 from schema.agents.commands import CommandInvocation
+from schema.conversations.conversations import ConversationSummary
 from schema.inference.runs import InferenceRunOut, InferenceRunResumeIn
 
 #: §14.1. The last three are the settled statuses.
@@ -239,6 +240,16 @@ class QueueFrame(BaseModel):
     """The composer queue as it now is: every queued message, oldest first (``[]`` when empty)."""
     type: Literal["queue"] = "queue"
     queued_messages: list[QueuedMessageOut] = Field(default_factory=list)
+
+
+class ConversationsFrame(BaseModel):
+    """The agent changed the user's conversations (plan 57): each one as it now is.
+
+    ``run`` is there when it started one: the answer that began in it.
+    """
+    type: Literal["conversations"] = "conversations"
+    conversations: list[ConversationSummary]
+    run: Optional[InferenceRunOut] = None
 
 
 def queued_items_from_column(value: Any) -> list[dict[str, Any]]:

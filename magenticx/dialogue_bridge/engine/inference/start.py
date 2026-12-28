@@ -125,7 +125,13 @@ async def start_inference_flow(
     user: UserTable,
     payload: InferenceStartPayload,
     scheduled_task_id: str | None = None,
+    started_by_message_id: str | None = None,
 ) -> InferenceStartResponse:
+    """Start an answer: a new conversation's, or the next in one.
+
+    ``started_by_message_id`` is the answer whose agent opens the ``new``
+    conversation (plan 57); it is stored with it.
+    """
     user_id = user.id
     mode = payload.mode
     # A continued share's frozen citation sources, kept for the new conversation below.
@@ -147,6 +153,7 @@ async def start_inference_flow(
         conversation, parent_message_id, agent, schedule_title = await _create_new_conversation_start(
             db, user, payload, place
         )
+        conversation.started_by_message_id = started_by_message_id
     elif mode == "send":
         conversation, parent_message_id, agent = await _append_user_message_start(db, user_id, payload)
     elif mode == "edit":

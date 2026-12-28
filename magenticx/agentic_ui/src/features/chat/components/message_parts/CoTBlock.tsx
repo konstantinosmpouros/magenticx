@@ -757,10 +757,10 @@ export const CoTBlock = memo(
               key={liveTitle ?? "reasoning"}
               text={
                 awaitingAnswer
-                  ? "Waiting for your answer..."
+                  ? t("cot.waitingAnswer")
                   : awaitingApproval
-                    ? "Waiting for approval..."
-                    : (liveTitle ?? "Reasoning...")
+                    ? t("cot.waitingApproval")
+                    : (liveTitle ?? t("misc.reasoning"))
               }
               duration={1.1}
               pause={1.4}
@@ -770,11 +770,7 @@ export const CoTBlock = memo(
               className="min-w-0 max-w-full overflow-hidden whitespace-nowrap text-sm md:text-[15px] font-medium"
             />
           ) : askedOnly ? (
-            askedCount === 1 ? (
-              "Asked you a question"
-            ) : (
-              `Asked you ${askedCount} questions`
-            )
+            t("cot.asked", { count: askedCount })
           ) : finalTitle ? (
             <span className="flex min-w-0 items-baseline gap-1.5">
               <FadingLine text={finalTitle} />
@@ -791,9 +787,9 @@ export const CoTBlock = memo(
               ) : null}
             </span>
           ) : durationLabel ? (
-            `Thought for ${durationLabel}`
+            t("cot.thoughtForTitle", { duration: durationLabel })
           ) : (
-            "Reasoning"
+            t("cot.reasoning")
           )}
         </ChainOfThoughtHeader>
         <ChainOfThoughtPeek stepKey={peekItem ? peekItem.id : null}>

@@ -26,7 +26,7 @@ def resolve_search_conversation_title(conversation: ConversationTable) -> str:
     return conversation.agent.name if conversation.agent else (conversation.agent_name or "Untitled chat")
 
 
-def _in_sight() -> ColumnElement[bool]:
+def in_sight() -> ColumnElement[bool]:
     """Not archived, itself or with the conversation it is nested under."""
     parent = aliased(ConversationTable)
     return and_(
@@ -52,7 +52,7 @@ async def search_workspace_data(
         .where(
             ConversationTable.user_id == current_user.id,
             ConversationTable.is_private == False,
-            _in_sight(),
+            in_sight(),
             or_(
                 ConversationTable.title.ilike(pattern, escape="\\"),
                 ConversationTable.last_message_preview.ilike(pattern, escape="\\"),
@@ -85,7 +85,7 @@ async def search_workspace_data(
         .where(
             ConversationTable.user_id == current_user.id,
             ConversationTable.is_private == False,
-            _in_sight(),
+            in_sight(),
             MessageTable.content.ilike(pattern, escape="\\"),
         )
         .order_by(MessageTable.updated_at.desc())
@@ -120,7 +120,7 @@ async def search_workspace_data(
         .where(
             ConversationTable.user_id == current_user.id,
             ConversationTable.is_private == False,
-            _in_sight(),
+            in_sight(),
             # An answer's saved remote image is a picture, not a file of the user's.
             AttachmentTable.origin != "remote_image",
             AttachmentTable.file_name.ilike(pattern, escape="\\"),

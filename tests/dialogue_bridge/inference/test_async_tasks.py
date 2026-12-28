@@ -454,7 +454,8 @@ async def test_the_notice_reaches_the_agent_with_its_kwargs_and_the_ui_without_t
     }
     out = MessageOut.model_validate(notice).model_dump(mode="json")
     assert out["kind"] == "task_notification"
-    assert out["task_notice"] == {"task_id": "t", "name": "r", "status": "success", "duration_ms": 5, "text": None}
+    assert out["task_notice"] == {"task_id": "t", "name": "r", "status": "success", "duration_ms": 5, "text": None,
+                                  "conversation_id": None}
 
 
 # ---------------------------------------------------------------------------

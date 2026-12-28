@@ -29,10 +29,20 @@ import {
   isGenericHitlDescription,
   type HitlActionRequest,
 } from "@/features/inference/hitl";
+import { toolIconFor } from "@/shared/lib/consts";
 import { i18n } from "@/shared/lib/i18n";
 import type { HitlActionDecision } from "@/shared/lib/types";
 
 import type { McpToolOrigin, McpToolOriginOf } from "./mcpToolDirectory";
+import {
+  ARCHIVE_CONVERSATIONS_TOOL,
+  conversationAsk,
+  LIST_CONVERSATIONS_TOOL,
+  namedConversations,
+  PIN_CONVERSATIONS_TOOL,
+  RENAME_CONVERSATIONS_TOOL,
+  START_CONVERSATION_TOOL,
+} from "./conversationTools";
 import { mcpServerTitle } from "./mcpToolPresentation";
 import {
   asToolArgs,
@@ -179,6 +189,28 @@ const markdown = (text: string): ApprovalDetail | undefined =>
 // ---------------------------------------------------------------------------
 // Built-in tools
 // ---------------------------------------------------------------------------
+
+/**
+ * A call about the user's conversations: one is named in the ask itself, several
+ * are listed under it. A rename shows each old title beside its new one.
+ */
+const conversationPresented = (tool: string, args: ToolArgs): Presented => {
+  const { verb, subject } = conversationAsk(tool, args);
+  const named = namedConversations(args);
+  const plain = (title: string) => title.replace(/\s+/g, " ").replace(/([\\`*_[\]<>#|~$])/g, "\\$1");
+  const lines =
+    named.length > 1 || named.some((item) => item.newTitle)
+      ? named.map((item) => `- ${plain(item.title)}${item.newTitle ? ` → **${plain(item.newTitle)}**` : ""}`)
+      : [];
+  return {
+    icon: toolIconFor(tool, args) ?? MessageSquareText,
+    tone: "neutral",
+    verb,
+    subject: subject ? { text: subject, style: "quote" } : undefined,
+    meta: [],
+    detail: lines.length ? { kind: "markdown", text: lines.join("\n") } : undefined,
+  };
+};
 
 const BUILT_IN: Record<string, (a: ToolArgs) => Presented> = {
   write_file: (a) => {
@@ -336,6 +368,17 @@ const BUILT_IN: Record<string, (a: ToolArgs) => Presented> = {
     subject: str(a, "name") ? { text: str(a, "name"), style: "quote" } : undefined,
     meta: [i18n.t("chat:approvalAction.removedForGood")],
   }),
+  // The user's own conversations (plan 57). Nothing here deletes, so none is a danger.
+  start_conversation: (a) => ({
+    ...conversationPresented(START_CONVERSATION_TOOL, a),
+    tone: "info",
+    meta: [i18n.t("chat:conversationTools.opensUnder")],
+    detail: markdown(str(a, "message")),
+  }),
+  list_conversations: (a) => conversationPresented(LIST_CONVERSATIONS_TOOL, a),
+  rename_conversations: (a) => conversationPresented(RENAME_CONVERSATIONS_TOOL, a),
+  pin_conversations: (a) => conversationPresented(PIN_CONVERSATIONS_TOOL, a),
+  archive_conversations: (a) => conversationPresented(ARCHIVE_CONVERSATIONS_TOOL, a),
   search_past_conversations: (a) => ({
     icon: MessageSquareText,
     tone: "neutral",

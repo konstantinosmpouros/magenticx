@@ -88,8 +88,38 @@ export function mergeSidebarPage(
       ...row,
       activeRunId: held.get(row.id)?.activeRunId ?? null,
       isStreaming: held.get(row.id)?.isStreaming ?? false,
+      isWaiting: held.get(row.id)?.isWaiting ?? false,
     })),
     ...rows.filter(stays),
+  ]);
+}
+
+/**
+ * The sidebar's rows after the agent started a conversation or renamed, pinned
+ * or archived some. An archived one leaves with those nested under it. One the
+ * sidebar does not have comes in only where it has a place: pinned, or under a
+ * parent that is here. Any other is on a page not loaded yet, or came back from
+ * the archive, which the sidebar's own read brings (`rereadSidebar`).
+ */
+export function mergeChangedConversations(
+  rows: ConversationSummary[],
+  changed: ConversationSummary[],
+): ConversationSummary[] {
+  const archived = new Set(changed.filter((row) => row.isArchived).map((row) => row.id));
+  const kept = rows.filter((row) => !archived.has(row.id) && !archived.has(row.nestedParentId ?? ""));
+  const news = new Map(changed.filter((row) => !row.isArchived).map((row) => [row.id, row]));
+  const here = new Set(kept.map((row) => row.id));
+  return sortByUpdatedAtDesc([
+    ...kept.map((row) => {
+      const next = news.get(row.id);
+      if (!next) return row;
+      // Whether its answer is on its way stays as this screen knows it.
+      const { activeRunId, isStreaming, isWaiting, hasActiveTasks } = row;
+      return { ...next, activeRunId, isStreaming, isWaiting, hasActiveTasks };
+    }),
+    ...[...news.values()].filter(
+      (row) => !here.has(row.id) && (row.isPinned || (row.nestedParentId && here.has(row.nestedParentId))),
+    ),
   ]);
 }
 

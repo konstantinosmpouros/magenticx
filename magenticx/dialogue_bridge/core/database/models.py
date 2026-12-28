@@ -447,6 +447,11 @@ class ConversationTable(Base):
     # (engine/conversations/nested.py). One level only; it goes with its parent.
     nested_parent_id = Column(String, ForeignKey("conversations.id", ondelete="CASCADE"), nullable=True, index=True)
     nested_message_id = Column(String, ForeignKey("messages.id", ondelete="SET NULL"), nullable=True, index=True)
+    # A conversation an agent started (plan 57, migration 0098): the answer that
+    # did, and when its result was given back there, once
+    # (engine/inference/started_conversations.py). NULL for every other one.
+    started_by_message_id = Column(String, ForeignKey("messages.id", ondelete="SET NULL"), nullable=True, index=True)
+    start_result_at = Column(DateTime, nullable=True)
 
     agent_name = Column(String, nullable=True)
     title = Column(String, nullable=True)

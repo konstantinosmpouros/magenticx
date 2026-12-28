@@ -53,7 +53,7 @@ import type {
 } from "@/shared/lib/types";
 
 /** A conversation summary from a run frame, with the run's live flags applied. */
-type ResolvedSummary = ConversationSummary & { activeRunId: string | null; isStreaming: boolean };
+type ResolvedSummary = ConversationSummary & { activeRunId: string | null; isStreaming: boolean; isWaiting: boolean };
 
 type UseInferenceRunsOptions = {
   userId: string | null;
@@ -115,6 +115,7 @@ export function useInferenceRuns({
           patchRowById(prev, run.conversationId, {
             activeRunId: active ? run.id : null,
             isStreaming: active,
+            isWaiting: active && pendingTimelineInterrupts(run.timeline).length > 0,
           }),
         );
       }
@@ -248,6 +249,7 @@ export function useInferenceRuns({
             ...summary,
             activeRunId: active ? (summary.activeRunId ?? run.id) : null,
             isStreaming: active,
+            isWaiting: active && pendingTimelineInterrupts(run.timeline).length > 0,
           }
         : null;
 
@@ -397,6 +399,16 @@ export function useInferenceRuns({
       observeRunId(run.id);
     },
     [observeRunId],
+  );
+
+  /** Follow a run the agent started in another conversation, as one of the user's own. */
+  const followRun = useCallback(
+    (run: InferenceRun) => {
+      if (!isActiveRun(run)) return;
+      applyRunEvent({ type: "snapshot", run });
+      observeRunId(run.id);
+    },
+    [applyRunEvent, observeRunId],
   );
 
   useEffect(() => {
@@ -713,6 +725,7 @@ export function useInferenceRuns({
     beginRun,
     beginOrQueueRun,
     startSettled,
+    followRun,
     stopRun,
     resumeRun,
     isDecisionInFlight,

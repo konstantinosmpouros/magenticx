@@ -12,6 +12,8 @@ export type ApprovalMode = "always_ask" | "ask_changes" | "ask_selected" | "auto
 // Raw shape returned by backend for conversations
 export type ConversationSummary = {
   id: string;
+  /** Its answer waits for the user's decision. Known only to this screen, from the run it follows. */
+  isWaiting?: boolean;
   agent: Agent;
   forkedParentId?: string | null;
   forkedMessageId?: string | null;

@@ -170,6 +170,17 @@ BUILTIN_TOOLS: tuple[BuiltinTool, ...] = (
     # set, only when the user asks. Same gate as the comment tools; not gated
     # (it runs on the user's request) and not counted against the comment cap.
     BuiltinTool("review_suggestions", "Canvas", availability=Availability.CONVERSATION, category=ToolCategory.UX),
+    # The user's conversations (plan 57, ``harness.tools.conversations``): only
+    # in a chat with them, never a private one (a per-run fact, as for the canvas).
+    BuiltinTool("start_conversation", "Conversations", hitl_default=True, availability=Availability.CONVERSATION,
+                category=ToolCategory.CHANGE),
+    BuiltinTool("list_conversations", "Conversations", availability=Availability.CONVERSATION),
+    BuiltinTool("rename_conversations", "Conversations", hitl_default=True, availability=Availability.CONVERSATION,
+                category=ToolCategory.CHANGE),
+    BuiltinTool("pin_conversations", "Conversations", hitl_default=True, availability=Availability.CONVERSATION,
+                category=ToolCategory.CHANGE),
+    BuiltinTool("archive_conversations", "Conversations", hitl_default=True, availability=Availability.CONVERSATION,
+                category=ToolCategory.CHANGE),
 )
 
 BUILTIN_BY_NAME: dict[str, BuiltinTool] = {t.name: t for t in BUILTIN_TOOLS}
@@ -185,10 +196,14 @@ def locked_gates() -> dict[str, bool]:
     return {t.name: True for t in BUILTIN_TOOLS if t.locked}
 
 
-#: Tools only the main agent has: sub-agents are built without them
-#: (``deep_agent.tools.without_ask_user``) — a question goes to the person, and only
-#: the main agent talks to them.
-MAIN_ONLY_TOOLS: frozenset[str] = frozenset({"ask_user"})
+#: Tools only the main agent has: only it talks to the person, so only it asks
+#: them a question (sub-agents are built without ``ask_user``,
+#: ``deep_agent.tools.without_ask_user``) or acts on their conversations (a
+#: background task's context never says it may).
+MAIN_ONLY_TOOLS: frozenset[str] = frozenset(
+    {"ask_user", "start_conversation", "list_conversations", "rename_conversations", "pin_conversations",
+     "archive_conversations"}
+)
 
 
 def builtin_tool_catalog(*, sandbox_enabled: bool = False) -> list[dict[str, Any]]:

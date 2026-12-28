@@ -411,7 +411,9 @@
       "searchPast": "Couldn't search past chats",
       "failed": "{{title}} failed",
       "messageAgent": "Couldn't send the message",
-      "checkSession": "Couldn't look into the session"
+      "checkSession": "Couldn't look into the session",
+      "startConversation": "Couldn't start the conversation",
+      "changeConversations": "Couldn't change the conversations"
     },
     "timedOut": "timed out",
     "phrase": {
@@ -1120,7 +1122,13 @@
     "subagent": "Sub-agent",
     "open": "Open {{title}}",
     "delegatedTo": "Delegated to {{title}}",
-    "thoughtFor": "thought for {{duration}}"
+    "thoughtFor": "thought for {{duration}}",
+    "waitingAnswer": "Waiting for your answer...",
+    "waitingApproval": "Waiting for approval...",
+    "asked_one": "Asked you a question",
+    "asked_other": "Asked you {{count}} questions",
+    "thoughtForTitle": "Thought for {{duration}}",
+    "reasoning": "Reasoning"
   },
   "parts": {
     "attachedFiles": "Attached files",
@@ -1526,6 +1534,44 @@
     "chart_other": "drew {{count}} charts",
     "tools_one": "used {{count}} tool",
     "tools_other": "used {{count}} tools",
-    "named": "used {{names}}"
+    "named": "used {{names}}",
+    "conversation_one": "started {{count}} conversation",
+    "conversation_other": "started {{count}} conversations",
+    "tidy_one": "tidied {{count}} conversation",
+    "tidy_other": "tidied {{count}} conversations"
+  },
+  "conversationTools": {
+    "start": "New conversation",
+    "opensUnder": "Opens under this one",
+    "list": "Look at your conversations",
+    "listArchived": "Look at your archived conversations",
+    "listFor": "Search your conversations for",
+    "quoted": "“{{title}}”",
+    "skipped": "Left as they were",
+    "doneOf": "{{done}} of {{total}}",
+    "status": {
+      "working": "Working",
+      "waiting": "Waiting for you",
+      "finished": "Finished"
+    },
+    "one": {
+      "rename": "Rename",
+      "pin": "Pin",
+      "unpin": "Unpin",
+      "archive": "Archive",
+      "unarchive": "Bring back from the archive"
+    },
+    "many": {
+      "rename_one": "Rename {{count}} conversation",
+      "rename_other": "Rename {{count}} conversations",
+      "pin_one": "Pin {{count}} conversation",
+      "pin_other": "Pin {{count}} conversations",
+      "unpin_one": "Unpin {{count}} conversation",
+      "unpin_other": "Unpin {{count}} conversations",
+      "archive_one": "Archive {{count}} conversation",
+      "archive_other": "Archive {{count}} conversations",
+      "unarchive_one": "Bring {{count}} conversation back from the archive",
+      "unarchive_other": "Bring {{count}} conversations back from the archive"
+    }
   }
 }

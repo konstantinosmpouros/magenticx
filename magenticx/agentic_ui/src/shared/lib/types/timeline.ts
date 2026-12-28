@@ -350,6 +350,17 @@ export type AgentTalkBlock = {
 };
 
 /**
+ * A conversation the agent started (`start_conversation`), nested under this
+ * one. It goes on after the answer ends, so its row stays in view with where it
+ * stands. Made when an answer is drawn (`withAgentTalk`), never by the fold.
+ */
+export type StartedConversationBlock = {
+  kind: "started_conversation";
+  id: string;
+  tool: TimelineToolExecution;
+};
+
+/**
  * A message the user sent while the run worked, which the run read at its next
  * step (SSE plan phase 5, USER_INTERJECTION) — drawn where the agent read it,
  * so the answer around it makes sense. Persisted with the run's events.
@@ -507,6 +518,7 @@ export type TimelineBlock =
   | TaskInputBlock
   | AgentMessageBlock
   | AgentTalkBlock
+  | StartedConversationBlock
   | UserInterjectionBlock
   | WorkflowBuildBlock
   | ResearchBlock;

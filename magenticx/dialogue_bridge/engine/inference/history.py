@@ -35,6 +35,21 @@ def nearest_committed_ai(messages: list[MessageTable], start_message_id: str | N
     return None
 
 
+def find_branch_leaf(messages: list[MessageTable], branch_thread_id: str) -> MessageTable | None:
+    """The newest answer on the branch thread ``branch_thread_id``, or None.
+
+    Every run that continues a branch inherits its ``checkpoint_thread_id``
+    (``send``), and an edit or retry mints a new one, so the newest AI message
+    on the thread is the end of the branch the task was started from. A
+    ``send`` on it resumes that thread (the run walks up to the nearest
+    committed answer if this one failed before committing).
+    """
+    on_branch = [m for m in messages if m.sender == "ai" and m.checkpoint_thread_id == branch_thread_id]
+    if not on_branch:
+        return None
+    return max(on_branch, key=lambda m: (m.created_at, m.id))
+
+
 def answers_up_to(messages: list[MessageTable], message_id: str) -> list[str]:
     """The ids of the AI answers on the path from the root to ``message_id`` (inclusive), root first.
 

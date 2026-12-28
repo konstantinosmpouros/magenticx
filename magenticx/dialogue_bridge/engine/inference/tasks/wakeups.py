@@ -78,12 +78,14 @@ from engine.inference.tasks.tasks import (
     agents_mark_notified,
     upsert_task_mirror,
 )
+from engine.inference.history import find_branch_leaf
 from engine.inference.composer_queue import pending_queue_conversations, send_queued_messages
 from engine.inference.channel import publish_run_started
 from engine.inference.runs.manager import inference_run_manager
 from engine.inference.runs.finish import register_run_finished_hook
 from engine.account.providers.access import block_code
 from engine.inference.start import create_run_and_respond
+from engine.inference.started_conversations import origin_of, origins_waiting, return_results
 from utils.validators import load_conversation_full
 
 logger = get_logger(__name__)
@@ -101,21 +103,6 @@ class WakeOutcome(str, Enum):
 
 def _now() -> datetime:
     return datetime.now(timezone.utc).replace(tzinfo=None)
-
-
-def find_branch_leaf(messages: list[MessageTable], branch_thread_id: str) -> Optional[MessageTable]:
-    """The newest answer on the branch thread ``branch_thread_id``, or None.
-
-    Every run that continues a branch inherits its ``checkpoint_thread_id``
-    (``send``), and an edit or retry mints a new one, so the newest AI message
-    on the thread is the end of the branch the task was started from. A
-    ``send`` on it resumes that thread (the run walks up to the nearest
-    committed answer if this one failed before committing).
-    """
-    on_branch = [m for m in messages if m.sender == "ai" and m.checkpoint_thread_id == branch_thread_id]
-    if not on_branch:
-        return None
-    return max(on_branch, key=lambda m: (m.created_at, m.id))
 
 
 def _duration_ms(row: Optional[ConversationTaskTable], now: datetime) -> Optional[int]:
@@ -371,8 +358,9 @@ async def hold_pending_wakeups(conversation_id: str, user_id: str, session_facto
 
 
 async def on_run_finished(run_id: str, session_factory: SessionFactory) -> None:
-    """After every run: the queued message first, else one pending wake-up —
-    unless the user stopped this run: then the pending wake-ups are held."""
+    """After every run: the queued message first, else one pending wake-up, else
+    the results of the conversations its agent started (plan 57) — unless the
+    user stopped this run: then what waits is held."""
     async with session_factory() as db:
         run = await db.get(MessageTable, run_id)
         conversation = await db.get(ConversationTable, run.conversation_id) if run is not None else None
@@ -381,21 +369,27 @@ async def on_run_finished(run_id: str, session_factory: SessionFactory) -> None:
         conversation_id, user_id = conversation.id, conversation.user_id
         has_queued = bool(queued_items_from_column(conversation.queued_messages))
         stopped_by_user = run.streaming_cancel_requested_at is not None
+        origin_id = await origin_of(db, conversation)
+    if origin_id is not None:
+        # It was started by another conversation's agent: its result goes there.
+        await return_results(origin_id, session_factory)
     if has_queued and await send_queued_messages(conversation_id, after_run_id=run_id, session_factory=session_factory):
         return
     if not settings.async_tasks.enabled:
+        await return_results(conversation_id, session_factory)
         return
     if stopped_by_user:
         await hold_pending_wakeups(conversation_id, user_id, session_factory)
         return
-    await wake_pending_for_conversation(conversation_id, user_id, session_factory)
+    if not await wake_pending_for_conversation(conversation_id, user_id, session_factory):
+        await return_results(conversation_id, session_factory)
 
 
 register_run_finished_hook(on_run_finished)
 
 
 async def reconcile_once(session_factory: Optional[SessionFactory] = None) -> None:
-    """One pass of the safety net: queued messages, then unnotified settles."""
+    """One pass of the safety net: queued messages, results of started conversations, then unnotified settles."""
     session_factory = session_factory or SessionLocal
     async with session_factory() as db:
         due = await pending_queue_conversations(
@@ -403,6 +397,10 @@ async def reconcile_once(session_factory: Optional[SessionFactory] = None) -> No
         )
     for conversation_id in due:
         await send_queued_messages(conversation_id, session_factory=session_factory)
+    async with session_factory() as db:
+        origins = await origins_waiting(db)
+    for conversation_id in origins:
+        await return_results(conversation_id, session_factory)
 
     try:
         items = await agents_list_unnotified(settings.async_tasks.unnotified_limit)

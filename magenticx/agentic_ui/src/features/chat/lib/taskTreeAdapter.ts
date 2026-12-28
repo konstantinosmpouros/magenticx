@@ -6,6 +6,7 @@
  * flagged `asyncTask` (so no run status can end it), and a `SubagentItem` that
  * also carries the task's model, usage and elapsed time.
  */
+import { quotedTitle } from "@/features/chat/lib/conversationTools";
 import { i18n } from "@/shared/lib/i18n";
 import {
   isTaskSettled,
@@ -223,7 +224,10 @@ const outcomeKey = (status: AsyncTaskStatus): "failed" | "stopped" | "finished" 
 
 /** The notice row's line: "researcher finished · 2m 14s". */
 export function taskNoticeText(notice: TaskNotice): string {
-  const head = taskSettledText(notice.name, notice.status);
+  const head = notice.conversationId
+    ? // A conversation is told by its title, as the user knows it.
+      i18n.t(`chat:taskTree.settled.${outcomeKey(notice.status)}`, { name: quotedTitle(notice.name) })
+    : taskSettledText(notice.name, notice.status);
   return notice.durationMs !== null
     ? i18n.t("chat:taskTree.notice", { head, duration: formatTaskDuration(notice.durationMs) })
     : head;

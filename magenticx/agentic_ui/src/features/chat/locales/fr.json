@@ -418,7 +418,9 @@
       "searchPast": "Impossible de rechercher dans les anciens chats",
       "failed": "Échec : {{title}}",
       "messageAgent": "Impossible d’envoyer le message",
-      "checkSession": "Impossible de consulter la session"
+      "checkSession": "Impossible de consulter la session",
+      "startConversation": "Impossible de lancer la conversation",
+      "changeConversations": "Impossible de modifier les conversations"
     },
     "timedOut": "délai dépassé",
     "phrase": {
@@ -1156,7 +1158,14 @@
     "subagent": "Sous-agent",
     "open": "Ouvrir {{title}}",
     "delegatedTo": "Délégué à {{title}}",
-    "thoughtFor": "a réfléchi pendant {{duration}}"
+    "thoughtFor": "a réfléchi pendant {{duration}}",
+    "waitingAnswer": "En attente de votre réponse...",
+    "waitingApproval": "En attente d’approbation...",
+    "asked_one": "Vous a posé une question",
+    "asked_many": "Vous a posé {{count}} questions",
+    "asked_other": "Vous a posé {{count}} questions",
+    "thoughtForTitle": "A réfléchi pendant {{duration}}",
+    "reasoning": "Raisonnement"
   },
   "parts": {
     "attachedFiles": "Fichiers joints",
@@ -1588,6 +1597,51 @@
     "tools_one": "a utilisé {{count}} outil",
     "tools_many": "a utilisé {{count}} outils",
     "tools_other": "a utilisé {{count}} outils",
-    "named": "a utilisé {{names}}"
+    "named": "a utilisé {{names}}",
+    "conversation_one": "a lancé {{count}} conversation",
+    "conversation_many": "a lancé {{count}} conversations",
+    "conversation_other": "a lancé {{count}} conversations",
+    "tidy_one": "a rangé {{count}} conversation",
+    "tidy_many": "a rangé {{count}} conversations",
+    "tidy_other": "a rangé {{count}} conversations"
+  },
+  "conversationTools": {
+    "start": "Nouvelle conversation",
+    "opensUnder": "S’ouvre sous celle-ci",
+    "list": "Regarder vos conversations",
+    "listArchived": "Regarder vos conversations archivées",
+    "listFor": "Rechercher dans vos conversations",
+    "quoted": "« {{title}} »",
+    "skipped": "Laissées telles quelles",
+    "doneOf": "{{done}} sur {{total}}",
+    "status": {
+      "working": "En cours",
+      "waiting": "Vous attend",
+      "finished": "Terminée"
+    },
+    "one": {
+      "rename": "Renommer",
+      "pin": "Épingler",
+      "unpin": "Désépingler",
+      "archive": "Archiver",
+      "unarchive": "Sortir des archives"
+    },
+    "many": {
+      "rename_one": "Renommer {{count}} conversation",
+      "rename_many": "Renommer {{count}} conversations",
+      "rename_other": "Renommer {{count}} conversations",
+      "pin_one": "Épingler {{count}} conversation",
+      "pin_many": "Épingler {{count}} conversations",
+      "pin_other": "Épingler {{count}} conversations",
+      "unpin_one": "Désépingler {{count}} conversation",
+      "unpin_many": "Désépingler {{count}} conversations",
+      "unpin_other": "Désépingler {{count}} conversations",
+      "archive_one": "Archiver {{count}} conversation",
+      "archive_many": "Archiver {{count}} conversations",
+      "archive_other": "Archiver {{count}} conversations",
+      "unarchive_one": "Sortir {{count}} conversation des archives",
+      "unarchive_many": "Sortir {{count}} conversations des archives",
+      "unarchive_other": "Sortir {{count}} conversations des archives"
+    }
   }
 }

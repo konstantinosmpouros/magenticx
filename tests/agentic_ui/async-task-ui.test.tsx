@@ -372,11 +372,11 @@ describe("useBackgroundTasks", () => {
     api.connectTaskStream.mockImplementation(() => new Promise(() => {}));
   });
 
-  function mount(onRunStarted = vi.fn(), toast = vi.fn()) {
+  function mount(onRunStarted = vi.fn(), toast = vi.fn(), onConversationsChanged = vi.fn()) {
     const hook = renderHook(() =>
-      useBackgroundTasks({ userId: "u-1", conversationId: CONV, onRunStarted, toast }),
+      useBackgroundTasks({ userId: "u-1", conversationId: CONV, onRunStarted, onConversationsChanged, toast }),
     );
-    return { ...hook, onRunStarted, toast };
+    return { ...hook, onRunStarted, onConversationsChanged, toast };
   }
 
   it("hydrates on open, then follows the channel's frames", async () => {
@@ -394,6 +394,13 @@ describe("useBackgroundTasks", () => {
     expect(result.current.tree.tasks.root.status).toBe("success");
   });
 
+  it("hands over the conversations the agent started or changed", async () => {
+    const { onConversationsChanged } = mount();
+    await act(async () => {});
+    act(() => channelFrame({ type: "conversations", conversations: [{ id: "c-2" }] as never, run: null }));
+    expect(onConversationsChanged).toHaveBeenCalledWith([{ id: "c-2" }], null);
+  });
+
   it("says when the channel opens, so the caller reads what was announced before", async () => {
     const onChannelOpen = vi.fn();
     renderHook(() =>
@@ -401,6 +408,7 @@ describe("useBackgroundTasks", () => {
         userId: "u-1",
         conversationId: CONV,
         onRunStarted: vi.fn(),
+        onConversationsChanged: vi.fn(),
         onChannelOpen,
         toast: vi.fn(),
       }),

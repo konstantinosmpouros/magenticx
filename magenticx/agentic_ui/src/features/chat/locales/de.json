@@ -411,7 +411,9 @@
       "searchPast": "Frühere Chats konnten nicht durchsucht werden",
       "failed": "{{title}} fehlgeschlagen",
       "messageAgent": "Nachricht konnte nicht gesendet werden",
-      "checkSession": "Sitzung konnte nicht angesehen werden"
+      "checkSession": "Sitzung konnte nicht angesehen werden",
+      "startConversation": "Der Chat konnte nicht gestartet werden",
+      "changeConversations": "Die Chats konnten nicht geändert werden"
     },
     "timedOut": "Zeitüberschreitung",
     "phrase": {
@@ -1120,7 +1122,13 @@
     "subagent": "Subagent",
     "open": "{{title}} öffnen",
     "delegatedTo": "An {{title}} delegiert",
-    "thoughtFor": "hat {{duration}} nachgedacht"
+    "thoughtFor": "hat {{duration}} nachgedacht",
+    "waitingAnswer": "Wartet auf Ihre Antwort...",
+    "waitingApproval": "Wartet auf Freigabe...",
+    "asked_one": "Hat Ihnen eine Frage gestellt",
+    "asked_other": "Hat Ihnen {{count}} Fragen gestellt",
+    "thoughtForTitle": "{{duration}} nachgedacht",
+    "reasoning": "Überlegung"
   },
   "parts": {
     "attachedFiles": "Angehängte Dateien",
@@ -1526,6 +1534,44 @@
     "chart_other": "{{count}} Diagramme erstellt",
     "tools_one": "{{count}} Tool verwendet",
     "tools_other": "{{count}} Tools verwendet",
-    "named": "{{names}} verwendet"
+    "named": "{{names}} verwendet",
+    "conversation_one": "{{count}} Chat gestartet",
+    "conversation_other": "{{count}} Chats gestartet",
+    "tidy_one": "{{count}} Chat aufgeräumt",
+    "tidy_other": "{{count}} Chats aufgeräumt"
+  },
+  "conversationTools": {
+    "start": "Neuer Chat",
+    "opensUnder": "Öffnet sich unter diesem",
+    "list": "Ihre Chats ansehen",
+    "listArchived": "Ihre archivierten Chats ansehen",
+    "listFor": "Ihre Chats durchsuchen nach",
+    "quoted": "„{{title}}“",
+    "skipped": "Unverändert gelassen",
+    "doneOf": "{{done}} von {{total}}",
+    "status": {
+      "working": "In Arbeit",
+      "waiting": "Wartet auf Sie",
+      "finished": "Fertig"
+    },
+    "one": {
+      "rename": "Umbenennen",
+      "pin": "Anheften",
+      "unpin": "Lösen",
+      "archive": "Archivieren",
+      "unarchive": "Aus dem Archiv zurückholen"
+    },
+    "many": {
+      "rename_one": "{{count}} Chat umbenennen",
+      "rename_other": "{{count}} Chats umbenennen",
+      "pin_one": "{{count}} Chat anheften",
+      "pin_other": "{{count}} Chats anheften",
+      "unpin_one": "{{count}} Chat lösen",
+      "unpin_other": "{{count}} Chats lösen",
+      "archive_one": "{{count}} Chat archivieren",
+      "archive_other": "{{count}} Chats archivieren",
+      "unarchive_one": "{{count}} Chat aus dem Archiv zurückholen",
+      "unarchive_other": "{{count}} Chats aus dem Archiv zurückholen"
+    }
   }
 }

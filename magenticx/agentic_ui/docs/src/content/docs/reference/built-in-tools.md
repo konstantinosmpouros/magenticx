@@ -58,6 +58,18 @@ The box has Python with the usual packages for data, charts, documents and image
 | `forget` | Deletes one | Yes |
 | `search_past_conversations` | Searches your earlier chats, if **Reference chat history** is on | No |
 
+## Your conversations
+
+| Tool | What it does | Asks first |
+| --- | --- | --- |
+| `start_conversation` | Starts a new conversation under this one. It works on its own, and its answer comes back here when it finishes | Yes |
+| `list_conversations` | Looks at the titles and dates of your conversations, never at what was said | No |
+| `rename_conversations` | Gives conversations new titles | Yes |
+| `pin_conversations` | Pins or unpins conversations | Yes |
+| `archive_conversations` | Archives conversations, or brings them back | Yes |
+
+An agent can never delete a conversation. Scheduled tasks and workflows do not have these tools.
+
 ## Results and documents
 
 | Tool | What it does | Asks first |
