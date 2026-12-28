@@ -107,6 +107,7 @@ erDiagram
         datetime archived_at
         boolean is_pinned
         datetime pinned_at
+        boolean is_unread
         boolean is_reported
         datetime reported_at
         string last_message_preview
@@ -482,6 +483,7 @@ The top-level container for a message thread. A conversation belongs to one user
 | `archived_at` | `DateTime` | Yes | `NULL` | Set when `is_archived` flips to `true` |
 | `is_pinned` | `Boolean` | No | `false` | Shown in the sidebar's Pinned section instead of Chats (migration `0038`). Archiving clears it; a fork starts unpinned |
 | `pinned_at` | `DateTime` | Yes | `NULL` | When it was pinned; orders the Pinned section, newest first |
+| `is_unread` | `Boolean` | No | `false` | An answer its person has not had on a screen yet, or "Mark as unread" (migration `0097`). See [conversation-management § Unread](../flows/conversation-management.md#unread) |
 | `is_reported` | `Boolean` | No | `false` | Set when a report is filed |
 | `reported_at` | `DateTime` | Yes | `NULL` | Set when `is_reported` flips to `true` |
 | `last_message_preview` | `String` | Yes | `""` | Truncated last message content for sidebar display |

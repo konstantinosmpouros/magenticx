@@ -354,6 +354,7 @@
       "failedFetchMemory": "Échec de la récupération du souvenir {{name}}",
       "failedFetchMySkills": "Échec de la récupération de mes compétences",
       "failedFetchPinnedConversations": "Échec de la récupération des conversations épinglées",
+      "failedUpdateUnreadState": "Impossible de modifier le statut de lecture",
       "failedFetchScheduledTasks": "Échec de la récupération des tâches planifiées",
       "failedFetchSharedConversation": "Échec de la récupération de la conversation partagée",
       "failedFetchSharedConversations": "Échec de la récupération des conversations partagées",

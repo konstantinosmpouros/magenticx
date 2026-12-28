@@ -47,7 +47,10 @@
     "actions": "Conversation actions",
     "actionsFor": "Actions for {{title}}",
     "showNested": "Show nested conversations",
-    "hideNested": "Hide nested conversations"
+    "hideNested": "Hide nested conversations",
+    "unread": "Unread",
+    "markUnread": "Mark as unread",
+    "markRead": "Mark as read"
   },
   "composer": {
     "placeholder": {
@@ -178,6 +181,7 @@
     "unarchiveFailedBody": "There was an error unarchiving the conversation. Please try again.",
     "pinFailed": "Couldn't pin conversation",
     "unpinFailed": "Couldn't unpin conversation",
+    "unreadFailed": "Couldn't change the unread mark",
     "saveFailed": "Couldn't save chat",
     "saved": "Chat saved",
     "savedBody": "It's in your chat list now, and in search and memory.",

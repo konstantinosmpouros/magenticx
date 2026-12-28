@@ -28,7 +28,6 @@
   - Links that open a prepared chat: an address with an agent and a prompt already filled in, to put in a document or a bookmark. It is never sent by itself. (Deep links.)
   - The agent tidies the conversations: "rename, pin or archive these" in the chat, for the user's own conversations only. It finds them by title or content, shows the list of what it will change and does it after one yes; nothing is ever deleted this way. Today only the user can rename, pin and archive. (Work across sessions.)
   - Groups in the sidebar: the user makes named groups and puts conversations in them, from the row's menu or by dragging; a group folds, is renamed and deleted (its conversations stay). (Session groups.)
-  - Unread conversations: a mark in the sidebar on a conversation with a new answer the user has not opened yet, the same on every device, and "Mark as unread" in the row's menu.
   - Next step after an answer: one or two buttons under the last answer with what the user would most likely ask next; a click fills the composer and does not send. Asked from the conversation's own model at its lowest effort, off in Settings with the other suggestions. (Prompt suggestions.)
   - Allow a tool for this conversation: a second button on the approval card, so the same tool does not ask again in this conversation; listed and taken back from the approval menu. Never for a connector's guarded tools (send, share, delete). (Allow for this session.)
   - The agent notifies the phone itself: a tool to tell the user something important while it works ("the price dropped"), not only when the run ends. Through the notifications that exist, as a kind of its own that can be switched off, with a limit per run.
@@ -64,7 +63,6 @@
   - The user's own rules at fixed moments
   - An agent that uses a web browser
   - The agent tidies the conversations
-  - Unread conversations
   - Next step after an answer
   - Allow a tool for this conversation
   - The agent notifies the phone itself

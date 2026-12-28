@@ -32,6 +32,7 @@ from core.database import (
 from core.settings import settings
 from core.vendors.push.base import PushAddressGone, PushRejected, PushUnavailable
 from engine.account.session_revocations import revoke_session
+from engine.conversations.conversations import mark_conversation_seen
 from engine.inference.runs.runtime import InferenceRunRuntime
 from engine.inference.tasks.tasks import apply_status_entry
 from engine.notifications.produce import DELAY, _now, no_longer_waiting, notify_run_waiting, seen
@@ -424,6 +425,41 @@ async def test_nobody_quiets_the_phone_of_another(session_factory, add_phone, ru
         await seen(db, "somebody-else", await _chat_of(session_factory, run))
         await db.commit()
     assert (await rows())[0].status == "pending"
+
+
+async def _unread(session_factory, run_id: str) -> bool:
+    chat = await _chat_of(session_factory, run_id)
+    async with session_factory() as db:
+        return (await db.get(ConversationTable, chat)).is_unread
+
+
+async def test_an_answer_is_unread_until_a_screen_has_it(client, seeded_user, session_factory, run):
+    """No phone needed; another chat on the screen changes nothing."""
+    assert await _unread(session_factory, run) is False
+    await finish._mark_run_completed(run, InferenceRunRuntime())
+    assert await _unread(session_factory, run) is True
+    await _seen(client, seeded_user, "another-chat")
+    assert await _unread(session_factory, run) is True
+    await _seen(client, seeded_user, await _chat_of(session_factory, run))
+    assert await _unread(session_factory, run) is False
+
+
+@pytest.mark.parametrize("failed", [True, False])
+async def test_a_failed_answer_is_unread_and_a_stopped_one_is_not(session_factory, run, failed):
+    """Whoever pressed Stop was there."""
+    if failed:
+        await finish._mark_run_failed(run, InferenceRunRuntime(), "no")
+    else:
+        await finish._mark_run_cancelled(run, InferenceRunRuntime())
+    assert await _unread(session_factory, run) is failed
+
+
+async def test_nobody_reads_the_chat_of_another(session_factory, run):
+    await finish._mark_run_completed(run, InferenceRunRuntime())
+    async with session_factory() as db:
+        await mark_conversation_seen(db, "somebody-else", await _chat_of(session_factory, run))
+        await db.commit()
+    assert await _unread(session_factory, run) is True
 
 
 # --- sending ------------------------------------------------------------------

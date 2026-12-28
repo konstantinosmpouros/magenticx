@@ -111,6 +111,12 @@ describe("the sidebar", () => {
     second.unmount();
   });
 
+  it("the folded parent wears the unread mark of the one it hides", () => {
+    localStorage.setItem("mx_sidebar_folded_chats", '["p"]');
+    render(sidebar({ conversations: [trip, other, { ...visa, isUnread: true }] }));
+    expect(screen.getByText("Unread").closest("button")!.textContent).toContain(trip.title);
+  });
+
   it("opens a folded parent when one of them is opened", () => {
     localStorage.setItem("mx_sidebar_folded_chats", '["p"]');
     render(sidebar({ conversations: rows, currentConversationId: "n1" }));
@@ -122,7 +128,7 @@ describe("the sidebar", () => {
     expect(titles()).toEqual(["p", "n2", "o"]);
     fireEvent.contextMenu(screen.getByText("Visa needed?").closest("button")!);
     const items = within(screen.getByRole("menu")).getAllByRole("menuitem").map((item) => item.textContent);
-    expect(items).toEqual(["Rename", "Archive", "Report", "Delete"]);
+    expect(items).toEqual(["Rename", "Mark as unread", "Archive", "Report", "Delete"]);
   });
 });
 

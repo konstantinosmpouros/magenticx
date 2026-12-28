@@ -92,7 +92,7 @@ describe("sidebar conversation right-click menu", () => {
     const labels = within(menu)
       .getAllByRole("menuitem")
       .map((item) => item.textContent);
-    expect(labels).toEqual(["Rename", "Pin", "Archive", "Report", "Delete"]);
+    expect(labels).toEqual(["Rename", "Pin", "Mark as unread", "Archive", "Report", "Delete"]);
     expect(onFloating).toHaveBeenLastCalledWith(true);
 
     fireEvent.click(within(menu).getByRole("menuitem", { name: "Delete" }));
@@ -112,6 +112,25 @@ describe("sidebar conversation right-click menu", () => {
     fireEvent.click(screen.getByRole("menuitem", { name: "Unpin" }));
 
     expect(onTogglePin).toHaveBeenCalledWith(pinned);
+  });
+
+  it("wears the unread mark and offers to take it off", () => {
+    const onToggleUnread = vi.fn();
+    const unread = conversation("c1", "New answer", { isUnread: true });
+    render(
+      sidebar({
+        conversations: [unread, conversation("c2", "Read chat"), conversation("c3", "At work", { isUnread: true, isStreaming: true })],
+        onToggleUnreadConversation: onToggleUnread,
+      }),
+    );
+
+    // Only the first: a chat at work shows its spinner until the answer is there.
+    expect(screen.getAllByText("Unread")).toHaveLength(1);
+    expect(within(row("New answer")).getByText("Unread")).toBeTruthy();
+
+    fireEvent.contextMenu(row("New answer"));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Mark as read" }));
+    expect(onToggleUnread).toHaveBeenCalledWith(unread);
   });
 
   it("opens no menu on a chat that is still streaming", () => {

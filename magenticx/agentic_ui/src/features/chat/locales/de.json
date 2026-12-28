@@ -47,7 +47,10 @@
     "actions": "Aktionen für die Unterhaltung",
     "actionsFor": "Aktionen für {{title}}",
     "showNested": "Verschachtelte Unterhaltungen anzeigen",
-    "hideNested": "Verschachtelte Unterhaltungen ausblenden"
+    "hideNested": "Verschachtelte Unterhaltungen ausblenden",
+    "unread": "Ungelesen",
+    "markUnread": "Als ungelesen markieren",
+    "markRead": "Als gelesen markieren"
   },
   "composer": {
     "placeholder": {
@@ -178,6 +181,7 @@
     "unarchiveFailedBody": "Beim Wiederherstellen der Unterhaltung ist ein Fehler aufgetreten. Bitte versuch es erneut.",
     "pinFailed": "Anheften fehlgeschlagen",
     "unpinFailed": "Lösen fehlgeschlagen",
+    "unreadFailed": "Die Markierung konnte nicht geändert werden",
     "saveFailed": "Chat konnte nicht gespeichert werden",
     "saved": "Chat gespeichert",
     "savedBody": "Er ist jetzt in deiner Chatliste, in der Suche und im Gedächtnis.",

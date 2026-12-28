@@ -69,6 +69,7 @@ from engine.conversations.conversations import (
     save_private_conversation,
     set_conversation_archive_state,
     set_conversation_pin_state,
+    set_conversation_unread_state,
     stage_conversation_report,
 )
 from engine.conversations.messages import get_owned_message
@@ -786,6 +787,48 @@ async def unpinConversation(
     set_context(user_id=user_id, conversation_id=conversation_id)
     await set_conversation_pin_state(db, current_conv, False)
     logger.info("conversation_unpinned", "Conversation unpinned", conversation_id=conversation_id, agent_id=current_conv.agent_id)
+    return ConversationSummary.model_validate(current_conv)
+
+
+@router.patch(
+    "/{user_id}/{conversation_id}/unread",
+    response_model=ConversationSummary,
+    status_code=status.HTTP_200_OK,
+    summary="Mark a conversation as unread",
+)
+async def markConversationUnread(
+    user_id: str,
+    conversation_id: str,
+    current_user: AuthUser = Depends(validate_userId),
+    current_conv: ConversationTable = Depends(validate_convId),
+    _: None = Depends(require_csrf_protection),
+    db: AsyncSession = Depends(get_db),
+):
+    """"Mark as unread" in the row's menu: the mark shows on every device until the conversation is opened."""
+    set_context(user_id=user_id, conversation_id=conversation_id)
+    await set_conversation_unread_state(db, current_conv, True)
+    logger.info("conversation_marked_unread", "Conversation marked as unread", conversation_id=conversation_id)
+    return ConversationSummary.model_validate(current_conv)
+
+
+@router.patch(
+    "/{user_id}/{conversation_id}/read",
+    response_model=ConversationSummary,
+    status_code=status.HTTP_200_OK,
+    summary="Mark a conversation as read",
+)
+async def markConversationRead(
+    user_id: str,
+    conversation_id: str,
+    current_user: AuthUser = Depends(validate_userId),
+    current_conv: ConversationTable = Depends(validate_convId),
+    _: None = Depends(require_csrf_protection),
+    db: AsyncSession = Depends(get_db),
+):
+    """"Mark as read": the same without opening it."""
+    set_context(user_id=user_id, conversation_id=conversation_id)
+    await set_conversation_unread_state(db, current_conv, False)
+    logger.info("conversation_marked_read", "Conversation marked as read", conversation_id=conversation_id)
     return ConversationSummary.model_validate(current_conv)
 
 

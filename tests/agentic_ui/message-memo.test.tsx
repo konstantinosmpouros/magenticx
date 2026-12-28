@@ -127,3 +127,27 @@ describe("useStableHandlers", () => {
     expect(result.current.onPick).toBeTypeOf("function");
   });
 });
+
+describe("a part of an answer folded into its Worked row", () => {
+  const head = { ...message, id: "a1", sender: "ai", content: "Started." };
+  const tail = { ...message, id: "a3", sender: "ai", content: "Done." };
+  const part = { ...message, id: "a2", sender: "ai", content: "One is ready." };
+  const members = [head, part, tail];
+  const show = (shown: typeof part, foldedInto: "middle" | "tail") => {
+    const answerGroup = { group: { head, tail, members }, isTail: foldedInto === "tail" };
+    const all = { ...props(), message: shown, answerGroup, foldedInto };
+    return render(<ChatMessage {...(all as unknown as Props)} />, { wrapper }).container;
+  };
+
+  it("takes no room when it is not the last, or each one adds to a gap above the answer", () => {
+    const row = show(part, "middle");
+    expect(row.querySelector(".border-0")).not.toBeNull();
+    expect(row.querySelector("div.text-sm.hidden")).not.toBeNull();
+  });
+
+  it("keeps the action bar's line under the last one", () => {
+    const row = show(tail, "tail");
+    expect(row.querySelector("div.text-sm.hidden")).toBeNull();
+    expect(row.querySelector("button")).not.toBeNull();
+  });
+});

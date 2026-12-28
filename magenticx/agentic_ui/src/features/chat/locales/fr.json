@@ -47,7 +47,10 @@
     "actions": "Actions de la conversation",
     "actionsFor": "Actions pour {{title}}",
     "showNested": "Afficher les conversations imbriquées",
-    "hideNested": "Masquer les conversations imbriquées"
+    "hideNested": "Masquer les conversations imbriquées",
+    "unread": "Non lue",
+    "markUnread": "Marquer comme non lue",
+    "markRead": "Marquer comme lue"
   },
   "composer": {
     "placeholder": {
@@ -178,6 +181,7 @@
     "unarchiveFailedBody": "Une erreur est survenue lors du désarchivage de la conversation. Veuillez réessayer.",
     "pinFailed": "Impossible d’épingler la conversation",
     "unpinFailed": "Impossible de désépingler la conversation",
+    "unreadFailed": "Impossible de modifier le statut de lecture",
     "saveFailed": "Impossible d’enregistrer le chat",
     "saved": "Chat enregistré",
     "savedBody": "Il figure maintenant dans votre liste de chats, dans la recherche et dans la mémoire.",

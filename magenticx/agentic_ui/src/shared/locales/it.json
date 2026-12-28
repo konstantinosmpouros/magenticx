@@ -354,6 +354,7 @@
       "failedFetchMemory": "Recupero del ricordo {{name}} non riuscito",
       "failedFetchMySkills": "Recupero delle mie skill non riuscito",
       "failedFetchPinnedConversations": "Recupero delle conversazioni fissate non riuscito",
+      "failedUpdateUnreadState": "Impossibile modificare lo stato di lettura",
       "failedFetchScheduledTasks": "Recupero delle attività pianificate non riuscito",
       "failedFetchSharedConversation": "Recupero della conversazione condivisa non riuscito",
       "failedFetchSharedConversations": "Recupero delle conversazioni condivise non riuscito",

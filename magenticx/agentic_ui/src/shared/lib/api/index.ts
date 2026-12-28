@@ -143,6 +143,7 @@ export {
   unarchiveConversation,
   getSidebarConversations,
   setConversationPinned,
+  setConversationUnread,
   saveConversation,
   reportConversation,
   renameConversation,

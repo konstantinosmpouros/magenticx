@@ -101,6 +101,7 @@ type ChatSidebarProps = {
   onArchiveConversation?: (id: string) => void;
   /** Pin an unpinned conversation, or unpin a pinned one. */
   onTogglePinConversation?: (conversation: ConversationSummary) => void;
+  onToggleUnreadConversation?: (conversation: ConversationSummary) => void;
   onReportConversation?: (id: string) => void;
   /** Warm a conversation's data when its row is hovered or focused (plan 45). */
   onPrefetchConversation?: (conversationId: string) => void;
@@ -416,6 +417,7 @@ function ChatSidebar({
   onRenameConversation,
   onArchiveConversation,
   onTogglePinConversation,
+  onToggleUnreadConversation,
   onReportConversation,
   onPrefetchConversation,
   onLoadMore,
@@ -833,6 +835,7 @@ function ChatSidebar({
     onStartRename: handleStartRename,
     onSubmitRename: handleSubmitRename,
     onTogglePin: onTogglePinConversation,
+    onToggleUnread: onToggleUnreadConversation,
     onArchive: onArchiveConversation,
     onReport: onReportConversation,
     onDelete: onDeleteConversation,
@@ -981,6 +984,10 @@ function ChatSidebar({
         key={conversation.id}
         conversation={conversation}
         nestedOpen={nestedByParent.has(conversation.id) ? !foldedChats.includes(conversation.id) : undefined}
+        hasUnreadNested={
+          foldedChats.includes(conversation.id) &&
+          (nestedByParent.get(conversation.id) ?? []).some((nested) => nested.isUnread)
+        }
         onToggleNested={handleToggleNested}
         nestedPlace={siblings && (siblings[siblings.length - 1] === conversation ? "last" : "middle")}
         index={index}
@@ -1005,6 +1012,7 @@ function ChatSidebar({
         onActionMenuToggle={handleActionMenuToggle}
         onContextMenuOpenChange={handleContextMenuOpenChange}
         onTogglePin={rowHandlers.onTogglePin}
+        onToggleUnread={rowHandlers.onToggleUnread}
         onArchive={rowHandlers.onArchive}
         onReport={rowHandlers.onReport}
         onDelete={rowHandlers.onDelete}

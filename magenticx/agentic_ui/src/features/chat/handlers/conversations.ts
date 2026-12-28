@@ -8,11 +8,13 @@ import {
   archiveConversation,
   unarchiveConversation,
   setConversationPinned,
+  setConversationUnread,
   forkConversation,
   saveConversation,
 } from "@/shared/lib/api";
 import { ApiError } from "@/shared/lib/http";
 import { reportProviderBlock } from "@/features/inference";
+import { patchRowById } from "@/features/inference/runState";
 import { rereadSidebar } from "@/features/chat/hooks/useScreenSync";
 import { i18n } from "@/shared/lib/i18n";
 import { toastError } from "@/shared/lib/toast";
@@ -485,6 +487,21 @@ export function createConversationHandlers(ctx: ConversationsCtx) {
     }
   };
 
+  // Shown at once, and put back if the bridge refuses.
+  const handleToggleConversationUnread = async (conversation: ConversationSummary) => {
+    if (!userId) return;
+    const unread = !conversation.isUnread;
+    const setUnread = (isUnread: boolean) =>
+      setConversations((rows) => patchRowById(rows, conversation.id, { isUnread }));
+    setUnread(unread);
+    try {
+      await setConversationUnread(userId, conversation.id, unread);
+    } catch (error) {
+      setUnread(!unread);
+      toastError(toast, i18n.t("chat:conversationToasts.unreadFailed"), error, { duration: 3500 });
+    }
+  };
+
   // Pinning moves the row between the sidebar's Pinned and Chats sections at
   // once; if the bridge refuses (the pin cap, a conversation archived in
   // another tab) the row goes back exactly as it was.
@@ -595,6 +612,7 @@ export function createConversationHandlers(ctx: ConversationsCtx) {
     handleArchiveConversation,
     handleUnarchiveConversation,
     handleToggleConversationPin,
+    handleToggleConversationUnread,
     handleSaveCurrentConversation,
     handleArchiveCurrentConversation,
     handleUnarchiveCurrentConversation,

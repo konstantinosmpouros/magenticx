@@ -122,6 +122,7 @@ export function WorkspaceShell({ children, ...props }: WorkspaceShellProps = {})
     handleRenameConversation,
     handleArchiveConversation,
     handleToggleConversationPin,
+    handleToggleConversationUnread,
     handleReportConversationFromSidebar,
     handleLoadMoreConversations,
     handleTitleClick,
@@ -268,6 +269,8 @@ export function WorkspaceShell({ children, ...props }: WorkspaceShellProps = {})
     onArchiveConversation: handleArchiveConversation,
     onTogglePinConversation: (conversation: ConversationSummary) =>
       void handleToggleConversationPin(conversation),
+    onToggleUnreadConversation: (conversation: ConversationSummary) =>
+      void handleToggleConversationUnread(conversation),
     onReportConversation: handleReportConversationFromSidebar,
     onLoadMore: handleLoadMoreConversations,
     onTitleClick: guarded(handleTitleClick),
@@ -368,6 +371,7 @@ export function WorkspaceShell({ children, ...props }: WorkspaceShellProps = {})
           onRenameConversation={sidebarHandlers.onRenameConversation}
           onArchiveConversation={sidebarHandlers.onArchiveConversation}
           onTogglePinConversation={sidebarHandlers.onTogglePinConversation}
+          onToggleUnreadConversation={sidebarHandlers.onToggleUnreadConversation}
           onReportConversation={sidebarHandlers.onReportConversation}
           onLoadMore={sidebarHandlers.onLoadMore}
           onTitleClick={sidebarHandlers.onTitleClick}

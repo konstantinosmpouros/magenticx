@@ -217,7 +217,11 @@ function ChatMessageView({
             ? "cursor-pointer hover:ring-2 hover:ring-primary/30 focus-ring"
             : ""
         }`
-    : "bg-gradient-card text-card-foreground bg-transparent shadow-none border-transparent w-full max-w-full";
+    : cn(
+        "bg-gradient-card text-card-foreground bg-transparent shadow-none border-transparent w-full max-w-full",
+        // Its steps are in the head's row: it takes no room, or every such part adds to an empty gap.
+        foldedInto === "middle" && "border-0",
+      );
 
   /**
    * Open the editor on a click in the bubble, unless the click was really
@@ -274,6 +278,9 @@ function ChatMessageView({
   // Fork and the rest act on this (last) message so nothing is left out.
   const group = isAi && answerGroup && answerGroup.group.members.length > 1 ? answerGroup : null;
   const carriesActionBar = !group || group.isTail;
+  // The bar's line; a folded group has it only under its last message, so that
+  // nothing but the tail's own margin (ChatBody) is between the row and the answer.
+  const drawsFooter = carriesActionBar || !(foldedInto || workedGroup?.folded);
   const groupHead = group?.group.head;
   const handleGroupRetry =
     onRetryMessage && groupHead ? () => onRetryMessage(groupHead) : onRetryMessage;
@@ -414,7 +421,7 @@ function ChatMessageView({
               long as they run — whatever the chat has done since. */}
           {isAi ? <MessageTaskTree message={message} timeline={timeline ?? null} /> : null}
 
-          <div className="text-sm">
+          <div className={cn("text-sm", !drawsFooter && "hidden")}>
             {isUser ? (
               isEditing ? (
                 <motion.div

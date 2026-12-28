@@ -264,6 +264,10 @@ async def _finish_run(run_id: str, runtime: InferenceRunRuntime, status_value: s
                 conversation.last_message_preview = preview
             conversation.last_message_at = _now()
             conversation.updated_at = _now()
+            # Whoever pressed Stop was there; any other end is news until a
+            # screen says it was seen (`mark_conversation_seen`).
+            if status_value != "cancelled":
+                conversation.is_unread = True
             if has_usage:
                 await _record_usage_breakdown(db, run, conversation, runtime, activity)
 

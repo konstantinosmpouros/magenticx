@@ -8,6 +8,8 @@ const { markConversationSeen } = vi.hoisted(() => ({ markConversationSeen: vi.fn
 vi.mock("@/shared/lib/api", () => ({ markConversationSeen }));
 
 import { useSeenOnScreen } from "@/features/chat/hooks/useSeenOnScreen";
+import type { ConversationSummary } from "@/shared/lib/types";
+import { useWorkspaceStore } from "@/shared/stores/workspaceStore";
 
 const tab = (state: DocumentVisibilityState) => {
   vi.spyOn(document, "visibilityState", "get").mockReturnValue(state);
@@ -69,4 +71,11 @@ it("counts a voice conversation as read: the person hears the answer", () => {
   tab("hidden");
   renderHook(() => useSeenOnScreen("u", "c1", "a1", true));
   expect(markConversationSeen).toHaveBeenCalledTimes(1);
+});
+
+it("takes the unread mark off the row of the chat that is read, and no other", () => {
+  const row = (id: string) => ({ id, isUnread: true }) as ConversationSummary;
+  useWorkspaceStore.getState().setConversations([row("c1"), row("c2")]);
+  read("c1");
+  expect(useWorkspaceStore.getState().conversations.map((one) => one.isUnread)).toEqual([false, true]);
 });

@@ -47,7 +47,10 @@
     "actions": "Acciones de la conversación",
     "actionsFor": "Acciones de {{title}}",
     "showNested": "Mostrar conversaciones anidadas",
-    "hideNested": "Ocultar conversaciones anidadas"
+    "hideNested": "Ocultar conversaciones anidadas",
+    "unread": "No leída",
+    "markUnread": "Marcar como no leída",
+    "markRead": "Marcar como leída"
   },
   "composer": {
     "placeholder": {
@@ -178,6 +181,7 @@
     "unarchiveFailedBody": "Se ha producido un error al desarchivar la conversación. Vuelve a intentarlo.",
     "pinFailed": "No se ha podido fijar la conversación",
     "unpinFailed": "No se ha podido dejar de fijar la conversación",
+    "unreadFailed": "No se pudo cambiar la marca de lectura",
     "saveFailed": "No se ha podido guardar el chat",
     "saved": "Chat guardado",
     "savedBody": "Ya está en tu lista de chats, en la búsqueda y en la memoria.",

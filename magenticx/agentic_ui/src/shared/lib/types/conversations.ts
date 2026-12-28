@@ -24,6 +24,8 @@ export type ConversationSummary = {
   /** Shown in the sidebar's Pinned section instead of Chats. */
   isPinned?: boolean;
   pinnedAt?: Date | null;
+  /** A new answer not seen on any screen yet, or marked unread by hand. */
+  isUnread?: boolean;
   isReported?: boolean;
   reportedAt?: Date | null;
   activeRunId?: string | null;

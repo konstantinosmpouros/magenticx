@@ -89,7 +89,8 @@ function inWords(tally: Tally): string | null {
   );
   if (!parts.length) return null;
   const text = parts.join(", ");
-  return text.charAt(0).toLocaleUpperCase(i18n.language) + text.slice(1);
+  // Not the locale's upper case: in Greek it drops the accent ("Εστειλε" for "Έστειλε").
+  return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
 /**

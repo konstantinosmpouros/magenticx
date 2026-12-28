@@ -1,6 +1,6 @@
 /**
- * Tell the bridge that the person is reading this chat, so their phone stays
- * quiet about it. The bridge waits ten seconds before it tells the phone of an
+ * Tell the bridge that the person is reading this chat, so that it is not unread
+ * any more on any device and their phone stays quiet about it. The bridge waits ten seconds before it tells the phone of an
  * answer, a question or an approval in a chat.
  *
  * Reading means: the chat is the one open, its tab is visible, and the mouse or
@@ -11,7 +11,9 @@
  */
 import { useEffect, useRef } from "react";
 
+import { patchRowById } from "@/features/inference/runState";
 import { markConversationSeen } from "@/shared/lib/api";
+import { useWorkspaceStore } from "@/shared/stores/workspaceStore";
 
 /** Without a movement for this long, the person may have left. */
 const AWAY_MS = 120_000;
@@ -31,10 +33,15 @@ export function useSeenOnScreen(
     if (!userId || !conversationId) return;
     let told = false;
     let again: number | undefined;
-    const say = () =>
-      markConversationSeen(userId, conversationId).catch((error: unknown) => {
+    const say = () => {
+      // This screen's own row at once, not at its next read.
+      useWorkspaceStore
+        .getState()
+        .setConversations((rows) => patchRowById(rows, conversationId, { isUnread: false }));
+      return markConversationSeen(userId, conversationId).catch((error: unknown) => {
         if (import.meta.env.DEV) console.warn("Could not say that a chat was seen:", error);
       });
+    };
     const tell = () => {
       const looking = document.visibilityState === "visible" && Date.now() - movedAt.current <= AWAY_MS;
       if (told || !(inVoice || looking)) return;

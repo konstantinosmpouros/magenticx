@@ -216,6 +216,25 @@ async def test_pin_moves_conversation_from_chats_to_pinned_without_touching_rece
         assert after.updated_at == updated_before
 
 
+async def test_mark_as_unread_and_read_keep_the_place_in_the_list(
+    client, seeded_user, conversation_factory, db_session_factory
+):
+    """From the row's menu, seen by every device's next read of the list, and no activity."""
+    chat = (await conversation_factory(title="Later"))["conversation_id"]
+    async with db_session_factory() as session:
+        updated_before = (await session.get(ConversationTable, chat)).updated_at
+
+    for action, unread in (("unread", True), ("read", False)):
+        answer = await client.patch(f"/v1/conversations/{seeded_user.id}/{chat}/{action}")
+        assert answer.status_code == 200, answer.text
+        assert answer.json()["isUnread"] is unread
+        listed = (await client.get(f"/v1/conversations/{seeded_user.id}?page=1&size=10")).json()["items"]
+        assert [row["isUnread"] for row in listed] == [unread]
+
+    async with db_session_factory() as session:
+        assert (await session.get(ConversationTable, chat)).updated_at == updated_before
+
+
 async def test_unpin_returns_conversation_to_chats(client, seeded_user, conversation_factory):
     conversation = await conversation_factory(title="Unpin me")
     await _pin(client, seeded_user.id, conversation["conversation_id"])

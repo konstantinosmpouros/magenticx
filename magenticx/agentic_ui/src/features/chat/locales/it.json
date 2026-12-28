@@ -47,7 +47,10 @@
     "actions": "Azioni della conversazione",
     "actionsFor": "Azioni per {{title}}",
     "showNested": "Mostra le conversazioni annidate",
-    "hideNested": "Nascondi le conversazioni annidate"
+    "hideNested": "Nascondi le conversazioni annidate",
+    "unread": "Non letta",
+    "markUnread": "Segna come non letta",
+    "markRead": "Segna come letta"
   },
   "composer": {
     "placeholder": {
@@ -178,6 +181,7 @@
     "unarchiveFailedBody": "Si è verificato un errore durante il ripristino della conversazione. Riprova.",
     "pinFailed": "Impossibile fissare la conversazione",
     "unpinFailed": "Impossibile sbloccare la conversazione",
+    "unreadFailed": "Impossibile modificare lo stato di lettura",
     "saveFailed": "Impossibile salvare la chat",
     "saved": "Chat salvata",
     "savedBody": "Ora è nell'elenco delle chat, nella ricerca e nella memoria.",

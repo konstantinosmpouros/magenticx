@@ -347,6 +347,7 @@
       "failedFetchMemory": "Αποτυχία φόρτωσης της μνήμης {{name}}",
       "failedFetchMySkills": "Αποτυχία φόρτωσης των δεξιοτήτων μου",
       "failedFetchPinnedConversations": "Αποτυχία φόρτωσης των καρφιτσωμένων συνομιλιών",
+      "failedUpdateUnreadState": "Δεν άλλαξε η σήμανση ανάγνωσης",
       "failedFetchScheduledTasks": "Αποτυχία φόρτωσης των προγραμματισμένων εργασιών",
       "failedFetchSharedConversation": "Αποτυχία φόρτωσης της κοινοποιημένης συνομιλίας",
       "failedFetchSharedConversations": "Αποτυχία φόρτωσης των κοινοποιημένων συνομιλιών",

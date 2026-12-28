@@ -150,6 +150,24 @@ export async function unarchiveConversation(
   return transformConversationSummary(data);
 }
 
+/** Mark a conversation unread or read, on every device. */
+export async function setConversationUnread(
+  userId: string,
+  conversationId: string,
+  unread: boolean,
+): Promise<ConversationSummary> {
+  const data = await requestJson(
+    `${CONVERSATIONS_BASE_PATH}/${userId}/${conversationId}/${unread ? "unread" : "read"}`,
+    {
+      method: "PATCH",
+      csrf: true,
+      schema: WireObjectSchema,
+      fallbackMessage: i18n.t("common:errors.api.failedUpdateUnreadState"),
+    },
+  );
+  return transformConversationSummary(data);
+}
+
 // Pin or unpin a conversation and return the updated summary. Pinning fails
 // with 409 past the pin cap, or for a private or archived conversation.
 export async function setConversationPinned(

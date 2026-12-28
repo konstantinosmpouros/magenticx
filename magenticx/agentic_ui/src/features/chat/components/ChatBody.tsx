@@ -1139,9 +1139,10 @@ export default function ChatBody({
                   // first block, and its row then takes no room (or gap), so the
                   // answer starts where the thinking orb sits.
                   // A member folded into its group's Worked row drops the
-                  // column gap (`!mt-0` beats the space-y sibling selector), so
-                  // the group reads as one answer under one row.
-                  className={cn("animate-message-in space-y-2 empty:hidden", folded && "!mt-0")}
+                  // column gap (`!mt-*` beats the space-y sibling selector), so
+                  // the group reads as one answer under one row: only its last
+                  // message, the answer, keeps a small one.
+                  className={cn("animate-message-in space-y-2 empty:hidden", folded && (folded.isTail ? "!mt-3" : "!mt-0"))}
                 >
                   <ChatMessage
                     message={message}

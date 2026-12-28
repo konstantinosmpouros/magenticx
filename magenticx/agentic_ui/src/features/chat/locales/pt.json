@@ -47,7 +47,10 @@
     "actions": "Ações da conversa",
     "actionsFor": "Ações para {{title}}",
     "showNested": "Mostrar conversas aninhadas",
-    "hideNested": "Ocultar conversas aninhadas"
+    "hideNested": "Ocultar conversas aninhadas",
+    "unread": "Não lida",
+    "markUnread": "Marcar como não lida",
+    "markRead": "Marcar como lida"
   },
   "composer": {
     "placeholder": {
@@ -178,6 +181,7 @@
     "unarchiveFailedBody": "Ocorreu um erro ao desarquivar a conversa. Tente novamente.",
     "pinFailed": "Não foi possível fixar a conversa",
     "unpinFailed": "Não foi possível desafixar a conversa",
+    "unreadFailed": "Não foi possível alterar a marca de leitura",
     "saveFailed": "Não foi possível salvar a conversa",
     "saved": "Conversa salva",
     "savedBody": "Agora ela está na sua lista de conversas, na pesquisa e na memória.",

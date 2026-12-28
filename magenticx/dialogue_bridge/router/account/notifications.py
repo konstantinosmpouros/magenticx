@@ -17,6 +17,7 @@ from core.security.rate_limit import (
     notifications_write_rate_limit,
 )
 from engine.account.devices import device_of, remember_device
+from engine.conversations.conversations import mark_conversation_seen
 from engine.notifications.phones import forget_address, keep_address, load_settings, save_settings
 from engine.notifications.produce import seen
 from schema import NotificationSettingsIn, NotificationSettingsOut, PushAddressIn, SeenIn
@@ -75,9 +76,11 @@ async def post_seen(
     _rl0: None = Depends(notifications_seen_rate_limit),
     db: AsyncSession = Depends(get_db),
 ) -> Response:
-    """The person is reading this chat, on the web or in the app: their phones need not tell them of it."""
+    """The person is reading this chat, on the web or in the app: their phones need not tell them of it,
+    and it is not unread any more on any of their screens."""
     set_context(user_id=user_id)
     await seen(db, user_id, payload.conversation_id)
+    await mark_conversation_seen(db, user_id, payload.conversation_id)
     await db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 

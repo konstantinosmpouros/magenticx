@@ -347,6 +347,7 @@
       "failedFetchMemory": "Erinnerung {{name}} konnte nicht abgerufen werden",
       "failedFetchMySkills": "Deine Skills konnten nicht abgerufen werden",
       "failedFetchPinnedConversations": "Angeheftete Unterhaltungen konnten nicht abgerufen werden",
+      "failedUpdateUnreadState": "Die Markierung konnte nicht geändert werden",
       "failedFetchScheduledTasks": "Geplante Aufgaben konnten nicht abgerufen werden",
       "failedFetchSharedConversation": "Geteilte Unterhaltung konnte nicht abgerufen werden",
       "failedFetchSharedConversations": "Geteilte Unterhaltungen konnten nicht abgerufen werden",

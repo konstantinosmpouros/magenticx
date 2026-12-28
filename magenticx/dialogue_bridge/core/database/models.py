@@ -466,6 +466,9 @@ class ConversationTable(Base):
     # which reads back truthy.
     is_pinned = Column(Boolean, nullable=False, default=False, server_default="false")
     pinned_at = Column(DateTime, nullable=True)
+    # A new answer its person has not had on a screen yet, or "Mark as unread".
+    # The end of an answer sets it, the screen's "seen" clears it.
+    is_unread = Column(Boolean, nullable=False, default=False, server_default="false")
     is_reported = Column(Boolean, nullable=False, server_default="false")
     reported_at = Column(DateTime, nullable=True)
     # The assistant message currently being streamed for this conversation.

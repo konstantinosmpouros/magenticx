@@ -216,6 +216,22 @@ Archiving is a soft-delete — the conversation is hidden from the default list 
 - **Capped per user** at `MAX_PINNED_CONVERSATIONS` (default 30, at most 100) — `409` with "You can pin up to N conversations". The check takes a row lock on the user's `users` row, so two concurrent pins cannot both slip under the cap. The cap is what lets the UI load every pin in one request.
 - **Archiving clears the pin**, and unarchiving does not restore it. A fork starts unpinned.
 
+### Unread
+
+A conversation with an answer its person has not seen wears a dot at the end of its row and a bolder title, the same on every device: the mark is `conversations.is_unread`, in every summary as `isUnread`.
+
+| What | The mark |
+| --- | --- |
+| An answer ends, well or badly (`_finish_run`), also one of a schedule | On |
+| An answer the person stopped | Stays as it was: they were there |
+| A screen has the conversation in front | Off: `POST /v1/notifications/{user}/seen`, the same word that keeps the phone quiet ([notifications § Phase 3](notifications.md#phase-3-told-at-once-or-only-when-nobody-is-reading)) |
+| **Mark as unread / Mark as read** in the row's menu | `PATCH /{user_id}/{conversation_id}/unread` and `/read` (CSRF, the refreshed summary back) |
+
+- **Not activity.** As with a pin, `updated_at` keeps its value, so the row keeps its place.
+- **On the screen that is open** the row changes at once: the end of an answer brings its summary, and `useSeenOnScreen` takes the mark off its own row without waiting. Another device takes it in at its next read of the sidebar (`useScreenSync`).
+- **While an answer is being written** the row has its spinner and no mark.
+- **A folded parent** wears the mark of a nested conversation it hides.
+
 ### Save a private chat
 
 `PATCH /{user_id}/{conversation_id}/visibility { "isPrivate": false }` turns a private conversation into a normal one ("Save chat" in the header). Same auth, ownership (`404` for another user's conversation) and CSRF as the other lifecycle PATCHes; returns the refreshed `ConversationSummary`.
@@ -366,7 +382,7 @@ The active list shows as two sections, **Pinned** above **Chats**, each with a h
 
 Both can hold hundreds of rows, so each is a page of its own behind Settings → Data controls, grouped by month: `archived_at` for chats, `created_at` for links, in UTC. The page first asks only for the counts (`GET /{user_id}/archived/months`, `GET /{user_id}/shares/months`); a month loads its rows, 20 at a time, when it is unfolded (`GET /{user_id}/archived?month=2026-12`, `GET /{user_id}/shares?month=…&state=active|ended`). The newest month starts open. The search field narrows both the counts and the rows by title (`q`) and opens the first five months that match. The lists live in TanStack Query only (`archived-chats`, `shared-links` keys), never in the workspace store.
 
-Each row's actions — **Rename, Pin/Unpin, Archive, Report** (hidden once reported) **and Delete** — open from its `⋯` button and, on desktop, from a **right-click** (or Shift+F10 / the Menu key) at the pointer. Both menus render one item list (`ConversationActionItems`), so they cannot drift apart. The right-click menu (`shared/ui/context-menu.tsx`) follows the `⋯` menu's rules: it is off while the chat is streaming or has background sub-agents running (the row shows a spinner instead of `⋯`) and while the row is being renamed (the field keeps the browser's own menu). **A finger's long-press opens nothing**: Radix would open the menu mid-press and the lift's click would land through it (the tap-through `useTouchMenuTrigger` prevents for the dropdowns), so touch users use `⋯`. An open right-click menu counts as the sidebar's floating UI, and the shell's dismissal closes it.
+Each row's actions — **Rename, Pin/Unpin, Mark as unread/read, Archive, Report** (hidden once reported) **and Delete** — open from its `⋯` button and, on desktop, from a **right-click** (or Shift+F10 / the Menu key) at the pointer. Both menus render one item list (`ConversationActionItems`), so they cannot drift apart. The right-click menu (`shared/ui/context-menu.tsx`) follows the `⋯` menu's rules: it is off while the chat is streaming or has background sub-agents running (the row shows a spinner instead of `⋯`) and while the row is being renamed (the field keeps the browser's own menu). **A finger's long-press opens nothing**: Radix would open the menu mid-press and the lift's click would land through it (the tap-through `useTouchMenuTrigger` prevents for the dropdowns), so touch users use `⋯`. An open right-click menu counts as the sidebar's floating UI, and the shell's dismissal closes it.
 
 ```mermaid
 flowchart TD

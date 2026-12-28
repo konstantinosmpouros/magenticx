@@ -349,6 +349,7 @@
       "failedFetchMemory": "Failed to fetch memory {{name}}",
       "failedFetchMySkills": "Failed to fetch my skills",
       "failedFetchPinnedConversations": "Failed to fetch pinned conversations",
+      "failedUpdateUnreadState": "Failed to change the unread mark",
       "failedFetchScheduledTasks": "Failed to fetch scheduled tasks",
       "failedFetchSharedConversation": "Failed to fetch shared conversation",
       "failedFetchSharedConversations": "Failed to fetch shared conversations",

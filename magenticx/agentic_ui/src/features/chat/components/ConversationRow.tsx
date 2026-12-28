@@ -4,6 +4,8 @@ import {
   ArrowRight,
   ChevronDown,
   Flag,
+  Mail,
+  MailOpen,
   MoreHorizontal,
   Pencil,
   Pin,
@@ -57,12 +59,12 @@ export type RowFocusHandoff = { id: string; part: string };
 // so they replace the shared context-menu item's own focus fill instead of
 // stacking on it (a Radix menu's highlighted item is also the focused one).
 const ROW_MENU_CONTENT =
-  "z-50 w-48 rounded-xl border border-border bg-background p-1.5 text-sm text-foreground shadow-lg focus:outline-none";
+  "z-50 w-max min-w-48 max-w-[calc(100vw-2rem)] rounded-xl border border-border bg-background p-1.5 text-sm text-foreground shadow-lg focus:outline-none";
 const ROW_MENU_ITEM =
   "flex cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1 text-sm text-foreground transition-colors focus:bg-muted focus:text-foreground data-[highlighted]:bg-muted data-[highlighted]:text-foreground focus-visible:outline-none data-[highlighted]:outline-none";
 const ROW_MENU_ITEM_DESTRUCTIVE =
   "flex cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1 text-sm text-destructive transition-colors focus:bg-destructive/10 focus:text-destructive data-[highlighted]:bg-destructive/10 data-[highlighted]:text-destructive focus-visible:outline-none data-[highlighted]:outline-none";
-const ROW_MENU_ICON = "flex h-7 w-7 items-center justify-center rounded-md bg-transparent";
+const ROW_MENU_ICON = "flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-transparent";
 const ROW_MENU_SEPARATOR = "mx-0 my-1 h-px bg-border/60";
 
 /**
@@ -72,16 +74,19 @@ const ROW_MENU_SEPARATOR = "mx-0 my-1 h-px bg-border/60";
  */
 function ConversationActionItems({
   isPinned,
+  isUnread,
   isReported,
   Item,
   Separator,
   onRename,
   onTogglePin,
+  onToggleUnread,
   onArchive,
   onReport,
   onDelete,
 }: {
   isPinned: boolean;
+  isUnread: boolean;
   isReported: boolean;
   // Optional props, as Radix declares them, so both menus' parts fit.
   Item: React.ComponentType<{
@@ -93,11 +98,12 @@ function ConversationActionItems({
   onRename: () => void;
   /** Absent on a nested conversation: it sits under its parent, wherever that is. */
   onTogglePin?: () => void;
+  onToggleUnread: () => void;
   onArchive: () => void;
   onReport: () => void;
   onDelete: () => void;
 }) {
-  const { t } = useTranslation();
+  const { t } = useTranslation(["common", "chat"]);
   return (
     <>
       <Item onSelect={onRename} className={ROW_MENU_ITEM}>
@@ -114,6 +120,12 @@ function ConversationActionItems({
           <span>{isPinned ? t("actions.unpin") : t("actions.pin")}</span>
         </Item>
       )}
+      <Item onSelect={onToggleUnread} className={ROW_MENU_ITEM}>
+        <div className={cn(ROW_MENU_ICON, "text-muted-foreground")}>
+          {isUnread ? <MailOpen size={16} /> : <Mail size={16} />}
+        </div>
+        <span>{isUnread ? t("chat:conversationRow.markRead") : t("chat:conversationRow.markUnread")}</span>
+      </Item>
       <Item onSelect={onArchive} className={ROW_MENU_ITEM}>
         <div className={cn(ROW_MENU_ICON, "text-muted-foreground")}>
           <Archive size={16} />
@@ -157,6 +169,8 @@ type ConversationRowProps = {
   conversation: ConversationSummary;
   /** Whether its nested conversations show; absent when it has none. */
   nestedOpen?: boolean;
+  /** One of its folded-away nested conversations is unread: the row wears the mark for it. */
+  hasUnreadNested?: boolean;
   onToggleNested: (conversationId: string) => void;
   /** Its place under its parent, for a nested conversation. */
   nestedPlace?: "middle" | "last";
@@ -192,6 +206,7 @@ type ConversationRowProps = {
   onActionMenuToggle: (conversationId: string) => void;
   onContextMenuOpenChange: (conversationId: string, open: boolean) => void;
   onTogglePin?: (conversation: ConversationSummary) => void;
+  onToggleUnread?: (conversation: ConversationSummary) => void;
   onArchive?: (conversationId: string) => void;
   onReport?: (conversationId: string) => void;
   onDelete: (conversationId: string) => void;
@@ -202,6 +217,7 @@ type ConversationRowProps = {
 function ConversationRowImpl({
   conversation,
   nestedOpen,
+  hasUnreadNested = false,
   onToggleNested,
   nestedPlace,
   index,
@@ -226,6 +242,7 @@ function ConversationRowImpl({
   onActionMenuToggle,
   onContextMenuOpenChange,
   onTogglePin,
+  onToggleUnread,
   onArchive,
   onReport,
   onDelete,
@@ -288,11 +305,15 @@ function ConversationRowImpl({
   // A busy row shows a spinner instead of its "⋯" menu; the right-click menu
   // follows it, so a running chat cannot be deleted or archived from either.
   const isBusy = Boolean(conversation.isStreaming || conversation.hasActiveTasks);
+  // A busy row has its spinner; the mark comes when the answer is there.
+  const showsUnread = !isBusy && (Boolean(conversation.isUnread) || hasUnreadNested);
   const actionItemProps = {
     isPinned: Boolean(conversation.isPinned),
+    isUnread: Boolean(conversation.isUnread),
     isReported: Boolean(conversation.isReported),
     onRename: () => onStartRename(conversation.id, resolvedTitle),
     onTogglePin: nestedPlace ? undefined : () => onTogglePin?.(conversation),
+    onToggleUnread: () => onToggleUnread?.(conversation),
     onArchive: () => onArchive?.(conversation.id),
     onReport: () => onReport?.(conversation.id),
     onDelete: () => onDelete(conversation.id),
@@ -316,7 +337,10 @@ function ConversationRowImpl({
         <div className="contents">
           <SidebarListRow
             isActive={isActive}
-            className={cn(isContextMenuOpen && "bg-[hsl(var(--hover-surface))] text-foreground")}
+            className={cn(
+              isContextMenuOpen && "bg-[hsl(var(--hover-surface))] text-foreground",
+              showsUnread && "font-medium text-foreground",
+            )}
             onClick={(event) => {
               if (isRenaming) {
                 event.stopPropagation();
@@ -413,6 +437,14 @@ function ConversationRowImpl({
                       aria-hidden
                       className={cn("size-3.5 transition-transform duration-200 ease-out", !nestedOpen && "-rotate-90")}
                     />
+                  </span>
+                )}
+                {showsUnread && (
+                  <span
+                    data-unread
+                    className="relative z-[1] ml-auto size-2 shrink-0 rounded-full bg-primary motion-safe:animate-in motion-safe:fade-in-0 motion-safe:zoom-in-50 motion-safe:duration-200"
+                  >
+                    <span className="sr-only">{t("conversationRow.unread")}</span>
                   </span>
                 )}
               </>
