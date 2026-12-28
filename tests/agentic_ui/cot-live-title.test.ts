@@ -6,11 +6,12 @@ import {
   thoughtTitle,
   withoutThoughtTitle,
 } from "@/features/chat/lib/cotTitle";
-import type { ThinkingBlockItem } from "@/shared/lib/types";
+import { answerSummary } from "@/features/chat/lib/workSummary";
+import type { TimelineBlock, ThinkingBlockItem } from "@/shared/lib/types";
 
 /**
  * A live chain of thought names its latest step in its header (a thought's
- * headline, the tool in use).
+ * headline, the tool in use); a finished one says what was done, counted.
  */
 
 const thought = (text: string): ThinkingBlockItem => ({ kind: "thought", id: `t-${text}`, text });
@@ -63,6 +64,86 @@ describe("liveCoTTitle", () => {
   it("skips an empty thought and has nothing to say for an empty block", () => {
     expect(liveCoTTitle([thought("**Found it**"), thought("")])).toBe("Found it");
     expect(liveCoTTitle([])).toBeNull();
+  });
+});
+
+/** A step that went through, told apart by its arguments. */
+const done = (name: string, args: Record<string, unknown> = {}, state = "output-available"): ThinkingBlockItem =>
+  ({
+    kind: "tool",
+    id: `${name}-${JSON.stringify(args)}`,
+    name,
+    argsText: JSON.stringify(args),
+    state,
+    // A write counts only with its own success sentence.
+    result: name === "write_file" ? `Updated file ${args.file_path}` : "ok",
+  }) as unknown as ThinkingBlockItem;
+
+describe("finalCoTTitle — several things done are counted", () => {
+  it("counts by kind, in the order they came up, whatever was thought after", () => {
+    expect(
+      finalCoTTitle([
+        thought("**Planning**"),
+        done("read_file", { file_path: "/a.md" }),
+        done("execute", { command: "ls" }),
+        done("read_file", { file_path: "/b.md" }),
+        done("execute", { command: "pwd" }),
+        done("message_agent", { to: "task-1" }),
+        done("message_agent", { to: "task-2" }),
+        thought("**All set**"),
+      ]),
+    ).toBe("Read 2 files, ran 2 commands, messaged 2 agents");
+  });
+
+  it("counts a file or an agent once, however often it was used", () => {
+    expect(
+      finalCoTTitle([
+        done("read_file", { file_path: "/a.md", offset: 0 }),
+        done("read_file", { file_path: "/a.md", offset: 100 }),
+        done("write_file", { file_path: "/b.md" }),
+      ]),
+    ).toBe("Read 1 file, wrote 1 file");
+  });
+
+  it("names the one thing done, not the thought after it", () => {
+    expect(finalCoTTitle([done("read_file", { file_path: "/a.md" }), thought("**All set**")])).toBe("Read a.md");
+  });
+
+  it("leaves out what failed, the agent's own to-do list and a file shown, which has its tile", () => {
+    expect(
+      finalCoTTitle([
+        done("write_todos"),
+        done("present_artifact", { path: "/a.md" }),
+        done("read_file", { file_path: "/a.md" }),
+        done("read_file", { file_path: "/b.md" }),
+        done("execute", { command: "x" }, "output-error"),
+      ]),
+    ).toBe("Read 2 files");
+  });
+
+  it("names the servers whose tools ran", () => {
+    const originOf = (name: string) =>
+      name.startsWith("tav")
+        ? { serverName: "Tavily", logo: null, site: null, tool: name, readOnly: true, destructive: false }
+        : null;
+    expect(
+      finalCoTTitle([done("tav__search"), done("tav__extract"), done("read_file", { file_path: "/a.md" })], originOf),
+    ).toBe("Used Tavily, read 1 file");
+  });
+});
+
+describe("answerSummary — what a whole answer did", () => {
+  it("adds the agents it started to its steps, and not the ones that only went on", () => {
+    const thinking = (id: string, items: ThinkingBlockItem[]) => ({ kind: "thinking", id, items }) as TimelineBlock;
+    expect(
+      answerSummary([
+        thinking("b1", [done("message_agent", { to: "task-1" })]),
+        { kind: "task_ref", id: "b2", taskId: "task-1", name: "writer", action: "update" },
+        { kind: "task_ref", id: "b3", taskId: "task-2", name: "researcher" },
+        thinking("b4", [done("read_file", { file_path: "/a.md" })]),
+      ]),
+    ).toBe("Messaged 1 agent, started 1 agent, read 1 file");
+    expect(answerSummary([thinking("b1", [thought("**Hm**")])])).toBeNull();
   });
 });
 

@@ -5,7 +5,9 @@ import { TaskNoticeRow } from "@/features/chat/components/message_parts/TaskNoti
 import { DeliverableFlow, type DeliverableItem } from "@/features/chat/components/message_parts/DeliverableFlow";
 import { WorkedRow } from "@/features/chat/components/message_parts/WorkedRow";
 import { useRunDuration } from "@/features/chat/hooks/useRunDuration";
+import { useMcpToolOriginOf } from "@/features/chat/lib/mcpToolOriginContext";
 import { foldedDeliverables, workedTitle } from "@/features/chat/lib/workedRow";
+import { answerSummary } from "@/features/chat/lib/workSummary";
 import { ShimmeringText } from "@/shared/ui/shadcn-io/shimmering-text";
 import { cn } from "@/shared/lib/utils";
 import type {
@@ -54,7 +56,8 @@ type AgentRunTimelineProps = {
 // action-bar side panel lists them again.
 //
 // While an answer works, its steps render flat, in view, with no row. Once it
-// is done it opens with its "Worked for 1m 12s" row (WorkedRow), collapsed:
+// is done it opens with its "Worked for 1m 12s" row (WorkedRow), collapsed
+// and with what it did counted beside it (`answerSummary`):
 // the steps fold away inside it and only the answer after the last step stays
 // in view. An answer group (an orchestrator's reply plus one
 // wake-up per finished background task) has ONE row, drawn by its head: every
@@ -98,6 +101,15 @@ export function AgentRunTimeline({
     durationMs,
     status: tailTimeline.terminal ? tailTimeline.terminalStatus : null,
   });
+  // Counted once the answer is done: its row is not drawn before.
+  const originOf = useMcpToolOriginOf();
+  const summary = useMemo(() => {
+    if (working || foldedInto) return null;
+    const blocks = workedGroup
+      ? workedGroup.segments.flatMap((segment) => (segment.kind === "member" ? segment.timeline.blocks : []))
+      : timeline.blocks;
+    return answerSummary(blocks, originOf);
+  }, [working, foldedInto, workedGroup, timeline, originOf]);
   const workedKey = `${workedGroup?.headId ?? runId}:worked`;
   const workedOpen = expandedThinking[workedKey] ?? false;
   const onWorkedOpenChange = useCallback(
@@ -105,7 +117,7 @@ export function AgentRunTimeline({
     [onToggleThinking, workedKey],
   );
   const stepsFrame = (steps: ReactNode) => (
-    <WorkedRow title={title} open={workedOpen} onOpenChange={onWorkedOpenChange}>
+    <WorkedRow title={title} summary={summary} open={workedOpen} onOpenChange={onWorkedOpenChange}>
       {steps}
     </WorkedRow>
   );

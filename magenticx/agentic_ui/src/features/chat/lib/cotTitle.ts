@@ -15,6 +15,7 @@ import {
   subagentName,
   toolTitle,
 } from "./toolPresentation";
+import { stepDone, stepsSummary } from "./workSummary";
 
 /** Longest live title before it is clipped with an ellipsis. */
 const MAX_TITLE = 72;
@@ -47,16 +48,21 @@ const isFailedStep = (item: ThinkingBlockItem): boolean =>
   item.kind === "tool" && (stepFailed(item) || item.approval?.status === "rejected");
 
 /**
- * What a finished chain of thought keeps as its title: its last step's that
- * did its work. A thought → its headline; a tool call → what was done ("Read
- * report.pdf", "Used Tavily · Search", a command's description); a hand-off →
- * who it went to. Failed or rejected steps are skipped (a failed update must
- * not read "Update a background task"); a block of nothing but failures says
- * what could not be done ("Couldn't start the analyst sub-agent"). Null when
- * nothing names it; the caller falls back to "Thought for Xs".
+ * What a finished chain of thought keeps as its title: what it did. Several
+ * things done are counted ("Read 3 files, ran 2 commands", `stepsSummary`);
+ * one alone is named ("Read report.pdf", "Used Tavily · Search", a command's
+ * description), whatever was thought after it. A block that only thought keeps
+ * its last thought's headline. Failed or rejected steps are skipped (a failed
+ * update must not read "Update a background task"); a block of nothing but
+ * failures says what could not be done ("Couldn't start the analyst
+ * sub-agent"). Null when nothing names it; the caller falls back to "Thought
+ * for Xs".
  */
 export const finalCoTTitle = (items: readonly ThinkingBlockItem[], originOf?: McpToolOriginOf | null): string | null => {
-  const title = stepTitle(items.filter((item) => !isFailedStep(item)), true, originOf);
+  const summary = stepsSummary(items, originOf);
+  if (summary) return summary;
+  const done = items.filter(stepDone);
+  const title = stepTitle(done.length ? done : items.filter((item) => !isFailedStep(item)), true, originOf);
   if (title) return title;
   const failed = [...items].reverse().find(isFailedStep);
   if (!failed || failed.kind !== "tool") return null;

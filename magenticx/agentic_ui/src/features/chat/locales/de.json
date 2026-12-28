@@ -1496,5 +1496,32 @@
     "toggleMessage": "Nachricht ein- oder ausblenden",
     "received": "Hat eine Nachricht erhalten",
     "sent": "Hat eine Nachricht gesendet"
+  },
+  "workSummary": {
+    "read_one": "{{count}} Datei gelesen",
+    "read_other": "{{count}} Dateien gelesen",
+    "write_one": "{{count}} Datei geschrieben",
+    "write_other": "{{count}} Dateien geschrieben",
+    "edit_one": "{{count}} Datei bearbeitet",
+    "edit_other": "{{count}} Dateien bearbeitet",
+    "searchFiles_one": "Dateien durchsucht",
+    "searchFiles_other": "Dateien {{count}}-mal durchsucht",
+    "run_one": "{{count}} Befehl ausgeführt",
+    "run_other": "{{count}} Befehle ausgeführt",
+    "searchWeb_one": "im Web gesucht",
+    "searchWeb_other": "{{count}}-mal im Web gesucht",
+    "start_one": "{{count}} Agent gestartet",
+    "start_other": "{{count}} Agents gestartet",
+    "message_one": "{{count}} Agent benachrichtigt",
+    "message_other": "{{count}} Agents benachrichtigt",
+    "look_one": "in {{count}} Sitzung geschaut",
+    "look_other": "in {{count}} Sitzungen geschaut",
+    "remember_one": "{{count}} Erinnerung gespeichert",
+    "remember_other": "{{count}} Erinnerungen gespeichert",
+    "chart_one": "{{count}} Diagramm erstellt",
+    "chart_other": "{{count}} Diagramme erstellt",
+    "tools_one": "{{count}} Tool verwendet",
+    "tools_other": "{{count}} Tools verwendet",
+    "named": "{{names}} verwendet"
   }
 }

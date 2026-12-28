@@ -2,51 +2,74 @@
 
 ## General
 
-- Add as services in denis: n8n, penpot, appflowy, and other open source tools that can be used by the agents and the users.
-- Make it a platform with org level and user-level permissions, so that users can have their own workspaces and agents, and orgs can have their own workspaces and agents along with admins.
-- Add Greek-and-English full-text search over messages: a `tsvector` column filled by a trigger, a per-user GIN index, and hybrid ranking with the pgvector search (research: `docs/draft/postgres/`).
-- Add a header button that opens a conversation overview panel: the files the agent produced (with previews), the files the user attached, and what the run used (web searches with their sources, memory reads, other tools), grouped and counted.
-- Move the internal TLS material off Dennis' disk: keys as Swarm secrets, certs, CA and entrypoints as versioned Swarm configs, then short-lived auto-renewed certs from an internal CA (e.g. smallstep step-ca).
+- Organizations and permissions: make it a platform with org level and user-level permissions, so that users can have their own workspaces and agents, and orgs can have their own workspaces and agents along with admins.
+- Word search in the messages: add Greek-and-English full-text search over messages: a `tsvector` column filled by a trigger, a per-user GIN index, and hybrid ranking with the pgvector search (research: `docs/draft/postgres/`).
+- Conversation panel: a panel beside the chat, opened from the header, with everything of this conversation in one place: what runs now (active tasks, sub-agents, background commands as open terminals, later the agent's open browser), the plan and its steps, the agent flow (moves here from where it is today), the files the agent made (with previews) and the ones the user attached, and what was used (web searches with their sources, memory, other tools), grouped and counted. On a phone it opens over the chat.
+- Internal certificates off the VM's disk: move the internal TLS material off Dennis' disk: keys as Swarm secrets, certs, CA and entrypoints as versioned Swarm configs, then short-lived auto-renewed certs from an internal CA (e.g. smallstep step-ca).
 
 ## New Features
 
 - Knowledge bases (`knowledge_service`, a new service from scratch; the old `rag_service` and Chroma are gone): a user makes knowledge bases from their own files, with vector search and later a knowledge graph, and attaches them to their agents. The agents call it directly with their own built-in tools, not through `mcp_gateway`, which only goes out to the internet; each run carries its own access, so an agent reads only the bases its user gave it. An authenticated vector store in place of Chroma, and SQL over uploaded spreadsheets. Research: `docs/draft/knowledge-stores/`.
 - Projects / Workspaces: group related conversations, files, agents, tools, preferences, and instructions into persistent workspaces for long-running work. Each workspace/project carries **its own memory**, scoped per (user, workspace) — and later per (user, workspace, agent) — so a workspace's context never bleeds into another's. (This is the workspace tier of agent memory; the per-(user, agent) tier is already built — see Memory lifecycle.)
-- Tool RAG (dynamic tool selection): stop sending every tool schema into context as the MCP catalog grows. Embed the MCP manifests and native tool descriptions, retrieve only the top-k tools relevant to the current turn, and lazily expand when the agent asks for more. Hard constraint: the agent's declared tool set (its `agent.yaml` `tools:` minus the per-(user, agent) disabled set) stays the authoritative superset — retrieval narrows within it, never widens it.
-- Email integration: connect user mailboxes (IMAP/SMTP; OAuth from day one for Outlook/Office 365 and Gmail — password auth is a dead end there) and expose an email tool surface to agents: read, search, summarize, draft. Build triage policy-first, not vibes-first: declarative rules run before the LLM (VIP sender list → urgent, regex on subject → tag:finance), and the LLM only classifies the ambiguous remainder. Auto-summary and auto-tag run freely; auto-reply drafting is confidence-gated; an actual send always requires human confirmation — route it through the trust-tier confirmation gate above, since email send is the canonical irreversible-external call. Learn from corrections: a user re-tagging a message or deleting a draft is a labeled signal for future triage.
+- Only the relevant tools in each message (Tool RAG): today the agent is sent the full description of every tool it has, each time; with many connectors that is slow, costs tokens and makes it pick the wrong one. Send only the few it always needs, and let it search for the rest, as Claude does. Anthropic and OpenAI have this ready on their side, and LangChain wraps both (`ProviderToolSearchMiddleware`, already in our installed version): start from it, and write our own search only for the providers without one (Google, xAI, custom servers). Hard constraint: the agent's declared tool set (its `agent.yaml` `tools:` minus the per-(user, agent) disabled set) stays the authoritative superset; retrieval narrows within it, never widens it.
 - Notifications by email (plan 04, P5): email as a second way to be told, beside the phone. In Settings → Notifications (web and app) each of the four kinds (answers, questions, schedules, workflows) gets a small menu in place of its switch, like OpenAI's: tick Push, Email, both or neither, and the closed box says what is chosen ("Push, Email", "Push", "Off"). Today's switches carry over: on = Push, off = Off.
-- Conversations side by side: open two or more conversations next to each other in one window, as Cursor and Claude Code do: open one beside from the sidebar (menu or drag), resize, close, one pane has the focus, the layout survives a reload, one conversation at a time on a phone. Answers already run and stream per conversation; the work is in the UI, where `workspaceStore` holds a single `currentConversation`, `draft` and `selectedAgent`, which must become one per pane. Build this first: the messages between conversations below use its list of open conversations.
-- Side chats: done as nested conversations (`/btw` opens one under its parent, kept, with follow-ups), waiting for the user's confirmation. Remaining: opening one beside its parent instead of in its place, once the item above exists.
+- Conversations side by side: open two or more conversations next to each other in one window, as Cursor and Claude Code do: open one beside from the sidebar (menu or drag), resize, close, one pane has the focus, the layout survives a reload, one conversation at a time on a phone. Answers already run and stream per conversation; the work is in the UI, where `workspaceStore` holds a single `currentConversation`, `draft` and `selectedAgent`, which must become one per pane. Build this first: the messages between conversations below use its list of open conversations. A nested conversation (`/btw`) opens beside its parent.
 - Messages between conversations: let the agent of one conversation send a message to another conversation of the same user, when the user asks ("tell the other chat what we decided"), instead of the user copying text across. The agent sees a short list first, the conversations open side by side and the ones with an answer running, each marked open / working / waiting for the user, and finds any other by title: a closed conversation can receive too, since it lives in the database. It can read the target's recent messages; the message arrives there marked with the conversation it came from and a link back, and that conversation's agent can answer the same way. If the target is busy, the message waits in its queue (`engine/inference/composer_queue.py`). Rules: only the user's own conversations; a received message is information, never the user's approval; starting a run in the target asks the user first by default, with a limit so that two agents cannot keep answering each other.
+- Look back: read-only session tools (`read_session`, `search_sessions`) with which the agent opens a conversation and sees what was really said and which tools ran, instead of guessing from a summary: this one always (also what a compaction folded away), the user's other ones and their documents only with the existing "search past conversations" setting on. Only the main orchestrator has them, never a sub-agent. Planned together with "Messages between conversations" (`message_session`), as one plan for sessions. No new storage: it reads the checkpointer, with the reader of plan 56. Today there is only the history file a compaction leaves, and a search by meaning over other conversations that returns single messages.
 - Ideas from Claude Code (checked 2026-12-26 against its documentation and our code; none of these exists here yet). In the order they would help most:
   - One screen for everything that runs: every conversation, background task, schedule and workflow run of the user, grouped as waiting for you / working / done, with the last line of each. Answer a question or approve from the list, without opening the conversation. (Claude Code: agent view.)
   - An agent starts a new conversation: a side task found on the way becomes its own conversation, with a short brief or a copy of this one, after the user's click on a card. The first conversation shows its state and gets its result when it ends. Builds on "Messages between conversations" above. (Start session / hand off.)
   - `/goal <condition>`: the agent keeps working, turn after turn, until the condition holds. A separate small model checks it after each turn and says why not yet. With a limit on turns and cost, a visible "goal active" mark, and Stop. (`/goal`.)
   - `/loop [interval] <prompt>`: repeat a prompt inside the same conversation ("check every 10 minutes whether the page changed"), at a fixed interval or one the agent picks, and end by itself. Today a repeat is a separate schedule from the Automations page. The agent may also propose a schedule from the chat, created on the user's click. (`/loop`, scheduled tasks.)
-  - `/btw <question>`: done, see Side chats above; waiting for the user's confirmation. (`/btw`.)
   - Plan first: a mode in the composer where the agent only reads and searches, then shows a plan to accept or correct before it changes anything. Deep research already does this for its own runs; bring it to every agent. (Plan mode.)
   - Events into a conversation: a webhook address per conversation or workflow (an alert, a form, a finished build), so the agent reacts to it there; the workflow builder already shows a "Webhook" start that is switched off. Then the same from chat apps such as Telegram or Slack, both ways. A signed address, a rate limit, and the text of an event is information, never the user's approval. (Channels, API triggers.)
-  - The user's own rules at fixed moments: before a tool call, after an answer, when a run ends; for example "never call this tool with this address" or "send every finished report to this URL". Checked by the platform and not by the model, so they always hold. (Hooks.)
+  - The user's own rules at fixed moments, set per agent in the agent builder: before a tool call, after an answer, when a run ends; for example "never call this tool with this address" or "send every finished report to this URL". Checked by the platform and not by the model, so they always hold. (Hooks.)
   - An agent that uses a web browser: opens pages, clicks, fills forms and takes screenshots in an isolated browser beside the sandbox, with the user watching and approving what sends or buys. The largest and riskiest one: it needs its own plan. (Claude in Chrome.)
   - Links that open a prepared chat: an address with an agent and a prompt already filled in, to put in a document or a bookmark. It is never sent by itself. (Deep links.)
-  - "Where were we": a one-line summary at the top of a conversation opened again after a long time. (`/recap`.)
   - The agent tidies the conversations: "rename, pin or archive these" in the chat, for the user's own conversations only. It finds them by title or content, shows the list of what it will change and does it after one yes; nothing is ever deleted this way. Today only the user can rename, pin and archive. (Work across sessions.)
   - Groups in the sidebar: the user makes named groups and puts conversations in them, from the row's menu or by dragging; a group folds, is renamed and deleted (its conversations stay). (Session groups.)
   - Unread conversations: a mark in the sidebar on a conversation with a new answer the user has not opened yet, the same on every device, and "Mark as unread" in the row's menu.
-  - Archive on its own, with Archived chats and Shared links as pages of their own in Settings → Data controls: built, waiting for the user to try it. (Auto-archive.)
   - Next step after an answer: one or two buttons under the last answer with what the user would most likely ask next; a click fills the composer and does not send. Asked from the conversation's own model at its lowest effort, off in Settings with the other suggestions. (Prompt suggestions.)
   - Allow a tool for this conversation: a second button on the approval card, so the same tool does not ask again in this conversation; listed and taken back from the approval menu. Never for a connector's guarded tools (send, share, delete). (Allow for this session.)
   - The agent notifies the phone itself: a tool to tell the user something important while it works ("the price dropped"), not only when the run ends. Through the notifications that exist, as a kind of its own that can be switched off, with a limit per run.
   - Live pages: the agent makes a small interactive page (a dashboard, a calculator, a form) that opens beside the chat, keeps its versions and is shared with a link; later with fresh data from the user's connectors. It runs isolated from the app, with no access to the session or the platform's API. Needs a plan of its own. (Artifacts.)
-  - For Projects / Workspaces above: one coordinating conversation per project that gives each task to its own conversation and reports what finished and what waits. (Projects.)
+  - One conversation that runs a project (after Projects / Workspaces above): the user tells it the goal, it splits the work, opens a conversation for each part, follows them and reports what finished and what waits, so the user talks to one and not to all. (Projects.)
 
 ## Agents
 
+- Commands that run in the background: the agent starts a command or script (a build, a long job, a watcher), gets an id at once and goes on working or ends its turn, as Claude Code and Codex do. It can read the new output, wait for a line or for the end, send input, stop it, and be woken when the command ends or prints what it waits for (a monitor). The user sees it as an open terminal in the conversation panel below and can stop it. Today `execute` blocks the step, each call is a fresh sandbox box and 300 s is the limit, so it needs a box that lives on for the conversation in `../sandbox`, with limits on time, number and memory, and a clean end when the conversation is deleted.
 - Connectors, what is left of plan 53: a Google app of type External so other users can connect their own Gmail, Drive and Calendar (today's is Personal: only the owner's account can). Published without Google's review it takes up to 100 people, who see a warning; more need the review, a yearly security assessment. Try it first with a second account; a Slack app; GitHub with Read only / Read & write through its own app; Outlook; the activity list. Not tried yet with a real account: changing a Drive file or a Calendar event, Slack.
-- Other voice providers beside OpenAI: check the Deepgram SDK (streaming speech-to-text and text-to-speech) and Azure.
+- Faster listening in voice mode: today a turn ends after a 0.7 s silence measured by loudness, and only then is the whole recording sent to `gpt-transcribe`. Stream the microphone to `gpt-live-transcribe` on the user's own OpenAI key, so the text is ready when the person stops. OpenAI only: no other voice provider (decided 2026-12-28).
 
 ## Agentic UI
 
-- Let users design their own companion for their custom agents, like the OpenAI dot.
 - Profile panel — implement the "coming soon / not implemented" placeholders left by the ChatGPT-taxonomy refactor:
   - **Stub sections** (full ComingSoon pages): Storage (attachment/artifact quotas + cleanup), Safety (content-safety / moderation preferences).
+
+## High priority (chosen 2026-12-28; the tasks themselves are in their sections above, no order yet)
+
+- General:
+  - Conversation panel
+- New Features:
+  - Knowledge bases
+  - Only the relevant tools in each message
+  - Notifications by email
+  - Conversations side by side
+  - Messages between conversations
+  - Look back
+- New Features, ideas from Claude Code:
+  - An agent starts a new conversation
+  - Plan first
+  - Events into a conversation
+  - The user's own rules at fixed moments
+  - An agent that uses a web browser
+  - The agent tidies the conversations
+  - Unread conversations
+  - Next step after an answer
+  - Allow a tool for this conversation
+  - The agent notifies the phone itself
+  - Live pages
+- Agents:
+  - Commands that run in the background
+  - Connectors, what is left
+  - Faster listening in voice mode

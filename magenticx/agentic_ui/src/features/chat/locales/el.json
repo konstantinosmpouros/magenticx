@@ -1496,5 +1496,32 @@
     "toggleMessage": "Εμφάνιση ή απόκρυψη του μηνύματος",
     "received": "Έλαβε ένα μήνυμα",
     "sent": "Έστειλε ένα μήνυμα"
+  },
+  "workSummary": {
+    "read_one": "διάβασε {{count}} αρχείο",
+    "read_other": "διάβασε {{count}} αρχεία",
+    "write_one": "έγραψε {{count}} αρχείο",
+    "write_other": "έγραψε {{count}} αρχεία",
+    "edit_one": "άλλαξε {{count}} αρχείο",
+    "edit_other": "άλλαξε {{count}} αρχεία",
+    "searchFiles_one": "έψαξε στα αρχεία",
+    "searchFiles_other": "έψαξε στα αρχεία {{count}} φορές",
+    "run_one": "έτρεξε {{count}} εντολή",
+    "run_other": "έτρεξε {{count}} εντολές",
+    "searchWeb_one": "έψαξε στο διαδίκτυο",
+    "searchWeb_other": "έψαξε στο διαδίκτυο {{count}} φορές",
+    "start_one": "ξεκίνησε {{count}} πράκτορα",
+    "start_other": "ξεκίνησε {{count}} πράκτορες",
+    "message_one": "έστειλε μήνυμα σε {{count}} πράκτορα",
+    "message_other": "έστειλε μήνυμα σε {{count}} πράκτορες",
+    "look_one": "κοίταξε {{count}} session",
+    "look_other": "κοίταξε {{count}} sessions",
+    "remember_one": "αποθήκευσε {{count}} μνήμη",
+    "remember_other": "αποθήκευσε {{count}} μνήμες",
+    "chart_one": "σχεδίασε {{count}} γράφημα",
+    "chart_other": "σχεδίασε {{count}} γραφήματα",
+    "tools_one": "χρησιμοποίησε {{count}} εργαλείο",
+    "tools_other": "χρησιμοποίησε {{count}} εργαλεία",
+    "named": "χρησιμοποίησε {{names}}"
   }
 }

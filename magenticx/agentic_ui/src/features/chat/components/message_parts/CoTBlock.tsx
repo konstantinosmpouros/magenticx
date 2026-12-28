@@ -45,6 +45,7 @@ import {
   liveCoTTitle,
   withoutThoughtTitle,
 } from "@/features/chat/lib/cotTitle";
+import { FadingLine } from "./FadingLine";
 import { ToolStepBody } from "./ToolCallViews";
 import { ExecutePanel, type ExecuteApprovalFace } from "./tool_views/ExecutePanel";
 import { StepErrorLine } from "./tool_views/StepErrorLine";
@@ -631,9 +632,9 @@ export const CoTBlock = memo(
     const mcpOriginOf = useMcpToolOriginOf();
     // While the block runs, its header says what the latest step is doing —
     // a thought's headline, the tool in use — the way a live chain of thought
-    // reads. Once done it keeps its last step's title — a thought's headline,
-    // or what a tool did — with the time it took after it; "Thought for Xs"
-    // only when no step names it.
+    // reads. Once done it says what was done ("Read 3 files, ran 2 commands";
+    // a thought's headline when it only thought) with the time it took after
+    // it; "Thought for Xs" only when no step names it.
     const finalTitle = useMemo(
       () => (isLiveActive ? null : finalCoTTitle(block.items, mcpOriginOf)),
       [isLiveActive, block.items, mcpOriginOf],
@@ -775,8 +776,8 @@ export const CoTBlock = memo(
               `Asked you ${askedCount} questions`
             )
           ) : finalTitle ? (
-            <span className="flex min-w-0 items-baseline gap-1.5" title={finalTitle}>
-              <span className="truncate">{finalTitle}</span>
+            <span className="flex min-w-0 items-baseline gap-1.5">
+              <FadingLine text={finalTitle} />
               {durationLabel ? (
                 <motion.span
                   initial={finishedLive && !reduceMotion ? { opacity: 0, x: -4 } : false}

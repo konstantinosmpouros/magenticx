@@ -1496,5 +1496,32 @@
     "toggleMessage": "Show or hide the message",
     "received": "Received a message",
     "sent": "Sent a message"
+  },
+  "workSummary": {
+    "read_one": "read {{count}} file",
+    "read_other": "read {{count}} files",
+    "write_one": "wrote {{count}} file",
+    "write_other": "wrote {{count}} files",
+    "edit_one": "edited {{count}} file",
+    "edit_other": "edited {{count}} files",
+    "searchFiles_one": "searched the files",
+    "searchFiles_other": "searched the files {{count}} times",
+    "run_one": "ran {{count}} command",
+    "run_other": "ran {{count}} commands",
+    "searchWeb_one": "searched the web",
+    "searchWeb_other": "searched the web {{count}} times",
+    "start_one": "started {{count}} agent",
+    "start_other": "started {{count}} agents",
+    "message_one": "messaged {{count}} agent",
+    "message_other": "messaged {{count}} agents",
+    "look_one": "looked into {{count}} session",
+    "look_other": "looked into {{count}} sessions",
+    "remember_one": "saved {{count}} memory",
+    "remember_other": "saved {{count}} memories",
+    "chart_one": "drew {{count}} chart",
+    "chart_other": "drew {{count}} charts",
+    "tools_one": "used {{count}} tool",
+    "tools_other": "used {{count}} tools",
+    "named": "used {{names}}"
   }
 }
