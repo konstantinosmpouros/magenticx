@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 
 import { faviconUrl } from "@/shared/lib/api";
 import { useSessionUserId } from "@/shared/hooks/useSessionUserId";
@@ -8,7 +8,8 @@ import { cn } from "@/shared/lib/utils";
 
 /**
  * The icon tile that leads an MCP server's row and a catalogue card: the
- * vendor's logo, else the server name's initial.
+ * vendor's logo, else the server name's initial. A skill's tile is the same one,
+ * with its own mark (`fallback`) in the initial's place.
  *
  * The logo is the icon of the vendor's site (`host`: a catalogue entry's
  * vendor site, or a custom server's own domain, named by the bridge). Like
@@ -25,12 +26,15 @@ export function McpServerTile({
   host,
   name,
   size = "md",
+  fallback,
   className,
 }: {
   host?: string | null;
   name: string;
   /** `sm`: a 20px chip in a list row (a filter's server list); `xl`: a server page's head. */
   size?: "sm" | "md" | "lg" | "xl";
+  /** Drawn instead of the initial when there is no logo. */
+  fallback?: ReactNode;
   className?: string;
 }) {
   const userId = useSessionUserId();
@@ -88,6 +92,8 @@ export function McpServerTile({
             setFailed(host);
           }}
         />
+      ) : fallback ? (
+        fallback
       ) : (
         <span
           className={cn("font-semibold", size === "sm" ? "text-[10px]" : size === "xl" ? "text-xl" : "text-sm")}

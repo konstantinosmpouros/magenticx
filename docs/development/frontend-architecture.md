@@ -172,7 +172,8 @@ src/
                    #   useMcpConfigJson; useRowMotion; useFillAvailableHeight), lib/ (routes:
                    #   PLUGINS_PATH, MCP_SERVER_ROUTE, SKILL_ROUTE, `?section=`, legacyRedirect;
                    #   tabs; groups (sections, POPULAR_CONNECTORS); browse — the two tabs, what is
-                   #   yours, URL params, sections, paging; builtInSkills; skillPage; serverPage; skillLibrary;
+                   #   yours, URL params, sections, paging; builtInSkills; skillMakers — whose logo a
+                   #   skill shows; skillPage; serverPage; skillLibrary;
                    #   mcpServers — counts, attention, optimistic patch; connectorAccess; mcpJson)
     sharing/       # SharePanel + share handler
     reporting/     # ReportPanel + report handler

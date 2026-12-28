@@ -1,18 +1,26 @@
-import { Sparkles } from "lucide-react";
+import { skillMakerSite } from "@/features/plugins/lib/skillMakers";
+import { McpServerTile } from "@/shared/ui/McpServerTile";
+import { PluginsIcon } from "@/shared/ui/plugins-icon";
 
-import { cn } from "@/shared/lib/utils";
-
-/** A skill's tile: the app's skill mark (Sparkles, as on an agent's Skills tab) on a quiet plate. */
-export function SkillTile({ size = "md" }: { size?: "md" | "xl" }) {
+/**
+ * A skill's tile: the logo of who makes it, drawn as a connector's is, else
+ * (made by the user, a maker without a logo, or one that did not load) the
+ * Plugins icon.
+ */
+export function SkillTile({
+  source,
+  size = "lg",
+}: {
+  /** The source id, or the repository of one that ships with the app. */
+  source?: string | null;
+  size?: "lg" | "xl";
+}) {
   return (
-    <span
-      aria-hidden
-      className={cn(
-        "grid shrink-0 place-items-center bg-muted text-muted-foreground ring-1 ring-inset ring-border/60",
-        size === "xl" ? "h-14 w-14 rounded-2xl" : "h-10 w-10 rounded-xl",
-      )}
-    >
-      <Sparkles className={size === "xl" ? "h-7 w-7" : "h-[18px] w-[18px]"} />
-    </span>
+    <McpServerTile
+      host={skillMakerSite(source)}
+      name=""
+      size={size}
+      fallback={<PluginsIcon className={size === "xl" ? "h-7 w-7" : "h-5 w-5"} />}
+    />
   );
 }

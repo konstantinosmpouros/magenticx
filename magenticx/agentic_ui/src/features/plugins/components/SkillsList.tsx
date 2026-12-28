@@ -102,7 +102,7 @@ export function SkillsList({
   const mineRow = ({ builtIn, skill }: YourSkill, index: number) => (
     <PluginRow
       key={`${builtIn}-${skill.name}`}
-      tile={<SkillTile />}
+      tile={<SkillTile source={builtIn ? skill.sourceLabel : skill.provenance?.sourceId} />}
       name={builtIn ? builtInName(skill.name) : skill.name}
       line={builtIn ? builtInLine(skill) : skill.description}
       onOpen={() => (builtIn ? onOpen(skill.name, BUILT_IN_SOURCE) : onOpen(skill.name))}
@@ -113,7 +113,7 @@ export function SkillsList({
   const otherRow = (skill: CatalogueSkill, index: number) => (
     <PluginRow
       key={catalogueKey(skill)}
-      tile={<SkillTile />}
+      tile={<SkillTile source={skill.sourceId} />}
       name={skill.name}
       line={skill.description}
       onOpen={() => onOpen(skill.skillId, skill.sourceId)}

@@ -21,7 +21,7 @@ const MENU_ITEM = "min-h-9 gap-2.5 [@media(pointer:coarse)]:min-h-11";
 
 /**
  * The head of a skill's page (plan 51), in the connector page's frame: the
- * skill tile, its name, where it comes from (its upstream, or "Custom"), what
+ * tile (its maker's logo), its name, where it comes from (its upstream, or "Custom"), what
  * it is (Skill, its folder, Verified or Only you), and the one thing to do —
  * Add before it is added; once added, a ⋯ menu (Download SKILL.md, Remove). One
  * that ships with the app says it is always on.
@@ -48,7 +48,7 @@ export function SkillHero({
   return (
     <div className="flex flex-col gap-5 sm:flex-row sm:items-start">
       <div className="flex min-w-0 flex-1 items-start gap-4">
-        <SkillTile size="xl" />
+        <SkillTile source={model.sourceId ?? model.sourceLabel} size="xl" />
         <div className="min-w-0 flex-1">
           <h2 className="truncate text-2xl font-semibold tracking-tight text-foreground">{model.title}</h2>
           {model.custom ? (
