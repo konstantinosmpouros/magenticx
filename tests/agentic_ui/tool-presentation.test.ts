@@ -1,12 +1,12 @@
 /**
  * How a tool call is presented in the chain of thought.
  *
- * `view_image` is shown as a labelled card holding only the picture — no raw
- * tool name, no Parameters pane, no "Result" heading. Every other tool keeps
- * the generic treatment, which is the property worth pinning: the map must be
- * opt-in, so adding a tool to the backend never needs a frontend change to
- * render at all.
+ * Every tool of our own agents reads as words with its own icon: the last test
+ * reads the agents service's sources, so a tool added there without a name here
+ * fails. A connector's or an MCP server's tool needs nothing here to render.
  */
+import { readdirSync, readFileSync } from "node:fs";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { TOOL_PRESENTATION, toolIcon, toolLabel } from "@/shared/lib/consts";
@@ -18,7 +18,6 @@ describe("tool labels", () => {
 
   it("falls back to the raw name for anything unlisted", () => {
     expect(toolLabel("tavily/tavily-search")).toBe("tavily/tavily-search");
-    expect(toolLabel("write_file")).toBe("write_file");
     expect(toolLabel("")).toBe("");
   });
 });
@@ -60,20 +59,35 @@ describe("icons", () => {
   });
 
   it("leaves an unlisted tool without one, so the caller keeps its default", () => {
-    expect(toolIcon("write_todos")).toBeUndefined();
     expect(toolIcon("tavily/tavily-search")).toBeUndefined();
   });
 });
 
-describe("the map itself", () => {
-  it("lets each field stand alone", () => {
-    // An icon-only entry needs no label: `toolLabel` already falls back to the
-    // tool's own name, so repeating it here would be noise that can drift.
-    for (const [name, presentation] of Object.entries(TOOL_PRESENTATION)) {
-      const hasSomething =
-        presentation.label !== undefined ||
-        presentation.icon !== undefined;
-      expect(hasSomething, `${name} entry does nothing`).toBe(true);
+describe("the agents' own tools", () => {
+  const TOOLS_DIR = path.resolve(process.cwd(), "../agents/harness/tools");
+
+  /** Every tool name the agents service declares: `BuiltinTool("…")` and `…_TOOL_NAME = "…"`. */
+  const declared = (): string[] => {
+    const names = new Set<string>();
+    for (const entry of readdirSync(TOOLS_DIR, { recursive: true, encoding: "utf-8" })) {
+      if (!entry.endsWith(".py")) continue;
+      const source = readFileSync(path.join(TOOLS_DIR, entry), "utf-8");
+      for (const match of source.matchAll(/(?:BuiltinTool\(\s*|_TOOL_NAME(?:: \w+)? = )"([a-z_]+)"/g)) names.add(match[1]);
     }
+    return [...names].sort();
+  };
+
+  it("finds them in the sources", () => {
+    expect(declared().length).toBeGreaterThan(40);
+    expect(declared()).toEqual(expect.arrayContaining(["ls", "message_agent", "check_session", "research_note", "draft_patch"]));
+  });
+
+  it("gives each one a name in words and an icon", () => {
+    const missing = declared().filter((name) => !toolIcon(name) || /_|lib\.tools/.test(toolLabel(name)) || toolLabel(name) === name);
+    expect(missing, "add them to TOOL_PRESENTATION and to lib.tools in every language").toEqual([]);
+  });
+
+  it("has a name for every icon", () => {
+    for (const name of Object.keys(TOOL_PRESENTATION)) expect(toolLabel(name), name).not.toMatch(/lib\.tools/);
   });
 });

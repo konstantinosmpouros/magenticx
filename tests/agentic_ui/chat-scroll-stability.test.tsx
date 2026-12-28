@@ -5,6 +5,7 @@ import { MemoryRouter } from "react-router-dom";
 
 import ChatBody from "@/features/chat/components/ChatBody";
 import { keepInView } from "@/features/chat/lib/keepInView";
+import { spotWithContent, streamScrollTarget } from "@/features/chat/lib/streamScroll";
 import { createTimeline } from "@/features/inference/timeline";
 import { TooltipProvider } from "@/shared/ui/tooltip";
 import type { MessageOut } from "@/shared/lib/types";
@@ -116,6 +117,23 @@ describe("the chat's follow of a streaming answer", () => {
   it("keeps the chat's edges still (no over-scroll chaining or bounce)", () => {
     const { viewport } = renderStreaming();
     expect(viewport.className).toContain("overscroll-y-none");
+  });
+});
+
+describe("the view when the conversation shrinks", () => {
+  it("is held while some of the conversation is still in it", () => {
+    expect(spotWithContent(1500, 1700, 500)).toBe(1500);
+  });
+
+  it("goes to the newest line when nothing is left in it", () => {
+    // The steps of an answer folded away: 2000px became 1400, the view stood at 1500.
+    expect(spotWithContent(1500, 1400, 500)).toBe(948);
+    const { target } = streamScrollTarget({
+      viewportHeight: 500, scrollTop: 1500, heading: 1500, contentBottom: 1400, anchorTop: null, hold: true,
+    });
+    expect(target).toBe(948);
+    // A conversation shorter than the view starts at its top.
+    expect(spotWithContent(400, 300, 500)).toBe(0);
   });
 });
 

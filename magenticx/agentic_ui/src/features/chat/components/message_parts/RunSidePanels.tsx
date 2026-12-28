@@ -301,6 +301,7 @@ function TaskSidePanelBody({
             <TimelineSequence
               timeline={node.timeline}
               runId={`task:${task.taskId}`}
+              ownerTaskId={task.taskId}
               isStreaming={active}
               expandedThinking={expandedThinking}
               onToggleThinking={(key, next) =>

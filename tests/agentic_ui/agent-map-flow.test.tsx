@@ -29,6 +29,9 @@ import {
   type LayoutTree,
 } from "@/features/chat/lib/agentMapFlow";
 import { createTimeline, foldTimeline, reduceTimelineEvents } from "@/features/inference/timeline";
+import { BackgroundTasksContext, type BackgroundTasksContextValue } from "@/features/inference";
+import { applyTaskFrame, createTaskTree } from "@/features/inference/taskTree";
+import { AsyncTaskSchema } from "@/shared/lib/schemas";
 import { TooltipProvider } from "@/shared/ui/tooltip";
 
 /**
@@ -618,6 +621,52 @@ describe("agent map panel: tree | flow", () => {
     expect(tip()).toHaveTextContent("Draft the comparison");
     act(() => writer.blur());
     expect(tip()).toBeNull();
+  });
+
+  it("says what a working sub-agent is doing now, and streams it only while hovered", async () => {
+    saveAgentMapView("flow");
+    const user = userEvent.setup();
+    const task = AsyncTaskSchema.parse({
+      task_id: "p",
+      conversation_id: "conv-1",
+      name: "planner",
+      description: "Plan the trip",
+      status: "running",
+      started_at: Date.now() - 134_000,
+    });
+    const events = [
+      { type: "TOOL_CALL_START", toolCallId: "c1", toolCallName: "web_search" },
+      { type: "TOOL_CALL_ARGS", toolCallId: "c1", delta: '{"query":"rome"}' },
+      { type: "TOOL_CALL_RESULT", toolCallId: "c1", content: "found" },
+      { type: "TOOL_CALL_START", toolCallId: "c2", toolCallName: "write_file" },
+      { type: "TOOL_CALL_ARGS", toolCallId: "c2", delta: '{"file_path":"/rome.md","content":"x"}' },
+      { type: "TOOL_CALL_RESULT", toolCallId: "c2", content: "ok" },
+    ];
+    const empty = applyTaskFrame(createTaskTree("conv-1"), task, "TASK_STARTED", Date.now());
+    const viewTask = vi.fn();
+    const value = (tree: typeof empty) =>
+      ({ tree, viewTask, openTaskId: null, openTask: vi.fn(), stopTask: vi.fn(), resumeTask: vi.fn(), isDecisionSent: () => false }) as unknown as BackgroundTasksContextValue;
+    const panel = (tree: typeof empty) => (
+      <BackgroundTasksContext.Provider value={value(tree)}>
+        <PanelHarness map={realisticMap()} />
+      </BackgroundTasksContext.Provider>
+    );
+    const { rerender } = render(panel(empty));
+    const flow = await screen.findByTestId("react-flow");
+    const tip = () => document.body.querySelector<HTMLElement>(".agent-map-flow-tip");
+    const planner = () => flow.querySelector<HTMLElement>('[data-id="a3/p"]')!;
+
+    await user.hover(planner());
+    expect(viewTask).toHaveBeenLastCalledWith("p");
+    // Nothing streamed yet: its status.
+    expect(tip()).toHaveTextContent("NowRunning");
+
+    rerender(panel({ ...empty, nodes: { p: { timeline: foldTimeline(events) } } } as unknown as typeof empty));
+    expect(tip()).toHaveTextContent("NowWrite rome.md2 steps · 2m 14s");
+
+    fireEvent.mouseLeave(planner());
+    expect(tip()).toBeNull();
+    expect(viewTask).toHaveBeenLastCalledWith(null);
   });
 
   it("opens a sub-agent's detail on click and on Enter; an answer frames its branch", async () => {

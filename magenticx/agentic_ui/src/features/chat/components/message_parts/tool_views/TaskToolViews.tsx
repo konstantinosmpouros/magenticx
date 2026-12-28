@@ -23,6 +23,7 @@ const STATUS_TONE: Record<SubagentRunStatus, string> = {
   running: "text-[hsl(var(--subagent-active))]",
   awaiting_approval: "text-warning",
   waiting_children: "text-[hsl(var(--subagent-active))]",
+  waiting_parent: "text-[hsl(var(--subagent-active))]",
   stopping: "text-muted-foreground",
   done: "text-success",
   failed: "text-destructive",

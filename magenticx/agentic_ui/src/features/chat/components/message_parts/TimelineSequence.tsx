@@ -14,6 +14,7 @@ import type {
 import { ArtifactTileRow } from "./ArtifactCard";
 import { BLOCK_REGISTRY, type BlockRenderContext } from "./block-registry";
 import { useStableHandlers } from "@/shared/hooks/useStableHandlers";
+import { withAgentTalk } from "@/features/chat/lib/agentTalk";
 import { splitWholeBlocks, splitWorkedBlocks } from "@/features/chat/lib/workedRow";
 import { artifactRuns } from "@/features/chat/lib/artifactRuns";
 
@@ -43,6 +44,8 @@ type TimelineSequenceProps = {
   onLoadAttachment?: (attachment: AttachmentOut, message: MessageOut) => Promise<Blob>;
   onPreviewAttachment?: (attachment: AttachmentOut, message: MessageOut) => void;
   subagentLinks?: TimelineSubagentLinks;
+  /** The background task whose own timeline this is (its drill-down): "the parent" is who started it. */
+  ownerTaskId?: string;
   /**
    * The chat answer's "Worked for …" row (AgentRunTimeline): given, the blocks
    * up to the run's last step render inside what it returns and only the
@@ -82,6 +85,7 @@ export function TimelineSequence({
   onLoadAttachment,
   onPreviewAttachment,
   subagentLinks,
+  ownerTaskId,
   stepsFrame,
   only,
   whole = false,
@@ -149,7 +153,7 @@ export function TimelineSequence({
       dropped = false;
       merged.push(block);
     }
-    return merged;
+    return withAgentTalk(merged);
   }, [timeline, statusOf, tree]);
 
   // Stable per-block callbacks (plan 45): an inline `() => onToggleThinking(…)`
@@ -214,6 +218,7 @@ export function TimelineSequence({
       subagentChildrenOf: tree.childrenOf,
       subagentStatusOf: statusOf,
       onOpenDelegation,
+      ownerTaskId,
       doneStatus:
         timeline.terminal && isLast
           ? timeline.terminalStatus

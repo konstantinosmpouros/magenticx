@@ -14,7 +14,6 @@ import type { ReactNode } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 
 import { EASE_ENTER, EASE_EXIT, REVEAL_TIMING } from "@/shared/lib/motion/panels";
-import { cn } from "@/shared/lib/utils";
 
 export function Reveal({
   open,
@@ -23,7 +22,7 @@ export function Reveal({
 }: {
   open: boolean;
   children: ReactNode;
-  /** On the clipping box (the one whose height animates). */
+  /** On the box whose height animates. */
   className?: string;
 }) {
   const reduce = useReducedMotion();
@@ -32,13 +31,17 @@ export function Reveal({
       {open ? (
         <motion.div
           key="reveal"
-          initial={reduce ? { opacity: 0 } : { height: 0, opacity: 0 }}
+          initial={reduce ? { opacity: 0 } : { height: 0, opacity: 0, overflow: "hidden" }}
           animate={
             reduce
               ? { opacity: 1, transition: { duration: 0.15 } }
               : {
                   height: "auto",
                   opacity: 1,
+                  overflow: "hidden",
+                  // Clipped only while it moves: a running card's glow, or a
+                  // focus ring, spreads outside the content's own box.
+                  transitionEnd: { overflow: "visible" },
                   transition: {
                     height: { duration: REVEAL_TIMING.open, ease: EASE_ENTER },
                     opacity: { duration: REVEAL_TIMING.open * 0.7, ease: "easeOut" },
@@ -48,9 +51,9 @@ export function Reveal({
           exit={
             reduce
               ? { opacity: 0, transition: { duration: 0.1 } }
-              : { height: 0, opacity: 0, transition: { duration: REVEAL_TIMING.close, ease: EASE_EXIT } }
+              : { height: 0, opacity: 0, overflow: "hidden", transition: { duration: REVEAL_TIMING.close, ease: EASE_EXIT } }
           }
-          className={cn("overflow-hidden", className)}
+          className={className}
         >
           {children}
         </motion.div>

@@ -33,6 +33,7 @@ import {
   answerItemId,
   type AgentMap,
   type AgentMapAnswer,
+  type AgentMapNode,
 } from "@/features/chat/lib/agentMap";
 import {
   answerFlowNodeIds,
@@ -49,6 +50,10 @@ import {
   type AgentFlowRootNode,
   type AgentFlowSubagentNode,
 } from "@/features/chat/lib/agentMapFlow";
+import { useMcpToolOriginOf } from "@/features/chat/lib/mcpToolOriginContext";
+import { taskElapsedLabel, taskLatestStep } from "@/features/chat/lib/taskTreeAdapter";
+import { isTaskSettled, useBackgroundTasksContext } from "@/features/inference";
+import type { AsyncTask } from "@/shared/lib/types";
 import { STATUS_META } from "@/features/chat/components/message_parts/subagentStatus";
 
 // The agent map's flow view: the tree view's map as a top-down graph, drawn
@@ -57,7 +62,8 @@ import { STATUS_META } from "@/features/chat/components/message_parts/subagentSt
 // agent on top, its answers under it (a Q label each, on the edge), their
 // sub-agents below — and styled by the theme (styles/agent-map-flow.css).
 // Pan and zoom, no dragging or joining. Hover or keyboard focus shows a tip
-// above a node: an answer's question, a sub-agent's instructions.
+// above a node: an answer's question; what a sub-agent is doing now, or its
+// instructions once it ended.
 // A sub-agent opens the same detail as in the tree, by click or by Enter on
 // its focused node; an answer (or the main agent) frames its own branch (or
 // the whole map). It fits itself on open and again when a node arrives or
@@ -269,6 +275,42 @@ function tipFor(node: AgentFlowNode): FlowTipContent | null {
   return null;
 }
 
+/** What a sub-agent at work is doing, for its tip: its latest step, then its steps and time so far. */
+function LiveTip({ anchor, node, task }: { anchor: DOMRect; node: AgentMapNode; task: AsyncTask }) {
+  const { taskId } = task;
+  const { t } = useTranslation("chat");
+  const tasks = useBackgroundTasksContext();
+  const originOf = useMcpToolOriginOf();
+  const viewTask = tasks?.viewTask;
+  // Its events stream only while someone looks at it.
+  React.useEffect(() => {
+    viewTask?.(taskId);
+    return () => viewTask?.(null);
+  }, [taskId, viewTask]);
+  const [now, setNow] = React.useState(() => Date.now());
+  React.useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
+  const latest = taskLatestStep(tasks?.tree.nodes[taskId], originOf);
+  const status = node.status ?? "running";
+  const elapsed = taskElapsedLabel(task, now);
+  const detail = [latest?.toolRuns ? t("agentTalk.steps", { count: latest.toolRuns }) : null, elapsed]
+    .filter(Boolean)
+    .join(" · ");
+  return (
+    <FlowTip
+      anchor={anchor}
+      content={{
+        caption: t("agentMap.now"),
+        // One that waits (for an approval, a reply, its own sub-agents) says for what.
+        text: status === "running" && latest ? latest.text : STATUS_META[status].label,
+        ...(detail ? { detail } : {}),
+      }}
+    />
+  );
+}
+
 const TIP_GAP = 8;
 const TIP_MARGIN = 8;
 
@@ -415,12 +457,16 @@ function FlowCanvas({
 
   // The tip of the node under the pointer or the keyboard focus, anchored
   // to where that node is on screen now; a pan or zoom hides it.
-  const [tip, setTip] = React.useState<{ anchor: DOMRect; content: FlowTipContent } | null>(null);
-  const showTip = (node: AgentFlowNode, element: Element) => {
-    const content = tipFor(node);
-    setTip(content ? { anchor: element.getBoundingClientRect(), content } : null);
-  };
+  const [tip, setTip] = React.useState<{ anchor: DOMRect; nodeId: string } | null>(null);
+  const showTip = (node: AgentFlowNode, element: Element) =>
+    setTip({ anchor: element.getBoundingClientRect(), nodeId: node.id });
   const hideTip = () => setTip(null);
+
+  const tasks = useBackgroundTasksContext();
+  const tipNode = tip ? nodes.find((node) => node.id === tip.nodeId) : undefined;
+  const tipAgent = tipNode?.type === "agentSubagent" ? tipNode.data.node : null;
+  const tipTask = tipAgent ? tasks?.tree.tasks[tipAgent.taskId] : undefined;
+  const tipContent = tipNode ? tipFor(tipNode) : null;
 
   const nodeFromEvent = (event: React.SyntheticEvent) => {
     const target = event.target as HTMLElement;
@@ -518,7 +564,11 @@ function FlowCanvas({
             ) : null}
           </ReactFlow>
         ) : null}
-        {tip ? <FlowTip anchor={tip.anchor} content={tip.content} /> : null}
+        {tip && tipAgent && tipTask && !isTaskSettled(tipTask.status) ? (
+          <LiveTip anchor={tip.anchor} node={tipAgent} task={tipTask} />
+        ) : tip && tipContent ? (
+          <FlowTip anchor={tip.anchor} content={tipContent} />
+        ) : null}
       </div>
     </FlowContext.Provider>
   );

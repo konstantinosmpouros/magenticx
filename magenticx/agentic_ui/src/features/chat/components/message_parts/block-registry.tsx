@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
 import type {
+  AgentMessageBlock,
+  AgentTalkBlock,
   ArtifactBlock,
   ChartBlock,
   CompactionBlock,
@@ -24,7 +26,7 @@ import { CompactionMarker } from "./ConversationMarkers";
 import { ContentBlockView } from "./Content";
 import { CoTBlock } from "./CoTBlock";
 import { SubagentTreeCard } from "./SubagentTreeCard";
-import { TaskInputBlockView } from "./TaskInputBlockView";
+import { AgentMessageRow, AgentTalkRow } from "./AgentTalk";
 import { TaskRefBlockView } from "./TaskRefBlockView";
 import { TaskSettledMarker } from "./TaskSettledMarker";
 import { UserInterjectionBlockView } from "./UserInterjectionBlockView";
@@ -55,6 +57,8 @@ export type BlockRenderContext = {
   // Opens a sub-agent a thinking block's agent delegated to (the agent map's
   // transcript), from its "Delegated to" row.
   onOpenDelegation?: (taskId: string) => void;
+  /** The background task whose own timeline this is; absent in an answer of the main agent. */
+  ownerTaskId?: string;
   doneStatus?: TimelineTerminalStatus;
   /** The whole run: still going, or how it ended (a Workflow builder card reads it). */
   runStatus?: "live" | TimelineTerminalStatus;
@@ -141,7 +145,16 @@ export const BLOCK_REGISTRY: Record<
   // tree, and the inline marker of a result pulled into this run.
   task_ref: (block) => <TaskRefBlockView block={block as TaskRefBlock} />,
   task_settled: (block) => <TaskSettledMarker block={block as TaskSettledBlock} />,
-  task_input: (block) => <TaskInputBlockView block={block as TaskInputBlock} />,
+  // The talk between agents (plan 56): what this one read, wrote and looked into.
+  agent_message: (block, ctx) => <AgentMessageRow block={block as AgentMessageBlock} ownerTaskId={ctx.ownerTaskId} />,
+  agent_talk: (block, ctx) => <AgentTalkRow tool={(block as AgentTalkBlock).tool} ownerTaskId={ctx.ownerTaskId} />,
+  // The message that made a finished task go on: from the agent that started it.
+  task_input: (block, ctx) => (
+    <AgentMessageRow
+      block={{ sender: "parent", taskId: "", name: "", text: (block as TaskInputBlock).text }}
+      ownerTaskId={ctx.ownerTaskId}
+    />
+  ),
   // Steering: a message the user sent while the run worked, where it was read.
   user_interjection: (block) => <UserInterjectionBlockView block={block as UserInterjectionBlock} />,
   thinking: (block, ctx) => (

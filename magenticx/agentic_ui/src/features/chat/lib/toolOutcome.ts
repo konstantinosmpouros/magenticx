@@ -198,6 +198,10 @@ export function failureLead(tool: TimelineToolExecution, args: ToolArgs | null, 
       return i18n.t("chat:toolOutcome.lead.startSubagent", {
         name: subagentName(str(args, "subagent_type") || "sub-agent"),
       });
+    case "message_agent":
+      return i18n.t("chat:toolOutcome.lead.messageAgent");
+    case "check_session":
+      return i18n.t("chat:toolOutcome.lead.checkSession");
     case "update_async_task":
       return i18n.t("chat:toolOutcome.lead.updateTask");
     case "check_async_task":

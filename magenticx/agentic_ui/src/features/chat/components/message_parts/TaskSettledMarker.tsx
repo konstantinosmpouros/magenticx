@@ -9,15 +9,19 @@ import { TaskMarker } from "./ConversationMarkers";
  * with a run of its own (TASK_SETTLED_INLINE, plan 41 §3.9). Persisted with the
  * run's events, so the moment the result arrived survives a reload. Opens the
  * task's drill-down when the tree is at hand.
+ *
+ * Only for a sub-agent the orchestrator itself started: one that another
+ * sub-agent started wakes that one, and its card already says it is done.
  */
 export function TaskSettledMarker({ block }: { block: TaskSettledBlock }) {
   const tasks = useBackgroundTasksContext();
-  const known = Boolean(tasks?.tree.tasks[block.taskId]);
+  const task = tasks?.tree.tasks[block.taskId];
+  if (task?.parentTaskId) return null;
   return (
     <TaskMarker
       status={block.status}
       text={taskSettledText(block.name, block.status)}
-      onOpen={tasks && known ? () => tasks.openTask(block.taskId) : undefined}
+      onOpen={tasks && task ? () => tasks.openTask(block.taskId) : undefined}
     />
   );
 }

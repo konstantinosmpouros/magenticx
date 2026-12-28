@@ -7,6 +7,19 @@ import type { MessageOut } from "@/shared/lib/types";
 const SCROLL_PADDING_TOP = 24;
 // Gap kept below the newest line so it never butts against the composer.
 const BOTTOM_BREATHING_ROOM = 48;
+// With less of the conversation than this left in it, a view shows nothing worth holding.
+const LEAST_IN_VIEW = 96;
+
+/**
+ * `spot`, unless the conversation has shrunk to above it: the steps of an answer
+ * a sub-agent's result continues fold away all at once, and a view held where it
+ * was would show an empty page. Then the newest line sits at the bottom instead.
+ */
+export function spotWithContent(spot: number, contentBottom: number, viewportHeight: number): number {
+  return contentBottom - spot >= LEAST_IN_VIEW
+    ? spot
+    : Math.max(0, contentBottom + BOTTOM_BREATHING_ROOM - viewportHeight);
+}
 
 /**
  * Where the view should sit while a reply streams, and how much room the spacer
@@ -18,7 +31,8 @@ const BOTTOM_BREATHING_ROOM = 48;
  * `heading` is where the view is going (where it is, at rest). With no question
  * to anchor yet (a retry, before its reply exists) the view stays there. With
  * `hold` (the per-token follow) it never moves back up from there either — the
- * user may have scrolled to the very bottom, into the spacer.
+ * user may have scrolled to the very bottom, into the spacer. A spot the
+ * conversation has shrunk away from is not held (`spotWithContent`).
  *
  * The spacer keeps both the target and the view's current spot (`scrollTop`)
  * reachable: shortening the page under the view made the browser clamp it up a
@@ -33,14 +47,15 @@ export function streamScrollTarget(m: {
   anchorTop: number | null;
   hold?: boolean;
 }) {
+  const heading = spotWithContent(m.heading, m.contentBottom, m.viewportHeight);
   const target =
     m.anchorTop === null
-      ? Math.max(0, m.heading)
+      ? Math.max(0, heading)
       : Math.max(
           0,
           m.anchorTop - SCROLL_PADDING_TOP,
           m.contentBottom + BOTTOM_BREATHING_ROOM - m.viewportHeight,
-          m.hold ? m.heading : 0,
+          m.hold ? heading : 0,
         );
   const lowest = Math.max(target, m.scrollTop);
   return {

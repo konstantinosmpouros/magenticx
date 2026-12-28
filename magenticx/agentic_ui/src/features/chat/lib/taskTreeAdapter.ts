@@ -15,6 +15,8 @@ import {
   toTitleCase,
 } from "@/features/inference";
 import { formatCompactTokens } from "@/shared/lib/utils";
+import { liveCoTTitle } from "./cotTitle";
+import type { McpToolOriginOf } from "./mcpToolDirectory";
 import type {
   AsyncTask,
   AsyncTaskDisplayStatus,
@@ -38,6 +40,8 @@ export function taskSubagentStatus(status: AsyncTaskDisplayStatus): SubagentRunS
       return "running";
     case "waiting_children":
       return "waiting_children";
+    case "waiting_parent":
+      return "waiting_parent";
     case "waiting":
       return "awaiting_approval";
     case "stopping":
@@ -76,6 +80,28 @@ export function taskElapsedLabel(task: AsyncTask, now: number): string | null {
   const end = isTaskSettled(task.status) ? (task.settledAt ?? null) : now;
   if (end === null || end < task.startedAt) return null;
   return formatTaskDuration(end - task.startedAt);
+}
+
+/**
+ * What a working task is doing right now, from its live events: its latest
+ * step in words, and how many tools it has run. Null until the first arrives.
+ */
+export function taskLatestStep(
+  node: AsyncTaskNodeView | undefined,
+  originOf?: McpToolOriginOf | null,
+): { text: string; toolRuns: number } | null {
+  if (!node) return null;
+  const blocks = nodeBlocks(node).filter((block) => block.kind === "thinking" || block.text.trim());
+  const last = blocks[blocks.length - 1];
+  if (!last) return null;
+  const text =
+    last.kind === "content" ? i18n.t("chat:agentMap.writing") : liveCoTTitle(last.items, originOf);
+  const toolRuns = blocks.reduce(
+    (count, block) =>
+      block.kind === "thinking" ? count + block.items.filter((item) => item.kind === "tool").length : count,
+    0,
+  );
+  return { text: text ?? i18n.t("chat:agentMap.starting"), toolRuns };
 }
 
 /** "1.2K in · 340 out", or null before the task used any tokens. */
@@ -192,13 +218,8 @@ export function buildTaskCardTree(
   };
 }
 
-const outcomeKey = (status: AsyncTaskStatus): "failed" | "stopped" | "finished" | "working" =>
-  status === "error" ? "failed" : status === "cancelled" ? "stopped" : status === "success" ? "finished" : "working";
-
-/** How a settled task's end reads in a sentence ("researcher finished"). */
-function taskOutcomeVerb(status: AsyncTaskStatus): string {
-  return i18n.t(`chat:taskTree.outcome.${outcomeKey(status)}`);
-}
+const outcomeKey = (status: AsyncTaskStatus): "failed" | "stopped" | "finished" =>
+  status === "error" ? "failed" : status === "cancelled" ? "stopped" : "finished";
 
 /** The notice row's line: "researcher finished · 2m 14s". */
 export function taskNoticeText(notice: TaskNotice): string {
@@ -213,6 +234,6 @@ export function taskNoticeText(notice: TaskNotice): string {
  * the inline marker. The name is title-cased the same way the task cards
  * label it, so the line and the card name the sub-agent identically.
  */
-export function taskSettledText(name: string, status: Parameters<typeof taskOutcomeVerb>[0]): string {
+export function taskSettledText(name: string, status: AsyncTaskStatus): string {
   return i18n.t(`chat:taskTree.settled.${outcomeKey(status)}`, { name: toTitleCase(name) ?? name });
 }

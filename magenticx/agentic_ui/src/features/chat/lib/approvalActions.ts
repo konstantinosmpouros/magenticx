@@ -13,7 +13,9 @@ import {
   MessageSquareText,
   Pencil,
   Plug,
+  ScanSearch,
   Search,
+  Send,
   Sparkles,
   SquareTerminal,
   Trash2,
@@ -38,7 +40,8 @@ import {
   humaniseName,
   languageForPath,
   subagentName,
-  titleFromArgs,
+  knownToolTitle,
+  PARENT_AGENT,
   type ToolArgs,
   undoDoubleEscaping,
 } from "./toolPresentation";
@@ -278,6 +281,21 @@ const BUILT_IN: Record<string, (a: ToolArgs) => Presented> = {
     meta: [i18n.t("chat:approvalAction.inBackground")],
     detail: markdown(str(a, "description")),
   }),
+  message_agent: (a) => ({
+    icon: Send,
+    tone: "info",
+    verb: i18n.t(
+      str(a, "to") === PARENT_AGENT ? "chat:approvalAction.messageParent" : "chat:approvalAction.messageSubagent",
+    ),
+    meta: [str(a, "to") === PARENT_AGENT ? "" : shortId(str(a, "to"))].filter(Boolean),
+    detail: markdown(str(a, "message")),
+  }),
+  check_session: (a) => ({
+    icon: ScanSearch,
+    tone: "neutral",
+    verb: i18n.t("chat:approvalAction.checkSession"),
+    meta: [shortId(str(a, "task_id"))].filter(Boolean),
+  }),
   update_async_task: (a) => ({
     icon: Bot,
     tone: "info",
@@ -479,7 +497,7 @@ export const presentApprovalAction = (request: HitlActionRequest, originOf?: Mcp
     presented = presentMcp(tool, request.args, originOf?.(tool) ?? null) ?? {
       icon: Wrench,
       tone: "neutral",
-      verb: titleFromArgs(tool, args) ?? humaniseName(tool),
+      verb: knownToolTitle(tool, args) ?? humaniseName(tool),
       meta: [],
       detail: argsDetail(request.args),
     };

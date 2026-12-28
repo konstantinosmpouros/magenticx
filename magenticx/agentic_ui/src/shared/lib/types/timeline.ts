@@ -147,9 +147,10 @@ export type ContentBlock = {
  *     `task` result), or the run ended while it was running — `failed` and
  *     `cancelled` follow the run's terminal status and stay distinct.
  *
- * Two more are only ever set on an async task's card (plan 41), whose status
+ * Three more are only ever set on an async task's card (plan 41), whose status
  * comes from the task itself, never from a run:
  *   - `waiting_children`: its own run ended, its sub-agents are still working;
+ *   - `waiting_parent`: it asked the agent that started it and waits for the reply;
  *   - `stopping`: the user pressed Stop and the cancel has not landed yet.
  */
 export type SubagentRunStatus =
@@ -157,6 +158,7 @@ export type SubagentRunStatus =
   | "running"
   | "awaiting_approval"
   | "waiting_children"
+  | "waiting_parent"
   | "stopping"
   | "done"
   | "failed"
@@ -310,13 +312,41 @@ export type TaskSettledBlock = {
 };
 
 /**
- * In a background task's own timeline (its drill-down): a follow-up its parent
- * sent with `update_async_task` (TASK_INPUT), where the run it started begins.
+ * In a background task's own timeline (its drill-down): the message that made
+ * it go on after it had finished (TASK_INPUT), where the run it started begins.
  */
 export type TaskInputBlock = {
   kind: "task_input";
   id: string;
   text: string;
+};
+
+/**
+ * A message another agent wrote to this one (TASK_MESSAGE, plan 56), where this
+ * run read it: from one of its sub-agents, or — in a background task's own
+ * timeline — from the agent that started it. `taskId` / `name` are the
+ * sub-agent's of the pair, whichever of the two wrote.
+ */
+export type AgentMessageBlock = {
+  kind: "agent_message";
+  id: string;
+  messageId: string;
+  taskId: string;
+  name: string;
+  sender: "parent" | "subagent";
+  text: string;
+};
+
+/**
+ * A tool step about another agent drawn as a row of the conversation instead
+ * of inside a thinking block: a message sent (`message_agent`) or a look into
+ * a session (`check_session`). Made when an answer is drawn
+ * (`withAgentTalk`), never by the fold.
+ */
+export type AgentTalkBlock = {
+  kind: "agent_talk";
+  id: string;
+  tool: TimelineToolExecution;
 };
 
 /**
@@ -475,6 +505,8 @@ export type TimelineBlock =
   | TaskRefBlock
   | TaskSettledBlock
   | TaskInputBlock
+  | AgentMessageBlock
+  | AgentTalkBlock
   | UserInterjectionBlock
   | WorkflowBuildBlock
   | ResearchBlock;

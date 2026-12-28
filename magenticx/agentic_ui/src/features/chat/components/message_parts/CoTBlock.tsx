@@ -199,9 +199,13 @@ export const TimelineToolItem = memo(
     // The string values written so far, while the arguments stream: the views
     // fill in live (a command typing in, a diff building, argument rows).
     const liveArgs = useMemo(() => (streaming ? partialToolArgs(tool.argsText).values : null), [streaming, tool.argsText]);
-    // A background task named by the conversation's task tree ("Checked Researcher").
+    // A sub-agent named by the conversation's task tree ("Stop Researcher").
     const taskName = useTaskName(
-      tool.name === "check_async_task" || tool.name === "cancel_async_task" ? argText(args, "task_id") : "",
+      ["check_async_task", "cancel_async_task", "check_session"].includes(tool.name)
+        ? argText(args, "task_id")
+        : tool.name === "message_agent"
+          ? argText(args, "to")
+          : "",
     );
     const failed = stepFailed(tool);
 
@@ -215,11 +219,20 @@ export const TimelineToolItem = memo(
           : toolTitle(tool.name, args);
     const liveTitle = streaming ? streamingToolTitle(tool.name, tool.argsText) : null;
     if (liveTitle) title = liveTitle;
-    else if (tool.name === "check_async_task") title = taskName ? `Checked ${taskName}` : "Checked a background task";
-    else if (tool.name === "cancel_async_task") {
-      title = `${failed || tool.state !== "output-available" ? "Stop" : "Stopped"} ${taskName ?? "a background task"}`;
-    } else if (failed && tool.name === "remember") title = `Didn't save “${argText(args, "name")}”`;
-    else if (failed && tool.name === "forget") title = `Forget “${argText(args, "name")}”`;
+    else if (taskName) {
+      const key =
+        tool.name === "check_session"
+          ? "sessionNamed"
+          : tool.name === "message_agent"
+            ? "messageNamed"
+            : tool.name === "check_async_task"
+              ? "checkedNamed"
+              : failed || tool.state !== "output-available"
+                ? "stopNamed"
+                : "stoppedNamed";
+      title = t(`toolTitle.${key}`, { name: taskName });
+    } else if (failed && tool.name === "remember") title = t("toolTitle.notSaved", { name: argText(args, "name") });
+    else if (failed && tool.name === "forget") title = t("toolTitle.forgetNamed", { name: argText(args, "name") });
     const titleHint = toolTitleHint(tool.name, args);
     // An MCP step's note is its query or page, read the same way on every server.
     const meta = failed || streaming ? undefined : toolMeta(tool.name, args, tool.result, mcpOrigin?.serverName);
@@ -300,7 +313,7 @@ export const TimelineToolItem = memo(
           className="text-sm"
           label={
             <CollapsibleTrigger
-              className="flex max-w-full items-center gap-2 text-left transition-colors hover:text-foreground"
+              className="flex w-full items-center gap-2 text-left transition-colors hover:text-foreground"
               aria-label={t("cot.toggleDetails", { title })}
             >
               {row}
@@ -367,7 +380,7 @@ const TimelineHitlItem = memo(
           label={
             <CollapsibleTrigger
               disabled={!hasDetail}
-              className="flex max-w-full items-center gap-2 text-left transition-colors hover:text-foreground disabled:cursor-default"
+              className="flex w-full items-center gap-2 text-left transition-colors hover:text-foreground disabled:cursor-default"
               aria-label={t("cot.toggleDetails", { title: headline })}
             >
               <span
@@ -501,7 +514,7 @@ const TimelineAskUserItem = memo(
           label={
             <CollapsibleTrigger
               disabled={!count}
-              className="flex max-w-full items-center gap-2 text-left transition-colors hover:text-foreground disabled:cursor-default"
+              className="flex w-full items-center gap-2 text-left transition-colors hover:text-foreground disabled:cursor-default"
               aria-label={t("cot.toggleQuestions", { label: label.toLowerCase() })}
             >
               <span

@@ -36,8 +36,10 @@ export const BRIDGE_RUN_EXPIRED_EVENT_TYPE = "BRIDGE_RUN_EXPIRED" as const;
 // Async sub-agents (plan 41 §14.4), inside a run's own stream.
 export const TASK_LAUNCHED_EVENT_TYPE = "TASK_LAUNCHED" as const;
 export const TASK_SETTLED_INLINE_EVENT_TYPE = "TASK_SETTLED_INLINE" as const;
-// In a task's own stream: a follow-up instruction it received (update_async_task).
+// In a task's own stream: the message that made a finished task go on.
 export const TASK_INPUT_EVENT_TYPE = "TASK_INPUT" as const;
+// A message from an agent one step away, where the run read it (plan 56).
+export const TASK_MESSAGE_EVENT_TYPE = "TASK_MESSAGE" as const;
 // Steering (SSE plan, phase 5): a message the user sent while the run worked,
 // read by the run at its next step.
 export const USER_INTERJECTION_EVENT_TYPE = "USER_INTERJECTION" as const;
@@ -141,11 +143,19 @@ export const TaskLaunchedPayloadSchema = z.object({
   task_id: z.string().min(1),
   name: z.string().nullish(),
   description: z.string().nullish(),
-  // "update": an `update_async_task` reached an existing task (shown as "Updated task").
+  // "update": a message made a finished task go on (shown as "Updated task").
   action: z.enum(["start", "update"]).catch("start").optional(),
 });
 
 export const TaskInputPayloadSchema = z.object({
+  text: z.string().min(1),
+});
+
+export const TaskMessagePayloadSchema = z.object({
+  message_id: z.string().min(1),
+  task_id: z.string().min(1),
+  name: z.string().nullish(),
+  sender: z.enum(["parent", "subagent"]),
   text: z.string().min(1),
 });
 

@@ -179,17 +179,14 @@ export function CompactionMarker({
 // --- Background task ---------------------------------------------------------------
 
 /** The rule's label for a task's end, with an icon so it never relies on colour alone. */
-function taskOutcome(status: AsyncTaskStatus): { label: string; icon?: ReactNode; tone?: string } {
-  if (status === "success") {
-    return { label: i18n.t("chat:markers.finished"), icon: <Check className="h-3.5 w-3.5" aria-hidden />, tone: "text-success" };
-  }
+function taskOutcome(status: AsyncTaskStatus): { label: string; icon: ReactNode; tone?: string } {
   if (status === "error") {
     return { label: i18n.t("chat:markers.failed"), icon: <CircleAlert className="h-3.5 w-3.5" aria-hidden />, tone: "text-destructive" };
   }
   if (status === "cancelled") {
     return { label: i18n.t("chat:markers.stopped"), icon: <CircleSlash className="h-3.5 w-3.5" aria-hidden /> };
   }
-  return { label: i18n.t("chat:markers.working") };
+  return { label: i18n.t("chat:markers.finished"), icon: <Check className="h-3.5 w-3.5" aria-hidden />, tone: "text-success" };
 }
 
 type TaskMarkerProps = {
@@ -205,7 +202,6 @@ type TaskMarkerProps = {
 export function TaskMarker({ status, text, onOpen, className }: TaskMarkerProps) {
   const { t } = useTranslation("chat");
   const outcome = taskOutcome(status);
-  const settled = status === "success" || status === "error" || status === "cancelled";
   return (
     <div role="separator" aria-label={text} className={cn("flex w-full flex-col gap-1 py-0.5", className)}>
       {onOpen ? (
@@ -223,7 +219,7 @@ export function TaskMarker({ status, text, onOpen, className }: TaskMarkerProps)
           <span className="min-w-0 truncate">{text}</span>
         </span>
       )}
-      <MarkerRule label={outcome.label} icon={outcome.icon} tone={outcome.tone} inProgress={!settled} />
+      <MarkerRule label={outcome.label} icon={outcome.icon} tone={outcome.tone} />
     </div>
   );
 }

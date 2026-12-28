@@ -14,6 +14,7 @@ import {
   humaniseName,
   isMcpTool,
   languageForPath,
+  knownToolTitle,
   titleFromArgs,
   toDiff,
   type ToolArgs,
@@ -251,7 +252,7 @@ export const presentApproval = (
     summary = PRESENTERS[name](args);
   } else {
     summary = {
-      title: titleFromArgs(name, args) ?? humaniseName(name),
+      title: knownToolTitle(name, args) ?? humaniseName(name),
       fields: argFields(action.args),
     };
   }

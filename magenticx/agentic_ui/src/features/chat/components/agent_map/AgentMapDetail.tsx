@@ -285,6 +285,7 @@ export function AgentMapDetail({
               <TimelineSequence
                 timeline={transcript.timeline}
                 runId={node.messageId}
+                ownerTaskId={task?.taskId}
                 isStreaming={transcript.live}
                 expandedThinking={expandedThinking}
                 onToggleThinking={onToggleThinking}

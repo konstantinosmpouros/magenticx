@@ -174,6 +174,7 @@ export function ToolStepBody({ tool, args: rawArgs, liveArgs, isMcp, hasMeta }: 
     case "read_file":
     case "forget":
     case "cancel_async_task":
+    case "check_session":
       return null;
     case "ls":
     case "glob":
@@ -203,6 +204,7 @@ export function ToolStepBody({ tool, args: rawArgs, liveArgs, isMcp, hasMeta }: 
     case "start_async_task":
       body = text(a, "description") ? <Prose content={text(a, "description")} /> : null;
       break;
+    case "message_agent":
     case "update_async_task":
       body = text(a, "message") ? <Prose content={text(a, "message")} /> : null;
       break;

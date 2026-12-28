@@ -98,6 +98,19 @@
   }
 }
 
+/* ---- The talk between agents (AgentTalk.tsx) ----------------------------
+   A row followed by another one is joined to it by a thin line from its glyph
+   down over the gap between them (the glyph is 1.75rem). */
+.agent-talk-row:has(+ .agent-talk-row)::before {
+  content: "";
+  position: absolute;
+  left: calc(0.875rem - 0.5px);
+  top: 2rem;
+  bottom: -0.5rem;
+  width: 1px;
+  background: hsl(var(--border));
+}
+
 @media (prefers-reduced-motion: reduce) {
   .live-border-ring::before,
   .live-border-glow::before {

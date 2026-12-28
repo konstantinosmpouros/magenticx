@@ -8,11 +8,11 @@ import { executeTitle, failureLead, stepFailed, streamingToolTitle } from "./too
 import {
   asToolArgs,
   humaniseName,
+  knownToolTitle,
   parseToolArgs,
   REVIEW_SUGGESTIONS_TOOL,
   reviewSuggestionsTitle,
   subagentName,
-  titleFromArgs,
   toolTitle,
 } from "./toolPresentation";
 
@@ -96,7 +96,7 @@ function stepTitle(
       if (item.name === "execute") return clipTitle(executeTitle(asToolArgs(args)));
       // Worded by where it stands: "Reviewing your suggestions…", then its outcome.
       if (item.name === REVIEW_SUGGESTIONS_TOOL) return clipTitle(reviewSuggestionsTitle(args, item));
-      const known = titleFromArgs(item.name, args);
+      const known = knownToolTitle(item.name, args);
       if (known) return clipTitle(known);
       // An MCP server's tool, named as its step is: "Used Charts · Render team charts".
       const origin = originOf?.(item.name);
@@ -104,9 +104,9 @@ function stepTitle(
         const name = mcpToolTitle(origin.tool, origin.serverName);
         return clipTitle(done ? i18n.t("chat:cotTitle.used", { name }) : i18n.t("chat:cotTitle.using", { name }));
       }
-      const label = toolTitle(item.name, args);
-      // A tool with no label of its own reads as words, not `fetch_weather`.
-      const name = label === item.name ? humaniseName(item.name) : label;
+      const title = toolTitle(item.name, args);
+      // A tool that is not ours reads as words, not `fetch_weather`.
+      const name = title === item.name ? humaniseName(item.name) : title;
       return clipTitle(done ? i18n.t("chat:cotTitle.used", { name }) : i18n.t("chat:cotTitle.using", { name }));
     }
     if (item.kind === "delegation") {

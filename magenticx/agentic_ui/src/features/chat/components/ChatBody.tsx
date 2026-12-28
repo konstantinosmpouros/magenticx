@@ -20,7 +20,8 @@ import { ConversationRail } from "./message_parts/ConversationRail";
 import { TaskNoticeRow } from "./message_parts/TaskNoticeRow";
 import { TaskSidePanel } from "./message_parts/RunSidePanels";
 
-import { findStreamAnchor, streamScrollTarget } from "@/features/chat/lib/streamScroll";
+import { findStreamAnchor, spotWithContent, streamScrollTarget } from "@/features/chat/lib/streamScroll";
+import { isMessageNotice } from "@/features/chat/lib/agentTalk";
 import { groupAnswers } from "@/features/chat/lib/answerGroups";
 import { useWorkedGroups } from "@/features/chat/hooks/useWorkedGroups";
 import { useMessageDeepLink } from "@/features/chat/hooks/useMessageDeepLink";
@@ -833,7 +834,8 @@ export default function ChatBody({
   // shortened the page under the view and the browser clamped it down a step.
   // Before paint, from the spot the view had before this commit: the answer's
   // live steps folding into its "Worked for" row can shorten the page in the
-  // same commit, and the clamped spot must never be the one painted.
+  // same commit, and the clamped spot must never be the one painted. Only a view
+  // that shortening left with nothing in it moves, to the newest line.
   const wasStreamingRef = React.useRef(false);
   React.useLayoutEffect(() => {
     const wasStreaming = wasStreamingRef.current;
@@ -842,11 +844,18 @@ export default function ChatBody({
     const m = measure();
     if (!m) return;
     const keep = lastKnownTopRef.current;
+    const shown = spotWithContent(keep, m.contentBottom, m.H);
+    if (shown !== keep) {
+      stopScrollAnim();
+      setSpacerHeight(shown + m.H - m.contentBottom);
+      writeScrollTop(shown);
+      return;
+    }
     const heading = animFrameRef.current !== null ? targetScrollRef.current : keep;
     setSpacerHeight(Math.max(0, Math.max(keep, heading) + m.H - m.contentBottom));
     if (Math.abs(m.scrollTop - keep) > 1) writeScrollTop(keep);
     else noteBottom();
-  }, [isStreaming, measure, noteBottom, setSpacerHeight, writeScrollTop]);
+  }, [isStreaming, measure, noteBottom, setSpacerHeight, stopScrollAnim, writeScrollTop]);
 
   const handleJumpToBottom = React.useCallback(() => {
     setIsPinnedToBottom(true);
@@ -1079,6 +1088,8 @@ export default function ChatBody({
               // user bubble — no edit, copy or branch controls.
               if (message.kind === "task_notification") {
                 if (workedGroups.foldedNoticeIds.has(message.id)) return null;
+                // A message between agents whose text this view does not carry (a shared conversation).
+                if (isMessageNotice(message.taskNotice) && !message.taskNotice?.text) return null;
                 return (
                   <div
                     key={rowKeys[index]}

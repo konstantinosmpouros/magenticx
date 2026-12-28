@@ -221,7 +221,8 @@ afterEach(() => {
 describe("workflow builder motion", () => {
   it("opens and closes the step editor without re-framing or moving the graph", async () => {
     renderBuilder();
-    await screen.findByTestId("react-flow");
+    // The first render also loads the canvas module: over a second on a busy machine.
+    await screen.findByTestId("react-flow", {}, { timeout: 10_000 });
     await addTrigger();
     view.fitView.mockClear();
     view.setViewport.mockClear();

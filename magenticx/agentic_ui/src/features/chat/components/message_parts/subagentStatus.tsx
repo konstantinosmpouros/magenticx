@@ -6,6 +6,7 @@ import {
   Clock,
   ListTree,
   Loader2,
+  MessageCircleQuestion,
 } from "lucide-react";
 import type { ReactNode } from "react";
 
@@ -49,6 +50,14 @@ export const STATUS_META: Record<
     },
     chip: "bg-[hsl(var(--subagent-active)/0.12)] text-[hsl(var(--subagent-active))]",
     icon: <ListTree className="h-3 w-3" aria-hidden="true" />,
+  },
+  // One that asked the agent that started it, and waits for the reply (plan 56).
+  waiting_parent: {
+    get label() {
+      return i18n.t("chat:subagentStatus.waiting_parent");
+    },
+    chip: "bg-[hsl(var(--subagent-active)/0.12)] text-[hsl(var(--subagent-active))]",
+    icon: <MessageCircleQuestion className="h-3 w-3" aria-hidden="true" />,
   },
   // Between the Stop click and the cancel landing.
   stopping: {

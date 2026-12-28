@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  agentNodeDuration,
   agentTranscript,
   buildAgentMap,
   buildAnswerNodes,
@@ -173,6 +174,13 @@ describe("agent map: status, duration, tools", () => {
     expect(node.status).toBe("running");
     expect(node.durationMs).toBeNull();
     expect(node.startedAt).toBe(5);
+  });
+
+  it("counts the time of a sub-agent that waits, like one that runs", () => {
+    const [node] = buildAnswerNodes("m", fold([task("a", "analyst", "Look"), started("a", ["tools:a"], 5)]), true);
+
+    expect(agentNodeDuration({ ...node, status: "waiting_parent" }, 42_005)).toBe("42s");
+    expect(agentNodeDuration({ ...node, status: "done" }, 42_005)).toBeNull();
   });
 
   it("formats durations", () => {

@@ -317,7 +317,10 @@
     "via": "via {{server}}",
     "letContinue": "Let the agent continue",
     "editWorkflow": "Change your workflow",
-    "untilPublish": "nothing runs until you publish"
+    "untilPublish": "nothing runs until you publish",
+    "messageSubagent": "Send a message to a sub-agent",
+    "messageParent": "Send a message to the agent that started it",
+    "checkSession": "Look into a sub-agent's session"
   },
   "approvalSummary": {
     "generic": "The agent is asking for your approval",
@@ -402,7 +405,9 @@
       "checkTask": "Couldn't check the task",
       "stopTask": "Didn't stop the task",
       "searchPast": "Couldn't search past chats",
-      "failed": "{{title}} failed"
+      "failed": "{{title}} failed",
+      "messageAgent": "Couldn't send the message",
+      "checkSession": "Couldn't look into the session"
     },
     "timedOut": "timed out",
     "phrase": {
@@ -445,12 +450,7 @@
     "createdSkill": "Created skill \"{{name}}\"",
     "handOff": "Hand off to the {{name}} sub-agent",
     "startBackground": "Start the {{name}} sub-agent in the background",
-    "startTask": "Start a background task",
-    "updateTask": "Update a background task",
-    "checkTask": "Check a background task",
     "listTasksFiltered": "List {{filter}} background tasks",
-    "listTasks": "List background tasks",
-    "stopTask": "Stop a background task",
     "commentedOn": "Commented on {{document}}",
     "repliedOn": "Replied to a comment on {{document}}",
     "replied": "Replied to a comment",
@@ -470,7 +470,18 @@
       "open": "open",
       "resolved": "resolved",
       "all": "all"
-    }
+    },
+    "searchWeb": "Search the web for “{{query}}”",
+    "chart": "Draw the chart “{{name}}”",
+    "present": "Show {{name}}",
+    "messageParent": "Message the agent that started it",
+    "messageNamed": "Message {{name}}",
+    "sessionNamed": "Look into {{name}}'s session",
+    "checkedNamed": "Checked {{name}}",
+    "stopNamed": "Stop {{name}}",
+    "stoppedNamed": "Stopped {{name}}",
+    "notSaved": "Didn't save “{{name}}”",
+    "forgetNamed": "Forget “{{name}}”"
   },
   "commentListing": {
     "none": {
@@ -572,7 +583,8 @@
     "stopping": "Stopping",
     "done": "Done",
     "failed": "Failed",
-    "cancelled": "Cancelled"
+    "cancelled": "Cancelled",
+    "waiting_parent": "Waiting for a reply"
   },
   "agentMap": {
     "subagentN": "Sub-agent {{number}}",
@@ -631,7 +643,10 @@
     "showChildren_one": "Show the {{count}} sub-agent it delegated to",
     "showChildren_other": "Show the {{count}} sub-agents it delegated to",
     "nested_one": "{{count}} nested sub-agent",
-    "nested_other": "{{count}} nested sub-agents"
+    "nested_other": "{{count}} nested sub-agents",
+    "now": "Now",
+    "writing": "Writing its answer",
+    "starting": "Getting started"
   },
   "agentDuration": {
     "lessThanSecond": "<1s",
@@ -645,14 +660,7 @@
     "settled": {
       "failed": "{{name}} failed",
       "stopped": "{{name}} was stopped",
-      "finished": "{{name}} finished",
-      "working": "{{name}} is still working"
-    },
-    "outcome": {
-      "failed": "failed",
-      "stopped": "was stopped",
-      "finished": "finished",
-      "working": "is still working"
+      "finished": "{{name}} finished"
     }
   },
   "jsonResult": {
@@ -1081,7 +1089,6 @@
     "finished": "Finished",
     "failed": "Failed",
     "stopped": "Stopped",
-    "working": "Working…",
     "openTask": "{{text}} — open the task"
   },
   "editMessage": "Edit your message",
@@ -1136,7 +1143,6 @@
     "sources": "Sources",
     "loadingApproval": "Loading the approval",
     "subagent": "Sub-agent",
-    "followUp": "Follow-up from the parent agent",
     "taskUpdated": "Updated task in the background",
     "taskStarted": "Started task in the background",
     "stoppingName": "Stopping {{name}}",
@@ -1461,5 +1467,34 @@
     "label": "Side panel"
   },
   "pauseExpired_one": "This waited {{count}} minute for your answer and was closed. Send your message again to continue.",
-  "pauseExpired_other": "This waited {{count}} minutes for your answer and was closed. Send your message again to continue."
+  "pauseExpired_other": "This waited {{count}} minutes for your answer and was closed. Send your message again to continue.",
+  "agentTalk": {
+    "from": {
+      "named": "Received message from <who>{{name}}</who>",
+      "main": "Received message from <who>the main agent</who>",
+      "any": "Received message from <who>another agent</who>"
+    },
+    "to": {
+      "named": "Message to <who>{{name}}</who>",
+      "main": "Message to <who>the main agent</who>",
+      "any": "Message to <who>another agent</who>"
+    },
+    "checked": {
+      "named": "Looked into the session of <who>{{name}}</who>",
+      "any": "Looked into the session of <who>a sub-agent</who>"
+    },
+    "search": "“{{words}}”",
+    "step": "Step {{number}}",
+    "show": {
+      "tools": "Tool runs",
+      "text": "What was said",
+      "errors": "Errors"
+    },
+    "steps_one": "{{count}} step",
+    "steps_other": "{{count}} steps",
+    "toggleFound": "Show or hide what it found",
+    "toggleMessage": "Show or hide the message",
+    "received": "Received a message",
+    "sent": "Sent a message"
+  }
 }

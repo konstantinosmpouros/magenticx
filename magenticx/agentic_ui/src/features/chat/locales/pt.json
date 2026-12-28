@@ -324,7 +324,10 @@
     "via": "via {{server}}",
     "letContinue": "Deixar o agente continuar",
     "editWorkflow": "Alterar seu fluxo de trabalho",
-    "untilPublish": "nada é executado até você publicar"
+    "untilPublish": "nada é executado até você publicar",
+    "messageSubagent": "Enviar uma mensagem a um subagente",
+    "messageParent": "Enviar uma mensagem ao agente que o iniciou",
+    "checkSession": "Consultar a sessão de um subagente"
   },
   "approvalSummary": {
     "generic": "O agente está pedindo sua aprovação",
@@ -409,7 +412,9 @@
       "checkTask": "Não foi possível verificar a tarefa",
       "stopTask": "A tarefa não foi parada",
       "searchPast": "Não foi possível pesquisar as conversas anteriores",
-      "failed": "{{title}} falhou"
+      "failed": "{{title}} falhou",
+      "messageAgent": "Não foi possível enviar a mensagem",
+      "checkSession": "Não foi possível consultar a sessão"
     },
     "timedOut": "tempo esgotado",
     "phrase": {
@@ -452,12 +457,7 @@
     "createdSkill": "Criou a habilidade \"{{name}}\"",
     "handOff": "Passar para o subagente {{name}}",
     "startBackground": "Iniciar o subagente {{name}} em segundo plano",
-    "startTask": "Iniciar uma tarefa em segundo plano",
-    "updateTask": "Atualizar uma tarefa em segundo plano",
-    "checkTask": "Verificar uma tarefa em segundo plano",
     "listTasksFiltered": "Listar tarefas em segundo plano ({{filter}})",
-    "listTasks": "Listar tarefas em segundo plano",
-    "stopTask": "Parar uma tarefa em segundo plano",
     "commentedOn": "Comentou em {{document}}",
     "repliedOn": "Respondeu a um comentário em {{document}}",
     "replied": "Respondeu a um comentário",
@@ -477,7 +477,18 @@
       "open": "abertos",
       "resolved": "resolvidos",
       "all": "todos"
-    }
+    },
+    "searchWeb": "Pesquisar \"{{query}}\" na web",
+    "chart": "Desenhar o gráfico \"{{name}}\"",
+    "present": "Mostrar {{name}}",
+    "messageParent": "Mensagem ao agente que o iniciou",
+    "messageNamed": "Mensagem a {{name}}",
+    "sessionNamed": "Consultar a sessão de {{name}}",
+    "checkedNamed": "{{name}} verificado",
+    "stopNamed": "Parar {{name}}",
+    "stoppedNamed": "{{name}} parado",
+    "notSaved": "\"{{name}}\" não foi salvo",
+    "forgetNamed": "Esquecer \"{{name}}\""
   },
   "commentListing": {
     "none": {
@@ -592,7 +603,8 @@
     "stopping": "Parando",
     "done": "Concluído",
     "failed": "Falhou",
-    "cancelled": "Cancelado"
+    "cancelled": "Cancelado",
+    "waiting_parent": "Aguardando resposta"
   },
   "agentMap": {
     "subagentN": "Subagente {{number}}",
@@ -660,7 +672,10 @@
     "showChildren_other": "Mostrar os {{count}} subagentes a quem delegou",
     "nested_one": "{{count}} subagente aninhado",
     "nested_many": "{{count}} subagentes aninhados",
-    "nested_other": "{{count}} subagentes aninhados"
+    "nested_other": "{{count}} subagentes aninhados",
+    "now": "Agora",
+    "writing": "Escrevendo a resposta",
+    "starting": "Começando"
   },
   "agentDuration": {
     "lessThanSecond": "<1s",
@@ -674,14 +689,7 @@
     "settled": {
       "failed": "{{name}} falhou",
       "stopped": "{{name}} foi parado",
-      "finished": "{{name}} terminou",
-      "working": "{{name}} ainda está trabalhando"
-    },
-    "outcome": {
-      "failed": "falhou",
-      "stopped": "foi parado",
-      "finished": "terminou",
-      "working": "ainda está trabalhando"
+      "finished": "{{name}} terminou"
     }
   },
   "jsonResult": {
@@ -1116,7 +1124,6 @@
     "finished": "Concluído",
     "failed": "Falhou",
     "stopped": "Parado",
-    "working": "Trabalhando…",
     "openTask": "{{text}} — abrir a tarefa"
   },
   "editMessage": "Editar sua mensagem",
@@ -1175,7 +1182,6 @@
     "sources": "Fontes",
     "loadingApproval": "Carregando a aprovação",
     "subagent": "Subagente",
-    "followUp": "Acompanhamento do agente principal",
     "taskUpdated": "Tarefa atualizada em segundo plano",
     "taskStarted": "Tarefa iniciada em segundo plano",
     "stoppingName": "Parando {{name}}",
@@ -1510,5 +1516,35 @@
   },
   "pauseExpired_one": "Esperou {{count}} minuto pela sua resposta e foi fechada. Envie a sua mensagem novamente para continuar.",
   "pauseExpired_many": "Esperou {{count}} minutos pela sua resposta e foi fechada. Envie a sua mensagem novamente para continuar.",
-  "pauseExpired_other": "Esperou {{count}} minutos pela sua resposta e foi fechada. Envie a sua mensagem novamente para continuar."
+  "pauseExpired_other": "Esperou {{count}} minutos pela sua resposta e foi fechada. Envie a sua mensagem novamente para continuar.",
+  "agentTalk": {
+    "from": {
+      "named": "Mensagem recebida de <who>{{name}}</who>",
+      "main": "Mensagem recebida do <who>agente principal</who>",
+      "any": "Mensagem recebida de <who>outro agente</who>"
+    },
+    "to": {
+      "named": "Mensagem a <who>{{name}}</who>",
+      "main": "Mensagem ao <who>agente principal</who>",
+      "any": "Mensagem a <who>outro agente</who>"
+    },
+    "checked": {
+      "named": "Consultou a sessão de <who>{{name}}</who>",
+      "any": "Consultou a sessão de <who>um subagente</who>"
+    },
+    "search": "\"{{words}}\"",
+    "step": "Etapa {{number}}",
+    "show": {
+      "tools": "Usos de ferramentas",
+      "text": "O que foi dito",
+      "errors": "Erros"
+    },
+    "steps_one": "{{count}} etapa",
+    "steps_many": "{{count}} etapas",
+    "steps_other": "{{count}} etapas",
+    "toggleFound": "Mostrar ou ocultar o que encontrou",
+    "toggleMessage": "Mostrar ou ocultar a mensagem",
+    "received": "Recebeu uma mensagem",
+    "sent": "Enviou uma mensagem"
+  }
 }

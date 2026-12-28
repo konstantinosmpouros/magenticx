@@ -22,6 +22,8 @@ const STEP_KINDS: ReadonlySet<TimelineBlock["kind"]> = new Set([
   "task_ref",
   "task_settled",
   "task_input",
+  "agent_message",
+  "agent_talk",
 ]);
 
 /**

@@ -18,10 +18,12 @@ import {
   SubAgentCompletedPayloadSchema,
   SubAgentPayloadSchema,
   TASK_INPUT_EVENT_TYPE,
+  TASK_MESSAGE_EVENT_TYPE,
   TASK_LAUNCHED_EVENT_TYPE,
   TASK_SETTLED_INLINE_EVENT_TYPE,
   TASK_SUBAGENT_EVENT_TYPE,
   TaskInputPayloadSchema,
+  TaskMessagePayloadSchema,
   TaskLaunchedPayloadSchema,
   TaskSettledInlinePayloadSchema,
   TaskSubAgentPayloadSchema,
@@ -53,6 +55,7 @@ import type {
   SubagentBlock,
   SubagentFoldIndexes,
   SubagentRunStatus,
+  AgentMessageBlock,
   TaskInputBlock,
   TaskRefBlock,
   TaskSettledBlock,
@@ -691,6 +694,30 @@ function pushTaskRefBlock(session: Session, event: RawEvent): void {
     name: name || "sub-agent",
     ...(description ? { description } : {}),
     ...(action === "update" ? { action } : {}),
+  };
+  session.state.blocks.push(block);
+  session.clonedBlocks.add(session.state.blocks.length - 1);
+}
+
+/**
+ * TASK_MESSAGE: what another agent wrote, where this run read it (plan 56).
+ * Once per message: a resumed run reads its conversation again.
+ */
+function pushAgentMessageBlock(session: Session, event: RawEvent): void {
+  const parsed = TaskMessagePayloadSchema.safeParse(taskEventPayload(event));
+  if (!parsed.success) return;
+  const { message_id, task_id, name, sender, text } = parsed.data;
+  if (session.state.blocks.some((block) => block.kind === "agent_message" && block.messageId === message_id)) return;
+  closeThinking(session, eventTimestamp(event));
+  session.state.fold.openContentIndex = null;
+  const block: AgentMessageBlock = {
+    kind: "agent_message",
+    id: nextBlockId(session),
+    messageId: message_id,
+    taskId: task_id,
+    name: name || "sub-agent",
+    sender,
+    text,
   };
   session.state.blocks.push(block);
   session.clonedBlocks.add(session.state.blocks.length - 1);
@@ -1691,6 +1718,10 @@ function applyEvent(session: Session, event: RawEvent): void {
     pushTaskInputBlock(session, event);
     return;
   }
+  if (type === TASK_MESSAGE_EVENT_TYPE) {
+    pushAgentMessageBlock(session, event);
+    return;
+  }
   if (type === USER_INTERJECTION_EVENT_TYPE) {
     pushUserInterjectionBlock(session, event);
     return;
@@ -1710,6 +1741,10 @@ function applyEvent(session: Session, event: RawEvent): void {
     }
     if (name === TASK_INPUT_EVENT_TYPE) {
       pushTaskInputBlock(session, event);
+      return;
+    }
+    if (name === TASK_MESSAGE_EVENT_TYPE) {
+      pushAgentMessageBlock(session, event);
       return;
     }
     if (name === USER_INTERJECTION_EVENT_TYPE) {

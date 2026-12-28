@@ -2,19 +2,34 @@ import {
   Activity,
   BookOpen,
   Bot,
+  Boxes,
   Brain,
+  ChartColumn,
   CircleStop,
+  ClipboardCheck,
+  ClipboardList,
   FileCheck2,
+  FilePlus2,
   FileX2,
   FolderOpen,
+  Globe,
   Image,
   ListChecks,
+  ListTodo,
+  MessageCircleQuestion,
   MessageSquarePlus,
   MessageSquareReply,
   MessagesSquare,
+  NotebookPen,
   Pencil,
+  Presentation,
+  ScanSearch,
   Search,
+  Send,
+  Sparkles,
   SquareTerminal,
+  Workflow,
+  Wrench,
   type LucideIcon,
 } from "lucide-react";
 import { i18n } from "../i18n";
@@ -22,23 +37,15 @@ import { i18n } from "../i18n";
 /**
  * How a tool call is presented in the chain of thought.
  *
- * Most tools render generically: the raw tool name, the arguments, then the
- * result. A few read better with a human label and without their arguments —
- * `view_image` is the clear case, where the path is noise and the picture is
- * the whole point.
- *
- * Keyed by the tool name the agents service emits, so an unlisted tool keeps
- * the generic treatment and nothing has to be registered here to work.
+ * Every tool of our own agents has a name in people's words (`common:lib.tools`,
+ * keyed by the tool's name) and an icon here; a test reads the agents service's
+ * sources and fails for one that has neither. Any other tool — a connector's,
+ * an MCP server's — keeps the generic treatment, so nothing has to be
+ * registered here for it to work.
  */
 type ToolPresentation = {
-  /** Shown instead of the raw tool name. Omit to keep the name as-is. */
-  label?: string;
-  /**
-   * Icon for the chain-of-thought step, replacing the generic wrench. Only
-   * worth setting where the glyph says something the label does not — a row of
-   * identical wrenches gives the eye nothing to scan by.
-   */
-  icon?: LucideIcon;
+  /** Icon for the chain-of-thought step, replacing the generic wrench. */
+  icon: LucideIcon;
   /**
    * An icon that depends on the call's arguments, where one tool does two
    * opposite things (`review_suggestions`: accept or reject). Wins over `icon`
@@ -47,10 +54,7 @@ type ToolPresentation = {
   iconFor?: (args: Record<string, unknown> | null) => LucideIcon | undefined;
 };
 
-export const TOOL_PRESENTATION: Record<string, ToolPresentation> = {
-  // Icon only: these names are already what an engineer wants to read, so
-  // there is nothing to relabel — the glyph is the whole addition.
-  //
+export const TOOL_PRESENTATION = {
   // Grouped by what the step *did*, not by tool name: both searches share one
   // glyph, both writes share another, and everything that touches durable
   // memory shares a third. Scanning a long chain of thought is the job.
@@ -67,55 +71,69 @@ export const TOOL_PRESENTATION: Record<string, ToolPresentation> = {
   remember: { icon: Brain },
   forget: { icon: Brain },
   search_past_conversations: { icon: Brain },
-  // A human label and its own glyph: the step shows the image alone.
-  view_image: {
-    get label() {
-      return i18n.t("common:lib.tools.viewImage");
-    },
-    icon: Image,
-  },
-  // Background sub-agent tasks (plan 41). A launch and an update are normally
-  // the task's own card; they show as a step only when the call failed.
+  view_image: { icon: Image },
+  web_search: { icon: Globe },
+  write_todos: { icon: ListTodo },
+  render_chart: { icon: ChartColumn },
+  present_artifact: { icon: Presentation },
+  create_skill: { icon: Sparkles },
+  ask_user: { icon: MessageCircleQuestion },
+  // Sub-agents (plans 41 and 56). A launch is normally the sub-agent's own
+  // card, a message and a look into a session a row of the conversation
+  // (AgentTalk); they show as a step only when the call failed or was refused.
   start_async_task: { icon: Bot },
-  update_async_task: { icon: Bot },
-  check_async_task: { icon: Activity },
+  message_agent: { icon: Send },
+  check_session: { icon: ScanSearch },
   list_async_tasks: { icon: ListChecks },
   cancel_async_task: { icon: CircleStop },
+  // The names these had before, in saved conversations.
+  task: { icon: Bot },
+  update_async_task: { icon: Bot },
+  check_async_task: { icon: Activity },
   // Canvas comments (plan 44 v2): the one read, a reply under a thread, a new thread.
-  list_comments: {
-    get label() {
-      return i18n.t("common:lib.tools.listComments");
-    },
-    icon: MessagesSquare,
-  },
-  reply_to_comment: {
-    get label() {
-      return i18n.t("common:lib.tools.replyToComment");
-    },
-    icon: MessageSquareReply,
-  },
-  add_comment: {
-    get label() {
-      return i18n.t("common:lib.tools.addComment");
-    },
-    icon: MessageSquarePlus,
-  },
+  list_comments: { icon: MessagesSquare },
+  reply_to_comment: { icon: MessageSquareReply },
+  add_comment: { icon: MessageSquarePlus },
   // The user's pending suggestions (plan 44, Phase 4.6), accepted or rejected
   // on their request: a document with a tick, or with a cross.
   review_suggestions: {
-    get label() {
-      return i18n.t("common:lib.tools.reviewSuggestions");
-    },
     icon: FileCheck2,
     iconFor: (args) => (args?.decision === "reject" ? FileX2 : FileCheck2),
   },
-};
+  // Deep research.
+  research_clarify: { icon: MessageCircleQuestion },
+  research_plan: { icon: ClipboardList },
+  research_note: { icon: NotebookPen },
+  research_finish: { icon: ClipboardCheck },
+  // The workflow builder: what a workflow can hold, the user's own, the draft.
+  workflow_catalog: { icon: Boxes },
+  workflow_node_schema: { icon: BookOpen },
+  workflow_tools: { icon: Wrench },
+  workflow_agents: { icon: Bot },
+  workflow_models: { icon: Brain },
+  workflow_list: { icon: Workflow },
+  workflow_read: { icon: Workflow },
+  workflow_open: { icon: Workflow },
+  draft_new: { icon: FilePlus2 },
+  draft_get: { icon: BookOpen },
+  draft_patch: { icon: Pencil },
+  draft_validate: { icon: ListChecks },
+  draft_finish: { icon: FileCheck2 },
+} satisfies Record<string, ToolPresentation>;
 
-export const toolLabel = (name: string): string => TOOL_PRESENTATION[name]?.label ?? name;
+/** Whether this is one of our own agents' tools, with a name and an icon here. */
+export const isKnownTool = (name: string): name is keyof typeof TOOL_PRESENTATION =>
+  Object.prototype.hasOwnProperty.call(TOOL_PRESENTATION, name);
+
+const presentationOf = (name: string): ToolPresentation | undefined =>
+  isKnownTool(name) ? TOOL_PRESENTATION[name] : undefined;
+
+/** The tool's name in people's words; the raw one for a tool that is not ours. */
+export const toolLabel = (name: string): string => (isKnownTool(name) ? i18n.t(`common:lib.tools.${name}`) : name);
 
 /** Icon for this tool's step, or undefined to keep the generic one. */
-export const toolIcon = (name: string): LucideIcon | undefined => TOOL_PRESENTATION[name]?.icon;
+export const toolIcon = (name: string): LucideIcon | undefined => presentationOf(name)?.icon;
 
 /** Icon for one call's step: from its arguments where they decide it (`iconFor`), else the tool's own. */
 export const toolIconFor = (name: string, args: Record<string, unknown> | null): LucideIcon | undefined =>
-  TOOL_PRESENTATION[name]?.iconFor?.(args) ?? toolIcon(name);
+  presentationOf(name)?.iconFor?.(args) ?? toolIcon(name);

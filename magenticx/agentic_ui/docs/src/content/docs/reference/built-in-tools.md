@@ -45,8 +45,9 @@ The box has Python with the usual packages for data, charts, documents and image
 | Tool | What it does | Asks first |
 | --- | --- | --- |
 | `start_async_task` | Gives a task to a helper | Yes |
-| `check_async_task`, `list_async_tasks` | Look at how the helpers are doing | No |
-| `update_async_task` | Sends a helper something more | Yes |
+| `message_agent` | Sends a message to a helper, or from a helper to the agent that gave it the task. A helper that had finished goes on with it | No |
+| `check_session` | Looks at what a helper has done so far, and searches in it | No |
+| `list_async_tasks` | Shows all the helpers and how they are doing | No |
 | `cancel_async_task` | Stops a helper | Yes |
 
 ## Memory

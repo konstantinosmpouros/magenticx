@@ -52,7 +52,7 @@ describe("titles", () => {
   });
 
   it("falls back to the static label while arguments are still streaming", () => {
-    expect(toolTitle("read_file", '{"file_')).toBe("read_file");
+    expect(toolTitle("read_file", '{"file_')).toBe("Read a file");
     expect(toolTitle("view_image", null)).toBe("View image");
   });
 
@@ -90,7 +90,7 @@ describe("MCP tools: Server · Tool", () => {
   });
 
   it("keeps an unlisted non-MCP tool's raw name", () => {
-    expect(toolTitle("render_chart", {})).toBe("render_chart");
+    expect(toolTitle("fetch_weather", {})).toBe("fetch_weather");
     expect(toolTitle("tavily-search", {})).toBe("tavily-search");
   });
 

@@ -359,10 +359,11 @@ export function formatAgentDuration(ms: number | null | undefined): string | nul
   return i18n.t("chat:agentDuration.hm", { h: Math.floor(minutes / 60), m: String(minutes % 60).padStart(2, "0") });
 }
 
-/** How long a node has worked: its settled time, or the clock while it runs. */
+/** How long a node has worked: its settled time, or the clock until it settles. */
 export function agentNodeDuration(node: AgentMapNode, now: number): string | null {
   if (node.durationMs !== null) return formatAgentDuration(node.durationMs);
-  if (node.status === "running" && typeof node.startedAt === "number") {
+  // Waiting (for its own sub-agents, a reply, an approval) counts too: it has not finished.
+  if (node.status !== null && !SETTLED.has(node.status) && typeof node.startedAt === "number") {
     return formatAgentDuration(Math.max(now - node.startedAt, 0));
   }
   return null;
