@@ -18,8 +18,8 @@ const downloadSkill = (name: string, content: string) =>
   triggerBrowserDownload(new Blob([content], { type: "text/markdown;charset=utf-8" }), `${name}-SKILL.md`);
 
 /**
- * One skill's page (`/plugins/skill/:skillId`, plan 51), opened from a Browse
- * row or an Installed row, in the MCP server page's frame: who it is and the
+ * One skill's page (`/plugins/skill/:skillId`, plan 51), opened from its row
+ * on the Skills tab, in the connector page's frame: who it is and the
  * one thing to do, what it does and when the agent loads it, what is inside
  * its folder, and beside them its details, a switch per agent, what keeps it
  * safe and Remove. A catalogue skill not added yet shows the same page with

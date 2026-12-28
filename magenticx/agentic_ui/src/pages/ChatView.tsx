@@ -45,7 +45,7 @@ import { VoiceFaceSwitch } from "@/features/voice/components/VoiceFaceSwitch";
 import { useVoiceFace } from "@/features/voice/hooks/useVoiceFace";
 import { loadAvatarSpace } from "@/features/voice/lib/loadAvatarSpace";
 import { AGENTS_PATH, agentPath } from "@/features/agents/lib/routes";
-import { PLUGINS_PATH, pluginsPath } from "@/features/plugins/lib/routes";
+import { PLUGINS_PATH } from "@/features/plugins/lib/routes";
 import { useChatWorkspaceContext } from "@/app/workspaceContext";
 import { useWorkspaceStore } from "@/shared/stores/workspaceStore";
 import { RunBlockContext, SpeechOffContext } from "@/features/chat/lib/runBlockContext";
@@ -164,9 +164,8 @@ export default function ChatView() {
   const agents = useWorkspaceStore((s) => s.agents);
   // The MCP server behind a gated tool, for the approval card's tile.
   const mcpToolOrigin = useMcpToolOrigins();
-  // Deep research needs a web search server: its "+" row leads to Plugins (plan 06).
+  // Deep research needs a web search connector: its "+" row leads to Plugins (plan 06).
   const openPlugins = useCallback(() => navigate(PLUGINS_PATH), [navigate]);
-  const openConnectors = useCallback(() => navigate(pluginsPath("all", "connector")), [navigate]);
   const currentConversation = useWorkspaceStore((s) => s.currentConversation);
   // While the person reads this chat, their phone stays quiet about it: said again
   // when an answer ends, and when a question or an approval appears.
@@ -611,7 +610,7 @@ export default function ChatView() {
             commandModes={commandModes.toggles}
             onOpenPlugins={openPlugins}
             connectorSwitches={connectorSwitches}
-            onManageConnectors={openConnectors}
+            onManageConnectors={openPlugins}
             Textarea={Textarea}
             hitlTakeover={
               activeHitlInterrupt && activeConversationRun && activeHitlIsQuestion ? (

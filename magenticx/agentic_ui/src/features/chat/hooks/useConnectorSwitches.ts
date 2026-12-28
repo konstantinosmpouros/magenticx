@@ -2,7 +2,7 @@ import { useCallback, useMemo } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 
 import { updateMcpServer } from "@/shared/lib/api";
-import { isConnectorSignedIn } from "@/shared/lib/connectors";
+import { isConnectorSetUp } from "@/shared/lib/connectors";
 import { mcpServersKey, useMcpServerList } from "@/shared/hooks/useMcpServerList";
 import type { ConnectorSwitch, McpServersResponse } from "@/shared/lib/types";
 
@@ -44,7 +44,7 @@ export function useConnectorSwitches(userId: string | null, onError: (error: unk
   const connectors = useMemo(
     () =>
       (data?.servers ?? [])
-        .filter(isConnectorSignedIn)
+        .filter(isConnectorSetUp)
         .map((server) => ({ id: server.id, name: server.name, logoHost: server.logoHost, on: server.enabled })),
     [data],
   );

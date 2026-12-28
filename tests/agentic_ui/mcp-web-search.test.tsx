@@ -3,15 +3,15 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
- * Plugins, "Searches the web": only a web search server's
+ * Plugins, "Searches the web": only a web search connector's
  * results get source citations in answers.
  *
  * Pinned: the custom server form has a keyboard-reachable switch (the
  * project's ToggleSwitch, off by default) labelled "Searches the web" with
  * its helper text, and Add sends `webSearch: true` only when it is on; editing
  * a custom server flips it with a PATCH of that field alone; a catalogue
- * server's flag is read-only — a "Web search" chip
- * on a server's page, and no switch when its key is edited.
+ * connector's flag is read-only — a line on its page, and no switch when its
+ * key is edited.
  */
 
 
@@ -53,8 +53,8 @@ function renderAt(path: string, list: McpServersResponse = mcpList()) {
 async function openCustomForm() {
   renderAt("/plugins");
   fireEvent.keyDown(await screen.findByRole("button", { name: "Add" }), { key: "Enter" });
-  fireEvent.click(await screen.findByRole("menuitem", { name: "MCP server by URL" }));
-  const dialog = await screen.findByRole("dialog", { name: "New MCP server" });
+  fireEvent.click(await screen.findByRole("menuitem", { name: "Connector by URL" }));
+  const dialog = await screen.findByRole("dialog", { name: "New connector" });
   fireEvent.click(within(dialog).getByRole("button", { name: "Advanced" }));
   return dialog;
 }
@@ -64,7 +64,7 @@ async function fillCustom(dialog: HTMLElement) {
   const url = within(dialog).getByLabelText("URL");
   fireEvent.change(url, { target: { value: "https://search.example.com/mcp" } });
   fireEvent.blur(url);
-  await waitFor(() => expect(within(dialog).getByRole("button", { name: "Add server" })).not.toBeDisabled());
+  await waitFor(() => expect(within(dialog).getByRole("button", { name: "Add connector" })).not.toBeDisabled());
 }
 
 /** Open a server's edit dialog from its page's ⋯ menu (a catalogue server's is its key: "Add key"). */
@@ -104,7 +104,7 @@ describe("the custom server form", () => {
       "aria-checked",
       "true",
     );
-    fireEvent.click(within(dialog).getByRole("button", { name: "Add server" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Add connector" }));
     await waitFor(() =>
       expect(api.addMcpServer).toHaveBeenCalledWith("u1", {
         name: "My search",
@@ -118,7 +118,7 @@ describe("the custom server form", () => {
     api.addMcpServer.mockResolvedValue(myTools());
     const dialog = await openCustomForm();
     await fillCustom(dialog);
-    fireEvent.click(within(dialog).getByRole("button", { name: "Add server" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Add connector" }));
     await waitFor(() =>
       expect(api.addMcpServer).toHaveBeenCalledWith("u1", {
         name: "My search",
@@ -154,14 +154,15 @@ describe("editing", () => {
   });
 });
 
-describe("read-only chips", () => {
-  it("marks a web search server's page, and not the others", async () => {
+describe("a connector's page", () => {
+  it("says when it searches the web, and not of the others", async () => {
     const { unmount } = renderAt("/plugins/mcp/r-tavily");
     expect(await screen.findByRole("heading", { level: 2, name: "Tavily" })).toBeTruthy();
-    expect(screen.getByText("Web search")).toBeTruthy();
+    expect(screen.getByText("Searches the web")).toBeTruthy();
+    expect(screen.getByText("Its results get source citations in answers.")).toBeTruthy();
     unmount();
     renderAt("/plugins/mcp/r-my-tools");
     expect(await screen.findByRole("heading", { level: 2, name: "My tools" })).toBeTruthy();
-    expect(screen.queryByText("Web search")).toBeNull();
+    expect(screen.queryByText("Searches the web")).toBeNull();
   });
 });

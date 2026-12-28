@@ -21,22 +21,15 @@ type ApprovalBatchRowProps = {
   expanded: boolean;
   onToggle: () => void;
   onApprove: () => void;
-  /** ✕ on an undecided or allowed row: deny it and ask why. */
+  /** ✕ on an undecided or allowed row: deny it. */
   onReject: () => void;
   /** ✕ on a denied row: undecide it. */
   onClear: () => void;
-  /** The reason field is open on this row. */
-  rejecting: boolean;
+  /** Why, asked in a denied row; optional. */
   reason: string;
   onReasonChange: (value: string) => void;
-  /** Back from the reason field: the denial is dropped. */
-  onReasonCancel: () => void;
-  onReasonDone: () => void;
   disabled: boolean;
-  /** Its place in the batch: marks its ✕ so focus can come back to it. */
-  index: number;
 };
-
 
 /**
  * One action of several the agent asked for in one turn: its row (tile, the
@@ -52,13 +45,9 @@ export function ApprovalBatchRow({
   onApprove,
   onReject,
   onClear,
-  rejecting,
   reason,
   onReasonChange,
-  onReasonCancel,
-  onReasonDone,
   disabled,
-  index,
 }: ApprovalBatchRowProps) {
   const { t } = useTranslation("chat");
   const reduceMotion = useReducedMotion();
@@ -144,7 +133,6 @@ export function ApprovalBatchRow({
             aria-pressed={decision === "reject"}
             aria-label={t("approval.deny")}
             title={t("approval.deny")}
-            data-deny={index}
             disabled={disabled}
             onClick={decision === "reject" ? onClear : onReject}
             className={cn(
@@ -175,19 +163,16 @@ export function ApprovalBatchRow({
         </div>
       </div>
       <AnimatePresence initial={false}>
-        {rejecting ? (
+        {decision === "reject" ? (
           <motion.div key="reason" {...fold} className="overflow-hidden">
-            <div className="px-4 pb-3">
-              <ApprovalReasonField
-                value={reason}
-                onChange={onReasonChange}
-                onCancel={onReasonCancel}
-                onSend={onReasonDone}
-                sendLabel={t("approval.done")}
-              />
+            <div className="px-4 pb-3 pt-0.5">
+              <ApprovalReasonField value={reason} onChange={onReasonChange} disabled={disabled} />
             </div>
           </motion.div>
-        ) : expanded && openable ? (
+        ) : null}
+      </AnimatePresence>
+      <AnimatePresence initial={false}>
+        {expanded && openable ? (
           <motion.div key="detail" {...fold} className="overflow-hidden">
             <ApprovalDetailPanel action={action} />
           </motion.div>

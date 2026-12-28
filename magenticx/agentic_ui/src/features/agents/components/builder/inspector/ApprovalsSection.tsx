@@ -15,7 +15,7 @@ import { EmptyNote, FieldIssues } from "./fields";
  * rows as its page's Approvals tab (`approvalRows`).
  *
  * Drawn with the shared "Ask first" list (`AskFirstList`, also the agent
- * page's Approvals), so the tabs look the same: one card per MCP server the agent uses and one for the built-ins,
+ * page's Approvals), so the tabs look the same: one card per connector the agent uses and one for the built-ins,
  * the switch meaning "asks first". `execute` always asks (a greyed switch,
  * on); `ask_user` is itself a question and never asks (greyed, off). Every
  * MCP tool's switch is an ordinary one: a server's trust plays no part. Each starts where it stands now (the platform's default,

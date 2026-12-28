@@ -247,9 +247,9 @@
       "doesntAskSummary": "Showing tools that don't ask"
     },
     "source": {
-      "server": "Server",
-      "allServers": "All servers",
-      "findServer": "Find a server",
+      "server": "Connector",
+      "allServers": "All connectors",
+      "findServer": "Find a connector",
       "source": "Source",
       "allSources": "All sources",
       "findSource": "Find a source"
@@ -273,7 +273,7 @@
       "showServer": "Show {{name}}'s tools",
       "connect": "Connect",
       "openPlugins": "Open Plugins",
-      "noTools": "This server offers no tools yet.",
+      "noTools": "This connector offers no tools yet.",
       "showAll_one": "Show all {{count}} tool",
       "showAll_other": "Show all {{count}} tools"
     },
@@ -286,11 +286,9 @@
     },
     "onCount_one": "{{count}} on",
     "onCount_other": "{{count}} on",
-    "detailIntro": "Switch on the MCP tools this agent may use. It applies to your next message. Built-in tools are always on.",
-    "mcpServers": "MCP servers",
+    "detailIntro": "Your connectors are on for every agent. Switch off what this one shouldn't use: it applies to your next message. Built-in tools are always on.",
     "addedCount_one": "{{count}} added",
     "addedCount_other": "{{count}} added",
-    "noServers": "You haven't added an MCP server yet. Add one in <plugins>Plugins</plugins>, then switch its tools on here.",
     "noMatch": "No tool matches “{{query}}”.",
     "noFilterMatch": "No tool fits these filters.",
     "rowOnForAgent": "{{name}}: on for this agent",
@@ -298,12 +296,13 @@
     "switchAllOff": "{{name}}: switch every tool off",
     "switchAllOn": "{{name}}: switch every tool on",
     "alwaysOn": "always on",
-    "addRemove": "Add or remove servers in <plugins>Plugins</plugins>.",
+    "addRemove": "Add or remove connectors in <plugins>Plugins</plugins>.",
     "offInPlugins": "Off in Plugins",
     "unavailable": "Unavailable",
     "declaredNotInstalled": "{{on}} of {{total}} on · not in your Plugins, this agent lists it",
     "connectors": "Connectors",
-    "connectorsNote": "Switch one off here for this agent only. What is off in <plugins>Plugins</plugins> or in a chat's + menu is off for every agent."
+    "connectorsNote": "Switch one off here for this agent only. What is off in <plugins>Plugins</plugins> or in a chat's + menu is off for every agent.",
+    "noConnectors": "You have no connectors yet. Add one in <plugins>Plugins</plugins> and every agent can use it."
   },
   "tryIt": {
     "errors": {
@@ -496,7 +495,7 @@
   "yamlHelp": {
     "example": {
       "title": "A complete example",
-      "body": "A main agent with a three-level team, an MCP tool, a skill and approval settings. Start from it: copy it, or download it and change what you need.",
+      "body": "A main agent with a three-level team, a connector tool, a skill and approval settings. Start from it: copy it, or download it and change what you need.",
       "copy": "Copy example",
       "download": "Download example",
       "label": "Example agent.yaml"
@@ -551,8 +550,8 @@
         "meaning": "true or false: whether it remembers lasting facts between conversations. On by default."
       },
       "tools": {
-        "meaning": "MCP tools, one per item: - {server_id: web, tool_name: search}.",
-        "gateway": "Each must be offered by your MCP gateway.",
+        "meaning": "Connector tools, one per item: - {server_id: web, tool_name: search}.",
+        "gateway": "Each must be offered by one of your connectors.",
         "builtins": "The built-in tools below are always on; don't list them."
       },
       "skills": {
@@ -589,7 +588,7 @@
       },
       "hitl": {
         "meaning": "Whether a tool asks you before it runs: tool name → true or false. Where it's left out, the platform's default holds.",
-        "only": "Only tools the agent has: built-in ones, or its MCP tools by tool name.",
+        "only": "Only tools the agent has: built-in ones, or its connector tools by tool name.",
         "execute": "execute always asks; ask_user can't be gated (it is itself a question).",
         "defaults": "These are the agent's defaults; you can change them for yourself on its page."
       },
@@ -620,7 +619,7 @@
       "promptFile": "Upload that file with the YAML (or put it in the .zip), or write the prompt inline.",
       "subName": "Rename it: Fact Checker → fact-checker.",
       "skill": "Add the skill to your pool first, or remove it from skills.",
-      "gateway": "Check the server and tool names, or remove the tool."
+      "gateway": "Check the connector and tool names, or remove the tool."
     }
   },
   "rules": {
@@ -686,7 +685,7 @@
     "teamSummary": "{{team}} · {{levels}}",
     "levels_one": "{{count}} level",
     "levels_other": "{{count}} levels",
-    "mcpTools": "MCP tools",
+    "mcpTools": "Connector tools",
     "issues": "Issues",
     "issuesOn": "Issues on {{name}}",
     "showAll": "Show all",
@@ -799,11 +798,10 @@
     "removeShort": "Remove",
     "tools": {
       "saveFailed": "The agent is saved, but these tool choices aren't yet",
-      "saveFailedBody": "Until they are, its MCP tools stay as they were.",
-      "help": "Tools come from the MCP servers you add in Plugins. What you switch on here is saved for you, for this agent, once it is created or committed. It is not written into the agent's definition, so a shared or exported agent never points at your servers.",
-      "intro": "Your MCP servers' tools start off. Switch on the ones this agent may use. They're saved with the agent and show up in Approvals.",
-      "loadingServers": "Loading your MCP servers",
-      "loadFailed": "Your MCP servers couldn't be loaded.",
+      "saveFailedBody": "Until they are, its connector tools stay as they were.",
+      "help": "These are the tools of the connectors you have in Plugins. What you switch here is saved for you, for this agent, once it is created or committed. It is not written into the agent's definition, so a shared or exported agent never points at your connectors.",
+      "intro": "Your connectors' tools start on. Switch off the ones this agent shouldn't use. They're saved with the agent and show up in Approvals.",
+      "loadFailed": "Your connectors couldn't be loaded.",
       "mainOnly": "{{description}} · main agent only",
       "declaredLabel": "Tools in the definition",
       "declared": "In the definition",
@@ -811,7 +809,8 @@
       "removeAlsoBelow_one": "Remove {{key}} (also from {{count}} sub-agent)",
       "removeAlsoBelow_other": "Remove {{key}} (also from {{count}} sub-agents)",
       "alsoRemoved_one": "Also removed from {{count}} sub-agent",
-      "alsoRemoved_other": "Also removed from {{count}} sub-agents"
+      "alsoRemoved_other": "Also removed from {{count}} sub-agents",
+      "loadingConnectors": "Loading your connectors"
     },
     "approvals": {
       "saveFailed": "The agent is saved, but these choices aren't yet",
@@ -827,12 +826,12 @@
       "whenHintNamed": "“{{name}}” reads this to decide when to hand it work.",
       "descriptionPlaceholder": "Checks one claim against a second, independent source.",
       "promptPlaceholder": "You check one claim at a time. Find a second, independent source and say whether it agrees…",
-      "toolsSome_one": "Some or all of the {{count}} MCP tool the agent has. Built-in tools come with every agent.",
-      "toolsSome_other": "Some or all of the {{count}} MCP tools the agent has. Built-in tools come with every agent.",
-      "toolsSomeNamed_one": "Some or all of the {{count}} MCP tool “{{name}}” has. Built-in tools come with every agent.",
-      "toolsSomeNamed_other": "Some or all of the {{count}} MCP tools “{{name}}” has. Built-in tools come with every agent.",
-      "toolsNone": "The agent has no MCP tools to share; built-in tools come with every agent.",
-      "toolsNoneNamed": "“{{name}}” has no MCP tools to share; built-in tools come with every agent.",
+      "toolsSome_one": "Some or all of the {{count}} connector tool the agent has. Built-in tools come with every agent.",
+      "toolsSome_other": "Some or all of the {{count}} connector tools the agent has. Built-in tools come with every agent.",
+      "toolsSomeNamed_one": "Some or all of the {{count}} connector tool “{{name}}” has. Built-in tools come with every agent.",
+      "toolsSomeNamed_other": "Some or all of the {{count}} connector tools “{{name}}” has. Built-in tools come with every agent.",
+      "toolsNone": "The agent has no connector tools to share; built-in tools come with every agent.",
+      "toolsNoneNamed": "“{{name}}” has no connector tools to share; built-in tools come with every agent.",
       "itsTools": "Its tools",
       "sameAsAbove": "Same as above",
       "chooseSome": "Choose some",

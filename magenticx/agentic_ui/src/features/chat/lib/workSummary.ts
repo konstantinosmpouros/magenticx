@@ -1,26 +1,24 @@
 /**
- * What a finished stretch of work did, counted: "Read 3 files, ran 2 commands,
- * messaged 2 agents". The title of a chain of thought (`finalCoTTitle`) and the
- * note beside an answer's "Worked for …" row, which also counts the sub-agents
- * drawn between its steps. Only steps that went through are counted, in the
- * order their kind first came up. Pure.
+ * What a finished chain of thought did, counted: "Read 3 files, ran 2 commands,
+ * used 2 tools" (its title, `finalCoTTitle`). Totals only, never a list of tool
+ * names. Only steps that went through are counted, in the order their kind
+ * first came up. Pure.
  */
 import { i18n } from "@/shared/lib/i18n";
-import { isKnownTool } from "@/shared/lib/consts";
-import type { ThinkingBlockItem, TimelineBlock, TimelineToolExecution } from "@/shared/lib/types";
+import type { ThinkingBlockItem, TimelineToolExecution } from "@/shared/lib/types";
 
 import { isConversationChange, parseConversationChange } from "./conversationTools";
-import type { McpToolOriginOf } from "./mcpToolDirectory";
 import { stepFailed } from "./toolOutcome";
-import { asToolArgs, humaniseName, parseToolArgs, type ToolArgs } from "./toolPresentation";
+import { asToolArgs, parseToolArgs, type ToolArgs } from "./toolPresentation";
 
 type WorkKind =
   | "read" | "write" | "edit" | "searchFiles" | "run" | "searchWeb"
-  | "start" | "conversation" | "tidy" | "message" | "look" | "remember" | "chart" | "tools" | "named";
+  | "start" | "conversation" | "tidy" | "message" | "look" | "remember" | "chart" | "tools";
 
 /**
- * How each of our tools counts. `by`: the argument that says what it was done
- * to, so reading one file twice is one file; without it every call counts.
+ * How the tools with words of their own count; any other is one of "used N
+ * tools". `by`: the argument that says what it was done to, so reading one file
+ * twice is one file; without it every call counts.
  */
 const TOOL_KINDS: Record<string, { kind: WorkKind; by?: string }> = {
   read_file: { kind: "read", by: "file_path" },
@@ -60,7 +58,7 @@ export const stepDone = (item: ThinkingBlockItem): item is TimelineToolExecution
   item.approval?.status !== "rejected" &&
   !stepFailed(item);
 
-function countTool(tally: Tally, item: TimelineToolExecution, originOf?: McpToolOriginOf | null) {
+function countTool(tally: Tally, item: TimelineToolExecution) {
   if (NOT_COUNTED.has(item.name)) return;
   if (isConversationChange(item.name)) {
     // One renamed, then pinned, is one conversation tidied.
@@ -72,53 +70,32 @@ function countTool(tally: Tally, item: TimelineToolExecution, originOf?: McpTool
     const args: ToolArgs | null = known.by ? asToolArgs(parseToolArgs(item.argsText)) : null;
     const what = known.by ? args?.[known.by] : null;
     add(tally, known.kind, typeof what === "string" && what ? what : item.id);
-  } else if (isKnownTool(item.name)) {
-    add(tally, "tools", item.name);
   } else {
-    // A tool that is not ours is told by its server's name ("used Tavily"), else its own.
-    add(tally, "named", originOf?.(item.name)?.serverName ?? humaniseName(item.name));
+    add(tally, "tools", item.id);
   }
 }
 
-function countItems(tally: Tally, items: readonly ThinkingBlockItem[], originOf?: McpToolOriginOf | null) {
-  for (const item of items) {
-    if (stepDone(item)) countTool(tally, item, originOf);
-    else if (item.kind === "delegation") add(tally, "start", item.taskId);
-  }
-}
-
-/** The tally in words, as one sentence; null when nothing was counted. */
-function inWords(tally: Tally): string | null {
-  const parts = [...tally].map(([kind, what]) =>
-    kind === "named"
-      ? i18n.t("chat:workSummary.named", { names: [...what].join(", ") })
-      : i18n.t(`chat:workSummary.${kind}`, { count: what.size }),
-  );
-  if (!parts.length) return null;
-  const text = parts.join(", ");
+/** The counts as one line, its first letter raised. */
+const inWords = (counted: readonly [WorkKind, number][]): string => {
+  const text = counted.map(([kind, count]) => i18n.t(`chat:workSummary.${kind}`, { count })).join(", ");
   // Not the locale's upper case: in Greek it drops the accent ("Εστειλε" for "Έστειλε").
   return text.charAt(0).toUpperCase() + text.slice(1);
-}
+};
+
+/** The title of one call to a tool with no words of its own: "Used 1 tool". */
+export const oneToolUsed = (): string => inWords([["tools", 1]]);
 
 /**
- * A thinking block's steps, counted. Null when one thing was done (its own
- * title says more: "Read report.pdf") or only our less common tools ran.
+ * A thinking block's steps, counted. Null when one thing was done: its own
+ * title says more ("Read report.pdf").
  */
-export function stepsSummary(items: readonly ThinkingBlockItem[], originOf?: McpToolOriginOf | null): string | null {
+export function stepsSummary(items: readonly ThinkingBlockItem[]): string | null {
   const tally: Tally = new Map();
-  countItems(tally, items, originOf);
-  const [only] = tally;
-  if (tally.size === 1 && (only[0] === "tools" || only[1].size === 1)) return null;
-  return inWords(tally);
-}
-
-/** A whole answer's work, counted, with the sub-agents it started; null when it did nothing countable. */
-export function answerSummary(blocks: readonly TimelineBlock[], originOf?: McpToolOriginOf | null): string | null {
-  const tally: Tally = new Map();
-  for (const block of blocks) {
-    if (block.kind === "thinking") countItems(tally, block.items, originOf);
-    else if (block.kind === "task_ref" && block.action !== "update") add(tally, "start", block.taskId);
-    else if (block.kind === "subagent" && !block.parentTaskId) add(tally, "start", block.taskId);
+  for (const item of items) {
+    if (stepDone(item)) countTool(tally, item);
+    else if (item.kind === "delegation") add(tally, "start", item.taskId);
   }
-  return inWords(tally);
+  const counted = [...tally].map(([kind, what]): [WorkKind, number] => [kind, what.size]);
+  if (!counted.length || (counted.length === 1 && counted[0][1] === 1)) return null;
+  return inWords(counted);
 }

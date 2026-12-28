@@ -109,7 +109,7 @@ describe("round trip", () => {
 });
 
 /**
- * A connector is on for every agent (plan 53), so a new agent's form has to
+ * A connector is on for every agent (plan 58), whichever way it is let in, so a new agent's form has to
  * start there: shown off, switching one off would send nothing and leave it on.
  */
 describe("connector tools in a new agent", () => {
@@ -121,9 +121,9 @@ describe("connector tools in a new agent", () => {
   });
   const servers = [connector, tavily()];
 
-  it("start on, except what its page switched off; an MCP server's start off", () => {
+  it("start on, except what its page switched off, for every kind of connector", () => {
     const baseline = enabledBaseline(null, servers);
-    expect([...baseline.keys()]).toEqual(["notion/find", "notion/edit", "notion/send"]);
+    expect([...baseline.keys()]).toEqual(["notion/find", "notion/edit", "notion/send", "r-tavily/search", "r-tavily/extract"]);
     expect(toolEnableChanges({ "notion/edit": false, "notion/find": true }, baseline)).toEqual({ on: [], off: ["notion/edit"] });
   });
 
@@ -135,7 +135,7 @@ describe("connector tools in a new agent", () => {
   });
 
   it("ask as they really will: a read does not, a guarded one always does", () => {
-    const mcpTools = pickedMcpTools(serverPicks(servers, {}, enabledBaseline(null, servers)));
+    const mcpTools = pickedMcpTools(serverPicks([connector], {}, enabledBaseline(null, [connector])));
     const rows = approvalRows({ draft: draft(), builtins: [], liveRows: null, mcpTools });
     expect(rows.map(({ name, value, locked }) => [name, value, locked])).toEqual([
       ["edit", true, false],

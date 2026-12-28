@@ -15,7 +15,7 @@ import { i18n } from "@/shared/lib/i18n";
  * How a lesson counts as done:
  * - `data`: from the user's own data, which the app already loads (an active
  *   provider, a conversation, a custom agent, a schedule or workflow, a skill
- *   or MCP server; the Artifacts page visited) — finishing the tour alone
+ *   or connector; the Artifacts page visited) — finishing the tour alone
  *   does not tick it, doing the thing does;
  * - `tour`: finishing its tour (nothing to detect).
  */

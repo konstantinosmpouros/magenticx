@@ -410,7 +410,7 @@
     "ruleOp": "Scegli un operatore.",
     "rulePath": "Una regola ha bisogno di un percorso da verificare.",
     "rulePattern": "Un percorso è fatto di nomi separati da punti: lettere, cifre, _ . -",
-    "toolHint": "Strumenti integrati e gli strumenti dei tuoi server MCP (Plugin › Server MCP).",
+    "toolHint": "Strumenti integrati e gli strumenti dei tuoi connettori (Plugin › Connettori).",
     "variablePlaceholder": "variabile"
   },
   "graph": {
@@ -1302,7 +1302,7 @@
   "toolField": {
     "choose": "Scegli uno strumento",
     "goneNote": "Questo strumento non è più disponibile. Scegline un altro.",
-    "keptNote": "Gli strumenti del server non possono essere elencati al momento; questo strumento viene mantenuto.",
+    "keptNote": "Gli strumenti dei tuoi connettori non possono essere elencati al momento; questo strumento viene mantenuto.",
     "loadFailed": "Impossibile caricare l'elenco degli strumenti.",
     "loading": "Caricamento degli strumenti…",
     "noMatch": "Nessuno strumento corrisponde.",
@@ -1311,7 +1311,7 @@
     "retry": "Riprova",
     "search": "Cerca strumenti",
     "serverUnavailable": "I suoi strumenti non possono essere elencati al momento.",
-    "serversUnavailable": "Gli strumenti dei server non possono essere elencati al momento.",
+    "serversUnavailable": "Gli strumenti dei tuoi connettori non possono essere elencati al momento.",
     "tools": "Strumenti"
   },
   "tools": {
@@ -1324,7 +1324,7 @@
     "server": {
       "changed": "I suoi strumenti sono cambiati: rivedili in Plugin",
       "failed": "Non risponde",
-      "overRunCap": "Oltre il limite del server",
+      "overRunCap": "Oltre il limite dei connettori",
       "refused": "Ha rifiutato la connessione",
       "timeout": "Tempo scaduto",
       "tooManyTools": "Ha troppi strumenti",

@@ -53,6 +53,41 @@ export function streamingToolTitle(name: string, argsText: string): string | nul
     : i18n.t("chat:toolOutcome.writingAFile");
 }
 
+/**
+ * What a running call does, as an action ("Reading report.pdf…", "Running a
+ * command…"): the header of a live chain of thought, whose step under it shows
+ * the details. Null for a tool with no such words.
+ */
+export function liveStepTitle(name: string, argsText: string): string | null {
+  const { values, closed } = partialToolArgs(argsText);
+  const file = (key: string) => (closed.has(key) ? basename(values[key]) : "");
+  const path = file("file_path");
+  switch (name) {
+    case "read_file":
+      return path ? i18n.t("chat:liveStep.read", { name: path }) : i18n.t("chat:liveStep.readAFile");
+    case "write_file":
+      return streamingToolTitle(name, argsText);
+    case "edit_file":
+      return path ? i18n.t("chat:liveStep.edit", { name: path }) : i18n.t("chat:liveStep.editAFile");
+    case "view_image":
+      return file("path") ? i18n.t("chat:liveStep.view", { name: file("path") }) : i18n.t("chat:liveStep.readAFile");
+    case "ls":
+    case "glob":
+    case "grep":
+      return i18n.t("chat:liveStep.searchFiles");
+    case "execute":
+      return i18n.t("chat:liveStep.run");
+    case "web_search":
+      return i18n.t("chat:liveStep.searchWeb");
+    case "remember":
+      return i18n.t("chat:liveStep.remember");
+    case "render_chart":
+      return i18n.t("chat:liveStep.chart");
+    default:
+      return null;
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Paths
 // ---------------------------------------------------------------------------

@@ -4,7 +4,7 @@ import { Trans, useTranslation } from "react-i18next";
 
 import type { AgentToolRow, McpServer } from "@/shared/lib/types";
 import { Skeleton } from "@/shared/ui/skeleton";
-import { agentToolGroups, isConnectorGroup, sourceBusyKey, type VisibleGroup } from "@/features/agents/lib/toolGroups";
+import { agentToolGroups, sourceBusyKey } from "@/features/agents/lib/toolGroups";
 import { useToolGroupFilter } from "@/features/agents/hooks/useToolGroupFilter";
 import { EmptyNote } from "@/features/agents/components/builder/inspector/fields";
 import {
@@ -19,14 +19,13 @@ import { ToolsSearchBar } from "@/features/agents/components/tools/ToolsFilter";
  * The agent page's Tools tab: whether the agent may use each tool, drawn with
  * the builder's own cards (`components/tools`) so the two read as one product.
  *
- * One card per MCP server the user has (logo with its status dot, "host · 3 of
- * 46 on", a switch for the whole server — one batch request — and an arrow that
- * opens its tools), then any server only the agent's definition names. A server
- * that is off, needs a sign-in or a key, or can't be reached says so, links to
- * Plugins and can't be switched. The user's connectors follow in
- * a section of their own, with the tools their own page leaves on: on for
- * every agent until switched off here for this one (plan 53). Search and filter A sit in one bar. The
- * built-ins are always on, so they are one folded card for reference. Every
+ * One card per connector the user has (logo with its status dot, "host · 3 of
+ * 46 on", a switch for the whole of it — one batch request — and an arrow that
+ * opens its tools), with the tools its own page leaves on: on for every agent
+ * until switched off here for this one (plan 58). Then any only the agent's
+ * definition names. One that is off, needs a sign-in or a key, or can't be
+ * reached says so, links to Plugins and can't be switched. Search and filter A
+ * sit in one bar. The built-ins are always on, so they are one folded card for reference. Every
  * switch applies at once (`useAgentTools`); the one being saved goes busy.
  */
 
@@ -40,7 +39,7 @@ export function ToolList({
   pluginsHref,
 }: {
   tools: AgentToolRow[];
-  /** The user's MCP servers (Plugins), for each card's logo, status and order. */
+  /** The user's connectors (Plugins), for each card's logo, status and order. */
   servers?: McpServer[];
   loading?: boolean;
   /** The row (its key) or the source (`source:<id>`) being saved. */
@@ -48,7 +47,7 @@ export function ToolList({
   onToggle?: (row: AgentToolRow) => void;
   /** Turn several tools of one source on or off in one request; `busyKey` is `source:<id>`. */
   onSetAll?: (busyKey: string, rows: AgentToolRow[], on: boolean) => void;
-  /** Plugins: where servers are added, connected or switched on. */
+  /** Plugins: where connectors are added, signed in to or switched on. */
   pluginsHref?: string;
 }) {
   const { t } = useTranslation("agents");
@@ -71,7 +70,7 @@ export function ToolList({
 
   const rowsFor = (keys: string[]) =>
     keys.map((key) => byKey.get(key)).filter((row): row is AgentToolRow => Boolean(row));
-  // A row's switch is one tool; a card's switch is always one batch for the server.
+  // A row's switch is one tool; a card's switch is always one batch for the connector.
   const setRow = (keys: string[], on: boolean) => {
     for (const row of rowsFor(keys)) if (row.enabled !== on) onToggle?.(row);
   };
@@ -86,13 +85,9 @@ export function ToolList({
     <span />
   );
 
-  // The user's connectors have a section of their own, below their MCP servers (plan 53).
-  const own = filter.shown.filter((group) => !isConnectorGroup(group));
-  const connected = filter.shown.filter(isConnectorGroup);
-  const ownCount = groups.filter((group) => !isConnectorGroup(group)).length;
-  const cards = (list: VisibleGroup[]) => (
+  const cards = (
     <ul className="flex flex-col gap-2">
-      {list.map((group) => (
+      {filter.shown.map((group) => (
         <ToolGroupCard
           key={group.id}
           group={group}
@@ -154,39 +149,34 @@ export function ToolList({
       ) : null}
       <FilterSummary words={filter.words} count={filter.shownCount} onClear={filter.clearFilters} />
 
-      <section aria-label={t("tools.mcpServers")} className="flex flex-col gap-2">
+      <section aria-label={t("tools.connectors")} className="flex flex-col gap-2">
         <Eyebrow
-          title={t("tools.mcpServers")}
-          aside={ownCount ? t("tools.addedCount", { count: ownCount }) : null}
+          title={t("tools.connectors")}
+          aside={groups.length ? t("tools.addedCount", { count: groups.length }) : null}
         />
-        {!ownCount ? (
+        {!groups.length ? (
           <EmptyNote>
             <Trans
               t={t}
-              i18nKey="tools.noServers"
+              i18nKey="tools.noConnectors"
               components={{ plugins: pluginsTag }}
             />
           </EmptyNote>
-        ) : !own.length ? (
+        ) : !filter.shown.length ? (
           <EmptyNote>
             {filter.query.trim()
               ? t("tools.noMatch", { query: filter.query.trim() })
               : t("tools.noFilterMatch")}
           </EmptyNote>
         ) : (
-          cards(own)
+          <>
+            {cards}
+            <p className="px-1 text-xs leading-relaxed text-muted-foreground">
+              <Trans t={t} i18nKey="tools.connectorsNote" components={{ plugins: pluginsTag }} />
+            </p>
+          </>
         )}
       </section>
-
-      {connected.length ? (
-        <section aria-label={t("tools.connectors")} className="flex flex-col gap-2">
-          <Eyebrow title={t("tools.connectors")} />
-          {cards(connected)}
-          <p className="px-1 text-xs leading-relaxed text-muted-foreground">
-            <Trans t={t} i18nKey="tools.connectorsNote" components={{ plugins: pluginsTag }} />
-          </p>
-        </section>
-      ) : null}
 
       {builtins.length ? (
         <section aria-label={t("approvals.builtInTools")} className="flex flex-col gap-2">

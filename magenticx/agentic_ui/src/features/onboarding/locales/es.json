@@ -97,7 +97,7 @@
         },
         "agent-tools": {
           "title": "Dale herramientas",
-          "body": "Búsqueda web, archivos, tus servidores MCP, y cuáles deben pedirte permiso primero."
+          "body": "Búsqueda web, archivos, tus conectores, y cuáles deben pedirte permiso primero."
         },
         "agent-save": {
           "title": "Créalo",
@@ -152,20 +152,20 @@
     "plugin": {
       "steps": {
         "plugin-tabs": {
-          "title": "Tres tipos de plugins",
-          "body": "Servidores MCP, habilidades y conectores, cada uno en su pestaña. Lo que has instalado está marcado, y el filtro puede mostrar solo eso."
+          "title": "Dos tipos de plugins",
+          "body": "Conectores y habilidades, cada uno en su pestaña. Los tuyos están arriba y lo que puedes añadir, en Explorar."
         },
         "plugin-search": {
           "title": "Encuentra uno",
-          "body": "Una sola búsqueda para ambos. Abre un servidor MCP para ver sus herramientas antes de añadirlo."
+          "body": "Una sola búsqueda para ambos. Abre un conector para ver sus herramientas antes de añadirlo."
         },
         "plugin-new": {
           "title": "Añade el tuyo",
-          "body": "Nuevo crea una habilidad o añade un servidor MCP por su URL. Las claves se guardan cifradas en nuestro lado."
+          "body": "Añade tu propio conector por su URL o crea una habilidad. Las claves se guardan cifradas en nuestro lado."
         }
       },
       "title": "Añade un complemento",
-      "about": "Habilidades y servidores MCP para tus agentes."
+      "about": "Conectores y habilidades para tus agentes."
     },
     "files": {
       "steps": {
@@ -243,7 +243,7 @@
       },
       "plugins": {
         "name": "Complementos",
-        "what": "habilidades y tus propios servidores MCP"
+        "what": "tus conectores y habilidades"
       },
       "automations": {
         "name": "Automatizaciones",

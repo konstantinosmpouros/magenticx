@@ -351,7 +351,7 @@ def _review(plan: Plan, entries: dict[str, McpCatalogueEntryTable],
         if row is None:
             vendor = entries.get(desired.catalogue_id or "")
             notes.insert(0, (f"Adds {vendor.display_name} from the catalogue." if vendor else "Adds this server.")
-                         + " Its tools start off on every agent, with Ask first on.")
+                         + " Its tools are on for every agent, with Ask first on.")
             if desired.token is None and desired.header is None:
                 notes.append("Tested when applied; if it asks you to sign in, it is added as Connect needed.")
             plan.changes.append(McpConfigChange(server=desired.key, action="add", notes=notes))
@@ -408,7 +408,7 @@ async def plan_config(db: AsyncSession, user_id: str, text: str, provided: set[s
         if entry.kind == registry.ENTRY_VENDOR and entry.url
     }
     if len(servers) > settings.mcp.max_servers_per_user:
-        _error(plan, parsed, (root_key,), f"You can have up to {settings.mcp.max_servers_per_user} MCP servers.")
+        _error(plan, parsed, (root_key,), f"You can have up to {settings.mcp.max_servers_per_user} connectors.")
         return plan
     for key, raw in servers.items():
         desired = await _parse_server(plan, parsed, (root_key, key), key, raw, vendors_by_url)

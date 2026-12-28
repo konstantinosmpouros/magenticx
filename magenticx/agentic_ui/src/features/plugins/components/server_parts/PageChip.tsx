@@ -2,7 +2,7 @@ import type { ComponentType, ReactNode } from "react";
 
 import { cn } from "@/shared/lib/utils";
 
-/** A quiet chip on a server's page: what it is (MCP server, its category, how it signs in). */
+/** A quiet chip on a skill's page: what it is and what holds for it. */
 export function PageChip({
   icon: Icon,
   children,

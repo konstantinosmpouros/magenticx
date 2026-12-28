@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { motion, type MotionProps } from "framer-motion";
+import { ChevronRight } from "lucide-react";
 
 import { cn } from "@/shared/lib/utils";
 
@@ -12,11 +13,14 @@ export function RowGrid({ label, children }: { label: string; children: ReactNod
   );
 }
 
+/** The end of a row that only opens its page. */
+export const RowEnd = () => <ChevronRight className="h-4 w-4 opacity-60" aria-hidden />;
+
 /**
  * One compact row (plan 51, v4): a logo, the name over one line, and what
- * sits at its end (a quiet + or the installed mark; a word when something is off). The
- * name is the row's one link, stretched over the whole row; the end sits
- * above it, so its controls stay their own targets.
+ * sits at its end (a quiet +, a ›, or the one action it needs). The name is
+ * the row's one link, stretched over the whole row; a button at the end sits
+ * above it, so it stays its own target.
  */
 export function PluginRow({
   tile,
@@ -58,7 +62,7 @@ export function PluginRow({
           </h3>
           <div className={cn("truncate text-[13px] text-muted-foreground", lineClassName)}>{line}</div>
         </div>
-        {end ? <div className="relative z-10 flex shrink-0 items-center gap-1 text-[13px] tabular-nums text-muted-foreground">{end}</div> : null}
+        {end ? <div className="pointer-events-none relative z-10 flex shrink-0 items-center text-muted-foreground [&_button]:pointer-events-auto">{end}</div> : null}
       </article>
     </motion.li>
   );

@@ -311,7 +311,7 @@ describe("AgentRunTimeline's Worked row", () => {
       msg: message({ startedAt: new Date(at(0)), completedAt: new Date(at(72)) }),
     });
     const trigger = screen.getByRole("button", { name: /Worked for/ });
-    expect(trigger).toHaveTextContent("Worked for 1m 12s · Used Sql");
+    expect(trigger).toHaveAccessibleName("Worked for 1m 12s");
     expect(trigger).toHaveAttribute("aria-expanded", "false");
     expect(screen.getByText("You have 42 orders.")).toBeInTheDocument();
     expect(screen.queryByText("Let me check…")).toBeNull();
@@ -340,7 +340,7 @@ describe("AgentRunTimeline's Worked row", () => {
 
   it("says only Worked for an answer with no times", () => {
     renderAnswer(foldTimeline([], { status: "completed", legacyMessage: { thinking: ["[tool] sql"], content: "Old answer" } }));
-    expect(screen.getByRole("button", { name: "Worked · Used Sql" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Worked" })).toBeInTheDocument();
     expect(screen.getByText("Old answer")).toBeInTheDocument();
   });
 });
@@ -395,7 +395,7 @@ describe("one row per answer group", () => {
   // Message 2 (the wake-up): reads the file, answers (8s).
   const tailEvents = [
     runStarted(40),
-    thought("The draft is in.", 41),
+    thought("**The draft is in**\n\nIt reads well.", 41),
     { type: "THINKING_END", timestamp: at(42) },
     ...tool("t2", "read_file", 43, 44),
     text("The fictional project update is ready.", 45, 48),

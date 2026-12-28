@@ -22,7 +22,7 @@ const URL_EXAMPLE = "https://mcp.example.com/mcp";
 const HEADER_EXAMPLE = "X-Api-Key";
 
 /**
- * "+ New → MCP server" (plan 51): a server that is not in the catalogue, by
+ * "Add ▾ → Connector by URL" (plan 51): one that is not in the catalogue, by
  * its URL. Leaving the URL field checks the address with no credential and
  * picks how it signs in (a sign-in, an API key, or none), marked "Detected";
  * the user can still change it. The name may stay empty (the host stands in).

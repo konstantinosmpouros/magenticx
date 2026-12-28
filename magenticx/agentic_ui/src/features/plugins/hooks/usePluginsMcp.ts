@@ -3,26 +3,26 @@ import { i18n } from "@/shared/lib/i18n";
 
 import { toast } from "@/shared/hooks/use-toast";
 import { useStepUpReturn } from "@/shared/hooks/useStepUp";
-import { isConnectorEntry } from "@/shared/lib/connectors";
+import { entrySignsIn } from "@/shared/lib/connectors";
 import type { ConnectorAccess, McpCatalogueEntry, McpDuplicate, McpServer } from "@/shared/lib/types";
 import { useMcpCatalogueAdd } from "@/features/plugins/hooks/useMcpCatalogueAdd";
 import { useMcpOAuthConnect } from "@/features/plugins/hooks/useMcpOAuthConnect";
 import { useMcpServers } from "@/features/plugins/hooks/useMcpServers";
-import { testErrorText, toolSummary } from "@/features/plugins/lib/mcpServers";
+import { serverAttention, testErrorText, toolSummary } from "@/features/plugins/lib/mcpServers";
 
-/** The MCP dialog the Plugins page has open, if any. */
+/** The connector dialog the Plugins page has open, if any. */
 export type McpDialog =
   | { kind: "new" }
   | { kind: "edit"; server: McpServer }
   | { kind: "key"; entry: McpCatalogueEntry; server: McpServer | null }
-  /** A connector's Connect: what it will do, before the provider's own sign-in. */
+  /** Connect with an account: what it will do, before the provider's own sign-in. */
   | { kind: "connect"; entry: McpCatalogueEntry }
   | { kind: "duplicate"; duplicate: McpDuplicate };
 
 /**
- * Everything the Plugins page does with MCP servers (plan 51), in one place,
- * so Browse, Installed and a server's page share one list, one sign-in in
- * flight and one set of dialogs: the user's servers and their writes
+ * Everything the Plugins page does with connectors (plans 51 and 58), in one
+ * place, so the list and a connector's page share one list, one sign-in in
+ * flight and one set of dialogs: the user's connectors and their writes
  * (`useMcpServers`), adding from the catalogue (`useMcpCatalogueAdd`), OAuth
  * connections (`useMcpOAuthConnect`), and which dialog is open.
  */
@@ -66,7 +66,7 @@ export function usePluginsMcp(userId: string | null) {
     ),
   );
 
-  /** A catalogue server's Add: at once when free, through its key or its sign-in otherwise. */
+  /** A catalogue connector's Add: at once when free, through its key or its sign-in otherwise. */
   const addEntry = useCallback(
     (entry: McpCatalogueEntry) => {
       if (entry.addedByUrl && entry.addedServerId) {
@@ -80,7 +80,7 @@ export function usePluginsMcp(userId: string | null) {
         return;
       }
       if (entry.added || !entry.available) return;
-      if (isConnectorEntry(entry)) {
+      if (entrySignsIn(entry)) {
         setDialog({ kind: "connect", entry });
         return;
       }
@@ -131,6 +131,30 @@ export function usePluginsMcp(userId: string | null) {
     [oauth, secretsWindow],
   );
 
+  /**
+   * The one thing a connector that needs the user asks for: a sign-in, its
+   * key, or a test. False when the answer is on its page (a tool change to
+   * review, an address that is refused).
+   */
+  const settle = useCallback(
+    (server: McpServer): boolean => {
+      const attention = serverAttention(server);
+      if (attention === "untested") {
+        test(server);
+        return true;
+      }
+      if (attention !== "sign_in") return false;
+      if (server.authType === "oauth") {
+        connect(server);
+        return true;
+      }
+      const entry = mcp.data?.catalogue.find((row) => row.id === server.catalogueId);
+      setDialog(entry ? { kind: "key", entry, server } : { kind: "edit", server });
+      return true;
+    },
+    [connect, mcp.data, test],
+  );
+
   return {
     userId,
     mcp,
@@ -145,6 +169,7 @@ export function usePluginsMcp(userId: string | null) {
     connectEntry,
     test,
     connect,
+    settle,
     /** Whether this server's (or entry's) OAuth sign-in is running. */
     isConnecting: (id: string) => oauth.pending !== null && oauth.pending.serverId === id,
   };

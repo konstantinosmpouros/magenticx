@@ -42,6 +42,7 @@ import {
 import { useCommentThreadRef } from "@/features/chat/hooks/useCommentThreadRef";
 import {
   finalCoTTitle,
+  isOnlyHeadline,
   liveCoTTitle,
   withoutThoughtTitle,
 } from "@/features/chat/lib/cotTitle";
@@ -78,6 +79,7 @@ const formatThinkingDuration = (seconds?: number | null) => {
   if (typeof seconds !== "number" || Number.isNaN(seconds) || seconds < 0) {
     return null;
   }
+  if (Math.round(seconds) < 1) return null; // "0s" says nothing
   const minutes = Math.floor(seconds / 60);
   const rest = Math.round(seconds % 60);
   return minutes > 0
@@ -634,7 +636,8 @@ export const CoTBlock = memo(
     // a thought's headline, the tool in use — the way a live chain of thought
     // reads. Once done it says what was done ("Read 3 files, ran 2 commands";
     // a thought's headline when it only thought) with the time it took after
-    // it; "Thought for Xs" only when no step names it.
+    // it; "Thought for Xs" when no step names it: a plain thought never does,
+    // its words would stand twice, in the header and under it.
     const finalTitle = useMemo(
       () => (isLiveActive ? null : finalCoTTitle(block.items, mcpOriginOf)),
       [isLiveActive, block.items, mcpOriginOf],
@@ -741,7 +744,9 @@ export const CoTBlock = memo(
     };
     // A running block, collapsed, shows its newest step under its header.
     const lastIndex = block.items.length - 1;
-    const peekItem = isLiveActive && lastIndex >= 0 ? block.items[lastIndex] : null;
+    const newest = isLiveActive && lastIndex >= 0 ? block.items[lastIndex] : null;
+    // A thought that is still only its headline is already the header itself.
+    const peekItem = newest?.kind === "thought" && isOnlyHeadline(newest.text) ? null : newest;
 
     return (
       <ChainOfThought

@@ -58,7 +58,7 @@ const RECONNECT_CLASS = "rounded font-medium underline underline-offset-2 hover:
 function ReconnectLink() {
   const { t } = useTranslation("chat");
   const routed = useInRouterContext();
-  const to = pluginsPath("installed");
+  const to = pluginsPath("connector", "yours");
   return routed ? (
     <Link to={to} className={RECONNECT_CLASS}>
       {t("toolViews.reconnect")}

@@ -73,8 +73,8 @@ It waits 30 minutes for your answer.
 
 | What | Limit |
 | --- | --- |
-| MCP servers | 20 |
-| Tools of one server | 100 |
+| Connectors | 20 |
+| Tools of one connector | 100 |
 | Files in a skill of your own | 30, up to 20 MB each, 50 MB in all |
 
 ## Schedules

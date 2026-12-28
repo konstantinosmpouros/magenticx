@@ -1,18 +1,18 @@
 import { useCallback, useState } from "react";
 
-import { pluginsShowForSettingsTab } from "@/features/settings/lib/settingsTabs";
-import type { PluginsShow } from "@/shared/lib/types";
+import { pluginsKindForSettingsTab } from "@/features/settings/lib/settingsTabs";
+import type { PluginsKind } from "@/shared/lib/types";
 
 type UseSettingsPanelsOptions = {
   /** Store setter — the active tab is persisted, so it lives outside this hook. */
   setActiveProfileTab: (tab: string) => void;
   requestPersist: () => void;
   /**
-   * Open the Plugins page on a tab. Skills, MCP servers and the Plugins stub
+   * Open the Plugins page on a tab. Skills, connectors and the Plugins stub
    * left Settings for that page (plan 39); opening Settings on one of their old
    * ids goes there instead. The shell owns routing, so it hands this in.
    */
-  openPluginsPage: (show: PluginsShow) => void;
+  openPluginsPage: (kind: PluginsKind) => void;
 };
 
 /**
@@ -47,7 +47,7 @@ export function useSettingsPanels({
     (tab: string = "general") => {
       // A tab that moved to the Plugins page opens that page, not an empty
       // Settings panel on General.
-      const pluginsTab = pluginsShowForSettingsTab(tab);
+      const pluginsTab = pluginsKindForSettingsTab(tab);
       if (pluginsTab) {
         setShowUserProfile(false);
         openPluginsPage(pluginsTab);

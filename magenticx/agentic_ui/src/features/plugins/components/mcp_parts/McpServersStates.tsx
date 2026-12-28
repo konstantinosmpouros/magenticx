@@ -7,10 +7,9 @@ import { cn } from "@/shared/lib/utils";
 import { TOUCH_HIT } from "@/features/plugins/lib/styles";
 
 /**
- * The MCP servers tab's non-list states: the first load (skeleton rows in the
- * rows' own shape, or the code block's for the JSON view), a failed request
- * (with Try again; never the raw backend text), and no servers yet (with the
- * one action that fixes it).
+ * The Plugins page's states with nothing to show yet: the JSON view's first load
+ * (a code block's shape), and a failed request (with Try again; never the raw
+ * backend text).
  */
 
 /** The JSON view's first load: a code block's shape. */

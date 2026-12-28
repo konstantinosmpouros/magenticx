@@ -6,7 +6,7 @@ import type {
 } from "@/shared/lib/types";
 
 /**
- * Plugins MCP servers (plans 46 and 51) test data, in the app's camelCase shapes
+ * Connectors test data (plans 46, 51 and 58), in the app's camelCase shapes
  * (what `shared/lib/api` hands the UI). The API module is mocked in the UI
  * tests, so these are what the mocked calls resolve with.
  */
@@ -111,7 +111,6 @@ export const catalogueEntry = (over: Partial<McpCatalogueEntry> & { id: string }
 export const mcpList = (over: Partial<McpServersResponse> = {}): McpServersResponse => ({
   servers: [tavily(), myTools(), notion()],
   catalogue: [
-    // Signed in to with an account: connectors (plan 53), never listed as MCP servers.
     catalogueEntry({ id: "notion", name: "Notion", authType: "oauth", added: true, category: "productivity" }),
     catalogueEntry({ id: "stripe", name: "Stripe", authType: "oauth", description: "Payments", category: "finance" }),
     catalogueEntry({ id: "github", name: "GitHub", authType: "token", description: "Repos, issues and pull requests" }),

@@ -97,7 +97,7 @@
         },
         "agent-tools": {
           "title": "Dagli degli strumenti",
-          "body": "Ricerca web, file, i tuoi server MCP, e quali di questi devono chiederti prima."
+          "body": "Ricerca web, file, i tuoi connettori, e quali di questi devono chiederti prima."
         },
         "agent-save": {
           "title": "Crealo",
@@ -152,20 +152,20 @@
     "plugin": {
       "steps": {
         "plugin-tabs": {
-          "title": "Tre tipi di plugin",
-          "body": "Server MCP, skill e connettori, ognuno nella sua scheda. Ciò che hai installato è segnalato, e il filtro può mostrare solo quello."
+          "title": "Due tipi di plugin",
+          "body": "Connettori e skill, ognuno nella sua scheda. I tuoi sono in alto e quelli da aggiungere sotto Esplora."
         },
         "plugin-search": {
           "title": "Trovane uno",
-          "body": "Un'unica ricerca per entrambi. Apri un server MCP per vederne gli strumenti prima di aggiungerlo."
+          "body": "Un'unica ricerca per entrambi. Apri un connettore per vederne gli strumenti prima di aggiungerlo."
         },
         "plugin-new": {
           "title": "Aggiungi il tuo",
-          "body": "Nuovo crea una skill o aggiunge un server MCP tramite il suo URL. Le chiavi restano cifrate da noi."
+          "body": "Aggiungi il tuo connettore tramite il suo URL o crea una skill. Le chiavi restano cifrate da noi."
         }
       },
       "title": "Aggiungi un plugin",
-      "about": "Skill e server MCP per i tuoi agenti."
+      "about": "Connettori e skill per i tuoi agenti."
     },
     "files": {
       "steps": {
@@ -243,7 +243,7 @@
       },
       "plugins": {
         "name": "Plugin",
-        "what": "skill e i tuoi server MCP"
+        "what": "i tuoi connettori e le tue skill"
       },
       "automations": {
         "name": "Automazioni",

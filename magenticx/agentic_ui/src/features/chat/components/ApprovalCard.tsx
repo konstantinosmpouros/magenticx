@@ -58,19 +58,6 @@ type BusyKind = "approve" | "reject" | "send";
 /** The last decision sent, kept so a failed send can be tried again as it was. */
 type Sent = { resolved: HitlActionDecision[]; busy: BusyKind; receipt: Receipt };
 
-/**
- * Back from a reason field: focus returns to the Deny that opened it — never to
- * Allow, where a stray Enter would allow what the user had set out to deny. One
- * call renders Deny twice (beside the ask, and as a phone's bottom half), so
- * the visible one is picked once the field has gone.
- */
-const focusDeny = (root: HTMLElement | null, row: number) => {
-  requestAnimationFrame(() => {
-    const buttons = Array.from(root?.querySelectorAll<HTMLButtonElement>(`[data-deny="${row}"]`) ?? []);
-    (buttons.find((button) => button.offsetParent !== null) ?? buttons[0])?.focus();
-  });
-};
-
 /** Focus the card itself when focus fell to the page (what held it went away). */
 const focusIfLost = (node: HTMLElement | null) => {
   if (!node) return;
@@ -85,13 +72,15 @@ const focusIfLost = (node: HTMLElement | null) => {
  * what), a line of facts, and — opened underneath, as the card's own lower part
  * — the one detail worth reading: the file, the diff, the command, the brief.
  *
- * One call: Deny / Allow sit beside the ask (two equal halves on a phone).
- * Deny opens a reason field in place; no key in it approves.
+ * One call: Deny / Allow sit beside the ask (two equal halves on a phone), and
+ * one click on either is the whole answer. A reason may be written before, in the
+ * field under the ask; it goes with the denial and is never a step of its own.
  *
  * Several calls (the agent gated them in one turn): a list, one row each with
  * its own ✕ / ✓, a row's panel opened on demand. The decisions are sent
  * together from the footer once every row is decided (LangChain resolves the
- * batch atomically), so some can be allowed and others denied. "Allow all" is
+ * batch atomically), so some can be allowed and others denied. "Deny all"
+ * sends at once. "Allow all" is
  * offered only once the chat is on Autopilot (plan 39), as an explicit click.
  *
  * The approval mode itself is set only from the composer (its chip), never here.
@@ -121,8 +110,6 @@ export function ApprovalCard({
   const [busy, setBusy] = useState<BusyKind | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [receipt, setReceipt] = useState<Receipt | null>(null);
-  // The row whose reason field is open (one call: 0 while denying).
-  const [rejecting, setRejecting] = useState<number | null>(null);
   const [reasons, setReasons] = useState<string[]>(() => actions.map(() => ""));
   const [decisions, setDecisions] = useState<("approve" | "reject" | null)[]>(() => actions.map(() => null));
   // The row whose panel is open: the first one that has something to read.
@@ -159,6 +146,11 @@ export function ApprovalCard({
 
   const setReason = (index: number, value: string) =>
     setReasons((all) => all.map((reason, i) => (i === index ? value : reason)));
+  /** One denial, with its reason when one was written. */
+  const denial = (index: number): HitlActionDecision => {
+    const reason = reasons[index].trim();
+    return reason ? { decision: "reject", reason } : { decision: "reject" };
+  };
   const setDecision = (index: number, decision: "approve" | "reject" | null) =>
     setDecisions((all) => all.map((d, i) => (i === index ? decision : d)));
 
@@ -171,11 +163,15 @@ export function ApprovalCard({
       receipt: { kind: "approved", text: approvalSentence(single) },
     });
   const rejectSingle = () => {
-    const reason = reasons[0].trim();
+    const answer = denial(0);
     void send({
-      resolved: [{ decision: "reject", reason: reason || undefined }],
+      resolved: [answer],
       busy: "reject",
-      receipt: { kind: "rejected", text: approvalSentence(single), detail: reason ? t("approval.quoted", { text: reason }) : undefined },
+      receipt: {
+        kind: "rejected",
+        text: approvalSentence(single),
+        detail: answer.reason ? t("approval.quoted", { text: answer.reason }) : undefined,
+      },
     });
   };
 
@@ -183,19 +179,15 @@ export function ApprovalCard({
   const decided = decisions.filter((d) => d !== null).length;
   const denied = decisions.filter((d) => d === "reject").length;
   const left = total - decided;
-  const approveRow = (index: number) => {
-    setDecision(index, "approve");
-    if (rejecting === index) setRejecting(null);
-    // Allowing a row moves the reader on to the next undecided one.
+  const decideRow = (index: number, decision: "approve" | "reject") => {
+    setDecision(index, decision);
+    // Deciding a row moves the reader on to the next undecided one.
     const next = decisions.findIndex((d, i) => i > index && d === null);
-    if (decisions[index] !== "approve" && next >= 0 && hasApprovalPanel(actions[next])) setOpen(next);
+    if (decisions[index] !== decision && next >= 0 && hasApprovalPanel(actions[next])) setOpen(next);
   };
   const sendAll = () =>
     void send({
-      resolved: decisions.map((d, i) => ({
-        decision: d ?? "approve",
-        reason: d === "reject" ? reasons[i].trim() || undefined : undefined,
-      })),
+      resolved: decisions.map((d, i) => (d === "approve" ? { decision: "approve" as const } : denial(i))),
       busy: "send",
       receipt:
         denied === total
@@ -205,6 +197,12 @@ export function ApprovalCard({
               text: t("approval.receiptSome", { approved: total - denied, count: total }),
               detail: denied ? t("approval.receiptDenied", { count: denied }) : undefined,
             },
+    });
+  const denyAll = () =>
+    void send({
+      resolved: actions.map((_, i) => denial(i)),
+      busy: "reject",
+      receipt: { kind: "rejected", text: t("approval.receiptAll", { count: total }) },
     });
   const allowAll = () =>
     void send({
@@ -230,11 +228,11 @@ export function ApprovalCard({
       <Button
         type="button"
         variant="ghost"
-        data-deny={0}
-        onClick={() => setRejecting(0)}
+        onClick={rejectSingle}
         disabled={disabled}
-        className="h-9 shrink-0 rounded-full px-3.5 text-[13px] font-medium text-muted-foreground hover:text-destructive [@container(max-width:30rem)]:bg-muted/60"
+        className="h-9 shrink-0 gap-1.5 rounded-full px-3.5 text-[13px] font-medium text-muted-foreground hover:text-destructive [@container(max-width:30rem)]:bg-muted/60"
       >
+        {busy === "reject" ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden /> : null}
         {t("approval.deny")}
       </Button>
       <Button
@@ -285,9 +283,7 @@ export function ApprovalCard({
                 <ApprovalMeta action={single} extra={queued} />
               </div>
             </div>
-            {rejecting === null ? (
-              <div className="hidden shrink-0 items-center gap-1 [@container(min-width:30rem)]:flex">{singleButtons}</div>
-            ) : null}
+            <div className="hidden shrink-0 items-center gap-1 [@container(min-width:30rem)]:flex">{singleButtons}</div>
           </div>
           <ApprovalDetailPanel action={single} />
         </>
@@ -304,32 +300,15 @@ export function ApprovalCard({
             {actions.map((action, i) => (
               <ApprovalBatchRow
                 key={i}
-                index={i}
                 action={action}
                 decision={decisions[i]}
                 expanded={open === i}
                 onToggle={() => setOpen(open === i ? -1 : i)}
-                onApprove={() => approveRow(i)}
-                onReject={() => {
-                  setDecision(i, "reject");
-                  setRejecting(i);
-                }}
-                onClear={() => {
-                  setDecision(i, null);
-                  if (rejecting === i) setRejecting(null);
-                }}
-                rejecting={rejecting === i}
+                onApprove={() => decideRow(i, "approve")}
+                onReject={() => decideRow(i, "reject")}
+                onClear={() => setDecision(i, null)}
                 reason={reasons[i]}
                 onReasonChange={(value) => setReason(i, value)}
-                onReasonCancel={() => {
-                  setRejecting(null);
-                  setDecision(i, null);
-                  focusDeny(sectionRef.current, i);
-                }}
-                onReasonDone={() => {
-                  setRejecting(null);
-                  focusDeny(sectionRef.current, i);
-                }}
                 disabled={disabled}
               />
             ))}
@@ -360,23 +339,11 @@ export function ApprovalCard({
       ) : null}
 
       {shown ? null : !batch ? (
-        // One call: the footer is only the reason field, or the two buttons on a phone.
-        rejecting === 0 ? (
-          <div className="flex min-h-[52px] items-center gap-2 border-t border-border/60 px-2.5 py-2 [@container(min-width:30rem)]:px-3">
-            <ApprovalReasonField
-              value={reasons[0]}
-              onChange={(value) => setReason(0, value)}
-              onCancel={() => {
-                setRejecting(null);
-                focusDeny(sectionRef.current, 0);
-              }}
-              busy={busy === "reject"}
-              onSend={rejectSingle}
-            />
-          </div>
-        ) : (
-          <div className="grid grid-cols-2 gap-2 border-t border-border/60 p-2.5 [@container(min-width:30rem)]:hidden">{singleButtons}</div>
-        )
+        // One call: the footer is the optional reason, and a phone's two buttons under it.
+        <div className="space-y-2 border-t border-border/60 p-2.5 [@container(min-width:30rem)]:px-3">
+          <ApprovalReasonField value={reasons[0]} onChange={(value) => setReason(0, value)} disabled={disabled} />
+          <div className="grid grid-cols-2 gap-2 [@container(min-width:30rem)]:hidden">{singleButtons}</div>
+        </div>
       ) : (
         // Wraps: in a language with long words the buttons of a narrow card go under the count.
         <div className="flex min-h-[52px] flex-wrap items-center justify-end gap-2 border-t border-border/60 px-2.5 py-2 [@container(min-width:30rem)]:px-3">
@@ -431,17 +398,17 @@ export function ApprovalCard({
                 <Button
                   type="button"
                   variant="ghost"
-                  onClick={() => setDecisions(actions.map(() => "reject"))}
+                  onClick={denyAll}
                   disabled={disabled}
-                  className="h-9 shrink-0 rounded-full px-3.5 text-[13px] font-medium text-muted-foreground hover:text-destructive"
+                  className="h-9 shrink-0 gap-1.5 rounded-full px-3.5 text-[13px] font-medium text-muted-foreground hover:text-destructive"
                 >
+                  {busy === "reject" ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden /> : null}
                   {t("approval.denyAll")}
                 </Button>
               ) : null}
               <Button
                 type="button"
-                // Not while a reason is being written: no click there sends.
-                disabled={left > 0 || disabled || rejecting !== null}
+                disabled={left > 0 || disabled}
                 onClick={sendAll}
                 className="h-9 shrink-0 gap-1.5 rounded-full px-4 text-[13px] font-semibold"
               >

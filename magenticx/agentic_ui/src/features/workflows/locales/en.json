@@ -398,7 +398,7 @@
     "ruleOp": "Pick an operator.",
     "rulePath": "A rule needs a path to test.",
     "rulePattern": "A path is dotted names: letters, digits, _ . -",
-    "toolHint": "Built-in tools and the tools of your own MCP servers (Plugins › MCP servers).",
+    "toolHint": "Built-in tools and the tools of your connectors (Plugins › Connectors).",
     "variablePlaceholder": "variable"
   },
   "graph": {
@@ -1266,7 +1266,7 @@
   "toolField": {
     "choose": "Choose a tool",
     "goneNote": "This tool isn't available any more. Pick another.",
-    "keptNote": "Server tools can't be listed right now; this tool is kept.",
+    "keptNote": "Your connectors' tools can't be listed right now; this tool is kept.",
     "loadFailed": "The tool list couldn't be loaded.",
     "loading": "Loading tools…",
     "noMatch": "No tools match.",
@@ -1275,7 +1275,7 @@
     "retry": "Retry",
     "search": "Search tools",
     "serverUnavailable": "Its tools can't be listed right now.",
-    "serversUnavailable": "Server tools can't be listed right now.",
+    "serversUnavailable": "Your connectors' tools can't be listed right now.",
     "tools": "Tools"
   },
   "tools": {
@@ -1288,7 +1288,7 @@
     "server": {
       "changed": "Its tools changed: review them in Plugins",
       "failed": "Not answering",
-      "overRunCap": "Over the server limit",
+      "overRunCap": "Over the connector limit",
       "refused": "Refused the connection",
       "timeout": "Timed out",
       "tooManyTools": "Has too many tools",

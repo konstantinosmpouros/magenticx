@@ -1,20 +1,19 @@
-"""Connectors (plan 53): the catalogue servers a user signs in to with their own account.
+"""Connectors (plans 53 and 58): every MCP server a user added, whichever way it signs in.
 
-A connector is an MCP server of the catalogue whose access is the user's own
-sign-in (Notion, Linear, Stripe …); a server that takes a key, or nothing, is
-an MCP server. Underneath they are the same registry rows, sessions and tokens
-(``engine.agents.mcp_registry``, ``mcp_access``, ``mcp_oauth``). What differs is
-how they are switched:
+A connector is a row of the user's registry (``engine.agents.mcp_registry``):
+a service of the catalogue we reviewed, or a server the user added by its URL.
+Whether it asks for an account, a key or nothing is a detail of the row. One
+rule covers them all:
 
-* **On for every agent.** The user connects a service, not its tools one by
-  one, so whatever the connector's page leaves on is on for every agent; one
-  agent can still give a tool up. An MCP server's tools stay off until
-  switched on.
+* **On for every agent.** The user adds a service, not its tools one by one,
+  so whatever the connector's page leaves on is on for every agent; one agent
+  can still give a tool up.
 * **One switch.** ``user_mcp_servers.enabled``, the same in Plugins and in a
   chat's "+" menu: off is off for every agent and every chat.
 
-"Ask first" is unchanged: every tool of a server the user added asks by default,
-except the reads of a connector we reviewed (``engine.agents.connector_profiles``).
+"Ask first" is what holds an unreviewed one: every tool of a server the user
+added asks by default, except the reads of a connector we reviewed
+(``engine.agents.connector_profiles``).
 """
 from __future__ import annotations
 
@@ -31,7 +30,7 @@ async def connector_tool_keys(db: AsyncSession, user_id: str) -> dict[str, list[
     entries = await registry.catalogue(db)
     out: dict[str, list[str]] = {}
     for row in await registry.user_rows(db, user_id):
-        if not registry.is_connector(row) or not registry.runnable(row):
+        if not registry.runnable(row):
             continue
         tools = registry.approved_tools(row)
         names = [str(tool["name"]) for tool in tools]

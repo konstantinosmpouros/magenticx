@@ -58,7 +58,7 @@ describe("the approval button", () => {
       "Autopilot",
     ]);
     expect(modeTabs[1]).toHaveAttribute("aria-checked", "true");
-    expect(within(dialog).getByText("Asks before edits, code and MCP")).toBeInTheDocument();
+    expect(within(dialog).getByText("Asks before edits, code and connectors")).toBeInTheDocument();
     // The effort moved to the agent picker.
     expect(within(dialog).queryByRole("slider")).toBeNull();
     fireEvent.click(modeTabs[3]);

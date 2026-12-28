@@ -10,10 +10,10 @@
     "unreachable": "No se ha podido conectar con el servidor. Comprueba la URL y que el servidor esté activo.",
     "address_not_allowed": "Esa dirección no está permitida. Usa una dirección https:// pública (puerto 443), no una local o privada.",
     "sign_in_failed": "El servidor ha rechazado la clave. Comprueba el token o la cabecera de autorización.",
-    "oauth_required": "Este servidor te pide iniciar sesión con tu cuenta. Conéctate para continuar.",
+    "oauth_required": "Este conector inicia sesión con tu cuenta. Conéctate para continuar.",
     "not_mcp": "Algo ha respondido, pero no es un servidor MCP. Comprueba la ruta de la URL (a menudo /mcp).",
-    "too_many_tools": "Este servidor ofrece más herramientas de las que permitimos (100 por servidor).",
-    "bad_tool_names": "Algunos nombres de herramientas de este servidor no están permitidos, así que no se puede añadir.",
+    "too_many_tools": "Este conector ofrece más herramientas de las que permitimos (100 por conector).",
+    "bad_tool_names": "Algunos nombres de herramientas de este conector no están permitidos, así que no se puede añadir.",
     "timeout": "El servidor ha tardado demasiado en responder (más de 10 segundos).",
     "generic": "La prueba no se ha superado. Comprueba el servidor y vuelve a intentarlo."
   },
@@ -30,24 +30,16 @@
     "clear": "Borrar"
   },
   "server": {
-    "remoteDescription": "Un servidor MCP remoto que añadiste por su URL.",
+    "remoteDescription": "Un conector que añadiste por su URL.",
     "auth": {
       "oauth": "Inicio de sesión OAuth",
       "key": "Clave de API",
       "noneOptional": "Ninguna, clave opcional",
       "none": "Ninguna"
     },
-    "loading": "Cargando el servidor",
-    "missingTitle": "Este servidor no está aquí",
-    "missingBody": "No es uno de tus servidores ni está en el catálogo. Puede que se haya quitado.",
-    "webSearch": "Busca en la web: sus resultados aparecen con citas de fuentes en las respuestas.",
-    "overview": {
-      "signIn": "Inicias sesión con {{name}} una vez; después, los agentes actúan en tu nombre, con el acceso que concedas allí.",
-      "key": "Necesita tu propia clave de API. La clave se guarda cifrada y solo se envía a este servidor.",
-      "free": "No necesita cuenta.",
-      "freeOptionalKey": "No necesita cuenta (una clave amplía sus límites).",
-      "agents": "Eliges qué agentes pueden usarlo en la página de cada agente."
-    }
+    "loading": "Cargando el conector",
+    "missingTitle": "Este conector no está aquí",
+    "missingBody": "No es uno de tus conectores ni está en el catálogo. Puede que se haya quitado."
   },
   "categories": {
     "docs": "Documentación",
@@ -67,13 +59,13 @@
     "maps": "Mapas y viajes"
   },
   "key": {
-    "hint": "Se envía como “{{header}}” solo a este servidor.",
-    "hintOptional": "Opcional: sin clave funciona con sus límites gratuitos. Se envía como “{{header}}” solo a este servidor.",
+    "hint": "Se envía como “{{header}}” solo a este conector.",
+    "hintOptional": "Opcional: sin clave funciona con sus límites gratuitos. Se envía como “{{header}}” solo a este conector.",
     "titleNamed": "Clave de {{name}}",
-    "optionalDescription": "La clave es opcional: amplía los límites del servidor.",
+    "optionalDescription": "La clave es opcional: aumenta los límites del conector.",
     "ownKeyFrom": "Tu propia clave de API de {{source}}.",
     "sentAsHost": "Se envía como <code>{{header}}</code>, solo a {{host}}. Se guarda cifrada; los agentes nunca la ven.",
-    "sentAsServer": "Se envía como <code>{{header}}</code>, solo a este servidor. Se guarda cifrada; los agentes nunca la ven.",
+    "sentAsServer": "Se envía como <code>{{header}}</code>, solo a este conector. Se guarda cifrada; los agentes nunca la ven.",
     "nextSteps": "Después verás sus herramientas. Si cambian más adelante, se detienen hasta que las revises. Las llamadas salen por nuestro proxy de salida.",
     "optional": "Opcional",
     "paste": "Pega tu clave",
@@ -85,13 +77,13 @@
     "opensNewTab": "(se abre en una pestaña nueva)"
   },
   "duplicate": {
-    "fallback": "Ya tienes este servidor.",
+    "fallback": "Ya tienes este conector.",
     "byUrl": "Ya tienes {{name}} (añadido por URL).",
-    "ariaLabel": "Servidor ya añadido",
+    "ariaLabel": "Conector ya añadido",
     "youHave": "Ya tienes {{name}}",
     "addedByUrl": "(añadido por URL)",
-    "sameServer": "Es el mismo servidor, así que añadirlo de nuevo daría a cada agente todas sus herramientas por duplicado.",
-    "replaceBody": "La versión del catálogo hereda su clave (cuando se puede trasladar) y las herramientas que activaste. El servidor añadido por URL se quita.",
+    "sameServer": "Es el mismo conector, así que añadirlo de nuevo daría a cada agente todas sus herramientas por duplicado.",
+    "replaceBody": "La versión del catálogo hereda su clave (cuando se puede trasladar) y las herramientas que desactivaste. El añadido por URL se quita.",
     "replace": "Sustituir por la versión del catálogo"
   },
   "attention": {
@@ -106,15 +98,6 @@
     "blocked": "Su dirección no está permitida",
     "untested": "Aún sin comprobar: pruébalo para que los agentes puedan usarlo"
   },
-  "groups": {
-    "featured": "Novedades destacadas",
-    "knowledge": "Búsqueda y documentación",
-    "dev": "Herramientas de desarrollo",
-    "data": "Datos y analítica",
-    "work": "Trabajo y comunicación",
-    "creative": "Estudio creativo",
-    "business": "Negocios y viajes"
-  },
   "skillSections": {
     "new": "Novedades destacadas",
     "developer": "Herramientas de desarrollo",
@@ -125,28 +108,10 @@
     "security": "Seguridad"
   },
   "kinds": {
-    "mcp": "Servidores MCP",
     "skill": "Habilidades",
     "connector": "Conectores"
   },
   "needs": {
-    "any": {
-      "label": "Cualquiera",
-      "short": "Todo"
-    },
-    "free": {
-      "label": "Gratis, sin inicio de sesión",
-      "short": "Gratis"
-    },
-    "key": {
-      "label": "Una clave de API",
-      "short": "Clave"
-    },
-    "sign_in": {
-      "label": "Un inicio de sesión",
-      "short": "Sesión"
-    },
-    "title": "Te necesita",
     "actions": {
       "review": "Revisar",
       "test": "Probar",
@@ -200,9 +165,9 @@
       "line": "Línea {{line}}",
       "file": "Archivo",
       "changes": "Cambios",
-      "noChanges": "Sin cambios: el archivo coincide con tus servidores.",
+      "noChanges": "Sin cambios: el archivo coincide con tus conectores.",
       "keysToAdd": "Claves por añadir",
-      "keysHint": "El archivo usa estas variables, pero no hay ningún valor guardado. Si las dejas vacías, el servidor se añade como “Falta la clave”.",
+      "keysHint": "El archivo usa estas variables, pero no hay ningún valor guardado. Si las dejas vacías, el conector se añade como “Falta la clave”.",
       "pasteValue": "Pega el valor",
       "stepUp": "Aplicar los cambios modifica claves guardadas, así que Microsoft te pide primero que confirmes que eres tú.",
       "back": "Volver a editar",
@@ -213,13 +178,14 @@
       "download": "Descargar",
       "editLabel": "Editar JSON",
       "variables": "Variables",
-      "noKeys": "Sin claves: todos los servidores del archivo inician sesión con OAuth o no la necesitan."
-    }
+      "noKeys": "Sin claves: cada conector del archivo inicia sesión con OAuth o no necesita ninguna."
+    },
+    "description": "Tus conectores en el archivo que lee cualquier cliente MCP: Claude Code, Cursor, VS Code…"
   },
   "errors": {
     "searchCatalogue": "No se ha podido buscar en el catálogo.",
     "notSignedIn": "No has iniciado sesión.",
-    "loadServers": "No se han podido cargar los servidores MCP.",
+    "loadServers": "No se han podido cargar los conectores.",
     "loadSkill": "No se ha podido cargar la habilidad.",
     "loadSkillCatalogue": "No se ha podido cargar el catálogo de habilidades.",
     "tryAgain": "Inténtalo de nuevo.",
@@ -228,18 +194,18 @@
   },
   "toasts": {
     "added": "{{name}} añadido",
-    "addedBody": "Sus herramientas están desactivadas en todos los agentes: actívalas en la pestaña Herramientas de cada agente.",
+    "addedBody": "Está activado en todos los agentes. Para quitarlo de uno, desactívalo en la página de ese agente.",
     "addFailed": "No se ha podido añadir {{name}}",
     "replaced": "{{name}} sustituido por la versión del catálogo",
-    "replacedKeyRequired": "No se ha podido trasladar su clave: vuelve a añadirla desde el menú del servidor (⋯ → Añadir clave).",
-    "replacedBody": "Su clave y su selección de herramientas se han trasladado; el servidor añadido por URL ya no está.",
+    "replacedKeyRequired": "No se ha podido trasladar su clave: vuelve a añadirla desde el menú del conector (⋯ → Añadir clave).",
+    "replacedBody": "Su clave y su selección de herramientas se han trasladado; el añadido por URL ya no está.",
     "replaceFailed": "No se ha podido sustituir {{name}}",
     "saved": "{{name}} guardado",
     "saveFailed": "No se ha podido guardar {{name}}",
     "turnOnFailed": "No se ha podido activar {{name}}",
     "turnOffFailed": "No se ha podido desactivar {{name}}",
     "toolsAccepted": "Se han aceptado las nuevas herramientas de {{name}}",
-    "toolsAcceptedBody": "Las herramientas nuevas llegan desactivadas en todos los agentes.",
+    "toolsAcceptedBody": "Las herramientas nuevas están activadas en todos los agentes.",
     "acceptFailed": "No se ha podido aceptar el cambio de herramientas de {{name}}",
     "testFailed": "No se ha podido probar {{name}}",
     "removeFailed": "No se ha podido quitar {{name}}",
@@ -249,7 +215,7 @@
   },
   "oauth": {
     "connected": "Conectado",
-    "connectedBody": "El servidor está listo para tus agentes.",
+    "connectedBody": "Está listo para tus agentes.",
     "incomplete": "La conexión no se ha completado",
     "incompleteBody": "Vuelve a pulsar Conectar.",
     "connectedTo": "Conectado a {{name}}",
@@ -263,7 +229,7 @@
       "token_exchange_failed": "El proveedor no ha terminado el inicio de sesión. Vuelve a intentarlo.",
       "permissions_missing": "Faltan algunos permisos. Márcalos todos en la página de inicio de sesión e inténtalo de nuevo."
     },
-    "connectFailedServer": "No se ha podido conectar el servidor",
+    "connectFailedServer": "No se ha podido conectar",
     "finishSigningIn": "Termina de iniciar sesión en {{name}} en la ventana que se ha abierto."
   },
   "form": {
@@ -277,7 +243,7 @@
     "nameHint": "Se muestra en tu lista; sus herramientas llevan su nombre.",
     "url": "URL",
     "urlDefaultHint": "La dirección https:// de un servidor remoto. Los servidores locales (stdio) no pueden ejecutarse en la nube.",
-    "server": "Servidor",
+    "server": "Conector",
     "token": "Token de autorización",
     "tokenHint": "Opcional. Se envía como “Authorization: Bearer …” en cada llamada, como hace la API de Claude.",
     "webSearch": "Busca en la web",
@@ -287,7 +253,7 @@
     "headerName": "Nombre de la cabecera personalizada",
     "headerValue": "Valor de la cabecera personalizada",
     "test": "Probar conexión",
-    "addServer": "Añadir servidor"
+    "addServer": "Añadir conector"
   },
   "reauth": {
     "done": "Has vuelto a iniciar sesión",
@@ -299,10 +265,10 @@
     "answered": "{{name}} ha respondido",
     "found": "Se han encontrado {{tools}}.",
     "noTools": "No muestra ninguna herramienta.",
-    "failed": "{{name}} no ha superado la prueba",
+    "failed": "{{name}} no ha pasado la prueba",
     "running": "Probando la conexión…",
     "foundTools": "Se han encontrado {{tools}}",
-    "connectedNoTools": "Conectado. El servidor aún no ofrece herramientas.",
+    "connectedNoTools": "Conectado. Aún no ofrece herramientas.",
     "toolsFound": "Herramientas encontradas"
   },
   "skills": {
@@ -318,55 +284,20 @@
     }
   },
   "browse": {
-    "addedByUrl": "{{name}} añadido por URL",
     "connectName": "Conectar {{name}}",
     "addName": "Añadir {{name}}",
-    "backToSections": "Volver a todas las secciones",
-    "resultsFor": "Resultados de “{{query}}”",
-    "results": "Resultados",
     "nothingTitle": "No hay coincidencias",
-    "nothingMcp": "Prueba otra palabra o borra el filtro. Un servidor que no aparece en la lista se puede añadir igualmente por su URL.",
     "nothing": "Prueba otra palabra o borra el filtro.",
-    "clearAll": "Borrar todo",
-    "addByUrl": "Añadir un servidor por URL",
+    "addByUrl": "Añadir el tuyo por URL",
     "createSkill": "Crear “{{name}}” como habilidad",
-    "loadingServers": "Cargando servidores MCP",
     "skillsOff": "El catálogo de habilidades está desactivado en este servidor. Aun así, puedes crear tus propias habilidades.",
     "skillsLoadFailed": "No se ha podido cargar el catálogo de habilidades.",
     "loadingSkills": "Cargando habilidades",
     "skillsSearchFailed": "No se ha podido buscar en el catálogo de habilidades.",
-    "installed": "Instalado",
-    "own": "Añadidos por ti",
-    "showNeeds": "Mostrar",
-    "needsYou": "Te necesita"
-  },
-  "installed": {
-    "custom": "Personalizados",
-    "catalogue": "Catálogo",
-    "empty": {
-      "mcp": "Aún no has instalado servidores MCP",
-      "skill": "Aún no has instalado habilidades",
-      "connector": "Aún no has instalado conectores"
-    },
-    "emptyBody": "Muestra la lista completa y añade alguno; tus agentes eligen entre lo que hay aquí.",
-    "browse": {
-      "mcp": "Mostrar todos los servidores MCP",
-      "skill": "Mostrar todas las habilidades",
-      "connector": "Mostrar todos los conectores"
-    },
-    "newSkill": "Nueva habilidad",
-    "loadingSkills": "Cargando tus habilidades",
-    "yourSkills": "Tus habilidades",
-    "builtIn": "Habilidades integradas",
-    "jsonDescription": "Tus servidores en el archivo que lee cualquier cliente MCP: Claude Code, Cursor, VS Code…",
-    "count_one": "{{count}} instalado",
-    "count_other": "{{count}} instalados",
-    "showAll": "Mostrar todo",
-    "editJson": "Editar como JSON",
-    "toolsPartly_one": "{{on}} de {{count}} herramienta",
-    "toolsPartly_other": "{{on}} de {{count}} herramientas",
-    "count_many": "{{count}} instalados",
-    "toolsPartly_many": "{{on}} de {{count}} herramientas"
+    "title": "Explorar",
+    "seeAll": "Ver todo",
+    "nothingConnector": "Prueba con otra palabra. Uno que no aparezca se puede añadir por su URL.",
+    "loadingConnectors": "Cargando conectores"
   },
   "page": {
     "backToPlugins": "Volver a Complementos",
@@ -382,8 +313,8 @@
   },
   "remove": {
     "titleNamed": "¿Quitar {{name}}?",
-    "title": "¿Quitar el servidor?",
-    "body": "Esto quita el servidor, su clave o inicio de sesión guardados (revocados en el proveedor cuando lo permite) y su selección de herramientas en todos los agentes."
+    "title": "¿Quitar el conector?",
+    "body": "Esto quita el conector, su clave o inicio de sesión guardados (revocados en el proveedor cuando lo permite) y su selección de herramientas en todos los agentes."
   },
   "skill": {
     "missingTitle": "Esta habilidad no está aquí",
@@ -399,23 +330,6 @@
     "previous": "Página anterior",
     "next": "Página siguiente",
     "page": "Página {{page}}"
-  },
-  "filter": {
-    "label": "Filtro",
-    "labelOn_one": "Filtro, {{count}} activo",
-    "labelOn_many": "Filtro, {{count}} activos",
-    "labelOn_other": "Filtro, {{count}} activos",
-    "show": "Mostrar",
-    "needs": "Requiere",
-    "clear": "Borrar",
-    "tokens": "Filtros activos",
-    "tokenName": "{{name}}:",
-    "removeToken": "Quitar {{name}}"
-  },
-  "shows": {
-    "all": "Todos",
-    "installed": "Instalados",
-    "new": "No instalados"
   },
   "newServer": {
     "auth": {
@@ -441,7 +355,7 @@
   },
   "states": {
     "loadingJson": "Cargando mcp.json",
-    "loadFailed": "No se han podido cargar los servidores MCP."
+    "loadFailed": "No se han podido cargar los conectores."
   },
   "toolChange": {
     "added": "Añadida",
@@ -449,26 +363,25 @@
     "removed": "Quitada",
     "label": "Herramientas cambiadas",
     "title": "Herramientas cambiadas, revísalas",
-    "body": "Las herramientas de este servidor no son las que aprobaste, así que ninguna se ejecuta hasta que revises el cambio.",
+    "body": "Las herramientas de este conector no son las que aprobaste, así que ninguna se ejecuta hasta que revises el cambio.",
     "accept": "Aceptar",
     "keepDisabled": "Mantener desactivadas"
   },
   "dialog": {
     "editTitle": "Editar {{name}}",
     "duplicateTitle": "Ya añadido",
-    "newTitle": "Nuevo servidor MCP",
+    "newTitle": "Nuevo conector",
     "editDescription": "Las claves guardadas nunca se muestran. Sustitúyelas o bórralas aquí.",
-    "duplicateDescription": "Un servidor, una entrada: sus herramientas llegan a tus agentes una sola vez.",
-    "newDescription": "Un servidor remoto que no está en el catálogo, por su URL."
+    "duplicateDescription": "Un conector, una entrada: sus herramientas llegan a tus agentes una sola vez.",
+    "newDescription": "El tuyo, por la URL de su servidor MCP."
   },
   "add": {
     "label": "Añadir",
-    "serverByUrl": "Servidor MCP por URL",
-    "newSkill": "Nueva habilidad"
+    "newSkill": "Nueva habilidad",
+    "connectorByUrl": "Conector por URL",
+    "editJson": "Editar como JSON"
   },
   "connectors": {
-    "accounts": "Tus cuentas",
-    "connected": "Conectado",
     "connect": "Conectar",
     "later": "Próximamente",
     "onInChats": "{{name}} activo en tus chats",
@@ -508,7 +421,7 @@
     "readOnlyNow": "Solo lectura: los agentes no pueden cambiar nada.",
     "signedInAs": "Sesión iniciada como",
     "accessLabel": "Acceso",
-    "toolsLater": "La lista completa llega del servicio cuando inicias sesión. Por ejemplo:",
+    "toolsLater": "La lista completa llega del servicio cuando lo conectas. Por ejemplo:",
     "includedDocs": "De la documentación del servicio. La lista exacta llega al iniciar sesión.",
     "showMore": "Mostrar más",
     "plainRules": {
@@ -517,7 +430,8 @@
     },
     "notYet": "Aún no disponible",
     "accessSignIn": "Cambiarlo vuelve a abrir el inicio de sesión de {{name}}.",
-    "nothingRead": "{{name}} no marca ninguna herramienta como de solo lectura, así que no queda nada. Elige lectura y cambios para usarlo."
+    "nothingRead": "{{name}} no marca ninguna herramienta como de solo lectura, así que no queda nada. Elige lectura y cambios para usarlo.",
+    "keyEncryptedTitle": "Tu clave queda cifrada"
   },
   "kindTabs": {
     "label": "Tipo"
@@ -534,17 +448,11 @@
       "sse": "Server-sent events"
     },
     "status": "Estado",
-    "onForAgents": "Activado para los agentes",
-    "offHint": "Desactivado sigue añadido, pero queda fuera de todas las ejecuciones.",
     "onForAgentsNamed": "{{name}} activado para los agentes",
     "health": "Salud",
     "lastChecked": "Última comprobación",
     "never": "Nunca",
-    "response": "Respuesta",
-    "ms": "{{value}} ms",
     "signIn": "Inicio de sesión",
-    "connected": "Conectado",
-    "needed": "Necesario",
     "key": "Clave",
     "connection": "Conexión",
     "copied": "Copiado",
@@ -553,55 +461,35 @@
     "sentAs": "Se envía como",
     "security": "Seguridad",
     "reviewTitle": "Los cambios de herramientas requieren tu revisión",
-    "reviewText": "Si cambian las herramientas del servidor, se detienen hasta que aceptes el nuevo conjunto.",
+    "reviewText": "Si sus herramientas cambian, se detienen hasta que aceptes el nuevo conjunto.",
     "egressTitle": "Salida a través de nuestro proxy",
     "egressTextHost": "Las llamadas solo salen por nuestro proxy de salida, hacia {{host}} y a ningún destino privado.",
-    "egressTextServer": "Las llamadas solo salen por nuestro proxy de salida, hacia el servidor y a ningún destino privado.",
+    "egressTextServer": "Las llamadas solo salen por nuestro proxy de salida, hacia su dirección y a ningún destino privado.",
     "nothingSecretTitle": "Ningún secreto que guardar",
-    "secretsTitle": "Los secretos se quedan en el bridge",
     "nothingSecretText": "No necesita ninguna clave ni inicio de sesión por tu parte.",
-    "secretsText": "Cifrados en reposo y nunca se muestran a un agente ni a un modelo.",
-    "removeKey": "Quita {{name}} de todos los agentes y elimina su clave guardada.",
-    "removeSignIn": "Quita {{name}} de todos los agentes y elimina su inicio de sesión guardado.",
-    "removeSettings": "Quita {{name}} de todos los agentes y elimina sus ajustes guardados.",
     "removeNamed": "Quitar {{name}}"
   },
   "hero": {
-    "mcpServer": "Servidor MCP",
-    "freeKeyOptional": "Gratis · clave opcional",
-    "free": "Gratis",
-    "webSearch": "Búsqueda web",
     "useCatalogue": "Usar la versión del catálogo",
     "waitingFor": "Esperando a {{name}}",
     "signInWith": "Iniciar sesión con {{name}}",
-    "addWithKey": "Añadir con clave de API",
     "useKey": "Usar una clave",
     "adding": "Añadiendo",
     "replaceKey": "Sustituir clave",
     "waitingSignIn": "Esperando el inicio de sesión",
     "signInAgain": "Volver a iniciar sesión",
-    "testing": "Probando",
-    "moreFor": "Más opciones de {{name}}",
-    "turnOff": "Desactivar para todos los agentes",
-    "turnOn": "Activar"
+    "moreFor": "Más opciones de {{name}}"
   },
   "serverTools": {
-    "previewSignIn": "Lo que el servidor muestra sin iniciar sesión. La lista exacta se lee cuando inicias sesión, y la apruebas entonces.",
-    "preview": "Lo que el servidor muestra hoy. Al añadirlo apruebas este conjunto; cualquier cambio posterior espera tu revisión.",
+    "preview": "Lo que ofrece hoy. Al añadirlo apruebas este conjunto; cualquier cambio posterior espera tu revisión.",
     "onHoldDescription": "En espera hasta que revises el cambio de arriba.",
-    "description": "Una herramienta desactivada queda fuera de todos los agentes. La pestaña Herramientas de cada agente elige entre las demás.",
-    "onHold": "En espera",
-    "onCount": "{{on}} de {{total}} activadas",
     "count_one": "{{count}} herramienta",
     "count_many": "{{count}} herramientas",
     "count_other": "{{count}} herramientas",
     "listLabel": "Herramientas de {{name}}",
-    "changesData": "Modifica datos",
-    "changed": "Modificada",
     "emptyAdded": "Aún no hay herramientas: prueba la conexión para leerlas.",
     "emptySignIn": "Sus herramientas se muestran cuando inicias sesión.",
-    "emptyAdd": "Sus herramientas se muestran cuando lo añades.",
-    "title": "Herramientas"
+    "emptyAdd": "Sus herramientas aparecen cuando lo añades."
   },
   "builtIn": {
     "summary_one": "Habilidades integradas · {{count}} · siempre activa",
@@ -613,7 +501,24 @@
     "files_many": "{{count}} archivos",
     "files_other": "{{count}} archivos",
     "filesFailed": "No se han podido cargar los archivos.",
-    "loadingFiles": "Cargando archivos…"
+    "loadingFiles": "Cargando archivos…",
+    "label": "Integrada",
+    "docx": {
+      "name": "Documentos de Word",
+      "line": "crea y edita .docx"
+    },
+    "pdf": {
+      "name": "PDF",
+      "line": "lee, rellena y crea PDF"
+    },
+    "pptx": {
+      "name": "Presentaciones",
+      "line": "crea y edita .pptx"
+    },
+    "xlsx": {
+      "name": "Hojas de cálculo",
+      "line": "crea y edita .xlsx"
+    }
   },
   "agents": {
     "closeSearch": "Cerrar la búsqueda de agentes",
@@ -654,7 +559,9 @@
     "sandbox": "Los scripts se ejecutan en el sandbox",
     "sandboxText": "Todo lo que ejecuta la habilidad pasa por un sandbox desechable, nunca por el servidor.",
     "remove": "Quita {{name}} de todos los agentes.",
-    "removeCustom": "Quita {{name}} de todos los agentes y la elimina."
+    "removeCustom": "Quita {{name}} de todos los agentes y la elimina.",
+    "custom": "Personalizados",
+    "catalogue": "Catálogo"
   },
   "files": {
     "hide": "Ocultar archivos",
@@ -679,11 +586,6 @@
     "description_many": "{{count}} archivos en la carpeta de la habilidad.",
     "description_other": "{{count}} archivos en la carpeta de la habilidad.",
     "loading": "Cargando los archivos de la habilidad"
-  },
-  "provenance": {
-    "version": "Versión",
-    "licence": "Licencia:",
-    "viewSource": "Ver origen"
   },
   "builder": {
     "errors": {
@@ -732,7 +634,6 @@
   },
   "connectorSections": {
     "popular": "Los más populares",
-    "featured": "Nuevos y destacados",
     "mail": "Correo, calendario y reuniones",
     "work": "Trabajo y notas",
     "dev": "Herramientas para desarrolladores",
@@ -755,5 +656,19 @@
     },
     "asksReviewed": "Leer nunca pregunta. Enviar, compartir y eliminar siempre preguntan.",
     "readByService": "«Solo lectura» conserva solo las herramientas que {{name}} marca como de lectura."
+  },
+  "yours": {
+    "title": {
+      "connector": "Tus conectores",
+      "skill": "Tus habilidades"
+    },
+    "empty": {
+      "connector": "Todavía ninguno. Conecta uno abajo y todos los agentes podrán usarlo.",
+      "skill": "Todavía ninguna. Añade una abajo o crea la tuya."
+    },
+    "addedByYou": "Añadido por ti",
+    "account": "Tu cuenta",
+    "key": "Tu clave",
+    "nothing": "Sin inicio de sesión"
   }
 }

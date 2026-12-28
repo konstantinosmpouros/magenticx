@@ -1,21 +1,27 @@
 import type { McpCatalogueEntry, McpServer } from "@/shared/lib/types";
 
 /**
- * What a connector is (plan 53), in one place because Plugins and the chat's
- * "+" menu both ask: a service of the catalogue the user signs in to with
- * their own account (Notion, Linear, Stripe). A server that takes a key, or
- * nothing, or one the user added by its URL, is an MCP server. The bridge
- * draws the same line (`mcp_registry.is_connector`).
+ * Connectors (plan 58): every service whose tools the agents use, whichever
+ * way it is let in — the user's own sign-in, a key, or nothing — and whether
+ * we list it or the user added it by its URL. One rule for all: a connector is
+ * on for every agent until the user takes it off one. What differs is only how
+ * the user gets in, asked here because Plugins, an agent's page and the chat's
+ * "+" menu all need it.
  */
 
-export const isConnectorEntry = (entry: McpCatalogueEntry): boolean => entry.authType === "oauth";
+/** A catalogue entry the user connects by signing in with their own account. */
+export const entrySignsIn = (entry: McpCatalogueEntry): boolean => entry.authType === "oauth";
 
-export const isConnector = (server: McpServer): boolean => server.kind === "catalogue" && server.authType === "oauth";
+/** A catalogue connector signed in to with the user's account: the ones with an account to disconnect. */
+export const signsInWithAccount = (server: McpServer): boolean =>
+  server.kind === "catalogue" && server.authType === "oauth";
 
-/** A connector the user is signed in to, on or off, and not waiting for a review. */
-export const isConnectorSignedIn = (server: McpServer): boolean =>
-  isConnector(server) &&
-  server.oauth?.state === "connected" &&
+/**
+ * A connector that runs once it is switched on (the bridge's `mcp_registry.runnable`, apart from the
+ * switch itself): its way in is set up, it was checked, and no tool change waits for a review.
+ */
+export const isConnectorSetUp = (server: McpServer): boolean =>
+  (!server.oauth || server.oauth.state === "connected") &&
+  server.secret?.state !== "missing" &&
   !server.pendingToolChange &&
-  server.health !== "changed" &&
-  server.health !== "blocked";
+  (server.health === "ok" || server.health === "unreachable");

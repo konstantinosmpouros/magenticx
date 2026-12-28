@@ -30,11 +30,10 @@ Artifacts lists the files of all your conversations. You can search by name, fil
 
 ## Plugins
 
-[Plugins](/docs/guide/plugins) has three tabs.
+[Plugins](/docs/guide/plugins) has two tabs.
 
-- [**MCP servers**](/docs/guide/mcp-servers) give agents new tools, for example web search.
+- [**Connectors**](/docs/guide/connectors) give agents the tools of a service, such as Notion, your mail or a web search.
 - [**Skills**](/docs/guide/skills) are written instructions that an agent opens only when a task calls for them.
-- [**Connectors**](/docs/guide/connectors) are services where you have an account, such as Notion or Linear.
 
 ## Automations
 

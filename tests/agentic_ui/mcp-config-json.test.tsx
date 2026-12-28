@@ -3,7 +3,7 @@ import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
- * Plugins → Installed → the mcp.json dialog (plan 46 §4.5): the user's servers as
+ * Plugins → Add → Edit as JSON (plan 46 §4.5): the user's connectors as
  * the universal `mcp.json`, read-only and coloured, with Copy, Download and
  * the Variables list ("Saved · ends in abcd" only when the bridge says so);
  * Edit JSON with a validity check as you type; Review changes from the
@@ -85,11 +85,17 @@ let openSpy: ReturnType<typeof vi.spyOn>;
 
 function renderTab(list: McpServersResponse = mcpList({ secretsWindow: true })) {
   api.getMcpServers.mockResolvedValue(list);
-  return renderPluginsPage("/plugins?tab=installed", ws);
+  return renderPluginsPage("/plugins", ws);
+}
+
+/** Pick "Edit as JSON" from the header's Add menu. */
+async function pickJson() {
+  fireEvent.keyDown(await screen.findByRole("button", { name: "Add" }), { key: "Enter" });
+  fireEvent.click(await screen.findByRole("menuitem", { name: "Edit as JSON" }));
 }
 
 async function openJson() {
-  fireEvent.click(await screen.findByRole("button", { name: "Edit as JSON" }));
+  await pickJson();
   return screen.findByLabelText("mcp.json", { selector: "pre" });
 }
 
@@ -117,7 +123,7 @@ afterEach(() => {
 });
 
 describe("the JSON view", () => {
-  it("opens the servers as mcp.json in a dialog from Installed's Edit as JSON", async () => {
+  it("opens the connectors as mcp.json in a dialog from Add → Edit as JSON", async () => {
     renderTab();
     expect(screen.queryByRole("dialog")).toBeNull();
     const code = await openJson();
@@ -125,7 +131,7 @@ describe("the JSON view", () => {
     expect(code.textContent).toContain('"mcpServers"');
     expect(code.textContent).toContain("${MY_TOOLS_TOKEN}");
     // The list stays behind it.
-    expect(screen.getByRole("list", { name: "MCP servers", hidden: true })).toBeTruthy();
+    expect(screen.getByRole("list", { name: "Your connectors", hidden: true })).toBeTruthy();
   });
 
   it("lists the variables: saved or not, the hint only when the bridge sends it", async () => {
@@ -167,7 +173,7 @@ describe("the JSON view", () => {
     let fail!: (error: Error) => void;
     api.getMcpConfig.mockReturnValue(new Promise((_, reject) => (fail = reject)));
     renderTab();
-    fireEvent.click(await screen.findByRole("button", { name: "Edit as JSON" }));
+    await pickJson();
     expect(await screen.findByLabelText("Loading mcp.json")).toBeTruthy();
     await act(async () => fail(new Error("boom")));
     expect(await screen.findByText("Couldn't load mcp.json.")).toBeTruthy();

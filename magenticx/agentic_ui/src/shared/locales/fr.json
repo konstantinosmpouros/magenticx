@@ -383,7 +383,7 @@
       "failedLoadFileSFirst": "Échec du chargement des premières lignes du fichier",
       "failedLoadFiles": "Échec du chargement de vos fichiers",
       "failedLoadMcpJson": "Échec du chargement de mcp.json",
-      "failedLoadMcpServers": "Échec du chargement des serveurs MCP",
+      "failedLoadMcpServers": "Échec du chargement de vos connecteurs",
       "failedLoadModels": "Échec du chargement des modèles",
       "failedLoadPlatformSkill": "Échec du chargement de la compétence de plateforme {{skillName}}",
       "failedLoadPlatformSkills": "Échec du chargement des compétences de la plateforme",
@@ -509,7 +509,10 @@
       "signInProviderUnavailable": "Ce fournisseur de connexion n’est plus disponible.",
       "signInMethodCannotLink": "Cette méthode de connexion est déjà associée, ou vous avez atteint le maximum.",
       "couldNotLoadNotifications": "Impossible de charger vos réglages de notifications",
-      "couldNotSaveNotifications": "Impossible d’enregistrer"
+      "couldNotSaveNotifications": "Impossible d’enregistrer",
+      "failedAddConnector": "Échec de l’ajout du connecteur",
+      "failedSaveConnector": "Échec de l’enregistrement du connecteur",
+      "failedRemoveConnector": "Échec de la suppression du connecteur"
     }
   },
   "lib": {
@@ -523,7 +526,7 @@
       "ask_changes": {
         "label": "Demander avant les modifications",
         "short": "Modifs",
-        "hint": "Demande avant modifications, code et MCP"
+        "hint": "Demande avant modifications, code et connecteurs"
       },
       "ask_selected": {
         "label": "Demander pour certains outils",

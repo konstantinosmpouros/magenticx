@@ -302,7 +302,7 @@ describe("Research and Deep research", () => {
     expect(sendState()).toEqual({ agent: "omni", command: "workflow" });
   });
 
-  it("is dimmed without a web search server, saying where to connect one", async () => {
+  it("is dimmed without a web search connector, saying where to add one", async () => {
     vi.mocked(getAgentCommands).mockResolvedValue([
       cmd("workflow", { kind: "agent", agent: "workflow-builder-v1" }),
       cmd("research", {
@@ -318,12 +318,12 @@ describe("Research and Deep research", () => {
     await catalogLoaded();
     await openMenu();
     await waitFor(() => expect(researchRow()).toHaveAttribute("aria-disabled", "true"));
-    expect(researchRow()).toHaveTextContent("Connect a web search server in Plugins, or pick a model whose provider offers web search");
+    expect(researchRow()).toHaveTextContent("Add a web search connector in Plugins, or pick a model whose provider offers web search");
     expect(deepRow()).toHaveAttribute("aria-disabled", "true");
     expect(workflowRow()).not.toHaveAttribute("aria-disabled");
   });
 
-  it("leads to Plugins without a web search server, when the chat can go there", async () => {
+  it("leads to Plugins without a web search connector, when the chat can go there", async () => {
     vi.mocked(getAgentCommands).mockResolvedValue([
       cmd("workflow", { kind: "agent", agent: "workflow-builder-v1" }),
       cmd("research", {
@@ -340,15 +340,15 @@ describe("Research and Deep research", () => {
     await catalogLoaded();
     await openMenu();
     const row = await screen.findByRole("menuitem", {
-      name: "Research: connect a web search server in Plugins, or pick a model whose provider offers web search",
+      name: "Research: add a web search connector in Plugins, or pick a model whose provider offers web search",
     });
     expect(
       screen.getByRole("menuitem", {
-        name: "Deep research: connect a web search server in Plugins, or pick a model whose provider offers web search",
+        name: "Deep research: add a web search connector in Plugins, or pick a model whose provider offers web search",
       }),
     ).toBeInTheDocument();
     await waitFor(() => expect(row).not.toHaveAttribute("aria-disabled"));
-    expect(row).toHaveTextContent("Connect a web search server in Plugins, or pick a model whose provider offers web search");
+    expect(row).toHaveTextContent("Add a web search connector in Plugins, or pick a model whose provider offers web search");
     await act(async () => fireEvent.click(row));
     expect(onOpenPlugins).toHaveBeenCalledOnce();
     // It led away: the mode was not switched on.

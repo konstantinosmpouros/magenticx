@@ -120,7 +120,7 @@ type ChatSidebarProps = {
   onOpenAgents?: () => void;
   /** Open the Artifacts page ("/artifacts"): every file, across conversations. */
   onOpenArtifacts?: () => void;
-  /** Open the Plugins page ("/plugins"): your skills, MCP servers and connectors. */
+  /** Open the Plugins page ("/plugins"): your connectors and skills. */
   onOpenPlugins?: () => void;
   /** The page open over the chat, if any — its menu entry is highlighted. */
   activePage?: SidebarPage | null;

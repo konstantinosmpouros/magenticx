@@ -87,7 +87,7 @@ export function AgentDetail({
   onToggleApproval: (row: AgentToolRow) => void;
   /** "Ask first" for a whole card in one request; `busyKey` marks it busy while it saves. */
   onSetApprovals?: (busyKey: string, rows: AgentToolRow[], on: boolean) => void;
-  /** The user's MCP servers (Plugins): the cards' logos, status and order. */
+  /** The user's connectors (Plugins): the cards' logos, status and order. */
   mcpServers?: McpServer[];
   /** The open section; the page keeps it in the URL. */
   section: DetailSection;

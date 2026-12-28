@@ -9,8 +9,8 @@ import { TooltipProvider } from "@/shared/ui/tooltip";
 import type { AgentToolRow, McpServer } from "@/shared/lib/types";
 
 /**
- * The agent page's Tools tab, drawn with the builder's cards: one card per MCP
- * server (its whole-server switch one batch request), search and filter in one
+ * The agent page's Tools tab, drawn with the builder's cards: one card per
+ * connector (its whole-connector switch one batch request), search and filter in one
  * bar, and the built-ins folded into one card without switches.
  */
 
@@ -94,9 +94,9 @@ describe("ToolList", () => {
   });
 
   it("shows a server that is off as such, with a link to Plugins and no live switch", () => {
-    renderList(<ToolList tools={rows} servers={[exa]} onToggle={vi.fn()} pluginsHref="/plugins?tab=mcp" />);
+    renderList(<ToolList tools={rows} servers={[exa]} onToggle={vi.fn()} pluginsHref="/plugins" />);
     expect(screen.getByText("Off in Plugins")).toBeTruthy();
-    expect(screen.getByRole("link", { name: /Open Plugins/ }).getAttribute("href")).toBe("/plugins?tab=mcp");
+    expect(screen.getByRole("link", { name: /Open Plugins/ }).getAttribute("href")).toBe("/plugins");
     expect(screen.getByRole("switch", { name: "Exa: switch every tool on" })).toBeDisabled();
   });
 
@@ -131,14 +131,15 @@ describe("ToolList", () => {
     expect(onToggle).toHaveBeenCalledWith(expect.objectContaining({ key: "arxiv/search_papers" }));
   });
 
-  it("gives connectors a section of their own, whose tools this agent can give up", () => {
+  it("keeps every connector in one section, whichever way it is let in, and lets this agent give a tool up", () => {
     const gmail: McpServer = { ...exa, id: "gmail", catalogueId: "gmail", name: "Gmail", authType: "oauth", enabled: true, webSearch: false, oauth: { state: "connected" } };
     const mail = [tool({ key: "gmail/search_threads", serverId: "gmail", declared: false }), tool({ key: "gmail/get_thread", serverId: "gmail", declared: false })];
     const onToggle = vi.fn();
     renderList(<ToolList tools={[...rows, ...mail]} servers={[gmail]} onToggle={onToggle} pluginsHref="/plugins" />);
     const section = screen.getByRole("region", { name: "Connectors" });
-    expect(within(section).getByText(/2 of 2 on/)).toBeTruthy();
-    expect(within(screen.getByRole("region", { name: "MCP servers" })).queryByText("Gmail")).toBeNull();
+    expect(within(section).getByText("Gmail")).toBeTruthy();
+    expect(within(section).getByText("tavily")).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "MCP servers" })).toBeNull();
     fireEvent.click(within(section).getByRole("button", { name: "Show Gmail's tools" }));
     fireEvent.click(within(section).getByRole("switch", { name: /get_thread/ }));
     expect(onToggle).toHaveBeenCalledWith(mail[1]);

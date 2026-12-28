@@ -398,7 +398,7 @@
     "ruleOp": "Wähle einen Operator.",
     "rulePath": "Eine Regel braucht einen Pfad zum Prüfen.",
     "rulePattern": "Ein Pfad besteht aus Namen mit Punkten: Buchstaben, Ziffern, _ . -",
-    "toolHint": "Integrierte Tools und die Tools deiner eigenen MCP-Server (Plugins › MCP-Server).",
+    "toolHint": "Integrierte Tools und die Tools deiner Konnektoren (Plugins › Konnektoren).",
     "variablePlaceholder": "Variable"
   },
   "graph": {
@@ -1266,7 +1266,7 @@
   "toolField": {
     "choose": "Tool wählen",
     "goneNote": "Dieses Tool ist nicht mehr verfügbar. Wähle ein anderes.",
-    "keptNote": "Server-Tools können gerade nicht aufgelistet werden; dieses Tool bleibt erhalten.",
+    "keptNote": "Die Tools deiner Konnektoren können gerade nicht aufgelistet werden; dieses Tool bleibt erhalten.",
     "loadFailed": "Die Tool-Liste konnte nicht geladen werden.",
     "loading": "Tools werden geladen…",
     "noMatch": "Keine Tools passen.",
@@ -1275,7 +1275,7 @@
     "retry": "Erneut versuchen",
     "search": "Tools suchen",
     "serverUnavailable": "Seine Tools können gerade nicht aufgelistet werden.",
-    "serversUnavailable": "Server-Tools können gerade nicht aufgelistet werden.",
+    "serversUnavailable": "Die Tools deiner Konnektoren können gerade nicht aufgelistet werden.",
     "tools": "Tools"
   },
   "tools": {
@@ -1288,7 +1288,7 @@
     "server": {
       "changed": "Seine Tools haben sich geändert: prüf sie unter Plugins",
       "failed": "Antwortet nicht",
-      "overRunCap": "Über dem Server-Limit",
+      "overRunCap": "Über dem Konnektor-Limit",
       "refused": "Verbindung abgelehnt",
       "timeout": "Zeitüberschreitung",
       "tooManyTools": "Hat zu viele Tools",

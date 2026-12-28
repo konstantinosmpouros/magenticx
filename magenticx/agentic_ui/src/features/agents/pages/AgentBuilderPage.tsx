@@ -228,7 +228,7 @@ export default function AgentBuilderPage({ mode }: { mode: "create" | "edit" }) 
       userAgents={userAgents}
       catalogs={catalogs}
       liveRows={isEdit ? live.tools : null}
-      pluginsHref={pluginsPath("installed")}
+      pluginsHref={pluginsPath()}
       section={section}
       onSection={onSection}
       backLabel={isEdit ? (source?.name ?? t("builderPage.agentBack")) : t("gallery.title")}

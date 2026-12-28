@@ -85,9 +85,9 @@ describe("HitlInputTakeover", () => {
     expect(screen.getByRole("heading", { name: "Write a.txt" })).toBeInTheDocument();
     // Named like its step ("Write a.txt"): the file name, not the path in code.
     expect(screen.getByText("a.txt").tagName).not.toBe("CODE");
-    // No reason field until Deny is pressed, and no approval-mode chip (the
-    // composer's alone).
-    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+    // The optional reason is in view, without the focus; no approval-mode chip
+    // (the composer's alone).
+    expect(screen.getByRole("textbox", { name: /If you deny/ })).not.toHaveFocus();
     expect(screen.queryByRole("button", { name: /Approval mode/ })).not.toBeInTheDocument();
   });
 
@@ -155,8 +155,7 @@ describe("HitlInputTakeover", () => {
     const rows = screen.getAllByRole("group", { name: /^Decision for / });
 
     await userEvent.click(within(rows[0]).getByRole("button", { name: "Deny" }));
-    await userEvent.type(screen.getByLabelText(/Tell the agent why/), "too risky");
-    await userEvent.click(screen.getByRole("button", { name: "Done" }));
+    await userEvent.type(screen.getByLabelText(/If you deny/), "too risky");
     await userEvent.click(within(rows[1]).getByRole("button", { name: "Allow" }));
 
     expect(within(rows[0]).getByRole("button", { name: "Deny" })).toHaveAttribute("aria-pressed", "true");
@@ -164,7 +163,7 @@ describe("HitlInputTakeover", () => {
     await userEvent.click(screen.getByRole("button", { name: "Send" }));
     expect(onResolve).toHaveBeenCalledWith([
       { decision: "reject", reason: "too risky" },
-      { decision: "approve", reason: undefined },
+      { decision: "approve" },
     ]);
     expect(await screen.findByRole("status")).toHaveTextContent("Allowed · 1 of 2 actions — 1 denied");
   });
@@ -179,99 +178,33 @@ describe("HitlInputTakeover", () => {
   });
 });
 
-/**
- * Regression: Enter in the reason field used to APPROVE the action, even with
- * the field labelled for a rejection. A reason field never approves: Enter is a
- * newline, Ctrl/Cmd+Enter sends the denial, Escape goes back.
- */
-describe("the deny reason field", () => {
-  const openDeny = async () => {
+/** One click is the whole answer: the reason is written before it, or not at all. */
+describe("denying", () => {
+  it("sends the denial at the first click", async () => {
+    const onResolve = vi.fn().mockResolvedValue(undefined);
+    renderTakeover(onResolve);
     await userEvent.click(screen.getAllByRole("button", { name: "Deny" })[0]);
-    const field = screen.getByLabelText(/Tell the agent why/);
-    expect(field).toHaveFocus();
-    return field;
-  };
-
-  it("Enter inserts a newline and sends nothing", async () => {
-    const onResolve = vi.fn().mockResolvedValue(undefined);
-    renderTakeover(onResolve);
-    const field = await openDeny();
-
-    await userEvent.type(field, "too long{Enter}keep it short");
-    await userEvent.keyboard("{Enter}");
-
-    expect(onResolve).not.toHaveBeenCalled();
-    expect(field).toHaveValue("too long\nkeep it short\n");
-    expect(screen.queryByRole("button", { name: "Allow" })).not.toBeInTheDocument();
-  });
-
-  it("Ctrl+Enter sends the denial with the reason", async () => {
-    const onResolve = vi.fn().mockResolvedValue(undefined);
-    renderTakeover(onResolve);
-    const field = await openDeny();
-
-    await userEvent.type(field, "not that file");
-    await userEvent.keyboard("{Control>}{Enter}{/Control}");
-
-    await waitFor(() => expect(onResolve).toHaveBeenCalledTimes(1));
-    expect(onResolve).toHaveBeenCalledWith([{ decision: "reject", reason: "not that file" }]);
-    expect(await screen.findByRole("status")).toHaveTextContent(/Denied.*“not that file”/);
-  });
-
-  it("Cmd+Enter sends it too, with no reason when none was typed", async () => {
-    const onResolve = vi.fn().mockResolvedValue(undefined);
-    renderTakeover(onResolve);
-    await openDeny();
-
-    await userEvent.keyboard("{Meta>}{Enter}{/Meta}");
-
-    await waitFor(() =>
-      expect(onResolve).toHaveBeenCalledWith([{ decision: "reject", reason: undefined }]),
-    );
+    await waitFor(() => expect(onResolve).toHaveBeenCalledWith([{ decision: "reject" }]));
+    expect(onResolve).toHaveBeenCalledTimes(1);
     expect(await screen.findByRole("status")).toHaveTextContent(/^Denied · Write a\.txt$/);
   });
 
-  it("Escape and Back go back to the choice, focus on Deny, nothing sent", async () => {
+  it("sends the reason written before it, and no key in the field sends anything", async () => {
     const onResolve = vi.fn().mockResolvedValue(undefined);
     renderTakeover(onResolve);
-
-    await openDeny();
-    await userEvent.keyboard("{Escape}");
-    await waitFor(() => expect(screen.getAllByRole("button", { name: "Deny" })[0]).toHaveFocus());
-
-    await openDeny();
-    await userEvent.click(screen.getByRole("button", { name: "Back" }));
-    await waitFor(() => expect(screen.getAllByRole("button", { name: "Deny" })[0]).toHaveFocus());
-
-    expect(onResolve).not.toHaveBeenCalled();
-  });
-
-  it("in a batch, Enter decides nothing and Back undoes the row's denial", async () => {
-    render(<HitlInputTakeover interrupt={batchInterrupt} pendingCount={1} onResolve={vi.fn()} />);
-    const [first] = screen.getAllByRole("group", { name: /^Decision for / });
-    await userEvent.click(within(first).getByRole("button", { name: "Deny" }));
-    const field = screen.getByLabelText(/Tell the agent why/);
-
-    await userEvent.type(field, "no{Enter}");
-    expect(screen.getByLabelText(/Tell the agent why/)).toBeInTheDocument();
-
-    await userEvent.keyboard("{Escape}");
-    await waitFor(() => expect(within(first).getByRole("button", { name: "Deny" })).toHaveFocus());
-    expect(within(first).getByRole("button", { name: "Deny" })).toHaveAttribute("aria-pressed", "false");
-  });
-
-  it("in a sub-agent task's card, Enter never approves either", async () => {
-    const onResolve = vi.fn().mockResolvedValue(undefined);
-    render(<ApprovalCard interrupt={interrupt} asker={{ name: "Researcher" }} onResolve={onResolve} />);
-    await userEvent.click(screen.getAllByRole("button", { name: "Deny" })[0]);
-    const field = screen.getByLabelText(/Tell the agent why/);
-    expect(field).toHaveFocus();
-
-    await userEvent.type(field, "wrong folder{Enter}");
-    expect(onResolve).not.toHaveBeenCalled();
-
+    await userEvent.type(screen.getByLabelText(/If you deny/), "not that file{Enter}");
     await userEvent.keyboard("{Control>}{Enter}{/Control}");
-    await waitFor(() => expect(onResolve).toHaveBeenCalledWith([{ decision: "reject", reason: "wrong folder" }]));
+    expect(onResolve).not.toHaveBeenCalled();
+    await userEvent.click(screen.getAllByRole("button", { name: "Deny" })[0]);
+    await waitFor(() => expect(onResolve).toHaveBeenCalledWith([{ decision: "reject", reason: "not that file" }]));
+    expect(await screen.findByRole("status")).toHaveTextContent(/Denied.*“not that file”/);
+  });
+
+  it("sends a whole batch's denial at one click on Deny all", async () => {
+    const onResolve = vi.fn().mockResolvedValue(undefined);
+    render(<HitlInputTakeover interrupt={batchInterrupt} pendingCount={1} onResolve={onResolve} />);
+    await userEvent.click(screen.getByRole("button", { name: "Deny all" }));
+    await waitFor(() => expect(onResolve).toHaveBeenCalledWith([{ decision: "reject" }, { decision: "reject" }]));
   });
 });
 
@@ -300,20 +233,18 @@ describe("ApprovalCard inline in a sub-agent task", () => {
     await userEvent.click(within(rows[1]).getByRole("button", { name: "Allow" }));
     await userEvent.click(screen.getByRole("button", { name: "Send" }));
     expect(onResolve).toHaveBeenCalledWith([
-      { decision: "approve", reason: undefined },
-      { decision: "approve", reason: undefined },
+      { decision: "approve" },
+      { decision: "approve" },
     ]);
     expect(await screen.findByRole("status")).toHaveTextContent("Allowed · 2 of 2 actions");
   });
 
-  it("collapses to the denial and its reason once sent", async () => {
+  it("collapses to the denial once sent", async () => {
     const onResolve = vi.fn().mockResolvedValue(undefined);
     render(<ApprovalCard interrupt={interrupt} asker={{ name: "Researcher" }} onResolve={onResolve} />);
     await userEvent.click(screen.getAllByRole("button", { name: "Deny" })[0]);
-    await userEvent.type(screen.getByLabelText(/Tell the agent why/), "use /tmp");
-    await userEvent.click(screen.getByRole("button", { name: "Deny" }));
-    await waitFor(() => expect(onResolve).toHaveBeenCalledWith([{ decision: "reject", reason: "use /tmp" }]));
-    expect(await screen.findByRole("status")).toHaveTextContent(/Denied.*“use \/tmp”/);
+    await waitFor(() => expect(onResolve).toHaveBeenCalledWith([{ decision: "reject" }]));
+    expect(await screen.findByRole("status")).toHaveTextContent(/Denied/);
   });
 
   it("stays neutral when mounted after its decision was sent", () => {

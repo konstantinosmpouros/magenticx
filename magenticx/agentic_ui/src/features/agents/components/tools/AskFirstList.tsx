@@ -16,7 +16,7 @@ const askCount = (group: ToolGroup) => ({ on: group.rows.filter((row) => row.on)
  * "Ask first", one list for the builder's Approvals tab and the agent page's:
  * the heading with its help and "N ask", search and filter A (Show: All · Asks
  * · Doesn't ask; sources: the servers the agent uses and Built-in), one card
- * per MCP server ("MCP servers · N used"), then the built-ins' card, open at
+ * per connector ("Connectors · N used"), then the built-ins' card, open at
  * first ("Built-in · 5 of 17 ask"). The switch means "asks first"; `execute`
  * (held on) and a tool that is itself a question (held off) show greyed.
  *
@@ -119,8 +119,8 @@ export function AskFirstList({
           ) : null}
 
           {shownServers.length ? (
-            <section aria-label={t("tools.mcpServers")} className="flex flex-col gap-2">
-              <Eyebrow title={t("tools.mcpServers")} aside={t("approvals.usedCount", { count: servers.length })} />
+            <section aria-label={t("tools.connectors")} className="flex flex-col gap-2">
+              <Eyebrow title={t("tools.connectors")} aside={t("approvals.usedCount", { count: servers.length })} />
               <ul className="flex flex-col gap-2">{shownServers.map(card)}</ul>
             </section>
           ) : null}

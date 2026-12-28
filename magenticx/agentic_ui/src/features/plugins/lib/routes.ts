@@ -1,69 +1,67 @@
-import type { PluginsKind, PluginsShow, SkillsSubView } from "@/shared/lib/types";
+import type { PluginsKind, PluginsSection, SkillsSubView } from "@/shared/lib/types";
 
 /**
- * The Plugins page's URL (plans 39 and 51), in one place.
+ * The Plugins page's URL (plans 39, 51 and 58), in one place.
  *
- *   /plugins                   the list: one kind at a time, filtered as last left
- *   /plugins?show=installed    only what the user installed, what needs them first
- *                              (`all`: everything, `new`: only what is not installed)
- *   /plugins?view=create       the skill builder ("+ New → Skill")
- *   /plugins/mcp/:serverId     one MCP server's page (a catalogue id or `r-<slug>`)
- *   /plugins/skill/:skillId    one skill's page: yours by name, or a catalogue
- *                              skill not added yet with `?source=<sourceId>`
+ *   /plugins                   Connectors: yours on top, Browse under them
+ *   /plugins?kind=skill        Skills, the same way
+ *   /plugins?section=yours     a "See all": everything the user has on the tab,
+ *                              or one Browse category (`popular`, `work`, …)
+ *   /plugins?view=create       the skill builder ("Add → New skill")
+ *   /plugins/mcp/:serverId     one connector's page (a catalogue id or `r-<slug>`)
+ *   /plugins/skill/:skillId    one skill's page: yours by name, a catalogue
+ *                              skill not added yet with `?source=<sourceId>`, a
+ *                              built-in one with `?source=built-in`
  *
- * The kind tab, the open section, the search and the filter live in the URL
- * too (`kind`, `section`, `q`, `need`, `show`, `page`; see `browse.ts`). Links from when Browse and
- * Installed were tabs keep working, the bridge's sign-in returns
+ * The search and the page of a long list live in the URL too (`q`, `page`; see
+ * `browse.ts`). Older links keep working: the Installed tab and filter, the
+ * MCP servers tab, and the bridge's sign-in returns
  * (`?tab=installed&reauth=done`) among them (`legacyRedirect`).
  */
 
 export const PLUGINS_PATH = "/plugins";
 
-/** The route of one MCP server's page, as React Router matches it. */
+/** The route of one connector's page, as React Router matches it. */
 export const MCP_SERVER_ROUTE = `${PLUGINS_PATH}/mcp/:serverId`;
 
 /** The route of one skill's page, as React Router matches it. */
 export const SKILL_ROUTE = `${PLUGINS_PATH}/skill/:skillId`;
 
-/** The query parameter naming a catalogue skill's source on its page. */
+/** The query parameter naming a skill's source on its page, when it is not one of the user's. */
 export const SOURCE_PARAM = "source";
 
-/** The query parameter that holds what the filter shows. */
-export const SHOW_PARAM = "show";
+/** The source of a skill that ships with the app. */
+export const BUILT_IN_SOURCE = "built-in";
 
-/** The parameter of the Browse / Installed tabs the filter replaced; only read, never written. */
-const OLD_TAB_PARAM = "tab";
-
-/** The parameter of the old "Hide added" choice; only read, never written. */
-const OLD_HIDE_PARAM = "hide";
+/** The query parameter that holds the list a "See all" opened. */
+export const SECTION_PARAM = "section";
 
 /** The query parameter that holds the skill builder (`create`). */
 export const VIEW_PARAM = "view";
 
 const CREATE_SLUG = "create";
 
+/** Parameters of the filter and the tabs this page had before; only read, never written. */
+const OLD_PARAMS = ["tab", "show", "need", "hide"] as const;
+
 /** Whether a pathname is the Plugins page or one of its inner pages. */
 export const isPluginsPath = (pathname: string): boolean =>
   pathname === PLUGINS_PATH || pathname.startsWith(`${PLUGINS_PATH}/`);
 
-/**
- * The page showing one part of one kind. A link that names what it shows says
- * so in the URL, `all` too, so the user's remembered filter does not change
- * what the link opens; the bare path keeps that filter.
- */
-export const pluginsPath = (show?: PluginsShow | null, kind?: PluginsKind | null): string => {
+/** The page on a tab, and on one of its full lists when asked. */
+export const pluginsPath = (kind: PluginsKind = "connector", section?: PluginsSection): string => {
   const params = new URLSearchParams();
-  if (show) params.set(SHOW_PARAM, show);
-  if (kind && kind !== "mcp") params.set("kind", kind);
+  if (kind !== "connector") params.set("kind", kind);
+  if (section) params.set(SECTION_PARAM, section);
   const query = params.toString();
   return query ? `${PLUGINS_PATH}?${query}` : PLUGINS_PATH;
 };
 
-/** One MCP server's page. */
+/** One connector's page. */
 export const mcpServerPath = (serverId: string): string =>
   `${PLUGINS_PATH}/mcp/${encodeURIComponent(serverId)}`;
 
-/** One skill's page: yours by its name, or a catalogue skill by its source and id. */
+/** One skill's page: yours by its name, or another by its source and id. */
 export const skillPath = (skillId: string, sourceId?: string | null): string => {
   const path = `${PLUGINS_PATH}/skill/${encodeURIComponent(skillId)}`;
   return sourceId ? `${path}?${SOURCE_PARAM}=${encodeURIComponent(sourceId)}` : path;
@@ -78,26 +76,24 @@ export const SKILL_BUILDER_VIEW = CREATE_SLUG;
 
 /**
  * Where an older link now lands, as the query to replace the current one
- * with; null when the query is already current. `?tab=installed`, and
- * `?tab=mcp` and `?tab=skills` before it, are the Installed filter;
- * `?hide=1` was "Hide added"; `?view=catalogue` was the skills catalogue.
+ * with; null when the query is already current. "Installed", as a tab or as a
+ * filter, is the full list of what the user has; `?tab=skills` was the user's
+ * skills; `?view=catalogue` the skills catalogue. The MCP servers tab is the
+ * Connectors tab, which the bare URL opens.
  */
 export const legacyRedirect = (params: URLSearchParams): URLSearchParams | null => {
-  const tab = params.get(OLD_TAB_PARAM);
+  const tab = params.get("tab");
   const catalogue = params.get(VIEW_PARAM) === "catalogue";
-  const hide = params.has(OLD_HIDE_PARAM);
-  if (tab === null && !hide && !catalogue) return null;
+  const kind = params.get("kind");
+  const oldKind = kind === "mcp" || kind === "connector";
+  if (!catalogue && !oldKind && !OLD_PARAMS.some((name) => params.has(name))) return null;
   const out = new URLSearchParams(params);
-  out.delete(OLD_TAB_PARAM);
-  out.delete(OLD_HIDE_PARAM);
-  if (catalogue) {
-    out.delete(VIEW_PARAM);
-    out.set("kind", "skill");
-    out.set(SHOW_PARAM, "all");
-  } else if (tab === "installed" || tab === "mcp" || tab === "skills") {
-    out.set(SHOW_PARAM, "installed");
-  } else if (params.get(OLD_HIDE_PARAM) === "1") {
-    out.set(SHOW_PARAM, "new");
+  for (const name of OLD_PARAMS) out.delete(name);
+  if (oldKind) out.delete("kind");
+  if (catalogue) out.delete(VIEW_PARAM);
+  if (catalogue || tab === "skills") out.set("kind", "skill");
+  if (params.get("show") === "installed" || tab === "installed" || tab === "mcp" || tab === "skills") {
+    out.set(SECTION_PARAM, "yours");
   }
   return out;
 };

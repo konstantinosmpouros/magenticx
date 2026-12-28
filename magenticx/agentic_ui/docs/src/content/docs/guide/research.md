@@ -13,7 +13,7 @@ Research is more than one search. An agent plans the question, reads many pages,
 
 Research needs a way to search the web. One of these is enough:
 
-- a web search server from **Plugins**, such as Exa or Tavily. See [MCP servers](/docs/guide/mcp-servers).
+- a web search connector from **Plugins**, such as Exa or Tavily. See [Connectors](/docs/guide/connectors).
 - a model from OpenAI or Anthropic, which have a search of their own.
 
 If neither is there, **Research** is dimmed in the **+** menu, and tells you what is missing.

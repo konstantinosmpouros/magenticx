@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ArrowUpRight, Download, Loader2, MoreHorizontal, Plus, ShieldCheck, Sparkles, Trash2, User } from "lucide-react";
+import { ArrowUpRight, Download, Loader2, Lock, MoreHorizontal, Plus, ShieldCheck, Sparkles, Trash2, User } from "lucide-react";
 
 import { Button } from "@/shared/ui/button";
 import {
@@ -20,10 +20,11 @@ import { SkillTile } from "../plugins_parts/SkillTile";
 const MENU_ITEM = "min-h-9 gap-2.5 [@media(pointer:coarse)]:min-h-11";
 
 /**
- * The head of a skill's page (plan 51), in the MCP server page's frame: the
+ * The head of a skill's page (plan 51), in the connector page's frame: the
  * skill tile, its name, where it comes from (its upstream, or "Custom"), what
  * it is (Skill, its folder, Verified or Only you), and the one thing to do —
- * Add before it is added; once added, a ⋯ menu (Download SKILL.md, Remove).
+ * Add before it is added; once added, a ⋯ menu (Download SKILL.md, Remove). One
+ * that ships with the app says it is always on.
  */
 export function SkillHero({
   model,
@@ -49,7 +50,7 @@ export function SkillHero({
       <div className="flex min-w-0 flex-1 items-start gap-4">
         <SkillTile size="xl" />
         <div className="min-w-0 flex-1">
-          <h2 className="truncate text-2xl font-semibold tracking-tight text-foreground">{model.name}</h2>
+          <h2 className="truncate text-2xl font-semibold tracking-tight text-foreground">{model.title}</h2>
           {model.custom ? (
             <p className="mt-0.5 text-[13px] text-muted-foreground">{t("skillHero.custom")}</p>
           ) : model.upstreamUrl ? (
@@ -69,7 +70,9 @@ export function SkillHero({
           <div className="mt-3 flex flex-wrap gap-1.5">
             <PageChip icon={Sparkles}>{t("skillHero.skill")}</PageChip>
             {model.category ? <PageChip>{model.category}</PageChip> : null}
-            {model.custom ? (
+            {model.builtIn ? (
+              <PageChip icon={Lock}>{t("builtIn.alwaysOn")}</PageChip>
+            ) : model.custom ? (
               <PageChip icon={User}>{t("skillAside.onlyYou")}</PageChip>
             ) : (
               <PageChip icon={ShieldCheck} className="bg-success/10 text-success ring-0">
@@ -80,7 +83,7 @@ export function SkillHero({
         </div>
       </div>
       <div className="flex shrink-0 items-center gap-2">
-        {!model.added && onAdd ? (
+        {!model.added && !model.builtIn && onAdd ? (
           <Button
             type="button"
             onClick={onAdd}
@@ -98,7 +101,7 @@ export function SkillHero({
               type="button"
               variant="outline"
               size="icon"
-              aria-label={t("hero.moreFor", { name: model.name })}
+              aria-label={t("hero.moreFor", { name: model.title })}
               className={cn("h-9 w-9 flex-none rounded-full", TOUCH_HIT)}
             >
               <MoreHorizontal aria-hidden />

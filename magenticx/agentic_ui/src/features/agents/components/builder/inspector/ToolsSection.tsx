@@ -8,7 +8,7 @@ import { PREMIUM_MENU_CLASS } from "@/shared/ui/premium-modal-shell";
 import { Skeleton } from "@/shared/ui/skeleton";
 import type { AgentDraftSubAgent } from "@/shared/lib/types";
 import { ROOT_UID, fieldId } from "@/features/agents/lib/agentIssues";
-import { isConnectorGroup, toolsTabGroups, type VisibleGroup } from "@/features/agents/lib/toolGroups";
+import { toolsTabGroups } from "@/features/agents/lib/toolGroups";
 import { useToolGroupFilter } from "@/features/agents/hooks/useToolGroupFilter";
 import { useBuilder } from "../builderContext";
 import { EmptyNote, FieldIssues } from "./fields";
@@ -22,14 +22,14 @@ import {
 import { ToolsSearchBar } from "@/features/agents/components/tools/ToolsFilter";
 
 /**
- * The main agent's Tools tab: the tools of the user's own MCP servers, each
+ * The main agent's Tools tab: the tools of the user's connectors, each
  * switched on or off for this agent, and the built-ins every agent has.
  *
- * MCP tools start off. What is switched here is kept in builder state — not in
+ * A connector's tools start on (plan 58). What is switched here is kept in builder state — not in
  * the draft or its YAML — and saved after the agent itself as this user's
- * per-agent choices (`lib/builderMcpTools.ts` says why). Each server is a card
+ * per-agent choices (`lib/builderMcpTools.ts` says why). Each connector is a card
  * (`ToolGroupList`, shared with Approvals) like on the Plugins page: logo with its status dot, "host · 3 of 46 on", one
- * switch for the whole server and an arrow that opens its tools. A server that
+ * switch for the whole of it and an arrow that opens its tools. One that
  * needs a sign-in or a key, is off, or can't be reached says so and links to
  * Plugins; its tools can't be switched until it works.
  *
@@ -53,13 +53,9 @@ export function ToolsSection() {
     <a href={mcp.pluginsHref} onClick={openPlugins} className="font-medium text-primary hover:underline focus-ring" />
   );
 
-  // The user's connectors have a section of their own, below their MCP servers (plan 53).
-  const own = filter.shown.filter((group) => !isConnectorGroup(group));
-  const connected = filter.shown.filter(isConnectorGroup);
-  const ownCount = groups.filter((group) => !isConnectorGroup(group)).length;
-  const cards = (list: VisibleGroup[]) => (
+  const cards = (
     <ul className="flex flex-col gap-2">
-      {list.map((group) => (
+      {filter.shown.map((group) => (
         <ToolGroupCard
           key={group.id}
           group={group}
@@ -152,13 +148,13 @@ export function ToolsSection() {
       ) : null}
       <FilterSummary words={filter.words} count={filter.shownCount} onClear={filter.clearFilters} />
 
-      <section aria-label={t("tools.mcpServers")} className="flex flex-col gap-2">
+      <section aria-label={t("tools.connectors")} className="flex flex-col gap-2">
         <Eyebrow
-          title={t("tools.mcpServers")}
-          aside={ownCount ? t("tools.addedCount", { count: ownCount }) : null}
+          title={t("tools.connectors")}
+          aside={groups.length ? t("tools.addedCount", { count: groups.length }) : null}
         />
         {mcp.loading ? (
-          <div className="flex flex-col gap-2" aria-busy="true" aria-label={t("inspector.tools.loadingServers")}>
+          <div className="flex flex-col gap-2" aria-busy="true" aria-label={t("inspector.tools.loadingConnectors")}>
             {[0, 1, 2].map((i) => (
               <Skeleton key={i} className="h-[4.25rem] rounded-2xl" />
             ))}
@@ -170,30 +166,25 @@ export function ToolsSection() {
               {t("inspector.tryAgain")}
             </button>
           </EmptyNote>
-        ) : !ownCount ? (
+        ) : !groups.length ? (
           <EmptyNote>
-            <Trans t={t} i18nKey="tools.noServers" components={{ plugins: pluginsTag }} />
+            <Trans t={t} i18nKey="tools.noConnectors" components={{ plugins: pluginsTag }} />
           </EmptyNote>
-        ) : !own.length ? (
+        ) : !filter.shown.length ? (
           <EmptyNote>
             {filter.query.trim()
               ? t("tools.noMatch", { query: filter.query.trim() })
               : t("tools.noFilterMatch")}
           </EmptyNote>
         ) : (
-          cards(own)
+          <>
+            {cards}
+            <p className="px-1 text-xs leading-relaxed text-muted-foreground">
+              <Trans t={t} i18nKey="tools.connectorsNote" components={{ plugins: pluginsTag }} />
+            </p>
+          </>
         )}
       </section>
-
-      {connected.length ? (
-        <section aria-label={t("tools.connectors")} className="flex flex-col gap-2">
-          <Eyebrow title={t("tools.connectors")} />
-          {cards(connected)}
-          <p className="px-1 text-xs leading-relaxed text-muted-foreground">
-            <Trans t={t} i18nKey="tools.connectorsNote" components={{ plugins: pluginsTag }} />
-          </p>
-        </section>
-      ) : null}
 
       {draft.tools.length ? (
         <DeclaredTools

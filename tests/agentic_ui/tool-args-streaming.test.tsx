@@ -112,7 +112,7 @@ describe("tool views while the arguments stream", () => {
 
   it("edit_file: the diff builds as the edit is written", () => {
     renderLive(step("edit_file", '{"file_path": "/out/utils.py", "old_string": "A = load()", "new_string": "A = cach'));
-    expect(screen.getByText("Editing utils.py…")).toBeInTheDocument();
+    expect(screen.getAllByText("Editing utils.py…")[0]).toBeInTheDocument();
     expect(screen.getByLabelText("Changes to utils.py").textContent).toContain("A = cach");
   });
 

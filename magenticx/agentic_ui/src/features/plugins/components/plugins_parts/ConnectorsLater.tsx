@@ -15,8 +15,8 @@ const CHIP = "inline-flex h-9 items-center gap-2 rounded-full border border-dash
 export function ConnectorsLater({ entries, onOpen }: { entries: readonly McpCatalogueEntry[]; onOpen: (id: string) => void }) {
   const { t } = useTranslation("plugins");
   return (
-    <section aria-label={t("connectors.later")} className="mt-9">
-      <h2 className="mb-2.5 text-[17px] font-semibold tracking-tight text-foreground">{t("connectors.later")}</h2>
+    <section aria-label={t("connectors.later")} className="mb-8">
+      <h2 className="mb-2.5 text-[15px] font-semibold tracking-tight text-foreground">{t("connectors.later")}</h2>
       <ul className="flex flex-wrap gap-2">
         {entries.map((entry) => (
           <li key={entry.id}>

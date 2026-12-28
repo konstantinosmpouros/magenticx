@@ -191,7 +191,7 @@ export async function addMcpServer(userId: string, body: McpAddServerBody): Prom
     body: addBody(body),
     schema: McpServerWireSchema,
     errorMessages: SECRET_ERRORS,
-    fallbackMessage: i18n.t("common:errors.api.failedAddServer"),
+    fallbackMessage: i18n.t("common:errors.api.failedAddConnector"),
   });
   return toServer(wire);
 }
@@ -221,7 +221,7 @@ export async function updateMcpServer(
     },
     schema: McpServerWireSchema,
     errorMessages: SECRET_ERRORS,
-    fallbackMessage: i18n.t("common:errors.api.failedSaveServer"),
+    fallbackMessage: i18n.t("common:errors.api.failedSaveConnector"),
   });
   return toServer(wire);
 }
@@ -232,7 +232,7 @@ export async function deleteMcpServer(userId: string, serverId: string): Promise
     method: "DELETE",
     csrf: true,
     errorMessages: SECRET_ERRORS,
-    fallbackMessage: i18n.t("common:errors.api.failedRemoveServer"),
+    fallbackMessage: i18n.t("common:errors.api.failedRemoveConnector"),
   });
 }
 

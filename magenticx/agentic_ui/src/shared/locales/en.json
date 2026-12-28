@@ -378,7 +378,7 @@
       "failedLoadFileSFirst": "Failed to load the file's first lines",
       "failedLoadFiles": "Failed to load your files",
       "failedLoadMcpJson": "Failed to load mcp.json",
-      "failedLoadMcpServers": "Failed to load MCP servers",
+      "failedLoadMcpServers": "Failed to load your connectors",
       "failedLoadModels": "Failed to load the models",
       "failedLoadPlatformSkill": "Failed to load the platform skill {{skillName}}",
       "failedLoadPlatformSkills": "Failed to load the platform skills",
@@ -504,7 +504,10 @@
       "signInProviderUnavailable": "That sign-in provider is no longer available.",
       "signInMethodCannotLink": "That sign-in method is already linked, or you've linked the most allowed.",
       "couldNotLoadNotifications": "Could not load your notification settings",
-      "couldNotSaveNotifications": "Could not save"
+      "couldNotSaveNotifications": "Could not save",
+      "failedAddConnector": "Failed to add the connector",
+      "failedSaveConnector": "Failed to save the connector",
+      "failedRemoveConnector": "Failed to remove the connector"
     }
   },
   "lib": {
@@ -518,7 +521,7 @@
       "ask_changes": {
         "label": "Ask before changes",
         "short": "Edits",
-        "hint": "Asks before edits, code and MCP"
+        "hint": "Asks before edits, code and connectors"
       },
       "ask_selected": {
         "label": "Ask for selected tools",

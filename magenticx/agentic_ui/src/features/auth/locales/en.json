@@ -167,9 +167,9 @@
       },
       "plugins": {
         "name": "Plugins",
-        "line": "Skills and MCP servers your agents can use",
+        "line": "Connectors and skills your agents can use",
         "detail1": "Teach your agents new skills",
-        "detail2": "Connect MCP servers and use their tools"
+        "detail2": "Connect your services and use their tools"
       },
       "voice": {
         "name": "Voice",

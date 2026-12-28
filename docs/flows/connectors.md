@@ -1,6 +1,6 @@
 # Connectors
 
-A **connector** is a service the user signs in to with their own account (Notion, Linear, Stripe), which agents may then work in as that user. It is not a second kind of integration: underneath, a connector is an MCP server of the reviewed catalogue, with the same registry row, OAuth client, encrypted tokens, tool-change review and egress proxy as any other ([mcp-servers.md](mcp-servers.md)). What makes it a connector is one fact, **its access is the user's own sign-in**, and one consequence: its tools are **on for every agent** without choosing them one by one. A server that takes a key or nothing (Exa, Tavily, Context7), and any server the user adds by its URL, is an **MCP server**. A service is on one of the two Plugins tabs, never both: it is the same server, so listing it twice would offer the same tools twice. The **dialogue_bridge** draws the line and builds each run accordingly; the **agents** service receives a bundle and a tool config as for any run, plus, for a connector we reviewed, which of its tools only read and which must always ask.
+A **connector** is a service whose tools the agents use: Notion, Gmail, Tavily, or the user's own server at a URL. Underneath every one is a remote MCP server with one registry row, one tool-change review and one egress proxy ([mcp-servers.md](mcp-servers.md)), so plan 58 made them one thing for the user too. How it is let in is only a detail of it: **the user's own sign-in, a key, or nothing**. One rule holds for all: a connector's tools are **on for every agent**, and the user takes away what one agent should not have. The Plugins page lists them on one tab, what the user has on top and the catalogue under it. The **dialogue_bridge** keeps the rule and builds each run accordingly; the **agents** service receives a bundle and a tool config as for any run, plus, for a connector we reviewed, which of its tools only read and which must always ask. The word *server* is left for the remote address behind a connector.
 
 ---
 
@@ -8,7 +8,7 @@ A **connector** is a service the user signs in to with their own account (Notion
 
 ```mermaid
 flowchart LR
-    UI["agentic_ui<br/>Plugins → Connectors<br/>the chat's + menu"] -->|"connect, on/off"| BR["dialogue_bridge<br/>registry, OAuth client,<br/>engine/agents/connectors.py"]
+    UI["agentic_ui<br/>Plugins → Connectors<br/>an agent's Tools<br/>the chat's + menu"] -->|"connect, on/off"| BR["dialogue_bridge<br/>registry, OAuth client,<br/>engine/agents/connectors.py"]
     BR --> PG[("chat_db<br/>user_mcp_servers")]
     BR -->|"mcp_access + tool_config<br/>per leg"| AG["agents<br/>one MCP session per server"]
     AG --> GW["mcp_gateway"] --> V["the service's own<br/>MCP server"]
@@ -45,15 +45,16 @@ sequenceDiagram
 
 ## Phase 1 — What is a connector
 
-The rule is derived, not stored: `mcp_registry.is_connector(row)` is `kind = 'catalogue'` and `auth_type = 'oauth'`, and the UI's `shared/lib/connectors.ts` asks the same of a catalogue entry and of a server. So a catalogue migration that adds an OAuth entry adds a connector, and one that adds a token entry adds an MCP server, with nothing else to set. A server added by its URL is never a connector even when it signs in with OAuth: nobody reviewed it, so its tools must stay off until the user switches them on.
+Every row of the user's registry is one (`user_mcp_servers`), and every entry of the catalogue can become one. Two things about it come from how it is let in, and neither changes what an agent gets:
 
-| Service | Where | Why |
+| How it is let in | Examples | What is particular to it |
 | --- | --- | --- |
-| Notion, Linear, Stripe, … (56 entries) | Connectors | the user's own sign-in |
-| Gmail, Google Drive, Google Calendar, Slack | Connectors, once this installation has its own app there | the user's own sign-in, with a reviewed profile (Phase 3) |
-| GitHub | MCP servers, for now | its entry takes a token; it becomes a connector once the platform has its own GitHub app |
-| Exa, Tavily, Context7, … | MCP servers | a key, or nothing |
-| A server added by its URL | MCP servers | not reviewed |
+| The user's own sign-in | Notion, Linear, Stripe, … (56 entries) | an access choice, Read only / Read & write (`mcp_registry.has_access_levels`: a catalogue entry with `auth_type = 'oauth'`); Disconnect instead of Remove |
+| The user's own sign-in, reviewed | Gmail, Google Drive, Google Calendar, Slack, once this installation has its own app there | the above, with a profile we wrote (Phase 3) |
+| A key, or nothing | GitHub, Exa, Tavily, Context7, … | the key is replaced from the ⋯ menu |
+| Added by its URL | anything | its own form (Edit); a server nobody reviewed, so its tools ask first and a change to them waits for the user |
+
+A service is in one place, never two: what the user has is under "Your connectors" and leaves Browse. One added by the URL of a connector we list can be swapped for ours from its ⋯ menu (**Use the catalogue version**).
 
 ---
 
@@ -64,11 +65,11 @@ The rule is derived, not stored: `mcp_registry.is_connector(row)` is `kind = 'ca
 | The connector's page (Plugins); a chat's **+** menu has its on/off | the whole connector on or off, its access (Read only / Read & write), each tool on or off | every agent |
 | An agent's page, Tools | any of the tools left on above, taken away | that agent |
 
-A user connects a service, not eleven tools, so what the connector's page leaves on is **on for every agent** as soon as it is connected: `connectors.connector_tool_keys` is that list (approved, minus withheld, minus `user_mcp_servers.disabled_tools`), `switch_on` writes it into the run's `tool_config.enabled`, and `user_server_tool_rows` marks the rows `onByDefault`. An agent that gives one up stores a `disabled` choice (`user_agent_tool_prefs`), which the agents service subtracts last. A tool off on the connector's page is a locked "Off in Plugins" row on every agent's.
+A user connects a service, not eleven tools, so what the connector's page leaves on is **on for every agent** as soon as it is connected: `connectors.connector_tool_keys` is that list over every connector that can run (`mcp_registry.runnable`: switched on, checked, no tool change waiting; its approved tools, minus withheld, minus `user_mcp_servers.disabled_tools`), `switch_on` writes it into the run's `tool_config.enabled`, and `user_server_tool_rows` marks the rows `onByDefault`. An agent that gives one up stores a `disabled` choice (`user_agent_tool_prefs`), which the agents service subtracts last. A tool off on the connector's page is a locked "Off in Plugins" row on every agent's.
 
-**Access, for every connector.** `Read only` / `Read & write` is chosen in the Connect dialog (Read only preselected) and changed on the page; `user_mcp_servers.oauth.access` keeps it, and an account connected before the choice existed reads as Read & write. What stands behind it differs (`connector_profiles.access_needs_sign_in`, `accessBySignIn` in the UI): for a reviewed connector (Phase 3) the provider grants it by scopes, so a change is a new sign-in; for the other 56 the sign-in gives everything and Read only is ours to keep, so it changes at once (`PATCH …/mcp-servers/{id}` `{"access"}`). There the read tools are the ones the service itself marks `readOnlyHint`; one it says nothing about counts as a change and is withheld. That word only ever takes tools away: it never lets one run unasked. A service that marks nothing has no tools under Read only, and the page says so.
+**Access, for every connector signed in to.** `Read only` / `Read & write` is chosen in the Connect dialog (Read only preselected) and changed on the page; `user_mcp_servers.oauth.access` keeps it, and an account connected before the choice existed reads as Read & write. What stands behind it differs (`connector_profiles.access_needs_sign_in`, `accessBySignIn` in the UI): for a reviewed connector (Phase 3) the provider grants it by scopes, so a change is a new sign-in; for the other 56 the sign-in gives everything and Read only is ours to keep, so it changes at once (`PATCH …/mcp-servers/{id}` `{"access"}`). There the read tools are the ones the service itself marks `readOnlyHint`; one it says nothing about counts as a change and is withheld. That word only ever takes tools away: it never lets one run unasked. A service that marks nothing has no tools under Read only, and the page says so.
 
-Approvals follow the chat's mode: every tool of a server the user added asks first by default, and in "Ask before changes" every MCP tool asks, because the only word on what a tool does is its server's own. The exception is a connector whose tools we reviewed.
+Approvals follow the chat's mode: every connector's tool asks first by default, and in "Ask before changes" every MCP tool asks, because the only word on what a tool does is its server's own. The exception is a connector whose tools we reviewed.
 
 ---
 
@@ -127,28 +128,28 @@ Only the account that made a Personal app can sign in to it. For more people the
 
 ## Phase 4 — One switch
 
-A connector is on or off, `user_mcp_servers.enabled`, and there is one switch for it wherever it is drawn: on its page in Plugins and in the composer's **+** menu (`useConnectorSwitches`), which send the same `PATCH …/mcp-servers/{id}` `{"enabled": bool}`. Off is off for every agent, chat, background task, workflow and scheduled run: `registry.runnable` leaves it out before its sign-in is read. The menu lists the connectors that are signed in, the ones switched off too, so one can be switched back on from there. A running answer keeps the servers its leg opened; a switch applies from the next leg.
+A connector is on or off, `user_mcp_servers.enabled`, and there is one switch for it wherever it is drawn: on its page in Plugins and in the composer's **+** menu (`useConnectorSwitches`), which send the same `PATCH …/mcp-servers/{id}` `{"enabled": bool}`. Off is off for every agent, chat, background task, workflow and scheduled run: `registry.runnable` leaves it out before its sign-in is read. The menu lists the connectors that are set up (`isConnectorSetUp`: signed in or given their key, checked, no tool change waiting), the ones switched off too, so one can be switched back on from there. A running answer keeps the servers its leg opened; a switch applies from the next leg.
 
 **A switch in the middle of a chat changes the tools under it.** Claude signs its earlier thinking over the tools it had, and the newer models refuse the whole request once those change. `StaleThinkingMiddleware` (agents) then sends the call again asking to leave that thinking out, so the chat goes on; the same covers an added MCP server or an edited agent.
 
 ---
 
-## Phase 5 — Disconnect
+## Phase 5 — Disconnect or remove
 
-Disconnect is the server's `DELETE`: the tokens are revoked at the provider (best effort), every stored secret, per-agent choice and the row are deleted, behind the fresh sign-in. Google revokes the user's whole grant to our app whichever token is sent, so while another Google connector of the same account is connected only our copy is deleted, and the last one revokes the grant (deleting the mAgenticX account always does). Slack's metadata names no revocation, so the profile does (`revoke_url`).
+Disconnect (Remove, for one with no account) is the registry's `DELETE`: the tokens are revoked at the provider (best effort), every stored secret, per-agent choice and the row are deleted, behind the fresh sign-in. Google revokes the user's whole grant to our app whichever token is sent, so while another Google connector of the same account is connected only our copy is deleted, and the last one revokes the grant (deleting the mAgenticX account always does). Slack's metadata names no revocation, so the profile does (`revoke_url`).
 
 ---
 
 ## Known sharp edges
 
-- **Connecting switches a service on for every agent at once.** That is why the default "Ask first" matters: only Autopilot, or a user who cleared a gate, lets a connector act without asking.
+- **Connecting switches a service on for every agent at once,** one added by its URL too. That is why the default "Ask first" matters: only Autopilot, or a user who cleared a gate, lets a connector act without asking.
 - **A sign-in left half-way adds the connector.** Its page then says "Connect needed" and lists what it will do, from the catalogue; trying again asks for the access chosen the first time.
 - **The account's name is known only with a profile.** Other providers do not say who signed in, so those connectors show "Connected", not an address.
 - **Before the sign-in, the tools shown are not the server's answer.** Google's servers list theirs without a sign-in (read into `0088`); for the rest the page shows what the vendor's documentation names, uncounted, or says the list comes with the sign-in.
 - **Read only is not a second wall on Slack.** Slack adds up the scopes of every sign-in, so going back to Read only withholds the tools but leaves the token as wide as before; disconnect first to narrow it.
 - **Google runs with a real account since 2026-12-24** (Dennis: sign-in, both access levels, reading from all three, sending an email); changing a file or an event has not been tried. Slack has not been signed in to yet, only tested against a local authorization server. Slack's read tools are named from outside its documentation; a wrong name only makes that tool ask.
 - **Three providers need a public address to sign in** (PagerDuty, ElevenLabs, Leonardo.Ai): they accept only a client-metadata URL on https, so they connect on Dennis and not on a local stack.
-- **A "Needs" filter means nothing here.** Every connector asks for a sign-in, so the tab hides that part of the Filter and ignores a need kept from another tab.
+- **Many connectors are many tools in every message.** Each run sends the description of every tool left on, for every agent. The ceilings are 100 tools a connector and 300 a run, while a provider may take fewer in one request. Until the agent picks the relevant ones itself (TODO, "Only the relevant tools in each message"), switch off what is not used.
 
 ---
 
@@ -156,7 +157,7 @@ Disconnect is the server's `DELETE`: the tokens are revoked at the provider (bes
 
 | Concept | File | What to look for |
 | --- | --- | --- |
-| The rule | [mcp_registry.py](../../magenticx/dialogue_bridge/engine/agents/mcp_registry.py), [connectors.ts](../../magenticx/agentic_ui/src/shared/lib/connectors.ts) | `is_connector`, `isConnector`, `isConnectorSignedIn` |
+| The rule | [mcp_registry.py](../../magenticx/dialogue_bridge/engine/agents/mcp_registry.py), [connectors.ts](../../magenticx/agentic_ui/src/shared/lib/connectors.ts) | `runnable`, `has_access_levels`; `isConnectorSetUp`, `signsInWithAccount`, `entrySignsIn` |
 | What every agent gets | [connectors.py](../../magenticx/dialogue_bridge/engine/agents/connectors.py) | `connector_tool_keys`, `switch_on` |
 | A chat whose tools changed | [stale_thinking.py](../../magenticx/agents/harness/middlewares/stale_thinking.py), [anthropic.py](../../magenticx/agents/harness/models/providers/anthropic.py) | `StaleThinkingMiddleware`, `AnthropicProvider.stale_thinking_settings` |
 | A run's bundle | [mcp_access.py](../../magenticx/dialogue_bridge/engine/agents/mcp_access.py) | `build_bundle` |
@@ -165,6 +166,6 @@ Disconnect is the server's `DELETE`: the tokens are revoked at the provider (bes
 | The sign-in | [mcp_oauth.py](../../magenticx/dialogue_bridge/engine/agents/mcp_oauth.py) | `start(access=…, switch_account=…)`, `complete`, `_current_connection`, `_scopes_refused`, `_account`, `_shares_grant` |
 | Google's own question | [mcp_approvals.py](../../magenticx/agents/utils/mcp_approvals.py) | `ApprovingSession`, `asks_for_approval`, `declare_protocol` |
 | The rule in a run | [approval_policy.py](../../magenticx/agents/harness/tools/approval_policy.py), [mcp_sessions.py](../../magenticx/agents/utils/mcp_sessions.py) | reasons `reviewed_read`, `guarded`; `META_RULE`, `is_guarded` |
-| Plugins tab | [BrowseView.tsx](../../magenticx/agentic_ui/src/features/plugins/components/BrowseView.tsx), [ConnectorPage.tsx](../../magenticx/agentic_ui/src/features/plugins/components/ConnectorPage.tsx), `mcp_parts/ConnectDialog.tsx`, `server_parts/ConnectorTools.tsx`, `server_parts/AccessChoice.tsx`, `installed_parts/ConnectorRow.tsx` | sections in `lib/browse.ts` `connectorSections`, `lib/groups.ts` |
+| Plugins tab | [ConnectorsList.tsx](../../magenticx/agentic_ui/src/features/plugins/components/ConnectorsList.tsx), [ConnectorPage.tsx](../../magenticx/agentic_ui/src/features/plugins/components/ConnectorPage.tsx), `mcp_parts/ConnectDialog.tsx`, `server_parts/{ConnectorHero,ConnectorTools,ConnectorAside,AccessChoice}.tsx`, `plugins_parts/YourConnectorRow.tsx` | `lib/browse.ts` `yourConnectors`, `browseEntries`, `connectorSections`; `lib/groups.ts` |
 | Chat menu | [useConnectorSwitches.ts](../../magenticx/agentic_ui/src/features/chat/hooks/useConnectorSwitches.ts), [composerMenu.ts](../../magenticx/agentic_ui/src/features/chat/lib/composerMenu.ts) | `connectorRows` |
 | Tests | `tests/dialogue_bridge/agents/test_connectors.py`, `test_connector_profiles.py`, `tests/agents/test_connector_rules.py`, `test_mcp_approvals.py`, `tests/agentic_ui/connectors.test.tsx` | |

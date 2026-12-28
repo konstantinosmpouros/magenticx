@@ -87,7 +87,7 @@ async def post_mcp_server(
     db: AsyncSession = Depends(get_db),
 ) -> McpServerOut:
     """Add a catalogue server, or your own (name, URL, optional token or header). It arrives
-    enabled, tested, with every tool off on every agent."""
+    enabled and tested, its tools on for every agent."""
     set_context(user_id=user_id)
     return await add_server(db, user_id, ctx, body)
 

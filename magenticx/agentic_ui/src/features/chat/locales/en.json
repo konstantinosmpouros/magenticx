@@ -131,8 +131,8 @@
       "commandsAria": "Slash commands",
       "notOffered": "Not offered for this agent",
       "notAvailable": "Not available right now",
-      "needsWebSearch": "Connect a web search server in Plugins, or pick a model whose provider offers web search",
-      "connectWebSearchAria": "{{label}}: connect a web search server in Plugins, or pick a model whose provider offers web search",
+      "needsWebSearch": "Add a web search connector in Plugins, or pick a model whose provider offers web search",
+      "connectWebSearchAria": "{{label}}: add a web search connector in Plugins, or pick a model whose provider offers web search",
       "noCommands": "No commands for this agent",
       "unavailable": "{{label}}: {{reason}}",
       "deepResearchAria": "Deep research",
@@ -362,12 +362,23 @@
     "editWorkflowNamed": "Change your workflow {{name}}"
   },
   "cotTitle": {
-    "used": "Used {{name}}",
     "using": "Using {{name}}",
     "delegatedTo": "Delegated to the {{name}} sub-agent",
     "delegatingTo": "Delegating to the {{name}} sub-agent",
     "delegatedAny": "Delegated to a sub-agent",
     "delegatingAny": "Delegating to a sub-agent"
+  },
+  "liveStep": {
+    "read": "Reading {{name}}…",
+    "readAFile": "Reading a file…",
+    "edit": "Editing {{name}}…",
+    "editAFile": "Editing a file…",
+    "view": "Looking at {{name}}…",
+    "searchFiles": "Searching files…",
+    "run": "Running a command…",
+    "searchWeb": "Searching the web…",
+    "remember": "Saving a memory…",
+    "chart": "Drawing a chart…"
   },
   "toolOutcome": {
     "writingFile": "Writing {{file}}…",
@@ -866,6 +877,7 @@
     "waitingReply": "Waiting for the reply"
   },
   "approval": {
+    "reasonPlaceholder": "If you deny: why (optional)",
     "deny": "Deny",
     "allow": "Allow",
     "aria": "Approval",
@@ -889,15 +901,12 @@
     "quoted": "“{{text}}”",
     "askedBy": "Asked by ",
     "decisionFor": "Decision for {{label}}",
-    "done": "Done",
     "showLess": "Show less",
     "showAllLines": "Show all {{count}} lines",
     "readAll": "Read all",
     "showAll": "Show all",
     "added": "Added: ",
     "removed": "Removed: ",
-    "reasonPlaceholder": "Tell the agent why (optional)",
-    "back": "Back",
     "allowed": "Allowed",
     "denied": "Denied",
     "decisionSent": "Decision sent"
@@ -994,7 +1003,7 @@
       "skills": "Skills",
       "subagents": "Sub-agents",
       "tools": "Tools",
-      "mcp": "MCP tools",
+      "mcp": "Connector tools",
       "messages": "Your messages",
       "replies": "Agent replies",
       "tool_results": "Tool results",
@@ -1472,7 +1481,7 @@
       "deep": "Deep research"
     },
     "searchSource": {
-      "mcp": "{{name}} (MCP)"
+      "mcp": "{{name}} (connector)"
     }
   },
   "sideDock": {
@@ -1516,8 +1525,8 @@
     "write_other": "wrote {{count}} files",
     "edit_one": "edited {{count}} file",
     "edit_other": "edited {{count}} files",
-    "searchFiles_one": "searched the files",
-    "searchFiles_other": "searched the files {{count}} times",
+    "searchFiles_one": "searched files",
+    "searchFiles_other": "searched files {{count}} times",
     "run_one": "ran {{count}} command",
     "run_other": "ran {{count}} commands",
     "searchWeb_one": "searched the web",
@@ -1534,7 +1543,6 @@
     "chart_other": "drew {{count}} charts",
     "tools_one": "used {{count}} tool",
     "tools_other": "used {{count}} tools",
-    "named": "used {{names}}",
     "conversation_one": "started {{count}} conversation",
     "conversation_other": "started {{count}} conversations",
     "tidy_one": "tidied {{count}} conversation",

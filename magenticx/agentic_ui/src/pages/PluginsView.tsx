@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo } from "react";
 import { motion, type Variants } from "framer-motion";
 import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 
-import PluginsPage, { type PluginsSkills } from "@/features/plugins/components/PluginsPage";
+import PluginsPage from "@/features/plugins/components/PluginsPage";
+import type { SkillLibrary } from "@/features/plugins/lib/skillLibrary";
 import {
   PLUGINS_PATH,
   SKILL_BUILDER_VIEW,
@@ -11,6 +12,7 @@ import {
   legacyRedirect,
   mcpServerPath,
   parseSkillsView,
+  pluginsPath,
   skillPath,
 } from "@/features/plugins/lib/routes";
 import type { AgentSkillAssignments } from "@/shared/lib/types";
@@ -37,10 +39,10 @@ const PAGE_FADE: Variants = {
 
 /**
  * The Plugins page for the "/plugins", "/plugins/mcp/:serverId" and
- * "/plugins/skill/:skillId" routes (plans 39 and 51): fills the shell's content area (the sidebar stays) and
- * slides in over the chat, like AutomationsView. It wires routing — the list's
- * kind, search and filter are in its URL (`useBrowseState`), `?view=create` is
- * the skill builder, the path's server id an MCP server's page and its skill id
+ * "/plugins/skill/:skillId" routes (plans 39, 51 and 58): fills the shell's
+ * content area (the sidebar stays) and slides in over the chat, like AutomationsView. It wires routing — the list's
+ * tab, search and open list are in its URL (`useBrowseState`), `?view=create` is
+ * the skill builder, the path's server id a connector's page and its skill id
  * a skill's page, each a new history entry so the browser's Back and Forward
  * move between them; an older link is rewritten in place — and hands the page
  * the shell's skill library and the per-agent skill assignments, the same state
@@ -123,10 +125,10 @@ export default function PluginsView() {
       navigate(-1);
       return;
     }
-    navigate(PLUGINS_PATH, { replace: true });
-  }, [from, navigate]);
+    navigate(pluginsPath(skillId ? "skill" : "connector"), { replace: true });
+  }, [from, navigate, skillId]);
 
-  const skills = useMemo<PluginsSkills>(
+  const skills = useMemo<SkillLibrary>(
     () => ({
       mySkills: mySkills ?? [],
       loading: loadingMySkills,

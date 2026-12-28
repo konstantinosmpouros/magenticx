@@ -11,7 +11,7 @@ import {
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
- * Platform skills on Plugins → Installed (plan 44): the document skills that ship
+ * Platform skills on the Plugins page (plan 44): the document skills that ship
  * with mAgenticX and are on for every deep agent.
  *
  * Pinned here:
@@ -20,29 +20,32 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
  *   skill's (path-less entries dropped);
  * - the hook reads the list once, a SKILL.md on demand and once per visit, and
  *   surfaces failures for a retry instead of throwing;
- * - Installed folds them under "Built-in skills · N · always on" at the
- *   foot of your skills; each is Always on with no remove or toggle, opens to
- *   its source, version, licence and file count (the upstream link outside the
- *   toggle button) and a read-only file tree with the selected file beside it;
+ * - they are among "Your skills" by the names people use ("Word documents"),
+ *   each with a page of its own: Always on, its source and files, no remove
+ *   and no switch;
  * - an agent's Skills tab lists them as always on.
  */
 
-const { api } = vi.hoisted(() => ({
+const { api, ws } = vi.hoisted(() => ({
   api: {
+    getMcpServers: vi.fn(),
     getPlatformSkills: vi.fn(),
     getPlatformSkillDetail: vi.fn(),
     searchCatalogue: vi.fn(),
   },
+  ws: { current: {} as Record<string, unknown> },
 }));
 vi.mock("@/shared/lib/api", () => api);
+vi.mock("@/app/workspaceContext", () => ({ useChatWorkspaceContext: () => ws.current }));
 
 import { MemoryRouter } from "react-router-dom";
 
 import { usePlatformSkills } from "@/shared/hooks/usePlatformSkills";
-import BuiltInSkills from "@/features/plugins/components/skills_parts/BuiltInSkills";
 import { AgentSkills } from "@/features/agents/components/detail/AgentSkills";
 import { PlatformSkillDetailSchema, PlatformSkillListSchema } from "@/shared/lib/schemas";
 import type { PlatformSkill } from "@/shared/lib/types";
+import { mcpList } from "./fixtures/mcpServers";
+import { findRow, renderPluginsPage } from "./fixtures/pluginsPage";
 
 const COMMIT = "e4bb5d960d87126ff3b3a8af1a104b7db67560ba";
 
@@ -59,6 +62,7 @@ const skill = (name: string, overrides: Partial<PlatformSkill> = {}): PlatformSk
 
 beforeEach(() => {
   Object.values(api).forEach((fn) => fn.mockReset());
+  api.getMcpServers.mockResolvedValue(mcpList());
   api.searchCatalogue.mockResolvedValue({
     results: [],
     total: 0,
@@ -167,150 +171,35 @@ describe("usePlatformSkills", () => {
   });
 });
 
-describe("BuiltInSkills", () => {
-  const state = (overrides = {}) => ({
-    skills: [skill("pdf")],
-    loading: false,
-    error: null,
-    retry: vi.fn(),
-    details: {},
-    detailErrors: {},
-    loadDetail: vi.fn(),
-    ...overrides,
-  });
-  // The fold is a list item of the skills list.
-  const renderFold = (platform: ReturnType<typeof state>) =>
-    render(
-      <ul>
-        <BuiltInSkills platform={platform} />
-      </ul>,
-    );
-
-  it("folds the built-in skills under one closed row with their count", () => {
-    renderFold(state({ skills: [skill("docx"), skill("pdf")] }));
-    const fold = screen.getByRole("button", { name: "Built-in skills · 2 · always on" });
-    expect(fold).toHaveAttribute("aria-expanded", "false");
-    expect(screen.queryByText("docx")).toBeNull();
-    fireEvent.click(fold);
-    expect(fold).toHaveAttribute("aria-expanded", "true");
-    const list = screen.getByRole("list", { name: "Built-in skills" });
-    expect(within(list).getByText("docx")).toBeTruthy();
-    expect(within(list).getAllByText("Always on")).toHaveLength(2);
-    expect(within(list).queryByRole("button", { name: /remove/i })).toBeNull();
-    expect(within(list).queryByRole("switch")).toBeNull();
+describe("the built-in skills on Plugins", () => {
+  it("are among your skills, in words, and say they are built in", async () => {
+    api.getPlatformSkills.mockResolvedValue([skill("docx"), skill("pdf")]);
+    renderPluginsPage("/plugins?kind=skill", ws);
+    const word = await findRow("Word documents");
+    expect(within(word).getByText("Built in · create and edit .docx")).toBeTruthy();
+    // On for every agent: nothing to add, switch or remove from the list.
+    expect(within(word).queryByRole("button", { name: /add|remove/i })).toBeNull();
+    expect(within(word).queryByRole("switch")).toBeNull();
   });
 
-  it("opens a built-in skill to its provenance and a read-only SKILL.md", () => {
-    const loadDetail = vi.fn();
-    const { rerender } = renderFold(state({ loadDetail }));
-    fireEvent.click(screen.getByRole("button", { name: /built-in skills/i }));
-    const toggle = screen.getByRole("button", { name: /pdf/ });
-    fireEvent.click(toggle);
-    expect(loadDetail).toHaveBeenCalledWith("pdf");
-    expect(screen.getByText("anthropics/skills")).toBeTruthy();
+  it("each have a page: always on, its source and its files, and no way to remove it", async () => {
+    api.getPlatformSkills.mockResolvedValue([skill("pdf")]);
+    api.getPlatformSkillDetail.mockResolvedValue({
+      ...skill("pdf"),
+      content: "---\nname: pdf\n---\n# PDF files",
+      files: [{ path: "SKILL.md", content: "# PDF files", encoding: "utf-8", size: 11 }],
+    });
+    renderPluginsPage("/plugins?kind=skill", ws);
+    fireEvent.click(within(await findRow("PDF")).getByRole("button", { name: "PDF" }));
+    expect(screen.getByTestId("where").textContent).toBe("/plugins/skill/pdf?source=built-in");
+    expect(await screen.findByRole("heading", { level: 2, name: "PDF" })).toBeTruthy();
+    expect(screen.getAllByText("Always on").length).toBeGreaterThan(0);
     expect(screen.getByText(COMMIT.slice(0, 7))).toBeTruthy();
-    expect(screen.getByText("Apache-2.0")).toBeTruthy();
-    expect(screen.getByText("12 files")).toBeTruthy();
-    // The upstream link is reachable on its own, not nested in the toggle.
-    const link = screen.getByRole("link", { name: /view source/i });
-    expect(link.getAttribute("href")).toBe(skill("pdf").upstreamUrl);
-    expect(link.closest("button")).toBeNull();
-
-    rerender(
-      <ul>
-        <BuiltInSkills
-          platform={state({
-            loadDetail,
-            details: {
-              pdf: { ...skill("pdf"), content: "---\nname: pdf\n---\n# PDF", files: [] },
-            },
-          })}
-        />
-      </ul>,
-    );
-    // SKILL.md opens rendered, its frontmatter left out.
-    expect(screen.getByRole("heading", { name: "PDF" })).toBeTruthy();
+    // SKILL.md rendered, its frontmatter left out.
+    expect(await screen.findByRole("heading", { name: "PDF files" })).toBeTruthy();
     expect(screen.queryByText(/name: pdf/)).toBeNull();
-    expect(screen.queryByRole("textbox")).toBeNull();
-  });
-
-  it("shows the skill's file tree and the selected file beside it", async () => {
-    renderFold(
-      state({
-        skills: [skill("xlsx")],
-        details: {
-          xlsx: {
-            ...skill("xlsx"),
-            content: "# xlsx",
-            files: [
-              { path: "SKILL.md", content: "# xlsx", encoding: "utf-8", size: 6 },
-              {
-                path: "scripts/recalc.py",
-                content: "def recalc(): ...",
-                encoding: "utf-8",
-                size: 17,
-              },
-              { path: "scripts/logo.png", content: "", encoding: "base64", size: 2048 },
-            ],
-          },
-        },
-      }),
-    );
-    fireEvent.click(screen.getByRole("button", { name: /built-in skills/i }));
-    fireEvent.click(screen.getByRole("button", { name: /xlsx/ }));
-    // The tree: a folder and the files under it, not just SKILL.md.
-    expect(screen.getByRole("button", { name: "scripts" })).toHaveAttribute(
-      "aria-expanded",
-      "true",
-    );
-    // SKILL.md is selected first and rendered; Source shows the markdown itself.
-    const skillPanel = screen.getByRole("region", { name: "SKILL.md" });
-    expect(within(skillPanel).getByRole("heading", { name: "xlsx" })).toBeTruthy();
-    fireEvent.click(within(skillPanel).getByRole("radio", { name: "Source" }));
-    expect(within(skillPanel).getByText("# xlsx")).toBeTruthy();
-    expect(within(skillPanel).getByRole("button", { name: "Copy" })).toBeTruthy();
-    // The one panel swaps (with its exit motion) on a click: code with line numbers.
-    fireEvent.click(screen.getByRole("button", { name: "recalc.py" }));
-    const codePanel = await screen.findByRole("region", { name: "scripts/recalc.py" });
-    expect(codePanel.textContent).toContain("def recalc(): ...");
-    expect(within(codePanel).getByText("1")).toBeTruthy();
-    // A binary with no bytes shipped: no preview, nothing to download.
-    fireEvent.click(screen.getByRole("button", { name: "logo.png" }));
-    const binaryPanel = await screen.findByRole("region", { name: "scripts/logo.png" });
-    expect(within(binaryPanel).getByText("Preview not available")).toBeTruthy();
-    expect(within(binaryPanel).getByText("2.0 KB")).toBeTruthy();
-    expect(within(binaryPanel).getByRole("button", { name: "Download" })).toBeDisabled();
-  });
-
-  it("says when the files are loading and offers a retry when they fail", () => {
-    const loadDetail = vi.fn();
-    const { rerender } = renderFold(state({ loadDetail }));
-    fireEvent.click(screen.getByRole("button", { name: /built-in skills/i }));
-    fireEvent.click(screen.getByRole("button", { name: /pdf/ }));
-    expect(screen.getByText("Loading files…")).toBeTruthy();
-    rerender(
-      <ul>
-        <BuiltInSkills platform={state({ loadDetail, detailErrors: { pdf: "nope" } })} />
-      </ul>,
-    );
-    expect(screen.getByText("Couldn't load the files.")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: /try again/i }));
-    expect(loadDetail).toHaveBeenLastCalledWith("pdf");
-  });
-
-  it("is left out when the server ships none, and offers a retry on failure", () => {
-    const { container, rerender } = renderFold(state({ skills: [] }));
-    expect(container.querySelector("li")).toBeNull();
-
-    const retry = vi.fn();
-    rerender(
-      <ul>
-        <BuiltInSkills platform={state({ skills: [], error: "down", retry })} />
-      </ul>,
-    );
-    fireEvent.click(screen.getByRole("button", { name: "Built-in skills" }));
-    fireEvent.click(screen.getByRole("button", { name: /try again/i }));
-    expect(retry).toHaveBeenCalled();
+    expect(screen.queryByRole("button", { name: /remove/i })).toBeNull();
+    expect(screen.queryByRole("switch")).toBeNull();
   });
 });
 

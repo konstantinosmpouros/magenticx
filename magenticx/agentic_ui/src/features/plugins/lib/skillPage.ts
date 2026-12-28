@@ -1,17 +1,22 @@
-import type { CatalogueSkill, SkillFile, UserSkill } from "@/shared/lib/types";
+import type { CatalogueSkill, PlatformSkill, SkillFile, UserSkill } from "@/shared/lib/types";
+import { builtInName } from "./builtInSkills";
 
 /**
  * What a skill's page (`/plugins/skill/:skillId`, plan 51) shows, from either
  * side of the library: one of the user's skills (added from the catalogue, or
- * custom), or a catalogue skill not added yet.
+ * custom), a catalogue skill not added yet, or one that ships with the app.
  */
 export type SkillPageModel = {
   /** The skill's id: its name in the user's list, its id in the catalogue. */
   name: string;
+  /** The name on screen. */
+  title: string;
   description: string;
   category: string;
   /** Made in the Skill Builder: the user's only, no upstream. */
   custom: boolean;
+  /** Ships with the app: on for every agent, nothing to add or remove. */
+  builtIn: boolean;
   /** In the user's list. */
   added: boolean;
   sourceId: string | null;
@@ -24,9 +29,11 @@ export type SkillPageModel = {
 /** One of the user's skills, as its page reads it. */
 export const poolSkillModel = (skill: UserSkill): SkillPageModel => ({
   name: skill.name,
+  title: skill.name,
   description: skill.description,
   category: skill.category,
   custom: skill.type === "custom",
+  builtIn: false,
   added: true,
   sourceId: skill.provenance?.sourceId ?? null,
   sourceLabel: skill.provenance?.sourceLabel ?? null,
@@ -38,14 +45,32 @@ export const poolSkillModel = (skill: UserSkill): SkillPageModel => ({
 /** A catalogue skill not added yet, as its page reads it. */
 export const catalogueSkillModel = (skill: CatalogueSkill): SkillPageModel => ({
   name: skill.skillId,
+  title: skill.name,
   description: skill.description,
   category: skill.category,
   custom: false,
+  builtIn: false,
   added: false,
   sourceId: skill.sourceId,
   sourceLabel: skill.sourceLabel,
   upstreamUrl: skill.upstreamUrl,
   commit: skill.commit,
+  licence: skill.licence,
+});
+
+/** A skill that ships with the app, as its page reads it. */
+export const builtInSkillModel = (skill: PlatformSkill): SkillPageModel => ({
+  name: skill.name,
+  title: builtInName(skill.name),
+  description: skill.description,
+  category: "",
+  custom: false,
+  builtIn: true,
+  added: false,
+  sourceId: null,
+  sourceLabel: skill.sourceLabel || null,
+  upstreamUrl: skill.upstreamUrl,
+  commit: skill.sourceCommit,
   licence: skill.licence,
 });
 

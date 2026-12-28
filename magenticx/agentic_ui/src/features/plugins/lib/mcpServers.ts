@@ -179,11 +179,13 @@ export function mcpDuplicateOf(error: unknown): McpDuplicate | null {
 }
 
 /**
- * Why an added server needs the user (Installed's "N need you"), or null when
- * it can run as it is. An unreachable server is not counted: it keeps its
- * approved tools and still joins runs (plan 46); its row warns instead.
+ * Why a connector the user has needs them, or null when it can run as it is.
+ * One switched off asks for nothing. An unreachable one is not counted: it
+ * keeps its approved tools and still joins runs (plan 46); its row warns
+ * instead.
  */
 export function serverAttention(server: McpServer): McpAttention | null {
+  if (!server.enabled) return null;
   if (server.pendingToolChange || server.health === "changed") return "review";
   if (
     server.oauth?.state === "connect_needed" ||
@@ -198,18 +200,7 @@ export function serverAttention(server: McpServer): McpAttention | null {
   return null;
 }
 
-/** The servers that need the user, each with why. */
-export const serversNeedingYou = (servers: readonly McpServer[]): { server: McpServer; attention: McpAttention }[] =>
-  servers.flatMap((server) => {
-    const attention = serverAttention(server);
-    return attention ? [{ server, attention }] : [];
-  });
-
-/** How many of a server's tools are on for agents (not switched off on its page). */
-export const toolsOn = (server: McpServer): number =>
-  server.tools.filter((tool) => !server.disabledTools.includes(tool.name)).length;
-
-/** The line under a server in "N need you": what is wrong, in words. */
+/** The line under a connector that needs the user: what is wrong, in words. */
 export function attentionLine(server: McpServer, attention: McpAttention): string {
   if (attention === "review") {
     const change = server.pendingToolChange;

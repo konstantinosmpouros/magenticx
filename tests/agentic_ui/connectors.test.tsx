@@ -5,10 +5,10 @@ import { createElement, type ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
- * Connectors (plan 53): the services the user signs in to with their own
- * account, on their own Plugins tab and never also under MCP servers. Pinned:
- * - the tab: "Your accounts", the sections, connected ones marked, and no
- *   Needs filter;
+ * Connectors (plans 53 and 58): every service whose tools the agents use, in
+ * one list whichever way it is let in. Pinned:
+ * - the tab: what the user has on top, what needs them first, and never again
+ *   in Browse under it;
  * - a connector's page: its tools before and after connecting, the access and
  *   the switches that hold for every agent, and a confirmed Disconnect;
  * - the chat's "+" menu: the same one switch per connector, rolled back when a
@@ -34,10 +34,10 @@ vi.mock("@/app/workspaceContext", () => ({ useChatWorkspaceContext: () => ws.cur
 
 import { useConnectorSwitches } from "@/features/chat/hooks/useConnectorSwitches";
 import { composerMenuItems } from "@/features/chat/lib/composerMenu";
-import { connectorSections, entriesOfKind, serversOfKind } from "@/features/plugins/lib/browse";
+import { browseEntries, connectorSections, yourConnectors } from "@/features/plugins/lib/browse";
 import { CATALOGUE_CATEGORIES } from "@/features/plugins/lib/mcpServers";
 import { CONNECTOR_GROUPS } from "@/features/plugins/lib/groups";
-import { isConnector, isConnectorSignedIn } from "@/shared/lib/connectors";
+import { isConnectorSetUp, signsInWithAccount } from "@/shared/lib/connectors";
 import { i18n } from "@/shared/lib/i18n";
 import type { ComposerMenuItem, McpCatalogueEntry, McpServer } from "@/shared/lib/types";
 import { catalogueEntry, mcpList, myTools, notion, server, tavily, tool } from "./fixtures/mcpServers";
@@ -76,78 +76,75 @@ beforeEach(() => {
 });
 
 describe("what a connector is", () => {
-  it("is a catalogue service with a sign-in: a key, a free one or a URL of yours is an MCP server", () => {
-    expect(isConnector(connected())).toBe(true);
-    expect(isConnector(tavily())).toBe(false);
-    expect(isConnector(server({ id: "r-own", authType: "oauth" }))).toBe(false);
+  it("is every service, whichever way it is let in; only one signed in to has an account to disconnect", () => {
+    expect(signsInWithAccount(connected())).toBe(true);
+    expect(signsInWithAccount(tavily())).toBe(false);
+    expect(signsInWithAccount(server({ id: "r-own", authType: "oauth" }))).toBe(false);
     const { servers, catalogue } = mcpList();
-    expect(serversOfKind(servers, "connector").map((row) => row.id)).toEqual(["notion"]);
-    expect(serversOfKind(servers, "mcp").map((row) => row.id)).toEqual(["r-tavily", "r-my-tools"]);
-    // Every entry is on exactly one of the two tabs: nothing is offered twice.
-    const [accounts, plain] = [entriesOfKind(catalogue, "connector"), entriesOfKind(catalogue, "mcp")];
-    expect(accounts.map((entry) => entry.id)).toEqual(["notion", "stripe"]);
-    expect(accounts.length + plain.length).toBe(catalogue.length);
+    // What needs the user is first, then their own order.
+    expect(yourConnectors(servers, "").map((row) => row.id)).toEqual(["notion", "r-tavily", "r-my-tools"]);
+    expect(browseEntries(catalogue).map((entry) => entry.id)).toEqual(["stripe", "github", "linear", "weather"]);
   });
 
-  it("is in the chat's menu while it is signed in and not waiting for a review, on or off", () => {
-    expect(isConnectorSignedIn(connected())).toBe(true);
-    expect(isConnectorSignedIn(connected({ enabled: false }))).toBe(true);
-    expect(isConnectorSignedIn(notion())).toBe(false);
-    expect(isConnectorSignedIn(connected({ health: "changed" }))).toBe(false);
+  it("can be switched in the chat's menu once it is set up and no change waits for a review, on or off", () => {
+    expect(isConnectorSetUp(connected())).toBe(true);
+    expect(isConnectorSetUp(connected({ enabled: false }))).toBe(true);
+    expect(isConnectorSetUp(tavily())).toBe(true);
+    expect(isConnectorSetUp(notion())).toBe(false);
+    expect(isConnectorSetUp(connected({ health: "changed" }))).toBe(false);
+    const missing = { state: "missing", hint: null, createdAt: null, lastUsedAt: null, usesToday: null } as const;
+    expect(isConnectorSetUp(myTools({ secret: missing }))).toBe(false);
   });
-
 
   it("folds every catalogue category into exactly one section", () => {
     for (const { kind } of CATALOGUE_CATEGORIES) {
       expect(CONNECTOR_GROUPS.filter((group) => group.categories.includes(kind))).toHaveLength(1);
     }
-    const ids = connectorSections(entriesOfKind(mcpList().catalogue, "connector")).map((section) => section.id);
-    expect(ids).toEqual(["popular", "work", "business"]);
+    expect(CATALOGUE_CATEGORIES).toHaveLength(15);
+    const ids = connectorSections(browseEntries(mcpList().catalogue)).map((section) => section.id);
+    expect(ids).toEqual(["popular", "dev", "business"]);
   });
 });
 
 describe("the Connectors tab", () => {
-  it("leads with your accounts, then the sections", async () => {
-    renderPlugins("/plugins?kind=connector");
-    const accounts = await screen.findByRole("region", { name: "Your accounts" });
-    const row = within(accounts).getByRole("article", { name: "Notion" });
-    expect(within(row).getByText("Connected")).toBeTruthy();
-    expect(within(row).queryByRole("switch")).toBeNull();
+  it("has yours on top, each saying how it is let in, and never again in Browse", async () => {
+    renderPlugins("/plugins");
+    const yours = await screen.findByRole("region", { name: "Your connectors" });
+    expect(within(yours).getAllByRole("article").map((row) => row.getAttribute("aria-label"))).toEqual(["Tavily", "My tools", "Notion"]);
+    expect(within(getRow("Notion")).getByText("Your account")).toBeTruthy();
+    expect(within(getRow("My tools")).getByText("Added by you · tools.example.com")).toBeTruthy();
+    // The switches are on each one's page.
+    expect(within(yours).queryByRole("switch")).toBeNull();
+    expect(screen.getAllByRole("article", { name: "Notion" })).toHaveLength(1);
 
     const popular = screen.getByRole("region", { name: "Most popular" });
-    expect(within(within(popular).getByRole("article", { name: "Notion" })).getByText("Connected")).toBeTruthy();
-    expect(within(within(popular).getByRole("article", { name: "Notion" })).queryByRole("switch")).toBeNull();
     expect(within(popular).getByRole("button", { name: "Connect Stripe" })).toBeTruthy();
-    expect(queryRow("GitHub")).toBeNull();
-    expect(queryRow("Tavily")).toBeNull();
+    expect(within(popular).getByRole("button", { name: "Add GitHub" })).toBeTruthy();
   });
 
-  it("shows only your accounts with the Installed filter, and offers no Needs", async () => {
-    renderPlugins("/plugins?kind=connector&show=installed&need=key");
-    // Every connector asks for a sign-in: a need left on from another tab hides nothing here.
-    expect(await findRow("Notion")).toBeTruthy();
-    expect(queryRow("Stripe")).toBeNull();
-    expect(screen.queryByRole("button", { name: "Edit as JSON" })).toBeNull();
-    fireEvent.keyDown(screen.getByRole("button", { name: /^Filter/ }), { key: "Enter" });
-    const menu = await screen.findByRole("menu");
-    expect(within(menu).getByRole("menuitemradio", { name: /^Installed/ })).toBeTruthy();
-    expect(within(menu).queryByRole("menuitemradio", { name: /^An API key/ })).toBeNull();
-  });
-
-  it("marks a sign-in that lapsed, on the tab and on the row", async () => {
-    api.getMcpServers.mockResolvedValue(mcpList({ servers: [connected({ oauth: { state: "reconnect_needed" }, health: "auth_required" })] }));
-    renderPlugins("/plugins?kind=connector");
-    expect(within(await findRow("Notion")).getByText("Reconnect needed")).toBeTruthy();
+  it("marks a sign-in that lapsed on the tab, and signs in again from the row", async () => {
+    vi.stubGlobal("open", vi.fn(() => ({ location: { href: "" }, close: vi.fn(), closed: false, focus: vi.fn() })));
+    api.startMcpOAuth.mockResolvedValue("https://api.notion.com/authorize?x=1");
+    api.getMcpServers.mockResolvedValue(
+      mcpList({ servers: [connected({ oauth: { state: "reconnect_needed" }, health: "auth_required" })], secretsWindow: true }),
+    );
+    renderPlugins("/plugins");
+    const row = await findRow("Notion");
     expect(within(screen.getByRole("tab", { name: /^Connectors/ })).getByRole("img", { name: "1 needs you" })).toBeTruthy();
-    expect(within(screen.getByRole("tab", { name: /^MCP servers/ })).queryByRole("img")).toBeNull();
+    expect(within(screen.getByRole("tab", { name: /^Skills/ })).queryByRole("img")).toBeNull();
+    fireEvent.click(within(row).getByRole("button", { name: "Sign in: Notion" }));
+    await waitFor(() => expect(api.startMcpOAuth).toHaveBeenCalledWith("u1", "notion", expect.objectContaining({ popup: true })));
   });
 
-  it("finds a connector by a search, counted on its own tab", async () => {
-    renderPlugins("/plugins?kind=connector&q=payments");
+  it("finds a connector by a search, yours first, counted on its tab", async () => {
+    renderPlugins("/plugins?q=payments");
     expect(await findRow("Stripe")).toBeTruthy();
     expect(queryRow("Notion")).toBeNull();
     expect(screen.getByRole("tab", { name: /^Connectors/ }).textContent).toContain("1");
-    expect(screen.getByRole("tab", { name: /^MCP servers/ }).textContent).toContain("0");
+    await waitFor(() => expect(screen.getByRole("tab", { name: /^Skills/ }).textContent).toContain("0"));
+    fireEvent.change(screen.getByRole("searchbox", { name: "Search plugins" }), { target: { value: "notion" } });
+    expect(within(screen.getByRole("region", { name: "Your connectors" })).getByRole("article", { name: "Notion" })).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "Browse" })).toBeNull();
   });
 });
 
@@ -173,14 +170,13 @@ describe("a connector's page", () => {
     api.getMcpServers.mockResolvedValue(mcpList({ servers: [at("write")], catalogue: [entry] }));
     api.updateMcpServer.mockResolvedValue(at("read", [tool("search")]));
     renderPlugins("/plugins/mcp/notion");
-    expect(await screen.findByText("Connected · Read & write")).toBeTruthy();
+    expect(await screen.findByText("Your account · Read & write")).toBeTruthy();
     fireEvent.click(screen.getByRole("radio", { name: /^Read only/ }));
     await waitFor(() => expect(api.updateMcpServer).toHaveBeenCalledWith("u1", "notion", { access: "read" }));
-    expect(await screen.findByText("Connected · Read only")).toBeTruthy();
+    expect(await screen.findByText("Your account · Read only")).toBeTruthy();
     expect(api.startMcpOAuth).not.toHaveBeenCalled();
     expect(within(screen.getByRole("group", { name: "Notion tools" })).getAllByRole("listitem")).toHaveLength(1);
   });
-
 
   it("says when tools were switched off before, and turns them all on", async () => {
     api.getMcpServers.mockResolvedValue(mcpList({ servers: [connected({ disabledTools: ["write"] })] }));
@@ -215,7 +211,6 @@ describe("a connector's page", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Connect" }));
     expect(await screen.findByRole("dialog", { name: "Connect Stripe" })).toBeTruthy();
     expect(where()).toBe("/plugins/mcp/stripe");
-    expect(getRow).toBeTypeOf("function");
   });
 });
 
@@ -291,7 +286,7 @@ describe("connectors in the chat's menu", () => {
   const setup = async () => {
     const onError = vi.fn();
     const hook = renderHook(() => useConnectorSwitches("u1", onError), { wrapper });
-    await waitFor(() => expect(hook.result.current.connectors).toHaveLength(2));
+    await waitFor(() => expect(hook.result.current.connectors).toHaveLength(3));
     return { ...hook, onError };
   };
   const states = (result: { current: ReturnType<typeof useConnectorSwitches> }) =>
@@ -305,9 +300,9 @@ describe("connectors in the chat's menu", () => {
     api.updateMcpServer.mockResolvedValue(connected({ enabled: false }));
     const { result } = await setup();
     // One switched off stays in the list, or it could never be switched back on from here.
-    expect(states(result)).toEqual([["notion", true], ["linear", false]]);
+    expect(states(result)).toEqual([["r-tavily", true], ["notion", true], ["linear", false]]);
     act(() => result.current.toggle("notion"));
-    await waitFor(() => expect(states(result)).toEqual([["notion", false], ["linear", false]]));
+    await waitFor(() => expect(states(result)).toEqual([["r-tavily", true], ["notion", false], ["linear", false]]));
     expect(api.updateMcpServer).toHaveBeenCalledWith("u1", "notion", { enabled: false });
   });
 
@@ -317,9 +312,9 @@ describe("connectors in the chat's menu", () => {
     const { result, onError } = await setup();
     act(() => result.current.toggle("notion"));
     act(() => result.current.toggle("linear"));
-    await waitFor(() => expect(states(result)).toEqual([["notion", false], ["linear", true]]));
+    await waitFor(() => expect(states(result)).toEqual([["r-tavily", true], ["notion", false], ["linear", true]]));
     await act(async () => fail(new Error("down")));
-    await waitFor(() => expect(states(result)).toEqual([["notion", true], ["linear", true]]));
+    await waitFor(() => expect(states(result)).toEqual([["r-tavily", true], ["notion", true], ["linear", true]]));
     expect(onError).toHaveBeenCalledTimes(1);
   });
 

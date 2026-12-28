@@ -251,9 +251,9 @@
       "doesntAskSummary": "Strumenti che non chiedono"
     },
     "source": {
-      "server": "Server",
-      "allServers": "Tutti i server",
-      "findServer": "Trova un server",
+      "server": "Connettore",
+      "allServers": "Tutti i connettori",
+      "findServer": "Trova un connettore",
       "source": "Fonte",
       "allSources": "Tutte le fonti",
       "findSource": "Trova una fonte"
@@ -279,7 +279,7 @@
       "showServer": "Mostra gli strumenti di {{name}}",
       "connect": "Connetti",
       "openPlugins": "Apri Plugin",
-      "noTools": "Questo server non offre ancora strumenti.",
+      "noTools": "Questo connettore non offre ancora strumenti.",
       "showAll_one": "Mostra {{count}} strumento",
       "showAll_many": "Mostra tutti i {{count}} strumenti",
       "showAll_other": "Mostra tutti i {{count}} strumenti"
@@ -295,12 +295,10 @@
     "onCount_one": "{{count}} attivo",
     "onCount_many": "{{count}} attivi",
     "onCount_other": "{{count}} attivi",
-    "detailIntro": "Attiva gli strumenti MCP che questo agente può usare. Vale dal tuo prossimo messaggio. Gli strumenti integrati sono sempre attivi.",
-    "mcpServers": "Server MCP",
+    "detailIntro": "I tuoi connettori sono attivi su ogni agente. Disattiva ciò che questo non deve usare: vale dal tuo prossimo messaggio. Gli strumenti integrati sono sempre attivi.",
     "addedCount_one": "{{count}} aggiunto",
     "addedCount_many": "{{count}} aggiunti",
     "addedCount_other": "{{count}} aggiunti",
-    "noServers": "Non hai ancora aggiunto un server MCP. Aggiungine uno in <plugins>Plugin</plugins>, poi attivane gli strumenti qui.",
     "noMatch": "Nessuno strumento corrisponde a “{{query}}”.",
     "noFilterMatch": "Nessuno strumento corrisponde a questi filtri.",
     "rowOnForAgent": "{{name}}: attivo per questo agente",
@@ -308,12 +306,13 @@
     "switchAllOff": "{{name}}: disattiva tutti gli strumenti",
     "switchAllOn": "{{name}}: attiva tutti gli strumenti",
     "alwaysOn": "sempre attivo",
-    "addRemove": "Aggiungi o rimuovi server in <plugins>Plugin</plugins>.",
+    "addRemove": "Aggiungi o rimuovi connettori in <plugins>Plugin</plugins>.",
     "offInPlugins": "Disattivato in Plugin",
     "unavailable": "Non disponibile",
     "declaredNotInstalled": "{{on}} di {{total}} attivi · non è nei tuoi plugin, questo agente lo elenca",
     "connectors": "Connettori",
-    "connectorsNote": "Disattiva qui uno strumento solo per questo agente. Ciò che è disattivato in <plugins>Plugin</plugins> o nel menu + di una chat lo è per tutti."
+    "connectorsNote": "Disattiva qui uno strumento solo per questo agente. Ciò che è disattivato in <plugins>Plugin</plugins> o nel menu + di una chat lo è per tutti.",
+    "noConnectors": "Non hai ancora connettori. Aggiungine uno in <plugins>Plugin</plugins> e ogni agente potrà usarlo."
   },
   "tryIt": {
     "errors": {
@@ -513,7 +512,7 @@
   "yamlHelp": {
     "example": {
       "title": "Un esempio completo",
-      "body": "Un agente principale con una squadra su tre livelli, uno strumento MCP, una skill e impostazioni di approvazione. Parti da qui: copialo o scaricalo e cambia ciò che ti serve.",
+      "body": "Un agente principale con una squadra su tre livelli, uno strumento di un connettore, una skill e impostazioni di approvazione. Parti da qui: copialo o scaricalo e cambia ciò che ti serve.",
       "copy": "Copia esempio",
       "download": "Scarica esempio",
       "label": "Esempio di agent.yaml"
@@ -568,8 +567,8 @@
         "meaning": "true o false: se ricorda fatti duraturi tra le conversazioni. Attiva per impostazione predefinita."
       },
       "tools": {
-        "meaning": "Strumenti MCP, uno per voce: - {server_id: web, tool_name: search}.",
-        "gateway": "Ciascuno deve essere offerto dal tuo gateway MCP.",
+        "meaning": "Strumenti dei connettori, uno per voce: - {server_id: web, tool_name: search}.",
+        "gateway": "Ciascuno deve essere offerto da uno dei tuoi connettori.",
         "builtins": "Gli strumenti integrati qui sotto sono sempre attivi; non elencarli."
       },
       "skills": {
@@ -606,7 +605,7 @@
       },
       "hitl": {
         "meaning": "Se uno strumento ti chiede prima di essere eseguito: nome dello strumento → true o false. Dove è omesso vale il predefinito della piattaforma.",
-        "only": "Solo strumenti che l'agente ha: quelli integrati o i suoi strumenti MCP per nome.",
+        "only": "Solo strumenti che l'agente ha: quelli integrati o i suoi strumenti dei connettori per nome.",
         "execute": "execute chiede sempre; ask_user non può essere soggetto ad approvazione (è esso stesso una domanda).",
         "defaults": "Questi sono i predefiniti dell'agente; puoi cambiarli per te nella sua pagina."
       },
@@ -637,7 +636,7 @@
       "promptFile": "Carica quel file con il YAML (o mettilo nel .zip) oppure scrivi il prompt in linea.",
       "subName": "Rinominalo: Fact Checker → fact-checker.",
       "skill": "Aggiungi prima la skill al tuo pool o rimuovila da skills.",
-      "gateway": "Controlla i nomi del server e dello strumento o rimuovi lo strumento."
+      "gateway": "Controlla i nomi del connettore e dello strumento o rimuovi lo strumento."
     }
   },
   "rules": {
@@ -706,7 +705,7 @@
     "levels_one": "{{count}} livello",
     "levels_many": "{{count}} livelli",
     "levels_other": "{{count}} livelli",
-    "mcpTools": "Strumenti MCP",
+    "mcpTools": "Strumenti dei connettori",
     "issues": "Problemi",
     "issuesOn": "Problemi su {{name}}",
     "showAll": "Mostra tutto",
@@ -822,11 +821,10 @@
     "removeShort": "Rimuovi",
     "tools": {
       "saveFailed": "L'agente è salvato, ma queste scelte degli strumenti non ancora",
-      "saveFailedBody": "Finché non lo sono, i suoi strumenti MCP restano com'erano.",
-      "help": "Gli strumenti provengono dai server MCP che aggiungi in Plugin. Ciò che attivi qui viene salvato per te, per questo agente, quando viene creato o salvato. Non viene scritto nella definizione dell'agente, quindi un agente condiviso o esportato non punta mai ai tuoi server.",
-      "intro": "Gli strumenti dei tuoi server MCP partono disattivati. Attiva quelli che questo agente può usare. Vengono salvati con l'agente e compaiono in Approvazioni.",
-      "loadingServers": "Caricamento dei tuoi server MCP",
-      "loadFailed": "Impossibile caricare i tuoi server MCP.",
+      "saveFailedBody": "Finché non lo sono, i suoi strumenti dei connettori restano com'erano.",
+      "help": "Sono gli strumenti dei connettori che hai in Plugin. Ciò che cambi qui viene salvato per te, per questo agente, quando viene creato o salvato. Non viene scritto nella definizione dell'agente, quindi un agente condiviso o esportato non punta mai ai tuoi connettori.",
+      "intro": "Gli strumenti dei tuoi connettori partono attivi. Disattiva quelli che questo agente non deve usare. Vengono salvati con l'agente e compaiono in Approvazioni.",
+      "loadFailed": "Impossibile caricare i tuoi connettori.",
       "mainOnly": "{{description}} · solo agente principale",
       "declaredLabel": "Strumenti nella definizione",
       "declared": "Nella definizione",
@@ -836,7 +834,8 @@
       "removeAlsoBelow_other": "Rimuovi {{key}} (anche da {{count}} sotto-agenti)",
       "alsoRemoved_one": "Rimosso anche da {{count}} sotto-agente",
       "alsoRemoved_many": "Rimosso anche da {{count}} sotto-agenti",
-      "alsoRemoved_other": "Rimosso anche da {{count}} sotto-agenti"
+      "alsoRemoved_other": "Rimosso anche da {{count}} sotto-agenti",
+      "loadingConnectors": "Caricamento dei tuoi connettori"
     },
     "approvals": {
       "saveFailed": "L'agente è salvato, ma queste scelte non ancora",
@@ -852,14 +851,14 @@
       "whenHintNamed": "“{{name}}” legge questo per decidere quando affidargli lavoro.",
       "descriptionPlaceholder": "Verifica un'affermazione con una seconda fonte indipendente.",
       "promptPlaceholder": "Verifichi un'affermazione alla volta. Trova una seconda fonte indipendente e indica se concorda…",
-      "toolsSome_one": "Alcuni o tutti gli strumenti MCP dell'agente ({{count}}). Gli strumenti integrati sono presenti in ogni agente.",
-      "toolsSome_many": "Alcuni o tutti i {{count}} strumenti MCP dell'agente. Gli strumenti integrati sono presenti in ogni agente.",
-      "toolsSome_other": "Alcuni o tutti i {{count}} strumenti MCP dell'agente. Gli strumenti integrati sono presenti in ogni agente.",
-      "toolsSomeNamed_one": "Alcuni o tutti gli strumenti MCP di “{{name}}” ({{count}}). Gli strumenti integrati sono presenti in ogni agente.",
-      "toolsSomeNamed_many": "Alcuni o tutti i {{count}} strumenti MCP di “{{name}}”. Gli strumenti integrati sono presenti in ogni agente.",
-      "toolsSomeNamed_other": "Alcuni o tutti i {{count}} strumenti MCP di “{{name}}”. Gli strumenti integrati sono presenti in ogni agente.",
-      "toolsNone": "L'agente non ha strumenti MCP da condividere; gli strumenti integrati sono presenti in ogni agente.",
-      "toolsNoneNamed": "“{{name}}” non ha strumenti MCP da condividere; gli strumenti integrati sono presenti in ogni agente.",
+      "toolsSome_one": "Alcuni o tutti gli strumenti dei connettori dell'agente ({{count}}). Gli strumenti integrati sono presenti in ogni agente.",
+      "toolsSome_many": "Alcuni o tutti i {{count}} strumenti dei connettori dell'agente. Gli strumenti integrati sono presenti in ogni agente.",
+      "toolsSome_other": "Alcuni o tutti i {{count}} strumenti dei connettori dell'agente. Gli strumenti integrati sono presenti in ogni agente.",
+      "toolsSomeNamed_one": "Alcuni o tutti gli strumenti dei connettori di “{{name}}” ({{count}}). Gli strumenti integrati sono presenti in ogni agente.",
+      "toolsSomeNamed_many": "Alcuni o tutti i {{count}} strumenti dei connettori di “{{name}}”. Gli strumenti integrati sono presenti in ogni agente.",
+      "toolsSomeNamed_other": "Alcuni o tutti i {{count}} strumenti dei connettori di “{{name}}”. Gli strumenti integrati sono presenti in ogni agente.",
+      "toolsNone": "L'agente non ha strumenti dei connettori da condividere; gli strumenti integrati sono presenti in ogni agente.",
+      "toolsNoneNamed": "“{{name}}” non ha strumenti dei connettori da condividere; gli strumenti integrati sono presenti in ogni agente.",
       "itsTools": "I suoi strumenti",
       "sameAsAbove": "Come sopra",
       "chooseSome": "Scegline alcuni",

@@ -290,7 +290,7 @@ describe("Try it", () => {
     expect(within(panel).getAllByText("Draft changed")).toHaveLength(1);
   });
 
-  it("runs with the MCP tools picked in the builder, before the agent is saved", async () => {
+  it("runs with the connector tools picked in the builder, before the agent is saved", async () => {
     api.startAgentTrial.mockResolvedValueOnce(started(1, "Hi", "With my tools"));
     // An unsaved agent left with two picks: one switched on, one left off.
     writeStoredDraft(
@@ -304,7 +304,7 @@ describe("Try it", () => {
     const panel = await openTryIt();
     await sendFrom(panel, "Hi");
     await within(panel).findByText("With my tools");
-    // A new agent's MCP tools all start off: only the one switched on goes.
+    // Only what differs from where a tool starts goes: a connector that isn't listed starts off.
     expect(api.startAgentTrial.mock.calls[0][1].tools).toEqual({ "r-mine/search": true });
   });
 

@@ -11,7 +11,7 @@ export function PluginsBreadcrumb({
   current,
   onBack,
 }: {
-  /** The middle crumb ("Installed", "MCP servers"), hidden on a phone; none for a page one level down. */
+  /** The middle crumb ("Connectors", "Skills"), hidden on a phone; none for a page one level down. */
   from: string | null;
   current: string;
   onBack: () => void;

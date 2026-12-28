@@ -251,9 +251,9 @@
       "doesntAskSummary": "Mostrando las herramientas que no preguntan"
     },
     "source": {
-      "server": "Servidor",
-      "allServers": "Todos los servidores",
-      "findServer": "Buscar un servidor",
+      "server": "Conector",
+      "allServers": "Todos los conectores",
+      "findServer": "Buscar un conector",
       "source": "Origen",
       "allSources": "Todos los orígenes",
       "findSource": "Buscar un origen"
@@ -279,7 +279,7 @@
       "showServer": "Mostrar las herramientas de {{name}}",
       "connect": "Conectar",
       "openPlugins": "Abrir Complementos",
-      "noTools": "Este servidor aún no ofrece herramientas.",
+      "noTools": "Este conector aún no ofrece herramientas.",
       "showAll_one": "Mostrar {{count}} herramienta",
       "showAll_many": "Mostrar las {{count}} herramientas",
       "showAll_other": "Mostrar las {{count}} herramientas"
@@ -295,12 +295,10 @@
     "onCount_one": "{{count}} activada",
     "onCount_many": "{{count}} activadas",
     "onCount_other": "{{count}} activadas",
-    "detailIntro": "Activa las herramientas MCP que puede usar este agente. Se aplica a tu próximo mensaje. Las herramientas integradas siempre están activadas.",
-    "mcpServers": "Servidores MCP",
+    "detailIntro": "Tus conectores están activados en todos los agentes. Desactiva lo que este no deba usar: se aplica a tu próximo mensaje. Las herramientas integradas siempre están activadas.",
     "addedCount_one": "{{count}} añadido",
     "addedCount_many": "{{count}} añadidos",
     "addedCount_other": "{{count}} añadidos",
-    "noServers": "Aún no has añadido ningún servidor MCP. Añade uno en <plugins>Complementos</plugins> y luego activa aquí sus herramientas.",
     "noMatch": "Ninguna herramienta coincide con «{{query}}».",
     "noFilterMatch": "Ninguna herramienta cumple estos filtros.",
     "rowOnForAgent": "{{name}}: activada para este agente",
@@ -308,12 +306,13 @@
     "switchAllOff": "{{name}}: desactivar todas las herramientas",
     "switchAllOn": "{{name}}: activar todas las herramientas",
     "alwaysOn": "siempre activada",
-    "addRemove": "Añade o quita servidores en <plugins>Complementos</plugins>.",
+    "addRemove": "Añade o quita conectores en <plugins>Complementos</plugins>.",
     "offInPlugins": "Desactivado en Complementos",
     "unavailable": "No disponible",
     "declaredNotInstalled": "{{on}} de {{total}} activadas · no está en tus Complementos, este agente lo incluye",
     "connectors": "Conectores",
-    "connectorsNote": "Desactiva aquí una herramienta solo para este agente. Lo que se desactiva en <plugins>Complementos</plugins> o en el menú + de un chat queda desactivado para todos."
+    "connectorsNote": "Desactiva aquí una herramienta solo para este agente. Lo que se desactiva en <plugins>Complementos</plugins> o en el menú + de un chat queda desactivado para todos.",
+    "noConnectors": "Aún no tienes conectores. Añade uno en <plugins>Complementos</plugins> y todos los agentes podrán usarlo."
   },
   "tryIt": {
     "errors": {
@@ -513,7 +512,7 @@
   "yamlHelp": {
     "example": {
       "title": "Un ejemplo completo",
-      "body": "Un agente principal con un equipo de tres niveles, una herramienta MCP, una habilidad y ajustes de aprobación. Parte de él: cópialo, o descárgalo y cambia lo que necesites.",
+      "body": "Un agente principal con un equipo de tres niveles, una herramienta de conectores, una habilidad y ajustes de aprobación. Parte de él: cópialo, o descárgalo y cambia lo que necesites.",
       "copy": "Copiar ejemplo",
       "download": "Descargar ejemplo",
       "label": "agent.yaml de ejemplo"
@@ -568,8 +567,8 @@
         "meaning": "true o false: si recuerda datos duraderos entre conversaciones. Activada por defecto."
       },
       "tools": {
-        "meaning": "Herramientas MCP, una por elemento: - {server_id: web, tool_name: search}.",
-        "gateway": "Cada una debe ofrecerla tu pasarela MCP.",
+        "meaning": "Herramientas de conectores, una por elemento: - {server_id: web, tool_name: search}.",
+        "gateway": "Cada una debe ofrecerla uno de tus conectores.",
         "builtins": "Las herramientas integradas de abajo siempre están activadas; no las incluyas."
       },
       "skills": {
@@ -606,7 +605,7 @@
       },
       "hitl": {
         "meaning": "Si una herramienta te pregunta antes de ejecutarse: nombre de la herramienta → true o false. Donde se omite, se aplica el valor predeterminado de la plataforma.",
-        "only": "Solo herramientas que tiene el agente: las integradas o sus herramientas MCP por nombre de herramienta.",
+        "only": "Solo herramientas que tiene el agente: las integradas o sus herramientas de conectores por nombre de herramienta.",
         "execute": "execute siempre pregunta; ask_user no se puede condicionar (ya es en sí una pregunta).",
         "defaults": "Estos son los valores predeterminados del agente; puedes cambiarlos para ti en su página."
       },
@@ -637,7 +636,7 @@
       "promptFile": "Sube ese archivo con el YAML (o inclúyelo en el .zip), o escribe el prompt en línea.",
       "subName": "Cámbiale el nombre: Fact Checker → fact-checker.",
       "skill": "Añade primero la habilidad a tu repertorio o quítala de skills.",
-      "gateway": "Comprueba los nombres del servidor y de la herramienta, o quita la herramienta."
+      "gateway": "Comprueba los nombres del conector y de la herramienta, o quita la herramienta."
     }
   },
   "rules": {
@@ -706,7 +705,7 @@
     "levels_one": "{{count}} nivel",
     "levels_many": "{{count}} niveles",
     "levels_other": "{{count}} niveles",
-    "mcpTools": "Herramientas MCP",
+    "mcpTools": "Herramientas de conectores",
     "issues": "Problemas",
     "issuesOn": "Problemas en {{name}}",
     "showAll": "Mostrar todo",
@@ -822,11 +821,10 @@
     "removeShort": "Quitar",
     "tools": {
       "saveFailed": "El agente se ha guardado, pero estas herramientas elegidas aún no",
-      "saveFailedBody": "Hasta que se guarden, sus herramientas MCP siguen como estaban.",
-      "help": "Las herramientas vienen de los servidores MCP que añades en Complementos. Lo que actives aquí se guarda para ti, para este agente, una vez creado o confirmado. No se escribe en la definición del agente, así que un agente compartido o exportado nunca apunta a tus servidores.",
-      "intro": "Las herramientas de tus servidores MCP empiezan desactivadas. Activa las que puede usar este agente. Se guardan con el agente y aparecen en Aprobaciones.",
-      "loadingServers": "Cargando tus servidores MCP",
-      "loadFailed": "No se han podido cargar tus servidores MCP.",
+      "saveFailedBody": "Hasta que se guarden, sus herramientas de conectores siguen como estaban.",
+      "help": "Son las herramientas de los conectores que tienes en Complementos. Lo que cambies aquí se guarda para ti, para este agente, una vez creado o confirmado. No se escribe en la definición del agente, así que un agente compartido o exportado nunca apunta a tus conectores.",
+      "intro": "Las herramientas de tus conectores empiezan activadas. Desactiva las que este agente no deba usar. Se guardan con el agente y aparecen en Aprobaciones.",
+      "loadFailed": "No se han podido cargar tus conectores.",
       "mainOnly": "{{description}} · solo el agente principal",
       "declaredLabel": "Herramientas de la definición",
       "declared": "En la definición",
@@ -836,7 +834,8 @@
       "removeAlsoBelow_other": "Quitar {{key}} (también de {{count}} subagentes)",
       "alsoRemoved_one": "También se ha quitado de {{count}} subagente",
       "alsoRemoved_many": "También se ha quitado de {{count}} subagentes",
-      "alsoRemoved_other": "También se ha quitado de {{count}} subagentes"
+      "alsoRemoved_other": "También se ha quitado de {{count}} subagentes",
+      "loadingConnectors": "Cargando tus conectores"
     },
     "approvals": {
       "saveFailed": "El agente se ha guardado, pero estas opciones aún no",
@@ -852,14 +851,14 @@
       "whenHintNamed": "«{{name}}» lo lee para decidir cuándo pasarle trabajo.",
       "descriptionPlaceholder": "Contrasta una afirmación con una segunda fuente independiente.",
       "promptPlaceholder": "Compruebas una afirmación cada vez. Busca una segunda fuente independiente e indica si coincide…",
-      "toolsSome_one": "Parte o la totalidad de la {{count}} herramienta MCP que tiene el agente. Las herramientas integradas vienen con todos los agentes.",
-      "toolsSome_many": "Algunas o todas las {{count}} herramientas MCP que tiene el agente. Las herramientas integradas vienen con todos los agentes.",
-      "toolsSome_other": "Algunas o todas las {{count}} herramientas MCP que tiene el agente. Las herramientas integradas vienen con todos los agentes.",
-      "toolsSomeNamed_one": "Parte o la totalidad de la {{count}} herramienta MCP que tiene «{{name}}». Las herramientas integradas vienen con todos los agentes.",
-      "toolsSomeNamed_many": "Algunas o todas las {{count}} herramientas MCP que tiene «{{name}}». Las herramientas integradas vienen con todos los agentes.",
-      "toolsSomeNamed_other": "Algunas o todas las {{count}} herramientas MCP que tiene «{{name}}». Las herramientas integradas vienen con todos los agentes.",
-      "toolsNone": "El agente no tiene herramientas MCP que compartir; las herramientas integradas vienen con todos los agentes.",
-      "toolsNoneNamed": "«{{name}}» no tiene herramientas MCP que compartir; las herramientas integradas vienen con todos los agentes.",
+      "toolsSome_one": "Parte o la totalidad de la {{count}} herramienta de conectores que tiene el agente. Las herramientas integradas vienen con todos los agentes.",
+      "toolsSome_many": "Algunas o todas las {{count}} herramientas de conectores que tiene el agente. Las herramientas integradas vienen con todos los agentes.",
+      "toolsSome_other": "Algunas o todas las {{count}} herramientas de conectores que tiene el agente. Las herramientas integradas vienen con todos los agentes.",
+      "toolsSomeNamed_one": "Parte o la totalidad de la {{count}} herramienta de conectores que tiene «{{name}}». Las herramientas integradas vienen con todos los agentes.",
+      "toolsSomeNamed_many": "Algunas o todas las {{count}} herramientas de conectores que tiene «{{name}}». Las herramientas integradas vienen con todos los agentes.",
+      "toolsSomeNamed_other": "Algunas o todas las {{count}} herramientas de conectores que tiene «{{name}}». Las herramientas integradas vienen con todos los agentes.",
+      "toolsNone": "El agente no tiene herramientas de conectores que compartir; las herramientas integradas vienen con todos los agentes.",
+      "toolsNoneNamed": "«{{name}}» no tiene herramientas de conectores que compartir; las herramientas integradas vienen con todos los agentes.",
       "itsTools": "Sus herramientas",
       "sameAsAbove": "Igual que arriba",
       "chooseSome": "Elegir algunas",

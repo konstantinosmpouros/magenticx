@@ -21,7 +21,6 @@ import { approvalSentence, presentApprovalAction } from "@/features/chat/lib/app
 import { parseConversationList } from "@/features/chat/lib/conversationTools";
 import { failureText } from "@/features/chat/lib/toolOutcome";
 import { toolMeta, toolTitle } from "@/features/chat/lib/toolPresentation";
-import { answerSummary } from "@/features/chat/lib/workSummary";
 import { BackgroundTasksContext, foldTimeline, type BackgroundTasksContextValue } from "@/features/inference";
 import { createTaskTree } from "@/features/inference/taskTree";
 import { toConversationChannelFrame, toTaskNotice } from "@/shared/lib/schemas";
@@ -154,10 +153,6 @@ describe("a conversation it started", () => {
     draw(null);
     expect(screen.getByText("Hotels")).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Hotels/ })).toBeNull();
-  });
-
-  it("counts as one thing done", () => {
-    expect(answerSummary(timeline.blocks)).toBe("Started 1 conversation");
   });
 
   it("comes back as a line that opens it", () => {

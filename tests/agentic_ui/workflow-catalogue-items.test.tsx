@@ -129,7 +129,7 @@ describe("the agent step's setup", () => {
     expect(last(writes)).toMatchObject({ agent_id: "c-support" });
     expect(picker).toHaveTextContent("Support triage");
     expect(picker).toHaveTextContent("Your agent");
-    expect(screen.getByTestId("agent-approval-hint")).toHaveTextContent("Asks before edits, code and MCP");
+    expect(screen.getByTestId("agent-approval-hint")).toHaveTextContent("Asks before edits, code and connectors");
     expect(screen.queryByRole("note")).toBeNull();
   });
 

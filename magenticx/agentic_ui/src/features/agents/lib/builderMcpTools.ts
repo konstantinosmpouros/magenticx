@@ -1,11 +1,11 @@
 /**
- * The builder's MCP tool picks: which tools of the user's own MCP servers this
+ * The builder's tool picks: which tools of the user's connectors this
  * agent may use, chosen while building and saved after the agent itself.
  *
- * Why they are not part of the draft. MCP tool enablement is a per-(user,
+ * Why they are not part of the draft. Which of them an agent may use is a per-(user,
  * agent) choice in `chat_db.user_agent_tool_prefs`, keyed by the agent's id —
  * it cannot be written before the agent exists. And the definition's `tools:`
- * must never hold the user's private servers' tools (`r-…` keys): a definition
+ * must never hold the user's connectors' tools (`r-…` keys): a definition
  * can be shared or imported, and the bridge refuses one that names them. So
  * the picks live in builder state only (never in `draft.tools` or the YAML),
  * and once Create / Commit has stored the agent, the builder switches the
@@ -16,14 +16,13 @@
  *
  * Each tool has three values, like an approval (`agentApprovals.ts`):
  * - its **baseline**: on a saved agent its current row's `enabled`; on a new
- *   one off, except what a connector's page leaves on, which is on for every
- *   agent (plan 53);
+ *   one on, unless its connector's page has it off (plan 58);
  * - its **pick**: what the user switched here, if anything;
  * - its **value**: the pick, else the baseline.
  * A save sends only the tools whose value differs from the baseline.
  */
 import type { AgentToolRow, McpServer, McpServerTool, McpToolRule } from "@/shared/lib/types";
-import { isConnector } from "@/shared/lib/connectors";
+import { isConnectorSetUp } from "@/shared/lib/connectors";
 import { serverStatus, type McpServerStatus } from "@/shared/lib/mcpStatus";
 import { agentsT, type AgentsT } from "./i18n";
 
@@ -34,14 +33,14 @@ export type McpPicks = Readonly<Record<string, boolean>>;
 const mcpToolKey = (serverId: string, toolName: string): string => `${serverId}/${toolName}`;
 
 /**
- * The MCP tools that are on before anyone picks: the working connectors' own
+ * The tools that are on before anyone picks: the working connectors' own
  * (the bridge's `connector_tool_keys`), then a saved agent's current rows,
  * which know what this agent gave up.
  */
 export function enabledBaseline(liveRows: AgentToolRow[] | null, servers: McpServer[]): Map<string, boolean> {
   const baseline = new Map<string, boolean>();
   for (const server of servers) {
-    if (!isConnector(server) || serverBlock(server)) continue;
+    if (!server.enabled || !isConnectorSetUp(server)) continue;
     for (const tool of server.tools) {
       if (!server.disabledTools.includes(tool.name)) baseline.set(mcpToolKey(server.id, tool.name), true);
     }
@@ -87,11 +86,11 @@ export function changedPicks(changes: { on: string[]; off: string[] }): Record<s
 }
 
 /**
- * Why a server's tools can't be switched here, or null when they can: it is
+ * Why a connector's tools can't be switched here, or null when they can: it is
  * off in Plugins, it needs a sign-in or a key, or it can't be reached. The
  * status word comes from the shared rule (`serverStatus`), so it reads as it
  * does in Plugins; the action names where it is fixed. Both actions open
- * Plugins → MCP servers, where Connect and the key live.
+ * Plugins, where its sign-in and its key live.
  */
 export type McpServerBlock = { status: McpServerStatus; label: string; action: "connect" | "plugins" };
 
@@ -108,14 +107,14 @@ export function serverBlock(server: McpServer, t: AgentsT = agentsT()): McpServe
   return null;
 }
 
-/** One of the user's servers with its tools' keys and how many are on. */
+/** One of the user's connectors with its tools' keys and how many are on. */
 export type McpServerPicks = {
   server: McpServer;
   tools: Array<{ key: string; tool: McpServerTool; on: boolean }>;
   on: number;
 };
 
-/** Each server's tools with their state, servers in the user's order, tools by name. */
+/** Each connector's tools with their state, connectors in the user's order, tools by name. */
 export function serverPicks(
   servers: McpServer[],
   picks: McpPicks,

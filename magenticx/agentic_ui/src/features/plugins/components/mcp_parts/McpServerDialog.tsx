@@ -14,8 +14,8 @@ export type McpServerDialogMode =
   | { kind: "duplicate"; duplicate: McpDuplicate };
 
 /**
- * The MCP server dialog (plans 46 and 51): a central dialog sized to its
- * content, a bottom sheet on a phone. "+ New → MCP server" opens the URL-first
+ * The connector dialog (plans 46, 51 and 58): a central dialog sized to its
+ * content, a bottom sheet on a phone. "Add ▾ → Connector by URL" opens the URL-first
  * form (`NewServerForm`); Edit opens a custom server's fields (name, URL, key,
  * header); an add refused as a duplicate turns into "Already added", which can
  * replace a server added by URL with its catalogue version.

@@ -15,10 +15,10 @@ For a single report, use [Research](/docs/guide/research): it is ready made. Bui
 
 ## 1. Give it web search
 
-1. Open **Plugins**, then **MCP servers**, and search for `Exa`.
-2. Open the server, look at its tools, and add it. Exa works without a key, up to a limit.
+1. Open **Plugins** and search for `Exa`.
+2. Open it, look at its tools, and add it. Exa works without a key, up to a limit.
 
-Any other web search server works in the same way.
+Any other web search connector works in the same way.
 
 ## 2. Create the agent
 
@@ -26,7 +26,7 @@ In **Agents**, choose **New agent**.
 
 - Name: `Brief writer`
 - Description: `One-page briefs with checked sources`
-- **Tools**: switch on the search tools of your server.
+- **Tools**: the search tools of your connector are already on. Switch off what it does not need.
 
 Instructions:
 

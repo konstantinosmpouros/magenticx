@@ -410,7 +410,7 @@
     "ruleOp": "Elige un operador.",
     "rulePath": "Una regla necesita una ruta que evaluar.",
     "rulePattern": "Una ruta son nombres separados por puntos: letras, dígitos, _ . -",
-    "toolHint": "Herramientas integradas y las de tus propios servidores MCP (Complementos › Servidores MCP).",
+    "toolHint": "Herramientas integradas y las de tus conectores (Complementos › Conectores).",
     "variablePlaceholder": "variable"
   },
   "graph": {
@@ -1302,7 +1302,7 @@
   "toolField": {
     "choose": "Elegir una herramienta",
     "goneNote": "Esta herramienta ya no está disponible. Elige otra.",
-    "keptNote": "Ahora mismo no se pueden listar las herramientas del servidor; esta herramienta se conserva.",
+    "keptNote": "Ahora mismo no se pueden listar las herramientas de tus conectores; esta herramienta se conserva.",
     "loadFailed": "No se pudo cargar la lista de herramientas.",
     "loading": "Cargando herramientas…",
     "noMatch": "Ninguna herramienta coincide.",
@@ -1311,7 +1311,7 @@
     "retry": "Reintentar",
     "search": "Buscar herramientas",
     "serverUnavailable": "Ahora mismo no se pueden listar sus herramientas.",
-    "serversUnavailable": "Ahora mismo no se pueden listar las herramientas del servidor.",
+    "serversUnavailable": "Ahora mismo no se pueden listar las herramientas de tus conectores.",
     "tools": "Herramientas"
   },
   "tools": {
@@ -1324,7 +1324,7 @@
     "server": {
       "changed": "Sus herramientas cambiaron: revísalas en Complementos",
       "failed": "No responde",
-      "overRunCap": "Supera el límite del servidor",
+      "overRunCap": "Supera el límite de conectores",
       "refused": "Rechazó la conexión",
       "timeout": "Tiempo agotado",
       "tooManyTools": "Tiene demasiadas herramientas",

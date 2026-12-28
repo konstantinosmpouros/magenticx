@@ -3,11 +3,10 @@
  * and Approvals (does it ask first?) — so both tabs render the same cards,
  * rows, search and filter (`components/tools/ToolGroupList.tsx`).
  * Each list maps its own model onto it: the builder's Tools from the user's
- * MCP servers and the picks (`builderMcpTools.ts`), its Approvals from
+ * connectors and the picks (`builderMcpTools.ts`), its Approvals from
  * `approvalRows`; the agent page's Tools from its live tool rows, its
  * Approvals from `gateRowsFromTools`. The agent page draws the same cards.
  */
-import { isConnector } from "@/shared/lib/connectors";
 import type { AgentToolRow, McpServer } from "@/shared/lib/types";
 import { serverHost } from "@/shared/lib/mcpStatus";
 import type { ApprovalRow } from "./agentApprovals";
@@ -28,17 +27,17 @@ export type ToolGroupRow = {
   lockLabel?: string;
 };
 
-/** One card: an MCP server (logo, host, status) or the built-ins. */
+/** One card: a connector (logo, host, status) or the built-ins. */
 export type ToolGroup = {
-  /** The server id, or `BUILT_IN_GROUP`. */
+  /** The connector's id, or `BUILT_IN_GROUP`. */
   id: string;
   name: string;
-  /** The server, for its logo and status dot; null for the built-ins. */
+  /** The connector, for its logo and status dot; null for the built-ins. */
   server: McpServer | null;
   host: string | null;
   /** Replaces "host · N of M" under the name (the built-ins' fixed line). */
   subtitle?: string;
-  /** The server can't be used now: its status word and a link to Plugins instead of the count. */
+  /** It can't be used now: its status word and a link to Plugins instead of the count. */
   block: McpServerBlock | null;
   rows: ToolGroupRow[];
 };
@@ -86,7 +85,7 @@ export function visibleGroups(
     .filter((group) => !narrowed || group.visible.length > 0);
 }
 
-/** The Tools tab's cards: each of the user's servers, its tools switched on or off for this agent. */
+/** The Tools tab's cards: each of the user's connectors, its tools switched on or off for this agent. */
 export const toolsTabGroups = (entries: McpServerPicks[], t: AgentsT = agentsT()): ToolGroup[] =>
   entries.map(({ server, tools }) => ({
     id: server.id,
@@ -123,9 +122,8 @@ const askRow = (
 });
 
 /**
- * The Approvals cards: one per MCP server, in the order the rows come, then
- * the built-ins as their own card. Every MCP tool has an ordinary switch:
- * whether its server is marked Trusted plays no part.
+ * The Approvals cards: one per connector, in the order the rows come, then
+ * the built-ins as their own card.
  */
 function askGroups(
   rows: AskRow[],
@@ -171,7 +169,7 @@ function askGroups(
   };
 }
 
-/** The builder's Approvals cards: the MCP servers the agent uses (picked in Tools, or declared), then the built-ins. */
+/** The builder's Approvals cards: the connectors the agent uses (picked in Tools, or declared), then the built-ins. */
 export const approvalsTabGroups = (rows: ApprovalRow[], servers: McpServer[], t: AgentsT = agentsT()) =>
   askGroups(
     rows.map((row) =>
@@ -217,13 +215,10 @@ export const gateTabGroups = (rows: GateRow[], servers: McpServer[], t: AgentsT 
     t,
   );
 
-/** Whether a card is a connector's: an account the user signed in to, not a server they added (plan 53). */
-export const isConnectorGroup = (group: ToolGroup): boolean => Boolean(group.server && isConnector(group.server));
-
 /**
- * The agent page's Tools cards: every MCP server the user has, in their
- * order, each with this agent's rows for it (a server the live rows don't
- * cover yet — one that is off, say — lists its own tools, off); then any server
+ * The agent page's Tools cards: every connector the user has, in their
+ * order, each with this agent's rows for it (one the live rows don't cover —
+ * it is off, say — lists its own tools, off); then any
  * only the agent's definition names. A row the agent can't use now says why.
  */
 export function agentToolGroups(

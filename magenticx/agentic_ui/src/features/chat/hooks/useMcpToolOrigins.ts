@@ -6,7 +6,7 @@ import { findMcpToolOrigin, type McpToolOriginOf } from "@/features/chat/lib/mcp
 
 /**
  * Names the MCP server behind a tool call, from the user's server list (the
- * same cached query Plugins → MCP servers uses). Until the list loads, or for
+ * same cached query Plugins uses). Until the list loads, or for
  * a guest, every lookup is null and cards keep their generic look.
  */
 export function useMcpToolOrigins(): McpToolOriginOf {

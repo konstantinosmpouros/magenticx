@@ -13,17 +13,16 @@ import { TooltipProvider } from "@/shared/ui/tooltip";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
- * The Plugins page (plans 39 and 51, v4): one row of kind tabs, what is
- * installed marked in the list and a filter that stays on; older links rewritten in place; the
- * builder, an MCP server's page and a skill's page as inner pages with a
- * breadcrumb; your skills on Installed (each opening its page, which holds
- * the per-agent switches and a confirmed Remove); your MCP
- * servers there (what needs you first, a row that opens the server's page,
- * an on/off switch that is optimistic with a rollback); a server's page
- * (Test from the header, the ⋯ menu with a confirmed Remove and no Trusted
- * switch, the tool-change review, a switch per tool); an agent's Skills
- * tab, the Tools tab's "Not in your Plugins" line; and the old Settings tab
- * ids that now open this page.
+ * The Plugins page (plans 39, 51 and 58): two tabs, Connectors and Skills,
+ * each with what the user has on top and Browse under it; older links
+ * rewritten in place; the builder, a connector's page and a skill's page as
+ * inner pages with a breadcrumb; your skills (each opening its page, which
+ * holds the per-agent switches and a confirmed Remove); your connectors (what
+ * needs you first, with the button that settles it); a connector's page (an
+ * on/off switch that is optimistic with a rollback, the ⋯ menu with Test and a
+ * confirmed Remove and no Trusted switch, the tool-change review, a switch per
+ * tool); an agent's Skills tab, the Tools tab's "Not in your Plugins" line;
+ * and the old Settings tab ids that now open this page.
  */
 
 const { api, toast, ws } = vi.hoisted(() => ({
@@ -65,8 +64,7 @@ import {
   pluginsPath,
   skillPath,
 } from "@/features/plugins/lib/routes";
-import { parseFilter } from "@/features/plugins/lib/browse";
-import { loadPluginsShow, savePluginsShow } from "@/features/plugins/lib/showStorage";
+import { parseKind, parseSection } from "@/features/plugins/lib/browse";
 import { useWorkspaceStore } from "@/shared/stores/workspaceStore";
 import { serverAttention, toolSummary } from "@/features/plugins/lib/mcpServers";
 import { useSkills } from "@/features/plugins/hooks/useSkills";
@@ -74,7 +72,7 @@ import { AgentSkills } from "@/features/agents/components/detail/AgentSkills";
 import { ToolList } from "@/features/agents/components/detail/ToolList";
 import { DETAIL_SECTIONS } from "@/features/agents/lib/routes";
 import { useSettingsPanels } from "@/features/settings/hooks/useSettingsPanels";
-import { pluginsShowForSettingsTab, resolveSettingsTab } from "@/features/settings/lib/settingsTabs";
+import { pluginsKindForSettingsTab, resolveSettingsTab } from "@/features/settings/lib/settingsTabs";
 import { NAV_ITEMS } from "@/features/settings/components/profile_parts/ProfileSidebar";
 import { AgentToolRowSchema, McpServersResponseWireSchema } from "@/shared/lib/schemas";
 import type { AgentToolRow, UserSkill } from "@/shared/lib/types";
@@ -85,11 +83,7 @@ const renderPlugins = (path: string, over: Record<string, unknown> = {}) => rend
 
 const where = () => screen.getByTestId("where").textContent;
 const kindTabs = () => within(screen.getByRole("tablist", { name: "Kind" }));
-/** Pick a row of the Filter menu ("Installed", "All", "An API key"). */
-async function pickFilter(name: string | RegExp) {
-  fireEvent.keyDown(screen.getByRole("button", { name: /^Filter/ }), { key: "Enter" });
-  fireEvent.click(await screen.findByRole("menuitemradio", { name }));
-}
+const NO_KEY = { state: "missing", hint: null, createdAt: null, lastUsedAt: null, usesToday: null } as const;
 
 beforeEach(() => {
   Object.values(api).forEach((fn) => fn.mockReset());
@@ -112,126 +106,60 @@ async function openMenu(name: string) {
 }
 
 describe("the Plugins page", () => {
-  it("has one row of kind tabs, and keeps the chosen kind in the URL", async () => {
+  it("has two tabs, Connectors first, and keeps the chosen one in the URL", async () => {
     renderPlugins("/plugins");
     expect(screen.getByRole("heading", { level: 1, name: "Plugins" })).toBeTruthy();
     expect(screen.getAllByRole("tablist")).toHaveLength(1);
-    expect(kindTabs().getAllByRole("tab").map((tab) => tab.textContent)).toEqual(["MCP servers", "Skills", "Connectors"]);
+    expect(kindTabs().getAllByRole("tab").map((tab) => tab.textContent)).toEqual(["Connectors", "Skills"]);
     expect(await findRow("GitHub")).toBeTruthy();
-    expect(screen.getByRole("tabpanel")).toHaveAttribute("aria-labelledby", "plugins-tab-mcp");
+    expect(screen.getByRole("tabpanel")).toHaveAttribute("aria-labelledby", "plugins-tab-connector");
 
-    fireEvent.keyDown(kindTabs().getByRole("tab", { name: /^MCP servers/ }), { key: "ArrowRight" });
+    fireEvent.keyDown(kindTabs().getByRole("tab", { name: /^Connectors/ }), { key: "ArrowRight" });
     expect(where()).toBe("/plugins?kind=skill");
     expect(screen.getByRole("tabpanel")).toHaveAttribute("aria-labelledby", "plugins-tab-skill");
     fireEvent.click(screen.getByRole("button", { name: "browser back" }));
     expect(where()).toBe("/plugins");
   });
 
-  it("with everything shown, marks what is installed and lists the servers added by URL first", async () => {
+  it("shows six of yours, and the rest behind See all, which the URL keeps", async () => {
+    const many = Array.from({ length: 8 }, (_, i) => server({ id: `r-own${i + 1}`, name: `Own ${i + 1}` }));
+    api.getMcpServers.mockResolvedValue(mcpList({ servers: many }));
     renderPlugins("/plugins");
-    expect(within(await findRow("GitHub")).queryByText("Installed")).toBeNull();
-    expect(within(getRow("GitHub")).getByRole("button", { name: "Add GitHub" })).toBeTruthy();
-    const own = screen.getByRole("region", { name: "Added by you" });
-    expect(within(own).getAllByRole("article").map((row) => row.getAttribute("aria-label"))).toEqual(["Tavily", "My tools"]);
-    expect(within(own).getAllByText("Installed")).toHaveLength(2);
-    expect(within(own).queryByRole("switch")).toBeNull();
-  });
-
-  it("says in one line that an installed server needs you, and Show filters to it", async () => {
-    api.getMcpServers.mockResolvedValue(mcpList({ servers: [tavily(), myTools({ health: "unknown" })] }));
-    renderPlugins("/plugins");
-    const line = await screen.findByRole("button", { name: /1 needs you · My tools/ });
-    expect(within(kindTabs().getByRole("tab", { name: /^MCP servers/ })).getByRole("img", { name: "1 needs you" })).toBeTruthy();
-    fireEvent.click(line);
-    expect(where()).toBe("/plugins?show=installed");
-    expect(await screen.findByRole("region", { name: "Needs you" })).toBeTruthy();
-  });
-
-  it("filters to what is installed, and keeps the filter across kinds, inner pages and visits", async () => {
-    const first = renderPlugins("/plugins");
-    await findRow("GitHub");
-    await pickFilter(/^Installed/);
-    expect(where()).toBe("/plugins?show=installed");
+    const yours = await screen.findByRole("region", { name: "Your connectors" });
+    expect(within(yours).getAllByRole("article")).toHaveLength(6);
+    fireEvent.click(within(yours).getByRole("button", { name: /^See all 8/ }));
+    expect(where()).toBe("/plugins?section=yours");
+    expect(screen.getAllByRole("article")).toHaveLength(8);
     expect(queryRow("GitHub")).toBeNull();
-    // Drawn like the full list, so no row carries a switch: those are on the server's page.
-    expect(within(getRow("My tools")).queryByRole("switch")).toBeNull();
-    expect(kindTabs().getByRole("tab", { name: /^MCP servers/ }).textContent).toContain("2");
-    expect(screen.getByText("2 installed")).toBeTruthy();
-
-    fireEvent.click(kindTabs().getByRole("tab", { name: /^Skills/ }));
-    expect(where()).toBe("/plugins?show=installed&kind=skill");
-    fireEvent.click(kindTabs().getByRole("tab", { name: /^MCP servers/ }));
-    fireEvent.click(within(getRow("My tools")).getByRole("button", { name: "My tools" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Back to Plugins" }));
-    expect(where()).toBe("/plugins?show=installed");
-
-    // The next visit, from the sidebar: still on. Taken off, it stays off.
-    first.unmount();
-    const second = renderPlugins("/plugins");
-    await waitFor(() => expect(getRow("My tools")).toBeTruthy());
-    expect(queryRow("GitHub")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Show all" }));
-    expect(await findRow("GitHub")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Connectors" }));
     expect(where()).toBe("/plugins");
-    second.unmount();
-    renderPlugins("/plugins");
-    expect(await findRow("GitHub")).toBeTruthy();
-  });
-
-  it("shows only what is not installed", async () => {
-    renderPlugins("/plugins");
-    await findRow("GitHub");
-    await pickFilter(/^Not installed/);
-    expect(where()).toBe("/plugins?show=new");
-    expect(getRow("GitHub")).toBeTruthy();
-    expect(queryRow("My tools")).toBeNull();
-  });
-
-  it("searches inside the installed ones without leaving the filter", async () => {
-    renderPlugins("/plugins?show=installed");
-    await findRow("Tavily");
-    const search = screen.getByRole("searchbox", { name: "Search plugins" });
-    fireEvent.change(search, { target: { value: "my to" } });
-    expect(where()).toBe("/plugins?show=installed&q=my+to");
-    expect(getRow("My tools")).toBeTruthy();
-    expect(queryRow("Tavily")).toBeNull();
-    fireEvent.change(search, { target: { value: "zzz" } });
-    expect(await screen.findByText("Nothing matches")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Clear all" }));
-    expect(where()).toBe("/plugins?show=installed");
-    expect(getRow("Tavily")).toBeTruthy();
-  });
-
-  it("a link that says what it shows wins over the remembered filter, and leaves it as it was", async () => {
-    savePluginsShow("installed");
-    renderPlugins(pluginsPath("all"));
-    expect(await findRow("GitHub")).toBeTruthy();
-    await pickFilter(/^An API key/);
-    expect(where()).toBe("/plugins?show=all&need=key");
-    expect(loadPluginsShow()).toBe("installed");
   });
 
   it("sends an older link where its content lives now", async () => {
     renderPlugins("/plugins?tab=mcp&oauth=done");
-    await waitFor(() => expect(where()).toBe("/plugins?show=installed"));
+    await waitFor(() => expect(where()).toBe("/plugins?section=yours"));
     const redirect = (query: string) => legacyRedirect(new URLSearchParams(query))?.toString();
-    expect(redirect("tab=skills")).toBe("show=installed");
+    expect(redirect("tab=skills")).toBe("kind=skill&section=yours");
     // The bridge's sign-in returns still say `tab=installed`.
-    expect(redirect("tab=installed&reauth=done")).toBe("reauth=done&show=installed");
-    expect(redirect("hide=1&need=key")).toBe("need=key&show=new");
-    expect(redirect("view=catalogue")).toBe("kind=skill&show=all");
+    expect(redirect("tab=installed&reauth=done")).toBe("reauth=done&section=yours");
+    expect(redirect("show=installed&kind=skill")).toBe("kind=skill&section=yours");
+    expect(redirect("hide=1&need=key&show=new")).toBe("");
+    expect(redirect("view=catalogue")).toBe("kind=skill");
     expect(redirect("tab=browse")).toBe("");
-    expect(redirect("show=installed")).toBeUndefined();
+    // The two lists of servers are one now.
+    expect(redirect("kind=mcp&q=git")).toBe("q=git");
+    expect(redirect("kind=connector")).toBe("");
+    expect(redirect("kind=skill&section=developer")).toBeUndefined();
   });
 
-  it("opens the builder and the New MCP server dialog from + New", async () => {
+  it("opens the New connector dialog and the skill builder from Add", async () => {
     renderPlugins("/plugins");
     fireEvent.keyDown(screen.getByRole("button", { name: "Add" }), { key: "Enter" });
-    fireEvent.click(await screen.findByRole("menuitem", { name: "MCP server by URL" }));
-    const dialog = await screen.findByRole("dialog", { name: "New MCP server" });
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Connector by URL" }));
+    const dialog = await screen.findByRole("dialog", { name: "New connector" });
     expect(within(dialog).getByRole("textbox", { name: /URL/i })).toBeTruthy();
     fireEvent.keyDown(dialog, { key: "Escape" });
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: "New MCP server" })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "New connector" })).toBeNull());
     expect(where()).toBe("/plugins");
 
     fireEvent.keyDown(screen.getByRole("button", { name: "Add" }), { key: "Enter" });
@@ -254,13 +182,17 @@ describe("the Plugins page", () => {
     expect(screen.getByRole("heading", { level: 1, name: "Plugins" })).toBeTruthy();
   });
 
-  it("reads ?show= and ?view= safely and builds its links", () => {
-    expect(parseFilter(new URLSearchParams("show=installed")).show).toBe("installed");
-    expect(parseFilter(new URLSearchParams("show=nonsense")).show).toBe("all");
-    expect(parseFilter(new URLSearchParams(""), "new").show).toBe("new");
+  it("reads the URL safely and builds its links", () => {
+    const at = (query: string) => new URLSearchParams(query);
+    expect(parseKind(at("kind=skill"))).toBe("skill");
+    expect(parseKind(at("kind=nonsense"))).toBe("connector");
+    expect(parseSection(at("section=dev"))).toBe("dev");
+    // A category belongs to its own tab.
+    expect(parseSection(at("section=developer"))).toBeNull();
+    expect(parseSection(at("kind=skill&section=developer"))).toBe("developer");
     expect(pluginsPath()).toBe("/plugins");
-    expect(pluginsPath("all")).toBe("/plugins?show=all");
-    expect(pluginsPath("installed", "skill")).toBe("/plugins?show=installed&kind=skill");
+    expect(pluginsPath("skill")).toBe("/plugins?kind=skill");
+    expect(pluginsPath("connector", "yours")).toBe("/plugins?section=yours");
     expect(mcpServerPath("r-my tools")).toBe("/plugins/mcp/r-my%20tools");
     expect(parseSkillsView("create")).toBe("create");
     expect(parseSkillsView("catalogue")).toBe("list");
@@ -268,7 +200,7 @@ describe("the Plugins page", () => {
   });
 });
 
-describe("your skills, filtered to Installed", () => {
+describe("your skills", () => {
   const pool: UserSkill[] = [
     {
       name: "weekly-report",
@@ -281,7 +213,7 @@ describe("your skills, filtered to Installed", () => {
     {
       name: "claude-api",
       type: "remote",
-      description: "TRIGGER — read BEFORE you answer. Reference for the Claude API.",
+      description: "Reference for the Claude API.",
       source_path: "",
       category: "dev",
       provenance: {
@@ -293,40 +225,52 @@ describe("your skills, filtered to Installed", () => {
       },
     },
   ];
-
-  it("lists each skill with where it came from, under the Skills kind tab", async () => {
-    renderPlugins("/plugins?show=installed&kind=skill", { mySkills: pool });
-    const list = await screen.findByRole("list", { name: "Your skills" });
-    expect(within(getRow("weekly-report")).getByText("Custom")).toBeTruthy();
-    expect(within(getRow("claude-api")).getByText("anthropics/skills · dev")).toBeTruthy();
-    expect(within(list).getAllByRole("article")).toHaveLength(2);
-    expect(within(screen.getByRole("tab", { name: /^Skills/ })).getByText("2")).toBeTruthy();
+  const inCatalogue = (name: string) => ({
+    sourceId: "anthropic", sourceLabel: "anthropics/skills", skillId: name, name, description: `${name} skill`,
+    category: "dev", section: "developer", licence: null, commit: null, upstreamUrl: null,
   });
 
-  it("opens a skill's page from its row, and its breadcrumb returns to the filtered list", async () => {
-    renderPlugins("/plugins?show=installed&kind=skill", { mySkills: pool });
+  it("are on top of the Skills tab, and never again in Browse", async () => {
+    api.searchCatalogue.mockResolvedValue({
+      results: [inCatalogue("claude-api"), inCatalogue("mcp-builder")], total: 2, limit: 12, offset: 0, remoteEnabled: true,
+    });
+    renderPlugins("/plugins?kind=skill", { mySkills: pool });
+    const yours = await screen.findByRole("region", { name: "Your skills" });
+    expect(within(yours).getAllByRole("article")).toHaveLength(2);
+    expect(within(getRow("weekly-report")).getByText("Turns notes into a weekly report.")).toBeTruthy();
+    const browse = await screen.findByRole("region", { name: "Developer tools" });
+    expect(within(browse).getAllByRole("article").map((row) => row.getAttribute("aria-label"))).toEqual(["mcp-builder"]);
+    expect(within(browse).getByRole("button", { name: "Add mcp-builder" })).toBeTruthy();
+  });
+
+  it("open their page from the row, and the breadcrumb returns to the list they came from", async () => {
+    renderPlugins("/plugins?kind=skill&section=yours", { mySkills: pool });
     fireEvent.click(within(await findRow("claude-api")).getByRole("button", { name: "claude-api" }));
     expect(where()).toBe("/plugins/skill/claude-api");
     expect(await screen.findByRole("heading", { level: 2, name: "claude-api" })).toBeTruthy();
     expect(ws.current.ensureSkillDetail).toHaveBeenCalledWith("claude-api");
     const crumbs = within(screen.getByRole("navigation", { name: "Breadcrumb" }));
     fireEvent.click(crumbs.getByRole("button", { name: "Skills" }));
-    expect(where()).toBe("/plugins?show=installed&kind=skill");
+    expect(where()).toBe("/plugins?kind=skill&section=yours");
   });
 
-  it("offers both ways to fill an empty skill list", async () => {
-    renderPlugins("/plugins?show=installed&kind=skill");
-    expect(await screen.findByText("No skills installed yet")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: /new skill/i }));
-    expect(where()).toBe("/plugins?view=create");
+  it("say so when there are none, over what can be added", async () => {
+    renderPlugins("/plugins?kind=skill");
+    expect(await screen.findByText("None yet. Add one below, or make your own.")).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Browse" })).toBeTruthy();
   });
 
-  it("with no servers added, offers the full list of the same kind", async () => {
-    api.getMcpServers.mockResolvedValue(mcpList({ servers: [] }));
-    renderPlugins("/plugins?show=installed");
-    expect(await screen.findByText("No MCP servers installed yet")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Show all MCP servers" }));
-    expect(where()).toBe("/plugins");
+  it("are found by a search, which says nothing matches only when nothing does", async () => {
+    renderPlugins("/plugins?kind=skill", { mySkills: pool });
+    const search = screen.getByRole("searchbox", { name: "Search plugins" });
+    fireEvent.change(search, { target: { value: "weekly" } });
+    expect(within(await screen.findByRole("region", { name: "Your skills" })).getAllByRole("article")).toHaveLength(1);
+    await waitFor(() => expect(kindTabs().getByRole("tab", { name: /^Skills/ }).textContent).toContain("1"));
+    expect(screen.queryByText("Nothing matches")).toBeNull();
+    fireEvent.change(search, { target: { value: "zzz" } });
+    expect(await screen.findByText("Nothing matches")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Create “zzz” as a skill" }));
+    expect(where()).toContain("view=create");
   });
 });
 
@@ -420,7 +364,7 @@ describe("a skill's page", () => {
     expect(remove).not.toHaveBeenCalled();
     fireEvent.click(within(dialog).getByRole("button", { name: "Remove" }));
     await waitFor(() => expect(remove).toHaveBeenCalledWith("weekly-report"));
-    await waitFor(() => expect(where()).toBe("/plugins"));
+    await waitFor(() => expect(where()).toBe("/plugins?kind=skill"));
   });
 
   it("says when a skill is not there", async () => {
@@ -430,61 +374,62 @@ describe("a skill's page", () => {
   });
 });
 
-describe("your MCP servers, filtered to Installed", () => {
-  const rowOf = (name: string) => findRow(name);
-
-  it("says what each server is for, more only where there is more to say, and opens its page", async () => {
-    api.getMcpServers.mockResolvedValue(
-      mcpList({
-        servers: [tavily({ disabledTools: ["extract"] }), myTools(), server({ id: "github", kind: "catalogue", catalogueId: "github", name: "GitHub", enabled: false })],
-      }),
-    );
-    renderPlugins("/plugins?show=installed");
-    const tavilyRow = await rowOf("Tavily");
-    expect(within(tavilyRow).getByText("1 of 2 tools")).toBeTruthy();
-    // By its URL: no catalogue line, so its address. Every tool on, so no count.
-    expect(within(getRow("My tools")).getByText("tools.example.com")).toBeTruthy();
-    expect(within(getRow("My tools")).queryByText(/of \d+ tools?/)).toBeNull();
-    expect(within(getRow("GitHub")).getByText("Repos, issues and pull requests")).toBeTruthy();
-    expect(within(getRow("GitHub")).getByText("Off")).toBeTruthy();
-    expect(toolSummary([])).toBe("0 tools");
-    expect(toolSummary([{ name: "a" } as never])).toBe("1 tool");
-
-    fireEvent.click(within(tavilyRow).getByRole("button", { name: "Tavily" }));
-    expect(where()).toBe("/plugins/mcp/r-tavily");
-    expect(await screen.findByRole("heading", { level: 2, name: "Tavily" })).toBeTruthy();
-    const crumbs = within(screen.getByRole("navigation", { name: "Breadcrumb" }));
-    fireEvent.click(crumbs.getByRole("button", { name: "MCP servers" }));
-    expect(where()).toBe("/plugins?show=installed");
-  });
-
-  it("puts what needs you first, each with its one action", async () => {
+describe("your connectors", () => {
+  it("say how each is let in, or that it is off, and open its page", async () => {
     api.getMcpServers.mockResolvedValue(
       mcpList({
         servers: [
-          myTools({ health: "changed", pendingToolChange: { added: ["wipe"], removed: [], changed: [] } }),
-          server({ id: "r-key", name: "Keyed", authType: "token", secret: { state: "missing", hint: null, createdAt: null, lastUsedAt: null, usesToday: null } }),
-          server({ id: "r-new", name: "Fresh", health: "unknown" }),
           tavily(),
+          server({ id: "github", kind: "catalogue", catalogueId: "github", name: "GitHub", authType: "token", secret: { ...NO_KEY, state: "saved" } }),
+          server({ id: "weather", kind: "catalogue", catalogueId: "weather", name: "Weather" }),
+          server({ id: "linear", kind: "catalogue", catalogueId: "linear", name: "Linear", enabled: false }),
         ],
       }),
     );
-    renderPlugins("/plugins?show=installed");
-    const needs = await screen.findByRole("region", { name: "Needs you" });
-    expect(within(needs).getByText("3 need you")).toBeTruthy();
-    expect(within(needs).getByRole("button", { name: /My tools.*Review/ })).toBeTruthy();
-    expect(within(needs).getByRole("button", { name: /Keyed.*Add key/ })).toBeTruthy();
-    expect(within(needs).queryByText("Tavily")).toBeNull();
+    renderPlugins("/plugins");
+    expect(within(await findRow("Tavily")).getByText("Added by you · mcp.tavily.com")).toBeTruthy();
+    expect(within(getRow("GitHub")).getByText("Your key")).toBeTruthy();
+    expect(within(getRow("Weather")).getByText("No sign-in needed")).toBeTruthy();
+    expect(within(getRow("Linear")).getByText("Off")).toBeTruthy();
+    expect(toolSummary([])).toBe("0 tools");
+    expect(toolSummary([{ name: "a" } as never])).toBe("1 tool");
 
-    api.testMcpServer.mockResolvedValue({ ok: true, errorCode: null, transport: "streamable_http", tools: [], latencyMs: 80, authHint: null });
-    fireEvent.click(within(needs).getByRole("button", { name: /Fresh.*Test/ }));
-    await waitFor(() => expect(api.testMcpServer).toHaveBeenCalledWith("u1", "r-new"));
-
-    fireEvent.click(within(needs).getByRole("button", { name: /My tools.*Review/ }));
-    expect(where()).toBe("/plugins/mcp/r-my-tools");
+    fireEvent.click(within(getRow("Tavily")).getByRole("button", { name: "Tavily" }));
+    expect(where()).toBe("/plugins/mcp/r-tavily");
+    expect(await screen.findByRole("heading", { level: 2, name: "Tavily" })).toBeTruthy();
+    const crumbs = within(screen.getByRole("navigation", { name: "Breadcrumb" }));
+    fireEvent.click(crumbs.getByRole("button", { name: "Connectors" }));
+    expect(where()).toBe("/plugins");
   });
 
-  it("classifies what a server needs from you", () => {
+  it("put what needs you first, each with the button that settles it", async () => {
+    api.getMcpServers.mockResolvedValue(
+      mcpList({
+        servers: [
+          tavily(),
+          myTools({ health: "changed", pendingToolChange: { added: ["wipe"], removed: [], changed: [] } }),
+          server({ id: "r-key", name: "Keyed", authType: "token", secret: NO_KEY }),
+          server({ id: "r-new", name: "Fresh", health: "unknown" }),
+        ],
+      }),
+    );
+    renderPlugins("/plugins");
+    const yours = await screen.findByRole("region", { name: "Your connectors" });
+    expect(within(yours).getAllByRole("article").map((row) => row.getAttribute("aria-label"))).toEqual(["My tools", "Keyed", "Fresh", "Tavily"]);
+    expect(within(kindTabs().getByRole("tab", { name: /^Connectors/ })).getByRole("img", { name: "3 need you" })).toBeTruthy();
+    expect(within(getRow("Keyed")).getByRole("button", { name: "Add key: Keyed" })).toBeTruthy();
+
+    api.testMcpServer.mockResolvedValue({ ok: true, errorCode: null, transport: "streamable_http", tools: [], latencyMs: 80, authHint: null });
+    fireEvent.click(within(getRow("Fresh")).getByRole("button", { name: "Test: Fresh" }));
+    await waitFor(() => expect(api.testMcpServer).toHaveBeenCalledWith("u1", "r-new"));
+
+    // A tool change is read before it is accepted: its button only opens the page.
+    fireEvent.click(within(getRow("My tools")).getByRole("button", { name: "Review: My tools" }));
+    expect(where()).toBe("/plugins/mcp/r-my-tools");
+    expect(api.updateMcpServer).not.toHaveBeenCalled();
+  });
+
+  it("classify what a connector needs from you", () => {
     expect(serverAttention(tavily())).toBeNull();
     expect(serverAttention(myTools({ health: "changed" }))).toBe("review");
     expect(serverAttention(notion())).toBe("sign_in");
@@ -502,20 +447,20 @@ describe("your MCP servers, filtered to Installed", () => {
     let fail!: (error: Error) => void;
     api.updateMcpServer.mockReturnValue(new Promise((_, reject) => (fail = reject)));
     renderPlugins("/plugins/mcp/r-my-tools");
-    const toggle = await screen.findByRole("switch", { name: "My tools on for agents" });
+    const toggle = await screen.findByRole("switch", { name: "My tools on in your chats" });
     expect(toggle).toHaveAttribute("aria-checked", "true");
     fireEvent.click(toggle);
     await waitFor(() =>
       expect(api.updateMcpServer).toHaveBeenCalledWith("u1", "r-my-tools", { enabled: false }),
     );
     // Optimistic: off while the write runs, and no second write meanwhile.
-    const off = screen.getByRole("switch", { name: "My tools on for agents" });
+    const off = screen.getByRole("switch", { name: "My tools on in your chats" });
     await waitFor(() => expect(off).toHaveAttribute("aria-checked", "false"));
     expect(off).toBeDisabled();
 
     await act(async () => fail(new Error("bridge down")));
     await waitFor(() =>
-      expect(screen.getByRole("switch", { name: "My tools on for agents" })).toHaveAttribute("aria-checked", "true"),
+      expect(screen.getByRole("switch", { name: "My tools on in your chats" })).toHaveAttribute("aria-checked", "true"),
     );
     expect(toast).toHaveBeenCalledWith(
       expect.objectContaining({ title: "Could not turn My tools off", variant: "destructive" }),
@@ -525,16 +470,16 @@ describe("your MCP servers, filtered to Installed", () => {
   it("keeps the saved switch state from the bridge's answer", async () => {
     api.updateMcpServer.mockResolvedValue(myTools({ enabled: false }));
     renderPlugins("/plugins/mcp/r-my-tools");
-    fireEvent.click(await screen.findByRole("switch", { name: "My tools on for agents" }));
-    const off = screen.getByRole("switch", { name: "My tools on for agents" });
+    fireEvent.click(await screen.findByRole("switch", { name: "My tools on in your chats" }));
+    const off = screen.getByRole("switch", { name: "My tools on in your chats" });
     await waitFor(() => expect(off).not.toBeDisabled());
     expect(off).toHaveAttribute("aria-checked", "false");
   });
 
   it("says when the list can't load, and tries again", async () => {
     api.getMcpServers.mockRejectedValue(new Error("boom"));
-    renderPlugins("/plugins?show=installed");
-    expect(await screen.findByText("Couldn't load the MCP servers.")).toBeTruthy();
+    renderPlugins("/plugins");
+    expect(await screen.findByText("Couldn't load the connectors.")).toBeTruthy();
     expect(screen.queryByText("boom")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /try again/i }));
     await waitFor(() => expect(api.getMcpServers).toHaveBeenCalledTimes(2));
@@ -580,12 +525,12 @@ describe("your MCP servers, filtered to Installed", () => {
   });
 });
 
-describe("an MCP server's page", () => {
-  it("tests a server from its header and says what it found", async () => {
+describe("a connector's page", () => {
+  it("tests a connector from its menu and says what it found", async () => {
     api.testMcpServer.mockResolvedValue({ ok: true, errorCode: null, transport: "streamable_http", tools: [], latencyMs: 80, authHint: null });
     renderPlugins("/plugins/mcp/r-my-tools");
-    fireEvent.click(await screen.findByRole("button", { name: "Test connection" }));
-    expect(within(screen.getByRole("navigation", { name: "Breadcrumb" })).getByRole("button", { name: "MCP servers" })).toBeTruthy();
+    fireEvent.click(within(await openMenu("My tools")).getByRole("menuitem", { name: "Test connection" }));
+    expect(within(screen.getByRole("navigation", { name: "Breadcrumb" })).getByRole("button", { name: "Connectors" })).toBeTruthy();
     await waitFor(() => expect(api.testMcpServer).toHaveBeenCalledWith("u1", "r-my-tools"));
     await waitFor(() =>
       expect(toast).toHaveBeenCalledWith(
@@ -607,8 +552,9 @@ describe("an MCP server's page", () => {
       myTools({ disabledTools: body.disabledTools }),
     );
     renderPlugins("/plugins/mcp/r-my-tools");
-    const tools = await screen.findByRole("list", { name: "My tools tools" });
-    expect(within(tools).getByText("Changes data")).toBeTruthy();
+    const tools = await screen.findByRole("group", { name: "My tools tools" });
+    // What changes something is apart from what only reads.
+    expect(within(within(tools).getByRole("region", { name: "Changes" })).getByRole("switch", { name: "delete_all on for agents" })).toBeTruthy();
     fireEvent.click(within(tools).getByRole("switch", { name: "delete_all on for agents" }));
     await waitFor(() =>
       expect(within(tools).getByRole("switch", { name: "delete_all on for agents" })).toHaveAttribute("aria-checked", "false"),
@@ -616,13 +562,13 @@ describe("an MCP server's page", () => {
     await waitFor(() =>
       expect(api.updateMcpServer).toHaveBeenCalledWith("u1", "r-my-tools", { disabledTools: ["delete_all"] }),
     );
-    expect(await screen.findByText("1 of 2 on")).toBeTruthy();
+    expect(await screen.findByText(/1 tool is switched off/)).toBeTruthy();
   });
 
   it("puts a tool back when its write fails", async () => {
     api.updateMcpServer.mockRejectedValue(new Error("nope"));
     renderPlugins("/plugins/mcp/r-my-tools");
-    const tools = await screen.findByRole("list", { name: "My tools tools" });
+    const tools = await screen.findByRole("group", { name: "My tools tools" });
     fireEvent.click(within(tools).getByRole("switch", { name: "lookup on for agents" }));
     await waitFor(() =>
       expect(toast).toHaveBeenCalledWith(expect.objectContaining({ title: "Could not change My tools's tools" })),
@@ -645,8 +591,8 @@ describe("an MCP server's page", () => {
     renderPlugins("/plugins/mcp/r-my-tools");
     const banner = await screen.findByRole("region", { name: "Tools changed" });
     expect(within(banner).getByText("wipe")).toBeTruthy();
-    expect(screen.getByText("On hold")).toBeTruthy();
-    expect(screen.getByRole("switch", { name: "lookup on for agents" })).toBeDisabled();
+    expect(screen.getByText("On hold until you review the change above.")).toBeTruthy();
+    expect(screen.queryByRole("switch", { name: "lookup on for agents" })).toBeNull();
     fireEvent.click(within(banner).getByRole("button", { name: "Accept" }));
     await waitFor(() =>
       expect(api.updateMcpServer).toHaveBeenCalledWith("u1", "r-my-tools", { acceptToolChange: true }),
@@ -654,7 +600,7 @@ describe("an MCP server's page", () => {
     await waitFor(() => expect(screen.queryByRole("region", { name: "Tools changed" })).toBeNull());
   });
 
-  it("asks before removing a server, then leaves its page", async () => {
+  it("asks before removing one, then leaves its page", async () => {
     api.getMcpServers.mockResolvedValue(mcpList({ secretsWindow: true }));
     api.deleteMcpServer.mockImplementation(async () => {
       const list = mcpList({ secretsWindow: true });
@@ -673,7 +619,7 @@ describe("an MCP server's page", () => {
     expect(toast).toHaveBeenCalledWith(expect.objectContaining({ title: "My tools removed" }));
   });
 
-  it("shows a catalogue server not added yet with its Add, and the tools it lists", async () => {
+  it("shows one not added yet with its Add, and the tools it lists", async () => {
     api.getMcpServers.mockResolvedValue(
       mcpList({
         catalogue: [
@@ -687,61 +633,43 @@ describe("an MCP server's page", () => {
     renderPlugins("/plugins/mcp/weather");
     expect(await screen.findByRole("heading", { level: 2, name: "Weather" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Add" })).toBeTruthy();
-    expect(within(screen.getByRole("navigation", { name: "Breadcrumb" })).getByRole("button", { name: "MCP servers" })).toBeTruthy();
-    const tools = screen.getByRole("list", { name: "Weather tools" });
+    expect(within(screen.getByRole("navigation", { name: "Breadcrumb" })).getByRole("button", { name: "Connectors" })).toBeTruthy();
+    const tools = screen.getByRole("group", { name: "Weather tools" });
     expect(within(tools).getByText("forecast")).toBeTruthy();
     // Not added: no switch to turn a tool off yet.
     expect(within(tools).queryByRole("switch")).toBeNull();
   });
 
-  it("says when a page's server is gone", async () => {
+  it("says when a page's connector is gone", async () => {
     renderPlugins("/plugins/mcp/nope");
-    expect(await screen.findByText("This server isn't here")).toBeTruthy();
+    expect(await screen.findByText("This connector isn't here")).toBeTruthy();
     fireEvent.click(screen.getAllByRole("button", { name: "Back to Plugins" }).at(-1) as HTMLElement);
     expect(where()).toBe("/plugins");
   });
 });
 
-describe("the full list", () => {
-  it("leads the Skills tab with the skills you made, unless a search leaves them out", async () => {
-    const made = { name: "weekly-report", type: "custom", description: "Notes into a report.", source_path: "", category: "", provenance: null } as UserSkill;
-    renderPlugins("/plugins?kind=skill", { mySkills: [made, { ...made, name: "pdf", type: "remote" }] });
-    const own = await screen.findByRole("region", { name: "Added by you" });
-    expect(within(own).getAllByRole("article")).toHaveLength(1);
-    fireEvent.change(screen.getByRole("searchbox", { name: "Search plugins" }), { target: { value: "weekly" } });
-    // It matched here, so the empty catalogue search shows no "Nothing matches".
-    expect(within(screen.getByRole("region", { name: "Added by you" })).getByText("weekly-report")).toBeTruthy();
-    await waitFor(() => expect(screen.queryByRole("heading", { name: /^Results for/ })).toBeNull());
-    expect(screen.queryByText("Nothing matches")).toBeNull();
-    expect(kindTabs().getByRole("tab", { name: /^Skills/ }).textContent).toContain("1");
-    fireEvent.change(screen.getByRole("searchbox", { name: "Search plugins" }), { target: { value: "zzz" } });
-    expect(await screen.findByText("Nothing matches")).toBeTruthy();
-  });
-
-  it("opens a catalogue row's page, and comes back to the list", async () => {
+describe("Browse", () => {
+  it("opens a connector's page from its row, and comes back to the list", async () => {
     renderPlugins("/plugins");
-    const card = await findRow("GitHub");
-    fireEvent.click(within(card).getByRole("button", { name: "GitHub" }));
+    const row = await findRow("GitHub");
+    fireEvent.click(within(row).getByRole("button", { name: "GitHub" }));
     expect(where()).toBe("/plugins/mcp/github");
     expect(await screen.findByRole("heading", { level: 2, name: "GitHub" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Back to Plugins" }));
     expect(where()).toBe("/plugins");
   });
 
-  it("keeps the search and the section in the URL, and offers ways out when nothing matches", async () => {
+  it("keeps the search in the URL, and offers ways out when nothing matches", async () => {
     renderPlugins("/plugins");
     await findRow("GitHub");
     fireEvent.change(screen.getByRole("searchbox", { name: "Search plugins" }), { target: { value: "zzz" } });
     await waitFor(() => expect(where()).toBe("/plugins?q=zzz"));
     expect(await screen.findByText("Nothing matches")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Add a server by URL" })).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Clear all" }));
+    expect(screen.getByRole("button", { name: "Add your own by URL" })).toBeTruthy();
+    // The field has a clear button of its own; this is the one under the message.
+    fireEvent.click(screen.getAllByRole("button", { name: "Clear search" }).at(-1)!);
     await waitFor(() => expect(where()).toBe("/plugins"));
-
-    fireEvent.click(screen.getByRole("button", { name: "Developer tools" }));
-    await waitFor(() => expect(where()).toBe("/plugins?section=dev"));
-    expect(getRow("Weather")).toBeTruthy();
-    expect(screen.queryByRole("region", { name: "Added by you" })).toBeNull();
+    expect(getRow("GitHub")).toBeTruthy();
   });
 });
 
@@ -811,14 +739,14 @@ describe("an agent's Skills tab", () => {
             toggleSkill: vi.fn(async () => {}),
             isToggling: () => false,
           }}
-          pluginsHref={pluginsPath("all", "skill")}
+          pluginsHref={pluginsPath("skill")}
         />
       </MemoryRouter>,
     );
     expect(screen.getByText("No skills installed yet")).toBeTruthy();
     expect(screen.getByRole("link", { name: /browse skills in plugins/i })).toHaveAttribute(
       "href",
-      "/plugins?show=all&kind=skill",
+      "/plugins?kind=skill",
     );
   });
 
@@ -844,7 +772,7 @@ describe("the Tools tab and Plugins", () => {
     ...over,
   });
 
-  it("says a server the agent lists is not in your Plugins, and links to install more", () => {
+  it("says a connector the agent lists is not in your Plugins, and links to install more", () => {
     render(
       <TooltipProvider>
         <MemoryRouter>
@@ -854,18 +782,15 @@ describe("the Tools tab and Plugins", () => {
               tool({ key: "tavily/search" }),
             ]}
             onToggle={vi.fn()}
-            pluginsHref={pluginsPath("installed")}
+            pluginsHref={pluginsPath()}
           />
         </MemoryRouter>
       </TooltipProvider>,
     );
-    // Each server is its own card; only the one the agent lists without your Plugins says so.
+    // Each connector is its own card; only the one the agent lists without your Plugins says so.
     expect(screen.getByText("1 of 1 on · not in your Plugins, this agent lists it")).toBeTruthy();
     expect(screen.getByText("1 of 1 on")).toBeTruthy();
-    expect(screen.getAllByRole("link", { name: "Plugins" })[0]).toHaveAttribute(
-      "href",
-      "/plugins?show=installed",
-    );
+    expect(screen.getAllByRole("link", { name: "Plugins" })[0]).toHaveAttribute("href", "/plugins");
   });
 
   it("reads serverInstalled from the bridge, and null from an older one", () => {
@@ -884,11 +809,11 @@ describe("old Settings tab ids", () => {
       expect(ids).not.toContain(id);
       expect(resolveSettingsTab(id)).toBe("general");
     }
-    expect(pluginsShowForSettingsTab("skills")).toBe("installed");
-    expect(pluginsShowForSettingsTab("mcp")).toBe("installed");
-    expect(pluginsShowForSettingsTab("plugins")).toBe("all");
-    expect(pluginsShowForSettingsTab("usage")).toBeNull();
-    expect(pluginsShowForSettingsTab("constructor")).toBeNull();
+    expect(pluginsKindForSettingsTab("skills")).toBe("skill");
+    expect(pluginsKindForSettingsTab("mcp")).toBe("connector");
+    expect(pluginsKindForSettingsTab("plugins")).toBe("connector");
+    expect(pluginsKindForSettingsTab("usage")).toBeNull();
+    expect(pluginsKindForSettingsTab("constructor")).toBeNull();
   });
 
   it("open the Plugins page instead of the panel", () => {
@@ -900,7 +825,7 @@ describe("old Settings tab ids", () => {
     act(() => result.current.openProfilePanel("skills"));
     act(() => result.current.openProfilePanel("mcp"));
     act(() => result.current.openProfilePanel("plugins"));
-    expect(openPluginsPage.mock.calls).toEqual([["installed"], ["installed"], ["all"]]);
+    expect(openPluginsPage.mock.calls).toEqual([["skill"], ["connector"], ["connector"]]);
     expect(setActiveProfileTab).not.toHaveBeenCalled();
     expect(result.current.showUserProfile).toBe(false);
 

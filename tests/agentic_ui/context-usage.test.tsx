@@ -149,15 +149,15 @@ describe("ContextMeter", () => {
     fireEvent.click(screen.getByRole("button", { name: "Context window: 14.7% used" }));
     expect(screen.getByRole("dialog").textContent).toContain("Omni · gpt-5");
     // Every share is of the whole window (272K), so they add up to the gauge's 14.7%.
-    expect(screen.getByRole("img", { name: /Agent instructions 1\.5%, MCP tools 5\.9%, Your messages 7\.4%/ })).toBeTruthy();
+    expect(screen.getByRole("img", { name: /Agent instructions 1\.5%, Connector tools 5\.9%, Your messages 7\.4%/ })).toBeTruthy();
     // The groups are tiles, System open first; another tile swaps the list.
     const panel = screen.getByTestId("context-breakdown");
     const system = screen.getByRole("button", { name: /System/ });
     expect(system.getAttribute("aria-pressed")).toBe("true");
     expect(screen.getByRole("list", { name: "System" }).textContent).toContain("Agent instructions");
-    expect(panel.textContent).not.toContain("MCP tools");
+    expect(panel.textContent).not.toContain("Connector tools");
     fireEvent.click(screen.getByRole("button", { name: /Tools/ }));
-    expect(screen.getByRole("list", { name: "Tools" }).textContent).toContain("MCP tools");
+    expect(screen.getByRole("list", { name: "Tools" }).textContent).toContain("Connector tools");
     expect(system.getAttribute("aria-pressed")).toBe("false");
   });
 

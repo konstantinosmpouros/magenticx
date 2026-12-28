@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 /**
  * One server, one row: the add dialog on the bridge's `409
  * mcp_server_duplicate` (a clear "you already have it" step, with "Replace
- * with the catalogue version" for a server added by URL at a catalogue
+ * with the catalogue version" for one added by URL at a catalogue
  * entry's address), and catalogue rows marked "added by URL" whose page
  * offers the catalogue version.
  */
@@ -132,11 +132,11 @@ describe("a server the user already has", () => {
     }));
     renderAt("/plugins", mcpList({ secretsWindow: true }));
     fireEvent.keyDown(await screen.findByRole("button", { name: "Add" }), { key: "Enter" });
-    fireEvent.click(await screen.findByRole("menuitem", { name: "MCP server by URL" }));
-    const form = await screen.findByRole("dialog", { name: "New MCP server" });
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Connector by URL" }));
+    const form = await screen.findByRole("dialog", { name: "New connector" });
     fireEvent.change(within(form).getByLabelText("URL"), { target: { value: "https://mcp.notion.com/mcp" } });
     fireEvent.blur(within(form).getByLabelText("URL"));
-    const add = within(form).getByRole("button", { name: "Add server" });
+    const add = within(form).getByRole("button", { name: "Add connector" });
     await waitFor(() => expect(add).not.toBeDisabled());
     fireEvent.click(add);
     const dialog = await screen.findByRole("dialog", { name: "Already added" });
@@ -146,19 +146,23 @@ describe("a server the user already has", () => {
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Already added" })).toBeNull());
   });
 
-  it("marks a catalogue card added by URL, whose page offers the catalogue version", async () => {
+  it("offers the catalogue version on the page of one added by the URL of a connector we list", async () => {
+    const own = server({ id: "r-weather", name: "Weather", url: "https://mcp.weather.com/mcp" });
     const list = mcpList({
       secretsWindow: true,
+      servers: [own],
       catalogue: [catalogueEntry({
         id: "weather", name: "Weather", authType: "none", added: true, addedByUrl: true, addedServerId: "r-weather",
       })],
     });
     renderAt("/plugins", list);
-    const card = await findRow("Weather");
-    expect(within(card).getByTitle("Weather added by URL").textContent).toBe("Installed");
-    expect(within(card).queryByRole("button", { name: "Add Weather" })).toBeNull();
-    fireEvent.click(within(card).getByRole("button", { name: "Weather" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Use the catalogue version" }));
+    // The user has it: once, on top, and nothing in Browse adds it a second time.
+    const row = await findRow("Weather");
+    expect(screen.getAllByRole("article", { name: "Weather" })).toHaveLength(1);
+    expect(screen.queryByRole("button", { name: "Add Weather" })).toBeNull();
+    fireEvent.click(within(row).getByRole("button", { name: "Weather" }));
+    fireEvent.keyDown(await screen.findByRole("button", { name: "More for Weather" }), { key: "Enter" });
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Use the catalogue version" }));
     const step = await screen.findByRole("dialog", { name: "Already added" });
     api.addMcpServer.mockResolvedValueOnce(server({ id: "weather", kind: "catalogue", catalogueId: "weather", name: "Weather" }));
     fireEvent.click(within(step).getByRole("button", { name: "Replace with the catalogue version" }));

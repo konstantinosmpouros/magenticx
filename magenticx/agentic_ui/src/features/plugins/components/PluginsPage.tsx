@@ -4,66 +4,47 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Search } from "lucide-react";
 
 import { ConfirmDialog } from "@/shared/ui/confirm-dialog";
+import { ResponsiveModal } from "@/shared/ui/responsive-modal";
 import { InfoCard } from "@/shared/ui/surfaces";
 import { ScrollArea } from "@/shared/ui/scroll-area";
 import { SidebarTrigger } from "@/shared/ui/sidebar";
 import { StepUpNotice } from "@/shared/ui/step-up-notice";
 import { useIsMobile } from "@/shared/hooks/use-mobile";
+import { usePlatformSkills } from "@/shared/hooks/usePlatformSkills";
 import { PRODUCT_NAME } from "@/shared/lib/consts/languages";
-import { isConnector, isConnectorEntry } from "@/shared/lib/connectors";
+import { signsInWithAccount } from "@/shared/lib/connectors";
 import { cn } from "@/shared/lib/utils";
-import type {
-  Agent,
-  AgentSkillAssignments,
-  CustomSkillCreatePayload,
-  McpServer,
-  SkillsSubView,
-  UserSkill,
-  UserSkillDetail,
-} from "@/shared/lib/types";
+import type { Agent, AgentSkillAssignments, McpServer, SkillsSubView } from "@/shared/lib/types";
 import { useBrowseState } from "@/features/plugins/hooks/useBrowseState";
 import { usePluginsMcp, type McpDialog } from "@/features/plugins/hooks/usePluginsMcp";
 import { useSkillPage } from "@/features/plugins/hooks/useSkillPage";
-import { filterCounts } from "@/features/plugins/lib/browse";
 import { serverPageModel } from "@/features/plugins/lib/serverPage";
-import BrowseView from "./BrowseView";
-import InstalledView, { type InstalledSkills } from "./InstalledView";
+import type { SkillLibrary } from "@/features/plugins/lib/skillLibrary";
 import ConnectorPage from "./ConnectorPage";
-import McpServerPage from "./McpServerPage";
+import { PluginsList } from "./PluginsList";
 import SkillPage from "./SkillPage";
-import { FilterControl } from "./browse_parts/FilterControl";
 import { ConnectDialog } from "./mcp_parts/ConnectDialog";
 import { ConnectKeyModal } from "./mcp_parts/ConnectKeyModal";
+import { McpJsonPanel } from "./mcp_parts/McpJsonPanel";
 import { McpServerDialog, type McpServerDialogMode } from "./mcp_parts/McpServerDialog";
 import { AddMenu } from "./plugins_parts/AddMenu";
 import { PluginsBreadcrumb } from "./plugins_parts/PluginsBreadcrumb";
 import { SearchField } from "./plugins_parts/SearchField";
 import SkillBuilder from "./skills_parts/SkillBuilder";
 
-/** The shell's skill library and its writes, as the page needs them. */
-export type PluginsSkills = InstalledSkills & {
-  details?: Record<string, UserSkillDetail>;
-  onLoadDetail?: (skillName: string) => Promise<void>;
-  onRemove?: (skillName: string) => Promise<void>;
-  /** Resolves true when the skill landed in the list. */
-  onAddRemoteSkillToPool?: (sourceId: string, skillId: string) => Promise<boolean>;
-  onCreateCustomSkill?: (payload: CustomSkillCreatePayload) => Promise<UserSkill | null>;
-  /** Re-read the list from the server (an agent may have written to it). */
-  onRefreshMySkills: () => Promise<void>;
-};
-
 const NO_DIALOG: McpServerDialogMode = { kind: "new" };
 
+/** The file's name, the same in every language. */
+const MCP_JSON = "mcp.json";
+
 /**
- * The Plugins page (`/plugins`, plans 39 and 51, v4 layout): one catalogue of
- * what agents can use and the user's library of it. One header line — the
- * title, the search ("Search plugins"; behind an icon on a phone), the Filter
- * and "Add ▾" (an MCP server by its URL, or a new skill) — then one row of
- * kind tabs over the list. What is installed is marked in the list, and the
- * filter's Installed shows only that. Inner pages replace them with a
- * breadcrumb: an MCP server's page, a skill's page and the skill builder. The
- * MCP dialogs and the remove confirmation live here, so every view opens the
- * same ones.
+ * The Plugins page (`/plugins`, plans 39, 51 and 58): what the user's agents
+ * can use, and more to add. One header line — the title, the search ("Search
+ * plugins"; behind an icon on a phone) and "Add ▾" — then two tabs, Connectors
+ * and Skills, each with what the user has on top and Browse under it. Inner
+ * pages replace them with a breadcrumb: a connector's page, a skill's page and
+ * the skill builder. The connector dialogs and the remove confirmation live
+ * here, so every view opens the same ones.
  */
 export default function PluginsPage({
   view,
@@ -81,7 +62,7 @@ export default function PluginsPage({
 }: {
   /** The skill builder, or none. */
   view: SkillsSubView;
-  /** The MCP server page open, if any. */
+  /** The connector page open, if any. */
   serverId: string | null;
   /** The skill page open, if any, and the catalogue source of one not added. */
   skillId: string | null;
@@ -93,7 +74,7 @@ export default function PluginsPage({
   /** Leave an inner page. */
   onBack: () => void;
   userId: string | null;
-  skills: PluginsSkills;
+  skills: SkillLibrary;
   /** The agents that take skills (deep agents), for a skill page's switches. */
   agents: readonly Agent[];
   assignments: AgentSkillAssignments;
@@ -104,7 +85,10 @@ export default function PluginsPage({
   const pmcp = usePluginsMcp(userId);
   const { mcp, oauth } = pmcp;
   const [builderName, setBuilderName] = useState("");
-  const { query, setQuery, filter, setFilter, kind } = useBrowseState();
+  const [jsonOpen, setJsonOpen] = useState(false);
+  const browse = useBrowseState();
+  const { query, setQuery, kind, section } = browse;
+  const platform = usePlatformSkills();
   const [searchOpen, setSearchOpen] = useState(Boolean(query));
   const skillPage = useSkillPage({
     skillId: skillId ?? "",
@@ -113,6 +97,7 @@ export default function PluginsPage({
     loadingMySkills: skills.loading,
     details: skills.details,
     onLoadDetail: skillId ? skills.onLoadDetail : undefined,
+    platform,
   });
 
   // The list may have changed since the last visit (an agent's `create_skill`
@@ -124,18 +109,12 @@ export default function PluginsPage({
 
   const servers = useMemo(() => mcp.data?.servers ?? [], [mcp.data]);
   const serverModel = serverId && mcp.data ? serverPageModel(serverId, servers, mcp.data.catalogue) : null;
-  const connectorPage = Boolean(serverModel?.entry && isConnectorEntry(serverModel.entry));
-  const innerName = serverId ? (serverModel?.name ?? serverId) : (skillPage.model?.name ?? skillId ?? "");
-  const counts = useMemo(
-    () => filterCounts({ kind, catalogue: mcp.data?.catalogue ?? [], servers, mySkills: skills.mySkills, query, filter }),
-    [kind, mcp.data, servers, skills.mySkills, query, filter],
-  );
-
-  // Another kind, or another part of it, is another list: it starts from its top.
+  const innerName = serverId ? (serverModel?.name ?? serverId) : (skillPage.model?.title ?? skillId ?? "");
+  // Another tab, or a list opened whole, is another list: it starts from its top.
   const viewportRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (viewportRef.current) viewportRef.current.scrollTop = 0;
-  }, [kind, filter.show]);
+  }, [kind, section]);
 
   useEffect(() => {
     const previous = document.title;
@@ -195,8 +174,8 @@ export default function PluginsPage({
           />
           {inner ? (
             <PluginsBreadcrumb
-              from={inner === "builder" ? null : t(serverId ? (connectorPage ? "kinds.connector" : "kinds.mcp") : "kinds.skill")}
-              current={inner === "builder" ? t("installed.newSkill") : innerName}
+              from={inner === "builder" ? null : t(serverId ? "kinds.connector" : "kinds.skill")}
+              current={inner === "builder" ? t("add.newSkill") : innerName}
               onBack={onBack}
             />
           ) : (
@@ -220,8 +199,11 @@ export default function PluginsPage({
               ) : (
                 <SearchField value={query} onChange={setQuery} className="w-64 lg:w-72" />
               )}
-              <FilterControl filter={filter} onChange={setFilter} counts={counts} needs={kind !== "connector"} compact={compact} />
-              <AddMenu onNewServer={() => pmcp.setDialog({ kind: "new" })} onNewSkill={() => openBuilder()} />
+              <AddMenu
+                onNewConnector={() => pmcp.setDialog({ kind: "new" })}
+                onNewSkill={() => openBuilder()}
+                onEditJson={() => setJsonOpen(true)}
+              />
             </>
           )}
         </div>
@@ -245,10 +227,8 @@ export default function PluginsPage({
             {oauth.stepUpPending ? <StepUpNotice onCancel={oauth.cancel} className="mb-5" /> : null}
             <AnimatePresence mode="wait" initial={false}>
               <motion.div key={viewKey} {...fade}>
-                {inner === "server" && serverModel && connectorPage ? (
-                  <ConnectorPage model={serverModel} pmcp={pmcp} />
-                ) : inner === "server" && serverId ? (
-                  <McpServerPage serverId={serverId} pmcp={pmcp} onBack={onBack} />
+                {inner === "server" && serverId ? (
+                  <ConnectorPage serverId={serverId} pmcp={pmcp} onBack={onBack} />
                 ) : inner === "skill" ? (
                   <SkillPage
                     page={skillPage}
@@ -268,29 +248,16 @@ export default function PluginsPage({
                       prefersReducedMotion={reduceMotion}
                     />
                   </InfoCard>
-                ) : filter.show === "installed" ? (
-                  <InstalledView
-                    pmcp={pmcp}
-                    compact={compact}
-                    skills={skills}
-                    onOpenServer={onOpenServer}
-                    onOpenSkill={(name) => onOpenSkill(name)}
-                    onNewSkill={() => openBuilder()}
-                  />
                 ) : (
-                  <BrowseView
+                  <PluginsList
+                    browse={browse}
                     pmcp={pmcp}
+                    library={skills}
+                    platform={platform}
                     compact={compact}
-                    mySkills={skills.mySkills}
-                    onAddSkill={skills.onAddRemoteSkillToPool}
-                    onOpenServer={onOpenServer}
-                    onOpenSkill={(skill) =>
-                      skills.mySkills.some((mine) => mine.name === skill.skillId)
-                        ? onOpenSkill(skill.skillId)
-                        : onOpenSkill(skill.skillId, skill.sourceId)
-                    }
-                    onOpenMySkill={(name) => onOpenSkill(name)}
-                    onNewServer={() => pmcp.setDialog({ kind: "new" })}
+                    onOpenConnector={onOpenServer}
+                    onOpenSkill={onOpenSkill}
+                    onAddConnector={() => pmcp.setDialog({ kind: "new" })}
                     onCreateSkill={openBuilder}
                   />
                 )}
@@ -299,6 +266,24 @@ export default function PluginsPage({
           </div>
         </div>
       </ScrollArea>
+
+      <ResponsiveModal
+        open={jsonOpen}
+        onOpenChange={setJsonOpen}
+        compact={compact}
+        wide
+        title={MCP_JSON}
+        description={t("json.description")}
+      >
+        <div
+          className={cn(
+            "min-h-0 flex-1 overflow-y-auto",
+            compact ? "px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-2" : "px-5 pb-5 pt-1",
+          )}
+        >
+          <McpJsonPanel userId={userId} secretsWindow={pmcp.secretsWindow} />
+        </div>
+      </ResponsiveModal>
 
       <McpServerDialog
         open={pmcp.dialog !== null && pmcp.dialog.kind !== "key" && pmcp.dialog.kind !== "connect"}
@@ -348,20 +333,20 @@ export default function PluginsPage({
         onOpenChange={(open) => (open ? undefined : pmcp.setRemoving(null))}
         title={
           removing
-            ? t(isConnector(removing) ? "connectors.disconnectTitle" : "remove.titleNamed", { name: removing.name })
+            ? t(signsInWithAccount(removing) ? "connectors.disconnectTitle" : "remove.titleNamed", { name: removing.name })
             : t("remove.title")
         }
-        confirmLabel={removing && isConnector(removing) ? t("connectors.disconnect") : t("common:actions.remove")}
+        confirmLabel={removing && signsInWithAccount(removing) ? t("connectors.disconnect") : t("common:actions.remove")}
         description={
           <>
-            {removing && isConnector(removing) ? t("connectors.disconnectBody", { name: removing.name }) : t("remove.body")}
+            {removing && signsInWithAccount(removing) ? t("connectors.disconnectBody", { name: removing.name }) : t("remove.body")}
             {mcp.stepUp.pending ? <StepUpNotice onCancel={mcp.stepUp.cancel} className="mt-3" /> : null}
           </>
         }
         onConfirm={async () => {
           if (!removing) return;
           const gone = await mcp.remove(removing);
-          // A server added by URL has no page left; a catalogue one shows its Add again.
+          // One added by its URL has no page left; one we list shows its Connect again.
           if (gone && serverId && removing.kind === "remote") onBack();
         }}
       />

@@ -21,7 +21,7 @@ icon: book-a
 | **Canvas** | The page beside the chat for writing a document together with the agent. See [Canvas](/docs/guide/canvas). |
 | **Command** | A ready-made request that begins with **/**. See [Commands](/docs/reference/commands). |
 | **Compacting** | Summarizing older messages, so that a long conversation fits. See [Long conversations](/docs/guide/long-conversations). |
-| **Connector** | A service where you have an account, and where your agents can work as you. See [Connectors](/docs/guide/connectors). |
+| **Connector** | A service whose tools your agents can use. See [Connectors](/docs/guide/connectors). |
 | **Context window** | How much a model can read at once. |
 | **Cron expression** | A short rule for a time, in five fields: minute, hour, day, month, weekday. |
 | **Custom agent** | An agent that you made. |
@@ -31,8 +31,7 @@ icon: book-a
 | **Fork** | A new conversation that starts as a copy of another, up to one answer. |
 | **Helper** | Another word for sub-agent. |
 | **Key** | A password for programs, which you get from a provider. |
-| **MCP** | Model Context Protocol, a common way to offer tools to AI agents. |
-| **MCP server** | A program that offers tools in that way. See [MCP servers](/docs/guide/mcp-servers). |
+| **MCP** | Model Context Protocol, a common way to offer tools to AI agents. A service that speaks it can be added as a [connector](/docs/guide/connectors). |
 | **Memory** | Facts about you that an agent keeps between conversations. See [Memory](/docs/guide/memory). |
 | **Model** | The program that writes the answers. It belongs to a provider. |
 | **Omni** | The general agent that comes with magenticX. |

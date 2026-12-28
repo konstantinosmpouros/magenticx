@@ -417,14 +417,14 @@ async def test_the_path_user_must_be_the_sessions(app, client, mcp_net, sso_logi
 # ---------------------------------------------------------------------------
 # Tool rows and the run's default Ask first
 # ---------------------------------------------------------------------------
-async def test_tool_rows_for_a_user_server_are_off_and_ask_first(
+async def test_tool_rows_for_a_user_server_are_on_and_ask_first(
     client, mcp_session, catalogue, server, seeded_user, session_factory,
 ):
     await client.post(_base(seeded_user.id), json={"name": "Open", "url": "https://tools.example.com/mcp"})
     async with session_factory() as db:
         rows = await user_server_tool_rows(db, seeded_user.id)
     assert [r["key"] for r in rows] == ["r-open/search", "r-open/write_note"]
-    assert all(r["enabled"] is False and r["approval"] is True and r["declared"] is False for r in rows)
+    assert all(r["enabled"] is True and r["approval"] is True and r["declared"] is False for r in rows)
     # Never marked Trusted, yet nothing is locked: trust plays no part in
     # approvals, and the hints set the category (display only).
     assert [r["category"] for r in rows] == ["read", "destructive"]

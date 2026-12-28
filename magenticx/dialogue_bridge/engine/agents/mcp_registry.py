@@ -267,8 +267,8 @@ def disabled_tools(row: UserMcpServerTable) -> list[str]:
 def prune_disabled(row: UserMcpServerTable) -> None:
     """Forget switched-off names the approved list no longer has (a removed tool, after a change).
 
-    Tools that are new in the approved list are not added: they start on at
-    the server, and stay off on every agent until chosen (plan 46).
+    Tools that are new in the approved list are not added: accepting the
+    change turns them on for every agent (plan 58).
     """
     names = {str(tool.get("name")) for tool in approved_tools(row)}
     kept = [name for name in disabled_tools(row) if name in names]
@@ -337,11 +337,11 @@ def accept_pending(row: UserMcpServerTable) -> bool:
     return True
 
 
-def is_connector(row: UserMcpServerTable) -> bool:
-    """Whether a server is a connector: a catalogue service the user signs in to with their account (plan 53).
+def has_access_levels(row: UserMcpServerTable) -> bool:
+    """Whether a connector may be held to "Read only": a catalogue service the user signs in to with their account.
 
-    A server added by its URL is an MCP server however it signs in: nobody
-    reviewed it, so its tools stay off until the user switches them on.
+    One added by its URL has no levels however it signs in: nobody reviewed
+    it, so its own word on what only reads is not enough to offer the choice.
     """
     return row.kind == KIND_CATALOGUE and row.auth_type == AUTH_OAUTH
 
@@ -383,8 +383,8 @@ __all__ = [
     "enabled_server_ids",
     "error",
     "get_row",
+    "has_access_levels",
     "header_variable",
-    "is_connector",
     "iso",
     "not_found",
     "oauth_purpose",

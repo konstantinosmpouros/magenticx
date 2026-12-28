@@ -32,15 +32,14 @@ The model is what writes the words. It belongs to a **provider**: OpenAI, Anthro
 
 ## Tool
 
-A tool is something an agent can do besides writing: read a file, run code, search the web, create an issue in another service. There are three sources.
+A tool is something an agent can do besides writing: read a file, run code, search the web, create an issue in another service. There are two sources.
 
 - **Built-in tools** are in every agent. [The list](/docs/reference/built-in-tools) says what each one does.
-- **MCP servers** add tools from outside, for example web search.
-- **Connectors** add the tools of a service where you have an account.
+- **Connectors** add the tools of a service: your mail, your notes, a web search. See [Connectors](/docs/guide/connectors).
 
 ## MCP
 
-MCP, the Model Context Protocol, is a common way for programs to offer tools to AI agents. A server that speaks it can be added to magenticX by its address, whoever made it. See [MCP servers](/docs/guide/mcp-servers).
+MCP, the Model Context Protocol, is a common way for programs to offer tools to AI agents. A service that speaks it can be added to magenticX as a connector by its address, whoever made it. See [Add your own](/docs/guide/connectors#add-your-own-by-its-address).
 
 ## Skill
 
@@ -77,7 +76,7 @@ A **schedule** starts an agent at a time you choose. A **workflow** is a fixed c
 | Ask something once | A chat |
 | Stop repeating the same instructions | [An agent of your own](/docs/guide/build-an-agent) |
 | Have a task done in the same way each time | [A skill](/docs/guide/skills) |
-| Reach another service | [A connector](/docs/guide/connectors) or [an MCP server](/docs/guide/mcp-servers) |
+| Reach another service | [A connector](/docs/guide/connectors) |
 | Get a report with sources | [Research](/docs/guide/research) |
 | Work on a text together | [The canvas](/docs/guide/canvas) |
 | Repeat a task every day | [A schedule](/docs/guide/schedules) |

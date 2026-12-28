@@ -60,7 +60,7 @@ export const Inspector = forwardRef<
   );
   const isRoot = selectedUid === ROOT_UID || !at;
 
-  // Tools counts the definition's own MCP tools and the user's servers' tools switched on, once each.
+  // Tools counts the definition's own MCP tools and the user's connectors' tools left on, once each.
   const toolCount = useMemo(() => {
     const keys = new Set(draft.tools);
     for (const entry of mcp.servers) for (const item of entry.tools) if (item.on) keys.add(item.key);

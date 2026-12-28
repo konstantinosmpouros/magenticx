@@ -97,7 +97,7 @@
         },
         "agent-tools": {
           "title": "Gib ihm Tools",
-          "body": "Websuche, Dateien, deine MCP-Server — und welche davon dich zuerst fragen müssen."
+          "body": "Websuche, Dateien, deine Konnektoren — und welche davon dich zuerst fragen müssen."
         },
         "agent-save": {
           "title": "Erstellen",
@@ -152,20 +152,20 @@
     "plugin": {
       "steps": {
         "plugin-tabs": {
-          "title": "Drei Arten von Plugins",
-          "body": "MCP-Server, Skills und Konnektoren, je ein Tab. Was du installiert hast, ist markiert, und der Filter zeigt auf Wunsch nur das."
+          "title": "Zwei Arten von Plugins",
+          "body": "Konnektoren und Skills, je ein Tab. Deine stehen oben, weitere zum Hinzufügen unter Entdecken."
         },
         "plugin-search": {
           "title": "Eins finden",
-          "body": "Eine Suche für beides. Öffne einen MCP-Server, um seine Tools zu sehen, bevor du ihn hinzufügst."
+          "body": "Eine Suche für beides. Öffne einen Konnektor, um seine Tools zu sehen, bevor du ihn hinzufügst."
         },
         "plugin-new": {
           "title": "Eigene hinzufügen",
-          "body": "Neu erstellt einen Skill oder fügt einen MCP-Server per URL hinzu. Schlüssel bleiben bei uns verschlüsselt."
+          "body": "Füge einen eigenen Konnektor per URL hinzu oder erstelle einen Skill. Schlüssel bleiben bei uns verschlüsselt."
         }
       },
       "title": "Plugin hinzufügen",
-      "about": "Skills und MCP-Server für deine Agents."
+      "about": "Konnektoren und Skills für deine Agents."
     },
     "files": {
       "steps": {
@@ -243,7 +243,7 @@
       },
       "plugins": {
         "name": "Plugins",
-        "what": "Skills und deine eigenen MCP-Server"
+        "what": "deine Konnektoren und Skills"
       },
       "automations": {
         "name": "Automatisierungen",

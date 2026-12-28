@@ -270,38 +270,23 @@ export type McpJsonCheck =
 /** The `mcp.json` view's step: reading, editing, or reviewing an edit. */
 export type McpJsonMode = "view" | "edit" | "review";
 
-/**
- * What the Plugins filter shows of a kind (`?show=`): everything, with what is
- * installed marked; only what is installed; or only the rest.
- */
-export type PluginsShow = "all" | "installed" | "new";
+/** The Plugins page's two tabs (`?kind=`). */
+export type PluginsKind = "connector" | "skill";
 
-/** The Plugins page's kind tabs: MCP servers, skills, connectors (`?kind=`). */
-export type PluginsKind = "mcp" | "skill" | "connector";
-
-/** What adding a catalogue item asks of the user: nothing, an API key, or a sign-in. */
+/** The way in to a connector: nothing, an API key, or a sign-in with the user's own account. */
 export type PluginsNeed = "free" | "key" | "sign_in";
 
-/** The six groups the fifteen MCP categories fold into, one Browse section each. */
-export type PluginsGroup = "knowledge" | "dev" | "data" | "work" | "creative" | "business";
+/** A Browse category of connectors; the fifteen catalogue categories fold into these six. */
+export type ConnectorGroup = "mail" | "work" | "dev" | "data" | "creative" | "business";
 
 /**
- * A Skills-tab section. The agents service decides which one a skill is in
+ * A Skills-tab category. The agents service decides which one a skill is in
  * (`harness/skill_registry/sections.py`); "new" is a featured shelf on top.
  */
 export type SkillSection = "new" | "developer" | "ai" | "business" | "productivity" | "documents" | "security";
 
-/** A Connectors-tab section after its two shelves ("Most popular", "New & noteworthy"). */
-export type ConnectorGroup = "mail" | "work" | "dev" | "data" | "creative" | "business";
-
-/** A section (`?section=`): a shelf or a group of the MCP or Connectors tab, or a Skills-tab section. */
-export type PluginsSection = "popular" | "featured" | PluginsGroup | ConnectorGroup | SkillSection;
-
-/** The Filter menu: what adding asks for, and what to show of the kind (both in the URL). */
-export type PluginsFilter = {
-  need: PluginsNeed | "any";
-  show: PluginsShow;
-};
+/** The list a "See all" opened (`?section=`): what the user has ("yours"), or one Browse category of the tab. */
+export type PluginsSection = "yours" | "popular" | ConnectorGroup | SkillSection;
 
 /**
  * Why an added server needs the user ("N need you"): a tool

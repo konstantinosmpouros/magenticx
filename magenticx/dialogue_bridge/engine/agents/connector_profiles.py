@@ -143,13 +143,13 @@ def access_needs_sign_in(entry: McpCatalogueEntryTable | None) -> bool:
 
 
 def access_of(row: UserMcpServerTable, entry: McpCatalogueEntryTable | None) -> Access | None:
-    """What a connected account may be used for; None for a server that is not a connector.
+    """What a connected account may be used for; None for a connector with no levels to choose.
 
     With levels of the provider's own, a row that names none (malformed) reads
     as ``read``, the lesser one. Without them the sign-in gave everything, and
     ``read`` is a choice made here: no choice means ``write``.
     """
-    if not registry.is_connector(row):
+    if not registry.has_access_levels(row):
         return None
     stored = row.oauth.get("access") if isinstance(row.oauth, dict) else None
     if access_needs_sign_in(entry):

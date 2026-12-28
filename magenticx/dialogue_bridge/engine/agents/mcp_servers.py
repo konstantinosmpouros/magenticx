@@ -297,7 +297,7 @@ def secrets_error(exc: user_secrets.UserSecretsError) -> HTTPException:
 
 def mcp_unavailable() -> HTTPException:
     return registry.error(status.HTTP_503_SERVICE_UNAVAILABLE, "mcp_unavailable",
-                          "MCP servers are turned off on this deployment.")
+                          "Connectors are turned off on this deployment.")
 
 
 async def check_server_url(url: str) -> str:
@@ -311,7 +311,7 @@ async def check_server_url(url: str) -> str:
 async def ensure_capacity(db: AsyncSession, user_id: str, adding: int = 1) -> None:
     if await registry.count_rows(db, user_id) + adding > settings.mcp.max_servers_per_user:
         raise registry.error(status.HTTP_422_UNPROCESSABLE_CONTENT, "too_many_servers",
-                             f"You can add up to {settings.mcp.max_servers_per_user} MCP servers.")
+                             f"You can add up to {settings.mcp.max_servers_per_user} connectors.")
 
 
 async def ensure_name_free(db: AsyncSession, user_id: str, name: str, *, except_id: str | None = None) -> str:
@@ -321,7 +321,7 @@ async def ensure_name_free(db: AsyncSession, user_id: str, name: str, *, except_
         if row.server_id == except_id:
             continue
         if row.server_id == new_id or (row.display_name or row.server_id).strip().lower() == name.strip().lower():
-            raise registry.error(status.HTTP_409_CONFLICT, "name_taken", "You already have a server with that name.")
+            raise registry.error(status.HTTP_409_CONFLICT, "name_taken", "You already have a connector with that name.")
     return new_id
 
 
@@ -385,7 +385,7 @@ async def _add_catalogue(
     entries = await registry.catalogue(db)
     entry = entries.get(catalogue_id)
     if entry is None:
-        raise registry.error(status.HTTP_404_NOT_FOUND, "not_found", "That server is not in the catalogue.")
+        raise registry.error(status.HTTP_404_NOT_FOUND, "not_found", "That connector is not in the catalogue.")
     if not profiles.is_available(entry):
         raise registry.error(status.HTTP_422_UNPROCESSABLE_CONTENT, "not_available",
                              f"{entry.display_name} can't be connected here yet.")
@@ -474,10 +474,10 @@ async def _replace_remote(
     entries = await registry.catalogue(db)
     entry = entries.get(catalogue_id)
     if entry is None:
-        raise registry.error(status.HTTP_404_NOT_FOUND, "not_found", "That server is not in the catalogue.")
+        raise registry.error(status.HTTP_404_NOT_FOUND, "not_found", "That connector is not in the catalogue.")
     if old.kind != registry.KIND_REMOTE or address_key(old.url) != address_key(entry.url):
         raise registry.error(status.HTTP_422_UNPROCESSABLE_CONTENT, "replace_mismatch",
-                             "Only a server added by URL at this catalogue server's address can be replaced.")
+                             "Only a connector added by URL at this catalogue connector's address can be replaced.")
     if await holds_secret(db, user_id, old_id):
         await require_window(ctx)
     row = await _add_catalogue(db, user_id, catalogue_id, replacing=old_id)
@@ -599,23 +599,23 @@ async def update_server(
     remote = row.kind == registry.KIND_REMOTE
     if ({"name", "url"} & fields) and not remote:
         raise registry.error(status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_request",
-                             "A catalogue server's name and URL are fixed.")
+                             "A catalogue connector's name and URL are fixed.")
     if "web_search" in fields and not remote:
         raise registry.error(status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_request",
-                             "A catalogue server's web search setting is fixed.")
+                             "A catalogue connector's web search setting is fixed.")
     if "custom_header" in fields and not remote:
         raise registry.error(status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_request",
-                             "A catalogue server takes its key as authorization_token.")
+                             "A catalogue connector takes its key as authorization_token.")
     entries = await registry.catalogue(db)
     entry = entries.get(row.catalogue_id or "")
     if "authorization_token" in fields and not remote and not registry.takes_key(entry):
         raise registry.error(status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_request",
-                             "This server takes no key.")
+                             "This connector takes no key.")
 
     if body.access is not None:
-        if not registry.is_connector(row) or profiles.access_needs_sign_in(entry):
+        if not registry.has_access_levels(row) or profiles.access_needs_sign_in(entry):
             raise registry.error(status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_request",
-                                 "This server's access changes with a new sign-in.")
+                                 "This connector's access changes with a new sign-in.")
         row.oauth = {**(row.oauth if isinstance(row.oauth, dict) else {}), "access": body.access}
         logger.info("connector_access_changed", "Changed what a connector may be used for", access=body.access,
                     server_ref=hash_identifier(f"{user_id}:{row.server_id}"))
@@ -817,7 +817,7 @@ async def test_new_server(body: McpAddBody) -> McpTestResult:
     """``POST /mcp-servers/test``: an unsaved custom server. Nothing is stored."""
     if body.catalogue_id is not None or not body.url:
         raise registry.error(status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_request",
-                             "Only a custom server can be tested before it is added.")
+                             "Only a connector added by its URL can be tested before it is added.")
     if not settings.mcp.enabled:
         raise mcp_unavailable()
     token = body.authorization_token.get_secret_value() if body.authorization_token else None
@@ -846,7 +846,7 @@ async def test_saved_server(db: AsyncSession, user_id: str, server_id: str) -> M
     url = registry.server_url(row, entry)
     if not url:
         raise registry.error(status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_request",
-                             "This server has no address to test.")
+                             "This connector has no address to test.")
     if not settings.mcp.enabled:
         raise mcp_unavailable()
     try:
@@ -888,7 +888,7 @@ async def start_server_oauth(
     url = registry.server_url(row, entry)
     if not url:
         raise registry.error(status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_request",
-                             "This server does not sign in with OAuth.")
+                             "This connector does not sign in with OAuth.")
     if not settings.mcp.enabled:
         raise mcp_unavailable()
     try:

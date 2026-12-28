@@ -23,7 +23,7 @@ export function AgentApprovals({
   onSetGroup,
 }: {
   rows: GateRow[];
-  /** The user's MCP servers (Plugins), for each card's logo and status. */
+  /** The user's connectors (Plugins), for each card's logo and status. */
   servers?: McpServer[];
   loading?: boolean;
   /** The row (its key) or the card (`source:<id>`) being saved. */

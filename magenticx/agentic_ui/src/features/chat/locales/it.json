@@ -131,8 +131,8 @@
       "commandsAria": "Comandi slash",
       "notOffered": "Non disponibile per questo agente",
       "notAvailable": "Non disponibile al momento",
-      "needsWebSearch": "Collega un server di ricerca web in Plugin o scegli un modello il cui fornitore offre la ricerca web",
-      "connectWebSearchAria": "{{label}}: collega un server di ricerca web in Plugin o scegli un modello il cui fornitore offre la ricerca web",
+      "needsWebSearch": "Aggiungi un connettore di ricerca web in Plugin o scegli un modello il cui fornitore offre la ricerca web",
+      "connectWebSearchAria": "{{label}}: aggiungi un connettore di ricerca web in Plugin o scegli un modello il cui fornitore offre la ricerca web",
       "noCommands": "Nessun comando per questo agente",
       "unavailable": "{{label}}: {{reason}}",
       "deepResearchAria": "Ricerca approfondita",
@@ -369,12 +369,23 @@
     "editWorkflowNamed": "Modifica il tuo workflow {{name}}"
   },
   "cotTitle": {
-    "used": "Usato {{name}}",
     "using": "Uso di {{name}}",
     "delegatedTo": "Delegato al sotto-agente {{name}}",
     "delegatingTo": "Delega al sotto-agente {{name}}",
     "delegatedAny": "Delegato a un sotto-agente",
     "delegatingAny": "Delega a un sotto-agente"
+  },
+  "liveStep": {
+    "read": "Lettura di {{name}}…",
+    "readAFile": "Lettura di un file…",
+    "edit": "Modifica di {{name}}…",
+    "editAFile": "Modifica di un file…",
+    "view": "Visualizzazione di {{name}}…",
+    "searchFiles": "Ricerca nei file…",
+    "run": "Esecuzione di un comando…",
+    "searchWeb": "Ricerca sul web…",
+    "remember": "Salvataggio di un ricordo…",
+    "chart": "Creazione di un grafico…"
   },
   "toolOutcome": {
     "writingFile": "Scrittura di {{file}}…",
@@ -895,6 +906,7 @@
     "waitingReply": "In attesa della risposta"
   },
   "approval": {
+    "reasonPlaceholder": "Se rifiuti: perché (facoltativo)",
     "deny": "Rifiuta",
     "allow": "Consenti",
     "aria": "Approvazione",
@@ -918,15 +930,12 @@
     "quoted": "“{{text}}”",
     "askedBy": "Richiesto da ",
     "decisionFor": "Decisione per {{label}}",
-    "done": "Fatto",
     "showLess": "Mostra meno",
     "showAllLines": "Mostra tutte le {{count}} righe",
     "readAll": "Leggi tutto",
     "showAll": "Mostra tutto",
     "added": "Aggiunto: ",
     "removed": "Rimosso: ",
-    "reasonPlaceholder": "Spiega il motivo all'agente (facoltativo)",
-    "back": "Indietro",
     "allowed": "Consentita",
     "denied": "Rifiutata",
     "decisionSent": "Decisione inviata"
@@ -1027,7 +1036,7 @@
       "skills": "Skill",
       "subagents": "Sub-agenti",
       "tools": "Strumenti",
-      "mcp": "Strumenti MCP",
+      "mcp": "Strumenti dei connettori",
       "messages": "I tuoi messaggi",
       "replies": "Risposte dell’agente",
       "tool_results": "Risultati degli strumenti",
@@ -1521,7 +1530,7 @@
       "deep": "Ricerca approfondita"
     },
     "searchSource": {
-      "mcp": "{{name}} (MCP)"
+      "mcp": "{{name}} (connettore)"
     }
   },
   "sideDock": {
@@ -1597,7 +1606,6 @@
     "tools_one": "ha usato {{count}} strumento",
     "tools_many": "ha usato {{count}} strumenti",
     "tools_other": "ha usato {{count}} strumenti",
-    "named": "ha usato {{names}}",
     "conversation_one": "ha avviato {{count}} conversazione",
     "conversation_many": "ha avviato {{count}} conversazioni",
     "conversation_other": "ha avviato {{count}} conversazioni",

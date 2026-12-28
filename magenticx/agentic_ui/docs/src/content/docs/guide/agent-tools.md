@@ -15,16 +15,13 @@ Every agent has the [built-in tools](/docs/reference/built-in-tools): working wi
 
 Every agent can also open the four **built-in skills**, for Word, Excel, PowerPoint and PDF files.
 
-## Switch on tools
+## Choose its connectors' tools
+
+The tools of every [connector](/docs/guide/connectors) you added are on for every agent. Take away what this one should not have:
 
 1. Open the agent, and then **Tools**.
-2. Find the server or the connector. You can search, or show only what is on, off, or asks.
-3. Switch on one tool, or all the tools of that server.
-
-| Where a tool comes from | At the start |
-| --- | --- |
-| A tool server (MCP) that you added | Off for every agent |
-| A connector | On for every agent |
+2. Find the connector. You can search, or show only what is on, off, or asks.
+3. Switch off one tool, or all the tools of that connector.
 
 If a tool is switched off for all agents on its page in **Plugins**, you cannot switch it on here.
 

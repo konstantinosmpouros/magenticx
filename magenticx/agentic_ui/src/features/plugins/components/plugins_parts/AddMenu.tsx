@@ -1,4 +1,4 @@
-import { ChevronDown, Plus, Sparkles } from "lucide-react";
+import { Braces, ChevronDown, Plug, Plus, Sparkles } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { Button } from "@/shared/ui/button";
@@ -6,19 +6,28 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/shared/ui/dropdown-menu";
-import { McpIcon } from "@/shared/ui/mcp-icon";
 
 const ITEM = "min-h-9 gap-2.5 rounded-lg px-2 text-[13px] [@media(pointer:coarse)]:min-h-11";
+const ICON = "h-4 w-4 text-muted-foreground";
 
 /**
- * The Plugins header's "Add ▾" (plan 51): a dense menu of single-line rows
- * with the app's own marks — the MCP logo for an MCP server added by its URL,
- * Sparkles (as on an agent's Skills tab) for a new skill of your own. On a
- * phone the button is a round `+`.
+ * The Plugins header's "Add ▾" (plans 51 and 58): a dense menu of single-line
+ * rows — a connector of your own by its URL, a new skill, and the file that
+ * holds all your connectors, for pasting one from another app. On a phone the
+ * button is a round `+`.
  */
-export function AddMenu({ onNewServer, onNewSkill }: { onNewServer: () => void; onNewSkill: () => void }) {
+export function AddMenu({
+  onNewConnector,
+  onNewSkill,
+  onEditJson,
+}: {
+  onNewConnector: () => void;
+  onNewSkill: () => void;
+  onEditJson: () => void;
+}) {
   const { t } = useTranslation("plugins");
   return (
     <DropdownMenu>
@@ -34,14 +43,19 @@ export function AddMenu({ onNewServer, onNewSkill }: { onNewServer: () => void; 
           <ChevronDown className="opacity-80 max-sm:hidden" aria-hidden />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" sideOffset={6} className="w-48 rounded-xl p-1">
-        <DropdownMenuItem className={ITEM} onSelect={onNewServer}>
-          <McpIcon className="h-4 w-4 text-muted-foreground" aria-hidden />
-          {t("add.serverByUrl")}
+      <DropdownMenuContent align="end" sideOffset={6} className="min-w-52 rounded-xl p-1">
+        <DropdownMenuItem className={ITEM} onSelect={onNewConnector}>
+          <Plug className={ICON} aria-hidden />
+          {t("add.connectorByUrl")}
         </DropdownMenuItem>
         <DropdownMenuItem className={ITEM} onSelect={onNewSkill}>
-          <Sparkles className="h-4 w-4 text-muted-foreground" aria-hidden />
+          <Sparkles className={ICON} aria-hidden />
           {t("add.newSkill")}
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem className={ITEM} onSelect={onEditJson}>
+          <Braces className={ICON} aria-hidden />
+          {t("add.editJson")}
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

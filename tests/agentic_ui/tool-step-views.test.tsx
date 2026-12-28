@@ -118,7 +118,7 @@ describe("tool outcomes in plain words", () => {
 
 describe("the block's title", () => {
   it("skips a failed step, and a block of failures says what could not be done", () => {
-    const thought = { kind: "thought" as const, id: "t", text: "**Starting the analyst**" };
+    const thought = { kind: "thought" as const, id: "t", text: "**Starting the analyst**\n\nIt has the numbers." };
     const failedStart = step("start_async_task", { subagent_type: "data-analyst", description: "chart" }, {
       state: "output-error",
       result: "Unknown async subagent type `data-analyst`. Available types: researcher",
@@ -248,7 +248,7 @@ describe("the step views", () => {
       }),
     ]);
     expect(screen.getByText("Linear needs reconnecting")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Reconnect" })).toHaveAttribute("href", "/plugins?show=installed");
+    expect(screen.getByRole("link", { name: "Reconnect" })).toHaveAttribute("href", "/plugins?section=yours");
     expect(container.textContent).not.toContain("McpError");
   });
 

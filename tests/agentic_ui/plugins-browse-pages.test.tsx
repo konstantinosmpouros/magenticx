@@ -3,11 +3,12 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
- * Browse's pages (plan 51, v4): a full list — the Skills tab, an MCP
- * section's ›, a search — is paged to fit the screen, as many rows as the
+ * Browse's lists (plans 51 and 58): each category shows six rows and "See
+ * all" opens its full list. The skill catalogue holds over a thousand, so its
+ * full lists and a search are paged to fit the screen, as many rows as the
  * space above the pinned page row holds, the page kept in the URL and reset
- * by a new search or filter; skills page on the server (offset), MCP rows in
- * whole pages here. Unnarrowed, the MCP tab is short sections.
+ * by a new search, and read from the server (offset). Connectors come whole,
+ * so their lists are not paged.
  */
 
 const { api, ws, fitted } = vi.hoisted(() => ({
@@ -112,10 +113,10 @@ describe("paging helpers", () => {
 describe("the Skills tab", () => {
   it("pages a skills search on the server and keeps the page in the URL", async () => {
     renderPluginsPage("/plugins?q=claude&kind=skill", ws);
-    const nav = await screen.findByRole("navigation", { name: "Skills pages" });
+    const nav = await screen.findByRole("navigation", { name: "Browse pages" });
     expect(await screen.findByText("claude-skill-20")).toBeTruthy();
     expect(screen.queryByText("claude-skill-21")).toBeNull();
-    expect(screen.getByRole("heading", { name: "Results for “claude”" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Browse 47" })).toBeTruthy();
     expect(within(nav).getByRole("button", { name: "Page 1" }).getAttribute("aria-current")).toBe("page");
     expect((within(nav).getByRole("button", { name: "Previous page" }) as HTMLButtonElement).disabled).toBe(true);
 
@@ -133,12 +134,12 @@ describe("the Skills tab", () => {
     for (const title of ["New & noteworthy", "AI & GPU", "Business & marketing", "Productivity & research", "Documents & content", "Security"]) {
       expect(screen.getByRole("region", { name: title })).toBeTruthy();
     }
-    expect(screen.queryByRole("navigation", { name: "Skills pages" })).toBeNull();
-    expect(api.searchCatalogue).toHaveBeenCalledWith("", expect.objectContaining({ limit: 6, section: "security" }));
+    expect(screen.queryByRole("navigation")).toBeNull();
+    expect(api.searchCatalogue).toHaveBeenCalledWith("", expect.objectContaining({ limit: 12, section: "security" }));
 
-    fireEvent.click(within(section).getByRole("button", { name: "Developer tools" }));
+    fireEvent.click(within(section).getByRole("button", { name: /^See all 47/ }));
     expect(where()).toBe("/plugins?kind=skill&section=developer");
-    expect(await screen.findByRole("heading", { name: "Developer tools" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Developer tools 47" })).toBeTruthy();
     const nav = await screen.findByRole("navigation", { name: "Developer tools pages" });
     expect(await screen.findByText("developer-skill-20")).toBeTruthy();
     fireEvent.click(within(nav).getByRole("button", { name: "Next page" }));
@@ -169,42 +170,44 @@ describe("the Skills tab", () => {
   });
 });
 
-describe("MCP sections", () => {
-  it("shows six rows a section, and pages a section's full list", async () => {
+describe("the Connectors tab", () => {
+  it("shows six rows a category, and all of them, unpaged, behind See all", async () => {
     api.getMcpServers.mockResolvedValue(manyServers(30));
     renderPluginsPage("/plugins", ws);
     const section = await screen.findByRole("region", { name: "Developer tools" });
     expect(within(section).getAllByRole("article")).toHaveLength(6);
-    expect(screen.queryByRole("navigation", { name: "Developer tools pages" })).toBeNull();
 
-    fireEvent.click(within(section).getByRole("button", { name: "Developer tools" }));
+    fireEvent.click(within(section).getByRole("button", { name: /^See all 30/ }));
     expect(where()).toBe("/plugins?section=dev");
-    expect(await findRow("Server 20")).toBeTruthy();
-    expect(queryRow("Server 21")).toBeNull();
-
-    const nav = screen.getByRole("navigation", { name: "Developer tools pages" });
-    fireEvent.click(within(nav).getByRole("button", { name: "Next page" }));
-    expect(where()).toBe("/plugins?section=dev&page=2");
-    expect(await findRow("Server 21")).toBeTruthy();
-    expect(queryRow("Server 20")).toBeNull();
+    expect(await findRow("Server 30")).toBeTruthy();
+    expect(screen.getAllByRole("article")).toHaveLength(30);
+    expect(screen.queryByRole("navigation")).toBeNull();
+    // The way back is the tab's name, and it is a step in history.
+    fireEvent.click(screen.getByRole("button", { name: "Connectors" }));
+    expect(where()).toBe("/plugins");
+    expect(queryRow("Server 30")).toBeNull();
   });
 
-  it("narrows the tab to one result list on a search, counting each kind", async () => {
+  it("offers no See all where everything is already shown", async () => {
+    renderPluginsPage("/plugins", ws);
+    await screen.findByRole("region", { name: "Developer tools" });
+    expect(screen.queryByRole("button", { name: /^See all/ })).toBeNull();
+  });
+
+  it("narrows to what a search finds, counting each tab", async () => {
     api.getMcpServers.mockResolvedValue(manyServers(30));
     renderPluginsPage("/plugins?q=Server 2", ws);
-    expect(await screen.findByRole("heading", { name: "Results for “Server 2”" })).toBeTruthy();
     // Server 2 and Server 20–29.
-    await waitFor(() => expect(within(screen.getByRole("tab", { name: /MCP servers/ })).getByText("11")).toBeTruthy());
-    await waitFor(() => expect(within(screen.getByRole("tab", { name: /Skills/ })).getByText("47")).toBeTruthy());
+    expect(await screen.findByRole("heading", { name: "Browse 11" })).toBeTruthy();
+    await waitFor(() => expect(within(screen.getByRole("tab", { name: /^Connectors/ })).getByText("11")).toBeTruthy());
+    await waitFor(() => expect(within(screen.getByRole("tab", { name: /^Skills/ })).getByText("47")).toBeTruthy());
   });
-});
 
-describe("the Connectors tab", () => {
   it("ends with what is coming: a name, or a page to read where only our app is missing", async () => {
     const list = mcpList();
     const gmail = catalogueEntry({ id: "gmail", name: "Gmail", authType: "oauth", category: "comms", available: false });
     api.getMcpServers.mockResolvedValue({ ...list, catalogue: [...list.catalogue, gmail] });
-    renderPluginsPage("/plugins?kind=connector", ws);
+    renderPluginsPage("/plugins", ws);
     const later = await screen.findByRole("region", { name: "Coming later" });
     expect(within(later).getAllByRole("listitem").map((item) => item.textContent)).toEqual([expect.stringContaining("Gmail"), "Outlook"]);
     expect(screen.queryByRole("article", { name: "Gmail" })).toBeNull();

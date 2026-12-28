@@ -78,7 +78,7 @@ Dependencies run one way: `app`/`pages` → `features` → `shared`. `shared/` n
 | `/workflows/new`, `/workflows/:id/edit` | `WorkflowBuilderView` | |
 | `/workflows/:id`, `/workflows/:id/runs/:runId` | `WorkflowView` | A workflow's latest run, or one run |
 | `/artifacts` | `ArtifactsView` | Every file of the user's, across conversations |
-| `/plugins`, `/plugins/mcp/:serverId`, `/plugins/skill/:skillId` | `PluginsView` | The catalogue, one kind at a time (`?kind=`), filtered with `?show=installed\|new\|all`; a server's, connector's or skill's own page |
+| `/plugins`, `/plugins/mcp/:serverId`, `/plugins/skill/:skillId` | `PluginsView` | Connectors and skills, a tab each (`?kind=skill`), the user's on top and Browse under them, one open list with `?section=`; a connector's or skill's own page |
 | `/login` | `Login` | One sign-in button per identity provider the bridge lists |
 | `/share/:token` | `SharedConvPage` | Public read-only snapshot, optional signed-in continuation |
 | `/terms`, `/privacy`, `/cookies` | Legal pages | Reachable before cookie consent |

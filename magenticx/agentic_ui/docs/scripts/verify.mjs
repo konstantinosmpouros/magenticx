@@ -45,7 +45,6 @@ const STABLE = [
   '/docs/guide/research',
   '/docs/guide/sharing',
   '/docs/guide/plugins',
-  '/docs/guide/mcp-servers',
   '/docs/guide/skills',
   '/docs/guide/connectors',
   '/docs/guide/schedules',

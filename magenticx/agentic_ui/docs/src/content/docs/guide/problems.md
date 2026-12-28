@@ -62,17 +62,17 @@ Five answers can be written for you at the same time. Wait for one to finish, or
 
 ### The agent says that it has no such tool
 
-A new MCP server's tools are off. Open the agent, then **Tools**, and switch them on.
+The connector may be off, or its tools switched off for this agent. Look at its page in **Plugins**, and then at the agent's **Tools**.
 
-### The tools of a server stopped
+### The tools of a connector stopped
 
-Look at **Needs you** in **Plugins**. The server may have changed its tools, or need a new sign-in. See [Plugins](/docs/guide/plugins#what-needs-you).
+Look at **Your connectors** in **Plugins**: what needs you is first. The service may have changed its tools, or need a new sign-in. See [Plugins](/docs/guide/plugins#what-needs-you).
 
-### I cannot add a server
+### I cannot add a connector
 
 - The address must begin with https:// and be reachable from the internet. A server on your computer or in your home network cannot be used.
 - Leave the key out of the address. There is a field for it.
-- "You already have" means that the same server is in your list, maybe under another name.
+- "You already have" means that the same one is in your list, maybe under another name.
 
 ### Code cannot reach the internet
 
@@ -96,7 +96,7 @@ Look in **Artifacts**, and clear the filters. Files of private chats are not lis
 
 ### Research is dimmed
 
-It needs web search. Add a web search server, or use an agent with a model from OpenAI or Anthropic. See [Research](/docs/guide/research#before-you-start).
+It needs web search. Add a web search connector, or use an agent with a model from OpenAI or Anthropic. See [Research](/docs/guide/research#before-you-start).
 
 ### My schedule did not run
 

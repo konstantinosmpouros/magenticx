@@ -376,7 +376,7 @@
       "failedLoadFileSFirst": "Die ersten Zeilen der Datei konnten nicht geladen werden",
       "failedLoadFiles": "Deine Dateien konnten nicht geladen werden",
       "failedLoadMcpJson": "mcp.json konnte nicht geladen werden",
-      "failedLoadMcpServers": "MCP-Server konnten nicht geladen werden",
+      "failedLoadMcpServers": "Deine Konnektoren konnten nicht geladen werden",
       "failedLoadModels": "Modelle konnten nicht geladen werden",
       "failedLoadPlatformSkill": "Plattform-Skill {{skillName}} konnte nicht geladen werden",
       "failedLoadPlatformSkills": "Plattform-Skills konnten nicht geladen werden",
@@ -502,7 +502,10 @@
       "signInProviderUnavailable": "Dieser Anmeldeanbieter ist nicht mehr verfügbar.",
       "signInMethodCannotLink": "Diese Anmeldemethode ist bereits verknüpft, oder du hast das Maximum erreicht.",
       "couldNotLoadNotifications": "Deine Benachrichtigungseinstellungen konnten nicht geladen werden",
-      "couldNotSaveNotifications": "Speichern fehlgeschlagen"
+      "couldNotSaveNotifications": "Speichern fehlgeschlagen",
+      "failedAddConnector": "Konnektor konnte nicht hinzugefügt werden",
+      "failedSaveConnector": "Konnektor konnte nicht gespeichert werden",
+      "failedRemoveConnector": "Konnektor konnte nicht entfernt werden"
     }
   },
   "lib": {
@@ -516,7 +519,7 @@
       "ask_changes": {
         "label": "Vor Änderungen fragen",
         "short": "Änderungen",
-        "hint": "Fragt vor Änderungen, Code und MCP"
+        "hint": "Fragt vor Änderungen, Code und Konnektoren"
       },
       "ask_selected": {
         "label": "Bei ausgewählten Tools fragen",

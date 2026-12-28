@@ -383,7 +383,7 @@
       "failedLoadFileSFirst": "Caricamento delle prime righe del file non riuscito",
       "failedLoadFiles": "Caricamento dei tuoi file non riuscito",
       "failedLoadMcpJson": "Caricamento di mcp.json non riuscito",
-      "failedLoadMcpServers": "Caricamento dei server MCP non riuscito",
+      "failedLoadMcpServers": "Caricamento dei tuoi connettori non riuscito",
       "failedLoadModels": "Caricamento dei modelli non riuscito",
       "failedLoadPlatformSkill": "Caricamento della skill di piattaforma {{skillName}} non riuscito",
       "failedLoadPlatformSkills": "Caricamento delle skill di piattaforma non riuscito",
@@ -509,7 +509,10 @@
       "signInProviderUnavailable": "Quel provider di accesso non è più disponibile.",
       "signInMethodCannotLink": "Quel metodo di accesso è già collegato, oppure hai raggiunto il massimo.",
       "couldNotLoadNotifications": "Impossibile caricare le impostazioni di notifica",
-      "couldNotSaveNotifications": "Impossibile salvare"
+      "couldNotSaveNotifications": "Impossibile salvare",
+      "failedAddConnector": "Aggiunta del connettore non riuscita",
+      "failedSaveConnector": "Salvataggio del connettore non riuscito",
+      "failedRemoveConnector": "Rimozione del connettore non riuscita"
     }
   },
   "lib": {
@@ -523,7 +526,7 @@
       "ask_changes": {
         "label": "Chiedi prima delle modifiche",
         "short": "Modifiche",
-        "hint": "Chiede prima di modifiche, codice e MCP"
+        "hint": "Chiede prima di modifiche, codice e connettori"
       },
       "ask_selected": {
         "label": "Chiedi per gli strumenti scelti",

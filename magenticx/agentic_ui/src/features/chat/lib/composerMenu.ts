@@ -60,7 +60,7 @@ function modeUnavailable(
   return command.unavailableReason ?? t("composer.plus.notAvailable");
 }
 
-/** Whether a mode's command is off only for want of a web search server (plan 06). */
+/** Whether a mode's command is off only for want of a web search connector (plan 06). */
 function needsWebSearch(mode: ComposerModeToggle, commands: SlashCommand[] | null): boolean {
   const command = commands?.find((entry) => entry.name === mode.command);
   return Boolean(command && !command.available && command.unavailableCode === "web_search");
@@ -69,7 +69,7 @@ function needsWebSearch(mode: ComposerModeToggle, commands: SlashCommand[] | nul
 /**
  * The connectors' part of the menu: a submenu with a switch per connector and
  * the way to manage them; on a phone the switches themselves; and, with none
- * connected yet, one row that opens the page where they are connected.
+ * yet, one row that opens the page where they are added.
  */
 function connectorRows({
   t,

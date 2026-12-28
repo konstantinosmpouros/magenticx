@@ -12,7 +12,7 @@ import type {
   ConversationDetail,
   ConversationSummary,
   InferenceRun,
-  PluginsShow,
+  PluginsKind,
   SharedConversationDetail,
 } from "@/shared/lib/types";
 import { usePreferencesHandlers } from "@/features/settings/handlers/preferences";
@@ -328,7 +328,7 @@ export function useChatWorkspace({
   //   "/agents…"        → the Agents pages (gallery, an agent, the builder)
   //   "/workflows/…"    → a workflow's view (its latest run, or one run)
   //   "/artifacts"      → the Artifacts page (every file, across conversations)
-  //   "/plugins"        → the Plugins page (Skills, MCP servers)
+  //   "/plugins"        → the Plugins page (connectors, skills)
   // conversationId is undefined on "/", "/automations", "/agents…", "/workflows/…",
   // "/artifacts" and "/plugins".
   const { conversationId } = useParams();
@@ -553,10 +553,10 @@ export function useChatWorkspace({
   });
 
   // Declared after `requestPersist`: opening the settings panel writes the
-  // active tab into the persisted UI snapshot. Skills, MCP servers and the old
+  // active tab into the persisted UI snapshot. Skills, connectors and the old
   // Plugins stub moved to the Plugins page: their tab ids open it instead.
   const openPluginsPage = useCallback(
-    (show: PluginsShow) => navigate(pluginsPath(show)),
+    (kind: PluginsKind) => navigate(pluginsPath(kind)),
     [navigate],
   );
   const settingsPanels = useSettingsPanels({

@@ -1,12 +1,11 @@
-"""Connectors (plan 53): a catalogue service signed in to with the user's account.
+"""Connectors (plans 53 and 58): every server the user added, whichever way it signs in.
 
 Pinned here:
 
-* a connector is a **catalogue** server with OAuth: a key server, a free one
-  and an OAuth server added by its URL are MCP servers;
-* its tools are on for every agent — in the agent's tool rows and in the run
-  config — except one switched off for the agent or in Plugins; an MCP
-  server's stay off until switched on;
+* a reviewed sign-in, a free service and a server added by its URL follow one
+  rule: their tools are on for every agent — in the agent's tool rows and in
+  the run config — except one switched off for the agent or in Plugins;
+* only a **catalogue** service signed in to with an account has access levels;
 * "Read only" keeps the tools the service itself marks as reading;
 * there is one switch: off reaches no run of any agent, and its sign-in is not
   even read.
@@ -28,6 +27,7 @@ TOOLS = [
     {"name": "write", "description": "", "read_only": False, "destructive": True, "schema_hash": "b"},
 ]
 NOTION = ["notion/search", "notion/write"]
+ALL = {server: [f"{server}/search", f"{server}/write"] for server in ("exa", "notion", "r-mine")}
 
 
 async def _server(session_factory, user_id: str, server_id: str, **overrides: Any) -> None:
@@ -47,7 +47,7 @@ async def _server(session_factory, user_id: str, server_id: str, **overrides: An
 
 @pytest.fixture
 async def servers(session_factory, seeded_user, monkeypatch):
-    """Notion (a connector), Exa (a free catalogue server) and an OAuth server added by its URL."""
+    """Notion (signed in to), Exa (needs nothing) and an OAuth server added by its URL."""
     monkeypatch.setattr(settings.mcp, "gateway_url", "http://mcp_gateway:4750")
     monkeypatch.setattr(user_secrets, "SessionLocal", session_factory)
     await _server(session_factory, seeded_user.id, "notion")
@@ -62,35 +62,44 @@ async def servers(session_factory, seeded_user, monkeypatch):
     return seeded_user.id
 
 
-async def test_only_a_catalogue_sign_in_is_a_connector(servers, session_factory):
+async def test_every_server_is_a_connector_and_only_a_reviewed_sign_in_has_levels(servers, session_factory):
     async with session_factory() as db:
         rows = await mcp_registry.user_rows(db, servers)
-        assert [row.server_id for row in rows if mcp_registry.is_connector(row)] == ["notion"]
-        assert await connectors.connector_tool_keys(db, servers) == {"notion": NOTION}
+        assert [row.server_id for row in rows if mcp_registry.has_access_levels(row)] == ["notion"]
+        assert await connectors.connector_tool_keys(db, servers) == ALL
 
 
-async def test_its_tools_are_on_for_every_agent_and_an_mcp_servers_are_off(servers, session_factory):
+async def test_their_tools_are_on_for_every_agent(servers, session_factory):
     async with session_factory() as db:
         rows = await user_server_tool_rows(db, servers)
-        await tool_prefs.set_enabled(db, servers, "omni", "notion/write", enabled=False, default_on=True)
+        await tool_prefs.set_enabled(db, servers, "omni", "exa/write", enabled=False, default_on=True)
         await db.commit()
         disabled, enabled, approvals = await tool_prefs.read_prefs(db, servers, "omni")
     assert {row["key"]: row["enabled"] for row in tool_prefs.apply_to_rows(rows, set(), set(), {})} == {
-        "notion/search": True, "notion/write": True,
-        "exa/search": False, "exa/write": False, "r-mine/search": False, "r-mine/write": False,
-    }
+        key: True for keys in ALL.values() for key in keys}
     # One tool switched off for one agent is a stored choice; back on, it is the absence of one.
-    assert (disabled, enabled, approvals) == ({"notion/write"}, set(), {})
+    assert (disabled, enabled, approvals) == ({"exa/write"}, set(), {})
     assert all(row["approval"] for row in rows)                       # "Ask first" is unchanged
 
 
+async def test_a_choice_stored_when_servers_started_off_is_cleaned_when_touched(servers, session_factory):
+    """An old per-agent "on" (before plan 58) says what is now the default: it changes nothing and goes away."""
+    async with session_factory() as db:
+        await tool_prefs.set_enabled(db, servers, "omni", "exa/search", enabled=True, default_on=False)
+        await db.commit()
+        assert (await tool_prefs.read_prefs(db, servers, "omni"))[1] == {"exa/search"}
+        await tool_prefs.set_enabled(db, servers, "omni", "exa/search", enabled=True, default_on=True)
+        await db.commit()
+        assert await tool_prefs.read_prefs(db, servers, "omni") == (set(), set(), {})
+
+
 async def test_the_run_config_carries_them(servers, session_factory):
-    config = {"enabled": ["exa/search", "notion/search"], "disabled": ["exa/extract", "notion/write"], "approvals": {}}
+    config = {"enabled": ["notion/search"], "disabled": ["exa/write", "notion/write"], "approvals": {}}
     async with session_factory() as db:
         keys = await connectors.connector_tool_keys(db, servers)
     on = connectors.switch_on(config, keys)
     # What one agent has off stays with it: the agents service takes it away after `enabled`.
-    assert on["enabled"] == ["exa/search", *NOTION] and on["disabled"] == ["exa/extract", "notion/write"]
+    assert on["enabled"] == [key for keys in ALL.values() for key in keys] and on["disabled"] == ["exa/write", "notion/write"]
 
 
 async def test_a_paused_or_changed_connector_and_a_tool_off_in_plugins_are_not_switched_on(servers, session_factory):
@@ -98,10 +107,10 @@ async def test_a_paused_or_changed_connector_and_a_tool_off_in_plugins_are_not_s
         row = await db.get(UserMcpServerTable, {"user_id": servers, "server_id": "notion"})
         row.disabled_tools = ["write"]
         await db.commit()
-        assert await connectors.connector_tool_keys(db, servers) == {"notion": ["notion/search"]}
+        assert await connectors.connector_tool_keys(db, servers) == {**ALL, "notion": ["notion/search"]}
         row.health = "auth_required"
         await db.commit()
-        assert await connectors.connector_tool_keys(db, servers) == {}
+        assert "notion" not in await connectors.connector_tool_keys(db, servers)
 
 
 async def test_off_is_off_for_every_agent_and_every_chat(client, servers, mcp_session, session_factory, monkeypatch):
@@ -117,7 +126,7 @@ async def test_off_is_off_for_every_agent_and_every_chat(client, servers, mcp_se
     off = await client.patch(f"/v1/plugins/{servers}/mcp-servers/notion", json={"enabled": False})
     assert off.status_code == 200 and off.json()["enabled"] is False
     async with session_factory() as db:
-        assert await connectors.connector_tool_keys(db, servers) == {}
+        assert "notion" not in await connectors.connector_tool_keys(db, servers)
         assert [s.id for s in (await mcp_access.build_bundle(db, servers)).servers] == ["exa", "r-mine"]
         assert not [r for r in await user_server_tool_rows(db, servers) if r["serverId"] == "notion"]
     assert "notion" not in opened
@@ -155,5 +164,5 @@ async def test_read_only_keeps_what_the_service_marks_as_reading_for_every_agent
         assert [r["name"] for r in await user_server_tool_rows(db, servers) if r["serverId"] == "notion"] == ["search"]
     back = await client.patch(path, json={"access": "write"})
     assert len(back.json()["tools"]) == 3
-    # Only a connector has an access to choose.
+    # Only a reviewed sign-in has an access to choose.
     assert (await client.patch(path.replace("notion", "exa"), json={"access": "read"})).status_code == 422

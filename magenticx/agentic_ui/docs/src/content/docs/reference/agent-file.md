@@ -44,7 +44,7 @@ Without a `model`, the default one is used. You can choose another after the imp
 | `icon` | Optional | The name of an icon from lucide.dev |
 | `model` | Optional | `provider:model`, one of those you can choose in the app |
 | `memory` | Optional | `true` or `false`. It is on by default. |
-| `tools` | Optional | Tools of your MCP servers, each with `server_id` and `tool_name` |
+| `tools` | Optional | Tools of your connectors, each with `server_id` and `tool_name` |
 | `skills` | Optional | Names of skills that are already yours |
 | `subagents` | Optional | Its helpers |
 | `hitl` | Optional | Which tools ask first: the name of the tool, and `true` or `false` |

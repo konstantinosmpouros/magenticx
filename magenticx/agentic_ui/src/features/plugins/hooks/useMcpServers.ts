@@ -22,7 +22,7 @@ export const mcpConfigKey = (userId: string | null) => ["plugins", "mcp-config",
 type Flag = "enabled";
 
 /**
- * The user's MCP servers and the writes on a saved server (plan 46): on/off
+ * The user's connectors and the writes on a saved one (plan 46): on/off
  * (optimistic, rolled back with a toast), accept a tool change,
  * test again, remove (behind the fresh sign-in when it holds a key).
  *

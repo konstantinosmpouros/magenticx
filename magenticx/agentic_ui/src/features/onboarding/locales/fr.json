@@ -97,7 +97,7 @@
         },
         "agent-tools": {
           "title": "Donnez-lui des outils",
-          "body": "Recherche web, fichiers, vos serveurs MCP — et ceux qui doivent d’abord vous demander."
+          "body": "Recherche web, fichiers, vos connecteurs — et ceux qui doivent d’abord vous demander."
         },
         "agent-save": {
           "title": "Créez-le",
@@ -152,20 +152,20 @@
     "plugin": {
       "steps": {
         "plugin-tabs": {
-          "title": "Trois types de plugins",
-          "body": "Serveurs MCP, compétences et connecteurs, chacun dans son onglet. Ce que vous avez installé est signalé, et le filtre peut n’afficher que cela."
+          "title": "Deux types de plugins",
+          "body": "Connecteurs et compétences, chacun dans son onglet. Les vôtres sont en haut, et ceux à ajouter sous Explorer."
         },
         "plugin-search": {
           "title": "Trouvez-en un",
-          "body": "Une seule recherche pour les deux. Ouvrez un serveur MCP pour voir ses outils avant de l’ajouter."
+          "body": "Une seule recherche pour les deux. Ouvrez un connecteur pour voir ses outils avant de l’ajouter."
         },
         "plugin-new": {
           "title": "Ajoutez le vôtre",
-          "body": "Nouveau crée une compétence, ou ajoute un serveur MCP par son URL. Les clés restent chiffrées de notre côté."
+          "body": "Ajoutez votre propre connecteur par son URL, ou créez une compétence. Les clés restent chiffrées de notre côté."
         }
       },
       "title": "Ajouter un plugin",
-      "about": "Compétences et serveurs MCP pour vos agents."
+      "about": "Connecteurs et compétences pour vos agents."
     },
     "files": {
       "steps": {
@@ -243,7 +243,7 @@
       },
       "plugins": {
         "name": "Plugins",
-        "what": "compétences et vos propres serveurs MCP"
+        "what": "vos connecteurs et compétences"
       },
       "automations": {
         "name": "Automatisations",

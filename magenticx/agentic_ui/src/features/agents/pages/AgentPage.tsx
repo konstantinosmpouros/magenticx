@@ -77,7 +77,7 @@ export default function AgentPage() {
       ? "overview"
       : requested;
   const tools = useAgentTools({ userId, agentId: agent?.id ?? null, enabled: configurable });
-  // The user's MCP servers: the Tools and Approvals cards' logos, status and order.
+  // The user's connectors: the Tools and Approvals cards' logos, status and order.
   const mcpQuery = useMcpServerList(configurable ? userId : null);
   const mcpServers = useMemo(() => mcpQuery.data?.servers ?? [], [mcpQuery.data]);
   // The model each slot runs on for this user (plan 47 §3.5), and whether the
@@ -228,7 +228,7 @@ export default function AgentPage() {
             notice={notice}
             summary={summary}
             skillCount={skillCount}
-            pluginsHref={pluginsPath("installed")}
+            pluginsHref={pluginsPath()}
             skills={
               section === "skills" ? (
                 <AgentSkills
@@ -236,7 +236,7 @@ export default function AgentPage() {
                   agentName={agent.name}
                   mySkills={mySkills}
                   assignments={skills}
-                  pluginsHref={pluginsPath("all", "skill")}
+                  pluginsHref={pluginsPath("skill")}
                   definitionSkillCount={summary?.skillCount ?? null}
                 />
               ) : null

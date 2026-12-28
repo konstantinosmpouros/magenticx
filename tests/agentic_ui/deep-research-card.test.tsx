@@ -337,7 +337,7 @@ describe("the details sheet", () => {
   it("names the web search the run used, in the Overview and the Activity", async () => {
     for (const [source, label] of [
       [{ kind: "native", name: "OpenAI" }, "OpenAI"],
-      [{ kind: "mcp", name: "tavily" }, "tavily (MCP)"],
+      [{ kind: "mcp", name: "tavily" }, "tavily (connector)"],
     ] as const) {
       renderCard([progress({ stage: "searching", title: "EU AI Act", mode: "research", searchSource: source })], "live");
       await act(async () => fireEvent.click(screen.getByRole("button", { name: "Details" })));

@@ -5,11 +5,10 @@ import { KIND_TABS } from "@/features/plugins/lib/browse";
 import { PLUGINS_PANEL_ID, kindTabId } from "@/features/plugins/lib/tabs";
 
 /**
- * The Plugins page's one row of tabs (plan 51, v4): MCP servers · Skills ·
- * Connectors, on the app's UnderlineTabs, held at the top while the list
- * scrolls under it. `counts` puts a number beside each (what a search
- * matches, or what is installed while the filter shows only that);
- * `attention` a warning dot on a kind with something that needs the user.
+ * The Plugins page's two tabs (plan 58): Connectors · Skills, on the app's
+ * UnderlineTabs, held at the top while the list scrolls under them. `counts`
+ * puts what a search matches beside each; `attention` a warning dot on
+ * Connectors while one of the user's needs them.
  */
 export function KindTabs({
   value,
@@ -19,12 +18,13 @@ export function KindTabs({
 }: {
   value: PluginsKind;
   counts: Partial<Record<PluginsKind, number>> | null;
-  attention?: Partial<Record<PluginsKind, number>>;
+  /** How many of the user's connectors need them. */
+  attention: number;
   onChange: (kind: PluginsKind) => void;
 }) {
   const { t } = useTranslation("plugins");
   const tabs = KIND_TABS.map((tab) => {
-    const warn = attention?.[tab.id] ?? 0;
+    const warn = tab.id === "connector" ? attention : 0;
     return {
       id: tab.id,
       label: t(`kinds.${tab.id}`),

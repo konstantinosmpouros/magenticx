@@ -15,7 +15,7 @@ import { ICON_BUTTON } from "@/shared/lib/consts/panel";
  * The pieces both of the builder's tool lists are drawn from — Tools ("may the
  * agent use it?") and Approvals ("does it ask first?") — so the two tabs look
  * and behave the same: the eyebrow headings, the filter line, and the card of
- * one source (an MCP server or the built-ins) with its rows.
+ * one source (a connector or the built-ins) with its rows.
  *
  * A card has a logo (a server's with its status dot), its name, a line ("host ·
  * 3 of 46 on" / "2 of 3 ask"), one switch for every row it may move (half-filled

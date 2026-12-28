@@ -247,9 +247,9 @@
       "doesntAskSummary": "Zeigt Tools, die nicht fragen"
     },
     "source": {
-      "server": "Server",
-      "allServers": "Alle Server",
-      "findServer": "Server suchen",
+      "server": "Konnektor",
+      "allServers": "Alle Konnektoren",
+      "findServer": "Konnektor suchen",
       "source": "Quelle",
       "allSources": "Alle Quellen",
       "findSource": "Quelle suchen"
@@ -273,7 +273,7 @@
       "showServer": "Tools von {{name}} anzeigen",
       "connect": "Verbinden",
       "openPlugins": "Plugins öffnen",
-      "noTools": "Dieser Server bietet noch keine Tools an.",
+      "noTools": "Dieser Konnektor bietet noch keine Tools an.",
       "showAll_one": "{{count}} Tool anzeigen",
       "showAll_other": "Alle {{count}} Tools anzeigen"
     },
@@ -286,11 +286,9 @@
     },
     "onCount_one": "{{count}} an",
     "onCount_other": "{{count}} an",
-    "detailIntro": "Schalte die MCP-Tools an, die dieser Agent nutzen darf. Gilt ab deiner nächsten Nachricht. Integrierte Tools sind immer an.",
-    "mcpServers": "MCP-Server",
+    "detailIntro": "Deine Konnektoren sind für jeden Agent an. Schalte aus, was dieser nicht nutzen soll: Es gilt ab deiner nächsten Nachricht. Integrierte Tools sind immer an.",
     "addedCount_one": "{{count}} hinzugefügt",
     "addedCount_other": "{{count}} hinzugefügt",
-    "noServers": "Du hast noch keinen MCP-Server hinzugefügt. Füge einen unter <plugins>Plugins</plugins> hinzu und schalte dann hier seine Tools an.",
     "noMatch": "Kein Tool passt zu „{{query}}“.",
     "noFilterMatch": "Kein Tool passt zu diesen Filtern.",
     "rowOnForAgent": "{{name}}: für diesen Agent an",
@@ -298,12 +296,13 @@
     "switchAllOff": "{{name}}: alle Tools ausschalten",
     "switchAllOn": "{{name}}: alle Tools anschalten",
     "alwaysOn": "immer an",
-    "addRemove": "Server fügst du unter <plugins>Plugins</plugins> hinzu oder entfernst sie dort.",
+    "addRemove": "Füge Konnektoren unter <plugins>Plugins</plugins> hinzu oder entferne sie dort.",
     "offInPlugins": "In Plugins aus",
     "unavailable": "Nicht verfügbar",
     "declaredNotInstalled": "{{on}} von {{total}} an · nicht in deinen Plugins, dieser Agent führt es auf",
     "connectors": "Konnektoren",
-    "connectorsNote": "Schalte hier ein Tool nur für diesen Agent aus. Was unter <plugins>Plugins</plugins> oder im +-Menü eines Chats aus ist, ist für alle Agents aus."
+    "connectorsNote": "Schalte hier ein Tool nur für diesen Agent aus. Was unter <plugins>Plugins</plugins> oder im +-Menü eines Chats aus ist, ist für alle Agents aus.",
+    "noConnectors": "Du hast noch keine Konnektoren. Füge einen unter <plugins>Plugins</plugins> hinzu, dann kann ihn jeder Agent nutzen."
   },
   "tryIt": {
     "errors": {
@@ -496,7 +495,7 @@
   "yamlHelp": {
     "example": {
       "title": "Ein vollständiges Beispiel",
-      "body": "Ein Hauptagent mit einem Team über drei Ebenen, einem MCP-Tool, einem Skill und Freigabe-Einstellungen. Starte damit: kopier es oder lade es herunter und ändere, was du brauchst.",
+      "body": "Ein Hauptagent mit einem Team über drei Ebenen, einem Konnektor-Tool, einem Skill und Freigabe-Einstellungen. Starte damit: kopier es oder lade es herunter und ändere, was du brauchst.",
       "copy": "Beispiel kopieren",
       "download": "Beispiel herunterladen",
       "label": "Beispiel-agent.yaml"
@@ -551,8 +550,8 @@
         "meaning": "true oder false: ob er sich dauerhafte Fakten zwischen Unterhaltungen merkt. Standardmäßig an."
       },
       "tools": {
-        "meaning": "MCP-Tools, eins pro Eintrag: - {server_id: web, tool_name: search}.",
-        "gateway": "Jedes muss von deinem MCP-Gateway angeboten werden.",
+        "meaning": "Konnektor-Tools, eins pro Eintrag: - {server_id: web, tool_name: search}.",
+        "gateway": "Jedes muss von einem deiner Konnektoren angeboten werden.",
         "builtins": "Die integrierten Tools unten sind immer an; führ sie nicht auf."
       },
       "skills": {
@@ -589,7 +588,7 @@
       },
       "hitl": {
         "meaning": "Ob ein Tool dich vor dem Ausführen fragt: Tool-Name → true oder false. Wo es fehlt, gilt der Standard der Plattform.",
-        "only": "Nur Tools, die der Agent hat: integrierte oder seine MCP-Tools nach Tool-Name.",
+        "only": "Nur Tools, die der Agent hat: integrierte oder seine Konnektor-Tools nach Tool-Name.",
         "execute": "execute fragt immer; ask_user lässt sich nicht absichern (es ist selbst eine Frage).",
         "defaults": "Das sind die Standards des Agents; du kannst sie auf seiner Seite für dich ändern."
       },
@@ -620,7 +619,7 @@
       "promptFile": "Lade diese Datei mit dem YAML hoch (oder leg sie in die .zip) oder schreib den Prompt inline.",
       "subName": "Benenne ihn um: Fact Checker → fact-checker.",
       "skill": "Füg den Skill zuerst deinem Pool hinzu oder entferne ihn aus skills.",
-      "gateway": "Prüf die Server- und Tool-Namen oder entferne das Tool."
+      "gateway": "Prüf die Namen von Konnektor und Tool oder entferne das Tool."
     }
   },
   "rules": {
@@ -686,7 +685,7 @@
     "teamSummary": "{{team}} · {{levels}}",
     "levels_one": "{{count}} Ebene",
     "levels_other": "{{count}} Ebenen",
-    "mcpTools": "MCP-Tools",
+    "mcpTools": "Konnektor-Tools",
     "issues": "Probleme",
     "issuesOn": "Probleme bei {{name}}",
     "showAll": "Alle anzeigen",
@@ -799,11 +798,10 @@
     "removeShort": "Entfernen",
     "tools": {
       "saveFailed": "Der Agent ist gespeichert, diese Tool-Auswahl aber noch nicht",
-      "saveFailedBody": "Bis dahin bleiben seine MCP-Tools, wie sie waren.",
-      "help": "Tools kommen von den MCP-Servern, die du unter Plugins hinzufügst. Was du hier anschaltest, wird für dich und diesen Agent gespeichert, sobald er erstellt oder übernommen ist. Es wird nicht in die Definition des Agents geschrieben, sodass ein geteilter oder exportierter Agent nie auf deine Server verweist.",
-      "intro": "Die Tools deiner MCP-Server sind anfangs aus. Schalte die an, die dieser Agent nutzen darf. Sie werden mit dem Agent gespeichert und erscheinen unter Freigaben.",
-      "loadingServers": "Deine MCP-Server werden geladen",
-      "loadFailed": "Deine MCP-Server konnten nicht geladen werden.",
+      "saveFailedBody": "Bis dahin bleiben seine Konnektor-Tools, wie sie waren.",
+      "help": "Das sind die Tools der Konnektoren, die du unter Plugins hast. Was du hier umschaltest, wird für dich und diesen Agent gespeichert, sobald er erstellt oder übernommen ist. Es wird nicht in die Definition des Agents geschrieben, sodass ein geteilter oder exportierter Agent nie auf deine Konnektoren verweist.",
+      "intro": "Die Tools deiner Konnektoren sind anfangs an. Schalte die aus, die dieser Agent nicht nutzen soll. Sie werden mit dem Agent gespeichert und erscheinen unter Freigaben.",
+      "loadFailed": "Deine Konnektoren konnten nicht geladen werden.",
       "mainOnly": "{{description}} · nur Hauptagent",
       "declaredLabel": "Tools in der Definition",
       "declared": "In der Definition",
@@ -811,7 +809,8 @@
       "removeAlsoBelow_one": "{{key}} entfernen (auch aus {{count}} Subagent)",
       "removeAlsoBelow_other": "{{key}} entfernen (auch aus {{count}} Subagents)",
       "alsoRemoved_one": "Auch aus {{count}} Subagent entfernt",
-      "alsoRemoved_other": "Auch aus {{count}} Subagents entfernt"
+      "alsoRemoved_other": "Auch aus {{count}} Subagents entfernt",
+      "loadingConnectors": "Deine Konnektoren werden geladen"
     },
     "approvals": {
       "saveFailed": "Der Agent ist gespeichert, diese Auswahl aber noch nicht",
@@ -827,12 +826,12 @@
       "whenHintNamed": "„{{name}}“ liest das, um zu entscheiden, wann er ihm Arbeit übergibt.",
       "descriptionPlaceholder": "Prüft eine Behauptung anhand einer zweiten, unabhängigen Quelle.",
       "promptPlaceholder": "Du prüfst jeweils eine Behauptung. Finde eine zweite, unabhängige Quelle und sag, ob sie übereinstimmt…",
-      "toolsSome_one": "Das MCP-Tool des Agents ({{count}}), wenn du willst. Integrierte Tools hat jeder Agent.",
-      "toolsSome_other": "Einige oder alle der {{count}} MCP-Tools des Agents. Integrierte Tools hat jeder Agent.",
-      "toolsSomeNamed_one": "Das MCP-Tool von „{{name}}“ ({{count}}), wenn du willst. Integrierte Tools hat jeder Agent.",
-      "toolsSomeNamed_other": "Einige oder alle der {{count}} MCP-Tools von „{{name}}“. Integrierte Tools hat jeder Agent.",
-      "toolsNone": "Der Agent hat keine MCP-Tools zum Teilen; integrierte Tools hat jeder Agent.",
-      "toolsNoneNamed": "„{{name}}“ hat keine MCP-Tools zum Teilen; integrierte Tools hat jeder Agent.",
+      "toolsSome_one": "Das Konnektor-Tool des Agents ({{count}}), wenn du willst. Integrierte Tools hat jeder Agent.",
+      "toolsSome_other": "Einige oder alle der {{count}} Konnektor-Tools des Agents. Integrierte Tools hat jeder Agent.",
+      "toolsSomeNamed_one": "Das Konnektor-Tool von „{{name}}“ ({{count}}), wenn du willst. Integrierte Tools hat jeder Agent.",
+      "toolsSomeNamed_other": "Einige oder alle der {{count}} Konnektor-Tools von „{{name}}“. Integrierte Tools hat jeder Agent.",
+      "toolsNone": "Der Agent hat keine Konnektor-Tools zum Teilen; integrierte Tools hat jeder Agent.",
+      "toolsNoneNamed": "„{{name}}“ hat keine Konnektor-Tools zum Teilen; integrierte Tools hat jeder Agent.",
       "itsTools": "Seine Tools",
       "sameAsAbove": "Wie oben",
       "chooseSome": "Einige wählen",

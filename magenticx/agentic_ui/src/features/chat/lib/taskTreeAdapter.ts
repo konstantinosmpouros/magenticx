@@ -16,7 +16,7 @@ import {
   toTitleCase,
 } from "@/features/inference";
 import { formatCompactTokens } from "@/shared/lib/utils";
-import { liveCoTTitle } from "./cotTitle";
+import { latestStepTitle } from "./cotTitle";
 import type { McpToolOriginOf } from "./mcpToolDirectory";
 import type {
   AsyncTask,
@@ -96,7 +96,7 @@ export function taskLatestStep(
   const last = blocks[blocks.length - 1];
   if (!last) return null;
   const text =
-    last.kind === "content" ? i18n.t("chat:agentMap.writing") : liveCoTTitle(last.items, originOf);
+    last.kind === "content" ? i18n.t("chat:agentMap.writing") : latestStepTitle(last.items, originOf);
   const toolRuns = blocks.reduce(
     (count, block) =>
       block.kind === "thinking" ? count + block.items.filter((item) => item.kind === "tool").length : count,

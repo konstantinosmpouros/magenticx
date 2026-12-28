@@ -217,7 +217,7 @@ describe("start errors of the agent commands", () => {
     expect(getInferenceStartErrorCopy(limited, fallback).title).toBe("Workflow build limit reached");
   });
 
-  it("sends a research start without a web search server to Plugins", () => {
+  it("sends a research start without a web search connector to Plugins", () => {
     const missing = new ApiError("No web search", {
       status: 409,
       detailObject: { code: "research_no_web_search", message: "No web search server." },
@@ -225,7 +225,7 @@ describe("start errors of the agent commands", () => {
     expect(getInferenceStartErrorCopy(missing, fallback)).toEqual({
       title: "No web search available",
       description:
-        "Research needs a web search server in Plugins, or a model whose provider offers web search (OpenAI or Anthropic). Set one up, then send again.",
+        "Research needs a web search connector in Plugins, or a model whose provider offers web search (OpenAI or Anthropic). Set one up, then send again.",
     });
     const deepMissing = new ApiError("No web search", {
       status: 409, detailObject: { code: "deep-research_no_web_search", message: "No web search server." },

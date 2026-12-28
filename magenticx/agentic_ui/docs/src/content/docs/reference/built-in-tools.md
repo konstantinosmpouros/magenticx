@@ -82,4 +82,4 @@ An agent can never delete a conversation. Scheduled tasks and workflows do not h
 
 ## What is not built in
 
-There is no web search in a normal chat until you add one. Add a search server in [Plugins](/docs/guide/mcp-servers). To send, post or change things in other services, add a [connector](/docs/guide/connectors).
+There is no web search in a normal chat until you add one. Add a [connector](/docs/guide/connectors) that searches it, such as Exa or Tavily. To send, post or change things in other services, add their connector.

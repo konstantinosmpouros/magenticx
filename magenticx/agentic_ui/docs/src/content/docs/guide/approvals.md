@@ -38,7 +38,7 @@ A new conversation starts with the mode you used last. If you change the mode wh
 | Save or delete a memory | Asks | Asks | If selected | Runs |
 | Run code | Asks | Asks | Asks | Runs |
 | Start a helper in the background | Asks | Asks | If selected | Runs |
-| Use a tool of an MCP server | Asks | Asks | If selected | Runs |
+| Use a tool of a connector | Asks | Asks | If selected | Runs |
 | Read in Gmail, Google Drive, Google Calendar or Slack | Asks | Runs | If selected | Runs |
 | Send, share or delete there | Asks | Asks | Asks | Asks |
 
@@ -53,8 +53,8 @@ The agent then acts without waiting, and some actions cannot be undone. Text tha
 When a tool needs your approval, the agent stops and shows what it wants to do: the command, the file, or the message with its contents.
 
 1. Read what it is about to do.
-2. Choose **Allow** or **Deny**. When you deny, you can add a reason, and the agent reads it.
-3. If several are waiting, answer them one by one, or use **Allow all** or **Deny all**, then **Send**.
+2. Choose **Allow** or **Deny**. One click is enough. If you want the agent to know why, write the reason before you choose **Deny**.
+3. If several are waiting, answer them one by one, then **Send**. **Allow all** and **Deny all** send at once.
 
 What you deny does not run. The agent goes on without it, and often tries another way.
 

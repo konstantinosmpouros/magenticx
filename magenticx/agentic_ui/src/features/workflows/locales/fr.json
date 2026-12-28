@@ -410,7 +410,7 @@
     "ruleOp": "Choisissez un opérateur.",
     "rulePath": "Une règle nécessite un chemin à tester.",
     "rulePattern": "Un chemin est une suite de noms séparés par des points : lettres, chiffres, _ . -",
-    "toolHint": "Outils intégrés et outils de vos propres serveurs MCP (Plugins › Serveurs MCP).",
+    "toolHint": "Outils intégrés et outils de vos connecteurs (Plugins › Connecteurs).",
     "variablePlaceholder": "variable"
   },
   "graph": {
@@ -1302,7 +1302,7 @@
   "toolField": {
     "choose": "Choisir un outil",
     "goneNote": "Cet outil n’est plus disponible. Choisissez-en un autre.",
-    "keptNote": "Les outils des serveurs ne peuvent pas être listés pour le moment ; cet outil est conservé.",
+    "keptNote": "Les outils de vos connecteurs ne peuvent pas être listés pour le moment ; cet outil est conservé.",
     "loadFailed": "La liste des outils n’a pas pu être chargée.",
     "loading": "Chargement des outils…",
     "noMatch": "Aucun outil ne correspond.",
@@ -1311,7 +1311,7 @@
     "retry": "Réessayer",
     "search": "Rechercher des outils",
     "serverUnavailable": "Ses outils ne peuvent pas être listés pour le moment.",
-    "serversUnavailable": "Les outils des serveurs ne peuvent pas être listés pour le moment.",
+    "serversUnavailable": "Les outils de vos connecteurs ne peuvent pas être listés pour le moment.",
     "tools": "Outils"
   },
   "tools": {
@@ -1324,7 +1324,7 @@
     "server": {
       "changed": "Ses outils ont changé : examinez-les dans Plugins",
       "failed": "Ne répond pas",
-      "overRunCap": "Au-delà de la limite du serveur",
+      "overRunCap": "Au-delà de la limite de connecteurs",
       "refused": "A refusé la connexion",
       "timeout": "Délai dépassé",
       "tooManyTools": "A trop d’outils",

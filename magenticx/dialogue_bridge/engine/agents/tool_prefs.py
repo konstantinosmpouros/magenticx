@@ -162,7 +162,7 @@ async def set_approval(
 
 
 def on_by_default(row: Dict[str, Any]) -> bool:
-    """Whether a tool is on before the user chooses: the agent declares it, or it is a connector's (plan 53)."""
+    """Whether a tool is on before the user chooses: the agent declares it, or it is a connector's (plans 53 and 58)."""
     return bool(row.get("onByDefault", False)) or bool(row.get("declared", True))
 
 

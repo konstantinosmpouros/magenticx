@@ -1,3 +1,5 @@
+import { useTranslation } from "react-i18next";
+
 import { useMcpConfigJson } from "@/features/plugins/hooks/useMcpConfigJson";
 import { McpJsonEditor } from "./McpJsonEditor";
 import { McpJsonReview } from "./McpJsonReview";
@@ -5,7 +7,7 @@ import { McpJsonView } from "./McpJsonView";
 import { McpJsonSkeleton, McpServersError } from "./McpServersStates";
 
 /**
- * The MCP tab's JSON view (plan 46 §4.5): reading the file, editing it, and
+ * The user's connectors as an mcp.json (plan 46 §4.5): reading the file, editing it, and
  * reviewing the edit before Apply, one step at a time in the same place. It
  * is mounted only while the JSON view is chosen, so leaving it drops a draft
  * (and any key pasted in it) with it.
@@ -17,6 +19,7 @@ export function McpJsonPanel({
   userId: string | null;
   secretsWindow: boolean;
 }) {
+  const { t } = useTranslation("plugins");
   const json = useMcpConfigJson({ userId, secretsWindow });
 
   if (json.mode === "edit") {
@@ -48,7 +51,7 @@ export function McpJsonPanel({
   }
   if (json.loading) return <McpJsonSkeleton />;
   if (!json.config) {
-    return json.error ? <McpServersError onRetry={json.retry} message="Couldn't load mcp.json." /> : null;
+    return json.error ? <McpServersError onRetry={json.retry} message={t("json.loadFailed")} /> : null;
   }
   return <McpJsonView config={json.config} onDownload={json.download} onEdit={json.startEditing} />;
 }

@@ -2,13 +2,10 @@ import type { ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/shared/ui/collapsible";
 import { cn } from "@/shared/lib/utils";
-import { FadingLine } from "./FadingLine";
 import type { WorkedTitle } from "@/features/chat/lib/workedRow";
 
 type WorkedRowProps = {
   title: WorkedTitle;
-  /** What the run did, counted ("Read 3 files, messaged 2 agents"). */
-  summary?: string | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** The run's steps (the timeline's own blocks), shown when open. */
@@ -24,7 +21,7 @@ type WorkedRowProps = {
  * once the answer is done (while it works its steps render flat); the caller
  * decides that.
  */
-export function WorkedRow({ title, summary, open, onOpenChange, children }: WorkedRowProps) {
+export function WorkedRow({ title, open, onOpenChange, children }: WorkedRowProps) {
   return (
     <Collapsible open={open} onOpenChange={onOpenChange} className="flex w-full min-w-0 flex-col">
       <CollapsibleTrigger
@@ -45,7 +42,7 @@ export function WorkedRow({ title, summary, open, onOpenChange, children }: Work
             The `{" "}` between the parts are for the button's accessible name
             ("Worked for 12s · Cancelled"); the flex gap does the spacing. */}
         <span className="flex min-w-0 items-baseline gap-1.5">
-          <span className={summary ? "shrink-0" : "truncate"}>{title.label}</span>
+          <span className="truncate">{title.label}</span>
           {title.time ? (
             <>
               {" "}
@@ -56,13 +53,6 @@ export function WorkedRow({ title, summary, open, onOpenChange, children }: Work
             <>
               {" "}
               <span className="shrink-0 font-normal text-muted-foreground/70">· {title.ended}</span>
-            </>
-          ) : null}
-          {summary ? (
-            <>
-              {" "}
-              <span className="shrink-0 font-normal text-muted-foreground/70">·</span>{" "}
-              <FadingLine text={summary} className="font-normal text-muted-foreground/70" />
             </>
           ) : null}
         </span>

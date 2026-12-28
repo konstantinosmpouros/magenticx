@@ -97,7 +97,7 @@
         },
         "agent-tools": {
           "title": "Give it tools",
-          "body": "Web search, files, your MCP servers — and which of them must ask you first."
+          "body": "Web search, files, your connectors — and which of them must ask you first."
         },
         "agent-save": {
           "title": "Create it",
@@ -152,20 +152,20 @@
     "plugin": {
       "steps": {
         "plugin-tabs": {
-          "title": "Three kinds of plugins",
-          "body": "MCP servers, skills and connectors, one tab each. What you installed is marked, and the filter can show only that."
+          "title": "Two kinds of plugins",
+          "body": "Connectors and skills, one tab each. Yours are on top, and more to add are under Browse."
         },
         "plugin-search": {
           "title": "Find one",
-          "body": "One search for both. Open an MCP server to see its tools before you add it."
+          "body": "One search for both. Open a connector to see its tools before you add it."
         },
         "plugin-new": {
           "title": "Add your own",
-          "body": "New makes a skill, or adds an MCP server by its URL. Keys stay encrypted on our side."
+          "body": "Add your own connector by its URL, or make a skill. Keys stay encrypted on our side."
         }
       },
       "title": "Add a plugin",
-      "about": "Skills and MCP servers for your agents."
+      "about": "Connectors and skills for your agents."
     },
     "files": {
       "steps": {
@@ -243,7 +243,7 @@
       },
       "plugins": {
         "name": "Plugins",
-        "what": "skills and your own MCP servers"
+        "what": "your connectors and skills"
       },
       "automations": {
         "name": "Automations",

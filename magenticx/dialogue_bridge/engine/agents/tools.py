@@ -123,9 +123,9 @@ async def _fetch_tool_manifest(db: AsyncSession, user_id: str, slug: str) -> dic
 
 
 _UNAVAILABLE_REASONS = {
-    "changed": "This server's tools changed: review them in Plugins.",
-    "blocked": "This server's address isn't allowed.",
-    "auth_required": "This server needs you to sign in again in Plugins.",
+    "changed": "This connector's tools changed: review them in Plugins.",
+    "blocked": "This connector's address isn't allowed.",
+    "auth_required": "This connector needs you to sign in again in Plugins.",
 }
 #: Plan 51: a tool the user switched off on its server's page, for every agent.
 _TOOL_OFF_REASON = "Off in Plugins."
@@ -146,11 +146,10 @@ def _tool_category(tool: dict[str, Any]) -> str:
 async def user_server_tool_rows(db: AsyncSession, user_id: str) -> list[dict[str, Any]]:
     """Tool rows for the user's own servers (catalogue vendor and custom), from their snapshots.
 
-    Plan 46: off on every agent until switched on (never declared: an agent
-    may not name a user's server) and Ask first on by default, an ordinary
-    switch the user can turn off. A connector's tools (plan 53) are the
-    exception: those its page leaves on are on for every agent until one agent
-    switches them off. Whether the server is marked Trusted plays
+    Never declared (an agent may not name a user's server), yet on for every
+    agent: those a connector's page leaves on are on until one agent switches
+    them off (plan 58). Ask first is on by default, an ordinary switch the
+    user can turn off. Whether the server is marked Trusted plays
     no part in approvals: the row carries ``trusted`` for display only, and
     its gate is never locked. The agents service
     cannot list these: only the bridge holds the snapshot, and the agents'
@@ -164,7 +163,6 @@ async def user_server_tool_rows(db: AsyncSession, user_id: str) -> list[dict[str
         entry = entries.get(server.catalogue_id or "")
         if not server.enabled:
             continue
-        connector = mcp_registry.is_connector(server)
         server_reason = _UNAVAILABLE_REASONS.get(server.health)
         off = set(mcp_registry.disabled_tools(server))
         group = server.display_name or (entry.display_name if entry is not None else server.server_id)
@@ -184,10 +182,10 @@ async def user_server_tool_rows(db: AsyncSession, user_id: str) -> list[dict[str
                 # A reviewed connector's reads are ours to call reads; every other category is the server's claim.
                 "category": "read" if rule == connector_profiles.RULE_READ else _tool_category(tool),
                 "declared": False,
-                "onByDefault": connector,
+                "onByDefault": True,
                 "available": reason is None,
                 "unavailableReason": reason,
-                "enabled": connector,
+                "enabled": True,
                 "approval": rule != connector_profiles.RULE_READ,
                 "approvalLocked": rule == connector_profiles.RULE_GUARDED,
                 "serverId": server.server_id,

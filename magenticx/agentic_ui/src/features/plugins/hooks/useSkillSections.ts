@@ -5,9 +5,8 @@ import { searchCatalogue } from "@/shared/lib/api";
 import type { CatalogueSkill, SkillSection } from "@/shared/lib/types";
 import { SKILL_SECTIONS } from "@/features/plugins/lib/groups";
 
-/** One Skills-tab section on the main view: its first rows and how many it holds. */
-/** A section's rows; its title is the "plugins" key `skillSections.<id>`, resolved at render. */
-type SkillSectionRows = { id: SkillSection; skills: CatalogueSkill[]; };
+/** A category's first rows and how many it holds; its title is the "plugins" key `skillSections.<id>`. */
+type SkillSectionRows = { id: SkillSection; skills: CatalogueSkill[]; total: number };
 
 type SkillSectionsState = {
   /** The sections that hold skills, in order; null while the first load runs. */
@@ -46,6 +45,7 @@ export function useSkillSections(enabled: boolean, rows: number): SkillSectionsS
           SKILL_SECTIONS.map((section, index) => ({
             ...section,
             skills: pages[index]!.results,
+            total: pages[index]!.total,
           })).filter((section) => section.skills.length > 0),
         );
         setError(null);

@@ -383,7 +383,7 @@
       "failedLoadFileSFirst": "Falha ao carregar as primeiras linhas do arquivo",
       "failedLoadFiles": "Falha ao carregar seus arquivos",
       "failedLoadMcpJson": "Falha ao carregar o mcp.json",
-      "failedLoadMcpServers": "Falha ao carregar os servidores MCP",
+      "failedLoadMcpServers": "Falha ao carregar seus conectores",
       "failedLoadModels": "Falha ao carregar os modelos",
       "failedLoadPlatformSkill": "Falha ao carregar a habilidade da plataforma {{skillName}}",
       "failedLoadPlatformSkills": "Falha ao carregar as habilidades da plataforma",
@@ -509,7 +509,10 @@
       "signInProviderUnavailable": "Esse provedor de login não está mais disponível.",
       "signInMethodCannotLink": "Esse método de login já está vinculado ou você atingiu o máximo.",
       "couldNotLoadNotifications": "Não foi possível carregar suas configurações de notificações",
-      "couldNotSaveNotifications": "Não foi possível salvar"
+      "couldNotSaveNotifications": "Não foi possível salvar",
+      "failedAddConnector": "Falha ao adicionar o conector",
+      "failedSaveConnector": "Falha ao salvar o conector",
+      "failedRemoveConnector": "Falha ao remover o conector"
     }
   },
   "lib": {
@@ -523,7 +526,7 @@
       "ask_changes": {
         "label": "Perguntar antes de alterações",
         "short": "Edições",
-        "hint": "Pergunta antes de edições, código e MCP"
+        "hint": "Pergunta antes de edições, código e conectores"
       },
       "ask_selected": {
         "label": "Perguntar para ferramentas selecionadas",

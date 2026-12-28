@@ -376,7 +376,7 @@
       "failedLoadFileSFirst": "Αποτυχία φόρτωσης των πρώτων γραμμών του αρχείου",
       "failedLoadFiles": "Αποτυχία φόρτωσης των αρχείων σας",
       "failedLoadMcpJson": "Αποτυχία φόρτωσης του mcp.json",
-      "failedLoadMcpServers": "Αποτυχία φόρτωσης των διακομιστών MCP",
+      "failedLoadMcpServers": "Αποτυχία φόρτωσης των συνδέσεών σας",
       "failedLoadModels": "Αποτυχία φόρτωσης των μοντέλων",
       "failedLoadPlatformSkill": "Αποτυχία φόρτωσης της δεξιότητας πλατφόρμας {{skillName}}",
       "failedLoadPlatformSkills": "Αποτυχία φόρτωσης των δεξιοτήτων της πλατφόρμας",
@@ -502,7 +502,10 @@
       "signInProviderUnavailable": "Αυτός ο πάροχος σύνδεσης δεν είναι πλέον διαθέσιμος.",
       "signInMethodCannotLink": "Αυτός ο τρόπος σύνδεσης έχει ήδη προστεθεί ή έχετε φτάσει το όριο.",
       "couldNotLoadNotifications": "Δεν ήταν δυνατή η φόρτωση των ρυθμίσεων ειδοποιήσεων",
-      "couldNotSaveNotifications": "Δεν ήταν δυνατή η αποθήκευση"
+      "couldNotSaveNotifications": "Δεν ήταν δυνατή η αποθήκευση",
+      "failedAddConnector": "Αποτυχία προσθήκης της σύνδεσης",
+      "failedSaveConnector": "Αποτυχία αποθήκευσης της σύνδεσης",
+      "failedRemoveConnector": "Αποτυχία αφαίρεσης της σύνδεσης"
     }
   },
   "lib": {
@@ -516,7 +519,7 @@
       "ask_changes": {
         "label": "Ερώτηση πριν από αλλαγές",
         "short": "Αλλαγές",
-        "hint": "Ρωτά για αλλαγές, κώδικα και MCP"
+        "hint": "Ρωτά για αλλαγές, κώδικα και συνδέσεις"
       },
       "ask_selected": {
         "label": "Ερώτηση για επιλεγμένα εργαλεία",
@@ -666,16 +669,16 @@
       "write_todos": "Ενημέρωση της λίστας εργασιών"
     },
     "mcpStatus": {
-      "off": "Ανενεργός",
+      "off": "Ανενεργή",
       "toolsChanged": "Τα εργαλεία άλλαξαν",
       "reconnectNeeded": "Χρειάζεται επανασύνδεση",
       "connectNeeded": "Χρειάζεται σύνδεση",
       "keyNeeded": "Χρειάζεται κλειδί",
       "addressBlocked": "Η διεύθυνση δεν επιτρέπεται",
-      "unreachable": "Μη προσβάσιμος",
+      "unreachable": "Μη προσβάσιμη",
       "signInFailed": "Η σύνδεση απέτυχε",
-      "connected": "Συνδεδεμένος",
-      "ready": "Έτοιμος",
+      "connected": "Συνδεδεμένη",
+      "ready": "Έτοιμη",
       "notChecked": "Δεν έχει ελεγχθεί ακόμη"
     },
     "providers": {

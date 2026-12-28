@@ -13,7 +13,8 @@ import { SkillAgents } from "./SkillAgents";
  * agents, source, pinned commit, licence, size), its agents (`SkillAgents`:
  * a switch each, on the same assignment calls as each agent's Skills tab,
  * optimistic and rolled back with a toast on failure), what keeps it safe,
- * and Remove.
+ * and Remove. A skill that ships with the app is on for every agent, so it
+ * has no switches.
  */
 export function SkillAside({
   model,
@@ -32,7 +33,7 @@ export function SkillAside({
   const { t } = useTranslation(["plugins", "common"]);
   const { selections, isLoading, isToggling, toggleSkill } = assignments;
   const onAgent = (agentId: string) => Boolean(selections[agentId]?.includes(model.name));
-  const enabledOn = model.added ? agents.filter((agent) => onAgent(agent.id)).length : 0;
+  const enabledOn = model.builtIn ? agents.length : model.added ? agents.filter((agent) => onAgent(agent.id)).length : 0;
 
   return (
     <aside className="min-w-0 space-y-6">
@@ -44,10 +45,10 @@ export function SkillAside({
                 aria-hidden
                 className={cn("h-1.5 w-1.5 rounded-full", enabledOn ? "bg-success" : "bg-muted-foreground/40")}
               />
-              {enabledOn ? t("skillAside.agentsOn", { on: enabledOn, count: agents.length }) : t("agents.none")}
+              {model.builtIn ? t("builtIn.alwaysOn") : enabledOn ? t("skillAside.agentsOn", { on: enabledOn, count: agents.length }) : t("agents.none")}
             </span>
           </AsideLine>
-          <AsideLine label={t("skillAside.source")}>{model.custom ? t("installed.custom") : (model.sourceLabel ?? t("installed.catalogue"))}</AsideLine>
+          <AsideLine label={t("skillAside.source")}>{model.custom ? t("skillAside.custom") : (model.sourceLabel ?? t("skillAside.catalogue"))}</AsideLine>
           {model.commit ? (
             <AsideLine label={t("skillAside.pinnedCommit")} mono>
               {shortVersion(model.commit)}
@@ -58,7 +59,7 @@ export function SkillAside({
         </AsideRows>
       </InfoCard>
 
-      <SkillAgents
+      {model.builtIn ? null : <SkillAgents
         skillName={model.name}
         added={model.added}
         agents={agents}
@@ -68,7 +69,7 @@ export function SkillAside({
           selections[agentId] === undefined || isLoading(agentId) || isToggling(agentId, model.name)
         }
         onToggle={(agentId) => void toggleSkill(agentId, model.name)}
-      />
+      />}
 
       <InfoCard title={t("aside.security")} className="[&>div:last-child]:mt-3">
         <AsideRows>

@@ -37,7 +37,7 @@ const api = vi.hoisted(() => ({
   renderMyAgentYaml: vi.fn(async () => "name: X\n"),
   setAgentToolApprovals: vi.fn(async () => ({ agentSlug: "x", tools: [] })),
   setAgentToolsEnabled: vi.fn(async () => ({ agentSlug: "x", tools: [] })),
-  // The user's MCP servers (Plugins → MCP servers): none unless a test adds one.
+  // The user's connectors: none unless a test adds one.
   getMcpServers: vi.fn(async (): Promise<McpServersResponse> => ({ servers: [], catalogue: [], secretsWindow: false })),
   importMyAgent: vi.fn(),
 }));
@@ -388,7 +388,7 @@ describe("the model list", () => {
   });
 });
 
-describe("MCP tools in the builder", () => {
+describe("connector tools in the builder", () => {
   const github: McpServer = {
     id: "github",
     kind: "catalogue",
@@ -429,26 +429,27 @@ describe("MCP tools in the builder", () => {
       target: { value: "You research." },
     });
     fireEvent.click(screen.getByRole("tab", { name: /^Tools/ }));
-    // Each server is a card; one that needs a sign-in says so and can't be switched.
+    // Each connector is a card; one that needs a sign-in says so and can't be switched.
     expect(await screen.findByText("Connect needed")).toBeInTheDocument();
     expect(screen.getByRole("switch", { name: /Notion: switch every tool on/ })).toBeDisabled();
-    expect(screen.getByText(/0 of 2 on/)).toBeInTheDocument();
+    // On for every agent: a new one starts with all of its tools and gives up the ones it should not have.
+    expect(screen.getByText(/2 of 2 on/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Show GitHub's tools" }));
-    fireEvent.click(await screen.findByRole("switch", { name: "create_issue: off for this agent" }));
+    fireEvent.click(await screen.findByRole("switch", { name: "search_code: on for this agent" }));
     expect(screen.getByText(/1 of 2 on/)).toBeInTheDocument();
     expect(screen.getByText("1 on")).toBeInTheDocument();
     return ctx;
   };
 
-  it("lists the user's servers and switches the picked tools on after the agent is created", async () => {
+  it("lists the user's connectors and switches the tools given up off after the agent is created", async () => {
     const ctx = await fillAndPick();
     fireEvent.click(screen.getByRole("button", { name: "Create" }));
     await waitFor(() => expect(where()).toBe("/agents/c9"));
     // Never in the definition: the picks are per-agent choices, saved once the agent exists.
     const [payload] = (ctx.userAgents.createAgent as ReturnType<typeof vi.fn>).mock.calls[0];
-    expect(JSON.stringify(payload)).not.toContain("create_issue");
+    expect(JSON.stringify(payload)).not.toContain("search_code");
     expect(api.setAgentToolsEnabled).toHaveBeenCalledTimes(1);
-    expect(api.setAgentToolsEnabled).toHaveBeenCalledWith("u1", "c9", ["github/create_issue"], true);
+    expect(api.setAgentToolsEnabled).toHaveBeenCalledWith("u1", "c9", ["github/search_code"], false);
     const createdAt = (ctx.userAgents.createAgent as ReturnType<typeof vi.fn>).mock.invocationCallOrder[0];
     expect(api.setAgentToolsEnabled.mock.invocationCallOrder[0]).toBeGreaterThan(createdAt);
   });
@@ -465,7 +466,7 @@ describe("MCP tools in the builder", () => {
     expect(api.setAgentToolsEnabled).toHaveBeenCalledTimes(2);
   });
 
-  it("lists a picked MCP tool in its server's card in Approvals, and its switch sets the approval", async () => {
+  it("lists a connector's tool in its card in Approvals, and its switch sets the approval", async () => {
     await fillAndPick();
     fireEvent.click(screen.getByRole("tab", { name: /^Approvals/ }));
     expect(await screen.findByText("1 used")).toBeInTheDocument();
@@ -485,7 +486,7 @@ describe("MCP tools in the builder", () => {
     fireEvent.click(screen.getByRole("button", { name: "Create" }));
     await waitFor(() => expect(where()).toBe("/agents/c9"));
     expect(api.setAgentToolApprovals).toHaveBeenCalledWith("u1", "c9", { "github/create_issue": false });
-    // Tools first: the approval of an MCP tool needs its row on.
+    // Tools first: the approval of a tool needs its row on.
     expect(api.setAgentToolsEnabled.mock.invocationCallOrder[0]).toBeLessThan(
       api.setAgentToolApprovals.mock.invocationCallOrder[0],
     );

@@ -6,7 +6,7 @@
  * A tool reaches the UI under its model-facing name only: a catalogue server's
  * tools keep their served names (`search_repositories`), a custom server's are
  * `<prefix>__<tool>` (plan 46 naming, `agents/utils/mcp_sessions.py`). The
- * user's server list (Plugins → MCP servers, already cached by TanStack Query)
+ * user's server list (Plugins, already cached by TanStack Query)
  * carries every server's id and tools, so a `<prefix>__` name is matched by the
  * prefix the bridge derives from the server's id (`toolPrefix`), and a bare
  * name by the server that serves it. Two catalogue servers serving the same

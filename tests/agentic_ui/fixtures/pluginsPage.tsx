@@ -10,7 +10,7 @@ import { TooltipProvider } from "@/shared/ui/tooltip";
 
 /**
  * The Plugins page (plan 51) as the app routes it, for the UI tests: its
- * routes (`/plugins`, an MCP server's page, a skill's page), the URL in a `where` output,
+ * routes (`/plugins`, a connector's page, a skill's page), the URL in a `where` output,
  * and the browser's Back and Forward as buttons. The test file mocks
  * `@/app/workspaceContext` to read `holder.current`; this fills it with an
  * empty skill library and the given overrides.
@@ -86,9 +86,9 @@ export function renderPluginsPage(
 }
 
 /**
- * A compact row (a catalogue server, a skill, an added server) by its name.
- * A server can sit in two Browse sections at once ("New & noteworthy" and its
- * group), so the first of them is the one.
+ * A compact row (a connector or a skill, the user's or not) by its name.
+ * A connector can sit in two Browse sections at once ("Most popular" and its
+ * category), so the first of them is the one.
  */
 export const findRow = async (name: string) => (await screen.findAllByRole("article", { name }))[0];
 export const getRow = (name: string) => screen.getAllByRole("article", { name })[0];

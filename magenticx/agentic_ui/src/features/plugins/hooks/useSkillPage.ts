@@ -3,7 +3,9 @@ import { i18n } from "@/shared/lib/i18n";
 
 import { getCatalogueSkillDetail } from "@/shared/lib/api";
 import type { CatalogueSkillDetail, SkillFile, UserSkill, UserSkillDetail } from "@/shared/lib/types";
-import { catalogueSkillModel, poolSkillModel, type SkillPageModel } from "@/features/plugins/lib/skillPage";
+import type { PlatformSkillsState } from "@/shared/hooks/usePlatformSkills";
+import { BUILT_IN_SOURCE } from "@/features/plugins/lib/routes";
+import { builtInSkillModel, catalogueSkillModel, poolSkillModel, type SkillPageModel } from "@/features/plugins/lib/skillPage";
 
 export type SkillPageState = {
   /** Null while the skill is still being found, or when it is nowhere (`missing`). */
@@ -19,7 +21,8 @@ export type SkillPageState = {
 /**
  * Finds the skill a page names (plan 51): first in the user's list by its
  * name (its detail read through the shell's cache, which an agent's Skills
- * tab shares), else in the catalogue by `?source=` and its id (read-only:
+ * tab shares); with `?source=built-in` among the ones that ship with the app;
+ * else in the catalogue by `?source=` and its id (read-only:
  * opening never adds; the server pins the version, so it is read once).
  * Adding it from the page moves it to the first case on the next render.
  */
@@ -30,6 +33,7 @@ export function useSkillPage({
   loadingMySkills,
   details,
   onLoadDetail,
+  platform,
 }: {
   skillId: string;
   sourceId: string | null;
@@ -37,8 +41,11 @@ export function useSkillPage({
   loadingMySkills: boolean;
   details: Record<string, UserSkillDetail> | undefined;
   onLoadDetail?: (skillName: string) => Promise<void>;
+  platform: PlatformSkillsState;
 }): SkillPageState {
-  const pool = mySkills.find((skill) => skill.name === skillId) ?? null;
+  const isBuiltIn = sourceId === BUILT_IN_SOURCE;
+  const pool = (!isBuiltIn && mySkills.find((skill) => skill.name === skillId)) || null;
+  const builtIn = (isBuiltIn && platform.skills.find((skill) => skill.name === skillId)) || null;
   const [catalogue, setCatalogue] = useState<CatalogueSkillDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -55,7 +62,7 @@ export function useSkillPage({
   }, [poolName]);
 
   useEffect(() => {
-    if (pool || !sourceId) return;
+    if (pool || !sourceId || isBuiltIn) return;
     let live = true;
     setError(null);
     getCatalogueSkillDetail(sourceId, skillId)
@@ -68,7 +75,13 @@ export function useSkillPage({
     return () => {
       live = false;
     };
-  }, [pool, sourceId, skillId, attempt]);
+  }, [pool, sourceId, isBuiltIn, skillId, attempt]);
+
+  const { loadDetail } = platform;
+  const builtInId = builtIn?.name ?? null;
+  useEffect(() => {
+    if (builtInId) loadDetail(builtInId);
+  }, [builtInId, loadDetail]);
 
   const retry = useCallback(() => setAttempt((n) => n + 1), []);
   const detail = pool ? details?.[pool.name] : undefined;
@@ -82,6 +95,17 @@ export function useSkillPage({
         files: detail?.files ?? null,
         error: null,
         retry,
+      };
+    }
+    if (isBuiltIn) {
+      const read = builtIn ? platform.details[builtIn.name] : undefined;
+      return {
+        model: builtIn ? builtInSkillModel(builtIn) : null,
+        missing: !builtIn && !platform.loading && !platform.error,
+        content: read?.content ?? null,
+        files: read?.files ?? null,
+        error: platform.error,
+        retry: platform.retry,
       };
     }
     if (catalogue) {
@@ -102,5 +126,5 @@ export function useSkillPage({
       error,
       retry,
     };
-  }, [pool, detail, catalogue, sourceId, loadingMySkills, error, retry]);
+  }, [pool, detail, isBuiltIn, builtIn, platform, catalogue, sourceId, loadingMySkills, error, retry]);
 }

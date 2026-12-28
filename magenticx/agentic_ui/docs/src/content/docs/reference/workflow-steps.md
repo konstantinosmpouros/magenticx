@@ -58,7 +58,7 @@ You choose the agent, write the prompt, and set its **Approvals**. The normal mo
 
 ### Tool
 
-One tool of a server or connector you added, or the search in your past conversations. You fill in what the tool asks for. Each tool is marked **Reads**, **Changes** or **Can delete**.
+One tool of a connector you added, or the search in your past conversations. You fill in what the tool asks for. Each tool is marked **Reads**, **Changes** or **Can delete**.
 
 A connector's tools that always ask, such as sending an email in Gmail, cannot be used here. Use an **Agent** step for those.
 
