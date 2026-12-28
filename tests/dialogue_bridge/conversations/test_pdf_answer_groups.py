@@ -69,6 +69,13 @@ def test_a_notice_line_is_its_own_quiet_block():
     assert notes == ["General purpose finished · 22s", "Coordinator failed · 2m 14s"]
 
 
+def test_a_message_from_a_task_at_work_prints_nothing():
+    row = notice("n1", status="running", duration_ms=None)
+    row.task_notice["text"] = "Which one?"
+    (block,) = conversation_turns([msg("a1", "ai", "One."), row, msg("a2", "ai", "Two.")])
+    assert block.content == "One.\n\nTwo."
+
+
 def test_exporting_this_message_takes_the_whole_answer_and_its_question():
     assert [m.id for m in _answer_with_question(BRANCH)] == ["u1", "a1", "n1", "a2", "n2", "a3"]
     later = [*BRANCH, msg("u2", "user", "And now?"), msg("a4", "ai", "Now this.")]

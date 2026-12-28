@@ -337,6 +337,7 @@ The `conversations ↔ messages` cross-FK cycle is resolved via `use_alter` in t
 | `0093_message_recap` | `messages.recap` ("where we left off", kept on the message it follows). Additive; downgrade drops it |
 | `0094_auto_archive` | `user_preferences.auto_archive_months`, 1 for everybody. Additive; downgrade drops it |
 | `0095_nested_conversations` | `conversations.nested_parent_id` / `nested_message_id`: a conversation nested under another (`/btw`) |
+| `0096_agent_message_tools` | Data only: stored approval choices (`user_agent_tool_prefs`) follow two renamed tools, `update_async_task` → `message_agent` and `check_async_task` → `check_session`; a choice already stored for the new name wins |
 
 Partial/`postgresql_where` and pgvector-opclass indexes are always hand-written (autogenerate blind spots). **No inference-run table exists** — the run is the `messages.streaming_*` columns, present since the baseline.
 

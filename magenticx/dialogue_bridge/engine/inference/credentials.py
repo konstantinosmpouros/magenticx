@@ -9,8 +9,9 @@ the route cannot be used to learn whether an id exists.
 
 * A task is live while its mirror row (``conversation_tasks``) is not
   settled. The mirror is written from the ``tasks:status`` Redis stream, so it
-  can lag the task's first request by a moment: an unknown task id is looked
-  up again for up to ``MCP_CREDENTIALS_TASK_WAIT_SECONDS`` before the 404.
+  can lag the task by a moment, both when it starts and when a message makes a
+  finished one go on (plan 56). An unknown or settled task of that user is
+  looked up again for up to ``MCP_CREDENTIALS_TASK_WAIT_SECONDS`` before the 404.
 * A workflow run is live while ``workflow_runs.status`` is ``queued``,
   ``running`` or ``waiting``.
 
@@ -61,14 +62,16 @@ def _refused() -> HTTPException:
 
 
 async def _task_state(db: AsyncSession, user_id: str, task_id: str) -> str | None:
-    """``live``, ``gone`` (settled or someone else's), or None while the mirror has no row yet."""
+    """``live``, ``gone`` (someone else's), or None while the mirror has no row yet, or still has it settled."""
     row = (await db.execute(
         select(ConversationTaskTable.user_id, ConversationTaskTable.status)
         .where(ConversationTaskTable.task_id == task_id)
     )).first()
     if row is None:
         return None
-    return "live" if row.user_id == user_id and row.status not in TASK_SETTLED_STATUSES else "gone"
+    if row.user_id != user_id:
+        return "gone"
+    return "live" if row.status not in TASK_SETTLED_STATUSES else None
 
 
 async def _task_is_live(db: AsyncSession, user_id: str, task_id: str) -> bool:

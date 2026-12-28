@@ -22,7 +22,7 @@ from schema.agents.commands import CommandInvocation
 from schema.inference.runs import InferenceRunOut, InferenceRunResumeIn
 
 #: §14.1. The last three are the settled statuses.
-AsyncTaskStatus = Literal["pending", "running", "waiting_children", "waiting", "success", "error", "cancelled"]
+AsyncTaskStatus = Literal["pending", "running", "waiting_children", "waiting_parent", "waiting", "success", "error", "cancelled"]
 #: The events of the ``tasks:status`` stream (§14.2) and of the conversation channel.
 TaskStatusEvent = Literal["TASK_STARTED", "TASK_STATUS", "TASK_SETTLED"]
 
@@ -127,7 +127,8 @@ class TaskStatusEntry(BaseModel):
 
 
 class TaskNotification(BaseModel):
-    """The notification HumanMessage the agents service built for a settled task."""
+    """The HumanMessage the agents service built for the orchestrator: a settled
+    task's notification, or a message from a task (plan 56)."""
     model_config = ConfigDict(extra="ignore")
 
     content: list[dict[str, Any]] | str = Field(default_factory=list)
@@ -137,11 +138,15 @@ class TaskNotification(BaseModel):
 class OutboxItem(BaseModel):
     """One ``tasks:outbox`` entry / ``GET /tasks/unnotified`` item (§14.2).
 
-    Written when a depth-1 task's whole subtree has settled: the doorbell that
-    wakes the orchestrator. The durable truth is the agents service's
-    ``async_tasks.parent_notified_at``.
+    The doorbell that wakes the orchestrator: a depth-1 task's whole subtree has
+    settled, or (plan 56, ``kind``) the task wrote to it. The durable truth is
+    the agents service's ``async_tasks.parent_notified_at`` / ``async_task_messages``.
     """
     model_config = ConfigDict(extra="ignore")
+
+    kind: Literal["settled", "message"] = "settled"
+    #: Only (and always) on a message.
+    message_id: Optional[str] = Field(None, min_length=1, max_length=_ID_MAX)
 
     task_id: str = Field(..., min_length=1, max_length=_ID_MAX)
     user_id: str = Field(..., min_length=1, max_length=_ID_MAX)
@@ -150,9 +155,21 @@ class OutboxItem(BaseModel):
     root_run_id: Optional[str] = Field(None, max_length=_ID_MAX)
     agent_slug: Optional[str] = Field(None, max_length=_NAME_MAX)
     interactive: bool = True
-    status: Literal["success", "error", "cancelled"]
+    status: Optional[Literal["success", "error", "cancelled"]] = None
     cancelled_by_user: bool = False
     notification: TaskNotification = Field(default_factory=TaskNotification)
+
+    @model_validator(mode="after")
+    def _complete(self) -> "OutboxItem":
+        if (self.status if self.kind == "settled" else self.message_id) is None:
+            raise ValueError("a settled item needs its status, a message its message_id")
+        return self
+
+    def message_text(self) -> Optional[str]:
+        """What the task wrote, for the notice row; None for a settle."""
+        data = self.notification.additional_kwargs.get("lc_data")
+        text = data.get("text") if self.kind != "settled" and isinstance(data, dict) else None
+        return text if isinstance(text, str) else None
 
     def notification_text(self) -> str:
         """The notification's text, as the notice row's content."""

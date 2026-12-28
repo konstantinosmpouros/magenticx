@@ -118,7 +118,7 @@ time only the attempt that answered, never a 429 wait.
 
 | Key fact | Value / detail |
 | --- | --- |
-| Tools with no `TOOL_USAGE` | `write_todos`, `present_artifact`, `render_chart`, `ask_user`, `start_async_task`, `update_async_task` — the normalizer turns them into their own events and emits no tool card, so no `TOOL_USAGE` |
+| Tools with no `TOOL_USAGE` | `write_todos`, `present_artifact`, `render_chart`, `ask_user`, `start_async_task` — the normalizer turns them into their own events and emits no tool card, so no `TOOL_USAGE` |
 | `output_chars` | text length of the result; text blocks only for a list; `0` for a `Command` result |
 | `status: error` | `ToolMessage(status="error")`, `ToolErrorMiddleware` conversions included; LangGraph: `on_tool_error` (a `GraphBubbleUp` pause is not reported) |
 | LangGraph TTFT | only for the calls a node streams (usually its answer generation) |

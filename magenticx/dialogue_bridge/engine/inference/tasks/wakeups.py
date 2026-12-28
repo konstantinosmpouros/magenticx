@@ -1,4 +1,9 @@
-"""Waking the orchestrator when a background task's subtree settles (plan 41 §3.6).
+"""Waking the orchestrator when a background task has something for it (plan 41 §3.6).
+
+That is its result, once its subtree settles, or a message it wrote while it
+works (plan 56). Both are ``OutboxItem``s and wake it the same way; a message
+is marked by its ``message_id`` instead of the task's settle, and is checked to
+be unread right before the wake-up, since a run may have taken it in meanwhile.
 
 Modelled on the scheduled-task fire (``engine/automation/scheduled_tasks.py``
 ``fire_scheduled_task``): the wake-up is an ordinary run started through the
@@ -48,7 +53,7 @@ from enum import Enum
 from typing import Callable, Optional
 
 from fastapi import HTTPException, status
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -69,6 +74,7 @@ from engine.inference.tasks.tasks import (
     AgentsTaskError,
     agents_get_task,
     agents_list_unnotified,
+    agents_mark_message,
     agents_mark_notified,
     upsert_task_mirror,
 )
@@ -131,6 +137,8 @@ async def _wake_once(item: OutboxItem, session_factory: SessionFactory) -> tuple
     if item.cancelled_by_user:
         # The user pressed Stop: they know already (D8).
         return WakeOutcome.SKIPPED, None
+    if item.message_id is not None and not await _still_unread(item):
+        return WakeOutcome.SKIPPED, None
     async with session_factory() as db:
         conversation = (
             await db.execute(
@@ -148,7 +156,7 @@ async def _wake_once(item: OutboxItem, session_factory: SessionFactory) -> tuple
             return WakeOutcome.SKIPPED, None
 
         mirror = await db.get(ConversationTaskTable, item.task_id)
-        if mirror is not None and mirror.notified_at is not None:
+        if item.kind == "settled" and mirror is not None and mirror.notified_at is not None:
             # Handled already; only the agents service's mark is missing.
             return WakeOutcome.SKIPPED, None
         if mirror is None:
@@ -186,15 +194,16 @@ async def _wake_once(item: OutboxItem, session_factory: SessionFactory) -> tuple
             task_notice={
                 "task_id": item.task_id,
                 "name": mirror.name if mirror is not None else (item.agent_slug or "task"),
-                "status": item.status,
-                "duration_ms": _duration_ms(mirror, now),
+                "status": item.status or "running",
+                "duration_ms": _duration_ms(mirror, now) if item.kind == "settled" else None,
+                "text": item.message_text(),
                 "agent_kwargs": dict(item.notification.additional_kwargs),
             },
             created_at=now,
         )
         db.add(notice)
         await db.flush()
-        if mirror is not None:
+        if item.kind == "settled" and mirror is not None:
             mirror.notified_at = now
         db.expire(full, ["messages"])
         full = await load_conversation_full(db, user.id, conversation.id, trial=False)
@@ -221,14 +230,39 @@ async def _wake_once(item: OutboxItem, session_factory: SessionFactory) -> tuple
                            status_code=exc.status_code)
             return WakeOutcome.SKIPPED, None
     inference_run_manager.launch(response.run.id)
-    logger.info("task_wake_started", "Orchestrator woken for a settled task", task_id=item.task_id,
+    logger.info("task_wake_started", "Orchestrator woken for a background task", task_id=item.task_id, kind=item.kind,
                 conversation_id=item.conversation_id, run_id=response.run.id)
     await publish_run_started(response.run)
     return WakeOutcome.WOKEN, response.run
 
 
-async def _mark_handled(item: OutboxItem, session_factory: SessionFactory) -> None:
-    """Record the settle as handled: in the mirror, then in the agents service."""
+async def _still_unread(item: OutboxItem) -> bool:
+    """Whether a message still waits for the orchestrator."""
+    unread = await agents_list_unnotified(
+        settings.async_tasks.unnotified_limit, user_id=item.user_id, conversation_id=item.conversation_id
+    )
+    return any(other.message_id == item.message_id for other in unread)
+
+
+async def _mark_message(item: OutboxItem, *, held: bool) -> None:
+    """Record a message as handled. ``held``: it woke nobody, and
+    stays unread for the orchestrator's next run."""
+    try:
+        if not await agents_mark_message(item, held=held):
+            logger.warning("task_message_mark_refused", "The agents service did not record a message as handled",
+                           task_id=item.task_id)
+    except AgentsTaskError as exc:
+        # Still listed as unread, so the reconcile loop meets it again; a run
+        # that has it in its conversation never takes it in twice.
+        logger.warning("task_message_mark_failed", "Could not tell the agents service a message was handled",
+                       task_id=item.task_id, error_type=str(exc))
+
+
+async def _mark_handled(item: OutboxItem, session_factory: SessionFactory, *, woken: bool = False) -> None:
+    """Record the item as handled: a settle in the mirror, then in the agents service."""
+    if item.kind != "settled":
+        await _mark_message(item, held=not woken)
+        return
     try:
         async with session_factory() as db:
             mirror = await db.get(ConversationTaskTable, item.task_id)
@@ -250,7 +284,7 @@ async def _mark_handled(item: OutboxItem, session_factory: SessionFactory) -> No
 
 
 async def handle_outbox_item(item: OutboxItem, session_factory: Optional[SessionFactory] = None) -> WakeOutcome:
-    """Wake the orchestrator for one settled depth-1 task (429s retried with backoff)."""
+    """Wake the orchestrator for one outbox item (429s retried with backoff)."""
     session_factory = session_factory or SessionLocal
     attempts = settings.async_tasks.wake_retry_attempts
     outcome = WakeOutcome.DEFERRED
@@ -265,18 +299,20 @@ async def handle_outbox_item(item: OutboxItem, session_factory: Optional[Session
             break
         await asyncio.sleep(settings.async_tasks.wake_retry_base_seconds * (2 ** attempt))
     if outcome in (WakeOutcome.WOKEN, WakeOutcome.SKIPPED):
-        await _mark_handled(item, session_factory)
+        await _mark_handled(item, session_factory, woken=outcome is WakeOutcome.WOKEN)
     elif outcome is WakeOutcome.DEFERRED:
         logger.info("task_wake_deferred", "Wake-up deferred to the reconcile loop", task_id=item.task_id)
     return outcome
 
 
 async def wake_pending_for_conversation(conversation_id: str, user_id: str, session_factory: SessionFactory) -> bool:
-    """The ``_finish_run`` safety net: wake once if a settled depth-1 task of
-    this conversation is still unhandled. Returns True when a run was started.
+    """The ``_finish_run`` safety net: wake once if a depth-1 task of this
+    conversation still has something for the orchestrator. Returns True when a
+    run was started.
 
     Cheap when there is nothing to do: the agents service is asked only when
-    the mirror holds such a task.
+    the mirror holds an unhandled settle, or a task still at work, which may
+    have written something while the run that just ended was busy.
     """
     async with session_factory() as db:
         candidates = await db.scalar(
@@ -285,8 +321,10 @@ async def wake_pending_for_conversation(conversation_id: str, user_id: str, sess
             .where(
                 ConversationTaskTable.conversation_id == conversation_id,
                 ConversationTaskTable.depth == 1,
-                ConversationTaskTable.status.in_(TASK_SETTLED_STATUSES),
-                ConversationTaskTable.notified_at.is_(None),
+                or_(
+                    ConversationTaskTable.status.not_in(TASK_SETTLED_STATUSES),
+                    ConversationTaskTable.notified_at.is_(None),
+                ),
             )
         )
     if not candidates:

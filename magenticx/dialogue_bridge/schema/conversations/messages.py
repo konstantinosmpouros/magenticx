@@ -39,8 +39,12 @@ class TaskNoticeOut(BaseModel):
     """``MessageOut.task_notice`` (plan 41 §14.4): what the UI's compact
     notice row for a background task shows.
 
+    ``status`` is how the task ended — or ``running`` when it did not: it only
+    wrote ``text`` to the orchestrator (plan 56), and the clients draw no
+    divider for that.
+
     The stored record also keeps the notification's ``agent_kwargs`` for the
-    agents service; only these four keys ever leave the bridge.
+    agents service; only these keys ever leave the bridge.
     """
     model_config = ConfigDict(extra="ignore")
 
@@ -48,6 +52,7 @@ class TaskNoticeOut(BaseModel):
     name: str
     status: str
     duration_ms: Optional[int] = None
+    text: Optional[str] = None
 
 
 class MessageOut(BaseModel):

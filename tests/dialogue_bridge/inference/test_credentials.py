@@ -107,6 +107,27 @@ async def test_a_task_mirrored_a_moment_late_is_waited_for(client, registry, con
     assert response.status_code == 200
 
 
+async def test_a_finished_task_that_goes_on_is_waited_for(client, registry, conversation_factory, session_factory,
+                                                          seeded_user, monkeypatch):
+    """A message made it go on (plan 56): its run asks for keys before the mirror
+    has heard, and without them the run fails at once."""
+    monkeypatch.setattr(settings.mcp, "credentials_task_wait_seconds", 3.0)
+    conv = await conversation_factory(title="c")
+    await _task(session_factory, conv["conversation_id"], seeded_user.id, "task-1", "success")
+
+    async def reopen_later():
+        await asyncio.sleep(0.4)
+        async with session_factory() as db:
+            task = await db.scalar(select(ConversationTaskTable).where(ConversationTaskTable.task_id == "task-1"))
+            task.status = "running"
+            await db.commit()
+
+    writer = asyncio.create_task(reopen_later())
+    response = await client.post(URL, json={"user_id": seeded_user.id, "task_id": "task-1"}, headers=INTERNAL)
+    await writer
+    assert response.status_code == 200
+
+
 @pytest.mark.parametrize("status,code", [("queued", 200), ("running", 200), ("waiting", 200),
                                          ("succeeded", 404), ("failed", 404), ("cancelled", 404)])
 async def test_workflow_runs_only_while_live(client, registry, session_factory, seeded_user, status, code):

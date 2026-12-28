@@ -48,6 +48,7 @@ import engine.inference.runs.manager as run_manager
 import engine.inference.runs.stream as run_stream
 import engine.inference.runs.records as run_records
 import engine.inference.start as inference_start
+import engine.conversations.conversations as conversations_engine
 import engine.conversations.runtime_reaps as runtime_reaps
 import engine.inference.tasks.consumers as task_consumers_module
 import engine.inference.tasks.wakeups as task_wakeups
@@ -391,7 +392,9 @@ async def test_a_task_continued_after_a_user_stop_wakes_when_it_finishes(
         assert (await s.get(ConversationTaskTable, "task-1")).notified_at is not None
 
     # The reopen entry is missed; only the new settle arrives.
-    await entry("TASK_SETTLED", status="success", settled_at=_now().isoformat() + "Z")
+    # A second later: two reads of the Windows clock can return the same time.
+    settled_at = _now() + timedelta(seconds=1)
+    await entry("TASK_SETTLED", status="success", settled_at=settled_at.isoformat() + "Z")
     async with session_factory() as s:
         assert (await s.get(ConversationTaskTable, "task-1")).notified_at is None
     assert await handle_outbox_item(_outbox(conv_id, seeded_user.id), session_factory) is WakeOutcome.WOKEN
@@ -451,7 +454,107 @@ async def test_the_notice_reaches_the_agent_with_its_kwargs_and_the_ui_without_t
     }
     out = MessageOut.model_validate(notice).model_dump(mode="json")
     assert out["kind"] == "task_notification"
-    assert out["task_notice"] == {"task_id": "t", "name": "r", "status": "success", "duration_ms": 5}
+    assert out["task_notice"] == {"task_id": "t", "name": "r", "status": "success", "duration_ms": 5, "text": None}
+
+
+# ---------------------------------------------------------------------------
+# Messages from a task to the orchestrator (plan 56)
+# ---------------------------------------------------------------------------
+def _message_item(conv_id: str, user_id: str, *, text: str = "Which one?") -> OutboxItem:
+    return _outbox(conv_id, user_id, kind="message", message_id="q_1", status=None, notification={
+        "content": [{"type": "text", "text": f"Your sub-agent writes: {text}"}],
+        "additional_kwargs": {"lc_source": "task_message", "lc_data": {"message_id": "q_1", "text": text}},
+    })
+
+
+async def _working_task(session_factory, conv_id: str, user_id: str, status: str = "waiting_parent") -> None:
+    async with session_factory() as s:
+        s.add(ConversationTaskTable(task_id="task-1", conversation_id=conv_id, user_id=user_id,
+                                    name="researcher", status=status, depth=1, started_at=_now()))
+        await s.commit()
+
+
+def _marks(agents_service) -> list[dict[str, Any]]:
+    return [json.loads(r.content) for r in agents_service.called("POST", "/tasks/messages/q_1/notified")]
+
+
+async def test_a_message_wakes_the_orchestrator(
+    session_factory, seeded_user, seeded_agent, agents_service, launched
+):
+    ids = await _branchy_conversation(session_factory, seeded_user, seeded_agent)
+    await _working_task(session_factory, ids["conversation_id"], seeded_user.id)
+    item = _message_item(ids["conversation_id"], seeded_user.id)
+    agents_service.on("GET", "/tasks/unnotified", httpx.Response(200, json=[item.model_dump(mode="json")]))
+    agents_service.on("POST", "/tasks/messages/q_1/notified", httpx.Response(204))
+
+    assert await handle_outbox_item(item, session_factory) is WakeOutcome.WOKEN
+
+    assert len(launched) == 1
+    async with session_factory() as s:
+        notice = (await s.execute(select(MessageTable).where(MessageTable.kind == "task_notification"))).scalar_one()
+        assert notice.parent_message_id == ids["a2"]
+        shown = MessageOut.model_validate({
+            "id": notice.id, "sender": "user", "created_at": _now(), "updated_at": _now(),
+            "kind": notice.kind, "task_notice": notice.task_notice,
+        }).task_notice
+        assert (shown.text, shown.name, shown.status) == ("Which one?", "researcher", "running")
+        assert notice.task_notice["agent_kwargs"]["lc_source"] == "task_message"
+        # The task goes on: its result will still wake the orchestrator.
+        assert (await s.get(ConversationTaskTable, "task-1")).notified_at is None
+    assert _marks(agents_service) == [{"user_id": seeded_user.id, "held": False}]
+    assert agents_service.called("POST", "/tasks/task-1/notified") == []
+
+
+async def test_a_message_a_run_already_read_wakes_nobody(
+    session_factory, seeded_user, seeded_agent, agents_service, launched
+):
+    ids = await _branchy_conversation(session_factory, seeded_user, seeded_agent)
+    agents_service.on("GET", "/tasks/unnotified", httpx.Response(200, json=[]))
+    agents_service.on("POST", "/tasks/messages/q_1/notified", httpx.Response(204))
+    item = _message_item(ids["conversation_id"], seeded_user.id)
+    assert await handle_outbox_item(item, session_factory) is WakeOutcome.SKIPPED
+    assert launched == []
+
+
+async def test_a_run_end_looks_for_a_message_of_a_working_task(
+    session_factory, seeded_user, seeded_agent, agents_service, launched
+):
+    ids = await _branchy_conversation(session_factory, seeded_user, seeded_agent)
+    await _working_task(session_factory, ids["conversation_id"], seeded_user.id)
+    item = _message_item(ids["conversation_id"], seeded_user.id).model_dump(mode="json")
+    agents_service.on("GET", "/tasks/unnotified", httpx.Response(200, json=[item]))
+    agents_service.on("POST", "/tasks/messages/q_1/notified", httpx.Response(204))
+    await on_run_finished(ids["a2"], session_factory)
+    assert len(launched) == 1
+
+
+async def test_a_stop_holds_a_message_for_the_next_run(
+    session_factory, seeded_user, seeded_agent, agents_service, launched
+):
+    ids = await _branchy_conversation(session_factory, seeded_user, seeded_agent)
+    await _working_task(session_factory, ids["conversation_id"], seeded_user.id)
+    async with session_factory() as s:
+        (await s.get(MessageTable, ids["a2"])).streaming_cancel_requested_at = _now()
+        await s.commit()
+    item = _message_item(ids["conversation_id"], seeded_user.id).model_dump(mode="json")
+    agents_service.on("GET", "/tasks/unnotified", httpx.Response(200, json=[item]))
+    agents_service.on("POST", "/tasks/messages/q_1/notified", httpx.Response(204))
+    await on_run_finished(ids["a2"], session_factory)
+    assert launched == []
+    assert _marks(agents_service) == [{"user_id": seeded_user.id, "held": True}]
+
+
+def test_an_outbox_item_says_what_it_is():
+    assert _outbox("c", "u").kind == "settled"  # an entry written before plan 56
+    for broken in ({"status": None}, {"kind": "message", "status": None}):
+        with pytest.raises(ValueError):
+            _outbox("c", "u", **broken)
+
+
+def test_a_share_never_carries_what_the_agents_wrote_each_other():
+    notice = {"task_id": "t", "name": "r", "status": "running", "text": "secret", "agent_kwargs": {}}
+    public = conversations_engine._public_task_notice(notice)
+    assert public == {"task_id": "t", "name": "r", "status": "running", "duration_ms": None}
 
 
 # ---------------------------------------------------------------------------

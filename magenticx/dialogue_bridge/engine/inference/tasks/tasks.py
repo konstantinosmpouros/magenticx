@@ -170,6 +170,16 @@ async def agents_mark_notified(task_id: str, user_id: str) -> bool:
     return response.status_code in (status.HTTP_200_OK, status.HTTP_204_NO_CONTENT, status.HTTP_404_NOT_FOUND)
 
 
+async def agents_mark_message(item: OutboxItem, *, held: bool) -> bool:
+    """``POST /tasks/messages/{id}/notified``: the orchestrator was woken with this
+    message, or (``held``) reads it on its next run instead."""
+    response = await _call(
+        "POST", _tasks_url(f"/messages/{quote(str(item.message_id), safe='')}/notified"),
+        json={"user_id": item.user_id, "held": held},
+    )
+    return response.status_code in (status.HTTP_200_OK, status.HTTP_204_NO_CONTENT, status.HTTP_404_NOT_FOUND)
+
+
 # ---------------------------------------------------------------------------
 # The mirror
 # ---------------------------------------------------------------------------
@@ -248,10 +258,11 @@ async def list_conversation_tasks(db: AsyncSession, user_id: str, conversation_i
         await db.execute(
             select(ConversationTaskTable)
             .where(ConversationTaskTable.conversation_id == conversation_id)
-            # Parents start before their children, so this is a valid tree order.
+            # Parents before their children, so this is a valid tree order. Not by
+            # started_at: a task that goes on after it finished starts anew.
             .order_by(
-                ConversationTaskTable.started_at.asc(),
                 ConversationTaskTable.created_at.asc(),
+                ConversationTaskTable.depth.asc(),
                 ConversationTaskTable.task_id.asc(),
             )
             .limit(limit)

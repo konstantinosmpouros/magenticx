@@ -556,7 +556,8 @@ def _message_to_share_snapshot(message: MessageTable) -> dict:
 
 
 def _public_task_notice(notice: Any) -> dict | None:
-    """The four keys of a stored task notice a share may carry."""
+    """The keys of a stored task notice a share may carry: never what the agents
+    wrote each other (``text``)."""
     if not isinstance(notice, dict):
         return None
     return {key: notice.get(key) for key in ("task_id", "name", "status", "duration_ms")}

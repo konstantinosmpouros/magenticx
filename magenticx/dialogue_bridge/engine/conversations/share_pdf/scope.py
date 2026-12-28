@@ -96,8 +96,11 @@ class _Turn:
 
 
 def _notice_line(message: MessageTable) -> str:
-    """"Researcher finished · 2m 14s" for a task notice, as the chat's marker reads."""
+    """"Researcher finished · 2m 14s" for a task notice, as the chat's marker reads;
+    empty for a message from a task still at work, which the chat marks with nothing."""
     notice = message.task_notice if isinstance(message.task_notice, dict) else {}
+    if notice.get("status") == "running":
+        return ""
     name = str(notice.get("name") or "A background task").replace("-", " ").replace("_", " ").strip()
     name = name[:1].upper() + name[1:]
     verb = {"error": "failed", "cancelled": "was stopped"}.get(str(notice.get("status")), "finished")

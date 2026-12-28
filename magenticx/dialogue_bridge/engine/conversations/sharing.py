@@ -247,7 +247,7 @@ def _snapshot_remote_image_url(attachment: dict, message: MessageTable, raw: byt
 def _snapshot_task_notice(item: dict) -> dict | None:
     """A shared background-task notice (plan 41), revalidated, or ``None``.
 
-    Only the four public keys survive: the notification's agent kwargs are
+    Only its public keys survive: the notification's agent kwargs are
     never in a snapshot, so the continued copy's notice is plain history.
     """
     raw = item.get("taskNotice")

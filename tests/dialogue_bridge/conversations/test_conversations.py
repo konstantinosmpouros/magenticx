@@ -4,6 +4,7 @@ from sqlalchemy import select
 
 from core.database import ConversationReportTable, ConversationTable, MessageTable
 from core.settings import settings
+import asyncio
 import engine.conversations.titles
 from router.agents import catalog as catalog_router
 from router.conversations import conversations as conversation_router
@@ -234,6 +235,7 @@ async def test_pinned_list_orders_newest_pin_first(client, seeded_user, conversa
     first = await conversation_factory(title="Pinned first")
     second = await conversation_factory(title="Pinned second")
     await _pin(client, seeded_user.id, first["conversation_id"])
+    await asyncio.sleep(0.03)  # the Windows clock ticks every ~16 ms: two pins could get one time
     await _pin(client, seeded_user.id, second["conversation_id"])
 
     pinned = (await client.get(f"/v1/conversations/{seeded_user.id}/pinned?page=1&size=10")).json()

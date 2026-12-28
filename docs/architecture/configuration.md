@@ -384,7 +384,7 @@ Per-user MCP servers and connectors (plan 46 Part D): the registry, test connect
 | `MCP_SWEEP_INTERVAL_SECONDS` | `300` | The background sweep's cadence (30–86400). |
 | `MCP_SWEEP_BATCH_SIZE` | `50` | Servers re-listed per sweep pass (1–1000). |
 | `MCP_TOOLS_RECHECK_HOURS` | `24` | A server last checked longer ago than this is re-listed by the sweep (the rug-pull check; 1–720). |
-| `MCP_CREDENTIALS_TASK_WAIT_SECONDS` | `3.0` | `POST /v1/internal/credentials` waits up to this for a new background task's mirror row before answering 404 (0–30). |
+| `MCP_CREDENTIALS_TASK_WAIT_SECONDS` | `3.0` | `POST /v1/internal/credentials` waits up to this for the mirror row of a background task that just started, or of a finished one that goes on, before answering 404 (0–30). |
 
 ### Attachments, speech, share, generation
 
