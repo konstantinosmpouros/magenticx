@@ -31,6 +31,7 @@ from core.logging import get_logger
 from harness.agui.cards import is_card_tool, read_card_event
 from harness.agui.emitter import AGUIEmitter, Event, encode
 from harness.agui.previews import image_previews
+from harness.async_tasks.mail import mail_data_of
 from harness.conversation_files.paths import (
     InvalidPath,
     image_link_filename,
@@ -52,10 +53,10 @@ logger = get_logger(__name__)
 _MODES = {"messages", "updates", "custom"}
 
 START_ASYNC_TASK_TOOL_NAME = "start_async_task"
-UPDATE_ASYNC_TASK_TOOL_NAME = "update_async_task"
+MESSAGE_AGENT_TOOL_NAME = "message_agent"
 
-# ``Launched async subagent. task_id: <id>`` (deepagents 0.7.34); an update to
-# a waiting task ends its sentence right after the id.
+# ``Launched async subagent. task_id: <id>`` (deepagents 0.7.34), and the result
+# of a message that put a finished sub-agent back to work (``async_tasks.talk``).
 _LAUNCHED_TASK_ID_RE = re.compile(r"task_id:\s*([A-Za-z0-9_-]+)")
 
 # A task notification deepagents pulls into a running agent's state
@@ -98,6 +99,8 @@ class _RunMemory:
     # USER_INTERJECTION sent, by (text, queued_at): a later state update can
     # carry the same message again (with its id by then), and a resume replays.
     interjections: set[tuple[str, str | None]] = field(default_factory=set)
+    # TASK_MESSAGE sent, by message_id.
+    task_messages: set[str] = field(default_factory=set)
 
 
 _RUNS: dict[str, _RunMemory] = {}
@@ -281,7 +284,9 @@ class AGUIStreamNormalizer:
     ``render_chart``      RENDER_CHART inline chart
     ``ask_user``          nothing: its interrupt is the HITL event
     ``start_async_task``  TASK_LAUNCHED on its result (a failed launch: an
-    ``update_async_task`` errored tool card)
+                          errored tool card)
+    ``message_agent``     its card, and TASK_LAUNCHED (``update``) when it put
+                          a finished sub-agent back to work
     ====================  ===================================================
 
     An interrupt is sent as HITL_INTERRUPT alone. A task notification pulled
@@ -312,11 +317,11 @@ class AGUIStreamNormalizer:
             "ask_user": self._ask_user_call,
             "render_chart": self._render_chart_call,
             START_ASYNC_TASK_TOOL_NAME: self._async_task_call,
-            UPDATE_ASYNC_TASK_TOOL_NAME: self._async_task_call,
         }
 
         # Background tasks.
-        self._async_calls: dict[str, dict[str, Any]] = {}  # start/update call -> what its result needs
+        self._async_calls: dict[str, dict[str, Any]] = {}  # start call -> what its result needs
+        self._agent_messages: dict[str, str] = {}  # message_agent call -> its message
         self._settled_inline: set[tuple[str, str, str]] = set()  # (task, run, status) sent
 
         # Automatic compaction: open from the summary call to the reply after it.
@@ -341,7 +346,7 @@ class AGUIStreamNormalizer:
     def seed_pending_tasks(self, messages: Any) -> None:
         """Before a /resume stream: re-learn the task calls still awaiting a result.
 
-        A gated ``start_async_task`` / ``update_async_task`` was announced on the
+        A gated ``start_async_task`` / ``message_agent`` was announced on the
         previous stream, so without this its launch would lose what it asked for
         once the approval lets it run.
         """
@@ -357,9 +362,11 @@ class AGUIStreamNormalizer:
                 args = tc["args"] if isinstance(tc["args"], dict) else {}
                 if call_id in answered:
                     continue
-                if name in (START_ASYNC_TASK_TOOL_NAME, UPDATE_ASYNC_TASK_TOOL_NAME):
-                    self._async_calls.setdefault(call_id, self._async_call(name, args))
+                if name == START_ASYNC_TASK_TOOL_NAME:
+                    self._async_calls.setdefault(call_id, self._async_call(args))
                     self._silent_tools.add(call_id)
+                elif name == MESSAGE_AGENT_TOOL_NAME:
+                    self._agent_messages[call_id] = str(args.get("message") or "")
 
     # ------------------------------------------------------------- envelope
     @staticmethod
@@ -454,7 +461,7 @@ class AGUIStreamNormalizer:
                     self._on_tool_result(out, msg)
                 elif kind == "ai":
                     self._on_model_reply(out, msg, node, meta)
-                elif not self._on_interjection(out, msg):
+                elif not (self._on_interjection(out, msg) or self._on_task_message(out, msg)):
                     self._on_task_notification(out, msg, node, update)
         return out
 
@@ -643,6 +650,8 @@ class AGUIStreamNormalizer:
     def _on_tool_call(self, out: list[Event], tc: dict[str, Any], meta: dict[str, Any]) -> None:
         """A tool call: a tool card, or the special tool's own event (its result is then no card)."""
         call = _Call(tc["id"], tc["name"], tc["args"] if isinstance(tc["args"], dict) else None, meta)
+        if call.name == MESSAGE_AGENT_TOOL_NAME:
+            self._agent_messages[call.id] = str((call.args or {}).get("message") or "")
         special = self._special_tools.get(call.name)
         if special is not None:
             special(out, call)
@@ -694,8 +703,8 @@ class AGUIStreamNormalizer:
             self._add(out, self.emitter.render_chart(chart_id=call.id, **payload))
 
     def _async_task_call(self, out: list[Event], call: _Call) -> None:
-        """A background task start/update: its result becomes the event."""
-        self._async_calls.setdefault(call.id, self._async_call(call.name, call.args or {}))
+        """A background task's start: its result becomes the event."""
+        self._async_calls.setdefault(call.id, self._async_call(call.args or {}))
 
     def _tool_card_open(self, out: list[Event], call_id: str, name: str, args: Any) -> None:
         """A card for a call whose arguments came whole: START, ARGS and END (they are complete)."""
@@ -779,30 +788,39 @@ class AGUIStreamNormalizer:
             return
         error = getattr(msg, "status", None) == "error"
         name = getattr(msg, "name", None)
-        if call_id in self._async_calls or name in (START_ASYNC_TASK_TOOL_NAME, UPDATE_ASYNC_TASK_TOOL_NAME):
-            self._on_async_task_result(out, msg, str(call_id), name)
-        elif call_id in self._silent_tools:
+        if call_id in self._async_calls or name == START_ASYNC_TASK_TOOL_NAME:
+            self._on_async_task_result(out, msg, str(call_id))
+            return
+        if call_id in self._silent_tools:
             self._silent_tools.discard(call_id)
         elif call_id in self._open_tools and call_id not in self._finished_tools:
             self._tool_card_close(out, call_id, msg, error=error)
+        if name == MESSAGE_AGENT_TOOL_NAME and not error:
+            self._on_agent_continued(out, msg, str(call_id))
 
     # --------------------------------------------------------- background tasks
     @staticmethod
-    def _async_call(name: str, args: Mapping[str, Any]) -> dict[str, Any]:
-        """What a start/update call's result event needs from its arguments."""
-        if name == UPDATE_ASYNC_TASK_TOOL_NAME:
-            return {"name": "", "description": str(args.get("message") or ""), "args": dict(args), "action": "update"}
+    def _async_call(args: Mapping[str, Any]) -> dict[str, Any]:
+        """What a start call's result event needs from its arguments."""
         return {
             "name": str(args.get("subagent_type") or ""), "description": str(args.get("description") or ""),
-            "args": dict(args), "action": "start",
+            "args": dict(args),
         }
 
-    def _on_async_task_result(self, out: list[Event], msg: Any, call_id: str, name: str | None) -> None:
+    def _on_agent_continued(self, out: list[Event], msg: Any, call_id: str) -> None:
+        """TASK_LAUNCHED (``update``) once, when a message put a finished sub-agent
+        back to work: its card shows it running again. The name comes from the tree."""
+        match = _LAUNCHED_TASK_ID_RE.search(message_text(msg))
+        if match is None or call_id in self._run.launched:
+            return
+        self._run.launched.add(call_id)
+        self._add(out, self.emitter.task_launched(
+            task_id=match.group(1), name="", description=self._agent_messages.pop(call_id, ""), action="update",
+        ))
+
+    def _on_async_task_result(self, out: list[Event], msg: Any, call_id: str) -> None:
         """TASK_LAUNCHED once per run; a launch without a task id is an errored tool card."""
-        action = "update" if name == UPDATE_ASYNC_TASK_TOOL_NAME else "start"
-        call = self._async_calls.pop(call_id, None)
-        action = call["action"] if call else action
-        call = call or self._async_call(START_ASYNC_TASK_TOOL_NAME, {})
+        call = self._async_calls.pop(call_id, None) or self._async_call({})
         self._silent_tools.discard(call_id)
         if call_id in self._run.launched:
             return
@@ -811,11 +829,10 @@ class AGUIStreamNormalizer:
         match = None if error else _LAUNCHED_TASK_ID_RE.search(message_text(msg))
         if match:
             self._add(out, self.emitter.task_launched(
-                task_id=match.group(1), name=call["name"], description=call["description"], action=action,
+                task_id=match.group(1), name=call["name"], description=call["description"], action="start",
             ))
             return
-        tool = UPDATE_ASYNC_TASK_TOOL_NAME if action == "update" else START_ASYNC_TASK_TOOL_NAME
-        self._tool_card_open(out, call_id, tool, call["args"])
+        self._tool_card_open(out, call_id, START_ASYNC_TASK_TOOL_NAME, call["args"])
         self._tool_card_close(out, call_id, msg, error=True)
 
     def _on_interjection(self, out: list[Event], msg: Any) -> bool:
@@ -841,6 +858,24 @@ class AGUIStreamNormalizer:
         self._add(out, self.emitter.user_interjection(
             text=text, queued_at=queued_at if isinstance(queued_at, str) else None,
         ))
+        return True
+
+    def _on_task_message(self, out: list[Event], msg: Any) -> bool:
+        """TASK_MESSAGE for a message from an agent one step away.
+
+        ``TaskTalkMiddleware`` adds it before a model call. Returns whether
+        ``msg`` was one.
+        """
+        data = mail_data_of(msg)
+        if data is None:
+            return False
+        key = str(data.get("message_id"))
+        if key not in self._run.task_messages:
+            self._run.task_messages.add(key)
+            try:
+                self._add(out, self.emitter.task_message(dict(data)))
+            except ValidationError:
+                logger.warning("task_message_event_skipped", "Malformed message between agents in a run", message_id=key)
         return True
 
     def _on_task_notification(self, out: list[Event], msg: Any, node: Any, update: Mapping[str, Any]) -> None:

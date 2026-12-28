@@ -17,7 +17,7 @@ run reads ``success`` (a failed run is masked until the subtree settles), so
 deepagents reports it as running and the parent hears once, when it settles.
 
 **Delivery by pull.** When the parent reads a settled task — its middleware's
-pull before a model call, ``check_async_task``, ``list_async_tasks`` — the
+pull before a model call, ``list_async_tasks`` — the
 result has reached it, so ``parent_notified_at`` is set here and no wake-up
 follows (the bridge's run-end hook and reconcile read that column).
 """
@@ -31,13 +31,15 @@ from fastapi import HTTPException, Request, status
 from core.logging import get_logger
 from harness.async_tasks.payloads import result_messages, task_out_from_row
 from harness.async_tasks.run_state import TaskRefused
-from harness.async_tasks.runner import TaskRunner, get_task_runner
+from harness.async_tasks.current import get_task_runner
+from harness.async_tasks.runner import TaskRunner
 from harness.async_tasks.specs import decode_path, graph_id_for
 from harness.async_tasks.store import SETTLED_STATUSES
 from harness.async_tasks.token import (
     LAUNCH_TOKEN_HEADER,
     LaunchClaims,
     LaunchTokenError,
+    same_parent,
     verify_launch_token,
 )
 from schema.agent_protocol import RunCreateIn, RunOut, ThreadCreateIn, ThreadOut
@@ -46,6 +48,7 @@ from schema.async_tasks import (
     TaskCancelIn,
     TaskCancelScopeIn,
     TaskCancelScopeOut,
+    TaskMessageNotifiedIn,
     TaskOut,
     TaskResumeIn,
 )
@@ -76,13 +79,7 @@ def launch_claims(request: Request) -> LaunchClaims:
 
 def is_parent(claims: LaunchClaims, task: Mapping[str, Any]) -> bool:
     """Whether the caller is ``task``'s parent — the only one that may touch it."""
-    if task["user_id"] != claims.user_id or task["conversation_id"] != claims.conversation_id:
-        return False
-    if task["agent_slug"] != claims.agent_slug or task["definition_version"] != claims.definition_version:
-        return False
-    if task.get("parent_task_id") is None:
-        return claims.caller_task_id is None and task["branch_thread_id"] == claims.branch_thread_id
-    return claims.caller_task_id == task["parent_task_id"]
+    return task["definition_version"] == claims.definition_version and same_parent(claims, task)
 
 
 async def _child_task(runner: TaskRunner, claims: LaunchClaims, thread_id: str) -> dict[str, Any]:
@@ -278,16 +275,35 @@ async def tasks_list(user_id: str, conversation_id: str, limit: int) -> list[Tas
 async def tasks_unnotified(limit: int, user_id: str | None, conversation_id: str | None) -> list[OutboxItem]:
     """Settled depth-1 tasks the orchestrator has not been told about (startup reconcile)."""
     runner = get_task_runner()
-    rows = await runner.store.unnotified(
-        max(1, min(limit, MAX_UNNOTIFIED)), user_id=user_id, conversation_id=conversation_id
-    )
-    return [OutboxItem.model_validate(await runner.outbox_item(row)) for row in rows]
+    limit = max(1, min(limit, MAX_UNNOTIFIED))
+    rows = await runner.store.unnotified(limit, user_id=user_id, conversation_id=conversation_id)
+    items = [await runner.outbox_item(row) for row in rows]
+    # Messages no run has read (plan 56): the same doorbell.
+    for mail in await runner.store.mail_to_wake_with(limit, user_id=user_id, conversation_id=conversation_id):
+        task = await runner.store.get_task(mail["task_id"])
+        if task is not None:
+            items.append(runner.mail_outbox_item(task, mail))
+    return [OutboxItem.model_validate(item) for item in items[:limit]]
 
 
 async def tasks_mark_notified(task_id: str, user_id: str) -> None:
     runner = get_task_runner()
     task = await _users_task(runner, task_id, user_id)
     await runner.store.mark_notified(task["task_id"])
+
+
+async def tasks_message_notified(message_id: str, body: TaskMessageNotifiedIn) -> None:
+    """The bridge woke the orchestrator with a message, or holds it
+    back for the orchestrator's next run (the user stopped it)."""
+    runner = get_task_runner()
+    mail = await runner.store.get_mail(message_id)
+    if mail is None:
+        raise _NOT_FOUND
+    await _users_task(runner, mail["task_id"], body.user_id)
+    if body.held:
+        await runner.store.hold_mail(message_id)
+    else:
+        await runner.store.mark_mail_read(message_id)
 
 
 async def tasks_cancel(task_id: str, body: TaskCancelIn) -> TaskOut:
@@ -336,6 +352,7 @@ __all__ = [
     "tasks_get",
     "tasks_list",
     "tasks_mark_notified",
+    "tasks_message_notified",
     "tasks_resume",
     "tasks_unnotified",
     "thread_status",

@@ -25,10 +25,14 @@ from typing import Any
 
 from psycopg.types.json import Jsonb
 
+from harness.async_tasks.mail_store import MAIL_COMMENT, MAIL_DDL, TaskMailStoreMixin
 from harness.conversation_files.cipher import get_file_cipher
 
 #: Task statuses (§14.1). The last three are settled.
 ACTIVE_STATUSES = ("pending", "running", "waiting_children")
+#: Paused with no run of their own until someone answers: the user (an approval)
+#: or the parent agent (plan 56). They hold no slot of the user's.
+PAUSED_STATUSES = ("waiting", "waiting_parent")
 SETTLED_STATUSES = ("success", "error", "cancelled")
 
 #: Run statuses, in the Agent Protocol's words. ``interrupted`` is a run that
@@ -65,6 +69,7 @@ ALTER TABLE async_tasks ADD COLUMN IF NOT EXISTS files_snapshot_hash text;
 ALTER TABLE async_tasks ADD COLUMN IF NOT EXISTS updated_at timestamptz NOT NULL DEFAULT now();
 ALTER TABLE async_tasks ADD COLUMN IF NOT EXISTS result bytea;
 ALTER TABLE async_tasks ADD COLUMN IF NOT EXISTS result_cipher text NOT NULL DEFAULT 'none';
+ALTER TABLE async_tasks ADD COLUMN IF NOT EXISTS reopened_at timestamptz;
 CREATE INDEX IF NOT EXISTS ix_async_tasks_user_status ON async_tasks (user_id, status);
 CREATE INDEX IF NOT EXISTS ix_async_tasks_conversation ON async_tasks (conversation_id);
 CREATE INDEX IF NOT EXISTS ix_async_tasks_parent ON async_tasks (parent_task_id);
@@ -99,7 +104,7 @@ _COMMENTS = [
 #: from anything but this module.
 _TASK_UPDATABLE = frozenset({
     "status", "settled_at", "parent_notified_at", "result_preview", "error",
-    "cancel_reason", "files_snapshot_hash", "model", "description", "result",
+    "cancel_reason", "files_snapshot_hash", "model", "description", "result", "reopened_at",
 })
 _RUN_UPDATABLE = frozenset({"status", "error", "usage", "started_at", "ended_at", "waiting"})
 
@@ -107,7 +112,7 @@ _TASK_COLUMNS = (
     "task_id, user_id, conversation_id, root_run_id, branch_thread_id, parent_task_id, depth, "
     "agent_slug, definition_version, subagent_path, interactive, context, context_cipher, status, "
     "name, description, model, result_preview, error, cancel_reason, files_snapshot_hash, result, result_cipher, "
-    "created_at, updated_at, settled_at, parent_notified_at"
+    "created_at, updated_at, reopened_at, settled_at, parent_notified_at"
 )
 _RUN_COLUMNS = (
     "run_id, task_id, kind, multitask_strategy, status, error, usage, waiting, created_at, started_at, ended_at"
@@ -151,8 +156,8 @@ def _run(row: Mapping[str, Any]) -> dict[str, Any]:
     return run
 
 
-class AsyncTaskStore:
-    """The two task tables over the shared ``agent_runtime`` pool."""
+class AsyncTaskStore(TaskMailStoreMixin):
+    """The task tables (and their messages, ``mail_store``) over the shared ``agent_runtime`` pool."""
 
     def __init__(self, pool: Any) -> None:
         self._pool = pool
@@ -161,7 +166,8 @@ class AsyncTaskStore:
         """Create the tables if absent (run once from the lifespan)."""
         async with self._pool.connection() as conn:
             await conn.execute(_DDL)
-            for statement in _COMMENTS:
+            await conn.execute(MAIL_DDL)
+            for statement in (*_COMMENTS, MAIL_COMMENT):
                 await conn.execute(statement)
 
     # -- tasks ---------------------------------------------------------------
@@ -279,13 +285,13 @@ class AsyncTaskStore:
         the orchestrator on one branch of one conversation."""
         if parent_task_id is not None:
             sql = "SELECT count(*) AS n FROM async_tasks WHERE parent_task_id = %s AND status = ANY(%s)"
-            params: tuple[Any, ...] = (parent_task_id, list((*ACTIVE_STATUSES, "waiting")))
+            params: tuple[Any, ...] = (parent_task_id, list((*ACTIVE_STATUSES, *PAUSED_STATUSES)))
         else:
             sql = (
                 "SELECT count(*) AS n FROM async_tasks WHERE parent_task_id IS NULL AND conversation_id = %s "
                 "AND branch_thread_id = %s AND status = ANY(%s)"
             )
-            params = (conversation_id, branch_thread_id, list((*ACTIVE_STATUSES, "waiting")))
+            params = (conversation_id, branch_thread_id, list((*ACTIVE_STATUSES, *PAUSED_STATUSES)))
         async with self._pool.connection() as conn:
             cur = await conn.execute(sql, params)
             row = await cur.fetchone()
@@ -334,11 +340,11 @@ class AsyncTaskStore:
         return [row["task_id"] for row in rows]
 
     async def unsettled_task_ids(self) -> list[str]:
-        """Every task not settled and not waiting, deepest first (startup recovery)."""
+        """Every task not settled and not waiting for an approval, deepest first (startup recovery)."""
         async with self._pool.connection() as conn:
             cur = await conn.execute(
                 "SELECT task_id FROM async_tasks WHERE status = ANY(%s) ORDER BY depth DESC, created_at",
-                (list(ACTIVE_STATUSES),),
+                ([*ACTIVE_STATUSES, "waiting_parent"],),
             )
             rows = await cur.fetchall()
         return [row["task_id"] for row in rows]
@@ -442,6 +448,7 @@ class AsyncTaskStore:
 
 __all__ = [
     "ACTIVE_STATUSES",
+    "PAUSED_STATUSES",
     "RUN_FINAL_STATUSES",
     "SETTLED_STATUSES",
     "AsyncTaskStore",

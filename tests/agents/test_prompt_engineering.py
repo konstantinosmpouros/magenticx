@@ -299,7 +299,8 @@ def test_a_path_is_not_a_file_the_user_can_open(pe):
 
 
 def test_a_background_task_prompt_gets_only_its_own_sections(pe):
-    # A task (``is_subagent``) gets its instructions, then how to work
+    # A task (``is_subagent``) gets its instructions, then how to talk with
+    # the agent that started it, how to work
     # with the shared files and how to narrate for its panel — not the main
     # agent's workspace, platform verbs or memory.
     task = pe.PromptContext(
@@ -307,18 +308,19 @@ def test_a_background_task_prompt_gets_only_its_own_sections(pe):
         use_memory=True, sandbox_enabled=True,
     )
     out = pe.compose_task_prompt("You write briefs.", task)
-    assert out.startswith("You write briefs.\n\n## Work Efficiently With Files")
+    assert out.startswith("You write briefs.\n\n## The Agent That Started You")
+    assert "## Work Efficiently With Files" in out
     assert "## Narrate Your Work as You Go" in out
     for absent in ("## Your Workspace", "## What You Can Do Beyond Text", "## Your Long-Term Memory",
                    "Keep the User in the Loop"):
         assert absent not in out
-    assert [name for name, _ in pe.task_sections(task)] == ["efficiency", "progress"]
+    assert [name for name, _ in pe.task_sections(task)] == ["parent", "efficiency", "progress"]
     # With the method on (every real task run), it leads, in its sub-agent wording.
     with_method = dataclasses.replace(task, working_method=True)
     assert pe.compose_task_prompt("You write briefs.", with_method).startswith(
         "You write briefs.\n\n## How to Work\n\nYour instructions and your brief define your task"
     )
-    assert [name for name, _ in pe.task_sections(with_method)] == ["method", "efficiency", "progress"]
+    assert [name for name, _ in pe.task_sections(with_method)] == ["method", "parent", "efficiency", "progress"]
 
 
 def test_a_background_task_narrates_for_its_panel_and_returns_a_standalone_result(pe):

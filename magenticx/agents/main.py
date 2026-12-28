@@ -14,7 +14,8 @@ from fastapi import FastAPI
 
 from harness.async_tasks.client import set_protocol_app
 from harness.async_tasks.events import TaskStreamPublisher
-from harness.async_tasks.runner import TaskRunner, set_task_runner
+from harness.async_tasks.current import set_task_runner
+from harness.async_tasks.runner import TaskRunner
 from harness.async_tasks.store import AsyncTaskStore
 from harness.checkpointer import init_durable_checkpointer
 from harness.models.catalog import CatalogStore, load_catalog, run_model_catalog_refresh_loop, set_catalog_store

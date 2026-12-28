@@ -1,10 +1,11 @@
 """Settling background tasks and waking their parents (plan 41 §3.5).
 
 Part of :class:`harness.async_tasks.runner.TaskRunner`. A task settles when its
-latest run has ended, nothing is queued, it is not waiting for an approval and
-every child has settled; its parent is then told — a running task pulls the
-result itself, an idle one is woken with a run whose input is the child's
-notification, the orchestrator gets an outbox row. Also what a parent or the
+latest run has ended, nothing is queued, it is not waiting for an approval or
+for its parent's reply (``messaging``) and every child has settled; its parent
+is then told — a running task pulls the result itself, an idle one is woken
+with a run whose input is the child's notification, the orchestrator gets an
+outbox row. Also what a parent or the
 bridge reads of a task: its notification, its outbox item, its pending
 approvals.
 """
@@ -49,7 +50,14 @@ class TaskSettlementMixin:
         if latest is not None and latest["status"] == "success" and latest.get("waiting"):
             await self._set_status(task, "waiting")
             return None
+        finished = latest is not None and latest["status"] == "success"
         children = await self.store.children(task_id)
+        working = [c for c in children if c["status"] not in SETTLED_STATUSES]
+        if (finished or working) and task_id not in self._no_wake:
+            mail = await self.store.mail_for_task(task_id)
+            if mail:
+                await self._start_mail_run(task, mail)
+                return None
         undelivered = [
             c for c in children if c["status"] in SETTLED_STATUSES and c.get("parent_notified_at") is None
         ]
@@ -58,9 +66,19 @@ class TaskSettlementMixin:
             # pulled in time: wake this task with it now (§3.5).
             await self._wake(task, undelivered[0])
             return None
-        if any(c["status"] not in SETTLED_STATUSES for c in children):
+        asked = await self.store.open_questions(task_id)
+        if working:
             await self._set_status(task, "waiting_children")
-            return None
+            if asked or any(c["status"] != "waiting_parent" for c in working):
+                return None
+            # Every child waits for this task's reply, and nothing else will
+            # wake it: they go on without one.
+            return lambda: self._release([c["task_id"] for c in working])
+        if finished and asked:
+            await self._set_status(task, "waiting_parent")
+            parent_id = task["parent_task_id"]
+            # An idle parent that already read the message has to decide now.
+            return (lambda: self._poke(parent_id)) if parent_id is not None else None
         if latest is None:
             settled, error = "error", RUN_FAILED
         else:

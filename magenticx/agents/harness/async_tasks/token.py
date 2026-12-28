@@ -27,6 +27,7 @@ import hmac
 import json
 import time
 import zlib
+from collections.abc import Mapping
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
@@ -184,11 +185,28 @@ def verify_launch_token(token: str | None) -> LaunchClaims:
     return claims
 
 
+def same_parent(claims: LaunchClaims, task: Mapping[str, Any]) -> bool:
+    """Whether the caller is the very agent, in the very place, that started ``task``.
+
+    The orchestrator on the branch a depth-1 task was started from; the parent
+    task otherwise. Its definition may have been edited since: that changes
+    what it is told, not whose task this is.
+    """
+    if task["user_id"] != claims.user_id or task["conversation_id"] != claims.conversation_id:
+        return False
+    if task["agent_slug"] != claims.agent_slug:
+        return False
+    if task.get("parent_task_id") is None:
+        return claims.caller_task_id is None and task["branch_thread_id"] == claims.branch_thread_id
+    return claims.caller_task_id == task["parent_task_id"]
+
+
 __all__ = [
     "LAUNCH_TOKEN_HEADER",
     "InheritedContext",
     "LaunchClaims",
     "LaunchTokenError",
     "mint_launch_token",
+    "same_parent",
     "verify_launch_token",
 ]

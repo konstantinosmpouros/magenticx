@@ -20,7 +20,7 @@ middleware. Three consumers:
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from typing import Any, Literal
+from typing import Any, Literal, TypeVar
 
 from deepagents.middleware.async_subagents import _event, _final_content, _notification_message
 from langchain_core.messages import BaseMessage, HumanMessage
@@ -33,6 +33,21 @@ NOTIFICATION_KWARGS = frozenset({"lc_source", "lc_data", "deepagents_notificatio
 TASK_NOTIFICATION_KIND = "task_notification"
 
 SettledStatus = Literal["success", "error", "cancelled"]
+
+_T = TypeVar("_T")
+
+
+def with_our_tool_names(value: _T) -> _T:
+    """``value`` (a text, or a message upstream built) naming our tools where
+    upstream names the two that ours replaced (``client``). A sub-agent's own
+    result is part of such a message; the names mean the same there."""
+    if isinstance(value, str):
+        return value.replace("check_async_task", "check_session").replace("update_async_task", "message_agent")
+    if isinstance(value, dict):
+        return {key: with_our_tool_names(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [with_our_tool_names(item) for item in value]
+    return value
 
 
 def final_content(messages: Sequence[Any]) -> list[dict[str, Any]]:
@@ -53,14 +68,14 @@ def build_notification(
     ``agent_name`` must be the name the parent knows the sub-agent by, and
     ``run_id`` the task's latest run, so the parent's middleware matches it to
     the task it tracks. A failure carries no detail (it could hold internals);
-    the parent reads ``check_async_task`` for the status.
+    the parent looks into its session (``check_session``) for what went wrong.
     """
     details: dict[str, Any] = {}
     if status == "success":
         details["result"] = list(result or [{"type": "text", "text": "(completed with no output messages)"}])
     elif status == "error":
         details["error"] = "The subagent failed."
-    return _notification_message(_event(task_id, agent_name, status, run_id, **details))
+    return with_our_tool_names(_notification_message(_event(task_id, agent_name, status, run_id, **details)))
 
 
 def notification_payload(message: Mapping[str, Any]) -> dict[str, Any]:
@@ -120,4 +135,5 @@ __all__ = [
     "notification_payload",
     "text_preview",
     "to_human_message",
+    "with_our_tool_names",
 ]

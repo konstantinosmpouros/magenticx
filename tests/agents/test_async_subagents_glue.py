@@ -233,62 +233,47 @@ def test_the_other_task_tools_keep_an_ordinary_tool_card(normalizer):
     norm = normalizer.AGUIStreamNormalizer(thread_id="t-check")
     call = AIMessage(
         content="",
-        tool_calls=[{"id": "chk-1", "name": "check_async_task", "args": {"task_id": TASK_ID}}],
+        tool_calls=[{"id": "chk-1", "name": "check_session", "args": {"task_id": TASK_ID}}],
     )
     started = norm.handle_chunk(("updates", {"model": {"messages": [call]}}))
     ended = norm.handle_chunk(
-        ("messages", ToolMessage(content='{"status": "running"}', tool_call_id="chk-1", name="check_async_task"))
+        ("messages", ToolMessage(content="researcher is running.", tool_call_id="chk-1", name="check_session"))
     )
 
     assert _kinds(started) == ["TOOL_CALL_START", "TOOL_CALL_ARGS", "TOOL_CALL_END"]
     assert _kinds(ended) == ["TOOL_CALL_RESULT"]
 
 
-def test_an_update_shows_the_tasks_live_card_in_this_answer(normalizer):
-    # `update_async_task` continues (or clarifies) an existing task: the answer
-    # that sent it shows that task's card ("Updated task"), not a bare tool row,
-    # so the user sees the task working again where they asked for it.
-    norm = normalizer.AGUIStreamNormalizer(thread_id="t-update")
-    call = AIMessage(
-        content="",
-        tool_calls=[{"id": "upd-1", "name": "update_async_task",
-                     "args": {"task_id": TASK_ID, "message": "Carry on with the essay."}}],
-    )
+def _message_agent(norm, call_id: str, result: str, **kw):
+    call = AIMessage(content="", tool_calls=[{"id": call_id, "name": "message_agent",
+                                              "args": {"to": TASK_ID, "message": "Carry on with the essay."}}])
     started = norm.handle_chunk(("updates", {"model": {"messages": [call]}}))
     ended = norm.handle_chunk(("messages", ToolMessage(
-        content=f"Updated async subagent. task_id: {TASK_ID}", tool_call_id="upd-1", name="update_async_task")))
+        content=result, tool_call_id=call_id, name="message_agent", **kw)))
+    return started, ended
 
-    assert started == []
+
+def test_a_message_that_restarts_a_sub_agent_shows_its_live_card(normalizer):
+    # A message is a tool card like any other. When it put a finished sub-agent
+    # back to work, the answer that sent it shows that task's card too, so the
+    # user sees it working again where they asked for it.
+    norm = normalizer.AGUIStreamNormalizer(thread_id="t-message")
+    started, ended = _message_agent(norm, "msg-1", f"Sent. It had finished, and goes on. task_id: {TASK_ID}")
+
+    assert _kinds(started) == ["TOOL_CALL_START", "TOOL_CALL_ARGS", "TOOL_CALL_END"]
+    assert "TOOL_CALL_RESULT" in _kinds(ended)
     assert _custom(ended, "TASK_LAUNCHED") == [
         {"task_id": TASK_ID, "name": "", "description": "Carry on with the essay.", "action": "update"}
     ]
 
 
-def test_an_update_to_a_task_that_was_waiting_still_links_its_card(normalizer):
-    # deepagents ends the sentence right after the id when it dropped a pending
-    # human request: the id must not keep the full stop (the card would not
-    # find its task and show a nameless "Sub Agent" with no status).
-    norm = normalizer.AGUIStreamNormalizer(thread_id="t-update-waiting")
-    call = AIMessage(content="", tool_calls=[{"id": "upd-3", "name": "update_async_task",
-                                              "args": {"task_id": TASK_ID, "message": "Go on."}}])
-    norm.handle_chunk(("updates", {"model": {"messages": [call]}}))
-    ended = norm.handle_chunk(("messages", ToolMessage(
-        content=f"Updated async subagent. task_id: {TASK_ID}. It was waiting for a human; that request was dropped.",
-        tool_call_id="upd-3", name="update_async_task")))
+def test_a_message_to_a_working_sub_agent_or_a_refused_one_is_only_its_card(normalizer):
+    norm = normalizer.AGUIStreamNormalizer(thread_id="t-message-only")
+    _, sent = _message_agent(norm, "msg-2", "Sent. It keeps working and reads this at its next step.")
+    _, refused = _message_agent(norm, "msg-3", f"Not sent. task_id: {TASK_ID}", status="error")
 
-    assert [v["task_id"] for v in _custom(ended, "TASK_LAUNCHED")] == [TASK_ID]
-
-
-def test_a_failed_update_stays_a_visible_errored_tool_call(normalizer):
-    norm = normalizer.AGUIStreamNormalizer(thread_id="t-update-fail")
-    call = AIMessage(content="", tool_calls=[{"id": "upd-2", "name": "update_async_task",
-                                              "args": {"task_id": "nope", "message": "m"}}])
-    norm.handle_chunk(("updates", {"model": {"messages": [call]}}))
-    ended = norm.handle_chunk(("messages", ToolMessage(
-        content="Unknown task_id: nope", tool_call_id="upd-2", name="update_async_task", status="error")))
-
-    assert "TASK_LAUNCHED" not in _kinds(ended)
-    assert _kinds(ended)[:2] == ["TOOL_CALL_START", "TOOL_CALL_ARGS"]
+    assert _custom(sent, "TASK_LAUNCHED") == [] and _custom(refused, "TASK_LAUNCHED") == []
+    assert "TOOL_CALL_RESULT" in _kinds(sent) and "TOOL_CALL_RESULT" in _kinds(refused)
 
 
 def test_a_call_to_the_removed_task_tool_is_an_ordinary_tool_card(normalizer):
@@ -433,7 +418,7 @@ def test_start_async_task_is_gated_by_default_and_the_follow_ups_are_not(gates):
     resolved = _resolve(gates)
     assert resolved["start_async_task"] is True
     assert "task" not in resolved
-    for name in ("check_async_task", "update_async_task", "cancel_async_task", "list_async_tasks"):
+    for name in ("message_agent", "check_session", "cancel_async_task", "list_async_tasks"):
         assert name not in resolved
 
 
@@ -451,8 +436,8 @@ def test_an_agents_own_gate_is_a_layer_the_user_overrides(gates):
 def test_the_async_task_tools_are_reserved_names(builtins):
     for name in (
         "start_async_task",
-        "check_async_task",
-        "update_async_task",
+        "message_agent",
+        "check_session",
         "cancel_async_task",
         "list_async_tasks",
     ):
@@ -466,12 +451,12 @@ def test_the_builder_lists_the_async_delegation_tools(builtins):
 
     assert "task" not in listed
     assert listed["start_async_task"]["hitlDefault"] is True
-    for name in ("check_async_task", "update_async_task", "cancel_async_task", "list_async_tasks"):
+    for name in ("message_agent", "check_session", "cancel_async_task", "list_async_tasks"):
         assert listed[name]["hitlDefault"] is False
 
 
 def test_every_run_has_the_delegation_tools(builtins):
-    for name in ("start_async_task", "check_async_task", "update_async_task", "cancel_async_task", "list_async_tasks"):
+    for name in ("start_async_task", "message_agent", "check_session", "cancel_async_task", "list_async_tasks"):
         present, reason = builtins.resolve_availability(
             builtins.BUILTIN_BY_NAME[name],
             use_memory=False,
@@ -615,7 +600,7 @@ def test_the_async_delegation_rules_appear_only_when_the_agent_delegates(pe):
     on = pe.compose_system_prompt("x", pe.PromptContext(has_conversation=True, has_subagents=True))
     off = pe.compose_system_prompt("x", pe.PromptContext(has_conversation=True))
 
-    for verb in ("start_async_task", "update_async_task", "cancel_async_task", "check_async_task"):
+    for verb in ("start_async_task", "message_agent", "cancel_async_task", "check_session"):
         assert f"`{verb}`" in on
         assert verb not in off
     assert "Do not poll" in on
@@ -632,14 +617,15 @@ def test_every_delegating_level_is_told_what_a_brief_carries(pe, caps):
     assert brief in caps.DELEGATING_SUBAGENT_PROMPT.replace("\n", " ")
 
 
-def test_resuming_a_task_goes_through_update_not_a_new_task(pe):
+def test_resuming_a_task_goes_through_a_message_not_a_new_task(pe):
     # "Resume it" must continue the same task (same thread, its work so far),
     # never launch a duplicate.
     on = pe.compose_system_prompt("x", pe.PromptContext(has_conversation=True, has_subagents=True))
-    assert "also resumes,\n    continues or restarts one that was stopped, failed or finished" in on
-    assert "Start a new task for the same work only when\n    the user asks for a separate one" in on
+    said = " ".join(on.split())
+    assert "one that was stopped, failed or finished goes on with it, with all its work so far" in said
+    assert "Start a new task for the same work only when the user asks for a separate one" in said
     nested = importlib.import_module("harness.prompt_engineering.prompts.capabilities_prompt")
-    assert "resume or continue a task" in nested.DELEGATING_SUBAGENT_PROMPT
+    assert "rather than starting a new one for the same work" in " ".join(nested.DELEGATING_SUBAGENT_PROMPT.split())
 
 
 def test_a_delegating_sub_agent_is_told_how_to_start_its_own_tasks(caps):

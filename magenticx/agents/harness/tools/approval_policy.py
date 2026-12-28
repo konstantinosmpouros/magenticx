@@ -78,7 +78,9 @@ from harness.tools.builtins import (
     BUILTIN_BY_NAME,
     DEPRECATED_GATE_KEYS,
     EXECUTE_TOOL_NAME,
+    MESSAGE_AGENT_TOOL_NAME,
     ToolCategory,
+    has_finished,
 )
 from utils import get_tool_cache_key
 from utils.mcp_sessions import META_RULE, RULE_GUARDED, RULE_READ
@@ -180,6 +182,14 @@ def _clean_gates(value: Any) -> dict[str, bool]:
     return gates
 
 
+def _restarts_work(args: Any, state: Mapping[str, Any]) -> bool:
+    """Whether a ``message_agent`` call puts a finished sub-agent back to work:
+    like starting one, so the mode decides. Any other message only informs an
+    agent that is already at work."""
+    to = str(args.get("to") or "parent").strip() if isinstance(args, Mapping) else ""
+    return to != "parent" and has_finished(state, to)
+
+
 @dataclass(frozen=True)
 class ApprovalPolicy:
     """Everything a run needs to decide "ask first?" for any of its tools.
@@ -248,7 +258,10 @@ class ApprovalPolicy:
         name = str(request.tool_call.get("name") or "")
         state = request.state if isinstance(request.state, Mapping) else {}
         snapshot = Snapshot.from_state(state.get(SNAPSHOT_KEY)) or self.start
-        ask, why = self.decide(name, snapshot)
+        if name == MESSAGE_AGENT_TOOL_NAME and not _restarts_work(request.tool_call.get("args"), state):
+            ask, why = False, "agent_message"
+        else:
+            ask, why = self.decide(name, snapshot)
         logger.info(
             "approval_decision",
             "Decided whether a tool call asks first",

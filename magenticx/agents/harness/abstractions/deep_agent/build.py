@@ -154,15 +154,17 @@ class GraphBuildMixin:
         stack = ensure_planning_and_filesystem(stack, backend, permissions)
 
         # Every sub-agent, the general-purpose one included, is a background
-        # task (plan 41): the five task tools are the only way to delegate.
+        # task (plan 41): its task tools are the only way to delegate.
         # deepagents' own blocking general-purpose sub-agent (and its `task`
         # tool) is switched off for the model in every case.
         if delegates:
+            launch_token = self._launch_token()
             stack.append(self._task_middleware(
                 top_level(subagents, self.skills_paths),
                 parent_path=(),
-                launch_token=self._launch_token(),
+                launch_token=launch_token,
             ))
+            stack.append(self._talk_middleware(launch_token, has_children=True))
         disable_blocking_general_purpose(model)
 
         return create_deep_agent(
@@ -232,8 +234,11 @@ class GraphBuildMixin:
             self.build_summarization_middleware(node_model, backend),
             *(spec.get("middleware") or []),
         ]
+        launch_token = self._launch_token()
+        # Every task can talk with the agent that started it, with or without sub-agents.
+        stack.append(self._talk_middleware(launch_token, has_children=bool(children)))
         if children:
-            stack.append(self._task_middleware(children, parent_path=node.path, launch_token=self._launch_token()))
+            stack.append(self._task_middleware(children, parent_path=node.path, launch_token=launch_token))
             system_prompt = delegating_subagent_prompt(system_prompt)
         # The task's own platform sections: the working method in its sub-agent
         # wording, how to work with the shared files and how to narrate for its

@@ -128,9 +128,10 @@ _ASK = """\
   irreversible action that no approval covers, such as sending, deleting or
   paying."""
 
-#: Nobody can answer: a scheduled (non-interactive) run, or a background task.
+#: The user cannot answer: a scheduled (non-interactive) run, or a background
+#: task (``who``), whose parent still can (``parent_prompt``).
 _ASSUME = """\
-- **Assume rather than ask.** Nobody can answer a question during this run:
+- **Assume rather than ask.** {who} can answer a question during this run:
   where something is unclear, take the most reasonable reading and say what
   you assumed{where}. Leave out an irreversible action that no approval covers,
   such as sending, deleting or paying, and say it is left open."""
@@ -172,14 +173,14 @@ def method_prompt(context: PromptContext) -> str:
         precedence, goal, context_line = _SUBAGENT_PRECEDENCE, _SUBAGENT_GOAL, _SUBAGENT_CONTEXT_LINE
         existing = _SUBAGENT_EXISTING.format(files=_SUBAGENT_FILES if context.has_conversation else "")
         # `ask_user` is never attached to a background task.
-        ask = _ASSUME.format(where=" in your result")
+        ask = _ASSUME.format(who="Only the agent that started you", where=" in your result")
     else:
         precedence, goal, context_line = _PRECEDENCE, _GOAL, _CONTEXT_LINE
         existing = _EXISTING.format(
             files=_FILES if context.has_conversation else "",
             memory=_MEMORY if context.use_memory else "",
         )
-        ask = _ASK if context.has_ask_user else _ASSUME.format(where="")
+        ask = _ASK if context.has_ask_user else _ASSUME.format(who="Nobody", where="")
     bullets = "\n".join((goal, existing, ask, _EFFORT, _TOOLS, _OPTIONS, _CHECK, _STOP))
     return f"{_HEADER}\n\n{precedence}\n\n{context_line}\n\n{bullets}"
 

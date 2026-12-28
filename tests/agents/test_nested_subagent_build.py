@@ -417,7 +417,7 @@ def test_no_blocking_task_tool_is_built(deep_agent_module, agents_service, monke
     )
     tools = set(graph.nodes["tools"].bound.tools_by_name)
     assert "task" not in tools
-    assert {"start_async_task", "check_async_task", "update_async_task", "cancel_async_task", "list_async_tasks"} <= tools
+    assert {"start_async_task", "message_agent", "check_session", "cancel_async_task", "list_async_tasks"} <= tools
 
 
 def test_a_tree_too_deep_fails_the_build(build, tree_module):

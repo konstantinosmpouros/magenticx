@@ -11,8 +11,9 @@ AG-UI normalizer into Redis (``task:{task_id}:events``).
 
     pending ─► running ─► success | error | cancelled         (settled)
                  │  ▲
-                 │  └── update / resume / wake ── waiting, waiting_children
+                 │  └── resume / wake / message ── waiting, waiting_children, waiting_parent
                  ├─► waiting           (its run paused on an approval)
+                 ├─► waiting_parent    (its run ended; it needs its parent's reply, plan 56)
                  └─► waiting_children  (its run ended; a child has not settled)
 
 **Settle (§3.5).** A task settles when its latest run has ended, nothing is
@@ -41,20 +42,19 @@ phase of that lifecycle:
 * ``launch``      — creating tasks and runs, reopening, launching a run's job;
 * ``execution``   — executing a run, and recording how it ended;
 * ``settlement``  — settling, waking parents, what a parent reads;
+* ``messaging``   — messages between a task and its parent;
 * ``control``     — stop (with the subtree), resume, startup recovery;
 
 beside the state they share (``run_state``), a run's inputs (``run_context``)
 and the plain-data shapes it reads and writes (``payloads``). This module keeps
-the shared bookkeeping (locks, the active and queued runs, status changes) and
-the process-wide runner.
+the shared bookkeeping (locks, the active and queued runs, status changes); the
+process-wide runner is in ``current``.
 """
 from __future__ import annotations
 
 import asyncio
 from collections.abc import Mapping
 from typing import Any
-
-from fastapi import HTTPException
 
 # First, on purpose: ``execution`` loads the agent abstractions, and
 # ``harness.async_tasks.specs`` (imported by the phases below) imports them
@@ -66,6 +66,7 @@ from harness.async_tasks.execution import TaskExecutionMixin
 from harness.async_tasks.control import TaskControlMixin
 from harness.async_tasks.events import TaskStreamPublisher
 from harness.async_tasks.launch import TaskLaunchMixin
+from harness.async_tasks.messaging import TaskMessagingMixin
 from harness.async_tasks.payloads import task_out_from_row
 from harness.async_tasks.run_context import (
     McpToolsFactory,
@@ -78,7 +79,7 @@ from harness.async_tasks.settlement import TaskSettlementMixin
 from harness.async_tasks.store import SETTLED_STATUSES, AsyncTaskStore
 
 
-class TaskRunner(TaskLaunchMixin, TaskExecutionMixin, TaskSettlementMixin, TaskControlMixin):
+class TaskRunner(TaskLaunchMixin, TaskExecutionMixin, TaskSettlementMixin, TaskMessagingMixin, TaskControlMixin):
     """Runs, settles and wakes background tasks (see module doc)."""
 
     def __init__(
@@ -138,20 +139,6 @@ class TaskRunner(TaskLaunchMixin, TaskExecutionMixin, TaskSettlementMixin, TaskC
             return
         await self.store.update_task(task["task_id"], {"status": status, **fields})
         task.update({"status": status, **fields})
+        if status in SETTLED_STATUSES:
+            await self.store.close_mail(task["task_id"])
         await self._publish("TASK_SETTLED" if status in SETTLED_STATUSES else "TASK_STATUS", task["task_id"])
-
-
-# The process-wide runner, installed by the lifespan.
-_runner: TaskRunner | None = None
-
-
-def set_task_runner(runner: TaskRunner | None) -> None:
-    global _runner
-    _runner = runner
-
-
-def get_task_runner() -> TaskRunner:
-    """The runner, or a 503 before the lifespan has started it."""
-    if _runner is None:
-        raise HTTPException(status_code=503, detail="Background tasks are not available.")
-    return _runner

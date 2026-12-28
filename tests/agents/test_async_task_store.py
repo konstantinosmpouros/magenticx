@@ -111,3 +111,61 @@ async def test_settle_result_and_outbox(store):
     assert await store.scope_task_ids("u-1", conversation_id="c-1") == ["t1"]
     assert await store.delete_conversation("u-1", "c-1") == ["t1"]
     assert await store.get_task("t1") is None
+
+
+async def test_messages_between_a_task_and_its_parent(store):
+    # Plan 56: t1 is the orchestrator's sub-agent, t2 is t1's.
+    await store.insert_task(_task("t1", status="running"))
+    await store.insert_task(_task("t2", parent="t1", depth=2, status="running"))
+    branch = {"user_id": "u-1", "conversation_id": "c-1", "branch_thread_id": "b-1", "agent_slug": "a"}
+
+    async def ids(call):
+        return [m["message_id"] for m in await call]
+
+    # Up: the task needs a reply; the orchestrator reads it and writes back.
+    await store.insert_mail(message_id="up", task_id="t1", direction="up", text="Ποιο;", needs_reply=True)
+    assert await ids(store.mail_for_orchestrator(**branch)) == ["up"]
+    assert await ids(store.mail_to_wake_with(10, user_id="u-1", conversation_id="c-1")) == ["up"]
+    assert await ids(store.mail_to_wake_with(10, user_id="someone-else")) == []
+    assert await ids(store.mail_to_wake_with(10, conversation_id="c-2")) == []
+    await store.hold_mail("up")
+    assert await ids(store.mail_to_wake_with(10)) == [] and await ids(store.mail_for_orchestrator(**branch)) == ["up"]
+    await store.mark_replied("t1")  # it was not read yet: what the parent wrote was no reply to it
+    (question,) = await store.open_questions("t1")
+    assert (question["text"], question["task_name"], question["needs_reply"]) == ("Ποιο;", "researcher", True)
+    await store.mark_mail_read("up")
+    assert await ids(store.mail_for_orchestrator(**branch)) == []
+    assert await ids(store.open_questions("t1")) == ["up"]
+    await store.insert_mail(message_id="down", task_id="t1", direction="down", text="Το πρώτο")
+    await store.mark_replied("t1")
+    assert await store.open_questions("t1") == []
+    assert await ids(store.mail_for_task("t1")) == ["down"]
+    await store.mark_mail_read("down")
+    assert await store.mail_for_task("t1") == []
+
+    # One level lower: t1 and t2 write to each other; the orchestrator sees neither.
+    await store.insert_mail(message_id="d2", task_id="t2", direction="down", text="How far?")
+    await store.insert_mail(message_id="u2", task_id="t2", direction="up", text="Halfway")
+    assert await ids(store.mail_for_task("t2")) == ["d2"] and await ids(store.mail_for_task("t1")) == ["u2"]
+    assert await ids(store.mail_for_orchestrator(**branch)) == [] and await ids(store.mail_to_wake_with(10)) == []
+
+    # A task that ends reads nothing more and needs no reply; what it only told is still delivered.
+    await store.insert_mail(message_id="q2", task_id="t2", direction="up", text="Which?", needs_reply=True)
+    await store.close_mail("t2")
+    assert await store.mail_for_task("t2") == [] and await store.open_questions("t2") == []
+    assert await ids(store.mail_for_task("t1")) == ["u2"]
+
+    # New work stands for the reply, read or not. And the count.
+    await store.insert_mail(message_id="q1", task_id="t1", direction="up", text="secret?", needs_reply=True)
+    await store.mark_replied("t1", unread_too=True)
+    assert await store.open_questions("t1") == [] and await ids(store.mail_for_orchestrator(**branch)) == []
+    assert (await store.count_mail("t1", "up"), await store.count_mail("t1", "down")) == (2, 1)
+    assert await store.get_mail("missing") is None
+
+
+async def test_deleting_a_task_deletes_its_messages(store):
+    await store.insert_task(_task("t1"))
+    await store.insert_mail(message_id="q", task_id="t1", direction="up", text="?")
+    async with store._pool.connection() as conn:
+        await conn.execute("DELETE FROM async_tasks WHERE task_id = 't1'")
+    assert await store.get_mail("q") is None

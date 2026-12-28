@@ -56,7 +56,9 @@ def task_out_from_row(task: Mapping[str, Any], usage: Mapping[str, int]) -> dict
         "result_preview": task.get("result_preview"),
         "error": task.get("error"),
         "usage": {key: int(value) for key, value in usage.items()},
-        "started_at": task["created_at"],
+        # The work that counts is the latest: a finished task that a message made
+        # go on is timed from there, never over the time it stood idle.
+        "started_at": task.get("reopened_at") or task["created_at"],
         "settled_at": task.get("settled_at"),
     }
 

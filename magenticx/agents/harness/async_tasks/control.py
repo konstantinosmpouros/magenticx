@@ -23,7 +23,7 @@ from harness.async_tasks.run_state import (
     TaskRefused,
 )
 from harness.async_tasks.specs import UnknownTaskNode
-from harness.async_tasks.store import ACTIVE_STATUSES, SETTLED_STATUSES, now
+from harness.async_tasks.store import SETTLED_STATUSES, now
 from schema import AgentResumeRequest
 from schema.inference import ResumeItem
 from utils.hitl_resume import build_resume_command
@@ -139,8 +139,9 @@ class TaskControlMixin:
         run is an ``error("interrupted by restart")``. Their tasks are then
         evaluated deepest first: they settle as error and notify their parent
         — but are never woken (the parent decides whether to continue, with
-        ``update_async_task``). A ``waiting`` task stays waiting: its pause is
-        in the durable checkpoint.
+        ``message_agent``). A ``waiting`` task stays waiting: its pause is
+        in the durable checkpoint. So does one waiting for its parent's reply
+        (``waiting_parent``), unless the reply is already there.
         """
         cut = await self.store.fail_unfinished_runs(RUN_RESTARTED)
         self._no_wake = set(cut)
@@ -149,7 +150,7 @@ class TaskControlMixin:
                 follow_up: Callable[[], Awaitable[None]] | None = None
                 async with self._lock(task_id):
                     task = await self.store.get_task(task_id)
-                    if task is None or task["status"] not in ACTIVE_STATUSES:
+                    if task is None or task["status"] in (*SETTLED_STATUSES, "waiting"):
                         continue
                     follow_up = await self._evaluate(task)
                 if follow_up is not None:

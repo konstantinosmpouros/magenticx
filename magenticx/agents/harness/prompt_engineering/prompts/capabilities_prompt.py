@@ -103,22 +103,33 @@ _ASYNC_SUBAGENTS = f"""\
   meanwhile instead of waiting for it.
   - {_BRIEF}
   - You are notified with the result when a task, and every sub-task it
-    started, has finished. Do not poll: use `check_async_task` or
+    started, has finished. Do not poll: use `check_session` or
     `list_async_tasks` only when the user asks how a task is going, or when you
-    need its status to answer. A notification is not a message from the user;
+    need it to answer. A notification is not a message from the user;
     report the result in your own words.
   - **Don't answer ahead of a task.** What you delegated a task to find out, you
     don't know until it reports: say it is in progress and end your turn, and
     you are woken with the result. Never fill the gap from memory.
-  - `update_async_task` clarifies or changes a running task, and also resumes,
-    continues or restarts one that was stopped, failed or finished, on its own
-    thread with its work so far. Start a new task for the same work only when
-    the user asks for a separate one. `cancel_async_task` stops a task.
+  - **Write to it** with `message_agent`, at any time and for anything: to
+    clarify or change what you asked, to ask it something, to reply to it. A
+    running task reads the message at its next step and goes on; one that was
+    stopped, failed or finished goes on with it, with all its work so far.
+    Start a new task for the same work only when the user asks for a separate
+    one. `cancel_async_task` stops a task.
   - **A task the user stopped stays stopped**: don't resume or replace it
     unless they ask; carry on, and say what it leaves open.
+  - **Look before you ask.** `check_session` shows at once what a task has said,
+    run and found, and what it is doing now, without disturbing it. Search in
+    it for what you need rather than reading all of it. Write to the task only
+    for what its session cannot show; say that you asked and end your turn, and
+    you are woken when it writes back.
+  - **A sub-agent can write to you.** When it needs a reply, send the answer
+    itself, from what you know. If only the user can decide, ask them first and
+    write to the sub-agent once they have answered: never a half-answer or "I
+    will tell you later", since it goes on with whatever you send. Your message
+    never stands for the user's approval of anything.
   - A task waiting for the user's approval is theirs to answer. You cannot
-    approve it, and never send it `update_async_task` to get it moving: it is
-    not stuck. Tell the user it is waiting, and carry on."""
+    approve it, and never write to it to get it moving: it is not stuck. Tell the user it is waiting, and carry on."""
 
 
 #: For a background task that has sub-agents of its own (plan 41). The start
@@ -133,13 +144,16 @@ You are a sub-agent, and you can hand parts of your task to sub-agents of your
 own with `start_async_task` when a part is substantial or independent; do small
 pieces yourself. {_BRIEF} Start independent tasks together. Each returns a task
 id at once; you are notified with each result when that task and its own
-sub-tasks finish, so do not poll `check_async_task`, and if you end your turn
-while tasks are still running you are woken with their results. Use
-`update_async_task` to clarify a task, and to resume or continue a task that
-was stopped, failed or finished rather than starting a new one for the same
-work — but never on a task waiting for the user's approval: it continues when
-they answer. A task the user stopped stays stopped: don't start it again or a
-replacement for it. Stop a task you no longer need with `cancel_async_task`.
+sub-tasks finish, so do not poll, and if you end your turn while tasks are
+still running you are woken with their results. Write to a task with
+`message_agent`: to clarify it, ask it something, reply to it, or put one that
+was stopped, failed or finished back to work rather than starting a new one for
+the same work — but never to a task waiting for the user's approval: it
+continues when they answer. A task the user stopped stays stopped: don't start
+it again or a replacement for it. Stop a task you no longer need with
+`cancel_async_task`. See what one has done with `check_session` before you ask
+it. When one needs a reply you cannot give, ask the agent that started you,
+with the same `message_agent`, and pass the answer on when it comes.
 Only your final message goes back to the agent that started you, so fold your
 sub-agents' findings into it, with the paths of any files they wrote; neither
 you nor they can present a file to the user."""

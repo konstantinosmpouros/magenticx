@@ -71,6 +71,7 @@ class FakeTaskStore:
     def __init__(self) -> None:
         self.tasks: dict[str, dict[str, Any]] = {}
         self.runs: dict[str, dict[str, Any]] = {}
+        self.mail: dict[str, dict[str, Any]] = {}
         self._seq = itertools.count()
 
     @staticmethod
@@ -136,7 +137,7 @@ class FakeTaskStore:
         return sum(1 for r in self.tasks.values() if r["user_id"] == user_id and r["status"] in self.ACTIVE)
 
     async def count_active_children(self, *, parent_task_id, conversation_id, branch_thread_id):
-        open_ = (*self.ACTIVE, "waiting")
+        open_ = (*self.ACTIVE, "waiting", "waiting_parent")
         if parent_task_id is not None:
             return sum(1 for r in self.tasks.values() if r["parent_task_id"] == parent_task_id and r["status"] in open_)
         return sum(
@@ -162,7 +163,7 @@ class FakeTaskStore:
         ]
 
     async def unsettled_task_ids(self):
-        rows = [r for r in self.tasks.values() if r["status"] in self.ACTIVE]
+        rows = [r for r in self.tasks.values() if r["status"] in (*self.ACTIVE, "waiting_parent")]
         return [r["task_id"] for r in sorted(rows, key=lambda r: (-r["depth"], r["_seq"]))]
 
     async def delete_conversation(self, user_id, conversation_id):
@@ -215,6 +216,75 @@ class FakeTaskStore:
                 cut.add(r["task_id"])
         return sorted(cut)
 
+    # -- messages (plan 56) --------------------------------------------------
+    def _mail(self, row):
+        out = {k: row[k] for k in ("message_id", "task_id", "direction", "text", "needs_reply", "read_at")}
+        return {**out, "task_name": self.tasks[row["task_id"]]["name"]}
+
+    @staticmethod
+    def _unread(row):
+        return row["read_at"] is None and not row["closed"]
+
+    async def insert_mail(self, *, message_id, task_id, direction, text, needs_reply=False):
+        self.mail[message_id] = {
+            "message_id": message_id, "task_id": task_id, "direction": direction, "text": text,
+            "needs_reply": needs_reply, "read_at": None, "replied": False, "closed": False, "held": False,
+        }
+
+    async def get_mail(self, message_id):
+        row = self.mail.get(message_id)
+        return None if row is None else self._mail(row)
+
+    async def count_mail(self, task_id, direction):
+        return sum(1 for r in self.mail.values() if r["task_id"] == task_id and r["direction"] == direction)
+
+    def _open(self, task_id):
+        return [r for r in self.mail.values() if r["task_id"] == task_id and r["direction"] == "up"
+                and r["needs_reply"] and not r["replied"] and not r["closed"]]
+
+    async def open_questions(self, task_id):
+        return [self._mail(r) for r in self._open(task_id)]
+
+    async def mark_replied(self, task_id, *, unread_too=False):
+        for row in self._open(task_id):
+            if row["read_at"] is not None or unread_too:
+                row.update(replied=True, read_at=row["read_at"] or self._now())
+
+    async def close_mail(self, task_id):
+        for row in self.mail.values():
+            if row["task_id"] == task_id and (
+                (row["direction"] == "down" and row["read_at"] is None) or (row["needs_reply"] and not row["replied"])
+            ):
+                row["closed"] = True
+
+    async def mark_mail_read(self, message_id):
+        row = self.mail.get(message_id)
+        if row is not None and row["read_at"] is None:
+            row["read_at"] = self._now()
+
+    async def hold_mail(self, message_id):
+        self.mail[message_id]["held"] = True
+
+    async def mail_for_task(self, task_id):
+        return [self._mail(r) for r in self.mail.values() if self._unread(r) and (
+            (r["task_id"] == task_id and r["direction"] == "down")
+            or (self.tasks[r["task_id"]]["parent_task_id"] == task_id and r["direction"] == "up"))]
+
+    async def mail_for_orchestrator(self, *, user_id, conversation_id, branch_thread_id, agent_slug):
+        want = (None, user_id, conversation_id, branch_thread_id, agent_slug)
+        keys = ("parent_task_id", "user_id", "conversation_id", "branch_thread_id", "agent_slug")
+        return [self._mail(r) for r in self.mail.values() if self._unread(r) and r["direction"] == "up"
+                and tuple(self.tasks[r["task_id"]][k] for k in keys) == want]
+
+    async def mail_to_wake_with(self, limit, *, user_id=None, conversation_id=None):
+        out = []
+        for row in self.mail.values():
+            task = self.tasks[row["task_id"]]
+            if (task["parent_task_id"] is None and not row["held"] and self._unread(row) and row["direction"] == "up"
+                    and user_id in (None, task["user_id"]) and conversation_id in (None, task["conversation_id"])):
+                out.append(self._mail(row))
+        return out[:limit]
+
 
 # ---------------------------------------------------------------------------
 # Scripted models and tools
@@ -257,12 +327,19 @@ def _notification(message: BaseMessage) -> dict | None:
     return event if isinstance(event, dict) else None
 
 
+def _mail_data(message: BaseMessage) -> dict | None:
+    """What a message from another agent carries (plan 56), if it is one."""
+    kwargs = message.additional_kwargs if isinstance(message, HumanMessage) else {}
+    return kwargs.get("lc_data") if kwargs.get("lc_source") == "task_message" else None
+
+
 def _call(name: str, args: dict) -> AIMessage:
     return AIMessage(content="", tool_calls=[{"name": name, "args": args, "id": f"call_{uuid.uuid4().hex[:8]}"}])
 
 
 def _humans(messages: list[BaseMessage]) -> list[str]:
-    return [_text(m) for m in messages if isinstance(m, HumanMessage) and _notification(m) is None]
+    return [_text(m) for m in messages if isinstance(m, HumanMessage)
+            and _notification(m) is None and _mail_data(m) is None]
 
 
 def _last_task_id(messages: list[BaseMessage]) -> str:
@@ -301,11 +378,21 @@ class RuleModel(BaseChatModel):
         if event is not None:
             return AIMessage(content=f"{self.who} saw {event['agent_name']} {event['status']}: {_text(last)[-400:]}")
         first = (_humans(messages) or [""])[0]
+        mail = _mail_data(last)
+        if mail is not None:
+            if mail["text"].endswith("?") and "ignore" not in mail["text"]:
+                to = "parent" if mail["sender"] == "parent" else mail["task_id"]
+                return _call("message_agent", {"to": to, "message": f"{self.who} says 42"})
+            return AIMessage(content=f"{self.who} heard: {mail['text']}")
         if isinstance(last, ToolMessage):
             if last.name == "start_async_task":
                 if "wait" in first:
                     return _call("wait_gate", {"key": self.who})
                 return AIMessage(content=f"{self.who} delegated")
+            if last.name == "message_agent" and "askparent" in first:
+                if "wait" in first:
+                    return _call("wait_gate", {"key": self.who})
+                return AIMessage(content=f"{self.who} has nothing left to do")
             if last.name == "danger":
                 return AIMessage(content=f"{self.who} after danger: {_text(last)}")
             return AIMessage(content=f"{self.who} done; humans={_humans(messages)}")
@@ -314,9 +401,11 @@ class RuleModel(BaseChatModel):
             if text.startswith("research"):
                 return _call("start_async_task", {"description": text, "subagent_type": "researcher"})
             if text.startswith("update:"):
-                return _call("update_async_task", {"task_id": _last_task_id(messages), "message": text})
-            if text.startswith("status"):
-                return _call("check_async_task", {"task_id": _last_task_id(messages)})
+                return _call("message_agent", {"to": _last_task_id(messages), "message": text})
+            if text.startswith("peek"):
+                return _call("check_session", {"task_id": _last_task_id(messages)})
+            if text.startswith("ask:"):
+                return _call("message_agent", {"to": _last_task_id(messages), "message": text})
             if text.startswith("cancel"):
                 return _call("cancel_async_task", {"task_id": _last_task_id(messages)})
             return AIMessage(content=f"main chat: {text}")
@@ -324,6 +413,9 @@ class RuleModel(BaseChatModel):
             # The child gets one "delegate" fewer and no "wait" (this node's own).
             child_text = text.replace("delegate", "", 1).replace("wait", "").strip()
             return _call("start_async_task", {"description": child_text, "subagent_type": self.child})
+        if "askparent" in text:
+            return _call("message_agent", {
+                "to": "parent", "needs_reply": True, "message": "ignore this?" if "ignore" in text else "Which one?"})
         if "danger" in text:
             return _call("danger", {"target": "x"})
         if "wait" in text or "hold" in text:
@@ -403,7 +495,8 @@ async def env(agents_service, monkeypatch):
         return credentials_mod.ProviderCredentials({"openai": f"key-of-{task['user_id']}"})
 
     runner = runner_mod.TaskRunner(store, events_mod.TaskStreamPublisher(client=redis), provider_credentials=owner_keys)
-    runner_mod.set_task_runner(runner)
+    current_mod = importlib.import_module("harness.async_tasks.current")
+    current_mod.set_task_runner(runner)
     client_mod.set_protocol_app(agents_service.main.app)
     agent_cls = _tree_agent_class(agents_service)
     definition = catalog.AgentDefinition(slug=SLUG, manifest=agent_cls.manifest(), cls=agent_cls)
@@ -411,7 +504,7 @@ async def env(agents_service, monkeypatch):
     ns = SimpleNamespace(
         service=agents_service, settings=settings, store=store, runner=runner, redis=redis, saver=saver,
         owner_keys=owner_keys, asked_keys=asked_keys,
-        runner_mod=runner_mod, payloads=payloads_mod, token=token_mod, specs=specs_mod, client=client_mod,
+        runner_mod=runner_mod, current_mod=current_mod, payloads=payloads_mod, token=token_mod, specs=specs_mod, client=client_mod,
         definition=definition,
         turns=itertools.count(1),
     )
@@ -421,7 +514,7 @@ async def env(agents_service, monkeypatch):
         for event in GATES.values():
             event.set()
         await runner.shutdown()
-        runner_mod.set_task_runner(None)
+        current_mod.set_task_runner(None)
         checkpointer_store.set_checkpointer(None)
 
 
@@ -696,14 +789,14 @@ async def test_notification_matches_what_the_middleware_records(env):
     assert "evil" not in replayed[1].additional_kwargs
 
 
-async def test_an_agent_gets_the_five_task_tools(env):
+async def test_an_agent_gets_the_task_tools(env):
     # (No blocking `task` beside them: test_no_blocking_task_tool_is_built, with
     # a real model spec — these scripted model instances cannot be keyed.)
     agent = env.definition.build(config=_root_config(env))
     await agent.ensure_built()
     tools = _tool_names(agent)
-    assert {"start_async_task", "check_async_task", "update_async_task", "cancel_async_task",
-            "list_async_tasks"} <= tools
+    assert {"start_async_task", "message_agent", "check_session", "cancel_async_task", "list_async_tasks"} <= tools
+    assert not {"check_async_task", "update_async_task"} & tools  # ours do both jobs
 
 
 def _tool_names(agent) -> set[str]:
@@ -767,19 +860,24 @@ async def test_chat_while_a_task_runs_then_check(env):
     reply = await turn(env, "hello there")
     assert _text(reply[-1]) == "main chat: hello there"
     assert tasks_by_name(env)["researcher"]["status"] == "running"
-    checked = await turn(env, "status please")
-    assert '"status": "running"' in _text([m for m in checked if isinstance(m, ToolMessage)][-1])
+    checked = await turn(env, "peek please")
+    assert "researcher is running" in _text([m for m in checked if isinstance(m, ToolMessage)][-1])
     open_gate("researcher")
     await settle(env)
     assert tasks_by_name(env)["researcher"]["status"] == "success"
 
 
-async def test_update_interrupts_the_run_and_the_new_run_sees_both(env):
+async def test_a_follow_up_run_interrupts_and_the_new_run_sees_both(env):
+    """The protocol's own update (``runs.create`` on a running thread); the agents
+    write with ``message_agent``, which interrupts nothing (``test_task_talk.py``)."""
     await turn(env, "research and wait")
     task_id = tasks_by_name(env)["researcher"]["task_id"]
     await until(lambda: _status(env, task_id, "running"))
     await until(lambda: _waiting_at("researcher"))
-    await turn(env, "update: also pears")
+    await sdk(env, mint(env)).runs.create(
+        thread_id=task_id, assistant_id=graph_id(env, "researcher"),
+        input={"messages": [{"role": "user", "content": "update: also pears"}]}, multitask_strategy="interrupt",
+    )
     await settle(env)
     runs = sorted((r for r in env.store.runs.values() if r["task_id"] == task_id), key=lambda r: r["_seq"])
     assert [r["status"] for r in runs] == ["interrupted", "success"]
@@ -994,7 +1092,7 @@ async def test_restart_errors_the_task_and_an_update_reopens_it(env):
     fresh = env.runner_mod.TaskRunner(
         env.store, events_mod.TaskStreamPublisher(client=env.redis), provider_credentials=env.owner_keys
     )
-    env.runner_mod.set_task_runner(fresh)
+    env.current_mod.set_task_runner(fresh)
     env.runner = fresh
     for row in env.store.runs.values():
         if row["task_id"] == task_id:
@@ -1014,6 +1112,9 @@ async def test_restart_errors_the_task_and_an_update_reopens_it(env):
     row = env.store.tasks[task_id]
     assert row["status"] == "success" and row["settled_at"] is not None and row["error"] is None
     assert "continue where you stopped" in env.store.tasks[task_id]["result"]["content"]
+    # Timed from where it went on, not over the time it stood idle.
+    payloads = importlib.import_module("harness.async_tasks.payloads")
+    assert payloads.task_out_from_row(row, {})["started_at"] == row["reopened_at"] > row["created_at"]
     # The reopen is announced (the bridge clears the old settle and its
     # "handled" mark), then the new settle, then a fresh outbox entry.
     task_events = [(e["event"], e["task"]["status"]) for e in await stream_entries(env, "tasks:status")
@@ -1104,8 +1205,15 @@ async def test_the_internal_api_routes(env, client, internal_headers):
 async def test_the_in_process_middleware_keeps_upstreams_tools(env):
     from_upstream = AsyncSubAgentMiddleware(async_subagents=[{"name": "r", "description": "d", "graph_id": "g", "url": "http://x"}])
     ours = env.client.AsyncTaskMiddleware(async_subagents=[{"name": "r", "description": "d", "graph_id": "g", "url": "http://x"}])
-    assert [t.name for t in ours.tools] == [t.name for t in from_upstream.tools]
-    assert [t.description for t in ours.tools] == [t.description for t in from_upstream.tools]
+    # All but the two that `check_session` and `message_agent` replaced (plan 56),
+    # which its texts name instead.
+    replaced = {"check_async_task", "update_async_task"}
+    kept = [t for t in from_upstream.tools if t.name not in replaced]
+    assert len(kept) == len(from_upstream.tools) - len(replaced)
+    assert [t.name for t in ours.tools] == [t.name for t in kept]
+    renamed = importlib.import_module("harness.async_tasks.notification").with_our_tool_names
+    assert [t.description for t in ours.tools] == [renamed(t.description) for t in kept]
+    assert not any(name in t.description for t in ours.tools for name in replaced)
     # Its clients never leave the process.
     client = ours._clients.get_async("r")
     assert isinstance(client.http.client._transport, httpx.ASGITransport)

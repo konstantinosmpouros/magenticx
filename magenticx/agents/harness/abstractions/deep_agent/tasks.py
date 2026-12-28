@@ -15,7 +15,8 @@ from typing import Any
 from core.logging import get_logger
 from harness.async_tasks.client import AsyncTaskMiddleware
 from harness.async_tasks.specs import async_subagent_specs
-from harness.async_tasks.token import InheritedContext, mint_launch_token
+from harness.async_tasks.talk import TaskTalkMiddleware, talk_middleware
+from harness.async_tasks.token import InheritedContext, mint_launch_token, verify_launch_token
 from harness.prompt_engineering.local_time import parse_locale, parse_time_zone
 
 logger = get_logger(__name__)
@@ -136,6 +137,12 @@ class TaskTreeMixin:
         )
 
 
+    def _talk_middleware(self, launch_token: str, *, has_children: bool) -> TaskTalkMiddleware:
+        """Messages between this run and the agents one step from it
+        (plan 56), as the caller its launch token names."""
+        return talk_middleware(verify_launch_token(launch_token), has_children=has_children)
+
+
     def _task_middleware(
         self,
         children: Sequence[Mapping[str, Any]],
@@ -143,7 +150,7 @@ class TaskTreeMixin:
         parent_path: Sequence[str],
         launch_token: str,
     ) -> AsyncTaskMiddleware:
-        """The five task tools over ``children``, served by this process's ``/ap``."""
+        """The start, stop and list tools over ``children``, served by this process's ``/ap``."""
         node = self.async_task_node
         return AsyncTaskMiddleware(async_subagents=async_subagent_specs(
             children,

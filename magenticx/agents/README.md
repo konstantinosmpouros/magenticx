@@ -286,7 +286,8 @@ flowchart TD
 - `updates` mode is used for tool intent, plans, pulled task notifications, and interrupts.
 - `__interrupt__` is translated into a dedicated `HITL_INTERRUPT` custom event.
 - `write_todos` is collapsed into a single plan snapshot event instead of a normal tool lifecycle.
-- `start_async_task` / `update_async_task` become `TASK_LAUNCHED` once their result names the task.
+- `start_async_task` becomes `TASK_LAUNCHED` once its result names the task; so does a `message_agent` that put a finished sub-agent back to work.
+- A message between a task and the agent that started it becomes `TASK_MESSAGE`.
 - Nothing runs nested in a run's graph: every sub-agent is a background task streaming on its own thread (see [async-subagents](../../docs/flows/async-subagents.md)).
 
 ## 7. Agent Registry

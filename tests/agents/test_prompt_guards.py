@@ -58,7 +58,9 @@ _WORDING_FLAGS = ("working_method", "is_subagent", "narrate_progress", "has_sour
 #: Tools every deep agent run has, whatever its flags: deepagents' file tools
 #: and to-do list, and `create_skill` (always attached, approval-gated).
 _ALWAYS = {"ls", "read_file", "write_file", "edit_file", "glob", "grep", "write_todos", "create_skill"}
-_ASYNC = {"start_async_task", "check_async_task", "update_async_task", "cancel_async_task", "list_async_tasks"}
+_ASYNC = {"start_async_task", "message_agent", "check_session", "cancel_async_task", "list_async_tasks"}
+#: What every background task has to talk with the agent that started it (plan 56).
+_TASK_TALK = {"message_agent"}
 _CANVAS = {"list_comments", "reply_to_comment", "add_comment", "review_suggestions"}
 #: A backticked identifier, or the first word inside backticks (`read_file /memories/x`).
 _BACKTICKED = re.compile(r"`([a-z][a-z_]*)")
@@ -108,7 +110,8 @@ def test_no_section_names_a_tool_the_run_lacks(agents_service):
         expected = _tools_for(context)
         for compose in (pe.compose_system_prompt, pe.compose_task_prompt):
             text = compose("", context)
-            extra = _named_tools(text, known) - expected
+            is_task = compose is pe.compose_task_prompt and context.is_subagent
+            extra = _named_tools(text, known) - (expected | _TASK_TALK if is_task else expected)
             assert not extra, (compose.__name__, context, sorted(extra))
             # deepagents' blocking `task` tool is switched off for every agent.
             assert "`task`" not in text
@@ -120,7 +123,7 @@ def test_a_delegating_sub_agent_is_told_only_about_its_task_tools(agents_service
     caps = importlib.import_module("harness.prompt_engineering.prompts.capabilities_prompt")
     builtins = importlib.import_module("harness.tools.builtins")
     named = _named_tools(caps.DELEGATING_SUBAGENT_PROMPT, set(builtins.BUILTIN_BY_NAME))
-    assert named and named <= _ASYNC
+    assert named and named <= _ASYNC | _TASK_TALK
 
 
 def test_omnis_prompts_name_only_its_sub_agents_and_no_tool_verbs(agents_service):

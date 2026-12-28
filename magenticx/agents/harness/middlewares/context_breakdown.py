@@ -59,7 +59,7 @@ PARTS: tuple[str, ...] = (
 
 #: deepagents' sub-agent tools: the blocking ``task`` and the async task set.
 SUBAGENT_TOOLS = frozenset({
-    "task", "start_async_task", "check_async_task", "update_async_task", "cancel_async_task", "list_async_tasks",
+    "task", "start_async_task", "cancel_async_task", "list_async_tasks", "message_agent", "check_session",
 })
 #: The tools that read and write the agent's long-term memory.
 MEMORY_TOOLS = frozenset({"remember", "forget", "memory_search"})

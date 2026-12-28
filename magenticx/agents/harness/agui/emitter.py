@@ -41,6 +41,7 @@ from harness.agui.events import (
     RENDER_CHART_EVENT_TYPE,
     SOURCES_EVENT_TYPE,
     TASK_LAUNCHED_EVENT_TYPE,
+    TASK_MESSAGE_EVENT_TYPE,
     TASK_SETTLED_INLINE_EVENT_TYPE,
     TOKEN_USAGE_EVENT_TYPE,
     TOOL_OUTPUT_DELTA_EVENT_TYPE,
@@ -55,6 +56,7 @@ from harness.agui.events import (
     RenderChartEvent,
     SourcesEvent,
     TaskLaunchedEvent,
+    TaskMessageEvent,
     TaskSettledInlineEvent,
     TokenUsageEvent,
     ToolOutputDeltaEvent,
@@ -245,6 +247,10 @@ class AGUIEmitter:
     def task_settled_inline(self, *, task_id: str, name: str, status: str, namespace: str | None = None) -> Event:
         """A task's result was pulled into this busy run."""
         return self.custom(TASK_SETTLED_INLINE_EVENT_TYPE, TaskSettledInlineEvent(task_id=task_id, name=name, status=status), namespace)
+
+    def task_message(self, value: dict[str, Any], *, namespace: str | None = None) -> Event:
+        """A message from an agent one step away entered this run."""
+        return self.custom(TASK_MESSAGE_EVENT_TYPE, TaskMessageEvent.model_validate(value), namespace)
 
     def user_interjection(self, *, text: str, queued_at: str | None = None, namespace: str | None = None) -> Event:
         """The user's message was read by this run at a step boundary (steering)."""

@@ -52,6 +52,7 @@ from harness.prompt_engineering.prompts.efficiency_prompt import efficiency_prom
 from harness.prompt_engineering.prompts.filesystem_prompt import filesystem_prompt
 from harness.prompt_engineering.prompts.memory_prompt import memory_prompt
 from harness.prompt_engineering.prompts.method_prompt import method_prompt
+from harness.prompt_engineering.prompts.parent_prompt import parent_prompt
 from harness.prompt_engineering.prompts.progress_prompt import progress_prompt
 from harness.prompt_engineering.prompts.steering_prompt import steering_prompt
 
@@ -105,12 +106,14 @@ def compose_system_prompt(instructions: str | None, context: PromptContext) -> s
 #: agent's whole set: the workspace, the platform verbs (``present_artifact``
 #: is ignored from a sub-agent) and memory are the main agent's; a task gets
 #: the same working method and precedence as the main agent, in its sub-agent
-#: wording (its goal is its brief, it cannot ask the user), how to cite what it
+#: wording (its goal is its brief, it cannot ask the user), how to talk with the
+#: agent that started it, how to cite what it
 #: searched (its result keeps the markers, so the orchestrator can carry them
 #: into its answer), how to work with the shared files and how to narrate for
 #: its task panel.
 _TASK_SECTIONS = (
     ("method", method_prompt),
+    ("parent", parent_prompt),
     ("citations", citations_prompt),
     ("efficiency", efficiency_prompt),
     ("progress", progress_prompt),

@@ -21,6 +21,7 @@ from the registry, which owns them.
 """
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from enum import Enum
 from typing import Any
@@ -84,12 +85,21 @@ class BuiltinTool:
 #: way to delegate, and the delegation gate.
 START_ASYNC_TASK_TOOL_NAME = "start_async_task"
 
+#: The two tools between agents (plan 56, ``harness.async_tasks.talk``).
+MESSAGE_AGENT_TOOL_NAME = "message_agent"
+CHECK_SESSION_TOOL_NAME = "check_session"
+
 #: Deprecated gate keys a stored agent definition may still use, and the key
 #: they are rewritten to on load (``AgentSpec``): ``task`` was the blocking
-#: delegation tool, removed at plan 41's cut-over. Stored per-user preferences
-#: were migrated by the bridge (migration ``0046_async_tasks``); definitions are
-#: rewritten when read, so a gate an author set on ``task`` still gates.
-DEPRECATED_GATE_KEYS: dict[str, str] = {"task": START_ASYNC_TASK_TOOL_NAME}
+#: delegation tool, removed at plan 41's cut-over; the other two are deepagents'
+#: tools that ours replaced (plan 56). Stored per-user preferences were migrated
+#: by the bridge (``0046_async_tasks``, ``0096_agent_message_tools``); definitions
+#: are rewritten when read, so a gate an author set on an old name still gates.
+DEPRECATED_GATE_KEYS: dict[str, str] = {
+    "task": START_ASYNC_TASK_TOOL_NAME,
+    "update_async_task": MESSAGE_AGENT_TOOL_NAME,
+    "check_async_task": CHECK_SESSION_TOOL_NAME,
+}
 
 #: deepagents' sandbox tool. Named once so the approval merge can force its
 #: gate by name (``gates.resolve_interrupt_on``) and validation can refuse a
@@ -116,10 +126,11 @@ BUILTIN_TOOLS: tuple[BuiltinTool, ...] = (
         availability=Availability.SANDBOX,
         category=ToolCategory.EXECUTE,
     ),
-    # deepagents' async sub-agent tools (plan 41): every deep agent has them,
-    # for its general-purpose sub-agent at least. Starting a task is the
-    # delegation gate; following one up is driven by the user through the
-    # orchestrator, so those are not gated by default.
+    # The sub-agent tools (plan 41): every deep agent has them, for its
+    # general-purpose sub-agent at least. Starting a task is the delegation
+    # gate. A message between agents grants nothing, so it never asks, but for
+    # the one that puts a finished sub-agent back to work: that is a change
+    # like a start (``approval_policy.should_ask``).
     BuiltinTool(
         START_ASYNC_TASK_TOOL_NAME,
         "Delegation",
@@ -127,9 +138,11 @@ BUILTIN_TOOLS: tuple[BuiltinTool, ...] = (
         hitl_default=True,
         category=ToolCategory.CHANGE,
     ),
-    BuiltinTool("check_async_task", "Delegation", "Check a background sub-agent's status and result."),
-    BuiltinTool("update_async_task", "Delegation", "Send a background sub-agent a follow-up instruction.",
-                category=ToolCategory.CHANGE),
+    BuiltinTool(MESSAGE_AGENT_TOOL_NAME, "Delegation",
+                "Write to a sub-agent while it works, or put a finished one back to work. A sub-agent writes to the "
+                "agent that started it with the same tool.", category=ToolCategory.CHANGE),
+    BuiltinTool(CHECK_SESSION_TOOL_NAME, "Delegation",
+                "Look into a sub-agent's session: what it said, the tools it ran and what it is doing now."),
     BuiltinTool("cancel_async_task", "Delegation", "Stop a background sub-agent.", category=ToolCategory.CHANGE),
     BuiltinTool("list_async_tasks", "Delegation", "List the background sub-agents and their status."),
     BuiltinTool("remember", "Memory", availability=Availability.USE_MEMORY, category=ToolCategory.CHANGE),
@@ -202,6 +215,14 @@ def builtin_tool_catalog(*, sandbox_enabled: bool = False) -> list[dict[str, Any
     ]
 
 
+def has_finished(state: Mapping[str, Any], task_id: str) -> bool:
+    """Whether an agent knows its sub-agent ``task_id`` to have ended, from the
+    record deepagents' middleware keeps in its state. One it does not track
+    counts as ended, so messaging it asks first (it can only put it to work)."""
+    tracked = (state.get("async_tasks") or {}).get(task_id)
+    return tracked is None or tracked.get("status") not in ("pending", "running", "waiting")
+
+
 def ungateable_tools() -> frozenset[str]:
     """Tools no layer may gate. Removed after the merge, locked gates included."""
     return frozenset(t.name for t in BUILTIN_TOOLS if not t.gateable)
@@ -229,7 +250,9 @@ def resolve_availability(
 __all__ = [
     "BUILTIN_BY_NAME",
     "BUILTIN_TOOLS",
+    "CHECK_SESSION_TOOL_NAME",
     "MAIN_ONLY_TOOLS",
+    "MESSAGE_AGENT_TOOL_NAME",
     "Availability",
     "BuiltinTool",
     "DEPRECATED_GATE_KEYS",
@@ -238,6 +261,7 @@ __all__ = [
     "ToolCategory",
     "builtin_hitl_defaults",
     "builtin_tool_catalog",
+    "has_finished",
     "locked_gates",
     "resolve_availability",
     "ungateable_tools",

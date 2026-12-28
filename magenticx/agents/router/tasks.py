@@ -13,6 +13,7 @@ from schema import (
     TaskCancelIn,
     TaskCancelScopeIn,
     TaskCancelScopeOut,
+    TaskMessageNotifiedIn,
     TaskOut,
     TaskResumeIn,
     TaskUserIn,
@@ -23,6 +24,7 @@ from utils.async_tasks import (
     tasks_get,
     tasks_list,
     tasks_mark_notified,
+    tasks_message_notified,
     tasks_resume,
     tasks_unnotified,
 )
@@ -36,7 +38,7 @@ async def list_unnotified(
     user_id: str | None = Query(None, min_length=1, max_length=256),
     conversation_id: str | None = Query(None, min_length=1, max_length=256),
 ) -> list[OutboxItem]:
-    """Settled depth-1 tasks the orchestrator has not been told about."""
+    """What the orchestrators have not been told: settled depth-1 tasks, and messages from them."""
     return await tasks_unnotified(limit, user_id, conversation_id)
 
 
@@ -44,6 +46,13 @@ async def list_unnotified(
 async def cancel_scope(body: TaskCancelScopeIn) -> TaskCancelScopeOut:
     """Stop every task of a conversation, a root run, or a whole account."""
     return await tasks_cancel_scope(body)
+
+
+@router.post("/messages/{message_id}/notified", status_code=status.HTTP_204_NO_CONTENT)
+async def message_notified(message_id: str, body: TaskMessageNotifiedIn) -> Response:
+    """The bridge woke the orchestrator with this message, or holds it back."""
+    await tasks_message_notified(message_id, body)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.get("", response_model=list[TaskOut])

@@ -3707,7 +3707,7 @@
     "/tasks/unnotified": {
       "get": {
         "summary": "List Unnotified",
-        "description": "Settled depth-1 tasks the orchestrator has not been told about.",
+        "description": "What the orchestrators have not been told: settled depth-1 tasks, and messages from them.",
         "operationId": "list_unnotified_tasks_unnotified_get",
         "parameters": [
           {
@@ -3812,6 +3812,49 @@
                 }
               }
             }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/tasks/messages/{message_id}/notified": {
+      "post": {
+        "summary": "Message Notified",
+        "description": "The bridge woke the orchestrator with this message, or holds it back.",
+        "operationId": "message_notified_tasks_messages__message_id__notified_post",
+        "parameters": [
+          {
+            "name": "message_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Message Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaskMessageNotifiedIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
           },
           "422": {
             "description": "Validation Error",
@@ -8963,6 +9006,26 @@
       },
       "OutboxItem": {
         "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "settled",
+              "message"
+            ],
+            "title": "Kind",
+            "default": "settled"
+          },
+          "message_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message Id"
+          },
           "task_id": {
             "type": "string",
             "title": "Task Id"
@@ -8993,11 +9056,18 @@
             "default": true
           },
           "status": {
-            "type": "string",
-            "enum": [
-              "success",
-              "error",
-              "cancelled"
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "success",
+                  "error",
+                  "cancelled"
+                ]
+              },
+              {
+                "type": "null"
+              }
             ],
             "title": "Status"
           },
@@ -9018,11 +9088,10 @@
           "branch_thread_id",
           "root_run_id",
           "agent_slug",
-          "status",
           "notification"
         ],
         "title": "OutboxItem",
-        "description": "A settled depth-1 task the orchestrator has not been told about (§14.2)."
+        "description": "What the orchestrator has not been told (§14.2): a settled depth-1 task, or\n(plan 56) a message from one. ``status`` comes with the first,\n``message_id`` with the second."
       },
       "OutputFileOut": {
         "properties": {
@@ -10331,6 +10400,27 @@
         ],
         "title": "TaskCancelScopeOut"
       },
+      "TaskMessageNotifiedIn": {
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "User Id"
+          },
+          "held": {
+            "type": "boolean",
+            "title": "Held",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "user_id"
+        ],
+        "title": "TaskMessageNotifiedIn",
+        "description": "``POST /tasks/messages/{message_id}/notified``: the orchestrator was woken\nwith this message, or (``held``) is to read it on its next run."
+      },
       "TaskNotification": {
         "properties": {
           "content": {
@@ -10428,6 +10518,7 @@
               "pending",
               "running",
               "waiting_children",
+              "waiting_parent",
               "waiting",
               "success",
               "error",

@@ -1009,7 +1009,7 @@
       "type": "object"
     },
     "TaskLaunchedEvent": {
-      "description": "This run started a background task: ``start_async_task`` returned its id.\n\nThe UI folds it into the \"Started task\" reference block, linked to the\ntask's node in the conversation's task tree. It carries no status: the\ntask outlives this run, and its life arrives on the conversation channel.\n\n``name`` is the ``subagent_type`` the model asked for and ``description``\nthe task it was given — both read off the launching tool call's args.\n``action`` is ``\"update\"`` for an ``update_async_task`` that reached an\nexisting task (a clarification, or continuing a stopped one): the same\nlive card, said as \"Updated task\" — the name then comes from the tree.",
+      "description": "This run started a background task: ``start_async_task`` returned its id.\n\nThe UI folds it into the \"Started task\" reference block, linked to the\ntask's node in the conversation's task tree. It carries no status: the\ntask outlives this run, and its life arrives on the conversation channel.\n\n``name`` is the ``subagent_type`` the model asked for and ``description``\nthe task it was given — both read off the launching tool call's args.\n``action`` is ``\"update\"`` when a message put a finished task back to work:\nthe same live card, running again — the name then comes from the tree.",
       "properties": {
         "task_id": {
           "title": "Task Id",
@@ -1039,6 +1039,49 @@
         "description"
       ],
       "title": "TaskLaunchedEvent",
+      "type": "object"
+    },
+    "TaskMessageEvent": {
+      "description": "A message reached this run from the agent on the other side of a\nbackground task (plan 56): its parent, or one of its sub-agents.\n\n``task_id`` and ``name`` are always the sub-agent's, ``sender`` says which\nof the two wrote ``text``, and ``needs_reply`` that the sub-agent cannot\nfinish without one.",
+      "properties": {
+        "message_id": {
+          "title": "Message Id",
+          "type": "string"
+        },
+        "task_id": {
+          "title": "Task Id",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "sender": {
+          "enum": [
+            "parent",
+            "subagent"
+          ],
+          "title": "Sender",
+          "type": "string"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        },
+        "needs_reply": {
+          "default": false,
+          "title": "Needs Reply",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "message_id",
+        "task_id",
+        "name",
+        "sender",
+        "text"
+      ],
+      "title": "TaskMessageEvent",
       "type": "object"
     },
     "TaskSettledInlineEvent": {

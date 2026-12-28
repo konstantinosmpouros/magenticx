@@ -17,13 +17,16 @@ clients use an in-process ASGI transport onto the FastAPI app (registered by
 the full router — internal-caller gate, launch token, task-row authorisation,
 Pydantic in and out — it just never leaves the process.
 
-The five tools are built with deepagents' own (private) builders so their
-names, schemas, descriptions and behaviour stay exactly upstream's; a contract
-test pins the tool names.
+Its start, stop and list tools are built with deepagents' own (private)
+builders, so their names, schemas and behaviour stay exactly upstream's; a
+contract test pins the names. Upstream's check and update tools are left out:
+``check_session`` and ``message_agent`` (``talk``) do both jobs, so whatever
+upstream writes for the model names those instead (``with_our_tool_names``).
 """
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Mapping
 from typing import Any
 
 import httpx
@@ -31,16 +34,17 @@ from deepagents.middleware.async_subagents import (
     ASYNC_TASK_TOOL_DESCRIPTION,
     AsyncSubAgent,
     AsyncSubAgentMiddleware,
+    AsyncTask,
     _build_cancel_tool,
-    _build_check_tool,
     _build_list_tasks_tool,
     _build_start_tool,
-    _build_update_tool,
     _ClientCache,
     _describe_async_subagent,
     _resolve_headers,
 )
 from langgraph_sdk.client import LangGraphClient, SyncLangGraphClient
+
+from harness.async_tasks.notification import with_our_tool_names
 
 #: The FastAPI app ``/ap`` is mounted on; set once by ``main``.
 _protocol_app: Any | None = None
@@ -107,16 +111,23 @@ class AsyncTaskMiddleware(AsyncSubAgentMiddleware):
         agent_map: dict[str, AsyncSubAgent] = {spec["name"]: spec for spec in async_subagents}
         clients = _InProcessClients(agent_map)
         self._clients = clients
-        launch_description = ASYNC_TASK_TOOL_DESCRIPTION.format(
+        launch_description = with_our_tool_names(ASYNC_TASK_TOOL_DESCRIPTION).format(
             available_agents="\n".join(_describe_async_subagent(spec) for spec in async_subagents)
         )
         self.tools = [
             _build_start_tool(agent_map, clients, launch_description),
-            _build_check_tool(clients),
-            _build_update_tool(agent_map, clients),
             _build_cancel_tool(clients),
             _build_list_tasks_tool(clients),
         ]
+        for tool in self.tools:
+            tool.description = with_our_tool_names(tool.description)
+
+    async def _apull(self, tasks: Mapping[str, AsyncTask]) -> dict[str, Any]:
+        """Upstream's pull; its notifications name our tools."""
+        update = await super()._apull(tasks)
+        if "messages" in update:
+            update["messages"] = [with_our_tool_names(message) for message in update["messages"]]
+        return update
 
 
 __all__ = ["AsyncTaskMiddleware", "protocol_client", "set_protocol_app"]

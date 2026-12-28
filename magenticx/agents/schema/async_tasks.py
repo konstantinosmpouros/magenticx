@@ -12,7 +12,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
-TaskStatus = Literal["pending", "running", "waiting_children", "waiting", "success", "error", "cancelled"]
+TaskStatus = Literal["pending", "running", "waiting_children", "waiting_parent", "waiting", "success", "error", "cancelled"]
 
 _ID = Field(min_length=1, max_length=256)
 
@@ -57,7 +57,11 @@ class TaskNotification(BaseModel):
 
 
 class OutboxItem(BaseModel):
-    """A settled depth-1 task the orchestrator has not been told about (§14.2)."""
+    """What the orchestrator has not been told (§14.2): a settled depth-1 task, or
+    (plan 56) a message from one. ``status`` comes with the first,
+    ``message_id`` with the second."""
+    kind: Literal["settled", "message"] = "settled"
+    message_id: str | None = None
     task_id: str
     user_id: str
     conversation_id: str
@@ -65,7 +69,7 @@ class OutboxItem(BaseModel):
     root_run_id: str
     agent_slug: str
     interactive: bool = True
-    status: Literal["success", "error", "cancelled"]
+    status: Literal["success", "error", "cancelled"] | None = None
     cancelled_by_user: bool = False
     notification: TaskNotification
 
@@ -73,6 +77,13 @@ class OutboxItem(BaseModel):
 class TaskUserIn(BaseModel):
     """A body carrying only the acting user (``/notified``)."""
     user_id: str = _ID
+
+
+class TaskMessageNotifiedIn(BaseModel):
+    """``POST /tasks/messages/{message_id}/notified``: the orchestrator was woken
+    with this message, or (``held``) is to read it on its next run."""
+    user_id: str = _ID
+    held: bool = False
 
 
 class TaskCancelIn(BaseModel):
@@ -111,6 +122,7 @@ __all__ = [
     "TaskCancelIn",
     "TaskCancelScopeIn",
     "TaskCancelScopeOut",
+    "TaskMessageNotifiedIn",
     "TaskNotification",
     "TaskOut",
     "TaskResumeDecision",

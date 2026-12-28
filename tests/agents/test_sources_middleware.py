@@ -309,7 +309,7 @@ def test_the_section_sits_after_the_capabilities_and_tasks_get_it(pe):
     assert names.index("citations") == names.index("documents") + 1 == names.index("capabilities") + 2
     task = pe.PromptContext(has_source_tools=True, has_conversation=True, narrate_progress=True,
                             is_subagent=True)
-    assert [name for name, _ in pe.task_sections(task)] == ["citations", "efficiency", "progress"]
+    assert [name for name, _ in pe.task_sections(task)] == ["parent", "citations", "efficiency", "progress"]
 
 
 def test_the_section_is_short_and_does_not_shout(pe):

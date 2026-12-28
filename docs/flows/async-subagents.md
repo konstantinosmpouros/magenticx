@@ -1,6 +1,6 @@
 # Async Sub-agents
 
-Every sub-agent runs as a **background task** (plan 41). The orchestrator calls `start_async_task`, gets a task id back in about a second, and its run ends; the task keeps working in the agents service on its own LangGraph thread, inside our own harness, while the user keeps chatting. A task can start tasks of its own, down to depth 3. When a depth-1 task's whole subtree has settled, the orchestrator is **woken** with a notification and reports the result. The agents service owns the tasks (`agent_runtime.async_tasks`) and runs them; the **dialogue bridge** mirrors them for the UI (`chat_db.conversation_tasks`), relays their events, wakes the orchestrator, holds the composer's queued messages, and fans everything a watching browser needs out on a per-conversation channel. This document is written in two halves: the bridge (Phases 1–6) and the agents service (the three "Agents half" sections).
+Every sub-agent runs as a **background task** (plan 41). The orchestrator calls `start_async_task`, gets a task id back in about a second, and its run ends; the task keeps working in the agents service on its own LangGraph thread, inside our own harness, while the user keeps chatting. A task can start tasks of its own, down to depth 3. When a depth-1 task's whole subtree has settled, the orchestrator is **woken** with a notification and reports the result. While a task works, it and the agent that started it can also ask each other things, without either waiting (plan 56, [below](#agents-half--a-task-and-its-parent-talk-plan-56)). The agents service owns the tasks (`agent_runtime.async_tasks`) and runs them; the **dialogue bridge** mirrors them for the UI (`chat_db.conversation_tasks`), relays their events, wakes the orchestrator, holds the composer's queued messages, and fans everything a watching browser needs out on a per-conversation channel. This document is written in two halves: the bridge (Phases 1–6) and the agents service (the "Agents half" sections).
 
 ---
 
@@ -84,13 +84,14 @@ flowchart TD
 * **The notice row** is a `messages` row with `sender = user`, `kind = task_notification`, content = the notification's text, and `task_notice = {task_id, name, status, duration_ms, agent_kwargs}`. It is persisted, append-only, forks with branches, and is the orchestrator's input: the history message the bridge sends for it carries `"kind": "task_notification"` and `"additional_kwargs"` (the notification's own), so the agents service rebuilds the exact HumanMessage its middleware recognises. `agent_kwargs` never reaches the browser.
 * **The run** is an ordinary `send` (`create_run_and_respond`), so it is a `delta_resume` on the same thread. It inherits the root run's `scheduled_task_id`: a scheduled task's wake-ups stay non-interactive.
 * **A refused run** rolls the notice row back. A busy conversation (409) or the run cap (429) is retried later; a provider the agent needs that is not active (`providers.block_code`: `provider_inactive` / `provider_key_invalid` / `provider_key_missing`, plan 47) or any other refusal skips the wake-up (`task_wake_refused`), since waiting would never fix it.
-* **Notified** (`POST /tasks/{id}/notified`, plus `conversation_tasks.notified_at`) only once the run exists, or the wake-up was deliberately skipped. Never on a busy 409 or a 429 — an unnotified row is what the safety nets look for.
+* **A message from a sub-agent** (plan 56, `OutboxItem.kind` = `message`, with a `message_id`) wakes it the same way, with three differences. It is first checked to be still unread, since a busy run may have taken it in. The notice row's status is `running` and it also carries `text` (the bare words, for the UI; a shared conversation leaves them out). And it is marked by its own id, `POST /tasks/messages/{message_id}/notified {"user_id", "held"}`: `held: false` once the run exists (it counts as read), `held: true` when nobody was woken (it stays unread for the next run). The mirror's `notified_at` is about the settle only and is not touched.
+* **Notified** (a settle: `POST /tasks/{id}/notified`, plus `conversation_tasks.notified_at`) only once the run exists, or the wake-up was deliberately skipped. Never on a busy 409 or a 429 — an unnotified row is what the safety nets look for.
 
 ---
 
 ## Phase 3 — Safety nets: run end and reconcile
 
-**Run end** (`on_run_finished`, a run-finished hook called after every run's terminal frame): the conversation's **queued messages are sent first** (`send_queued_messages`, the next batch, stacked) — the user asked for them, and the run it starts pulls any settled result before its first model call anyway. Only when nothing was queued (or the queued batch was refused) does the hook wake the orchestrator, **once**, for a settled depth-1 task the mirror still shows unhandled; it asks the agents service (`GET /tasks/unnotified?user_id=&conversation_id=`) only when the mirror has such a task, so an ordinary run end costs one query.
+**Run end** (`on_run_finished`, a run-finished hook called after every run's terminal frame): the conversation's **queued messages are sent first** (`send_queued_messages`, the next batch, stacked) — the user asked for them, and the run it starts pulls any settled result before its first model call anyway. Only when nothing was queued (or the queued batch was refused) does the hook wake the orchestrator, **once**, for a depth-1 task the mirror shows as settled and unhandled, or as still at work (it may have asked or answered something while the run was busy); it asks the agents service (`GET /tasks/unnotified?user_id=&conversation_id=`) only when the mirror has such a task, so an ordinary run end costs one query. After a run the **user stopped**, whatever waits is held for the next run instead.
 
 **Reconcile loop** (at startup — after orphaned runs are failed — and every `ASYNC_TASKS_RECONCILE_INTERVAL_SECONDS`): sends queued messages older than `ASYNC_TASKS_QUEUE_SWEEP_AFTER_SECONDS` whose conversation has no active run (what a restart left behind), then works through `GET /tasks/unnotified`, one wake per conversation per pass. Redis has no persistence; this is why no notification is lost across a bridge or Redis restart.
 
@@ -141,13 +142,13 @@ A task not yet in the mirror (its `TASK_STARTED` not consumed yet) is authorised
 
 * **Conversation delete** — the reap outbox (`pending_runtime_reaps`) now lists the conversation's task ids among its threads (a task's thread id is its task id) and, before the reap, calls `POST /tasks/cancel-scope {"user_id", "conversation_id"}` (a 404 — an agents service without the task API — counts as nothing to stop). `conversation_tasks` rows are deleted in the delete's transaction.
 * **Account purge** — a new first step `agent_tasks` (`POST /tasks/cancel-scope {"user_id"}`), task ids in the `agent_threads` batches, `conversation_tasks` deleted with each conversation batch and by user in the final step.
-* **Export** — `conversations/tasks.ndjson` (the mirror without `raw_events`); `messages.ndjson` gains `kind` and `task_notice`. Forks copy `kind`/`task_notice`; share snapshots carry `kind` and the four public notice keys, revalidated on import.
+* **Export** — `conversations/tasks.ndjson` (the mirror without `raw_events`); `messages.ndjson` gains `kind` and `task_notice`. Forks copy `kind`/`task_notice`; share snapshots carry `kind` and the public notice keys (`task_id`, `name`, `status`, `duration_ms`, `part`), never what the agents wrote each other (`text`), revalidated on import.
 
 ---
 
 ## Agents half — the TaskRunner and `/ap`
 
-Background tasks are the **only** way a sub-agent runs; there is no blocking `task` tool and no switch. `DeepAgent.build_deep_agent` gives the orchestrator `AsyncTaskMiddleware` — deepagents' `AsyncSubAgentMiddleware` with its five tools (`start_async_task`, `check_async_task`, `update_async_task`, `cancel_async_task`, `list_async_tasks`). Every top-level sub-agent, the general-purpose one included, is one `AsyncSubAgent` spec; deepagents' auto-added blocking general-purpose sub-agent (and its `task` tool) is switched off through the model's harness profile, and `create_deep_agent` is never given a sub-agent of its own to build. A run with no user, conversation or branch thread to bind tasks to gets no task tools at all (logged `async_tasks_no_identity`; every chat, task and compaction run has them).
+Background tasks are the **only** way a sub-agent runs; there is no blocking `task` tool and no switch. `DeepAgent.build_deep_agent` gives the orchestrator `AsyncTaskMiddleware` — deepagents' `AsyncSubAgentMiddleware`, of which three tools are offered (`start_async_task`, `cancel_async_task`, `list_async_tasks`) — and our `TaskTalkMiddleware` with `message_agent` and `check_session`, which replace its `update_async_task` and `check_async_task` ([below](#agents-half--a-task-and-its-parent-talk-plan-56)). Every top-level sub-agent, the general-purpose one included, is one `AsyncSubAgent` spec; deepagents' auto-added blocking general-purpose sub-agent (and its `task` tool) is switched off through the model's harness profile, and `create_deep_agent` is never given a sub-agent of its own to build. A run with no user, conversation or branch thread to bind tasks to gets no task tools at all (logged `async_tasks_no_identity`; every chat, task and compaction run has them).
 
 | Tree rule (`validate_subagent_tree`, `AgentSpec`) | Why |
 | --- | --- |
@@ -192,7 +193,7 @@ sequenceDiagram
 
 | Thread status | When |
 | --- | --- |
-| `busy` | the task is `pending`, `running` or `waiting_children` — its own run **or a descendant** is unsettled |
+| `busy` | the task is `pending`, `running`, `waiting_children` or `waiting_parent` — its own run **or a descendant** is unsettled |
 | `interrupted` | `waiting`: its run paused on an approval (`interrupts` lists `{id, value}`) |
 | `idle` | `success` (then `values.messages` is its final message) or `cancelled` |
 | `error` | `error` |
@@ -203,7 +204,7 @@ sequenceDiagram
 
 **`graph_id`** is `<slug>@<definition_version>:<sub>/<subsub>/…` (URL-quoted segments). The version is the definition's fingerprint (`DeepAgent.definition_fingerprint()`: the class and `version` of a code agent, a hash of the spec, prompt and files of a declarative one) at the moment the root run was built. A task run rebuilds that exact definition: `utils.agents.definition_candidates` yields the current definition and then a user agent's kept versions; the first whose fingerprint matches is used, none matching fails the run closed (the agent is never silently swapped).
 
-**The runner** (`harness/async_tasks/runner.py`: `TaskRunner`, assembled from `launch.py`, `execution.py`, `settlement.py` and `control.py`, one per phase below) runs one `asyncio` task per active run. A run:
+**The runner** (`harness/async_tasks/runner.py`: `TaskRunner`, assembled from `launch.py`, `execution.py`, `settlement.py`, `messaging.py` and `control.py`, one per phase below) runs one `asyncio` task per active run. A run:
 
 1. rebuilds the run context **from the task row** — `user_id`, `conversation_id`, `run_id` (the task run's id), `thread_id` = task id, `branch_thread_id` = the root's branch (the shared scratch store reads it), `async_task_id` (no `ask_user`; the tool is not even attached), and the inherited fields;
 2. builds the agent through the **same** `build_deep_agent` with `agent.async_task_node` set: the node is resolved down the tree (model and tools inherit from above, a spec can only narrow tools, never `ask_user`; gates are the run's re-resolved for its tools with the spec's on top), then built as a deep agent of its own — planning, our filesystem with the write-deny rules, our summarizer, the platform middleware, and, if it has children, its own `AsyncTaskMiddleware` whose `graph_id`s continue its path;
@@ -214,14 +215,14 @@ sequenceDiagram
 | Case | Bridge answer | Task run |
 | --- | --- | --- |
 | Mirror row in `conversation_tasks`, same user, not settled | `200 {"mcp_access": {...}, "providers", "endpoints", "options"}`, the bundle built like a chat leg's (`build_bundle`), `Cache-Control: no-store`, logged `mcp_credentials_issued` | opens one session per server, as a chat run does |
-| No mirror row yet (the `tasks:status` mirror lags the task's first request) | looked up again every 0.25 s for up to `MCP_CREDENTIALS_TASK_WAIT_SECONDS` (3 s), then as below | — |
+| No mirror row yet, or still settled for a finished task that goes on (the `tasks:status` mirror lags the task's request) | looked up again every 0.25 s for up to `MCP_CREDENTIALS_TASK_WAIT_SECONDS` (3 s), then as below | — |
 | Unknown, settled or another user's task | `404` (one answer for all, so an id reveals nothing), logged `mcp_credentials_refused` | no MCP tools, logged `mcp_credentials_unavailable` (`reason=not_found`) |
 | MCP off on the bridge | `200` with `"mcp_access": null` | no MCP tools |
 | Bridge unreachable or a bad answer | — | no MCP tools, `mcp_credentials_unavailable` (`reason=fetch_failed`) |
 
 Nobody can answer a question inside a task's MCP call: a server that asks for its own confirmation (`utils/mcp_approvals.py`) is refused there. With MCP off on the agents service no MCP request is made (the provider-key request below still is). The bundle lives in memory for that run only; each run of the task (start, update, resume, wake) fetches it again. See [mcp-servers.md § Phase 9](mcp-servers.md).
 
-**`agent_runtime` tables** (`harness/async_tasks/store.py`, DDL on boot like the other stores): `async_tasks` (identity, tree position, `definition_version`, `subagent_path`, encrypted `context` and `result`, `status`, `name`, `description`, `model`, `result_preview`, `error`, `cancel_reason`, `settled_at`, `parent_notified_at`) and `async_task_runs` (`kind` start / update / resume / wake, `multitask_strategy`, `status` pending / running / success / error / interrupted / timeout, `waiting`, `error`, `usage`). The runner starts with the service (`main.py` lifespan) and is the only one; before it is up, the task routes answer 503.
+**`agent_runtime` tables** (`harness/async_tasks/store.py`, DDL on boot like the other stores): `async_tasks` (identity, tree position, `definition_version`, `subagent_path`, encrypted `context` and `result`, `status`, `name`, `description`, `model`, `result_preview`, `error`, `cancel_reason`, `settled_at`, `parent_notified_at`) and `async_task_runs` (`kind` start / update / resume / wake / message, `multitask_strategy`, `status` pending / running / success / error / interrupted / timeout, `waiting`, `error`, `usage`), and `async_task_messages` (`mail_store.py`: one row per message, its text encrypted). The runner starts with the service (`main.py` lifespan) and is the only one; before it is up, the task routes answer 503.
 
 | Cap (fails closed — the model reads a tool error) | Setting | Default |
 | --- | --- | --- |
@@ -239,7 +240,7 @@ Nobody can answer a question inside a task's MCP call: a server that asks for it
 
 ## Agents half — settle rules and parent wake-ups
 
-A task is **settled** when its latest run has ended, nothing is queued, it is not waiting for an approval, and every child has settled. `_evaluate` runs whenever a task has no run in flight (a run ended, a child settled, startup):
+A task is **settled** when its latest run has ended, nothing is queued, it is not waiting for an approval or for its parent's answer, and every child has settled. `_evaluate` runs whenever a task has no run in flight (a run ended, a child settled, startup):
 
 ```mermaid
 flowchart TD
@@ -247,9 +248,13 @@ flowchart TD
   W -- yes --> WT["waiting"]
   W -- no --> U{"a settled child<br/>not yet delivered?"}
   U -- yes --> WK["wake: new run, input =<br/>that child's notification"]
-  U -- no --> C{"a child unsettled?"}
+  U -- no --> ML{"a question or an answer<br/>it has not read?"}
+  ML -- yes --> MR["new run (kind message),<br/>input = that message"]
+  ML -- no --> C{"a child unsettled?"}
   C -- yes --> WC["waiting_children"]
-  C -- no --> S["settle: success / error / cancelled<br/>result_preview, TASK_SETTLED,<br/>event stream EXPIRE"]
+  C -- no --> Q{"its own question<br/>still unanswered?"}
+  Q -- yes --> WP["waiting_parent"]
+  Q -- no --> S["settle: success / error / cancelled<br/>result_preview, TASK_SETTLED,<br/>event stream EXPIRE"]
   S --> P{"parent?"}
   P -- "a task" --> PT{"parent's run active?"}
   PT -- yes --> PULL["nothing: its middleware pulls the<br/>result before its next model call"]
@@ -258,7 +263,7 @@ flowchart TD
 ```
 
 * **Settle-only reporting (D3).** While a task is `waiting_children` its thread reads `busy` and its latest run reads `success` even if that run failed, so the parent's middleware reports it as running and hears **once**, when the subtree has settled.
-* **`parent_notified_at`** is the durable record that a task's parent has its result. It is set when: the runner wakes a task parent with it; the parent **reads the settled task** through `/ap` (`threads.get`, or `runs.get` / `runs.list` of its latest run — the pull before a model call, `check_async_task`, `list_async_tasks`), so a result pulled into a busy orchestrator run is never woken for a second time; the bridge calls `POST /tasks/{id}/notified` after a wake-up; the parent cancelled it (`cancel_async_task`); a scope cancel; or the parent is itself cancelled. A **user stop** (`POST /tasks/{id}/cancel`) leaves it NULL at depth 1 and the outbox item says `cancelled_by_user: true` (D8: the bridge does not wake); a stopped task deeper down wakes its task parent with the `cancelled` notification.
+* **`parent_notified_at`** is the durable record that a task's parent has its result. It is set when: the runner wakes a task parent with it; the parent **reads the settled task** through `/ap` (`threads.get`, or `runs.get` / `runs.list` of its latest run — the pull before a model call, `check_session`, `list_async_tasks`), so a result pulled into a busy orchestrator run is never woken for a second time; the bridge calls `POST /tasks/{id}/notified` after a wake-up; the parent cancelled it (`cancel_async_task`); a scope cancel; or the parent is itself cancelled. A **user stop** (`POST /tasks/{id}/cancel`) leaves it NULL at depth 1 and the outbox item says `cancelled_by_user: true` (D8: the bridge does not wake); a stopped task deeper down wakes its task parent with the `cancelled` notification.
 * **The race at a run's end.** A child that settles after its busy parent's last pull stays undelivered; when the parent's run ends, `_evaluate` finds it and wakes the parent with it instead of settling.
 * **Streams.** `tasks:status` gets `TASK_STARTED` at creation and `TASK_STATUS` / `TASK_SETTLED` on every change (with the full `TaskOut`); `tasks:outbox` an `OutboxItem` when a depth-1 task settles; `task:{id}:events` every AG-UI event, bounded in entries (`ASYNC_TASKS_EVENTS_MAXLEN`) and bytes (`ASYNC_TASKS_EVENTS_MAX_BYTES`, 8 MiB), `EXPIRE ASYNC_TASKS_EVENTS_TTL_SECONDS` after settle. Redis is only the doorbell: a write failure is logged and the run goes on; `GET /tasks/unnotified` rebuilds the outbox from the rows.
 * **Concurrency.** Every transition of a task happens under that task's lock; a child's settle reaches its parent only after the child's lock is released, so two locks are never held at once.
@@ -269,17 +274,59 @@ flowchart TD
 | `GET /tasks?user_id=&conversation_id=&limit=` | `[TaskOut]`, oldest first |
 | `GET /tasks/unnotified?limit=&user_id=&conversation_id=` | `[OutboxItem]` |
 | `POST /tasks/{task_id}/notified` `{"user_id"}` | 204 |
+| `POST /tasks/messages/{message_id}/notified` `{"user_id", "part", "held"}` | 204 (404 if not that user's) |
 | `POST /tasks/{task_id}/cancel` `{"user_id", "reason": "user"}` | `TaskOut`; cascades to the subtree |
 | `POST /tasks/{task_id}/resume` `{"user_id", "decisions": {interrupt_id: item}}` | `TaskOut` |
 | `POST /tasks/cancel-scope` `{"user_id", "conversation_id"?, "root_run_id"?}` | `{"cancelled": n}` |
 
 `TaskOut.usage` sums the task's runs: `input_tokens`, `output_tokens`, `cached_input_tokens`, `reasoning_tokens`, `calls`, `model_latency_ms`. `spawned_by_message_id` is the root run id.
 
+## Agents half — a task and its parent talk (plan 56)
+
+An agent talks only with the agent that started it and with those it started, in both directions and at every level: orchestrator ↔ A ↔ B, never orchestrator ↔ B or A ↔ its sibling. **Nobody waits**: a message goes out at once, its sender goes on (or ends its turn), and what comes back reaches it later.
+
+| Tool | Who has it | What it does |
+| --- | --- | --- |
+| `message_agent(to, message, needs_reply)` | Every agent | Writes to a sub-agent of its own (`to` = its task id) or, in a sub-agent, to the agent that started it (`to` = `parent`). `needs_reply` exists only upwards: the task cannot finish without the answer. A sub-agent that had finished goes on with the message as its new instruction |
+| `check_session(task_id, …)` | An agent with sub-agents | Looks into a sub-agent's session: from the end or the beginning, by words, only the tool runs, one tool, the errors, page by page, or one step in full. Never its system prompt or its reasoning; the sub-agent does not notice |
+
+```mermaid
+sequenceDiagram
+    participant P as Parent
+    participant DB as async_task_messages
+    participant T as Task
+
+    T->>DB: message_agent(parent, needs_reply)
+    Note over T: goes on with what it can, then ends its run → waiting_parent
+    alt the parent is running
+        P->>DB: reads it before its next model call → read_at
+    else the parent is idle
+        DB-->>P: a new run (task) or a wake-up (orchestrator, tasks:outbox)
+    end
+    P->>DB: message_agent(task id) → replied_at
+    DB-->>T: before its next model call, or a new run (kind message)
+```
+
+* **One row per message.** `async_task_messages`: `direction` `down` (parent → task) or `up`, its text encrypted with the checkpointer's key, `needs_reply`, and when it was read, replied to or closed. Redis only rings.
+* **Reading it.** `TaskTalkMiddleware` adds what is unread before each model call and marks it read only after that call returned, so a run that dies in between loses nothing. The message is a `HumanMessage` with `lc_source="task_message"`, framed as coming from another agent and never from the user, its text escaped. A run that already holds a message in its conversation never takes it in twice.
+* **Waking.** An idle task gets a run of kind `message`; the orchestrator gets an `OutboxItem` of kind `message` ([Phase 2](#phase-2--waking-the-orchestrator-tasksoutbox)). `wake_held_at` keeps an item from waking it after the user's Stop.
+* **`waiting_parent`** — the task ended its run and still needs a reply. It takes no working slot, survives a restart, and its parent sees it as still open. The UI reads it *Waiting for a reply*.
+* **Nothing hangs.** When a parent would settle, or every child it waits for is itself waiting for it, the open requests are answered with "no reply, decide yourself and say so". A non-interactive orchestrator (a scheduled task) does the same at the end of its run. A settle or a stop closes them all.
+* **No rights travel with a message.** It is information from another agent: approvals, tools and permissions stay each agent's own. The caller is the signed launch token, never a field of the call, and a task that is not the caller's own reads as unknown.
+
+| Limit | Value |
+| --- | --- |
+| Messages per task, each direction | 20 |
+| One message | 4,000 characters |
+| `check_session` | 30 steps and 12,000 characters a page |
+
+**In the conversation.** A message is a one-line row between the answer's steps, the same for both directions, only the arrow changes: *Received message from Researcher* / *Message to Researcher* and the start of its words; it opens to all of them. A look into a session is a row too (*Looked into the session of Writer*, what it searched, how many steps), and opens to what that sub-agent did: its tool runs and messages, a line each, without its thoughts or the tools' results. A received message is the timeline's `agent_message` block (`TASK_MESSAGE`); a sent one is the `message_agent` call itself, taken out of the thinking block when it is drawn (`withAgentTalk`), unless it waits for approval or failed. A message that woke the orchestrator is a notice row with status `running` and its `text`: drawn as a received message, never as a divider. The divider *Researcher finished* shows only for a sub-agent the orchestrator itself started. In the agent map's flow view, hovering a sub-agent at work says what it is doing now.
+
 ## Agents half — HITL inside tasks and restarts
 
-**An approval inside a task.** A gate fires in a task run: the run ends with the graph paused, the run row records `waiting`, and the task becomes **`waiting`** — durable, and it holds no conversation slot. Its thread reads `interrupted` with `interrupts` (`{task_id: [{id, value}]}`, read from the durable checkpoint), so the parent's middleware reports `waiting` and is told it cannot answer. `/ap` refuses a `command`: only the user answers, through the bridge's `POST /tasks/{id}/resume` → agents `POST /tasks/{id}/resume`. The runner reads the pending interrupts from the checkpoint, builds the `Command(resume={interrupt_id: …})` with the same `build_resume_command` the `/agents/{slug}/resume` route uses (a stale interrupt is a 409, a bad decision count a 422), and starts a `resume` run. A child that settles while its parent waits for an approval is delivered after the resumed run ends. `start_async_task` is gated by default (it replaces `task`'s gate); `update_async_task` and `cancel_async_task` are not.
+**An approval inside a task.** A gate fires in a task run: the run ends with the graph paused, the run row records `waiting`, and the task becomes **`waiting`** — durable, and it holds no conversation slot. Its thread reads `interrupted` with `interrupts` (`{task_id: [{id, value}]}`, read from the durable checkpoint), so the parent's middleware reports `waiting` and is told it cannot answer. `/ap` refuses a `command`: only the user answers, through the bridge's `POST /tasks/{id}/resume` → agents `POST /tasks/{id}/resume`. The runner reads the pending interrupts from the checkpoint, builds the `Command(resume={interrupt_id: …})` with the same `build_resume_command` the `/agents/{slug}/resume` route uses (a stale interrupt is a 409, a bad decision count a 422), and starts a `resume` run. A child that settles while its parent waits for an approval is delivered after the resumed run ends. `start_async_task` is gated by default (it replaces `task`'s gate); `message_agent` and `cancel_async_task` are not.
 
-**Restart of the agents service.** No run survives a restart. At startup (`TaskRunner.recover`, after the checkpointer pool is up) every `pending` or `running` run becomes `error("interrupted by restart")` and the unsettled tasks are evaluated deepest first: they settle as `error` and notify their parent (an outbox row at depth 1), but are **never woken** — the parent decides. It continues a task with `update_async_task(task_id, "continue where you stopped")`, which **reopens** it on the same thread: the sub-agent sees its whole history up to its last checkpoint, and the step the restart cut is patched as not completed. A `waiting` task stays waiting. On shutdown the runner stops starting runs and cancels the active ones without touching their rows, so recovery sees exactly what was cut.
+**Restart of the agents service.** No run survives a restart. At startup (`TaskRunner.recover`, after the checkpointer pool is up) every `pending` or `running` run becomes `error("interrupted by restart")` and the unsettled tasks are evaluated deepest first: they settle as `error` and notify their parent (an outbox row at depth 1), but are **never woken** — the parent decides. It continues a task with `message_agent(task_id, "continue where you stopped")`, which **reopens** it on the same thread: the sub-agent sees its whole history up to its last checkpoint, and the step the restart cut is patched as not completed. A `waiting` task stays waiting. On shutdown the runner stops starting runs and cancels the active ones without touching their rows, so recovery sees exactly what was cut.
 
 **One shared filesystem.** A task run's context carries the root's `branch_thread_id`, so its default `/` route — the branch scratch store (§3.7) — is the orchestrator's: the whole tree reads and writes the same scratch files. `/conversation/`, `/memories/` and the other store routes are keyed by conversation or user and were shared already. Conversation delete reaps the conversation's tasks (their checkpoint threads, then rows); account purge deletes a user's tasks and their threads.
 
@@ -333,16 +380,19 @@ The answer is held in memory for that task run only and never written to the tas
 | Settings | [magenticx/dialogue_bridge/core/settings.py](../../magenticx/dialogue_bridge/core/settings.py) | `AsyncTaskSettings` (`ASYNC_TASKS_*`), `TASK_READ_*` / `TASK_MUTATE_*` rate limits |
 | Agent Protocol router (agents) | [magenticx/agents/router/agent_protocol.py](../../magenticx/agents/router/agent_protocol.py) + [utils/async_tasks.py](../../magenticx/agents/utils/async_tasks.py) | the six `/ap` endpoints, `is_parent()`, `run_view()` (settle-only masking), `_delivered()` |
 | Internal task API (agents) | [magenticx/agents/router/tasks.py](../../magenticx/agents/router/tasks.py) | `/tasks/*` (§14.3) |
-| TaskRunner (agents) | [magenticx/agents/harness/async_tasks/runner.py](../../magenticx/agents/harness/async_tasks/runner.py) | `TaskRunner` (locks, active/queued runs, `_set_status`), `get_task_runner()` |
+| TaskRunner (agents) | [magenticx/agents/harness/async_tasks/runner.py](../../magenticx/agents/harness/async_tasks/runner.py) | `TaskRunner` (locks, active/queued runs, `_set_status`); `get_task_runner()` in [current.py](../../magenticx/agents/harness/async_tasks/current.py) |
 | Task launch (agents) | [launch.py](../../magenticx/agents/harness/async_tasks/launch.py) | `create_task()`, `create_run()` (pending guard, reopen), `_start()` |
 | Task run execution (agents) | [execution.py](../../magenticx/agents/harness/async_tasks/execution.py) | `_execute()`, `build_agent()`, `_finish()`, `_reconcile_deliveries()`, `RunUsage` |
 | Settle and wake (agents) | [settlement.py](../../magenticx/agents/harness/async_tasks/settlement.py) | `_evaluate()`, `_wake()`, `_child_settled()`, `notification_for()`, `outbox_item()`, `interrupts_view()` |
+| Messages and sessions (agents) | [messaging.py](../../magenticx/agents/harness/async_tasks/messaging.py), [talk.py](../../magenticx/agents/harness/async_tasks/talk.py), [mail_store.py](../../magenticx/agents/harness/async_tasks/mail_store.py), [mail.py](../../magenticx/agents/harness/async_tasks/mail.py), [activity.py](../../magenticx/agents/harness/async_tasks/activity.py) | `message_child()`, `message_parent()`, `check_session()`, `release_unanswered()`; the two tools; `async_task_messages`; the message as the model reads it; a session as text |
+| Messages and sessions (UI) | [AgentTalk.tsx](../../magenticx/agentic_ui/src/features/chat/components/message_parts/AgentTalk.tsx), [agentTalk.ts](../../magenticx/agentic_ui/src/features/chat/lib/agentTalk.ts) | The rows; `withAgentTalk()`, `parseSessionLook()` |
+| Talk tools and a task's steps (agents) | [talk.py](../../magenticx/agents/harness/async_tasks/talk.py), [activity.py](../../magenticx/agents/harness/async_tasks/activity.py), [parent_prompt.py](../../magenticx/agents/harness/prompt_engineering/prompts/parent_prompt.py) | `talk_tools()`, `TaskTalkMiddleware`, `HeadlessTalkMiddleware`; `read_messages()`, `render_activity()` |
 | Stop, resume, recovery (agents) | [control.py](../../magenticx/agents/harness/async_tasks/control.py) | `cancel()`, `resume()`, `recover()` |
 | A run's inputs and shapes (agents) | [run_context.py](../../magenticx/agents/harness/async_tasks/run_context.py), [run_state.py](../../magenticx/agents/harness/async_tasks/run_state.py), [payloads.py](../../magenticx/agents/harness/async_tasks/payloads.py) | `task_context()`, `task_mcp_tools()`, `task_provider_credentials()`; `RunOutcome`, `TaskRefused`; `parse_sse_frames()`, `task_out_from_row()` |
 | Background MCP credentials and provider keys | [magenticx/agents/utils/mcp_access.py](../../magenticx/agents/utils/mcp_access.py) + bridge [engine/inference/credentials.py](../../magenticx/dialogue_bridge/engine/inference/credentials.py), [router/internal/credentials.py](../../magenticx/dialogue_bridge/router/internal/credentials.py) | `fetch_background_mcp_access()`, `fetch_background_provider_credentials()`; `background_credentials()`, `_task_is_live()`, `_task_providers()`, `POST /v1/internal/credentials` |
 | Launch token, specs, in-process client (agents) | [magenticx/agents/harness/async_tasks/](../../magenticx/agents/harness/async_tasks/) | `token.py`, `specs.py` (`graph_id_for()`, `resolve_chain()`), `client.py` (`AsyncTaskMiddleware`) |
 | Notification shape (agents) | [magenticx/agents/harness/async_tasks/notification.py](../../magenticx/agents/harness/async_tasks/notification.py) | `build_notification()`, `normalize_payload_messages()` |
-| Task tables (agents) | [magenticx/agents/harness/async_tasks/store.py](../../magenticx/agents/harness/async_tasks/store.py) | `async_tasks`, `async_task_runs` |
+| Task tables (agents) | [magenticx/agents/harness/async_tasks/store.py](../../magenticx/agents/harness/async_tasks/store.py) | `async_tasks`, `async_task_runs` (`async_task_messages` in `mail_store.py`) |
 | Node build (agents) | [deep_agent/tasks.py](../../magenticx/agents/harness/abstractions/deep_agent/tasks.py), [deep_agent/build.py](../../magenticx/agents/harness/abstractions/deep_agent/build.py) | `_has_task_identity()`, `_launch_token()`, `definition_fingerprint()`; `_build_task_node()` |
 | Tree rules (agents) | [magenticx/agents/harness/abstractions/subagent_tree.py](../../magenticx/agents/harness/abstractions/subagent_tree.py) | `validate_subagent_tree()` |
 | Definitions a task tree is pinned to (agents) | [magenticx/agents/utils/agents.py](../../magenticx/agents/utils/agents.py) | `definition_candidates()`, `build_trial_definition()`, `_TRIAL_DRAFTS` |

@@ -124,7 +124,7 @@ class TaskLaunchMixin:
                 raise TaskRefused(
                     409,
                     "This task is waiting for the user's approval and continues when they answer it. "
-                    "Do not update it; tell the user it is waiting for them.",
+                    "Do not write to it; tell the user it is waiting for them.",
                 )
             if active is not None and not active.started and strategy != "reject":
                 active.inputs.extend(inputs)
@@ -144,6 +144,8 @@ class TaskLaunchMixin:
             kind = "start" if runs_so_far == 0 else "update"
             if kind == "update":
                 await self._announce_input(task_id, inputs)
+                # The new instruction stands for the reply to anything it asked.
+                await self.store.mark_replied(task_id, unread_too=True)
             if kind == "start" and not fresh.get("description"):
                 description = "\n".join(message_text(m) for m in inputs).strip()[:_DESCRIPTION_CHARS]
                 await self.store.update_task(task_id, {"description": description or None})
@@ -184,7 +186,7 @@ class TaskLaunchMixin:
     async def _reopen(self, task: dict[str, Any]) -> None:
         """A settled task runs again (§3.4): its settle and notification are cleared."""
         await self.store.update_task(task["task_id"], {
-            "status": "running", "settled_at": None, "parent_notified_at": None,
+            "status": "running", "reopened_at": now(), "settled_at": None, "parent_notified_at": None,
             "result_preview": None, "error": None, "cancel_reason": None,
         })
         task.update(status="running", settled_at=None, parent_notified_at=None)

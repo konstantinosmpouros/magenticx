@@ -22,6 +22,8 @@ TASK_LAUNCHED_EVENT_TYPE = "TASK_LAUNCHED"
 TASK_SETTLED_INLINE_EVENT_TYPE = "TASK_SETTLED_INLINE"
 #: A follow-up instruction a background task received (its own event stream only).
 TASK_INPUT_EVENT_TYPE = "TASK_INPUT"
+#: A message between a task and the agent that started it (plan 56).
+TASK_MESSAGE_EVENT_TYPE = "TASK_MESSAGE"
 #: A message the user sent while the run worked, read at its next model call.
 USER_INTERJECTION_EVENT_TYPE = "USER_INTERJECTION"
 #: A piece of a running ``execute`` call's output — live only, never stored.
@@ -74,9 +76,8 @@ class TaskLaunchedEvent(BaseModel):
 
     ``name`` is the ``subagent_type`` the model asked for and ``description``
     the task it was given — both read off the launching tool call's args.
-    ``action`` is ``"update"`` for an ``update_async_task`` that reached an
-    existing task (a clarification, or continuing a stopped one): the same
-    live card, said as "Updated task" — the name then comes from the tree.
+    ``action`` is ``"update"`` when a message put a finished task back to work:
+    the same live card, running again — the name then comes from the tree.
     """
     task_id: str
     name: str
@@ -95,6 +96,22 @@ class TaskSettledInlineEvent(BaseModel):
     task_id: str
     name: str
     status: Literal["success", "error", "cancelled"]
+
+
+class TaskMessageEvent(BaseModel):
+    """A message reached this run from the agent on the other side of a
+    background task (plan 56): its parent, or one of its sub-agents.
+
+    ``task_id`` and ``name`` are always the sub-agent's, ``sender`` says which
+    of the two wrote ``text``, and ``needs_reply`` that the sub-agent cannot
+    finish without one.
+    """
+    message_id: str
+    task_id: str
+    name: str
+    sender: Literal["parent", "subagent"]
+    text: str
+    needs_reply: bool = False
 
 
 # ------------------------------------------------------------------
