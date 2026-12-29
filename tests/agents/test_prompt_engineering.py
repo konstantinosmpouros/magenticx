@@ -133,10 +133,11 @@ def test_the_orchestrator_rule_appears_only_for_a_delegating_agent(pe):
     # Platform-wide behaviour (the normalizer drops a sub-agent's call for every
     # deep agent), but an agent with no sub-agents cannot be in that situation,
     # so telling it describes a state it cannot reach.
-    with_subs = pe.compose_system_prompt(
-        "x", pe.PromptContext(has_conversation=True, has_subagents=True)
-    )
-    without = pe.compose_system_prompt("x", pe.PromptContext(has_conversation=True))
+    # Its own verbs only: the map of the app says what the user can build, sub-agents included.
+    def verbs(**flags):
+        return dict(pe.platform_sections(pe.PromptContext(has_conversation=True, **flags)))["capabilities"]
+
+    with_subs, without = verbs(has_subagents=True), verbs()
 
     assert "sub-agent" in with_subs
     assert "sub-agent" not in without
@@ -244,6 +245,7 @@ def test_the_sections_are_ordered_stable_first_per_user_last(pe, full):
         "citations",
         "efficiency",
         "progress",
+        "platform",
         "memory",
         "personalization",
     ]
@@ -274,6 +276,15 @@ def test_the_agent_the_user_talks_to_narrates_between_tool_calls(pe, full):
     assert "Before you delegate" in out
     # Stable: it sits in the cached prefix, above the per-user text.
     assert out.index("## Keep the User in the Loop While You Work") < out.index("## How To Talk To This User")
+
+
+def test_the_agent_knows_that_only_the_text_after_its_last_step_stays_in_view(pe, full):
+    # The chat folds all before the last step into one closed row. An agent that
+    # wrote its result between the steps left the user with the last part alone.
+    out = dict(pe.platform_sections(full))["progress"]
+    assert "only what you\nwrote after it stays in view" in out
+    assert "An update never holds a part of the\n  result" in out
+    assert "every part the user\n  asked for is in it in full" in out
 
 
 def test_a_run_without_narration_gets_no_progress_section(pe):

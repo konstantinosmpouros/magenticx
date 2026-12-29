@@ -36,7 +36,7 @@ _PROFILE = (
     UserTable.id, UserTable.username, UserTable.email, UserTable.display_name, UserTable.preferred_name,
     UserTable.full_name, UserTable.department, UserTable.role_title, UserTable.interests,
     UserTable.avatar_url, UserTable.avatar_updated_at, UserTable.created_at, UserTable.last_login_at,
-    UserTable.time_zone, UserTable.locale,
+    UserTable.time_zone, UserTable.locale, UserTable.last_client,
 )
 _PREFERENCES = (
     UserPreferencesTable.suggestions_enabled, UserPreferencesTable.show_message_token_usage,

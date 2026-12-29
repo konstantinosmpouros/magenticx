@@ -620,7 +620,8 @@ harness/prompt_engineering/
     ├── documents_prompt.py      a canvas document, a file or the chat; editing a document (plan 44)
     ├── citations_prompt.py      citing the [src:ID] ids a search tool returns (plan 42)
     ├── efficiency_prompt.py     write, measure once, fix with edit_file; a target is a target
-    ├── progress_prompt.py       short updates between tool calls (main agent or task panel)
+    ├── progress_prompt.py       short updates between tool calls, the whole result after the last one
+    ├── platform_prompt.py       the app the user is in: its pages, and what the mobile app lacks
     ├── steering_prompt.py       a message the user sends while the agent works
     └── memory_prompt.py         /memories/, remember, forget, past-conv search
 ```
@@ -644,13 +645,16 @@ Order is fixed in the composer, not at call sites:
 7. efficient file work
 8. working out loud — short updates between tool calls, for every run in a
    conversation (`narrate_progress`); a background task (`is_subagent`) gets
-   the task-panel wording
+   the task-panel wording. It also says that the chat folds everything before
+   the last step into the "Worked for …" row, so a result never goes in an update
 9. messages the user sends while the agent works — how to treat one read
    mid-task (`reads_interjections`: the steering middleware is on)
-10. long-term memory
-11. personalization
+10. the app the user is in (`has_conversation`) — each page of the website and
+    what it is for, what the mobile app has not, and how to guide the user there
+11. long-term memory
+12. personalization
 
-**Stable first, per-user last, nothing volatile.** Sections 1–10 depend only on
+**Stable first, per-user last, nothing volatile.** Sections 1–11 depend only on
 the agent and the run's flags, so that prefix is the same for every user of
 an agent and a provider can cache it across users. Personalization is the
 only per-user text we add, so it follows them. deepagents'
@@ -676,6 +680,15 @@ notification wake-up, a steering interjection or a compaction summary gets no
 line. Anything that reads a user's words back out of the checkpoint for
 something other than the model's context removes it with
 `strip_context_prefix` / `without_context_block` (the summarizer does).
+
+**One map for both apps.** The user goes from the website to the phone inside one
+conversation, so section 10 describes both and never changes; the `<context>`
+line says which one each message came from (`· from the website`, `· from the
+mobile app`; nothing on a scheduled fire). It says what the two apps have today:
+a page, tab or feature added, moved or removed changes `platform_prompt.py` in
+the same commit, beside the user guide (`agentic_ui/docs`).
+`tests/agents/test_platform_prompt.py` checks its names against the interface's
+catalogues, in every language.
 
 A background task's prompt (`compose_task_prompt`) is its own instructions
 (plus `DELEGATING_SUBAGENT_PROMPT` when it has sub-agents of its own), then

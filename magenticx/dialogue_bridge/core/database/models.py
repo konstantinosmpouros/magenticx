@@ -162,6 +162,10 @@ class UserTable(Base):
     # NULL = never seen; the agent then states the time in UTC only.
     time_zone = Column(String(64), nullable=True)
     locale = Column(String(35), nullable=True)
+    # The app their last message was sent from, "web" or "app" (same module), so
+    # the agent knows which of the two the user has in front of them. NULL =
+    # no message since the column exists.
+    last_client = Column(String(8), nullable=True)
     last_login_at = Column(DateTime, nullable=True)
     # "Log out of all devices" watermark: every session token issued before this
     # instant is rejected. Auth is stateless, so there is no session row to

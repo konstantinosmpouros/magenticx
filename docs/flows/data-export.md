@@ -102,7 +102,7 @@ Why the bridge and not the agents stream: conversation data is exported per conv
 
 ```text
 README.md                            what each file is
-account/profile.json                 profile (allowlisted columns, incl. time_zone and locale — the browser's
+account/profile.json                 profile (allowlisted columns, incl. time_zone, last_client and locale — the browser's
                                      last IANA zone and language tag the agent reads the clock in)
 account/avatar.webp                  the profile photo, if set
 account/preferences.json             settings, incl. onboarding (the "Get started" checklist: lesson states + hidden)

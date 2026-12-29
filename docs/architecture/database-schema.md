@@ -61,6 +61,7 @@ erDiagram
         string role_title
         json interests
         string time_zone "nullable"
+        string last_client "nullable"
         string locale "nullable"
         datetime last_login_at
         boolean is_active
@@ -362,6 +363,7 @@ The identity record for every person who has signed in. Created on a person's fi
 | `interests` | `JSON` | Yes | `NULL` | The welcome's "What brings you here?" answer (plan 49, migration `0064`): interest ids in the order picked (`PUT /v1/account/{user_id}/interests`; shape and count checked, not a fixed list). `NULL` = never answered, `[]` = answered with nothing; a replay replaces it. Stored only, nothing reads it yet. Included in the data export. |
 | `time_zone` | `String(64)` | Yes | `NULL` | The browser's IANA time zone from the user's last run start (migration `0071_user_time_zone`), written only when it is a zone the bridge knows; a missing or unknown one never clears it. Rides every run's context as `time_zone` so the agent states the user's local time, headless runs (scheduled fires, task wake-ups, queued sends) included — a scheduled task's own `timezone` wins. `NULL` = never seen (UTC only). Included in the data export. See [inference-streaming § Local time](../flows/inference-streaming.md) |
 | `locale` | `String(35)` | Yes | `NULL` | The browser's BCP-47 language tag (`navigator.language`), same rules as `time_zone` (shape-checked, ≤ 35 chars). Rides the run context as `locale`. Included in the data export. |
+| `last_client` | `String(8)` | Yes | `NULL` | The app the user's last message was sent from, `web` or `app` (migration `0099_user_last_client`), read off the request at every run start. Rides the run context as `client`, so the agent guides the user in the app they have in front of them. `NULL` = no message since. Included in the data export. |
 | `last_export_at` | `DateTime` | Yes | `NULL` | When the user last **started** a data export — the durable one-per-window cooldown (claimed atomically at download start, handed back if the export does not finish). `NULL` = never exported. Migration `0028`. See [data-export](../flows/data-export.md) |
 | `sessions_revoked_at` | `DateTime` | Yes | `NULL` | "Log out of all devices" watermark: every session token with `iat` older than this is refused. `NULL` = never revoked. Moved **only** by an explicit revoke — a login writing it would sign the user out everywhere on every sign-in. See [authentication-and-session](../flows/authentication-and-session.md) |
 | `last_login_at` | `DateTime` | Yes | `NULL` | Updated on every successful login, before the session JWT is issued |

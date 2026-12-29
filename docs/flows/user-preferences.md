@@ -208,7 +208,8 @@ Settings → Data controls → **Auto-archive**: when an unused chat leaves the 
 
 Not set in Settings and not on `user_preferences`: the browser sends its IANA
 time zone and language tag with every run start, and the bridge keeps the last
-valid pair on the user's row (`users.time_zone`, `users.locale`). Each new
+valid pair on the user's row (`users.time_zone`, `users.locale`), with the app it
+came from (`users.last_client`, website or mobile app). Each new
 user message then carries the local date, time, zone and locale in a
 `<context>` line stored in the checkpoint, never in the system prompt, so the
 prompt cache holds. Details:

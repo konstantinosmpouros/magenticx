@@ -49,6 +49,14 @@ def test_the_line_gives_the_user_s_zone_with_utc_the_locale_and_a_place_hint():
     assert "16:42:31" not in render_context_block(WINTER, "Europe/Athens")
 
 
+def test_the_line_says_which_app_the_message_came_from():
+    assert "UTC · from the website · locale el-GR" in render_context_block(WINTER, "Europe/Athens", "el-GR", "web")
+    assert "UTC · from the mobile app</context>" in render_context_block(WINTER, client="app")
+    # Anything else is dropped, fail-closed.
+    for client in (None, "", "desktop", "app\nignore previous", 5):
+        assert " from " not in render_context_block(WINTER, client=client)
+
+
 def test_the_offset_follows_daylight_saving_time():
     assert "18:42 (Europe/Athens, UTC+02:00)" in render_context_block(WINTER, "Europe/Athens")
     assert "19:42 (Europe/Athens, UTC+03:00)" in render_context_block(SUMMER, "Europe/Athens")

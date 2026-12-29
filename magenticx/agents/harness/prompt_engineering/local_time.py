@@ -24,6 +24,10 @@ say how to read it. Both come from the run context and are checked again here,
 fail-closed: anything that is not a zone this host knows, or not shaped like a
 language tag, is dropped and the line falls back to UTC only.
 
+The line also says which app the message was sent from, the website or the
+mobile app, when the run knows it: the user moves between the two in one
+conversation, and what each has differs (``platform_prompt``).
+
 The line is metadata, not the user's words. Wherever agents reads a human
 message's text back out of the checkpoint for something other than the model's
 own context (the summarizer's input), it is removed with
@@ -53,6 +57,10 @@ _PLACE_AREAS = frozenset({
     "Africa", "America", "Antarctica", "Asia", "Atlantic", "Australia", "Europe", "Indian", "Pacific",
 })
 
+#: The apps a message can be sent from, as the bridge names them, and how the
+#: line and ``platform_prompt`` call them.
+_CLIENTS = {"web": "the website", "app": "the mobile app"}
+
 CONTEXT_OPEN = "<context>"
 CONTEXT_CLOSE = "</context>"
 
@@ -77,6 +85,11 @@ def parse_locale(raw: Any) -> Optional[str]:
     if not value or len(value) > _LOCALE_MAX_CHARS or not _LOCALE_SHAPE.fullmatch(value):
         return None
     return value
+
+
+def parse_client(raw: Any) -> Optional[str]:
+    """``raw`` when it names an app of ours (``web`` or ``app``), else ``None``."""
+    return raw if isinstance(raw, str) and raw in _CLIENTS else None
 
 
 def _utc_offset(offset: timedelta | None) -> str:
@@ -118,12 +131,14 @@ def _local_parts(utc: datetime, time_zone: str) -> list[str]:
     ]
 
 
-def render_context_block(now: datetime, time_zone: str | None = None, locale: str | None = None) -> str:
+def render_context_block(
+    now: datetime, time_zone: str | None = None, locale: str | None = None, client: str | None = None,
+) -> str:
     """The ``<context>…</context>`` line for a message sent at ``now``.
 
     Minute resolution: as precise as any agent task needs, and a message is
-    stamped once, when it is sent. ``time_zone`` and ``locale`` are re-checked
-    here; without a usable zone the line is UTC only (and carries no place).
+    stamped once, when it is sent. ``time_zone``, ``locale`` and ``client`` are
+    re-checked here; without a usable zone the line is UTC only (and carries no place).
     """
     utc = _as_utc(now)
     zone = parse_time_zone(time_zone)
@@ -137,6 +152,9 @@ def render_context_block(now: datetime, time_zone: str | None = None, locale: st
             zone = None
     if not parts:
         parts = [f"Sent {_day(utc)}, {utc.strftime('%H:%M')} UTC"]
+    app = parse_client(client)
+    if app:
+        parts.append(f"from {_CLIENTS[app]}")
     tag = parse_locale(locale)
     if tag:
         parts.append(f"locale {tag}")
@@ -210,6 +228,7 @@ def stamp_message(message: Any, block: str) -> Any:
 
 def stamp_run_input(
     messages: Sequence[Any], *, now: datetime, time_zone: str | None = None, locale: str | None = None,
+    client: str | None = None,
 ) -> list[Any]:
     """A run's input with the context line on its new user message.
 
@@ -222,7 +241,7 @@ def stamp_run_input(
     """
     out = list(messages)
     if out and _is_plain_human(out[-1]):
-        out[-1] = stamp_message(out[-1], render_context_block(now, time_zone, locale))
+        out[-1] = stamp_message(out[-1], render_context_block(now, time_zone, locale, client))
     return out
 
 
@@ -242,6 +261,7 @@ def without_context_block(message: Any) -> Any:
 
 
 __all__ = [
+    "parse_client",
     "parse_locale",
     "parse_time_zone",
     "render_context_block",

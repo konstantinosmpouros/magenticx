@@ -16,7 +16,7 @@ from core.settings import settings
 from harness.middlewares import steering_available
 from harness.personalization import build_personalization_prompt
 from harness.prompt_engineering import PromptContext
-from harness.prompt_engineering.local_time import parse_locale, parse_time_zone, stamp_run_input
+from harness.prompt_engineering.local_time import parse_client, parse_locale, parse_time_zone, stamp_run_input
 from harness.sources import has_extractor
 
 
@@ -38,6 +38,9 @@ class PromptMixin:
         ctx = self.context or {}
         return parse_time_zone(ctx.get("time_zone")), parse_locale(ctx.get("locale"))
 
+    def message_client(self) -> str | None:
+        """The app this run's message was sent from, ``web`` or ``app``; ``None`` when nobody sent it from one."""
+        return parse_client((self.context or {}).get("client"))
 
     async def astream(self, payload: Mapping[str, Any], *, command: Optional[Command] = None) -> Any:
         """Stream the run, with the time on its new user message.
@@ -58,6 +61,7 @@ class PromptMixin:
                     **payload,
                     "messages": stamp_run_input(
                         messages, now=datetime.now(timezone.utc), time_zone=time_zone, locale=locale,
+                        client=self.message_client(),
                     ),
                 }
         async for frame in super().astream(payload, command=command):

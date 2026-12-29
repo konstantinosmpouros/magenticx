@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from fastapi.responses import StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 from core.logging import get_logger, set_context
@@ -27,6 +27,7 @@ from engine.inference.runs.manager import inference_run_manager
 from engine.inference.runs.finish import mark_run_launch_failed
 from engine.inference.runs.stream import stream_run_sse
 from engine.inference.channel import publish_run_started
+from engine.account.devices import device_of
 from engine.inference.hitl import ResumeOutcome
 from engine.inference.composer_queue import queue_if_busy
 from engine.inference.local_time import remember_client_clock
@@ -47,6 +48,7 @@ router = APIRouter()
 async def startInferenceFlow(
     user_id: str,
     payload: InferenceStartPayload,
+    request: Request,
     response: Response,
     current_user: AuthUser = Depends(validate_userId),
     _: None = Depends(require_csrf_protection),
@@ -67,7 +69,7 @@ async def startInferenceFlow(
     """
     set_context(user_id=user_id, conversation_id=payload.conversationId)
     # First, so a queued send and the run it starts both read the zone it brings.
-    await remember_client_clock(db, user_id, payload.timeZone, payload.locale)
+    await remember_client_clock(db, user_id, payload.timeZone, payload.locale, device_of(request).kind)
     queued = await queue_if_busy(db, current_user, payload)
     if queued is not None:
         response.status_code = status.HTTP_202_ACCEPTED

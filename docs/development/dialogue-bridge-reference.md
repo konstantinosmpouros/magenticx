@@ -340,6 +340,7 @@ The `conversations ↔ messages` cross-FK cycle is resolved via `use_alter` in t
 | `0096_agent_message_tools` | Data only: stored approval choices (`user_agent_tool_prefs`) follow two renamed tools, `update_async_task` → `message_agent` and `check_async_task` → `check_session`; a choice already stored for the new name wins |
 | `0097_conversation_unread` | `conversations.is_unread`: an answer not seen on any screen yet |
 | `0098_started_conversations` | `conversations.started_by_message_id` / `start_result_at`: a conversation an agent started, and when its result went back |
+| `0099_user_last_client` | `users.last_client`: the app the last message was sent from (`web` / `app`), for the agent's `<context>` line. |
 
 Partial/`postgresql_where` and pgvector-opclass indexes are always hand-written (autogenerate blind spots). **No inference-run table exists** — the run is the `messages.streaming_*` columns, present since the baseline.
 

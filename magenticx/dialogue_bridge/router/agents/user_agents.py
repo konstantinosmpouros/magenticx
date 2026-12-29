@@ -17,7 +17,7 @@ in ``engine.agents.user_agents``; these handlers stay thin.
 """
 from typing import Literal
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Path, Query, Response, UploadFile, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Path, Query, Request, Response, UploadFile, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.auth.session import AuthUser, require_csrf_protection
@@ -37,6 +37,7 @@ from schema import (
     RenderedAgentYaml,
 )
 from utils.validators import validate_userId
+from engine.account.devices import device_of
 from engine.agents.trials import delete_agent_trial, start_agent_trial
 from engine.inference.runs.manager import inference_run_manager
 from engine.inference.runs.finish import mark_run_launch_failed
@@ -152,6 +153,7 @@ async def import_my_agent(
 async def try_my_agent(
     user_id: str,
     payload: AgentTrialStart,
+    request: Request,
     current_user: AuthUser = Depends(validate_userId),
     _: None = Depends(require_csrf_protection),
     # Each message starts a paid run — per-user ceiling. After auth + CSRF on
@@ -166,7 +168,7 @@ async def try_my_agent(
     the same stream, resume and cancel endpoints.
     """
     set_context(user_id=user_id, conversation_id=payload.conversationId)
-    await remember_client_clock(db, user_id, payload.timeZone, payload.locale)
+    await remember_client_clock(db, user_id, payload.timeZone, payload.locale, device_of(request).kind)
     response = await start_agent_trial(db, current_user, payload)
     try:
         inference_run_manager.launch(response.run.id)

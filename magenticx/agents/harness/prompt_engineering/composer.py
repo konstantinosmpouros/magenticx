@@ -21,12 +21,13 @@ one answer to "what does the prompt look like":
 7. efficient file work
 8. working out loud — short updates to the user between tool calls
 9. messages the user sends while the agent works (steering)
-10. long-term memory
-11. personalization — the user's preset + custom instructions
+10. the app the user is in — its pages, and what the mobile app lacks
+11. long-term memory
+12. personalization — the user's preset + custom instructions
 
-Stable first, per-user last. 1-10 depend only on the agent and the run's
+Stable first, per-user last. 1-11 depend only on the agent and the run's
 flags, so that prefix is the same for every user of an agent and a provider
-can cache it across users; 11 differs per user, so it comes after them.
+can cache it across users; 12 differs per user, so it comes after them.
 deepagents' middleware appends its own text (the to-do list, skills, the
 memory index) after all of this at request time.
 
@@ -36,7 +37,8 @@ the conversation), so a time stamp here would invalidate the cache for the
 whole history behind it every minute. The time rides each run's new user
 message instead, as a ``<context>`` line (``harness.prompt_engineering.
 local_time``), stored in the checkpoint with that message; ``method_prompt``
-explains the convention in stable words.
+explains the convention in stable words. The app a message was sent from rides
+the same line, for the same reason: 10 covers both apps and never changes.
 
 Every section returns "" when its feature is off, so an agent with nothing
 enabled composes to exactly its own instructions.
@@ -53,6 +55,7 @@ from harness.prompt_engineering.prompts.filesystem_prompt import filesystem_prom
 from harness.prompt_engineering.prompts.memory_prompt import memory_prompt
 from harness.prompt_engineering.prompts.method_prompt import method_prompt
 from harness.prompt_engineering.prompts.parent_prompt import parent_prompt
+from harness.prompt_engineering.prompts.platform_prompt import platform_prompt
 from harness.prompt_engineering.prompts.progress_prompt import progress_prompt
 from harness.prompt_engineering.prompts.steering_prompt import steering_prompt
 
@@ -71,6 +74,7 @@ _SECTIONS = (
     ("efficiency", efficiency_prompt),
     ("progress", progress_prompt),
     ("steering", steering_prompt),
+    ("platform", platform_prompt),
     ("memory", memory_prompt),
 )
 

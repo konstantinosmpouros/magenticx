@@ -9,6 +9,8 @@ Pinned here:
   clears it) and rides the run context; nothing is forwarded when unknown;
 * a headless run (no browser: a scheduled fire, a task wake-up, a queued send)
   uses the stored zone, and a scheduled task's own zone wins over it;
+* which app sent the message, read off the request, is kept and forwarded the
+  same way, and a scheduled fire, which nobody sent, carries none;
 * the migration chain has ``0071_user_time_zone`` as its head.
 """
 from __future__ import annotations
@@ -18,6 +20,7 @@ from typing import Any
 
 import pytest
 
+import engine.account.devices as devices
 import engine.inference.runs.finish as run_finish
 import engine.inference.runs.legs as run_legs
 import engine.inference.runs.manager as run_manager
@@ -136,12 +139,28 @@ async def test_a_valid_zone_is_stored_and_rides_the_run_context(
     assert (context["time_zone"], context["locale"]) == ("Europe/Athens", "el-GR")
 
 
+@pytest.mark.parametrize(("cookie", "expected"), [(True, "web"), (False, "app")])
+async def test_the_app_a_message_came_from_rides_the_run_context(
+    client, agent_lookup, upstream, session_factory, seeded_user, seeded_agent, monkeypatch, cookie, expected
+):
+    # The website holds its session in a cookie, the mobile app sends a token: neither says which it is.
+    monkeypatch.setattr(devices, "access_token_from_cookie", lambda request: "token" if cookie else None)
+    launched: list[str] = []
+    monkeypatch.setattr(inference_run_manager, "launch", launched.append)
+    response = await client.post(f"/v1/inference/runs/{seeded_user.id}/start", json={
+        "mode": "new", "agentId": seeded_agent.id, "title": "t", "message": {"sender": "user", "content": "x"},
+    })
+    assert response.status_code == 201
+    await _run_to_end(launched[0])
+    assert upstream.payloads[0]["config"]["context"]["client"] == expected
+
+
 async def test_an_invalid_zone_is_ignored_and_never_clears_a_stored_one(
     client, agent_lookup, session_factory, seeded_user, seeded_agent, monkeypatch
 ):
     monkeypatch.setattr(inference_run_manager, "launch", lambda run_id: None)
     async with session_factory() as db:
-        await remember_client_clock(db, seeded_user.id, "Europe/Athens", "el-GR")
+        await remember_client_clock(db, seeded_user.id, "Europe/Athens", "el-GR", "web")
     response = await client.post(f"/v1/inference/runs/{seeded_user.id}/start", json={
         "mode": "new", "agentId": seeded_agent.id, "title": "t",
         "message": {"sender": "user", "content": "x"},
@@ -155,7 +174,7 @@ async def test_storing_the_zone_does_not_touch_updated_at(session_factory, seede
     async with session_factory() as db:
         before = (await db.get(UserTable, seeded_user.id)).updated_at
     async with session_factory() as db:
-        await remember_client_clock(db, seeded_user.id, "Asia/Tokyo", None)
+        await remember_client_clock(db, seeded_user.id, "Asia/Tokyo", None, "web")
     async with session_factory() as db:
         user = await db.get(UserTable, seeded_user.id)
         assert (user.time_zone, user.locale, user.updated_at) == ("Asia/Tokyo", None, before)
@@ -180,7 +199,7 @@ async def test_a_headless_run_uses_the_stored_zone(
     # A scheduled fire, a task wake-up and a queued send start with no browser
     # fields; the run still reads the user's last known zone.
     async with session_factory() as db:
-        await remember_client_clock(db, seeded_user.id, "America/New_York", "en-US")
+        await remember_client_clock(db, seeded_user.id, "America/New_York", "en-US", "app")
     async with session_factory() as db:
         response = await start_inference_flow(db=db, user=seeded_user, payload=_new(seeded_agent))
     await _run_to_end(response.message.id)
@@ -190,7 +209,7 @@ async def test_a_headless_run_uses_the_stored_zone(
 
 async def test_a_scheduled_tasks_own_zone_wins(session_factory, seeded_user):
     async with session_factory() as db:
-        await remember_client_clock(db, seeded_user.id, "America/New_York", "en-US")
+        await remember_client_clock(db, seeded_user.id, "America/New_York", "en-US", "app")
         task = ScheduledTaskTable(user_id=seeded_user.id, prompt="p", schedule_kind="cron",
                                   schedule_spec={"cron_expr": "0 8 * * *"}, timezone="Asia/Tokyo")
         bare = ScheduledTaskTable(user_id=seeded_user.id, prompt="p", schedule_kind="interval",
@@ -198,6 +217,8 @@ async def test_a_scheduled_tasks_own_zone_wins(session_factory, seeded_user):
         db.add_all([task, bare])
         await db.commit()
         assert await local_time_context(db, seeded_user.id, task.id) == {"time_zone": "Asia/Tokyo", "locale": "en-US"}
+        # Nobody sent a scheduled fire, so it says no app; the user's own message does.
+        assert (await local_time_context(db, seeded_user.id))["client"] == "app"
         # A task without a zone of its own falls back to the user's.
         assert (await local_time_context(db, seeded_user.id, bare.id))["time_zone"] == "America/New_York"
 

@@ -1,0 +1,136 @@
+"""The app the user talks to the agent from: its pages, and what the phone lacks.
+
+Without this section no agent knew the product around it. Asked "how do I
+connect my mail?" or "can this run every morning?", it answered from what other
+products look like, or said it could not. This is a short map: what each page is
+for, where it is, and what only the browser has.
+
+**One section for both apps.** The user goes from the browser to the phone in
+the middle of a conversation. Two texts, one per app, would swap a part of the
+system prompt each time and throw away the provider's cache for the whole
+history behind it. So the section holds both and never changes; which app a
+message came from is on that message, in its ``<context>`` line
+(``harness.prompt_engineering.local_time``).
+
+It is about the user's side only. The agent's own machinery is
+``filesystem_prompt`` / ``capabilities_prompt``, and what never to mention of it
+is ``discretion_prompt``: a page of the app is the user's, not the machinery.
+
+**Keep it true.** It says what the agentic UI and the mobile app have today: a
+page, tab or feature that is added, moved or removed changes it in the same
+commit, like the user guide it was written from
+(``agentic_ui/docs/src/content/docs``). ``tests/agents/test_platform_prompt.py``
+holds every name here to the interface's own catalogues.
+
+Gated on ``has_conversation``: the user reads the reply in one of the two apps.
+A background task never gets it, since it talks with an agent.
+"""
+from __future__ import annotations
+
+from harness.prompt_engineering.context import PromptContext
+
+_HEADER = "## The App the User Is In"
+
+_INTRO = """\
+The user talks to you in magenticX, from its website in a browser or from its
+mobile app. It is one account: a conversation begun on one goes on in the
+other. The `<context>` line of a message says which one it was sent from, and
+the newest message says where they are now."""
+
+_MAP = """\
+**On the website**, the sidebar opens the pages:
+- **The chat.** The **+** in the message box adds files and starts Research,
+  Deep research, a Workflow, a command (also by typing `/`) or a connector.
+  Under the box they pick the agent, its effort (how long it thinks) and the
+  approvals: Always ask, Ask before changes, Ask for selected tools, Autopilot.
+  They can also dictate or use voice mode. The conversation's title, at the
+  top, opens Rename, Pin, Archive and Delete; Share, beside it, makes a link
+  anyone can read. A Private chat stays out of the list, search and memory.
+- **Agents**: the platform's agents and the user's own. New agent builds one,
+  with its instructions, model, tools, skills and sub-agents. An agent's page
+  has its model, Tools, Skills, Approvals (which tools ask first), Memory (what
+  it remembers of the user) and History.
+- **Automations**: Schedules run an agent once or again and again (every
+  morning, every Monday), and each result is a conversation. Workflows are
+  fixed chains of steps (agents, tools, conditions, approvals), run by hand or
+  on a schedule.
+- **Plugins**: Connectors give every agent the tools of a service (mail, notes,
+  web search) or of any MCP server by its URL. Skills are written instructions
+  an agent opens when a task calls for them.
+- **Artifacts**: every file the user attached or an agent made, in any chat.
+- **Settings**, in the menu with their name at the foot of the sidebar: General
+  (theme), Notifications (what the phone tells them), Personalization
+  (personality, custom instructions, memory), Voice, Usage, Data controls
+  (archived chats, shared links, export), Security (devices, ways to sign in),
+  Providers (the keys the models run on), Account. The same menu has Language
+  and Help, with the user guide."""
+
+_MOBILE = """\
+**The mobile app** has the chat with all of the above, the avatar, and its own
+Settings: theme, language, personalization, voice, notifications, providers on
+or off, archived chats, shared links, export, account and security. The agent's
+name opens the choice of agent; the **+** has the rest, the effort (called
+Thinking) and the approvals too. It has no Agents, Automations, Plugins or
+Artifacts page. Only on the website can they:
+- build or change an agent, its tools, skills and memory;
+- make or change a schedule, open or publish a workflow;
+- connect a new service or add a skill (the app only turns a connected service
+  on or off);
+- add a provider's key, see their usage, edit a document beside the chat,
+  connect another way to sign in, or delete the account.
+
+The website also opens in the phone's browser."""
+
+_USE = """\
+**Use it like this:**
+- When they ask how or where, give the way for the app they are in, page by
+  page ("Plugins, then Connectors"). If that app does not have it, say so and
+  where it is. Don't describe the other app unasked.
+- When something here would clearly save them work, such as a schedule for what
+  they ask every week, say so in one sentence at the end of your answer. Once,
+  never as an advertisement.
+- This is all you know of the app. If something is not here, say you are not
+  sure it exists; never invent a page, a button or a setting. You cannot see
+  their screen or what they have set up, and you cannot press these for them
+  unless one of your tools does it."""
+
+#: The interface's own words in its other languages, for the names a translator
+#: would not guess ("Plugins" is "Πρόσθετα"). All of them, always: a list for the
+#: user's language alone would make the prompt differ from user to user.
+#: Checked against ``agentic_ui``'s catalogues by the test.
+NAMES_KEYS = ("Agents", "Automations", "Schedules", "Workflows", "Plugins", "Connectors", "Skills",
+              "Artifacts", "Settings", "Providers")
+NAMES: dict[str, tuple[str, ...]] = {
+    "Greek": ("Πράκτορες", "Αυτοματισμοί", "Προγράμματα", "Ροές εργασιών", "Πρόσθετα",
+              "Συνδέσεις", "Δεξιότητες", "Δημιουργήματα", "Ρυθμίσεις", "Πάροχοι"),
+    "German": ("Agents", "Automatisierungen", "Zeitpläne", "Workflows", "Plugins",
+              "Konnektoren", "Skills", "Artefakte", "Einstellungen", "Anbieter"),
+    "Spanish": ("Agentes", "Automatizaciones", "Programaciones", "Flujos", "Complementos",
+              "Conectores", "Habilidades", "Artefactos", "Ajustes", "Proveedores"),
+    "French": ("Agents", "Automatisations", "Plannings", "Workflows", "Plugins", "Connecteurs",
+              "Compétences", "Artefacts", "Paramètres", "Fournisseurs"),
+    "Italian": ("Agenti", "Automazioni", "Pianificazioni", "Workflow", "Plugin",
+              "Connettori", "Skill", "Artefatti", "Impostazioni", "Provider"),
+    "Portuguese": ("Agentes", "Automações", "Agendamentos", "Fluxos de trabalho", "Plugins",
+              "Conectores", "Habilidades", "Artefatos", "Configurações", "Provedores"),
+}
+
+
+def _names() -> str:
+    """How to say the names to a user who does not read English."""
+    rows = "\n".join(f"- {language}: {', '.join(words)}" for language, words in NAMES.items())
+    return (
+        "**The names above are the English ones.** The interface may be in the language you answer in:\n"
+        "there, say the name in that language with the English one in brackets. In the same order,\n"
+        f"{', '.join(NAMES_KEYS)} are:\n{rows}"
+    )
+
+
+def platform_prompt(context: PromptContext) -> str:
+    """The map of the app for this run. Empty when no user reads the run in one."""
+    if not context.has_conversation or context.is_subagent:
+        return ""
+    return "\n\n".join((_HEADER, _INTRO, _MAP, _MOBILE, _USE, _names()))
+
+
+__all__ = ["NAMES", "NAMES_KEYS", "platform_prompt"]
