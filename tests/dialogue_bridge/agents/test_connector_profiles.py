@@ -1,4 +1,4 @@
-"""Connectors with a reviewed profile (plan 53): Gmail, Drive, Calendar and Slack.
+"""Connectors with a reviewed profile (plan 53): Gmail, Drive and Calendar.
 
 The entries come from migration 0089 itself, against a local authorization
 server, so what is pinned is what is shipped:
@@ -15,8 +15,7 @@ server, so what is pinned is what is shipped:
   refused, a wanted switch replaces every token, and a refresh of the old
   account that ends late never writes over the new one;
 * one Google app serves three connectors, so the grant is revoked only with the
-  last of them, and always when the account is deleted;
-* Slack: its own revocation address, and every tool we do not know is guarded.
+  last of them, and always when the account is deleted.
 """
 from __future__ import annotations
 
@@ -42,8 +41,9 @@ from mcp_fakes import FakeAuthServer, FakeMcpServer, protected_resource_handler,
 
 seed = importlib.import_module("core.database.migrations.versions.0088_google_slack_connectors")
 github_seed = importlib.import_module("core.database.migrations.versions.0100_github_sign_in")
-ENTRIES = {entry["id"]: entry for entry in seed.ENTRIES}
-APPS = {"google": {"client_id": "g-1", "client_secret": "g-s"}, "slack": {"client_id": "s-1", "client_secret": "s-s"}}
+#: The migration wrote Slack too; 0103 took it out.
+ENTRIES = {entry["id"]: entry for entry in seed.ENTRIES if entry["id"] != "slack"}
+APPS = {"google": {"client_id": "g-1", "client_secret": "g-s"}}
 
 
 def _id_token(email: str) -> str:
@@ -53,9 +53,9 @@ def _id_token(email: str) -> str:
 
 @pytest.fixture
 async def shipped(session_factory):
-    """The four entries as the migration writes them."""
+    """The three entries as the migration writes them."""
     async with session_factory() as db:
-        for entry in seed.ENTRIES:
+        for entry in ENTRIES.values():
             db.add(McpCatalogueEntryTable(
                 id=entry["id"], kind="vendor_remote", display_name=entry["display_name"],
                 description=entry["description"], url=entry["url"], auth_type="oauth", site=entry["site"],
@@ -120,12 +120,12 @@ async def _listed(client, base: str) -> tuple[dict, dict]:
 
 async def test_without_the_platforms_app_an_entry_is_listed_but_cannot_be_added(client, shipped, mcp_session,
                                                                                 seeded_user, monkeypatch):
-    monkeypatch.setattr(settings.mcp, "oauth_clients", {"google": APPS["google"]})
+    monkeypatch.setattr(settings.mcp, "oauth_clients", {})
     base = f"/v1/plugins/{seeded_user.id}/mcp-servers"
     _, entries = await _listed(client, base)
     assert {i: e["available"] for i, e in entries.items()} == {
-        "gmail": True, "google-drive": True, "google-calendar": True, "slack": False}
-    refused = await client.post(base, json={"catalogue_id": "slack"})
+        "gmail": False, "google-drive": False, "google-calendar": False}
+    refused = await client.post(base, json={"catalogue_id": "gmail"})
     assert refused.status_code == 422 and refused.json()["detail"]["code"] == "not_available"
 
 
@@ -278,21 +278,6 @@ async def test_deleting_the_account_revokes_a_shared_grant_too(connect, session_
     async with session_factory() as db:
         assert await mcp_oauth.revoke_all_for_user(db, seeded_user.id) == 2
     assert gmail.revoked and drive.revoked
-
-
-async def test_slack_guards_every_tool_it_does_not_name(client, connect, session_factory, seeded_user):
-    query, _ = await connect("slack", access="write", revocation=False,
-                             extra={"token_type": "user", "team": {"id": "T1", "name": "Acme"}},
-                             names=["slack_read_channel", "slack_send_message", "slack_surprise"])
-    assert query["client_id"] == "s-1" and "chat:write" in query["scope"].split()
-    servers, _ = await _listed(client, connect.base)
-    assert servers["slack"]["oauth"]["account"] == "Acme"
-    async with session_factory() as db:
-        [server] = (await build_bundle(db, seeded_user.id)).servers
-        row = await db.get(UserMcpServerTable, {"user_id": seeded_user.id, "server_id": "slack"})
-    assert server.read_tools == ["slack_read_channel"]
-    assert set(server.guarded_tools) == {"slack_send_message", "slack_surprise"}
-    assert row.oauth["revocation_endpoint"] == "https://slack.com/api/auth.revoke"
 
 
 @pytest.mark.parametrize("raw", [None, [], "x", {}, {"scopes": "read", "tools": [1], "authorize": 3}])

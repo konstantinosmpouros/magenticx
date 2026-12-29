@@ -203,17 +203,23 @@ describe("the Connectors tab", () => {
     await waitFor(() => expect(within(screen.getByRole("tab", { name: /^Skills/ })).getByText("47")).toBeTruthy());
   });
 
-  it("ends with what is coming: a name, or a page to read where only our app is missing", async () => {
+  it("ends with what is coming: a page to read where only our app is missing", async () => {
     const list = mcpList();
     const gmail = catalogueEntry({ id: "gmail", name: "Gmail", authType: "oauth", category: "comms", available: false });
     api.getMcpServers.mockResolvedValue({ ...list, catalogue: [...list.catalogue, gmail] });
     renderPluginsPage("/plugins", ws);
     const later = await screen.findByRole("region", { name: "Coming later" });
-    expect(within(later).getAllByRole("listitem").map((item) => item.textContent)).toEqual([expect.stringContaining("Gmail"), "Outlook"]);
+    expect(within(later).getAllByRole("listitem").map((item) => item.textContent)).toEqual([expect.stringContaining("Gmail")]);
     expect(screen.queryByRole("article", { name: "Gmail" })).toBeNull();
     fireEvent.click(within(later).getByRole("button", { name: /Gmail/ }));
     expect(await screen.findByRole("heading", { level: 2, name: "Gmail" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Connect" })).toBeNull();
+  });
+
+  it("says nothing is coming when every service listed can be connected", async () => {
+    renderPluginsPage("/plugins", ws);
+    expect(await screen.findByRole("heading", { level: 2, name: "Browse" })).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "Coming later" })).toBeNull();
   });
 });
 

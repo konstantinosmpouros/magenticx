@@ -114,7 +114,7 @@ class FakeAuthServer:
     token_requests: list[dict[str, str]] = field(default_factory=list)
     revoked: list[str] = field(default_factory=list)
     refuse_refresh: bool = False
-    #: More members of the token answer (an ``id_token``, ``scope``, Slack's ``team``).
+    #: More members of the token answer (an ``id_token``, ``scope``).
     extra: dict[str, Any] = field(default_factory=dict)
     revocation: bool = True
 

@@ -48,7 +48,7 @@ Start with **Read only**. You can change it on the connector's page later.
 
 By default, an agent asks before it uses a connector's tool, also when the tool only reads. If you trust one and do not want to be asked, use **Ask for selected tools** in that conversation. See [Approvals](/docs/guide/approvals).
 
-Gmail, Google Drive, Google Calendar and Slack have rules of their own, where they are available:
+Gmail, Google Drive, Google Calendar, GitHub and Outlook have rules of their own, where they are available:
 
 - Reading does not ask, in **Ask before changes**.
 - Sending, sharing and deleting always ask, even on Autopilot.

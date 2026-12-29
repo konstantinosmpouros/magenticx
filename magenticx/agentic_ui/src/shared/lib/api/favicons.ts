@@ -11,8 +11,9 @@ import { FAVICONS_BASE_PATH } from "./paths";
  * Bumped when the bridge changes which icon it picks, so browsers drop the
  * copy they cached for a day (`max-age=86400`) and ask again. The bridge
  * ignores it. v2: icons blank on white give way to the next service's.
+ * v3: Google's come at 64px, where a small wordmark still shows.
  */
-const FAVICON_REVISION = "2";
+const FAVICON_REVISION = "3";
 
 export function faviconUrl(userId: string, host: string): string {
   return `${FAVICONS_BASE_PATH}/${encodeURIComponent(userId)}?host=${encodeURIComponent(host)}&v=${FAVICON_REVISION}`;

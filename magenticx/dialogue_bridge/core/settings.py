@@ -1303,7 +1303,7 @@ class McpSettings(BaseSettings):
     ``oauth_clients`` holds pre-registered OAuth clients per catalogue entry
     (``{"<catalogue_id>": {"client_id": "…", "client_secret": "…"}}``), for
     the providers that offer neither a Client ID Metadata Document nor Dynamic
-    Client Registration (Slack, Google). File-backed like other secrets
+    Client Registration (Google, GitHub, Microsoft). File-backed like other secrets
     (``MCP_OAUTH_CLIENTS_FILE``).
     """
     model_config = _BASE_MODEL_CONFIG
@@ -1545,7 +1545,7 @@ class FaviconSettings(BaseSettings):
     # Fixed https services only: the bridge never connects to an address taken
     # from a search result. DuckDuckGo first; Google covers the hosts it lacks.
     service_urls: str = Field(
-        "https://icons.duckduckgo.com/ip3/{host}.ico,https://www.google.com/s2/favicons?domain={host}&sz=32",
+        "https://icons.duckduckgo.com/ip3/{host}.ico,https://www.google.com/s2/favicons?domain={host}&sz=64",
         validation_alias="FAVICON_SERVICE_URLS",
     )
     timeout_seconds: float = Field(4.0, validation_alias="FAVICON_TIMEOUT_SECONDS")

@@ -569,8 +569,7 @@ async def _store_tokens(db: AsyncSession, user_id: str, server_id: str, issuer: 
     one it goes: using it later would bring that account back.
     """
     access = _token(payload.get("access_token"))
-    # "user" is Slack's word for a bearer token that acts as the user.
-    if access is None or str(payload.get("token_type") or "bearer").lower() not in ("bearer", "user"):
+    if access is None or str(payload.get("token_type") or "bearer").lower() != "bearer":
         raise McpOAuthError("token_exchange_failed")
     expires_in = payload.get("expires_in")
     expires_at = (
@@ -624,7 +623,6 @@ def _account(payload: dict[str, Any], source: str | None) -> str | None:
     the token endpoint over TLS, which is what vouches for it (OpenID Connect
     Core 3.1.3.7). It is shown, and compared with the account already connected;
     it never gives anyone access to anything.
-    ``team``: the workspace's name (Slack).
     """
     value: Any = None
     if source == "id_token" and isinstance(payload.get("id_token"), str):
@@ -635,8 +633,6 @@ def _account(payload: dict[str, Any], source: str | None) -> str | None:
             except (ValueError, UnicodeDecodeError):
                 claims = None
             value = (claims.get("email") or claims.get("preferred_username")) if isinstance(claims, dict) else None
-    elif source == "team" and isinstance(payload.get("team"), dict):
-        value = payload["team"].get("name")
     return _printable(value)
 
 

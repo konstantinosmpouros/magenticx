@@ -15,15 +15,13 @@ and every tool asks first. With one:
   asking in "Ask before changes"; ``guarded`` ones (send, share, delete) ask in
   every mode, Autopilot included; ``blocked`` ones are never offered. Any
   other tool, a new one of the vendor's included, is a change and asks by the
-  mode, or always where ``others`` says ``guarded`` (a vendor that publishes no
-  list of its tool names, so a send could hide behind a name we do not know).
-  The names are ours to judge: a server's hints never relax anything;
+  mode. The names are ours to judge: a server's hints never relax anything;
 * **the sign-in** — ``client`` names the platform's own app at the provider in
   ``MCP_OAUTH_CLIENTS`` (one Google app serves Gmail, Drive and Calendar),
   ``authorize`` adds the provider's own parameters (Google gives a refresh
   token only for ``access_type=offline``), ``auth_method`` settles how the
   client authenticates where the metadata does not say, ``revoke_url`` names a
-  revocation the metadata leaves out (Slack; GitHub's own kind has a
+  revocation the metadata leaves out (GitHub's, whose own kind has a
   ``revoke_method``), and ``account`` says where the token answer names who
   signed in, or the field to read at ``account_url`` when it does not.
   ``auth_server`` names the sign-in's own addresses for a server of ours
@@ -72,7 +70,6 @@ class ConnectorProfile:
     read_tools: frozenset[str] = frozenset()
     guarded_tools: frozenset[str] = frozenset()
     blocked_tools: frozenset[str] = frozenset()
-    others_guarded: bool = False
     authorize: dict[str, str] = field(default_factory=dict)
     auth_method: str | None = None
     revoke_url: str | None = None
@@ -89,12 +86,12 @@ class ConnectorProfile:
         return [level for level in ACCESS_LEVELS if self.scopes.get(level)]
 
     def rule(self, tool: str) -> str:
-        """How a tool is treated; one we did not review is a change (or guarded, see ``others``)."""
+        """How a tool is treated; one we did not review is a change."""
         if tool in self.guarded_tools:
             return RULE_GUARDED
         if tool in self.read_tools:
             return RULE_READ
-        return RULE_GUARDED if self.others_guarded else RULE_WRITE
+        return RULE_WRITE
 
     def withheld(self, tools: Iterable[str], access: str | None) -> set[str]:
         """The tools never offered: blocked ones, and under read-only access every one that is not a read."""
@@ -125,7 +122,6 @@ def profile_of(entry: McpCatalogueEntryTable | None) -> ConnectorProfile | None:
         read_tools=frozenset(_names(tools.get("read"))),
         guarded_tools=frozenset(_names(tools.get("guarded"))),
         blocked_tools=frozenset(_names(tools.get("blocked"))),
-        others_guarded=tools.get("others") == RULE_GUARDED,
         authorize={str(k): v for k, v in authorize.items() if isinstance(v, str)},
         auth_method=text("auth_method"),
         revoke_url=text("revoke_url"),

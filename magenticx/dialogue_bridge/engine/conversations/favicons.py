@@ -13,7 +13,7 @@ icon of the page's browser tab. The icons are fetched here, not in the browser:
 * **Untrusted bytes.** Only small raster images are passed on (no SVG, which
   could carry script), with ``nosniff`` and a sandboxing CSP on the response.
 
-Icons are cached in Redis per hostname (``favicon:v2:{host}``), and a host with
+Icons are cached in Redis per hostname (``favicon:v3:{host}``), and a host with
 no icon is remembered for a day, so a chip costs at most one upstream call a week.
 A small in-process LRU sits in front of Redis (bounded by host count and total
 bytes, same TTLs), so the chips of a source list repeated on screen never leave
@@ -98,7 +98,7 @@ def normalise_host(raw: str) -> str | None:
 
 def _key(host: str) -> str:
     # v2: entries cached before blank-on-white icons were skipped are ignored.
-    return f"favicon:v2:{host}"
+    return f"favicon:v3:{host}"
 
 
 class FaviconCache(LazyRedis):

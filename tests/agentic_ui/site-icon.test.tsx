@@ -30,7 +30,7 @@ describe("SiteIcon", () => {
     const img = container.querySelector("img");
     expect(img).not.toBeNull();
     const src = img!.getAttribute("src") ?? "";
-    expect(src).toBe("/api/v1/favicons/u1?host=example.com&v=2");
+    expect(src).toBe("/api/v1/favicons/u1?host=example.com&v=3");
     expect(src.startsWith("/api/v1/")).toBe(true);
     expect(src).not.toMatch(/^[a-z]+:\/\//i);
     expect(img!.getAttribute("alt")).toBe("");
@@ -65,7 +65,7 @@ describe("SiteIcon", () => {
     expect(siteHost("not a host")).toBe("");
     const { container } = render(<SiteIcon site="javascript:alert(1)" />);
     expect(container.querySelector("img")).toBeNull();
-    expect(faviconUrl("u 1", "a.com")).toBe("/api/v1/favicons/u%201?host=a.com&v=2");
+    expect(faviconUrl("u 1", "a.com")).toBe("/api/v1/favicons/u%201?host=a.com&v=3");
   });
 });
 
@@ -85,7 +85,7 @@ describe("SiteIcon in citations", () => {
     );
     const pill = screen.getByRole("link", { name: /^Open / });
     expect(pill.querySelector("img")?.getAttribute("src")).toBe(
-      "/api/v1/favicons/u1?host=aaa111.example.com&v=2",
+      "/api/v1/favicons/u1?host=aaa111.example.com&v=3",
     );
     vi.useFakeTimers();
     fireEvent.focus(pill);

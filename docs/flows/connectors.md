@@ -50,7 +50,7 @@ Every row of the user's registry is one (`user_mcp_servers`), and every entry of
 | How it is let in | Examples | What is particular to it |
 | --- | --- | --- |
 | The user's own sign-in | Notion, Linear, Stripe, … (56 entries) | an access choice, Read only / Read & write (`mcp_registry.has_access_levels`: a catalogue entry with `auth_type = 'oauth'`); Disconnect instead of Remove |
-| The user's own sign-in, reviewed | Gmail, Google Drive, Google Calendar, GitHub, Outlook, Slack, once this installation has its own app there | the above, with a profile we wrote (Phase 3) |
+| The user's own sign-in, reviewed | Gmail, Google Drive, Google Calendar, GitHub, Outlook, once this installation has its own app there | the above, with a profile we wrote (Phase 3) |
 | A key, or nothing | Exa, Tavily, Context7, … | the key is replaced from the ⋯ menu |
 | Added by its URL | anything | its own form (Edit); a server nobody reviewed, so its tools ask first and a change to them waits for the user |
 
@@ -67,7 +67,7 @@ A service is in one place, never two: what the user has is under "Your connector
 
 A user connects a service, not eleven tools, so what the connector's page leaves on is **on for every agent** as soon as it is connected: `connectors.connector_tool_keys` is that list over every connector that can run (`mcp_registry.runnable`: switched on, checked, no tool change waiting; its approved tools, minus withheld, minus `user_mcp_servers.disabled_tools`), `switch_on` writes it into the run's `tool_config.enabled`, and `user_server_tool_rows` marks the rows `onByDefault`. An agent that gives one up stores a `disabled` choice (`user_agent_tool_prefs`), which the agents service subtracts last. A tool off on the connector's page is a locked "Off in Plugins" row on every agent's.
 
-**Access, for every connector signed in to.** `Read only` / `Read & write` is chosen in the Connect dialog (Read only preselected) and changed on the page; `user_mcp_servers.oauth.access` keeps it, and an account connected before the choice existed reads as Read & write. What stands behind it differs (`connector_profiles.access_needs_sign_in`, `accessBySignIn` in the UI): for Google and Slack (Phase 3) the provider grants it by scopes, so a change is a new sign-in; for GitHub, also reviewed, it is ours to keep by our own list of its tools; for the other 56 the sign-in gives everything and Read only is ours to keep, so it changes at once (`PATCH …/mcp-servers/{id}` `{"access"}`). For those 56 the read tools are the ones the service itself marks `readOnlyHint`; one it says nothing about counts as a change and is withheld. That word only ever takes tools away: it never lets one run unasked. A service that marks nothing has no tools under Read only, and the page says so.
+**Access, for every connector signed in to.** `Read only` / `Read & write` is chosen in the Connect dialog (Read only preselected) and changed on the page; `user_mcp_servers.oauth.access` keeps it, and an account connected before the choice existed reads as Read & write. What stands behind it differs (`connector_profiles.access_needs_sign_in`, `accessBySignIn` in the UI): for Google and Outlook (Phase 3) the provider grants it by scopes, so a change is a new sign-in; for GitHub, also reviewed, it is ours to keep by our own list of its tools; for the other 56 the sign-in gives everything and Read only is ours to keep, so it changes at once (`PATCH …/mcp-servers/{id}` `{"access"}`). For those 56 the read tools are the ones the service itself marks `readOnlyHint`; one it says nothing about counts as a change and is withheld. That word only ever takes tools away: it never lets one run unasked. A service that marks nothing has no tools under Read only, and the page says so.
 
 Approvals follow the chat's mode: every connector's tool asks first by default, and in "Ask before changes" every MCP tool asks, because the only word on what a tool does is its server's own. The exception is a connector whose tools we reviewed.
 
@@ -75,7 +75,7 @@ Approvals follow the chat's mode: every connector's tool asks first by default, 
 
 ## Phase 3 — A reviewed connector
 
-`mcp_catalogue_entries.connector` (migration `0088`) holds what we reviewed about a service; `engine/agents/connector_profiles.py` reads it. `NULL` means nothing was reviewed. Five entries have one: Gmail, Google Drive, Google Calendar, Slack and, since `0100`, GitHub. The page knows it by the entry's `reviewed`.
+`mcp_catalogue_entries.connector` (migration `0088`) holds what we reviewed about a service; `engine/agents/connector_profiles.py` reads it. `NULL` means nothing was reviewed. Five entries have one: Gmail, Google Drive, Google Calendar, GitHub (`0100`) and Outlook (`0102`). The page knows it by the entry's `reviewed`.
 
 **Access levels.** Here the level (Phase 2) decides the OAuth scopes asked for, and under Read only every tool that is not a read by our own list is withheld as well, so neither the token nor the tool list allows a change. The level is stored on the user's row (`user_mcp_servers.oauth.access`) only when the sign-in completes: an abandoned "Allow changes" leaves the account as it was. Before the first sign-in the level asked for waits as `oauth.asked_access`, so trying again asks for the same. Changing it is a new sign-in.
 
@@ -88,11 +88,11 @@ Approvals follow the chat's mode: every connector's tool asks first by default, 
 | `guarded` | asks | **asks** | send, reply, forward, trash, spam |
 | `blocked` | never offered | never offered | `create_filter`: it would forward or hide mail long after the chat ended |
 
-Guarded tools ask even on Autopilot because what they do reaches other people or throws something away, and the text that asks for it may come from an email the agent just read. Creating or changing a calendar event counts: it writes to the guests. Slack documents no names for its tools, so there `others: "guarded"` makes every name we do not know ask always. The bridge sends the two lists in the bundle (`read_tools`, `guarded_tools`), `utils.mcp_sessions` stamps the rule on the tool and `ApprovalPolicy.decide` applies it. A workflow's Tool step cannot ask, so it neither lists nor calls a guarded tool (`tool_needs_approval`); an Agent step can.
+Guarded tools ask even on Autopilot because what they do reaches other people or throws something away, and the text that asks for it may come from an email the agent just read. Creating or changing a calendar event counts: it writes to the guests. The bridge sends the two lists in the bundle (`read_tools`, `guarded_tools`), `utils.mcp_sessions` stamps the rule on the tool and `ApprovalPolicy.decide` applies it. A workflow's Tool step cannot ask, so it neither lists nor calls a guarded tool (`tool_needs_approval`); an Agent step can.
 
 **The service's own question.** Google checks a sensitive call itself: instead of running it, its server answers `input_required` with a question and its choices ("Allow once", "Don't allow", sometimes "Always allow for this recipient"). `utils/mcp_approvals.py` shows it on the chat's question panel (the `ask_user` interrupt) and sends the same call again with the user's choice; a skip or free text is a refusal. The model never answers it, and where nobody can (a workflow, a scheduled run, a background sub-agent: `open_mcp_sessions(can_ask=False)`) the call is not made. For a personal `@gmail.com` account Google asks only for what reaches others or goes to the Trash: reads and drafts run. It comes on top of our own approval, so sending an email asks twice, once by us and once by Google.
 
-**Whose account.** Google's `id_token` and Slack's `team` name who signed in; the page and the row show "maria@example.com · Read only". A permission the user unticked on Google's page fails the connection (`permissions_missing`) rather than leaving tools that fail one by one.
+**Whose account.** Google's and Microsoft's `id_token` names who signed in; the page and the row show "maria@example.com · Read only". A permission the user unticked on Google's page fails the connection (`permissions_missing`) rather than leaving tools that fail one by one.
 
 **Accounts never mix.** Between users: a started sign-in is a single-use `state` bound to the user, the server and the login session that asked (`complete` refuses any other), every token is encrypted for one user and one server, a run's bundle is built from its owner's rows alone, and a warm session in the agents service belongs to one owner and one exact token. Between one user's own accounts:
 
@@ -119,7 +119,7 @@ Different connectors may use different accounts (Gmail as one, Drive as another)
 - 25 tools: 9 read, 7 change by the approval mode (drafts, flags, folders, answering an invitation), 9 always ask (sending, replying, forwarding, deleting, and making or changing an event, which emails its guests).
 - **Microsoft lets no app end a user's sign-in**, so its profile says so (`McpCatalogueEntryOut.ends_at_provider: false`) and the page and the Disconnect dialog tell the user: our copy is deleted, and the app is removed in their Microsoft account's settings.
 
-**Our own app.** Google, GitHub, Microsoft and Slack issue no client by themselves, so the platform needs an app there: `MCP_OAUTH_CLIENTS`, keys `google` (one app for all three), `github`, `microsoft` (Outlook) and `slack`. Without it the entry is `available: false`: its page shows the tools, the tab lists it under "Coming later", and adding it is a 422 `not_available`.
+**Our own app.** Google, GitHub and Microsoft issue no client by themselves, so the platform needs an app there: `MCP_OAUTH_CLIENTS`, keys `google` (one app for all three), `github` and `microsoft` (Outlook). Without it the entry is `available: false`: its page shows the tools, the tab lists it under "Coming later", and adding it is a 422 `not_available`.
 
 ### Setting up the Google app
 
@@ -154,13 +154,6 @@ A sign-in belongs to the app it was made with: after moving to another app, ever
 
 The app's publisher is not verified by Microsoft, so some companies let their people connect it only after their administrator agrees.
 
-### Setting up the Slack app
-
-1. `https://api.slack.com/apps?new_app=1`, in the workspace it is for: an app that is not in Slack's Marketplace works only there.
-2. **Agents** → turn on **Slack Model Context Protocol (MCP) Server**.
-3. **OAuth & Permissions**: add the redirect URL and the **user** token scopes the profile asks for (`0088`), leave PKCE off (turning it on makes the app a public client, for good), install.
-4. `SLACK_CLIENT_ID`, `SLACK_CLIENT_SECRET` in `magenticx/.env`.
-
 ---
 
 ## Phase 4 — One switch
@@ -183,7 +176,7 @@ A connector acts in the user's own accounts, so its page lists what the agents l
 
 ## Phase 6 — Disconnect or remove
 
-Disconnect (Remove, for one with no account) is the registry's `DELETE`: the tokens are revoked at the provider (best effort), every stored secret, per-agent choice and the row are deleted, behind the fresh sign-in. Google revokes the user's whole grant to our app whichever token is sent, so while another Google connector of the same account is connected only our copy is deleted, and the last one revokes the grant (deleting the mAgenticX account always does). Slack's and GitHub's metadata name no revocation, so their profiles do (`revoke_url`). Microsoft has no such call at all (Phase 3).
+Disconnect (Remove, for one with no account) is the registry's `DELETE`: the tokens are revoked at the provider (best effort), every stored secret, per-agent choice and the row are deleted, behind the fresh sign-in. Google revokes the user's whole grant to our app whichever token is sent, so while another Google connector of the same account is connected only our copy is deleted, and the last one revokes the grant (deleting the mAgenticX account always does). GitHub's metadata names no revocation, so its profile does (`revoke_url`). Microsoft has no such call at all (Phase 3).
 
 ---
 
@@ -195,8 +188,7 @@ Disconnect (Remove, for one with no account) is the registry's `DELETE`: the tok
 - **Before the sign-in, the tools shown are not the server's answer.** Google's servers list theirs without a sign-in (read into `0088`); for the rest the page shows what the vendor's documentation names, uncounted, or says the list comes with the sign-in.
 - **Read only is one wall on GitHub.** The token may write what the app may write, so what holds is that the changing tools are never offered. The repositories picked are the other limit.
 - **An organization's repositories may need its owner.** Whoever cannot install apps there sends a request from GitHub's page, and the repositories appear once it is accepted.
-- **Read only is not a second wall on Slack.** Slack adds up the scopes of every sign-in, so going back to Read only withholds the tools but leaves the token as wide as before; disconnect first to narrow it.
-- **Google runs with a real account since 2026-12-24** (Dennis: sign-in, both access levels, reading from all three, sending an email); changing a file or an event has not been tried. Slack has not been signed in to yet, only tested against a local authorization server. Slack's read tools are named from outside its documentation; a wrong name only makes that tool ask.
+- **Google runs with a real account since 2026-12-24** (Dennis: sign-in, both access levels, reading from all three, sending an email); changing a file or an event has not been tried.
 - **Outlook runs with a real account since 2026-12-30** (locally: sign-in with Read & write, reading mail and calendar, a draft); sending, and changing an event, have not been tried.
 - **Three providers need a public address to sign in** (PagerDuty, ElevenLabs, Leonardo.Ai): they accept only a client-metadata URL on https, so they connect on Dennis and not on a local stack.
 - **Many connectors are many tools in every message.** Each run sends the description of every tool left on, for every agent. The ceilings are 100 tools a connector and 300 a run, while a provider may take fewer in one request. Until the agent picks the relevant ones itself (TODO, "Only the relevant tools in each message"), switch off what is not used.

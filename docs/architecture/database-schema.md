@@ -1048,7 +1048,7 @@ The MCP servers the platform offers to add (plan 46 Part D, migration `0058`). S
 | `sentry` | `https://mcp.sentry.dev/mcp` | `oauth` | same |
 | `stripe` | `https://mcp.stripe.com` | `oauth` | same |
 
-Slack and Google Workspace came with `0088` (`gmail`, `google-drive`, `google-calendar`, `slack`): each works once the owner has registered an OAuth app there (`MCP_OAUTH_CLIENTS`). Downgrading `0059` deletes the users' servers added from these entries first (they reference them), then the entries.
+Google Workspace came with `0088` (`gmail`, `google-drive`, `google-calendar`; Slack too, until `0103` took it out): each works once the owner has registered an OAuth app there (`MCP_OAUTH_CLIENTS`). Downgrading `0059` deletes the users' servers added from these entries first (they reference them), then the entries.
 
 **Web search (`0060_mcp_web_search_flag`).** Adds `web_search` (`NOT NULL DEFAULT false`) here and on [`user_mcp_servers`](#user_mcp_servers); the entries of `0059` stay false. Downgrade drops both columns.
 

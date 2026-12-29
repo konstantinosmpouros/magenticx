@@ -73,7 +73,7 @@ flowchart TB
 
 ## What magenticX Is
 
-magenticX is a full-stack agentic system built around a browser chat experience, an authenticated backend-for-frontend, a streaming agent runtime, and a dedicated retrieval layer. It is designed for environments where you need more than plain chat: agents that work in the user's own services (Notion, Linear, Gmail, Slack), tool and code execution, deep research, documents, voice, automations, and visible reasoning artifacts such as plans, sub-agent activity, and tool traces.
+magenticX is a full-stack agentic system built around a browser chat experience, an authenticated backend-for-frontend, a streaming agent runtime, and a dedicated retrieval layer. It is designed for environments where you need more than plain chat: agents that work in the user's own services (Notion, Linear, Gmail, Outlook), tool and code execution, deep research, documents, voice, automations, and visible reasoning artifacts such as plans, sub-agent activity, and tool traces.
 
 The repository is split into focused services, each with its own implementation README. This root document is the landing page for the project: it explains how the platform fits together, where to start, and where to go next. It runs in production at [agents.magenticx.com](https://agents.magenticx.com).
 
@@ -111,7 +111,7 @@ The repository is split into focused services, each with its own implementation 
 | Agents | Platform agents plus your own deep agents from the agent builder, with version history and YAML import | [agent builder](docs/flows/agent-builder.md), [version history](docs/flows/agent-version-history.md) |
 | Async sub-agents | Every sub-agent runs as a background task on its own thread; the parent is woken when it settles | [async sub-agents](docs/flows/async-subagents.md) |
 | Deep Research | One question into a cited report, in two modes that differ in their budget; uses the web search of the user's own servers or of their model provider | [deep research](docs/flows/deep-research.md) |
-| Connectors | Services the user signs in to with their own account (Notion, Linear, Stripe, Gmail, Google Drive, Slack …): on for every agent once connected, one on/off switch, Read only or Read & write. Google and Slack need an OAuth app of your own | [connectors](docs/flows/connectors.md) |
+| Connectors | Services the user signs in to with their own account (Notion, Linear, Stripe, Gmail, Google Drive, Outlook …): on for every agent once connected, one on/off switch, Read only or Read & write. Google, GitHub and Outlook need an OAuth app of your own | [connectors](docs/flows/connectors.md) |
 | MCP servers and skills | Remote MCP servers from a reviewed catalogue or by URL (there are no built-in ones), and skills from a remote catalogue or your own | [MCP servers](docs/flows/mcp-servers.md), [remote skills](docs/flows/remote-skills.md) |
 | Files and canvas | Attachments, a conversation's files (kept encrypted in `agent_runtime`), canvas documents with versions, the Artifacts page | [attachments](docs/flows/attachments.md), [canvas](docs/flows/canvas.md) |
 | Code execution | `execute` in a throwaway gVisor box, approved per call (needs the sandbox sibling) | [sandboxed execution](docs/flows/sandboxed-execution.md) |
@@ -319,7 +319,7 @@ Representative use cases supported by the current codebase:
 
     Register `http://localhost:8050/api/v1/auth/oidc/callback` on the Entra app and put your account in the allowed group. The bridge refuses to start without the values of every provider listed in `IDENTITY_PROVIDERS` (default `entra`), or without a session-signing key.
 
-    Optional: `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` `SLACK_CLIENT_ID` / `SLACK_CLIENT_SECRET` and `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` / `GITHUB_APP`, your own apps there, turn on the Gmail, Drive, Calendar, Slack and GitHub connectors ([steps](docs/flows/connectors.md#setting-up-the-google-app)). The other connectors need no app of your own.
+    Optional: `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`, `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` / `GITHUB_APP` and `OUTLOOK_CLIENT_ID` / `OUTLOOK_CLIENT_SECRET`, your own apps there, turn on the Gmail, Drive, Calendar, GitHub and Outlook connectors ([steps](docs/flows/connectors.md#setting-up-the-google-app)). The other connectors need no app of your own.
 
 2. Start the stack, defined in `magenticx/docker-compose.yaml`:
 

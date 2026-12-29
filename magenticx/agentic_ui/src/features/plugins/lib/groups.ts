@@ -31,7 +31,6 @@ export const CONNECTOR_GROUPS: readonly {
 export const POPULAR_CONNECTORS: readonly string[] = [
   "gmail",
   "google-drive",
-  "slack",
   "notion",
   "google-calendar",
   "github",
