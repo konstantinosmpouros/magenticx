@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useParams } from "react-router-dom";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import type { Variants } from "framer-motion";
@@ -17,7 +17,7 @@ import { RecapCard } from "@/features/chat/components/RecapCard";
 import { useRecap } from "@/features/chat/hooks/useRecap";
 import { AskUserTakeover } from "@/features/chat/components/AskUserTakeover";
 import { isAskUserInterrupt, useBackgroundTasksContext, waitingTasks } from "@/features/inference";
-import { ConversationPanel } from "@/features/chat/components/conversation_panel/ConversationPanel";
+import { ConversationPanel, type AgentReview } from "@/features/chat/components/conversation_panel/ConversationPanel";
 import { RunSettingsPicker } from "@/features/chat/components/RunSettingsPicker";
 import { createCommandActions } from "@/features/chat/handlers/commandActions";
 import { Loader } from "@/shared/ui/shadcn-io/loader";
@@ -29,6 +29,7 @@ import { requestCanvasThread } from "@/features/canvas/lib/pendingThread";
 import { findCanvasFile } from "@/features/canvas/lib/canvasFile";
 import { approvalResumeFields } from "@/features/chat/lib/approvalActions";
 import { CanvasOpenerContext, type CanvasOpener } from "@/features/chat/lib/canvasOpener";
+import { splitAgents } from "@/features/chat/lib/conversationPanel";
 import { keepInView } from "@/features/chat/lib/keepInView";
 import { researchBlockOf } from "@/features/chat/lib/researchRuns";
 import { useCanvasRunSync } from "@/features/canvas/hooks/useCanvasRunSync";
@@ -179,7 +180,8 @@ export default function ChatView() {
       )?.id,
     [currentConversation?.messages],
   );
-  const taskTree = useBackgroundTasksContext()?.tree;
+  const backgroundTasks = useBackgroundTasksContext();
+  const taskTree = backgroundTasks?.tree;
   const waiting = [
     ...pendingRunInterrupts.map((interrupt) => interrupt.id),
     ...(taskTree ? waitingTasks(taskTree).map((task) => task.taskId) : []),
@@ -322,6 +324,22 @@ export default function ChatView() {
   // The conversation's side panel, for a conversation that is stored and loaded.
   const panelReady = Boolean(canvasConversationId) && currentConversation?.id === canvasConversationId;
   const panelOpen = panelReady && sideDock.panelOpen;
+  // The composer's line about waiting approvals opens the panel's Agents tab: on
+  // the list, or on the one agent when it is the only one. An agent of another
+  // branch is not in the panel, so it opens on its own.
+  const [agentReview, setAgentReview] = useState<AgentReview | null>(null);
+  const clearAgentReview = useCallback(() => setAgentReview(null), []);
+  const { openPanel } = sideDock;
+  const reviewApprovals = () => {
+    const [here, ...others] = panelReady ? splitAgents(agentMap).waiting : [];
+    if (here) {
+      setAgentReview({ agentId: others.length ? null : here.node.id });
+      openPanel();
+      return;
+    }
+    const [elsewhere] = taskTree ? waitingTasks(taskTree) : [];
+    if (elsewhere) backgroundTasks?.openTask(elsewhere.taskId);
+  };
   const { handleFileDownload, handleFileLoad } = composer;
   const panelFiles = useMemo(
     () => ({ onPreview: openFilePreview, onDownload: handleFileDownload, onLoad: handleFileLoad }),
@@ -445,6 +463,8 @@ export default function ChatView() {
             key={canvasConversationId}
             open={panelOpen}
             onClose={sideDock.togglePanel}
+            review={agentReview}
+            onReviewShown={clearAgentReview}
             agentMap={agentMap}
             plans={conversationPlans}
             agentName={agentMapAgentName}
@@ -605,6 +625,7 @@ export default function ChatView() {
                   queuedMessages={queuedMessages}
                   onCancelQueued={(messageId) => void handleCancelQueuedMessage(messageId)}
                   onSendNow={isCurrentConversationBusy ? handleStopStreaming : undefined}
+                  onReview={reviewApprovals}
                 />
               </>
             }

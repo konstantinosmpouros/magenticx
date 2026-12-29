@@ -85,17 +85,16 @@ describe("sidebar page entries", () => {
     expect(screen.queryByText("Search")).toBeNull();
   });
 
-  it("opens the search from its icon, in the open rail and in the collapsed one", () => {
+  it("opens the search from its icon, which only the open rail has", () => {
     const onOpenSearch = vi.fn();
     renderSidebar({ onOpenSearch });
     fireEvent.click(entry("Search"));
+    expect(onOpenSearch).toHaveBeenCalledTimes(1);
+    const before = screen.getAllByRole("button", { name: "Search" }).length;
     fireEvent.click(screen.getAllByRole("button", { name: "Toggle sidebar" })[0]);
-    // The collapsed rail ends with it, so the icons above keep their place.
-    const searches = screen.getAllByRole("button", { name: "Search" });
-    const last = searches[searches.length - 1];
-    expect(entry("Agents").compareDocumentPosition(last) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    fireEvent.click(last);
-    expect(onOpenSearch).toHaveBeenCalledTimes(2);
+    // The collapsed rail adds none of its own: its icons are the pages.
+    expect(screen.queryAllByRole("button", { name: "Search" }).length).toBeLessThanOrEqual(before);
+    expect(entry("Agents")).toBeInTheDocument();
   });
 
   it("opens the Artifacts page", () => {

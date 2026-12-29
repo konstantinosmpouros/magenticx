@@ -65,12 +65,12 @@ describe("the queued chip", () => {
   const queued = { id: "q1", content: "and in euros", attachmentCount: 0, queuedAt: Date.UTC(2026, 10, 23, 10) };
 
   it("says a plain message is read at the next step, or sent after the answer", () => {
-    render(<ComposerTaskNotices queuedMessages={[{ ...queued, commandName: null }]} onCancelQueued={() => {}} />);
+    render(<ComposerTaskNotices queuedMessages={[{ ...queued, commandName: null }]} onCancelQueued={() => {}} onReview={() => {}} />);
     expect(within(screen.getByRole("status")).getByText("Read at the next step, or sent after this answer")).toBeInTheDocument();
   });
 
   it("says a command waits for the answer to end", () => {
-    render(<ComposerTaskNotices queuedMessages={[{ ...queued, commandName: "review" }]} onCancelQueued={() => {}} />);
+    render(<ComposerTaskNotices queuedMessages={[{ ...queued, commandName: "review" }]} onCancelQueued={() => {}} onReview={() => {}} />);
     expect(within(screen.getByRole("status")).getByText("Sent when this answer ends")).toBeInTheDocument();
   });
 
@@ -79,7 +79,7 @@ describe("the queued chip", () => {
     render(
       <ComposerTaskNotices
         queuedMessages={[{ ...queued, commandName: null }]}
-        onCancelQueued={() => {}}
+        onCancelQueued={() => {}} onReview={() => {}}
         onSendNow={onSendNow}
       />,
     );
@@ -88,7 +88,7 @@ describe("the queued chip", () => {
   });
 
   it("has no Send now when nothing runs", () => {
-    render(<ComposerTaskNotices queuedMessages={[{ ...queued, commandName: null }]} onCancelQueued={() => {}} />);
+    render(<ComposerTaskNotices queuedMessages={[{ ...queued, commandName: null }]} onCancelQueued={() => {}} onReview={() => {}} />);
     expect(screen.queryByRole("button", { name: /Send now/ })).toBeNull();
   });
 });

@@ -55,11 +55,11 @@ export function useChatSideDock({
     [],
   );
   const panelOpen = openId === CONVERSATION_PANEL_ID;
+  const openPanel = useCallback(() => onOpen(CONVERSATION_PANEL_ID, readingAnchor(chatColumn())), [onOpen]);
   /** The header's button: opens the conversation's panel, or closes it. */
   const togglePanel = useCallback(
-    () =>
-      panelOpen ? onClose(CONVERSATION_PANEL_ID) : onOpen(CONVERSATION_PANEL_ID, readingAnchor(chatColumn())),
-    [panelOpen, onClose, onOpen],
+    () => (panelOpen ? onClose(CONVERSATION_PANEL_ID) : openPanel()),
+    [panelOpen, onClose, openPanel],
   );
   const aside = useMemo<CanvasDockAside>(
     () => ({ openId, label: t("sideDock.label"), onOpen, onClose }),
@@ -71,5 +71,5 @@ export function useChatSideDock({
   /** Closes the canvas, keeping the line being read in place as the chat widens. */
   const closeCanvasInPlace = useCallback(() => keepInView(readingAnchor(chatColumn()), closeCanvas), [closeCanvas]);
 
-  return { aside, panelOpen, togglePanel, yieldToCanvas, closeCanvasInPlace };
+  return { aside, panelOpen, openPanel, togglePanel, yieldToCanvas, closeCanvasInPlace };
 }

@@ -407,7 +407,7 @@ The response carries `Content-Disposition: attachment; filename="<title>_<mode>.
 
 The sidebar lists the active conversations: a first page of 40, then 10 more at a time on scroll.
 
-**Search** is an icon beside the sidebar's toggle (Alt+K opens it too); the collapsed rail has it as its last icon.
+**Search** is an icon beside the open sidebar's toggle; the collapsed rail has none (Alt+K opens it always).
 
 The active list shows as two sections, **Pinned** above **Chats**, each with a heading that folds it away (the open/closed state is remembered per browser in `shared/lib/sidebarStorage.ts`). The bridge serves them as disjoint lists — `GET /{user_id}/pinned` (newest pin first, one page at the pagination ceiling of 100, which the pin cap stays under) and `GET /{user_id}` (everything else) — and the first load fetches both in parallel (`getSidebarConversations`). The frontend keeps one `conversations` array and the sidebar derives the two sections from `isPinned`, so rename, delete, streaming and new-message updates reach a row in whichever section shows it. [Nested conversations](#nested-conversations) are rows of the same array, shown under their parent. **The Pinned section is not rendered at all while nothing is pinned.** Only the lists scroll: the section headings stay put, the Pinned list is capped at 30% of the viewport height so it never pushes Chats off screen, and infinite scroll belongs to the Chats list alone (and pauses while Chats is folded).
 
@@ -453,7 +453,7 @@ It opens on a menu, a row per tab with how much each holds. The tabs one opens s
 
 | Tab | Shows | From |
 | --- | --- | --- |
-| Agents | The sub-agents at work, and the finished ones folded. A click opens one's work in the tab, live, read-only, with Stop; **Agent flow** opens the agent map in the centre | `agentMap` (`lib/agentMap.ts`), the background-task tree |
+| Agents | The sub-agents that wait for an approval first (**Waiting for you**, tinted), the ones at work, and the finished ones folded. A click opens one's work in the tab, live, read-only, with Stop; **Agent flow** opens the agent map in the centre | `agentMap` (`lib/agentMap.ts`), the background-task tree |
 | Background tasks | Empty for now: commands that run in the background do not exist yet | none |
 | Browser | Empty for now: no agent opens a browser yet | none |
 | Plan | The latest plan's steps and times; **Full plan** opens the plan panel, with the plans of every question, in the centre | `lib/conversationPlans.ts` |
@@ -461,6 +461,10 @@ It opens on a menu, a row per tab with how much each holds. The tabs one opens s
 | Used here | The sites its answers and sub-agents read (the 8 most used first, **Show all** for the rest), the connectors they called and how many times, and the memories they saved and did not forget | the citation sources, the tool steps, `mcpToolDirectory` |
 
 All of it is read in the browser from what the chat already holds (`lib/conversationPanel.ts`): the panel adds no endpoint. Only Used here reads more: the work of every background agent, over the task streams an agent's own view uses (`viewTasks`), while its tab is open. It follows the **open branch**, except for the sites, which are the conversation's. The agent map and the plan have no buttons in the composer or under an answer. Both open in one window (`ConversationWindow.tsx`), in the middle of the whole page and as large as Settings; on a phone it is a bottom sheet.
+
+### Approvals of sub-agents
+
+However many sub-agents wait, the composer shows **one line** (`ComposerTaskNotices`: "3 agents are waiting for your approval", or the agent's name when it is one). **Review** opens this panel on the Agents tab: on the list, or on the agent itself when it is the only one. The agent's conversation holds the same `ApprovalCard` as everywhere, fixed at its foot. Once it is answered the tab moves on to the next agent that waits, and after the last one back to the list. An agent of another branch is not in the panel: Review opens it in its own drawer (`TaskSidePanel`).
 
 ### The plan under the working answer
 

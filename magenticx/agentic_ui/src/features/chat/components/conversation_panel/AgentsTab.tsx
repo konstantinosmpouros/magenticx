@@ -1,6 +1,6 @@
 /**
  * The panel's Agents tab: every sub-agent of the branch on one line each, the
- * ones at work apart from the ones that ended, and the one that was clicked as
+ * ones that wait for an approval first, then the ones at work and the ones that ended, and the one that was clicked as
  * a conversation. The agent map stays the place to see who called whom
  * ("Agent flow" opens it in the centre).
  */
@@ -72,11 +72,13 @@ function StopAgent({ node, tasks }: { node: AgentMapNode; tasks: BackgroundTasks
 }
 
 export function AgentsTab({
+  waiting,
   running,
   finished,
   onOpenAgent,
   onOpenFlow,
 }: {
+  waiting: PanelAgent[];
   running: PanelAgent[];
   finished: PanelAgent[];
   onOpenAgent: (id: string) => void;
@@ -85,8 +87,9 @@ export function AgentsTab({
   const { t } = useTranslation("chat");
   const tasks = useBackgroundTasksContext();
   const originOf = useMcpToolOriginOf();
-  const now = useTaskClock(running.length > 0);
-  const total = running.length + finished.length;
+  const working = waiting.length + running.length;
+  const now = useTaskClock(working > 0);
+  const total = working + finished.length;
   if (!total) {
     return <EmptyTab icon={AgentsIcon} title={t("panel.empty.agents.title")} text={t("panel.empty.agents.text")} />;
   }
@@ -98,6 +101,7 @@ export function AgentsTab({
       note={live ? agentNow(node, tasks, originOf) : node.status === "done" || !node.status ? node.task : STATUS_META[node.status].label}
       end={formatStepDuration(agentElapsedMs(node, now))}
       strong={live}
+      waiting={node.status === "awaiting_approval"}
       label={agentNodeAriaLabel(node)}
       onOpen={() => onOpenAgent(node.id)}
       action={live ? <StopAgent node={node} tasks={tasks} /> : null}
@@ -114,15 +118,18 @@ export function AgentsTab({
       >
         {t("panel.agents", { count: total })}
       </PanelBar>
+      <PanelGroup title={t("panel.waiting")} count={waiting.length} waiting>
+        {waiting.map((agent) => row(agent, true))}
+      </PanelGroup>
       <PanelGroup title={t("panel.running")} count={running.length} live>
         {running.map((agent) => row(agent, true))}
       </PanelGroup>
       {/* Keyed on it, so it opens by itself when the last one at work ends: closed, the tab would look empty. */}
       <PanelGroup
-        key={running.length ? "beside" : "alone"}
+        key={working ? "beside" : "alone"}
         title={t("panel.finished")}
         count={finished.length}
-        defaultOpen={!running.length}
+        defaultOpen={!working}
       >
         {finished.map((agent) => row(agent, false))}
       </PanelGroup>
@@ -179,7 +186,9 @@ export function AgentTab({
   useFollowEnd(scrollerRef, contentRef, live);
   return (
     <>
-      <div className="sticky -top-2 z-10 -mx-2 -mt-2 bg-card px-2 pt-2">
+      {/* The shadow paints the strip above it too: while the text scrolls, the browser can draw the
+          bar a few pixels late, and lines of text show there. */}
+      <div className="sticky -top-2 z-10 -mx-2 -mt-2 bg-card px-2 pt-2 shadow-[0_-8px_0_hsl(var(--card))]">
         <PanelBar
           end={
             <>
@@ -199,7 +208,7 @@ export function AgentTab({
           </button>
         </PanelBar>
       </div>
-      <div ref={contentRef} className="px-2 pb-4 pt-2">
+      <div ref={contentRef} className="flex flex-1 flex-col px-2 pb-2 pt-2">
         <AgentConversation
           key={node.id}
           node={node}

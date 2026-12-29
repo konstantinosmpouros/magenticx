@@ -169,14 +169,12 @@ export function AgentConversation({ node, answer, from, onOpenNode }: AgentConve
   const hasReply = transcript.timeline.blocks.length > 0;
 
   return (
-    <div className="space-y-5">
+    <div className="flex flex-1 flex-col gap-5">
       <InstructionBubble
         from={from}
         to={node.title}
         text={transcript.instruction}
       />
-
-      {task && mapTasks ? <TaskApprovals task={task} tasks={mapTasks} /> : null}
 
       <BackgroundTasksContext.Provider value={mapTasks}>
         <div className="flex w-full min-w-0 flex-col gap-3 text-card-foreground">
@@ -207,6 +205,14 @@ export function AgentConversation({ node, answer, from, onOpenNode }: AgentConve
           ) : null}
         </div>
       </BackgroundTasksContext.Provider>
+
+      {/* Where the chat has its own: at the foot, in view however long the work
+          above it is. A tall one scrolls inside, or its top could not be reached. */}
+      {task?.status === "waiting" && mapTasks ? (
+        <div className="scrollbar-muted sticky bottom-0 z-10 mt-auto max-h-[70dvh] shrink-0 space-y-3 overflow-y-auto rounded-[1.4rem] bg-card">
+          <TaskApprovals task={task} tasks={mapTasks} />
+        </div>
+      ) : null}
     </div>
   );
 }

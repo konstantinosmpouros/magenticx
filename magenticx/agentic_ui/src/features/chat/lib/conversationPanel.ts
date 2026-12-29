@@ -1,6 +1,7 @@
 /**
  * What the conversation's side panel lists, read off the branch on screen: its
- * agents split into the ones at work and the ones that ended, the files on it,
+ * agents split into the ones that wait for the user, the ones at work and the
+ * ones that ended, the files on it,
  * and what its answers used (sites, connectors, memory). Pure; nothing here is
  * loaded for the panel, it is the conversation the chat already holds.
  */
@@ -16,8 +17,9 @@ import { stepDone } from "./workSummary";
 /** An agent with where it stands: the answer it worked for and who asked it. */
 export type PanelAgent = { node: AgentMapNode; answer: AgentMapAnswer; parent: AgentMapNode | null };
 
-/** Every agent of the map, by whether it still works; the ended ones latest first. */
-export function splitAgents(map: AgentMap): { running: PanelAgent[]; finished: PanelAgent[] } {
+/** Every agent of the map: waiting for the user, at work, ended (the latest first). */
+export function splitAgents(map: AgentMap): { waiting: PanelAgent[]; running: PanelAgent[]; finished: PanelAgent[] } {
+  const waiting: PanelAgent[] = [];
   const running: PanelAgent[] = [];
   const finished: PanelAgent[] = [];
   for (const answer of map.answers) {
@@ -26,11 +28,12 @@ export function splitAgents(map: AgentMap): { running: PanelAgent[]; finished: P
     for (const node of nodes) node.children.forEach((child) => parentOf.set(child.id, node));
     for (const node of nodes) {
       const agent = { node, answer, parent: parentOf.get(node.id) ?? null };
+      if (node.status === "awaiting_approval") waiting.push(agent);
       // No status: its run ended without saying how, so it is not at work.
-      (node.status === null || isAgentSettled(node.status) ? finished : running).push(agent);
+      else (node.status === null || isAgentSettled(node.status) ? finished : running).push(agent);
     }
   }
-  return { running, finished: finished.reverse() };
+  return { waiting, running, finished: finished.reverse() };
 }
 
 /** How long an agent has worked, in ms: its settled time, or until `now`. */

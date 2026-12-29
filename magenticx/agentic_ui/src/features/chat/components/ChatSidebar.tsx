@@ -262,8 +262,8 @@ type SidebarPage = "automations" | "agents" | "artifacts" | "plugins";
 /** One entry of the sidebar's top menu (a row, or an item of its More menu). */
 type SidebarNavItem = {
   key: string;
-  /** The page it opens, for the active highlight; Search (collapsed rail only) opens none. */
-  page?: SidebarPage;
+  /** The page it opens, for the active highlight. */
+  page: SidebarPage;
   label: string;
   icon: React.ComponentType<{ className?: string }>;
   onClick: () => void;
@@ -619,20 +619,9 @@ function ChatSidebar({
   const shownNav = navOverflows ? navItems.slice(0, navSlots - 1) : navItems;
   const hiddenNav = navOverflows ? navItems.slice(navSlots - 1) : [];
   // The open page, when its entry is behind More: the More row wears its highlight.
-  const hiddenActive = hiddenNav.find((item) => item.page && item.page === activePage);
+  const hiddenActive = hiddenNav.find((item) => item.page === activePage);
   const hiddenBadge = hiddenNav.reduce((sum, item) => sum + (item.badge ?? 0), 0);
   const [navMoreOpen, setNavMoreOpen] = React.useState(false);
-  // Search is an icon beside the open rail's toggle. The collapsed rail has no
-  // room there, so it ends the icon column: last, so that opening and closing
-  // the rail never moves the icons above it.
-  const collapsedSearch: SidebarNavItem = {
-    key: "search",
-    label: t("sidebar.search"),
-    icon: Search,
-    onClick: handleSearchClick,
-    tour: "workspace",
-  };
-
   const navBadge = (count: number | undefined) =>
     count && count > 0 ? (
       <span
@@ -645,23 +634,23 @@ function ChatSidebar({
 
   const renderNavRow = (item: SidebarNavItem) => {
     const Icon = item.icon;
-    const active = item.page !== undefined && activePage === item.page;
+    const active = activePage === item.page;
     return (
       <SidebarMenuItem key={item.key}>
         <SidebarMenuButton
           size="lg"
           data-tour={item.tour}
           onClick={item.onClick}
-          isActive={item.page ? active : undefined}
+          isActive={active}
           aria-current={active ? "page" : undefined}
-          className={cn(NAV_ROW, item.page && PAGE_ENTRY_ACTIVE)}
+          className={cn(NAV_ROW, PAGE_ENTRY_ACTIVE)}
           tooltip={item.label}
         >
-          {item.page ? pageHighlight(item.page) : null}
+          {pageHighlight(item.page)}
           <div
             className={cn(
               "relative z-[1] grid size-9 flex-shrink-0 place-items-center",
-              item.page && PAGE_ICON_ACTIVE,
+              PAGE_ICON_ACTIVE,
             )}
           >
             <Icon className={`!h-[18px] !w-[18px] ${NAV_ICON_MOTION}`} />
@@ -1275,7 +1264,7 @@ function ChatSidebar({
                   >
                     {hiddenNav.map((item) => {
                       const Icon = item.icon;
-                      const active = item.page !== undefined && activePage === item.page;
+                      const active = activePage === item.page;
                       return (
                         <DropdownMenu.Item
                           key={item.key}
@@ -1299,7 +1288,6 @@ function ChatSidebar({
               </DropdownMenu.Root>
             </SidebarMenuItem>
           ) : null}
-          {isCollapsed ? renderNavRow(collapsedSearch) : null}
         </SidebarMenu>
       </SidebarHeader>
 

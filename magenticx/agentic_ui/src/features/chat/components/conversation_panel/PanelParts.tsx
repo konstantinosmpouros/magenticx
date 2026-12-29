@@ -24,6 +24,7 @@ export function PanelGroup({
   title,
   count,
   live = false,
+  waiting = false,
   defaultOpen = true,
   children,
 }: {
@@ -31,6 +32,8 @@ export function PanelGroup({
   count: number;
   /** Something in it is at work: the count takes the live colour. */
   live?: boolean;
+  /** It waits for the user: the whole line takes the colour of an approval. */
+  waiting?: boolean;
   defaultOpen?: boolean;
   children: ReactNode;
 }) {
@@ -49,8 +52,8 @@ export function PanelGroup({
         <span className="grid w-4 place-items-center">
           <ChevronDown aria-hidden className={cn("h-3.5 w-3.5 transition-transform duration-200", !open && "-rotate-90")} />
         </span>
-        <span className="flex-1">{title}</span>
-        <span className={cn("tabular-nums", live && LIVE_TEXT)}>{count}</span>
+        <span className={cn("flex-1", waiting && "text-warning")}>{title}</span>
+        <span className={cn("tabular-nums", live && LIVE_TEXT, waiting && "text-warning")}>{count}</span>
       </button>
       <Collapse open={open} id={listId}>
         <ul>{children}</ul>
@@ -65,6 +68,7 @@ export function PanelRow({
   note,
   end,
   strong = false,
+  waiting = false,
   label,
   onOpen,
   action,
@@ -75,6 +79,8 @@ export function PanelRow({
   note?: string | null;
   end?: ReactNode;
   strong?: boolean;
+  /** It waits for the user: tinted, so it is seen before the rest. */
+  waiting?: boolean;
   /** The row's accessible name, when its text alone does not say what a click does. */
   label?: string;
   /** What a click does; without it the row only informs. */
@@ -94,7 +100,7 @@ export function PanelRow({
   );
   if (!onOpen) return <li className={ROW}>{content}</li>;
   return (
-    <li className={cn(ROW, ROW_HOVER, "gap-1 px-0")}>
+    <li className={cn(ROW, "gap-1 px-0", waiting ? "my-0.5 bg-warning/10 hover:bg-warning/[0.16]" : ROW_HOVER)}>
       <button
         type="button"
         onClick={onOpen}

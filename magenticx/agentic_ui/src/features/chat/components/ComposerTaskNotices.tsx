@@ -1,5 +1,5 @@
 import type { TFunction } from "i18next";
-import { useTranslation } from "react-i18next";
+import { Trans, useTranslation } from "react-i18next";
 import { useMemo, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Clock3, Paperclip, SendHorizontal, ShieldAlert, X } from "lucide-react";
@@ -31,6 +31,8 @@ type ComposerTaskNoticesProps = {
    * is all it takes. Absent while nothing is running.
    */
   onSendNow?: () => void;
+  /** Shows the agents that wait for an approval, where they are answered. */
+  onReview: () => void;
 };
 
 // Enter 200ms ease-out, exit at ~65% of it ease-in; transform + opacity only.
@@ -122,16 +124,18 @@ function SendNowButton({ onSendNow, count }: { onSendNow: () => void; count: num
 /**
  * The lines above the composer for the conversation's background work (plan
  * 41): the queued messages (§3.6) — one compact line when there is one, a
- * small stack when there are more, each with its own cancel — and a prompt
- * per task waiting on an approval (§3.8). The approval itself lives in the
- * task's drill-down, which the prompt opens, so a waiting task never takes
- * the composer over the way a run's own approval does.
+ * small stack when there are more, each with its own cancel — and one line for
+ * the tasks waiting on an approval (§3.8), however many they are. The approvals
+ * themselves live in each agent's conversation in the side panel, which the
+ * line opens, so a waiting task never takes the composer over the way a run's
+ * own approval does.
  */
-export function ComposerTaskNotices({ queuedMessages, onCancelQueued, onSendNow }: ComposerTaskNoticesProps) {
+export function ComposerTaskNotices({ queuedMessages, onCancelQueued, onSendNow, onReview }: ComposerTaskNoticesProps) {
   const { t } = useTranslation("chat");
   const tasks = useBackgroundTasksContext();
   const reduceMotion = useReducedMotion();
   const waiting = useMemo(() => (tasks ? waitingTasks(tasks.tree) : []), [tasks]);
+  const [firstWaiting] = waiting;
   const initial = reduceMotion ? { opacity: 0 } : { opacity: 0, y: 6 };
   const exit = reduceMotion ? { opacity: 0, transition: { duration: 0.1 } } : EXIT;
   const count = queuedMessages.length;
@@ -144,29 +148,44 @@ export function ComposerTaskNotices({ queuedMessages, onCancelQueued, onSendNow 
   return (
     <div className="flex min-w-0 flex-col">
       <AnimatePresence initial={false}>
-        {waiting.map((task) => (
+        {firstWaiting ? (
           <motion.div
-            key={`approval:${task.taskId}`}
+            key="approvals"
             initial={initial}
             animate={ENTER}
             exit={exit}
             className="mb-2 flex min-w-0 items-center gap-2 rounded-2xl border border-warning/40 bg-card px-3 py-1.5 text-xs shadow-card"
           >
             <ShieldAlert className="h-3.5 w-3.5 flex-shrink-0 text-warning" aria-hidden="true" />
-            <span className="min-w-0 flex-1 truncate text-foreground">
-              <span className="font-medium">{toTitleCase(task.name)}</span>
-              <span className="text-muted-foreground">{t("queue.waitingApproval")}</span>
+            <span role="status" className="min-w-0 flex-1 truncate text-foreground">
+              {waiting.length > 1 ? (
+                <Trans
+                  t={t}
+                  i18nKey="queue.waitingAgents"
+                  count={waiting.length}
+                  components={{ strong: <span className="font-medium" />, muted: <span className="text-muted-foreground" /> }}
+                />
+              ) : (
+                <>
+                  <span className="font-medium">{toTitleCase(firstWaiting.name)}</span>
+                  <span className="text-muted-foreground">{t("queue.waitingApproval")}</span>
+                </>
+              )}
             </span>
             <button
               type="button"
-              onClick={() => tasks?.openTask(task.taskId)}
-              aria-label={t("queue.reviewAria", { name: task.name })}
+              onClick={onReview}
+              aria-label={
+                waiting.length > 1
+                  ? t("queue.reviewManyAria", { count: waiting.length })
+                  : t("queue.reviewAria", { name: firstWaiting.name })
+              }
               className="relative min-h-[2rem] flex-shrink-0 rounded-full px-2.5 font-medium text-primary transition-colors duration-150 after:absolute after:-inset-1.5 after:content-[''] hover:bg-primary/10 focus-ring"
             >
               {t("queue.review")}
             </button>
           </motion.div>
-        ))}
+        ) : null}
         {first ? (
           <motion.div
             key="queued-messages"

@@ -16,7 +16,7 @@
  * The tab strip is ours: the app's `UnderlineTabs` picks among fixed views,
  * while these tabs are opened, closed and renamed by what they show.
  */
-import { useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { Files, Globe, ListTodo, Plug, Plus, SquareTerminal, X } from "lucide-react";
@@ -58,9 +58,15 @@ const TAB_ICONS: Record<TabId, ComponentType<{ className?: string; strokeWidth?:
 type Tabs = { open: TabId[]; shown: TabId | null; agentId: string | null };
 const NO_TABS: Tabs = { open: [], shown: null, agentId: null };
 
+/** A request to show the agents that wait for an approval: one of them (its id on the map), or the list. */
+export type AgentReview = { agentId: string | null };
+
 type ConversationPanelProps = {
   open: boolean;
   onClose: () => void;
+  /** Set to bring the Agents tab forward; `onReviewShown` clears it. */
+  review: AgentReview | null;
+  onReviewShown: () => void;
   agentMap: AgentMap;
   plans: ConversationPlans;
   /** The conversation's main agent. */
@@ -73,13 +79,24 @@ type ConversationPanelProps = {
   fileActions: FileActions;
 };
 
-export function ConversationPanel({ open, onClose, ...content }: ConversationPanelProps) {
+export function ConversationPanel({ open, onClose, review, onReviewShown, ...content }: ConversationPanelProps) {
   const { t } = useTranslation(["chat", "common"]);
   const isPhone = useIsMobile();
   const dock = useSideDock();
   const [tabs, setTabs] = useState<Tabs>(NO_TABS);
   const [centre, setCentre] = useState<"agents" | "plan" | null>(null);
   const docked = dock?.canDock ?? false;
+
+  // Before paint: the panel must not open on its menu first.
+  useLayoutEffect(() => {
+    if (!review) return;
+    setTabs((current) => ({
+      open: current.open.includes("agents") ? current.open : [...current.open, "agents"],
+      shown: "agents",
+      agentId: review.agentId,
+    }));
+    onReviewShown();
+  }, [review, onReviewShown]);
 
   const body = (
     <PanelTabs
@@ -164,7 +181,7 @@ function DockedPanel({ onClose, children }: { onClose: () => void; children: Rea
   );
 }
 
-type PanelTabsProps = Omit<ConversationPanelProps, "open" | "onClose"> & {
+type PanelTabsProps = Omit<ConversationPanelProps, "open" | "onClose" | "review" | "onReviewShown"> & {
   tabs: Tabs;
   onTabs: (tabs: Tabs) => void;
   onCentre: (panel: "agents" | "plan") => void;
@@ -194,7 +211,7 @@ function PanelTabs({
   const sources = useCitationSources();
   const taskNodes = useBackgroundTasksContext()?.tree.nodes;
 
-  const { running, finished } = useMemo(() => splitAgents(agentMap), [agentMap]);
+  const { waiting, running, finished } = useMemo(() => splitAgents(agentMap), [agentMap]);
   const files = useMemo(() => branchFiles(messages), [messages]);
   const used = useMemo(
     () =>
@@ -212,7 +229,7 @@ function PanelTabs({
 
   // An agent that left the branch (an edit, another branch) leaves the list in its place.
   const agent = tabs.agentId
-    ? ([...running, ...finished].find((entry) => entry.node.id === tabs.agentId) ?? null)
+    ? ([...waiting, ...running, ...finished].find((entry) => entry.node.id === tabs.agentId) ?? null)
     : null;
 
   const show = (id: TabId) =>
@@ -231,11 +248,23 @@ function PanelTabs({
     scrollerRef.current?.scrollTo?.({ top: 0 });
   };
 
-  const agents = running.length + finished.length;
+  // An answered approval leads to the next one; after the last, back to the list.
+  const openedRef = useRef<{ id: string; waits: boolean } | null>(null);
+  const openedId = agent?.node.id ?? null;
+  const openedWaits = agent?.node.status === "awaiting_approval";
+  useEffect(() => {
+    const before = openedRef.current;
+    openedRef.current = openedId ? { id: openedId, waits: openedWaits } : null;
+    if (before?.id === openedId && before?.waits && !openedWaits) openAgent(waiting[0]?.node.id ?? null);
+  });
+
+  const agents = waiting.length + running.length + finished.length;
   const fileCount = files.outputs.length + files.uploads.length;
   const usedCount = used.sites.length + used.connectors.length + used.memories.length;
   const meta: Record<TabId, string | number | null> = {
-    agents: running.length ? t("panel.runningCount", { count: running.length }) : agents || null,
+    agents: waiting.length
+      ? t("panel.waitingCount", { count: waiting.length })
+      : running.length ? t("panel.runningCount", { count: running.length }) : agents || null,
     tasks: null,
     browser: null,
     plan: plans.current
@@ -265,6 +294,7 @@ function PanelTabs({
         />
       ) : (
         <AgentsTab
+          waiting={waiting}
           running={running}
           finished={finished}
           onOpenAgent={openAgent}

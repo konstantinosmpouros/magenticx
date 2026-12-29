@@ -296,6 +296,7 @@ describe("composer notices", () => {
           },
         ]}
         onCancelQueued={onCancel}
+        onReview={() => {}}
       />,
     );
     const chip = screen.getByRole("status");
@@ -320,6 +321,7 @@ describe("composer notices", () => {
       <ComposerTaskNotices
         queuedMessages={[line("a", "only 2025"), line("b", "and in euros"), line("c", "shorter")]}
         onCancelQueued={onCancel}
+        onReview={() => {}}
         onSendNow={() => {}}
       />,
     );
@@ -342,13 +344,21 @@ describe("composer notices", () => {
     expect(onCancel).toHaveBeenCalledWith("b");
   });
 
-  it("prompts for a waiting task's approval and opens its drill-down", () => {
+  it("says which task waits for an approval and leads to it", () => {
+    const onReview = vi.fn();
     const value = contextValue(treeOf(task("w", { name: "fact-checker", status: "waiting" })));
-    render(
-      withTasks(value, <ComposerTaskNotices queuedMessages={[]} onCancelQueued={() => {}} />),
-    );
+    render(withTasks(value, <ComposerTaskNotices queuedMessages={[]} onCancelQueued={() => {}} onReview={onReview} />));
+    expect(screen.getByRole("status")).toHaveTextContent("Fact Checker is waiting for your approval");
     fireEvent.click(screen.getByRole("button", { name: "Review fact-checker's approval" }));
-    expect(value.openTask).toHaveBeenCalledWith("w");
+    expect(onReview).toHaveBeenCalledTimes(1);
+  });
+
+  it("is one line however many tasks wait", () => {
+    const value = contextValue(treeOf(...["a", "b", "c"].map((id) => task(id, { status: "waiting" })), task("r")));
+    render(withTasks(value, <ComposerTaskNotices queuedMessages={[]} onCancelQueued={() => {}} onReview={() => {}} />));
+    expect(screen.getByRole("status")).toHaveTextContent("3 agents are waiting for your approval");
+    expect(screen.getAllByRole("button")).toHaveLength(1);
+    expect(screen.getByRole("button", { name: "Review the 3 approvals" })).toBeInTheDocument();
   });
 });
 

@@ -12,7 +12,7 @@ vi.mock("@/shared/ui/ai-elements/response", () => ({
 const mobile = vi.hoisted(() => ({ value: false }));
 vi.mock("@/shared/hooks/use-mobile", () => ({ useIsMobile: () => mobile.value }));
 
-import { ConversationPanel } from "@/features/chat/components/conversation_panel/ConversationPanel";
+import { ConversationPanel, type AgentReview } from "@/features/chat/components/conversation_panel/ConversationPanel";
 import { buildAgentMap, collectAgentMapAnswers, taskAgentNodes, type AgentMap } from "@/features/chat/lib/agentMap";
 import { CanvasOpenerContext } from "@/features/chat/lib/canvasOpener";
 import { branchFiles, branchTimelines, splitAgents, usedHere } from "@/features/chat/lib/conversationPanel";
@@ -97,11 +97,13 @@ const TASKS = [
   { task_id: "t3", name: "trains", description: "Look at trains", status: "error", started_at: T0, settled_at: T0 + 51_000 },
 ].map((raw) => AsyncTaskSchema.parse({ conversation_id: "c", spawned_by_message_id: "a1", ...raw }));
 
-const tree = TASKS.reduce((state, task) => applyTaskFrame(state, task, "TASK_STARTED", T0), createTaskTree("c"));
+const treeOf = (tasks: typeof TASKS) =>
+  tasks.reduce((state, task) => applyTaskFrame(state, task, "TASK_STARTED", T0), createTaskTree("c"));
+const tree = treeOf(TASKS);
 
-const agentMap = (): AgentMap =>
+const agentMap = (tasks = TASKS): AgentMap =>
   buildAgentMap(collectAgentMapAnswers(MESSAGES, { messageId: null, timeline: null }), (id) =>
-    id === "a1" ? taskAgentNodes("a1", buildTaskCardTree(tree, TASKS, T0)) : [],
+    id === "a1" ? taskAgentNodes("a1", buildTaskCardTree(treeOf(tasks), tasks, T0)) : [],
   );
 
 const tasksValue = () =>
@@ -136,6 +138,8 @@ function setup({ docked = true, map = agentMap(), messages = MESSAGES, sources =
               <ConversationPanel
                 open
                 onClose={onClose}
+                review={null}
+                onReviewShown={() => {}}
                 agentMap={map}
                 plans={plans}
                 agentName="Omni"
@@ -165,7 +169,8 @@ afterEach(() => {
 
 describe("what the panel reads off the conversation", () => {
   it("splits the agents by whether they still work, the ended ones latest first", () => {
-    const { running, finished } = splitAgents(agentMap());
+    const { waiting, running, finished } = splitAgents(agentMap());
+    expect(waiting).toEqual([]);
     expect(running.map((agent) => agent.node.taskId)).toEqual(["t1"]);
     expect(finished.map((agent) => agent.node.taskId)).toEqual(["t3", "t2"]);
   });
@@ -197,6 +202,74 @@ describe("what the panel reads off the conversation", () => {
       rawEvents: tool("f1", "forget", { name: "hotels" }, "Forgot memory 'hotels'. It is gone permanently.") as MessageOut["rawEvents"],
     });
     expect(usedHere(branchTimelines([...MESSAGES, forgets], none, []), sources, originOf).memories).toEqual([]);
+  });
+});
+
+describe("agents that wait for an approval", () => {
+  const WAITING = ["writer", "booking"].map((name, i) =>
+    AsyncTaskSchema.parse({
+      conversation_id: "c", spawned_by_message_id: "a1", task_id: `w${i}`, name, description: `Ask ${name}`, status: "waiting", started_at: T0 + i,
+    }),
+  );
+  const resumed = (id: string, tasks: typeof TASKS) =>
+    tasks.map((task) => (task.taskId === id ? { ...task, status: "running" as const } : task));
+
+  /** The panel as the page drives it: a review request, and tasks that move on. */
+  function mount(review: AgentReview, start = [...WAITING, ...TASKS]) {
+    let move: (tasks: typeof TASKS) => void = () => {};
+    function Page() {
+      const [tasks, setTasks] = useState(start);
+      const [asked, setAsked] = useState<AgentReview | null>(review);
+      move = setTasks;
+      return (
+        <TooltipProvider>
+          <BackgroundTasksContext.Provider value={{ ...tasksValue(), tree: treeOf(tasks) }}>
+            <ConversationPanel
+              open
+              onClose={() => {}}
+              review={asked}
+              onReviewShown={() => setAsked(null)}
+              agentMap={agentMap(tasks)}
+              plans={buildConversationPlans([])}
+              agentName="Omni"
+              messages={MESSAGES}
+              liveMessageId={null}
+              liveTimeline={null}
+              fileActions={actions()}
+            />
+          </BackgroundTasksContext.Provider>
+        </TooltipProvider>
+      );
+    }
+    render(<Page />);
+    return { move: (tasks: typeof TASKS) => act(() => move(tasks)) };
+  }
+
+  it("come first, in a group of their own, when the panel is asked for them", () => {
+    mount({ agentId: null });
+    expect(button(/^Waiting for you/)).toHaveTextContent("2");
+    expect(button(/^Running/)).toHaveTextContent("1");
+    const names = within(panel()).getAllByRole("listitem").map((row) => row.textContent ?? "");
+    expect(names[0]).toContain("Ask writer");
+    expect(names[1]).toContain("Ask booking");
+  });
+
+  it("lead from one answered approval to the next, then back to the list", () => {
+    const all = [...WAITING, ...TASKS];
+    const { move } = mount({ agentId: "a1/w0" });
+    expect(button("Close Writer")).toBeInTheDocument();
+    const afterFirst = resumed("w0", all);
+    move(afterFirst);
+    expect(button("Close Booking")).toBeInTheDocument();
+    move(resumed("w1", afterFirst));
+    expect(within(panel()).queryByRole("button", { name: /^Waiting for you/ })).toBeNull();
+    expect(within(panel()).getByText("5 agents")).toBeInTheDocument();
+  });
+
+  it("leaves an agent open that was at work when it was opened", () => {
+    const { move } = mount({ agentId: "a1/t1" });
+    move(resumed("w0", [...WAITING, ...TASKS]));
+    expect(button("Close Hotels Researcher")).toBeInTheDocument();
   });
 });
 
