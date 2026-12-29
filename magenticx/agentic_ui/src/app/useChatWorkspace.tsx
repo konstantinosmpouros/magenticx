@@ -443,6 +443,7 @@ export function useChatWorkspace({
     openTaskId,
     openTask,
     viewTask,
+    viewTasks,
     stopTask,
     resumeTask,
     isDecisionSent,
@@ -453,7 +454,7 @@ export function useChatWorkspace({
   const backgroundTasksContext = useMemo<BackgroundTasksContextValue | null>(
     () =>
       storedConversationId
-        ? { tree: taskTree, openTaskId, openTask, viewTask, stopTask, resumeTask, isDecisionSent }
+        ? { tree: taskTree, openTaskId, openTask, viewTask, viewTasks, stopTask, resumeTask, isDecisionSent }
         : null,
     [
       isDecisionSent,
@@ -464,6 +465,7 @@ export function useChatWorkspace({
       storedConversationId,
       taskTree,
       viewTask,
+      viewTasks,
     ],
   );
   // A message typed while the run streams is queued (plan 41 §3.6) — only in a
@@ -1554,7 +1556,7 @@ export function useChatWorkspace({
     },
     [agents, currentAgent, AgentIcon, t],
   );
-  // The composer's agent map: the sub-agents of every answer on the visible
+  // The side panel's agents: the sub-agents of every answer on the visible
   // branch; the streaming answer reads the live run's timeline.
   const agentMap = useAgentMap(
     activeMessages,
@@ -1563,7 +1565,7 @@ export function useChatWorkspace({
     taskTree,
   );
   const agentMapAgentName = currentAgent?.name ?? t("workspace.mainAgent");
-  // The composer's plan: the deep agent's checklist per answer on the visible
+  // The side panel's plan: the deep agent's checklist per answer on the visible
   // branch, the streaming answer's from the live run's timeline.
   const conversationPlans = useConversationPlans(
     activeMessages,
@@ -1810,6 +1812,7 @@ export function useChatWorkspace({
     conversationContext,
     conversationStats,
     conversationCompaction,
+    activeMessages,
     agentMap,
     agentMapAgentName,
     conversationPlans,

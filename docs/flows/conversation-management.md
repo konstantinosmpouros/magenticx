@@ -437,6 +437,29 @@ flowchart TD
 
 ---
 
+## The conversation panel
+
+Everything of one conversation in one place, opened with the panel button of the chat header (between Share and `⋯`). Beside the chat it takes the side slot of `CanvasDock`, so it and a document take turns; where nothing docks (a narrow window, a phone) it is a bottom sheet with the same content. Escape inside it closes it.
+
+It opens on a menu, a row per tab with how much each holds. The tabs one opens stay in the strip until closed or until another conversation is opened; **+** brings the menu back.
+
+| Tab | Shows | From |
+| --- | --- | --- |
+| Agents | The sub-agents at work, and the finished ones folded. A click opens one's work in the tab, live, read-only, with Stop; **Agent flow** opens the agent map in the centre | `agentMap` (`lib/agentMap.ts`), the background-task tree |
+| Background tasks | Empty for now: commands that run in the background do not exist yet | none |
+| Browser | Empty for now: no agent opens a browser yet | none |
+| Plan | The latest plan's steps and times; **Full plan** opens the plan panel, with the plans of every question, in the centre | `lib/conversationPlans.ts` |
+| Files | **Outputs**, the files the agent made for the user (presented, or under `/conversation/output/`), each path once in its latest state, and **Your files**, the uploads. A document opens in the canvas, an image large, the rest in the preview | the open branch's attachments |
+| Used here | The sites its answers and sub-agents read (the 8 most used first, **Show all** for the rest), the connectors they called and how many times, and the memories they saved and did not forget | the citation sources, the tool steps, `mcpToolDirectory` |
+
+All of it is read in the browser from what the chat already holds (`lib/conversationPanel.ts`): the panel adds no endpoint. Only Used here reads more: the work of every background agent, over the task streams an agent's own view uses (`viewTasks`), while its tab is open. It follows the **open branch**, except for the sites, which are the conversation's. The agent map and the plan have no buttons in the composer or under an answer. Both open in one window (`ConversationWindow.tsx`), in the middle of the whole page and as large as Settings; on a phone it is a bottom sheet.
+
+### The plan under the working answer
+
+While the latest answer works, its plan stands at the foot of the chat (`plan/LivePlan.tsx`, drawn by `ChatBody`): the same steps as the Plan tab, live, foldable to one line with the step in progress. It stays between two runs of the same answer, while its background agents work, and goes when the answer ends, is stopped, or a new message starts another one (`workingPlan` in `lib/conversationPlans.ts`, over `useWorkedGroups`' `liveMembers`). After that the plan is in the panel only.
+
+---
+
 ## Phase 7 — Suggestions
 
 Suggestions are **starter prompts for a new chat**, not follow-ups to an answer. While the view is the empty new-chat state (no conversation, empty draft), the UI asks `GET /v1/catalog/{user_id}/suggestions?agentId=…` (`getSuggestions`, `suggestions_rate_limit`) for the agent the next message goes to. The bridge builds the context from the user's recent non-private conversations (title, last message preview, agent name) plus the agent's name and description, and calls the agents service `POST /suggestions/generate {user_input, model}`, which returns `ConversationSuggestions {suggestions: [str]}`. Picking one fills the composer's draft (`composer.applyDraft`).
@@ -486,6 +509,7 @@ Suggestions are **starter prompts for a new chat**, not follow-ups to an answer.
 | "Where we left off" | [recap.py](../../magenticx/dialogue_bridge/engine/conversations/recap.py), [useRecap.ts](../../magenticx/agentic_ui/src/features/chat/hooks/useRecap.ts), [RecapCard.tsx](../../magenticx/agentic_ui/src/features/chat/components/RecapCard.tsx) | when it is written, kept and closed |
 | Nested conversations | [engine/conversations/nested.py](../../magenticx/dialogue_bridge/engine/conversations/nested.py), [ConversationRow.tsx](../../magenticx/agentic_ui/src/features/chat/components/ConversationRow.tsx), [ChatHeader.tsx](../../magenticx/agentic_ui/src/features/chat/components/ChatHeader.tsx) | the place, what the agent is told, the rows and the way back |
 | Auto-archive | [engine/conversations/auto_archive.py](../../magenticx/dialogue_bridge/engine/conversations/auto_archive.py), [engine/account/preferences.py](../../magenticx/dialogue_bridge/engine/account/preferences.py) | `archive_unused_chats()`, `run_auto_archive()`; `load_auto_archive()`, `set_auto_archive()` |
+| Conversation panel | [features/chat/components/conversation_panel/](../../magenticx/agentic_ui/src/features/chat/components/conversation_panel/), [lib/conversationPanel.ts](../../magenticx/agentic_ui/src/features/chat/lib/conversationPanel.ts) |
 | Archived chats and Shared links by month | [engine/conversations/month_lists.py](../../magenticx/dialogue_bridge/engine/conversations/month_lists.py), [DataControlsTab.tsx](../../magenticx/agentic_ui/src/features/settings/components/profile_parts/DataControlsTab.tsx), [profile_parts/data_controls/](../../magenticx/agentic_ui/src/features/settings/components/profile_parts/data_controls/) | the counts and filters; the three rows; `ArchivedChatsPage`, `SharedLinksPage`, `MonthGroups` |
 | Conversation logic | [magenticx/dialogue_bridge/engine/conversations/conversations.py](../../magenticx/dialogue_bridge/engine/conversations/conversations.py), [utils/validators.py](../../magenticx/dialogue_bridge/utils/validators.py) | `init_conv()`, `init_message()`, `copy_uploads()`, `save_private_conversation()`; `validate_convId_full()` |
 | Message CRUD endpoints | [magenticx/dialogue_bridge/router/conversations/messages.py](../../magenticx/dialogue_bridge/router/conversations/messages.py) | `addMessageToConversation`, `updateMessageInConversation`, `likeMessage`, `dislikeMessage` |

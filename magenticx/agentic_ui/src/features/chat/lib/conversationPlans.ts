@@ -6,9 +6,9 @@ import {
   type FoldedPlan,
 } from "@/features/inference/planTiming";
 import type { PlanSnapshot } from "@/features/inference/agui";
-import type { MessageOut, PlanStepTiming, RunTimeline } from "@/shared/lib/types";
+import type { MessageOut, PlanStepTiming, RunTimeline, WorkedGroupView } from "@/shared/lib/types";
 
-// The plan panel (composer button → panel): the checklist the deep agent keeps
+// The plan panel (the conversation panel's Full plan): the checklist the deep agent keeps
 // with `write_todos`, per answer on the branch the user sees.
 //
 //   Q5 · "Compare the three vendors…"   ← the latest plan, open on top
@@ -191,7 +191,7 @@ export function foldAnswerPlan(message: MessageOut): FoldedPlan | null {
 // answer cache above can key on it across renders of the same frame.
 const liveCache = new WeakMap<PlanSnapshot, { timings: unknown; folded: FoldedPlan }>();
 
-function livePlan(timeline: RunTimeline | null): FoldedPlan | null {
+function timelinePlan(timeline: RunTimeline | null): FoldedPlan | null {
   const plan = timeline?.plan;
   if (!plan) return null;
   const timings = timeline.planTimings ?? [];
@@ -228,11 +228,26 @@ export function collectPlanAnswers(
       messageId: message.id,
       number: Math.max(number, 1),
       question,
-      plan: isLive ? livePlan(live.timeline) : fold(message),
+      plan: isLive ? timelinePlan(live.timeline) : fold(message),
       live: isLive,
     });
   }
   return inputs;
+}
+
+/**
+ * The plan of an answer that is still working, for the card under it: the one
+ * its messages (the reply and its wake-ups) updated last. The whole answer is
+ * live, so the step in progress stays so between two of its runs, while its
+ * background tasks work.
+ */
+export function workingPlan(group: Pick<WorkedGroupView, "segments">): PlanAnswer | null {
+  const inputs = group.segments.flatMap((segment): PlanAnswerInput[] =>
+    segment.kind === "member"
+      ? [{ messageId: segment.message.id, number: 1, question: "", plan: timelinePlan(segment.timeline), live: true }]
+      : [],
+  );
+  return buildConversationPlans(inputs).current;
 }
 
 // ------------------------------------------------------

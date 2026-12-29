@@ -22,7 +22,7 @@ import type { PlanSnapshot } from "@/features/inference/agui";
 import type { MessageOut, RunTimeline } from "@/shared/lib/types";
 
 /**
- * The agent's plan (composer button → panel): the `write_todos` checklist per
+ * The agent's plan (the conversation panel's Full plan): the `write_todos` checklist per
  * answer on the branch, and when each step started and finished — read off
  * successive PLAN_SNAPSHOT events, as the agents service emits them: the whole
  * list on every change, stamped with its clock in `updated_at`.

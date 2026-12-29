@@ -69,42 +69,6 @@
   animation: plan-breathe 2.4s ease-in-out infinite;
 }
 
-/* The composer's plan button, while a step is being worked on: a soft glow
-   behind its ring that swells and settles. */
-.plan-glow {
-  position: relative;
-  isolation: isolate;
-}
-
-.plan-glow[data-active="true"]::before {
-  content: "";
-  position: absolute;
-  inset: 3px;
-  z-index: -1;
-  border-radius: 9999px;
-  background: radial-gradient(
-    circle,
-    hsl(var(--subagent-active-glow) / 0.5) 0%,
-    hsl(var(--subagent-active) / 0.18) 55%,
-    transparent 72%
-  );
-  filter: blur(3px);
-  pointer-events: none;
-  animation: plan-pulse 2.4s ease-in-out infinite;
-}
-
-@keyframes plan-pulse {
-  0%,
-  100% {
-    opacity: 0.45;
-    transform: scale(0.82);
-  }
-  50% {
-    opacity: 1;
-    transform: scale(1.12);
-  }
-}
-
 @keyframes plan-breathe {
   0%,
   100% {
@@ -120,12 +84,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .plan-glow[data-active="true"]::before,
   .plan-step-now {
     animation: none;
-  }
-
-  .plan-glow[data-active="true"]::before {
-    opacity: 0.8;
   }
 }

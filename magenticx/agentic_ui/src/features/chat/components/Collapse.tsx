@@ -4,7 +4,7 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 const EASE = [0.22, 1, 0.36, 1] as const;
 
 /**
- * A branch of a composer panel (the agent map's answers and sub-agents, the
+ * A branch of the conversation's window (the agent map's answers and sub-agents, the
  * plan's earlier plans) opening and closing: its height eases open, its
  * content fades. Reduced motion: a fade only.
  */

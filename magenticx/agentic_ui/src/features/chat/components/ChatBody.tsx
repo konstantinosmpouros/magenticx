@@ -17,12 +17,14 @@ import { ChatMessage } from "./ChatMessage";
 import { AiTransitionIndicator } from "./AiTransitionIndicator";
 import { CompactionMarker } from "./message_parts/ConversationMarkers";
 import { ConversationRail } from "./message_parts/ConversationRail";
+import { LivePlan } from "./plan/LivePlan";
 import { TaskNoticeRow } from "./message_parts/TaskNoticeRow";
-import { TaskSidePanel } from "./message_parts/RunSidePanels";
+import { TaskSidePanel } from "./message_parts/TaskSidePanel";
 
 import { findStreamAnchor, spotWithContent, streamScrollTarget } from "@/features/chat/lib/streamScroll";
 import { isMessageNotice } from "@/features/chat/lib/agentTalk";
 import { groupAnswers } from "@/features/chat/lib/answerGroups";
+import { workingPlan } from "@/features/chat/lib/conversationPlans";
 import { useWorkedGroups } from "@/features/chat/hooks/useWorkedGroups";
 import { useMessageDeepLink } from "@/features/chat/hooks/useMessageDeepLink";
 import { useStableHandlers } from "@/shared/hooks/useStableHandlers";
@@ -333,6 +335,12 @@ export default function ChatBody({
     liveTimeline,
     isStreaming: Boolean(isStreaming),
   });
+
+  // The latest answer's plan, only while that answer works.
+  const livePlan = React.useMemo(() => {
+    const group = [...workedGroups.views.values()].find((view) => view.latest);
+    return group && workedGroups.liveMembers.has(group.headId) ? workingPlan(group) : null;
+  }, [workedGroups]);
 
   // The rail lists the user's questions; a wake-up's notice row (plan 41) is
   // not one.
@@ -1221,6 +1229,8 @@ export default function ChatBody({
             })}
 
           <AiTransitionIndicator visible={showAiTransition} />
+
+          <LivePlan plan={livePlan} />
 
           <div ref={messagesEndRef} />
           {/* Streaming breathing-room / top-anchor slack. Height is set imperatively

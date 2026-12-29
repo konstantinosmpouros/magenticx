@@ -274,7 +274,7 @@ type SidebarNavItem = {
 };
 
 /** A top-menu row: constant px-1.5 lead and full width keep its icon pinned. */
-const NAV_ROW = `group/nav relative !flex !h-9 gap-1 items-center !overflow-visible rounded-xl bg-transparent px-1.5 py-0 text-sm text-foreground/90 transition-colors [@media(hover:hover)]:${INTERACTIVE_SURFACE}`;
+const NAV_ROW = `group/nav relative !flex !h-9 gap-1 items-center !overflow-visible rounded-xl bg-transparent px-1.5 py-0 text-[13px] text-foreground/90 transition-colors [@media(hover:hover)]:${INTERACTIVE_SURFACE}`;
 
 // A page entry (Automations, Agents, …) while its page is open: the highlight is the
 // motion span inside it, so the button's own active fill stays off, and the
@@ -1175,7 +1175,7 @@ function ChatSidebar({
                 // A card when the rail is open; the plain icon row when collapsed.
                 // Its 1px border + px-[5px] make the same 6px lead as the px-1.5
                 // rows below, so the icon never moves.
-                "group/nav !flex !h-10 items-center gap-1 rounded-xl border border-border/70 bg-background px-[5px] py-0 text-sm font-medium text-foreground shadow-sm transition-colors [@media(hover:hover)]:hover:bg-[hsl(var(--hover-surface))]",
+                "group/nav !flex !h-10 items-center gap-1 rounded-xl border border-border/70 bg-background px-[5px] py-0 text-[13px] font-medium text-foreground shadow-sm transition-colors [@media(hover:hover)]:hover:bg-[hsl(var(--hover-surface))]",
                 "group-data-[collapsible=icon]:border-transparent group-data-[collapsible=icon]:bg-transparent group-data-[collapsible=icon]:shadow-none",
               )}
               tooltip={t("sidebar.newChat")}

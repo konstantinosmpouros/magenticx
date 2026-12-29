@@ -1125,6 +1125,31 @@ async def test_restart_errors_the_task_and_an_update_reopens_it(env):
     assert outbox[-1]["task_id"] == task_id and outbox[-1]["status"] == "success"
 
 
+async def test_an_approval_is_read_with_the_owners_keys(env, monkeypatch):
+    """Answering an approval builds the agent to read its pause: with the owner's keys, not the request's (none)."""
+    await turn(env, "research danger zone")
+    await settle(env)
+    task = tasks_by_name(env)["researcher"]
+    credentials = importlib.import_module("harness.models.credentials")
+    build, bound = env.runner.build_agent, []
+
+    async def spy(row, run_id):
+        bound.append((run_id.startswith("probe-"), sorted(credentials.current_credentials().providers())))
+        return await build(row, run_id)
+
+    monkeypatch.setattr(env.runner, "build_agent", spy)
+    credentials.bind_credentials(credentials.ProviderCredentials())
+    (interrupt,) = await env.runner.pending_interrupts(task)
+    assert bound == [(True, ["openai"])]
+    # Only for the read: the request goes on without them.
+    assert not credentials.current_credentials().providers()
+
+    await env.runner.resume(task, {interrupt.id: {"decision": "approve"}})
+    await settle(env)
+    assert env.store.tasks[task["task_id"]]["status"] == "success"
+    assert all(providers == ["openai"] for _, providers in bound)
+
+
 async def test_an_approval_pauses_the_task_and_a_resume_finishes_it(env):
     await turn(env, "research danger zone")
     await settle(env)

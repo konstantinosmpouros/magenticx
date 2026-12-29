@@ -71,6 +71,7 @@ function contextValue(tree: AsyncTaskTreeState): BackgroundTasksContextValue {
     openTaskId: null,
     openTask: vi.fn(),
     viewTask: vi.fn(),
+    viewTasks: vi.fn(),
     stopTask: vi.fn(async () => {}),
     resumeTask: vi.fn(async () => {}),
     isDecisionSent: () => false,

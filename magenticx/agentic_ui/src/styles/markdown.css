@@ -190,6 +190,43 @@
   margin-top: 0;
 }
 
+/* On a desktop the conversation is set in 14px, its headings and tables in step;
+   on a phone it keeps the body's 16px (styles above). */
+@media (min-width: 768px) {
+  .chat-markdown {
+    font-size: 0.875rem;
+    line-height: 1.6;
+  }
+
+  .chat-markdown h1 {
+    font-size: 1.25rem;
+  }
+
+  .chat-markdown h2 {
+    font-size: 1rem;
+    line-height: 1.5;
+  }
+
+  .chat-markdown h3 {
+    font-size: 0.9375rem;
+    line-height: 1.5;
+  }
+
+  .chat-markdown h4,
+  .chat-markdown h5,
+  .chat-markdown h6 {
+    font-size: 0.875rem;
+  }
+
+  .chat-markdown [data-streamdown="table-header-cell"] {
+    font-size: 0.75rem;
+  }
+
+  .chat-markdown [data-streamdown="table-cell"] {
+    font-size: 0.8125rem;
+  }
+}
+
 .chat-markdown-footnote-ref {
   display: inline-flex;
   align-items: baseline;

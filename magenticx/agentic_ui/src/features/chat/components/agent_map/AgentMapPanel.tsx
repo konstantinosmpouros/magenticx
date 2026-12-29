@@ -21,10 +21,10 @@ import { useAgentMapView, type AgentMapViewMode } from "@/features/chat/hooks/us
 import { AgentMapTree } from "./AgentMapTree";
 import { AgentMapDetail } from "./AgentMapDetail";
 import { AgentMapViewSwitch } from "./AgentMapViewSwitch";
-import { ComposerPanel } from "../ComposerPanel";
+import { ConversationWindow } from "../ConversationWindow";
 
-// The agent map's panel, in the composer panels' shell (../ComposerPanel):
-// above the composer on a desktop, a bottom sheet on a phone, modal. Two
+// The agent map, in the conversation's window (../ConversationWindow): in the
+// middle of the page on a desktop, a bottom sheet on a phone, modal. Two
 // views slide sideways between each other — the map, and one sub-agent's
 // detail — with Esc and Back stepping out of the detail first. The map is the
 // tree or the flow graph (the header's switch, remembered per browser); the
@@ -91,8 +91,6 @@ type AgentMapPanelProps = {
   onOpenChange: (open: boolean) => void;
   map: AgentMap;
   agentName: string;
-  /** The button the panel opens from; the panel sits above its composer. */
-  anchorRef: React.RefObject<HTMLElement>;
 };
 
 export function AgentMapPanel({
@@ -100,7 +98,6 @@ export function AgentMapPanel({
   onOpenChange,
   map,
   agentName,
-  anchorRef,
 }: AgentMapPanelProps) {
   const reduceMotion = useReducedMotion() ?? false;
   const [view, setView] = React.useState<View>({ kind: "tree" });
@@ -223,10 +220,9 @@ export function AgentMapPanel({
   const showFlow = mode === "flow" && map.answers.length > 0;
 
   return (
-    <ComposerPanel
+    <ConversationWindow
       open={open}
       onOpenChange={onOpenChange}
-      anchorRef={anchorRef}
       // Nothing to map: a calm, shorter card.
       compact={!map.answers.length}
       contentRef={contentRef}
@@ -266,14 +262,17 @@ export function AgentMapPanel({
               motion={viewMotion}
               onEntered={focusView}
             >
-              <AgentMapDetail
-                node={entry.node}
-                answer={entry.answer}
-                ancestors={entry.ancestors}
-                agentName={agentName}
-                onOpenNode={openNode}
-                now={now}
-              />
+              {/* An agent's conversation reads at the width of the chat's own. */}
+              <div className="mx-auto max-w-3xl">
+                <AgentMapDetail
+                  node={entry.node}
+                  answer={entry.answer}
+                  ancestors={entry.ancestors}
+                  agentName={agentName}
+                  onOpenNode={openNode}
+                  now={now}
+                />
+              </div>
             </ScrollView>
           ) : showFlow ? (
             <ScrollView
@@ -329,7 +328,7 @@ export function AgentMapPanel({
           )}
         </AnimatePresence>
       </div>
-    </ComposerPanel>
+    </ConversationWindow>
   );
 }
 

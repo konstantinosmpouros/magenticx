@@ -51,8 +51,7 @@ type AgentRunTimelineProps = {
 // collapsible Thinking blocks (thoughts + tool executions + inline HITL
 // approvals, ending in the Done sentinel once the run is terminal),
 // alternating with markdown content blocks. Sub-agent cards render inline,
-// while the run streams and after it settles, with their status; the
-// action-bar side panel lists them again.
+// while the run streams and after it settles, with their status.
 //
 // While an answer works, its steps render flat, in view, with no row. Once it
 // is done it opens with its "Worked for 1m 12s" row (WorkedRow), collapsed:
@@ -185,7 +184,7 @@ export function AgentRunTimeline({
           pause={1.4}
           color="hsl(var(--muted-foreground))"
           shimmeringColor="#2b2d36"
-          className="text-sm md:text-[15px] font-medium"
+          className="text-sm font-medium"
         />
       </div>
     );

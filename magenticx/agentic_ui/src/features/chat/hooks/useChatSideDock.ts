@@ -4,6 +4,9 @@ import { useTranslation } from "react-i18next";
 import type { CanvasDockAside } from "@/features/canvas/components/CanvasDock";
 import { keepInView, readingAnchor } from "@/features/chat/lib/keepInView";
 
+/** The conversation's own panel (`ConversationPanel`) among the panels the slot can hold. */
+const CONVERSATION_PANEL_ID = "conversation";
+
 /** The chat column `CanvasDock` lays out (its reading place is held across a change). */
 function chatColumn(): HTMLElement | null {
   return document.querySelector<HTMLElement>("[data-chat-column]");
@@ -51,6 +54,13 @@ export function useChatSideDock({
       keepInView(readingAnchor(chatColumn()), () => setOpenId((current) => (current === id ? null : current))),
     [],
   );
+  const panelOpen = openId === CONVERSATION_PANEL_ID;
+  /** The header's button: opens the conversation's panel, or closes it. */
+  const togglePanel = useCallback(
+    () =>
+      panelOpen ? onClose(CONVERSATION_PANEL_ID) : onOpen(CONVERSATION_PANEL_ID, readingAnchor(chatColumn())),
+    [panelOpen, onClose, onOpen],
+  );
   const aside = useMemo<CanvasDockAside>(
     () => ({ openId, label: t("sideDock.label"), onOpen, onClose }),
     [openId, t, onOpen, onClose],
@@ -61,5 +71,5 @@ export function useChatSideDock({
   /** Closes the canvas, keeping the line being read in place as the chat widens. */
   const closeCanvasInPlace = useCallback(() => keepInView(readingAnchor(chatColumn()), closeCanvas), [closeCanvas]);
 
-  return { aside, yieldToCanvas, closeCanvasInPlace };
+  return { aside, panelOpen, togglePanel, yieldToCanvas, closeCanvasInPlace };
 }

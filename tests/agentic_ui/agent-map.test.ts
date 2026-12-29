@@ -18,7 +18,7 @@ import {
 import type { MessageOut, RunTimeline, SubagentBlock } from "@/shared/lib/types";
 
 /**
- * The agent map's tree (composer button → panel): answers on the branch that
+ * The agent map's tree (the conversation panel's Agent flow): answers on the branch that
  * used sub-agents, their sub-agents, and the sub-agents those delegated to —
  * nested by LangGraph namespace, as the agents service emits them: a nested
  * sub-agent's events arrive as top-level SUBAGENT_EVENTs whose namespace

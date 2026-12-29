@@ -114,7 +114,7 @@ export function MessageContent({
           autoFocus
           aria-label={t("editMessage")}
           // field-sizing grows the box with its text, up to half the screen.
-          className="w-full min-h-[2.5rem] max-h-[50vh] resize-none overflow-y-auto bg-transparent px-1 py-0.5 text-base leading-relaxed text-inherit [field-sizing:content] border-none shadow-none focus-visible:ring-0 focus-visible:ring-offset-0 focus-visible:border-none focus-visible:outline-none"
+          className="w-full min-h-[2.5rem] max-h-[50vh] resize-none overflow-y-auto bg-transparent px-1 py-0.5 text-base leading-relaxed md:text-sm text-inherit [field-sizing:content] border-none shadow-none focus-visible:ring-0 focus-visible:ring-offset-0 focus-visible:border-none focus-visible:outline-none"
         />
       </motion.div>
     );

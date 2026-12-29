@@ -636,8 +636,6 @@
     "answerAria": "Pergunta {{number}}: {{question}}, {{subagents}}",
     "untitled": "sem título",
     "title": "Mapa de agentes",
-    "buttonAria": "Mapa de agentes, {{subagents}}",
-    "buttonAriaWorking": "Mapa de agentes, {{subagents}}, {{working}} trabalhando",
     "mainAgent": "Agente principal · {{subagents}}",
     "mainAgentIn": "Agente principal · {{subagents}} em {{answers}}",
     "working": " · {{count}} trabalhando",
@@ -1071,10 +1069,6 @@
     "fork": "Ramificar conversa",
     "sources": "Fontes",
     "report": "Denunciar",
-    "openPlan": "Abrir plano do agente",
-    "plan": "Plano",
-    "openSubagents": "Abrir atividade dos subagentes ({{count}} delegadas)",
-    "subagents": "Subagentes",
     "edit": "Editar mensagem",
     "editShort": "Editar"
   },
@@ -1232,14 +1226,7 @@
     "modelTime": "Tempo do modelo"
   },
   "runPanels": {
-    "plan": "Plano",
-    "noSteps": "Nenhuma etapa",
     "subagents": "Subagentes",
-    "delegated_one": "{{count}} tarefa delegada nesta execução",
-    "delegated_many": "{{count}} tarefas delegadas nesta execução",
-    "delegated_other": "{{count}} tarefas delegadas nesta execução",
-    "nested": " — {{count}} por outros subagentes",
-    "noActivity": "Nenhuma atividade de subagentes nesta execução.",
     "taskPath": "Caminho da tarefa",
     "loadingActivity": "Carregando a atividade da tarefa"
   },
@@ -1390,7 +1377,6 @@
   },
   "planUi": {
     "plan": "Plano",
-    "planWith": "Plano · {{progress}}",
     "now": "agora",
     "notFinished": "Não concluído",
     "earlierPlans": "Planos anteriores",
@@ -1650,6 +1636,65 @@
       "unarchive_one": "Trazer {{count}} conversa de volta do arquivo",
       "unarchive_many": "Trazer {{count}} conversas de volta do arquivo",
       "unarchive_other": "Trazer {{count}} conversas de volta do arquivo"
+    }
+  },
+  "panel": {
+    "button": "Painel lateral",
+    "title": "Esta conversa",
+    "tabs": "Abas abertas",
+    "openTab": "Abrir outra aba",
+    "closeTab": "Fechar {{name}}",
+    "tab": {
+      "agents": "Agentes",
+      "tasks": "Tarefas em segundo plano",
+      "browser": "Navegador",
+      "plan": "Plano",
+      "files": "Arquivos",
+      "used": "Usados aqui"
+    },
+    "runningCount_one": "{{count}} em execução",
+    "runningCount_many": "{{count}} em execução",
+    "runningCount_other": "{{count}} em execução",
+    "planCount": "{{completed}} de {{total}}",
+    "agents_one": "{{count}} agente",
+    "agents_many": "{{count}} agentes",
+    "agents_other": "{{count}} agentes",
+    "agentFlow": "Fluxo dos agentes",
+    "fullPlan": "Plano completo",
+    "running": "Em execução",
+    "finished": "Concluídos",
+    "outputs": "Resultados",
+    "yourFiles": "Seus arquivos",
+    "openFile": "Abrir {{name}}",
+    "web": "Pesquisa na web",
+    "showAll": "Mostrar todos os {{total}}",
+    "connectors": "Conectores",
+    "memory": "Memória",
+    "times_one": "{{count}} vez",
+    "times_many": "{{count}} vezes",
+    "times_other": "{{count}} vezes",
+    "empty": {
+      "agents": {
+        "title": "Nenhum agente ainda",
+        "text": "Quando o agente passar trabalho a outros, eles aparecerão aqui."
+      },
+      "tasks": {
+        "title": "Nenhuma tarefa em segundo plano",
+        "text": "Os comandos que rodam sozinhos aparecerão aqui."
+      },
+      "browser": {
+        "title": "Nenhum navegador aberto",
+        "text": "Quando o agente abrir uma página, você a verá aqui."
+      },
+      "plan": "Quando o agente dividir o trabalho em etapas, elas aparecerão aqui.",
+      "files": {
+        "title": "Nenhum arquivo ainda",
+        "text": "O que o agente cria e o que você anexa aparecerá aqui."
+      },
+      "used": {
+        "title": "Nada usado ainda",
+        "text": "Os sites, conectores e a memória que o agente usar aparecerão aqui."
+      }
     }
   }
 }

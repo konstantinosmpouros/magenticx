@@ -17,7 +17,7 @@ import type {
   TimelineTerminalStatus,
 } from "@/shared/lib/types";
 
-// The agent map (composer button → panel): every sub-agent the conversation's
+// The agent map (the conversation panel's Agent flow): every sub-agent the conversation's
 // main agent delegated to, on the branch the user sees, as a tree.
 //
 //   Main agent
@@ -89,6 +89,9 @@ export const answerItemId = (answer: Pick<AgentMapAnswer, "id">) => `answer:${an
 const EMPTY_AGENT_MAP: AgentMap = { answers: [], subagentCount: 0, runningCount: 0 };
 
 const SETTLED = new Set<SubagentRunStatus>(["done", "failed", "cancelled"]);
+
+/** Whether a sub-agent has ended, however it did. */
+export const isAgentSettled = (status: SubagentRunStatus): boolean => SETTLED.has(status);
 
 const oneLine = (text: string | undefined): string => (text ?? "").replace(/\s+/g, " ").trim();
 

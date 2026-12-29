@@ -27,6 +27,8 @@ from harness.async_tasks.payloads import jsonable, result_messages
 from harness.async_tasks.run_state import RUN_FAILED, DefinitionUnavailable, PendingRun
 from harness.async_tasks.specs import UnknownTaskNode
 from harness.async_tasks.store import SETTLED_STATUSES, now
+from harness.models.credentials import credentials_bound
+from harness.models.errors import ProviderKeyMissing
 
 logger = get_logger(__name__)
 
@@ -166,17 +168,23 @@ class TaskSettlementMixin:
         }
 
     async def pending_interrupts(self, task: Mapping[str, Any]) -> list[Any]:
-        """What a waiting task is paused on, read from its durable checkpoint."""
-        agent = await self.build_agent(task, f"probe-{uuid.uuid4()}")
-        await agent.ensure_built()
-        snapshot = await agent.compiled.aget_state(agent.run_config)
+        """What a waiting task is paused on, read from its durable checkpoint.
+
+        Reading it builds the agent, and building it needs its models' keys:
+        the owner's, as for a run. The request that asks (an approval, a
+        look at the task) carries none.
+        """
+        with credentials_bound(await self._provider_credentials(task)):
+            agent = await self.build_agent(task, f"probe-{uuid.uuid4()}")
+            await agent.ensure_built()
+            snapshot = await agent.compiled.aget_state(agent.run_config)
         return list(snapshot.interrupts or [])
 
     async def interrupts_view(self, task: Mapping[str, Any]) -> dict[str, list[dict[str, Any]]]:
         """``Thread.interrupts`` of a waiting task: ``{task_id: [{id, value}]}``."""
         try:
             pending = await self.pending_interrupts(task)
-        except (DefinitionUnavailable, UnknownTaskNode, ValueError) as exc:
+        except (DefinitionUnavailable, UnknownTaskNode, ProviderKeyMissing, ValueError) as exc:
             logger.warning("async_task_interrupts_unreadable", "Could not read a waiting task's interrupts",
                            task_id=task["task_id"], error_type=type(exc).__name__)
             return {}

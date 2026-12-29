@@ -615,8 +615,6 @@
     "answerAria": "Question {{number}}: {{question}}, {{subagents}}",
     "untitled": "untitled",
     "title": "Agent map",
-    "buttonAria": "Agent map, {{subagents}}",
-    "buttonAriaWorking": "Agent map, {{subagents}}, {{working}} working",
     "mainAgent": "Main agent · {{subagents}}",
     "mainAgentIn": "Main agent · {{subagents}} in {{answers}}",
     "working": " · {{count}} working",
@@ -1037,10 +1035,6 @@
     "fork": "Fork conversation",
     "sources": "Sources",
     "report": "Report",
-    "openPlan": "Open agent plan",
-    "plan": "Plan",
-    "openSubagents": "Open sub-agent activity ({{count}} delegated)",
-    "subagents": "Sub-agents",
     "edit": "Edit message",
     "editShort": "Edit"
   },
@@ -1192,13 +1186,7 @@
     "modelTime": "Model time"
   },
   "runPanels": {
-    "plan": "Plan",
-    "noSteps": "No steps",
     "subagents": "Sub-agents",
-    "delegated_one": "{{count}} delegated task in this run",
-    "delegated_other": "{{count}} delegated tasks in this run",
-    "nested": " — {{count}} by other sub-agents",
-    "noActivity": "No sub-agent activity in this run.",
     "taskPath": "Task path",
     "loadingActivity": "Loading the task's activity"
   },
@@ -1344,7 +1332,6 @@
   },
   "planUi": {
     "plan": "Plan",
-    "planWith": "Plan · {{progress}}",
     "now": "now",
     "notFinished": "Not finished",
     "earlierPlans": "Earlier plans",
@@ -1580,6 +1567,62 @@
       "archive_other": "Archive {{count}} conversations",
       "unarchive_one": "Bring {{count}} conversation back from the archive",
       "unarchive_other": "Bring {{count}} conversations back from the archive"
+    }
+  },
+  "panel": {
+    "button": "Side panel",
+    "title": "This conversation",
+    "tabs": "Open tabs",
+    "openTab": "Open another tab",
+    "closeTab": "Close {{name}}",
+    "tab": {
+      "agents": "Agents",
+      "tasks": "Background tasks",
+      "browser": "Browser",
+      "plan": "Plan",
+      "files": "Files",
+      "used": "Used here"
+    },
+    "runningCount_one": "{{count}} running",
+    "runningCount_other": "{{count}} running",
+    "planCount": "{{completed}} of {{total}}",
+    "agents_one": "{{count}} agent",
+    "agents_other": "{{count}} agents",
+    "agentFlow": "Agent flow",
+    "fullPlan": "Full plan",
+    "running": "Running",
+    "finished": "Finished",
+    "outputs": "Outputs",
+    "yourFiles": "Your files",
+    "openFile": "Open {{name}}",
+    "web": "Web search",
+    "showAll": "Show all {{total}}",
+    "connectors": "Connectors",
+    "memory": "Memory",
+    "times_one": "{{count}} time",
+    "times_other": "{{count}} times",
+    "empty": {
+      "agents": {
+        "title": "No agents yet",
+        "text": "When the agent hands work to others, they will show here."
+      },
+      "tasks": {
+        "title": "No background tasks",
+        "text": "Commands that run on their own will show here."
+      },
+      "browser": {
+        "title": "No browser open",
+        "text": "When the agent opens a page, you will see it here."
+      },
+      "plan": "When the agent breaks the work into steps, they will show here.",
+      "files": {
+        "title": "No files yet",
+        "text": "What the agent makes and what you attach will show here."
+      },
+      "used": {
+        "title": "Nothing used yet",
+        "text": "The sites, connectors and memory the agent uses will show here."
+      }
     }
   }
 }

@@ -10,13 +10,13 @@ import {
   type ConversationPlans,
   type PlanAnswer,
 } from "@/features/chat/lib/conversationPlans";
-import { ComposerPanel } from "../ComposerPanel";
+import { ConversationWindow } from "../ConversationWindow";
 import { Collapse } from "../Collapse";
 import { PlanChecklist } from "./PlanChecklist";
 import { ProgressRing } from "@/shared/ui/progress-ring";
 
-// The plan's panel, in the composer panels' shell (../ComposerPanel) beside
-// the agent map's: above the composer on a desktop, a bottom sheet on a
+// The plan's panel, in the conversation's window (../ConversationWindow) like
+// the agent map: in the middle of the page on a desktop, a bottom sheet on a
 // phone, modal. The latest plan leads, open; the plans of earlier answers
 // follow, newest first, each folded to its question and its count. Which
 // earlier plans are open is kept while the panel is closed.
@@ -26,13 +26,9 @@ type PlanPanelProps = {
   onOpenChange: (open: boolean) => void;
   plans: ConversationPlans;
   agentName: string;
-  /** The button the panel opens from; the panel sits above its composer. */
-  anchorRef: React.RefObject<HTMLElement>;
-  /** For the button's `aria-controls`. */
-  id?: string;
 };
 
-export function PlanPanel({ open, onOpenChange, plans, agentName, anchorRef, id }: PlanPanelProps) {
+export function PlanPanel({ open, onOpenChange, plans, agentName }: PlanPanelProps) {
   const { t } = useTranslation("chat");
   const contentRef = React.useRef<HTMLDivElement>(null);
   // Earlier plans start folded; the latest starts open. Toggled ids flip that.
@@ -53,11 +49,9 @@ export function PlanPanel({ open, onOpenChange, plans, agentName, anchorRef, id 
   }, []);
 
   return (
-    <ComposerPanel
+    <ConversationWindow
       open={open}
       onOpenChange={onOpenChange}
-      anchorRef={anchorRef}
-      id={id}
       compact={!current}
       contentRef={contentRef}
       onOpenAutoFocus={(event) => {
@@ -77,7 +71,8 @@ export function PlanPanel({ open, onOpenChange, plans, agentName, anchorRef, id 
         className="scrollbar-muted relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-5 pt-1 focus:outline-none sm:px-5"
       >
         {current ? (
-          <>
+          // The width of the chat's column: a step and its time stay close enough to read across.
+          <div className="mx-auto max-w-3xl">
             <PlanSection
               answer={current}
               open={!toggled.has(current.id)}
@@ -98,12 +93,12 @@ export function PlanPanel({ open, onOpenChange, plans, agentName, anchorRef, id 
                 ))}
               </div>
             ) : null}
-          </>
+          </div>
         ) : (
           <EmptyState agentName={agentName} />
         )}
       </div>
-    </ComposerPanel>
+    </ConversationWindow>
   );
 }
 

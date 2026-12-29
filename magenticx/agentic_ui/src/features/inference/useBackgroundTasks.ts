@@ -74,6 +74,8 @@ export type BackgroundTasks = {
    * detail view reads the same node timeline the drill-down does.
    */
   viewTask: (taskId: string | null) => void;
+  /** The same for several tasks at once: what the conversation used reads every agent's work. */
+  viewTasks: (taskIds: readonly string[]) => void;
   /** Stop a task and its subtree: "Stopping…" at once, the frames confirm it. */
   stopTask: (taskId: string) => Promise<void>;
   /** The user's decision on a waiting task's approval. */
@@ -106,7 +108,7 @@ export function useBackgroundTasks({
   // useInferenceRuns).
   const treeRef = useRef(tree);
   const [openTaskId, setOpenTaskId] = useState<string | null>(null);
-  const [viewedTaskId, setViewedTaskId] = useState<string | null>(null);
+  const [viewedTaskIds, setViewedTaskIds] = useState<readonly string[]>([]);
   const [queuedMessages, setQueuedMessages] = useState<QueuedMessage[]>([]);
   const queuedRef = useRef<QueuedMessage[]>([]);
   const [sentDecisions, setSentDecisions] = useState<ReadonlySet<string>>(() => new Set());
@@ -219,7 +221,7 @@ export function useBackgroundTasks({
   const watchedKey = useMemo(() => {
     const ids = new Set<string>();
     if (openTaskId && tree.tasks[openTaskId]) ids.add(openTaskId);
-    if (viewedTaskId && tree.tasks[viewedTaskId]) ids.add(viewedTaskId);
+    for (const id of viewedTaskIds) if (tree.tasks[id]) ids.add(id);
     for (const task of Object.values(tree.tasks)) {
       if (task.status === "waiting") ids.add(task.taskId);
     }
@@ -227,7 +229,7 @@ export function useBackgroundTasks({
       .sort()
       .map((id) => `${id}:${isTaskSettled(tree.tasks[id].status) ? "settled" : "live"}`)
       .join("|");
-  }, [openTaskId, tree.tasks, viewedTaskId]);
+  }, [openTaskId, tree.tasks, viewedTaskIds]);
 
   const nodeControllersRef = useRef<Map<string, AbortController>>(new Map());
   // Each watched node's state ("settled" / "live") when its socket was opened.
@@ -322,6 +324,8 @@ export function useBackgroundTasks({
     [toast, update, userId],
   );
 
+  const viewTask = useCallback((taskId: string | null) => setViewedTaskIds(taskId ? [taskId] : []), []);
+
   const isDecisionSent = useCallback(
     (interruptId: string) => sentDecisions.has(interruptId),
     [sentDecisions],
@@ -357,7 +361,8 @@ export function useBackgroundTasks({
     tree,
     openTaskId,
     openTask: setOpenTaskId,
-    viewTask: setViewedTaskId,
+    viewTask,
+    viewTasks: setViewedTaskIds,
     stopTask,
     resumeTask,
     isDecisionSent,

@@ -17,8 +17,7 @@ import { RecapCard } from "@/features/chat/components/RecapCard";
 import { useRecap } from "@/features/chat/hooks/useRecap";
 import { AskUserTakeover } from "@/features/chat/components/AskUserTakeover";
 import { isAskUserInterrupt, useBackgroundTasksContext, waitingTasks } from "@/features/inference";
-import { AgentMapButton } from "@/features/chat/components/agent_map/AgentMapButton";
-import { PlanButton } from "@/features/chat/components/plan/PlanButton";
+import { ConversationPanel } from "@/features/chat/components/conversation_panel/ConversationPanel";
 import { RunSettingsPicker } from "@/features/chat/components/RunSettingsPicker";
 import { createCommandActions } from "@/features/chat/handlers/commandActions";
 import { Loader } from "@/shared/ui/shadcn-io/loader";
@@ -140,6 +139,7 @@ export default function ChatView() {
     conversationContext,
     conversationStats,
     conversationCompaction,
+    activeMessages,
     agentMap,
     agentMapAgentName,
     conversationPlans,
@@ -305,6 +305,14 @@ export default function ChatView() {
     documentPaths: presentedPaths,
   });
   const { openFilePreview } = attachmentPreview;
+  // The conversation's side panel, for a conversation that is stored and loaded.
+  const panelReady = Boolean(canvasConversationId) && currentConversation?.id === canvasConversationId;
+  const panelOpen = panelReady && sideDock.panelOpen;
+  const { handleFileDownload, handleFileLoad } = composer;
+  const panelFiles = useMemo(
+    () => ({ onPreview: openFilePreview, onDownload: handleFileDownload, onLoad: handleFileLoad }),
+    [openFilePreview, handleFileDownload, handleFileLoad],
+  );
   // The run writing the open document right now (plan 44 v2): its own
   // edit_file / write_file call on that path, from the live timeline. Kept
   // as a string so the canvas re-renders only when it changes, not per token.
@@ -409,7 +417,23 @@ export default function ChatView() {
           canShareConversation={canShareFullConversation}
           onNewChat={handleNewChat}
           isStreaming={isCurrentConversationBusy}
+          panelOpen={panelOpen}
+          onTogglePanel={panelReady ? sideDock.togglePanel : undefined}
         />
+        {panelReady ? (
+          <ConversationPanel
+            key={canvasConversationId}
+            open={panelOpen}
+            onClose={sideDock.togglePanel}
+            agentMap={agentMap}
+            plans={conversationPlans}
+            agentName={agentMapAgentName}
+            messages={activeMessages}
+            liveMessageId={activeConversationRun?.assistantMessageId ?? null}
+            liveTimeline={liveTimeline}
+            fileActions={panelFiles}
+          />
+        ) : null}
 
         {/* Region below the header — the flex column for the body + composer, and
           the area the empty-state lift is measured against (useChatEffects).
@@ -533,20 +557,6 @@ export default function ChatView() {
                     />
                   </>
                 }
-              />
-            }
-            agentMapControl={
-              <AgentMapButton
-                map={agentMap}
-                agentName={agentMapAgentName}
-                visible={!composer.isMessagesEmpty}
-              />
-            }
-            planControl={
-              <PlanButton
-                plans={conversationPlans}
-                agentName={agentMapAgentName}
-                visible={!composer.isMessagesEmpty}
               />
             }
             handlePaste={composer.handlePaste}

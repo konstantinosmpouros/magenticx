@@ -510,20 +510,9 @@ describe("view switch", () => {
 });
 
 function PanelHarness({ map }: { map: AgentMap }) {
-  // The button the panel opens from (it places the panel above its composer).
-  const anchorRef: { current: HTMLButtonElement | null } = { current: null };
   return (
     <TooltipProvider>
-      <button ref={(element) => (anchorRef.current = element)} type="button">
-        anchor
-      </button>
-      <AgentMapPanel
-        open
-        onOpenChange={() => {}}
-        map={map}
-        agentName="Atlas"
-        anchorRef={anchorRef}
-      />
+      <AgentMapPanel open onOpenChange={() => {}} map={map} agentName="Atlas" />
     </TooltipProvider>
   );
 }

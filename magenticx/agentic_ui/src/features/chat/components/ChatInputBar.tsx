@@ -95,10 +95,6 @@ export type ChatInputBarProps = {
   slash?: SlashComposer | null;
   /** The row under the card (ComposerFooter): the agent, the approval mode, the context. Not in voice mode. */
   footer?: React.ReactNode;
-  /** The agent-map button, placed right of the attach button. */
-  agentMapControl?: React.ReactNode;
-  /** The plan button, placed right of the agent-map button. */
-  planControl?: React.ReactNode;
   /** Shift+Tab in the draft: the next approval mode. */
   onCycleApprovalMode?: () => void;
   currentMessage: string;
@@ -201,8 +197,6 @@ export function ChatInputBar(props: ChatInputBarProps) {
     isStreaming = false,
     slash = null,
     footer = null,
-    agentMapControl = null,
-    planControl = null,
     onCycleApprovalMode,
     currentMessage,
     setCurrentMessage,
@@ -987,7 +981,7 @@ export function ChatInputBar(props: ChatInputBarProps) {
                                 setCurrentMessage("");
                               }
                             }}
-                            className="max-h-24 min-h-[44px] w-full resize-none overflow-y-auto border-0 bg-transparent px-3 py-3 text-base text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-0 focus-visible:ring-0 focus-visible:ring-offset-0"
+                            className="max-h-24 min-h-[44px] w-full resize-none overflow-y-auto border-0 bg-transparent px-3 py-3 text-base text-foreground md:text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-0 focus-visible:ring-0 focus-visible:ring-offset-0"
                             rows={1}
                           />
                         </div>
@@ -1236,7 +1230,7 @@ export function ChatInputBar(props: ChatInputBarProps) {
                           <span
                             aria-hidden
                             data-testid="composer-placeholder"
-                            className={`pointer-events-none absolute inset-x-0 top-0 truncate py-3 text-base text-muted-foreground ${draftPadding}`}
+                            className={`pointer-events-none absolute inset-x-0 top-0 truncate py-3 text-base text-muted-foreground md:text-sm ${draftPadding}`}
                           >
                             {messagePlaceholder}
                           </span>
@@ -1247,7 +1241,7 @@ export function ChatInputBar(props: ChatInputBarProps) {
                             text={currentMessage}
                             found={draftCommand}
                             scrollbarWidth={draftScrollbarWidth}
-                            className={`py-3 text-base text-foreground ${draftPadding}`}
+                            className={`py-3 text-base text-foreground md:text-sm ${draftPadding}`}
                           />
                         ) : null}
                         {dictationStatus === "idle" ? (
@@ -1320,7 +1314,7 @@ export function ChatInputBar(props: ChatInputBarProps) {
                                 submitDraft();
                               }
                             }}
-                            className={`relative bg-transparent border-0 focus:ring-0 focus-visible:ring-0 focus-visible:ring-offset-0 focus:outline-none min-h-[48px] text-base py-3 resize-none overflow-y-auto placeholder:text-muted-foreground w-full ${draftPadding} ${
+                            className={`relative bg-transparent border-0 focus:ring-0 focus-visible:ring-0 focus-visible:ring-offset-0 focus:outline-none min-h-[48px] text-base py-3 md:text-sm resize-none overflow-y-auto placeholder:text-muted-foreground w-full ${draftPadding} ${
                               // An empty bar's placeholder is drawn by the line below (one line,
                               // ending in "…"); the textarea's own stays for assistive tech.
                               currentMessage ? "" : "overflow-hidden whitespace-nowrap placeholder:text-transparent"
@@ -1368,8 +1362,6 @@ export function ChatInputBar(props: ChatInputBarProps) {
                             mode={agentMode}
                             onExited={() => textareaRef.current?.focus()}
                           />
-                          {agentMapControl}
-                          {planControl}
                         </div>
 
                         {dictationStatus === "idle" ? (

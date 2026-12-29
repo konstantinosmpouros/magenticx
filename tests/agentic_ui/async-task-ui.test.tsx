@@ -24,7 +24,7 @@ vi.mock("@/shared/lib/api", async (importOriginal) => ({
 
 import { ComposerTaskNotices } from "@/features/chat/components/ComposerTaskNotices";
 import { TaskNoticeRow } from "@/features/chat/components/message_parts/TaskNoticeRow";
-import { TaskSidePanel } from "@/features/chat/components/message_parts/RunSidePanels";
+import { TaskSidePanel } from "@/features/chat/components/message_parts/TaskSidePanel";
 import { TaskTreeCards } from "@/features/chat/components/message_parts/TaskTreeCards";
 import { TimelineSequence } from "@/features/chat/components/message_parts/TimelineSequence";
 import {
@@ -81,6 +81,7 @@ function contextValue(
     openTaskId: null,
     openTask: vi.fn(),
     viewTask: vi.fn(),
+    viewTasks: vi.fn(),
     stopTask: vi.fn(async () => {}),
     resumeTask: vi.fn(async () => {}),
     isDecisionSent: () => false,

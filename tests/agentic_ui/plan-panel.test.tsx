@@ -1,13 +1,12 @@
 // @vitest-environment happy-dom
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { PlanButton } from "@/features/chat/components/plan/PlanButton";
+import { PlanPanel } from "@/features/chat/components/plan/PlanPanel";
 import {
-  EMPTY_PLANS,
   buildConversationPlans,
   collectPlanAnswers,
   type ConversationPlans,
@@ -17,10 +16,9 @@ import type { MessageOut } from "@/shared/lib/types";
 import { TooltipProvider } from "@/shared/ui/tooltip";
 
 /**
- * The plan in the composer: a button right of the agent map's that shows the
- * latest plan's progress, and the panel it opens — the latest plan as a
- * checklist (statuses in each step's name), earlier answers' plans folded
- * below. It replaced the plan tab that sat on top of the composer.
+ * The full plan, opened from the conversation panel's Plan tab: the latest plan
+ * as a checklist (statuses in each step's name), earlier answers' plans folded
+ * below.
  */
 
 type Event = Record<string, unknown>;
@@ -81,51 +79,21 @@ const twoPlans = (): ConversationPlans => {
   return buildConversationPlans(collectPlanAnswers(messages, { messageId: "a2", timeline: live }));
 };
 
-const renderButton = (plans: ConversationPlans, visible = true) =>
+const renderPanel = (plans: ConversationPlans) => {
+  const onOpenChange = vi.fn();
   render(
     <TooltipProvider>
-      <PlanButton plans={plans} agentName="Atlas" visible={visible} />
+      <PlanPanel open onOpenChange={onOpenChange} plans={plans} agentName="Atlas" />
     </TooltipProvider>,
   );
-
-describe("plan button", () => {
-  it("is not there without a plan, nor on an empty conversation", () => {
-    renderButton(EMPTY_PLANS);
-    expect(screen.queryByRole("button", { name: /^Plan/ })).toBeNull();
-
-    renderButton(twoPlans(), false);
-    expect(screen.queryByRole("button", { name: /^Plan/ })).toBeNull();
-  });
-
-  it("says the latest plan's progress and glows while a step is under way", () => {
-    renderButton(twoPlans());
-    const button = screen.getByRole("button", { name: "Plan · 1 of 3 done" });
-
-    expect(button).toHaveAttribute("aria-expanded", "false");
-    expect(button).toHaveAttribute("aria-haspopup", "dialog");
-    expect(button).toHaveAttribute("data-active", "true");
-  });
-
-  it("says Done once every step is, and rests", () => {
-    const plans = twoPlans();
-    const settled: ConversationPlans = { answers: [plans.answers[0]], current: plans.answers[0] };
-    renderButton(settled);
-    const button = screen.getByRole("button", { name: "Plan · Done · 2 steps" });
-
-    expect(button).toHaveAttribute("data-active", "false");
-  });
-});
+  return onOpenChange;
+};
 
 describe("plan panel", () => {
   it("opens the latest plan as an ordered checklist, statuses and times in each step's name", async () => {
-    const user = userEvent.setup();
-    renderButton(twoPlans());
-    const button = screen.getByRole("button", { name: /^Plan · / });
-    await user.click(button);
+    renderPanel(twoPlans());
 
     const dialog = await screen.findByRole("dialog", { name: "Plan" });
-    expect(button).toHaveAttribute("aria-expanded", "true");
-    expect(button.getAttribute("aria-controls")).toBe(dialog.id);
     expect(dialog).toHaveTextContent("Atlas · 1 of 3 done");
 
     const list = within(dialog).getByRole("list", { name: "Plan for question 2" });
@@ -143,8 +111,7 @@ describe("plan panel", () => {
 
   it("folds earlier answers' plans below, each opening to its own checklist", async () => {
     const user = userEvent.setup();
-    renderButton(twoPlans());
-    await user.click(screen.getByRole("button", { name: /^Plan · / }));
+    renderPanel(twoPlans());
     const dialog = await screen.findByRole("dialog", { name: "Plan" });
 
     const current = within(dialog).getByRole("button", { name: /Q2.*Compare the three vendors/ });
@@ -168,17 +135,12 @@ describe("plan panel", () => {
 
   it("closes on Escape and on its close button", async () => {
     const user = userEvent.setup();
-    renderButton(twoPlans());
-    const button = screen.getByRole("button", { name: /^Plan · / });
+    const onOpenChange = renderPanel(twoPlans());
 
-    await user.click(button);
     await screen.findByRole("dialog", { name: "Plan" });
     await user.keyboard("{Escape}");
-    expect(button).toHaveAttribute("aria-expanded", "false");
-
-    await user.click(button);
-    await user.click(await screen.findByRole("button", { name: "Close plan" }));
-    expect(button).toHaveAttribute("aria-expanded", "false");
+    await user.click(screen.getByRole("button", { name: "Close plan" }));
+    expect(onOpenChange.mock.calls).toEqual([[false], [false]]);
   });
 });
 
@@ -193,6 +155,7 @@ describe("the old composer plan tab", () => {
     expect(read("features/chat/components/ChatInputBar.tsx")).not.toMatch(/topAccessory/);
     const chatView = read("pages/ChatView.tsx");
     expect(chatView).not.toMatch(/PlanCard|showPlanningCard|isPlanExpanded/);
-    expect(chatView).toMatch(/planControl=\{\s*<PlanButton/);
+    // Nor in its controls: the plan and the agent map open from the side panel.
+    expect(chatView).not.toMatch(/planControl|agentMapControl/);
   });
 });

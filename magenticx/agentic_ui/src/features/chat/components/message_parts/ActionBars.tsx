@@ -1,11 +1,9 @@
 ﻿import { Button } from "@/shared/ui/button";
 import { useTranslation } from "react-i18next";
-import { PlanIcon } from "@/shared/ui/plan-icon";
 import { ThumbDownIcon, ThumbUpIcon, ThumbsUpDownIcon } from "@/shared/ui/thumbs-up-down-icon";
 import { Tooltip, TooltipTrigger, TooltipContent } from "@/shared/ui/tooltip";
 import {
   BookOpen,
-  Bot,
   Copy,
   Check,
   Pencil,
@@ -66,11 +64,6 @@ type AIActionBarProps = BaseActionBarProps & {
   AgentIcon?: LucideIcon;
   timestampLabel?: string;
   conversationIsReported?: boolean;
-  // Post-run timeline panels: present only once the run is terminal and the
-  // plan card / sub-agent panels have collapsed out of the message body.
-  onOpenPlan?: () => void;
-  onOpenSubagents?: () => void;
-  subagentCount?: number;
   // The answer's Sources panel (plan 42): present only when it has sources.
   onOpenSources?: () => void;
   showMessageTokenUsage?: boolean;
@@ -281,9 +274,6 @@ export const AIActionBar = ({
   AgentIcon,
   timestampLabel,
   conversationIsReported = false,
-  onOpenPlan,
-  onOpenSubagents,
-  subagentCount = 0,
   onOpenSources,
   showMessageTokenUsage = false,
 }: AIActionBarProps) => {
@@ -532,75 +522,6 @@ export const AIActionBar = ({
                 </DropdownMenu.Content>
               </DropdownMenu.Portal>
             </DropdownMenu.Root>
-          </div>
-        )}
-
-        {onOpenPlan && (
-          <div className="mt-1">
-            <Tooltip delayDuration={0}>
-              <TooltipTrigger asChild>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="
-                  h-8 w-8 [--touch-hit-w:34px] text-muted-foreground
-                  hover:bg-[hsl(var(--hover-surface))] hover:text-muted-foreground
-                  active:bg-[hsl(var(--hover-surface-strong))] active:text-muted-foreground
-                  focus-visible:bg-[hsl(var(--hover-surface-strong))] focus-visible:text-muted-foreground focus:outline-none
-                  focus-visible:ring-2 focus-visible:ring-primary/60 focus-visible:ring-offset-0 transition-colors
-                "
-                  onMouseDown={(event) => event.preventDefault()}
-                  onClick={onOpenPlan}
-                  aria-label={t("actions.openPlan")}
-                >
-                  <PlanIcon className="h-4 w-4" />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent
-                side="bottom"
-                align="center"
-                className="!opacity-100 bg-background text-foreground border border-border shadow-card px-2 py-1 rounded-md"
-              >
-                <p>{t("actions.plan")}</p>
-              </TooltipContent>
-            </Tooltip>
-          </div>
-        )}
-
-        {onOpenSubagents && (
-          <div className="mt-1">
-            <Tooltip delayDuration={0}>
-              <TooltipTrigger asChild>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="
-                  h-8 w-8 [--touch-hit-w:34px] text-muted-foreground
-                  hover:bg-[hsl(var(--hover-surface))] hover:text-muted-foreground
-                  active:bg-[hsl(var(--hover-surface-strong))] active:text-muted-foreground
-                  focus-visible:bg-[hsl(var(--hover-surface-strong))] focus-visible:text-muted-foreground focus:outline-none
-                  focus-visible:ring-2 focus-visible:ring-primary/60 focus-visible:ring-offset-0 transition-colors
-                "
-                  onMouseDown={(event) => event.preventDefault()}
-                  onClick={onOpenSubagents}
-                  aria-label={t("actions.openSubagents", { count: subagentCount })}
-                >
-                  <Bot className="h-4 w-4" />
-                  {subagentCount > 0 && (
-                    <span className="absolute -right-0.5 -top-0.5 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-primary px-0.5 text-[10px] font-semibold leading-none text-primary-foreground">
-                      {subagentCount > 9 ? "9+" : subagentCount}
-                    </span>
-                  )}
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent
-                side="bottom"
-                align="center"
-                className="!opacity-100 bg-background text-foreground border border-border shadow-card px-2 py-1 rounded-md"
-              >
-                <p>{t("actions.subagents")}</p>
-              </TooltipContent>
-            </Tooltip>
           </div>
         )}
 

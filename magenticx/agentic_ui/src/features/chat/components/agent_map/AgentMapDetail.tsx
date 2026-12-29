@@ -1,41 +1,12 @@
 import { useTranslation } from "react-i18next";
-import {
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-  type ReactNode,
-} from "react";
+import type { ReactNode } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { Bot, CornerDownRight, MessageSquare, Timer, Wrench } from "lucide-react";
 
-import { cn, normalizeBulletMarkdown } from "@/shared/lib/utils";
-import { Card } from "@/shared/ui/card";
-import { Response } from "@/shared/ui/ai-elements/response";
-import type { SubagentBlock } from "@/shared/lib/types";
-import {
-  BackgroundTasksContext,
-  taskChildrenIndex,
-  useBackgroundTasksContext,
-  type BackgroundTasksContextValue,
-} from "@/features/inference";
-import {
-  agentNodeDuration,
-  agentTranscript,
-  flattenAgentNodes,
-  type AgentMapAnswer,
-  type AgentMapNode,
-} from "@/features/chat/lib/agentMap";
-import {
-  TimelineSequence,
-  type TimelineSubagentLinks,
-} from "@/features/chat/components/message_parts/TimelineSequence";
-import { AiTransitionIndicator } from "@/features/chat/components/AiTransitionIndicator";
+import { cn } from "@/shared/lib/utils";
+import { agentNodeDuration, type AgentMapAnswer, type AgentMapNode } from "@/features/chat/lib/agentMap";
 import { STATUS_META } from "@/features/chat/components/message_parts/subagentStatus";
-import { TaskApprovals } from "@/features/chat/components/message_parts/TaskApprovals";
-import { TaskTreeCards } from "@/features/chat/components/message_parts/TaskTreeCards";
+import { AgentConversation } from "./AgentConversation";
 
 // The agent map's detail view: one sub-agent, opened from the tree. A header
 // with what it is and where it sits (the answer, the sub-agent that delegated
@@ -67,72 +38,6 @@ function Fact({ icon: Icon, children }: { icon: typeof Bot; children: ReactNode 
   );
 }
 
-const CLAMP_PX = 168;
-
-/**
- * The instruction, as the chat draws a user message. A long one starts clipped
- * behind "Show more", as the approval card does.
- */
-function InstructionBubble({ from, to, text }: { from: string; to: string; text: string }) {
-  const { t } = useTranslation("chat");
-  const bodyRef = useRef<HTMLDivElement>(null);
-  const [long, setLong] = useState(false);
-  const [open, setOpen] = useState(false);
-  const markdown = useMemo(() => normalizeBulletMarkdown(text), [text]);
-
-  useLayoutEffect(() => {
-    const el = bodyRef.current;
-    if (!el) return;
-    const measure = () => setLong(el.scrollHeight > CLAMP_PX + 24);
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [markdown]);
-
-  return (
-    <div className="flex flex-col items-end gap-1.5">
-      <p className="flex max-w-full items-center gap-1.5 pr-1 text-[11px] text-muted-foreground">
-        <CornerDownRight className="h-3 w-3 flex-shrink-0" aria-hidden />
-        <span className="truncate">
-          {from} <span aria-hidden>→</span>
-          <span className="sr-only">{t("agentMap.to")}</span> {to}
-        </span>
-      </p>
-      <Card className="agent-map-instruction ml-auto max-w-[88%] border-border bg-chat-user p-4 text-chat-user-foreground shadow-card">
-        <div
-          className={cn("relative min-w-0", long && !open && "overflow-hidden")}
-          style={long && !open ? { maxHeight: CLAMP_PX } : undefined}
-        >
-          <div ref={bodyRef}>
-            {markdown.trim() ? (
-              <Response>{markdown}</Response>
-            ) : (
-              <p className="text-sm opacity-70">{t("agentMap.noInstruction")}</p>
-            )}
-          </div>
-          {long && !open ? (
-            <div
-              aria-hidden
-              className="pointer-events-none absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-[hsl(var(--chat-user))] to-transparent"
-            />
-          ) : null}
-        </div>
-        {long ? (
-          <button
-            type="button"
-            onClick={() => setOpen((value) => !value)}
-            aria-expanded={open}
-            className="mt-1.5 rounded text-xs font-medium underline-offset-2 opacity-80 hover:underline hover:opacity-100 focus-ring"
-          >
-            {open ? t("agentMap.showLess") : t("agentMap.showMore")}
-          </button>
-        ) : null}
-      </Card>
-    </div>
-  );
-}
-
 export function AgentMapDetail({
   node,
   answer,
@@ -147,63 +52,6 @@ export function AgentMapDetail({
   const active = node.status === "running";
   const duration = agentNodeDuration(node, now);
   const parent = ancestors[ancestors.length - 1];
-  // A background task (plan 41) reads as the drill-down does: its node's own
-  // events (streamed while it is open here), its approvals answerable here.
-  const tasks = useBackgroundTasksContext();
-  const task = node.block.asyncTask ? tasks?.tree.tasks[node.taskId] : undefined;
-  const taskTimeline = task ? tasks?.tree.nodes[node.taskId]?.timeline : undefined;
-  const viewTask = tasks?.viewTask;
-  const isTask = Boolean(node.block.asyncTask);
-  useEffect(() => {
-    if (!viewTask || !isTask) return;
-    viewTask(node.taskId);
-    return () => viewTask(null);
-  }, [isTask, node.taskId, viewTask]);
-  const transcript = useMemo(() => agentTranscript(node, taskTimeline), [node, taskTimeline]);
-  const [expandedThinking, setExpandedThinking] = useState<Record<string, boolean>>({});
-  const onToggleThinking = useCallback((key: string, next?: boolean) => {
-    setExpandedThinking((current) => ({ ...current, [key]: next ?? !current[key] }));
-  }, []);
-  // Its sub-agents' cards: the map's status for each, and a click opens it here.
-  // Stable while the children are (the panel re-renders every second while a
-  // sub-agent runs), so the reply's blocks are not re-derived on each tick.
-  const openNodeRef = useRef(onOpenNode);
-  openNodeRef.current = onOpenNode;
-  // A task card inside the reply opens that task here, a step deeper, rather
-  // than the drill-down sheet; one the map does not hold falls back to it.
-  const mapTasks = useMemo<BackgroundTasksContextValue | null>(() => {
-    if (!tasks) return null;
-    const ids = new Set(flattenAgentNodes(answer.nodes).map((entry) => entry.id));
-    return {
-      ...tasks,
-      openTask: (taskId: string | null) => {
-        const id = taskId ? `${node.messageId}/${taskId}` : null;
-        if (id && ids.has(id)) openNodeRef.current(id);
-        else tasks.openTask(taskId);
-      },
-    };
-  }, [answer.nodes, node.messageId, tasks]);
-  // Its own tasks the reply does not already show at their launch point.
-  const unreferencedChildren = useMemo(() => {
-    if (!task || !tasks || !taskTimeline?.blocks.length) return [];
-    const referenced = new Set(
-      taskTimeline.blocks.flatMap((block) => (block.kind === "task_ref" ? [block.taskId] : [])),
-    );
-    return (taskChildrenIndex(tasks.tree).get(task.taskId) ?? []).filter(
-      (child) => !referenced.has(child.taskId),
-    );
-  }, [task, taskTimeline, tasks]);
-  const subagentLinks = useMemo<TimelineSubagentLinks>(() => {
-    const byTask = new Map(node.children.map((child) => [child.taskId, child]));
-    return {
-      statusOf: (block: SubagentBlock) => byTask.get(block.taskId)?.status ?? null,
-      onOpen: (block: SubagentBlock) => {
-        const child = byTask.get(block.taskId);
-        if (child) openNodeRef.current(child.id);
-      },
-    };
-  }, [node.children]);
-
   const reveal = (step: number) =>
     reduceMotion
       ? { initial: { opacity: 0 }, animate: { opacity: 1 } }
@@ -212,7 +60,6 @@ export function AgentMapDetail({
           animate: { opacity: 1, y: 0 },
           transition: { duration: 0.32, ease: EASE, delay: 0.05 + step * 0.05 },
         };
-  const hasReply = transcript.timeline.blocks.length > 0;
 
   return (
     <div className="space-y-5 pb-2">
@@ -271,43 +118,12 @@ export function AgentMapDetail({
         aria-label={t("agentMap.conversationAria", { name: node.title })}
         className="space-y-5 border-t border-border/50 pt-5"
       >
-        <InstructionBubble
+        <AgentConversation
+          node={node}
+          answer={answer}
           from={parent?.title ?? agentName}
-          to={node.title}
-          text={transcript.instruction}
+          onOpenNode={onOpenNode}
         />
-
-        {task && mapTasks ? <TaskApprovals task={task} tasks={mapTasks} /> : null}
-
-        <BackgroundTasksContext.Provider value={mapTasks}>
-          <div className="flex w-full min-w-0 flex-col gap-3 text-card-foreground">
-            {hasReply ? (
-              <TimelineSequence
-                timeline={transcript.timeline}
-                runId={node.messageId}
-                ownerTaskId={task?.taskId}
-                isStreaming={transcript.live}
-                expandedThinking={expandedThinking}
-                onToggleThinking={onToggleThinking}
-                subagentLinks={subagentLinks}
-              />
-            ) : transcript.live ? null : (
-              <p className="text-sm text-muted-foreground">{t("agentMap.noReply")}</p>
-            )}
-            {/* Before its first step, the thinking orb the chat shows. */}
-            <AiTransitionIndicator visible={transcript.live && !hasReply} />
-            {unreferencedChildren.length && mapTasks ? (
-              <section aria-label={t("agentMap.subagents")} className="space-y-1.5">
-                <p className="px-1 text-xs text-muted-foreground">{t("agentMap.subagents")}</p>
-                <TaskTreeCards
-                  roots={unreferencedChildren}
-                  tasks={mapTasks}
-                  defaultCollapsedSections
-                />
-              </section>
-            ) : null}
-          </div>
-        </BackgroundTasksContext.Provider>
       </motion.section>
     </div>
   );

@@ -79,7 +79,7 @@ src/
                    #   connectors among them: hooks/useConnectorSwitches),
                    #   message_parts/* (incl. the async-task parts: TaskTreeCards,
                    #   TaskRefBlockView, TaskSettledMarker, TaskNoticeRow, MessageTaskTree,
-                   #   TaskStopButton; TaskSidePanel in RunSidePanels; AnswerSourcesPanel),
+                   #   TaskStopButton; TaskSidePanel; AnswerSourcesPanel),
                    #   approval_parts/* — the pieces of ApprovalCard, the one approval card
                    #   (view model lib/approvalActions.ts): HitlInputTakeover puts it in the
                    #   composer's slot for the chat's run, message_parts/TaskApprovals inline
@@ -382,6 +382,9 @@ src/
   `features/automations/`, nothing else.
 - **Settings-style surfaces** (`shared/ui/surfaces.tsx`: `InfoCard`, `SoftPanel`,
   `ToggleSwitch`, `DangerButton`; `shared/ui/coming-soon.tsx`) serve Settings, the Agents pages and Plugins.
+- **Letter sizes.** 13px in the sidebar and the conversation panel, 14px (line 1.6) in
+  messages and the composer; under 768px messages and the composer's field are 16px (a
+  smaller field makes iOS zoom in). Markdown headings scale with them (`styles/markdown.css`).
 - **One panel pattern** ("Option A", the Profile / Settings dialog's look; plan 50 §3.3):
   every panel is built from `shared/ui/panel/` — `PanelHeader`, `PanelBody`,
   `PanelSection`, `Group`, `Row`, and the containers

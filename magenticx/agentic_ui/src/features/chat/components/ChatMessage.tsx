@@ -28,7 +28,6 @@ import { EditAttachmentStrip } from "./message_parts/EditAttachmentStrip";
 import { useEditDictation } from "@/features/chat/hooks/useEditDictation";
 import { useRunBlockedReason, useSpeechOffReason } from "@/features/chat/lib/runBlockContext";
 import { CanvasEditChip } from "./message_parts/CanvasEditChip";
-import { PlanSidePanel, SubagentsSidePanel } from "./message_parts/RunSidePanels";
 import { AnswerSourcesPanel } from "./message_parts/AnswerSourcesPanel";
 import { useAnswerSources } from "@/features/chat/hooks/useAnswerSources";
 import { MessageTaskTree } from "./message_parts/MessageTaskTree";
@@ -196,7 +195,7 @@ function ChatMessageView({
     document.addEventListener("pointerdown", cancelOutside);
     return () => document.removeEventListener("pointerdown", cancelOutside);
   }, [isEditing, editingBusy, onCancelEdit]);
-  const [openRunPanel, setOpenRunPanel] = useState<"plan" | "subagents" | "sources" | null>(null);
+  const [sourcesOpen, setSourcesOpen] = useState(false);
   // Per-message agent for the AI action bar. With a resolver (main chat) we get
   // catalog name + icon; without one (e.g. shared view) we fall back to the
   // denormalized per-message agentName and the conversation's icon.
@@ -269,9 +268,6 @@ function ChatMessageView({
     ? !(isStreamingTarget || isStreamingThisMessage)
     : !isTempUserMessage && !isEditing;
   const showUserSending = isTempUserMessage && !isEditing;
-
-  const planForPanel = !isStreamingThisMessage && timeline?.terminal ? timeline.plan : null;
-  const subagentCount = !isStreamingThisMessage && timeline?.terminal ? timeline.subagentCount : 0;
 
   // One bar per answer group, on its last message (lib/answerGroups): Try again
   // regenerates the whole answer from its first message, Copy takes every part,
@@ -560,12 +556,7 @@ function ChatMessageView({
                     agentName={aiAgent.name}
                     AgentIcon={aiAgent.Icon}
                     timestampLabel={timestampLabel}
-                    onOpenPlan={planForPanel ? () => setOpenRunPanel("plan") : undefined}
-                    onOpenSubagents={
-                      subagentCount > 0 ? () => setOpenRunPanel("subagents") : undefined
-                    }
-                    subagentCount={subagentCount}
-                    onOpenSources={hasAnswerSources ? () => setOpenRunPanel("sources") : undefined}
+                    onOpenSources={hasAnswerSources ? () => setSourcesOpen(true) : undefined}
                   />
                 </div>
               )
@@ -574,27 +565,11 @@ function ChatMessageView({
         </motion.div>
       </MotionCard>
 
-      {planForPanel ? (
-        <PlanSidePanel
-          plan={planForPanel}
-          timings={timeline?.planTimings}
-          open={openRunPanel === "plan"}
-          onOpenChange={(open) => setOpenRunPanel(open ? "plan" : null)}
-        />
-      ) : null}
-      {timeline && subagentCount > 0 ? (
-        <SubagentsSidePanel
-          timeline={timeline}
-          open={openRunPanel === "subagents"}
-          onOpenChange={(open) => setOpenRunPanel(open ? "subagents" : null)}
-        />
-      ) : null}
-
       {hasAnswerSources ? (
         <AnswerSourcesPanel
           sources={sourcesOfAnswer}
-          open={openRunPanel === "sources"}
-          onOpenChange={(open) => setOpenRunPanel(open ? "sources" : null)}
+          open={sourcesOpen}
+          onOpenChange={setSourcesOpen}
         />
       ) : null}
 

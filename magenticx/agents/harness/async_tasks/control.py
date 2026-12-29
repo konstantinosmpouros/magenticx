@@ -24,6 +24,7 @@ from harness.async_tasks.run_state import (
 )
 from harness.async_tasks.specs import UnknownTaskNode
 from harness.async_tasks.store import SETTLED_STATUSES, now
+from harness.models.errors import ProviderKeyMissing
 from schema import AgentResumeRequest
 from schema.inference import ResumeItem
 from utils.hitl_resume import build_resume_command
@@ -109,7 +110,7 @@ class TaskControlMixin:
                 raise TaskRefused(429, "This task has had too many runs.")
             try:
                 pending_interrupts = await self.pending_interrupts(fresh)
-            except (DefinitionUnavailable, UnknownTaskNode) as exc:
+            except (DefinitionUnavailable, UnknownTaskNode, ProviderKeyMissing) as exc:
                 raise TaskRefused(409, "The task can no longer be resumed.") from exc
             if not pending_interrupts:
                 raise TaskRefused(409, "The task is not waiting for an approval.")

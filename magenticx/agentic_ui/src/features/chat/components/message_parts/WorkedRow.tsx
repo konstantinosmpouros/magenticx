@@ -28,7 +28,7 @@ export function WorkedRow({ title, open, onOpenChange, children }: WorkedRowProp
         className={cn(
           // The whole line opens it. `relative touch-hit`: a 44px tap area on phones without a taller row.
           "relative touch-hit focus-ring flex w-full items-center gap-1.5 rounded-sm text-left",
-          "text-sm md:text-[15px] font-medium text-muted-foreground transition-colors hover:text-foreground",
+          "text-sm font-medium text-muted-foreground transition-colors hover:text-foreground",
         )}
       >
         <ChevronRight

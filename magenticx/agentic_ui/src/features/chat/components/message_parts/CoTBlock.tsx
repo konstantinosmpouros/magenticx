@@ -756,7 +756,7 @@ export const CoTBlock = memo(
       >
         {/* `[&>span]:min-w-0` lets the label's flex row shrink, so a long live
             title clips to one line instead of widening the page on phones. */}
-        <ChainOfThoughtHeader className="text-sm md:text-[15px] font-medium text-muted-foreground hover:text-foreground [&>span]:min-w-0">
+        <ChainOfThoughtHeader className="text-sm font-medium text-muted-foreground hover:text-foreground [&>span]:min-w-0">
           {isLiveActive ? (
             <ShimmeringText
               key={liveTitle ?? "reasoning"}
@@ -772,7 +772,7 @@ export const CoTBlock = memo(
               color="hsl(var(--muted-foreground))"
               shimmeringColor="#2b2d36"
               title={liveTitle ?? undefined}
-              className="min-w-0 max-w-full overflow-hidden whitespace-nowrap text-sm md:text-[15px] font-medium"
+              className="min-w-0 max-w-full overflow-hidden whitespace-nowrap text-sm font-medium"
             />
           ) : askedOnly ? (
             t("cot.asked", { count: askedCount })

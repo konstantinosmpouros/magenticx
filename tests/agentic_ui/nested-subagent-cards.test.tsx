@@ -10,7 +10,6 @@ vi.mock("@/shared/ui/ai-elements/response", () => ({
   Response: ({ children }: { children?: unknown }) => <div>{String(children ?? "")}</div>,
 }));
 
-import { SubagentsSidePanel } from "@/features/chat/components/message_parts/RunSidePanels";
 import { TimelineSequence } from "@/features/chat/components/message_parts/TimelineSequence";
 import {
   agentTranscript,
@@ -92,13 +91,6 @@ describe.each([
     expect(branch[0].className).toContain("agent-map-branch");
     expect(branch[0].dataset.active).toBe("false");
     expect(within(branch[0]).getByRole("button", { name: /^Fact Checker, Done/ })).toBeTruthy();
-  });
-
-  it("lists the same tree in the sub-agents panel", () => {
-    render(<SubagentsSidePanel timeline={timeline()} open onOpenChange={() => {}} />);
-    expect(screen.getByText(/2 delegated tasks in this run — 1 by other sub-agents/)).toBeTruthy();
-    const rail = screen.getByRole("list", { name: "Researcher's sub-agents" });
-    expect(within(rail).getByRole("button", { name: /^Fact Checker, Done/ })).toBeTruthy();
   });
 
   it("nests it on the agent map, with each level's own time", () => {

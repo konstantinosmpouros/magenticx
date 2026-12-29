@@ -1,5 +1,5 @@
 ﻿import { Tooltip, TooltipContent, TooltipTrigger } from "@/shared/ui/tooltip";
-import { Archive, BookmarkPlus, CornerLeftUp, Flag, Trash2, MoreHorizontal, Loader2, X } from "lucide-react";
+import { Archive, BookmarkPlus, CornerLeftUp, Flag, Trash2, MoreHorizontal, Loader2, PanelRight, X } from "lucide-react";
 import React from "react";
 import { useTranslation } from "react-i18next";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
@@ -44,6 +44,9 @@ type ChatHeaderProps = {
   canShareConversation?: boolean;
   onNewChat?: () => void;
   isStreaming?: boolean;
+  /** Opens and closes the conversation's side panel; absent where there is none. */
+  onTogglePanel?: () => void;
+  panelOpen?: boolean;
 };
 
 export default function ChatHeader({
@@ -67,6 +70,8 @@ export default function ChatHeader({
   canShareConversation = false,
   onNewChat,
   isStreaming = false,
+  onTogglePanel,
+  panelOpen = false,
 }: ChatHeaderProps) {
 
   const { t } = useTranslation(["chat", "common"]);
@@ -263,15 +268,33 @@ export default function ChatHeader({
                       onClick={onShareConversation}
                       onMouseDown={(e) => e.preventDefault()}
                       disabled={!canShareConversation || isStreaming}
-                      className={`inline-flex items-center justify-center gap-2 rounded-xl h-10 w-10 md:w-auto md:px-3 text-foreground transition-smooth ${INTERACTIVE_SURFACE} focus-ring disabled:pointer-events-none disabled:opacity-40`}
+                      className={`inline-flex items-center justify-center rounded-xl h-10 w-10 text-foreground transition-smooth ${INTERACTIVE_SURFACE} focus-ring disabled:pointer-events-none disabled:opacity-40`}
                       aria-label={t("header.shareAria")}
                     >
                       <HiOutlineUpload className="h-5 w-5" aria-hidden="true" />
-                      <span className="hidden md:inline">{t("header.share")}</span>
                     </button>
                   </TooltipTrigger>
-                  <TooltipContent side="bottom" align="center" className="md:hidden">
+                  <TooltipContent side="bottom" align="center">
                     <p>{t("header.share")}</p>
+                  </TooltipContent>
+                </Tooltip>
+              )}
+              {onTogglePanel && (
+                <Tooltip delayDuration={0}>
+                  <TooltipTrigger asChild>
+                    <button
+                      type="button"
+                      onClick={onTogglePanel}
+                      onMouseDown={(e) => e.preventDefault()}
+                      aria-pressed={panelOpen}
+                      className={`inline-flex items-center justify-center rounded-xl h-10 w-10 text-foreground transition-smooth ${INTERACTIVE_SURFACE} focus-ring ${panelOpen ? "bg-[hsl(var(--hover-surface))]" : ""}`}
+                      aria-label={t("panel.button")}
+                    >
+                      <PanelRight className="h-[18px] w-[18px]" aria-hidden="true" />
+                    </button>
+                  </TooltipTrigger>
+                  <TooltipContent side="bottom" align="center">
+                    <p>{t("panel.button")}</p>
                   </TooltipContent>
                 </Tooltip>
               )}

@@ -615,8 +615,6 @@
     "answerAria": "Frage {{number}}: {{question}}, {{subagents}}",
     "untitled": "unbenannt",
     "title": "Agent-Karte",
-    "buttonAria": "Agent-Karte, {{subagents}}",
-    "buttonAriaWorking": "Agent-Karte, {{subagents}}, {{working}} arbeiten",
     "mainAgent": "Hauptagent · {{subagents}}",
     "mainAgentIn": "Hauptagent · {{subagents}} in {{answers}}",
     "working": " · {{count}} arbeiten",
@@ -1037,10 +1035,6 @@
     "fork": "Unterhaltung abzweigen",
     "sources": "Quellen",
     "report": "Melden",
-    "openPlan": "Plan des Agents öffnen",
-    "plan": "Plan",
-    "openSubagents": "Subagent-Aktivität öffnen ({{count}} delegiert)",
-    "subagents": "Subagents",
     "edit": "Nachricht bearbeiten",
     "editShort": "Bearbeiten"
   },
@@ -1192,13 +1186,7 @@
     "modelTime": "Modellzeit"
   },
   "runPanels": {
-    "plan": "Plan",
-    "noSteps": "Keine Schritte",
     "subagents": "Subagents",
-    "delegated_one": "{{count}} delegierte Aufgabe in dieser Ausführung",
-    "delegated_other": "{{count}} delegierte Aufgaben in dieser Ausführung",
-    "nested": " — {{count}} von anderen Subagents",
-    "noActivity": "Keine Subagent-Aktivität in dieser Ausführung.",
     "taskPath": "Aufgabenpfad",
     "loadingActivity": "Aktivität der Aufgabe wird geladen"
   },
@@ -1344,7 +1332,6 @@
   },
   "planUi": {
     "plan": "Plan",
-    "planWith": "Plan · {{progress}}",
     "now": "jetzt",
     "notFinished": "Nicht abgeschlossen",
     "earlierPlans": "Frühere Pläne",
@@ -1580,6 +1567,62 @@
       "archive_other": "{{count}} Chats archivieren",
       "unarchive_one": "{{count}} Chat aus dem Archiv zurückholen",
       "unarchive_other": "{{count}} Chats aus dem Archiv zurückholen"
+    }
+  },
+  "panel": {
+    "button": "Seitenleiste rechts",
+    "title": "Diese Unterhaltung",
+    "tabs": "Offene Tabs",
+    "openTab": "Weiteren Tab öffnen",
+    "closeTab": "{{name}} schließen",
+    "tab": {
+      "agents": "Agenten",
+      "tasks": "Hintergrundaufgaben",
+      "browser": "Browser",
+      "plan": "Plan",
+      "files": "Dateien",
+      "used": "Hier verwendet"
+    },
+    "runningCount_one": "{{count}} aktiv",
+    "runningCount_other": "{{count}} aktiv",
+    "planCount": "{{completed}} von {{total}}",
+    "agents_one": "{{count}} Agent",
+    "agents_other": "{{count}} Agenten",
+    "agentFlow": "Agentenfluss",
+    "fullPlan": "Ganzer Plan",
+    "running": "Aktiv",
+    "finished": "Fertig",
+    "outputs": "Ergebnisse",
+    "yourFiles": "Deine Dateien",
+    "openFile": "{{name}} öffnen",
+    "web": "Websuche",
+    "showAll": "Alle {{total}} anzeigen",
+    "connectors": "Konnektoren",
+    "memory": "Gedächtnis",
+    "times_one": "{{count}}-mal",
+    "times_other": "{{count}}-mal",
+    "empty": {
+      "agents": {
+        "title": "Noch keine Agenten",
+        "text": "Wenn der Agent Arbeit an andere abgibt, erscheinen sie hier."
+      },
+      "tasks": {
+        "title": "Keine Hintergrundaufgaben",
+        "text": "Befehle, die von selbst laufen, erscheinen hier."
+      },
+      "browser": {
+        "title": "Kein Browser geöffnet",
+        "text": "Wenn der Agent eine Seite öffnet, siehst du sie hier."
+      },
+      "plan": "Wenn der Agent die Arbeit in Schritte aufteilt, erscheinen sie hier.",
+      "files": {
+        "title": "Noch keine Dateien",
+        "text": "Was der Agent erstellt und was du anhängst, erscheint hier."
+      },
+      "used": {
+        "title": "Noch nichts verwendet",
+        "text": "Websites, Konnektoren und Gedächtnis, die der Agent nutzt, erscheinen hier."
+      }
     }
   }
 }
