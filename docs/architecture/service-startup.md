@@ -108,6 +108,7 @@ These have no `settings.py`; they boot from image env vars + command flags. Thei
 | **redis** | `/run/secrets/redis_password` | Configured purely by command flags; TLS is **hardwired** in the command (`--tls-port 6379`, plain port disabled) — no `REQUIRE_TLS` toggle. Ephemeral (`--save "" --appendonly no`). |
 | **agentic_ui (nginx)** | `BFF_BASE_URL`, `TRUSTED_PROXY_SECRET` (via the secret shim), TLS material | 🔒 `REQUIRE_TLS` via `entrypoint-nginx-tls.sh`; needs the CA to verify the bridge upstream. The `load-secrets-and-exec.sh` shim reads the proxy secret from `/run/secrets` into the env before `envsubst` renders the template. Never holds `INTERNAL_SERVICE_SECRET`. |
 | **mcp_gateway** | Nothing: no dependencies, no secrets, no volumes, no env vars | Smokescreen starts from the baked-in `/etc/smokescreen.yaml` (an unknown field there stops it). Health is a static `/usr/local/bin/healthcheck` binary that TCP-connects to `:4750` (distroless, no shell), never an egress attempt. No TLS of its own: it only relays `CONNECT` tunnels whose TLS is end to end. |
+| **mcp_servers** | Nothing: no secrets, no volumes; its image sets the few env vars it needs | Listens on `:8101` (Outlook) without reaching Microsoft first. Not a boot gate for anyone: down, the Outlook connector's tools are missing from a run and its test answers `unreachable`. |
 
 ---
 
@@ -138,7 +139,8 @@ The single most common "service won't boot" cause after secrets is TLS. The `mag
 | bridge start gates | [magenticx/dialogue_bridge/core/settings.py](../../magenticx/dialogue_bridge/core/settings.py) | `_finalize_secrets` (`TRUSTED_PROXY_SECRET`, `INTERNAL_SERVICE_SECRET`, must-differ check, every listed identity provider, `SESSION_TOKEN_SECRET`, dev-signer refusal); `IdentitySettings` (`IDENTITY_PROVIDERS` list rules, https issuers) and `oidc_settings_for` (a named IdP's `OIDC_<ID>_*`); `SigningSettings` (signing config); `DatabaseSettings.url = Field(...)` |
 | bridge migration lifespan | [magenticx/dialogue_bridge/main.py](../../magenticx/dialogue_bridge/main.py) | `lifespan` → `_run_alembic_upgrade`, `RUN_MIGRATIONS_ON_STARTUP`; `run_user_secrets_maintenance`, `run_mcp_sweep`, `drain_usage_writes` |
 | secrets store fail-closed | [magenticx/dialogue_bridge/engine/account/user_secrets.py](../../magenticx/dialogue_bridge/engine/account/user_secrets.py) | `_key_id`, `_provider` (file backend refused outside dev/test), `OpenLimiter` |
-| mcp_gateway image | [magenticx/mcp_gateway/Dockerfile](../../magenticx/mcp_gateway/Dockerfile) | Smokescreen build, `HEALTHCHECK`, `USER 65532` |
+| mcp_gateway image | [magenticx/mcp_gateway/egress/Dockerfile](../../magenticx/mcp_gateway/egress/Dockerfile) | Smokescreen build, `HEALTHCHECK`, `USER 65532` |
+| mcp_servers image | [magenticx/mcp_gateway/servers/Dockerfile](../../magenticx/mcp_gateway/servers/Dockerfile) | `ENV`, `HEALTHCHECK`, `USER node` |
 | agents proxy gate | [magenticx/agents/core/settings.py](../../magenticx/agents/core/settings.py) | `_require_proxy_secret` |
 | agents checkpointer boot | [magenticx/agents/harness/checkpointer/bootstrap.py](../../magenticx/agents/harness/checkpointer/bootstrap.py) | `init_durable_checkpointer` (fail-fast), called from `main.py`'s lifespan |
 | per-service DB roles + `agent_runtime` creation | [magenticx/setup/](../../magenticx/setup/) | `steps/10_db_roles.sh` (secrets, `pg_isready` wait), `sql/db_roles.sql` |

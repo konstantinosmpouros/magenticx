@@ -403,10 +403,12 @@
     "encryptedText": "Nessun agente o modello lo vede.",
     "endsTitle": "La disconnessione è immediata",
     "endsText": "Annulliamo l’accesso su {{name}} ed eliminiamo le credenziali.",
+    "endsHereText": "Eliminiamo le credenziali qui. Su {{name}} solo tu puoi rimuovere magenticX, nelle impostazioni del tuo account.",
     "disconnect": "Disconnetti",
     "disconnectNamed": "Disconnetti {{name}}",
     "disconnectTitle": "Disconnettere {{name}}?",
     "disconnectBody": "Gli agenti perdono subito l’accesso, in ogni chat. Annulliamo l’accesso su {{name}} e lo eliminiamo.",
+    "disconnectHereBody": "Gli agenti perdono subito l’accesso, in ogni chat. Eliminiamo le credenziali qui. Per rimuovere magenticX anche da {{name}}, apri lì le impostazioni del tuo account.",
     "access": {
       "read": "Sola lettura",
       "write": "Lettura e modifiche"
@@ -658,6 +660,22 @@
     },
     "asksReviewed": "Leggere non chiede mai. Inviare, condividere ed eliminare chiedono sempre.",
     "readByService": "«Sola lettura» mantiene solo gli strumenti che {{name}} segnala come di lettura."
+  },
+  "activity": {
+    "title": "Attività recente",
+    "empty": "Ancora niente. Qui comparirà ciò che fanno i tuoi agenti.",
+    "failed": "Impossibile caricare l'attività recente.",
+    "untitled": "Chat senza titolo",
+    "privateChat": "Chat privata",
+    "showAll_one": "Mostra {{count}}",
+    "showAll_many": "Mostra tutti e {{count}}",
+    "showAll_other": "Mostra tutti e {{count}}",
+    "times_one": "{{count}} volta",
+    "times_many": "{{count}} volte",
+    "times_other": "{{count}} volte",
+    "failedCalls_one": "{{count}} non riuscita",
+    "failedCalls_many": "{{count}} non riuscite",
+    "failedCalls_other": "{{count}} non riuscite"
   },
   "repositories": {
     "title": "Ancora un passaggio",

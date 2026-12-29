@@ -152,7 +152,7 @@ const languageName = (language: string): string =>
 
 /**
  * One argument as a short line of text: strings as written, a list of plain
- * values as comma text ("ops, security"), anything nested as JSON.
+ * values as comma text ("ops, security"), any other list as JSON.
  */
 const fieldValue = (value: unknown): { value: string; mono: boolean } | null => {
   if (value === undefined || value === null) return null;
@@ -170,16 +170,50 @@ const fieldValue = (value: unknown): { value: string; mono: boolean } | null => 
   }
 };
 
+type ArgRow = { path: string[]; value: string; mono: boolean };
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+/**
+ * An argument as rows, one for each value inside it: an email arrives as one
+ * nested object, and its subject, text and recipients are what is decided on.
+ * Nothing inside is left out: an empty value there can mean "clear this", so it
+ * is shown as written.
+ */
+const argRows = (path: string[], value: unknown): ArgRow[] => {
+  if (isRecord(value) && Object.keys(value).length) {
+    const rows = Object.entries(value).flatMap(([key, item]) => argRows([...path, key], item));
+    // A wrapper around one value ({ address }) adds no name of its own.
+    return rows.length === 1 ? [{ ...rows[0], path }] : rows;
+  }
+  if (Array.isArray(value) && value.length && value.every(isRecord)) {
+    const items = value.map((item) => argRows([], item));
+    if (items.every((rows) => rows.length === 1)) {
+      return [{ path, value: items.map((rows) => rows[0].value).join(", "), mono: false }];
+    }
+  }
+  const field = fieldValue(value);
+  if (field) return [{ path, ...field }];
+  return path.length > 1 ? [{ path, value: JSON.stringify(value) ?? "", mono: true }] : [];
+};
+
 /** Every non-empty argument as a field, in the order the model gave them. */
 const argsDetail = (args: unknown): ApprovalDetail | undefined => {
   const a = asToolArgs(args);
   if (!a) {
     return typeof args === "string" && args.trim() ? { kind: "markdown", text: args.trim() } : undefined;
   }
-  const fields = Object.entries(a).flatMap(([key, value]) => {
-    const field = fieldValue(value);
-    return field ? [{ label: humaniseName(key), ...field }] : [];
-  });
+  const rows = Object.entries(a).flatMap(([key, value]) => argRows([key], value));
+  const names = rows.map((row) => row.path[row.path.length - 1]);
+  // Its own name when no other row has it ("Subject"), else where it is ("Start · Date time").
+  const fields = rows.map(({ path, value, mono }, index) => ({
+    label: names.filter((name) => name === names[index]).length === 1
+      ? humaniseName(names[index])
+      : path.map(humaniseName).join(" · "),
+    value,
+    mono,
+  }));
   return fields.length ? { kind: "fields", fields } : undefined;
 };
 

@@ -50,7 +50,7 @@ Every row of the user's registry is one (`user_mcp_servers`), and every entry of
 | How it is let in | Examples | What is particular to it |
 | --- | --- | --- |
 | The user's own sign-in | Notion, Linear, Stripe, … (56 entries) | an access choice, Read only / Read & write (`mcp_registry.has_access_levels`: a catalogue entry with `auth_type = 'oauth'`); Disconnect instead of Remove |
-| The user's own sign-in, reviewed | Gmail, Google Drive, Google Calendar, GitHub, Slack, once this installation has its own app there | the above, with a profile we wrote (Phase 3) |
+| The user's own sign-in, reviewed | Gmail, Google Drive, Google Calendar, GitHub, Outlook, Slack, once this installation has its own app there | the above, with a profile we wrote (Phase 3) |
 | A key, or nothing | Exa, Tavily, Context7, … | the key is replaced from the ⋯ menu |
 | Added by its URL | anything | its own form (Edit); a server nobody reviewed, so its tools ask first and a change to them waits for the user |
 
@@ -113,7 +113,13 @@ Different connectors may use different accounts (Gmail as one, Drive as another)
 - Guarded: merging, deleting a file, writing a review (it can approve). Never offered: creating and forking repositories, the secret scan, `ui_get`.
 - Before `0100` it took a personal access token. Such a connector asks for the sign-in, and the old key is deleted once that completes.
 
-**Our own app.** Google, GitHub and Slack issue no client by themselves, so the platform needs an app there: `MCP_OAUTH_CLIENTS`, keys `google` (one app for all three), `github` and `slack`. Without it the entry is `available: false`: its page shows the tools, the tab lists it under "Coming later", and adding it is a 422 `not_available`.
+**Outlook runs on a server of ours.** Microsoft's own mail and calendar servers accept only a few apps it chose, so the platform runs one itself: the open-source `@softeria/ms-365-mcp-server`, in the `mcp_servers` container ([mcp-servers.md § Our own MCP servers](mcp-servers.md#our-own-mcp-servers-mcp_servers)). To the user it is a connector like the others. What is particular to it:
+
+- The profile names Microsoft's sign-in (`auth_server`, `login.microsoftonline.com/common`: personal and work accounts), because the server is ours and has none to discover. No `resource` is sent, which Microsoft refuses.
+- 25 tools: 9 read, 7 change by the approval mode (drafts, flags, folders, answering an invitation), 9 always ask (sending, replying, forwarding, deleting, and making or changing an event, which emails its guests).
+- **Microsoft lets no app end a user's sign-in**, so its profile says so (`McpCatalogueEntryOut.ends_at_provider: false`) and the page and the Disconnect dialog tell the user: our copy is deleted, and the app is removed in their Microsoft account's settings.
+
+**Our own app.** Google, GitHub, Microsoft and Slack issue no client by themselves, so the platform needs an app there: `MCP_OAUTH_CLIENTS`, keys `google` (one app for all three), `github`, `microsoft` (Outlook) and `slack`. Without it the entry is `available: false`: its page shows the tools, the tab lists it under "Coming later", and adding it is a 422 `not_available`.
 
 ### Setting up the Google app
 
@@ -138,6 +144,16 @@ A sign-in belongs to the app it was made with: after moving to another app, ever
 4. **Any account** may install it. Leave **wildcard matching** off on both callback URLs.
 5. **Generate a new client secret**, then `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `GITHUB_APP` in `magenticx/.env`. No private key is needed: the platform never acts as the app itself.
 
+### Setting up the Microsoft app (Outlook)
+
+1. Entra admin center → **App registrations** → **New registration**, a registration of its own (not the sign-in app). Accounts: **any organization and personal Microsoft accounts**.
+2. **Authentication** → Web → the two redirect URIs, `http://localhost:8050/api/v1/plugins/oauth/callback` and the public one.
+3. **API permissions** → Microsoft Graph → **Delegated**: `Mail.Read`, `Mail.ReadWrite`, `Mail.Send`, `Calendars.Read`, `Calendars.ReadWrite`, `offline_access`, `openid`, `email`, `profile`.
+4. **Certificates & secrets** → a client secret; note its end date in [secrets.md](../architecture/secrets.md#expiry-dates--calendar-these).
+5. `OUTLOOK_CLIENT_ID`, `OUTLOOK_CLIENT_SECRET` in `magenticx/.env`.
+
+The app's publisher is not verified by Microsoft, so some companies let their people connect it only after their administrator agrees.
+
 ### Setting up the Slack app
 
 1. `https://api.slack.com/apps?new_app=1`, in the workspace it is for: an app that is not in Slack's Marketplace works only there.
@@ -155,9 +171,19 @@ A connector is on or off, `user_mcp_servers.enabled`, and there is one switch fo
 
 ---
 
-## Phase 5 — Disconnect or remove
+## Phase 5 — Recent activity
 
-Disconnect (Remove, for one with no account) is the registry's `DELETE`: the tokens are revoked at the provider (best effort), every stored secret, per-agent choice and the row are deleted, behind the fresh sign-in. Google revokes the user's whole grant to our app whichever token is sent, so while another Google connector of the same account is connected only our copy is deleted, and the last one revokes the grant (deleting the mAgenticX account always does). Slack's and GitHub's metadata name no revocation, so their profiles do (`revoke_url`).
+A connector acts in the user's own accounts, so its page lists what the agents last did there: which tool, how often, whether it failed, in which chat and when, newest first (30 at most, 4 shown before "Show all"). A row opens its chat.
+
+- **Where it comes from.** `ToolMetricsMiddleware` marks a connector tool's `TOOL_USAGE` event with its `server/tool` key (`mcp_key`), so the list never guesses from a tool's name. The backend writes `connector_activity` rows (migration `0101`) when an answer ends, a stopped or failed one too, and when a background task settles (`engine/agents/connector_activity.py`). `GET /v1/plugins/{user_id}/mcp-servers/{server_id}/activity` reads them.
+- **What it never holds.** What was sent, searched or read, and to whom: the event has no arguments and no output. That is only in the chat.
+- **Private chats** are neither named nor linked. A chat's rows go when it is deleted.
+- **Not listed:** a workflow's own steps (its run page shows them), and anything before the release that added the list.
+- The names are the service's own, in words ("Send message"), so they are in English in every language.
+
+## Phase 6 — Disconnect or remove
+
+Disconnect (Remove, for one with no account) is the registry's `DELETE`: the tokens are revoked at the provider (best effort), every stored secret, per-agent choice and the row are deleted, behind the fresh sign-in. Google revokes the user's whole grant to our app whichever token is sent, so while another Google connector of the same account is connected only our copy is deleted, and the last one revokes the grant (deleting the mAgenticX account always does). Slack's and GitHub's metadata name no revocation, so their profiles do (`revoke_url`). Microsoft has no such call at all (Phase 3).
 
 ---
 
@@ -171,6 +197,7 @@ Disconnect (Remove, for one with no account) is the registry's `DELETE`: the tok
 - **An organization's repositories may need its owner.** Whoever cannot install apps there sends a request from GitHub's page, and the repositories appear once it is accepted.
 - **Read only is not a second wall on Slack.** Slack adds up the scopes of every sign-in, so going back to Read only withholds the tools but leaves the token as wide as before; disconnect first to narrow it.
 - **Google runs with a real account since 2026-12-24** (Dennis: sign-in, both access levels, reading from all three, sending an email); changing a file or an event has not been tried. Slack has not been signed in to yet, only tested against a local authorization server. Slack's read tools are named from outside its documentation; a wrong name only makes that tool ask.
+- **Outlook runs with a real account since 2026-12-30** (locally: sign-in with Read & write, reading mail and calendar, a draft); sending, and changing an event, have not been tried.
 - **Three providers need a public address to sign in** (PagerDuty, ElevenLabs, Leonardo.Ai): they accept only a client-metadata URL on https, so they connect on Dennis and not on a local stack.
 - **Many connectors are many tools in every message.** Each run sends the description of every tool left on, for every agent. The ceilings are 100 tools a connector and 300 a run, while a provider may take fewer in one request. Until the agent picks the relevant ones itself (TODO, "Only the relevant tools in each message"), switch off what is not used.
 
@@ -183,12 +210,13 @@ Disconnect (Remove, for one with no account) is the registry's `DELETE`: the tok
 | The rule | [mcp_registry.py](../../magenticx/dialogue_bridge/engine/agents/mcp_registry.py), [connectors.ts](../../magenticx/agentic_ui/src/shared/lib/connectors.ts) | `runnable`, `has_access_levels`; `isConnectorSetUp`, `signsInWithAccount`, `entrySignsIn` |
 | What every agent gets | [connectors.py](../../magenticx/dialogue_bridge/engine/agents/connectors.py) | `connector_tool_keys`, `switch_on` |
 | A chat whose tools changed | [stale_thinking.py](../../magenticx/agents/harness/middlewares/stale_thinking.py), [anthropic.py](../../magenticx/agents/harness/models/providers/anthropic.py) | `StaleThinkingMiddleware`, `AnthropicProvider.stale_thinking_settings` |
+| Recent activity | [connector_activity.py](../../magenticx/dialogue_bridge/engine/agents/connector_activity.py), [ConnectorActivity.tsx](../../magenticx/agentic_ui/src/features/plugins/components/server_parts/ConnectorActivity.tsx) | `record_activity`, `list_activity` |
 | A run's bundle | [mcp_access.py](../../magenticx/dialogue_bridge/engine/agents/mcp_access.py) | `build_bundle` |
-| Columns | migrations `0088_google_slack_connectors`, `0089_connector_tool_previews`, `0100_github_sign_in` | `mcp_catalogue_entries.connector`, `tools_preview` |
+| Columns | migrations `0088_google_slack_connectors`, `0089_connector_tool_previews`, `0100_github_sign_in`, `0102_outlook_connector` | `mcp_catalogue_entries.connector`, `tools_preview` |
 | Reviewed profiles | [connector_profiles.py](../../magenticx/dialogue_bridge/engine/agents/connector_profiles.py) | `profile_of`, `ConnectorProfile.rule`, `levels_of`, `access_of`, `withheld_tools`, `is_available` |
 | The sign-in | [mcp_oauth.py](../../magenticx/dialogue_bridge/engine/agents/mcp_oauth.py) | `start(access=…, switch_account=…)`, `complete`, `_current_connection`, `_scopes_refused`, `_account`, `_shares_grant` |
 | Google's own question | [mcp_approvals.py](../../magenticx/agents/utils/mcp_approvals.py) | `ApprovingSession`, `asks_for_approval`, `declare_protocol` |
 | The rule in a run | [approval_policy.py](../../magenticx/agents/harness/tools/approval_policy.py), [mcp_sessions.py](../../magenticx/agents/utils/mcp_sessions.py) | reasons `reviewed_read`, `guarded`; `META_RULE`, `is_guarded` |
 | Plugins tab | [ConnectorsList.tsx](../../magenticx/agentic_ui/src/features/plugins/components/ConnectorsList.tsx), [ConnectorPage.tsx](../../magenticx/agentic_ui/src/features/plugins/components/ConnectorPage.tsx), `mcp_parts/ConnectDialog.tsx`, `server_parts/{ConnectorHero,ConnectorTools,ConnectorAside,AccessChoice}.tsx`, `plugins_parts/YourConnectorRow.tsx` | `lib/browse.ts` `yourConnectors`, `browseEntries`, `connectorSections`; `lib/groups.ts` |
 | Chat menu | [useConnectorSwitches.ts](../../magenticx/agentic_ui/src/features/chat/hooks/useConnectorSwitches.ts), [composerMenu.ts](../../magenticx/agentic_ui/src/features/chat/lib/composerMenu.ts) | `connectorRows` |
-| Tests | `tests/dialogue_bridge/agents/test_connectors.py`, `test_connector_profiles.py`, `tests/agents/test_connector_rules.py`, `test_mcp_approvals.py`, `tests/agentic_ui/connectors.test.tsx` | |
+| Tests | `tests/dialogue_bridge/agents/test_connectors.py`, `test_connector_profiles.py`, `test_outlook_connector.py`, `tests/agents/test_connector_rules.py`, `test_mcp_approvals.py`, `tests/agentic_ui/connectors.test.tsx` | |

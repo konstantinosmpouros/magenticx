@@ -403,10 +403,12 @@
     "encryptedText": "Aucun agent ni modèle ne la voit.",
     "endsTitle": "La déconnexion est immédiate",
     "endsText": "Nous révoquons l’accès chez {{name}} et supprimons la connexion.",
+    "endsHereText": "Nous supprimons la connexion ici. Chez {{name}}, c’est à vous de retirer magenticX, dans les paramètres de votre compte.",
     "disconnect": "Déconnecter",
     "disconnectNamed": "Déconnecter {{name}}",
     "disconnectTitle": "Déconnecter {{name}} ?",
     "disconnectBody": "Les agents perdent l’accès aussitôt, dans toutes les discussions. Nous révoquons la connexion chez {{name}} et la supprimons.",
+    "disconnectHereBody": "Les agents perdent l’accès aussitôt, dans toutes les discussions. Nous supprimons la connexion ici. Pour retirer aussi magenticX chez {{name}}, ouvrez-y les paramètres de votre compte.",
     "access": {
       "read": "Lecture seule",
       "write": "Lecture et modification"
@@ -658,6 +660,22 @@
     },
     "asksReviewed": "La lecture ne demande jamais. Envoyer, partager et supprimer demandent toujours.",
     "readByService": "« Lecture seule » ne garde que les outils que {{name}} signale comme de lecture."
+  },
+  "activity": {
+    "title": "Activité récente",
+    "empty": "Rien pour l'instant. Ce que font vos agents apparaîtra ici.",
+    "failed": "Impossible de charger l'activité récente.",
+    "untitled": "Discussion sans titre",
+    "privateChat": "Discussion privée",
+    "showAll_one": "Afficher {{count}}",
+    "showAll_many": "Afficher les {{count}}",
+    "showAll_other": "Afficher les {{count}}",
+    "times_one": "{{count}} fois",
+    "times_many": "{{count}} fois",
+    "times_other": "{{count}} fois",
+    "failedCalls_one": "{{count}} échec",
+    "failedCalls_many": "{{count}} échecs",
+    "failedCalls_other": "{{count}} échecs"
   },
   "repositories": {
     "title": "Encore une étape",

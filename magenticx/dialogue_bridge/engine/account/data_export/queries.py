@@ -22,6 +22,7 @@ from core.database import (
     ScheduleFireTable,
     SessionLocal,
     ToolUsageTable,
+    ConnectorActivityTable,
     UserAgentModelOverrideTable,
     UserMcpServerTable,
     UserModelServerTable,
@@ -45,6 +46,7 @@ from engine.account.data_export.columns import (
     _SCHEDULE_FIRES,
     _SIGN_IN_METHODS,
     _TOOL_USAGE,
+    _CONNECTOR_ACTIVITY,
     _WORKFLOW_RUN_EVENTS,
     _WORKFLOW_RUNS,
     _WORKFLOW_SCHEDULES,
@@ -202,6 +204,11 @@ async def _all_tool_usage(user_id: str) -> AsyncIterator[dict]:
         base = select(*_TOOL_USAGE).where(ToolUsageTable.conversation_id == conversation_id)
         async for row in _pages(_by_id(base, ToolUsageTable.id), lambda r: (r["id"],)):
             yield row
+
+
+def _connector_activity_rows(user_id: str) -> AsyncIterator[dict]:
+    base = select(*_CONNECTOR_ACTIVITY).where(ConnectorActivityTable.user_id == user_id)
+    return _pages(_by_id(base, ConnectorActivityTable.id), lambda r: (r["id"],))
 
 
 def _schedule_fire_rows(user_id: str) -> AsyncIterator[dict]:

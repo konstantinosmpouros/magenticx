@@ -15,6 +15,7 @@ This document describes the full mAgenticX platform: every service, its port, it
 | setup | `setup` | — | One-shot job (psql, Alpine + the psql client): as `admin`, creates the per-service roles `bridge_app` (owns `chat_db`) and `agents_app` (owns `agent_runtime`) and the `agent_runtime` DB, then exits |
 | redis | `redis` | **6379** | Redis 7.4 — the run and background-task event streams, plus the logout list, sign-in state, rate-limit counters and small caches |
 | mcp_gateway | `mcp_gateway` | **4750** | Egress proxy for MCP traffic — Stripe Smokescreen (plan 46): the one door out for the agents' MCP sessions and the bridge's MCP test / OAuth calls; public internet only. Not an MCP server |
+| mcp_servers | `mcp_servers` | **8101** | The platform's own MCP servers, for services with no public one an app like ours may use: Outlook today. On `mcp_net` alone; reaches its vendor only through `mcp_gateway` |
 | sandbox_runner | `sandbox_runner` | **8090** | Runs `execute` in gVisor boxes — optional sibling project [sandbox](https://github.com/konstantinosmpouros/sandbox), not in this repo's composes |
 
 ---
@@ -250,19 +251,23 @@ Redis 7.4 (alpine) backs the per-run AG-UI event log used by the SSE observers, 
 
 ### mcp_gateway (Egress Proxy)
 
-`mcp_gateway` is a service of this stack (plan 46), built from [magenticx/mcp_gateway/](../../magenticx/mcp_gateway/): [Stripe Smokescreen](https://github.com/stripe/smokescreen) v1.0.1, an HTTP `CONNECT` proxy, pinned to a release commit. It is **not** an MCP server: every connection to an address a user gave (the agents' MCP sessions, the bridge's test connection, OAuth discovery, token, refresh and revocation calls) go through it, and those clients have no other route out. It resolves each destination and connects to the very address it checked, refusing loopback, RFC 1918, link-local and the metadata address (`169.254.169.254`, `fd00:ec2::254`), CGNAT `100.64.0.0/10` (the tailnet), ULA, multicast and reserved ranges (`smokescreen.yaml`), so DNS rebinding cannot reach an internal address. It has no hostname ACL (users add arbitrary public servers) and no port rule: "https on 443 only" for MCP is enforced by the clients (`core/security/mcp_egress.py` in the bridge and the agents checks every request before it is sent); users' custom model servers may use http and any port (`check_endpoint_url`). The local compose runs it with `smokescreen.local.yaml`, which also allows the RFC 1918 ranges so a laptop or LAN model server works locally; Dennis runs the strict file baked in the image. Refusals are JSON log lines (`CANONICAL-PROXY-DECISION allow=false`).
+`mcp_gateway` is a service of this stack (plan 46), built from [magenticx/mcp_gateway/egress/](../../magenticx/mcp_gateway/egress/): [Stripe Smokescreen](https://github.com/stripe/smokescreen) v1.0.1, an HTTP `CONNECT` proxy, pinned to a release commit. It is **not** an MCP server: every connection to an address a user gave (the agents' MCP sessions, the bridge's test connection, OAuth discovery, token, refresh and revocation calls) go through it, and those clients have no other route out. It resolves each destination and connects to the very address it checked, refusing loopback, RFC 1918, link-local and the metadata address (`169.254.169.254`, `fd00:ec2::254`), CGNAT `100.64.0.0/10` (the tailnet), ULA, multicast and reserved ranges (`smokescreen.yaml`), so DNS rebinding cannot reach an internal address. It has no hostname ACL (users add arbitrary public servers) and no port rule: "https on 443 only" for MCP is enforced by the clients (`core/security/mcp_egress.py` in the bridge and the agents checks every request before it is sent); users' custom model servers may use http and any port (`check_endpoint_url`). The local compose runs it with `smokescreen.local.yaml`, which also allows the RFC 1918 ranges so a laptop or LAN model server works locally; Dennis runs the strict file baked in the image. Refusals are JSON log lines (`CANONICAL-PROXY-DECISION allow=false`).
 
 | Fact | Value |
 | --- | --- |
-| Image | `ghcr.io/konstantinosmpouros/magenticx_mcp_gateway` (locally built from `./mcp_gateway`) |
+| Image | `ghcr.io/konstantinosmpouros/magenticx_mcp_gateway` (locally built from `./mcp_gateway/egress`) |
 | Base | `gcr.io/distroless/static:nonroot` (UID 65532), no shell |
 | Port | 4750, never published |
 | Hardening | `read_only`, `cap_drop: ALL`, `no-new-privileges`; on Dennis `memory: 128M`, `pids: 128` |
 | Holds | Nothing: no volumes, no secrets; it sees only TLS tunnels |
 | Health | A static `/usr/local/bin/healthcheck` binary: a TCP connect to the listener, never an egress attempt |
-| Networks | `mcp_net` (internal, shared with agents and dialogue_bridge) and `mcp_egress_net` (its route out, nobody else's) |
+| Networks | `mcp_net` (internal, shared with agents, dialogue_bridge and mcp_servers) and `mcp_egress_net` (its route out, nobody else's) |
 
-There are no built-in MCP servers: a user picks a catalogue server or connector, or adds any remote server by its URL. See [mcp-servers](../flows/mcp-servers.md) and [connectors](../flows/connectors.md).
+### mcp_servers (Our own MCP servers)
+
+Built from [magenticx/mcp_gateway/servers/](../../magenticx/mcp_gateway/servers/), one container for all of them, a folder and a port each. Today: `outlook` (8101), mail and calendar over Microsoft Graph, by the open-source `@softeria/ms-365-mcp-server`, pinned. It holds no secret and stores nothing (each request brings the user's token), runs read-only as `node` with no capabilities, and has no route out but the proxy. On Dennis: `memory: 384M`, `pids: 128`. See [mcp-servers § Our own MCP servers](../flows/mcp-servers.md#our-own-mcp-servers-mcp_servers).
+
+Nobody has an MCP server without adding it: a user picks a catalogue server or connector, or adds any remote server by its URL. See [mcp-servers](../flows/mcp-servers.md) and [connectors](../flows/connectors.md).
 
 ### sandbox_runner (Optional)
 
@@ -339,7 +344,7 @@ sequenceDiagram
 Locally one compose file runs the whole platform, `mcp_gateway` included; the sandbox runner and Langfuse are optional sibling projects that share a network with it:
 
 ```text
-magenticx/docker-compose.yaml              ← ui, bridge, agents, postgres, setup (one-shot), redis, mcp_gateway; owns mcp_net, mcp_egress_net, sandbox_net
+magenticx/docker-compose.yaml              ← ui, bridge, agents, postgres, setup (one-shot), redis, mcp_gateway, mcp_servers; owns mcp_net, mcp_egress_net, sandbox_net
 sandbox repo: docker-compose.yaml         ← sandbox_runner (optional), joins sandbox_net
 langfuse repo: docker-compose.yaml        ← Langfuse (optional), shares the langfuse network
 ```
@@ -356,9 +361,9 @@ Local (`docker-compose.yaml`):
 
 | Network | Members |
 | --- | --- |
-| `backend` | internal — every service except `mcp_gateway` |
+| `backend` | internal — every service except `mcp_gateway` and `mcp_servers` |
 | `frontend` | agentic_ui, dialogue_bridge, agents, chat_postgres |
-| `mcp_net` | agents, dialogue_bridge, mcp_gateway — internal, project-scoped |
+| `mcp_net` | agents, dialogue_bridge, mcp_gateway, mcp_servers — internal, project-scoped |
 | `mcp_egress_net` | mcp_gateway only — its route to the internet |
 | `sandbox_net` | agents, sandbox_runner — internal (no route out), created by `docker-compose.yaml`; the optional runner joins it |
 | `langfuse` | agents and Langfuse's web service — declared by both projects, whichever starts first creates it |
@@ -367,11 +372,11 @@ Dennis (`docker-compose-denis.yaml`):
 
 | Network | Members |
 | --- | --- |
-| `backend` | internal — every service except `mcp_gateway` |
+| `backend` | internal — every service except `mcp_gateway` and `mcp_servers` |
 | `frontend` | agentic_ui, agents |
 | `bridge_egress` | dialogue_bridge — its only route out, to the identity provider (Microsoft Entra on Dennis) and the cloud KMS (OCI KMS on Dennis) |
 | `proxy` | external — agentic_ui, reached by Nginx Proxy Manager |
-| `mcp_net` | overlay, internal — agents, dialogue_bridge, mcp_gateway: the proxy is their only way to an MCP server |
+| `mcp_net` | overlay, internal — agents, dialogue_bridge, mcp_gateway, mcp_servers: the proxy is their only way to an MCP server |
 | `mcp_egress_net` | overlay — mcp_gateway only, its route out |
 | `sandbox` | external overlay, internal, made by hand — agents and the sandbox runner's compose project |
 | `langfuse` | external overlay, made by hand — agents and Langfuse's web service |
@@ -430,7 +435,7 @@ The ones that shape the deployment; every variable is in [configuration.md](conf
 | `MCP_GATEWAY_URL` | agents, dialogue_bridge | The `mcp_gateway` egress proxy, `http://mcp_gateway:4750` in both composes; empty = MCP off (no MCP connection at all) |
 | `MCP_CONNECT_TIMEOUT_SECONDS` / `MCP_READ_TIMEOUT_SECONDS` | agents | Per-server session deadline for connect + handshake + tool listing (default 10) and one MCP response (default 300); a server past it costs only its tools |
 | `USER_SECRETS_KMS_KEY_ID` / `USER_SECRETS_KMS_KEY_VERSION` | dialogue_bridge | The KMS key of the per-user secrets store (`DenisUserSecretsKey`) and its version label; unset = secrets fail closed — see [secrets](secrets.md) |
-| `MCP_OAUTH_CLIENTS(_FILE)` | dialogue_bridge | Our own Google, GitHub and Slack OAuth apps for the connectors (locally built from `GOOGLE_CLIENT_*` / `SLACK_CLIENT_*` / `GITHUB_*` in `.env`; on Dennis the Swarm secret `magenticx_mcp_oauth_clients_v3`, Google and GitHub) — see [connectors](../flows/connectors.md) |
+| `MCP_OAUTH_CLIENTS(_FILE)` | dialogue_bridge | Our own Google, GitHub, Microsoft (Outlook) and Slack OAuth apps for the connectors (locally built from `GOOGLE_CLIENT_*` / `SLACK_CLIENT_*` / `GITHUB_*` / `OUTLOOK_CLIENT_*` in `.env`; on Dennis the Swarm secret `magenticx_mcp_oauth_clients_v4`, all but Slack) — see [connectors](../flows/connectors.md) |
 | `MCP_*` (registry, OAuth, sweep, rate limits) | dialogue_bridge | Per-user MCP servers — see [configuration](configuration.md) |
 | `SANDBOX_EXECUTION_ENABLED` / `SANDBOX_RUNNER_URL` | agents | `execute` exists only when the flag is true **and** the URL is set. Dennis: `true` + `https://sandbox_runner:8090`; locally the compose sets the flag `true` and the URL is empty unless `.env` sets it |
 | `SANDBOX_RUNNER_TIMEOUT_SECONDS` | agents | Read timeout for one `execute` call (default 330, above the runner's 300 s wall clock) |
@@ -480,7 +485,8 @@ The ones that shape the deployment; every variable is in [configuration.md](conf
 | Concept | File | What to look for |
 | --- | --- | --- |
 | Core compose (services, networks, volumes) | [magenticx/docker-compose.yaml](../../magenticx/docker-compose.yaml) | port bindings, environment variable names, volume mounts |
-| MCP egress proxy | [magenticx/mcp_gateway/](../../magenticx/mcp_gateway/) | `Dockerfile` (pinned Smokescreen, distroless), `smokescreen.yaml` (deny ranges, timeouts, caps), `healthcheck/main.go` |
+| Our own MCP servers | [magenticx/mcp_gateway/servers/](../../magenticx/mcp_gateway/servers/) | `Dockerfile`, a folder per server (`outlook/`: pinned package, `tools.txt`) |
+| MCP egress proxy | [magenticx/mcp_gateway/egress/](../../magenticx/mcp_gateway/egress/) | `Dockerfile` (pinned Smokescreen, distroless), `smokescreen.yaml` (deny ranges, timeouts, caps), `healthcheck/main.go` |
 | Sandbox runner | [sandbox](https://github.com/konstantinosmpouros/sandbox) | sibling project: runner service, box image, Dennis runbook |
 | nginx config template | [magenticx/agentic_ui/nginx.conf.template](../../magenticx/agentic_ui/nginx.conf.template) | proxy_pass rules, header injection, buffer settings |
 | Vite dev config | [magenticx/agentic_ui/vite.config.ts](../../magenticx/agentic_ui/vite.config.ts) | dev server port, API proxy target |

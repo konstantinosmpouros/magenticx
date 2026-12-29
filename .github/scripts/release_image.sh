@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # Build, scan and (in publish mode) push one service's image to GHCR.
-#   bash .github/scripts/release_image.sh <service>
+#   bash .github/scripts/release_image.sh <service> [folder under magenticx/, when not its name]
 # Tag comes from docker-compose-denis.yaml; an already-published tag is skipped
 # (tags are never overwritten). Pushes only when RELEASE_MODE=publish.
 set -euo pipefail
 
-service="${1:?usage: release_image.sh <service>}"
+service="${1:?usage: release_image.sh <service> [folder]}"
+folder="${2:-$service}"
 compose="${COMPOSE_FILE:-magenticx/docker-compose-denis.yaml}"
 trivy="${TRIVY_IMAGE:?TRIVY_IMAGE must be set}"
 mode="${RELEASE_MODE:-check}"
@@ -45,7 +46,7 @@ docker build --pull --platform linux/arm64 \
   --label org.opencontainers.image.source="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
   --label org.opencontainers.image.revision="$GITHUB_SHA" \
   --label org.opencontainers.image.version="$tag" \
-  -t "$image" "magenticx/$service"
+  -t "$image" "magenticx/$folder"
 
 # Blocks fixable CRITICALs only.
 docker run --rm -v /var/run/docker.sock:/var/run/docker.sock "$trivy" \

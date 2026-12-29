@@ -124,6 +124,7 @@ conversations/conversations.ndjson
 conversations/messages.ndjson        one message per line, with conversation_id (and any manual compaction)
 conversations/message_usage.ndjson   where each answer's tokens went: main agent and each sub-agent, by model
 conversations/tool_usage.ndjson      what each answer's tools took (plan 41): calls, errors, time, output size — never input or output
+conversations/connector_activity.ndjson  what the agents did with each connector: tool, calls, errors, conversation — never what was sent or read
 conversations/tasks.ndjson           background sub-agent tasks (plan 41): what each was asked, by which answer,
                                      how it ended and what it spent — without its event log
 conversations/sources.ndjson         citation sources (plan 42): one web page per line, with conversation_id

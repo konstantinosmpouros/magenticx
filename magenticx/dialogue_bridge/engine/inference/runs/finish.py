@@ -18,6 +18,7 @@ from core.database import (
     ToolUsageTable,
 )
 from core.logging import get_logger
+from engine.agents.connector_activity import record_activity
 from engine.conversations.conversations import _preview
 from engine.inference.output_capture import capture_canvas_documents, capture_presented_files
 from engine.inference.activity import RunActivity, count_run_activity
@@ -270,6 +271,9 @@ async def _finish_run(run_id: str, runtime: InferenceRunRuntime, status_value: s
                 conversation.is_unread = True
             if has_usage:
                 await _record_usage_breakdown(db, run, conversation, runtime, activity)
+            # A stopped or failed answer too: what it did in an account stays done.
+            await record_activity(db, user_id=conversation.user_id, conversation_id=conversation.id,
+                                  source_id=run.id, calls=runtime.connector_calls.values())
 
         # The files the agent presented this run, in this transaction: their
         # cards must find them when the terminal frame reaches the UI.

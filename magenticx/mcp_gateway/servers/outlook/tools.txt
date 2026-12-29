@@ -1,0 +1,35 @@
+# Outlook's tools (names of @softeria/ms-365-mcp-server, one pattern a line).
+# The server knows nearly 400; only these are served. The same names, with what
+# each one may do, are in the bridge's migration 0102_outlook_connector: change
+# both together (tests/dialogue_bridge/core/test_mcp_local_servers.py).
+
+# Reading
+^list-mail-messages$
+^list-mail-folders$
+^list-mail-folder-messages$
+^get-mail-message$
+^list-mail-attachments$
+^list-calendars$
+^get-calendar-view$
+^get-specific-calendar-view$
+^get-calendar-event$
+
+# Changing
+^create-draft-email$
+^create-reply-draft$
+^update-mail-message$
+^move-mail-message$
+^accept-calendar-event$
+^tentatively-accept-calendar-event$
+^decline-calendar-event$
+
+# Reaching other people, or throwing something away
+^send-mail$
+^send-draft-message$
+^reply-mail-message$
+^reply-all-mail-message$
+^forward-mail-message$
+^delete-mail-message$
+^create-calendar-event$
+^update-calendar-event$
+^delete-calendar-event$

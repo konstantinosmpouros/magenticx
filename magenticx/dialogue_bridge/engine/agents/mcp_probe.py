@@ -45,10 +45,16 @@ from mcp.client.streamable_http import streamable_http_client
 from mcp.shared.exceptions import McpError
 
 from core.logging import get_logger, hash_identifier
-from core.security.mcp_egress import McpEgressRefused, McpEgressUnavailable, mcp_http_client
+from core.security.mcp_egress import (
+    LOCAL_SERVERS_HOST,
+    McpEgressRefused,
+    McpEgressUnavailable,
+    is_local_server,
+    mcp_http_client,
+)
 from core.settings import settings
 from engine.agents.mcp_snapshot import ServedTool, Snapshot, build_snapshot
-from engine.agents.mcp_url_guard import McpUrlError, check_url
+from engine.agents.mcp_url_guard import CheckedUrl, McpUrlError, check_url
 
 logger = get_logger(__name__)
 
@@ -189,7 +195,7 @@ async def _session(url: str, transport: str, headers: dict[str, str]) -> AsyncIt
             yield session
         return
     async with (
-        mcp_http_client(headers=headers, timeout=settings.mcp.probe_timeout_seconds) as client,
+        mcp_http_client(headers=headers, timeout=settings.mcp.probe_timeout_seconds, local=is_local_server(url)) as client,
         streamable_http_client(url, http_client=client) as (read_stream, write_stream, _session_id),
         mcp.ClientSession(read_stream, write_stream, read_timeout_seconds=read_timeout) as session,
     ):
@@ -251,7 +257,9 @@ def _classify(exc: BaseException, *, has_credentials: bool) -> str:
 
 async def _run(url: str, headers: dict[str, str]) -> ProbeResult:
     has_credentials = bool(headers)
-    async with mcp_http_client(headers=headers, timeout=settings.mcp.probe_timeout_seconds) as client:
+    async with mcp_http_client(
+        headers=headers, timeout=settings.mcp.probe_timeout_seconds, local=is_local_server(url)
+    ) as client:
         transport = await _preflight(client, url, has_credentials=has_credentials)
         if transport == TRANSPORT_SSE:
             await _check_sse(client, url, has_credentials=has_credentials)
@@ -259,7 +267,7 @@ async def _run(url: str, headers: dict[str, str]) -> ProbeResult:
         served = await _list_tools(session)
     if len(served) > settings.mcp.max_tools_per_server:
         return ProbeResult(ok=False, error_code="too_many_tools", transport=transport)
-    snapshot = build_snapshot(_served(served))
+    snapshot = build_snapshot(_served(served), own=is_local_server(url))
     if served and not snapshot.tools and snapshot.dropped_bad_name:
         return ProbeResult(ok=False, error_code="bad_tool_names", transport=transport)
     return ProbeResult(ok=True, transport=transport, snapshot=snapshot, tools=snapshot.tools)
@@ -271,12 +279,15 @@ async def probe_server(url: str, headers: dict[str, str] | None = None) -> Probe
     Never raises for a server's failure — every one is a :class:`ProbeResult`
     with a code. Raises :class:`McpEgressUnavailable` when MCP is off here (no
     proxy), which the caller turns into a 503.
+
+    One of the platform's own servers is taken as it is: only the catalogue
+    names one, every address a user gives has passed ``check_url`` before.
     """
     if not settings.mcp.enabled:
         raise McpEgressUnavailable("MCP_GATEWAY_URL is not set")
     headers = dict(headers or {})
     try:
-        checked = await check_url(url)
+        checked = CheckedUrl(url=url, host=LOCAL_SERVERS_HOST) if is_local_server(url) else await check_url(url)
     except McpUrlError:
         return ProbeResult(ok=False, error_code="address_not_allowed")
     host_ref = hash_identifier(checked.host)

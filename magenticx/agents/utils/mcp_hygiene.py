@@ -9,8 +9,8 @@ first; this module is pure (no I/O) so the rules can be driven directly:
   tool is dropped.
 * **Descriptions** lose control, zero-width and bidi characters and any
   HTML/XML-style markup (``<IMPORTANT>…``), and are cut to 1,024 characters.
-* **Input schemas** above 32 KB (as JSON) or nested deeper than 8 are dropped
-  with their tool.
+* **Input schemas** above 32 KB (as JSON) or nested deeper than 8 (16 on one
+  of the platform's own servers) are dropped with their tool.
 * **Counts**: at most 100 tools per server (more drops the whole server) and
   300 per run.
 * :func:`tools_hash` is the rug-pull check's fingerprint, the same function
@@ -33,6 +33,8 @@ MAX_TOOL_NAME_CHARS = 64
 MAX_DESCRIPTION_CHARS = 1024
 MAX_SCHEMA_BYTES = 32 * 1024
 MAX_SCHEMA_DEPTH = 8
+#: For the platform's own servers, whose definitions we reviewed: an email inside Outlook's tools goes 13 deep.
+OWN_SCHEMA_DEPTH = 16
 MAX_TOOLS_PER_SERVER = 100
 MAX_TOOLS_PER_RUN = 300
 
@@ -108,7 +110,7 @@ def _depth(node: Any, limit: int) -> int:
     return 1 + deepest
 
 
-def schema_acceptable(schema: Any) -> bool:
+def schema_acceptable(schema: Any, *, max_depth: int = MAX_SCHEMA_DEPTH) -> bool:
     """Whether an input schema is a JSON object within the size and depth caps."""
     if not isinstance(schema, Mapping):
         return False
@@ -118,14 +120,14 @@ def schema_acceptable(schema: Any) -> bool:
         return False
     if size > MAX_SCHEMA_BYTES:
         return False
-    return _depth(schema, MAX_SCHEMA_DEPTH) <= MAX_SCHEMA_DEPTH
+    return _depth(schema, max_depth) <= max_depth
 
 
-def drop_reason(tool: types.Tool) -> str | None:
-    """Why ``tool`` cannot be offered to a model, or ``None`` when it can."""
+def drop_reason(tool: types.Tool, *, own: bool = False) -> str | None:
+    """Why ``tool`` cannot be offered to a model, or ``None`` when it can (``own``: from a server of ours)."""
     if not valid_tool_name(tool.name):
         return "bad_name"
-    if not schema_acceptable(tool.inputSchema):
+    if not schema_acceptable(tool.inputSchema, max_depth=OWN_SCHEMA_DEPTH if own else MAX_SCHEMA_DEPTH):
         return "bad_schema"
     return None
 

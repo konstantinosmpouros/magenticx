@@ -51,6 +51,7 @@ moment it was created. All times are UTC.
 | `conversations/message_usage.ndjson` | Where each answer's tokens went: the main agent and each sub-agent, by model |
 | `conversations/tasks.ndjson` | Background sub-agent tasks your conversations ran: what each was asked, how it ended and what it spent |
 | `conversations/tool_usage.ndjson` | How often each answer's tools ran, failed and took, by agent and tool (never their input or output) |
+| `conversations/connector_activity.ndjson` | What your agents did with each connector, how often and in which conversation (never what they sent or read) |
 | `conversations/sources.ndjson` | The web pages your agents' searches found, which answers cite as `[src:ID]`: one per line, with its `conversation_id` |
 | `conversations/attachments.ndjson` | One attachment per line; `archive_path` is where its file is in this archive (empty in a text-only export) |
 | `conversations/reports.ndjson` | Conversations you reported |

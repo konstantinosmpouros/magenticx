@@ -359,7 +359,7 @@ flowchart LR
 - Tool identity is `server_id/tool_name`, stamped on each run's tool in `tool.metadata` (`utils/mcp_sessions.py`).
 - There are no built-in servers and no platform MCP keys: every server, URL and header comes from the run's bundle (a user who wants a search server adds it with their own key).
 - A user's remote server's tools are named `<prefix>__<tool>` (64 characters at most); a catalogue tool keeps its name unless it collides.
-- Tool names must match `^[A-Za-z0-9_-]{1,64}$`; descriptions are cleaned and capped at 1,024 characters; schemas over 32 KB or depth 8 are dropped; at most 100 tools per server and 300 per run (`utils/mcp_hygiene.py`).
+- Tool names must match `^[A-Za-z0-9_-]{1,64}$`; descriptions are cleaned and capped at 1,024 characters; schemas over 32 KB or depth 8 (16 on one of our own servers) are dropped; at most 100 tools per server and 300 per run (`utils/mcp_hygiene.py`).
 - A server's hints never decide an approval: in "Ask before changes" every MCP tool asks, except the read tools of a connector the platform reviewed, whose guarded tools ask in every mode (`mcp_rule` in `tool.metadata`). A live tool list whose hash differs from the approved one drops that server for the run (`mcp_tools_changed`).
 - A run borrows its owner's open sessions and leaves them warm for `MCP_SESSION_IDLE_SECONDS` (one owner, one exact configuration, so never another user's). A call never outlives its session: when a server drops it, the call fails at once (`_LiveSession`).
 - A server that asks the user itself before a sensitive call (Google's) has its question shown on the chat's question panel; where nobody can be asked the call is refused (`utils/mcp_approvals.py`).
@@ -569,7 +569,7 @@ From `magenticx/docker-compose.yaml`:
   - `LANGFUSE_BASE_URL` and the Langfuse key secrets
   - the plan 48 key variables (`KMS_BACKEND=file` locally)
 
-`mcp_gateway` (Stripe Smokescreen, `magenticx/mcp_gateway/`) is the only route out for MCP traffic: it alone is on `mcp_egress_net`, and it refuses every non-public destination. The sandbox runner is a sibling project in the workspace; it joins `sandbox_net` (owned here) as an external network:
+`mcp_gateway` (Stripe Smokescreen, `magenticx/mcp_gateway/egress/`) is the only route out for MCP traffic: it alone is on `mcp_egress_net`, and it refuses every non-public destination. The sandbox runner is a sibling project in the workspace; it joins `sandbox_net` (owned here) as an external network:
 
 - Sandbox runner: `POST /v1/exec` on `8090`, no host port — see [`../../../sandbox/README.md`](../../../sandbox/README.md)
 

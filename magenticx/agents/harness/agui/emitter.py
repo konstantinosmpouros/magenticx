@@ -276,13 +276,13 @@ class AGUIEmitter:
         return self.custom(TOKEN_USAGE_EVENT_TYPE, payload, namespace, exclude_none=True)
 
     def tool_usage(self, *, tool_call_id: str, tool_name: str, duration_ms: int, status: str, output_chars: int,
-                   namespace: str | None = None) -> Event:
+                   mcp_key: str | None = None, namespace: str | None = None) -> Event:
         """One settled tool call's metrics (never its arguments or output)."""
         payload = ToolUsageEvent(
             tool_call_id=tool_call_id, tool_name=str(tool_name)[:200], duration_ms=duration_ms,
-            status="error" if status == "error" else "ok", output_chars=output_chars,
+            status="error" if status == "error" else "ok", output_chars=output_chars, mcp_key=mcp_key,
         )
-        return self.custom(TOOL_USAGE_EVENT_TYPE, payload, namespace)
+        return self.custom(TOOL_USAGE_EVENT_TYPE, payload, namespace, exclude_none=True)
 
     def tool_output_delta(self, *, tool_call_id: str, stream: str, text: str, namespace: str | None = None) -> Event:
         """A piece of a running call's output (live only; the result replaces it)."""

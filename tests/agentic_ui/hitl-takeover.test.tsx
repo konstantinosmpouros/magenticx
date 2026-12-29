@@ -443,6 +443,43 @@ describe("approval card presenter", () => {
     });
   });
 
+  it("an email inside one nested object: its subject, text and recipients as rows, nothing left out", () => {
+    const action = view("create-draft-email", {
+      body: {
+        subject: "Trip",
+        body: { contentType: "text", content: "See you there." },
+        toRecipients: [{ emailAddress: { address: "maria@example.com" } }, { emailAddress: { address: "nikos@example.com" } }],
+        ccRecipients: [],
+      },
+    });
+    expect(action.detail).toEqual({
+      kind: "fields",
+      fields: [
+        { label: "Subject", value: "Trip", mono: false },
+        { label: "Content type", value: "text", mono: false },
+        { label: "Content", value: "See you there.", mono: false },
+        { label: "To recipients", value: "maria@example.com, nikos@example.com", mono: false },
+        // Empty here can mean "clear them", so it is said.
+        { label: "Cc recipients", value: "[]", mono: true },
+      ],
+    });
+  });
+
+  it("names a nested value by where it is when its own name is there twice", () => {
+    const action = view("create-calendar-event", {
+      start: { dateTime: "2027-01-02T10:00", timeZone: "UTC" },
+      end: { dateTime: "2027-01-02T11:00", timeZone: "UTC" },
+      attendees: [{ address: "maria@example.com", type: "required" }],
+    });
+    expect(action.detail?.kind === "fields" && action.detail.fields.map((field) => [field.label, field.value])).toEqual([
+      ["Start · Date time", "2027-01-02T10:00"],
+      ["Start · Time zone", "UTC"],
+      ["End · Date time", "2027-01-02T11:00"],
+      ["End · Time zone", "UTC"],
+      ["Attendees", '[{"address":"maria@example.com","type":"required"}]'],
+    ]);
+  });
+
   it("an unknown tool: a humanised name; the agent's own note kept, the middleware's dropped", () => {
     const action = view("drop_table", { table: "users" }, "Deletes the production table.");
     expect(approvalSentence(action)).toBe("Drop table");

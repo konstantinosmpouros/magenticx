@@ -2100,6 +2100,33 @@ class ToolUsageTable(Base):
     created_at = Column(DateTime, nullable=False)
 
 
+class ConnectorActivityTable(Base):
+    """What the agents did with a connector: one row per (answer or background task, server, tool).
+
+    Behind "Recent activity" on a connector's page. Metadata only, never what a
+    call sent or returned. ``source_id`` is the answer's message id or the
+    task's id; a task that settles again updates its own rows.
+    """
+    __tablename__ = "connector_activity"
+    __table_args__ = (
+        UniqueConstraint("source_id", "server_id", "tool", name="uq_connector_activity_source_tool"),
+        Index("ix_connector_activity_user_server_created", "user_id", "server_id", "created_at"),
+    )
+
+    id = Column(String, primary_key=True, default=gen_uuid)
+    user_id = Column(String, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    conversation_id = Column(
+        String, ForeignKey("conversations.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    source_id = Column(String, nullable=False)
+    server_id = Column(String, nullable=False)
+    # The server's own name of the tool.
+    tool = Column(String, nullable=False)
+    calls = Column(Integer, nullable=False)
+    errors = Column(Integer, nullable=False)
+    created_at = Column(DateTime, server_default=func.now(), nullable=False)
+
+
 class UsageDailyTable(Base):
     """One user's answers on one UTC day for one agent, summed (plan 33).
 

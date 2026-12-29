@@ -10,6 +10,8 @@ a DTO lives in.
 """
 from schema.agents.mcp_servers import (
     McpWarmOut,
+    ConnectorActivityItem,
+    ConnectorActivityResponse,
     CredentialsRequest,
     MAX_CONFIG_JSON_CHARS,
     MCP_HEADER_NAME_PATTERN,
@@ -393,6 +395,8 @@ __all__ = [
     "McpCustomHeader",
     "McpOAuthOut",
     "McpOAuthStartOut",
+    "ConnectorActivityItem",
+    "ConnectorActivityResponse",
     "McpPatchBody",
     "McpPendingToolChange",
     "McpKeyOut",

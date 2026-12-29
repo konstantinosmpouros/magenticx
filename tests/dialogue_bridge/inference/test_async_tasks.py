@@ -38,6 +38,7 @@ import engine.account.deletion as account_deletion
 import engine.inference.tasks.tasks as async_tasks
 import engine.inference.composer_queue as composer_queue
 from engine.account.data_export import archive as export_archive
+from engine.agents.connector_activity import list_activity
 from engine.account.data_export import limits as export_limits
 from engine.account.data_export import queries as export_queries
 from engine.account.data_export import stream as export_stream
@@ -193,6 +194,25 @@ async def test_a_task_naming_another_users_conversation_is_never_mirrored(sessio
     async with session_factory() as s:
         assert await s.get(ConversationTaskTable, "task-1") is None
     assert await _channel(ids["conversation_id"]) == []
+
+
+async def test_a_settled_task_leaves_what_it_did_with_a_connector(session_factory, seeded_user, seeded_agent):
+    ids = await _branchy_conversation(session_factory, seeded_user, seeded_agent)
+
+    async def settle(call_id: str) -> None:
+        await task_streams._client.xadd(task_events_key("task-1"), {"data": json.dumps(
+            {"type": "CUSTOM", "name": "TOOL_USAGE", "value": {
+                "tool_call_id": call_id, "tool_name": "send_message", "duration_ms": 5, "status": "ok",
+                "output_chars": 2, "mcp_key": "gmail/send_message"}})})
+        task = _task(ids["conversation_id"], seeded_user.id, status="success", settled_at=_now().isoformat() + "Z")
+        await async_tasks.apply_status_entry(
+            TaskStatusEntry.model_validate({"event": "TASK_SETTLED", "task": task}), session_factory=session_factory)
+
+    await settle("c1")
+    await settle("c2")                                     # put back to work, then settled again
+    async with session_factory() as s:
+        [item] = (await list_activity(s, seeded_user.id, "gmail")).items
+    assert (item.tool, item.calls) == ("send_message", 2)
 
 
 async def test_a_settle_captures_coalesced_events_and_books_usage_once(session_factory, seeded_user, seeded_agent):

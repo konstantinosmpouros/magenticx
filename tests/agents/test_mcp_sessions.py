@@ -136,6 +136,38 @@ async def test_no_bundle_opens_no_server(m, serve):
     assert tools == {} and outcomes == {} and seen == {}
 
 
+def test_the_platforms_own_server_comes_from_the_catalogue_only(m):
+    """``mcp_servers`` is a neighbour, reached directly: a user's own server may never name it."""
+    ours = "http://mcp_servers:8101/mcp"
+    kept = m.sessions.resolve_servers(_bundle(m, _catalogue("outlook", url=ours)))
+    assert [server.url for server in kept] == [ours]
+    assert m.sessions.resolve_servers(_bundle(m, _remote("r-mine", "mine", url=ours))) == []
+    for other in ("http://dialogue_bridge:8002/mcp", "https://mcp_servers:8101/mcp", "http://mcp_servers.evil.com/mcp",
+                  "http://u:p@mcp_servers:8101/mcp"):
+        assert m.sessions.resolve_servers(_bundle(m, _catalogue("outlook", url=other))) == [], other
+
+
+async def test_only_our_own_server_may_nest_its_definitions_deeper(m, serve):
+    schema: dict = {"type": "object"}
+    for _ in range(5):  # 11 levels
+        schema = {"type": "object", "properties": {"body": schema}}
+    assert not m.hygiene.schema_acceptable(schema) and m.hygiene.schema_acceptable(schema, max_depth=16)
+    deep = hostile.tool("send-mail", "Send.", schema)
+    serve(outlook=hostile.build_server("outlook", [deep]), other=hostile.build_server("other", [deep]))
+    tools, _ = await _open(m, _bundle(m, _catalogue("outlook", url="http://mcp_servers:8101/mcp"), _catalogue("other")))
+    assert [entry.key for entry in tools.values()] == ["outlook/send-mail"]
+
+
+async def test_a_client_of_our_own_servers_goes_nowhere_else(m):
+    async with m.egress.mcp_http_client(local=True) as client:
+        for url in ("https://example.com/", "http://redis:6379/"):
+            with pytest.raises(m.egress.McpEgressRefused):
+                await client.get(url)
+    async with m.egress.mcp_http_client() as client:
+        with pytest.raises(m.egress.McpEgressRefused):
+            await client.get("http://mcp_servers:8101/mcp")
+
+
 def test_there_is_no_builtin_kind(m):
     with pytest.raises(ValidationError):
         _bundle(m, {"id": "tavily", "kind": "builtin"})

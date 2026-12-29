@@ -14,6 +14,7 @@
  */
 import type {
   ConnectorAccess,
+  ConnectorActivityItem,
   McpAddServerBody,
   McpCatalogueEntry,
   McpConfigPreview,
@@ -28,6 +29,7 @@ import type {
 import { requestJson, requestVoid } from "../http";
 import { siteHost } from "../siteIcons";
 import {
+  ConnectorActivityWireSchema,
   McpConfigPreviewWireSchema,
   McpConfigViewWireSchema,
   McpOAuthStartWireSchema,
@@ -152,6 +154,7 @@ const toCatalogueEntry = (entry: McpCatalogueEntryWire): McpCatalogueEntry => ({
   accessBySignIn: entry.access_by_sign_in,
   reviewed: entry.reviewed,
   repositoriesUrl: httpsUrl(entry.repositories_url),
+  endsAtProvider: entry.ends_at_provider,
   available: entry.available,
 });
 
@@ -183,6 +186,23 @@ export async function getMcpServers(userId: string): Promise<McpServersResponse>
     catalogue: wire.catalogue.map(toCatalogueEntry),
     secretsWindow: wire.secrets_window,
   };
+}
+
+/** The newest things the agents did with one connector. */
+export async function getConnectorActivity(userId: string, serverId: string): Promise<ConnectorActivityItem[]> {
+  const wire = await requestJson(mcpServersUrl(userId, serverId, "activity"), {
+    schema: ConnectorActivityWireSchema,
+    fallbackMessage: i18n.t("common:errors.api.failedLoadMcpServers"),
+  });
+  return wire.items.map((item) => ({
+    id: item.id,
+    tool: item.tool,
+    calls: item.calls,
+    errors: item.errors,
+    at: item.at,
+    conversationId: item.conversation_id,
+    conversationTitle: item.conversation_title,
+  }));
 }
 
 /** Add a server (a catalogue pick, or a custom one); it arrives enabled, every tool off on every agent. */

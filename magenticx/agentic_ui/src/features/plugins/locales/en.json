@@ -396,10 +396,12 @@
     "encryptedText": "No agent or model ever sees it.",
     "endsTitle": "Disconnect ends it at once",
     "endsText": "We cancel the access at {{name}} and delete the sign-in.",
+    "endsHereText": "We delete the sign-in here. {{name}} lets only you remove magenticX there: do it in your account's settings.",
     "disconnect": "Disconnect",
     "disconnectNamed": "Disconnect {{name}}",
     "disconnectTitle": "Disconnect {{name}}?",
     "disconnectBody": "Agents lose access at once, in every chat. We cancel the sign-in at {{name}} and delete it.",
+    "disconnectHereBody": "Agents lose access at once, in every chat. We delete the sign-in here; to remove magenticX at {{name}} too, open your account's settings there.",
     "access": {
       "read": "Read only",
       "write": "Read & write"
@@ -644,6 +646,19 @@
     },
     "asksReviewed": "Reading never asks. Sending, sharing and deleting always do.",
     "readByService": "Read only keeps just the tools {{name}} itself marks as reading."
+  },
+  "activity": {
+    "title": "Recent activity",
+    "empty": "Nothing yet. What your agents do here will show up in this list.",
+    "failed": "The recent activity could not be loaded.",
+    "untitled": "Untitled chat",
+    "privateChat": "Private chat",
+    "showAll_one": "Show all {{count}}",
+    "showAll_other": "Show all {{count}}",
+    "times_one": "{{count}} time",
+    "times_other": "{{count}} times",
+    "failedCalls_one": "{{count}} failed",
+    "failedCalls_other": "{{count}} failed"
   },
   "repositories": {
     "title": "One more step",

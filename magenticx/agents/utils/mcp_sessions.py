@@ -74,6 +74,7 @@ from core.security.mcp_egress import (
     McpEgressRefused,
     McpEgressUnavailable,
     check_mcp_url,
+    is_local_server,
     mcp_http_client,
 )
 from core.settings import settings
@@ -179,6 +180,7 @@ def resolve_servers(bundle: McpAccessBundle | None) -> list[_Server]:
     caller that has none) means no servers: there is no built-in one to fall
     back to. An entry without a URL, or with a URL the egress rules refuse
     (not https, not port 443, userinfo), is skipped and logged by server id.
+    One of the platform's own servers is taken from the catalogue only.
     """
     if bundle is None:
         return []
@@ -188,7 +190,8 @@ def resolve_servers(bundle: McpAccessBundle | None) -> list[_Server]:
 def _user_entry(server: McpServerAccess) -> _Server | None:
     """A catalogue or remote bundle entry ready to open, or None (logged)."""
     try:
-        check_mcp_url(server.url or "")
+        if not (server.kind == "catalogue" and is_local_server(server.url)):
+            check_mcp_url(server.url or "")
     except McpEgressRefused:
         logger.warning("mcp_server_skipped", "MCP server URL refused by the egress rules",
                        server_id=server.id, server_kind=server.kind, reason="url_refused")
@@ -222,7 +225,7 @@ class _Held:
 
 def _http_client(server: _Server) -> httpx.AsyncClient:
     """``server``'s own proxied client; one that asks its own questions also gets the headers they need."""
-    client = mcp_http_client(headers=server.headers)
+    client = mcp_http_client(headers=server.headers, local=is_local_server(server.url))
     if asks_for_approval(server.url):
         client.event_hooks = {**client.event_hooks, "request": [*client.event_hooks["request"], declare_protocol]}
     return client
@@ -397,7 +400,7 @@ def _accept_server_tools(
     for tool in served:
         if tool.name in server.disabled_tools:
             continue
-        reason = drop_reason(tool)
+        reason = drop_reason(tool, own=is_local_server(server.url))
         if reason is not None:
             logger.warning("mcp_tool_dropped", "MCP tool refused by the tool rules",
                            server_id=server.id, server_kind=server.kind, reason=reason)

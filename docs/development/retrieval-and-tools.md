@@ -105,7 +105,7 @@ flowchart TD
 | --- | --- |
 | Tool names | `^[A-Za-z0-9_-]{1,64}$`, else the tool is dropped (`mcp_tool_dropped`) |
 | Descriptions | control, zero-width and bidi characters and HTML/XML-style markup stripped; cut to 1,024 characters |
-| Input schemas | over 32 KB or nested deeper than 8 → the tool is dropped |
+| Input schemas | over 32 KB or nested deeper than 8 (16 on one of our own servers, `mcp_servers`) → the tool is dropped |
 | Counts | more than 100 tools on one server drops that server (`mcp_server_too_many_tools`); past 300 tools in the run a server's tools are dropped (`mcp_run_too_many_tools`) |
 | Rug pull | a bundle entry's `tools_hash` is the list the user approved; a live list with another hash (`tools_hash` over name, description, inputSchema as served — the same function as the bridge) drops that server's tools for the run (`mcp_tools_changed`) |
 | Naming | catalogue tools keep their served names; a user's remote server's tools are `<prefix>__<tool>`, cut to 64 characters with an 8-hex sha256 suffix. A catalogue name reserved by a prebuilt tool or `task`, or wanted by two catalogue servers, is prefixed (both rivals are); a name still taken is dropped (`mcp_tool_name_collision`) |

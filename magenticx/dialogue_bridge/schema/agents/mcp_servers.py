@@ -21,6 +21,8 @@ from pydantic import (
     model_validator,
 )
 
+from schema.base import UTCDateTime
+
 #: A server id: a catalogue id (``github``, ``notion``) or ``r-<slug>``.
 MCP_SERVER_ID_PATTERN = r"^[a-z0-9][a-z0-9_-]{0,63}$"
 #: A custom header's name (the value is a secret).
@@ -191,6 +193,8 @@ class McpCatalogueEntryOut(BaseModel):
     reviewed: bool = False
     #: The provider's page where the user picks the repositories it may reach (GitHub).
     repositories_url: str | None = None
+    #: Disconnecting cancels the access at the provider too; false where it gives apps no way to (Microsoft).
+    ends_at_provider: bool = True
     #: False while it needs the platform's own app at the provider and none is configured.
     available: bool = True
 
@@ -369,6 +373,26 @@ class McpOAuthStartOut(BaseModel):
     """``POST /mcp-servers/{server_id}/oauth/start``: where to send the browser."""
 
     authorize_url: str
+
+
+class ConnectorActivityItem(BaseModel):
+    """One thing the agents did with a connector: a tool, in one answer or background task."""
+
+    id: str
+    #: The server's own name of the tool.
+    tool: str
+    calls: int
+    errors: int
+    at: UTCDateTime
+    #: Where it happened; both null for a private chat.
+    conversation_id: str | None = None
+    conversation_title: str | None = None
+
+
+class ConnectorActivityResponse(BaseModel):
+    """``GET /mcp-servers/{server_id}/activity``: the newest first."""
+
+    items: list[ConnectorActivityItem]
 
 
 # ---------------------------------------------------------------------------

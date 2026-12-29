@@ -7,6 +7,8 @@ composes are what make that true, so they are pinned here for both stacks:
 * ``mcp_gateway`` is on ``mcp_net`` and ``mcp_egress_net`` and nothing else
   (never ``backend``: a compromised proxy reaches no datastore);
 * ``mcp_egress_net`` is the proxy's alone, and ``mcp_net`` has no route out;
+* ``mcp_servers``, the platform's own MCP servers, is on ``mcp_net`` alone: it
+  sees users' mail, so its one way out is the proxy too;
 * ``agents`` and ``dialogue_bridge`` reach it on ``mcp_net`` with
   ``MCP_GATEWAY_URL`` pointing at it;
 * the retired Docker MCP Gateway's overlay is gone, and the platform holds no
@@ -84,7 +86,24 @@ def test_nothing_else_has_the_proxys_route_out(which):
 def test_mcp_net_is_internal_and_holds_only_the_proxy_and_its_clients(which):
     assert "internal: true" in _entries(_section(which, "networks"))["mcp_net"]
     members = {name for name, block in _services(which).items() if "mcp_net" in _networks_of(block)}
-    assert members == {"agents", "dialogue_bridge", "mcp_gateway"}
+    assert members == {"agents", "dialogue_bridge", "mcp_gateway", "mcp_servers"}
+
+
+@pytest.mark.parametrize("which", sorted(COMPOSES))
+def test_our_own_servers_have_no_route_out_and_hold_nothing(which):
+    block = _services(which)["mcp_servers"]
+    assert _networks_of(block) == {"mcp_net"}
+    assert re.search(r"(?m)^    read_only: true$", block)
+    assert _items(block, "cap_drop") == ["ALL"]
+    assert "no-new-privileges:true" in _items(block, "security_opt")
+    # Each request brings the user's own token; there is nothing here to steal.
+    assert not re.search(r"(?m)^    (secrets|environment|ports):", block)
+    assert "source:" not in block and "/opt/" not in block
+
+
+def test_our_own_servers_go_out_through_the_proxy():
+    dockerfile = (REPO_ROOT / "magenticx/mcp_gateway/servers/Dockerfile").read_text(encoding="utf-8")
+    assert f"HTTPS_PROXY={PROXY_URL}" in dockerfile and "NODE_USE_ENV_PROXY=1" in dockerfile
 
 
 @pytest.mark.parametrize("which", sorted(COMPOSES))

@@ -19,6 +19,10 @@ counted as an error, timed like any other call. Should a tool raise past it
 unchanged — there is no message to stamp, and ``GraphBubbleUp`` (a HITL pause,
 a parent command) is control flow that must reach the runner untouched.
 
+A connector's tool also carries its ``server/tool`` key (``mcp_key``): the name
+the model sees does not say whose tool it was, and the user's "Recent activity"
+of a connector must never guess.
+
 A ``Command`` result (state-writing tools) is stamped on the
 ToolMessage it carries for this call, with ``output_chars`` 0: its real output
 is a state update, not text the model reads back.
@@ -39,6 +43,10 @@ logger = get_logger(__name__)
 
 #: Key on ``ToolMessage.response_metadata`` the normalizer reads.
 TOOL_METRICS_KEY = "mx_tool_metrics"
+
+#: Where a connector's tool carries its ``server/tool`` key: ``utils.mcp_sessions.META_KEY``,
+#: which cannot be imported here (its package imports the normalizer, which imports this module).
+MCP_KEY = "mcp_key"
 
 #: Longest tool name carried on the event.
 MAX_TOOL_NAME = 200
@@ -108,11 +116,14 @@ class ToolMetricsMiddleware(AgentMiddleware):
             if message is None:
                 return
             name = (request.tool_call or {}).get("name") or message.name or "tool"
+            tool_metadata = getattr(getattr(request, "tool", None), "metadata", None)
+            mcp_key = tool_metadata.get(MCP_KEY) if isinstance(tool_metadata, dict) else None
             metrics = {
                 "tool_name": str(name)[:MAX_TOOL_NAME],
                 "duration_ms": duration_ms,
                 "status": "error" if message.status == "error" else "ok",
                 "output_chars": output_chars,
+                **({MCP_KEY: mcp_key} if isinstance(mcp_key, str) else {}),
             }
             message.response_metadata = {**(message.response_metadata or {}), TOOL_METRICS_KEY: metrics}
         except (AttributeError, TypeError, ValueError) as exc:

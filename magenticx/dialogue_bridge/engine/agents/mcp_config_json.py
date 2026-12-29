@@ -48,6 +48,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from core.auth.session import AuthContext
 from core.database import McpCatalogueEntryTable, UserMcpServerTable
 from core.logging import get_logger, hash_identifier
+from core.security.mcp_egress import is_local_server
 from core.settings import settings
 from engine.account import user_secrets
 from engine.account.step_up import has_secrets_window
@@ -247,14 +248,18 @@ async def _parse_server(
     if not isinstance(url, str) or not url.strip():
         _error(plan, parsed, path, f'"{name}" needs a "url".')
         return None
-    try:
-        checked = await check_url(url)
-    except McpUrlError as exc:
-        _error(plan, parsed, (*path, url_field), f'"{name}": {exc.message}')
-        return None
-    vendor = vendors_by_url.get(checked.url.rstrip("/"))
+    # One of the platform's own servers has an address no user may give: it is known by its entry only.
+    vendor = vendors_by_url.get(url.strip().rstrip("/")) if is_local_server(url.strip()) else None
+    address = url
+    if vendor is None:
+        try:
+            address = (await check_url(url)).url
+        except McpUrlError as exc:
+            _error(plan, parsed, (*path, url_field), f'"{name}": {exc.message}')
+            return None
+        vendor = vendors_by_url.get(address.rstrip("/"))
     desired = Desired(
-        key=name, line=parsed.line(path), url=vendor.url if vendor else checked.url,
+        key=name, line=parsed.line(path), url=vendor.url if vendor else address,
         transport="sse" if kind == "sse" else "streamable_http", catalogue_id=vendor.id if vendor else None,
     )
     if "headers" in raw:

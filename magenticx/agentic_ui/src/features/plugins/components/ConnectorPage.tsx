@@ -104,7 +104,7 @@ function Connector({ model, pmcp }: { model: ServerPageModel; pmcp: PluginsMcp }
           </InfoCard>
           <ConnectorIncluded model={model} pmcp={pmcp} />
         </div>
-        <ConnectorAside model={model} onRemove={pmcp.setRemoving} />
+        <ConnectorAside model={model} userId={pmcp.userId} onRemove={pmcp.setRemoving} />
       </div>
     </div>
   );

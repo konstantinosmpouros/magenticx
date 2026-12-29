@@ -318,9 +318,9 @@ A user types a URL; without a guard, `http://chat_postgres:5432`, `http://redis:
 
 | Key fact | Value / detail |
 | --- | --- |
-| Image | `ghcr.io/konstantinosmpouros/magenticx_mcp_gateway` (private), built from `magenticx/mcp_gateway/`: Smokescreen v1.0.1 pinned to commit `b464c02d…` (checked after the fetch), static Go build on distroless `static:nonroot` (UID 65532), plus a static healthcheck binary (a TCP connect to the listener, never an egress attempt). ARM64 + amd64, Trivy-scanned by CI |
+| Image | `ghcr.io/konstantinosmpouros/magenticx_mcp_gateway` (private), built from `magenticx/mcp_gateway/egress/`: Smokescreen v1.0.1 pinned to commit `b464c02d…` (checked after the fetch), static Go build on distroless `static:nonroot` (UID 65532), plus a static healthcheck binary (a TCP connect to the listener, never an egress attempt). ARM64 + amd64, Trivy-scanned by CI |
 | Port | 4750; `MCP_GATEWAY_URL=http://mcp_gateway:4750` on `agents` **and** `dialogue_bridge` |
-| Networks | `mcp_net` (internal: `agents`, `dialogue_bridge`, `mcp_gateway`) and `mcp_egress_net` (`mcp_gateway` alone: its only route out). Never on `backend`. Pinned by `tests/dialogue_bridge/core/test_mcp_compose.py` |
+| Networks | `mcp_net` (internal: `agents`, `dialogue_bridge`, `mcp_gateway`, `mcp_servers`) and `mcp_egress_net` (`mcp_gateway` alone: its only route out). Never on `backend`. Pinned by `tests/dialogue_bridge/core/test_mcp_compose.py` |
 | Deny ranges (`smokescreen.yaml`) | `0.0.0.0/8`, `10.0.0.0/8` (the overlays), `100.64.0.0/10` (the tailnet), `127.0.0.0/8`, `169.254.0.0/16`, `172.16.0.0/12`, `192.168.0.0/16`, `192.0.0.0/24`, `198.18.0.0/15`, `224.0.0.0/4`, `240.0.0.0/4`, `::1/128`, `fc00::/7`, `fe80::/10`, `ff00::/8`; addresses `169.254.169.254`, `fd00:ec2::254`; no self-connections. Smokescreen's own defaults refuse the rest of the non-public space |
 | No ACL | The destinations are arbitrary public servers users add, so a hostname allowlist cannot exist; the IP filter is the policy |
 | Port 443 | **Enforced by the clients**, not the proxy (Smokescreen has no port rule): `core/security/mcp_egress.py` (one copy per service) checks https / 443 / no userinfo before connecting and again in an httpx request hook on every request |
@@ -330,6 +330,18 @@ A user types a URL; without a guard, `http://chat_postgres:5432`, `http://redis:
 | Down | No MCP tools for runs (each session fails within its connect timeout); the run continues. The bridge's test answers `unreachable` |
 
 **Not only MCP.** A user's own **custom model server** (plan 47 §3.12, Settings → Providers) is reached the same way: the agents service builds its `ChatOpenAI` / `OpenAIEmbeddings` with the async and sync clients of `core/security/mcp_egress.py` (`mcp_http_client`, `mcp_sync_http_client`: the proxy, `trust_env=False`, no redirects, the https / 443 / no-userinfo hook), and the key test (`GET {base}/models`) goes through it too. Its URL arrives per request in `X-Provider-Endpoints`, never from the environment; the bridge refuses private and local addresses before saving (`utils/public_url.py`) and Smokescreen refuses them at connect time. Deploy-time `LLM_ENDPOINTS` (inside the stack's own network) are the one model path that connects directly. See [keys-and-providers § Phase 7](keys-and-providers.md#phase-7--custom-model-servers).
+
+### Our own MCP servers (mcp_servers)
+
+Some services have no public MCP server an app like ours may use. For those the platform runs one, in the second half of the same folder: `magenticx/mcp_gateway/egress/` is the door, `magenticx/mcp_gateway/servers/` is what runs on our side of it. One container (`mcp_servers`), a folder and a port for each server; today one, `outlook` on 8101 ([connectors.md](connectors.md)).
+
+| Key fact | Value / detail |
+| --- | --- |
+| Holds | Nothing: no secret, no volume, no database. Each request carries the user's own short-lived token (`Authorization: Bearer`), which the bridge keeps encrypted and refreshes |
+| Networks | `mcp_net` alone, which has no route out: the server reaches its vendor only through `mcp_gateway` (`HTTPS_PROXY`), under the same deny ranges. The door has no list of allowed hosts, so what it adds is that nothing private is in reach and every destination is logged |
+| Who may name it | Only a migration (a catalogue entry with `http://mcp_servers:<port>/mcp`). A URL a user types is still https on a public host; the bridge and the agents accept this address for a catalogue server alone, and connect to it directly, with a client that goes to that host and nowhere else (`mcp_http_client(local=True)`) |
+| Its tools | The vendor list is cut to what the connector needs (`outlook/tools.txt`) and goes through the same hygiene as any other, except that a definition may nest 16 deep instead of 8 (an email inside a tool's arguments does) |
+| Updating | A release at least 14 days old, pinned with its whole dependency tree in `package-lock.json`; the steps are in the head of its `Dockerfile`. A changed tool list asks every user to accept it, like any server's |
 
 ---
 
@@ -471,7 +483,8 @@ Async sub-agent tasks (plan 41) and workflow runs (plan 38) outlive the request 
 | Agents: tool keys | [magenticx/agents/utils/mcp_tools.py](../../magenticx/agents/utils/mcp_tools.py) | `build_tool_cache_key`, `get_tool_cache_key` |
 | Agents: approvals | [magenticx/agents/harness/tools/approval_policy.py](../../magenticx/agents/harness/tools/approval_policy.py) | `ApprovalPolicy.decide` (reasons `mode`, `execute`, `mcp_tool`, `gate`, `ux_tool`, `legacy`) |
 | Agents: egress client | [magenticx/agents/core/security/mcp_egress.py](../../magenticx/agents/core/security/mcp_egress.py) | `mcp_http_client`, `mcp_sync_http_client` (custom model servers too), `check_mcp_url` |
-| Egress proxy | [magenticx/mcp_gateway/Dockerfile](../../magenticx/mcp_gateway/Dockerfile), [smokescreen.yaml](../../magenticx/mcp_gateway/smokescreen.yaml) | pinned commit, deny ranges, timeouts |
+| Egress proxy | [egress/Dockerfile](../../magenticx/mcp_gateway/egress/Dockerfile), [smokescreen.yaml](../../magenticx/mcp_gateway/egress/smokescreen.yaml) | pinned commit, deny ranges, timeouts |
+| Our own servers | [servers/Dockerfile](../../magenticx/mcp_gateway/servers/Dockerfile), [servers/outlook/](../../magenticx/mcp_gateway/servers/outlook/) | the pinned package, `tools.txt`, the environment that keeps it quiet and small |
 | UI: Plugins page | [magenticx/agentic_ui/src/features/plugins/components/](../../magenticx/agentic_ui/src/features/plugins/components/) | `PluginsPage` (header: search, `AddMenu`; the two `KindTabs`), `ConnectorsList` ("Your connectors", "Most popular", a section per group; See all opens one), `ConnectorPage` (`server_parts/`: `ConnectorHero`, `ConnectorTools` with a switch per tool, `ConnectorIncluded`, `ConnectorAside`), `mcp_parts/` (`McpServerDialog`, `NewServerForm`, `ConnectKeyModal`, `ConnectDialog`, `McpToolChangeBanner`, `McpDuplicateNotice`, the `mcp.json` dialog) |
 | UI: hooks + helpers | [magenticx/agentic_ui/src/features/plugins/hooks/](../../magenticx/agentic_ui/src/features/plugins/hooks/), [lib/](../../magenticx/agentic_ui/src/features/plugins/lib/) | `usePluginsMcp`, `useMcpServers` (on/off and per-tool switches, optimistic), `useMcpServerForm` (URL detection), `useMcpOAuthConnect`, `useMcpConfigJson`, `useMcpCatalogueAdd`, `useBrowseState` (tab, search, open list, page); `browse.ts` (`yourConnectors`, `connectorSections`), `groups.ts` (`CONNECTOR_GROUPS`, `POPULAR_CONNECTORS`), `serverPage.ts`, `mcpServers.ts` (`serverAttention`) |
 | UI: popup end pages | [magenticx/agentic_ui/public/mcp-oauth-done.js](../../magenticx/agentic_ui/public/mcp-oauth-done.js) | `magenticx:mcp-oauth` message, opener + BroadcastChannel |

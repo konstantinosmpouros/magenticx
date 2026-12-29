@@ -188,8 +188,10 @@ def server_view(
     approved = registry.approved_tools(row)
     withheld = profiles.withheld_tools(row, entry, approved)
     profile = profiles.profile_of(entry)
+    # Of a reviewed connector the page keeps our own short lines; the server's are written for a model.
+    ours = {tool.name: tool.description for tool in tools_preview_view(entry)} if profile is not None else {}
     tools = [
-        McpToolOut(name=t["name"], description=t.get("description") or "",
+        McpToolOut(name=t["name"], description=ours.get(t["name"]) or t.get("description") or "",
                    read_only=bool(t.get("read_only")), destructive=bool(t.get("destructive", True)),
                    rule=profile.rule(t["name"]) if profile is not None else None)
         for t in approved if t["name"] not in withheld
@@ -273,6 +275,7 @@ async def list_mcp_servers(db: AsyncSession, user_id: str, session_id: str) -> M
             access_by_sign_in=profiles.access_needs_sign_in(entry),
             reviewed=profiles.profile_of(entry) is not None,
             repositories_url=profiles.repositories_url(entry),
+            ends_at_provider=profiles.ends_at_provider(entry),
             available=profiles.is_available(entry),
         ))
     return McpServersResponse(

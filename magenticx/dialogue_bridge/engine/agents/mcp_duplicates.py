@@ -50,19 +50,21 @@ def address_key(url: str | None) -> str | None:
     """The comparable address of a server URL, or None when it has no usable host.
 
     ``scheme://host/path``: scheme and host lower case (IDNA-encoded hosts
-    compare as written by ``urlsplit``), the path without trailing slashes,
-    no port, query or fragment. Path case is kept: servers may route by it.
+    compare as written by ``urlsplit``), the path without trailing slashes, no
+    query or fragment. A port is kept unless it is 443: the platform's own
+    servers share a host. Path case is kept: servers may route by it.
     """
     if not url:
         return None
     try:
         parts = urlsplit(url.strip())
-        host = parts.hostname
+        host, port = parts.hostname, parts.port
     except ValueError:
         return None
     if not host:
         return None
-    return f"{parts.scheme.lower()}://{host.lower().rstrip('.')}{parts.path.rstrip('/')}"
+    place = "" if port in (None, 443) else f":{port}"
+    return f"{parts.scheme.lower()}://{host.lower().rstrip('.')}{place}{parts.path.rstrip('/')}"
 
 
 def catalogue_at(entries: dict[str, McpCatalogueEntryTable], key: str | None) -> str | None:

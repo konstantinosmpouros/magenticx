@@ -760,7 +760,7 @@ class AGUIStreamNormalizer:
             self._add(out, self.emitter.tool_usage(
                 tool_call_id=call_id, tool_name=stamp.get("tool_name") or getattr(msg, "name", None) or "tool",
                 duration_ms=stamp.get("duration_ms"), status=stamp.get("status"),
-                output_chars=stamp.get("output_chars"),
+                output_chars=stamp.get("output_chars"), mcp_key=stamp.get("mcp_key"),
             ))
         except ValidationError:
             logger.warning("tool_usage_skipped", "Malformed tool metrics on a tool result", tool_call_id=call_id)

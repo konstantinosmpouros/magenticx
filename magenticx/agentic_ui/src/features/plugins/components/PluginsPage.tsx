@@ -149,6 +149,8 @@ export default function PluginsPage({
     pmcp.setDialog(null);
   };
   const removing = pmcp.removing;
+  // Microsoft lets only the user cancel an app's access there; the dialog must not promise it.
+  const endsHere = mcp.data?.catalogue.find((entry) => entry.id === removing?.catalogueId)?.endsAtProvider === false;
 
   const openBuilder = (name = "") => {
     setBuilderName(name);
@@ -351,7 +353,7 @@ export default function PluginsPage({
         confirmLabel={removing && signsInWithAccount(removing) ? t("connectors.disconnect") : t("common:actions.remove")}
         description={
           <>
-            {removing && signsInWithAccount(removing) ? t("connectors.disconnectBody", { name: removing.name }) : t("remove.body")}
+            {removing && signsInWithAccount(removing) ? t(endsHere ? "connectors.disconnectHereBody" : "connectors.disconnectBody", { name: removing.name }) : t("remove.body")}
             {mcp.stepUp.pending ? <StepUpNotice onCancel={mcp.stepUp.cancel} className="mt-3" /> : null}
           </>
         }

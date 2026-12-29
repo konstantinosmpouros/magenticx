@@ -33,6 +33,7 @@ from core.security.rate_limit import (
 )
 from engine.account.step_up import require_secrets_window
 from engine.agents import mcp_config_json
+from engine.agents.connector_activity import list_activity
 from engine.agents.mcp_servers import (
     add_server,
     install_catalogue_server,
@@ -45,6 +46,7 @@ from engine.agents.mcp_servers import (
 )
 from schema import (
     MCP_SERVER_ID_PATTERN,
+    ConnectorActivityResponse,
     McpAddBody,
     McpConfigApplyBody,
     McpConfigPreview,
@@ -194,6 +196,19 @@ async def delete_mcp_server(
     set_context(user_id=user_id)
     await remove_server(db, user_id, ctx, server_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.get("/{user_id}/mcp-servers/{server_id}/activity", response_model=ConnectorActivityResponse)
+async def get_mcp_server_activity(
+    user_id: str,
+    server_id: ServerId,
+    _: AuthUser = Depends(validate_userId),
+    _rl0: None = Depends(mcp_read_rate_limit),
+    db: AsyncSession = Depends(get_db),
+) -> ConnectorActivityResponse:
+    """What the agents last did with this connector, and in which chat (never what they sent or read)."""
+    set_context(user_id=user_id)
+    return await list_activity(db, user_id, server_id)
 
 
 @router.post("/{user_id}/mcp-servers/{server_id}/test", response_model=McpTestResult,

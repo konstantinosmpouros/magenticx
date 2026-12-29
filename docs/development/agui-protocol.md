@@ -183,7 +183,7 @@ Emitted once per **settled** `AIMessage` (read from `updates`-mode `usage_metada
 }
 ```
 
-One per settled tool call; `tool_name` is capped at 200 characters. A malformed `mx_tool_metrics` stamp is logged (`tool_usage_skipped`) and dropped — telemetry never breaks the stream.
+One per settled tool call; `tool_name` is capped at 200 characters. A connector's tool also has `mcp_key`, its `server/tool` in the server's own names (`gmail/send_message`). A malformed `mx_tool_metrics` stamp is logged (`tool_usage_skipped`) and dropped — telemetry never breaks the stream.
 
 #### `HITLInterruptEvent`
 

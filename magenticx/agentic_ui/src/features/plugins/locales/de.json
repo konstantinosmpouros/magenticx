@@ -396,10 +396,12 @@
     "encryptedText": "Kein Agent und kein Modell sieht sie.",
     "endsTitle": "Trennen wirkt sofort",
     "endsText": "Wir beenden den Zugriff bei {{name}} und löschen die Anmeldung.",
+    "endsHereText": "Wir löschen die Anmeldung hier. Bei {{name}} kannst nur du magenticX entfernen, in deinen Kontoeinstellungen.",
     "disconnect": "Trennen",
     "disconnectNamed": "{{name}} trennen",
     "disconnectTitle": "{{name}} trennen?",
     "disconnectBody": "Agents verlieren sofort den Zugriff, in jedem Chat. Wir beenden die Anmeldung bei {{name}} und löschen sie.",
+    "disconnectHereBody": "Agents verlieren sofort den Zugriff, in jedem Chat. Wir löschen die Anmeldung hier. Um magenticX auch bei {{name}} zu entfernen, öffne dort deine Kontoeinstellungen.",
     "access": {
       "read": "Nur lesen",
       "write": "Lesen und ändern"
@@ -644,6 +646,19 @@
     },
     "asksReviewed": "Lesen fragt nie. Senden, Teilen und Löschen fragen immer.",
     "readByService": "„Nur lesen“ behält nur die Tools, die {{name}} selbst als lesend kennzeichnet."
+  },
+  "activity": {
+    "title": "Letzte Aktivität",
+    "empty": "Noch nichts. Hier erscheint, was deine Agents tun.",
+    "failed": "Die letzte Aktivität konnte nicht geladen werden.",
+    "untitled": "Unbenannter Chat",
+    "privateChat": "Privater Chat",
+    "showAll_one": "Alle {{count}} anzeigen",
+    "showAll_other": "Alle {{count}} anzeigen",
+    "times_one": "{{count}}-mal",
+    "times_other": "{{count}}-mal",
+    "failedCalls_one": "{{count}} fehlgeschlagen",
+    "failedCalls_other": "{{count}} fehlgeschlagen"
   },
   "repositories": {
     "title": "Noch ein Schritt",

@@ -8,7 +8,8 @@ shows only that in the Plugins page and on an agent's Tools tab:
 * **Names** match ``^[A-Za-z0-9_-]{1,64}$`` or the tool is dropped.
 * **Descriptions** lose control, zero-width and bidi characters and any
   HTML/XML-style markup, and are cut to 1,024 characters.
-* **Input schemas** above 32 KB or nested deeper than 8 drop their tool.
+* **Input schemas** above 32 KB or nested deeper than 8 (16 on one of the
+  platform's own servers) drop their tool.
 * **Counts**: more than ``MCP_MAX_TOOLS_PER_SERVER`` (100) fails the server.
 
 :func:`tools_hash` is the fingerprint of the list **as served** (contract §2:
@@ -32,6 +33,8 @@ TOOL_NAME = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 MAX_DESCRIPTION_CHARS = 1024
 MAX_SCHEMA_BYTES = 32 * 1024
 MAX_SCHEMA_DEPTH = 8
+#: For the platform's own servers, whose definitions we reviewed: an email inside Outlook's tools goes 13 deep.
+OWN_SCHEMA_DEPTH = 16
 
 #: Characters that change how text renders without being visible: zero-width,
 #: joiners, word joiner and invisible operators, the BOM, and every bidi
@@ -93,7 +96,7 @@ def _depth(node: Any, limit: int) -> int:
     return 1 + deepest
 
 
-def schema_acceptable(schema: Any) -> bool:
+def schema_acceptable(schema: Any, *, max_depth: int = MAX_SCHEMA_DEPTH) -> bool:
     """Whether an input schema is a JSON object within the size and depth caps."""
     if not isinstance(schema, Mapping):
         return False
@@ -101,7 +104,7 @@ def schema_acceptable(schema: Any) -> bool:
         size = len(json.dumps(schema, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
     except (TypeError, ValueError):
         return False
-    return size <= MAX_SCHEMA_BYTES and _depth(schema, MAX_SCHEMA_DEPTH) <= MAX_SCHEMA_DEPTH
+    return size <= MAX_SCHEMA_BYTES and _depth(schema, max_depth) <= max_depth
 
 
 def _schema_hash(schema: Any) -> str:
@@ -135,13 +138,14 @@ class Snapshot:
     dropped_bad_schema: int
 
 
-def build_snapshot(served: Sequence[ServedTool]) -> Snapshot:
+def build_snapshot(served: Sequence[ServedTool], *, own: bool = False) -> Snapshot:
     """The stored form of a server's tools: sanitised entries plus the served-list hash.
 
     Each entry: ``name``, ``description`` (cleaned), ``read_only`` and
     ``destructive`` (the server's own hints; MCP's defaults when absent —
     ``destructiveHint`` is true unless the tool is read-only) and
-    ``schema_hash`` (to tell a changed tool from an unchanged one).
+    ``schema_hash`` (to tell a changed tool from an unchanged one). ``own``:
+    one of the platform's own servers, whose schemas may nest deeper.
     """
     tools: list[dict[str, Any]] = []
     bad_name = bad_schema = 0
@@ -150,7 +154,7 @@ def build_snapshot(served: Sequence[ServedTool]) -> Snapshot:
         if not valid_tool_name(tool.name) or tool.name in seen:
             bad_name += 1
             continue
-        if not schema_acceptable(tool.input_schema):
+        if not schema_acceptable(tool.input_schema, max_depth=OWN_SCHEMA_DEPTH if own else MAX_SCHEMA_DEPTH):
             bad_schema += 1
             continue
         seen.add(tool.name)

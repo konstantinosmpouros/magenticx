@@ -65,13 +65,13 @@ services:
 
   # The one door out for MCP traffic (plan 46): an egress proxy (Stripe
   # Smokescreen), not an MCP server. Public internet only — see
-  # mcp_gateway/Dockerfile. The retired ../../mcp_gateway sibling used the same
+  # mcp_gateway/egress/Dockerfile. The retired ../../mcp_gateway sibling used the same
   # container name: stop it before starting this stack.
   mcp_gateway: # 4750
     image: mcp_gateway
     container_name: mcp_gateway
     build:
-      context: ./mcp_gateway
+      context: ./mcp_gateway/egress
       dockerfile: Dockerfile
     read_only: true
     cap_drop:
@@ -83,10 +83,31 @@ services:
     # laptop or the LAN works (smokescreen.local.yaml; Dennis keeps the strict one).
     command: ["--config-file", "/etc/smokescreen.local.yaml"]
     volumes:
-      - ./mcp_gateway/smokescreen.local.yaml:/etc/smokescreen.local.yaml:ro
+      - ./mcp_gateway/egress/smokescreen.local.yaml:/etc/smokescreen.local.yaml:ro
     networks:
       - mcp_net
       - mcp_egress_net
+
+
+  # The platform's own MCP servers, for services with no public one (today
+  # Outlook, on Microsoft Graph) — see mcp_gateway/servers/Dockerfile. No
+  # secret and no route out of its own: it reaches Microsoft through mcp_gateway.
+  mcp_servers: # 8101 (outlook)
+    image: mcp_servers
+    container_name: mcp_servers
+    build:
+      context: ./mcp_gateway/servers
+      dockerfile: Dockerfile
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m,mode=1777
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+    networks:
+      - mcp_net
 
 
   chat_postgres: # 5432
@@ -217,7 +238,7 @@ services:
       - MCP_GATEWAY_URL=http://mcp_gateway:4750
       # Our own apps at the providers that need one (.env § Connectors); an empty
       # id leaves that provider's connectors under "Coming later".
-      - 'MCP_OAUTH_CLIENTS={"google":{"client_id":"${GOOGLE_CLIENT_ID:-}","client_secret":"${GOOGLE_CLIENT_SECRET:-}"},"slack":{"client_id":"${SLACK_CLIENT_ID:-}","client_secret":"${SLACK_CLIENT_SECRET:-}"},"github":{"client_id":"${GITHUB_CLIENT_ID:-}","client_secret":"${GITHUB_CLIENT_SECRET:-}","app":"${GITHUB_APP:-}"}}'
+      - 'MCP_OAUTH_CLIENTS={"google":{"client_id":"${GOOGLE_CLIENT_ID:-}","client_secret":"${GOOGLE_CLIENT_SECRET:-}"},"slack":{"client_id":"${SLACK_CLIENT_ID:-}","client_secret":"${SLACK_CLIENT_SECRET:-}"},"github":{"client_id":"${GITHUB_CLIENT_ID:-}","client_secret":"${GITHUB_CLIENT_SECRET:-}","app":"${GITHUB_APP:-}"},"microsoft":{"client_id":"${OUTLOOK_CLIENT_ID:-}","client_secret":"${OUTLOOK_CLIENT_SECRET:-}"}}'
     depends_on:
       agents:
         condition: service_started
@@ -262,8 +283,8 @@ networks:
   backend:
     internal: true
   frontend:
-  # agents + dialogue_bridge ↔ mcp_gateway only, and internal: the proxy is
-  # their one way to an MCP server (plan 46). Project-scoped (no fixed name),
+  # agents + dialogue_bridge ↔ mcp_gateway and mcp_servers only, and internal:
+  # the proxy is the one way out, for all three (plan 46). Project-scoped (no fixed name),
   # so the retired ../../mcp_gateway sibling, which joined a network named
   # `mcp_net`, can never join this one.
   mcp_net:

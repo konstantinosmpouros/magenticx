@@ -204,6 +204,8 @@ class ToolUsageEvent(BaseModel):
     duration_ms: int
     status: Literal["ok", "error"]
     output_chars: int
+    #: ``server/tool`` of a connector's tool, in the server's own names; absent for every other tool.
+    mcp_key: str | None = None
 
 
 # ------------------------------------------------------------------

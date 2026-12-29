@@ -1270,6 +1270,22 @@ The tool rollup (migration `0041`): what `tool_usage` would sum to per user, UTC
 
 **Lifecycle.** The rollups (`tool_usage_daily` included) outlive a deleted conversation on purpose (the spend happened); the account purge deletes them explicitly in its user step.
 
+### `connector_activity`
+
+What the agents did with each connector (migration `0101`), behind "Recent activity" on a connector's page: one row per (answer or background task, server, tool). Metadata only, never what a call sent or returned.
+
+| Column | Type | Null | Notes |
+| --- | --- | --- | --- |
+| `id` | `String` | No | PK |
+| `user_id` | `String` | No | FK → `users.id` CASCADE |
+| `conversation_id` | `String` | No | FK → `conversations.id` CASCADE; indexed |
+| `source_id` | `String` | No | The answer's message id, or the task's id. A task that settles again updates its rows |
+| `server_id`, `tool` | `String` | No | The connector, and the server's own name of the tool |
+| `calls`, `errors` | `Integer` | No | |
+| `created_at` | `DateTime` | No | `now()` |
+
+**Constraints and indexes:** `uq_connector_activity_source_tool` (`source_id`, `server_id`, `tool`), `ix_connector_activity_user_server_created` (`user_id`, `server_id`, `created_at`), `ix_connector_activity_conversation_id`.
+
 ### `account_deletions`
 
 One "delete my account" request (plan 32): the purge's state machine **and** the proof it happened. It outlives the user on purpose — `user_id` is set to `NULL` when the user row is deleted, and `user_ref` (an HMAC of the id under the log-redaction key, `h:<16 hex>`, the form the logs use) is what remains. No email, name or content is stored. Added in migration `0029`. See [account-deletion](../flows/account-deletion.md).

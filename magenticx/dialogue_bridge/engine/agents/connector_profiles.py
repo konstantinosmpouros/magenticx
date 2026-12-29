@@ -26,6 +26,8 @@ and every tool asks first. With one:
   revocation the metadata leaves out (Slack; GitHub's own kind has a
   ``revoke_method``), and ``account`` says where the token answer names who
   signed in, or the field to read at ``account_url`` when it does not.
+  ``auth_server`` names the sign-in's own addresses for a server of ours
+  (Outlook), which has none to discover: it only passes the user's token on.
 
 A profile without scopes (GitHub, whose permissions are fixed on our app) gives
 the same rules, but its levels are ours to keep and change without a sign-in.
@@ -54,6 +56,8 @@ RULE_READ = "read"
 RULE_WRITE = "write"
 RULE_GUARDED = "guarded"
 
+_AUTH_SERVER = ("issuer", "authorization_endpoint", "token_endpoint")
+
 
 def _names(value: Any) -> tuple[str, ...]:
     return tuple(item for item in value if isinstance(item, str) and item) if isinstance(value, list) else ()
@@ -76,6 +80,8 @@ class ConnectorProfile:
     account: str | None = None
     account_url: str | None = None
     repositories_url: str | None = None
+    #: ``issuer``, ``authorization_endpoint`` and ``token_endpoint``; all three or None.
+    auth_server: dict[str, str] | None = None
 
     @property
     def levels(self) -> list[Access]:
@@ -107,6 +113,9 @@ def profile_of(entry: McpCatalogueEntryTable | None) -> ConnectorProfile | None:
     tools = raw.get("tools") if isinstance(raw.get("tools"), dict) else {}
     authorize = raw.get("authorize") if isinstance(raw.get("authorize"), dict) else {}
 
+    server = raw.get("auth_server")
+    named = isinstance(server, dict) and all(isinstance(server.get(key), str) and server[key] for key in _AUTH_SERVER)
+
     def text(key: str) -> str | None:
         return raw[key] if isinstance(raw.get(key), str) and raw[key] else None
 
@@ -124,6 +133,7 @@ def profile_of(entry: McpCatalogueEntryTable | None) -> ConnectorProfile | None:
         account=text("account"),
         account_url=text("account_url"),
         repositories_url=text("repositories_url"),
+        auth_server={key: server[key] for key in _AUTH_SERVER} if named else None,
     )
 
 
@@ -152,6 +162,12 @@ def repositories_url(entry: McpCatalogueEntryTable) -> str | None:
         return None
     app = (settings.mcp.oauth_clients.get(client_key(entry)) or {}).get("app") or ""
     return profile.repositories_url.format(app=quote(app, safe="")) if app else None
+
+
+def ends_at_provider(entry: McpCatalogueEntryTable) -> bool:
+    """Whether disconnecting also cancels the access at the provider: not where it gives apps no way to (Microsoft)."""
+    profile = profile_of(entry)
+    return profile is None or profile.auth_server is None or profile.revoke_url is not None
 
 
 def levels_of(entry: McpCatalogueEntryTable) -> list[Access]:
@@ -216,6 +232,7 @@ __all__ = [
     "access_of",
     "account_of",
     "client_key",
+    "ends_at_provider",
     "is_available",
     "levels_of",
     "profile_of",

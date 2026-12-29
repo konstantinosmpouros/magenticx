@@ -1,0 +1,8 @@
+{
+  "name": "magenticx-mcp-outlook",
+  "private": true,
+  "description": "Outlook's tools: the open-source Microsoft 365 MCP server, pinned (see ../Dockerfile)",
+  "dependencies": {
+    "@softeria/ms-365-mcp-server": "0.205.1"
+  }
+}

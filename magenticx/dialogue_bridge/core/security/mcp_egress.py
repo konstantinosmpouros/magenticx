@@ -18,6 +18,10 @@ see:
 * **No redirects** (``follow_redirects=False``): a redirect from an MCP or
   OAuth endpoint is an answer, never followed.
 
+The one exception is ``local=True``: the platform's own servers (the
+``mcp_servers`` container) are neighbours, not destinations. That client goes
+to them directly and to nothing else (:func:`check_local_url`).
+
 The agents service has its own copy of this module for its MCP sessions.
 
 Tests drive the clients through an in-process transport
@@ -31,6 +35,8 @@ from core.settings import settings
 
 #: The only port an MCP server (or its OAuth endpoints) may be reached on.
 MCP_PORT = 443
+#: The container of the platform's own MCP servers (``mcp_gateway/servers``), beside us on ``mcp_net``.
+LOCAL_SERVERS_HOST = "mcp_servers"
 #: Environments in which a test transport may replace the proxy.
 _TEST_ENVS = frozenset({"development", "test"})
 
@@ -67,10 +73,40 @@ def check_mcp_url(url: str | httpx.URL) -> httpx.URL:
     return parsed
 
 
+def is_local_server(url: str | httpx.URL | None) -> bool:
+    """Whether ``url`` is one of the platform's own MCP servers (the ``mcp_servers`` container).
+
+    They sit beside us on ``mcp_net``, so they are the one MCP address reached
+    directly and over plain http. Only a catalogue entry (written by a
+    migration) can name one: the URL rules refuse it from a user
+    (``engine.agents.mcp_url_guard``).
+    """
+    try:
+        parsed = httpx.URL(url or "")
+    except (httpx.InvalidURL, TypeError):
+        return False
+    return parsed.scheme == "http" and parsed.host == LOCAL_SERVERS_HOST and not parsed.userinfo
+
+
+def check_local_url(url: str | httpx.URL) -> httpx.URL:
+    """``url`` parsed, if it is one of the platform's own servers; raises :class:`McpEgressRefused` otherwise."""
+    if not is_local_server(url):
+        raise McpEgressRefused("Not one of the platform's own MCP servers")
+    return httpx.URL(url)
+
+
 async def _refuse_disallowed(request: httpx.Request) -> None:
     """httpx request hook: the URL rules, on every request the client sends."""
     try:
         check_mcp_url(request.url)
+    except McpEgressRefused as exc:
+        raise McpEgressRefused(str(exc), request=request) from None
+
+
+async def _refuse_not_local(request: httpx.Request) -> None:
+    """The same hook for a client of the platform's own servers: nothing but them."""
+    try:
+        check_local_url(request.url)
     except McpEgressRefused as exc:
         raise McpEgressRefused(str(exc), request=request) from None
 
@@ -91,12 +127,14 @@ def mcp_http_client(
     *,
     headers: dict[str, str] | None = None,
     timeout: httpx.Timeout | float | None = None,
+    local: bool = False,
 ) -> httpx.AsyncClient:
     """An ``httpx.AsyncClient`` for one MCP server or OAuth endpoint, through ``mcp_gateway``.
 
     ``headers`` are that one server's (its credentials included): a client is
-    never shared between servers. Raises :class:`McpEgressUnavailable` when no
-    proxy is configured.
+    never shared between servers. ``local`` is for one of the platform's own
+    servers: direct, and to them only. Raises :class:`McpEgressUnavailable`
+    when no proxy is configured (MCP is off, local servers included).
     """
     proxy = settings.mcp.gateway_url.strip()
     if not proxy:
@@ -108,18 +146,23 @@ def mcp_http_client(
         "timeout": timeout,
         "follow_redirects": False,
         "trust_env": False,
-        "event_hooks": {"request": [_refuse_disallowed]},
+        "event_hooks": {"request": [_refuse_not_local if local else _refuse_disallowed]},
     }
     if _test_transport is not None:
         return httpx.AsyncClient(transport=_test_transport, **common)
+    if local:
+        return httpx.AsyncClient(**common)
     return httpx.AsyncClient(proxy=proxy, **common)
 
 
 __all__ = [
+    "LOCAL_SERVERS_HOST",
     "MCP_PORT",
     "McpEgressRefused",
     "McpEgressUnavailable",
+    "check_local_url",
     "check_mcp_url",
+    "is_local_server",
     "mcp_http_client",
     "set_test_transport",
 ]

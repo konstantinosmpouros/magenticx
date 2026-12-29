@@ -7,6 +7,7 @@ import time
 from copy import deepcopy
 from typing import Any
 from core.settings import settings
+from engine.agents.connector_activity import ConnectorCall, connector_call
 from engine.inference.output_capture import DOCUMENT_SUFFIX, OUTPUT_PREFIX, SOURCE_PATH_MAX_CHARS
 from schema.base import CONTEXT_PARTS
 from utils.pricing import call_cost_micros
@@ -280,6 +281,9 @@ class InferenceRunRuntime:
         # wrapped after being seen bare.
         self.tool_groups: dict[tuple[str, str, str], dict[str, int]] = {}
         self._tool_by_call: dict[str, tuple[tuple[str, str, str], dict[str, int]]] = {}
+        # The calls among them that used a connector, by tool_call_id, for its
+        # "Recent activity".
+        self.connector_calls: dict[str, ConnectorCall] = {}
         # task_id → sub-agent type, from TASK_SUBAGENT, so a wrapped call is
         # booked to "researcher" rather than to an anonymous sub-agent.
         self._subagent_types: dict[str, str] = {}
@@ -391,6 +395,9 @@ class InferenceRunRuntime:
         call_id = value.get("tool_call_id")
         token = str(call_id) if call_id is not None else f"tool-{self.next_seq}"
         tool_name = str(value.get("tool_name") or "")[:200] or "unknown tool"
+        connector = connector_call(value)
+        if connector is not None:
+            self.connector_calls[token] = connector
         key = ("main", "", tool_name) if main_agent else ("subagent", self._subagent_label(task_id), tool_name)
         if self._book_once(self._tool_by_call, self.tool_groups, token, key):
             return

@@ -251,14 +251,14 @@ Key concepts:
 
 Description:
 
-- MCP tool catalog service over SSE
+- `egress/`: the egress proxy (Stripe Smokescreen) every remote MCP connection leaves through
+- `servers/`: the platform's own MCP servers (Outlook), a separate container on the internal MCP network
 
 Key concepts:
 
-- Tool catalog exposure
-- Server configuration and secret usage
-- SSE transport
-- External tool connectivity and service credentials
+- Deny ranges: nothing private, no metadata address
+- The own servers hold no secret: each request carries the user's short-lived token
+- They have no route out but the proxy, and only a catalogue entry may name them
 
 ## What To Keep In Mind
 

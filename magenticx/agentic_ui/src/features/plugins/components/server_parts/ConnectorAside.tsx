@@ -10,15 +10,24 @@ import { accessLabel } from "@/features/plugins/lib/connectorAccess";
 import { lastCheckedWhen, secretLine } from "@/features/plugins/lib/mcpServers";
 import { authLabel, keyHeaderOf, type ServerPageModel } from "@/features/plugins/lib/serverPage";
 import { AsideLine, AsideRows, SecurityRow } from "./AsideRows";
+import { ConnectorActivity } from "./ConnectorActivity";
 
 const TRANSPORT_LABEL = { streamable_http: "aside.transport.streamableHttp", sse: "aside.transport.sse" } as const;
 
 /**
  * The side column of a connector's page: how it stands (whose account and what
- * it may do, or its key), where it connects when that is not a known service's
+ * it may do, or its key), what the agents last did there, where it connects when that is not a known service's
  * own sign-in, what keeps it safe, and the way out.
  */
-export function ConnectorAside({ model, onRemove }: { model: ServerPageModel; onRemove: (server: McpServer) => void }) {
+export function ConnectorAside({
+  model,
+  userId,
+  onRemove,
+}: {
+  model: ServerPageModel;
+  userId: string | null;
+  onRemove: (server: McpServer) => void;
+}) {
   const { t } = useTranslation(["plugins", "common"]);
   const { server, entry, name } = model;
   const status = server ? serverStatus(server) : null;
@@ -42,6 +51,8 @@ export function ConnectorAside({ model, onRemove }: { model: ServerPageModel; on
         </InfoCard>
       ) : null}
 
+      {server ? <ConnectorActivity userId={userId} server={server} tools={model.tools} /> : null}
+
       {account ? null : <Connection model={model} />}
 
       <InfoCard title={t("aside.security")} className="[&>div:last-child]:mt-3">
@@ -55,7 +66,7 @@ export function ConnectorAside({ model, onRemove }: { model: ServerPageModel; on
               text={t("connectors.encryptedText")}
             />
           )}
-          {account ? <SecurityRow icon={FileClock} title={t("connectors.endsTitle")} text={t("connectors.endsText", { name })} /> : null}
+          {account ? <SecurityRow icon={FileClock} title={t("connectors.endsTitle")} text={t(model.entry?.endsAtProvider === false ? "connectors.endsHereText" : "connectors.endsText", { name })} /> : null}
           <SecurityRow icon={ShieldCheck} title={t("aside.reviewTitle")} text={t("aside.reviewText")} />
           {account ? null : (
             <SecurityRow

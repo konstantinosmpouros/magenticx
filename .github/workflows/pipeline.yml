@@ -202,7 +202,12 @@ jobs:
       # The MCP egress proxy (plan 46): Smokescreen, built from a pinned commit.
       - name: mcp_gateway — build, scan, push image
         if: steps.release.outputs.images == 'true'
-        run: bash .github/scripts/release_image.sh mcp_gateway
+        run: bash .github/scripts/release_image.sh mcp_gateway mcp_gateway/egress
+
+      # The platform's own MCP servers (Outlook), pinned by their lockfile.
+      - name: mcp_servers — build, scan, push image
+        if: steps.release.outputs.images == 'true'
+        run: bash .github/scripts/release_image.sh mcp_servers mcp_gateway/servers
 
       # The one-shot setup job (steps/: today the per-service Postgres roles).
       - name: setup — build, scan, push image
@@ -215,7 +220,7 @@ jobs:
         run: |
           anon=$(mktemp -d)
           failed=0
-          for svc in dialogue_bridge agents agentic_ui mcp_gateway setup; do
+          for svc in dialogue_bridge agents agentic_ui mcp_gateway mcp_servers setup; do
             image=$(grep -oE "ghcr\.io/[^/]+/magenticx_$svc:v[0-9]+\.[0-9]+\.[0-9]+" "$COMPOSE_FILE")
             if out=$(DOCKER_CONFIG="$anon" docker manifest inspect "$image" 2>&1); then
               echo "::error::$image can be pulled WITHOUT credentials — it is PUBLIC. Make it private: github.com/users/$GITHUB_REPOSITORY_OWNER/packages/container/magenticx_$svc/settings → Danger Zone → Change visibility."

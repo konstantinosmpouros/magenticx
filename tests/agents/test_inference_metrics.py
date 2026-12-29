@@ -20,6 +20,7 @@ Pinned:
   the first-token callback.
 """
 from __future__ import annotations
+from utils.mcp_sessions import META_KEY
 
 import asyncio
 import json
@@ -55,7 +56,7 @@ from harness.middlewares import (
 )
 from harness.middlewares.first_token import first_token_scope, is_first_token
 from harness.middlewares import tool_metrics as tool_metrics_module
-from harness.middlewares.tool_metrics import TOOL_METRICS_KEY, content_chars
+from harness.middlewares.tool_metrics import MCP_KEY, TOOL_METRICS_KEY, content_chars
 from harness.middlewares.usage_metrics import METRICS_KEY
 
 USAGE = {"input_tokens": 40, "output_tokens": 3, "total_tokens": 43}
@@ -284,6 +285,21 @@ def test_a_tool_result_is_stamped_with_its_metrics(monkeypatch):
     assert stamp["output_chars"] == 12 and stamp["duration_ms"] == 20
 
 
+def test_a_connectors_tool_is_stamped_with_whose_it_is():
+    async def handler(request):
+        return ToolMessage(content="ok", tool_call_id="c1", name="send_message")
+
+    def stamp(metadata):
+        request = _request("send_message")
+        request.tool = SimpleNamespace(metadata=metadata)
+        result = asyncio.run(ToolMetricsMiddleware().awrap_tool_call(request, handler))
+        return result.response_metadata[TOOL_METRICS_KEY]
+
+    assert stamp({"mcp_key": "gmail/send_message"})["mcp_key"] == "gmail/send_message"
+    assert "mcp_key" not in stamp({}) and "mcp_key" not in stamp(None)
+    assert MCP_KEY == META_KEY      # the key the run's sessions write
+
+
 def test_a_tool_that_raised_is_counted_as_an_error():
     stack = DeepAgent._ensure_platform_middleware(None)
 
@@ -356,6 +372,16 @@ def test_the_normalizer_emits_tool_usage_after_the_result():
                      "status": "error", "output_chars": 6}
     # The same result arriving again (messages + updates) is not counted twice.
     assert normalizer.handle_chunk(("messages", _tool_result("c1", "search")["tools"]["messages"][0])) == []
+
+
+def test_tool_usage_names_the_connector_of_its_tool():
+    normalizer = AGUIStreamNormalizer(thread_id=f"tm-{uuid4()}")
+    frames = _frames(normalizer.handle_chunk(_tool_call_turn("c1", "send_message")))
+    result = _tool_result("c1", "send_message")
+    result["tools"]["messages"][0].response_metadata[TOOL_METRICS_KEY]["mcp_key"] = "gmail/send_message"
+    frames += _frames(normalizer.handle_chunk(result))
+    [usage] = [f["value"] for f in frames if f.get("name") == "TOOL_USAGE"]
+    assert usage["mcp_key"] == "gmail/send_message"
 
 
 def test_no_tool_usage_for_a_tool_the_normalizer_hides():

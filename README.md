@@ -153,7 +153,7 @@ flowchart LR
     Agents -.-> Sandbox
 ```
 
-`mcp_gateway` is part of this stack: an egress proxy ([Smokescreen](https://github.com/stripe/smokescreen)) that is the only way out for MCP traffic, connector sign-ins included, and refuses every non-public address (locally it also allows the LAN, for a model server of your own). It runs no MCP server itself; every server is a remote one.
+`mcp_gateway` is part of this stack: an egress proxy ([Smokescreen](https://github.com/stripe/smokescreen)) that is the only way out for MCP traffic, connector sign-ins included, and refuses every non-public address (locally it also allows the LAN, for a model server of your own). It runs no MCP server itself. Every server is a remote one, except the few with no public one to use: those run in `mcp_servers` (Outlook today), which holds no credentials and has no way out but the proxy.
 
 The sandbox runner, the Langfuse tracing stack and the monitoring stack are separate projects ([sandbox](https://github.com/konstantinosmpouros/sandbox), [langfuse](https://github.com/konstantinosmpouros/langfuse), [monitoring](https://github.com/konstantinosmpouros/monitoring)). magenticX boots and runs without them: no `execute`, no traces, no dashboards.
 
@@ -269,6 +269,7 @@ Representative use cases supported by the current codebase:
 | `dialogue_bridge` | Authenticated BFF (OpenID Connect sign-in, KMS-signed sessions), persistence layer, detached run manager, per-user connectors, MCP servers and provider keys | `8002` | FastAPI, SQLAlchemy, Alembic, Postgres | [Bridge README](magenticx/dialogue_bridge/README.md) |
 | `agents` | Streaming agent runtime, async sub-agents and AG-UI normalization | `8003` | FastAPI, LangGraph, deepagents, LangChain provider integrations | [Agents README](magenticx/agents/README.md) |
 | `mcp_gateway` | Egress proxy for all MCP traffic (public internet only) | `4750` (internal) | Smokescreen | [MCP servers](docs/flows/mcp-servers.md) |
+| `mcp_servers` | Our own MCP servers, for services with no public one (Outlook) | `8101` (internal) | Node | [MCP servers](docs/flows/mcp-servers.md) |
 | `setup` | One-shot job at every start: makes the per-service Postgres roles and the `agent_runtime` database, then exits | — | Alpine + psql | [deployment](docs/architecture/deployment.md#per-service-db-roles--setup-r1--r2) |
 | `chat_postgres` | `chat_db` (conversations, attachments, the `streaming_*` run lifecycle on `messages`, message embeddings) and the agents' `agent_runtime` database (checkpoints, files, tasks, skills, memory) | `5432` | PostgreSQL 16 + pgvector | [schema](docs/architecture/database-schema.md) |
 | `redis` | Per-run AG-UI event log (Redis Streams) behind the SSE stream's cursor-based replay; session denylist; background-task streams | `6379` (internal) | Redis 7.4 alpine | integrated |
@@ -295,7 +296,7 @@ Representative use cases supported by the current codebase:
     ├── agentic_ui/          React SPA, nginx proxy, AG-UI rendering; the documentation site in docs/
     ├── dialogue_bridge/     FastAPI BFF, auth, persistence, detached inference runs
     ├── agents/              Agent runtime, deep agents, AG-UI event output
-    ├── mcp_gateway/         Smokescreen egress proxy for MCP traffic
+    ├── mcp_gateway/         egress/: the proxy for MCP traffic; servers/: our own MCP servers
     ├── setup/               one-shot job: per-service Postgres roles
     ├── tls/                 Internal-CA cert generation + TLS entrypoints (Dennis)
     ├── .env.example         every local setting and key, with how to generate it
@@ -332,7 +333,7 @@ Representative use cases supported by the current codebase:
     docker compose -p magenticx -f magenticx/docker-compose.yaml up -d --build --no-deps <service>
     ```
 
-This core stack includes `agentic_ui`, `dialogue_bridge`, `agents`, `mcp_gateway`, `chat_postgres`, `redis` and the one-shot `setup`. Database migrations run automatically when the bridge starts.
+This core stack includes `agentic_ui`, `dialogue_bridge`, `agents`, `mcp_gateway`, `mcp_servers`, `chat_postgres`, `redis` and the one-shot `setup`. Database migrations run automatically when the bridge starts.
 
 ### Optional Sibling Projects
 
@@ -509,7 +510,7 @@ Use the root README for orientation, then jump into the service manuals and the 
 - If you are working on the browser experience, start with `magenticx/agentic_ui` and [frontend-architecture.md](docs/development/frontend-architecture.md).
 - If you are changing auth, sessions, chat persistence, connectors, the MCP server registry, or detached inference runs, start with `magenticx/dialogue_bridge`.
 - If you are changing agent workflows, tools, sub-agents, or AG-UI stream behavior, start with `magenticx/agents`.
-- If you are changing where MCP traffic may go, start with `magenticx/mcp_gateway/smokescreen.yaml`.
+- If you are changing where MCP traffic may go, start with `magenticx/mcp_gateway/egress/smokescreen.yaml`.
 - If you are changing the sandbox runner, work in the [sandbox](https://github.com/konstantinosmpouros/sandbox) repository.
 - A change to a documented flow updates its doc in `docs/` in the same change.
 

@@ -137,6 +137,8 @@ export type McpCatalogueEntry = {
   reviewed: boolean;
   /** The provider's page where the user picks the repositories it may reach (GitHub); null elsewhere. */
   repositoriesUrl: string | null;
+  /** Disconnecting cancels the access at the provider too; Microsoft gives apps no way to. */
+  endsAtProvider: boolean;
   /** False while it can't be connected on this installation (its app at the provider is not set up). */
   available: boolean;
 };
@@ -161,6 +163,19 @@ type McpReplaced = {
   keyCarried: boolean;
   /** Its key could not be moved: the user enters it again. */
   keyRequired: boolean;
+};
+
+/** One thing the agents did with a connector, in one answer or background task. */
+export type ConnectorActivityItem = {
+  id: string;
+  /** The server's own name of the tool. */
+  tool: string;
+  calls: number;
+  errors: number;
+  at: string;
+  /** Both null for a private chat. */
+  conversationId: string | null;
+  conversationTitle: string | null;
 };
 
 export type McpServersResponse = {

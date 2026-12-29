@@ -38,6 +38,8 @@ from core.settings import settings
 
 #: The only port an MCP server may be reached on (plan 46 decision 10).
 MCP_PORT = 443
+#: The container of the platform's own MCP servers (``mcp_gateway/servers``), beside us on ``mcp_net``.
+LOCAL_SERVERS_HOST = "mcp_servers"
 
 
 class McpEgressRefused(httpx.RequestError):
@@ -68,6 +70,28 @@ def check_mcp_url(url: str | httpx.URL) -> httpx.URL:
     if parsed.userinfo:
         raise McpEgressRefused("MCP server URL must not carry credentials")
     return parsed
+
+
+def is_local_server(url: str | httpx.URL | None) -> bool:
+    """Whether ``url`` is one of the platform's own MCP servers (the ``mcp_servers`` container).
+
+    They sit beside us on ``mcp_net``, so they are the one MCP address reached
+    directly and over plain http. Only a catalogue entry (written by a
+    migration) can name one, never a user's own server
+    (``utils.mcp_sessions``).
+    """
+    try:
+        parsed = httpx.URL(url or "")
+    except (httpx.InvalidURL, TypeError):
+        return False
+    return parsed.scheme == "http" and parsed.host == LOCAL_SERVERS_HOST and not parsed.userinfo
+
+
+def check_local_url(url: str | httpx.URL) -> httpx.URL:
+    """``url`` parsed, if it is one of the platform's own servers; raises :class:`McpEgressRefused` otherwise."""
+    if not is_local_server(url):
+        raise McpEgressRefused("Not one of the platform's own MCP servers")
+    return httpx.URL(url)
 
 
 def check_endpoint_url(url: str | httpx.URL) -> httpx.URL:
@@ -129,25 +153,28 @@ def mcp_http_client(
     headers: dict[str, str] | None = None,
     timeout: httpx.Timeout | float | None = None,
     endpoint: bool = False,
+    local: bool = False,
 ) -> httpx.AsyncClient:
     """An ``httpx.AsyncClient`` for one MCP server session, through ``mcp_gateway``.
 
     ``headers`` are that one server's (its credentials included): a client is
     never shared between servers. ``timeout`` defaults to the MCP settings'
     connect and read timeouts. ``endpoint`` applies a custom model server's
-    URL rules instead of MCP's. Raises :class:`McpEgressUnavailable` when no
-    proxy is configured.
+    URL rules instead of MCP's. ``local`` is for one of the platform's own
+    servers: direct, and to them only. Raises :class:`McpEgressUnavailable`
+    when no proxy is configured (MCP is off, local servers included).
     """
     proxy = _proxy_url()
     if timeout is None:
         timeout = _default_timeout()
+    check = check_local_url if local else check_endpoint_url if endpoint else check_mcp_url
     return httpx.AsyncClient(
-        proxy=proxy,
+        proxy=None if local else proxy,
         headers=headers,
         timeout=timeout,
         follow_redirects=False,
         trust_env=False,
-        event_hooks={"request": [_async_hook(check_endpoint_url if endpoint else check_mcp_url)]},
+        event_hooks={"request": [_async_hook(check)]},
     )
 
 
@@ -176,11 +203,14 @@ def mcp_sync_http_client(
 
 
 __all__ = [
+    "LOCAL_SERVERS_HOST",
     "MCP_PORT",
     "McpEgressRefused",
     "McpEgressUnavailable",
     "check_endpoint_url",
+    "check_local_url",
     "check_mcp_url",
+    "is_local_server",
     "mcp_http_client",
     "mcp_sync_http_client",
 ]

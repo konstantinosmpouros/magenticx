@@ -17,6 +17,7 @@ from core.database import (
     ScheduledTaskTable,
     ScheduleFireTable,
     ToolUsageTable,
+    ConnectorActivityTable,
     UserAgentModelOverrideTable,
     UserAgentToolPrefTable,
     UserMcpServerTable,
@@ -119,6 +120,12 @@ _TOOL_USAGE = (
     ToolUsageTable.main_agent_name, ToolUsageTable.scope, ToolUsageTable.agent_name,
     ToolUsageTable.tool_name, ToolUsageTable.calls, ToolUsageTable.errors, ToolUsageTable.duration_ms,
     ToolUsageTable.output_chars, ToolUsageTable.created_at,
+)
+# What the agents did with each connector: the tool and how often, never what it sent or read.
+_CONNECTOR_ACTIVITY = (
+    ConnectorActivityTable.id, ConnectorActivityTable.conversation_id, ConnectorActivityTable.server_id,
+    ConnectorActivityTable.tool, ConnectorActivityTable.calls, ConnectorActivityTable.errors,
+    ConnectorActivityTable.created_at,
 )
 _ATTACHMENTS = (
     AttachmentTable.id, AttachmentTable.message_id, MessageTable.conversation_id,

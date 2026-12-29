@@ -81,6 +81,7 @@ export {
 
 export {
   getMcpServers,
+  getConnectorActivity,
   addMcpServer,
   updateMcpServer,
   deleteMcpServer,

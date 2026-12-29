@@ -18,6 +18,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const { api, toast, ws } = vi.hoisted(() => ({
   api: {
     getMcpServers: vi.fn(),
+    getConnectorActivity: vi.fn(),
     addMcpServer: vi.fn(),
     startMcpOAuth: vi.fn(),
     updateMcpServer: vi.fn(),
@@ -206,6 +207,19 @@ describe("a connector's page", () => {
     await waitFor(() => expect(api.deleteMcpServer).toHaveBeenCalledWith("u1", "notion"));
   });
 
+  it("says what is left to do at a service that lets no app end a sign-in", async () => {
+    const entry = catalogueEntry({
+      id: "outlook", name: "Outlook", authType: "oauth", accessLevels: ["read", "write"], reviewed: true, endsAtProvider: false, added: true, addedServerId: "outlook",
+    });
+    const outlook = connected({ id: "outlook", catalogueId: "outlook", name: "Outlook" });
+    api.getMcpServers.mockResolvedValue(mcpList({ servers: [outlook], catalogue: [entry] }));
+    renderPlugins("/plugins/mcp/outlook");
+    expect(await screen.findByText(/Outlook lets only you remove magenticX there/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Disconnect Outlook" }));
+    const confirm = await screen.findByRole("dialog", { name: "Disconnect Outlook?" });
+    expect(within(confirm).getByText(/to remove magenticX at Outlook too/)).toBeTruthy();
+  });
+
   it("leads to the provider's page where the repositories are picked, once signed in", async () => {
     const page = "https://github.com/apps/magenticx/installations/new";
     const entry = catalogueEntry({
@@ -266,6 +280,29 @@ describe("a connector with a choice of access", () => {
     expect(await screen.findByText("maria@example.com · Read only")).toBeTruthy();
     fireEvent.click(screen.getByRole("radio", { name: /^Read & write/ }));
     await waitFor(() => expect(api.startMcpOAuth).toHaveBeenCalledWith("u1", "gmail", { popup: true, access: "write" }));
+  });
+
+  it("lists what the agents last did there, each opening its chat, and a private chat unnamed", async () => {
+    const did = (id: string, tool: string, over = {}) => ({
+      id, tool, calls: 1, errors: 0, at: new Date().toISOString(), conversationId: "c1", conversationTitle: "Party invitation", ...over,
+    });
+    api.getConnectorActivity.mockResolvedValue([
+      did("1", "send_message"),
+      did("2", "search_threads", { calls: 4 }),
+      did("3", "create_draft", { errors: 1 }),
+      did("4", "search_threads", { conversationId: null, conversationTitle: null }),
+      did("5", "get_thread"),
+    ]);
+    api.getMcpServers.mockResolvedValue(mcpList({ servers: [gmail("read")], catalogue: [gmailEntry({ added: true })], secretsWindow: true }));
+    renderPlugins("/plugins/mcp/gmail");
+    const sent = await screen.findByRole("link", { name: /^Send message Party invitation/ });
+    expect(sent).toHaveAttribute("href", "/c/c1");
+    expect(screen.getByText("4 times", { exact: false })).toBeTruthy();
+    expect(screen.getByText("1 failed", { exact: false })).toBeTruthy();
+    expect(screen.getByText("Private chat").closest("a")).toBeNull();
+    expect(screen.queryByText("Get thread")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Show all 5" }));
+    expect(screen.getByText("Get thread")).toBeTruthy();
   });
 
   it("takes another account only when that is asked for", async () => {

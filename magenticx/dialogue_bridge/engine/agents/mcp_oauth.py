@@ -295,6 +295,26 @@ async def _authorization_server(issuer: str) -> AuthServer:
     raise McpOAuthError("discovery_failed")
 
 
+def _named_auth_server(profile: profiles.ConnectorProfile | None) -> Discovery | None:
+    """The sign-in a reviewed connector's profile names, for a server of ours that has none to discover.
+
+    No ``resource``: the token is the provider's own API's (Microsoft Graph),
+    which refuses the parameter, and our server is not one it knows.
+    """
+    named = profile.auth_server if profile is not None else None
+    if named is None:
+        return None
+    return Discovery(
+        resource="",
+        auth_server=AuthServer(
+            issuer=named["issuer"], authorization_endpoint=named["authorization_endpoint"],
+            token_endpoint=named["token_endpoint"], registration_endpoint=None, revocation_endpoint=None,
+            cimd_supported=False, iss_required=False, auth_methods=("client_secret_post",),
+        ),
+        scopes=(),
+    )
+
+
 async def discover(server_url: str) -> Discovery:
     """The server's resource, its authorization server and the scopes to ask for."""
     resource = await _protected_resource(server_url)
@@ -456,13 +476,13 @@ async def start(
 
     The caller commits (a DCR registration stores its client id and secret).
     """
-    discovery = await discover(server_url)
+    profile = profiles.profile_of(entry)
+    discovery = _named_auth_server(profile) or await discover(server_url)
     server = discovery.auth_server
     client = await _register(db, user_id, row, entry, server)
     verifier, challenge = _pkce()
     state = secrets.token_urlsafe(32)
     previous = row.oauth if isinstance(row.oauth, dict) else {}
-    profile = profiles.profile_of(entry)
     levels = profile.levels if profile is not None else []
     current = previous.get("access") or previous.get("asked_access")
     level = next((name for name in (access, current) if name in levels), levels[0]) if levels else None
@@ -504,7 +524,7 @@ async def start(
         **(profile.authorize if profile is not None else {}),
         "response_type": "code", "client_id": client.client_id, "redirect_uri": redirect_uri(),
         "code_challenge": challenge, "code_challenge_method": "S256", "state": state,
-        "resource": discovery.resource,
+        **({"resource": discovery.resource} if discovery.resource else {}),
         **({"scope": scope} if scope else {}),
         # Points the provider's page at the account this one is (OpenID Connect Core 3.1.2.1); checked on the way back.
         **({"login_hint": account} if account and profile is not None and profile.account == "id_token" else {}),
@@ -568,8 +588,11 @@ async def _store_tokens(db: AsyncSession, user_id: str, server_id: str, issuer: 
     return access
 
 
-#: Identity scopes: only there to name the account, and answered under other names.
-_IDENTITY_SCOPES = frozenset({"openid", "email"})
+#: Scopes that open nothing of the user's: they name the account, or ask for a refresh token.
+#: Providers answer them under other names, or leave them out.
+_IDENTITY_SCOPES = frozenset({"openid", "email", "profile", "offline_access"})
+#: Microsoft may answer ``Mail.Read`` with its API in front, in any letter case.
+_GRAPH = "https://graph.microsoft.com/"
 
 
 def _scopes_refused(payload: dict[str, Any], asked: str) -> bool:
@@ -582,7 +605,8 @@ def _scopes_refused(payload: dict[str, Any], asked: str) -> bool:
     granted = payload.get("scope")
     if not isinstance(granted, str) or not granted.strip():
         return False
-    return bool(set(asked.split()) - _IDENTITY_SCOPES - set(granted.replace(",", " ").split()))
+    given = {scope.casefold().removeprefix(_GRAPH) for scope in granted.replace(",", " ").split()}
+    return any(scope.casefold() not in given for scope in asked.split() if scope not in _IDENTITY_SCOPES)
 
 
 def _printable(value: Any) -> str | None:
@@ -595,7 +619,8 @@ def _printable(value: Any) -> str | None:
 def _account(payload: dict[str, Any], source: str | None) -> str | None:
     """Who signed in, read from the token answer where the profile says it is.
 
-    ``id_token``: the ``email`` claim of an OpenID token. It comes straight from
+    ``id_token``: the ``email`` claim of an OpenID token, or the sign-in name
+    where it has none (a Microsoft work account). It comes straight from
     the token endpoint over TLS, which is what vouches for it (OpenID Connect
     Core 3.1.3.7). It is shown, and compared with the account already connected;
     it never gives anyone access to anything.
@@ -609,7 +634,7 @@ def _account(payload: dict[str, Any], source: str | None) -> str | None:
                 claims = json.loads(base64.urlsafe_b64decode(parts[1] + "=" * (-len(parts[1]) % 4)))
             except (ValueError, UnicodeDecodeError):
                 claims = None
-            value = claims.get("email") if isinstance(claims, dict) else None
+            value = (claims.get("email") or claims.get("preferred_username")) if isinstance(claims, dict) else None
     elif source == "team" and isinstance(payload.get("team"), dict):
         value = payload["team"].get("name")
     return _printable(value)
@@ -687,7 +712,8 @@ async def complete(
         client_secret = await _client_secret(db, user_id, row, str(data["registration"]), "validate")
         form, basic = _with_client_auth(
             {"grant_type": "authorization_code", "code": code, "redirect_uri": redirect_uri(),
-             "code_verifier": str(data["verifier"]), "resource": str(data["resource"])},
+             "code_verifier": str(data["verifier"]),
+             **({"resource": str(data["resource"])} if data["resource"] else {})},
             str(data["client_id"]), client_secret, str(data["auth_method"]),
         )
         response = await _post_form(str(data["token_endpoint"]), form, basic=basic)
@@ -769,9 +795,9 @@ async def refresh(db: AsyncSession, user_id: str, row: UserMcpServerTable) -> st
         _mark_reconnect(row)
         return None
     client_secret = await _client_secret(db, user_id, row, registration, "oauth_refresh")
+    resource = str(oauth.get("resource") or row.url or "")
     form, basic = _with_client_auth(
-        {"grant_type": "refresh_token", "refresh_token": refresh_token,
-         "resource": str(oauth.get("resource") or row.url or "")},
+        {"grant_type": "refresh_token", "refresh_token": refresh_token, **({"resource": resource} if resource else {})},
         str(client_id), client_secret, str(oauth.get("auth_method") or "none"),
     )
     server_ref = hash_identifier(f"{user_id}:{row.server_id}")

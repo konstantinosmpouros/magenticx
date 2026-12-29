@@ -44,6 +44,7 @@ from core.logging import get_context, get_logger
 from core.security.internal_trust import internal_service_headers
 from core.http.peers import peer_client
 from core.settings import settings
+from engine.agents.connector_activity import calls_in, record_activity
 from schema import ActiveConversationsOut, OutboxItem, TaskOut, TaskResumeIn, TaskStatusEntry
 from engine.inference.channel import publish_task_frame
 from engine.inference.runs.runtime import append_coalesced, truncate_tool_result
@@ -505,6 +506,8 @@ async def apply_status_entry(
         if task.settled:
             if events:
                 row.raw_events = events
+                await record_activity(db, user_id=row.user_id, conversation_id=row.conversation_id,
+                                      source_id=row.task_id, calls=calls_in(events))
             await book_task_usage(db, row, task)
         await _tell_if_waiting(db, task, previous)
         await db.commit()
