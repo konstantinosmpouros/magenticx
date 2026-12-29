@@ -36,16 +36,16 @@ export function useEnsureDefaultAgentEffect(params: {
 }
 
 // ---------------------------------------------------------------------------
-// Header divider appearance effect
+// Whether the conversation is scrolled (it then fades out under the header)
 // ---------------------------------------------------------------------------
-export function useHeaderDividerEffect() {
-  const [headerHasDivider, setHeaderHasDivider] = useState(false);
+export function useHeaderFadeEffect() {
+  const [chatScrolled, setChatScrolled] = useState(false);
 
   const handleHeaderScrollState = useCallback((scrolled: boolean) => {
-    setHeaderHasDivider(scrolled);
+    setChatScrolled(scrolled);
   }, []);
 
-  return { headerHasDivider, handleHeaderScrollState };
+  return { chatScrolled, handleHeaderScrollState };
 }
 
 // ---------------------------------------------------------------------------

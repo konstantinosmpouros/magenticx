@@ -811,7 +811,7 @@
     "newChat": "New chat",
     "shareAria": "Share full conversation",
     "share": "Share",
-    "actions": "Conversation actions",
+    "actions": "{{title}}: conversation actions",
     "unarchive": "Unarchive",
     "parent": "Main conversation",
     "backTo": "Back to “{{title}}”"

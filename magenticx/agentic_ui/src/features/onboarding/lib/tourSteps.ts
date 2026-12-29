@@ -1,4 +1,4 @@
-import { FolderOpen, Puzzle, Search, Workflow } from "lucide-react";
+import { FolderOpen, Puzzle, Workflow } from "lucide-react";
 
 import { PROVIDERS_TAB } from "@/shared/lib/consts";
 import type { TourStep } from "@/shared/lib/types";
@@ -104,15 +104,6 @@ const TOUR_STEPS: TourStep[] = [
       return i18n.t("onboarding:tour.workspace.title");
     },
     body: [
-      {
-        icon: Search,
-        get name() {
-          return i18n.t("onboarding:tour.workspaceRows.search.name");
-        },
-        get what() {
-          return i18n.t("onboarding:tour.workspaceRows.search.what");
-        },
-      },
       {
         icon: FolderOpen,
         get name() {

@@ -32,12 +32,15 @@ const FLASH_MS = 1600;
  */
 export function useMessageDeepLink({
   viewportRef,
+  topInset = 0,
   loading,
   messages,
   branchChildrenMap,
   onSelectBranch,
 }: {
   viewportRef: RefObject<HTMLElement | null>;
+  /** How much of the view's top is behind the chat header. */
+  topInset?: number;
   loading: boolean;
   /** The branch on screen; re-checked when it changes (the target may render after the load flag drops). */
   messages: readonly MessageOut[];
@@ -76,7 +79,7 @@ export function useMessageDeepLink({
         if (viewport && el) {
           const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
           const delta = el.getBoundingClientRect().top - viewport.getBoundingClientRect().top;
-          viewport.scrollTo({ top: viewport.scrollTop + delta - 16, behavior: reduce ? "auto" : "smooth" });
+          viewport.scrollTo({ top: viewport.scrollTop + delta - 16 - topInset, behavior: reduce ? "auto" : "smooth" });
           el.animate(
             [
               { boxShadow: "0 0 0 2px hsl(var(--primary) / 0.55)", borderRadius: "1rem" },
@@ -97,5 +100,5 @@ export function useMessageDeepLink({
       });
     });
     return () => cancelAnimationFrame(frame);
-  }, [target, loading, messageCount, onPath, branchChildrenMap, onSelectBranch, viewportRef, setParams]);
+  }, [target, loading, messageCount, onPath, branchChildrenMap, onSelectBranch, viewportRef, topInset, setParams]);
 }

@@ -125,7 +125,7 @@ export function CanvasDock({
   const docked = Boolean(document) && !covers && !fullscreen;
   const chatRef = useRef<HTMLDivElement>(null);
   // Docked beside the chat, the canvas header takes the chat header's height,
-  // so the two bottom lines meet across the split.
+  // so the two rows of buttons line up across the split.
   const chatHeaderHeight = useChatHeaderHeight(chatRef, docked);
   // A chat with a canvas warms its chunk while idle: Open then has nothing to wait for.
   useWarmDocumentCanvas(aside !== null);

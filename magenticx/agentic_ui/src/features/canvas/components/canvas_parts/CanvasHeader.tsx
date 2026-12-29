@@ -66,7 +66,7 @@ export function CanvasHeader({
 }) {
   const { t } = useTranslation(["canvas", "common"]);
   // Docked beside the chat, the dock sets --canvas-header-h to the chat
-  // header's measured height, so the two bottom lines meet across the split.
+  // header's measured height, so the two rows of buttons line up across the split.
   return (
     <header className="flex h-14 shrink-0 items-center gap-1 border-b border-border/70 px-2 sm:px-3 md:h-[var(--canvas-header-h,4rem)]">
       {showOutlineToggle ? (

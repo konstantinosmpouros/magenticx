@@ -286,8 +286,8 @@ function PanelTabs({
 
   return (
     <>
-      {/* As tall as the chat's header, so their lines meet across the split. */}
-      <div className="flex h-[65px] shrink-0 items-center gap-1 border-b border-border/60 px-2">
+      {/* As tall as the chat's header, so their buttons sit on one line across the split. */}
+      <div className="flex h-16 shrink-0 items-center gap-1 border-b border-border/60 px-2">
         {onClose && !tabs.open.length ? (
           <span aria-hidden className="px-2 text-sm font-medium">
             {t("panel.title")}

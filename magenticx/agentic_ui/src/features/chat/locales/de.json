@@ -811,7 +811,7 @@
     "newChat": "Neuer Chat",
     "shareAria": "Ganze Unterhaltung teilen",
     "share": "Teilen",
-    "actions": "Aktionen für die Unterhaltung",
+    "actions": "{{title}}: Aktionen für die Unterhaltung",
     "unarchive": "Wiederherstellen",
     "parent": "Hauptunterhaltung",
     "backTo": "Zurück zu „{{title}}“"

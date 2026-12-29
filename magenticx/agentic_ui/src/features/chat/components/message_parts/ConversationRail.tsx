@@ -16,6 +16,7 @@ type ConversationRailProps = {
   messages: MessageOut[];
   viewportRef: React.RefObject<HTMLDivElement | null>;
   columnRef: React.RefObject<HTMLDivElement | null>;
+  topInset?: number;
 };
 
 // Turns below which the rail is not worth drawing. A two-turn thread is fully
@@ -34,13 +35,14 @@ const MIN_ENTRIES = 3;
  * The rail fades out whenever the right gutter shrinks enough that it would
  * crowd the right-aligned message column, so it never overlaps a message.
  */
-export function ConversationRail({ messages, viewportRef, columnRef }: ConversationRailProps) {
+export function ConversationRail({ messages, viewportRef, columnRef, topInset }: ConversationRailProps) {
   const { t } = useTranslation("chat");
   const entries = groupIntoRailEntries(messages);
   const messageIds = messages.map((message) => message.id);
   const { activeId, hidden, scrollToMessage } = useConversationRail({
     viewportRef,
     columnRef,
+    topInset,
     messageIds,
   });
   const reduceMotion = useReducedMotion();

@@ -98,7 +98,7 @@ export default function ChatView() {
     agentTriggerRef,
     overlayMenus,
     handleTogglePrivateMode,
-    headerHasDivider,
+    chatScrolled,
     handleArchiveCurrentConversation,
     handleSaveCurrentConversation,
     handleUnarchiveCurrentConversation,
@@ -146,6 +146,7 @@ export default function ChatView() {
     userId,
     openProfilePanel,
     handleRenameConversation,
+    handleToggleConversationPin,
     handleRetitleConversation,
     exportConversationPdf,
     attachmentPreview,
@@ -208,6 +209,19 @@ export default function ChatView() {
   const parentTitle = useWorkspaceStore((s) => {
     return parentId ? s.conversations.find((row) => row.id === parentId)?.title?.trim() : undefined;
   });
+  // Pinned or not is the sidebar's row to say; an older conversation that is
+  // not in the list yet says it itself.
+  const openRow = useWorkspaceStore((s) => s.conversations.find((row) => row.id === currentConversation?.id));
+  const togglePin = () => {
+    if (openRow) return void handleToggleConversationPin(openRow);
+    if (!currentConversation) return;
+    const { messages: _messages, created_at, updated_at, ...rest } = currentConversation;
+    void handleToggleConversationPin({
+      ...rest,
+      created_at: new Date(created_at).toISOString(),
+      updated_at: new Date(updated_at).toISOString(),
+    });
+  };
   const openParent = useCallback(() => navigate("/c/" + parentId), [navigate, parentId]);
   // "Where we left off", when an old conversation is opened again.
   const recap = useRecap({
@@ -391,6 +405,7 @@ export default function ChatView() {
       >
         {/* Header */}
         <ChatHeader
+          title={currentConversation?.title}
           parentTitle={parentTitle}
           onOpenParent={parentId ? openParent : undefined}
           // Private mode is chosen before the first message; a stored private
@@ -403,12 +418,17 @@ export default function ChatView() {
               ? handleSaveCurrentConversation
               : undefined
           }
-          showBottomBorder={headerHasDivider}
+          scrolled={chatScrolled && bodyTransition.current === "chat"}
           showConversationActions={Boolean(currentConversation?.id)}
           isConversationArchived={Boolean(currentConversation?.isArchived)}
           isConversationReported={Boolean(currentConversation?.isReported)}
           conversationActionsOpen={overlayMenus.isHeaderActionMenuOpen}
           onConversationActionsOpenChange={overlayMenus.setIsHeaderActionMenuOpen}
+          onRenameConversation={(title) =>
+            currentConversation?.id ? handleRenameConversation(currentConversation.id, title) : undefined
+          }
+          onTogglePinConversation={parentId || currentConversation?.isArchived ? undefined : togglePin}
+          isConversationPinned={Boolean((openRow ?? currentConversation)?.isPinned)}
           onArchiveConversation={handleArchiveCurrentConversation}
           onUnarchiveConversation={handleUnarchiveCurrentConversation}
           onReportConversation={handleReportCurrentConversation}
@@ -440,8 +460,10 @@ export default function ChatView() {
           Measuring THIS box (instead of the whole shell, which includes the
           header) and clipping to it is what makes it structurally impossible
           for the lifted greeting/composer to overlap the header and steal its
-          clicks. */}
-        <div className="relative flex flex-1 min-h-0 flex-col overflow-hidden">
+          clicks. It starts HEADER_UNDERLAP (-mt-5; less on a phone, whose header is
+          lower) up behind the header, which stays on top, so the messages fade out close under the title; what
+          must not start there (the voice faces) is moved down by as much. */}
+        <div className="relative -mt-3 flex flex-1 md:-mt-5 min-h-0 flex-col overflow-hidden">
           {/* Chat Messages Container*/}
           <div className="voice-chat-transition-shell relative flex flex-1 min-h-0 overflow-hidden">
             {/* Keyed by surface in a fixed order, so the chat body that is leaving
@@ -454,7 +476,7 @@ export default function ChatView() {
               return (
                 <motion.div
                   key={mode}
-                  className={`voice-chat-panel ${leaving ? "voice-chat-panel-exit" : "voice-chat-panel-enter"}`}
+                  className={`voice-chat-panel ${mode === "voice" ? "pt-3 md:pt-5" : ""} ${leaving ? "voice-chat-panel-exit" : "voice-chat-panel-enter"}`}
                   aria-hidden={leaving || undefined}
                   variants={reduceMotion ? FADE_PANEL : mode === "chat" ? CHAT_PANEL : VOICE_PANEL}
                   // The first chat body is simply there; a surface arriving later
@@ -472,7 +494,7 @@ export default function ChatView() {
             {showsAvatar ? (
               <motion.div
                 key="avatar"
-                className="absolute inset-0 z-10"
+                className="absolute inset-x-0 bottom-0 top-3 z-10 md:top-5"
                 variants={FADE_FACE}
                 initial="hidden"
                 animate="shown"
@@ -492,7 +514,7 @@ export default function ChatView() {
             {bodyTransition.current === "voice" ? (
               <motion.div
                 key="face"
-                className="pointer-events-none absolute inset-x-0 top-1.5 z-20 px-3 sm:top-3"
+                className="pointer-events-none absolute inset-x-0 top-[1.125rem] z-20 px-3 sm:top-6 md:top-8"
                 variants={FADE_FACE}
                 initial="hidden"
                 animate="shown"

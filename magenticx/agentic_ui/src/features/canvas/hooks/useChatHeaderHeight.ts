@@ -3,7 +3,7 @@ import { useEffect, useState, type RefObject } from "react";
 /**
  * The height of the chat's header (`[data-chat-header]`) inside `columnRef`,
  * kept current: the canvas docked beside the chat gives its own header the
- * same height, so the two bottom lines meet across the split. The chat
+ * same height, so the two rows of buttons line up across the split. The chat
  * header's height is not a constant — it follows the controls it shows — so
  * it is measured, not assumed. Null while there is none (or `enabled` is off).
  */

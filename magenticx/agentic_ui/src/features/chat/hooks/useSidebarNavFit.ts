@@ -1,11 +1,11 @@
 import { useSyncExternalStore } from "react";
 
 /**
- * How many of the sidebar's top entries (Search, Artifacts, Plugins, …) fit,
+ * How many of the sidebar's top entries (Artifacts, Plugins, Automations, …) fit,
  * given the window's height.
  *
  * Why: the top menu sits above the section lists (Workflows, Pinned, Chats),
- * and on a short window five 36px rows left the chat list two or three rows.
+ * and on a short window its 36px rows left the chat list two or three rows.
  * Entries that don't fit go behind a "More" row instead, so the past chats
  * keep a usable height.
  *
@@ -22,7 +22,7 @@ const NAV_ROW_PX = 36;
  * for about six chats (~240px).
  */
 const RESERVED_PX = 660;
-/** Never fewer than this many rows: Search, and the More row. */
+/** Never fewer than this many rows: the first entry, and the More row. */
 const MIN_SLOTS = 2;
 
 function subscribe(onChange: () => void): () => void {

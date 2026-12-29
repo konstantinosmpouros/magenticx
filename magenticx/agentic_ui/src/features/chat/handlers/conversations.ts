@@ -516,6 +516,12 @@ export function createConversationHandlers(ctx: ConversationsCtx) {
     try {
       const summary = await setConversationPinned(userId, conversation.id, pinned);
       setPin(Boolean(summary.isPinned), summary.pinnedAt ?? null);
+      // Pinned from the header while its row was not loaded: it joins the list.
+      if (pinned) {
+        setConversations((prev) =>
+          prev.some((c) => c.id === summary.id) ? prev : sortConversationSummaries([summary, ...prev]),
+        );
+      }
       persistUIState();
     } catch (error) {
       setPin(Boolean(conversation.isPinned), conversation.pinnedAt ?? null);

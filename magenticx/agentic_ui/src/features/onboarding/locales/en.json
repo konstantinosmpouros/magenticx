@@ -227,16 +227,12 @@
     },
     "history": {
       "title": "Your chats",
-      "body": "Everything you've talked about lives here. Pin the ones you come back to."
+      "body": "Everything you've talked about lives here. Pin the ones you come back to, or find one with the search icon at the top."
     },
     "workspace": {
       "title": "Your workspace"
     },
     "workspaceRows": {
-      "search": {
-        "name": "Search",
-        "what": "every chat you've had"
-      },
       "artifacts": {
         "name": "Artifacts",
         "what": "every file your agents made"

@@ -227,16 +227,12 @@
     },
     "history": {
       "title": "Deine Chats",
-      "body": "Alles, worüber du gesprochen hast, ist hier. Hefte die an, zu denen du zurückkehrst."
+      "body": "Alles, worüber du gesprochen hast, ist hier. Hefte die an, zu denen du zurückkehrst, oder finde einen mit dem Suchsymbol oben."
     },
     "workspace": {
       "title": "Dein Arbeitsbereich"
     },
     "workspaceRows": {
-      "search": {
-        "name": "Suche",
-        "what": "jeder Chat, den du hattest"
-      },
       "artifacts": {
         "name": "Artefakte",
         "what": "jede Datei deiner Agents"

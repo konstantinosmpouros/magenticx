@@ -21,7 +21,7 @@ import { LivePlan } from "./plan/LivePlan";
 import { TaskNoticeRow } from "./message_parts/TaskNoticeRow";
 import { TaskSidePanel } from "./message_parts/TaskSidePanel";
 
-import { findStreamAnchor, spotWithContent, streamScrollTarget } from "@/features/chat/lib/streamScroll";
+import { HEADER_UNDERLAP, findStreamAnchor, spotWithContent, streamScrollTarget } from "@/features/chat/lib/streamScroll";
 import { isMessageNotice } from "@/features/chat/lib/agentTalk";
 import { groupAnswers } from "@/features/chat/lib/answerGroups";
 import { workingPlan } from "@/features/chat/lib/conversationPlans";
@@ -135,6 +135,8 @@ type ChatBody = {
   currentAgent?: Agent;
   resolveMessageAgent?: (message: MessageOut) => { name: string; Icon: LucideIcon };
   onScrolledPastTop?: (isScrolled: boolean) => void;
+  /** The body runs up behind the chat header (the workspace's chat; not a shared page). */
+  underHeader?: boolean;
   branchChildrenMap?: Record<string, MessageOut[]>;
   branchSelections?: Record<string, number>;
   onSelectBranch?: (parentId: string | null, branchIndex: number) => void;
@@ -197,6 +199,7 @@ export default function ChatBody({
   currentAgent,
   resolveMessageAgent,
   onScrolledPastTop,
+  underHeader = false,
   branchChildrenMap = NO_BRANCHES,
   branchSelections = {},
   onSelectBranch,
@@ -230,8 +233,10 @@ export default function ChatBody({
   const thumbnails = useThumbnailStore(readOnly ? null : sessionUserId, CHAT_SCROLL_ROOT);
   // "Open in chat" from Artifacts: open at the file's message (`?message=`),
   // switching to the branch that holds it when a retry or an edit forked it.
+  const topInset = underHeader ? HEADER_UNDERLAP : 0;
   useMessageDeepLink({
     viewportRef,
+    topInset,
     loading: loadingConversation,
     messages,
     branchChildrenMap,
@@ -401,10 +406,10 @@ export default function ChatBody({
         );
         anchorElRef.current = anchorEl ? { id: anchorMessageId, el: anchorEl } : null;
       }
-      if (anchorEl) anchorTop = columnTop + anchorEl.offsetTop;
+      if (anchorEl) anchorTop = columnTop + anchorEl.offsetTop - topInset;
     }
     return { H, scrollTop, contentBottom, anchorTop };
-  }, [anchorMessageId, messagesEndRef]);
+  }, [anchorMessageId, messagesEndRef, topInset]);
 
   // Distance from the ACTUAL scroll bottom — where the pinned view sits in BOTH anchor
   // and follow modes (we always scroll to the max reachable target). Uses scrollHeight
@@ -1058,7 +1063,10 @@ export default function ChatBody({
       >
         <div
           ref={columnRef}
-          className="relative w-full max-w-3xl mx-auto p-3 md:p-6 space-y-4 md:space-y-6 messages-container transition-smooth"
+          className={cn(
+            "relative w-full max-w-3xl mx-auto p-3 md:p-6 space-y-4 md:space-y-6 messages-container transition-smooth",
+            underHeader && "pt-6 md:pt-11",
+          )}
         >
           {loadingConversation && (
             <div className="space-y-4">
@@ -1240,7 +1248,7 @@ export default function ChatBody({
         </div>
       </ScrollArea>
       {!loadingConversation && (
-        <ConversationRail messages={railMessages} viewportRef={viewportRef} columnRef={columnRef} />
+        <ConversationRail messages={railMessages} viewportRef={viewportRef} columnRef={columnRef} topInset={topInset} />
       )}
       {/* One drill-down for the conversation's background tasks, any depth. */}
       <TaskSidePanel />

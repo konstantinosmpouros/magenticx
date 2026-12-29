@@ -75,13 +75,27 @@ describe("sidebar page entries", () => {
     expect(screen.queryByText("Voice mode")).toBeNull();
   });
 
-  it("lists Search, Artifacts, Plugins, Automations and Agents, in that order", () => {
+  it("has Search as an icon beside the toggle, then Artifacts, Plugins, Automations and Agents", () => {
     renderSidebar();
     const names = ["Search", "Artifacts", "Plugins", "Automations", "Agents"].map(entry);
     for (let i = 1; i < names.length; i += 1) {
       // DOCUMENT_POSITION_FOLLOWING: each entry comes after the one before it.
       expect(names[i - 1].compareDocumentPosition(names[i]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     }
+    expect(screen.queryByText("Search")).toBeNull();
+  });
+
+  it("opens the search from its icon, in the open rail and in the collapsed one", () => {
+    const onOpenSearch = vi.fn();
+    renderSidebar({ onOpenSearch });
+    fireEvent.click(entry("Search"));
+    fireEvent.click(screen.getAllByRole("button", { name: "Toggle sidebar" })[0]);
+    // The collapsed rail ends with it, so the icons above keep their place.
+    const searches = screen.getAllByRole("button", { name: "Search" });
+    const last = searches[searches.length - 1];
+    expect(entry("Agents").compareDocumentPosition(last) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    fireEvent.click(last);
+    expect(onOpenSearch).toHaveBeenCalledTimes(2);
   });
 
   it("opens the Artifacts page", () => {
@@ -117,11 +131,11 @@ describe("sidebar page entries", () => {
 });
 
 describe("sidebar top menu on a short window", () => {
-  it("moves the bottom entries behind More, keeping Search", async () => {
-    setWindowHeight(800);
+  it("moves the bottom entries behind More", async () => {
+    setWindowHeight(760);
     const onOpenAgents = vi.fn();
     renderSidebar({ onOpenAgents });
-    expect(entry("Search")).toBeTruthy();
+    expect(entry("Artifacts")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Agents" })).toBeNull();
     const more = entry("More pages");
     // A mouse opens a Radix menu on pointerdown.
@@ -132,7 +146,7 @@ describe("sidebar top menu on a short window", () => {
   });
 
   it("marks More current while a page behind it is open", () => {
-    setWindowHeight(800);
+    setWindowHeight(760);
     renderSidebar({ activePage: "agents" });
     expect(entry("More pages").getAttribute("data-active")).toBe("true");
   });

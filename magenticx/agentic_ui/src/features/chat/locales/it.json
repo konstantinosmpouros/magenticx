@@ -840,7 +840,7 @@
     "newChat": "Nuova chat",
     "shareAria": "Condividi l'intera conversazione",
     "share": "Condividi",
-    "actions": "Azioni della conversazione",
+    "actions": "{{title}}: azioni della conversazione",
     "unarchive": "Ripristina",
     "parent": "Conversazione principale",
     "backTo": "Torna a «{{title}}»"

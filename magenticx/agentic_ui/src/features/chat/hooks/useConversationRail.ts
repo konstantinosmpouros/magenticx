@@ -7,6 +7,8 @@ const OVERLAP_RESERVE_PX = 44;
 
 type ConversationRailOptions = {
   viewportRef: React.RefObject<HTMLDivElement | null>;
+  /** How much of the view's top is behind the chat header. */
+  topInset?: number;
   columnRef: React.RefObject<HTMLDivElement | null>;
   messageIds: string[];
 };
@@ -23,6 +25,7 @@ type ConversationRailState = {
 // scroll viewport so it stays correct inside the nested ScrollArea.
 export function useConversationRail({
   viewportRef,
+  topInset = 0,
   columnRef,
   messageIds,
 }: ConversationRailOptions): ConversationRailState {
@@ -99,12 +102,12 @@ export function useConversationRail({
       const prefersReduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
       const delta = target.getBoundingClientRect().top - viewport.getBoundingClientRect().top;
       viewport.scrollTo({
-        top: viewport.scrollTop + delta - 12,
+        top: viewport.scrollTop + delta - 12 - topInset,
         behavior: prefersReduced ? "auto" : "smooth",
       });
       setActiveId(id);
     },
-    [viewportRef],
+    [viewportRef, topInset],
   );
 
   return { activeId, hidden, scrollToMessage };

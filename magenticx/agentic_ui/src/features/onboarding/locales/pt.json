@@ -227,16 +227,12 @@
     },
     "history": {
       "title": "Seus chats",
-      "body": "Tudo sobre o que você conversou fica aqui. Fixe os que você revisita."
+      "body": "Tudo sobre o que você conversou fica aqui. Fixe os que você revisita ou encontre um com o ícone de pesquisa no topo."
     },
     "workspace": {
       "title": "Seu espaço de trabalho"
     },
     "workspaceRows": {
-      "search": {
-        "name": "Pesquisa",
-        "what": "todos os seus chats"
-      },
       "artifacts": {
         "name": "Artefatos",
         "what": "todo arquivo que seus agentes criaram"

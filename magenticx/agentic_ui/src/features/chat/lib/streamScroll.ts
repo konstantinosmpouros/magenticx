@@ -3,6 +3,13 @@ import type { MessageOut } from "@/shared/lib/types";
 // The pure geometry of ChatBody's "keep the stream in view" scrolling, apart
 // from the component so the rules can be tested without a layout engine.
 
+/**
+ * How far the conversation runs up behind the chat header, where it fades out
+ * (`ChatHeader`'s gradient, ChatView's region, which carries it as `md:-mt-5`).
+ * What the chat brings to its top is kept this much lower, clear of the fade.
+ */
+export const HEADER_UNDERLAP = 20;
+
 // Gap kept above the question while it sits anchored at the top during streaming.
 const SCROLL_PADDING_TOP = 24;
 // Gap kept below the newest line so it never butts against the composer.

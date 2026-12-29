@@ -262,7 +262,7 @@ type SidebarPage = "automations" | "agents" | "artifacts" | "plugins";
 /** One entry of the sidebar's top menu (a row, or an item of its More menu). */
 type SidebarNavItem = {
   key: string;
-  /** The page it opens, for the active highlight; Search opens none. */
+  /** The page it opens, for the active highlight; Search (collapsed rail only) opens none. */
   page?: SidebarPage;
   label: string;
   icon: React.ComponentType<{ className?: string }>;
@@ -600,7 +600,6 @@ function ChatSidebar({
   // The top menu. On a short window the bottom entries move behind a More
   // row (useSidebarNavFit), so the section lists keep room for past chats.
   const navItems: SidebarNavItem[] = [
-    { key: "search", label: t("sidebar.search"), icon: Search, onClick: handleSearchClick, tour: "workspace" },
     { key: "artifacts", page: "artifacts", label: t("sidebar.artifacts"), icon: Shapes, onClick: handleArtifactsClick, tour: "workspace" },
     // Plugins (plan 39): below Artifacts, above Automations (Q7).
     { key: "plugins", page: "plugins", label: t("sidebar.plugins"), icon: PluginsIcon, onClick: handlePluginsClick, tour: "workspace" },
@@ -623,6 +622,16 @@ function ChatSidebar({
   const hiddenActive = hiddenNav.find((item) => item.page && item.page === activePage);
   const hiddenBadge = hiddenNav.reduce((sum, item) => sum + (item.badge ?? 0), 0);
   const [navMoreOpen, setNavMoreOpen] = React.useState(false);
+  // Search is an icon beside the open rail's toggle. The collapsed rail has no
+  // room there, so it ends the icon column: last, so that opening and closing
+  // the rail never moves the icons above it.
+  const collapsedSearch: SidebarNavItem = {
+    key: "search",
+    label: t("sidebar.search"),
+    icon: Search,
+    onClick: handleSearchClick,
+    tour: "workspace",
+  };
 
   const navBadge = (count: number | undefined) =>
     count && count > 0 ? (
@@ -1149,11 +1158,27 @@ function ChatSidebar({
                   )}
                 />
               </div>
-              <div className={cn("flex min-w-0 flex-col text-left", RAIL_LABEL)}>
+              {/* Clear of the two buttons over the row's right end. */}
+              <div className={cn("flex min-w-0 flex-col pr-[4.5rem] text-left", RAIL_LABEL)}>
                 <span className="truncate text-sm font-semibold text-foreground">{PRODUCT_NAME}</span>
                 <span className="truncate text-xs text-muted-foreground">{t("sidebar.workspace")}</span>
               </div>
             </SidebarMenuButton>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <SidebarMenuAction
+                  aria-label={t("sidebar.search")}
+                  onClick={handleSearchClick}
+                  className={cn(
+                    `right-11 top-1.5 size-9 -translate-y-0.5 rounded-md text-foreground [&>svg]:size-[18px] [@media(hover:hover)]:${INTERACTIVE_SURFACE}`,
+                    RAIL_LABEL,
+                  )}
+                >
+                  <Search aria-hidden />
+                </SidebarMenuAction>
+              </TooltipTrigger>
+              <TooltipContent side="bottom">{t("sidebar.search")}</TooltipContent>
+            </Tooltip>
             <SidebarMenuAction
               asChild
               showOnHover={false}
@@ -1274,6 +1299,7 @@ function ChatSidebar({
               </DropdownMenu.Root>
             </SidebarMenuItem>
           ) : null}
+          {isCollapsed ? renderNavRow(collapsedSearch) : null}
         </SidebarMenu>
       </SidebarHeader>
 

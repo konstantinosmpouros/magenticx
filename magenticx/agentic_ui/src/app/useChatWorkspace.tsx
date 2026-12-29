@@ -51,7 +51,7 @@ import { useShareDialogState } from "@/features/sharing/hooks/useShareDialogStat
 import { useReportDialogState } from "@/features/reporting/hooks/useReportDialogState";
 import {
   useEnsureDefaultAgentEffect,
-  useHeaderDividerEffect,
+  useHeaderFadeEffect,
 } from "@/features/chat/hooks/useChatEffects";
 import { useChatVoiceMode } from "@/features/voice/hooks/useChatVoiceMode";
 import {
@@ -258,7 +258,7 @@ export function useChatWorkspace({
     setEditingBusy,
   } = messageInteraction;
 
-  const { headerHasDivider, handleHeaderScrollState } = useHeaderDividerEffect();
+  const { chatScrolled, handleHeaderScrollState } = useHeaderFadeEffect();
 
   // UI components
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -1716,6 +1716,7 @@ export function useChatWorkspace({
         currentAgent={currentAgent ?? undefined}
         resolveMessageAgent={resolveMessageAgent}
         onScrolledPastTop={handleHeaderScrollState}
+        underHeader
         branchChildrenMap={messageInteraction.branchChildrenMap}
         branchSelections={branchSelections}
         onSelectBranch={messageInteraction.handleBranchSelectionChange}
@@ -1785,7 +1786,7 @@ export function useChatWorkspace({
     // refs
     agentTriggerRef,
     // hook outputs / context
-    headerHasDivider,
+    chatScrolled,
     navigate,
     reduceMotion,
     voiceSession,

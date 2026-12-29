@@ -227,16 +227,12 @@
     },
     "history": {
       "title": "Vos chats",
-      "body": "Tout ce dont vous avez parlé se trouve ici. Épinglez ceux auxquels vous revenez."
+      "body": "Tout ce dont vous avez parlé se trouve ici. Épinglez ceux auxquels vous revenez ou retrouvez-en un avec l'icône de recherche en haut."
     },
     "workspace": {
       "title": "Votre espace de travail"
     },
     "workspaceRows": {
-      "search": {
-        "name": "Recherche",
-        "what": "tous vos chats"
-      },
       "artifacts": {
         "name": "Artefacts",
         "what": "tous les fichiers créés par vos agents"

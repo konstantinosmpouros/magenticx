@@ -106,7 +106,7 @@ stateDiagram-v2
 
 | Rule | Detail |
 | --- | --- |
-| Header line | Docked beside the chat, the canvas header takes the chat header's measured height (`useChatHeaderHeight`, a ResizeObserver on `[data-chat-header]`, passed as `--canvas-header-h`), so the two bottom lines meet across the split |
+| Header line | Docked beside the chat, the canvas header takes the chat header's measured height (`useChatHeaderHeight`, a ResizeObserver on `[data-chat-header]`, passed as `--canvas-header-h`), so the two rows of buttons line up across the split |
 | Unsaved means changed | An edit marks the document unsaved at once; 250 ms after the last edit the text is compared with the saved version's again, so a space typed and deleted, or an undo back to the saved text, shows nothing again and hides the Save button (the header says nothing once everything is saved) |
 | Saving is the user's call | No autosave (the user, 2026-11-18): a version is written only on **Save** (the header button, shown only while there are unsaved changes), **Ctrl/Cmd+S**, or **Save** in the unsaved-changes dialog. Closing the canvas, switching documents or restoring an old version with unsaved edits asks **Save / Discard / Cancel** (`CanvasUnsavedDialog`); reading an older version, a compare or switching to Viewing keeps the edits and asks nothing. Only an unmount the canvas cannot ask about (leaving the conversation) saves what is pending, so an edit is never lost silently |
 | Save controller | `features/canvas/lib/saveController.ts`, one per open document (`useCanvasEditing`); the editor hands it a serializer and reports edits, the text is serialized only when a save is due |

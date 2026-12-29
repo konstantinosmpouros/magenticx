@@ -16,7 +16,7 @@ describe("navSlotsFor", () => {
     expect(navSlotsFor(760, 5)).toBe(2);
   });
 
-  it("always keeps Search and the More row", () => {
+  it("always keeps the first entry and the More row", () => {
     expect(navSlotsFor(400, 5)).toBe(2);
     expect(navSlotsFor(400, 1)).toBe(1);
   });

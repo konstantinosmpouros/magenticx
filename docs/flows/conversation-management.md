@@ -407,6 +407,8 @@ The response carries `Content-Disposition: attachment; filename="<title>_<mode>.
 
 The sidebar lists the active conversations: a first page of 40, then 10 more at a time on scroll.
 
+**Search** is an icon beside the sidebar's toggle (Alt+K opens it too); the collapsed rail has it as its last icon.
+
 The active list shows as two sections, **Pinned** above **Chats**, each with a heading that folds it away (the open/closed state is remembered per browser in `shared/lib/sidebarStorage.ts`). The bridge serves them as disjoint lists — `GET /{user_id}/pinned` (newest pin first, one page at the pagination ceiling of 100, which the pin cap stays under) and `GET /{user_id}` (everything else) — and the first load fetches both in parallel (`getSidebarConversations`). The frontend keeps one `conversations` array and the sidebar derives the two sections from `isPinned`, so rename, delete, streaming and new-message updates reach a row in whichever section shows it. [Nested conversations](#nested-conversations) are rows of the same array, shown under their parent. **The Pinned section is not rendered at all while nothing is pinned.** Only the lists scroll: the section headings stay put, the Pinned list is capped at 30% of the viewport height so it never pushes Chats off screen, and infinite scroll belongs to the Chats list alone (and pauses while Chats is folded).
 
 ### Archived chats and Shared links
@@ -437,9 +439,15 @@ flowchart TD
 
 ---
 
+## The chat header
+
+The conversation's **title** stands at the left and is a button: it opens the conversation's menu: **Rename** (the title becomes a field, with the sidebar's keys), **Pin / Unpin** (not on a nested or archived one), **Archive / Unarchive, Report, Delete**. At the right are Share and the panel button. A nested conversation has the way back to its parent before its own title (the arrow alone on a phone). A new chat has no title.
+
+There is no line under the header: the messages run up behind its lower edge (`HEADER_UNDERLAP`, 20 px) and fade into the page's colour there, under a plain gradient. What the chat brings to its top (the question while an answer streams, a `?message=` link, a click on the rail) is kept that much lower, clear of the fade.
+
 ## The conversation panel
 
-Everything of one conversation in one place, opened with the panel button of the chat header (between Share and `⋯`). Beside the chat it takes the side slot of `CanvasDock`, so it and a document take turns; where nothing docks (a narrow window, a phone) it is a bottom sheet with the same content. Escape inside it closes it.
+Everything of one conversation in one place, opened with the last button of the chat header, after Share. Beside the chat it takes the side slot of `CanvasDock`, so it and a document take turns; where nothing docks (a narrow window, a phone) it is a bottom sheet with the same content. Escape inside it closes it.
 
 It opens on a menu, a row per tab with how much each holds. The tabs one opens stay in the strip until closed or until another conversation is opened; **+** brings the menu back.
 
@@ -485,7 +493,7 @@ Suggestions are **starter prompts for a new chat**, not follow-ups to an answer.
 
 - **`isPrivate` conversations are excluded from all listing endpoints.** `GET /{userId}` and `GET /{userId}/archived` both filter `is_private=False`. There is no endpoint to list private conversations in the current implementation — they can only be accessed by direct ID if the client already knows the ID (e.g., navigating straight to its `/c/:conversationId` URL).
 
-- **The UI hides Share, Archive and Delete on a private conversation.** `ChatHeader` suppresses all three when private mode is on, and drops the `⋯` trigger entirely when that would leave the menu empty. This follows from the filter above: Archive manages a listing the conversation is not in, and offering Share on a private chat contradicts the mode. Private chats are stored (never auto-deleted); the in-app way out is **Save chat** (above), which makes the conversation normal and brings the three actions back. Until then it has no in-app delete path.
+- **The UI hides Share, Archive and Delete on a private conversation.** `ChatHeader` suppresses all three when private mode is on, and shows the title as plain text, without its menu, when that would leave the menu empty. This follows from the filter above: Archive manages a listing the conversation is not in, and offering Share on a private chat contradicts the mode. Private chats are stored (never auto-deleted); the in-app way out is **Save chat** (above), which makes the conversation normal and brings the three actions back. Until then it has no in-app delete path.
 
 - **A private chat looks private: the incognito card.** While the open chat is private (or a new private chat is being written), the chat card carries `.private-scope` + `.dark` ([`styles/private.css`](../../magenticx/agentic_ui/src/styles/private.css), applied by `useIncognitoCard` in `WorkspaceShell`). The scope re-declares every theme token on the card with one fixed always-dark violet palette, so everything inside — messages, composer (its travelling outline turns violet), voice mode, the approval takeover — re-themes on its own and looks the same in every theme; the sidebar keeps the theme. A soft violet glow breathes along the card's edge, and the header shows a "Private" pill (tooltip: hidden from your chat list, search and memory). In a new chat the pill is also the off switch; in a stored private chat **Save chat** takes the toggle's place. Entering or leaving crossfades the colours (`.private-shift`, 700 ms) of everything but the shapes inside an SVG (`:not(svg *)`: the pet alone is ~520 shapes, and tweening them started ~3,000 transitions and a second of 60–120 ms frames); reduced motion drops the crossfade and the breathing.
 

@@ -200,9 +200,9 @@ describe("sidebar density on a phone", () => {
   it("keeps the nav rows, section toggle and chat rows at their desktop height", () => {
     render(sidebar({ conversations: [conversation("c1", "Some chat")] }));
 
-    const search = screen.getByText("Search").closest("button")!;
-    expect(search.className).toContain("!h-9");
-    expect(search.className).not.toMatch(PHONE_GROWTH);
+    const artifacts = screen.getByText("Artifacts").closest("button")!;
+    expect(artifacts.className).toContain("!h-9");
+    expect(artifacts.className).not.toMatch(PHONE_GROWTH);
 
     const chats = screen.getByText("Chats").closest("button")!;
     expect(chats.className).toMatch(/(^|\s)h-8(\s|$)/);

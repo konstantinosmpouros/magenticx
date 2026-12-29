@@ -840,7 +840,7 @@
     "newChat": "Nova conversa",
     "shareAria": "Compartilhar a conversa inteira",
     "share": "Compartilhar",
-    "actions": "Ações da conversa",
+    "actions": "{{title}}: ações da conversa",
     "unarchive": "Desarquivar",
     "parent": "Conversa principal",
     "backTo": "Voltar para “{{title}}”"
