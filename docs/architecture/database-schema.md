@@ -1041,7 +1041,7 @@ The MCP servers the platform offers to add (plan 46 Part D, migration `0058`). S
 
 | `id` | `url` | `auth_type` | `oauth.registration` |
 | --- | --- | --- | --- |
-| `github` | `https://api.githubcopilot.com/mcp/` | `token` (a PAT) | `["preregistered"]` — OAuth only with our own GitHub OAuth app (no DCR) |
+| `github` | `https://api.githubcopilot.com/mcp/` | `oauth` since `0100` (a PAT before) | `["preregistered"]`: our own GitHub App (no DCR) |
 | `notion` | `https://mcp.notion.com/mcp` | `oauth` | `["preregistered", "cimd", "dcr"]` |
 | `linear` | `https://mcp.linear.app/mcp` | `oauth` | same |
 | `atlassian` | `https://mcp.atlassian.com/v2/mcp` | `oauth` | same |

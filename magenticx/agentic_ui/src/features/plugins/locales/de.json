@@ -422,6 +422,8 @@
       "write": "Ändert"
     },
     "notYet": "Noch nicht verfügbar",
+    "chooseRepositories": "Repositorys auswählen",
+    "scopeRepositories": "Du wählst die Repositorys bei {{name}} aus und kannst sie jederzeit ändern.",
     "accessSignIn": "Eine Änderung öffnet die Anmeldung bei {{name}} erneut.",
     "nothingRead": "{{name}} kennzeichnet keines seiner Tools als nur lesend, daher bleibt nichts übrig. Wähle „Lesen und ändern“, um es zu nutzen.",
     "keyEncryptedTitle": "Dein Schlüssel bleibt verschlüsselt"
@@ -642,6 +644,11 @@
     },
     "asksReviewed": "Lesen fragt nie. Senden, Teilen und Löschen fragen immer.",
     "readByService": "„Nur lesen“ behält nur die Tools, die {{name}} selbst als lesend kennzeichnet."
+  },
+  "repositories": {
+    "title": "Noch ein Schritt",
+    "text": "Wähle aus, welche Repositorys deine Agents sehen dürfen. Bis dahin sehen sie nur öffentliche.",
+    "later": "Nicht jetzt"
   },
   "yours": {
     "title": {

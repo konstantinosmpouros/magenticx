@@ -341,6 +341,7 @@ The `conversations ↔ messages` cross-FK cycle is resolved via `use_alter` in t
 | `0097_conversation_unread` | `conversations.is_unread`: an answer not seen on any screen yet |
 | `0098_started_conversations` | `conversations.started_by_message_id` / `start_result_at`: a conversation an agent started, and when its result went back |
 | `0099_user_last_client` | `users.last_client`: the app the last message was sent from (`web` / `app`), for the agent's `<context>` line. |
+| `0100_github_sign_in` | GitHub's catalogue entry becomes a reviewed connector with the user's sign-in (it took a personal access token); GitHub connectors on a key ask for the sign-in ([connectors.md](../flows/connectors.md)) |
 
 Partial/`postgresql_where` and pgvector-opclass indexes are always hand-written (autogenerate blind spots). **No inference-run table exists** — the run is the `messages.streaming_*` columns, present since the baseline.
 

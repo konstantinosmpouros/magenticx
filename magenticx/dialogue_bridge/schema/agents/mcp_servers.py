@@ -187,6 +187,10 @@ class McpCatalogueEntryOut(BaseModel):
     access_levels: list[Literal["read", "write"]] = Field(default_factory=list)
     #: Whether changing the access is a new sign-in (the provider grants it) or ours alone.
     access_by_sign_in: bool = False
+    #: Whether we reviewed its tools: our own rules say which run, ask or always ask.
+    reviewed: bool = False
+    #: The provider's page where the user picks the repositories it may reach (GitHub).
+    repositories_url: str | None = None
     #: False while it needs the platform's own app at the provider and none is configured.
     available: bool = True
 

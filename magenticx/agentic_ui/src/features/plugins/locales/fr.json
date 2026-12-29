@@ -429,6 +429,8 @@
       "write": "Modifie"
     },
     "notYet": "Pas encore disponible",
+    "chooseRepositories": "Choisir les dépôts",
+    "scopeRepositories": "Vous choisissez les dépôts sur {{name}} et pouvez les modifier à tout moment.",
     "accessSignIn": "Ce changement rouvre la connexion à {{name}}.",
     "nothingRead": "{{name}} ne signale aucun outil en lecture seule, il ne reste donc rien. Choisissez lecture et modification pour l’utiliser.",
     "keyEncryptedTitle": "Votre clé reste chiffrée"
@@ -656,6 +658,11 @@
     },
     "asksReviewed": "La lecture ne demande jamais. Envoyer, partager et supprimer demandent toujours.",
     "readByService": "« Lecture seule » ne garde que les outils que {{name}} signale comme de lecture."
+  },
+  "repositories": {
+    "title": "Encore une étape",
+    "text": "Choisissez les dépôts que vos agents peuvent voir. D'ici là, ils ne voient que les dépôts publics.",
+    "later": "Pas maintenant"
   },
   "yours": {
     "title": {

@@ -133,6 +133,10 @@ export type McpCatalogueEntry = {
   accessLevels: ConnectorAccess[];
   /** Changing the access is a new sign-in (the provider grants it); else only we keep to it. */
   accessBySignIn: boolean;
+  /** We reviewed its tools: our rules say which run, which ask and which always ask. */
+  reviewed: boolean;
+  /** The provider's page where the user picks the repositories it may reach (GitHub); null elsewhere. */
+  repositoriesUrl: string | null;
   /** False while it can't be connected on this installation (its app at the provider is not set up). */
   available: boolean;
 };

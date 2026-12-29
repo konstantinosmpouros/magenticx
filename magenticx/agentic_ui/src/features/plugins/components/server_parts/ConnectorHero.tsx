@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { BadgeCheck, KeyRound, Loader2, LogIn, MoreHorizontal, Pencil, Plug, Plus, RefreshCw, Trash2, Unplug } from "lucide-react";
+import { BadgeCheck, FolderGit2, KeyRound, Loader2, LogIn, MoreHorizontal, Pencil, Plug, Plus, RefreshCw, Trash2, Unplug } from "lucide-react";
 
 import { Button } from "@/shared/ui/button";
 import {
@@ -131,6 +131,13 @@ function YoursActions({
         >
           <KeyRound aria-hidden />
           {t("needs.actions.addKey")}
+        </Button>
+      ) : entry?.repositoriesUrl ? (
+        <Button asChild variant="outline" className={cn(PRIMARY, "max-sm:order-last max-sm:w-full")}>
+          <a href={entry.repositoriesUrl} target="_blank" rel="noopener noreferrer">
+            <FolderGit2 aria-hidden />
+            {t("connectors.chooseRepositories")}
+          </a>
         </Button>
       ) : null}
       <div className="flex shrink-0 items-center gap-3">

@@ -429,6 +429,8 @@
       "write": "Modifica"
     },
     "notYet": "Non ancora disponibile",
+    "chooseRepositories": "Scegli i repository",
+    "scopeRepositories": "Scegli tu i repository su {{name}} e puoi cambiarli in qualsiasi momento.",
     "accessSignIn": "La modifica riapre l’accesso a {{name}}.",
     "nothingRead": "{{name}} non segnala nessuno strumento come di sola lettura, quindi non resta nulla. Scegli lettura e modifiche per usarlo.",
     "keyEncryptedTitle": "La tua chiave resta cifrata"
@@ -656,6 +658,11 @@
     },
     "asksReviewed": "Leggere non chiede mai. Inviare, condividere ed eliminare chiedono sempre.",
     "readByService": "«Sola lettura» mantiene solo gli strumenti che {{name}} segnala come di lettura."
+  },
+  "repositories": {
+    "title": "Ancora un passaggio",
+    "text": "Scegli quali repository possono vedere i tuoi agenti. Fino ad allora vedono solo quelli pubblici.",
+    "later": "Non ora"
   },
   "yours": {
     "title": {

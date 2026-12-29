@@ -760,6 +760,9 @@ const McpCatalogueEntryWireSchema = z.object({
   // Plan 53: the access levels a connector offers, and whether it can be connected here.
   access_levels: z.array(z.enum(["read", "write"])).catch([]),
   access_by_sign_in: z.boolean().catch(false),
+  // Whether we reviewed its tools, and the provider's page for picking repositories (GitHub).
+  reviewed: z.boolean().catch(false),
+  repositories_url: nullableString,
   available: z.boolean().catch(true),
 });
 export type McpCatalogueEntryWire = z.output<typeof McpCatalogueEntryWireSchema>;

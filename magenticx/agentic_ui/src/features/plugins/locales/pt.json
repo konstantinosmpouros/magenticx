@@ -429,6 +429,8 @@
       "write": "Altera"
     },
     "notYet": "Ainda não disponível",
+    "chooseRepositories": "Escolher repositórios",
+    "scopeRepositories": "Você escolhe os repositórios no {{name}} e pode mudá-los quando quiser.",
     "accessSignIn": "Mudar isto abre de novo o login do {{name}}.",
     "nothingRead": "O {{name}} não marca nenhuma ferramenta como só de leitura, então não sobra nada. Escolha leitura e alterações para usá-lo.",
     "keyEncryptedTitle": "Sua chave fica criptografada"
@@ -656,6 +658,11 @@
     },
     "asksReviewed": "Ler nunca pergunta. Enviar, compartilhar e excluir sempre perguntam.",
     "readByService": "“Só leitura” mantém apenas as ferramentas que o {{name}} marca como de leitura."
+  },
+  "repositories": {
+    "title": "Só mais um passo",
+    "text": "Escolha quais repositórios seus agentes podem ver. Até lá, eles veem apenas os públicos.",
+    "later": "Agora não"
   },
   "yours": {
     "title": {

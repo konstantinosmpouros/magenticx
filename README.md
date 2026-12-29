@@ -318,7 +318,7 @@ Representative use cases supported by the current codebase:
 
     Register `http://localhost:8050/api/v1/auth/oidc/callback` on the Entra app and put your account in the allowed group. The bridge refuses to start without the values of every provider listed in `IDENTITY_PROVIDERS` (default `entra`), or without a session-signing key.
 
-    Optional: `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` and `SLACK_CLIENT_ID` / `SLACK_CLIENT_SECRET`, your own OAuth apps, turn on the Gmail, Drive, Calendar and Slack connectors ([steps](docs/flows/connectors.md#setting-up-the-google-app)). The other connectors need no app of your own.
+    Optional: `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` `SLACK_CLIENT_ID` / `SLACK_CLIENT_SECRET` and `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` / `GITHUB_APP`, your own apps there, turn on the Gmail, Drive, Calendar, Slack and GitHub connectors ([steps](docs/flows/connectors.md#setting-up-the-google-app)). The other connectors need no app of your own.
 
 2. Start the stack, defined in `magenticx/docker-compose.yaml`:
 

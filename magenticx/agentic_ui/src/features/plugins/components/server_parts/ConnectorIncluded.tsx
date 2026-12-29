@@ -17,11 +17,12 @@ export function ConnectorIncluded({ model, pmcp }: { model: ServerPageModel; pmc
   const { server, entry, name, tools } = model;
   const { mcp } = pmcp;
   const bySignIn = entry?.accessBySignIn ?? false;
+  const reviewed = entry?.reviewed ?? false;
   const signedIn = server?.oauth?.state === "connected";
   const access = signedIn ? (server?.oauth?.access ?? null) : null;
   const reviewing = Boolean(server?.pendingToolChange) || server?.health === "changed";
   // Before the sign-in an unreviewed service's tools are the ones its documentation names: maybe not all, so not counted.
-  const documented = model.preview && model.need === "sign_in" && !bySignIn;
+  const documented = model.preview && model.need === "sign_in" && !reviewed;
   const switchedOff = new Set(server?.disabledTools ?? []);
   const off = tools.filter((tool) => switchedOff.has(tool.name)).map((tool) => tool.name);
 
@@ -56,9 +57,11 @@ export function ConnectorIncluded({ model, pmcp }: { model: ServerPageModel; pmc
             disabled={mcp.isBusy(server.id) || pmcp.isConnecting(server.id)}
             onChange={(next) => (bySignIn ? pmcp.connect(server, next) : void mcp.setAccess(server, next))}
           />
-          <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
-            {bySignIn ? t("connectors.accessSignIn", { name }) : t("connect.readByService", { name })}
-          </p>
+          {bySignIn || !reviewed ? (
+            <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
+              {bySignIn ? t("connectors.accessSignIn", { name }) : t("connect.readByService", { name })}
+            </p>
+          ) : null}
         </div>
       ) : null}
       {tools.length ? (

@@ -150,6 +150,8 @@ const toCatalogueEntry = (entry: McpCatalogueEntryWire): McpCatalogueEntry => ({
   toolsPreview: entry.tools_preview.map(toTool),
   accessLevels: entry.access_levels,
   accessBySignIn: entry.access_by_sign_in,
+  reviewed: entry.reviewed,
+  repositoriesUrl: httpsUrl(entry.repositories_url),
   available: entry.available,
 });
 

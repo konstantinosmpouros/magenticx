@@ -271,6 +271,8 @@ async def list_mcp_servers(db: AsyncSession, user_id: str, session_id: str) -> M
             added_server_id=entry.id if entry.id in added else by_url, added_by_url=by_url is not None,
             access_levels=profiles.levels_of(entry),
             access_by_sign_in=profiles.access_needs_sign_in(entry),
+            reviewed=profiles.profile_of(entry) is not None,
+            repositories_url=profiles.repositories_url(entry),
             available=profiles.is_available(entry),
         ))
     return McpServersResponse(

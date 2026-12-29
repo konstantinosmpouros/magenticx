@@ -258,7 +258,7 @@ services:
 
   dialogue_bridge: # 8002
     container_name: dialogue_bridge
-    image: ghcr.io/konstantinosmpouros/magenticx_dialogue_bridge:v2.21.46
+    image: ghcr.io/konstantinosmpouros/magenticx_dialogue_bridge:v2.21.47
     entrypoint: ["/bin/sh", "/app/tls/entrypoint-tls.sh"]
     # --timeout-graceful-shutdown: on SIGTERM uvicorn otherwise waits for every
     # open stream (SSE run streams can last minutes) before it runs the app's
@@ -476,7 +476,7 @@ services:
 
   agentic_ui: # 8050
     container_name: agentic_ui
-    image: ghcr.io/konstantinosmpouros/magenticx_agentic_ui:v1.3.85
+    image: ghcr.io/konstantinosmpouros/magenticx_agentic_ui:v1.3.86
     entrypoint: ["/usr/local/bin/load-secrets-and-exec.sh", "/bin/sh", "/etc/nginx/tls/entrypoint-nginx-tls.sh"]
     command: ["nginx", "-g", "daemon off;"]
     security_opt:
@@ -587,11 +587,11 @@ secrets:
   oracle_client_secret:
     external: true
     name: magenticx_oracle_client_secret
-  # Our own OAuth apps for the connectors that need one (Google today; Slack goes in the same JSON):
-  # {"google":{"client_id":"…","client_secret":"…"}}. Create it in Portainer BEFORE the release that adds it.
+  # Our own OAuth apps for the connectors that need one (Google and GitHub today; Slack goes in the same JSON):
+  # {"google":{"client_id":"…","client_secret":"…"},"github":{…,"app":"…"}}. Create it in Portainer BEFORE the release that adds it.
   mcp_oauth_clients:
     external: true
-    name: magenticx_mcp_oauth_clients_v2
+    name: magenticx_mcp_oauth_clients_v3
   # API key of the OCI principal allowed only to `use keys` on the one signing
   # key, and only from Dennis (IAM network source). Plan 29 Phase B0.
   oci_signer_key:

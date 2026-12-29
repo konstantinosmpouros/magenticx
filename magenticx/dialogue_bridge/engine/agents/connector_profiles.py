@@ -23,8 +23,14 @@ and every tool asks first. With one:
   ``authorize`` adds the provider's own parameters (Google gives a refresh
   token only for ``access_type=offline``), ``auth_method`` settles how the
   client authenticates where the metadata does not say, ``revoke_url`` names a
-  revocation the metadata leaves out (Slack), and ``account`` says where the
-  token answer names who signed in.
+  revocation the metadata leaves out (Slack; GitHub's own kind has a
+  ``revoke_method``), and ``account`` says where the token answer names who
+  signed in, or the field to read at ``account_url`` when it does not.
+
+A profile without scopes (GitHub, whose permissions are fixed on our app) gives
+the same rules, but its levels are ours to keep and change without a sign-in.
+There ``repositories_url`` is the provider's page where the user picks what the
+app may reach.
 
 An entry that needs the platform's own app is **available** only once that app
 is configured: until then the page lists it as coming, never as a dead button.
@@ -34,6 +40,7 @@ from __future__ import annotations
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from typing import Any, Literal
+from urllib.parse import quote
 
 from core.database import McpCatalogueEntryTable, UserMcpServerTable
 from core.settings import settings
@@ -65,7 +72,10 @@ class ConnectorProfile:
     authorize: dict[str, str] = field(default_factory=dict)
     auth_method: str | None = None
     revoke_url: str | None = None
+    revoke_method: str | None = None
     account: str | None = None
+    account_url: str | None = None
+    repositories_url: str | None = None
 
     @property
     def levels(self) -> list[Access]:
@@ -110,7 +120,10 @@ def profile_of(entry: McpCatalogueEntryTable | None) -> ConnectorProfile | None:
         authorize={str(k): v for k, v in authorize.items() if isinstance(v, str)},
         auth_method=text("auth_method"),
         revoke_url=text("revoke_url"),
+        revoke_method=text("revoke_method"),
         account=text("account"),
+        account_url=text("account_url"),
+        repositories_url=text("repositories_url"),
     )
 
 
@@ -126,6 +139,19 @@ def is_available(entry: McpCatalogueEntryTable) -> bool:
     if profile is None or profile.client is None:
         return True
     return bool((settings.mcp.oauth_clients.get(profile.client) or {}).get("client_id"))
+
+
+def repositories_url(entry: McpCatalogueEntryTable) -> str | None:
+    """The provider's page where the user picks the repositories our app may reach, or None.
+
+    It carries the app's public name there (``app`` beside its client id), so it
+    is known only on an installation that configured one.
+    """
+    profile = profile_of(entry)
+    if profile is None or profile.repositories_url is None:
+        return None
+    app = (settings.mcp.oauth_clients.get(client_key(entry)) or {}).get("app") or ""
+    return profile.repositories_url.format(app=quote(app, safe="")) if app else None
 
 
 def levels_of(entry: McpCatalogueEntryTable) -> list[Access]:
@@ -193,5 +219,6 @@ __all__ = [
     "is_available",
     "levels_of",
     "profile_of",
+    "repositories_url",
     "withheld_tools",
 ]

@@ -47,19 +47,24 @@ type Pending = { serverId: string | null; serverName: string };
 export function useMcpOAuthConnect({
   userId,
   onSettled,
+  onConnected,
 }: {
   userId: string | null;
   /** Refetch what the connection changed (the list, the JSON view). */
   onSettled: () => void;
+  /** The sign-in completed. True when the caller says so itself, in place of the toast. */
+  onConnected?: (server: McpServer) => boolean;
 }) {
   const [pending, setPending] = useState<Pending | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const runningRef = useRef(false);
   const stepUp = useStepUp();
   const onSettledRef = useRef(onSettled);
+  const onConnectedRef = useRef(onConnected);
   useEffect(() => {
     onSettledRef.current = onSettled;
-  }, [onSettled]);
+    onConnectedRef.current = onConnected;
+  }, [onSettled, onConnected]);
 
   useEffect(() => () => abortRef.current?.abort(), []);
 
@@ -160,10 +165,12 @@ export function useMcpOAuthConnect({
           signal: controller.signal,
         });
         if (answer.ok) {
-          toast({
-            title: i18n.t("plugins:oauth.connectedTo", { name: target.name }),
-            description: i18n.t("plugins:oauth.connectedToBody"),
-          });
+          if (!onConnectedRef.current?.(target)) {
+            toast({
+              title: i18n.t("plugins:oauth.connectedTo", { name: target.name }),
+              description: i18n.t("plugins:oauth.connectedToBody"),
+            });
+          }
         } else {
           toast({
             title: i18n.t("plugins:oauth.connectFailed", { name: target.name }),

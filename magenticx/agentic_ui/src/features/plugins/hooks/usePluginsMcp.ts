@@ -17,6 +17,8 @@ export type McpDialog =
   | { kind: "key"; entry: McpCatalogueEntry; server: McpServer | null }
   /** Connect with an account: what it will do, before the provider's own sign-in. */
   | { kind: "connect"; entry: McpCatalogueEntry }
+  /** Signed in, and one step is left: which repositories it may see (GitHub). */
+  | { kind: "repositories"; entry: McpCatalogueEntry; url: string }
   | { kind: "duplicate"; duplicate: McpDuplicate };
 
 /**
@@ -30,8 +32,17 @@ export function usePluginsMcp(userId: string | null) {
   const mcp = useMcpServers(userId);
   const { refresh } = mcp;
   const secretsWindow = mcp.data?.secretsWindow ?? false;
-  const oauth = useMcpOAuthConnect({ userId, onSettled: () => void refresh() });
   const [dialog, setDialog] = useState<McpDialog | null>(null);
+  const oauth = useMcpOAuthConnect({
+    userId,
+    onSettled: () => void refresh(),
+    onConnected: (server) => {
+      const entry = mcp.data?.catalogue.find((row) => row.id === server.catalogueId);
+      if (!entry?.repositoriesUrl) return false;
+      setDialog({ kind: "repositories", entry, url: entry.repositoriesUrl });
+      return true;
+    },
+  });
   const [removing, setRemoving] = useState<McpServer | null>(null);
   const showDuplicate = useCallback((duplicate: McpDuplicate) => setDialog({ kind: "duplicate", duplicate }), []);
   const catalogueAdd = useMcpCatalogueAdd({

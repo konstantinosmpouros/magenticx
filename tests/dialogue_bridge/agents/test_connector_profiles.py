@@ -41,6 +41,7 @@ from engine.agents.mcp_snapshot import valid_tool_name
 from mcp_fakes import FakeAuthServer, FakeMcpServer, protected_resource_handler, tool
 
 seed = importlib.import_module("core.database.migrations.versions.0088_google_slack_connectors")
+github_seed = importlib.import_module("core.database.migrations.versions.0100_github_sign_in")
 ENTRIES = {entry["id"]: entry for entry in seed.ENTRIES}
 APPS = {"google": {"client_id": "g-1", "client_secret": "g-s"}, "slack": {"client_id": "s-1", "client_secret": "s-s"}}
 
@@ -323,3 +324,125 @@ async def test_an_access_the_provider_grants_changes_only_with_a_sign_in(client,
     assert (await client.patch(f"{connect.base}/gmail", json={"access": "write"})).status_code == 422
     servers, entries = await _listed(client, connect.base)
     assert servers["gmail"]["oauth"]["access"] == "read" and entries["gmail"]["access_by_sign_in"] is True
+
+
+# ---------------------------------------------------------------------------
+# GitHub: a profile without scopes, behind our GitHub App (migration 0100)
+# ---------------------------------------------------------------------------
+GITHUB_APP = {"github": {"client_id": "gh-1", "client_secret": "gh-s", "app": "magenticx"}}
+
+
+@pytest.fixture
+async def github(session_factory, client, mcp_net, mcp_session, seeded_user, monkeypatch):
+    """GitHub as 0100 ships it, and ``await github()`` to connect it as ``octocat``."""
+    monkeypatch.setattr(settings.mcp, "oauth_clients", GITHUB_APP)
+
+    async def session(_request):
+        return mcp_session.ctx
+
+    monkeypatch.setattr(oauth_router, "require_session", session)
+    url, base = "https://api.githubcopilot.com/mcp/", f"/v1/plugins/{seeded_user.id}/mcp-servers"
+    async with session_factory() as db:
+        entry = await db.get(McpCatalogueEntryTable, "github")
+        if entry is None:
+            entry = McpCatalogueEntryTable(id="github", kind="vendor_remote", display_name="GitHub", url=url,
+                                           web_search=False, category="dev", site="github.com")
+            db.add(entry)
+        entry.auth_type, entry.oauth, entry.connector = "oauth", {"registration": ["preregistered"]}, github_seed.PROFILE
+        entry.description, entry.tools_preview, entry.tools_hint = github_seed.DESCRIPTION, github_seed.PREVIEW, []
+        await db.commit()
+    calls: list[httpx.Request] = []
+
+    def api(request: httpx.Request) -> httpx.Response:
+        calls.append(request)
+        if request.method == "GET" and request.url.path == "/user":
+            return httpx.Response(200, json={"login": run.login})
+        return httpx.Response(204) if request.method == "DELETE" else httpx.Response(404)
+
+    async def run(*, access: str | None = "read", login: str = "octocat", expect: str = "ok=1") -> dict:
+        run.login = login
+        auth = FakeAuthServer("auth.github.example.com", resource=url, dcr=False, revocation=False,
+                              access_token=f"ghu-{login}", extra={"scope": ""}).attach(mcp_net)
+        server = FakeMcpServer("api.githubcopilot.com", tools=[tool(name, read_only=True) for name in github_seed.TOOLS],
+                               token=auth.access_token,
+                               oauth_metadata="https://api.githubcopilot.com/.well-known/oauth-protected-resource/mcp/")
+        mcp_net.add("api.githubcopilot.com", protected_resource_handler(server, auth, url))
+        mcp_net.add("api.github.com", api)
+        await client.post(base, json={"catalogue_id": "github"})
+        await mcp_session.window()
+        started = await client.post(f"{base}/github/oauth/start", params={"popup": 1, **({"access": access} if access else {})})
+        assert started.status_code == 200, started.text
+        query = {k: v[0] for k, v in parse_qs(urlsplit(started.json()["authorize_url"]).query).items()}
+        code = auth.issue_code(client_id=query["client_id"], challenge=query["code_challenge"],
+                               redirect_uri=query["redirect_uri"], resource=query["resource"])
+        done = await client.get("/v1/plugins/oauth/callback",
+                                params={"state": query["state"], "code": code, "iss": auth.issuer})
+        assert expect in done.headers["location"], done.headers["location"]
+        return query
+
+    run.base, run.calls, run.login = base, calls, "octocat"
+    return run
+
+
+async def test_github_asks_for_no_scopes_names_the_account_and_offers_the_repository_page(client, github):
+    query = await github()
+    # Its server names scopes; a GitHub App takes none, so none may be asked for.
+    assert "scope" not in query and query["client_id"] == "gh-1"
+    servers, entries = await _listed(client, github.base)
+    assert servers["github"]["oauth"] == {"state": "connected", "account": "octocat", "access": "read"}
+    entry = entries["github"]
+    assert entry["reviewed"] is True and entry["access_by_sign_in"] is False
+    assert entry["access_levels"] == ["read", "write"]
+    assert entry["repositories_url"] == "https://github.com/apps/magenticx/installations/new"
+
+
+async def test_github_read_only_withholds_changes_and_switches_without_a_sign_in(client, github, session_factory,
+                                                                                 seeded_user):
+    await github()
+
+    async def bundle():
+        async with session_factory() as db:
+            return next(s for s in (await build_bundle(db, seeded_user.id)).servers if s.id == "github")
+
+    names = {rule: {n for n, (_, given) in github_seed.TOOLS.items() if given == rule}
+             for rule in ("read", "write", "guarded", "blocked")}
+    assert set((await bundle()).disabled_tools) == names["write"] | names["guarded"] | names["blocked"]
+    changed = await client.patch(f"{github.base}/github", json={"access": "write"})
+    assert changed.status_code == 200, changed.text
+    after = await bundle()
+    assert set(after.disabled_tools) == names["blocked"]
+    assert set(after.guarded_tools) == names["guarded"] and set(after.read_tools) == names["read"]
+
+
+async def test_github_another_account_is_refused_and_disconnect_deletes_the_grant(client, github):
+    await github()
+    await github(login="someone-else", expect="account_mismatch")
+    servers, _ = await _listed(client, github.base)
+    assert servers["github"]["oauth"]["account"] == "octocat"
+    assert (await client.delete(f"{github.base}/github")).status_code in (200, 204)
+    [deleted] = [c for c in github.calls if c.method == "DELETE"]
+    assert deleted.url.path == "/applications/gh-1/grant"
+    assert json.loads(deleted.content) == {"access_token": "ghu-octocat"}
+    assert base64.b64decode(deleted.headers["authorization"].split()[1]).decode() == "gh-1:gh-s"
+
+
+async def test_github_without_a_choice_starts_at_read_only(client, github):
+    await github(access=None)
+    servers, _ = await _listed(client, github.base)
+    assert servers["github"]["oauth"]["access"] == "read"
+
+
+async def test_a_github_key_from_before_goes_once_the_sign_in_completes(client, github, session_factory, seeded_user):
+    purpose = "mcp_server:github:var:GITHUB_TOKEN"
+    async with session_factory() as db:
+        await user_secrets.put(db, user_id=seeded_user.id, purpose=purpose, value="ghp-old", hint=False)
+        await db.commit()
+    await github()
+    async with session_factory() as db:
+        metas = await user_secrets.list_meta(db, user_id=seeded_user.id, purpose_prefix="mcp_server:github:")
+        assert metas and purpose not in {meta.purpose for meta in metas}
+
+
+async def test_every_github_tool_name_is_valid_and_has_one_rule():
+    assert all(valid_tool_name(name) for name in github_seed.TOOLS)
+    assert {rule for _, rule in github_seed.TOOLS.values()} == {"read", "write", "guarded", "blocked"}

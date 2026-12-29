@@ -47,7 +47,7 @@ import secrets
 from dataclasses import dataclass
 from datetime import timedelta
 from typing import Any
-from urllib.parse import urlencode, urlsplit, urlunsplit
+from urllib.parse import quote, urlencode, urlsplit, urlunsplit
 
 import httpx
 from redis.exceptions import RedisError
@@ -430,8 +430,9 @@ def _pkce() -> tuple[str, str]:
 def _scopes(entry: McpCatalogueEntryTable | None, discovery: Discovery, access: str | None) -> str:
     """The scopes to ask for: the chosen access level's, else the entry's, else what the server names."""
     profile = profiles.profile_of(entry)
-    if profile is not None and access is not None:
-        return " ".join(profile.scopes[access])
+    if profile is not None:
+        # A reviewed connector asks for its own scopes only: none where the provider takes none (a GitHub App).
+        return " ".join(profile.scopes[access]) if access is not None else ""
     configured = (entry.oauth or {}).get("scopes") if entry is not None and isinstance(entry.oauth, dict) else None
     scopes = [s for s in configured if isinstance(s, str)] if isinstance(configured, list) and configured else []
     return " ".join(scopes or discovery.scopes)
@@ -467,10 +468,16 @@ async def start(
     level = next((name for name in (access, current) if name in levels), levels[0]) if levels else None
     # Without levels of the provider's own, the choice is only ours to keep: it changes no scope.
     choice = access if entry is not None and access in profiles.levels_of(entry) else current
+    if choice is None and profile is not None:
+        choice = profiles.ACCESS_LEVELS[0]   # reviewed, and never chosen: the least
     scope = _scopes(entry, discovery, level)
     asked = level or choice
     account = previous.get("account") if previous.get("connected_at") and not switch_account else None
-    revocation_endpoint = server.revocation_endpoint or (profile.revoke_url if profile is not None else None)
+    revocation_endpoint = server.revocation_endpoint
+    revocation_method = None
+    if revocation_endpoint is None and profile is not None and profile.revoke_url:
+        revocation_endpoint = profile.revoke_url.replace("{client_id}", quote(client.client_id, safe=""))
+        revocation_method = profile.revoke_method
     await state_store.put(state, {
         "user_id": user_id, "server_id": row.server_id, "sid": session_digest(session_id), "popup": popup,
         "verifier": verifier, "issuer": server.issuer, "iss_required": server.iss_required,
@@ -479,6 +486,7 @@ async def start(
         "resource": discovery.resource, "scope": scope, "server_url": server_url, "access": asked,
         "granted_by_scope": level is not None,
         "account": profile.account if profile is not None else None,
+        "account_url": profile.account_url if profile is not None else None,
         "expected_account": account,
     })
     row.oauth = {
@@ -486,6 +494,7 @@ async def start(
         **({"asked_access": asked} if asked and not previous.get("connected_at") else {}),
         "issuer": server.issuer, "token_endpoint": server.token_endpoint,
         "revocation_endpoint": revocation_endpoint, "registration": client.registration,
+        **({"revocation_method": revocation_method} if revocation_method else {}),
         "auth_method": client.auth_method, "resource": discovery.resource,
         **({"client_id": client.client_id} if client.registration != "dcr" else {}),
         **({"client_key": profiles.client_key(entry)} if client.registration == "preregistered" and entry else {}),
@@ -576,6 +585,13 @@ def _scopes_refused(payload: dict[str, Any], asked: str) -> bool:
     return bool(set(asked.split()) - _IDENTITY_SCOPES - set(granted.replace(",", " ").split()))
 
 
+def _printable(value: Any) -> str | None:
+    """A provider's name for an account, fit to show: one short line, or None."""
+    if not isinstance(value, str):
+        return None
+    return "".join(ch for ch in value if ch.isprintable()).strip()[:120] or None
+
+
 def _account(payload: dict[str, Any], source: str | None) -> str | None:
     """Who signed in, read from the token answer where the profile says it is.
 
@@ -596,9 +612,21 @@ def _account(payload: dict[str, Any], source: str | None) -> str | None:
             value = claims.get("email") if isinstance(claims, dict) else None
     elif source == "team" and isinstance(payload.get("team"), dict):
         value = payload["team"].get("name")
-    if not isinstance(value, str):
+    return _printable(value)
+
+
+async def _account_at(url: str, name: str, access: str) -> str | None:
+    """Who signed in, asked of the provider (GitHub: its token answer does not say); None when it does not tell."""
+    checked = await check_url(url)
+    async with mcp_http_client(headers={"Accept": "application/json", "Authorization": f"Bearer {access}"}) as client:
+        response = await client.get(checked.url)
+    if response.status_code != 200 or len(response.content) > _MAX_DOCUMENT_BYTES:
         return None
-    return "".join(ch for ch in value if ch.isprintable()).strip()[:120] or None
+    try:
+        data = response.json()
+    except ValueError:
+        return None
+    return _printable(data.get(name)) if isinstance(data, dict) else None
 
 
 @dataclass(frozen=True)
@@ -674,13 +702,21 @@ async def complete(
         # Only for our own access levels: elsewhere the provider's page decides.
         if data.get("granted_by_scope") and _scopes_refused(payload, str(data.get("scope") or "")):
             return failed("permissions_missing")
-        account = _account(payload, data.get("account"))
+        account_url, token = data.get("account_url"), _token(payload.get("access_token"))
+        account = (
+            await _account_at(str(account_url), str(data["account"]), token)
+            if account_url and token else _account(payload, data.get("account"))
+        )
         expected = data.get("expected_account")
         if expected and (account or "").casefold() != str(expected).casefold():
             return failed("account_mismatch")
         if await _current_connection(db, user_id, server_id) is None:
             return failed("state_mismatch")
         access = await _store_tokens(db, user_id, server_id, str(data["issuer"]), payload, new_grant=True)
+        if row.kind == registry.KIND_CATALOGUE:
+            # A connector that took a key before it had a sign-in: the key is not read any more.
+            await user_secrets.remove(
+                db, user_id=user_id, purpose=registry.var_purpose(server_id, registry.token_variable(server_id)))
     except McpOAuthError as exc:
         return failed(exc.code)
     except (user_secrets.UserSecretsError, McpUrlError, McpEgressRefused, McpEgressUnavailable, httpx.HTTPError):
@@ -823,6 +859,19 @@ async def _shares_grant(db: AsyncSession, user_id: str, row: UserMcpServerTable)
     )
 
 
+async def _delete_grant(db: AsyncSession, user_id: str, row: UserMcpServerTable, endpoint: str,
+                        client_id: str, client_secret: str) -> None:
+    """GitHub's way to end a sign-in: delete the user's grant to our app, named by a token that still works."""
+    token = await access_token(db, user_id, row, reason="revoke")
+    if not token or not client_id:
+        return
+    checked = await check_url(endpoint)
+    async with mcp_http_client(headers={"Accept": "application/json"}) as client:
+        response = await client.request("DELETE", checked.url, json={"access_token": token},
+                                        auth=(client_id, client_secret))
+    response.raise_for_status()
+
+
 async def revoke(db: AsyncSession, user_id: str, row: UserMcpServerTable, *, all_connections: bool = False) -> None:
     """Revoke the server's tokens at the provider (RFC 7009), best effort; never raises for the provider.
 
@@ -846,6 +895,10 @@ async def revoke(db: AsyncSession, user_id: str, row: UserMcpServerTable, *, all
             db, user_id=user_id, purpose=registry.oauth_purpose(row.server_id, registry.OAUTH_CLIENT_ID),
             reason="revoke")
         client_secret = await _client_secret(db, user_id, row, str(oauth.get("registration") or ""), "revoke")
+        if oauth.get("revocation_method") == "delete_grant":
+            await _delete_grant(db, user_id, row, str(endpoint), str(client_id or ""), client_secret or "")
+            logger.info("mcp_oauth_revoked", "Revoked an MCP server's OAuth tokens", server_ref=server_ref)
+            return
         for name, hint in ((registry.OAUTH_REFRESH, "refresh_token"), (registry.OAUTH_ACCESS, "access_token")):
             token = await user_secrets.read_for_call(
                 db, user_id=user_id, purpose=registry.oauth_purpose(row.server_id, name), reason="revoke")

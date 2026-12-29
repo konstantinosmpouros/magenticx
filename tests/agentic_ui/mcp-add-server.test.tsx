@@ -185,6 +185,25 @@ describe("Browse", () => {
       expect(toast).toHaveBeenCalledWith(expect.objectContaining({ title: "Connected to Stripe" })),
     );
   });
+
+  it("goes on to the repositories after a sign-in that leaves them to be picked, in place of saying it is ready", async () => {
+    const page = "https://github.com/apps/magenticx/installations/new";
+    const entry = catalogueEntry({ id: "github", name: "GitHub", authType: "oauth", reviewed: true, repositoriesUrl: page });
+    api.addMcpServer.mockResolvedValue(notion({ id: "github", catalogueId: "github", name: "GitHub" }));
+    api.startMcpOAuth.mockResolvedValue("https://github.com/login/oauth/authorize?x=1");
+    renderAt("/plugins", mcpList({ servers: [], catalogue: [entry], secretsWindow: true }));
+    fireEvent.click(within(await findRow("GitHub")).getByRole("button", { name: "Connect GitHub" }));
+    fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Continue to GitHub" }));
+    await waitFor(() => expect(api.startMcpOAuth).toHaveBeenCalled());
+    await screen.findByText("Finish signing in to GitHub in the window that opened.");
+    answer({ type: "magenticx:mcp-oauth", server_id: "github", ok: true, error_code: null });
+    const dialog = await screen.findByRole("dialog", { name: "One more step" });
+    expect(screen.getAllByRole("dialog")).toHaveLength(1);
+    expect(within(dialog).getByRole("link", { name: "Choose repositories" })).toHaveAttribute("href", page);
+    expect(toast).not.toHaveBeenCalledWith(expect.objectContaining({ title: "Connected to GitHub" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Not now" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
 });
 
 describe("a server whose key is optional", () => {

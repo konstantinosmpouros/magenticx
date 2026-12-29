@@ -53,7 +53,7 @@ const GMAIL_TOOLS = [
   tool("send_message", { description: "Send an email.", rule: "guarded" }),
 ];
 const gmailEntry = (over: Partial<McpCatalogueEntry> = {}) =>
-  catalogueEntry({ id: "gmail", name: "Gmail", authType: "oauth", category: "comms", accessLevels: ["read", "write"], accessBySignIn: true, toolsPreview: GMAIL_TOOLS, ...over });
+  catalogueEntry({ id: "gmail", name: "Gmail", authType: "oauth", category: "comms", accessLevels: ["read", "write"], accessBySignIn: true, reviewed: true, toolsPreview: GMAIL_TOOLS, ...over });
 const gmail = (access: "read" | "write", over: Partial<McpServer> = {}) =>
   connected({
     id: "gmail", catalogueId: "gmail", name: "Gmail",
@@ -204,6 +204,21 @@ describe("a connector's page", () => {
     expect(api.deleteMcpServer).not.toHaveBeenCalled();
     fireEvent.click(within(confirm).getByRole("button", { name: "Disconnect" }));
     await waitFor(() => expect(api.deleteMcpServer).toHaveBeenCalledWith("u1", "notion"));
+  });
+
+  it("leads to the provider's page where the repositories are picked, once signed in", async () => {
+    const page = "https://github.com/apps/magenticx/installations/new";
+    const entry = catalogueEntry({
+      id: "github", name: "GitHub", authType: "oauth", accessLevels: ["read", "write"], reviewed: true, repositoriesUrl: page, added: true, addedServerId: "github",
+    });
+    const github = connected({ id: "github", catalogueId: "github", name: "GitHub", oauth: { state: "connected", account: "octocat", access: "read" } });
+    api.getMcpServers.mockResolvedValue(mcpList({ servers: [github], catalogue: [entry] }));
+    renderPlugins("/plugins/mcp/github");
+    const link = await screen.findByRole("link", { name: "Choose repositories" });
+    expect(link).toHaveAttribute("href", page);
+    expect(link).toHaveAttribute("rel", "noopener noreferrer");
+    // Our own review, not the service's word: nothing says "what GitHub marks as reading".
+    expect(screen.queryByText(/itself marks as reading/)).toBeNull();
   });
 
   it("before it is connected, offers Connect", async () => {

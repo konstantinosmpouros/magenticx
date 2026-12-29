@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ArrowRight, Hand, ShieldCheck, Unplug, type LucideIcon } from "lucide-react";
+import { ArrowRight, FolderGit2, Hand, ShieldCheck, Unplug, type LucideIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { Button } from "@/shared/ui/button";
@@ -54,7 +54,7 @@ export function ConnectDialog({
         {levels.length > 1 ? (
           <div>
             <AccessChoice levels={levels} value={access} onChange={setAccess} />
-            {access === "read" && !entry.accessBySignIn ? (
+            {access === "read" && !entry.reviewed ? (
               <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{t("connect.readByService", { name })}</p>
             ) : null}
           </div>
@@ -64,15 +64,16 @@ export function ConnectDialog({
             <p className="mb-2 flex items-baseline justify-between gap-3 text-[13px] font-medium text-foreground">
               {t("connectors.included")}
               {/* An unreviewed service's list is what its documentation names, maybe not all: not counted. */}
-              {entry.accessBySignIn ? (
+              {entry.reviewed ? (
                 <span className="font-normal tabular-nums text-muted-foreground">{t("serverTools.count", { count: tools.length })}</span>
               ) : null}
             </p>
-            <ConnectorTools name={name} tools={tools} dense partial={!entry.accessBySignIn} />
+            <ConnectorTools name={name} tools={tools} dense partial={!entry.reviewed} />
           </div>
         ) : null}
         <ul className="space-y-2.5">
-          <Held icon={Hand}>{t(access === "read" ? "connectors.readOnlyNow" : entry.accessBySignIn ? "connect.asksReviewed" : "connect.asks")}</Held>
+          <Held icon={Hand}>{t(access === "read" ? "connectors.readOnlyNow" : entry.reviewed ? "connect.asksReviewed" : "connect.asks")}</Held>
+          {entry.repositoriesUrl ? <Held icon={FolderGit2}>{t("connectors.scopeRepositories", { name })}</Held> : null}
           <Held icon={ShieldCheck}>{t("connect.encrypted")}</Held>
           <Held icon={Unplug}>{t("connect.disconnect")}</Held>
         </ul>

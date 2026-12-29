@@ -27,6 +27,7 @@ import { ConnectDialog } from "./mcp_parts/ConnectDialog";
 import { ConnectKeyModal } from "./mcp_parts/ConnectKeyModal";
 import { McpJsonPanel } from "./mcp_parts/McpJsonPanel";
 import { McpServerDialog, type McpServerDialogMode } from "./mcp_parts/McpServerDialog";
+import { RepositoriesDialog } from "./mcp_parts/RepositoriesDialog";
 import { AddMenu } from "./plugins_parts/AddMenu";
 import { PluginsBreadcrumb } from "./plugins_parts/PluginsBreadcrumb";
 import { SearchField } from "./plugins_parts/SearchField";
@@ -132,9 +133,10 @@ export default function PluginsPage({
     if (pmcp.dialog) setLastDialog(pmcp.dialog);
   }, [pmcp.dialog]);
   const dialogMode: McpServerDialogMode =
-    lastDialog && lastDialog.kind !== "key" && lastDialog.kind !== "connect" ? lastDialog : NO_DIALOG;
+    lastDialog && lastDialog.kind !== "key" && lastDialog.kind !== "connect" && lastDialog.kind !== "repositories" ? lastDialog : NO_DIALOG;
   const keyDialog = lastDialog?.kind === "key" ? lastDialog : null;
   const connectDialog = lastDialog?.kind === "connect" ? lastDialog : null;
+  const repositoriesDialog = lastDialog?.kind === "repositories" ? lastDialog : null;
   const replacement =
     dialogMode.kind === "duplicate" && dialogMode.duplicate.existingKind === "remote" && dialogMode.duplicate.catalogueId
       ? (mcp.data?.catalogue.find((entry) => entry.id === dialogMode.duplicate.catalogueId) ?? null)
@@ -286,7 +288,7 @@ export default function PluginsPage({
       </ResponsiveModal>
 
       <McpServerDialog
-        open={pmcp.dialog !== null && pmcp.dialog.kind !== "key" && pmcp.dialog.kind !== "connect"}
+        open={pmcp.dialog !== null && pmcp.dialog.kind !== "key" && pmcp.dialog.kind !== "connect" && pmcp.dialog.kind !== "repositories"}
         mode={dialogMode}
         onOpenChange={closeDialog}
         compact={compact}
@@ -325,6 +327,16 @@ export default function PluginsPage({
           compact={compact}
           entry={connectDialog.entry}
           onContinue={(access) => pmcp.connectEntry(connectDialog.entry, access)}
+        />
+      ) : null}
+
+      {repositoriesDialog ? (
+        <RepositoriesDialog
+          open={pmcp.dialog?.kind === "repositories"}
+          onOpenChange={closeDialog}
+          compact={compact}
+          entry={repositoriesDialog.entry}
+          url={repositoriesDialog.url}
         />
       ) : null}
 

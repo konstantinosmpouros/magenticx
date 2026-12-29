@@ -61,7 +61,7 @@ The catalogue is data, not code: `mcp_catalogue_entries` is a bridge table seede
 
 | Catalogue entry | Kind | URL | Signs in with |
 | --- | --- | --- | --- |
-| `github` (0059) | `vendor_remote` | `https://api.githubcopilot.com/mcp/` | a token (PAT); OAuth only with a pre-registered GitHub OAuth app (`registration: ["preregistered"]`) |
+| `github` (0059) | `vendor_remote` | `https://api.githubcopilot.com/mcp/` | the user's sign-in through our own GitHub App (0100; a PAT before it; `registration: ["preregistered"]`) |
 | `notion`, `linear`, `atlassian`, `sentry`, `stripe` (0059; **connectors**, like every OAuth entry: [connectors.md](connectors.md)) | `vendor_remote` | `https://mcp.notion.com/mcp`, `https://mcp.linear.app/mcp`, `https://mcp.atlassian.com/v2/mcp`, `https://mcp.sentry.dev/mcp`, `https://mcp.stripe.com` | OAuth (`registration: ["preregistered", "cimd", "dcr"]`, scopes from the server's metadata) |
 | `tavily` (0062) | `vendor_remote` | `https://mcp.tavily.com/mcp/` | a token (the user's Tavily API key, as `Authorization: Bearer`); a **web search** server |
 | `exa` (0062) | `vendor_remote` | `https://mcp.exa.ai/mcp` | an **optional** key in Exa's `x-api-key` header: without one it runs at Exa's free limit; a **web search** server |

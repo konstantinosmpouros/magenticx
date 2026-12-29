@@ -67,7 +67,7 @@ function Connector({ model, pmcp }: { model: ServerPageModel; pmcp: PluginsMcp }
   const { t } = useTranslation("plugins");
   const { server, entry, name } = model;
   const { mcp } = pmcp;
-  const reviewed = entry?.accessBySignIn ?? false;
+  const reviewed = entry?.reviewed ?? false;
   const signsIn = entry !== null && model.need === "sign_in";
   return (
     <div className="space-y-8">
@@ -91,7 +91,10 @@ function Connector({ model, pmcp }: { model: ServerPageModel; pmcp: PluginsMcp }
                 <SecurityRow
                   icon={SlidersHorizontal}
                   title={t("connectors.scopeTitle", { name })}
-                  text={t(entry.accessLevels.length ? "connectors.scopeLevels" : "connectors.scopeText", { name })}
+                  text={t(
+                    entry.repositoriesUrl ? "connectors.scopeRepositories" : entry.accessLevels.length ? "connectors.scopeLevels" : "connectors.scopeText",
+                    { name },
+                  )}
                 />
               ) : null}
               {(server?.webSearch ?? entry?.webSearch) ? (

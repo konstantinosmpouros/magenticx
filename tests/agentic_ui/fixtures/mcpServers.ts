@@ -104,6 +104,8 @@ export const catalogueEntry = (over: Partial<McpCatalogueEntry> & { id: string }
   toolsPreview: [],
   accessLevels: [],
   accessBySignIn: false,
+  reviewed: false,
+  repositoriesUrl: null,
   available: true,
   ...over,
 });

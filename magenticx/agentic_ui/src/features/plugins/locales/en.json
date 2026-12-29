@@ -422,6 +422,8 @@
       "write": "Changes"
     },
     "notYet": "Not available yet",
+    "chooseRepositories": "Choose repositories",
+    "scopeRepositories": "You pick the repositories on {{name}}, and can change them at any time.",
     "accessSignIn": "Changing this opens {{name}}'s sign-in again.",
     "nothingRead": "{{name}} marks none of its tools as reading only, so read only leaves nothing. Choose read & write to use it.",
     "keyEncryptedTitle": "Your key stays encrypted"
@@ -642,6 +644,11 @@
     },
     "asksReviewed": "Reading never asks. Sending, sharing and deleting always do.",
     "readByService": "Read only keeps just the tools {{name}} itself marks as reading."
+  },
+  "repositories": {
+    "title": "One more step",
+    "text": "Choose which repositories your agents may see. Until then they see only public ones.",
+    "later": "Not now"
   },
   "yours": {
     "title": {
