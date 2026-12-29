@@ -591,7 +591,7 @@ secrets:
   # {"google":{"client_id":"…","client_secret":"…"}}. Create it in Portainer BEFORE the release that adds it.
   mcp_oauth_clients:
     external: true
-    name: magenticx_mcp_oauth_clients
+    name: magenticx_mcp_oauth_clients_v2
   # API key of the OCI principal allowed only to `use keys` on the one signing
   # key, and only from Dennis (IAM network source). Plan 29 Phase B0.
   oci_signer_key:

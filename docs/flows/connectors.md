@@ -108,14 +108,18 @@ Different connectors may use different accounts (Gmail as one, Drive as another)
 
 ### Setting up the Google app
 
-For yourself alone, Google's **Personal** mode needs no test users and no verification, and its sign-in does not expire after 7 days:
+The app is of type **External**, so that everyone who uses the installation connects their own Google account:
 
-1. With the Google account that will connect, open `https://console.cloud.google.com/auth/overview/personal?apis=ws,wsmcp,tasksmcp&clientType=web&isAgent=true` and create a **new** project.
-2. Client type **Web application**; under *Authorized redirect URIs* add `http://localhost:8050/api/v1/plugins/oauth/callback` (and the public one, `https://<host>/api/v1/plugins/oauth/callback`).
-3. Keep **Use this client for an AI-powered agent** ticked: without it Google's MCP servers refuse the token. (Signing in to mAgenticX with Google is another purpose and needs a client of its own.)
-4. Put the id and secret in `magenticx/.env`: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and recreate `dialogue_bridge`.
+1. In a Google Cloud project, enable the Gmail, Drive and Calendar APIs and their three MCP APIs (`gmailmcp`, `drivemcp`, `calendarmcp`).
+2. **Google Auth Platform** → Get started → **External**. Under *Branding* give the home page, `/privacy` and `/terms`: without them it cannot be published. A logo would ask for verification.
+3. **Clients** → **Web application**; under *Authorized redirect URIs* add `http://localhost:8050/api/v1/plugins/oauth/callback` and the public one, `https://<host>/api/v1/plugins/oauth/callback`.
+4. Tick **Use this client for an AI-powered agent**: without it Google's MCP servers refuse the token. (Signing in to mAgenticX with Google is another purpose and needs a client of its own.)
+5. **Audience** → **Publish app**. In *Testing* only named test users can connect, and their sign-in lapses after 7 days.
+6. Put the id and secret in `magenticx/.env`: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and recreate `dialogue_bridge`. The secret is shown once.
 
-Only the account that made a Personal app can sign in to it. For more people the app is **External**: in *Testing* it takes 100 named test users whose sign-in lapses after 7 days; published but unverified it shows a warning and takes 100 people in all; Gmail and Drive reading are restricted scopes, so beyond that Google must verify it.
+Published but not verified, the app takes **100 people in all**, over the project's whole life, and each sees "Google hasn't verified this app" and goes on past it. Gmail and Drive reading are restricted scopes: more people, or no warning, need Google's verification with a yearly security assessment. A **Personal** app needs none of this, but only the account that made it can connect, and it cannot be changed to External later.
+
+A sign-in belongs to the app it was made with: after moving to another app, everyone connects again.
 
 ### Setting up the Slack app
 
