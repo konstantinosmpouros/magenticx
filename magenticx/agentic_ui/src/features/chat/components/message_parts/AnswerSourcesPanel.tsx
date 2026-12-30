@@ -7,7 +7,7 @@ import { SourcesList } from "./SourcesList";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/shared/ui/tooltip";
 
 // The Sources panel of one answer (plan 42), opened from the answer's "More"
-// menu: built like the background task panel (TaskSidePanel) on the same
+// menu: built on the same
 // Sheet. First the sources the answer's text points at, with no heading; then
 // a "More" section, always titled, with the other pages its runs found — the
 // first few shown and a long tail behind "N more" (the list is `SourcesList`,

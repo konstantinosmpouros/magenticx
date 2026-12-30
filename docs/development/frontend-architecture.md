@@ -79,7 +79,7 @@ src/
                    #   connectors among them: hooks/useConnectorSwitches),
                    #   message_parts/* (incl. the async-task parts: TaskTreeCards,
                    #   TaskRefBlockView, TaskSettledMarker, TaskNoticeRow, MessageTaskTree,
-                   #   TaskStopButton; TaskSidePanel; AnswerSourcesPanel),
+                   #   TaskStopButton; AnswerSourcesPanel),
                    #   approval_parts/* — the pieces of ApprovalCard, the one approval card
                    #   (view model lib/approvalActions.ts): HitlInputTakeover puts it in the
                    #   composer's slot for the chat's run, message_parts/TaskApprovals inline

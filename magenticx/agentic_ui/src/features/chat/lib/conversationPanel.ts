@@ -6,11 +6,20 @@
  * loaded for the panel, it is the conversation the chat already holds.
  */
 import { settledTimeline } from "@/features/inference/settledTimeline";
-import type { AttachmentOut, CitationSourceMap, MessageOut, RunTimeline, TimelineToolExecution } from "@/shared/lib/types";
+import { taskAncestry } from "@/features/inference/taskTree";
+import type { AsyncTaskTreeState, AttachmentOut, CitationSourceMap, MessageOut, RunTimeline, TimelineToolExecution } from "@/shared/lib/types";
 import { siteHost } from "@/shared/lib/siteIcons";
 
-import { flattenAgentNodes, isAgentSettled, type AgentMap, type AgentMapAnswer, type AgentMapNode } from "./agentMap";
+import {
+  flattenAgentNodes,
+  isAgentSettled,
+  taskAgentNodes,
+  type AgentMap,
+  type AgentMapAnswer,
+  type AgentMapNode,
+} from "./agentMap";
 import type { McpToolOriginOf } from "./mcpToolDirectory";
+import { buildTaskCardTree } from "./taskTreeAdapter";
 import { asToolArgs, parseToolArgs } from "./toolPresentation";
 import { stepDone } from "./workSummary";
 
@@ -34,6 +43,28 @@ export function splitAgents(map: AgentMap): { waiting: PanelAgent[]; running: Pa
     }
   }
   return { waiting, running, finished: finished.reverse() };
+}
+
+/**
+ * A background agent read off the conversation's tasks alone: one whose answer
+ * is on another branch is not on the map, and still opens in the panel.
+ */
+export function taskAgent(tree: AsyncTaskTreeState, taskId: string): PanelAgent | null {
+  const root = taskAncestry(tree, taskId)[0];
+  if (!root) return null;
+  const answerId = root.spawnedByMessageId ?? root.taskId;
+  const nodes = taskAgentNodes(answerId, buildTaskCardTree(tree, [root], Date.now()));
+  const answer: AgentMapAnswer = {
+    id: answerId,
+    number: 0,
+    question: "",
+    live: false,
+    subagentCount: flattenAgentNodes(nodes).length,
+    runningCount: 0,
+    nodes,
+  };
+  const { waiting, running, finished } = splitAgents({ answers: [answer], subagentCount: answer.subagentCount, runningCount: 0 });
+  return [...waiting, ...running, ...finished].find((agent) => agent.node.taskId === taskId) ?? null;
 }
 
 /** How long an agent has worked, in ms: its settled time, or until `now`. */

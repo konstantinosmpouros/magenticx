@@ -464,7 +464,11 @@ All of it is read in the browser from what the chat already holds (`lib/conversa
 
 ### Approvals of sub-agents
 
-However many sub-agents wait, the composer shows **one line** (`ComposerTaskNotices`: "3 agents are waiting for your approval", or the agent's name when it is one). **Review** opens this panel on the Agents tab: on the list, or on the agent itself when it is the only one. The agent's conversation holds the same `ApprovalCard` as everywhere, fixed at its foot. Once it is answered the tab moves on to the next agent that waits, and after the last one back to the list. An agent of another branch is not in the panel: Review opens it in its own drawer (`TaskSidePanel`).
+However many sub-agents wait, the composer shows **one line** (`ComposerTaskNotices`: "3 agents are waiting for your approval", or the agent's name when it is one). **Review** opens this panel on the Agents tab: on the list, or on the agent itself when it is the only one. The agent's conversation holds the same `ApprovalCard` as everywhere, fixed at its foot. Once it is answered the tab moves on to the next agent that waits, and after the last one back to the list. An agent of another branch is not in the list, and Review still opens it in the tab.
+
+### Sub-agents open in the panel
+
+There is no other place for one sub-agent's work: a click on it in the chat (its card, its name in a "Received report" or "Message" row) opens the panel on the Agents tab, on that agent, at any depth. The chat asks through the task context (`openTask`), and `ChatView` turns that into a request to the panel (`AgentReview`, by task id). An agent the open branch does not hold is read off the task tree alone (`taskAgent` in `lib/conversationPanel.ts`).
 
 ### The plan under the working answer
 

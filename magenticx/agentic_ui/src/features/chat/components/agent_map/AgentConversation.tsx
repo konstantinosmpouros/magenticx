@@ -109,7 +109,7 @@ type AgentConversationProps = {
  */
 export function AgentConversation({ node, answer, from, onOpenNode }: AgentConversationProps) {
   const { t } = useTranslation("chat");
-  // A background task (plan 41) reads as the drill-down does: its node's own
+  // A background task (plan 41) is read from its node's own
   // events (streamed while it is open here), its approvals answerable here.
   const tasks = useBackgroundTasksContext();
   const task = node.block.asyncTask ? tasks?.tree.tasks[node.taskId] : undefined;
@@ -131,8 +131,8 @@ export function AgentConversation({ node, answer, from, onOpenNode }: AgentConve
   // sub-agent runs), so the reply's blocks are not re-derived on each tick.
   const openNodeRef = useRef(onOpenNode);
   openNodeRef.current = onOpenNode;
-  // A task card inside the reply opens that task here, a step deeper, rather
-  // than the drill-down sheet; one the map does not hold falls back to it.
+  // A task card inside the reply opens that task here, a step deeper; one the
+  // map does not hold is asked of the conversation's side panel.
   const mapTasks = useMemo<BackgroundTasksContextValue | null>(() => {
     if (!tasks) return null;
     const ids = new Set(flattenAgentNodes(answer.nodes).map((entry) => entry.id));
@@ -191,6 +191,12 @@ export function AgentConversation({ node, answer, from, onOpenNode }: AgentConve
           ) : transcript.live ? null : (
             <p className="text-sm text-muted-foreground">{t("agentMap.noReply")}</p>
           )}
+          {/* Why it failed; with no text of its own the reply already is this. */}
+          {task?.status === "error" && task.error && taskTimeline?.blocks.length ? (
+            <p className="rounded-2xl border border-destructive/25 bg-destructive/[0.06] px-3 py-2 text-sm text-destructive [overflow-wrap:anywhere]">
+              {task.error}
+            </p>
+          ) : null}
           {/* Before its first step, the thinking orb the chat shows. */}
           <AiTransitionIndicator visible={transcript.live && !hasReply} />
           {unreferencedChildren.length && mapTasks ? (

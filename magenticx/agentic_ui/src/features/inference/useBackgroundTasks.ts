@@ -70,12 +70,15 @@ type UseBackgroundTasksOptions = {
 
 export type BackgroundTasks = {
   tree: AsyncTaskTreeState;
-  /** The task whose drill-down is open, at any depth. */
+  /**
+   * The task a click asked to see, at any depth. The chat's page opens it in the
+   * conversation's side panel and clears this.
+   */
   openTaskId: string | null;
   openTask: (taskId: string | null) => void;
   /**
-   * Stream a task's events without opening its drill-down: the agent map's
-   * detail view reads the same node timeline the drill-down does.
+   * Stream a task's events: the view of one agent's work, in the side panel or
+   * the agent map, reads its node timeline while it is open.
    */
   viewTask: (taskId: string | null) => void;
   /** The same for several tasks at once: what the conversation used reads every agent's work. */
@@ -227,15 +230,14 @@ export function useBackgroundTasks({
   }, [conversationId, setQueued, update, userId]);
 
   // ---- One socket per node that needs live events ----
-  // The open drill-down, and every task waiting on an approval. Keyed by the
+  // The agents whose work is open, and every task waiting on an approval. Keyed by the
   // sorted id list so a status frame that does not change the set does not
   // tear the sockets down.
   // Each id carries whether its task is settled: a node's socket ends at the
   // settle, so a task the orchestrator continues changes the key and its
-  // drill-down reconnects and streams again, without a reload.
+  // open view reconnects and streams again, without a reload.
   const watchedKey = useMemo(() => {
     const ids = new Set<string>();
-    if (openTaskId && tree.tasks[openTaskId]) ids.add(openTaskId);
     for (const id of viewedTaskIds) if (tree.tasks[id]) ids.add(id);
     for (const task of Object.values(tree.tasks)) {
       if (task.status === "waiting") ids.add(task.taskId);
@@ -244,7 +246,7 @@ export function useBackgroundTasks({
       .sort()
       .map((id) => `${id}:${isTaskSettled(tree.tasks[id].status) ? "settled" : "live"}`)
       .join("|");
-  }, [openTaskId, tree.tasks, viewedTaskIds]);
+  }, [tree.tasks, viewedTaskIds]);
 
   const nodeControllersRef = useRef<Map<string, AbortController>>(new Map());
   // Each watched node's state ("settled" / "live") when its socket was opened.

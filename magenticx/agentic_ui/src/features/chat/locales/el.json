@@ -687,7 +687,6 @@
     "hm": "{{h}}ώ {{m}}λ"
   },
   "taskTree": {
-    "usage": "{{input}} είσοδος · {{output}} έξοδος",
     "notice": "{{head}} · {{duration}}",
     "settled": {
       "failed": "{{name}}: απέτυχε",
@@ -1203,11 +1202,6 @@
     "firstToken": "Πρώτο token",
     "outputSpeed": "Ταχύτητα εξόδου",
     "modelTime": "Χρόνος μοντέλου"
-  },
-  "runPanels": {
-    "subagents": "Υποπράκτορες",
-    "taskPath": "Διαδρομή εργασίας",
-    "loadingActivity": "Φόρτωση της δραστηριότητας της εργασίας"
   },
   "subagentCard": {
     "fallbackTitle": "Υποπράκτορας {{n}}",

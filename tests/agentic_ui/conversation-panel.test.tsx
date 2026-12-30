@@ -103,7 +103,7 @@ const tree = treeOf(TASKS);
 
 const agentMap = (tasks = TASKS): AgentMap =>
   buildAgentMap(collectAgentMapAnswers(MESSAGES, { messageId: null, timeline: null }), (id) =>
-    id === "a1" ? taskAgentNodes("a1", buildTaskCardTree(treeOf(tasks), tasks, T0)) : [],
+    id === "a1" ? taskAgentNodes("a1", buildTaskCardTree(treeOf(tasks), tasks.filter((task) => task.spawnedByMessageId === "a1"), T0)) : [],
   );
 
 const tasksValue = () =>
@@ -246,7 +246,7 @@ describe("agents that wait for an approval", () => {
   }
 
   it("come first, in a group of their own, when the panel is asked for them", () => {
-    mount({ agentId: null });
+    mount({ taskId: null });
     expect(button(/^Waiting for you/)).toHaveTextContent("2");
     expect(button(/^Running/)).toHaveTextContent("1");
     const names = within(panel()).getAllByRole("listitem").map((row) => row.textContent ?? "");
@@ -256,7 +256,7 @@ describe("agents that wait for an approval", () => {
 
   it("lead from one answered approval to the next, then back to the list", () => {
     const all = [...WAITING, ...TASKS];
-    const { move } = mount({ agentId: "a1/w0" });
+    const { move } = mount({ taskId: "w0" });
     expect(button("Close Writer")).toBeInTheDocument();
     const afterFirst = resumed("w0", all);
     move(afterFirst);
@@ -267,9 +267,22 @@ describe("agents that wait for an approval", () => {
   });
 
   it("leaves an agent open that was at work when it was opened", () => {
-    const { move } = mount({ agentId: "a1/t1" });
+    const { move } = mount({ taskId: "t1" });
     move(resumed("w0", [...WAITING, ...TASKS]));
     expect(button("Close Hotels Researcher")).toBeInTheDocument();
+  });
+
+  it("opens an agent clicked in the chat, one that another branch or another agent started too", () => {
+    const elsewhere = [
+      { task_id: "e1", name: "editor", description: "Edit it", spawned_by_message_id: "other" },
+      { task_id: "e2", name: "proofreader", description: "Read it", parent_task_id: "e1" },
+    ].map((raw) => AsyncTaskSchema.parse({ conversation_id: "c", status: "running", started_at: T0, ...raw }));
+    mount({ taskId: "e2" }, [...TASKS, ...elsewhere]);
+    expect(button("Close Proofreader")).toBeInTheDocument();
+    expect(within(panel()).getByText("Read it")).toBeInTheDocument();
+    expect(within(panel()).getByText(/^Editor/)).toBeInTheDocument();
+    fireEvent.click(button("Agents"));
+    expect(within(panel()).getByText("3 agents")).toBeInTheDocument();
   });
 });
 

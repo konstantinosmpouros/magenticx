@@ -24,7 +24,6 @@ vi.mock("@/shared/lib/api", async (importOriginal) => ({
 
 import { ComposerTaskNotices } from "@/features/chat/components/ComposerTaskNotices";
 import { TaskNoticeRow } from "@/features/chat/components/message_parts/TaskNoticeRow";
-import { TaskSidePanel } from "@/features/chat/components/message_parts/TaskSidePanel";
 import { TaskTreeCards } from "@/features/chat/components/message_parts/TaskTreeCards";
 import { TimelineSequence } from "@/features/chat/components/message_parts/TimelineSequence";
 import {
@@ -37,7 +36,6 @@ import {
 import {
   applyTaskActivity,
   applyTaskFrame,
-  applyTaskSocketFrame,
   createTaskTree,
   requestTaskStop,
 } from "@/features/inference/taskTree";
@@ -205,74 +203,6 @@ describe("a run's timeline with a launched task", () => {
 function finalizeLike(timeline: ReturnType<typeof foldTimeline>) {
   return { ...timeline, terminal: true, terminalStatus: "completed" as const };
 }
-
-describe("the drill-down", () => {
-  it("opens on a nested task with its path, live events, approval card and Stop", async () => {
-    let tree = treeOf(
-      task("root"),
-      task("leaf", {
-        parent_task_id: "root",
-        name: "fact-checker",
-        status: "waiting",
-        model: "gpt-5",
-      }),
-    );
-    tree = applyTaskSocketFrame(
-      tree,
-      "leaf",
-      {
-        type: "snapshot",
-        task: null,
-        events: [
-          { type: "TEXT_MESSAGE_CONTENT", delta: "Checking the claim." },
-          {
-            type: "CUSTOM",
-            name: "HITL_INTERRUPT",
-            value: {
-              thread_id: "leaf",
-              interrupt: {
-                id: "int-1",
-                value: { action_requests: [{ name: "execute", args: {} }] },
-              },
-            },
-          },
-        ],
-      },
-      T0,
-    );
-    const value = contextValue(tree, { openTaskId: "leaf" });
-    render(withTasks(value, <TaskSidePanel />));
-
-    const dialog = await screen.findByRole("dialog");
-    // The path walks back up to the root; the root is a link.
-    const path = within(dialog).getByRole("navigation", { name: "Task path" });
-    fireEvent.click(within(path).getByRole("button", { name: "Researcher" }));
-    expect(value.openTask).toHaveBeenCalledWith("root");
-
-    expect(within(dialog).getByText("Checking the claim.")).toBeInTheDocument();
-    expect(within(dialog).getByText("gpt-5")).toBeInTheDocument();
-
-    fireEvent.click(within(dialog).getAllByRole("button", { name: "Allow" })[0]);
-    await act(async () => {});
-    expect(value.resumeTask).toHaveBeenCalledWith(
-      "leaf",
-      expect.objectContaining({
-        interruptId: "int-1",
-        threadId: "leaf",
-        decision: "approve",
-        decisions: [{ decision: "approve" }],
-      }),
-    );
-
-    fireEvent.click(within(dialog).getByRole("button", { name: "Stop fact-checker" }));
-    expect(value.stopTask).toHaveBeenCalledWith("leaf");
-  });
-
-  it("is closed while no task is open", () => {
-    render(withTasks(contextValue(treeOf(task("root"))), <TaskSidePanel />));
-    expect(screen.queryByRole("dialog")).toBeNull();
-  });
-});
 
 describe("notice row", () => {
   const notice: MessageOut = {

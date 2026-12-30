@@ -405,7 +405,7 @@ const TERMINAL_STATUS: Partial<Record<SubagentRunStatus, TimelineTerminalStatus>
  * goes at the end.
  *
  * A background task (plan 41) passes `taskTimeline`, its node's own event
- * timeline — what the task drill-down draws. It is used as is when it has
+ * timeline. It is used as is when it has
  * anything: it keeps what the card's folded block drops (the orchestrator's
  * follow-up instructions, the "Started task" cards of its own tasks, its
  * approvals). Without one (the socket has not delivered yet) the folded block

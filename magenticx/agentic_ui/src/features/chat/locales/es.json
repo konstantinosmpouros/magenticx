@@ -718,7 +718,6 @@
     "hm": "{{h}}h {{m}}m"
   },
   "taskTree": {
-    "usage": "{{input}} entrada · {{output}} salida",
     "notice": "{{head}} · {{duration}}",
     "settled": {
       "failed": "{{name}} ha fallado",
@@ -1247,11 +1246,6 @@
     "firstToken": "Primer token",
     "outputSpeed": "Velocidad de salida",
     "modelTime": "Tiempo del modelo"
-  },
-  "runPanels": {
-    "subagents": "Subagentes",
-    "taskPath": "Ruta de la tarea",
-    "loadingActivity": "Cargando la actividad de la tarea"
   },
   "subagentCard": {
     "fallbackTitle": "Subagente {{n}}",

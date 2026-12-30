@@ -15,7 +15,6 @@ import {
   taskDisplayStatus,
   toTitleCase,
 } from "@/features/inference";
-import { formatCompactTokens } from "@/shared/lib/utils";
 import { latestStepTitle } from "./cotTitle";
 import type { McpToolOriginOf } from "./mcpToolDirectory";
 import type {
@@ -124,15 +123,6 @@ function taskDoing(
       )
     : taskLatestStep(tree.nodes[taskId], originOf)?.text;
   return text ? { text, writing: false } : null;
-}
-
-/** "1.2K in · 340 out", or null before the task used any tokens. */
-export function taskUsageLabel(usage: AsyncTask["usage"]): string | null {
-  if (!usage.inputTokens && !usage.outputTokens) return null;
-  return i18n.t("chat:taskTree.usage", {
-    input: formatCompactTokens(usage.inputTokens),
-    output: formatCompactTokens(usage.outputTokens),
-  });
 }
 
 // The node's own steps and answer, in the two block kinds the card draws. Its

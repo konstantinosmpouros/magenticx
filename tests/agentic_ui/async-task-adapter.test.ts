@@ -10,7 +10,6 @@ import {
   conversationNoticeText,
   taskSubagentStatus,
   taskToSubagentBlock,
-  taskUsageLabel,
 } from "@/features/chat/lib/taskTreeAdapter";
 import {
   applyTaskFrame,
@@ -82,11 +81,6 @@ describe("labels", () => {
     const settled = task("t", { status: "success", settled_at: T0 + 134_000 });
     expect(taskElapsedLabel(settled, T0 + 999_999)).toBe("2m 14s");
     expect(taskElapsedLabel(task("t", { started_at: null }), T0)).toBeNull();
-  });
-
-  it("words usage, and says nothing before any", () => {
-    expect(taskUsageLabel({ inputTokens: 0, outputTokens: 0 })).toBeNull();
-    expect(taskUsageLabel({ inputTokens: 1234, outputTokens: 56 })).toMatch(/in · 56 out$/);
   });
 
   it("writes the line of a conversation the agent had started", () => {

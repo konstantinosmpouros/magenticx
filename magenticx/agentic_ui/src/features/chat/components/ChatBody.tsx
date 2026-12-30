@@ -19,7 +19,6 @@ import { CompactionMarker } from "./message_parts/ConversationMarkers";
 import { ConversationRail } from "./message_parts/ConversationRail";
 import { LivePlan } from "./plan/LivePlan";
 import { TaskNoticeRow } from "./message_parts/TaskNoticeRow";
-import { TaskSidePanel } from "./message_parts/TaskSidePanel";
 
 import { HEADER_UNDERLAP, findStreamAnchor, spotWithContent, streamScrollTarget } from "@/features/chat/lib/streamScroll";
 import { isMessageNotice } from "@/features/chat/lib/agentTalk";
@@ -1242,7 +1241,6 @@ export default function ChatBody({
         <ConversationRail messages={railMessages} viewportRef={viewportRef} columnRef={columnRef} topInset={topInset} />
       )}
       {/* One drill-down for the conversation's background tasks, any depth. */}
-      <TaskSidePanel />
       <button
         type="button"
         aria-label={t("body.jumpToLatest")}

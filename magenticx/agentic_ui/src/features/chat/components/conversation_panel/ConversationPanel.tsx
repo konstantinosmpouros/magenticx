@@ -23,7 +23,7 @@ import { Files, Globe, ListTodo, Plug, Plus, SquareTerminal, X } from "lucide-re
 
 import { useBackgroundTasksContext } from "@/features/inference";
 import type { AgentMap } from "@/features/chat/lib/agentMap";
-import { branchFiles, branchTimelines, splitAgents, usedHere } from "@/features/chat/lib/conversationPanel";
+import { branchFiles, branchTimelines, splitAgents, taskAgent, usedHere } from "@/features/chat/lib/conversationPanel";
 import type { ConversationPlans } from "@/features/chat/lib/conversationPlans";
 import { useMcpToolOriginOf } from "@/features/chat/lib/mcpToolOriginContext";
 import { useIsMobile } from "@/shared/hooks/use-mobile";
@@ -54,12 +54,16 @@ const TAB_ICONS: Record<TabId, ComponentType<{ className?: string; strokeWidth?:
   used: Plug,
 };
 
-/** Which tabs are open, which one shows (null: the menu), and the agent opened in the Agents tab. */
-type Tabs = { open: TabId[]; shown: TabId | null; agentId: string | null };
-const NO_TABS: Tabs = { open: [], shown: null, agentId: null };
+/**
+ * Which tabs are open, which one shows (null: the menu), and the agent opened
+ * in the Agents tab: by its place on the map (`agentId`), or by its task when
+ * it was asked for from outside the panel, whose branch may be another one.
+ */
+type Tabs = { open: TabId[]; shown: TabId | null; agentId: string | null; taskId: string | null };
+const NO_TABS: Tabs = { open: [], shown: null, agentId: null, taskId: null };
 
-/** A request to show the agents that wait for an approval: one of them (its id on the map), or the list. */
-export type AgentReview = { agentId: string | null };
+/** A request to show the Agents tab: one background agent (its task), or the list. */
+export type AgentReview = { taskId: string | null };
 
 type ConversationPanelProps = {
   open: boolean;
@@ -93,7 +97,8 @@ export function ConversationPanel({ open, onClose, review, onReviewShown, ...con
     setTabs((current) => ({
       open: current.open.includes("agents") ? current.open : [...current.open, "agents"],
       shown: "agents",
-      agentId: review.agentId,
+      agentId: null,
+      taskId: review.taskId,
     }));
     onReviewShown();
   }, [review, onReviewShown]);
@@ -209,7 +214,8 @@ function PanelTabs({
   const shownTabRef = useRef<HTMLSpanElement>(null);
   const originOf = useMcpToolOriginOf();
   const sources = useCitationSources();
-  const taskNodes = useBackgroundTasksContext()?.tree.nodes;
+  const taskTree = useBackgroundTasksContext()?.tree;
+  const taskNodes = taskTree?.nodes;
 
   const { waiting, running, finished } = useMemo(() => splitAgents(agentMap), [agentMap]);
   const files = useMemo(() => branchFiles(messages), [messages]);
@@ -228,9 +234,14 @@ function PanelTabs({
   );
 
   // An agent that left the branch (an edit, another branch) leaves the list in its place.
-  const agent = tabs.agentId
-    ? ([...waiting, ...running, ...finished].find((entry) => entry.node.id === tabs.agentId) ?? null)
-    : null;
+  // One asked for by its task stays: its work is the conversation's, whatever the branch.
+  const asked = tabs.taskId;
+  const agent =
+    asked || tabs.agentId
+      ? ([...waiting, ...running, ...finished].find(({ node }) =>
+          asked ? node.taskId === asked : node.id === tabs.agentId,
+        ) ?? (asked && taskTree ? taskAgent(taskTree, asked) : null))
+      : null;
 
   const show = (id: TabId) =>
     onTabs({ ...tabs, open: tabs.open.includes(id) ? tabs.open : [...tabs.open, id], shown: id });
@@ -240,11 +251,11 @@ function PanelTabs({
     onTabs({
       open,
       shown: tabs.shown === id ? (open[Math.min(at, open.length - 1)] ?? null) : tabs.shown,
-      agentId: id === "agents" ? null : tabs.agentId,
+      ...(id === "agents" ? { agentId: null, taskId: null } : { agentId: tabs.agentId, taskId: tabs.taskId }),
     });
   };
   const openAgent = (agentId: string | null) => {
-    onTabs({ ...tabs, agentId });
+    onTabs({ ...tabs, agentId, taskId: null });
     scrollerRef.current?.scrollTo?.({ top: 0 });
   };
 

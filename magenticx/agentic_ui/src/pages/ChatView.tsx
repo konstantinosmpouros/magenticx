@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useParams } from "react-router-dom";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import type { Variants } from "framer-motion";
@@ -325,21 +325,29 @@ export default function ChatView() {
   const panelReady = Boolean(canvasConversationId) && currentConversation?.id === canvasConversationId;
   const panelOpen = panelReady && sideDock.panelOpen;
   // The composer's line about waiting approvals opens the panel's Agents tab: on
-  // the list, or on the one agent when it is the only one. An agent of another
-  // branch is not in the panel, so it opens on its own.
+  // the list, or on the one agent when it is the only one, or on another branch.
   const [agentReview, setAgentReview] = useState<AgentReview | null>(null);
   const clearAgentReview = useCallback(() => setAgentReview(null), []);
   const { openPanel } = sideDock;
   const reviewApprovals = () => {
     const [here, ...others] = panelReady ? splitAgents(agentMap).waiting : [];
     if (here) {
-      setAgentReview({ agentId: others.length ? null : here.node.id });
+      setAgentReview({ taskId: others.length ? null : here.node.taskId });
       openPanel();
       return;
     }
     const [elsewhere] = taskTree ? waitingTasks(taskTree) : [];
     if (elsewhere) backgroundTasks?.openTask(elsewhere.taskId);
   };
+  // A sub-agent clicked in the chat (its card, its name in a row) opens there too.
+  const openTaskId = backgroundTasks?.openTaskId ?? null;
+  const openTask = backgroundTasks?.openTask;
+  useEffect(() => {
+    if (!openTaskId || !openTask || !panelReady) return;
+    setAgentReview({ taskId: openTaskId });
+    openPanel();
+    openTask(null);
+  }, [openTaskId, openTask, panelReady, openPanel]);
   const { handleFileDownload, handleFileLoad } = composer;
   const panelFiles = useMemo(
     () => ({ onPreview: openFilePreview, onDownload: handleFileDownload, onLoad: handleFileLoad }),
