@@ -22,7 +22,6 @@ from schema import (
     AgentConversationsOut,
     ConversationsChangeIn,
     ConversationsChangeOut,
-    ConversationSummary,
     InputFilesOut,
     InterjectionClaimIn,
     InterjectionsOut,
@@ -31,6 +30,7 @@ from schema import (
     UserSetupOut,
 )
 from engine.account.setup_overview import setup_for_agent
+from engine.conversations.live_rows import tell_screens
 from engine.inference.channel import publish_conversations
 from engine.inference.started_conversations import start_conversation
 from engine.inference.steering import claim_interjection
@@ -165,5 +165,5 @@ async def changeConversationsForAgent(
     logger.info("conversations_changed_by_agent", "An agent changed its user's conversations",
                 action=body.action, changed=len(outcome.done), skipped=len(outcome.skipped))
     if rows:
-        await publish_conversations(conversation_id, [ConversationSummary.model_validate(row) for row in rows])
+        await publish_conversations(conversation_id, [await tell_screens(row) for row in rows])
     return outcome

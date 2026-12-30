@@ -385,7 +385,7 @@ async def send_queued_messages(
     logger.info("composer_queue_sent", "Queued messages sent", conversation_id=conversation_id,
                 run_id=run_id, stacked=len(batch), still_queued=len(queue))
     await publish_queue(conversation_id, _wire(queue))
-    await publish_run_started(response.run, from_queue=True)
+    await publish_run_started(response, from_queue=True)
     if rest:
         async with (session_factory or SessionLocal)() as db:
             first = rest[0]

@@ -219,7 +219,7 @@ async def _wake_once(item: OutboxItem, session_factory: SessionFactory) -> tuple
     inference_run_manager.launch(response.run.id)
     logger.info("task_wake_started", "Orchestrator woken for a background task", task_id=item.task_id, kind=item.kind,
                 conversation_id=item.conversation_id, run_id=response.run.id)
-    await publish_run_started(response.run)
+    await publish_run_started(response)
     return WakeOutcome.WOKEN, response.run
 
 

@@ -8,10 +8,11 @@
  */
 import { useCallback, useEffect, useRef, type Dispatch, type SetStateAction } from "react";
 
-import { getConversationDetail, getSidebarConversations } from "@/shared/lib/api";
+import { connectSidebarChannel, getConversationDetail, getSidebarConversations } from "@/shared/lib/api";
 import { CONV_INITIAL_PAGE_SIZE } from "@/shared/lib/consts";
-import type { ConversationDetail, ConversationSummary } from "@/shared/lib/types";
+import type { ConversationDetail, ConversationSummary, SidebarFrame } from "@/shared/lib/types";
 import { sortByUpdatedAtDesc } from "@/shared/lib/utils";
+import { patchRowById } from "@/features/inference/runState";
 import { useWorkspaceStore } from "@/shared/stores/workspaceStore";
 
 /**
@@ -61,13 +62,14 @@ export function mergeStoredConversation(
  * The sidebar's rows after its first page was read again: new and renamed chats
  * come in, and a chat gone from the server leaves. Gone means: the sidebar had it
  * when the read began (`before`) and the page, which reaches that far back, does
- * not. Whether a row's answer is streaming stays as this screen knows it. A nested
- * row (`nestedParentId`) comes and goes with its parent.
+ * not. Whether a row's answer is on its way comes from the server too, unless the
+ * row changed here while the read was on its way. A nested row (`nestedParentId`)
+ * comes and goes with its parent.
  */
 export function mergeSidebarPage(
   rows: ConversationSummary[],
   page: ConversationSummary[],
-  before: ReadonlySet<string>,
+  before: ReadonlyMap<string, ConversationSummary>,
   pageSize: number,
 ): ConversationSummary[] {
   const held = new Map(rows.map((row) => [row.id, row]));
@@ -84,12 +86,14 @@ export function mergeSidebarPage(
     return !row.isPinned && Date.parse(row.updated_at) < reach;
   };
   return sortByUpdatedAtDesc([
-    ...page.map((row) => ({
-      ...row,
-      activeRunId: held.get(row.id)?.activeRunId ?? null,
-      isStreaming: held.get(row.id)?.isStreaming ?? false,
-      isWaiting: held.get(row.id)?.isWaiting ?? false,
-    })),
+    ...page.map((row) => {
+      const mine = held.get(row.id);
+      if (!mine) return row;
+      const { activeRunId, isStreaming, isWaiting } = mine;
+      if (mine !== before.get(row.id)) return { ...row, activeRunId, isStreaming, isWaiting };
+      // The page does not say that an answer waits for an approval.
+      return { ...row, isWaiting: Boolean(isWaiting) && row.activeRunId === activeRunId };
+    }),
     ...rows.filter(stays),
   ]);
 }
@@ -123,12 +127,43 @@ export function mergeChangedConversations(
   ]);
 }
 
+/**
+ * The sidebar's rows after one of them changed on any device: it goes to its
+ * place by recency, with its circle. Null when it belongs where this screen has
+ * not loaded (an old one renamed, a nested one whose parent is not here): what
+ * is missing then takes a read.
+ */
+export function mergeLiveRow(
+  rows: ConversationSummary[],
+  row: ConversationSummary,
+  openId: string | null,
+): ConversationSummary[] | null {
+  if (row.isArchived) return withoutRow(rows, row.id);
+  const mine = rows.find((held) => held.id === row.id);
+  const parent = row.nestedParentId ? rows.find((held) => held.id === row.nestedParentId) : null;
+  if (!mine && !row.isPinned) {
+    const top = rows.filter((held) => !held.isPinned && !held.nestedParentId);
+    const oldest = Math.min(...top.map((held) => Date.parse(held.updated_at)));
+    if (row.nestedParentId ? !parent : Date.parse(row.updated_at) < oldest) return null;
+  }
+  // The open chat's mark is this screen's own to say (`useSeenOnScreen`).
+  const next = row.id === openId && mine ? { ...row, isUnread: mine.isUnread } : row;
+  const placed = mine ? rows.map((held) => (held.id === row.id ? next : held)) : [next, ...rows];
+  // A message in a nested chat moves its parent up, as the backend does.
+  const moved = parent && Date.parse(parent.updated_at) < Date.parse(row.updated_at) ? parent.id : null;
+  return sortByUpdatedAtDesc(moved ? patchRowById(placed, moved, { updated_at: row.updated_at }) : placed);
+}
+
+/** Without a chat, and those nested under it. The same list when it was not there. */
+const withoutRow = (rows: ConversationSummary[], id: string): ConversationSummary[] =>
+  rows.some((row) => row.id === id) ? rows.filter((row) => row.id !== id && row.nestedParentId !== id) : rows;
+
 /** Read the sidebar's first page again and take in what changed. A failure leaves it as it is. */
 export async function rereadSidebar(
   userId: string,
   setConversations: Dispatch<SetStateAction<ConversationSummary[]>>,
 ): Promise<void> {
-  const before = new Set(useWorkspaceStore.getState().conversations.map((row) => row.id));
+  const before = new Map(useWorkspaceStore.getState().conversations.map((row) => [row.id, row]));
   try {
     const page = await getSidebarConversations(userId, CONV_INITIAL_PAGE_SIZE);
     // The account may have been switched meanwhile.
@@ -137,6 +172,58 @@ export async function rereadSidebar(
   } catch (error) {
     if (import.meta.env.DEV) console.warn("Failed to re-read the sidebar:", error);
   }
+}
+
+/**
+ * The sidebar live with the person's other devices: a chat that starts, ends or
+ * changes anywhere shows here at once, also when it is not the open one.
+ *
+ * An open chat's channel carries these frames (`useBackgroundTasks`), so this
+ * listens on its own only without one: a screen holds one connection either way.
+ * Whichever opens, the list is read again for what was missed before it.
+ */
+export function useLiveSidebar({
+  userId,
+  conversationId,
+  setConversations,
+  onRow,
+}: Pick<UseScreenSyncOptions, "userId" | "conversationId" | "setConversations"> & {
+  /** A row changed, for what else shows that chat: the open one's title, a copy kept of it. */
+  onRow: (row: ConversationSummary) => void;
+}) {
+  const onFrame = useCallback(
+    (frame: SidebarFrame) => {
+      if (!userId) return;
+      if (frame.type === "conversation_removed") {
+        setConversations((rows) => withoutRow(rows, frame.conversationId));
+        return;
+      }
+      onRow(frame.conversation);
+      const { conversations, currentConversation } = useWorkspaceStore.getState();
+      const rows = mergeLiveRow(conversations, frame.conversation, currentConversation?.id ?? null);
+      if (rows) setConversations(rows);
+      else if (frame.conversation.nestedParentId) void rereadSidebar(userId, setConversations);
+    },
+    [onRow, setConversations, userId],
+  );
+  const onOpen = useCallback(() => {
+    if (userId) void rereadSidebar(userId, setConversations);
+  }, [setConversations, userId]);
+
+  const alone = Boolean(userId) && !conversationId;
+  useEffect(() => {
+    if (!alone || !userId) return undefined;
+    const controller = new AbortController();
+    connectSidebarChannel(userId, onFrame, { signal: controller.signal, onOpen }).catch((error: unknown) => {
+      // Refused, or the session ended: coming back to the tab still reads the list.
+      if (import.meta.env.DEV && (error as { name?: string })?.name !== "AbortError") {
+        console.warn("The live conversation list closed:", error);
+      }
+    });
+    return () => controller.abort();
+  }, [alone, onFrame, onOpen, userId]);
+
+  return { onFrame, onOpen };
 }
 
 type UseScreenSyncOptions = {

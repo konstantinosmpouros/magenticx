@@ -269,12 +269,13 @@ async def set_conversation_pin_state(
     await db.refresh(conv, attribute_names=["is_pinned", "pinned_at", "updated_at", "agent"])
 
 
-async def mark_conversation_seen(db: AsyncSession, user_id: str, conversation_id: str) -> None:
+async def mark_conversation_seen(db: AsyncSession, user_id: str, conversation_id: str) -> bool:
     """The person has this conversation in front of them: it is not unread any more.
 
     Not activity, so ``updated_at`` keeps its value (as in the pin above). The caller commits.
+    Returns whether it was unread: most calls say it again.
     """
-    await db.execute(
+    result = await db.execute(
         update(ConversationTable)
         .where(
             ConversationTable.id == conversation_id,
@@ -284,6 +285,7 @@ async def mark_conversation_seen(db: AsyncSession, user_id: str, conversation_id
         .values(is_unread=False, updated_at=ConversationTable.updated_at)
         .execution_options(synchronize_session=False)
     )
+    return bool(result.rowcount)
 
 
 async def set_conversation_unread_state(db: AsyncSession, conv: ConversationTable, unread: bool) -> None:

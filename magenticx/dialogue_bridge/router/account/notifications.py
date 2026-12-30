@@ -17,7 +17,8 @@ from core.security.rate_limit import (
     notifications_write_rate_limit,
 )
 from engine.account.devices import device_of, remember_device
-from engine.conversations.conversations import mark_conversation_seen
+from engine.conversations.conversations import get_conversation_with_agent, mark_conversation_seen
+from engine.conversations.live_rows import tell_screens
 from engine.notifications.phones import forget_address, keep_address, load_settings, save_settings
 from engine.notifications.produce import seen
 from schema import NotificationSettingsIn, NotificationSettingsOut, PushAddressIn, SeenIn
@@ -80,8 +81,10 @@ async def post_seen(
     and it is not unread any more on any of their screens."""
     set_context(user_id=user_id)
     await seen(db, user_id, payload.conversation_id)
-    await mark_conversation_seen(db, user_id, payload.conversation_id)
+    was_unread = await mark_conversation_seen(db, user_id, payload.conversation_id)
     await db.commit()
+    if was_unread:
+        await tell_screens(await get_conversation_with_agent(db, payload.conversation_id))
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 

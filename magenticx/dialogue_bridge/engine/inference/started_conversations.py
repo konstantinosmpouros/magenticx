@@ -121,7 +121,7 @@ async def start_conversation(
     inference_run_manager.launch(response.run.id)
     logger.info("conversation_started_by_agent", "An agent started a conversation",
                 conversation_id=conversation_id, started_id=response.summary.id, run_id=response.run.id)
-    await publish_run_started(response.run)
+    await publish_run_started(response)
     await publish_conversations(conversation_id, [response.summary], response.run)
     return StartedConversationOut(conversation_id=response.summary.id, title=response.summary.title or body.title)
 
@@ -301,5 +301,5 @@ async def return_results(origin_id: str, session_factory: SessionFactory) -> boo
     inference_run_manager.launch(response.run.id)
     logger.info("started_result_returned", "Results of started conversations given back",
                 conversation_id=origin_id, run_id=response.run.id, count=len(ids))
-    await publish_run_started(response.run)
+    await publish_run_started(response)
     return True

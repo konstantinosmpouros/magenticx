@@ -904,7 +904,7 @@ async def test_the_task_socket_tails_a_live_node_until_it_settles(session_factor
 
 async def test_the_conversation_socket_starts_with_the_queue_then_tails_frames(seeded_user):
     await conversation_channel.publish("conv-1", {"type": "queue", "queued_messages": [], "marker": 0})
-    frames = channel_frames("conv-1", None, [])
+    frames = channel_frames("conv-1", None, [], seeded_user.id)
     assert await anext(frames) == {"type": "queue", "queued_messages": []}
     # Published after the subscribe: tailed. The one before it is history.
     await conversation_channel.publish("conv-1", {"type": "queue", "queued_messages": [], "marker": 1})

@@ -52,6 +52,7 @@ from engine.inference.runs.finish import (
     _mark_run_failed,
     _run_finished,
 )
+from engine.conversations.live_rows import tell_screens_of_run
 from engine.notifications.produce import no_longer_waiting, notify_run_waiting
 from engine.inference.runs.run_request import build_request_config, plan_run_history
 
@@ -450,6 +451,7 @@ class InferenceRunManager(RunLegs):
                     if not ready:
                         pauses += 1
                         await _note_for_the_phone(run_id, lambda db: notify_run_waiting(db, run_id, pause=pauses))
+                        await tell_screens_of_run(run_id, SessionLocal, waiting=True)
                         # That write is an await: a decision may have come during it.
                         ready = decision_queue.take_ready(runtime.pending_interrupt_ids, batch=batch)
                     while not ready:
@@ -498,6 +500,7 @@ class InferenceRunManager(RunLegs):
                             markers.append(marker)
                     await self._publish_delta(run_id, run_meta, runtime, markers)
                     await _note_for_the_phone(run_id, lambda db: no_longer_waiting(db, "run", run_id))
+                    await tell_screens_of_run(run_id, SessionLocal)
                     logger.info(
                         "inference_run_resume_dispatched",
                         "Dispatching resume to agents service",

@@ -35,7 +35,7 @@ from engine.inference.tasks.tasks import (
     stream_task_events,
 )
 from engine.inference.composer_queue import cancel_queued_message
-from engine.inference.channel import channel_frames
+from engine.inference.channel import channel_frames, row_frames
 
 logger = get_logger(__name__)
 
@@ -121,6 +121,27 @@ async def resumeTask(
 # ---------------------------------------------------------------------------
 # Server-Sent Events
 # ---------------------------------------------------------------------------
+@conversation_router.get("/{user_id}/sidebar/events")
+async def sidebar_events(
+    user_id: str,
+    current_user: AuthUser = Depends(validate_userId),
+    _rate_limited: None = Depends(stream_connect_rate_limit),
+    db: AsyncSession = Depends(get_db),
+) -> StreamingResponse:
+    """The person's conversation list, live, for a screen with no conversation
+    open: ``conversation`` (a row as it now is) and ``conversation_removed``
+    frames, from now on. An open conversation's own stream carries them too.
+    Declared before the route below, whose path would take ``sidebar`` for an id."""
+    await db.close()
+    set_context(user_id=user_id)
+    logger.info("sidebar_sse_subscribe", "Conversation list SSE subscriber attached")
+    return StreamingResponse(
+        frames_to_sse(row_frames(current_user.id), settings.inference.sse_heartbeat_seconds),
+        media_type="text/event-stream",
+        headers=SSE_RESPONSE_HEADERS,
+    )
+
+
 @conversation_router.get("/{user_id}/{conversation_id}/events")
 async def conversation_events(
     user_id: str,
@@ -132,7 +153,8 @@ async def conversation_events(
 ) -> StreamingResponse:
     """The conversation channel over SSE — the frames of ``engine.inference.channel``, one
     event each (``event:`` = the frame's ``type``, ``id:`` = its ``seq``): the
-    queue's state first, then ``task``, ``run_started`` and ``queue`` frames.
+    queue's state first, then ``task``, ``run_started`` and ``queue`` frames, and
+    the frames of the person's conversation list (``sidebar_events``).
     Resume with ``?since=`` or ``Last-Event-ID``; the stream never ends on its
     own, and a ``: ping`` keeps it open while quiet."""
     conversation = await owned_conversation(db, current_user.id, conversation_id)
@@ -145,7 +167,7 @@ async def conversation_events(
     set_context(user_id=user_id, conversation_id=conversation_id)
     logger.info("conversation_sse_subscribe", "Conversation channel SSE subscriber attached", replay=bool(cursor))
     return StreamingResponse(
-        frames_to_sse(channel_frames(conversation_id, cursor, queued), settings.inference.sse_heartbeat_seconds),
+        frames_to_sse(channel_frames(conversation_id, cursor, queued, current_user.id), settings.inference.sse_heartbeat_seconds),
         media_type="text/event-stream",
         headers=SSE_RESPONSE_HEADERS,
     )

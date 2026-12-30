@@ -65,7 +65,7 @@ import {
   useUISnapshotPersistence,
 } from "@/features/auth/hooks/useSessionEffects";
 import { useActiveRunBranchSnap } from "@/features/chat/hooks/useActiveRunBranchSnap";
-import { mergeChangedConversations, rereadSidebar, useScreenSync } from "@/features/chat/hooks/useScreenSync";
+import { mergeChangedConversations, rereadSidebar, useLiveSidebar, useScreenSync } from "@/features/chat/hooks/useScreenSync";
 import { useTaskBusySidebar } from "@/features/chat/hooks/useTaskBusySidebar";
 import { useConversationSources } from "@/features/chat/hooks/useConversationSources";
 import { useComposerCommandModes } from "@/features/chat/hooks/useComposerCommandModes";
@@ -429,13 +429,41 @@ export function useChatWorkspace({
     [followRun, queryClient, setConversations, setCurrentConversation, userId],
   );
 
+  // A chat changed on another device: its open title follows, and no older copy of it is painted.
+  const handleSidebarRow = useCallback(
+    (row: ConversationSummary) => {
+      if (!userId) return;
+      if (useWorkspaceStore.getState().currentConversation?.id !== row.id) {
+        forgetConversationDetail(queryClient, userId, row.id);
+        return;
+      }
+      const { title, isPinned, pinnedAt } = row;
+      setCurrentConversation((open) =>
+        open?.id === row.id && (open.title !== title || open.isPinned !== isPinned)
+          ? { ...open, title, isPinned, pinnedAt }
+          : open,
+      );
+    },
+    [queryClient, setCurrentConversation, userId],
+  );
+  const liveSidebar = useLiveSidebar({
+    userId,
+    conversationId: storedConversationId,
+    setConversations,
+    onRow: handleSidebarRow,
+  });
+
   // The background task tree and the composer queue of the open conversation.
   const backgroundTasks = useBackgroundTasks({
     userId,
     conversationId: storedConversationId,
     onRunStarted: handleRunStarted,
     onConversationsChanged: handleConversationsChanged,
-    onChannelOpen: () => readConversationAgain(false),
+    onSidebarFrame: liveSidebar.onFrame,
+    onChannelOpen: () => {
+      readConversationAgain(false);
+      liveSidebar.onOpen();
+    },
     toast: toastWrapper,
   });
   const {

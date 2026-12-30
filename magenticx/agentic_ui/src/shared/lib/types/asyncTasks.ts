@@ -30,7 +30,14 @@ export type ConversationChannelFrame =
   | { type: "run_started"; run: InferenceRun; fromQueue: boolean }
   | { type: "queue"; queuedMessages: QueuedMessage[] }
   /** The agent started a conversation (`run`: its run), or renamed, pinned or archived some. */
-  | { type: "conversations"; conversations: ConversationSummary[]; run: InferenceRun | null };
+  | { type: "conversations"; conversations: ConversationSummary[]; run: InferenceRun | null }
+  | SidebarFrame;
+
+/** What changed in the person's conversation list, on any device: a row as it now is, or one deleted. */
+export type SidebarFrame =
+  /** `isWaiting` when its answer is paused on an approval. */
+  | { type: "conversation"; conversation: ConversationSummary }
+  | { type: "conversation_removed"; conversationId: string };
 
 /**
  * One node's live view, fed by its own socket while it is open (drill-down)

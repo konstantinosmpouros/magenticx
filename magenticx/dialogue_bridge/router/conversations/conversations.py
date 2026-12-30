@@ -53,6 +53,8 @@ from engine.conversations.sources import (
 )
 from utils.http import encode_disposition
 from utils.citations import has_citation_markers
+from engine.conversations.live_rows import tell_screens
+from engine.inference.channel import publish_row_removed
 from engine.conversations.file_branches import branch_of_path
 from engine.conversations.share_pdf.scope import conversation_pdf_filename, select_scoped_messages
 from engine.conversations.share_pdf.document import render_conversation_pdf
@@ -219,7 +221,7 @@ async def forkConversation(
 
     forked_full = await get_conversation_with_agent(db, forked_conv.id)
     logger.info("conversation_forked", "Conversation forked", **operation.snapshot())
-    return ConversationSummary.model_validate(forked_full)
+    return await tell_screens(forked_full)
 
 
 @router.post(
@@ -577,6 +579,7 @@ async def deleteConversation(
     # The agents service's threads and files go too (engine/conversations/runtime_reaps.py).
     agent_id = current_conv.agent_id
     await delete_conversation(db, user_id, current_conv)
+    await publish_row_removed(user_id, conversation_id)
     logger.info("conversation_deleted", "Conversation deleted", conversation_id=conversation_id, agent_id=agent_id)
     return
 
@@ -602,7 +605,7 @@ async def renameConversation(
     await db.commit()
     await db.refresh(current_conv, attribute_names=["title", "updated_at", "last_message_preview", "agent"])
     logger.info("conversation_renamed", "Conversation title updated", title_length=len(_preview(payload.title)), new_title=_preview(payload.title), conversation_id=conversation_id, agent_id=current_conv.agent_id)
-    return ConversationSummary.model_validate(current_conv)
+    return await tell_screens(current_conv)
 
 
 @router.post(
@@ -633,7 +636,7 @@ async def generateConversationTitle(
     set_context(user_id=user_id, conversation_id=conversation_id)
     conversation = await validate_convId_full(current_user.id, conversation_id, db)
     conversation = await retitle_conversation(db, current_user.id, conversation, payload.leafMessageId)
-    return ConversationSummary.model_validate(conversation)
+    return await tell_screens(conversation)
 
 
 @router.post(
@@ -724,7 +727,7 @@ async def archiveConversation(
     set_context(user_id=user_id, conversation_id=conversation_id)
     await set_conversation_archive_state(db, current_conv, True)
     logger.info("conversation_archived", "Conversation archived", conversation_id=conversation_id, agent_id=current_conv.agent_id)
-    return ConversationSummary.model_validate(current_conv)
+    return await tell_screens(current_conv)
 
 
 @router.patch(
@@ -745,7 +748,7 @@ async def unarchiveConversation(
     set_context(user_id=user_id, conversation_id=conversation_id)
     await set_conversation_archive_state(db, current_conv, False)
     logger.info("conversation_unarchived", "Conversation unarchived", conversation_id=conversation_id, agent_id=current_conv.agent_id)
-    return ConversationSummary.model_validate(current_conv)
+    return await tell_screens(current_conv)
 
 
 @router.patch(
@@ -766,7 +769,7 @@ async def pinConversation(
     set_context(user_id=user_id, conversation_id=conversation_id)
     await set_conversation_pin_state(db, current_conv, True)
     logger.info("conversation_pinned", "Conversation pinned", conversation_id=conversation_id, agent_id=current_conv.agent_id)
-    return ConversationSummary.model_validate(current_conv)
+    return await tell_screens(current_conv)
 
 
 @router.patch(
@@ -787,7 +790,7 @@ async def unpinConversation(
     set_context(user_id=user_id, conversation_id=conversation_id)
     await set_conversation_pin_state(db, current_conv, False)
     logger.info("conversation_unpinned", "Conversation unpinned", conversation_id=conversation_id, agent_id=current_conv.agent_id)
-    return ConversationSummary.model_validate(current_conv)
+    return await tell_screens(current_conv)
 
 
 @router.patch(
@@ -808,7 +811,7 @@ async def markConversationUnread(
     set_context(user_id=user_id, conversation_id=conversation_id)
     await set_conversation_unread_state(db, current_conv, True)
     logger.info("conversation_marked_unread", "Conversation marked as unread", conversation_id=conversation_id)
-    return ConversationSummary.model_validate(current_conv)
+    return await tell_screens(current_conv)
 
 
 @router.patch(
@@ -829,7 +832,7 @@ async def markConversationRead(
     set_context(user_id=user_id, conversation_id=conversation_id)
     await set_conversation_unread_state(db, current_conv, False)
     logger.info("conversation_marked_read", "Conversation marked as read", conversation_id=conversation_id)
-    return ConversationSummary.model_validate(current_conv)
+    return await tell_screens(current_conv)
 
 
 @router.patch(
@@ -858,7 +861,7 @@ async def saveConversationVisibility(
         agent_id=current_conv.agent_id,
         queued_for_embedding=queued,
     )
-    return ConversationSummary.model_validate(current_conv)
+    return await tell_screens(current_conv)
 
 
 @router.post(

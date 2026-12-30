@@ -207,6 +207,7 @@ export {
   resumeAsyncTask,
   deleteQueuedMessage,
   connectConversationChannel,
+  connectSidebarChannel,
   connectTaskStream,
 } from "./asyncTasks";
 

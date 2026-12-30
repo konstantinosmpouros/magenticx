@@ -153,7 +153,8 @@ server {
   }
 
   # Background-task streams (plan 41), over SSE: the conversation channel
-  # (/v1/conversations/{user}/{conv}/events) and one task's drill-down
+  # (/v1/conversations/{user}/{conv}/events; "sidebar" in the place of an id
+  # is the conversation list alone) and one task's drill-down
   # (/v1/tasks/{user}/{task}/events). Only the exact `/events` paths match, so
   # the REST routes under the same prefixes stay on the generic /api/ block.
   # They need the long timeouts (the channel stays open as long as the

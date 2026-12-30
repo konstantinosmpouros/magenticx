@@ -30,12 +30,13 @@ const api = vi.hoisted(() => ({
   connectInferenceStream: vi.fn(() => new Promise(() => {})),
   getConversationDetail: vi.fn(),
   getSidebarConversations: vi.fn(async () => [] as unknown[]),
+  connectSidebarChannel: vi.fn(() => new Promise(() => {})),
 }));
 vi.mock("@/shared/lib/api", () => api);
 
 const { useInferenceRuns } = await import("@/features/inference/useInferenceRuns");
 const { createInferenceHandlers } = await import("@/features/inference/inference");
-const { mergeSidebarPage, mergeStoredConversation, useScreenSync } =
+const { mergeLiveRow, mergeSidebarPage, mergeStoredConversation, useScreenSync } =
   await import("@/features/chat/hooks/useScreenSync");
 
 const CONV = "conv-1";
@@ -175,7 +176,7 @@ describe("mergeSidebarPage", () => {
   const chat = (id: string, minute: number, over: Partial<ConversationSummary> = {}) =>
     ({ id, title: id, updated_at: new Date(T0 + minute * 60_000).toISOString(), ...over }) as ConversationSummary;
   const merged = (rows: ConversationSummary[], page: ConversationSummary[], before = rows, size = 2) =>
-    mergeSidebarPage(rows, page, new Set(before.map((r) => r.id)), size).map((r) => r.id);
+    mergeSidebarPage(rows, page, new Map(before.map((r) => [r.id, r])), size).map((r) => r.id);
 
   it("brings in a new chat, drops one deleted elsewhere and keeps the later pages", () => {
     const rows = [chat("deleted", 9), chat("b", 8), chat("old", 1)];
@@ -200,14 +201,50 @@ describe("mergeSidebarPage", () => {
     expect(merged([chat("a", 9), nested("a1", 1, "a"), chat("b", 8)], [chat("b", 8)])).toEqual(["b"]);
   });
 
-  it("takes the new title and leaves the row's live answer as this screen knows it", () => {
-    const [row1] = mergeSidebarPage(
-      [chat("b", 8, { isStreaming: true, activeRunId: "r" })],
-      [chat("b", 8, { title: "Renamed", isStreaming: false })],
-      new Set(["b"]),
-      2,
-    );
-    expect(row1).toMatchObject({ title: "Renamed", isStreaming: true, activeRunId: "r" });
+  it("takes the title and the live answer from the server, unless the row changed here meanwhile", () => {
+    const quiet = chat("b", 8, { isStreaming: false, activeRunId: null });
+    const busy = chat("b", 8, { isStreaming: true, activeRunId: "r" });
+    const read = (held: ConversationSummary, page: ConversationSummary) =>
+      mergeSidebarPage([held], [{ ...page, title: "Renamed" }], new Map([["b", quiet]]), 2)[0];
+    expect(read(quiet, busy)).toMatchObject({ title: "Renamed", isStreaming: true, activeRunId: "r" });
+    // It began here after the page was read.
+    expect(read(busy, quiet)).toMatchObject({ title: "Renamed", isStreaming: true, activeRunId: "r" });
+  });
+});
+
+describe("mergeLiveRow", () => {
+  const chat = (id: string, minute: number, over: Partial<ConversationSummary> = {}) =>
+    ({ id, title: id, updated_at: new Date(T0 + minute * 60_000).toISOString(), ...over }) as ConversationSummary;
+  const rows = [chat("a", 9), chat("b", 8), chat("c", 7), chat("c1", 6, { nestedParentId: "c" })];
+  const ids = (next: ConversationSummary[] | null) => next?.map((r) => r.id);
+
+  it("a chat that began to work on another device goes to the top with its circle", () => {
+    const next = mergeLiveRow(rows, chat("c", 10, { isStreaming: true, activeRunId: "r" }), "a");
+    expect(ids(next)).toEqual(["c", "a", "b", "c1"]);
+    expect(next?.[0]).toMatchObject({ isStreaming: true, activeRunId: "r" });
+  });
+
+  it("brings in a chat started elsewhere, and takes out an archived one with those under it", () => {
+    expect(ids(mergeLiveRow(rows, chat("new", 11), null))).toEqual(["new", "a", "b", "c", "c1"]);
+    expect(ids(mergeLiveRow(rows, chat("c", 7, { isArchived: true }), null))).toEqual(["a", "b"]);
+  });
+
+  it("a message in a nested chat moves its parent up", () => {
+    expect(ids(mergeLiveRow(rows, chat("c1", 12, { nestedParentId: "c" }), null))?.sort()).toEqual(["a", "b", "c", "c1"]);
+    expect(mergeLiveRow(rows, chat("c1", 12, { nestedParentId: "c" }), null)?.find((r) => r.id === "c")?.updated_at)
+      .toBe(chat("c", 12).updated_at);
+  });
+
+  it("has no place for one on a page not loaded, or under a parent that is not here", () => {
+    expect(mergeLiveRow(rows, chat("old", 1), null)).toBeNull();
+    expect(mergeLiveRow(rows, chat("x1", 12, { nestedParentId: "x" }), null)).toBeNull();
+  });
+
+  it("leaves the open chat's unread mark to this screen", () => {
+    const unread = (id: string, openId: string) =>
+      mergeLiveRow(rows, chat(id, 10, { isUnread: true }), openId)?.find((r) => r.id === id)?.isUnread;
+    expect(unread("b", "a")).toBe(true);
+    expect(unread("b", "b")).toBeFalsy();
   });
 });
 

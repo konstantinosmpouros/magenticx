@@ -69,7 +69,7 @@ def channel_frames_seen(monkeypatch):
     """Stub the channel tail: record the cursor, serve a queue frame and one task frame."""
     seen: dict[str, Any] = {}
 
-    def fake_channel_frames(conversation_id, since, queued):
+    def fake_channel_frames(conversation_id, since, queued, user_id):
         seen.update(conversation_id=conversation_id, since=since, queued=queued)
         return _frames([
             {"type": "queue", "queued_messages": []},

@@ -252,6 +252,20 @@ class ConversationsFrame(BaseModel):
     run: Optional[InferenceRunOut] = None
 
 
+class ConversationRowFrame(BaseModel):
+    """A conversation as the person's list should now show it, whoever changed it and wherever."""
+    type: Literal["conversation"] = "conversation"
+    conversation: ConversationSummary
+    # Its answer is paused on an approval, so the row asks instead of spinning.
+    waiting: bool = False
+
+
+class ConversationRemovedFrame(BaseModel):
+    """A conversation was deleted; those nested under it went with it."""
+    type: Literal["conversation_removed"] = "conversation_removed"
+    conversation_id: str
+
+
 def queued_items_from_column(value: Any) -> list[dict[str, Any]]:
     """``conversations.queued_messages`` → its stored items, oldest first.
 

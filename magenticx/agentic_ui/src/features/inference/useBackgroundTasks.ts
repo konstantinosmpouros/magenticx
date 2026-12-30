@@ -33,6 +33,7 @@ import type {
   AsyncTaskTreeState,
   ConversationChannelFrame,
   ConversationSummary,
+  SidebarFrame,
   InferenceRun,
   QueuedMessage,
   ToastFn,
@@ -59,6 +60,8 @@ type UseBackgroundTasksOptions = {
   onRunStarted: (run: InferenceRun, meta: { fromQueue: boolean }) => void;
   /** The agent started a conversation (`run`: its run), or renamed, pinned or archived some. */
   onConversationsChanged: (changed: ConversationSummary[], run: InferenceRun | null) => void;
+  /** Something changed in the person's list: this channel carries it, so a screen needs one connection. */
+  onSidebarFrame?: (frame: SidebarFrame) => void;
   /** The channel opened, first or again: what was announced before it did not arrive. */
   onChannelOpen?: () => void;
   toast: ToastFn;
@@ -99,6 +102,7 @@ export function useBackgroundTasks({
   conversationId,
   onRunStarted,
   onConversationsChanged,
+  onSidebarFrame,
   onChannelOpen,
   toast,
 }: UseBackgroundTasksOptions): BackgroundTasks {
@@ -114,6 +118,7 @@ export function useBackgroundTasks({
   const [sentDecisions, setSentDecisions] = useState<ReadonlySet<string>>(() => new Set());
   const onRunStartedRef = useRef(onRunStarted);
   const onConversationsChangedRef = useRef(onConversationsChanged);
+  const onSidebarFrameRef = useRef(onSidebarFrame);
   const onChannelOpenRef = useRef(onChannelOpen);
   const lastHydrateRef = useRef(0);
   // Re-reads the open conversation's tree (set by the channel effect).
@@ -122,8 +127,9 @@ export function useBackgroundTasks({
   useEffect(() => {
     onRunStartedRef.current = onRunStarted;
     onConversationsChangedRef.current = onConversationsChanged;
+    onSidebarFrameRef.current = onSidebarFrame;
     onChannelOpenRef.current = onChannelOpen;
-  }, [onChannelOpen, onConversationsChanged, onRunStarted]);
+  }, [onChannelOpen, onConversationsChanged, onRunStarted, onSidebarFrame]);
 
   const update = useCallback((fold: (state: AsyncTaskTreeState) => AsyncTaskTreeState) => {
     const next = fold(treeRef.current);
@@ -179,6 +185,10 @@ export function useBackgroundTasks({
       }
       if (frame.type === "conversations") {
         onConversationsChangedRef.current(frame.conversations, frame.run);
+        return;
+      }
+      if (frame.type === "conversation" || frame.type === "conversation_removed") {
+        onSidebarFrameRef.current?.(frame);
         return;
       }
       // run_started from the queue: the `queue` frame published just before it

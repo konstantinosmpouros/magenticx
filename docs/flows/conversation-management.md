@@ -228,7 +228,7 @@ A conversation with an answer its person has not seen wears a dot at the end of 
 | **Mark as unread / Mark as read** in the row's menu | `PATCH /{user_id}/{conversation_id}/unread` and `/read` (CSRF, the refreshed summary back) |
 
 - **Not activity.** As with a pin, `updated_at` keeps its value, so the row keeps its place.
-- **On the screen that is open** the row changes at once: the end of an answer brings its summary, and `useSeenOnScreen` takes the mark off its own row without waiting. Another device takes it in at its next read of the sidebar (`useScreenSync`).
+- **On the screen that is open** the row changes at once: the end of an answer brings its summary, and `useSeenOnScreen` takes the mark off its own row without waiting. Every other screen of theirs hears it live ([the list is live too](inference-streaming.md#the-list-is-live-too)).
 - **While an answer is being written** the row has its spinner and no mark.
 - **A folded parent** wears the mark of a nested conversation it hides.
 
@@ -348,7 +348,7 @@ sequenceDiagram
 
 `list_conversations` gives titles and dates, never what was said. `rename_conversations`, `pin_conversations` and `archive_conversations` (and their undoing) change up to 50 at a time, through `engine/conversations/manage.py`, which uses the same functions as the row's menu. Each conversation is named by id and present title; one that does not match, or that the change does not suit (a nested one cannot be pinned, the open one cannot be archived), is skipped with a reason the agent reads. Nothing deletes a conversation.
 
-The screens with that conversation open follow at once through the `conversations` frame of its channel (`mergeChangedConversations` in `useScreenSync.ts`); any other catches up when it comes back to the front.
+The screens with that conversation open follow at once through the `conversations` frame of its channel (`mergeChangedConversations` in `useScreenSync.ts`); any other hears each changed row on the person's own stream ([the list is live too](inference-streaming.md#the-list-is-live-too)).
 
 ## Phase 5 — Sharing and Export
 

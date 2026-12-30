@@ -10,7 +10,7 @@
  * `/{user_id}/{conversation_id}` routes (GET detail, DELETE conversation) —
  * the user-scoped form is the one that cannot be mis-routed.
  */
-import type { AsyncTask, ConversationChannelFrame, TaskSocketFrame } from "../types";
+import type { AsyncTask, ConversationChannelFrame, SidebarFrame, TaskSocketFrame } from "../types";
 import { requestJson, requestVoid } from "../http";
 import {
   AsyncTaskListSchema,
@@ -132,7 +132,35 @@ export function connectConversationChannel(
           });
           return;
         }
-        onFrame(frame);
+        onFrame(frame.type === "conversation" ? toSidebarRow(frame) : frame);
+      },
+    },
+    options.signal,
+  );
+}
+
+const toSidebarRow = (frame: { conversation: Record<string, unknown>; waiting: boolean }): SidebarFrame => ({
+  type: "conversation",
+  conversation: { ...transformConversationSummary(frame.conversation), isWaiting: frame.waiting },
+});
+
+/**
+ * Follow the person's conversation list until `signal` aborts, for a screen
+ * with no conversation open: an open one's channel carries the same frames.
+ */
+export function connectSidebarChannel(
+  userId: string,
+  onFrame: (frame: SidebarFrame) => void,
+  options: { signal?: AbortSignal; onOpen?: () => void } = {},
+): Promise<void> {
+  return runReconnectingStream(
+    `${CONVERSATIONS_BASE_PATH}/${segment(userId)}/sidebar`,
+    {
+      onOpen: options.onOpen,
+      onFrame: (raw) => {
+        const frame = toConversationChannelFrame(raw);
+        if (frame?.type === "conversation") onFrame(toSidebarRow(frame));
+        else if (frame?.type === "conversation_removed") onFrame(frame);
       },
     },
     options.signal,

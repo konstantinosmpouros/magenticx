@@ -2738,6 +2738,16 @@ export const toConversationChannelFrame = (raw: unknown) => {
       run: typeof run.id === "string" && run.id ? run : null,
     };
   }
+  // The person's list (carried here too, whichever conversation is open).
+  if (frame.type === "conversation") {
+    const conversation = wfRecord(frame.conversation);
+    if (typeof conversation.id !== "string" || !conversation.id) return null;
+    return { type: "conversation" as const, conversation, waiting: frame.waiting === true };
+  }
+  if (frame.type === "conversation_removed") {
+    const conversationId = wfString(atField(frame, "conversation_id", "conversationId"));
+    return conversationId ? { type: "conversation_removed" as const, conversationId } : null;
+  }
   return null;
 };
 

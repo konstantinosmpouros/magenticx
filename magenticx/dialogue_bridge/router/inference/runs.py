@@ -83,7 +83,7 @@ async def startInferenceFlow(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Inference run could not be launched.",
         ) from exc
-    await publish_run_started(started.run)
+    await publish_run_started(started)
     return started
 
 

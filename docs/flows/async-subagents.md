@@ -131,6 +131,7 @@ Both streams are Server-Sent Events. Each frame is one event (`utils/sse.frames_
 | `POST /v1/tasks/{user_id}/{task_id}/resume` | Approval for a `waiting` task: the run-resume body, `interruptId` required; proxied as `{"user_id", "decisions": {interruptId: item}}` | CSRF, `task_mutate_rate_limit` |
 | `DELETE /v1/conversations/{user_id}/{conversation_id}/queued-messages/{message_id}` | Cancel one queued message: 204, or 404 when it is gone (already sent, read or cancelled) | CSRF, `task_mutate_rate_limit` |
 | `GET /v1/conversations/{user_id}/{conversation_id}/events` | The conversation channel over SSE | `stream_connect_rate_limit` |
+| `GET /v1/conversations/{user_id}/sidebar/events` | The person's conversation list over SSE, for a screen with no conversation open ([inference-streaming](inference-streaming.md#the-list-is-live-too)); the channel above carries the same frames | `stream_connect_rate_limit` |
 | `GET /v1/tasks/{user_id}/{task_id}/events` | A task's drill-down over SSE; ends after `terminal` | `stream_connect_rate_limit` |
 | `POST /v1/inference/runs/{user_id}/start` + `queue_if_busy` | 202 `{queued, queued_messages}` instead of 409 (409 when the queue is full) | `inference_rate_limit` |
 

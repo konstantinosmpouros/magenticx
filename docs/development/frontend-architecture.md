@@ -110,7 +110,7 @@ src/
                    #   remoteImageSaver (the context ChatView provides so an answer's remote
                    #   images are saved on it, see § Images in an answer's Markdown)
       hooks/       #   useChatEffects, useActiveRunBranchSnap, useConversationRail,
-                   #   useScreenSync (catch up with the user's other screens),
+                   #   useScreenSync (level with the user's other screens; useLiveSidebar: the list, live),
                    #   useKeyboardShortcuts, useTaskClock, useRunDuration, useWorkedGroups, useConversationSources,
                    #   useAnswerSources
       handlers/    #   conversations, messages, shortcuts, ui

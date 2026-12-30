@@ -209,6 +209,8 @@ from schema.automation.scheduled_tasks import (
 )
 from schema.inference.tasks import (
     AsyncTaskStatus,
+    ConversationRemovedFrame,
+    ConversationRowFrame,
     ConversationsFrame,
     OutboxItem,
     QueueFrame,
@@ -435,6 +437,8 @@ __all__ = [
     "DocumentVersionsOut",
     "DocumentVersionSummaryOut",
     "AsyncTaskStatus",
+    "ConversationRemovedFrame",
+    "ConversationRowFrame",
     "ConversationsFrame",
     "AgentConversationOut",
     "AgentCallIn",

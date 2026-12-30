@@ -111,13 +111,16 @@ export function useInferenceRuns({
       if (resolvedSummary) {
         setConversations((prev) => patchRowById(prev, resolvedSummary.id, resolvedSummary));
       } else {
-        setConversations((prev) =>
-          patchRowById(prev, run.conversationId, {
+        setConversations((prev) => {
+          // Its end can come after the next one began: the sidebar hears of runs on its own stream.
+          const shown = prev.find((row) => row.id === run.conversationId)?.activeRunId;
+          if (!active && shown && shown !== run.id) return prev;
+          return patchRowById(prev, run.conversationId, {
             activeRunId: active ? run.id : null,
             isStreaming: active,
             isWaiting: active && pendingTimelineInterrupts(run.timeline).length > 0,
-          }),
-        );
+          });
+        });
       }
 
       setCurrentConversation((prev) => {

@@ -522,7 +522,7 @@ async def fire_scheduled_task(task_id: str) -> FireOutcome:
     inference_run_manager.launch(run.id)
     # Nobody's client started it: an open conversation attaches through
     # its channel (plan 41 §14.4).
-    await publish_run_started(run)
+    await publish_run_started(response)
     return FireOutcome.done(run_id=run.id)
 
 

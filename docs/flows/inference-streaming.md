@@ -691,6 +691,21 @@ The merge (`mergeStoredConversation`) keeps optimistic messages, rows that are n
 
 **Sending from a screen that is behind.** The web sends every message of a stored conversation with `queue_if_busy: true`, so a run it does not know of queues the message instead of refusing it (files and canvas edits keep the 409). When that run has already ended, `_append_user_message_start` puts the message after the newest one that follows the parent it named (`newest_message_below`) instead of opening a hidden branch. Only what follows that parent is looked at, so a send on an older branch the user chose stays on it; a follow-up to a hidden agent's answer (a workflow draft, a research report) stays under that answer when the conversation has moved on with another agent. The start's `detail` always says where the message went.
 
+### The list is live too
+
+A conversation that is not open has no channel on this screen, yet its row must go up and spin the moment it starts working on the phone. So each person has a stream of their own, `user:{id}:rows` (same class, caps and expiry as the channel), with two frames:
+
+| Frame | When |
+| --- | --- |
+| `{"type": "conversation", "conversation": ConversationSummary, "waiting": bool}`: the row as it now is | An answer begins (`publish_run_started`, whoever started it), waits for an approval (`waiting: true`), goes on or ends; a rename (also a written title), pin, archive, unread or read mark, "Save chat", a fork, a change made by an agent |
+| `{"type": "conversation_removed", "conversation_id"}` | A delete; those nested under it went with it |
+
+`engine/conversations/live_rows.py` tells it (`tell_screens`, and `tell_screens_of_run` as a run-finished hook). A private or trial conversation is in no list and is never told.
+
+**One connection for each screen.** A browser allows six connections to one host over HTTP/1.1, so the list has none of its own while a conversation is open: that conversation's channel carries these frames too, without a `seq` (they never move its cursor). A screen with no conversation open listens to `GET /v1/conversations/{user_id}/sidebar/events` (SSE), the list alone. The channel starts with the `queue` frame, the list's stream with nothing.
+
+On the web `useLiveSidebar` puts the row in its place (`mergeLiveRow`), and each time either stream opens it reads the sidebar's first page again for what was missed before. A row of a page not loaded yet is left for that page. The open conversation's unread mark stays the screen's own to say (`useSeenOnScreen`). Not told live: chats put away by the automatic archive, which the next read brings.
+
 **Tasks outlive runs.** A sub-agent is no longer part of the run that started it: the run ends right after `start_async_task` returns, while the task keeps running in the agents service. Its events are on its own stream (`task:{id}:events`, drill-down stream `/v1/tasks/{user_id}/{task_id}/events` (SSE)), its state in `conversation_tasks`.
 
 ---
@@ -781,8 +796,9 @@ See [keys-and-providers](keys-and-providers.md).
 | Queue on start / queued send | [magenticx/dialogue_bridge/engine/inference/composer_queue.py](../../magenticx/dialogue_bridge/engine/inference/composer_queue.py) | `queue_if_busy()`, `send_queued_messages()`, `next_batch()` |
 | Wake-up runs, run-end hook | [magenticx/dialogue_bridge/engine/inference/tasks/wakeups.py](../../magenticx/dialogue_bridge/engine/inference/tasks/wakeups.py) | `handle_outbox_item()`, `on_run_finished()` |
 | Conversation channel | [magenticx/dialogue_bridge/engine/inference/channel.py](../../magenticx/dialogue_bridge/engine/inference/channel.py) + [router/inference/tasks.py](../../magenticx/dialogue_bridge/router/inference/tasks.py) | `publish_run_started()`, `channel_frames()`, `conversation_events()` |
+| The live conversation list | [live_rows.py](../../magenticx/dialogue_bridge/engine/conversations/live_rows.py) + [channel.py](../../magenticx/dialogue_bridge/engine/inference/channel.py) | `tell_screens()`, `tell_screens_of_run()`, `publish_row()`, `row_frames()`, `sidebar_events()` |
 | A send from a screen that is behind | [magenticx/dialogue_bridge/engine/inference/history.py](../../magenticx/dialogue_bridge/engine/inference/history.py) + [start.py](../../magenticx/dialogue_bridge/engine/inference/start.py) | `newest_message_below()`, `_append_user_message_start()` |
-| Catching up with the other screens (web) | [useScreenSync.ts](../../magenticx/agentic_ui/src/features/chat/hooks/useScreenSync.ts) | `useScreenSync()`, `mergeStoredConversation()`, `mergeSidebarPage()` |
+| Catching up with the other screens (web) | [useScreenSync.ts](../../magenticx/agentic_ui/src/features/chat/hooks/useScreenSync.ts) | `useScreenSync()`, `useLiveSidebar()`, `mergeLiveRow()`, `mergeStoredConversation()`, `mergeSidebarPage()` |
 | Orphaned-run cleanup | [magenticx/dialogue_bridge/engine/inference/runs/records.py](../../magenticx/dialogue_bridge/engine/inference/runs/records.py) | `cleanup_orphaned_inference_runs()` |
 | Shared clone helper | [magenticx/dialogue_bridge/engine/conversations/sharing.py](../../magenticx/dialogue_bridge/engine/conversations/sharing.py) | `create_conversation_from_share_record()` |
 | Redis settings | [magenticx/dialogue_bridge/core/settings.py](../../magenticx/dialogue_bridge/core/settings.py) | `RedisSettings` — `url`, `password`, `stream_maxlen`, `terminal_ttl_seconds`, `read_block_ms` |
