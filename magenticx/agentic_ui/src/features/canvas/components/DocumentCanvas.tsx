@@ -815,8 +815,9 @@ function DocumentSession({
         />
 
         {/* A row: on desktop the history takes its own column, so the document
-          and a compare narrow beside it instead of sliding under. */}
-        <div className="relative flex min-h-0 flex-1">
+          and a compare narrow beside it. A container: where both do not fit,
+          the history lies over the document instead (CanvasHistory). */}
+        <div className="relative flex min-h-0 flex-1 [container-type:inline-size]">
           <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">{body}</div>
           <CanvasHistory
             open={historyOpen}

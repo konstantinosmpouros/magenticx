@@ -221,6 +221,19 @@ describe("document canvas", () => {
     expect(await screen.findByRole("heading", { level: 1, name: "The brief" })).toBeInTheDocument();
   });
 
+  it("offers no compare while the document has one version", async () => {
+    api.getLatestDocument.mockResolvedValue(version({ version: 1 }));
+    api.listDocumentVersions.mockResolvedValue([
+      { version: 1, author: "agent", baseVersion: null, createdAt: "2026-11-17T09:40:00Z", sizeBytes: 60 },
+    ]);
+    renderCanvas();
+    fireEvent.click(await screen.findByRole("button", { name: /^Version 1, the latest\. Version history/ }));
+    const history = await screen.findByRole("complementary", { name: "Version history" });
+    expect(await within(history).findByRole("button", { name: /^v1/ })).toBeInTheDocument();
+    expect(within(history).queryByRole("checkbox")).toBeNull();
+    expect(within(history).queryByRole("button", { name: /compare/i })).toBeNull();
+  });
+
   it("opens right after RESEARCH_REPORT without a reload: a not-yet-recorded report is waited for, not gone", async () => {
     // The run that wrote the report is live or has just ended: its capture may
     // not be committed when Open reads the document.

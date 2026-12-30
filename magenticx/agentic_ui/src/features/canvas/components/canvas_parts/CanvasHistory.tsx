@@ -5,11 +5,12 @@
  * compares them; an earlier one can be restored — saved again as a new
  * version on top of the latest, so history is never rewritten.
  *
- * A panel on the right of the document on wider screens, a bottom sheet on a
- * phone (where the document already covers the whole screen). It opens from
+ * A panel on the right of the document on wider screens, over it where the
+ * canvas is too narrow for both, and a bottom sheet on a phone (where the
+ * document already covers the whole screen). It opens from
  * the version chip in the document's byline, the one way in.
  */
-import type { ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import {
   ArrowUpToLine,
@@ -51,6 +52,9 @@ interface CanvasHistoryProps {
   onClose: () => void;
 }
 
+/** Comparing takes two versions: with one, nothing about it is shown. */
+const canCompare = (versions: CanvasDocumentVersionMeta[] | null) => (versions?.length ?? 0) > 1;
+
 function Rows({
   versions,
   loading,
@@ -73,6 +77,7 @@ function Rows({
     );
   }
   const latest = versions[0]?.version;
+  const comparable = canCompare(versions);
   const readingEarlier = shownVersion !== null && latest !== undefined && shownVersion !== latest;
   return (
     <>
@@ -133,13 +138,15 @@ function Rows({
                     </span>
                   </span>
                 </button>
-                <label className="flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-md hover:bg-muted [@media(pointer:coarse)]:size-11">
-                  <Checkbox
-                    checked={ticked}
-                    onCheckedChange={() => onToggleCompare(meta.version)}
-                    aria-label={t("versions.selectToCompare", { version: meta.version })}
-                  />
-                </label>
+                {comparable ? (
+                  <label className="flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-md hover:bg-muted [@media(pointer:coarse)]:size-11">
+                    <Checkbox
+                      checked={ticked}
+                      onCheckedChange={() => onToggleCompare(meta.version)}
+                      aria-label={t("versions.selectToCompare", { version: meta.version })}
+                    />
+                  </label>
+                ) : null}
               </div>
               {shown && meta.version !== latest ? (
                 <div className="px-2.5 pb-2.5 pl-[3.6rem]">
@@ -193,8 +200,14 @@ function Heading({ children }: { children: ReactNode }) {
 }
 
 export function CanvasHistory(props: CanvasHistoryProps) {
-  const { open, compact, compareSelection, onCompare, onClose } = props;
+  const { open, compact, versions, compareSelection, onCompare, onClose } = props;
   const { t } = useTranslation("canvas");
+  const asideRef = useRef<HTMLElement>(null);
+  // Over the document it covers what was just picked: it steps aside, as the
+  // phone's sheet does. Beside the document it stays.
+  const stepAside = () => {
+    if (asideRef.current && getComputedStyle(asideRef.current).position === "absolute") onClose();
+  };
 
   if (compact) {
     return (
@@ -225,7 +238,7 @@ export function CanvasHistory(props: CanvasHistoryProps) {
           <div className="min-h-0 flex-1 overflow-y-auto">
             <Rows {...props} />
           </div>
-          <Footer selection={compareSelection} onCompare={onCompare} />
+          {canCompare(versions) ? <Footer selection={compareSelection} onCompare={onCompare} /> : null}
         </SheetContent>
       </Sheet>
     );
@@ -234,8 +247,9 @@ export function CanvasHistory(props: CanvasHistoryProps) {
   if (!open) return null;
   return (
     <aside
+      ref={asideRef}
       aria-label={t("versions.history")}
-      className="flex w-[min(20rem,45%)] shrink-0 flex-col border-l border-border/70 bg-background animate-in fade-in-0 slide-in-from-right-2 duration-200 motion-reduce:animate-none"
+      className="absolute inset-y-0 right-0 z-30 flex w-[min(20rem,100%)] shrink-0 flex-col border-l border-border/70 bg-background shadow-elegant [@container(min-width:44rem)]:static [@container(min-width:44rem)]:shadow-none animate-in fade-in-0 slide-in-from-right-2 duration-200 motion-reduce:animate-none"
     >
       <div className="flex h-12 shrink-0 items-center justify-between pl-4 pr-2">
         <Heading>{t("versions.history")}</Heading>
@@ -249,9 +263,23 @@ export function CanvasHistory(props: CanvasHistoryProps) {
         </button>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto">
-        <Rows {...props} />
+        <Rows
+          {...props}
+          onView={(version) => {
+            props.onView(version);
+            stepAside();
+          }}
+        />
       </div>
-      <Footer selection={compareSelection} onCompare={onCompare} />
+      {canCompare(versions) ? (
+        <Footer
+          selection={compareSelection}
+          onCompare={() => {
+            onCompare();
+            stepAside();
+          }}
+        />
+      ) : null}
     </aside>
   );
 }
