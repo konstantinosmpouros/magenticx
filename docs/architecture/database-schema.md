@@ -180,6 +180,7 @@ erDiagram
         boolean notify_questions
         boolean notify_schedules
         boolean notify_workflows
+        boolean notify_agents
         datetime updated_at
     }
 
@@ -456,6 +457,7 @@ One row per user, created on first access. Tool enablement is **not** stored her
 | `ui_language` | `String(16)` | Yes | `NULL` | The interface language (plan 54): a code from the bridge's `UI_LANGUAGES` (`en`, `el`, `de`, `es`, `fr`, `it`, `pt`); `NULL` = "Auto (browser)". Written only by `PUT /v1/preferences/{uid}/ui-language`; the full `PUT` keeps it. An unshipped stored code reads as `NULL`. Included in the data export. Migration `0083_user_ui_language`. See [user-preferences § Interface language](../flows/user-preferences.md#interface-language) |
 | `auto_archive_months` | `Integer` | No | `1` | After how many months with nothing new a chat is archived (`0` = never; `1`, `3`, `6`). Its own route (`PUT /v1/preferences/{uid}/auto-archive`); the full `PUT` keeps it. In the data export. Migration `0094`. See [user-preferences § Auto-archive](../flows/user-preferences.md#auto-archive) |
 | `notify_answers`, `notify_questions`, `notify_schedules`, `notify_workflows` | `Boolean` | No | `true` | Settings → Notifications: what the account's phones are told. `notify_questions` is what waits for the person, wherever it waits. Their own route (`PUT /v1/notifications/{uid}`); the full `PUT` keeps them. Migration `0092` |
+| `notify_agents` | `Boolean` | No | `true` | The same page: what an agent tells them itself (`notify_user`). Migration `0105` |
 | `updated_at` | `DateTime` | No | `func.now()` | `onupdate=func.now()` |
 
 **Table constraint:** `UniqueConstraint("user_id", name="uq_user_preferences_user_id")`.
@@ -752,7 +754,7 @@ What is to be told and what was (migration `0092`): an outbox, written in the tr
 | --- | --- | --- | --- |
 | `id` | `String` | No | PK |
 | `user_id` | `String` | No | FK → `users.id` CASCADE, INDEXED |
-| `kind` | `String` | No | CHECK `needs_you` / `automation` / `answer` (`automation`: a workflow's run ended) |
+| `kind` | `String` | No | CHECK `needs_you` / `automation` / `answer` / `from_agent` (`automation`: a workflow's run ended; `from_agent`: an agent's own message, migration `0105`) |
 | `failed` | `Boolean` | No | It ended badly: another sentence |
 | `target_kind`, `target_id` | `String` | No | What it is about: `run`, `task` or `workflow`, and its id |
 | `conversation_id` | `String` | Yes | Where the tap leads |
@@ -760,8 +762,9 @@ What is to be told and what was (migration `0092`): an outbox, written in the tr
 | `status` | `String` | No | CHECK `pending` / `sent` / `dropped` / `failed` |
 | `send_after` | `DateTime` | No | Due time, and the lease of whoever took it. Partial index `ix_notifications_due` on pending rows |
 | `attempts` | `Integer` | No | |
-| `error_code` | `String` | Yes | Google's code, or why it was dropped (`ANSWERED`, `WATCHED`, `TOO_LATE`, `NO_PHONE`, `DELETED`) |
+| `error_code` | `String` | Yes | Google's code, or why it was dropped (`ANSWERED`, `SEEN`, `TOO_LATE`, `NO_PHONE`, `DELETED`) |
 | `created_at` | `DateTime` | No | |
+| `message` | `String(200)` | Yes | What the agent wrote (`from_agent` only), while the row is `pending`; cleared when it is sent, dropped or failed. Migration `0105` |
 
 ### `pending_runtime_reaps`
 

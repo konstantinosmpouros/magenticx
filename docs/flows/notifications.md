@@ -1,6 +1,6 @@
 # Notifications on the phone
 
-When something happens that a person is waiting for, and they are not looking, their phone says so: an answer is ready, a schedule or a workflow has finished, or one of them has stopped for an approval or a question. The `dialogue_bridge` decides and sends; Google (Firebase Cloud Messaging, FCM) delivers to the mobile app. A notification is one row in `chat_db`, written in the same transaction as the event it is about, and a small loop sends it a moment later. So nothing is told that did not happen, and a restart loses nothing.
+When something happens that a person is waiting for, and they are not looking, their phone says so: an answer is ready, a schedule or a workflow has finished, or one of them has stopped for an approval or a question. And an agent can tell them something itself while it works ("The price dropped to €320"). The `dialogue_bridge` decides and sends; Google (Firebase Cloud Messaging, FCM) delivers to the mobile app. A notification is one row in `chat_db`, written in the same transaction as the event it is about, and a small loop sends it a moment later. So nothing is told that did not happen, and a restart loses nothing.
 
 ---
 
@@ -55,6 +55,7 @@ After sign-in, on every start and when Google changes it, the app sends its FCM 
 | A schedule's run ended or stopped for one | `answer`, `needs_you` | The same two as a chat; a run given up after 10 minutes by `reap_timed_out_fires` |
 | A workflow's run ended, well or badly | `automation` | `_set_status` in `engine/automation/workflow_runs/transitions.py`, and the restart cleanup in `watchdog.py` |
 | A workflow's run stopped for an approval | `needs_you` | `_set_status` |
+| An agent has something to tell, in the middle of its answer | `from_agent` | `notify_from_agent` in `engine/notifications/from_agent.py`: [An agent's own notification](#an-agents-own-notification) |
 
 Not told: what the person stopped, a "Try it" chat of the agent builder, a test run of a workflow, an account waiting to be deleted, someone with no phone. `dedup_key` is unique, so the same event is told once whatever is replayed. A schedule or workflow that could not start at all is **not told yet**.
 
@@ -64,18 +65,48 @@ Not told: what the person stopped, a "Try it" chat of the agent builder, a test 
 | --- | --- |
 | Settings → Notifications, **Questions and approvals** (`notify_questions`) | Everything that waits for the person (`needs_you`), in a chat, a background task, a schedule or a workflow |
 | Settings → Notifications, **Finished answers / Schedules / Workflows** (`notify_answers`, `notify_schedules`, `notify_workflows`) | What ended there, well or badly |
+| Settings → Notifications, **Messages from your agents** (`notify_agents`) | What an agent tells them itself, in a chat or a schedule (`from_agent`) |
 | **Notify me** in the schedule's form (`scheduled_tasks.notify`) or the workflow's settings (`workflow_definitions.notify`, copied to `workflow_runs.notify` when a run starts) | That one: nothing of it is told when off |
 
 All of it is on until the person changes it. The workflow's stored `mode` is still three-way in the agents service; the screen writes `every_run` or `never`, and the bridge reads anything but `never` as on.
+
+### An agent's own notification
+
+The built-in tool `notify_user(message)` puts a short text of the agent's own on the phone while it works, and the agent goes on. It uses the same row, loop, `dedup_key` and "seen" as everything else here.
+
+```mermaid
+sequenceDiagram
+    participant A as Agent (agents service)
+    participant B as dialogue_bridge
+    participant P as chat_postgres
+    participant W as Open chat (web)
+    A->>B: POST /v1/internal/conversations/{id}/notify
+    B->>B: this user's answer, in progress? a phone? the switch? under 3?
+    B->>P: one row, kind from_agent, with the text
+    B-->>A: queued / limit / no_phone / off
+    W->>B: seen, when the call and its result appear
+    B->>P: sent, dropped or failed: the text is cleared
+```
+
+| Key fact | Value |
+| --- | --- |
+| Who has it | The main agent of a chat or of a schedule's run: the bridge puts `notify_user` in the run's context (`may_notify_user`). Not a background sub-agent, a workflow's step, a "Try it" trial, or an agent behind a command |
+| Whose phone | The run's user. The bridge checks that the answer is being written now in that user's conversation (`answer_in_progress`); the model gives only the text |
+| Limit | 3 for each answer (`MAX_PER_ANSWER`), counted in the rows under a lock on the answer. A run that goes on after an approval is the same answer |
+| Told once | `run:{run}:told:{sha256 of the tool call's id}` |
+| The text | One line, white space collapsed, control and invisible characters out, 200 characters at most (`agent_text`). Never logged. It stays in `notifications.message` only while the row waits: sent, dropped or failed, it is cleared |
+| When | In a chat after the same 10 seconds, taken back when the person is looking; from a schedule at once |
+| Nothing sent | Without a phone, with the switch off or past the limit no row is written, and the tool's result says so, so the agent tells the person in its answer and never says that it notified them |
+| Approval | Never asks, in any mode: only the person's own phone rings, and in a schedule nobody is there to approve |
 
 ## Phase 3: Told at once, or only when nobody is reading
 
 | What | When |
 | --- | --- |
 | A schedule, a workflow | At once, always. Nobody sits in front of those |
-| A chat: an answer, a question, an approval, a background task's | After 10 seconds (`DELAY`), unless it was seen or answered meanwhile |
+| A chat: an answer, a question, an approval, a background task's, its agent's own message | After 10 seconds (`DELAY`), unless it was seen or answered meanwhile |
 
-**Seen** is said by the screen, web or app: `POST /v1/notifications/{user}/seen` with the `conversation_id` takes back what is still pending of that chat (`seen`) and takes the [unread mark](conversation-management.md#unread) off it. The web (`useSeenOnScreen`) says it when the chat is the one open, its tab is visible **and** the mouse or the keyboard moved in the last two minutes: on opening it, on coming back to it, and whenever an answer ends or something starts to wait. So another chat, another page, a hidden tab or a computer nobody sits at leaves the phone to tell. A chat the person is in by voice counts as read: they hear the answer. The app says it for the chat in front while it is open, and besides hides by itself what it is already showing, except a schedule's (`scheduleId`).
+**Seen** is said by the screen, web or app: `POST /v1/notifications/{user}/seen` with the `conversation_id` takes back what is still pending of that chat (`seen`) and takes the [unread mark](conversation-management.md#unread) off it. The web (`useSeenOnScreen`) says it when the chat is the one open, its tab is visible **and** the mouse or the keyboard moved in the last two minutes: on opening it, on coming back to it, whenever an answer ends or something starts to wait, and when a `notify_user` call and then its result appear in the running answer (`notificationNews`): the middle of an answer is otherwise no news. So another chat, another page, a hidden tab or a computer nobody sits at leaves the phone to tell. A chat the person is in by voice counts as read: they hear the answer. The app says it for the chat in front while it is open, and besides hides by itself what it is already showing, except a schedule's (`scheduleId`).
 
 An open live stream is not the sign: the web follows every running answer of the account, whichever chat is in front. An answer to a question drops its row too (`no_longer_waiting`).
 
@@ -92,7 +123,7 @@ Every replica runs the loop, and the claim (`FOR UPDATE SKIP LOCKED`, then a 60-
 
 What is older than 24 hours is dropped. Rows are deleted after 30 days.
 
-**What it shows** (`engine/notifications/texts.py`): the conversation's title or the workflow's name, and under it a fixed sentence in the phone's language. Never a line of the chat. The title shows on a locked screen and passes through Google; that is the owner's choice (2026-12-26). It is read when the message leaves, cut to 80 characters and never stored in the row. A private chat, one without a title, or one still under the first words of its first message shows "magenticX"; a deleted chat or run is not told. Its `data` holds only `kind`, `targetKind` (`run`, `task`, `workflow`), `targetId`, `conversationId` or `workflowId`, `scheduleId` when a schedule wrote in that chat, and `tag`, for the tap and for replacing the one before. The Android channel is `conversations`, made by the app.
+**What it shows** (`engine/notifications/texts.py`): the conversation's title or the workflow's name, and under it a fixed sentence in the phone's language, or the agent's own text (`from_agent`), as it wrote it. That text is the only thing said in a chat that ever leaves with a notification; it passes through Google and shows on a locked screen, which is the owner's choice (2026-12-31), and the tool tells the agent never to put codes, passwords or sensitive details in it. The title shows on a locked screen and passes through Google; that is the owner's choice (2026-12-26). It is read when the message leaves, cut to 80 characters and never stored in the row. A private chat, one without a title, or one still under the first words of its first message shows "magenticX"; a deleted chat or run is not told. Its `data` holds only `kind`, `targetKind` (`run`, `task`, `workflow`), `targetId`, `conversationId` or `workflowId`, `scheduleId` when a schedule wrote in that chat, and `tag`, for the tap and for replacing the one before. The tag is the chat's or the workflow's id, so its latest news takes the place of the one before; an agent's own message has a tag of its own, or "Your answer is ready" would wipe it a moment later. The Android channel is `conversations`, made by the app.
 
 ## Phase 5: The key
 
@@ -115,12 +146,13 @@ Google wants a token, and the token request is a JWT signed (RS256) by the servi
 | Concern | File | Key symbols |
 | --- | --- | --- |
 | What is queued | `magenticx/dialogue_bridge/engine/notifications/produce.py` | `notify`, `notify_run_ended`, `notify_run_waiting`, `notify_run_given_up`, `notify_workflow_run`, `no_longer_waiting` |
-| Seen on the screen | `magenticx/agentic_ui/src/features/chat/hooks/useSeenOnScreen.ts`, `router/account/notifications.py`, `produce.py` | `markConversationSeen`, `post_seen`, `seen` |
+| An agent's own notification | `engine/notifications/from_agent.py`, `router/internal/conversations.py`, `magenticx/agents/harness/tools/notify_user/tool.py` | `notify_from_agent`, `may_notify_user`, `MAX_PER_ANSWER`, `build_notify_user_tool` |
+| Seen on the screen | `magenticx/agentic_ui/src/features/chat/hooks/useSeenOnScreen.ts`, `router/account/notifications.py`, `produce.py` | `markConversationSeen`, `notificationNews` (`features/chat/lib/notifyUser.ts`), `post_seen`, `seen` |
 | The loop | `engine/notifications/sender.py` | `run_notification_sender`, `send_due`, `prune` |
-| The sentences | `engine/notifications/texts.py` | `TEXTS`, `WORKFLOW_TEXTS`, `text_of`, `title_of` |
+| The sentences | `engine/notifications/texts.py` | `TEXTS`, `WORKFLOW_TEXTS`, `text_of`, `title_of`, `agent_text` |
 | Phones and choices | `engine/notifications/phones.py`, `router/account/notifications.py` | `keep_address`, `load_settings`, `save_settings` |
 | Google | `core/vendors/push/` | `FcmSender`, `build_push_sender` |
-| Tables | `core/database/models.py`, migration `0092_push_notifications` | `PushDeviceTable`, `NotificationTable` |
+| Tables | `core/database/models.py`, migrations `0092_push_notifications`, `0105_notify_user` | `PushDeviceTable`, `NotificationTable` |
 | Web page | `magenticx/agentic_ui/src/features/settings/components/profile_parts/NotificationsTab.tsx` | `useNotificationSettings` |
 | Notify me | `features/automations/components/automations_parts/ScheduleForm.tsx`, `features/workflows/…/WorkflowSettingsWizard.tsx` | |
-| Tests | `tests/dialogue_bridge/inference/test_notifications.py`, `core/test_push_fcm.py`, `tests/agentic_ui/notification-settings.test.tsx`, `seen-on-screen.test.ts` | |
+| Tests | `tests/dialogue_bridge/inference/test_notifications.py`, `core/test_push_fcm.py`, `tests/agents/test_notify_user_tool.py`, `tests/agentic_ui/notification-settings.test.tsx`, `seen-on-screen.test.ts`, `notify-user.test.tsx` | |
