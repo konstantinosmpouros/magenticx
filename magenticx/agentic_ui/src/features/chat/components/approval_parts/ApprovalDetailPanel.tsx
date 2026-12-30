@@ -202,7 +202,7 @@ function DetailBody({ detail }: { detail: ApprovalDetail }) {
                 <dd className={cn(WRAP, "text-foreground", field.mono && "font-mono text-[12px]")}>
                   {/* A body the model wrote in Markdown reads rendered, not with its `**` markers. */}
                   {!field.mono && looksLikeMarkdown(field.value) ? (
-                    <MarkdownRenderer content={field.value} className="text-[12.5px] leading-relaxed [&_p]:m-0" />
+                    <MarkdownRenderer content={field.value} className="whitespace-normal text-[12.5px] leading-relaxed [&_:is(h1,h2,h3,h4)]:m-0 [&_:is(h1,h2,h3,h4)]:text-[13px] [&_p]:m-0" />
                   ) : (
                     field.value
                   )}

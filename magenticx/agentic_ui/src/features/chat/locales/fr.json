@@ -270,6 +270,17 @@
     "results_many": "{{count}} résultats",
     "results_other": "{{count}} résultats",
     "taskId": "tâche {{id}}",
+    "item": {
+      "email": "E-mail",
+      "draft": "Brouillon",
+      "event": "Événement",
+      "file": "Fichier",
+      "from": "De",
+      "to": "À",
+      "received": "Reçu",
+      "when": "Quand"
+    },
+    "empty": "Vide",
     "fileData": "Données de fichier, {{size}}",
     "textFile": "Fichier texte",
     "write": "Écrire",

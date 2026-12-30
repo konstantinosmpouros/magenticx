@@ -42,6 +42,8 @@ A new conversation starts with the mode you used last. If you change the mode wh
 | Read in Gmail, Google Drive, Google Calendar, GitHub or Outlook | Asks | Runs | If selected | Runs |
 | Send, share or delete there | Asks | Asks | Asks | Asks |
 
+In Gmail, Google Drive, Google Calendar and Outlook, the card names the email, file or event that the agent wants to change, so you can see which one it is before you allow it.
+
 Some things never ask, because they change nothing: writing a plan, asking you a question, drawing a chart, and showing you a document.
 
 :::caution[Before you choose Autopilot]

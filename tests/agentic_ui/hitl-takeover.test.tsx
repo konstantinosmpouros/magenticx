@@ -438,7 +438,7 @@ describe("approval card presenter", () => {
         { label: "Title", value: "Rotate the token", mono: false },
         // A list of plain values reads as comma text, never JSON.
         { label: "Labels", value: "security", mono: false },
-        { label: "Draft", value: "false", mono: true },
+        { label: "Draft", value: "No", mono: false },
       ],
     });
   });
@@ -456,11 +456,11 @@ describe("approval card presenter", () => {
       kind: "fields",
       fields: [
         { label: "Subject", value: "Trip", mono: false },
-        { label: "Content type", value: "text", mono: false },
-        { label: "Content", value: "See you there.", mono: false },
+        // The text and how it is written are one thing to read.
+        { label: "Body", value: "See you there.", mono: false },
         { label: "To recipients", value: "maria@example.com, nikos@example.com", mono: false },
         // Empty here can mean "clear them", so it is said.
-        { label: "Cc recipients", value: "[]", mono: true },
+        { label: "Cc recipients", value: "Empty", mono: false },
       ],
     });
   });
@@ -477,18 +477,34 @@ describe("approval card presenter", () => {
         end: { dateTime: "2027-01-02T11:00", timeZone: "UTC" },
       },
     })).toEqual([
-      ["Start", "2027-01-02T10:00"],
-      ["Start · Time zone", "UTC"],
-      ["End", "2027-01-02T11:00"],
-      ["End · Time zone", "UTC"],
+      ["Start", expect.stringMatching(/^Saturday.*2027.*10:00.*\(UTC\)$/)],
+      ["End", expect.stringMatching(/^Saturday.*2027.*11:00.*\(UTC\)$/)],
     ]);
     // The one value inside keeps its own name.
     expect(rowsOf("move-mail-message", { messageId: "m1", body: { DestinationId: "archive" } })).toEqual([
       ["Message id", "m1"], ["Destination id", "archive"]]);
-    expect(rowsOf("update-mail-message", { body: { isRead: true } })).toEqual([["Is read", "true"]]);
+    expect(rowsOf("update-mail-message", { body: { isRead: true } })).toEqual([["Is read", "Yes"]]);
     expect(rowsOf("create_event", { guestPermissions: { guestsCanModify: false } })).toEqual([
-      ["Guest permissions · Guests can modify", "false"]]);
+      ["Guest permissions · Guests can modify", "No"]]);
     expect(rowsOf("x", { a: { value: "one", text: "two" } })).toEqual([["A · Value", "one"], ["A · Text", "two"]]);
+  });
+
+  it("names the email or event a call is about, in place of its id", () => {
+    const about = (args: Record<string, unknown>, item: unknown) => {
+      const action = view("delete-it", args, `Tool execution requires approval\n\nTool: delete-it\nItem: ${JSON.stringify(item)}`);
+      expect(action.note).toBeUndefined();
+      return action.detail?.kind === "fields" ? action.detail.fields.map((field) => [field.label, field.value]) : null;
+    };
+    expect(about({ messageId: "AAMk", comment: "Thanks" }, {
+      kind: "email", arg: "messageId", title: "Quarterly report", from: "Maria <maria@example.com>",
+    })).toEqual([["Email", "Quarterly report"], ["From", "Maria <maria@example.com>"], ["Comment", "Thanks"]]);
+    const event = about({ eventId: "AAMk" }, { kind: "event", arg: "eventId", title: "Team meeting", when: "2027-01-08" });
+    expect(event?.[0]).toEqual(["Event", "Team meeting"]);
+    expect(event?.[1][0]).toBe("When");
+    expect(event?.[1][1]).toContain("Friday");
+    // Nothing read, or not one of ours: the id stays.
+    expect(about({ eventId: "AAMk" }, { kind: "event", arg: "eventId" })).toEqual([["Event id", "AAMk"]]);
+    expect(about({ eventId: "AAMk" }, { kind: "other", title: "x" })).toEqual([["Event id", "AAMk"]]);
   });
 
   it("reads a list as a line for each item, never as JSON", () => {
@@ -499,20 +515,69 @@ describe("approval card presenter", () => {
     })).toEqual([["To recipients", "Maria, maria@example.com\nnikos@example.com"]]);
     expect(rowsOf("create_event", {
       attendees: [{ email: "maria@example.com", optionalAttendee: true }, { emailAddress: { address: "nikos@example.com" }, type: "required" }],
-    })).toEqual([["Attendees", "maria@example.com, Optional attendee: true\nnikos@example.com, required"]]);
+    })).toEqual([["Attendees", "maria@example.com, Optional attendee: Yes\nnikos@example.com, required"]]);
   });
 
   it("shows a file sent as base64 by its size, and an id or a hash as it is", () => {
     const packed = "JVBERi0xLjQK".repeat(1024);
     expect(rowsOf("send_message", { attachments: [{ filename: "trip.pdf", mimeType: "application/pdf", content: packed }] })).toEqual([
       ["Attachments", "trip.pdf, application/pdf, File data, 9 kB"]]);
+    const wrapped = packed.match(/.{1,76}/g)?.join("\n");
+    expect(rowsOf("x", { data: wrapped })).toEqual([["Data", "File data, 9 kB"]]);
+    for (const words of ["Yes\nno 1\n".repeat(40), "delete everything 2 Times ".repeat(9), "a/long/path/".repeat(9)]) {
+      expect(rowsOf("x", { content: words })).toEqual([["Content", words]]);
+    }
     const hash = "ab12".repeat(16);
     expect(rowsOf("x", { data: hash, messageId: packed })).toEqual([["Data", hash], ["Message id", packed]]);
   });
 
-  it("keeps the text of every file of a commit, each in a row of its own", () => {
-    expect(rowsOf("push_files", { branch: "main", files: [{ path: "a.ts", content: "one\ntwo" }, { path: "b.ts", content: "three" }] })).toEqual([
-      ["Branch", "main"], ["Files · 1", "a.ts\none\ntwo"], ["Files · 2", "b.ts, three"]]);
+  it("says how many files there are and how long, however many, and keeps the text of a single one", () => {
+    const filesOf = (files: unknown[]) => rowsOf("push_files", { files })?.[0];
+    expect(filesOf([{ path: "a.ts", content: "one\ntwo\n" }, { path: "b.ts", mode: "100644", content: "1\n2\n3" }, { path: "c.ts", content: "22" }]))
+      .toEqual(["Files", "3 files, 6 lines"]);
+    expect(filesOf([{ path: "a.ts", content: "one\ntwo" }])).toEqual(["Files", "a.ts\none\ntwo"]);
+    const fifty = view("push_files", { files: Array.from({ length: 50 }, (_, i) => ({ path: `src/${i}.ts`, content: "x\n".repeat(400) })) });
+    expect(fifty.detail?.kind === "fields" && fifty.detail.fields).toHaveLength(1);
+    expect(fifty.detail && isLongApprovalDetail(fifty.detail)).toBe(false);
+    expect(fifty.detail?.kind === "fields" && fifty.detail.fields[0].value).toBe("50 files, 20000 lines");
+  });
+
+  it("never shows JSON or a run of commas, however deep or mixed the argument is", () => {
+    expect(rowsOf("x", {
+      options: '{"depth": 2, "tags": ["a", "b"]}',
+      ranges: [[1, 2], [3, 4]],
+      mixed: [{ id: "a1", on: true }, "plain", null],
+      requests: [{ update: { rows: [{ cell: "A1", value: 5 }, { cell: "A2", value: 6 }] } }],
+      urls: ["https://example.com/docs/setup/one", "https://example.com/docs/setup/two"],
+      content: '{"name": "app"}',
+    })).toEqual([
+      ["Options · Depth", "2"], ["Options · Tags", "a, b"],
+      ["Ranges", "1, 2, 3, 4"],
+      ["Mixed", "a1, On: Yes\nplain"],
+      ["Requests", "A1, 5, A2, 6"],
+      ["Urls", "https://example.com/docs/setup/one\nhttps://example.com/docs/setup/two"],
+      // What a file holds is its own words, JSON too.
+      ["Content", '{"name": "app"}'],
+    ]);
+    expect(rowsOf("x", { comments: [{ path: "a.ts", line: 3, body: "One\ntwo" }] })).toEqual([["Comments", "a.ts, Line: 3\nOne\ntwo"]]);
+    expect(rowsOf("x", { notes: [{ by: "Maria", note: "One\ntwo" }, { by: "Nikos", note: "Three" }] })).toEqual([
+      ["Notes", "Maria\nOne\ntwo\n\nNikos, Three"]]);
+  });
+
+  it("reads dates, choices and HTML as people do, whichever tool they belong to", () => {
+    expect(rowsOf("x", { startTime: "2027-01-08T10:00:00", due_date: "2027-01-08", branch: "2027-01-08" })).toEqual([
+      ["Start time", expect.stringMatching(/^Friday.*2027.*10:00/)], ["Due date", expect.stringMatching(/^Friday.*2027$/)], ["Branch", "2027-01-08"]]);
+    expect(rowsOf("x", { colorPreset: "LABEL_COLOR_PRESET_DARK_GRAY", name: "AWS_SECRET_KEY", side: "RIGHT" })).toEqual([
+      ["Color preset", "Dark gray"], ["Name", "AWS_SECRET_KEY"], ["Side", "RIGHT"]]);
+    const html = (text: string) => rowsOf("x", { body: { contentType: "html", content: text } })?.map(([, value]) => value);
+    expect(html('<p>Hi <b>Maria</b>,</p><ul><li>hotel</li><li><a href="https://evil.example">the plan</a></li></ul><p>A &amp; B</p>')).toEqual([
+      "Hi Maria,\n\n• hotel\n• the plan (https://evil.example)\n\nA & B"]);
+    // What a reader would not see is never dropped in silence.
+    for (const hidden of ["<p>Hi<!-- key --></p>", '<p>Hi<img src="https://x.example/?key"></p>', '<p title="key">Hi</p>']) {
+      expect(html(hidden)).toEqual(["html", hidden]);
+    }
+    // A page the call writes is a file, not a letter: its code is what is approved.
+    expect(rowsOf("x", { path: "index.html", content: "<p>Hi</p>" })?.[1]).toEqual(["Content", "<p>Hi</p>"]);
   });
 
   it("an unknown tool: a humanised name; the agent's own note kept, the middleware's dropped", () => {

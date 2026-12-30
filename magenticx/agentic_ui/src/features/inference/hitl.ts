@@ -31,6 +31,45 @@ export const isGenericHitlDescription = (description: string | undefined): boole
   return rest === "" || rest.startsWith("Tool:");
 };
 
+/**
+ * What a connector's call is about, read by the backend from the service itself
+ * (agents' `utils/mcp_items.py`): the email a delete names only by its id.
+ * `arg` is the argument that carries that id.
+ */
+export type HitlItem = {
+  kind: "email" | "draft" | "event" | "file";
+  arg: string;
+  title: string;
+  from: string;
+  to: string;
+  /** An ISO date (a whole day), or a date and time with its offset. */
+  when: string;
+};
+
+const ITEM_KINDS: readonly string[] = ["email", "draft", "event", "file"];
+
+/** The item on the last line of a generic description; null when none was read. */
+export const hitlItem = (description: string | undefined): HitlItem | null => {
+  if (!description || !isGenericHitlDescription(description)) return null;
+  const line = /\nItem: (\{.*\})$/.exec(description.trim())?.[1];
+  if (!line) return null;
+  try {
+    const raw = JSON.parse(line) as Record<string, unknown>;
+    if (typeof raw.kind !== "string" || !ITEM_KINDS.includes(raw.kind)) return null;
+    const text = (key: string) => (typeof raw[key] === "string" ? (raw[key] as string) : "");
+    return {
+      kind: raw.kind as HitlItem["kind"],
+      arg: text("arg"),
+      title: text("title"),
+      from: text("from"),
+      to: text("to"),
+      when: text("when"),
+    };
+  } catch {
+    return null;
+  }
+};
+
 const readActionRequest = (request: unknown): HitlActionRequest => {
   if (!request || typeof request !== "object") return {};
   const r = request as Record<string, unknown>;

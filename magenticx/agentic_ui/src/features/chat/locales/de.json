@@ -267,6 +267,17 @@
     "results_one": "{{count}} Ergebnis",
     "results_other": "{{count}} Ergebnisse",
     "taskId": "Aufgabe {{id}}",
+    "item": {
+      "email": "E-Mail",
+      "draft": "Entwurf",
+      "event": "Termin",
+      "file": "Datei",
+      "from": "Von",
+      "to": "An",
+      "received": "Empfangen",
+      "when": "Wann"
+    },
+    "empty": "Leer",
     "fileData": "Dateidaten, {{size}}",
     "textFile": "Textdatei",
     "write": "Schreiben",

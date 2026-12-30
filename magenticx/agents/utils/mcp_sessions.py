@@ -83,6 +83,7 @@ from schema.mcp_access import McpAccessBundle, McpServerAccess
 from harness.agui.previews import image_previews, image_source
 from utils.mcp_approvals import ApprovingSession, asks_for_approval, declare_protocol
 from utils.mcp_images import model_image_blocks
+from utils.mcp_items import ItemReader, item_reader
 from utils.mcp_hygiene import (
     MAX_TOOLS_PER_RUN,
     MAX_TOOLS_PER_SERVER,
@@ -501,7 +502,7 @@ def _with_readable_result(call: Callable[..., Awaitable[tuple[Any, Any]]]) -> Ca
     return wrapped
 
 
-def _bind(candidate: _Candidate, name: str, *, can_ask: bool = False) -> McpBoundTool:
+def _bind(candidate: _Candidate, name: str, *, can_ask: bool = False, reads: frozenset[str] = frozenset()) -> McpBoundTool:
     """The LangChain tool for one candidate, renamed and tagged.
 
     The adapter's call closes over the SERVED tool, so the session still calls
@@ -509,7 +510,8 @@ def _bind(candidate: _Candidate, name: str, *, can_ask: bool = False) -> McpBoun
     are kept as the tool's category, for display only: they are the server's
     own claims, so no approval mode relaxes on them (every MCP tool asks in
     "Ask before changes"). Everything else a server put in ``annotations`` /
-    ``_meta`` is left out of the metadata.
+    ``_meta`` is left out of the metadata. ``reads``: the server's reviewed
+    reading tools in this run, which tell the approval card what a call is about.
     """
     server = candidate.server
     definition = sanitized(candidate.served, name=name)
@@ -520,6 +522,9 @@ def _bind(candidate: _Candidate, name: str, *, can_ask: bool = False) -> McpBoun
     tool.name = name
     if getattr(tool, "coroutine", None) is not None:
         tool.coroutine = _with_readable_result(tool.coroutine)
+        # On the function, not in the metadata: that is plain data, copied into traces.
+        tool.coroutine.read_item = item_reader(
+            candidate.session, server_id=server.id, kind=server.kind, reads=reads, tool=candidate.served.name)
     metadata: dict[str, Any] = {
         META_KEY: f"{server.id}/{candidate.served.name}",
         META_SERVER: server.id,
@@ -544,6 +549,11 @@ def _bind(candidate: _Candidate, name: str, *, can_ask: bool = False) -> McpBoun
     )
 
 
+def item_reader_of(tool: Any) -> ItemReader | None:
+    """What reads the item a call of ``tool`` is about (``utils.mcp_items``), when there is one."""
+    return getattr(getattr(tool, "coroutine", None), "read_item", None)
+
+
 def is_guarded(tool: Any) -> bool:
     """Whether a run's MCP tool always asks first (a reviewed connector's send, share or delete)."""
     metadata = getattr(tool, "metadata", None)
@@ -564,8 +574,12 @@ def build_run_tools(opened: Sequence[tuple[_Server, _LiveSession, list[types.Too
                            server_id=server.id, server_kind=server.kind, limit=MAX_TOOLS_PER_RUN)
             continue
         candidates.extend(_Candidate(server=server, session=session, served=tool) for tool in accepted)
+    reads: dict[str, frozenset[str]] = {
+        server.id: frozenset(c.served.name for c in candidates if c.server is server and c.served.name in server.read_tools)
+        for server, _, _ in opened
+    }
     entries = [
-        _bind(candidate, name, can_ask=can_ask)
+        _bind(candidate, name, can_ask=can_ask, reads=reads[candidate.server.id])
         for candidate, name in zip(candidates, _model_names(candidates))
         if name is not None
     ]

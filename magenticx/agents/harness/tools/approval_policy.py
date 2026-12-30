@@ -60,6 +60,7 @@ did before — today's merged ``interrupt_on`` (``gates.resolve_interrupt_on``).
 """
 from __future__ import annotations
 
+import asyncio
 import json
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
@@ -68,7 +69,9 @@ from typing import Annotated, Any
 
 import redis.asyncio as aioredis
 from langchain.agents.middleware import AgentMiddleware, InterruptOnConfig
-from langchain.agents.middleware.types import AgentState, PrivateStateAttr
+from langchain.agents.middleware.types import AgentState, ExtendedModelResponse, PrivateStateAttr
+from langchain_core.messages import AIMessage
+from langgraph.types import Command
 from redis.exceptions import RedisError
 from typing_extensions import NotRequired
 
@@ -83,7 +86,8 @@ from harness.tools.builtins import (
     has_finished,
 )
 from utils import get_tool_cache_key
-from utils.mcp_sessions import META_RULE, RULE_GUARDED, RULE_READ
+from utils.mcp_items import ItemReader
+from utils.mcp_sessions import META_RULE, RULE_GUARDED, RULE_READ, item_reader_of
 
 logger = get_logger(__name__)
 
@@ -112,6 +116,9 @@ _CHANGES = frozenset({ToolCategory.CHANGE, ToolCategory.DESTRUCTIVE, ToolCategor
 
 #: The private state key the mode is pinned in for the step (see the module doc).
 SNAPSHOT_KEY = "approval_policy"
+
+#: The private state key of what the step's calls are about: ``{tool call id: item}`` (``utils.mcp_items``).
+ITEMS_KEY = "approval_items"
 
 #: Every decision a gated call accepts — what ``interrupt_on={name: True}`` gave.
 _ALL_DECISIONS = ["approve", "edit", "reject", "respond"]
@@ -215,6 +222,8 @@ class ApprovalPolicy:
     start: Snapshot
     #: A reviewed connector's tools by name → their rule (``read`` / ``guarded``).
     rules: Mapping[str, str] = field(default_factory=dict)
+    #: A connector's tools by name → what reads the item their call is about.
+    readers: Mapping[str, ItemReader] = field(default_factory=dict)
 
     def gate(self, name: str, snapshot: Snapshot) -> bool:
         """Whether "Ask first" is on for ``name``: the person's choice, else the author's."""
@@ -253,11 +262,16 @@ class ApprovalPolicy:
             return True, "gate"
         return False, "mode"
 
+    def snapshot_of(self, state: Any) -> Snapshot:
+        """The policy pinned in the step's state, else the one the run started with."""
+        pinned = state.get(SNAPSHOT_KEY) if isinstance(state, Mapping) else None
+        return Snapshot.from_state(pinned) or self.start
+
     def should_ask(self, request: Any) -> bool:
         """The ``when`` predicate the approval middleware calls for each tool call."""
         name = str(request.tool_call.get("name") or "")
         state = request.state if isinstance(request.state, Mapping) else {}
-        snapshot = Snapshot.from_state(state.get(SNAPSHOT_KEY)) or self.start
+        snapshot = self.snapshot_of(state)
         if name == MESSAGE_AGENT_TOOL_NAME and not _restarts_work(request.tool_call.get("args"), state):
             ask, why = False, "agent_message"
         else:
@@ -272,11 +286,25 @@ class ApprovalPolicy:
         )
         return ask
 
+    def describe(self, tool_call: Mapping[str, Any], state: Any, _runtime: Any) -> str:
+        """The request's text for a tool with a reader: the library's own opening, so
+        a client that knows no items shows what it always did, and the item (when it
+        was read) as JSON on a line of its own. The arguments are left out: they are
+        the model's, and nothing it writes may look like that line."""
+        text = f"Tool execution requires approval\n\nTool: {tool_call['name']}"
+        items = state.get(ITEMS_KEY) if isinstance(state, Mapping) else None
+        item = items.get(tool_call.get("id")) if isinstance(items, Mapping) else None
+        return f"{text}\nItem: {json.dumps(item, ensure_ascii=False)}" if item else text
+
     def interrupt_on(self, names: Sequence[str]) -> dict[str, InterruptOnConfig]:
         """What deepagents gets instead of a fixed map: every gateable tool, with
         :meth:`should_ask` as its ``when``. A UX tool gets no entry at all."""
         return {
-            name: InterruptOnConfig(allowed_decisions=list(_ALL_DECISIONS), when=self.should_ask)
+            name: InterruptOnConfig(
+                allowed_decisions=list(_ALL_DECISIONS),
+                when=self.should_ask,
+                **({"description": self.describe} if name in self.readers else {}),
+            )
             for name in dict.fromkeys(names)
             if self.categories.get(name) is not ToolCategory.UX
         }
@@ -301,6 +329,7 @@ def build_policy(
     key_of: dict[str, str] = {}
     categories: dict[str, ToolCategory] = {}
     rules: dict[str, str] = {}
+    readers: dict[str, ItemReader] = {}
     for tool in tools:
         name = getattr(tool, "name", None)
         if not isinstance(name, str) or not name:
@@ -310,6 +339,8 @@ def build_policy(
         metadata = getattr(tool, "metadata", None)
         if name not in BUILTIN_BY_NAME and isinstance(metadata, Mapping) and metadata.get(META_RULE):
             rules[name] = str(metadata[META_RULE])
+        if name not in BUILTIN_BY_NAME and (reader := item_reader_of(tool)) is not None:
+            readers[name] = reader
     for name in builtin_names:
         key_of.setdefault(name, name)
         categories.setdefault(name, category_of(name))
@@ -327,11 +358,13 @@ def build_policy(
         legacy_gated=frozenset(name for name, wanted in legacy_gated.items() if wanted),
         start=start,
         rules=rules,
+        readers=readers,
     )
 
 
 class _ApprovalState(AgentState):
     approval_policy: NotRequired[Annotated[dict[str, Any], PrivateStateAttr]]
+    approval_items: NotRequired[Annotated[dict[str, dict[str, str]], PrivateStateAttr]]
 
 
 #: One process-wide client, opened on the first read.
@@ -352,6 +385,10 @@ class ApprovalModeMiddleware(AgentMiddleware):
     switches mode or changes a gate); falls back to the snapshot the run
     started with. Writes the state only when the value changed. Fails open to
     the start snapshot: a Redis failure never stops a step.
+
+    After the call it reads what the connector calls that will ask are about
+    (``utils.mcp_items``). Here and not in the approval step, which runs again on
+    resume and cannot wait for a service.
     """
 
     state_schema = _ApprovalState
@@ -376,6 +413,28 @@ class ApprovalModeMiddleware(AgentMiddleware):
 
     async def abefore_model(self, state: Any, runtime: Any) -> dict[str, Any] | None:
         return self._pin(state, await self._live() or self._policy.start)
+
+    async def awrap_model_call(self, request: Any, handler: Callable[[Any], Any]) -> Any:
+        response = await handler(request)
+        items = await self._items(response, request.state)
+        if not items:
+            return response
+        return ExtendedModelResponse(model_response=response, command=Command(update={ITEMS_KEY: items}))
+
+    async def _items(self, response: Any, state: Any) -> dict[str, dict[str, str]]:
+        """``{tool call id: item}`` for the reply's calls that will ask and name something."""
+        if not self._policy.readers:
+            return {}
+        snapshot = self._policy.snapshot_of(state)
+        calls = [
+            call
+            for message in getattr(response, "result", None) or []
+            if isinstance(message, AIMessage)
+            for call in message.tool_calls
+            if call["name"] in self._policy.readers and self._policy.decide(call["name"], snapshot)[0]
+        ]
+        found = await asyncio.gather(*(self._policy.readers[call["name"]](call["args"]) for call in calls))
+        return {str(call["id"]): item for call, item in zip(calls, found) if item}
 
     def _pin(self, state: Any, snapshot: Snapshot) -> dict[str, Any] | None:
         current = state.get(SNAPSHOT_KEY) if isinstance(state, Mapping) else None
@@ -411,6 +470,7 @@ class ApprovalModeMiddleware(AgentMiddleware):
 
 
 __all__ = [
+    "ITEMS_KEY",
     "SNAPSHOT_KEY",
     "ApprovalMode",
     "ApprovalModeMiddleware",

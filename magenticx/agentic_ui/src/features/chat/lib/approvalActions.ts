@@ -26,12 +26,14 @@ import {
 
 import {
   hitlActionRequests,
+  hitlItem,
   isGenericHitlDescription,
   type HitlActionRequest,
+  type HitlItem,
 } from "@/features/inference/hitl";
 import { toolIconFor } from "@/shared/lib/consts";
 import { i18n } from "@/shared/lib/i18n";
-import { formatBytes } from "@/shared/lib/i18n/format";
+import { formatBytes, formatDate, formatDateTime } from "@/shared/lib/i18n/format";
 import type { HitlActionDecision } from "@/shared/lib/types";
 
 import type { McpToolOrigin, McpToolOriginOf } from "./mcpToolDirectory";
@@ -72,6 +74,9 @@ import {
 
 export type ApprovalTone = "neutral" | "info" | "warning" | "danger";
 
+/** One argument of a call: its name and its value, as plain text. */
+export type ApprovalField = { label: string; value: string; mono?: boolean };
+
 export type ApprovalDetail =
   /** A file's content, highlighted, with line numbers. */
   | { kind: "code"; code: string; language: string }
@@ -84,7 +89,7 @@ export type ApprovalDetail =
   /** The pages a call reads. */
   | { kind: "urls"; urls: string[] }
   /** Any other call's arguments, label by value. */
-  | { kind: "fields"; fields: { label: string; value: string; mono?: boolean }[] };
+  | { kind: "fields"; fields: ApprovalField[] };
 
 export type ApprovalAction = {
   /** The tool's name as the agent called it. */
@@ -151,27 +156,24 @@ const LANGUAGE_NAMES: Record<string, string> = {
 const languageName = (language: string): string =>
   LANGUAGE_NAMES[language] ?? (language === "text" ? i18n.t("chat:approvalAction.textFile") : humaniseName(language));
 
-/**
- * One argument as a short line of text: strings as written, a list of plain
- * values as comma text ("ops, security"), any other list as JSON.
- */
-const fieldValue = (value: unknown): { value: string; mono: boolean } | null => {
-  if (value === undefined || value === null) return null;
-  if (typeof value === "string") return value.trim() ? { value, mono: false } : null;
-  if (typeof value === "number" || typeof value === "boolean") return { value: String(value), mono: true };
-  if (Array.isArray(value) && value.length === 0) return null;
-  if (Array.isArray(value) && value.every((item) => ["string", "number", "boolean"].includes(typeof item))) {
-    return { value: value.map(String).join(", "), mono: false };
-  }
-  if (typeof value === "object" && !Array.isArray(value) && Object.keys(value).length === 0) return null;
-  try {
-    return { value: JSON.stringify(value), mono: true };
-  } catch {
-    return { value: String(value), mono: true };
-  }
+type ArgRow = {
+  path: string[];
+  value: string;
+  mono: boolean;
+  /** Says nothing without its name: a number, a yes. */
+  named?: boolean;
+  /** Written by someone, as opposed to put together here from parts. */
+  text?: boolean;
 };
 
-type ArgRow = { path: string[]; value: string; mono: boolean };
+/** One plain value: a text as written, yes or no for a switch. Null when it is empty. */
+const plainValue = (value: unknown): Omit<ArgRow, "path"> | null => {
+  if (typeof value === "string") return value.trim() ? { value, mono: false, text: true } : null;
+  if (typeof value === "boolean") {
+    return { value: i18n.t(value ? "chat:approvalSummary.yes" : "chat:approvalSummary.no"), mono: false, named: true };
+  }
+  return typeof value === "number" ? { value: String(value), mono: true, named: true } : null;
+};
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -180,58 +182,202 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 const ENVELOPE = /^(body|message)$/i;
 /** The names that only say "the value": `{ emailAddress: { address } }` under "To" is just "To". */
 const PLAIN_VALUE = /^(address|email|emailAddress|value|text|content|date|dateTime)$/i;
-const ENCODED_NAME = /^(content|contentBytes|data|bytes|base64|blob)$/i;
+const ENCODED_NAME = /^(content|contentBytes|data|bytes|blob)$|base64/i;
 const ENCODED = /^[A-Za-z0-9+/_-]{64,}={0,2}$/;
-/** Past this, or over several lines, a value inside a list is read on its own, not on its item's line. */
+/** Past this, or over several lines, a value is a text of its own, not one of its item's facts. */
 const LONG_ITEM_CHARS = 160;
 
-/** The size of a file sent as base64, or null for anything a person can read. */
+/**
+ * The size of a file sent as base64, or null for anything a person can read.
+ * Strict, because what it matches is not shown: one unbroken run or lines of
+ * one length, with capitals, small letters and digits. A text of plain words is
+ * never taken for one.
+ */
 const encodedBytes = (name: string | undefined, value: unknown): number | null => {
   if (typeof value !== "string" || !name || !ENCODED_NAME.test(name)) return null;
-  const packed = value.replace(/\s+/g, "");
-  return ENCODED.test(packed) && !/^[0-9a-f]+$/i.test(packed) ? Math.floor((packed.replace(/=+$/, "").length * 3) / 4) : null;
+  const lines = value.trim().split(/\r?\n/);
+  if (lines.slice(0, -1).some((line) => line.length < 60 || line.length !== lines[0].length)) return null;
+  const packed = lines.join("");
+  if (!ENCODED.test(packed) || ![/[A-Z]/, /[a-z]/, /[0-9]/].every((kind) => kind.test(packed))) return null;
+  return /^[0-9a-f]+$/i.test(packed) ? null : Math.floor((packed.replace(/=+$/, "").length * 3) / 4);
 };
 
-/** One item of a list on one line: its texts as they are, anything else with its name ("maria@example.com, Optional: true"). */
-const itemLine = (rows: ArgRow[]): string =>
-  rows.map((row) => (row.mono && row.path.length ? `${humaniseName(row.path[row.path.length - 1])}: ${row.value}` : row.value)).join(", ");
+/** A date, or a date with a time, as services write them. */
+const MOMENT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?$/;
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+const DAY_NAME = /date|day|since|until|start|end|due|when|time/i;
+
+/** "Friday, 8 January 2027 at 10:00"; a whole day has no time. The weekday is how people know a meeting. */
+const readableMoment = (when: string): string => {
+  const wholeDay = DAY.test(when);
+  const date = new Date(wholeDay ? `${when}T00:00` : when);
+  if (Number.isNaN(date.getTime())) return "";
+  return wholeDay ? formatDate(date, { dateStyle: "full" }) : formatDateTime(date, { dateStyle: "full", timeStyle: "short" });
+};
+
+/** A choice from a service's list without the name it repeats: colorPreset `LABEL_COLOR_PRESET_DARK_GRAY` is "Dark gray". */
+const readableChoice = (name: string, value: string): string | null => {
+  if (!/^[A-Z][A-Z0-9]*(_[A-Z0-9]+)+$/.test(value)) return null;
+  const repeated = `_${humaniseName(name).toUpperCase().replace(/ /g, "_")}_`;
+  const at = `_${value}`.indexOf(repeated);
+  return at < 0 ? null : humaniseName(value.slice(at + repeated.length - 1)) || null;
+};
+
+const HTML_TAG = /<(\/?)([a-z][a-z0-9]*)((?:\s+[a-z-]+(?:=(?:"[^"<>]*"|'[^'<>]*'))?)*)\s*\/?>/gi;
+const HTML_INLINE = /^(b|strong|i|em|u|s|span|font|small|a)$/;
+const HTML_BLOCK = /^(html|body|div|br|hr|p|h[1-6]|ul|ol|li|blockquote|pre|table|thead|tbody|tr|td|th)$/;
+const HTML_ENTITIES: Record<string, string> = { nbsp: " ", lt: "<", gt: ">", quot: '"', apos: "'", amp: "&" };
 
 /**
- * A list of objects: a line for each item. An item with a long text in it (the
- * files of a commit) gets a row of its own, since that text is what is approved.
+ * A text written as HTML the way its reader sees it, with the address of every
+ * link beside it. Null when it holds anything a reader would not see (a comment,
+ * a picture, a script, an unknown attribute): that is shown as it was written,
+ * so nothing is approved unseen.
  */
-const listRows = (path: string[], items: Record<string, unknown>[]): ArgRow[] => {
-  const parsed = items.map((item) => argRows([], item));
-  const long = (row: ArgRow) => row.value.length > LONG_ITEM_CHARS || row.value.includes("\n");
-  if (!parsed.some((rows) => rows.some(long))) {
-    const separator = parsed.every((rows) => rows.length === 1) ? ", " : "\n";
-    return [{ path, value: parsed.map(itemLine).join(separator), mono: false }];
+const readableHtml = (html: string): string | null => {
+  let text = "";
+  let end = 0;
+  const links: { href: string; from: number }[] = [];
+  const source = html.replace(/\s+/g, " ");
+  for (const match of source.matchAll(HTML_TAG)) {
+    const [tag, close, rawName, attributes] = match;
+    const name = rawName.toLowerCase();
+    if (!HTML_INLINE.test(name) && !HTML_BLOCK.test(name)) return null;
+    if (/url\(/i.test(attributes) || attributes.replace(/\s+(href|style|class|target|rel|dir|lang)=("[^"]*"|'[^']*')/gi, "").trim()) {
+      return null;
+    }
+    text += source.slice(end, match.index);
+    end = match.index + tag.length;
+    if (name === "a" && !close) {
+      links.push({ href: /href=["']([^"']*)["']/i.exec(attributes)?.[1] ?? "", from: text.length });
+    } else if (name === "a") {
+      const link = links.pop();
+      if (link?.href && link.href.replace(/^mailto:/i, "") !== text.slice(link.from).trim()) text += ` (${link.href})`;
+    } else if (name === "li") text += close ? "" : "\n• ";
+    else if (/^(td|th)$/.test(name)) text += " ";
+    else if (HTML_BLOCK.test(name)) text += /^(p|h[1-6])$/.test(name) && close ? "\n\n" : "\n";
   }
-  return parsed.map((rows, index) => ({
-    path: [...path, String(index + 1)],
-    value: [itemLine(rows.filter((row) => !long(row))), ...rows.filter(long).map((row) => row.value)].filter(Boolean).join("\n"),
-    mono: true,
-  }));
+  text += source.slice(end);
+  if (text.includes("<")) return null;
+  return text
+    .replace(/&(?:#(\d{1,6})|([a-z]+));/gi, (entity, code: string | undefined, named: string | undefined) =>
+      code ? String.fromCodePoint(Math.min(Number(code), 0x10ffff)) : (HTML_ENTITIES[(named ?? "").toLowerCase()] ?? entity),
+    )
+    .replace(/ *\n */g, "\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
 };
+
+/** One item of a list on one line: its texts as they are, anything else with its name ("maria@example.com, Optional: Yes"). */
+const itemLine = (rows: ArgRow[]): string =>
+  rows
+    .map((row) => {
+      const name = row.path[row.path.length - 1];
+      const value = row.value.replace(/\n+/g, ", ");
+      return row.named && name && !PLAIN_VALUE.test(name) ? `${humaniseName(name)}: ${value}` : value;
+    })
+    .filter(Boolean)
+    .join(", ");
+
+const FILE_NAME = /^(path|file_?path|file_?name)$/i;
+/** What fits beside its label on one line. */
+const ONE_LINE_CHARS = 60;
+
+/**
+ * A list as one value, never as a run of commas or JSON. What fits on a line is
+ * one line, else each item has its own. Several files are how many they are and
+ * how long, so a commit of fifty reads as calmly as one of two; any other item
+ * that carries a text of its own is that text under its facts.
+ */
+const listValue = (items: unknown[]): string => {
+  const parsed = items.map((item) => argRows([], item));
+  const long = (row: ArgRow) => Boolean(row.text) && (row.value.length > LONG_ITEM_CHARS || row.value.includes("\n"));
+  const texts = parsed.flat().filter(long);
+  if (!texts.length) {
+    const lines = parsed.map(itemLine).filter(Boolean);
+    const simple = parsed.every((rows) => rows.length <= 1) && lines.join(", ").length <= ONE_LINE_CHARS;
+    return lines.join(simple ? ", " : "\n");
+  }
+  const names = parsed.map((rows) => rows.find((row) => FILE_NAME.test(row.path[row.path.length - 1] ?? "")));
+  if (parsed.length > 1 && names.every(Boolean)) {
+    // The name that holds the text in one file holds it in all, also where it is short.
+    const at = (row: ArgRow) => row.path.join(".");
+    const contents = new Set(texts.map(at));
+    const lines = parsed.flat().filter((row) => contents.has(at(row))).reduce((total, row) => total + lineCount(row.value), 0);
+    return [
+      i18n.t("chat:approvalAction.files", { count: parsed.length }),
+      i18n.t("chat:approvalAction.lines", { count: lines }),
+    ].join(", ");
+  }
+  return parsed
+    .map((rows) => [itemLine(rows.filter((row) => !long(row))), ...rows.filter(long).map((row) => row.value)].filter(Boolean).join("\n"))
+    .join("\n\n");
+};
+
+/** The names of a text that is itself what is written (a file, a query): JSON there is the content, not packing. */
+const WRITTEN_NAME = /content|text|body|code|script|query|data|message/i;
+
+/** The object or list inside an argument that a model sent as a JSON string, or null. */
+const packedJson = (name: string, value: string): object | null => {
+  if (WRITTEN_NAME.test(name) || !/^\s*[[{]/.test(value)) return null;
+  try {
+    const parsed: unknown = JSON.parse(value);
+    return typeof parsed === "object" ? parsed : null;
+  } catch {
+    return null;
+  }
+};
+
+/** `{ dateTime, timeZone }`, one moment written in two parts. */
+const zonedMoment = (value: Record<string, unknown>): string | null => {
+  const { dateTime, timeZone, ...others } = value;
+  if (typeof dateTime !== "string" || !MOMENT.test(dateTime) || Object.keys(others).length) return null;
+  const moment = readableMoment(dateTime);
+  if (!moment) return null;
+  return typeof timeZone === "string" && timeZone ? `${moment} (${timeZone})` : moment;
+};
+
+/** `{ contentType, content }`, one text and how it is written. */
+const typedText = (value: Record<string, unknown>): string | null => {
+  const { contentType, content, ...others } = value;
+  if (typeof contentType !== "string" || typeof content !== "string" || !content.trim() || Object.keys(others).length) return null;
+  if (/^text$/i.test(contentType)) return content;
+  return /^html$/i.test(contentType) ? readableHtml(content) : null;
+};
+
+/** A single text as its reader would write it: a moment, a choice, a text kept as HTML. */
+const readableText = (name: string, value: string): string =>
+  (MOMENT.test(value) || (DAY.test(value) && DAY_NAME.test(name)) ? readableMoment(value) : "") ||
+  readableChoice(name, value) ||
+  (/html/i.test(name) ? readableHtml(value) : null) ||
+  value;
 
 /**
  * An argument as rows, one for each value inside it: an email arrives as one
  * nested object, and its subject, text and recipients are what is decided on.
- * Nothing inside is left out: an empty value there can mean "clear this", so it
- * is shown as written, and a file sent as base64 by its size.
+ * The same rules for every tool of every service; none is known here by name.
+ * An empty value inside can mean "clear this", so it is said, and a file
+ * sent as base64 is its size.
  */
 const argRows = (path: string[], value: unknown): ArgRow[] => {
+  const name = path[path.length - 1] ?? "";
   if (isRecord(value) && Object.keys(value).length) {
-    return Object.entries(value).flatMap(([key, item]) => argRows([...path, key], item));
+    const whole = zonedMoment(value) ?? typedText(value);
+    if (whole) return [{ path, value: whole, mono: false, text: true }];
+    return Object.entries(value)
+      .filter(([key]) => key !== "@odata.type")
+      .flatMap(([key, item]) => argRows([...path, key], item));
   }
-  if (Array.isArray(value) && value.length && value.every(isRecord)) return listRows(path, value);
-  const bytes = encodedBytes(path[path.length - 1], value);
+  if (Array.isArray(value) && value.length) return [{ path, value: listValue(value), mono: false }];
+  const packed = typeof value === "string" ? packedJson(name, value) : null;
+  if (packed) return argRows(path, packed);
+  const bytes = encodedBytes(name, value);
   if (bytes !== null) {
     return [{ path, value: i18n.t("chat:approvalAction.fileData", { size: formatBytes(bytes) }), mono: false }];
   }
-  const field = fieldValue(value);
+  const field = plainValue(typeof value === "string" ? readableText(name, value) : value);
   if (field) return [{ path, ...field }];
-  return path.length > 1 ? [{ path, value: JSON.stringify(value) ?? "", mono: true }] : [];
+  return path.length > 1 ? [{ path, value: i18n.t("chat:approvalAction.empty"), mono: false, named: true }] : [];
 };
 
 /** Where a value is, without the names that say nothing: "Subject", "To recipients", "Start · Time zone". */
@@ -250,13 +396,29 @@ const argsDetail = (args: unknown): ApprovalDetail | undefined => {
   }
   const rows = Object.entries(a).flatMap(([key, value]) => argRows([key], value));
   const labels = rows.map((row) => rowLabel(row.path));
-  const fields = rows.map(({ path, value, mono }, index) => ({
+  const fields = rows.map(({ path, value, mono }, index): ApprovalField => {
     // Two rows with one short name say the whole way to each.
-    label: labels.indexOf(labels[index]) === labels.lastIndexOf(labels[index]) ? labels[index] : path.map(humaniseName).join(" · "),
-    value,
-    mono,
-  }));
+    const label = labels.indexOf(labels[index]) === labels.lastIndexOf(labels[index]) ? labels[index] : path.map(humaniseName).join(" · ");
+    return { label, value, mono };
+  });
   return fields.length ? { kind: "fields", fields } : undefined;
+};
+
+/** The call's fields with what it is about first, in place of the id that says nothing. */
+const withItem = (item: HitlItem, args: unknown): ApprovalDetail | undefined => {
+  const label = (key: HitlItem["kind"] | "from" | "to" | "when" | "received") => i18n.t(`chat:approvalAction.item.${key}`);
+  const facts = [
+    { label: label(item.kind), value: item.title },
+    { label: label("from"), value: item.from },
+    { label: label("to"), value: item.to },
+    { label: label(item.kind === "event" ? "when" : "received"), value: item.when ? readableMoment(item.when) : "" },
+  ].filter((fact) => fact.value);
+  if (!facts.length) return undefined;
+  const rest = argsDetail(Object.fromEntries(Object.entries(asToolArgs(args) ?? {}).filter(([key]) => key !== item.arg)));
+  const fields = rest?.kind === "fields" ? rest.fields : [];
+  // A value the call itself sets under the same name is the one being approved.
+  const kept = facts.filter((fact) => !fields.some((field) => field.label === fact.label));
+  return { kind: "fields", fields: [...kept, ...fields] };
 };
 
 const markdown = (text: string): ApprovalDetail | undefined =>
@@ -621,6 +783,9 @@ export const presentApprovalAction = (request: HitlActionRequest, originOf?: Mcp
       detail: argsDetail(request.args),
     };
   }
+  const item = hitlItem(description);
+  const named = item ? withItem(item, request.args) : undefined;
+  if (named) presented = { ...presented, detail: named };
   // A subject the call left empty says nothing: the verb stands alone.
   if (presented.subject && !presented.subject.text.trim()) presented = { ...presented, subject: undefined };
   return { tool, ...presented, ...(note ? { note } : {}) };
@@ -682,6 +847,7 @@ export const hasApprovalPanel = (action: ApprovalAction): boolean => Boolean(act
 // are enough to recognise what is being approved. A command never is.
 const LONG_LINES = 10;
 const LONG_CHARS = 420;
+const LONG_FIELD_LINES = 14;
 
 /** Whether a detail starts cut behind "Show all". */
 export const isLongApprovalDetail = (detail: ApprovalDetail): boolean => {
@@ -691,7 +857,10 @@ export const isLongApprovalDetail = (detail: ApprovalDetail): boolean => {
     case "markdown":
       return detail.text.length > LONG_CHARS || lineCount(detail.text) > LONG_LINES;
     case "fields":
-      return detail.fields.reduce((total, field) => total + field.value.length, 0) > LONG_CHARS;
+      return (
+        detail.fields.reduce((total, field) => total + field.value.length, 0) > LONG_CHARS ||
+        detail.fields.reduce((total, field) => total + lineCount(field.value), 0) > LONG_FIELD_LINES
+      );
     default:
       return false;
   }

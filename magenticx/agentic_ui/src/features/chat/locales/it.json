@@ -270,6 +270,17 @@
     "results_many": "{{count}} risultati",
     "results_other": "{{count}} risultati",
     "taskId": "attività {{id}}",
+    "item": {
+      "email": "Email",
+      "draft": "Bozza",
+      "event": "Evento",
+      "file": "File",
+      "from": "Da",
+      "to": "A",
+      "received": "Ricevuta",
+      "when": "Quando"
+    },
+    "empty": "Vuoto",
     "fileData": "Dati del file, {{size}}",
     "textFile": "File di testo",
     "write": "Scrivi",

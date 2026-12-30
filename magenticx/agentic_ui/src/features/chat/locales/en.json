@@ -267,6 +267,17 @@
     "results_one": "{{count}} result",
     "results_other": "{{count}} results",
     "taskId": "task {{id}}",
+    "item": {
+      "email": "Email",
+      "draft": "Draft",
+      "event": "Event",
+      "file": "File",
+      "from": "From",
+      "to": "To",
+      "received": "Received",
+      "when": "When"
+    },
+    "empty": "Empty",
     "fileData": "File data, {{size}}",
     "textFile": "Text file",
     "write": "Write",

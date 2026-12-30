@@ -116,6 +116,7 @@ magenticx/agents/
 ├── utils/                      endpoint logic and shared helpers
 │   ├── agents.py               discovery, AGENT_REGISTRY, per-user agent cache, trial definitions
 │   ├── mcp_sessions.py         open_mcp_sessions: one session per server of a run's bundle; the warm pool; _LiveSession
+│   ├── mcp_items.py            what a connector's call is about, read for the approval card (§11)
 │   ├── mcp_approvals.py        a server's own approval question (Google's) put to the user (§11)
 │   ├── mcp_access.py · mcp_hygiene.py · mcp_images.py · mcp_tools.py   the bundle · tool-list rules · image results · tool keys
 │   ├── canvas_turn.py · documents.py · document_*.py · file_branch.py · conversation_files.py · conversation_sources.py

@@ -267,6 +267,17 @@
     "results_one": "{{count}} αποτέλεσμα",
     "results_other": "{{count}} αποτελέσματα",
     "taskId": "εργασία {{id}}",
+    "item": {
+      "email": "Email",
+      "draft": "Πρόχειρο",
+      "event": "Συμβάν",
+      "file": "Αρχείο",
+      "from": "Από",
+      "to": "Προς",
+      "received": "Λήψη",
+      "when": "Πότε"
+    },
+    "empty": "Κενό",
     "fileData": "Δεδομένα αρχείου, {{size}}",
     "textFile": "Αρχείο κειμένου",
     "write": "Εγγραφή",
