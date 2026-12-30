@@ -15,6 +15,7 @@ import { ChevronDown } from "lucide-react";
 import type { ThemedToken } from "shiki";
 
 import {
+  fieldName,
   hasApprovalPanel,
   isLongApprovalDetail,
   looksLikeMarkdown,
@@ -196,9 +197,13 @@ function DetailBody({ detail }: { detail: ApprovalDetail }) {
       return (
         <Clipped long={long} label={t("approval.showAll")}>
           <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 px-4 py-3 text-[12.5px]">
-            {detail.fields.map((field) => (
-              <div key={field.label} className="contents">
-                <dt className="text-muted-foreground">{field.label}</dt>
+            {detail.fields.map((field, index) => (
+              <div key={fieldName(field)} className="contents">
+                {/* The name of an object is said once, above its values. */}
+                {field.group && field.group !== detail.fields[index - 1]?.group ? (
+                  <dt className="col-span-2 pt-1 text-foreground/80">{field.group}</dt>
+                ) : null}
+                <dt className={cn("text-muted-foreground", field.group && "pl-3")}>{field.label}</dt>
                 <dd className={cn(WRAP, "text-foreground", field.mono && "font-mono text-[12px]")}>
                   {/* A body the model wrote in Markdown reads rendered, not with its `**` markers. */}
                   {!field.mono && looksLikeMarkdown(field.value) ? (

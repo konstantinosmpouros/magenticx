@@ -74,8 +74,14 @@ import {
 
 export type ApprovalTone = "neutral" | "info" | "warning" | "danger";
 
-/** One argument of a call: its name and its value, as plain text. */
-export type ApprovalField = { label: string; value: string; mono?: boolean };
+/**
+ * One argument of a call: its name and its value, as plain text. The values of
+ * one object, or of one item of a list, carry its name as `group`.
+ */
+export type ApprovalField = { label: string; value: string; mono?: boolean; group?: string };
+
+/** A field's whole name on one line: "Criteria · From". */
+export const fieldName = (field: ApprovalField): string => (field.group ? `${field.group} · ${field.label}` : field.label);
 
 export type ApprovalDetail =
   /** A file's content, highlighted, with line numbers. */
@@ -164,6 +170,8 @@ type ArgRow = {
   named?: boolean;
   /** Written by someone, as opposed to put together here from parts. */
   text?: boolean;
+  /** The item of a list it belongs to: "Attendees 2". */
+  item?: string;
 };
 
 /** One plain value: a text as written, yes or no for a switch. Null when it is empty. */
@@ -280,6 +288,8 @@ const itemLine = (rows: ArgRow[]): string =>
     .join(", ");
 
 const FILE_NAME = /^(path|file_?path|file_?name)$/i;
+/** Past this many facts, an item of a list is read as named values, not as one line. */
+const ITEM_FACTS = 3;
 /** What fits beside its label on one line. */
 const ONE_LINE_CHARS = 60;
 
@@ -368,7 +378,13 @@ const argRows = (path: string[], value: unknown): ArgRow[] => {
       .filter(([key]) => key !== "@odata.type")
       .flatMap(([key, item]) => argRows([...path, key], item));
   }
-  if (Array.isArray(value) && value.length) return [{ path, value: listValue(value), mono: false }];
+  if (Array.isArray(value) && value.length) {
+    const items = value.map((item) => argRows([], item));
+    if (path.length && value.every(isRecord) && items.some((rows) => rows.length > ITEM_FACTS)) {
+      return items.flatMap((rows, index) => rows.map((row) => ({ ...row, item: `${rowLabel(path)} ${index + 1}` })));
+    }
+    return [{ path, value: listValue(value), mono: false }];
+  }
   const packed = typeof value === "string" ? packedJson(name, value) : null;
   if (packed) return argRows(path, packed);
   const bytes = encodedBytes(name, value);
@@ -380,23 +396,43 @@ const argRows = (path: string[], value: unknown): ArgRow[] => {
   return path.length > 1 ? [{ path, value: i18n.t("chat:approvalAction.empty"), mono: false, named: true }] : [];
 };
 
-/** Where a value is, without the names that say nothing: "Subject", "To recipients", "Start · Time zone". */
-const rowLabel = (path: string[]): string => {
+/** The way to a value without its envelope: "Body", then "Subject", is just "Subject". */
+const wayTo = (path: string[]): string[] => {
   let names = path;
   while (names.length > 1 && ENVELOPE.test(names[0])) names = names.slice(1);
+  return names;
+};
+
+/** Where a value is, without the names that say nothing: "Subject", "To recipients". */
+const rowLabel = (path: string[]): string => {
+  let names = wayTo(path);
   while (names.length > 1 && PLAIN_VALUE.test(names[names.length - 1])) names = names.slice(0, -1);
   return names.map(humaniseName).join(" · ");
 };
 
-/** Every non-empty argument as a field, in the order the model gave them. */
+/** Where a value is inside its group, its own name always kept: "Address", "Lat lng · Latitude". */
+const innerLabel = (names: string[]): string =>
+  names.filter((name, index) => index === names.length - 1 || !PLAIN_VALUE.test(name)).map(humaniseName).join(" · ");
+
+/**
+ * Every non-empty argument as a field, in the order the model gave them. An
+ * object with several values is a group: its name is said once, for all of them.
+ */
 const argsDetail = (args: unknown): ApprovalDetail | undefined => {
   const a = asToolArgs(args);
   if (!a) {
     return typeof args === "string" && args.trim() ? { kind: "markdown", text: args.trim() } : undefined;
   }
   const rows = Object.entries(a).flatMap(([key, value]) => argRows([key], value));
+  const inside = (row: ArgRow) => (row.item === undefined && wayTo(row.path).length > 1 ? wayTo(row.path)[0] : null);
   const labels = rows.map((row) => rowLabel(row.path));
-  const fields = rows.map(({ path, value, mono }, index): ApprovalField => {
+  const fields = rows.map((row, index): ApprovalField => {
+    const { path, value, mono } = row;
+    if (row.item !== undefined) return { group: row.item, label: innerLabel(path), value, mono };
+    const name = inside(row);
+    if (name !== null && rows.filter((other) => inside(other) === name).length > 1) {
+      return { group: humaniseName(name), label: innerLabel(wayTo(path).slice(1)), value, mono };
+    }
     // Two rows with one short name say the whole way to each.
     const label = labels.indexOf(labels[index]) === labels.lastIndexOf(labels[index]) ? labels[index] : path.map(humaniseName).join(" · ");
     return { label, value, mono };

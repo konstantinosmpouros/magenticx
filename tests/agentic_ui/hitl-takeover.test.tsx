@@ -14,6 +14,7 @@ import {
 import {
   approvalSentence,
   hasApprovalPanel,
+  fieldName,
   isLongApprovalDetail,
   presentApprovalAction,
   presentApprovalActions,
@@ -467,7 +468,7 @@ describe("approval card presenter", () => {
 
   const rowsOf = (name: string, args: Record<string, unknown>) => {
     const detail = view(name, args).detail;
-    return detail?.kind === "fields" ? detail.fields.map((field) => [field.label, field.value]) : null;
+    return detail?.kind === "fields" ? detail.fields.map((field) => [fieldName(field), field.value]) : null;
   };
 
   it("names a nested value by where it is, without the names that say nothing", () => {
@@ -546,6 +547,24 @@ describe("approval card presenter", () => {
     expect(fifty.detail?.kind === "fields" && fifty.detail.fields).toHaveLength(1);
     expect(fifty.detail && isLongApprovalDetail(fifty.detail)).toBe(false);
     expect(fifty.detail?.kind === "fields" && fifty.detail.fields[0].value).toBe("50 files, 20000 lines");
+  });
+
+  it("says the name of an object, or of a list's item, once for all its values", () => {
+    const fieldsOf = (args: Record<string, unknown>) => {
+      const detail = view("x", args).detail;
+      return detail?.kind === "fields" ? detail.fields.map(({ group, label, value }) => [group, label, value]) : null;
+    };
+    expect(fieldsOf({ body: { subject: "Hi" }, criteria: { from: "news@example.com", hasAttachment: false }, action: { archive: true } })).toEqual([
+      [undefined, "Subject", "Hi"],
+      ["Criteria", "From", "news@example.com"], ["Criteria", "Has attachment", "No"],
+      [undefined, "Action · Archive", "Yes"],
+    ]);
+    expect(fieldsOf({ origin: { address: "Athens", latLng: { latitude: 1, longitude: 2 } } })).toEqual([
+      ["Origin", "Address", "Athens"], ["Origin", "Lat lng · Latitude", "1"], ["Origin", "Lat lng · Longitude", "2"]]);
+    // An item with more than a line can say; the short ones stay a line each.
+    expect(fieldsOf({ attendees: [{ email: "maria@example.com", name: "Maria", optional: true, guests: 2 }, { email: "nikos@example.com" }] })).toEqual([
+      ["Attendees 1", "Email", "maria@example.com"], ["Attendees 1", "Name", "Maria"], ["Attendees 1", "Optional", "Yes"], ["Attendees 1", "Guests", "2"],
+      ["Attendees 2", "Email", "nikos@example.com"]]);
   });
 
   it("never shows JSON or a run of commas, however deep or mixed the argument is", () => {
