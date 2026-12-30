@@ -790,6 +790,7 @@ Both streams are Server-Sent Events, followed through `shared/lib/api/reconnecti
 | `{"type":"run_started","run":RunOut,"from_queue"?:bool}` | Sent for every run, this screen's own included. Once a start of its own on its way is answered, the screen looks for the answer's row: when it is missing, the conversation is read again (`useScreenSync`), which brings the messages and the active run to follow. `from_queue: true` (UI-side extension, optional) marks a run started from the queue; it does not clear the queue display — the `queue` frame published just before it says what is left |
 | `{"type":"queue","queued_messages":[…]}` | Replaces the composer's queued messages with this list (oldest first, `[]` when empty) |
 | `{"type":"conversation","conversation":ConversationSummary,"waiting":bool\|null}`, `{"type":"conversation_removed","conversation_id"}` | The person's list, for any of their conversations: `useLiveSidebar` places the row, or takes it out. With no conversation open they come from `connectSidebarChannel` ([inference-streaming](../flows/inference-streaming.md#the-list-is-live-too)) |
+| `{"type":"conversation_groups","groups":[ConversationGroupOut…]}` | The person's own groups in the sidebar, all of them: replaces the ones held |
 
 Frames sent while the stream was down are not replayed, so every (re)connect re-reads `GET …/tasks` (throttled to one read per 2 s) and the open conversation (`useScreenSync`, one read per 3 s; also when the tab comes back into view).
 

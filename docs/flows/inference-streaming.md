@@ -693,12 +693,13 @@ The merge (`mergeStoredConversation`) keeps optimistic messages, rows that are n
 
 ### The list is live too
 
-A conversation that is not open has no channel on this screen, yet its row must go up and spin the moment it starts working on the phone. So each person has a stream of their own, `user:{id}:rows` (same class, caps and expiry as the channel), with two frames:
+A conversation that is not open has no channel on this screen, yet its row must go up and spin the moment it starts working on the phone. So each person has a stream of their own, `user:{id}:rows` (same class, caps and expiry as the channel), with three frames:
 
 | Frame | When |
 | --- | --- |
 | `{"type": "conversation", "conversation": ConversationSummary, "waiting": bool \| null}`: the row as it now is (`null`: the change does not say whether the answer waits, so a screen keeps what it knows) | An answer begins (`publish_run_started`, whoever started it), waits for an approval (`waiting: true`), goes on or ends; a rename (also a written title), pin, archive, unread or read mark, "Save chat", a fork, a change made by an agent |
 | `{"type": "conversation_removed", "conversation_id"}` | A delete; those nested under it went with it |
+| `{"type": "conversation_groups", "groups": [...]}`: all the user's [groups](conversation-management.md#groups) as they now are | One was made, renamed, moved or deleted, or a workflow went into or out of one |
 
 `engine/conversations/live_rows.py` tells it (`tell_screens`, and `tell_screens_of_run` as a run-finished hook). A private or trial conversation is in no list and is never told.
 

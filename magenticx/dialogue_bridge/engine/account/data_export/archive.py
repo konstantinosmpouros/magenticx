@@ -47,6 +47,7 @@ moment it was created. All times are UTC.
 | `account/model_choices.ndjson` | The model you chose for each part of an agent (main agent, a sub-agent, the summarizer), where you changed it |
 | `account/secrets.ndjson` | The keys and tokens you stored: what each is for, its last four characters (keys only), when it was saved and last used, and how often it was used each day. Never the key itself |
 | `conversations/conversations.ndjson` | One conversation per line |
+| `conversations/groups.ndjson` | The groups you made in the sidebar: name and place. A conversation names its own in `group_id` |
 | `conversations/messages.ndjson` | One message per line, with its `conversation_id` |
 | `conversations/message_usage.ndjson` | Where each answer's tokens went: the main agent and each sub-agent, by model |
 | `conversations/tasks.ndjson` | Background sub-agent tasks your conversations ran: what each was asked, how it ended and what it spent |
@@ -59,6 +60,7 @@ moment it was created. All times are UTC.
 | `scheduled_tasks.ndjson` | Your scheduled tasks |
 | `schedule_fires.ndjson` | When each of your schedules (tasks and workflows) fired and how each fire went |
 | `workflows/schedules.ndjson` | Your workflows' schedules, one per scheduled workflow |
+| `workflows/groups.ndjson` | The group each of your workflows is in, where it is in one |
 | `workflows/runs.ndjson` | Your workflow runs, one per line |
 | `workflows/run_events.ndjson` | Every step each workflow run took, one event per line, with its `run_id` and `seq` |
 | `attachments/<id>/<name>` | Your attachment files |

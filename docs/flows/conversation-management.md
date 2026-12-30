@@ -204,17 +204,40 @@ Archiving is a soft-delete — the conversation is hidden from the default list 
 - **The clock is `updated_at`**: a new message, a rename or an unarchive counts as use; opening a chat only to read it does not. A month is 30 days.
 - **Left alone:** pinned, private and trial chats, one with an answer running or messages waiting in its queue, and one that an active or paused scheduled task belongs to.
 - **Archiving is not activity:** `updated_at` and `last_message_at` keep their values.
+- **Groups make no difference:** a chat in a group goes like any other, and comes back to its group when unarchived.
 - **Several bridge processes** may run a pass at the same time without harm: the second one finds nothing left.
 
 ### Pin and Unpin
 
-`PATCH /{user_id}/{conversation_id}/pin` and `/unpin` move a conversation between the sidebar's **Pinned** section and **Chats**. The bridge sets `is_pinned` and `pinned_at` (unpin clears both); both endpoints return the refreshed `ConversationSummary` and require the CSRF token.
+`PATCH /{user_id}/{conversation_id}/pin` and `/unpin` move a conversation between the sidebar's **Pinned** section and its [group](#groups) or **Recent**. The bridge sets `is_pinned` and `pinned_at` (unpin clears both); both endpoints return the refreshed `ConversationSummary` and require the CSRF token.
 
-- **Pinning is not activity.** The flag is written with a Core `UPDATE` that sets `updated_at` to itself, so the ORM's `onupdate=now()` never fires: an unpinned conversation goes back to its place by recency instead of jumping to the top of Chats.
+- **Pinning is not activity.** The flag is written with a Core `UPDATE` that sets `updated_at` to itself, so the ORM's `onupdate=now()` never fires: an unpinned conversation goes back to its place by recency instead of jumping to the top.
 - **Idempotent.** Pinning a pinned conversation changes nothing, so a repeated pin keeps its place.
 - **Only sidebar conversations can be pinned.** A private or archived conversation gets `409`.
 - **Capped per user** at `MAX_PINNED_CONVERSATIONS` (default 30, at most 100) — `409` with "You can pin up to N conversations". The check takes a row lock on the user's `users` row, so two concurrent pins cannot both slip under the cap. The cap is what lets the UI load every pin in one request.
 - **Archiving clears the pin**, and unarchiving does not restore it. A fork starts unpinned.
+
+### Groups
+
+A user's own sections of the sidebar, between Pinned and Recent, for conversations and workflows. `engine/conversations/groups.py` owns the rules; the routes are `/v1/conversation-groups/{user_id}` (every write needs the CSRF token; anything of somebody else is a `404`).
+
+| Route | What |
+| --- | --- |
+| `GET /{user_id}` | The groups in order, each with the ids of its workflows (`workflowIds`) |
+| `GET /{user_id}/conversations` | A page of the conversations in any group, newest first, each with its `groupId` |
+| `POST /{user_id}` `{name}` | A new group, above the others. `409` past `MAX_CONVERSATION_GROUPS` (50) |
+| `PATCH /{user_id}/{group_id}` `{name}`, `DELETE …` | Rename; delete |
+| `PUT /{user_id}/order` `{groupIds}` | The order. An unknown id is passed over, a group not named goes on top |
+| `PUT /{user_id}/conversations/{conversation_id}` `{groupId}` | Into a group, or out of it (`null`); answers with the row |
+| `PUT /{user_id}/workflows/{workflow_id}` `{groupId}` | The same for a workflow; the agents service says whose it is |
+
+- **One group at most.** A conversation's group is a column of its own row (`conversations.group_id`), a workflow's a row keyed by the workflow (`conversation_group_workflows`, no foreign key: its definition is in the agents service's database).
+- **A pin wins.** A pinned conversation shows under Pinned and keeps its group, where it goes back when unpinned.
+- **Nested ones follow their parent** and have no group of their own (`409`); neither have private ones. An archived one keeps its group but cannot be moved.
+- **Deleting a group deletes nothing in it:** its conversations and workflows go back to Recent.
+- **Moving is not activity:** `updated_at` and `last_message_at` keep their values.
+- **Other screens.** A moved conversation is told as its row, and every other change as the whole list of groups (`{"type": "conversation_groups", "groups": […]}`), on the stream [their list already follows](inference-streaming.md#the-list-is-live-too).
+- **Older clients** (a mobile app from before groups) see no difference: `GET /v1/conversations/{user_id}` still has every unpinned conversation. A client that shows groups asks for `?ungrouped=true` and reads the grouped ones apart, so an old one is in its group before Recent gets that far.
 
 ### Unread
 

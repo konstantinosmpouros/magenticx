@@ -540,6 +540,10 @@ onboarding_write_rate_limit = _per_user("onboarding_write", "onboarding-write")
 ui_language_read_rate_limit = _per_user("ui_language_read", "ui-language-read")
 ui_language_write_rate_limit = _per_user("ui_language_write", "ui-language-write")
 
+# The sidebar's groups: read with the conversation list, written by a drag or a menu.
+conversation_groups_read_rate_limit = _per_user("conversation_groups_read", "conversation-groups-read")
+conversation_groups_write_rate_limit = _per_user("conversation_groups_write", "conversation-groups-write")
+
 # Notifications: the switch, and the address the app gives its phone.
 notifications_read_rate_limit = _per_user("notifications_read", "notifications-read")
 notifications_write_rate_limit = _per_user("notifications_write", "notifications-write")

@@ -121,6 +121,7 @@ account/secrets.ndjson               the stored keys and tokens (plan 46): id, p
                                      issuer, expires_at, created_at, updated_at, last_used_at, daily_uses [{day, uses}]
                                      — never the value, its wrapped key or its ciphertext
 conversations/conversations.ndjson
+conversations/groups.ndjson          the groups made in the sidebar: id, name, position (a conversation names its own in group_id)
 conversations/messages.ndjson        one message per line, with conversation_id (and any manual compaction)
 conversations/message_usage.ndjson   where each answer's tokens went: main agent and each sub-agent, by model
 conversations/tool_usage.ndjson      what each answer's tools took (plan 41): calls, errors, time, output size — never input or output
@@ -134,6 +135,7 @@ conversations/shares.ndjson          which conversations were shared — never t
 scheduled_tasks.ndjson
 schedule_fires.ndjson               one per schedule fire (tasks and workflows): slot, status, attempts, run id, short error
 workflows/schedules.ndjson           one per scheduled workflow: cadence, static inputs, status, next/last run
+workflows/groups.ndjson              workflow_id and group_id, one per workflow that is in a group
 workflows/runs.ndjson                one workflow run per line (status, inputs, error, version; never the engine's thread id)
 workflows/run_events.ndjson          every AG-UI event of every run, with run_id + seq + execution ids
 attachments/<id>/<safe name>         full export only

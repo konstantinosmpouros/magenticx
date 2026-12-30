@@ -11,7 +11,7 @@ stream (``router/inference/tasks.py``) tails it.
 **The person's stream** beside it (``user:{id}:rows``) carries what their
 conversation list must show whichever conversation is open: a row as it now is
 (``conversation``: an answer began, waits or ended, a rename, a pin, …) or gone
-(``conversation_removed``). A conversation's SSE stream carries these too, so a
+(``conversation_removed``), and their own groups (``conversation_groups``). A conversation's SSE stream carries these too, so a
 screen needs one connection, not two (a browser allows six to one host over
 HTTP/1.1); a screen with no conversation open listens to the list alone.
 
@@ -40,6 +40,8 @@ from core.logging import get_logger
 from core.settings import settings
 from schema import (
     ConversationRemovedFrame,
+    ConversationGroupOut,
+    ConversationGroupsFrame,
     ConversationRowFrame,
     ConversationsFrame,
     ConversationSummary,
@@ -195,6 +197,13 @@ async def publish_row(user_id: str, row: ConversationSummary, *, waiting: bool |
 async def publish_row_removed(user_id: str, conversation_id: str) -> None:
     """A conversation was deleted, and those nested under it with it."""
     frame = ConversationRemovedFrame(conversation_id=conversation_id).model_dump(mode="json")
+    await conversation_channel.append(rows_key(user_id), frame)
+
+
+async def publish_groups(user_id: str, groups: list[ConversationGroupOut]) -> None:
+    """The person's own groups as they now are: one was made, renamed, moved or deleted, or a
+    workflow went into or out of one. An app that does not know the frame ignores it."""
+    frame = ConversationGroupsFrame(groups=groups).model_dump(mode="json")
     await conversation_channel.append(rows_key(user_id), frame)
 
 

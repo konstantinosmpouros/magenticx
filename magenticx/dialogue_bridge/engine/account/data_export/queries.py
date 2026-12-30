@@ -15,6 +15,8 @@ from sqlalchemy.sql import Select
 from core.database import (
     AttachmentTable,
     BlobTable,
+    ConversationGroupTable,
+    ConversationGroupWorkflowTable,
     ConversationTable,
     ConversationTaskTable,
     MessageTable,
@@ -36,9 +38,11 @@ from core.database.models import UserIdentityTable, UserSessionTable
 from core.settings import settings
 from engine.account.data_export.columns import (
     _ATTACHMENTS,
+    _CONVERSATION_GROUPS,
     _CONVERSATION_TASKS,
     _CONVERSATIONS,
     _DEVICES,
+    _GROUPED_WORKFLOWS,
     _MCP_SERVERS,
     _MESSAGE_USAGE,
     _MESSAGES,
@@ -209,6 +213,16 @@ async def _all_tool_usage(user_id: str) -> AsyncIterator[dict]:
 def _connector_activity_rows(user_id: str) -> AsyncIterator[dict]:
     base = select(*_CONNECTOR_ACTIVITY).where(ConnectorActivityTable.user_id == user_id)
     return _pages(_by_id(base, ConnectorActivityTable.id), lambda r: (r["id"],))
+
+
+def _conversation_group_rows(user_id: str) -> AsyncIterator[dict]:
+    base = select(*_CONVERSATION_GROUPS).where(ConversationGroupTable.user_id == user_id)
+    return _pages(_by_id(base, ConversationGroupTable.id), lambda r: (r["id"],))
+
+
+def _grouped_workflow_rows(user_id: str) -> AsyncIterator[dict]:
+    base = select(*_GROUPED_WORKFLOWS).where(ConversationGroupWorkflowTable.user_id == user_id)
+    return _pages(_by_id(base, ConversationGroupWorkflowTable.workflow_id), lambda r: (r["workflow_id"],))
 
 
 def _schedule_fire_rows(user_id: str) -> AsyncIterator[dict]:

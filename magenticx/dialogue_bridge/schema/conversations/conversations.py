@@ -70,6 +70,8 @@ class ConversationSummary(BaseModel):
     # Background sub-agent tasks still working (plan 41): the row spins like a
     # streaming answer even after the orchestrator's own run ended.
     hasActiveTasks: bool = Field(False, validation_alias="has_active_tasks")
+    # The user's own group it is in, also while it is pinned; None: in none.
+    groupId: str | None = Field(None, validation_alias="group_id")
     lastMessage: Optional[str] = Field(None, validation_alias="last_message_preview")
     created_at: UTCDateTime = Field(..., validation_alias="created_at")
     updated_at: UTCDateTime = Field(..., validation_alias="updated_at")

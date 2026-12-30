@@ -66,6 +66,7 @@ from router import (
     catalog_router,
     inference_router,
     preferences_router,
+    conversation_groups_router,
     conversations_router,
     conversation_tasks_router,
     documents_router,
@@ -410,6 +411,11 @@ app.include_router(
     conversations_router,
     prefix="/v1/conversations",
     tags=["Conversations"],
+)
+app.include_router(
+    conversation_groups_router,
+    prefix="/v1/conversation-groups",
+    tags=["Conversation groups"],
 )
 # Plan 41: a conversation's task tree, queued message and channel stream (SSE). Its
 # paths are three segments deep, so they never shadow /{user_id}/{conversation_id}.

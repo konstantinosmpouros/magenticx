@@ -29,6 +29,8 @@ from core.database import (
     AgentTable,
     AttachmentTable,
     BlobTable,
+    ConversationGroupTable,
+    ConversationGroupWorkflowTable,
     ConversationReportTable,
     ConversationShareTable,
     ConversationTable,
@@ -146,6 +148,10 @@ async def _seed_user_data(session_factory, user, agent, *, conversations=3, mess
             s.add(ConversationShareTable(token=f"tok-{c}", conversation_id=conv.id, owner_user_id=user.id,
                                          snapshot_json={}))
             s.add(ConversationReportTable(conversation_id=conv.id, user_id=user.id, reason="spam"))
+        group = ConversationGroupTable(user_id=user.id, name="Work")
+        s.add(group)
+        await s.flush()
+        s.add(ConversationGroupWorkflowTable(workflow_id="wf-1", user_id=user.id, group_id=group.id))
         # Usage rollups (plan 33) outlive conversations, so only the user step removes them.
         s.add(UsageDailyTable(user_id=user.id, day=date(2026, 10, 8), agent_key=agent.id, agent_id=agent.id, answers=2))
         s.add(UsageDailyGroupTable(user_id=user.id, day=date(2026, 10, 8), agent_key=agent.id, scope="main",
@@ -217,6 +223,8 @@ async def test_a_purge_removes_everything_of_the_user_and_nothing_else(session_f
                           (UserAgentToolPrefTable, UserAgentToolPrefTable.user_id),
                           (UserMcpServerTable, UserMcpServerTable.user_id),
                           (ScheduledTaskTable, ScheduledTaskTable.user_id),
+                          (ConversationGroupTable, ConversationGroupTable.user_id),
+                          (ConversationGroupWorkflowTable, ConversationGroupWorkflowTable.user_id),
                           (ConversationReportTable, ConversationReportTable.user_id),
                           (ConversationShareTable, ConversationShareTable.owner_user_id),
                           (MessageUsageTable, MessageUsageTable.user_id),

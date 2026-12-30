@@ -30,7 +30,8 @@ async def archive_unused_chats() -> int:
 
     Left where they are: a pinned chat, one with an answer running or messages
     waiting, one a schedule still writes in, and a nested one (it is out of sight
-    with its parent, and using it counts as using that). Unarchiving a chat counts as using
+    with its parent, and using it counts as using that). A chat in one of the user's
+    groups goes like any other, and comes back to its group. Unarchiving a chat counts as using
     it (the ORM moves ``updated_at``), so it is not archived again the next day.
     """
     now = datetime.now(timezone.utc).replace(tzinfo=None)

@@ -94,6 +94,7 @@ from engine.account.user_secrets import UserSecretsError
 from engine.automation import workflow_header_secrets as header_secrets
 from engine.agents import model_availability
 from engine.agents.mcp_access import build_bundle
+from engine.conversations.groups import forget_workflow
 from engine.automation.workflow_agents import agent_issues, resolve_agent_steps
 from engine.automation.workflow_triggers import (
     delete_workflow_trigger,
@@ -478,6 +479,7 @@ async def discard_my_workflow(
     """
     set_context(user_id=user_id)
     await discard_workflow(current_user.id, workflow_id)
+    await forget_workflow(db, current_user.id, workflow_id)
     await delete_workflow_schedule(db, current_user.id, workflow_id)
     await delete_workflow_trigger(db, current_user.id, workflow_id)
     await _remove_header_secrets(db, current_user.id, workflow_id)
@@ -495,12 +497,13 @@ async def delete_my_workflow(
     __: None = Depends(workflow_mutate_rate_limit),
     db: AsyncSession = Depends(get_db),
 ) -> Response:
-    """Delete the workflow upstream first, then its schedule and run history
+    """Delete the workflow upstream first, then its place in a group, its schedule and run history
     here: a failed upstream delete leaves both intact rather than orphan a
     workflow (a schedule left behind by a failure here is dropped by its next
     fire, which finds the workflow gone)."""
     set_context(user_id=user_id)
     await delete_workflow(current_user.id, workflow_id)
+    await forget_workflow(db, current_user.id, workflow_id)
     await delete_workflow_schedule(db, current_user.id, workflow_id)
     await delete_workflow_trigger(db, current_user.id, workflow_id)
     await _remove_header_secrets(db, current_user.id, workflow_id)

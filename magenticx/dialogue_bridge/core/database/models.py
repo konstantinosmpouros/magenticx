@@ -425,6 +425,15 @@ class ConversationTable(Base):
             postgresql_where=text("is_pinned"),
             sqlite_where=text("is_pinned"),
         ),
+        # The conversations in the user's own groups (migration 0106), read whole
+        # beside the first page of Recent. Partial for the same reason.
+        Index(
+            "ix_conversations_user_grouped",
+            "user_id",
+            "updated_at",
+            postgresql_where=text("group_id IS NOT NULL"),
+            sqlite_where=text("group_id IS NOT NULL"),
+        ),
         # Only a "Try it" trial (plan 40, migration 0043) may run without an
         # agent row: a never-created draft has none yet. Every other
         # conversation keeps its agent.
@@ -479,6 +488,13 @@ class ConversationTable(Base):
     # which reads back truthy.
     is_pinned = Column(Boolean, nullable=False, default=False, server_default="false")
     pinned_at = Column(DateTime, nullable=True)
+    # The user's own group it is in (migration 0106); NULL: it is in Recent. A
+    # column, so it can be in one group only. A pin shows it under Pinned and
+    # keeps this, archiving keeps it too, a fork starts in none, and a nested
+    # conversation has none of its own: it is wherever its parent is.
+    group_id = Column(
+        String, ForeignKey("conversation_groups.id", ondelete="SET NULL"), nullable=True, index=True
+    )
     # A new answer its person has not had on a screen yet, or "Mark as unread".
     # The end of an answer sets it, the screen's "seen" clears it.
     is_unread = Column(Boolean, nullable=False, default=False, server_default="false")
@@ -797,6 +813,40 @@ class MessageTable(Base):
         passive_deletes=True,
         order_by="AttachmentTable.created_at.asc()",
     )
+
+
+class ConversationGroupTable(Base):
+    """A group the user made in the sidebar to keep conversations and workflows together (migration 0106).
+
+    A conversation's group is on its own row (``conversations.group_id``); a
+    workflow's is in ``conversation_group_workflows``.
+    """
+    __tablename__ = "conversation_groups"
+    __table_args__ = (Index("ix_conversation_groups_user_position", "user_id", "position"),)
+
+    id = Column(String, primary_key=True, default=gen_uuid)
+    user_id = Column(String, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    name = Column(String, nullable=False)
+    # Its place in the sidebar, lowest first. A new group goes above the others,
+    # so this can be negative.
+    position = Column(Integer, nullable=False, server_default="0")
+    created_at = Column(DateTime, server_default=func.now(), nullable=False)
+    updated_at = Column(DateTime, server_default=func.now(), onupdate=func.now(), nullable=False)
+
+
+class ConversationGroupWorkflowTable(Base):
+    """The group a workflow is in. The workflow is the primary key, so it is in one at most."""
+    __tablename__ = "conversation_group_workflows"
+
+    # An agents-service UUID. Not a foreign key — the definition lives in another
+    # database; the row goes when the workflow is deleted here, and the UI
+    # ignores one whose workflow is gone.
+    workflow_id = Column(String, primary_key=True)
+    user_id = Column(String, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    group_id = Column(
+        String, ForeignKey("conversation_groups.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    created_at = Column(DateTime, server_default=func.now(), nullable=False)
 
 
 class ConversationReportTable(Base):

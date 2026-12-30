@@ -14,6 +14,7 @@ from router.agents.mcp_oauth import router as mcp_oauth_router
 from router.inference.runs import router as inference_router
 from router.account.preferences import router as preferences_router
 from router.conversations.conversations import router as conversations_router
+from router.conversations.groups import router as conversation_groups_router
 from router.documents.documents import router as documents_router
 from router.documents.comments import router as document_comments_router
 from router.documents.suggestions import router as document_suggestions_router
@@ -53,6 +54,7 @@ __all__ = [
     "catalog_router",
     "conversation_tasks_router",
     "conversations_router",
+    "conversation_groups_router",
     "documents_router",
     "document_comments_router",
     "document_suggestions_router",

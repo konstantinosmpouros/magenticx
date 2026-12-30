@@ -27,6 +27,9 @@ erDiagram
     workflow_runs ||--o{ workflow_run_events : "emitted"
     users ||--o{ workflow_schedules : "schedules"
     users ||--o{ workflow_triggers : "triggers"
+    users ||--o{ conversation_groups : "groups"
+    conversation_groups |o--o{ conversations : "holds (SET NULL)"
+    conversation_groups ||--o{ conversation_group_workflows : "holds"
     users ||--o{ schedule_fires : "fires (task or workflow schedule)"
     agents ||--o{ conversations : "used by"
     conversations ||--o{ messages : "contains"
@@ -109,6 +112,7 @@ erDiagram
         datetime archived_at
         boolean is_pinned
         datetime pinned_at
+        string group_id FK
         boolean is_unread
         boolean is_reported
         datetime reported_at
@@ -488,8 +492,9 @@ The top-level container for a message thread. A conversation belongs to one user
 | `is_trial` | `Boolean` | No | `false` | The agent builder's "Try it" chat (plan 40, migration `0043`). Always also private; additionally left out of every list, the data export and the Usage conversation list (its tokens still count in `usage_daily`). Every conversation route answers 404 for it — only `POST/DELETE /v1/agents/{uid}/custom/try…` reach it. Deleted by Reset or by the trial sweeper after `AGENT_TRIAL_CONVERSATION_TTL_HOURS` |
 | `is_archived` | `Boolean` | No | `false` | Soft-delete; archived conversations are hidden from the default list |
 | `archived_at` | `DateTime` | Yes | `NULL` | Set when `is_archived` flips to `true` |
-| `is_pinned` | `Boolean` | No | `false` | Shown in the sidebar's Pinned section instead of Chats (migration `0038`). Archiving clears it; a fork starts unpinned |
+| `is_pinned` | `Boolean` | No | `false` | Shown in the sidebar's Pinned section instead of its group or Recent (migration `0038`). Archiving clears it; a fork starts unpinned |
 | `pinned_at` | `DateTime` | Yes | `NULL` | When it was pinned; orders the Pinned section, newest first |
+| `group_id` | `String` | Yes | `NULL` | FK → `conversation_groups.id` SET NULL. The user's own group it is in (migration `0106`); `NULL`: Recent. A pin and archiving keep it, a fork starts in none, a nested conversation has none of its own |
 | `is_unread` | `Boolean` | No | `false` | An answer its person has not had on a screen yet, or "Mark as unread" (migration `0097`). See [conversation-management § Unread](../flows/conversation-management.md#unread) |
 | `is_reported` | `Boolean` | No | `false` | Set when a report is filed |
 | `reported_at` | `DateTime` | Yes | `NULL` | Set when `is_reported` flips to `true` |
@@ -780,6 +785,31 @@ The outbox that guarantees a deleted conversation's agents-service state goes to
 | `created_at` | `DateTime` | No | `func.now()` | Drain order |
 
 ---
+
+### `conversation_groups`
+
+The groups a user makes in the sidebar (migration `0106`, `engine/conversations/groups.py`). At most `MAX_CONVERSATION_GROUPS` per user. A conversation says which one it is in on its own row (`conversations.group_id`), so it is in one at most and a list filters without a join. Exported as `conversations/groups.ndjson`. See [conversation-management](../flows/conversation-management.md#groups).
+
+| Column | Type | Null | Default | Notes |
+| --- | --- | --- | --- | --- |
+| `id` | `String` | No | `gen_uuid()` | PK |
+| `user_id` | `String` | No | — | FK → `users.id` CASCADE |
+| `name` | `String` | No | — | 1–60 characters (the API's rule); two may have the same |
+| `position` | `Integer` | No | `0` | Lowest first. A new group takes the lowest minus one, so it can be negative |
+| `created_at` / `updated_at` | `DateTime` | No | `func.now()` | — |
+
+Index `ix_conversation_groups_user_position` (`user_id, position`) serves the list.
+
+### `conversation_group_workflows`
+
+The group a workflow is in (migration `0106`). Its definition lives in the agents service's database, so the id has no FK: deleting or discarding the workflow deletes the row, and the UI passes over an id it does not know. Exported as `workflows/groups.ndjson`.
+
+| Column | Type | Null | Default | Notes |
+| --- | --- | --- | --- | --- |
+| `workflow_id` | `String` | No | — | PK — one group at most |
+| `user_id` | `String` | No | — | FK → `users.id` CASCADE, INDEXED |
+| `group_id` | `String` | No | — | FK → `conversation_groups.id` CASCADE, INDEXED |
+| `created_at` | `DateTime` | No | `func.now()` | — |
 
 ### `conversation_reports`
 
@@ -1322,6 +1352,7 @@ One "delete my account" request (plan 32): the purge's state machine **and** the
 | `ix_messages_streaming_status` | `messages` | `streaming_status` | `streaming_status IS NOT NULL` | Fast filter on the run-list endpoint without scanning user/non-streaming rows |
 | `ix_scheduled_tasks_due` | `scheduled_tasks` | `next_run_at` | `status = 'active'` | The scheduler's hot poll for due tasks; only firable rows are indexed |
 | `ix_conversations_trial_created` | `conversations` | `created_at` | `is_trial` | The "Try it" sweeper's scan for trials past their TTL (migration `0043`) |
+| `ix_conversations_user_grouped` | `conversations` | `user_id, updated_at` | `group_id IS NOT NULL` | The conversations in the user's own groups, read whole with the sidebar (migration `0106`) |
 | `uq_workflow_runs_one_live` | `workflow_runs` | `user_id, workflow_id, mode` | `status IN ('queued', 'running', 'waiting')` | One run in flight per workflow per user **per mode** (UNIQUE) — a racing start gets 409 (migration `0044`; `mode` added in `0079`, so a test run never blocks a live one). `0079`'s downgrade cancels in-flight test runs (never deletes them) before restoring the two-column index |
 | `ix_workflow_runs_live_status` | `workflow_runs` | `status` | `status IN ('queued', 'running', 'waiting')` | The watchdog's scan; only live rows are indexed (migration `0044`) |
 | `ix_workflow_schedules_due` | `workflow_schedules` | `next_run_at` | `status = 'active'` | The scheduler's poll for due workflow schedules (migration `0045`) |
@@ -1388,6 +1419,7 @@ One "delete my account" request (plan 32): the purge's state machine **and** the
 | `conversations.forked_message_id` | `messages.id` | SET NULL |
 | `conversations.nested_parent_id` | `conversations.id` | CASCADE |
 | `conversations.nested_message_id` | `messages.id` | SET NULL |
+| `conversations.group_id` | `conversation_groups.id` | SET NULL — deleting a group deletes nothing in it |
 | `conversations.started_by_message_id` | `messages.id` | SET NULL |
 | `conversations.active_assistant_message_id` | `messages.id` | SET NULL |
 | `messages.conversation_id` | `conversations.id` | CASCADE |
@@ -1427,6 +1459,8 @@ One "delete my account" request (plan 32): the purge's state machine **and** the
 | `workflow_runs.user_id` | `users.id` | CASCADE (the purge also deletes runs and events explicitly) |
 | `workflow_run_events.run_id` | `workflow_runs.id` | CASCADE (deletes are explicit, events first) |
 | `workflow_schedules.user_id` / `workflow_triggers.user_id` | `users.id` | CASCADE (the purge also deletes them explicitly) |
+| `conversation_groups.user_id` / `conversation_group_workflows.user_id` | `users.id` | CASCADE (the purge also deletes them explicitly) |
+| `conversation_group_workflows.group_id` | `conversation_groups.id` | CASCADE |
 | `schedule_fires.user_id` | `users.id` | CASCADE (the purge also deletes it explicitly). `schedule_fires.schedule_id` has no FK — it names a task or a workflow schedule; their deletes remove its rows in the same commit |
 
 **SET NULL semantics** — foreign keys that SET NULL on delete preserve referential history without blocking the delete. For example, deleting a message sets `messages.parent_message_id = NULL` on its children (orphaning their branch chain) and sets `conversations.forked_message_id = NULL` (the fork record survives, but the origin marker is cleared).

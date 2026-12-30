@@ -412,6 +412,7 @@ Per-user MCP servers and connectors (plan 46 Part D): the registry, test connect
 | `SPEECH_DICTATION_READ_CHUNK_BYTES` | `1048576` (1 MB) | Read-chunk size for dictation. |
 | `SPEECH_READ_ALOUD_MAX_CHARS` | `20000` | The most of an answer that is read aloud (500–50,000; about 20 minutes of sound). A longer one ends at a sentence with "the rest of the answer is in the chat". |
 | `MAX_PINNED_CONVERSATIONS` | `30` | Pins per user (1–100). The UI loads every pin in one page, whose ceiling is 100. |
+| `MAX_CONVERSATION_GROUPS` | `50` | Groups a user can make in the sidebar (1–200); one more is a `409`. |
 | `SHARE_DEFAULT_TTL_DAYS` | `30` | Default share-link lifetime. |
 | `SHARE_MAX_TTL_DAYS` | `365` | Max share-link lifetime. |
 | `GENERATION_TITLE_MAX_LEN` | `120` | Max generated title length. |

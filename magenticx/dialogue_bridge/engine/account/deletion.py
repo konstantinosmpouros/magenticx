@@ -44,6 +44,8 @@ from core.database import (
     AgentTable,
     AttachmentTable,
     BlobTable,
+    ConversationGroupTable,
+    ConversationGroupWorkflowTable,
     ConversationReportTable,
     ConversationShareTable,
     ConversationTable,
@@ -685,6 +687,9 @@ async def _step_user(user_id: str, deletion_id: str, counts: dict[str, Any]) -> 
             # deleted explicitly like every other table here.
             (WorkflowScheduleTable, WorkflowScheduleTable.user_id),
             (WorkflowTriggerTable, WorkflowTriggerTable.user_id),
+            # The sidebar's groups: the conversations in them are gone by now.
+            (ConversationGroupWorkflowTable, ConversationGroupWorkflowTable.user_id),
+            (ConversationGroupTable, ConversationGroupTable.user_id),
             (ConversationReportTable, ConversationReportTable.user_id),
             (ConversationShareTable, ConversationShareTable.owner_user_id),
             # Usage rollups (plan 33; the tool rollup, plan 41) outlive deleted conversations by design —

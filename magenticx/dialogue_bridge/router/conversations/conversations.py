@@ -383,15 +383,19 @@ async def revokeConversationShare(
 )
 async def getConvsSummary(
     user_id: str,
+    ungrouped: bool = Query(False),
     current_user: AuthUser = Depends(validate_userId),
     db: AsyncSession = Depends(get_db)
 ):
     """
     Return a paginated conversation summary list for the user.
     Use query params: ?page=1&size=50
+
+    ``ungrouped=true`` leaves out the ones in the user's own groups, for a client
+    that lists those apart; without it nothing is missing from this list.
     """
     set_context(user_id=user_id)
-    page = await apaginate(db, conversation_summaries_query(user_id, archived=False))
+    page = await apaginate(db, conversation_summaries_query(user_id, grouped=False if ungrouped else None))
     logger.info("conversation_summary_list_fetched", "Conversation summary list fetched", total=page.total, page=page.page, size=page.size)
     return page
 

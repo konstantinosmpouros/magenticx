@@ -34,7 +34,16 @@ from engine.account.data_export import stream as export_stream
 from engine.account.data_export import tokens as export_tokens
 from engine.account.data_export import upstream as export_upstream
 from engine.conversations.attachments import generate_docx_preview_token
-from core.database import AttachmentTable, BlobTable, ConversationShareTable, MessageTable, UserMcpServerTable, UserTable
+from core.database import (
+    AttachmentTable,
+    BlobTable,
+    ConversationGroupTable,
+    ConversationGroupWorkflowTable,
+    ConversationShareTable,
+    MessageTable,
+    UserMcpServerTable,
+    UserTable,
+)
 from core.database.models import UserIdentityTable
 from core.settings import ExportSettings, settings
 
@@ -200,6 +209,29 @@ async def test_a_text_only_export_carries_no_attachment_bytes(
         [att] = [json.loads(l) for l in zf.read("conversations/attachments.ndjson").splitlines()]
         assert att["archive_path"] is None and att["file_name"] == "../../report.pdf"
         assert BLOB_BYTES[:1000] not in b"".join(zf.read(n) for n in zf.namelist())
+
+
+@pytest.mark.asyncio
+async def test_the_sidebars_groups_are_exported_with_what_is_in_them(
+    session_factory, seeded_user, seeded_agent, agents_upstream
+):
+    conversation_id = await _seed(session_factory, seeded_user, seeded_agent)
+    async with session_factory() as session:
+        group = ConversationGroupTable(user_id=seeded_user.id, name="Work")
+        session.add(group)
+        await session.flush()
+        session.add(ConversationGroupWorkflowTable(workflow_id="wf-1", user_id=seeded_user.id, group_id=group.id))
+        (await session.get(export_queries.ConversationTable, conversation_id)).group_id = group.id
+        await session.commit()
+    archive = await _collect(seeded_user.id, include_attachments=False)
+    with zipfile.ZipFile(io.BytesIO(archive)) as zf:
+        [groups], [workflows], [conversations] = (
+            [json.loads(line) for line in zf.read(name).splitlines()]
+            for name in ("conversations/groups.ndjson", "workflows/groups.ndjson", "conversations/conversations.ndjson")
+        )
+    assert (groups["id"], groups["name"]) == (group.id, "Work")
+    assert (workflows["workflow_id"], workflows["group_id"]) == ("wf-1", group.id)
+    assert conversations["group_id"] == group.id
 
 
 @pytest.mark.asyncio

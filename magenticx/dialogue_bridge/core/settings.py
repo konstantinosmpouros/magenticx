@@ -1446,11 +1446,13 @@ class ConversationSettings(BaseSettings):
     ``max_pinned`` caps the sidebar's Pinned section. The UI loads every pin in
     a single page (the pagination ceiling is 100), so the cap is what keeps
     that request bounded — and a pinned list longer than a screen stops being
-    a shortcut anyway.
+    a shortcut anyway. ``max_groups`` caps the groups a user makes there: the
+    list of them is read and sent whole.
     """
     model_config = _BASE_MODEL_CONFIG
 
     max_pinned: int = Field(30, ge=1, le=100, validation_alias="MAX_PINNED_CONVERSATIONS")
+    max_groups: int = Field(50, ge=1, le=200, validation_alias="MAX_CONVERSATION_GROUPS")
 
 
 class AgentTrialSettings(BaseSettings):
@@ -2067,6 +2069,12 @@ class RateLimitSettings(BaseSettings):
     ui_language_read_window_seconds: int = Field(60, validation_alias="UI_LANGUAGE_READ_RATE_LIMIT_WINDOW_SECONDS")
     ui_language_write_max_attempts: int = Field(30, validation_alias="UI_LANGUAGE_WRITE_RATE_LIMIT_MAX_ATTEMPTS")
     ui_language_write_window_seconds: int = Field(60, validation_alias="UI_LANGUAGE_WRITE_RATE_LIMIT_WINDOW_SECONDS")
+    # The sidebar's groups: read with every (re-)read of the conversation list;
+    # filing old chats is a burst of drags, one write each.
+    conversation_groups_read_max_attempts: int = Field(240, validation_alias="CONVERSATION_GROUPS_READ_RATE_LIMIT_MAX_ATTEMPTS")
+    conversation_groups_read_window_seconds: int = Field(60, validation_alias="CONVERSATION_GROUPS_READ_RATE_LIMIT_WINDOW_SECONDS")
+    conversation_groups_write_max_attempts: int = Field(120, validation_alias="CONVERSATION_GROUPS_WRITE_RATE_LIMIT_MAX_ATTEMPTS")
+    conversation_groups_write_window_seconds: int = Field(60, validation_alias="CONVERSATION_GROUPS_WRITE_RATE_LIMIT_WINDOW_SECONDS")
     # Notifications: the switch is read with Settings; the app gives its phone's
     # address after sign-in and on every start.
     notifications_read_max_attempts: int = Field(120, validation_alias="NOTIFICATIONS_READ_RATE_LIMIT_MAX_ATTEMPTS")

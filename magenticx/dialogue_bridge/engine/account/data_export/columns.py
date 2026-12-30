@@ -8,6 +8,8 @@ from __future__ import annotations
 
 from core.database import (
     AttachmentTable,
+    ConversationGroupTable,
+    ConversationGroupWorkflowTable,
     ConversationReportTable,
     ConversationShareTable,
     ConversationTable,
@@ -66,11 +68,20 @@ _MCP_SERVERS = (
 _CONVERSATIONS = (
     ConversationTable.id, ConversationTable.agent_id, ConversationTable.agent_name,
     ConversationTable.title, ConversationTable.is_private, ConversationTable.is_archived,
-    ConversationTable.archived_at, ConversationTable.forked_parent_id,
+    ConversationTable.archived_at, ConversationTable.group_id, ConversationTable.forked_parent_id,
     ConversationTable.forked_message_id, ConversationTable.nested_parent_id,
     ConversationTable.nested_message_id, ConversationTable.started_by_message_id,
     ConversationTable.active_assistant_message_id,
     ConversationTable.created_at, ConversationTable.updated_at, ConversationTable.last_message_at,
+)
+# The sidebar's groups: a conversation names its own (`group_id`), the workflows are listed apart.
+_CONVERSATION_GROUPS = (
+    ConversationGroupTable.id, ConversationGroupTable.name, ConversationGroupTable.position,
+    ConversationGroupTable.created_at, ConversationGroupTable.updated_at,
+)
+_GROUPED_WORKFLOWS = (
+    ConversationGroupWorkflowTable.workflow_id, ConversationGroupWorkflowTable.group_id,
+    ConversationGroupWorkflowTable.created_at,
 )
 _MESSAGES = (
     MessageTable.id, MessageTable.conversation_id, MessageTable.parent_message_id,

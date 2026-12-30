@@ -636,12 +636,17 @@ def _attachment_to_share_snapshot(attachment: AttachmentTable) -> dict:
     }
 
 
-def conversation_summaries_query(user_id: str, *, archived: bool = False, pinned: bool = False) -> Select:
+def conversation_summaries_query(
+    user_id: str, *, archived: bool = False, pinned: bool = False, grouped: bool | None = None
+) -> Select:
     """Build the paginated summary query behind one of the user's conversation lists.
 
-    The sidebar shows two disjoint lists — Pinned (``pinned=True``, newest pin
-    first) and Chats (the rest, most recent first) — so a pinned conversation
-    never appears twice. ``archived=True`` is the archive, where nothing is
+    The sidebar shows disjoint lists — Pinned (``pinned=True``, newest pin
+    first), the user's own groups (``grouped=True``, those of all the groups
+    together) and Recent (``grouped=False``), both most recent first — so a
+    conversation never appears twice, and a pinned one is under Pinned also when
+    it is in a group. ``grouped=None`` is every unpinned one, which is what a
+    client that knows no groups lists. ``archived=True`` is the archive, where nothing is
     pinned (archiving clears the pin) and ``pinned`` is ignored.
 
     A nested conversation is no row of the sidebar's lists: it comes with its
@@ -670,7 +675,11 @@ def conversation_summaries_query(user_id: str, *, archived: bool = False, pinned
     )
     if pinned:
         return stmt.order_by(ConversationTable.pinned_at.desc(), ConversationTable.updated_at.desc())
-    return stmt.order_by(ConversationTable.updated_at.desc())
+    if grouped is not None:
+        stmt = stmt.where(
+            ConversationTable.group_id.is_not(None) if grouped else ConversationTable.group_id.is_(None)
+        )
+    return stmt.order_by(ConversationTable.updated_at.desc(), ConversationTable.id)
 
 
 async def get_conversation_with_agent(db: AsyncSession, conversation_id: str) -> ConversationTable:

@@ -100,6 +100,13 @@ from schema.conversations.conversations import (
     TitleOut,
     UpdateConversationResponse,
 )
+from schema.conversations.groups import (
+    ConversationGroupIn,
+    ConversationGroupOrderIn,
+    ConversationGroupOut,
+    ConversationGroupsFrame,
+    GroupMembershipIn,
+)
 from schema.inference.runs import (
     InferenceRunOut,
     InferenceRunResumeIn,
@@ -442,6 +449,11 @@ __all__ = [
     "DocumentVersionsOut",
     "DocumentVersionSummaryOut",
     "AsyncTaskStatus",
+    "ConversationGroupIn",
+    "ConversationGroupOrderIn",
+    "ConversationGroupOut",
+    "ConversationGroupsFrame",
+    "GroupMembershipIn",
     "ConversationRemovedFrame",
     "ConversationRowFrame",
     "ConversationsFrame",
