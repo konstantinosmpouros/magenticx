@@ -235,6 +235,8 @@ describe("handleSendMessage carries the effort", () => {
     isSendingMessage: false,
     setMessages: vi.fn(),
     setCurrentMessage: vi.fn(),
+    getQuote: () => null,
+    setQuote: vi.fn(),
     setPendingCommand: vi.fn(),
     setAttachments: vi.fn(),
     setIsSendingMessage: vi.fn(),

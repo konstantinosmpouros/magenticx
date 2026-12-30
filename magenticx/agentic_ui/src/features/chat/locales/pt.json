@@ -202,6 +202,14 @@
     "playFailed": "O som parou antes do fim. Tente novamente."
   },
   "copyFailed": "Falha ao copiar",
+  "quote": {
+    "actions": "Texto selecionado",
+    "quote": "Citar",
+    "askAside": "Perguntar em uma conversa aninhada",
+    "aside": "Será perguntado em uma conversa aninhada",
+    "remove": "Remover a citação",
+    "label": "Citação: {{text}}"
+  },
   "commands": {
     "nothingToCompact": "Nada para compactar ainda",
     "startFirst": "Comece uma conversa primeiro.",

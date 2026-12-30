@@ -4,9 +4,11 @@
  * The agent knows these addresses (`platform_prompt.py`, `user_setup`) and links
  * the page it sends the user to. They open here, in the app, instead of in a new
  * tab. A closed list of first segments, and only a path of this site: anything
- * else a model or a web page writes stays an ordinary link.
+ * else a model or a web page writes stays an ordinary link. "/?prompt=…" is a
+ * new chat with its message already written (`usePreparedChat`).
  */
-const APP_PAGE = /^\/(?:agents|artifacts|automations|c|plugins|settings|workflows)(?=[/?#]|$)[^\s\\]*$/;
+const APP_PAGE =
+  /^\/(?:(?:agents|artifacts|automations|c|plugins|settings|workflows)(?=[/?#]|$)|\?(?:prompt|agent)=)[^\s\\]*$/;
 const SETTINGS_PAGE = /^\/settings\/([a-z-]+)\/?$/;
 
 /** The route of one Settings page, for a link opened on its own (a new tab, the phone's browser). */

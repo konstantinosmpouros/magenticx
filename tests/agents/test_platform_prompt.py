@@ -86,6 +86,14 @@ def test_every_address_it_links_to_is_a_page_of_the_app(platform):
     assert set(platform.SETTINGS_LINKS) == set(sections) - {"storage", "safety"}
 
 
+def test_it_links_a_conversation_and_a_prepared_chat(text):
+    assert '<Route path="/c/:conversationId"' in (_FEATURES.parent / "App.tsx").read_text(encoding="utf-8")
+    assert "[Trip to Rome](/c/<id>)" in text and "Only with an id a tool gave you" in text
+    hook = (_FEATURES / "chat" / "hooks" / "usePreparedChat.ts").read_text(encoding="utf-8")
+    assert 'PROMPT_PARAM = "prompt"' in hook and 'AGENT_PARAM = "agent"' in hook
+    assert "`/?prompt=`" in text and "`&agent=`" in text
+
+
 def test_the_guide_and_the_setup_are_named_only_where_they_exist(platform):
     pe = importlib.import_module("harness.prompt_engineering")
     without = platform.platform_prompt(pe.PromptContext(has_conversation=True))

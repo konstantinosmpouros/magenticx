@@ -30,6 +30,8 @@ import type { ConnectorSwitches } from "@/features/chat/hooks/useConnectorSwitch
 import { useIsMobile } from "@/shared/hooks/use-mobile";
 import { detectShortcutPlatform } from "@/shared/lib/shortcuts";
 import { DraftHighlight } from "@/features/chat/components/DraftHighlight";
+import { QuotedPassage } from "@/features/chat/components/message_parts/QuotedPassage";
+import type { ComposerQuote } from "@/shared/lib/quote";
 import { SlashCommandMenu } from "@/features/chat/components/SlashCommandMenu";
 import { GreetingPet } from "@/features/chat/components/GreetingPet";
 import { usePrivatePersona } from "@/features/chat/hooks/usePrivatePersona";
@@ -87,6 +89,9 @@ export type ChatInputBarProps = {
 
   // State/controls from your page
   attachments: any[];
+  /** The part of an answer the message is about, over the text. */
+  quote?: ComposerQuote | null;
+  onRemoveQuote?: () => void;
   isMessagesEmpty?: boolean;
   isPrivateMode: boolean;
   thinkingActive?: boolean;
@@ -192,6 +197,8 @@ export function ChatInputBar(props: ChatInputBarProps) {
     chatBarVisible = true,
     isMessagesEmpty = false,
     attachments,
+    quote = null,
+    onRemoveQuote,
     isPrivateMode,
     thinkingActive,
     isStreaming = false,
@@ -749,7 +756,8 @@ export function ChatInputBar(props: ChatInputBarProps) {
   const [crowded, setCrowded] = React.useState(false);
   const rowState = {
     draft: currentMessage,
-    attachmentCount: attachments.length,
+    // A quote needs a row of its own, like a file.
+    attachmentCount: attachments.length + (quote ? 1 : 0),
     crowded,
     open: openedByText,
   };
@@ -778,7 +786,7 @@ export function ChatInputBar(props: ChatInputBarProps) {
     textarea.style.height = `${Math.max(nextHeight, MIN_TEXTAREA_HEIGHT)}px`;
     // rowState is rebuilt every render from the values listed here.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [textareaRef, currentMessage, attachments.length, textareaMaxHeight, isMessagesEmpty, twoRows, openedByText, crowded]);
+  }, [textareaRef, currentMessage, attachments.length, quote, textareaMaxHeight, isMessagesEmpty, twoRows, openedByText, crowded]);
   // A mode chip on a phone can leave the one-row text too narrow to type in.
   React.useLayoutEffect(() => {
     const grid = composerGridRef.current;
@@ -805,7 +813,7 @@ export function ChatInputBar(props: ChatInputBarProps) {
   // does not move), "+", the mic and send stay where they are, and the
   // greeting above rides the card's top edge. The starter suggestions below
   // show only for an empty draft, so nothing under the bar moves either.
-  const composerResting = !currentMessage && attachments.length === 0;
+  const composerResting = !currentMessage && attachments.length === 0 && !quote;
   const restingRef = React.useRef(composerResting);
   restingRef.current = composerResting;
   // The resting height: the content's height whenever it is measured at rest.
@@ -1132,6 +1140,18 @@ export function ChatInputBar(props: ChatInputBarProps) {
                     }}
                   >
                     <div className="flex flex-col">
+                      {quote ? (
+                        <QuotedPassage
+                          key={quote.text}
+                          text={quote.text}
+                          heading={quote.aside ? t("quote.aside") : undefined}
+                          className="mx-1 mb-1 px-2 py-1.5 animate-in fade-in-0 duration-200 motion-reduce:animate-none"
+                          onRemove={() => {
+                            onRemoveQuote?.();
+                            textareaRef.current?.focus();
+                          }}
+                        />
+                      ) : null}
                       <div
                         className={`overflow-hidden transition-opacity duration-200 ${attachments.length ? "mb-4 opacity-100" : "mb-0 opacity-0"}`}
                       >

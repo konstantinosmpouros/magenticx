@@ -1,3 +1,4 @@
+import { splitQuote } from "@/shared/lib/quote";
 import type { MessageOut } from "@/shared/lib/types";
 
 /**
@@ -100,7 +101,8 @@ export function groupIntoRailEntries(messages: MessageOut[]): RailEntry[] {
     }
 
     current.messageIds.push(message.id);
-    const line = previewLine(message.content);
+    // The question, not the passage it quotes.
+    const line = previewLine(isUser(message) ? splitQuote(message.content ?? "").text : message.content);
     if (isUser(message)) {
       if (line) current.prompts.push(line);
     } else {

@@ -400,7 +400,7 @@ describe("the /workflow command", () => {
     messages: conversation.messages, attachments: [] as File[], agents: [{ id: "omni", name: "Omni" }],
     currentConversation: conversation,
     currentMessage: "/workflow a daily digest of #ops", pendingCommand: { name: "workflow" }, isSendingMessage: false,
-    setMessages: vi.fn(), setCurrentMessage: vi.fn(), setPendingCommand: vi.fn(), setAttachments: vi.fn(),
+    setMessages: vi.fn(), setCurrentMessage: vi.fn(), getQuote: () => null, setQuote: vi.fn(), setPendingCommand: vi.fn(), setAttachments: vi.fn(),
     setIsSendingMessage: vi.fn(), setCurrentConversation: vi.fn(), setConversations: vi.fn(), toast: vi.fn(),
     setThinkingState: vi.fn(), setShowAiTransition: vi.fn(), streamAbortRef: { current: null },
     beginInferenceRun: vi.fn(async () => startResponse), stopActiveInferenceRun: vi.fn(), persistUIState: vi.fn(),

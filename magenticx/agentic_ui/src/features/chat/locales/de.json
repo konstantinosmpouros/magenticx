@@ -202,6 +202,14 @@
     "playFailed": "Der Ton brach vor dem Ende ab. Versuche es erneut."
   },
   "copyFailed": "Kopieren fehlgeschlagen",
+  "quote": {
+    "actions": "Ausgewählter Text",
+    "quote": "Zitieren",
+    "askAside": "In einem Nebengespräch fragen",
+    "aside": "Wird in einem Nebengespräch gefragt",
+    "remove": "Zitat entfernen",
+    "label": "Zitat: {{text}}"
+  },
   "commands": {
     "nothingToCompact": "Noch nichts zu komprimieren",
     "startFirst": "Starte zuerst eine Unterhaltung.",

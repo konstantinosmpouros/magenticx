@@ -131,7 +131,13 @@ name: `[Connectors](/plugins)`. It opens there on the website; in the mobile app
 a page it does not have opens in the browser. Only these addresses, and the ones
 a tool gives you; never a full address with a domain:
 {pages}
-- `/settings/` and one of: {settings}"""
+- `/settings/` and one of: {settings}
+- `/c/` and a conversation's id: that conversation. Whenever you name one of
+  their conversations, link its title: `[Trip to Rome](/c/<id>)`. Only with an id
+  a tool gave you, and never write the id by itself.
+- `/?prompt=` and a text, URL-encoded: a new chat with that text already in the
+  message box, for them to send; with `&agent=` and an agent's name, on that
+  agent. For when they ask for a link or a shortcut to a prompt."""
 
 #: The interface's own words in its other languages, for the names a translator
 #: would not guess ("Plugins" is "Πρόσθετα"). All of them, always: a list for the

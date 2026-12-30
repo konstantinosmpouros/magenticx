@@ -327,7 +327,7 @@ describe("a send from a screen that does not know a run is going", () => {
       setMessages: vi.fn((update: (prev: MessageOut[]) => MessageOut[]) => {
         messages = update(messages);
       }),
-      setCurrentMessage: vi.fn(),
+      setCurrentMessage: vi.fn(), getQuote: () => null, setQuote: vi.fn(),
       setPendingCommand: vi.fn(),
       setAttachments: vi.fn(),
       setIsSendingMessage: vi.fn(),

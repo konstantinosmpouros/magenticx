@@ -319,6 +319,15 @@ A conversation can have others nested under it. `/btw <question>` ([slash-comman
 - **Lists.** `GET /{user_id}` and `/pinned` return only top-level conversations, each with `nested` (oldest first, archived ones left out, outside the page's size). Summary and detail carry `nestedParentId`.
 - **UI.** `transformSidebarRows` flattens a page: the store holds one flat list, so every update reaches a nested row like any other, and only the sidebar groups them (`nestedParentId`): under the parent, indented, on a curved line (`NestedLine` in `ConversationRow`). The chevron after the parent's title folds them (remembered per browser, `sidebarStorage.ts`); opening one unfolds its parent. In a nested conversation the header has a button with the parent's title that goes back to it.
 
+### Asking about a part of an answer
+
+Text selected inside one answer brings a small bar over it (`AnswerSelectionBar`, our popover with the selection as its anchor; `useAnswerSelection` says when): **Quote** and **Ask in a side chat**. Both put the passage over the composer's text (`quote` in `workspaceStore`: `{text, aside}`), and nothing is sent until the user asks.
+
+- **How it travels.** As a Markdown quote in front of the question, in the message's own `content` (`withQuote` in `shared/lib/quote.ts`). No field, no column: the agent, a shared page, the PDF and the phone read it as it is. Without citation pills and buttons; over 2,000 characters only its start and its end go (`quoteEnds`), as the agent has the answer.
+- **How it is shown.** A user message that opens with a quote draws it over the question, an arrow and a quieter text (`splitQuote`, `QuotedPassage`), as the composer does. A long one shows its start and its end, two or three lines, and does not open. Editing the message keeps it over the text, with an × to take it away. The rail and the queue show the question only.
+- **In a side chat** the send becomes `handleAskAside`, the start of `/btw`, with the files and the command of the composer. Not offered in a conversation that is nested itself, or in a shared one not yet the user's. A quote also goes with a typed `/btw`.
+- It is dropped when another conversation opens, and comes back when the send fails or the queued message is cancelled.
+
 ### A conversation the agent starts
 
 An agent with `start_conversation(title, message)` opens a conversation nested under the one it is in, by the same rules as `/btw`: it knows what was said up to there, and it is the user's own to open, stop and write in. `engine/inference/started_conversations.py` owns it.

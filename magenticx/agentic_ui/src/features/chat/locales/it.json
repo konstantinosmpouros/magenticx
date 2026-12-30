@@ -202,6 +202,14 @@
     "playFailed": "L'audio si è interrotto prima della fine. Riprova."
   },
   "copyFailed": "Copia non riuscita",
+  "quote": {
+    "actions": "Testo selezionato",
+    "quote": "Cita",
+    "askAside": "Chiedi in una conversazione annidata",
+    "aside": "Verrà chiesto in una conversazione annidata",
+    "remove": "Rimuovi la citazione",
+    "label": "Citazione: {{text}}"
+  },
   "commands": {
     "nothingToCompact": "Ancora niente da compattare",
     "startFirst": "Inizia prima una conversazione.",

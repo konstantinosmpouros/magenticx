@@ -21,6 +21,7 @@ import type {
 } from "@/shared/lib/types";
 import type { MutableRefObject, Dispatch, SetStateAction } from "react";
 import { updateSession } from "@/shared/lib/authStorage";
+import { withQuote, type ComposerQuote } from "@/shared/lib/quote";
 import { buildUserMessage, effortForAgent, effortForEdit, rerunAgent, VOICE_EFFORT } from "./messagePayload";
 
 // Inference handlers own every flow that starts an agent run:
@@ -76,6 +77,9 @@ type InferenceCtx = {
     updater: (prev: MessageOut[]) => MessageOut[],
   ) => void | ((v: MessageOut[]) => void);
   setCurrentMessage: Dispatch<SetStateAction<string>>;
+  /** The part of an answer the composer's message is about, read when the send runs. */
+  getQuote: () => ComposerQuote | null;
+  setQuote: (quote: ComposerQuote | null) => void;
   setPendingCommand: (v: CommandRef | null) => void;
   setAttachments: (v: File[] | ((prev: File[]) => File[])) => void;
   setIsSendingMessage: (v: boolean) => void;
@@ -278,11 +282,26 @@ export function createInferenceHandlers(ctx: InferenceCtx) {
     // command travels as `message.command`, and the prompt is the text without
     // it. The draft itself stays whole, so a failed send restores it as typed.
     // A mode's command is not in the text: there is nothing to take out.
-    const promptText = draftCommand ? withoutCommandWord(currentMessage, draftCommand.name) : currentMessage;
+    // The quote goes in the text, in front of the question.
+    const quote = fromVoice ? null : ctx.getQuote();
+    const promptText = withQuote(
+      quote?.text,
+      draftCommand ? withoutCommandWord(currentMessage, draftCommand.name) : currentMessage,
+    );
 
     // Ignore empty sends and duplicate submissions while another send is still in flight.
     if (!currentMessage && sendAttachments.length === 0 && !command) return;
     if (ctx.isSendingMessage) return;
+
+    // Asked in a side chat: this conversation stays as it is.
+    const askedFrom = quote?.aside && currentConversation?.id ? resolveLastPersistedMessageId() : null;
+    if (askedFrom) {
+      setCurrentMessage("");
+      ctx.setPendingCommand(null);
+      setAttachments([]);
+      await handleAskAside(askedFrom, currentMessage, { files: sendAttachments, command: draftCommand });
+      return;
+    }
 
     // Validate attachments upfront
     if (sendAttachments.length) {
@@ -314,6 +333,7 @@ export function createInferenceHandlers(ctx: InferenceCtx) {
 
     if (!fromVoice) {
       setCurrentMessage("");
+      ctx.setQuote(null);
       ctx.setPendingCommand(null);
       setAttachments([]);
     }
@@ -358,6 +378,7 @@ export function createInferenceHandlers(ctx: InferenceCtx) {
       } catch (error) {
         if (!fromVoice) {
           setCurrentMessage(currentMessage);
+          ctx.setQuote(quote);
           ctx.setPendingCommand(draftCommand ?? null);
           setAttachments(attachments);
         }
@@ -498,6 +519,7 @@ export function createInferenceHandlers(ctx: InferenceCtx) {
       setCurrentConversation((prev) => (prev && !prev.id ? null : prev));
       if (!fromVoice) {
         setCurrentMessage(currentMessage);
+        ctx.setQuote(quote);
         ctx.setPendingCommand(draftCommand ?? null);
         setAttachments(attachments);
       }
@@ -593,12 +615,19 @@ export function createInferenceHandlers(ctx: InferenceCtx) {
   };
 
   /**
-   * `/btw <question>`: starts a conversation nested under this one, which knows
-   * it up to `messageId` (also a half-written answer), and opens it. The run
-   * going here goes on.
+   * `/btw <question>`, or a question about a quoted passage: starts a
+   * conversation nested under this one, which knows it up to `messageId` (also
+   * a half-written answer), and opens it. The run going here goes on. A quote
+   * in the composer goes with the question either way.
    */
-  const handleAskAside = async (messageId: string, question: string) => {
+  const handleAskAside = async (
+    messageId: string,
+    question: string,
+    { files = [], command }: { files?: File[]; command?: CommandRef } = {},
+  ) => {
     if (!userId || !currentConversation?.id) return;
+    const quote = ctx.getQuote();
+    ctx.setQuote(null);
     const agentId = agents.find((a) => a.id === selectedAgent)?.id ?? currentConversation.agent.id;
     try {
       const { detail } = await beginInferenceRun({
@@ -607,15 +636,19 @@ export function createInferenceHandlers(ctx: InferenceCtx) {
         nestedIn: { conversationId: currentConversation.id, messageId },
         message: buildUserMessage({
           parentMessageId: null,
-          content: question,
-          attachments: [],
+          content: withQuote(quote?.text, command ? withoutCommandWord(question, command.name) : question),
+          attachments: await convertFileAttachments(files),
+          command,
           effort: effortForAgent(ctx.effort, agentId),
         }),
       });
       ctx.openStartedConversation?.(detail);
       persistUIState?.();
     } catch (error) {
-      setCurrentMessage((draft) => draft || `/btw ${question}`);
+      setCurrentMessage((draft) => draft || (quote?.aside ? question : `/btw ${question}`));
+      ctx.setQuote(quote);
+      if (files.length) setAttachments(files);
+      if (command) ctx.setPendingCommand(command);
       toastStartError(toast, error, {
         title: i18n.t("inference:toasts.error"),
         description: i18n.t("inference:toasts.askFailed"),

@@ -75,6 +75,9 @@ def _format_matches(matches: list[dict]) -> str:
             parts.append(dates)
         header = " · ".join(parts)
         lines.append(f"- [{header}] {content}")
+        # On a line of its own: the chat shows the "- [" lines, and an id is not for the user to read.
+        if match.get("conversationId"):
+            lines.append(f"  conversation id: {match['conversationId']}")
     return "Relevant past messages from this user's earlier conversations:\n" + "\n".join(lines)
 
 
@@ -125,7 +128,7 @@ def build_memory_search_tool(*, user_id: str, conversation_id: str | None) -> St
             "relevant to a query, so you can recall and refer to things discussed before. Use it "
             "when the user references earlier context, asks what they told you previously, or when "
             "a past decision/preference/fact would help answer. Returns the most relevant past "
-            "messages with the conversation they came from and who said them. It does not include "
+            "messages with the conversation they came from, its id and who said them. It does not include "
             "the current conversation."
         ),
         args_schema=_MemorySearchArgs,

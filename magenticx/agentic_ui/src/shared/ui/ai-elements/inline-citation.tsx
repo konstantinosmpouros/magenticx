@@ -73,6 +73,8 @@ function useHoverCapable(): boolean {
 
 export const InlineCitation = ({ className, ...props }: ComponentProps<"span">) => (
   <span
+    // Not part of the text around it: a quoted passage leaves it out.
+    data-citation=""
     className={cn(
       "group/citation inline whitespace-nowrap motion-safe:animate-[mx-fade-in_160ms_linear_both]",
       className,

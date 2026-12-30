@@ -131,7 +131,7 @@ The tool is built **per run**, closing over the current `user_id` + `conversatio
 | Embedding call failed | `503` |
 | Max results | `EMBEDDINGS_TOOL_MAX_LIMIT` (20); per-message content capped at `EMBEDDINGS_TOOL_MESSAGE_MAX_CHARS` (800) |
 | Scope | `conversations.user_id = run user AND is_private = false AND conversation_id <> current AND e.model = <user's spec> AND e.dimensions = <query's length>` (enforced in SQL) |
-| Result shape | `MemoryMessageMatch` — `messageId`, `conversationId`, `conversationTitle`, `sender`, `content`, `score`, `createdAt`, `updatedAt` |
+| Result shape | `MemoryMessageMatch` — `messageId`, `conversationId`, `conversationTitle`, `sender`, `content`, `score`, `createdAt`, `updatedAt`. The model reads each match's `conversationId` too, on a line of its own the chat does not show, to link the conversation (`/c/<id>`) |
 
 ---
 

@@ -515,7 +515,7 @@ describe("the send flow while a run streams", () => {
       pendingCommand: null,
       isSendingMessage: false,
       setMessages,
-      setCurrentMessage: vi.fn(),
+      setCurrentMessage: vi.fn(), getQuote: () => null, setQuote: vi.fn(),
       setPendingCommand: vi.fn(),
       setAttachments: vi.fn(),
       setIsSendingMessage: vi.fn(),

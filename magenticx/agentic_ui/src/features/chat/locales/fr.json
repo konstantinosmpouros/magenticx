@@ -202,6 +202,14 @@
     "playFailed": "Le son s'est arrêté avant la fin. Réessayez."
   },
   "copyFailed": "Échec de la copie",
+  "quote": {
+    "actions": "Texte sélectionné",
+    "quote": "Citer",
+    "askAside": "Demander dans une conversation imbriquée",
+    "aside": "Sera demandé dans une conversation imbriquée",
+    "remove": "Retirer la citation",
+    "label": "Citation : {{text}}"
+  },
   "commands": {
     "nothingToCompact": "Rien à compacter pour l’instant",
     "startFirst": "Commencez d’abord une conversation.",

@@ -38,6 +38,8 @@ import { useApprovalMode } from "@/features/chat/hooks/useApprovalMode";
 import { useConnectorSwitches } from "@/features/chat/hooks/useConnectorSwitches";
 import { useComposerProviderGate } from "@/features/chat/hooks/useComposerProviderGate";
 import { MESSAGE_PARAM } from "@/features/chat/hooks/useMessageDeepLink";
+import { usePreparedChat } from "@/features/chat/hooks/usePreparedChat";
+import { splitQuote } from "@/shared/lib/quote";
 import { rememberReturnTo, takeReturnTo } from "@/shared/lib/returnTo";
 import { toastError } from "@/shared/lib/toast";
 import {
@@ -1179,7 +1181,15 @@ export function useChatWorkspace({
   // Back / a reload does not fill the composer again. After the routing
   // effect above, which clears the composer on entering "/".
   const composeDraft = location.pathname === "/" ? composeDraftOf(location.state) : null;
-  const { applyDraft } = composer;
+  const { applyDraft, setQuote } = composer;
+  // A quote is from the conversation it was picked in.
+  useEffect(() => () => setQuote(null), [conversationId, setQuote]);
+  usePreparedChat({
+    ready: location.pathname === "/" && isLoggedIn && Boolean(workspaceUserId) && (authResolved || sessionReady),
+    agents,
+    selectAgent: setSelectedAgent,
+    writeDraft: applyDraft,
+  });
   useEffect(() => {
     if (!composeDraft) return;
     applyDraft(composeDraft);
@@ -1352,6 +1362,8 @@ export function useChatWorkspace({
     },
     setMessages: setConversationMessages,
     setCurrentMessage,
+    getQuote: composer.getQuote,
+    setQuote: composer.setQuote,
     setPendingCommand: composer.setPendingCommand,
     setAttachments,
     setIsSendingMessage,
@@ -1379,9 +1391,11 @@ export function useChatWorkspace({
   const handleCancelQueuedMessage = useCallback(async (messageId: string) => {
     const cancelled = await cancelQueuedMessage(messageId);
     if (cancelled?.content && !getCurrentMessage().trim()) {
-      setCurrentMessage(cancelled.content);
+      const { quote, text } = splitQuote(cancelled.content);
+      setCurrentMessage(text);
+      setQuote(quote ? { text: quote, aside: false } : null);
     }
-  }, [cancelQueuedMessage, getCurrentMessage, setCurrentMessage]);
+  }, [cancelQueuedMessage, getCurrentMessage, setCurrentMessage, setQuote]);
 
   // Conversation handlers
   const {
@@ -1550,7 +1564,7 @@ export function useChatWorkspace({
   useEffect(() => {
     if (!authResolved) return;
     if (!isLoggedIn || !userId) {
-      if (!wasLoggedInRef.current) rememberReturnTo(location.pathname);
+      if (!wasLoggedInRef.current) rememberReturnTo(location.pathname + location.search);
       navigate("/login", { replace: true });
       return;
     }
@@ -1558,7 +1572,7 @@ export function useChatWorkspace({
     if (location.pathname !== "/") return;
     const page = takeReturnTo();
     if (page) navigate(page, { replace: true });
-  }, [authResolved, isLoggedIn, userId, navigate, location.pathname]);
+  }, [authResolved, isLoggedIn, userId, navigate, location.pathname, location.search]);
 
   // Feedback handlers
   const { handleLike, handleDislike } = createFeedbackHandlers({

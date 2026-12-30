@@ -1,3 +1,5 @@
+import { useEffect } from "react";
+
 import { ChatInputBar, type ChatInputBarProps } from "@/features/chat/components/ChatInputBar";
 import {
   useSlashCommands,
@@ -7,7 +9,7 @@ import { useWorkspaceStore } from "@/shared/stores/workspaceStore";
 
 type DraftComposerProps = Omit<
   ChatInputBarProps,
-  "currentMessage" | "setCurrentMessage" | "slash"
+  "currentMessage" | "setCurrentMessage" | "slash" | "quote" | "onRemoveQuote"
 > & {
   /** The slash-command menu's options; the draft is supplied here. */
   slashOptions: Omit<SlashCommandsOptions, "draft" | "setDraft">;
@@ -31,12 +33,21 @@ export function DraftComposer({
 }: DraftComposerProps) {
   const draft = useWorkspaceStore((s) => s.draft);
   const setDraft = useWorkspaceStore((s) => s.setDraft);
+  const quote = useWorkspaceStore((s) => s.quote);
+  const setQuote = useWorkspaceStore((s) => s.setQuote);
   const slash = useSlashCommands({ ...slashOptions, draft, setDraft });
+  // A passage was just picked: what comes next is its question.
+  const { textareaRef } = inputBarProps;
+  useEffect(() => {
+    if (quote) textareaRef.current?.focus();
+  }, [quote, textareaRef]);
   return (
     <ChatInputBar
       {...inputBarProps}
       currentMessage={draft}
       setCurrentMessage={setDraft}
+      quote={quote}
+      onRemoveQuote={() => setQuote(null)}
       slash={slashEnabled ? slash : null}
     />
   );

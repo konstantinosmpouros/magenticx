@@ -171,7 +171,7 @@ describe("/btw", () => {
     userId: "u1", selectedAgent: "", isPrivateMode: false, messages: [], attachments: [], agents: [],
     currentConversation: { id: "p", agent: { id: "a1" }, messages: [] }, currentMessage: "",
     // The parent is answering: the question does not wait for it.
-    isSendingMessage: true, setMessages: vi.fn(), setCurrentMessage: vi.fn(), setPendingCommand: vi.fn(),
+    isSendingMessage: true, setMessages: vi.fn(), setCurrentMessage: vi.fn(), getQuote: () => null, setQuote: vi.fn(), setPendingCommand: vi.fn(),
     setAttachments: vi.fn(), setIsSendingMessage: vi.fn(), setCurrentConversation: vi.fn(), setConversations: vi.fn(),
     toast: vi.fn(), setThinkingState: vi.fn(), streamAbortRef: { current: null }, beginInferenceRun,
     openStartedConversation: vi.fn(),

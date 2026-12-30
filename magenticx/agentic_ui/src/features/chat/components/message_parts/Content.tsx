@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import { memo, useMemo } from "react";
+import { memo, useMemo, useRef } from "react";
 import { motion } from "framer-motion";
 import { Response } from "@/shared/ui/ai-elements/response";
 import { Textarea } from "@/shared/ui/textarea";
@@ -7,6 +7,8 @@ import type { ContentBlock, MessageOut } from "@/shared/lib/types";
 import { normalizeBulletMarkdown } from "@/shared/lib/utils";
 import { MessageImagesProvider } from "./MessageImagesProvider";
 import { useRunBlockedReason } from "@/features/chat/lib/runBlockContext";
+import { splitQuote, textUnderQuote, withQuote } from "@/shared/lib/quote";
+import { QuotedPassage } from "./QuotedPassage";
 
 // ContentBlockView — a timeline content block rendered as markdown. `streaming`
 // while it is the live run's last block, i.e. text may still be arriving in it.
@@ -75,21 +77,45 @@ export function MessageContent({
   // (plan 47) Enter keeps the edit open instead; the Send button says why.
   const { t } = useTranslation("chat");
   const runBlockedReason = useRunBlockedReason();
+  const editorRef = useRef<HTMLTextAreaElement>(null);
+  // A part of an answer the user asked about stands over their question, marked as a quote.
+  const { quote, text } = useMemo(
+    () =>
+      message.sender === "user"
+        ? splitQuote(message.content ?? "")
+        : { quote: null, text: message.content ?? "" },
+    [message.content, message.sender],
+  );
   const normalizedContent = useMemo(
-    () => markCommand(normalizeBulletMarkdown(message.content ?? ""), commandName),
-    [message.content, commandName],
+    () => markCommand(normalizeBulletMarkdown(text), commandName),
+    [text, commandName],
   );
 
   if (isEditing) {
+    // The quote stays a quote while its question is edited, and can be taken away.
+    const draft = editingDraft ?? "";
+    const underQuote = textUnderQuote(draft, quote);
+    const keptQuote = underQuote === null ? null : quote;
     return (
       <motion.div
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         transition={{ duration: 0.2, delay: 0.08, ease: "easeOut" }}
       >
+        {keptQuote ? (
+          <QuotedPassage
+            text={keptQuote}
+            className="mb-1.5 px-1"
+            onRemove={() => {
+              onChangeEditDraft?.(underQuote ?? "");
+              editorRef.current?.focus();
+            }}
+          />
+        ) : null}
         <Textarea
-          value={editingDraft ?? ""}
-          onChange={(event) => onChangeEditDraft?.(event.target.value)}
+          ref={editorRef}
+          value={underQuote ?? draft}
+          onChange={(event) => onChangeEditDraft?.(withQuote(keptQuote, event.target.value))}
           onKeyDown={(event) => {
             // A key that confirms an IME composition is not a send.
             if (event.nativeEvent.isComposing) return;
@@ -122,10 +148,15 @@ export function MessageContent({
 
   const trimmed = normalizedContent.trim();
 
-  if (!trimmed) {
+  if (!trimmed && !quote) {
     return null;
   }
 
   // An agent's stored reply may cite sources; a person's message is shown as typed.
-  return <Response citations={message.sender === "ai"}>{normalizedContent}</Response>;
+  return (
+    <>
+      {quote ? <QuotedPassage text={quote} className="mb-2.5" /> : null}
+      {trimmed ? <Response citations={message.sender === "ai"}>{normalizedContent}</Response> : null}
+    </>
+  );
 }

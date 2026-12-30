@@ -39,9 +39,10 @@ const answer = (markdown: string) =>
 const place = () => screen.getByRole("status").textContent;
 
 describe("which links are the app's", () => {
-  it.each(["/plugins", "/plugins/mcp/gmail", "/automations?view=workflows", "/agents/new", "/settings/providers", "/c/1#m2"])(
+  it.each(["/plugins", "/plugins/mcp/gmail", "/automations?view=workflows", "/agents/new", "/settings/providers", "/c/1#m2",
+    "/?prompt=Plan%20my%20week", "/?agent=Omni-Agent&prompt=Hi"])(
     "%s opens here", (href) => expect(isAppLink(href)).toBe(true));
-  it.each(["//evil.com/plugins", "/\\evil.com", "/plugins\\..\\x", "/pluginsx", "/docs/guide/agents", "/login", "/api/v1/x",
+  it.each(["//evil.com/plugins", "/\\evil.com", "/plugins\\..\\x", "/pluginsx", "/", "/?next=x", "/?prompt=a b", "/docs/guide/agents", "/login", "/api/v1/x",
     "https://example.com/plugins", "javascript:alert(1)", "", undefined])(
     "%s does not", (href) => expect(isAppLink(href)).toBe(false));
   it("reads the Settings section", () => {

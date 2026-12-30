@@ -1,6 +1,7 @@
 import { create } from "zustand";
 
 import { loadSession } from "@/shared/lib/authStorage";
+import type { ComposerQuote } from "@/shared/lib/quote";
 import { CONV_FIRST_PAGE_INDEX } from "@/shared/lib/consts";
 import type {
   Agent,
@@ -81,6 +82,8 @@ type WorkspaceState = {
    * when they run (`getState().draft`).
    */
   draft: string;
+  /** The part of an answer the next message is about; `aside`: it is asked in a side chat. */
+  quote: ComposerQuote | null;
   sidebarOpen: boolean;
   activeProfileTab: string;
 
@@ -110,6 +113,7 @@ type WorkspaceState = {
   setConvIsLoadingMore: (v: SetStateArg<boolean>) => void;
   setStarterSuggestions: (v: SetStateArg<string[]>) => void;
   setDraft: (v: SetStateArg<string>) => void;
+  setQuote: (quote: ComposerQuote | null) => void;
   setSidebarOpen: (v: SetStateArg<boolean>) => void;
   setActiveProfileTab: (v: SetStateArg<string>) => void;
 };
@@ -147,6 +151,7 @@ export const useWorkspaceStore = create<WorkspaceState>((set) => ({
 
   starterSuggestions: [],
   draft: "",
+  quote: null,
   sidebarOpen: false,
   activeProfileTab: "general",
 
@@ -185,6 +190,7 @@ export const useWorkspaceStore = create<WorkspaceState>((set) => ({
       starterSuggestions: [],
       // Never carry one account's unsent words over to another.
       draft: "",
+      quote: null,
     })),
 
   setIsLoggedIn: (v) => set((s) => ({ isLoggedIn: resolve(v, s.isLoggedIn) })),
@@ -216,6 +222,7 @@ export const useWorkspaceStore = create<WorkspaceState>((set) => ({
   setStarterSuggestions: (v) =>
     set((s) => ({ starterSuggestions: resolve(v, s.starterSuggestions) })),
   setDraft: (v) => set((s) => ({ draft: resolve(v, s.draft) })),
+  setQuote: (quote) => set({ quote }),
   setSidebarOpen: (v) => set((s) => ({ sidebarOpen: resolve(v, s.sidebarOpen) })),
   setActiveProfileTab: (v) => set((s) => ({ activeProfileTab: resolve(v, s.activeProfileTab) })),
 }));

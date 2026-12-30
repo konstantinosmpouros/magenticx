@@ -10,6 +10,9 @@ describe("returnTo", () => {
   it("gives the page back once", () => {
     rememberReturnTo("/workflows/w1/runs/r1");
     expect(takeReturnTo()).toBe("/workflows/w1/runs/r1");
+    // The new chat itself is home, unless the link prepared it.
+    rememberReturnTo("/?prompt=Hi");
+    expect(takeReturnTo()).toBe("/?prompt=Hi");
     expect(takeReturnTo()).toBeNull();
   });
 

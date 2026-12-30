@@ -54,13 +54,24 @@ Choose the microphone, speak, and choose **Use recording**. Your words are added
 
 ## Ask about magenticX itself
 
-The agent you talk to knows the app. Ask how something is done, or why something of yours does not work: "how do I get my new mail every morning?". It reads this guide, and it can look at what you have set up: your connectors, schedules, workflows, agents and providers. It never sees your keys, and looking changes nothing. A link in its answer opens the page it talks about.
+The agent you talk to knows the app. Ask how something is done, or why something of yours does not work: "how do I get my new mail every morning?". It reads this guide, and it can look at what you have set up: your connectors, schedules, workflows, agents and providers. It never sees your keys, and looking changes nothing. A link in its answer opens the page it talks about, or the conversation, when it speaks of one of yours.
 
 ## While the agent works
 
 You see each step as it happens. You can stop it, or send another message that waits in line. [Follow the work](/docs/guide/follow-the-work) explains the steps, plans, questions and helpers.
 
 You can also close the page. The work goes on, and the answer is there when you come back.
+
+## Ask about a part of an answer
+
+Select some text of an answer. A small bar comes up over it:
+
+| In the bar | What it does |
+| --- | --- |
+| **Quote** | Puts the text over the message box. Write your question under it and send: both go together. |
+| **Ask in a side chat** | The same, but the question opens a new conversation nested under this one. It knows what was said up to there, and this one stays as it is. |
+
+The quote stays at the top of the message you sent; a long one shows only its start and its end. The **×** takes it away before you send, or later, when you edit the message.
 
 ## After the answer
 
@@ -125,6 +136,12 @@ A conversation gets its title from your first message. Its menu (**⋯**) lets y
 - **Pin** it to the top of the list. You can pin up to 30.
 - **Archive** it. It leaves the list, and you find it in **Settings**, **Data controls**.
 - **Delete** it, with its files. This happens at once and cannot be undone.
+
+## A link to a prepared chat
+
+A link can open a new chat with the message already written, for a bookmark or a document. Ask the agent for one ("make me a link that asks for my weekly plan"), or write it yourself: add `/?prompt=` and your text to the address of magenticX, and `&agent=` with an agent's name to choose who answers, as in `/?prompt=Plan%20my%20week&agent=Omni-Agent`. A space is written `%20`.
+
+Nothing is sent by itself: you read the message and press Enter.
 
 ## Private chat
 

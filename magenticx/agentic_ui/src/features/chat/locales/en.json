@@ -202,6 +202,14 @@
     "playFailed": "The sound stopped before the end. Try again."
   },
   "copyFailed": "Copy failed",
+  "quote": {
+    "actions": "Selected text",
+    "quote": "Quote",
+    "askAside": "Ask in a side chat",
+    "aside": "Will be asked in a side chat",
+    "remove": "Remove the quote",
+    "label": "Quote: {{text}}"
+  },
   "commands": {
     "nothingToCompact": "Nothing to compact yet",
     "startFirst": "Start a conversation first.",

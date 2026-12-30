@@ -45,6 +45,9 @@ export function useComposer({
   const setCurrentMessage = useWorkspaceStore((s) => s.setDraft);
   const draftIsEmpty = useWorkspaceStore((s) => s.draft.trim() === "");
   const getCurrentMessage = useCallback(() => useWorkspaceStore.getState().draft, []);
+  // The part of an answer the next message is about (AnswerSelectionBar).
+  const setQuote = useWorkspaceStore((s) => s.setQuote);
+  const getQuote = useCallback(() => useWorkspaceStore.getState().quote, []);
   // The slash command picked for the next send (plan 35), shown as a chip in
   // the composer. One send only: the send handler clears it.
   const [pendingCommand, setPendingCommand] = useState<CommandRef | null>(null);
@@ -160,6 +163,8 @@ export function useComposer({
     getCurrentMessage,
     draftIsEmpty,
     setCurrentMessage,
+    getQuote,
+    setQuote,
     pendingCommand,
     setPendingCommand,
     attachments,

@@ -5,6 +5,7 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Clock3, Paperclip, SendHorizontal, ShieldAlert, X } from "lucide-react";
 
 import { toTitleCase, useBackgroundTasksContext, waitingTasks } from "@/features/inference";
+import { splitQuote } from "@/shared/lib/quote";
 import type { QueuedMessage } from "@/shared/lib/types";
 import {
   Queue,
@@ -73,10 +74,11 @@ function queuedHint(t: TFunction<"chat">, first: QueuedMessage, count: number): 
 /** What a queued line shows: its slash command, its text (or its files). */
 function QueuedText({ message }: { message: QueuedMessage }) {
   const { t } = useTranslation("chat");
+  const { text } = splitQuote(message.content ?? "");
   return (
-    <QueueItemContent title={message.content}>
+    <QueueItemContent title={text}>
       {message.commandName ? <span className="font-medium text-primary">/{message.commandName} </span> : null}
-      {message.content ||
+      {text ||
         (message.attachmentCount
           ? t("queue.files", { count: message.attachmentCount })
           : t("queue.yourMessage"))}

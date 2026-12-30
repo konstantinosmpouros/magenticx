@@ -16,6 +16,7 @@ import type { AttachmentLike } from "./message_parts/MessageAttachments";
 import { ChatMessage } from "./ChatMessage";
 import { AiTransitionIndicator } from "./AiTransitionIndicator";
 import { CompactionMarker } from "./message_parts/ConversationMarkers";
+import { AnswerSelectionBar } from "./AnswerSelectionBar";
 import { ConversationRail } from "./message_parts/ConversationRail";
 import { LivePlan } from "./plan/LivePlan";
 import { TaskNoticeRow } from "./message_parts/TaskNoticeRow";
@@ -1240,6 +1241,7 @@ export default function ChatBody({
       {!loadingConversation && (
         <ConversationRail messages={railMessages} viewportRef={viewportRef} columnRef={columnRef} topInset={topInset} />
       )}
+      {readOnly ? null : <AnswerSelectionBar viewportRef={viewportRef} topInset={topInset} />}
       {/* One drill-down for the conversation's background tasks, any depth. */}
       <button
         type="button"
