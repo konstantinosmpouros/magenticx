@@ -13,6 +13,7 @@ export const AGENTS_BASE_PATH = `${API_BASE_PATH}/agents`;
 export const PREFERENCES_BASE_PATH = `${API_BASE_PATH}/preferences`;
 export const NOTIFICATIONS_BASE_PATH = `${API_BASE_PATH}/notifications`;
 export const CONVERSATIONS_BASE_PATH = `${API_BASE_PATH}/conversations`;
+export const CONVERSATION_GROUPS_BASE_PATH = `${API_BASE_PATH}/conversation-groups`;
 export const MESSAGES_BASE_PATH = `${API_BASE_PATH}/messages`;
 export const ATTACHMENTS_BASE_PATH = `${API_BASE_PATH}/attachments`;
 export const INFERENCE_BASE_PATH = `${API_BASE_PATH}/inference`;

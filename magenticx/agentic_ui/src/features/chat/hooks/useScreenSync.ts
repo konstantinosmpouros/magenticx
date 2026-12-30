@@ -8,10 +8,16 @@
  */
 import { useCallback, useEffect, useRef, type Dispatch, type SetStateAction } from "react";
 
-import { connectSidebarChannel, getConversationDetail, getSidebarConversations } from "@/shared/lib/api";
+import {
+  connectSidebarChannel,
+  getConversationDetail,
+  getConversationGroups,
+  getSidebarConversations,
+} from "@/shared/lib/api";
 import { CONV_INITIAL_PAGE_SIZE } from "@/shared/lib/consts";
 import type { ConversationDetail, ConversationSummary, SidebarFrame } from "@/shared/lib/types";
 import { sortByUpdatedAtDesc } from "@/shared/lib/utils";
+import { loadedBackTo, pageReach } from "@/features/chat/lib/recentRows";
 import { patchRowById } from "@/features/inference/runState";
 import { useWorkspaceStore } from "@/shared/stores/workspaceStore";
 
@@ -74,8 +80,7 @@ export function mergeSidebarPage(
 ): ConversationSummary[] {
   const held = new Map(rows.map((row) => [row.id, row]));
   const fresh = new Set(page.map((row) => row.id));
-  const recent = page.filter((row) => !row.isPinned && !row.nestedParentId);
-  const reach = recent.length < pageSize ? 0 : Math.min(...recent.map((row) => Date.parse(row.updated_at)));
+  const reach = pageReach(page, pageSize);
   const stays = (row: ConversationSummary): boolean => {
     if (fresh.has(row.id)) return false;
     if (!before.has(row.id)) return true;
@@ -83,7 +88,8 @@ export function mergeSidebarPage(
       const parent = held.get(row.nestedParentId);
       return parent !== undefined && stays(parent);
     }
-    return !row.isPinned && Date.parse(row.updated_at) < reach;
+    // Every pinned and every grouped one was read.
+    return !row.isPinned && !row.groupId && Date.parse(row.updated_at) < reach;
   };
   return sortByUpdatedAtDesc([
     ...page.map((row) => {
@@ -101,8 +107,8 @@ export function mergeSidebarPage(
 /**
  * The sidebar's rows after the agent started a conversation or renamed, pinned
  * or archived some. An archived one leaves with those nested under it. One the
- * sidebar does not have comes in only where it has a place: pinned, or under a
- * parent that is here. Any other is on a page not loaded yet, or came back from
+ * sidebar does not have comes in only where it has a place: pinned, in a group, or
+ * under a parent that is here. Any other is on a page not loaded yet, or came back from
  * the archive, which the sidebar's own read brings (`rereadSidebar`).
  */
 export function mergeChangedConversations(
@@ -122,7 +128,9 @@ export function mergeChangedConversations(
       return { ...next, activeRunId, isStreaming, isWaiting, hasActiveTasks };
     }),
     ...[...news.values()].filter(
-      (row) => !here.has(row.id) && (row.isPinned || (row.nestedParentId && here.has(row.nestedParentId))),
+      (row) =>
+        !here.has(row.id) &&
+        (row.isPinned || row.groupId || (row.nestedParentId && here.has(row.nestedParentId))),
     ),
   ]);
 }
@@ -141,8 +149,8 @@ export function mergeLiveRow(
   if (row.isArchived) return withoutRow(rows, row.id);
   const mine = rows.find((held) => held.id === row.id);
   const parent = row.nestedParentId ? rows.find((held) => held.id === row.nestedParentId) : null;
-  if (!mine && !row.isPinned) {
-    const top = rows.filter((held) => !held.isPinned && !held.nestedParentId);
+  if (!mine && !row.isPinned && !row.groupId) {
+    const top = rows.filter((held) => !held.isPinned && !held.groupId && !held.nestedParentId);
     const oldest = Math.min(...top.map((held) => Date.parse(held.updated_at)));
     if (row.nestedParentId ? !parent : Date.parse(row.updated_at) < oldest) return null;
   }
@@ -163,16 +171,34 @@ export function mergeLiveRow(
 const withoutRow = (rows: ConversationSummary[], id: string): ConversationSummary[] =>
   rows.some((row) => row.id === id) ? rows.filter((row) => row.id !== id && row.nestedParentId !== id) : rows;
 
-/** Read the sidebar's first page again and take in what changed. A failure leaves it as it is. */
+/** Read the user's groups. A failure leaves them as they are, or none when they were never read. */
+async function readGroups(userId: string): Promise<void> {
+  try {
+    const groups = await getConversationGroups(userId);
+    if (useWorkspaceStore.getState().userId === userId) useWorkspaceStore.getState().setConversationGroups(groups);
+  } catch (error) {
+    if (useWorkspaceStore.getState().userId === userId)
+      // Their conversations then show in Recent, rather than nowhere.
+      useWorkspaceStore.getState().setConversationGroups((held) => held ?? []);
+    if (import.meta.env.DEV) console.warn("Failed to read the groups:", error);
+  }
+}
+
+/** Read the sidebar's first page and its groups again and take in what changed. A failure leaves them as they are. */
 export async function rereadSidebar(
   userId: string,
   setConversations: Dispatch<SetStateAction<ConversationSummary[]>>,
 ): Promise<void> {
   const before = new Map(useWorkspaceStore.getState().conversations.map((row) => [row.id, row]));
+  void readGroups(userId);
   try {
     const page = await getSidebarConversations(userId, CONV_INITIAL_PAGE_SIZE);
     // The account may have been switched meanwhile.
     if (useWorkspaceStore.getState().userId !== userId) return;
+    const reach = pageReach(page, CONV_INITIAL_PAGE_SIZE);
+    // Never less far back than it was: what shows stays.
+    const { conversations, setConvLoadedTo } = useWorkspaceStore.getState();
+    setConvLoadedTo((known) => (conversations.length ? Math.min(loadedBackTo(conversations, known), reach) : reach));
     setConversations((rows) => mergeSidebarPage(rows, page, before, CONV_INITIAL_PAGE_SIZE));
   } catch (error) {
     if (import.meta.env.DEV) console.warn("Failed to re-read the sidebar:", error);
@@ -203,6 +229,10 @@ export function useLiveSidebar({
         setConversations((rows) => withoutRow(rows, frame.conversationId));
         return;
       }
+      if (frame.type === "conversation_groups") {
+        useWorkspaceStore.getState().setConversationGroups(frame.groups);
+        return;
+      }
       onRow(frame.conversation);
       const { conversations, currentConversation } = useWorkspaceStore.getState();
       const rows = mergeLiveRow(conversations, frame.conversation, currentConversation?.id ?? null);
@@ -214,6 +244,11 @@ export function useLiveSidebar({
   const onOpen = useCallback(() => {
     if (userId) void rereadSidebar(userId, setConversations);
   }, [setConversations, userId]);
+
+  // With the first load of the list; from then on `rereadSidebar` reads them with it.
+  useEffect(() => {
+    if (userId) void readGroups(userId);
+  }, [userId]);
 
   const alone = Boolean(userId) && !conversationId;
   useEffect(() => {

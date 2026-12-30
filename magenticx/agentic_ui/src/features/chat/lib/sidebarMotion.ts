@@ -5,7 +5,7 @@
 /** A gentle spring for list rows sliding to a new place (a pin, a new chat on top). */
 const ROW_SPRING = { type: "spring", stiffness: 520, damping: 42, mass: 0.8 } as const;
 
-/** Fade-and-drop for a section's list (Workflows, Pinned, Chats). */
+/** Fade-and-drop for a section's list (Pinned, a group, Recent). */
 export const sectionListMotion = (reduceMotion: boolean | null) => ({
   initial: reduceMotion ? { opacity: 0 } : { opacity: 0, y: -6 },
   animate: { opacity: 1, y: 0 },

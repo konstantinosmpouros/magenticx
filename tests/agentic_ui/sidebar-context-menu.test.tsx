@@ -92,7 +92,7 @@ describe("sidebar conversation right-click menu", () => {
     const labels = within(menu)
       .getAllByRole("menuitem")
       .map((item) => item.textContent);
-    expect(labels).toEqual(["Rename", "Pin", "Mark as unread", "Archive", "Report", "Delete"]);
+    expect(labels).toEqual(["Rename", "Pin", "Move to group", "Mark as unread", "Archive", "Report", "Delete"]);
     expect(onFloating).toHaveBeenLastCalledWith(true);
 
     fireEvent.click(within(menu).getByRole("menuitem", { name: "Delete" }));
@@ -204,7 +204,7 @@ describe("sidebar density on a phone", () => {
     expect(artifacts.className).toContain("!h-9");
     expect(artifacts.className).not.toMatch(PHONE_GROWTH);
 
-    const chats = screen.getByText("Chats").closest("button")!;
+    const chats = screen.getByText("Recent").closest("button")!;
     expect(chats.className).toMatch(/(^|\s)h-8(\s|$)/);
     expect(chats.className).not.toMatch(PHONE_GROWTH);
 

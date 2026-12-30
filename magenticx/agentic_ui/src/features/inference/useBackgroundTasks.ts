@@ -195,7 +195,11 @@ export function useBackgroundTasks({
         onConversationsChangedRef.current(frame.conversations, frame.run);
         return;
       }
-      if (frame.type === "conversation" || frame.type === "conversation_removed") {
+      if (
+        frame.type === "conversation" ||
+        frame.type === "conversation_removed" ||
+        frame.type === "conversation_groups"
+      ) {
         onSidebarFrameRef.current?.(frame);
         return;
       }

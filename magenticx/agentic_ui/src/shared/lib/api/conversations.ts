@@ -25,18 +25,20 @@ import {
   transformMessage,
   transformSidebarRows,
 } from "../consts";
+import { getGroupedConversations } from "./conversationGroups";
 import { CONVERSATIONS_BASE_PATH } from "./paths";
 import { i18n } from "../i18n";
 
 // Fetch conversations for a user. The bridge returns either a bare array or a
 // Page shape ({ items, total, page, size }); both are accepted. Nested ones come
-// right after their parent (`nestedParentId`), outside the page's `size`.
+// right after their parent (`nestedParentId`), outside the page's `size`. Those in
+// a group are left out: `getGroupedConversations` reads them.
 export async function getConversations(
   userId: string,
   page: number = 1,
   size: number = 10,
 ): Promise<ConversationSummary[]> {
-  const data = await requestJson(`${CONVERSATIONS_BASE_PATH}/${userId}?page=${page}&size=${size}`, {
+  const data = await requestJson(`${CONVERSATIONS_BASE_PATH}/${userId}?ungrouped=true&page=${page}&size=${size}`, {
     schema: WirePageItemsSchema,
     fallbackMessage: i18n.t("common:errors.api.failedFetchConversations"),
   });
@@ -59,18 +61,19 @@ async function getPinnedConversations(userId: string): Promise<ConversationSumma
   return transformSidebarRows(data);
 }
 
-// The sidebar's first load: every pin plus the first page of Chats, fetched in
-// parallel. The two lists are disjoint server-side, so they simply concatenate;
-// later pages come from getConversations and never contain a pinned row.
+// The sidebar's first load: every pin, everything in a group and the first page of
+// Recent, fetched in parallel. The lists are disjoint server-side, so they simply
+// concatenate; later pages come from getConversations and hold rows of Recent only.
 export async function getSidebarConversations(
   userId: string,
   size: number,
 ): Promise<ConversationSummary[]> {
-  const [pinned, recent] = await Promise.all([
+  const [pinned, grouped, recent] = await Promise.all([
     getPinnedConversations(userId),
+    getGroupedConversations(userId),
     getConversations(userId, 1, size),
   ]);
-  return [...pinned, ...recent];
+  return [...pinned, ...grouped, ...recent];
 }
 
 /** How many archived chats each month holds; `query` narrows them by title. */

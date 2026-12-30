@@ -12,12 +12,12 @@
     "more": "Mais",
     "moreAria": "Mais páginas",
     "sections": {
-      "workflows": "Fluxos de trabalho",
       "pinned": "Fixadas",
-      "chats": "Conversas"
+      "recent": "Recentes"
     },
     "empty": "Nenhuma conversa ainda",
-    "allPinned": "As conversas que você não fixou aparecem aqui.",
+    "recentEmpty": "Suas outras conversas aparecem aqui.",
+    "workflow": "Fluxo de trabalho",
     "automationsRunning": "{{count}} em execução"
   },
   "accountMenu": {
@@ -37,6 +37,27 @@
     "logOut": "Sair",
     "logOutOf": "Sair de {{account}}",
     "logOutAll": "Sair de todas as contas"
+  },
+  "groups": {
+    "new": "Novo grupo",
+    "newFromMenu": "Novo grupo…",
+    "name": "Nome do grupo",
+    "options": "Opções de {{name}}",
+    "delete": "Excluir grupo",
+    "deleteNote": "As conversas dele voltam para Recentes",
+    "deleteTitle": "Excluir “{{name}}”?",
+    "deleteBody": "Nada do que está nele é excluído: as conversas e os fluxos de trabalho voltam para Recentes.",
+    "dropHere": "Arraste conversas para cá",
+    "moveTo": "Mover para um grupo",
+    "removeFrom": "Remover do grupo",
+    "toasts": {
+      "createFailed": "Não foi possível criar o grupo",
+      "renameFailed": "Não foi possível renomear o grupo",
+      "deleteFailed": "Não foi possível excluir o grupo",
+      "orderFailed": "Não foi possível mover o grupo",
+      "moveChatFailed": "Não foi possível mover a conversa",
+      "moveWorkflowFailed": "Não foi possível mover o fluxo de trabalho"
+    }
   },
   "conversationRow": {
     "untitled": "Conversa sem título",

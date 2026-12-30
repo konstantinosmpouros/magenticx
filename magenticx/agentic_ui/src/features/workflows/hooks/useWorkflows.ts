@@ -32,7 +32,7 @@ const sameWorkflows = (a: Workflow[], b: Workflow[]): boolean =>
 
 /**
  * The signed-in user's workflows (summaries: no spec), for the sidebar's
- * Workflows section and anything else that lists them.
+ * list and anything else that lists them.
  *
  * Loaded once per user and again when the tab comes back into view (at most
  * once per {@link WORKFLOWS_VISIBLE_RELOAD_MIN_MS}) — a workflow created

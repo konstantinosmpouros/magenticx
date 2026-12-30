@@ -11,7 +11,6 @@ import {
   LifeBuoy,
   LogOut,
   type LucideIcon,
-  MessageSquare,
   MoreHorizontal,
   Palette,
   PanelLeft,
@@ -23,15 +22,9 @@ import {
   Workflow,
 } from "lucide-react";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { useTranslation } from "react-i18next";
 
-import type {
-  AccountSummary,
-  ConversationSummary,
-  UserProfile,
-  Workflow as WorkflowSummary,
-} from "@/shared/lib/types";
+import type { AccountSummary, UserProfile } from "@/shared/lib/types";
 import AccountMenu, { AccountMenuItems } from "@/features/auth/components/AccountMenu";
 import { cn } from "@/shared/lib/utils";
 import { PluginsIcon } from "@/shared/ui/plugins-icon";
@@ -39,9 +32,6 @@ import {
   Sidebar as SidebarRoot,
   SidebarContent,
   SidebarFooter,
-  SidebarGroup,
-  SidebarGroupContent,
-  SidebarGroupLabel,
   SidebarHeader,
   SidebarMenu,
   SidebarMenuAction,
@@ -50,7 +40,6 @@ import {
   SidebarTrigger,
   useSidebar,
 } from "@/shared/ui/sidebar";
-import { Skeleton } from "@/shared/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/shared/ui/tooltip";
 import { NewChatIcon } from "@/shared/ui/new-chat-icon";
 import { AgentsIcon } from "@/shared/ui/agents-icon";
@@ -58,25 +47,8 @@ import { BrandLogo } from "@/shared/ui/brand-logo";
 import { INTERACTIVE_SURFACE, PRODUCT_NAME, uiLanguageInfo } from "@/shared/lib/consts";
 import { useTouchMenuTrigger } from "@/shared/hooks/useTouchMenuTrigger";
 import { useSidebarNavFit } from "@/features/chat/hooks/useSidebarNavFit";
-import { useStableHandlers } from "@/shared/hooks/useStableHandlers";
-import { useVirtualList } from "@/shared/hooks/useVirtualList";
-import {
-  loadFoldedChats,
-  loadSidebarSectionOpen,
-  saveFoldedChats,
-  saveSidebarSectionOpen,
-} from "@/shared/lib/sidebarStorage";
 import { RADIX_MOTION } from "@/shared/lib/motion/panels";
-import {
-  rowMotion,
-  sectionListMotion,
-} from "@/features/chat/lib/sidebarMotion";
-import {
-  MotionMenuItem,
-  SidebarListRow,
-  SidebarListRowTitle,
-} from "@/features/chat/components/SidebarListRow";
-import { ConversationRow, type RowFocusHandoff } from "@/features/chat/components/ConversationRow";
+import { SidebarHistory, type SidebarHistoryData } from "@/features/chat/components/SidebarHistory";
 import { SelectedIndicator } from "@/shared/ui/selected-indicator";
 
 // The policies in the Help flyout. The documentation and the page about deleting
@@ -92,23 +64,7 @@ const LEGAL_LINKS: HelpLink[] = [
   { href: "/cookies", labelKey: "accountMenu.cookies", Icon: Cookie },
 ];
 
-type ChatSidebarProps = {
-  conversations: ConversationSummary[];
-  currentConversationId: string | null;
-  onSelectConversation: (conversation: ConversationSummary) => void;
-  onDeleteConversation: (id: string, e?: React.MouseEvent) => void;
-  onRenameConversation?: (id: string, newTitle: string) => Promise<void> | void;
-  onArchiveConversation?: (id: string) => void;
-  /** Pin an unpinned conversation, or unpin a pinned one. */
-  onTogglePinConversation?: (conversation: ConversationSummary) => void;
-  onToggleUnreadConversation?: (conversation: ConversationSummary) => void;
-  onReportConversation?: (id: string) => void;
-  /** Warm a conversation's data when its row is hovered or focused (plan 45). */
-  onPrefetchConversation?: (conversationId: string) => void;
-  onLoadMore: () => void;
-  isLoadingMore: boolean;
-  isInitialLoading: boolean;
-  hasMore: boolean;
+type ChatSidebarProps = SidebarHistoryData & {
   onTitleClick: () => void;
   onNewChat: () => void;
   onOpenSearch: () => void;
@@ -124,12 +80,6 @@ type ChatSidebarProps = {
   onOpenPlugins?: () => void;
   /** The page open over the chat, if any — its menu entry is highlighted. */
   activePage?: SidebarPage | null;
-  /** The user's workflows: one entry each in the Workflows section (hidden when there are none). */
-  workflows?: WorkflowSummary[];
-  /** The workflow whose view is open, if any — its entry is highlighted. */
-  activeWorkflowId?: string | null;
-  /** Open a workflow's view ("/workflows/:id"). */
-  onOpenWorkflow?: (workflowId: string) => void;
   /** Open the settings panel, optionally on a specific section. */
   onOpenSettings: (tab?: string) => void;
   /** Open the small "Edit profile" dialog. */
@@ -164,85 +114,6 @@ type ChatSidebarProps = {
     toggleCollapsedOnBlankArea: (event: React.MouseEvent) => void;
   };
 };
-
-const ConversationLoadingSkeleton = ({ count = 3 }: { count?: number }) => (
-  <div className="space-y-2 pt-2" aria-hidden="true">
-    {Array.from({ length: count }).map((_, index) => (
-      <div key={`conversation-skeleton-${index}`} className="rounded-lg px-3 py-3">
-        <div className="flex items-center gap-3">
-          <Skeleton className="h-9 w-9 rounded-full" />
-          <div className="flex flex-1 flex-col gap-2">
-            <Skeleton className="h-4 w-2/3" />
-            <Skeleton className="h-3 w-full" />
-          </div>
-        </div>
-      </div>
-    ))}
-  </div>
-);
-
-const pinnedTime = (conversation: ConversationSummary) =>
-  conversation.pinnedAt ? new Date(conversation.pinnedAt).getTime() : 0;
-
-/**
- * Above this many chats the Chats section is virtualized (plan 45, Phase 6):
- * only the rows near the viewport are in the DOM. Below it the list keeps its
- * full motion — the staggered entrance, the slide on reorder, the slide-out on
- * delete — which a virtualized list cannot have (its rows mount and unmount
- * with the scroll). Sixty rows is two screens of chats, a DOM the browser
- * handles easily; most users never cross it.
- */
-const VIRTUALIZE_CHATS_AT = 60;
-/** A chat row's height: `min-h-[2rem]` (44px on phones), no gap. Measured once rendered (a rename field is taller). */
-const CHAT_ROW_ESTIMATE_PX = 32;
-/** The Chats section's scroll box (SidebarSection's list). */
-const CHATS_SCROLL_BOX = '[data-sidebar="chats-list"]';
-
-/**
- * The Chats section's rows, virtualized: a `position: relative` list as tall
- * as every row, with only the window near the viewport rendered, each row
- * placed at its offset. The row being renamed and the row holding keyboard
- * focus stay rendered when scrolled away (useVirtualList), so neither loses
- * its field or its focus to a scroll.
- */
-function VirtualChatRows({
-  conversations,
-  keepMountedId,
-  renderRow,
-}: {
-  conversations: ConversationSummary[];
-  keepMountedId: string | null;
-  renderRow: (
-    conversation: ConversationSummary,
-    index: number,
-    virtualOffset: number,
-    measureRef: (element: Element | null) => void,
-  ) => React.ReactNode;
-}) {
-  const keys = React.useMemo(() => conversations.map((conversation) => conversation.id), [conversations]);
-  const keepMountedKeys = React.useMemo(() => [keepMountedId], [keepMountedId]);
-  const { listRef, virtualItems, totalSize, scrollMargin, measureElement, onFocus } =
-    useVirtualList<HTMLUListElement>({
-      keys,
-      estimateSize: CHAT_ROW_ESTIMATE_PX,
-      scrollContainerSelector: CHATS_SCROLL_BOX,
-      overscan: 10,
-      keepMountedKeys,
-    });
-  return (
-    <SidebarMenu
-      ref={listRef}
-      data-virtualized="true"
-      className="relative !gap-0"
-      style={{ height: totalSize }}
-      onFocus={onFocus}
-    >
-      {virtualItems.map((item) =>
-        renderRow(conversations[item.index], item.index, item.start - scrollMargin, measureElement),
-      )}
-    </SidebarMenu>
-  );
-}
 
 // The top actions' icons grow a little on hover (the row is `group/nav`).
 const NAV_ICON_MOTION =
@@ -284,146 +155,7 @@ const PAGE_ENTRY_ACTIVE =
 /** The active page's icon takes the theme's colour, on its pill. */
 const PAGE_ICON_ACTIVE = "group-data-[active=true]/nav:text-[hsl(var(--primary))]";
 
-/**
- * A sidebar section heading that folds its list ("Workflows", "Pinned",
- * "Chats"): bold and bright with its arrow beside the name, so it reads
- * apart from the (indented, greyer) rows under it.
- *
- * A plain disclosure button rather than Radix Collapsible: its Content hides
- * itself the instant `open` flips, which would cut the list's exit fade.
- * aria-expanded/-controls carry the state for assistive tech.
- */
-function SectionToggle({
-  label,
-  open,
-  controlsId,
-  onToggle,
-}: {
-  label: string;
-  open: boolean;
-  controlsId: string;
-  onToggle: () => void;
-}) {
-  return (
-    <SidebarGroupLabel asChild>
-      <button
-        type="button"
-        aria-expanded={open}
-        aria-controls={controlsId}
-        onClick={onToggle}
-        className="group/section mr-2 h-8 gap-1 px-2.5 text-left text-[13px] font-semibold text-foreground transition-colors duration-150 hover:text-foreground focus-visible:text-foreground"
-      >
-        <span>{label}</span>
-        <ChevronRight
-          aria-hidden="true"
-          className={cn(
-            "!size-3.5 text-muted-foreground opacity-70 transition-[transform,opacity] duration-200 ease-out group-hover/section:opacity-100 group-focus-visible/section:opacity-100 motion-reduce:transition-none",
-            open && "rotate-90",
-          )}
-        />
-      </button>
-    </SidebarGroupLabel>
-  );
-}
-
-/**
- * One folding section of the sidebar (Workflows, Pinned, Chats): the heading
- * and the list it folds. The three share this one path, so they expand and
- * collapse alike: the list fades in and drops into place
- * (`sectionListMotion`), its rows fade in on a short stagger (`rowMotion`, see
- * `SidebarSectionRows`), and on collapse it all mirrors back out.
- */
-function SidebarSection({
-  label,
-  open,
-  onToggle,
-  listId,
-  groupClassName,
-  listClassName,
-  contentClassName,
-  listRef,
-  onScroll,
-  children,
-}: {
-  label: string;
-  open: boolean;
-  onToggle: () => void;
-  listId: string;
-  groupClassName?: string;
-  /** The list's own box: its cap (a long list scrolls on its own) and padding. */
-  listClassName?: string;
-  contentClassName?: string;
-  listRef?: React.Ref<HTMLDivElement>;
-  onScroll?: React.UIEventHandler<HTMLDivElement>;
-  children: React.ReactNode;
-}) {
-  const reduceMotion = useReducedMotion();
-  return (
-    <SidebarGroup className={cn("gap-2 pb-0 pl-0 pr-0", groupClassName)}>
-      <SectionToggle label={label} open={open} controlsId={listId} onToggle={onToggle} />
-      <AnimatePresence initial={false}>
-        {open && (
-          <motion.div
-            key="list"
-            id={listId}
-            ref={listRef}
-            onScroll={onScroll}
-            // The chat lists' scrollbar styling (scrollbars.css).
-            data-sidebar="chats-list"
-            data-motion="section-list"
-            className={cn("overflow-y-auto overflow-x-hidden pr-2", listClassName)}
-            // Lets the rows' layout animations account for this list's scroll.
-            layoutScroll
-            {...sectionListMotion(reduceMotion)}
-          >
-            {/* The rows hang under the heading like files under a folder:
-                indented, along a faint guide line. */}
-            <SidebarGroupContent
-              className={cn("ml-3.5 w-auto border-l border-[hsl(var(--sidebar-border))] pl-1.5", contentClassName)}
-            >
-              {children}
-            </SidebarGroupContent>
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </SidebarGroup>
-  );
-}
-
-/**
- * A section's rows: they fade in (staggered) as the list opens, and leave
- * sliding out. `initial={false}` skips the entrance, for rows that were
- * already on screen in another form (the Chats list leaving its virtualized one).
- */
-function SidebarSectionRows({
-  initial = true,
-  children,
-}: {
-  initial?: boolean;
-  children: React.ReactNode;
-}) {
-  return (
-    <SidebarMenu className="!gap-0">
-      <AnimatePresence initial={initial}>{children}</AnimatePresence>
-    </SidebarMenu>
-  );
-}
-
 function ChatSidebar({
-  conversations,
-  currentConversationId,
-  onSelectConversation,
-  onDeleteConversation,
-  onRenameConversation,
-  onArchiveConversation,
-  onTogglePinConversation,
-  onToggleUnreadConversation,
-  onReportConversation,
-  onPrefetchConversation,
-  onLoadMore,
-  isLoadingMore,
-  isInitialLoading,
-  hasMore,
   onTitleClick,
   onNewChat,
   onOpenSearch,
@@ -433,9 +165,6 @@ function ChatSidebar({
   onOpenArtifacts,
   onOpenPlugins,
   activePage = null,
-  workflows = [],
-  activeWorkflowId = null,
-  onOpenWorkflow,
   onOpenSettings,
   onEditProfile,
   onOpenShortcuts,
@@ -455,30 +184,11 @@ function ChatSidebar({
   dismissFloatingUiSignal = 0,
   onFloatingUiStateChange,
   sidebarInteractionHook,
+  ...history
 }: ChatSidebarProps) {
   const { t, i18n } = useTranslation("chat");
   const { isMobile, setOpenMobile, state, toggleSidebar } = useSidebar();
   const isCollapsed = !isMobile && state === "collapsed";
-  const contentRef = React.useRef<HTMLDivElement | null>(null);
-  const reduceMotion = useReducedMotion();
-  // Each section heading folds its list away; remembered per browser.
-  const [workflowsOpen, setWorkflowsOpen] = React.useState(() =>
-    loadSidebarSectionOpen("workflows"),
-  );
-  const [pinnedOpen, setPinnedOpen] = React.useState(() => loadSidebarSectionOpen("pinned"));
-  const [chatsOpen, setChatsOpen] = React.useState(() => loadSidebarSectionOpen("chats"));
-  React.useEffect(() => {
-    saveSidebarSectionOpen("workflows", workflowsOpen);
-  }, [workflowsOpen]);
-  React.useEffect(() => {
-    saveSidebarSectionOpen("pinned", pinnedOpen);
-  }, [pinnedOpen]);
-  React.useEffect(() => {
-    saveSidebarSectionOpen("chats", chatsOpen);
-  }, [chatsOpen]);
-  const workflowsListId = React.useId();
-  const pinnedListId = React.useId();
-  const chatsListId = React.useId();
   const rawProfileName =
     userProfile?.displayName ?? userProfile?.fullName ?? userProfile?.username ?? "";
   const profileName = rawProfileName.trim() || t("accountMenu.profileFallback");
@@ -499,32 +209,6 @@ function ChatSidebar({
   // Only worth a submenu when there is somewhere to switch to, or room to add
   // one. With the feature off the backend sends nothing and this stays false.
   const showAccountSwitcher = accounts.length > 1 || (accounts.length > 0 && canAddAccount);
-  const [openActionMenuId, setOpenActionMenuId] = React.useState<string | null>(null);
-  // The row whose right-click menu is open: it keeps the hover surface so the
-  // pointer-anchored menu still shows which chat it acts on.
-  const [contextMenuId, setContextMenuId] = React.useState<string | null>(null);
-  // Radix's context menu cannot be closed from outside (it has no `open`
-  // prop), so a dismissal from the shell remounts the menus by bumping this key.
-  const [contextMenuEpoch, setContextMenuEpoch] = React.useState(0);
-  const [renamingConversationId, setRenamingConversationId] = React.useState<string | null>(null);
-  const [renameDraft, setRenameDraft] = React.useState("");
-  const [isSubmittingRename, setIsSubmittingRename] = React.useState(false);
-  const renameInputRef = React.useRef<HTMLTextAreaElement | null>(null);
-  const renameContainerRef = React.useRef<HTMLDivElement | null>(null);
-  // Hands focus to a chat's row when the row remounts (see ConversationRow).
-  const rowFocusHandoffRef = React.useRef<RowFocusHandoff | null>(null);
-
-  const handleConversationSelect = React.useCallback(
-    (conversation: ConversationSummary) => {
-      setOpenActionMenuId(null);
-      onSelectConversation(conversation);
-      if (isMobile) {
-        setOpenMobile(false);
-      }
-    },
-    [onSelectConversation, isMobile, setOpenMobile, setOpenActionMenuId],
-  );
-
   const handleTitleClickInternal = React.useCallback(() => {
     if (isCollapsed) {
       toggleSidebar();
@@ -556,17 +240,6 @@ function ChatSidebar({
       setOpenMobile(false);
     }
   }, [onOpenAutomations, isMobile, setOpenMobile]);
-
-  const handleWorkflowClick = React.useCallback(
-    (workflowId: string) => {
-      setOpenActionMenuId(null);
-      onOpenWorkflow?.(workflowId);
-      if (isMobile) {
-        setOpenMobile(false);
-      }
-    },
-    [onOpenWorkflow, isMobile, setOpenMobile],
-  );
 
   const handleAgentsClick = React.useCallback(() => {
     onOpenAgents?.();
@@ -695,33 +368,6 @@ function ChatSidebar({
     [isMobile, setOpenMobile],
   );
 
-  const handleScroll: React.UIEventHandler<HTMLDivElement> = React.useCallback(
-    (event) => {
-      if (!chatsOpen || isLoadingMore || !hasMore) return;
-      const el = event.currentTarget;
-      const threshold = 16;
-      if (el.scrollTop + el.clientHeight >= el.scrollHeight - threshold) {
-        onLoadMore();
-      }
-    },
-    [chatsOpen, isLoadingMore, hasMore, onLoadMore],
-  );
-
-  // Fill a short list until it scrolls. Not while the section is folded: the
-  // empty area would always look "unfilled" and page through every chat.
-  React.useEffect(() => {
-    if (isCollapsed || !chatsOpen || isLoadingMore || !hasMore) {
-      return;
-    }
-    const el = contentRef.current;
-    if (!el) {
-      return;
-    }
-    if (el.scrollHeight <= el.clientHeight + 4) {
-      onLoadMore();
-    }
-  }, [chatsOpen, conversations.length, hasMore, isCollapsed, isLoadingMore, onLoadMore]);
-
   const {
     isLogoHovered,
     handleSidebarMouseEnter,
@@ -732,292 +378,19 @@ function ChatSidebar({
     toggleSidebar,
   });
 
-  const handleStartRename = React.useCallback(
-    (conversationId: string, currentTitle: string) => {
-      if (!onRenameConversation) return;
-      setOpenActionMenuId(null);
-      setRenamingConversationId(conversationId);
-      setRenameDraft(currentTitle);
-      setIsSubmittingRename(false);
-    },
-    [onRenameConversation],
-  );
-
-  const handleCancelRename = React.useCallback(() => {
-    setRenamingConversationId(null);
-    setRenameDraft("");
-    setIsSubmittingRename(false);
-  }, []);
-
-  const handleSubmitRename = React.useCallback(async () => {
-    if (!renamingConversationId || !onRenameConversation) return;
-    const trimmed = renameDraft.trim();
-    if (isSubmittingRename) return;
-    if (!trimmed) return;
-    setIsSubmittingRename(true);
-    try {
-      await onRenameConversation(renamingConversationId, trimmed);
-      setRenamingConversationId(null);
-      setRenameDraft("");
-    } catch (error) {
-      console.error("Failed to rename conversation:", error);
-    } finally {
-      setIsSubmittingRename(false);
-    }
-  }, [isSubmittingRename, onRenameConversation, renameDraft, renamingConversationId]);
-
+  // A menu or a name field open in the lists.
+  const [isHistoryFloating, setIsHistoryFloating] = React.useState(false);
   React.useEffect(() => {
-    if (!renamingConversationId) return;
-    const raf = requestAnimationFrame(() => {
-      if (renameInputRef.current) {
-        renameInputRef.current.focus();
-        renameInputRef.current.select();
-      }
-    });
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        event.preventDefault();
-        handleCancelRename();
-      }
-    };
-    const onPointerDown = (event: PointerEvent) => {
-      const target = event.target as Node | null;
-      if (renameContainerRef.current && target && renameContainerRef.current.contains(target)) {
-        return;
-      }
-      handleCancelRename();
-    };
-    window.addEventListener("keydown", onKeyDown);
-    window.addEventListener("pointerdown", onPointerDown);
-    return () => {
-      cancelAnimationFrame(raf);
-      window.removeEventListener("keydown", onKeyDown);
-      window.removeEventListener("pointerdown", onPointerDown);
-    };
-  }, [handleCancelRename, renamingConversationId]);
+    onFloatingUiStateChange?.(isHistoryFloating || profileMenuOpen);
+  }, [onFloatingUiStateChange, isHistoryFloating, profileMenuOpen]);
 
-  React.useEffect(() => {
-    onFloatingUiStateChange?.(
-      Boolean(openActionMenuId || contextMenuId || renamingConversationId || profileMenuOpen),
-    );
-  }, [
-    onFloatingUiStateChange,
-    openActionMenuId,
-    contextMenuId,
-    renamingConversationId,
-    profileMenuOpen,
-  ]);
-
+  // The shell closes what is open here; the lists close their own.
   const lastDismissFloatingUiSignalRef = React.useRef(dismissFloatingUiSignal);
   React.useEffect(() => {
-    if (dismissFloatingUiSignal === lastDismissFloatingUiSignalRef.current) {
-      return;
-    }
-
+    if (dismissFloatingUiSignal === lastDismissFloatingUiSignalRef.current) return;
     lastDismissFloatingUiSignalRef.current = dismissFloatingUiSignal;
-    setOpenActionMenuId(null);
     setProfileMenuOpen(false);
-    // Only remount when a right-click menu is actually open: the remount
-    // reaches every conversation row.
-    if (contextMenuId) {
-      setContextMenuId(null);
-      setContextMenuEpoch((epoch) => epoch + 1);
-    }
-    handleCancelRename();
-  }, [contextMenuId, dismissFloatingUiSignal, handleCancelRename]);
-
-  // The rows' callbacks: stable, so a memoized row re-renders only when its
-  // own props change (plan 45) — never on a rename keystroke in another row.
-  const rowHandlers = useStableHandlers({
-    onSelect: handleConversationSelect,
-    onStartRename: handleStartRename,
-    onSubmitRename: handleSubmitRename,
-    onTogglePin: onTogglePinConversation,
-    onToggleUnread: onToggleUnreadConversation,
-    onArchive: onArchiveConversation,
-    onReport: onReportConversation,
-    onDelete: onDeleteConversation,
-    onPrefetch: onPrefetchConversation,
-  });
-  const handleActionMenuOpenChange = React.useCallback(
-    (conversationId: string, isOpen: boolean) => setOpenActionMenuId(isOpen ? conversationId : null),
-    [],
-  );
-  const handleActionMenuToggle = React.useCallback(
-    (conversationId: string) =>
-      setOpenActionMenuId((current) => (current === conversationId ? null : conversationId)),
-    [],
-  );
-  const handleContextMenuOpenChange = React.useCallback(
-    (conversationId: string, isOpen: boolean) =>
-      setContextMenuId((current) =>
-        isOpen ? conversationId : current === conversationId ? null : current,
-      ),
-    [],
-  );
-
-  // The conversations nested under others (`/btw`), oldest first. They are in the
-  // same list as the rest and show under their parent, whose chevron folds them.
-  const nestedByParent = React.useMemo(() => {
-    const byParent = new Map<string, ConversationSummary[]>();
-    for (const conversation of conversations) {
-      const parentId = conversation.nestedParentId;
-      if (parentId) byParent.set(parentId, [...(byParent.get(parentId) ?? []), conversation]);
-    }
-    for (const nested of byParent.values())
-      nested.sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at));
-    return byParent;
-  }, [conversations]);
-  const [foldedChats, setFoldedChats] = React.useState(loadFoldedChats);
-  React.useEffect(() => saveFoldedChats(foldedChats), [foldedChats]);
-  const handleToggleNested = React.useCallback(
-    (parentId: string) =>
-      setFoldedChats((folded) =>
-        folded.includes(parentId) ? folded.filter((id) => id !== parentId) : [...folded, parentId],
-      ),
-    [],
-  );
-  // Opening a nested conversation shows it, also when its parent was folded.
-  const openParentId = conversations.find((row) => row.id === currentConversationId)?.nestedParentId;
-  React.useEffect(() => {
-    if (openParentId) setFoldedChats((folded) => folded.filter((id) => id !== openParentId));
-  }, [currentConversationId, openParentId]);
-  const withNested = React.useCallback(
-    (rows: ConversationSummary[]) =>
-      rows.flatMap((row) =>
-        foldedChats.includes(row.id) ? [row] : [row, ...(nestedByParent.get(row.id) ?? [])],
-      ),
-    [foldedChats, nestedByParent],
-  );
-
-  // Pinned and Chats are disjoint views over the one conversations list, so
-  // every existing update (rename, delete, streaming, new message) reaches a
-  // row in whichever section shows it. Pins sort newest-pinned first.
-  const pinnedConversations = React.useMemo(
-    () =>
-      withNested(
-        conversations
-          .filter((conversation) => conversation.isPinned)
-          .sort((a, b) => pinnedTime(b) - pinnedTime(a)),
-      ),
-    [conversations, withNested],
-  );
-  const chatConversations = React.useMemo(
-    () =>
-      withNested(conversations.filter((conversation) => !conversation.isPinned && !conversation.nestedParentId)),
-    [conversations, withNested],
-  );
-  const virtualizeChats = chatConversations.length > VIRTUALIZE_CHATS_AT;
-  // Whether the Chats list was virtualized on the last commit: a list that
-  // leaves that form shows rows already on screen, so they skip their entrance.
-  const chatsWereVirtualizedRef = React.useRef(virtualizeChats);
-  React.useEffect(() => {
-    chatsWereVirtualizedRef.current = virtualizeChats;
-  }, [virtualizeChats]);
-
-  const showEmptyState =!isInitialLoading && !isLoadingMore && conversations.length === 0;
-  const showInitialSkeleton = isInitialLoading || (isLoadingMore && conversations.length === 0);
-  // Every loaded chat is pinned: say where the rest will go instead of "no conversations".
-  const showAllPinnedHint =
-    !showInitialSkeleton && !showEmptyState && !isLoadingMore && chatConversations.length === 0;
-
-  // A workflow's entry: the conversation row itself (SidebarListRow, whose
-  // highlight is the chat rows' one), with no actions menu —
-  // the workflow view is where a workflow is acted on — but the menu's space
-  // kept, so titles truncate at the same edge.
-  const renderWorkflowRow = (workflow: WorkflowSummary, index: number) => {
-    const isActive = workflow.id === activeWorkflowId;
-    return (
-      <MotionMenuItem key={workflow.id} data-motion="row" {...rowMotion(reduceMotion, index)}>
-        <SidebarListRow
-          isActive={isActive}
-          reserveActionSpace
-          aria-current={isActive ? "page" : undefined}
-          onClick={() => handleWorkflowClick(workflow.id)}
-          tooltip={{
-            children: (
-              <div className="flex max-w-xs flex-col gap-0.5">
-                <span className="text-sm font-medium">{workflow.name}</span>
-                {workflow.description && (
-                  <span className="text-xs leading-snug text-muted-foreground">
-                    {workflow.description}
-                  </span>
-                )}
-              </div>
-            ),
-          }}
-        >
-          {/* A workflow reads apart from a chat at a glance: its glyph first. */}
-          <span
-            aria-hidden
-            data-testid="sidebar-workflow-icon"
-            className={cn(
-              "relative z-[1] flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-md transition-colors duration-150",
-              isActive
-                ? "bg-primary/[0.14] text-primary"
-                : "bg-primary/[0.07] text-primary/70 group-hover/row:text-primary",
-            )}
-          >
-            <Workflow className="!h-3 !w-3" />
-          </span>
-          <SidebarListRowTitle>{workflow.name}</SidebarListRowTitle>
-        </SidebarListRow>
-      </MotionMenuItem>
-    );
-  };
-
-  // One row renderer for both sections: Pinned and Chats are views over the
-  // same list, so rename, delete and the streaming spinner behave identically.
-  // `virtualOffset` places the row in the virtualized Chats list.
-  const renderConversationRow = (
-    conversation: ConversationSummary,
-    index: number,
-    virtualOffset?: number,
-    measureRef?: (element: Element | null) => void,
-  ) => {
-    const isRenaming = renamingConversationId === conversation.id;
-    const siblings = conversation.nestedParentId ? nestedByParent.get(conversation.nestedParentId) : undefined;
-    return (
-      <ConversationRow
-        key={conversation.id}
-        conversation={conversation}
-        nestedOpen={nestedByParent.has(conversation.id) ? !foldedChats.includes(conversation.id) : undefined}
-        hasUnreadNested={
-          foldedChats.includes(conversation.id) &&
-          (nestedByParent.get(conversation.id) ?? []).some((nested) => nested.isUnread)
-        }
-        onToggleNested={handleToggleNested}
-        nestedPlace={siblings && (siblings[siblings.length - 1] === conversation ? "last" : "middle")}
-        index={index}
-        isActive={conversation.id === currentConversationId}
-        isRenaming={isRenaming}
-        isActionMenuOpen={openActionMenuId === conversation.id}
-        isContextMenuOpen={contextMenuId === conversation.id}
-        contextMenuEpoch={contextMenuEpoch}
-        renameDraft={isRenaming ? renameDraft : ""}
-        isSubmittingRename={isRenaming && isSubmittingRename}
-        virtualOffset={virtualOffset}
-        measureRef={measureRef}
-        renameInputRef={renameInputRef}
-        renameContainerRef={renameContainerRef}
-        focusHandoffRef={rowFocusHandoffRef}
-        onSelect={rowHandlers.onSelect}
-        onStartRename={rowHandlers.onStartRename}
-        onRenameDraftChange={setRenameDraft}
-        onSubmitRename={rowHandlers.onSubmitRename}
-        onCancelRename={handleCancelRename}
-        onActionMenuOpenChange={handleActionMenuOpenChange}
-        onActionMenuToggle={handleActionMenuToggle}
-        onContextMenuOpenChange={handleContextMenuOpenChange}
-        onTogglePin={rowHandlers.onTogglePin}
-        onToggleUnread={rowHandlers.onToggleUnread}
-        onArchive={rowHandlers.onArchive}
-        onReport={rowHandlers.onReport}
-        onDelete={rowHandlers.onDelete}
-        onPrefetch={rowHandlers.onPrefetch}
-      />
-    );
-  };
+  }, [dismissFloatingUiSignal]);
 
   // Shared between the desktop Help flyout and the mobile flattened section. A
   // Radix SubContent can only open left/right of its trigger; on a phone the
@@ -1291,108 +664,19 @@ function ChatSidebar({
         </SidebarMenu>
       </SidebarHeader>
 
-      {/* The body itself never scrolls: the "Chats" heading stays pinned and
-          only the conversation list below it scrolls (and pages in more). */}
+      {/* The lists scroll in their own box, as one (SidebarHistory). */}
       <SidebarContent
         data-tour="history"
         className="flex-1 overflow-hidden pl-3 pr-0 pt-2"
         onClick={toggleCollapsedOnBlankArea}
       >
         {!isCollapsed && (
-          <div className={cn("flex min-h-0 flex-1 flex-col", RAIL_REVEAL)}>
-            {/* No workflows, no section — like Pinned. One entry per workflow (its
-                runs are picked in the workflow view); workflows are created on the
-                Automations page (its Workflows area), not from here. */}
-            <AnimatePresence initial={false}>
-              {workflows.length > 0 && (
-                <motion.div
-                  key="workflows-section"
-                  className="shrink-0"
-                  {...sectionListMotion(reduceMotion)}
-                >
-                  <SidebarSection
-                    label={t("sidebar.sections.workflows")}
-                    open={workflowsOpen}
-                    onToggle={() => setWorkflowsOpen((open) => !open)}
-                    listId={workflowsListId}
-                    // Five rows (2rem each, no gap) show; the rest scroll inside
-                    // the section, with the Chats list's scrollbar.
-                    listClassName="max-h-[10rem]"
-                  >
-                    <SidebarSectionRows>{workflows.map(renderWorkflowRow)}</SidebarSectionRows>
-                  </SidebarSection>
-                </motion.div>
-              )}
-            </AnimatePresence>
-            {/* No pins, no section: it appears with the first pin and leaves with the last. */}
-            <AnimatePresence initial={false}>
-              {pinnedConversations.length > 0 && (
-                <motion.div
-                  key="pinned-section"
-                  className="shrink-0"
-                  {...sectionListMotion(reduceMotion)}
-                >
-                  <SidebarSection
-                    label={t("sidebar.sections.pinned")}
-                    open={pinnedOpen}
-                    onToggle={() => setPinnedOpen((open) => !open)}
-                    listId={pinnedListId}
-                    // Capped so a long pin list scrolls on its own and never
-                    // pushes Chats off the screen.
-                    listClassName="max-h-[30dvh]"
-                  >
-                    <SidebarSectionRows>
-                      {pinnedConversations.map((conversation, index) =>
-                        renderConversationRow(conversation, index),
-                      )}
-                    </SidebarSectionRows>
-                  </SidebarSection>
-                </motion.div>
-              )}
-            </AnimatePresence>
-            <SidebarSection
-              label={t("sidebar.sections.chats")}
-              open={chatsOpen}
-              onToggle={() => setChatsOpen((open) => !open)}
-              listId={chatsListId}
-              groupClassName="min-h-0 flex-1"
-              // Flush with the sidebar's right edge so the scrollbar sits
-              // there; pr-2 leaves the scrollbar its room.
-              listClassName="min-h-0 flex-1 pb-4"
-              // Empty, the guide line and the empty note fill the section down
-              // to the footer (Context, Get started), instead of a short box.
-              contentClassName={cn("min-h-0 flex-1 space-y-2", showEmptyState && "flex min-h-full flex-col")}
-              listRef={contentRef}
-              onScroll={handleScroll}
-            >
-              {showInitialSkeleton ? (
-                <ConversationLoadingSkeleton />
-              ) : showEmptyState ? (
-                <div className="flex flex-1 flex-col items-center justify-center gap-1.5 rounded-lg bg-muted/10 py-10 text-center text-muted-foreground">
-                  <MessageSquare size={28} className="mb-3 text-muted-foreground/60" />
-                  <p className="text-sm">{t("sidebar.empty")}</p>
-                </div>
-              ) : virtualizeChats ? (
-                <VirtualChatRows
-                  conversations={chatConversations}
-                  keepMountedId={renamingConversationId}
-                  renderRow={renderConversationRow}
-                />
-              ) : (
-                <SidebarSectionRows initial={!chatsWereVirtualizedRef.current}>
-                  {chatConversations.map((conversation, index) =>
-                    renderConversationRow(conversation, index),
-                  )}
-                </SidebarSectionRows>
-              )}
-              {showAllPinnedHint && (
-                <p className="px-2 py-2 text-xs text-muted-foreground">
-                  {t("sidebar.allPinned")}
-                </p>
-              )}
-              {!showInitialSkeleton && isLoadingMore && <ConversationLoadingSkeleton />}
-            </SidebarSection>
-          </div>
+          <SidebarHistory
+            {...history}
+            className={RAIL_REVEAL}
+            dismissFloatingUiSignal={dismissFloatingUiSignal}
+            onFloatingUiChange={setIsHistoryFloating}
+          />
         )}
       </SidebarContent>
 

@@ -39,6 +39,7 @@ export const transformConversationSummary = (summary: Record<string, any>): Conv
     archivedAt: archivedAt ? toDate(archivedAt) : null,
     isPinned: Boolean(summary.isPinned ?? summary.is_pinned),
     pinnedAt: pinnedAt ? toDate(pinnedAt) : null,
+    groupId: summary.groupId ?? null,
     isUnread: Boolean(summary.isUnread),
     isReported: Boolean(summary.isReported ?? summary.is_reported),
     reportedAt: reportedAt ? toDate(reportedAt) : null,

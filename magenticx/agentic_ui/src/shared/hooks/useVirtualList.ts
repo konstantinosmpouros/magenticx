@@ -39,6 +39,8 @@ type VirtualListOptions = {
   overscan?: number;
   /** Space between rows in px (instead of `space-y-*`, whose margins would shift absolutely placed rows). */
   gap?: number;
+  /** Changes when what is above the list in its scroll box is put in another order: measure where it starts again. */
+  offsetKey?: string;
   /** Items rendered wherever the scroll is (a row being renamed). */
   keepMountedKeys?: readonly (string | null | undefined)[];
 };
@@ -46,7 +48,7 @@ type VirtualListOptions = {
 /**
  * A long list that keeps only the rows near the viewport in the DOM (plan 45,
  * Phase 6): `@tanstack/react-virtual` over a list element inside an existing
- * scroll box, shared by the sidebar's Chats section and the Artifacts page.
+ * scroll box, shared by the sidebar's sections and the Artifacts page.
  *
  * What it adds over a bare `useVirtualizer`:
  * - the scroll box is found from the list (`closest`), so it works while the
@@ -71,6 +73,7 @@ export function useVirtualList<L extends HTMLElement>({
   scrollContainerSelector,
   overscan = 8,
   gap = 0,
+  offsetKey,
   keepMountedKeys = NO_KEYS,
 }: VirtualListOptions) {
   const listRef = useRef<L | null>(null);
@@ -142,8 +145,9 @@ export function useVirtualList<L extends HTMLElement>({
   });
 
   // Where the list starts inside its scroll box: measured on mount and again
-  // whenever the list's container resizes (a toolbar above it wrapping, a
-  // banner appearing), which is when that offset can change.
+  // whenever the list's container or the box's whole content resizes (a toolbar
+  // above it wrapping, a section above it folding), which is when that offset
+  // can change.
   useLayoutEffect(() => {
     const measure = () => {
       const list = listRef.current;
@@ -158,12 +162,12 @@ export function useVirtualList<L extends HTMLElement>({
       setScrollMargin((current) => (current === margin ? current : margin));
     };
     measure();
-    const container = listRef.current?.parentElement;
-    if (!container || typeof ResizeObserver === "undefined") return;
+    if (typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(measure);
-    observer.observe(container);
+    for (const part of [listRef.current?.parentElement, getScrollElement()?.firstElementChild])
+      if (part) observer.observe(part);
     return () => observer.disconnect();
-  }, [getScrollElement]);
+  }, [getScrollElement, offsetKey]);
 
   // Which row holds focus, by key: indexes shift when rows are added above.
   const onFocus = useCallback((event: FocusEvent<HTMLElement>) => {

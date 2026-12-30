@@ -6,7 +6,7 @@
 // a run's timeline.
 // ------------------------------------------------------
 import type { AsyncTask, AsyncTaskFrameEvent, AsyncTaskStatus, QueuedMessage } from "../schemas";
-import type { ConversationSummary } from "./conversations";
+import type { ConversationGroup, ConversationSummary } from "./conversations";
 import type { InferenceRun } from "./inference";
 import type { RunTimeline } from "./timeline";
 
@@ -39,11 +39,13 @@ export type ConversationChannelFrame =
   | { type: "conversations"; conversations: ConversationSummary[]; run: InferenceRun | null }
   | SidebarFrame;
 
-/** What changed in the person's conversation list, on any device: a row as it now is, or one deleted. */
+/** What changed in the person's conversation list, on any device: a row as it now is, one deleted, or their groups. */
 export type SidebarFrame =
   /** `isWaiting`: whether its answer is paused on an approval; undefined when the change does not say. */
   | { type: "conversation"; conversation: ConversationSummary }
-  | { type: "conversation_removed"; conversationId: string };
+  | { type: "conversation_removed"; conversationId: string }
+  /** Every group as it now is. */
+  | { type: "conversation_groups"; groups: ConversationGroup[] };
 
 /**
  * One node's live view, fed by its own socket while it is open (drill-down)

@@ -2,10 +2,10 @@ import { create } from "zustand";
 
 import { loadSession } from "@/shared/lib/authStorage";
 import type { ComposerQuote } from "@/shared/lib/quote";
-import { CONV_FIRST_PAGE_INDEX } from "@/shared/lib/consts";
 import type {
   Agent,
   ConversationDetail,
+  ConversationGroup,
   ConversationSummary,
   PendingDeletion,
   UserPreferences,
@@ -69,8 +69,10 @@ type WorkspaceState = {
   // Conversation lists (+ pagination)
   conversations: ConversationSummary[];
   conversationsLoading: boolean;
-  convPage: number;
-  convHasMore: boolean;
+  /** The user's own groups, in order; null until they are read. */
+  conversationGroups: ConversationGroup[] | null;
+  /** How far back Recent is loaded, in ms (0: all of it); null before a page has said (`recentRows.ts`). */
+  convLoadedTo: number | null;
   convIsLoadingMore: boolean;
 
   // Misc shared UI
@@ -108,8 +110,9 @@ type WorkspaceState = {
   setLoadingConversation: (v: SetStateArg<boolean>) => void;
   setConversations: (v: SetStateArg<ConversationSummary[]>) => void;
   setConversationsLoading: (v: SetStateArg<boolean>) => void;
-  setConvPage: (v: SetStateArg<number>) => void;
-  setConvHasMore: (v: SetStateArg<boolean>) => void;
+  /** The groups, and with them the conversations of a group that is gone: those are in none. */
+  setConversationGroups: (v: SetStateArg<ConversationGroup[] | null>) => void;
+  setConvLoadedTo: (v: SetStateArg<number | null>) => void;
   setConvIsLoadingMore: (v: SetStateArg<boolean>) => void;
   setStarterSuggestions: (v: SetStateArg<string[]>) => void;
   setDraft: (v: SetStateArg<string>) => void;
@@ -145,8 +148,8 @@ export const useWorkspaceStore = create<WorkspaceState>((set) => ({
 
   conversations: [],
   conversationsLoading: false,
-  convPage: CONV_FIRST_PAGE_INDEX,
-  convHasMore: true,
+  conversationGroups: null,
+  convLoadedTo: null,
   convIsLoadingMore: false,
 
   starterSuggestions: [],
@@ -184,8 +187,8 @@ export const useWorkspaceStore = create<WorkspaceState>((set) => ({
       loadingConversation: false,
       conversations: [],
       conversationsLoading: false,
-      convPage: CONV_FIRST_PAGE_INDEX,
-      convHasMore: true,
+      conversationGroups: null,
+      convLoadedTo: null,
       convIsLoadingMore: false,
       starterSuggestions: [],
       // Never carry one account's unsent words over to another.
@@ -216,8 +219,18 @@ export const useWorkspaceStore = create<WorkspaceState>((set) => ({
   setConversations: (v) => set((s) => ({ conversations: resolve(v, s.conversations) })),
   setConversationsLoading: (v) =>
     set((s) => ({ conversationsLoading: resolve(v, s.conversationsLoading) })),
-  setConvPage: (v) => set((s) => ({ convPage: resolve(v, s.convPage) })),
-  setConvHasMore: (v) => set((s) => ({ convHasMore: resolve(v, s.convHasMore) })),
+  setConversationGroups: (v) =>
+    set((s) => {
+      const conversationGroups = resolve(v, s.conversationGroups);
+      const held = conversationGroups && new Set(conversationGroups.map((group) => group.id));
+      const isGone = (row: ConversationSummary) => Boolean(held && row.groupId && !held.has(row.groupId));
+      if (!s.conversations.some(isGone)) return { conversationGroups };
+      return {
+        conversationGroups,
+        conversations: s.conversations.map((row) => (isGone(row) ? { ...row, groupId: null } : row)),
+      };
+    }),
+  setConvLoadedTo: (v) => set((s) => ({ convLoadedTo: resolve(v, s.convLoadedTo) })),
   setConvIsLoadingMore: (v) => set((s) => ({ convIsLoadingMore: resolve(v, s.convIsLoadingMore) })),
   setStarterSuggestions: (v) =>
     set((s) => ({ starterSuggestions: resolve(v, s.starterSuggestions) })),

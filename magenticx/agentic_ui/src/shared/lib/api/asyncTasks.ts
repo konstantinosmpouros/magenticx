@@ -160,7 +160,7 @@ export function connectSidebarChannel(
       onFrame: (raw) => {
         const frame = toConversationChannelFrame(raw);
         if (frame?.type === "conversation") onFrame(toSidebarRow(frame));
-        else if (frame?.type === "conversation_removed") onFrame(frame);
+        else if (frame?.type === "conversation_removed" || frame?.type === "conversation_groups") onFrame(frame);
       },
     },
     options.signal,

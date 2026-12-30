@@ -67,6 +67,8 @@ import {
   useUISnapshotPersistence,
 } from "@/features/auth/hooks/useSessionEffects";
 import { useActiveRunBranchSnap } from "@/features/chat/hooks/useActiveRunBranchSnap";
+import { createGroupHandlers } from "@/features/chat/handlers/groups";
+import { loadedBackTo } from "@/features/chat/lib/recentRows";
 import { mergeChangedConversations, rereadSidebar, useLiveSidebar, useScreenSync } from "@/features/chat/hooks/useScreenSync";
 import { useTaskBusySidebar } from "@/features/chat/hooks/useTaskBusySidebar";
 import { useConversationSources } from "@/features/chat/hooks/useConversationSources";
@@ -183,8 +185,11 @@ export function useChatWorkspace({
   const conversations = useWorkspaceStore((s) => s.conversations);
   const conversationsLoading = useWorkspaceStore((s) => s.conversationsLoading);
   const starterSuggestions = useWorkspaceStore((s) => s.starterSuggestions);
-  const convPage = useWorkspaceStore((s) => s.convPage);
-  const convHasMore = useWorkspaceStore((s) => s.convHasMore);
+  const conversationGroups = useWorkspaceStore((s) => s.conversationGroups);
+  const knownLoadedTo = useWorkspaceStore((s) => s.convLoadedTo);
+  // How far back the sidebar's Recent is loaded; anything older waits for its page.
+  const convLoadedTo = useMemo(() => loadedBackTo(conversations, knownLoadedTo), [conversations, knownLoadedTo]);
+  const convHasMore = convLoadedTo > 0;
   const convIsLoadingMore = useWorkspaceStore((s) => s.convIsLoadingMore);
   const userProfile = useWorkspaceStore((s) => s.userProfile);
   const isLoggedIn = useWorkspaceStore((s) => s.isLoggedIn);
@@ -207,8 +212,6 @@ export function useChatWorkspace({
     setConversations,
     setConversationsLoading,
     setStarterSuggestions,
-    setConvPage,
-    setConvHasMore,
     setConvIsLoadingMore,
     setUserProfile,
     setIsLoggedIn,
@@ -676,7 +679,7 @@ export function useChatWorkspace({
   });
 
   const automations = useAutomations({ userId: workspaceUserId, active: isAutomationsRoute });
-  // The sidebar's Workflows section (one entry per workflow).
+  // The sidebar's workflow rows.
   const workflows = useWorkflows();
 
   // Warm a conversation's detail when the pointer or focus rests on its
@@ -1430,10 +1433,7 @@ export function useChatWorkspace({
     setAttachments,
     setCurrentMessage,
     toast: toastWrapper,
-    convPage,
-    setConvPage,
     convHasMore,
-    setConvHasMore,
     convIsLoadingMore,
     setConvIsLoadingMore,
     pageSize: CONV_PAGE_SIZE,
@@ -1444,6 +1444,8 @@ export function useChatWorkspace({
       if (userId) forgetConversationDetail(queryClient, userId, conversationId);
     },
   });
+
+  const groupHandlers = createGroupHandlers({ userId, toast: toastWrapper });
 
   const {
     handleOpenSharedConversation,
@@ -1804,7 +1806,9 @@ export function useChatWorkspace({
     // store data
     isSavingPreferences,
     conversations,
+    conversationGroups,
     conversationsLoading,
+    convLoadedTo,
     convHasMore,
     convIsLoadingMore,
     userProfile,
@@ -1920,6 +1924,7 @@ export function useChatWorkspace({
     handleToggleConversationPin,
     handleToggleConversationUnread,
     handleSaveCurrentConversation,
+    groupHandlers,
     handleReportConversationFromSidebar,
     handleLoadMoreConversations,
     handleTitleClick,

@@ -12,12 +12,12 @@
     "more": "More",
     "moreAria": "More pages",
     "sections": {
-      "workflows": "Workflows",
       "pinned": "Pinned",
-      "chats": "Chats"
+      "recent": "Recent"
     },
     "empty": "No conversations yet",
-    "allPinned": "Chats you haven't pinned show up here.",
+    "recentEmpty": "Your other chats show up here.",
+    "workflow": "Workflow",
     "automationsRunning": "{{count}} running"
   },
   "accountMenu": {
@@ -37,6 +37,27 @@
     "logOut": "Log out",
     "logOutOf": "Log out of {{account}}",
     "logOutAll": "Log out of all accounts"
+  },
+  "groups": {
+    "new": "New group",
+    "newFromMenu": "New group…",
+    "name": "Group name",
+    "options": "Options for {{name}}",
+    "delete": "Delete group",
+    "deleteNote": "Its chats go back to Recent",
+    "deleteTitle": "Delete “{{name}}”?",
+    "deleteBody": "Nothing in it is deleted: its chats and workflows go back to Recent.",
+    "dropHere": "Drag chats here",
+    "moveTo": "Move to group",
+    "removeFrom": "Remove from group",
+    "toasts": {
+      "createFailed": "Couldn't make the group",
+      "renameFailed": "Couldn't rename the group",
+      "deleteFailed": "Couldn't delete the group",
+      "orderFailed": "Couldn't move the group",
+      "moveChatFailed": "Couldn't move the chat",
+      "moveWorkflowFailed": "Couldn't move the workflow"
+    }
   },
   "conversationRow": {
     "untitled": "Untitled chat",

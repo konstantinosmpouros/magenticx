@@ -354,6 +354,8 @@
       "failedFetchMemory": "No se ha podido obtener el recuerdo {{name}}",
       "failedFetchMySkills": "No se han podido obtener mis habilidades",
       "failedFetchPinnedConversations": "No se han podido obtener las conversaciones fijadas",
+      "failedFetchGroups": "No se han podido cargar tus grupos",
+      "failedUpdateGroups": "No se ha podido guardar el cambio en tus grupos",
       "failedUpdateUnreadState": "No se pudo cambiar la marca de lectura",
       "failedFetchScheduledTasks": "No se han podido obtener las tareas programadas",
       "failedFetchSharedConversation": "No se ha podido obtener la conversación compartida",

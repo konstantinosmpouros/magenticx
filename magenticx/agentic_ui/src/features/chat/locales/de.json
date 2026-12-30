@@ -12,12 +12,12 @@
     "more": "Mehr",
     "moreAria": "Weitere Seiten",
     "sections": {
-      "workflows": "Workflows",
       "pinned": "Angeheftet",
-      "chats": "Chats"
+      "recent": "Zuletzt verwendet"
     },
     "empty": "Noch keine Unterhaltungen",
-    "allPinned": "Chats, die du nicht angeheftet hast, erscheinen hier.",
+    "recentEmpty": "Deine übrigen Chats erscheinen hier.",
+    "workflow": "Workflow",
     "automationsRunning": "{{count}} laufen"
   },
   "accountMenu": {
@@ -37,6 +37,27 @@
     "logOut": "Abmelden",
     "logOutOf": "Von {{account}} abmelden",
     "logOutAll": "Von allen Konten abmelden"
+  },
+  "groups": {
+    "new": "Neue Gruppe",
+    "newFromMenu": "Neue Gruppe …",
+    "name": "Name der Gruppe",
+    "options": "Optionen für {{name}}",
+    "delete": "Gruppe löschen",
+    "deleteNote": "Ihre Chats kommen zurück zu „Zuletzt verwendet“",
+    "deleteTitle": "„{{name}}“ löschen?",
+    "deleteBody": "Nichts darin wird gelöscht: Die Chats und Workflows kommen zurück zu „Zuletzt verwendet“.",
+    "dropHere": "Chats hierher ziehen",
+    "moveTo": "In Gruppe verschieben",
+    "removeFrom": "Aus der Gruppe entfernen",
+    "toasts": {
+      "createFailed": "Gruppe konnte nicht erstellt werden",
+      "renameFailed": "Gruppe konnte nicht umbenannt werden",
+      "deleteFailed": "Gruppe konnte nicht gelöscht werden",
+      "orderFailed": "Gruppe konnte nicht verschoben werden",
+      "moveChatFailed": "Chat konnte nicht verschoben werden",
+      "moveWorkflowFailed": "Workflow konnte nicht verschoben werden"
+    }
   },
   "conversationRow": {
     "untitled": "Unbenannter Chat",

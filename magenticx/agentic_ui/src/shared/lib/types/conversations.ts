@@ -4,7 +4,7 @@
 import type { Agent } from "./agents";
 import type { MessageOut } from "./messages";
 
-export type { ArchivedMonths, MonthCount } from "../schemas";
+export type { ArchivedMonths, ConversationGroup, MonthCount } from "../schemas";
 
 /** Which tool calls ask first (plan 39), most careful first. */
 export type ApprovalMode = "always_ask" | "ask_changes" | "ask_selected" | "autopilot";
@@ -23,9 +23,11 @@ export type ConversationSummary = {
   isPrivate: boolean;
   isArchived?: boolean;
   archivedAt?: Date | null;
-  /** Shown in the sidebar's Pinned section instead of Chats. */
+  /** Shown in the sidebar's Pinned section instead of its group or Recent. */
   isPinned?: boolean;
   pinnedAt?: Date | null;
+  /** The user's own group it is in, also while it is pinned; null: in none. */
+  groupId?: string | null;
   /** A new answer not seen on any screen yet, or marked unread by hand. */
   isUnread?: boolean;
   isReported?: boolean;
@@ -53,7 +55,7 @@ export type ConversationDetail = {
   isPrivate: boolean;
   isArchived?: boolean;
   archivedAt?: Date | null;
-  /** Shown in the sidebar's Pinned section instead of Chats. */
+  /** Shown in the sidebar's Pinned section instead of its group or Recent. */
   isPinned?: boolean;
   pinnedAt?: Date | null;
   isReported?: boolean;

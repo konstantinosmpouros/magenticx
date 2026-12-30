@@ -6,9 +6,9 @@ import { SidebarMenuButton, SidebarMenuItem } from "@/shared/ui/sidebar";
 import { SelectedIndicator } from "@/shared/ui/selected-indicator";
 
 /**
- * The row primitives of the main sidebar's lists (Workflows, Pinned, Chats),
+ * The row primitives of the main sidebar's lists (Pinned, the groups, Recent),
  * in their own module since plan 45 split the conversation row out of
- * ChatSidebar: both ChatSidebar (workflow rows) and ConversationRow use them.
+ * ChatSidebar: both SidebarWorkflowRow and ConversationRow use them.
  */
 
 // List rows are motion <li>s: they fade in with a short stagger (also when the
@@ -18,7 +18,7 @@ import { SelectedIndicator } from "@/shared/ui/selected-indicator";
 export const MotionMenuItem = motion.create(SidebarMenuItem);
 
 /**
- * The one row of the sidebar's lists (Workflows, Pinned, Chats): the same
+ * The one row of the sidebar's lists, a conversation's or a workflow's: the same
  * chrome, hover/press/focus surfaces, nudge-on-hover title, and the selected
  * row's highlight, which appears in place on the selected row (SelectedIndicator).
  *

@@ -2698,6 +2698,21 @@ export const toTaskNotice = (raw: unknown) => {
 };
 export type TaskNotice = NonNullable<ReturnType<typeof toTaskNotice>>;
 
+/** One of the user's own groups in the sidebar. `workflowIds` may name a workflow that is gone. */
+const toConversationGroup = (raw: Record<string, unknown>) => ({
+  id: wfString(raw.id),
+  name: wfString(raw.name),
+  workflowIds: Array.isArray(raw.workflowIds)
+    ? raw.workflowIds.filter((id): id is string => typeof id === "string")
+    : [],
+});
+export type ConversationGroup = ReturnType<typeof toConversationGroup>;
+export const ConversationGroupSchema = z.record(z.string(), z.unknown()).transform(toConversationGroup);
+/** The groups from top to bottom, as the bridge sends them. */
+const toConversationGroups = (raw: unknown): ConversationGroup[] =>
+  wfRecords(raw).map(toConversationGroup).filter((group) => group.id);
+export const ConversationGroupsSchema = z.array(z.unknown()).transform(toConversationGroups);
+
 /**
  * One frame of the conversation channel, or null for anything unrecognised.
  * Runs and conversation rows stay raw records here, mapped by the same
@@ -2760,6 +2775,9 @@ export const toConversationChannelFrame = (raw: unknown) => {
   if (frame.type === "conversation_removed") {
     const conversationId = wfString(atField(frame, "conversation_id", "conversationId"));
     return conversationId ? { type: "conversation_removed" as const, conversationId } : null;
+  }
+  if (frame.type === "conversation_groups" && Array.isArray(frame.groups)) {
+    return { type: "conversation_groups" as const, groups: toConversationGroups(frame.groups) };
   }
   return null;
 };

@@ -117,12 +117,14 @@ export function WorkspaceShell({ children, ...props }: WorkspaceShellProps = {})
     handleNewChat,
     dismissActiveUi,
     conversations,
+    conversationGroups,
     handleConversationSelect,
     handleDeleteConversation,
     handleRenameConversation,
     handleArchiveConversation,
     handleToggleConversationPin,
     handleToggleConversationUnread,
+    groupHandlers,
     handleReportConversationFromSidebar,
     handleLoadMoreConversations,
     handleTitleClick,
@@ -139,6 +141,7 @@ export function WorkspaceShell({ children, ...props }: WorkspaceShellProps = {})
     convIsLoadingMore,
     conversationsLoading,
     convHasMore,
+    convLoadedTo,
     isSearchOpen,
     searchQuery,
     searchResults,
@@ -272,6 +275,12 @@ export function WorkspaceShell({ children, ...props }: WorkspaceShellProps = {})
       void handleToggleConversationPin(conversation),
     onToggleUnreadConversation: (conversation: ConversationSummary) =>
       void handleToggleConversationUnread(conversation),
+    onCreateGroup: groupHandlers.handleCreateGroup,
+    onRenameGroup: groupHandlers.handleRenameGroup,
+    onDeleteGroup: groupHandlers.handleDeleteGroup,
+    onOrderGroups: groupHandlers.handleOrderGroups,
+    onMoveConversationToGroup: groupHandlers.handleMoveConversationToGroup,
+    onMoveWorkflowToGroup: groupHandlers.handleMoveWorkflowToGroup,
     onReportConversation: handleReportConversationFromSidebar,
     onLoadMore: handleLoadMoreConversations,
     onTitleClick: guarded(handleTitleClick),
@@ -374,6 +383,13 @@ export function WorkspaceShell({ children, ...props }: WorkspaceShellProps = {})
           onTogglePinConversation={sidebarHandlers.onTogglePinConversation}
           onToggleUnreadConversation={sidebarHandlers.onToggleUnreadConversation}
           onReportConversation={sidebarHandlers.onReportConversation}
+          groups={conversationGroups}
+          onCreateGroup={sidebarHandlers.onCreateGroup}
+          onRenameGroup={sidebarHandlers.onRenameGroup}
+          onDeleteGroup={sidebarHandlers.onDeleteGroup}
+          onOrderGroups={sidebarHandlers.onOrderGroups}
+          onMoveConversationToGroup={sidebarHandlers.onMoveConversationToGroup}
+          onMoveWorkflowToGroup={sidebarHandlers.onMoveWorkflowToGroup}
           onLoadMore={sidebarHandlers.onLoadMore}
           onTitleClick={sidebarHandlers.onTitleClick}
           onNewChat={sidebarHandlers.onNewChat}
@@ -410,6 +426,7 @@ export function WorkspaceShell({ children, ...props }: WorkspaceShellProps = {})
           isLoadingMore={convIsLoadingMore}
           isInitialLoading={conversationsLoading}
           hasMore={convHasMore}
+          loadedTo={convLoadedTo}
           sidebarInteractionHook={useSidebarInteractionEffect}
         />
         <SearchPanel

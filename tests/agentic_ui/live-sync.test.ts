@@ -30,6 +30,7 @@ const api = vi.hoisted(() => ({
   connectInferenceStream: vi.fn(() => new Promise(() => {})),
   getConversationDetail: vi.fn(),
   getSidebarConversations: vi.fn(async () => [] as unknown[]),
+  getConversationGroups: vi.fn(async () => [] as unknown[]),
   connectSidebarChannel: vi.fn(() => new Promise(() => {})),
 }));
 vi.mock("@/shared/lib/api", () => api);
@@ -209,6 +210,25 @@ describe("mergeSidebarPage", () => {
     expect(read(quiet, busy)).toMatchObject({ title: "Renamed", isStreaming: true, activeRunId: "r" });
     // It began here after the page was read.
     expect(read(busy, quiet)).toMatchObject({ title: "Renamed", isStreaming: true, activeRunId: "r" });
+  });
+});
+
+describe("a chat in a group", () => {
+  const chat = (id: string, day: number, over: Partial<ConversationSummary> = {}) =>
+    ({ id, updated_at: `2026-01-${String(day).padStart(2, "0")}T00:00:00Z`, ...over }) as ConversationSummary;
+  const old = chat("old", 1, { groupId: "g" });
+
+  it("has a place whatever its age, also when it was just put there", () => {
+    const rows = [chat("a", 9), chat("b", 8)];
+    expect(mergeLiveRow(rows, old, null)?.map((r) => r.id)).toEqual(["a", "b", "old"]);
+    expect(mergeLiveRow([chat("a", 9), old], chat("b", 5), null)).toBeNull();
+  });
+
+  it("does not count as the reach of Recent's page, and leaves when the server has it no more", () => {
+    const [a, b] = [chat("a", 9), chat("b", 8)];
+    const before = new Map([a, b, old].map((r) => [r.id, r]));
+    expect(mergeSidebarPage([a, b, old], [a, old], before, 1).map((r) => r.id)).toEqual(["a", "b", "old"]);
+    expect(mergeSidebarPage([a, b, old], [a], before, 1).map((r) => r.id)).toEqual(["a", "b"]);
   });
 });
 

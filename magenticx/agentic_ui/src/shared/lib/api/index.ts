@@ -40,6 +40,16 @@ export {
 } from "./approvalModes";
 
 export {
+  createConversationGroup,
+  deleteConversationGroup,
+  getConversationGroups,
+  orderConversationGroups,
+  renameConversationGroup,
+  setConversationGroup,
+  setWorkflowGroup,
+} from "./conversationGroups";
+
+export {
   getAgents,
   getAgentTools,
   setAgentToolApproval,

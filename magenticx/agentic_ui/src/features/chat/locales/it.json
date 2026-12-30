@@ -12,12 +12,12 @@
     "more": "Altro",
     "moreAria": "Altre pagine",
     "sections": {
-      "workflows": "Workflow",
       "pinned": "Fissate",
-      "chats": "Chat"
+      "recent": "Recenti"
     },
     "empty": "Ancora nessuna conversazione",
-    "allPinned": "Qui compaiono le chat che non hai fissato.",
+    "recentEmpty": "Qui compaiono le altre tue chat.",
+    "workflow": "Workflow",
     "automationsRunning": "{{count}} in esecuzione"
   },
   "accountMenu": {
@@ -37,6 +37,27 @@
     "logOut": "Esci",
     "logOutOf": "Esci da {{account}}",
     "logOutAll": "Esci da tutti gli account"
+  },
+  "groups": {
+    "new": "Nuovo gruppo",
+    "newFromMenu": "Nuovo gruppo…",
+    "name": "Nome del gruppo",
+    "options": "Opzioni per {{name}}",
+    "delete": "Elimina gruppo",
+    "deleteNote": "Le sue chat tornano in Recenti",
+    "deleteTitle": "Eliminare «{{name}}»?",
+    "deleteBody": "Niente di ciò che contiene viene eliminato: le sue chat e i suoi workflow tornano in Recenti.",
+    "dropHere": "Trascina qui le chat",
+    "moveTo": "Sposta in un gruppo",
+    "removeFrom": "Rimuovi dal gruppo",
+    "toasts": {
+      "createFailed": "Impossibile creare il gruppo",
+      "renameFailed": "Impossibile rinominare il gruppo",
+      "deleteFailed": "Impossibile eliminare il gruppo",
+      "orderFailed": "Impossibile spostare il gruppo",
+      "moveChatFailed": "Impossibile spostare la chat",
+      "moveWorkflowFailed": "Impossibile spostare il workflow"
+    }
   },
   "conversationRow": {
     "untitled": "Chat senza titolo",

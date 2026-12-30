@@ -16,8 +16,10 @@ import { ApiError } from "@/shared/lib/http";
 import { reportProviderBlock } from "@/features/inference";
 import { patchRowById } from "@/features/inference/runState";
 import { rereadSidebar } from "@/features/chat/hooks/useScreenSync";
+import { loadedBackTo, nextRecentPage, pageReach } from "@/features/chat/lib/recentRows";
 import { i18n } from "@/shared/lib/i18n";
 import { toastError } from "@/shared/lib/toast";
+import { useWorkspaceStore } from "@/shared/stores/workspaceStore";
 import type { Dispatch, SetStateAction } from "react";
 import type {
   Agent,
@@ -91,10 +93,7 @@ type ConversationsCtx = {
   // for the current route. Never block navigation on in-flight loads or animations.
   navigate: (to: string) => void;
 
-  convPage: number;
-  setConvPage: Dispatch<SetStateAction<number>>;
   convHasMore: boolean;
-  setConvHasMore: Dispatch<SetStateAction<boolean>>;
   convIsLoadingMore: boolean;
   setConvIsLoadingMore: Dispatch<SetStateAction<boolean>>;
   pageSize: number;
@@ -145,10 +144,7 @@ export function createConversationHandlers(ctx: ConversationsCtx) {
     setConversations,
     currentConversation,
     navigate,
-    convPage,
-    setConvPage,
     convHasMore,
-    setConvHasMore,
     convIsLoadingMore,
     setConvIsLoadingMore,
     pageSize,
@@ -254,33 +250,33 @@ export function createConversationHandlers(ctx: ConversationsCtx) {
   const handleLoadMoreConversations = async () => {
     if (!userId || convIsLoadingMore || !convHasMore) return;
     setConvIsLoadingMore(true);
+    const { conversations, convLoadedTo, setConvLoadedTo } = useWorkspaceStore.getState();
+    const loadedTo = loadedBackTo(conversations, convLoadedTo);
+    const held = new Set(conversations.map((c) => c.id));
     try {
-      const nextPage = convPage + 1;
       const startedAt = Date.now();
-      const items = await getConversations(userId, nextPage, pageSize);
+      let page = nextRecentPage(conversations, loadedTo, pageSize);
+      let items = await getConversations(userId, page, pageSize);
+      // A page that brings nothing (chats were deleted elsewhere): on to the next one.
+      while (pageReach(items, pageSize) >= loadedTo && items.every((item) => held.has(item.id))) {
+        page += 1;
+        items = await getConversations(userId, page, pageSize);
+      }
       const remaining = LOAD_MORE_MIN_VISIBLE_MS - (Date.now() - startedAt);
       if (remaining > 0) {
         await new Promise<void>((resolve) => setTimeout(resolve, remaining));
       }
-      if (!items || items.length === 0) {
-        setConvHasMore(false);
-      } else {
-        setConversations((prev) => {
-          const ids = new Set(prev.map((c) => c.id));
-          // Defend against overlap between pages when recent mutations reorder the server list.
-          const dedup = items.filter((item) => !ids.has(item.id));
-          return [...prev, ...dedup];
-        });
-        persistUIState();
-        setConvPage(nextPage);
-        // Nested rows come on top of the page's size.
-        if (items.filter((item) => !item.nestedParentId).length < pageSize) {
-          setConvHasMore(false);
-        }
-      }
+      setConversations((prev) => {
+        const ids = new Set(prev.map((c) => c.id));
+        // Defend against overlap between pages when recent mutations reorder the server list.
+        return sortConversationSummaries([...prev, ...items.filter((item) => !ids.has(item.id))]);
+      });
+      setConvLoadedTo(Math.min(loadedTo, pageReach(items, pageSize)));
+      persistUIState();
     } catch (error) {
       console.error("Failed to load more conversations:", error);
-      setConvHasMore(false);
+      // Ends the paging, or a list too short to scroll would ask forever.
+      setConvLoadedTo(0);
     } finally {
       setTimeout(() => setConvIsLoadingMore(false), 120);
     }
@@ -502,8 +498,8 @@ export function createConversationHandlers(ctx: ConversationsCtx) {
     }
   };
 
-  // Pinning moves the row between the sidebar's Pinned and Chats sections at
-  // once; if the bridge refuses (the pin cap, a conversation archived in
+  // Pinning moves the row between the sidebar's Pinned section and its group or
+  // Recent at once; if the bridge refuses (the pin cap, a conversation archived in
   // another tab) the row goes back exactly as it was.
   const handleToggleConversationPin = async (conversation: ConversationSummary) => {
     if (!userId) return;
@@ -538,7 +534,7 @@ export function createConversationHandlers(ctx: ConversationsCtx) {
 
   // "Save chat": the open private conversation becomes a normal one. The bridge
   // queues its messages for memory, and from here on it is listed, searchable
-  // and in Usage — so the summary goes to the top of Chats, the open detail and
+  // and in Usage — so the summary goes to the top of Recent, the open detail and
   // the mode leave private (the card fades out of its incognito look), and
   // Share / Archive / Delete come back. A 409 means it was already saved (a
   // second tab, a double click): the same end state, so it lands the same way.

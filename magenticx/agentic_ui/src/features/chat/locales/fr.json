@@ -12,12 +12,12 @@
     "more": "Plus",
     "moreAria": "Autres pages",
     "sections": {
-      "workflows": "Workflows",
       "pinned": "Épinglés",
-      "chats": "Chats"
+      "recent": "Récents"
     },
     "empty": "Aucune conversation pour l’instant",
-    "allPinned": "Les chats non épinglés apparaissent ici.",
+    "recentEmpty": "Vos autres chats apparaissent ici.",
+    "workflow": "Workflow",
     "automationsRunning": "{{count}} en cours"
   },
   "accountMenu": {
@@ -37,6 +37,27 @@
     "logOut": "Se déconnecter",
     "logOutOf": "Se déconnecter de {{account}}",
     "logOutAll": "Se déconnecter de tous les comptes"
+  },
+  "groups": {
+    "new": "Nouveau groupe",
+    "newFromMenu": "Nouveau groupe…",
+    "name": "Nom du groupe",
+    "options": "Options pour {{name}}",
+    "delete": "Supprimer le groupe",
+    "deleteNote": "Ses chats retournent dans Récents",
+    "deleteTitle": "Supprimer « {{name}} » ?",
+    "deleteBody": "Rien de ce qu’il contient n’est supprimé : ses chats et ses workflows retournent dans Récents.",
+    "dropHere": "Faites glisser des chats ici",
+    "moveTo": "Déplacer vers un groupe",
+    "removeFrom": "Retirer du groupe",
+    "toasts": {
+      "createFailed": "Impossible de créer le groupe",
+      "renameFailed": "Impossible de renommer le groupe",
+      "deleteFailed": "Impossible de supprimer le groupe",
+      "orderFailed": "Impossible de déplacer le groupe",
+      "moveChatFailed": "Impossible de déplacer le chat",
+      "moveWorkflowFailed": "Impossible de déplacer le workflow"
+    }
   },
   "conversationRow": {
     "untitled": "Chat sans titre",

@@ -12,12 +12,12 @@
     "more": "Más",
     "moreAria": "Más páginas",
     "sections": {
-      "workflows": "Flujos de trabajo",
       "pinned": "Fijados",
-      "chats": "Chats"
+      "recent": "Recientes"
     },
     "empty": "Aún no hay conversaciones",
-    "allPinned": "Aquí aparecen los chats que no has fijado.",
+    "recentEmpty": "Aquí aparecen tus demás chats.",
+    "workflow": "Flujo de trabajo",
     "automationsRunning": "{{count}} en curso"
   },
   "accountMenu": {
@@ -37,6 +37,27 @@
     "logOut": "Cerrar sesión",
     "logOutOf": "Cerrar sesión de {{account}}",
     "logOutAll": "Cerrar sesión en todas las cuentas"
+  },
+  "groups": {
+    "new": "Nuevo grupo",
+    "newFromMenu": "Nuevo grupo…",
+    "name": "Nombre del grupo",
+    "options": "Opciones de {{name}}",
+    "delete": "Eliminar grupo",
+    "deleteNote": "Sus chats vuelven a Recientes",
+    "deleteTitle": "¿Eliminar «{{name}}»?",
+    "deleteBody": "No se elimina nada de lo que contiene: sus chats y flujos de trabajo vuelven a Recientes.",
+    "dropHere": "Arrastra chats aquí",
+    "moveTo": "Mover a un grupo",
+    "removeFrom": "Quitar del grupo",
+    "toasts": {
+      "createFailed": "No se ha podido crear el grupo",
+      "renameFailed": "No se ha podido renombrar el grupo",
+      "deleteFailed": "No se ha podido eliminar el grupo",
+      "orderFailed": "No se ha podido mover el grupo",
+      "moveChatFailed": "No se ha podido mover el chat",
+      "moveWorkflowFailed": "No se ha podido mover el flujo de trabajo"
+    }
   },
   "conversationRow": {
     "untitled": "Chat sin título",

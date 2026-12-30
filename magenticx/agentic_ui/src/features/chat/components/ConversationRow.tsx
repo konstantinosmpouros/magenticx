@@ -16,7 +16,7 @@ import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { useReducedMotion } from "framer-motion";
 import { useTranslation } from "react-i18next";
 
-import type { ConversationSummary } from "@/shared/lib/types";
+import type { ConversationGroup, ConversationSummary } from "@/shared/lib/types";
 import { cn } from "@/shared/lib/utils";
 import { Loader } from "@/shared/ui/shadcn-io/loader";
 import { SidebarMenuAction, SidebarMenuItem } from "@/shared/ui/sidebar";
@@ -25,11 +25,23 @@ import {
   ContextMenuContent,
   ContextMenuItem,
   ContextMenuSeparator,
+  ContextMenuSub,
+  ContextMenuSubContent,
+  ContextMenuSubTrigger,
   ContextMenuTrigger,
 } from "@/shared/ui/context-menu";
+import { DropdownMenuSubContent, DropdownMenuSubTrigger } from "@/shared/ui/dropdown-menu";
 import { useTouchMenuTrigger } from "@/shared/hooks/useTouchMenuTrigger";
 import { RADIX_MOTION } from "@/shared/lib/motion/panels";
 import { rowMotion } from "@/features/chat/lib/sidebarMotion";
+import {
+  ROW_MENU_CONTENT,
+  ROW_MENU_ICON,
+  ROW_MENU_ITEM,
+  ROW_MENU_ITEM_DESTRUCTIVE,
+  ROW_MENU_SEPARATOR,
+} from "@/features/chat/lib/rowMenu";
+import { MoveToGroupMenu, type MoveToGroup, type RowMenuParts } from "@/features/chat/components/MoveToGroupMenu";
 import {
   MotionMenuItem,
   SidebarListRow,
@@ -37,14 +49,14 @@ import {
 } from "@/features/chat/components/SidebarListRow";
 
 /**
- * One conversation in the sidebar (Pinned and Chats): its title, the rename
+ * One conversation in the sidebar (Pinned, a group and Recent): its title, the rename
  * field in place, the "⋯" menu, the right-click menu with the same actions,
  * and the spinner while it runs. A conversation with others nested under it
  * (`/btw`) has a chevron after its title that folds them; a nested one is
  * indented, on a curved line from its parent.
  *
  * Split out of ChatSidebar and memoized for plan 45 (Phase 6): with hundreds
- * of chats the Chats list is virtualized, and every scroll that moves the
+ * of chats a section's list is virtualized, and every scroll that moves the
  * window re-renders the list — a row whose props did not change (all
  * primitives or stable callbacks) now skips it. The props say which row is
  * active, being renamed or has a menu open as booleans, and only the row
@@ -54,32 +66,34 @@ import {
 /** Which part of a row held focus when it unmounted, to give it back on remount. */
 export type RowFocusHandoff = { id: string; part: string };
 
-// A conversation row's two menus ("⋯" and right-click) share one look, so they
-// read as the same menu. The items carry `focus:` beside `data-[highlighted]:`
-// so they replace the shared context-menu item's own focus fill instead of
-// stacking on it (a Radix menu's highlighted item is also the focused one).
-const ROW_MENU_CONTENT =
-  "z-50 w-max min-w-48 max-w-[calc(100vw-2rem)] rounded-xl border border-border bg-background p-1.5 text-sm text-foreground shadow-lg focus:outline-none";
-const ROW_MENU_ITEM =
-  "flex cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1 text-sm text-foreground transition-colors focus:bg-muted focus:text-foreground data-[highlighted]:bg-muted data-[highlighted]:text-foreground focus-visible:outline-none data-[highlighted]:outline-none";
-const ROW_MENU_ITEM_DESTRUCTIVE =
-  "flex cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1 text-sm text-destructive transition-colors focus:bg-destructive/10 focus:text-destructive data-[highlighted]:bg-destructive/10 data-[highlighted]:text-destructive focus-visible:outline-none data-[highlighted]:outline-none";
-const ROW_MENU_ICON = "flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-transparent";
-const ROW_MENU_SEPARATOR = "mx-0 my-1 h-px bg-border/60";
+const DROPDOWN_PARTS: RowMenuParts = {
+  Item: DropdownMenu.Item,
+  Separator: DropdownMenu.Separator,
+  Sub: DropdownMenu.Sub,
+  SubTrigger: DropdownMenuSubTrigger,
+  SubContent: DropdownMenuSubContent,
+};
+const CONTEXT_MENU_PARTS: RowMenuParts = {
+  Item: ContextMenuItem,
+  Separator: ContextMenuSeparator,
+  Sub: ContextMenuSub,
+  SubTrigger: ContextMenuSubTrigger,
+  SubContent: ContextMenuSubContent,
+};
 
 /**
  * A conversation's actions, rendered by both its row's "⋯" menu and its
  * right-click menu so the two never drift apart. Each menu passes its own
- * Radix Item and Separator (a dropdown item cannot live in a context menu).
+ * Radix parts (a dropdown item cannot live in a context menu).
  */
 function ConversationActionItems({
   isPinned,
   isUnread,
   isReported,
-  Item,
-  Separator,
+  parts,
   onRename,
   onTogglePin,
+  moveToGroup,
   onToggleUnread,
   onArchive,
   onReport,
@@ -88,22 +102,19 @@ function ConversationActionItems({
   isPinned: boolean;
   isUnread: boolean;
   isReported: boolean;
-  // Optional props, as Radix declares them, so both menus' parts fit.
-  Item: React.ComponentType<{
-    onSelect?: (event: Event) => void;
-    className?: string;
-    children?: React.ReactNode;
-  }>;
-  Separator: React.ComponentType<{ className?: string }>;
+  parts: RowMenuParts;
   onRename: () => void;
   /** Absent on a nested conversation: it sits under its parent, wherever that is. */
   onTogglePin?: () => void;
+  /** Absent on a nested conversation, for the same reason. */
+  moveToGroup?: MoveToGroup;
   onToggleUnread: () => void;
   onArchive: () => void;
   onReport: () => void;
   onDelete: () => void;
 }) {
   const { t } = useTranslation(["common", "chat"]);
+  const { Item, Separator } = parts;
   return (
     <>
       <Item onSelect={onRename} className={ROW_MENU_ITEM}>
@@ -120,6 +131,7 @@ function ConversationActionItems({
           <span>{isPinned ? t("actions.unpin") : t("actions.pin")}</span>
         </Item>
       )}
+      {moveToGroup && <MoveToGroupMenu parts={parts} {...moveToGroup} />}
       <Item onSelect={onToggleUnread} className={ROW_MENU_ITEM}>
         <div className={cn(ROW_MENU_ICON, "text-muted-foreground")}>
           {isUnread ? <MailOpen size={16} /> : <Mail size={16} />}
@@ -167,6 +179,8 @@ function NestedLine({ isLast }: { isLast: boolean }) {
 
 type ConversationRowProps = {
   conversation: ConversationSummary;
+  /** The user's own groups, for "Move to group". */
+  groups: ConversationGroup[];
   /** Whether its nested conversations show; absent when it has none. */
   nestedOpen?: boolean;
   /** One of its folded-away nested conversations is unread: the row wears the mark for it. */
@@ -206,6 +220,10 @@ type ConversationRowProps = {
   onActionMenuToggle: (conversationId: string) => void;
   onContextMenuOpenChange: (conversationId: string, open: boolean) => void;
   onTogglePin?: (conversation: ConversationSummary) => void;
+  /** Put it in a group, or (null) back in Recent. */
+  onMoveToGroup?: (conversation: ConversationSummary, groupId: string | null) => void;
+  /** Name a new group with it in. */
+  onNewGroup: (conversation: ConversationSummary) => void;
   onToggleUnread?: (conversation: ConversationSummary) => void;
   onArchive?: (conversationId: string) => void;
   onReport?: (conversationId: string) => void;
@@ -216,6 +234,7 @@ type ConversationRowProps = {
 
 function ConversationRowImpl({
   conversation,
+  groups,
   nestedOpen,
   hasUnreadNested = false,
   onToggleNested,
@@ -242,6 +261,8 @@ function ConversationRowImpl({
   onActionMenuToggle,
   onContextMenuOpenChange,
   onTogglePin,
+  onMoveToGroup,
+  onNewGroup,
   onToggleUnread,
   onArchive,
   onReport,
@@ -252,9 +273,9 @@ function ConversationRowImpl({
   const { t } = useTranslation("chat");
   // A finger opens the "⋯" menu on the tap's click (see the hook).
   const touchMenuTrigger = useTouchMenuTrigger();
-  // Set when Rename is picked from the right-click menu: its close must not
-  // hand focus back, or it would pull focus out of the rename field.
-  const contextRenameRef = React.useRef(false);
+  // Set when Rename or New group is picked from the right-click menu: its close
+  // must not hand focus back, or it would pull focus out of the name's field.
+  const contextFieldRef = React.useRef(false);
   const itemRef = React.useRef<HTMLLIElement | null>(null);
   const setItemRef = React.useCallback(
     (element: HTMLLIElement | null) => {
@@ -264,7 +285,7 @@ function ConversationRowImpl({
     [measureRef],
   );
 
-  // Focus survives a remount of the row: the Chats list switching between its
+  // Focus survives a remount of the row: a section's list switching between its
   // animated and virtualized forms (plan 45) mounts every row afresh. A layout
   // cleanup runs before React removes the row's DOM, so the focused part is
   // still known here; the remounted row takes it back in the same commit.
@@ -313,6 +334,14 @@ function ConversationRowImpl({
     isReported: Boolean(conversation.isReported),
     onRename: () => onStartRename(conversation.id, resolvedTitle),
     onTogglePin: nestedPlace ? undefined : () => onTogglePin?.(conversation),
+    moveToGroup: nestedPlace
+      ? undefined
+      : {
+          groups,
+          groupId: conversation.groupId ?? null,
+          onMove: (groupId: string | null) => onMoveToGroup?.(conversation, groupId),
+          onNew: () => onNewGroup(conversation),
+        },
     onToggleUnread: () => onToggleUnread?.(conversation),
     onArchive: () => onArchive?.(conversation.id),
     onReport: () => onReport?.(conversation.id),
@@ -493,11 +522,7 @@ function ConversationRowImpl({
                     className={`${ROW_MENU_CONTENT} origin-[--radix-dropdown-menu-content-transform-origin] ${RADIX_MOTION.popover}`}
                     onCloseAutoFocus={(event) => event.preventDefault()}
                   >
-                    <ConversationActionItems
-                      {...actionItemProps}
-                      Item={DropdownMenu.Item}
-                      Separator={DropdownMenu.Separator}
-                    />
+                    <ConversationActionItems {...actionItemProps} parts={DROPDOWN_PARTS} />
                   </DropdownMenu.Content>
                 </DropdownMenu.Portal>
               </DropdownMenu.Root>
@@ -509,10 +534,10 @@ function ConversationRowImpl({
         className={ROW_MENU_CONTENT}
         aria-label={t("conversationRow.actionsFor", { title: resolvedTitle })}
         onCloseAutoFocus={(event) => {
-          // After Rename the field takes focus; otherwise focus goes back
+          // After Rename or New group the field takes focus; otherwise focus goes back
           // where it was, which keeps the menu usable from the keyboard.
-          if (contextRenameRef.current) {
-            contextRenameRef.current = false;
+          if (contextFieldRef.current) {
+            contextFieldRef.current = false;
             event.preventDefault();
           }
         }}
@@ -520,11 +545,19 @@ function ConversationRowImpl({
         <ConversationActionItems
           {...actionItemProps}
           onRename={() => {
-            contextRenameRef.current = true;
+            contextFieldRef.current = true;
             actionItemProps.onRename();
           }}
-          Item={ContextMenuItem}
-          Separator={ContextMenuSeparator}
+          moveToGroup={
+            actionItemProps.moveToGroup && {
+              ...actionItemProps.moveToGroup,
+              onNew: () => {
+                contextFieldRef.current = true;
+                onNewGroup(conversation);
+              },
+            }
+          }
+          parts={CONTEXT_MENU_PARTS}
         />
       </ContextMenuContent>
     </ContextMenu>

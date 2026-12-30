@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const motionSpies = vi.hoisted(() => ({
@@ -22,15 +22,29 @@ import { TooltipProvider } from "@/shared/ui/tooltip";
 import { r5Fields } from "./workflowFixture";
 
 /**
- * The sidebar's Workflows section (plan 38, step 2).
+ * Workflows in the sidebar: rows of Recent among the conversations.
  *
- * Hidden with no workflows (like Pinned) and never offers a + — workflows are
- * created on the Automations page; one entry per workflow, the open one marked
- * current; clicking an entry opens it; the heading folds the list and the
- * choice is remembered per browser.
+ * Pinned here: a workflow looks like a conversation, with its icon at the right
+ * where a conversation has its menu and no menu of its own; it stands where its
+ * last use puts it; one older than what is loaded waits for that page; and
+ * clicking it opens it.
  */
 
-const workflow = (id: string, name: string): Workflow => ({
+const conversation = (
+  id: string,
+  title: string,
+  extra: Partial<ConversationSummary> = {},
+): ConversationSummary => ({
+  id,
+  agent: { id: "a1", name: "Agent" } as Agent,
+  title,
+  isPrivate: false,
+  created_at: "2026-10-01T10:00:00Z",
+  updated_at: "2026-10-01T10:00:00Z",
+  ...extra,
+});
+
+const workflow = (id: string, name: string, extra: Partial<Workflow> = {}): Workflow => ({
   id,
   name,
   description: null,
@@ -39,21 +53,8 @@ const workflow = (id: string, name: string): Workflow => ({
   ...r5Fields(1),
   createdAt: null,
   updatedAt: null,
+  ...extra,
 });
-
-const conversation = (id: string, title: string): ConversationSummary => ({
-  id,
-  agent: { id: "a1", name: "Agent" } as Agent,
-  title,
-  isPrivate: false,
-  created_at: "2026-10-01T10:00:00Z",
-  updated_at: "2026-10-01T10:00:00Z",
-});
-
-const listOf = (name: string) => {
-  const heading = screen.getByRole("button", { name });
-  return document.getElementById(heading.getAttribute("aria-controls")!);
-};
 
 const interaction = () => ({
   isLogoHovered: false,
@@ -62,110 +63,132 @@ const interaction = () => ({
   toggleCollapsedOnBlankArea: () => {},
 });
 
-function renderSidebar(props: Partial<React.ComponentProps<typeof ChatSidebar>> = {}) {
-  return render(
-    <TooltipProvider>
-      <SidebarProvider defaultOpen>
-        <ChatSidebar
-          conversations={[]}
-          currentConversationId={null}
-          onSelectConversation={() => {}}
-          onDeleteConversation={() => {}}
-          onLoadMore={() => {}}
-          isLoadingMore={false}
-          isInitialLoading={false}
-          hasMore={false}
-          onTitleClick={() => {}}
-          onNewChat={() => {}}
-          onOpenSearch={() => {}}
-          onOpenSettings={() => {}}
-          onEditProfile={() => {}}
-          onOpenShortcuts={() => {}}
-          onOpenHelp={() => {}}
-          onLogout={() => {}}
-          userProfile={null}
-          sidebarInteractionHook={interaction}
-          {...props}
-        />
-      </SidebarProvider>
-    </TooltipProvider>,
+type SidebarProps = React.ComponentProps<typeof ChatSidebar>;
+
+const sidebar = (props: Partial<SidebarProps> = {}) => (
+  <TooltipProvider>
+    <SidebarProvider defaultOpen>
+      <ChatSidebar
+        conversations={[]}
+        currentConversationId={null}
+        onSelectConversation={() => {}}
+        onDeleteConversation={() => {}}
+        onLoadMore={() => {}}
+        isLoadingMore={false}
+        isInitialLoading={false}
+        hasMore={false}
+        onTitleClick={() => {}}
+        onNewChat={() => {}}
+        onOpenSearch={() => {}}
+        onOpenSettings={() => {}}
+        onEditProfile={() => {}}
+        onOpenShortcuts={() => {}}
+        onOpenHelp={() => {}}
+        onLogout={() => {}}
+        userProfile={null}
+        sidebarInteractionHook={interaction}
+        {...props}
+      />
+    </SidebarProvider>
+  </TooltipProvider>
+);
+
+/** The ids of the rows under a section's heading, from top to bottom. */
+const rowsOf = (name: string) => {
+  const list = document.getElementById(screen.getByRole("button", { name }).getAttribute("aria-controls")!);
+  return [...(list?.querySelectorAll("[data-conversation-id], [data-workflow-id]") ?? [])].map(
+    (row) => row.getAttribute("data-conversation-id") ?? row.getAttribute("data-workflow-id"),
   );
-}
+};
+const rowButton = (title: string) => screen.getByText(title).closest("button")!;
 
-beforeEach(() => {
-  localStorage.clear();
-});
+const listOf = (name: string) =>
+  document.getElementById(screen.getByRole("button", { name }).getAttribute("aria-controls")!);
 
-describe("sidebar Workflows section", () => {
-  it("is hidden with no workflows", () => {
-    renderSidebar();
-    expect(screen.queryByRole("button", { name: "Workflows" })).toBeNull();
-    expect(screen.queryByText("No workflows yet")).toBeNull();
-  });
+beforeEach(() => localStorage.clear());
 
-  it("offers no + to create a workflow", () => {
-    renderSidebar({ workflows: [workflow("wf-1", "Deploy")] });
-    expect(screen.getByRole("button", { name: "Workflows" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "New workflow" })).toBeNull();
-  });
-
-  it("lists one entry per workflow, marks the open one, and opens on click", () => {
+describe("workflows in Recent", () => {
+  it("has no section of its own; its row wears the icon and no menu, and opens on click", () => {
     const onOpenWorkflow = vi.fn();
-    renderSidebar({
-      workflows: [workflow("wf-1", "Deploy"), workflow("wf-2", "Nightly report")],
-      activeWorkflowId: "wf-2",
-      onOpenWorkflow,
-    });
-    const heading = screen.getByRole("button", { name: "Workflows" });
-    const list = document.getElementById(heading.getAttribute("aria-controls")!)!;
-    const entries = within(list).getAllByRole("button");
-    expect(entries.map((entry) => entry.textContent)).toEqual(["Deploy", "Nightly report"]);
-    expect(entries[1]).toHaveAttribute("aria-current", "page");
-    expect(entries[0]).not.toHaveAttribute("aria-current");
+    render(
+      sidebar({
+        workflows: [workflow("wf-1", "Deploy"), workflow("wf-2", "Nightly report")],
+        activeWorkflowId: "wf-2",
+        onOpenWorkflow,
+      }),
+    );
+    expect(screen.queryByRole("button", { name: "Workflows" })).toBeNull();
+    expect(rowsOf("Recent")).toEqual(["wf-1", "wf-2"]);
 
-    fireEvent.click(entries[0]);
+    const row = rowButton("Deploy").closest("li")!;
+    // After the row's button, as a conversation's "⋯" is; nothing in front of the title.
+    expect(rowButton("Deploy").firstElementChild!.textContent).toBe("Deploy");
+    expect(rowButton("Deploy").nextElementSibling).toHaveAttribute("data-testid", "sidebar-workflow-icon");
+    expect(row.querySelectorAll("button")).toHaveLength(1);
+    fireEvent.contextMenu(rowButton("Deploy"));
+    expect(screen.queryByRole("menu")).toBeNull();
+
+    expect(rowButton("Nightly report")).toHaveAttribute("aria-current", "page");
+    fireEvent.click(rowButton("Deploy"));
     expect(onOpenWorkflow).toHaveBeenCalledWith("wf-1");
   });
 
-  it("folds and remembers its open state", () => {
-    const { unmount } = renderSidebar({ workflows: [workflow("wf-1", "Deploy")] });
-    const heading = screen.getByRole("button", { name: "Workflows" });
-    expect(heading).toHaveAttribute("aria-expanded", "true");
-    fireEvent.click(heading);
-    expect(heading).toHaveAttribute("aria-expanded", "false");
-    expect(localStorage.getItem("mx_sidebar_workflows_open")).toBe("0");
-    unmount();
-
-    renderSidebar({ workflows: [workflow("wf-1", "Deploy")] });
-    expect(screen.getByRole("button", { name: "Workflows" })).toHaveAttribute(
-      "aria-expanded",
-      "false",
+  it("stands among the conversations by its last run, or its last change when that is later", () => {
+    const run = (startedAt: string) => ({ startedAt }) as Workflow["lastRun"];
+    render(
+      sidebar({
+        conversations: [
+          conversation("c1", "Newest", { updated_at: "2026-10-09T10:00:00Z" }),
+          conversation("c2", "Middle", { updated_at: "2026-10-05T10:00:00Z" }),
+          conversation("n", "Nested", { nestedParentId: "c2", updated_at: "2026-10-05T10:00:00Z" }),
+        ],
+        workflows: [
+          workflow("old", "Never run", { createdAt: "2026-09-01T10:00:00Z" }),
+          workflow("changed", "Changed", { updatedAt: "2026-10-07T10:00:00Z", lastRun: run("2026-10-01T10:00:00Z") }),
+          workflow("ran", "Ran", { updatedAt: "2026-09-02T10:00:00Z", lastRun: run("2026-10-08T10:00:00Z") }),
+        ],
+      }),
     );
+    expect(rowsOf("Recent")).toEqual(["c1", "ran", "changed", "c2", "n", "old"]);
+  });
+
+  it("waits for its page: nothing older than what is loaded shows before the chats above it", () => {
+    const props: Partial<SidebarProps> = {
+      conversations: [
+        conversation("c1", "Loaded", { updated_at: "2026-10-09T10:00:00Z" }),
+        conversation("c2", "Out of a group", { updated_at: "2026-03-01T10:00:00Z" }),
+      ],
+      workflows: [workflow("wf", "Spring", { updatedAt: "2026-04-01T10:00:00Z" })],
+    };
+    const { rerender } = render(sidebar({ ...props, loadedTo: Date.parse("2026-10-01T00:00:00Z") }));
+    expect(rowsOf("Recent")).toEqual(["c1"]);
+    rerender(sidebar({ ...props, loadedTo: 0 }));
+    expect(rowsOf("Recent")).toEqual(["c1", "wf", "c2"]);
   });
 });
 
 describe("sidebar sections expand alike", () => {
-  it("opens and folds Workflows through the same list and row motion as Chats", () => {
-    renderSidebar({
-      workflows: [workflow("wf-1", "Deploy"), workflow("wf-2", "Nightly report")],
-      conversations: [conversation("c-1", "First chat"), conversation("c-2", "Second chat")],
-    });
-    // Fold both, then open both again: each list mounts afresh.
-    fireEvent.click(screen.getByRole("button", { name: "Workflows" }));
-    fireEvent.click(screen.getByRole("button", { name: "Chats" }));
+  it("opens and folds Pinned and Recent through the same list and row motion, remembered", () => {
+    // Folded from before, so each list mounts afresh when it opens.
+    for (const section of ["pinned", "chats"]) localStorage.setItem(`mx_sidebar_${section}_open`, "0");
+    const { unmount } = render(
+      sidebar({
+        workflows: [workflow("wf-1", "Deploy")],
+        conversations: [
+          conversation("c-1", "First chat"),
+          conversation("p-1", "Pin one", { isPinned: true }),
+          conversation("p-2", "Pin two", { isPinned: true }),
+        ],
+      }),
+    );
     motionSpies.sectionListMotion.mockClear();
     motionSpies.rowMotion.mockClear();
-    fireEvent.click(screen.getByRole("button", { name: "Workflows" }));
-    fireEvent.click(screen.getByRole("button", { name: "Chats" }));
+    for (const name of ["Pinned", "Recent"]) fireEvent.click(screen.getByRole("button", { name }));
 
-    const workflows = listOf("Workflows")!;
-    const chats = listOf("Chats")!;
-    for (const list of [workflows, chats]) {
+    for (const name of ["Pinned", "Recent"]) {
       // The same list wrapper (fade-and-drop) and the same staggered rows.
-      expect(list).toHaveAttribute("data-motion", "section-list");
-      expect(list).toHaveAttribute("data-sidebar", "chats-list");
-      const rows = list.querySelectorAll('[data-motion="row"]');
-      expect(rows).toHaveLength(2);
+      expect(listOf(name)).toHaveAttribute("data-motion", "section-list");
+      expect(listOf(name)!.querySelectorAll('[data-motion="row"]')).toHaveLength(2);
     }
     expect(motionSpies.sectionListMotion).toHaveBeenCalled();
     // Every row of both lists got its staggered entrance, by its index.
@@ -173,18 +196,21 @@ describe("sidebar sections expand alike", () => {
     expect(indexes.filter((index) => index === 0).length).toBeGreaterThanOrEqual(2);
     expect(indexes.filter((index) => index === 1).length).toBeGreaterThanOrEqual(2);
 
-    // Folding mirrors it: the heading says so and the list goes.
-    fireEvent.click(screen.getByRole("button", { name: "Workflows" }));
-    expect(screen.getByRole("button", { name: "Workflows" })).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(screen.getByRole("button", { name: "Recent" }));
+    unmount();
+    render(sidebar());
+    expect(screen.getByRole("button", { name: "Recent" })).toHaveAttribute("aria-expanded", "false");
   });
 
   it("marks the open page and the selected row each in place, apart", () => {
-    renderSidebar({
-      workflows: [workflow("wf-1", "Deploy")],
-      activeWorkflowId: "wf-1",
-      activePage: "agents",
-      onOpenAgents: () => {},
-    });
+    render(
+      sidebar({
+        workflows: [workflow("wf-1", "Deploy")],
+        activeWorkflowId: "wf-1",
+        activePage: "agents",
+        onOpenAgents: () => {},
+      }),
+    );
     const page = document.querySelector<HTMLElement>('[data-indicator="page"]');
     const row = document.querySelector<HTMLElement>('[data-indicator="row"]');
     expect(page).not.toBeNull();
