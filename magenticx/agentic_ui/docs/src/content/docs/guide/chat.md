@@ -134,8 +134,20 @@ A conversation gets its title from your first message. Its menu (**⋯**) lets y
 
 - **Rename** it. The command **/rename** without a title writes a new one from what was said.
 - **Pin** it to the top of the list. You can pin up to 30.
+- **Move to group** puts it in a group of your own, for example "Work". There you also find **New group…** and **Remove from group**.
 - **Archive** it. It leaves the list, and you find it in **Settings**, **Data controls**.
 - **Delete** it, with its files. This happens at once and cannot be undone.
+
+### Groups
+
+The plus next to **Recent** makes a group too: type its name and press Enter. You can have up to 50 groups.
+
+- With a mouse, drag a chat or a workflow onto a group, or back to **Recent**. Workflows move only this way.
+- Drag the name of a group to change the order, or press Alt+↑ and Alt+↓ on it.
+- Choose the name to fold the group.
+- The menu (**⋯**) of a group renames or deletes it. When you delete a group, nothing in it is deleted: it all goes back to **Recent**.
+
+A pinned chat shows under **Pinned**, and goes back to its group when you unpin it. A chat is in one group at most. The mobile app does not show groups yet: there you find these chats in the list as before.
 
 ## A link to a prepared chat
 

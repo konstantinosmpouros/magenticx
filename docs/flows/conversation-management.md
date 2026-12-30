@@ -260,7 +260,7 @@ A conversation with an answer its person has not seen wears a dot at the end of 
 `PATCH /{user_id}/{conversation_id}/visibility { "isPrivate": false }` turns a private conversation into a normal one ("Save chat" in the header). Same auth, ownership (`404` for another user's conversation) and CSRF as the other lifecycle PATCHes; returns the refreshed `ConversationSummary`.
 
 - **One-way.** `isPrivate: true` is rejected (`422`); saving a conversation that is not private is `409` (the UI treats a `409` as already saved).
-- **It joins the lists.** `is_private` becomes false and `updated_at` moves to now, so it lands at the top of Chats with its title, and from then on is in search, suggestions and the Usage list (all filter `is_private`).
+- **It joins the lists.** `is_private` becomes false and `updated_at` moves to now, so it lands at the top of Recent with its title, and from then on is in search, suggestions and the Usage list (all filter `is_private`).
 - **Its messages are queued for memory.** While private, the embedding sweeper marked them checked without a vector. Saving clears `embedding_checked_at` on all of them (their own `updated_at` untouched), so the sweeper's next passes embed them like any other conversation's ([`save_private_conversation`](../../magenticx/dialogue_bridge/engine/conversations/conversations.py)).
 
 ### Rename
@@ -441,22 +441,42 @@ The sidebar lists the active conversations: a first page of 40, then 10 more at 
 
 **Search** is an icon beside the open sidebar's toggle; the collapsed rail has none (Alt+K opens it always).
 
-The active list shows as two sections, **Pinned** above **Chats**, each with a heading that folds it away (the open/closed state is remembered per browser in `shared/lib/sidebarStorage.ts`). The bridge serves them as disjoint lists — `GET /{user_id}/pinned` (newest pin first, one page at the pagination ceiling of 100, which the pin cap stays under) and `GET /{user_id}` (everything else) — and the first load fetches both in parallel (`getSidebarConversations`). The frontend keeps one `conversations` array and the sidebar derives the two sections from `isPinned`, so rename, delete, streaming and new-message updates reach a row in whichever section shows it. [Nested conversations](#nested-conversations) are rows of the same array, shown under their parent. **The Pinned section is not rendered at all while nothing is pinned.** Only the lists scroll: the section headings stay put, the Pinned list is capped at 30% of the viewport height so it never pushes Chats off screen, and infinite scroll belongs to the Chats list alone (and pauses while Chats is folded).
+The list is one scroll with three kinds of section, each with a heading that folds it (remembered per browser in `shared/lib/sidebarStorage.ts`):
+
+1. **Pinned**, newest pin first. Not rendered while nothing is pinned.
+2. **The user's own [groups](#groups)**, in their order, the newest on top until they are moved.
+3. **Recent**: every other conversation, and the workflows among them. Last, because it is the longest.
+
+The bridge serves disjoint lists — `/v1/conversations/{user_id}/pinned`, `/v1/conversation-groups/{user_id}/conversations` (read whole, 100 a page) and `/v1/conversations/{user_id}?ungrouped=true` — which the first load fetches in parallel (`getSidebarConversations`). The frontend keeps one `conversations` array and derives the sections from it (`sidebarSections`: pinned, then `groupId`, then Recent), so rename, delete, streaming and new-message updates reach a row in whichever section shows it. [Nested conversations](#nested-conversations) are rows of the same array, shown under their parent.
+
+**A workflow** is a row like a conversation's, with its icon where a conversation has its `⋯`, and no menu. It stands by when it was last used: its newest run, or its newest change when that is later (`workflowUsedAt`).
+
+**How far back Recent is loaded.** `convLoadedTo` in the store is the moment the loaded pages reach back to (0: all of it). A workflow, or a conversation just taken out of a group, that is older waits for its page; shown at once it would stand right after today's chats and drop down as they load. The moment only moves back, so what showed never goes away.
+
+**Groups in the sidebar.**
+
+- The plus at the right of Recent's heading, or **New group…** in a chat's menu, opens a field for the name in place (`GroupNameField`): Enter saves; Escape, an empty name or a press elsewhere gives up.
+- **Move to group** in a chat's menu lists the groups with its own one marked, the way out, and New group…. On a phone the choices open inside the menu, where a submenu has no room.
+- With a mouse, chats and workflows are dragged onto a group or Recent, and a group's heading to another place (`useSidebarDrag`: pointer events, since not every browser drags a button). From the keyboard, Alt+↑ / Alt+↓ on a heading move the group. A finger only scrolls. A workflow moves by dragging alone.
+- A heading's `⋯` renames the group in place or deletes it, after a question.
+- Changes show at once and are put back when the bridge refuses them (`handlers/groups.ts`); only making and deleting a group wait for the answer.
+
+Above 60 rows a section's list is virtualized (`SidebarRows`), measured inside the common scroll. Loading more starts near the end of the scroll, which is the end of Recent, and pauses while Recent is folded.
 
 ### Archived chats and Shared links
 
 Both can hold hundreds of rows, so each is a page of its own behind Settings → Data controls, grouped by month: `archived_at` for chats, `created_at` for links, in UTC. The page first asks only for the counts (`GET /{user_id}/archived/months`, `GET /{user_id}/shares/months`); a month loads its rows, 20 at a time, when it is unfolded (`GET /{user_id}/archived?month=2026-12`, `GET /{user_id}/shares?month=…&state=active|ended`). The newest month starts open. The search field narrows both the counts and the rows by title (`q`) and opens the first five months that match. The lists live in TanStack Query only (`archived-chats`, `shared-links` keys), never in the workspace store.
 
-Each row's actions — **Rename, Pin/Unpin, Mark as unread/read, Archive, Report** (hidden once reported) **and Delete** — open from its `⋯` button and, on desktop, from a **right-click** (or Shift+F10 / the Menu key) at the pointer. Both menus render one item list (`ConversationActionItems`), so they cannot drift apart. The right-click menu (`shared/ui/context-menu.tsx`) follows the `⋯` menu's rules: it is off while the chat is streaming or has background sub-agents running (the row shows a spinner instead of `⋯`) and while the row is being renamed (the field keeps the browser's own menu). **A finger's long-press opens nothing**: Radix would open the menu mid-press and the lift's click would land through it (the tap-through `useTouchMenuTrigger` prevents for the dropdowns), so touch users use `⋯`. An open right-click menu counts as the sidebar's floating UI, and the shell's dismissal closes it.
+Each conversation's actions — **Rename, Pin/Unpin, Move to group, Mark as unread/read, Archive, Report** (hidden once reported) **and Delete** — open from its `⋯` button and, on desktop, from a **right-click** (or Shift+F10 / the Menu key) at the pointer. Both menus render one item list (`ConversationActionItems`), so they cannot drift apart. The right-click menu (`shared/ui/context-menu.tsx`) follows the `⋯` menu's rules: it is off while the chat is streaming or has background sub-agents running (the row shows a spinner instead of `⋯`) and while the row is being renamed (the field keeps the browser's own menu). **A finger's long-press opens nothing**: Radix would open the menu mid-press and the lift's click would land through it (the tap-through `useTouchMenuTrigger` prevents for the dropdowns), so touch users use `⋯`. An open right-click menu counts as the sidebar's floating UI, and the shell's dismissal closes it.
 
 ```mermaid
 flowchart TD
-    A["Sidebar mounts"] --> B["getSidebarConversations(userId, size=10)<br/>GET /v1/conversations/{userId}/pinned + GET /v1/conversations/{userId}"]
-    B --> C["Filter: is_archived=false, is_private=false<br/>Pinned: is_pinned=true, pinned_at DESC<br/>Chats: is_pinned=false, updated_at DESC"]
+    A["Sidebar mounts"] --> B["getSidebarConversations(userId, size=40)<br/>pinned + everything in a group + the first page of Recent"]
+    B --> C["Filter: is_archived=false, is_private=false<br/>Pinned: is_pinned=true, pinned_at DESC<br/>Groups: group_id set, updated_at DESC<br/>Recent: neither, updated_at DESC"]
     C --> D["Render list"]
     D --> E{Scroll threshold reached?}
-    E -->|Yes| F["getConversations(page=convPage+1)"]
-    F --> G["Dedup by id, sort by updated_at DESC<br/>update convHasMore"]
+    E -->|Yes| F["getConversations(next page, from the rows loaded: nextRecentPage)"]
+    F --> G["Dedup by id, sort by updated_at DESC<br/>convLoadedTo moves back"]
     E -->|No| H{height <= clientHeight + 4px<br/>and hasMore?}
     H -->|Yes| F
 ```
@@ -575,5 +595,5 @@ Suggestions are **starter prompts for a new chat**, not follow-ups to an answer.
 | Conversation API calls (frontend) | [magenticx/agentic_ui/src/shared/lib/api/](../../magenticx/agentic_ui/src/shared/lib/api/) | `startInference` (new / send / edit / retry / shared continue), `getSidebarConversations`, `getConversations`, `getConversationDetail`, `deleteConversation`, `renameConversation`, `generateConversationTitle`, `forkConversation`, `shareConversation`, `getSuggestions` |
 | Conversation action handlers | [magenticx/agentic_ui/src/features/chat/handlers/conversations.ts](../../magenticx/agentic_ui/src/features/chat/handlers/conversations.ts) | `handleConversationSelect`, `handleForkConversation`, `handleDeleteConversation`, `clearChatAndStopThinking` |
 | Send message flow | [magenticx/agentic_ui/src/features/inference/inference.ts](../../magenticx/agentic_ui/src/features/inference/inference.ts) | `handleSendMessage()` — new, existing, edit, retry, shared continuation start modes |
-| Sidebar rendering | [magenticx/agentic_ui/src/features/chat/components/ChatSidebar.tsx](../../magenticx/agentic_ui/src/features/chat/components/ChatSidebar.tsx) | Pinned + Chats sections, scroll trigger, auto-load, rename inline edit, row actions (`⋯` menu + right-click menu, one shared item list) |
+| Sidebar rendering | [magenticx/agentic_ui/src/features/chat/components/ChatSidebar.tsx](../../magenticx/agentic_ui/src/features/chat/components/ChatSidebar.tsx) | The rail: top menu, profile menu; the lists are [SidebarHistory.tsx](../../magenticx/agentic_ui/src/features/chat/components/SidebarHistory.tsx) (the sections, scroll trigger, auto-load, rename inline edit, dragging), the groups' logic [handlers/groups.ts](../../magenticx/agentic_ui/src/features/chat/handlers/groups.ts); row actions (`⋯` menu + right-click menu, one shared item list) |
 | Conversation state | [magenticx/agentic_ui/src/app/useChatWorkspace.tsx](../../magenticx/agentic_ui/src/app/useChatWorkspace.tsx) + [shared/stores/workspaceStore.ts](../../magenticx/agentic_ui/src/shared/stores/workspaceStore.ts) | `currentConversation`, `conversations`, `branchSelections`, pagination state |

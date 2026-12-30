@@ -69,7 +69,10 @@ src/
                    #   lib/toolGroups), so the builder and the agent page look the same
     chat/          # conversation rendering + chat handlers/hooks + sidebar
       components/  #   ChatBody, ChatMessage, ChatInputBar (+ GreetingPet: the new chat's pet, § The pet's scenes;
-                   #   private_pet_parts/*: a private chat's persona disguises, § The private personas), ChatHeader, ChatSidebar,
+                   #   private_pet_parts/*: a private chat's persona disguises, § The private personas), ChatHeader, ChatSidebar
+                   #   (the rail; its lists are SidebarHistory: SidebarSection and SidebarGroupSection (the user's
+                   #   groups), SidebarRows (virtualized when long), ConversationRow, SidebarWorkflowRow,
+                   #   MoveToGroupMenu, GroupNameField),
                    #   AgentRunTimeline, ApprovalCard, HitlInputTakeover, ComposerTaskNotices,
                    #   ComposerFooter (the row under the composer: ComposerAgent at the left; RunSettingsPicker and
                    #   ContextMeter's ring at the right; words give way to icons by the chat's own width, a container
@@ -107,13 +110,15 @@ src/
                    #   artifactRuns (consecutive presented files → one wrapping row of tiles),
                    #   thumbnailContext (the chat body's ThumbnailStore for the artifact tiles;
                    #   ChatBody provides it, null on a share),
+                   #   recentRows + sidebarSections (what the sidebar shows where, and how far back it is loaded),
                    #   remoteImageSaver (the context ChatView provides so an answer's remote
                    #   images are saved on it, see § Images in an answer's Markdown)
       hooks/       #   useChatEffects, useActiveRunBranchSnap, useConversationRail,
                    #   useScreenSync (level with the user's other screens; useLiveSidebar: the list, live),
+                   #   useSidebarDrag (chats, workflows and groups dragged with the mouse),
                    #   useKeyboardShortcuts, useTaskClock, useWorkingAnswer, useConversationSources,
                    #   useAnswerSources
-      handlers/    #   conversations, messages, shortcuts, ui
+      handlers/    #   conversations, groups, messages, shortcuts, ui
     inference/     # the AG-UI run engine: agui, timeline, inference, hitl(+context),
                    #   useInferenceRuns, useRunTimeline, inferenceErrors, index (barrel),
                    #   runTiming (the fold's working time, less waits on the user),
@@ -679,7 +684,7 @@ when a scene starts. Its stage keeps one rAF loop, which writes a channel only
 when it changes, and a 250 ms scheduler timer; nothing plays in a hidden tab.
 The voice pet's sound level is one WebAudio analyser per stream, written to a
 CSS variable per frame (no React render). Long lists are virtualized through
-`shared/hooks/useVirtualList.ts`: the sidebar's Chats above 60 rows (memoized
+`shared/hooks/useVirtualList.ts`: a sidebar section above 60 rows (memoized
 `ConversationRow`), Artifacts always. Schedule and workflow rows animate
 layout only for 1.5 s after a change the user made, never on a poll. Rule: an
 infinite or per-frame animation must be compositor-only (`transform`,

@@ -576,7 +576,7 @@ Workflows are listed and created on the **Automations page**, the home of both k
 | Esc | Esc never closes the page (nor any routed page: the builder, a run view, Agents, Plugins, Artifacts…). It closes only the overlay on top — the schedule panel, a confirm, a menu, the image or file preview, Settings, a side panel, the step wizard, the command bar — and with none open it only blurs the focused control (the one rule at `ui.escape` in `shared/lib/shortcuts.ts`; `runActiveUiDismissal`) |
 | Scheduling | A workflow is scheduled only through its start node in the builder — never from the Schedules area, which stays agent + prompt |
 
-The sidebar keeps a **Workflows** section for quick access — one entry per workflow (unsaved agent drafts left out until saved), hidden while there are none, with no create button.
+The sidebar lists each workflow in **Recent**, among the conversations by when it was last used (unsaved agent drafts left out until saved): a row like a conversation's, with the workflow icon at its right and no menu. It can be dragged into one of the user's [groups](conversation-management.md#groups); deleting or discarding a workflow takes it out of its group (`forget_workflow`).
 
 ---
 

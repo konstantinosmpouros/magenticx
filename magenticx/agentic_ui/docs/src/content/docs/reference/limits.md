@@ -19,6 +19,8 @@ icon: ruler
 | Time of one helper | 30 minutes |
 | Files an answer can bring | 20, up to 25 MB each |
 | Pinned conversations | 30 |
+| Groups in the sidebar | 50 |
+| Name of a group | 60 characters |
 | Title of a conversation | 120 characters |
 | Older messages are summarized | At about 95% of the context window |
 
