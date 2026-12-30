@@ -9,6 +9,7 @@ those on the branch of the message the run answers (``message_id``). And the
 steering claim (SSE plan, phase 5): a run takes the message the user sent
 while it worked. And what an agent does with its user's conversations (plan 57):
 start one, list, rename, pin and archive them, and see what that user has set up.
+And what it tells their phones while it works (``notify_user``).
 """
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -25,6 +26,8 @@ from schema import (
     InputFilesOut,
     InterjectionClaimIn,
     InterjectionsOut,
+    NotifyUserIn,
+    NotifyUserOut,
     StartConversationIn,
     StartedConversationOut,
     UserSetupOut,
@@ -35,6 +38,7 @@ from engine.inference.channel import publish_conversations
 from engine.inference.runs.manager import inference_run_manager
 from engine.inference.started_conversations import start_conversation
 from engine.inference.steering import claim_interjection
+from engine.notifications.from_agent import notify_from_agent
 from engine.conversations.manage import calling_run, change_for_agent, list_for_agent
 from engine.conversations.inputs import (
     conversation_is_owned,
@@ -116,6 +120,24 @@ async def startConversationForAgent(
 ) -> StartedConversationOut:
     set_context(user_id=body.user_id, conversation_id=conversation_id)
     return await start_conversation(db, conversation_id, body)
+
+
+@router.post(
+    "/{conversation_id}/notify",
+    response_model=NotifyUserOut,
+    summary="Internal: the agent notifies its user's phones while it works",
+)
+async def notifyUserForAgent(
+    conversation_id: str,
+    body: NotifyUserIn,
+    db: AsyncSession = Depends(get_db),
+) -> NotifyUserOut:
+    set_context(user_id=body.user_id, conversation_id=conversation_id)
+    outcome = await notify_from_agent(db, conversation_id, body)
+    await db.commit()
+    # The outcome only: what the agent wrote is never logged.
+    logger.info("agent_notification", "An agent asked to notify its user", run_id=body.run_id, outcome=outcome.status)
+    return outcome
 
 
 @router.post(

@@ -70,11 +70,12 @@ async def _claim(now: datetime) -> list[NotificationTable]:
 
 
 async def _close(row: NotificationTable, status: str, code: str | None = None) -> None:
+    """End a row. An agent's text goes with it: it is kept only while it waits."""
     async with SessionLocal() as db:
         await db.execute(
             update(NotificationTable)
             .where(NotificationTable.id == row.id, NotificationTable.status == "pending")
-            .values(status=status, error_code=code)
+            .values(status=status, error_code=code, message=None)
         )
         await db.commit()
 
@@ -141,9 +142,10 @@ async def _subject(row: NotificationTable) -> _Subject | None:
 def _message(row: NotificationTable, subject: _Subject, language: str | None) -> PushMessage:
     return PushMessage(
         title=subject.title,
-        text=text_of(row.kind, row.failed, language, workflow=row.target_kind == "workflow"),
+        text=row.message or text_of(row.kind, row.failed, language, workflow=row.target_kind == "workflow"),
         data={"kind": row.kind, "targetKind": row.target_kind, "targetId": row.target_id, **subject.ids},
-        tag=subject.tag,
+        # What an agent says stays on the phone: "Your answer is ready", a moment later, must not take its place.
+        tag=row.id if row.kind == "from_agent" else subject.tag,
         ttl_seconds=int(_WORTH_TELLING.total_seconds()),
     )
 

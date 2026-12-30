@@ -66,10 +66,11 @@ async def load_settings(db: AsyncSession, user_id: str) -> NotificationSettingsO
                 UserPreferencesTable.notify_questions,
                 UserPreferencesTable.notify_schedules,
                 UserPreferencesTable.notify_workflows,
+                UserPreferencesTable.notify_agents,
             ).where(UserPreferencesTable.user_id == user_id)
         )
     ).first()
-    answers, questions, schedules, workflows = chosen or (True, True, True, True)
+    answers, questions, schedules, workflows, agents = chosen or (True, True, True, True, True)
     phones = await db.execute(
         select(UserSessionTable.device, UserSessionTable.system)
         .join(PushDeviceTable, PushDeviceTable.session_id == UserSessionTable.id)
@@ -83,6 +84,7 @@ async def load_settings(db: AsyncSession, user_id: str) -> NotificationSettingsO
         questions=questions,
         schedules=schedules,
         workflows=workflows,
+        agents=agents,
         phones=[PhoneOut(device=device, system=system) for device, system in phones],
     )
 

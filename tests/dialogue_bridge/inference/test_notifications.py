@@ -15,6 +15,7 @@ import engine.automation.workflow_runs.transitions as transitions
 import engine.automation.workflow_runs.watchdog as watchdog
 import engine.inference.runs.finish as finish
 import engine.inference.runs.records as records
+import engine.notifications.from_agent as from_agent
 import engine.notifications.sender as sender_module
 from core.auth.tokens import ACCESS_TYPE, mint_tokens, verify
 from core.database import (
@@ -37,10 +38,12 @@ from engine.inference.runs.runtime import InferenceRunRuntime
 from engine.inference.tasks.tasks import apply_status_entry
 from engine.notifications.produce import DELAY, _now, no_longer_waiting, notify_run_waiting, seen
 from engine.notifications.sender import prune, send_due
-from engine.notifications.texts import TEXTS, WORKFLOW_TEXTS, text_of, title_of
+from engine.notifications.from_agent import MAX_PER_ANSWER
+from engine.notifications.texts import AGENT_TEXT_LENGTH, TEXTS, WORKFLOW_TEXTS, agent_text, text_of, title_of
 from schema import TaskOut, TaskStatusEntry
 from schema.account.preferences import UI_LANGUAGES
 
+INTERNAL = {"X-Internal-Proxy-Secret": "test-internal-service-secret"}
 TOKEN = "phone-token-0123456789:abc_DEF-xyz"
 
 
@@ -462,6 +465,175 @@ async def test_nobody_reads_the_chat_of_another(session_factory, run):
     assert await _unread(session_factory, run) is True
 
 
+# --- what an agent says itself (notify_user) ----------------------------------
+PRICE = "The price dropped to €320"
+
+
+@pytest.fixture
+def say(client, seeded_user, session_factory, seeded_agent, monkeypatch):
+    """One ``notify_user`` call of the agent that writes ``run_id``: what it is told."""
+    async def get_agent(_agent_id):
+        return seeded_agent
+
+    monkeypatch.setattr(from_agent, "get_agent_by_id", get_agent)
+
+    async def post(run_id: str, message: str = PRICE, *, call: str = "call-1", expect: int = 200, headers=INTERNAL,
+                   **over) -> str | None:
+        chat = over.pop("chat", None) or await _chat_of(session_factory, run_id)
+        answer = await client.post(
+            f"/v1/internal/conversations/{chat}/notify", headers=headers,
+            json={"user_id": seeded_user.id, "run_id": run_id, "tool_call_id": call, "message": message, **over},
+        )
+        assert answer.status_code == expect, answer.text
+        return answer.json()["status"] if expect == 200 else None
+
+    return post
+
+
+async def test_an_agents_own_words_are_told_after_a_moment_and_not_kept(add_phone, run, say, rows, due, phones):
+    await add_phone(language="el")
+    assert await say(run, " The price\n dropped\x00 to €320 ") == "queued"
+    [row] = await rows()
+    assert (row.kind, row.message) == ("from_agent", PRICE) and row.send_after >= row.created_at + DELAY
+    assert await send_due(phones) == 0, "it waits first, like all of a chat"
+    await due()
+    await send_due(phones)
+    message = phones.got[0][1]
+    assert (message.title, message.text) == ("Trip to Rome", PRICE), "its words, in no other language"
+    assert message.data == {
+        "kind": "from_agent", "targetKind": "run", "targetId": run, "conversationId": row.conversation_id,
+    }
+    [row] = await rows()
+    assert (row.status, row.message) == ("sent", None)
+
+
+async def test_the_end_of_the_answer_does_not_take_its_place_on_the_phone(add_phone, run, say, due, phones):
+    await add_phone()
+    await say(run)
+    await finish._mark_run_completed(run, InferenceRunRuntime())
+    await due()
+    await send_due(phones)
+    assert len({message.tag for _token, message in phones.got}) == 2
+
+
+async def test_a_schedules_agent_is_told_at_once_and_an_open_chat_does_not_quiet_it(
+    client, seeded_user, session_factory, add_phone, scheduled, say, phones
+):
+    await add_phone()
+    assert await say(scheduled) == "queued"
+    await _seen(client, seeded_user, await _chat_of(session_factory, scheduled))
+    await send_due(phones)
+    [(_token, message)] = phones.got
+    assert message.text == PRICE and message.data["scheduleId"]
+
+
+async def test_a_reader_is_not_told_and_the_words_go(client, seeded_user, session_factory, add_phone, run, say, rows, due, phones):
+    await add_phone()
+    await say(run)
+    await _seen(client, seeded_user, await _chat_of(session_factory, run))
+    await due()
+    await send_due(phones)
+    [row] = await rows()
+    assert not phones.got and (row.status, row.error_code, row.message) == ("dropped", "SEEN", None)
+
+
+async def test_the_words_go_when_it_cannot_be_sent(add_phone, run, say, rows, due, phones):
+    await add_phone()
+    await say(run)
+    phones.answers[TOKEN] = PushUnavailable("HTTP_503")
+    await due()
+    await send_due(phones)
+    assert (await rows())[0].message == PRICE, "it is tried again"
+    phones.answers[TOKEN] = PushRejected("INVALID_ARGUMENT")
+    await due()
+    await send_due(phones)
+    [row] = await rows()
+    assert (row.status, row.message) == ("failed", None)
+
+
+async def test_three_for_an_answer_also_across_a_pause(session_factory, add_phone, run, say, rows, due, phones):
+    """What was sent already counts, and going on after an approval is the same answer."""
+    await add_phone()
+    assert [await say(run, call=f"c{n}") for n in range(2)] == ["queued", "queued"]
+    await due()
+    await send_due(phones)
+    await _waits(session_factory, run)
+    async with session_factory() as db:
+        await no_longer_waiting(db, "run", run)
+        await db.commit()
+    assert [await say(run, call=f"c{n}") for n in range(2, 5)] == ["queued", "limit", "limit"]
+    assert sum(row.kind == "from_agent" for row in await rows()) == MAX_PER_ANSWER == 3
+
+
+async def test_a_replayed_call_is_told_once(add_phone, run, say, rows):
+    await add_phone()
+    long_id = "x" * 900
+    assert [await say(run, call=long_id) for _ in range(5)] == ["queued"] * 5
+    assert len(await rows()) == 1
+
+
+async def test_without_a_phone_the_agent_hears_it_and_nothing_is_kept(monkeypatch, add_phone, run, say, rows):
+    assert await say(run) == "no_phone"
+    await add_phone()
+    monkeypatch.setattr(settings.push, "service_account", "")
+    assert await say(run) == "no_phone"
+    assert await rows() == []
+
+
+async def test_its_switch_is_its_own(client, seeded_user, session_factory, add_phone, run, say, rows):
+    await add_phone()
+    answer = await client.put(f"/v1/notifications/{seeded_user.id}", json={"agents": False})
+    assert answer.json()["agents"] is False and answer.json()["answers"] is True
+    assert await say(run) == "off"
+    assert await rows() == []
+    async with session_factory() as db:
+        await db.execute(update(UserPreferencesTable).values(
+            notify_agents=True, notify_answers=False, notify_questions=False, notify_schedules=False,
+            notify_workflows=False))
+        await db.commit()
+    assert await say(run) == "queued"
+
+
+async def test_a_schedule_that_tells_nothing_tells_this_neither(session_factory, add_phone, scheduled, say):
+    await add_phone()
+    async with session_factory() as db:
+        await db.execute(update(ScheduledTaskTable).values(notify=False))
+        await db.commit()
+    assert await say(scheduled) == "off"
+
+
+async def test_only_the_agent_that_answers_its_own_user(session_factory, add_phone, run, say, rows, conversation_factory):
+    await add_phone()
+    other = await conversation_factory(title="Other", messages=[{"content": "hi"}])
+    await say(run, user_id="somebody-else", expect=404)
+    await say(run, chat=other["conversation_id"], expect=404)
+    await say(run, headers={}, expect=403)
+    await say(run, " \n\u200b", expect=422)
+    async with session_factory() as db:
+        await db.execute(update(ConversationTable).values(is_trial=True))
+        await db.commit()
+    await say(run, expect=403)
+    async with session_factory() as db:
+        await db.execute(update(ConversationTable).values(is_trial=False))
+        await db.commit()
+    await finish._mark_run_completed(run, InferenceRunRuntime())
+    await say(run, expect=404)
+    assert [row.kind for row in await rows()] == ["answer"]
+
+
+async def test_an_agent_behind_a_command_has_none(monkeypatch, add_phone, run, say):
+    await add_phone()
+    monkeypatch.setattr(from_agent, "is_hidden_agent", lambda _agent: True)
+    await say(run, expect=403)
+
+
+def test_an_agents_text_is_one_short_line_of_what_can_be_read():
+    assert agent_text("a\t\n b\x07c\u202ed\u200b\ud800") == "a b cd"
+    assert agent_text("👩\u200d💻 ok") == "👩\u200d💻 ok", "an emoji stays whole"
+    assert len(agent_text("x" * 999)) == AGENT_TEXT_LENGTH and agent_text("x" * 999).endswith("…")
+    assert agent_text("\u200d \u202e") == ""
+
+
 # --- sending ------------------------------------------------------------------
 async def test_every_phone_is_told_and_a_dead_address_goes(session_factory, add_phone, run, rows, due, phones):
     await add_phone()
@@ -577,7 +749,7 @@ async def test_the_app_gives_and_takes_back_its_phones_address(client, seeded_us
 
     shown = (await client.get(base, headers=headers)).json()
     assert shown == {"available": True, "answers": True, "questions": True, "schedules": True, "workflows": True,
-                     "phones": [{"device": "Pixel 8", "system": "Android 16"}]}
+                     "agents": True, "phones": [{"device": "Pixel 8", "system": "Android 16"}]}
     assert TOKEN not in str(shown)
 
     assert (await client.delete(f"{base}/device", headers=headers)).status_code == 204

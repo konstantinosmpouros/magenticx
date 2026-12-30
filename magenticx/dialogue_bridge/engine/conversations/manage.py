@@ -65,20 +65,30 @@ def may_manage_conversations(run: MessageTable, conversation: ConversationTable,
     )
 
 
-async def calling_run(
+async def answer_in_progress(
     db: AsyncSession, user_id: str, conversation_id: str, run_id: str, *, lock: bool = False
 ) -> tuple[MessageTable, ConversationTable]:
-    """The answer an agent is calling from, and its conversation, both checked.
+    """The answer an agent is calling from, and its conversation.
 
     ``404`` unless the answer is being written now in a conversation of this
-    user's; ``403`` where the agent has no such ability. ``lock`` makes the
-    calls of one answer wait for each other.
+    user's. ``lock`` makes the calls of one answer wait for each other.
     """
     query = select(MessageTable).where(MessageTable.id == run_id, MessageTable.conversation_id == conversation_id)
     run = (await db.execute(query.with_for_update() if lock else query)).scalar_one_or_none()
     conversation = await db.get(ConversationTable, conversation_id)
     if run is None or conversation is None or conversation.user_id != user_id or run.streaming_status not in _ACTIVE:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No such answer in progress.")
+    return run, conversation
+
+
+async def calling_run(
+    db: AsyncSession, user_id: str, conversation_id: str, run_id: str, *, lock: bool = False
+) -> tuple[MessageTable, ConversationTable]:
+    """:func:`answer_in_progress` for an agent that acts on its user's conversations.
+
+    ``403`` where the agent has no such ability.
+    """
+    run, conversation = await answer_in_progress(db, user_id, conversation_id, run_id, lock=lock)
     agent = await get_agent_by_id(run.agent_id) if run.agent_id else None
     if not may_manage_conversations(run, conversation, agent):
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Not available in this conversation.")

@@ -3,13 +3,22 @@
 Never what is said in the chat, nor a file name: a lock screen is public, and
 both lines pass through Google. The title is there by the owner's choice; a
 private chat has none, and neither has one still under its first words. The app reads the rest after the tap.
+
+The one exception, also the owner's choice: what an agent tells the person
+itself (``notify_user``) shows its own short text, as ``agent_text`` leaves it.
 """
 from __future__ import annotations
+
+import unicodedata
 
 _FALLBACK = "en"
 _NO_TITLE = "magenticX"
 #: More than a phone shows in one line.
 _TITLE_LENGTH = 80
+#: The most an agent may say in one notification; also the column's length.
+AGENT_TEXT_LENGTH = 200
+#: The two invisible joiners that emoji and some scripts are written with.
+_JOINERS = "\u200c\u200d"
 
 #: (kind, failed) -> language -> sentence. A test holds the languages to the interface's.
 TEXTS: dict[tuple[str, bool], dict[str, str]] = {
@@ -74,12 +83,31 @@ WORKFLOW_TEXTS: dict[tuple[str, bool], dict[str, str]] = {
 }
 
 
+def _one_line(text: str, length: int) -> str:
+    """``text`` on one line, cut to ``length``."""
+    line = " ".join(text.split())
+    return line if len(line) <= length else f"{line[:length - 1].rstrip()}…"
+
+
 def title_of(title: str | None) -> str:
     """A title as one short line, or the app's name without one."""
-    line = " ".join((title or "").split())
-    if len(line) > _TITLE_LENGTH:
-        line = f"{line[:_TITLE_LENGTH - 1].rstrip()}…"
-    return line or _NO_TITLE
+    return _one_line(title or "", _TITLE_LENGTH) or _NO_TITLE
+
+
+def agent_text(text: str) -> str:
+    """What an agent wrote as one short line, without characters that control or cannot be seen.
+
+    Those could turn the line around, hide words in it, or be refused by the
+    database. Empty when nothing is left to read.
+    """
+    def kept(char: str) -> str:
+        category = unicodedata.category(char)
+        if category == "Cc":
+            return " "
+        return "" if category in ("Cf", "Cs", "Co") and char not in _JOINERS else char
+
+    line = _one_line("".join(map(kept, text)), AGENT_TEXT_LENGTH)
+    return line if line.strip(_JOINERS) else ""
 
 
 def text_of(kind: str, failed: bool, language: str | None, *, workflow: bool = False) -> str:

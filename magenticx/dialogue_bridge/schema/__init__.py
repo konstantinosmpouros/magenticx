@@ -125,6 +125,8 @@ from schema.internal.conversations import (
     InterjectionClaimIn,
     InterjectionOut,
     InterjectionsOut,
+    NotifyUserIn,
+    NotifyUserOut,
 )
 from schema.internal.memory import (
     MemoryMessageMatch,
@@ -647,6 +649,8 @@ __all__ = [
     "InterjectionClaimIn",
     "InterjectionOut",
     "InterjectionsOut",
+    "NotifyUserIn",
+    "NotifyUserOut",
     "WorkflowCreate",
     "WorkflowDraftSaved",
     "WorkflowDraftWrite",

@@ -44,6 +44,7 @@ class NotificationSettingsIn(BaseModel):
     questions: Optional[StrictBool] = None
     schedules: Optional[StrictBool] = None
     workflows: Optional[StrictBool] = None
+    agents: Optional[StrictBool] = None
 
 
 class PhoneOut(BaseModel):
@@ -57,6 +58,7 @@ class NotificationSettingsOut(BaseModel):
     """``available``: whether this deployment sends notifications at all.
 
     ``questions``: what waits for the person, in a chat, a schedule or a workflow.
+    ``agents``: what an agent tells them itself while it works (``notify_user``).
     """
 
     available: bool
@@ -64,4 +66,5 @@ class NotificationSettingsOut(BaseModel):
     questions: bool
     schedules: bool
     workflows: bool
+    agents: bool
     phones: list[PhoneOut]

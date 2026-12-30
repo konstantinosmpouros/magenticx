@@ -1,6 +1,6 @@
 """Internal (agents → bridge) shapes for a conversation: its uploads (plan 36),
 the message the user sent while a run works (steering, SSE plan phase 5), and
-what an agent does with its user's conversations (plan 57)."""
+what an agent does with its user's conversations (plan 57) and tells their phones."""
 from datetime import date
 from typing import Literal
 
@@ -56,6 +56,21 @@ class StartConversationIn(AgentCallIn):
     """``start_conversation``: its title and its first message."""
     title: str = Field(min_length=1, max_length=200)
     message: str = Field(min_length=1, max_length=20_000)
+
+
+class NotifyUserIn(AgentCallIn):
+    """``notify_user``: what the agent says to its user's phones."""
+    #: The call itself, so that a replayed one is told once.
+    tool_call_id: str = Field(min_length=1, max_length=1000)
+    message: str = Field(min_length=1, max_length=1000)
+
+
+class NotifyUserOut(BaseModel):
+    """What became of it: on its way, or why it is not (nothing is kept then).
+
+    ``never``: an account waiting for its deletion. ``failed``: the database.
+    """
+    status: Literal["queued", "limit", "no_phone", "off", "never", "failed"]
 
 
 class StartedConversationOut(BaseModel):

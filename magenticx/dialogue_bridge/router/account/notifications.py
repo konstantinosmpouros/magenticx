@@ -55,7 +55,8 @@ async def put_notification_settings(
     _rl0: None = Depends(notifications_write_rate_limit),
     db: AsyncSession = Depends(get_db),
 ) -> NotificationSettingsOut:
-    """What the account's phones are told: a switch each for answers, questions, schedules and workflows.
+    """What the account's phones are told: a switch each for answers, questions, schedules, workflows
+    and what agents tell them.
 
     Its own route, not a field of the full-replace preferences: an older app
     that saves those would write these back to their defaults.

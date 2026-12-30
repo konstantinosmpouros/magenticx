@@ -41,6 +41,7 @@ from engine.inference.history import (
 from engine.inference.local_time import local_time_context
 from engine.inference.runs.decisions import run_is_interactive
 from engine.inference.steering import interjections_by_answer
+from engine.notifications.from_agent import may_notify_user
 
 logger = get_logger(__name__)
 
@@ -284,6 +285,8 @@ async def build_request_config(
             "interactive": run_is_interactive(run),
             # The agent may start conversations and tidy the user's (plan 57).
             **({"manage_conversations": True} if may_manage_conversations(run, conversation, agent) else {}),
+            # The agent may send its user's phones a notification while it works.
+            **({"notify_user": True} if may_notify_user(conversation, agent) else {}),
             # Which tool calls ask first (plan 39); the agent prefers
             # the live value in Redis, this is its fallback.
             "approval_mode": approval_mode,

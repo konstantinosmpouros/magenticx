@@ -12,7 +12,7 @@ from __future__ import annotations
 from datetime import UTC, datetime, timedelta
 from typing import Literal
 
-from sqlalchemy import exists, select, update
+from sqlalchemy import exists, or_, select, update
 from sqlalchemy.dialects.postgresql import insert as postgres_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.exc import SQLAlchemyError
@@ -35,8 +35,11 @@ from engine.account.status import open_deletion_exists_for
 
 logger = get_logger(__name__)
 
-Kind = Literal["needs_you", "answer", "automation"]
+Kind = Literal["needs_you", "answer", "automation", "from_agent"]
 TargetKind = Literal["run", "task", "workflow"]
+#: Why nothing was queued: no phone to tell, a switch of theirs is off, a chat or an
+#: account that is never told of, or the database failed.
+NotTold = Literal["no_phone", "off", "never", "failed"]
 
 #: How long a chat's notification waits first: answered or seen meanwhile, it is not sent.
 #: A schedule's or a workflow's goes at once: nobody sits in front of those.
@@ -47,16 +50,19 @@ def _now() -> datetime:
     return datetime.now(UTC).replace(tzinfo=None)
 
 
-async def _wanted(
+async def _why_not(
     db: AsyncSession, user_id: str, *, kind: Kind, conversation_id: str | None, schedule_id: str | None
-) -> bool:
-    """Whether this person has a phone, wants to be told of this, and it is no "Try it" trial of theirs.
+) -> NotTold | None:
+    """Why this person is not told of this, or ``None`` when they are.
 
-    What waits for them has one switch, wherever it waits; what ended has the
-    one of where it ran.
+    They need a phone and the switch on, and it is no "Try it" trial of theirs.
+    What waits for them has one switch, wherever it waits; so has what an agent
+    tells them itself; what ended has the one of where it ran.
     """
     if kind == "needs_you":
         switch = UserPreferencesTable.notify_questions
+    elif kind == "from_agent":
+        switch = UserPreferencesTable.notify_agents
     elif kind == "automation":
         switch = UserPreferencesTable.notify_workflows
     elif schedule_id:
@@ -66,18 +72,21 @@ async def _wanted(
     trial = exists().where(ConversationTable.id == conversation_id, ConversationTable.is_trial.is_(True))
     muted = exists().where(UserPreferencesTable.user_id == user_id, switch.is_(False))
     quiet = exists().where(ScheduledTaskTable.id == schedule_id, ScheduledTaskTable.notify.is_(False))
-    return bool(
-        await db.scalar(
-            select(UserTable.id).where(
-                UserTable.id == user_id,
+    found = (
+        await db.execute(
+            select(
                 exists().where(PushDeviceTable.user_id == user_id),
-                ~muted,
-                ~trial,
-                ~quiet,
-                ~open_deletion_exists_for(UserTable.id),
-            )
+                or_(muted, quiet),
+                or_(trial, open_deletion_exists_for(UserTable.id)),
+            ).where(UserTable.id == user_id)
         )
-    )
+    ).first()
+    has_phone, switched_off, never = found or (False, False, True)
+    if never:
+        return "never"
+    if not has_phone:
+        return "no_phone"
+    return "off" if switched_off else None
 
 
 async def notify(
@@ -91,18 +100,23 @@ async def notify(
     conversation_id: str | None = None,
     schedule_id: str | None = None,
     failed: bool = False,
-) -> None:
-    """Queue one notification. The same ``dedup_key`` is told once, ever."""
+    message: str | None = None,
+) -> NotTold | None:
+    """Queue one notification, or say why not. The same ``dedup_key`` is told once, ever.
+
+    ``message`` is the agent's own text (``from_agent``); every other kind has a fixed sentence.
+    """
     if not settings.push.enabled:
-        return
+        return "no_phone"
     insert = sqlite_insert if db.get_bind().dialect.name == "sqlite" else postgres_insert
     try:
         # A savepoint: a failure here must not spoil the caller's own transaction.
         async with db.begin_nested():
-            if not await _wanted(
+            refused = await _why_not(
                 db, user_id, kind=kind, conversation_id=conversation_id, schedule_id=schedule_id
-            ):
-                return
+            )
+            if refused:
+                return refused
             now = _now()
             at_once = schedule_id is not None or target_kind == "workflow"
             await db.execute(
@@ -111,16 +125,21 @@ async def notify(
                     id=gen_uuid(), user_id=user_id, kind=kind, failed=failed, target_kind=target_kind,
                     target_id=target_id, conversation_id=conversation_id, dedup_key=dedup_key,
                     status="pending", attempts=0, send_after=now if at_once else now + DELAY, created_at=now,
+                    message=message,
                 )
                 .on_conflict_do_nothing(index_elements=["dedup_key"])
             )
     except SQLAlchemyError:
+        # Without the statement's values: the agent's text would be among them.
         logger.error("notification_queue_failed", "Could not queue a notification", kind=kind,
-                     target_id=target_id, exc_info=True)
+                     target_id=target_id, exc_info=message is None)
+        return "failed"
+    return None
 
 
 async def seen(db: AsyncSession, user_id: str, conversation_id: str) -> None:
-    """Take back what was not sent yet of a chat its person is reading: an answer, a question, an approval.
+    """Take back what was not sent yet of a chat its person is reading: an answer, a question, an
+    approval, a word from its agent.
 
     The screen says so itself, web or app. An open live stream proves nothing:
     the web follows every answer of the account, also in chats nobody has in
@@ -138,7 +157,7 @@ async def seen(db: AsyncSession, user_id: str, conversation_id: str) -> None:
             NotificationTable.status == "pending",
             ~scheduled,
         )
-        .values(status="dropped", error_code="SEEN")
+        .values(status="dropped", error_code="SEEN", message=None)
         .execution_options(synchronize_session=False)
     )
 

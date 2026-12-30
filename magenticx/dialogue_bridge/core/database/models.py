@@ -274,13 +274,14 @@ class NotificationTable(Base):
     """One thing to tell a person (0092): an outbox row, sent by ``engine.notifications.sender``.
 
     Written in the transaction that made the fact true. Ids only: what a
-    notification says is one of a few fixed sentences.
+    notification says is one of a few fixed sentences. An agent's own words
+    (``from_agent``, 0105) are the exception, kept only while the row is pending.
     """
 
     __tablename__ = "notifications"
     __table_args__ = (
         UniqueConstraint("dedup_key", name="uq_notifications_dedup_key"),
-        CheckConstraint("kind IN ('needs_you', 'automation', 'answer')", name="ck_notifications_kind"),
+        CheckConstraint("kind IN ('needs_you', 'automation', 'answer', 'from_agent')", name="ck_notifications_kind"),
         CheckConstraint("status IN ('pending', 'sent', 'dropped', 'failed')", name="ck_notifications_status"),
         Index(
             "ix_notifications_due",
@@ -304,6 +305,8 @@ class NotificationTable(Base):
     attempts = Column(Integer, nullable=False, server_default="0")
     error_code = Column(String(64), nullable=True)
     created_at = Column(DateTime, nullable=False, index=True)
+    # What the agent wrote (``from_agent``): cleared once the row is sent, dropped or failed.
+    message = Column(String(200), nullable=True)
 
 
 class UserIdentityTable(Base):
@@ -394,6 +397,7 @@ class UserPreferencesTable(Base):
     notify_questions = Column(Boolean, nullable=False, server_default="true")
     notify_schedules = Column(Boolean, nullable=False, server_default="true")
     notify_workflows = Column(Boolean, nullable=False, server_default="true")
+    notify_agents = Column(Boolean, nullable=False, server_default="true")  # 0105
     # Archive a chat with nothing new in it after this many months (migration
     # 0094): 1, 3 or 6; 0 = never. Kept out of the full-replace preferences
     # payload; written by ``PUT /v1/preferences/{uid}/auto-archive`` only.
